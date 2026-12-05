@@ -7631,6 +7631,34 @@
         "version": "1.0.9"
       }
     },
+    "explorer-gallery-photos-launcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796461259000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796461259000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jäkubix",
+        "compilerOptions": "-lole32",
+        "description": "Intercepts Gallery navigation in File Explorer and launches the Microsoft Photos app (ms-photos:) instead.",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "%SystemRoot%\\explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Open Photos App instead of Gallery",
+        "version": "2.0"
+      }
+    },
     "explorer-glyphs-colorizer": {
       "details": {
         "defaultSorting": 11010,
@@ -14196,7 +14224,7 @@
         "ratingUsers": 40,
         "reviews": 0,
         "trendingSorting": 20.165865809950514,
-        "updated": 1796187644000,
+        "updated": 1796461269000,
         "users": 716
       },
       "metadata": {
@@ -14211,7 +14239,7 @@
           "notepad.exe"
         ],
         "name": "Notepad Pro",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "notepad-remove-launch-new-app-banner": {
@@ -17719,7 +17747,7 @@
         "ratingUsers": 105,
         "reviews": 0,
         "trendingSorting": 9.24516051836895,
-        "updated": 1795309358000,
+        "updated": 1796461264000,
         "users": 2733
       },
       "metadata": {
@@ -17727,8 +17755,9 @@
           "x86-64"
         ],
         "author": "Thiago Silva",
-        "compilerOptions": "-lcomdlg32 -lgdi32 -lshell32 -lshcore -ld2d1 -ldwrite -lole32 -luuid -lwindowscodecs -lshlwapi -ldwmapi -loleaut32",
+        "compilerOptions": "-lcrypt32 -lwinmm -lmfplat -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -lshell32 -lshcore -ld2d1 -ldwrite -lole32 -luuid -lwindowscodecs -lshlwapi -ldwmapi -loleaut32",
         "description": "Replaces the Start menu with a macOS 27 Siri-style launcher: search bar with categories, app tabs, files, clipboard, actions and live glass",
+        "donateUrl": "https://livepix.gg/kurokobr",
         "github": "https://github.com/brideinflame-rgb",
         "homepage": "https://github.com/brideinflame-rgb/Siri-Plus-Launchpad",
         "include": [
@@ -17736,7 +17765,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Siri Plus Launchpad",
-        "version": "1.3.0"
+        "version": "2.0.0"
       }
     },
     "sleep-countdown-reset": {

@@ -2,12 +2,93 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-05T08:04:37.000Z</updated>
+    <updated>2026-12-05T09:01:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notepad Pro 1.3.0]]></title>
+        <id>https://windhawk.net/mods/notepad-pro#6c630e27b2d16b2c7e77e7753ecd30d129228461</id>
+        <link href="https://windhawk.net/mods/notepad-pro"/>
+        <updated>2026-12-05T09:01:09.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Moved every option from the Windhawk settings page into Notepad's window menu (right-click the title bar or Alt+Space), previous 1.2.0 values reset to defaults and need to be set again</li>
+<li>Improved the Preview context menu item, which is now dimmed for files without a supported preview</li>
+<li>Added Indent Guides, Markers and Syntax Highlighting toggles to the menu</li>
+<li>Added a Show only changed lines option to the Unsaved Changes submenu, which shows each change with three unchanged lines around it and collapses the rest into unmodified line counts</li>
+<li>Added a line-number gutter to the Unsaved Changes pane, shown when Show only changed lines is enabled and Line Numbers is on</li>
+<li>Added five optional status bar items (Find Matches, Selection, Last Action, Indent, and Language)</li>
+<li>Added a Status Bar submenu that turns every status bar item on or off individually</li>
+<li>Added a Shortcuts group to Notepad's window menu with a master toggle and editable Basic Editing, Rich Languages Editing, and Multi-cursor Editing shortcut keys (<a href="https://github.com/ramensoftware/windhawk-mods/issues/8080">#8080</a>)</li>
+<li>Added a Horizontal Scrolling toggle that enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held</li>
+<li>Added an Auto-close Pairs toggle that types the matching closing character for <code>(</code>, <code>[</code>, <code>{</code>, <code>&quot;</code>, and <code>'</code>, or surrounds selected text</li>
+<li>Added a Maximize on Open toggle to the Window settings group that maximizes the Notepad window when it is opened</li>
+</ul>
+]]></content>
+        <author>
+            <name>Armaninyow</name>
+            <uri>https://github.com/armaninyow</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Siri Plus Launchpad 2.0.0]]></title>
+        <id>https://windhawk.net/mods/siri-plus-launchpad#52318df729c9adbf98d0be23be6ba7e172d6dc1b</id>
+        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
+        <updated>2026-12-05T09:01:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Voice: the microphone in the bar, a voice shortcut (Alt+Space by default) or &quot;Hey Siri&quot; / &quot;Oi Siri&quot; (Windows' offline recognizer, off by default, with a sensitivity setting). An AI with the user's own key (Groq, Gemini, OpenAI, Mistral or another OpenAI-compatible service) or Windows voice typing writes what was said.</li>
+<li>Voice commands: open, close and switch to apps; open folders and find files; timers and reminders; media keys (pause, next, previous); shut down, restart and hibernate with 5 seconds to cancel; quick actions; the weather.</li>
+<li>Timers and reminders: kept on this PC; while a timer runs, a Windows notification counts down (or a pill in the theme's colors); when it's due, a notification stays on screen with a sound.</li>
+<li>Conversation with Siri: a card that answers with the same AI and can run what is asked; a side list of kept conversations, or an anonymous mode that keeps and sends nothing about the PC.</li>
+<li>Spoken replies (off by default): a Windows voice (offline) or a natural AI voice.</li>
+<li>Weather card with the next hours and 7 days (Open-Meteo, only when asked).</li>
+<li>Previews of pictures, videos, songs, PDFs and Office documents; the Drop shelf at the top of the screen.</li>
+<li>Smoke glass theme (replaces the Siri gradient theme; its users move to Smoke glass).</li>
+<li>Help section in the settings panel: an index, its own search, a 5-minute start, the free Groq key step by step, and a voice and microphone test. A one-time card shows what's new after installing or updating.</li>
+<li>The AI key is stored encrypted for the Windows user (DPAPI), never in Windhawk's settings, a log or a backup.</li>
+<li>Fixes: the glass no longer keeps the color of a closed window; busy AI services (503) are retried; Whisper's hallucinated &quot;Thank you.&quot; on silence is ignored.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Open Photos App instead of Gallery 2.0]]></title>
+        <id>https://windhawk.net/mods/explorer-gallery-photos-launcher#dedcce4411b8214cda6619694bd02fcb51188262</id>
+        <link href="https://windhawk.net/mods/explorer-gallery-photos-launcher"/>
+        <updated>2026-12-05T09:00:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>Open Photos App instead of Gallery</h1>
+<p>Intercepts navigation to the built-in &quot;Gallery&quot; folder in the Windows 11 File Explorer navigation pane and launches the Microsoft Photos app (<code>ms-photos:</code>) or any custom photo viewer of your choice instead.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/demo.gif" alt="Demonstration"></p>
+<h2>Why This Mod?</h2>
+<p>Windows 11 introduced the &quot;Gallery&quot; item in File Explorer's left navigation pane. For many users:</p>
+<ul>
+<li><strong>ExplorerPatcher Compatibility:</strong> When using ExplorerPatcher (e.g. restoring the Windows 10 ribbon or classic navigation), clicking the Gallery entry often causes glitches, navigation failures, or UI freezes.</li>
+<li><strong>Performance &amp; Convenience:</strong> The embedded XAML gallery can be sluggish to load. Launching the dedicated Microsoft Photos app or an alternative image viewer (such as ImageGlass, IrfanView, or FastStone) provides a much faster and full-featured experience.</li>
+</ul>
+<h2>Features</h2>
+<ul>
+<li><strong>ExplorerPatcher &amp; Native Windows 11 Ready:</strong> Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.</li>
+<li><strong>UI-Independent Interception:</strong> Hooks Explorer navigation directly — completely independent of visual styling or DPI scaling.</li>
+<li><strong>Asynchronous &amp; Non-Blocking:</strong> Launches the target app on a background thread, so Explorer never freezes.</li>
+<li><strong>Fully Customizable:</strong> Configure any target protocol (e.g. <code>ms-photos:</code>) or executable path with custom arguments in the mod settings.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Command to launch (<code>targetCommand</code>):</strong> Protocol or full executable path launched instead of navigating to the Gallery folder (default: <code>ms-photos:</code>).</li>
+<li><strong>Command arguments (<code>targetArguments</code>):</strong> Optional command-line arguments passed to the executable.</li>
+</ul>
+<p><em>(Note: Only in-Explorer navigation pane clicks are redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)</em></p>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows Vista/7, 8.1 and 10 "Open with" Dialog Restorer 1.2.0]]></title>
         <id>https://windhawk.net/mods/win7-open-with-dialog#ebe42c293a9f47ffb5b852a4babc7738d428ca74</id>
@@ -755,140 +836,6 @@ the technique of using older Control Panel pages from Microsoft's symbol server.
         <author>
             <name>FearedFusionX</name>
             <uri>https://github.com/FearedFusionX</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar flash sounds 1.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-flash-sounds#2b5a50f112b50fb9ce244241e52a662aad9e6cab</id>
-        <link href="https://windhawk.net/mods/taskbar-flash-sounds"/>
-        <updated>2026-12-03T23:02:08.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar flash sounds</h1>
-<p><a href="https://github.com/FreedomPortal/asset-hosting/raw/refs/heads/main/taskbar-flash-sounds.mp4">Demo video with sound (MP4)</a></p>
-<p>Apps flash their taskbar button to get your attention (a new message, a
-finished download, a login window), but Windows plays no sound for it, so a
-flash on a hidden or auto-hidden taskbar is easy to miss. This mod plays a
-sound when a taskbar button starts flashing, and you can pick a different
-sound for each app.</p>
-<p>The mod runs as a small background tool: it only listens to Windows'
-&quot;window is flashing&quot; notice and doesn't change Explorer or any app.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>App sounds:</strong> a program name (like <code>Discord.exe</code>, as shown in Task
-Manager &gt; Details) or full path, and the sound to play for it.</li>
-<li><strong>Default sound:</strong> played for apps that aren't in the list (or <em>No sound</em>).</li>
-<li><strong>Sounds:</strong> the list holds Windows' own sounds from <code>C:\Windows\Media</code>,
-the same ones Control Panel &gt; Sound lists. Pick <em>Custom file</em> to use your
-own <code>.wav</code> file and enter its full path.</li>
-<li><strong>Preview on save:</strong> pick a sound and click Save: the changed sound plays
-once, so you can hear it right away. Only one sound plays per save, so if
-you change several sounds, save after each change to hear each one.</li>
-<li><strong>Quiet time:</strong> after a sound, the same app stays quiet for this many
-seconds. Apps keep flashing until you look, so the sound repeats as a
-reminder after each quiet time; set a longer time for fewer repeats.
-Switching to the app resets it, so its next flash plays right away.</li>
-<li><strong>Mute in full screen:</strong> no sounds while the window in front covers its
-whole screen (a full-screen or borderless game, a video in full screen) or
-presentation mode is on. A maximized window isn't full screen. Windows'
-<em>Do not disturb</em> doesn't mute these sounds (Windows offers mods no way to
-read it); turn the mod off or set <em>No sound</em> if you need silence.</li>
-<li><strong>Volume:</strong> the sounds follow the <em>System sounds</em> slider in the Volume
-mixer.</li>
-</ul>
-<p>Windows' <em>Show flashing on taskbar apps</em> setting must stay on (Settings &gt;
-Personalization &gt; Taskbar &gt; Taskbar behaviors).</p>
-]]></content>
-        <author>
-            <name>Faci Labs</name>
-            <uri>https://github.com/FreedomPortal</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smooth Desktop Icons Auto-Hide 0.15.0]]></title>
-        <id>https://windhawk.net/mods/smooth-desktop-icons-auto-hide#0051dffd4b2eeb38ade72f672f7c3845d0936eca</id>
-        <link href="https://windhawk.net/mods/smooth-desktop-icons-auto-hide"/>
-        <updated>2026-12-03T23:02:01.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Move Fade and optional Ripple to retained DirectComposition content; keep Fade as the default.</li>
-<li>Add per-icon Ripple with wave delay, icon scaling, unscaled labels and continuous reversals.</li>
-<li>Add single/double left-click reveal and a separate reveal toggle for Win+D, Show desktop and minimizing the last window.</li>
-<li>Keep the selection frame visible with shown or hidden icons, without selecting invisible files.</li>
-<li>Preserve cached icons through redraw-disabled batches and upload the same dirty region that was painted.</li>
-<li>Capture only transparent icon content, excluding parent wallpaper and cached native double-buffer backgrounds.</li>
-<li>Remove automatic replacement animations and software rendering: unavailable effects switch visibility immediately.</li>
-<li>Cancel native marquee tracking on teardown and keep a completed drag out of double-click detection.</li>
-<li>Add an animated Ripple GIF from two opposite corners and retain the earlier Fade/drag GIF.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Window Edge Auto-Hide 1.0.1]]></title>
-        <id>https://windhawk.net/mods/window-edge-autohide#0751a91786235578256569829c8a451f4dda1822</id>
-        <link href="https://windhawk.net/mods/window-edge-autohide"/>
-        <updated>2026-12-03T23:01:56.000Z</updated>
-        <content type="html"><![CDATA[<h1>Window Edge Auto-Hide</h1>
-<p>Dock the focused window to a screen edge. It slides off the screen and leaves a
-thin strip visible. Hover the strip to bring the window back in front of other
-windows. Drag a docked window by its title bar to slide it along its edge.</p>
-<p><img src="https://raw.githubusercontent.com/roeseth/windhawk-mod-assets/main/window-edge-autohide/demo.gif" alt="Demo: a window docks to the left edge, hides, returns on hover and slides along the edge"></p>
-<h2>Default hotkeys</h2>
-<ul>
-<li>Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge</li>
-<li>Win+Ctrl+Delete: stop auto-hiding the focused window</li>
-<li>Win+Ctrl+Shift+Delete: stop auto-hiding every docked window</li>
-</ul>
-<p>Each hotkey is a set of modifier keys plus one key, picked in the settings.</p>
-<h2>Games and full-screen apps</h2>
-<p>Pointing at a strip doesn't reveal its window in three cases. Each has its own
-setting, and all three are on by default:</p>
-<ul>
-<li>The app in front runs in exclusive full screen on the window's monitor.</li>
-<li>The app in front covers the window's whole monitor with a window that has no
-title bar or border, such as a borderless game or a browser in full screen.</li>
-<li>The pointer is hidden. A game hides it while the mouse turns the camera, and
-a quick flick can still carry it to the screen edge.</li>
-</ul>
-<p>An app list overrides these per app. As a blacklist, it keeps windows hidden
-whenever a listed app is in front, also when that app runs in a window. As a
-whitelist, a listed app never keeps windows hidden.</p>
-<p>While the app in front keeps windows hidden, by full screen or by the app
-list, their strips leave the screen as well, so nothing lies on top of a game.</p>
-<h2>Virtual desktops</h2>
-<p>A docked window stays on its virtual desktop, and on the other desktops its
-screen edge does nothing. With &quot;Follow me across virtual desktops&quot; on, docked
-windows come along to the desktop you switch to. Windows offers no way to move
-another app's window between desktops, so the mod hides the window for a
-moment and shows it again, and its taskbar button moves with it. Tab groups
-stay on their desktop.</p>
-<h2>Compatibility</h2>
-<h3>Stardock Groupy</h3>
-<p>Windows grouped with Stardock Groupy dock as one group, tab bar included.
-Switching tabs keeps the group docked, a window added to a docked group joins
-it, and a window taken out of the group is released where you drop it.</p>
-<p>A group docked to the top edge leaves no strip and doesn't slide. Groupy
-shrinks a window that moves above the top of the screen, so the hidden group
-waits off screen below its monitor. Point at the top edge where the group was
-docked to bring it back. With another monitor below, there is no room to hide
-the group, and it doesn't dock to the top.</p>
-<h2>Notes</h2>
-<ul>
-<li>Windows of apps that run as administrator, including Windhawk's own window,
-can't be docked. The mod runs without administrator rights, and Windows
-doesn't pass it the hotkey while such a window has focus.</li>
-<li>Disabling the mod, or closing Windhawk, puts docked windows back on screen.
-A reload or an update of the mod does the same, and the mod docks them again
-when it starts within 10 seconds. If the mod's process is killed instead,
-hidden windows stay at the edge, and the mod docks them again when it next
-starts. A window caught in the middle of following you to another desktop
-stays hidden until then.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Molko</name>
-            <uri>https://github.com/roeseth</uri>
         </author>
     </entry>
 </feed>

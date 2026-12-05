@@ -1,3 +1,17 @@
+## 2.0.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/52318df729c9adbf98d0be23be6ba7e172d6dc1b/mods/siri-plus-launchpad.wh.cpp))
+
+* Voice: the microphone in the bar, a voice shortcut (Alt+Space by default) or "Hey Siri" / "Oi Siri" (Windows' offline recognizer, off by default, with a sensitivity setting). An AI with the user's own key (Groq, Gemini, OpenAI, Mistral or another OpenAI-compatible service) or Windows voice typing writes what was said.
+* Voice commands: open, close and switch to apps; open folders and find files; timers and reminders; media keys (pause, next, previous); shut down, restart and hibernate with 5 seconds to cancel; quick actions; the weather.
+* Timers and reminders: kept on this PC; while a timer runs, a Windows notification counts down (or a pill in the theme's colors); when it's due, a notification stays on screen with a sound.
+* Conversation with Siri: a card that answers with the same AI and can run what is asked; a side list of kept conversations, or an anonymous mode that keeps and sends nothing about the PC.
+* Spoken replies (off by default): a Windows voice (offline) or a natural AI voice.
+* Weather card with the next hours and 7 days (Open-Meteo, only when asked).
+* Previews of pictures, videos, songs, PDFs and Office documents; the Drop shelf at the top of the screen.
+* Smoke glass theme (replaces the Siri gradient theme; its users move to Smoke glass).
+* Help section in the settings panel: an index, its own search, a 5-minute start, the free Groq key step by step, and a voice and microphone test. A one-time card shows what's new after installing or updating.
+* The AI key is stored encrypted for the Windows user (DPAPI), never in Windhawk's settings, a log or a backup.
+* Fixes: the glass no longer keeps the color of a closed window; busy AI services (503) are retried; Whisper's hallucinated "Thank you." on silence is ignored.
+
 ## 1.3.0 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/039477d3c35bbc563d7fb23074499391aaa47425/mods/siri-plus-launchpad.wh.cpp))
 
 * **Themes reorganized**: Glass (clear glass, as in the Mac OS 27 Finder Bar), Liquid glass and Custom glass, plus Light, Siri, Dark and OLED. Each theme keeps its own customization right under it in Appearance, the panel only shows what applies to the chosen theme and mode, and *Restore theme defaults* brings a theme back to how the mod comes.

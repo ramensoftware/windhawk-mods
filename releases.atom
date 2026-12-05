@@ -2,12 +2,45 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-04T22:04:16.000Z</updated>
+    <updated>2026-12-05T09:00:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Open Photos App instead of Gallery 2.0]]></title>
+        <id>https://windhawk.net/mods/explorer-gallery-photos-launcher#dedcce4411b8214cda6619694bd02fcb51188262</id>
+        <link href="https://windhawk.net/mods/explorer-gallery-photos-launcher"/>
+        <updated>2026-12-05T09:00:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>Open Photos App instead of Gallery</h1>
+<p>Intercepts navigation to the built-in &quot;Gallery&quot; folder in the Windows 11 File Explorer navigation pane and launches the Microsoft Photos app (<code>ms-photos:</code>) or any custom photo viewer of your choice instead.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/demo.gif" alt="Demonstration"></p>
+<h2>Why This Mod?</h2>
+<p>Windows 11 introduced the &quot;Gallery&quot; item in File Explorer's left navigation pane. For many users:</p>
+<ul>
+<li><strong>ExplorerPatcher Compatibility:</strong> When using ExplorerPatcher (e.g. restoring the Windows 10 ribbon or classic navigation), clicking the Gallery entry often causes glitches, navigation failures, or UI freezes.</li>
+<li><strong>Performance &amp; Convenience:</strong> The embedded XAML gallery can be sluggish to load. Launching the dedicated Microsoft Photos app or an alternative image viewer (such as ImageGlass, IrfanView, or FastStone) provides a much faster and full-featured experience.</li>
+</ul>
+<h2>Features</h2>
+<ul>
+<li><strong>ExplorerPatcher &amp; Native Windows 11 Ready:</strong> Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.</li>
+<li><strong>UI-Independent Interception:</strong> Hooks Explorer navigation directly — completely independent of visual styling or DPI scaling.</li>
+<li><strong>Asynchronous &amp; Non-Blocking:</strong> Launches the target app on a background thread, so Explorer never freezes.</li>
+<li><strong>Fully Customizable:</strong> Configure any target protocol (e.g. <code>ms-photos:</code>) or executable path with custom arguments in the mod settings.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Command to launch (<code>targetCommand</code>):</strong> Protocol or full executable path launched instead of navigating to the Gallery folder (default: <code>ms-photos:</code>).</li>
+<li><strong>Command arguments (<code>targetArguments</code>):</strong> Optional command-line arguments passed to the executable.</li>
+</ul>
+<p><em>(Note: Only in-Explorer navigation pane clicks are redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)</em></p>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
         <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
@@ -1234,39 +1267,6 @@ which will show on top of open windows but won't interfere with any mouse action
         <author>
             <name>mwalker212</name>
             <uri>https://github.com/mwalker212</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8.1 Location Settings Applet Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win81-location-settings-restorer#db1ee8054837d931e3a2b8ae51f5b82f4f083000</id>
-        <link href="https://windhawk.net/mods/win81-location-settings-restorer"/>
-        <updated>2026-12-02T10:00:56.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 7/8.1 Location Settings Applet Restorer</h1>
-<p>This mod restores the classic Windows 8.1 <strong>Location Settings</strong> Control Panel applet (along with optional Windows 7-era left-pane navigation links) that was removed from Windows 10 and Windows 11.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/locationsettings.png" alt="Location Settings"></p>
-<h2>About</h2>
-<p>The mod downloads the original Windows 8.1 x64 binaries (<code>sensorscpl.dll</code> and <code>dui70.dll</code>) plus the Windows 7 x64 <code>duser.dll</code> stylesheet over HTTPS from Microsoft's public symbol server (<code>msdl.microsoft.com</code>), verifies every download against pinned file sizes and SHA-256 hashes, applies the required compatibility patches (including DirectUI side-by-side isolation, an inlined stylesheet, the Group Policy banner layout fix, and Windows 10/11 Location setting synchronization), and registers the applet virtually inside <code>explorer.exe</code> and <code>control.exe</code> so no permanent system files or COM/Control Panel registration keys are modified.</p>
-<p>Because the restored Microsoft binaries are x64-only, the mod checks for ARM64 at compile time and runtime and skips loading on ARM64 devices.</p>
-<p>It supports 6 languages using authentic Windows 8.1 Microsoft translations: English, Italian, French, Spanish, Portuguese, and German. The language can follow the Windows UI language or be set to a specific locale.</p>
-<p>You can also optionally enable the <strong>Show Windows 7 navigation links</strong> setting to add the classic Windows 7 left-pane links (<strong>View location activity</strong> to open the Windows Location Event Viewer log, and <strong>Default Location</strong> under <em>See also</em> to open Windows Location settings).</p>
-<p>The applet appears under <strong>Hardware and Sound</strong> in Control Panel Category view, in Large / Small Icons view (with hover InfoTip), and in Control Panel Search. You can also open it directly using either:</p>
-<ul>
-<li>Canonical name: <code>control /name Microsoft.LocationSettings</code></li>
-<li>CLSID (Run dialog / Explorer address bar): <code>shell:::{E9950154-C418-419e-A90A-20C5287AE24B}</code> (or <code>explorer shell:::{E9950154-C418-419e-A90A-20C5287AE24B}</code>)</li>
-</ul>
-<h2>Downloads &amp; Caching</h2>
-<p>An internet connection to <code>msdl.microsoft.com</code> is required on first use so the mod can download the verified Microsoft binaries (<code>sensorscpl.dll</code>, <code>dui70.dll</code>, and <code>duser.dll</code>). If the cached files in mod storage are missing or deleted (for example, after disabling the mod with <strong>Keep cached Microsoft binaries when disabled</strong> turned off), they are downloaded again from <code>msdl.microsoft.com</code> the next time the mod runs. After the first-time download completes, refresh or reopen Control Panel.</p>
-<h2>Persistent Changes When Clicking Apply</h2>
-<p>While the applet's registration itself is virtual and reverted on unload, clicking <strong>Apply</strong> inside Location Settings intentionally updates the Windows Location system setting—so those preference changes remain after the mod is disabled:</p>
-<ul>
-<li>Runs Windows' built-in <code>SystemSettingsAdminFlows.exe SetCamSystemGlobal location 0|1</code> (and falls back to updating <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code> = <code>Allow</code>/<code>Deny</code> only if needed), plus syncs <code>HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code>.</li>
-<li>Updates <code>HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}</code> → <code>SensorPermissionState</code> (and, if the optional Windows 8.1 location provider checkbox is toggled, <code>HKLM\SOFTWARE\Microsoft\Sensors\LocationProvider</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>

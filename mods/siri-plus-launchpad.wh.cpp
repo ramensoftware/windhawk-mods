@@ -2,13 +2,14 @@
 // @id              siri-plus-launchpad
 // @name            Siri Plus Launchpad
 // @description     Replaces the Start menu with a macOS 27 Siri-style launcher: search bar with categories, app tabs, files, clipboard, actions and live glass
-// @version         1.3.0
+// @version         2.0.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Siri-Plus-Launchpad
+// @donateUrl       https://livepix.gg/kurokobr
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomdlg32 -lgdi32 -lshell32 -lshcore -ld2d1 -ldwrite -lole32 -luuid -lwindowscodecs -lshlwapi -ldwmapi -loleaut32
+// @compilerOptions -lcrypt32 -lwinmm -lmfplat -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -lshell32 -lshcore -ld2d1 -ldwrite -lole32 -luuid -lwindowscodecs -lshlwapi -ldwmapi -loleaut32
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -20,7 +21,16 @@ A [Windhawk](https://windhawk.net) mod that replaces the Windows 11 Start menu w
 
 Press the **Windows key** (or click **Start**) and type, or pick what you want to search from the menu that drops down from the bar.
 
-![Original Siri mode](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/siri-plus-launchpad-1.3.0.webp)
+![Siri Plus Launchpad 2.0: categories, app tabs, files, actions, clipboard, phone and the Drop shelf](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/siri-plus-launchpad-2.0.webp)
+
+### New in 2.0: just say it
+Say **"Hey Siri"** (or press your voice shortcut) and ask: *what's the weather in São Paulo*, *open the Documents folder*, *search for "contract"*, *open Spotify*, *set a timer for 10 minutes*, *turn off Wi-Fi*, or any question.
+
+![Voice commands in Siri Plus Launchpad 2.0](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/voice-2.0.webp)
+
+▶ Full videos: [voice commands](https://github.com/brideinflame-rgb/Siri-Plus-Launchpad/blob/main/screenshots/voice-2.0.mp4) · [tour of the launcher](https://github.com/brideinflame-rgb/Siri-Plus-Launchpad/blob/main/screenshots/siri-plus-launchpad-2.0.mp4)
+
+> **New here? Start with the Help.** Click **⋯** at the end of the bar (with *Voice search* on: right-click the microphone, then the gear) and open **Help**: an index of every topic, its own search, *Start in 5 minutes*, the free Groq key step by step and *Test voice and microphone*.
 
 ---
 
@@ -37,11 +47,17 @@ Press the **Windows key** (or click **Start**) and type, or pick what you want t
 - **Power options**: type *shut down*, *restart*, *sleep*, *lock* or *sign out*, or the floating power button (off by default; turn it on in *Siri bar*)
 - **Keyboard shortcuts**: Ctrl+1 … Ctrl+5 jump to Applications, Files, Actions, Clipboard and Phone, and can also open the launcher from any program (optional)
 - **Custom icons**: give any app your own icon from a folder of your icons (such as a downloaded icon pack), with search and a color filter
-- **Themes**: Glass (clear glass, as in the Mac OS 27 Finder Bar, over a live or still blur), Liquid glass (the background bends at the edges), Custom glass (your color at the top, fading to clear glass at the bottom), Light, Dark, OLED (deep black) and Siri (macOS 27 gradient), with an optional glass effect on Light, Dark and OLED, glass buttons, an animated colored backlight and chrome details. **Every theme can be customized** in *Appearance*, right under the theme, keeps its own settings and has a *Restore theme defaults* button
-- **Settings panel**: the **⋯** button at the end of the bar opens every setting in a macOS-style panel, applied live. It only shows what applies to the chosen theme and mode
+- **Themes**: Glass (clear glass, as in the Mac OS 27 Finder Bar, over a live or still blur), Liquid glass (the background bends at the edges), Custom glass (your color at the top, fading to clear glass at the bottom), Smoke glass (the frosted Glass under a smoky dark tint, as in the macOS 27 Siri cards), Light, Dark and OLED (deep black), with an optional glass effect on Light, Dark and OLED, glass buttons, an animated colored backlight and chrome details. **Every theme can be customized** in *Appearance*, right under the theme, keeps its own settings and has a *Restore theme defaults* button
+- **Settings panel**: the **⋯** button at the end of the bar opens every setting in a macOS-style panel, applied live (with *Voice search* on, the microphone takes its place: **right-click the microphone**, then click the gear). It only shows what applies to the chosen theme and mode
 - **Phone**: your phone linked in Phone Link, with its battery and its notifications as they arrive (optional, off by default)
 - **Move the bar**: hold the Siri bar and drag it anywhere, on any monitor
 - **Backup**: save settings, folders, tabs and custom icons to one file and restore them, even after reinstalling
+- **Voice**: click the microphone, press a **voice shortcut** you choose (from anywhere) or say **"Hey Siri"** (off by default). An AI with your own free key (Groq, Gemini, OpenAI, Mistral or another compatible service) writes what you said, or Windows' voice typing (Win+H) does. Say *open Spotify*, *close Spotify*, *switch to Chrome*, *open the Downloads folder*, *find the file contract*, *set a timer for 10 minutes*, *remind me at 3 pm to call Ana*, *pause* / *next song*, *turn on dark mode*, *weather in Recife*, or ask a question
+- **Timers and reminders**: by voice; while a timer runs a Windows notification (or a pill in the theme's colors) counts down, and when it ends a notification stays on screen with a sound (and Siri says it, with spoken replies)
+- **Conversation**: a question (said or typed, then Enter on "— Ask Siri") opens a Siri card that answers with the same AI and can do what you ask (open an app, search, show the weather, run an action). Conversations are kept in a side list, or none at all with the **anonymous** button
+- **Weather**: *weather* or *weather in London* shows a card with the temperature, the day's high and low, the next hours and the next 7 days; *tomorrow*, a weekday (*on Friday*, *na sexta*) or *this week* answers for that day
+- **Previews**: a click on a picture, video, song, PDF or Office document shows it right there (view only); a double click or the **Open** button opens it. Files kept only in the cloud (OneDrive) show their cached picture instead of being downloaded
+- **Help**: a *Help* section in the settings panel explains every feature step by step, for beginners and advanced users: an index that takes you to each topic or setting, its own search, *Start in 5 minutes* and the free Groq key step by step. After installing or updating, a card shows what's new, with a button to the Help
 - **Your language**: follows the Windows display language, or pick one (English, Portuguese, Spanish, French, German, Italian and Simplified Chinese)
 
 ---
@@ -58,27 +74,27 @@ Press the **Windows key** (or click **Start**) and type, or pick what you want t
 | ![Original Siri, Custom glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/original-custom-liquid.png) |
 
 ### Floating
-| Liquid glass | Light | Siri gradient |
-|---|---|---|
-| ![Floating, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-glass.png) | ![Floating, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-light.png) | ![Floating, Siri theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-siri.png) |
+| Liquid glass | Light |
+|---|---|
+| ![Floating, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-glass.png) | ![Floating, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-light.png) |
 
 | Dark | OLED |
 |---|---|
 | ![Floating, Dark theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-dark.png) | ![Floating, OLED theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/floating-oled.png) |
 
 ### Window
-| Liquid glass | Light | Siri gradient |
-|---|---|---|
-| ![Window, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-glass.png) | ![Window, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-light.png) | ![Window, Siri theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-siri.png) |
+| Liquid glass | Light |
+|---|---|
+| ![Window, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-glass.png) | ![Window, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-light.png) |
 
 | Dark | OLED |
 |---|---|
 | ![Window, Dark theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-dark.png) | ![Window, OLED theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/window-oled.png) |
 
 ### Fullscreen
-| Liquid glass | Light | Siri gradient |
-|---|---|---|
-| ![Fullscreen, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/fullscreen-glass.png) | ![Fullscreen, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/fullscreen-light.png) | ![Fullscreen, Siri theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/fullscreen-siri.png) |
+| Liquid glass | Light |
+|---|---|
+| ![Fullscreen, Liquid glass theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/fullscreen-glass.png) | ![Fullscreen, Light theme](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/fullscreen-light.png) |
 
 | Dark | OLED |
 |---|---|
@@ -110,7 +126,7 @@ A search bar in the macOS 27 style.
   - Then the automatic categories: Utilities, Productivity, Entertainment, Social, Creativity, Reading and Other.
   - Then up to **6 tabs of your own**, for example "Games".
 - **First row**: recently opened or installed apps, or the most used ones (configurable), separated from the rest by a thin line.
-- **Actions**: Lock, Sleep, Restart, Shut down, Sign out, Settings, Task Manager, File Explorer, Control Panel, Screenshot and Empty Recycle Bin. Shut down works like Windows' own (fast startup when it is on) and warns before signing off other users who are still signed in.
+- **Actions**: Lock, Sleep, Hibernate, Restart, Shut down, Sign out, Settings, Task Manager, File Explorer, Control Panel, Screenshot and Empty Recycle Bin, plus quick switches like the ones in Windows' new search: dark or light mode, Bluetooth, Wi-Fi, mute the sound or the microphone, volume and brightness up or down, Game Mode, transparency effects, minimize all windows and arrange windows side by side or in cascade. Each one says what it will do now (*Turn off Wi-Fi* while Wi-Fi is on), and they can be said by voice. Shut down works like Windows' own (fast startup when it is on) and warns before signing off other users who are still signed in.
 - **Windows Settings**: in the general search, about 60 Settings pages (Display, Startup apps, Personalization, Windows Update, Wi-Fi, Bluetooth, Privacy, Accessibility...) are found by name or by what you would type to look for them (*screen*, *wallpaper*, *boot*...), in English or in Portuguese, and open with Enter. They show under their own title, up to 4 at a time, and follow the **Actions** tab being on.
 - **Open file location**: right-click a file or folder found by the search and choose *Open file location* to see it in File Explorer, already selected.
 
@@ -136,17 +152,21 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 ---
 
 ## Files
+- **Previews**: a click on a picture, a video or a document (its thumbnail, as Explorer shows it) shows it larger, the way chosen in *Previews open* (in the launcher, under its row, or in a floating card); **Enter** opens it. Can be turned off (*A click previews the file*).
 - **Indexer**: Everything (through IPC, no DLL needed), Windows Search or a direct scan. The default, Automatic, uses the first one that is available.
 - When the search is empty, your **recent searches** are shown, with a button to clear them. History can be turned off.
 - Results show the **folder** of each file under its name, in a list or as icons.
 - The maximum number of results is configurable.
 
 ## Clipboard
-- Keeps the texts you copy while the mod runs (in memory only, never saved). The number of items and how long a copy stays (15 minutes to 7 days, or until Windows restarts) are configurable.
+- Keeps the texts and the **pictures** (screenshots, images copied or cut) you copy while the mod runs (in memory only, never saved; the last 10 pictures). The number of items and how long a copy stays (15 minutes to 7 days, or until Windows restarts) are configurable.
 - The category only shows up when there is something in it. Each item has an **×** to remove it, and right-clicking gives **Clear clipboard**, which empties the history and the Windows clipboard.
 - **Passwords stay out**: items that password managers and browsers mark as secret are skipped, just like Windows' own clipboard history (Win+V).
 - Shown as a **list**: the first line of each text, with a preview of the rest (or its size) underneath.
-- Click an item to copy it again. Turning the category off also stops monitoring and clears the history.
+- Pictures show their thumbnail and size in the list.
+- Click an item to copy it again, or **drag it out** of the launcher and drop it where you want it: text goes in as text; a picture goes in as a picture (Paint, Word, chats) or as a PNG file (a folder, the desktop, a browser upload). Floating and Original Siri leave the rest of the screen free for this; Window and Fullscreen cover it.
+- Turning the category off also stops monitoring and clears the history.
+- **Drop shelf** (off by default, *Search → Clipboard → Drop shelf*): drag files, folders, text or a picture from any program to the **top center of the screen** (or **shake** it from side to side while dragging, if chosen in *How the Drop shelf opens*: then the shelf opens right under the mouse) and a shelf comes out of the top edge, as a floating **pill** (default) or a **notch** (*Drop shelf look*), drawn with the Siri's theme (glass with live blur, backlight, chrome edge) or a theme of its own (*Drop shelf theme*), with the colors you pick for each part (green and red by default). Its **left part keeps** what you drop; its **right part deletes** it: files go to the **Recycle Bin** (with Windows' own confirmation, if it's on), and a row dragged out of the launcher just leaves its list. It shows up at the top of the Clipboard category under **Drop**: drag it out again into any program, click a picture (or a video: it plays, with its sound; a click on it pauses, its speaker button mutes it) to see it larger in a card under the bar (its X closes it; the other button, or a click on the picture, opens it in its app), another file to open it, a text to copy it, **×** removes it, right-click → **Clear the Drop**. Files are kept **where they are** (nothing is copied or moved; one that is deleted or moved leaves the Drop); texts and pictures are kept by the mod, pictures as PNG files in its storage folder. The Drop is remembered after restarting. The strip at the top only takes drags while a mouse button is held, so clicks there reach the window under it.
 
 ## Apps and icons
 - **Search** apps by typing.
@@ -163,9 +183,42 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - **Features**: Messages, Calls, Photos and Send files open in Phone Link, plus *Open Phone Link* and *Open phone screen*.
 - How it works: it reads, on this PC only, the card Phone Link keeps for Start and a temporary copy of Phone Link's notifications list, deleted right after reading. Nothing is changed in Phone Link and nothing is sent anywhere. Answering a notification is not possible from here: Phone Link offers no way for other programs to send.
 
+## Voice and conversation
+- **Listening**: click the microphone at the end of the bar, press the **voice shortcut** (none by default: pick one in *Voice shortcut*, such as Ctrl+Shift+Space; it works from any program, even with the launcher closed: it opens and listens at once) or say **"Hey Siri"** / **"Oi Siri"** (*Voice search → Hey Siri*, off by default). Press the shortcut or click the microphone again to send at once; **Esc** cancels.
+- **Engines** (*Speech recognition*): **AI with your key** (default) records on this PC and sends the recording, only when you use the microphone, to the service you pick: **Groq** (Whisper, free key, recommended), **Google Gemini** (free key), **OpenAI**, **Mistral** or **another** OpenAI-compatible address, with an optional model name. Or **Windows voice typing** (Win+H), with its panel kept out of sight.
+- **Commands**: everything Siri understands today, in English or Portuguese (say "Hey Siri" and the command in one breath, or click the microphone first):
+
+| What | Say | What happens |
+|---|---|---|
+| Open an app | *open Spotify* / *abrir o Spotify* | It opens, with an "Opening…" status |
+| Close an app | *close Spotify* / *fechar o Spotify* | Its windows close, as their X would (the app may still ask to save) |
+| Switch to an app | *switch to Chrome* / *mudar para o WhatsApp* / *ir para…* | Its window comes to the front (not open: it opens) |
+| Known folders | *open the Downloads folder* / *abrir a pasta Documentos* (Documents, Pictures, Music, Videos, Desktop, Screenshots, OneDrive, your user folder, Recycle Bin, This PC) | Opens at once |
+| Any folder or file | *open the Projects folder*, *open the file budget dot xlsx* | Looked for in Files: opens when just one has that name, else the list shows them |
+| Find without opening | *find the file contract* / *onde está a pasta Fotos* | Shown in Files, and how many were found is said |
+| Search | *search for invoice* / *buscar por contrato* / *pesquisar por…* | Only the words go to the general search |
+| Timer | *set a timer for 10 minutes* / *timer de 10 minutos* | Countdown notification (or pill); at the end a notification with a sound |
+| Reminder | *remind me in half an hour to take the cake out*, *me lembre às 15h30 da reunião*, *lembrete amanhã às 9 de pagar a conta* | A notification at that time (kept on this PC) |
+| Timers left | *how much time is left?* / *quanto falta?*, *my reminders* / *meus lembretes*, *cancel the timer* / *cancelar o timer* | Says what is left, lists or cancels |
+| Music and video | *pause*, *play* / *continuar*, *next song* / *próxima música*, *previous song* / *música anterior* | The media keys, for the app playing |
+| Quick actions | *dark mode* / *light mode*, *turn on (off) Bluetooth*, *turn on (off) Wi-Fi*, *mute* / *unmute*, *mute the microphone*, *volume up (down)*, *brightness up (down)*, *turn on (off) Game Mode*, *transparency effects*, *minimize all windows*, *arrange windows side by side*, *cascade windows* | Done at once, with a status pill |
+| Power | *shut down* / *desligar*, *restart* / *reiniciar*, *hibernate* / *hibernar*, *sign out* / *sair da conta* | After 5 seconds (Esc cancels) |
+| | *sleep* / *suspender*, *lock* / *bloquear a tela* | At once |
+| Weather | *weather*, *weather in Recife*, *weather tomorrow*, *weather on Friday* / *na sexta*, *this week's weather* | The weather card (here uses Windows' location) |
+| File names | *report dot docx* / *relatório ponto pdf* (also spelled: *ponto p d f*) | Written as *report.docx*, *relatório.pdf* |
+| Questions and chat | *what is…*, *how do I…*, *qual a distância até a Lua?*, *bom dia*, *tudo bem?* | The conversation card answers (needs the AI key) and can also do what you ask |
+
+  Timers, reminders, music, *switch to*, folders and files work by voice (typed, they only search). Anything else is typed in the bar, as if you had typed it.
+- **Running timer** (*Show the running timer*): **Notification** (default: a Windows notification that stays on screen with a bar and the time left), **Pill** (a small pill in the theme's colors, always on top; drag it anywhere, right click to cancel), **Both** or **None**.
+- **Conversation** (*Conversations with the AI*, needs the AI key): a question opens a card in the bar's place, with your messages on the right and the answers below. The microphone in the card goes on with the same conversation; the text field takes typing (Ctrl+V pastes); the wheel scrolls. The answer can carry out what you asked (open or close an app, search, show the weather, run an action). The expand button shows the side list of kept conversations (click one to go on with it, its × deletes it); **+** starts a new one.
+- **Privacy controls**: the **anonymous** button (glasses) makes the conversation one that is kept nowhere and sends nothing about this PC (no app names); *Conversations: keep them on this PC* off keeps nothing at all; *Conversations: anonymous by default* makes it the default.
+- **Spoken replies** (*Spoken replies*, off by default): Siri answers aloud what you asked by voice, with a Windows voice on this PC (offline): "Opening Spotify", "Bluetooth on", the weather, what a search found and, with *Everything*, the conversation's answers. *Spoken replies: voice* lists the voices Windows offers to programs here (Narrator's natural voices are kept for Narrator by Windows). *Spoken replies: who speaks → AI voice* uses a natural voice from Gemini or OpenAI with the AI speech key instead (the text goes to that service; if it fails, the Windows voice speaks). Siri stops talking when you start speaking, ask something new or close the card.
+- **Hey Siri**: Windows' own offline speech recognizer (SAPI) listens on this PC for the phrase only; nothing is sent until it is heard. It needs an English speech recognizer (add English (United States) with speech in Windows if it says none is there), and the microphone shows as in use while it is on. *Hey Siri: sensitivity*: **Normal** answers to the phrase heard well, **High** also to the phrase half-heard (more false starts with talk or TV around), **Low** only to the phrase clearly heard.
+- **Test voice and microphone** (top of *Help*): listens for 4 seconds while showing the level live, then checks the microphone (which one, its level, noise, clipping), Hey Siri's English recognizer and the AI key, and says what to fix.
+
 ## Settings panel
-- Click the **⋯** button at the end of the bar (every mode). A window in the style of macOS System Settings grows out of the bar: the sections on the left, with a search field on top, and the settings of the chosen section on the right. Every change applies at once.
-- Sections: **General** (mode, language, how it opens), **Appearance** (the theme and, right under it, everything of its own), **Search** (search everything, Files and Clipboard), **Phone** (Phone Link), **Keyboard shortcuts** (Original Siri), **Apps and icons**, **Performance** and **Backup and defaults** (also the look of the settings window: the theme's, or a light or dark glass of its own). The part under the theme (*Customize theme*) holds everything that belongs to the chosen theme and mode: the look, the glass, the menus and, for the chosen mode, the Siri bar and the size of its results, or the window, plus the animations. Each theme keeps its own values, and what the theme or the mode doesn't use is hidden. Every setting has a short line saying what it does; one that depends on a switch or on Light performance mode is dimmed and says why.
+- Click the **⋯** button at the end of the bar (every mode). With *Voice search* on, the microphone takes its place: **right-click the microphone** and it turns into a gear; click the gear. A window in the style of macOS System Settings grows out of the bar: the sections on the left, with a search field on top, and the settings of the chosen section on the right. Every change applies at once.
+- Sections: **General** (mode, language, how it opens), **Appearance** (the theme and, right under it, everything of its own), **Search** (search everything, Files and Clipboard), **Phone** (Phone Link), **Keyboard shortcuts** (Original Siri), **Apps and icons**, **Performance**, **Backup and defaults** (also the look of the settings window: the theme's, or a light or dark glass of its own) and **Help** (every feature explained step by step). The part under the theme (*Customize theme*) holds everything that belongs to the chosen theme and mode: the look, the glass, the menus and, for the chosen mode, the Siri bar and the size of its results, or the window, plus the animations. Each theme keeps its own values, and what the theme or the mode doesn't use is hidden. Every setting has a short line saying what it does; one that depends on a switch or on Light performance mode is dimmed and says why.
 - Changes made there are kept on top of Windhawk's settings, and a change made later in Windhawk wins again.
 - **Restore theme defaults** (Appearance) forgets what you changed in the chosen theme. **Restore all defaults** puts every setting of every theme back to how the mod comes and the bar back in the center; folders, tabs and custom icons stay.
 - **Back up** saves everything to a `.siribackup` file: every setting (the icon gallery folder too), folders, tabs, search history, the bar's place and the custom icons, with their pictures inside the file. **Restore a backup** brings it all back, also after uninstalling the mod (which erases its stored data) or on another PC.
@@ -184,7 +237,7 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 | Block | Options |
 |---|---|
 | ① Mode | Original Siri (default), Floating, Window, Fullscreen; Floating: open the results box on click or on mouse over |
-| ② Theme | Glass, Liquid glass, Custom glass, Light, Siri (macOS 27 gradient), Dark, OLED |
+| ② Theme | Glass, Liquid glass, Custom glass, Smoke glass, Light, Dark, OLED |
 | Language | Automatic (Windows) or English, Português, Español, Français, Deutsch, Italiano, 中文（简体） |
 | Performance | **Light (faster)** works with any theme and is made so slower PCs can enjoy the mod smoothly: it turns off liquid glass, the live blur, the blur behind menus and the shadows, keeps it to 60 frames per second and calms the animations; a frame rate limit (automatic, 120, 60 or 30); and *Draw with*: the graphics card (default) or the processor (experimental, for laptops with two graphics cards) |
 | ③ Appearance (how every theme starts) | Glass transparency (Light and OLED start solid), corner rounding, background blur (0 = no blur), blur behind right-click menus, text color (automatic: on Liquid glass, black over light backgrounds; or white or black), refraction at the edges (0 = no bending; Glass never bends) with an optional live mode, selection in menus (glass, colored, frosted or two colors blended) and its colors, glass effect on Light/Dark/OLED, glass buttons, chrome ring on the settings button, animated chrome border, animated backlight (intensity, 1 to 5 colors), the Custom glass color, strength and reach. In the ⋯ panel, *Customize theme* keeps these, the bar, window and animation settings for each theme |
@@ -192,7 +245,9 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 | ⑤ Floating and Original Siri | Bar size (96 px tall by default), results box width and rows for each category (Files and Clipboard as wide as the bar by default), circle animation (Siri wave, soft glow, none), circle zoom, bounce of the circle and of the results box, opening/closing duration, animation speed, search everything when typing, power options when typing, floating power button (off by default) and its side (left or right of the bar), first row (recent, most used, off), Original Siri category shortcuts for Applications, Files, Actions, Clipboard and Phone (defaults **Ctrl+1**, **Ctrl+2**, **Ctrl+3**, **Ctrl+4**, **Ctrl+5**; any combination starting with Ctrl, e.g. Ctrl+Shift+F or Ctrl+F2), and whether they also work with the launcher closed (off by default) |
 | ⑥ Opening | Open with the Windows key and/or the Start button |
 | ⑦ Apps and icons | Icon size, text size of the results (80 to 160 %), columns, scrolling direction, jiggle, drag to the taskbar to pin, icon gallery folder |
-| Search | Ignore accents (on by default), calculator |
+| Search | Ignore accents (on by default), calculator, weather in the bar and your city |
+| Voice | Voice search, while listening (Siri sphere or inside the bar), speech recognition (AI with your key or Windows voice typing), voice shortcut (none by default), Hey Siri, spoken replies and their voice, AI service, key, model and address |
+| Conversation | Conversations with the AI, keep them on this PC, anonymous by default, conversation model |
 | ⑧ Files | On/off, search history, list or icons, indexer, maximum results |
 | ⑨ Clipboard | On/off, number of items kept, how long a copy stays |
 | ⑩ Phone | On/off (off by default), notifications shown (1 to 10) |
@@ -222,15 +277,29 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 - Optional: [Everything](https://www.voidtools.com) for instant file search (run it normally, not as administrator)
 
 ## Privacy and files
-- The mod never goes online.
+- The mod goes online only for what you ask, and only to the services named here:
+  - **Weather**, when you ask for it: the city you name goes to Open-Meteo's geocoding (or, when it doesn't answer, to Photon, photon.komoot.io), or (nothing named) Windows' location gives the coordinates and BigDataCloud their place name, then Open-Meteo gives the weather. Free services, no account.
+  - **AI speech**, when you use the microphone with *AI with your key*: the recording goes to the service you picked, with your key. When listening starts, a request with the key (its list of models) opens the connection early, even if nothing ends up said.
+  - **AI voice** (*Spoken replies: who speaks → AI voice*): the text Siri says goes to Gemini, OpenAI or your own address (*Another*), whichever is your AI service, which sends back the audio (with Groq or Mistral, the Windows voice speaks instead).
+  - **Conversation**, when you ask Siri something: the conversation's messages (its last 16), today's date and time, the list of quick actions and, unless the conversation is anonymous, the names of your installed apps go to the same service. Nothing about your files is sent. Its answer can open or close an app, search, show the weather or run one of the quick actions.
+  - How each service treats what it gets is set by its own terms: for example, Groq says it doesn't train on API data, OpenAI says API data isn't used for training by default, and Google says the free tier of the Gemini API may be used to improve its products (the paid tier isn't). Check your service's policy before choosing it.
+  - **Test voice and microphone** (Help): a request with your key (the list of models) to check that the service accepts it.
+  - Turn off *Weather in the bar* and *Conversations with the AI*, use Windows voice typing (or no voice) and the Windows voice for spoken replies, and the mod never goes online.
+- **Hey Siri** listens with Windows' offline recognizer on this PC; nothing is sent until the phrase is heard. Once it is, what is said in the same breath (*Hey Siri, open Spotify*) goes to your AI service right away, with no click; with *Hey Siri: sensitivity → High*, also after a phrase the recognizer only half heard.
+- **Test voice and microphone** records 4 seconds on this PC only to measure the level (never saved or sent).
+- Files of your own (the conversations, the timers, the AI key, pictures dragged out) are kept in a folder for your Windows user only, inside the mod's storage folder (`Users\<your user's SID>`): other accounts of the PC can't open it.
+- Timers and reminders are kept in `Reminders.txt` there. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; a volatile key, so Windows itself drops it at sign-out; also removed when the mod is turned off and when the launcher starts); the timer pill's place is kept in the mod's settings.
+- Conversations are kept in `Chats.txt` there (never when anonymous or with *Conversations: keep them on this PC* off); the × in the side list deletes one. Your AI key is kept encrypted for your Windows user (`AiKey.bin`): never in a log or a backup. Paste it in the mod's panel; one typed in Windhawk's settings is moved there, and Windhawk's field can then be cleared.
 - Its own files (icons restored from a backup, the colors found for the gallery's images) are kept in the mod's storage folder, which Windhawk removes together with the mod. The gallery's images are only read from the folder you choose; backups are written only where you choose. **Create desktop shortcut** adds a shortcut to your desktop only when you pick it, and never replaces a file already there.
-- The clipboard history lives in memory only and is never written to disk.
+- The clipboard history lives in memory only (pictures compressed) and is never written to disk. A picture you drag out is saved as a PNG in your user's folder (`Pictures`), one file per picture, so it can be dropped as a file; that folder is emptied when the launcher starts and when the mod is turned off.
+- **Quick actions change Windows settings** when you pick or say them, and they stay changed: dark mode (`AppsUseLightTheme`, `SystemUsesLightTheme`) and transparency (`EnableTransparency`) in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, Game Mode (`AutoGameModeEnabled` in `HKEY_CURRENT_USER\Software\Microsoft\GameBar`), Bluetooth and Wi-Fi on or off, brightness (DDC/CI changes the monitor's own setting), volume and mute.
 - **Phone** (off by default): reads Phone Link's Start card and a temporary copy of its notifications list, on this PC only. The copy is written to the mod's storage folder (`Phone` subfolder) and deleted right after reading (a copy left by an interrupted read is deleted the next time the launcher starts); nothing is changed or sent. Notifications you clear are remembered (by their id only) until Phone Link drops them.
 
 ## Compatibility
 - **Right after a Windows update**: Windhawk may not have the symbols for the new Windows files yet, and the mod can't place its Start hook. It keeps working in a temporary way until they arrive: the Windows key and clicks on the Start button are caught directly and open the launcher as always; only Ctrl+Esc or a touch on the Start button shows Windows' own Start menu for a moment before the launcher takes its place. Nothing needs to be done; the normal way comes back by itself the next time the mod loads with the symbols available.
 - **Category shortcuts from any program** (off by default): when *Shortcuts → Also with the launcher closed* is on, Ctrl+1 … Ctrl+5 are registered as system hotkeys, so other programs no longer get them (for example, the browser's Ctrl+1 for the first tab). Leave it off, or pick other combinations, if you need those keys elsewhere.
 - **Fullscreen Start** (`fullscreen-start`): don't enable both. Each one replaces the Start menu through the same hook without calling the original, so only one of them would get the Windows key.
+- **Voice shortcut**: there is none by default. Whatever keys you pick stop doing what they did in every other program: **Alt+Space** opens each window's menu (Move, Size, Close) and is used by Spotlight Launcher and PowerToys Run; Ctrl+Shift+Space types a non-breaking space in Word. Only one program can have a shortcut; when it is taken, the log says so and the shortcut doesn't work.
 - **Spotlight Launcher**: it adds a separate search bar on Alt+Space and leaves the Start menu alone. This mod replaces the Start menu itself (Windows key and Start button) and adds app tabs, folders, files, clipboard history and actions. Both can be used together.
 
 ---
@@ -285,16 +354,16 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   - frost: Glass
   - glass: Liquid glass
   - tintedliquid: Custom glass
+  - smoke: Smoke glass
   - light: Light
-  - siri: Siri (macOS 27 gradient)
   - dark: Dark
   - oled: OLED (deep black)
   $options:pt-BR:
   - frost: Vidro
   - glass: Vidro líquido
   - tintedliquid: Vidro personalizado
+  - smoke: Vidro fumê
   - light: Claro
-  - siri: Siri (degradê do macOS 27)
   - dark: Escuro
   - oled: OLED (preto profundo)
 - language: auto
@@ -330,6 +399,177 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   $name:pt-BR: Ignorar acentos na pesquisa
   $description: 'Searching for "acao" also finds "ação", and the other way around, in apps, files, actions and the other categories'
   $description:pt-BR: 'Pesquisar "acao" também encontra "ação", e o contrário, em apps, arquivos, ações e nas outras categorias'
+- chat: true
+  $name: Conversations with the AI
+  $name:pt-BR: Conversas com a IA
+  $description: "As Siri on macOS 27: a question said or typed (Enter on \"— Ask Siri\") that is no command opens a conversation card, answered by your AI service (the AI speech key). Needs the key"
+  $description:pt-BR: "Como a Siri do macOS 27: uma pergunta falada ou digitada (Enter em \"— Perguntar à Siri\") que não é um comando abre um cartão de conversa, respondido pelo seu serviço de IA (a chave da voz por IA). Precisa da chave"
+- chatHistory: true
+  $name: "Conversations: keep them on this PC"
+  $name:pt-BR: "Conversas: guardar neste PC"
+  $description: "The side list of the conversation card (its expand button). Only on this PC; anonymous conversations are never kept"
+  $description:pt-BR: "A lista lateral do cartão de conversa (botão de expandir). Só neste PC; conversas anônimas nunca são guardadas"
+- chatAnonymous: false
+  $name: "Conversations: anonymous by default"
+  $name:pt-BR: "Conversas: anônimas por padrão"
+  $description: "Every new conversation starts anonymous: not kept, and nothing about this PC (your apps' names) is sent. The glasses button in the card switches it per conversation"
+  $description:pt-BR: "Toda conversa nova começa anônima: não é guardada, e nada sobre este PC (os nomes dos seus apps) é enviado. O botão de óculos no cartão troca isso por conversa"
+- chatModel: ""
+  $name: "Conversations: model (optional)"
+  $name:pt-BR: "Conversas: modelo (opcional)"
+  $description: "Empty: the service's usual one (Groq openai/gpt-oss-20b, Gemini gemini-3.1-flash-lite, OpenAI gpt-6-luna, Mistral mistral-small-latest)"
+  $description:pt-BR: "Vazio: o de sempre do serviço (Groq openai/gpt-oss-20b, Gemini gemini-3.1-flash-lite, OpenAI gpt-6-luna, Mistral mistral-small-latest)"
+- weather: true
+  $name: Weather in the bar
+  $name:pt-BR: Previsão do tempo na barra
+  $description: 'Type or say "weather" (here, with Windows'' location) or "weather in London": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn''t answer) and BigDataCloud, free, no account'
+  $description:pt-BR: 'Escreva ou diga "previsão do tempo" (aqui, pela localização do Windows) ou "tempo em Recife": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta'
+- weatherCity: ""
+  $name: Your city (weather)
+  $name:pt-BR: Sua cidade (previsão do tempo)
+  $description: 'Where "weather" with no city looks. Empty: Windows'' location (it needs Location and "Let desktop apps access your location" on)'
+  $description:pt-BR: 'Onde "previsão do tempo" sem cidade procura. Vazio: a localização do Windows (precisa da Localização e de "Permitir que aplicativos da área de trabalho acessem sua localização" ligadas)'
+- actionStatus: true
+  $name: Show what an action is doing
+  $name:pt-BR: Mostrar o que a ação está fazendo
+  $description: 'Floating and Original Siri: when an action runs (said or picked), the bar becomes a pill saying what it''s doing ("Turning off Bluetooth…"), then what it did, and the search bar comes back'
+  $description:pt-BR: 'Flutuante e Siri original: quando uma ação roda (falada ou escolhida), a barra vira uma pílula dizendo o que está fazendo ("Desativando o Bluetooth…"), depois o que fez, e a barra de pesquisa volta'
+- voiceAnimation: orb
+  $name: While listening
+  $name:pt-BR: Enquanto ouve
+  $description: "Siri sphere: as on macOS, the bar shrinks into a glass sphere that lights up while you speak (Floating and Original Siri). Inside the bar: it listens in the bar. Right-click the microphone for the settings"
+  $description:pt-BR: "Esfera da Siri: como no macOS, a barra se fecha numa esfera de vidro que acende enquanto você fala (Flutuante e Siri original). Dentro da barra: ouve na própria barra. Clique com o botão direito no microfone para as configurações"
+  $options:
+  - orb: Siri sphere (the bar turns into it)
+  - bar: Inside the bar
+  $options:pt-BR:
+  - orb: Esfera da Siri (a barra vira a esfera)
+  - bar: Dentro da barra
+- voiceEngine: ai
+  $name: Speech recognition
+  $name:pt-BR: Reconhecimento de voz
+  $description: "AI with your key: the mod listens itself and a speech AI (Groq's Whisper by default, free key) writes what you said; any phrase, file names too. Windows voice typing: the Win+H dictation"
+  $description:pt-BR: "IA com a sua chave: o próprio mod ouve e uma IA de fala (o Whisper da Groq por padrão, chave gratuita) escreve o que você disse; qualquer frase, nomes de arquivos também. Digitação por voz do Windows: o ditado do Win+H"
+  $options:
+  - ai: AI with your key (Groq, Gemini, OpenAI…)
+  - typing: Windows voice typing (Win+H)
+  $options:pt-BR:
+  - ai: IA com a sua chave (Groq, Gemini, OpenAI…)
+  - typing: Digitação por voz do Windows (Win+H)
+- voiceShortcut: ""
+  $name: Voice shortcut
+  $name:pt-BR: Atalho da voz
+  $description: "Starts the voice search from anywhere, even with the launcher closed (it opens and listens at once). Ctrl or Alt + a letter, number, F-key or Space (Alt+Space replaces the window menu of every program); empty: off (default)"
+  $description:pt-BR: "Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado (ele abre e já ouve). Ctrl ou Alt + uma letra, número, tecla F ou Espaço (Alt+Espaço substitui o menu da janela de todos os programas); vazio: desligado (padrão)"
+- heySiri: false
+  $name: "Hey Siri"
+  $name:pt-BR: "Hey Siri"
+  $description: "Say \"Hey Siri\" (or \"Oi Siri\") to start the voice search, as with the shortcut. Windows' own offline recognizer listens for the phrase on this PC (nothing is sent until it is heard); it needs an English speech recognizer. The microphone stays in use while this is on"
+  $description:pt-BR: "Diga \"Hey Siri\" (ou \"Oi Siri\") para começar a pesquisa por voz, como pelo atalho. O reconhecedor offline do próprio Windows ouve a frase neste PC (nada é enviado até ela ser ouvida); precisa de um reconhecedor de fala em inglês. O microfone fica em uso enquanto isto estiver ligado"
+- heySiriSensitivity: normal
+  $name: "Hey Siri: sensitivity"
+  $name:pt-BR: "Hey Siri: sensibilidade"
+  $description: "High: answers more often, also to the phrase half-heard (more false starts with talk or TV around). Low: only to the phrase clearly heard"
+  $description:pt-BR: "Alta: atende mais vezes, também à frase meio ouvida (mais ativações falsas com conversa ou TV por perto). Baixa: só à frase bem ouvida"
+  $options:
+  - low: Low
+  - normal: Normal
+  - high: High
+  $options:pt-BR:
+  - low: Baixa
+  - normal: Normal
+  - high: Alta
+- timerShow: notification
+  $name: "Show the running timer"
+  $name:pt-BR: "Mostrar o timer"
+  $description: "Notification: a Windows notification that stays on screen with a bar and the time left. Pill: a small pill in the theme's colors, always on top (drag it anywhere; right click to cancel)"
+  $description:pt-BR: "Notificação: uma notificação do Windows que fica na tela com uma barra e o tempo restante. Pílula: uma pequena pílula nas cores do tema, sempre visível (arraste para onde quiser; botão direito cancela)"
+  $options:
+  - notification: Notification
+  - pill: Pill
+  - both: Both
+  - none: None
+  $options:pt-BR:
+  - notification: Notificação
+  - pill: Pílula
+  - both: Ambas
+  - none: Nenhum
+- voiceReply: none
+  $name: "Spoken replies"
+  $name:pt-BR: "Respostas faladas"
+  $description: "Siri answers aloud what you asked by voice, with a Windows voice on this PC (offline): \"Opening Spotify\", \"Bluetooth on\", the weather, what a search found and, with Everything, the conversation's answers"
+  $description:pt-BR: "A Siri responde em voz alta o que você pediu por voz, com uma voz do Windows neste PC (offline): \"Abrindo Spotify\", \"Bluetooth ligado\", a previsão do tempo, o que a pesquisa encontrou e, com Tudo, as respostas da conversa"
+  $options:
+  - none: "Off"
+  - confirm: Confirmations, weather and searches
+  - all: Everything, also the conversation's answers
+  $options:pt-BR:
+  - none: Desligado
+  - confirm: Confirmações, tempo e pesquisas
+  - all: Tudo, também as respostas da conversa
+- voiceReplyVoice: auto
+  $name: "Spoken replies: voice"
+  $name:pt-BR: "Respostas faladas: voz"
+  $description: "auto: a voice in the launcher's language. Or the name of a Windows voice (the settings panel lists the ones on this PC)"
+  $description:pt-BR: "auto: uma voz no idioma do menu. Ou o nome de uma voz do Windows (o painel de configurações lista as que existem neste PC)"
+- voiceReplyEngine: windows
+  $name: "Spoken replies: who speaks"
+  $name:pt-BR: "Respostas faladas: quem fala"
+  $description: "Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini, OpenAI or your own address, with the key of AI speech), a moment later; the text goes to that service. With Groq or Mistral, the Windows voice speaks"
+  $description:pt-BR: "Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini, OpenAI ou o seu próprio endereço, com a chave da Voz por IA), um instante depois; o texto vai para esse serviço. Com Groq ou Mistral, a voz do Windows fala"
+  $options:
+  - windows: Windows voice
+  - ai: AI voice (Gemini or OpenAI)
+  $options:pt-BR:
+  - windows: Voz do Windows
+  - ai: Voz por IA (Gemini ou OpenAI)
+- voiceReplyAiVoice: ""
+  $name: "Spoken replies: AI voice (optional)"
+  $name:pt-BR: "Respostas faladas: voz da IA (opcional)"
+  $description: "Empty: Kore (Gemini) or coral (OpenAI). Gemini: Kore, Puck, Zephyr, Charon, Aoede, Leda… OpenAI: coral, alloy, nova, shimmer, sage…"
+  $description:pt-BR: "Vazio: Kore (Gemini) ou coral (OpenAI). Gemini: Kore, Puck, Zephyr, Charon, Aoede, Leda… OpenAI: coral, alloy, nova, shimmer, sage…"
+- voiceReplyAiModel: ""
+  $name: "Spoken replies: AI voice model (optional)"
+  $name:pt-BR: "Respostas faladas: modelo da voz da IA (opcional)"
+  $description: "Empty: gemini-3.8-flash-tts (Gemini) or gpt-4o-mini-tts (OpenAI)"
+  $description:pt-BR: "Vazio: gemini-3.8-flash-tts (Gemini) ou gpt-4o-mini-tts (OpenAI)"
+- voiceAiProvider: groq
+  $name: "AI speech: service"
+  $name:pt-BR: "Voz por IA: serviço"
+  $description: "Who turns your voice into text when Speech recognition is \"AI with your key\". Groq is recommended: very fast, and its key is free (console.groq.com/keys). The recording goes only to this service, only when you use the microphone"
+  $description:pt-BR: "Quem transforma sua voz em texto quando o Reconhecimento de voz é \"IA com a sua chave\". A Groq é a recomendada: muito rápida, e a chave é gratuita (console.groq.com/keys). A gravação vai só para esse serviço, só quando você usa o microfone"
+  $options:
+  - groq: Groq (Whisper, free key)
+  - gemini: Google Gemini (free key)
+  - openai: OpenAI
+  - mistral: Mistral (Voxtral)
+  - custom: Another, OpenAI-compatible (address below)
+  $options:pt-BR:
+  - groq: Groq (Whisper, chave gratuita)
+  - gemini: Google Gemini (chave gratuita)
+  - openai: OpenAI
+  - mistral: Mistral (Voxtral)
+  - custom: Outro, compatível com a OpenAI (endereço abaixo)
+- voiceAiKey: ""
+  $name: "AI speech: your key"
+  $name:pt-BR: "Voz por IA: sua chave"
+  $description: "Better pasted in the mod's own settings panel (the ⋯ button): there it is kept encrypted for your Windows user and never shows in a log. Pasted here, Windhawk writes it in its debug log when that is on; the mod then moves it to its encrypted store, and this field can be cleared. (Groq: console.groq.com/keys; Gemini: aistudio.google.com/apikey)"
+  $description:pt-BR: "Melhor colar no painel de configurações do próprio mod (o botão ⋯): lá ela fica criptografada para o seu usuário do Windows e nunca aparece em log. Colada aqui, o Windhawk a escreve no log de depuração quando ele está ligado; o mod então a passa para o armazenamento criptografado, e este campo pode ser apagado. (Groq: console.groq.com/keys; Gemini: aistudio.google.com/apikey)"
+- voiceAiModel: ""
+  $name: "AI speech: model (optional)"
+  $name:pt-BR: "Voz por IA: modelo (opcional)"
+  $description: "Empty: the service's usual one (Groq whisper-large-v3-turbo, Gemini gemini-3.1-flash-lite, OpenAI gpt-transcribe, Mistral voxtral-mini-latest)"
+  $description:pt-BR: "Vazio: o de sempre do serviço (Groq whisper-large-v3-turbo, Gemini gemini-3.1-flash-lite, OpenAI gpt-transcribe, Mistral voxtral-mini-latest)"
+- voiceAiUrl: ""
+  $name: "AI speech: address (Another service)"
+  $name:pt-BR: "Voz por IA: endereço (Outro serviço)"
+  $description: "Its base address, as https://host/v1 (the mod calls /audio/transcriptions on it)"
+  $description:pt-BR: "O endereço base, como https://servidor/v1 (o mod chama /audio/transcriptions nele)"
+- voiceSearch: true
+  $name: Voice search
+  $name:pt-BR: Pesquisa por voz
+  $description: 'A microphone in the search bar (or the voice shortcut): say what to look for, a command such as "turn on Bluetooth" or "open Spotify", or a question for the conversation. The microphone takes the place of the settings button: right-click it (it turns into a gear) to open the settings'
+  $description:pt-BR: 'Um microfone na barra de pesquisa (ou o atalho da voz): diga o que procurar, um comando como "ligar o Bluetooth" ou "abrir Spotify", ou uma pergunta para a conversa. O microfone fica no lugar do botão de configurações: clique com o botão direito nele (ele vira uma engrenagem) para abrir as configurações'
 - performance: normal
   $name: Performance
   $name:pt-BR: Desempenho
@@ -430,18 +670,18 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
     $description: "How much the glass bends what is behind it at the edges. 0 = no bending (the Glass theme never bends)"
     $description:pt-BR: "Quanto o vidro curva o que está atrás dele nas bordas. 0 = sem curvatura (o tema Vidro nunca curva)"
   - tintLevel: 100
-    $name: "Custom glass theme: color strength at the top (%)"
-    $name:pt-BR: "Tema Vidro personalizado: força da cor no topo (%)"
+    $name: "Custom glass and Smoke glass themes: color strength at the top (%)"
+    $name:pt-BR: "Temas Vidro personalizado e Vidro fumê: força da cor no topo (%)"
     $description: "100 = solid at the top; lower lets the background show through the dark part too"
     $description:pt-BR: "100 = sólido no topo; menos deixa o fundo aparecer também na parte escura"
   - tintReach: 29
-    $name: "Custom glass theme: how far down the color goes (%)"
-    $name:pt-BR: "Tema Vidro personalizado: até onde a cor desce (%)"
+    $name: "Custom glass and Smoke glass themes: how far down the color goes (%)"
+    $name:pt-BR: "Temas Vidro personalizado e Vidro fumê: até onde a cor desce (%)"
     $description: "Where the color gives way to the clear glass: lower values keep it near the top, higher values bring it down"
     $description:pt-BR: "Onde a cor dá lugar ao vidro transparente: valores baixos a mantêm perto do topo, valores altos a trazem para baixo"
   - tintColor: "#050505"
-    $name: "Custom glass theme: glass color"
-    $name:pt-BR: "Tema Vidro personalizado: cor do vidro"
+    $name: "Custom glass and Smoke glass themes: glass color"
+    $name:pt-BR: "Temas Vidro personalizado e Vidro fumê: cor do vidro"
     $description: "Starts black (#050505); any color works"
     $description:pt-BR: "Começa preto (#050505); qualquer cor funciona"
   - glassEffect: true
@@ -627,11 +867,6 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
     $name:pt-BR: "Arquivos: linhas da caixa de resultados"
     $description: "How many rows show before it scrolls"
     $description:pt-BR: "Quantas linhas aparecem antes de rolar"
-  - actionsWidth: 680
-    $name: "Actions: results box width (px)"
-    $name:pt-BR: "Ações: largura da caixa de resultados (px)"
-    $description: 0 = same width as the bar
-    $description:pt-BR: "0 = mesma largura da barra"
   - actionsRows: 3
     $name: "Actions: results box rows"
     $name:pt-BR: "Ações: linhas da caixa de resultados"
@@ -792,6 +1027,11 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   - enabled: true
     $name: Files category
     $name:pt-BR: "Categoria Arquivos"
+  - preview: true
+    $name: A click previews the file
+    $name:pt-BR: "Um clique pré-visualiza o arquivo"
+    $description: "In Files and in the general search, a click on a picture, a video, a song or a document shows its preview (Enter opens it)"
+    $description:pt-BR: "Em Arquivos e na pesquisa geral, um clique numa imagem, num vídeo, numa música ou num documento mostra a pré-visualização (Enter abre)"
   - history: true
     $name: Remember searches
     $name:pt-BR: "Lembrar pesquisas"
@@ -858,6 +1098,73 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
     - 8h: 8 horas
     - 24h: 1 dia
     - 7d: 7 dias
+  - drop: false
+    $name: Drop shelf
+    $name:pt-BR: "Prateleira Drop"
+    $description: "Drag something to the top center of the screen: a shelf opens to keep it, shown at the top of the Clipboard category"
+    $description:pt-BR: "Arraste algo até o centro do topo da tela: abre uma prateleira para guardar, mostrada no topo da Área de transferência"
+  - dropPreview: inside
+    $name: Previews open
+    $name:pt-BR: "Pré-visualizações abrem"
+    $options:
+    - inside: Inside the launcher
+    - floating: In a floating card
+    - list: Opening in the list, under its row
+    $options:pt-BR:
+    - inside: Dentro do launcher
+    - floating: Num cartão flutuante
+    - list: Abrindo na própria lista, sob a linha
+  - dropTrigger: top
+    $name: How the Drop shelf opens
+    $name:pt-BR: "Como a prateleira Drop abre"
+    $description: "Drag something to the top center of the screen, or shake it from side to side while dragging (the shelf opens under the mouse)"
+    $description:pt-BR: "Arraste algo até o centro do topo da tela, ou sacuda de um lado para o outro enquanto arrasta (a prateleira abre sob o mouse)"
+    $options:
+    - top: Drag it to the top of the screen
+    - shake: Shake it while dragging
+    - both: Either one
+    $options:pt-BR:
+    - top: Arrastar até o topo da tela
+    - shake: Sacudir enquanto arrasta
+    - both: Qualquer um dos dois
+  - dropStyle: pill
+    $name: Drop shelf look
+    $name:pt-BR: "Formato da prateleira Drop"
+    $description: "Left part keeps, right part deletes (files go to the Recycle Bin)"
+    $description:pt-BR: "A parte esquerda guarda, a direita apaga (arquivos vão para a Lixeira)"
+    $options:
+    - pill: Pill (floating under the top edge)
+    - notch: Notch (hanging from the top edge)
+    $options:pt-BR:
+    - pill: Pílula (flutuando abaixo do topo)
+    - notch: Notch (pendurado no topo)
+  - dropTheme: follow
+    $name: Drop shelf theme
+    $name:pt-BR: "Tema da prateleira Drop"
+    $options:
+    - follow: Same as the Siri
+    - frost: Glass
+    - glass: Liquid glass
+    - tintedliquid: Custom glass
+    - smoke: Smoke glass
+    - light: Light
+    - dark: Dark
+    - oled: OLED (deep black)
+    $options:pt-BR:
+    - follow: Igual ao da Siri
+    - frost: Vidro
+    - glass: Vidro líquido
+    - tintedliquid: Vidro personalizado
+    - smoke: Vidro fumê
+    - light: Claro
+    - dark: Escuro
+    - oled: OLED (preto profundo)
+  - dropKeepColor: "#34C759"
+    $name: "Drop shelf: Keep color"
+    $name:pt-BR: "Prateleira Drop: cor de Guardar"
+  - dropDeleteColor: "#FF453A"
+    $name: "Drop shelf: Delete color"
+    $name:pt-BR: "Prateleira Drop: cor de Apagar"
   $name: "⑨ Clipboard"
   $name:pt-BR: "⑨ Área de transferência"
 - phone:
@@ -880,6 +1187,7 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 #include <shellscalingapi.h>
 // Shell: apps folder, icons, launching
 #include <shlobj.h>
+#include <shcore.h>
 #include <shobjidl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
@@ -905,6 +1213,16 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 #include <atomic>
 #include <mutex>
 #include <uiautomation.h>
+#include <commctrl.h>
+#include <mmdeviceapi.h>
+#include <endpointvolume.h>
+#include <winhttp.h>
+#include <sapi.h>
+#include <wincrypt.h>
+#include <sddl.h>
+#include <mfapi.h>
+#include <mfmediaengine.h>
+#include <wbemidl.h>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -917,6 +1235,20 @@ using Microsoft::WRL::ComPtr;
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
+
+// Numbers read and written with a decimal point whatever the process's C locale is: another part of Explorer can call
+// setlocale (pt-BR: a decimal comma), and strtod/swprintf would then read "-46.67" as -46 and write URLs with commas
+_locale_t g_cLocale = nullptr;   // (made in Wh_ModInit, freed in Wh_ModUninit)
+double NumRead(const char* s, char** end) { return g_cLocale ? _strtod_l(s, end, g_cLocale) : strtod(s, end); }
+double NumReadW(const wchar_t* s, wchar_t** end) { return g_cLocale ? _wcstod_l(s, end, g_cLocale) : wcstod(s, end); }
+void NumPrint(wchar_t* buf, size_t size, const wchar_t* format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (g_cLocale) _vsnwprintf_l(buf, size - 1, format, g_cLocale, args);
+    else _vsnwprintf(buf, size - 1, format, args);
+    va_end(args);
+    buf[size - 1] = 0;
+}
 
 // Automatic UI localization based on the current Windows display/UI language.
 // Supported languages: Portuguese, English, Spanish, French, German, Italian and Simplified Chinese.
@@ -972,6 +1304,7 @@ const UiTranslation kUiTranslations[] = {
     {L"Nothing found", L"Nada encontrado", L"No se encontró nada", L"Aucun résultat", L"Nichts gefunden", L"Nessun risultato"},
     {L"Lock", L"Bloquear", L"Bloquear", L"Verrouiller", L"Sperren", L"Blocca"},
     {L"Sleep", L"Suspender", L"Suspender", L"Mettre en veille", L"Energie sparen", L"Sospendi"},
+    {L"Hibernate", L"Hibernar", L"Hibernar", L"Mettre en veille prolongée", L"Ruhezustand", L"Iberna"},
     {L"Restart", L"Reiniciar", L"Reiniciar", L"Redémarrer", L"Neu starten", L"Riavvia"},
     {L"Shut down", L"Desligar", L"Apagar", L"Arrêter", L"Herunterfahren", L"Arresta"},
     {L"Sign out", L"Sair", L"Cerrar sesión", L"Se déconnecter", L"Abmelden", L"Esci"},
@@ -991,6 +1324,7 @@ const UiTranslation kUiTranslations[] = {
     {L"Change icon...", L"Alterar ícone...", L"Cambiar icono...", L"Changer l’icône...", L"Symbol ändern...", L"Cambia icona..."},
     {L"Reset icon", L"Redefinir ícone", L"Restablecer icono", L"Réinitialiser l’icône", L"Symbol zurücksetzen", L"Reimposta icona"},
     {L"Uninstall", L"Desinstalar", L"Desinstalar", L"Désinstaller", L"Deinstallieren", L"Disinstalla"},
+    {L"Run as administrator", L"Executar como administrador", L"Ejecutar como administrador", L"Exécuter en tant qu’administrateur", L"Als Administrator ausführen", L"Esegui come amministratore"},
     {L"Open file location", L"Abrir local do arquivo", L"Abrir ubicación del archivo", L"Ouvrir l’emplacement du fichier", L"Dateispeicherort öffnen", L"Apri percorso file"},
     {L"Remove from history", L"Remover do histórico", L"Quitar del historial", L"Retirer de l’historique", L"Aus Verlauf entfernen", L"Rimuovi dalla cronologia"},
     {L"Remove this item", L"Remover este item", L"Quitar este elemento", L"Retirer cet élément", L"Dieses Element entfernen", L"Rimuovi questo elemento"},
@@ -1057,6 +1391,46 @@ PCWSTR TabLabel(int id) {
 // Simplified Chinese, by the English text (the interface strings of both tables above and the settings panel)
 struct ZhTranslation { PCWSTR en, zh; };
 const ZhTranslation kZhTranslations[] = {
+    {L"Drop shelf", L"Drop 暂存架"},
+    {L"Drop shelf look", L"Drop 暂存架样式"},
+    {L"Drop shelf theme", L"Drop 暂存架主题"},
+    {L"How the Drop shelf opens", L"Drop 暂存架的打开方式"},
+    {L"While listening", L"聆听时"},
+    {L"Show what an action is doing", L"显示操作正在做什么"},
+    {L"Siri sphere (the bar turns into it)", L"Siri 球体（搜索栏变成球体）"},
+    {L"Inside the bar", L"在搜索栏内"},
+    {L"Siri sphere: as on macOS, the bar shrinks into a glass sphere that lights up while you speak (Floating and Original Siri; Window and Fullscreen listen inside the bar). Right-click the microphone for the settings",
+     L"Siri 球体：和 macOS 一样，搜索栏收缩成一个玻璃球，说话时会亮起（浮动和原版 Siri；窗口和全屏在搜索栏内聆听）。右键单击麦克风打开设置"},
+    {L"Turn on Voice search first", L"请先开启语音搜索"},
+    {L"Drag something to the top center of the screen, or shake it from side to side while dragging (the shelf opens under the mouse)", L"把内容拖到屏幕顶部中间，或在拖动时左右摇晃（暂存架会在鼠标下方打开）"},
+    {L"Drag it to the top of the screen", L"拖到屏幕顶部"},
+    {L"Shake it while dragging", L"拖动时摇晃"},
+    {L"Either one", L"两者皆可"},
+    {L"Same as the Siri", L"与 Siri 相同"},
+    {L"The Siri's theme, or one of its own (the glass, backlight and border settings are the Siri theme's)", L"使用 Siri 的主题或单独的主题（玻璃、背光和边框设置沿用 Siri 主题）"},
+    {L"Drop shelf: Keep color", L"Drop 暂存架：保存颜色"},
+    {L"Drop shelf: Delete color", L"Drop 暂存架：删除颜色"},
+    {L"Left part keeps, right part deletes (files go to the Recycle Bin)", L"左侧保存，右侧删除（文件移到回收站）"},
+    {L"Pill (floating under the top edge)", L"胶囊（悬浮在顶部边缘下方）"},
+    {L"Notch (hanging from the top edge)", L"刘海（挂在顶部边缘）"},
+    {L"Turn on the Drop shelf first", L"请先开启 Drop 暂存架"},
+    {L"Keep", L"保存"},
+    {L"Delete", L"删除"},
+    {L"Only files", L"仅限文件"},
+    {L"Takes it off the list", L"从列表中移除"},
+    {L"To the Recycle Bin", L"移到回收站"},
+    {L"Kept in the Drop (%d)", L"已保存到 Drop（%d）"},
+    {L"Sent to the Recycle Bin", L"已移到回收站"},
+    {L"Taken off the list", L"已从列表中移除"},
+    {L"Drag something to the top center of the screen: a shelf opens to keep it. It shows up at the top of this category, to drag it out later",
+     L"把内容拖到屏幕顶部中间：会打开一个暂存架来保存它。它显示在此分类顶部，稍后可再拖出"},
+    {L"Clear the Drop", L"清空 Drop"},
+    {L"Kept in the Drop", L"已保存到 Drop"},
+    {L"Files, texts and pictures", L"文件、文本和图片"},
+    {L"%d item(s) in the Drop", L"Drop 中有 %d 项"},
+    {L"Picture", L"图片"},
+    {L"Image", L"图片"},
+    {L"%d \u00D7 %d   \u00B7   drag it anywhere to paste", L"%d \u00D7 %d   \u00B7   拖到任意位置粘贴"},
     {L"Your phone from Phone Link: battery and notifications", L"通过“手机连接”查看手机：电量和通知"},
     {L"Notifications shown", L"显示的通知数"},
     {L"How many notifications show at once. When the phone has more, they scroll inside their own box", L"同时显示的通知数量。手机上更多的通知会在其自己的框内滚动"},
@@ -1099,7 +1473,6 @@ const ZhTranslation kZhTranslations[] = {
     {L"Backlight", L"背光"},
     {L"A colored glow around the bar, the results box and the buttons, with a bright line at the bottom", L"搜索栏、结果框和按钮周围的彩色光晕，底部有一条亮线"},
     {L"Backlight color", L"背光颜色"},
-    {L"Starts blue; any color works", L"默认为蓝色；任何颜色都可以"},
     {L"Turn on Backlight first", L"请先开启背光"},
     {L"Open the results box", L"打开结果框"},
     {L"Floating: click the search bar, or just rest the mouse on it, to show the apps", L"浮动：单击搜索栏，或将鼠标悬停在其上，即可显示应用"},
@@ -1107,13 +1480,10 @@ const ZhTranslation kZhTranslations[] = {
     {L"On mouse over", L"鼠标悬停时"},
     {L"Glass follows the background live", L"玻璃实时跟随背景"},
     {L"Settings window", L"设置窗口"},
-    {L"The look of this window: the theme's, or its own", L"此窗口的外观：跟随主题，或使用自己的外观"},
     {L"Tone", L"色调"},
     {L"Light: a white glass with dark text. Dark: a smoky glass with white text", L"浅色：白色玻璃配深色文字。深色：烟灰玻璃配白色文字"},
     {L"Follow the theme, or a glass of its own: light or dark, with the blur and transparency you choose. The same for every theme", L"跟随主题，或使用独立玻璃：浅色或深色，模糊度和透明度可选。所有主题相同"},
-    {L"Only with Background blur above 0", L"仅在背景模糊大于 0 时可用"},
     {L"On: the glass follows videos and animated wallpapers (the launcher then stays out of screenshots and recordings). Off: a still picture, lighter on the PC", L"开启：玻璃跟随视频和动态壁纸（启动器不会出现在截图和录屏中）。关闭：一张静态图片，更省资源"},
-    {L"Background of this window", L"此窗口的背景"},
     {L"Follow the theme, or a glass of its own with the blur you choose. The same for every theme", L"跟随主题，或使用你选择模糊度的独立玻璃。所有主题相同"},
     {L"Follow the theme", L"跟随主题"},
     {L"Blur", L"模糊"},
@@ -1121,8 +1491,8 @@ const ZhTranslation kZhTranslations[] = {
     {L"Transparency", L"透明度"},
     {L"The theme and, under it, everything of its own: each theme keeps its own; what it doesn't use is hidden", L"主题及其下方的专属设置：每个主题各自保存；不使用的设置会隐藏"},
     {L"Custom glass", L"自定义玻璃"},
+    {L"Smoke glass", L"烟熏玻璃"},
     {L"Customize theme", L"自定义主题"},
-    {L"Transparency, glass, menus and, for the chosen mode, the Siri bar, the window and the animations. Each theme keeps its own", L"透明度、玻璃、菜单，以及所选模式下的 Siri 栏、窗口和动画。每个主题各自保存"},
     {L"Restore theme defaults", L"恢复主题默认值"},
     {L"Brings this theme back to how it comes. Its values are then kept for this theme, so changing them in Windhawk's Settings tab no longer reaches it", L"将此主题恢复为初始状态。之后这些值会保存在此主题中，在 Windhawk 的设置标签页中更改它们将不再影响它"},
     {L"Look", L"外观"},
@@ -1134,12 +1504,9 @@ const ZhTranslation kZhTranslations[] = {
     {L"Results: Files", L"结果：文件"},
     {L"Results: Actions", L"结果：操作"},
     {L"Results: Clipboard", L"结果：剪贴板"},
-    {L"Customize ›", L"自定义 ›"},
     {L"Turn on Glass effect first", L"请先开启玻璃效果"},
     {L"Only with Refraction above 0", L"仅在折射大于 0 时可用"},
     {L"Mode, language and how the launcher opens", L"模式、语言和菜单的打开方式"},
-    {L"The theme, and how to make it your own", L"主题，以及如何让它成为你的风格"},
-    {L"Everything that belongs to the chosen theme and mode. Each theme keeps its own; what it doesn't use is hidden", L"属于所选主题和模式的全部设置。每个主题各自保存；不使用的设置会隐藏"},
     {L"Apps", L"应用"},
     {L"Files", L"文件"},
     {L"Clipboard", L"剪贴板"},
@@ -1160,6 +1527,7 @@ const ZhTranslation kZhTranslations[] = {
     {L"Nothing found", L"未找到任何内容"},
     {L"Lock", L"锁定"},
     {L"Sleep", L"睡眠"},
+    {L"Hibernate", L"休眠"},
     {L"Restart", L"重启"},
     {L"Shut down", L"关机"},
     {L"Sign out", L"注销"},
@@ -1179,6 +1547,7 @@ const ZhTranslation kZhTranslations[] = {
     {L"Change icon...", L"更改图标..."},
     {L"Reset icon", L"恢复图标"},
     {L"Uninstall", L"卸载"},
+    {L"Run as administrator", L"以管理员身份运行"},
     {L"Open file location", L"打开文件所在的位置"},
     {L"Remove from history", L"从历史记录中删除"},
     {L"Remove this item", L"删除此项"},
@@ -1234,6 +1603,8 @@ const ZhTranslation kZhTranslations[] = {
     {L"Everything did not reply", L"Everything 没有响应"},
     {L"Calculator", L"计算器"},
     {L"Ignore accents", L"忽略重音符号"},
+    {L"Voice search", L"语音搜索"},
+    {L"A microphone in the search bar (or the voice shortcut): say what to look for, a command such as \"turn on Bluetooth\" or \"open Spotify\", or a question for the conversation", L"搜索栏中的麦克风（或语音快捷键）：说出要查找的内容、“打开蓝牙”或“打开 Spotify”等命令，或向对话提问"},
     {L"Searching for \"acao\" also finds \"ação\", and the other way around, in apps, files, actions and the other categories", L"搜索“acao”也能找到“ação”，反之亦然，适用于应用、文件、操作和其他类别"},
     {L"Windows Settings", L"Windows 设置"},
     {L"Display", L"显示"},
@@ -1300,12 +1671,7 @@ const ZhTranslation kZhTranslations[] = {
     {L"Menus", L"菜单"},
     {L"How the item under the mouse is highlighted (Clear glass theme). Colored is like macOS; Frosted lets the glass show through", L"鼠标所指项目的高亮方式（透明玻璃主题）。彩色与 macOS 相同；磨砂会透出玻璃"},
     {L"How blurred the icons behind a right-click menu look, so its text is easy to read. 100 = default, 0 = none", L"右键菜单背后图标的模糊程度，让菜单文字更易阅读。100 = 默认，0 = 无"},
-    {L"Translucent glass: flat glass with a soft live blur. Liquid glass: the background bends at the edges, like macOS 26 (heavier). For the Clear glass and Siri themes; applies the next time it opens", L"半透明玻璃：平直的玻璃，带柔和的实时模糊。液态玻璃：背景在边缘弯曲，像 macOS 26（更耗性能）。适用于透明玻璃和 Siri 主题；下次打开时生效"},
-    {L"How much the liquid glass bends what is behind it", L"液态玻璃对背后内容的弯曲程度"},
     {L"Videos move inside the glass, but the launcher no longer shows in screenshots and recordings. Used the next time it opens", L"视频会在玻璃中流动，但启动器将不再出现在截图和录屏中。下次打开时生效"},
-    {L"The color of the glass", L"玻璃的颜色"},
-    {L"How solid that color is. 100 = no transparency", L"该颜色的不透明程度。100 = 不透明"},
-    {L"Darker at the top of the bar, lighter at the bottom of the results. 0 = off", L"搜索栏顶部较暗，结果底部较亮。0 = 关闭"},
     {L"Border", L"边框"},
     {L"Apps, actions, folders and files in one list, like Spotlight. Off: typing goes to Applications", L"应用、操作、文件夹和文件显示在同一个列表中，像 Spotlight 一样。关闭时：输入内容进入应用程序"},
     {L"Search for files and folders on this PC", L"在此电脑上搜索文件和文件夹"},
@@ -1345,15 +1711,7 @@ const ZhTranslation kZhTranslations[] = {
     {L"Selected apps shake, as on an iPhone", L"选中的应用会抖动，像 iPhone 一样"},
     {L"Drop an app on the taskbar and it stays pinned there", L"把应用拖到任务栏上即可固定在那里"},
     {L"Your icons", L"你的图标"},
-    {L"Mode, theme, language and how the launcher opens", L"模式、主题、语言以及启动器的打开方式"},
-    {L"Glass, corners, blur, text and menus", L"玻璃、圆角、模糊、文字和菜单"},
-    {L"Your own colors, used when the theme is Custom", L"你自己的颜色，主题为自定义时使用"},
     {L"What the bar finds: everything at once, files and your copies", L"搜索栏能找到的内容：综合搜索、文件和你复制的内容"},
-    {L"The bar of the Floating and Original Siri modes and its buttons", L"浮动和原版 Siri 模式的搜索栏及其按钮"},
-    {L"Results size", L"结果大小"},
-    {L"How wide and tall the results box is in each category", L"每个分类中结果框的宽度和高度"},
-    {L"The Launchpad-style grid: size, search and power button", L"Launchpad 风格的网格：大小、搜索和电源按钮"},
-    {L"How the launcher opens and closes in each mode", L"启动器在各模式下的打开和关闭方式"},
     {L"Keyboard shortcuts", L"键盘快捷键"},
     {L"Ctrl shortcuts that jump to a category", L"直接跳转到某个分类的 Ctrl 快捷键"},
     {L"Icon size, columns, scrolling and your own icons", L"图标大小、列数、滚动和你自己的图标"},
@@ -1372,7 +1730,6 @@ const ZhTranslation kZhTranslations[] = {
     {L"Graphics card", L"显卡"},
     {L"Processor (experimental)", L"处理器（实验性）"},
     {L"Typing in Search looks everywhere", L"在搜索中输入时搜索所有内容"},
-    {L"Original Siri. Apps, actions, folders and files in one list, like Spotlight. Off: typing goes to Applications", L"原版 Siri。应用、操作、文件夹和文件显示在同一个列表中，像 Spotlight 一样。关闭时：输入内容进入应用程序"},
     {L"Folders", L"文件夹"},
     {L"Documents and files", L"文档和文件"},
     {L"Searching files...", L"正在搜索文件..."},
@@ -1380,7 +1737,6 @@ const ZhTranslation kZhTranslations[] = {
     {L"Not used by the mode you chose (%ls)", L"所选模式不使用此项（%ls）"},
     {L"Side of the power button", L"电源按钮的位置"},
     {L"Selection in menus", L"菜单中的选中效果"},
-    {L"Clear glass theme. Colored is like macOS; Frosted lets the glass show through", L"透明玻璃主题。彩色与 macOS 相同；磨砂会透出玻璃"},
     {L"Glass", L"玻璃"},
     {L"Colored", L"彩色"},
     {L"Frosted color", L"磨砂色"},
@@ -1404,19 +1760,8 @@ const ZhTranslation kZhTranslations[] = {
     {L"White", L"白色"},
     {L"Black", L"黑色"},
     {L"Blur behind menus", L"菜单背后的模糊"},
-    {L"Right-click menus. 100 = default, 0 = none", L"右键菜单。100 = 默认，0 = 无"},
-    {L"Applications: results width", L"应用程序：结果宽度"},
-    {L"Applications: result rows", L"应用程序：结果行数"},
-    {L"Files: results width", L"文件：结果宽度"},
-    {L"Files: result rows", L"文件：结果行数"},
-    {L"Actions: results width", L"操作：结果宽度"},
-    {L"Actions: result rows", L"操作：结果行数"},
-    {L"Clipboard: results width", L"剪贴板：结果宽度"},
-    {L"Clipboard: result rows", L"剪贴板：结果行数"},
     {L"0 = same width as the bar", L"0 = 与搜索栏同宽"},
     {L"As the bar", L"与搜索栏相同"},
-    {L"Theme defaults", L"主题默认值"},
-    {L"Brings back the chosen theme's own look: its transparency, corners, blur and glass", L"恢复所选主题自己的外观：透明度、圆角、模糊和玻璃"},
     {L"Each theme keeps its own; Light and OLED start solid. 100 = completely clear", L"每个主题各自保存；浅色和 OLED 默认不透明。100 = 完全透明"},
     {L"Restore all defaults", L"恢复所有默认设置"},
     {L"Every setting goes back to how the mod comes, and the bar to the center. Folders, tabs and custom icons stay", L"所有设置恢复为模组的初始状态，搜索栏回到中央。文件夹、标签和自定义图标保留"},
@@ -1450,25 +1795,14 @@ const ZhTranslation kZhTranslations[] = {
     {L"Type the icon's name...", L"输入图标名称..."},
     {L"Put the bar back in the center", L"将搜索栏放回中央"},
     {L"General", L"通用"},
-    {L"Launcher mode and theme", L"启动器模式和主题"},
     {L"Appearance", L"外观"},
-    {L"Glass, corners and background blur", L"玻璃、圆角和背景模糊"},
     {L"Custom theme", L"自定义主题"},
-    {L"Used when the theme is Custom", L"主题为自定义时使用"},
     {L"Siri bar", L"Siri 搜索栏"},
-    {L"Size of the bar and of the results box", L"搜索栏和结果框的大小"},
     {L"Animations", L"动画"},
-    {L"How the bar opens and closes", L"搜索栏的打开和关闭方式"},
     {L"Shortcuts", L"快捷键"},
-    {L"Ctrl shortcuts for the categories", L"各分类的 Ctrl 快捷键"},
     {L"Window and Fullscreen", L"窗口和全屏"},
-    {L"Only for the Window and Fullscreen modes", L"仅用于窗口和全屏模式"},
     {L"Opening", L"打开方式"},
-    {L"What opens the launcher", L"用什么打开启动器"},
     {L"Apps and icons", L"应用和图标"},
-    {L"Icons, columns and scrolling", L"图标、列数和滚动"},
-    {L"File search and its history", L"文件搜索及其历史"},
-    {L"Clipboard history", L"剪贴板历史"},
     {L"Original Siri", L"原版 Siri"},
     {L"Floating", L"浮动"},
     {L"Window", L"窗口"},
@@ -1482,12 +1816,10 @@ const ZhTranslation kZhTranslations[] = {
     {L"100 = solid at the top; lower lets the background show through the dark part too. The clear part follows Glass transparency", L"100 = 顶部不透明；数值越低，深色部分也会透出背景。透明部分跟随玻璃透明度"},
     {L"Where the color gives way to the clear glass: lower values keep it near the top, higher values bring it down", L"颜色过渡到透明玻璃的位置：数值低则靠近顶部，数值高则向下延伸"},
     {L"Starts black; any color works. Light colors get dark text", L"默认为黑色；可用任意颜色。浅色会使用深色文字"},
-    {L"Only for the Custom liquid glass theme", L"仅适用于自定义液态玻璃主题"},
     {L"Siri gradient", L"Siri 渐变"},
     {L"Dark", L"深色"},
     {L"OLED (deep black)", L"OLED（纯黑）"},
     {L"Custom", L"自定义"},
-    {L"Translucent glass", L"半透明玻璃"},
     {L"Until Windows restarts", L"直到 Windows 重启"},
     {L"15 minutes", L"15 分钟"},
     {L"1 hour", L"1 小时"},
@@ -1518,39 +1850,27 @@ const ZhTranslation kZhTranslations[] = {
     {L"Windows Search", L"Windows 搜索"},
     {L"Direct scan (slow)", L"直接扫描（较慢）"},
     {L"Mode", L"模式"},
-    {L"The new mode is used the next time the launcher opens", L"新模式将在下次打开启动器时使用"},
     {L"Theme", L"主题"},
     {L"Back up", L"备份"},
     {L"Restore a backup", L"恢复备份"},
     {L"Brings everything back from a backup file, even after reinstalling the mod or on another PC", L"从备份文件恢复所有内容，即使重装了模组或在另一台电脑上也可以"},
     {L"Glass transparency", L"玻璃透明度"},
     {L"Corner rounding", L"圆角"},
-    {L"Window, open folders and the Siri panel", L"窗口、打开的文件夹和 Siri 面板"},
     {L"Background blur", L"背景模糊"},
     {L"0 = none. The live blur needs Windows' transparency effects", L"0 = 无。实时模糊需要开启 Windows 的透明效果"},
-    {L"Clear glass style", L"透明玻璃样式"},
-    {L"Clear glass and Siri themes, in Floating and Original Siri. Liquid bends the background at the edges, like macOS 26. Shows the next time the launcher opens", L"透明玻璃和 Siri 主题，用于浮动和原版 Siri 模式。液态会在边缘弯曲背景，像 macOS 26。下次打开启动器时生效"},
     {L"Refraction at the edges", L"边缘折射"},
     {L"Liquid glass", L"液态玻璃"},
-    {L"Glass effect on Light, Dark and OLED", L"浅色、深色和 OLED 的玻璃效果"},
     {L"Light on the top, the thickness of the glass at the edges and a beveled rim", L"顶部的光泽、边缘的玻璃厚度和斜面边框"},
     {L"Liquid glass follows the background live", L"液态玻璃实时跟随背景"},
     {L"Videos move inside the glass, but the launcher no longer shows in screenshots and recordings. Applies the next time it opens", L"视频会在玻璃中流动，但启动器将不再出现在截图和录屏中。下次打开时生效"},
     {L"Color", L"颜色"},
     {L"Opacity", L"不透明度"},
-    {L"Dark-to-light gradient", L"由暗到亮的渐变"},
     {L"Floating and Original Siri. 0 = off", L"浮动和原版 Siri。0 = 关闭"},
-    {L"Border width", L"边框宽度"},
-    {L"0 = no border", L"0 = 无边框"},
-    {L"Border color", L"边框颜色"},
-    {L"Border opacity", L"边框不透明度"},
     {L"Bar width", L"搜索栏宽度"},
     {L"Bar height", L"搜索栏高度"},
     {L"First row of apps", L"第一行应用"},
-    {L"Original Siri, separated by a line", L"原版 Siri，用一条线分隔"},
     {L"Power options when typing shut down, restart…", L"输入关机、重启等词时显示电源选项"},
     {L"Floating power button", L"浮动电源按钮"},
-    {L"Next to the bar", L"在搜索栏旁边"},
     {L"Circle animation", L"圆圈动画"},
     {L"Circle zoom when opening", L"打开时圆圈放大"},
     {L"0 = none", L"0 = 无"},
@@ -1599,21 +1919,12 @@ const ZhTranslation kZhTranslations[] = {
     {L"Language", L"语言"},
     {L"Automatic follows the language of Windows", L"自动跟随 Windows 的语言"},
     {L"Automatic (Windows)", L"自动（Windows）"},
-    {L"Not used by the Custom theme", L"自定义主题不使用"},
     {L"Turned off by Light performance mode", L"已被轻量性能模式关闭"},
-    {L"Only for the Clear glass and Custom liquid glass themes", L"仅适用于透明玻璃和自定义液态玻璃主题"},
-    {L"Only for the Clear glass theme", L"仅适用于透明玻璃主题"},
     {L"Only with the Colored or Frosted color selection", L"仅适用于彩色或磨砂色选中效果"},
-    {L"Needs a theme with glass: Clear glass, Custom liquid glass, Siri gradient, or Light, Dark and OLED with the glass effect", L"需要带玻璃的主题：透明玻璃、自定义液态玻璃、Siri 渐变，或启用玻璃效果的浅色、深色和 OLED"},
-    {L"Only with the Liquid glass style", L"仅适用于液态玻璃样式"},
-    {L"Only for the Light, Dark and OLED themes", L"仅适用于浅色、深色和 OLED 主题"},
     {L"Turn on the floating power button first", L"请先开启浮动电源按钮"},
     {L"Turn on Show power button first", L"请先开启“显示电源按钮”"},
     {L"Turn on the Files category first", L"请先开启文件分类"},
     {L"Turn on the Clipboard category first", L"请先开启剪贴板分类"},
-    {L"Only used when the theme is Custom", L"仅在主题为自定义时使用"},
-    {L"Flat glass with a soft live blur behind it. Light on the PC. Applies the next time it opens", L"平直的玻璃，背后带柔和的实时模糊。对电脑负担小。下次打开时生效"},
-    {L"The background bends at the edges, like macOS 26. Heavier on the PC; Floating and Original Siri modes. Applies the next time it opens", L"背景在边缘弯曲，像 macOS 26。对电脑负担较大；适用于浮动和原版 Siri 模式。下次打开时生效"},
 };
 PCWSTR ZhText(PCWSTR en) {
     static const std::unordered_map<std::wstring_view, PCWSTR> byEnglish = [] {   // built once, thread-safely
@@ -1685,12 +1996,13 @@ constexpr int kFolderAppBase = 1000000;
 constexpr int kTabBase = 900000000;
 
 enum { kMenuRename = 1, kMenuUndoFolder, kMenuNewFolder, kMenuSelect, kMenuSelectAll, kMenuClearSelection, kMenuPin, kMenuDesktop,
-       kMenuResetIcon, kMenuUninstall,
+       kMenuResetIcon, kMenuUninstall, kMenuRunAdmin,
        kMenuLock, kMenuSleep, kMenuRestart, kMenuShutdown, kMenuSignOut,
        kMenuHistRemove, kMenuHistClear, kMenuTabApps, kMenuTabFiles, kMenuTabClipboard, kMenuTabActions, kMenuTabPhone,
        kMenuNewTab, kMenuAddApps, kMenuRenameTab, kMenuDeleteTab, kMenuRemoveFromTab, kMenuRestoreTabs,
-       kMenuTextCut, kMenuTextCopy, kMenuTextPaste, kMenuTextDeleteAll, kMenuTextSelectAll, kMenuClipRemove, kMenuClipClear, kMenuGhIcon, kMenuBarCenter, kMenuOpenLocation };
+       kMenuTextCut, kMenuTextCopy, kMenuTextPaste, kMenuTextDeleteAll, kMenuTextSelectAll, kMenuClipRemove, kMenuClipClear, kMenuDropClear, kMenuGhIcon, kMenuBarCenter, kMenuOpenLocation };
 constexpr int kMenuAddToTab = 300;   // + user tab index
+constexpr int kMenuHibernate = 299;  // (the power menu's Hibernate)
 
 constexpr GUID kBhidEnumItems = {0x94f60519, 0x2850, 0x4924, {0xaa, 0x5a, 0xd1, 0x5e, 0x84, 0x86, 0x80, 0x39}};
 constexpr GUID kBhidSFUIObject = {0x3981e225, 0xf559, 0x11d3, {0x8e, 0x3a, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5}};
@@ -1727,7 +2039,7 @@ std::wstring SearchKey(const std::wstring& text, bool ignoreAccents) {
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
 
-enum class Theme { Custom, Light, Glass, Siri, Dark, Oled, Tinted, Frost };
+enum class Theme { Custom, Light, Glass, Siri, Dark, Oled, Tinted, Frost, Smoke };
 enum class Anim { Zoom, Fade, Slide, Crt };
 enum class Indexer { Auto, Everything, Windows, Scan };
 
@@ -1799,19 +2111,42 @@ struct Settings {
     bool generalSearch = true;    // Original Siri: typing in "Search" looks for apps, actions, folders and files
     bool calculator = true;       // a typed calculation shows its result
     bool ignoreAccents = true;    // "acao" finds "ação" (and the other way around)
+    bool voiceSearch = true;      // the microphone in the search bar
+    int voiceReply = 0;           // spoken replies: 0 off, 1 confirmations (weather, searches), 2 also the conversation's answers
+    std::wstring voiceReplyVoice; // their Windows voice (its name; empty: one in the launcher's language)
+    bool voiceReplyAi = false;    // ...or a natural AI voice (Gemini or OpenAI, the AI speech key)
+    std::wstring voiceReplyAiVoice, voiceReplyAiModel;
+    bool heySiri = false;         // "Hey Siri" starts it (Windows' offline recognizer listening for the phrase)
+    int heySiriSensitivity = 1;   // 0 low (the phrase clearly heard), 1 normal, 2 high (also half-heard)
+    int timerShow = 1;            // a running timer shows: 1 as a notification, 2 as a pill on top, 3 both, 0 not
+    bool voiceOrb = true;
+    int voiceEngine = 0;          // 0 automatic, 1 Windows voice typing (Win+H), 2 the offline list, 3 AI with the user's key
+    std::wstring voiceAiProvider = L"groq", voiceAiKey, voiceAiModel, voiceAiUrl;
+    bool actionStatus = true;
+    bool weather = true;
+    bool chatOn = true, chatHistory = true, chatAnon = false;   // conversations with the AI
+    std::wstring chatModel;
+    std::wstring weatherCity;     // "weather" with no city: this one (empty: Windows' location)          // "previsão do tempo" in the bar (the only thing that goes online)
+    bool previewFiles = true;     // a click on a file in the searches previews it (Enter opens it)
+    int dropPreview = 0;          // a picture of the Drop opens: 0 inside the launcher, 1 in a floating card, 2 in its own row     // Floating / Original Siri: the bar says what an action is doing, then what it did         // listening: the bar turns into the Siri sphere (Floating / Original Siri); off: inside the bar
     int siriCircleZoom = 25;
     int siriOrbStyle = 0;   // 0 wave, 1 glow, 2 none
     int siriPanelBounce = 30;
     int siriPanelW = 680;
     int siriRows = 3;
     // Results box per category (Applications use the two above; width 0 = as wide as the bar)
-    int filesPanelW = 0, filesRows = 3, actionsPanelW = 680, actionsRows = 3, clipPanelW = 0, clipRows = 3;
+    int filesPanelW = 0, filesRows = 3, actionsPanelW = 0, actionsRows = 3, clipPanelW = 0, clipRows = 3;
     bool siriHorizontal = true;
     int siriPanelRadius = 24;
     bool siriPower = true;
     Anim openAnim = Anim::Zoom, closeAnim = Anim::Zoom;
     bool filesEnabled = true;
     bool clipEnabled = true;
+    bool dropEnabled = false;   // (opt-in: a strip stays at the top of the screen while it is on)
+    int dropStyle = 0;   // 0 pill, 1 notch
+    int dropTrigger = 0; // 0 dragged to the top edge, 1 shaken, 2 both
+    int dropTheme = -1;  // -1 the Siri's theme, else a Theme of its own
+    D2D1_COLOR_F dropKeepColor = D2D1::ColorF(0x34C759), dropDeleteColor = D2D1::ColorF(0xFF453A);
     bool phoneEnabled = false;     // the Phone category (Phone Link), when Phone Link is installed (off until turned on)
     bool phoneWanted = false;      // the setting itself (Phone Link may be installed later)
     int phoneMax = 10;             // how many notifications it shows (1-10)
@@ -1829,9 +2164,13 @@ std::vector<std::wstring> g_searchHistory;
 bool g_historyEnabled = true;
 bool g_filesList = false;
 
-struct Shortcut { bool valid = false, shift = false; UINT vk = 0; };
+struct Shortcut { bool valid = false, shift = false, alt = false; UINT vk = 0; };
 Shortcut g_shortcuts[7];   // category shortcuts (Ctrl+...), indexed by tab id: Apps, Files, Clipboard, Actions, -, -, Phone
 std::wstring g_shortcutLabels[7];   // as shown in the categories menu
+Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey); none by default
+std::wstring g_voiceShortcutLabel;
+bool g_voiceStartPending;   // the voice shortcut opened the launcher: it listens once the bar is there
+double g_voiceStartAsked;
 constexpr int kShortcutTabs[] = {0, 1, 2, 3, 6};   // the categories that have one
 bool g_shortcutsAnywhere = false;    // Original Siri: the category shortcuts also work with the launcher closed (hotkeys)
 void UpdateCategoryHotkeys();
@@ -1876,8 +2215,9 @@ D2D1_COLOR_F ParseColor(std::wstring text, D2D1_COLOR_F fallback) {
 
 float Luma(const D2D1_COLOR_F& c) { return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b; }
 
-// "Ctrl+1", "Ctrl+Shift+F", "Ctrl+F5" ... must start with Ctrl (Ctrl+A/C/V/X are kept for editing the text)
-Shortcut ParseShortcut(const std::wstring& text, std::wstring& label) {
+// "Ctrl+1", "Ctrl+Shift+F", "Ctrl+F5" ... must start with Ctrl (Ctrl+A/C/V/X are kept for editing the text);
+// withAlt: Alt instead of Ctrl too ("Alt+Space", the voice shortcut)
+Shortcut ParseShortcut(const std::wstring& text, std::wstring& label, bool withAlt = false) {
     Shortcut sc; bool ctrl = false, key = false;
     std::wstring keyName;
     label.clear();
@@ -1893,19 +2233,23 @@ Shortcut ParseShortcut(const std::wstring& text, std::wstring& label) {
         if (p.empty()) continue;
         if (p == L"ctrl" || p == L"control") { ctrl = true; continue; }
         if (p == L"shift") { sc.shift = true; continue; }
+        if (withAlt && p == L"alt") { sc.alt = true; continue; }
         if (key) return Shortcut{};
         wchar_t* stop = nullptr;
         long n = p.size() > 1 && p[0] == L'f' ? wcstol(p.c_str() + 1, &stop, 10) : 0;
         if (p.size() == 1 && p[0] >= L'a' && p[0] <= L'z') sc.vk = (UINT)(p[0] - L'a' + L'A');
         else if (p.size() == 1 && p[0] >= L'0' && p[0] <= L'9') sc.vk = (UINT)p[0];
         else if (n >= 1 && n <= 24 && stop && *stop == 0) sc.vk = (UINT)(VK_F1 + n - 1);
+        else if (p == L"space" || p == L"espaço" || p == L"espaco") sc.vk = VK_SPACE;
         else return Shortcut{};   // Win, Alt and other keys are not accepted
-        keyName = sc.vk >= VK_F1 && sc.vk <= VK_F24 ? L"F" + std::to_wstring(sc.vk - VK_F1 + 1) : std::wstring(1, (wchar_t)sc.vk);
+        keyName = sc.vk >= VK_F1 && sc.vk <= VK_F24 ? L"F" + std::to_wstring(sc.vk - VK_F1 + 1) : sc.vk == VK_SPACE ? std::wstring(L"Space") : std::wstring(1, (wchar_t)sc.vk);
         key = true;
     }
-    if (!ctrl || !key || (!sc.shift && (sc.vk == 'A' || sc.vk == 'C' || sc.vk == 'V' || sc.vk == 'X'))) return Shortcut{};
+    if (sc.alt && ctrl) return Shortcut{};   // (Ctrl or Alt, not both)
+    if (sc.alt && !sc.shift && sc.vk == VK_F4) return Shortcut{};   // (Alt+F4 closes windows everywhere: never taken)
+    if ((!ctrl && !sc.alt) || !key || (ctrl && !sc.shift && (sc.vk == 'A' || sc.vk == 'C' || sc.vk == 'V' || sc.vk == 'X'))) return Shortcut{};
     sc.valid = true;
-    label = std::wstring(L"Ctrl+") + (sc.shift ? L"Shift+" : L"") + keyName;
+    label = std::wstring(sc.alt ? L"Alt+" : L"Ctrl+") + (sc.shift ? L"Shift+" : L"") + keyName;
     return sc;
 }
 
@@ -1914,7 +2258,9 @@ Shortcut ParseShortcut(const std::wstring& text, std::wstring& label) {
 // Changes are kept in the mod's own storage, on top of the Windhawk settings. Each one remembers the
 // Windhawk value it replaced: when that value is changed in Windhawk later, Windhawk wins again.
 
-enum CfgType { kCfgToggle, kCfgSlider, kCfgChoice, kCfgColor, kCfgShortcut, kCfgButton, kCfgText, kCfgGroup };   // group: a title over the next cards
+enum CfgType { kCfgToggle, kCfgSlider, kCfgChoice, kCfgColor, kCfgShortcut, kCfgButton, kCfgText, kCfgGroup, kCfgInfo, kCfgLink, kCfgSearch };   // search: Help's own search field   // link: a row that goes somewhere (Help's index: a topic, a setting, a web page)   // group: a title over the next cards; info: a card of text only (Help)
+// Items with no value of their own (a button, a title, a help text): never saved, backed up or restored
+constexpr bool CfgNoValue(CfgType t) { return t == kCfgButton || t == kCfgGroup || t == kCfgInfo || t == kCfgLink || t == kCfgSearch; }
 struct CfgOpt { PCWSTR value, en, pt; };
 struct CfgItem {
     int section; CfgType type; PCWSTR key, en, pt, descEn, descPt;
@@ -1926,6 +2272,70 @@ struct CfgSection { PCWSTR en, pt, descEn, descPt, glyph; UINT32 color; };
 // Texts written with English and Portuguese side by side; Spanish, French, German and Italian come from this table
 struct CfgTranslation { PCWSTR en, es, fr, de, it; };
 const CfgTranslation kCfgTranslations[] = {
+    {L"Drop shelf", L"Estante Drop", L"Étagère Drop", L"Drop-Ablage", L"Ripiano Drop"},
+    {L"Drop shelf: Keep color", L"Estante Drop: color de Guardar", L"Étagère Drop : couleur de Garder", L"Drop-Ablage: Farbe für Aufbewahren", L"Ripiano Drop: colore di Conserva"},
+    {L"Drop shelf: Delete color", L"Estante Drop: color de Borrar", L"Étagère Drop : couleur de Supprimer", L"Drop-Ablage: Farbe für Löschen", L"Ripiano Drop: colore di Elimina"},
+    {L"Show what an action is doing", L"Mostrar lo que hace una acción", L"Afficher ce que fait une action", L"Zeigen, was eine Aktion tut", L"Mostra cosa sta facendo un’azione"},
+    {L"Weather in the bar", L"El tiempo en la barra", L"La météo dans la barre", L"Wetter in der Leiste", L"Meteo nella barra"},
+    {L"Your city (weather)", L"Tu ciudad (el tiempo)", L"Votre ville (météo)", L"Ihre Stadt (Wetter)", L"La tua città (meteo)"},
+    {L"While listening", L"Mientras escucha", L"Pendant l’écoute", L"Beim Zuhören", L"Durante l’ascolto"},
+    {L"Siri sphere (the bar turns into it)", L"Esfera de Siri (la barra se convierte en ella)", L"Sphère Siri (la barre devient la sphère)",
+     L"Siri-Kugel (die Leiste wird zur Kugel)", L"Sfera di Siri (la barra diventa la sfera)"},
+    {L"Inside the bar", L"Dentro de la barra", L"Dans la barre", L"In der Leiste", L"Dentro la barra"},
+    {L"Siri sphere: as on macOS, the bar shrinks into a glass sphere that lights up while you speak (Floating and Original Siri; Window and Fullscreen listen inside the bar). Right-click the microphone for the settings",
+     L"Esfera de Siri: como en macOS, la barra se encoge en una esfera de cristal que se ilumina mientras hablas (Flotante y Siri original; Ventana y Pantalla completa escuchan en la barra). Clic derecho en el micrófono para los ajustes",
+     L"Sphère Siri : comme sur macOS, la barre se resserre en une sphère de verre qui s’illumine pendant que vous parlez (Flottant et Siri d’origine ; Fenêtre et Plein écran écoutent dans la barre). Clic droit sur le micro pour les réglages",
+     L"Siri-Kugel: wie unter macOS schrumpft die Leiste zu einer Glaskugel, die beim Sprechen leuchtet (Schwebend und Original-Siri; Fenster und Vollbild hören in der Leiste). Rechtsklick aufs Mikrofon für die Einstellungen",
+     L"Sfera di Siri: come su macOS, la barra si stringe in una sfera di vetro che si illumina mentre parli (Fluttuante e Siri originale; Finestra e Schermo intero ascoltano nella barra). Clic destro sul microfono per le impostazioni"},
+    {L"Turn on Voice search first", L"Activa primero la búsqueda por voz", L"Activez d’abord la recherche vocale", L"Schalten Sie zuerst die Sprachsuche ein", L"Attiva prima la ricerca vocale"},
+    {L"How the Drop shelf opens", L"Cómo se abre la estante Drop", L"Ouverture de l’étagère Drop", L"Wie sich die Drop-Ablage öffnet", L"Come si apre il ripiano Drop"},
+    {L"Drag something to the top center of the screen, or shake it from side to side while dragging (the shelf opens under the mouse)",
+     L"Arrastra algo al centro superior de la pantalla, o agítalo de lado a lado mientras lo arrastras (la estante se abre bajo el ratón)",
+     L"Faites glisser quelque chose en haut au centre de l’écran, ou secouez-le de gauche à droite en le faisant glisser (l’étagère s’ouvre sous la souris)",
+     L"Ziehen Sie etwas oben in die Bildschirmmitte oder schütteln Sie es beim Ziehen hin und her (die Ablage öffnet sich unter der Maus)",
+     L"Trascina qualcosa in alto al centro dello schermo, oppure scuotilo da un lato all’altro mentre lo trascini (il ripiano si apre sotto il mouse)"},
+    {L"Drag it to the top of the screen", L"Arrastrar arriba de la pantalla", L"Glisser en haut de l’écran", L"Nach oben ziehen", L"Trascinare in alto"},
+    {L"Shake it while dragging", L"Agitar al arrastrar", L"Secouer en glissant", L"Beim Ziehen schütteln", L"Scuotere trascinando"},
+    {L"Either one", L"Cualquiera de los dos", L"L’un ou l’autre", L"Beides", L"Entrambi"},
+    {L"Drop shelf theme", L"Tema de la estante Drop", L"Thème de l’étagère Drop", L"Design der Drop-Ablage", L"Tema del ripiano Drop"},
+    {L"Same as the Siri", L"Igual que la Siri", L"Comme la Siri", L"Wie die Siri", L"Come la Siri"},
+    {L"The Siri's theme, or one of its own (the glass, backlight and border settings are the Siri theme's)",
+     L"El tema de la Siri, o uno propio (los ajustes de vidrio, retroiluminación y borde son los del tema de la Siri)",
+     L"Le thème de la Siri, ou le sien (les réglages de verre, de rétroéclairage et de bordure sont ceux du thème de la Siri)",
+     L"Das Design der Siri oder ein eigenes (Glas, Hintergrundbeleuchtung und Rand kommen vom Siri-Design)",
+     L"Il tema della Siri, o uno suo (le impostazioni di vetro, retroilluminazione e bordo sono quelle del tema della Siri)"},
+    {L"Drop shelf look", L"Forma de la estante Drop", L"Forme de l’étagère Drop", L"Form der Drop-Ablage", L"Forma del ripiano Drop"},
+    {L"Left part keeps, right part deletes (files go to the Recycle Bin)", L"La parte izquierda guarda, la derecha borra (los archivos van a la Papelera)",
+     L"La partie gauche garde, la droite supprime (les fichiers vont à la Corbeille)", L"Links aufbewahren, rechts löschen (Dateien kommen in den Papierkorb)",
+     L"La parte sinistra conserva, la destra elimina (i file vanno nel Cestino)"},
+    {L"Pill (floating under the top edge)", L"Píldora (flotando bajo el borde superior)", L"Pilule (flottant sous le bord supérieur)",
+     L"Pille (schwebt unter dem oberen Rand)", L"Pillola (sospesa sotto il bordo superiore)"},
+    {L"Notch (hanging from the top edge)", L"Notch (colgando del borde superior)", L"Encoche (suspendue au bord supérieur)",
+     L"Notch (hängt am oberen Rand)", L"Notch (appeso al bordo superiore)"},
+    {L"Turn on the Drop shelf first", L"Activa primero la estante Drop", L"Activez d’abord l’étagère Drop", L"Schalten Sie zuerst die Drop-Ablage ein",
+     L"Attiva prima il ripiano Drop"},
+    {L"Keep", L"Guardar", L"Garder", L"Aufbewahren", L"Conserva"},
+    {L"Delete", L"Borrar", L"Supprimer", L"Löschen", L"Elimina"},
+    {L"Only files", L"Solo archivos", L"Fichiers seulement", L"Nur Dateien", L"Solo file"},
+    {L"Takes it off the list", L"Lo quita de la lista", L"Le retire de la liste", L"Nimmt es aus der Liste", L"Lo toglie dall’elenco"},
+    {L"To the Recycle Bin", L"A la Papelera", L"Vers la Corbeille", L"In den Papierkorb", L"Nel Cestino"},
+    {L"Kept in the Drop (%d)", L"Guardado en el Drop (%d)", L"Gardé dans le Drop (%d)", L"Im Drop abgelegt (%d)", L"Conservato nel Drop (%d)"},
+    {L"Sent to the Recycle Bin", L"Enviado a la Papelera", L"Envoyé à la Corbeille", L"In den Papierkorb verschoben", L"Spostato nel Cestino"},
+    {L"Taken off the list", L"Quitado de la lista", L"Retiré de la liste", L"Aus der Liste genommen", L"Tolto dall’elenco"},
+    {L"Drag something to the top center of the screen: a shelf opens to keep it. It shows up at the top of this category, to drag it out later",
+     L"Arrastra algo al centro de la parte superior de la pantalla: se abre una estante para guardarlo. Aparece arriba en esta categoría, para arrastrarlo después",
+     L"Faites glisser quelque chose en haut au centre de l’écran : une étagère s’ouvre pour le garder. Il apparaît en haut de cette catégorie, à faire glisser plus tard",
+     L"Ziehen Sie etwas oben in die Bildschirmmitte: Eine Ablage öffnet sich, um es aufzubewahren. Es erscheint oben in dieser Kategorie, zum späteren Herausziehen",
+     L"Trascina qualcosa in alto al centro dello schermo: si apre un ripiano per conservarlo. Appare in cima a questa categoria, da trascinare fuori più tardi"},
+    {L"Clear the Drop", L"Vaciar el Drop", L"Vider le Drop", L"Drop leeren", L"Svuota il Drop"},
+    {L"Kept in the Drop", L"Guardado en el Drop", L"Gardé dans le Drop", L"Im Drop abgelegt", L"Conservato nel Drop"},
+    {L"Files, texts and pictures", L"Archivos, textos e imágenes", L"Fichiers, textes et images", L"Dateien, Texte und Bilder", L"File, testi e immagini"},
+    {L"%d item(s) in the Drop", L"%d elemento(s) en el Drop", L"%d élément(s) dans le Drop", L"%d Element(e) im Drop", L"%d elemento/i nel Drop"},
+    {L"Picture", L"Imagen", L"Image", L"Bild", L"Immagine"},
+    {L"Image", L"Imagen", L"Image", L"Bild", L"Immagine"},
+    {L"%d \u00D7 %d   \u00B7   drag it anywhere to paste", L"%d \u00D7 %d   \u00B7   arrástrala a cualquier lugar para pegarla",
+     L"%d \u00D7 %d   \u00B7   faites-la glisser n’importe où pour la coller", L"%d \u00D7 %d   \u00B7   irgendwohin ziehen zum Einfügen",
+     L"%d \u00D7 %d   \u00B7   trascinala ovunque per incollarla"},
     {L"Phone", L"Teléfono", L"Téléphone", L"Telefon", L"Telefono"},
     {L"Your phone from Phone Link: battery and notifications",
      L"Tu teléfono desde Enlace Móvil: batería y notificaciones",
@@ -2127,11 +2537,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Couleur du rétroéclairage",
      L"Farbe der Hintergrundbeleuchtung",
      L"Colore della retroilluminazione"},
-    {L"Starts blue; any color works",
-     L"Empieza en azul; cualquier color sirve",
-     L"Commence en bleu ; toute couleur convient",
-     L"Beginnt blau; jede Farbe geht",
-     L"Inizia blu; va bene qualsiasi colore"},
     {L"Turn on Backlight first",
      L"Activa primero la Retroiluminación",
      L"Activez d’abord le Rétroéclairage",
@@ -2167,11 +2572,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Fenêtre des réglages",
      L"Einstellungsfenster",
      L"Finestra delle impostazioni"},
-    {L"The look of this window: the theme's, or its own",
-     L"El aspecto de esta ventana: el del tema, o uno propio",
-     L"L’apparence de cette fenêtre : celle du thème, ou la sienne",
-     L"Das Aussehen dieses Fensters: das des Designs oder ein eigenes",
-     L"L’aspetto di questa finestra: quello del tema, o uno proprio"},
     {L"Tone",
      L"Tono",
      L"Teinte",
@@ -2187,21 +2587,11 @@ const CfgTranslation kCfgTranslations[] = {
      L"Suivre le thème, ou un verre à part : clair ou sombre, avec le flou et la transparence de votre choix. Le même pour tous les thèmes",
      L"Dem Design folgen oder ein eigenes Glas: hell oder dunkel, mit gewählter Unschärfe und Transparenz. Gleich für alle Designs",
      L"Seguire il tema, o un vetro proprio: chiaro o scuro, con la sfocatura e la trasparenza che scegli. Uguale per tutti i temi"},
-    {L"Only with Background blur above 0",
-     L"Solo con el Desenfoque del fondo por encima de 0",
-     L"Seulement avec un Flou d’arrière-plan supérieur à 0",
-     L"Nur mit Hintergrundunschärfe über 0",
-     L"Solo con la Sfocatura dello sfondo sopra 0"},
     {L"On: the glass follows videos and animated wallpapers (the launcher then stays out of screenshots and recordings). Off: a still picture, lighter on the PC",
      L"Activado: el cristal sigue los vídeos y fondos animados (el menú no aparece en capturas ni grabaciones). Desactivado: una imagen fija, más ligera",
      L"Activé : le verre suit les vidéos et fonds animés (le menu n’apparaît pas dans les captures ni les enregistrements). Désactivé : une image fixe, plus légère",
      L"Ein: Das Glas folgt Videos und animierten Hintergründen (das Menü erscheint nicht in Screenshots und Aufnahmen). Aus: ein Standbild, schonender für den PC",
      L"Attivo: il vetro segue video e sfondi animati (il menu non compare in screenshot e registrazioni). Disattivo: un’immagine fissa, più leggera"},
-    {L"Background of this window",
-     L"Fondo de esta ventana",
-     L"Arrière-plan de cette fenêtre",
-     L"Hintergrund dieses Fensters",
-     L"Sfondo di questa finestra"},
     {L"Follow the theme, or a glass of its own with the blur you choose. The same for every theme",
      L"Seguir el tema, o un cristal propio con el desenfoque que elijas. Igual para todos los temas",
      L"Suivre le thème, ou un verre à part avec le flou de votre choix. Le même pour tous les thèmes",
@@ -2237,16 +2627,16 @@ const CfgTranslation kCfgTranslations[] = {
      L"Verre personnalisé",
      L"Eigenes Glas",
      L"Vetro personalizzato"},
+    {L"Smoke glass",
+     L"Cristal ahumado",
+     L"Verre fumé",
+     L"Rauchglas",
+     L"Vetro fumé"},
     {L"Customize theme",
      L"Personalizar tema",
      L"Personnaliser le thème",
      L"Design anpassen",
      L"Personalizza tema"},
-    {L"Transparency, glass, menus and, for the chosen mode, the Siri bar, the window and the animations. Each theme keeps its own",
-     L"Transparencia, cristal, menús y, según el modo elegido, la barra Siri, la ventana y las animaciones. Cada tema guarda los suyos",
-     L"Transparence, verre, menus et, selon le mode choisi, la barre Siri, la fenêtre et les animations. Chaque thème garde les siens",
-     L"Transparenz, Glas, Menüs und, je nach gewähltem Modus, die Siri-Leiste, das Fenster und die Animationen. Jedes Design behält seine eigenen",
-     L"Trasparenza, vetro, menu e, in base alla modalità scelta, la barra Siri, la finestra e le animazioni. Ogni tema conserva i suoi"},
     {L"Restore theme defaults",
      L"Restaurar tema predeterminado",
      L"Rétablir le thème par défaut",
@@ -2302,11 +2692,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Résultats : Presse-papiers",
      L"Ergebnisse: Zwischenablage",
      L"Risultati: Appunti"},
-    {L"Customize ›",
-     L"Personalizar ›",
-     L"Personnaliser ›",
-     L"Anpassen ›",
-     L"Personalizza ›"},
     {L"Turn on Glass effect first",
      L"Activa primero el Efecto cristal",
      L"Activez d’abord l’Effet verre",
@@ -2322,18 +2707,14 @@ const CfgTranslation kCfgTranslations[] = {
      L"Mode, langue et ouverture du menu",
      L"Modus, Sprache und wie das Menü sich öffnet",
      L"Modalità, lingua e come si apre il menu"},
-    {L"The theme, and how to make it your own",
-     L"El tema y cómo hacerlo tuyo",
-     L"Le thème, et comment le personnaliser",
-     L"Das Design und wie Sie es anpassen",
-     L"Il tema e come renderlo tuo"},
-    {L"Everything that belongs to the chosen theme and mode. Each theme keeps its own; what it doesn't use is hidden",
-     L"Todo lo que pertenece al tema y al modo elegidos. Cada tema guarda lo suyo; lo que no usa queda oculto",
-     L"Tout ce qui appartient au thème et au mode choisis. Chaque thème garde le sien ; ce qu’il n’utilise pas est masqué",
-     L"Alles, was zum gewählten Design und Modus gehört. Jedes Design behält seine eigenen Werte; was es nicht nutzt, ist ausgeblendet",
-     L"Tutto ciò che appartiene al tema e alla modalità scelti. Ogni tema conserva il suo; ciò che non usa è nascosto"},
     {L"Calculator", L"Calculadora", L"Calculatrice", L"Rechner", L"Calcolatrice"},
     {L"Ignore accents", L"Ignorar acentos", L"Ignorer les accents", L"Akzente ignorieren", L"Ignora gli accenti"},
+    {L"Voice search", L"Búsqueda por voz", L"Recherche vocale", L"Sprachsuche", L"Ricerca vocale"},
+    {L"A microphone in the search bar (or the voice shortcut): say what to look for, a command such as \"turn on Bluetooth\" or \"open Spotify\", or a question for the conversation",
+     L"Un micrófono en la barra de búsqueda (o el atajo de voz): di qué buscar, un comando como \"activar el Bluetooth\" o \"abrir Spotify\", o una pregunta para la conversación",
+     L"Un micro dans la barre de recherche (ou le raccourci vocal) : dites ce que vous cherchez, une commande comme « activer le Bluetooth » ou « ouvrir Spotify », ou une question pour la conversation",
+     L"Ein Mikrofon in der Suchleiste (oder das Sprachkürzel): sag, was gesucht werden soll, einen Befehl wie „Bluetooth einschalten“ oder „Spotify öffnen“ oder eine Frage für das Gespräch",
+     L"Un microfono nella barra di ricerca (o la scorciatoia vocale): di' cosa cercare, un comando come \"attiva il Bluetooth\" o \"apri Spotify\", o una domanda per la conversazione"},
     {L"Searching for \"acao\" also finds \"ação\", and the other way around, in apps, files, actions and the other categories",
      L"Buscar \"acao\" también encuentra \"ação\", y al revés, en apps, archivos, acciones y las demás categorías",
      L"Chercher « acao » trouve aussi « ação », et inversement, dans les apps, les fichiers, les actions et les autres catégories",
@@ -2456,36 +2837,11 @@ const CfgTranslation kCfgTranslations[] = {
      L"Le flou des icônes derrière un menu contextuel, pour que son texte se lise bien. 100 = par défaut, 0 = aucun",
      L"Wie unscharf die Symbole hinter einem Kontextmenü sind, damit sein Text gut lesbar ist. 100 = Standard, 0 = keine",
      L"Quanto appaiono sfocate le icone dietro un menu contestuale, perché il testo si legga bene. 100 = predefinito, 0 = nessuna"},
-    {L"Translucent glass: flat glass with a soft live blur. Liquid glass: the background bends at the edges, like macOS 26 (heavier). For the Clear glass and Siri themes; applies the next time it opens",
-     L"Cristal translúcido: cristal plano con un desenfoque suave en vivo. Cristal líquido: el fondo se curva en los bordes, como en macOS 26 (más pesado). Para los temas Cristal transparente y Siri; se aplica la próxima vez que se abra",
-     L"Verre translucide : verre plat avec un flou doux en direct. Verre liquide : le fond se courbe sur les bords, comme sur macOS 26 (plus lourd). Pour les thèmes Verre transparent et Siri ; appliqué à la prochaine ouverture",
-     L"Transluzentes Glas: flaches Glas mit weicher Live-Unschärfe. Flüssigglas: Der Hintergrund biegt sich an den Rändern, wie bei macOS 26 (aufwendiger). Für die Designs Klares Glas und Siri; gilt beim nächsten Öffnen",
-     L"Vetro traslucido: vetro piatto con una sfocatura morbida dal vivo. Vetro liquido: lo sfondo si curva ai bordi, come su macOS 26 (più pesante). Per i temi Vetro trasparente e Siri; vale alla prossima apertura"},
-    {L"How much the liquid glass bends what is behind it",
-     L"Cuánto curva el cristal líquido lo que hay detrás",
-     L"À quel point le verre liquide courbe ce qui est derrière",
-     L"Wie stark das Flüssigglas den Hintergrund biegt",
-     L"Quanto il vetro liquido curva ciò che sta dietro"},
     {L"Videos move inside the glass, but the launcher no longer shows in screenshots and recordings. Used the next time it opens",
      L"Los vídeos se mueven dentro del cristal, pero el lanzador deja de aparecer en capturas y grabaciones. Se usa la próxima vez que se abra",
      L"Les vidéos bougent dans le verre, mais le lanceur n’apparaît plus dans les captures et enregistrements. Appliqué à la prochaine ouverture",
      L"Videos bewegen sich im Glas, aber der Starter erscheint nicht mehr in Screenshots und Aufnahmen. Gilt beim nächsten Öffnen",
      L"I video si muovono nel vetro, ma il launcher non compare più in screenshot e registrazioni. Vale alla prossima apertura"},
-    {L"The color of the glass",
-     L"El color del cristal",
-     L"La couleur du verre",
-     L"Die Farbe des Glases",
-     L"Il colore del vetro"},
-    {L"How solid that color is. 100 = no transparency",
-     L"Qué tan sólido es ese color. 100 = sin transparencia",
-     L"L’opacité de cette couleur. 100 = aucune transparence",
-     L"Wie deckend diese Farbe ist. 100 = keine Transparenz",
-     L"Quanto è pieno quel colore. 100 = nessuna trasparenza"},
-    {L"Darker at the top of the bar, lighter at the bottom of the results. 0 = off",
-     L"Más oscuro arriba de la barra, más claro abajo de los resultados. 0 = desactivado",
-     L"Plus sombre en haut de la barre, plus clair en bas des résultats. 0 = désactivé",
-     L"Oben an der Leiste dunkler, unten bei den Ergebnissen heller. 0 = aus",
-     L"Più scuro in cima alla barra, più chiaro in fondo ai risultati. 0 = disattivato"},
     {L"Border",
      L"Borde",
      L"Bordure",
@@ -2681,21 +3037,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Vos icônes",
      L"Deine Symbole",
      L"Le tue icone"},
-    {L"Mode, theme, language and how the launcher opens",
-     L"Modo, tema, idioma y cómo se abre el lanzador",
-     L"Mode, thème, langue et ouverture du lanceur",
-     L"Modus, Design, Sprache und wie der Starter öffnet",
-     L"Modalità, tema, lingua e come si apre il launcher"},
-    {L"Glass, corners, blur, text and menus",
-     L"Cristal, esquinas, desenfoque, texto y menús",
-     L"Verre, coins, flou, texte et menus",
-     L"Glas, Ecken, Unschärfe, Text und Menüs",
-     L"Vetro, angoli, sfocatura, testo e menu"},
-    {L"Your own colors, used when the theme is Custom",
-     L"Tus propios colores, usados cuando el tema es Personalizado",
-     L"Vos propres couleurs, utilisées quand le thème est Personnalisé",
-     L"Deine eigenen Farben, wenn das Design Benutzerdefiniert ist",
-     L"I tuoi colori, usati quando il tema è Personalizzato"},
     {L"Search",
      L"Buscar",
      L"Rechercher",
@@ -2706,31 +3047,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Ce que trouve la barre : tout à la fois, les fichiers et vos copies",
      L"Was die Leiste findet: alles auf einmal, Dateien und deine Kopien",
      L"Cosa trova la barra: tutto insieme, i file e le tue copie"},
-    {L"The bar of the Floating and Original Siri modes and its buttons",
-     L"La barra de los modos Flotante y Siri original y sus botones",
-     L"La barre des modes Flottant et Siri original et ses boutons",
-     L"Die Leiste der Modi Schwebend und Original-Siri und ihre Tasten",
-     L"La barra delle modalità Fluttuante e Siri originale e i suoi pulsanti"},
-    {L"Results size",
-     L"Tamaño de los resultados",
-     L"Taille des résultats",
-     L"Größe der Ergebnisse",
-     L"Dimensione dei risultati"},
-    {L"How wide and tall the results box is in each category",
-     L"Qué tan ancho y alto es el cuadro de resultados en cada categoría",
-     L"La largeur et la hauteur de la boîte de résultats dans chaque catégorie",
-     L"Wie breit und hoch das Ergebnisfeld in jeder Kategorie ist",
-     L"Quanto è largo e alto il riquadro dei risultati in ogni categoria"},
-    {L"The Launchpad-style grid: size, search and power button",
-     L"La cuadrícula estilo Launchpad: tamaño, búsqueda y botón de encendido",
-     L"La grille façon Launchpad : taille, recherche et bouton d’alimentation",
-     L"Das Raster im Launchpad-Stil: Größe, Suche und Ein/Aus-Taste",
-     L"La griglia in stile Launchpad: dimensioni, ricerca e pulsante di accensione"},
-    {L"How the launcher opens and closes in each mode",
-     L"Cómo se abre y se cierra el lanzador en cada modo",
-     L"Comment le lanceur s’ouvre et se ferme dans chaque mode",
-     L"Wie der Starter in jedem Modus öffnet und schließt",
-     L"Come si apre e si chiude il launcher in ogni modalità"},
     {L"Keyboard shortcuts",
      L"Atajos de teclado",
      L"Raccourcis clavier",
@@ -2783,11 +3099,6 @@ const CfgTranslation kCfgTranslations[] = {
     {L"Processor (experimental)", L"Procesador (experimental)", L"Processeur (expérimental)", L"Prozessor (experimentell)", L"Processore (sperimentale)"},
     {L"Typing in Search looks everywhere", L"Escribir en Buscar busca en todo", L"Taper dans Rechercher cherche partout",
      L"Tippen in Suchen sucht überall", L"Scrivere in Cerca cerca ovunque"},
-    {L"Original Siri. Apps, actions, folders and files in one list, like Spotlight. Off: typing goes to Applications",
-     L"Siri original. Aplicaciones, acciones, carpetas y archivos en una lista, como Spotlight. Desactivado: escribir va a Aplicaciones",
-     L"Siri original. Applications, actions, dossiers et fichiers dans une liste, comme Spotlight. Désactivé : la saisie va dans Applications",
-     L"Original-Siri. Apps, Aktionen, Ordner und Dateien in einer Liste, wie Spotlight. Aus: Tippen öffnet Anwendungen",
-     L"Siri originale. App, azioni, cartelle e file in un elenco, come Spotlight. Disattivato: scrivere va in Applicazioni"},
     {L"Folders", L"Carpetas", L"Dossiers", L"Ordner", L"Cartelle"},
     {L"Documents and files", L"Documentos y archivos", L"Documents et fichiers", L"Dokumente und Dateien", L"Documenti e file"},
     {L"Searching files...", L"Buscando archivos...", L"Recherche de fichiers...", L"Dateien werden gesucht...", L"Ricerca dei file..."},
@@ -2796,11 +3107,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Vom gewählten Modus nicht verwendet (%ls)", L"Non usato dalla modalità scelta (%ls)"},
     {L"Side of the power button", L"Lado del botón de encendido", L"Côté du bouton d’alimentation", L"Seite der Ein/Aus-Taste", L"Lato del pulsante di accensione"},
     {L"Selection in menus", L"Selección en los menús", L"Sélection dans les menus", L"Auswahl in Menüs", L"Selezione nei menu"},
-    {L"Clear glass theme. Colored is like macOS; Frosted lets the glass show through",
-     L"Tema Cristal transparente. Coloreada es como en macOS; Esmerilada deja ver el cristal",
-     L"Thème Verre transparent. Colorée est comme sur macOS ; Givrée laisse voir le verre",
-     L"Design Klares Glas. Farbig wie bei macOS; Mattiert lässt das Glas durchscheinen",
-     L"Tema Vetro trasparente. Colorata è come su macOS; Satinata lascia vedere il vetro"},
     {L"Glass", L"Cristal", L"Verre", L"Glas", L"Vetro"},
     {L"Colored", L"Coloreada", L"Colorée", L"Farbig", L"Colorata"},
     {L"Frosted color", L"Color esmerilado", L"Couleur givrée", L"Mattierte Farbe", L"Colore satinato"},
@@ -2900,51 +3206,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Flou derrière les menus",
      L"Unschärfe hinter Menüs",
      L"Sfocatura dietro i menu"},
-    {L"Right-click menus. 100 = default, 0 = none",
-     L"Menús del clic derecho. 100 = predeterminado, 0 = ninguno",
-     L"Menus du clic droit. 100 = par défaut, 0 = aucun",
-     L"Rechtsklickmenüs. 100 = Standard, 0 = keine",
-     L"Menu del clic destro. 100 = predefinito, 0 = nessuna"},
-    {L"Applications: results width",
-     L"Aplicaciones: ancho de los resultados",
-     L"Applications : largeur des résultats",
-     L"Anwendungen: Breite der Ergebnisse",
-     L"Applicazioni: larghezza dei risultati"},
-    {L"Applications: result rows",
-     L"Aplicaciones: filas de resultados",
-     L"Applications : lignes de résultats",
-     L"Anwendungen: Ergebniszeilen",
-     L"Applicazioni: righe dei risultati"},
-    {L"Files: results width",
-     L"Archivos: ancho de los resultados",
-     L"Fichiers : largeur des résultats",
-     L"Dateien: Breite der Ergebnisse",
-     L"File: larghezza dei risultati"},
-    {L"Files: result rows",
-     L"Archivos: filas de resultados",
-     L"Fichiers : lignes de résultats",
-     L"Dateien: Ergebniszeilen",
-     L"File: righe dei risultati"},
-    {L"Actions: results width",
-     L"Acciones: ancho de los resultados",
-     L"Actions : largeur des résultats",
-     L"Aktionen: Breite der Ergebnisse",
-     L"Azioni: larghezza dei risultati"},
-    {L"Actions: result rows",
-     L"Acciones: filas de resultados",
-     L"Actions : lignes de résultats",
-     L"Aktionen: Ergebniszeilen",
-     L"Azioni: righe dei risultati"},
-    {L"Clipboard: results width",
-     L"Portapapeles: ancho de los resultados",
-     L"Presse-papiers : largeur des résultats",
-     L"Zwischenablage: Breite der Ergebnisse",
-     L"Appunti: larghezza dei risultati"},
-    {L"Clipboard: result rows",
-     L"Portapapeles: filas de resultados",
-     L"Presse-papiers : lignes de résultats",
-     L"Zwischenablage: Ergebniszeilen",
-     L"Appunti: righe dei risultati"},
     {L"0 = same width as the bar",
      L"0 = mismo ancho que la barra",
      L"0 = même largeur que la barre",
@@ -2955,16 +3216,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Comme la barre",
      L"Wie die Leiste",
      L"Come la barra"},
-    {L"Theme defaults",
-     L"Valores del tema",
-     L"Réglages du thème",
-     L"Design-Standard",
-     L"Predefiniti del tema"},
-    {L"Brings back the chosen theme's own look: its transparency, corners, blur and glass",
-     L"Recupera el aspecto propio del tema elegido: transparencia, esquinas, desenfoque y cristal",
-     L"Rétablit l’aspect propre au thème choisi : transparence, coins, flou et verre",
-     L"Stellt das eigene Aussehen des gewählten Designs wieder her: Transparenz, Ecken, Unschärfe und Glas",
-     L"Ripristina l’aspetto proprio del tema scelto: trasparenza, angoli, sfocatura e vetro"},
     {L"Each theme keeps its own; Light and OLED start solid. 100 = completely clear",
      L"Cada tema guarda la suya; Claro y OLED empiezan sólidos. 100 = totalmente transparente",
      L"Chaque thème garde la sienne ; Clair et OLED commencent opaques. 100 = totalement transparent",
@@ -3135,111 +3386,56 @@ const CfgTranslation kCfgTranslations[] = {
      L"Général",
      L"Allgemein",
      L"Generale"},
-    {L"Launcher mode and theme",
-     L"Modo del menú y tema",
-     L"Mode du menu et thème",
-     L"Menümodus und Design",
-     L"Modalità del menu e tema"},
     {L"Appearance",
      L"Apariencia",
      L"Apparence",
      L"Darstellung",
      L"Aspetto"},
-    {L"Glass, corners and background blur",
-     L"Cristal, esquinas y desenfoque del fondo",
-     L"Verre, coins et flou de l’arrière-plan",
-     L"Glas, Ecken und Hintergrundunschärfe",
-     L"Vetro, angoli e sfocatura dello sfondo"},
     {L"Custom theme",
      L"Tema personalizado",
      L"Thème personnalisé",
      L"Eigenes Design",
      L"Tema personalizzato"},
-    {L"Used when the theme is Custom",
-     L"Se usa cuando el tema es Personalizado",
-     L"Utilisé quand le thème est Personnalisé",
-     L"Gilt, wenn das Design Eigenes ist",
-     L"Usato quando il tema è Personalizzato"},
     {L"Siri bar",
      L"Barra Siri",
      L"Barre Siri",
      L"Siri-Leiste",
      L"Barra Siri"},
-    {L"Size of the bar and of the results box",
-     L"Tamaño de la barra y del cuadro de resultados",
-     L"Taille de la barre et de la zone de résultats",
-     L"Größe der Leiste und des Ergebnisfelds",
-     L"Dimensioni della barra e del riquadro dei risultati"},
     {L"Animations",
      L"Animaciones",
      L"Animations",
      L"Animationen",
      L"Animazioni"},
-    {L"How the bar opens and closes",
-     L"Cómo se abre y se cierra la barra",
-     L"Comment la barre s’ouvre et se ferme",
-     L"Wie die Leiste öffnet und schließt",
-     L"Come la barra si apre e si chiude"},
     {L"Shortcuts",
      L"Atajos",
      L"Raccourcis",
      L"Tastenkürzel",
      L"Scorciatoie"},
-    {L"Ctrl shortcuts for the categories",
-     L"Atajos Ctrl para las categorías",
-     L"Raccourcis Ctrl pour les catégories",
-     L"Strg-Kürzel für die Kategorien",
-     L"Scorciatoie Ctrl per le categorie"},
     {L"Window and Fullscreen",
      L"Ventana y Pantalla completa",
      L"Fenêtre et Plein écran",
      L"Fenster und Vollbild",
      L"Finestra e Schermo intero"},
-    {L"Only for the Window and Fullscreen modes",
-     L"Solo para los modos Ventana y Pantalla completa",
-     L"Seulement pour les modes Fenêtre et Plein écran",
-     L"Nur für die Modi Fenster und Vollbild",
-     L"Solo per le modalità Finestra e Schermo intero"},
     {L"Opening",
      L"Apertura",
      L"Ouverture",
      L"Öffnen",
      L"Apertura"},
-    {L"What opens the launcher",
-     L"Qué abre el menú",
-     L"Ce qui ouvre le menu",
-     L"Was das Menü öffnet",
-     L"Cosa apre il menu"},
     {L"Apps and icons",
      L"Aplicaciones e iconos",
      L"Applications et icônes",
      L"Apps und Symbole",
      L"App e icone"},
-    {L"Icons, columns and scrolling",
-     L"Iconos, columnas y desplazamiento",
-     L"Icônes, colonnes et défilement",
-     L"Symbole, Spalten und Bildlauf",
-     L"Icone, colonne e scorrimento"},
     {L"Files",
      L"Archivos",
      L"Fichiers",
      L"Dateien",
      L"File"},
-    {L"File search and its history",
-     L"Búsqueda de archivos y su historial",
-     L"Recherche de fichiers et son historique",
-     L"Dateisuche und ihr Verlauf",
-     L"Ricerca file e cronologia"},
     {L"Clipboard",
      L"Portapapeles",
      L"Presse-papiers",
      L"Zwischenablage",
      L"Appunti"},
-    {L"Clipboard history",
-     L"Historial del portapapeles",
-     L"Historique du presse-papiers",
-     L"Verlauf der Zwischenablage",
-     L"Cronologia degli appunti"},
     {L"Original Siri",
      L"Siri original",
      L"Siri d’origine",
@@ -3300,11 +3496,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Noir au départ ; toute couleur convient. Les couleurs claires ont un texte sombre",
      L"Anfangs schwarz; jede Farbe geht. Helle Farben bekommen dunklen Text",
      L"Parte nero; va bene qualsiasi colore. I colori chiari hanno testo scuro"},
-    {L"Only for the Custom liquid glass theme",
-     L"Solo para el tema Cristal líquido personalizado",
-     L"Seulement pour le thème Verre liquide personnalisé",
-     L"Nur für das Design Eigenes Flüssigglas",
-     L"Solo per il tema Vetro liquido personalizzato"},
     {L"Custom liquid glass",
      L"Cristal líquido personalizado",
      L"Verre liquide personnalisé",
@@ -3330,11 +3521,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Personnalisé",
      L"Eigenes",
      L"Personalizzato"},
-    {L"Translucent glass",
-     L"Cristal translúcido",
-     L"Verre translucide",
-     L"Transluzentes Glas",
-     L"Vetro traslucido"},
     {L"Until Windows restarts",
      L"Hasta reiniciar Windows",
      L"Jusqu’au redémarrage de Windows",
@@ -3485,11 +3671,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Mode",
      L"Modus",
      L"Modalità"},
-    {L"The new mode is used the next time the launcher opens",
-     L"El nuevo modo se usa la próxima vez que se abra el menú",
-     L"Le nouveau mode s’applique à la prochaine ouverture du menu",
-     L"Der neue Modus gilt beim nächsten Öffnen des Menüs",
-     L"La nuova modalità vale alla prossima apertura del menu"},
     {L"Theme",
      L"Tema",
      L"Thème",
@@ -3520,11 +3701,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Arrondi des coins",
      L"Eckenrundung",
      L"Arrotondamento degli angoli"},
-    {L"Window, open folders and the Siri panel",
-     L"Ventana, carpetas abiertas y panel de Siri",
-     L"Fenêtre, dossiers ouverts et panneau Siri",
-     L"Fenster, geöffnete Ordner und Siri-Feld",
-     L"Finestra, cartelle aperte e pannello Siri"},
     {L"Background blur",
      L"Desenfoque del fondo",
      L"Flou de l’arrière-plan",
@@ -3535,16 +3711,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"0 = aucun. Le flou en direct nécessite les effets de transparence de Windows",
      L"0 = keine. Die Live-Unschärfe braucht die Transparenzeffekte von Windows",
      L"0 = nessuna. La sfocatura dal vivo richiede gli effetti di trasparenza di Windows"},
-    {L"Clear glass style",
-     L"Estilo del cristal transparente",
-     L"Style du verre transparent",
-     L"Stil des klaren Glases",
-     L"Stile del vetro trasparente"},
-    {L"Clear glass and Siri themes, in Floating and Original Siri. Liquid bends the background at the edges, like macOS 26. Shows the next time the launcher opens",
-     L"Temas Cristal transparente y Siri, en Flotante y Siri original. Líquido curva el fondo en los bordes, como macOS 26. Se ve la próxima vez que se abra el menú",
-     L"Thèmes Verre transparent et Siri, en Flottant et Siri d’origine. Liquide courbe l’arrière-plan sur les bords, comme macOS 26. Visible à la prochaine ouverture du menu",
-     L"Designs Klares Glas und Siri, in Schwebend und Original-Siri. Flüssig krümmt den Hintergrund an den Rändern, wie macOS 26. Sichtbar beim nächsten Öffnen des Menüs",
-     L"Temi Vetro trasparente e Siri, in Fluttuante e Siri originale. Liquido curva lo sfondo ai bordi, come macOS 26. Si vede alla prossima apertura del menu"},
     {L"Refraction at the edges",
      L"Refracción en los bordes",
      L"Réfraction sur les bords",
@@ -3555,11 +3721,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Verre liquide",
      L"Flüssiges Glas",
      L"Vetro liquido"},
-    {L"Glass effect on Light, Dark and OLED",
-     L"Efecto cristal en Claro, Oscuro y OLED",
-     L"Effet verre sur Clair, Sombre et OLED",
-     L"Glaseffekt bei Hell, Dunkel und OLED",
-     L"Effetto vetro su Chiaro, Scuro e OLED"},
     {L"Light on the top, the thickness of the glass at the edges and a beveled rim",
      L"Luz en la parte superior, el grosor del cristal en los bordes y un borde biselado",
      L"Lumière en haut, épaisseur du verre sur les bords et un rebord biseauté",
@@ -3585,36 +3746,11 @@ const CfgTranslation kCfgTranslations[] = {
      L"Opacité",
      L"Deckkraft",
      L"Opacità"},
-    {L"Dark-to-light gradient",
-     L"Degradado de oscuro a claro",
-     L"Dégradé du sombre au clair",
-     L"Verlauf von dunkel zu hell",
-     L"Sfumatura da scuro a chiaro"},
     {L"Floating and Original Siri. 0 = off",
      L"Flotante y Siri original. 0 = desactivado",
      L"Flottant et Siri d’origine. 0 = désactivé",
      L"Schwebend und Original-Siri. 0 = aus",
      L"Fluttuante e Siri originale. 0 = disattivato"},
-    {L"Border width",
-     L"Grosor del borde",
-     L"Épaisseur de la bordure",
-     L"Rahmenbreite",
-     L"Spessore del bordo"},
-    {L"0 = no border",
-     L"0 = sin borde",
-     L"0 = sans bordure",
-     L"0 = kein Rahmen",
-     L"0 = nessun bordo"},
-    {L"Border color",
-     L"Color del borde",
-     L"Couleur de la bordure",
-     L"Rahmenfarbe",
-     L"Colore del bordo"},
-    {L"Border opacity",
-     L"Opacidad del borde",
-     L"Opacité de la bordure",
-     L"Rahmendeckkraft",
-     L"Opacità del bordo"},
     {L"Bar width",
      L"Ancho de la barra",
      L"Largeur de la barre",
@@ -3630,11 +3766,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Première ligne d’applications",
      L"Erste App-Zeile",
      L"Prima riga di app"},
-    {L"Original Siri, separated by a line",
-     L"Siri original, separada por una línea",
-     L"Siri d’origine, séparée par une ligne",
-     L"Original-Siri, durch eine Linie getrennt",
-     L"Siri originale, separata da una linea"},
     {L"Power options when typing shut down, restart…",
      L"Opciones de energía al escribir apagar, reiniciar…",
      L"Options d’alimentation en tapant arrêter, redémarrer…",
@@ -3645,11 +3776,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Bouton d’alimentation flottant",
      L"Schwebende Ein/Aus-Taste",
      L"Pulsante di alimentazione fluttuante"},
-    {L"Next to the bar",
-     L"Junto a la barra",
-     L"À côté de la barre",
-     L"Neben der Leiste",
-     L"Accanto alla barra"},
     {L"Circle animation",
      L"Animación del círculo",
      L"Animation du cercle",
@@ -3895,46 +4021,16 @@ const CfgTranslation kCfgTranslations[] = {
      L"Automatique (Windows)",
      L"Automatisch (Windows)",
      L"Automatico (Windows)"},
-    {L"Not used by the Custom theme",
-     L"No lo usa el tema Personalizado",
-     L"Non utilisé par le thème Personnalisé",
-     L"Wird vom eigenen Design nicht verwendet",
-     L"Non usato dal tema Personalizzato"},
     {L"Turned off by Light performance mode",
      L"Desactivado por el modo de rendimiento Ligero",
      L"Désactivé par le mode de performances Léger",
      L"Vom Leistungsmodus „Leicht“ ausgeschaltet",
      L"Disattivato dalla modalità prestazioni Leggero"},
-    {L"Only for the Clear glass and Custom liquid glass themes",
-     L"Solo para los temas Cristal transparente y Cristal líquido personalizado",
-     L"Seulement pour les thèmes Verre transparent et Verre liquide personnalisé",
-     L"Nur für die Designs Klares Glas und Eigenes Flüssigglas",
-     L"Solo per i temi Vetro trasparente e Vetro liquido personalizzato"},
-    {L"Only for the Clear glass theme",
-     L"Solo para el tema Cristal transparente",
-     L"Seulement pour le thème Verre transparent",
-     L"Nur für das Design Klares Glas",
-     L"Solo per il tema Vetro trasparente"},
     {L"Only with the Colored or Frosted color selection",
      L"Solo con la selección Coloreada o Color esmerilado",
      L"Seulement avec la sélection Colorée ou Couleur givrée",
      L"Nur mit der Auswahl Farbig oder Mattierte Farbe",
      L"Solo con la selezione Colorata o Colore satinato"},
-    {L"Needs a theme with glass: Clear glass, Custom liquid glass, Siri gradient, or Light, Dark and OLED with the glass effect",
-     L"Necesita un tema con cristal: Cristal transparente, Cristal líquido personalizado, Degradado Siri, o Claro, Oscuro y OLED con el efecto cristal",
-     L"Nécessite un thème avec du verre : Verre transparent, Verre liquide personnalisé, Dégradé Siri, ou Clair, Sombre et OLED avec l’effet verre",
-     L"Braucht ein Design mit Glas: Klares Glas, Eigenes Flüssigglas, Siri-Verlauf oder Hell, Dunkel und OLED mit Glaseffekt",
-     L"Richiede un tema con vetro: Vetro trasparente, Vetro liquido personalizzato, Sfumatura Siri, o Chiaro, Scuro e OLED con l’effetto vetro"},
-    {L"Only with the Liquid glass style",
-     L"Solo con el estilo Cristal líquido",
-     L"Seulement avec le style Verre liquide",
-     L"Nur mit dem Stil Flüssigglas",
-     L"Solo con lo stile Vetro liquido"},
-    {L"Only for the Light, Dark and OLED themes",
-     L"Solo para los temas Claro, Oscuro y OLED",
-     L"Seulement pour les thèmes Clair, Sombre et OLED",
-     L"Nur für die Designs Hell, Dunkel und OLED",
-     L"Solo per i temi Chiaro, Scuro e OLED"},
     {L"Turn on the floating power button first",
      L"Activa primero el botón de encendido flotante",
      L"Activez d’abord le bouton d’alimentation flottant",
@@ -3955,21 +4051,6 @@ const CfgTranslation kCfgTranslations[] = {
      L"Activez d’abord la catégorie Presse-papiers",
      L"Schalte zuerst die Kategorie Zwischenablage ein",
      L"Attiva prima la categoria Appunti"},
-    {L"Only used when the theme is Custom",
-     L"Solo se usa cuando el tema es Personalizado",
-     L"Utilisé seulement quand le thème est Personnalisé",
-     L"Wird nur verwendet, wenn das Design Eigenes gewählt ist",
-     L"Usato solo quando il tema è Personalizzato"},
-    {L"Flat glass with a soft live blur behind it. Light on the PC. Applies the next time it opens",
-     L"Cristal plano con un desenfoque suave en vivo detrás. Ligero para el PC. Se aplica la próxima vez que se abra",
-     L"Verre plat avec un flou doux en direct derrière. Léger pour le PC. Appliqué à la prochaine ouverture",
-     L"Flaches Glas mit weicher Live-Unschärfe dahinter. Schont den PC. Gilt beim nächsten Öffnen",
-     L"Vetro piatto con una sfocatura morbida dal vivo dietro. Leggero per il PC. Vale alla prossima apertura"},
-    {L"The background bends at the edges, like macOS 26. Heavier on the PC; Floating and Original Siri modes. Applies the next time it opens",
-     L"El fondo se curva en los bordes, como en macOS 26. Más pesado para el PC; modos Flotante y Siri original. Se aplica la próxima vez que se abra",
-     L"Le fond se courbe sur les bords, comme sur macOS 26. Plus lourd pour le PC ; modes Flottant et Siri d’origine. Appliqué à la prochaine ouverture",
-     L"Der Hintergrund biegt sich an den Rändern, wie bei macOS 26. Belastet den PC stärker; Modi Schwebend und Original-Siri. Gilt beim nächsten Öffnen",
-     L"Lo sfondo si curva ai bordi, come su macOS 26. Più pesante per il PC; modalità Fluttuante e Siri originale. Vale alla prossima apertura"},
 };
 
 PCWSTR CfgT(PCWSTR en, PCWSTR pt) {
@@ -4014,6 +4095,8 @@ const CfgSection kCfgSections[] = {
     {L"Apps and icons", L"Apps e ícones", L"Icon size, columns, scrolling and your own icons", L"Tamanho dos ícones, colunas, rolagem e seus próprios ícones", L"\uE71D", 0xFF453A},
     {L"Performance", L"Desempenho", L"Lighter effects and fewer frames for laptops and slower PCs", L"Efeitos mais leves e menos quadros para notebooks e PCs mais lentos", L"\uEC4A", 0xFF9F0A},
     {L"Backup and defaults", L"Backup e padrões", L"Save everything to a file, bring it back, start over, and the look of this window", L"Salvar tudo num arquivo, trazer de volta, recomeçar e a aparência desta janela", L"\uE777", 0x8E8E93},
+    {L"Help", L"Ajuda", L"Everything the launcher does, step by step, and where each setting is. The search above finds words in this help too",
+     L"Tudo o que o menu faz, passo a passo, e onde fica cada ajuste. A busca acima também encontra palavras nesta ajuda", L"\uE897", 0x5E5CE6},
 };
 constexpr int kCfgSectionCount = (int)ARRAYSIZE(kCfgSections);
 
@@ -4022,8 +4105,32 @@ const CfgOpt kOptMode[] = {{L"siriOriginal", L"Original Siri", L"Siri original"}
 const CfgOpt kOptCfgTone[] = {{L"dark", L"Dark", L"Escuro"}, {L"light", L"Light", L"Claro"}};
 const CfgOpt kOptCfgBackground[] = {{L"theme", L"Follow the theme", L"Seguir o tema"}, {L"custom", L"Custom", L"Personalizado"}};
 const CfgOpt kOptTheme[] = {{L"frost", L"Glass", L"Vidro"}, {L"glass", L"Liquid glass", L"Vidro líquido"},
-                            {L"tintedliquid", L"Custom glass", L"Vidro personalizado"}, {L"light", L"Light", L"Claro"},
-                            {L"siri", L"Siri gradient", L"Degradê Siri"}, {L"dark", L"Dark", L"Escuro"}, {L"oled", L"OLED (deep black)", L"OLED (preto profundo)"}};
+                            {L"tintedliquid", L"Custom glass", L"Vidro personalizado"}, {L"smoke", L"Smoke glass", L"Vidro fumê"},
+                            {L"light", L"Light", L"Claro"}, {L"dark", L"Dark", L"Escuro"}, {L"oled", L"OLED (deep black)", L"OLED (preto profundo)"}};
+const CfgOpt kOptDropTheme[] = {{L"follow", L"Same as the Siri", L"Igual ao da Siri"}, {L"frost", L"Glass", L"Vidro"},
+                                {L"glass", L"Liquid glass", L"Vidro líquido"}, {L"tintedliquid", L"Custom glass", L"Vidro personalizado"},
+                                {L"smoke", L"Smoke glass", L"Vidro fumê"}, {L"light", L"Light", L"Claro"}, {L"dark", L"Dark", L"Escuro"},
+                                {L"oled", L"OLED (deep black)", L"OLED (preto profundo)"}};
+const CfgOpt kOptVoiceAnim[] = {{L"orb", L"Siri sphere (the bar turns into it)", L"Esfera da Siri (a barra vira a esfera)"},
+                                {L"bar", L"Inside the bar", L"Dentro da barra"}};
+const CfgOpt kOptTimerShow[] = {{L"notification", L"Notification", L"Notifica\u00E7\u00E3o"}, {L"pill", L"Pill", L"P\u00EDlula"},
+                                {L"both", L"Both", L"Ambas"}, {L"none", L"None", L"Nenhum"}};
+const CfgOpt kOptHeySiriSensitivity[] = {{L"low", L"Low", L"Baixa"}, {L"normal", L"Normal", L"Normal"}, {L"high", L"High", L"Alta"}};
+const CfgOpt kOptVoiceReply[] = {{L"none", L"Off", L"Desligado"}, {L"confirm", L"Confirmations, weather and searches", L"Confirmações, tempo e pesquisas"},
+                                 {L"all", L"Everything, also the conversation's answers", L"Tudo, também as respostas da conversa"}};
+const CfgOpt kOptVoiceReplyEngine[] = {{L"windows", L"Windows voice", L"Voz do Windows"}, {L"ai", L"AI voice (Gemini or OpenAI)", L"Voz por IA (Gemini ou OpenAI)"}};
+const CfgOpt kOptVoiceEngine[] = {{L"ai", L"AI with your key (Groq, Gemini, OpenAI…)", L"IA com a sua chave (Groq, Gemini, OpenAI…)"},
+                                  {L"typing", L"Windows voice typing (Win+H)", L"Digitação por voz do Windows (Win+H)"}};
+const CfgOpt kOptVoiceAi[] = {{L"groq", L"Groq (Whisper, free key)", L"Groq (Whisper, chave gratuita)"}, {L"gemini", L"Google Gemini (free key)", L"Google Gemini (chave gratuita)"},
+                              {L"openai", L"OpenAI", L"OpenAI"}, {L"mistral", L"Mistral (Voxtral)", L"Mistral (Voxtral)"},
+                              {L"custom", L"Another, OpenAI-compatible", L"Outro, compatível com a OpenAI"}};
+const CfgOpt kOptDropPreview[] = {{L"inside", L"Inside the launcher", L"Dentro do launcher"}, {L"floating", L"In a floating card", L"Num cartão flutuante"},
+                                  {L"list", L"Opening in the list, under its row", L"Abrindo na própria lista, sob a linha"}};
+const CfgOpt kOptDropTrigger[] = {{L"top", L"Drag it to the top of the screen", L"Arrastar até o topo da tela"},
+                                  {L"shake", L"Shake it while dragging", L"Sacudir enquanto arrasta"},
+                                  {L"both", L"Either one", L"Qualquer um dos dois"}};
+const CfgOpt kOptDropStyle[] = {{L"pill", L"Pill (floating under the top edge)", L"Pílula (flutuando abaixo do topo)"},
+                                {L"notch", L"Notch (hanging from the top edge)", L"Notch (pendurado no topo)"}};
 const CfgOpt kOptClipKeep[] = {{L"always", L"Until Windows restarts", L"Até o Windows reiniciar"}, {L"15m", L"15 minutes", L"15 minutos"},
                                {L"1h", L"1 hour", L"1 hora"}, {L"8h", L"8 hours", L"8 horas"}, {L"24h", L"1 day", L"1 dia"}, {L"7d", L"7 days", L"7 dias"}};
 const CfgOpt kOptSearch[] = {{L"bar", L"Top bar", L"Barra superior"}, {L"box", L"Centered box", L"Caixa centralizada"}};
@@ -4173,7 +4280,6 @@ const CfgItem kCfgItems[] = {
     {1, kCfgSlider, L"siri.filesRows", L"Rows", L"Linhas", L"How many rows show before it scrolls", L"Quantas linhas aparecem antes de rolar",
      1, 8, 1, nullptr, nullptr, 0},
     {1, kCfgGroup, L"#g.sizeActions", L"Results: Actions", L"Resultados: Ações", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
-    {1, kCfgSlider, L"siri.actionsWidth", L"Width", L"Largura", L"0 = same width as the bar", L"0 = mesma largura da barra", 0, 1400, 10, L"px", nullptr, 0},
     {1, kCfgSlider, L"siri.actionsRows", L"Rows", L"Linhas", L"How many rows show before it scrolls", L"Quantas linhas aparecem antes de rolar",
      1, 8, 1, nullptr, nullptr, 0},
     {1, kCfgGroup, L"#g.sizeClip", L"Results: Clipboard", L"Resultados: Área de transferência", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
@@ -4224,9 +4330,90 @@ const CfgItem kCfgItems[] = {
      L"Digite uma conta (2+2, 15% * 80, (3+4)^2) e o resultado aparece primeiro; Enter copia. Comece com = ou calc para sempre calcular (=5-3)", 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"ignoreAccents", L"Ignore accents", L"Ignorar acentos", L"Searching for \"acao\" also finds \"ação\", and the other way around, in apps, files, actions and the other categories",
      L"Pesquisar \"acao\" também encontra \"ação\", e o contrário, em apps, arquivos, ações e nas outras categorias", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"voiceSearch", L"Voice search", L"Pesquisa por voz", L"A microphone in the search bar (or the voice shortcut): say what to look for, a command such as \"turn on Bluetooth\" or \"open Spotify\", or a question for the conversation. The microphone takes the ⋯ button's place: right-click it (it turns into a gear) to open the settings",
+     L"Um microfone na barra de pesquisa (ou o atalho da voz): diga o que procurar, um comando como \"ligar o Bluetooth\" ou \"abrir Spotify\", ou uma pergunta para a conversa. O microfone fica no lugar do botão ⋯: clique com o botão direito nele (ele vira uma engrenagem) para abrir as configurações", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgChoice, L"voiceAnimation", L"While listening", L"Enquanto ouve",
+     L"Siri sphere: as on macOS, the bar shrinks into a glass sphere that lights up while you speak (Floating and Original Siri; Window and Fullscreen listen inside the bar). Right-click the microphone for the settings",
+     L"Esfera da Siri: como no macOS, a barra se fecha numa esfera de vidro que acende enquanto você fala (Flutuante e Siri original; Janela e Tela cheia ouvem dentro da barra). Clique com o botão direito no microfone para as configurações",
+     0, 0, 0, nullptr, CFG_OPTS(kOptVoiceAnim)},
+    {2, kCfgChoice, L"voiceEngine", L"Speech recognition", L"Reconhecimento de voz",
+     L"AI with your key: the mod listens itself and a speech AI (Groq's Whisper by default, free key) writes what you said, any phrase. Windows voice typing: the Win+H dictation",
+     L"IA com a sua chave: o próprio mod ouve e uma IA de fala (o Whisper da Groq por padrão, chave gratuita) escreve o que você disse, qualquer frase. Digitação por voz do Windows: o ditado do Win+H",
+     0, 0, 0, nullptr, CFG_OPTS(kOptVoiceEngine)},
+    {2, kCfgShortcut, L"voiceShortcut", L"Voice shortcut", L"Atalho da voz",
+     L"Starts the voice search from anywhere, even with the launcher closed. Click and press the keys (Ctrl or Alt + …, Space too). Off by default: the keys you pick stop working in every other program. Backspace turns it off",
+     L"Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado. Clique e pressione as teclas (Ctrl ou Alt + …, Espaço também). Desligado por padrão: as teclas escolhidas deixam de funcionar em todos os outros programas. Backspace desliga",
+     0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"heySiri", L"Hey Siri", L"Hey Siri",
+     L"Say \"Hey Siri\" (or \"Oi Siri\") to start the voice search. Windows' offline recognizer listens for the phrase on this PC (nothing is sent until it is heard); it needs an English speech recognizer. The microphone stays in use",
+     L"Diga \"Hey Siri\" (ou \"Oi Siri\") para começar a pesquisa por voz. O reconhecedor offline do Windows ouve a frase neste PC (nada é enviado até ela ser ouvida); precisa de um reconhecedor de fala em inglês. O microfone fica em uso", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgChoice, L"heySiriSensitivity", L"Hey Siri: sensitivity", L"Hey Siri: sensibilidade",
+     L"High: answers more often, also to the phrase half-heard (more false starts with talk or TV around). Low: only to the phrase clearly heard",
+     L"Alta: atende mais vezes, também à frase meio ouvida (mais ativações falsas com conversa ou TV por perto). Baixa: só à frase bem ouvida",
+     0, 0, 0, nullptr, CFG_OPTS(kOptHeySiriSensitivity)},
+    {2, kCfgChoice, L"timerShow", L"Show the running timer", L"Mostrar o timer",
+     L"Notification: a Windows notification that stays on screen with a bar and the time left. Pill: a small pill in the theme's colors, always on top (drag it anywhere; right click to cancel)",
+     L"Notificação: uma notificação do Windows que fica na tela com uma barra e o tempo restante. Pílula: uma pequena pílula nas cores do tema, sempre visível (arraste para onde quiser; botão direito cancela)",
+     0, 0, 0, nullptr, CFG_OPTS(kOptTimerShow)},
+    {2, kCfgChoice, L"voiceReply", L"Spoken replies", L"Respostas faladas",
+     L"Siri answers aloud what you asked by voice, with a Windows voice on this PC (offline): \"Opening Spotify\", \"Bluetooth on\", the weather, what a search found and, with Everything, the conversation's answers",
+     L"A Siri responde em voz alta o que você pediu por voz, com uma voz do Windows neste PC (offline): \"Abrindo Spotify\", \"Bluetooth ligado\", a previsão do tempo, o que a pesquisa encontrou e, com Tudo, as respostas da conversa",
+     0, 0, 0, nullptr, CFG_OPTS(kOptVoiceReply)},
+    {2, kCfgChoice, L"voiceReplyVoice", L"Spoken replies: voice", L"Respostas faladas: voz",
+     L"The voices Windows offers to programs on this PC. Automatic: one in the launcher's language",
+     L"As vozes que o Windows oferece aos programas neste PC. Automática: uma no idioma do menu", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgChoice, L"voiceReplyEngine", L"Spoken replies: who speaks", L"Respostas faladas: quem fala",
+     L"Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini, OpenAI or your own address, with the key of AI speech), a moment later; the text goes to that service (with Groq or Mistral, the Windows voice speaks)",
+     L"Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini, OpenAI ou o seu próprio endereço, com a chave da Voz por IA), um instante depois; o texto vai para esse serviço (com Groq ou Mistral, a voz do Windows fala)",
+     0, 0, 0, nullptr, CFG_OPTS(kOptVoiceReplyEngine)},
+    {2, kCfgText, L"voiceReplyAiVoice", L"Spoken replies: AI voice (optional)", L"Respostas faladas: voz da IA (opcional)",
+     L"Empty: Kore (Gemini) or coral (OpenAI). Gemini: Kore, Puck, Zephyr, Charon, Aoede, Leda… OpenAI: coral, alloy, nova, shimmer, sage…",
+     L"Vazio: Kore (Gemini) ou coral (OpenAI). Gemini: Kore, Puck, Zephyr, Charon, Aoede, Leda… OpenAI: coral, alloy, nova, shimmer, sage…", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgText, L"voiceReplyAiModel", L"Spoken replies: AI voice model (optional)", L"Respostas faladas: modelo da voz da IA (opcional)",
+     L"Empty: gemini-3.8-flash-tts (Gemini) or gpt-4o-mini-tts (OpenAI)", L"Vazio: gemini-3.8-flash-tts (Gemini) ou gpt-4o-mini-tts (OpenAI)", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgChoice, L"voiceAiProvider", L"AI speech: service", L"Voz por IA: serviço",
+     L"Who turns your voice into text with \"AI with your key\". Groq is recommended: very fast, free key (console.groq.com/keys). The recording goes only to it, only when you use the microphone",
+     L"Quem transforma sua voz em texto com \"IA com a sua chave\". A Groq é a recomendada: muito rápida, chave gratuita (console.groq.com/keys). A gravação vai só para ela, só quando você usa o microfone",
+     0, 0, 0, nullptr, CFG_OPTS(kOptVoiceAi)},
+    {2, kCfgText, L"voiceAiKey", L"AI speech: your key", L"Voz por IA: sua chave",
+     L"The service's API key (Groq: console.groq.com/keys; Gemini: aistudio.google.com/apikey). Kept encrypted for your Windows user, in the mod's folder: never in a log or a backup",
+     L"A chave da API do serviço (Groq: console.groq.com/keys; Gemini: aistudio.google.com/apikey). Guardada criptografada para o seu usuário do Windows, na pasta do mod: nunca em log nem em backup",
+     0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgText, L"voiceAiModel", L"AI speech: model (optional)", L"Voz por IA: modelo (opcional)",
+     L"Empty: the service's usual one", L"Vazio: o de sempre do serviço", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgText, L"voiceAiUrl", L"AI speech: address (Another)", L"Voz por IA: endereço (Outro)",
+     L"Its base address, as https://host/v1", L"O endereço base, como https://servidor/v1", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"chat", L"Conversations with the AI", L"Conversas com a IA",
+     L"As Siri on macOS 27: a question said or typed (Enter on \"— Ask Siri\") that is no command opens a conversation card, answered by your AI service (the AI speech key)",
+     L"Como a Siri do macOS 27: uma pergunta falada ou digitada (Enter em \"— Perguntar à Siri\") que não é um comando abre um cartão de conversa, respondido pelo seu serviço de IA (a chave da voz por IA)",
+     0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"chatHistory", L"Conversations: keep them on this PC", L"Conversas: guardar neste PC",
+     L"The side list of the conversation card. Only on this PC; anonymous conversations are never kept",
+     L"A lista lateral do cartão de conversa. Só neste PC; conversas anônimas nunca são guardadas", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"chatAnonymous", L"Conversations: anonymous by default", L"Conversas: anônimas por padrão",
+     L"New conversations start anonymous: not kept, and nothing about this PC is sent. The glasses button switches it per conversation",
+     L"Conversas novas começam anônimas: não são guardadas, e nada sobre este PC é enviado. O botão de óculos troca isso por conversa", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgText, L"chatModel", L"Conversations: model (optional)", L"Conversas: modelo (opcional)",
+     L"Empty: the service's usual one", L"Vazio: o de sempre do serviço", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"weather", L"Weather in the bar", L"Previsão do tempo na barra",
+     L"Type or say \"weather\" (here, with Windows' location) or \"weather in London\": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn't answer) and BigDataCloud, free, no account",
+     L"Escreva ou diga \"previsão do tempo\" (aqui, pela localização do Windows) ou \"tempo em Recife\": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta",
+     0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgText, L"weatherCity", L"Your city (weather)", L"Sua cidade (previsão do tempo)",
+     L"Where \"weather\" with no city looks. Empty: Windows' location (it needs Location and \"Let desktop apps access your location\" on)",
+     L"Onde \"previsão do tempo\" sem cidade procura. Vazio: a localização do Windows (precisa da Localização e de \"Permitir que aplicativos da área de trabalho acessem sua localização\" ligadas)",
+     0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"actionStatus", L"Show what an action is doing", L"Mostrar o que a ação está fazendo",
+     L"Floating and Original Siri: when an action runs (said or picked), the bar becomes a pill saying what it's doing (\"Turning off Bluetooth…\"), then what it did, and the search bar comes back",
+     L"Flutuante e Siri original: quando uma ação roda (falada ou escolhida), a barra vira uma pílula dizendo o que está fazendo (\"Desativando o Bluetooth…\"), depois o que fez, e a barra de pesquisa volta",
+     0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgGroup, L"#g.files", L"Files", L"Arquivos", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"files.enabled", L"Files category", L"Categoria Arquivos", L"Search for files and folders on this PC",
      L"Procurar arquivos e pastas neste PC", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgToggle, L"files.preview", L"A click previews the file", L"Um clique pré-visualiza o arquivo",
+     L"In Files and in the general search, a click on a picture, a video or a document shows its preview (as chosen in the Clipboard: Previews open). Enter opens it",
+     L"Em Arquivos e na pesquisa geral, um clique numa imagem, num vídeo ou num documento mostra a pré-visualização (como escolhido em Área de transferência: Pré-visualizações abrem). Enter abre",
+     0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"files.history", L"Remember searches", L"Lembrar pesquisas", L"Your last searches show when the Files search is empty",
      L"Suas últimas pesquisas aparecem quando a pesquisa de Arquivos está vazia", 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgChoice, L"files.view", L"Results view", L"Exibição dos resultados",
@@ -4245,6 +4432,24 @@ const CfgItem kCfgItems[] = {
      5, 200, 1, nullptr, nullptr, 0},
     {2, kCfgChoice, L"clipboard.keep", L"How long a copy stays", L"Por quanto tempo uma cópia fica",
      L"Older copies leave the history by themselves", L"Cópias mais antigas saem do histórico sozinhas", 0, 0, 0, nullptr, CFG_OPTS(kOptClipKeep)},
+    {2, kCfgToggle, L"clipboard.drop", L"Drop shelf", L"Prateleira Drop",
+     L"Drag something to the top center of the screen: a shelf opens to keep it. It shows up at the top of this category, to drag it out later",
+     L"Arraste algo até o centro do topo da tela: abre uma prateleira para guardar. Aparece no topo desta categoria, para arrastar depois", 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgChoice, L"clipboard.dropPreview", L"Previews open", L"Pré-visualizações abrem",
+     L"Pictures, videos and documents of the Drop and of the searches: in the launcher itself (Floating and Original Siri), under their row, or in a card floating over it",
+     L"Imagens, vídeos e documentos do Drop e das pesquisas: no próprio launcher (Flutuante e Siri original), sob a linha deles, ou num cartão flutuando sobre ele", 0, 0, 0, nullptr, CFG_OPTS(kOptDropPreview)},
+    {2, kCfgChoice, L"clipboard.dropTrigger", L"How the Drop shelf opens", L"Como a prateleira Drop abre",
+     L"Drag something to the top center of the screen, or shake it from side to side while dragging (the shelf opens under the mouse)",
+     L"Arraste algo até o centro do topo da tela, ou sacuda de um lado para o outro enquanto arrasta (a prateleira abre sob o mouse)",
+     0, 0, 0, nullptr, CFG_OPTS(kOptDropTrigger)},
+    {2, kCfgChoice, L"clipboard.dropStyle", L"Drop shelf look", L"Formato da prateleira Drop",
+     L"Left part keeps, right part deletes (files go to the Recycle Bin)", L"A parte esquerda guarda, a direita apaga (arquivos vão para a Lixeira)",
+     0, 0, 0, nullptr, CFG_OPTS(kOptDropStyle)},
+    {2, kCfgChoice, L"clipboard.dropTheme", L"Drop shelf theme", L"Tema da prateleira Drop",
+     L"The Siri's theme, or one of its own (the glass, backlight and border settings are the Siri theme's)",
+     L"O tema da Siri, ou um próprio (os ajustes de vidro, retroiluminação e borda são os do tema da Siri)", 0, 0, 0, nullptr, CFG_OPTS(kOptDropTheme)},
+    {2, kCfgColor, L"clipboard.dropKeepColor", L"Drop shelf: Keep color", L"Prateleira Drop: cor de Guardar", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {2, kCfgColor, L"clipboard.dropDeleteColor", L"Drop shelf: Delete color", L"Prateleira Drop: cor de Apagar", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     // 3 Phone (Phone Link)
     {3, kCfgToggle, L"phone.enabled", L"Phone category", L"Categoria Celular",
      L"Your phone linked in Phone Link: battery, the latest notifications with what they say, messages, calls and photos. Needs Phone Link",
@@ -4315,6 +4520,223 @@ const CfgItem kCfgItems[] = {
      L"How much the window blurs what is behind it. 0 = none", L"Quanto a janela desfoca o que está atrás dela. 0 = nenhum", 0, 100, 1, L"%", nullptr, 0},
     {7, kCfgSlider, L"settingsWindow.transparency", L"Transparency", L"Transparência",
      L"How much of what is behind shows through. 100 = completely clear", L"Quanto do que está atrás aparece. 100 = totalmente transparente", 0, 100, 1, L"%", nullptr, 0},
+    // ---- Help: a step-by-step guide to everything (cards of text only) ----
+    {8, kCfgSearch, L"#helpSearch", L"Search the Help", L"Pesquisar na Ajuda",
+     L"Only in this Help: type what you want to learn (key, Hey Siri, timer, theme…)",
+     L"Só nesta Ajuda: digite o que quer aprender (chave, Hey Siri, timer, tema…)", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.none", L"Nothing found in the Help", L"Nada encontrado na Ajuda",
+     L"Try another word, or fewer words. The search at the top left looks in every setting too.",
+     L"Tente outra palavra, ou menos palavras. A pesquisa no alto à esquerda procura também em todos os ajustes.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgButton, L"#voiceTest", L"Test voice and microphone", L"Testar voz e microfone",
+     L"Listens for 4 seconds and checks the microphone's level, Hey Siri's English recognizer and the AI key; then says what to fix",
+     L"Ouve por 4 segundos e confere o nível do microfone, o reconhecedor em inglês do Hey Siri e a chave da IA; depois diz o que corrigir",
+     0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g0", L"How to use this Help", L"Como usar esta Ajuda", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.0", L"Find what you want to learn", L"Encontre o que quer aprender",
+     L"Click a subject in the Index below to go straight to it, or type what you want to learn in Search the Help, at the top of this Help (it looks only here; the search field at the top left looks in every setting too): “key”, “Hey Siri”, “theme”, “timer”, “backup”…\nEach step says where the setting is: “Search → AI speech: service” means the Search section, in the list on the left, and the setting AI speech: service in it. The links (›) take you there.\nNew here? Start with “Start in 5 minutes”. Know your way around? See “For advanced users” at the end.",
+     L"Clique num assunto do Índice abaixo para ir direto até ele, ou digite o que quer aprender em Pesquisar na Ajuda, no topo desta Ajuda (ela procura só aqui; a pesquisa no alto à esquerda procura também em todos os ajustes): “chave”, “Hey Siri”, “tema”, “timer”, “backup”…\nCada passo diz onde fica o ajuste: “Pesquisa → Voz por IA: serviço” quer dizer a seção Pesquisa, na lista da esquerda, e o ajuste Voz por IA: serviço dentro dela. Os links (›) levam até lá.\nNovo por aqui? Comece por “Comece em 5 minutos”. Já conhece bem? Veja “Para usuários avançados”, no fim.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.gi", L"Index", L"Índice", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.new", L"What's new in 2.0", L"Novidades da 2.0",
+     L"Voice, Hey Siri, timers, conversation, weather, previews, Drop, Smoke glass",
+     L"Voz, Hey Siri, timers, conversa, tempo, prévias, Drop, Vidro fumê", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.quick", L"Start in 5 minutes (beginners)", L"Comece em 5 minutos (iniciantes)",
+     L"Mode, theme, voice and the free key, step by step",
+     L"Modo, tema, voz e a chave gratuita, passo a passo", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.16", L"Create the free Groq key, step by step", L"Criar a chave gratuita da Groq, passo a passo",
+     L"For the voice and the conversations (also Gemini)",
+     L"Para a voz e as conversas (também Gemini)", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.1", L"Getting started", L"Primeiros passos",
+     L"Open and close · Choose a mode · This panel · Language · Keyboard and mouse",
+     L"Abrir e fechar · Escolher um modo · Este painel · Idioma · Teclado e mouse", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.5", L"Search", L"Pesquisa",
+     L"Search everything · Categories · Calculator · Windows settings and power · Weather",
+     L"Procurar em tudo · Categorias · Calculadora · Configurações do Windows e energia · Tempo", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.10", L"Files and previews", L"Arquivos e prévias",
+     L"Find files · Previews · Open the file location",
+     L"Encontrar arquivos · Prévias · Abrir o local do arquivo", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.13", L"Clipboard and Drop", L"Área de transferência e Drop",
+     L"Clipboard history · Drop shelf",
+     L"Histórico da área de transferência · Prateleira Drop", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.15", L"Voice", L"Voz",
+     L"Turn it on · The key · Listening · What you can say (timers, music, folders…) · Shortcut · Hey Siri · Spoken replies · When it fails",
+     L"Ligar · A chave · Ouvir · O que dizer (timers, música, pastas…) · Atalho · Hey Siri · Respostas faladas · Quando falha", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.22", L"Conversation with Siri", L"Conversa com a Siri",
+     L"Ask · Inside the card · History · Privacy",
+     L"Perguntar · Dentro do cartão · Histórico · Privacidade", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.26", L"Appearance and themes", L"Aparência e temas",
+     L"Choose a theme · Make it yours · Sizes and animations · Move the bar",
+     L"Escolher um tema · Do seu jeito · Tamanhos e animações · Mover a barra", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.30", L"Apps and icons", L"Aplicativos e ícones",
+     L"App tabs · Select, pin and uninstall · Your own icons",
+     L"Abas de apps · Selecionar, fixar e desinstalar · Seus ícones", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.33", L"Your phone", L"Seu celular",
+     L"Phone Link: battery and notifications",
+     L"Vincular ao Celular: bateria e notificações", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.34", L"Performance, backup and problems", L"Desempenho, backup e problemas",
+     L"A lighter launcher · Backup · Something isn't right",
+     L"Menu mais leve · Backup · Algo não está certo", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.adv", L"For advanced users", L"Para usuários avançados",
+     L"Other AI services and models · Logs · Files kept · Windhawk settings",
+     L"Outros serviços e modelos de IA · Logs · Arquivos guardados · Ajustes do Windhawk", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.gnew", L"What's new and first steps", L"Novidades e primeiros passos", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.new", L"What's new in 2.0", L"Novidades da 2.0",
+     L"• Voice: the microphone in the bar, a shortcut you choose (from any program), or “Hey Siri” / “Oi Siri”. An AI with your free key writes what you say.\n• Commands: open, close and switch to apps (“switch to Chrome”); open folders and find files (“open the Downloads folder”); music (“pause”, “next song”); shut down and restart with 5 seconds to cancel.\n• Timers and reminders: “set a timer for 10 minutes”, “remind me at 3 pm to call Ana”: a notification counts down and another one tells you when it's time.\n• Conversation: ask Siri anything; it answers in a card and can do what you ask. Spoken replies (optional): Siri answers aloud.\n• Weather with the next 7 days, previews of pictures, videos and documents, and the Drop shelf at the top of the screen.\n• Smoke glass theme, as in the macOS 27 Siri cards.\n• This Help, with the voice and microphone test.",
+     L"• Voz: o microfone na barra, um atalho que você escolhe (em qualquer programa), ou “Hey Siri” / “Oi Siri”. Uma IA com a sua chave gratuita escreve o que você diz.\n• Comandos: abrir, fechar e mudar para apps (“mudar para o Chrome”); abrir pastas e encontrar arquivos (“abrir a pasta Downloads”); música (“pausar”, “próxima música”); desligar e reiniciar com 5 segundos para cancelar.\n• Timers e lembretes: “timer de 10 minutos”, “me lembre às 15h de ligar para a Ana”: uma notificação conta o tempo e outra avisa na hora.\n• Conversa: pergunte qualquer coisa à Siri; ela responde num cartão e pode fazer o que você pede. Respostas faladas (opcional): a Siri responde em voz alta.\n• Tempo com os próximos 7 dias, prévias de imagens, vídeos e documentos, e a prateleira Drop no topo da tela.\n• Tema Vidro fumê, como nos cartões da Siri do macOS 27.\n• Esta Ajuda, com o teste de voz e microfone.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.quick", L"Start in 5 minutes", L"Comece em 5 minutos",
+     L"1. Pick how it looks: General → Mode (Original Siri is the default) and Appearance → Theme. Everything applies at once; Done closes this window.\n2. Turn the voice on: Search → Voice search. The microphone then takes the ⋯ button's place: to come back here, right-click the microphone and click the gear.\n3. Get the free Groq key (2 minutes, no card): see “Create the free Groq key” just below, and paste it in Search → AI speech: your key.\n4. Click Test voice and microphone, at the top of this Help: every line should end with ✓.\n5. Try it: click the microphone and say “open Spotify”, “set a timer for 1 minute” or “what's the weather?”.\n6. Optional: Search → Hey Siri, to start it by voice, and Search → Spoken replies, to hear the answers.",
+     L"1. Escolha o visual: Geral → Modo (Siri original é o padrão) e Aparência → Tema. Tudo vale na hora; Concluído fecha esta janela.\n2. Ligue a voz: Pesquisa → Pesquisa por voz. O microfone passa a ficar no lugar do botão ⋯: para voltar aqui, clique com o botão direito no microfone e depois na engrenagem.\n3. Crie a chave gratuita da Groq (2 minutos, sem cartão): veja “Criar a chave gratuita da Groq” logo abaixo e cole em Pesquisa → Voz por IA: sua chave.\n4. Clique em Testar voz e microfone, no topo desta Ajuda: cada linha deve terminar com ✓.\n5. Experimente: clique no microfone e diga “abrir o Spotify”, “timer de 1 minuto” ou “como está o tempo?”.\n6. Opcional: Pesquisa → Hey Siri, para chamar por voz, e Pesquisa → Respostas faladas, para ouvir as respostas.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:theme", L"Go to: Theme", L"Ir para: Tema",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:voiceSearch", L"Go to: Voice search", L"Ir para: Pesquisa por voz",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.16", L"Next: create the free Groq key", L"Próximo: criar a chave gratuita da Groq",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g1", L"Getting started", L"Primeiros passos", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.1", L"1. Open and close", L"1. Abrir e fechar",
+     L"Press the Windows key or click Start to open the launcher; press it again, click outside or press Esc to close it. Esc goes back one step at a time: it closes a menu first, then clears the search, then leaves the category, and finally closes.\nWhich of the two opens it: General → Opening the launcher.",
+     L"Pressione a tecla Windows ou clique em Iniciar para abrir o menu; pressione de novo, clique fora ou use Esc para fechar. O Esc volta um passo por vez: primeiro fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\nQual dos dois abre o menu: Geral → Como o menu abre.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.2", L"2. Choose a mode", L"2. Escolher um modo",
+     L"General → Mode:\n• Original Siri (default): a search bar with a categories menu that drops down from it.\n• Floating: the bar comes out of an animated circle and the results slide down under it (Open the results box: on click or on mouse over).\n• Window and Fullscreen: the Launchpad grid, with pages, folders and a power button.\nThe new mode shows the next time the launcher opens.",
+     L"Geral → Modo:\n• Siri original (padrão): uma barra de pesquisa com um menu de categorias que desce dela.\n• Flutuante: a barra sai de um círculo animado e os resultados deslizam por baixo dela (Abrir a caixa de resultados: ao clicar ou ao passar o mouse).\n• Janela e Tela cheia: a grade do Launchpad, com páginas, pastas e botão de energia.\nO novo modo aparece na próxima vez que o menu abrir.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.3", L"3. This settings panel", L"3. Este painel de configurações",
+     L"The ⋯ button at the end of the bar opens it (in every mode). With Voice search on, the microphone takes the ⋯ button's place: right-click the microphone and it turns into a gear; click the gear to open this panel. The sections are on the left; the search field above them finds any setting, and this help too. Every change applies at once; Done or Esc closes it.\nOnly what your mode and theme use is shown. A dimmed setting says why it can't be used now (for example, a switch it depends on).",
+     L"O botão ⋯ no fim da barra abre este painel (em todos os modos). Com a Pesquisa por voz ligada, o microfone fica no lugar do botão ⋯: clique com o botão direito no microfone e ele vira uma engrenagem; clique na engrenagem para abrir este painel. As seções ficam à esquerda; o campo de busca acima delas encontra qualquer ajuste, e esta ajuda também. Toda mudança vale na hora; Concluído ou Esc fecha.\nSó aparece o que o seu modo e o seu tema usam. Um ajuste esmaecido diz por que não pode ser usado agora (por exemplo, uma chave da qual ele depende).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.4", L"4. Language", L"4. Idioma",
+     L"General → Language: Automatic follows the Windows display language, or choose English, Português, Español, Français, Deutsch, Italiano or 中文.",
+     L"Geral → Idioma: Automático segue o idioma de exibição do Windows, ou escolha English, Português, Español, Français, Deutsch, Italiano ou 中文.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.kb", L"4b. Keyboard and mouse", L"4b. Teclado e mouse",
+     L"• Windows key or Start: open or close. Just type to search.\n• Arrows move through the results; Enter opens. Ctrl + a digit opens the matching result (never an action such as Shut down).\n• Ctrl+1 … Ctrl+5: Applications, Files, Actions, Clipboard and Phone (Original Siri). Tab / Shift+Tab: the next or previous app tab, or move through the results.\n• The voice shortcut (Search → Voice shortcut, none by default): talk to Siri from any program.\n• Esc: closes a menu, then clears the search, then leaves the category, and finally closes.\n• Right-click on the search bar: Cut, Copy, Paste, Select all, Delete all; Back the bar to the center.\n• Hold an app a moment to select it; then simple clicks select more (Window and Fullscreen: right-click → New folder with them; Floating: Pin selected to taskbar).\n• Right-click an app, a file, a tab or a copied item for what can be done with it.\n• With Voice search on, right-click the microphone to reach the settings (it turns into a gear).",
+     L"• Tecla Windows ou Iniciar: abre ou fecha. É só digitar para pesquisar.\n• As setas andam pelos resultados; Enter abre. Ctrl + um número abre o resultado correspondente (nunca uma ação como Desligar).\n• Ctrl+1 … Ctrl+5: Aplicativos, Arquivos, Ações, Área de transferência e Celular (Siri original). Tab / Shift+Tab: a aba de apps seguinte ou anterior, ou andar pelos resultados.\n• O atalho da voz (Pesquisa → Atalho da voz, nenhum por padrão): falar com a Siri de qualquer programa.\n• Esc: fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\n• Clique direito na barra de pesquisa: Recortar, Copiar, Colar, Selecionar tudo, Apagar tudo; Voltar a barra para o centro.\n• Segure um app por um instante para selecioná-lo; depois cliques simples selecionam mais (Janela e Tela cheia: clique direito → Nova pasta com eles; Flutuante: Fixar selecionados na barra de tarefas).\n• Clique direito num app, arquivo, aba ou item copiado mostra o que dá para fazer com ele.\n• Com a Pesquisa por voz ligada, clique com o botão direito no microfone para chegar às configurações (ele vira uma engrenagem).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g2", L"Searching", L"Pesquisa", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.5", L"5. Search everything", L"5. Procurar em tudo",
+     L"Open the launcher and just type: apps, actions, Windows Settings pages, folders and files show up together, each under its title, best matches first. Arrows move, Enter opens the first result, Show all opens that category with what you typed.\nOn or off: Search → Typing in Search looks everywhere (off: typing goes to Applications). Search → Ignore accents makes “acao” find “ação”.\nCommands work typed too: “close Spotify” shows a Close Spotify row, “shut down” the power options, “weather in Recife” the weather.",
+     L"Abra o menu e simplesmente digite: aplicativos, ações, páginas de Configurações do Windows, pastas e arquivos aparecem juntos, cada um sob seu título, com os melhores primeiro. As setas movem, Enter abre o primeiro resultado, Mostrar tudo abre aquela categoria com o que você digitou.\nLigar ou desligar: Pesquisa → Digitar em Pesquisar procura em tudo (desligado: o texto vai para Aplicativos). Pesquisa → Ignorar acentos faz “acao” achar “ação”.\nComandos também funcionam digitados: “fechar Spotify” mostra a linha Fechar Spotify, “desligar” as opções de energia, “tempo em Recife” a previsão.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.6", L"6. Categories", L"6. Categorias",
+     L"Rest the mouse on the bar (or click it) and the categories menu drops down: Applications, Files, Actions, Clipboard and Phone. Picking one searches only there.\nTo go back, hover the category icon at the start of the bar (it turns into an arrow) and click, or press Esc.\nCtrl+1 … Ctrl+5 jump straight to them; change them in Keyboard shortcuts, where Also with the launcher closed makes them work from any program.",
+     L"Pare o mouse sobre a barra (ou clique nela) e o menu de categorias desce: Aplicativos, Arquivos, Ações, Área de transferência e Celular. Escolher uma faz a pesquisa só nela.\nPara voltar, passe o mouse no ícone da categoria no começo da barra (ele vira uma seta) e clique, ou pressione Esc.\nCtrl+1 … Ctrl+5 levam direto a elas; mude-os em Atalhos de teclado, onde Também com o menu fechado faz funcionarem em qualquer programa.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.7", L"7. Calculator", L"7. Calculadora",
+     L"Type a calculation such as 2+2, 15% * 80 or (3+4)^2: the result shows first, and Enter copies it. Dates and phone numbers are left alone; start with = (as in =5-3) to always calculate.\nSearch → Calculator turns it on or off.",
+     L"Digite uma conta como 2+2, 15% * 80 ou (3+4)^2: o resultado aparece primeiro e Enter o copia. Datas e telefones são ignorados; comece com = (como em =5-3) para sempre calcular.\nPesquisa → Calculadora liga ou desliga.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.8", L"8. Windows Settings and power", L"8. Configurações do Windows e energia",
+     L"Type what you want to change, such as display, wi-fi, bluetooth, update or wallpaper: the Settings page shows up and Enter opens it.\nType shut down, restart, sleep, lock or sign out for the power options (Customize theme → Power; there is also an optional floating power button).",
+     L"Digite o que quer mudar, como tela, wi-fi, bluetooth, atualização ou papel de parede: a página das Configurações aparece e Enter a abre.\nDigite desligar, reiniciar, suspender, bloquear ou sair para as opções de energia (Personalizar tema → Energia; há também um botão de energia flutuante opcional).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.9", L"9. Weather", L"9. Previsão do tempo",
+     L"Type or say “weather” or “weather in London” (“previsão do tempo em Recife”): a card shows the temperature, the day's high and low, the next hours and the next 7 days. “Weather tomorrow”, “weather on Friday” or “this week's weather” answer for that day.\nSearch → Weather in the bar turns it on; Your city (weather) is used when you don't name one (empty: Windows' location). The weather comes from Open-Meteo, only when you ask.",
+     L"Digite ou diga “previsão do tempo” ou “tempo em Recife”: um cartão mostra a temperatura, a máxima e a mínima do dia, as próximas horas e os próximos 7 dias. “Previsão para amanhã”, “tempo na sexta” ou “previsão da semana” respondem para aquele dia.\nPesquisa → Previsão do tempo na barra liga o recurso; Sua cidade (previsão do tempo) vale quando você não diz uma (vazio: a localização do Windows). A previsão vem do Open-Meteo, só quando você pede.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g3", L"Files and previews", L"Arquivos e prévias", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.10", L"10. Finding files", L"10. Encontrar arquivos",
+     L"Use the Files category or just type in Search. Search → Files sets it up: File indexer (Automatic uses the first available: Everything, Windows Search or a direct scan), Maximum results, Results view (list or icons) and Remember searches.\nFor instant results install Everything and run it normally (not as administrator).",
+     L"Use a categoria Arquivos ou simplesmente digite em Pesquisar. Pesquisa → Arquivos configura tudo: Indexador de arquivos (Automático usa o primeiro disponível: Everything, Windows Search ou uma varredura direta), Máximo de resultados, Exibição dos resultados (lista ou ícones) e Lembrar pesquisas.\nPara resultados instantâneos, instale o Everything e rode-o normalmente (não como administrador).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.11", L"11. Previews", L"11. Prévias",
+     L"A click on a picture, video, song, PDF or Word/Excel/PowerPoint file shows it right there, view only (it stays while you scroll the list). A double click, Enter or the Open button opens it in its app; a video pauses with a click and has a sound button.\nSearch → A click previews the file turns it on; Previews open: inside the launcher (under its row) or in a floating card.\nFiles kept only in the cloud (OneDrive) show their saved picture and are never downloaded just to preview.",
+     L"Um clique numa imagem, vídeo, música, PDF ou arquivo do Word/Excel/PowerPoint mostra o arquivo ali mesmo, só para ver (ele continua visível enquanto você rola a lista). Um clique duplo, Enter ou o botão Abrir abre no aplicativo dele; o vídeo pausa com um clique e tem botão de som.\nPesquisa → Um clique pré-visualiza o arquivo liga o recurso; Pré-visualizações abrem: dentro do menu (sob a linha) ou num cartão flutuante.\nArquivos que estão só na nuvem (OneDrive) mostram a imagem guardada e nunca são baixados só para a prévia.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.12", L"12. Open the file location", L"12. Abrir o local do arquivo",
+     L"Right-click a file or folder found by the search → Open file location: File Explorer opens with it already selected.",
+     L"Clique com o botão direito num arquivo ou pasta encontrado → Abrir local do arquivo: o Explorador abre com ele já selecionado.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g4", L"Clipboard and Drop", L"Área de transferência e Drop", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.13", L"13. Clipboard history", L"13. Histórico da área de transferência",
+     L"The Clipboard category keeps the texts and pictures you copy while the mod runs, in memory only (never saved to disk). Items that password managers mark as secret are skipped.\nClick an item to copy it again, or drag it out into any program. Its × removes it; right-click → Clear clipboard empties everything.\nSearch → Clipboard: Items kept and How long a copy stays.",
+     L"A categoria Área de transferência guarda os textos e imagens que você copia enquanto o mod roda, só na memória (nunca gravados no disco). Itens que gerenciadores de senha marcam como secretos ficam de fora.\nClique num item para copiá-lo de novo, ou arraste-o para qualquer programa. O × remove; clique direito → Limpar área de transferência esvazia tudo.\nPesquisa → Área de transferência: Itens guardados e Por quanto tempo uma cópia fica.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.14", L"14. Drop shelf", L"14. Prateleira Drop",
+     L"Drag files, folders, text or a picture to the top center of the screen (or shake it while dragging, if chosen) and a shelf comes out: drop on the left part to keep it, on the right part to delete it (files go to the Recycle Bin).\nWhat you keep shows under Drop in the Clipboard category: drag it out again, click to open or copy, × removes.\nSearch → Drop shelf, How the Drop shelf opens, Drop shelf look (pill or notch), Drop shelf theme and its two colors.",
+     L"Arraste arquivos, pastas, texto ou uma imagem até o centro do topo da tela (ou sacuda enquanto arrasta, se escolhido) e uma prateleira aparece: solte na parte esquerda para guardar, na direita para apagar (arquivos vão para a Lixeira).\nO que você guarda aparece em Drop, na categoria Área de transferência: arraste de novo, clique para abrir ou copiar, × remove.\nPesquisa → Prateleira Drop, Como a prateleira Drop abre, Formato da prateleira Drop (pílula ou notch), Tema da prateleira Drop e suas duas cores.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g5", L"Voice", L"Voz", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.15", L"15. Turn the voice on", L"15. Ligar a voz",
+     L"Search → Voice search puts a microphone at the end of the bar, in the place of the ⋯ button (from then on, right-click the microphone to reach the settings: it turns into a gear). Speech recognition chooses who writes what you say:\n• AI with your key (recommended): the mod records and an AI service of your choice writes it, any phrase.\n• Windows voice typing: Windows' own dictation (Win+H), with its own panel.",
+     L"Pesquisa → Pesquisa por voz coloca um microfone no fim da barra, no lugar do botão ⋯ (a partir daí, clique com o botão direito no microfone para chegar às configurações: ele vira uma engrenagem). Reconhecimento de voz escolhe quem escreve o que você diz:\n• IA com a sua chave (recomendado): o mod grava e um serviço de IA da sua escolha escreve, qualquer frase.\n• Digitação por voz do Windows: o ditado do próprio Windows (Win+H), com o painel dele.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.16", L"16. Create the free Groq key, step by step", L"16. Criar a chave gratuita da Groq, passo a passo",
+     L"Groq is free (no card) and the fastest for the voice; the same key also answers the conversations.\n1. Open console.groq.com (the link below) and sign in with Google, GitHub or an email. The first time, accept the terms.\n2. Click API Keys (or open console.groq.com/keys directly).\n3. Click Create API Key, type a name such as “Siri Plus” and click Submit.\n4. The key shows only once and starts with gsk_: click Copy. Closed without copying? Delete it there and create another.\n5. Back here: Search → AI speech: service → Groq. Click AI speech: your key, press Ctrl+V and Enter (only its last characters are shown).\n6. Click Test voice and microphone, at the top of this Help: it should say “Groq accepted the key”.\nTake care: the key is like a password. Don't share it or show it in screenshots; if it leaks, delete it in API Keys and create a new one. The free plan has limits per minute and per day: if “limit reached” shows, wait a little.\nPrefer Google Gemini? Create the key at aistudio.google.com/apikey (Create API key), choose Gemini in AI speech: service and paste it the same way. OpenAI, Mistral or another service compatible with OpenAI: choose it and paste its key (Another also needs AI speech: address).",
+     L"A Groq é gratuita (sem cartão) e a mais rápida para a voz; a mesma chave também responde às conversas.\n1. Abra console.groq.com (o link abaixo) e entre com Google, GitHub ou um e-mail. Na primeira vez, aceite os termos.\n2. Clique em API Keys (ou abra direto console.groq.com/keys).\n3. Clique em Create API Key, digite um nome como “Siri Plus” e clique em Submit.\n4. A chave aparece uma única vez e começa com gsk_: clique em Copy. Fechou sem copiar? Apague-a lá e crie outra.\n5. De volta aqui: Pesquisa → Voz por IA: serviço → Groq. Clique em Voz por IA: sua chave, aperte Ctrl+V e Enter (só os últimos caracteres aparecem).\n6. Clique em Testar voz e microfone, no topo desta Ajuda: deve dizer “Groq aceitou a chave”.\nCuidado: a chave é como uma senha. Não compartilhe nem mostre em prints; se vazar, apague-a em API Keys e crie outra. O plano gratuito tem limites por minuto e por dia: se aparecer “limite atingido”, espere um pouco.\nPrefere o Google Gemini? Crie a chave em aistudio.google.com/apikey (Create API key), escolha Gemini em Voz por IA: serviço e cole do mesmo jeito. OpenAI, Mistral ou outro serviço compatível com a OpenAI: escolha e cole a chave dele (Outro também precisa de Voz por IA: endereço).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#url:https://console.groq.com/keys", L"Open the Groq site (console.groq.com/keys)", L"Abrir o site da Groq (console.groq.com/keys)",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:voiceAiProvider", L"Go to: AI speech: service", L"Ir para: Voz por IA: serviço",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:voiceAiKey", L"Go to: AI speech: your key", L"Ir para: Voz por IA: sua chave",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#url:https://aistudio.google.com/apikey", L"Open the Gemini key page (aistudio.google.com/apikey)", L"Abrir a página de chaves do Gemini (aistudio.google.com/apikey)",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.17", L"17. Start listening", L"17. Começar a ouvir",
+     L"Three ways: click the microphone; press the voice shortcut (if you picked one in Search → Voice shortcut; from any program, even with the launcher closed: it opens and listens at once); or say “Hey Siri” / “Oi Siri” (step 20).\nSpeak; a short pause sends it. Press the shortcut or click the microphone again to send at once; Esc cancels.\nWhile listening: Siri sphere (the bar turns into a glowing sphere) or Inside the bar.",
+     L"Três jeitos: clique no microfone; pressione o atalho da voz (se você escolheu um em Pesquisa → Atalho da voz; de qualquer programa, mesmo com o menu fechado: ele abre e já ouve); ou diga “Hey Siri” / “Oi Siri” (passo 20).\nFale; uma pausa curta envia. Pressione o atalho ou clique no microfone de novo para enviar na hora; Esc cancela.\nEnquanto ouve: Esfera da Siri (a barra vira uma esfera que brilha) ou Dentro da barra.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.18", L"18. What you can say", L"18. O que você pode dizer",
+     L"• “open Spotify” / “abrir Spotify”: the app opens, with an “Opening…” status.\n• “close Spotify” / “fechar Spotify”: its windows close, as with their X (an app may still ask to save).\n• Power: “shut down”, “restart”, “hibernate”, “sign out” wait 5 seconds first (Esc cancels); “sleep” and “lock (the screen)” happen at once.\n• “search for invoice” / “buscar por contrato”: only the words are searched, everywhere.\n• “open the Downloads folder” / “abrir a pasta Downloads” (Documents, Pictures, Music, Videos, Desktop, Screenshots, OneDrive, your user folder, Recycle Bin, This PC): opens at once. “Open the Projects folder”: looked for in Files (folders only); if just one has that name it opens, else the list shows them to pick one. “Open the file budget dot xlsx”: the same, with files.\n• “find the file contract” / “onde está a pasta Fotos”: only looked for and shown (and how many were found said).\n• Timers and reminders: “set a timer for 10 minutes”, “remind me in half an hour to take out the cake”, “me lembre às 15h30 da reunião”, “lembrete amanhã às 9 de pagar a conta”. When due: a Windows notification, a sound and (with spoken replies) Siri says it. “How much time is left?”, “my reminders”, “cancel the timer”. Kept on this PC; one due while it was off shows when it starts (up to 2 days). While a timer runs, Search → Show the running timer picks how to follow it: Notification (default: a Windows notification that stays on screen, with a bar and the time left), Pill (always on top, in the theme's colors; drag it anywhere; right click cancels), Both or None.\n• Music and video: “pause”, “play”, “next song”, “previous song”: the media keys, for the app playing (Spotify, the browser, Media Player…).\n• “switch to Chrome” / “mudar para o WhatsApp”: the app\u2019s window comes to the front (not open: it opens).\n• Quick actions, by their name or what they do: “dark mode” / “light mode”, “turn on (off) Bluetooth”, “turn on (off) Wi-Fi”, “mute” / “unmute the sound”, “mute (turn on) the microphone”, “volume up (down)”, “brightness up (down)”, “turn on (off) Game Mode”, “transparency effects”, “minimize all windows”, “arrange windows side by side”, “cascade windows”: done at once, with a status pill (Search → Show what an action is doing; off: done without it).\n• “weather in Recife”: the weather card. “Weather tomorrow”, “weather in Recife on Friday”, “this week's weather”: that day, with the 7 days on the card.\n• File types: “dot pdf” / “ponto pdf” becomes .pdf (“report dot docx” → report.docx; “ponto p d f” spelled out works too).\n• A question (“what is…”, “how do I…”, or said with a question\u2019s tone) or a greeting (“good morning”, “tudo bem?”): it goes to the conversation.\nTimers, reminders, music, “switch to”, folders and files are voice commands (typing them only searches).\n• Anything else is typed in the bar, as if you had typed it.",
+     L"• “abrir Spotify”: o aplicativo abre, com o aviso “Abrindo…”.\n• “fechar Spotify”: as janelas dele fecham, como pelo X delas (um app ainda pode perguntar se quer salvar).\n• Energia: “desligar (o computador)”, “reiniciar”, “hibernar”, “sair da conta” esperam 5 segundos antes (Esc cancela); “suspender” e “bloquear (a tela)” são na hora.\n• “buscar por contrato” / “pesquisar por fatura”: só as palavras são procuradas, em tudo.\n• “abrir a pasta Downloads” (Documentos, Imagens, Músicas, Vídeos, Área de trabalho, Capturas de tela, OneDrive, pasta pessoal, Lixeira, Este computador): abre na hora. “Abrir a pasta Projetos”: procurada em Arquivos (só pastas); se só uma tem esse nome, ela abre, senão a lista mostra para você escolher. “Abrir o arquivo orçamento ponto xlsx”: o mesmo, com arquivos.\n• “encontre o arquivo contrato” / “onde está a pasta Fotos”: só procura e mostra (e diz quantos achou).\n• Timers e lembretes: “timer de 10 minutos”, “me lembre em meia hora de tirar o bolo”, “me lembre às 15h30 da reunião”, “lembrete amanhã às 9 de pagar a conta”. Na hora, uma notificação do Windows, um som e (com respostas faladas) a Siri diz. “Quanto falta?”, “meus lembretes”, “cancelar o timer”. Ficam salvos neste PC; um que venceu com o PC desligado aparece quando ele liga (até 2 dias). Enquanto um timer corre, Pesquisa → Mostrar o timer escolhe como acompanhar: Notificação (padrão: uma notificação do Windows que fica na tela, com barra e tempo restante), Pílula (sempre visível, nas cores do tema; arraste para onde quiser; botão direito cancela), Ambas ou Nenhum.\n• Música e vídeo: “pausar”, “continuar”, “próxima música”, “música anterior”: as teclas de mídia, para o app que está tocando (Spotify, navegador, Media Player…).\n• “mudar para o Chrome” / “ir para o WhatsApp”: a janela do app vem para frente (se ele não estiver aberto, abre).\n• Ações rápidas, pelo nome ou pelo que fazem: “modo escuro” / “modo claro”, “ativar (desativar) o Bluetooth”, “ativar (desativar) o Wi-Fi”, “silenciar” / “ativar o som”, “desativar (ativar) o microfone”, “aumentar (diminuir) o volume”, “aumentar (diminuir) o brilho”, “ativar (desativar) o Modo de Jogo”, “efeitos de transparência”, “minimizar todas as janelas”, “organizar as janelas lado a lado”, “organizar as janelas em cascata”: feitas na hora, com uma pílula de status (Pesquisa → Mostrar o que a ação está fazendo; desligado: feitas sem ela).\n• “tempo em Recife”: o cartão da previsão. “Previsão para amanhã”, “tempo em Recife na sexta”, “previsão da semana”: o dia pedido, com os 7 dias no cartão.\n• Tipos de arquivo: “ponto pdf” vira .pdf (“relatório ponto docx” → relatório.docx; soletrado, “ponto p d f”, também funciona).\n• Uma pergunta (“qual…”, “como faço…”, ou dita com tom de pergunta) ou um cumprimento (“bom dia”, “tudo bem?”): vai para a conversa.\nTimers, lembretes, música, “mudar para”, pastas e arquivos são comandos de voz (digitados, só pesquisam).\n• Qualquer outra coisa é escrita na barra, como se você tivesse digitado.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.19", L"19. The voice shortcut", L"19. O atalho da voz",
+     L"Search → Voice shortcut: click it and press the keys (Ctrl or Alt plus a letter, number, F-key or Space); Backspace turns it off. There is none by default.\nThe keys you pick stop doing what they did in every other program: Alt+Space opens each window's menu (Move, Size, Close) and Spotlight Launcher and PowerToys Run use it too; Ctrl+Shift+Space types a non-breaking space in Word. Only one program can have each shortcut: if yours doesn't work, another program has it; choose another.",
+     L"Pesquisa → Atalho da voz: clique e pressione as teclas (Ctrl ou Alt mais uma letra, número, tecla F ou Espaço); Backspace desliga. Não há nenhum por padrão.\nAs teclas escolhidas deixam de fazer o que faziam em todos os outros programas: Alt+Espaço abre o menu de cada janela (Mover, Tamanho, Fechar) e o Spotlight Launcher e o PowerToys Run também o usam; Ctrl+Shift+Espaço digita um espaço inseparável no Word. Só um programa pode ter cada atalho: se o seu não funcionar, outro programa já o tem; escolha outro.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.20", L"20. Hey Siri", L"20. Hey Siri",
+     L"Search → Hey Siri. Windows' own offline recognizer listens on this PC for “Hey Siri” or “Oi Siri” only; nothing is sent anywhere until it hears the phrase, then it listens as with the shortcut. Say it with what you want in one breath (“Hey Siri, open Spotify”), or alone and then speak when the sphere shows (with Windows voice typing: always alone). It listens on Windows' microphone for calls (Sound settings → Input).\nIt needs an English speech recognizer: Windows Settings → Time & language → Language & region → add English (United States) with speech.\nWhile it is on, Windows shows the microphone as in use. Hey Siri: sensitivity: Normal answers to the phrase heard well; High also to the phrase half-heard (more false starts with talk or TV around); Low only to the phrase clearly heard. If it misses you often, raise the microphone input level (Sound settings → Input → Volume, 80–100) before raising the sensitivity. Test voice and microphone, at the top of Help, checks all of this for you.",
+     L"Pesquisa → Hey Siri. O reconhecedor offline do próprio Windows ouve neste PC apenas “Hey Siri” ou “Oi Siri”; nada é enviado até ele ouvir a frase, e então ele escuta como pelo atalho. Diga junto com o pedido, num fôlego só (“Hey Siri, abrir o Spotify”), ou sozinha e fale quando a esfera aparecer (com a digitação por voz do Windows: sempre sozinha). Ele usa o microfone de comunicação do Windows (Configurações de som → Entrada).\nPrecisa de um reconhecedor de fala em inglês: Configurações do Windows → Hora e idioma → Idioma e região → adicione Inglês (Estados Unidos) com fala.\nEnquanto estiver ligado, o Windows mostra o microfone em uso. Hey Siri: sensibilidade: Normal atende à frase bem ouvida; Alta também à frase meio ouvida (mais ativações falsas com conversa ou TV por perto); Baixa só à frase claramente ouvida. Se ele falha muito com você, aumente o volume de entrada do microfone (Configurações de som → Entrada → Volume, 80–100) antes de subir a sensibilidade. Testar voz e microfone, no topo da Ajuda, confere tudo isso para você.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.37", L"21. Spoken replies", L"21. Respostas faladas",
+     L"Search → Spoken replies: Siri answers aloud what you asked by voice (asked by typing, it stays quiet). Confirmations, weather and searches says “Opening Spotify”, “Bluetooth on”, the weather and what a search found; Everything also reads the conversation's answers.\nSpoken replies: voice lists the voices Windows offers to programs on this PC; picking one says a sample. It speaks offline, on this PC. Narrator's natural voices are kept for Narrator by Windows, so they don't show up there.\nFor a natural voice, Spoken replies: who speaks → AI voice: Gemini, OpenAI or your own address in Another (the AI speech key) speaks a moment later; AI voice (Kore, Puck… or coral, nova…) and its model are optional. The text goes to that service; if it fails, the Windows voice says it.\nSiri stops talking when you start speaking, ask something new or close the card.",
+     L"Pesquisa → Respostas faladas: a Siri responde em voz alta o que você pediu por voz (pedido digitando, ela fica quieta). Confirmações, tempo e pesquisas diz “Abrindo Spotify”, “Bluetooth ligado”, a previsão do tempo e o que a pesquisa encontrou; Tudo também lê as respostas da conversa.\nRespostas faladas: voz lista as vozes que o Windows oferece aos programas neste PC; escolher uma faz uma amostra. A fala é offline, neste PC. As vozes naturais do Narrador o Windows reserva para o Narrador, por isso não aparecem lá.\nPara uma voz natural, Respostas faladas: quem fala → Voz por IA: o Gemini, a OpenAI ou o seu endereço em Outro (a chave da Voz por IA) falam um instante depois; a voz da IA (Kore, Puck… ou coral, nova…) e o modelo são opcionais. O texto vai para esse serviço; se ele falhar, a voz do Windows fala.\nA Siri para de falar quando você começa a falar, pede algo novo ou fecha o cartão.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.21", L"22. When the voice fails", L"22. Quando a voz falha",
+     L"The message says what happened:\n• Could not reach the service: check the internet; it already tries again once.\n• Refused the key: paste the key again (step 16).\n• Limit reached: free keys have a limit per minute; wait a moment.\n• Overloaded (HTTP 503): the service is busy, not the mod; try again or choose another model or service.\n• Microphone could not be opened: Windows Settings → Privacy → Microphone, allow desktop apps; the mod uses Windows' default communications microphone.\nNot sure what's wrong? Test voice and microphone, at the top of this Help, checks the microphone, Hey Siri and the key and says what to fix.",
+     L"A mensagem diz o que houve:\n• Não foi possível falar com o serviço: confira a internet; ele já tenta de novo uma vez.\n• Recusou a chave: cole a chave de novo (passo 16).\n• Limite atingido: chaves gratuitas têm limite por minuto; espere um pouco.\n• Sobrecarregado (HTTP 503): o serviço está ocupado, não é o mod; tente de novo ou escolha outro modelo ou serviço.\n• Não foi possível abrir o microfone: Configurações do Windows → Privacidade → Microfone, permita os apps da área de trabalho; o mod usa o microfone de comunicação padrão do Windows.\nNão sabe o que é? Testar voz e microfone, no topo desta Ajuda, confere o microfone, o Hey Siri e a chave e diz o que corrigir.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g6", L"Conversation with Siri", L"Conversa com a Siri", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.22", L"23. Ask a question", L"23. Fazer uma pergunta",
+     L"Say a question or a greeting (“good morning”, “tudo bem?”), or type it and press Enter when the bar shows “— Ask Siri”. A conversation card opens in the bar's place: your message on the right, the answer below (three dots while it thinks).\nSearch → Conversations with the AI turns it on; it uses the AI key of step 16. Conversations: model can stay empty.",
+     L"Diga uma pergunta ou um cumprimento (“bom dia”, “tudo bem?”), ou digite e pressione Enter quando a barra mostrar “— Perguntar à Siri”. Um cartão de conversa abre no lugar da barra: sua mensagem à direita, a resposta embaixo (três pontinhos enquanto pensa).\nPesquisa → Conversas com a IA liga o recurso; ele usa a chave de IA do passo 16. Conversas: modelo pode ficar vazio.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.23", L"24. Inside the card", L"24. Dentro do cartão",
+     L"• The microphone goes on with the same conversation.\n• Type in the field and press Enter; Ctrl+V pastes.\n• The mouse wheel scrolls the messages.\n• + starts a new conversation; X closes the card.\n• Siri can also do what you ask: open or close an app, search, show the weather or run an action.",
+     L"• O microfone continua a mesma conversa.\n• Digite no campo e pressione Enter; Ctrl+V cola.\n• A rodinha do mouse rola as mensagens.\n• + começa uma conversa nova; X fecha o cartão.\n• A Siri também faz o que você pede: abrir ou fechar um aplicativo, pesquisar, mostrar o tempo ou executar uma ação.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.24", L"25. History", L"25. Histórico",
+     L"The expand button (two arrows) opens a side list of your conversations with their dates: click one to go on with it; its × deletes it. After 5 minutes away, a new conversation starts by itself.\nThey are kept only on this PC (Chats.txt in the mod's storage folder). Conversations: keep them on this PC off keeps none.",
+     L"O botão de expandir (duas setas) abre uma lista lateral com suas conversas e as datas: clique numa para continuar; o × dela apaga. Depois de 5 minutos longe, uma conversa nova começa sozinha.\nElas ficam só neste PC (Chats.txt na pasta de armazenamento do mod). Conversas: guardar neste PC desligado não guarda nenhuma.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.25", L"26. Privacy", L"26. Privacidade",
+     L"The glasses button makes the conversation anonymous: it is kept nowhere and nothing about this PC is sent (not even your app names). Conversations: anonymous by default starts every one like that.\nWhat goes to your AI service: the conversation's messages, today's date and, unless anonymous, the names of your installed apps (so it can open them). Each service has its own terms: Groq and the OpenAI API don't train on your data by default; the free tier of the Gemini API may be used to improve Google's products (the paid tier isn't).",
+     L"O botão dos óculos deixa a conversa anônima: ela não é guardada em lugar nenhum e nada sobre este PC é enviado (nem os nomes dos seus aplicativos). Conversas: anônimas por padrão começa todas assim.\nO que vai para o seu serviço de IA: as mensagens da conversa, a data de hoje e, se não for anônima, os nomes dos aplicativos instalados (para ele poder abri-los). Cada serviço tem seus termos: a Groq e a API da OpenAI não treinam com seus dados por padrão; o nível gratuito da API do Gemini pode ser usado para melhorar os produtos do Google (o nível pago, não).", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g7", L"Look and themes", L"Aparência e temas", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.26", L"27. Pick a theme", L"27. Escolher um tema",
+     L"Appearance → Theme:\n• Glass: frosted glass over a live blur.\n• Liquid glass: clear glass that bends the background at the edges.\n• Custom glass: your color at the top, fading to clear liquid glass.\n• Smoke glass: the frosted Glass under a smoky dark tint.\n• Light, Dark and OLED (deep black), with an optional glass effect.",
+     L"Aparência → Tema:\n• Vidro: vidro fosco sobre um desfoque ao vivo.\n• Vidro líquido: vidro transparente que curva o fundo nas bordas.\n• Vidro personalizado: sua cor no topo, clareando até o vidro líquido transparente.\n• Vidro fumê: o Vidro fosco sob um tom escuro esfumaçado.\n• Claro, Escuro e OLED (preto profundo), com efeito vidro opcional.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.27", L"28. Make it yours", L"28. Deixar do seu jeito",
+     L"Under the theme (Customize theme): transparency, background blur, corners and text color; refraction (Liquid glass); glass effect (Light, Dark, OLED); glass buttons and chrome details; a backlight with up to 5 colors; the color, strength and reach of Custom and Smoke glass; how menus highlight the selection.\nEach theme keeps its own values; Restore theme defaults brings back the chosen theme's look.",
+     L"Abaixo do tema (Personalizar tema): transparência, desfoque do fundo, cantos e cor do texto; refração (Vidro líquido); efeito vidro (Claro, Escuro, OLED); botões de vidro e detalhes cromados; retroiluminação com até 5 cores; a cor, a força e o alcance do Vidro personalizado e do Vidro fumê; como os menus destacam a seleção.\nCada tema guarda os seus valores; Restaurar tema padrão traz de volta o visual do tema escolhido.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.28", L"29. Sizes and animations", L"29. Tamanhos e animações",
+     L"Still under the theme, for your mode:\n• Siri bar: width, height and the first row of apps (recent, most used or off).\n• Results: width and rows of each category.\n• Window and Fullscreen: window size, search style, blur behind an open folder.\n• Animations: the circle (Siri wave, glow or none), zoom, bounce, opening and closing time, speed.",
+     L"Ainda abaixo do tema, para o seu modo:\n• Barra Siri: largura, altura e a primeira linha de apps (recentes, mais usados ou desligada).\n• Resultados: largura e linhas de cada categoria.\n• Janela e Tela cheia: tamanho, estilo da pesquisa, desfoque atrás da pasta aberta.\n• Animações: o círculo (onda da Siri, brilho ou nenhum), zoom, bounce, tempo de abertura e fechamento, velocidade.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.29", L"30. Move the bar", L"30. Mover a barra",
+     L"Original Siri and Floating: hold the bar for a moment and drag it anywhere, on any monitor; its place is remembered. Low on the screen, the results open above it.\nRight-click the bar → Put the bar back in the center.",
+     L"Siri original e Flutuante: segure a barra por um instante e arraste para qualquer lugar, em qualquer monitor; o lugar é lembrado. Embaixo na tela, os resultados abrem acima dela.\nClique direito na barra → Voltar a barra para o centro.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g8", L"Apps and icons", L"Aplicativos e ícones", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.30", L"31. App tabs", L"31. Abas de aplicativos",
+     L"In Applications: All, the automatic categories and up to 6 tabs of your own.\n• New tab: right-click an app → New tab with this app.\n• Add apps: inside a tab, right-click → Add app; long-press the first, click the others, then Done.\n• Right-click a tab → Rename tab or Delete tab; Restore default tabs brings the built-in ones back.\n• Tab / Shift+Tab or dragging the strip moves between tabs.",
+     L"Em Aplicativos: Todos, as categorias automáticas e até 6 abas suas.\n• Nova aba: clique direito num app → Nova aba com este aplicativo.\n• Adicionar apps: dentro de uma aba, clique direito → Adicionar aplicativo; segure o primeiro, clique nos outros e depois Concluído.\n• Clique direito numa aba → Renomear aba ou Excluir aba; Restaurar abas padrão traz de volta as originais.\n• Tab / Shift+Tab ou arrastar a faixa passa entre as abas.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.31", L"32. Select, pin and uninstall", L"32. Selecionar, fixar e desinstalar",
+     L"Long-press an app to select it; then a simple click adds others. Right-click an app for Pin to taskbar, Create desktop shortcut and Uninstall. Dragging an icon to the taskbar pins it (Apps and icons → Drag an icon to the taskbar to pin it).\nWindow and Fullscreen: drag apps onto each other to make a folder.",
+     L"Segure um app para selecioná-lo; depois um clique simples adiciona outros. Clique direito num app para Fixar na barra de tarefas, Criar atalho na área de trabalho e Desinstalar. Arrastar o ícone até a barra de tarefas fixa o app (Apps e ícones → Arrastar o ícone até a barra de tarefas fixa o app).\nJanela e Tela cheia: arraste apps um sobre o outro para criar uma pasta.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.32", L"33. Your own icons", L"33. Seus próprios ícones",
+     L"Right-click an app → Change icon... The first time, choose the folder with your icon images (Apps and icons → Icon gallery folder). Type to search them by name, or use the color dots. Reset icon brings the original back.\nApps and icons also sets the icon size, text size, columns, scrolling direction and the jiggle of selected icons.",
+     L"Clique direito num app → Alterar ícone... Na primeira vez, escolha a pasta com suas imagens de ícones (Apps e ícones → Pasta da galeria de ícones). Digite para procurar pelo nome, ou use as bolinhas de cor. Redefinir ícone traz o original de volta.\nApps e ícones também ajusta o tamanho dos ícones, o tamanho do texto, as colunas, a direção da rolagem e o tremor dos ícones selecionados.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g9", L"Phone", L"Celular", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.33", L"34. Your phone", L"34. Seu celular",
+     L"Phone → Phone category (off by default). It needs Windows' Phone Link with a linked phone. It shows the phone's battery and connection, its notifications as they arrive (× clears one, Clear all clears the list here) and opens Messages, Calls, Photos and the phone's screen in Phone Link. Notifications shown (1 to 10) sets how many show at once; with more, they scroll inside their box. It only reads Phone Link's data on this PC; nothing is sent.",
+     L"Celular → Categoria Celular (desligada por padrão). Precisa do Vincular ao Celular do Windows com um celular vinculado. Mostra a bateria e a conexão, as notificações conforme chegam (× limpa uma, Limpar tudo limpa a lista aqui) e abre Mensagens, Chamadas, Fotos e a tela do celular no Vincular ao Celular. Notificações mostradas (1 a 10) define quantas aparecem de uma vez; com mais, elas rolam dentro da caixa. Ele só lê os dados do Vincular ao Celular neste PC; nada é enviado.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.g10", L"Performance, backup and problems", L"Desempenho, backup e problemas", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.34", L"35. A lighter launcher", L"35. Um menu mais leve",
+     L"Performance → Light (faster) turns off the liquid glass, the live blur, the blur behind menus and the shadows, and calms the animations: good for laptops and older PCs. Frame rate limit and Draw with (graphics card or, experimental, the processor) are there too.",
+     L"Desempenho → Leve (mais rápido) desliga o vidro líquido, o desfoque ao vivo, o desfoque atrás dos menus e as sombras, e suaviza as animações: bom para notebooks e PCs mais antigos. Limite de quadros por segundo e Desenhar com (placa de vídeo ou, experimental, o processador) também ficam lá.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.35", L"36. Backup", L"36. Backup",
+     L"Backup and defaults → Back up saves everything to a .siribackup file: settings, folders, tabs, search history, the bar's place and your icons. Restore a backup brings it all back, even on another PC. Restore all defaults resets every setting and keeps your folders, tabs and icons.",
+     L"Backup e padrões → Fazer backup salva tudo num arquivo .siribackup: ajustes, pastas, abas, histórico de pesquisa, o lugar da barra e seus ícones. Restaurar backup traz tudo de volta, até em outro PC. Restaurar todos os padrões zera os ajustes e mantém pastas, abas e ícones.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.36", L"37. Something isn't right", L"37. Algo não está certo",
+     L"In Windhawk, open the mod's Details and turn on debug logging: the log shows what happened. Useful lines start with “AI speech”, “Chat”, “Weather”, “Hey Siri”, “Voice shortcut”, “Reminders”, “Notifications” and “Voice test”. The AI key is never written there.\nRight after a Windows update the Start hook may wait for Windhawk's symbols; the Windows key keeps working meanwhile. Don't enable Fullscreen Start at the same time: both replace the Start menu.",
+     L"No Windhawk, abra Detalhes do mod e ligue o log de depuração: ele mostra o que aconteceu. As linhas úteis começam com “AI speech”, “Chat”, “Weather”, “Hey Siri”, “Voice shortcut”, “Reminders”, “Notifications” e “Voice test”. A chave de IA nunca é escrita lá.\nLogo depois de uma atualização do Windows, o gancho do Iniciar pode esperar os símbolos do Windhawk; a tecla Windows continua funcionando enquanto isso. Não ative o Fullscreen Start ao mesmo tempo: os dois substituem o menu Iniciar.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgGroup, L"#h.gadv", L"For advanced users", L"Para usuários avançados", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgInfo, L"#h.adv", L"38. For advanced users", L"38. Para usuários avançados",
+     L"• Other AI services: AI speech: service → Another takes any OpenAI-compatible address (AI speech: address, e.g. a local server) and AI speech: model picks the model (empty: a good default; Groq uses whisper-large-v3-turbo, the fastest). The conversation uses the same service and key.\n• Panel and Windhawk: what you change here is kept on top of Windhawk's settings; a change made later in Windhawk wins again. Each theme keeps its own values (Restore theme defaults forgets them).\n• Logs: Windhawk → the mod → Details → debug logging. Useful lines: “AI speech” (times and answers), “Hey Siri” (confidence of each phrase heard), “Reminders”, “Notifications”, “Voice test”. The AI key is never written there.\n• Files kept in the mod's storage folder: Chats.txt (conversations), Reminders.txt (timers and reminders), AiKey.bin (the key, encrypted for your Windows user), the Drop's pictures and the icons restored from a backup. Windhawk removes the folder together with the mod. Notifications show under the name registered in HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: sensitivity Normal accepts the phrase with good confidence; High also a half-heard phrase (more false starts); Low only a clear one. A quiet microphone (the log's “interference”) lowers the confidence: raise its input level first.\n• Performance: Light turns off the liquid glass, the live blur and the shadows; Draw with: processor (experimental) can help laptops with two graphics cards.",
+     L"• Outros serviços de IA: Voz por IA: serviço → Outro aceita qualquer endereço compatível com a OpenAI (Voz por IA: endereço, por exemplo um servidor local) e Voz por IA: modelo escolhe o modelo (vazio: um bom padrão; na Groq, whisper-large-v3-turbo, o mais rápido). A conversa usa o mesmo serviço e chave.\n• Painel e Windhawk: o que você muda aqui fica por cima dos ajustes do Windhawk; uma mudança feita depois no Windhawk volta a valer. Cada tema guarda os próprios valores (Restaurar tema padrão os esquece).\n• Logs: Windhawk → o mod → Detalhes → log de depuração. Linhas úteis: “AI speech” (tempos e respostas), “Hey Siri” (confiança de cada frase ouvida), “Reminders”, “Notifications”, “Voice test”. A chave de IA nunca é escrita lá.\n• Arquivos na pasta de armazenamento do mod: Chats.txt (conversas), Reminders.txt (timers e lembretes), AiKey.bin (a chave, criptografada para o seu usuário do Windows), as imagens do Drop e os ícones restaurados de um backup. O Windhawk apaga a pasta junto com o mod. As notificações aparecem com o nome registrado em HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: a sensibilidade Normal aceita a frase com boa confiança; Alta também a meio ouvida (mais ativações falsas); Baixa só a bem clara. Um microfone baixo (o “interference” do log) diminui a confiança: aumente o volume de entrada primeiro.\n• Desempenho: Leve desliga o vidro líquido, o desfoque ao vivo e as sombras; Desenhar com: processador (experimental) pode ajudar notebooks com duas placas de vídeo.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#go:#h.0", L"Back to the Index", L"Voltar ao índice",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
 };
 #undef CFG_OPTS
 constexpr int kCfgItemCount = (int)ARRAYSIZE(kCfgItems);
@@ -4345,6 +4767,7 @@ void LoadCfgOverrides() {
     g_cfgOverrides.clear();
     std::vector<WCHAR> buf(32768);
     Wh_GetStringValue(kCfgOverridesKey, buf.data(), buf.size());
+    buf.back() = 0;   // fix: guarantee null terminator if value fills the entire buffer (matches LoadThemeValues)
     for (const std::wstring& line : SplitRecords(buf.data())) {
         size_t a = line.find(L'\t'), b = a == std::wstring::npos ? a : line.find(L'\t', a + 1);
         if (b == std::wstring::npos) continue;
@@ -4420,8 +4843,9 @@ void CfgRefreshValues() {
     ++g_cfgVersion;
     g_cfgValues.clear();
     for (const CfgItem& it : kCfgItems) {
-        if (it.type == kCfgButton || it.type == kCfgGroup) continue;
-        g_cfgValues[it.key] = IsThemeKey(it.key) ? CfgThemeStr(g_settings.theme, it.key)   // the active theme's own
+        if (CfgNoValue(it.type)) continue;
+        g_cfgValues[it.key] = !wcscmp(it.key, L"voiceAiKey") ? g_settings.voiceAiKey   // (the key: never read through Windhawk again)
+                            : IsThemeKey(it.key) ? CfgThemeStr(g_settings.theme, it.key)   // the active theme's own
                             : CfgIsInt(it) ? std::to_wstring(CfgInt(it.key)) : CfgStr(it.key);
     }
     if (g_cfgOverridesDirty) SaveCfgOverrides();
@@ -4517,7 +4941,6 @@ const CfgDefault kCfgDefaults[] = {
     {L"siri.panelRows", L"3"},
     {L"siri.filesWidth", L"0"},
     {L"siri.filesRows", L"3"},
-    {L"siri.actionsWidth", L"680"},
     {L"siri.actionsRows", L"3"},
     {L"siri.clipboardWidth", L"0"},
     {L"siri.clipboardRows", L"3"},
@@ -4526,6 +4949,31 @@ const CfgDefault kCfgDefaults[] = {
     {L"siri.generalSearch", L"1"},
     {L"calculator", L"1"},
     {L"ignoreAccents", L"1"},
+    {L"voiceSearch", L"1"},
+    {L"voiceAnimation", L"orb"},
+    {L"voiceEngine", L"ai"},
+    {L"voiceShortcut", L""},   // (none: a system-wide shortcut takes its keys from every program; the user picks one)
+    {L"heySiri", L"0"},
+    {L"heySiriSensitivity", L"normal"},
+    {L"timerShow", L"notification"},
+    {L"voiceReply", L"none"},
+    {L"voiceReplyVoice", L"auto"},
+    {L"voiceReplyEngine", L"windows"},
+    {L"voiceReplyAiVoice", L""},
+    {L"voiceReplyAiModel", L""},
+    {L"voiceAiProvider", L"groq"},
+    {L"voiceAiKey", L""},
+    {L"voiceAiModel", L""},
+    {L"voiceAiUrl", L""},
+    {L"actionStatus", L"1"},
+    {L"weather", L"1"},
+    {L"chat", L"1"},
+    {L"chatHistory", L"1"},
+    {L"chatAnonymous", L"0"},
+    {L"chatModel", L""},
+    {L"files.preview", L"1"},
+    {L"weatherCity", L""},
+    {L"clipboard.dropPreview", L"inside"},
     {L"siri.powerButton", L"0"},
     {L"siri.powerButtonSide", L"right"},
     {L"siri.orbStyle", L"wave"},
@@ -4569,6 +5017,12 @@ const CfgDefault kCfgDefaults[] = {
     {L"phone.notifications", L"10"},
     {L"clipboard.size", L"30"},
     {L"clipboard.keep", L"always"},
+    {L"clipboard.drop", L"0"},
+    {L"clipboard.dropStyle", L"pill"},
+    {L"clipboard.dropTrigger", L"top"},
+    {L"clipboard.dropTheme", L"follow"},
+    {L"clipboard.dropKeepColor", L"#34C759"},
+    {L"clipboard.dropDeleteColor", L"#FF453A"},
 };
 
 // Every theme keeps its own customization: everything in "Customize theme" (the look, the glass, the menus, and the Siri bar,
@@ -4582,8 +5036,9 @@ bool g_themeValuesLoaded;
 PCWSTR ThemeName(Theme t) {
     switch (t) {
         case Theme::Light: return L"light";
-        case Theme::Siri: return L"siri";
+        case Theme::Siri: return L"smoke";   // (the Siri gradient is gone: Smoke glass took its place)
         case Theme::Tinted: return L"tintedliquid";
+        case Theme::Smoke: return L"smoke";
         case Theme::Dark: return L"dark";
         case Theme::Oled: return L"oled";
         case Theme::Frost: return L"frost";
@@ -4591,10 +5046,10 @@ PCWSTR ThemeName(Theme t) {
         default: return L"glass";
     }
 }
-constexpr PCWSTR kThemeNames[] = {L"frost", L"glass", L"tintedliquid", L"light", L"siri", L"dark", L"oled"};
+constexpr PCWSTR kThemeNames[] = {L"frost", L"glass", L"tintedliquid", L"smoke", L"light", L"dark", L"oled"};
 bool IsThemeKey(PCWSTR key) {
     const CfgItem* it = CfgFind(key);
-    return it && it->section == kCfgThemeSection && it->type != kCfgButton && it->type != kCfgGroup && wcscmp(key, L"theme") &&
+    return it && it->section == kCfgThemeSection && !CfgNoValue(it->type) && wcscmp(key, L"theme") &&
            wcsncmp(key, L"settingsWindow.", 15);
 }
 void SaveThemeValues() {
@@ -4652,6 +5107,24 @@ void MigrateThemeValues() {
     SaveCfgOverrides();   // (writes the theme values too, with the mark that they were carried over)
     Wh_DeleteValue(kThemeTransparencyKey);
 }
+// A theme that came later (Smoke glass) has none of the sizes chosen for the others: its Siri bar, panels and window
+// (and their animations) start as the other themes have them, from Custom glass, its base, or the first that has them.
+// Only what this theme hasn't set itself
+void SeedThemeSizes() {
+    auto sized = [](const std::wstring& key) { return key.rfind(L"siri.", 0) == 0 || key.rfind(L"window.", 0) == 0; };
+    for (PCWSTR theme : {L"smoke"}) {
+        for (PCWSTR from : {L"tintedliquid", L"glass", L"frost", L"dark", L"light", L"oled"}) {
+            auto it = g_themeValues.find(from);
+            if (it == g_themeValues.end() || std::none_of(it->second.begin(), it->second.end(), [&](const auto& kv) { return sized(kv.first); })) continue;
+            auto& own = g_themeValues[theme];
+            int added = 0;
+            for (const auto& [key, value] : it->second)
+                if (sized(key) && own.emplace(key, value).second) added++;
+            if (added) Wh_Log(L"Theme %ls: %d sizes from %ls", theme, added, from);
+            break;
+        }
+    }
+}
 void LoadThemeValues() {
     g_themeValuesLoaded = true;
     g_themeValues.clear();
@@ -4663,6 +5136,13 @@ void LoadThemeValues() {
         auto f = Split(line, L'\t');
         if (f.size() == 3 && f[0] != L"#" && IsThemeKey(f[1].c_str())) g_themeValues[f[0]][f[1]] = f[2];
     }
+    // The Siri gradient theme is gone: what was set for it goes to Smoke glass, which replaces it
+    if (auto it = g_themeValues.find(L"siri"); it != g_themeValues.end()) {
+        auto& smoke = g_themeValues[L"smoke"];
+        for (const auto& [key, value] : it->second) smoke.emplace(key, value);
+        g_themeValues.erase(it);
+    }
+    SeedThemeSizes();
 }
 // A theme's own starting value for a setting, used while the shared value is still the one the mod comes with
 std::wstring ThemeDefaultFor(Theme t, PCWSTR key) {
@@ -4670,7 +5150,13 @@ std::wstring ThemeDefaultFor(Theme t, PCWSTR key) {
     if (!wcscmp(key, L"appearance.transparency"))
         return t == Theme::Light || t == Theme::Oled ? L"0" : t == Theme::Tinted ? L"100" : L"";
     if (!wcscmp(key, L"appearance.blur")) return t == Theme::Tinted ? L"0" : L"";   // the bent picture stays sharp
-    if (!wcscmp(key, L"appearance.liveGlass")) return t == Theme::Frost ? L"1" : L"";   // Glass: the live blur
+    // Smoke glass: the frosted Glass (blur, no bending) under a smoky near-black, deep at the top and thinning out over the upper half
+    if (t == Theme::Smoke) {
+        if (!wcscmp(key, L"appearance.tintLevel")) return L"82";
+        if (!wcscmp(key, L"appearance.tintReach")) return L"38";
+        if (!wcscmp(key, L"appearance.tintColor")) return L"#0B0B0E";
+    }
+    if (!wcscmp(key, L"appearance.liveGlass")) return t == Theme::Frost || t == Theme::Smoke ? L"1" : L"";   // Glass (and Smoke glass): the live blur
     if (!wcscmp(key, L"appearance.chromeBorder")) return t == Theme::Oled ? L"1" : L"";   // OLED: the chrome border on
     // OLED starts as deep black: no glass effect and no backlight
     if (!wcscmp(key, L"appearance.glassEffect")) return t == Theme::Oled ? L"0" : L"";
@@ -4697,7 +5183,124 @@ std::wstring CfgThemeStr(Theme t, PCWSTR key) {
 
 bool g_cfgWinCustom, g_cfgWinLight; int g_cfgWinBlur = 60, g_cfgWinTransparency = 40;   // the settings window's own background
 bool PhoneLinkInstalled();
+// ---- The AI key, kept apart: encrypted for this Windows user (DPAPI) in a file of the mod's own folder ----
+// Windhawk writes the value of every setting the mod reads (and the panel's stored values) in its debug log when that
+// is on: a key there would leak with any log someone shares. Kept here, it is never read through Windhawk, never logged
+// and never put in a backup. A key typed in Windhawk's own settings (or by older versions in the panel) moves here once
+// ---------- This Windows user's own files ----------
+// The mod's storage folder is shared by every account of the PC (it is under ProgramData): the files that belong to
+// one person (the AI key, the conversations, the timers, pictures dragged out) go in a folder of their own,
+// <mod storage>\Users\<the user's SID>. Files kept by an earlier version straight in the storage folder move there
+std::wstring UserStorageDir() {
+    static std::wstring dir;
+    if (!dir.empty()) return dir;
+    WCHAR base[MAX_PATH];
+    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
+    std::wstring sid;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        std::vector<BYTE> buf(size);
+        LPWSTR text = nullptr;
+        if (size && GetTokenInformation(token, TokenUser, buf.data(), size, &size) &&
+            ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &text)) {
+            sid = text;
+            LocalFree(text);
+        }
+        CloseHandle(token);
+    }
+    if (sid.empty()) return {};
+    std::wstring users = std::wstring(base) + L"\\Users";
+    CreateDirectoryW(base, nullptr);
+    CreateDirectoryW(users.c_str(), nullptr);
+    dir = users + L"\\" + sid;
+    // Only this user (and the system and administrators) may open it: the others' Explorer runs the mod too
+    std::wstring sddl = L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+    SECURITY_ATTRIBUTES sa{sizeof(sa)};
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) sa.lpSecurityDescriptor = sd;
+    CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr);
+    if (sd) LocalFree(sd);
+    // Kept by the 2.0 test builds straight in the storage folder: brought here once. Copied (so the copy takes this folder's
+    // permissions) and then deleted; the key only by the user it was encrypted for (another account's isn't taken)
+    for (PCWSTR name : {L"AiKey.bin", L"Chats.txt", L"Reminders.txt"}) {
+        std::wstring old = std::wstring(base) + L"\\" + name, now = dir + L"\\" + name;
+        if (GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(now.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        if (!wcscmp(name, L"AiKey.bin")) {
+            bool mine = false;
+            HANDLE f = CreateFileW(old.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (f != INVALID_HANDLE_VALUE) {
+                BYTE buf[4096];
+                DWORD got = 0;
+                if (ReadFile(f, buf, sizeof(buf), &got, nullptr) && got) {
+                    DATA_BLOB in{got, buf}, out{};
+                    if (CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+                        mine = true;
+                        SecureZeroMemory(out.pbData, out.cbData);
+                        LocalFree(out.pbData);
+                    }
+                }
+                CloseHandle(f);
+            }
+            if (!mine) continue;
+        }
+        if (CopyFileW(old.c_str(), now.c_str(), TRUE)) DeleteFileW(old.c_str());
+    }
+    return dir;
+}
+namespace secretkey {
+std::wstring g_cache;
+bool g_loaded;
+std::wstring File() {
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\AiKey.bin";
+}
+const std::wstring& Load() {
+    if (g_loaded) return g_cache;
+    g_loaded = true;
+    std::wstring path = File();
+    HANDLE f = path.empty() ? INVALID_HANDLE_VALUE : CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return g_cache;
+    std::string data;
+    DWORD size = GetFileSize(f, nullptr), read = 0;
+    if (size != INVALID_FILE_SIZE && size < 65536) {
+        data.resize(size);
+        if (!ReadFile(f, data.data(), size, &read, nullptr) || read != size) data.clear();
+    }
+    CloseHandle(f);
+    DATA_BLOB in{(DWORD)data.size(), (BYTE*)data.data()}, out{};
+    if (!data.empty() && CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out) && out.pbData) {
+        g_cache.assign((const wchar_t*)out.pbData, out.cbData / sizeof(wchar_t));
+        SecureZeroMemory(out.pbData, out.cbData);
+        LocalFree(out.pbData);
+    } else if (!data.empty()) {
+        Wh_Log(L"AI key: the kept key couldn't be read (another Windows user?)");
+    }
+    return g_cache;
+}
+// Keeps it (empty: forgets it); false when it couldn't be kept
+bool Save(const std::wstring& key) {
+    std::wstring path = File();
+    if (path.empty()) return false;
+    g_loaded = true;
+    if (key.empty()) { DeleteFileW(path.c_str()); g_cache.clear(); return true; }
+    DATA_BLOB in{(DWORD)(key.size() * sizeof(wchar_t)), (BYTE*)key.data()}, out{};
+    if (!CryptProtectData(&in, L"Siri Plus Launchpad", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out) || !out.pbData) return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD written = 0;
+    bool ok = f != INVALID_HANDLE_VALUE && WriteFile(f, out.pbData, out.cbData, &written, nullptr) && written == out.cbData;
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+    LocalFree(out.pbData);
+    if (ok) g_cache = key;
+    Wh_Log(L"AI key: %ls", ok ? L"kept (encrypted)" : L"couldn't be kept");
+    return ok;
+}
+}  // namespace secretkey
+
+void ChatAskForget();
 void LoadSettings() {
+    ChatAskForget();   // (what the bar would ask the AI depends on the settings too)
     ++g_cfgVersion;
     Settings s;
     // The settings panel can override Windhawk; the settings of "Customize theme" are the active theme's own
@@ -4725,8 +5328,8 @@ void LoadSettings() {
     // ② Theme (one for every mode)
     if (!g_themeValuesLoaded) LoadThemeValues();   // (the first time, also carries the older settings over)
     std::wstring theme = S(L"theme");
-    s.theme = theme == L"light" ? Theme::Light : theme == L"siri" ? Theme::Siri : theme == L"frost" ? Theme::Frost
-            : theme == L"tintedliquid" || theme == L"custom" ? Theme::Tinted   // (the Custom theme is gone: Custom liquid glass replaces it)
+    s.theme = theme == L"light" ? Theme::Light : theme == L"siri" ? Theme::Smoke : theme == L"frost" ? Theme::Frost
+            : theme == L"tintedliquid" || theme == L"custom" ? Theme::Tinted : theme == L"smoke" ? Theme::Smoke   // (the Custom theme is gone: Custom liquid glass replaces it)
             : theme == L"dark" ? Theme::Dark : theme == L"oled" ? Theme::Oled : Theme::Glass;
     themeKnown = true;
 
@@ -4744,7 +5347,7 @@ void LoadSettings() {
         s.menuSelectionColor2 = ParseColor(S(L"appearance.menuSelectionColor2"), D2D1::ColorF(0xB44BFF));
     }
     s.liveBackground = s.blurAmount == 0;
-    s.refraction = s.theme == Theme::Frost ? 0 : std::clamp(I(L"appearance.refraction"), 0, 100);   // Glass never bends
+    s.refraction = s.theme == Theme::Frost || s.theme == Theme::Smoke ? 0 : std::clamp(I(L"appearance.refraction"), 0, 100);   // Glass never bends
     s.glassLiquid = s.refraction > 0;   // the theme decides whether it bends (Glass never does); 0 = no bending
     s.liveGlass = I(L"appearance.liveGlass") != 0;
     s.glassButtons = I(L"appearance.glassButtons") != 0;
@@ -4793,7 +5396,7 @@ void LoadSettings() {
     s.siriRows = std::clamp(I(L"siri.panelRows"), 1, 8);
     auto width = [&](PCWSTR k) { int v = I(k); return v <= 0 ? 0 : std::clamp(v, 300, 1400); };
     s.filesPanelW = width(L"siri.filesWidth"); s.filesRows = std::clamp(I(L"siri.filesRows"), 1, 8);
-    s.actionsPanelW = width(L"siri.actionsWidth"); s.actionsRows = std::clamp(I(L"siri.actionsRows"), 1, 8);
+    s.actionsRows = std::clamp(I(L"siri.actionsRows"), 1, 8);
     s.clipPanelW = width(L"siri.clipboardWidth"); s.clipRows = std::clamp(I(L"siri.clipboardRows"), 1, 8);
     std::wstring orb = S(L"siri.orbStyle");
     s.siriOrbStyle = orb == L"none" ? 2 : orb == L"glow" ? 1 : 0;
@@ -4807,6 +5410,72 @@ void LoadSettings() {
     s.generalSearch = I(L"siri.generalSearch") != 0;
     s.calculator = I(L"calculator") != 0;
     s.ignoreAccents = I(L"ignoreAccents") != 0;
+    s.voiceSearch = I(L"voiceSearch") != 0;
+    s.heySiri = I(L"heySiri") != 0;
+    {
+        std::wstring v = S(L"timerShow");
+        s.timerShow = v == L"none" ? 0 : v == L"pill" ? 2 : v == L"both" ? 3 : 1;
+    }
+    {
+        std::wstring v = S(L"heySiriSensitivity");
+        s.heySiriSensitivity = v == L"low" ? 0 : v == L"high" ? 2 : 1;
+    }
+    {
+        std::wstring r = S(L"voiceReply");
+        s.voiceReply = r == L"all" ? 2 : r == L"confirm" ? 1 : 0;
+        s.voiceReplyVoice = S(L"voiceReplyVoice");
+        if (s.voiceReplyVoice == L"auto") s.voiceReplyVoice.clear();
+        s.voiceReplyAi = S(L"voiceReplyEngine") == L"ai";
+        s.voiceReplyAiVoice = S(L"voiceReplyAiVoice");
+        s.voiceReplyAiModel = S(L"voiceReplyAiModel");
+    }
+    s.voiceOrb = S(L"voiceAnimation") != L"bar";
+    {
+        std::wstring e = S(L"voiceEngine");
+        s.voiceEngine = e == L"typing" ? 1 : 3;   // (AI, also for the old "auto" and "list")
+        g_voiceShortcut = ParseShortcut(S(L"voiceShortcut"), g_voiceShortcutLabel, true);
+        s.voiceAiProvider = S(L"voiceAiProvider");
+        // The key: from the encrypted store. A key typed in Windhawk's settings (or an older panel) is moved there when it
+        // is new: only a fingerprint of the last one moved is remembered, so the same value isn't moved again (a key
+        // removed in the panel stays removed) and a different one typed later replaces the stored one
+        s.voiceAiKey = secretkey::Load();
+        {
+            std::wstring typed = S(L"voiceAiKey");
+            while (!typed.empty() && iswspace(typed.back())) typed.pop_back();
+            while (!typed.empty() && iswspace(typed.front())) typed.erase(0, 1);
+            UINT64 h = 1469598103934665603ull;
+            for (wchar_t c : typed) h = (h ^ (UINT64)c) * 1099511628211ull;
+            WCHAR print[24], moved[24] = {};
+            swprintf(print, 24, L"%016llX", h);
+            Wh_GetStringValue(L"aiKeyMoved", moved, ARRAYSIZE(moved));
+            if (!typed.empty() && wcscmp(print, moved) && secretkey::Save(typed)) {
+                s.voiceAiKey = typed;
+                Wh_SetStringValue(L"aiKeyMoved", print);
+                if (g_cfgOverrides.erase(L"voiceAiKey")) SaveCfgOverrides();   // (no longer among the panel's values)
+                Wh_Log(L"AI key: the one typed in Windhawk's settings was moved to the encrypted store");
+            } else if (s.voiceAiKey.empty() && !typed.empty() && wcscmp(print, moved)) s.voiceAiKey = typed;   // (the store failed: used as is)
+        }
+        s.voiceAiModel = S(L"voiceAiModel");
+        s.voiceAiUrl = S(L"voiceAiUrl");
+        for (std::wstring* t : {&s.voiceAiKey, &s.voiceAiModel, &s.voiceAiUrl}) {   // (pasted with spaces around)
+            while (!t->empty() && iswspace(t->back())) t->pop_back();
+            while (!t->empty() && iswspace(t->front())) t->erase(0, 1);
+        }
+    }
+    s.actionStatus = I(L"actionStatus") != 0;
+    s.weather = I(L"weather") != 0;
+    s.chatOn = I(L"chat") != 0;
+    s.chatHistory = I(L"chatHistory") != 0;
+    s.chatAnon = I(L"chatAnonymous") != 0;
+    s.chatModel = S(L"chatModel");
+    while (!s.chatModel.empty() && iswspace(s.chatModel.back())) s.chatModel.pop_back();
+    s.previewFiles = I(L"files.preview") != 0;
+    s.weatherCity = S(L"weatherCity");
+    while (!s.weatherCity.empty() && iswspace(s.weatherCity.back())) s.weatherCity.pop_back();
+    {
+        std::wstring v = S(L"clipboard.dropPreview");
+        s.dropPreview = v == L"floating" ? 1 : v == L"list" ? 2 : 0;
+    }
     s.siriPowerLeft = S(L"siri.powerButtonSide") == L"left";
     std::wstring firstRow = S(L"siri.firstRow");
     s.siriFirstRow = firstRow == L"off" ? 0 : firstRow == L"used" ? 2 : 1;
@@ -4828,6 +5497,20 @@ void LoadSettings() {
               : ix == L"scan"       ? Indexer::Scan : Indexer::Auto;
     s.maxResults = std::clamp(I(L"files.maxResults"), 10, 500);
     s.clipEnabled = I(L"clipboard.enabled") != 0;
+    s.dropEnabled = I(L"clipboard.drop") != 0;
+    s.dropStyle = S(L"clipboard.dropStyle") == L"notch" ? 1 : 0;
+    {
+        std::wstring t = S(L"clipboard.dropTrigger");
+        s.dropTrigger = t == L"shake" ? 1 : t == L"both" ? 2 : 0;
+    }
+    {
+        std::wstring t = S(L"clipboard.dropTheme");
+        s.dropTheme = t == L"light" ? (int)Theme::Light : t == L"siri" ? (int)Theme::Smoke : t == L"frost" ? (int)Theme::Frost
+                    : t == L"tintedliquid" ? (int)Theme::Tinted : t == L"smoke" ? (int)Theme::Smoke : t == L"dark" ? (int)Theme::Dark : t == L"oled" ? (int)Theme::Oled
+                    : t == L"glass" ? (int)Theme::Glass : -1;
+    }
+    s.dropKeepColor = ParseColor(S(L"clipboard.dropKeepColor"), D2D1::ColorF(0x34C759));
+    s.dropDeleteColor = ParseColor(S(L"clipboard.dropDeleteColor"), D2D1::ColorF(0xFF453A));
     s.phoneWanted = I(L"phone.enabled") != 0;
     s.phoneEnabled = s.phoneWanted && PhoneLinkInstalled();
     s.phoneMax = std::clamp(I(L"phone.notifications"), 1, 10);
@@ -4839,7 +5522,7 @@ void LoadSettings() {
     }
 
     Theme active = s.theme;
-    s.darkText = active == Theme::Light ? true : active == Theme::Tinted ? Luma(s.tintColor) > 0.6f : false;
+    s.darkText = active == Theme::Light ? true : active == Theme::Tinted || active == Theme::Smoke ? Luma(s.tintColor) > 0.6f : false;
     // Text color chosen in the settings; automatic: clear glass follows the background
     if (s.menuText >= 0) s.darkText = s.menuText == 1;
     else if ((active == Theme::Glass || active == Theme::Frost) && g_autoDarkText >= 0) s.darkText = g_autoDarkText == 1;
@@ -4901,10 +5584,12 @@ using AppList = std::vector<std::shared_ptr<App>>;
 [[clang::no_destroy]] AppList g_apps;
 [[clang::no_destroy]] AppList g_tabItems;
 constexpr int kPhoneKind = 8;   // App.kind of a Phone row (target: the ms-phone: link it opens)
+bool IsQuickTarget(const std::wstring& t);   // a quick action row ("quick:...", see Quick actions)
 [[clang::no_destroy]] AppList g_phoneItems;      // the Phone category's rows (see PhoneRefresh)
 [[clang::no_destroy]] std::wstring g_phoneStatus;
 bool PhoneRefresh(bool force);
 void DeletePhoneLeftovers();
+void RemoveClipImageFiles();
 bool PhoneBoxWheel(LPARAM lParam, int delta);
 int g_phoneBoxFirst, g_phoneBoxTotal;   // the Phone notifications box: the first one shown, and how many there are
 void OpenPhoneLink(const std::wstring& url);
@@ -4912,6 +5597,75 @@ void ClearPhoneNotifs(const std::wstring& key);
 void ComposePhoneItems();   // one notification (its key), or all of them (empty)
 void RefreshTabItems(bool resetScroll);
 std::vector<std::wstring> g_clipHistory;
+// Copied images (screenshots, pictures copied or cut): in the history as a key that starts with kClipImageMark,
+// the pixels here, in memory only (never written to disk, except a picture file made when one is dragged out)
+constexpr WCHAR kClipImageMark = L'\x01';
+constexpr size_t kClipImagesMax = 10;   // pictures are big: the oldest ones leave the history first
+// A copied picture: kept compressed (PNG, in memory only), with the small square its row shows; the pixels are made
+// again only to paste, drag or preview it
+struct ClipImage {
+    int w = 0, h = 0;
+    std::vector<BYTE> png;
+    UINT64 hash = 0;
+    std::vector<UINT32> thumb;   // square, the middle of the picture
+    int thumbSize = 0;
+};
+constexpr size_t kClipImagesBytesMax = 48u << 20;   // (every picture of the history together, compressed)
+[[clang::no_destroy]] std::unordered_map<std::wstring, ClipImage> g_clipImages;
+bool IsClipImage(const std::wstring& t) { return !t.empty() && t[0] == kClipImageMark; }
+void CopyClipImage(const std::wstring& key);
+// Drop items in the Clipboard category: a key that starts with kDropMark (see "Drop" below)
+constexpr WCHAR kDropMark = L'\x02';
+bool IsDropItem(const std::wstring& t) { return !t.empty() && t[0] == kDropMark; }
+void RemoveDropItem(const std::wstring& key);
+void ClearDrop();
+bool DropIsFile(const std::wstring& key);
+std::wstring DropValue(const std::wstring& key);
+bool DropThumbFor(const std::wstring& key, std::vector<UINT32>& pixels, int& size);
+void DropRowText(const std::wstring& key, std::wstring& first, std::wstring& rest);
+void OpenDropItem(const std::wstring& key);
+void LoadDropItems();
+bool ClipTabEmpty();
+void DropRows(AppList& out);
+std::wstring g_ownDragKey;   // the launcher row being dragged out right now
+bool g_dropTookOwn;          // ...and the Drop shelf took it (the launcher stays open)
+const ClipImage* FindClipImage(const std::wstring& key) {
+    auto it = g_clipImages.find(key);
+    return it == g_clipImages.end() ? nullptr : &it->second;
+}
+// Pictures whose key left the history are freed
+void SyncClipImages() {
+    for (auto it = g_clipImages.begin(); it != g_clipImages.end();)
+        it = std::find(g_clipHistory.begin(), g_clipHistory.end(), it->first) == g_clipHistory.end() ? g_clipImages.erase(it) : std::next(it);
+}
+// The row's picture: the middle square of the image (made when it was copied)
+bool ClipImageThumb(const std::wstring& key, std::vector<UINT32>& pixels, int& size) {
+    auto it = g_clipImages.find(key);
+    if (it == g_clipImages.end() || it->second.thumb.empty()) return false;
+    pixels = it->second.thumb; size = it->second.thumbSize;
+    return true;
+}
+// That square, from the full pixels (top-down, w x h)
+void MakeClipThumb(const UINT32* px, int w, int h, ClipImage& im) {
+    const int n = 96;
+    int side = std::min(w, h), x0 = (w - side) / 2, y0 = (h - side) / 2;
+    im.thumb.assign(n * n, 0xFF000000);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            // the average of the source pixels under this one (a box filter: no shimmering on screenshots)
+            int sx0 = x0 + x * side / n, sx1 = std::max(sx0 + 1, x0 + (x + 1) * side / n);
+            int sy0 = y0 + y * side / n, sy1 = std::max(sy0 + 1, y0 + (y + 1) * side / n);
+            int stepX = std::max(1, (sx1 - sx0) / 4), stepY = std::max(1, (sy1 - sy0) / 4);
+            UINT r = 0, g = 0, b = 0, c = 0;
+            for (int sy = sy0; sy < sy1; sy += stepY)
+                for (int sx = sx0; sx < sx1; sx += stepX) {
+                    UINT32 p = px[(size_t)sy * w + sx];
+                    b += p & 0xFF; g += (p >> 8) & 0xFF; r += (p >> 16) & 0xFF; c++;
+                }
+            if (c) im.thumb[(size_t)y * n + x] = 0xFF000000 | ((r / c) << 16) | ((g / c) << 8) | (b / c);
+        }
+    im.thumbSize = n;
+}
 constexpr WCHAR kHistoryKey[] = L"fileHistory";
 constexpr int kHistoryMax = 20;
 [[clang::no_destroy]] std::vector<Folder> g_folders;
@@ -5147,6 +5901,133 @@ bool g_hoverOpenArmed;    // Floating "on mouse over": the next time the mouse c
 float g_siriAnim;         // 0 = pill only, 1 = panel fully open
 float g_siriBtnAnim;      // floating power button: 0 = hidden behind the bar, 1 = out on the right
 float g_pillIntro = 1.0f; // 0 -> 1: circle -> pill
+// Listening as the Siri of macOS 27: the bar closes into a sphere (0 = bar, 1 = sphere), which comes alive a moment later
+// Coming in (0 -> 1, about 0.8 s): a wave of light runs through the bar (to 0.35), then the bar closes toward its left
+// end into the sphere. Going out (g_voiceOut 0 -> 1): the sphere glides to the middle, shrinking; when something was
+// heard it turns dark with a ring of dots for a moment (working on it); then it opens back into the bar
+float g_voiceOrb = 0.0f, g_voiceOut = 0.0f;
+double g_voiceOrbAt = 0;   // when it became a sphere
+bool g_voiceSpin;          // something was heard: the dots show on the way out
+float g_voiceLevel;        // the voice's loudness, smoothed (0..1)
+// What an action is doing, shown in the bar itself (as the Siri of macOS 27 says "Working"): the bar (or the sphere)
+// becomes a short pill with turning dots and "Turning off Bluetooth…", then a check and "Bluetooth off", then the
+// launcher closes (volume and brightness steps go back to the bar)
+struct QuickStatus {
+    bool active = false;
+    int phase = 0;              // 0 working, 1 done, 2 closing, 3 back to the bar
+    std::wstring target, working, done;
+    double phaseAt = 0, morphAt = 0;
+    D2D1_RECT_F from{};
+    bool closes = true;         // the launcher closes when done (otherwise the bar comes back)
+    bool runAtEnd = false;      // runs once the launcher is gone (windows arranged, the PC shutting down...)
+    bool noDone = false;        // nothing to show after (the PC goes off)
+};
+[[clang::no_destroy]] QuickStatus g_qs;
+struct WeatherInfo {
+    bool ok = false;
+    std::wstring place, error;
+    double temp = 0, tmax = 0, tmin = 0;
+    int code = 0;
+    bool day = true;
+    std::vector<int> hourOf, hourCode;   // the next hours: the hour of the day, the sky
+    std::vector<double> hourTemp;
+    std::vector<int> dayWeek, dayCode;   // the next 7 days (today first): the weekday (0 Sunday), the sky
+    std::vector<double> dayMax, dayMin;
+    int asked = -1;                      // the day asked: 0 today, 1 tomorrow … 6, 7 the week; -1 just the weather
+};
+struct SiriWidget {
+    bool active = false;
+    int kind = 0;      // 1 the weather, 2 a picture of the Drop, 3 a video of the Drop
+    int phase = 0;     // 0 looking (a pill), 1 open, 2 back to the bar
+    double morphAt = 0;
+    D2D1_RECT_F from{};
+    std::wstring loading;
+    WeatherInfo weather;
+    std::wstring path, title, info;
+    std::vector<UINT32> pixels;
+    int pw = 0, ph = 0;
+};
+[[clang::no_destroy]] SiriWidget g_wg;
+// The conversation with the AI (with the widgets, further down: ChatState)
+bool ChatIsOpen();
+bool ChatAvailable();
+bool LooksLikeQuestion(const std::wstring& t);
+bool SmallTalk(const std::wstring& t);
+void ChatAsk(const std::wstring& asked);
+bool ChatWouldAsk();
+float ChatCardWidth(float pillW, float s);
+float ChatCardHeight(float top, float s);
+// A picture of the Drop opened in its own row ("expanding in the list"): the rows under it move down to make room
+// The video playing (in a card, a row or the floating card): one at a time
+struct VideoState {
+    ComPtr<IMFMediaEngine> engine;
+    ComPtr<IWICBitmap> frame;
+    std::vector<UINT32> pixels;
+    UINT serial = 0;
+    std::wstring path;
+    int nw = 0, nh = 0, dw = 0, dh = 0;   // its own size, and the size it shows at
+    float maxW = 0, maxH = 0;
+    bool failed = false;
+    bool audio = false, cover = false;   // music: its cover (or a drawn one) in place of the frames
+    bool doc = false;                    // an Office document: shown by its own previewer, in a window over the picture
+};
+[[clang::no_destroy]] VideoState g_vid;
+bool g_videoMuted;   // the videos play without sound (kept for the next one too)
+bool g_drawingPreview;   // the floating card is being drawn (not the launcher)
+void VideoClose();
+bool VideoTick();
+void VideoTogglePause();
+void VideoToggleMute();
+D2D1_RECT_F VideoMuteRect(const D2D1_RECT_F& pic, float s);
+bool IsVideoFile(const std::wstring& path);
+bool VideoOpen(const std::wstring& path, float maxW, float maxH);
+std::wstring VideoInfo();
+void DrawVideoInto(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* br, const D2D1_RECT_F& pic, ComPtr<ID2D1Bitmap>& bmp, UINT& bmpSerial, float alpha, float s);
+bool g_rowIsVideo;          // the row opened is a video
+UINT g_rxSerial, g_wgSerial, g_pvSerial;
+[[clang::no_destroy]] std::wstring g_rowExpandKey;   // the row (its target)
+[[clang::no_destroy]] std::wstring g_rowExpandPath;  // the file shown under it
+D2D1_RECT_F g_rowPillRect;   // its "Open" pill as last drawn (empty: none)
+bool g_rowPillHot;
+// A second click on a preview, soon enough after the first: a double click (opens the file)
+bool PreviewDoubleClick() {
+    static DWORD last;
+    DWORD now = GetTickCount();
+    bool dbl = last && now - last <= GetDoubleClickTime();
+    last = dbl ? 0 : now;
+    return dbl;
+}
+void Close();
+void OpenPreviewedFile(const std::wstring& path) {
+    std::wstring p = path;   // (closing clears it)
+    Close();
+    AllowSetForegroundWindow(ASFW_ANY);
+    ShellExecuteW(nullptr, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+int g_rowExpandIdx = -1;                             // where it is in the list now (-1 none)
+bool g_rowExpandOpen;
+float g_rowExpandAnim;                               // 0 .. 1
+[[clang::no_destroy]] std::vector<UINT32> g_rxPixels;
+int g_rxW, g_rxH;
+[[clang::no_destroy]] ComPtr<ID2D1Bitmap> g_rxBitmap;
+UINT g_rxGen;
+float RowExpandExtra(float s) {
+    if (g_rowExpandIdx < 0 || g_rxH <= 0) return 0.0f;
+    float t = std::clamp(g_rowExpandAnim, 0.0f, 1.0f), u = 1 - t;
+    return std::round((g_rxH + 18 * s) * (1 - u * u * u));   // (eases out)
+}
+UINT g_wgGen;
+[[clang::no_destroy]] ComPtr<ID2D1Bitmap> g_wgBitmap;
+UINT g_wgBitmapGen;
+float Lerp(float a, float b, float t);
+// The bar's corners: round as a pill, and as a card's while a widget is open
+float WidgetRadius(const D2D1_RECT_F& r, float s) {
+    float half = (r.bottom - r.top) / 2;
+    if (!g_wg.active || g_wg.phase == 0) return half;
+    float t = std::clamp((float)(Now() - g_wg.morphAt) / 0.45f, 0.0f, 1.0f), card = std::min(half, 24 * s);
+    return g_wg.phase == 1 ? Lerp(half, card, std::min(1.0f, t * 1.6f)) : Lerp(card, half, t);
+}
+bool VoiceOrbOn() { return g_settings.voiceOrb && g_settings.siri; }
 bool g_siriClosingPill;   // closing: panel collapses, then pill -> dot -> hide
 
 bool IsTabItem(int it) { return it >= kTabBase; }
@@ -5411,16 +6292,26 @@ bool ChipEditable(int chip) {
     return (chip >= 0 && chip < kFilterCount) || (chip >= kChipCustom && chip - kChipCustom < (int)g_customTabs.size());
 }
 
+std::wstring OpenIntentName(const std::wstring& text);
+std::wstring CloseIntentName(const std::wstring& text);
+std::wstring PowerIntent(const std::wstring& said);
+bool PowerTurnsOff(const std::wstring& id);
+void RunAction(const std::wstring& id);
+int BestAppItem(const std::wstring& name, int minScore);
+void RunQuickStatusTarget(const std::wstring& target, bool atEnd);
+int MatchScore(const std::wstring& name, const std::wstring& q);
 void BuildMainItems(std::vector<int>& out) {
     out.clear();
-    std::wstring q = SearchKey(g_query);
+    std::wstring opening = g_siriTab == 0 ? OpenIntentName(g_query) : std::wstring();   // "abrir <app>": the app's name is looked for
+    std::wstring q = SearchKey(opening.empty() ? g_query : opening);
     if (g_siriTab == 4) { GhFilterItems(out, q); return; }   // icon gallery: name, color and order
     if (g_siriTab != 0) {
         bool indexed = (g_siriTab == 1 && !g_query.empty()) || g_siriTab == kTabAll; // already filtered
         for (int i = 0; i < (int)g_tabItems.size(); i++) {
             const App& a = *g_tabItems[i];
             const std::wstring& hay = a.kind == 2 ? a.target : a.name;
-            bool hit = SearchKey(hay).find(q) != std::wstring::npos || (a.kind == kPhoneKind && SearchKey(a.detail).find(q) != std::wstring::npos);
+            bool hit = SearchKey(hay).find(q) != std::wstring::npos || (a.kind == kPhoneKind && SearchKey(a.detail).find(q) != std::wstring::npos) ||
+                       (a.kind == 4 && IsQuickTarget(a.target));   // (quick actions were picked for the typed text already)
             if (indexed || hit) out.push_back(kTabBase + i);
         }
         return;
@@ -5456,7 +6347,12 @@ void BuildMainItems(std::vector<int>& out) {
             for (int a = 0; a < (int)g_folders[f].apps.size() && a < 10000; a++)
                 if (SearchKey(g_folders[f].apps[a]->name).find(q) != std::wstring::npos && keep(*g_folders[f].apps[a]))
                     out.push_back(kFolderAppBase + f * 10000 + a);
-        std::stable_sort(out.begin() + prefix, out.end(), [](int x, int y) { return NameLess(ResolveApp(x)->name, ResolveApp(y)->name); });
+        if (!opening.empty())   // the best match first (Enter opens it)
+            std::stable_sort(out.begin() + prefix, out.end(), [&](int x, int y) {
+                int mx = MatchScore(ResolveApp(x)->name, q), my = MatchScore(ResolveApp(y)->name, q);
+                return mx != my ? mx > my : NameLess(ResolveApp(x)->name, ResolveApp(y)->name);
+            });
+        else std::stable_sort(out.begin() + prefix, out.end(), [](int x, int y) { return NameLess(ResolveApp(x)->name, ResolveApp(y)->name); });
         return;
     }
     std::vector<int> folderOrder;
@@ -5819,7 +6715,7 @@ std::wstring g_fileStatus;
 bool g_fileSearching;
 
 struct FileJob { std::wstring query; Indexer indexer; int max; int iconPx; UINT gen; HWND wnd; bool noScan = false;   // noScan: indexes only
-                 bool ignoreAccents = false; std::wstring key; };   // key: the query as names are compared (SearchKey)
+                 bool ignoreAccents = false; std::wstring key; bool recent = false; };   // recent: Windows' recent files   // key: the query as names are compared (SearchKey)
 struct FileResult { UINT gen; AppList list; std::wstring status; };
 
 bool Stale(UINT gen) { return gen != g_fileSearchGen || g_workerStop; }
@@ -6128,6 +7024,39 @@ void RemoveDuplicatePaths(std::vector<std::wstring>& paths) {
     paths = std::move(unique);
 }
 
+// The files and folders opened last (Windows' Recent folder: a shortcut for each, newest first); only those still there
+void RecentFilePaths(const FileJob& job, std::vector<std::wstring>& out) {
+    PWSTR folder = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_Recent, 0, nullptr, &folder))) return;
+    std::wstring dir = folder;
+    CoTaskMemFree(folder);
+    std::vector<std::pair<unsigned long long, std::wstring>> links;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW((dir + L"\\*.lnk").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        unsigned long long t = ((unsigned long long)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
+        links.push_back({t, dir + L"\\" + fd.cFileName});
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    std::sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::unordered_set<std::wstring> seen;
+    for (auto& [t, lnk] : links) {
+        if ((int)out.size() >= std::min(job.max, 40) || Stale(job.gen)) break;
+        ComPtr<IShellLinkW> link;
+        ComPtr<IPersistFile> file;
+        WCHAR target[MAX_PATH * 2] = {};
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) ||
+            FAILED(link.As(&file)) || FAILED(file->Load(lnk.c_str(), STGM_READ)) ||
+            FAILED(link->GetPath(target, ARRAYSIZE(target), nullptr, SLGP_RAWPATH)) || !target[0])
+            continue;
+        std::wstring path = target;
+        if (PathIsNetworkPathW(path.c_str()) || path.size() < 3 || path[1] != L':') continue;   // (a network path could hang here)
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+        if (seen.insert(ToLower(path)).second) out.push_back(path);
+    }
+}
+
 DWORD WINAPI FileSearchThread(void* param) {
     std::unique_ptr<FileJob> job((FileJob*)param);
     HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -6135,8 +7064,10 @@ DWORD WINAPI FileSearchThread(void* param) {
     std::vector<std::wstring> paths;
     std::wstring status;
     Indexer m = job->indexer;
-    bool ok = false;
-    if (m == Indexer::Auto || m == Indexer::Everything) ok = SearchEverything(*job, paths, status);
+    bool ok = job->recent;
+    if (job->recent) RecentFilePaths(*job, paths);   // nothing typed in Files: the recent files
+    if (ok) {}
+    else if (m == Indexer::Auto || m == Indexer::Everything) ok = SearchEverything(*job, paths, status);
     if (!ok && (m == Indexer::Auto || m == Indexer::Windows)) {
         ok = SearchWindowsIndex(*job, paths);
         if (ok) status.clear();
@@ -6149,7 +7080,7 @@ DWORD WINAPI FileSearchThread(void* param) {
     auto res = std::make_unique<FileResult>();
     res->gen = job->gen;
     if (!paths.empty()) status.clear();
-    else if (status.empty()) status = Tr(L"No files found");
+    else if (status.empty()) status = job->recent ? CfgT(L"No recent files", L"Nenhum arquivo recente") : Tr(L"No files found");
     res->status = status;
     for (auto& path : paths) {
         if (Stale(job->gen)) break;
@@ -6186,6 +7117,69 @@ void StartFileSearch(const std::wstring& q) {
         });
         g_fileThreadHandles.push_back(t);
     } else { delete job; g_fileSearching = false; }
+}
+
+// Files with nothing typed: the recent files, read on a worker thread like a search
+void StartRecentFiles() {
+    UINT gen = ++g_fileSearchGen;
+    g_fileResults.clear(); g_fileStatus.clear();
+    if (!g_settings.filesEnabled) return;
+    auto* job = new FileJob{L"", g_settings.indexer, g_settings.maxResults, CurrentIconPixels(), gen, g_wnd, false, false, L"", true};
+    g_fileSearching = true;
+    if (HANDLE t = CreateThread(nullptr, 0, FileSearchThread, job, 0, nullptr)) {
+        std::erase_if(g_fileThreadHandles, [](HANDLE h) {
+            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+            CloseHandle(h);
+            return true;
+        });
+        g_fileThreadHandles.push_back(t);
+    } else { delete job; g_fileSearching = false; }
+}
+
+// ---------- Kinds of files (the Files chips and the line under each file) ----------
+// 0 documents, 1 folders, 2 pictures, 3 music and videos, 4 anything else
+int g_fileFilter = -1;   // the chip chosen in Files (-1: every kind)
+bool ExtIn(const std::wstring& ext, std::initializer_list<PCWSTR> list) {
+    for (PCWSTR e : list) if (ext == e) return true;
+    return false;
+}
+std::wstring FileExt(const std::wstring& path) { return ToLower(PathFindExtensionW(path.c_str())); }
+int FileKindOf(const App& a) {
+    if (a.isDir) return 1;
+    std::wstring e = FileExt(a.target);
+    if (ExtIn(e, {L".pdf", L".doc", L".docx", L".odt", L".rtf", L".txt", L".md", L".xls", L".xlsx", L".ods", L".csv", L".ppt", L".pptx",
+                  L".odp", L".epub", L".xps", L".pages", L".numbers", L".key", L".json", L".xml", L".html", L".htm", L".log", L".ics"})) return 0;
+    if (ExtIn(e, {L".png", L".jpg", L".jpeg", L".gif", L".webp", L".bmp", L".heic", L".heif", L".tif", L".tiff", L".svg", L".ico", L".raw",
+                  L".psd", L".avif", L".jfif"})) return 2;
+    if (ExtIn(e, {L".mp3", L".wav", L".flac", L".m4a", L".aac", L".ogg", L".wma", L".opus", L".mp4", L".mkv", L".avi", L".mov", L".wmv",
+                  L".webm", L".m4v", L".mpg", L".mpeg", L".3gp"})) return 3;
+    return 4;
+}
+// What a file is, in a word ("Document", "Folder", "Picture"...)
+std::wstring FileKindLabel(const App& a) {
+    if (a.isDir) return CfgT(L"Folder", L"Pasta");
+    std::wstring e = FileExt(a.target);
+    switch (FileKindOf(a)) {
+        case 0: return CfgT(L"Document", L"Documento");
+        case 2: return CfgT(L"Picture", L"Imagem");
+        case 3: return ExtIn(e, {L".mp3", L".wav", L".flac", L".m4a", L".aac", L".ogg", L".wma", L".opus"}) ? CfgT(L"Music", L"M\u00FAsica")
+                                                                                                             : CfgT(L"Video", L"V\u00EDdeo");
+    }
+    if (ExtIn(e, {L".exe", L".msi", L".appx", L".msix", L".bat", L".cmd", L".ps1"})) return CfgT(L"App", L"Aplicativo");
+    if (ExtIn(e, {L".zip", L".rar", L".7z", L".tar", L".gz", L".iso"})) return CfgT(L"Archive", L"Arquivo compactado");
+    if (ExtIn(e, {L".lnk", L".url"})) return CfgT(L"Shortcut", L"Atalho");
+    return CfgT(L"File", L"Arquivo");
+}
+// The line under a file: "Document · its folder"
+std::wstring FileSubtitle(const App& a) {
+    std::wstring folder = a.target;
+    while (folder.size() > 3 && folder.back() == L'\\') folder.pop_back();
+    size_t cut = folder.find_last_of(L'\\');
+    std::wstring parent = cut == std::wstring::npos ? std::wstring() : folder.substr(0, cut);
+    size_t cut2 = parent.find_last_of(L'\\');
+    std::wstring name = cut2 == std::wstring::npos ? parent : parent.substr(cut2 + 1);
+    if (name.empty()) name = parent;   // a drive ("C:")
+    return FileKindLabel(a) + L"  \u00B7  " + name;
 }
 
 void CancelFileSearch() {
@@ -6228,7 +7222,7 @@ struct CalcParser {
             i++;
         }
         if (i == start || std::count(digits.begin(), digits.end(), '.') > 1 || digits == ".") { ok = false; return 0; }
-        double v = strtod(digits.c_str(), nullptr);
+        double v = NumRead(digits.c_str(), nullptr);
         if (Eat({L'%'})) v /= 100;
         return v;
     }
@@ -6288,8 +7282,8 @@ std::wstring CalcResult(const std::wstring& text, bool forced = false) {
     if (!p.ok || p.i != text.size() || !std::isfinite(v)) return {};
     if (std::fabs(v) < 1e-12) v = 0;
     WCHAR buf[64];
-    if (std::fabs(v) < 1e18 && v == std::floor(v)) swprintf(buf, ARRAYSIZE(buf), L"%.0f", v);   // whole numbers in full
-    else swprintf(buf, ARRAYSIZE(buf), std::fabs(v) >= 1e15 ? L"%.10g" : L"%.10f", v);
+    if (std::fabs(v) < 1e18 && v == std::floor(v)) NumPrint(buf, ARRAYSIZE(buf), L"%.0f", v);   // whole numbers in full
+    else NumPrint(buf, ARRAYSIZE(buf), std::fabs(v) >= 1e15 ? L"%.10g" : L"%.10f", v);
     std::wstring r = buf;
     if (r.find(L'e') == std::wstring::npos && r.find(L'.') != std::wstring::npos) {   // no trailing zeros
         while (r.back() == L'0') r.pop_back();
@@ -6322,11 +7316,717 @@ std::shared_ptr<App> CalcItem() {
 
 // ---------- General search (Original Siri: typing in "Search", like Spotlight or Flow Launcher) ----------
 const std::pair<PCWSTR, PCWSTR> kActions[] = {
-    {L"lock", L"Lock"}, {L"sleep", L"Sleep"}, {L"restart", L"Restart"}, {L"shutdown", L"Shut down"}, {L"signout", L"Sign out"},
+    {L"lock", L"Lock"}, {L"sleep", L"Sleep"}, {L"hibernate", L"Hibernate"}, {L"restart", L"Restart"}, {L"shutdown", L"Shut down"}, {L"signout", L"Sign out"},
     {L"settings", L"Settings"}, {L"taskmgr", L"Task Manager"}, {L"explorer", L"File Explorer"}, {L"control", L"Control Panel"},
     {L"screenshot", L"Screenshot"}, {L"recycle", L"Empty Recycle Bin"},
 };
 constexpr int kGeneralApps = 6, kGeneralActions = 3, kGeneralFolders = 5, kGeneralFiles = 8;
+
+// ---------- Quick actions (like the new Windows Search's inline actions) ----------
+// Typed as a command ("ligar bluetooth", "modo escuro", "brilho 40", "mute", "minimize all") they show up as actions
+// in the results, phrased as what will happen ("Turn on Bluetooth"); Enter or a click does it right away, without
+// opening Settings. They are done here with Windows' own interfaces (Core Audio, the Radios API, WMI / DDC-CI
+// brightness, the theme values in the registry); nothing outside the PC is involved.
+// Target of such a row: "quick:<id>:<arg>" (arg: 1 on, 0 off, + up, - down, =N a level, empty for a one-shot)
+void Close();
+void HideNow();
+void Render();
+constexpr UINT WM_APP_QUICK = WM_APP + 11;   // the radios' state was read (Bluetooth / Wi-Fi rows may change)
+
+struct QuickAction {
+    PCWSTR id, glyph;
+    int type;                        // 0 on/off, 1 level (volume, brightness), 2 one-shot
+    PCWSTR onEn, onPt, offEn, offPt; // one-shot: the phrase is onEn/onPt; level: the "up" / "down" phrases
+    PCWSTR words;                    // what people type to look for it (English and Portuguese, without accents)
+};
+const QuickAction kQuickActions[] = {
+    {L"dark", L"", 0, L"Turn on dark mode", L"Ativar o modo escuro", L"Turn on light mode", L"Ativar o modo claro",
+     L"dark mode light theme night escuro claro tema noturno preto branco aparencia"},
+    {L"bluetooth", L"", 0, L"Turn on Bluetooth", L"Ativar o Bluetooth", L"Turn off Bluetooth", L"Desativar o Bluetooth",
+     L"bluetooth bt fone headphones earbuds"},
+    {L"wifi", L"", 0, L"Turn on Wi-Fi", L"Ativar o Wi-Fi", L"Turn off Wi-Fi", L"Desativar o Wi-Fi",
+     L"wifi wi-fi wireless internet rede network wlan"},
+    {L"mute", L"", 0, L"Mute the sound", L"Silenciar o som", L"Unmute the sound", L"Ativar o som",
+     L"mute sound audio speakers silence mudo som audio silenciar alto-falante"},
+    {L"mic", L"", 0, L"Turn on the microphone", L"Ativar o microfone", L"Mute the microphone", L"Desativar o microfone",
+     L"microphone mic input microfone entrada mudo mute"},
+    {L"volume", L"", 1, L"Turn the volume up", L"Aumentar o volume", L"Turn the volume down", L"Diminuir o volume",
+     L"volume sound audio louder quieter som alto baixo"},
+    {L"brightness", L"", 1, L"Turn the brightness up", L"Aumentar o brilho", L"Turn the brightness down", L"Diminuir o brilho",
+     L"brightness screen display dim bright brilho tela escurecer clarear"},
+    {L"gamemode", L"", 0, L"Turn on Game Mode", L"Ativar o Modo de Jogo", L"Turn off Game Mode", L"Desativar o Modo de Jogo",
+     L"game mode gaming jogo jogos games"},
+    {L"transparency", L"", 0, L"Turn on transparency effects", L"Ativar os efeitos de transparência", L"Turn off transparency effects",
+     L"Desativar os efeitos de transparência", L"transparency effects transparent glass acrylic transparencia efeitos vidro"},
+    {L"minimize", L"", 2, L"Minimize all windows", L"Minimizar todas as janelas", nullptr, nullptr,
+     L"minimize all windows show desktop minimizar todas janelas mostrar area de trabalho"},
+    {L"tile", L"", 2, L"Arrange windows side by side", L"Organizar as janelas lado a lado", nullptr, nullptr,
+     L"arrange tile windows side by side snap split organizar janelas lado a lado dividir"},
+    {L"cascade", L"", 2, L"Cascade windows", L"Organizar as janelas em cascata", nullptr, nullptr,
+     L"cascade windows arrange organizar janelas cascata"},
+};
+
+// The radios' state as last read (-1 unknown, 0 off, 1 on): read on a worker thread when the launcher opens
+std::atomic<int> g_quickBt{-1}, g_quickWifi{-1};
+// Brightness actions and radio changes run on worker threads (WMI, DDC/CI and the Radios API can take a moment)
+std::vector<HANDLE> g_quickThreads;
+SRWLOCK g_quickThreadsLock = SRWLOCK_INIT;
+std::atomic<bool> g_quickStop{false};   // unload: the quick actions' workers stop what they wait for
+
+const QuickAction* FindQuick(const std::wstring& id) {
+    for (const QuickAction& a : kQuickActions) if (id == a.id) return &a;
+    return nullptr;
+}
+
+// ----- Sound and microphone (Core Audio) -----
+namespace quickaudio {
+constexpr CLSID kClsidEnumerator = {0xBCDE0395, 0xE52F, 0x467C, {0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E}};
+constexpr IID kIidEnumerator = {0xA95664D2, 0x9614, 0x4F35, {0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}};
+constexpr IID kIidEndpointVolume = {0x5CDF2C82, 0x841E, 0x4546, {0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A}};
+ComPtr<IAudioEndpointVolume> Endpoint(bool capture) {
+    ComPtr<IMMDeviceEnumerator> en;
+    ComPtr<IMMDevice> dev;
+    ComPtr<IAudioEndpointVolume> vol;
+    if (FAILED(CoCreateInstance(kClsidEnumerator, nullptr, CLSCTX_INPROC_SERVER, kIidEnumerator, (void**)en.GetAddressOf())) ||
+        FAILED(en->GetDefaultAudioEndpoint(capture ? eCapture : eRender, eConsole, &dev)) ||
+        FAILED(dev->Activate(kIidEndpointVolume, CLSCTX_INPROC_SERVER, nullptr, (void**)vol.GetAddressOf())))
+        return nullptr;
+    return vol;
+}
+int Muted(bool capture) {   // -1 no device
+    auto v = Endpoint(capture);
+    BOOL m = FALSE;
+    return v && SUCCEEDED(v->GetMute(&m)) ? (m ? 1 : 0) : -1;
+}
+// The microphone's level while listening (the peak meter of the capture devices the recognizer may use)
+struct IMeterMin : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetPeakValue(float* peak) = 0;
+};
+constexpr IID kIidMeter = {0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}};
+[[clang::no_destroy]] ComPtr<IMeterMin> g_meter[2];
+void OpenMeters() {
+    ComPtr<IMMDeviceEnumerator> en;
+    if (FAILED(CoCreateInstance(kClsidEnumerator, nullptr, CLSCTX_INPROC_SERVER, kIidEnumerator, (void**)en.GetAddressOf()))) return;
+    ERole roles[2] = {eConsole, eCommunications};
+    for (int i = 0; i < 2; i++) {
+        g_meter[i].Reset();
+        ComPtr<IMMDevice> dev;
+        if (SUCCEEDED(en->GetDefaultAudioEndpoint(eCapture, roles[i], &dev)))
+            dev->Activate(kIidMeter, CLSCTX_INPROC_SERVER, nullptr, (void**)g_meter[i].GetAddressOf());
+    }
+}
+void CloseMeters() { g_meter[0].Reset(); g_meter[1].Reset(); }
+#ifndef DRV_QUERYFUNCTIONINSTANCEID
+#define DRV_QUERYFUNCTIONINSTANCEID (0x0800 + 17)       // (mmddk.h: a device's audio endpoint id)
+#define DRV_QUERYFUNCTIONINSTANCEIDSIZE (0x0800 + 18)
+#endif
+// The waveIn number of Windows' default communications microphone (the one voice apps use, as Windows' recognizer
+// did), else the default one (WAVE_MAPPER)
+UINT CommsWaveIn() {
+    ComPtr<IMMDeviceEnumerator> en;
+    ComPtr<IMMDevice> dev;
+    LPWSTR id = nullptr;
+    if (FAILED(CoCreateInstance(kClsidEnumerator, nullptr, CLSCTX_INPROC_SERVER, kIidEnumerator, (void**)en.GetAddressOf())) ||
+        FAILED(en->GetDefaultAudioEndpoint(eCapture, eCommunications, &dev)) || FAILED(dev->GetId(&id)) || !id)
+        return WAVE_MAPPER;
+    UINT found = WAVE_MAPPER;
+    for (UINT i = 0, n = waveInGetNumDevs(); i < n && found == WAVE_MAPPER; i++) {
+        ULONG size = 0;
+        if (waveInMessage((HWAVEIN)(UINT_PTR)i, DRV_QUERYFUNCTIONINSTANCEIDSIZE, (DWORD_PTR)&size, 0) != MMSYSERR_NOERROR || !size) continue;
+        std::wstring endpoint(size / sizeof(WCHAR), L'\0');
+        if (waveInMessage((HWAVEIN)(UINT_PTR)i, DRV_QUERYFUNCTIONINSTANCEID, (DWORD_PTR)endpoint.data(), size) != MMSYSERR_NOERROR) continue;
+        if (_wcsicmp(endpoint.c_str(), id) == 0) found = i;
+    }
+    CoTaskMemFree(id);
+    return found;
+}
+float MicPeak() {
+    float best = 0;
+    for (auto& m : g_meter) {
+        float v = 0;
+        if (m && SUCCEEDED(m->GetPeakValue(&v))) best = std::max(best, v);
+    }
+    return best;
+}
+}  // namespace quickaudio
+
+// ----- Theme values (registry) -----
+int RegDword(HKEY root, PCWSTR key, PCWSTR name, int fallback) {
+    DWORD v = 0, size = sizeof(v);
+    return RegGetValueW(root, key, name, RRF_RT_REG_DWORD, nullptr, &v, &size) == ERROR_SUCCESS ? (int)v : fallback;
+}
+void SetRegDword(HKEY root, PCWSTR key, PCWSTR name, DWORD v) {
+    HKEY k;
+    if (RegCreateKeyExW(root, key, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return;
+    RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&v, sizeof(v));
+    RegCloseKey(k);
+}
+constexpr WCHAR kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+constexpr WCHAR kGameBarKey[] = L"Software\\Microsoft\\GameBar";
+
+// The current state of an on/off action (-1 not known)
+int QuickState(const std::wstring& id) {
+    if (id == L"dark") return RegDword(HKEY_CURRENT_USER, kPersonalizeKey, L"AppsUseLightTheme", 1) == 0 ? 1 : 0;
+    if (id == L"transparency") return RegDword(HKEY_CURRENT_USER, kPersonalizeKey, L"EnableTransparency", 1) != 0 ? 1 : 0;
+    if (id == L"gamemode") return RegDword(HKEY_CURRENT_USER, kGameBarKey, L"AutoGameModeEnabled", 1) != 0 ? 1 : 0;
+    if (id == L"mute") return quickaudio::Muted(false);
+    if (id == L"mic") { int m = quickaudio::Muted(true); return m < 0 ? -1 : !m; }   // "on" = not muted
+    if (id == L"bluetooth") return g_quickBt.load();
+    if (id == L"wifi") return g_quickWifi.load();
+    return -1;
+}
+
+// ----- Bluetooth and Wi-Fi (Windows.Devices.Radios, declared from the Windows metadata: vtable order) -----
+namespace quickradio {
+struct IAsyncInfoMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_Id(UINT32*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Status(int*) = 0;   // 0 started, 1 completed, 2 canceled, 3 error
+    virtual HRESULT STDMETHODCALLTYPE get_ErrorCode(HRESULT*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Cancel() = 0;
+    virtual HRESULT STDMETHODCALLTYPE Close() = 0;
+};
+struct IAsyncOperationMin : IInspectable {   // IAsyncOperation<T>: the same layout for every T
+    virtual HRESULT STDMETHODCALLTYPE put_Completed(IUnknown*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Completed(IUnknown**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetResults(void* result) = 0;
+};
+struct IVectorViewMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE GetAt(UINT32 index, IInspectable** item) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Size(UINT32* size) = 0;
+};
+struct IRadio : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE SetStateAsync(int state, IInspectable** op) = 0;   // RadioState: 1 on, 2 off
+    virtual HRESULT STDMETHODCALLTYPE add_StateChanged(IUnknown*, INT64*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE remove_StateChanged(INT64) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_State(int* state) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Name(HSTRING* name) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Kind(int* kind) = 0;                            // RadioKind: 1 Wi-Fi, 3 Bluetooth
+};
+struct IRadioStatics : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE GetRadiosAsync(IInspectable** op) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDeviceSelector(HSTRING* selector) = 0;
+    virtual HRESULT STDMETHODCALLTYPE FromIdAsync(HSTRING id, IInspectable** op) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RequestAccessAsync(IInspectable** op) = 0;
+};
+constexpr IID kIidAsyncInfo = {0x00000036, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+constexpr IID kIidRadio = {0x252118DF, 0xB33E, 0x416A, {0x87, 0x5F, 0x1C, 0xF3, 0x8A, 0xE2, 0xD8, 0x3E}};
+constexpr IID kIidRadioStatics = {0x5FB6A12E, 0x67CB, 0x46AE, {0xAA, 0xE9, 0x65, 0x91, 0x9F, 0x86, 0xEF, 0xF4}};
+
+// Waits (on this worker thread) for an async operation, then reads its result
+bool Await(IInspectable* op, void* result) {
+    if (!op) return false;
+    ComPtr<IAsyncInfoMin> info;
+    if (FAILED(op->QueryInterface(kIidAsyncInfo, (void**)info.GetAddressOf()))) return false;
+    int status = 0;
+    for (int i = 0; i < 500 && !g_quickStop && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(10);   // up to 5 s
+    if (status == 0) { info->Cancel(); return false; }   // (unload, or too slow: given up)
+    if (status != 1) return false;
+    return SUCCEEDED(static_cast<IAsyncOperationMin*>(op)->GetResults(result));
+}
+ComPtr<IRadioStatics> Statics() {
+    using GetFactory_t = HRESULT(WINAPI*)(HSTRING, REFIID, void**);
+    using MakeString_t = HRESULT(WINAPI*)(PCWSTR, UINT32, HSTRING_HEADER*, HSTRING*);
+    HMODULE combase = GetModuleHandleW(L"combase.dll");
+    auto getFactory = combase ? (GetFactory_t)GetProcAddress(combase, "RoGetActivationFactory") : nullptr;
+    auto makeString = combase ? (MakeString_t)GetProcAddress(combase, "WindowsCreateStringReference") : nullptr;
+    static constexpr WCHAR kClass[] = L"Windows.Devices.Radios.Radio";
+    HSTRING_HEADER header;
+    HSTRING name = nullptr;
+    ComPtr<IRadioStatics> statics;
+    if (!getFactory || !makeString || FAILED(makeString(kClass, (UINT32)wcslen(kClass), &header, &name)) ||
+        FAILED(getFactory(name, kIidRadioStatics, (void**)statics.GetAddressOf())))
+        return nullptr;
+    return statics;
+}
+// The Bluetooth and Wi-Fi radios (kind 3 and 1)
+std::vector<ComPtr<IRadio>> Radios() {
+    std::vector<ComPtr<IRadio>> out;
+    auto statics = Statics();
+    if (!statics) { Wh_Log(L"Radios API unavailable"); return out; }
+    ComPtr<IInspectable> access;
+    int accessResult = 0;
+    if (SUCCEEDED(statics->RequestAccessAsync(&access))) Await(access.Get(), &accessResult);
+    ComPtr<IInspectable> op, list;
+    if (FAILED(statics->GetRadiosAsync(&op)) || !Await(op.Get(), list.GetAddressOf()) || !list) return out;
+    // The result is the IVectorView<Radio> itself (its interface ID is a parameterized one: the pointer is used as it is)
+    auto* view = static_cast<IVectorViewMin*>(list.Get());
+    UINT32 n = 0;
+    view->get_Size(&n);
+    for (UINT32 i = 0; i < n && i < 16; i++) {
+        ComPtr<IInspectable> item;
+        ComPtr<IRadio> radio;
+        if (SUCCEEDED(view->GetAt(i, &item)) && item && SUCCEEDED(item->QueryInterface(kIidRadio, (void**)radio.GetAddressOf())))
+            out.push_back(radio);
+    }
+    return out;
+}
+int KindOf(IRadio* r) { int k = 0; r->get_Kind(&k); return k; }
+}  // namespace quickradio
+
+// Reads the Bluetooth and Wi-Fi state (worker thread), then tells the launcher
+void QuickReadRadios() {
+    int bt = -1, wifi = -1;
+    for (auto& r : quickradio::Radios()) {
+        int state = 0;
+        if (FAILED(r->get_State(&state))) continue;
+        int on = state == 1 ? 1 : state == 2 || state == 3 ? 0 : -1;
+        int kind = quickradio::KindOf(r.Get());
+        if (kind == 3 && bt < 1) bt = on;
+        if (kind == 1 && wifi < 1) wifi = on;
+    }
+    g_quickBt = bt; g_quickWifi = wifi;
+    if (HWND w = g_wnd) PostMessageW(w, WM_APP_QUICK, 0, 0);
+}
+void QuickSetRadio(int kind, bool on) {
+    for (auto& r : quickradio::Radios()) {
+        if (quickradio::KindOf(r.Get()) != kind) continue;
+        ComPtr<IInspectable> op;
+        int result = 0;
+        if (SUCCEEDED(r->SetStateAsync(on ? 1 : 2, &op))) quickradio::Await(op.Get(), &result);
+        if (result != 1) Wh_Log(L"Radio %d: could not be turned %s (%d)", kind, on ? L"on" : L"off", result);   // 1 = allowed
+    }
+    QuickReadRadios();   // (the state Windows really has now: a change it refused doesn't show as done)
+}
+
+// ----- Brightness: the built-in screen through WMI, other monitors through DDC/CI -----
+namespace quickbright {
+constexpr CLSID kClsidLocator = {0x4590F811, 0x1D3A, 0x11D0, {0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24}};
+constexpr IID kIidLocator = {0xDC12A687, 0x737F, 0x11CF, {0x88, 0x4D, 0x00, 0xAA, 0x00, 0x4B, 0xD2, 0x4C}};
+ComPtr<IWbemServices> Connect() {
+    ComPtr<IWbemLocator> locator;
+    ComPtr<IWbemServices> svc;
+    BSTR ns = SysAllocString(L"ROOT\\WMI");
+    bool ok = SUCCEEDED(CoCreateInstance(kClsidLocator, nullptr, CLSCTX_INPROC_SERVER, kIidLocator, (void**)locator.GetAddressOf())) &&
+              SUCCEEDED(locator->ConnectServer(ns, nullptr, nullptr, nullptr, 0, nullptr, nullptr, &svc));
+    SysFreeString(ns);
+    if (!ok) return nullptr;
+    CoSetProxyBlanket(svc.Get(), RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
+    return svc;
+}
+// Every instance of a WMI class, with a callback
+template <typename F> void ForEach(IWbemServices* svc, PCWSTR query, F f) {
+    BSTR lang = SysAllocString(L"WQL"), q = SysAllocString(query);
+    ComPtr<IEnumWbemClassObject> en;
+    if (SUCCEEDED(svc->ExecQuery(lang, q, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr, &en)) && en) {
+        for (int i = 0; i < 8 && !g_quickStop; i++) {
+            ComPtr<IWbemClassObject> obj;
+            ULONG got = 0;
+            if (en->Next(2000, 1, &obj, &got) != WBEM_S_NO_ERROR || !got) break;
+            f(obj.Get());
+        }
+    }
+    SysFreeString(lang); SysFreeString(q);
+}
+int WmiGet() {
+    auto svc = Connect();
+    int level = -1;
+    if (svc) ForEach(svc.Get(), L"SELECT CurrentBrightness FROM WmiMonitorBrightness", [&](IWbemClassObject* o) {
+        VARIANT v; VariantInit(&v);
+        if (level < 0 && SUCCEEDED(o->Get(L"CurrentBrightness", 0, &v, nullptr, nullptr)) && (v.vt == VT_UI1 || v.vt == VT_I4))
+            level = v.vt == VT_UI1 ? v.bVal : v.lVal;
+        VariantClear(&v);
+    });
+    return level;
+}
+bool WmiSet(int level) {
+    auto svc = Connect();
+    if (!svc) return false;
+    bool done = false;
+    BSTR cls = SysAllocString(L"WmiMonitorBrightnessMethods"), method = SysAllocString(L"WmiSetBrightness");
+    ComPtr<IWbemClassObject> def, params, in;
+    if (SUCCEEDED(svc->GetObject(cls, 0, nullptr, &def, nullptr)) && SUCCEEDED(def->GetMethod(method, 0, &params, nullptr)) && params &&
+        SUCCEEDED(params->SpawnInstance(0, &in))) {
+        VARIANT t; VariantInit(&t); t.vt = VT_I4; t.lVal = 0;
+        VARIANT b; VariantInit(&b); b.vt = VT_UI1; b.bVal = (BYTE)std::clamp(level, 0, 100);
+        in->Put(L"Timeout", 0, &t, CIM_UINT32);
+        in->Put(L"Brightness", 0, &b, CIM_UINT8);
+        ForEach(svc.Get(), L"SELECT * FROM WmiMonitorBrightnessMethods", [&](IWbemClassObject* o) {
+            VARIANT path; VariantInit(&path);
+            if (SUCCEEDED(o->Get(L"__PATH", 0, &path, nullptr, nullptr)) && path.vt == VT_BSTR &&
+                SUCCEEDED(svc->ExecMethod(path.bstrVal, method, 0, nullptr, in.Get(), nullptr, nullptr)))
+                done = true;
+            VariantClear(&path);
+        });
+    }
+    SysFreeString(cls); SysFreeString(method);
+    return done;
+}
+// DDC/CI (dxva2.dll, loaded when needed): external monitors that allow it
+struct Physical { HANDLE handle; WCHAR desc[128]; };
+using Count_t = BOOL(WINAPI*)(HMONITOR, DWORD*);
+using Get_t = BOOL(WINAPI*)(HMONITOR, DWORD, Physical*);
+using Destroy_t = BOOL(WINAPI*)(DWORD, Physical*);
+using GetB_t = BOOL(WINAPI*)(HANDLE, DWORD*, DWORD*, DWORD*);
+using SetB_t = BOOL(WINAPI*)(HANDLE, DWORD);
+// set < 0: only reads; returns the first level read (0-100) or -1
+int Ddc(int set, int delta) {
+    HMODULE dxva = LoadLibraryExW(L"dxva2.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!dxva) return -1;
+    auto count = (Count_t)GetProcAddress(dxva, "GetNumberOfPhysicalMonitorsFromHMONITOR");
+    auto get = (Get_t)GetProcAddress(dxva, "GetPhysicalMonitorsFromHMONITOR");
+    auto destroy = (Destroy_t)GetProcAddress(dxva, "DestroyPhysicalMonitors");
+    auto getB = (GetB_t)GetProcAddress(dxva, "GetMonitorBrightness");
+    auto setB = (SetB_t)GetProcAddress(dxva, "SetMonitorBrightness");
+    int first = -1;
+    if (count && get && destroy && getB && setB) {
+        std::vector<HMONITOR> monitors;
+        EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
+            ((std::vector<HMONITOR>*)p)->push_back(m); return TRUE; }, (LPARAM)&monitors);
+        for (HMONITOR m : monitors) {
+            if (g_quickStop) break;
+            DWORD n = 0;
+            if (!count(m, &n) || n == 0 || n > 8) continue;
+            std::vector<Physical> ph(n);
+            if (!get(m, n, ph.data())) continue;
+            for (auto& p : ph) {
+                DWORD lo = 0, cur = 0, hi = 0;
+                if (!getB(p.handle, &lo, &cur, &hi) || hi <= lo) continue;
+                int pct = (int)std::lround((cur - lo) * 100.0 / (hi - lo));
+                if (first < 0) first = pct;
+                if (set >= 0 || delta != 0) {
+                    int want = std::clamp(set >= 0 ? set : pct + delta, 0, 100);
+                    setB(p.handle, lo + (DWORD)std::lround((hi - lo) * want / 100.0));
+                }
+            }
+            destroy(n, ph.data());
+        }
+    }
+    FreeLibrary(dxva);
+    return first;
+}
+// A level (set >= 0) or a step (delta) on every screen that allows it
+void Apply(int set, int delta) {
+    int wmi = WmiGet();
+    if (wmi >= 0) WmiSet(set >= 0 ? set : wmi + delta);
+    Ddc(set, delta);
+}
+}  // namespace quickbright
+
+// ----- Worker threads -----
+struct QuickJob { std::wstring id, arg; };
+DWORD WINAPI QuickThread(void* param) {
+    std::unique_ptr<QuickJob> job((QuickJob*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (job->id == L"#read") QuickReadRadios();
+    else if (job->id == L"bluetooth") QuickSetRadio(3, job->arg == L"1");
+    else if (job->id == L"wifi") QuickSetRadio(1, job->arg == L"1");
+    else if (job->id == L"brightness") {
+        if (!job->arg.empty() && job->arg[0] == L'=') quickbright::Apply(_wtoi(job->arg.c_str() + 1), 0);
+        else quickbright::Apply(-1, job->arg == L"+" ? 10 : -10);
+    } else if (job->id == L"dark" || job->id == L"transparency") {
+        // Apps and windows pick the new theme up from this broadcast (a few may wait for a hung window: on this thread)
+        DWORD_PTR r;
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 1000, &r);
+    } else if (job->id == L"tile") TileWindows(nullptr, MDITILE_VERTICAL | MDITILE_SKIPDISABLED, nullptr, 0, nullptr);
+    else if (job->id == L"cascade") CascadeWindows(nullptr, MDITILE_SKIPDISABLED, nullptr, 0, nullptr);
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
+void QuickRunAsync(const std::wstring& id, const std::wstring& arg) {
+    AcquireSRWLockExclusive(&g_quickThreadsLock);
+    // Forget the ones that already finished
+    g_quickThreads.erase(std::remove_if(g_quickThreads.begin(), g_quickThreads.end(), [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h); return true; }), g_quickThreads.end());
+    if (g_quickThreads.size() < 8 && !g_quickStop) {
+        auto* job = new QuickJob{id, arg};
+        if (HANDLE t = CreateThread(nullptr, 0, QuickThread, job, 0, nullptr)) g_quickThreads.push_back(t);
+        else delete job;
+    }
+    ReleaseSRWLockExclusive(&g_quickThreadsLock);
+}
+// Waits for a thread while this thread's windows keep answering (a worker may be sending a message to one of them)
+void WaitPumping(HANDLE h) {
+    while (MsgWaitForMultipleObjects(1, &h, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) continue;   // (already quitting)
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+}
+// At unload: the workers run code from this module; told to stop, then waited for until they end
+void QuickWaitThreads() {
+    g_quickStop = true;
+    AcquireSRWLockExclusive(&g_quickThreadsLock);
+    std::vector<HANDLE> threads;
+    threads.swap(g_quickThreads);
+    ReleaseSRWLockExclusive(&g_quickThreadsLock);
+    for (HANDLE h : threads) { WaitPumping(h); CloseHandle(h); }
+}
+void QuickRefresh() { QuickRunAsync(L"#read", L""); }   // when the launcher opens: the radios' state
+
+// Does the action (Enter or a click on its row)
+void RunQuickAction(const std::wstring& target, bool onlyDo = false) {
+    // quick:<id>:<arg>   (onlyDo: just the action, the launcher stays as it is)
+    Wh_Log(L"Quick action: %ls", target.c_str());
+    size_t a = target.find(L':'), b = target.find(L':', a + 1);
+    if (a == std::wstring::npos || b == std::wstring::npos) return;
+    std::wstring id = target.substr(a + 1, b - a - 1), arg = target.substr(b + 1);
+    bool on = arg == L"1";
+    if (id == L"mute" || id == L"mic") {
+        if (auto v = quickaudio::Endpoint(id == L"mic")) v->SetMute(id == L"mic" ? !on : on, nullptr);
+    } else if (id == L"volume") {
+        if (auto v = quickaudio::Endpoint(false)) {
+            float level = 0;
+            v->GetMasterVolumeLevelScalar(&level);
+            float want = !arg.empty() && arg[0] == L'=' ? _wtoi(arg.c_str() + 1) / 100.0f : level + (arg == L"+" ? 0.1f : -0.1f);
+            want = std::clamp(want, 0.0f, 1.0f);
+            v->SetMasterVolumeLevelScalar(want, nullptr);
+            if (want > 0) v->SetMute(FALSE, nullptr);
+        }
+    } else if (id == L"dark") {
+        SetRegDword(HKEY_CURRENT_USER, kPersonalizeKey, L"AppsUseLightTheme", on ? 0 : 1);
+        SetRegDword(HKEY_CURRENT_USER, kPersonalizeKey, L"SystemUsesLightTheme", on ? 0 : 1);
+        QuickRunAsync(id, arg);
+    } else if (id == L"transparency") {
+        SetRegDword(HKEY_CURRENT_USER, kPersonalizeKey, L"EnableTransparency", on ? 1 : 0);
+        QuickRunAsync(id, arg);
+    } else if (id == L"gamemode") {
+        SetRegDword(HKEY_CURRENT_USER, kGameBarKey, L"AutoGameModeEnabled", on ? 1 : 0);
+    } else if (id == L"bluetooth" || id == L"wifi" || id == L"brightness") {
+        QuickRunAsync(id, arg);
+    } else if (id == L"minimize") {
+        if (!onlyDo) HideNow();
+        if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) PostMessageW(tray, WM_COMMAND, 419, 0);   // the taskbar's "minimize all"
+        return;
+    } else if (id == L"tile" || id == L"cascade") {
+        if (!onlyDo) HideNow();   // (the launcher must not be one of the windows arranged)
+        QuickRunAsync(id, arg);
+        return;
+    }
+    if (onlyDo) return;   // (the status pill closes the launcher itself)
+    // Volume and brightness steps keep the launcher open (press Enter again for another step); the rest closes it
+    if ((id == L"volume" || id == L"brightness") && (arg == L"+" || arg == L"-")) return;
+    Close();
+}
+
+// ----- What an action says while it runs, and when it is done -----
+// "Ativar o Bluetooth" -> "Ativando o Bluetooth…" (the phrase of the action, with its verb as a gerund)
+std::wstring QuickGerund(std::wstring phrase) {
+    static const std::pair<PCWSTR, PCWSTR> verbs[] = {
+        {L"Ativar", L"Ativando"}, {L"Desativar", L"Desativando"}, {L"Silenciar", L"Silenciando"}, {L"Aumentar", L"Aumentando"},
+        {L"Diminuir", L"Diminuindo"}, {L"Minimizar", L"Minimizando"}, {L"Organizar", L"Organizando"},
+        {L"Turn", L"Turning"}, {L"Mute", L"Muting"}, {L"Unmute", L"Unmuting"}, {L"Minimize", L"Minimizing"}, {L"Arrange", L"Arranging"},
+        {L"Cascade", L"Cascading"}};
+    for (auto [verb, ing] : verbs) {
+        size_t n = wcslen(verb);
+        if (phrase.compare(0, n, verb) == 0 && (phrase.size() == n || phrase[n] == L' ')) { phrase = std::wstring(ing) + phrase.substr(n); break; }
+    }
+    return phrase + L"\u2026";
+}
+void QuickStatusTexts(const std::wstring& target, std::wstring& working, std::wstring& done) {
+    size_t a = target.find(L':'), b = target.find(L':', a + 1);
+    std::wstring id = target.substr(a + 1, b - a - 1), arg = target.substr(b + 1);
+    bool on = arg == L"1" || arg == L"+" || arg.empty();
+    for (const auto& q : kQuickActions) {
+        if (id != q.id) continue;
+        PCWSTR phrase = on || !q.offEn ? CfgT(q.onEn, q.onPt) : CfgT(q.offEn, q.offPt);
+        working = QuickGerund(phrase);
+        break;
+    }
+    struct Done { PCWSTR id, onEn, onPt, offEn, offPt; };
+    static const Done kDone[] = {
+        {L"dark", L"Dark mode on", L"Modo escuro ativado", L"Light mode on", L"Modo claro ativado"},
+        {L"bluetooth", L"Bluetooth on", L"Bluetooth ativado", L"Bluetooth off", L"Bluetooth desativado"},
+        {L"wifi", L"Wi-Fi on", L"Wi-Fi ativado", L"Wi-Fi off", L"Wi-Fi desativado"},
+        {L"mute", L"Sound muted", L"Som silenciado", L"Sound on", L"Som ativado"},
+        {L"mic", L"Microphone on", L"Microfone ativado", L"Microphone muted", L"Microfone silenciado"},
+        {L"volume", L"Volume up", L"Volume aumentado", L"Volume down", L"Volume diminuído"},
+        {L"brightness", L"Brightness up", L"Brilho aumentado", L"Brightness down", L"Brilho diminuído"},
+        {L"gamemode", L"Game Mode on", L"Modo de Jogo ativado", L"Game Mode off", L"Modo de Jogo desativado"},
+        {L"transparency", L"Transparency effects on", L"Efeitos de transparência ativados", L"Transparency effects off", L"Efeitos de transparência desativados"},
+        {L"minimize", L"Windows minimized", L"Janelas minimizadas", nullptr, nullptr},
+        {L"tile", L"Windows side by side", L"Janelas lado a lado", nullptr, nullptr},
+        {L"cascade", L"Windows in cascade", L"Janelas em cascata", nullptr, nullptr}};
+    for (const Done& d : kDone) {
+        if (id != d.id) continue;
+        done = on || !d.offEn ? CfgT(d.onEn, d.onPt) : CfgT(d.offEn, d.offPt);
+        if (!arg.empty() && arg[0] == L'=') {   // a level said with its number
+            wchar_t text[96];
+            swprintf(text, 96, id == L"volume" ? CfgT(L"Volume at %d%%", L"Volume em %d%%") : CfgT(L"Brightness at %d%%", L"Brilho em %d%%"), _wtoi(arg.c_str() + 1));
+            done = text;
+            working = id == L"volume" ? CfgT(L"Setting the volume\u2026", L"Ajustando o volume\u2026") : CfgT(L"Setting the brightness\u2026", L"Ajustando o brilho\u2026");
+        }
+        break;
+    }
+}
+void RunQuickStatusTarget(const std::wstring& target, bool atEnd);
+bool StartQuickStatus(const std::wstring& target);
+
+// ----- Matching what was typed -----
+// Words that only say what to do, and little words, are not used to find the action
+bool QuickWordIn(const std::wstring& w, std::initializer_list<PCWSTR> list) {
+    for (PCWSTR x : list) if (w == x) return true;
+    return false;
+}
+// The actions for the typed text. all: every action (the Actions tab with nothing typed).
+// Returns whether the text starts like a command (a verb such as "ligar", "turn off", "aumentar")
+// A spoken command said in full ("ativar modo claro", "desligar o bluetooth", "aumentar volume"): the action
+// it names, in the direction it names (the search rows only offer the opposite of the current state).
+// Compared without case, accents, articles, and with "ligar"/"desligar" as "ativar"/"desativar"
+std::wstring SpokenKey(std::wstring t) {
+    std::wstring out = L" ";
+    for (wchar_t c : t) {
+        c = (wchar_t)towlower(c);
+        static const std::wstring from = L"áàâãäéèêëíìîïóòôõöúùûüç", to = L"aaaaaeeeeiiiiooooouuuuc";
+        size_t k = from.find(c);
+        if (k != std::wstring::npos) c = to[k];
+        if (iswalnum(c)) out += c;
+        else if (out.back() != L' ') out += L' ';
+    }
+    if (out.back() != L' ') out += L' ';
+    for (PCWSTR art : {L" o ", L" a ", L" os ", L" as ", L" the "}) {
+        size_t at;
+        while ((at = out.find(art)) != std::wstring::npos) out.replace(at, wcslen(art), L" ");
+    }
+    if (out.compare(0, 7, L" ligar ") == 0) out.replace(0, 7, L" ativar ");
+    else if (out.compare(0, 10, L" desligar ") == 0) out.replace(0, 10, L" desativar ");
+    return out;
+}
+std::wstring SpokenQuickTarget(const std::wstring& said) {
+    std::wstring key = SpokenKey(said);
+    for (const auto& q : kQuickActions) {
+        PCWSTR on[] = {q.onPt, q.onEn}, off[] = {q.offPt, q.offEn};
+        for (PCWSTR t : on)
+            if (t && SpokenKey(t) == key) return std::wstring(L"quick:") + q.id + L":" + (q.type == 0 ? L"1" : q.type == 1 ? L"+" : L"");
+        for (PCWSTR t : off)
+            if (t && SpokenKey(t) == key) return std::wstring(L"quick:") + q.id + L":" + (q.type == 0 ? L"0" : L"-");
+    }
+    return {};
+}
+
+bool WeatherIntent(const std::wstring& typed, std::wstring& city, int* day = nullptr);
+int WeekdayToday();
+std::wstring WeekdayName(int d, bool shortName);
+int WeatherKind(int code);
+int WeatherDayOf(std::wstring& text);
+void StartWeather(const std::wstring& city, int day = -99);
+bool QuickActionItems(const std::wstring& typed, AppList& out, bool all) {
+    if (!all) {   // "fechar <app>": one row that closes it
+        if (std::wstring name = CloseIntentName(typed); !name.empty()) {
+            int item = BestAppItem(name, 2);
+            if (const App* a = item >= 0 ? ResolveApp(item) : nullptr) {
+                auto app = std::make_shared<App>();
+                app->kind = 4; app->target = L"close:" + std::to_wstring(item);
+                app->name = std::wstring(CfgT(L"Close ", L"Fechar ")) + a->name;
+                out.push_back(std::move(app));
+                return true;
+            }
+        }
+    }
+    if (!all && g_settings.weather && g_settings.siri) {   // "previsão do tempo (em …)": one row that shows the weather
+        std::wstring city;
+        int day = -1;
+        if (WeatherIntent(typed, city, &day)) {
+            auto app = std::make_shared<App>();
+            app->kind = 4; app->target = L"weather:" + city + L"\t" + std::to_wstring(day);
+            app->name = city.empty() ? CfgT(L"Weather here", L"Previsão do tempo aqui") : std::wstring(CfgT(L"Weather in ", L"Previsão do tempo em ")) + city;
+            if (day == 1) app->name += CfgT(L", tomorrow", L", amanhã");
+            else if (day == 7) app->name += CfgT(L", this week", L", da semana");
+            else if (day >= 2) app->name += std::wstring(L", ") + WeekdayName((WeekdayToday() + day) % 7, false);
+            out.push_back(std::move(app));
+            return true;
+        }
+    }
+    std::wstring q = SearchKey(typed, true);
+    std::vector<std::wstring> tokens;
+    for (size_t i = 0; i < q.size();) {
+        while (i < q.size() && !iswalnum(q[i]) && q[i] != L'-') i++;
+        size_t j = i;
+        while (j < q.size() && (iswalnum(q[j]) || q[j] == L'-')) j++;
+        if (j > i) tokens.push_back(q.substr(i, j - i));
+        i = j;
+    }
+    int verb = 0;   // 1 on, -1 off, 2 up, -2 down
+    int number = -1;
+    std::vector<std::wstring> content;
+    for (size_t k = 0; k < tokens.size(); k++) {
+        const std::wstring& w = tokens[k];
+        bool last = k + 1 == tokens.size();
+        if (QuickWordIn(w, {L"ligar", L"liga", L"ativar", L"ativa", L"habilitar", L"acender", L"on", L"enable", L"activate", L"turn", L"switch", L"abrir"})) {
+            if (verb == 0 && w != L"turn" && w != L"switch") verb = 1;
+            continue;
+        }
+        if (QuickWordIn(w, {L"desligar", L"desliga", L"desativar", L"desativa", L"desabilitar", L"apagar", L"off", L"disable", L"deactivate"})) { verb = -1; continue; }
+        if (QuickWordIn(w, {L"aumentar", L"aumenta", L"subir", L"sobe", L"mais", L"increase", L"raise", L"up", L"louder", L"brighter"})) { verb = 2; continue; }
+        if (QuickWordIn(w, {L"diminuir", L"diminui", L"baixar", L"abaixar", L"abaixa", L"menos", L"decrease", L"lower", L"down", L"quieter", L"dimmer"})) { verb = -2; continue; }
+        if (!w.empty() && iswdigit(w[0])) { number = std::clamp(_wtoi(w.c_str()), 0, 100); continue; }
+        if (QuickWordIn(w, {L"o", L"a", L"os", L"as", L"de", L"do", L"da", L"para", L"em", L"no", L"na", L"meu", L"minha", L"the", L"to", L"my", L"of", L"set", L"definir", L"colocar", L"modo", L"mode"})) {
+            if (w == L"modo" || w == L"mode") content.push_back(w);   // "modo" counts (modo escuro, modo de jogo), but not alone
+            continue;
+        }
+        (void)last;
+        content.push_back(w);
+    }
+    size_t letters = 0;
+    for (auto& w : content) letters += w.size();
+    if (!all && verb == 0 && (letters < 3 || (content.size() == 1 && (content[0] == L"modo" || content[0] == L"mode"))))
+        return false;   // a letter or two is someone typing an app's name, not a command
+    for (const QuickAction& qa : kQuickActions) {
+        if (!all) {
+            // Every word typed must start a word of the action (its keywords or its phrases)
+            std::wstring hay = SearchKey(std::wstring(qa.words) + L" " + qa.onEn + L" " + qa.onPt +
+                                         (qa.offEn ? std::wstring(L" ") + qa.offEn + L" " + qa.offPt : std::wstring()), true);
+            bool match = true;
+            for (const std::wstring& w : content) {
+                bool found = false;
+                for (size_t at = hay.find(w); at != std::wstring::npos && !found; at = hay.find(w, at + 1))
+                    found = at == 0 || !iswalnum(hay[at - 1]);
+                if (!found) { match = false; break; }
+            }
+            if (!match) continue;
+            if (content.empty()) {   // only a verb ("ligar"): the on/off actions it fits
+                if (qa.type != 0 && !(qa.type == 1 && (verb == 2 || verb == -2))) continue;
+            }
+        }
+        auto add = [&](PCWSTR en, PCWSTR pt, const std::wstring& arg) {
+            auto item = std::make_shared<App>();
+            item->kind = 4;
+            item->name = CfgT(en, pt);
+            item->target = std::wstring(L"quick:") + qa.id + L":" + arg;
+            out.push_back(std::move(item));
+        };
+        if (qa.type == 2) { if (verb != -1) add(qa.onEn, qa.onPt, L""); continue; }
+        if (qa.type == 1) {
+            if (number >= 0 && !all) {
+                wchar_t en[64], pt[64];
+                swprintf(en, 64, qa.id == std::wstring(L"volume") ? L"Set the volume to %d%%" : L"Set the brightness to %d%%", number);
+                swprintf(pt, 64, qa.id == std::wstring(L"volume") ? L"Definir o volume em %d%%" : L"Definir o brilho em %d%%", number);
+                add(en, pt, L"=" + std::to_wstring(number));
+                continue;
+            }
+            if (verb != -2 && verb != -1) add(qa.onEn, qa.onPt, L"+");
+            if (verb != 2 && verb != 1) add(qa.offEn, qa.offPt, L"-");
+            continue;
+        }
+        // On/off: what was asked, else what changes the current state (both when it isn't known)
+        int state = verb == 1 || verb == -1 ? -1 : QuickState(qa.id);
+        bool wantOn = verb == 1 || (verb == 0 && state == 0), wantOff = verb == -1 || (verb == 0 && state == 1);
+        if (verb == 0 && state < 0) wantOn = wantOff = true;
+        if (verb == 2) wantOn = true;
+        if (verb == -2) wantOff = true;
+        if (wantOn) add(qa.onEn, qa.onPt, L"1");
+        if (wantOff) add(qa.offEn, qa.offPt, L"0");
+    }
+    return verb != 0;
+}
+bool IsQuickTarget(const std::wstring& t) { return t.rfind(L"quick:", 0) == 0; }
+PCWSTR QuickGlyph(const std::wstring& target) {
+    size_t a = target.find(L':'), b = target.find(L':', a + 1);
+    if (const QuickAction* qa = FindQuick(target.substr(a + 1, b - a - 1))) {
+        // A muted / turned off state has its own symbol
+        std::wstring arg = target.substr(b + 1);
+        if (!wcscmp(qa->id, L"mute") && arg == L"0") return L"";
+        if (!wcscmp(qa->id, L"mic") && arg == L"0") return L"";
+        if (!wcscmp(qa->id, L"volume") && arg == L"-") return L"";
+        if (!wcscmp(qa->id, L"dark") && arg == L"0") return L"";
+        return qa->glyph;
+    }
+    return L"";
+}
+
 
 // Windows Settings pages (ms-settings: links), found by name or by what people type to look for them
 struct SettingsPage { PCWSTR uri, en, pt, words, glyph; };
@@ -6417,8 +8117,652 @@ int MatchScore(const std::wstring& name, const std::wstring& q) {
 
 bool IsGroupTitle(const App* a) { return a && a->kind == 6; }
 
+// "abrir <app>" / "abre …" / "abra …" / "open …" / "launch …": the app's name (empty: not such a command)
+std::wstring OpenIntentName(const std::wstring& text) {
+    size_t start = text.find_first_not_of(L' ');
+    if (start == std::wstring::npos) return {};
+    for (PCWSTR verb : {L"abrir ", L"abre ", L"abra ", L"open ", L"launch ", L"iniciar ", L"inicia "}) {
+        size_t n = wcslen(verb);
+        if (text.size() > start + n && _wcsnicmp(text.c_str() + start, verb, n) == 0) {
+            std::wstring name = text.substr(start + n);
+            while (!name.empty() && (name.front() == L' ')) name.erase(0, 1);
+            while (!name.empty() && (name.back() == L' ' || name.back() == L'.')) name.pop_back();
+            for (PCWSTR art : {L"o ", L"a ", L"the "}) {   // "abrir o Spotify"
+                size_t k = wcslen(art);
+                if (name.size() > k && _wcsnicmp(name.c_str(), art, k) == 0) { name.erase(0, k); break; }
+            }
+            return name;
+        }
+    }
+    return {};
+}
+// "fechar <app>" / "fecha …" / "feche …" / "encerrar …" / "close …" / "quit …": the app's name (empty: not such a command)
+std::wstring CloseIntentName(const std::wstring& text) {
+    size_t start = text.find_first_not_of(L' ');
+    if (start == std::wstring::npos) return {};
+    for (PCWSTR verb : {L"fechar ", L"fecha ", L"feche ", L"encerrar ", L"encerra ", L"encerre ", L"close ", L"quit ", L"exit "}) {
+        size_t n = wcslen(verb);
+        if (text.size() > start + n && _wcsnicmp(text.c_str() + start, verb, n) == 0) {
+            std::wstring name = text.substr(start + n);
+            while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+            while (!name.empty() && (name.back() == L' ' || name.back() == L'.')) name.pop_back();
+            for (PCWSTR art : {L"o ", L"a ", L"os ", L"as ", L"the "}) {   // "fechar o Spotify"
+                size_t k = wcslen(art);
+                if (name.size() > k && _wcsnicmp(name.c_str(), art, k) == 0) { name.erase(0, k); break; }
+            }
+            return name;
+        }
+    }
+    return {};
+}
+// "desligar (o computador)", "reiniciar", "hibernar", "suspender", "bloquear (a tela)", "sair da conta", "shut down"…:
+// the power action asked for (empty: none). Only the verb, or the verb with the computer as its object, so
+// "desligar o Bluetooth" stays an action of its own
+std::wstring PowerIntent(const std::wstring& said) {
+    std::wstring k = L" ";   // " lowercase without accents ", the words as said (articles kept)
+    for (wchar_t c : said) {
+        c = (wchar_t)towlower(c);
+        static const std::wstring from = L"áàâãäéèêëíìîïóòôõöúùûüç", to = L"aaaaaeeeeiiiiooooouuuuc";
+        if (size_t f = from.find(c); f != std::wstring::npos) c = to[f];
+        if (iswalnum(c)) k += c;
+        else if (k.back() != L' ') k += L' ';
+    }
+    if (k.back() != L' ') k += L' ';
+    static const struct { PCWSTR verb; PCWSTR id; } kVerbs[] = {
+        {L" desligar ", L"shutdown"}, {L" desliga ", L"shutdown"}, {L" desligue ", L"shutdown"}, {L" shut down ", L"shutdown"}, {L" shutdown ", L"shutdown"},
+        {L" turn off ", L"shutdown"}, {L" power off ", L"shutdown"},
+        {L" reiniciar ", L"restart"}, {L" reinicia ", L"restart"}, {L" reinicie ", L"restart"}, {L" restart ", L"restart"}, {L" reboot ", L"restart"},
+        {L" hibernar ", L"hibernate"}, {L" hiberna ", L"hibernate"}, {L" hiberne ", L"hibernate"}, {L" hibernate ", L"hibernate"},
+        {L" suspender ", L"sleep"}, {L" suspende ", L"sleep"}, {L" suspenda ", L"sleep"}, {L" sleep ", L"sleep"}, {L" modo de suspensao ", L"sleep"},
+        {L" bloquear ", L"lock"}, {L" bloqueia ", L"lock"}, {L" bloqueie ", L"lock"}, {L" lock ", L"lock"},
+        {L" sair da conta ", L"signout"}, {L" encerrar sessao ", L"signout"}, {L" encerrar a sessao ", L"signout"}, {L" fazer logoff ", L"signout"},
+        {L" sign out ", L"signout"}, {L" log out ", L"signout"}};
+    static const PCWSTR kObjects[] = {L"", L"o computador ", L"o pc ", L"o notebook ", L"o laptop ", L"o windows ", L"o sistema ", L"a maquina ",
+                                      L"a tela ", L"tudo ", L"computador ", L"pc ", L"the computer ", L"the pc ", L"the screen ", L"computer "};
+    static const PCWSTR kLead[] = {L" ", L" pode ", L" por favor ", L" siri ", L" quero ", L" vou "};
+    for (const auto& v : kVerbs)
+        for (PCWSTR lead : kLead)
+            for (PCWSTR obj : kObjects) {
+                std::wstring phrase = std::wstring(lead) + (v.verb + 1) + obj;   // (whole: nothing else said)
+                if (k == phrase || k == phrase + L"agora " || k == phrase + L"por favor " || k == phrase + L"now ") return v.id;
+            }
+    return {};
+}
+bool PowerTurnsOff(const std::wstring& id) { return id == L"shutdown" || id == L"restart" || id == L"hibernate" || id == L"signout"; }
+// "buscar por <x>" / "pesquisar (por) …" / "procurar …" / "encontrar …" / "search for …" / "find …": what to look for
+// (empty: not such a command). A search, never opened by itself: files, shortcuts, settings, everything
+// Said aloud, a file extension comes as words: "ponto doc", "dot pdf", "ponto doc x", "ponto p d f". They become what
+// would be typed: "relatório ponto pdf" -> "relatório.pdf", "arquivos ponto doc" / "ponto doc" -> ".doc". Only known file
+// extensions (so "ponto de ônibus" stays as it is)
+std::wstring SpokenSymbols(const std::wstring& text) {
+    static const std::set<std::wstring> kExt = {
+        L"doc", L"docx", L"docm", L"odt", L"rtf", L"txt", L"md", L"pdf", L"xls", L"xlsx", L"xlsm", L"ods", L"csv", L"ppt", L"pptx", L"odp",
+        L"jpg", L"jpeg", L"png", L"gif", L"bmp", L"webp", L"heic", L"svg", L"ico", L"tif", L"tiff", L"psd", L"ai", L"mp3", L"wav", L"flac",
+        L"m4a", L"ogg", L"aac", L"mp4", L"mkv", L"avi", L"mov", L"wmv", L"webm", L"zip", L"rar", L"7z", L"tar", L"gz", L"iso", L"exe", L"msi",
+        L"lnk", L"bat", L"cmd", L"ps1", L"py", L"js", L"ts", L"json", L"xml", L"html", L"htm", L"css", L"cpp", L"c", L"h", L"cs", L"java",
+        L"apk", L"epub", L"mobi", L"dwg", L"ini", L"log", L"reg", L"dll", L"sql", L"db", L"pst", L"eml", L"vcf", L"ics", L"ttf", L"otf"};
+    std::vector<std::wstring> words;
+    for (size_t i = 0; i < text.size();) {
+        while (i < text.size() && text[i] == L' ') i++;
+        size_t j = i;
+        while (j < text.size() && text[j] != L' ') j++;
+        if (j > i) words.push_back(text.substr(i, j - i));
+        i = j;
+    }
+    auto bare = [](std::wstring w) {   // lowercase, without the punctuation dictation puts around words
+        std::wstring o;
+        for (wchar_t c : w) if (iswalnum(c)) o += (wchar_t)towlower(c);
+        return o;
+    };
+    std::vector<std::wstring> out;
+    bool changed = false;
+    for (size_t k = 0; k < words.size(); k++) {
+        std::wstring w = bare(words[k]);
+        if ((w == L"ponto" || w == L"dot") && k + 1 < words.size()) {
+            // The extension: one word, or spelled out ("doc x", "p d f"), as long as it still leads to a known one
+            std::wstring ext = bare(words[k + 1]);
+            size_t used = 1;
+            while (k + 1 + used < words.size()) {
+                std::wstring more = bare(words[k + 1 + used]);
+                if (more.size() != 1) break;
+                std::wstring longer = ext + more;
+                auto it = kExt.lower_bound(longer);
+                if (it == kExt.end() || it->rfind(longer, 0) != 0) break;
+                ext = longer; used++;
+            }
+            if (kExt.count(ext)) {
+                std::wstring dotted = L"." + ext;
+                std::wstring prev = out.empty() ? std::wstring() : bare(out.back());
+                // "arquivos ponto pdf": every .pdf; after "por"/"for" or nothing: on its own; after a name: joined to it
+                if (prev == L"arquivo" || prev == L"arquivos" || prev == L"file" || prev == L"files" || prev == L"documento" || prev == L"documentos") out.pop_back();
+                prev = out.empty() ? std::wstring() : bare(out.back());
+                bool alone = out.empty() || prev == L"por" || prev == L"for" || prev == L"buscar" || prev == L"pesquisar" || prev == L"procurar" ||
+                             prev == L"search" || prev == L"find" || prev == L"os" || prev == L"as" || prev == L"o" || prev == L"a" || prev == L"the";
+                if (alone) out.push_back(dotted);
+                else out.back() += dotted;
+                k += used;
+                changed = true;
+                continue;
+            }
+        }
+        out.push_back(words[k]);
+    }
+    if (!changed) return text;
+    std::wstring r;
+    for (const auto& w : out) { if (!r.empty()) r += L' '; r += w; }
+    Wh_Log(L"Voice: \"%ls\" read as \"%ls\"", text.c_str(), r.c_str());
+    return r;
+}
+std::wstring SearchIntentName(const std::wstring& text) {
+    size_t start = text.find_first_not_of(L' ');
+    if (start == std::wstring::npos) return {};
+    for (PCWSTR verb : {L"buscar ", L"busca ", L"busque ", L"pesquisar ", L"pesquisa ", L"pesquise ", L"procurar ", L"procura ", L"procure ",
+                        L"encontrar ", L"encontre ", L"localizar ", L"localize ", L"search for ", L"search ", L"look for ", L"find "}) {
+        size_t n = wcslen(verb);
+        if (text.size() > start + n && _wcsnicmp(text.c_str() + start, verb, n) == 0) {
+            std::wstring what = text.substr(start + n);
+            auto trim = [&]() {
+                while (!what.empty() && what.front() == L' ') what.erase(0, 1);
+                while (!what.empty() && (what.back() == L' ' || what.back() == L'.')) what.pop_back();
+            };
+            trim();
+            for (PCWSTR lead : {L"por ", L"pelo ", L"pela ", L"pelos ", L"pelas ", L"o ", L"a ", L"os ", L"as ", L"um ", L"uma "}) {
+                size_t k = wcslen(lead);
+                if (what.size() > k && _wcsnicmp(what.c_str(), lead, k) == 0) { what.erase(0, k); trim(); }
+            }
+            return what;
+        }
+    }
+    return {};
+}
+// ---------- Timers and reminders said by voice: what was asked ----------
+// "timer de 10 minutos", "me lembre em meia hora de tirar o bolo", "me lembre às 15h30 da reunião", "lembrete amanhã às 9
+// de pagar a conta", "cancelar o timer", "quanto falta no timer"
+struct ReminderAsk {
+    int kind = -1;          // 0 a timer, 1 a reminder, 2 cancel, 3 what is left
+    int which = -1;         // cancel / what is left: 0 timers, 1 reminders, -1 both
+    long long seconds = 0;  // in that long (0: at a time of day, or not said)
+    int hour = -1, minute = 0, days = 0;   // at that time of day (days: 1 tomorrow); hour -1 none said
+    std::wstring label;     // "tirar o bolo" (as said)
+    bool When() const { return seconds > 0 || hour >= 0 || days > 0; }
+};
+namespace remparse {
+wchar_t Fold(wchar_t c) {
+    c = (wchar_t)towlower(c);
+    static const std::wstring from = L"áàâãäéèêëíìîïóòôõöúùûüç",
+                              to = L"aaaaaeeeeiiiiooooouuuuc";
+    if (size_t f = from.find(c); f != std::wstring::npos) c = to[f];
+    return c;
+}
+struct Tok { std::wstring w; size_t a, b; };   // a word (lowercase, no accents) and where it is in what was said
+std::vector<Tok> Split(const std::wstring& t) {
+    std::vector<Tok> out;
+    size_t i = 0;
+    auto part = [&](size_t k) { wchar_t c = Fold(t[k]); return (c < 128 && iswalnum(c)) || c == L':'; };
+    while (i < t.size()) {
+        while (i < t.size() && !part(i)) i++;
+        size_t a = i;
+        std::wstring w;
+        while (i < t.size() && part(i)) w += Fold(t[i++]);
+        while (!w.empty() && w.back() == L':') w.pop_back();
+        if (!w.empty()) out.push_back({w, a, i});
+    }
+    return out;
+}
+bool In(const std::wstring& w, std::initializer_list<PCWSTR> list) {
+    for (PCWSTR x : list) if (w == x) return true;
+    return false;
+}
+bool Digits(const std::wstring& w) { return !w.empty() && w.size() <= 4 && std::all_of(w.begin(), w.end(), [](wchar_t c) { return c >= L'0' && c <= L'9'; }); }
+// A number in words or digits at k ("25", "vinte e cinco", "uma", "meia": 0.5); k moves past it. -1: none
+double Num(const std::vector<Tok>& v, size_t& k) {
+    if (k >= v.size()) return -1;
+    const std::wstring& w = v[k].w;
+    if (Digits(w)) { k++; return _wtoi(w.c_str()); }
+    static const struct { PCWSTR w; int n; } kUnits[] = {
+        {L"um", 1}, {L"uma", 1}, {L"one", 1}, {L"dois", 2}, {L"duas", 2}, {L"two", 2}, {L"tres", 3}, {L"three", 3}, {L"quatro", 4}, {L"four", 4},
+        {L"cinco", 5}, {L"five", 5}, {L"seis", 6}, {L"six", 6}, {L"sete", 7}, {L"seven", 7}, {L"oito", 8}, {L"eight", 8}, {L"nove", 9}, {L"nine", 9},
+        {L"dez", 10}, {L"ten", 10}, {L"onze", 11}, {L"eleven", 11}, {L"doze", 12}, {L"twelve", 12}, {L"treze", 13}, {L"quatorze", 14}, {L"catorze", 14},
+        {L"quinze", 15}, {L"fifteen", 15}, {L"dezesseis", 16}, {L"dezessete", 17}, {L"dezoito", 18}, {L"dezenove", 19}};
+    static const struct { PCWSTR w; int n; } kTens[] = {
+        {L"vinte", 20}, {L"twenty", 20}, {L"trinta", 30}, {L"thirty", 30}, {L"quarenta", 40}, {L"forty", 40}, {L"cinquenta", 50}, {L"fifty", 50},
+        {L"sessenta", 60}, {L"sixty", 60}, {L"noventa", 90}, {L"cem", 100}, {L"hundred", 100}};
+    for (const auto& t : kTens)
+        if (w == t.w) {
+            k++;
+            if (k + 1 < v.size() && In(v[k].w, {L"e", L"and"})) {   // "vinte e cinco"
+                for (const auto& u : kUnits) if (v[k + 1].w == u.w && u.n < 10) { k += 2; return t.n + u.n; }
+            }
+            if (k < v.size()) for (const auto& u : kUnits) if (v[k].w == u.w && u.n < 10) { k++; return t.n + u.n; }   // "twenty five"
+            return t.n;
+        }
+    for (const auto& u : kUnits) if (w == u.w) { k++; return u.n; }
+    if (In(w, {L"meia", L"meio", L"half"})) { k++; return 0.5; }
+    if (In(w, {L"a", L"an"}) && k + 1 < v.size()) { k++; return 1; }   // "a minute" (a unit must follow)
+    return -1;
+}
+int Unit(const std::wstring& w) {
+    if (In(w, {L"segundo", L"segundos", L"seg", L"segs", L"s", L"second", L"seconds", L"sec", L"secs"})) return 1;
+    if (In(w, {L"minuto", L"minutos", L"min", L"mins", L"m", L"minute", L"minutes"})) return 60;
+    if (In(w, {L"hora", L"horas", L"h", L"hr", L"hrs", L"hour", L"hours"})) return 3600;
+    return 0;
+}
+// "10min", "1h30", "2h" in one word: its seconds (0: not such a word)
+long long Compact(const std::wstring& w) {
+    size_t i = 0;
+    while (i < w.size() && iswdigit(w[i])) i++;
+    if (i == 0 || i == w.size() || i > 3) return 0;
+    long long n = _wtoi(w.substr(0, i).c_str());
+    std::wstring rest = w.substr(i);
+    if (int u = Unit(rest)) return n * u;
+    if (rest[0] == L'h') {   // "1h30"
+        std::wstring m = rest.substr(1);
+        if (m.size() > 3 && m.substr(m.size() - 3) == L"min") m.resize(m.size() - 3);
+        if (Digits(m) && _wtoi(m.c_str()) < 60) return n * 3600 + _wtoi(m.c_str()) * 60;
+    }
+    return 0;
+}
+// A length at k ("10 minutos", "meia hora", "uma hora e meia", "2 horas e 15 minutos", "1h30"); k moves past it. 0: none
+long long Duration(const std::vector<Tok>& v, size_t& k) {
+    size_t i = k;
+    double total = 0;
+    bool any = false;
+    while (i < v.size()) {
+        size_t j = i;
+        if (long long c = Compact(v[j].w)) { total += c; j++; }
+        else {
+            double n = Num(v, j);
+            if (n < 0 || j >= v.size()) break;
+            int u = Unit(v[j].w);
+            if (!u) break;
+            j++;
+            total += n * u;
+            if (j + 1 < v.size() && In(v[j].w, {L"e", L"and"}) && In(v[j + 1].w, {L"meia", L"meio"})) { total += u / 2.0; j += 2; }   // "uma hora e meia"
+            else if (j + 2 < v.size() && v[j].w == L"and" && v[j + 1].w == L"a" && v[j + 2].w == L"half") { total += u / 2.0; j += 3; }
+        }
+        any = true;
+        i = j;
+        if (i + 1 < v.size() && In(v[i].w, {L"e", L"and"})) {   // "2 horas e 15 minutos"
+            size_t t = i + 1;
+            double n = Num(v, t);
+            if (n >= 0 && t < v.size() && Unit(v[t].w)) { i++; continue; }
+            if (Compact(v[i + 1].w)) { i++; continue; }
+        }
+        break;
+    }
+    if (!any || total < 1) return 0;
+    k = i;
+    return (long long)(total + 0.5);
+}
+// A time of day at k ("15h", "15h30", "15:30", "3 da tarde", "9 horas", "meio-dia", "3 pm"); k moves past it
+bool Clock(const std::vector<Tok>& v, size_t& k, int& hour, int& minute) {
+    size_t i = k;
+    if (i >= v.size()) return false;
+    const std::wstring& w = v[i].w;
+    int h = -1, m = 0;
+    if (i + 1 < v.size() && In(w, {L"meio", L"meia"}) && In(v[i + 1].w, {L"dia", L"noite"})) { h = v[i + 1].w == L"dia" ? 12 : 0; i += 2; }
+    else if (In(w, {L"noon", L"meiodia"})) { h = 12; i++; }
+    else if (In(w, {L"midnight", L"meianoite"})) { h = 0; i++; }
+    else {
+        size_t c = w.find_first_of(L"h:");
+        if (c != std::wstring::npos && c > 0 && c <= 2 && Digits(w.substr(0, c))) {   // "15h", "15h30", "15:30"
+            std::wstring rest = w.substr(c + 1);
+            if (!rest.empty() && !Digits(rest)) {
+                if (rest == L"rs" || rest == L"s") rest.clear(); else return false;
+            }
+            h = _wtoi(w.substr(0, c).c_str());
+            m = rest.empty() ? 0 : _wtoi(rest.c_str());
+            i++;
+        } else if (w.size() > 2 && (w.ends_with(L"pm") || w.ends_with(L"am")) && Digits(w.substr(0, w.size() - 2))) {   // "3pm"
+            h = _wtoi(w.c_str());
+            if (w.ends_with(L"pm") && h < 12) h += 12;
+            if (w.ends_with(L"am") && h == 12) h = 0;
+            i++;
+            k = i; hour = h; minute = 0;
+            return h < 24;
+        } else {
+            double n = Num(v, i);
+            if (n < 0 || n != (int)n || n > 24) return false;
+            h = (int)n;
+            if (i < v.size() && In(v[i].w, {L"hora", L"horas", L"h", L"o"})) { i++; if (i < v.size() && v[i].w == L"clock") i++; }
+        }
+        if (i + 1 < v.size() && In(v[i].w, {L"e", L"and"})) {   // "15 horas e 30 (minutos)", "3 e meia"
+            if (In(v[i + 1].w, {L"meia", L"meio"})) { m = 30; i += 2; }
+            else {
+                size_t t = i + 1;
+                double n = Num(v, t);
+                if (n >= 0 && n < 60 && n == (int)n) { m = (int)n; i = t; if (i < v.size() && In(v[i].w, {L"minuto", L"minutos", L"min"})) i++; }
+            }
+        } else if (i < v.size() && Digits(v[i].w) && v[i].w.size() == 2 && _wtoi(v[i].w.c_str()) < 60) { m = _wtoi(v[i].w.c_str()); i++; }   // "3 30 pm"
+        if (i + 1 < v.size() && In(v[i].w, {L"da", L"de"}) && In(v[i + 1].w, {L"manha", L"tarde", L"noite", L"madrugada"})) {
+            const std::wstring& p = v[i + 1].w;
+            if ((p == L"tarde" || p == L"noite") && h < 12) h += 12;
+            if ((p == L"manha" || p == L"madrugada") && h == 12) h = 0;
+            i += 2;
+        } else if (i < v.size() && In(v[i].w, {L"pm", L"am"})) {
+            if (v[i].w == L"pm" && h < 12) h += 12;
+            if (v[i].w == L"am" && h == 12) h = 0;
+            i++;
+        } else if (i + 1 < v.size() && In(v[i].w, {L"p", L"a"}) && v[i + 1].w == L"m") {   // "3 p m"
+            if (v[i].w == L"p" && h < 12) h += 12;
+            i += 2;
+        }
+    }
+    if (h < 0 || h > 24 || m < 0 || m > 59) return false;
+    if (h == 24) h = 0;
+    k = i; hour = h; minute = m;
+    return true;
+}
+// Does the words at k start with this sequence?
+bool At(const std::vector<Tok>& v, size_t k, std::initializer_list<PCWSTR> seq) {
+    for (PCWSTR s : seq) { if (k >= v.size() || v[k].w != s) return false; k++; }
+    return true;
+}
+bool TimerWord(const std::wstring& w) { return In(w, {L"timer", L"timers", L"temporizador", L"temporizadores", L"cronometro", L"cronometros", L"alarme", L"alarmes", L"alarm", L"alarms"}); }
+bool ReminderWord(const std::wstring& w) { return In(w, {L"lembrete", L"lembretes", L"reminder", L"reminders"}); }
+}  // namespace remparse
+
+bool ReminderIntent(const std::wstring& said, ReminderAsk& out) {
+    using namespace remparse;
+    std::vector<Tok> v = Split(said);
+    size_t k = 0;
+    while (k < v.size() && In(v[k].w, {L"siri", L"hey", L"oi", L"ok", L"por", L"favor", L"please", L"pode", L"voce", L"can", L"you", L"could"})) {
+        if (v[k].w == L"por" && !At(v, k, {L"por", L"favor"})) break;
+        k++;
+    }
+    if (k >= v.size()) return false;
+    size_t lead = k;
+    ReminderAsk a;
+    // Cancel: "cancelar o timer", "apagar os lembretes", "parar o alarme"
+    if (In(v[k].w, {L"cancelar", L"cancela", L"cancele", L"parar", L"para", L"pare", L"desligar", L"desliga", L"desligue", L"apagar", L"apaga",
+                    L"apague", L"excluir", L"exclui", L"exclua", L"remover", L"remove", L"remova", L"cancel", L"stop", L"delete", L"clear"})) {
+        for (size_t i = k + 1; i < v.size() && i <= k + 4; i++) {
+            if (TimerWord(v[i].w)) { out = {}; out.kind = 2; out.which = 0; return true; }
+            if (ReminderWord(v[i].w)) { out = {}; out.kind = 2; out.which = 1; return true; }
+        }
+        return false;
+    }
+    // What is left: "quanto falta (no timer)", "meus lembretes", "how much time is left"
+    {
+        bool timerW = false, remW = false, left = false, mine = false;
+        for (size_t i = k; i < v.size(); i++) {
+            timerW |= TimerWord(v[i].w); remW |= ReminderWord(v[i].w);
+            left |= In(v[i].w, {L"falta", L"resta", L"faltam", L"restam", L"left", L"remaining"});
+            mine |= In(v[i].w, {L"meus", L"minhas", L"my", L"quais", L"lista", L"listar", L"list", L"mostrar", L"mostre", L"show"});
+        }
+        bool bare = v.size() - k <= 4 && At(v, k, {L"quanto"}) && left;   // "quanto falta", "quanto tempo falta"
+        if (((left || mine) && (timerW || remW) && v.size() - k <= 8) || bare) {
+            bool creating = false;
+            for (size_t i = k; i < v.size(); i++) { size_t j = i; if (Duration(v, j)) creating = true; }
+            if (!creating) { out = {}; out.kind = 3; out.which = timerW && !remW ? 0 : remW && !timerW ? 1 : -1; return true; }
+        }
+    }
+    // The command: which kind, and where its words end
+    static const std::initializer_list<PCWSTR> kRemind[] = {
+        {L"me", L"lembre", L"se"}, {L"me", L"lembre"}, {L"me", L"lembra"}, {L"me", L"lembrar"}, {L"lembre", L"me"}, {L"lembra", L"me"}, {L"lembrar", L"me"},
+        {L"remind", L"me"}, {L"set", L"a", L"reminder"}, {L"create", L"a", L"reminder"}, {L"add", L"a", L"reminder"}, {L"new", L"reminder"},
+        {L"reminder"}, {L"novo", L"lembrete"}, {L"lembrete"}};
+    static const std::initializer_list<PCWSTR> kNotify[] = {
+        {L"me", L"avise"}, {L"me", L"avisa"}, {L"me", L"avisar"}, {L"me", L"chame"}, {L"me", L"chama"}, {L"me", L"acorde"}, {L"me", L"acorda"},
+        {L"avise", L"me"}, {L"me", L"alerte"}, {L"me", L"alerta"}};
+    size_t body = k;
+    a.kind = -1;
+    for (const auto& seq : kRemind) if (At(v, k, seq)) { a.kind = 1; body = k + seq.size(); break; }
+    if (a.kind < 0 && In(v[k].w, {L"crie", L"cria", L"criar", L"adicione", L"adiciona", L"adicionar", L"coloque", L"coloca", L"faca", L"faz", L"marque", L"marca", L"agende", L"agenda"})) {
+        size_t j = k + 1;
+        if (j < v.size() && In(v[j].w, {L"um", L"uma", L"o", L"a"})) j++;
+        if (j < v.size() && ReminderWord(v[j].w)) { a.kind = 1; body = j + 1; }
+    }
+    if (a.kind < 0) for (const auto& seq : kNotify) if (At(v, k, seq)) { a.kind = 0; body = k + seq.size(); break; }
+    if (a.kind < 0) {   // "timer de 10 minutos", "coloca um timer de…", "set a timer for…", "10 minute timer"
+        for (size_t i = k; i < v.size() && i <= k + 4; i++)
+            if (TimerWord(v[i].w)) {
+                bool verbs = true;   // only command words before it ("coloca um", "set a", "inicie o")
+                for (size_t j = k; j < i; j++)
+                    if (!In(v[j].w, {L"coloca", L"coloque", L"poe", L"ponha", L"bota", L"bote", L"define", L"defina", L"cria", L"crie", L"criar",
+                                      L"inicia", L"inicie", L"iniciar", L"liga", L"ligue", L"faz", L"faca", L"marca", L"marque", L"programa",
+                                      L"programe", L"set", L"start", L"create", L"um", L"uma", L"o", L"a", L"an", L"novo", L"new"}) &&
+                        !(Digits(v[j].w) || Unit(v[j].w) || Compact(v[j].w) || [&] { size_t t = j; return Num(v, t) >= 0; }()))
+                        verbs = false;
+                if (!verbs) break;
+                a.kind = 0;
+                body = i + 1;
+                if (i > k) {   // "10 minute timer": the length is before the word
+                    size_t d = k;
+                    while (d < i) { size_t t = d; if (long long s = Duration(v, t)) { a.seconds = s; break; } d++; }
+                }
+                break;
+            }
+    }
+    if (a.kind < 0) return false;
+    // When: a length ("em 10 minutos", "daqui a meia hora", "for 5 minutes") or a time of day ("às 15h"), maybe tomorrow
+    std::vector<bool> gone(v.size(), false);
+    for (size_t i = lead; i < body; i++) gone[i] = true;
+    for (size_t i = body; i < v.size(); i++) {
+        if (gone[i]) continue;
+        if (In(v[i].w, {L"amanha", L"tomorrow"})) { a.days = 1; gone[i] = true; continue; }
+        size_t start = i, j = i;
+        while (j < v.size() && j < i + 2 && In(v[j].w, {L"em", L"daqui", L"a", L"dentro", L"de", L"por", L"in", L"for", L"after", L"durante", L"apos", L"depois"})) j++;
+        if (!a.seconds) {
+            size_t t = j;
+            if (long long s = Duration(v, t)) {
+                a.seconds = s;
+                for (size_t x = start; x < t; x++) gone[x] = true;
+                i = t - 1;
+                continue;
+            }
+        }
+        if (a.hour < 0) {
+            size_t m = i;
+            bool marker = false;
+            while (m < v.size() && m < i + 2 && In(v[m].w, {L"as", L"a", L"ao", L"at", L"pelas", L"para", L"pra", L"by"})) { m++; marker = true; }
+            size_t t = m;
+            int h, mi;
+            if ((marker || (m < v.size() && (v[m].w.find_first_of(L"h:") != std::wstring::npos || v[m].w.ends_with(L"pm") || v[m].w.ends_with(L"am")) &&
+                            iswdigit(v[m].w[0]))) &&
+                Clock(v, t, h, mi)) {
+                bool spoken = marker || iswdigit(v[m].w[0]) || In(v[m].w, {L"meio", L"meia", L"noon", L"midnight"});
+                if (spoken) {
+                    a.hour = h; a.minute = mi;
+                    for (size_t x = start; x < t; x++) gone[x] = true;
+                    i = t - 1;
+                    continue;
+                }
+            }
+        }
+    }
+    if (a.days && a.hour < 0 && !a.seconds) { a.hour = 9; a.minute = 0; }   // "amanhã": in the morning
+    // What it is about: the rest as said, without the little words around it ("de tirar o bolo" -> "tirar o bolo")
+    std::vector<size_t> keep;
+    for (size_t i = body; i < v.size(); i++) if (!gone[i]) keep.push_back(i);
+    auto little = [&](const std::wstring& w) {
+        return In(w, {L"de", L"da", L"do", L"para", L"pra", L"pro", L"que", L"sobre", L"to", L"about", L"for", L"of", L"the", L"o", L"a", L"os",
+                      L"as", L"um", L"uma", L"e", L"and", L"em", L"no", L"na", L"at", L"in", L"me", L"eu", L"ao"});
+    };
+    while (!keep.empty() && little(v[keep.front()].w)) keep.erase(keep.begin());
+    while (!keep.empty() && little(v[keep.back()].w)) keep.pop_back();
+    std::wstring label;
+    for (size_t n = 0; n < keep.size(); n++) {
+        size_t i = keep[n];
+        if (n) label += (keep[n - 1] + 1 == i) ? said.substr(v[keep[n - 1]].b, v[i].a - v[keep[n - 1]].b) : L" ";
+        label += said.substr(v[i].a, v[i].b - v[i].a);
+    }
+    for (auto& c : label) if (c == L'\n' || c == L'\t') c = L' ';
+    while (!label.empty() && (label.back() == L' ' || label.back() == L',')) label.pop_back();
+    a.label = label;
+    out = a;
+    return true;
+}
+
+// "pausar (a música)", "continuar", "próxima (música)", "música anterior", "pause", "next song": the media key (empty: not one)
+std::wstring MediaIntent(const std::wstring& said) {
+    using namespace remparse;
+    std::vector<Tok> v = Split(said);
+    size_t k = 0;
+    while (k < v.size() && In(v[k].w, {L"siri", L"hey", L"oi", L"ok", L"please", L"pode"})) k++;
+    std::wstring s;
+    for (size_t i = k; i < v.size(); i++) s += (s.empty() ? L"" : L" ") + v[i].w;
+    for (PCWSTR tail : {L" por favor", L" please", L" agora", L" now"})
+        if (s.size() > wcslen(tail) && s.ends_with(tail)) s.resize(s.size() - wcslen(tail));
+    static const PCWSTR kWhat[] = {L"", L" a musica", L" musica", L" o video", L" video", L" a faixa", L" o som", L" o spotify", L" o youtube",
+                                   L" a reproducao", L" the music", L" music", L" the song", L" the video", L" playback"};
+    auto any = [&](std::initializer_list<PCWSTR> verbs, std::initializer_list<PCWSTR> extra = {}) {
+        for (PCWSTR verb : verbs) for (PCWSTR w : kWhat) if (s == std::wstring(verb) + w) return true;
+        for (PCWSTR e : extra) if (s == e) return true;
+        return false;
+    };
+    if (any({L"pausar", L"pausa", L"pause", L"pausa ai", L"parar", L"pare", L"para"}, {L"stop the music", L"stop music"}))
+        return s.find(L' ') == std::wstring::npos && In(s, {L"parar", L"pare", L"para"}) ? L"" : L"pause";   // ("parar" alone: too vague)
+    if (any({L"continuar", L"continua", L"continue", L"retomar", L"retoma", L"retome", L"despausar", L"despausa", L"play", L"resume",
+             L"tocar", L"toca", L"toque", L"dar play", L"da play", L"de play", L"voltar a tocar"},
+            {L"continuar tocando", L"continua tocando", L"pode tocar", L"keep playing"}))
+        return In(s, {L"tocar", L"toca", L"toque"}) ? L"" : L"play";   // ("tocar" alone: too vague)
+    if (any({L"proxima", L"proximo", L"pular", L"pula", L"pule", L"avancar", L"avanca", L"next", L"skip"},
+            {L"proxima musica", L"proxima faixa", L"proxima cancao", L"next song", L"next track", L"skip this song", L"pular essa musica",
+             L"pula essa musica", L"passa a musica", L"passar a musica", L"passa essa musica"}))
+        return L"next";
+    if (In(s, {L"musica anterior", L"faixa anterior", L"anterior", L"voltar a musica", L"volta a musica", L"volte a musica", L"voltar musica",
+               L"previous song", L"previous track", L"previous", L"last song", L"go back a song"}))
+        return L"prev";
+    return {};
+}
+// "mudar para o Chrome", "ir para o WhatsApp", "switch to Spotify": the app's name (empty: not such a command)
+std::wstring SwitchIntentName(const std::wstring& said) {
+    using namespace remparse;
+    std::wstring t = said;
+    size_t start = t.find_first_not_of(L' ');
+    if (start == std::wstring::npos) return {};
+    for (PCWSTR verb : {L"mudar para ", L"muda para ", L"mude para ", L"mudar pro ", L"muda pro ", L"mude pro ", L"mudar pra ", L"muda pra ",
+                        L"alternar para ", L"alterna para ", L"alterne para ", L"alternar pro ", L"alterna pro ", L"alterna pra ",
+                        L"trocar para ", L"troca para ", L"troque para ", L"troca pro ", L"troca pra ", L"ir para ", L"ir pro ", L"ir pra ",
+                        L"vai para ", L"vai pro ", L"vai pra ", L"v\u00E1 para ", L"va para ", L"v\u00E1 pro ", L"voltar para ", L"voltar pro ",
+                        L"volta para ", L"volta pro ", L"volta pra ", L"volte para ", L"volte pro ",
+                        L"switch to ", L"go to ", L"go back to ", L"bring up "}) {
+        size_t n = wcslen(verb);
+        if (t.size() > start + n && _wcsnicmp(t.c_str() + start, verb, n) == 0) {
+            std::wstring name = t.substr(start + n);
+            while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+            while (!name.empty() && (name.back() == L' ' || name.back() == L'.')) name.pop_back();
+            for (PCWSTR art : {L"o ", L"a ", L"the "}) {
+                size_t k = wcslen(art);
+                if (name.size() > k && _wcsnicmp(name.c_str(), art, k) == 0) { name.erase(0, k); break; }
+            }
+            return name;
+        }
+    }
+    return {};
+}
+
+// "abrir a pasta <x>" / "encontre o arquivo <x>"…: <x> (empty: not such a command). kind: 0 open a folder, 1 open a file,
+// 2 find a file, 3 find a folder
+std::wstring FileIntent(const std::wstring& text, int& kind) {
+    std::wstring t = text;
+    for (auto& c : t) if (c == L'\u201C' || c == L'\u201D' || c == L'"' || c == L'\u00AB' || c == L'\u00BB') c = L' ';   // (quotes)
+    size_t start = t.find_first_not_of(L' ');
+    if (start == std::wstring::npos) return {};
+    t.erase(0, start);
+    auto eat = [&](std::initializer_list<PCWSTR> words) -> bool {   // a word (or words) at the start, then the rest
+        for (PCWSTR w : words) {
+            size_t n = wcslen(w);
+            if (t.size() > n && _wcsnicmp(t.c_str(), w, n) == 0 && t[n] == L' ') {
+                t.erase(0, n);
+                size_t k = t.find_first_not_of(L' ');
+                t.erase(0, k == std::wstring::npos ? t.size() : k);
+                return true;
+            }
+        }
+        return false;
+    };
+    bool open;
+    if (eat({L"abrir", L"abre", L"abra", L"abri", L"mostrar", L"mostre", L"mostra", L"ir para", L"v\u00E1 para", L"va para", L"open",
+             L"show", L"go to"})) open = true;
+    else if (eat({L"encontrar", L"encontre", L"encontra", L"achar", L"ache", L"acha", L"procurar", L"procure", L"procura", L"localizar",
+                  L"localize", L"localiza", L"buscar", L"busque", L"busca", L"pesquisar", L"pesquise", L"pesquisa", L"onde est\u00E1",
+                  L"onde esta", L"onde fica", L"cad\u00EA", L"cade", L"search for", L"look for", L"find", L"locate", L"where is",
+                  L"where's"})) open = false;
+    else return {};
+    eat({L"por", L"pelo", L"pela"});
+    eat({L"o", L"a", L"os", L"as", L"um", L"uma", L"meu", L"minha", L"meus", L"minhas", L"the", L"my", L"a"});
+    int noun = -1;   // 0 folder, 1 file
+    if (eat({L"pasta", L"pastas", L"diret\u00F3rio", L"diretorio", L"folder", L"folders", L"directory"})) noun = 0;
+    else if (eat({L"arquivo", L"arquivos", L"documento", L"file", L"files", L"document"})) noun = 1;
+    while (!t.empty() && (t.back() == L' ' || t.back() == L'.' || t.back() == L',')) t.pop_back();
+    if (noun < 0) {   // "open the Downloads folder"
+        for (auto [end, n] : {std::pair<PCWSTR, int>{L" folder", 0}, {L" file", 1}}) {
+            size_t k = wcslen(end);
+            if (t.size() > k && !_wcsicmp(t.c_str() + t.size() - k, end)) { t.resize(t.size() - k); noun = n; break; }
+        }
+        if (noun < 0) return {};
+    }
+    eat({L"chamado", L"chamada", L"de nome", L"com o nome", L"com nome", L"named", L"called"});
+    eat({L"de", L"do", L"da", L"dos", L"das"});   // "a pasta de Downloads"
+    while (!t.empty() && (t.back() == L' ' || t.back() == L'.')) t.pop_back();
+    if (t.empty()) return {};
+    kind = open ? (noun == 0 ? 0 : 1) : (noun == 0 ? 3 : 2);
+    return t;
+}
+// The name Explorer shows for a path ("Downloads", "Este Computador", "relatório.pdf")
+std::wstring PathDisplayName(const std::wstring& path) {
+    std::wstring out;
+    ComPtr<IShellItem> item;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+        PWSTR name = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name) { out = name; CoTaskMemFree(name); }
+    }
+    if (out.empty()) out = PathFindFileNameW(path.c_str());
+    return out;
+}
+// Windows' own folders by their name ("Downloads", "Documentos", "Área de trabalho"…): their path (empty: not one)
+std::wstring KnownFolderPath(const std::wstring& name) {
+    std::wstring k = FoldAccents(ToLower(name));
+    while (!k.empty() && k.back() == L' ') k.pop_back();
+    struct Known { std::initializer_list<PCWSTR> names; const KNOWNFOLDERID* id; PCWSTR shell; };
+    static const Known kKnown[] = {
+        {{L"downloads", L"download", L"baixados", L"transferencias"}, &FOLDERID_Downloads, nullptr},
+        {{L"documentos", L"meus documentos", L"documents", L"my documents"}, &FOLDERID_Documents, nullptr},
+        {{L"imagens", L"minhas imagens", L"fotos", L"pictures", L"my pictures", L"photos"}, &FOLDERID_Pictures, nullptr},
+        {{L"musicas", L"minhas musicas", L"musica", L"music", L"my music"}, &FOLDERID_Music, nullptr},
+        {{L"videos", L"meus videos", L"my videos"}, &FOLDERID_Videos, nullptr},
+        {{L"area de trabalho", L"desktop"}, &FOLDERID_Desktop, nullptr},
+        {{L"usuario", L"pasta pessoal", L"home", L"user"}, &FOLDERID_Profile, nullptr},
+        {{L"capturas de tela", L"screenshots", L"prints"}, &FOLDERID_Screenshots, nullptr},
+        {{L"onedrive"}, &FOLDERID_SkyDrive, nullptr},
+        {{L"este computador", L"meu computador", L"computador", L"this pc", L"my computer"}, nullptr, L"shell:MyComputerFolder"},
+        {{L"lixeira", L"recycle bin", L"trash"}, nullptr, L"shell:RecycleBinFolder"},
+    };
+    for (const auto& f : kKnown)
+        for (PCWSTR n : f.names) {
+            if (k != n) continue;
+            if (f.shell) return f.shell;
+            PWSTR path = nullptr;
+            if (FAILED(SHGetKnownFolderPath(*f.id, 0, nullptr, &path))) return {};
+            std::wstring out = path;
+            CoTaskMemFree(path);
+            return GetFileAttributesW(out.c_str()) == INVALID_FILE_ATTRIBUTES ? std::wstring() : out;
+        }
+    return {};
+}
+// The installed app that answers that name best (its item number), -1 none: the whole name first, then the start of
+// its name or of a word, then its initials; the most used among equals
+int BestAppItem(const std::wstring& name, int minScore) {
+    std::wstring q = SearchKey(name);
+    if (q.empty()) return -1;
+    int best = -1, bestScore = 0;
+    auto consider = [&](const App& a, int item) {
+        int m = SearchKey(a.name) == q ? 5 : MatchScore(a.name, q);
+        if (m < minScore) return;
+        int score = m * 100000 + std::min(UsageScore(a), 99999);
+        if (score > bestScore) { bestScore = score; best = item; }
+    };
+    for (int i = 0; i < (int)g_apps.size() && i < kFolderBase; i++) consider(*g_apps[i], i);
+    for (int f = 0; f < (int)g_folders.size(); f++)
+        for (int a = 0; a < (int)g_folders[f].apps.size() && a < 10000; a++) consider(*g_folders[f].apps[a], kFolderAppBase + f * 10000 + a);
+    return best;
+}
+
 void BuildGeneralResults(AppList& out) {
-    std::wstring q = SearchKey(g_query);
+    std::wstring opening = OpenIntentName(g_query);   // "abrir <app>": the apps for that name, first (Enter opens the best)
+    std::wstring q = SearchKey(opening.empty() ? g_query : opening);
     if (q.empty()) return;
     if (auto calc = CalcItem()) out.push_back(std::move(calc));   // a calculation's result comes first
     auto title = [&](PCWSTR text, int showAll, int total, int shown) {
@@ -6437,6 +8781,15 @@ void BuildGeneralResults(AppList& out) {
     for (int i = 0; i < (int)g_apps.size() && i < kFolderBase; i++) consider(g_apps[i]);
     for (const Folder& f : g_folders) for (const auto& a : f.apps) consider(a);
     std::stable_sort(apps.begin(), apps.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+    // Quick actions (as in Windows Search): typed as a command ("ligar bluetooth") they come first, else with the actions
+    AppList quick;
+    bool command = opening.empty() && TabEnabled(3) && QuickActionItems(g_query, quick, false);
+    if (quick.size() > 4) quick.resize(4);
+    if (command && !quick.empty()) {
+        title(CfgT(L"Actions", L"Ações"), 3, 0, 0);
+        for (auto& a : quick) out.push_back(a);
+        quick.clear();
+    }
     if (!apps.empty() && TabEnabled(0)) {
         title(CfgT(L"Applications", L"Aplicativos"), 0, (int)apps.size(), kGeneralApps);
         for (int i = 0; i < (int)apps.size() && i < kGeneralApps; i++) out.push_back(apps[i].second);
@@ -6451,9 +8804,11 @@ void BuildGeneralResults(AppList& out) {
         actions.push_back({m, std::move(a)});
     }
     std::stable_sort(actions.begin(), actions.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+    for (int i = (int)quick.size() - 1; i >= 0; i--) actions.insert(actions.begin(), {0, quick[i]});   // the quick ones on top
     if (!actions.empty() && TabEnabled(3)) {
-        title(CfgT(L"Actions", L"Ações"), 3, (int)actions.size(), kGeneralActions);
-        for (int i = 0; i < (int)actions.size() && i < kGeneralActions; i++) out.push_back(actions[i].second);
+        int shown = kGeneralActions + (int)quick.size();
+        title(CfgT(L"Actions", L"Ações"), 3, (int)actions.size(), shown);
+        for (int i = 0; i < (int)actions.size() && i < shown; i++) out.push_back(actions[i].second);
     }
     // Windows Settings pages (name first, then the words people use to look for them)
     if (TabEnabled(3)) {
@@ -6498,18 +8853,12 @@ void LoadTabSource() {
     if (g_siriTab == 0)
         if (auto calc = CalcItem()) g_tabItems.push_back(std::move(calc));   // Applications: the result first (see BuildMainItems)
     if (g_siriTab == 1 && g_settings.filesEnabled) {
-        if (g_query.empty()) {          // empty search: only the search history
-            if (g_historyEnabled) {
-                for (const auto& q : g_searchHistory) {
-                    auto app = std::make_shared<App>();
-                    app->kind = 3; app->name = q; app->target = q;
-                    g_tabItems.push_back(std::move(app));
-                }
-            }
-        } else {                        // typing: the indexer results
-            g_tabItems = g_fileResults;
-        }
+        // Nothing typed: the recent files; typing: what the indexer found. Either way only the chosen kind of file
+        for (const auto& f : g_fileResults)
+            if (g_fileFilter < 0 || FileKindOf(*f) == g_fileFilter) g_tabItems.push_back(f);
     } else if (g_siriTab == 3) {
+        // The quick actions first (nothing typed: each one as what would change now), then the others
+        QuickActionItems(g_query, g_tabItems, g_query.empty());
         for (const auto& [id, label] : kActions) {
             auto app = std::make_shared<App>();
             app->kind = 4; app->name = Tr(label); app->target = id;
@@ -6524,9 +8873,22 @@ void LoadTabSource() {
         g_tabItems = g_phoneItems;
     } else if (g_siriTab == 2 && g_settings.clipEnabled) {
         PruneClipHistory();
+        // The Drop first (what was dropped on the shelf), each part under its title when both have something
+        AppList drop;
+        if (g_settings.dropEnabled) DropRows(drop);
+        auto title = [](PCWSTR text) { auto t = std::make_shared<App>(); t->kind = 6; t->name = text; return t; };
+        if (!drop.empty()) {
+            g_tabItems.push_back(title(L"Drop"));
+            for (auto& d : drop) g_tabItems.push_back(std::move(d));
+            if (!g_clipHistory.empty()) g_tabItems.push_back(title(Tr(L"Clipboard")));
+        }
         for (const auto& text : g_clipHistory) {
             auto app = std::make_shared<App>();
             app->kind = 2; app->name = ClipSnippet(text); app->target = text;
+            if (IsClipImage(text)) {   // a picture: its middle square in the row
+                app->name = CfgT(L"Image", L"Imagem");
+                if (!ClipImageThumb(text, app->pixels, app->iconSize)) continue;
+            }
             g_tabItems.push_back(std::move(app));
         }
     }
@@ -6660,7 +9022,7 @@ bool g_transparencyOn = true;   // Windows' transparency effects (its blur needs
 bool LiquidWanted();
 bool LiquidActive();
 // Glass theme with "follow the background live" off: a blurred still picture instead of the live blur
-bool GlassStillBlur() { return ActiveTheme() == Theme::Frost && !g_settings.liveGlass && !LiquidWanted(); }
+bool GlassStillBlur() { return (ActiveTheme() == Theme::Frost || ActiveTheme() == Theme::Smoke) && !g_settings.liveGlass && !LiquidWanted(); }
 int BlurStrength() {
     return g_settings.light || g_settings.liveBackground || (g_glassOk && g_transparencyOn && !GlassStillBlur()) || LiquidWanted() ? 0
                                                                                                                                   : g_settings.blurAmount;
@@ -6676,25 +9038,12 @@ bool LiveBlurOn() {
 // Margin the window keeps around themed shapes so their shadow is not cut
 float ThemeShadowMargin(float s) {
     switch (ActiveTheme()) {
-        case Theme::Glass: case Theme::Light: case Theme::Siri: case Theme::Dark: case Theme::Oled: case Theme::Tinted: return std::round(18 * s);
+        case Theme::Glass: case Theme::Light: case Theme::Siri: case Theme::Dark: case Theme::Oled: case Theme::Tinted: case Theme::Smoke: return std::round(18 * s);
         case Theme::Frost: return std::round(18 * s);
         default: return 0.0f;
     }
 }
 
-// Base color for popups (context menu) that matches the theme
-D2D1_COLOR_F ThemeMenuColor() {
-    switch (ActiveTheme()) {
-        case Theme::Light: return D2D1::ColorF(0.96f, 0.96f, 0.98f, 0.82f);
-        case Theme::Glass: return D2D1::ColorF(0.10f, 0.10f, 0.12f, 0.55f);
-        case Theme::Frost: return D2D1::ColorF(0.10f, 0.10f, 0.12f, 0.55f);
-        case Theme::Siri: return D2D1::ColorF(0.08f, 0.08f, 0.09f, 0.82f);
-        case Theme::Dark: return D2D1::ColorF(0.13f, 0.13f, 0.14f, 0.86f);
-        case Theme::Oled: return D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.97f);
-        case Theme::Tinted: return Alpha(g_settings.tintColor, 0.90f);
-        default: return D2D1::ColorF(0.10f, 0.10f, 0.12f, 0.55f);
-    }
-}
 void Fill(const D2D1_RECT_F& r, D2D1_COLOR_F color, float radius = 0) {
     g_brush->SetColor(color);
     if (radius <= 0) { g_target->FillRectangle(r, g_brush.Get()); return; }
@@ -6856,7 +9205,8 @@ struct Layout {
     D2D1_RECT_F siriPanel{};
     D2D1_RECT_F siriPower{};
     D2D1_RECT_F siriTabs{};   // category strip (all modes)
-    D2D1_RECT_F siriChips{};  // app tabs strip (Original Siri: the same as siriTabs; Floating: a row under it)
+    D2D1_RECT_F siriChips{};
+    D2D1_RECT_F fileChips{};  // Files: the chips for the kind of file  // app tabs strip (Original Siri: the same as siriTabs; Floating: a row under it)
     bool list = false;        // Files tab shown as a one-column list
     D2D1_RECT_F listHeader{}; // 'Recent searches' strip above the list
 };
@@ -6955,6 +9305,8 @@ void EnsureFormats(float scale) {
 
 // Floating: the app tabs show in a row of their own while Applications is open
 bool FloatingChipsShown() { return g_settings.siri && !g_settings.siriOriginal && g_siriTab == 0 && g_openFolderIndex < 0; }
+bool FileChipsShown();
+float FileChipsTotal();
 // Original Siri shows the app filters instead of the category strip (categories come from the hover menu)
 bool SiriStripVisible() { return g_siriTab == 4 || (g_settings.siriOriginal ? g_siriTab == 0 : TabsVisible()); }   // 4: the icon gallery search
 // Chips: "All", the built-in categories and the user tabs (while picking apps: Cancel and Done)
@@ -7060,6 +9412,7 @@ void TabSlotRect(const D2D1_RECT_F& r, int slot, float& left, float& width) {
 float MaxScroll() {
     const Layout& L = g_layout;
     float extent = L.horizontal ? (float)std::max(0, L.pages - 1) * L.pageWidth : L.contentHeight - (L.viewBottom - L.viewTop);
+    if (!L.horizontal && L.list) extent += RowExpandExtra(L.scale);
     return std::max(0.0f, extent);
 }
 
@@ -7090,7 +9443,7 @@ struct PowerKeyword { PCWSTR word; int choice; };
 constexpr PowerKeyword kPowerKeywords[] = {
     {L"desligar", 3}, {L"shutdown", 3}, {L"shut down", 3}, {L"power", 3}, {L"energia", 3},
     {L"reiniciar", 2}, {L"restart", 2}, {L"reboot", 2},
-    {L"suspender", 1}, {L"dormir", 1}, {L"sleep", 1},
+    {L"suspender", 1}, {L"dormir", 1}, {L"sleep", 1}, {L"hibernar", 5}, {L"hibernate", 5},
     {L"bloquear", 0}, {L"lock", 0},
     {L"sair", 4}, {L"logoff", 4}, {L"logout", 4}, {L"sign out", 4},
     {L"关机", 3}, {L"电源", 3}, {L"重启", 2}, {L"睡眠", 1}, {L"锁定", 0}, {L"注销", 4},   // Chinese
@@ -7144,7 +9497,13 @@ float PillIntroWidth() {
     return g_siriClosingPill ? Ease(t) : BackOutK(t, PillBounce());   // closing collapses without bouncing
 }
 float PillIntroAlpha() { return Ease(g_pillIntro / kIntroCircle); }
-float PillContentAlpha() { return std::clamp((g_pillIntro - 0.75f) / 0.25f, 0.0f, 1.0f); }
+float PillContentAlpha() {
+    float voice = g_voiceOut > 0.0f ? 1.0f - std::clamp((g_voiceOut - 0.86f) / 0.14f, 0.0f, 1.0f)   // (back once the bar is open again)
+                                    : std::clamp(g_voiceOrb * 7.0f, 0.0f, 1.0f);                     // (gone as the wave comes in)
+    float status = !g_qs.active ? 0.0f : g_qs.phase == 3 ? 1.0f - std::clamp(((float)(Now() - g_qs.morphAt) - 0.25f) / 0.17f, 0.0f, 1.0f) : 1.0f;
+    if (g_wg.active) status = std::max(status, g_wg.phase == 2 ? 1.0f - std::clamp(((float)(Now() - g_wg.morphAt) - 0.28f) / 0.17f, 0.0f, 1.0f) : 1.0f);
+    return std::clamp((g_pillIntro - 0.75f) / 0.25f, 0.0f, 1.0f) * (1.0f - voice) * (1.0f - status);
+}
 float SiriExpandEase() { return BackOutK(g_siriAnim, PanelBounce()); }
 float SiriContentAlpha() { return std::clamp((g_siriAnim - 0.55f) / 0.45f, 0.0f, 1.0f); }
 
@@ -7156,12 +9515,19 @@ bool ListMode() {
     if (g_siriTab == 0 && g_openFolderIndex < 0 && !g_tabItems.empty() && g_tabItems[0]->kind == 7) return true;   // a calculation
     return g_siriTab == 1 && g_settings.filesEnabled && (g_query.empty() || g_filesList);
 }
-bool HistoryHeader() { return ListMode() && g_siriTab == 1 && g_query.empty() && g_historyEnabled && !g_searchHistory.empty(); }
+// Files with nothing typed: a "Recent" title over the recent files
+bool HistoryHeader() { return ListMode() && g_siriTab == 1 && g_query.empty() && !g_tabItems.empty(); }
 
 // Segoe Fluent Icons / Segoe MDL2 Assets glyphs
+PCWSTR QuickGlyph(const std::wstring& target);
+bool IsQuickTarget(const std::wstring& t);
 PCWSTR ActionGlyph(const std::wstring& id) {
+    if (IsQuickTarget(id)) return QuickGlyph(id);
+    if (id.rfind(L"weather:", 0) == 0) return L"\uE753";   // a cloud
+    if (id.rfind(L"close:", 0) == 0) return L"\uE8BB";      // an X
     if (id == L"lock") return L"\uE72E";
     if (id == L"sleep") return L"\uE708";
+    if (id == L"hibernate") return L"\uE708";
     if (id == L"restart") return L"\uE777";
     if (id == L"shutdown") return L"\uE7E8";
     if (id == L"signout") return L"\uF3B1";
@@ -7203,7 +9569,7 @@ float SiriButtonGap(float s) { return std::round(10 * s); }
 
 // The results box of each category (the icon gallery uses the Applications one)
 int SiriPanelSettingW(int tab) {
-    if (tab == 5) tab = 0;   // the general search uses the Applications box
+    if (tab == 3 || tab == 5 || tab == 6) return g_settings.siriPillW;   // Actions, the general search and Phone: as wide as the search bar
     int w = tab == 1 ? g_settings.filesPanelW : tab == 2 ? g_settings.clipPanelW : tab == 3 ? g_settings.actionsPanelW : g_settings.siriPanelW;
     return w > 0 ? w : g_settings.siriPillW;   // 0 = as wide as the bar
 }
@@ -7227,6 +9593,154 @@ int SiriWindowHeight(float s) {
     return (int)std::ceil(h) + 2;
 }
 
+// The status pill's place: a short pill in the middle of the bar, as wide as its text; it grows out of where the bar
+// (or the sphere) was, and closes like the bar does
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_qsFormat;
+float g_qsFormatSize;
+IDWriteTextFormat* QuickStatusFormat(float h) {
+    float size = std::round(h * 0.33f);
+    if (!g_qsFormat || g_qsFormatSize != size) {
+        g_qsFormat.Reset();
+        g_qsFormatSize = size;
+        if (g_dwrite && SUCCEEDED(g_dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                                                             DWRITE_FONT_STRETCH_NORMAL, size, L"", &g_qsFormat))) {
+            g_qsFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            g_qsFormat->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+    }
+    return g_qsFormat.Get();
+}
+float QuickStatusTextWidth(const std::wstring& text, float h) {
+    IDWriteTextFormat* f = QuickStatusFormat(h);
+    ComPtr<IDWriteTextLayout> layout;
+    if (!f || FAILED(g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), f, 4000, h, &layout))) return h * 3;
+    DWRITE_TEXT_METRICS m{};
+    layout->GetMetrics(&m);
+    return m.widthIncludingTrailingWhitespace;
+}
+D2D1_RECT_F LerpRect(const D2D1_RECT_F& a, const D2D1_RECT_F& b, float t);
+D2D1_RECT_F QuickStatusRect(const D2D1_RECT_F& bar, float pillH, float pillW, float cx, float cy) {
+    float t = std::clamp((float)(Now() - g_qs.morphAt) / 0.42f, 0.0f, 1.0f);
+    if (g_qs.phase == 3) return LerpRect(g_qs.from, bar, EaseInOut(t));   // back into the bar
+    float h = std::round(pillH * 0.74f);
+    const std::wstring& text = g_qs.phase == 0 ? g_qs.working : g_qs.done;
+    float w = std::clamp(QuickStatusTextWidth(text, h) + h * 1.45f, h * 2.2f, pillW);
+    float d = h * PillIntroScale(), cw = std::max(d, d + (w - h) * PillIntroWidth());   // (closes like the bar)
+    D2D1_RECT_F to = D2D1::RectF(cx - cw / 2, cy - d / 2, cx + cw / 2, cy + d / 2);
+    if (g_qs.phase == 2) return to;
+    return LerpRect(g_qs.from, to, BackOutK(t, 0.9f));
+}
+
+// ----- Widgets in the bar (as the answers of the Siri of macOS 27) -----
+// The bar becomes a pill that says what it's looking for ("Checking the weather…", dots turning), then grows into a
+// card of the theme's glass with the answer: the weather (a sentence, and a colored card with the place, the
+// temperature, the sky, the day's high and low and the next hours), or a picture of the Drop. An X closes it (so do
+// Esc, typing, or a click outside it); the bar comes back
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_wgSentence, g_wgCity, g_wgTemp, g_wgSmall, g_wgTiny, g_wgTitle;
+float g_wgFmtScale;
+void WidgetFormats(float s) {
+    if (g_wgSentence && g_wgFmtScale == s) return;
+    g_wgFmtScale = s;
+    auto make = [&](PCWSTR font, DWRITE_FONT_WEIGHT wt, float size, ComPtr<IDWriteTextFormat>& f, DWRITE_TEXT_ALIGNMENT align, bool wrap) {
+        f.Reset();
+        if (!g_dwrite || FAILED(g_dwrite->CreateTextFormat(font, nullptr, wt, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size * s, L"", &f))) return;
+        f->SetTextAlignment(align);
+        f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (!wrap) {
+            f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            ComPtr<IDWriteInlineObject> dots;
+            g_dwrite->CreateEllipsisTrimmingSign(f.Get(), &dots);
+            f->SetTrimming(&trim, dots.Get());
+        }
+    };
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_NORMAL, 13.5f, g_wgSentence, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_SEMI_BOLD, 13, g_wgCity, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+    make(L"Segoe UI Variable Display", DWRITE_FONT_WEIGHT_LIGHT, 34, g_wgTemp, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_NORMAL, 11.5f, g_wgSmall, DWRITE_TEXT_ALIGNMENT_TRAILING, false);
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_SEMI_BOLD, 11, g_wgTiny, DWRITE_TEXT_ALIGNMENT_CENTER, false);
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_SEMI_BOLD, 13, g_wgTitle, DWRITE_TEXT_ALIGNMENT_CENTER, false);
+}
+PCWSTR WeatherLabel(int code);
+int WeekdayToday() { SYSTEMTIME t; GetLocalTime(&t); return t.wDayOfWeek; }
+// A weekday's name (0 Sunday): whole ("sexta-feira") or short ("Sex")
+std::wstring WeekdayName(int d, bool shortName) {
+    static const PCWSTR pt[] = {L"domingo", L"segunda-feira", L"terça-feira", L"quarta-feira", L"quinta-feira", L"sexta-feira", L"sábado"};
+    static const PCWSTR ptS[] = {L"Dom", L"Seg", L"Ter", L"Qua", L"Qui", L"Sex", L"Sáb"};
+    static const PCWSTR en[] = {L"Sunday", L"Monday", L"Tuesday", L"Wednesday", L"Thursday", L"Friday", L"Saturday"};
+    static const PCWSTR enS[] = {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
+    d = ((d % 7) + 7) % 7;
+    bool p = g_uiLanguage == UiLanguage::Portuguese;
+    return shortName ? (p ? ptS[d] : enS[d]) : (p ? pt[d] : en[d]);
+}
+// A day of the forecast as said: "Hoje", "Amanhã", "Sexta-feira" (i: 0 today)
+std::wstring ForecastDayName(const WeatherInfo& w, size_t i, bool shortName) {
+    if (i == 0) return CfgT(L"Today", L"Hoje");
+    if (i == 1) return CfgT(L"Tomorrow", L"Amanhã");
+    std::wstring n = WeekdayName(i < w.dayWeek.size() ? w.dayWeek[i] : (WeekdayToday() + (int)i) % 7, shortName);
+    if (!n.empty()) n[0] = (wchar_t)towupper(n[0]);
+    return n;
+}
+std::wstring WeatherSentence(const WeatherInfo& w) {
+    if (!w.ok) return w.error;
+    wchar_t text[400];
+    auto lower = [](std::wstring t) { for (auto& c : t) c = (wchar_t)towlower(c); return t; };
+    std::wstring place = w.place.substr(0, w.place.find(L','));
+    size_t days = w.dayMax.size();
+    if (w.asked == 7 && days >= 2) {   // the week: the range, and the rainy days
+        double lo = *std::min_element(w.dayMin.begin(), w.dayMin.end()), hi = *std::max_element(w.dayMax.begin(), w.dayMax.end());
+        std::wstring rainy;
+        for (size_t i = 0; i < days; i++) {
+            int k = WeatherKind(w.dayCode[i]);
+            if (k == 4 || k == 6) rainy += (rainy.empty() ? L"" : L", ") + lower(ForecastDayName(w, i, false));
+        }
+        swprintf(text, 400, CfgT(L"The next %d days in %ls: from %d°C to %d°C. %ls", L"Os próximos %d dias em %ls: de %d°C a %d°C. %ls"), (int)days,
+                 place.c_str(), (int)std::lround(lo), (int)std::lround(hi),
+                 (rainy.empty() ? std::wstring(CfgT(L"No rain expected.", L"Sem chuva prevista.")) : std::wstring(CfgT(L"Rain: ", L"Chuva: ")) + rainy + L".").c_str());
+        return text;
+    }
+    if (w.asked >= 1 && w.asked < (int)days) {   // a day ahead: its sky, its low and high
+        std::wstring label = lower(WeatherLabel(w.dayCode[w.asked]));
+        swprintf(text, 400, CfgT(L"%ls in %ls: %ls, from %d°C to %d°C.", L"%ls em %ls: %ls, de %d°C a %d°C."), ForecastDayName(w, w.asked, false).c_str(), place.c_str(),
+                 label.c_str(), (int)std::lround(w.dayMin[w.asked]), (int)std::lround(w.dayMax[w.asked]));
+        return text;
+    }
+    std::wstring label = lower(WeatherLabel(w.code));
+    swprintf(text, 400, CfgT(L"Right now in %ls: %ls, %d°C.", L"Agora em %ls: %ls, %d°C."), w.place.c_str(), label.c_str(), (int)std::lround(w.temp));
+    return text;
+}
+float WidgetSentenceHeight(const std::wstring& text, float width, float s) {
+    WidgetFormats(s);
+    ComPtr<IDWriteTextLayout> layout;
+    if (!g_wgSentence || FAILED(g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), g_wgSentence.Get(), std::max(10.0f, width), 1000, &layout))) return 40 * s;
+    DWRITE_TEXT_METRICS m{};
+    layout->GetMetrics(&m);
+    return std::ceil(m.height);
+}
+constexpr float kWgHead = 46, kWgCard = 150, kWgDay = 27;   // (kWgDay: a row of the week)
+float WidgetWeatherHeight(float w, float s) {
+    float h = kWgHead * s + WidgetSentenceHeight(WeatherSentence(g_wg.weather), w - 36 * s, s);
+    float week = g_wg.weather.dayMax.empty() ? 0 : 8 * s + g_wg.weather.dayMax.size() * kWgDay * s + 12 * s;
+    return h + (g_wg.weather.ok ? 12 * s + kWgCard * s + week + 14 * s : 20 * s);
+}
+D2D1_RECT_F WidgetPanelRect(const D2D1_RECT_F& bar, float pillH, float pillW, float cx) {
+    float s = g_layout.scale, top = (bar.top + bar.bottom) / 2 - pillH / 2, w, h;
+    if (g_wg.kind == 1) { w = std::min(pillW, 440 * s); h = WidgetWeatherHeight(w, s); }
+    else if (g_wg.kind == 3) { w = std::max(g_vid.dw + 28 * s, 280 * s); h = kWgHead * s + g_vid.dh + 40 * s; }
+    else if (g_wg.kind == 4) { w = ChatCardWidth(pillW, s); h = ChatCardHeight(top, s); }   // a conversation
+    else { w = std::max(g_wg.pw + 28 * s, 280 * s); h = kWgHead * s + g_wg.ph + 40 * s; }
+    return D2D1::RectF(cx - w / 2, top, cx + w / 2, top + h);
+}
+D2D1_RECT_F WidgetRect(const D2D1_RECT_F& bar, float pillH, float pillW, float cx, float cy) {
+    float t = std::clamp((float)(Now() - g_wg.morphAt) / 0.45f, 0.0f, 1.0f);
+    if (g_wg.phase == 2) return LerpRect(g_wg.from, bar, EaseInOut(t));
+    if (g_wg.phase == 0) {
+        float h = std::round(pillH * 0.74f), w = std::clamp(QuickStatusTextWidth(g_wg.loading, h) + h * 1.45f, h * 2.2f, pillW);
+        return LerpRect(g_wg.from, D2D1::RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), BackOutK(t, 0.9f));
+    }
+    return LerpRect(g_wg.from, WidgetPanelRect(bar, pillH, pillW, cx), BackOutK(t, 0.6f));
+}
+
 void ComputeSiriLayout() {
     Layout& L = g_layout;
     float s = L.scale, W = (float)L.width, H = (float)L.height;
@@ -7241,7 +9755,37 @@ void ComputeSiriLayout() {
         float d = pillH * PillIntroScale();
         float curW = std::clamp(d + (pillW - pillH) * PillIntroWidth(), d, W);
         float cx = W / 2 + g_siriShiftX, cy = SiriTopPad(s) + pillH / 2;
-        L.search = D2D1::RectF(cx - curW / 2, cy - d / 2, cx + curW / 2, cy + d / 2);
+        float ox = cx;   // the shape's center
+        if (g_voiceOrb > 0.0f) {
+            float D1 = std::round(pillH * 1.24f), D2 = std::round(pillH * 0.82f);
+            float barLeft = cx - curW / 2, sphereX = cx;   // (it closes on the middle)
+            if (g_voiceOut > 0.0f) {
+                // Going out: glides to the middle while it shrinks, waits (the dots), then opens into the bar
+                float o = g_voiceOut, fly = EaseInOut(std::clamp(o / 0.30f, 0.0f, 1.0f)), open = std::clamp((o - 0.74f) / 0.26f, 0.0f, 1.0f);
+                float D = Lerp(D1, D2, fly);
+                ox = Lerp(sphereX, cx, fly);
+                if (open > 0.0f) {
+                    d = Lerp(D2, d, EaseInOut(open));
+                    curW = std::max(d, Lerp(D2, curW, BackOutK(open, 0.9f)));
+                } else { d = D; curW = D; }
+            } else {
+                // Coming in: the bar closes toward its left end (its left edge moves only a little), the height swells
+                // past the bar's with a soft bounce, and the sphere keeps a jelly wobble for a moment
+                float k = std::clamp((g_voiceOrb - 0.35f) / 0.65f, 0.0f, 1.0f);
+                float ew = EaseInOut(k), eh = BackOutK(k, 1.3f);
+                float h = Lerp(d, D1, eh), w = std::max(h, Lerp(curW, D1, ew));
+                if (g_voiceOrb >= 1.0f) {
+                    float t = (float)(Now() - g_voiceOrbAt), wob = 0.07f * std::exp(-5.5f * t) * std::sin(t * 15.0f);
+                    w = D1 * (1 + wob); h = D1 * (1 - wob);
+                }
+                (void)barLeft;
+                ox = cx;
+                d = h; curW = w;
+            }
+        }
+        L.search = D2D1::RectF(ox - curW / 2, cy - d / 2, ox + curW / 2, cy + d / 2);
+        if (g_qs.active) L.search = QuickStatusRect(L.search, pillH, pillW, cx, cy);
+        if (g_wg.active) L.search = WidgetRect(L.search, pillH, pillW, cx, cy);
     }
     L.btnPower = L.btnBack = L.panel = L.dots = D2D1::RectF(0, 0, 0, 0);
     if (g_settings.siriPowerButton && g_siriBtnAnim > 0.001f) {
@@ -7295,6 +9839,14 @@ void ComputeSiriLayout() {
         L.siriChips = D2D1::RectF(chipsLeft, top, chipsLeft + chipsW, top + tabsH);
         L.viewTop = L.siriChips.bottom + std::round(pad * 0.6f);
     }
+    L.fileChips = D2D1::RectF(0, 0, 0, 0);
+    if (FileChipsShown()) {   // Files: Documents, Folders, Pictures, Music and Videos, over the results
+        float w = std::min(panelW - 2 * pad, FileChipsTotal()), h = std::round(28 * s);
+        float left = std::round((panelLeft + panelRight) / 2 - w / 2);
+        float top = L.siriTabs.bottom > L.siriTabs.top ? L.viewTop - std::round(pad * 0.3f) : L.viewTop;
+        L.fileChips = D2D1::RectF(left, top, left + w, top + h);
+        L.viewTop = L.fileChips.bottom + std::round(pad * 0.6f);
+    }
     L.visibleRows = std::max(1, rowsNow);
     L.list = ListMode(); L.listHeader = D2D1::RectF(0, 0, 0, 0);
     if (L.list) {
@@ -7340,7 +9892,9 @@ void ComputeSiriLayout() {
     }
 
     int shownRows = std::clamp(rows, 1, L.visibleRows);
-    float contentBottom = L.viewTop + shownRows * L.cellHeight + pad;
+    float shownH = shownRows * L.cellHeight;
+    if (L.list && !L.horizontal) shownH = std::min(shownH + RowExpandExtra(s), L.visibleRows * L.cellHeight);   // (a picture opened in its row)
+    float contentBottom = L.viewTop + shownH + pad;
     if (L.horizontal && L.dots.bottom > L.dots.top) contentBottom = L.dots.bottom + pad * 0.5f;
     D2D1_RECT_F full = D2D1::RectF(panelLeft, panelTop, panelRight, contentBottom);
     float ex = SiriExpandEase();
@@ -7356,7 +9910,7 @@ void ComputeSiriLayout() {
         auto move = [](D2D1_RECT_F& r, float dy) { if (r.bottom > r.top) { r.top += dy; r.bottom += dy; } };
         mirror(L.search); mirror(L.btnPower); mirror(L.siriPower);
         float dy = (H - contentBottom) - panelTop;
-        move(L.siriTabs, dy); move(L.siriChips, dy); move(L.listHeader, dy); move(L.dots, dy); move(full, dy);
+        move(L.siriTabs, dy); move(L.siriChips, dy); move(L.fileChips, dy); move(L.listHeader, dy); move(L.dots, dy); move(full, dy);
         L.viewTop += dy; L.viewBottom += dy;
         L.siriPanel = ex > 0.001f ? LerpRect(L.search, full, ex) : D2D1::RectF(0, 0, 0, 0);
         L.siriPanel.left = std::max(L.siriPanel.left, 0.0f);
@@ -7492,6 +10046,7 @@ struct Cell { D2D1_RECT_F icon, label, highlight; };   // where the icon, its na
 Cell CellAtIn(const Layout& L, float scroll, int index) {
     if (L.list) {
         float lx = L.gridLeft, ly = L.viewTop + index * L.cellHeight - std::round(scroll);
+        if (g_rowExpandIdx >= 0 && index > g_rowExpandIdx) ly += RowExpandExtra(L.scale);   // (under an opened picture)
         Cell c;
         c.highlight = D2D1::RectF(lx, ly, lx + L.cellWidth, ly + L.cellHeight - L.cellPad * 2);
         float hh = c.highlight.bottom - c.highlight.top;
@@ -7526,10 +10081,13 @@ Cell CellAt(int index) { return CellAtIn(g_layout, g_scroll, index); }
 
 bool InRect(const D2D1_RECT_F& r, float x, float y) { return !(x < r.left || x >= r.right || y < r.top || y >= r.bottom); }
 
+bool VoiceShown();
+D2D1_RECT_F GearRect();
 D2D1_RECT_F ClearButtonRect(const Layout& L) {
     float size = 18 * L.scale;
     float inset = g_settings.siri ? 30 : (g_settings.searchBox ? 20 : 16);
     float cx = L.search.right - inset * L.scale;
+    if (VoiceShown()) cx = GearRect().left - 6 * L.scale - size / 2;   // the microphone keeps the right end: the X goes before it
     float cy = (L.search.top + L.search.bottom) / 2;
     return D2D1::RectF(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
 }
@@ -7541,6 +10099,7 @@ D2D1_RECT_F HistClearRect(const Layout& L) {
 
 bool HitHistClear(float x, float y) {
     const Layout& L = g_layout;
+    if (true) return false;   // (the header is now "Recent", with no button)
     if (!L.list || L.listHeader.right <= L.listHeader.left) return false;
     if (g_settings.siri && g_siriAnim < 0.99f) return false;
     return InRect(HistClearRect(L), x, y);
@@ -7613,9 +10172,14 @@ int ItemAt(int px, int py) {
         gy += std::round(g_scroll);
     }
     if (page < 0 || gx < 0 || gy < 0 || gx >= L.cellWidth * L.columns) return -1;
+    if (L.list && g_rowExpandIdx >= 0) {   // an opened picture: a click on it is its row; the rows under it are lower
+        float top = (g_rowExpandIdx + 1) * L.cellHeight, extra = RowExpandExtra(L.scale);
+        if (gy >= top && gy < top + extra) return g_rowExpandIdx < (int)g_layoutItems.size() ? g_rowExpandIdx : -1;
+        if (gy >= top + extra) gy -= extra;
+    }
     int col = (int)(gx / L.cellWidth), row = (int)(gy / L.cellHeight);
     int index = (L.horizontal ? page * L.perPage : 0) + row * L.columns + col;
-    bool hit = index >= 0 && index < (int)g_layoutItems.size() && InRect(CellAt(index).highlight, x, y);
+    bool hit = index >= 0 && index < (int)g_layoutItems.size() && g_layoutItems[index] >= 0 && InRect(CellAt(index).highlight, x, y);   // fix: skip placeholder -1 slots
     return hit ? index : -1;
 }
 
@@ -7970,6 +10534,101 @@ void DrawSoftPill(const D2D1_RECT_F& r, float radius, float a, float tint) {
 // melt into what is under them
 int g_surfaceMaxTransparency = 100;
 void DrawThemedShape(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdrop, bool shadow);
+void DrawDropThemedBody(ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* brush, const D2D1_RECT_F& r, float radius, float scale, bool shadow = true);
+// The "Open" pill over a preview (top right). Its colors follow what is under it: on a dark picture a light glass
+// with dark ink, on a bright one (a white page) a dark glass with white ink
+constexpr float kPillW = 96, kPillH = 34;
+D2D1_RECT_F OpenPillRect(const D2D1_RECT_F& pic, float s) {
+    float w = std::round(kPillW * s), h = std::round(kPillH * s), m = std::round(10 * s);
+    if (pic.right - pic.left < w + 2 * m || pic.bottom - pic.top < h + 2 * m) return D2D1::RectF(0, 0, 0, 0);   // (too small a picture)
+    return D2D1::RectF(pic.right - m - w, pic.top + m, pic.right - m, pic.top + m + h);
+}
+// How bright the picture is under the pill (0 dark .. 1 bright); pixels: the picture as drawn in pic (any size)
+float PillBackdropLuma(const std::vector<UINT32>& px, int pw, int ph, const D2D1_RECT_F& pic, const D2D1_RECT_F& pill) {
+    if (px.empty() || pw <= 0 || ph <= 0 || (size_t)pw * ph > px.size() || pic.right <= pic.left || pic.bottom <= pic.top) return 0.0f;
+    float kx = pw / (pic.right - pic.left), ky = ph / (pic.bottom - pic.top);
+    int x0 = std::clamp((int)((pill.left - pic.left) * kx), 0, pw - 1), x1 = std::clamp((int)((pill.right - pic.left) * kx), x0 + 1, pw);
+    int y0 = std::clamp((int)((pill.top - pic.top) * ky), 0, ph - 1), y1 = std::clamp((int)((pill.bottom - pic.top) * ky), y0 + 1, ph);
+    double sum = 0;
+    int n = 0, step = std::max(1, (x1 - x0) * (y1 - y0) / 1500);   // (a sample of them is enough)
+    for (int y = y0; y < y1; y++)
+        for (int x = x0 + (y % step); x < x1; x += step) {
+            UINT32 c = px[(size_t)y * pw + x];
+            float r = ((c >> 16) & 255) / 255.0f, g = ((c >> 8) & 255) / 255.0f, b = (c & 255) / 255.0f;   // (premultiplied: as over black)
+            sum += 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            n++;
+        }
+    return n ? (float)(sum / n) : 0.0f;
+}
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_pillTextFmt;
+[[clang::no_destroy]] ComPtr<ID2D1StrokeStyle> g_pillStroke;
+float g_pillFmtScale;
+// rt null: the launcher's own target; else another window's (the floating card, the document's button).
+// bright: what is under it is bright (a dark pill then)
+void DrawOpenPill(ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* br, const D2D1_RECT_F& r, float s, bool hot, bool bright) {
+    if (r.right <= r.left) return;
+    ID2D1RenderTarget* t = rt ? (ID2D1RenderTarget*)rt : (ID2D1RenderTarget*)g_target.Get();
+    ID2D1SolidColorBrush* b = rt ? br : g_brush.Get();
+    if (!t || !b || !g_d2d) return;
+    float rad = (r.bottom - r.top) / 2;
+    D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(r, rad, rad);
+    D2D1_ROUNDED_RECT edge = D2D1::RoundedRect(D2D1::RectF(r.left + 0.5f, r.top + 0.5f, r.right - 0.5f, r.bottom - 0.5f), rad - 0.5f, rad - 0.5f);
+    if (bright) {   // dark glass, white ink
+        b->SetColor(D2D1::ColorF(0.07f, 0.08f, 0.10f, hot ? 0.86f : 0.72f));
+        t->FillRoundedRectangle(rr, b);
+        b->SetColor(D2D1::ColorF(1, 1, 1, 0.18f));
+        t->DrawRoundedRectangle(edge, b, 1.0f);
+    } else {        // light frosted glass, dark ink (as the widgets' cards)
+        b->SetColor(D2D1::ColorF(1, 1, 1, hot ? 0.97f : 0.88f));
+        t->FillRoundedRectangle(rr, b);
+        b->SetColor(D2D1::ColorF(0, 0, 0, 0.12f));
+        t->DrawRoundedRectangle(edge, b, 1.0f);
+    }
+    D2D1_COLOR_F ink = bright ? D2D1::ColorF(1, 1, 1, 0.96f) : D2D1::ColorF(0.09f, 0.10f, 0.12f, 0.94f);
+    if (g_pillFmtScale != s || !g_pillTextFmt) {
+        g_pillTextFmt.Reset();
+        g_pillFmtScale = s;
+        if (g_dwrite && SUCCEEDED(g_dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                                                             DWRITE_FONT_STRETCH_NORMAL, std::round(14 * s), L"", &g_pillTextFmt))) {
+            g_pillTextFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            g_pillTextFmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        }
+    }
+    if (!g_pillStroke)
+        g_d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND), nullptr, 0, &g_pillStroke);
+    // The icon, drawn (sharp at any size): a box with an arrow leaving it by its top right corner
+    b->SetColor(ink);
+    float u = s, ix = std::round(r.left + 14 * s), iy = std::round((r.top + r.bottom) / 2 - 6.5f * s), sw = 1.6f * s;
+    ComPtr<ID2D1PathGeometry> box;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (SUCCEEDED(g_d2d->CreatePathGeometry(&box)) && SUCCEEDED(box->Open(&sink))) {
+        sink->BeginFigure(D2D1::Point2F(ix + 5.5f * u, iy + 1.5f * u), D2D1_FIGURE_BEGIN_HOLLOW);
+        sink->AddLine(D2D1::Point2F(ix + 2.5f * u, iy + 1.5f * u));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(ix + 0.5f * u, iy + 3.5f * u), D2D1::SizeF(2 * u, 2 * u), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(ix + 0.5f * u, iy + 10.5f * u));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(ix + 2.5f * u, iy + 12.5f * u), D2D1::SizeF(2 * u, 2 * u), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(ix + 9.5f * u, iy + 12.5f * u));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(ix + 11.5f * u, iy + 10.5f * u), D2D1::SizeF(2 * u, 2 * u), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(ix + 11.5f * u, iy + 7.5f * u));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        sink->BeginFigure(D2D1::Point2F(ix + 6.0f * u, iy + 7.0f * u), D2D1_FIGURE_BEGIN_HOLLOW);   // the arrow
+        sink->AddLine(D2D1::Point2F(ix + 12.5f * u, iy + 0.5f * u));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        sink->BeginFigure(D2D1::Point2F(ix + 8.5f * u, iy + 0.5f * u), D2D1_FIGURE_BEGIN_HOLLOW);
+        sink->AddLine(D2D1::Point2F(ix + 12.5f * u, iy + 0.5f * u));
+        sink->AddLine(D2D1::Point2F(ix + 12.5f * u, iy + 4.5f * u));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        sink->Close();
+        t->DrawGeometry(box.Get(), b, sw, g_pillStroke.Get());
+    }
+    PCWSTR label = CfgT(L"Open", L"Abrir");
+    if (g_pillTextFmt) {
+        D2D1_TEXT_ANTIALIAS_MODE keep = t->GetTextAntialiasMode();
+        t->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);   // (clean edges on a see-through window)
+        t->DrawText(label, (UINT32)wcslen(label), g_pillTextFmt.Get(), D2D1::RectF(ix + 21 * s, r.top, r.right - 8 * s, r.bottom - 1 * s), b);
+        t->SetTextAntialiasMode(keep);
+    }
+}
 void PushOpacity(float a);
 D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a);
 // Item under the mouse in the menus (every theme): the theme's glass, a solid color (macOS), a frosted color or two colors.
@@ -8232,6 +10891,8 @@ void VisibleRange(const Layout& L, float scroll, int count, int& first, int& las
         first = p * L.perPage; last = std::min(count, (p + 2) * L.perPage);
     } else {
         int firstRow = std::max(0, (int)(scroll / L.cellHeight));
+        if (L.list && g_rowExpandIdx >= 0)   // (rows under an opened picture are lower than their number says)
+            firstRow = std::max(0, firstRow - (int)std::ceil(RowExpandExtra(L.scale) / L.cellHeight) - 1);
         int lastRow = (int)((scroll + L.viewBottom - L.viewTop) / L.cellHeight) + 1;
         first = firstRow * L.columns; last = std::min(count, (lastRow + 1) * L.columns);
     }
@@ -8283,14 +10944,19 @@ void DrawPageDots(const Layout& L, float scroll, float a) {
     }
 }
 
+D2D1_RECT_F VoiceButtonRect(const Layout& L);
 D2D1_RECT_F QueryTextRect(const Layout& L) {
     float s = L.scale; bool siri = g_settings.siri;
     bool box = g_settings.searchBox && !siri;
     float reserve = g_query.empty() ? 46.0f : 38.0f;          // empty: room for the "..." button
     if (siri) reserve = g_query.empty() ? 52.0f : 62.0f;
     float textLeft = (siri ? 62.0f : (box ? 34.0f : 30.0f)) * s;
-    return D2D1::RectF(L.search.left + textLeft, L.search.top,
-                       L.search.right - reserve * s, L.search.bottom);
+    float right = L.search.right - reserve * s;
+    if (VoiceShown()) {   // the microphone at the right end (and the X before it while typing)
+        right = std::min(L.search.right - (siri ? 52.0f : 46.0f) * s, VoiceButtonRect(L).left - 8 * s);
+        if (!g_query.empty()) right = std::min(right, ClearButtonRect(L).left - 8 * s);
+    }
+    return D2D1::RectF(L.search.left + textLeft, L.search.top, std::max(L.search.left + textLeft, right), L.search.bottom);
 }
 
 // The typed text laid out on one line. When it is wider than the bar, it slides left so its end stays
@@ -8319,6 +10985,1333 @@ size_t QueryIndexAtPoint(const Layout& L, float x, float y) {
     BOOL trailing = FALSE, inside = FALSE;
     layout->HitTestPoint(x - origin.x, y - origin.y, &trailing, &inside, &hit);
     return std::min<size_t>(hit.textPosition + (trailing ? hit.length : 0), g_query.size());
+}
+
+// ---------- Spoken replies: Siri answers aloud (a Windows voice, on this PC) ----------
+// What was asked by voice is answered aloud: "Abrindo Spotify", "Bluetooth ligado", the weather, what a search found
+// and (Everything) the conversation's answers. Windows' own voices through SAPI, offline: both its classic voices and
+// the newer ones Windows keeps for apps (OneCore). Narrator's natural voices are Narrator's only (Windows doesn't offer
+// them to other programs); a voice added by another program (an adapter) shows up in the list like any other
+namespace tts {
+const CLSID kClsidVoice = {0x96749377, 0x3391, 0x11D2, {0x9E, 0xE3, 0x00, 0xC0, 0x4F, 0x79, 0x73, 0x96}};
+const CLSID kClsidCategory = {0xa910187f, 0x0c7a, 0x45ac, {0x92, 0xcc, 0x59, 0xed, 0xaf, 0xb7, 0x7b, 0x53}};
+constexpr PCWSTR kCategories[] = {L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech_OneCore\\Voices", L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices"};
+struct Voice { std::wstring name, language; bool onecore; ComPtr<ISpObjectToken> token; };
+[[clang::no_destroy]] std::vector<Voice> g_voices;   // read once (and again when the list is opened in the settings); let go in Free()
+bool g_listed;
+[[clang::no_destroy]] ComPtr<ISpVoice> g_speaker;
+std::wstring g_using;          // the voice it speaks with now
+bool g_long;                   // speaking a conversation's answer (stopped when the card or the launcher goes)
+double g_askedAt = -1e9;       // when something was last asked by voice (only that is answered aloud)
+// Every voice Windows offers to programs here (the newer ones first), each once
+const std::vector<Voice>& List(bool again = false) {
+    if (g_listed && !again) return g_voices;
+    g_listed = true;
+    g_voices.clear();
+    for (int c = 0; c < 2; c++) {
+        ComPtr<ISpObjectTokenCategory> cat;
+        ComPtr<IEnumSpObjectTokens> en;
+        ULONG n = 0;
+        if (FAILED(CoCreateInstance(kClsidCategory, nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)cat.GetAddressOf())) ||
+            FAILED(cat->SetId(kCategories[c], FALSE)) || FAILED(cat->EnumTokens(nullptr, nullptr, &en)) || !en || FAILED(en->GetCount(&n)))
+            continue;
+        for (ULONG i = 0; i < n; i++) {
+            Voice v;
+            v.onecore = c == 0;
+            LPWSTR name = nullptr, lang = nullptr;
+            if (FAILED(en->Item(i, &v.token)) || !v.token) continue;
+            v.token->GetStringValue(nullptr, &name);
+            ComPtr<ISpDataKey> attrs;
+            if (SUCCEEDED(v.token->OpenKey(L"Attributes", &attrs)) && attrs) attrs->GetStringValue(L"Language", &lang);
+            if (name) v.name = name;
+            if (lang) v.language = lang;
+            CoTaskMemFree(name); CoTaskMemFree(lang);
+            if (v.name.empty() || std::any_of(g_voices.begin(), g_voices.end(), [&](const Voice& o) { return !_wcsicmp(o.name.c_str(), v.name.c_str()); })) continue;
+            Wh_Log(L"Speech: voice \"%ls\" (language %ls, %ls)", v.name.c_str(), v.language.c_str(), v.onecore ? L"apps" : L"classic");
+            g_voices.push_back(std::move(v));
+        }
+    }
+    Wh_Log(L"Speech: %d voices", (int)g_voices.size());
+    return g_voices;
+}
+// The voice to speak with: the one chosen (by name), or one in the launcher's language (Portuguese: Brazil first)
+const Voice* Pick() {
+    const auto& all = List();
+    if (!g_settings.voiceReplyVoice.empty())
+        for (const auto& v : all) if (!_wcsicmp(v.name.c_str(), g_settings.voiceReplyVoice.c_str())) return &v;
+    bool pt = g_uiLanguage == UiLanguage::Portuguese;
+    auto speaks = [](const Voice& v, PCWSTR code) {   // (Language is hex LCIDs: "416", "409;9")
+        std::wstring l = L";" + ToLower(v.language) + L";";
+        return l.find(std::wstring(L";") + code + L";") != std::wstring::npos;
+    };
+    for (PCWSTR code : pt ? std::initializer_list<PCWSTR>{L"416", L"816"} : std::initializer_list<PCWSTR>{L"409", L"809", L"c09", L"1009"})
+        for (const auto& v : all) if (speaks(v, code)) return &v;
+    return all.empty() ? nullptr : &all[0];
+}
+bool AiSpeak(const std::wstring& text);   // the natural AI voice (see aitts): false when it can't be used here
+void AiStop();
+void SayWindows(const std::wstring& t);
+// Says it (cutting what was being said); long: a conversation's answer
+void Say(const std::wstring& text, bool longText = false) {
+    if (text.empty() || g_settings.voiceReply == 0) return;
+    // What reads oddly aloud goes: emoji, list marks, the "…" of a status
+    std::wstring t;
+    for (wchar_t c : text) {
+        if (c >= 0xD800 && c <= 0xDFFF) continue;              // (emoji)
+        if (c == L'\u2026' || c == L'*' || c == L'#' || c == L'`' || c == L'\u2022') { t += L' '; continue; }
+        t += c;
+    }
+    g_long = longText;
+    if (g_speaker) g_speaker->Speak(nullptr, SPF_PURGEBEFORESPEAK, nullptr);   // (the Windows voice stops either way)
+    AiStop();
+    if (g_settings.voiceReplyAi && AiSpeak(t)) return;   // (natural, a moment later; if it fails, the Windows voice says it)
+    SayWindows(t);
+}
+// The Windows voice says it
+void SayWindows(const std::wstring& t) {
+    if (t.empty()) return;
+    if (!g_speaker && FAILED(CoCreateInstance(kClsidVoice, nullptr, CLSCTX_ALL, __uuidof(ISpVoice), (void**)g_speaker.GetAddressOf()))) {
+        Wh_Log(L"Speech: no voice engine");
+        return;
+    }
+    const Voice* v = Pick();
+    if (v && v->name != g_using) {   // (the voice chosen, or one in the launcher's language)
+        HRESULT hr = g_speaker->SetVoice(v->token.Get());
+        Wh_Log(L"Speech: speaking with \"%ls\" (%08X)", v->name.c_str(), (unsigned)hr);
+        g_using = SUCCEEDED(hr) ? v->name : std::wstring();
+    }
+    HRESULT hr = g_speaker->Speak(t.c_str(), SPF_ASYNC | SPF_PURGEBEFORESPEAK | SPF_IS_NOT_XML, nullptr);
+    if (FAILED(hr)) Wh_Log(L"Speech: could not speak (%08X)", (unsigned)hr);
+}
+// Something asked by voice is answered aloud (asked by typing: quiet)
+bool Asked() { return g_settings.voiceReply > 0 && Now() - g_askedAt < 20; }
+void Reply(const std::wstring& text) { if (Asked()) Say(text); }
+void Stop() {
+    if (g_speaker) g_speaker->Speak(nullptr, SPF_PURGEBEFORESPEAK, nullptr);
+    AiStop();
+    g_long = false;
+}
+void StopLong() { if (g_long) Stop(); }   // the conversation's answer, when its card or the launcher goes
+void Free() { Stop(); g_speaker.Reset(); std::vector<Voice>().swap(g_voices); g_listed = false; g_using.clear(); }
+// A search asked by voice: what it found is said once the files are in (or now, when files aren't searched)
+std::wstring g_search;
+double g_searchAt = -1e9;
+}  // namespace tts
+
+// ---------- Voice: the microphone in the search bar ----------
+// A click (or the voice shortcut, or "Hey Siri") listens. Two engines: AI with the user's key (the mod records and an
+// AI service writes what was said, see AiListen) or Windows' voice typing (Win+H, in a hidden field). What was said is
+// typed in the bar, so it searches like typing; said as a command ("ligar o bluetooth", "abrir Spotify"), it is done
+// right away, and a question goes to the conversation
+void StartFrames();
+constexpr UINT WM_APP_VOICE = WM_APP + 12;
+std::atomic<bool> g_voiceListening{false}, g_voiceCancel{false};
+double g_voiceEndedAt = -1e9;   // when the last listening gave its result
+HANDLE g_voiceThread;
+double g_voiceStart;
+bool g_voiceHover;
+bool g_voiceSpaceEaten;   // the voice shortcut started the microphone: its space is not typed
+struct VoiceResult { std::wstring text; HRESULT hr = S_OK; std::wstring error; };   // hr E_ABORT: canceled; error: for the user
+void AiListen(VoiceResult* res);   // the AI speech engine: records, sends to the user's service, the text back
+
+namespace voice {
+// Waits for a WinRT async operation (the weather's location); stops it when the listening is canceled.
+// Returns its error (S_OK when it completed)
+HRESULT Await(IInspectable* op, IInspectable** result, int seconds) {
+    if (!op) return E_POINTER;
+    ComPtr<quickradio::IAsyncInfoMin> info;
+    if (FAILED(op->QueryInterface(quickradio::kIidAsyncInfo, (void**)info.GetAddressOf()))) return E_NOINTERFACE;
+    int status = 0;
+    for (int i = 0; i < seconds * 100 && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) {
+        if (g_voiceCancel) { info->Cancel(); return E_ABORT; }
+        Sleep(10);
+    }
+    if (status == 0) { info->Cancel(); return HRESULT_FROM_WIN32(ERROR_TIMEOUT); }
+    if (status != 1) { HRESULT hr = E_FAIL; info->get_ErrorCode(&hr); return FAILED(hr) ? hr : E_FAIL; }
+    return static_cast<quickradio::IAsyncOperationMin*>(op)->GetResults(result);
+}
+}  // namespace voice
+
+// The microphone's worker (AI speech): one thread for the whole session, so a click listens at once.
+// Asked by g_voiceCmd + g_voiceWake: 2 listen, 3 end
+HANDLE g_voiceWake;
+std::atomic<int> g_voiceCmd{0};
+DWORD WINAPI VoiceThread(void*) {
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);   // (the microphone's lookup uses COM)
+    for (;;) {
+        WaitForSingleObject(g_voiceWake, INFINITE);
+        int cmd = g_voiceCmd.exchange(0);
+        if (cmd == 3) break;
+        if (cmd != 2) continue;
+        auto* res = new VoiceResult;
+        AiListen(res);
+        HWND w = g_wnd;
+        if (!w || !PostMessageW(w, WM_APP_VOICE, 0, (LPARAM)res)) { delete res; g_voiceListening = false; }
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
+// The AI service's settings, copied for the microphone's worker when it is asked to listen (it never reads g_settings,
+// which a settings reload replaces on the launcher's thread)
+struct VoiceAiCfg { std::wstring prov, url, model, key; };
+SRWLOCK g_voiceAiCfgLock = SRWLOCK_INIT;
+[[clang::no_destroy]] VoiceAiCfg g_voiceAiCfg;
+VoiceAiCfg VoiceAiCfgNow() {
+    AcquireSRWLockShared(&g_voiceAiCfgLock);
+    VoiceAiCfg c = g_voiceAiCfg;
+    ReleaseSRWLockShared(&g_voiceAiCfgLock);
+    return c;
+}
+// Starts the worker if needed and asks it something (2 listen, 3 end)
+bool VoiceAsk(int cmd) {
+    if (cmd == 2) {
+        AcquireSRWLockExclusive(&g_voiceAiCfgLock);
+        g_voiceAiCfg = {g_settings.voiceAiProvider, g_settings.voiceAiUrl, g_settings.voiceAiModel, g_settings.voiceAiKey};
+        ReleaseSRWLockExclusive(&g_voiceAiCfgLock);
+    }
+    if (!g_voiceWake) g_voiceWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_voiceWake) return false;
+    if (!g_voiceThread) {
+        if (cmd == 3) return true;
+        g_voiceThread = CreateThread(nullptr, 0, VoiceThread, nullptr, 0, nullptr);
+        if (!g_voiceThread) return false;
+    }
+    g_voiceCmd = cmd;
+    SetEvent(g_voiceWake);
+    return true;
+}
+
+bool VoiceShown() {
+    if (!g_settings.voiceSearch || !g_shown || g_cfg.active || g_openFolderIndex >= 0 || g_siriTab == 4 || Picking()) return false;
+    return g_settings.siri ? g_pillIntro >= 1.0f && !g_siriClosingPill : true;
+}
+// At the right end of the bar, as on macOS 27 (where the "..." would be): centered half the bar's height from the end
+D2D1_RECT_F VoiceButtonRect(const Layout&) { return GearRect(); }
+bool HitVoice(float x, float y) { return VoiceShown() && g_voiceOrb <= 0.0f && InRect(VoiceButtonRect(g_layout), x, y); }
+
+// Right-click on the microphone: it turns into the settings gear (a click on it opens them); it goes back to the
+// microphone when the mouse leaves it
+bool g_micGear;
+double g_micGearAt = -1;
+void SetMicGear(bool on) {
+    if (on == g_micGear) return;
+    double now = Now(), was = g_micGearAt < 0 ? 1.0 : std::clamp((now - g_micGearAt) / 0.24, 0.0, 1.0);
+    g_micGear = on;
+    g_micGearAt = now - (1.0 - was) * 0.24;
+    StartFrames();
+}
+float MicGearT() {
+    float u = g_micGearAt < 0 ? 1.0f : (float)std::clamp((Now() - g_micGearAt) / 0.24, 0.0, 1.0);
+    return g_micGear ? u : 1.0f - u;
+}
+bool MicGearFading() { return g_micGearAt >= 0 && Now() - g_micGearAt < 0.24; }
+
+// The microphone of macOS (SF Symbols "mic"): a capsule, the cradle under it, the stem and its foot, in thin strokes.
+// gh = the glyph's height
+void DrawMicGlyph(D2D1_POINT_2F c, float gh, float stroke, D2D1_COLOR_F color) {
+    g_brush->SetColor(color);
+    float top = c.y - gh * 0.48f, cw = gh * 0.40f, ch = gh * 0.58f;
+    D2D1_RECT_F capsule = D2D1::RectF(c.x - cw / 2, top, c.x + cw / 2, top + ch);
+    g_target->DrawRoundedRectangle(D2D1::RoundedRect(capsule, cw / 2, cw / 2), g_brush.Get(), stroke);
+    // The cradle: half an ellipse from beside the middle of the capsule round under it
+    float rx = gh * 0.355f, ry = gh * 0.36f, y0 = top + gh * 0.32f;
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (SUCCEEDED(g_d2d->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+        sink->BeginFigure(D2D1::Point2F(c.x - rx, y0), D2D1_FIGURE_BEGIN_HOLLOW);
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(c.x + rx, y0), D2D1::SizeF(rx, ry), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        sink->Close();
+        ComPtr<ID2D1StrokeStyle> round;
+        D2D1_STROKE_STYLE_PROPERTIES sp = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND);
+        g_d2d->CreateStrokeStyle(sp, nullptr, 0, &round);
+        g_target->DrawGeometry(path.Get(), g_brush.Get(), stroke, round.Get());
+        float stemTop = y0 + ry, foot = c.y + gh * 0.46f;
+        g_target->DrawLine(D2D1::Point2F(c.x, stemTop), D2D1::Point2F(c.x, foot), g_brush.Get(), stroke, round.Get());
+        g_target->DrawLine(D2D1::Point2F(c.x - gh * 0.16f, foot), D2D1::Point2F(c.x + gh * 0.16f, foot), g_brush.Get(), stroke, round.Get());
+    }
+}
+
+void DrawVoiceButton(const Layout& L, float a) {
+    if (!VoiceShown() || !g_glyphFormat) return;
+    D2D1_RECT_F r = VoiceButtonRect(L);
+    float s = L.scale, d = r.right - r.left, rad = d / 2, H = L.search.bottom - L.search.top;
+    D2D1_POINT_2F c = D2D1::Point2F((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    // Its size follows the bar, in the proportions of macOS 27: about 30 % of the bar's height, a thin stroke
+    float gh = std::max(13 * s, H * 0.30f), stroke = std::max(1.1f * s, gh * 0.085f);
+    PushOpacity(a);
+    if (g_voiceListening && !VoiceOrbOn()) {
+        // Listening: the button in the selection color, with soft rings going out from it
+        D2D1_COLOR_F accent = Alpha(g_settings.menuSelectionColor, 1.0f);
+        float t = (float)std::fmod((Now() - g_voiceStart) / 1.4, 1.0);
+        for (int k = 0; k < 2; k++) {
+            float p = std::fmod(t + k * 0.5f, 1.0f), rr = rad + p * 10 * s;
+            g_brush->SetColor(Alpha(accent, 0.45f * (1 - p)));
+            g_target->DrawEllipse(D2D1::Ellipse(c, rr, rr), g_brush.Get(), 1.6f * s);
+        }
+        g_target->FillEllipse(D2D1::Ellipse(c, rad, rad), (g_brush->SetColor(accent), g_brush.Get()));
+        DrawMicGlyph(c, gh, stroke, D2D1::ColorF(1, 1, 1, 0.98f));
+        g_target->PopLayer();
+        return;
+    }
+    // The microphone, or (after a right-click) the gear it turns into
+    float e = Ease(MicGearT());
+    if (e > 0.001f) {
+        DrawGlassButton(r, rad, e, g_voiceHover ? 1.6f : 1.15f, false);
+        if (g_settings.chromeRing && !g_settings.light) DrawChromeRing(c, rad, e);
+    } else if (g_voiceHover) {
+        DrawGlassButton(r, rad, 1.0f, 1.35f, false);
+    }
+    if (e < 0.999f) {
+        D2D1::Matrix3x2F base;
+        g_target->GetTransform(&base);
+        float k = 1.0f - 0.45f * e;
+        g_target->SetTransform(D2D1::Matrix3x2F::Scale(k, k, c) * base);
+        DrawMicGlyph(c, gh, stroke, Fg((g_voiceHover ? 0.88f : 0.55f) * (1 - e)));
+        g_target->SetTransform(base);
+    }
+    if (e > 0.001f) {   // the gear turns in from a little smaller
+        D2D1::Matrix3x2F base;
+        g_target->GetTransform(&base);
+        float k = (0.72f + 0.28f * e) * (rad * 2 / (30 * s)) * 0.82f;
+        g_target->SetTransform(D2D1::Matrix3x2F::Scale(k, k, c) * D2D1::Matrix3x2F::Rotation(-70.0f * (1 - e), c) * base);
+        g_brush->SetColor(Fg((g_voiceHover ? 0.92f : 0.72f) * e));
+        g_target->DrawText(L"\uE713", 1, g_glyphFormat.Get(), D2D1::RectF(c.x - 15 * s, c.y - 15 * s, c.x + 15 * s, c.y + 15 * s), g_brush.Get());
+        g_target->SetTransform(base);
+    }
+    g_target->PopLayer();
+}
+
+void SetQuery(const std::wstring& text);
+void QueryChanged();
+void OnChar(WCHAR ch);
+void ClearQuery();
+// Windows' voice typing (Win+H), the other way to listen: when the speech recognizer can't be used here (as can happen
+// with some speech languages or settings), an invisible text field of the launcher takes the focus and Win+H is pressed
+// for it. What voice typing writes there goes to the search bar as it comes; a command (said, then a pause) is done.
+constexpr UINT WM_APP_VOICEKEY = WM_APP + 13;   // a key in that field that belongs to the launcher (wParam: the key)
+constexpr UINT_PTR kTimerVoiceIdle = 18;        // the dictated text stopped changing for a moment
+constexpr UINT_PTR kTimerVoiceStop = 19;        // nothing more was said for a while: voice typing ends (and its panel closes)
+constexpr UINT_PTR kTimerVoiceGone = 20;        // its panel had a moment to close: the field goes away
+constexpr int kVoiceEditId = 4711;
+HWND g_voiceEdit;
+bool g_voiceTyping;
+std::wstring g_voicePendingAction;   // a command heard by voice typing: done once its panel is gone
+struct VoiceFileAsk { std::wstring key; int kind = 0; double at = 0; };
+int MacAlert(PCWSTR text, UINT flags);
+void SendMediaKey(const std::wstring& id);
+std::wstring MediaDoneText(const std::wstring& id);   // a folder or file asked for by voice, until its files come
+void VoiceFileCommand(const std::wstring& name, int kind, bool pending);
+std::wstring PathDisplayName(const std::wstring& path);
+// (A subclass of the field, the launcher's own child window on its own thread)
+LRESULT CALLBACK VoiceEditProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
+    if (m == WM_KEYDOWN && (w == VK_ESCAPE || w == VK_RETURN || w == VK_UP || w == VK_DOWN || w == VK_TAB)) {
+        if (HWND launcher = g_wnd) PostMessageW(launcher, WM_APP_VOICEKEY, w, 0);
+        return 0;
+    }
+    if (m == WM_CHAR && (w == 27 || w == 13 || w == 9)) return 0;
+    if (m == WM_NCDESTROY) RemoveWindowSubclass(h, VoiceEditProc, 1);
+    return DefSubclassProc(h, m, w, l);
+}
+// Voice typing's panel (a window of TextInputHost.exe) is on screen
+bool VoicePanelShown() {
+    bool shown = false;
+    EnumWindows([](HWND w, LPARAM p) -> BOOL {
+        if (!IsWindowVisible(w)) return TRUE;
+        BOOL cloaked = FALSE;
+        if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) return TRUE;
+        RECT r;
+        if (!GetWindowRect(w, &r) || r.right - r.left < 40 || r.bottom - r.top < 40) return TRUE;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!proc) return TRUE;
+        WCHAR path[MAX_PATH]; DWORD n = MAX_PATH;
+        bool host = QueryFullProcessImageNameW(proc, 0, path, &n) && StrStrIW(path, L"\\TextInputHost.exe");
+        CloseHandle(proc);
+        if (host) { *(bool*)p = true; return FALSE; }
+        return TRUE;
+    }, (LPARAM)&shown);
+    return shown;
+}
+void PressWinH() {
+    INPUT in[4] = {};
+    for (auto& i : in) i.type = INPUT_KEYBOARD;
+    in[0].ki.wVk = VK_LWIN; in[1].ki.wVk = 'H';
+    in[2].ki.wVk = 'H'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    in[3].ki.wVk = VK_LWIN; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, in, sizeof(INPUT));
+}
+void LaunchApp(int item);
+void VoiceSearchFor(const std::wstring& what);
+void DropVoiceField() {
+    if (g_wnd) KillTimer(g_wnd, kTimerVoiceGone);
+    if (g_voiceEdit) { HWND e = g_voiceEdit; g_voiceEdit = nullptr; DestroyWindow(e); }
+    if (g_wnd && g_shown && !g_closing) SetFocus(g_wnd);
+    if (!g_voicePendingAction.empty()) {
+        std::wstring target = std::move(g_voicePendingAction);
+        g_voicePendingAction.clear();
+        if (g_shown && !g_closing && !StartQuickStatus(target)) {
+            if (target.rfind(L"open:", 0) == 0 || target.rfind(L"close:", 0) == 0) RunQuickStatusTarget(target, false);
+            else if (target.rfind(L"info:", 0) == 0) { tts::Reply(target.substr(5)); MacAlert(target.c_str() + 5, MB_ICONINFORMATION); }
+            else if (target.rfind(L"media:", 0) == 0) { SendMediaKey(target.substr(6)); tts::Reply(MediaDoneText(target.substr(6))); }
+            else if (target.rfind(L"switch:", 0) == 0) RunQuickStatusTarget(target, false);
+            else if (target.rfind(L"openpath:", 0) == 0) { tts::Reply(std::wstring(CfgT(L"Opening ", L"Abrindo ")) + PathDisplayName(target.substr(9))); RunQuickStatusTarget(target, false); }
+            else if (target.rfind(L"powerwait:", 0) == 0) {   // (no status pill here: asked first, never done at once)
+                std::wstring id = target.substr(10);
+                if (MessageBoxW(g_wnd, Tr(id == L"shutdown" ? L"Shut down" : id == L"restart" ? L"Restart" : id == L"hibernate" ? L"Hibernate" : L"Sign out"),
+                                L"Siri Plus Launchpad", MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST) == IDOK) RunAction(id);
+            }
+            else if (target.rfind(L"power:", 0) == 0) { std::wstring id = target.substr(6); if (!PowerTurnsOff(id)) RunAction(id); }
+            else RunQuickAction(target);
+        }
+    }
+}
+void EndVoiceTyping() {
+    if (!g_voiceTyping) return;
+    g_voiceTyping = false;
+    g_voiceListening = false;
+    quickaudio::CloseMeters();
+    if (g_wnd) { KillTimer(g_wnd, kTimerVoiceIdle); KillTimer(g_wnd, kTimerVoiceStop); }
+    // Its panel stays on screen after the words: Win+H again (still on the field) closes it, then the field goes away
+    if (g_voiceEdit && g_shown && !g_closing && GetForegroundWindow() == g_wnd && VoicePanelShown()) {
+        SetFocus(g_voiceEdit);
+        PressWinH();
+        if (g_wnd) SetTimer(g_wnd, kTimerVoiceGone, 350, nullptr);
+    } else DropVoiceField();
+    Render();
+}
+void StartVoiceTyping() {
+    HWND wnd = g_wnd;
+    if (!wnd || g_voiceTyping) return;
+    const D2D1_RECT_F& b = g_layout.search;
+    HINSTANCE inst = (HINSTANCE)GetWindowLongPtrW(wnd, GWLP_HINSTANCE);
+    // Where the text of the bar goes (voice typing shows its panel near it); the field itself is never drawn
+    g_voiceEdit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, (int)b.left + 60, (int)b.top + 4,
+                                  std::max(40, (int)(b.right - b.left) - 120), std::max(16, (int)(b.bottom - b.top) - 8), wnd,
+                                  (HMENU)(INT_PTR)kVoiceEditId, inst, nullptr);
+    if (!g_voiceEdit) { Wh_Log(L"Voice typing: no field (%u)", GetLastError()); return; }
+    SetWindowSubclass(g_voiceEdit, VoiceEditProc, 1, 0);
+    SetWindowTextW(g_voiceEdit, g_query.c_str());
+    SendMessageW(g_voiceEdit, EM_SETSEL, g_query.size(), g_query.size());
+    SetFocus(g_voiceEdit);
+    g_voiceTyping = true;
+    g_voiceListening = true;
+    g_voiceStart = Now();
+    // Win+H opens voice typing for the focused field: only when the launcher really has the focus (else it would open
+    // in the program the user was in). Voice typing's own panel is left as Windows shows it
+    if (GetForegroundWindow() != wnd) SetForegroundWindow(wnd);
+    if (GetForegroundWindow() != wnd) {
+        Wh_Log(L"Voice typing: the launcher doesn't have the focus; not started");
+        g_voiceTyping = false; g_voiceListening = false;
+        HWND e = g_voiceEdit; g_voiceEdit = nullptr; DestroyWindow(e);
+        return;
+    }
+    PressWinH();
+    SetTimer(wnd, kTimerVoiceStop, 10000, nullptr);   // nothing said in 10 s: it ends
+    StartFrames(); Render();
+}
+// The field changed (voice typing wrote, or the keyboard): the bar follows it
+void VoiceTypingChanged() {
+    if (!g_voiceEdit) return;
+    int n = GetWindowTextLengthW(g_voiceEdit);
+    std::wstring text(n, L'\0');
+    if (n > 0) GetWindowTextW(g_voiceEdit, text.data(), n + 1);
+    if (text == g_query) return;
+    if (text.rfind(g_query, 0) != 0 || g_query.empty()) {   // not just more text: typed again from the start
+        if (!g_query.empty()) { ClearQuery(); QueryChanged(); }
+        for (WCHAR ch : text) OnChar(ch);
+    } else {
+        for (size_t i = g_query.size(); i < text.size(); i++) OnChar(text[i]);
+    }
+    if (g_wnd) { SetTimer(g_wnd, kTimerVoiceIdle, 1500, nullptr); SetTimer(g_wnd, kTimerVoiceStop, 4000, nullptr); }   // 4 s of quiet ends it
+}
+namespace closeapp { std::vector<HWND> Windows(const App& a); }
+int MacAlert(PCWSTR text, UINT flags);
+void RunQuickStatusTarget(const std::wstring& target, bool atEnd);
+// ---------- Timers and reminders: kept on this PC (<mod storage>\Reminders.txt), said and shown when due ----------
+constexpr UINT_PTR kTimerReminder = 45;      // the next timer or reminder is due
+constexpr UINT_PTR kTimerReminderSay = 46;   // ...and, after its sound, it is said
+// ---------- Windows notifications (toasts) under the mod's own name ("Siri Plus Launchpad") ----------
+// The name is given to Windows once (HKCU\Software\Classes\AppUserModelId\<id>: DisplayName), as for any desktop app
+// that shows notifications. WinRT is reached through combase.dll; only the few methods used are declared here
+namespace toast {
+constexpr WCHAR kAumid[] = L"Windhawk.SiriPlusLaunchpad";
+constexpr IID kIidStatics = {0x50ac103f, 0xd235, 0x4598, {0xbb, 0xef, 0x98, 0xfe, 0x4d, 0x1a, 0x3a, 0xd4}};
+constexpr IID kIidNotifier = {0x75927b93, 0x03f3, 0x41ec, {0x91, 0xd3, 0x6e, 0x5b, 0xac, 0x1b, 0x38, 0xe7}};
+constexpr IID kIidNotifier2 = {0x354389c6, 0x7c01, 0x4bd5, {0x9c, 0x20, 0x60, 0x43, 0x40, 0xcd, 0x2b, 0x74}};
+constexpr IID kIidFactory = {0x04124b20, 0x82c6, 0x4229, {0xb1, 0x09, 0xfd, 0x9e, 0xd4, 0x66, 0x2b, 0x53}};
+constexpr IID kIidToast2 = {0x9dfb9fd1, 0x143a, 0x490e, {0x90, 0xbf, 0xb9, 0xfb, 0xa7, 0x13, 0x2d, 0xe7}};
+constexpr IID kIidToast4 = {0x15154935, 0x28ea, 0x4727, {0x88, 0xe9, 0xc5, 0x86, 0x80, 0xe2, 0xd1, 0x18}};
+constexpr IID kIidData = {0x9ffd2312, 0x9d6a, 0x4aaf, {0xb6, 0xac, 0xff, 0x17, 0xf0, 0xc1, 0xf2, 0x80}};
+constexpr IID kIidXmlIO = {0x6cd0e74e, 0xee65, 0x4489, {0x9e, 0xbf, 0xca, 0x43, 0xe8, 0x7b, 0xa6, 0x37}};
+constexpr IID kIidXmlDoc = {0xf7f3a506, 0x1e87, 0x42d6, {0xbc, 0xfb, 0xb8, 0xc8, 0x09, 0xfa, 0x54, 0x94}};
+struct IStatics : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE CreateToastNotifier(IInspectable** notifier) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateToastNotifierWithId(HSTRING id, IInspectable** notifier) = 0;
+};
+struct INotifier : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE Show(IInspectable* toast) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Hide(IInspectable* toast) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Setting(int* setting) = 0;   // 0 enabled; else turned off (by the user, a policy…)
+};
+struct INotifier2 : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE UpdateWithTagAndGroup(IInspectable* data, HSTRING tag, HSTRING group, int* result) = 0;   // 0 done, 1 failed, 2 not there
+};
+struct IFactory : IInspectable { virtual HRESULT STDMETHODCALLTYPE CreateToastNotification(IInspectable* xml, IInspectable** toast) = 0; };
+struct IToast2 : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE put_Tag(HSTRING v) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Tag(HSTRING* v) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Group(HSTRING v) = 0;
+};
+struct IToast4 : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_Data(IInspectable** v) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Data(IInspectable* v) = 0;
+};
+struct IMapStr : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE Lookup(HSTRING key, HSTRING* value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Size(UINT32* size) = 0;
+    virtual HRESULT STDMETHODCALLTYPE HasKey(HSTRING key, boolean* found) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetView(IInspectable** view) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Insert(HSTRING key, HSTRING value, boolean* replaced) = 0;
+};
+struct IData : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_Values(IMapStr** values) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_SequenceNumber(UINT32* n) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_SequenceNumber(UINT32 n) = 0;
+};
+struct IXmlIO : IInspectable { virtual HRESULT STDMETHODCALLTYPE LoadXml(HSTRING xml) = 0; };
+
+using GetFactory_t = HRESULT(WINAPI*)(HSTRING, REFIID, void**);
+using Activate_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
+using MakeString_t = HRESULT(WINAPI*)(PCWSTR, UINT32, HSTRING*);
+using FreeString_t = HRESULT(WINAPI*)(HSTRING);
+struct Api { GetFactory_t factory = nullptr; Activate_t activate = nullptr; MakeString_t make = nullptr; FreeString_t free = nullptr; };
+const Api& Funcs() {
+    static Api api = [] {
+        Api a;
+        if (HMODULE m = GetModuleHandleW(L"combase.dll")) {
+            a.factory = (GetFactory_t)GetProcAddress(m, "RoGetActivationFactory");
+            a.activate = (Activate_t)GetProcAddress(m, "RoActivateInstance");
+            a.make = (MakeString_t)GetProcAddress(m, "WindowsCreateString");
+            a.free = (FreeString_t)GetProcAddress(m, "WindowsDeleteString");
+        }
+        return a;
+    }();
+    return api;
+}
+struct Str {   // an HSTRING for one call
+    HSTRING h = nullptr;
+    explicit Str(const std::wstring& s) { if (Funcs().make) Funcs().make(s.c_str(), (UINT32)s.size(), &h); }
+    ~Str() { if (h && Funcs().free) Funcs().free(h); }
+    Str(const Str&) = delete;
+    Str& operator=(const Str&) = delete;
+};
+std::wstring Escape(const std::wstring& t) {
+    std::wstring o;
+    for (wchar_t c : t) {
+        if (c == L'&') o += L"&amp;"; else if (c == L'<') o += L"&lt;"; else if (c == L'>') o += L"&gt;";
+        else if (c == L'"') o += L"&quot;"; else if (c == L'\'') o += L"&apos;"; else o += c;
+    }
+    return o;
+}
+// The mod's name for Windows' notifications (once a run). The key is volatile: Windows drops it at sign-out even if
+// the mod never gets to remove it. Its parent stays non-volatile (other apps keep lasting entries under it, which a
+// volatile parent wouldn't allow); a parent this run created is removed with the key if nothing else is in it
+bool g_registered;
+bool g_createdParent;
+void Register() {
+    if (g_registered) return;
+    g_registered = true;
+    HKEY parent = nullptr;
+    DWORD made = 0;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\AppUserModelId", 0, nullptr, REG_OPTION_NON_VOLATILE,
+                        KEY_CREATE_SUB_KEY | KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE | DELETE, nullptr, &parent, &made) != ERROR_SUCCESS)
+        return;
+    if (made == REG_CREATED_NEW_KEY) g_createdParent = true;
+    RegDeleteTreeW(parent, kAumid);   // (REG_OPTION_VOLATILE is ignored for a key that already exists, e.g. a test build's)
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(parent, kAumid, 0, nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        static constexpr WCHAR kName[] = L"Siri Plus Launchpad";
+        RegSetValueExW(key, L"DisplayName", 0, REG_SZ, (const BYTE*)kName, sizeof(kName));
+        RegCloseKey(key);
+    }
+    RegCloseKey(parent);
+}
+[[clang::no_destroy]] ComPtr<INotifier> g_notifier;
+bool g_broken;   // notifications can't be shown this way here (the old balloon is used)
+bool g_turnedOff;   // the user turned the mod's notifications off in Windows (nothing else is shown in their place)
+INotifier* Notifier() {
+    if (g_notifier || g_broken) return g_notifier.Get();
+    const Api& f = Funcs();
+    if (!f.factory || !f.activate || !f.make || !f.free) { g_broken = true; return nullptr; }
+    Register();
+    ComPtr<IStatics> statics;
+    ComPtr<IInspectable> n;
+    static constexpr WCHAR kClass[] = L"Windows.UI.Notifications.ToastNotificationManager";
+    HRESULT hr;
+    if (FAILED(hr = f.factory(Str(kClass).h, kIidStatics, (void**)statics.GetAddressOf())) ||
+        FAILED(hr = statics->CreateToastNotifierWithId(Str(kAumid).h, &n)) ||
+        FAILED(hr = n->QueryInterface(kIidNotifier, (void**)g_notifier.GetAddressOf()))) {
+        g_notifier.Reset();
+        Wh_Log(L"Notifications: unavailable (%08X)", (unsigned)hr);
+        g_broken = true;
+        return nullptr;
+    }
+    return g_notifier.Get();
+}
+// A notification from its XML (tag and group: to update or replace it later); null: not shown
+ComPtr<IInspectable> Show(const std::wstring& xml, const std::wstring& tag, const std::wstring& group,
+                          const std::vector<std::pair<std::wstring, std::wstring>>& values = {}) {
+    INotifier* notifier = Notifier();
+    if (!notifier) return nullptr;
+    int setting = 0;
+    g_turnedOff = SUCCEEDED(notifier->get_Setting(&setting)) && setting != 0;
+    if (g_turnedOff) { Wh_Log(L"Notifications: turned off for the mod (%d)", setting); return nullptr; }
+    const Api& f = Funcs();
+    ComPtr<IInspectable> doc, docIface, toastObj;
+    ComPtr<IXmlIO> io;
+    ComPtr<IFactory> factory;
+    HRESULT hr;
+    static constexpr WCHAR kXml[] = L"Windows.Data.Xml.Dom.XmlDocument", kToast[] = L"Windows.UI.Notifications.ToastNotification";
+    if (FAILED(hr = f.activate(Str(kXml).h, &doc)) || FAILED(hr = doc->QueryInterface(kIidXmlIO, (void**)io.GetAddressOf())) ||
+        FAILED(hr = io->LoadXml(Str(xml).h)) || FAILED(hr = doc->QueryInterface(kIidXmlDoc, (void**)docIface.GetAddressOf())) ||
+        FAILED(hr = f.factory(Str(kToast).h, kIidFactory, (void**)factory.GetAddressOf())) ||
+        FAILED(hr = factory->CreateToastNotification(docIface.Get(), &toastObj))) {
+        Wh_Log(L"Notifications: not made (%08X)", (unsigned)hr);
+        return nullptr;
+    }
+    ComPtr<IToast2> t2;
+    if (SUCCEEDED(toastObj->QueryInterface(kIidToast2, (void**)t2.GetAddressOf()))) { t2->put_Tag(Str(tag).h); t2->put_Group(Str(group).h); }
+    if (!values.empty()) {   // values the notification shows through {bindings} (updated later)
+        ComPtr<IInspectable> dataObj;
+        ComPtr<IData> data;
+        ComPtr<IMapStr> map;
+        ComPtr<IToast4> t4;
+        static constexpr WCHAR kData[] = L"Windows.UI.Notifications.NotificationData";
+        if (SUCCEEDED(f.activate(Str(kData).h, &dataObj)) && SUCCEEDED(dataObj->QueryInterface(kIidData, (void**)data.GetAddressOf())) &&
+            SUCCEEDED(data->get_Values(&map)) && SUCCEEDED(toastObj->QueryInterface(kIidToast4, (void**)t4.GetAddressOf()))) {
+            for (const auto& [k, v] : values) { boolean replaced = 0; map->Insert(Str(k).h, Str(v).h, &replaced); }
+            data->put_SequenceNumber(1);
+            t4->put_Data(data.Get());
+        }
+    }
+    if (FAILED(hr = notifier->Show(toastObj.Get()))) { Wh_Log(L"Notifications: not shown (%08X)", (unsigned)hr); return nullptr; }
+    return toastObj;
+}
+// New values for a notification shown with bindings. 0 done, 1 failed, 2 no longer there (the user closed it)
+int Update(const std::wstring& tag, const std::wstring& group, const std::vector<std::pair<std::wstring, std::wstring>>& values, UINT32 sequence) {
+    INotifier* notifier = Notifier();
+    if (!notifier) return 1;
+    const Api& f = Funcs();
+    ComPtr<INotifier2> n2;
+    ComPtr<IInspectable> dataObj;
+    ComPtr<IData> data;
+    ComPtr<IMapStr> map;
+    static constexpr WCHAR kData[] = L"Windows.UI.Notifications.NotificationData";
+    if (FAILED(notifier->QueryInterface(kIidNotifier2, (void**)n2.GetAddressOf())) || FAILED(f.activate(Str(kData).h, &dataObj)) ||
+        FAILED(dataObj->QueryInterface(kIidData, (void**)data.GetAddressOf())) || FAILED(data->get_Values(&map)))
+        return 1;
+    for (const auto& [k, v] : values) { boolean replaced = 0; map->Insert(Str(k).h, Str(v).h, &replaced); }
+    data->put_SequenceNumber(sequence);
+    int result = 1;
+    if (FAILED(n2->UpdateWithTagAndGroup(data.Get(), Str(tag).h, Str(group).h, &result))) return 1;
+    return result;
+}
+void Hide(IInspectable* toastObj) { if (INotifier* n = Notifier(); n && toastObj) n->Hide(toastObj); }
+// A plain notification that stays on screen until closed (a timer that ended, a reminder): with its sound
+bool Alert(const std::wstring& title, const std::wstring& text, const std::wstring& tag) {
+    std::wstring xml = L"<toast scenario=\"reminder\" launch=\"siri-alert\"><visual><binding template=\"ToastGeneric\"><text>" + Escape(title) +
+                       L"</text><text>" + Escape(text) + L"</text></binding></visual><audio src=\"ms-winsoundevent:Notification.Reminder\"/>"
+                       L"<actions><action content=\"" + Escape(CfgT(L"Dismiss", L"Dispensar")) + L"\" arguments=\"dismiss\" activationType=\"system\"/></actions></toast>";
+    return Show(xml, tag, L"siri").Get() != nullptr;
+}
+// At unload (and when the launcher starts, for one left by an Explorer that closed): the notifier goes, and so does the
+// name given to Windows (written again when a notification is next shown)
+void Free() {
+    g_notifier.Reset();
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\AppUserModelId\\") + kAumid).c_str());
+    if (g_createdParent) RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\Classes\\AppUserModelId");   // (fails while another app's entry is there)
+    g_createdParent = false;
+    g_registered = false;
+}
+}  // namespace toast
+
+namespace timerpill { void Update(); void Done(const std::wstring& text); }
+namespace timertoast { void Update(); void Hide(); }
+namespace reminders {
+struct Item { long long due; int kind; long long length; std::wstring label; };   // due: Unix seconds (UTC); kind 0 timer, 1 reminder
+std::vector<Item> g_items;
+std::wstring g_say;                          // what is said once the sound has played
+std::vector<HANDLE> g_notifyThreads;         // the notifications on screen (each removes its tray icon after a while)
+std::atomic<bool> g_notifyStop{false};
+UINT g_notifyId = 100;
+
+long long NowUnix() {
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULARGE_INTEGER u{ft.dwLowDateTime, ft.dwHighDateTime};
+    return (long long)((u.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+SYSTEMTIME LocalOf(long long unix) {
+    ULARGE_INTEGER u;
+    u.QuadPart = (ULONGLONG)unix * 10000000ULL + 116444736000000000ULL;
+    FILETIME ft{u.LowPart, u.HighPart};
+    SYSTEMTIME utc{}, local{};
+    FileTimeToSystemTime(&ft, &utc);
+    SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local);
+    return local;
+}
+long long UnixOfLocal(const SYSTEMTIME& local) {
+    SYSTEMTIME utc{};
+    if (!TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc)) return 0;
+    FILETIME ft;
+    SystemTimeToFileTime(&utc, &ft);
+    ULARGE_INTEGER u{ft.dwLowDateTime, ft.dwHighDateTime};
+    return (long long)((u.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+// When it is due: in that long, or at that time of day (today, or tomorrow when it has passed / was asked)
+long long DueOf(const ReminderAsk& a) {
+    long long now = NowUnix();
+    if (a.seconds > 0) return now + a.seconds;
+    SYSTEMTIME t = LocalOf(now);
+    t.wHour = (WORD)std::max(0, a.hour); t.wMinute = (WORD)a.minute; t.wSecond = 0; t.wMilliseconds = 0;
+    long long due = UnixOfLocal(t);
+    if (!due) return 0;
+    if (a.days) due += 86400LL * a.days;
+    else if (due <= now) due += 86400;
+    return due;
+}
+// "10 minutos", "1 hora e 30 minutos", "45 segundos"
+std::wstring LengthText(long long s) {
+    long long h = s / 3600, m = (s % 3600) / 60, sec = s % 60;
+    bool pt = g_uiLanguage == UiLanguage::Portuguese;
+    auto part = [&](long long n, PCWSTR one, PCWSTR many, PCWSTR oneEn, PCWSTR manyEn) {
+        return std::to_wstring(n) + L" " + (pt ? (n == 1 ? one : many) : (n == 1 ? oneEn : manyEn));
+    };
+    std::vector<std::wstring> parts;
+    if (h) parts.push_back(part(h, L"hora", L"horas", L"hour", L"hours"));
+    if (m) parts.push_back(part(m, L"minuto", L"minutos", L"minute", L"minutes"));
+    if (sec && !h) parts.push_back(part(sec, L"segundo", L"segundos", L"second", L"seconds"));
+    std::wstring out;
+    for (size_t i = 0; i < parts.size(); i++) out += (i ? (i + 1 == parts.size() ? (pt ? L" e " : L" and ") : L", ") : L"") + parts[i];
+    return out;
+}
+// "15:30", "amanhã às 9:00"
+std::wstring ClockText(long long due) {
+    SYSTEMTIME t = LocalOf(due), today = LocalOf(NowUnix());
+    wchar_t hm[16];
+    swprintf(hm, 16, L"%d:%02d", t.wHour, t.wMinute);
+    bool sameDay = t.wYear == today.wYear && t.wMonth == today.wMonth && t.wDay == today.wDay;
+    if (sameDay) return CfgT(L"at ", L"às ") + std::wstring(hm);
+    return CfgT(L"tomorrow at ", L"amanhã às ") + std::wstring(hm);
+}
+std::wstring File() {
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Reminders.txt";
+}
+void Save() {
+    std::wstring path = File();
+    if (path.empty()) return;
+    if (g_items.empty()) { DeleteFileW(path.c_str()); return; }
+    std::wstring text;
+    for (const auto& i : g_items) {
+        std::wstring label = i.label;
+        for (auto& c : label) if (c == L'\t' || c == L'\n' || c == L'\r') c = L' ';
+        text += std::to_wstring(i.due) + L"\t" + std::to_wstring(i.kind) + L"\t" + std::to_wstring(i.length) + L"\t" + label + L"\n";
+    }
+    std::string data(WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), data.data(), (int)data.size(), nullptr, nullptr);
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD w = 0;
+    WriteFile(f, data.data(), (DWORD)data.size(), &w, nullptr);
+    CloseHandle(f);
+}
+void Load() {
+    g_items.clear();
+    std::wstring path = File();
+    HANDLE f = path.empty() ? INVALID_HANDLE_VALUE : CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::string data;
+    DWORD size = GetFileSize(f, nullptr), read = 0;
+    if (size != INVALID_FILE_SIZE && size < (1u << 20)) {
+        data.resize(size);
+        if (!ReadFile(f, data.data(), size, &read, nullptr)) read = 0;
+        data.resize(read);
+    }
+    CloseHandle(f);
+    std::wstring text(MultiByteToWideChar(CP_UTF8, 0, data.data(), (int)data.size(), nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, data.data(), (int)data.size(), text.data(), (int)text.size());
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find(L'\n', pos);
+        if (end == std::wstring::npos) end = text.size();
+        std::wstring line = text.substr(pos, end - pos);
+        pos = end + 1;
+        size_t a = line.find(L'\t'), b = a == std::wstring::npos ? a : line.find(L'\t', a + 1), c = b == std::wstring::npos ? b : line.find(L'\t', b + 1);
+        if (c == std::wstring::npos) continue;
+        Item i{_wtoi64(line.substr(0, a).c_str()), _wtoi(line.substr(a + 1, b - a - 1).c_str()), _wtoi64(line.substr(b + 1, c - b - 1).c_str()), line.substr(c + 1)};
+        if (i.due > 0 && g_items.size() < 100) g_items.push_back(std::move(i));
+    }
+    Wh_Log(L"Reminders: %d kept", (int)g_items.size());
+}
+// The next one due: the timer is set for it (at most a minute ahead, so a PC that slept catches up)
+void Schedule() {
+    if (!g_wnd) return;
+    KillTimer(g_wnd, kTimerReminder);
+    timerpill::Update();   // (the pill and the notification follow: a new timer, one canceled or ended)
+    timertoast::Update();
+    if (g_items.empty()) return;
+    long long next = g_items[0].due;
+    for (const auto& i : g_items) next = std::min(next, i.due);
+    long long ms = (next - NowUnix()) * 1000;
+    SetTimer(g_wnd, kTimerReminder, (UINT)std::clamp<long long>(ms, 250, 60000), nullptr);
+}
+// A Windows notification (from a tray icon shown for a moment): the title and the text
+DWORD WINAPI NotifyThread(void* param) {
+    std::unique_ptr<NOTIFYICONDATAW> nid((NOTIFYICONDATAW*)param);
+    bool shown = false;
+    for (int i = 0; i < 20 && !shown && !g_notifyStop; i++) {   // (Windows starting: the taskbar may not be there yet)
+        shown = Shell_NotifyIconW(NIM_ADD, nid.get());
+        if (!shown) Sleep(500);
+    }
+    if (shown) {
+        nid->uVersion = NOTIFYICON_VERSION_4;
+        Shell_NotifyIconW(NIM_SETVERSION, nid.get());
+    } else Wh_Log(L"Reminders: the notification could not be shown (%u)", GetLastError());
+    for (int i = 0; i < 300 && shown && !g_notifyStop; i++) Sleep(100);   // 30 s, then its icon goes (the notification stays in the list)
+    if (shown) { nid->uFlags = 0; Shell_NotifyIconW(NIM_DELETE, nid.get()); }
+    if (nid->hIcon) DestroyIcon(nid->hIcon);
+    return 0;
+}
+void Notify(const std::wstring& title, const std::wstring& text) {
+    if (!g_wnd) return;
+    auto* nid = new NOTIFYICONDATAW{};
+    nid->cbSize = sizeof(*nid);
+    nid->hWnd = g_wnd;
+    nid->uID = g_notifyId++;
+    nid->uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
+    nid->hIcon = CopyIcon(LoadIconW(nullptr, IDI_INFORMATION));
+    wcsncpy_s(nid->szTip, L"Siri Plus Launchpad", _TRUNCATE);
+    wcsncpy_s(nid->szInfoTitle, title.c_str(), _TRUNCATE);
+    wcsncpy_s(nid->szInfo, text.empty() ? L" " : text.c_str(), _TRUNCATE);
+    nid->dwInfoFlags = NIIF_INFO;
+    std::erase_if(g_notifyThreads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+    if (HANDLE t = CreateThread(nullptr, 0, NotifyThread, nid, 0, nullptr)) g_notifyThreads.push_back(t);
+    else { if (nid->hIcon) DestroyIcon(nid->hIcon); delete nid; }
+}
+// At unload: the notifications' icons go, and their threads (code from this module) end
+void StopNotifications() {
+    g_notifyStop = true;
+    for (HANDLE h : g_notifyThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (told to stop: they end within moments)
+    g_notifyThreads.clear();
+}
+// Those due now: a notification, a sound and (with spoken replies) Siri saying it
+void Fire() {
+    long long now = NowUnix();
+    std::vector<Item> due;
+    std::erase_if(g_items, [&](const Item& i) { if (i.due > now) return false; due.push_back(i); return true; });
+    if (!due.empty()) Save();
+    std::wstring say;
+    bool balloon = false;   // (a balloon has no sound of its own)
+    for (const auto& i : due) {
+        bool late = now - i.due > 120;   // (the PC was off or asleep)
+        if (now - i.due > 86400 * 2) continue;   // (too old to matter)
+        std::wstring title, text;
+        if (i.kind == 0) {
+            title = CfgT(L"Timer done", L"Timer encerrado");
+            text = (i.length ? CfgT(L"Your ", L"Seu timer de ") + LengthText(i.length) + CfgT(L" timer is done", L" acabou") : std::wstring(CfgT(L"Your timer is done", L"Seu timer acabou")));
+            if (!i.label.empty()) text += L": " + i.label;
+        } else {
+            title = late ? CfgT(L"Reminder (missed)", L"Lembrete (atrasado)") : CfgT(L"Reminder", L"Lembrete");
+            text = i.label.empty() ? std::wstring(CfgT(L"You asked to be reminded now", L"Você pediu para ser lembrado agora")) : i.label;
+        }
+        Wh_Log(L"Reminders: %ls due", i.kind == 0 ? L"a timer" : L"a reminder");
+        if (i.kind == 0) { timerpill::Done(CfgT(L"Timer done", L"Timer encerrado")); timertoast::Hide(); }
+        static UINT seq;   // (two due at the same second: each its own notification)
+        if (!toast::Alert(title, text, L"due" + std::to_wstring(i.due) + L"-" + std::to_wstring(++seq)) && !toast::g_turnedOff) {
+            Notify(title, text);   // (stays on screen; where these can't be shown, the balloon; turned off by the user: nothing)
+            balloon = true;
+        }
+        say += (say.empty() ? L"" : L" ") + (i.kind == 0 ? text : std::wstring(CfgT(L"Reminder: ", L"Lembrete: ")) + text) + L".";
+    }
+    if (!say.empty()) {
+        if (balloon && !PlaySoundW(L"Notification.Reminder", nullptr, SND_ALIAS | SND_ASYNC | SND_NODEFAULT)) {
+            WCHAR win[MAX_PATH];
+            if (GetWindowsDirectoryW(win, MAX_PATH)) PlaySoundW((std::wstring(win) + L"\\Media\\Alarm01.wav").c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+        }
+        g_say = say;
+        if (g_wnd) SetTimer(g_wnd, kTimerReminderSay, 1800, nullptr);   // (after the sound: the AI voice would cut it)
+    }
+    Schedule();
+}
+void SayNow() {
+    if (g_wnd) KillTimer(g_wnd, kTimerReminderSay);
+    std::wstring t = std::move(g_say);
+    g_say.clear();
+    if (!t.empty()) tts::Say(t);
+}
+// A new timer / reminder: what Siri says about it ("Timer de 10 minutos iniciado"); empty: when was not said
+std::wstring Add(const ReminderAsk& a) {
+    long long due = DueOf(a);
+    if (due <= 0) return {};
+    if (g_items.size() >= 100) return CfgT(L"There are too many timers and reminders already.", L"Já há timers e lembretes demais.");
+    Item i{due, a.kind == 0 ? 0 : 1, a.seconds, a.label};
+    if (i.kind == 0 && !a.seconds) i.length = 0;
+    g_items.push_back(i);
+    Save();
+    Schedule();
+    Wh_Log(L"Reminders: %ls in %lld s", i.kind == 0 ? L"a timer" : L"a reminder", due - NowUnix());
+    if (i.kind == 0)
+        return (a.seconds ? CfgT(L"", L"Timer de ") + LengthText(a.seconds) + CfgT(L" timer started", L" iniciado") : CfgT(L"Timer set ", L"Timer marcado ") + ClockText(due)) +
+               (a.label.empty() ? L"" : L": " + a.label);
+    std::wstring when = a.seconds ? CfgT(L"in ", L"em ") + LengthText(a.seconds) : ClockText(due);
+    return (a.label.empty() ? CfgT(L"I'll remind you ", L"Vou te lembrar ") + when
+                            : CfgT(L"I'll remind you ", L"Vou te lembrar ") + when + CfgT(L": ", L": ") + a.label);
+}
+// "cancelar o timer": how many went
+int Cancel(int which) {
+    size_t before = g_items.size();
+    std::erase_if(g_items, [&](const Item& i) { return which < 0 || i.kind == which; });
+    int gone = (int)(before - g_items.size());
+    if (gone) { Save(); Schedule(); }
+    return gone;
+}
+// "quanto falta": each one, the soonest first
+std::wstring LeftText(int which) {
+    std::vector<Item> list;
+    for (const auto& i : g_items) if (which < 0 || i.kind == which) list.push_back(i);
+    std::sort(list.begin(), list.end(), [](const Item& a, const Item& b) { return a.due < b.due; });
+    if (list.empty())
+        return which == 0 ? CfgT(L"No timer is running.", L"Nenhum timer ativo.") : which == 1 ? CfgT(L"You have no reminders.", L"Você não tem lembretes.")
+                          : CfgT(L"No timers or reminders.", L"Nenhum timer ou lembrete.");
+    long long now = NowUnix();
+    std::wstring out;
+    for (size_t n = 0; n < list.size() && n < 3; n++) {
+        const Item& i = list[n];
+        long long left = std::max(1LL, i.due - now);
+        std::wstring one = i.kind == 0 ? CfgT(L"Timer", L"Timer") + std::wstring(i.label.empty() ? L"" : L" (" + i.label + L")") + L": " +
+                                             LengthText(left < 60 ? left : (left + 59) / 60 * 60) + CfgT(L" left", L" restantes")
+                                       : (i.label.empty() ? std::wstring(CfgT(L"Reminder", L"Lembrete")) : i.label) + L" " + ClockText(i.due);
+        out += (n ? L"; " : L"") + one;
+    }
+    if (list.size() > 3) out += CfgT(L"; and more", L"; e mais ") + (g_uiLanguage == UiLanguage::Portuguese ? std::to_wstring(list.size() - 3) : L"");
+    return out + L".";
+}
+}  // namespace reminders
+// The running timer as a notification that stays on screen: a bar and the time left, updated each second (Search →
+// Show the timer). Closed by the user: not shown again for that timer
+namespace timertoast {
+constexpr UINT_PTR kTick = 47;   // (on the launcher's window)
+[[clang::no_destroy]] ComPtr<IInspectable> g_toast;
+long long g_due;                 // the timer it shows
+UINT32 g_seq = 1;
+[[clang::no_destroy]] std::set<long long> g_closed;   // timers whose notification the user closed
+std::wstring Clock(long long left) {
+    left = std::max(0LL, left);
+    wchar_t t[32];
+    if (left >= 3600) swprintf(t, 32, L"%lld:%02lld:%02lld", left / 3600, (left % 3600) / 60, left % 60);
+    else swprintf(t, 32, L"%lld:%02lld", left / 60, left % 60);
+    return t;
+}
+std::vector<std::pair<std::wstring, std::wstring>> Values(const reminders::Item& i, long long left) {
+    double frac = i.length > 0 ? std::clamp((double)left / i.length, 0.0, 1.0) : 1.0;
+    wchar_t v[32];
+    NumPrint(v, 32, L"%.3f", frac);   // (a decimal point, whatever the language)
+    return {{L"progressValue", v}, {L"timeLeft", Clock(left)}, {L"status", CfgT(L"left", L"restantes")}};
+}
+void Hide() {
+    if (g_toast) toast::Hide(g_toast.Get());
+    g_toast.Reset();
+    g_due = 0;
+}
+void Update() {
+    if (!g_wnd) return;
+    const reminders::Item* cur = nullptr;
+    for (const auto& i : reminders::g_items) if (i.kind == 0 && (!cur || i.due < cur->due)) cur = &i;
+    if (!(g_settings.timerShow & 1) || !cur || g_closed.count(cur->due)) { Hide(); KillTimer(g_wnd, kTick); return; }
+    long long left = cur->due - reminders::NowUnix();
+    if (g_due != cur->due || !g_toast) {
+        Hide();
+        std::wstring title = cur->length ? CfgT(L"", L"Timer de ") + reminders::LengthText(cur->length) + CfgT(L" timer", L"")
+                                         : L"Timer " + reminders::ClockText(cur->due);
+        std::wstring label = cur->label.empty() ? L"" : L" title=\"" + toast::Escape(cur->label) + L"\"";
+        std::wstring xml = L"<toast scenario=\"reminder\" launch=\"siri-timer\"><visual><binding template=\"ToastGeneric\"><text>" + toast::Escape(title) +
+                           L"</text><progress" + label + L" value=\"{progressValue}\" valueStringOverride=\"{timeLeft}\" status=\"{status}\"/></binding></visual>"
+                           L"<audio silent=\"true\"/><actions><action content=\"" + toast::Escape(CfgT(L"Hide", L"Ocultar")) +
+                           L"\" arguments=\"dismiss\" activationType=\"system\"/></actions></toast>";
+        g_toast = toast::Show(xml, L"timer", L"siri", Values(*cur, left));
+        if (!g_toast) { KillTimer(g_wnd, kTick); g_closed.insert(cur->due); return; }   // (can't be shown here: not tried again for it)
+        g_due = cur->due;
+        g_seq = 1;
+    } else {
+        int r = toast::Update(L"timer", L"siri", Values(*cur, left), ++g_seq);
+        if (r == 2) { g_closed.insert(g_due); g_toast.Reset(); g_due = 0; KillTimer(g_wnd, kTick); return; }   // (the user closed it)
+    }
+    SetTimer(g_wnd, kTick, 1000 - (UINT)(GetTickCount() % 1000) + 20, nullptr);
+}
+}  // namespace timertoast
+
+// A short answer in the bar's status pill ("Timer de 10 minutos iniciado"); without the pill, said and shown in an alert
+void ShowInfo(const std::wstring& text) {
+    if (StartQuickStatus(L"info:" + text)) return;
+    tts::Reply(text);
+    MacAlert(text.c_str(), MB_ICONINFORMATION);
+}
+// "timer de 10 minutos", "me lembre às 15h de…", "cancelar o timer", "quanto falta"
+void VoiceReminder(const ReminderAsk& a) {
+    g_voiceSpin = false;
+    if (a.kind == 2) {
+        int gone = reminders::Cancel(a.which);
+        std::wstring what = a.which == 0 ? CfgT(L"timer", L"timer") : a.which == 1 ? CfgT(L"reminder", L"lembrete") : CfgT(L"timer", L"timer");
+        ShowInfo(!gone ? reminders::LeftText(a.which)
+                 : gone == 1 ? (a.which == 1 ? CfgT(L"Reminder canceled", L"Lembrete cancelado") : CfgT(L"Timer canceled", L"Timer cancelado"))
+                             : std::to_wstring(gone) + L" " + what + L"s " + CfgT(L"canceled", L"cancelados"));
+        return;
+    }
+    if (a.kind == 3) {   // (a list: kept on screen to read)
+        std::wstring text = reminders::LeftText(a.which);
+        tts::Reply(text);
+        MacAlert(text.c_str(), MB_ICONINFORMATION);
+        return;
+    }
+    if (!a.When()) {
+        ShowInfo(a.kind == 0 ? CfgT(L"Say how long: “timer for 10 minutes”", L"Diga quanto tempo: “timer de 10 minutos”")
+                             : CfgT(L"Say when: “in 10 minutes” or “at 3 pm”", L"Diga quando: “em 10 minutos” ou “às 15h”"));
+        return;
+    }
+    if (a.seconds > 7 * 86400) { ShowInfo(CfgT(L"That's too long: up to 7 days.", L"Tempo longo demais: até 7 dias.")); return; }
+    std::wstring text = reminders::Add(a);
+    if (!text.empty()) ShowInfo(text);
+}
+// The media keys: play / pause, next, previous (the app playing answers them: Spotify, the browser, the Media Player…)
+void SendMediaKey(const std::wstring& id) {
+    WORD vk = id == L"next" ? VK_MEDIA_NEXT_TRACK : id == L"prev" ? VK_MEDIA_PREV_TRACK : VK_MEDIA_PLAY_PAUSE;
+    INPUT in[2] = {};
+    in[0].type = in[1].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = in[1].ki.wVk = vk;
+    in[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+    in[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+    SendInput(2, in, sizeof(INPUT));
+    Wh_Log(L"Voice: media %ls", id.c_str());
+}
+std::wstring MediaDoneText(const std::wstring& id) {
+    return id == L"pause" ? CfgT(L"Paused", L"Pausado") : id == L"play" ? CfgT(L"Playing", L"Tocando")
+         : id == L"next" ? CfgT(L"Next track", L"Próxima faixa") : CfgT(L"Previous track", L"Faixa anterior");
+}
+void VoiceMedia(const std::wstring& id) {
+    g_voiceSpin = false;
+    std::wstring target = L"media:" + id;
+    if (!StartQuickStatus(target)) { SendMediaKey(id); tts::Reply(MediaDoneText(id)); }
+}
+// "mudar para <app>": its window comes to the front (not open: it is opened)
+void VoiceSwitch(int item) {
+    g_voiceSpin = false;
+    const App* a = ResolveApp(item);
+    if (!a) return;
+    bool open = !closeapp::Windows(*a).empty();
+    Wh_Log(L"Voice: switching to %ls (%ls)", a->name.c_str(), open ? L"open" : L"not open: opening");
+    std::wstring target = (open ? L"switch:" : L"open:") + std::to_wstring(item);
+    if (!StartQuickStatus(target)) RunQuickStatusTarget(target, false);
+}
+
+// A pause after the words: a command is done (as when the recognizer heard it)
+void VoiceTypingIdle() {
+    if (g_wnd) KillTimer(g_wnd, kTimerVoiceIdle);
+    if (!g_voiceTyping) return;
+    std::wstring said = g_query;
+    while (!said.empty() && (said.back() == L'.' || said.back() == L' ' || said.back() == L'?' || said.back() == L'!')) said.pop_back();
+    tts::g_askedAt = Now();   // (asked by voice: answered aloud, when spoken replies are on)
+    if (std::wstring typed = SpokenSymbols(said); typed != said) {   // ("ponto pdf" -> ".pdf", in the bar too)
+        said = typed;
+        if (g_voiceEdit) { SetWindowTextW(g_voiceEdit, said.c_str()); VoiceTypingChanged(); }
+    }
+    {   // timers and reminders: set now, shown once voice typing's panel has closed
+        ReminderAsk ask;
+        if (ReminderIntent(said, ask)) {
+            std::wstring text;
+            if (ask.kind == 2) { int gone = reminders::Cancel(ask.which); text = gone ? CfgT(L"Canceled", L"Cancelado") : reminders::LeftText(ask.which); }
+            else if (ask.kind == 3) text = reminders::LeftText(ask.which);
+            else if (!ask.When()) text = CfgT(L"Say when: \u201Cin 10 minutes\u201D or \u201Cat 3 pm\u201D", L"Diga quando: \u201Cem 10 minutos\u201D ou \u201C\u00E0s 15h\u201D");
+            else text = reminders::Add(ask);
+            if (!text.empty()) g_voicePendingAction = L"info:" + text;
+            EndVoiceTyping();
+            return;
+        }
+    }
+    if (std::wstring media = MediaIntent(said); !media.empty()) { g_voicePendingAction = L"media:" + media; EndVoiceTyping(); return; }
+    if (std::wstring name = SwitchIntentName(said); !name.empty()) {
+        int item = BestAppItem(name, 2);
+        if (item >= 0 && g_openFolderIndex < 0) {
+            const App* app = ResolveApp(item);
+            g_voicePendingAction = (!app || closeapp::Windows(*app).empty() ? L"open:" : L"switch:") + std::to_wstring(item);
+            EndVoiceTyping();
+            return;
+        }
+    }
+    {   // "abrir a pasta <x>", "encontre o arquivo <x>"
+        int kind = 0;
+        if (std::wstring name = FileIntent(said, kind); !name.empty()) {
+            bool known = kind == 0 && !KnownFolderPath(name).empty();
+            if (known) { VoiceFileCommand(name, kind, true); EndVoiceTyping(); }   // (opened once voice typing's panel has closed)
+            else { EndVoiceTyping(); VoiceFileCommand(name, kind, false); }
+            return;
+        }
+    }
+    if (std::wstring what = SearchIntentName(said); !what.empty()) {   // "buscar por <x>": only <x> searched
+        EndVoiceTyping();
+        VoiceSearchFor(what);
+        return;
+    }
+    if (std::wstring name = OpenIntentName(said); !name.empty()) {   // "abrir <app>": opened (with "Abrindo …")
+        int item = BestAppItem(name, 2);
+        if (item >= 0 && g_openFolderIndex < 0) {
+            g_voicePendingAction = L"open:" + std::to_wstring(item);   // (once voice typing's panel has closed)
+            EndVoiceTyping();
+            return;
+        }
+        if (g_openFolderIndex < 0 && !KnownFolderPath(name).empty()) { VoiceFileCommand(name, 0, true); EndVoiceTyping(); return; }
+    }
+    if (std::wstring power = PowerIntent(said); !power.empty()) {   // "desligar", "reiniciar"… (with 5 s to cancel)
+        g_voicePendingAction = (PowerTurnsOff(power) ? L"powerwait:" : L"power:") + power;
+        EndVoiceTyping();
+        return;
+    }
+    if (std::wstring name = CloseIntentName(said); !name.empty()) {   // "fechar <app>"
+        int item = BestAppItem(name, 2);
+        if (item >= 0 && g_openFolderIndex < 0) {
+            g_voicePendingAction = L"close:" + std::to_wstring(item);
+            EndVoiceTyping();
+            return;
+        }
+    }
+    {
+        std::wstring city;
+        int day = -1;
+        if (g_settings.weather && g_settings.siri && WeatherIntent(said, city, &day)) { EndVoiceTyping(); StartWeather(city, day); return; }
+    }
+    AppList quick;
+    std::wstring exact = said.empty() || !TabEnabled(3) ? std::wstring() : SpokenQuickTarget(said);
+    if (!exact.empty()) {
+        g_voicePendingAction = exact;   // done when voice typing's panel has closed (see DropVoiceField)
+        EndVoiceTyping();
+    } else if (!said.empty() && TabEnabled(3) && QuickActionItems(said, quick, false) && !quick.empty()) {
+        g_voicePendingAction = quick[0]->target;   // done when voice typing's panel has closed (see DropVoiceField)
+        EndVoiceTyping();
+    }
+}
+
+void CloseMenu();
+// Nothing stays under the sphere or the status pill: the categories menu goes (and the results box closes by itself)
+void CloseVoiceMenus() { if (g_menu.open) CloseMenu(); }
+int MacAlert(PCWSTR text, UINT flags);
+extern std::atomic<bool> g_voiceFinish;
+bool g_voiceForce;   // the voice shortcut: listening already while the bar comes in
+void CloseWidget();
+void ClosePreview(bool now);
+bool PreviewShown();
+void StartVoice() {
+    if (g_voiceListening || (!VoiceShown() && !(g_voiceForce && g_settings.voiceSearch && g_shown && !g_closing && !g_cfg.active))) return;
+    // Something shown in the bar's place (the weather, a picture, an action's status): it goes first, then it listens
+    if ((g_wg.active && !ChatIsOpen()) || g_qs.active || PreviewShown()) {   // (a conversation stays: it takes the words)
+        if (g_wg.active && g_wg.phase != 2) CloseWidget();
+        if (PreviewShown()) ClosePreview(false);
+        g_voiceStartPending = true;
+        g_voiceStartAsked = Now();
+        StartFrames();
+        return;
+    }
+    g_voiceSpin = false;
+    tts::Stop();                // (Siri stops talking when you start)
+    quickaudio::OpenMeters();   // (the light follows the voice)
+    CloseVoiceMenus();
+    if (g_settings.voiceEngine == 3 && g_settings.voiceAiKey.empty()) {   // AI speech with no key yet
+        quickaudio::CloseMeters();
+        std::wstring url = g_settings.voiceAiProvider == L"gemini" ? L"https://aistudio.google.com/apikey" : L"https://console.groq.com/keys";
+        if (MacAlert(CfgT(L"AI speech needs your key\n\nCreate a free one (Groq is recommended) and paste it in the settings: Speech recognition > AI speech: your key. Open the page to create it?",
+                          L"A voz por IA precisa da sua chave\n\nCrie uma gratuita (a Groq é a recomendada) e cole nas configurações: Reconhecimento de voz > Voz por IA: sua chave. Abrir a página para criar?"),
+                     MB_OKCANCEL | MB_ICONINFORMATION) == IDOK) {
+            Close();
+            ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+        return;
+    }
+    if (g_settings.voiceEngine == 1) { StartVoiceTyping(); return; }   // Windows' voice typing (Win+H)
+    g_voiceCancel = false;
+    g_voiceFinish = false;
+    g_voiceListening = true;
+    g_voiceStart = Now();
+    if (!VoiceAsk(2)) g_voiceListening = false;
+    StartFrames(); Render();
+}
+void StopVoice() {
+    if (g_voiceTyping) EndVoiceTyping();
+    else if (g_voiceListening) { g_voiceCancel = true; Wh_Log(L"Voice: listening stopped (Esc, or the launcher closed)"); }
+}
+std::atomic<bool> g_voiceFinish{false};   // AI speech: the microphone clicked again: what was said is sent now
+void ToggleVoice() {
+    if (g_voiceListening && g_settings.voiceEngine == 3 && !g_voiceTyping) { g_voiceFinish = true; return; }
+    if (g_voiceListening) StopVoice(); else StartVoice();
+}
+int MacAlert(PCWSTR text, UINT flags);
+// What was heard: a command is done at once; anything else is typed in the bar
+void SetSiriTab(int tab);
+void LaunchApp(int item);
+// "buscar por <x>" said: <x> is typed where everything is searched (no action done, no app opened)
+void SaySearchFound();
+void VoiceSearchFor(const std::wstring& what) {
+    Wh_Log(L"Voice: searching for \"%ls\"", what.c_str());
+    if (tts::Asked()) { tts::g_search = what; tts::g_searchAt = Now(); }
+    if (g_settings.siriOriginal && g_settings.generalSearch && g_siriTab != kTabAll) g_siriChosen = false;   // (the general search)
+    else if (g_settings.siri && !g_settings.siriOriginal && g_siriTab != 1 && TabEnabled(1)) SetSiriTab(1);   // Floating: Files
+    if (!g_query.empty()) { ClearQuery(); QueryChanged(); }
+    g_voiceSpaceEaten = false;
+    for (WCHAR ch : what) OnChar(ch);
+    if (!TabEnabled(1)) SaySearchFound();   // (no files to wait for)
+}
+// "abrir a pasta <x>" / "abrir o arquivo <x>" / "encontre o arquivo <x>": Windows' own folders open at once; the rest is
+// looked for in Files (only folders for a folder), and what has exactly that name opens when it was "abrir"
+VoiceFileAsk g_voiceFileAsk;
+void VoiceFileCommand(const std::wstring& name, int kind, bool pending) {
+    Wh_Log(L"Voice: %ls \"%ls\"", kind == 0 ? L"open folder" : kind == 1 ? L"open file" : kind == 2 ? L"find file" : L"find folder", name.c_str());
+    if (kind == 0 || kind == 3) {
+        if (std::wstring known = KnownFolderPath(name); !known.empty() && kind == 0) {
+            std::wstring target = L"openpath:" + known;
+            if (pending) { g_voicePendingAction = target; return; }
+            g_voiceSpin = false;
+            if (!StartQuickStatus(target)) { tts::Reply(std::wstring(CfgT(L"Opening ", L"Abrindo ")) + PathDisplayName(known)); RunQuickStatusTarget(target, false); }
+            return;
+        }
+    }
+    if (!g_settings.filesEnabled) {
+        g_voiceSpin = false;
+        tts::Reply(CfgT(L"File search is turned off.", L"A pesquisa de arquivos está desligada."));
+        MacAlert(CfgT(L"File search is turned off (Settings → Files).", L"A pesquisa de arquivos está desligada (Configurações → Arquivos)."), MB_ICONINFORMATION);
+        return;
+    }
+    bool folders = kind == 0 || kind == 3;
+    if (folders) g_fileFilter = 1;                // (Files: only folders)
+    else if (g_fileFilter == 1) g_fileFilter = -1;
+    g_voiceFileAsk = {SearchKey(name), kind, Now()};
+    VoiceSearchFor(name);
+}
+// The files found for such a command: what has exactly the name said opens ("abrir"); true when it was opened
+bool VoiceFileFound() {
+    VoiceFileAsk ask = std::move(g_voiceFileAsk);
+    g_voiceFileAsk = {};
+    if (ask.key.empty() || Now() - ask.at > 20 || SearchKey(g_query) != ask.key) return false;
+    bool folders = ask.kind == 0 || ask.kind == 3;
+    std::vector<const App*> kind, exact;
+    for (const auto& f : g_fileResults) {
+        if (!f || f->isDir != folders) continue;
+        kind.push_back(f.get());
+        std::wstring n = SearchKey(f->name), stem = SearchKey(f->name.substr(0, (size_t)(PathFindExtensionW(f->name.c_str()) - f->name.c_str())));
+        if (n == ask.key || stem == ask.key) exact.push_back(f.get());
+    }
+    Wh_Log(L"Voice: %d %ls found, %d with that name", (int)kind.size(), folders ? L"folders" : L"files", (int)exact.size());
+    if (ask.kind > 1) return false;   // "encontre": only shown (and said)
+    const App* one = exact.size() == 1 ? exact[0] : exact.empty() && kind.size() == 1 ? kind[0] : nullptr;
+    if (!one) return false;   // none, or several: the list shows them, to pick one
+    tts::g_search.clear();
+    std::wstring target = L"openpath:" + one->target;
+    if (!StartQuickStatus(target)) { tts::Reply(std::wstring(CfgT(L"Opening ", L"Abrindo ")) + one->name); RunQuickStatusTarget(target, false); }
+    return true;
+}
+void OnVoiceResult(VoiceResult* res) {
+    std::unique_ptr<VoiceResult> r(res);
+    g_voiceListening = false;
+    if (!g_voiceTyping) quickaudio::CloseMeters();
+    if (!g_shown || g_closing) return;
+    Render();
+    if (r->hr == E_ABORT) return;   // canceled
+    if (!r->error.empty()) { MacAlert(r->error.c_str(), MB_ICONWARNING); return; }   // (AI speech: what went wrong, said plainly)
+    g_voiceEndedAt = Now();
+    if (FAILED(r->hr)) return;
+    // The words as said, without the final period dictation adds
+    std::wstring said = r->text;
+    while (!said.empty() && iswspace(said.back())) said.pop_back();
+    bool asked = !said.empty() && said.back() == L'?';   // (AI speech writes the question mark: "Tudo bem?" is a question)
+    while (!said.empty() && (said.back() == L'.' || said.back() == L' ' || said.back() == L'?' || said.back() == L'!')) said.pop_back();
+    said = SpokenSymbols(said);   // ("relatório ponto pdf" -> "relatório.pdf")
+    if (said.empty()) return;   // nothing was heard
+    tts::g_askedAt = Now();       // (asked by voice: answered aloud, when spoken replies are on)
+    g_voiceSpin = true;         // (the sphere shows its dots on the way back)
+    {   // "timer de 10 minutos", "me lembre às 15h de…", "cancelar o timer"
+        ReminderAsk ask;
+        if (ReminderIntent(said, ask)) { VoiceReminder(ask); return; }
+    }
+    if (std::wstring media = MediaIntent(said); !media.empty()) { VoiceMedia(media); return; }   // "pausar", "próxima música"
+    {   // "abrir a pasta <x>", "encontre o arquivo <x>"
+        int kind = 0;
+        if (std::wstring name = FileIntent(said, kind); !name.empty()) { VoiceFileCommand(name, kind, false); return; }
+    }
+    if (std::wstring name = SwitchIntentName(said); !name.empty()) {   // "mudar para <app>"
+        int item = BestAppItem(name, 2);
+        if (item >= 0 && g_openFolderIndex < 0) { VoiceSwitch(item); return; }
+    }
+    if (std::wstring what = SearchIntentName(said); !what.empty()) { VoiceSearchFor(what); return; }   // "buscar por <x>": only searched
+    if (std::wstring name = OpenIntentName(said); !name.empty()) {   // "abrir <app>": opened at once
+        int item = BestAppItem(name, 2);   // (its name, a word of it, or its initials: not just a few letters inside)
+        if (item >= 0 && g_openFolderIndex < 0) {
+            Wh_Log(L"Voice: opening %ls", ResolveApp(item)->name.c_str());
+            g_voiceSpin = false;
+            if (!StartQuickStatus(L"open:" + std::to_wstring(item))) LaunchApp(item);   // (the bar says it is opening it)
+            return;
+        }
+        if (g_openFolderIndex < 0 && !KnownFolderPath(name).empty()) { VoiceFileCommand(name, 0, false); return; }   // "abrir Downloads"
+        said = name;   // none: the name is looked for, as if typed
+    }
+    if (std::wstring power = PowerIntent(said); !power.empty()) {   // "desligar", "reiniciar", "hibernar"…
+        g_voiceSpin = false;
+        Wh_Log(L"Voice: power %ls", power.c_str());
+        std::wstring target = (PowerTurnsOff(power) ? L"powerwait:" : L"power:") + power;
+        if (!StartQuickStatus(target)) {   // (no status pill in this mode: lock and sleep at once; the rest asks first)
+            if (!PowerTurnsOff(power)) RunAction(power);
+            else if (MessageBoxW(g_wnd, Tr(power == L"shutdown" ? L"Shut down" : power == L"restart" ? L"Restart" : power == L"hibernate" ? L"Hibernate" : L"Sign out"),
+                                 L"Siri Plus Launchpad", MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST) == IDOK) RunAction(power);
+        }
+        return;
+    }
+    if (std::wstring name = CloseIntentName(said); !name.empty()) {   // "fechar <app>": its windows close
+        int item = BestAppItem(name, 2);
+        if (item >= 0 && g_openFolderIndex < 0) {
+            g_voiceSpin = false;
+            std::wstring target = L"close:" + std::to_wstring(item);
+            if (!StartQuickStatus(target)) RunQuickStatusTarget(target, false);
+            return;
+        }
+    }
+    AppList quick;
+    {   // "previsão do tempo (em …)" said: the weather, in the bar
+        std::wstring city;
+        int day = -1;
+        if (g_settings.weather && g_settings.siri && WeatherIntent(said, city, &day)) { StartWeather(city, day); return; }
+    }
+    std::wstring exact = TabEnabled(3) ? SpokenQuickTarget(said) : std::wstring();
+    if (!exact.empty()) {
+        if (StartQuickStatus(exact)) return;   // (the bar says what it's doing)
+        RunQuickAction(exact);   // the action in the direction said ("ativar modo claro" turns dark mode off)
+        if (!g_shown || g_closing) return;
+    } else if (TabEnabled(3) && QuickActionItems(said, quick, false) && !quick.empty()) {
+        if (StartQuickStatus(quick[0]->target)) return;
+        RunQuickAction(quick[0]->target);   // a command: done now (volume / brightness steps keep the launcher open)
+        if (!g_shown || g_closing) return;
+    }
+    // A question (or anything said in a conversation): to the AI
+    if (ChatAvailable() && (ChatIsOpen() || asked || LooksLikeQuestion(said) || SmallTalk(said) ||
+                            (std::count(said.begin(), said.end(), L' ') >= 2 && BestAppItem(said, 5) < 0))) {
+        ChatAsk(said);
+        return;
+    }
+    // Typed in the bar as if from the keyboard, so every mode searches the way it does when typing
+    if (!g_query.empty()) { ClearQuery(); QueryChanged(); }
+    g_voiceSpaceEaten = false;
+    for (WCHAR ch : said) OnChar(ch);
 }
 
 void DrawSearchBar(const Layout& L, float a) {
@@ -8429,14 +12422,16 @@ void DrawSearchBar(const Layout& L, float a) {
         g_target->DrawLine(D2D1::Point2F(cc.x - arm, cc.y + arm), D2D1::Point2F(cc.x + arm, cc.y - arm), g_brush.Get(), 1.5f * s);
     }
 
-    float reserve = g_query.empty() ? 46 : 38;
-    if (siri) reserve = g_query.empty() ? 52 : 62;
-    float textLeft = (siri ? 62 : (box ? 34 : 30)) * s;
-    D2D1_RECT_F text = D2D1::RectF(r.left + textLeft, r.top, r.right - reserve * s, r.bottom);
+    DrawVoiceButton(L, a);
+    D2D1_RECT_F text = QueryTextRect(L);
     IDWriteTextFormat* fmt = siri && g_siriFormat ? g_siriFormat.Get() : g_searchFormat.Get();
     if (!fmt) return;
 
-    if (g_query.empty() && original) {
+    if (g_query.empty() && g_voiceListening) {   // listening: says so where the text goes
+        g_brush->SetColor(Fg(0.62f * a));
+        PCWSTR ph = CfgT(L"Listening…", L"Ouvindo…");
+        g_target->DrawText(ph, (UINT32)wcslen(ph), fmt, text, g_brush.Get());
+    } else if (g_query.empty() && original) {
         if (!flying) {
             PCWSTR ph = Picking() ? (g_selection.empty() ? Tr(L"Hold an app to select it") : Tr(L"Click apps to select or deselect them")) : g_siriChosen ? TabLabel(g_siriTab) : Tr(L"Search");
             g_brush->SetColor(Fg((g_siriChosen ? 0.62f : 0.4f) * a));
@@ -8469,6 +12464,14 @@ void DrawSearchBar(const Layout& L, float a) {
     }
     g_brush->SetColor(Fg(0.95f * a));
     g_target->DrawTextLayout(origin, layout.Get(), g_brush.Get());
+    if (siri && ChatWouldAsk()) {   // Enter asks the AI: "— Ask Siri" after the text
+        DWRITE_TEXT_METRICS tm{};
+        layout->GetMetrics(&tm);
+        PCWSTR ask = CfgT(L" — Ask Siri", L" — Perguntar à Siri");
+        g_brush->SetColor(Fg(0.40f * a));
+        float ax = origin.x + tm.left + tm.widthIncludingTrailingWhitespace;
+        g_target->DrawText(ask, (UINT32)wcslen(ask), fmt, D2D1::RectF(ax, text.top, text.right + 400 * s, text.bottom), g_brush.Get());
+    }
 
     // Caret follows the insertion point, not always the end of the query.
     if ((siri || g_searchActive) && !QueryHasSelection() && g_caretOn) {
@@ -8562,6 +12565,21 @@ void DoPowerAction(int id) {
             break;
         }
         case kMenuSignOut:  ExitWindowsEx(EWX_LOGOFF, 0); break;
+        case kMenuHibernate: {   // (Windows may have hibernation turned off: then it says how to turn it on)
+            using SetSuspendState_t = BOOLEAN(WINAPI*)(BOOLEAN, BOOLEAN, BOOLEAN);
+            bool ok = false;
+            if (HMODULE h = LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+                if (auto fn = (SetSuspendState_t)GetProcAddress(h, "SetSuspendState")) ok = fn(TRUE, FALSE, FALSE) != FALSE;
+                FreeLibrary(h);
+            }
+            if (!ok) {
+                Wh_Log(L"Power: hibernation is off in Windows (%u)", GetLastError());
+                MessageBoxW(nullptr, CfgT(L"Hibernation is turned off in Windows. To turn it on, run \"powercfg /hibernate on\" in a Terminal opened as administrator.",
+                                          L"A hibernação está desligada no Windows. Para ligar, rode \"powercfg /hibernate on\" num Terminal aberto como administrador."),
+                            L"Siri Plus Launchpad", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+            }
+            break;
+        }
     }
 }
 
@@ -8644,9 +12662,17 @@ void DrawHistoryHeader(const Layout& L) {
     if (g_listFormat) {
         D2D1_RECT_F t = D2D1::RectF(L.listHeader.left + 10 * s, L.listHeader.top, L.listHeader.right - 40 * s, L.listHeader.bottom);
         g_brush->SetColor(Fg(0.55f));
-        PCWSTR header = Tr(L"Recent searches");
-        g_target->DrawText(header, (UINT32)wcslen(header), g_listFormat.Get(), t, g_brush.Get());
+        PCWSTR header = CfgT(L"Recent", L"Recentes");
+        // A small title, as in Spotlight
+        ComPtr<IDWriteTextLayout> tl;
+        if (SUCCEEDED(g_dwrite->CreateTextLayout(header, (UINT32)wcslen(header), g_listFormat.Get(), t.right - t.left, t.bottom - t.top, &tl))) {
+            DWRITE_TEXT_RANGE all{0, (UINT32)wcslen(header)};
+            tl->SetFontSize(11.5f * s, all);
+            tl->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, all);
+            g_target->DrawTextLayout(D2D1::Point2F(t.left, t.top), tl.Get(), g_brush.Get());
+        }
     }
+    return;   // (the recent searches and their clear button are no longer shown here)
     D2D1_RECT_F r = HistClearRect(L);
     if (g_histClearHover) Fill(r, Fg(0.12f), 8 * s);
     float cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, u = 6 * s, w = 1.5f * s, lid = cy - u * 0.6f;
@@ -8726,7 +12752,9 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
         if (items.empty()) {
             PCWSTR msg = g_query.empty() ? Tr(L"No apps") : Tr(L"No apps found");
             if (g_siriTab == 1) {
-                if (g_query.empty()) msg = g_historyEnabled ? Tr(L"No recent searches") : Tr(L"Type to search files");
+                if (g_query.empty()) msg = g_fileSearching ? CfgT(L"Looking for recent files...", L"Procurando arquivos recentes...")
+                                         : g_fileFilter >= 0 && !g_fileResults.empty() ? CfgT(L"None of this kind", L"Nenhum deste tipo")
+                                         : CfgT(L"No recent files", L"Nenhum arquivo recente");
                 else if (g_query.size() < 2) msg = Tr(L"Type at least 2 characters");
                 else if (g_fileSearching) msg = Tr(L"Searching...");
                 else msg = g_fileStatus.empty() ? Tr(L"No files found") : g_fileStatus.c_str();
@@ -8802,7 +12830,8 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
                     g_target->DrawText(glyph, (UINT32)wcslen(glyph), g_glyphFormat.Get(), disc, g_brush.Get());
                 }
             } else {
-                Fill(c.icon, Fg(0.12f * opacity), 14 * s);
+                const bool quickRow = app.kind == 4 && IsQuickTarget(app.target);
+                if (!quickRow) Fill(c.icon, Fg(0.12f * opacity), 14 * s);   // (quick actions: the bare symbol, as in Windows Search)
                 if (app.kind == 2 && L.list && g_glyphFormat) {
                     g_brush->SetColor(ink(0.8f * opacity));
                     g_target->DrawText(L"\uE77F", 1, g_glyphFormat.Get(), c.icon, g_brush.Get());   // clipboard
@@ -8828,9 +12857,23 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
                 if (g_listFormat) {
                     // Files show their folder under the name so same-named items can be told apart
                     bool clip = app.kind == 2 && g_listSubFormat;
+                    const bool quick = app.kind == 4 && IsQuickTarget(app.target);
                     bool twoLines = clip || (app.kind == 7 && g_listSubFormat) || (app.kind == kPhoneKind && g_listSubFormat && !app.detail.empty()) ||
-                                    (app.kind == 1 && g_listSubFormat && app.target.find(L'\\') != std::wstring::npos);
+                                    (app.kind == 1 && g_listSubFormat && app.target.find(L'\\') != std::wstring::npos) || (quick && g_listSubFormat);
                     D2D1_RECT_F nameRect = c.label;
+                    // Quick actions, as in Windows Search: the row that Enter does gets a mark of the accent color on its left
+                    // and the Enter key on its right
+                    if (quick && interactive && (i == g_selected || (g_selected < 0 && i == g_hover))) {
+                        D2D1_COLOR_F accent = Alpha(g_settings.menuSelectionColor, 1.0f);
+                        float barH = std::round(16 * s), cy = (c.highlight.top + c.highlight.bottom) / 2;
+                        if (!onColor) Fill(D2D1::RectF(c.highlight.left + 2 * s, cy - barH / 2, c.highlight.left + 5 * s, cy + barH / 2), accent, 1.5f * s);
+                        if (g_glyphFormat) {
+                            D2D1_RECT_F enter = D2D1::RectF(nameRect.right - 30 * s, c.highlight.top, nameRect.right - 4 * s, c.highlight.bottom);
+                            g_brush->SetColor(ink(0.80f * opacity));
+                            g_target->DrawText(L"\uE751", 1, g_glyphFormat.Get(), enter, g_brush.Get());
+                            nameRect.right -= 34 * s;
+                        }
+                    }
                     if (RowHasX(&app) && interactive && ClipRows()) {
                         // X to remove this copy (or clear this notification): faint, clearer on the hovered row, a glass circle under the mouse
                         D2D1_RECT_F x = ClipDeleteRect(c.highlight);
@@ -8846,9 +12889,19 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
                     }
                     if (twoLines) nameRect.bottom = c.label.top + (c.label.bottom - c.label.top) * 0.58f;
                     std::wstring name = app.name, folder;
-                    if (clip) ClipRowText(app.target, name, folder);
+                    if (clip && IsDropItem(app.target)) DropRowText(app.target, name, folder);
+                    else if (clip && IsClipImage(app.target)) {
+                        const ClipImage* im = FindClipImage(app.target);
+                        name = CfgT(L"Image", L"Imagem");
+                        wchar_t info[160];
+                        swprintf(info, 160, CfgT(L"%d \u00D7 %d   \u00B7   drag it anywhere to paste", L"%d \u00D7 %d   \u00B7   arraste para colar em qualquer lugar"),
+                                 im ? im->w : 0, im ? im->h : 0);
+                        folder = info;
+                    } else if (clip) ClipRowText(app.target, name, folder);
                     else if (app.kind == 7) folder = app.detail + L"   \u00B7   " + CfgT(L"Enter copies the result", L"Enter copia o resultado");
                     else if (app.kind == kPhoneKind) folder = app.detail;
+                    else if (quick) folder = CfgT(L"Action", L"A\u00E7\u00E3o");
+                    else if (app.kind == 1) folder = FileSubtitle(app);   // "Document · its folder"
                     else if (twoLines) folder = app.target.substr(0, app.target.find_last_of(L'\\'));
                     if (app.kind == kPhoneKind && !app.when.empty() && g_hintFormat) {   // when, on the right of the first line
                         D2D1_RECT_F whenRect = D2D1::RectF(nameRect.right - 110 * s, nameRect.top, nameRect.right - 6 * s, nameRect.bottom);
@@ -8857,9 +12910,38 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
                         nameRect.right -= 116 * s;
                     }
                     g_brush->SetColor(ink(0.95f * opacity));
-                    g_target->DrawText(name.c_str(), (UINT32)name.size(), g_listFormat.Get(), nameRect, g_brush.Get());
+                    // What was typed shows in bold in the name, as in Spotlight
+                    size_t hit = std::wstring::npos, hitLen = 0;
+                    if (!g_query.empty() && (app.kind == 1 || app.kind == 0) && name.size() == app.name.size()) {
+                        std::wstring q = SearchKey(g_query), n = SearchKey(name);
+                        if (n.size() == name.size() && !q.empty()) { hit = n.find(q); hitLen = q.size(); }
+                    }
+                    ComPtr<IDWriteTextLayout> nameLayout;
+                    if (hit != std::wstring::npos &&
+                        SUCCEEDED(g_dwrite->CreateTextLayout(name.c_str(), (UINT32)name.size(), g_listFormat.Get(), std::max(1.0f, nameRect.right - nameRect.left),
+                                                             std::max(1.0f, nameRect.bottom - nameRect.top), &nameLayout))) {
+                        nameLayout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_RANGE{(UINT32)hit, (UINT32)hitLen});
+                        g_target->DrawTextLayout(D2D1::Point2F(nameRect.left, nameRect.top), nameLayout.Get(), g_brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    } else {
+                        g_target->DrawText(name.c_str(), (UINT32)name.size(), g_listFormat.Get(), nameRect, g_brush.Get());
+                    }
                     if (twoLines) {
                         D2D1_RECT_F subRect = D2D1::RectF(c.label.left, nameRect.bottom - 3 * s, nameRect.right, c.label.bottom - 2 * s);
+                        if (quick) {   // the small "action" badge before the word, as in Windows Search
+                            float b = std::round(12 * s), by = std::round((subRect.top + subRect.bottom) / 2 - b / 2);
+                            D2D1_RECT_F badge = D2D1::RectF(subRect.left, by, subRect.left + b, by + b);
+                            Fill(badge, onColor ? D2D1::ColorF(1, 1, 1, 0.85f * opacity) : Alpha(g_settings.menuSelectionColor, opacity), 3 * s);
+                            if (g_glyphFormat) {
+                                D2D1::Matrix3x2F m0;
+                                g_target->GetTransform(&m0);
+                                D2D1_POINT_2F bc = D2D1::Point2F((badge.left + badge.right) / 2, (badge.top + badge.bottom) / 2);
+                                g_target->SetTransform(D2D1::Matrix3x2F::Scale(0.5f, 0.5f, bc) * m0);
+                                g_brush->SetColor(onColor ? Alpha(g_settings.menuSelectionColor, opacity) : D2D1::ColorF(1, 1, 1, opacity));
+                                g_target->DrawText(L"\uE945", 1, g_glyphFormat.Get(), D2D1::RectF(bc.x - 2 * b, bc.y - 2 * b, bc.x + 2 * b, bc.y + 2 * b), g_brush.Get());
+                                g_target->SetTransform(m0);
+                            }
+                            subRect.left += b + std::round(5 * s);
+                        }
                         g_brush->SetColor(ink((app.kind == kPhoneKind ? 0.72f : 0.5f) * opacity));   // a notification's text is easy to read
                         g_target->DrawText(folder.c_str(), (UINT32)folder.size(), g_listSubFormat.Get(), subRect, g_brush.Get());
                     }
@@ -8891,6 +12973,37 @@ void DrawMainGrid(const Layout& L, const std::vector<int>& items, float scroll, 
     }
 
     // Floating and Original Siri: a thin line under the first row (recent / most used apps)
+    if (interactive && L.list && g_rowExpandIdx >= 0 && g_rowExpandIdx < (int)items.size() && (g_rowIsVideo || !g_rxPixels.empty())) {
+        // The picture opened in its row: it shows as its room opens (the rows under it move down)
+        Cell c = CellAtIn(L, scroll, g_rowExpandIdx);
+        float extra = RowExpandExtra(s), e = std::clamp(g_rowExpandAnim, 0.0f, 1.0f);
+        D2D1_RECT_F room = D2D1::RectF(c.highlight.left, c.highlight.bottom + L.cellPad * 2, c.highlight.right, c.highlight.bottom + L.cellPad * 2 + extra);
+        if (g_rxGen != g_targetGeneration) { g_rxBitmap.Reset(); g_rxGen = g_targetGeneration; }
+        if (!g_rxBitmap && !g_rowIsVideo)
+            g_target->CreateBitmap(D2D1::SizeU(g_rxW, g_rxH), g_rxPixels.data(), g_rxW * 4,
+                                   D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &g_rxBitmap);
+        float x = std::round((room.left + room.right - g_rxW) / 2), y = room.top + 2 * s;
+        D2D1_RECT_F pic = D2D1::RectF(x, y, x + g_rxW, y + g_rxH);
+        ComPtr<ID2D1RoundedRectangleGeometry> rounded;
+        if ((g_rxBitmap || g_rowIsVideo) && extra > 1 && SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(pic, 12 * s, 12 * s), &rounded))) {
+            g_target->PushAxisAlignedClip(room, D2D1_ANTIALIAS_MODE_ALIASED);
+            g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), rounded.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), e * alpha), nullptr);
+            if (g_rowIsVideo) DrawVideoInto(g_target.Get(), g_brush.Get(), pic, g_rxBitmap, g_rxSerial, 1.0f, s);
+            else g_target->DrawBitmap(g_rxBitmap.Get(), pic, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            if (!(g_rowIsVideo && g_vid.doc) && e > 0.6f) {   // (a document has its own, over its window)
+                D2D1_RECT_F pr = OpenPillRect(pic, s);
+                if (pr.bottom <= L.viewBottom && pr.top >= L.viewTop) {
+                    float luma = g_rowIsVideo ? PillBackdropLuma(g_vid.pixels, g_vid.dw, g_vid.dh, pic, pr) : PillBackdropLuma(g_rxPixels, g_rxW, g_rxH, pic, pr);
+                    DrawOpenPill(nullptr, nullptr, pr, s, g_rowPillHot, luma > 0.55f);
+                    g_rowPillRect = pr;
+                }
+            }
+            g_target->PopLayer();
+            g_brush->SetColor(Fg(0.14f * e * alpha));
+            g_target->DrawRoundedRectangle(D2D1::RoundedRect(pic, 12 * s, 12 * s), g_brush.Get(), 1.0f * s);
+            g_target->PopAxisAlignedClip();
+        }
+    }
     if (interactive && g_settings.siri && g_siriTab == 0 && !L.list && g_firstRowCount > 0 &&
         (int)items.size() > g_firstRowCount && L.columns > 0) {
         Cell rowStart = CellAtIn(L, scroll, 0), rowEnd = CellAtIn(L, scroll, std::min(L.columns, g_firstRowCount) - 1);
@@ -9180,6 +13293,9 @@ constexpr GUID kClsidAffine = {0x6aa97485, 0x6354, 0x4cfc, {0x90, 0x8c, 0xe4, 0x
 constexpr GUID kClsidDisplacement = {0xedc48364, 0x0417, 0x4111, {0x94, 0x50, 0x43, 0x84, 0x5f, 0xa9, 0xf8, 0x90}};
 constexpr GUID kClsidColorMatrix = {0x921f03d6, 0x641c, 0x47df, {0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11}};
 constexpr UINT_PTR kTimerLiquid = 9;
+constexpr UINT_PTR kTimerRetake = 43;      // what is behind changed (an app closed by "fechar"): the glass takes a new picture
+constexpr UINT_PTR kTimerRetakeLate = 44;  // ...and once more, for an app that takes a moment to close
+extern bool g_retakeHidden;
 // Extra picture around the window, for the edges to bend in from (more when the refraction is set above 60 %: the lens is deeper)
 bool FlatGlass();
 int LiquidMargin() {
@@ -9217,13 +13333,14 @@ bool LiquidSetting() {
     Theme t = ActiveTheme();
     // Glass and Liquid glass take the picture in every mode, blurred by the mod itself: Windows' own blur, mixed with the
     // sharp background behind it, looked smudged. In Window and Fullscreen it is not bent (see FlatGlass)
-    if (t == Theme::Frost || t == Theme::Glass) return true;
+    if (t == Theme::Frost || t == Theme::Glass || t == Theme::Smoke) return true;   // (Smoke glass: the Glass blur under its tint)
     if (!g_settings.siri) return false;
     bool glassTheme = t == Theme::Glass || t == Theme::Siri || t == Theme::Tinted ||
                       ((t == Theme::Light || t == Theme::Dark || t == Theme::Oled) && g_settings.glassEffect);
     return glassTheme && g_settings.glassLiquid;
 }
-bool LiquidActive() { return LiquidWanted() && g_liquid.width > 0; }
+bool g_drawingDropShelf;   // the Drop shelf is being drawn with the theme: the launcher's own liquid picture is not for it
+bool LiquidActive() { return !g_drawingDropShelf && LiquidWanted() && g_liquid.width > 0; }
 
 void ResetFlatGlass();
 void FreeLiquid() {
@@ -9339,7 +13456,7 @@ bool EnsureLiquidEffects(ID2D1DeviceContext* dc) {
 
 // The glass picture is not bent: the Glass theme, no refraction, or Window and Fullscreen (the whole window is the
 // glass, and bending all of it every frame is far too heavy). Then it gets a frosted blur instead of a light softening
-bool FlatGlass() { return ActiveTheme() == Theme::Frost || g_settings.refraction <= 0 || !g_settings.siri; }
+bool FlatGlass() { return ActiveTheme() == Theme::Frost || ActiveTheme() == Theme::Smoke || g_settings.refraction <= 0 || !g_settings.siri; }
 float GlassSigma(float s) {
     return FlatGlass() ? g_settings.blurAmount / 100.0f * 24 * s : std::pow(g_settings.blurAmount / 100.0f, 2.0f) * 4 * s;
 }
@@ -9527,7 +13644,7 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
         if (theme == Theme::Glass) {
             DrawThemeShadow(r, radius, 0.16f, 10 * s, 4 * s);   // small, discreet: just a sense of depth
         } else {
-            DrawThemeShadow(r, radius, theme == Theme::Light ? 0.14f : (theme == Theme::Oled || theme == Theme::Tinted) ? 0.30f : 0.18f, 10 * s, 4 * s);
+            DrawThemeShadow(r, radius, theme == Theme::Light ? 0.14f : (theme == Theme::Oled || theme == Theme::Tinted) ? 0.30f : theme == Theme::Smoke ? 0.20f : 0.18f, 10 * s, 4 * s);
         }
     }
 
@@ -9567,6 +13684,8 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
     float tintBottom = std::min(tintTop, (100 - transparency) / 100.0f * 0.8f);   // 80 % = a light veil, 100 % = fully clear
     // Light mode has no blur and no refraction: a see-through bottom would show the page behind it sharp, under the text
     if (g_settings.light) tintBottom = std::max(tintBottom, std::min(tintTop, 0.55f));
+    // Smoke glass: the lower part keeps a smoky veil over the blur (the text stays readable on any wallpaper)
+    if (theme == Theme::Smoke) tintBottom = std::max(tintBottom, tintTop * 0.30f);
     // The change is spread over a wide stretch and follows an S curve with no corners (it starts and ends with no slope),
     // in many small steps: the color thins out evenly, with no visible line where it begins or ends
     float reach = std::clamp(g_settings.tintReach / 100.0f, 0.0f, 1.0f), soft = 0.48f;
@@ -9599,15 +13718,17 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
         for (int i = 0; i < 3; i++) stops[i].color.a = std::min(1.0f, stops[i].color.a * density);
     const D2D1_GRADIENT_STOP* body = theme == Theme::Light ? lightBody : theme == Theme::Glass ? glassBody : theme == Theme::Dark ? darkBody
                                    : theme == Theme::Oled ? oledBody : siriBody;
-    if (auto brush = theme == Theme::Tinted ? MakeGradient(tintBody, kTintStops, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom))
+    if (theme == Theme::Smoke)   // Smoke glass: the frosted Glass's own veil first (its milky depth), the smoke over it
+        if (auto frost = MakeGradient(glassBody, 3, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom))) g_target->FillRectangle(r, frost.Get());
+    if (auto brush = theme == Theme::Tinted || theme == Theme::Smoke ? MakeGradient(tintBody, kTintStops, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom))
                                            : MakeGradient(body, 3, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom)))
         g_target->FillRectangle(r, brush.Get());
     // A fully clear glass would let the mouse fall through to what is behind (pixels with no alpha are not hit)
     g_brush->SetColor(D2D1::ColorF(0, 0, 0, 1 / 255.0f));
     g_target->FillRectangle(r, g_brush.Get());
-    const bool optics = theme == Theme::Siri || theme == Theme::Tinted || (g_settings.glassEffect && (theme == Theme::Light || theme == Theme::Dark || theme == Theme::Oled));
+    const bool optics = theme == Theme::Siri || theme == Theme::Tinted || theme == Theme::Smoke || (g_settings.glassEffect && (theme == Theme::Light || theme == Theme::Dark || theme == Theme::Oled));
     // How strong the glass light is: softer on the light theme (white on white) and on OLED (keeps the black deep)
-    const float ok = theme == Theme::Light ? 0.7f : theme == Theme::Oled ? 1.0f : theme == Theme::Tinted ? 0.5f : 1.0f;
+    const float ok = theme == Theme::Light ? 0.7f : theme == Theme::Oled ? 1.0f : theme == Theme::Tinted || theme == Theme::Smoke ? 0.5f : 1.0f;
     if (optics) {
         // Glass optics over the tint: a sheen on the upper part, light bouncing back along the bottom,
         // and the thickness of the glass as a faint bright band just inside the edge
@@ -9670,8 +13791,8 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
         }
         return;
     }
-    if (theme == Theme::Tinted) {
-        // Custom liquid glass: the light gathers along the bottom edge, where the glass is clear, as a fine bright line
+    if (theme == Theme::Tinted || theme == Theme::Smoke) {
+        // Custom liquid glass (and Smoke glass): the light gathers along the bottom edge, where the glass is clear, as a fine bright line
         // that climbs the round corners and fades out; the top keeps only a faint edge so the color stays deep
         D2D1_GRADIENT_STOP glowLine[4] = {{0.0f, D2D1::ColorF(1, 1, 1, 0.0f)}, {0.62f, D2D1::ColorF(1, 1, 1, 0.0f)},
                                           {0.88f, D2D1::ColorF(1, 1, 1, 0.04f)}, {1.0f, D2D1::ColorF(1, 1, 1, 0.13f)}};
@@ -9711,6 +13832,2112 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
     g_target->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(r.left + half, r.top + half, r.right - half, r.bottom - half), rr, rr), rim.Get(), bw);
 }
 
+// A line of light that waves (the Siri wave of macOS 27): a white core with a blue edge above it and an orange one
+// below, fading out toward both ends. y(x) = midY + amp * sin(2 pi x / wavelength + phase)
+void DrawLightWave(float x0, float x1, float midY, float amp, float wavelength, float phase, float alpha, float scale) {
+    if (alpha <= 0.002f || x1 - x0 < 4 || !g_d2d) return;
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(g_d2d->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+    const int n = 48;
+    for (int i = 0; i <= n; i++) {
+        float x = x0 + (x1 - x0) * i / n, u = (float)i / n;
+        float env = std::sin(u * 3.14159f);   // (calm at the ends)
+        D2D1_POINT_2F p = D2D1::Point2F(x, midY + amp * env * std::sin(6.2832f * (x - x0) / wavelength + phase));
+        if (i == 0) sink->BeginFigure(p, D2D1_FIGURE_BEGIN_HOLLOW); else sink->AddLine(p);
+    }
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->Close();
+    ComPtr<ID2D1StrokeStyle> round;
+    g_d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND), nullptr, 0, &round);
+    auto across = [&](D2D1_COLOR_F c, float a) {   // a color fading in from the left end and out at the right one
+        D2D1_GRADIENT_STOP st[4] = {{0.0f, Alpha(c, 0)}, {0.25f, Alpha(c, a)}, {0.75f, Alpha(c, a)}, {1.0f, Alpha(c, 0)}};
+        return MakeGradient(st, 4, D2D1::Point2F(x0, 0), D2D1::Point2F(x1, 0));
+    };
+    D2D1::Matrix3x2F base;
+    g_target->GetTransform(&base);
+    float s = scale;
+    // The colored edges: the same line a little above (blue) and below (orange, then red), wider and softer
+    struct Edge { D2D1_COLOR_F c; float dy, w, a; } edges[] = {
+        {D2D1::ColorF(0x4F9BFF), -1.8f, 5.0f, 0.55f}, {D2D1::ColorF(0xFFA040), 1.8f, 5.0f, 0.50f}, {D2D1::ColorF(0xFF4A5A), 3.4f, 4.0f, 0.28f},
+        {D2D1::ColorF(1, 1, 1), 0.0f, 7.0f, 0.18f}};
+    for (const Edge& e : edges) {
+        if (auto b = across(e.c, e.a * alpha)) {
+            g_target->SetTransform(D2D1::Matrix3x2F::Translation(0, e.dy * s) * base);
+            g_target->DrawGeometry(path.Get(), b.Get(), e.w * s, round.Get());
+        }
+    }
+    g_target->SetTransform(base);
+    if (auto b = across(D2D1::ColorF(1, 1, 1), 0.95f * alpha)) g_target->DrawGeometry(path.Get(), b.Get(), 1.6f * s, round.Get());
+}
+
+// Listening as on macOS 27. While the bar is still open a wave of light runs through it; the bar closes toward its left
+// end into a sphere of glass: black at the top, clear underneath, its lower edge lit, and across it (a little below the
+// middle) the same light, now a wavy band with blue and orange edges that moves with the voice. On the way out the
+// sphere glides to the middle and shrinks; if something was heard it goes dark with a ring of dots turning, then opens
+// back into the bar
+void DrawVoiceSphere(const Layout& L) {
+    if (!VoiceOrbOn() || g_voiceOrb <= 0.001f || !g_d2d) return;
+    auto smooth = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3 - 2 * x); };
+    const D2D1_RECT_F& r = L.search;
+    float w = r.right - r.left, h = r.bottom - r.top, R = std::min(w, h) / 2, s = L.scale;
+    if (R < 4) return;
+    D2D1_POINT_2F c = D2D1::Point2F((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    float T = (float)(Now() - g_voiceStart);   // (the light keeps moving from the click on)
+    float out = g_voiceOut, coming = g_voiceOut > 0.0f ? 1.0f : g_voiceOrb;
+    // How loud the voice is right now (the microphone's meter), with a little life of its own when quiet
+    float level = 0.18f + 0.82f * g_voiceLevel + 0.06f * std::sin(T * 6.3f) * std::sin(T * 2.2f + 1.0f);
+    // 1. The wave in the open bar, fading as the bar becomes the sphere
+    float barWave = g_voiceOut > 0.0f ? 0.0f : smooth(g_voiceOrb / 0.18f) * (1.0f - smooth((g_voiceOrb - 0.45f) / 0.30f));
+    if (barWave > 0.002f) {
+        ComPtr<ID2D1RoundedRectangleGeometry> clip;
+        if (SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(r, h / 2, h / 2), &clip))) {
+            g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get()), nullptr);
+            DrawLightWave(r.left + h * 0.15f, r.right - h * 0.15f, r.top + h * 0.58f, h * 0.18f * level, std::max(h * 2.2f, w * 0.55f), -T * 7.0f,
+                          barWave, s);
+            g_target->PopLayer();
+        }
+    }
+    // 2. The sphere's glass and light
+    float glass = (g_voiceOut > 0.0f ? 1.0f - smooth((out - 0.74f) / 0.12f) : smooth((coming - 0.50f) / 0.35f));
+    float light = g_voiceOut > 0.0f ? 1.0f - smooth(out / 0.30f) : smooth((coming - 0.55f) / 0.30f);
+    if (glass <= 0.001f) return;
+    ComPtr<ID2D1EllipseGeometry> clip;
+    if (FAILED(g_d2d->CreateEllipseGeometry(D2D1::Ellipse(c, w / 2, h / 2), &clip))) return;
+    g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), glass), nullptr);
+    D2D1::Matrix3x2F base;
+    g_target->GetTransform(&base);
+    auto glow = [&](D2D1_POINT_2F p, float radius, float k, D2D1_COLOR_F col, float alpha, float mid = 0.5f) {
+        if (alpha <= 0.002f) return;
+        D2D1_GRADIENT_STOP st[3] = {{0.0f, Alpha(col, alpha)}, {mid, Alpha(col, alpha * 0.45f)}, {1.0f, Alpha(col, 0.0f)}};
+        auto b = MakeRadial(st, 3, p, radius);
+        if (!b) return;
+        g_target->SetTransform(D2D1::Matrix3x2F::Scale(1.0f, k, p) * base);
+        g_target->FillEllipse(D2D1::Ellipse(p, radius, radius), b.Get());
+        g_target->SetTransform(base);
+    };
+    // Black at the top, clear below (the background shows through, a little lighter)
+    D2D1_GRADIENT_STOP dark[3] = {{0.0f, D2D1::ColorF(0, 0, 0, 0.78f)}, {0.50f, D2D1::ColorF(0, 0, 0, 0.42f)}, {0.72f, D2D1::ColorF(0, 0, 0, 0.0f)}};
+    if (auto b = MakeGradient(dark, 3, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom))) g_target->FillRectangle(r, b.Get());
+    glow(D2D1::Point2F(c.x, c.y + 0.62f * R), 0.95f * R, 0.55f, D2D1::ColorF(0.92f, 0.94f, 1.0f), 0.30f);
+    // Working on it (on the way out, when something was heard): dark, with a ring of dots turning, the first bigger
+    float dots = g_voiceSpin && g_voiceOut > 0.0f ? smooth((out - 0.24f) / 0.08f) * (1.0f - smooth((out - 0.70f) / 0.06f)) : 0.0f;
+    if (dots > 0.001f) {
+        g_brush->SetColor(D2D1::ColorF(0, 0, 0, 0.55f * dots));
+        g_target->FillRectangle(r, g_brush.Get());
+    }
+    // The band of light across it, waving with the voice, with its soft glow
+    if (light > 0.001f) {
+        float bandY = c.y + 0.14f * R;
+        glow(D2D1::Point2F(c.x, bandY + 0.10f * R), 0.95f * R, 0.30f, D2D1::ColorF(0.55f, 0.75f, 1.0f), 0.34f * level * light);
+        glow(D2D1::Point2F(c.x, bandY), 0.82f * R, 0.16f, D2D1::ColorF(1, 1, 1), 0.90f * level * light, 0.35f);
+        DrawLightWave(c.x - 0.86f * R, c.x + 0.86f * R, bandY, 0.20f * R * level, 1.9f * R, -T * (4.0f + 5.0f * g_voiceLevel), light, s * 1.25f);
+    }
+    g_target->PopLayer();
+    if (dots > 0.001f) {
+        float spin = T * 6.98f;   // (about a turn every 0.9 s)
+        for (int i = 0; i < 8; i++) {
+            float ang = spin - i * 0.62f, k = 1.0f - i / 8.0f;
+            D2D1_POINT_2F p = D2D1::Point2F(c.x + std::cos(ang) * 0.26f * 2 * R, c.y + std::sin(ang) * 0.26f * 2 * R);
+            g_brush->SetColor(D2D1::ColorF(1, 1, 1, dots * (0.30f + 0.70f * k)));
+            float dr = std::max(1.0f, 2 * R * (0.035f + 0.04f * k));
+            g_target->FillEllipse(D2D1::Ellipse(p, dr, dr), g_brush.Get());
+        }
+    }
+    // The lit lower edge, with a touch of color where the light comes through
+    D2D1_GRADIENT_STOP rim[4] = {{0.0f, D2D1::ColorF(1, 1, 1, 0.08f * glass)}, {0.55f, D2D1::ColorF(1, 1, 1, 0.16f * glass)},
+                                 {0.85f, D2D1::ColorF(0.75f, 0.85f, 1.0f, 0.55f * glass)}, {1.0f, D2D1::ColorF(1, 0.85f, 0.65f, 0.70f * glass)}};
+    if (auto b = MakeGradient(rim, 4, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom)))
+        g_target->DrawEllipse(D2D1::Ellipse(c, w / 2 - 0.7f * s, h / 2 - 0.7f * s), b.Get(), std::max(1.0f, 1.4f * s));
+}
+
+// The status pill's content: turning dots and what is being done (a light sweeping over the words, as on macOS),
+// then a check and what was done
+// ----- Weather (asked in the bar: "previsão do tempo", "clima em Recife", "weather in London") -----
+// The only thing the mod fetches from the internet, and only when asked: the place from Open-Meteo's geocoding (a city
+// said or typed) or from Windows' location (nothing said), its name from BigDataCloud, and the weather from Open-Meteo
+// (free services, no account, no key). Nothing about the user is sent but the place's name or coordinates
+constexpr UINT WM_APP_WEATHER = WM_APP + 15;
+[[clang::no_destroy]] std::vector<HANDLE> g_weatherThreads;
+// Requests going on now (the weather's and the AI's), so turning the mod off cancels them at once: their threads run code
+// from this module and must end before it is unloaded (a slow network would otherwise keep them past the wait)
+namespace netcancel {
+SRWLOCK g_lock = SRWLOCK_INIT;
+std::set<HINTERNET> g_live;
+std::atomic<bool> g_quit{false};
+// A request just opened: kept to be cancelled (false: the mod is going away, don't send it)
+bool Track(HINTERNET request) {
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = !g_quit;
+    if (ok) g_live.insert(request);
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
+}
+// Done with it: closed here, unless turning the mod off already closed it
+void Close(HINTERNET request) {
+    if (!request) return;
+    AcquireSRWLockExclusive(&g_lock);
+    bool mine = g_live.erase(request) != 0;   // (not there: turning the mod off closed it)
+    ReleaseSRWLockExclusive(&g_lock);
+    if (mine) WinHttpCloseHandle(request);
+}
+// The mod is turned off: every request stops (its blocking call returns with an error) and no new one starts
+void AbortAll() {
+    AcquireSRWLockExclusive(&g_lock);
+    g_quit = true;
+    for (HINTERNET h : g_live) WinHttpCloseHandle(h);
+    g_live.clear();
+    ReleaseSRWLockExclusive(&g_lock);
+}
+}  // namespace netcancel
+std::string HttpGetOnce(const wchar_t* host, const std::wstring& path, DWORD& status);
+// A GET to https://host/path (the body of a 200 answer); a lost connection or a server error is tried once more
+std::string HttpGet(const wchar_t* host, const std::wstring& path) {
+    DWORD status = 0;
+    std::string body = HttpGetOnce(host, path, status);
+    if (body.empty() && (status == 0 || status >= 500) && !netcancel::g_quit) {
+        Sleep(400);
+        body = HttpGetOnce(host, path, status);
+        Wh_Log(L"Weather: tried %ls again: %ls", host, body.empty() ? L"failed" : L"answered");
+    }
+    return body;
+}
+std::string HttpGetOnce(const wchar_t* host, const std::wstring& path, DWORD& status) {
+    std::string body;
+    status = 0;
+    HINTERNET session = WinHttpOpen(L"SiriPlusLaunchpad/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) session = WinHttpOpen(L"SiriPlusLaunchpad/2.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return body;
+    WinHttpSetTimeouts(session, 5000, 5000, 8000, 8000);
+    HINTERNET connect = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    HINTERNET request = connect ? WinHttpOpenRequest(connect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    if (request && !netcancel::Track(request)) { WinHttpCloseHandle(request); request = nullptr; }
+    if (request && WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(request, nullptr)) {
+        DWORD size = sizeof(status);
+        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+        for (DWORD avail = 0; WinHttpQueryDataAvailable(request, &avail) && avail; ) {
+            std::string chunk(avail, '\0');
+            DWORD read = 0;
+            if (!WinHttpReadData(request, chunk.data(), avail, &read) || !read) break;
+            body.append(chunk.data(), read);
+            if (body.size() > (2u << 20) || (status != 200 && body.size() > 2048)) break;
+        }
+        if (status != 200) {   // (what the service said, for the log; the caller gets nothing)
+            std::string said = body.substr(0, 240);
+            for (char& c : said) if (c == '\r' || c == '\n') c = ' ';
+            Wh_Log(L"Weather: HTTP %u from %ls: %hs", status, host, said.c_str());
+            body.clear();
+        }
+    } else Wh_Log(L"Weather: no answer from %ls (%u)", host, GetLastError());
+    netcancel::Close(request);
+    if (connect) WinHttpCloseHandle(connect);
+    WinHttpCloseHandle(session);
+    return body;
+}
+std::wstring UrlEncode(const std::wstring& text) {
+    std::wstring out;
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+    std::string u(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), u.data(), n, nullptr, nullptr);
+    for (unsigned char c : u) {
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out += (wchar_t)c;
+        else { wchar_t hex[4]; swprintf(hex, 4, L"%%%02X", c); out += hex; }
+    }
+    return out;
+}
+std::wstring Utf8ToWide(const std::string& s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), w.data(), n);
+    return w;
+}
+// Just enough JSON for these answers: the value after "key": (searched from a position on)
+size_t JsonKey(const std::string& j, const char* key, size_t from) {
+    std::string k = std::string("\"") + key + "\":";
+    size_t at = j.find(k, from);
+    if (at == std::string::npos) return at;
+    size_t pos = at + k.size();
+    while (pos < j.size() && (j[pos] == ' ' || j[pos] == '\t' || j[pos] == '\r' || j[pos] == '\n')) pos++;
+    return pos;
+}
+bool JsonNumber(const std::string& j, const char* key, size_t from, double& out) {
+    size_t at = JsonKey(j, key, from);
+    if (at == std::string::npos) return false;
+    char* end = nullptr;
+    double v = NumRead(j.c_str() + at, &end);
+    if (!end || end == j.c_str() + at) return false;   // fix: validate endptr (null/"null" returned false positive)
+    out = v;
+    return true;
+}
+bool JsonString(const std::string& j, const char* key, size_t from, std::wstring& out) {
+    if (from == std::string::npos) from = 0;
+    size_t at = JsonKey(j, key, from);
+    while (at != std::string::npos && at < j.size() && j[at] == ' ') at++;
+    if (at == std::string::npos || at >= j.size() || j[at] != '"') return false;
+    std::string run;   // (plain bytes: UTF-8, turned to text in one go)
+    out.clear();
+    auto flush = [&]() { if (!run.empty()) { out += Utf8ToWide(run); run.clear(); } };
+    for (size_t i = at + 1; i < j.size() && j[i] != '"'; i++) {
+        if (j[i] == '\\' && i + 1 < j.size()) {
+            char e = j[++i];
+            if (e == 'u' && i + 4 < j.size()) {
+                flush();
+                out += (wchar_t)strtoul(j.substr(i + 1, 4).c_str(), nullptr, 16);   // (pairs of them make emoji: both kept)
+                i += 4;
+            } else if (e == 'n') run += '\n';
+            else if (e == 't') run += '\t';
+            else if (e == 'r') run += '\r';
+            else if (e == 'b' || e == 'f') {}
+            else run += e;
+        } else run += j[i];
+    }
+    flush();
+    return true;
+}
+// ----- AI speech: the mod's own listening, with the user's key -----
+// The microphone recorded here (16 kHz, mono), cut when the user stops talking, and sent to the service the user chose
+// (Groq's Whisper by default: its key is free) only then; the text that comes back goes through the same commands as
+// Windows' recognizer. No Windows speech engine involved
+namespace aivoice {
+constexpr int kRate = 16000;
+std::string WideToUtf8(const std::wstring& w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string u(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), u.data(), n, nullptr, nullptr);
+    return u;
+}
+std::string JsonQuote(const std::string& t) {
+    std::string o = "\"";
+    for (unsigned char c : t) {
+        if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+        else if (c == '\n') o += "\\n";
+        else if (c < 0x20) { char b[8]; snprintf(b, 8, "\\u%04x", c); o += b; }
+        else o += (char)c;
+    }
+    return o + "\"";
+}
+std::string Base64(const std::string& in) {
+    static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string o;
+    o.reserve((in.size() + 2) / 3 * 4);
+    for (size_t i = 0; i < in.size(); i += 3) {
+        unsigned v = (unsigned char)in[i] << 16 | (i + 1 < in.size() ? (unsigned char)in[i + 1] << 8 : 0) | (i + 2 < in.size() ? (unsigned char)in[i + 2] : 0);
+        o += t[v >> 18 & 63]; o += t[v >> 12 & 63];
+        o += i + 1 < in.size() ? t[v >> 6 & 63] : '=';
+        o += i + 2 < in.size() ? t[v & 63] : '=';
+    }
+    return o;
+}
+// The PCM recorded as a WAV file
+std::string Wav(const std::vector<short>& pcm) {
+    std::string w(44, '\0');
+    auto put32 = [&](size_t at, uint32_t v) { memcpy(&w[at], &v, 4); };
+    auto put16 = [&](size_t at, uint16_t v) { memcpy(&w[at], &v, 2); };
+    uint32_t bytes = (uint32_t)(pcm.size() * 2);
+    memcpy(&w[0], "RIFF", 4); put32(4, 36 + bytes); memcpy(&w[8], "WAVEfmt ", 8);
+    put32(16, 16); put16(20, 1); put16(22, 1); put32(24, kRate); put32(28, kRate * 2); put16(32, 2); put16(34, 16);
+    memcpy(&w[36], "data", 4); put32(40, bytes);
+    w.append((const char*)pcm.data(), bytes);
+    return w;
+}
+// Records until the user stops talking (a moment of quiet after speech), the click/Esc cancels, or 15 s.
+// false: nothing said (or canceled: res->hr E_ABORT), or no microphone (res->error)
+bool Record(std::vector<short>& pcm, VoiceResult* res) {
+    WAVEFORMATEX f{};
+    f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 1; f.nSamplesPerSec = kRate; f.wBitsPerSample = 16;
+    f.nBlockAlign = 2; f.nAvgBytesPerSec = kRate * 2;
+    HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HWAVEIN in = nullptr;
+    UINT device = quickaudio::CommsWaveIn();
+    MMRESULT mr = ev ? waveInOpen(&in, device, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT | (device == WAVE_MAPPER ? 0 : WAVE_MAPPED)) : MMSYSERR_NOMEM;
+    if (mr != MMSYSERR_NOERROR && device != WAVE_MAPPER) mr = waveInOpen(&in, WAVE_MAPPER, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT);   // (the default one)
+    if (mr != MMSYSERR_NOERROR) {
+        if (ev) CloseHandle(ev);
+        res->error = CfgT(L"The microphone could not be opened\n\nCheck that it is connected, set as the default recording device, and that desktop apps may use it.",
+                          L"Não foi possível abrir o microfone\n\nVerifique se ele está conectado, definido como dispositivo de gravação padrão, e se os apps da área de trabalho podem usá-lo.");
+        Wh_Log(L"AI speech: no microphone (%u)", mr);
+        return false;
+    }
+    constexpr int kBlock = kRate / 10;   // 100 ms
+    constexpr int kBuffers = 6;
+    std::vector<std::vector<short>> data(kBuffers, std::vector<short>(kBlock));
+    WAVEHDR hdr[kBuffers] = {};
+    for (int i = 0; i < kBuffers; i++) {
+        hdr[i].lpData = (LPSTR)data[i].data(); hdr[i].dwBufferLength = kBlock * 2;
+        waveInPrepareHeader(in, &hdr[i], sizeof(WAVEHDR));
+        waveInAddBuffer(in, &hdr[i], sizeof(WAVEHDR));
+    }
+    waveInStart(in);
+    // When speech starts and ends: each 100 ms block's loudness against the room's (its first blocks)
+    double noise = 1e9, threshold = 0;
+    int blocks = 0, quiet = 0, speechFrom = -1, next = 0;
+    bool done = false, spoke = false;
+    DWORD t0 = GetTickCount();
+    while (!done) {
+        WaitForSingleObject(ev, 60);
+        if (g_voiceCancel) { res->hr = E_ABORT; break; }
+        if (g_voiceFinish) { g_voiceFinish = false; if (spoke) break; res->hr = E_ABORT; break; }   // (clicked: sent now, or nothing to send)
+        while (hdr[next].dwFlags & WHDR_DONE) {
+            WAVEHDR& h = hdr[next];
+            int n = (int)h.dwBytesRecorded / 2;
+            const short* p = (const short*)h.lpData;
+            double sum = 0;
+            for (int i = 0; i < n; i++) sum += (double)p[i] * p[i];
+            double rms = n ? sqrt(sum / n) : 0;
+            pcm.insert(pcm.end(), p, p + n);
+            blocks++;
+            if (blocks <= 3) { noise = std::min(noise, rms); threshold = std::max(noise * 2.6, 260.0); }
+            else if (speechFrom < 0) {
+                if (rms > threshold) { speechFrom = std::max(0, blocks - 4); spoke = true; }   // (from a little before)
+                else if (blocks > 3 && rms < noise * 1.5) noise = noise * 0.9 + rms * 0.1, threshold = std::max(noise * 2.6, 260.0);
+            } else {
+                quiet = rms < threshold * 0.75 ? quiet + 1 : 0;
+                if (quiet >= 7) done = true;   // 0.7 s of quiet after speech: the end
+            }
+            if (blocks >= 150) done = true;                        // 15 s at most
+            if (speechFrom < 0 && blocks >= 60) done = true;       // 6 s with nothing said
+            h.dwFlags &= ~WHDR_DONE;
+            if (!done) waveInAddBuffer(in, &h, sizeof(WAVEHDR));
+            next = (next + 1) % kBuffers;
+            if (done) break;
+        }
+        if (GetTickCount() - t0 > 20000) done = true;
+    }
+    waveInReset(in);
+    for (auto& h : hdr) waveInUnprepareHeader(in, &h, sizeof(WAVEHDR));
+    waveInClose(in);
+    CloseHandle(ev);
+    if (res->hr == E_ABORT) return false;
+    Wh_Log(L"AI speech: %d ms recorded, %ls (room %.0f, speech over %.0f)", blocks * 100, spoke ? L"speech" : L"nothing said", noise, threshold);
+    if (!spoke) return false;
+    pcm.erase(pcm.begin(), pcm.begin() + std::min(pcm.size(), (size_t)speechFrom * kBlock));
+    return true;
+}
+// One WinHTTP session for the whole run: its connections to the service stay open between phrases (no new
+// connection and TLS handshake each time: the answer comes back sooner)
+HINTERNET g_session;
+SRWLOCK g_sessionLock = SRWLOCK_INIT;
+LONG g_sessionUsers;      // requests going on now (the session isn't replaced under them)
+DWORD g_sessionUsedAt;    // the last request's end: a connection left idle a while may have been closed by the service
+HINTERNET OpenSession() {
+    HINTERNET h = WinHttpOpen(L"SiriPlusLaunchpad/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!h) h = WinHttpOpen(L"SiriPlusLaunchpad/2.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (h) WinHttpSetTimeouts(h, 6000, 6000, 20000, 25000);
+    return h;
+}
+// The session for a request (counted as in use until Release). fresh: its idle connections are dropped first
+// (a new one is opened), when nothing else is using it
+HINTERNET Session(bool fresh = false) {
+    AcquireSRWLockExclusive(&g_sessionLock);
+    bool stale = g_session && g_sessionUsers == 0 && (fresh || GetTickCount() - g_sessionUsedAt > 20000);
+    if (stale) { WinHttpCloseHandle(g_session); g_session = nullptr; }
+    if (!g_session) g_session = OpenSession();
+    HINTERNET s = g_session;
+    if (s) g_sessionUsers++;
+    ReleaseSRWLockExclusive(&g_sessionLock);
+    return s;
+}
+void Release() {
+    AcquireSRWLockExclusive(&g_sessionLock);
+    if (g_sessionUsers > 0) g_sessionUsers--;
+    g_sessionUsedAt = GetTickCount();
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+void CloseSession() {
+    AcquireSRWLockExclusive(&g_sessionLock);
+    if (g_session) { WinHttpCloseHandle(g_session); g_session = nullptr; }
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+// A request to https://host/path (verb POST with a body, or GET); the answer's body and HTTP status.
+// receiveMs: how long the answer may take (0: the session's). A connection the service had closed
+// (error 12030 / 12152) is tried once more on a new one.
+bool RequestOnce(PCWSTR verb, const std::wstring& url, const std::wstring& headers, const std::string& body, DWORD& status, std::string& answer,
+                 DWORD receiveMs, bool fresh, DWORD& error) {
+    URL_COMPONENTS u{sizeof(u)};
+    wchar_t host[256] = L"", path[1024] = L"";
+    u.lpszHostName = host; u.dwHostNameLength = 256; u.lpszUrlPath = path; u.dwUrlPathLength = 1024;
+    error = 0;
+    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &u)) { error = GetLastError(); return false; }
+    HINTERNET session = Session(fresh);
+    if (!session) { error = GetLastError(); return false; }
+    HINTERNET connect = WinHttpConnect(session, host, u.nPort, 0);
+    HINTERNET request = connect ? WinHttpOpenRequest(connect, verb, path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                                     u.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0)
+                              : nullptr;
+    if (request && !netcancel::Track(request)) { WinHttpCloseHandle(request); request = nullptr; }
+    if (request && receiveMs) WinHttpSetTimeouts(request, 6000, 6000, 15000, (int)receiveMs);
+    bool ok = false;
+    if (request && WinHttpSendRequest(request, headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str(), headers.empty() ? 0 : (DWORD)-1L,
+                                      body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
+        WinHttpReceiveResponse(request, nullptr)) {
+        DWORD size = sizeof(status);
+        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+        for (DWORD avail = 0; WinHttpQueryDataAvailable(request, &avail) && avail;) {
+            std::string chunk(avail, '\0');
+            DWORD read = 0;
+            if (!WinHttpReadData(request, chunk.data(), avail, &read) || !read) break;
+            answer.append(chunk.data(), read);
+            if (answer.size() > (1u << 20)) break;
+        }
+        ok = true;
+    } else {
+        error = GetLastError();
+        Wh_Log(L"AI speech: no answer from %ls (%u%ls)", host, error, fresh ? L", new connection" : L"");
+    }
+    netcancel::Close(request);
+    if (connect) WinHttpCloseHandle(connect);
+    Release();
+    return ok;
+}
+bool Request(PCWSTR verb, const std::wstring& url, const std::wstring& headers, const std::string& body, DWORD& status, std::string& answer,
+             DWORD receiveMs = 0) {
+    DWORD error = 0;
+    if (RequestOnce(verb, url, headers, body, status, answer, receiveMs, false, error)) return true;
+    if (netcancel::g_quit) return false;
+    if (error != ERROR_WINHTTP_CONNECTION_ERROR && error != ERROR_WINHTTP_INVALID_SERVER_RESPONSE && error != ERROR_WINHTTP_SECURE_FAILURE)
+        return false;
+    status = 0; answer.clear();
+    return RequestOnce(verb, url, headers, body, status, answer, receiveMs, true, error);   // (once more, on a new connection)
+}
+bool Post(const std::wstring& url, const std::wstring& headers, const std::string& body, DWORD& status, std::string& answer, DWORD receiveMs = 0) {
+    if (!Request(L"POST", url, headers, body, status, answer, receiveMs)) return false;
+    if ((status != 500 && status != 502 && status != 503 && status != 504) || netcancel::g_quit) return true;
+    Wh_Log(L"AI: the service is busy (HTTP %u): asked again", status);
+    Sleep(700);
+    std::string first = answer;
+    DWORD firstStatus = status;
+    answer.clear(); status = 0;
+    if (Request(L"POST", url, headers, body, status, answer, receiveMs)) return true;
+    answer = first; status = firstStatus;   // (no answer the second time: the first one's error is shown)
+    return true;
+}
+// While the user talks: the connection to the service opened ahead (a small request), ready for the recording
+struct WarmJob { std::wstring url, headers; };
+DWORD g_warmedAt;
+HANDLE g_warmThread;   // (waited for when the mod unloads: it runs code from here)
+DWORD WINAPI WarmThread(void* param) {
+    std::unique_ptr<WarmJob> job((WarmJob*)param);
+    DWORD status = 0, t0 = GetTickCount();
+    std::string answer;
+    aivoice::Request(L"GET", job->url, job->headers, std::string(), status, answer);
+    Wh_Log(L"AI speech: connection ready in %u ms (%u)", GetTickCount() - t0, status);
+    return 0;
+}
+}  // namespace aivoice
+namespace heysiri { bool PopCommandAudio(std::vector<short>& out); }
+bool JsonString(const std::string& j, const char* key, size_t from, std::wstring& out);
+std::atomic<bool> g_voiceSending{false};   // AI speech: the recording sent, its words awaited
+void AiListen(VoiceResult* res) {
+    using namespace aivoice;
+    VoiceAiCfg cfg = VoiceAiCfgNow();   // (a copy: the settings may be reloaded on the launcher's thread meanwhile)
+    const std::wstring& prov = cfg.prov;
+    // Where and which model: transcription services (Whisper's API), or Gemini's chat that listens to audio
+    std::wstring base = prov == L"gemini" ? L"https://generativelanguage.googleapis.com/v1beta/openai"
+                      : prov == L"openai" ? L"https://api.openai.com/v1"
+                      : prov == L"mistral" ? L"https://api.mistral.ai/v1"
+                      : prov == L"custom" ? cfg.url
+                                          : L"https://api.groq.com/openai/v1";
+    while (!base.empty() && base.back() == L'/') base.pop_back();
+    std::string model = WideToUtf8(cfg.model);
+    if (model.empty())
+        model = prov == L"gemini" ? "gemini-3.1-flash-lite" : prov == L"openai" ? "gpt-transcribe" : prov == L"mistral" ? "voxtral-mini-latest"
+              : prov == L"custom" ? "whisper-1" : "whisper-large-v3-turbo";   // (Groq: the turbo one answers fastest)
+    if (base.empty()) {
+        res->error = CfgT(L"AI speech: \"Another\" service needs its address in the settings (AI speech: address).",
+                          L"Voz por IA: o serviço \"Outro\" precisa do endereço nas configurações (Voz por IA: endereço).");
+        return;
+    }
+    // The connection opened while the user talks (not again if it was opened recently: it's still there)
+    if (GetTickCount() - g_warmedAt > 15000) {   // (idle connections are dropped after 20 s)
+        g_warmedAt = GetTickCount();
+        // (the last one still going: it is opening the connection already; never waited for, so listening starts at once)
+        if (g_warmThread && WaitForSingleObject(g_warmThread, 0) == WAIT_OBJECT_0) { CloseHandle(g_warmThread); g_warmThread = nullptr; }
+        if (!g_warmThread) {
+            auto* wj = new WarmJob{base + L"/models", L"Authorization: Bearer " + cfg.key + L"\r\n"};
+            g_warmThread = CreateThread(nullptr, 0, WarmThread, wj, 0, nullptr);
+            if (!g_warmThread) delete wj;
+        }
+    } else g_warmedAt = GetTickCount();
+    std::vector<short> pcm;
+    if (heysiri::PopCommandAudio(pcm)) Wh_Log(L"AI speech: the command said with \"Hey Siri\" (%d ms)", (int)(pcm.size() / 16));
+    else if (!Record(pcm, res)) return;   // (nothing said: no text, nothing sent)
+    g_voiceSending = true;   // (recorded: now being understood)
+    struct SendingEnd { ~SendingEnd() { g_voiceSending = false; } } sendingEnd;
+    DWORD spokeEnd = GetTickCount();
+    std::string wav = Wav(pcm);
+    std::string lang = WideToUtf8(CfgT(L"en", L"pt"));   // (the launcher's language: Whisper hears better told which)
+    std::wstring headers = L"Authorization: Bearer " + cfg.key + L"\r\n";
+    std::string body;
+    std::wstring url;
+    bool chat = prov == L"gemini";
+    if (chat) {
+        url = base + L"/chat/completions";
+        headers += L"Content-Type: application/json\r\n";
+        std::string ask = lang == "pt" ? "Transcreva este áudio exatamente como foi dito, no idioma falado. Responda só com a transcrição, sem aspas nem comentários. Se não houver fala, responda vazio."
+                                       : "Transcribe this audio exactly as spoken, in the language spoken. Answer with the transcription only, no quotes or notes. If there is no speech, answer with nothing.";
+        body = "{\"model\":" + JsonQuote(model) + ",\"temperature\":0,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":" +
+               JsonQuote(ask) + "},{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"" + Base64(wav) + "\",\"format\":\"wav\"}}]}]}";
+    } else {
+        url = base + L"/audio/transcriptions";
+        char boundary[48];
+        snprintf(boundary, sizeof(boundary), "----SiriPlus%08lx%08lx", (unsigned long)GetTickCount(), (unsigned long)GetCurrentThreadId());
+        auto field = [&](const char* name, const std::string& value) {
+            body += std::string("--") + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
+        };
+        body += std::string("--") + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
+        body += wav;
+        body += "\r\n";
+        field("model", model);
+        field("response_format", "json");
+        field("temperature", "0");
+        field(prov == L"openai" ? "languages" : "language", lang);
+        body += std::string("--") + boundary + "--\r\n";
+        headers += L"Content-Type: multipart/form-data; boundary=" + Utf8ToWide(boundary) + L"\r\n";
+    }
+    DWORD status = 0, t0 = GetTickCount();
+    std::string answer;
+    if (!Post(url, headers, body, status, answer, 12000)) {
+        res->error = CfgT(L"AI speech: the service could not be reached\n\nCheck the internet connection.",
+                          L"Voz por IA: não foi possível falar com o serviço\n\nVerifique a conexão com a internet.");
+        return;
+    }
+    Wh_Log(L"AI speech: %ls answered %u in %u ms (%u KB sent; %u ms after the speech ended)", base.c_str(), status, GetTickCount() - t0,
+           (unsigned)(body.size() / 1024), GetTickCount() - spokeEnd);
+    if (g_voiceCancel) { res->hr = E_ABORT; return; }
+    if (status < 200 || status >= 300) {
+        std::wstring detail;
+        JsonString(answer, "message", 0, detail);
+        if (detail.size() > 220) detail = detail.substr(0, 220) + L"…";
+        wchar_t text[640];
+        if (status == 401 || status == 403)
+            swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the service refused the key (check it in the settings).", L"Voz por IA: o serviço recusou a chave (confira nas configurações)."), detail.c_str());
+        else if (status == 429)
+            swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the key's limit was reached for now. Try again in a moment.", L"Voz por IA: o limite da chave foi atingido por agora. Tente de novo em instantes."), detail.c_str());
+        else if (status == 503 || status == 502 || status == 504)
+            swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the service is overloaded right now (not the mod nor your key). Try again in a moment, or choose another model or service in the settings.",
+                                                     L"Voz por IA: o serviço está sobrecarregado agora (não é o mod nem a sua chave). Tente de novo em instantes, ou escolha outro modelo ou serviço nas configurações."), detail.c_str());
+        else
+            swprintf(text, 640, L"%ls (HTTP %u)\n\n%ls", CfgT(L"AI speech: the service answered with an error", L"Voz por IA: o serviço respondeu com um erro"), status, detail.c_str());
+        res->error = text;
+        Wh_Log(L"AI speech: HTTP %u: %hs", status, answer.substr(0, 300).c_str());
+        return;
+    }
+    std::wstring text;
+    bool got = chat ? JsonString(answer, "content", answer.find("\"choices\""), text) : JsonString(answer, "text", 0, text);
+    if (!got) {
+        Wh_Log(L"AI speech: unexpected answer: %hs", answer.substr(0, 300).c_str());
+        res->error = CfgT(L"AI speech: the service's answer was not understood.", L"Voz por IA: a resposta do serviço não foi entendida.");
+        return;
+    }
+    while (!text.empty() && iswspace(text.back())) text.pop_back();
+    while (!text.empty() && (iswspace(text.front()) || text.front() == L'"')) text.erase(0, 1);
+    while (!text.empty() && text.back() == L'"') text.pop_back();
+    // The wake words, when they came along ("Ei Siri, qual é…"): out
+    {
+        std::wstring low = text;
+        for (auto& c : low) c = (wchar_t)towlower(c);
+        for (PCWSTR w : {L"hey siri", L"hei siri", L"ei siri", L"oi siri", L"e aí siri", L"e ai siri", L"ok siri", L"hi siri", L"siri"}) {
+            size_t n = wcslen(w);
+            if (low.compare(0, n, w) == 0 && (low.size() == n || !iswalnum(low[n]))) {
+                size_t k = n;
+                while (k < text.size() && (iswspace(text[k]) || text[k] == L',' || text[k] == L'.' || text[k] == L'!')) k++;
+                text.erase(0, k);
+                if (!text.empty()) text[0] = (wchar_t)towupper(text[0]);
+                break;
+            }
+        }
+    }
+    // Under 2 s of audio, Whisper writes words that weren't said ("Obrigado.", "Thank you.") when there was only
+    // silence or a breath: taken as nothing said
+    if (pcm.size() < 2 * 16000) {
+        std::wstring k;
+        for (wchar_t c : text) if (iswalnum(c)) k += (wchar_t)towlower(c);
+        for (PCWSTR h : {L"obrigado", L"obrigada", L"obrigadoporassistir", L"thankyou", L"thanks", L"thanksforwatching", L"tchau", L"bye", L"you",
+                         L"legendaspelacomunidadeamaraorg", L"legendaspelacomunidadeamara", L"ta", L"hmm", L"ah"})
+            if (k == h) { Wh_Log(L"AI speech: \"%ls\" taken as silence", text.c_str()); text.clear(); break; }
+    }
+    res->text = text;
+    Wh_Log(L"AI speech: heard \"%ls\"", text.c_str());
+}
+// ---- Spoken replies with a natural AI voice (Gemini or OpenAI, the AI speech key) ----
+// The text goes to the service on a worker, the WAV comes back and plays here; a newer reply (or Stop) wins. When the
+// service fails, the Windows voice says it (the reply is never lost)
+bool B64Decode(const std::string& in, std::string& out);
+namespace aitts {
+constexpr UINT WM_APP_TTS = WM_APP + 19;
+struct Job { UINT gen; std::wstring url, headers, text; std::string body; bool gemini; };
+struct Result { UINT gen; std::string wav; std::wstring text, error; };
+std::atomic<UINT> g_gen{0};
+std::vector<HANDLE> g_threads;   // (waited for when the mod unloads: they run code from here)
+std::string g_playing;           // the WAV playing now (PlaySound reads it from memory while it plays)
+// Raw 16-bit mono PCM as a WAV file
+std::string Wav16(const std::string& pcm, int rate) {
+    std::string w(44, '\0');
+    auto put32 = [&](size_t at, uint32_t v) { memcpy(&w[at], &v, 4); };
+    auto put16 = [&](size_t at, uint16_t v) { memcpy(&w[at], &v, 2); };
+    memcpy(&w[0], "RIFF", 4); put32(4, 36 + (uint32_t)pcm.size()); memcpy(&w[8], "WAVEfmt ", 8);
+    put32(16, 16); put16(20, 1); put16(22, 1); put32(24, rate); put32(28, rate * 2); put16(32, 2); put16(34, 16);
+    memcpy(&w[36], "data", 4); put32(40, (uint32_t)pcm.size());
+    return w + pcm;
+}
+// The string after "key": in a JSON answer (big ones too: the audio, as base64), from position `from`
+bool RawString(const std::string& j, const char* key, size_t from, std::string& out) {
+    size_t at = j.find(std::string("\"") + key + "\"", from);
+    if (at == std::string::npos) return false;
+    size_t colon = j.find(':', at);
+    if (colon == std::string::npos) return false;   // fix: was npos+1 wrap-around
+    size_t q = j.find('"', colon + 1);
+    if (q == std::string::npos) return false;
+    size_t e = j.find('"', q + 1);
+    if (e == std::string::npos) return false;
+    out = j.substr(q + 1, e - q - 1);
+    return true;
+}
+DWORD WINAPI Thread(void* p) {
+    std::unique_ptr<Job> job((Job*)p);
+    auto* r = new Result{job->gen, {}, job->text, {}};
+    DWORD status = 0, t0 = GetTickCount();
+    std::string answer;
+    if (!aivoice::Post(job->url, job->headers, job->body, status, answer, 20000)) r->error = L"no answer";
+    else if (status < 200 || status >= 300) {
+        std::wstring detail;
+        JsonString(answer, "message", 0, detail);
+        r->error = L"HTTP " + std::to_wstring(status) + L": " + detail.substr(0, 200);
+    } else if (job->gemini) {   // the audio inside the JSON: a WAV, or raw PCM at the rate its type says
+        size_t at = answer.find("\"inlineData\"");
+        std::string mime, data, raw;
+        if (at == std::string::npos || !RawString(answer, "data", at, data) || !B64Decode(data, raw) || raw.empty()) {
+            r->error = L"no audio in the answer";
+            Wh_Log(L"Speech: AI voice answer: %hs", answer.substr(0, 300).c_str());
+        } else {
+            RawString(answer, "mimeType", at, mime);
+            int rate = 24000;
+            if (size_t k = mime.find("rate="); k != std::string::npos) rate = std::max(8000, atoi(mime.c_str() + k + 5));
+            r->wav = raw.compare(0, 4, "RIFF") == 0 ? raw : Wav16(raw, rate);
+        }
+    } else {   // OpenAI: the WAV itself
+        if (answer.compare(0, 4, "RIFF") == 0) r->wav = std::move(answer);
+        else r->error = L"the answer is not a WAV";
+    }
+    Wh_Log(L"Speech: AI voice %ls in %u ms (%u KB)", r->error.empty() ? L"answered" : r->error.c_str(), GetTickCount() - t0, (unsigned)(r->wav.size() / 1024));
+    HWND w = g_wnd;
+    if (!w || !PostMessageW(w, WM_APP_TTS, 0, (LPARAM)r)) delete r;
+    return 0;
+}
+void OnResult(Result* res) {
+    std::unique_ptr<Result> r(res);
+    if (r->gen != g_gen) return;   // (something newer was said, or it was stopped)
+    if (r->wav.empty()) { tts::SayWindows(r->text); return; }   // (the reply isn't lost: the Windows voice says it)
+    PlaySoundW(nullptr, nullptr, 0);   // (stops what plays, before its memory goes)
+    g_playing = std::move(r->wav);
+    PlaySoundW((LPCWSTR)g_playing.data(), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+}
+void Wait() {
+    for (HANDLE h : g_threads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (their requests were cancelled)
+    g_threads.clear();
+    PlaySoundW(nullptr, nullptr, 0);
+    g_playing.clear();
+}
+}  // namespace aitts
+namespace tts {
+bool AiSpeak(const std::wstring& text) {
+    const std::wstring& prov = g_settings.voiceAiProvider;
+    bool gemini = prov == L"gemini";
+    if ((!gemini && prov != L"openai" && prov != L"custom") || g_settings.voiceAiKey.empty()) return false;   // (no Portuguese voice there)
+    std::wstring base = gemini ? L"https://generativelanguage.googleapis.com/v1beta" : prov == L"openai" ? L"https://api.openai.com/v1" : g_settings.voiceAiUrl;
+    while (!base.empty() && base.back() == L'/') base.pop_back();
+    if (base.empty()) return false;
+    std::wstring model = g_settings.voiceReplyAiModel.empty() ? (gemini ? L"gemini-3.8-flash-tts" : L"gpt-4o-mini-tts") : g_settings.voiceReplyAiModel;
+    std::wstring voice = g_settings.voiceReplyAiVoice.empty() ? (gemini ? L"Kore" : L"coral") : g_settings.voiceReplyAiVoice;
+    std::wstring said = text.size() > 3000 ? text.substr(0, 3000) : text;
+    auto* job = new aitts::Job{++aitts::g_gen, {}, {}, said, {}, gemini};
+    std::string m = aivoice::WideToUtf8(model), v = aivoice::WideToUtf8(voice), t = aivoice::WideToUtf8(said);
+    if (gemini) {
+        job->url = base + L"/models/" + model + L":generateContent";
+        job->headers = L"x-goog-api-key: " + g_settings.voiceAiKey + L"\r\nContent-Type: application/json\r\n";
+        job->body = "{\"contents\":[{\"parts\":[{\"text\":" + aivoice::JsonQuote(t) + "}]}],\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],"
+                    "\"speechConfig\":{\"voiceConfig\":{\"prebuiltVoiceConfig\":{\"voiceName\":" + aivoice::JsonQuote(v) + "}}}}}";
+    } else {
+        job->url = base + L"/audio/speech";
+        job->headers = L"Authorization: Bearer " + g_settings.voiceAiKey + L"\r\nContent-Type: application/json\r\n";
+        job->body = "{\"model\":" + aivoice::JsonQuote(m) + ",\"input\":" + aivoice::JsonQuote(t) + ",\"voice\":" + aivoice::JsonQuote(v) + ",\"response_format\":\"wav\"}";
+    }
+    aitts::g_threads.erase(std::remove_if(aitts::g_threads.begin(), aitts::g_threads.end(), [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h); return true;
+    }), aitts::g_threads.end());
+    HANDLE h = CreateThread(nullptr, 0, aitts::Thread, job, 0, nullptr);
+    if (!h) { delete job; return false; }
+    aitts::g_threads.push_back(h);
+    Wh_Log(L"Speech: AI voice %ls (%ls), %u characters", model.c_str(), voice.c_str(), (unsigned)said.size());
+    return true;
+}
+void AiStop() { ++aitts::g_gen; PlaySoundW(nullptr, nullptr, 0); }
+}  // namespace tts
+std::vector<double> JsonNumbers(const std::string& j, const char* key, size_t from) {
+    std::vector<double> out;
+    size_t at = JsonKey(j, key, from);
+    if (at == std::string::npos || j[at] != '[') return out;
+    const char* p = j.c_str() + at + 1;
+    while (*p && *p != ']') {
+        char* end = nullptr;
+        double v = NumRead(p, &end);
+        if (end == p) { p++; continue; }
+        out.push_back(v);
+        p = end;
+        while (*p == ',' || *p == ' ') p++;
+    }
+    return out;
+}
+std::vector<std::string> JsonStrings(const std::string& j, const char* key, size_t from) {
+    std::vector<std::string> out;
+    size_t at = JsonKey(j, key, from);
+    if (at == std::string::npos || j[at] != '[') return out;
+    for (size_t i = at + 1; i < j.size() && j[i] != ']'; i++) {
+        if (j[i] != '"') continue;
+        size_t e = j.find('"', i + 1);
+        if (e == std::string::npos) break;
+        out.push_back(j.substr(i + 1, e - i - 1));
+        i = e;
+    }
+    return out;
+}
+// Windows' location (needs "Location services" and "Let desktop apps access your location" on)
+bool WindowsLocation(double& lat, double& lon) {
+    using Activate_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
+    using MakeString_t = HRESULT(WINAPI*)(PCWSTR, UINT32, HSTRING_HEADER*, HSTRING*);
+    HMODULE combase = GetModuleHandleW(L"combase.dll");
+    auto activate = combase ? (Activate_t)GetProcAddress(combase, "RoActivateInstance") : nullptr;
+    auto makeString = combase ? (MakeString_t)GetProcAddress(combase, "WindowsCreateStringReference") : nullptr;
+    if (!activate || !makeString) return false;
+    struct IGeolocatorMin : IInspectable {
+        virtual HRESULT STDMETHODCALLTYPE get_DesiredAccuracy(int*) = 0;
+        virtual HRESULT STDMETHODCALLTYPE put_DesiredAccuracy(int) = 0;
+        virtual HRESULT STDMETHODCALLTYPE get_MovementThreshold(double*) = 0;
+        virtual HRESULT STDMETHODCALLTYPE put_MovementThreshold(double) = 0;
+        virtual HRESULT STDMETHODCALLTYPE get_ReportInterval(UINT32*) = 0;
+        virtual HRESULT STDMETHODCALLTYPE put_ReportInterval(UINT32) = 0;
+        virtual HRESULT STDMETHODCALLTYPE get_LocationStatus(int*) = 0;
+        virtual HRESULT STDMETHODCALLTYPE GetGeopositionAsync(IInspectable** op) = 0;
+    };
+    struct IGeopositionMin : IInspectable { virtual HRESULT STDMETHODCALLTYPE get_Coordinate(IInspectable** c) = 0; };
+    struct IGeocoordinateMin : IInspectable {
+        virtual HRESULT STDMETHODCALLTYPE get_Latitude(double* v) = 0;
+        virtual HRESULT STDMETHODCALLTYPE get_Longitude(double* v) = 0;
+    };
+    static constexpr IID kGeolocator = {0xA9C3BF62, 0x4524, 0x4989, {0x8A, 0xA9, 0xDE, 0x01, 0x9D, 0x2E, 0x55, 0x1F}};
+    static constexpr IID kGeoposition = {0xC18D0454, 0x7D41, 0x4FF7, {0xA9, 0x57, 0x9D, 0xFF, 0xB4, 0xEF, 0x7F, 0x5B}};
+    static constexpr IID kGeocoordinate = {0xEE21A3AA, 0x976A, 0xAC70, {0x80, 0x3D, 0x08, 0x3E, 0xA5, 0x5B, 0xCB, 0xC4}};
+    static constexpr WCHAR kClass[] = L"Windows.Devices.Geolocation.Geolocator";
+    HSTRING_HEADER header;
+    HSTRING name = nullptr;
+    ComPtr<IInspectable> instance, op, result, coord;
+    ComPtr<IGeolocatorMin> locator;
+    ComPtr<IGeopositionMin> position;
+    ComPtr<IGeocoordinateMin> coordinate;
+    HRESULT hr = E_FAIL;
+    if (SUCCEEDED(makeString(kClass, (UINT32)wcslen(kClass), &header, &name)) && SUCCEEDED(hr = activate(name, &instance)) &&
+        SUCCEEDED(hr = instance->QueryInterface(kGeolocator, (void**)locator.GetAddressOf())) && SUCCEEDED(hr = locator->GetGeopositionAsync(&op)) &&
+        SUCCEEDED(hr = voice::Await(op.Get(), &result, 12)) && result &&
+        SUCCEEDED(hr = result->QueryInterface(kGeoposition, (void**)position.GetAddressOf())) && SUCCEEDED(hr = position->get_Coordinate(&coord)) && coord &&
+        SUCCEEDED(hr = coord->QueryInterface(kGeocoordinate, (void**)coordinate.GetAddressOf())) &&
+        SUCCEEDED(coordinate->get_Latitude(&lat)) && SUCCEEDED(coordinate->get_Longitude(&lon)))
+        return true;
+    Wh_Log(L"Weather: no location from Windows (%08X)", (unsigned)hr);
+    return false;
+}
+struct WeatherJob { std::wstring city; bool portuguese; UINT gen; int day; };
+struct WeatherResult { WeatherInfo info; UINT gen; };
+DWORD WINAPI WeatherThread(void* param) {
+    std::unique_ptr<WeatherJob> job((WeatherJob*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    auto* res = new WeatherResult;
+    res->gen = job->gen;
+    WeatherInfo& w = res->info;
+    w.asked = job->day;
+    const wchar_t* lang = job->portuguese ? L"pt" : L"en";
+    double lat = 0, lon = 0;
+    bool found = false;
+    Wh_Log(L"Weather: asked for %ls", job->city.empty() ? L"here (Windows' location)" : job->city.c_str());
+    if (!job->city.empty()) {
+        std::string j = HttpGet(L"geocoding-api.open-meteo.com", L"/v1/search?count=1&format=json&language=" + std::wstring(lang) + L"&name=" + UrlEncode(job->city));
+        size_t at = j.find("\"results\"");
+        std::wstring country;
+        if (at != std::string::npos && JsonNumber(j, "latitude", at, lat) && JsonNumber(j, "longitude", at, lon)) {
+            found = true;
+            JsonString(j, "name", at, w.place);
+            if (JsonString(j, "country", at, country) && !country.empty()) w.place += L", " + country;
+        } else if (j.empty() && !netcancel::g_quit) {
+            // Open-Meteo's place search didn't answer (or refused): Photon (komoot, OpenStreetMap's places, free) instead
+            std::string p = HttpGet(L"photon.komoot.io", L"/api/?limit=1&osm_tag=place&q=" + UrlEncode(job->city));
+            size_t f = p.find("\"features\"");
+            std::vector<double> c = f == std::string::npos ? std::vector<double>() : JsonNumbers(p, "coordinates", f);
+            if (c.size() >= 2) {
+                found = true;
+                lon = c[0]; lat = c[1];
+                JsonString(p, "name", f, w.place);
+                if (JsonString(p, "country", f, country) && !country.empty()) w.place += L", " + country;
+                Wh_Log(L"Weather: place from Photon (%ls)", w.place.c_str());
+            } else if (!p.empty()) j = p;   // (it answered, without the place: "couldn't find")
+        }
+        if (found) {
+        } else if (j.empty()) w.error = job->portuguese ? L"Sem conexão com o serviço do tempo." : L"No connection to the weather service.";
+        else w.error = job->portuguese ? L"Não encontrei “" + job->city + L"”." : L"Couldn't find “" + job->city + L"”.";
+    } else if (WindowsLocation(lat, lon)) {
+        found = true;
+        wchar_t q[160];
+        NumPrint(q, 160, L"/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=%ls", lat, lon, lang);
+        std::string j = HttpGet(L"api.bigdatacloud.net", q);
+        std::wstring country;
+        if (!JsonString(j, "city", 0, w.place) || w.place.empty()) JsonString(j, "locality", 0, w.place);
+        if (JsonString(j, "countryName", 0, country) && !country.empty() && !w.place.empty()) w.place += L", " + country;
+        if (w.place.empty()) w.place = job->portuguese ? L"sua localização" : L"your location";
+    } else {
+        Wh_Log(L"Weather: Windows' location isn't available (Settings > Privacy > Location)");
+        w.error = job->portuguese ? L"Não consegui sua localização. Escreva sua cidade nas configurações (Pesquisa > Sua cidade) ou diga a cidade: “tempo em Recife”."
+                                  : L"Couldn't get your location. Type your city in the settings (Search > Your city), or say the city: “weather in London”.";
+    }
+    if (found) {
+        wchar_t q[400];
+        NumPrint(q, 400, L"/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code"
+                         L"&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=7&forecast_hours=7&timezone=auto", lat, lon);
+        std::string j = HttpGet(L"api.open-meteo.com", q);
+        size_t cur = j.find("\"current\":"), hourly = j.find("\"hourly\":"), daily = j.find("\"daily\":");
+        double code = 0, day = 1;
+        if (cur != std::string::npos && JsonNumber(j, "temperature_2m", cur, w.temp) && JsonNumber(j, "weather_code", cur, code)) {
+            JsonNumber(j, "is_day", cur, day);
+            w.code = (int)code; w.day = day != 0;
+            if (daily != std::string::npos) {
+                auto mx = JsonNumbers(j, "temperature_2m_max", daily), mn = JsonNumbers(j, "temperature_2m_min", daily);
+                auto codes = JsonNumbers(j, "weather_code", daily);
+                auto dates = JsonStrings(j, "time", daily);   // "2026-11-27"
+                if (!mx.empty()) w.tmax = mx[0];
+                if (!mn.empty()) w.tmin = mn[0];
+                size_t n = std::min({mx.size(), mn.size(), codes.size(), dates.size(), (size_t)7});
+                for (size_t i = 0; i < n; i++) {
+                    int y = atoi(dates[i].c_str()), m = dates[i].size() >= 7 ? atoi(dates[i].c_str() + 5) : 1, dd = dates[i].size() >= 10 ? atoi(dates[i].c_str() + 8) : 1;
+                    static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};   // (the weekday of a date: Sakamoto)
+                    int yy = y - (m < 3);
+                    w.dayWeek.push_back((yy + yy / 4 - yy / 100 + yy / 400 + t[(m + 11) % 12] + dd) % 7);
+                    w.dayCode.push_back((int)codes[i]);
+                    w.dayMax.push_back(mx[i]);
+                    w.dayMin.push_back(mn[i]);
+                }
+            }
+            if (hourly != std::string::npos) {
+                auto times = JsonStrings(j, "time", hourly);
+                w.hourTemp = JsonNumbers(j, "temperature_2m", hourly);
+                for (double c : JsonNumbers(j, "weather_code", hourly)) w.hourCode.push_back((int)c);
+                for (auto& t : times) w.hourOf.push_back(t.size() >= 13 ? atoi(t.c_str() + 11) : 0);
+                size_t n = std::min({w.hourOf.size(), w.hourTemp.size(), w.hourCode.size(), (size_t)6});
+                w.hourOf.resize(n); w.hourTemp.resize(n); w.hourCode.resize(n);
+            }
+            w.ok = true;
+        } else w.error = job->portuguese ? L"O serviço do tempo não respondeu." : L"The weather service didn't answer.";
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    HWND wnd = g_wnd;
+    if (!wnd || !PostMessageW(wnd, WM_APP_WEATHER, 0, (LPARAM)res)) delete res;
+    return 0;
+}
+
+// The day a weather question is about ("amanhã", "sexta", "no domingo", "esta semana", "tomorrow"…), taken out of the
+// text (with the word before it: "para amanhã", "na sexta"): 0 today, 1 tomorrow … 6 days ahead, 7 the week; -1 none
+int WeatherDayOf(std::wstring& text) {
+    enum { kToday = 100, kTomorrow, kAfter, kWeek = 107 };
+    static const struct { PCWSTR word; int day; } kDays[] = {
+        {L"depois de amanhã", kAfter}, {L"depois de amanha", kAfter}, {L"day after tomorrow", kAfter},
+        {L"próximos dias", kWeek}, {L"proximos dias", kWeek}, {L"próximos 7 dias", kWeek}, {L"proximos 7 dias", kWeek}, {L"semana", kWeek},
+        {L"next days", kWeek}, {L"this week", kWeek}, {L"week", kWeek},
+        {L"amanhã", kTomorrow}, {L"amanha", kTomorrow}, {L"tomorrow", kTomorrow}, {L"hoje", kToday}, {L"today", kToday},
+        {L"domingo", 0}, {L"segunda-feira", 1}, {L"segunda", 1}, {L"terça-feira", 2}, {L"terca-feira", 2}, {L"terça", 2}, {L"terca", 2},
+        {L"quarta-feira", 3}, {L"quarta", 3}, {L"quinta-feira", 4}, {L"quinta", 4}, {L"sexta-feira", 5}, {L"sexta", 5},
+        {L"sábado", 6}, {L"sabado", 6}, {L"sunday", 0}, {L"monday", 1}, {L"tuesday", 2}, {L"wednesday", 3}, {L"thursday", 4},
+        {L"friday", 5}, {L"saturday", 6}};
+    static const PCWSTR kBefore[] = {L"para o ", L"para a ", L"para ", L"pra ", L"na próxima ", L"na proxima ", L"no próximo ", L"no proximo ",
+                                     L"nesta ", L"neste ", L"nos ", L"na ", L"no ", L"da ", L"do ", L"de ", L"esta ", L"este ", L"essa ", L"o ", L"a ",
+                                     L"for ", L"on ", L"this ", L"next ", L"the "};
+    std::wstring low = text;
+    for (auto& c : low) c = (wchar_t)towlower(c);
+    for (const auto& d : kDays) {
+        size_t n = wcslen(d.word), at = 0;
+        for (; (at = low.find(d.word, at)) != std::wstring::npos; at += n) {
+            bool startOk = at == 0 || !iswalnum(low[at - 1]), endOk = at + n >= low.size() || !iswalnum(low[at + n]);
+            if (startOk && endOk) break;
+        }
+        if (at == std::wstring::npos) continue;
+        size_t from = at;
+        for (PCWSTR b : kBefore) {   // (the word that leads to it goes too)
+            size_t k = wcslen(b);
+            if (from >= k && low.compare(from - k, k, b) == 0 && (from == k || !iswalnum(low[from - k - 1]))) { from -= k; break; }
+        }
+        text.erase(from, at + n - from);
+        while (!text.empty() && (iswspace(text.back()) || text.back() == L',')) text.pop_back();
+        if (d.day == kWeek) return 7;
+        if (d.day >= kToday) return d.day - kToday;
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        return (d.day - now.wDayOfWeek + 7) % 7;   // (today's weekday: today)
+    }
+    return -1;
+}
+// What was typed or said asks for the weather; city: the place named after it (empty: here); day: the day asked
+bool WeatherIntent(const std::wstring& asked, std::wstring& city, int* day) {
+    std::wstring typed = asked;
+    int d = WeatherDayOf(typed);
+    if (day) *day = d;
+    std::wstring key = SpokenKey(typed);   // " lowercase without accents "
+    bool asks = false;
+    for (PCWSTR w : {L" previsao ", L" tempo ", L" clima ", L" weather ", L" forecast ", L" temperatura ", L" temperature ", L" chover ", L" chove "})
+        if (key.find(w) != std::wstring::npos) { asks = true; break; }
+    if (!asks) return false;
+    // The place: after the last " em " / " in " / " para " / " de " / " no " / " na " (in what was typed, keeping its accents)
+    std::wstring low = L" " + typed + L" ";
+    for (auto& c : low) c = (wchar_t)towlower(c);
+    size_t best = std::wstring::npos, len = 0;
+    for (PCWSTR p : {L" em ", L" in ", L" para ", L" de ", L" no ", L" na ", L" for ", L" at "}) {
+        size_t at = low.rfind(p);
+        if (at != std::wstring::npos && (best == std::wstring::npos || at > best)) { best = at; len = wcslen(p); }
+    }
+    city.clear();
+    if (best != std::wstring::npos) {
+        std::wstring rest = (L" " + typed + L" ").substr(best + len);
+        for (PCWSTR tail : {L" hoje", L" agora", L" amanhã", L" amanha", L" today", L" now", L" tomorrow", L"?", L"!", L"."}) {
+            size_t at = rest.find(tail);
+            if (at != std::wstring::npos) rest.erase(at);
+        }
+        while (!rest.empty() && iswspace(rest.back())) rest.pop_back();
+        while (!rest.empty() && iswspace(rest.front())) rest.erase(0, 1);
+        std::wstring k = SpokenKey(rest);
+        if (k != L" tempo " && k != L" clima " && k != L" weather ") city = rest;
+    }
+    return true;
+}
+
+// WMO weather codes: what to say, and which picture
+int WeatherKind(int code) {   // 0 clear, 1 a few clouds, 2 cloudy, 3 fog, 4 rain, 5 snow, 6 storm
+    if (code == 0) return 0;
+    if (code == 1 || code == 2) return 1;
+    if (code == 3) return 2;
+    if (code == 45 || code == 48) return 3;
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 4;
+    if ((code >= 71 && code <= 77) || code == 85 || code == 86) return 5;
+    if (code >= 95) return 6;
+    return 2;
+}
+PCWSTR WeatherLabel(int code) {
+    if (code == 0) return CfgT(L"Clear", L"Céu limpo");
+    if (code == 1) return CfgT(L"Mostly clear", L"Predominantemente limpo");
+    if (code == 2) return CfgT(L"Partly cloudy", L"Parcialmente nublado");
+    if (code == 3) return CfgT(L"Cloudy", L"Nublado");
+    if (code == 45 || code == 48) return CfgT(L"Fog", L"Neblina");
+    if (code >= 51 && code <= 57) return CfgT(L"Drizzle", L"Garoa");
+    if (code >= 61 && code <= 67) return CfgT(L"Rain", L"Chuva");
+    if (code >= 71 && code <= 77) return CfgT(L"Snow", L"Neve");
+    if (code >= 80 && code <= 82) return CfgT(L"Showers", L"Pancadas de chuva");
+    if (code == 85 || code == 86) return CfgT(L"Snow showers", L"Pancadas de neve");
+    if (code >= 95) return CfgT(L"Thunderstorms", L"Trovoadas");
+    return CfgT(L"Cloudy", L"Nublado");
+}
+// A small weather picture drawn with shapes (sun, moon, cloud, rain, snow, lightning, fog)
+void DrawWeatherIcon(D2D1_POINT_2F c, float size, int code, bool day, float a) {
+    int kind = WeatherKind(code);
+    float u = size / 24.0f;
+    auto fill = [&](D2D1_COLOR_F col) { g_brush->SetColor(Alpha(col, col.a * a)); return g_brush.Get(); };
+    auto sun = [&](D2D1_POINT_2F p, float r) {
+        if (day) {
+            g_target->FillEllipse(D2D1::Ellipse(p, r, r), fill(D2D1::ColorF(0xFFD54A)));
+            for (int i = 0; i < 8; i++) {
+                float ang = i * 0.7854f;
+                g_target->DrawLine(D2D1::Point2F(p.x + std::cos(ang) * r * 1.45f, p.y + std::sin(ang) * r * 1.45f),
+                                   D2D1::Point2F(p.x + std::cos(ang) * r * 1.9f, p.y + std::sin(ang) * r * 1.9f), fill(D2D1::ColorF(0xFFD54A)), 1.6f * u);
+            }
+        } else {   // a crescent moon
+            ComPtr<ID2D1EllipseGeometry> moon, bite;
+            ComPtr<ID2D1PathGeometry> shape;
+            ComPtr<ID2D1GeometrySink> sink;
+            if (SUCCEEDED(g_d2d->CreateEllipseGeometry(D2D1::Ellipse(p, r * 1.3f, r * 1.3f), &moon)) &&
+                SUCCEEDED(g_d2d->CreateEllipseGeometry(D2D1::Ellipse(D2D1::Point2F(p.x + r * 0.75f, p.y - r * 0.55f), r * 1.1f, r * 1.1f), &bite)) &&
+                SUCCEEDED(g_d2d->CreatePathGeometry(&shape)) && SUCCEEDED(shape->Open(&sink))) {
+                moon->CombineWithGeometry(bite.Get(), D2D1_COMBINE_MODE_EXCLUDE, nullptr, sink.Get());
+                sink->Close();
+                g_target->FillGeometry(shape.Get(), fill(D2D1::ColorF(0xF2F4FF)));
+            }
+        }
+    };
+    auto cloud = [&](D2D1_POINT_2F p, float k, D2D1_COLOR_F col) {
+        ID2D1SolidColorBrush* b = fill(col);
+        g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(p.x - 4.5f * u * k, p.y + 1.5f * u * k), 4.5f * u * k, 4.5f * u * k), b);
+        g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(p.x + 1.0f * u * k, p.y - 1.5f * u * k), 6.0f * u * k, 6.0f * u * k), b);
+        g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(p.x + 6.0f * u * k, p.y + 2.0f * u * k), 4.0f * u * k, 4.0f * u * k), b);
+        g_target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(p.x - 9.0f * u * k, p.y + 1.0f * u * k, p.x + 10.0f * u * k, p.y + 6.0f * u * k),
+                                                          2.5f * u * k, 2.5f * u * k), b);
+    };
+    D2D1_COLOR_F white = D2D1::ColorF(1, 1, 1, 0.96f), gray = D2D1::ColorF(0.86f, 0.89f, 0.94f, 0.96f);
+    switch (kind) {
+        case 0: sun(c, 5.0f * u); break;
+        case 1: sun(D2D1::Point2F(c.x - 3.5f * u, c.y - 3.5f * u), 4.2f * u); cloud(D2D1::Point2F(c.x + 1.5f * u, c.y + 2.5f * u), 0.85f, white); break;
+        case 2: cloud(c, 1.0f, gray); break;
+        case 3:
+            for (int i = 0; i < 3; i++)
+                g_target->DrawLine(D2D1::Point2F(c.x - 8 * u + (i % 2) * 2 * u, c.y - 4 * u + i * 4 * u), D2D1::Point2F(c.x + 8 * u - (i % 2) * 2 * u, c.y - 4 * u + i * 4 * u),
+                                   fill(gray), 1.8f * u);
+            break;
+        default: {
+            cloud(D2D1::Point2F(c.x, c.y - 3 * u), 0.95f, gray);
+            if (kind == 4)
+                for (int i = 0; i < 3; i++)
+                    g_target->DrawLine(D2D1::Point2F(c.x - 4 * u + i * 4 * u, c.y + 5 * u), D2D1::Point2F(c.x - 5.5f * u + i * 4 * u, c.y + 9 * u),
+                                       fill(D2D1::ColorF(0x7FC4FF)), 1.6f * u);
+            else if (kind == 5)
+                for (int i = 0; i < 3; i++) g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x - 4 * u + i * 4 * u, c.y + 7 * u), 1.3f * u, 1.3f * u), fill(white));
+            else {
+                D2D1_POINT_2F bolt[] = {D2D1::Point2F(c.x + 0.5f * u, c.y + 3 * u), D2D1::Point2F(c.x - 2.5f * u, c.y + 8 * u), D2D1::Point2F(c.x, c.y + 8 * u),
+                                        D2D1::Point2F(c.x - 1.5f * u, c.y + 12 * u), D2D1::Point2F(c.x + 3.5f * u, c.y + 6.5f * u), D2D1::Point2F(c.x + 1 * u, c.y + 6.5f * u)};
+                ComPtr<ID2D1PathGeometry> path;
+                ComPtr<ID2D1GeometrySink> sink;
+                if (SUCCEEDED(g_d2d->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+                    sink->BeginFigure(bolt[0], D2D1_FIGURE_BEGIN_FILLED);
+                    for (int i = 1; i < 6; i++) sink->AddLine(bolt[i]);
+                    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                    sink->Close();
+                    g_target->FillGeometry(path.Get(), fill(D2D1::ColorF(0xFFD54A)));
+                }
+            }
+        }
+    }
+}
+// Where the X (1) and, for a picture, the open button (2) and the picture (3) are
+D2D1_RECT_F WidgetButton(const D2D1_RECT_F& r, bool right, float s) {
+    float d = 26 * s, y = r.top + (kWgHead * s - d) / 2;
+    return right ? D2D1::RectF(r.right - 12 * s - d, y, r.right - 12 * s, y + d) : D2D1::RectF(r.left + 12 * s, y, r.left + 12 * s + d, y + d);
+}
+D2D1_RECT_F WidgetPicture(const D2D1_RECT_F& r, float s) {
+    float ix = std::round((r.left + r.right - g_wg.pw) / 2), iy = r.top + kWgHead * s;
+    return D2D1::RectF(ix, iy, ix + g_wg.pw, iy + g_wg.ph);
+}
+int ChatHit(float x, float y);
+int WidgetHit(float x, float y) {
+    if (!g_wg.active || g_wg.phase != 1) return 0;
+    if (g_wg.kind == 4) return ChatHit(x, y);
+    const D2D1_RECT_F& r = g_layout.search;
+    float s = g_layout.scale;
+    if (InRect(WidgetButton(r, false, s), x, y)) return 1;
+    if (g_wg.kind >= 2 && InRect(WidgetButton(r, true, s), x, y)) return 2;
+    if (g_wg.kind >= 2 && !(g_wg.kind == 3 && g_vid.doc) && InRect(OpenPillRect(WidgetPicture(r, s), s), x, y)) return 6;   // "Open"
+    if (g_wg.kind == 3 && InRect(VideoMuteRect(WidgetPicture(r, s), s), x, y)) return 5;   // the sound
+    if (g_wg.kind >= 2 && InRect(WidgetPicture(r, s), x, y)) return 3;
+    return InRect(r, x, y) ? 4 : 0;
+}
+void CloseWidget() {
+    if (g_wg.kind == 4) tts::StopLong();   // (the conversation's answer stops with its card)
+    if (!g_wg.active || g_wg.phase == 2) return;
+    ++g_wgGen;   // (an answer still on its way is not wanted any more)
+    g_wg.from = g_layout.search; g_wg.phase = 2; g_wg.morphAt = Now();
+    StartFrames();
+}
+// asked: the place (empty: yours); day: the day asked (-99: read from `asked`, as the conversation's command gives it)
+void StartWeather(const std::wstring& place, int day) {
+    if (!g_settings.siri || !g_shown || g_closing) return;
+    std::wstring asked = place;
+    if (day == -99) day = WeatherDayOf(asked);
+    std::wstring city = asked.empty() ? g_settings.weatherCity : asked;   // (no city said: yours, from the settings)
+    CloseVoiceMenus();
+    g_voiceOrb = g_voiceOut = 0.0f;
+    SiriWidget w;
+    w.active = true; w.kind = 1; w.phase = 0;
+    w.from = g_layout.search; w.morphAt = Now();
+    w.loading = city.empty() ? CfgT(L"Checking the weather…", L"Consultando o tempo…")
+                             : std::wstring(CfgT(L"Checking the weather in ", L"Consultando o tempo em ")) + city + L"…";
+    g_wg = w;
+    if (!g_query.empty()) { ClearQuery(); QueryChanged(); }   // (what was typed was the question)
+    auto* job = new WeatherJob{city, g_uiLanguage == UiLanguage::Portuguese, ++g_wgGen, day};
+    // (finished ones are let go; any still running are waited for when the mod unloads)
+    g_weatherThreads.erase(std::remove_if(g_weatherThreads.begin(), g_weatherThreads.end(), [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h); return true;
+    }), g_weatherThreads.end());
+    if (HANDLE h = CreateThread(nullptr, 0, WeatherThread, job, 0, nullptr)) g_weatherThreads.push_back(h);
+    else delete job;
+    StartFrames();
+}
+void OnWeatherResult(WeatherResult* res) {
+    std::unique_ptr<WeatherResult> r(res);
+    if (!g_wg.active || g_wg.kind != 1 || g_wg.phase != 0 || r->gen != g_wgGen || !g_shown || g_closing) return;
+    g_wg.weather = r->info;
+    g_wg.from = g_layout.search; g_wg.phase = 1; g_wg.morphAt = Now();
+    tts::Reply(r->info.error.empty() ? WeatherSentence(r->info) : r->info.error);
+    StartFrames();
+}
+bool StartPictureWidget(const std::wstring& path);
+// (StartPictureWidget is with the picture preview, further down)
+
+// ----- Conversation with the AI (as Siri on macOS 27) -----
+// A question said or typed that is no command opens a conversation card in the bar's place: the answers come from the
+// user's AI service (the same key as AI speech), the conversation goes on there, and it is kept on this PC (the side
+// list shows the earlier ones). An anonymous conversation is kept nowhere and sends nothing about the PC
+constexpr UINT WM_APP_CHAT = WM_APP + 17;
+struct ChatMsg { bool user = false; std::wstring text; };
+struct ChatConv { std::wstring id, title; std::vector<ChatMsg> msgs; long long updated = 0; };
+struct ChatState {
+    bool loaded = false;
+    std::vector<ChatConv> convs;   // kept ones, the newest first
+    ChatConv cur;                  // the open one (its id empty until kept)
+    bool anon = false;
+    std::wstring input;
+    bool busy = false;
+    UINT gen = 0;
+    double busyAt = 0, lastAt = -1e9;
+    float scroll = 0, maxScroll = 0;   // from the bottom
+    bool sidebar = false;
+    float listScroll = 0;
+};
+[[clang::no_destroy]] ChatState g_chat;
+struct ChatReplyMsg { UINT gen = 0; std::wstring text, error; };
+[[clang::no_destroy]] std::vector<HANDLE> g_chatThreads;
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_chatText, g_chatSmall, g_chatTitle, g_chatInput;
+float g_chatFmtScale;
+
+bool ChatIsOpen() { return g_wg.active && g_wg.kind == 4; }
+bool ChatAvailable() { return g_settings.siri && g_settings.chatOn && !g_settings.voiceAiKey.empty(); }
+
+// ---- kept on this PC: <mod storage>\Chats.txt (UTF-8: "C id time title", then "U text" / "A text") ----
+std::wstring ChatFile() {
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Chats.txt";
+}
+std::wstring ChatEscape(const std::wstring& t) {
+    std::wstring o;
+    for (wchar_t c : t) {
+        if (c == L'\\') o += L"\\\\";
+        else if (c == L'\n') o += L"\\n";
+        else if (c == L'\t') o += L"\\t";
+        else if (c != L'\r') o += c;
+    }
+    return o;
+}
+std::wstring ChatUnescape(const std::wstring& t) {
+    std::wstring o;
+    for (size_t i = 0; i < t.size(); i++) {
+        if (t[i] == L'\\' && i + 1 < t.size()) {
+            wchar_t e = t[++i];
+            o += e == L'n' ? L'\n' : e == L't' ? L'\t' : e;
+        } else o += t[i];
+    }
+    return o;
+}
+void ChatLoad() {
+    if (g_chat.loaded) return;
+    g_chat.loaded = true;
+    std::wstring path = ChatFile();
+    HANDLE f = path.empty() ? INVALID_HANDLE_VALUE : CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::string data;
+    DWORD size = GetFileSize(f, nullptr), read = 0;
+    if (size != INVALID_FILE_SIZE && size < (32u << 20)) {
+        data.resize(size);
+        if (!ReadFile(f, data.data(), size, &read, nullptr)) read = 0;
+        data.resize(read);
+    }
+    CloseHandle(f);
+    std::wstring text = Utf8ToWide(data);
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find(L'\n', pos);
+        if (end == std::wstring::npos) end = text.size();
+        std::wstring line = text.substr(pos, end - pos);
+        pos = end + 1;
+        if (line.size() < 2 || line[1] != L'\t') continue;
+        if (line[0] == L'C') {
+            ChatConv c;
+            size_t a = line.find(L'\t', 2), b = a == std::wstring::npos ? a : line.find(L'\t', a + 1);
+            if (b == std::wstring::npos) continue;
+            c.id = line.substr(2, a - 2);
+            c.updated = _wtoi64(line.substr(a + 1, b - a - 1).c_str());
+            c.title = ChatUnescape(line.substr(b + 1));
+            g_chat.convs.push_back(std::move(c));
+        } else if ((line[0] == L'U' || line[0] == L'A') && !g_chat.convs.empty()) {
+            g_chat.convs.back().msgs.push_back({line[0] == L'U', ChatUnescape(line.substr(2))});
+        }
+    }
+}
+void ChatSave() {
+    std::wstring path = ChatFile();
+    if (path.empty()) return;
+    std::wstring out;
+    for (const auto& c : g_chat.convs) {
+        out += L"C\t" + c.id + L"\t" + std::to_wstring(c.updated) + L"\t" + ChatEscape(c.title) + L"\n";
+        for (const auto& m : c.msgs) out += std::wstring(m.user ? L"U\t" : L"A\t") + ChatEscape(m.text) + L"\n";
+    }
+    std::string u = aivoice::WideToUtf8(out);
+    std::wstring tmp = path + L".tmp";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    bool ok = WriteFile(f, u.data(), (DWORD)u.size(), &written, nullptr) && written == u.size();
+    CloseHandle(f);
+    if (ok) MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    else DeleteFileW(tmp.c_str());
+}
+long long ChatNow() { FILETIME ft; GetSystemTimeAsFileTime(&ft); return (long long)(((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime); }
+// The open conversation kept (first message: it gets its id and its place at the top), unless anonymous or turned off
+void ChatKeep() {
+    if (g_chat.anon || !g_settings.chatHistory || g_chat.cur.msgs.empty()) return;
+    g_chat.cur.updated = ChatNow();
+    if (g_chat.cur.id.empty()) g_chat.cur.id = std::to_wstring(g_chat.cur.updated);
+    auto it = std::find_if(g_chat.convs.begin(), g_chat.convs.end(), [](const ChatConv& c) { return c.id == g_chat.cur.id; });
+    if (it != g_chat.convs.end()) g_chat.convs.erase(it);
+    g_chat.convs.insert(g_chat.convs.begin(), g_chat.cur);
+    if (g_chat.convs.size() > 60) g_chat.convs.resize(60);
+    ChatSave();
+}
+void ChatForget(size_t i) {
+    if (i >= g_chat.convs.size()) return;
+    if (g_chat.convs[i].id == g_chat.cur.id) { g_chat.cur = ChatConv{}; g_chat.scroll = 0; }
+    g_chat.convs.erase(g_chat.convs.begin() + i);
+    ChatSave();
+}
+
+// ---- the question to the service ----
+struct ChatJob {
+    UINT gen;
+    std::wstring url, headers;
+    std::string body;
+};
+DWORD WINAPI ChatThread(void* p) {
+    std::unique_ptr<ChatJob> job((ChatJob*)p);
+    auto* r = new ChatReplyMsg{job->gen, {}, {}};
+    DWORD status = 0, t0 = GetTickCount();
+    std::string answer;
+    if (!aivoice::Post(job->url, job->headers, job->body, status, answer))
+        r->error = CfgT(L"The service could not be reached. Check the internet connection.", L"Não foi possível falar com o serviço. Verifique a conexão com a internet.");
+    else if (status < 200 || status >= 300) {
+        std::wstring detail;
+        JsonString(answer, "message", 0, detail);
+        if (detail.size() > 200) detail = detail.substr(0, 200) + L"…";
+        r->error = (status == 401 || status == 403) ? CfgT(L"The service refused the key (check it in the settings).", L"O serviço recusou a chave (confira nas configurações).")
+                 : status == 429 ? CfgT(L"The key's limit was reached for now. Try again in a moment.", L"O limite da chave foi atingido por agora. Tente de novo em instantes.")
+                 : status == 502 || status == 503 || status == 504 ? CfgT(L"The service is overloaded right now. Try again in a moment, or choose another model in the settings.",
+                                                                          L"O serviço está sobrecarregado agora. Tente de novo em instantes, ou escolha outro modelo nas configurações.")
+                                 : CfgT(L"The service answered with an error.", L"O serviço respondeu com um erro.");
+        if (!detail.empty()) r->error += L"\n" + detail;
+        Wh_Log(L"Chat: HTTP %u: %hs", status, answer.substr(0, 300).c_str());
+    } else if (!JsonString(answer, "content", answer.find("\"choices\""), r->text)) {
+        r->error = CfgT(L"The service's answer was not understood.", L"A resposta do serviço não foi entendida.");
+        Wh_Log(L"Chat: unexpected answer: %hs", answer.substr(0, 300).c_str());
+    }
+    Wh_Log(L"Chat: answered %u in %u ms", status, GetTickCount() - t0);
+    HWND w = g_wnd;
+    if (!w || !PostMessageW(w, WM_APP_CHAT, 0, (LPARAM)r)) delete r;
+    return 0;
+}
+// What the assistant is told: who it is, today, what the launcher can do for it (and, not anonymous, the apps' names)
+std::string ChatSystemPrompt() {
+    bool pt = g_uiLanguage == UiLanguage::Portuguese;
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    wchar_t when[64];
+    swprintf(when, 64, L"%02d/%02d/%04d %02d:%02d", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute);
+    std::wstring p = pt ? L"Você é a Siri do Siri Plus Launchpad, um assistente no Windows. Responda em português do Brasil, curto e direto (até 4 frases, a menos que peçam mais), sem títulos nem tabelas. Agora: "
+                        : L"You are Siri in Siri Plus Launchpad, an assistant on Windows. Answer briefly and directly (up to 4 sentences unless asked for more), no headings or tables. Now: ";
+    p += when;
+    p += pt ? L".\nQuando o pedido for algo que o launcher faz, comece a resposta com UMA linha de comando e depois uma frase curta: "
+              L"[[abrir: nome do aplicativo]], [[fechar: nome do aplicativo]], [[buscar: termos]] (arquivos, atalhos, configurações), [[tempo: cidade]] (ou [[tempo:]] para a cidade do usuário), "
+              L"ou [[acao: frase]] usando exatamente uma frase desta lista: "
+            : L".\nWhen the request is something the launcher does, start the answer with ONE command line, then a short sentence: "
+              L"[[open: app name]], [[close: app name]], [[search: terms]] (files, shortcuts, settings), [[weather: city]] (or [[weather:]] for the user's city), "
+              L"or [[action: phrase]] using exactly one phrase of this list: ";
+    std::wstring acts;
+    for (const auto& q : kQuickActions)
+        for (PCWSTR t : {pt ? q.onPt : q.onEn, pt ? q.offPt : q.offEn})
+            if (t && *t && acts.size() < 3000) { if (!acts.empty()) acts += L"; "; acts += t; }
+    p += acts;
+    p += pt ? L".\nPara perguntas comuns, responda sem comando." : L".\nFor ordinary questions, answer without a command.";
+    if (!g_chat.anon) {   // (anonymous: nothing about this PC)
+        std::wstring apps;
+        for (const auto& a : g_apps) {
+            if (!a || a->name.empty() || apps.size() > 2500) continue;
+            if (!apps.empty()) apps += L", ";
+            apps += a->name;
+        }
+        if (!apps.empty()) p += (pt ? L"\nAplicativos instalados: " : L"\nInstalled apps: ") + apps + L".";
+    }
+    return aivoice::WideToUtf8(p);
+}
+void ChatSend() {
+    using namespace aivoice;
+    const std::wstring& prov = g_settings.voiceAiProvider;
+    std::wstring base = prov == L"gemini" ? L"https://generativelanguage.googleapis.com/v1beta/openai"
+                      : prov == L"openai" ? L"https://api.openai.com/v1"
+                      : prov == L"mistral" ? L"https://api.mistral.ai/v1"
+                      : prov == L"custom" ? g_settings.voiceAiUrl
+                                          : L"https://api.groq.com/openai/v1";
+    while (!base.empty() && base.back() == L'/') base.pop_back();
+    std::string model = WideToUtf8(g_settings.chatModel);
+    if (model.empty())
+        model = prov == L"gemini" ? "gemini-3.1-flash-lite" : prov == L"openai" ? "gpt-6-luna" : prov == L"mistral" ? "mistral-small-latest"
+              : prov == L"custom" ? "" : "openai/gpt-oss-20b";
+    if (base.empty() || model.empty()) {
+        auto* r = new ChatReplyMsg{g_chat.gen, {}, CfgT(L"\"Another\" service: set its address and the conversation model in the settings.",
+                                                           L"Serviço \"Outro\": defina o endereço e o modelo de conversa nas configurações.")};
+        if (!PostMessageW(g_wnd, WM_APP_CHAT, 0, (LPARAM)r)) delete r;
+        return;
+    }
+    std::string body = "{\"model\":" + JsonQuote(model) + ",\"messages\":[{\"role\":\"system\",\"content\":" + JsonQuote(ChatSystemPrompt()) + "}";
+    size_t from = g_chat.cur.msgs.size() > 16 ? g_chat.cur.msgs.size() - 16 : 0;   // (the last exchanges are enough)
+    for (size_t i = from; i < g_chat.cur.msgs.size(); i++)
+        body += std::string(",{\"role\":\"") + (g_chat.cur.msgs[i].user ? "user" : "assistant") + "\",\"content\":" + JsonQuote(WideToUtf8(g_chat.cur.msgs[i].text)) + "}";
+    body += "]";
+    body += prov == L"openai" ? ",\"max_completion_tokens\":900" : ",\"max_tokens\":900";
+    if (prov != L"openai") body += ",\"temperature\":0.4";
+    std::string m = model;
+    for (auto& c : m) c = (char)tolower((unsigned char)c);
+    if (prov == L"groq") body += ",\"include_reasoning\":false";   // (a quick answer, no thinking shown)
+    if ((prov == L"groq" && m.find("gpt-oss") != std::string::npos) || prov == L"gemini" ||
+        (prov == L"openai" && (m.rfind("gpt-5", 0) == 0 || m.rfind("gpt-6", 0) == 0 || m.rfind("o", 0) == 0)))
+        body += ",\"reasoning_effort\":\"low\"";
+    body += ",\"stream\":false}";
+    auto* job = new ChatJob{g_chat.gen, base + L"/chat/completions",
+                            L"Authorization: Bearer " + g_settings.voiceAiKey + L"\r\nContent-Type: application/json\r\n", std::move(body)};
+    g_chatThreads.erase(std::remove_if(g_chatThreads.begin(), g_chatThreads.end(), [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h); return true;
+    }), g_chatThreads.end());
+    if (HANDLE h = CreateThread(nullptr, 0, ChatThread, job, 0, nullptr)) g_chatThreads.push_back(h);
+    else { delete job; g_chat.busy = false; }
+}
+
+// ---- opening, asking ----
+void ChatOpen(bool fresh) {
+    if (!g_settings.siri || !g_shown || g_closing) return;
+    ChatLoad();
+    CloseVoiceMenus();
+    g_voiceOrb = g_voiceOut = 0.0f;
+    if (fresh || Now() - g_chat.lastAt > 300) {   // (a new conversation after 5 minutes away)
+        g_chat.cur = ChatConv{};
+        g_chat.anon = g_settings.chatAnon;
+        g_chat.scroll = 0;
+    }
+    if (!ChatIsOpen()) {
+        SiriWidget w;
+        w.active = true; w.kind = 4; w.phase = 1;
+        w.from = g_layout.search; w.morphAt = Now();
+        g_wg = w;
+    }
+    if (!g_query.empty()) { ClearQuery(); QueryChanged(); }
+    StartFrames();
+}
+void ChatAsk(const std::wstring& asked) {
+    tts::Stop();   // (a new question: the last answer stops being read)
+    std::wstring text = asked;
+    while (!text.empty() && iswspace(text.back())) text.pop_back();
+    while (!text.empty() && iswspace(text.front())) text.erase(0, 1);
+    if (text.empty() || !ChatAvailable()) return;
+    if (!ChatIsOpen()) ChatOpen(false);
+    if (!ChatIsOpen()) return;
+    if (g_chat.cur.msgs.empty()) g_chat.cur.title = text.size() > 48 ? text.substr(0, 46) + L"…" : text;
+    g_chat.cur.msgs.push_back({true, text});
+    g_chat.input.clear();
+    g_chat.busy = true;
+    g_chat.busyAt = Now();
+    g_chat.lastAt = Now();
+    g_chat.scroll = 0;
+    ++g_chat.gen;
+    ChatKeep();
+    ChatSend();
+    StartFrames();
+}
+void LaunchApp(int item);
+void VoiceSearchFor(const std::wstring& what);
+void StartWeather(const std::wstring& asked, int day);
+// The answer: a command at its start is done (an app opened, a search, the weather, an action), the rest is shown
+void OnChatReply(ChatReplyMsg* msg) {
+    std::unique_ptr<ChatReplyMsg> r(msg);
+    if (r->gen != g_chat.gen) return;   // (an answer to a conversation left)
+    g_chat.busy = false;
+    g_chat.lastAt = Now();
+    std::wstring text = r->error.empty() ? r->text : L"⚠️ " + r->error;
+    for (size_t a; (a = text.find(L"<think>")) != std::wstring::npos;) {   // (a reasoning model's thinking, if sent)
+        size_t b = text.find(L"</think>", a);
+        text.erase(a, b == std::wstring::npos ? std::wstring::npos : b + 8 - a);
+    }
+    for (size_t a; (a = text.find(L"**")) != std::wstring::npos;) text.erase(a, 2);
+    std::wstring cmd, arg;
+    size_t a = text.find(L"[["), b = a == std::wstring::npos ? a : text.find(L"]]", a);
+    if (r->error.empty() && a != std::wstring::npos && b != std::wstring::npos && a < 8) {
+        std::wstring inside = text.substr(a + 2, b - a - 2);
+        size_t c = inside.find(L':');
+        cmd = ToLower(inside.substr(0, c));
+        arg = c == std::wstring::npos ? L"" : inside.substr(c + 1);
+        while (!arg.empty() && iswspace(arg.front())) arg.erase(0, 1);
+        while (!arg.empty() && iswspace(arg.back())) arg.pop_back();
+        text.erase(a, b + 2 - a);
+    }
+    while (!text.empty() && iswspace(text.front())) text.erase(0, 1);
+    while (!text.empty() && iswspace(text.back())) text.pop_back();
+    if (text.empty() && !cmd.empty()) text = CfgT(L"Done.", L"Pronto.");
+    g_chat.cur.msgs.push_back({false, text});
+    g_chat.scroll = 0;
+    ChatKeep();
+    if (g_settings.voiceReply == 2 && tts::Asked()) tts::Say(text, true);   // (asked by voice: the answer read aloud)
+    if (!g_shown || g_closing) return;
+    Render();
+    if (cmd.empty()) return;
+    Wh_Log(L"Chat: command %ls \"%ls\"", cmd.c_str(), arg.c_str());
+    if (cmd == L"abrir" || cmd == L"open") {
+        int item = BestAppItem(arg, 2);
+        if (item >= 0 && g_openFolderIndex < 0) { CloseWidget(); if (!StartQuickStatus(L"open:" + std::to_wstring(item))) LaunchApp(item); }
+    } else if (cmd == L"fechar" || cmd == L"close") {
+        int item = BestAppItem(arg, 2);
+        if (item >= 0 && g_openFolderIndex < 0) {
+            std::wstring target = L"close:" + std::to_wstring(item);
+            CloseWidget();
+            if (!StartQuickStatus(target)) RunQuickStatusTarget(target, false);
+        }
+    } else if (cmd == L"buscar" || cmd == L"search") {
+        if (!arg.empty()) { CloseWidget(); VoiceSearchFor(arg); }
+    } else if (cmd == L"tempo" || cmd == L"weather") {
+        if (g_settings.weather) StartWeather(arg);
+    } else if (cmd == L"acao" || cmd == L"ação" || cmd == L"action") {
+        std::wstring target = SpokenQuickTarget(arg);
+        if (!target.empty()) { CloseWidget(); if (!StartQuickStatus(target)) RunQuickAction(target); }
+    }
+}
+// Typed or said: a question for the conversation? (not a command, and a question, or nothing found for it)
+bool LooksLikeQuestion(const std::wstring& t) {
+    std::wstring s = ToLower(t);
+    while (!s.empty() && iswspace(s.back())) s.pop_back();
+    if (!s.empty() && s.back() == L'?') return true;
+    for (PCWSTR w : {L"qual ", L"quais ", L"quem ", L"como ", L"quando ", L"onde ", L"por que", L"porque ", L"o que ", L"quanto", L"me explica", L"explique",
+                     L"me fala", L"me diga", L"me conta", L"escreva", L"escreve", L"traduza", L"traduz", L"resuma", L"crie ", L"sugira", L"what ", L"how ", L"why ",
+                     L"who ", L"when ", L"where ", L"which ", L"tell me", L"explain", L"write ", L"translate", L"can you", L"você ", L"voce "})
+        if (s.rfind(w, 0) == 0) return true;
+    return false;
+}
+// Said: a greeting or small talk ("Tudo bem.", "Bom dia", "Oi Siri, como vai") is for the conversation, not a search,
+// even when the transcription left out the question mark
+bool SmallTalk(const std::wstring& t) {
+    std::wstring s = FoldAccents(ToLower(t));
+    for (auto& c : s) if (c == L',' || c == L'.' || c == L'!' || c == L'?') c = L' ';
+    while (!s.empty() && s.back() == L' ') s.pop_back();
+    while (!s.empty() && s.front() == L' ') s.erase(0, 1);
+    for (PCWSTR w : {L"oi", L"ola", L"opa", L"e ai", L"eai", L"fala", L"beleza", L"tudo bem", L"tudo bom", L"tudo certo", L"bom dia", L"boa tarde",
+                     L"boa noite", L"valeu", L"muito obrigado", L"muito obrigada", L"hello", L"hi", L"hey", L"good morning", L"good afternoon",
+                     L"good evening", L"thanks", L"thank you"})
+        if (s == w) return true;
+    for (PCWSTR w : {L"tudo bem ", L"tudo bom ", L"tudo certo ", L"bom dia ", L"boa tarde ", L"boa noite ", L"como vai", L"como voce esta",
+                     L"como esta ", L"ola ", L"oi ", L"obrigado por", L"obrigada por", L"how are you", L"hello ", L"good morning "})
+        if (s.rfind(w, 0) == 0 || (s + L" ").rfind(w, 0) == 0) return true;
+    return false;
+}
+bool IsCommandPhrase(const std::wstring& t) {
+    std::wstring city;
+    int fileKind = 0;
+    ReminderAsk ask;
+    return ReminderIntent(t, ask) || !MediaIntent(t).empty() || !SwitchIntentName(t).empty() || !FileIntent(t, fileKind).empty() || !SearchIntentName(t).empty() || !OpenIntentName(t).empty() || !CloseIntentName(t).empty() || !PowerIntent(t).empty() || (g_settings.weather && WeatherIntent(t, city)) || !SpokenQuickTarget(t).empty();
+}
+// The bar's text goes to the conversation with Enter (shown as "— Ask Siri" after it)
+std::wstring g_chatAskParsed;   // the query ChatWouldAsk last parsed (cleared when the settings change)
+void ChatAskForget() { g_chatAskParsed.clear(); g_chatAskParsed.push_back(L'\x1');   // (a query that can't be typed: parsed again)
+}
+bool ChatWouldAsk() {
+    if (!ChatAvailable() || g_query.size() < 2 || g_cfg.active || Picking() || g_openFolderIndex >= 0) return false;
+    // (asked on every frame: the phrase is parsed once per query, and again after the settings change)
+    static bool command, question;
+    if (g_chatAskParsed != g_query) { g_chatAskParsed = g_query; command = IsCommandPhrase(g_query); question = LooksLikeQuestion(g_query); }
+    if (command) return false;
+    return question || g_selected < 0;
+}
+
+// ---- the card ----
+void ChatFormats(float s) {
+    if (g_chatText && g_chatFmtScale == s) return;
+    g_chatFmtScale = s;
+    auto make = [&](DWRITE_FONT_WEIGHT wt, float size, ComPtr<IDWriteTextFormat>& f, DWRITE_TEXT_ALIGNMENT align, bool wrap) {
+        f.Reset();
+        if (!g_dwrite || FAILED(g_dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr, wt, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size * s, L"", &f))) return;
+        f->SetTextAlignment(align);
+        f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (!wrap) {
+            f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            ComPtr<IDWriteInlineObject> dots;
+            g_dwrite->CreateEllipsisTrimmingSign(f.Get(), &dots);
+            f->SetTrimming(&trim, dots.Get());
+        }
+    };
+    make(DWRITE_FONT_WEIGHT_NORMAL, 14, g_chatText, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+    make(DWRITE_FONT_WEIGHT_NORMAL, 11.5f, g_chatSmall, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+    make(DWRITE_FONT_WEIGHT_SEMI_BOLD, 13, g_chatTitle, DWRITE_TEXT_ALIGNMENT_CENTER, false);
+    make(DWRITE_FONT_WEIGHT_NORMAL, 14, g_chatInput, DWRITE_TEXT_ALIGNMENT_LEADING, false);
+}
+float ChatCardWidth(float pillW, float s) {
+    float base = std::clamp(pillW, 380 * s, 540 * s);
+    return g_chat.sidebar ? std::min((float)g_layout.width - 40 * s, base + 230 * s) : base;
+}
+float ChatCardHeight(float top, float s) { return std::max(320 * s, std::min((float)g_layout.height - top - 24 * s, 600 * s)); }
+struct ChatGeo {
+    D2D1_RECT_F close, expand, anon, side, body, input, plus, mic;
+};
+ChatGeo ChatGeometry(const D2D1_RECT_F& r, float s) {
+    ChatGeo g;
+    g.close = WidgetButton(r, false, s);
+    g.expand = WidgetButton(r, true, s);
+    float d = g.expand.right - g.expand.left;
+    g.anon = D2D1::RectF(g.expand.left - 8 * s - d, g.expand.top, g.expand.left - 8 * s, g.expand.bottom);
+    float sideW = g_chat.sidebar ? 220 * s : 0;
+    g.side = D2D1::RectF(r.left, r.top + kWgHead * s, r.left + sideW, r.bottom);
+    float left = r.left + sideW;
+    g.input = D2D1::RectF(left + 12 * s, r.bottom - 50 * s, r.right - 12 * s, r.bottom - 12 * s);
+    g.body = D2D1::RectF(left, r.top + kWgHead * s, r.right, g.input.top - 6 * s);
+    float h = g.input.bottom - g.input.top, p = 4 * s;
+    g.plus = D2D1::RectF(g.input.left + p, g.input.top + p, g.input.left + h - p, g.input.bottom - p);
+    g.mic = D2D1::RectF(g.input.right - h + p, g.input.top + p, g.input.right - p, g.input.bottom - p);
+    return g;
+}
+constexpr float kChatRow = 46;   // a kept conversation in the side list
+int ChatHit(float x, float y) {
+    const D2D1_RECT_F& r = g_layout.search;
+    float s = g_layout.scale;
+    ChatGeo g = ChatGeometry(r, s);
+    if (InRect(g.close, x, y)) return 1;
+    if (InRect(g.expand, x, y)) return 2;
+    if (InRect(g.anon, x, y)) return 7;
+    if (InRect(g.plus, x, y)) return 8;
+    if (InRect(g.mic, x, y)) return 9;
+    if (g_chat.sidebar && InRect(g.side, x, y)) {
+        float top = g.side.top + 8 * s - g_chat.listScroll;
+        int i = (int)std::floor((y - top) / (kChatRow * s));
+        if (i >= 0 && i < (int)g_chat.convs.size()) {
+            float rowTop = top + i * kChatRow * s;
+            D2D1_RECT_F del = D2D1::RectF(g.side.right - 34 * s, rowTop + 11 * s, g.side.right - 10 * s, rowTop + 35 * s);
+            return InRect(del, x, y) ? 300 + i : 100 + i;
+        }
+        return 4;
+    }
+    return InRect(r, x, y) ? 4 : 0;
+}
+void ChatClick(int hit) {
+    if (hit == 1 || hit == 0) { CloseWidget(); return; }
+    if (hit == 2) {   // the side list in or out: the card grows or shrinks to it
+        g_chat.sidebar = !g_chat.sidebar;
+        g_chat.listScroll = 0;
+        g_wg.from = g_layout.search;
+        g_wg.morphAt = Now() - 0.2;
+        StartFrames();
+        return;
+    }
+    if (hit == 7) {   // anonymous: this conversation kept nowhere (and, being new, nothing about the PC sent)
+        g_chat.anon = !g_chat.anon;
+        if (g_chat.anon && !g_chat.cur.id.empty()) {   // made anonymous: its kept copy goes (the conversation stays open)
+            auto it = std::find_if(g_chat.convs.begin(), g_chat.convs.end(), [](const ChatConv& c) { return c.id == g_chat.cur.id; });
+            if (it != g_chat.convs.end()) { g_chat.convs.erase(it); ChatSave(); }
+            g_chat.cur.id.clear();
+        } else if (!g_chat.anon) ChatKeep();
+        Render();
+        return;
+    }
+    if (hit == 8) {   // + : a new conversation
+        ++g_chat.gen;
+        g_chat.busy = false;
+        g_chat.cur = ChatConv{};
+        g_chat.anon = g_settings.chatAnon;
+        g_chat.scroll = 0;
+        g_chat.input.clear();
+        Render();
+        return;
+    }
+    if (hit == 9) { ToggleVoice(); return; }
+    if (hit >= 300) { ChatForget((size_t)(hit - 300)); Render(); return; }
+    if (hit >= 100) {
+        size_t i = (size_t)(hit - 100);
+        if (i < g_chat.convs.size()) {   // a kept one, opened again (it goes on from there)
+            ++g_chat.gen;
+            g_chat.busy = false;
+            g_chat.cur = g_chat.convs[i];
+            g_chat.anon = false;
+            g_chat.scroll = 0;
+            g_chat.lastAt = Now();
+            Render();
+        }
+    }
+}
+void ChatWheel(float delta) {
+    POINT m;
+    GetCursorPos(&m);
+    ScreenToClient(g_wnd, &m);
+    ChatGeo g = ChatGeometry(g_layout.search, g_layout.scale);
+    if (g_chat.sidebar && InRect(g.side, (float)m.x, (float)m.y)) {
+        float most = std::max(0.0f, g_chat.convs.size() * kChatRow * g_layout.scale - (g.side.bottom - g.side.top) + 16 * g_layout.scale);
+        g_chat.listScroll = std::clamp(g_chat.listScroll - delta * 60 * g_layout.scale, 0.0f, most);
+    } else g_chat.scroll = std::clamp(g_chat.scroll + delta * 60 * g_layout.scale, 0.0f, g_chat.maxScroll);
+    Render();
+}
+// Keys while the conversation is open: they write its question (Enter sends it)
+void ChatChar(WCHAR ch) {
+    if (ch == L'\r') { if (!g_chat.busy) ChatAsk(g_chat.input); return; }
+    if (ch == 8) { if (!g_chat.input.empty()) { g_chat.input.pop_back(); if (!g_chat.input.empty() && IS_HIGH_SURROGATE(g_chat.input.back())) g_chat.input.pop_back(); } }
+    else if (ch == 0x16) {   // Ctrl+V
+        if (OpenClipboard(g_wnd)) {
+            if (HANDLE h = GetClipboardData(CF_UNICODETEXT))
+                if (auto* t = (const wchar_t*)GlobalLock(h)) { std::wstring p = t; GlobalUnlock(h); for (wchar_t c : p) if (c >= L' ') g_chat.input += c; }
+            CloseClipboard();
+        }
+    } else if (ch >= L' ') g_chat.input += ch;
+    if (g_chat.input.size() > 4000) g_chat.input.resize(4000);
+    Render();
+}
+float ChatMsgHeight(const std::wstring& text, float width) {
+    ComPtr<IDWriteTextLayout> l;
+    if (!g_chatText || FAILED(g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), g_chatText.Get(), std::max(20.0f, width), 10000, &l))) return 20;
+    DWRITE_TEXT_METRICS m{};
+    l->GetMetrics(&m);
+    return std::ceil(m.height);
+}
+float ChatMsgWidth(const std::wstring& text, float width) {
+    ComPtr<IDWriteTextLayout> l;
+    if (!g_chatText || FAILED(g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), g_chatText.Get(), std::max(20.0f, width), 10000, &l))) return width;
+    DWRITE_TEXT_METRICS m{};
+    l->GetMetrics(&m);
+    return std::ceil(m.widthIncludingTrailingWhitespace);
+}
+void DrawChatIconMic(D2D1_POINT_2F c, float u, D2D1_COLOR_F col) {
+    g_brush->SetColor(col);
+    D2D1_RECT_F cap = D2D1::RectF(c.x - 3 * u, c.y - 7 * u, c.x + 3 * u, c.y + 2 * u);
+    g_target->DrawRoundedRectangle(D2D1::RoundedRect(cap, 3 * u, 3 * u), g_brush.Get(), 1.4f * u);
+    ComPtr<ID2D1PathGeometry> g;
+    ComPtr<ID2D1GeometrySink> k;
+    if (SUCCEEDED(g_d2d->CreatePathGeometry(&g)) && SUCCEEDED(g->Open(&k))) {
+        k->BeginFigure(D2D1::Point2F(c.x - 5.5f * u, c.y - 1 * u), D2D1_FIGURE_BEGIN_HOLLOW);
+        k->AddArc(D2D1::ArcSegment(D2D1::Point2F(c.x + 5.5f * u, c.y - 1 * u), D2D1::SizeF(5.5f * u, 5.5f * u), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        k->EndFigure(D2D1_FIGURE_END_OPEN);
+        k->Close();
+        g_target->DrawGeometry(g.Get(), g_brush.Get(), 1.4f * u);
+    }
+    g_target->DrawLine(D2D1::Point2F(c.x, c.y + 4.5f * u), D2D1::Point2F(c.x, c.y + 7 * u), g_brush.Get(), 1.4f * u);
+}
+void DrawChat(const D2D1_RECT_F& r, float s, int hover) {
+    ChatFormats(s);
+    ChatGeo g = ChatGeometry(r, s);
+    auto circle = [&](const D2D1_RECT_F& b, bool hot, bool on) {
+        D2D1_POINT_2F c = D2D1::Point2F((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+        g_brush->SetColor(on ? D2D1::ColorF(0.45f, 0.36f, 0.95f, hot ? 0.95f : 0.8f) : Fg(hot ? 0.22f : 0.12f));
+        g_target->FillEllipse(D2D1::Ellipse(c, (b.right - b.left) / 2, (b.right - b.left) / 2), g_brush.Get());
+        return c;
+    };
+    // Header: X, the title, anonymous, expand (the side list)
+    D2D1_POINT_2F c = circle(g.close, hover == 1, false);
+    float k = 4.2f * s;
+    g_brush->SetColor(Fg(0.88f));
+    g_target->DrawLine(D2D1::Point2F(c.x - k, c.y - k), D2D1::Point2F(c.x + k, c.y + k), g_brush.Get(), 1.5f * s);
+    g_target->DrawLine(D2D1::Point2F(c.x - k, c.y + k), D2D1::Point2F(c.x + k, c.y - k), g_brush.Get(), 1.5f * s);
+    c = circle(g.expand, hover == 2, false);
+    g_brush->SetColor(Fg(0.88f));
+    if (g_chat.sidebar) {   // two arrows in (smaller)
+        g_target->DrawLine(D2D1::Point2F(c.x + 1.5f * s, c.y - 1.5f * s), D2D1::Point2F(c.x + k, c.y - k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - 1.5f * s, c.y + 1.5f * s), D2D1::Point2F(c.x - k, c.y + k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x + 1.5f * s, c.y - 1.5f * s), D2D1::Point2F(c.x + 1.5f * s, c.y - k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x + 1.5f * s, c.y - 1.5f * s), D2D1::Point2F(c.x + k, c.y - 1.5f * s), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - 1.5f * s, c.y + 1.5f * s), D2D1::Point2F(c.x - 1.5f * s, c.y + k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - 1.5f * s, c.y + 1.5f * s), D2D1::Point2F(c.x - k, c.y + 1.5f * s), g_brush.Get(), 1.4f * s);
+    } else {
+        g_target->DrawLine(D2D1::Point2F(c.x + 1 * s, c.y - 1 * s), D2D1::Point2F(c.x + k, c.y - k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x + k, c.y - k), D2D1::Point2F(c.x + 1 * s, c.y - k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x + k, c.y - k), D2D1::Point2F(c.x + k, c.y - 1 * s), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - 1 * s, c.y + 1 * s), D2D1::Point2F(c.x - k, c.y + k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - k, c.y + k), D2D1::Point2F(c.x - 1 * s, c.y + k), g_brush.Get(), 1.4f * s);
+        g_target->DrawLine(D2D1::Point2F(c.x - k, c.y + k), D2D1::Point2F(c.x - k, c.y + 1 * s), g_brush.Get(), 1.4f * s);
+    }
+    c = circle(g.anon, hover == 7, g_chat.anon);   // anonymous: a hat and glasses
+    g_brush->SetColor(g_chat.anon ? D2D1::ColorF(1, 1, 1, 0.95f) : Fg(0.88f));
+    g_target->DrawLine(D2D1::Point2F(c.x - 6 * s, c.y - 1 * s), D2D1::Point2F(c.x + 6 * s, c.y - 1 * s), g_brush.Get(), 1.4f * s);
+    g_target->FillRectangle(D2D1::RectF(c.x - 3.5f * s, c.y - 5.5f * s, c.x + 3.5f * s, c.y - 1 * s), g_brush.Get());
+    g_target->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x - 3 * s, c.y + 3 * s), 2.2f * s, 2.2f * s), g_brush.Get(), 1.3f * s);
+    g_target->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x + 3 * s, c.y + 3 * s), 2.2f * s, 2.2f * s), g_brush.Get(), 1.3f * s);
+    std::wstring title = g_chat.cur.title.empty() ? std::wstring(CfgT(L"New conversation", L"Nova conversa")) : g_chat.cur.title;
+    if (g_chat.anon) title = std::wstring(CfgT(L"Anonymous · ", L"Anônima · ")) + title;
+    g_brush->SetColor(Fg(0.78f));
+    if (g_chatTitle) g_target->DrawText(title.c_str(), (UINT32)title.size(), g_chatTitle.Get(), D2D1::RectF(g.close.right + 10 * s, r.top, g.anon.left - 10 * s, r.top + kWgHead * s), g_brush.Get());
+    // The side list: the kept conversations
+    if (g_chat.sidebar) {
+        g_brush->SetColor(Fg(0.05f));
+        g_target->FillRectangle(D2D1::RectF(g.side.left, g.side.top, g.side.right, g.side.bottom), g_brush.Get());
+        g_target->PushAxisAlignedClip(g.side, D2D1_ANTIALIAS_MODE_ALIASED);
+        float top = g.side.top + 8 * s - g_chat.listScroll;
+        if (g_chat.convs.empty()) {
+            g_brush->SetColor(Fg(0.45f));
+            PCWSTR none = !g_settings.chatHistory ? CfgT(L"History is off", L"Histórico desligado") : CfgT(L"No conversations yet", L"Nenhuma conversa ainda");
+            if (g_chatSmall) g_target->DrawText(none, (UINT32)wcslen(none), g_chatSmall.Get(), D2D1::RectF(g.side.left + 14 * s, top, g.side.right - 10 * s, top + 30 * s), g_brush.Get());
+        }
+        for (size_t i = 0; i < g_chat.convs.size(); i++) {
+            float y = top + i * kChatRow * s;
+            if (y > g.side.bottom || y + kChatRow * s < g.side.top) continue;
+            const ChatConv& cv = g_chat.convs[i];
+            D2D1_RECT_F row = D2D1::RectF(g.side.left + 6 * s, y + 2 * s, g.side.right - 6 * s, y + kChatRow * s - 2 * s);
+            bool cur = !g_chat.cur.id.empty() && cv.id == g_chat.cur.id, hot = hover == 100 + (int)i || hover == 300 + (int)i;
+            if (cur || hot) { g_brush->SetColor(Fg(cur ? 0.14f : 0.08f)); g_target->FillRoundedRectangle(D2D1::RoundedRect(row, 10 * s, 10 * s), g_brush.Get()); }
+            g_brush->SetColor(Fg(0.90f));
+            if (g_chatSmall) g_target->DrawText(cv.title.c_str(), (UINT32)cv.title.size(), g_chatSmall.Get(), D2D1::RectF(row.left + 10 * s, row.top + 3 * s, row.right - (hot ? 34 : 8) * s, row.top + 22 * s), g_brush.Get());
+            FILETIME ft{(DWORD)(cv.updated & 0xFFFFFFFF), (DWORD)(cv.updated >> 32)}, lt;
+            SYSTEMTIME st;
+            wchar_t when[40] = L"";
+            if (FileTimeToLocalFileTime(&ft, &lt) && FileTimeToSystemTime(&lt, &st)) swprintf(when, 40, L"%02d/%02d %02d:%02d", st.wDay, st.wMonth, st.wHour, st.wMinute);
+            g_brush->SetColor(Fg(0.45f));
+            if (g_chatSmall) g_target->DrawText(when, (UINT32)wcslen(when), g_chatSmall.Get(), D2D1::RectF(row.left + 10 * s, row.top + 21 * s, row.right - 8 * s, row.bottom - 2 * s), g_brush.Get());
+            if (hot) {   // a small X: forget it
+                D2D1_POINT_2F dc = D2D1::Point2F(g.side.right - 22 * s, y + 23 * s);
+                g_brush->SetColor(Fg(hover == 300 + (int)i ? 0.28f : 0.14f));
+                g_target->FillEllipse(D2D1::Ellipse(dc, 10 * s, 10 * s), g_brush.Get());
+                g_brush->SetColor(Fg(0.85f));
+                float q = 3.2f * s;
+                g_target->DrawLine(D2D1::Point2F(dc.x - q, dc.y - q), D2D1::Point2F(dc.x + q, dc.y + q), g_brush.Get(), 1.3f * s);
+                g_target->DrawLine(D2D1::Point2F(dc.x - q, dc.y + q), D2D1::Point2F(dc.x + q, dc.y - q), g_brush.Get(), 1.3f * s);
+            }
+        }
+        g_target->PopAxisAlignedClip();
+        g_brush->SetColor(Fg(0.10f));
+        g_target->DrawLine(D2D1::Point2F(g.side.right, g.side.top), D2D1::Point2F(g.side.right, g.side.bottom), g_brush.Get(), 1.0f);
+    }
+    // The messages, the newest at the bottom (scrolled from there)
+    float pad = 18 * s, bodyW = g.body.right - g.body.left - 2 * pad;
+    std::vector<float> hs(g_chat.cur.msgs.size()), ws(g_chat.cur.msgs.size());
+    float total = 8 * s;
+    for (size_t i = 0; i < g_chat.cur.msgs.size(); i++) {
+        const ChatMsg& m = g_chat.cur.msgs[i];
+        float maxW = m.user ? bodyW * 0.78f - 24 * s : bodyW;
+        ws[i] = m.user ? std::min(maxW, ChatMsgWidth(m.text, maxW)) : bodyW;
+        hs[i] = ChatMsgHeight(m.text, ws[i]) + (m.user ? 18 * s : 4 * s);
+        total += hs[i] + 12 * s;
+    }
+    if (g_chat.busy) total += 30 * s;
+    float viewH = g.body.bottom - g.body.top;
+    g_chat.maxScroll = std::max(0.0f, total - viewH);
+    g_chat.scroll = std::min(g_chat.scroll, g_chat.maxScroll);
+    g_target->PushAxisAlignedClip(g.body, D2D1_ANTIALIAS_MODE_ALIASED);
+    if (g_chat.cur.msgs.empty()) {
+        PCWSTR hi = CfgT(L"How can I help?", L"Como posso ajudar?");
+        g_brush->SetColor(Fg(0.42f));
+        if (g_chatTitle) g_target->DrawText(hi, (UINT32)wcslen(hi), g_chatTitle.Get(), D2D1::RectF(g.body.left, g.body.top, g.body.right, g.body.bottom), g_brush.Get());
+    }
+    float y = (total <= viewH ? g.body.top : g.body.bottom - total + g_chat.scroll) + 8 * s;   // (short: from the top)
+    for (size_t i = 0; i < g_chat.cur.msgs.size(); i++) {
+        const ChatMsg& m = g_chat.cur.msgs[i];
+        if (y + hs[i] >= g.body.top && y <= g.body.bottom) {
+            if (m.user) {   // a bubble on the right
+                D2D1_RECT_F b = D2D1::RectF(g.body.right - pad - ws[i] - 24 * s, y, g.body.right - pad, y + hs[i]);
+                g_brush->SetColor(Fg(0.13f));
+                g_target->FillRoundedRectangle(D2D1::RoundedRect(b, 16 * s, 16 * s), g_brush.Get());
+                g_brush->SetColor(Fg(0.95f));
+                if (g_chatText) g_target->DrawText(m.text.c_str(), (UINT32)m.text.size(), g_chatText.Get(), D2D1::RectF(b.left + 12 * s, b.top + 9 * s, b.right - 12 * s + 2 * s, b.bottom), g_brush.Get());
+            } else {
+                g_brush->SetColor(Fg(0.92f));
+                if (g_chatText) g_target->DrawText(m.text.c_str(), (UINT32)m.text.size(), g_chatText.Get(), D2D1::RectF(g.body.left + pad, y, g.body.left + pad + ws[i], y + hs[i]), g_brush.Get());
+            }
+        }
+        y += hs[i] + 12 * s;
+    }
+    if (g_chat.busy) {   // thinking: three dots breathing
+        for (int i = 0; i < 3; i++) {
+            float t = (float)std::fmod(Now() * 2.2 - i * 0.22, 1.4), a = 0.30f + 0.65f * std::max(0.0f, std::sin(std::min(t, 1.0f) * 3.14159f));
+            g_brush->SetColor(Fg(a));
+            g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(g.body.left + pad + 5 * s + i * 13 * s, y + 10 * s), 4 * s, 4 * s), g_brush.Get());
+        }
+    }
+    g_target->PopAxisAlignedClip();
+    // The field: + (a new conversation), the question, the microphone. Readable over any wallpaper: the lower part of
+    // the card darkens behind it (lightens, with dark text), and the field is a firmer glass with a light upper edge
+    float ih = g.input.bottom - g.input.top;
+    const D2D1_COLOR_F veil = g_settings.darkText ? D2D1::ColorF(0.98f, 0.98f, 1.0f) : D2D1::ColorF(0.02f, 0.02f, 0.03f);
+    {
+        float top = g.input.top - 52 * s;
+        D2D1_GRADIENT_STOP st[4] = {{0.0f, Alpha(veil, 0.0f)}, {0.40f, Alpha(veil, 0.26f)}, {0.70f, Alpha(veil, 0.42f)}, {1.0f, Alpha(veil, 0.52f)}};
+        if (auto b = MakeGradient(st, 4, D2D1::Point2F(0, top), D2D1::Point2F(0, r.bottom)))
+            g_target->FillRectangle(D2D1::RectF(g.body.left, top, r.right, r.bottom), b.Get());
+    }
+    D2D1_ROUNDED_RECT field = D2D1::RoundedRect(g.input, ih / 2, ih / 2);
+    g_brush->SetColor(Alpha(veil, 0.50f));
+    g_target->FillRoundedRectangle(field, g_brush.Get());
+    g_brush->SetColor(Fg(0.08f));
+    g_target->FillRoundedRectangle(field, g_brush.Get());
+    {
+        D2D1_GRADIENT_STOP st[3] = {{0.0f, Fg(0.34f)}, {0.5f, Fg(0.14f)}, {1.0f, Fg(0.20f)}};
+        auto b = MakeGradient(st, 3, D2D1::Point2F(0, g.input.top), D2D1::Point2F(0, g.input.bottom));
+        float bw = std::max(1.0f, 1.0f * s), h = bw / 2;
+        g_target->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(g.input.left + h, g.input.top + h, g.input.right - h, g.input.bottom - h), ih / 2 - h, ih / 2 - h),
+                                       b ? (ID2D1Brush*)b.Get() : (ID2D1Brush*)g_brush.Get(), bw);
+    }
+    c = circle(g.plus, hover == 8, false);
+    g_brush->SetColor(Fg(0.85f));
+    g_target->DrawLine(D2D1::Point2F(c.x - 5 * s, c.y), D2D1::Point2F(c.x + 5 * s, c.y), g_brush.Get(), 1.5f * s);
+    g_target->DrawLine(D2D1::Point2F(c.x, c.y - 5 * s), D2D1::Point2F(c.x, c.y + 5 * s), g_brush.Get(), 1.5f * s);
+    bool listening = g_voiceListening;
+    c = circle(g.mic, hover == 9, listening);
+    DrawChatIconMic(c, s, listening ? D2D1::ColorF(1, 1, 1, 0.95f) : Fg(0.85f));
+    if (listening) {   // the voice's level around the microphone
+        float lvl = std::min(1.0f, quickaudio::MicPeak() * 2.2f);
+        g_brush->SetColor(D2D1::ColorF(0.55f, 0.45f, 1.0f, 0.35f + 0.4f * lvl));
+        float rr = (g.mic.right - g.mic.left) / 2 + 2 * s + 5 * s * lvl;
+        g_target->DrawEllipse(D2D1::Ellipse(c, rr, rr), g_brush.Get(), 1.5f * s);
+    }
+    D2D1_RECT_F tr = D2D1::RectF(g.plus.right + 10 * s, g.input.top, g.mic.left - 8 * s, g.input.bottom);
+    std::wstring shown = g_chat.input;
+    bool empty = shown.empty();
+    if (empty) shown = listening ? (g_voiceSending ? CfgT(L"Understanding…", L"Entendendo…") : CfgT(L"Listening…", L"Ouvindo…")) : CfgT(L"Ask Siri", L"Perguntar à Siri");
+    g_brush->SetColor(Fg(empty ? 0.62f : 0.97f));   // (the hint readable too)
+    if (g_chatInput) {
+        ComPtr<IDWriteTextLayout> l;
+        if (SUCCEEDED(g_dwrite->CreateTextLayout(shown.c_str(), (UINT32)shown.size(), g_chatInput.Get(), 100000, tr.bottom - tr.top, &l))) {
+            DWRITE_TEXT_METRICS m{};
+            l->GetMetrics(&m);
+            float room = tr.right - tr.left, x = empty || m.widthIncludingTrailingWhitespace <= room ? tr.left : tr.right - m.widthIncludingTrailingWhitespace;
+            g_target->PushAxisAlignedClip(tr, D2D1_ANTIALIAS_MODE_ALIASED);
+            g_target->DrawTextLayout(D2D1::Point2F(x, tr.top), l.Get(), g_brush.Get());
+            if (!empty && g_caretOn) {
+                float cx = x + m.widthIncludingTrailingWhitespace + 1, mid = (tr.top + tr.bottom) / 2;
+                g_brush->SetColor(Fg(0.7f));
+                g_target->FillRectangle(D2D1::RectF(cx, mid - 9 * s, cx + std::max(1.0f, s), mid + 9 * s), g_brush.Get());
+            }
+            g_target->PopAxisAlignedClip();
+        }
+    }
+}
+
+void DrawSiriWidget(const Layout& L) {
+    if (!g_wg.active) return;
+    const D2D1_RECT_F& r = L.search;
+    float s = L.scale, h = r.bottom - r.top, w = r.right - r.left;
+    if (h < 6 || w < 6) return;
+    float since = (float)(Now() - g_wg.morphAt);
+    float closing = std::clamp((g_pillIntro - 0.75f) / 0.25f, 0.0f, 1.0f);
+    ComPtr<ID2D1RoundedRectangleGeometry> clip;
+    float rad = WidgetRadius(r, s);
+    if (FAILED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(r, rad, rad), &clip))) return;
+    if (g_wg.phase == 0) {   // looking: the dots and what it's looking for
+        float a = std::clamp((since - 0.12f) / 0.22f, 0.0f, 1.0f) * closing;
+        if (a <= 0.001f) return;
+        g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), a), nullptr);
+        float cy = (r.top + r.bottom) / 2, ix = r.left + h * 0.52f, spin = (float)Now() * 6.98f;
+        for (int i = 0; i < 8; i++) {
+            float ang = spin - i * 0.62f, k = 1.0f - i / 8.0f;
+            g_brush->SetColor(Fg(0.30f + 0.70f * k));
+            float dr = std::max(1.0f, h * (0.030f + 0.034f * k));
+            g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(ix + std::cos(ang) * h * 0.20f, cy + std::sin(ang) * h * 0.20f), dr, dr), g_brush.Get());
+        }
+        if (IDWriteTextFormat* f = QuickStatusFormat(h)) {
+            D2D1_RECT_F tr = D2D1::RectF(r.left + h * 0.95f, r.top, r.right - h * 0.40f, r.bottom);
+            float x = tr.left + (float)std::fmod(Now() * 0.9, 1.6) / 1.2f * (tr.right - tr.left + 60 * s) - 30 * s;
+            D2D1_GRADIENT_STOP st[3] = {{0.0f, Fg(0.45f)}, {0.5f, Fg(1.0f)}, {1.0f, Fg(0.45f)}};
+            if (auto b = MakeGradient(st, 3, D2D1::Point2F(x - 45 * s, 0), D2D1::Point2F(x + 45 * s, 0)))
+                g_target->DrawText(g_wg.loading.c_str(), (UINT32)g_wg.loading.size(), f, tr, b.Get());
+        }
+        g_target->PopLayer();
+        return;
+    }
+    float a = (g_wg.phase == 1 ? std::clamp((since - 0.20f) / 0.25f, 0.0f, 1.0f) : 1.0f - std::clamp(since / 0.15f, 0.0f, 1.0f)) * closing;
+    if (a <= 0.001f) return;
+    WidgetFormats(s);
+    POINT m;
+    GetCursorPos(&m);
+    ScreenToClient(g_wnd, &m);
+    int hover = WidgetHit((float)m.x, (float)m.y);
+    g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), a), nullptr);
+    if (g_wg.kind == 4) { DrawChat(r, s, hover); g_target->PopLayer(); return; }   // a conversation
+    // The X (and, for a picture, open in its app)
+    for (int i = 0; i < (g_wg.kind >= 2 ? 2 : 1); i++) {
+        D2D1_RECT_F b = WidgetButton(r, i == 1, s);
+        D2D1_POINT_2F c = D2D1::Point2F((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+        bool hot = hover == i + 1;
+        g_brush->SetColor(Fg(hot ? 0.22f : 0.12f));
+        g_target->FillEllipse(D2D1::Ellipse(c, (b.right - b.left) / 2, (b.right - b.left) / 2), g_brush.Get());
+        g_brush->SetColor(Fg(0.88f));
+        float k = 4.2f * s;
+        if (i == 0) {
+            g_target->DrawLine(D2D1::Point2F(c.x - k, c.y - k), D2D1::Point2F(c.x + k, c.y + k), g_brush.Get(), 1.5f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x - k, c.y + k), D2D1::Point2F(c.x + k, c.y - k), g_brush.Get(), 1.5f * s);
+        } else {   // two arrows apart (open larger)
+            g_target->DrawLine(D2D1::Point2F(c.x + 1 * s, c.y - 1 * s), D2D1::Point2F(c.x + k + 0.5f * s, c.y - k - 0.5f * s), g_brush.Get(), 1.4f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x + k + 0.5f * s, c.y - k - 0.5f * s), D2D1::Point2F(c.x + 1 * s, c.y - k - 0.5f * s), g_brush.Get(), 1.4f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x + k + 0.5f * s, c.y - k - 0.5f * s), D2D1::Point2F(c.x + k + 0.5f * s, c.y - 1 * s), g_brush.Get(), 1.4f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x - 1 * s, c.y + 1 * s), D2D1::Point2F(c.x - k - 0.5f * s, c.y + k + 0.5f * s), g_brush.Get(), 1.4f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x - k - 0.5f * s, c.y + k + 0.5f * s), D2D1::Point2F(c.x - 1 * s, c.y + k + 0.5f * s), g_brush.Get(), 1.4f * s);
+            g_target->DrawLine(D2D1::Point2F(c.x - k - 0.5f * s, c.y + k + 0.5f * s), D2D1::Point2F(c.x - k - 0.5f * s, c.y + 1 * s), g_brush.Get(), 1.4f * s);
+        }
+    }
+    if (g_wg.kind >= 2) {
+        D2D1_RECT_F b1 = WidgetButton(r, false, s), b2 = WidgetButton(r, true, s);
+        if (g_wg.kind == 3) g_wg.info = VideoInfo();
+        g_brush->SetColor(Fg(0.92f));
+        if (g_wgTitle) g_target->DrawText(g_wg.title.c_str(), (UINT32)g_wg.title.size(), g_wgTitle.Get(), D2D1::RectF(b1.right + 10 * s, r.top, b2.left - 10 * s, r.top + kWgHead * s), g_brush.Get());
+        D2D1_RECT_F pic = WidgetPicture(r, s);
+        if (g_wgBitmapGen != g_targetGeneration) { g_wgBitmap.Reset(); g_wgBitmapGen = g_targetGeneration; }
+        if (!g_wgBitmap && !g_wg.pixels.empty() && g_wg.kind == 2)
+            g_target->CreateBitmap(D2D1::SizeU(g_wg.pw, g_wg.ph), g_wg.pixels.data(), g_wg.pw * 4,
+                                   D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &g_wgBitmap);
+        ComPtr<ID2D1RoundedRectangleGeometry> pc;
+        if ((g_wgBitmap || g_wg.kind == 3) && pic.bottom <= r.bottom + 1 && SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(pic, 14 * s, 14 * s), &pc))) {
+            g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), pc.Get()), nullptr);
+            if (g_wg.kind == 3) DrawVideoInto(g_target.Get(), g_brush.Get(), pic, g_wgBitmap, g_wgSerial, 1.0f, s);
+            else g_target->DrawBitmap(g_wgBitmap.Get(), pic, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            if (hover == 3) { g_brush->SetColor(D2D1::ColorF(1, 1, 1, 0.06f)); g_target->FillRectangle(pic, g_brush.Get()); }
+            if (!(g_wg.kind == 3 && g_vid.doc)) {
+                D2D1_RECT_F pr = OpenPillRect(pic, s);
+                float luma = g_wg.kind == 3 ? PillBackdropLuma(g_vid.pixels, g_vid.dw, g_vid.dh, pic, pr) : PillBackdropLuma(g_wg.pixels, g_wg.pw, g_wg.ph, pic, pr);
+                DrawOpenPill(nullptr, nullptr, pr, s, hover == 6, luma > 0.55f);
+            }
+            g_target->PopLayer();
+        }
+        g_brush->SetColor(Fg(0.60f));
+        if (g_wgTiny) g_target->DrawText(g_wg.info.c_str(), (UINT32)g_wg.info.size(), g_wgTiny.Get(), D2D1::RectF(r.left + 12 * s, r.bottom - 40 * s, r.right - 12 * s, r.bottom), g_brush.Get());
+        g_target->PopLayer();
+        return;
+    }
+    // The weather: the sentence, then the card
+    const WeatherInfo& wi = g_wg.weather;
+    std::wstring sentence = WeatherSentence(wi);
+    float sh = WidgetSentenceHeight(sentence, w - 36 * s, s);
+    g_brush->SetColor(Fg(0.92f));
+    if (g_wgSentence) g_target->DrawText(sentence.c_str(), (UINT32)sentence.size(), g_wgSentence.Get(), D2D1::RectF(r.left + 18 * s, r.top + kWgHead * s - 4 * s, r.right - 18 * s, r.top + kWgHead * s + sh), g_brush.Get());
+    if (wi.ok) {
+        D2D1_RECT_F card = D2D1::RectF(r.left + 12 * s, r.top + kWgHead * s + sh + 8 * s, r.right - 12 * s, r.top + kWgHead * s + sh + 8 * s + kWgCard * s);
+        int kind = WeatherKind(wi.code);
+        UINT32 c0 = 0x2C6FE8, c1 = 0x5AA6FF;   // clear day: blue
+        if (!wi.day) { c0 = 0x111A3A; c1 = 0x2E3E72; }
+        else if (kind == 2 || kind == 3) { c0 = 0x55667F; c1 = 0x8597B0; }
+        else if (kind == 4 || kind == 6) { c0 = 0x394659; c1 = 0x5E6F88; }
+        else if (kind == 5) { c0 = 0x6B84A6; c1 = 0xA6BAD5; }
+        else if (kind == 1) { c0 = 0x3A75D6; c1 = 0x77A9E6; }
+        D2D1_GRADIENT_STOP st[2] = {{0.0f, D2D1::ColorF(c0)}, {1.0f, D2D1::ColorF(c1)}};
+        float cr = 18 * s;
+        if (auto b = MakeGradient(st, 2, D2D1::Point2F(card.left, card.top), D2D1::Point2F(card.right, card.bottom)))
+            g_target->FillRoundedRectangle(D2D1::RoundedRect(card, cr, cr), b.Get());
+        g_brush->SetColor(D2D1::ColorF(1, 1, 1, 0.14f));
+        g_target->DrawRoundedRectangle(D2D1::RoundedRect(card, cr, cr), g_brush.Get(), 1.0f * s);
+        float pad = 14 * s;
+        auto white = [&](float al) { g_brush->SetColor(D2D1::ColorF(1, 1, 1, al)); return g_brush.Get(); };
+        std::wstring place = wi.place.substr(0, wi.place.find(L','));
+        if (g_wgCity) g_target->DrawText(place.c_str(), (UINT32)place.size(), g_wgCity.Get(), D2D1::RectF(card.left + pad, card.top + 10 * s, card.right - 120 * s, card.top + 30 * s), white(0.97f));
+        wchar_t t[32];
+        swprintf(t, 32, L"%d°", (int)std::lround(wi.temp));
+        if (g_wgTemp) g_target->DrawText(t, (UINT32)wcslen(t), g_wgTemp.Get(), D2D1::RectF(card.left + pad - 2 * s, card.top + 28 * s, card.right - 120 * s, card.top + 74 * s), white(0.98f));
+        DrawWeatherIcon(D2D1::Point2F(card.right - pad - 12 * s, card.top + 22 * s), 24 * s, wi.code, wi.day, 1.0f);
+        std::wstring label = WeatherLabel(wi.code);
+        wchar_t hl[64];
+        swprintf(hl, 64, CfgT(L"H:%d° L:%d°", L"M:%d° m:%d°"), (int)std::lround(wi.tmax), (int)std::lround(wi.tmin));
+        if (g_wgSmall) {
+            g_target->DrawText(label.c_str(), (UINT32)label.size(), g_wgSmall.Get(), D2D1::RectF(card.left + 120 * s, card.top + 40 * s, card.right - pad, card.top + 56 * s), white(0.92f));
+            g_target->DrawText(hl, (UINT32)wcslen(hl), g_wgSmall.Get(), D2D1::RectF(card.left + 120 * s, card.top + 56 * s, card.right - pad, card.top + 72 * s), white(0.92f));
+        }
+        // The next hours
+        g_brush->SetColor(D2D1::ColorF(1, 1, 1, 0.18f));
+        g_target->DrawLine(D2D1::Point2F(card.left + pad, card.top + 82 * s), D2D1::Point2F(card.right - pad, card.top + 82 * s), g_brush.Get(), 1.0f * s);
+        size_t n = wi.hourOf.size();
+        if (n && g_wgTiny) {
+            float colW = (card.right - card.left - 2 * pad) / n;
+            for (size_t i = 0; i < n; i++) {
+                float x0 = card.left + pad + i * colW, cx = x0 + colW / 2;
+                wchar_t hr[16], tp[16];
+                if (i == 0) wcscpy_s(hr, CfgT(L"Now", L"Agora"));
+                else swprintf(hr, 16, L"%dh", wi.hourOf[i]);
+                swprintf(tp, 16, L"%d°", (int)std::lround(wi.hourTemp[i]));
+                g_target->DrawText(hr, (UINT32)wcslen(hr), g_wgTiny.Get(), D2D1::RectF(x0, card.top + 88 * s, x0 + colW, card.top + 104 * s), white(0.80f));
+                int hour = wi.hourOf[i];
+                DrawWeatherIcon(D2D1::Point2F(cx, card.top + 117 * s), 17 * s, wi.hourCode[i], hour >= 6 && hour < 18, 1.0f);
+                g_target->DrawText(tp, (UINT32)wcslen(tp), g_wgTiny.Get(), D2D1::RectF(x0, card.top + 128 * s, x0 + colW, card.top + 144 * s), white(0.95f));
+            }
+        }
+        // The week: a row a day (name, sky, low, a bar of the day's range within the week's, high); the day asked lit
+        size_t days = wi.dayMax.size();
+        if (days && g_wgSmall) {
+            float top = card.bottom + 8 * s, rowH = kWgDay * s, x0 = card.left + 4 * s, x1 = card.right - 4 * s;
+            double lo = *std::min_element(wi.dayMin.begin(), wi.dayMin.end()), hi = *std::max_element(wi.dayMax.begin(), wi.dayMax.end());
+            double span = std::max(1.0, hi - lo);
+            for (size_t i = 0; i < days; i++) {
+                float y0 = top + i * rowH, cy = y0 + rowH / 2;
+                if ((int)i == wi.asked || (wi.asked == 0 && i == 0)) {
+                    g_brush->SetColor(Fg(0.10f));
+                    g_target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y0 + 1 * s, x1, y0 + rowH - 1 * s), 9 * s, 9 * s), g_brush.Get());
+                } else if (i > 0) {
+                    g_brush->SetColor(Fg(0.08f));
+                    g_target->DrawLine(D2D1::Point2F(x0 + 10 * s, y0), D2D1::Point2F(x1 - 10 * s, y0), g_brush.Get(), 1.0f * s);
+                }
+                std::wstring name = ForecastDayName(wi, i, true);
+                g_brush->SetColor(Fg(0.92f));
+                g_target->DrawText(name.c_str(), (UINT32)name.size(), g_wgSmall.Get(), D2D1::RectF(x0 + 12 * s, cy - 9 * s, x0 + 92 * s, cy + 9 * s), g_brush.Get());
+                DrawWeatherIcon(D2D1::Point2F(x0 + 108 * s, cy), 15 * s, wi.dayCode[i], true, 1.0f);
+                wchar_t lt[16], ht[16];
+                swprintf(lt, 16, L"%d°", (int)std::lround(wi.dayMin[i]));
+                swprintf(ht, 16, L"%d°", (int)std::lround(wi.dayMax[i]));
+                float barL = x0 + 168 * s, barR = x1 - 52 * s;
+                g_brush->SetColor(Fg(0.55f));
+                g_target->DrawText(lt, (UINT32)wcslen(lt), g_wgSmall.Get(), D2D1::RectF(barL - 40 * s, cy - 9 * s, barL - 8 * s, cy + 9 * s), g_brush.Get());
+                g_brush->SetColor(Fg(0.95f));
+                g_target->DrawText(ht, (UINT32)wcslen(ht), g_wgSmall.Get(), D2D1::RectF(barR + 10 * s, cy - 9 * s, x1 - 8 * s, cy + 9 * s), g_brush.Get());
+                if (barR > barL + 10 * s) {
+                    float bh = 4 * s;
+                    g_brush->SetColor(Fg(0.12f));
+                    g_target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(barL, cy - bh / 2, barR, cy + bh / 2), bh / 2, bh / 2), g_brush.Get());
+                    float a = barL + (float)((wi.dayMin[i] - lo) / span) * (barR - barL), b = barL + (float)((wi.dayMax[i] - lo) / span) * (barR - barL);
+                    b = std::max(b, a + bh);
+                    D2D1_GRADIENT_STOP gs[2] = {{0.0f, D2D1::ColorF(0x5AC8FA)}, {1.0f, D2D1::ColorF(0xFF9F0A)}};
+                    if (auto g = MakeGradient(gs, 2, D2D1::Point2F(barL, cy), D2D1::Point2F(barR, cy)))
+                        g_target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(a, cy - bh / 2, b, cy + bh / 2), bh / 2, bh / 2), g.Get());
+                }
+            }
+        }
+    }
+    g_target->PopLayer();
+}
+
+void DrawQuickStatus(const Layout& L) {
+    if (!g_qs.active || g_qs.phase == 3) return;
+    const D2D1_RECT_F& r = L.search;
+    float h = r.bottom - r.top, w = r.right - r.left, s = L.scale;
+    if (h < 6 || w < 6) return;
+    float since = (float)(Now() - g_qs.morphAt);
+    float a = std::clamp((since - 0.12f) / 0.22f, 0.0f, 1.0f) * std::clamp((g_pillIntro - 0.75f) / 0.25f, 0.0f, 1.0f);
+    if (a <= 0.001f) return;
+    ComPtr<ID2D1RoundedRectangleGeometry> clip;
+    if (FAILED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(r, h / 2, h / 2), &clip))) return;
+    g_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), a), nullptr);
+    float cy = (r.top + r.bottom) / 2, ix = r.left + h * 0.52f;
+    bool working = g_qs.phase == 0;
+    if (working) {
+        float spin = (float)Now() * 6.98f;
+        for (int i = 0; i < 8; i++) {
+            float ang = spin - i * 0.62f, k = 1.0f - i / 8.0f;
+            g_brush->SetColor(Fg(0.30f + 0.70f * k));
+            float dr = std::max(1.0f, h * (0.030f + 0.034f * k));
+            g_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(ix + std::cos(ang) * h * 0.20f, cy + std::sin(ang) * h * 0.20f), dr, dr), g_brush.Get());
+        }
+    } else {   // a check that draws itself
+        float t = std::clamp(since / 0.30f, 0.0f, 1.0f), k = h * 0.17f;
+        D2D1_POINT_2F p0 = D2D1::Point2F(ix - k, cy), p1 = D2D1::Point2F(ix - k * 0.25f, cy + k * 0.75f), p2 = D2D1::Point2F(ix + k * 1.05f, cy - k * 0.8f);
+        g_brush->SetColor(Fg(0.95f));
+        float first = std::min(1.0f, t * 2), second = std::clamp(t * 2 - 1, 0.0f, 1.0f);
+        ComPtr<ID2D1StrokeStyle> round;
+        g_d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND), nullptr, 0, &round);
+        g_target->DrawLine(p0, D2D1::Point2F(Lerp(p0.x, p1.x, first), Lerp(p0.y, p1.y, first)), g_brush.Get(), std::max(1.5f, h * 0.06f), round.Get());
+        if (second > 0)
+            g_target->DrawLine(p1, D2D1::Point2F(Lerp(p1.x, p2.x, second), Lerp(p1.y, p2.y, second)), g_brush.Get(), std::max(1.5f, h * 0.06f), round.Get());
+    }
+    const std::wstring& text = working ? g_qs.working : g_qs.done;
+    IDWriteTextFormat* f = QuickStatusFormat(h);
+    if (f) {
+        D2D1_RECT_F tr = D2D1::RectF(r.left + h * 0.95f, r.top, r.right - h * 0.40f, r.bottom);
+        if (working) {   // a light that sweeps over the words
+            float x = tr.left + (float)std::fmod(Now() * 0.9, 1.6) / 1.2f * (tr.right - tr.left + 60 * s) - 30 * s;
+            D2D1_COLOR_F dim = Fg(0.45f), bright = Fg(1.0f);
+            D2D1_GRADIENT_STOP st[3] = {{0.0f, dim}, {0.5f, bright}, {1.0f, dim}};
+            if (auto b = MakeGradient(st, 3, D2D1::Point2F(x - 45 * s, 0), D2D1::Point2F(x + 45 * s, 0)))
+                g_target->DrawText(text.c_str(), (UINT32)text.size(), f, tr, b.Get());
+        } else {
+            g_brush->SetColor(Fg(0.95f));
+            g_target->DrawText(text.c_str(), (UINT32)text.size(), f, tr, g_brush.Get());
+        }
+    }
+    g_target->PopLayer();
+}
+
 void DrawSiriShapes(const Layout& L) {
     float s = L.scale;
     ID2D1Bitmap* backdrop = BlurStrength() > 0 ? GetBackdropBitmap() : nullptr;
@@ -9744,10 +15971,13 @@ void DrawSiriShapes(const Layout& L) {
     if (ia > 0.001f) {
         bool layer = ia < 0.999f;
         if (layer) PushOpacity(ia);
-        shape(L.search, (L.search.bottom - L.search.top) / 2);
+        shape(L.search, WidgetRadius(L.search, s));
         if (layer) g_target->PopLayer();
     }
     DrawSiriIntroOrb(L);
+    DrawVoiceSphere(L);
+    DrawQuickStatus(L);
+    DrawSiriWidget(L);
 }
 
 // Original Siri: the picked row (icon + label) glides from the menu into the bar
@@ -9854,6 +16084,55 @@ void DrawFilters(const Layout& L) {
         g_target->DrawText(label.c_str(), (UINT32)label.size(), g_tabFormat.Get(), D2D1::RectF(x, r.top, x + w, r.bottom), g_brush.Get());
     }
     g_target->PopLayer();
+}
+
+// ---------- Files: the chips for the kind of file (Documents, Folders, Pictures, Music and Videos) ----------
+constexpr int kFileChipCount = 4;
+int g_fileChipHover = -1;
+const int kFileChipKinds[kFileChipCount] = {0, 1, 2, 3};
+std::wstring FileChipLabel(int i) {
+    switch (i) {
+        case 0: return CfgT(L"Documents", L"Documentos");
+        case 1: return CfgT(L"Folders", L"Pastas");
+        case 2: return CfgT(L"Pictures", L"Imagens");
+        default: return CfgT(L"Music and Videos", L"Músicas e Filmes");
+    }
+}
+bool FileChipsShown() { return g_settings.siri && g_siriTab == 1 && g_settings.filesEnabled && g_openFolderIndex < 0; }
+float FileChipWidth(int i) { return std::round(ChipTextWidth(FileChipLabel(i)) + 26 * g_layout.scale); }
+D2D1_RECT_F FileChipRect(const Layout& L, int i) {
+    float s = L.scale, gap = std::round(8 * s), x = L.fileChips.left;
+    for (int k = 0; k < i; k++) x += FileChipWidth(k) + gap;
+    return D2D1::RectF(x, L.fileChips.top, x + FileChipWidth(i), L.fileChips.bottom);
+}
+float FileChipsTotal() {
+    float total = 0;
+    for (int i = 0; i < kFileChipCount; i++) total += FileChipWidth(i) + (i ? std::round(8 * g_layout.scale) : 0);
+    return total;
+}
+int FileChipAt(float x, float y) {
+    if (!FileChipsShown() || g_layout.fileChips.right <= g_layout.fileChips.left || g_siriAnim < 0.95f) return -1;
+    for (int i = 0; i < kFileChipCount; i++) if (InRect(FileChipRect(g_layout, i), x, y)) return i;
+    return -1;
+}
+void DrawFileChips(const Layout& L) {
+    if (!FileChipsShown() || L.fileChips.right <= L.fileChips.left || !g_tabFormat) return;
+    for (int i = 0; i < kFileChipCount; i++) {
+        D2D1_RECT_F r = FileChipRect(L, i);
+        float rad = (r.bottom - r.top) / 2;
+        bool on = g_fileFilter == kFileChipKinds[i], hot = i == g_fileChipHover;
+        if (on) Fill(r, Alpha(g_settings.menuSelectionColor, 1.0f), rad);
+        else DrawGlassButton(r, rad, 1.0f, hot ? 1.6f : 1.0f, false);
+        std::wstring label = FileChipLabel(i);
+        g_brush->SetColor(on ? D2D1::ColorF(1, 1, 1, 0.98f) : Fg(hot ? 0.95f : 0.82f));
+        g_target->DrawText(label.c_str(), (UINT32)label.size(), g_tabFormat.Get(), r, g_brush.Get());
+    }
+}
+void FileChipClick(int i) {
+    int kind = kFileChipKinds[i];
+    g_fileFilter = g_fileFilter == kind ? -1 : kind;   // again: every kind
+    RefreshTabItems(true);
+    StartFrames();
 }
 
 void DrawGhSearchBox(const Layout& L);
@@ -10031,8 +16310,9 @@ bool BuildGlassComposition() {
     auto createQueue = messaging ? (CreateQueue_t)GetProcAddress(messaging, "CreateDispatcherQueueController") : nullptr;
     auto activate = combase ? (Activate_t)GetProcAddress(combase, "RoActivateInstance") : nullptr;
     auto makeString = combase ? (MakeString_t)GetProcAddress(combase, "WindowsCreateStringReference") : nullptr;
-    if (!createQueue || !activate || !makeString) return false;
-    if (FAILED(createQueue(QueueOptions{sizeof(QueueOptions), 2, 2}, g_glass.queue.GetAddressOf()))) return false;   // current thread, STA
+    if (!createQueue || !activate || !makeString) { if (messaging) FreeLibrary(messaging); return false; }   // fix: release on early return
+    if (FAILED(createQueue(QueueOptions{sizeof(QueueOptions), 2, 2}, g_glass.queue.GetAddressOf()))) { if (messaging) FreeLibrary(messaging); return false; }   // current thread, STA
+    // (CoreMessaging stays loaded: the dispatcher queue it just made lives on, until explorer ends)
 
     static constexpr WCHAR kClass[] = L"Windows.UI.Composition.Compositor";
     HSTRING_HEADER header;
@@ -10153,9 +16433,13 @@ struct AlertState {
     int hover = -1, pressed = -1, focus = -1, result = 0, cancelId = IDCANCEL;
     double start = 0;
     D2D1_RECT_F rect{};
+    bool wide = false;   // a wider card with its text on the left (the "what's new" one)
 };
 AlertState g_alert;
-[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_alertTitleFmt, g_alertBodyFmt, g_alertButtonFmt;
+[[clang::no_destroy]] std::vector<AlertButton> g_alertNextButtons;   // the next alert's own buttons (the last one: the main one)
+bool g_alertNextWide;
+PCWSTR g_alertCancelOnly;   // the next alert has just this button (Cancel), for something going on (the voice test)
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_alertTitleFmt, g_alertBodyFmt, g_alertButtonFmt, g_alertBodyLeftFmt;
 float g_alertFmtScale;
 
 float AlertTextHeight(const std::wstring& text, IDWriteTextFormat* fmt, float width) {
@@ -10182,14 +16466,17 @@ void DrawMacAlert(const Layout& L) {
         make(14.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, g_alertTitleFmt);
         make(12.5f, DWRITE_FONT_WEIGHT_NORMAL, g_alertBodyFmt);
         make(13.0f, DWRITE_FONT_WEIGHT_MEDIUM, g_alertButtonFmt);
+        make(13.0f, DWRITE_FONT_WEIGHT_NORMAL, g_alertBodyLeftFmt);
+        if (g_alertBodyLeftFmt) { g_alertBodyLeftFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING); g_alertBodyLeftFmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_PROPORTIONAL, 1.25f, 0.8f); }
         if (g_alertButtonFmt) g_alertButtonFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     }
     // Size: as wide as a macOS alert, as tall as its text
-    float w = std::min(std::round(300 * s), W - 24 * s), pad = std::round(20 * s), inner = w - 2 * pad;
+    float w = std::min(std::round((g_alert.wide ? 470 : 300) * s), W - 24 * s), pad = std::round((g_alert.wide ? 26 : 20) * s), inner = w - 2 * pad;
+    IDWriteTextFormat* bodyFmt = g_alert.wide && g_alertBodyLeftFmt ? g_alertBodyLeftFmt.Get() : g_alertBodyFmt.Get();
     float iconD = std::round(52 * s), btnH = std::round(32 * s), gap = std::round(10 * s);
     float titleH = AlertTextHeight(g_alert.title, g_alertTitleFmt.Get(), inner);
-    float bodyH = AlertTextHeight(g_alert.body, g_alertBodyFmt.Get(), inner);
-    float h = pad + iconD + gap + titleH + (bodyH > 0 ? std::round(6 * s) + bodyH : 0) + std::round(18 * s) + btnH + pad;
+    float bodyH = AlertTextHeight(g_alert.body, bodyFmt, inner);
+    float h = pad + iconD + gap + titleH + (bodyH > 0 ? std::round((g_alert.wide ? 12 : 6) * s) + bodyH : 0) + std::round(18 * s) + btnH + pad;
     // Where: on the settings window, on the results box, or under the bar
     float cx = W / 2, cy = H / 2;
     if (g_cfg.active) { cx = (g_cfg.window.left + g_cfg.window.right) / 2; cy = (g_cfg.window.top + g_cfg.window.bottom) / 2; }
@@ -10236,10 +16523,10 @@ void DrawMacAlert(const Layout& L) {
         g_target->DrawText(g_alert.title.c_str(), (UINT32)g_alert.title.size(), g_alertTitleFmt.Get(), D2D1::RectF(r.left + pad, y, r.right - pad, y + titleH + 2), g_brush.Get());
         y += titleH;
     }
-    if (bodyH > 0 && g_alertBodyFmt) {
-        y += std::round(6 * s);
-        g_brush->SetColor(Fg(0.72f));
-        g_target->DrawText(g_alert.body.c_str(), (UINT32)g_alert.body.size(), g_alertBodyFmt.Get(), D2D1::RectF(r.left + pad, y, r.right - pad, y + bodyH + 2), g_brush.Get());
+    if (bodyH > 0 && bodyFmt) {
+        y += std::round((g_alert.wide ? 12 : 6) * s);
+        g_brush->SetColor(Fg(g_alert.wide ? 0.86f : 0.72f));
+        g_target->DrawText(g_alert.body.c_str(), (UINT32)g_alert.body.size(), bodyFmt, D2D1::RectF(r.left + pad, y, r.right - pad, y + bodyH + 2), g_brush.Get());
     }
     // Buttons side by side (one button: the whole width); the main one on the right, in the selection color
     int n = (int)g_alert.buttons.size();
@@ -10332,6 +16619,10 @@ int MacAlert(PCWSTR text, UINT flags) {
     if (kind == MB_YESNO) { a.buttons = {{Tr(L"No"), IDNO, false, {}}, {Tr(L"Yes"), IDYES, true, {}}}; a.cancelId = IDNO; }
     else if (kind == MB_OKCANCEL) { a.buttons = {{Tr(L"Cancel"), IDCANCEL, false, {}}, {Tr(L"OK"), IDOK, true, {}}}; a.cancelId = IDCANCEL; }
     else { a.buttons = {{Tr(L"OK"), IDOK, true, {}}}; a.cancelId = IDOK; }
+    if (g_alertCancelOnly) { a.buttons = {{g_alertCancelOnly, IDCANCEL, false, {}}}; a.cancelId = IDCANCEL; g_alertCancelOnly = nullptr; }
+    if (!g_alertNextButtons.empty()) { a.buttons = std::move(g_alertNextButtons); a.cancelId = a.buttons[0].id; g_alertNextButtons.clear(); }
+    a.wide = g_alertNextWide;
+    g_alertNextWide = false;
     a.focus = (int)a.buttons.size() - 1;   // Enter: the main button
     a.result = a.cancelId;
     a.active = true;
@@ -10374,7 +16665,7 @@ void CollectGlassPieces(const Layout& L, const D2D1::Matrix3x2F& m, std::vector<
     if (g_settings.siri) {
         float ia = PillIntroAlpha(), pa = std::min(1.0f, g_siriAnim * 4);
         if (g_cfg.active) { CfgCollectGlass(out); alpha = 1.0f; if (g_alert.active) out.push_back({g_alert.rect, 22 * s}); return; }
-        if (ia > 0.02f) out.push_back({L.search, (L.search.bottom - L.search.top) / 2});
+        if (ia > 0.02f) out.push_back({L.search, WidgetRadius(L.search, s)});
         if (L.btnPower.right > L.btnPower.left && g_siriBtnAnim > 0.3f) out.push_back({L.btnPower, (L.btnPower.right - L.btnPower.left) / 2});
         float powerH = L.siriPower.bottom - L.siriPower.top;
         if (powerH > 2) out.push_back({L.siriPower, powerH / 2});
@@ -10439,7 +16730,22 @@ void UpdateGlass(const Layout& L, const D2D1::Matrix3x2F& m, float windowAlpha) 
 }
 
 void GhScrolled();
+// Where the opened picture's row is now (the list can change under it); gone from the list: closed
+void UpdateRowExpand() {
+    g_rowExpandIdx = -1;
+    if (g_rowExpandKey.empty() || g_openFolderIndex >= 0) return;
+    for (int i = 0; i < (int)g_layoutItems.size(); i++) {
+        App* a = ResolveApp(g_layoutItems[i]);
+        if (a && a->target == g_rowExpandKey) { g_rowExpandIdx = i; return; }
+    }
+    g_rowExpandKey.clear(); g_rxPixels.clear(); g_rxBitmap.Reset(); g_rxW = g_rxH = 0; g_rowExpandAnim = 0; g_rowExpandOpen = false;
+    if (g_rowIsVideo) { g_rowIsVideo = false; VideoClose(); }
+}
 void Render() {
+    g_rowPillRect = D2D1::RectF(0, 0, 0, 0);   // (drawn again if still there)
+    UpdateRowExpand();
+    if (g_rowIsVideo && g_rowExpandIdx >= 0) { g_rxW = g_vid.dw; g_rxH = g_vid.dh; }   // (its size comes with the video)
+    if (g_wg.active && g_wg.kind == 3) { g_wg.pw = g_vid.dw; g_wg.ph = g_vid.dh; }
     if (!g_shown || !EnsureTarget()) return;
     GhScrolled();
     const Layout& L = g_layout;
@@ -10539,6 +16845,7 @@ void Render() {
         if (ca > 0.001f) {
             PushOpacity(ca);
             DrawTabs(L);
+            DrawFileChips(L);
             DrawMainGrid(L, g_layoutItems, g_scroll, 1.0f, true, -1, 0.0f);
             g_target->PopLayer();
         }
@@ -10695,8 +17002,17 @@ void CloseFolder(bool animate = true) {
     StartFrames();
 }
 
+void ClosePreview(bool now);
 void HideNow() {
+    tts::StopLong();   // (a conversation's answer stops with the launcher; a short "Abrindo …" finishes)
     ShowWindow(g_wnd, SW_HIDE);
+    ClosePreview(true);
+    g_qs = QuickStatus{};
+    g_voiceOrb = g_voiceOut = 0.0f;
+    ++g_wgGen; g_wg = SiriWidget{}; g_wgBitmap.Reset();
+    g_rowExpandKey.clear(); g_rxPixels.clear(); g_rxBitmap.Reset(); g_rxW = g_rxH = 0; g_rowExpandAnim = 0; g_rowExpandOpen = false;
+    g_rowIsVideo = false;
+    VideoClose();
     if (g_barDrag.active) ReleaseCapture();
     g_barDrag = BarDrag{};   // a drag in progress ends with the launcher
     KillTimer(g_wnd, kTimerCaret);
@@ -10715,6 +17031,8 @@ void HideNow() {
     if (g_cfg.capture >= 0) { g_cfg.capture = -1; UpdateCategoryHotkeys(); }   // a shortcut was being recorded
     GhClose(false);
     KillTimer(g_wnd, kTimerLiquid); FreeLiquid();
+    KillTimer(g_wnd, kTimerRetake); KillTimer(g_wnd, kTimerRetakeLate);
+    if (g_retakeHidden) { g_retakeHidden = false; SetWindowDisplayAffinity(g_wnd, WDA_NONE); }   // (a retake was still to come)
     if (g_cfg.pendingReload) { g_cfg.pendingReload = false; LoadSettings(); }   // a mode picked in the settings panel
 }
 
@@ -10846,10 +17164,85 @@ void OnFrame() {
                 animating = true;
             }
         }
-        float btnTarget = g_settings.siriPowerButton && !g_siriClosingPill && g_pillIntro >= 1.0f ? 1.0f : 0.0f;
+        float btnTarget = g_settings.siriPowerButton && !g_siriClosingPill && g_pillIntro >= 1.0f && g_voiceOrb <= 0.0f ? 1.0f : 0.0f;
         if (g_siriBtnAnim != btnTarget) {
             float step = dt * g_settings.animSpeed / 0.34f;
             g_siriBtnAnim = btnTarget > g_siriBtnAnim ? std::min(btnTarget, g_siriBtnAnim + step) : std::max(btnTarget, g_siriBtnAnim - step);
+            relayout = true;
+            animating = true;
+        }
+        {   // listening as a sphere: the bar closes into it, and opens again when it's done
+            bool want = VoiceOrbOn() && g_voiceListening && !g_closing && !g_siriClosingPill && !g_cfg.active && !ChatIsOpen();
+            float target = want ? 1.0f : 0.0f;
+            (void)target;
+            if (want) {
+                if (g_voiceOut > 0.0f) { g_voiceOut = 0.0f; g_voiceOrb = std::max(g_voiceOrb, 0.35f); relayout = true; }   // listening again
+                if (g_voiceOrb < 1.0f) {
+                    g_voiceOrb = std::min(1.0f, g_voiceOrb + dt * g_settings.animSpeed / 0.72f);
+                    if (g_voiceOrb >= 1.0f) g_voiceOrbAt = Now();
+                    relayout = true;
+                }
+            } else if (g_voiceOrb > 0.0f) {
+                if (g_voiceOut <= 0.0f && g_voiceOrb < 0.5f) {
+                    // It stopped before the sphere formed: the wave goes and the bar simply opens again
+                    g_voiceOrb = std::max(0.0f, g_voiceOrb - dt * g_settings.animSpeed / 0.30f);
+                } else {
+                    if (g_voiceOut <= 0.0f) g_voiceOrb = 1.0f;
+                    float before = g_voiceOut;
+                    g_voiceOut = std::min(1.0f, g_voiceOut + dt * g_settings.animSpeed / 1.25f);
+                    if (!g_voiceSpin && before < 0.30f && g_voiceOut >= 0.30f) g_voiceOut = 0.74f;   // nothing heard: no dots
+                    if (g_voiceOut >= 1.0f) { g_voiceOut = 0.0f; g_voiceOrb = 0.0f; }
+                }
+                relayout = true;
+            }
+            if (g_voiceOrb > 0.0f) animating = true;   // (the sphere is alive)
+            // The voice's loudness: up quickly, down more slowly (what the light follows)
+            float peak = g_voiceListening ? quickaudio::MicPeak() : 0.0f;
+            float lvl = std::clamp(std::sqrt(peak) * 1.35f, 0.0f, 1.0f);
+            g_voiceLevel += (lvl - g_voiceLevel) * (1.0f - std::exp(-dt * (lvl > g_voiceLevel ? 22.0f : 6.0f)));
+            if ((g_voiceOrb > 0.0f || g_qs.active) && g_menu.open && g_menu.category) CloseVoiceMenus();   // (nothing stays under it)
+        }
+        if (g_wg.active) {   // a widget: looking (the dots turn), opening, or going back into the bar
+            float t = (float)(Now() - g_wg.morphAt);
+            if ((g_siriClosingPill || g_closing) && g_wg.phase != 2) CloseWidget();
+            if (g_wg.phase == 2 && t >= 0.45f) {
+                if (g_wg.kind == 3) VideoClose();
+                g_wg = SiriWidget{}; g_wgBitmap.Reset();
+            }
+            else if (g_wg.phase != 1 || t < 0.7f || (g_wg.kind == 4 && (g_chat.busy || g_voiceListening))) animating = true;   // (the dots and the morph; an open card just waits)
+            relayout = true;
+            if (g_menu.open && g_menu.category) CloseVoiceMenus();
+        }
+        if (g_voiceStartPending) {   // the voice shortcut: listening as soon as the microphone is there
+            if (!g_shown || g_closing || Now() - g_voiceStartAsked > 3.0) g_voiceStartPending = false;
+            else if (VoiceShown() && !g_wg.active && !g_qs.active && !PreviewShown()) { g_voiceStartPending = false; if (!g_voiceListening) StartVoice(); }
+            else animating = true;
+        }
+        if (g_qs.active) {   // the action's status: working, done, then the launcher closes (or the bar comes back)
+            double t = Now() - g_qs.phaseAt;
+            bool opening = g_qs.target.rfind(L"open:", 0) == 0;   // (an app: opened soon, not kept waiting)
+            if (g_qs.phase == 0 && g_qs.target.rfind(L"powerwait:", 0) == 0) {   // (the 5 s are up: it is done now)
+                if (t >= 5.0) {
+                    std::wstring id = g_qs.target.substr(10);
+                    g_qs = QuickStatus{};
+                    StartQuickStatus(L"power:" + id);
+                }
+            } else if (g_qs.phase == 0 && t >= (opening ? 0.75 : g_qs.noDone ? 1.15 : 0.85)) {
+                if (g_qs.runAtEnd && g_qs.noDone) {
+                    std::wstring target = g_qs.target;
+                    g_qs.phase = 2;
+                    RunQuickStatusTarget(target, true);
+                } else {
+                    g_qs.from = g_layout.search; g_qs.phase = 1; g_qs.phaseAt = g_qs.morphAt = Now();
+                }
+            } else if (g_qs.phase == 1 && t >= 1.25) {
+                if (g_qs.runAtEnd) { std::wstring target = g_qs.target; g_qs.phase = 2; RunQuickStatusTarget(target, true); }
+                else if (g_qs.closes) { g_qs.phase = 2; Close(); }
+                else { g_qs.from = g_layout.search; g_qs.phase = 3; g_qs.phaseAt = g_qs.morphAt = Now(); }
+            } else if (g_qs.phase == 3 && t >= 0.45) {
+                g_qs = QuickStatus{};
+                if (g_shown && !g_closing) RefreshTabItems(false);   // (the actions show their new state)
+            }
             relayout = true;
             animating = true;
         }
@@ -10857,8 +17250,8 @@ void OnFrame() {
         // Clipboard: only when something has been copied
         // Floating: the box stays open on Files and Clipboard with nothing typed, with the recent searches or the copied
         // items, or a line saying there are none yet (Original Siri keeps its categories menu for that)
-        bool panelOpen = g_siriExpanded && !(g_siriTab == kTabAll && g_query.empty()) &&
-                         (!g_settings.siriOriginal || (!(g_siriTab == 1 && g_query.empty()) && !(g_siriTab == 2 && g_clipHistory.empty())));
+        bool panelOpen = g_siriExpanded && g_voiceOrb <= 0.0f && !g_qs.active && !g_wg.active && !(VoiceOrbOn() && g_voiceListening) && !(g_siriTab == kTabAll && g_query.empty()) &&
+                         (!g_settings.siriOriginal || !(g_siriTab == 2 && ClipTabEmpty()));   // (Files with nothing typed: the recent files)
         float expandTarget = panelOpen ? 1.0f : 0.0f;
         if (g_siriAnim != expandTarget) {
             float step = dt * g_settings.animSpeed / (panelOpen ? 0.34f : 0.24f);
@@ -10877,7 +17270,31 @@ void OnFrame() {
     }
     // Only the slow ambient animations are running: a frame every 1/30 s is enough
     bool ambientOnly = !animating && !JiggleActive() && !MoreFading() && !HoverRingSpinning() && AmbientSpinning();
-    if (JiggleActive() || MoreFading() || RingSpinning()) animating = true;
+    if (!g_rowExpandKey.empty()) {   // a picture opening (or closing) in its row
+        float target = g_rowExpandOpen ? 1.0f : 0.0f;
+        if (g_rowExpandAnim != target) {
+            g_rowExpandAnim = g_rowExpandOpen ? std::min(1.0f, g_rowExpandAnim + dt * g_settings.animSpeed / 0.30f)
+                                              : std::max(0.0f, g_rowExpandAnim - dt * g_settings.animSpeed / 0.24f);
+            animating = true;
+            if (g_settings.siri) ComputeLayout();   // (the box grows with it)
+            // keep it in view while it opens
+            const Layout& L = g_layout;
+            if (g_rowExpandOpen && g_rowExpandIdx >= 0 && L.list) {
+                float need = (g_rowExpandIdx + 1) * L.cellHeight + RowExpandExtra(L.scale) - (L.viewBottom - L.viewTop);
+                if (g_scrollTarget < need) g_scrollTarget = std::min(need, MaxScroll());
+            }
+        } else if (!g_rowExpandOpen) {
+            g_rowExpandKey.clear(); g_rxPixels.clear(); g_rxBitmap.Reset(); g_rxW = g_rxH = 0;
+            if (g_rowIsVideo) { g_rowIsVideo = false; VideoClose(); }
+            if (g_settings.siri) ComputeLayout();
+        }
+    }
+    // A video on screen in the launcher: its frames as they come
+    if (g_vid.engine && ((g_rowIsVideo && !g_rowExpandKey.empty()) || (g_wg.active && g_wg.kind == 3))) {
+        VideoTick();
+        animating = true;
+    }
+    if (JiggleActive() || MoreFading() || MicGearFading() || RingSpinning() || g_voiceListening) animating = true;
     bool done = g_settings.siri ? (g_closing && g_siriClosingPill && g_pillIntro <= 0.0f)
                                 : (g_closing && g_appear <= 0);
     static double lastAmbient = 0;
@@ -11001,7 +17418,9 @@ void UpdateAutoTextColor() {
     if (g_autoDarkText >= 0) g_settings.darkText = g_autoDarkText == 1;   // LoadSettings keeps it when settings change
 }
 
+namespace heysiri { void Update(); }
 void Open() {
+    heysiri::Update();   // (a listener that gave up after many restarts: started again)
     CaretRestart();
     if (g_shown) {
         if (g_closing) {
@@ -11011,6 +17430,7 @@ void Open() {
         }
         return;
     }
+    if (TabEnabled(3)) QuickRefresh();   // the Bluetooth / Wi-Fi state, for the quick actions (read on a worker thread)
     POINT cursor{};
     GetCursorPos(&cursor);
     HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);   // it opens where the mouse is
@@ -11091,6 +17511,7 @@ void Open() {
 
 void Close() {
     if (!g_shown || g_closing) return;
+    StopVoice();   // (what it hears after this is dropped)
     if (g_cfg.active) CfgAbort();
     CommitRename();
     KillTimer(g_wnd, kTimerFileSearch); CancelFileSearch();
@@ -11115,6 +17536,7 @@ void RunPowerChoice(int id);
 void RunAction(const std::wstring& id) {
     if (id == L"lock") { RunPowerChoice(kMenuLock); return; }
     if (id == L"sleep") { RunPowerChoice(kMenuSleep); return; }
+    if (id == L"hibernate") { RunPowerChoice(kMenuHibernate); return; }
     if (id == L"restart") { RunPowerChoice(kMenuRestart); return; }
     if (id == L"shutdown") { RunPowerChoice(kMenuShutdown); return; }
     if (id == L"signout") { RunPowerChoice(kMenuSignOut); return; }
@@ -11135,7 +17557,252 @@ void RunAction(const std::wstring& id) {
     ShellExecuteW(nullptr, L"open", file, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+// ---- "fechar <app>": the app's windows are asked to close, as a click on their X (an app may still ask to save) ----
+namespace closeapp {
+constexpr PROPERTYKEY kAumid = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};       // System.AppUserModel.ID
+constexpr PROPERTYKEY kLinkTarget = {{0xB9B4B3FC, 0x2B51, 0x4A42, {0xB5, 0xD8, 0x32, 0x41, 0x46, 0xAF, 0xCF, 0x25}}, 2};  // System.Link.TargetParsingPath
+struct Want { std::wstring exe, aumid, name; };
+std::wstring Lower(std::wstring t) { for (auto& c : t) c = (wchar_t)towlower(c); return t; }
+std::wstring Letters(const std::wstring& t) {   // "Microsoft Teams (work)" -> "microsoftteamswork"
+    std::wstring o;
+    for (wchar_t c : SearchKey(t)) if (iswalnum(c)) o += c;
+    return o;
+}
+// What tells the app's windows apart: its program's path, its AppUserModelID, its name
+Want For(const App& a) {
+    Want w;
+    w.name = Letters(a.name);
+    const std::wstring& t = a.target;
+    if (_wcsnicmp(t.c_str(), L"shell:appsfolder\\", 17) == 0) {
+        w.aumid = Lower(t.substr(17));
+        ComPtr<IShellItem2> item;   // a desktop app listed in Start: its program, when the shell knows it
+        LPWSTR path = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(t.c_str(), nullptr, IID_PPV_ARGS(&item))) && SUCCEEDED(item->GetString(kLinkTarget, &path)) && path) {
+            if (!_wcsicmp(PathFindExtensionW(path), L".exe")) w.exe = Lower(path);
+            CoTaskMemFree(path);
+        }
+    } else if (!_wcsicmp(PathFindExtensionW(t.c_str()), L".lnk")) {
+        ComPtr<IShellLinkW> link;
+        ComPtr<IPersistFile> file;
+        WCHAR path[MAX_PATH * 2] = {};
+        if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) && SUCCEEDED(link.As(&file)) &&
+            SUCCEEDED(file->Load(t.c_str(), STGM_READ)) && SUCCEEDED(link->GetPath(path, ARRAYSIZE(path), nullptr, 0)) && path[0])
+            w.exe = Lower(path);
+    } else if (!_wcsicmp(PathFindExtensionW(t.c_str()), L".exe")) {
+        w.exe = Lower(t);
+    }
+    return w;
+}
+// The program and the packaged app (AppUserModelID) of a process
+void ProcessOf(DWORD pid, std::wstring& exe, std::wstring& aumid) {
+    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!proc) return;
+    WCHAR path[MAX_PATH * 2];
+    DWORD n = ARRAYSIZE(path);
+    if (QueryFullProcessImageNameW(proc, 0, path, &n)) exe = Lower(path);
+    using GetAumid_t = LONG(WINAPI*)(HANDLE, UINT32*, PWSTR);
+    static auto getAumid = (GetAumid_t)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetApplicationUserModelId");
+    WCHAR id[256];
+    UINT32 len = ARRAYSIZE(id);
+    if (getAumid && getAumid(proc, &len, id) == ERROR_SUCCESS) aumid = Lower(id);
+    CloseHandle(proc);
+}
+// The window's own AppUserModelID (store apps' frame windows carry the app's)
+std::wstring WindowAumid(HWND w) {
+    ComPtr<IPropertyStore> store;
+    PROPVARIANT v;
+    PropVariantInit(&v);
+    std::wstring id;
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(w, IID_PPV_ARGS(&store))) && SUCCEEDED(store->GetValue(kAumid, &v)) && v.vt == VT_LPWSTR && v.pwszVal)
+        id = Lower(v.pwszVal);
+    PropVariantClear(&v);
+    return id;
+}
+// The app's top-level windows (as in Alt+Tab: shown, not owned, not tool windows; never the taskbar, the desktop or the
+// launcher). By program or AppUserModelID first; when none, by the program's file name matching the app's name
+// (apps started through a launcher, such as Discord's Update.exe)
+std::vector<HWND> Windows(const App& a) {
+    struct Ctx { Want want; std::vector<HWND> exact, byName; DWORD self; };
+    Ctx c{For(a), {}, {}, GetCurrentThreadId()};
+    if (c.want.exe.empty() && c.want.aumid.empty() && c.want.name.size() < 3) return {};
+    // By name only when the app's own program isn't known or is a launcher that starts another one (Discord's
+    // Update.exe): never for an app whose program is known ("Notepad++" must not find Windows' Notepad)
+    std::wstring wantFile = c.want.exe.empty() ? std::wstring() : std::wstring(PathFindFileNameW(c.want.exe.c_str()));
+    bool byNameOk = wantFile.empty() || wantFile == L"update.exe" || wantFile == L"launcher.exe";
+    EnumWindows([](HWND w, LPARAM p) -> BOOL {
+        Ctx& c = *(Ctx*)p;
+        if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) return TRUE;
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(w, &pid) == c.self) return TRUE;   // (the launcher's own)
+        WCHAR cls[64] = {};
+        GetClassNameW(w, cls, ARRAYSIZE(cls));
+        for (PCWSTR shell : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Progman", L"WorkerW"}) if (!wcscmp(cls, shell)) return TRUE;
+        std::wstring exe, aumid;
+        ProcessOf(pid, exe, aumid);
+        std::wstring own = c.want.aumid.empty() ? std::wstring() : WindowAumid(w);
+        if ((!c.want.exe.empty() && exe == c.want.exe) || (!c.want.aumid.empty() && (aumid == c.want.aumid || own == c.want.aumid))) {
+            c.exact.push_back(w);
+            return TRUE;
+        }
+        std::wstring base = exe.empty() ? std::wstring() : Letters(std::wstring(PathFindFileNameW(exe.c_str())).substr(0, wcslen(PathFindFileNameW(exe.c_str())) - 4));
+        if (base.size() >= 4 && c.want.name.size() >= 4 && (base == c.want.name || c.want.name.rfind(base, 0) == 0 || base.rfind(c.want.name, 0) == 0))
+            c.byName.push_back(w);
+        return TRUE;
+    }, (LPARAM)&c);
+    return !c.exact.empty() ? c.exact : byNameOk ? c.byName : std::vector<HWND>();
+}
+// Asks them to close; how many there were
+int Close(const App& a) {
+    auto list = Windows(a);
+    for (HWND w : list) PostMessageW(w, WM_CLOSE, 0, 0);
+    Wh_Log(L"Voice: closing %ls (%d windows)", a.name.c_str(), (int)list.size());
+    return (int)list.size();
+}
+}  // namespace closeapp
+
+// The windows behind the launcher changed while it is open (an app closed by "fechar <app>"): the glass's picture of
+// the background is taken again, or it would keep showing the closed window. The launcher (and its glass windows) is
+// left out of the picture while it is taken: hidden from captures now, and given back after the last retake
+void CaptureBackdrop(const RECT& rc, float sigma);
+void UpdateAutoTextColor();
+bool g_retakeHidden;   // the launcher was hidden from captures for a retake (to be given back)
+void ScheduleRetake() {
+    if (!g_wnd || !g_shown || g_closing) return;
+    if (!(LiquidWanted() && g_settings.liveGlass) && !g_retakeHidden) {   // (live glass: already hidden, and already following)
+        SetWindowDisplayAffinity(g_wnd, WDA_EXCLUDEFROMCAPTURE);
+        g_retakeHidden = true;
+    }
+    SetTimer(g_wnd, kTimerRetake, 350, nullptr);
+    SetTimer(g_wnd, kTimerRetakeLate, 1000, nullptr);
+}
+void RetakeBackground(bool last) {
+    if (g_wnd && g_shown && !g_closing) {
+        if (LiquidWanted() && g_liquid.width > 0) {
+            RECT rc = g_liquid.rc;
+            if (CaptureLiquid(rc)) ResetFlatGlass();
+        }
+        if (BlurStrength() > 0) CaptureBackdrop(g_layout.area, BlurStrength() / 100.0f * 60 * g_layout.scale);
+        UpdateAutoTextColor();
+        Render();
+    }
+    if (last && g_retakeHidden && g_wnd) {
+        g_retakeHidden = false;
+        SetWindowDisplayAffinity(g_wnd, LiquidWanted() && g_settings.liveGlass ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+    }
+}
+
+void RunPowerChoice(int id);
+// Runs what the status pill is for (now, or once the launcher is gone)
+void LaunchApp(int item);
+void RunQuickStatusTarget(const std::wstring& target, bool atEnd) {
+    if (target.rfind(L"open:", 0) == 0) { LaunchApp(_wtoi(target.c_str() + 5)); return; }   // an app asked for by voice
+    if (target.rfind(L"info:", 0) == 0) return;   // (only shown)
+    if (target.rfind(L"media:", 0) == 0) { SendMediaKey(target.substr(6)); return; }
+    if (target.rfind(L"switch:", 0) == 0) {   // an open app's window, to the front
+        const App* a = ResolveApp(_wtoi(target.c_str() + 7));
+        auto list = a ? closeapp::Windows(*a) : std::vector<HWND>();
+        if (list.empty()) { if (a) LaunchApp(_wtoi(target.c_str() + 7)); return; }
+        HWND w = list[0];   // (the one used last: windows come in their order on screen, the front one first)
+        if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+        ForceForeground(w);
+        Close();
+        return;
+    }
+    if (target.rfind(L"openpath:", 0) == 0) {   // a folder or file asked for by voice
+        std::wstring path = target.substr(9);
+        Wh_Log(L"Voice: opening the path %ls", path.c_str());
+        SHELLEXECUTEINFOW sei{sizeof(sei)}; sei.fMask = SEE_MASK_ASYNCOK; sei.lpFile = path.c_str(); sei.nShow = SW_SHOWNORMAL;
+        AllowSetForegroundWindow(ASFW_ANY); ShellExecuteExW(&sei); Close();
+        return;
+    }
+    if (target.rfind(L"close:", 0) == 0) {   // "fechar <app>": its windows close
+        if (const App* a = ResolveApp(_wtoi(target.c_str() + 6)); a && closeapp::Close(*a) > 0) ScheduleRetake();
+        return;
+    }
+    if (target.rfind(L"power:", 0) == 0) {
+        std::wstring id = target.substr(6);
+        int choice = id == L"lock" ? kMenuLock : id == L"sleep" ? kMenuSleep : id == L"hibernate" ? kMenuHibernate : id == L"restart" ? kMenuRestart
+                   : id == L"shutdown" ? kMenuShutdown : kMenuSignOut;
+        RunPowerChoice(choice);
+        return;
+    }
+    if (atEnd) HideNow();
+    RunQuickAction(target, true);
+}
+// Shows the action's status in the bar and does it. false: not in a Siri mode (or turned off): done the usual way
+bool StartQuickStatus(const std::wstring& target) {
+    if (!g_settings.siri || !g_settings.actionStatus || !g_shown || g_closing || g_cfg.active) return false;
+    QuickStatus q;
+    q.active = true;
+    q.target = target;
+    q.from = g_layout.search;
+    q.phaseAt = q.morphAt = Now();
+    if (target.rfind(L"open:", 0) == 0) {   // "abrir <app>" said: "Abrindo <app>…", then it opens and the launcher goes
+        const App* a = ResolveApp(_wtoi(target.c_str() + 5));
+        if (!a) return false;
+        q.working = std::wstring(CfgT(L"Opening ", L"Abrindo ")) + a->name + L"\u2026";
+        q.runAtEnd = q.noDone = true;
+    } else if (target.rfind(L"info:", 0) == 0) {   // a short answer ("Timer de 10 minutos iniciado"), then the launcher goes
+        q.working = q.done = target.substr(5);
+    } else if (target.rfind(L"media:", 0) == 0) {   // "pausar", "próxima": done now, then the launcher goes
+        std::wstring id = target.substr(6);
+        q.working = id == L"pause" ? CfgT(L"Pausing\u2026", L"Pausando\u2026") : id == L"play" ? CfgT(L"Playing\u2026", L"Tocando\u2026")
+                  : id == L"next" ? CfgT(L"Next track\u2026", L"Pr\u00F3xima faixa\u2026") : CfgT(L"Previous track\u2026", L"Faixa anterior\u2026");
+        q.done = MediaDoneText(id);
+    } else if (target.rfind(L"switch:", 0) == 0) {   // "mudar para <app>": "Indo para <app>…", then its window comes to the front
+        const App* a = ResolveApp(_wtoi(target.c_str() + 7));
+        if (!a) return false;
+        q.working = std::wstring(CfgT(L"Switching to ", L"Indo para ")) + a->name + L"\u2026";
+        q.runAtEnd = q.noDone = true;
+    } else if (target.rfind(L"openpath:", 0) == 0) {   // "abrir a pasta <x>": "Abrindo <x>…", then it opens and the launcher goes
+        q.working = std::wstring(CfgT(L"Opening ", L"Abrindo ")) + PathDisplayName(target.substr(9)) + L"\u2026";
+        q.runAtEnd = q.noDone = true;
+    } else if (target.rfind(L"close:", 0) == 0) {   // "fechar <app>": "Fechando <app>…", then closed (or not open)
+        const App* a = ResolveApp(_wtoi(target.c_str() + 6));
+        if (!a) return false;
+        bool open = !closeapp::Windows(*a).empty();
+        q.working = std::wstring(CfgT(L"Closing ", L"Fechando ")) + a->name + L"\u2026";
+        q.done = open ? a->name + CfgT(L" closed", L" fechado") : a->name + CfgT(L" isn't open", L" não está aberto");
+        q.closes = false;   // (the search bar comes back, ready for the next one)
+    } else if (target.rfind(L"powerwait:", 0) == 0) {   // asked by voice: 5 s to change one's mind (Esc cancels)
+        std::wstring id = target.substr(10);
+        q.working = id == L"shutdown" ? CfgT(L"Shutting down in 5 seconds \u00B7 Esc cancels", L"Desligando em 5 segundos \u00B7 Esc cancela")
+                  : id == L"restart" ? CfgT(L"Restarting in 5 seconds \u00B7 Esc cancels", L"Reiniciando em 5 segundos \u00B7 Esc cancela")
+                  : id == L"hibernate" ? CfgT(L"Hibernating in 5 seconds \u00B7 Esc cancels", L"Hibernando em 5 segundos \u00B7 Esc cancela")
+                                       : CfgT(L"Signing out in 5 seconds \u00B7 Esc cancels", L"Saindo da conta em 5 segundos \u00B7 Esc cancela");
+        q.done = CfgT(L"Canceled", L"Cancelado");
+        q.closes = false;
+    } else if (target.rfind(L"power:", 0) == 0) {
+        std::wstring id = target.substr(6);
+        q.working = id == L"shutdown" ? CfgT(L"Shutting down the computer\u2026", L"Desligando o computador\u2026")
+                  : id == L"restart" ? CfgT(L"Restarting the computer\u2026", L"Reiniciando o computador\u2026")
+                  : id == L"sleep" ? CfgT(L"Putting the computer to sleep\u2026", L"Suspendendo o computador\u2026")
+                  : id == L"hibernate" ? CfgT(L"Hibernating the computer\u2026", L"Hibernando o computador\u2026")
+                  : id == L"lock" ? CfgT(L"Locking the computer\u2026", L"Bloqueando o computador\u2026")
+                                  : CfgT(L"Signing out\u2026", L"Saindo da conta\u2026");
+        q.runAtEnd = q.noDone = true;
+    } else {
+        size_t a = target.find(L':'), b = target.find(L':', a + 1);
+        if (a == std::wstring::npos || b == std::wstring::npos) return false;
+        std::wstring id = target.substr(a + 1, b - a - 1), arg = target.substr(b + 1);
+        QuickStatusTexts(target, q.working, q.done);
+        if (q.working.empty() || q.done.empty()) return false;
+        q.runAtEnd = id == L"minimize" || id == L"tile" || id == L"cascade";   // (the launcher must be gone first)
+        q.closes = false;   // when done, the search bar comes back (ready for the next one)
+        (void)arg;
+    }
+    CloseVoiceMenus();
+    g_voiceOrb = g_voiceOut = 0.0f;   // (the sphere becomes the pill)
+    tts::Reply(q.done.empty() ? q.working : q.done);   // "Abrindo Spotify", "Bluetooth ligado", "Spotify fechado"
+    g_qs = q;
+    if (!q.runAtEnd) RunQuickStatusTarget(target, false);
+    StartFrames();
+    return true;
+}
+
 void SetSiriTab(int tab);
+bool g_launchByClick;   // the item was clicked (not Enter, not Ctrl+digit)
+bool PreviewFile(const std::wstring& key, const std::wstring& path);
 void LaunchApp(int item) {
     if (item < 0) return;
     const App* ap = nullptr;
@@ -11149,16 +17816,59 @@ void LaunchApp(int item) {
     if (!ap) return;
     if (ap->kind == 6 && ap->target == L"#phoneclear") { ClearPhoneNotifs(L""); return; }   // Phone: "Clear all"
     if (ap->kind == 6) { if (!ap->target.empty()) SetSiriTab(_wtoi(ap->target.c_str())); return; }   // "Show all"
+    if (ap->kind == 2 && IsDropItem(ap->target)) { OpenDropItem(ap->target); return; }   // the Drop: a file opens, a text is copied
+    if (ap->kind == 2 && IsClipImage(ap->target)) { CopyClipImage(ap->target); Close(); return; }   // a copied picture
     if (ap->kind == 2 || ap->kind == 7) { CopyText(ap->target); Close(); return; }   // a copy, or the calculator's result
     if (ap->kind == 5) { GhApply(ap->target); return; }   // icon gallery: this picture becomes the app's icon
+    if (ap->kind == 4 && IsQuickTarget(ap->target)) {
+        if (StartQuickStatus(ap->target)) return;   // (the bar says what it's doing)
+        RunQuickAction(ap->target); RefreshTabItems(false); return;
+    }
+    if (ap->kind == 4 && (ap->target == L"shutdown" || ap->target == L"restart" || ap->target == L"sleep" || ap->target == L"hibernate" || ap->target == L"lock" ||
+                          ap->target == L"signout") && StartQuickStatus(L"power:" + ap->target))
+        return;
+    if (ap->kind == 4 && ap->target.rfind(L"weather:", 0) == 0) {   // the weather, in the bar ("weather:<place>\t<day>")
+        std::wstring t = ap->target.substr(8);
+        size_t tab = t.find(L'\t');
+        StartWeather(t.substr(0, tab), tab == std::wstring::npos ? -1 : _wtoi(t.c_str() + tab + 1));
+        return;
+    }
+    if (ap->kind == 4 && ap->target.rfind(L"close:", 0) == 0) {   // "fechar <app>" typed
+        if (!StartQuickStatus(ap->target)) RunQuickStatusTarget(ap->target, false);
+        return;
+    }
     if (ap->kind == 4) { RunAction(ap->target); return; }
     if (ap->kind == kPhoneKind) { OpenPhoneLink(ap->target); Close(); return; }   // Phone: Phone Link opens on that
     CountLaunch(*ap);
     if (ap->kind == 3) { SetQuery(ap->target); QueryChanged(); return; }
+    if (ap->kind == 1)
+        Wh_Log(L"Preview: file %ls (click %d, folder %d, on %d, mode %d, list %d)", ap->target.c_str(), (int)g_launchByClick, (int)ap->isDir,
+               (int)g_settings.previewFiles, g_settings.dropPreview, (int)g_layout.list);
+    if (ap->kind == 1 && g_launchByClick && !ap->isDir && g_settings.previewFiles) {   // a click on a file: its preview (Enter opens it)
+        std::wstring ext = ToLower(PathFindExtensionW(ap->target.c_str()));
+        bool runnable = ext == L".exe" || ext == L".lnk" || ext == L".bat" || ext == L".cmd" || ext == L".msi" || ext == L".url" || ext == L".appref-ms";
+        bool shown = !runnable && PreviewFile(ap->target, ap->target);
+        Wh_Log(L"Preview: %ls", shown ? L"shown" : runnable ? L"a program: opened" : L"no preview: opened");
+        if (shown) return;
+    }
     if (ap->kind == 1 && (g_siriTab == 1 || g_siriTab == kTabAll) && !g_query.empty()) AddSearchHistory(g_query);
 
     SHELLEXECUTEINFOW sei{sizeof(sei)}; sei.fMask = SEE_MASK_ASYNCOK; sei.lpFile = ap->target.c_str(); sei.nShow = SW_SHOWNORMAL;
     AllowSetForegroundWindow(ASFW_ANY); ShellExecuteExW(&sei); Close();
+}
+
+// Apps that can be run as administrator: not the Store's (packaged apps: their ID has a "!")
+bool CanRunAsAdmin(const App* a) { return a && a->kind == 0 && a->target.find(L'!') == std::wstring::npos; }
+// "Run as administrator": Windows asks for the permission (UAC), as from its own Start menu
+void RunAsAdmin(const App& a) {
+    std::wstring target = a.target;
+    CountLaunch(a);
+    Close();
+    AllowSetForegroundWindow(ASFW_ANY);
+    SHELLEXECUTEINFOW sei{sizeof(sei)};
+    sei.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+    sei.lpVerb = L"runas"; sei.lpFile = target.c_str(); sei.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&sei)) Wh_Log(L"Run as administrator failed (%u)", GetLastError());
 }
 
 int CurrentPage() { return (int)std::lround(g_scrollTarget / std::max(1.0f, g_layout.pageWidth)); }
@@ -11204,6 +17914,7 @@ void ScheduleFileSearch() {
     KillTimer(g_wnd, kTimerFileSearch);
     CancelFileSearch();
     g_fileStatus.clear();
+    if (g_siriTab == 1 && g_query.empty() && g_settings.filesEnabled && g_shown) { StartRecentFiles(); return; }   // the recent files
     if ((g_siriTab != 1 && g_siriTab != kTabAll) || g_query.size() < 2 || !g_settings.filesEnabled) return;
     g_fileSearching = true; // shows "Searching..." while waiting
     // Everything answers at once: a short pause; otherwise (or when it isn't running) the usual one
@@ -11281,13 +17992,35 @@ void DeactivateSearch() {
     StartFrames(); Render();
 }
 
+bool VoiceFileFound();
 void OnFilesFound(FileResult* res) {
     std::unique_ptr<FileResult> owner(res);
-    if (res->gen != g_fileSearchGen || !g_shown || (g_siriTab != 1 && g_siriTab != kTabAll) || g_query.empty()) return;
+    if (res->gen != g_fileSearchGen || !g_shown || (g_siriTab != 1 && g_siriTab != kTabAll) || (g_query.empty() && g_siriTab != 1)) return;
     g_fileResults = std::move(res->list);
     g_fileStatus = std::move(res->status); // e.g. "Everything is not running"
     g_fileSearching = false;
     RefreshTabItems(false);
+    if (VoiceFileFound()) return;   // "abrir a pasta <x>": the one with that name opens
+    SaySearchFound();
+}
+// A search asked by voice: "Encontrei 5 resultados para contrato. O primeiro é contrato.docx" (once its files are in)
+void SaySearchFound() {
+    if (tts::g_search.empty()) return;
+    std::wstring what = std::move(tts::g_search);
+    tts::g_search.clear();
+    if (Now() - tts::g_searchAt > 15) return;
+    int found = 0;
+    std::wstring first;
+    for (const auto& a : g_tabItems) {
+        if (!a || a->kind == 6 || a->kind == 7) continue;   // (titles, the calculator)
+        if (!found) first = a->name;
+        found++;
+    }
+    wchar_t text[400];
+    if (!found) swprintf(text, 400, CfgT(L"I found nothing for %ls.", L"Não encontrei nada para %ls."), what.c_str());
+    else if (found == 1) swprintf(text, 400, CfgT(L"I found one result for %ls: %ls.", L"Encontrei um resultado para %ls: %ls."), what.c_str(), first.c_str());
+    else swprintf(text, 400, CfgT(L"I found %d results for %ls. The first is %ls.", L"Encontrei %d resultados para %ls. O primeiro é %ls."), found, what.c_str(), first.c_str());
+    tts::Say(text);
 }
 
 // Formats that password managers and other apps set to keep an item out of clipboard history (clipboard must be open)
@@ -11309,6 +18042,7 @@ std::unordered_map<std::wstring, double> g_clipTimes;
 void TrimClipHistory(size_t max) {
     for (size_t k = max; k < g_clipHistory.size(); k++) g_clipTimes.erase(g_clipHistory[k]);
     if (g_clipHistory.size() > max) g_clipHistory.resize(max);
+    SyncClipImages();
 }
 // Copies older than the chosen time leave the history; returns true if something left
 bool PruneClipHistory() {
@@ -11321,22 +18055,2590 @@ bool PruneClipHistory() {
     }), g_clipHistory.end());
     for (auto it = g_clipTimes.begin(); it != g_clipTimes.end();)
         it = std::find(g_clipHistory.begin(), g_clipHistory.end(), it->first) == g_clipHistory.end() ? g_clipTimes.erase(it) : std::next(it);
+    SyncClipImages();
     return g_clipHistory.size() != before;
 }
 void RemoveClipItem(const std::wstring& text) {
+    if (IsDropItem(text)) { RemoveDropItem(text); return; }
     g_clipHistory.erase(std::remove(g_clipHistory.begin(), g_clipHistory.end(), text), g_clipHistory.end());
     g_clipTimes.erase(text);
+    SyncClipImages();
     if (g_shown && g_siriTab == 2) { RefreshTabItems(false); StartFrames(); }
 }
 // Empties the history and what is on the clipboard right now
 void ClearClipboardAll() {
-    g_clipHistory.clear(); g_clipTimes.clear();
+    g_clipHistory.clear(); g_clipTimes.clear(); g_clipImages.clear();
     if (OpenClipboard(g_wnd)) { EmptyClipboard(); CloseClipboard(); }
     if (g_shown && g_siriTab == 2) { RefreshTabItems(true); StartFrames(); }
 }
 
+bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out);
+// The picture on the clipboard (CF_DIB: what screenshots and image apps put there), as opaque top-down BGRA
+bool ReadClipboardDib(std::vector<BYTE>& dib) {
+    if (!IsClipboardFormatAvailable(CF_DIB)) return false;
+    bool open = false;
+    for (int i = 0; i < 5 && !(open = OpenClipboard(g_wnd) != 0); i++) Sleep(10);
+    if (!open) return false;
+    if (!ExcludedFromHistory())
+        if (HANDLE data = GetClipboardData(CF_DIB)) {
+            SIZE_T size = GlobalSize(data);
+            if (const BYTE* p = (const BYTE*)GlobalLock(data)) { if (size >= sizeof(BITMAPINFOHEADER)) dib.assign(p, p + size); GlobalUnlock(data); }
+        }
+    CloseClipboard();
+    return !dib.empty();
+}
+// A copied picture is compressed on a worker (a big screenshot can take a moment), then posted back to the launcher
+constexpr UINT WM_APP_CLIPIMAGE = WM_APP + 27;   // lParam: ClipImageJob* (the launcher takes it)
+struct ClipImageJob { std::vector<BYTE> dib; ClipImage image; double copiedAt = 0; bool ok = false; };
+std::vector<HANDLE> g_clipImageThreads;
+std::deque<ClipImageJob*> g_clipImageQueue;   // pictures waiting for a worker (at most 4 run at once)
+int g_clipImageRunning = 0;                   // workers whose result hasn't come back yet
+DWORD WINAPI ClipImageThread(void* param);
+// Starts waiting pictures while fewer than 4 workers run; a queue past 8 drops its oldest (its picture is older than the rest)
+void ClipImagePump() {
+    std::erase_if(g_clipImageThreads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+    while (g_clipImageQueue.size() > 8) {
+        delete g_clipImageQueue.front();
+        g_clipImageQueue.pop_front();
+    }
+    while (g_clipImageRunning < 4 && !g_clipImageQueue.empty()) {
+        ClipImageJob* job = g_clipImageQueue.front();
+        g_clipImageQueue.pop_front();
+        HANDLE t = CreateThread(nullptr, 0, ClipImageThread, job, 0, nullptr);
+        if (!t) {
+            delete job;
+            continue;
+        }
+        g_clipImageThreads.push_back(t);
+        g_clipImageRunning++;
+    }
+}
+DWORD WINAPI ClipImageThread(void* param) {
+    std::unique_ptr<ClipImageJob> job((ClipImageJob*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);   // (WIC)
+    job->ok = DibToClipImage(job->dib, job->image);
+    std::vector<BYTE>().swap(job->dib);
+    if (SUCCEEDED(com)) CoUninitialize();
+    HWND w = g_wnd;
+    if (w && PostMessageW(w, WM_APP_CLIPIMAGE, 0, (LPARAM)job.get())) job.release();
+    return 0;
+}
+// A CF_DIB block (any bit depth) as an opaque top-down picture
+// Pixels (top-down, opaque) as a PNG in memory, and back
+bool EncodeClipPng(const UINT32* px, int w, int h, std::vector<BYTE>& png) {
+    ComPtr<IWICImagingFactory> wic; ComPtr<IWICBitmap> bitmap; ComPtr<IStream> mem; ComPtr<IWICBitmapEncoder> enc;
+    ComPtr<IWICBitmapFrameEncode> frame; ComPtr<IWICFormatConverter> conv;
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;   // (no alpha channel: smaller, and opaque everywhere)
+    bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+              SUCCEEDED(wic->CreateBitmapFromMemory(w, h, GUID_WICPixelFormat32bppBGR, w * 4, (UINT)((size_t)w * h * 4), (BYTE*)px, &bitmap)) &&
+              SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, &mem)) && SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+              SUCCEEDED(enc->Initialize(mem.Get(), WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+              SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+              SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
+              SUCCEEDED(conv->Initialize(bitmap.Get(), format, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+              SUCCEEDED(frame->WriteSource(conv.Get(), nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    STATSTG st{};
+    HGLOBAL g = nullptr;
+    if (ok && SUCCEEDED(mem->Stat(&st, STATFLAG_NONAME)) && SUCCEEDED(GetHGlobalFromStream(mem.Get(), &g)) && st.cbSize.QuadPart) {
+        if (const BYTE* p = (const BYTE*)GlobalLock(g)) { png.assign(p, p + (size_t)st.cbSize.QuadPart); GlobalUnlock(g); }
+    }
+    return ok && !png.empty();
+}
+ComPtr<IWICBitmapSource> ClipImageSource(const ClipImage& im, IWICImagingFactory* wic) {
+    ComPtr<IWICStream> stream; ComPtr<IWICBitmapDecoder> dec; ComPtr<IWICBitmapFrameDecode> frame;
+    if (im.png.empty() || FAILED(wic->CreateStream(&stream)) || FAILED(stream->InitializeFromMemory((BYTE*)im.png.data(), (DWORD)im.png.size())) ||
+        FAILED(wic->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &dec)) || FAILED(dec->GetFrame(0, &frame)))
+        return nullptr;
+    return frame;   // (it keeps the decoder and the stream; the picture must outlive it)
+}
+bool DecodeClipImage(const ClipImage& im, std::vector<UINT32>& bgra) {
+    ComPtr<IWICImagingFactory> wic; ComPtr<IWICFormatConverter> conv;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return false;
+    auto source = ClipImageSource(im, wic.Get());
+    if (!source || FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(source.Get(), GUID_WICPixelFormat32bppBGR, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
+        return false;
+    bgra.assign((size_t)im.w * im.h, 0);
+    if (FAILED(conv->CopyPixels(nullptr, im.w * 4, (UINT)(bgra.size() * 4), (BYTE*)bgra.data()))) return false;
+    for (auto& p : bgra) p |= 0xFF000000;
+    return true;
+}
+bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out) {
+    if (dib.size() < sizeof(BITMAPINFOHEADER)) return false;
+    auto* bih = (const BITMAPINFOHEADER*)dib.data();
+    int w = bih->biWidth, h = std::abs(bih->biHeight);
+    if (bih->biSize < sizeof(BITMAPINFOHEADER) || w <= 0 || h <= 0 || (UINT64)w * h > 50'000'000ull || bih->biPlanes != 1) return false;
+    // Where the pixels start: after the header, the color masks and the palette
+    size_t offset = bih->biSize;
+    if (bih->biCompression == BI_BITFIELDS && bih->biSize == sizeof(BITMAPINFOHEADER)) offset += 3 * sizeof(DWORD);
+    UINT colors = bih->biClrUsed ? bih->biClrUsed : (bih->biBitCount <= 8 ? 1u << bih->biBitCount : 0);
+    offset += colors * sizeof(RGBQUAD);
+    if (offset >= dib.size()) return false;
+    // The pixels the header claims must all be in the block (another program's bitmap could be short or malformed)
+    if (bih->biBitCount == 0 || (bih->biCompression != BI_RGB && bih->biCompression != BI_BITFIELDS)) return false;
+    size_t stride = ((size_t)w * bih->biBitCount + 31) / 32 * 4;
+    if (stride * (size_t)h > dib.size() - offset) return false;
+    // GDI turns any format into 32-bit pixels
+    BITMAPINFO dst{};
+    dst.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP bmp = dc ? CreateDIBSection(dc, &dst, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    bool ok = false;
+    if (bmp && bits) {
+        HGDIOBJ old = SelectObject(dc, bmp);
+        ok = SetDIBitsToDevice(dc, 0, 0, w, h, 0, 0, 0, h, dib.data() + offset, (BITMAPINFO*)bih, DIB_RGB_COLORS) > 0;
+        SelectObject(dc, old);
+        if (ok) {
+            out.w = w; out.h = h;
+            UINT32* px = (UINT32*)bits;
+            UINT64 hash = 1469598103934665603ull;
+            for (size_t i = 0, n = (size_t)w * h; i < n; i++) {
+                px[i] |= 0xFF000000;   // (the alpha of a clipboard picture is not reliable)
+                hash = (hash ^ px[i]) * 1099511628211ull;
+            }
+            out.hash = hash;
+            MakeClipThumb(px, w, h, out);
+            ok = EncodeClipPng(px, w, h, out.png);   // (compressed: the full pixels aren't kept)
+        }
+    }
+    if (bmp) DeleteObject(bmp);
+    if (dc) DeleteDC(dc);
+    return ok;
+}
+
+// A copied picture as CF_DIB (bottom-up, as every app reads it)
+HGLOBAL ClipImageDib(const ClipImage& im) {
+    std::vector<UINT32> bgra;
+    if (!DecodeClipImage(im, bgra)) return nullptr;
+    size_t bytes = sizeof(BITMAPINFOHEADER) + (size_t)im.w * im.h * 4;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!mem) return nullptr;
+    BYTE* p = (BYTE*)GlobalLock(mem);
+    if (!p) { GlobalFree(mem); return nullptr; }
+    BITMAPINFOHEADER bih{sizeof(BITMAPINFOHEADER), im.w, im.h, 1, 32, BI_RGB};
+    bih.biSizeImage = (DWORD)(bytes - sizeof(bih));
+    memcpy(p, &bih, sizeof(bih));
+    UINT32* rows = (UINT32*)(p + sizeof(bih));
+    for (int y = 0; y < im.h; y++) memcpy(rows + (size_t)(im.h - 1 - y) * im.w, bgra.data() + (size_t)y * im.w, (size_t)im.w * 4);
+    GlobalUnlock(mem);
+    return mem;
+}
+// Puts a picture of the history back on the clipboard (Enter / a click on its row)
+void CopyClipImage(const std::wstring& key) {
+    const ClipImage* im = FindClipImage(key);
+    if (!im || !OpenClipboard(g_wnd)) return;
+    EmptyClipboard();
+    if (HGLOBAL mem = ClipImageDib(*im)) if (!SetClipboardData(CF_DIB, mem)) GlobalFree(mem);
+    CloseClipboard();
+}
+
+// A picture of the history saved as a PNG file (for dragging it into folders, chats, browsers...):
+// <this user's folder>\Pictures\<name>.png, one per picture (the same picture again: the same file); emptied when the
+// launcher starts and when the mod is turned off
+std::wstring ClipImageTempDir() {
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Pictures";
+}
+std::wstring SaveClipImagePng(const ClipImage& im) {
+    std::wstring dir = ClipImageTempDir();
+    if (dir.empty() || im.png.empty()) return {};
+    CreateDirectoryW(dir.c_str(), nullptr);
+    WCHAR name[96];
+    swprintf(name, 96, L"%ls %d x %d %08X.png", CfgT(L"Image", L"Imagem"), im.w, im.h, (unsigned)(im.hash ^ (im.hash >> 32)));
+    std::wstring path = dir + L"\\" + name;
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return path;   // (made before)
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) { Wh_Log(L"Clipboard: could not save the picture"); return {}; }
+    DWORD wrote = 0;
+    bool ok = WriteFile(f, im.png.data(), (DWORD)im.png.size(), &wrote, nullptr) && wrote == im.png.size();
+    CloseHandle(f);
+    if (!ok) { DeleteFileW(path.c_str()); return {}; }
+    return path;
+}
+void RemoveClipImageFiles() {
+    std::wstring dir = ClipImageTempDir();
+    if (dir.empty()) return;
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW((dir + L"\\*.png").c_str(), &fd);
+    if (f != INVALID_HANDLE_VALUE) {
+        do DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+        while (FindNextFileW(f, &fd));
+        FindClose(f);
+    }
+    RemoveDirectoryW(dir.c_str());
+}
+
+// Drag and drop out of the clipboard list: text as text, a picture as a PNG file and as a picture
+struct ClipDropSource final : IDropSource {
+    std::atomic<ULONG> refs{1};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IDropSource)) { *out = static_cast<IDropSource*>(this); AddRef(); return S_OK; }
+        *out = nullptr; return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override { ULONG n = --refs; if (!n) delete this; return n; }
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape, DWORD keys) override {
+        if (escape) return DRAGDROP_S_CANCEL;
+        if (!(keys & MK_LBUTTON)) return DRAGDROP_S_DROP;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+};
+bool SetDataGlobal(IDataObject* obj, CLIPFORMAT format, HGLOBAL mem) {
+    if (!mem) return false;
+    FORMATETC fe{format, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM sm{};
+    sm.tymed = TYMED_HGLOBAL; sm.hGlobal = mem;
+    if (SUCCEEDED(obj->SetData(&fe, &sm, TRUE))) return true;
+    GlobalFree(mem);
+    return false;
+}
+HGLOBAL TextGlobal(const std::wstring& text) {
+    size_t bytes = (text.size() + 1) * sizeof(WCHAR);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (void* p = mem ? GlobalLock(mem) : nullptr) { memcpy(p, text.c_str(), bytes); GlobalUnlock(mem); }
+    return mem;
+}
+// The picture under the mouse while dragging (the row's square, a little bigger)
+void SetDragPicture(IDataObject* obj, const std::vector<UINT32>& thumb, int size) {
+    if (thumb.empty() || size <= 0) return;
+    ComPtr<IDragSourceHelper> helper;
+    if (FAILED(CoCreateInstance(CLSID_DragDropHelper, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&helper)))) return;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp || !bits) { if (bmp) DeleteObject(bmp); return; }
+    memcpy(bits, thumb.data(), (size_t)size * size * 4);
+    SHDRAGIMAGE di{};
+    di.sizeDragImage = {size, size};
+    di.ptOffset = {size / 2, size / 2};
+    di.hbmpDragImage = bmp;
+    di.crColorKey = CLR_NONE;
+    if (FAILED(helper->InitializeFromBitmap(&di, obj))) DeleteObject(bmp);   // (on success the helper owns the bitmap)
+}
+void Close();
+// Starts dragging a clipboard row out of the launcher; it closes when the copy was dropped somewhere
+void StartClipDrag(const std::wstring& item) {
+    ComPtr<IDataObject> obj;
+    if (IsDropItem(item) && DropIsFile(item)) {   // a file of the Drop: dragged as the file itself
+        ComPtr<IShellItem> shellItem;
+        if (FAILED(SHCreateItemFromParsingName(DropValue(item).c_str(), nullptr, IID_PPV_ARGS(&shellItem))) ||
+            FAILED(shellItem->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&obj))))
+            return;
+        std::vector<UINT32> thumb;
+        int size = 0;
+        if (DropThumbFor(item, thumb, size)) SetDragPicture(obj.Get(), thumb, size);
+    } else if (IsDropItem(item)) {   // a text of the Drop
+        if (FAILED(SHCreateDataObject(nullptr, 0, nullptr, nullptr, IID_PPV_ARGS(&obj)))) return;
+        SetDataGlobal(obj.Get(), CF_UNICODETEXT, TextGlobal(DropValue(item)));
+    } else if (IsClipImage(item)) {
+        const ClipImage* im = FindClipImage(item);
+        if (!im) return;
+        std::wstring path = SaveClipImagePng(*im);
+        ComPtr<IShellItem> shellItem;
+        if (!path.empty() && SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&shellItem))))
+            shellItem->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&obj));
+        if (!obj && FAILED(SHCreateDataObject(nullptr, 0, nullptr, nullptr, IID_PPV_ARGS(&obj)))) return;
+        SetDataGlobal(obj.Get(), CF_DIB, ClipImageDib(*im));   // apps that take a picture (Paint, Word, chats) get it directly
+        std::vector<UINT32> thumb;
+        int size = 0;
+        if (ClipImageThumb(item, thumb, size)) SetDragPicture(obj.Get(), thumb, size);
+    } else {
+        if (FAILED(SHCreateDataObject(nullptr, 0, nullptr, nullptr, IID_PPV_ARGS(&obj)))) return;
+        SetDataGlobal(obj.Get(), CF_UNICODETEXT, TextGlobal(item));
+    }
+    auto* source = new ClipDropSource;
+    DWORD effect = DROPEFFECT_NONE;
+    g_ownDragKey = item; g_dropTookOwn = false;
+    // Copy (or a shortcut) only: the user's own files of the Drop must never be moved away by a drop into a folder
+    // (Explorer moves on the same drive by default). The shelf's own zones take it as a copy too
+    HRESULT hr = DoDragDrop(obj.Get(), source, DROPEFFECT_COPY | DROPEFFECT_LINK, &effect);
+    source->Release();
+    g_ownDragKey.clear();
+    if (g_dropTookOwn) {   // kept or removed by the shelf: the launcher stays open
+        g_dropTookOwn = false;
+        if (g_shown && !g_closing) { RefreshTabItems(false); StartFrames(); }
+        return;
+    }
+    if (hr == DRAGDROP_S_DROP && effect != DROPEFFECT_NONE && g_shown && !g_closing) Close();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Drop: a shelf at the top of the screen that opens while something is dragged there. What is dropped on it
+// (files and folders by reference, texts, pictures) stays at the top of the Clipboard category, to be dragged out later
+
+struct DropItem {
+    int type = 0;               // 0 a file or folder (where it is), 1 text, 2 a picture saved by the mod (its PNG file)
+    std::wstring value;         // the path, or the text
+    std::vector<UINT32> thumb;  // the file's thumbnail or icon (made once)
+    int thumbSize = 0;
+    bool thumbTried = false;
+};
+[[clang::no_destroy]] std::vector<DropItem> g_dropItems;   // newest first
+constexpr size_t kDropMax = 50;
+constexpr WCHAR kDropKey[] = L"dropItems";
+
+std::wstring DropRowKey(const DropItem& d) { return std::wstring(1, kDropMark) + d.value; }
+DropItem* FindDropItem(const std::wstring& key) {
+    if (!IsDropItem(key)) return nullptr;
+    for (auto& d : g_dropItems) if (d.value == key.substr(1)) return &d;
+    return nullptr;
+}
+bool DropIsFile(const std::wstring& key) { DropItem* d = FindDropItem(key); return d && d->type != 1; }
+std::wstring DropValue(const std::wstring& key) { DropItem* d = FindDropItem(key); return d ? d->value : std::wstring(); }
+
+// Stored as "type<TAB>value" records; tabs, line breaks and backslashes in a text are escaped
+std::wstring DropEscape(const std::wstring& t) {
+    std::wstring o;
+    for (WCHAR c : t) {
+        if (c == L'\\') o += L"\\\\"; else if (c == L'\t') o += L"\\t"; else if (c == L'\n') o += L"\\n";
+        else if (c == L'\r') o += L"\\r"; else if (c == kRecSep) o += L"\\s"; else o += c;
+    }
+    return o;
+}
+std::wstring DropUnescape(const std::wstring& t) {
+    std::wstring o;
+    for (size_t i = 0; i < t.size(); i++) {
+        if (t[i] != L'\\' || i + 1 >= t.size()) { o += t[i]; continue; }
+        WCHAR n = t[++i];
+        o += n == L't' ? L'\t' : n == L'n' ? L'\n' : n == L'r' ? L'\r' : n == L's' ? kRecSep : n;
+    }
+    return o;
+}
+void SaveDropItems() {
+    std::wstring data;
+    for (const auto& d : g_dropItems) { data += std::to_wstring(d.type); data += L'\t'; data += DropEscape(d.value); data += kRecSep; }
+    SaveLongValue(kDropKey, data);
+}
+void LoadDropItems() {
+    g_dropItems.clear();
+    for (const auto& rec : Split(LoadLongValue(kDropKey), kRecSep)) {
+        size_t tab = rec.find(L'\t');
+        if (tab == std::wstring::npos) continue;
+        DropItem d;
+        d.type = _wtoi(rec.substr(0, tab).c_str());
+        d.value = DropUnescape(rec.substr(tab + 1));
+        if (d.value.empty() || d.type < 0 || d.type > 2) continue;
+        g_dropItems.push_back(std::move(d));
+    }
+}
+
+// The mod's own copies of dropped pictures: <mod storage>\Drop
+std::wstring DropFolder() {
+    WCHAR base[MAX_PATH];
+    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
+    std::wstring dir = std::wstring(base) + L"\\Drop";
+    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+    return dir;
+}
+void ForgetDropItem(const DropItem& d) {
+    if (d.type == 2) DeleteFileW(d.value.c_str());   // a picture the mod saved: its file goes too (files you dropped are never touched)
+}
+void RemoveDropItem(const std::wstring& key) {
+    for (auto it = g_dropItems.begin(); it != g_dropItems.end(); ++it)
+        if (DropRowKey(*it) == key) { ForgetDropItem(*it); g_dropItems.erase(it); break; }
+    SaveDropItems();
+    if (g_shown && g_siriTab == 2) { RefreshTabItems(false); StartFrames(); }
+}
+void ClearDrop() {
+    for (const auto& d : g_dropItems) ForgetDropItem(d);
+    g_dropItems.clear();
+    SaveDropItems();
+    if (g_shown && g_siriTab == 2) { RefreshTabItems(true); StartFrames(); }
+}
+void AddDropItem(int type, const std::wstring& value) {
+    if (value.empty()) return;
+    for (auto it = g_dropItems.begin(); it != g_dropItems.end(); ++it)
+        if (it->value == value) { DropItem keep = std::move(*it); g_dropItems.erase(it); g_dropItems.insert(g_dropItems.begin(), std::move(keep)); return; }
+    DropItem d;
+    d.type = type; d.value = value;
+    g_dropItems.insert(g_dropItems.begin(), std::move(d));
+    while (g_dropItems.size() > kDropMax) { ForgetDropItem(g_dropItems.back()); g_dropItems.pop_back(); }
+}
+
+// The row's picture: the file's thumbnail (pictures, videos, documents) or its icon
+bool DropThumb(DropItem& d, std::vector<UINT32>& pixels, int& size) {
+    if (d.type == 1) return false;
+    if (!d.thumbTried) {
+        d.thumbTried = true;
+        ComPtr<IShellItem> item;
+        ComPtr<IShellItemImageFactory> images;
+        HBITMAP bitmap = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(d.value.c_str(), nullptr, IID_PPV_ARGS(&item))) &&
+            SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&images))) &&
+            SUCCEEDED(images->GetImage(SIZE{96, 96}, SIIGBF_BIGGERSIZEOK, &bitmap)) && bitmap) {
+            std::vector<UINT32> px;
+            int w = 0, h = 0;
+            if (BitmapToPixels(bitmap, px, w, h)) {
+                App tmp;
+                FinishIcon(std::move(px), w, h, tmp);
+                d.thumb = std::move(tmp.pixels); d.thumbSize = tmp.iconSize;
+            }
+            DeleteObject(bitmap);
+        }
+    }
+    if (d.thumb.empty()) return false;
+    pixels = d.thumb; size = d.thumbSize;
+    return true;
+}
+
+// The Clipboard category's rows for the Drop (the files that are gone leave it)
+void DropRows(AppList& out) {
+    bool changed = false;
+    for (auto it = g_dropItems.begin(); it != g_dropItems.end();) {
+        // A file that is gone leaves the Drop, but only on this PC's own drives: one on a USB drive, a network share or
+        // a cloud drive that is away for a moment stays (and is never looked for there: it could make the launcher wait)
+        bool gone = false;
+        if (it->type != 1) {
+            const std::wstring& path = it->value;
+            bool local = path.size() > 2 && path[1] == L':' && path.compare(0, 2, L"\\\\") != 0;
+            if (local) {
+                WCHAR root[4] = {path[0], L':', L'\\', 0};
+                local = GetDriveTypeW(root) == DRIVE_FIXED;
+            }
+            if (local && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) { DWORD e = GetLastError(); gone = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND; }
+        }
+        if (gone) { it = g_dropItems.erase(it); changed = true; }
+        else ++it;
+    }
+    if (changed) SaveDropItems();
+    for (auto& d : g_dropItems) {
+        auto app = std::make_shared<App>();
+        app->kind = 2; app->target = DropRowKey(d);
+        app->name = d.type == 1 ? ClipSnippet(d.value) : std::wstring(PathFindFileNameW(d.value.c_str()));
+        DropThumb(d, app->pixels, app->iconSize);
+        out.push_back(std::move(app));
+    }
+}
+// The two lines of a Drop row
+void DropRowText(const std::wstring& key, std::wstring& first, std::wstring& rest) {
+    DropItem* d = FindDropItem(key);
+    if (!d) { first.clear(); rest.clear(); return; }
+    if (d->type == 1) { ClipRowText(d->value, first, rest); rest = L"Drop   ·   " + rest; return; }
+    first = PathFindFileNameW(d->value.c_str());
+    std::wstring folder = d->value.substr(0, d->value.find_last_of(L'\\'));
+    rest = L"Drop   ·   " + (d->type == 2 ? std::wstring(CfgT(L"Picture", L"Imagem")) : folder);
+}
+// A click on a Drop row: a file opens; a text is copied
+bool ShowPreview(const std::wstring& path, const ClipImage* mem);
+bool StartPictureWidget(const std::wstring& path);
+bool ToggleRowPicture(const std::wstring& key, const std::wstring& path);
+bool ToggleRowVideo(const std::wstring& key, const std::wstring& path);
+bool PreviewFile(const std::wstring& key, const std::wstring& path);
+bool StartVideoWidget(const std::wstring& path);
+bool IsVideoFile(const std::wstring& path);
+void OpenDropItem(const std::wstring& key) {
+    DropItem* d = FindDropItem(key);
+    if (!d) return;
+    std::wstring value = d->value;
+    if (d->type == 1) { CopyText(value); Close(); return; }
+    // A picture, a video or a document with a thumbnail: previewed (in the card, under its row, or floating)
+    if (GetFileAttributesW(value.c_str()) != INVALID_FILE_ATTRIBUTES && !(GetFileAttributesW(value.c_str()) & FILE_ATTRIBUTE_DIRECTORY) &&
+        PreviewFile(key, value))
+        return;
+    Close();
+    AllowSetForegroundWindow(ASFW_ANY);
+    ShellExecuteW(nullptr, L"open", value.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+// What a drag carries: its files, else its text, else its picture. Returns how many items were kept
+int TakeDropData(IDataObject* obj) {
+    int added = 0;
+    FORMATETC fe{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM sm{};
+    if (SUCCEEDED(obj->GetData(&fe, &sm))) {
+        if (HDROP drop = (HDROP)GlobalLock(sm.hGlobal)) {
+            UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+            std::vector<std::wstring> paths;
+            for (UINT i = 0; i < n; i++) {
+                UINT len = DragQueryFileW(drop, i, nullptr, 0);
+                std::wstring p(len, L'\0');
+                if (len) { DragQueryFileW(drop, i, p.data(), len + 1); paths.push_back(p); }
+            }
+            GlobalUnlock(sm.hGlobal);
+            std::wstring temp = ToLower(ClipImageTempDir() + L"\\");
+            for (auto it = paths.rbegin(); it != paths.rend(); ++it) {   // (in the order they were dragged)
+                if (ToLower(*it).compare(0, temp.size(), temp) == 0) {
+                    // A picture of the clipboard list (its file is temporary): the Drop keeps its own copy
+                    std::wstring dir = DropFolder(), dest = dir + L"\\" + PathFindFileNameW(it->c_str());
+                    if (!dir.empty() && CopyFileW(it->c_str(), dest.c_str(), FALSE)) { AddDropItem(2, dest); added++; }
+                    continue;
+                }
+                AddDropItem(0, *it); added++;
+            }
+        }
+        ReleaseStgMedium(&sm);
+    }
+    if (!added) {
+        fe.cfFormat = CF_UNICODETEXT;
+        if (SUCCEEDED(obj->GetData(&fe, &sm))) {
+            if (auto* p = (PCWSTR)GlobalLock(sm.hGlobal)) {
+                std::wstring text(p, wcsnlen(p, GlobalSize(sm.hGlobal) / sizeof(WCHAR)));
+                GlobalUnlock(sm.hGlobal);
+                if (text.find_first_not_of(L" \t\r\n") != std::wstring::npos) {
+                    if (text.size() > 10000) text.resize(10000);   // (50 texts of this size fit in what is kept)
+                    AddDropItem(1, text); added++;
+                }
+            }
+            ReleaseStgMedium(&sm);
+        }
+    }
+    if (!added) {
+        fe.cfFormat = CF_DIB;
+        if (SUCCEEDED(obj->GetData(&fe, &sm))) {
+            std::vector<BYTE> dib;
+            if (const BYTE* p = (const BYTE*)GlobalLock(sm.hGlobal)) { dib.assign(p, p + GlobalSize(sm.hGlobal)); GlobalUnlock(sm.hGlobal); }
+            ReleaseStgMedium(&sm);
+            ClipImage im;
+            std::wstring dir = DropFolder();
+            if (!dir.empty() && DibToClipImage(dib, im)) {
+                std::wstring png = SaveClipImagePng(im);   // (made in the temporary folder: moved to the mod's own)
+                if (!png.empty()) {
+                    std::wstring dest = dir + L"\\" + PathFindFileNameW(png.c_str());
+                    if (MoveFileExW(png.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) { AddDropItem(2, dest); added++; }
+                }
+            }
+        }
+    }
+    if (added) {
+        SaveDropItems();
+        if (g_shown && g_siriTab == 2) RefreshTabItems(false);
+    }
+    return added;
+}
+bool CanTakeDrop(IDataObject* obj) {
+    for (CLIPFORMAT f : {(CLIPFORMAT)CF_HDROP, (CLIPFORMAT)CF_UNICODETEXT, (CLIPFORMAT)CF_DIB}) {
+        FORMATETC fe{f, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        if (obj->QueryGetData(&fe) == S_OK) return true;
+    }
+    return false;
+}
+
+// The windows: a thin strip at the top center of the screen (it lets clicks through, and only takes drags while
+// a mouse button is held), and the shelf: a pill floating under the top edge, or a notch hanging from it.
+// Its left part keeps what is dropped (in the Drop); its right part deletes it (files go to the Recycle Bin,
+// a row dragged out of the launcher leaves its list)
+constexpr WCHAR kDropClass[] = L"SiriPlusLaunchpadDrop";
+HWND g_dropStrip, g_dropShelf;
+bool g_dropClassOk;
+bool g_dropStripTakes;    // the strip takes drags now (a button is held)
+constexpr UINT_PTR kTimerDropPoll = 1, kTimerDropHide = 2, kTimerDropAnim = 3;
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_dropTitleFmt, g_dropSubFmt, g_dropGlyphFmt, g_dropBigFmt;
+float g_dropFmtScale;
+// Files dropped on "Delete" go to the Recycle Bin (as Explorer's Delete key does), with Windows' own confirmation if
+// it's turned on. The thread runs SHFileOperationW itself (it is the thread's start), with what it needs in memory of
+// its own: no code of this module is on it, so the mod can be turned off while a confirmation waits for the user
+struct DropRecycle { HANDLE thread; void* block; };
+std::vector<DropRecycle> g_dropRecycles;
+constexpr UINT_PTR kTimerDropRecycled = 49;   // (on the launcher's window: looks for the deletes that ended)
+bool DropStartRecycle(const std::vector<std::wstring>& paths) {
+    static auto run = (LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleW(L"shell32.dll"), "SHFileOperationW");
+    if (!run || paths.empty()) return false;
+    size_t chars = 1;
+    for (const auto& p : paths) chars += p.size() + 1;
+    // One block: the operation, then the list of paths (each ending with a 0, and a 0 after the last)
+    auto* block = (BYTE*)LocalAlloc(LPTR, sizeof(SHFILEOPSTRUCTW) + chars * sizeof(WCHAR));
+    if (!block) return false;
+    auto* op = (SHFILEOPSTRUCTW*)block;
+    auto* list = (WCHAR*)(block + sizeof(SHFILEOPSTRUCTW));
+    WCHAR* at = list;
+    for (const auto& p : paths) { memcpy(at, p.c_str(), p.size() * sizeof(WCHAR)); at += p.size() + 1; }
+    op->wFunc = FO_DELETE;
+    op->pFrom = list;
+    op->fFlags = FOF_ALLOWUNDO;
+    HANDLE t = CreateThread(nullptr, 0, run, op, 0, nullptr);
+    if (!t) { LocalFree(block); return false; }
+    g_dropRecycles.push_back({t, block});
+    if (HWND w = g_wnd) SetTimer(w, kTimerDropRecycled, 400, nullptr);
+    return true;
+}
+// The deletes that ended (all: at unload): their memory freed; one still waiting for the user's answer is left to end on
+// its own (its memory then stays: it's still in use)
+bool DropRecycleEnded(bool unload) {
+    bool any = false;
+    std::erase_if(g_dropRecycles, [&](const DropRecycle& r) {
+        bool ended = WaitForSingleObject(r.thread, 0) == WAIT_OBJECT_0;
+        if (!ended && !unload) return false;
+        if (ended) { LocalFree(r.block); any = true; }
+        CloseHandle(r.thread);
+        return true;
+    });
+    if (g_dropRecycles.empty() && g_wnd) KillTimer(g_wnd, kTimerDropRecycled);
+    return any;
+}
+
+// The shelf's state; the drawing follows its targets a little every frame
+struct DropShelfState {
+    bool open = false;        // wanted on screen
+    float t = 0;              // 0 closed .. 1 open (linear in time; eased when drawn)
+    float keep = 0, del = 0;  // highlight of each part (eased)
+    float done = 0;           // the "kept / deleted" message (eased)
+    int zone = 0;             // under the dragged thing: 0 none, 1 keep, 2 delete
+    bool canDelete = false;   // what is dragged can be deleted (files) or removed (a row of the launcher)
+    int result = 0;           // 0 none, 1 kept, 2 sent to the Recycle Bin, 3 removed from the list
+    int count = 0;
+    LARGE_INTEGER last{};
+} g_ds;
+
+float DropScale() {
+    POINT origin{0, 0};
+    UINT dpiX = 96, dpiY = 96;
+    GetDpiForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    return dpiX / 96.0f;
+}
+RECT DropMonitorRect() {
+    POINT origin{0, 0};
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), &mi);
+    return mi.rcMonitor;
+}
+// Shaking the thing being dragged opens the shelf where the mouse is (a pill just under it) instead of at the top
+bool g_dropAnchored;
+POINT g_dropAnchor;
+bool DropTopOn() { return g_settings.dropTrigger != 1; }     // dragged to the top edge
+bool DropShakeOn() { return g_settings.dropTrigger != 0; }   // shaken
+bool DropPill() { return g_settings.dropStyle == 0 || g_dropAnchored; }
+struct DropGeo { float s, shelfW, shelfH, top, margin; int winW, winH, winX, winY; };
+DropGeo DropGeometry() {
+    DropGeo g;
+    g.s = DropScale();
+    g.shelfW = 460 * g.s;
+    g.shelfH = (DropPill() ? 78 : 90) * g.s;
+    g.top = DropPill() ? 10 * g.s : 0;
+    g.margin = 30 * g.s;   // room for the shadow and the bounce
+    g.winW = (int)std::ceil(g.shelfW + 2 * g.margin);
+    g.winH = (int)std::ceil(g.top + g.shelfH + g.margin);
+    if (g_dropAnchored) {
+        // Under the mouse (above it near the bottom of the screen), kept inside that screen
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromPoint(g_dropAnchor, MONITOR_DEFAULTTONEAREST), &mi);
+        RECT w = mi.rcWork;
+        g.winX = std::clamp((int)g_dropAnchor.x - g.winW / 2, (int)w.left, std::max((int)w.left, (int)w.right - g.winW));
+        g.winY = g_dropAnchor.y + (int)(22 * g.s);
+        if (g.winY + g.winH > w.bottom) g.winY = g_dropAnchor.y - g.winH - (int)(10 * g.s);
+        g.winY = std::max(g.winY, (int)w.top);
+        return g;
+    }
+    RECT m = DropMonitorRect();
+    g.winX = (m.left + m.right) / 2 - g.winW / 2;
+    g.winY = m.top;
+    return g;
+}
+void PlaceDropStrip() {
+    if (!g_dropStrip) return;
+    RECT m = DropMonitorRect();
+    float s = DropScale();
+    int w = (int)(440 * s), cx = (m.left + m.right) / 2;
+    SetWindowPos(g_dropStrip, HWND_TOPMOST, cx - w / 2, m.top, w, std::max(3, (int)(3 * s)), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+// Which part of the open shelf a point of the screen is over
+int DropZoneAt(POINT pt) {
+    DropGeo g = DropGeometry();
+    float x = pt.x - g.winX - g.margin, y = pt.y - g.winY;
+    if (x < 0 || x > g.shelfW || y < 0 || y > g.top + g.shelfH + 6 * g.s) return 0;
+    return x < g.shelfW * 0.6f ? 1 : 2;
+}
+
+// Drawn into one surface kept while the shelf exists (nothing is made again each frame)
+struct DropSurface {
+    HDC dc = nullptr;
+    HBITMAP bmp = nullptr;
+    HGDIOBJ old = nullptr;
+    int w = 0, h = 0;
+    ComPtr<ID2D1DCRenderTarget> rt;
+    ComPtr<ID2D1SolidColorBrush> brush;
+};
+[[clang::no_destroy]] DropSurface g_dsSurf;
+void FreeSurfaceFor(DropSurface& f) {
+    f.brush.Reset(); f.rt.Reset();
+    if (f.dc) { SelectObject(f.dc, f.old); DeleteDC(f.dc); }
+    if (f.bmp) DeleteObject(f.bmp);
+    f.dc = nullptr; f.bmp = nullptr; f.old = nullptr; f.w = f.h = 0;
+}
+bool EnsureSurfaceFor(DropSurface& f, int w, int h) {
+    if (f.rt && f.w == w && f.h == h) return true;
+    FreeSurfaceFor(f);
+    if (!g_d2d) return false;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    f.dc = CreateCompatibleDC(nullptr);
+    f.bmp = f.dc ? CreateDIBSection(f.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (!f.bmp) { FreeSurfaceFor(f); return false; }
+    f.old = SelectObject(f.dc, f.bmp);
+    f.w = w; f.h = h;
+    D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                                       D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    RECT all{0, 0, w, h};
+    if (FAILED(g_d2d->CreateDCRenderTarget(&props, &f.rt)) || FAILED(f.rt->BindDC(f.dc, &all)) || FAILED(f.rt->CreateSolidColorBrush(D2D1::ColorF(0, 0), &f.brush))) {
+        FreeSurfaceFor(f);
+        return false;
+    }
+    return true;
+}
+void FreeDropSurface() {
+    g_dsSurf.brush.Reset(); g_dsSurf.rt.Reset();
+    if (g_dsSurf.dc) { SelectObject(g_dsSurf.dc, g_dsSurf.old); DeleteDC(g_dsSurf.dc); }
+    if (g_dsSurf.bmp) DeleteObject(g_dsSurf.bmp);
+    g_dsSurf.dc = nullptr; g_dsSurf.bmp = nullptr; g_dsSurf.old = nullptr; g_dsSurf.w = g_dsSurf.h = 0;
+}
+bool EnsureDropSurface(int w, int h) {
+    if (g_dsSurf.rt && g_dsSurf.w == w && g_dsSurf.h == h) return true;
+    FreeDropSurface();
+    if (!g_d2d) return false;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    g_dsSurf.dc = CreateCompatibleDC(nullptr);
+    g_dsSurf.bmp = g_dsSurf.dc ? CreateDIBSection(g_dsSurf.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (!g_dsSurf.bmp) { FreeDropSurface(); return false; }
+    g_dsSurf.old = SelectObject(g_dsSurf.dc, g_dsSurf.bmp);
+    g_dsSurf.w = w; g_dsSurf.h = h;
+    D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                                       D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    RECT all{0, 0, w, h};
+    if (FAILED(g_d2d->CreateDCRenderTarget(&props, &g_dsSurf.rt)) || FAILED(g_dsSurf.rt->BindDC(g_dsSurf.dc, &all)) ||
+        FAILED(g_dsSurf.rt->CreateSolidColorBrush(D2D1::ColorF(0, 0), &g_dsSurf.brush))) {
+        FreeDropSurface();
+        return false;
+    }
+    return true;
+}
+void EnsureDropFormats(float s) {
+    if (g_dropTitleFmt && g_dropFmtScale == s) return;
+    g_dropFmtScale = s;
+    g_dropTitleFmt.Reset(); g_dropSubFmt.Reset(); g_dropGlyphFmt.Reset(); g_dropBigFmt.Reset();
+    if (!g_dwrite) return;
+    auto make = [&](PCWSTR font, DWRITE_FONT_WEIGHT weight, float size, ComPtr<IDWriteTextFormat>& out, bool center) {
+        g_dwrite->CreateTextFormat(font, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size * s, L"", &out);
+        if (!out) return;
+        out->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        out->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        if (center) out->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+        ComPtr<IDWriteInlineObject> dots;
+        g_dwrite->CreateEllipsisTrimmingSign(out.Get(), &dots);
+        out->SetTrimming(&trim, dots.Get());
+    };
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_SEMI_BOLD, 14, g_dropTitleFmt, false);
+    make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_NORMAL, 11.5f, g_dropSubFmt, false);
+    make(L"Segoe Fluent Icons", DWRITE_FONT_WEIGHT_NORMAL, 18, g_dropGlyphFmt, true);
+    make(L"Segoe UI Variable Display", DWRITE_FONT_WEIGHT_SEMI_BOLD, 16, g_dropBigFmt, true);
+}
+
+// The live blur under the shelf: a glass window of its own, made from the launcher's compositor (Windows' blur of
+// what is behind, cut to the shelf's shape), as the launcher has under its bar
+HWND g_dropGlassWnd;
+struct DropGlassParts {
+    ComPtr<IInspectable> target;
+    ComPtr<comp::IVisual> visual;
+    ComPtr<comp::IRoundedRectangleGeometry> shape;
+};
+[[clang::no_destroy]] DropGlassParts g_dropGlass;
+bool BuildDropGlass() {
+    if (g_dropGlass.visual) return true;
+    if (!g_glassOk || !g_glass.compositor || !g_glass.backdrop) return false;
+    if (!g_dropGlassWnd) {
+        g_dropGlassWnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                         kGlassClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, (HINSTANCE)&__ImageBase, nullptr);
+        if (!g_dropGlassWnd) return false;
+        SetLayeredWindowAttributes(g_dropGlassWnd, 0, 255, LWA_ALPHA);
+        BOOL hostBackdrop = TRUE;
+        if (FAILED(DwmSetWindowAttribute(g_dropGlassWnd, 17, &hostBackdrop, sizeof(hostBackdrop)))) return false;
+    }
+    ComPtr<comp::ICompositor5> compositor5;
+    ComPtr<comp::ICompositor6> compositor6;
+    ComPtr<comp::ICompositorDesktopInterop> interop;
+    ComPtr<comp::IContainerVisual> root;
+    ComPtr<comp::IVisual> rootVisual;
+    ComPtr<comp::ICompositionTarget> target;
+    ComPtr<comp::IVisualCollection> children;
+    ComPtr<comp::ISpriteVisual> sprite;
+    ComPtr<IUnknown> geometry, clip;
+    ComPtr<IInspectable> geometricClip;
+    DropGlassParts parts;
+    if (FAILED(g_glass.compositor->QueryInterface(comp::IID_ICompositor5, (void**)compositor5.GetAddressOf())) ||
+        FAILED(g_glass.compositor->QueryInterface(comp::IID_ICompositor6, (void**)compositor6.GetAddressOf())) ||
+        FAILED(g_glass.compositor->QueryInterface(comp::IID_ICompositorDesktopInterop, (void**)interop.GetAddressOf())) ||
+        FAILED(interop->CreateDesktopWindowTarget(g_dropGlassWnd, TRUE, &parts.target)) ||
+        FAILED(g_glass.compositor->CreateContainerVisual(&root)) ||
+        FAILED(root->QueryInterface(comp::IID_IVisual, (void**)rootVisual.GetAddressOf())) ||
+        FAILED(parts.target->QueryInterface(comp::IID_ICompositionTarget, (void**)target.GetAddressOf())) ||
+        FAILED(target->put_Root(rootVisual.Get())) || FAILED(root->get_Children(&children)) ||
+        FAILED(g_glass.compositor->CreateSpriteVisual(&sprite)) || FAILED(sprite->put_Brush(g_glass.backdrop.Get())) ||
+        FAILED(sprite->QueryInterface(comp::IID_IVisual, (void**)parts.visual.GetAddressOf())) ||
+        FAILED(compositor5->CreateRoundedRectangleGeometry(&parts.shape)) ||
+        FAILED(parts.shape->QueryInterface(comp::IID_ICompositionGeometry, (void**)geometry.GetAddressOf())) ||
+        FAILED(compositor6->CreateGeometricClipWithGeometry(geometry.Get(), &geometricClip)) ||
+        FAILED(geometricClip->QueryInterface(comp::IID_ICompositionClip, (void**)clip.GetAddressOf())) ||
+        FAILED(parts.visual->put_Clip(clip.Get())) || FAILED(children->InsertAtTop(parts.visual.Get()))) {
+        Wh_Log(L"Drop: no live blur for the shelf");
+        return false;
+    }
+    g_dropGlass = std::move(parts);
+    return true;
+}
+void FreeDropGlass() {
+    g_dropGlass.visual.Reset(); g_dropGlass.shape.Reset(); g_dropGlass.target.Reset();
+    if (g_dropGlassWnd) { DestroyWindow(g_dropGlassWnd); g_dropGlassWnd = nullptr; }
+}
+// The blur follows the shelf's shape every frame (or goes away when the theme has no blur)
+void UpdateDropGlass(const D2D1_RECT_F& r, float radius, float alpha, int winX, int winY, int winW, int winH, HWND above = nullptr) {
+    bool want = alpha > 0.01f && !g_settings.light && g_transparencyOn && g_settings.blurAmount > 0;
+    if (!want || !BuildDropGlass()) { if (g_dropGlassWnd && IsWindowVisible(g_dropGlassWnd)) ShowWindow(g_dropGlassWnd, SW_HIDE); return; }
+    float w = std::max(0.0f, r.right - r.left), h = std::max(0.0f, r.bottom - r.top);
+    g_dropGlass.shape->put_Offset({r.left, r.top});
+    g_dropGlass.shape->put_Size({w, h});
+    float rr = std::min(radius, std::min(w, h) / 2);
+    g_dropGlass.shape->put_CornerRadius({rr, rr});
+    g_dropGlass.visual->put_Size({(float)winW, (float)winH});
+    g_dropGlass.visual->put_Opacity(std::clamp(alpha * (0.35f + 0.65f * g_settings.blurAmount / 100.0f), 0.0f, 1.0f));
+    SetWindowPos(g_dropGlassWnd, above ? above : g_dropShelf, winX, winY, winW, winH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+// The shelf's body drawn by the launcher's own theme code (the same glass, tint, shadow, backlight and chrome edge as
+// the Siri bar): its drawing objects point at the shelf for a moment
+void DrawDropThemedBody(ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* brush, const D2D1_RECT_F& r, float radius, float scale, bool shadow) {
+    ComPtr<ID2D1DCRenderTarget> keepTarget = g_target;
+    ComPtr<ID2D1SolidColorBrush> keepBrush = g_brush;
+    UINT keepGeneration = g_targetGeneration;
+    float keepScale = g_layout.scale;
+    g_target = rt; g_brush = brush;
+    g_targetGeneration = 0x80000000u | (UINT)(uintptr_t)rt % 0x7FFFFFFF;   // (cached gradients belong to one target)
+    g_layout.scale = scale;
+    g_drawingDropShelf = true;
+    DrawThemedShape(r, radius, nullptr, shadow);
+    g_drawingDropShelf = false;
+    g_target = keepTarget; g_brush = keepBrush;
+    g_targetGeneration = keepGeneration;
+    g_layout.scale = keepScale;
+}
+
+float DropEaseOutBack(float x) { const float c1 = 1.55f, c3 = c1 + 1; float u = x - 1; return 1 + c3 * u * u * u + c1 * u * u; }
+float DropSmooth(float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3 - 2 * x); }
+
+void DrawDropShelf() {
+    if (!g_dropShelf) return;
+    // A theme of its own: the theme (and the text color it goes with) are switched for this drawing only
+    struct ThemeScope {
+        Theme theme = g_settings.theme;
+        bool dark = g_settings.darkText;
+        ThemeScope() {
+            if (g_settings.dropTheme < 0 || (Theme)g_settings.dropTheme == theme) return;
+            Theme t = (Theme)g_settings.dropTheme;
+            g_settings.theme = t;
+            g_settings.darkText = t == Theme::Light ? true : t == Theme::Tinted || t == Theme::Smoke ? Luma(g_settings.tintColor) > 0.6f : false;
+        }
+        ~ThemeScope() { g_settings.theme = theme; g_settings.darkText = dark; }
+    } themeScope;
+    DropGeo g = DropGeometry();
+    float s = g.s;
+    if (!EnsureDropSurface(g.winW, g.winH)) return;
+    EnsureDropFormats(s);
+    ID2D1DCRenderTarget* rt = g_dsSurf.rt.Get();
+    ID2D1SolidColorBrush* br = g_dsSurf.brush.Get();
+    auto color = [&](float r, float gg, float b, float a) { br->SetColor(D2D1::ColorF(r, gg, b, std::clamp(a, 0.0f, 1.0f))); return br; };
+    // Opening: grows out of a small pill with a little bounce; closing: shrinks back smoothly
+    float k = g_ds.open ? DropEaseOutBack(std::clamp(g_ds.t, 0.0f, 1.0f)) : DropSmooth(g_ds.t);
+    float hover = std::max(g_ds.keep, g_ds.del) * (1 - g_ds.done);
+    float minW = 120 * s, minH = DropPill() ? 26 * s : 8 * s;
+    float w = minW + (g.shelfW - minW) * k + 10 * s * hover, h = minH + (g.shelfH - minH) * k + 4 * s * hover;
+    float cx = g.winW / 2.0f, left = cx - w / 2, right = cx + w / 2;
+    float top = g.top, bottom = top + h;
+    float radius = DropPill() ? h / 2 : std::min(30 * s, h / 2);
+    D2D1_ROUNDED_RECT shape = DropPill() ? D2D1::RoundedRect(D2D1::RectF(left, top, right, bottom), radius, radius)
+                                         : D2D1::RoundedRect(D2D1::RectF(left, top - radius, right, bottom), radius, radius);
+    float a = std::clamp(k * 2.0f, 0.0f, 1.0f);              // the shape
+    float c = std::clamp((k - 0.55f) / 0.45f, 0.0f, 1.0f);   // what is inside it
+    // The Siri theme's own colors (the shelf has no blur behind it: its glass is made more opaque), and the
+    // chosen colors of the two parts
+    const bool darkInk = g_settings.darkText;
+    auto ink = [&](float al) { return darkInk ? color(0.07f, 0.07f, 0.09f, al) : color(1, 1, 1, al); };
+    const float acc[3] = {g_settings.dropKeepColor.r, g_settings.dropKeepColor.g, g_settings.dropKeepColor.b};
+    const float red[3] = {g_settings.dropDeleteColor.r, g_settings.dropDeleteColor.g, g_settings.dropDeleteColor.b};
+
+    rt->BeginDraw();
+    rt->Clear(D2D1::ColorF(0, 0));
+    if (g_ds.open) {
+        // An almost invisible layer over the whole shelf (and the gap above the pill): drags that reach the top
+        // of the screen are over the shelf at once (fully clear pixels would let them through to what is under it)
+        rt->FillRectangle(D2D1::RectF(cx - g.shelfW / 2, 0, cx + g.shelfW / 2, g.top + g.shelfH), color(0, 0, 0, 1.5f / 255));
+    }
+    if (a > 0.001f) {
+        // A soft shadow, then the dark glass and its edge
+        // The body as the Siri bar draws it in the chosen theme (faded in with the opening)
+        UpdateDropGlass(shape.rect, radius, a, g.winX, g.winY, g.winW, g.winH);
+        ComPtr<ID2D1Layer> fade;
+        bool faded = a < 0.999f && SUCCEEDED(rt->CreateLayer(&fade));
+        if (faded) rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), a), fade.Get());
+        DrawDropThemedBody(rt, br, shape.rect, radius, s);
+        if (faded) rt->PopLayer();
+
+        float pad = 8 * s, split = left + (right - left) * 0.6f;
+        float zt = top + pad, zb = bottom - pad, zr = DropPill() ? (zb - zt) / 2 : 20 * s;
+        D2D1_RECT_F keepR = D2D1::RectF(left + pad, zt, split - pad / 2, zb), delR = D2D1::RectF(split + pad / 2, zt, right - pad, zb);
+        float zones = c * (1 - g_ds.done);
+        auto part = [&](const D2D1_RECT_F& r, float hot, const float* tint, PCWSTR glyph, const std::wstring& title, const std::wstring& sub, float dim) {
+            float al = zones * dim;
+            if (al <= 0.001f) return;
+            rt->FillRoundedRectangle(D2D1::RoundedRect(r, zr, zr), color(tint[0], tint[1], tint[2], al * (0.07f + 0.30f * hot)));
+            if (hot > 0.01f) rt->DrawRoundedRectangle(D2D1::RoundedRect(r, zr, zr), color(tint[0], tint[1], tint[2], al * 0.85f * hot), 1.3f * s);
+            float d = 38 * s * (1 + 0.08f * hot), cy = (r.top + r.bottom) / 2, gx = r.left + 10 * s + 19 * s;
+            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(gx, cy), d / 2, d / 2), color(tint[0], tint[1], tint[2], al * (0.30f + 0.55f * hot)));
+            if (g_dropGlyphFmt) rt->DrawText(glyph, 1, g_dropGlyphFmt.Get(), D2D1::RectF(gx - d / 2, cy - d / 2, gx + d / 2, cy + d / 2), color(1, 1, 1, al));
+            float tx = gx + 19 * s + 10 * s;
+            if (g_dropTitleFmt) rt->DrawText(title.c_str(), (UINT32)title.size(), g_dropTitleFmt.Get(), D2D1::RectF(tx, cy - 19 * s, r.right - 12 * s, cy + 1 * s), ink(al * 0.97f));
+            if (g_dropSubFmt) rt->DrawText(sub.c_str(), (UINT32)sub.size(), g_dropSubFmt.Get(), D2D1::RectF(tx, cy + 1 * s, r.right - 12 * s, cy + 19 * s), ink(al * 0.62f));
+        };
+        std::wstring keepSub = g_dropItems.empty() ? std::wstring(CfgT(L"Files, texts and pictures", L"Arquivos, textos e imagens"))
+                                                   : CfgFormat(CfgT(L"%d item(s) in the Drop", L"%d item(ns) no Drop"), (int)g_dropItems.size());
+        std::wstring delSub = !g_ds.canDelete ? CfgT(L"Only files", L"Só arquivos")
+                            : !g_ownDragKey.empty() ? CfgT(L"Takes it off the list", L"Tira da lista")
+                                                    : CfgT(L"To the Recycle Bin", L"Para a Lixeira");
+        part(keepR, g_ds.keep, acc, L"", CfgT(L"Keep", L"Guardar"), keepSub, 1.0f);
+        part(delR, g_ds.del, red, L"", CfgT(L"Delete", L"Apagar"), delSub, g_ds.canDelete ? 1.0f : 0.4f);
+
+        // After a drop: a check (or the bin) that pops in, and what happened
+        if (g_ds.done > 0.001f && g_ds.result) {
+            float dn = g_ds.done * c, pop = 1 + 0.18f * std::sin(std::min(1.0f, g_ds.done) * 3.14159f);
+            const float* tint = g_ds.result == 1 ? acc : red;
+            float d = 36 * s * pop, cy = (top + bottom) / 2;
+            std::wstring msg = g_ds.result == 1 ? CfgFormat(CfgT(L"Kept in the Drop (%d)", L"Guardado no Drop (%d)"), g_ds.count)
+                             : g_ds.result == 2 ? std::wstring(CfgT(L"Sent to the Recycle Bin", L"Enviado para a Lixeira"))
+                                                : std::wstring(CfgT(L"Taken off the list", L"Tirado da lista"));
+            float textW = 0;
+            ComPtr<IDWriteTextLayout> layout;
+            if (g_dropBigFmt && SUCCEEDED(g_dwrite->CreateTextLayout(msg.c_str(), (UINT32)msg.size(), g_dropBigFmt.Get(), w, h, &layout))) {
+                layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);   // (measured and drawn from its left edge, beside the circle)
+                DWRITE_TEXT_METRICS tm{};
+                layout->GetMetrics(&tm);
+                textW = tm.width;
+            }
+            float total = d + 12 * s + textW, x0 = cx - total / 2;
+            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x0 + d / 2, cy), d / 2, d / 2), color(tint[0], tint[1], tint[2], dn * 0.95f));
+            if (g_dropGlyphFmt) rt->DrawText(g_ds.result == 1 ? L"" : L"", 1, g_dropGlyphFmt.Get(), D2D1::RectF(x0, cy - d / 2, x0 + d, cy + d / 2), color(1, 1, 1, dn));
+            if (layout) rt->DrawTextLayout(D2D1::Point2F(x0 + d + 12 * s, cy - h / 2), layout.Get(), ink(dn * 0.97f));
+        }
+    }
+    rt->EndDraw();
+    POINT src{0, 0}, dst{g.winX, g.winY};
+    SIZE size{g.winW, g.winH};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_dropShelf, nullptr, &dst, &size, g_dsSurf.dc, &src, 0, &blend, ULW_ALPHA);
+}
+
+void StartDropAnim() {
+    if (!g_dropShelf) return;
+    QueryPerformanceCounter(&g_ds.last);
+    SetTimer(g_dropShelf, kTimerDropAnim, 10, nullptr);
+}
+// One frame: everything moves toward where it should be; the timer stops when it all got there
+void DropAnimStep() {
+    LARGE_INTEGER now, freq;
+    QueryPerformanceCounter(&now); QueryPerformanceFrequency(&freq);
+    float dt = std::clamp((float)(now.QuadPart - g_ds.last.QuadPart) / (float)freq.QuadPart, 0.0f, 0.05f);
+    g_ds.last = now;
+    float speed = std::max(0.2f, g_settings.animSpeed);
+    g_ds.t = std::clamp(g_ds.t + (g_ds.open ? dt / 0.46f : -dt / 0.26f) * speed, 0.0f, 1.0f);
+    auto follow = [&](float& v, float target, float rate) {
+        v += (target - v) * (1 - std::exp(-dt * rate * speed));
+        if (std::abs(v - target) < 0.004f) v = target;
+    };
+    follow(g_ds.keep, g_ds.zone == 1 ? 1.0f : 0.0f, 16);
+    follow(g_ds.del, g_ds.zone == 2 ? 1.0f : 0.0f, 16);
+    follow(g_ds.done, g_ds.result ? 1.0f : 0.0f, 9);
+    DrawDropShelf();
+    bool settled = (g_ds.open ? g_ds.t >= 1 : g_ds.t <= 0) && g_ds.keep == (g_ds.zone == 1 ? 1.0f : 0.0f) &&
+                   g_ds.del == (g_ds.zone == 2 ? 1.0f : 0.0f) && g_ds.done == (g_ds.result ? 1.0f : 0.0f);
+    if (!g_ds.open && g_ds.t <= 0) {
+        KillTimer(g_dropShelf, kTimerDropAnim);
+        ShowWindow(g_dropShelf, SW_HIDE);
+        if (g_dropGlassWnd) ShowWindow(g_dropGlassWnd, SW_HIDE);
+        g_dropAnchored = false;
+        g_ds.result = 0; g_ds.done = 0; g_ds.zone = 0; g_ds.keep = g_ds.del = 0;
+        FreeDropSurface();   // (only kept while it shows)
+    } else if (settled && !(ChromeBorderOn() && !ChromeBorderStill())) KillTimer(g_dropShelf, kTimerDropAnim);   // (a moving chrome edge keeps going)
+}
+void ShowDropShelf() {
+    if (!g_dropShelf) return;
+    KillTimer(g_dropShelf, kTimerDropHide);
+    if (!g_ds.open && g_ds.t <= 0) { g_ds.result = 0; g_ds.done = 0; }
+    if (!g_ds.open) {
+        g_ds.open = true;
+        DrawDropShelf();
+        SetWindowPos(g_dropShelf, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    StartDropAnim();
+}
+void HideDropShelf() {
+    if (!g_dropShelf) return;
+    KillTimer(g_dropShelf, kTimerDropHide);
+    if (g_ds.open) { g_ds.open = false; g_ds.zone = 0; StartDropAnim(); }
+}
+
+std::vector<std::wstring> DropFilesOf(IDataObject* obj) {
+    std::vector<std::wstring> paths;
+    FORMATETC fe{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM sm{};
+    if (SUCCEEDED(obj->GetData(&fe, &sm))) {
+        if (HDROP drop = (HDROP)GlobalLock(sm.hGlobal)) {
+            UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+            for (UINT i = 0; i < n; i++) {
+                UINT len = DragQueryFileW(drop, i, nullptr, 0);
+                std::wstring p(len, L'\0');
+                if (len) { DragQueryFileW(drop, i, p.data(), len + 1); paths.push_back(p); }
+            }
+            GlobalUnlock(sm.hGlobal);
+        }
+        ReleaseStgMedium(&sm);
+    }
+    return paths;
+}
+
+struct DropTargetImpl final : IDropTarget {
+    std::atomic<ULONG> refs{1};
+    HWND wnd;
+    ComPtr<IDropTargetHelper> helper;   // shows the dragged picture over the shelf, as Explorer does
+    bool accept = false;
+    explicit DropTargetImpl(HWND w) : wnd(w) { CoCreateInstance(CLSID_DragDropHelper, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&helper)); }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IDropTarget)) { *out = static_cast<IDropTarget*>(this); AddRef(); return S_OK; }
+        *out = nullptr; return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override { ULONG n = --refs; if (!n) delete this; return n; }
+    // Never "move" for keeping: what is kept stays where it came from. "Delete" shows the move cursor
+    DWORD Effect(DWORD allowed) const {
+        if (g_ds.zone == 2) return g_ds.canDelete ? (allowed & DROPEFFECT_MOVE ? DROPEFFECT_MOVE : allowed & DROPEFFECT_COPY ? DROPEFFECT_COPY : DROPEFFECT_NONE)
+                                                  : DROPEFFECT_NONE;
+        return allowed & DROPEFFECT_COPY ? DROPEFFECT_COPY : allowed & DROPEFFECT_LINK ? DROPEFFECT_LINK : DROPEFFECT_NONE;
+    }
+    void Track(POINTL pt) {
+        int zone = wnd == g_dropShelf ? DropZoneAt(POINT{pt.x, pt.y}) : 0;
+        if (zone != g_ds.zone) { g_ds.zone = zone; StartDropAnim(); }
+    }
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* obj, DWORD, POINTL pt, DWORD* effect) override {
+        accept = obj && CanTakeDrop(obj);
+        if (!accept) { *effect = DROPEFFECT_NONE; return S_OK; }
+        g_ds.canDelete = !g_ownDragKey.empty() || !DropFilesOf(obj).empty();
+        if (g_ds.result) { g_ds.result = 0; g_ds.done = 0; }   // a new drag: the last "kept" message goes (the shelf is ready again)
+        if (wnd == g_dropStrip && !g_ds.open && g_ds.t <= 0) g_dropAnchored = false;   // (the top edge: the shelf at the top)
+        ShowDropShelf();
+        Track(pt);
+        *effect = Effect(*effect);
+        POINT p{pt.x, pt.y};
+        if (helper && wnd == g_dropShelf) helper->DragEnter(wnd, obj, &p, *effect);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL pt, DWORD* effect) override {
+        if (!accept) { *effect = DROPEFFECT_NONE; return S_OK; }
+        Track(pt);
+        *effect = Effect(*effect);
+        POINT p{pt.x, pt.y};
+        if (helper && wnd == g_dropShelf) helper->DragOver(&p, *effect);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override {
+        if (helper && wnd == g_dropShelf) helper->DragLeave();
+        if (wnd == g_dropShelf && g_ds.zone) { g_ds.zone = 0; StartDropAnim(); }
+        if (accept && g_dropShelf && !g_ds.result) SetTimer(g_dropShelf, kTimerDropHide, 650, nullptr);   // unless it comes back
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* obj, DWORD, POINTL pt, DWORD* effect) override {
+        Track(pt);
+        int zone = wnd == g_dropStrip ? 1 : g_ds.zone;
+        DWORD shown = Effect(*effect);
+        POINT p{pt.x, pt.y};
+        if (helper && wnd == g_dropShelf) helper->Drop(obj, &p, shown);
+        g_ds.zone = 0;
+        int result = 0, n = 0;
+        if (accept && obj && zone == 2 && g_ds.canDelete) {
+            if (!g_ownDragKey.empty()) {   // a row of the launcher: it leaves its list (the file itself stays)
+                RemoveClipItem(g_ownDragKey);
+                g_dropTookOwn = true;
+                result = 3; n = 1;
+            } else if (auto paths = DropFilesOf(obj); !paths.empty()) {
+                n = (int)paths.size();
+                result = DropStartRecycle(paths) ? 2 : 0;   // (never waited for here)
+            }
+            *effect = DROPEFFECT_NONE;   // the source does nothing more: the files are deleted here
+        } else if (accept && obj && zone == 1) {
+            n = TakeDropData(obj);
+            result = n ? 1 : 0;
+            if (n && !g_ownDragKey.empty()) g_dropTookOwn = true;
+            *effect = n ? Effect(*effect) : DROPEFFECT_NONE;
+        } else *effect = DROPEFFECT_NONE;
+        if (result && g_dropShelf) {
+            g_ds.result = result; g_ds.count = result == 1 ? (int)g_dropItems.size() : n;
+            StartDropAnim();
+            SetTimer(g_dropShelf, kTimerDropHide, 1250, nullptr);
+        } else HideDropShelf();
+        return S_OK;
+    }
+};
+
+// Shake: while a button is held, the mouse going back and forth sideways quickly (three turns in under 0.8 s,
+// each swing at least ~28 px) opens the shelf under it. When the button is let go with nothing dropped, it goes away
+void DropShakeStep(bool held) {
+    static bool active, fired;
+    static int dir, extreme;
+    static POINT start;
+    static std::vector<DWORD> turns;
+    if (!held) {
+        if (active && g_dropShelf && g_ds.open && !g_ds.result) SetTimer(g_dropShelf, kTimerDropHide, 450, nullptr);   // (a drop arriving cancels it)
+        active = fired = false;
+        turns.clear();
+        return;
+    }
+    POINT p;
+    GetCursorPos(&p);
+    DWORD now = GetTickCount();
+    if (!active) { active = true; fired = false; dir = 0; start = p; extreme = p.x; turns.clear(); return; }
+    if (fired || !DropShakeOn()) return;
+    int threshold = (int)(28 * DropScale());
+    if (dir == 0) {
+        if (std::abs(p.x - start.x) > threshold) { dir = p.x > start.x ? 1 : -1; extreme = p.x; }
+        return;
+    }
+    if ((dir > 0 && p.x > extreme) || (dir < 0 && p.x < extreme)) { extreme = p.x; return; }
+    if (std::abs(p.x - extreme) < threshold) return;
+    dir = -dir; extreme = p.x;   // it turned
+    turns.push_back(now);
+    turns.erase(std::remove_if(turns.begin(), turns.end(), [&](DWORD t) { return now - t > 800; }), turns.end());
+    if (turns.size() >= 3) {
+        fired = true;
+        // A new shake always gets a fresh shelf under the mouse: whatever the last one was showing ("kept", a drop
+        // still being confirmed) ends at once
+        if (g_dropShelf) { KillTimer(g_dropShelf, kTimerDropHide); }
+        g_ds.open = false; g_ds.t = 0; g_ds.result = 0; g_ds.done = 0; g_ds.zone = 0; g_ds.keep = g_ds.del = 0;
+        g_dropAnchored = true; g_dropAnchor = p;
+        ShowDropShelf();
+    }
+}
+
+LRESULT CALLBACK DropWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_TIMER:
+            if (hwnd == g_dropStrip && wParam == kTimerDropPoll) {
+                // The strip takes drags only while a mouse button is held (a drag can only be going on then);
+                // the rest of the time clicks at the top of the screen go to the window under it
+                bool held = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
+                static bool fast = true;   // (30 ms only while a button is held, when a drag can be going on; else 250 ms)
+                if (held != fast) { fast = held; SetTimer(hwnd, kTimerDropPoll, held ? 30 : 250, nullptr); }
+                bool takes = held && DropTopOn();
+                if (takes != g_dropStripTakes) {
+                    g_dropStripTakes = takes;
+                    LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, takes ? ex & ~WS_EX_TRANSPARENT : ex | WS_EX_TRANSPARENT);
+                    if (takes) PlaceDropStrip();   // (stays above windows that came to the top since)
+                }
+                DropShakeStep(held);
+                return 0;
+            }
+            if (hwnd == g_dropShelf && wParam == kTimerDropHide) {
+                KillTimer(hwnd, kTimerDropHide);
+                HideDropShelf();
+                return 0;
+            }
+            if (hwnd == g_dropShelf && wParam == kTimerDropAnim) { DropAnimStep(); return 0; }
+            break;
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_LBUTTONUP:
+            if (hwnd == g_dropShelf) HideDropShelf();   // a click on the shelf puts it away
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void CreateDropWindows(HINSTANCE instance) {
+    if (g_dropStrip || !g_settings.clipEnabled || !g_settings.dropEnabled) return;
+    if (!g_dropClassOk) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = DropWndProc;
+        wc.hInstance = instance;
+        wc.lpszClassName = kDropClass;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        if (!RegisterClassExW(&wc)) { Wh_Log(L"Drop window class failed (%u)", GetLastError()); return; }
+        g_dropClassOk = true;
+    }
+    constexpr DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    g_dropStrip = CreateWindowExW(ex | WS_EX_TRANSPARENT, kDropClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
+    g_dropShelf = CreateWindowExW(ex, kDropClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
+    if (!g_dropStrip || !g_dropShelf) { Wh_Log(L"Drop windows failed (%u)", GetLastError()); return; }
+    SetLayeredWindowAttributes(g_dropStrip, 0, 1, LWA_ALPHA);   // invisible, but there for drags
+    g_dropStripTakes = false;
+    for (HWND w : {g_dropStrip, g_dropShelf}) {
+        auto* target = new DropTargetImpl(w);
+        HRESULT hr = RegisterDragDrop(w, target);
+        target->Release();   // (the window keeps its own reference)
+        if (FAILED(hr)) Wh_Log(L"Drop: RegisterDragDrop failed (%08X)", (unsigned)hr);
+    }
+    PlaceDropStrip();
+    SetTimer(g_dropStrip, kTimerDropPoll, 30, nullptr);
+}
+void DestroyDropWindows() {
+    for (HWND* w : {&g_dropStrip, &g_dropShelf})
+        if (*w) { RevokeDragDrop(*w); DestroyWindow(*w); *w = nullptr; }
+    g_ds = DropShelfState();
+    FreeDropSurface();
+    FreeDropGlass();
+    g_dropTitleFmt.Reset(); g_dropSubFmt.Reset(); g_dropGlyphFmt.Reset(); g_dropBigFmt.Reset();
+}
+// After the settings change: the strip comes or goes with the option (and the shelf takes the chosen look)
+void UpdateDropWindows() {
+    if (g_settings.clipEnabled && g_settings.dropEnabled) CreateDropWindows((HINSTANCE)&__ImageBase);
+    else DestroyDropWindows();
+}
+// ---------- The timer's pill: a small always-on-top pill with the time left of the running timer ----------
+// (Search → Timer pill). Dragged where one wants it (kept); right click: cancel. When a timer ends: "Timer encerrado"
+namespace timerpill {
+constexpr WCHAR kClass[] = L"SiriPlusLaunchpadTimerPill";
+constexpr UINT_PTR kTick = 1;
+HWND g_wnd;
+bool g_classOk;
+Surface g_surf;
+[[clang::no_destroy]] ComPtr<ID2D1DCRenderTarget> g_rt;
+[[clang::no_destroy]] ComPtr<ID2D1SolidColorBrush> g_br;
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_big, g_small;
+float g_fmtScale;
+double g_doneUntil;                    // a timer just ended: the pill says so a moment
+[[clang::no_destroy]] std::wstring g_doneText;
+int g_cx = INT_MIN, g_top = INT_MIN;   // where it was dragged (its center and top, on screen)
+bool g_shown;
+bool g_dragging;   // being dragged: its place is the mouse's, not the one kept
+
+// The timer shown: the one ending first; how many others run
+const reminders::Item* Current(int* others) {
+    const reminders::Item* best = nullptr;
+    int n = 0;
+    for (const auto& i : reminders::g_items)
+        if (i.kind == 0) { n++; if (!best || i.due < best->due) best = &i; }
+    if (others) *others = std::max(0, n - 1);
+    return best;
+}
+std::wstring Clock(long long left) {
+    left = std::max(0LL, left);
+    wchar_t t[32];
+    if (left >= 3600) swprintf(t, 32, L"%lld:%02lld:%02lld", left / 3600, (left % 3600) / 60, left % 60);
+    else swprintf(t, 32, L"%lld:%02lld", left / 60, left % 60);
+    return t;
+}
+void Hide() {
+    if (g_wnd) { KillTimer(g_wnd, kTick); if (g_shown) ShowWindow(g_wnd, SW_HIDE); }
+    g_shown = false;
+}
+float TextWidth(const std::wstring& text, IDWriteTextFormat* fmt) {
+    ComPtr<IDWriteTextLayout> layout;
+    DWRITE_TEXT_METRICS tm{};
+    if (text.empty() || !fmt || FAILED(g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), fmt, 4000, 200, &layout))) return 0;
+    layout->GetMetrics(&tm);
+    return tm.widthIncludingTrailingWhitespace;
+}
+// Drawn again (once a second while a timer runs)
+void Update() {
+    if (!g_wnd) return;
+    int others = 0;
+    const reminders::Item* cur = Current(&others);
+    bool done = Now() < g_doneUntil;
+    if (!(g_settings.timerShow & 2) || (!cur && !done)) { Hide(); return; }
+    UINT dpi = GetDpiForWindow(g_wnd);
+    float s = (dpi ? dpi : 96) / 96.0f;
+    if (!g_big || g_fmtScale != s) {
+        g_big.Reset(); g_small.Reset();
+        g_dwrite->CreateTextFormat(L"Segoe UI Variable Display", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 15 * s, L"", &g_big);
+        g_dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 12.5f * s, L"", &g_small);
+        for (auto* f : {g_big.Get(), g_small.Get()}) if (f) { f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP); f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER); }
+        g_fmtScale = s;
+    }
+    if (!g_big || !g_small) return;
+    long long now = reminders::NowUnix(), left = cur ? cur->due - now : 0;
+    std::wstring big = done && !cur ? g_doneText : Clock(left);
+    std::wstring small = done && !cur ? L"" : cur && !cur->label.empty() ? cur->label : L"";
+    if (small.size() > 28) small = small.substr(0, 27) + L"…";
+    if (others) small += (small.empty() ? L"+" : L"  +") + std::to_wstring(others);
+    // Its size: the ring, the time, the label
+    float h = std::round(38 * s), ring = 22 * s, pad = 10 * s, gap = 8 * s;
+    float bigW = TextWidth(big, g_big.Get()), smallW = TextWidth(small, g_small.Get());
+    if (!done || cur) bigW = std::max(bigW, TextWidth(left >= 3600 ? L"0:00:00" : L"00:00", g_big.Get()));   // (steady width while it counts)
+    float w = std::round(pad + ring + gap + bigW + (smallW > 0 ? gap + smallW : 0) + pad + 4 * s);
+    int W = (int)w + 2, H = (int)h + 2;
+    if (!EnsureSurface(g_surf, W, H)) return;
+    if (!g_rt) {
+        D2D1_RENDER_TARGET_PROPERTIES props{};
+        props.pixelFormat = D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
+        props.dpiX = props.dpiY = 96;
+        if (FAILED(g_d2d->CreateDCRenderTarget(&props, &g_rt)) || FAILED(g_rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0), &g_br))) { g_rt.Reset(); return; }
+        g_rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    }
+    RECT bind{0, 0, W, H};
+    if (FAILED(g_rt->BindDC(g_surf.dc, &bind))) return;
+    auto col = [&](float r, float g, float b, float a) { g_br->SetColor(D2D1::ColorF(r, g, b, a)); return g_br.Get(); };
+    g_rt->BeginDraw();
+    g_rt->Clear(D2D1::ColorF(0, 0, 0, 0));
+    D2D1_RECT_F body = D2D1::RectF(1, 1, 1 + w, 1 + h);
+    float rad = h / 2;
+    DrawDropThemedBody(g_rt.Get(), g_br.Get(), body, rad, s, false);   // (no shadow: its window is just the pill; the Siri theme's own look, as the Drop's shelf)
+    auto ink = [&](float a) { g_br->SetColor(Fg(a)); return g_br.Get(); };
+    // The ring: what is left of the timer (orange, as the Clock app's)
+    float cx = 1 + pad + ring / 2, cy = 1 + h / 2, r = ring / 2 - 1.5f * s;
+    const float orange[3] = {1.0f, 0.62f, 0.16f};
+    g_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), ink(0.18f), 2.6f * s);
+    float frac = done && !cur ? 0.0f : cur && cur->length > 0 ? (float)std::clamp((double)left / cur->length, 0.0, 1.0) : 1.0f;
+    if (done && !cur) {   // ended: a full ring
+        g_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), col(orange[0], orange[1], orange[2], 1), 2.6f * s);
+    } else if (frac >= 0.999f) {
+        g_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), col(orange[0], orange[1], orange[2], 1), 2.6f * s);
+    } else if (frac > 0.002f) {
+        ComPtr<ID2D1PathGeometry> arc;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(&arc)) && SUCCEEDED(arc->Open(&sink))) {
+            float a = frac * 6.2831853f;   // clockwise from the top
+            sink->BeginFigure(D2D1::Point2F(cx, cy - r), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + r * std::sin(a), cy - r * std::cos(a)), D2D1::SizeF(r, r), 0,
+                                          D2D1_SWEEP_DIRECTION_CLOCKWISE, frac > 0.5f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            if (SUCCEEDED(sink->Close())) {
+                ComPtr<ID2D1StrokeStyle> round;
+                D2D1_STROKE_STYLE_PROPERTIES sp = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND);
+                g_d2d->CreateStrokeStyle(sp, nullptr, 0, &round);
+                g_rt->DrawGeometry(arc.Get(), col(orange[0], orange[1], orange[2], 1), 2.6f * s, round.Get());
+            }
+        }
+    }
+    float tx = 1 + pad + ring + gap;
+    g_rt->DrawText(big.c_str(), (UINT32)big.size(), g_big.Get(), D2D1::RectF(tx, 1, tx + bigW + 2 * s, 1 + h),
+                   done && !cur ? col(orange[0], orange[1], orange[2], 1) : ink(0.96f));
+    if (smallW > 0) {
+        float sx = tx + bigW + gap;
+        g_rt->DrawText(small.c_str(), (UINT32)small.size(), g_small.Get(), D2D1::RectF(sx, 1, sx + smallW + 2 * s, 1 + h), ink(0.62f));
+    }
+    if (FAILED(g_rt->EndDraw())) { g_rt.Reset(); g_br.Reset(); return; }
+    // Where: where it was dragged, else at the top center of the screen the mouse is on (under any top bar)
+    POINT at{};
+    if (g_cx == INT_MIN) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+        g_cx = (mi.rcWork.left + mi.rcWork.right) / 2;
+        g_top = mi.rcWork.top + (int)(10 * s);
+    }
+    at.x = g_cx - W / 2; at.y = g_top;
+    POINT src{0, 0};
+    SIZE size{W, H};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_wnd, nullptr, g_dragging ? nullptr : &at, &size, g_surf.dc, &src, 0, &blend, ULW_ALPHA);
+    if (!g_shown) {
+        SetWindowPos(g_wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        g_shown = true;
+    }
+    SetTimer(g_wnd, kTick, 1000 - (UINT)(GetTickCount() % 1000) + 20, nullptr);   // (on the second, as a clock)
+}
+// A timer ended: the pill says it for a few seconds (then goes, unless another one runs)
+void Done(const std::wstring& text) {
+    g_doneText = text;
+    g_doneUntil = Now() + 6;
+    Update();
+}
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_TIMER: if (wParam == kTick) Update(); return 0;
+        case WM_NCHITTEST: return HTCAPTION;   // (dragged by any point)
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_ENTERSIZEMOVE: g_dragging = true; return 0;
+        case WM_EXITSIZEMOVE: {   // dragged: kept there
+            g_dragging = false;
+            RECT r{};
+            GetWindowRect(hwnd, &r);
+            g_cx = (r.left + r.right) / 2; g_top = r.top;
+            Wh_SetIntValue(L"timerPillX", g_cx); Wh_SetIntValue(L"timerPillY", g_top); Wh_SetIntValue(L"timerPillSet", 1);
+            return 0;
+        }
+        case WM_NCRBUTTONUP: {   // cancel the timer (or all of them)
+            int others = 0;
+            const reminders::Item* cur = Current(&others);
+            if (!cur) return 0;
+            HMENU menu = CreatePopupMenu();
+            AppendMenuW(menu, MF_STRING, 1, CfgT(L"Cancel timer", L"Cancelar timer"));
+            if (others) AppendMenuW(menu, MF_STRING, 2, CfgT(L"Cancel all timers", L"Cancelar todos os timers"));
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING, 3, CfgT(L"Back to the top center", L"Voltar para o topo"));
+            POINT p{(short)LOWORD(lParam), (short)HIWORD(lParam)};
+            SetForegroundWindow(hwnd);
+            int pick = (int)TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, 0, hwnd, nullptr);
+            DestroyMenu(menu);
+            if (pick == 1) {
+                long long due = cur->due;
+                std::erase_if(reminders::g_items, [&](const reminders::Item& i) { return i.kind == 0 && i.due == due; });
+                reminders::Save(); reminders::Schedule();
+            } else if (pick == 2) reminders::Cancel(0);
+            else if (pick == 3) { g_cx = g_top = INT_MIN; Wh_SetIntValue(L"timerPillSet", 0); Update(); }
+            return 0;
+        }
+        case WM_DPICHANGED: g_fmtScale = 0; Update(); return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+void Create(HINSTANCE instance) {
+    if (g_wnd) return;
+    if (!g_classOk) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = WndProc;
+        wc.hInstance = instance;
+        wc.lpszClassName = kClass;
+        wc.hCursor = LoadCursorW(nullptr, IDC_SIZEALL);
+        if (!RegisterClassExW(&wc)) { Wh_Log(L"Timer pill: class failed (%u)", GetLastError()); return; }
+        g_classOk = true;
+    }
+    g_wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
+    if (Wh_GetIntValue(L"timerPillSet", 0)) { g_cx = Wh_GetIntValue(L"timerPillX", 0); g_top = Wh_GetIntValue(L"timerPillY", 0); }
+    if (g_cx != INT_MIN) {   // (a place on a screen that is gone: back to the default)
+        POINT p{g_cx, g_top + 10};
+        if (!MonitorFromPoint(p, MONITOR_DEFAULTTONULL)) g_cx = g_top = INT_MIN;
+    }
+    Update();
+}
+void Destroy(HINSTANCE instance) {
+    if (g_wnd) { KillTimer(g_wnd, kTick); DestroyWindow(g_wnd); g_wnd = nullptr; }
+    g_shown = false;
+    g_rt.Reset(); g_br.Reset(); g_big.Reset(); g_small.Reset();
+    FreeSurface(g_surf);
+    if (g_classOk) { UnregisterClassW(kClass, instance); g_classOk = false; }
+}
+}  // namespace timerpill
+// ----- Picture preview -----
+// A click on a picture of the Drop opens it larger in a card of the theme's glass under the bar (about the size of the
+// weather card the Siri of macOS 27 shows): the picture fitted in it with round corners, its name above, its size
+// below, an X to close it and a button to open it in its app. A click anywhere else, Esc or closing the launcher puts
+// it away
+constexpr WCHAR kPreviewClass[] = L"SiriPlusLaunchpadPreview";
+HWND g_preview;
+bool g_previewClassOk;
+constexpr UINT_PTR kTimerPreviewAnim = 1;
+struct PreviewState {
+    std::wstring path, title, info;
+    std::vector<UINT32> pixels;   // premultiplied, already fitted to the card
+    int pw = 0, ph = 0;
+    bool open = false;
+    float t = 0;                  // 0 .. 1 (time-based; eased when drawn)
+    LARGE_INTEGER last{};
+    int hover = 0;                // 1 the X, 2 open, 3 the picture
+    bool video = false;           // a video plays in it
+} g_pv;
+[[clang::no_destroy]] DropSurface g_pvSurf;
+[[clang::no_destroy]] ComPtr<ID2D1Bitmap> g_pvBitmap;
+[[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_pvTitleFmt, g_pvInfoFmt, g_pvGlyphFmt;
+float g_pvFmtScale;
+
+struct PreviewGeo { float s, cardW, cardH, head, foot, pad, margin; int winX, winY, winW, winH; };
+PreviewGeo PreviewGeometry() {
+    PreviewGeo g;
+    HMONITOR mon = g_wnd ? MonitorFromWindow(g_wnd, MONITOR_DEFAULTTOPRIMARY) : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    UINT dx = 96, dy = 96;
+    GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy);
+    g.s = dx / 96.0f;
+    g.head = 46 * g.s; g.foot = 38 * g.s; g.pad = 14 * g.s; g.margin = 34 * g.s;
+    g.cardW = std::max(240 * g.s, g_pv.pw + 2 * g.pad);
+    g.cardH = g.head + g_pv.ph + g.foot;
+    g.winW = (int)std::ceil(g.cardW + 2 * g.margin);
+    g.winH = (int)std::ceil(g.cardH + 2 * g.margin);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(mon, &mi);
+    RECT wr{};
+    if (g_wnd) GetWindowRect(g_wnd, &wr);
+    int cx = (mi.rcWork.left + mi.rcWork.right) / 2;
+    int top = g_wnd && g_shown ? wr.top + (int)g_layout.search.bottom + (int)(14 * g.s) : mi.rcWork.top + (int)(120 * g.s);
+    g.winX = cx - g.winW / 2 + (int)(g_settings.siri ? g_siriShiftX : 0);
+    g.winY = std::min(top - (int)g.margin, (int)mi.rcWork.bottom - g.winH);
+    return g;
+}
+// The picture read at the size it will show (the card holds at most about 440 x 400 at 100 %)
+// A PDF's first page, drawn by Windows itself (Windows.Data.Pdf): the documents' preview when Explorer has no thumbnail
+namespace pdfpage {
+struct IPdfPageMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE RenderToStreamAsync(IUnknown* output, IInspectable** action) = 0;
+};
+struct IPdfDocumentMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE GetPage(UINT32 index, IPdfPageMin** page) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_PageCount(UINT32* count) = 0;
+};
+struct IPdfDocumentStaticsMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE LoadFromFileAsync(IUnknown* file, IInspectable** op) = 0;
+    virtual HRESULT STDMETHODCALLTYPE LoadFromFileWithPasswordAsync(IUnknown* file, HSTRING password, IInspectable** op) = 0;
+    virtual HRESULT STDMETHODCALLTYPE LoadFromStreamAsync(IUnknown* stream, IInspectable** op) = 0;
+};
+struct IAsyncActionMin : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE put_Completed(IUnknown*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Completed(IUnknown**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetResults() = 0;
+};
+constexpr IID kIidStatics = {0x433A0B5F, 0xC007, 0x4788, {0x90, 0xF2, 0x08, 0x14, 0x3D, 0x92, 0x25, 0x99}};
+constexpr IID kIidDocument = {0xAC7EBEDD, 0x80FA, 0x4089, {0x84, 0x6E, 0x81, 0xB7, 0x7F, 0xF5, 0xA8, 0x6C}};
+constexpr IID kIidRandomAccessStream = {0x905A0FE1, 0xBC53, 0x11DF, {0x8C, 0x49, 0x00, 0x1E, 0x4F, 0xC6, 0x86, 0xDA}};
+std::atomic<bool> g_stop{false};   // unload: the page being made is given up
+// Waits for an operation (on the worker; a few seconds at most): true when it ended well
+bool Done(IInspectable* op) {
+    ComPtr<quickradio::IAsyncInfoMin> info;
+    if (!op || FAILED(op->QueryInterface(quickradio::kIidAsyncInfo, (void**)info.GetAddressOf()))) return false;
+    int status = 0;
+    for (int i = 0; i < 1000 && !g_stop && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(5);   // up to 5 s
+    if (status == 0) info->Cancel();
+    return status == 1;
+}
+// The first page as a PNG (made on a worker thread: the launcher never waits for it); false: not a PDF Windows can read
+// (or protected by a password)
+bool FirstPagePng(const std::wstring& path, std::vector<BYTE>& png) {
+    using GetFactory_t = HRESULT(WINAPI*)(HSTRING, REFIID, void**);
+    using Activate_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
+    using MakeString_t = HRESULT(WINAPI*)(PCWSTR, UINT32, HSTRING_HEADER*, HSTRING*);
+    HMODULE combase = GetModuleHandleW(L"combase.dll");
+    auto getFactory = combase ? (GetFactory_t)GetProcAddress(combase, "RoGetActivationFactory") : nullptr;
+    auto activate = combase ? (Activate_t)GetProcAddress(combase, "RoActivateInstance") : nullptr;
+    auto makeString = combase ? (MakeString_t)GetProcAddress(combase, "WindowsCreateStringReference") : nullptr;
+    if (!getFactory || !activate || !makeString) return false;
+    static constexpr WCHAR kPdf[] = L"Windows.Data.Pdf.PdfDocument";
+    static constexpr WCHAR kMem[] = L"Windows.Storage.Streams.InMemoryRandomAccessStream";
+    HSTRING_HEADER h1, h2;
+    HSTRING pdfName = nullptr, memName = nullptr;
+    ComPtr<IPdfDocumentStaticsMin> statics;
+    if (FAILED(makeString(kPdf, (UINT32)wcslen(kPdf), &h1, &pdfName)) || FAILED(makeString(kMem, (UINT32)wcslen(kMem), &h2, &memName)) ||
+        FAILED(getFactory(pdfName, kIidStatics, (void**)statics.GetAddressOf())))
+        return false;
+    ComPtr<IUnknown> file;
+    if (FAILED(CreateRandomAccessStreamOnFile(path.c_str(), 0, kIidRandomAccessStream, (void**)file.GetAddressOf()))) return false;
+    ComPtr<IInspectable> op, docObj;
+    if (FAILED(statics->LoadFromStreamAsync(file.Get(), &op)) || !Done(op.Get()) ||
+        FAILED(static_cast<quickradio::IAsyncOperationMin*>(op.Get())->GetResults(docObj.GetAddressOf())) || !docObj)
+        return false;
+    ComPtr<IPdfDocumentMin> doc;
+    ComPtr<IPdfPageMin> page;
+    UINT32 pages = 0;
+    if (FAILED(docObj->QueryInterface(kIidDocument, (void**)doc.GetAddressOf())) || FAILED(doc->get_PageCount(&pages)) || !pages ||
+        FAILED(doc->GetPage(0, &page)) || !page)
+        return false;
+    ComPtr<IInspectable> memObj, action;
+    ComPtr<IUnknown> mem;
+    if (FAILED(activate(memName, &memObj)) || FAILED(memObj->QueryInterface(kIidRandomAccessStream, (void**)mem.GetAddressOf())) ||
+        FAILED(page->RenderToStreamAsync(mem.Get(), &action)) || !Done(action.Get()))
+        return false;
+    if (FAILED(static_cast<IAsyncActionMin*>(action.Get())->GetResults())) return false;   // (the action is an IAsyncAction)
+    ComPtr<IStream> stream;
+    if (FAILED(CreateStreamOverRandomAccessStream(mem.Get(), IID_PPV_ARGS(&stream)))) return false;
+    STATSTG st{};
+    if (FAILED(stream->Stat(&st, STATFLAG_NONAME)) || !st.cbSize.QuadPart || st.cbSize.QuadPart > (64u << 20)) return false;
+    LARGE_INTEGER zero{};
+    stream->Seek(zero, STREAM_SEEK_SET, nullptr);
+    png.resize((size_t)st.cbSize.QuadPart);
+    ULONG read = 0;
+    if (FAILED(stream->Read(png.data(), (ULONG)png.size(), &read)) || read != png.size()) { png.clear(); return false; }
+    return true;
+}
+// Pages made (the last few PDFs): the path, and its PNG (empty: being made, or it couldn't be)
+struct Page { std::wstring path; std::vector<BYTE> png; bool done = false; };
+[[clang::no_destroy]] std::vector<Page> g_pages;   // (the launcher's thread only)
+std::vector<HANDLE> g_threads;
+constexpr UINT WM_APP_PDFPAGE = WM_APP + 26;   // lParam: Page* made by the worker (the launcher takes it)
+DWORD WINAPI Thread(void* param) {
+    std::unique_ptr<Page> page((Page*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (!FirstPagePng(page->path, page->png)) page->png.clear();
+    if (SUCCEEDED(com)) CoUninitialize();
+    page->done = true;
+    HWND w = g_wnd;
+    if (!g_stop && w && PostMessageW(w, WM_APP_PDFPAGE, 0, (LPARAM)page.get())) page.release();
+    return 0;
+}
+// The page if it's made (true, png empty when it couldn't be); else it is asked for and false
+bool Get(const std::wstring& path, const std::vector<BYTE>** png) {
+    for (auto& p : g_pages) if (!_wcsicmp(p.path.c_str(), path.c_str())) { *png = &p.png; return p.done; }
+    std::erase_if(g_threads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+    if (g_pages.size() >= 8) g_pages.erase(g_pages.begin());
+    g_pages.push_back({path, {}, false});
+    if (g_threads.size() < 3 && !g_stop) {
+        auto* job = new Page{path, {}, false};
+        if (HANDLE t = CreateThread(nullptr, 0, Thread, job, 0, nullptr)) g_threads.push_back(t);
+        else { delete job; g_pages.back().done = true; }
+    } else g_pages.back().done = true;   // (too many being made: no page this time)
+    *png = &g_pages.back().png;
+    return g_pages.back().done;
+}
+// A page made by the worker: kept; true when a preview of that file is open (it is shown again with the page)
+bool Took(Page* made) {
+    std::unique_ptr<Page> page(made);
+    for (auto& p : g_pages)
+        if (!_wcsicmp(p.path.c_str(), page->path.c_str())) { p.png = std::move(page->png); p.done = true; return true; }
+    return false;
+}
+// At unload: the workers end (they run code from this module), and the pages go
+void Free() {
+    g_stop = true;
+    for (HANDLE h : g_threads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    g_threads.clear();
+    std::vector<Page>().swap(g_pages);
+}
+}  // namespace pdfpage
+
+bool IsCloudOnly(const std::wstring& path);
+bool LoadPreviewPicture(const std::wstring& path, const ClipImage* mem, float s, float maxW = -1, float maxH = -1) {
+    g_pv.pixels.clear(); g_pv.pw = g_pv.ph = 0;
+    if (maxW < 0) maxW = 440 * s;
+    if (maxH < 0) maxH = 400 * s;
+    ComPtr<IWICImagingFactory> wic;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return false;
+    ComPtr<IWICBitmapSource> source;
+    ComPtr<IWICBitmapDecoder> dec;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICBitmap> memory;
+    UINT w = 0, h = 0;
+    bool thumbnail = false;
+    // What Explorer shows for the file (flags: its thumbnail, the one kept on disk only, or its icon), as a WIC picture
+    auto shellImage = [&](SIIGBF flags, LONG cw, LONG ch) {
+        ComPtr<IShellItem> item;
+        ComPtr<IShellItemImageFactory> images;
+        HBITMAP bitmap = nullptr;
+        if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item))) || FAILED(item->QueryInterface(IID_PPV_ARGS(&images))) ||
+            FAILED(images->GetImage(SIZE{cw, ch}, flags, &bitmap)) || !bitmap)
+            return false;
+        std::vector<UINT32> px;
+        int bw = 0, bh = 0;
+        bool ok = BitmapToPixels(bitmap, px, bw, bh);
+        DeleteObject(bitmap);
+        if (!ok || bw <= 0 || bh <= 0) return false;
+        bool anyAlpha = false;
+        for (UINT32 p : px) if (p >> 24) { anyAlpha = true; break; }
+        if (!anyAlpha) for (UINT32& p : px) p |= 0xFF000000;
+        if (FAILED(wic->CreateBitmapFromMemory(bw, bh, GUID_WICPixelFormat32bppPBGRA, bw * 4, (UINT)(px.size() * 4), (BYTE*)px.data(), &memory))) return false;
+        source = memory;
+        thumbnail = true;
+        return true;
+    };
+    bool cloud = !mem && IsCloudOnly(path);
+    if (cloud) {
+        // In the cloud only (OneDrive...): reading it would download it first (and the launcher would wait): the thumbnail
+        // Windows already keeps, else its icon; Open downloads it in its own app
+        if (!shellImage(SIIGBF_THUMBNAILONLY | SIIGBF_INCACHEONLY | SIIGBF_BIGGERSIZEOK, (LONG)maxW, (LONG)maxH) &&
+            !shellImage(SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, (LONG)std::lround(128 * s), (LONG)std::lround(128 * s)))
+            return false;
+    } else if (mem) {
+        source = ClipImageSource(*mem, wic.Get());   // (decoded from its PNG)
+        if (!source) return false;
+    } else if (SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+               SUCCEEDED(dec->GetFrame(0, &frame))) {
+        source = frame;
+    } else if (const std::vector<BYTE>* page = nullptr; ToLower(PathFindExtensionW(path.c_str())) == L".pdf" && pdfpage::Get(path, &page) &&
+               !page->empty()) {
+        ComPtr<IWICStream> pageStream;   // a PDF: its first page (made on a worker; shown again once it's made)
+        if (FAILED(wic->CreateStream(&pageStream)) || FAILED(pageStream->InitializeFromMemory((BYTE*)page->data(), (DWORD)page->size())) ||
+            FAILED(wic->CreateDecoderFromStream(pageStream.Get(), nullptr, WICDecodeMetadataCacheOnLoad, &dec)) || FAILED(dec->GetFrame(0, &frame)))
+            return false;
+        source = frame;
+        thumbnail = true;
+    } else if (!shellImage(SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK, (LONG)maxW, (LONG)maxH)) {
+        return false;   // not a picture and no thumbnail (documents, presentations... without one): no preview
+    }
+    if (FAILED(source->GetSize(&w, &h)) || !w || !h) return false;
+    float k = std::min({1.0f * s, maxW / w, maxH / h});   // (a small picture is not blown up past its size)
+    UINT tw = std::max(1u, (UINT)std::lround(w * k)), th = std::max(1u, (UINT)std::lround(h * k));
+    ComPtr<IWICBitmapScaler> scaler;
+    ComPtr<IWICFormatConverter> conv;
+    if (FAILED(wic->CreateBitmapScaler(&scaler)) || FAILED(scaler->Initialize(source.Get(), tw, th, (WICBitmapInterpolationMode)4)) ||
+        FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(scaler.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
+        return false;
+    g_pv.pixels.resize((size_t)tw * th);
+    if (FAILED(conv->CopyPixels(nullptr, tw * 4, (UINT)(g_pv.pixels.size() * 4), (BYTE*)g_pv.pixels.data()))) { g_pv.pixels.clear(); return false; }
+    if (mem) for (auto& px : g_pv.pixels) px |= 0xFF000000;
+    g_pv.pw = (int)tw; g_pv.ph = (int)th;
+    wchar_t info[96];
+    std::wstring ext = mem ? L"PNG" : ToLower(PathFindExtensionW(path.c_str()));
+    if (!mem && !ext.empty()) { ext = ext.substr(1); for (auto& c : ext) c = (wchar_t)towupper(c); }
+    swprintf(info, 96, L"%u \u00D7 %u   \u00B7   %ls", w, h, ext.c_str());
+    if (thumbnail) {   // a document: its type and its size on disk
+        WIN32_FILE_ATTRIBUTE_DATA fa{};
+        double kb = GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fa) ? (((UINT64)fa.nFileSizeHigh << 32) | fa.nFileSizeLow) / 1024.0 : 0;
+        if (kb >= 1024) swprintf(info, 96, L"%ls   \u00B7   %.1f MB", ext.c_str(), kb / 1024);
+        else swprintf(info, 96, L"%ls   \u00B7   %.0f KB", ext.c_str(), std::max(1.0, kb));
+    }
+    g_pv.info = info;
+    if (cloud) g_pv.info = std::wstring(CfgT(L"In the cloud", L"Na nuvem")) + L"   \u00B7   " + g_pv.info;
+    return true;
+}
+
+void DrawPreview() {
+    if (!g_preview || !g_d2d || !g_dwrite) return;
+    PreviewGeo g = PreviewGeometry();
+    float s = g.s;
+    if (!EnsureSurfaceFor(g_pvSurf, g.winW, g.winH)) return;
+    if (!g_pvTitleFmt || g_pvFmtScale != s) {
+        g_pvFmtScale = s;
+        g_pvTitleFmt.Reset(); g_pvInfoFmt.Reset(); g_pvGlyphFmt.Reset();
+        auto make = [&](PCWSTR font, DWRITE_FONT_WEIGHT wt, float size, ComPtr<IDWriteTextFormat>& f, bool center) {
+            g_dwrite->CreateTextFormat(font, nullptr, wt, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size * s, L"", &f);
+            if (!f) return;
+            f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            f->SetTextAlignment(center ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING);
+            DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            ComPtr<IDWriteInlineObject> dots;
+            g_dwrite->CreateEllipsisTrimmingSign(f.Get(), &dots);
+            f->SetTrimming(&trim, dots.Get());
+        };
+        make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_SEMI_BOLD, 13, g_pvTitleFmt, true);
+        make(L"Segoe UI Variable Text", DWRITE_FONT_WEIGHT_NORMAL, 11.5f, g_pvInfoFmt, true);
+        make(L"Segoe Fluent Icons", DWRITE_FONT_WEIGHT_NORMAL, 11, g_pvGlyphFmt, true);
+    }
+    ID2D1DCRenderTarget* rt = g_pvSurf.rt.Get();
+    ID2D1SolidColorBrush* br = g_pvSurf.brush.Get();
+    float e = g_pv.open ? BackOutK(g_pv.t, 0.9f) : g_pv.t * g_pv.t * (3 - 2 * g_pv.t);
+    float a = std::clamp(g_pv.t * 1.8f, 0.0f, 1.0f);
+    float k = 0.90f + 0.10f * e;   // (grows out of the bar a little)
+    D2D1_RECT_F card = D2D1::RectF(g.margin, g.margin, g.margin + g.cardW, g.margin + g.cardH);
+    D2D1_POINT_2F pivot = D2D1::Point2F((card.left + card.right) / 2, card.top);
+    rt->BeginDraw();
+    rt->Clear(D2D1::ColorF(0, 0));
+    rt->SetTransform(D2D1::Matrix3x2F::Scale(k, k, pivot));
+    float radius = 22 * s;
+    D2D1_RECT_F shown = D2D1::RectF(pivot.x + (card.left - pivot.x) * k, pivot.y, pivot.x + (card.right - pivot.x) * k, pivot.y + (card.bottom - pivot.y) * k);
+    UpdateDropGlass(shown, radius * k, a, g.winX, g.winY, g.winW, g.winH, g_preview);
+    ComPtr<ID2D1Layer> fade;
+    bool faded = a < 0.999f && SUCCEEDED(rt->CreateLayer(&fade));
+    if (faded) rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), a), fade.Get());
+    rt->FillRectangle(card, (br->SetColor(D2D1::ColorF(0, 0, 0, 1.5f / 255)), br));   // (all of it takes the mouse)
+    DrawDropThemedBody(rt, br, card, radius, s * k);
+    auto ink = [&](float al) { br->SetColor(g_settings.darkText ? D2D1::ColorF(0.07f, 0.07f, 0.09f, al) : D2D1::ColorF(1, 1, 1, al)); return br; };
+    // The two round buttons of the header (X on the left, open on the right), and the name between them
+    float bd = 26 * s, by = card.top + (g.head - bd) / 2;
+    D2D1_RECT_F xr = D2D1::RectF(card.left + 12 * s, by, card.left + 12 * s + bd, by + bd), orr = D2D1::RectF(card.right - 12 * s - bd, by, card.right - 12 * s, by + bd);
+    for (int i = 0; i < 2; i++) {
+        const D2D1_RECT_F& b = i ? orr : xr;
+        bool hot = g_pv.hover == (i ? 2 : 1);
+        D2D1_ELLIPSE el = D2D1::Ellipse(D2D1::Point2F((b.left + b.right) / 2, (b.top + b.bottom) / 2), bd / 2, bd / 2);
+        rt->FillEllipse(el, ink(hot ? 0.22f : 0.12f));
+        if (g_pvGlyphFmt) rt->DrawText(i ? L"" : L"", 1, g_pvGlyphFmt.Get(), b, ink(0.9f));   // open in its app / close
+    }
+    if (g_pvTitleFmt)
+        rt->DrawText(g_pv.title.c_str(), (UINT32)g_pv.title.size(), g_pvTitleFmt.Get(), D2D1::RectF(xr.right + 10 * s, card.top, orr.left - 10 * s, card.top + g.head), ink(0.92f));
+    // The picture, centered, with round corners
+    if (g_pv.video) {
+        g_pv.pw = g_vid.dw; g_pv.ph = g_vid.dh; g_pv.info = VideoInfo();
+        float ix = (card.left + card.right - g_pv.pw) / 2, iy = card.top + g.head;
+        D2D1_RECT_F pic = D2D1::RectF(ix, iy, ix + g_pv.pw, iy + g_pv.ph);
+        ComPtr<ID2D1RoundedRectangleGeometry> clip;
+        if (SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(pic, 14 * s, 14 * s), &clip))) {
+            rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get()), nullptr);
+            g_drawingPreview = true;
+            DrawVideoInto(rt, br, pic, g_pvBitmap, g_pvSerial, 1.0f, s);
+            g_drawingPreview = false;
+            if (!g_vid.doc) {
+                D2D1_RECT_F pr = OpenPillRect(pic, s);
+                DrawOpenPill(rt, br, pr, s, g_pv.hover == 5, PillBackdropLuma(g_vid.pixels, g_vid.dw, g_vid.dh, pic, pr) > 0.55f);
+            }
+            rt->PopLayer();
+        }
+    } else if (!g_pv.pixels.empty()) {
+        if (!g_pvBitmap)
+            rt->CreateBitmap(D2D1::SizeU(g_pv.pw, g_pv.ph), g_pv.pixels.data(), g_pv.pw * 4,
+                             D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &g_pvBitmap);
+        float ix = (card.left + card.right - g_pv.pw) / 2, iy = card.top + g.head;
+        D2D1_RECT_F pic = D2D1::RectF(ix, iy, ix + g_pv.pw, iy + g_pv.ph);
+        ComPtr<ID2D1RoundedRectangleGeometry> clip;
+        if (g_pvBitmap && SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(pic, 14 * s, 14 * s), &clip))) {
+            rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get()), nullptr);
+            rt->DrawBitmap(g_pvBitmap.Get(), pic, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            if (g_pv.hover == 3) rt->FillRectangle(pic, (br->SetColor(D2D1::ColorF(1, 1, 1, 0.06f)), br));
+            {
+                D2D1_RECT_F pr = OpenPillRect(pic, s);
+                DrawOpenPill(rt, br, pr, s, g_pv.hover == 5, PillBackdropLuma(g_pv.pixels, g_pv.pw, g_pv.ph, pic, pr) > 0.55f);
+            }
+            rt->PopLayer();
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(pic, 14 * s, 14 * s), (br->SetColor(D2D1::ColorF(1, 1, 1, 0.12f)), br), 1.0f * s);
+        }
+    }
+    if (g_pvInfoFmt)
+        rt->DrawText(g_pv.info.c_str(), (UINT32)g_pv.info.size(), g_pvInfoFmt.Get(), D2D1::RectF(card.left + 12 * s, card.bottom - g.foot, card.right - 12 * s, card.bottom), ink(0.60f));
+    if (faded) rt->PopLayer();
+    rt->SetTransform(D2D1::IdentityMatrix());
+    rt->EndDraw();
+    POINT src{0, 0}, dst{g.winX, g.winY};
+    SIZE size{g.winW, g.winH};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_preview, nullptr, &dst, &size, g_pvSurf.dc, &src, 0, &blend, ULW_ALPHA);
+}
+// Where the mouse is over the card: 1 the X, 2 open, 3 the picture
+int PreviewHit(POINT client) {
+    PreviewGeo g = PreviewGeometry();
+    float s = g.s, x = (float)client.x, y = (float)client.y;
+    D2D1_RECT_F card = D2D1::RectF(g.margin, g.margin, g.margin + g.cardW, g.margin + g.cardH);
+    float bd = 26 * s, by = card.top + (g.head - bd) / 2;
+    if (InRect(D2D1::RectF(card.left + 8 * s, by - 4 * s, card.left + 16 * s + bd, by + bd + 4 * s), x, y)) return 1;
+    if (InRect(D2D1::RectF(card.right - 16 * s - bd, by - 4 * s, card.right - 8 * s, by + bd + 4 * s), x, y)) return 2;
+    float ix = (card.left + card.right - g_pv.pw) / 2, iy = card.top + g.head;
+    if (!(g_pv.video && g_vid.doc) && InRect(OpenPillRect(D2D1::RectF(ix, iy, ix + g_pv.pw, iy + g_pv.ph), s), x, y)) return 5;   // "Open"
+    if (g_pv.video && InRect(VideoMuteRect(D2D1::RectF(ix, iy, ix + g_pv.pw, iy + g_pv.ph), s), x, y)) return 4;   // the sound
+    if (InRect(D2D1::RectF(ix, iy, ix + g_pv.pw, iy + g_pv.ph), x, y)) return 3;
+    return 0;
+}
+void ClosePreview(bool now = false) {
+    if (!g_preview) return;
+    if (now) {
+        KillTimer(g_preview, kTimerPreviewAnim);
+        ShowWindow(g_preview, SW_HIDE);
+        UpdateDropGlass(D2D1::RectF(0, 0, 0, 0), 0, 0, 0, 0, 0, 0, g_preview);
+        g_pv.open = false; g_pv.t = 0; g_pvBitmap.Reset(); FreeSurfaceFor(g_pvSurf);
+        if (g_pv.video) { g_pv.video = false; VideoClose(); }
+        return;
+    }
+    if (!g_pv.open) return;
+    g_pv.open = false;
+    QueryPerformanceCounter(&g_pv.last);
+    SetTimer(g_preview, kTimerPreviewAnim, 10, nullptr);
+}
+bool PreviewShown() { return g_preview && IsWindowVisible(g_preview) && g_pv.open; }
+void OpenPreviewInApp() {
+    std::wstring path = g_pv.path;
+    if (path.empty()) return;
+    ClosePreview(true);
+    Close();
+    AllowSetForegroundWindow(ASFW_ANY);
+    ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+LRESULT CALLBACK PreviewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_TIMER:
+            if (wParam == kTimerPreviewAnim) {
+                LARGE_INTEGER now, freq;
+                QueryPerformanceCounter(&now); QueryPerformanceFrequency(&freq);
+                float dt = std::clamp((float)(now.QuadPart - g_pv.last.QuadPart) / (float)freq.QuadPart, 0.0f, 0.05f);
+                g_pv.last = now;
+                float speed = std::max(0.2f, g_settings.animSpeed);
+                g_pv.t = std::clamp(g_pv.t + (g_pv.open ? dt / 0.30f : -dt / 0.18f) * speed, 0.0f, 1.0f);
+                if (!g_pv.open && g_pv.t <= 0) { ClosePreview(true); return 0; }
+                if (g_pv.video) VideoTick();
+                DrawPreview();
+                if (g_pv.open && g_pv.t >= 1 && !g_pv.video) KillTimer(hwnd, kTimerPreviewAnim);   // (a video keeps it going)
+            }
+            return 0;
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;   // (the launcher keeps the keyboard)
+        case WM_MOUSEMOVE: {
+            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&tme);
+            int h = PreviewHit(POINT{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+            if (h != g_pv.hover) { g_pv.hover = h; DrawPreview(); }
+            return 0;
+        }
+        case WM_MOUSELEAVE: if (g_pv.hover) { g_pv.hover = 0; DrawPreview(); } return 0;
+        case WM_LBUTTONUP: {
+            int h = PreviewHit(POINT{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+            if (h == 1) ClosePreview();
+            else if (h == 4) VideoToggleMute();
+            else if (h == 5) OpenPreviewInApp();
+            else if (h == 3 && g_pv.video && !g_vid.doc) VideoTogglePause();
+            else if (h == 3 && !PreviewDoubleClick()) {}   // (a look: a double click on it opens the file)
+            else if (h == 2 || h == 3) OpenPreviewInApp();
+            return 0;
+        }
+        case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr, g_pv.hover ? IDC_HAND : IDC_ARROW)); return TRUE;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+// Opens the card for a picture file (or a picture of the clipboard history, kept in memory)
+bool ShowPreview(const std::wstring& path, const ClipImage* mem) {
+    if (!g_preview) {
+        if (!g_previewClassOk) {
+            WNDCLASSEXW wc{sizeof(wc)};
+            wc.lpfnWndProc = PreviewWndProc;
+            wc.hInstance = (HINSTANCE)&__ImageBase;
+            wc.lpszClassName = kPreviewClass;
+            wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+            if (!RegisterClassExW(&wc)) return false;
+            g_previewClassOk = true;
+        }
+        g_preview = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kPreviewClass, L"", WS_POPUP, 0, 0, 0, 0,
+                                    nullptr, nullptr, (HINSTANCE)&__ImageBase, nullptr);
+        if (!g_preview) return false;
+    }
+    float s = PreviewGeometry().s;
+    if (g_pv.video) { g_pv.video = false; VideoClose(); }
+    if (!mem && IsVideoFile(path) && !IsCloudOnly(path)) {   // a video: plays in the card
+        if (!VideoOpen(path, 440 * s, 400 * s)) return false;
+        g_pv.video = true; g_pv.pixels.clear(); g_pv.pw = g_vid.dw; g_pv.ph = g_vid.dh; g_pv.info = VideoInfo();
+    } else if (!LoadPreviewPicture(path, mem, s)) return false;
+    g_pvBitmap.Reset(); FreeSurfaceFor(g_pvSurf);
+    g_pv.path = path;
+    g_pv.title = mem ? std::wstring(CfgT(L"Picture", L"Imagem")) : std::wstring(PathFindFileNameW(path.c_str()));
+    g_pv.open = true; g_pv.t = 0; g_pv.hover = 0;
+    DrawPreview();
+    SetWindowPos(g_preview, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    QueryPerformanceCounter(&g_pv.last);
+    SetTimer(g_preview, kTimerPreviewAnim, 10, nullptr);
+    return true;
+}
+namespace docpv { void Unregister(); }
+void DestroyPreview() {
+    ClosePreview(true);
+    if (g_preview) { DestroyWindow(g_preview); g_preview = nullptr; }
+    g_pvTitleFmt.Reset(); g_pvInfoFmt.Reset(); g_pvGlyphFmt.Reset();
+    if (g_previewClassOk) { UnregisterClassW(kPreviewClass, (HINSTANCE)&__ImageBase); g_previewClassOk = false; }
+    docpv::Unregister();
+}
+// ----- Videos of the Drop -----
+// Played by Windows' own player (Media Foundation's media engine), its frames copied into the card, the list row or
+// the floating card, as the pictures are; with its sound. A click on it pauses or plays; it plays in a loop
+constexpr UINT WM_APP_VIDEO = WM_APP + 16;
+constexpr GUID kClsidMediaEngineFactory = {0xB44392DA, 0x499B, 0x446B, {0xA4, 0xCB, 0x00, 0x5F, 0xEA, 0xD0, 0xE6, 0xD5}};
+constexpr GUID kMediaEngineCallback = {0xC60381B8, 0x83A4, 0x41F8, {0xA3, 0xD0, 0xDE, 0x05, 0x07, 0x68, 0x49, 0xA9}};
+constexpr GUID kMediaEngineOutputFormat = {0x5066893C, 0x8CF9, 0x42BC, {0x8B, 0x8A, 0x47, 0x22, 0x12, 0xE5, 0x27, 0x26}};
+bool g_mfStarted;
+struct VideoNotify final : IMFMediaEngineNotify {
+    std::atomic<ULONG> refs{1};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IMFMediaEngineNotify)) { *out = static_cast<IMFMediaEngineNotify*>(this); AddRef(); return S_OK; }
+        *out = nullptr; return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override { ULONG n = --refs; if (!n) delete this; return n; }
+    // (called on the player's own thread: passed on to the launcher's)
+    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD) override {
+        if (event == MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA || event == MF_MEDIA_ENGINE_EVENT_ERROR || event == MF_MEDIA_ENGINE_EVENT_PLAYING ||
+            event == MF_MEDIA_ENGINE_EVENT_PAUSE)
+            if (HWND w = g_wnd) PostMessageW(w, WM_APP_VIDEO, event, 0);
+        return S_OK;
+    }
+};
+// ----- Office documents -----
+// Shown by the previewer that Office (or another app) installed for Explorer's preview pane: it draws the document,
+// scrollable, in a small window of ours kept exactly over the picture's place (a layered window can't hold it)
+namespace docpv {
+constexpr WCHAR kClass[] = L"SiriPlusLaunchpadDocPreview";
+HWND wnd;
+bool classOk, started;
+[[clang::no_destroy]] ComPtr<IPreviewHandler> handler;
+RECT placed;
+RECT clipShown;   // the part of it shown (its own coordinates), as last set
+bool HandlerFor(const std::wstring& path, CLSID& clsid) {
+    std::wstring ext = ToLower(PathFindExtensionW(path.c_str()));
+    bool office = false;
+    for (PCWSTR e : {L".doc", L".docx", L".docm", L".dotx", L".rtf", L".odt", L".xls", L".xlsx", L".xlsm", L".xlsb", L".csv", L".ods",
+                     L".ppt", L".pptx", L".pptm", L".ppsx", L".odp", L".vsdx", L".msg", L".one"})
+        if (ext == e) { office = true; break; }
+    if (!office) return false;
+    wchar_t buf[64];
+    DWORD n = 64;
+    return SUCCEEDED(AssocQueryStringW(ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR_SHELLEXTENSION, ext.c_str(), L"{8895b1c6-b41f-4c1c-a562-0d564250836f}", buf, &n)) &&
+           SUCCEEDED(CLSIDFromString(buf, &clsid));
+}
+LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;   // (the launcher keeps the keyboard)
+    if (msg == WM_ERASEBKGND) { RECT rc; GetClientRect(hwnd, &rc); FillRect((HDC)wParam, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH)); return 1; }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+// The floating "Open" button, over the document's bottom right corner (a window of its own, above the document's)
+constexpr WCHAR kBtnClass[] = L"SiriPlusLaunchpadDocOpen";
+constexpr UINT WM_APP_DOCOPEN = WM_APP + 41;   // to the launcher: open the document shown
+HWND btn;
+bool btnClassOk, btnHot;
+float btnScale;
+int BtnMargin(float) { return 0; }   // (no shadow: no room around it)
+void DrawButton() {
+    if (!btn || !g_d2d) return;
+    float s = btnScale;
+    int m = BtnMargin(s), w = (int)std::lround(kPillW * s) + 2 * m, h = (int)std::lround(kPillH * s) + 2 * m;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr), mem = CreateCompatibleDC(screen);
+    HBITMAP dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (dib && bits) {
+        HGDIOBJ old = SelectObject(mem, dib);
+        ComPtr<ID2D1DCRenderTarget> rt;
+        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        RECT rc{0, 0, w, h};
+        ComPtr<ID2D1SolidColorBrush> br;
+        if (SUCCEEDED(g_d2d->CreateDCRenderTarget(&props, &rt)) && SUCCEEDED(rt->BindDC(mem, &rc)) &&
+            SUCCEEDED(rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &br))) {
+            rt->BeginDraw();
+            rt->Clear(D2D1::ColorF(0, 0, 0, 0));
+            DrawOpenPill(rt.Get(), br.Get(), D2D1::RectF((float)m, (float)m, (float)(w - m), (float)(h - m)), s, btnHot, true);   // (documents: white pages)
+            rt->EndDraw();
+            POINT src{0, 0};
+            SIZE size{w, h};
+            BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+            UpdateLayeredWindow(btn, screen, nullptr, &size, mem, &src, 0, &blend, ULW_ALPHA);
+        }
+        SelectObject(mem, old);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+}
+LRESULT CALLBACK BtnProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr, IDC_HAND)); return TRUE;
+        case WM_MOUSEMOVE:
+            if (!btnHot) {
+                btnHot = true; DrawButton();
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+            }
+            return 0;
+        case WM_MOUSELEAVE: btnHot = false; DrawButton(); return 0;
+        case WM_LBUTTONUP: if (HWND w = g_wnd) PostMessageW(w, WM_APP_DOCOPEN, 0, 0); return 0;   // (opened from the launcher: this window goes)
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+void Hide() {
+    if (wnd && IsWindowVisible(wnd)) ShowWindow(wnd, SW_HIDE);
+    if (btn && IsWindowVisible(btn)) ShowWindow(btn, SW_HIDE);
+}
+void Close() {
+    if (handler) { handler->Unload(); handler.Reset(); }
+    started = false; placed = RECT{}; clipShown = RECT{};
+    if (btn) { DestroyWindow(btn); btn = nullptr; btnHot = false; }
+    if (wnd) { DestroyWindow(wnd); wnd = nullptr; }   // (a fresh one for the next document: the previewer's window goes with it)
+}
+// Loads the document in its previewer (nothing shown yet); false: no previewer could read it
+bool Open(const std::wstring& path) {
+    Close();
+    CLSID clsid;
+    if (!HandlerFor(path, clsid)) return false;
+    // Only in its own process (prevhost.exe, as File Explorer hosts them): a previewer that crashes or hangs never takes
+    // Explorer with it. One that can't run that way: no preview
+    HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&handler));
+    if (FAILED(hr) || !handler) { Wh_Log(L"Document: no previewer (%08X)", (unsigned)hr); handler.Reset(); return false; }
+    ComPtr<IInitializeWithFile> withFile;
+    ComPtr<IInitializeWithStream> withStream;
+    ComPtr<IInitializeWithItem> withItem;
+    if (SUCCEEDED(handler.As(&withFile))) hr = withFile->Initialize(path.c_str(), STGM_READ);
+    else if (SUCCEEDED(handler.As(&withStream))) {
+        ComPtr<IStream> stream;
+        hr = SHCreateStreamOnFileEx(path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, 0, FALSE, nullptr, &stream);
+        if (SUCCEEDED(hr)) hr = withStream->Initialize(stream.Get(), STGM_READ);
+    } else if (SUCCEEDED(handler.As(&withItem))) {
+        ComPtr<IShellItem> item;
+        hr = SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item));
+        if (SUCCEEDED(hr)) hr = withItem->Initialize(item.Get(), STGM_READ);
+    } else hr = E_NOINTERFACE;
+    if (FAILED(hr)) { Wh_Log(L"Document: the previewer couldn't read it (%08X)", (unsigned)hr); handler.Reset(); return false; }
+    if (!classOk) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = Proc;
+        wc.hInstance = (HINSTANCE)&__ImageBase;
+        wc.lpszClassName = kClass;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        classOk = RegisterClassExW(&wc) != 0;
+    }
+    wnd = classOk ? CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT, kClass, L"", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0,
+                                    nullptr, nullptr, (HINSTANCE)&__ImageBase, nullptr)
+                  : nullptr;
+    if (!wnd) { handler.Reset(); return false; }
+    SetLayeredWindowAttributes(wnd, 0, 255, LWA_ALPHA);   // (only a look, like Quick Look: the clicks go through to the launcher)
+    if (!btnClassOk) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = BtnProc;
+        wc.hInstance = (HINSTANCE)&__ImageBase;
+        wc.lpszClassName = kBtnClass;
+        btnClassOk = RegisterClassExW(&wc) != 0;
+    }
+    if (btnClassOk)   // owned by the document's window: always just above it
+        btn = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, kBtnClass, L"", WS_POPUP, 0, 0, 0, 0, wnd, nullptr,
+                              (HINSTANCE)&__ImageBase, nullptr);
+    return true;
+}
+// Keeps the window over pic (in owner's coordinates), or hides it while the picture moves or is out of sight
+// Keeps the window over pic (in owner's coordinates), only its part inside vis (the list's visible band: it scrolls
+// with the list, cut where the list is), or hides it while the picture moves
+// Where the previewer goes, asked while a frame is drawn: done after it (the previewer's calls go to another process,
+// and a frame must not wait for them nor let other messages run in its middle)
+struct PlaceAsk { HWND owner; D2D1_RECT_F pic; bool show; float s; D2D1_RECT_F vis; };
+PlaceAsk g_ask;
+bool g_askPosted;
+constexpr UINT WM_APP_DOCPLACE = WM_APP + 25;
+void PlaceNow(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis);
+void Place(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis = D2D1::RectF(-1e6f, -1e6f, 1e6f, 1e6f)) {
+    if (!wnd || !handler) return;
+    g_ask = {owner, pic, show, s, vis};
+    if (!g_askPosted && g_wnd) g_askPosted = PostMessageW(g_wnd, WM_APP_DOCPLACE, 0, 0);
+}
+void PlacePending() {   // (the launcher's window, after the frame)
+    g_askPosted = false;
+    PlaceNow(g_ask.owner, g_ask.pic, g_ask.show, g_ask.s, g_ask.vis);
+}
+void PlaceNow(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis) {
+    if (!wnd || !handler) return;
+    if (!show || !owner || !IsWindowVisible(owner)) { Hide(); return; }
+    RECT wr;
+    GetWindowRect(owner, &wr);
+    RECT r{wr.left + (LONG)std::lround(pic.left), wr.top + (LONG)std::lround(pic.top), wr.left + (LONG)std::lround(pic.right),
+           wr.top + (LONG)std::lround(pic.bottom)};
+    int w = r.right - r.left, h = r.bottom - r.top;
+    if (w < 20 || h < 20) { Hide(); return; }
+    // the part inside the visible band
+    RECT clip{0, std::clamp((LONG)std::lround(vis.top - pic.top), 0L, (LONG)h), w, std::clamp((LONG)std::lround(vis.bottom - pic.top), 0L, (LONG)h)};
+    if (clip.bottom - clip.top < (LONG)std::lround(6 * s)) { Hide(); return; }
+    bool resized = w != placed.right - placed.left || h != placed.bottom - placed.top;
+    if ((HWND)GetWindowLongPtrW(wnd, GWLP_HWNDPARENT) != owner) SetWindowLongPtrW(wnd, GWLP_HWNDPARENT, (LONG_PTR)owner);   // (above it)
+    if (resized || !EqualRect(&clip, &clipShown)) {
+        int round = (int)std::lround(24 * s);
+        HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, round, round), band = CreateRectRgn(clip.left, clip.top, clip.right, clip.bottom);
+        CombineRgn(rgn, rgn, band, RGN_AND);
+        DeleteObject(band);
+        SetWindowRgn(wnd, rgn, TRUE);   // (the window owns it now)
+        clipShown = clip;
+    }
+    if (!EqualRect(&r, &placed) || !IsWindowVisible(wnd))
+        SetWindowPos(wnd, HWND_TOPMOST, r.left, r.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    placed = r;
+    if (btn) {   // the "Open" button at its bottom right
+        if (btnScale != s) { btnScale = s; DrawButton(); }
+        else if (!IsWindowVisible(btn)) DrawButton();
+        int bm = BtnMargin(s), bw = (int)std::lround(kPillW * s) + 2 * bm, bh = (int)std::lround(kPillH * s) + 2 * bm, m = (int)std::lround(10 * s);
+        // top right of the part shown (it stays in sight while the list scrolls)
+        LONG top = std::min(r.top + clip.top + m - bm, r.top + clip.bottom - m - bh + bm);
+        if (clip.bottom - clip.top >= bh + 2 * m - 2 * bm)
+            SetWindowPos(btn, HWND_TOPMOST, r.right - m - bw + bm, top, bw, bh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        else ShowWindow(btn, SW_HIDE);
+    }
+    RECT client{0, 0, w, h};
+    if (!started) {
+        started = true;
+        if (FAILED(handler->SetWindow(wnd, &client)) || FAILED(handler->DoPreview())) Wh_Log(L"Document: the previewer couldn't show it");
+    } else if (resized) handler->SetRect(&client);
+}
+void Unregister() {
+    Close();
+    if (classOk) { UnregisterClassW(kClass, (HINSTANCE)&__ImageBase); classOk = false; }
+    if (btnClassOk) { UnregisterClassW(kBtnClass, (HINSTANCE)&__ImageBase); btnClassOk = false; }
+}
+}  // namespace docpv
+bool IsDocPreviewFile(const std::wstring& path) { CLSID c; return docpv::HandlerFor(path, c); }
+
+// Kept only in the cloud (OneDrive, and other synced folders' "online only" files): its content isn't on this PC
+bool IsCloudOnly(const std::wstring& path) {
+    DWORD a = GetFileAttributesW(path.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & (0x00400000 /*RECALL_ON_DATA_ACCESS*/ | 0x00040000 /*RECALL_ON_OPEN*/ | FILE_ATTRIBUTE_OFFLINE));
+}
+bool IsAudioFile(const std::wstring& path) {
+    std::wstring ext = ToLower(PathFindExtensionW(path.c_str()));
+    for (PCWSTR e : {L".mp3", L".m4a", L".wav", L".flac", L".aac", L".wma", L".ogg", L".opus", L".aif", L".aiff", L".alac"})
+        if (ext == e) return true;
+    return false;
+}
+// A video, or music: they play in the same player (music shows its cover)
+bool IsVideoFile(const std::wstring& path) {
+    std::wstring ext = ToLower(PathFindExtensionW(path.c_str()));
+    for (PCWSTR e : {L".mp4", L".m4v", L".mov", L".mkv", L".webm", L".avi", L".wmv", L".3gp", L".ts", L".mts"})
+        if (ext == e) return true;
+    return IsAudioFile(path) || IsDocPreviewFile(path);   // (an Office document: in its previewer, in the player's place)
+}
+// Music: its album cover, as Explorer shows it, at side x side; none: a soft gradient (a note is drawn over it)
+void AudioCover(const std::wstring& path, int side) {
+    g_vid.pixels.assign((size_t)side * side, 0);
+    g_vid.cover = false;
+    ComPtr<IShellItem> item;
+    ComPtr<IShellItemImageFactory> images;
+    HBITMAP bitmap = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item))) && SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&images))) &&
+        SUCCEEDED(images->GetImage(SIZE{side, side}, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK, &bitmap)) && bitmap) {
+        std::vector<UINT32> px;
+        int bw = 0, bh = 0;
+        bool ok = BitmapToPixels(bitmap, px, bw, bh);
+        DeleteObject(bitmap);
+        ComPtr<IWICImagingFactory> wic;
+        ComPtr<IWICBitmap> mem;
+        ComPtr<IWICBitmapScaler> scaler;
+        if (ok && bw > 0 && bh > 0 && SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+            SUCCEEDED(wic->CreateBitmapFromMemory(bw, bh, GUID_WICPixelFormat32bppBGRA, bw * 4, (UINT)(px.size() * 4), (BYTE*)px.data(), &mem)) &&
+            SUCCEEDED(wic->CreateBitmapScaler(&scaler)) && SUCCEEDED(scaler->Initialize(mem.Get(), side, side, (WICBitmapInterpolationMode)4)) &&
+            SUCCEEDED(scaler->CopyPixels(nullptr, side * 4, (UINT)(g_vid.pixels.size() * 4), (BYTE*)g_vid.pixels.data()))) {
+            for (UINT32& p : g_vid.pixels) p |= 0xFF000000;
+            g_vid.cover = true;
+        }
+    }
+    if (!g_vid.cover)
+        for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++) {   // violet at the top left to blue at the bottom right
+                float t = (x + y) / (2.0f * side);
+                int r = (int)(120 + (40 - 120) * t), g = (int)(60 + (110 - 60) * t), b = (int)(210 + (230 - 210) * t);
+                g_vid.pixels[(size_t)y * side + x] = 0xFF000000u | (r << 16) | (g << 8) | b;
+            }
+    g_vid.serial++;
+}
+void VideoFit() {
+    float w = g_vid.nw > 0 ? (float)g_vid.nw : 16.0f, h = g_vid.nh > 0 ? (float)g_vid.nh : 9.0f;
+    float k = std::min(g_vid.maxW / w, g_vid.maxH / h);
+    if (g_vid.nw > 0) k = std::min(k, g_vid.maxW / w);   // (fits the room it has)
+    g_vid.dw = std::max(2, (int)std::lround(w * k)); g_vid.dh = std::max(2, (int)std::lround(h * k));
+    g_vid.frame.Reset();
+}
+void VideoClose() {
+    if (g_vid.engine) g_vid.engine->Shutdown();
+    g_vid.engine.Reset(); g_vid.frame.Reset();
+    g_vid.pixels.clear(); g_vid.pixels.shrink_to_fit();
+    if (g_vid.doc) docpv::Close();
+    g_vid.path.clear(); g_vid.nw = g_vid.nh = g_vid.dw = g_vid.dh = 0; g_vid.failed = false; g_vid.audio = g_vid.cover = g_vid.doc = false;
+}
+bool VideoOpen(const std::wstring& path, float maxW, float maxH) {
+    VideoClose();
+    if (!IsAudioFile(path) && IsDocPreviewFile(path)) {   // an Office document: a page's place (white), its previewer over it
+        if (!docpv::Open(path)) return false;
+        float w = maxW, h = maxH;   // (the whole room a picture would have)
+        g_vid.doc = true; g_vid.path = path; g_vid.maxW = maxW; g_vid.maxH = maxH;
+        g_vid.nw = g_vid.dw = std::max(40, (int)std::lround(w)); g_vid.nh = g_vid.dh = std::max(40, (int)std::lround(h));
+        g_vid.pixels.assign((size_t)g_vid.dw * g_vid.dh, 0xFFFFFFFFu);
+        g_vid.serial++;
+        StartFrames();
+        return true;
+    }
+    if (!g_mfStarted) g_mfStarted = SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_FULL));
+    if (!g_mfStarted) return false;
+    ComPtr<IMFMediaEngineClassFactory> factory;
+    ComPtr<IMFAttributes> attr;
+    auto* notify = new VideoNotify;
+    HRESULT hr = CoCreateInstance(kClsidMediaEngineFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr)) hr = MFCreateAttributes(&attr, 2);
+    if (SUCCEEDED(hr)) hr = attr->SetUnknown(kMediaEngineCallback, notify);
+    if (SUCCEEDED(hr)) hr = attr->SetUINT32(kMediaEngineOutputFormat, DXGI_FORMAT_B8G8R8A8_UNORM);
+    if (SUCCEEDED(hr)) hr = factory->CreateInstance(0, attr.Get(), &g_vid.engine);
+    notify->Release();
+    if (FAILED(hr) || !g_vid.engine) { Wh_Log(L"Video: no player (%08X)", (unsigned)hr); g_vid.engine.Reset(); return false; }
+    g_vid.path = path; g_vid.maxW = maxW; g_vid.maxH = maxH;
+    g_vid.audio = IsAudioFile(path);
+    if (g_vid.audio) {   // music: a square cover, not as big as a video
+        int side = std::max(2, (int)std::lround(std::min({maxW, maxH, 240 * g_layout.scale})));
+        g_vid.nw = g_vid.nh = g_vid.dw = g_vid.dh = side;
+        AudioCover(path, side);
+    } else VideoFit();
+    g_vid.engine->SetLoop(g_vid.audio ? FALSE : TRUE);
+    g_vid.engine->SetAutoPlay(TRUE);
+    g_vid.engine->SetMuted(g_videoMuted);
+    BSTR source = SysAllocString(path.c_str());
+    hr = g_vid.engine->SetSource(source);
+    SysFreeString(source);
+    if (FAILED(hr)) { Wh_Log(L"Video: can't open it (%08X)", (unsigned)hr); VideoClose(); return false; }
+    return true;
+}
+void OnVideoEvent(DWORD event) {
+    if (!g_vid.engine) return;
+    if (event == MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA && !g_vid.audio) {
+        DWORD w = 0, h = 0;
+        if (SUCCEEDED(g_vid.engine->GetNativeVideoSize(&w, &h)) && w && h) { g_vid.nw = (int)w; g_vid.nh = (int)h; VideoFit(); }
+    } else if (event == MF_MEDIA_ENGINE_EVENT_ERROR) {
+        g_vid.failed = true;
+        Wh_Log(L"Video: the player couldn't play it");
+    }
+    StartFrames();
+    if (g_preview && g_pv.video) { QueryPerformanceCounter(&g_pv.last); SetTimer(g_preview, kTimerPreviewAnim, 10, nullptr); }
+}
+// A new frame is due: copied into the pixels (true when there is a new one)
+bool VideoTick() {
+    if (!g_vid.engine || g_vid.dw <= 0 || g_vid.audio) return false;   // (music: its cover stays)
+    LONGLONG pts = 0;
+    if (g_vid.engine->OnVideoStreamTick(&pts) != S_OK) return false;
+    if (!g_vid.frame) {
+        ComPtr<IWICImagingFactory> wic;
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) ||
+            FAILED(wic->CreateBitmap(g_vid.dw, g_vid.dh, GUID_WICPixelFormat32bppBGRA, WICBitmapCacheOnDemand, &g_vid.frame)))
+            return false;
+    }
+    RECT dst{0, 0, g_vid.dw, g_vid.dh};
+    MFARGB black{0, 0, 0, 255};
+    if (HRESULT hr = g_vid.engine->TransferVideoFrame(g_vid.frame.Get(), nullptr, &dst, &black); FAILED(hr)) {
+        static bool told;
+        if (!told) { told = true; Wh_Log(L"Video: a frame couldn't be copied (%08X)", (unsigned)hr); }
+        return false;
+    }
+    WICRect all{0, 0, g_vid.dw, g_vid.dh};
+    ComPtr<IWICBitmapLock> lock;
+    if (FAILED(g_vid.frame->Lock(&all, WICBitmapLockRead, &lock))) return false;
+    UINT stride = 0, size = 0;
+    BYTE* data = nullptr;
+    lock->GetStride(&stride);
+    lock->GetDataPointer(&size, &data);
+    if (!data) return false;
+    g_vid.pixels.resize((size_t)g_vid.dw * g_vid.dh);
+    for (int y = 0; y < g_vid.dh; y++) {
+        const UINT32* row = (const UINT32*)(data + (size_t)y * stride);
+        UINT32* out = g_vid.pixels.data() + (size_t)y * g_vid.dw;
+        for (int x = 0; x < g_vid.dw; x++) out[x] = row[x] | 0xFF000000;
+    }
+    g_vid.serial++;
+    return true;
+}
+// The sound button: a round glass at the bottom right of the video
+D2D1_RECT_F VideoMuteRect(const D2D1_RECT_F& pic, float s) {
+    float d = std::min(28 * s, (pic.bottom - pic.top) / 3), m = 10 * s;
+    return D2D1::RectF(pic.right - m - d, pic.bottom - m - 4 * s - d, pic.right - m, pic.bottom - m - 4 * s);
+}
+void VideoToggleMute() {
+    g_videoMuted = !g_videoMuted;
+    if (g_vid.engine) g_vid.engine->SetMuted(g_videoMuted);
+    StartFrames();
+}
+void VideoTogglePause() {
+    if (!g_vid.engine) return;
+    if (g_vid.engine->IsPaused()) g_vid.engine->Play(); else g_vid.engine->Pause();
+    StartFrames();
+}
+// Draws the playing video in pic (its own D2D bitmap, refreshed when a new frame came), with a play sign while paused
+// and a thin progress line at the bottom
+void DrawVideoInto(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* br, const D2D1_RECT_F& pic, ComPtr<ID2D1Bitmap>& bmp, UINT& bmpSerial, float alpha, float s) {
+    if (!rt || g_vid.dw <= 0) return;
+    D2D1_SIZE_U want = D2D1::SizeU(g_vid.dw, g_vid.dh);
+    if (bmp && (bmp->GetPixelSize().width != want.width || bmp->GetPixelSize().height != want.height)) bmp.Reset();
+    if (!bmp) {
+        rt->CreateBitmap(want, D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &bmp);
+        bmpSerial = 0;
+    }
+    if (bmp && !g_vid.pixels.empty() && bmpSerial != g_vid.serial && g_vid.pixels.size() == (size_t)g_vid.dw * g_vid.dh) {
+        bmp->CopyFromMemory(nullptr, g_vid.pixels.data(), g_vid.dw * 4);
+        bmpSerial = g_vid.serial;
+    }
+    br->SetColor(D2D1::ColorF(0, 0, 0, alpha));
+    rt->FillRectangle(pic, br);
+    if (bmp && bmpSerial) rt->DrawBitmap(bmp.Get(), pic, alpha, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    if (g_vid.doc) {   // the previewer's window goes over it once the picture stands still
+        bool floating = g_drawingPreview;
+        bool show;
+        if (floating) show = g_pv.open && g_pv.t >= 1.0f;
+        else {
+            const Layout& L = g_layout;
+            float bottom = L.siriPanel.bottom > L.siriPanel.top ? std::min(L.viewBottom, L.siriPanel.bottom) : L.viewBottom;
+            show = g_shown && !g_closing && alpha >= 0.99f &&
+                   (g_rowIsVideo ? (g_rowExpandOpen && g_rowExpandAnim >= 1.0f)
+                                 : (g_wg.active && g_wg.kind == 3 && g_wg.phase == 1 && Now() - g_wg.morphAt >= 0.5));
+            if (g_rowIsVideo) {   // in the list: it scrolls with the rows, cut where the list ends
+                docpv::Place(g_wnd, pic, show, s, D2D1::RectF(L.clipLeft, L.viewTop, L.clipRight, bottom));
+                return;
+            }
+        }
+        docpv::Place(floating ? g_preview : (HWND)g_wnd, pic, show, s);
+        return;
+    }
+    D2D1_POINT_2F c = D2D1::Point2F((pic.left + pic.right) / 2, (pic.top + pic.bottom) / 2);
+    if (g_vid.failed) return;
+    bool paused = !g_vid.engine || g_vid.engine->IsPaused() || !bmpSerial;
+    if (g_vid.audio && !g_vid.cover && !paused) {   // music with no cover: a note
+        float u = std::min(pic.right - pic.left, pic.bottom - pic.top) / 100.0f;
+        br->SetColor(D2D1::ColorF(1, 1, 1, 0.92f * alpha));
+        rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x - 9 * u, c.y + 14 * u), 9 * u, 7 * u), br);
+        rt->FillRectangle(D2D1::RectF(c.x - 1 * u, c.y - 20 * u, c.x + 2.5f * u, c.y + 14 * u), br);
+        rt->FillRectangle(D2D1::RectF(c.x - 1 * u, c.y - 20 * u, c.x + 14 * u, c.y - 15 * u), br);
+    }
+    if (paused) {   // a round glass with a play sign
+        float r = std::min(26 * s, (pic.bottom - pic.top) / 4);
+        br->SetColor(D2D1::ColorF(0, 0, 0, 0.45f * alpha));
+        rt->FillEllipse(D2D1::Ellipse(c, r, r), br);
+        ComPtr<ID2D1PathGeometry> tri;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(&tri)) && SUCCEEDED(tri->Open(&sink))) {
+            float k = r * 0.42f;
+            sink->BeginFigure(D2D1::Point2F(c.x - k * 0.7f, c.y - k), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(c.x + k, c.y));
+            sink->AddLine(D2D1::Point2F(c.x - k * 0.7f, c.y + k));
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+            br->SetColor(D2D1::ColorF(1, 1, 1, 0.95f * alpha));
+            rt->FillGeometry(tri.Get(), br);
+        }
+    }
+    {   // the sound button: a speaker, with waves, or crossed out when muted
+        D2D1_RECT_F m = VideoMuteRect(pic, s);
+        D2D1_POINT_2F mc = D2D1::Point2F((m.left + m.right) / 2, (m.top + m.bottom) / 2);
+        float r = (m.right - m.left) / 2, u = r / 14.0f;
+        br->SetColor(D2D1::ColorF(0, 0, 0, 0.45f * alpha));
+        rt->FillEllipse(D2D1::Ellipse(mc, r, r), br);
+        ComPtr<ID2D1PathGeometry> spk;
+        ComPtr<ID2D1GeometrySink> sk;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(&spk)) && SUCCEEDED(spk->Open(&sk))) {
+            float x = mc.x - 5.5f * u;
+            sk->BeginFigure(D2D1::Point2F(x - 3 * u, mc.y - 2.5f * u), D2D1_FIGURE_BEGIN_FILLED);
+            sk->AddLine(D2D1::Point2F(x, mc.y - 2.5f * u));
+            sk->AddLine(D2D1::Point2F(x + 4 * u, mc.y - 6 * u));
+            sk->AddLine(D2D1::Point2F(x + 4 * u, mc.y + 6 * u));
+            sk->AddLine(D2D1::Point2F(x, mc.y + 2.5f * u));
+            sk->AddLine(D2D1::Point2F(x - 3 * u, mc.y + 2.5f * u));
+            sk->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sk->Close();
+            br->SetColor(D2D1::ColorF(1, 1, 1, 0.95f * alpha));
+            rt->FillGeometry(spk.Get(), br);
+        }
+        float wx = mc.x + 1.5f * u;
+        if (g_videoMuted) {
+            rt->DrawLine(D2D1::Point2F(wx + 1 * u, mc.y - 3 * u), D2D1::Point2F(wx + 7 * u, mc.y + 3 * u), br, 1.5f * u);
+            rt->DrawLine(D2D1::Point2F(wx + 1 * u, mc.y + 3 * u), D2D1::Point2F(wx + 7 * u, mc.y - 3 * u), br, 1.5f * u);
+        } else {
+            for (int i = 1; i <= 2; i++) {
+                ComPtr<ID2D1PathGeometry> arc;
+                ComPtr<ID2D1GeometrySink> as;
+                float rr = 3.0f * u * i;
+                if (SUCCEEDED(g_d2d->CreatePathGeometry(&arc)) && SUCCEEDED(arc->Open(&as))) {
+                    as->BeginFigure(D2D1::Point2F(wx + rr * 0.6f, mc.y - rr * 0.8f), D2D1_FIGURE_BEGIN_HOLLOW);
+                    as->AddArc(D2D1::ArcSegment(D2D1::Point2F(wx + rr * 0.6f, mc.y + rr * 0.8f), D2D1::SizeF(rr, rr), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+                    as->EndFigure(D2D1_FIGURE_END_OPEN);
+                    as->Close();
+                    rt->DrawGeometry(arc.Get(), br, 1.4f * u);
+                }
+            }
+        }
+    }
+    double dur = g_vid.engine ? g_vid.engine->GetDuration() : 0, now = g_vid.engine ? g_vid.engine->GetCurrentTime() : 0;
+    if (dur > 0 && std::isfinite(dur)) {
+        float p = (float)std::clamp(now / dur, 0.0, 1.0), y = pic.bottom - 3 * s;
+        br->SetColor(D2D1::ColorF(1, 1, 1, 0.25f * alpha));
+        rt->FillRectangle(D2D1::RectF(pic.left, y, pic.right, pic.bottom), br);
+        br->SetColor(D2D1::ColorF(1, 1, 1, 0.9f * alpha));
+        rt->FillRectangle(D2D1::RectF(pic.left, y, pic.left + (pic.right - pic.left) * p, pic.bottom), br);
+    }
+}
+std::wstring VideoInfo() {
+    std::wstring ext = ToLower(PathFindExtensionW(g_vid.path.c_str()));
+    if (!ext.empty()) { ext = ext.substr(1); for (auto& c : ext) c = (wchar_t)towupper(c); }
+    wchar_t info[96];
+    double dur = g_vid.engine ? g_vid.engine->GetDuration() : 0;
+    if (g_vid.doc) {   // a document: its type and size on disk
+        WIN32_FILE_ATTRIBUTE_DATA fa{};
+        double kb = GetFileAttributesExW(g_vid.path.c_str(), GetFileExInfoStandard, &fa) ? (((UINT64)fa.nFileSizeHigh << 32) | fa.nFileSizeLow) / 1024.0 : 0;
+        if (kb >= 1024) swprintf(info, 96, L"%ls   ·   %.1f MB", ext.c_str(), kb / 1024);
+        else swprintf(info, 96, L"%ls   ·   %.0f KB", ext.c_str(), std::max(1.0, kb));
+    } else if (g_vid.audio && dur > 0 && std::isfinite(dur)) swprintf(info, 96, L"%ls   ·   %d:%02d", ext.c_str(), (int)dur / 60, (int)dur % 60);
+    else if (g_vid.nw > 0 && dur > 0 && std::isfinite(dur))
+        swprintf(info, 96, L"%d × %d   ·   %ls   ·   %d:%02d", g_vid.nw, g_vid.nh, ext.c_str(), (int)dur / 60, (int)dur % 60);
+    else swprintf(info, 96, L"%ls", ext.c_str());
+    return info;
+}
+
+// A video of the Drop: in the launcher, under its row
+bool ToggleRowVideo(const std::wstring& key, const std::wstring& path) {
+    if (g_rowExpandKey == key && g_rowExpandOpen) { g_rowExpandOpen = false; StartFrames(); return true; }
+    const Layout& L = g_layout;
+    float s = L.scale;
+    if (g_rowIsVideo) VideoClose();
+    if (!VideoOpen(path, std::max(80 * s, L.cellWidth - 24 * s), 300 * s)) return false;
+    g_rowExpandKey = key; g_rowExpandPath = path; g_rowExpandOpen = true; g_rowExpandAnim = 0; g_rowIsVideo = true;
+    g_rxPixels.clear(); g_rxW = g_vid.dw; g_rxH = g_vid.dh;
+    g_rxBitmap.Reset(); g_rxSerial = 0;
+    UpdateRowExpand();
+    StartFrames();
+    return true;
+}
+// A file previewed (a picture, a video, or a document's thumbnail), in the way chosen; false: no preview for it
+bool IsCloudOnly(const std::wstring& path);
+bool PreviewFile(const std::wstring& key, const std::wstring& path) {
+    bool video = IsVideoFile(path) && !IsCloudOnly(path);   // (in the cloud only: its picture, not played, see LoadPreviewPicture)
+
+    int mode = g_settings.dropPreview;
+    if (mode == 2 && !g_layout.list) mode = 0;   // (the files shown as a grid: in a card)
+    if (mode == 0 && !g_settings.siri) mode = 1;
+    Wh_Log(L"Preview: %ls, shown as %d", video ? L"a video" : L"a picture or document", mode);
+    if (mode == 2) {
+        bool ok = video ? ToggleRowVideo(key, path) : ToggleRowPicture(key, path);
+        if (!ok) Wh_Log(L"Preview: couldn't open it in its row");
+        return ok;
+    }
+    if (mode == 0 && (video ? StartVideoWidget(path) : StartPictureWidget(path))) return true;
+    if (mode == 0) Wh_Log(L"Preview: no card in the launcher (room %d), a floating one", (int)(g_layout.height - g_layout.search.top));
+    bool ok = ShowPreview(path, nullptr);
+    if (!ok) Wh_Log(L"Preview: couldn't show it");
+    return ok;
+}
+// A video of the Drop: in a card in the launcher
+bool StartVideoWidget(const std::wstring& path) {
+    if (!g_settings.siri || !g_shown || g_closing) return false;
+    const Layout& L = g_layout;
+    float s = L.scale, pillW = std::round(g_settings.siriPillW * s), top = L.search.top;
+    float maxW = std::min(pillW, 560 * s) - 28 * s, maxH = L.height - top - kWgHead * s - 40 * s - 34 * s;
+    if (maxW < 80 * s || maxH < 80 * s || !VideoOpen(path, maxW, maxH)) return false;
+    CloseVoiceMenus();
+    SiriWidget w;
+    w.active = true; w.kind = 3; w.phase = 1;
+    w.from = L.search; w.morphAt = Now();
+    w.path = path; w.title = PathFindFileNameW(path.c_str()); w.info = VideoInfo();
+    w.pw = g_vid.dw; w.ph = g_vid.dh;
+    g_wg = w;
+    g_wgBitmap.Reset(); g_wgSerial = 0;
+    StartFrames();
+    return true;
+}
+// A PDF's first page is ready (made on a worker): the previews of that file showing its thumbnail meanwhile show it
+void PdfPageReady(const std::wstring& path) {
+    const Layout& L = g_layout;
+    float s = L.scale;
+    if (g_pv.open && !g_pv.video && !_wcsicmp(g_pv.path.c_str(), path.c_str()) && LoadPreviewPicture(path, nullptr, PreviewGeometry().s)) {
+        g_pvBitmap.Reset(); FreeSurfaceFor(g_pvSurf);
+        DrawPreview();
+    }
+    if (g_rowExpandOpen && !g_rowIsVideo && !_wcsicmp(g_rowExpandPath.c_str(), path.c_str()) &&
+        LoadPreviewPicture(path, nullptr, s, std::max(80 * s, L.cellWidth - 24 * s), 300 * s)) {
+        g_rxPixels = std::move(g_pv.pixels); g_rxW = g_pv.pw; g_rxH = g_pv.ph;
+        g_rxBitmap.Reset();
+        UpdateRowExpand();
+    }
+    if (g_wg.active && g_wg.kind == 2 && !_wcsicmp(g_wg.path.c_str(), path.c_str())) {
+        float pillW = std::round(g_settings.siriPillW * s), top = L.search.top;
+        float maxW = std::min(pillW, 560 * s) - 28 * s, maxH = L.height - top - kWgHead * s - 40 * s - 34 * s;
+        if (maxW >= 80 * s && maxH >= 80 * s && LoadPreviewPicture(path, nullptr, s, maxW, maxH)) {
+            g_wg.pixels = std::move(g_pv.pixels); g_wg.pw = g_pv.pw; g_wg.ph = g_pv.ph;
+            g_wgBitmap.Reset();
+        }
+    }
+    StartFrames();
+}
+// A picture of the Drop opened under its own row (a click on it, or on its row, closes it; another picture moves it)
+bool ToggleRowPicture(const std::wstring& key, const std::wstring& path) {
+    if (g_rowExpandKey == key && g_rowExpandOpen) { g_rowExpandOpen = false; StartFrames(); return true; }
+    const Layout& L = g_layout;
+    float s = L.scale;
+    if (!LoadPreviewPicture(path, nullptr, s, std::max(80 * s, L.cellWidth - 24 * s), 300 * s)) return false;
+    if (g_rowIsVideo) { g_rowIsVideo = false; VideoClose(); }
+    g_rowExpandKey = key; g_rowExpandPath = path; g_rowExpandOpen = true; g_rowExpandAnim = 0;
+    g_rxPixels = std::move(g_pv.pixels); g_rxW = g_pv.pw; g_rxH = g_pv.ph;
+    g_rxBitmap.Reset();
+    UpdateRowExpand();
+    StartFrames();
+    return true;
+}
+// A picture of the Drop shown inside the launcher (as large as the launcher's window allows)
+bool StartPictureWidget(const std::wstring& path) {
+    if (!g_settings.siri || !g_shown || g_closing) return false;
+    const Layout& L = g_layout;
+    float s = L.scale, pillW = std::round(g_settings.siriPillW * s), top = L.search.top;
+    float maxW = std::min(pillW, 560 * s) - 28 * s, maxH = L.height - top - kWgHead * s - 40 * s - 34 * s;
+    if (maxW < 80 * s || maxH < 80 * s || !LoadPreviewPicture(path, nullptr, s, maxW, maxH)) return false;
+    CloseVoiceMenus();
+    SiriWidget w;
+    w.active = true; w.kind = 2; w.phase = 1;
+    w.from = L.search; w.morphAt = Now();
+    w.path = path; w.title = PathFindFileNameW(path.c_str()); w.info = g_pv.info;
+    w.pixels = std::move(g_pv.pixels); w.pw = g_pv.pw; w.ph = g_pv.ph;
+    g_wg = w;
+    g_wgBitmap.Reset();
+    StartFrames();
+    return true;
+}
+
+
+bool DropThumbFor(const std::wstring& key, std::vector<UINT32>& pixels, int& size) {
+    DropItem* d = FindDropItem(key);
+    return d && DropThumb(*d, pixels, size);
+}
+bool ClipTabEmpty() { return g_clipHistory.empty() && !(g_settings.dropEnabled && !g_dropItems.empty()); }
+
 constexpr UINT_PTR kTimerClipRetry = 10;
 int g_clipRetries;
+void ClipHistoryPut(const std::wstring& text, double copiedAt);
 void OnClipboardUpdate() {
     if (g_shown && g_settings.siri && g_siriTab == 2) StartFrames();   // the box can come out now
     if (!g_settings.clipEnabled) return;
@@ -11349,11 +20651,56 @@ void OnClipboardUpdate() {
     }
     g_clipRetries = 0;
     if (g_clipReadResult == 2) return;   // marked as secret by the app that copied (passwords): not kept
-    if (text.find_first_not_of(L" \t\r\n") == std::wstring::npos) return;   // no text (an image, files...)
+    if (text.find_first_not_of(L" \t\r\n") == std::wstring::npos) {   // no text: a picture (a screenshot, an image copied or cut)?
+        auto* job = new ClipImageJob;
+        job->copiedAt = Now();
+        if (!ReadClipboardDib(job->dib)) { delete job; return; }   // (files, or nothing the history keeps)
+        g_clipImageQueue.push_back(job);   // (waits for a worker when 4 are busy)
+        ClipImagePump();
+        return;   // (it joins the history when it's compressed: ClipImageReady)
+    }
+    ClipHistoryPut(text, Now());
+}
+// A picture compressed by its worker: into the history, where it was copied (texts copied since stay above it)
+void ClipImageReady(ClipImageJob* done) {
+    std::unique_ptr<ClipImageJob> job(done);
+    if (g_clipImageRunning > 0) g_clipImageRunning--;
+    ClipImagePump();   // (the next waiting picture, if any)
+    if (!job->ok || !g_settings.clipEnabled) return;
+    std::wstring key;
+    for (auto& [k, v] : g_clipImages)
+        if (v.hash == job->image.hash && v.w == job->image.w && v.h == job->image.h) { key = k; break; }   // the same picture again: goes back to the top
+    if (key.empty()) {
+        static UINT seq;
+        key = std::wstring(1, kClipImageMark) + L"img:" + std::to_wstring(++seq);
+        g_clipImages[key] = std::move(job->image);
+    }
+    ClipHistoryPut(key, job->copiedAt);
+}
+// Something copied (a text, or a picture's key) at that time: at its place in the history, the newest first
+void ClipHistoryPut(const std::wstring& text, double copiedAt) {
     auto it = std::find(g_clipHistory.begin(), g_clipHistory.end(), text);
     if (it != g_clipHistory.end()) g_clipHistory.erase(it);
-    g_clipHistory.insert(g_clipHistory.begin(), text);
-    g_clipTimes[text] = Now();
+    size_t at = 0;
+    while (at < g_clipHistory.size()) {
+        auto t = g_clipTimes.find(g_clipHistory[at]);
+        if (t == g_clipTimes.end() || t->second <= copiedAt) break;
+        at++;
+    }
+    g_clipHistory.insert(g_clipHistory.begin() + at, text);
+    g_clipTimes[text] = copiedAt;
+    // Only the newest pictures stay (each one can take megabytes)
+    size_t pictures = 0, bytes = 0;   // (newest first: the older ones go past the count or the total size)
+    for (size_t k = 0; k < g_clipHistory.size();) {
+        bool drop = false;
+        if (IsClipImage(g_clipHistory[k])) {
+            const ClipImage* im = FindClipImage(g_clipHistory[k]);
+            bytes += im ? im->png.size() : 0;
+            drop = ++pictures > kClipImagesMax || (pictures > 1 && bytes > kClipImagesBytesMax);
+        }
+        if (drop) { g_clipTimes.erase(g_clipHistory[k]); g_clipHistory.erase(g_clipHistory.begin() + k); }
+        else k++;
+    }
     TrimClipHistory((size_t)std::max(0, g_settings.clipMax));
     PruneClipHistory();
     if (g_shown && g_siriTab == 2) RefreshTabItems(false);
@@ -11414,8 +20761,13 @@ void OnRenameChar(WCHAR ch) {
     Render();
 }
 
+void CloseWidget();
 void OnChar(WCHAR ch) {
     if (g_closing) return;
+    if (ch == L' ' && g_voiceSpaceEaten && ChatIsOpen()) { g_voiceSpaceEaten = false; return; }
+    if (ChatIsOpen()) { if (g_wg.phase == 1) ChatChar(ch); return; }   // a conversation: the keys write its question
+    if (g_wg.active && ch >= L' ') CloseWidget();   // typing: the widget goes and the bar takes the text
+    if (ch == L' ' && g_voiceSpaceEaten) { g_voiceSpaceEaten = false; return; }   // the space of the voice shortcut (the microphone)
     if (g_gear.shown) { g_gear.shown = false; g_gear.hover = false; StartFrames(); }
     if (g_menu.open && g_menu.category && !g_menu.closing) { g_menu.closing = true; g_menu.hover = -1; StartFrames(); }
     if (g_menu.open && !g_menu.category) return;
@@ -11488,8 +20840,27 @@ void EndPicker(bool save);
 void OnChipClick(int chip);
 void OpenCategoryMenu();
 
+bool PreviewShown();
 void OnKeyDown(WPARAM key) {
     if (g_closing) return;
+    if (key == VK_ESCAPE && PreviewShown()) { ClosePreview(false); return; }   // (the picture card goes first)
+    if (key == VK_ESCAPE && g_qs.active && g_qs.phase == 0 && g_qs.target.rfind(L"powerwait:", 0) == 0) {   // the power action: not done
+        Wh_Log(L"Power: %ls canceled", g_qs.target.c_str() + 10);
+        g_qs.target.clear();
+        g_qs.from = g_layout.search; g_qs.phase = 1; g_qs.phaseAt = g_qs.morphAt = Now();   // ("Cancelado", then the bar)
+        tts::Reply(g_qs.done);
+        StartFrames();
+        return;
+    }
+    if (key == VK_ESCAPE && g_wg.active) { CloseWidget(); return; }
+    if (key == VK_ESCAPE && g_voiceListening) { StopVoice(); return; }
+    if (g_voiceShortcut.valid && !g_voiceShortcut.alt && key == g_voiceShortcut.vk && (GetKeyState(VK_CONTROL) & 0x8000) && ((GetKeyState(VK_SHIFT) & 0x8000) != 0) == g_voiceShortcut.shift &&
+        g_settings.voiceSearch && !g_cfg.active) {
+        g_voiceSpaceEaten = true;
+        ToggleVoice();
+        return;
+    }
+    if (ChatIsOpen()) return;   // (a conversation: its keys come as characters)
     if (key == VK_ESCAPE && g_gear.shown) { g_gear.shown = false; g_gear.hover = false; StartFrames(); return; }
     if (key == VK_ESCAPE && g_siriTab == 4 && g_query.empty()) { GhClose(true); return; }   // leaves the icon gallery
     bool categoryKey = g_menu.category && (GetKeyState(VK_CONTROL) & 0x8000) != 0;   // a category shortcut while the menu is open
@@ -11573,9 +20944,18 @@ void OnKeyDown(WPARAM key) {
     if (key >= '1' && key <= '9' && ctrlDown && g_openFolderIndex < 0) {
         int n = (int)(key - '1');
         // Actions (sign out, shut down...) only run from a click or Enter, never from Ctrl+digit
-        if (n < (int)g_layoutItems.size()) {
-            App* target = ResolveApp(g_layoutItems[n]);
-            if (!target || target->kind != 4) LaunchApp(g_layoutItems[n]);
+        // Skip placeholder slots (-1) and group title rows (kind 6) to reach the n-th real item
+        int real = -1, count = 0;
+        for (int i = 0; i < (int)g_layoutItems.size(); i++) {
+            if (g_layoutItems[i] < 0) continue;
+            const App* a = ResolveApp(g_layoutItems[i]);
+            if (a && a->kind == 6) continue;   // group title: not launchable
+            if (count == n) { real = i; break; }
+            count++;
+        }
+        if (real >= 0) {
+            App* target = ResolveApp(g_layoutItems[real]);
+            if (!target || target->kind != 4) LaunchApp(g_layoutItems[real]);
         }
         return;
     }
@@ -11639,7 +21019,10 @@ void OnKeyDown(WPARAM key) {
             else if (g_settings.siri && g_siriExpanded) CollapseSiri();
             else Close();
             break;
-        case VK_RETURN: if (g_selected >= 0 && g_selected < (int)g_layoutItems.size()) LaunchApp(g_layoutItems[g_selected]); break;
+        case VK_RETURN:
+            if (ChatWouldAsk()) { std::wstring q = g_query; ChatAsk(q); break; }   // "— Ask Siri"
+            if (g_selected >= 0 && g_selected < (int)g_layoutItems.size()) LaunchApp(g_layoutItems[g_selected]);
+            break;
         case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: {
             int columns = g_layout.columns;
             MoveSelection(key == VK_LEFT ? -1 : key == VK_RIGHT ? 1 : key == VK_UP ? -columns : columns);
@@ -12155,6 +21538,7 @@ void FitCategoryMenu();
 void OpenCategoryMenu() {
     // While the power options are showing (button or typed "shut down"), the bar does not offer the categories
     if (g_powerPillWanted || g_powerPillAnim > 0.01f) return;
+    if (g_voiceOrb > 0.0f || g_qs.active || g_wg.active || (VoiceOrbOn() && g_voiceListening)) return;   // (listening as a sphere, or an action's status)
     const Layout& L = g_layout;
     float s = L.scale;
     std::vector<MenuItem> items;
@@ -12540,6 +21924,9 @@ void ExecuteMenu(int id) {
         case kMenuClipClear:
             ClearClipboardAll();
             break;
+        case kMenuDropClear:
+            ClearDrop();
+            break;
         case kMenuHistClear:
             g_searchHistory.clear(); SaveSearchHistory(); RefreshTabItems(true);
             break;
@@ -12559,6 +21946,7 @@ void ExecuteMenu(int id) {
         case kMenuResetIcon:
             if (app) { g_customIcons.erase(app->target); SaveCustomIcons(); ResetAppIcon(*app); Render(); }
             break;
+        case kMenuRunAdmin: if (app) RunAsAdmin(*app); break;
         case kMenuUninstall:
             if (app) {
                 std::wstring target = app->target;
@@ -12583,10 +21971,584 @@ void RunPowerChoice(int id) {
 // Category shortcuts with the launcher closed: registered hotkeys (no keyboard hook), only while the option is on.
 // Not while the settings panel is recording a new shortcut (it must get the keys itself)
 constexpr int kHotkeyBase = 100;   // + tab
+constexpr int kHotkeyVoice = 120;  // the voice shortcut
+bool g_voiceHotkeyOn;
+
+// "Hey Siri": Windows' own offline recognizer (SAPI, on this PC) listens only for the phrase; nothing goes anywhere
+// until it is heard, then the voice search starts as with the shortcut. Its recognizers are English, Spanish, French,
+// German, Japanese and Chinese (none in Portuguese): an English one hears "Hey Siri"
+constexpr UINT WM_APP_HEYSIRI = WM_APP + 18;   // wParam 1 heard, 2 no English recognizer, 3 it could not start
+namespace heysiri {
+const CLSID kClsidCategory = {0xa910187f, 0x0c7a, 0x45ac, {0x92, 0xcc, 0x59, 0xed, 0xaf, 0xb7, 0x7b, 0x53}};
+const CLSID kClsidAudioIn = {0xcf3d2e50, 0x53f2, 0x11d2, {0x96, 0x0c, 0x00, 0xc0, 0x4f, 0x8e, 0xe6, 0x28}};
+const CLSID kClsidInproc = {0x41b89b6b, 0x9399, 0x11d2, {0x96, 0x23, 0x00, 0xc0, 0x4f, 0x8e, 0xe6, 0x28}};
+constexpr ULONGLONG Interest(SPEVENTENUM e) { return (1ULL << e) | (1ULL << SPEI_RESERVED1) | (1ULL << SPEI_RESERVED2); }
+HANDLE g_thread, g_stop;
+void ClearEvent(SPEVENT& e) {
+    if (e.elParamType == SPET_LPARAM_IS_OBJECT && e.lParam) ((IUnknown*)e.lParam)->Release();
+    else if ((e.elParamType == SPET_LPARAM_IS_POINTER || e.elParamType == SPET_LPARAM_IS_STRING) && e.lParam) CoTaskMemFree((void*)e.lParam);
+}
+void Tell(WPARAM what) { if (HWND w = g_wnd) PostMessageW(w, WM_APP_HEYSIRI, what, 0); }
+constexpr ULONGLONG kEvents = Interest(SPEI_RECOGNITION) | Interest(SPEI_FALSE_RECOGNITION) | Interest(SPEI_SOUND_START) |
+                               Interest(SPEI_INTERFERENCE) | Interest(SPEI_END_SR_STREAM);
+// ---- "Hey Siri, abrir o Spotify" in one breath ----
+// Besides the phrase alone, a rule of the phrase followed by anything (the recognizer's "garbage" wildcard), with the
+// audio it heard kept: what came after "Siri" is cut from it and handed to AI speech, so nothing has to be said again.
+// Without it (an older recognizer), the phrase alone still works and Siri listens after it
+constexpr float kNearMiss = 0.5f;   // a rejected phrase this close counts (seen: Portuguese "Siri" at 0.54)
+SRWLOCK g_cmdLock = SRWLOCK_INIT;
+std::vector<short> g_cmdPcm;   // what was said after the phrase: 16 kHz mono
+DWORD g_cmdAt;
+bool AddCommandRule(ISpRecoGrammar* grammar, ISpRecoContext* ctx) {
+    SPSTATEHANDLE cmd = nullptr, after = nullptr;
+    HRESULT hr;
+    if (FAILED(hr = ctx->SetAudioOptions(SPAO_RETAIN_AUDIO, nullptr, nullptr)) || FAILED(hr = grammar->GetRule(L"wakecmd", 0, SPRAF_TopLevel | SPRAF_Active, TRUE, &cmd)) ||
+        FAILED(hr = grammar->CreateNewState(cmd, &after))) {
+        Wh_Log(L"Hey Siri: no phrase-with-command rule (%08X)", (unsigned)hr);
+        return true;   // (the phrase alone still works)
+    }
+    for (PCWSTR p : {L"hey siri", L"hi siri", L"oy siri", L"ay siri"}) grammar->AddWordTransition(cmd, after, p, L" ", SPWT_LEXICAL, 1.0f, nullptr);
+    hr = grammar->AddRuleTransition(after, nullptr, SPRULETRANS_WILDCARD, 1.0f, nullptr);
+    Wh_Log(L"Hey Siri: phrase with a command after it %ls (%08X)", SUCCEEDED(hr) ? L"on" : L"not available", (unsigned)hr);
+    return true;
+}
+// Keeps what was said after "Siri" (from the kept audio) for AI speech: 16-bit PCM, made mono and 16 kHz
+void KeepCommandAudio(ISpRecoResult* r, const SPPHRASE* ph) {
+    ULONG end = 0;
+    bool found = false;
+    for (ULONG i = 0; i < ph->Rule.ulCountOfElements; i++) {
+        const SPPHRASEELEMENT& el = ph->pElements[i];
+        if (el.pszLexicalForm && !_wcsicmp(el.pszLexicalForm, L"siri")) { end = el.ulRetainedStreamOffset + el.ulRetainedSizeBytes; found = true; }
+    }
+    ComPtr<ISpStreamFormat> st;
+    if (!found || (FAILED(r->GetAudio(0, 0, &st)) && FAILED(r->GetAudio(0, ph->Rule.ulCountOfElements, &st))) || !st) {
+        Wh_Log(L"Hey Siri: the command's audio isn't there (%d): listening after the phrase", (int)found);
+        return;
+    }
+    GUID fmt{};
+    WAVEFORMATEX* wf = nullptr;
+    if (FAILED(st->GetFormat(&fmt, &wf)) || !wf) return;
+    int ch = wf->nChannels, rate = (int)wf->nSamplesPerSec;
+    bool pcm16 = wf->wFormatTag == WAVE_FORMAT_PCM && wf->wBitsPerSample == 16 && ch >= 1 && ch <= 2 && rate >= 8000;
+    CoTaskMemFree(wf);
+    if (!pcm16) { Wh_Log(L"Hey Siri: the command's audio is in another format"); return; }
+    std::string data;
+    LARGE_INTEGER zero{};
+    st->Seek(zero, STREAM_SEEK_SET, nullptr);
+    char buf[16384];
+    ULONG got = 0;
+    while (SUCCEEDED(st->Read(buf, sizeof(buf), &got)) && got) { data.append(buf, got); if (data.size() > 4u << 20) break; }
+    size_t frame = (size_t)ch * 2, start = end - end % frame;
+    if (data.size() <= start) return;
+    size_t n = (data.size() - start) / frame;
+    const short* src = (const short*)(data.data() + start);
+    std::vector<short> mono(n);
+    for (size_t i = 0; i < n; i++) mono[i] = ch == 2 ? (short)((src[2 * i] + src[2 * i + 1]) / 2) : src[i];
+    std::vector<short> out;
+    if (rate == 16000) out.swap(mono);
+    else {   // (to 16 kHz, as AI speech records)
+        size_t m = (size_t)((double)n * 16000 / rate);
+        out.resize(m);
+        for (size_t i = 0; i < m; i++) {
+            double x = (double)i * rate / 16000;
+            size_t a = (size_t)x;
+            double f = x - a;
+            out[i] = a + 1 < n ? (short)(mono[a] * (1 - f) + mono[a + 1] * f) : mono[std::min(a, n - 1)];
+        }
+    }
+    if (out.size() < 16000 / 2) { Wh_Log(L"Hey Siri: little after the phrase: listening after it"); return; }   // (under half a second)
+    {   // speech in it: at least a quarter of a second of 20 ms pieces as loud as AI speech takes speech to be
+        int loud = 0;
+        for (size_t i = 0; i + 320 <= out.size(); i += 320) {
+            long sum = 0;
+            for (size_t k = i; k < i + 320; k++) sum += std::abs((int)out[k]);
+            if (sum / 320 > 300) loud++;
+        }
+        if (loud < 12) { Wh_Log(L"Hey Siri: only silence after the phrase (%d): listening after it", loud); return; }
+    }
+    Wh_Log(L"Hey Siri: %d ms said after the phrase, for AI speech", (int)(out.size() / 16));
+    AcquireSRWLockExclusive(&g_cmdLock);
+    g_cmdPcm.swap(out);
+    g_cmdAt = GetTickCount();
+    ReleaseSRWLockExclusive(&g_cmdLock);
+}
+// The command said with the phrase, if there is a recent one (taken: used once)
+bool PopCommandAudio(std::vector<short>& out) {
+    AcquireSRWLockExclusive(&g_cmdLock);
+    bool fresh = !g_cmdPcm.empty() && GetTickCount() - g_cmdAt < 8000;
+    if (fresh) out.swap(g_cmdPcm);
+    g_cmdPcm.clear();
+    ReleaseSRWLockExclusive(&g_cmdLock);
+    return fresh;
+}
+// The recognizer's input: Windows' microphone for calls (the one AI speech records), found among SAPI's audio inputs by
+// its name; when it can't be told apart, the audio object (Windows' default microphone)
+HRESULT SetMicrophone(ISpRecognizer* rec, IUnknown* fallback) {
+    UINT device = quickaudio::CommsWaveIn();
+    WAVEINCAPSW caps{};
+    if (device != WAVE_MAPPER && waveInGetDevCapsW(device, &caps, sizeof(caps)) == MMSYSERR_NOERROR && caps.szPname[0]) {
+        ComPtr<ISpObjectTokenCategory> cat;
+        ComPtr<IEnumSpObjectTokens> en;
+        ULONG n = 0;
+        if (SUCCEEDED(CoCreateInstance(kClsidCategory, nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)cat.GetAddressOf())) &&
+            SUCCEEDED(cat->SetId(SPCAT_AUDIOIN, FALSE)) && SUCCEEDED(cat->EnumTokens(nullptr, nullptr, &en)) && en && SUCCEEDED(en->GetCount(&n)))
+            for (ULONG i = 0; i < n; i++) {
+                ComPtr<ISpObjectToken> t;
+                LPWSTR name = nullptr;
+                if (FAILED(en->Item(i, &t)) || !t || FAILED(t->GetStringValue(nullptr, &name)) || !name) continue;
+                bool same = _wcsnicmp(name, caps.szPname, wcslen(caps.szPname)) == 0;   // (waveIn's names are cut at 31 letters)
+                if (same) {
+                    HRESULT hr = rec->SetInput(t.Get(), TRUE);
+                    Wh_Log(L"Hey Siri: microphone \"%ls\" (%08X)", name, (unsigned)hr);
+                    CoTaskMemFree(name);
+                    if (SUCCEEDED(hr)) return hr;
+                    break;
+                }
+                CoTaskMemFree(name);
+            }
+    }
+    Wh_Log(L"Hey Siri: Windows' default microphone%ls%ls", caps.szPname[0] ? L" (for calls: " : L"", caps.szPname[0] ? (std::wstring(caps.szPname) + L")").c_str() : L"");
+    return rec->SetInput(fallback, TRUE);
+}
+// Listens until stopped; true: its audio stopped or stalled, to be started again
+bool Listen(HANDLE stop) {
+    HRESULT hr;
+    ComPtr<ISpObjectTokenCategory> cat;
+    if (FAILED(hr = CoCreateInstance(kClsidCategory, nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)cat.GetAddressOf())) ||
+        FAILED(hr = cat->SetId(SPCAT_RECOGNIZERS, FALSE))) {
+        Wh_Log(L"Hey Siri: no speech recognizers here (%08X)", (unsigned)hr);
+        Tell(2);
+        return false;
+    }
+    {   // every recognizer on this PC (for the log)
+        ComPtr<IEnumSpObjectTokens> all;
+        ULONG n = 0;
+        if (SUCCEEDED(cat->EnumTokens(nullptr, nullptr, &all)) && all && SUCCEEDED(all->GetCount(&n)))
+            for (ULONG i = 0; i < n; i++) {
+                ComPtr<ISpObjectToken> t;
+                LPWSTR name = nullptr, id = nullptr;
+                if (FAILED(all->Item(i, &t)) || !t) continue;
+                t->GetStringValue(nullptr, &name);
+                t->GetId(&id);
+                Wh_Log(L"Hey Siri: recognizer \"%ls\" (%ls)", name ? name : L"?", id ? id : L"?");
+                CoTaskMemFree(name); CoTaskMemFree(id);
+            }
+        Wh_Log(L"Hey Siri: %u recognizers", n);
+    }
+    ComPtr<ISpObjectToken> token;
+    for (PCWSTR lang : {L"Language=409", L"Language=809", L"Language=c09", L"Language=1009", L"Language=4809"}) {
+        ComPtr<IEnumSpObjectTokens> en;
+        if (SUCCEEDED(cat->EnumTokens(lang, nullptr, &en)) && en && en->Next(1, &token, nullptr) == S_OK && token) break;
+        token.Reset();
+    }
+    if (!token) { Wh_Log(L"Hey Siri: no English speech recognizer on this PC"); Tell(2); return false; }
+    ComPtr<ISpRecognizer> rec;
+    ComPtr<IUnknown> audio;
+    ComPtr<ISpRecoContext> ctx;
+    ComPtr<ISpRecoGrammar> grammar;
+    SPSTATEHANDLE rule = nullptr;
+    const char* step = "recognizer";
+    if (SUCCEEDED(hr = CoCreateInstance(kClsidInproc, nullptr, CLSCTX_ALL, __uuidof(ISpRecognizer), (void**)rec.GetAddressOf())) &&
+        SUCCEEDED(hr = rec->SetRecognizer(token.Get())) && (step = "microphone") &&
+        SUCCEEDED(hr = CoCreateInstance(kClsidAudioIn, nullptr, CLSCTX_ALL, IID_IUnknown, (void**)audio.GetAddressOf())) &&
+        SUCCEEDED(hr = SetMicrophone(rec.Get(), audio.Get())) && (step = "context") && SUCCEEDED(hr = rec->CreateRecoContext(&ctx)) &&
+        SUCCEEDED(hr = ctx->SetNotifyWin32Event()) && SUCCEEDED(hr = ctx->SetInterest(kEvents, kEvents)) &&
+        (step = "grammar") && SUCCEEDED(hr = ctx->CreateGrammar(1, &grammar)) &&
+        SUCCEEDED(hr = grammar->GetRule(L"wake", 0, SPRAF_TopLevel | SPRAF_Active, TRUE, &rule)) &&
+        SUCCEEDED(hr = grammar->AddWordTransition(rule, nullptr, L"hey siri", L" ", SPWT_LEXICAL, 1.0f, nullptr)) &&
+        SUCCEEDED(hr = grammar->AddWordTransition(rule, nullptr, L"hi siri", L" ", SPWT_LEXICAL, 1.0f, nullptr)) &&
+        // "Oi Siri": the recognizer is English, so it is written as it sounds there ("oy")
+        SUCCEEDED(hr = grammar->AddWordTransition(rule, nullptr, L"oy siri", L" ", SPWT_LEXICAL, 1.0f, nullptr)) &&
+        SUCCEEDED(hr = grammar->AddWordTransition(rule, nullptr, L"ay siri", L" ", SPWT_LEXICAL, 1.0f, nullptr)) &&   // ("Ei Siri")
+        AddCommandRule(grammar.Get(), ctx.Get()) &&
+        SUCCEEDED(hr = grammar->Commit(0)) && SUCCEEDED(hr = grammar->SetRuleState(nullptr, nullptr, SPRS_ACTIVE))) {
+        Wh_Log(L"Hey Siri: listening for the phrase");
+    } else {
+        Wh_Log(L"Hey Siri: could not start (%hs, %08X)", step, (unsigned)hr);
+        Tell(3);
+        return false;
+    }
+    // Events; every 20 s a look at the audio: when it stopped or stalls (the microphone went away or another program
+    // took it), the listener starts again
+    HANDLE waits[2] = {stop, ctx->GetNotifyEventHandle()};
+    ULONGLONG lastPos = 0;
+    int sounds = 0, others = 0;
+    for (;;) {
+        DWORD w = WaitForMultipleObjects(2, waits, FALSE, 20000);
+        if (w == WAIT_OBJECT_0 || w == WAIT_FAILED) break;   // (turned off)
+        if (w == WAIT_TIMEOUT) {
+            SPRECOGNIZERSTATUS st{};
+            if (SUCCEEDED(rec->GetStatus(&st))) {
+                bool stalled = st.AudioStatus.State != SPAS_RUN || (lastPos && st.AudioStatus.CurDevicePos == lastPos);
+                if (stalled) {
+                    Wh_Log(L"Hey Siri: the microphone's audio %ls: listening again", st.AudioStatus.State != SPAS_RUN ? L"stopped" : L"stalled");
+                    rec->SetRecoState(SPRST_INACTIVE);
+                    return true;
+                }
+                lastPos = st.AudioStatus.CurDevicePos;
+            }
+            continue;
+        }
+        SPEVENT e{};
+        ULONG got = 0;
+        bool restart = false;
+        while (ctx->GetEvents(1, &e, &got) == S_OK && got) {
+            if (e.eEventId == SPEI_RECOGNITION && e.elParamType == SPET_LPARAM_IS_OBJECT && e.lParam) {
+                SPPHRASE* phrase = nullptr;
+                int confidence = SP_LOW_CONFIDENCE;
+                float engine = 0;
+                bool withCommand = false;
+                auto* result = (ISpRecoResult*)e.lParam;
+                if (SUCCEEDED(result->GetPhrase(&phrase)) && phrase) {
+                    confidence = phrase->Rule.Confidence;
+                    engine = phrase->Rule.SREngineConfidence;
+                    withCommand = phrase->Rule.pszName && !wcscmp(phrase->Rule.pszName, L"wakecmd");
+                }
+                // Seen: the phrase at engine 0.66 to 0.95 (high confidence above 0.8); talk around taken for it at 0.62
+                int sens = g_settings.heySiriSensitivity;
+                bool ok = sens == 0 ? confidence >= SP_HIGH_CONFIDENCE || engine >= 0.80f
+                        : sens == 1 ? confidence >= SP_HIGH_CONFIDENCE || (confidence >= SP_NORMAL_CONFIDENCE && engine >= 0.65f)
+                                    : confidence >= SP_NORMAL_CONFIDENCE;
+                Wh_Log(L"Hey Siri: heard%ls (confidence %d, engine %.2f)%ls", withCommand ? L" with more after it" : L"", confidence, engine,
+                       ok ? L": starting" : L": too unsure, ignored");
+                if (ok && withCommand && phrase) KeepCommandAudio(result, phrase);   // ("Hey Siri, abrir o Spotify": the rest, for AI speech)
+                if (phrase) CoTaskMemFree(phrase);
+                if (ok) Tell(1);
+            } else if (e.eEventId == SPEI_SOUND_START && sounds < 3) {
+                Wh_Log(L"Hey Siri: hearing sound from the microphone");   // (the first few: the audio arrives)
+                sounds++;
+            } else if (e.eEventId == SPEI_FALSE_RECOGNITION && others < 12) {
+                float engine = -1;   // (how close it came: to tell a missed phrase from other talk)
+                SPPHRASE* phrase = nullptr;
+                auto* result = e.elParamType == SPET_LPARAM_IS_OBJECT ? (ISpRecoResult*)e.lParam : nullptr;
+                if (result && SUCCEEDED(result->GetPhrase(&phrase)) && phrase) engine = phrase->Rule.SREngineConfidence;
+                // A near miss (the phrase said with an accent the English recognizer half-knows): taken as the phrase
+                bool closeEnough = g_settings.heySiriSensitivity == 2 && engine >= kNearMiss;   // (high sensitivity only)
+                Wh_Log(L"Hey Siri: heard speech, not the phrase (engine %.2f)%ls", engine, closeEnough ? L": close enough, starting" : L"");
+                if (closeEnough) {
+                    if (phrase && phrase->Rule.pszName && !wcscmp(phrase->Rule.pszName, L"wakecmd")) KeepCommandAudio(result, phrase);
+                    Tell(5);   // (a near miss: not right after Siri listened, when it is the command itself being heard)
+                }
+                if (phrase) CoTaskMemFree(phrase);
+                others++;
+            } else if (e.eEventId == SPEI_INTERFERENCE && others < 5) {
+                Wh_Log(L"Hey Siri: the audio is hard to hear (interference %d)", (int)e.lParam);
+                others++;
+            } else if (e.eEventId == SPEI_END_SR_STREAM) {
+                Wh_Log(L"Hey Siri: the microphone's audio ended: listening again");
+                restart = true;
+            }
+            ClearEvent(e);
+            e = SPEVENT{};
+        }
+        if (restart) { rec->SetRecoState(SPRST_INACTIVE); return true; }
+    }
+    rec->SetRecoState(SPRST_INACTIVE);
+    return false;
+}
+// The listener's thread: its own stop event comes as its parameter (it closes it), so a stopped thread never sees
+// the event of the next one
+std::atomic<bool> g_gaveUp{false};   // the listener ended after its restarts ran out (not because it couldn't start)
+DWORD WINAPI Thread(void* param) {
+    HANDLE stop = (HANDLE)param;
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    int tries = 0;
+    for (; tries < 30; tries++) {   // (started again when its audio stops; not in a loop forever)
+        ULONGLONG began = GetTickCount64();
+        if (!Listen(stop)) break;   // (stopped, or it can't start: no English recognizer, no microphone)
+        if (GetTickCount64() - began > 600000) tries = 0;   // (it listened a while: a sleep or a new microphone, not a fault)
+        if (WaitForSingleObject(stop, 2000) == WAIT_OBJECT_0) break;
+    }
+    if (tries >= 30) { g_gaveUp = true; Wh_Log(L"Hey Siri: stopped after many restarts; it starts again when the launcher opens"); }
+    if (SUCCEEDED(com)) CoUninitialize();
+    CloseHandle(stop);
+    return 0;
+}
+std::vector<HANDLE> g_stopped;   // threads told to stop, not waited for yet (joined at unload, or once they ended)
+void ForgetEnded() {
+    std::erase_if(g_stopped, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+}
+// Told to stop (it ends within a moment: its waits watch the event); never waited for here, on the launcher's thread
+void Stop() {
+    if (!g_thread) return;
+    SetEvent(g_stop);
+    CloseHandle(g_stop);   // (the thread has its own copy)
+    g_stopped.push_back(g_thread);
+    g_thread = g_stop = nullptr;
+}
+// At unload: every listener thread has ended (they run code from this module)
+void Join() {
+    Stop();
+    for (HANDLE h : g_stopped) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    g_stopped.clear();
+}
+// On while the option (and the voice search) is: started or stopped to match. A listener that gave up after its
+// restarts ran out is started again (one that ended because it can't start isn't: its warning was shown once)
+void Update() {
+    ForgetEnded();
+    if (g_thread && g_gaveUp && WaitForSingleObject(g_thread, 0) == WAIT_OBJECT_0) {
+        g_gaveUp = false;
+        CloseHandle(g_thread); CloseHandle(g_stop); g_thread = g_stop = nullptr;
+    }
+    bool want = g_settings.voiceSearch && g_settings.heySiri;
+    if (want == (g_thread != nullptr)) return;
+    if (!want) { Stop(); return; }
+    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE mine = nullptr;
+    if (g_stop && DuplicateHandle(GetCurrentProcess(), g_stop, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        g_thread = CreateThread(nullptr, 0, Thread, mine, 0, nullptr);
+        if (!g_thread) CloseHandle(mine);
+    }
+    if (!g_thread && g_stop) { CloseHandle(g_stop); g_stop = nullptr; }
+}
+double g_lastAt = -10;
+}  // namespace heysiri
+
+// ---------- Help → Test voice and microphone: what would make the voice fail, said plainly ----------
+constexpr UINT WM_APP_VOICETEST = WM_APP + 24;   // lParam: the report (std::wstring*)
+struct VoiceTestJob { HWND wnd; int engine; bool heySiri; std::wstring prov, base, key; };
+HANDLE g_voiceTestThread;
+// What the test is doing, shown live in its window (written by its thread, read by the window's)
+namespace vtest {
+SRWLOCK g_lock = SRWLOCK_INIT;
+struct State { int stage = 0; double level = 0; int left = 0; std::wstring mic, hey, key; };   // stage: 0 opening, 1 listening, 2 checking
+State g_state;
+std::atomic<bool> g_cancel{false};
+bool g_showing;   // its window is open (the alert)
+HWND g_wnd;
+template <typename F> void Set(F change) {
+    AcquireSRWLockExclusive(&g_lock);
+    change(g_state);
+    ReleaseSRWLockExclusive(&g_lock);
+    if (g_wnd) PostMessageW(g_wnd, WM_APP_VOICETEST, 1, 0);   // (shown again)
+}
+State Get() {
+    AcquireSRWLockShared(&g_lock);
+    State s = g_state;
+    ReleaseSRWLockShared(&g_lock);
+    return s;
+}
+// The window's text: each step, and the microphone's level as a bar
+std::wstring Body() {
+    State s = Get();
+    std::wstring out;
+    if (s.stage == 0) out = CfgT(L"\u25CB Opening the microphone\u2026", L"\u25CB Abrindo o microfone\u2026");
+    else if (s.stage == 1) {
+        wchar_t t[120];
+        swprintf(t, 120, CfgT(L"\u25CF Speak now, as you'd speak to Siri\u2026 %d s", L"\u25CF Fale agora, como falaria com a Siri\u2026 %d s"), std::max(1, s.left));
+        out = t;
+    } else out = CfgT(L"\u2713 Recorded", L"\u2713 Grava\u00E7\u00E3o conclu\u00EDda");
+    if (!s.mic.empty()) out += L"  (" + s.mic + L")";
+    int cells = (int)std::lround(std::clamp(s.level, 0.0, 1.0) * 20);
+    out += L"\n" + std::wstring(CfgT(L"Level  ", L"N\u00EDvel  "));
+    for (int i = 0; i < 20; i++) out += i < cells ? L'\u25B0' : L'\u25B1';
+    std::wstring waiting = CfgT(L"waiting", L"aguardando"), checking = CfgT(L"checking\u2026", L"conferindo\u2026");
+    out += L"\nHey Siri: " + (!s.hey.empty() ? s.hey : s.stage == 2 ? checking : waiting);
+    out += L"\n" + std::wstring(CfgT(L"AI speech: ", L"Voz por IA: ")) + (!s.key.empty() ? s.key : s.stage == 2 && !s.hey.empty() ? checking : waiting);
+    return out;
+}
+}  // namespace vtest
+// A few seconds from the microphone Siri uses: the room's loudness and the speech's
+struct MicCheck { bool opened = false; std::wstring name; double room = 0, speech = 0; double clipped = 0; int devices = 0; };
+MicCheck CheckMicrophone() {
+    MicCheck m;
+    m.devices = (int)waveInGetNumDevs();
+    UINT device = quickaudio::CommsWaveIn();
+    WAVEINCAPSW caps{};
+    if (waveInGetDevCapsW(device, &caps, sizeof(caps)) == MMSYSERR_NOERROR) m.name = caps.szPname;
+    constexpr int kRate = 16000, kBlock = kRate / 10, kBlocks = 45;   // 4.5 s, in 100 ms blocks
+    WAVEFORMATEX f{};
+    f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 1; f.nSamplesPerSec = kRate; f.wBitsPerSample = 16; f.nBlockAlign = 2; f.nAvgBytesPerSec = kRate * 2;
+    HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HWAVEIN in = nullptr;
+    MMRESULT mr = ev ? waveInOpen(&in, device, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT | (device == WAVE_MAPPER ? 0 : WAVE_MAPPED)) : MMSYSERR_NOMEM;
+    if (mr != MMSYSERR_NOERROR && device != WAVE_MAPPER) mr = waveInOpen(&in, WAVE_MAPPER, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT);
+    if (mr != MMSYSERR_NOERROR) { if (ev) CloseHandle(ev); return m; }
+    m.opened = true;
+    std::vector<std::vector<short>> data(kBlocks, std::vector<short>(kBlock));
+    std::vector<WAVEHDR> hdr(kBlocks);
+    for (int i = 0; i < kBlocks; i++) {
+        hdr[i] = {};
+        hdr[i].lpData = (LPSTR)data[i].data(); hdr[i].dwBufferLength = kBlock * 2;
+        waveInPrepareHeader(in, &hdr[i], sizeof(WAVEHDR));
+        waveInAddBuffer(in, &hdr[i], sizeof(WAVEHDR));
+    }
+    waveInStart(in);
+    vtest::Set([&](vtest::State& st) { st.stage = 1; st.left = kBlocks / 10; st.mic = m.name; });
+    DWORD t0 = GetTickCount();
+    for (int b = 0; b < kBlocks && GetTickCount() - t0 < 7000 && !netcancel::g_quit && !vtest::g_cancel;) {
+        if (!(hdr[b].dwFlags & WHDR_DONE)) { WaitForSingleObject(ev, 100); continue; }
+        const short* p = (const short*)hdr[b].lpData;
+        int n = (int)hdr[b].dwBytesRecorded / 2;
+        double sum = 0;
+        for (int i = 0; i < n; i++) sum += (double)p[i] * p[i];
+        double r = n ? sqrt(sum / n) : 0;
+        double db = r > 1 ? 20 * log10(r / 32768.0) : -90;   // (-60 dB: nothing; 0: the loudest)
+        b++;
+        vtest::Set([&](vtest::State& st) { st.level = (db + 60) / 55; st.left = (kBlocks - b + 9) / 10; });
+    }
+    waveInReset(in);
+    std::vector<double> rms;
+    long long loud = 0, samples = 0;
+    for (auto& h : hdr) {
+        int n = (int)h.dwBytesRecorded / 2;
+        const short* p = (const short*)h.lpData;
+        double sum = 0;
+        for (int i = 0; i < n; i++) { sum += (double)p[i] * p[i]; if (p[i] > 32000 || p[i] < -32000) loud++; }
+        samples += n;
+        if (n) rms.push_back(sqrt(sum / n));
+        waveInUnprepareHeader(in, &h, sizeof(WAVEHDR));
+    }
+    waveInClose(in);
+    CloseHandle(ev);
+    if (rms.size() > 4) {
+        std::vector<double> sorted(rms.begin() + 2, rms.end());   // (the first blocks: the device starting)
+        std::sort(sorted.begin(), sorted.end());
+        m.room = sorted[sorted.size() / 5];                        // the quiet moments
+        m.speech = sorted[std::min(sorted.size() - 1, sorted.size() * 9 / 10)];   // the loud ones
+    }
+    m.clipped = samples ? (double)loud / samples : 0;
+    vtest::Set([&](vtest::State& st) { st.stage = 2; st.level = 0; });
+    return m;
+}
+DWORD WINAPI VoiceTestThread(void* param) {
+    std::unique_ptr<VoiceTestJob> job((VoiceTestJob*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    std::vector<std::wstring> lines;
+    wchar_t t[600];
+    // The microphone
+    MicCheck m = CheckMicrophone();
+    if (!m.opened) {
+        lines.push_back(CfgT(L"✗ The microphone could not be opened. Check that it is connected and that desktop apps may use it (Settings → Privacy → Microphone).",
+                             L"✗ Não foi possível abrir o microfone. Veja se ele está conectado e se os apps da área de trabalho podem usá-lo (Configurações → Privacidade → Microfone)."));
+    } else {
+        swprintf(t, 600, CfgT(L"Microphone: %ls (Windows' microphone for calls).", L"Microfone: %ls (o microfone de comunicação do Windows)."),
+                 m.name.empty() ? CfgT(L"the default one", L"o padrão") : m.name.c_str());
+        lines.push_back(t);
+        if (m.devices > 1) {
+            swprintf(t, 600, CfgT(L"• %d microphones on this PC: if that's not the one you speak into, choose it in Sound settings → Input (as default for communications).",
+                                  L"• %d microfones neste PC: se não for nesse que você fala, escolha-o em Configurações de som → Entrada (como padrão de comunicação)."), m.devices);
+            lines.push_back(t);
+        }
+        double need = std::max(m.room * 2.6, 260.0);   // (what the voice takes as speech)
+        if (m.speech < need)
+            lines.push_back(CfgT(L"✗ No speech heard. Raise the input volume (Settings → System → Sound → Input → Volume, 80–100) and check that it is the right microphone.",
+                                 L"✗ Não ouvi fala. Aumente o volume de entrada (Configurações → Sistema → Som → Entrada → Volume, 80–100) e confira se é o microfone certo."));
+        else if (m.speech < 900) {
+            swprintf(t, 600, CfgT(L"⚠ Speech is quiet (level %.0f). Raise the input volume to 80–100: “Hey Siri” misses more with quiet sound.",
+                                  L"⚠ A fala está baixa (nível %.0f). Aumente o volume de entrada para 80–100: o “Hey Siri” erra mais com som baixo."), m.speech);
+            lines.push_back(t);
+        } else if (m.clipped > 0.01)
+            lines.push_back(CfgT(L"⚠ The sound is clipping (too loud). Lower the input volume a little.",
+                                 L"⚠ O som está estourando (alto demais). Diminua um pouco o volume de entrada."));
+        else if (m.speech < m.room * 4) {
+            swprintf(t, 600, CfgT(L"⚠ A lot of noise around (room %.0f, speech %.0f): speech barely stands out. A closer microphone helps.",
+                                  L"⚠ Muito ruído em volta (ambiente %.0f, fala %.0f): a fala quase não se destaca. Um microfone mais perto ajuda."), m.room, m.speech);
+            lines.push_back(t);
+        } else {
+            swprintf(t, 600, CfgT(L"✓ Good level (speech %.0f, room %.0f).", L"✓ Nível bom (fala %.0f, ambiente %.0f)."), m.speech, m.room);
+            lines.push_back(t);
+        }
+    }
+    // Hey Siri: Windows' English recognizer
+    {
+        bool english = false;
+        ComPtr<ISpObjectTokenCategory> cat;
+        if (SUCCEEDED(CoCreateInstance(heysiri::kClsidCategory, nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)cat.GetAddressOf())) &&
+            SUCCEEDED(cat->SetId(SPCAT_RECOGNIZERS, FALSE)))
+            for (PCWSTR lang : {L"Language=409", L"Language=809", L"Language=c09", L"Language=1009", L"Language=4809"}) {
+                ComPtr<IEnumSpObjectTokens> en;
+                ULONG n = 0;
+                if (SUCCEEDED(cat->EnumTokens(lang, nullptr, &en)) && en && SUCCEEDED(en->GetCount(&n)) && n) { english = true; break; }
+            }
+        std::wstring state = job->heySiri ? L"" : CfgT(L" (Hey Siri is off)", L" (o Hey Siri est\u00E1 desligado)");
+        vtest::Set([&](vtest::State& st) { st.hey = english ? CfgT(L"\u2713 ready", L"\u2713 pronto") : CfgT(L"\u2717 no English recognizer", L"\u2717 falta o reconhecedor em ingl\u00EAs"); });
+        lines.push_back(english ? CfgT(L"✓ Hey Siri: English recognizer installed", L"✓ Hey Siri: reconhecedor em inglês instalado") + state
+                                : CfgT(L"✗ Hey Siri: no English recognizer. Add English (United States) with speech in Settings → Time & language → Language & region",
+                                       L"✗ Hey Siri: sem reconhecedor em inglês. Adicione Inglês (Estados Unidos) com fala em Configurações → Hora e idioma → Idioma e região") + state);
+    }
+    // Speech recognition: the AI key
+    if (job->engine == 1)
+        lines.push_back(CfgT(L"Speech recognition: Windows voice typing (no key needed).", L"Reconhecimento de voz: digitação por voz do Windows (não usa chave)."));
+    else if (job->key.empty())
+        lines.push_back(CfgT(L"✗ AI speech: no key yet. Paste one in Search → AI speech: key.", L"✗ Voz por IA: ainda sem chave. Cole uma em Pesquisa → Voz por IA: chave."));
+    else if (job->base.empty())
+        lines.push_back(CfgT(L"✗ AI speech: the “Another” service needs its address.", L"✗ Voz por IA: o serviço “Outro” precisa do endereço."));
+    else {
+        DWORD status = 0;
+        std::string answer;
+        DWORD t0 = GetTickCount();
+        bool ok = aivoice::Request(L"GET", job->base + L"/models", L"Authorization: Bearer " + job->key + L"\r\n", "", status, answer, 8000);
+        DWORD ms = GetTickCount() - t0;
+        std::wstring prov = job->prov == L"gemini" ? L"Gemini" : job->prov == L"openai" ? L"OpenAI" : job->prov == L"mistral" ? L"Mistral"
+                          : job->prov == L"custom" ? CfgT(L"the service", L"o serviço") : L"Groq";
+        if (!ok || !status) swprintf(t, 600, CfgT(L"✗ AI speech: %ls could not be reached (no internet, or blocked by a firewall/proxy).",
+                                                 L"✗ Voz por IA: não consegui falar com %ls (sem internet, ou bloqueado por firewall/proxy)."), prov.c_str());
+        else if (status == 200) swprintf(t, 600, CfgT(L"✓ AI speech: %ls accepted the key (%u ms).", L"✓ Voz por IA: %ls aceitou a chave (%u ms)."), prov.c_str(), ms);
+        else if (status == 401 || status == 403) swprintf(t, 600, CfgT(L"✗ AI speech: %ls refused the key (HTTP %u). Paste it again or create a new one.",
+                                                                     L"✗ Voz por IA: %ls recusou a chave (HTTP %u). Cole de novo ou crie outra."), prov.c_str(), status);
+        else if (status == 429) swprintf(t, 600, CfgT(L"⚠ AI speech: the key's limit was reached for now (HTTP 429).", L"⚠ Voz por IA: o limite da chave foi atingido por agora (HTTP 429)."));
+        else swprintf(t, 600, CfgT(L"⚠ AI speech: %ls answered HTTP %u (it may be busy; try again later).", L"⚠ Voz por IA: %ls respondeu HTTP %u (pode estar ocupado; tente mais tarde)."), prov.c_str(), status);
+        lines.push_back(t);
+        vtest::Set([&](vtest::State& st) {
+            st.key = status == 200 ? CfgT(L"\u2713 key accepted", L"\u2713 chave aceita") : status == 429 ? CfgT(L"\u26A0 limit reached", L"\u26A0 limite atingido")
+                   : (status == 401 || status == 403) ? CfgT(L"\u2717 key refused", L"\u2717 chave recusada") : !status ? CfgT(L"\u2717 no connection", L"\u2717 sem conex\u00E3o")
+                                                       : CfgT(L"\u26A0 service busy", L"\u26A0 servi\u00E7o ocupado");
+        });
+    }
+    vtest::Set([&](vtest::State& st) { if (st.key.empty()) st.key = job->engine == 1 ? CfgT(L"not used (Windows voice typing)", L"n\u00E3o usada (digita\u00E7\u00E3o por voz do Windows)") : CfgT(L"\u2717 not set up", L"\u2717 n\u00E3o configurada"); });
+    if (SUCCEEDED(com)) CoUninitialize();
+    auto* report = new std::wstring(CfgT(L"Voice test", L"Teste de voz"));
+    *report += L"\n\n";
+    for (size_t i = 0; i < lines.size(); i++) *report += (i ? L"\n" : L"") + lines[i];
+    for (const auto& l : lines) Wh_Log(L"Voice test: %ls", l.c_str());   // (never the key)
+    if (netcancel::g_quit || vtest::g_cancel || !IsWindow(job->wnd) || !PostMessageW(job->wnd, WM_APP_VOICETEST, 0, (LPARAM)report)) delete report;
+    return 0;
+}
+void StartVoiceTest() {
+    if (g_voiceTestThread) {
+        if (WaitForSingleObject(g_voiceTestThread, 0) != WAIT_OBJECT_0) return;   // (one at a time)
+        CloseHandle(g_voiceTestThread);
+        g_voiceTestThread = nullptr;
+    }
+    const std::wstring& prov = g_settings.voiceAiProvider;
+    std::wstring base = prov == L"gemini" ? L"https://generativelanguage.googleapis.com/v1beta/openai" : prov == L"openai" ? L"https://api.openai.com/v1"
+                      : prov == L"mistral" ? L"https://api.mistral.ai/v1" : prov == L"custom" ? g_settings.voiceAiUrl : L"https://api.groq.com/openai/v1";
+    while (!base.empty() && base.back() == L'/') base.pop_back();
+    auto* job = new VoiceTestJob{g_wnd, g_settings.voiceEngine, g_settings.heySiri, prov, base, g_settings.voiceAiKey};
+    vtest::g_state = {};
+    vtest::g_cancel = false;
+    vtest::g_wnd = g_wnd;
+    g_voiceTestThread = CreateThread(nullptr, 0, VoiceTestThread, job, 0, nullptr);
+    if (!g_voiceTestThread) { delete job; return; }
+    // Its window: each step as it goes, then the result in the same window (Cancel stops it)
+    vtest::g_showing = true;
+    g_alertCancelOnly = CfgT(L"Cancel", L"Cancelar");
+    std::wstring first = std::wstring(CfgT(L"Voice test", L"Teste de voz")) + L"\n\n" + vtest::Body();
+    MacAlert(first.c_str(), MB_ICONINFORMATION);
+    vtest::g_showing = false;
+    if (WaitForSingleObject(g_voiceTestThread, 0) != WAIT_OBJECT_0) vtest::g_cancel = true;   // (closed before the end: it stops)
+}
+
 void UpdateCategoryHotkeys() {
     if (!g_wnd || GetWindowThreadProcessId(g_wnd, nullptr) != GetCurrentThreadId()) return;   // the window's own thread only
     for (int tab : kShortcutTabs) UnregisterHotKey(g_wnd, kHotkeyBase + tab);
-    if (!g_settings.siriOriginal || !g_shortcutsAnywhere || g_cfg.capture >= 0) return;
+    UnregisterHotKey(g_wnd, kHotkeyVoice);
+    g_voiceHotkeyOn = false;
+    heysiri::Update();
+    if (g_cfg.capture >= 0) return;
+    if (g_settings.voiceSearch && g_voiceShortcut.valid) {   // the voice shortcut: always, from anywhere
+        g_voiceHotkeyOn = RegisterHotKey(g_wnd, kHotkeyVoice, (g_voiceShortcut.alt ? MOD_ALT : MOD_CONTROL) | (g_voiceShortcut.shift ? MOD_SHIFT : 0) | MOD_NOREPEAT,
+                                         g_voiceShortcut.vk) != 0;
+        Wh_Log(L"Voice shortcut %ls (key %X, %ls%ls): %ls", g_voiceShortcutLabel.c_str(), g_voiceShortcut.vk, g_voiceShortcut.alt ? L"Alt" : L"Ctrl",
+               g_voiceShortcut.shift ? L"+Shift" : L"", g_voiceHotkeyOn ? L"registered" : L"not registered");
+        if (!g_voiceHotkeyOn) Wh_Log(L"Voice shortcut %ls: taken by another program (%u)", g_voiceShortcutLabel.c_str(), GetLastError());
+    }
+    if (!g_settings.siriOriginal || !g_shortcutsAnywhere) return;
     for (int tab : kShortcutTabs) {
         if (!TabEnabled(tab)) continue;   // a category that is off doesn't take its key from other programs
         const Shortcut& sc = g_shortcuts[tab];
@@ -12595,6 +22557,22 @@ void UpdateCategoryHotkeys() {
     }
 }
 
+// The voice shortcut: listens now (the launcher opened first when closed); while listening, it ends the listening
+// (AI speech: what was said is sent at once)
+void StartVoice();
+void ToggleVoice();
+bool VoiceShown();
+void OnVoiceShortcut() {
+    if (!g_settings.voiceSearch) return;
+    if (g_shown && !g_closing && g_voiceListening) { ToggleVoice(); return; }
+    if (!g_shown || g_closing) Open();
+    // Listening at once, while the bar comes in (no wait for the animation: the first words aren't lost)
+    g_voiceForce = true;
+    StartVoice();
+    g_voiceForce = false;
+    if (!g_voiceListening && !g_voiceStartPending) { g_voiceStartPending = true; g_voiceStartAsked = Now(); }   // (couldn't yet: as soon as it can)
+    StartFrames();
+}
 // Opens the launcher right on that category (pressed again: closes it)
 void OnCategoryShortcut(int tab) {
     if (!g_settings.siriOriginal || tab < 0 || (tab > 3 && tab != 6) || !TabEnabled(tab)) return;
@@ -12696,6 +22674,7 @@ struct CfgRow { int item; D2D1_RECT_F r, ctl; float labelH, descH; };
 struct CfgCaption { int section; D2D1_RECT_F r; int item = -1; };   // item: a group title inside a section
 struct CfgSideRow { int section; D2D1_RECT_F r; };
 std::vector<CfgRow> g_cfgRows;
+int g_cfgFlashItem = -1;   // the row a link led to (shown lit until the panel moves)
 std::vector<D2D1_RECT_F> g_cfgCards;
 std::vector<CfgCaption> g_cfgCaptions;
 std::vector<CfgSideRow> g_cfgSideRows;
@@ -12711,9 +22690,27 @@ std::wstring CfgFold(std::wstring s) {
 }
 bool CfgItemHidden(const CfgItem& it);
 bool CfgSectionShown(int section);
+std::wstring g_helpQuery;   // what is typed in Help's own search field (only Help is filtered)
+bool HelpItemMatches(const CfgItem& it) {
+    std::wstring q = CfgFold(g_helpQuery);
+    auto has = [&](PCWSTR t) { return t && CfgFold(t).find(q) != std::wstring::npos; };
+    return has(it.en) || has(it.pt) || has(it.descEn) || has(it.descPt);
+}
+bool HelpHasMatch() {
+    for (const CfgItem& it : kCfgItems)
+        if (it.section == 8 && it.type != kCfgGroup && it.type != kCfgSearch && wcscmp(it.key, L"#h.none") && HelpItemMatches(it)) return true;
+    return false;
+}
 bool CfgMatches(const CfgItem& it) {
     if (CfgItemHidden(it) || !CfgSectionShown(it.section)) return false;
-    if (g_cfg.search.empty()) return it.section == g_cfg.section;
+    bool none = !wcscmp(it.key, L"#h.none");   // ("nothing found": only under Help's own search)
+    if (g_cfg.search.empty()) {
+        if (it.section != g_cfg.section) return false;
+        if (it.section != 8 || g_helpQuery.empty()) return !none;
+        if (none) return !HelpHasMatch();
+        return it.type == kCfgGroup || it.type == kCfgSearch || HelpItemMatches(it);   // (a title shows only over a topic found)
+    }
+    if (none || it.type == kCfgSearch) return false;
     if (it.type == kCfgGroup) return false;   // group titles only show inside their section
     std::wstring q = CfgFold(g_cfg.search);
     auto has = [&](PCWSTR t) { return t && CfgFold(t).find(q) != std::wstring::npos; };
@@ -12728,10 +22725,13 @@ bool CfgSectionHasMatch(int section) {
 
 const std::wstring& CfgValue(const CfgItem& it) {
     static const std::wstring empty;
+    if (it.type == kCfgSearch) return g_helpQuery;
     auto found = g_cfgValues.find(it.key);
     return found == g_cfgValues.end() ? empty : found->second;
 }
 std::wstring CfgOptionLabel(const CfgItem& it, const std::wstring& value) {
+    if (!wcscmp(it.key, L"voiceReplyVoice"))   // (Windows' voices on this PC: a list made when it's opened)
+        return value.empty() || value == L"auto" ? CfgT(L"Automatic", L"Automática") : value;
     for (int k = 0; k < it.optCount; k++)
         if (value == it.opts[k].value) return CfgT(it.opts[k].en, it.opts[k].pt);
     return it.optCount ? CfgT(it.opts[0].en, it.opts[0].pt) : value;
@@ -12753,6 +22753,7 @@ PCWSTR CfgButtonText(const CfgItem& it) {
     if (!wcscmp(it.key, L"#import")) return CfgT(L"Open…", L"Abrir…");
     if (!wcscmp(it.key, L"#themeReset")) return CfgT(L"Restore", L"Restaurar");
     if (!wcscmp(it.key, L"#iconsFolderPick")) return CfgT(L"Choose…", L"Escolher…");
+    if (!wcscmp(it.key, L"#voiceTest")) return CfgT(L"Test…", L"Testar…");
     return CfgT(L"Restore…", L"Restaurar…");
 }
 // Which modes use a section or a setting (the mode chosen in General, even before the launcher reopens with it)
@@ -12763,7 +22764,7 @@ int CfgItemModes(const CfgItem& it) {
     std::wstring k = it.key;
     if (k == L"floatingOpen") return kModesFloating;
     if (k == L"siri.generalSearch" || k.rfind(L"siri.shortcut", 0) == 0) return kModesOriginal;
-    if (k == L"appearance.liveGlass" && (CfgNow(L"theme") == L"frost" || CfgNow(L"theme") == L"glass")) return kModesAll;
+    if (k == L"appearance.liveGlass" && (CfgNow(L"theme") == L"frost" || CfgNow(L"theme") == L"glass" || CfgNow(L"theme") == L"smoke")) return kModesAll;
     if (k.rfind(L"siri.", 0) == 0 || k == L"appearance.refraction" || k == L"appearance.liveGlass") return kModesSiri;
     if (k.rfind(L"window.", 0) == 0) return kModesWindow;
     return kModesAll;
@@ -12786,10 +22787,11 @@ std::wstring CfgModeNote(int modes) {
 std::wstring CfgNow(PCWSTR key) {
     if (const CfgItem* item = CfgFind(key)) {
         const std::wstring& v = CfgValue(*item);
-        if (!v.empty()) return v;
+        if (!v.empty()) return v == L"siri" && !wcscmp(key, L"theme") ? L"smoke" : v;   // (the Siri gradient: Smoke glass now)
         if (CfgIsInt(*item)) return std::to_wstring(CfgInt(key));
     }
-    return CfgStr(key);
+    std::wstring v = CfgStr(key);
+    return v == L"siri" && !wcscmp(key, L"theme") ? L"smoke" : v;
 }
 bool CfgNowOn(PCWSTR key) { return _wtoi(CfgNow(key).c_str()) != 0; }
 
@@ -12806,9 +22808,9 @@ bool CfgItemHidden(const CfgItem& it) {
     if (k == L"appearance.menuSelection" || k == L"appearance.menuSelectionColor" || k == L"appearance.menuSelectionColor2") {
         if (k == L"appearance.menuSelectionColor2") return CfgNow(L"appearance.menuSelection") != L"gradient";
     }
-    if (k == L"appearance.tintLevel" || k == L"appearance.tintReach" || k == L"appearance.tintColor") return theme != L"tintedliquid";
+    if (k == L"appearance.tintLevel" || k == L"appearance.tintReach" || k == L"appearance.tintColor") return theme != L"tintedliquid" && theme != L"smoke";
     if (k == L"appearance.glassEffect") return theme != L"light" && theme != L"dark" && theme != L"oled";
-    if (k == L"appearance.refraction") return theme == L"frost";   // Glass never bends (Liquid glass is the theme that does)
+    if (k == L"appearance.refraction") return theme == L"frost" || theme == L"smoke";   // Glass (and Smoke glass) never bends (Liquid glass is the theme that does)
     if (k == L"settingsWindow.blur" || k == L"settingsWindow.transparency" || k == L"settingsWindow.tone")
         return CfgNow(L"settingsWindow.background") != L"custom";
     return false;
@@ -12835,7 +22837,7 @@ std::wstring CfgLockReason(const CfgItem& it) {
     if (k == L"appearance.refraction" || k == L"appearance.liveGlass") {
         if (light) return note(L"Turned off by Light performance mode", L"Desligado pelo modo de desempenho Leve");
         if (lightDarkOled && !CfgNowOn(L"appearance.glassEffect")) return note(L"Turn on Glass effect first", L"Ative o Efeito vidro primeiro");
-        if (k == L"appearance.liveGlass" && theme != L"frost" && theme != L"glass" && _wtoi(CfgNow(L"appearance.refraction").c_str()) <= 0)
+        if (k == L"appearance.liveGlass" && theme != L"frost" && theme != L"glass" && theme != L"smoke" && _wtoi(CfgNow(L"appearance.refraction").c_str()) <= 0)
             return note(L"Only with Refraction above 0", L"Só com a Refração acima de 0");
     }
     if (k == L"siri.powerButtonSide" && !CfgNowOn(L"siri.powerButton"))
@@ -12846,7 +22848,24 @@ std::wstring CfgLockReason(const CfgItem& it) {
         return note(L"Turn on the Files category first", L"Ative a categoria Arquivos primeiro");
     if (k == L"phone.notifications" && !CfgNowOn(L"phone.enabled"))
         return note(L"Turn on the Phone category first", L"Ative a categoria Celular primeiro");
-    if ((k == L"clipboard.size" || k == L"clipboard.keep") && !CfgNowOn(L"clipboard.enabled"))
+    if (k == L"weatherCity" && !CfgNowOn(L"weather"))
+        return note(L"Turn on Weather in the bar first", L"Ative a previsão do tempo na barra primeiro");
+    if ((k == L"voiceAnimation" || k == L"voiceEngine" || k == L"voiceShortcut" || k == L"heySiri" || k == L"heySiriSensitivity" || k == L"timerShow" || k.rfind(L"voiceAi", 0) == 0 || k.rfind(L"voiceReply", 0) == 0) &&
+        !CfgNowOn(L"voiceSearch"))
+        return note(L"Turn on Voice search first", L"Ative a pesquisa por voz primeiro");
+    if ((k == L"voiceReplyVoice" || k == L"voiceReplyEngine" || k == L"voiceReplyAiVoice" || k == L"voiceReplyAiModel") && CfgNow(L"voiceReply") == L"none")
+        return note(L"Turn on Spoken replies first", L"Ative as respostas faladas primeiro");
+    if ((k == L"voiceReplyAiVoice" || k == L"voiceReplyAiModel") && CfgNow(L"voiceReplyEngine") != L"ai")
+        return note(L"Only with the AI voice", L"Só com a voz por IA");
+    if (k == L"voiceReplyEngine" && CfgNow(L"voiceReplyEngine") == L"ai" && CfgNow(L"voiceAiProvider") != L"gemini" && CfgNow(L"voiceAiProvider") != L"openai" &&
+        CfgNow(L"voiceAiProvider") != L"custom")
+        return note(L"Your AI service has no Portuguese voice: the Windows voice speaks (Gemini or OpenAI have one)",
+                    L"Seu serviço de IA não tem voz em português: a voz do Windows fala (Gemini ou OpenAI têm)");
+    if ((k == L"clipboard.dropStyle" || k == L"clipboard.dropPreview" || k == L"clipboard.dropTrigger" || k == L"clipboard.dropTheme" || k == L"clipboard.dropKeepColor" || k == L"clipboard.dropDeleteColor") && CfgNowOn(L"clipboard.enabled") &&
+        !CfgNowOn(L"clipboard.drop"))
+        return note(L"Turn on the Drop shelf first", L"Ative a prateleira Drop primeiro");
+    if ((k == L"clipboard.size" || k == L"clipboard.keep" || k == L"clipboard.drop" || k == L"clipboard.dropStyle" || k == L"clipboard.dropPreview" || k == L"clipboard.dropTrigger" || k == L"clipboard.dropTheme" ||
+         k == L"clipboard.dropKeepColor" || k == L"clipboard.dropDeleteColor") && !CfgNowOn(L"clipboard.enabled"))
         return note(L"Turn on the Clipboard category first", L"Ative a categoria Área de transferência primeiro");
     return {};
 }
@@ -12873,7 +22892,7 @@ bool CfgItemLocked(const CfgItem& it) {
 }
 std::wstring CfgItemDesc(const CfgItem& it) {
     PCWSTR d = CfgT(it.descEn, it.descPt);
-    if (!wcscmp(it.key, L"appearance.liveGlass") && CfgNow(L"theme") == L"frost")
+    if (!wcscmp(it.key, L"appearance.liveGlass") && (CfgNow(L"theme") == L"frost" || CfgNow(L"theme") == L"smoke"))
         d = CfgT(L"On: the glass follows videos and animated wallpapers (the launcher then stays out of screenshots and recordings). Off: a still picture, lighter on the PC",
                  L"Ligado: o vidro acompanha vídeos e papéis de parede animados (o menu não aparece em capturas de tela e gravações). Desligado: uma imagem parada, mais leve para o PC");
     std::wstring desc = d ? d : L"", note = CfgItemNote(it);
@@ -12892,11 +22911,14 @@ bool CfgButtonEnabled(const CfgItem& it) { return wcscmp(it.key, L"#themeReset")
 float CfgControlWidth(const CfgItem& it, float s) {
     switch (it.type) {
         case kCfgGroup: break;   // a title, never a row
+        case kCfgInfo: break;    // a help text: no control, all the width for it
+        case kCfgLink: return std::round(18 * s);   // (its arrow)
         case kCfgToggle: return std::round(40 * s);
         case kCfgSlider: return std::round(214 * s);
         case kCfgChoice: return std::clamp(CfgTextWidth(CfgOptionLabel(it, CfgValue(it)), g_cfgBody.Get()) + 40 * s, 96 * s, 250 * s);
         case kCfgColor: return std::round(128 * s);
         case kCfgText: return std::round(236 * s);
+        case kCfgSearch: return std::round(250 * s);
         case kCfgShortcut: return std::round(124 * s);
         case kCfgButton: return CfgTextWidth(CfgButtonText(it), g_cfgButton.Get()) + 32 * s;
     }
@@ -12943,7 +22965,7 @@ void CfgBuild() {
             std::wstring descText = CfgItemDesc(it);
             bool hasDesc = !descText.empty();
             float labelH = std::round(19 * s), descH = hasDesc ? CfgTextHeight(descText.c_str(), g_cfgDesc.Get(), labelW) : 0;
-            float h = std::max(std::round(46 * s), std::round(12 * s) + labelH + (hasDesc ? std::round(2 * s) + descH : 0) + std::round(12 * s));
+            float h = std::max(std::round((it.type == kCfgLink ? 38 : 46) * s), std::round((it.type == kCfgLink ? 9 : 12) * s) * 2 + labelH + (hasDesc ? std::round(2 * s) + descH : 0));
             D2D1_RECT_F r = D2D1::RectF(cardL, y, cardR, y + h);
             float ch = it.type == kCfgToggle ? std::round(22 * s) : it.type == kCfgSlider ? std::round(24 * s)
                      : it.type == kCfgButton ? std::round(28 * s) : std::round(26 * s);
@@ -13152,7 +23174,13 @@ void DrawCfgControl(const CfgRow& row, bool hover) {
     float s = g_layout.scale;
     const std::wstring& v = CfgValue(it);
     switch (it.type) {
-        case kCfgGroup: break;   // a title, never a row
+        case kCfgGroup: case kCfgInfo: break;   // a title or a help text: nothing to draw on the right
+        case kCfgLink: {   // an arrow: › (inside the panel) or ↗ (a web page)
+            bool web = !wcsncmp(it.key, L"#url:", 5);
+            PCWSTR arrow = web ? L"\u2197" : L"\u203A";
+            CfgText(arrow, web ? g_cfgBody.Get() : g_cfgHead.Get(), D2D1::RectF(c.left - 4 * s, c.top - 6 * s, c.right + 4 * s, c.bottom + 6 * s), Fg(hover ? 0.95f : 0.50f));
+            break;
+        }
         case kCfgToggle: DrawCfgToggle(c, _wtoi(v.c_str()) != 0); break;
         case kCfgSlider: {
             int value = std::clamp(_wtoi(v.c_str()), it.min, it.max);
@@ -13199,7 +23227,7 @@ void DrawCfgControl(const CfgRow& row, bool hover) {
             }
             break;
         }
-        case kCfgText: {
+        case kCfgText: case kCfgSearch: {
             bool editing = g_cfg.edit == row.item;
             GlassField(c, 7 * s, editing ? 0.14f : hover ? 0.12f : 0.08f, editing || hover ? 1.2f : 0.85f);
             if (editing) {
@@ -13208,8 +23236,19 @@ void DrawCfgControl(const CfgRow& row, bool hover) {
                                                                  7 * s, 7 * s), g_brush.Get(), 1.5f * s);
             }
             std::wstring text = editing ? g_cfg.editText : v;
+            std::wstring key = kCfgItems[row.item].key;
+            if (key == L"voiceAiKey" && !text.empty()) {   // (a key: only its last characters shown)
+                std::wstring tail = text.size() > 4 ? text.substr(text.size() - 4) : L"";
+                text = std::wstring(std::min<size_t>(text.size() - tail.size(), 12), L'\u2022') + tail;
+            }
             D2D1_RECT_F tr = D2D1::RectF(c.left + 10 * s, c.top, c.right - 8 * s, c.bottom);
-            if (text.empty() && !editing) CfgText(CfgT(L"Folder path", L"Caminho da pasta"), g_cfgBody.Get(), tr, Fg(0.40f));
+            PCWSTR hint = key == L"#helpSearch" ? CfgT(L"\U0001F50D What do you want to learn?", L"\U0001F50D O que quer aprender?")
+                        : key == L"voiceAiKey" ? CfgT(L"Paste your key here", L"Cole sua chave aqui")
+                        : key == L"voiceAiModel" ? CfgT(L"The usual one", L"O de sempre")
+                        : key == L"voiceAiUrl" ? L"https://…/v1"
+                        : key == L"chatModel" ? CfgT(L"The usual one", L"O de sempre")
+                        : key == L"weatherCity" ? CfgT(L"Windows' location", L"Localização do Windows") : CfgT(L"Folder path", L"Caminho da pasta");
+            if (text.empty() && !editing) CfgText(hint, g_cfgBody.Get(), tr, Fg(0.40f));
             else {
                 // While typing, the end of the text stays visible
                 float w = CfgTextWidth(text, g_cfgBody.Get()), room = tr.right - tr.left;
@@ -13317,6 +23356,8 @@ void DrawCfgPanelContent() {
             g_brush->SetColor(Fg(0.10f));
             g_target->DrawLine(D2D1::Point2F(row.r.left + in, row.r.top + 0.5f), D2D1::Point2F(row.r.right - in, row.r.top + 0.5f), g_brush.Get(), 1.0f);
         }
+        if (row.item == g_cfgFlashItem) Fill(row.r, Fg(0.10f), 12 * s);   // (a link led here)
+        else if (it.type == kCfgLink && (int)i == g_cfg.hover) Fill(row.r, Fg(0.05f), 12 * s);
         std::wstring descText = CfgItemDesc(it);
         PCWSTR desc = descText.empty() ? nullptr : descText.c_str();
         bool unused = CfgItemLocked(it);   // dimmed: the chosen mode, theme or style doesn't use it
@@ -13324,11 +23365,11 @@ void DrawCfgPanelContent() {
         float top = (row.r.top + row.r.bottom) / 2 - block / 2;
         float labelRight = row.ctl.left - std::round(16 * s);
         // Glass isn't the liquid one: its switch just says the blur follows the background live
-        PCWSTR label = !wcscmp(it.key, L"appearance.liveGlass") && CfgNow(L"theme") == L"frost"
+        PCWSTR label = !wcscmp(it.key, L"appearance.liveGlass") && (CfgNow(L"theme") == L"frost" || CfgNow(L"theme") == L"smoke")
             ? CfgT(L"Glass follows the background live", L"Vidro acompanha o fundo ao vivo") : CfgT(it.en, it.pt);
         CfgText(label, g_cfgBody.Get(), D2D1::RectF(row.r.left + in, top, labelRight, top + row.labelH), Fg(unused ? 0.55f : 0.94f));
         if (desc)
-            CfgText(desc, g_cfgDesc.Get(), D2D1::RectF(row.r.left + in, top + row.labelH + std::round(2 * s), labelRight, top + block + 4 * s), Fg(unused ? 0.42f : 0.55f));
+            CfgText(desc, g_cfgDesc.Get(), D2D1::RectF(row.r.left + in, top + row.labelH + std::round(2 * s), labelRight, top + block + 4 * s), Fg(unused ? 0.42f : it.type == kCfgInfo ? 0.80f : 0.55f));   // (help texts: read, so brighter)
         g_cfgDrawLocked = unused;
         DrawCfgControl(row, (int)i == g_cfg.hover);
         g_cfgDrawLocked = false;
@@ -13353,6 +23394,7 @@ bool g_moreHover;
 bool L_SearchReady() { const D2D1_RECT_F& r = g_layout.search; return r.right - r.left > 60 && r.bottom - r.top > 10; }
 bool MoreShown() {
     if (!g_shown || g_closing || g_cfg.active || g_openFolderIndex >= 0 || !g_query.empty() || Picking()) return false;
+    if (VoiceShown()) return false;   // the microphone takes its place (right-click it for the settings)
     if (g_settings.siri) return g_pillIntro >= 1.0f && !g_siriClosingPill;
     return g_appear >= 1.0f && L_SearchReady();   // Window / Fullscreen: once the window is open
 }
@@ -13548,12 +23590,23 @@ void CfgApplySettings() {
         BuildTabs();
     }
     TrimClipHistory(g_settings.clipEnabled ? (size_t)std::max(0, g_settings.clipMax) : 0);
+    timerpill::Update(); timertoast::Update();
     ComputeLayout();
     Render();
 }
 
 void CfgSet(const CfgItem& it, const std::wstring& value, bool save = true) {
     ++g_cfgVersion;
+    if (!wcscmp(it.key, L"voiceAiKey")) {   // the key: to the encrypted store, never among the panel's values
+        std::wstring key = value;
+        while (!key.empty() && iswspace(key.back())) key.pop_back();
+        while (!key.empty() && iswspace(key.front())) key.erase(0, 1);
+        secretkey::Save(key);
+        g_cfgOverrides.erase(L"voiceAiKey");
+        g_cfgValues[it.key] = key;
+        CfgApplySettings();
+        return;
+    }
     if (!g_cfgOverridesLoaded) LoadCfgOverrides();
     if (IsThemeKey(it.key)) {   // "Customize theme": kept for the active theme only
         if (!g_themeValuesLoaded) LoadThemeValues();
@@ -13576,7 +23629,7 @@ void CfgSet(const CfgItem& it, const std::wstring& value, bool save = true) {
 void CfgSetDefault(const CfgDefault& d) {
     ++g_cfgVersion;
     const CfgItem* it = CfgFind(d.key);
-    if (!it) return;
+    if (!it || !wcscmp(it->key, L"voiceAiKey")) return;   // (the AI key stays: it is no look or behavior to reset)
     std::wstring base = CfgWindhawkValue(*it);
     if (ToLower(base) == ToLower(d.value)) g_cfgOverrides.erase(it->key);
     else g_cfgOverrides[it->key] = {d.value, base};
@@ -13869,7 +23922,7 @@ struct JReader {
         else if (Lit(L"null")) { ok = true; }
         else {
             wchar_t* stop = nullptr;
-            v.n = wcstod(p, &stop);
+            v.n = NumReadW(p, &stop);
             if (stop && stop > p) { v.t = JType::Num; p = stop; ok = true; }
         }
         depth--;
@@ -14564,7 +24617,7 @@ void BackupExport() {
     std::string text = std::string(kBackupHeader) + "\n";
     // Every setting as it is now (the icon gallery folder is one of them)
     for (const CfgItem& it : kCfgItems) {
-        if (it.type == kCfgButton || it.type == kCfgGroup) continue;
+        if (CfgNoValue(it.type) || !wcscmp(it.key, L"voiceAiKey")) continue;   // (the AI key never goes in a backup)
         text += "S\t" + B64W(it.key) + "\t" + B64W(CfgIsInt(it) ? std::to_wstring(CfgInt(it.key)) : CfgStr(it.key)) + "\n";
     }
     for (PCWSTR key : kBackupStrings) text += "V\t" + B64W(key) + "\t" + B64W(StorageString(key)) + "\n";
@@ -14639,7 +24692,11 @@ void BackupImport() {
         if (f.size() == 3 && f[0] == "S" && B64ToW(f[1], key) && B64ToW(f[2], value)) {
             const CfgItem* it = CfgFind(key.c_str());
             if (!it) { g_cfgLegacy[key] = value; continue; }   // a setting this version no longer has (carried over below)
-            if (it->type == kCfgButton || it->type == kCfgGroup) continue;
+            if (CfgNoValue(it->type)) continue;
+            if (!wcscmp(it->key, L"voiceAiKey")) {   // (an older backup with the key: to the encrypted store)
+                if (!value.empty()) secretkey::Save(value);
+                continue;
+            }
             std::wstring base = CfgWindhawkValue(*it);
             for (WCHAR& c : value) if (c < 0x20 || c == kRecSep) c = L' ';   // a hand-edited file: no line breaks or tabs in a setting
             if (value != base) g_cfgOverrides[it->key] = {value, base};
@@ -14692,6 +24749,13 @@ void CfgChoose(int code) {
     int item = code / 32, opt = code % 32;
     if (item < 0 || item >= kCfgItemCount) return;
     const CfgItem& it = kCfgItems[item];
+    if (!wcscmp(it.key, L"voiceReplyVoice") && it.type == kCfgChoice) {   // 0 automatic, then the voices as listed
+        const auto& voices = tts::List();
+        if (opt == 0) CfgSet(it, L"auto");
+        else if (opt - 1 < (int)voices.size()) CfgSet(it, voices[opt - 1].name.c_str());
+        if (g_settings.voiceReply) tts::Say(CfgT(L"This is the voice of Siri.", L"Esta é a voz da Siri."));   // (a sample of it)
+        return;
+    }
     if (it.type != kCfgChoice || opt >= it.optCount) return;
     CfgSet(it, it.opts[opt].value);
 }
@@ -14719,6 +24783,10 @@ void CfgCommitEdit() {
     int item = g_cfg.edit;
     g_cfg.edit = -1;
     std::wstring t = g_cfg.editText;
+    if (kCfgItems[item].type == kCfgSearch) {   // (Help's search: kept as typed, nothing saved)
+        if (g_helpQuery != t) { g_helpQuery = t.substr(0, 60); ++g_cfgVersion; ComputeLayout(); Render(); }
+        return;
+    }
     if (kCfgItems[item].type == kCfgText) {
         t.erase(0, t.find_first_not_of(L" \t"));
         t.erase(t.find_last_not_of(L" \t") + 1);
@@ -14868,12 +24936,97 @@ bool CfgOnControl(int row, float x, float y) {
     if (row < 0) return false;
     const CfgRow& r = g_cfgRows[row];
     if (CfgItemLocked(kCfgItems[r.item])) return false;   // dimmed: nothing to press
-    if (kCfgItems[r.item].type == kCfgToggle) return true;   // the whole row switches it
+    if (kCfgItems[r.item].type == kCfgToggle || kCfgItems[r.item].type == kCfgLink) return true;   // the whole row switches it (a link: goes)
     float m = 4 * g_layout.scale;
     return InRect(D2D1::RectF(r.ctl.left - m, r.ctl.top - m, r.ctl.right + m, r.ctl.bottom + m), x, y);
 }
 
+void CfgJumpTo(PCWSTR key);
+// Help's links: "#go:<key>" a topic or setting of the panel (its section opens, scrolled to it), "#url:<address>" a web page
+void CfgFollowLink(PCWSTR link) {
+    if (!wcsncmp(link, L"#url:", 5)) {
+        AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(nullptr, L"open", link + 5, nullptr, nullptr, SW_SHOWNORMAL);
+        return;
+    }
+    if (wcsncmp(link, L"#go:", 4)) return;
+    CfgJumpTo(link + 4);
+}
+void CfgJumpTo(PCWSTR key) {
+    int item = -1;
+    for (int i = 0; i < kCfgItemCount; i++) if (!wcscmp(kCfgItems[i].key, key)) { item = i; break; }
+    if (item < 0 || !CfgSectionShown(kCfgItems[item].section)) return;
+    CfgCommitEdit();
+    if (!g_helpQuery.empty()) { g_helpQuery.clear(); ++g_cfgVersion; }
+    if (kCfgItems[item].section != g_cfg.section || !g_cfg.search.empty()) g_cfg.sectionFade = 0;
+    g_cfg.section = kCfgItems[item].section; g_cfg.search.clear(); g_cfg.scroll = 0;
+    ComputeLayout();
+    for (const CfgRow& r : g_cfgRows)
+        if (r.item == item) {
+            float s = g_layout.scale;
+            bool captioned = false;   // (a topic right under a title: the title shows too)
+            for (const auto& c : g_cfgCaptions) if (std::fabs(c.r.bottom + std::round(2 * s) - r.r.top) < 4 * s) captioned = true;
+            g_cfg.scroll = std::clamp(r.r.top - g_cfgView.top - std::round((captioned ? 34 : 8) * s), 0.0f, CfgMaxScroll());
+            break;
+        }
+    g_cfgFlashItem = item;
+    ComputeLayout(); Render(); StartFrames();
+}
+// ---------- What's new: once after installing or updating, the launcher opens with a card of the news ----------
+constexpr PCWSTR kModVersion = WH_MOD_VERSION;   // (@version, given by Windhawk)
+constexpr UINT_PTR kTimerWhatsNew = 48;
+void Open();
+void Close();
+void MaybeShowWhatsNew() {
+    WCHAR seen[32] = {};
+    Wh_GetStringValue(L"whatsNewSeen", seen, ARRAYSIZE(seen));
+    if (!wcscmp(seen, kModVersion) || !g_wnd) return;
+    QUERY_USER_NOTIFICATION_STATE busy = QUNS_ACCEPTS_NOTIFICATIONS;
+    SHQueryUserNotificationState(&busy);
+    bool quiet = busy == QUNS_ACCEPTS_NOTIFICATIONS || busy == QUNS_QUIET_TIME;
+    if (g_shown || g_closing || !quiet || GetTickCount64() < 90000) {   // (in use, a full-screen app, or Windows just started: later)
+        SetTimer(g_wnd, kTimerWhatsNew, 60000, nullptr);
+        return;
+    }
+    Wh_SetStringValue(L"whatsNewSeen", kModVersion);   // (once, whatever happens next)
+    INPUT nothing{};
+    nothing.type = INPUT_MOUSE;
+    nothing.mi.dwFlags = MOUSEEVENTF_MOVE;
+    SendInput(1, &nothing, sizeof(nothing));   // (Windows lets a window come to the front only after some input)
+    Open();
+    if (!g_shown || g_closing) return;
+    if (g_wnd) SetForegroundWindow(g_wnd);
+    std::wstring text = std::wstring(CfgT(L"What's new in Siri Plus 2.0", L"Novidades da Siri Plus 2.0")) + L"\n\n" +
+        CfgT(L"\u2022 Talk to Siri: the microphone, a shortcut you choose or \u201CHey Siri\u201D\n"
+             L"\u2022 Open, close and switch apps, folders and files by voice\n"
+             L"\u2022 Timers and reminders, with notifications\n"
+             L"\u2022 Quick actions, as in Windows' new search: Wi-Fi, Bluetooth, dark mode, volume, brightness\n"
+             L"\u2022 Music: pause, next, previous\n"
+             L"\u2022 Conversation with Siri, and spoken replies\n"
+             L"\u2022 Weather for 7 days, file previews and the Drop shelf\n"
+             L"\u2022 New Smoke glass theme\n\n"
+             L"With the voice on, the microphone takes the \u22EF button's place: right-click it to reach the settings.\n"
+             L"The Help shows everything step by step, even how to create the free Groq key for the voice.",
+             L"\u2022 Fale com a Siri: o microfone, um atalho que voc\u00EA escolhe ou \u201CHey Siri\u201D\n"
+             L"\u2022 Abra, feche e alterne apps, pastas e arquivos por voz\n"
+             L"\u2022 Timers e lembretes, com notifica\u00E7\u00F5es\n"
+             L"\u2022 A\u00E7\u00F5es r\u00E1pidas, como na nova pesquisa do Windows: Wi-Fi, Bluetooth, modo escuro, volume, brilho\n"
+             L"\u2022 M\u00FAsica: pausar, pr\u00F3xima, anterior\n"
+             L"\u2022 Conversa com a Siri e respostas faladas\n"
+             L"\u2022 Tempo para 7 dias, pr\u00E9vias de arquivos e a prateleira Drop\n"
+             L"\u2022 Novo tema Vidro fum\u00EA\n\n"
+             L"Com a voz ligada, o microfone fica no lugar do bot\u00E3o \u22EF: clique com o bot\u00E3o direito nele para chegar \u00E0s configura\u00E7\u00F5es.\n"
+             L"A Ajuda mostra tudo passo a passo, at\u00E9 como criar a chave gratuita da Groq para a voz.");
+    g_alertNextWide = true;
+    g_alertNextButtons = {{CfgT(L"Later", L"Depois"), IDNO, false, {}}, {CfgT(L"Open the Help", L"Abrir a Ajuda"), IDYES, true, {}}};
+    int pick = MacAlert(text.c_str(), MB_ICONINFORMATION);
+    if (!g_shown || g_closing) return;
+    if (pick == IDYES) { CfgEnter(); if (g_cfg.active) CfgJumpTo(L"#h.new"); }
+    else Close();
+}
 void CfgSelectSection(int section) {
+    g_cfgFlashItem = -1;
+    if (section != g_cfg.section && !g_helpQuery.empty()) { g_helpQuery.clear(); ++g_cfgVersion; }   // (Help's search: fresh next time)
     if (section < 0 || section >= kCfgSectionCount || !CfgSectionShown(section)) return;
     CfgCommitEdit();
     if (g_cfg.capture >= 0) { g_cfg.capture = -1; UpdateCategoryHotkeys(); }
@@ -14888,7 +25041,8 @@ void CfgClickRow(int row, float x, float y) {
     const CfgItem& it = kCfgItems[item];
     float s = g_layout.scale;
     switch (it.type) {
-        case kCfgGroup: break;   // a title, never a row
+        case kCfgGroup: case kCfgInfo: break;   // a title or a help text: a click does nothing
+        case kCfgLink: CfgFollowLink(it.key); break;
         case kCfgToggle: CfgSet(it, _wtoi(CfgValue(it).c_str()) ? L"0" : L"1"); break;
         case kCfgSlider:
             g_cfg.drag = item;
@@ -14898,6 +25052,16 @@ void CfgClickRow(int row, float x, float y) {
         case kCfgChoice: {
             std::vector<MenuItem> items;
             const std::wstring& v = CfgValue(it);
+            if (!wcscmp(it.key, L"voiceReplyVoice")) {   // Windows' voices on this PC (read again: one may have been added)
+                const auto& voices = tts::List(true);
+                bool automatic = v.empty() || v == L"auto";
+                items.push_back({CfgT(L"Automatic", L"Automática"), kMenuCfgBase + item * 32, false, false, automatic ? L"" : nullptr});
+                for (int k = 0; k < (int)voices.size() && k < 31; k++)
+                    items.push_back({voices[k].name, kMenuCfgBase + item * 32 + k + 1, false, false, !automatic && v == voices[k].name ? L"" : nullptr});
+                g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
+                OpenMenu(r.ctl.left, r.ctl.bottom + 4 * s, std::move(items), false, std::max(r.ctl.right - r.ctl.left, 300 * s));
+                break;
+            }
             for (int k = 0; k < it.optCount; k++)
                 items.push_back({CfgT(it.opts[k].en, it.opts[k].pt), kMenuCfgBase + item * 32 + k, false, false, v == it.opts[k].value ? L"" : nullptr});
             g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
@@ -14912,13 +25076,14 @@ void CfgClickRow(int row, float x, float y) {
             break;
         }
         case kCfgShortcut: g_cfg.capture = item; UpdateCategoryHotkeys(); Render(); break;   // the keys come here, not to the hotkeys
-        case kCfgText: g_cfg.edit = item; g_cfg.editText = CfgValue(it); Render(); break;
+        case kCfgText: case kCfgSearch: g_cfg.edit = item; g_cfg.editText = CfgValue(it); Render(); break;
         case kCfgButton:
             if (!wcscmp(it.key, L"#export")) BackupExport();
             else if (!wcscmp(it.key, L"#import")) BackupImport();
             else if (!wcscmp(it.key, L"#themeReset")) { if (CfgThemeChanged()) CfgResetTheme(); }
             else if (!wcscmp(it.key, L"#iconsFolderPick")) CfgPickIconsFolder();
-            else CfgResetAll();
+            else if (!wcscmp(it.key, L"#voiceTest")) StartVoiceTest();
+            else if (!wcscmp(it.key, L"#reset")) CfgResetAll();
             break;
     }
     (void)y;
@@ -14929,14 +25094,17 @@ void CfgShortcutKey(WPARAM key) {
     if (key == VK_ESCAPE) { g_cfg.capture = -1; UpdateCategoryHotkeys(); Render(); return; }
     if (key == VK_BACK || key == VK_DELETE) { g_cfg.capture = -1; CfgSet(it, L""); return; }
     if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return;
-    if (!(GetKeyState(VK_CONTROL) & 0x8000)) return;   // must start with Ctrl
+    bool voice = !wcscmp(it.key, L"voiceShortcut");
+    bool alt = voice && (GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000);
+    if (!(GetKeyState(VK_CONTROL) & 0x8000) && !alt) return;   // must start with Ctrl (the voice shortcut: or Alt)
     std::wstring name;
     if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) name = std::wstring(1, (wchar_t)key);
     else if (key >= VK_F1 && key <= VK_F24) name = L"F" + std::to_wstring(key - VK_F1 + 1);
+    else if (key == VK_SPACE) name = L"Space";
     else return;
-    std::wstring text = std::wstring(L"Ctrl+") + ((GetKeyState(VK_SHIFT) & 0x8000) ? L"Shift+" : L"") + name;
+    std::wstring text = std::wstring(alt ? L"Alt+" : L"Ctrl+") + ((GetKeyState(VK_SHIFT) & 0x8000) ? L"Shift+" : L"") + name;
     std::wstring label;
-    if (!ParseShortcut(text, label).valid) return;   // Ctrl+A/C/V/X stay for the text
+    if (!ParseShortcut(text, label, voice).valid) return;   // Ctrl+A/C/V/X stay for the text
     g_cfg.capture = -1;
     CfgSet(it, text);   // reloads the settings, which registers the hotkeys again
 }
@@ -15013,18 +25181,27 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
             ScreenToClient(hwnd, &p);
             if (msg == WM_MOUSEWHEEL && CfgSettled() && InRect(g_cfg.panel, (float)p.x, (float)p.y)) {
                 g_cfg.scroll = std::clamp(g_cfg.scroll - GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA * 56 * g_layout.scale, 0.0f, CfgMaxScroll());
+                g_cfgFlashItem = -1;
                 CfgBuild();
                 CfgHover((float)p.x, (float)p.y);
                 Render();
             }
             return true;
         }
+        case WM_SYSKEYDOWN:   // (Alt + a key: only for recording a shortcut)
+            if (g_cfg.capture >= 0 && !g_cfg.closing) { CfgShortcutKey(wParam); return true; }
+            return false;
         case WM_KEYDOWN: {
             if (g_cfg.closing) return true;
             if (g_cfg.capture >= 0) { CfgShortcutKey(wParam); return true; }
             if (g_cfg.edit >= 0) {
                 if (wParam == VK_RETURN) CfgCommitEdit();
-                else if (wParam == VK_ESCAPE) { g_cfg.edit = -1; Render(); }
+                else if (wParam == VK_ESCAPE) {
+                    if (kCfgItems[g_cfg.edit].type == kCfgSearch && !g_cfg.editText.empty()) {   // (Help's search: Esc clears it first)
+                        g_cfg.editText.clear(); g_helpQuery.clear(); ++g_cfgVersion; ComputeLayout();
+                    } else g_cfg.edit = -1;
+                    Render();
+                }
                 return true;
             }
             if (wParam == VK_ESCAPE) {
@@ -15040,7 +25217,7 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
             if (g_cfg.closing || g_cfg.capture >= 0) return true;
             WCHAR ch = (WCHAR)wParam;
             if (g_cfg.edit >= 0) {
-                bool freeText = kCfgItems[g_cfg.edit].type == kCfgText;
+                bool freeText = kCfgItems[g_cfg.edit].type == kCfgText || kCfgItems[g_cfg.edit].type == kCfgSearch;
                 if (ch == 8) { if (!g_cfg.editText.empty()) g_cfg.editText.pop_back(); }
                 else if (ch == 0x16 && freeText) {   // Ctrl+V
                     std::wstring paste = ReadClipboardLine();
@@ -15048,6 +25225,11 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
                 }
                 else if (freeText) { if (ch >= 32 && g_cfg.editText.size() < 300) g_cfg.editText += ch; }
                 else if ((iswxdigit(ch) || (ch == L'#' && g_cfg.editText.empty())) && g_cfg.editText.size() < 7) g_cfg.editText += ch;
+                if (kCfgItems[g_cfg.edit].type == kCfgSearch && g_helpQuery != g_cfg.editText) {   // Help's search: filtered as it is typed
+                    g_helpQuery = g_cfg.editText.substr(0, 60);
+                    ++g_cfgVersion; g_cfg.scroll = 0; g_cfgFlashItem = -1;
+                    ComputeLayout();
+                }
                 Render();
                 return true;
             }
@@ -15237,7 +25419,7 @@ void GhLoadColors() {
     for (const std::wstring& line : Split(FromUtf8(data), L'\n')) {
         auto f = Split(line, L'\t');
         if (f.size() != 3 || f[0].empty()) continue;
-        GhColor c{_wtoi(f[1].c_str()), (float)_wtof(f[2].c_str())};
+        GhColor c{_wtoi(f[1].c_str()), (float)NumReadW(f[2].c_str(), nullptr)};
         if (c.cls >= -1 && c.cls < kGhColorCount) g_ghColors.emplace(f[0], c);
     }
 }
@@ -15249,7 +25431,7 @@ void GhSaveColors() {
     std::wstring text;
     for (auto& [path, c] : g_ghColors) {
         wchar_t num[48];
-        swprintf(num, 48, L"\t%d\t%.2f\n", c.cls, c.key);
+        NumPrint(num, 48, L"\t%d\t%.2f\n", c.cls, c.key);
         text += Clean(path) + num;
     }
     std::string data = ToUtf8(text);
@@ -15818,17 +26000,101 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_APP_SHORTCUT: OnCategoryShortcut((int)wParam); return 0;
         case WM_APP_FILES: OnFilesFound((FileResult*)lParam); return 0;
         case WM_APP_PHONE: OnPhoneNotifs((PhoneNotifResult*)lParam); return 0;
+        case WM_APP_VOICE: OnVoiceResult((VoiceResult*)lParam); return 0;
+        case WM_APP_CHAT: OnChatReply((ChatReplyMsg*)lParam); return 0;
+        case aitts::WM_APP_TTS: aitts::OnResult((aitts::Result*)lParam); return 0;
+        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;   // (the document previewer, placed after the frame)
+        case WM_APP_CLIPIMAGE: ClipImageReady((ClipImageJob*)lParam); return 0;   // (a copied picture, compressed)
+        case pdfpage::WM_APP_PDFPAGE: {   // a PDF's first page, made on a worker: an open preview of it shows it now
+            std::wstring path = ((pdfpage::Page*)lParam)->path;
+            if (!pdfpage::Took((pdfpage::Page*)lParam)) return 0;
+            PdfPageReady(path);
+            return 0;
+        }
+        case WM_APP_VOICETEST: {   // Help → Test voice: a step done (1), or the result (0: shown in the same window)
+            if (wParam == 1) {
+                if (vtest::g_showing && g_alert.active) { g_alert.body = vtest::Body(); Render(); }
+                return 0;
+            }
+            std::unique_ptr<std::wstring> report((std::wstring*)lParam);
+            if (!vtest::g_showing || !g_alert.active) return 0;   // (canceled)
+            size_t cut = report->find(L"\n\n");
+            g_alert.title = CfgT(L"Voice test done", L"Teste de voz conclu\u00EDdo");
+            g_alert.body = cut == std::wstring::npos ? *report : report->substr(cut + 2);
+            g_alert.buttons = {{Tr(L"OK"), IDOK, true, {}}};
+            g_alert.cancelId = g_alert.result = IDOK;
+            g_alert.focus = 0; g_alert.hover = g_alert.pressed = -1;
+            Render();
+            return 0;
+        }
+        case WM_APP_HEYSIRI:
+            if (wParam == 5 && Now() - g_voiceEndedAt < 3.0) {   // (a near miss right after listening: the command, not the phrase)
+                std::vector<short> stale;
+                heysiri::PopCommandAudio(stale);
+                return 0;
+            }
+            if (wParam == 1 || wParam == 5) {   // heard: as the voice shortcut (not while it is already listening, nor twice in a row)
+                if (g_voiceListening || Now() - heysiri::g_lastAt < 1.2) {   // (ignored: what was kept with it goes too)
+                    std::vector<short> stale;
+                    heysiri::PopCommandAudio(stale);
+                    return 0;
+                }
+                heysiri::g_lastAt = Now();
+                // Heard in the background: Windows lets a window come to the front only after input, so a tiny one (a
+                // mouse "move" by nothing) lets the launcher take the focus; else it opens behind, loses it and closes
+                INPUT in{};
+                in.type = INPUT_MOUSE;
+                in.mi.dwFlags = MOUSEEVENTF_MOVE;
+                SendInput(1, &in, sizeof(in));
+                OnVoiceShortcut();
+                if (g_shown && !g_closing && g_wnd) { SetForegroundWindow(g_wnd); Wh_Log(L"Hey Siri: launcher in front: %d", GetForegroundWindow() == g_wnd); }
+            } else {
+                MacAlert(wParam == 2 ? CfgT(L"Hey Siri: no English speech recognizer on this PC\n\nAdd English (United States) with speech in Settings > Time & language > Language & region, then turn the option off and on.",
+                                            L"Hey Siri: nenhum reconhecedor de fala em inglês neste PC\n\nAdicione Inglês (Estados Unidos) com fala em Configurações > Hora e idioma > Idioma e região, depois desligue e ligue a opção.")
+                                     : CfgT(L"Hey Siri could not start listening (see the log).", L"O Hey Siri não conseguiu começar a ouvir (veja o log)."),
+                         MB_ICONWARNING);
+            }
+            return 0;
+        case WM_APP_VOICEKEY:   // Esc / Enter / arrows while voice typing writes in its field
+            if (wParam == VK_ESCAPE) EndVoiceTyping();
+            else if (wParam == VK_RETURN) { EndVoiceTyping(); OnKeyDown(VK_RETURN); }
+            else OnKeyDown(wParam);
+            return 0;
+        case WM_COMMAND:
+            if (LOWORD(wParam) == kVoiceEditId && HIWORD(wParam) == EN_CHANGE) { VoiceTypingChanged(); return 0; }
+            break;
+        case WM_APP_QUICK:   // the radios' state was read: the Bluetooth / Wi-Fi actions may read the other way now
+            if (g_shown && !g_closing && (g_siriTab == 3 || g_siriTab == kTabAll)) RefreshTabItems(false);
+            return 0;
         case WM_APP_GHLIST: OnGhList((GhListResult*)lParam); return 0;
         case WM_APP_GHICON: OnGhIcon((GhIconResult*)lParam); return 0;
         case WM_APP_RELOAD:
             LoadSettings();
             if (g_shown) HideNow();
             TrimClipHistory(g_settings.clipEnabled ? (size_t)std::max(0, g_settings.clipMax) : 0);   // off: the history is cleared
+            UpdateDropWindows();
+            timerpill::Update(); timertoast::Update();
             g_fileStatus.clear(); // Everything IPC needs no reload (no DLL)
             return 0;
         case WM_APP_QUIT: DestroyWindow(hwnd); return 0;
         case WM_CLIPBOARDUPDATE: g_clipRetries = 0; OnClipboardUpdate(); return 0;
+        case WM_APP_WEATHER: OnWeatherResult((WeatherResult*)lParam); return 0;
+        case WM_APP_VIDEO: OnVideoEvent((DWORD)wParam); return 0;
+        case docpv::WM_APP_DOCOPEN:   // the document's "Open" button
+            if (g_vid.doc && !g_vid.path.empty()) {
+                if (g_pv.video && PreviewShown()) OpenPreviewInApp();
+                else OpenPreviewedFile(g_vid.path);
+            }
+            return 0;
         case WM_TIMER:
+            if (wParam == kTimerReminder && hwnd == g_wnd) { reminders::Fire(); return 0; }
+            if (wParam == kTimerReminderSay && hwnd == g_wnd) { reminders::SayNow(); return 0; }
+            if (wParam == kTimerDropRecycled && hwnd == g_wnd) {   // (deleted files leave the Drop)
+                if (DropRecycleEnded(false) && g_shown && g_siriTab == 2) RefreshTabItems(false);
+                return 0;
+            }
+            if (wParam == kTimerWhatsNew && hwnd == g_wnd) { KillTimer(hwnd, kTimerWhatsNew); MaybeShowWhatsNew(); return 0; }
+            if (wParam == timertoast::kTick && hwnd == g_wnd) { timertoast::Update(); return 0; }
             if (wParam == kTimerFrame) OnFrame();
             else if (wParam == kTimerCaret) {
                 if (!g_shown) { KillTimer(hwnd, kTimerCaret); return 0; }
@@ -15854,6 +26120,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 D2D1_RECT_F zone = CategoryZone();
                 if (!InRect(zone, (float)p.x, (float)p.y)) { KillTimer(hwnd, kTimerMenuLeave); CloseMenu(); }
             }
+            else if (wParam == kTimerVoiceIdle) VoiceTypingIdle();
+            else if (wParam == kTimerVoiceStop) { KillTimer(hwnd, kTimerVoiceStop); EndVoiceTyping(); }
+            else if (wParam == kTimerVoiceGone) DropVoiceField();
             else if (wParam == kTimerLongPress) {
                 KillTimer(hwnd, kTimerLongPress);
                 // A long press selects the app; it must not act like a normal
@@ -15880,6 +26149,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             else if (wParam == kTimerBarHold) BarDragGrab(hwnd);
             else if (wParam == kTimerGhColor) OnGhColorTimer();
+            else if (wParam == kTimerRetake || wParam == kTimerRetakeLate) {
+                KillTimer(hwnd, wParam);
+                RetakeBackground(wParam == kTimerRetakeLate);
+            }
             else if (wParam == kTimerLiquid) {
                 // Live liquid glass: the background is retaken a few times per second (the launcher is hidden from captures)
                 if (!g_shown || !LiquidSetting() || !g_settings.liveGlass) { KillTimer(hwnd, kTimerLiquid); return 0; }
@@ -15981,6 +26254,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_pressed >= 0) {
                 if (!g_isDragging && !Picking() && (std::abs(x - (int)g_dragX) > 5 || std::abs(y - (int)g_dragY) > 5)) {
                     KillTimer(hwnd, kTimerLongPress);
+                    if (App* clip = AppOfMain(g_pressed); clip && clip->kind == 2) {
+                        // A clipboard row: dragged out of the launcher, to paste it where it's dropped
+                        std::wstring item = clip->target;
+                        g_pressed = -1; g_longPressTriggered = false; g_ignoreUp = false;
+                        if (GetCapture() == hwnd) ReleaseCapture();
+                        Render();
+                        StartClipDrag(item);
+                        return 0;
+                    }
                     // If the long-press already selected this app, continue into drag mode.
                     g_longPressTriggered = false;
                     g_isDragging = true; g_dragItem = g_pressed;
@@ -16027,6 +26309,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (ph != g_powerHover) { g_powerHover = ph; Render(); }
                 bool ch = HitClear((float)x, (float)y);
                 if (ch != g_clearHover) { g_clearHover = ch; Render(); }
+                if (bool rp = InRect(g_rowPillRect, (float)x, (float)y); rp != g_rowPillHot) { g_rowPillHot = rp; Render(); }
+                if (g_wg.active && g_wg.phase == 1) {   // the widget's buttons light up under the mouse
+                    static int lastWidgetHover = -1;
+                    int wh = WidgetHit((float)x, (float)y);
+                    if (wh != lastWidgetHover) { lastWidgetHover = wh; Render(); }
+                }
+                bool vh = HitVoice((float)x, (float)y);
+                if (vh != g_voiceHover) { g_voiceHover = vh; Render(); }
+                if (!vh && g_micGear) SetMicGear(false);   // the gear goes back to the microphone
+                int fch = FileChipAt((float)x, (float)y);
+                if (fch != g_fileChipHover) { g_fileChipHover = fch; Render(); }
                 bool bh = HitBack((float)x, (float)y);
                 if (bh != g_backHover) { g_backHover = bh; Render(); }
                 bool hc = HitHistClear((float)x, (float)y);
@@ -16046,6 +26339,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_gear.hover || g_moreHover) { g_gear.hover = false; SetMoreHover(false); Render(); }
             if (g_powerHover) { g_powerHover = false; Render(); }
             if (g_clearHover) { g_clearHover = false; Render(); }
+            if (g_voiceHover) { g_voiceHover = false; Render(); }
+            if (g_micGear) SetMicGear(false);
             if (g_backHover) { g_backHover = false; Render(); }
             if (g_histClearHover) { g_histClearHover = false; Render(); }
             if (g_powerPillHover >= 0) { g_powerPillHover = -1; Render(); }
@@ -16056,10 +26351,50 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_hover >= 0) { g_hover = -1; Render(); } return 0;
         case WM_LBUTTONDOWN: {
             if (g_closing) return 0;
+            if (PreviewShown()) ClosePreview(false);   // a click on the launcher puts the picture card away
+            if (!g_rowExpandKey.empty() && g_rowExpandIdx >= 0 && g_layout.list && g_rowExpandAnim > 0.9f) {   // the preview in its row
+                const Layout& L = g_layout;
+                Cell c = CellAtIn(L, g_scroll, g_rowExpandIdx);
+                float top = c.highlight.bottom + L.cellPad * 2, x0 = std::round((c.highlight.left + c.highlight.right - g_rxW) / 2);
+                float mx = (float)GET_X_LPARAM(lParam), my = (float)GET_Y_LPARAM(lParam);
+                if (mx >= x0 && mx < x0 + g_rxW && my >= top && my < top + g_rxH + 2 * L.scale && my < L.viewBottom) {
+                    g_ignoreUp = true;
+                    D2D1_RECT_F pic = D2D1::RectF(x0, top + 2 * L.scale, x0 + g_rxW, top + 2 * L.scale + g_rxH);
+                    if (InRect(g_rowPillRect, mx, my) && !g_rowExpandPath.empty()) OpenPreviewedFile(g_rowExpandPath);   // its "Open" pill
+                    else if (g_rowIsVideo && !g_vid.doc) {   // a video: pause / play, or its sound
+                        if (InRect(VideoMuteRect(pic, L.scale), mx, my)) VideoToggleMute(); else VideoTogglePause();
+                    } else if (PreviewDoubleClick() && !g_rowExpandPath.empty()) OpenPreviewedFile(g_rowExpandPath);   // (a look; a double click opens it)
+                    return 0;
+                }
+            }
+            if (g_wg.active) {   // a widget: its buttons, or a click outside it closes it
+                int hit = WidgetHit((float)GET_X_LPARAM(lParam), (float)GET_Y_LPARAM(lParam));
+                g_ignoreUp = true;
+                if (g_wg.kind == 4) { if (g_wg.phase == 1) ChatClick(hit); return 0; }   // a conversation
+                if (hit == 1 || hit == 0) CloseWidget();
+                else if (hit == 4) {}   // (the card itself)
+                else if (hit == 5) VideoToggleMute();
+                else if (hit == 3 && g_wg.kind == 3 && !g_vid.doc) VideoTogglePause();
+                else if (hit == 3 && !PreviewDoubleClick()) {}   // (a look: a double click opens it)
+                else if (hit == 2 || hit == 3 || hit == 6) {
+                    std::wstring path = g_wg.path;
+                    Close();
+                    AllowSetForegroundWindow(ASFW_ANY);
+                    ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                }
+                return 0;
+            }
             g_ignoreUp = false;
             g_chipPress = false;   // a press whose release was lost (outside the window)
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
             if (HitMore((float)x, (float)y)) { g_ignoreUp = true; g_moreHover = false; CfgEnter(); return 0; }   // "..." opens the settings
+            if (g_voiceOrb > 0.0f && g_voiceListening && InRect(g_layout.search, (float)x, (float)y)) { g_ignoreUp = true; StopVoice(); return 0; }   // the sphere: stop
+            if (HitVoice((float)x, (float)y)) {   // the microphone (or, after a right-click, the gear it became)
+                g_ignoreUp = true;
+                if (g_micGear) { g_micGear = false; g_micGearAt = -1; CfgEnter(); }
+                else ToggleVoice();
+                return 0;
+            }
             if (g_settings.siri && !g_cfg.active && g_pillIntro >= 1.0f && g_openFolderIndex < 0 && InRect(g_layout.search, (float)x, (float)y) &&
                 !HitClear((float)x, (float)y) && !HitBack((float)x, (float)y)) {
                 // Holding still on the bar picks it up (see BarDragGrab); a quick click works as always
@@ -16133,6 +26468,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 }
                 int tab = TabAt((float)x, (float)y);
                 if (tab >= 0) { SetSiriTab(tab); return 0; }
+                if (int fc = FileChipAt((float)x, (float)y); fc >= 0) { FileChipClick(fc); return 0; }   // a kind of file
                 int chip = FilterAt((float)x, (float)y);
                 if (chip != kNoChip) {
                     // A click picks the chip on release; holding and moving drags the strip sideways
@@ -16247,7 +26583,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     if (selecting && app) {
                         if (!g_selection.erase(app)) g_selection.insert(app);
                         StartFrames();
-                    } else if (!Picking()) LaunchApp(g_layoutItems[g_pressed]);
+                    } else if (!Picking()) {
+                        g_launchByClick = true;
+                        LaunchApp(g_layoutItems[g_pressed]);
+                        g_launchByClick = false;
+                    }
                 }
             } else if (g_pressedEmpty && ItemAt(x, y) < 0 && !Picking()) {
                 if (g_openFolderIndex >= 0) {
@@ -16266,6 +26606,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_closing) return 0;
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
             if (!FolderSettled()) return 0;
+            if (HitVoice((float)x, (float)y)) {   // the microphone turns into the settings gear
+                if (g_menu.open) CloseMenu();
+                SetMicGear(!g_micGear);
+                Render();
+                return 0;
+            }
             if (g_openFolderIndex < 0 && InRect(g_layout.search, (float)x, (float)y)) {
                 // The search bar has only a text menu: with text, cut/copy/paste/delete all/select all; empty, just paste
                 if (g_menu.open) CloseMenu();
@@ -16291,26 +26637,34 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (!text.empty()) OpenMenu((float)x, (float)y, std::move(text));
                 return 0;
             }
-            if (g_siriTab == 2 && g_openFolderIndex < 0 && !g_clipHistory.empty()) {
+            if (g_siriTab == 2 && g_openFolderIndex < 0 && !ClipTabEmpty()) {
                 int idx = ItemAt(x, y);
                 App* a = idx >= 0 ? ResolveApp(g_layoutItems[idx]) : nullptr;
                 g_menu.open = false; g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
                 std::vector<MenuItem> clip;
                 if (a && a->kind == 2) { g_menu.appIdx = idx; g_menuClipText = a->target; clip.push_back({Tr(L"Remove this item"), kMenuClipRemove}); clip.push_back({L"", 0, true}); }
-                clip.push_back({Tr(L"Clear clipboard"), kMenuClipClear, false, true});
+                if (g_settings.dropEnabled && !g_dropItems.empty()) clip.push_back({CfgT(L"Clear the Drop", L"Limpar o Drop"), kMenuDropClear, false, true});
+                if (!g_clipHistory.empty()) clip.push_back({Tr(L"Clear clipboard"), kMenuClipClear, false, true});
                 OpenMenu((float)x, (float)y, std::move(clip));
                 return 0;
             }
             if (g_siriTab != 0) {
                 int idx = ItemAt(x, y);
                 App* a = idx >= 0 ? ResolveApp(g_layoutItems[idx]) : nullptr;
+                if (CanRunAsAdmin(a)) {   // an app in the general search: run it as administrator
+                    g_menu.open = false; g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
+                    g_menu.appIdx = idx;
+                    OpenMenu((float)x, (float)y, std::vector<MenuItem>{{Tr(L"Run as administrator"), kMenuRunAdmin}});
+                    return 0;
+                }
                 if (a && a->kind == 1) {   // a file or folder found: show it in File Explorer
                     g_menu.open = false; g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
                     g_menu.appIdx = idx;
                     OpenMenu((float)x, (float)y, std::vector<MenuItem>{{Tr(L"Open file location"), kMenuOpenLocation}});
                     return 0;
                 }
-                if (g_siriTab != 1 || !g_query.empty() || !g_historyEnabled || g_searchHistory.empty()) return 0;
+                // History context menu: only on the Search tab (tab 0) with no active query and history enabled
+                if (g_siriTab != 0 || !g_query.empty() || !g_historyEnabled || g_searchHistory.empty()) return 0;
                 g_menu.open = false; g_menu.folder = g_menu.appIdx = g_menu.folderApp = -1;
                 std::vector<MenuItem> hist;
                 if (a && a->kind == 3) { g_menu.appIdx = idx; hist.push_back({Tr(L"Remove from history"), kMenuHistRemove}); }
@@ -16348,6 +26702,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     // Floating also selects apps (long press, Ctrl+click) to pin several at once
                     bool floatSel = !g_settings.siriOriginal && SelectableApp(g_menu.appIdx) != nullptr;
                     bool sel = floatSel && g_selection.count(a) != 0;
+                    if (CanRunAsAdmin(a)) { items.push_back({Tr(L"Run as administrator"), kMenuRunAdmin}); separate(); }
                     if (floatSel) { items.push_back({sel ? Tr(L"Deselect") : Tr(L"Select"), kMenuSelect}); separate(); }
                     if (editable) {
                         items.push_back({Tr(L"Add app"), kMenuAddApps});
@@ -16397,6 +26752,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (index >= 0 && IsFolderItem(g_layoutItems[index])) g_menu.folder = g_layoutItems[index] - kFolderBase;
                 else if (App* a = AppOfMain(index)) {
                     g_menu.appIdx = index;
+                    if (CanRunAsAdmin(a)) { items.push_back({Tr(L"Run as administrator"), kMenuRunAdmin}); items.push_back({L"", 0, true}); }
                     if (SelectableApp(index)) {
                         bool sel = g_selection.count(a) != 0;
                         items.push_back({sel ? Tr(L"Deselect") : Tr(L"Select"), kMenuSelect});
@@ -16428,6 +26784,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     if (idx >= 0) {
                         g_menu.folderApp = idx;
                         if (App* fa = MenuApp()) {
+                            if (CanRunAsAdmin(fa)) { items.push_back({Tr(L"Run as administrator"), kMenuRunAdmin}); items.push_back({L"", 0, true}); }
                             items.push_back({Tr(L"Create desktop shortcut"), kMenuDesktop});
                             items.push_back({L"", 0, true});
                             items.push_back({Tr(L"Change icon..."), kMenuGhIcon});
@@ -16449,6 +26806,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_MOUSEWHEEL:
         case WM_MOUSEHWHEEL: {
             if (g_menu.open || g_closing) return 0;
+            if (ChatIsOpen()) { if (msg == WM_MOUSEWHEEL && g_wg.phase == 1) ChatWheel((float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA); return 0; }
             if (g_settings.siri && g_siriTab == 0 && ChipsOverflow()) {
                 POINT p{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
                 ScreenToClient(hwnd, &p);
@@ -16474,13 +26832,29 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         }
         case WM_KEYDOWN: OnKeyDown(wParam); return 0;
+        case WM_SYSKEYDOWN:   // Alt + key: the voice shortcut (when another program holds it as a hotkey, it works here at least)
+            if (g_voiceShortcut.valid && g_voiceShortcut.alt && wParam == g_voiceShortcut.vk && ((GetKeyState(VK_SHIFT) & 0x8000) != 0) == g_voiceShortcut.shift &&
+                g_settings.voiceSearch && !g_cfg.active) {
+                OnVoiceShortcut();
+                return 0;
+            }
+            break;
         case WM_CHAR: OnChar((WCHAR)wParam); return 0;
         case WM_CLOSE: Close(); return 0;
         case WM_HOTKEY:
             if (wParam >= kHotkeyBase && wParam < kHotkeyBase + 7) OnCategoryShortcut((int)wParam - kHotkeyBase);
+            else if (wParam == kHotkeyVoice) {
+                // Only with its keys really held (Alt or Ctrl, and Shift as set): a plain Space must never start it
+                bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0, ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0,
+                     shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+                bool held = (g_voiceShortcut.alt ? alt && !ctrl : ctrl && !alt) && shift == g_voiceShortcut.shift;
+                if (held) OnVoiceShortcut();
+                else Wh_Log(L"Voice shortcut: its keys aren't held (Alt %d Ctrl %d Shift %d): ignored", (int)alt, (int)ctrl, (int)shift);
+            }
             return 0;
         case WM_DESTROY:
             for (int tab : kShortcutTabs) UnregisterHotKey(hwnd, kHotkeyBase + tab);
+            UnregisterHotKey(hwnd, kHotkeyVoice);
             KillTimer(hwnd, kTimerLongPress);
             KillTimer(hwnd, kTimerFileSearch);
             KillTimer(hwnd, kTimerAppsChanged); KillTimer(hwnd, kTimerStartCheck); KillTimer(hwnd, kTimerStartRects); UnwatchApps(); UnwatchStart();
@@ -16495,9 +26869,25 @@ HANDLE g_readyEvent;
 
 DWORD WINAPI StartThread(void*) {
     DeletePhoneLeftovers();   // (copies of Phone Link's database from a read that was cut short)
+    RemoveClipImageFiles();   // (pictures dragged out before Explorer last closed)
+    toast::Free();            // (the notifications' name, left by an Explorer that closed: written again when needed)
+    {   // (an earlier version kept them in %TEMP%\Siri Plus)
+        WCHAR tmp[MAX_PATH];
+        if (GetTempPathW(MAX_PATH, tmp)) {
+            std::wstring old = std::wstring(tmp) + L"Siri Plus";
+            WIN32_FIND_DATAW fd;
+            HANDLE f = FindFirstFileW((old + L"\\*.png").c_str(), &fd);
+            if (f != INVALID_HANDLE_VALUE) {
+                do DeleteFileW((old + L"\\" + fd.cFileName).c_str());
+                while (FindNextFileW(f, &fd));
+                FindClose(f);
+            }
+            RemoveDirectoryW(old.c_str());
+        }
+    }
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr);
     LoadSettings(); LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadCustomIcons();
-    LoadSearchHistory(); LoadLaunchCounts();
+    LoadSearchHistory(); LoadLaunchCounts(); LoadDropItems();
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(g_dwrite.GetAddressOf()));
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_d2d.GetAddressOf());
     HINSTANCE instance = reinterpret_cast<HINSTANCE>(&__ImageBase);   // this mod's DLL
@@ -16520,9 +26910,14 @@ DWORD WINAPI StartThread(void*) {
     if (ok) {
         g_wnd = wnd;
         SetTimer(wnd, kTimerFirstLoad, 3000, nullptr);
+        reminders::Load();   // (one due while the PC was off: shown in a moment, once the taskbar is up)
+        if (!reminders::g_items.empty()) SetTimer(wnd, kTimerReminder, 15000, nullptr);
         AddClipboardFormatListener(wnd);
         WatchApps(wnd);
         CreateGlassWindow(instance);
+        CreateDropWindows(instance);
+        timerpill::Create(instance);
+        SetTimer(wnd, kTimerWhatsNew, 6000, nullptr);   // (installed or updated: the news, once)
     }
     SetEvent(g_readyEvent);
     if (ok) UpdateCategoryHotkeys();   // category shortcuts with the launcher closed (when the option is on)
@@ -16544,11 +26939,82 @@ DWORD WINAPI StartThread(void*) {
     if (g_frameWaitTimer) { CloseHandle(g_frameWaitTimer); g_frameWaitTimer = nullptr; }
     g_frameTimer = false;
     GhStopThreads();   // the icon gallery threads run code from this module
+    QuickWaitThreads();   // so do the quick actions' workers
+    DropRecycleEnded(true);   // (deletes still on Windows' confirmation: left to finish by themselves, no code of the mod on them)
+    g_voiceCancel = true;   // ...and the microphone's
+    netcancel::AbortAll();   // (the requests going on stop now: their threads end quickly)
+    heysiri::Join();   // (it runs code from this module)
+    tts::Free();       // (the voice: stopped and let go, on this thread, before COM goes)
+    aitts::Wait();     // (the AI voice's requests: cancelled above, their threads end)
+    vtest::g_cancel = true;   // (Help's voice test: its recording stops, its key check was cancelled above)
+    if (g_voiceTestThread) { WaitForSingleObject(g_voiceTestThread, INFINITE); CloseHandle(g_voiceTestThread); g_voiceTestThread = nullptr; }
+    {
+        MSG tm;
+        while (PeekMessageW(&tm, nullptr, aitts::WM_APP_TTS, aitts::WM_APP_TTS, PM_REMOVE)) delete (aitts::Result*)tm.lParam;
+    }
+    if (g_voiceThread) { VoiceAsk(3); WaitForSingleObject(g_voiceThread, INFINITE); CloseHandle(g_voiceThread); g_voiceThread = nullptr; }
+    if (g_voiceWake) { CloseHandle(g_voiceWake); g_voiceWake = nullptr; }
+    if (aivoice::g_warmThread) {
+        WaitForSingleObject(aivoice::g_warmThread, INFINITE);
+        CloseHandle(aivoice::g_warmThread);
+        aivoice::g_warmThread = nullptr;
+    }
+    for (HANDLE h : g_chatThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (they run code from this module)
+    g_chatThreads.clear();
+    {
+        MSG cm;
+        while (PeekMessageW(&cm, nullptr, WM_APP_CHAT, WM_APP_CHAT, PM_REMOVE)) delete (ChatReplyMsg*)cm.lParam;
+    }
+    aivoice::CloseSession();
+    {
+        MSG vm;   // (results not taken yet)
+        while (PeekMessageW(&vm, nullptr, WM_APP_VOICE, WM_APP_VOICE, PM_REMOVE)) delete (VoiceResult*)vm.lParam;
+    }
+    quickaudio::CloseMeters(); g_qsFormat.Reset();
+    for (HANDLE h : g_weatherThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    pdfpage::Free();   // (the PDF pages' workers: told to stop, then waited for)
+    for (HANDLE h : g_clipImageThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (copied pictures being compressed)
+    g_clipImageThreads.clear();
+    for (ClipImageJob* job : g_clipImageQueue) delete job;   // (pictures that never got a worker)
+    g_clipImageQueue.clear();
+    g_clipImageRunning = 0;
+    {
+        MSG im;
+        while (PeekMessageW(&im, nullptr, WM_APP_CLIPIMAGE, WM_APP_CLIPIMAGE, PM_REMOVE)) delete (ClipImageJob*)im.lParam;
+    }
+    {
+        MSG pm;
+        while (PeekMessageW(&pm, nullptr, pdfpage::WM_APP_PDFPAGE, pdfpage::WM_APP_PDFPAGE, PM_REMOVE)) delete (pdfpage::Page*)pm.lParam;
+    }   // (they run code from this module)
+    g_weatherThreads.clear();
+    {
+        MSG wm;
+        while (PeekMessageW(&wm, nullptr, WM_APP_WEATHER, WM_APP_WEATHER, PM_REMOVE)) delete (WeatherResult*)wm.lParam;
+    }
+    g_wg = SiriWidget{}; g_wgBitmap.Reset();
+    g_rowIsVideo = false; g_rxBitmap.Reset(); VideoClose();
+    if (g_mfStarted) { MFShutdown(); g_mfStarted = false; }
+    g_wgSentence.Reset(); g_wgCity.Reset(); g_wgTemp.Reset(); g_wgSmall.Reset(); g_wgTiny.Reset(); g_wgTitle.Reset();
+    g_chatText.Reset(); g_chatSmall.Reset(); g_chatTitle.Reset(); g_chatInput.Reset();   // (the conversation card's formats)
+    g_pillTextFmt.Reset(); g_pillStroke.Reset();   // (the status pill's: the stroke keeps the Direct2D factory alive)
+    {
+        MSG vm;
+        while (PeekMessageW(&vm, nullptr, WM_APP_VOICE, WM_APP_VOICE, PM_REMOVE)) delete (VoiceResult*)vm.lParam;
+    }
+    timertoast::Hide(); toast::Free();   // (a running timer's notification goes with the mod)
+    reminders::StopNotifications();
+    {
+        MSG tm;
+        while (PeekMessageW(&tm, nullptr, WM_APP_VOICETEST, WM_APP_VOICETEST, PM_REMOVE)) delete (std::wstring*)tm.lParam;
+    }
     g_wnd = nullptr; g_workerStop = true;
     ++g_fileSearchGen;                                   // every file thread becomes stale
     if (g_worker) { WaitForSingleObject(g_worker, INFINITE); CloseHandle(g_worker); g_worker = nullptr; }
     for (HANDLE h : g_fileThreadHandles) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // they run code from this module
     if (g_phoneThread) { WaitForSingleObject(g_phoneThread, INFINITE); CloseHandle(g_phoneThread); g_phoneThread = nullptr; }
+    g_phoneIconCache.clear();                  // (its icons: the phone's worker has ended)
+    std::vector<UINT32>().swap(g_rxPixels);    // (a picture-sized buffer)
+    g_voiceAiCfg = {};                         // (the copy of the AI key)
     std::vector<HANDLE>().swap(g_fileThreadHandles);
     UnregisterEvIpcClass();                              // Everything IPC reply windows are gone
     AcquireSRWLockExclusive(&g_extIconsLock);
@@ -16563,12 +27029,12 @@ DWORD WINAPI StartThread(void*) {
     AppList().swap(g_apps); AppList().swap(g_tabItems); AppList().swap(g_fileResults);
     AppList().swap(g_phoneItems); AppList().swap(g_phoneCard); AppList().swap(g_phoneNotifs);   // (their bitmaps and text layouts)
     ResetFlatGlass();
-    g_clipHistory.clear(); g_clipTimes.clear();
+    g_clipHistory.clear(); g_clipTimes.clear(); g_clipImages.clear();
     g_searchHistory.clear();
     g_fileStatus.clear();
     std::vector<Folder>().swap(g_folders); g_customIcons.clear(); g_mainItems.clear(); g_backdropImage = {}; FreeSurface(g_surface);
     g_labelFormat.Reset(); g_searchFormat.Reset(); g_siriFormat.Reset(); g_messageFormat.Reset();
-    g_alertTitleFmt.Reset(); g_alertBodyFmt.Reset(); g_alertButtonFmt.Reset();   // (the alerts' own formats)
+    g_alertTitleFmt.Reset(); g_alertBodyFmt.Reset(); g_alertButtonFmt.Reset(); g_alertBodyLeftFmt.Reset();   // (the alerts' own formats)
     g_titleFormat.Reset(); g_menuFormat.Reset(); g_tabFormat.Reset(); g_listFormat.Reset();
     g_listSubFormat.Reset(); g_glyphFormat.Reset(); g_hintFormat.Reset();
     g_glyphLargeFormat.Reset(); g_categoryFormat.Reset(); g_keyFormat.Reset();
@@ -16580,6 +27046,10 @@ DWORD WINAPI StartThread(void*) {
     g_cfgTitle.Reset(); g_cfgHead.Reset(); g_cfgBody.Reset(); g_cfgDesc.Reset(); g_cfgHeadDesc.Reset(); g_cfgValue.Reset();
     g_cfgCaption.Reset(); g_cfgBar.Reset(); g_cfgButton.Reset(); g_cfgGlyphS.Reset(); g_cfgGlyphM.Reset(); g_cfgGlyphL.Reset(); g_cfgGlyphXS.Reset();
     ResetTarget(); g_shadowCuts.reset(); g_gradientStops.reset(); g_dwrite.Reset(); g_d2d.Reset();
+    DestroyPreview();
+    DestroyDropWindows();
+    timerpill::Destroy(instance);
+    if (g_dropClassOk) { UnregisterClassW(kDropClass, instance); g_dropClassOk = false; }
     DestroyGlassWindow();
     if (g_glassClassOk) { UnregisterClassW(kGlassClass, instance); g_glassClassOk = false; }
     if (classOk) UnregisterClassW(kWindowClass, instance);
@@ -16617,17 +27087,19 @@ bool HookShowStartView() {
 
 BOOL Wh_ModInit() {
     if (IsFolderWindowsProcess()) return FALSE;   // only the shell's explorer.exe
+    g_cLocale = _create_locale(LC_NUMERIC, "C");
     LoadSettings();
     if (!HookShowStartView()) {   // e.g. symbols not published yet for a new Windows build: the launcher still works (see WatchStart)
         Wh_Log(L"Start hook not available: catching the Windows key and following the Start menu's visibility instead");
         g_startFallback = true;
     }
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_readyEvent) return FALSE;
-    g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
+    if (g_readyEvent) g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
     if (g_thread) return TRUE;
-    CloseHandle(g_readyEvent);
+    if (g_readyEvent) CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
+    if (g_cLocale) _free_locale(g_cLocale);
+    g_cLocale = nullptr;
     return FALSE;
 }
 
@@ -16637,6 +27109,9 @@ void Wh_ModUninit() {
     if (HWND launcher = g_wnd) PostMessageW(launcher, WM_APP_QUIT, 0, 0);
     WaitForSingleObject(g_thread, INFINITE);
     for (HANDLE* handle : {&g_thread, &g_readyEvent}) { CloseHandle(*handle); *handle = nullptr; }
+    RemoveClipImageFiles();   // the PNG files made for pictures dragged out
+    if (g_cLocale) _free_locale(g_cLocale);   // (no thread of the mod is left to use it)
+    g_cLocale = nullptr;
 }
 
 void Wh_ModSettingsChanged() { if (HWND wnd = g_wnd) PostMessageW(wnd, WM_APP_RELOAD, 0, 0); }

@@ -765,38 +765,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf0810bdeda793f19e29b7cd6a4c61cfc13d6efe/mods/explorer-font-size-changer.wh.cpp"
       }
     },
-    "explorer-gallery-photos-launcher": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796339138964,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796339138964,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Jäkubix",
-        "compilerOptions": "-lole32",
-        "description": "Intercepts Gallery navigation in File Explorer and launches the Microsoft Photos app (ms-photos:) instead.",
-        "github": "https://github.com/jakubix30",
-        "include": [
-          "%SystemRoot%\\explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Open Photos App instead of Gallery",
-        "version": "2.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/5047",
-      "source": {
-        "sha256": "6221dbcbb75aee39dea6ca6f1d8240578fc61720a07b203a3385ee425ea8abcf",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a8a810689334eeba4285b577a5b7a8c02835136c/mods/explorer-gallery-photos-launcher.wh.cpp"
-      }
-    },
     "explorer-mouse-actions-plus": {
       "details": {
         "defaultSorting": 0,

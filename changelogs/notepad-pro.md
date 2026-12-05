@@ -1,3 +1,17 @@
+## 1.3.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6c630e27b2d16b2c7e77e7753ecd30d129228461/mods/notepad-pro.wh.cpp))
+
+* Moved every option from the Windhawk settings page into Notepad's window menu (right-click the title bar or Alt+Space), previous 1.2.0 values reset to defaults and need to be set again
+* Improved the Preview context menu item, which is now dimmed for files without a supported preview
+* Added Indent Guides, Markers and Syntax Highlighting toggles to the menu
+* Added a Show only changed lines option to the Unsaved Changes submenu, which shows each change with three unchanged lines around it and collapses the rest into unmodified line counts
+* Added a line-number gutter to the Unsaved Changes pane, shown when Show only changed lines is enabled and Line Numbers is on
+* Added five optional status bar items (Find Matches, Selection, Last Action, Indent, and Language)
+* Added a Status Bar submenu that turns every status bar item on or off individually
+* Added a Shortcuts group to Notepad's window menu with a master toggle and editable Basic Editing, Rich Languages Editing, and Multi-cursor Editing shortcut keys ([#8080](https://github.com/ramensoftware/windhawk-mods/issues/8080))
+* Added a Horizontal Scrolling toggle that enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held
+* Added an Auto-close Pairs toggle that types the matching closing character for `(`, `[`, `{`, `"`, and `'`, or surrounds selected text
+* Added a Maximize on Open toggle to the Window settings group that maximizes the Notepad window when it is opened
+
 ## 1.2.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8c22863a92f04cd17161d0f50abf06d582668a39/mods/notepad-pro.wh.cpp))
 
 * Added Unsaved Changes pane
