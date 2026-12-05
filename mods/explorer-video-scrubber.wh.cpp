@@ -1863,33 +1863,6 @@ ComPtr<IFolderView2> ViewFolder(const Candidate& c, IShellWindows* windows) {
 ComPtr<IFolderView2> TrackedFolder(const Candidate& c);
 void ForgetTrackedWindow(HWND w);
 void ClearTrackedViews();
-ComPtr<IFolderView2> DialogFolder(const Candidate& c) {
-    // The native Shell view exposes its owning IShellBrowser through the
-    // common-dialog compatibility message. Its return value is borrowed.
-    // Never probe arbitrary host controls or take ownership of that pointer.
-    if (!ClassIs(c.shellView, L"SHELLDLL_DefView") ||
-        !ClassIs(GetAncestor(c.shellView, GA_ROOT), L"#32770") ||
-        GetWindowThreadProcessId(c.shellView, nullptr) != GetCurrentThreadId())
-        return {};
-    auto browser = reinterpret_cast<IShellBrowser*>(
-        SendMessageW(c.shellView, WM_USER + 7, 0, 0));
-    // Modern Windows dialogs answer on the dialog root; some Shell versions
-    // answer on the view itself. Both are queried only on their owning thread.
-    if (!browser)
-        browser = reinterpret_cast<IShellBrowser*>(
-            SendMessageW(GetAncestor(c.shellView, GA_ROOT), WM_USER + 7, 0, 0));
-    if (!browser)
-        return {};
-    ComPtr<IShellView> view;
-    if (FAILED(browser->QueryActiveShellView(&view)) || !view)
-        return {};
-    HWND window = nullptr;
-    if (FAILED(view->GetWindow(&window)) || window != c.shellView)
-        return {};
-    ComPtr<IFolderView2> folder;
-    view.As(&folder);
-    return folder;
-}
 std::vector<BYTE> FolderIdentity(IFolderView2* folder) {
     ComPtr<IPersistFolder2> persist;
     if (!folder || FAILED(folder->GetFolder(IID_PPV_ARGS(&persist))))
@@ -2032,7 +2005,9 @@ void BindOnUi(HWND window, uint64_t token) {
         c.shellView = request->shellView;
         ComPtr<IFolderView2> folder;
         if (ClassIs(GetAncestor(window, GA_ROOT), L"#32770")) {
-            folder = DialogFolder(c);
+            // Use the view captured at creation. A custom dialog containing a
+            // Shell view can assign its own meaning to private window messages.
+            folder = TrackedFolder(c);
             request->result = folder ? S_OK : E_NOINTERFACE;
         } else {
             ComPtr<IShellWindows> windows;
@@ -2041,9 +2016,9 @@ void BindOnUi(HWND window, uint64_t token) {
                                  IID_PPV_ARGS(&windows));
             if (SUCCEEDED(request->result))
                 folder = ViewFolder(c, windows.Get());
+            if (!folder)
+                folder = TrackedFolder(c);
         }
-        if (!folder)
-            folder = TrackedFolder(c);
         if (folder)
             request->result = CoMarshalInterThreadInterfaceInStream(
                 IID_IFolderView2, folder.Get(), &request->stream);
@@ -2663,9 +2638,9 @@ bool RegisterShellViewTarget(void* target, ShellViewHookKind kind) {
             if (type == requested)
                 return !slot.retired;
             DisableTrackedViews();
-            // Removal is legal only after ModInit. A pre-init conflict aborts
-            // initialization (PrepareShellViewHooks returns false), so Windhawk
-            // never activates that pending candidate's hooks.
+            // Removal is legal only after ModInit. The initial candidate's
+            // preflight rejects conflicting signatures before registering any
+            // targets; later candidates retire the existing hook here.
             if (g->afterInit.load() && !slot.retired &&
                 Wh_RemoveFunctionHook(target)) {
                 slot.retired = true;
@@ -4258,11 +4233,10 @@ BOOL Wh_ModInit() {
             L"Shell-view lifetime tracking unavailable; using browser "
             L"binding.");
     } else if (g->explorerProcess && !PrepareShellViewHooks()) {
-        Wh_Log(L"Cannot safely prepare Shell-view lifetime hooks.");
-        ReleaseHookModules();
-        delete g;
-        g = nullptr;
-        return FALSE;
+        DisableTrackedViews();
+        Wh_Log(
+            L"Cannot prepare Shell-view lifetime hooks; using browser "
+            L"binding.");
     }
     return TRUE;
 }
