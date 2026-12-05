@@ -34,7 +34,7 @@ Adds a compact native XAML widget to the Windows 11 taskbar for connecting and d
 The Bluetooth menu cannot open while the Taskbar Fluent Media Player (TFMP) flyout is open. Close the TFMP flyout before opening the Bluetooth menu.
 
 ## Why this is a separate mod
-This mod adds a compact, native Windows 11 taskbar widget next to the hidden-icons button and focuses only on Bluetooth audio connection controls. [Wireless Quick Settings](https://windhawk.net/mods/wireless-quick-settings) offers a broader Wi-Fi and Bluetooth flyout, while this mod keeps the audio-device action directly on the taskbar.
+This mod places a compact, native XAML widget inside the Windows 11 taskbar, immediately beside the hidden-icons button, and focuses only on paired Bluetooth audio devices. [Wireless Quick Settings](https://windhawk.net/mods/wireless-quick-settings) provides a broader Wi-Fi and Bluetooth tray flyout. [Nimbus Menu](https://windhawk.net/mods/nimbus-menu) and [Top Bar for Windows](https://windhawk.net/mods/windhawk-topbar) include Bluetooth controls as part of larger interfaces. This taskbar widget is a separate integration mode: it injects beside a specific taskbar control and follows the taskbar's XAML lifecycle, so it has different placement, interaction, and maintenance requirements from an option that changes Wireless Quick Settings' flyout.
 */
 // ==/WindhawkModReadme==
 
@@ -100,10 +100,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <process.h>
 #include <windhawk_utils.h>
 
-#define BT_AUDIO_LEGACY_TOOL_MOD_ADAPTER 1
 #include <shellapi.h>
-BOOL WhTool_ModInit();
-void WhTool_ModUninit();
 
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
@@ -374,6 +371,7 @@ namespace {
 constexpr wchar_t kElementName[] = L"TaskbarBluetoothAudioXamlPrototype";
 constexpr DWORD kOperationPollMs = 700;
 constexpr DWORD kDevicePollIntervalMs = 2000;
+constexpr DWORD kClosedDevicePollIntervalMs = 15000;
 constexpr DWORD kBackendRetryMs = 5000;
 constexpr DWORD kPipeIoTimeoutMs = 5000;
 constexpr DWORD kTaskbarInjectRetryIntervalMs = 250;
@@ -607,7 +605,23 @@ DeviceInfo ParseDevice(const std::wstring& j) {
     return d;
 }
 
-void RefreshXamlUi();
+bool SameDeviceList(const std::vector<DeviceInfo>& left,
+                    const std::vector<DeviceInfo>& right) {
+    if (left.size() != right.size()) return false;
+    for (size_t i = 0; i < left.size(); ++i) {
+        const auto& a = left[i];
+        const auto& b = right[i];
+        if (a.id != b.id || a.name != b.name ||
+            a.connectionSource != b.connectionSource ||
+            a.connected != b.connected || a.renderActive != b.renderActive ||
+            a.defaultOut != b.defaultOut || a.paired != b.paired) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void RefreshXamlUi(bool rebuildDeviceRows = true);
 void HandleIpcResponse(const std::wstring& response);
 void QueueAction(const std::wstring& action) {
     { std::lock_guard<std::mutex> lock(g_actionMutex); g_pendingActions.push_back(action); }
@@ -715,14 +729,21 @@ unsigned int WINAPI BackendWorker(LPVOID) {
                 if(SendRequest(pipe,Request(L"operation"),response)) PostResponseToUi(response);
                 else { CloseHandle(pipe); pipe=nullptr; }
             }
-            if(pipe && g_menuFlyoutOpen.load(std::memory_order_acquire) &&
-               now-lastPoll>=kDevicePollIntervalMs) {
+            const DWORD devicePollInterval =
+                g_menuFlyoutOpen.load(std::memory_order_acquire)
+                    ? kDevicePollIntervalMs
+                    : kClosedDevicePollIntervalMs;
+            if (pipe && now - lastPoll >= devicePollInterval) {
                 lastPoll=now;
                 if(SendRequest(pipe,Request(L"list"),response)) PostResponseToUi(response);
                 else { CloseHandle(pipe); pipe=nullptr; }
             }
         } else if(!has && GetTickCount()-lastError>=kBackendRetryMs) {
-            lastError=GetTickCount(); PostResponseToUi(L"{\"kind\":\"error\",\"output\":\"Backend unavailable; retrying\",\"code\":1}");
+            lastError = GetTickCount();
+            const std::wstring message = UiText(L"Backend unavailable; retrying",
+                                                L"Backend no disponible; reintentando");
+            PostResponseToUi(L"{\"kind\":\"error\",\"output\":\"" +
+                             JsonEscape(message) + L"\",\"code\":1}");
         }
         WaitForSingleObject(g_actionEvent,100); ResetEvent(g_actionEvent);
     }
@@ -973,7 +994,7 @@ Grid BuildHeadphonesPrototype() {
     return item;
 }
 
-void RefreshXamlUi() {
+void RefreshXamlUi(bool rebuildDeviceRows) {
     if(g_unloading.load(std::memory_order_acquire)) return;
     try {
         DeviceInfo* d=SelectedDevice(); const Color accent=Accent(d);
@@ -984,7 +1005,7 @@ void RefreshXamlUi() {
             if(g_toggleButton) g_toggleButton.Width(width);
             if(g_menuButton) g_menuButton.Width(22);
         }
-        if(g_deviceRows) {
+        if(rebuildDeviceRows && g_deviceRows) {
             g_deviceRows.Children().Clear();
             for(const auto& device:g_devices) AddMenuRow(device);
         }
@@ -1008,6 +1029,7 @@ void HandleIpcResponse(const std::wstring& response) {
     if(kind==L"data") {
         const std::wstring data=JsonValue(response,L"data"); std::vector<DeviceInfo> next;
         for(const auto& object:JsonObjects(data)) { auto d=ParseDevice(object); if(!d.id.empty()) next.push_back(std::move(d)); }
+        const bool deviceListChanged = !SameDeviceList(g_devices, next);
         g_devices.swap(next);
         for(const auto& d:g_devices) if(d.defaultOut && d.connected) { g_selectedId=d.id; break; }
         if(!FindDevice(g_selectedId)) {
@@ -1021,7 +1043,7 @@ void HandleIpcResponse(const std::wstring& response) {
             g_errorText.clear();
             if(g_operationState==UiOperationState::Error) g_operationState=UiOperationState::Idle;
         }
-        RefreshXamlUi(); return;
+        RefreshXamlUi(deviceListChanged); return;
     }
     if(kind==L"operation-start") {
         g_operationId.store(JsonUInt64(response,L"opId"));
@@ -1035,8 +1057,19 @@ void HandleIpcResponse(const std::wstring& response) {
         if(state==L"done") {
             g_operationState=UiOperationState::Idle;
         } else if(state==L"canceled") { g_operationState=UiOperationState::Idle; g_errorText=UiText(L"Operation canceled", L"Operación cancelada"); g_errorTick=GetTickCount(); }
-        else if(state==L"none" || state==L"missing") { g_operationState=UiOperationState::Idle; QueueAction(L"list|"); }
-        else { g_operationState=UiOperationState::Error; g_errorText=output.empty()?UiText(L"Operation failed", L"La operación terminó con error"):output; g_errorTick=g_operationErrorTick=GetTickCount(); }
+        else if(state==L"none" || state==L"missing") { g_operationState=UiOperationState::Idle; }
+        else {
+            const int operationCode = JsonInt(response, L"opCode", -1);
+            g_operationState = UiOperationState::Error;
+            if (operationCode == 2) {
+                g_errorText = UiText(L"Device not found", L"No se encontró el dispositivo");
+            } else if (operationCode == 3) {
+                g_errorText = UiText(L"Device state did not change", L"El estado del dispositivo no cambió");
+            } else {
+                g_errorText = UiText(L"Could not complete the Bluetooth operation", L"No se pudo completar la operación Bluetooth");
+            }
+            g_errorTick = g_operationErrorTick = GetTickCount();
+        }
         QueueAction(L"list|"); RefreshXamlUi(); return;
     }
     if(kind==L"cancel") { g_operationState=UiOperationState::Canceling; g_operationPhase=L"canceling"; RefreshXamlUi(); return; }
@@ -1047,9 +1080,8 @@ void HandleIpcResponse(const std::wstring& response) {
         RefreshXamlUi(); return;
     }
     if (kind == L"error") {
-        g_errorText = output.empty()
-                          ? UiText(L"Backend error", L"Error del backend")
-                          : output;
+        g_errorText = UiText(L"Backend unavailable; retrying",
+                             L"Backend no disponible; reintentando");
         g_errorTick = GetTickCount();
         g_operationState = UiOperationState::Error;
         RefreshXamlUi();
@@ -1458,186 +1490,6 @@ void TaskbarBluetoothAudio_XamlModUninit() {
     }
 }
 
-namespace {
-bool g_isToolModProcessLauncher = false;
-HANDLE g_toolModProcessMutex = nullptr;
-
-bool IsExplorerProcess() {
-    wchar_t processPath[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
-    if (!length || length >= ARRAYSIZE(processPath)) {
-        return false;
-    }
-    const wchar_t* processName = wcsrchr(processPath, L'\\');
-    return _wcsicmp(processName ? processName + 1 : processPath, L"explorer.exe") == 0;
-}
-
-void WINAPI ToolModEntryPointHook() {
-    Wh_Log(L"> tool mod entry point");
-    ExitThread(0);
-}
-}  // namespace
-
-BOOL Wh_ModInit() {
-    const bool isExplorer = IsExplorerProcess();
-    if (isExplorer) {
-        return TaskbarBluetoothAudio_XamlModInit();
-    }
-
-    DWORD sessionId = 0;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
-        return FALSE;
-    }
-
-    bool isExcluded = false;
-    bool isToolModProcess = false;
-    bool isCurrentToolModProcess = false;
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed");
-        return FALSE;
-    }
-
-    for (int i = 1; i < argc; ++i) {
-        if (wcscmp(argv[i], L"-service") == 0 ||
-            wcscmp(argv[i], L"-service-start") == 0 ||
-            wcscmp(argv[i], L"-service-stop") == 0) {
-            isExcluded = true;
-            break;
-        }
-    }
-
-    for (int i = 1; i < argc - 1; ++i) {
-        if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
-                isCurrentToolModProcess = true;
-            }
-            break;
-        }
-    }
-
-    LocalFree(argv);
-    if (isExcluded) {
-        return FALSE;
-    }
-
-    if (isCurrentToolModProcess) {
-        g_toolModProcessMutex =
-            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutex failed");
-            ExitProcess(1);
-        }
-        if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-            ExitProcess(1);
-        }
-        if (!WhTool_ModInit()) {
-            ExitProcess(1);
-        }
-
-        auto* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-        if (!dosHeader || dosHeader->e_magic != IMAGE_DOS_SIGNATURE) {
-            Wh_Log(L"Invalid main module DOS header");
-            WhTool_ModUninit();
-            ExitProcess(1);
-        }
-        auto* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
-            reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) +
-                           ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        if (!Wh_SetFunctionHook(entryPoint,
-                                reinterpret_cast<void*>(ToolModEntryPointHook),
-                                nullptr)) {
-            Wh_Log(L"Entry point hook failed");
-            WhTool_ModUninit();
-            ExitProcess(1);
-        }
-        return TRUE;
-    }
-
-    if (isToolModProcess) {
-        return FALSE;
-    }
-
-    g_isToolModProcessLauncher = true;
-    return TRUE;
-}
-
-void Wh_ModAfterInit() {
-    const bool isExplorer = IsExplorerProcess();
-    if (isExplorer) {
-        TaskbarBluetoothAudio_XamlModAfterInit();
-        return;
-    }
-    if (!g_isToolModProcessLauncher) {
-        return;
-    }
-
-    wchar_t currentProcessPath[MAX_PATH]{};
-    const DWORD pathLength = GetModuleFileNameW(nullptr, currentProcessPath,
-                                               ARRAYSIZE(currentProcessPath));
-    if (!pathLength || pathLength >= ARRAYSIZE(currentProcessPath)) {
-        Wh_Log(L"GetModuleFileName failed");
-        return;
-    }
-
-    wchar_t commandLine[MAX_PATH + 2 +
-                        (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(wchar_t)) - 1]{};
-    if (swprintf_s(commandLine, ARRAYSIZE(commandLine), L"\"%s\" -tool-mod \"%s\"",
-                   currentProcessPath, WH_MOD_ID) < 0) {
-        Wh_Log(L"Tool mod command line is too long");
-        return;
-    }
-
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
-    }
-    if (!kernelModule) {
-        Wh_Log(L"No kernelbase.dll/kernel32.dll");
-        return;
-    }
-
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
-        PHANDLE);
-    auto createProcessInternal = reinterpret_cast<CreateProcessInternalW_t>(
-        GetProcAddress(kernelModule, "CreateProcessInternalW"));
-    if (!createProcessInternal) {
-        Wh_Log(L"No CreateProcessInternalW");
-        return;
-    }
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION process{};
-    if (!createProcessInternal(nullptr, currentProcessPath, commandLine, nullptr,
-                               nullptr, FALSE, NORMAL_PRIORITY_CLASS, nullptr,
-                               nullptr, &startup, &process, nullptr)) {
-        Wh_Log(L"CreateProcess failed");
-        return;
-    }
-    CloseHandle(process.hProcess);
-    CloseHandle(process.hThread);
-}
-
-void Wh_ModUninit() {
-    const bool isExplorer = IsExplorerProcess();
-    if (isExplorer) {
-        TaskbarBluetoothAudio_XamlModUninit();
-        return;
-    }
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-    WhTool_ModUninit();
-    ExitProcess(0);
-}
 // BEGIN BACKEND AMALGAMATION IMPLEMENTATIONS
 
 
@@ -2659,16 +2511,16 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
     ReapCompletedOneShotWorkers();
     DeviceInventory inventory;
     if (FAILED(BuildDeviceInventory(inventory))) {
-        PrintLine(L"error: no se pudo construir el inventario de dispositivos");
+        PrintLine(L"error: could not build the device inventory");
         return 4;
     }
     const BluetoothDeviceRecord* device = FindDevice(inventory, query);
     if (!device) {
-        PrintLine(L"error: dispositivo no encontrado: " + query);
+        PrintLine(L"error: device not found: " + query);
         return 2;
     }
     if (device->filters.empty()) {
-        PrintLine(L"error: no se encontró ningún filtro KS de audio Bluetooth para " + device->id);
+        PrintLine(L"error: no Bluetooth audio KS filter was found for " + device->id);
         return 4;
     }
 
@@ -2679,12 +2531,12 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
         }
     }
     if (controls.empty()) {
-        PrintLine(L"error: los filtros no exponen IKsControl");
+        PrintLine(L"error: the filters do not expose IKsControl");
         return 4;
     }
 
-    PrintLine(L"operación: " + std::wstring(connect ? L"conectar" : L"desconectar") + L" " + device->id +
-              L" (" + device->name + L"), filtros=" + std::to_wstring(controls.size()));
+    PrintLine(L"operation: " + std::wstring(connect ? L"connect" : L"disconnect") + L" " + device->id +
+              L" (" + device->name + L"), filters=" + std::to_wstring(controls.size()));
 
     const int maxAttempts = connect ? kMaxConnectAttempts : kMaxDisconnectAttempts;
     const std::wstring stateId = device->mac.empty() ? device->id : device->mac;
@@ -2694,7 +2546,7 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
     for (int attempt = 1; attempt <= maxAttempts; ++attempt) {
         if (IsCancellationRequested()) {
             ReportProgress(L"canceling", attempt);
-            PrintLine(L"operación cancelada antes del intento " + std::to_wstring(attempt));
+            PrintLine(L"operation canceled before attempt " + std::to_wstring(attempt));
             return 5;
         }
         auto context = new OneShotContext();
@@ -2704,40 +2556,39 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
         const HANDLE thread = CreateThread(nullptr, 0, OneShotThread, context, 0, nullptr);
         if (!thread) {
             delete context;
-            PrintLine(L"error: CreateThread falló: " + FormatWin32(GetLastError()));
+            PrintLine(L"error: CreateThread failed: " + FormatWin32(GetLastError()));
             return 4;
         }
 
         const DWORD wait = WaitForSingleObject(thread, kOneShotTimeoutMs);
         if (wait == WAIT_TIMEOUT) {
-            // Keep the handle and context until the worker finishes. The CLI
-            // process still exits as before, while the persistent server joins
-            // this worker during managed shutdown.
+            // Keep the handle and context until the worker finishes so the
+            // persistent server can join it during shutdown.
             RetainOneShotWorker(thread, context);
-            PrintLine(L"error: timeout después de " + std::to_wstring(kOneShotTimeoutMs) +
-                      L" ms; el dispositivo puede estar fuera de alcance o apagado");
+            PrintLine(L"error: timed out after " + std::to_wstring(kOneShotTimeoutMs) +
+                      L" ms; the device may be out of range or powered off");
             return 4;
         }
         if (wait != WAIT_OBJECT_0) {
             RetainOneShotWorker(thread, context);
-            PrintLine(L"error: no se pudo esperar el hilo de operación: " +
+            PrintLine(L"error: could not wait for the operation thread: " +
                       FormatWin32(GetLastError()));
             return 4;
         }
         CloseHandle(thread);
 
         if (context->succeeded == 0) {
-            PrintLine(L"error: ningún filtro aceptó la propiedad KS; último HRESULT=" +
+            PrintLine(L"error: no filter accepted the KS property; last HRESULT=" +
                       FormatHr(context->hr));
             delete context;
             return 4;
         }
 
         if (attempt == 1) {
-            PrintLine(L"propiedad KS aceptada por " + std::to_wstring(context->succeeded) + L"/" +
-                      std::to_wstring(context->attempted) + L" filtros");
+            PrintLine(L"KS property accepted by " + std::to_wstring(context->succeeded) + L"/" +
+                      std::to_wstring(context->attempted) + L" filters");
         } else {
-            PrintLine(L"reintento " + std::to_wstring(attempt) + L" aceptado por " +
+            PrintLine(L"retry " + std::to_wstring(attempt) + L" accepted by " +
                       std::to_wstring(context->succeeded) + L"/" +
                       std::to_wstring(context->attempted) + L" filtros");
         }
@@ -2750,16 +2601,16 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
         }
         if (IsCancellationRequested()) {
             ReportProgress(L"canceling", attempt);
-            PrintLine(L"operación cancelada durante la verificación");
+            PrintLine(L"operation canceled during state verification");
             return 5;
         }
         if (attempt < maxAttempts) {
-            PrintLine(L"aviso: el estado aún no cambió; reintentando en " +
+            PrintLine(L"warning: the device state has not changed; retrying in " +
                       std::to_wstring(kRetryDelayMs) + L" ms");
             ReportProgress(L"waiting-retry", attempt + 1);
             if (!SleepCancelable(kRetryDelayMs)) {
                 ReportProgress(L"canceling", attempt + 1);
-                PrintLine(L"operación cancelada durante la espera de reintento");
+                PrintLine(L"operation canceled while waiting to retry");
                 return 5;
             }
         }
@@ -2767,12 +2618,12 @@ int ExecuteOneShot(const std::wstring& query, bool connect) {
 
     if (stateReached) {
         ReportProgress(L"done", maxAttempts);
-        PrintLine(L"estado verificado: " + std::wstring(connect ? L"conectado" : L"desconectado"));
+        PrintLine(L"verified state: " + std::wstring(connect ? L"connected" : L"disconnected"));
         return 0;
     }
     ReportProgress(L"done", maxAttempts);
-    PrintLine(L"aviso: la propiedad fue aceptada pero el estado no cambió después de " +
-              std::to_wstring(maxAttempts) + L" intentos");
+    PrintLine(L"warning: the property was accepted, but the state did not change after " +
+              std::to_wstring(maxAttempts) + L" attempts");
     return 3;
 }
 
@@ -3139,10 +2990,13 @@ void OperationThread(ULONGLONG id) {
         code = RunDisconnect(snapshot.deviceId);
     }
     SetThreadOutput(nullptr);
+    if (!output.empty()) {
+        Wh_Log(L"Taskbar Bluetooth Audio operation details:\n%s", output.c_str());
+    }
 
     const std::wstring state = code == 5 ? L"canceled" : (code == 0 ? L"done" : L"error");
     UpdateOperation(id, [&](Operation& op) {
-        op.output = output;
+        op.output.clear();
         op.code = code;
         op.done = true;
         op.state = state;
@@ -3546,6 +3400,8 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
+void WhTool_ModSettingsChanged() {}
+
 void WhTool_ModUninit() {
     if (g_backendHostStopEvent) SetEvent(g_backendHostStopEvent);
     if (g_backendHostThread) {
@@ -3559,4 +3415,196 @@ void WhTool_ModUninit() {
         CloseHandle(g_backendHostStopEvent);
         g_backendHostStopEvent = nullptr;
     }
+}
+
+
+// Windhawk 1.7.3 tool-mod compatibility adapter. Keep the launcher logic in
+// sync with the official Windhawk tool-mod snippet; Explorer owns the taskbar UI.
+namespace {
+bool g_isExplorer = false;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+bool IsExplorerProcess() {
+    wchar_t processPath[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
+    if (!length || length >= ARRAYSIZE(processPath)) {
+        return false;
+    }
+    const wchar_t* processName = wcsrchr(processPath, L'\\');
+    return _wcsicmp(processName ? processName + 1 : processPath, L"explorer.exe") == 0;
+}
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+}  // namespace
+
+BOOL Wh_ModInit() {
+    g_isExplorer = IsExplorerProcess();
+    if (g_isExplorer) {
+        return TaskbarBluetoothAudio_XamlModInit();
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (g_isExplorer) {
+        TaskbarBluetoothAudio_XamlModAfterInit();
+        return;
+    }
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isExplorer) {
+        return;
+    }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isExplorer) {
+        TaskbarBluetoothAudio_XamlModUninit();
+        return;
+    }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
