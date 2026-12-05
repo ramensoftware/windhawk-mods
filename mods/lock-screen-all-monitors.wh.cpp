@@ -3598,7 +3598,8 @@ class Stage {
             fx::Patch mainPiece;
             bool wasActive = sim_.Active();
             while (!waterStop_) {
-                WaitForSingleObject(waterWake_, 100);
+                // Set with each point and by StopWater: nothing to do otherwise.
+                WaitForSingleObject(waterWake_, INFINITE);
                 AcquireSRWLockExclusive(&waterLock_);
                 points.swap(waterIn_);
                 ReleaseSRWLockExclusive(&waterLock_);
