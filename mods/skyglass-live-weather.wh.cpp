@@ -38,16 +38,18 @@ Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the setti
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
 * English and Russian. Units follow your region.
+* Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.
 
 ## Privacy
 
 No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.
 
-* [Open-Meteo](https://open-meteo.com): the forecast, every 10 minutes (rounded coordinates). In City mode also the city search (the city name).
-* [NOAA SWPC](https://www.swpc.noaa.gov): the aurora index, at most hourly. Sends nothing.
-* [BigDataCloud](https://www.bigdatacloud.com): the city name when your location changes (rounded coordinates). Only with "Show city name" on.
+* [Open-Meteo](https://open-meteo.com) forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.
+* [NOAA SWPC](https://www.swpc.noaa.gov) aurora index: sends nothing. At most once an hour.
+* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.
+* [BigDataCloud](https://www.bigdatacloud.com) city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with "Show city name" on.
 
-Windows may show its location icon while the mod checks where you are. City mode avoids that.
+The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
 
 ## Feedback
 
@@ -72,16 +74,18 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
 * Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.
 * 60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.
 * Английский и русский. Единицы измерения по региону.
+* Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.
 
 ## Приватность
 
 Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.
 
-* [Open-Meteo](https://open-meteo.com): прогноз раз в 10 минут (округлённые координаты). В режиме «Город» ещё поиск города (его название).
-* [NOAA SWPC](https://www.swpc.noaa.gov): индекс северного сияния, не чаще раза в час. Ничего не отправляет.
-* [BigDataCloud](https://www.bigdatacloud.com): название города, когда меняется место (округлённые координаты). Только если включено «Показывать название города».
+* Прогноз [Open-Meteo](https://open-meteo.com): округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.
+* Индекс северного сияния [NOAA SWPC](https://www.swpc.noaa.gov): ничего не отправляет. Не чаще раза в час.
+* Поиск города [Open-Meteo](https://open-meteo.com), только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.
+* Название города от [BigDataCloud](https://www.bigdatacloud.com): округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».
 
-Пока мод узнаёт местоположение, Windows может показывать значок геолокации. В режиме «Город» его не будет.
+Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.
 
 ## Обратная связь
 
