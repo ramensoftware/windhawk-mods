@@ -2,7 +2,7 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.1.2
+// @version         0.1.3
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -16,13 +16,49 @@
 
 Changes the system cursors with the Windows app theme:
 
-- Dark: the cursor files of the dark set (default: `windows-aero-inverted-cursors`, installed in `%SystemRoot%\Cursors\Aero-Dark`).
-- Light: the original Windows cursor files (default: `%SystemRoot%\Cursors`).
+- Dark: the cursor files from the dark cursor folder.
+- Light: the cursor scheme selected in Windows Mouse settings (the default), or the
+  cursor files from the light cursor folder if one is set.
 
 The theme is read from `HKCU\...\Themes\Personalize\AppsUseLightTheme` and watched
 for changes. The Windows color scheme is not changed and nothing is written to the
 registry. When the mod is disabled, the cursors are reloaded from the registry
 scheme (`SPI_SETCURSORS`).
+
+## Dark cursor set
+
+Windows has no dark cursors, so the dark set has to be installed first. The default
+folder `%SystemRoot%\Cursors\Aero-Dark` is created by
+[windows-aero-inverted-cursors](https://github.com/Anqarium/windows-aero-inverted-cursors).
+Follow the steps in its README: build the set from the original Windows cursors, then
+install the package with a right click on `install.inf` > Install. Installing copies the
+files into `%SystemRoot%\Cursors` and needs administrator rights. You do not have to
+select the dark scheme in Mouse settings; the mod loads the files itself. Keep a light
+scheme selected there, because that is what the mod shows in light mode.
+
+If the folder or a file is missing, the dark theme changes nothing for that cursor and
+the reason is written to the mod log.
+
+To use another dark set, set the dark cursor folder to the folder of that set. The mod
+only loads these file names (with the optional `_l` / `_xl` size suffix):
+
+`aero_arrow.cur`, `aero_helpsel.cur`, `aero_working.ani`, `aero_busy.ani`,
+`aero_pen.cur`, `aero_unavail.cur`, `aero_ns.cur`, `aero_ew.cur`, `aero_nwse.cur`,
+`aero_nesw.cur`, `aero_move.cur`, `aero_up.cur`, `aero_link.cur`
+
+Files of another set have to be renamed to these names.
+
+## Light cursors
+
+By default, light mode reloads the scheme chosen in Mouse settings, so a scheme you
+picked yourself is kept. To use cursor files from a folder instead, for example
+`%SystemRoot%\Cursors` for the standard Aero files, set the light cursor folder.
+
+## Other mods
+
+Other mods that replace the system cursors (for example mouse-cursor-themes,
+language-cursor or cursor-auto-hide) override each other with this mod when they run
+at the same time.
 */
 // ==/WindhawkModReadme==
 
@@ -30,13 +66,13 @@ scheme (`SPI_SETCURSORS`).
 /*
 - darkFolder: "%SystemRoot%\\Cursors\\Aero-Dark"
   $name: Dark cursor folder
-  $description: Folder with the dark cursor files
-- lightFolder: "%SystemRoot%\\Cursors"
+  $description: Folder with the dark cursor files. The default exists only after the windows-aero-inverted-cursors set is installed (needs administrator rights), see the mod description
+- lightFolder: ""
   $name: Light cursor folder
-  $description: Folder with the original Windows cursor files
+  $description: Folder with the light cursor files. Empty (default) reloads the cursor scheme selected in Mouse settings
 - sizeSuffix: ""
   $name: Size suffix
-  $description: Empty for the normal size, "_l" or "_xl" for the larger sets
+  $description: Added to the cursor file names. Empty for the normal size, "_l" or "_xl" for the larger sets
 - delayMs: 400
   $name: Delay after a theme change (ms)
   $description: Waits before applying, so the change made by the theme itself does not override the cursors
@@ -68,7 +104,7 @@ constexpr CursorRole kRoles[] = {
     {L"aero_helpsel", L".cur", 32651},   // OCR_HELP (not in this SDK; IDC_HELP value)
     {L"aero_working", L".ani", 32650},   // OCR_APPSTARTING
     {L"aero_busy", L".ani", 32514},      // OCR_WAIT
-    {L"aero_pen", L".cur", 32631},       // NWPen (not in this SDK; needs a live check)
+    {L"aero_pen", L".cur", 32631},       // NWPen (not in this SDK; cursor-auto-hide passes the same id)
     {L"aero_unavail", L".cur", 32648},   // OCR_NO
     {L"aero_ns", L".cur", 32645},        // OCR_SIZENS
     {L"aero_ew", L".cur", 32644},        // OCR_SIZEWE
@@ -158,7 +194,10 @@ void ApplyCurrentTheme() {
     std::lock_guard<std::mutex> lock(g_mutex);
 
     if (IsLightTheme()) {
-        if (!ApplyFolder(g_settings.lightFolder, g_settings.sizeSuffix)) {
+        if (g_settings.lightFolder.empty()) {
+            // The default: the scheme the user selected in Mouse settings.
+            SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+        } else if (!ApplyFolder(g_settings.lightFolder, g_settings.sizeSuffix)) {
             // Light files are incomplete. Fall back to the scheme stored in the registry.
             Wh_Log(L"Light set is incomplete; reloading the registry scheme");
             SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
