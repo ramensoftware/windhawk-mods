@@ -4697,11 +4697,14 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
             if ((size_t)(cmd - ID_RECENT) < g_recentTargets.size()) {
                 // Uma pasta vai para a janela do Explorador em foco; o resto (documentos,
                 // apps) abre como no Explorador.
-                std::wstring t = NativeSystemPath(g_recentTargets[cmd - ID_RECENT]);
+                // Só um .exe vai por Sysnative (o caminho existe só para processos de
+                // 32 bits; o Explorador e o programa de um documento são de 64 bits).
+                const std::wstring& t = g_recentTargets[cmd - ID_RECENT];
+                bool exe = t.size() > 4 && _wcsicmp(t.c_str() + t.size() - 4, L".exe") == 0;
                 DWORD at = GetFileAttributesW(t.c_str());
                 bool folder = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY);
                 if (!folder || !ExplorerNavigatePath(t.c_str()))
-                    ShellExecuteW(nullptr, L"open", t.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                    ShellExecuteW(nullptr, L"open", (exe ? NativeSystemPath(t) : t).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             }
             break;
         case ID_WIN_ZOOM:
@@ -24935,8 +24938,14 @@ static std::vector<std::wstring> CfgKeys() {
                                   L"glassTheme", L"weather",      L"weatherAnim", L"weatherOpts",  L"weatherStyle",
                                   };
     for (PCWSTR k : kRaw) keys.push_back(k);
-    keys.push_back(UserValueName(L"ntfMutedApps"));  // (o desta conta)
+    keys.push_back(L"ntfMutedApps");  // no arquivo com este nome; guardado com o da conta (CfgStorageName)
     return keys;
+}
+// O nome guardado de uma chave do arquivo de ajustes: os apps silenciados são de
+// cada conta (o SID no nome), mas no arquivo vão com um nome fixo, para a cópia
+// valer em outra conta ou outro PC.
+static std::wstring CfgStorageName(const std::wstring& k) {
+    return k == L"ntfMutedApps" ? UserValueName(L"ntfMutedApps") : k;
 }
 static std::wstring CfgEscape(const std::wstring& v) {
     std::wstring o;
@@ -25064,7 +25073,7 @@ static void CfgExport() {
     int n = 0;
     for (const std::wstring& k : CfgKeys()) {
         std::vector<wchar_t> buf(8192, 0);
-        Wh_GetStringValue(k.c_str(), buf.data(), (size_t)buf.size());
+        Wh_GetStringValue(CfgStorageName(k).c_str(), buf.data(), (size_t)buf.size());
         if (!buf[0]) continue;
         text += k + L"=" + CfgEscape(buf.data()) + L"\r\n";
         n++;
@@ -25106,7 +25115,7 @@ static void CfgImport() {
     // Substitui: os ajustes que não estão no arquivo (estavam no padrão quando
     // ele foi exportado) voltam ao padrão, como na restauração.
     FlushSaves();  // (antes: uma gravação adiada escreveria por cima do arquivo)
-    for (const std::wstring& k : keys) Wh_SetStringValue(k.c_str(), L"");
+    for (const std::wstring& k : keys) Wh_SetStringValue(CfgStorageName(k).c_str(), L"");
     g_cfgRecache = true;
     int n = 0;
     size_t pos = 0;
@@ -25120,7 +25129,7 @@ static void CfgImport() {
         if (line.empty() || line[0] == L'#' || eq == std::wstring::npos) continue;
         std::wstring k = line.substr(0, eq);
         if (std::find(keys.begin(), keys.end(), k) == keys.end()) continue;  // só as chaves conhecidas
-        Wh_SetStringValue(k.c_str(), CfgUnescape(line.substr(eq + 1)).c_str());
+        Wh_SetStringValue(CfgStorageName(k).c_str(), CfgUnescape(line.substr(eq + 1)).c_str());
         n++;
     }
     IslandShow(0xE74E, 0x30D158, L"Ajustes importados", TF(L"%s ajustes aplicados", {std::to_wstring(n)}), L"", false, true);
