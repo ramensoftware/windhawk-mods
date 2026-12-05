@@ -2,7 +2,7 @@
 // @id              alttabs
 // @name            AltTabs - Browser Tab Switcher HUD
 // @description     Press Alt+Q in Chrome, Edge or Brave to search the open tabs of the window and switch to one with the keyboard
-// @version         1.2.0
+// @version         1.3.0
 // @author          Dszae
 // @github          https://github.com/Dszae
 // @homepage        https://github.com/Dszae/AltTabs
@@ -18,7 +18,7 @@ Press **Alt+Q** while a Chrome, Edge or Brave window is focused to open a
 searchable list of the tabs in that window. Type to filter, pick a tab with
 the arrow keys, and press **Enter** to switch to it.
 
-![AltTabs](https://raw.githubusercontent.com/Dszae/AltTabs/8fdb2c819e758ff60a8b6b35ea9a46135c42e632/assets/hud.png)
+![AltTabs](https://raw.githubusercontent.com/Dszae/AltTabs/d5ba4b97c6d6c5c16f03cce1a8fb532df979e2a5/assets/hud.png)
 
 ## Keys
 
@@ -44,6 +44,9 @@ they work as usual.
   addresses this way, so the site name next to a tab is taken from the end of
   its title, for example "YouTube" in "Some video - YouTube". Tabs whose title
   doesn't end with a site name have no label.
+- The icon next to a tab is copied from the browser's tab strip when the list
+  opens. Tabs scrolled out of the tab strip, and the tabs of a minimized
+  window, are listed without one.
 - Opera should work too, but hasn't been tested. Vivaldi isn't supported, its
   tab bar is part of a web page.
 - The first time the list is opened, the browser turns on its accessibility
@@ -79,6 +82,7 @@ they work as usual.
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <string>
 #include <unordered_map>
@@ -115,6 +119,10 @@ constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
 constexpr DWORD kDwmwaWindowCornerPreference = 33;
 constexpr DWORD kDwmwcpRound = 2;
 
+// PW_RENDERFULLCONTENT, which older SDKs don't define. Without it, Chromium
+// windows print black.
+constexpr UINT kPwRenderFullContent = 2;
+
 // Layout, in pixels at 96 DPI.
 constexpr int kWindowWidth = 640;
 constexpr int kWindowHeight = 440;
@@ -125,6 +133,9 @@ constexpr int kRowHeight = 44;
 constexpr int kRowStride = 46;
 constexpr int kFooterHeight = 34;
 constexpr int kSiteWidth = 140;
+// The favicon is 16 pixels. The box copied around it leaves room for small
+// layout differences between browsers.
+constexpr int kIconSize = 20;
 
 constexpr COLORREF kBackgroundColor = RGB(24, 24, 28);
 constexpr COLORREF kSearchColor = RGB(36, 36, 42);
@@ -243,6 +254,36 @@ std::vector<std::wstring> SplitWords(const std::wstring& text) {
     return words;
 }
 
+// Chromium browsers can add the tab's memory use to its name, e.g.
+// "Facebook - Memory usage - 496 MB". The label is translated, so it's found
+// by the size at the end, a number and a unit of up to 3 letters.
+std::wstring RemoveMemoryUsage(const std::wstring& name) {
+    size_t sizeStart = name.rfind(L" - ");
+    if (sizeStart == std::wstring::npos || sizeStart == 0) {
+        return name;
+    }
+
+    std::wstring size = name.substr(sizeStart + 3);
+    size_t space = size.rfind(L' ');
+    if (space == std::wstring::npos || space == 0 ||
+        size.size() - space - 1 < 1 || size.size() - space - 1 > 3 ||
+        !iswdigit(size[0]) ||
+        !std::all_of(size.begin(), size.begin() + space,
+                     [](WCHAR c) {
+                         return iswdigit(c) || c == L'.' || c == L',';
+                     }) ||
+        !std::all_of(size.begin() + space + 1, size.end(),
+                     [](WCHAR c) { return iswalpha(c) != 0; })) {
+        return name;
+    }
+
+    size_t labelStart = name.rfind(L" - ", sizeStart - 1);
+    if (labelStart == std::wstring::npos) {
+        return name;
+    }
+    return name.substr(0, labelStart);
+}
+
 // Returns the site name at the end of a page title, e.g. "YouTube" for
 // "Some video - YouTube", or an empty string if the title doesn't seem to end
 // with one.
@@ -331,8 +372,31 @@ struct TabEntry {
     std::wstring searchText;
     size_t groupOrder = 0;
     bool active = false;
+    bool hasIcon = false;
+    RECT bounds{};
     ComPtr<IUIAutomationElement> element;
 };
+
+// Returns the pixel as premultiplied BGRA, with as much of the background color
+// taken out as possible, so the icon isn't drawn on a square of the tab's color.
+uint32_t RemoveBackground(uint32_t pixel, uint32_t background) {
+    int alpha = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        int p = (pixel >> shift) & 0xFF;
+        int b = (background >> shift) & 0xFF;
+        int a = p > b ? (p - b) * 255 / (255 - b) : b > p ? (b - p) * 255 / b : 0;
+        alpha = (std::max)(alpha, a);
+    }
+
+    uint32_t result = static_cast<uint32_t>(alpha) << 24;
+    for (int shift = 0; shift < 24; shift += 8) {
+        int p = (pixel >> shift) & 0xFF;
+        int b = (background >> shift) & 0xFF;
+        int c = std::clamp(p - b * (255 - alpha) / 255, 0, alpha);
+        result |= static_cast<uint32_t>(c) << shift;
+    }
+    return result;
+}
 
 class TabSwitcher {
    public:
@@ -359,7 +423,9 @@ class TabSwitcher {
     void Hide(bool focusBrowser);
     void ActivateSelectedTab();
 
-    void LoadTabs(HWND browser);
+    bool LoadTabs(HWND browser);
+    void LoadIcons(HWND browser);
+    void DeleteIcons();
     std::vector<ComPtr<IUIAutomationElement>> FindTabStrips(
         IUIAutomationElement* window,
         bool* treeEmpty,
@@ -383,10 +449,15 @@ class TabSwitcher {
     UINT m_dpi = 96;
     HFONT m_titleFont = nullptr;
     HFONT m_smallFont = nullptr;
+    // The favicons of m_tabs, each in a square of m_iconSize pixels, one below
+    // the other.
+    HBITMAP m_icons = nullptr;
+    int m_iconSize = 0;
 
     ComPtr<IUIAutomation> m_uia;
     ComPtr<IUIAutomationCondition> m_trueCondition;
     ComPtr<IUIAutomationCondition> m_tabItemCondition;
+    ComPtr<IUIAutomationCondition> m_buttonCondition;
     ComPtr<IUIAutomationCacheRequest> m_controlTypeCache;
     ComPtr<IUIAutomationCacheRequest> m_tabCache;
 
@@ -424,14 +495,20 @@ bool TabSwitcher::Init() {
     VARIANT tabItemType;
     tabItemType.vt = VT_I4;
     tabItemType.lVal = UIA_TabItemControlTypeId;
+    VARIANT buttonType;
+    buttonType.vt = VT_I4;
+    buttonType.lVal = UIA_ButtonControlTypeId;
 
     if (FAILED(m_uia->CreateTrueCondition(&m_trueCondition)) ||
         FAILED(m_uia->CreatePropertyCondition(
             UIA_ControlTypePropertyId, tabItemType, &m_tabItemCondition)) ||
+        FAILED(m_uia->CreatePropertyCondition(
+            UIA_ControlTypePropertyId, buttonType, &m_buttonCondition)) ||
         FAILED(m_uia->CreateCacheRequest(&m_controlTypeCache)) ||
         FAILED(m_controlTypeCache->AddProperty(UIA_ControlTypePropertyId)) ||
         FAILED(m_uia->CreateCacheRequest(&m_tabCache)) ||
         FAILED(m_tabCache->AddProperty(UIA_NamePropertyId)) ||
+        FAILED(m_tabCache->AddProperty(UIA_BoundingRectanglePropertyId)) ||
         FAILED(m_tabCache->AddProperty(
             UIA_SelectionItemIsSelectedPropertyId))) {
         Wh_Log(L"Creating UI Automation conditions failed");
@@ -477,6 +554,7 @@ void TabSwitcher::Uninit() {
     }
 
     DeleteFonts();
+    DeleteIcons();
 
     // Release the UI Automation objects before COM is uninitialized.
     m_tabs.clear();
@@ -484,6 +562,7 @@ void TabSwitcher::Uninit() {
     m_tabCache.Reset();
     m_controlTypeCache.Reset();
     m_tabItemCondition.Reset();
+    m_buttonCondition.Reset();
     m_trueCondition.Reset();
     m_uia.Reset();
 }
@@ -703,7 +782,11 @@ void TabSwitcher::OnHotkey(bool backwards) {
 
 void TabSwitcher::Show(HWND browser) {
     m_browser = browser;
-    LoadTabs(browser);
+    // A browser that didn't respond to UI Automation might not respond to
+    // PrintWindow either.
+    if (LoadTabs(browser)) {
+        LoadIcons(browser);
+    }
     m_filter.clear();
     ApplyFilter();
 
@@ -775,6 +858,7 @@ void TabSwitcher::Hide(bool focusBrowser) {
     m_tabs.clear();
     m_visible.clear();
     m_filter.clear();
+    DeleteIcons();
 }
 
 void TabSwitcher::ActivateSelectedTab() {
@@ -815,8 +899,10 @@ void TabSwitcher::ActivateSelectedTab() {
     Wh_Log(L"Switching to the tab failed");
 }
 
-void TabSwitcher::LoadTabs(HWND browser) {
+// Returns false if the browser didn't respond in time.
+bool TabSwitcher::LoadTabs(HWND browser) {
     m_tabs.clear();
+    bool responded = true;
 
     // Chromium creates its accessibility tree on the first request, so it
     // might still be empty. Windows without a tab strip, such as app windows,
@@ -832,6 +918,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
         if (FAILED(hr) || !window) {
             Wh_Log(L"ElementFromHandle failed: 0x%08X", hr);
             if (IsTimeout(hr)) {
+                responded = false;
                 break;
             }
             continue;
@@ -865,7 +952,8 @@ void TabSwitcher::LoadTabs(HWND browser) {
 
                 BSTR name = nullptr;
                 if (SUCCEEDED(item->get_CachedName(&name)) && name) {
-                    tab.title.assign(name, SysStringLen(name));
+                    tab.title = RemoveMemoryUsage(
+                        std::wstring(name, SysStringLen(name)));
                     SysFreeString(name);
                 }
                 if (tab.title.empty()) {
@@ -881,6 +969,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
                 }
                 VariantClear(&selected);
 
+                item->get_CachedBoundingRectangle(&tab.bounds);
                 tab.site = GetSiteName(tab.title);
                 tab.searchText = ToLower(tab.title);
                 tab.element = std::move(item);
@@ -890,6 +979,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
 
         if (timedOut) {
             Wh_Log(L"The browser didn't respond in time");
+            responded = false;
         }
 
         if (!m_tabs.empty() || timedOut || !treeEmpty) {
@@ -909,6 +999,195 @@ void TabSwitcher::LoadTabs(HWND browser) {
     }
 
     Wh_Log(L"Found %d tabs", static_cast<int>(m_tabs.size()));
+    return responded;
+}
+
+// Copies the favicon of each tab from a picture of the browser window, since
+// UI Automation doesn't expose it. Tabs scrolled out of the tab strip, and the
+// tabs of a minimized window, get none.
+void TabSwitcher::LoadIcons(HWND browser) {
+    DeleteIcons();
+    // PrintWindow waits for the browser without a time limit.
+    if (m_tabs.empty() || IsIconic(browser) ||
+        !SendMessageTimeoutW(browser, WM_NULL, 0, 0,
+                             SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, nullptr)) {
+        return;
+    }
+
+    // Only the part of the window down to the tabs is captured. PrintWindow
+    // draws from the top left corner, and what doesn't fit is clipped.
+    RECT window{};
+    GetWindowRect(browser, &window);
+    RECT tabsArea{};
+    for (const TabEntry& tab : m_tabs) {
+        UnionRect(&tabsArea, &tabsArea, &tab.bounds);
+    }
+    int width = (std::min)(tabsArea.right, window.right) - window.left;
+    int height = (std::min)(tabsArea.bottom, window.bottom) - window.top;
+    UINT dpi = GetDpiForWindow(browser);
+    if (!dpi) {
+        dpi = 96;
+    }
+    int size = MulDiv(kIconSize, dpi, 96);
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* captureBits = nullptr;
+    HBITMAP capture = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS,
+                                       &captureBits, nullptr, 0);
+
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size * static_cast<int>(m_tabs.size());
+    void* iconBits = nullptr;
+    m_icons = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &iconBits,
+                               nullptr, 0);
+    m_iconSize = size;
+
+    bool printed = false;
+    if (capture && m_icons) {
+        HDC dc = CreateCompatibleDC(nullptr);
+        HGDIOBJ oldBitmap = SelectObject(dc, capture);
+        printed = PrintWindow(browser, dc, kPwRenderFullContent);
+        SelectObject(dc, oldBitmap);
+        DeleteDC(dc);
+        GdiFlush();
+    }
+
+    if (printed) {
+        const auto* src = static_cast<const uint32_t*>(captureBits);
+        auto* dst = static_cast<uint32_t*>(iconBits);
+        // Whether a pixel differs from the background by more than slight
+        // shading.
+        auto differs = [](uint32_t pixel, uint32_t background) {
+            for (int shift = 0; shift < 24; shift += 8) {
+                int difference = static_cast<int>((pixel >> shift) & 0xFF) -
+                                 static_cast<int>((background >> shift) & 0xFF);
+                if (difference > 24 || difference < -24) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // Whether the box at this position fits around an icon: its edge is
+        // plain background, the color of its corner, and inside it something
+        // at least a third of its width, so not a separator line.
+        auto fitsIcon = [&](int left, int top) {
+            uint32_t background = src[top * width + left];
+            auto at = [&](int x, int y) {
+                return src[(top + y) * width + left + x];
+            };
+            for (int k = 0; k < size; k++) {
+                if (differs(at(k, 0), background) ||
+                    differs(at(k, size - 1), background) ||
+                    differs(at(0, k), background) ||
+                    differs(at(size - 1, k), background)) {
+                    return false;
+                }
+            }
+            int contentColumns = 0;
+            for (int x = 1; x < size - 1; x++) {
+                for (int y = 1; y < size - 1; y++) {
+                    if (differs(at(x, y), background)) {
+                        contentColumns++;
+                        break;
+                    }
+                }
+            }
+            return contentColumns >= size / 3;
+        };
+
+        // The favicon is within the first 40 pixels of a tab, so that a tab
+        // without one doesn't get a short word of its title instead.
+        int searchWidth = MulDiv(40, dpi, 96) + size;
+        for (size_t i = 0; i < m_tabs.size(); i++) {
+            TabEntry& tab = m_tabs[i];
+            RECT r = tab.bounds;
+            OffsetRect(&r, -window.left, -window.top);
+            int top = (r.top + r.bottom) / 2 - size / 2;
+            if (IsRectEmpty(&r) || r.left < 0 || r.right > width || top < 0 ||
+                top + size > height) {
+                continue;
+            }
+
+            // The favicon is the first thing in the tab, but where it starts
+            // differs between browsers and window states, so it's searched
+            // for. The box is centered in the positions that fit.
+            int firstFit = -1;
+            int lastFit = -1;
+            int searchEnd = (std::min)(r.right, r.left + searchWidth);
+            for (int x = r.left; x + size <= searchEnd; x++) {
+                if (fitsIcon(x, top)) {
+                    if (firstFit < 0) {
+                        firstFit = x;
+                    }
+                    lastFit = x;
+                } else if (firstFit >= 0) {
+                    break;
+                }
+            }
+            if (firstFit < 0) {
+                continue;
+            }
+            int left = (firstFit + lastFit) / 2;
+
+            // A narrow current tab shows its close button instead.
+            if (tab.active) {
+                ComPtr<IUIAutomationElement> button;
+                RECT close{};
+                RECT box{left + window.left, top + window.top,
+                         left + window.left + size, top + window.top + size};
+                RECT overlap{};
+                if (SUCCEEDED(tab.element->FindFirst(TreeScope_Children,
+                                                     m_buttonCondition.Get(),
+                                                     &button)) &&
+                    button &&
+                    SUCCEEDED(button->get_CurrentBoundingRectangle(&close)) &&
+                    IntersectRect(&overlap, &close, &box)) {
+                    continue;
+                }
+            }
+
+            // On a light tab background, dark icons would disappear on the
+            // dark list, so the icon keeps its background there.
+            uint32_t background = src[top * width + left];
+            int luma = (((background >> 16) & 0xFF) * 3 +
+                        ((background >> 8) & 0xFF) * 6 + (background & 0xFF)) /
+                       10;
+            uint32_t* icon = dst + i * size * size;
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    uint32_t pixel = src[(top + y) * width + left + x];
+                    icon[y * size + x] = luma < 128
+                                             ? RemoveBackground(pixel, background)
+                                             : pixel | 0xFF000000;
+                }
+            }
+            tab.hasIcon = true;
+        }
+    }
+
+    if (capture) {
+        DeleteObject(capture);
+    }
+    if (!printed) {
+        Wh_Log(L"Copying the tab icons failed");
+        DeleteIcons();
+    }
+}
+
+void TabSwitcher::DeleteIcons() {
+    if (m_icons) {
+        DeleteObject(m_icons);
+        m_icons = nullptr;
+    }
 }
 
 // Returns the tab strips of a browser window, found with a breadth-first
@@ -1149,6 +1428,12 @@ void TabSwitcher::Paint(HDC hdc) {
     }
 
     // Tab list.
+    HDC iconDc = nullptr;
+    HGDIOBJ oldIcons = nullptr;
+    if (m_icons) {
+        iconDc = CreateCompatibleDC(hdc);
+        oldIcons = SelectObject(iconDc, m_icons);
+    }
     int listBottom = height - Scale(kFooterHeight);
     int rows = GetVisibleRowCount();
     int y = Scale(kListTop);
@@ -1171,6 +1456,17 @@ void TabSwitcher::Paint(HDC hdc) {
 
         RECT titleRect{row.left + Scale(14), row.top, row.right - Scale(14),
                        row.bottom};
+        if (iconDc) {
+            if (tab.hasIcon) {
+                int iconTop = (row.top + row.bottom - Scale(kIconSize)) / 2;
+                GdiAlphaBlend(dc, titleRect.left, iconTop, Scale(kIconSize),
+                              Scale(kIconSize), iconDc, 0,
+                              static_cast<int>(m_visible[i]) * m_iconSize,
+                              m_iconSize, m_iconSize,
+                              {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA});
+            }
+            titleRect.left += Scale(kIconSize + 10);
+        }
         if (!tab.site.empty()) {
             RECT siteRect{row.right - Scale(kSiteWidth), row.top,
                           row.right - Scale(14), row.bottom};
@@ -1185,6 +1481,11 @@ void TabSwitcher::Paint(HDC hdc) {
         SetTextColor(dc, selected ? kSelectedTextColor : kTextColor);
         DrawTextW(dc, tab.title.c_str(), static_cast<int>(tab.title.size()),
                   &titleRect, kTextFlags);
+    }
+
+    if (iconDc) {
+        SelectObject(iconDc, oldIcons);
+        DeleteDC(iconDc);
     }
 
     if (m_visible.empty()) {
