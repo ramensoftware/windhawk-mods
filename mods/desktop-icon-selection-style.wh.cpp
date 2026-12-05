@@ -1,22 +1,31 @@
 // ==WindhawkMod==
 // @id              desktop-icon-selection-style
-// @name            Desktop Icon Selection Style
-// @description     Restyle the highlight behind selected desktop icons - size, transparency, rounded corners, glow, and a solid, dashed or dotted border
-// @version         1.0.0
+// @name            Desktop & Explorer Selection Style
+// @description     Restyle the selection and hover highlight on desktop icons and in File Explorer folder windows - width, transparency, rounded corners, glow and borders, with a separate look for each
+// @version         1.1.0
 // @author          RiteshK
 // @github          https://github.com/RiteshKhandekar
 // @include         explorer.exe
-// @compilerOptions -lcomctl32 -ldwmapi -lgdiplus
+// @compilerOptions -lcomctl32 -ldwmapi -lgdiplus -lgdi32
 // @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Desktop Icon Selection Style
+# Desktop & Explorer Selection Style
 
 The highlight behind a selected desktop icon is a plain slab as wide as the whole
-icon cell, so selections in neighbouring columns run together into one block.
-This mod replaces it with one you can actually style.
+icon cell, so selections in neighbouring columns run together into one block, and
+File Explorer's is the same flat rectangle. This mod replaces both with one you
+can actually style - on the desktop, in folder windows, or both, each with its
+own look or one shared look.
+
+*Formerly "Desktop Icon Selection Style". Same mod, same id; it was renamed when
+File Explorer support was added in 1.1.0.*
+
+> **Before updating from 1.0.0:** the desktop settings moved into a new
+> **Desktop** group, so any desktop values you changed reset to their defaults
+> once. Note them down first if you want them back.
 
 **Before** - two selected icons, stock highlight, touching edge to edge:
 
@@ -42,9 +51,48 @@ Everything in the after shot is configurable, and all of it can be turned off.
   looking stock, or keep *Border on selection only* on so hovered icons get the
   fill but not the border.
 - **Square shape**, if you would rather have a square than a rectangle.
+- **The dotted focus rectangle is hidden**, since Windows draws it by inverting
+  the pixels underneath and it comes out as the opposite colour to your plate.
+  Optional, and easy to put back.
+- **File Explorer folder windows too**, optionally. Off by default, with its own
+  look, since a full-width row in Details view wants different settings from a
+  desktop icon. See below.
 
-Only selected icons are affected. Unselected icons keep their normal look, and
-File Explorer windows are untouched - this is the desktop only.
+Only selected icons are affected. Unselected icons keep their normal look. File
+Explorer windows are untouched unless you turn on the folder window section.
+
+## Settings layout
+
+Settings come in two separate groups: **Desktop** and **File Explorer folder
+windows**. Each has its own complete look, so the two never affect each other -
+unless you turn on *Use the desktop style* in the File Explorer group.
+
+## File Explorer folder windows
+
+Turn on **Restyle folder windows** in that group to restyle the items in folder windows
+as well, in every view mode (Details, List, Tiles, Content and the icon views).
+That section has its own width, corners, colours, glow and border, plus:
+
+- **Hover** and **unfocused** opacity. An unfocused selection is one in a window
+  that is not active.
+- **Focus border** - the thin border Windows leaves on the last item you clicked
+  after the selection is cleared. Hide it (the default), draw it as an unfocused
+  plate, or leave it stock.
+
+Turn on **Use the desktop style** to give folder windows the same colours,
+corners, glow, border and hover as the desktop, so you only set the look up
+once. Width, insets, unfocused opacity and the focus border stay separate.
+
+The plate follows the item rectangle Explorer provides, so it is a full row in
+Details and a tall tile in the icon views; width and insets apply to that.
+
+**Details view** - three selected items with a rounded, dashed accent border:
+
+![File Explorer in Details view, three selected rows each outlined by a rounded dashed border in the accent colour](https://raw.githubusercontent.com/RiteshKhandekar/my-windhawk-mods/7cc5931c9ccbdc74bca6501c80da6bddc68b4b5f/attachments/desktop-icon-selection-style-explorer-details.png)
+
+**Large icons** - the same style on icon tiles:
+
+![File Explorer in Large icons view, three selected tiles each outlined by a rounded dashed border in the accent colour](https://raw.githubusercontent.com/RiteshKhandekar/my-windhawk-mods/7cc5931c9ccbdc74bca6501c80da6bddc68b4b5f/attachments/desktop-icon-selection-style-explorer-icons.png)
 
 ## Notes worth knowing
 
@@ -78,12 +126,34 @@ from that same window, so the plate and the icon are always scaled by the same
 number and stay in proportion to each other. Tested with a second display at a
 different resolution and scale factor.
 
-## Credit
+## Warnings
 
-The approach for finding the desktop list view and attaching to it - a
-`CreateWindowExW` hook alongside `Wh_ModAfterInit` - follows
-[Hide Desktop Icon Text and Shortcut Arrows](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-desktop-icon-text.wh.cpp)
-by kivsak.
+- **Updating from 1.0.0 resets your desktop settings once**, because they moved
+  into the Desktop group. See the note at the top.
+- **The folder window support relies on undocumented details.** The theme class
+  is read through an unnamed uxtheme function, and the focus border is matched
+  by observation, not from documentation. A future Windows update could change
+  either. If that happens folder windows simply go back to the stock look; the
+  desktop is not affected.
+- **Other lists inside Explorer can pick up the folder look.** Anything in
+  `explorer.exe` drawn with the ListView theme - some Control Panel pages, for
+  example - is styled like a folder window while that section is on.
+- **Don't run it next to another selection-style mod.** Two mods replacing the
+  same highlight will draw over each other. In particular, turn off Folder Icon
+  Selection Style if you have it, since this mod now covers it.
+- **Open/Save dialogs in other apps are not styled.** The mod only runs inside
+  Explorer.
+
+## Credits
+
+- **[Ksakura9](https://github.com/Ksakura9)** - the File Explorer support is
+  based on their
+  [Folder Icon Selection Style](https://github.com/ramensoftware/windhawk/discussions/1232),
+  which worked out which theme parts and states Explorer uses for folder items,
+  including the focus border.
+- **kivsak** - finding and attaching to the desktop list view (a
+  `CreateWindowExW` hook alongside `Wh_ModAfterInit`) follows
+  [Hide Desktop Icon Text and Shortcut Arrows](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-desktop-icon-text.wh.cpp).
 
 ## Compatibility
 
@@ -92,115 +162,246 @@ Built and tested on Windows 11 build 26200. The highlight is intercepted through
 function is a wrapper over `DrawThemeBackgroundEx`, which is not hooked, so a
 Windows build that called the inner function directly would leave the mod inert.
 Inert, not broken: the stock highlight simply comes back.
+
+Folder windows are different: they draw through `DrawThemeBackgroundEx`
+directly, so that function is hooked too, and only acts on draws that did not
+come through `DrawThemeBackground` and are not the desktop's.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- widthPercent: 75
-  $name: Plate width
+- desktop:
+  - widthPercent: 75
+    $name: Plate width
+    $description: >-
+      Width of the plate as a percentage of one icon cell. The stock plate is 100%,
+      which is why adjacent selections touch. Lower values leave a gutter. Windows
+      wraps a selected file name to about the full cell width, so a narrow plate
+      can leave a long name overhanging its sides.
+  - topInset: 0
+    $name: Top inset
+    $description: >-
+      Pixels to trim from the top of the plate. Trimming enough to collapse the
+      plate entirely hides the highlight, which is a valid way to ask for no
+      highlight at all.
+  - bottomInset: 0
+    $name: Bottom inset
+    $description: >-
+      Pixels to trim from the bottom of the plate. Trimming enough to collapse the
+      plate entirely hides the highlight.
+  - cornerRadius: 8
+    $name: Corner radius
+    $description: Corner rounding in pixels. 0 gives sharp corners.
+  - shape: auto
+    $name: Shape
+    $description: >-
+      Auto follows the item, so the plate grows when a long file name wraps onto
+      extra lines. Square forces equal width and height, anchored to the top of the
+      item, and is capped at the size of the item being drawn.
+    $options:
+    - auto: Auto - follow the item
+    - square: Square
+  - squareSize: 75
+    $name: Square size
+    $description: >-
+      Side length in pixels for the square shape. 0 uses the plate width. Ignored
+      when the shape is Auto.
+  - fillColor: accent
+    $name: Fill colour
+    $description: "accent to follow the system accent colour, or a hex value like #3399FF."
+  - fillOpacity: 40
+    $name: Fill opacity
+    $description: 0 is invisible, 100 is solid.
+  - glow: true
+    $name: Fake glow (not a real blur)
+    $description: >-
+      Draws a soft edge around the plate using stacked translucent rings rather
+      than a real blur. Windows only invalidates about 10 pixels around an icon and
+      drawing is clipped to that, so a large glow gets cut off rather than drawn
+      wrong.
+  - glowColor: accent
+    $name: Glow colour
+    $description: "Black reads as a drop shadow. accent, or a hex value like #3399FF."
+  - glowOpacity: 40
+    $name: Glow opacity
+    $description: Opacity reached at the edge of the plate.
+  - glowSize: 4
+    $name: Glow size
+    $description: >-
+      How far the glow reaches beyond the plate, in pixels. Capped at 32, since
+      each unit costs one antialiased fill per selected icon per repaint and
+      anything past the invalidated area is clipped away unseen.
+  - glowOffsetY: 0
+    $name: Glow vertical offset
+    $description: >-
+      Pushes the glow downwards, which reads as a drop shadow. Negative values push
+      it up. Limited to 32 either way, since the glow is clipped a few pixels
+      beyond the icon regardless.
+  - borderStyle: dash
+    $name: Border style
+    $options:
+    - none: No border
+    - solid: Solid
+    - dash: Dashed
+    - dot: Dotted
+    - dashDot: Dash-dot
+  - borderOnSelectionOnly: true
+    $name: Border on selection only
+    $description: >-
+      Keeps the border off the hover plate, so only a real selection gets one. Has
+      no effect unless Style hover too is on, since hover is otherwise left stock.
+      The plate itself stays exactly the same size either way, so nothing shifts
+      when a hovered icon becomes selected.
+  - borderColor: "#FFFFFF"
+    $name: Border colour
+    $description: "accent to follow the system accent colour, or a hex value like #3399FF."
+  - borderOpacity: 70
+    $name: Border opacity
+    $description: 0 is invisible, 100 is solid.
+  - borderThickness: 1
+    $name: Border thickness
+    $description: Border thickness in pixels.
+  - dashLength: 2
+    $name: Dash length
+    $description: Length of one dash in pixels. Ignored by the solid and dotted styles.
+  - dashGap: 2
+    $name: Dash gap
+    $description: Gap between dashes or dots, in pixels.
+  - hideFocusRect: true
+    $name: Hide the focus rectangle
+    $description: >-
+      Windows draws a dotted rectangle around the icon that keyboard focus is on.
+      It is drawn by inverting whatever is under it, so over a coloured plate it
+      comes out as the opposite colour - orange over a blue one - which clashes
+      with any custom highlight. Turn this off to keep it, which is worth doing if
+      you move focus with the keyboard without changing the selection, since that
+      is the one case the plate alone does not show.
+  - styleHover: true
+    $name: Style hover too
+    $description: >-
+      Also restyle the plate shown when the mouse is over an unselected icon. Turn
+      it off to leave plain hover looking stock.
+  - hoverOpacity: 40
+    $name: Hover fill opacity
+    $description: Fill opacity used for hover. Only applies when Style hover too is on.
+  $name: Desktop
+  $description: How selected and hovered desktop icons look.
+- folderWindows:
+  - enabled: false
+    $name: Restyle folder windows
+    $description: >-
+      Master switch for this section. Off leaves File Explorer folder windows
+      exactly as Windows draws them. On restyles the highlight behind items in
+      every view mode - Details, List, Tiles, Content and the icon views.
+  - useDesktopStyle: false
+    $name: Use the desktop style
+    $description: >-
+      Use the Desktop group's look here too - fill colour and opacity, hover,
+      corner radius, glow and border - so folder windows match the desktop and
+      you only set it up once. The settings in this group for those are then
+      ignored. Plate width, insets, unfocused opacity and focus border below
+      still apply, since a desktop icon and a Details row need different sizes.
+  - widthPercent: 100
+    $name: Plate width
+    $description: >-
+      Width of the highlight as a percentage of the item. In Details view the
+      item is the whole row, so 100 keeps a full-width row highlight; lower
+      values centre a shorter bar in the row.
+  - topInset: 0
+    $name: Top inset
+    $description: >-
+      Pixels trimmed from the top of the highlight. Useful in Details view to
+      leave a gap between highlighted rows.
+  - bottomInset: 0
+    $name: Bottom inset
+    $description: Pixels trimmed from the bottom of the highlight.
+  - cornerRadius: 4
+    $name: Corner radius
+    $description: Corner rounding in pixels. 0 gives sharp corners.
+  - fillColor: accent
+    $name: Fill colour
+    $description: >-
+      Colour of the highlight. "accent" follows your Windows accent colour, or
+      use a hex value like #3399FF.
+  - fillOpacity: 35
+    $name: Selected fill opacity
+    $description: >-
+      Opacity of the highlight on selected items while the window is active.
+      0 is invisible, 100 is solid.
+  - unfocusedOpacity: 20
+    $name: Unfocused fill opacity
+    $description: >-
+      Opacity of the highlight on selected items while the window is not the
+      active one - for example after you click on another window.
+  - styleHover: true
+    $name: Style hover too
+    $description: >-
+      Also restyle the highlight shown when the mouse is over an unselected item.
+      Off leaves hover as Windows draws it.
+  - hoverOpacity: 15
+    $name: Hover fill opacity
+    $description: Opacity of the hover highlight. Only used when Style hover too is on.
+  - focusBorder: hide
+    $name: Focus border
+    $description: >-
+      When you click empty space to clear a selection, Windows keeps a thin
+      border on the last item you clicked, to show where keyboard focus is.
+      Hide removes it, Unfocused plate draws it with the unfocused look above,
+      and Stock leaves the Windows border.
+    $options:
+    - hide: Hide it
+    - plate: Draw it as an unfocused plate
+    - stock: Leave it stock
+  - glow: false
+    $name: Fake glow (not a real blur)
+    $description: >-
+      A soft edge around the highlight, made of stacked translucent rings. It is
+      cut off a few pixels outside the item, so keep it small.
+  - glowColor: accent
+    $name: Glow colour
+    $description: "Black reads as a drop shadow. accent, or a hex value like #3399FF."
+  - glowOpacity: 40
+    $name: Glow opacity
+    $description: Opacity the glow reaches at the edge of the highlight.
+  - glowSize: 4
+    $name: Glow size
+    $description: How far the glow reaches beyond the highlight, in pixels (up to 32).
+  - glowOffsetY: 0
+    $name: Glow vertical offset
+    $description: Pushes the glow down (positive) or up (negative), for a drop shadow look.
+  - borderStyle: none
+    $name: Border style
+    $description: Outline drawn around the highlight.
+    $options:
+    - none: No border
+    - solid: Solid
+    - dash: Dashed
+    - dot: Dotted
+    - dashDot: Dash-dot
+  - borderOnSelectionOnly: true
+    $name: Border on selection only
+    $description: >-
+      Keeps the border off the hover highlight, so only selected items get one.
+  - borderColor: "#FFFFFF"
+    $name: Border colour
+    $description: "accent, or a hex value like #3399FF."
+  - borderOpacity: 70
+    $name: Border opacity
+    $description: 0 is invisible, 100 is solid.
+  - borderThickness: 1
+    $name: Border thickness
+    $description: Border thickness in pixels.
+  - dashLength: 2
+    $name: Dash length
+    $description: Length of one dash in pixels. Ignored by the solid and dotted styles.
+  - dashGap: 2
+    $name: Dash gap
+    $description: Gap between dashes or dots, in pixels.
+  $name: File Explorer folder windows
   $description: >-
-    Width of the plate as a percentage of one icon cell. The stock plate is 100%,
-    which is why adjacent selections touch. Lower values leave a gutter. Windows
-    wraps a selected file name to about the full cell width, so a narrow plate
-    can leave a long name overhanging its sides.
-- topInset: 0
-  $name: Top inset
-  $description: >-
-    Pixels to trim from the top of the plate. Trimming enough to collapse the
-    plate entirely hides the highlight, which is a valid way to ask for no
-    highlight at all.
-- bottomInset: 0
-  $name: Bottom inset
-  $description: >-
-    Pixels to trim from the bottom of the plate. Trimming enough to collapse the
-    plate entirely hides the highlight.
-- cornerRadius: 8
-  $name: Corner radius
-  $description: Corner rounding in pixels. 0 gives sharp corners.
-- shape: auto
-  $name: Shape
-  $description: >-
-    Auto follows the item, so the plate grows when a long file name wraps onto
-    extra lines. Square forces equal width and height, anchored to the top of the
-    item, and is capped at the size of the item being drawn.
-  $options:
-  - auto: Auto - follow the item
-  - square: Square
-- squareSize: 75
-  $name: Square size
-  $description: >-
-    Side length in pixels for the square shape. 0 uses the plate width. Ignored
-    when the shape is Auto.
-- fillColor: accent
-  $name: Fill colour
-  $description: "accent to follow the system accent colour, or a hex value like #3399FF."
-- fillOpacity: 40
-  $name: Fill opacity
-  $description: 0 is invisible, 100 is solid.
-- glow: true
-  $name: Fake glow (not a real blur)
-  $description: >-
-    Draws a soft edge around the plate using stacked translucent rings rather
-    than a real blur. Windows only invalidates about 10 pixels around an icon and
-    drawing is clipped to that, so a large glow gets cut off rather than drawn
-    wrong.
-- glowColor: accent
-  $name: Glow colour
-  $description: "Black reads as a drop shadow. accent, or a hex value like #3399FF."
-- glowOpacity: 40
-  $name: Glow opacity
-  $description: Opacity reached at the edge of the plate.
-- glowSize: 4
-  $name: Glow size
-  $description: >-
-    How far the glow reaches beyond the plate, in pixels. Capped at 32, since
-    each unit costs one antialiased fill per selected icon per repaint and
-    anything past the invalidated area is clipped away unseen.
-- glowOffsetY: 0
-  $name: Glow vertical offset
-  $description: >-
-    Pushes the glow downwards, which reads as a drop shadow. Negative values push
-    it up. Limited to 32 either way, since the glow is clipped a few pixels
-    beyond the icon regardless.
-- borderStyle: dash
-  $name: Border style
-  $options:
-  - none: No border
-  - solid: Solid
-  - dash: Dashed
-  - dot: Dotted
-  - dashDot: Dash-dot
-- borderOnSelectionOnly: true
-  $name: Border on selection only
-  $description: >-
-    Keeps the border off the hover plate, so only a real selection gets one. Has
-    no effect unless Style hover too is on, since hover is otherwise left stock.
-    The plate itself stays exactly the same size either way, so nothing shifts
-    when a hovered icon becomes selected.
-- borderColor: "#FFFFFF"
-  $name: Border colour
-  $description: "accent to follow the system accent colour, or a hex value like #3399FF."
-- borderOpacity: 70
-  $name: Border opacity
-  $description: 0 is invisible, 100 is solid.
-- borderThickness: 1
-  $name: Border thickness
-  $description: Border thickness in pixels.
-- dashLength: 2
-  $name: Dash length
-  $description: Length of one dash in pixels. Ignored by the solid and dotted styles.
-- dashGap: 2
-  $name: Dash gap
-  $description: Gap between dashes or dots, in pixels.
-- styleHover: true
-  $name: Style hover too
-  $description: >-
-    Also restyle the plate shown when the mouse is over an unselected icon. Turn
-    it off to leave plain hover looking stock.
-- hoverOpacity: 40
-  $name: Hover fill opacity
-  $description: Fill opacity used for hover. Only applies when Style hover too is on.
+    Off by default. Restyles the highlight behind items in File Explorer folder
+    windows, with its own look separate from the desktop.
 */
 // ==/WindhawkModSettings==
 
@@ -265,7 +466,30 @@ enum BorderStyle {
     kBorderDashDot,
 };
 
-struct {
+// Folder windows (verified by Ksakura9 by painting each state in its own
+// colour): the ItemsView class, part 3, is the border Explorer leaves on the
+// last clicked item after the selection is cleared - state 1 plain, 2 hovered.
+// It is not documented anywhere, so it is matched by observation.
+constexpr int kItemsViewFocusPart = 3;
+constexpr int kItemsViewFocusPlain = 1;
+constexpr int kItemsViewFocusHot = 2;
+
+constexpr DWORD kDTBG_CLIPRECT = 0x00000001;
+
+enum PlateKind {
+    kPlateSelected,
+    kPlateHot,
+    kPlateUnfocused,
+};
+
+enum FocusBorderMode {
+    kFocusBorderHide,
+    kFocusBorderPlate,
+    kFocusBorderStock,
+};
+
+// One complete look. The desktop has one and folder windows have another.
+struct PlateStyle {
     int widthPercent;
     int topInset;
     int bottomInset;
@@ -275,6 +499,8 @@ struct {
     COLORREF fillColor;
     bool fillUsesAccent;
     int fillOpacity;
+    int hoverOpacity;
+    int unfocusedOpacity;
     bool glow;
     COLORREF glowColor;
     bool glowUsesAccent;
@@ -290,8 +516,20 @@ struct {
     int dashLength;
     int dashGap;
     bool styleHover;
-    int hoverOpacity;
+};
+
+struct {
+    PlateStyle desktop;
+    bool hideFocusRect;
+
+    bool folderEnabled;
+    PlateStyle folder;
+    int folderFocusBorder;
 } g_settings;
+
+// Logged once, so a single test tells us whether the focus rectangle really is
+// what DrawFocusRect draws here.
+std::atomic<bool> g_focusRectLogged{false};
 
 std::atomic<HWND> g_lv{nullptr};
 std::atomic<UINT> g_dpi{96};
@@ -309,11 +547,22 @@ std::atomic<bool> g_gdiplusReady{false};
 // window.
 thread_local int g_lvPaintDepth = 0;
 
+// Non-zero while this thread is inside DrawThemeBackground. That function wraps
+// DrawThemeBackgroundEx, so the Ex hook leaves those calls alone: they are
+// either the desktop's, already handled, or something the desktop path chose to
+// leave stock.
+thread_local int g_insideDtb = 0;
+
+// The DPI the current draw is scaled by. The desktop's comes from its window;
+// a folder window's comes from the draw itself, so the two never overwrite
+// each other's value on a mixed-DPI setup.
+thread_local UINT t_drawDpi = 96;
+
 ////////////////////////////////////////////////////////////////////////////////
 // Helpers
 
 int Scale(int logical) {
-    return MulDiv(logical, (int)g_dpi.load(std::memory_order_relaxed), 96);
+    return MulDiv(logical, (int)t_drawDpi, 96);
 }
 
 // Called from the desktop UI thread by the CreateWindowExW hook and from
@@ -376,10 +625,14 @@ COLORREF ReadAccentColor() {
     return RGB(0, 120, 215);
 }
 
+bool StyleUsesAccent(const PlateStyle& s) {
+    return s.fillUsesAccent || (s.glow && s.glowUsesAccent) ||
+           (s.borderStyle != kBorderNone && s.borderUsesAccent);
+}
+
 bool AnythingUsesAccent() {
-    return g_settings.fillUsesAccent ||
-           (g_settings.glow && g_settings.glowUsesAccent) ||
-           (g_settings.borderStyle != kBorderNone && g_settings.borderUsesAccent);
+    return StyleUsesAccent(g_settings.desktop) ||
+           (g_settings.folderEnabled && StyleUsesAccent(g_settings.folder));
 }
 
 // Changing the accent colour broadcasts WM_DWMCOLORIZATIONCOLORCHANGED and
@@ -556,23 +809,23 @@ HWND GetExistingDesktopListView() {
 // much, so painting outside it would leave the old plate on screen when the
 // selection moves.
 
-RECT ComputePlateRect(const RECT& item) {
+RECT ComputePlateRect(const PlateStyle& style, const RECT& item) {
     int itemWidth = item.right - item.left;
     int itemHeight = item.bottom - item.top;
     if (itemWidth <= 0 || itemHeight <= 0) {
         return RECT{0, 0, 0, 0};
     }
 
-    int width = MulDiv(itemWidth, std::clamp(g_settings.widthPercent, 1, 100), 100);
+    int width = MulDiv(itemWidth, std::clamp(style.widthPercent, 1, 100), 100);
 
     RECT rc;
     rc.left = item.left + (itemWidth - width) / 2;
     rc.right = rc.left + width;
-    rc.top = item.top + Scale(g_settings.topInset);
-    rc.bottom = item.bottom - Scale(g_settings.bottomInset);
+    rc.top = item.top + Scale(style.topInset);
+    rc.bottom = item.bottom - Scale(style.bottomInset);
 
-    if (g_settings.square) {
-        int side = g_settings.squareSize > 0 ? Scale(g_settings.squareSize) : width;
+    if (style.square) {
+        int side = style.squareSize > 0 ? Scale(style.squareSize) : width;
 
         // Capped at the item, and anchored to the top of it, so the square stays
         // put over the icon instead of drifting when a long label wraps.
@@ -621,18 +874,19 @@ void AddRoundedRect(Gdiplus::GraphicsPath* path,
 // purpose: GDI+ honours the device context's clip region, which is exactly the
 // area Windows invalidated, so an oversized glow is cut off rather than left
 // behind on screen when the selection moves.
-void DrawGlow(Gdiplus::Graphics* graphics,
+void DrawGlow(const PlateStyle& style,
+              Gdiplus::Graphics* graphics,
               const Gdiplus::RectF& plateRect,
               Gdiplus::REAL radius) {
     // The setting is capped in logical pixels, so the loop count would still
     // scale with DPI - 64 fills at 200%, 96 at 300%. Bounded again in device
     // pixels so the per-item cost cannot grow with the display.
-    int size = std::min(Scale(g_settings.glowSize), kMaxGlowDevicePixels);
+    int size = std::min(Scale(style.glowSize), kMaxGlowDevicePixels);
     if (size < 1) {
         return;
     }
 
-    double target = std::clamp(g_settings.glowOpacity, 0, 100) / 100.0;
+    double target = std::clamp(style.glowOpacity, 0, 100) / 100.0;
     if (target <= 0.0) {
         return;
     }
@@ -643,11 +897,11 @@ void DrawGlow(Gdiplus::Graphics* graphics,
     BYTE alpha = (BYTE)std::clamp((int)std::lround(perLayer * 255.0), 1, 255);
 
     Gdiplus::Color base =
-        MakeColor(g_settings.glowColor, g_settings.glowUsesAccent, 100);
+        MakeColor(style.glowColor, style.glowUsesAccent, 100);
     Gdiplus::SolidBrush brush(
         Gdiplus::Color(alpha, base.GetR(), base.GetG(), base.GetB()));
 
-    Gdiplus::REAL offsetY = (Gdiplus::REAL)Scale(g_settings.glowOffsetY);
+    Gdiplus::REAL offsetY = (Gdiplus::REAL)Scale(style.glowOffsetY);
 
     for (int i = size; i >= 1; i--) {
         Gdiplus::RectF ring = plateRect;
@@ -660,15 +914,17 @@ void DrawGlow(Gdiplus::Graphics* graphics,
     }
 }
 
-void ApplyDashPattern(Gdiplus::Pen* pen, Gdiplus::REAL thickness) {
+void ApplyDashPattern(const PlateStyle& style,
+                      Gdiplus::Pen* pen,
+                      Gdiplus::REAL thickness) {
     // GDI+ dash lengths are multiples of the pen width, so the settings, which
     // are in pixels, have to be divided by it.
     Gdiplus::REAL dash =
-        std::max(1.0f, (Gdiplus::REAL)Scale(g_settings.dashLength)) / thickness;
+        std::max(1.0f, (Gdiplus::REAL)Scale(style.dashLength)) / thickness;
     Gdiplus::REAL gap =
-        std::max(1.0f, (Gdiplus::REAL)Scale(g_settings.dashGap)) / thickness;
+        std::max(1.0f, (Gdiplus::REAL)Scale(style.dashGap)) / thickness;
 
-    switch (g_settings.borderStyle) {
+    switch (style.borderStyle) {
         case kBorderDash: {
             Gdiplus::REAL pattern[] = {dash, gap};
             pen->SetDashPattern(pattern, 2);
@@ -693,10 +949,14 @@ void ApplyDashPattern(Gdiplus::Pen* pen, Gdiplus::REAL thickness) {
     }
 }
 
-bool DrawPlate(HDC hdc, const RECT& itemRect, LPCRECT clipRect, bool hot) {
+bool DrawPlate(const PlateStyle& style,
+               HDC hdc,
+               const RECT& itemRect,
+               LPCRECT clipRect,
+               PlateKind kind) {
     RefreshAccentIfStale();
 
-    RECT plate = ComputePlateRect(itemRect);
+    RECT plate = ComputePlateRect(style, itemRect);
     if (IsRectEmpty(&plate)) {
         // Nothing to paint, but the stock plate still stays suppressed - an
         // empty plate is a legitimate way to ask for no highlight at all.
@@ -718,8 +978,8 @@ bool DrawPlate(HDC hdc, const RECT& itemRect, LPCRECT clipRect, bool hot) {
     }
 
     Gdiplus::REAL thickness =
-        g_settings.borderStyle != kBorderNone
-            ? (Gdiplus::REAL)std::max(1, Scale(g_settings.borderThickness))
+        style.borderStyle != kBorderNone
+            ? (Gdiplus::REAL)std::max(1, Scale(style.borderThickness))
             : 0.0f;
 
     Gdiplus::RectF rect((Gdiplus::REAL)plate.left, (Gdiplus::REAL)plate.top,
@@ -741,7 +1001,7 @@ bool DrawPlate(HDC hdc, const RECT& itemRect, LPCRECT clipRect, bool hot) {
     }
 
     Gdiplus::REAL radius =
-        std::min((Gdiplus::REAL)Scale(g_settings.cornerRadius),
+        std::min((Gdiplus::REAL)Scale(style.cornerRadius),
                  std::min(rect.Width, rect.Height) / 2);
 
     Gdiplus::GraphicsPath path;
@@ -749,32 +1009,34 @@ bool DrawPlate(HDC hdc, const RECT& itemRect, LPCRECT clipRect, bool hot) {
 
     // Under everything, and with the plate's own area excluded so a translucent
     // fill is not darkened by the glow sitting behind it.
-    if (g_settings.glow) {
+    if (style.glow) {
         Gdiplus::GraphicsState state = graphics.Save();
         graphics.SetClip(&path, Gdiplus::CombineModeExclude);
-        DrawGlow(&graphics, rect, radius);
+        DrawGlow(style, &graphics, rect, radius);
         graphics.Restore(state);
     }
 
-    int fillOpacity = hot ? g_settings.hoverOpacity : g_settings.fillOpacity;
+    int fillOpacity = kind == kPlateHot         ? style.hoverOpacity
+                      : kind == kPlateUnfocused ? style.unfocusedOpacity
+                                                : style.fillOpacity;
     if (fillOpacity > 0) {
         Gdiplus::SolidBrush brush(
-            MakeColor(g_settings.fillColor, g_settings.fillUsesAccent, fillOpacity));
+            MakeColor(style.fillColor, style.fillUsesAccent, fillOpacity));
         graphics.FillPath(&brush, &path);
     }
 
     // The plate was already inset by half the pen width above, whether or not
     // the border ends up being drawn, so a hovered icon and a selected one are
     // exactly the same size and nothing shifts between the two.
-    bool drawBorder = thickness > 0.0f && g_settings.borderOpacity > 0 &&
-                      !(hot && g_settings.borderOnSelectionOnly);
+    bool drawBorder = thickness > 0.0f && style.borderOpacity > 0 &&
+                      !(kind == kPlateHot && style.borderOnSelectionOnly);
 
     if (drawBorder) {
-        Gdiplus::Pen pen(MakeColor(g_settings.borderColor,
-                                   g_settings.borderUsesAccent,
-                                   g_settings.borderOpacity),
+        Gdiplus::Pen pen(MakeColor(style.borderColor,
+                                   style.borderUsesAccent,
+                                   style.borderOpacity),
                          thickness);
-        ApplyDashPattern(&pen, thickness);
+        ApplyDashPattern(style, &pen, thickness);
         graphics.DrawPath(&pen, &path);
     }
 
@@ -787,6 +1049,35 @@ bool DrawPlate(HDC hdc, const RECT& itemRect, LPCRECT clipRect, bool hot) {
 using DrawThemeBackground_t = HRESULT(WINAPI*)(HTHEME, HDC, int, int, LPCRECT, LPCRECT);
 DrawThemeBackground_t DrawThemeBackground_Original;
 
+// GetThemeClass is an undocumented uxtheme ordinal. Returns false, and leaves
+// the buffer empty, if it is missing or fails.
+bool GetThemeClassName(HTHEME hTheme, WCHAR (&cls)[64]) {
+    using GetThemeClass_t = HRESULT(WINAPI*)(HTHEME, LPWSTR, int);
+    static const auto pGetThemeClass = []() -> GetThemeClass_t {
+        HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
+        return uxtheme ? (GetThemeClass_t)GetProcAddress(uxtheme,
+                                                         MAKEINTRESOURCEA(74))
+                       : nullptr;
+    }();
+
+    cls[0] = L'\0';
+    if (!pGetThemeClass || FAILED(pGetThemeClass(hTheme, cls, ARRAYSIZE(cls)))) {
+        cls[0] = L'\0';
+        return false;
+    }
+
+    return true;
+}
+
+// A class list can be prefixed, as in "Explorer::ListView", so the tail is what
+// identifies it.
+bool ClassEndsWith(PCWSTR cls, PCWSTR suffix) {
+    size_t length = wcslen(cls);
+    size_t suffixLength = wcslen(suffix);
+    return length >= suffixLength &&
+           _wcsicmp(cls + length - suffixLength, suffix) == 0;
+}
+
 // Part 1 is LVP_LISTITEM only in the ListView class. Other classes number their
 // parts from 1 too, so a draw is rejected when the theme it came from is
 // recognisably one of those.
@@ -797,39 +1088,18 @@ DrawThemeBackground_t DrawThemeBackground_Original;
 // disable the whole mod if it ever returned something unexpected, which is a far
 // worse failure than the artifact it prevents.
 bool IsForeignThemeClass(HTHEME hTheme) {
-    using GetThemeClass_t = HRESULT(WINAPI*)(HTHEME, LPWSTR, int);
-    static const auto pGetThemeClass = []() -> GetThemeClass_t {
-        HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
-        return uxtheme ? (GetThemeClass_t)GetProcAddress(uxtheme,
-                                                         MAKEINTRESOURCEA(74))
-                       : nullptr;
-    }();
-
-    if (!pGetThemeClass) {
-        return false;
-    }
-
     WCHAR cls[64];
-    if (FAILED(pGetThemeClass(hTheme, cls, ARRAYSIZE(cls)))) {
+    if (!GetThemeClassName(hTheme, cls)) {
         return false;
     }
-
-    // A class list can be prefixed, as in "Explorer::ListView", so the tail is
-    // what identifies it.
-    size_t length = wcslen(cls);
-    auto endsWith = [&](PCWSTR suffix) {
-        size_t suffixLength = wcslen(suffix);
-        return length >= suffixLength &&
-               _wcsicmp(cls + length - suffixLength, suffix) == 0;
-    };
 
     // Every class here numbers part 1 into the state range matched below:
     // SBP_ARROWBTN, EP_EDITTEXT, HP_HEADERITEM and BP_PUSHBUTTON.
-    return endsWith(L"ScrollBar") || endsWith(L"Edit") ||
-           endsWith(L"Header") || endsWith(L"Button");
+    return ClassEndsWith(cls, L"ScrollBar") || ClassEndsWith(cls, L"Edit") ||
+           ClassEndsWith(cls, L"Header") || ClassEndsWith(cls, L"Button");
 }
 
-bool ShouldReplace(HTHEME hTheme, int partId, int stateId, bool* hot) {
+bool ShouldReplace(HTHEME hTheme, int partId, int stateId, PlateKind* kind) {
     if (g_lvPaintDepth <= 0 ||
         !g_gdiplusReady.load(std::memory_order_relaxed)) {
         return false;
@@ -845,12 +1115,12 @@ bool ShouldReplace(HTHEME hTheme, int partId, int stateId, bool* hot) {
         // A selected icon under the mouse. Always ours, otherwise hovering a
         // selection would snap it back to the stock look.
         case kLISS_HOTSELECTED:
-            *hot = false;
+            *kind = kPlateSelected;
             return true;
 
         case kLISS_HOT:
-            *hot = true;
-            return g_settings.styleHover;
+            *kind = kPlateHot;
+            return g_settings.desktop.styleHover;
     }
 
     return false;
@@ -862,14 +1132,168 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME hTheme,
                                         int stateId,
                                         LPCRECT pRect,
                                         LPCRECT pClipRect) {
-    bool hot = false;
-    if (pRect && ShouldReplace(hTheme, partId, stateId, &hot) &&
-        DrawPlate(hdc, *pRect, pClipRect, hot)) {
-        return S_OK;
+    PlateKind kind = kPlateSelected;
+    if (pRect && ShouldReplace(hTheme, partId, stateId, &kind)) {
+        t_drawDpi = g_dpi.load(std::memory_order_relaxed);
+        if (DrawPlate(g_settings.desktop, hdc, *pRect, pClipRect, kind)) {
+            return S_OK;
+        }
     }
 
-    return DrawThemeBackground_Original(hTheme, hdc, partId, stateId, pRect,
-                                        pClipRect);
+    g_insideDtb++;
+    HRESULT hr = DrawThemeBackground_Original(hTheme, hdc, partId, stateId,
+                                              pRect, pClipRect);
+    g_insideDtb--;
+    return hr;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Folder windows
+//
+// Explorer folder windows draw item plates through DrawThemeBackgroundEx:
+//   class ListView,  part 1: states 2 hot, 3 selected (also while renaming),
+//                    5 selected in an inactive window, 6 selected and hot.
+//   class ItemsView, part 3: the focus border on the last clicked item.
+//
+// Unlike the desktop path this matches the class positively rather than
+// rejecting known foreign ones: it is off by default, and if GetThemeClass ever
+// stops working the right failure is for folder windows to look stock.
+
+using DrawThemeBackgroundEx_t = HRESULT(WINAPI*)(HTHEME, HDC, int, int, LPCRECT, const DTBGOPTS*);
+DrawThemeBackgroundEx_t DrawThemeBackgroundEx_Original;
+
+// Returns true to replace the draw. *suppress means draw nothing at all.
+bool PickFolderPlate(HTHEME hTheme,
+                     int partId,
+                     int stateId,
+                     PlateKind* kind,
+                     bool* suppress) {
+    *suppress = false;
+
+    if (partId == kLVP_LISTITEM) {
+        switch (stateId) {
+            case kLISS_SELECTED:
+            case kLISS_HOTSELECTED:
+                *kind = kPlateSelected;
+                break;
+            case kLISS_SELECTEDNOTFOCUS:
+                *kind = kPlateUnfocused;
+                break;
+            case kLISS_HOT:
+                if (!g_settings.folder.styleHover) {
+                    return false;
+                }
+                *kind = kPlateHot;
+                break;
+            default:
+                return false;
+        }
+
+        WCHAR cls[64];
+        return GetThemeClassName(hTheme, cls) && ClassEndsWith(cls, L"ListView");
+    }
+
+    if (partId == kItemsViewFocusPart &&
+        (stateId == kItemsViewFocusPlain || stateId == kItemsViewFocusHot)) {
+        int mode = g_settings.folderFocusBorder;
+        if (mode == kFocusBorderStock) {
+            return false;
+        }
+
+        WCHAR cls[64];
+        if (!GetThemeClassName(hTheme, cls) || !ClassEndsWith(cls, L"ItemsView")) {
+            return false;
+        }
+
+        *kind = kPlateUnfocused;
+        *suppress = mode == kFocusBorderHide;
+        return true;
+    }
+
+    return false;
+}
+
+UINT DrawDpiFromDc(HDC hdc) {
+    // Folder views paint double buffered, so WindowFromDC is usually null and
+    // the DC's own resolution is the best there is. When a window is available
+    // its per-monitor DPI is better.
+    if (HWND hWnd = WindowFromDC(hdc)) {
+        return ReadWindowDpi(hWnd);
+    }
+
+    int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
+    return dpi > 0 ? (UINT)dpi : 96;
+}
+
+HRESULT WINAPI DrawThemeBackgroundEx_Hook(HTHEME hTheme,
+                                          HDC hdc,
+                                          int partId,
+                                          int stateId,
+                                          LPCRECT pRect,
+                                          const DTBGOPTS* pOptions) {
+    // The cheap tests first: this sees every themed draw in Explorer.
+    if (pRect && hdc && g_insideDtb == 0 && g_lvPaintDepth == 0 &&
+        g_settings.folderEnabled &&
+        g_gdiplusReady.load(std::memory_order_relaxed)) {
+        PlateKind kind = kPlateSelected;
+        bool suppress = false;
+        if (PickFolderPlate(hTheme, partId, stateId, &kind, &suppress)) {
+            if (suppress) {
+                return S_OK;
+            }
+
+            LPCRECT clip = (pOptions && (pOptions->dwFlags & kDTBG_CLIPRECT))
+                               ? &pOptions->rcClip
+                               : nullptr;
+
+            t_drawDpi = DrawDpiFromDc(hdc);
+            if (DrawPlate(g_settings.folder, hdc, *pRect, clip, kind)) {
+                return S_OK;
+            }
+        }
+    }
+
+    return DrawThemeBackgroundEx_Original(hTheme, hdc, partId, stateId, pRect,
+                                          pOptions);
+}
+
+// A named CALLBACK rather than a lambda: on 32-bit, a lambda converts only to a
+// cdecl pointer, not the stdcall one EnumWindows takes.
+BOOL CALLBACK RedrawFolderWindowProc(HWND hWnd, LPARAM) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid != GetCurrentProcessId()) {
+        return TRUE;
+    }
+
+    WCHAR cls[64];
+    if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) &&
+        _wcsicmp(cls, L"CabinetWClass") == 0) {
+        RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    }
+    return TRUE;
+}
+
+void RedrawFolderWindows() {
+    EnumWindows(RedrawFolderWindowProc, 0);
+}
+
+// The focus rectangle is drawn by the list view itself, after the item
+// background, by inverting the pixels underneath. That is why it reads as
+// orange over a blue plate: it is the plate's own colour, flipped. Suppressing
+// it is the only way to keep a custom highlight looking deliberate.
+using DrawFocusRect_t = decltype(&DrawFocusRect);
+DrawFocusRect_t DrawFocusRect_Original;
+
+BOOL WINAPI DrawFocusRect_Hook(HDC hdc, const RECT* lprc) {
+    if (g_lvPaintDepth > 0 && g_settings.hideFocusRect) {
+        if (!g_focusRectLogged.exchange(true, std::memory_order_relaxed)) {
+            Wh_Log(L"Suppressed a focus rectangle on the desktop");
+        }
+        return TRUE;
+    }
+
+    return DrawFocusRect_Original(hdc, lprc);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1006,9 +1430,15 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
 
-int GetBorderStyleSetting() {
+// Every setting name below is looked up under its section's prefix:
+// "desktop." or "folderWindows.".
+int GetPrefixedInt(PCWSTR prefix, PCWSTR name) {
+    return Wh_GetIntSetting(L"%s%s", prefix, name);
+}
+
+int GetBorderStyleSetting(PCWSTR prefix) {
     WindhawkUtils::StringSetting value =
-        WindhawkUtils::StringSetting::make(L"borderStyle");
+        WindhawkUtils::StringSetting::make(L"%s%s", prefix, L"borderStyle");
 
     if (_wcsicmp(value.get(), L"solid") == 0) {
         return kBorderSolid;
@@ -1030,14 +1460,72 @@ int GetBorderStyleSetting() {
 // unparseable string lands on the documented colour rather than on some other
 // one the setting never advertised - and says so in the log, since otherwise a
 // typo just quietly renders as something else.
-void LoadColorSetting(PCWSTR name, COLORREF* color, bool* usesAccent) {
+void LoadColorSetting(PCWSTR prefix,
+                      PCWSTR name,
+                      COLORREF* color,
+                      bool* usesAccent) {
     WindhawkUtils::StringSetting value =
-        WindhawkUtils::StringSetting::make(name);
+        WindhawkUtils::StringSetting::make(L"%s%s", prefix, name);
 
     if (!ParseColor(value.get(), color, usesAccent)) {
-        Wh_Log(L"%s: \"%s\" is not a colour, keeping the default", name,
-               value.get());
+        Wh_Log(L"%s%s: \"%s\" is not a colour, keeping the default", prefix,
+               name, value.get());
     }
+}
+
+PlateStyle LoadPlateStyle(PCWSTR prefix) {
+    PlateStyle s{};
+
+    s.widthPercent = std::clamp(GetPrefixedInt(prefix, L"widthPercent"), 1, 100);
+    s.topInset =
+        std::clamp(GetPrefixedInt(prefix, L"topInset"), 0, kMaxPixelSetting);
+    s.bottomInset =
+        std::clamp(GetPrefixedInt(prefix, L"bottomInset"), 0, kMaxPixelSetting);
+    s.cornerRadius =
+        std::clamp(GetPrefixedInt(prefix, L"cornerRadius"), 0, kMaxPixelSetting);
+
+    // Only the desktop offers a square shape; a folder section that does not
+    // declare it reads back empty, which is the auto shape.
+    WindhawkUtils::StringSetting shape =
+        WindhawkUtils::StringSetting::make(L"%s%s", prefix, L"shape");
+    s.square = _wcsicmp(shape.get(), L"square") == 0;
+    s.squareSize =
+        std::clamp(GetPrefixedInt(prefix, L"squareSize"), 0, kMaxPixelSetting);
+
+    s.fillColor = RGB(255, 255, 255);
+    s.fillUsesAccent = true;
+    LoadColorSetting(prefix, L"fillColor", &s.fillColor, &s.fillUsesAccent);
+    s.fillOpacity = std::clamp(GetPrefixedInt(prefix, L"fillOpacity"), 0, 100);
+    s.hoverOpacity = std::clamp(GetPrefixedInt(prefix, L"hoverOpacity"), 0, 100);
+    s.unfocusedOpacity = s.fillOpacity;
+
+    s.glow = GetPrefixedInt(prefix, L"glow");
+    s.glowColor = RGB(0, 0, 0);
+    s.glowUsesAccent = true;
+    LoadColorSetting(prefix, L"glowColor", &s.glowColor, &s.glowUsesAccent);
+    s.glowOpacity = std::clamp(GetPrefixedInt(prefix, L"glowOpacity"), 0, 100);
+    s.glowSize = std::clamp(GetPrefixedInt(prefix, L"glowSize"), 0, kMaxGlowSize);
+    s.glowOffsetY = std::clamp(GetPrefixedInt(prefix, L"glowOffsetY"),
+                               -kMaxGlowSize, kMaxGlowSize);
+
+    s.borderStyle = GetBorderStyleSetting(prefix);
+    s.borderOnSelectionOnly = GetPrefixedInt(prefix, L"borderOnSelectionOnly");
+    s.borderColor = RGB(255, 255, 255);
+    s.borderUsesAccent = false;
+    LoadColorSetting(prefix, L"borderColor", &s.borderColor, &s.borderUsesAccent);
+    s.borderOpacity =
+        std::clamp(GetPrefixedInt(prefix, L"borderOpacity"), 0, 100);
+    s.borderThickness = std::clamp(GetPrefixedInt(prefix, L"borderThickness"), 1,
+                                   kMaxPixelSetting);
+
+    s.dashLength =
+        std::clamp(GetPrefixedInt(prefix, L"dashLength"), 1, kMaxPixelSetting);
+    s.dashGap =
+        std::clamp(GetPrefixedInt(prefix, L"dashGap"), 1, kMaxPixelSetting);
+
+    s.styleHover = GetPrefixedInt(prefix, L"styleHover");
+
+    return s;
 }
 
 void LoadSettings() {
@@ -1047,48 +1535,36 @@ void LoadSettings() {
     // values, and briefly showing the fallback colour seeded before each parse.
     decltype(g_settings) s{};
 
-    s.widthPercent = std::clamp(Wh_GetIntSetting(L"widthPercent"), 1, 100);
-    s.topInset = std::clamp(Wh_GetIntSetting(L"topInset"), 0, kMaxPixelSetting);
-    s.bottomInset =
-        std::clamp(Wh_GetIntSetting(L"bottomInset"), 0, kMaxPixelSetting);
-    s.cornerRadius =
-        std::clamp(Wh_GetIntSetting(L"cornerRadius"), 0, kMaxPixelSetting);
+    s.desktop = LoadPlateStyle(L"desktop.");
+    s.hideFocusRect = Wh_GetIntSetting(L"desktop.hideFocusRect");
 
-    WindhawkUtils::StringSetting shape =
-        WindhawkUtils::StringSetting::make(L"shape");
-    s.square = _wcsicmp(shape.get(), L"square") == 0;
-    s.squareSize = std::clamp(Wh_GetIntSetting(L"squareSize"), 0, kMaxPixelSetting);
+    s.folderEnabled = Wh_GetIntSetting(L"folderWindows.enabled");
+    s.folder = LoadPlateStyle(L"folderWindows.");
+    if (Wh_GetIntSetting(L"folderWindows.useDesktopStyle")) {
+        // The desktop's look, but the folder section's geometry: a width or
+        // inset sized for a desktop icon cell makes no sense on a Details row,
+        // and the square shape is never wanted there.
+        PlateStyle look = s.desktop;
+        look.widthPercent = s.folder.widthPercent;
+        look.topInset = s.folder.topInset;
+        look.bottomInset = s.folder.bottomInset;
+        look.square = false;
+        look.squareSize = 0;
+        s.folder = look;
+    }
+    s.folder.unfocusedOpacity =
+        std::clamp(Wh_GetIntSetting(L"folderWindows.unfocusedOpacity"), 0, 100);
 
-    s.fillColor = RGB(255, 255, 255);
-    s.fillUsesAccent = true;
-    LoadColorSetting(L"fillColor", &s.fillColor, &s.fillUsesAccent);
-    s.fillOpacity = std::clamp(Wh_GetIntSetting(L"fillOpacity"), 0, 100);
-
-    s.glow = Wh_GetIntSetting(L"glow");
-    s.glowColor = RGB(0, 0, 0);
-    s.glowUsesAccent = true;
-    LoadColorSetting(L"glowColor", &s.glowColor, &s.glowUsesAccent);
-    s.glowOpacity = std::clamp(Wh_GetIntSetting(L"glowOpacity"), 0, 100);
-    s.glowSize = std::clamp(Wh_GetIntSetting(L"glowSize"), 0, kMaxGlowSize);
-    s.glowOffsetY =
-        std::clamp(Wh_GetIntSetting(L"glowOffsetY"), -kMaxGlowSize, kMaxGlowSize);
-
-    s.borderStyle = GetBorderStyleSetting();
-    s.borderOnSelectionOnly = Wh_GetIntSetting(L"borderOnSelectionOnly");
-    s.borderColor = RGB(255, 255, 255);
-    s.borderUsesAccent = false;
-    LoadColorSetting(L"borderColor", &s.borderColor, &s.borderUsesAccent);
-    s.borderOpacity = std::clamp(Wh_GetIntSetting(L"borderOpacity"), 0, 100);
-    s.borderThickness =
-        std::clamp(Wh_GetIntSetting(L"borderThickness"), 1, kMaxPixelSetting);
-
-    s.dashLength = std::clamp(Wh_GetIntSetting(L"dashLength"), 1, kMaxPixelSetting);
-    s.dashGap = std::clamp(Wh_GetIntSetting(L"dashGap"), 1, kMaxPixelSetting);
-
-    s.styleHover = Wh_GetIntSetting(L"styleHover");
-    s.hoverOpacity = std::clamp(Wh_GetIntSetting(L"hoverOpacity"), 0, 100);
+    WindhawkUtils::StringSetting focusBorder =
+        WindhawkUtils::StringSetting::make(L"folderWindows.focusBorder");
+    s.folderFocusBorder = _wcsicmp(focusBorder.get(), L"plate") == 0
+                              ? kFocusBorderPlate
+                          : _wcsicmp(focusBorder.get(), L"stock") == 0
+                              ? kFocusBorderStock
+                              : kFocusBorderHide;
 
     g_settings = s;
+    g_focusRectLogged.store(false, std::memory_order_relaxed);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1121,11 +1597,36 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    if (!WindhawkUtils::SetFunctionHook(DrawFocusRect, DrawFocusRect_Hook,
+                                        &DrawFocusRect_Original)) {
+        Wh_Log(L"Failed to hook DrawFocusRect");
+        return FALSE;
+    }
+
+    // Only folder windows need this one, so failing to hook it costs that
+    // section and nothing else.
+    auto drawThemeBackgroundEx =
+        uxtheme ? (DrawThemeBackgroundEx_t)GetProcAddress(
+                      uxtheme, "DrawThemeBackgroundEx")
+                : nullptr;
+    if (!drawThemeBackgroundEx ||
+        !WindhawkUtils::SetFunctionHook(drawThemeBackgroundEx,
+                                        DrawThemeBackgroundEx_Hook,
+                                        &DrawThemeBackgroundEx_Original)) {
+        Wh_Log(L"Failed to hook DrawThemeBackgroundEx, folder windows stay stock");
+    }
+
     // GDI+ is started by the first attach instead of here. See AttachToListView.
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
+    // Folder windows can live in any Explorer process, including ones that
+    // never host the desktop, so GDI+ is started here when they are styled.
+    if (g_settings.folderEnabled && EnsureGdiplus()) {
+        RedrawFolderWindows();
+    }
+
     // The CreateWindowExW hook may already have caught a newer list view while
     // this was starting up. Attaching the one found by searching would displace
     // it with a window that is on its way out.
@@ -1152,10 +1653,16 @@ void Wh_ModUninit() {
         }
     }
 
+    if (g_settings.folderEnabled) {
+        RedrawFolderWindows();
+    }
+
     std::lock_guard<std::mutex> lock(g_gdiplusMutex);
     if (g_gdiplusReady.load(std::memory_order_relaxed)) {
-        Gdiplus::GdiplusShutdown(g_gdiplusToken);
+        // Cleared before shutting down rather than after, so a paint thread
+        // that checks it from here on falls through to the stock draw.
         g_gdiplusReady.store(false, std::memory_order_relaxed);
+        Gdiplus::GdiplusShutdown(g_gdiplusToken);
     }
 }
 
@@ -1163,6 +1670,12 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L"SettingsChanged");
 
     LoadSettings();
+
+    // Always repainted, so turning the section off brings the stock look back
+    // straight away too.
+    if (!g_settings.folderEnabled || EnsureGdiplus()) {
+        RedrawFolderWindows();
+    }
 
     HWND listView = g_lv.load(std::memory_order_relaxed);
     if (!listView) {
