@@ -25717,7 +25717,7 @@
         "ratingUsers": 13,
         "reviews": 1,
         "trendingSorting": 0.6488651277537999,
-        "updated": 1791802875000,
+        "updated": 1796457877000,
         "users": 607
       },
       "metadata": {
@@ -25725,8 +25725,8 @@
           "x86-64"
         ],
         "author": "babamohammed",
-        "compilerOptions": "-lole32 -lshell32 -lshlwapi -lversion -ladvapi32 -lcomctl32 -luxtheme -ldwmapi -luser32 -lgdi32 -luuid -lwinpthread",
-        "description": "This mod restores the classic Windows Vista/7 \"Open with\" dialog on Windows 10 and 11",
+        "compilerOptions": "-lole32 -lshell32 -lshlwapi -lversion -ladvapi32 -lcomctl32 -luxtheme -ldwmapi -luser32 -lgdi32 -lgdiplus -luuid -lwinpthread",
+        "description": "This mod restores the classic Windows Vista/7/8.1/10 \"Open with\" dialog on Windows 10 and 11",
         "github": "https://github.com/babamohammed2022",
         "include": [
           "explorer.exe",
@@ -25734,8 +25734,8 @@
           "rundll32.exe"
         ],
         "license": "MIT",
-        "name": "Windows Vista/7 \"Open with\" Dialog Restorer",
-        "version": "1.1.0"
+        "name": "Windows Vista/7, 8.1 and 10 \"Open with\" Dialog Restorer",
+        "version": "1.2.0"
       }
     },
     "win7-please-wait-restorer": {

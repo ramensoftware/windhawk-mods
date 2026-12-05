@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T22:04:16.000Z</updated>
+    <updated>2026-12-05T08:04:37.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows Vista/7, 8.1 and 10 "Open with" Dialog Restorer 1.2.0]]></title>
+        <id>https://windhawk.net/mods/win7-open-with-dialog#ebe42c293a9f47ffb5b852a4babc7738d428ca74</id>
+        <link href="https://windhawk.net/mods/win7-open-with-dialog"/>
+        <updated>2026-12-05T08:04:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a Windows 8.1 skin (credits to CrazyDude for the suggestion)</li>
+<li>Added a Windows 10 skin (credits to CrazyDude for the suggestion)</li>
+<li>Improved the documentation</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
         <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
@@ -873,22 +889,6 @@ stays hidden until then.</li>
         <author>
             <name>Molko</name>
             <uri>https://github.com/roeseth</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.6.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tree-nested-indent#ee4130790857d75c9194c153a722f3148f793c55</id>
-        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
-        <updated>2026-12-03T22:04:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added the <strong>Custom indent width</strong> (<code>customIndent</code>) toggle to enable or disable the horizontal indent shift independently of vertical guide lines.</li>
-<li>Updated vertical guide line color calculation to sample the actual tree background pixel (<code>GetPixel</code>) and adjust luminance automatically for better contrast across themes.</li>
-<li>Changed the default indent width from <code>7</code> spaces (previously <code>12</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ivan Holik</name>
-            <uri>https://github.com/vanomuradeli</uri>
         </author>
     </entry>
 </feed>

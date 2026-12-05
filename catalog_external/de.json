@@ -1661,7 +1661,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796367853931,
+        "updated": 1796458111654,
         "users": 1
       },
       "metadata": {
@@ -1677,12 +1677,12 @@
         ],
         "license": "MIT",
         "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.0.0"
+        "version": "1.0.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8207",
       "source": {
-        "sha256": "7ed1208067cf712ddcabea6c98e635958c9ec599b846f4acea666e87e46d4a3b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7a9220dd66224fd81928efd8e6ebdf7a00662eea/mods/skyglass-live-weather.wh.cpp"
+        "sha256": "11df21ea57776e732151a05d555aab632364f27a850a66a6dc6a62733794a4de",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c616dc024336e326f24fe4e0f12b2a30878e1de4/mods/skyglass-live-weather.wh.cpp"
       }
     },
     "sound-icon-cycler": {
@@ -2185,6 +2185,35 @@
       "source": {
         "sha256": "e376e9096379b889de64c62ba7004a6a80e8bed4791ab7a57812773547f03dde",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a86034e6042bc1337a5c10f3a596ff06d346027a/mods/taskbar-notification-bell-badge.wh.cpp"
+      }
+    },
+    "taskbar-quick-snip": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796458111654,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796458111654,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Ali Al-Ojeely",
+        "compilerOptions": "-lshell32 -luser32 -lgdi32 -lole32",
+        "description": "Opens the native Windows screen snipping overlay with one click on a taskbar notification icon.",
+        "github": "https://github.com/AliAl-ojeely",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Quick Snip",
+        "version": "0.1.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8365",
+      "source": {
+        "sha256": "1d04c37fb56198cde754d056ee7fbec7ffff70d70d4f342b52e14d2832dde3aa",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5ff1b164660f53530916ccde3c1181440d0c1cc6/mods/taskbar-quick-snip.wh.cpp"
       }
     },
     "taskbar-resize-rows-nosymbols": {
