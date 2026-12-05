@@ -63,7 +63,9 @@ screen part off until you change a setting.
 - The other monitors on the lock screen are drawn by a helper process. Task Manager
   shows it as a second `ctfmon.exe` (CTF Loader).
 - The mouse effect runs a small simulation on the CPU while the pointer moves on the
-  lock or password screen. On a laptop, you may want it off.
+  lock or password screen. On a laptop, you may want it off. If another program
+  keeps the GPU busy (a game, a renderer), the effect skips frames rather than
+  slow the lock screen down.
 - The cut pictures (and the debug log, if on) are kept in your own private subfolder
   of the mod's storage folder.
 - Signed-out picture: shown after a sign-out or restart, main monitor only.
@@ -1338,6 +1340,7 @@ struct Display {
     RECT rect{};
     bool primary = false;
     std::wstring device;  // DISPLAY1, DISPLAY2, ...
+    int hz = 60;          // Refresh rate.
 };
 
 BOOL CALLBACK AddDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
@@ -1347,6 +1350,11 @@ BOOL CALLBACK AddDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
         Display d;
         d.rect = info.rcMonitor;
         d.primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        if (EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) &&
+            mode.dmDisplayFrequency >= 24 && mode.dmDisplayFrequency <= 1000)
+            d.hz = int(mode.dmDisplayFrequency);
         d.device = info.szDevice;
         if (d.device.rfind(L"\\\\.\\", 0) == 0)
             d.device = d.device.substr(4);
@@ -2099,7 +2107,35 @@ struct Pane {
     HBITMAP memBitmap = nullptr;
     HGDIOBJ memOld = nullptr;
     int memW = 0, memH = 0;
+    // The picture as GDI shows it now (scaled, darkened), whole: while only
+    // the motion changes, a frame is a plain copy out of it.
+    HDC cacheDc = nullptr;
+    HBITMAP cacheBitmap = nullptr;
+    HGDIOBJ cacheOld = nullptr;
+    int cacheW = 0, cacheH = 0, cacheDark = -1;
+    bool cacheBlurred = false;
+    bool gdiShown = false;  // The window holds GDI's frame at (gdiX, gdiY).
+    int gdiX = 0, gdiY = 0;
+    // Drawn no faster than its monitor shows frames.
+    double periodMs = 1000.0 / 60, drawnAt = 0;
+    // The mouse effect's piece for this monitor, sampled once per effect step.
+    fx::Patch patch;
+    unsigned patchStep = ~0u;
 };
+
+void FreeGdiCache(Pane& p) {
+    if (p.cacheDc && p.cacheOld)
+        SelectObject(p.cacheDc, p.cacheOld);
+    if (p.cacheBitmap)
+        DeleteObject(p.cacheBitmap);
+    if (p.cacheDc)
+        DeleteDC(p.cacheDc);
+    p.cacheDc = nullptr;
+    p.cacheBitmap = nullptr;
+    p.cacheOld = nullptr;
+    p.cacheW = p.cacheH = 0;
+    p.cacheDark = -1;
+}
 
 // GDI's copy of a pane's picture, built in memory and copied to the window in
 // one go, so a half-drawn frame never shows.
@@ -2114,6 +2150,72 @@ void FreeGdiBuffer(Pane& p) {
     p.memBitmap = nullptr;
     p.memOld = nullptr;
     p.memW = p.memH = 0;
+    FreeGdiCache(p);
+    p.gdiShown = false;
+}
+
+// GDI's look of the picture right now: its scale, and how dark.
+int GdiDark(const Pane& p) {
+    return int(std::lround(std::clamp(p.gdiAlpha, 0.0f, 1.0f) * 255));
+}
+bool GdiBlurred(const Pane& p) {
+    return p.gdiBlur > 0.5f && !p.blurImage.pixels.empty();
+}
+bool GdiCacheFits(const Pane& p) {
+    const auto& m = p.gdiPlace;
+    return p.cacheDc && p.cacheDark == GdiDark(p) && p.cacheBlurred == GdiBlurred(p) &&
+           p.cacheW == int(std::lround(p.fullWidth * m._11)) &&
+           p.cacheH == int(std::lround(p.fullHeight * m._22));
+}
+
+// The picture scaled and darkened once (the slow part); false if it can't.
+bool BuildGdiCache(Pane& p, HDC like) {
+    const auto& m = p.gdiPlace;
+    int w = int(std::lround(p.fullWidth * m._11)), h = int(std::lround(p.fullHeight * m._22));
+    if (w <= 0 || h <= 0 || w > 16384 || h > 16384)
+        return false;
+    FreeGdiCache(p);
+    bool blurred = GdiBlurred(p);
+    const Image& img = blurred ? p.blurImage : p.image;
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    p.cacheBitmap = CreateDIBSection(like, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    p.cacheDc = p.cacheBitmap ? CreateCompatibleDC(like) : nullptr;
+    if (!p.cacheDc || !bits) {
+        FreeGdiCache(p);
+        return false;
+    }
+    p.cacheOld = SelectObject(p.cacheDc, p.cacheBitmap);
+    BITMAPINFO src = bmi;
+    src.bmiHeader.biWidth = LONG(img.width);
+    src.bmiHeader.biHeight = -LONG(img.height);
+    SetStretchBltMode(p.cacheDc, blurred ? HALFTONE : COLORONCOLOR);
+    SetBrushOrgEx(p.cacheDc, 0, 0, nullptr);
+    StretchDIBits(p.cacheDc, 0, 0, w, h, 0, 0, int(img.width), int(img.height),
+                  img.pixels.data(), &src, DIB_RGB_COLORS, SRCCOPY);
+    GdiFlush();
+    int dark = GdiDark(p);
+    if (dark > 0) {
+        // Each pixel times (1 - darkness): black over it at that opacity.
+        uint32_t keep = uint32_t(256 - dark);
+        uint32_t* px = static_cast<uint32_t*>(bits);
+        for (size_t i = 0, n = size_t(w) * h; i < n; ++i) {
+            uint32_t c = px[i];
+            px[i] = (((c & 0x00FF00FFu) * keep >> 8) & 0x00FF00FFu) |
+                    ((((c >> 8) & 0x00FF00FFu) * keep) & 0xFF00FF00u);
+        }
+    }
+    p.cacheW = w;
+    p.cacheH = h;
+    p.cacheDark = dark;
+    p.cacheBlurred = blurred;
+    return true;
 }
 
 // The picture where it goes, darkened, drawn with GDI: as a pane shows (until
@@ -2126,6 +2228,21 @@ bool PaintGdi(Pane& p, HDC dc, bool log = true) {
     GetClientRect(p.window, &r);
     if (r.right <= 0 || r.bottom <= 0)
         return false;
+    const auto& place = p.gdiPlace;
+    int x = int(std::lround(place._31)), y = int(std::lround(place._32));
+    bool cached = p.gdiAlpha < 0.999f && (GdiCacheFits(p) || BuildGdiCache(p, dc));
+    // It covers the window (the margins see to that): one copy, straight on.
+    if (cached && x <= 0 && y <= 0 && x + p.cacheW >= r.right && y + p.cacheH >= r.bottom) {
+        BitBlt(dc, 0, 0, r.right, r.bottom, p.cacheDc, -x, -y, SRCCOPY);
+        GdiFlush();
+        static int quickLogs = 0;
+        if (log && quickLogs < 8) {
+            ++quickLogs;
+            Trace(L"Drawn with GDI until Direct2D's first frame: %ld,%ld, darkened %.0f%%",
+                  p.rect.left, p.rect.top, p.gdiAlpha * 100);
+        }
+        return true;
+    }
     if (!p.memDc || p.memW != r.right || p.memH != r.bottom) {
         FreeGdiBuffer(p);
         p.memDc = CreateCompatibleDC(dc);
@@ -2140,7 +2257,9 @@ bool PaintGdi(Pane& p, HDC dc, bool log = true) {
     }
     HDC out = p.memDc ? p.memDc : dc;  // Straight to the window if no memory.
     FillRect(out, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-    if (p.gdiAlpha < 0.999f) {
+    if (cached) {
+        BitBlt(out, x, y, p.cacheW, p.cacheH, p.cacheDc, 0, 0, SRCCOPY);
+    } else if (p.gdiAlpha < 0.999f) {
         bool blurred = p.gdiBlur > 0.5f && !p.blurImage.pixels.empty();
         const Image& img = blurred ? p.blurImage : p.image;
         BITMAPINFO bmi{};
@@ -2311,6 +2430,7 @@ class Stage {
         mainRect_ = MainRect(layout_);
         mainScale_ = MainPictureScale(m, mainRect_);
         sim_.Configure(fx::Kind(m.effect), m.box, m.effectStrength / 100.0);
+        ++fxStep_;
         if (m.effect)
             Trace(L"Mouse effect: %s, %d%%", fx::KindName(fx::Kind(m.effect)), m.effectStrength);
         UpdateLook(true);
@@ -2358,7 +2478,13 @@ class Stage {
         if (show == visible_)
             return;
         visible_ = show;
+        busyAt_ = ClockMs();
+        for (auto& p : panes_)
+            p->drawnAt = 0;
+        if (cover_)
+            cover_->drawnAt = 0;
         if (!show) {
+            LogFrames();
             for (auto& p : panes_) {
                 ShowWindow(p->window, SW_HIDE);
                 FreeGdiBuffer(*p);
@@ -2414,6 +2540,27 @@ class Stage {
             Trace(L"Shown, band %lu", WindowBand(panes_[0]->window));
     }
 
+    // Before the first lock (the helper's windows still hidden): Direct2D's
+    // targets and pictures made now. The first ones take a while, longer with
+    // the processor busy; made at the lock, they held up its first frame.
+    // They're kept from one lock to the next anyway.
+    void Warm() {
+        if (visible_)
+            return;
+        double start = ClockMs();
+        int made = 0;
+        auto warm = [&](Pane& p) {
+            if (!p.target && Render(p, true))
+                ++made;
+        };
+        for (auto& p : panes_)
+            warm(*p);
+        if (cover_)
+            warm(*cover_);
+        if (made)
+            Trace(L"Direct2D ready before the lock: %d windows in %.0f ms", made, ClockMs() - start);
+    }
+
     void Raise() {
         if (!visible_)
             return;
@@ -2445,13 +2592,21 @@ class Stage {
         if (!visible_)
             return false;
         double now = ClockMs(), elapsed = now - lastTick_;
-        lastTick_ = now;
+        lastTick_ = stepAt_ = now;
         POINT cursor{};
         bool input = GetCursorPos(&cursor) != FALSE;  // Fails off this desktop.
         if (input != onScreen_ && screenLogs_ < 40) {
             ++screenLogs_;
             Trace(input ? L"On screen" : L"Off screen");
         }
+        if (!input && onScreen_)
+            LogFrames();
+        // Anything going on keeps the loop at full rate (see Quiet).
+        if (input != onScreen_ || coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
+            (input && (cursor.x != lastCursor_.x || cursor.y != lastCursor_.y)))
+            busyAt_ = now;
+        if (input)
+            lastCursor_ = cursor;
         if (input && !onScreen_) {
             onScreenAt_ = now;
             framesLogged_ = 0;
@@ -2511,12 +2666,16 @@ class Stage {
             extra_ = level;
             MarkDirty();
         }
-        // The mouse effect, one surface over every monitor.
+        // The mouse effect, one surface over every monitor. It moves on 60
+        // times a second: only then is there anything new to draw or share
+        // (the main monitor's part draws it again itself as its picture moves).
         bool fxActive = false;
         if (input && sim_.kind() != fx::Kind::None) {
             bool was = sim_.Active();
             fxActive = sim_.Step(cursor.x, cursor.y, true, elapsed / 1000.0);
-            if (was || fxActive) {
+            if (sim_.Advanced())
+                ++fxStep_;
+            if (sim_.Advanced() || was != fxActive) {
                 MarkDirty();
                 if (fxShare_) {
                     if (fxActive) {
@@ -2598,9 +2757,16 @@ class Stage {
             RenderAll(true);
         }
         bool revealing = signIn_ && phaseStart_ > 0 && now - phaseStart_ < kRevealMs + 50;
-        return input && (lookChanged || extraChanged || fxActive || revealing || handing ||
-                         (canMove && (changed || StillMoving(motion_))));
+        bool moving = input && (lookChanged || extraChanged || fxActive || revealing || handing ||
+                                (canMove && (changed || StillMoving(motion_))));
+        if (moving || dirty || fxActive || revealing)
+            busyAt_ = now;
+        return moving;
     }
+
+    // Nothing has changed for a second (pointer, look, motion, the other
+    // desktop's look): the loop can check less often.
+    bool Quiet() const { return ClockMs() - busyAt_ > 1000; }
 
     // Reads how the main monitor looks now; true when that changed.
     bool UpdateLook(bool force) {
@@ -2710,10 +2876,23 @@ class Stage {
             RenderHidden();
             return;
         }
+        // Each monitor no faster than it shows frames: a 60 Hz one beside a
+        // faster main monitor takes every third of these frames, not all.
+        double now = ClockMs();
+        auto due = [now](const Pane& p) {
+            return p.drawnAt <= 0 || now - p.drawnAt >= p.periodMs * 0.8;
+        };
+        bool first = false;
         for (auto& p : panes_)
-            Render(*p);
-        if (coverOn_)
-            Render(*cover_);
+            if (due(*p) && Render(*p)) {
+                if (p == panes_.front())
+                    first = true;
+                p->drawnAt = now;
+            }
+        if (coverOn_ && due(*cover_) && Render(*cover_))
+            cover_->drawnAt = now;
+        if (first)
+            CountFrame(now, panes_.front()->periodMs);
         landed_ = frame_;
         // The first frames after this desktop came on, for the debug log:
         // each one starts where the last left off.
@@ -2728,6 +2907,41 @@ class Stage {
         }
     }
 
+    // The debug log's frame count: how evenly the other monitors got frames
+    // while on screen (late: a frame came over 1.5 refreshes after the last).
+    void CountFrame(double now, double periodMs) {
+        FrameStats& s = stats_;
+        if (s.frames == 0)
+            s.since = now;
+        else {
+            double gap = now - s.last;
+            s.gapMax = std::max(s.gapMax, gap);
+            if (gap > periodMs * 1.5)
+                ++s.late;
+        }
+        s.periodMs = periodMs;
+        double work = now - stepAt_;
+        s.workSum += work;
+        s.workMax = std::max(s.workMax, work);
+        ++s.frames;
+        s.last = now;
+        if (now - s.since >= 10000)
+            LogFrames();
+    }
+
+    void LogFrames() {
+        FrameStats& s = stats_;
+        if (s.frames > 1 && statLogs_ < 120) {
+            ++statLogs_;
+            double secs = std::max(0.001, (s.last - s.since) / 1000);
+            Trace(L"Frames on the other monitors: %d in %.1f s (%.0f a second, monitor %.0f Hz); "
+                  L"work %.1f ms a frame (most %.1f); late %d, longest gap %.0f ms",
+                  s.frames, secs, (s.frames - 1) / secs, 1000 / s.periodMs, s.workSum / s.frames,
+                  s.workMax, s.late, s.gapMax);
+        }
+        s = FrameStats{};
+    }
+
     // This desktop hidden: Direct2D's frames never reach the screen from here
     // (its swap chain is occluded and drops them, tested in Windows
     // Sandbox), GDI's do. So the frame is painted with GDI, and is on these
@@ -2735,24 +2949,58 @@ class Stage {
     // are still made here once (the first take a while), so the first frame
     // on screen is quick.
     void RenderHidden() {
+        double now = ClockMs();
+        std::vector<Pane*> list;
+        for (auto& p : panes_)
+            list.push_back(p.get());
+        if (coverOn_)
+            list.push_back(cover_.get());
+        // A new zoom or darkness means scaling GDI's picture again (the slow
+        // part): at most 4 times a second (Windows' zoom runs only for half
+        // a second). Otherwise a frame is one copy. A frame put off keeps
+        // what landed, so a switch still starts from what's on the screen.
+        bool rebuild = false;
+        for (Pane* p : list) {
+            if (!p->target && !p->warmFailed && !Render(*p, true))
+                p->warmFailed = true;
+            auto place = p->gdiPlace;
+            float alpha = p->gdiAlpha, blur = p->gdiBlur;
+            p->gdiPlace = Place(*p);
+            p->gdiAlpha = DimAlpha();
+            p->gdiBlur = float(frame_.blur);
+            if (p->gdiAlpha < 0.999f && !GdiCacheFits(*p))
+                rebuild = true;
+            p->gdiPlace = place;
+            p->gdiAlpha = alpha;
+            p->gdiBlur = blur;
+        }
+        if (rebuild && now < nextGdiBuild_)
+            return;  // Still dirty: tried again on a later frame.
+        if (rebuild)
+            nextGdiBuild_ = now + 250;
         bool painted = false;
-        auto paint = [&](Pane& p) {
-            if (!p.target && !p.warmFailed && !Render(p, true))
-                p.warmFailed = true;
+        for (Pane* pp : list) {
+            Pane& p = *pp;
             PrepareGdi(p);
+            int x = int(std::lround(p.gdiPlace._31)), y = int(std::lround(p.gdiPlace._32));
+            // Exactly what the window holds already: nothing to paint.
+            if (p.gdiShown && GdiCacheFits(p) && x == p.gdiX && y == p.gdiY) {
+                p.dirty = false;
+                painted = true;
+                continue;
+            }
             HDC dc = GetDC(p.window);
             if (!dc)
-                return;
+                continue;
             if (PaintGdi(p, dc, false)) {
                 p.dirty = false;
+                p.gdiShown = true;
+                p.gdiX = x;
+                p.gdiY = y;
                 painted = true;
             }
             ReleaseDC(p.window, dc);
-        };
-        for (auto& p : panes_)
-            paint(*p);
-        if (coverOn_)
-            paint(*cover_);
+        }
         if (painted)
             landed_ = frame_;
         if (painted && !hiddenLogged_) {
@@ -2823,6 +3071,9 @@ class Stage {
                      UINT(pane->fullWidth + kBlurShrink - 1) / kBlurShrink,
                      UINT(pane->fullHeight + kBlurShrink - 1) / kBlurShrink))
             Trace(L"Can't read %s", (dir + Widen(spec.blur)).c_str());
+        for (const auto& d : layout_)
+            if (EqualRect(&d.rect, &spec.rect))
+                pane->periodMs = 1000.0 / d.hz;
         pane->window = CreatePaneWindow(spec.rect, ThisModule());
         if (!pane->window) {
             Trace(L"Window failed for %ld,%ld: %lu", spec.rect.left, spec.rect.top,
@@ -2897,7 +3148,21 @@ class Stage {
         if (!look_ || !look_->ReadSides(s) || s.pid == GetCurrentProcessId() ||
             (s.signIn != 0) == signIn_ || GetTickCount64() - s.tick > 500)
             return false;
-        out = s.look;
+        // Checked like the look slots (the file is the user's; LogonUI reads it).
+        const SidesLook& l = s.look;
+        for (double v : {l.zoomMain, l.zoomOwn, l.cx, l.cy, l.alpha, l.blur, l.moveX, l.moveY,
+                         l.settle})
+            if (!std::isfinite(v))
+                return false;
+        out.zoomMain = std::clamp(l.zoomMain, 1.0, kMaxZoom);
+        out.zoomOwn = std::clamp(l.zoomOwn, 1.0, kMaxZoom);
+        out.cx = std::clamp(l.cx, double(mainRect_.left), double(mainRect_.right));
+        out.cy = std::clamp(l.cy, double(mainRect_.top), double(mainRect_.bottom));
+        out.alpha = std::clamp(l.alpha, 0.0, 1.0);
+        out.blur = std::clamp(l.blur, 0.0, 1.0);
+        out.moveX = std::clamp(l.moveX, -double(kMaxTravel), double(kMaxTravel));
+        out.moveY = std::clamp(l.moveY, -double(kMaxTravel), double(kMaxTravel));
+        out.settle = std::clamp(l.settle, 0.0, 1.0);
         return true;
     }
 
@@ -2946,6 +3211,7 @@ class Stage {
                          Height(c.rect), SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
             UpdateWindow(c.window);
             c.dirty = true;
+            c.drawnAt = 0;
         } else {
             ShowWindow(c.window, SW_HIDE);
             FreeGdiBuffer(c);
@@ -3155,7 +3421,16 @@ class Stage {
                                 blurDrawn = true;
                             }
                         }
-                        if (ID2D1Image* img = p.fx.Apply(p.dc.get(), placed.get(), sim_, p.rect)) {
+                        // The effect changes 60 times a second; frames can
+                        // come faster: its piece is sampled once per step.
+                        if (p.patchStep != fxStep_) {
+                            sim_.Sample(p.rect, p.patch);
+                            p.patchStep = fxStep_;
+                        }
+                        if (ID2D1Image* img = p.fx.Apply(
+                                p.dc.get(), placed.get(), p.patch, sim_.kind(),
+                                D2D1::Matrix3x2F::Translation(-float(p.rect.left),
+                                                              -float(p.rect.top)))) {
                             p.dc->SetTransform(D2D1::Matrix3x2F::Identity());
                             p.dc->DrawImage(img);
                             drawn = true;
@@ -3236,7 +3511,17 @@ class Stage {
     int lookSlot_ = kLookLockApp;
     FxShare* fxShare_ = nullptr;
     fx::Sim sim_;
+    unsigned fxStep_ = 0;  // Counts the effect's steps (see Render).
     fx::Patch mainPatch_;
+    double nextGdiBuild_ = 0;  // See RenderHidden.
+    struct FrameStats {
+        int frames = 0, late = 0;
+        double since = 0, last = 0, workSum = 0, workMax = 0, gapMax = 0, periodMs = 16.7;
+    } stats_;
+    int statLogs_ = 0;
+    double stepAt_ = 0;     // When this Step began.
+    double busyAt_ = 0;     // Last time anything changed (see Quiet).
+    POINT lastCursor_{};
     double phaseStart_ = 0, extra_ = 0;
     ProcessWatch watch_;
     Motion motion_;
@@ -4443,6 +4728,8 @@ void LoadCurtain() {
     g_curtain->Build(m, g_dir, 0);
     if (visible)
         g_curtain->Show(true);
+    else
+        g_curtain->Warm();
 }
 
 void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
@@ -4561,6 +4848,8 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
 // change, or a settings change; sleeps otherwise.
 DWORD WINAPI PrepThread(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // Never ahead of the drawing (a cut can run at a lock).
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     int retries = 0;
     for (;;) {
@@ -4624,13 +4913,22 @@ DWORD WINAPI CurtainThread(void*) {
     if (SessionLocked())
         EnterLocked(controller);  // Started while locked.
     Trace(L"Lock screen helper ready");
+    bool ahead = false;
     for (;;) {
+        // While locked, ahead of busy programs: every monitor's motion comes
+        // from here (LockApp follows it). It waits for each frame.
+        if (stage.Visible() != ahead) {
+            ahead = stage.Visible();
+            SetThreadPriority(GetCurrentThread(),
+                              ahead ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL);
+        }
         bool moving = stage.Step();
         if (moving)
             WaitForFrame();
-        // Hidden: no wake-ups until a message (a lock) comes.
+        // Hidden: no wake-ups until a message (a lock) comes. Nothing
+        // changed for a second: a check every 0.1 s, full rate on a change.
         DWORD timeout = moving                            ? 0
-                        : stage.Visible() && stage.Moves() ? 16
+                        : stage.Visible() && stage.Moves() ? (stage.Quiet() ? 100 : 16)
                         : stage.Visible()                  ? 500
                                                            : INFINITE;
         DWORD result = MsgWaitForMultipleObjectsEx(1, &g_helper.stop, timeout,
@@ -4683,6 +4981,7 @@ void HelperUninit() {
 
 struct SignInState {
     HANDLE stop = nullptr, settings = nullptr, thread = nullptr;
+    HANDLE wake = nullptr;  // Set by LogonUI's page when its desktop comes on or goes.
 } g_signIn;
 
 std::wstring DesktopName(HDESK desktop) {
@@ -4723,6 +5022,9 @@ void SignInLoop(Stage& stage) {
     bool built = false, confirmed = false;
     double nextCheck = 0;
     DWORD loggedBand = ~0u;
+    // A step ahead of busy programs (this thread is the mod's own and waits
+    // for each frame), so the other monitors keep getting frames.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     for (;;) {
         double now = ClockMs();
         if (now >= nextCheck) {
@@ -4773,9 +5075,13 @@ void SignInLoop(Stage& stage) {
         bool moving = stage.Step();
         if (moving)
             WaitForFrame();
-        DWORD timeout = moving ? 0 : stage.Visible() && stage.Moves() ? 16 : 250;
-        HANDLE handles[] = {g_signIn.stop, g_signIn.settings};
-        DWORD result = MsgWaitForMultipleObjectsEx(2, handles, timeout, QS_ALLINPUT,
+        // Nothing changed for a second: a check every 0.1 s. The page wakes
+        // this at once when its desktop comes on (see UpdateBackground).
+        DWORD timeout = moving                            ? 0
+                        : stage.Visible() && stage.Moves() ? (stage.Quiet() ? 100 : 16)
+                                                           : 250;
+        HANDLE handles[] = {g_signIn.stop, g_signIn.settings, g_signIn.wake};
+        DWORD result = MsgWaitForMultipleObjectsEx(3, handles, timeout, QS_ALLINPUT,
                                                    MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0)
             break;
@@ -4844,7 +5150,8 @@ DWORD WINAPI SignInThread(void*) {
 BOOL SignInInit() {
     g_signIn.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_signIn.settings = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_signIn.stop || !g_signIn.settings)
+    g_signIn.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_signIn.stop || !g_signIn.settings || !g_signIn.wake)
         return FALSE;
     g_signIn.thread = CreateThread(nullptr, 0, SignInThread, nullptr, 0, nullptr);
     return g_signIn.thread != nullptr;
@@ -5318,6 +5625,14 @@ struct MainExtras {
     uint32_t fxFrame = 0;
     std::wstring pictureFile, blurFile;  // Loaded now.
     int pw = 0, ph = 0;                  // The frame's size (px).
+    double drawnWith[8] = {};            // The placing the effect was last drawn at.
+    bool owed = false;                   // New water not drawn yet.
+    // The last effect frame's end on the GPU: while it isn't there yet (another
+    // program keeping the GPU busy), frames are skipped, never queued.
+    com_ptr<ID3D11DeviceContext> imm;
+    com_ptr<ID3D11Query> done;
+    bool inFlight = false;
+    double sentAt = 0;
 };
 MainExtras* g_extras = nullptr;  // UI thread only.
 
@@ -5416,9 +5731,67 @@ HRESULT OpenPng(const std::wstring& path, UINT maxW, UINT maxH,
     return hr;
 }
 
+// The main monitor's picture, decoded on the part's own thread before it's
+// needed: decoded on LockApp's or LogonUI's UI thread it held up their frames
+// (50 ms, over 250 ms with the processor busy). The copy on the page and the
+// mouse effect take it from here. Let go a while after the screen goes.
+struct MainPixels {
+    std::wstring file;
+    UINT w = 0, h = 0;
+    std::vector<uint8_t> pixels;  // Premultiplied BGRA.
+};
+SRWLOCK g_mainPixelsLock = SRWLOCK_INIT;
+std::shared_ptr<const MainPixels> g_mainPixels;
+
+std::shared_ptr<const MainPixels> DecodedPicture(const std::wstring& file) {
+    AcquireSRWLockShared(&g_mainPixelsLock);
+    std::shared_ptr<const MainPixels> d =
+        g_mainPixels && g_mainPixels->file == file ? g_mainPixels : nullptr;
+    ReleaseSRWLockShared(&g_mainPixelsLock);
+    return d;
+}
+
+void DropDecoded() {
+    AcquireSRWLockExclusive(&g_mainPixelsLock);
+    g_mainPixels = nullptr;
+    ReleaseSRWLockExclusive(&g_mainPixelsLock);
+}
+
+void PreDecode(const std::wstring& file, UINT maxW, UINT maxH) {
+    if (DecodedPicture(file))
+        return;
+    try {
+        double start = ClockMs();
+        com_ptr<IWICFormatConverter> converter;
+        UINT w = 0, h = 0;
+        if (FAILED(OpenPng(file, maxW, maxH, converter, w, h)))
+            return;
+        auto d = std::make_shared<MainPixels>();
+        d->file = file;
+        d->w = w;
+        d->h = h;
+        d->pixels.resize(size_t(w) * h * 4);
+        if (FAILED(converter->CopyPixels(nullptr, w * 4, UINT(d->pixels.size()), d->pixels.data())))
+            return;
+        AcquireSRWLockExclusive(&g_mainPixelsLock);
+        g_mainPixels = std::move(d);
+        ReleaseSRWLockExclusive(&g_mainPixelsLock);
+        Trace(L"Main picture decoded ahead in %.0f ms (%ux%u)", ClockMs() - start, w, h);
+    } catch (...) {
+        // Out of memory: the UI thread decodes it as before.
+    }
+}
+
 // One of the helper's PNGs into a bitmap of this device.
 HRESULT LoadPicture(ID2D1DeviceContext* ctx, const std::wstring& path, UINT maxW, UINT maxH,
                     fx::Ptr<ID2D1Bitmap1>& out) {
+    if (auto d = DecodedPicture(path)) {
+        auto props = D2D1::BitmapProperties1(
+            D2D1_BITMAP_OPTIONS_NONE,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        return ctx->CreateBitmap(D2D1::SizeU(d->w, d->h), d->pixels.data(), d->w * 4, props,
+                                 out.put());
+    }
     com_ptr<IWICFormatConverter> converter;
     UINT w = 0, h = 0;
     HRESULT hr = OpenPng(path, maxW, maxH, converter, w, h);
@@ -5459,6 +5832,10 @@ bool SetUpExtras(MainExtras& e, const wux::FrameworkElement& fe) {
         Trace(L"Main monitor extras: no Direct2D (0x%08lX)", hr);
         return false;
     }
+    D3D11_QUERY_DESC event{D3D11_QUERY_EVENT, 0};
+    e.d3d->GetImmediateContext(e.imm.put());
+    if (FAILED(e.d3d->CreateQuery(&event, e.done.put())))
+        e.done = nullptr;  // Draws without the check.
     try {
         // The window's compositor (LockApp); else through the element.
         try {
@@ -5599,8 +5976,29 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                            LookSlotHere() == kLookLogonUI ? L"fx-password.bin" : L"fx-lock.bin",
                            false))
             x2.nextShareTry = now + 2000;
-        bool fresh = wantFx && x2.share.Read(x2.patch, x2.kind, x2.fxActive, x2.fxFrame);
-        if (wantFx && x2.fxActive && (fresh || x2.pw != pw || x2.ph != ph)) {
+        if (wantFx && x2.share.Read(x2.patch, x2.kind, x2.fxActive, x2.fxFrame))
+            x2.owed = true;
+        if (x2.pw != pw || x2.ph != ph)
+            x2.owed = true;
+        // Drawn again when the water moved (the helper writes once a step) or
+        // when the picture under it moved (Windows' zoom, the mod's own move).
+        const double placing[8] = {scale, x, y, zoom, cx, cy, level, raster};
+        bool moved = false;
+        for (int i = 0; i < 8; ++i)
+            moved |= std::fabs(placing[i] - x2.drawnWith[i]) > 1e-4;
+        // The GPU still on the last one (another program keeping it busy):
+        // this frame is skipped rather than queued, so this thread (Windows'
+        // own animation runs on it) never waits for the GPU.
+        bool gpuBusy = false;
+        if (x2.inFlight) {
+            gpuBusy = x2.imm->GetData(x2.done.get(), nullptr, 0,
+                                      D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_FALSE &&
+                      now - x2.sentAt < 250;
+            x2.inFlight = gpuBusy;
+        }
+        if (wantFx && x2.fxActive && !gpuBusy && (x2.owed || moved)) {
+            std::copy(placing, placing + 8, x2.drawnWith);
+            x2.owed = false;
             wchar_t name[64];
             swprintf(name, 64, L"g%u-main.png", unsigned(gen));
             std::wstring file = g_xamlPart.dir + name;
@@ -5614,7 +6012,9 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                 if (FAILED(hr))
                     Trace(L"Can't load %s (0x%08lX)", file.c_str(), hr);
             }
-            if (SUCCEEDED(hr) && x2.picture && (x2.pw != pw || x2.ph != ph || !x2.frame)) {
+            auto frameSize = x2.frame ? x2.frame->GetPixelSize() : D2D1::SizeU(0, 0);
+            if (SUCCEEDED(hr) && x2.picture &&
+                (frameSize.width != UINT32(pw) || frameSize.height != UINT32(ph))) {
                 auto props = D2D1::BitmapProperties1(
                     D2D1_BITMAP_OPTIONS_TARGET,
                     D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
@@ -5682,6 +6082,12 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                 DrawSurface(x2, x2.fxSurface, pw, ph, [&](ID2D1DeviceContext* dc) {
                     dc->DrawImage(x2.frame.get());
                 });
+            if (SUCCEEDED(hr) && x2.done) {
+                x2.imm->End(x2.done.get());
+                x2.imm->Flush();
+                x2.inFlight = true;
+                x2.sentAt = now;
+            }
             if (FAILED(hr)) {
                 Trace(L"Main monitor effect failed (0x%08lX); off for this process", hr);
                 x2.failed = true;
@@ -5877,6 +6283,15 @@ void UpdateBackground() {
                 Trace(onScreen ? L"On screen" : L"Off screen");
             }
             g_lockOnScreen = onScreen;
+        } else {
+            // LogonUI's desktop came on or went: the other monitors' loop
+            // (which checks slowly while nothing moves) goes at once.
+            static bool wasOnScreen = false;
+            POINT pointer;
+            bool onScreen = GetCursorPos(&pointer) != FALSE;
+            if (onScreen != wasOnScreen && g_signIn.wake)
+                SetEvent(g_signIn.wake);
+            wasOnScreen = onScreen;
         }
         if (now >= h->nextManifestCheck) {
             h->nextManifestCheck = now + 2000;
@@ -6210,17 +6625,26 @@ std::wstring BigChildVisual(const wux::DependencyObject& node, double area, int 
 // One of the helper's PNGs straight into a XAML bitmap.
 wux::Media::Imaging::WriteableBitmap LoadWriteable(const std::wstring& path, UINT maxW,
                                                    UINT maxH) {
+    // Decoded ahead (see PreDecode): only copied here.
+    auto decoded = DecodedPicture(path);
     com_ptr<IWICFormatConverter> converter;
     UINT w = 0, h = 0;
-    if (FAILED(OpenPng(path, maxW, maxH, converter, w, h)))
+    if (decoded) {
+        w = decoded->w;
+        h = decoded->h;
+    } else if (FAILED(OpenPng(path, maxW, maxH, converter, w, h))) {
         return nullptr;
+    }
     wux::Media::Imaging::WriteableBitmap bitmap{int32_t(w), int32_t(h)};
     auto buffer = bitmap.PixelBuffer();
     com_ptr<IBufferByteAccessLocal> access;
     BYTE* bytes = nullptr;
     if (FAILED(winrt::get_unknown(buffer)->QueryInterface(IID_BufferByteAccess, access.put_void())) ||
-        FAILED(access->Buffer(&bytes)) || !bytes || buffer.Capacity() < w * h * 4 ||
-        FAILED(converter->CopyPixels(nullptr, w * 4, w * h * 4, bytes)))
+        FAILED(access->Buffer(&bytes)) || !bytes || buffer.Capacity() < w * h * 4)
+        return nullptr;
+    if (decoded)
+        memcpy(bytes, decoded->pixels.data(), size_t(w) * h * 4);
+    else if (FAILED(converter->CopyPixels(nullptr, w * 4, w * h * 4, bytes)))
         return nullptr;
     bitmap.Invalidate();
     return bitmap;
@@ -6718,10 +7142,11 @@ DWORD WINAPI XamlThread(void*) {
         return 0;
     }
     Trace(L"Main monitor part ready in %s", g_xamlPart.host);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // For PreDecode.
     bool wasShown = false, hadInput = false;
     int lookAgain = 0;  // Extra looks while nothing is found yet.
     int windowLogs = 0;
-    double nextLook = 0, nextQuick = 0;
+    double nextLook = 0, nextQuick = 0, nextDecode = 0, hiddenAt = 0;
     bool logonUI = !wcscmp(g_xamlPart.host, L"LogonUI");
     // LogonUI with its picture not taken yet: checks often, and looks again
     // quietly (every 0.1 s while its desktop is on screen, else every 1 s),
@@ -6761,9 +7186,31 @@ DWORD WINAPI XamlThread(void*) {
             Wh_SetIntValue(failsName.c_str(), 0);
             nextLook = ClockMs() + 3000;
         }
+        // The main picture decoded here, after the look, so the UI thread
+        // only copies it; let go 30 s after the window goes.
+        if (shown && SUCCEEDED(co) && now >= nextDecode) {
+            nextDecode = now + 2000;
+            if (Manifest m; ReadManifest(g_xamlPart.dir, m) && m.gen) {
+                UINT maxW, maxH;
+                MainPictureCap(m, maxW, maxH);
+                PreDecode(g_xamlPart.dir + L"g" + std::to_wstring(m.gen) + L"-main.png", maxW,
+                          maxH);
+            }
+        }
+        if (shown) {
+            hiddenAt = 0;
+        } else if (!hiddenAt) {
+            hiddenAt = now;
+        } else if (now - hiddenAt > 30000) {
+            DropDecoded();
+            nextDecode = 0;
+        }
         wasShown = shown;
         hadInput = input;
     }
+    DropDecoded();
+    if (SUCCEEDED(co))
+        CoUninitialize();
     return 0;
 }
 
