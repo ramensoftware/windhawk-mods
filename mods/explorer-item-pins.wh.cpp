@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.20
+// @version         1.3.21
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -19,7 +19,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 60
+// Build: 61
 
 // ==WindhawkModReadme==
 /*
@@ -3916,14 +3916,14 @@ bool EnsureShellFeatures(bool initial) {
     SetGrouping setGrouping{};
     decltype(originalDoClassicMenu) classicMenu{};
     decltype(originalShowClassicMenu) classicPresenter{};
-    const WindhawkUtils::SYMBOL_HOOK shellHooks[]{
+    const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[]{
         {{L"public: virtual long __cdecl CDefView::SetGroupBy(struct _tagpropertykey const &,int)"}, &setGrouping},
         {{L"private: void __cdecl CDefView::DoClassicMenu(struct IContextMenu *,struct HMENU__ *,struct tagPOINT const &,struct IShellItemArray *)"},
          &classicMenu, nullptr, true},
         {{L"unsigned int __cdecl FileExplorerContextMenu::ShowOwnerDrawAppliedHMenu(struct HMENU__ *,struct HWND__ *,struct tagPOINT,bool,bool,enum CONTEXT_MENU_PRESENTER_FLAGS)"},
          &classicPresenter, nullptr, true},
     };
-    if (!shell || !WindhawkUtils::HookSymbols(shell.get(), shellHooks, std::size(shellHooks))) return false;
+    if (!shell || !WindhawkUtils::HookSymbols(shell.get(), shell32DllHooks, std::size(shell32DllHooks))) return false;
     const auto native = FindStorageFunctions(storage.get(), setGrouping, true);
     if (!native) {
         Wh_Log(L"Compatible sorting and grouping functions are unavailable");
