@@ -289,6 +289,7 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 #include <cfgmgr32.h>
 #include <shlobj.h>
 #include <exdisp.h>
+#include <sddl.h>
 #include <ras.h>
 #include <propsys.h>
 #include <tlhelp32.h>
@@ -1370,6 +1371,20 @@ static bool IEquals(const std::wstring& a, PCWSTR b) { return _wcsicmp(a.c_str()
 // de 64 bits, "System32" é redirecionado para SysWOW64, onde nem todo programa
 // do Windows existe (osk.exe, magnify.exe). Um .exe sem caminho que exista em
 // Sysnative (o System32 de verdade) abre de lá, e o explorer.exe da pasta do Windows.
+// Um caminho completo em %windir%\\System32 visto por um processo de 32 bits
+// (Windhawk 1.7.3): o Windows o desvia para SysWOW64; por Sysnative chega no de
+// 64 bits.
+static std::wstring NativeSystemPath(const std::wstring& path) {
+    BOOL wow = FALSE;
+    if (!IsWow64Process(GetCurrentProcess(), &wow) || !wow) return path;
+    wchar_t win[MAX_PATH];
+    UINT n = GetWindowsDirectoryW(win, ARRAYSIZE(win));
+    if (!n || n >= ARRAYSIZE(win)) return path;
+    std::wstring sys = std::wstring(win) + L"\\System32\\";
+    if (path.size() > sys.size() && _wcsnicmp(path.c_str(), sys.c_str(), sys.size()) == 0)
+        return std::wstring(win) + L"\\Sysnative\\" + path.substr(sys.size());
+    return path;
+}
 static std::wstring NativeSystemExe(PCWSTR name) {
     BOOL wow = FALSE;
     if (!wcschr(name, L'\\') && wcslen(name) > 4 && _wcsicmp(name + wcslen(name) - 4, L".exe") == 0 &&
@@ -1462,6 +1477,7 @@ static void FocusActive() {
 // com o app de volta na frente: mandado direto do clique (com o menu ou a pílula
 // ainda fechando), o Windows o ignorava.
 #define TIMER_CLIPHIST 1491
+#define TIMER_QUICKLOOK 1494
 static void OpenClipboardHistory() {
     FocusActive();
     if (g_owner) SetTimer(g_owner, TIMER_CLIPHIST, 180, nullptr);
@@ -3124,6 +3140,48 @@ static std::wstring UpdBadge(int n) {
     return L"\t\x03" + TF(n == 1 ? L"%s atualização" : L"%s atualizações", {std::to_wstring(n)});
 }
 
+// ---- Valores guardados por usuário ----
+// O armazenamento do mod é um só para o PC: com mais de uma conta, a barra de
+// cada uma lê e grava os mesmos valores. O que é da pessoa (os apps recentes,
+// o silenciar das notificações, as Novidades já vistas) leva o SID dela no nome.
+static std::wstring UserValueName(PCWSTR base) {
+    static std::wstring sid;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            DWORD cb = 0;
+            GetTokenInformation(tok, TokenUser, nullptr, 0, &cb);
+            std::vector<BYTE> buf(cb ? cb : 1);
+            if (cb && GetTokenInformation(tok, TokenUser, buf.data(), cb, &cb)) {
+                PWSTR str = nullptr;
+                if (ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &str) && str) {
+                    sid = str;
+                    LocalFree(str);
+                }
+            }
+            CloseHandle(tok);
+        }
+    }
+    return sid.empty() ? std::wstring(base) : std::wstring(base) + L"_" + sid;
+}
+// Listas guardadas: um item por "linha", separados por \x1E (o Windhawk portátil
+// guarda os valores num .ini, onde uma quebra de linha não sobrevive). Lê também
+// o \n das versões de teste.
+static const wchar_t kListSep = L'\x1E';
+static std::vector<std::wstring> SplitStoredList(const std::wstring& all) {
+    std::vector<std::wstring> out;
+    size_t pos = 0;
+    while (pos < all.size()) {
+        size_t e = all.find_first_of(L"\x1E\n", pos);
+        std::wstring line = all.substr(pos, e == std::wstring::npos ? std::wstring::npos : e - pos);
+        pos = e == std::wstring::npos ? all.size() : e + 1;
+        if (!line.empty()) out.push_back(line);
+    }
+    return out;
+}
+
 // ---- Itens Recentes (menu do logo), como no macOS ----
 // Aplicativos: os que estiveram na frente (guardados em "recentApps", o caminho
 // e o nome). Documentos e pastas: os atalhos da pasta Recentes do Windows.
@@ -3146,13 +3204,8 @@ static void RecentAppsLoad() {
     if (g_recentAppsLoaded) return;
     g_recentAppsLoaded = true;
     std::vector<wchar_t> buf(8192);
-    Wh_GetStringValue(L"recentApps", buf.data(), (size_t)buf.size());
-    std::wstring all = buf.data();
-    size_t pos = 0;
-    while (pos < all.size()) {
-        size_t nl = all.find(L'\n', pos);
-        std::wstring line = all.substr(pos, nl == std::wstring::npos ? std::wstring::npos : nl - pos);
-        pos = nl == std::wstring::npos ? all.size() : nl + 1;
+    Wh_GetStringValue(UserValueName(L"recentApps").c_str(), buf.data(), (size_t)buf.size());
+    for (const std::wstring& line : SplitStoredList(buf.data())) {
         size_t tab = line.find(L'\t');
         if (tab != std::wstring::npos && tab > 0) g_recentApps.push_back({line.substr(0, tab), line.substr(tab + 1)});
     }
@@ -3181,8 +3234,8 @@ static void RecentAppsFlush() {
     if (!g_recentAppsDirty) return;
     g_recentAppsDirty = false;
     std::wstring v;
-    for (const auto& a : g_recentApps) v += a.first + L"\t" + a.second + L"\n";
-    Wh_SetStringValue(L"recentApps", v.c_str());
+    for (const auto& a : g_recentApps) v += a.first + L"\t" + a.second + kListSep;
+    Wh_SetStringValue(UserValueName(L"recentApps").c_str(), v.c_str());
 }
 // Caminho de rede (\\servidor ou unidade mapeada): conferir se existe pode
 // travar a barra por segundos com o servidor fora do ar, então fica de fora.
@@ -3206,9 +3259,9 @@ static void RecentDocs(std::vector<std::wstring>& files, std::vector<std::wstrin
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((base + L"\\*.lnk").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return;
-    do {
+    do {  // todos (o Windows devolve em ordem alfabética), e a data de cada um
         lnks.push_back({base + L"\\" + fd.cFileName, fd.ftLastWriteTime});
-    } while (FindNextFileW(h, &fd) && lnks.size() < 400);
+    } while (FindNextFileW(h, &fd) && lnks.size() < 20000);
     FindClose(h);
     std::sort(lnks.begin(), lnks.end(), [](const Lnk& a, const Lnk& b) { return CompareFileTime(&a.t, &b.t) > 0; });
     IShellLinkW* sl = nullptr;
@@ -3246,7 +3299,7 @@ static HMENU BuildRecentMenu() {
     size_t apps = 0;
     for (const auto& a : g_recentApps) {
         if (apps >= 6) break;
-        if (PathIsRemote(a.first) || GetFileAttributesW(a.first.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+        if (PathIsRemote(a.first) || GetFileAttributesW(NativeSystemPath(a.first).c_str()) == INVALID_FILE_ATTRIBUTES) continue;
         {
             std::wstring low = a.first;  // (guardado por uma versão anterior: o próprio Windhawk)
             for (wchar_t& c : low) c = (wchar_t)towlower(c);
@@ -4043,33 +4096,6 @@ static bool ExplorerNavigatePath(PCWSTR path) {
     CoTaskMemFree(pidl);
     return ok;
 }
-// Um atalho (.lnk) de pasta: o Explorador em foco vai até a pasta de destino.
-static bool ExplorerNavigateLink(PCWSTR lnk) {
-    static const CLSID kClsidShellLink = {0x00021401, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-    static const IID kIidShellLinkW = {0x000214F9, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-    static const IID kIidPersistFile = {0x0000010B, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-    size_t len = wcslen(lnk);
-    if (len < 4 || _wcsicmp(lnk + len - 4, L".lnk") != 0) return ExplorerNavigatePath(lnk);
-    IShellLinkW* sl = nullptr;
-    if (FAILED(CoCreateInstance(kClsidShellLink, nullptr, CLSCTX_INPROC_SERVER, kIidShellLinkW, (void**)&sl)) || !sl)
-        return false;
-    bool ok = false;
-    IPersistFile* pf = nullptr;
-    if (SUCCEEDED(sl->QueryInterface(kIidPersistFile, (void**)&pf)) && pf) {
-        PIDLIST_ABSOLUTE pidl = nullptr;
-        if (SUCCEEDED(pf->Load(lnk, STGM_READ)) && SUCCEEDED(sl->GetIDList(&pidl)) && pidl) {
-            SHFILEINFOW fi{};
-            fi.dwAttributes = SFGAO_FOLDER;
-            if (SHGetFileInfoW((PCWSTR)pidl, 0, &fi, sizeof(fi), SHGFI_PIDL | SHGFI_ATTRIBUTES | SHGFI_ATTR_SPECIFIED) &&
-                (fi.dwAttributes & SFGAO_FOLDER))
-                ok = ExplorerNavigate(pidl);
-            CoTaskMemFree(pidl);
-        }
-        pf->Release();
-    }
-    sl->Release();
-    return ok;
-}
 
 static HMENU BuildGoMenu(const TopMenu* tm = nullptr) {
     HMENU m = CreatePopupMenu();
@@ -4517,8 +4543,12 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
         return;
     }
     if (cmd == ID_QUICKLOOK) {
-        FocusActive();  // o atalho vai para o Explorador, não para a barra
-        SendKeys(M_CTRL, VK_SPACE);  // o Peek do PowerToys (a Visualização Rápida do Windows)
+        // O Peek do PowerToys (a Visualização Rápida do Windows): o Explorador volta
+        // para a frente e o atalho vai um instante depois, como em Mostrar Área de
+        // Transferência (direto do clique, ainda chegava ao menu da barra).
+        FocusActive();
+        if (g_owner) SetTimer(g_owner, TIMER_QUICKLOOK, 120, nullptr);
+        else SendKeys(M_CTRL, VK_SPACE);
         return;
     }
     if (cmd == ID_STATUSBAR) {
@@ -4664,9 +4694,15 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
         case ID_RECENT + 5: case ID_RECENT + 6: case ID_RECENT + 7: case ID_RECENT + 8: case ID_RECENT + 9:
         case ID_RECENT + 10: case ID_RECENT + 11: case ID_RECENT + 12: case ID_RECENT + 13: case ID_RECENT + 14:
         case ID_RECENT + 15: case ID_RECENT + 16: case ID_RECENT + 17: case ID_RECENT + 18: case ID_RECENT + 19:
-            if ((size_t)(cmd - ID_RECENT) < g_recentTargets.size() &&
-                !ExplorerNavigateLink(g_recentTargets[cmd - ID_RECENT].c_str()))  // pasta: na janela em foco
-                ShellExecuteW(nullptr, L"open", g_recentTargets[cmd - ID_RECENT].c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if ((size_t)(cmd - ID_RECENT) < g_recentTargets.size()) {
+                // Uma pasta vai para a janela do Explorador em foco; o resto (documentos,
+                // apps) abre como no Explorador.
+                std::wstring t = NativeSystemPath(g_recentTargets[cmd - ID_RECENT]);
+                DWORD at = GetFileAttributesW(t.c_str());
+                bool folder = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY);
+                if (!folder || !ExplorerNavigatePath(t.c_str()))
+                    ShellExecuteW(nullptr, L"open", t.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            }
             break;
         case ID_WIN_ZOOM:
             if (g_active.hwnd)
@@ -5701,23 +5737,29 @@ static bool g_hotspotWantOn = false;  // o pedido em andamento era para ligar
 static std::atomic<bool> g_hotspotOpenSettings{false};  // a thread da interface abre as Configurações
 static DWORD WINAPI HotspotThread(LPVOID) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
-    g_hotspotWantOn = false;
-    bool failed = false;
-    try { failed = CcDoHotspot(); } catch (...) {
-        AcquireSRWLockExclusive(&g_ccLock);
-        g_ccShared.hotspot = -1;
-        ReleaseSRWLockExclusive(&g_ccLock);
-        failed = g_hotspotWantOn;
-    }
-    // Pediu para ligar e o Windows não ligou (hotspot nunca configurado, sem
-    // internet, adaptador sem suporte): abre as Configurações do hotspot.
-    if (failed) {
-        Wh_Log(L"Hotspot: não ligou; abrindo as Configurações");
-        g_hotspotOpenSettings = true;  // (o ShellExecute vai na thread da interface, em WM_APP_CC)
-    }
+    // Um clique que chega com esta thread rodando (lendo o estado ou ligando, o
+    // que leva segundos) é atendido aqui mesmo, logo em seguida: senão ficaria
+    // guardado e seria aplicado só no próximo JOB_HOTSPOT, sem clique nenhum.
+    do {
+        g_hotspotWantOn = false;
+        bool failed = false;
+        try { failed = CcDoHotspot(); } catch (...) {
+            AcquireSRWLockExclusive(&g_ccLock);
+            g_ccShared.hotspot = -1;
+            ReleaseSRWLockExclusive(&g_ccLock);
+            failed = g_hotspotWantOn;
+        }
+        // Pediu para ligar e o Windows não ligou (hotspot nunca configurado, sem
+        // internet, adaptador sem suporte): abre as Configurações do hotspot.
+        if (failed) {
+            Wh_Log(L"Hotspot: não ligou; abrindo as Configurações");
+            g_hotspotOpenSettings = true;  // (o ShellExecute vai na thread da interface, em WM_APP_CC)
+        }
+    } while (g_ccWantHotspot.load() != -1 && !g_jobsStopping);
     winrt::uninit_apartment();
     InterlockedExchange(&g_hotspotBusy, 0);
     CcNotifyUi();
+    if (g_ccWantHotspot.load() != -1 && !g_jobsStopping) CcQueue(JOB_HOTSPOT);  // um clique logo depois da última conferência
     return 0;
 }
 // Uma de cada vez; o pedido que chegar durante uma em andamento espera a próxima.
@@ -9514,7 +9556,8 @@ static void OpenControlCenter(Bar* b) {
 
     g_ccMonitor = b->monitor;
     g_ccOpenFlag = true;
-    CcQueue(JOB_RADIOS | JOB_MEDIA | JOB_READ_BRIGHT | JOB_HOTSPOT);
+    bool needHotspot = CcIsPinned(CC_HOTSPOT) || std::find(g_ccOrder.begin(), g_ccOrder.end(), (int)CC_HOTSPOT) != g_ccOrder.end();
+    CcQueue(JOB_RADIOS | JOB_MEDIA | JOB_READ_BRIGHT | (needHotspot ? (unsigned)JOB_HOTSPOT : 0u));
     CcRefreshLocal();
 
     g_cc.glassOk = g_cc.lq ? true : CcCreateGlass();
@@ -19343,10 +19386,11 @@ static void CalRender() {
             wchar_t hm[16];
             swprintf(hm, 16, L"%02d:%02d", there.wHour, there.wMinute);
             std::wstring sub = dd > 0 ? T(L"Amanhã") : dd < 0 ? T(L"Ontem") : T(L"Hoje");
-            long long h = diff / 60, m = std::llabs(diff % 60);
+            long long ad = std::llabs(diff), h = ad / 60, m = ad % 60;  // (o sinal à parte: -30 min é "-0:30")
+            wchar_t sign = diff < 0 ? L'-' : L'+';
             wchar_t off[24];
-            if (m) swprintf(off, 24, L", %+lld:%02lld h", h, m);
-            else swprintf(off, 24, L", %+lld h", h);
+            if (m) swprintf(off, 24, L", %lc%lld:%02lld h", sign, h, m);
+            else swprintf(off, 24, L", %lc%lld h", sign, h);
             if (diff) sub += off;
             text(c.first, g_calw.fText, D2D1::RectF(P.left + 18 * s, y, P.right - 110 * s, y + 18 * s), fg);
             text(sub, g_calw.fSmall, D2D1::RectF(P.left + 18 * s, y + 16 * s, P.right - 110 * s, y + 30 * s), dim);
@@ -20796,13 +20840,28 @@ static bool GlassConfirm(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabe
 // ---- Novidades: depois de atualizar, uma caixa com o que mudou nesta versão ----
 // Aparece uma vez por versão (o valor "whatsNewSeen" guarda a última mostrada),
 // alguns segundos depois de a barra subir.
-static const wchar_t kModVersion[] = L"1.2.0";
+#ifndef WH_MOD_VERSION
+#define WH_MOD_VERSION L"1.2.0"
+#endif
+static const wchar_t kModVersion[] = WH_MOD_VERSION;  // (o @version do mod)
 #define TIMER_WHATSNEW 1493
 static void WhatsNewOpen();
 static void WhatsNewCheck() {
     wchar_t seen[32] = {};
-    Wh_GetStringValue(L"whatsNewSeen", seen, ARRAYSIZE(seen));
+    Wh_GetStringValue(UserValueName(L"whatsNewSeen").c_str(), seen, ARRAYSIZE(seen));
     if (wcscmp(seen, kModVersion) == 0 || !g_owner) return;
+    // Instalação nova (nada guardado por uma versão anterior): só marca como
+    // vista; a caixa é para quem atualizou.
+    bool updated = false;
+    for (PCWSTR k : {L"ccLayout", L"barOrder", L"settingsLook", L"weather", L"glass", L"ui.barStyle", L"ui.language"}) {
+        wchar_t v[8] = {};
+        Wh_GetStringValue(k, v, ARRAYSIZE(v));
+        updated |= v[0] != 0;
+    }
+    if (!updated) {
+        Wh_SetStringValue(UserValueName(L"whatsNewSeen").c_str(), kModVersion);
+        return;
+    }
     SetTimer(g_owner, TIMER_WHATSNEW, 2500, nullptr);
 }
 static void WhatsNewShow() {
@@ -20812,7 +20871,7 @@ static void WhatsNewShow() {
         SetTimer(g_owner, TIMER_WHATSNEW, 3000, nullptr);
         return;
     }
-    Wh_SetStringValue(L"whatsNewSeen", kModVersion);  // antes de abrir: aparece uma vez só
+    Wh_SetStringValue(UserValueName(L"whatsNewSeen").c_str(), kModVersion);  // antes de abrir: aparece uma vez só
     WhatsNewOpen();
 }
 // A caixa em si (também em Ajustes > Ajustes e backup > Novidades desta versão).
@@ -20824,7 +20883,7 @@ static void WhatsNewOpen() {
         L"Cantos ativos: escolha uma ação para cada canto da tela.",
         L"Menu Ir com as pastas do sistema, Pastas Recentes e Ir para a Pasta, na janela do Explorador em foco.",
         L"Menu do logo com Itens Recentes e Gerenciador de Tarefas, e o logo pode ser uma imagem sua.",
-        L"Janela > Mover e Redimensionar: metades, quartos e tela cheia.",
+        L"Janela > Mover e Redimensionar: metades, quartos, preencher e centralizar.",
         L"Relógio mundial no calendário e ações rápidas no clique direito da lupa.",
         L"Menus mais fluidos: o destaque desliza entre os itens e, com um menu ou painel aberto, basta deslizar pela barra.",
         L"As notificações fecham em cascata, como a Central.",
@@ -20899,28 +20958,26 @@ static long long NowSecs() {
     ULARGE_INTEGER u{{ft.dwLowDateTime, ft.dwHighDateTime}};
     return (long long)(u.QuadPart / 10000000ULL) - 11644473600LL;
 }
+// (Até 40 apps, com nomes curtos: a lista sempre cabe nos 8192 caracteres que
+// NtfMuteLoad lê; um valor maior voltaria vazio e reativaria todos.)
+static const size_t kNtfMutedMax = 40, kNtfMutedFieldMax = 90;
 static void NtfMuteSave() {
-    Wh_SetStringValue(L"ntfMute", g_ntfMuteUntil ? std::to_wstring(g_ntfMuteUntil).c_str() : L"");
+    Wh_SetStringValue(UserValueName(L"ntfMute").c_str(), g_ntfMuteUntil ? std::to_wstring(g_ntfMuteUntil).c_str() : L"");
     std::wstring v;
-    for (const auto& a : g_ntfMutedApps) v += a.first + L"\t" + a.second + L"\n";
-    Wh_SetStringValue(L"ntfMutedApps", v.c_str());
+    for (const auto& a : g_ntfMutedApps) v += a.first + L"\t" + a.second + kListSep;
+    Wh_SetStringValue(UserValueName(L"ntfMutedApps").c_str(), v.c_str());
 }
 static void NtfMuteLoad() {
     wchar_t buf[32] = {};
-    Wh_GetStringValue(L"ntfMute", buf, ARRAYSIZE(buf));
+    Wh_GetStringValue(UserValueName(L"ntfMute").c_str(), buf, ARRAYSIZE(buf));
     g_ntfMuteUntil = wcstoll(buf, nullptr, 10);
     std::vector<wchar_t> big(8192);
-    Wh_GetStringValue(L"ntfMutedApps", big.data(), (size_t)big.size());
+    Wh_GetStringValue(UserValueName(L"ntfMutedApps").c_str(), big.data(), (size_t)big.size());
     g_ntfMutedApps.clear();
-    std::wstring all = big.data();
-    size_t pos = 0;
-    while (pos < all.size()) {
-        size_t nl = all.find(L'\n', pos);
-        std::wstring line = all.substr(pos, nl == std::wstring::npos ? std::wstring::npos : nl - pos);
-        pos = nl == std::wstring::npos ? all.size() : nl + 1;
+    for (const std::wstring& line : SplitStoredList(big.data())) {
         size_t tab = line.find(L'\t');
         if (tab == std::wstring::npos || tab == 0) continue;
-        g_ntfMutedApps.push_back({line.substr(0, tab), line.substr(tab + 1)});
+        if (g_ntfMutedApps.size() < kNtfMutedMax) g_ntfMutedApps.push_back({line.substr(0, tab), line.substr(tab + 1)});
     }
 }
 static std::wstring NtfAppKey(const IslandNote& n) { return n.aumid.empty() ? n.app : n.aumid; }
@@ -20934,16 +20991,21 @@ static bool NtfMutedAll() {
     return g_ntfMuteUntil > 0;
 }
 static bool NtfAppMutedKey(const std::wstring& key) {
+    std::wstring k = key.substr(0, kNtfMutedFieldMax);
     for (const auto& a : g_ntfMutedApps)
-        if (a.first == key) return true;
+        if (a.first == k) return true;
     return false;
 }
 static bool NtfAppMuted(const IslandNote& n) { return n.isNotif && NtfAppMutedKey(NtfAppKey(n)); }
 static void NtfAppMuteSet(const std::wstring& key, const std::wstring& name, bool mute) {
+    std::wstring k = key.substr(0, kNtfMutedFieldMax);
     g_ntfMutedApps.erase(std::remove_if(g_ntfMutedApps.begin(), g_ntfMutedApps.end(),
-                                        [&](const auto& a) { return a.first == key; }),
+                                        [&](const auto& a) { return a.first == k; }),
                          g_ntfMutedApps.end());
-    if (mute) g_ntfMutedApps.push_back({key, name.empty() ? key : name});
+    if (mute) {
+        if (g_ntfMutedApps.size() >= kNtfMutedMax) g_ntfMutedApps.erase(g_ntfMutedApps.begin());  // o mais antigo sai
+        g_ntfMutedApps.push_back({key.substr(0, kNtfMutedFieldMax), (name.empty() ? key : name).substr(0, kNtfMutedFieldMax)});
+    }
     NtfMuteSave();
 }
 // Silenciar tudo: 1 por 1 hora, 2 até amanhã (meia-noite), 3 até reativar, 0 reativa.
@@ -24874,8 +24936,9 @@ static std::vector<std::wstring> CfgKeys() {
     // os blocos da Central e o lugar da previsão.)
     static const PCWSTR kRaw[] = {L"glass",      L"settingsLook", L"barOrder",    L"weatherGlass", L"ccLayout",    L"glassLive",
                                   L"glassTheme", L"weather",      L"weatherAnim", L"weatherOpts",  L"weatherStyle",
-                                  L"ntfMutedApps"};
+                                  };
     for (PCWSTR k : kRaw) keys.push_back(k);
+    keys.push_back(UserValueName(L"ntfMutedApps"));  // (o desta conta)
     return keys;
 }
 static std::wstring CfgEscape(const std::wstring& v) {
@@ -28291,6 +28354,11 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
                 SendKeys(M_WIN, 'V');
                 return 0;
             }
+            if (wp == TIMER_QUICKLOOK) {
+                KillTimer(hwnd, TIMER_QUICKLOOK);
+                SendKeys(M_CTRL, VK_SPACE);
+                return 0;
+            }
             if (wp == TIMER_CORNER) {
                 if (!g_hotCornerBusy) HotCornerTick();
                 return 0;
@@ -28316,9 +28384,18 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
                 if (TimerOn()) RedrawAll();  // o tempo na barra
                 // Controles fixados na barra: o estado deles, com a Central fechada.
                 if (!g_cc.hwnd && !g_settings.ccPinned.empty() && g_statusTick % 2 == 0) {
-                    // (O hotspot, que pede uma thread, a cada 10 s.)
-                    CcQueue(JOB_RADIOS | (g_statusTick % 10 == 0 && CcIsPinned(CC_HOTSPOT) ? (unsigned)JOB_HOTSPOT : 0u));
-                    CcRefreshLocal();
+                    // Só o que os controles fixados mostram: os rádios (Wi-Fi,
+                    // Bluetooth), o hotspot (uma thread, a cada 10 s) e os estados
+                    // lidos aqui mesmo; Bloquear ou Calculadora não pedem nada.
+                    unsigned jobs = 0;
+                    bool local = false;
+                    for (int id : CcPinnedList()) {
+                        if (id == CC_WIFI || id == CC_BT) jobs |= JOB_RADIOS;
+                        else if (id == CC_HOTSPOT) jobs |= g_statusTick % 10 == 0 ? (unsigned)JOB_HOTSPOT : 0u;
+                        else if (id == CC_DARK || id == CC_DND || id == CC_SAVER || id == CC_MAGNIFIER || id == CC_VPN) local = true;
+                    }
+                    if (jobs) CcQueue(jobs);
+                    if (jobs || local) CcRefreshLocal();
                 }
                 if (g_cc.hwnd && g_cc.drag < 0) CcOnUpdate();
                 if (g_active.hwnd && (!IsWindow(g_active.hwnd) || IsIconic(g_active.hwnd) || !IsWindowVisible(g_active.hwnd))) {
@@ -29186,7 +29263,9 @@ const UiTr kUiTr[] = {
     {L"Cantos ativos: escolha uma ação para cada canto da tela.", L"Hot Corners: choose an action for each corner of the screen.", L"Esquinas activas: elige una acción para cada esquina de la pantalla.", L"Coins actifs : choisissez une action pour chaque coin de l'écran.", L"Aktive Ecken: Wähle eine Aktion für jede Bildschirmecke.", L"Angoli attivi: scegli un'azione per ogni angolo dello schermo.", L"触发角：为屏幕的每个角选择一个操作。"},
     {L"Menu Ir com as pastas do sistema, Pastas Recentes e Ir para a Pasta, na janela do Explorador em foco.", L"Go menu with the system folders, Recent Folders and Go to Folder, in the File Explorer window in focus.", L"Menú Ir con las carpetas del sistema, Carpetas recientes e Ir a la carpeta, en la ventana del Explorador activa.", L"Menu Aller avec les dossiers système, Dossiers récents et Aller au dossier, dans la fenêtre de l'Explorateur active.", L"Menü Gehe zu mit den Systemordnern, Benutzten Ordnern und Gehe zum Ordner, im aktiven Explorer-Fenster.", L"Menu Vai con le cartelle di sistema, Cartelle recenti e Vai alla cartella, nella finestra di Esplora file attiva.", L"“前往”菜单：系统文件夹、最近使用的文件夹和“前往文件夹”，在当前的资源管理器窗口中打开。"},
     {L"Menu do logo com Itens Recentes e Gerenciador de Tarefas, e o logo pode ser uma imagem sua.", L"Logo menu with Recent Items and Task Manager, and the logo can be your own image.", L"Menú del logo con Ítems recientes y Administrador de tareas, y el logo puede ser una imagen tuya.", L"Menu du logo avec Éléments récents et Gestionnaire des tâches, et le logo peut être votre propre image.", L"Logo-Menü mit Benutzten Objekten und Task-Manager, und das Logo kann ein eigenes Bild sein.", L"Menu del logo con Elementi recenti e Gestione attività, e il logo può essere una tua immagine.", L"徽标菜单新增“最近使用的项目”和“任务管理器”，徽标也可以换成你自己的图片。"},
-    {L"Janela > Mover e Redimensionar: metades, quartos e tela cheia.", L"Window > Move & Resize: halves, quarters and full screen.", L"Ventana > Mover y redimensionar: mitades, cuartos y pantalla completa.", L"Fenêtre > Déplacer et redimensionner : moitiés, quarts et plein écran.", L"Fenster > Bewegen & Größe ändern: Hälften, Viertel und Vollbild.", L"Finestra > Sposta e ridimensiona: metà, quarti e schermo intero.", L"窗口 > 移动与调整大小：半屏、四分之一屏和全屏。"},
+    {L"Janela > Mover e Redimensionar: metades, quartos, preencher e centralizar.", L"Window > Move & Resize: halves, quarters, fill and center.", L"Ventana > Mover y redimensionar: mitades, cuartos, rellenar y centrar.", L"Fenêtre > Déplacer et redimensionner : moitiés, quarts, remplir et centrer.", L"Fenster > Bewegen & Größe ändern: Hälften, Viertel, Füllen und Zentrieren.", L"Finestra > Sposta e ridimensiona: metà, quarti, riempi e centra.", L"窗口 > 移动与调整大小：半屏、四分之一屏、填充和居中。"},
+    {L"Tudo junto", L"All together", L"Todo junto", L"Tout ensemble", L"Alle zusammen", L"Tutto insieme", L"全部一起"},
+    {L"Nada", L"None", L"Nada", L"Aucune", L"Keine", L"Nessuna", L"无"},
     {L"Relógio mundial no calendário e ações rápidas no clique direito da lupa.", L"World clock in the calendar and quick actions when you right-click the magnifying glass.", L"Reloj mundial en el calendario y acciones rápidas con clic derecho en la lupa.", L"Horloge mondiale dans le calendrier et actions rapides au clic droit sur la loupe.", L"Weltuhr im Kalender und Schnellaktionen per Rechtsklick auf die Lupe.", L"Orologio mondiale nel calendario e azioni rapide con il clic destro sulla lente.", L"日历中的世界时钟，右键点击放大镜可使用快捷操作。"},
     {L"Menus mais fluidos: o destaque desliza entre os itens e, com um menu ou painel aberto, basta deslizar pela barra.", L"Smoother menus: the highlight glides between items and, with a menu or panel open, just slide along the bar.", L"Menús más fluidos: el resaltado se desliza entre los elementos y, con un menú o panel abierto, basta con deslizar por la barra.", L"Menus plus fluides : la sélection glisse entre les éléments et, avec un menu ou un panneau ouvert, il suffit de glisser le long de la barre.", L"Flüssigere Menüs: Die Markierung gleitet zwischen den Einträgen, und bei offenem Menü oder Bereich genügt es, über die Leiste zu fahren.", L"Menu più fluidi: l'evidenziazione scorre tra le voci e, con un menu o un pannello aperto, basta scorrere lungo la barra.", L"菜单更流畅：高亮在项目间平滑滑动；打开菜单或面板时，沿菜单栏滑动即可切换。"},
     {L"As notificações fecham em cascata, como a Central.", L"Notifications close in a cascade, like the Control Center.", L"Las notificaciones se cierran en cascada, como el Centro de control.", L"Les notifications se ferment en cascade, comme le Centre de contrôle.", L"Mitteilungen schließen kaskadierend, wie das Kontrollzentrum.", L"Le notifiche si chiudono a cascata, come il Centro di Controllo.", L"通知以层叠方式关闭，与控制中心一致。"},
