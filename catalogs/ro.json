@@ -10398,7 +10398,7 @@
         "rating": 9,
         "ratingBreakdown": [2, 2, 7, 22, 164],
         "ratingUsers": 197,
-        "reviews": 4,
+        "reviews": 5,
         "trendingSorting": 11.867937988706489,
         "updated": 1795129462000,
         "users": 3550
@@ -12387,7 +12387,7 @@
         "ratingUsers": 296,
         "reviews": 0,
         "trendingSorting": 9.144602490127694,
-        "updated": 1795305634000,
+        "updated": 1796486659000,
         "users": 6086
       },
       "metadata": {
@@ -12395,15 +12395,19 @@
           "x86-64"
         ],
         "author": "Zach Vaughn",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lshell32 -lshcore -ladvapi32 -ldwmapi -lgdiplus -ld2d1 -ld3d11 -ldxgi",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lshell32 -lshcore -ladvapi32 -ldwmapi -ld2d1 -ld3d11 -ldxgi -lcomctl32",
         "description": "Turns the Windows 11 taskbar into a macOS-style dock with magnifying icons",
         "github": "https://github.com/zachvdev",
         "include": [
-          "explorer.exe"
+          "explorer.exe",
+          "StartMenuExperienceHost.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe",
+          "SearchHost.exe"
         ],
         "license": "GPL-3.0",
         "name": "MacOS Style Dock",
-        "version": "1.2.0"
+        "version": "1.2.7"
       }
     },
     "magic-mouse": {

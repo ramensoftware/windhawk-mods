@@ -36,6 +36,15 @@
       "parentId": null,
       "timestamp": 1794976584,
       "votes": 0
+    },
+    {
+      "authorName": "Aditya Pandey",
+      "content": "Ratings: ⭐⭐⭐½ (3.5/5)\n\nReview: This mod is by far the best File Explorer mod. It more or less eliminated the need for a 3rd party File Explorers like File Pilot.\n\nPros:\n- Fast as hell\n- Offers some cool customization options, even though it is not primarily a customization mod.\n- Minimal bugs or glitches\n- Smoothness is very satisfying\n- QOL features (like Swipe to Go back or forward) are very useful.\n\nCons:\n- It lacks some really cool-to-have customization like Column mode.\n- Partially or Fully incompatible with many other customization mods, including Win32 UI Modernizer, Explorer Extras, File Hover Info, etc.\n- Removes the ability to rename the next file using Tab key, while you are renaming a file in the same folder.\n- Does not modify the entire explorer. So the panels on the top and side, and preview pane are still slow (like in Explorer).\n- A few more small issues, that I am not able to remember.\n\nHonestly, I loved the mod. It's just that it seriously messes with few other mods and I had to disable those, because this mod is just too good. I hope these issues (at least the compatibility one) are addressed and fixed ASAP.",
+      "id": 197,
+      "modVersion": "1.1.1",
+      "parentId": null,
+      "timestamp": 1796460568,
+      "votes": 0
     }
   ]
 }

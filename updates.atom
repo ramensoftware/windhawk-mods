@@ -2,12 +2,68 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-05T12:01:01.000Z</updated>
+    <updated>2026-12-05T16:04:19.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[MacOS Style Dock 1.2.7]]></title>
+        <id>https://windhawk.net/mods/macos-style-dock#61a6431a95229c312602fff9ad75eb7f1a2b8ceb</id>
+        <link href="https://windhawk.net/mods/macos-style-dock"/>
+        <updated>2026-12-05T16:04:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Dock shrinks to fit:</strong> with more apps open than fit, the icons get smaller instead of the dock running into the tray or going off-center. They grow back as apps close. With the tray hidden for good, the dock also gets the room Windows was keeping for it.</li>
+<li><strong>Sliding icons:</strong> icons, dividers, the Recycle Bin and the dock's ends now ease into their new places as apps open, close or are dragged, instead of jumping. This follows Animation Speed (0 turns it off).</li>
+<li><strong>macOS-style launch bounce</strong> (new &quot;MacOS Style Bounce&quot; setting, on by default): clicking an app that isn't open bounces its icon until its window appears, up to five bounces.</li>
+<li><strong>Icons darken while pressed</strong> (new &quot;Shade Icons When Clicked&quot; setting, on by default), including the Recycle Bin.</li>
+<li>New &quot;Bounce Recycle Bin Icon&quot; and &quot;Bounce File Explorer Icon&quot; settings, both off by default. When &quot;Keep File Explorer First&quot; keeps File Explorer on the far left, it no longer bounces or squishes, like Finder.</li>
+<li><strong>Custom icons for any app:</strong> a new &quot;App Icons&quot; list under Custom Icons. Each entry matches an app by its ID, name or .exe.</li>
+<li><strong>Ctrl+I info card:</strong> hover over a dock icon and press Ctrl+I to see the app's name, ID and .exe. The ID is copied; press Ctrl+I again to copy the .exe. This uses a low-level keyboard hook in Explorer that only acts on Ctrl+I and Esc while the pointer is on a dock icon.</li>
+<li><strong>New &quot;Squircle Icons&quot; section:</strong> light, dark and custom tile colors, vibrance, a sheen, a glow or shadow on each side, and drop shadow spread, distance, opacity and direction. Corners can be squircle or rounded, with a radius setting. By default, tiles now get a highlight along the top and left and shading along the bottom and right.</li>
+<li>Custom File Explorer, Start and app icons now go in squircle tiles too, each with an &quot;Ignores Squircle&quot; option. With Squircle Icons on, Start shows a blue tile modeled on Windows' logo.</li>
+<li><strong>New &quot;Tooltips&quot; section:</strong> color (blank now matches the dock), font (an installed font or a font file), font size, corner radius, the tail, and a glow or shadow on each side.</li>
+<li><strong>Mac border:</strong> each side has its own glow or shadow color, opacity and size, following the corners round, on both the dock and the tray.</li>
+<li><strong>Start and the tray's menus:</strong>
+<ul>
+<li>Start opens centered on the screen, fading in as it grows. Search typed into Start opens in its place.</li>
+<li>Quick Settings and the Notification Center open at the right edge just above the dock and slide in from the right. Sliding in from the right needs Windows 11 26H2 for Quick Settings.</li>
+<li>Their drop shadows are removed.</li>
+<li>A new &quot;Start and Tray Menus&quot; section turns either part off.</li>
+<li>To do this, the mod now also loads into StartMenuExperienceHost.exe, SearchHost.exe, ShellHost.exe and ShellExperienceHost.exe. It stays out of them when the matching setting is off.</li>
+</ul>
+</li>
+<li>Quick Settings and the clock now open from a click anywhere on them, including the gaps between their icons.</li>
+<li>With &quot;Use High Resolution Icons&quot; on, apps that only give Windows a small icon now get Start's icon or an enlarged one, instead of a tiny one.</li>
+<li>A newly opened app's icon now appears once its tile is ready, instead of showing Windows' icon first.</li>
+<li><strong>Liquid Glass:</strong> now works on HDR screens, matched to their SDR content brightness. The Lens style also stretches what's just inside the fold, as on macOS.</li>
+<li><strong>Liquid Glass fixes:</strong>
+<ul>
+<li>The mouse pointer no longer shows in the glass.</li>
+<li>If capturing or drawing fails on one screen, only that screen falls back to frosted glass, and it tries again later.</li>
+<li>Capture now works on PCs that only allow the newer screen-capture API.</li>
+</ul>
+</li>
+<li>Fixed squircle tiles flickering as an app's windows open and close.</li>
+<li>Fixed tiles showing the wrong app's icon when the taskbar reuses a button for another app.</li>
+<li>Fixed a thin light line along the bottom of some tiles.</li>
+<li>Tooltips and tiles are now drawn with Direct2D and DirectWrite instead of GDI+.</li>
+<li><strong>Settings changes for existing users:</strong>
+<ul>
+<li>&quot;Keep Icons Still&quot; is replaced by &quot;Windows Bounce and Squish&quot;, which is off by default. Windows' own icon bounce is now off unless you turn it on.</li>
+<li>&quot;Squircle Icons&quot; and &quot;Squircle Color&quot; moved to the new Squircle Icons section.</li>
+<li>&quot;Additional Settings&quot; (the glow and tooltip color) was removed.</li>
+<li>The moved and removed values aren't carried over, so set them again if you had changed them.</li>
+</ul>
+</li>
+</ul>
+]]></content>
+        <author>
+            <name>Zach Vaughn</name>
+            <uri>https://github.com/zachvdev</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Set Default App Volume 1.0]]></title>
         <id>https://windhawk.net/mods/set-default-app-volume#8d41833d25980540e5a1021949e3537636d18957</id>
@@ -749,25 +805,6 @@ AleksaB98. This mod is an independent implementation.</p>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Taskbar Only on Desktop 8.5.0]]></title>
-        <id>https://windhawk.net/mods/hide-taskbar-only-on-desktop#9375a78883facfd4a0e0a7312b7f65f0b36eed32</id>
-        <link href="https://windhawk.net/mods/hide-taskbar-only-on-desktop"/>
-        <updated>2026-12-04T09:04:02.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Choose the top, bottom, left, or right edge independently for each display on supported Windows 11 builds.</li>
-<li>Enable <strong>Taskbar positioning only</strong> to keep Windows in control of visibility and window sizing.</li>
-<li>Enable <strong>Hide taskbar when a window is maximized</strong> for selected displays. Maximized windows can use the taskbar space, and hovering at the docked edge reveals the taskbar.</li>
-<li>Choose separate display lists for desktop hiding, maximized hiding, and hover reveal, or let maximized hiding follow the desktop selection.</li>
-<li>Follow the observed taskbar edge for desktop hiding and hover when Explorer cannot apply a requested position.</li>
-<li>Document the nine settings, overlapping mods, and taskbar recovery.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sahil Dashoni</name>
-            <uri>https://github.com/Sahil-Dashoni</uri>
         </author>
     </entry>
 </feed>

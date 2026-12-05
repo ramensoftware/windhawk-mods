@@ -1,3 +1,40 @@
+## 1.2.7 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/61a6431a95229c312602fff9ad75eb7f1a2b8ceb/mods/macos-style-dock.wh.cpp))
+
+* **Dock shrinks to fit:** with more apps open than fit, the icons get smaller instead of the dock running into the tray or going off-center. They grow back as apps close. With the tray hidden for good, the dock also gets the room Windows was keeping for it.
+* **Sliding icons:** icons, dividers, the Recycle Bin and the dock's ends now ease into their new places as apps open, close or are dragged, instead of jumping. This follows Animation Speed (0 turns it off).
+* **macOS-style launch bounce** (new "MacOS Style Bounce" setting, on by default): clicking an app that isn't open bounces its icon until its window appears, up to five bounces.
+* **Icons darken while pressed** (new "Shade Icons When Clicked" setting, on by default), including the Recycle Bin.
+* New "Bounce Recycle Bin Icon" and "Bounce File Explorer Icon" settings, both off by default. When "Keep File Explorer First" keeps File Explorer on the far left, it no longer bounces or squishes, like Finder.
+* **Custom icons for any app:** a new "App Icons" list under Custom Icons. Each entry matches an app by its ID, name or .exe.
+* **Ctrl+I info card:** hover over a dock icon and press Ctrl+I to see the app's name, ID and .exe. The ID is copied; press Ctrl+I again to copy the .exe. This uses a low-level keyboard hook in Explorer that only acts on Ctrl+I and Esc while the pointer is on a dock icon.
+* **New "Squircle Icons" section:** light, dark and custom tile colors, vibrance, a sheen, a glow or shadow on each side, and drop shadow spread, distance, opacity and direction. Corners can be squircle or rounded, with a radius setting. By default, tiles now get a highlight along the top and left and shading along the bottom and right.
+* Custom File Explorer, Start and app icons now go in squircle tiles too, each with an "Ignores Squircle" option. With Squircle Icons on, Start shows a blue tile modeled on Windows' logo.
+* **New "Tooltips" section:** color (blank now matches the dock), font (an installed font or a font file), font size, corner radius, the tail, and a glow or shadow on each side.
+* **Mac border:** each side has its own glow or shadow color, opacity and size, following the corners round, on both the dock and the tray.
+* **Start and the tray's menus:**
+  * Start opens centered on the screen, fading in as it grows. Search typed into Start opens in its place.
+  * Quick Settings and the Notification Center open at the right edge just above the dock and slide in from the right. Sliding in from the right needs Windows 11 26H2 for Quick Settings.
+  * Their drop shadows are removed.
+  * A new "Start and Tray Menus" section turns either part off.
+  * To do this, the mod now also loads into StartMenuExperienceHost.exe, SearchHost.exe, ShellHost.exe and ShellExperienceHost.exe. It stays out of them when the matching setting is off.
+* Quick Settings and the clock now open from a click anywhere on them, including the gaps between their icons.
+* With "Use High Resolution Icons" on, apps that only give Windows a small icon now get Start's icon or an enlarged one, instead of a tiny one.
+* A newly opened app's icon now appears once its tile is ready, instead of showing Windows' icon first.
+* **Liquid Glass:** now works on HDR screens, matched to their SDR content brightness. The Lens style also stretches what's just inside the fold, as on macOS.
+* **Liquid Glass fixes:**
+  * The mouse pointer no longer shows in the glass.
+  * If capturing or drawing fails on one screen, only that screen falls back to frosted glass, and it tries again later.
+  * Capture now works on PCs that only allow the newer screen-capture API.
+* Fixed squircle tiles flickering as an app's windows open and close.
+* Fixed tiles showing the wrong app's icon when the taskbar reuses a button for another app.
+* Fixed a thin light line along the bottom of some tiles.
+* Tooltips and tiles are now drawn with Direct2D and DirectWrite instead of GDI+.
+* **Settings changes for existing users:**
+  * "Keep Icons Still" is replaced by "Windows Bounce and Squish", which is off by default. Windows' own icon bounce is now off unless you turn it on.
+  * "Squircle Icons" and "Squircle Color" moved to the new Squircle Icons section.
+  * "Additional Settings" (the glow and tooltip color) was removed.
+  * The moved and removed values aren't carried over, so set them again if you had changed them.
+
 ## 1.2.0 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7454669d26ffd162e4a663d4e420069b70227117/mods/macos-style-dock.wh.cpp))
 
 * New: Liquid Glass (off by default). The dock's rim bends what's behind it like real glass, instead of only a frosted blur. Turn it on by picking Lens, Reflection or Stretch in "Edge Style", and adjust "Edge Depth", "Edge Strength" and its own "Liquid Glass Blur".

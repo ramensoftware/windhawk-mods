@@ -297,6 +297,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/04a7e9261f8af64d69dbcf0461b15e58650d9433/mods/claude-usage-monitor.wh.cpp"
       }
     },
+    "colored-borders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796486984658,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796486984658,
+        "users": 0
+      },
+      "metadata": {
+        "author": "grable",
+        "compilerOptions": "-ldwmapi -luser32",
+        "description": "Customize active/inactive window border colors independent of accent color",
+        "exclude": [
+          "devenv.exe",
+          "chrome.exe",
+          "brave.exe",
+          "msedge.exe"
+        ],
+        "github": "https://github.com/grable0",
+        "include": [
+          "*"
+        ],
+        "name": "Colored Window Borders",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8372",
+      "source": {
+        "sha256": "358dbfaf1b08bcca4f0e0b5d9f61666faa2feaf1bee24699a829ad0267d35560",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/89e256e7a0fd5a0614d7d0f1e714ff52f895217d/mods/colored-borders.wh.cpp"
+      }
+    },
     "command-palette-logo": {
       "details": {
         "defaultSorting": 36,
@@ -574,6 +608,36 @@
       "source": {
         "sha256": "b365e922262df9cf9e385946fe267669d38c53b468ef7730bab29dd503ec7d4f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a3be034bc75f915b2a5b74453c5dff81bb62a50b/mods/dwm-center-titlebar-text.wh.cpp"
+      }
+    },
+    "dynamic-island-persian": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796486984658,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796486984658,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ItsReZNuM",
+        "compilerOptions": "-lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm",
+        "description": "Persian & Iranian edition of Dynamic Island for Windows with Jalali calendar, live Toman Market & Crypto tickers, Focus Timer, RTL To-Do list, and full customization.",
+        "github": "https://github.com/ItsReZNuM",
+        "homepage": "https://reznum.ir",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Dynamic Island Persian",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8320",
+      "source": {
+        "sha256": "65e992636ccb958b1bcd0f77e64a700c9dc5b82a114604b59e4d32b56d382b97",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0c80d1f2aa742ac9ce45d747c86d89f457b46dc0/mods/dynamic-island-persian.wh.cpp"
       }
     },
     "dynamic-island-xshelt": {
@@ -1985,6 +2049,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3dc5fd78edd9263c5e3cf0f66475f15143e1bd91/mods/taskbar-icon-lock.wh.cpp"
       }
     },
+    "taskbar-keep-visible-on-hover": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796486984658,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796486984658,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "MightyPotato22",
+        "description": "Keep an expanded Windows 11 taskbar visible while the pointer is over it.",
+        "github": "https://github.com/MightyPotato22",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Keep auto-hidden taskbar visible on hover",
+        "version": "0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8375",
+      "source": {
+        "sha256": "bdf84e911c33cf0a75edaa1633efe64f3a9f8df06be94f01edecbe494f73b15d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/53dfa1f106a6218de9b0eb41203cf9e815f89cce/mods/taskbar-keep-visible-on-hover.wh.cpp"
+      }
+    },
     "taskbar-live-hud-radar-fork": {
       "details": {
         "defaultSorting": 10,
@@ -2012,6 +2106,36 @@
       "source": {
         "sha256": "9f00815ea8887b26e58268d2356cdd98c5116164d11310df91a274f96d20998e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/220067a9480d3ceb66acb3910114c21f6ac8e90b/mods/taskbar-live-hud-radar-fork.wh.cpp"
+      }
+    },
+    "taskbar-lock-pinned": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796486984658,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796486984658,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "grable",
+        "description": "Prevent pinned taskbar buttons from being rearranged",
+        "github": "https://github.com/grable0",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Lock Pinned Buttons",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8374",
+      "source": {
+        "sha256": "b67195f897b4c52b09db39c9cde17c13b18a269d174905f13bfb5c090600607f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/035805069d748152964a9411dbd5b8e079783389/mods/taskbar-lock-pinned.wh.cpp"
       }
     },
     "taskbar-news-ticker": {
@@ -2467,6 +2591,40 @@
       "source": {
         "sha256": "8aca7f86121a6844747d442a1459f71ea6a230726a453e6eaa0eef176fb26b51",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
+      }
+    },
+    "win11-multi-monitor-osd": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796486984658,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796486984658,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "stoilms",
+        "compilerOptions": "-ldwmapi -lshcore -ladvapi32",
+        "description": "Show Windows 11's native volume, brightness, and keyboard-action OSD across multiple monitors with display mode, fullscreen hiding, and per-monitor filtering",
+        "github": "https://github.com/stoilms",
+        "homepage": "https://stoilms.com/",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "Apache-2.0",
+        "name": "Windows 11 Multi-Monitor OSD",
+        "twitter": "https://x.com/stoilms",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8376",
+      "source": {
+        "sha256": "7419e89d2340f68976da64a696ee5ac94aacad1f13429380438143535a550757",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c7319a57b4f197d5102ce8c8c5c2c9a09361e139/mods/win11-multi-monitor-osd.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {
