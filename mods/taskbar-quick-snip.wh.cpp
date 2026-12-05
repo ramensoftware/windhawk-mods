@@ -2,11 +2,11 @@
 // @id              taskbar-quick-snip
 // @name            Taskbar Quick Snip
 // @description     Opens the native Windows screen snipping overlay with one click on a taskbar notification icon.
-// @version         0.1.6
+// @version         0.1.7
 // @author          Ali Al-Ojeely
 // @github          https://github.com/AliAl-ojeely
 // @include         windhawk.exe
-// @compilerOptions -lshell32 -luser32 -lgdi32
+// @compilerOptions -lshell32 -luser32 -lgdi32 -lole32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -17,15 +17,17 @@
 ![Taskbar Quick Snip on Windows 10](https://raw.githubusercontent.com/AliAl-ojeely/taskbar-quick-snip/main/docs/screenshot.png)
 
 Click the white scissors icon in the taskbar notification area to launch the built-in
-Windows screen snipping overlay (Win+Shift+S). Keyboard activation of the notification
-icon is supported too.
+Windows screen snipping overlay (the same experience normally opened by Win+Shift+S).
+Keyboard activation of the notification icon is supported too.
 
-Tested on Windows 10. Intended for Windows 10 version 1809 and later.
-Windows 11 compatibility has not been verified. The Windows screen snipping
-component and its normal keyboard shortcut must be available. On Windows 10,
-the overlay is provided by Snip & Sketch.
-A light taskbar can make the white icon difficult to see. If the foreground
-application is elevated, Windows may block synthetic keyboard input.
+This URI-based version was manually tested on Windows 10. Windows 10 version
+1809 and later is the primary target, where the legacy protocol is available.
+Windows 11 compatibility has not been verified.
+The mod requires an available legacy `ms-screenclip:` protocol handler,
+provided by Snip & Sketch on Windows 10. Microsoft has superseded this legacy
+protocol with a newer Snipping Tool protocol, so it may not work on newer
+systems. The mod does not synthesize keyboard input.
+A light taskbar can make the white icon difficult to see.
 
 If the icon is in the overflow menu, drag it to the visible notification
 area or enable it in Windows taskbar settings. Windows controls its position.
@@ -35,18 +37,28 @@ It does not capture or store images itself, intercept keys, change registry
 settings, or replace Snipping Tool. Disabling the mod removes its icon.
 It runs separately from Explorer and supports the main notification area.
 
-## How it differs from Taskbar Snipper
+## How it differs from similar mods
+
+[Ultimate Custom Tray](https://windhawk.net/mods/ultimate-custom-tray) is a
+general-purpose configurable tray launcher. A user can configure an item
+with a screen snipping action and a custom icon to achieve similar behavior.
+Taskbar Quick Snip is a dedicated, ready-to-use shortcut: it needs no item
+configuration, external icon file or icon-font dependency. This is useful on
+Windows 10, where Ultimate Custom Tray's Segoe Fluent Icons font is not
+included by default. Ultimate Custom Tray is the more flexible choice if you
+want configurable actions or multiple tray icons.
 
 [Taskbar Snipper](https://windhawk.net/mods/taskbar-snipper) provides its own
 capture, annotation and recording tools integrated into the Windows 11 taskbar.
-Taskbar Quick Snip is a lightweight notification-area shortcut to the native
-Windows capture overlay, with Windows 10 as the primary target.
-It does not replace the capture engine or take over existing keyboard shortcuts.
+Taskbar Quick Snip is a notification-area shortcut to the native capture
+experience, with Windows 10 as the primary target. It does not replace the
+capture engine or take over existing keyboard shortcuts.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <shellapi.h>
+#include <objbase.h>
 #include <cstdint>
 #include <cwchar>
 
@@ -55,13 +67,8 @@ namespace {
 constexpr wchar_t kWindowClass[] = L"Windhawk.TaskbarQuickSnip.Notification.1";
 constexpr UINT kTrayCallback = WM_APP + 0x150;
 constexpr UINT_PTR kRetryTimer = 1;
-constexpr UINT_PTR kCaptureTimer = 2;
 constexpr UINT kIconId = 1;
-constexpr GUID kIconGuid = {0xb7f82634, 0x30d6, 0x4ce6,
-                           {0x8e, 0x99, 0x95, 0xf3, 0x74, 0xd4, 0x42, 0x88}};
-constexpr UINT kCaptureDelayMs = 120;
 constexpr UINT kDuplicateActivationMs = 500;
-constexpr UINT kModifierTimeoutMs = 1500;
 constexpr UINT kIconRetryMs = 1500;
 constexpr int kIconRetryLimit = 40;
 
@@ -74,10 +81,9 @@ struct TrayState {
     HICON icon = nullptr;
     bool iconAdded = false;
     bool version4 = false;
-    bool capturePending = false;
+    bool launchInProgress = false;
     int iconRetryCount = 0;
     ULONGLONG lastRequest = 0;
-    ULONGLONG requestStart = 0;
 };
 TrayState g_tray;
 
@@ -200,8 +206,6 @@ NOTIFYICONDATAW MakeIconData(HWND hwnd) {
     data.cbSize = sizeof(data);
     data.hWnd = hwnd;
     data.uID = kIconId;
-    data.uFlags = NIF_GUID;
-    data.guidItem = kIconGuid;
     return data;
 }
 
@@ -230,9 +234,12 @@ void AddIcon(HWND hwnd) {
 void AddIconOrRetry(HWND hwnd) {
     g_tray.iconRetryCount = 0;
     AddIcon(hwnd);
-    if (!g_tray.iconAdded && g_tray.icon && !IsStopping() &&
-        !SetTimer(hwnd, kRetryTimer, kIconRetryMs, nullptr)) {
-        Wh_Log(L"Could not start icon retry timer");
+    if (!g_tray.iconAdded && g_tray.icon && !IsStopping()) {
+        // Shell_NotifyIcon does not document a reliable GetLastError value.
+        Wh_Log(L"Shell_NotifyIcon(NIM_ADD) failed; retrying when the tray is available");
+        if (!SetTimer(hwnd, kRetryTimer, kIconRetryMs, nullptr)) {
+            Wh_Log(L"Could not start icon retry timer");
+        }
     }
 }
 
@@ -248,113 +255,35 @@ void RemoveIcon(HWND hwnd) {
     g_tray.version4 = false;
 }
 
-bool IsKeyDown(int virtualKey) {
-    return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
-}
-
-bool CaptureKeysHeld() {
-    return IsKeyDown(VK_LWIN) || IsKeyDown(VK_RWIN) || IsKeyDown(VK_SHIFT) ||
-           IsKeyDown(VK_CONTROL) || IsKeyDown(VK_MENU) || IsKeyDown('S');
-}
-
-INPUT MakeKeyInput(WORD virtualKey, bool keyUp) {
-    INPUT input{};
-    input.type = INPUT_KEYBOARD;
-    input.ki.wVk = virtualKey;
-    if (keyUp) {
-        input.ki.dwFlags |= KEYEVENTF_KEYUP;
-    }
-    if (virtualKey == VK_LWIN) {
-        input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
-    }
-    return input;
-}
-
-void ReleasePartiallySentKeys(UINT sent) {
-    // Only release keys whose synthetic down event was sent without its up event.
-    INPUT release[3]{};
-    UINT count = 0;
-    if (sent == 3) {
-        release[count++] = MakeKeyInput('S', true);
-    }
-    if (sent >= 2 && sent < 5) {
-        release[count++] = MakeKeyInput(VK_LSHIFT, true);
-    }
-    if (sent >= 1 && sent < 6) {
-        release[count++] = MakeKeyInput(VK_LWIN, true);
-    }
-    if (count && SendInput(count, release, sizeof(INPUT)) != count) {
-        Wh_Log(L"Could not release all partially sent shortcut keys");
-    }
-}
-
 void LaunchSnip() {
-    INPUT keys[] = {MakeKeyInput(VK_LWIN, false), MakeKeyInput(VK_LSHIFT, false),
-                    MakeKeyInput('S', false), MakeKeyInput('S', true),
-                    MakeKeyInput(VK_LSHIFT, true), MakeKeyInput(VK_LWIN, true)};
-    constexpr UINT count = ARRAYSIZE(keys);
-    const UINT sent = SendInput(count, keys, sizeof(INPUT));
-    if (sent == count) {
-        Wh_Log(L"Native screen snip shortcut sent");
-        return;
-    }
-    const DWORD error = GetLastError();
-    ReleasePartiallySentKeys(sent);
-    Wh_Log(L"SendInput inserted %u/%u events (error %lu)", sent, count, error);
-}
-
-void CancelCapture(HWND hwnd) {
-    KillTimer(hwnd, kCaptureTimer);
-    g_tray.capturePending = false;
-}
-
-void ScheduleCapture(HWND hwnd) {
-    if (IsStopping()) {
+    if (IsStopping() || g_tray.launchInProgress) {
         return;
     }
     const ULONGLONG now = GetTickCount64();
     // Some shells report mouse-up and NIN_SELECT for the same activation.
-    if (g_tray.capturePending ||
-        (g_tray.lastRequest && now - g_tray.lastRequest < kDuplicateActivationMs)) {
+    if (g_tray.lastRequest && now - g_tray.lastRequest < kDuplicateActivationMs) {
         return;
     }
-    // Let the tray complete its own mouse/keyboard handling first.
-    if (!SetTimer(hwnd, kCaptureTimer, kCaptureDelayMs, nullptr)) {
-        Wh_Log(L"Could not schedule screen snip");
-        return;
-    }
-    g_tray.capturePending = true;
     g_tray.lastRequest = now;
-    g_tray.requestStart = now;
+    g_tray.launchInProgress = true;
+    // ShellExecute may pump messages in this STA. Guard against reentry.
+    const auto result = reinterpret_cast<INT_PTR>(ShellExecuteW(
+        nullptr, L"open", L"ms-screenclip:", nullptr, nullptr, SW_SHOWNORMAL));
+    g_tray.launchInProgress = false;
+    if (result <= 32) {
+        Wh_Log(L"Launching ms-screenclip: failed (%d)", static_cast<int>(result));
+    } else {
+        Wh_Log(L"Screen snipping URI launch requested");
+    }
 }
 
-void OnCaptureTimer(HWND hwnd) {
-    // KillTimer does not remove already queued WM_TIMER messages.
-    if (!g_tray.capturePending || IsStopping()) {
-        CancelCapture(hwnd);
-        return;
-    }
-    // Never forcibly release modifiers held by the user.
-    if (CaptureKeysHeld()) {
-        if (GetTickCount64() - g_tray.requestStart < kModifierTimeoutMs) {
-            return;
-        }
-        Wh_Log(L"Capture skipped: keyboard modifiers still held");
-        CancelCapture(hwnd);
-        return;
-    }
-    CancelCapture(hwnd);
-    LaunchSnip();
-}
-
-void OnTrayCallback(HWND hwnd, LPARAM lp) {
-    // This window owns just one GUID-based notification icon.
+void OnTrayCallback(LPARAM lp) {
     if (!g_tray.iconAdded) {
         return;
     }
     const UINT event = g_tray.version4 ? LOWORD(lp) : static_cast<UINT>(lp);
     if (event == WM_LBUTTONUP || event == NIN_SELECT || event == NIN_KEYSELECT) {
-        ScheduleCapture(hwnd);
+        LaunchSnip();
     }
 }
 
@@ -369,7 +298,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
 
     switch (message) {
         case kTrayCallback:
-            OnTrayCallback(hwnd, lp);
+            OnTrayCallback(lp);
             return 0;
         case WM_TIMER:
             if (wp == kRetryTimer) {
@@ -379,10 +308,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                     KillTimer(hwnd, kRetryTimer);
                     Wh_Log(L"Tray unavailable; waiting for TaskbarCreated");
                 }
-                return 0;
-            }
-            if (wp == kCaptureTimer) {
-                OnCaptureTimer(hwnd);
                 return 0;
             }
             break;
@@ -418,9 +343,9 @@ void RunMessageLoop() {
     }
 }
 
-DWORD WINAPI WorkerThread(void*) {
+void RunTrayWorker() {
     if (IsStopping()) {
-        return 0;
+        return;
     }
 
     HMODULE module = nullptr;
@@ -428,12 +353,12 @@ DWORD WINAPI WorkerThread(void*) {
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             kWindowClass, &module)) {
         Wh_Log(L"Cannot find mod module: %lu", GetLastError());
-        return 0;
+        return;
     }
     g_tray.taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
     if (!g_tray.taskbarCreatedMessage) {
         Wh_Log(L"RegisterWindowMessage failed: %lu", GetLastError());
-        return 0;
+        return;
     }
 
     WNDCLASSW windowClass{};
@@ -442,7 +367,7 @@ DWORD WINAPI WorkerThread(void*) {
     windowClass.lpszClassName = kWindowClass;
     if (!RegisterClassW(&windowClass)) {
         Wh_Log(L"RegisterClass failed: %lu", GetLastError());
-        return 0;
+        return;
     }
 
     // A hidden top-level window receives the TaskbarCreated broadcast.
@@ -452,7 +377,7 @@ DWORD WINAPI WorkerThread(void*) {
     if (!hwnd) {
         Wh_Log(L"CreateWindow failed: %lu", GetLastError());
         UnregisterClassW(kWindowClass, module);
-        return 0;
+        return;
     }
 
     g_tray.icon = CreateCaptureIcon();
@@ -464,7 +389,6 @@ DWORD WINAPI WorkerThread(void*) {
     }
 
     // All window, timer and icon operations stay on the owning thread.
-    CancelCapture(hwnd);
     KillTimer(hwnd, kRetryTimer);
     RemoveIcon(hwnd);
     DestroyWindow(hwnd);
@@ -473,6 +397,22 @@ DWORD WINAPI WorkerThread(void*) {
         DestroyIcon(g_tray.icon);
     }
     g_tray = {};
+}
+
+DWORD WINAPI WorkerThread(void*) {
+    if (IsStopping()) {
+        return 0;
+    }
+    const HRESULT result = CoInitializeEx(
+        nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(result)) {
+        Wh_Log(L"CoInitializeEx failed (0x%08lX)",
+               static_cast<unsigned long>(result));
+        return 0;
+    }
+    RunTrayWorker();
+    // S_OK and S_FALSE both require a matching CoUninitialize on this thread.
+    CoUninitialize();
     return 0;
 }
 
