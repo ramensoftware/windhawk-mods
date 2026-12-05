@@ -9,7 +9,7 @@
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lshlwapi
+// @compilerOptions -lshell32 -lshlwapi
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -29,9 +29,10 @@ This Windhawk mod intercepts Windows Shell shortcut naming in memory inside `exp
 - **`Documents` (folder)** ➔ **`Documents`**
 
 ### Features:
-- **Pure In-Memory Interception:** Hooks `LoadNameTemplate` and `_BuildLinkName` in `windows.storage.dll` without modifying the Windows Registry or leaving persistent changes when disabled.
+- **Pure In-Memory Interception:** Hooks `LoadNameTemplate`, `_GetNewLinkInfo`, and `_BuildLinkName` in `windows.storage.dll` without modifying the Windows Registry or leaving persistent changes when disabled.
 - **Works in Native Windows 11 & ExplorerPatcher:** Supports both Windows 11 modern context menus and Windows 10 classic context menus.
 - **Language Independent:** Replaces the shell's shortcut name template directly, so it works regardless of Windows display language and never truncates filenames that contain ` - ` (like `Artist - Song.mp3`).
+- **Extension-Safe:** Strips an extension only when the display name actually ends with the target file's real extension, so folders with dots (`node.js`, `v1.2.3`) and files with hidden extensions (`arke-0.11.0.exe` when extensions are hidden) are never truncated.
 - **Collision Safe:** If a shortcut with the clean name already exists (including from a different file extension, e.g. `report.pdf` and `report.docx`), Windows automatically numbers it (`report (2)`).
 - **Supports File Explorer Shortcut Creation Methods:**
   - Right-click ➔ "Create shortcut" ("Utwórz skrót")
@@ -57,6 +58,7 @@ This Windhawk mod intercepts Windows Shell shortcut naming in memory inside `exp
 */
 // ==/WindhawkModSettings==
 
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <windhawk_utils.h>
 #include <atomic>
@@ -69,8 +71,47 @@ static void LoadSettings() {
     g_stripSuffix.store(Wh_GetIntSetting(L"stripSuffix") != 0, std::memory_order_relaxed);
 }
 
-// In x64 windows.storage.dll _BuildLinkName signature:
-//   rcx: pszOut, edx: cchOut, r8: pszBase, r9: pszDir, [rsp+20h]: iIndex
+// Tracks the target file's real extension (e.g. ".exe") on the current thread
+// during _GetNewLinkInfo -> _BuildLinkName, so dotted folder names or hidden
+// extensions are never mistakenly stripped.
+static thread_local WCHAR g_targetExtension[MAX_PATH] = L"";
+
+struct ScopedTargetExtension {
+    WCHAR prev[MAX_PATH];
+    explicit ScopedTargetExtension(PCWSTR pszLinkTo, UINT uFlags) {
+        wcsncpy_s(prev, g_targetExtension, _TRUNCATE);
+        g_targetExtension[0] = L'\0';
+
+        if (!pszLinkTo) {
+            return;
+        }
+
+        WCHAR szPath[MAX_PATH] = L"";
+        if (uFlags & SHGNLI_PIDL) {
+            if (!SHGetPathFromIDListW(reinterpret_cast<PCIDLIST_ABSOLUTE>(pszLinkTo), szPath)) {
+                return;
+            }
+        } else {
+            wcsncpy_s(szPath, pszLinkTo, _TRUNCATE);
+        }
+
+        if (!szPath[0] || PathIsDirectoryW(szPath)) {
+            return;
+        }
+
+        PCWSTR ext = PathFindExtensionW(szPath);
+        if (ext && *ext) {
+            wcsncpy_s(g_targetExtension, ext, _TRUNCATE);
+        }
+    }
+
+    ~ScopedTargetExtension() {
+        wcsncpy_s(g_targetExtension, prev, _TRUNCATE);
+    }
+};
+
+// In x64/ARM64 windows.storage.dll _BuildLinkName signature:
+//   pszOut, cchOut, pszBase, pszDir, iIndex
 using BuildLinkName_t = void(__cdecl*)(
     PWSTR pszOut,
     UINT cchOut,
@@ -87,6 +128,31 @@ using LoadNameTemplate_t = void(__cdecl*)(
 );
 static LoadNameTemplate_t g_pOriginalLoadNameTemplate = nullptr;
 
+using GetNewLinkInfo_t = int(__cdecl*)(
+    PCWSTR pszLinkTo,
+    PCWSTR pszDir,
+    PCWSTR pszTitle,
+    PWSTR pszName,
+    UINT cchName,
+    BOOL* pfMustCopy,
+    UINT uFlags
+);
+static GetNewLinkInfo_t g_pOriginalGetNewLinkInfo = nullptr;
+
+static int __cdecl GetNewLinkInfo_Hook(
+    PCWSTR pszLinkTo,
+    PCWSTR pszDir,
+    PCWSTR pszTitle,
+    PWSTR pszName,
+    UINT cchName,
+    BOOL* pfMustCopy,
+    UINT uFlags
+) {
+    ScopedTargetExtension scopedExt(pszLinkTo, uFlags);
+    return g_pOriginalGetNewLinkInfo(
+        pszLinkTo, pszDir, pszTitle, pszName, cchName, pfMustCopy, uFlags);
+}
+
 static void __cdecl BuildLinkName_Hook(
     PWSTR pszOut,
     UINT cchOut,
@@ -95,10 +161,18 @@ static void __cdecl BuildLinkName_Hook(
     int iIndex
 ) {
     WCHAR szCleanBase[MAX_PATH];
-    if (g_stripExtension.load(std::memory_order_relaxed) && pszBase && *pszBase) {
-        wcsncpy_s(szCleanBase, pszBase, _TRUNCATE);
-        PathRemoveExtensionW(szCleanBase);
-        pszBase = szCleanBase;
+    if (g_stripExtension.load(std::memory_order_relaxed) &&
+        g_targetExtension[0] &&
+        pszBase && *pszBase) {
+        size_t baseLen = wcslen(pszBase);
+        size_t extLen = wcslen(g_targetExtension);
+        if (baseLen > extLen &&
+            baseLen < ARRAYSIZE(szCleanBase) &&
+            _wcsicmp(pszBase + baseLen - extLen, g_targetExtension) == 0) {
+            wcsncpy_s(szCleanBase, pszBase, _TRUNCATE);
+            szCleanBase[baseLen - extLen] = L'\0';
+            pszBase = szCleanBase;
+        }
     }
 
     g_pOriginalBuildLinkName(pszOut, cchOut, pszBase, pszDir, iIndex);
@@ -149,6 +223,14 @@ BOOL Wh_ModInit() {
             },
             &g_pOriginalLoadNameTemplate,
             LoadNameTemplate_Hook,
+        },
+        {
+            {
+                L"?_GetNewLinkInfo@@YAHPEBG00PEAGIPEAHI@Z",
+                L"_GetNewLinkInfo",
+            },
+            &g_pOriginalGetNewLinkInfo,
+            GetNewLinkInfo_Hook,
         },
     };
 
