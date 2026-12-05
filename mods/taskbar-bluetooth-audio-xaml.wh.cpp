@@ -88,7 +88,6 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-#define BT_AUDIO_FORCE_LEGACY_TOOL_MOD_ADAPTER
 #include <windows.h>
 #undef GetCurrentTime
 #include <unknwn.h>
@@ -96,18 +95,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <process.h>
 #include <windhawk_utils.h>
 
-#if !defined(BT_AUDIO_FORCE_LEGACY_TOOL_MOD_ADAPTER) && \
-    __has_include(<windhawk_tool_mod.h>)
-#include <windhawk_tool_mod.h>
-#define BT_AUDIO_NATIVE_TOOL_MOD_HEADER 1
-#else
-// Windhawk 1.7.3 has no windhawk_tool_mod.h. The documented legacy adapter
-// below provides the dedicated host role for that release.
 #define BT_AUDIO_LEGACY_TOOL_MOD_ADAPTER 1
 #include <shellapi.h>
 BOOL WhTool_ModInit();
 void WhTool_ModUninit();
-#endif
 
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
