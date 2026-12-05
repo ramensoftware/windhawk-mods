@@ -4,12 +4,13 @@
 // @name:ru         Перемотка видео в миниатюре Проводника
 // @description     Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.
 // @description:ru  Перемотка видео движением мыши внутри родной миниатюры. Без всплывающих окон.
-// @version         0.2.8
+// @version         0.2.9
 // @author          HeyOkay
 // @github          https://github.com/HeyOkay
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
 // @license         MIT
 // @include         explorer.exe
+// @include         windhawk-ui.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lcomctl32 -lgdi32 -lshlwapi -lshell32 -lpsapi -lruntimeobject -lwindowscodecs
 // ==/WindhawkMod==
@@ -31,13 +32,27 @@ The ordinary thumbnail returns when the pointer leaves the item.
 1. Install FFmpeg, with `ffmpeg.exe` and `ffprobe.exe` in the same folder.
 2. Set **FFmpeg executable** to the full path to `ffmpeg.exe`. Leave it empty
    to search PATH and WinGet Links automatically.
-3. Open an ordinary filesystem folder in Explorer and use Medium, Large or
-   Extra large icons. Details and List views are excluded.
-4. To save frames, explicitly enable **Middle button > Save frame as Windows
+3. Open an ordinary filesystem folder in Explorer or a standard Windows
+   Open/Save file dialog and use Medium, Large or Extra large icons.
+   Details and List views are excluded.
+4. On Windhawk 2.0 beta 1 or newer, enable the mod and open its **Settings**.
+   Use **Additional target applications** to choose an application and apply
+   the list. Fully exit and reopen that application, including background
+   processes, before testing its file dialog.
+5. To save frames, explicitly enable **Middle button > Save frame as Windows
    thumbnail**. A fresh installation keeps the ordinary middle-button action.
 
 Network videos and cloud placeholder files are excluded by default. Virtual
 folders and views such as search results are not supported.
+The application picker edits Windhawk's **Custom process inclusion list**;
+existing entries are retained. The Advanced tab remains available for manual
+configuration and older Windhawk versions. Explorer is the default preview
+target. A separate branch runs in Windhawk's settings window to show the picker;
+it does not initialize video preview there. The picker is available while the
+mod is enabled and included in the Windhawk UI process.
+Application-specific file pickers and 32-bit applications are not supported.
+In selected applications, preview workers start only after a native file view
+appears. The RAM cache is separate per process.
 
 ## Controls
 
@@ -148,6 +163,7 @@ AleksaB98. This mod is an independent implementation.
 #include <commctrl.h>
 #include <commoncontrols.h>
 #include <exdisp.h>
+#include <oleacc.h>
 #include <psapi.h>
 #include <roapi.h>
 #include <shlobj.h>
@@ -161,6 +177,7 @@ AleksaB98. This mod is an independent implementation.
 #include <algorithm>
 #include <atomic>
 #include <charconv>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
@@ -172,6 +189,7 @@ AleksaB98. This mod is an independent implementation.
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 // Native Windows cache writer (embedded for single-file Windhawk installation).
 // SDK interface/GUID source:
@@ -540,8 +558,22 @@ struct BindRetry {
         scheduled = true;      // Later retries require another native event.
     }
 };
+struct TrackedView {
+    IShellView* view = nullptr;  // Borrowed; used only on the owning UI thread.
+    DWORD thread = 0;
+};
 struct App {
     Settings cfg;
+    bool explorerProcess = false;
+    std::mutex startMutex;
+    std::atomic<bool> afterInit{false};
+    std::mutex hookMutex;
+    std::set<HMODULE> pinnedHookModules;
+    std::mutex viewMutex;
+    std::map<HWND, TrackedView> shellViews;
+    std::atomic<bool> viewTrackingDisabled{false};
+    std::atomic<bool> drawRefresh{false};
+    std::set<HMODULE> drawModules;
     std::atomic<bool> stopping{false};
     std::atomic<uint64_t> epoch{0};
     std::atomic<uint64_t> seekRevision{1};
@@ -556,7 +588,9 @@ struct App {
     Handle sensorWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     std::atomic<bool> colorDirty{true};
     std::atomic<LONG> lastBindResult{E_PENDING};
-    Handle sensor, decoder;
+    std::atomic<LONG> sensorInitResult{E_PENDING};
+    std::atomic<unsigned> sensorBackend{0};  // 1: UIA, 2: MSAA fallback.
+    Handle bootstrap, sensor, decoder;
     Handle pinWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)}, saver;
     std::mutex pinMutex;
     std::deque<PinRequest> pinRequests;
@@ -575,8 +609,107 @@ struct App {
     std::map<uint64_t, std::shared_ptr<BindRequest>> bindings;
 };
 
+// UIA rectangles and sensor cursor points stay in physical screen pixels.
+// Only copies crossing into native HWND client geometry are converted.
+class DpiContextScope {
+    DPI_AWARENESS_CONTEXT previous_ = nullptr;
+
+   public:
+    explicit DpiContextScope(HWND window) {
+        if (window && IsWindow(window)) {
+            auto context = GetWindowDpiAwarenessContext(window);
+            if (context)
+                previous_ = SetThreadDpiAwarenessContext(context);
+        }
+    }
+    ~DpiContextScope() {
+        if (previous_)
+            SetThreadDpiAwarenessContext(previous_);
+    }
+    DpiContextScope(const DpiContextScope&) = delete;
+    DpiContextScope& operator=(const DpiContextScope&) = delete;
+    explicit operator bool() const { return previous_ != nullptr; }
+};
+
+bool PhysicalPointToClient(HWND window, POINT& point) {
+    POINT converted = point;
+    {
+        DpiContextScope context(window);
+        if (!context ||
+            !PhysicalToLogicalPointForPerMonitorDPI(window, &converted))
+            return false;
+        SetLastError(ERROR_SUCCESS);
+        if (!MapWindowPoints(HWND_DESKTOP, window, &converted, 1) &&
+            GetLastError() != ERROR_SUCCESS)
+            return false;
+    }
+    point = converted;
+    return true;
+}
+
+bool PhysicalRectToClient(HWND window, RECT& rectangle) {
+    RECT converted = rectangle;
+    {
+        DpiContextScope context(window);
+        if (!context ||
+            !PhysicalToLogicalPointForPerMonitorDPI(
+                window, reinterpret_cast<POINT*>(&converted)) ||
+            !PhysicalToLogicalPointForPerMonitorDPI(
+                window, reinterpret_cast<POINT*>(&converted) + 1))
+            return false;
+        // A two-point RECT also preserves MapWindowPoints' RTL handling.
+        SetLastError(ERROR_SUCCESS);
+        if (!MapWindowPoints(HWND_DESKTOP, window,
+                             reinterpret_cast<POINT*>(&converted), 2) &&
+            GetLastError() != ERROR_SUCCESS)
+            return false;
+    }
+    rectangle = converted;
+    return true;
+}
+
+bool ClientPointToClient(HWND source, HWND render, POINT& point) {
+    POINT converted = point;
+    {
+        DpiContextScope context(source);
+        if (!context || !ClientToScreen(source, &converted) ||
+            !LogicalToPhysicalPointForPerMonitorDPI(source, &converted))
+            return false;
+    }
+    if (!PhysicalPointToClient(render, converted))
+        return false;
+    point = converted;
+    return true;
+}
+
 // Explicit lifetime: no COM/thread/static STL destructors during process exit.
 App* g = nullptr;
+thread_local unsigned hookInstallDepth = 0;
+struct HookInstallScope {
+    HookInstallScope() { ++hookInstallDepth; }
+    ~HookInstallScope() { --hookInstallDepth; }
+};
+bool RetainHookModule(void* address) {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<PCWSTR>(address), &module))
+        return false;
+    try {
+        if (!g->pinnedHookModules.insert(module).second)
+            FreeLibrary(module);
+    } catch (...) {
+        FreeLibrary(module);
+        return false;
+    }
+    return true;
+}
+void ReleaseHookModules() {
+    if (!g)
+        return;
+    for (HMODULE module : g->pinnedHookModules)
+        FreeLibrary(module);
+    g->pinnedHookModules.clear();
+}
 thread_local HWND paintWindow = nullptr;
 thread_local RECT paintUpdate{};
 thread_local unsigned drawDepth = 0;
@@ -1494,14 +1627,141 @@ struct Candidate {
     std::wstring name;
     std::vector<int> runtimeId;
 };
+bool SupportedRoot(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    return pid == GetCurrentProcessId() &&
+           (ClassIs(w, L"CabinetWClass") || ClassIs(w, L"ExploreWClass") ||
+            ClassIs(w, L"#32770"));
+}
 bool Same(const Candidate& a, const Candidate& b) {
     return a.window == b.window && a.shellView == b.shellView &&
            a.name == b.name && a.runtimeId == b.runtimeId &&
            EqualRect(&a.screen, &b.screen);
 }
+using AccessiblePointFn = HRESULT(WINAPI*)(POINT, IAccessible**, VARIANT*);
+
+struct AccessiblePointBackend {
+    HMODULE module = nullptr;
+    AccessiblePointFn fromPoint = nullptr;
+
+    AccessiblePointBackend() = default;
+    AccessiblePointBackend(const AccessiblePointBackend&) = delete;
+    AccessiblePointBackend& operator=(const AccessiblePointBackend&) = delete;
+    ~AccessiblePointBackend() {
+        // Sensor-thread local. No IAccessible survives an individual hit.
+        if (module)
+            FreeLibrary(module);
+    }
+    HRESULT Initialize() {
+        if (fromPoint)
+            return S_OK;
+        HMODULE loaded = LoadLibraryExW(L"oleacc.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!loaded)
+            return HRESULT_FROM_WIN32(GetLastError());
+        auto entry = reinterpret_cast<AccessiblePointFn>(
+            GetProcAddress(loaded, "AccessibleObjectFromPoint"));
+        if (!entry) {
+            DWORD error = GetLastError();
+            FreeLibrary(loaded);
+            return HRESULT_FROM_WIN32(error ? error : ERROR_PROC_NOT_FOUND);
+        }
+        module = loaded;
+        fromPoint = entry;
+        return S_OK;
+    }
+};
+
+struct AccessibleVariant {
+    VARIANT value{};
+    AccessibleVariant() = default;
+    AccessibleVariant(const AccessibleVariant&) = delete;
+    AccessibleVariant& operator=(const AccessibleVariant&) = delete;
+    ~AccessibleVariant() { VariantClear(&value); }
+};
+
+struct AccessibleName {
+    BSTR value = nullptr;
+    AccessibleName() = default;
+    AccessibleName(const AccessibleName&) = delete;
+    AccessibleName& operator=(const AccessibleName&) = delete;
+    ~AccessibleName() { SysFreeString(value); }
+};
+
+Candidate HitAccessible(HWND render,
+                        HWND shellView,
+                        POINT physical,
+                        AccessiblePointFn fromPoint) {
+    Candidate result;
+    if (!render || !shellView || !fromPoint)
+        return result;
+    ComPtr<IAccessible> accessible;
+    AccessibleVariant child;
+    if (FAILED(fromPoint(physical, &accessible, &child.value)) || !accessible ||
+        child.value.vt != VT_I4)
+        return result;
+    for (int depth = 0; accessible && depth < 12; ++depth) {
+        AccessibleVariant role;
+        HRESULT roleHr = accessible->get_accRole(child.value, &role.value);
+        if (SUCCEEDED(roleHr) && role.value.vt == VT_I4 &&
+            (role.value.lVal == ROLE_SYSTEM_LISTITEM ||
+             role.value.lVal == ROLE_SYSTEM_ROW)) {
+            AccessibleVariant state;
+            AccessibleName name;
+            LONG left = 0, top = 0, width = 0, height = 0;
+            if (FAILED(accessible->get_accState(child.value, &state.value)) ||
+                state.value.vt != VT_I4 ||
+                (state.value.lVal &
+                 (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) ||
+                FAILED(accessible->get_accName(child.value, &name.value)) ||
+                !name.value || !SysStringLen(name.value) ||
+                SysStringLen(name.value) > 32768 ||
+                FAILED(accessible->accLocation(&left, &top, &width, &height,
+                                               child.value)) ||
+                width <= 0 || height <= 0)
+                return result;
+            // MSAA supplies origin + size. Check addition before narrowing so
+            // malformed provider geometry cannot wrap into a valid hit box.
+            LONGLONG right = LONGLONG(left) + width;
+            LONGLONG bottom = LONGLONG(top) + height;
+            if (right > LONG_MAX || right < LONG_MIN || bottom > LONG_MAX ||
+                bottom < LONG_MIN)
+                return result;
+            RECT bounds{left, top, LONG(right), LONG(bottom)};
+            if (!PtInRect(&bounds, physical))
+                return result;
+            result.window = render;
+            result.shellView = shellView;
+            result.screen = bounds;
+            result.name.assign(name.value, SysStringLen(name.value));
+            // Distinguish this backend from UIA IDs without retaining COM
+            // identities. Same() also compares window, view, name, and bounds.
+            result.runtimeId = {0x4d534141, int(role.value.lVal),
+                                int(child.value.lVal)};
+            return result;
+        }
+        if (child.value.lVal != CHILDID_SELF) {
+            // The point's simple child belongs to this IAccessible object.
+            // Ascend to that object's SELF before asking for its parent.
+            child.value.lVal = CHILDID_SELF;
+            continue;
+        }
+        ComPtr<IDispatch> dispatch;
+        if (FAILED(accessible->get_accParent(&dispatch)) || !dispatch)
+            break;
+        ComPtr<IAccessible> parent;
+        if (FAILED(dispatch.As(&parent)) || !parent)
+            break;
+        accessible = std::move(parent);
+    }
+    return result;
+}
+
 Candidate Hit(IUIAutomation* automation,
               IUIAutomationTreeWalker* walker,
-              POINT cursor) {
+              POINT cursor,
+              AccessiblePointFn fromPoint = nullptr) {
     Candidate result;
     HWND under = WindowFromPoint(cursor);
     DWORD pid = 0;
@@ -1509,7 +1769,7 @@ Candidate Hit(IUIAutomation* automation,
     if (pid != GetCurrentProcessId())
         return result;
     HWND root = GetAncestor(under, GA_ROOT);
-    if (!ClassIs(root, L"CabinetWClass") && !ClassIs(root, L"ExploreWClass"))
+    if (!SupportedRoot(root))
         return result;
     HWND view = nullptr, render = nullptr;
     for (HWND p = under; p && p != root; p = GetParent(p)) {
@@ -1523,6 +1783,8 @@ Candidate Hit(IUIAutomation* automation,
     }
     if (!view || !render)
         return result;
+    if (!automation || !walker)
+        return HitAccessible(render, view, cursor, fromPoint);
     ComPtr<IUIAutomationElement> element;
     if (FAILED(automation->ElementFromPoint(cursor, &element)))
         return result;
@@ -1597,6 +1859,36 @@ ComPtr<IFolderView2> ViewFolder(const Candidate& c, IShellWindows* windows) {
         return folder;
     }
     return {};
+}
+ComPtr<IFolderView2> TrackedFolder(const Candidate& c);
+void ForgetTrackedWindow(HWND w);
+void ClearTrackedViews();
+ComPtr<IFolderView2> DialogFolder(const Candidate& c) {
+    // The native Shell view exposes its owning IShellBrowser through the
+    // common-dialog compatibility message. Its return value is borrowed.
+    // Never probe arbitrary host controls or take ownership of that pointer.
+    if (!ClassIs(c.shellView, L"SHELLDLL_DefView") ||
+        !ClassIs(GetAncestor(c.shellView, GA_ROOT), L"#32770") ||
+        GetWindowThreadProcessId(c.shellView, nullptr) != GetCurrentThreadId())
+        return {};
+    auto browser = reinterpret_cast<IShellBrowser*>(
+        SendMessageW(c.shellView, WM_USER + 7, 0, 0));
+    // Modern Windows dialogs answer on the dialog root; some Shell versions
+    // answer on the view itself. Both are queried only on their owning thread.
+    if (!browser)
+        browser = reinterpret_cast<IShellBrowser*>(
+            SendMessageW(GetAncestor(c.shellView, GA_ROOT), WM_USER + 7, 0, 0));
+    if (!browser)
+        return {};
+    ComPtr<IShellView> view;
+    if (FAILED(browser->QueryActiveShellView(&view)) || !view)
+        return {};
+    HWND window = nullptr;
+    if (FAILED(view->GetWindow(&window)) || window != c.shellView)
+        return {};
+    ComPtr<IFolderView2> folder;
+    view.As(&folder);
+    return folder;
 }
 std::vector<BYTE> FolderIdentity(IFolderView2* folder) {
     ComPtr<IPersistFolder2> persist;
@@ -1738,16 +2030,25 @@ void BindOnUi(HWND window, uint64_t token) {
         Candidate c;
         c.window = window;
         c.shellView = request->shellView;
-        ComPtr<IShellWindows> windows;
-        request->result = CoCreateInstance(CLSID_ShellWindows, nullptr,
-                                           CLSCTX_ALL, IID_PPV_ARGS(&windows));
-        if (SUCCEEDED(request->result)) {
-            auto folder = ViewFolder(c, windows.Get());
+        ComPtr<IFolderView2> folder;
+        if (ClassIs(GetAncestor(window, GA_ROOT), L"#32770")) {
+            folder = DialogFolder(c);
+            request->result = folder ? S_OK : E_NOINTERFACE;
+        } else {
+            ComPtr<IShellWindows> windows;
             request->result =
-                folder ? CoMarshalInterThreadInterfaceInStream(
-                             IID_IFolderView2, folder.Get(), &request->stream)
-                       : E_NOINTERFACE;
+                CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+                                 IID_PPV_ARGS(&windows));
+            if (SUCCEEDED(request->result))
+                folder = ViewFolder(c, windows.Get());
         }
+        if (!folder)
+            folder = TrackedFolder(c);
+        if (folder)
+            request->result = CoMarshalInterThreadInterfaceInStream(
+                IID_IFolderView2, folder.Get(), &request->stream);
+        else if (SUCCEEDED(request->result))
+            request->result = E_NOINTERFACE;
     } catch (...) {
         request->result = E_FAIL;
     }
@@ -1894,11 +2195,13 @@ bool HandleInput(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
     if (render && render != w &&
         (msg == WM_MOUSEMOVE || msg == WM_MBUTTONDOWN ||
          msg == WM_MBUTTONDBLCLK))
-        MapWindowPoints(w, render, &mouse, 1);
+        if (!ClientPointToClient(w, render, mouse))
+            return false;
     if (msg == WM_POINTERUPDATE && render) {
         wp = 0;  // Pointer wParam is a pointer ID, not mouse MK_* flags.
         mouse = {(short)LOWORD(lp), (short)HIWORD(lp)};
-        ScreenToClient(render, &mouse);
+        if (!PhysicalPointToClient(render, mouse))
+            return false;
         if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
              GetAsyncKeyState(VK_MBUTTON)) &
             0x8000)
@@ -1979,6 +2282,9 @@ bool HandleInput(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
 LRESULT CALLBACK
 ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
     SubclassLifetime lifetime;
+    // Lifetime records must disappear even during shutdown.
+    if (msg == WM_NCDESTROY)
+        ForgetTrackedWindow(w);
     if (msg == BindMessage()) {
         BindOnUi(w, uint64_t(wp));
         return 0;
@@ -2104,25 +2410,462 @@ bool Attach(HWND w) {
     return installed;
 }
 
-bool ExplorerRoot(HWND w) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
-    return pid == GetCurrentProcessId() &&
-           (ClassIs(w, L"CabinetWClass") || ClassIs(w, L"ExploreWClass"));
+// Native Shell-view lifetime tracking for hosts outside IShellWindows.
+using ShellCreate1 = HRESULT(STDMETHODCALLTYPE*)(IShellView*,
+                                                 IShellView*,
+                                                 LPCFOLDERSETTINGS,
+                                                 IShellBrowser*,
+                                                 RECT*,
+                                                 HWND*);
+using ShellCreate2 = HRESULT(STDMETHODCALLTYPE*)(IShellView2*,
+                                                 LPSV2CVW2_PARAMS);
+using ShellCreate3 = HRESULT(STDMETHODCALLTYPE*)(IShellView3*,
+                                                 IShellBrowser*,
+                                                 IShellView*,
+                                                 SV3CVW3_FLAGS,
+                                                 FOLDERFLAGS,
+                                                 FOLDERFLAGS,
+                                                 FOLDERVIEWMODE,
+                                                 const SHELLVIEWID*,
+                                                 const RECT*,
+                                                 HWND*);
+using ShellDestroy = HRESULT(STDMETHODCALLTYPE*)(IShellView*);
+using ShellFactory = HRESULT(WINAPI*)(const SFV_CREATE*, IShellView**);
+using WithinLoaderCallout = BOOLEAN(NTAPI*)();
+
+enum class ShellViewHookKind : unsigned { Create1, Create2, Create3, Destroy };
+constexpr size_t kShellViewHookSlots = 8;
+struct ShellViewHookSlot {
+    void* target = nullptr;
+    void* original = nullptr;
+    bool retired = false;
+};
+// POD tables survive Stop until Windhawk has removed every function hook.
+ShellViewHookSlot shellViewHooks[4][kShellViewHookSlots]{};
+ShellFactory shellFactoryOriginal = nullptr;
+WithinLoaderCallout withinLoaderCallout = nullptr;
+bool shellViewHookOperationsPending = false;  // protected by hookMutex
+thread_local unsigned shellViewCreationDepth = 0;
+constexpr PCWSTR kTrackedShellViewProperty =
+    L"Windhawk_EVS_TrackedBorrowedShellView_v1";
+
+bool ShellViewLoaderContextSafe() {
+    return withinLoaderCallout && !withinLoaderCallout();
 }
+void ClearTrackedViews() {
+    std::lock_guard lock(g->viewMutex);
+    for (const auto& entry : g->shellViews)
+        if (GetPropW(entry.first, kTrackedShellViewProperty) ==
+            reinterpret_cast<HANDLE>(entry.second.view))
+            RemovePropW(entry.first, kTrackedShellViewProperty);
+    g->shellViews
+        .clear();  // All pointers are borrowed: deliberately no Release.
+}
+void DisableTrackedViews() {
+    g->viewTrackingDisabled.store(true);
+    ClearTrackedViews();
+}
+void ForgetTrackedWindow(HWND window) {
+    std::lock_guard lock(g->viewMutex);
+    auto it = g->shellViews.find(window);
+    if (it == g->shellViews.end())
+        return;
+    if (GetPropW(window, kTrackedShellViewProperty) ==
+        reinterpret_cast<HANDLE>(it->second.view))
+        RemovePropW(window, kTrackedShellViewProperty);
+    g->shellViews.erase(it);
+}
+void ForgetTrackedView(IShellView* view) {
+    // Called on the interface's UI thread, before DestroyViewWindow can destroy
+    // the HWND or release the host's ownership of the view.
+    // Canonicalize while the caller still owns the object. Pointer+thread
+    // matching also avoids erasing an HWND subsequently reused by another view.
+    ComPtr<IShellView> canonical;
+    if (SUCCEEDED(view->QueryInterface(IID_PPV_ARGS(&canonical)))) {
+        std::lock_guard lock(g->viewMutex);
+        for (auto it = g->shellViews.begin(); it != g->shellViews.end();) {
+            if (it->second.thread == GetCurrentThreadId() &&
+                it->second.view == canonical.Get()) {
+                if (GetPropW(it->first, kTrackedShellViewProperty) ==
+                    reinterpret_cast<HANDLE>(it->second.view))
+                    RemovePropW(it->first, kTrackedShellViewProperty);
+                it = g->shellViews.erase(it);
+            } else
+                ++it;
+        }
+    }
+}
+void TrackCreatedShellView(IUnknown* source, HWND expectedWindow) {
+    if (!expectedWindow || g->stopping.load() || g->viewTrackingDisabled.load())
+        return;
+    if (!ShellViewLoaderContextSafe()) {
+        DisableTrackedViews();
+        return;
+    }
+    ComPtr<IShellView> view;
+    HWND window = nullptr;
+    DWORD pid = 0;
+    if (FAILED(source->QueryInterface(IID_PPV_ARGS(&view))) ||
+        FAILED(view->GetWindow(&window)) || window != expectedWindow ||
+        GetWindowThreadProcessId(window, &pid) != GetCurrentThreadId() ||
+        pid != GetCurrentProcessId() || !ClassIs(window, L"SHELLDLL_DefView") ||
+        !SupportedRoot(GetAncestor(window, GA_ROOT)))
+        return;
+    // The creation method has returned, so native view initialization has
+    // finished before we attach the lifetime subclass. NCDESTROY now retires
+    // this entry even if the host destroys the HWND directly.
+    if (!Attach(window))
+        return;
+    try {
+        std::lock_guard lock(g->viewMutex);
+        if (!g->stopping.load() && !g->viewTrackingDisabled.load() &&
+            IsWindow(window) &&
+            GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId() &&
+            SetPropW(window, kTrackedShellViewProperty,
+                     reinterpret_cast<HANDLE>(view.Get())))
+            g->shellViews.insert_or_assign(
+                window, TrackedView{view.Get(), GetCurrentThreadId()});
+    } catch (...) {
+        if (GetPropW(window, kTrackedShellViewProperty) ==
+            reinterpret_cast<HANDLE>(view.Get()))
+            RemovePropW(window, kTrackedShellViewProperty);
+        DisableTrackedViews();
+    }
+    // The local QI reference is released here. The map never extends the host's
+    // ownership; only the host's still-live view window makes the entry usable.
+}
+ComPtr<IFolderView2> TrackedFolder(const Candidate& candidate) {
+    if (g->stopping.load() || g->viewTrackingDisabled.load() ||
+        !ShellViewLoaderContextSafe())
+        return {};
+    DWORD pid = 0;
+    if (GetWindowThreadProcessId(candidate.shellView, &pid) !=
+            GetCurrentThreadId() ||
+        pid != GetCurrentProcessId() ||
+        !ClassIs(candidate.shellView, L"SHELLDLL_DefView") ||
+        !SupportedRoot(GetAncestor(candidate.shellView, GA_ROOT)) ||
+        !(candidate.window == candidate.shellView ||
+          IsChild(candidate.shellView, candidate.window)))
+        return {};
+    IShellView* borrowed = nullptr;
+    {
+        std::lock_guard lock(g->viewMutex);
+        auto it = g->shellViews.find(candidate.shellView);
+        if (it == g->shellViews.end() ||
+            it->second.thread != GetCurrentThreadId() ||
+            GetPropW(candidate.shellView, kTrackedShellViewProperty) !=
+                reinterpret_cast<HANDLE>(it->second.view))
+            return {};
+        borrowed = it->second.view;
+    }
+    // A window's destruction and this QI execute on the same UI thread. Never
+    // copy this borrowed pointer to the sensor thread or make COM calls while
+    // holding viewMutex. BindOnUi marshals the returned owning IFolderView2.
+    HWND actualWindow = nullptr;
+    if (FAILED(borrowed->GetWindow(&actualWindow)) ||
+        actualWindow != candidate.shellView)
+        return {};
+    ComPtr<IFolderView2> folder;
+    borrowed->QueryInterface(IID_PPV_ARGS(&folder));
+    return folder;
+}
+
+template <size_t I>
+HRESULT STDMETHODCALLTYPE ShellCreate1Hook(IShellView* view,
+                                           IShellView* previous,
+                                           LPCFOLDERSETTINGS settings,
+                                           IShellBrowser* browser,
+                                           RECT* bounds,
+                                           HWND* window) {
+    SubclassLifetime lifetime;
+    ++shellViewCreationDepth;
+    auto original =
+        reinterpret_cast<ShellCreate1>(shellViewHooks[0][I].original);
+    HRESULT result =
+        original(view, previous, settings, browser, bounds, window);
+    if (!--shellViewCreationDepth && SUCCEEDED(result) && !g->stopping.load() &&
+        !g->viewTrackingDisabled.load() && window)
+        TrackCreatedShellView(view, *window);
+    return result;
+}
+template <size_t I>
+HRESULT STDMETHODCALLTYPE ShellCreate2Hook(IShellView2* view,
+                                           LPSV2CVW2_PARAMS parameters) {
+    SubclassLifetime lifetime;
+    ++shellViewCreationDepth;
+    auto original =
+        reinterpret_cast<ShellCreate2>(shellViewHooks[1][I].original);
+    HRESULT result = original(view, parameters);
+    if (!--shellViewCreationDepth && SUCCEEDED(result) && !g->stopping.load() &&
+        !g->viewTrackingDisabled.load() && parameters)
+        TrackCreatedShellView(view, parameters->hwndView);
+    return result;
+}
+template <size_t I>
+HRESULT STDMETHODCALLTYPE ShellCreate3Hook(IShellView3* view,
+                                           IShellBrowser* browser,
+                                           IShellView* previous,
+                                           SV3CVW3_FLAGS viewFlags,
+                                           FOLDERFLAGS mask,
+                                           FOLDERFLAGS flags,
+                                           FOLDERVIEWMODE mode,
+                                           const SHELLVIEWID* id,
+                                           const RECT* bounds,
+                                           HWND* window) {
+    SubclassLifetime lifetime;
+    ++shellViewCreationDepth;
+    auto original =
+        reinterpret_cast<ShellCreate3>(shellViewHooks[2][I].original);
+    HRESULT result = original(view, browser, previous, viewFlags, mask, flags,
+                              mode, id, bounds, window);
+    if (!--shellViewCreationDepth && SUCCEEDED(result) && !g->stopping.load() &&
+        !g->viewTrackingDisabled.load() && window)
+        TrackCreatedShellView(view, *window);
+    return result;
+}
+template <size_t I>
+HRESULT STDMETHODCALLTYPE ShellDestroyHook(IShellView* view) {
+    SubclassLifetime lifetime;
+    if (!g->stopping.load() && !g->viewTrackingDisabled.load()) {
+        if (ShellViewLoaderContextSafe())
+            ForgetTrackedView(view);
+        else
+            DisableTrackedViews();
+    }
+    auto original =
+        reinterpret_cast<ShellDestroy>(shellViewHooks[3][I].original);
+    return original(view);
+}
+#define EVS_VIEW_HOOKS(method)                                              \
+    reinterpret_cast<void*>(method<0>), reinterpret_cast<void*>(method<1>), \
+        reinterpret_cast<void*>(method<2>),                                 \
+        reinterpret_cast<void*>(method<3>),                                 \
+        reinterpret_cast<void*>(method<4>),                                 \
+        reinterpret_cast<void*>(method<5>),                                 \
+        reinterpret_cast<void*>(method<6>), reinterpret_cast<void*>(method<7>)
+void* const shellViewDetours[4][kShellViewHookSlots]{
+    {EVS_VIEW_HOOKS(ShellCreate1Hook)},
+    {EVS_VIEW_HOOKS(ShellCreate2Hook)},
+    {EVS_VIEW_HOOKS(ShellCreate3Hook)},
+    {EVS_VIEW_HOOKS(ShellDestroyHook)}};
+#undef EVS_VIEW_HOOKS
+
+// Called only with hookMutex held. A different-signature collision can occur
+// with generic COM stubs; never install two incompatible detours on one target.
+bool RegisterShellViewTarget(void* target, ShellViewHookKind kind) {
+    if (!target)
+        return false;
+    size_t requested = static_cast<size_t>(kind);
+    for (size_t type = 0; type < 4; ++type) {
+        for (auto& slot : shellViewHooks[type]) {
+            if (slot.target != target)
+                continue;
+            if (type == requested)
+                return !slot.retired;
+            DisableTrackedViews();
+            // Removal is legal only after ModInit. A pre-init conflict aborts
+            // initialization (PrepareShellViewHooks returns false), so Windhawk
+            // never activates that pending candidate's hooks.
+            if (g->afterInit.load() && !slot.retired &&
+                Wh_RemoveFunctionHook(target)) {
+                slot.retired = true;
+                shellViewHookOperationsPending = true;
+            }
+            return false;
+        }
+    }
+    for (size_t i = 0; i < kShellViewHookSlots; ++i) {
+        auto& slot = shellViewHooks[requested][i];
+        if (slot.target)
+            continue;
+        if (!RetainHookModule(target) ||
+            !Wh_SetFunctionHook(target, shellViewDetours[requested][i],
+                                &slot.original))
+            return false;
+        slot.target = target;
+        shellViewHookOperationsPending = true;
+        return true;
+    }
+    return false;
+}
+bool RegisterShellViewMethods(IShellView* view) {
+    // Discover the full target set before registering anything. In particular,
+    // reject a same-address/different-signature stub in the initial candidate
+    // without leaving an unsafe pending hook behind.
+    struct Target {
+        void* address;
+        ShellViewHookKind kind;
+    } targets[9]{};
+    size_t count = 0;
+    auto add = [&](IUnknown* object, size_t index, ShellViewHookKind kind) {
+        auto table = *reinterpret_cast<void***>(object);
+        targets[count++] = {table[index], kind};
+    };
+    add(view, 9, ShellViewHookKind::Create1);
+    add(view, 10, ShellViewHookKind::Destroy);
+    ComPtr<IShellView2> view2;
+    ComPtr<IShellView3> view3;
+    if (SUCCEEDED(view->QueryInterface(IID_PPV_ARGS(&view2)))) {
+        add(view2.Get(), 9, ShellViewHookKind::Create1);
+        add(view2.Get(), 10, ShellViewHookKind::Destroy);
+        add(view2.Get(), 17, ShellViewHookKind::Create2);
+    }
+    if (SUCCEEDED(view->QueryInterface(IID_PPV_ARGS(&view3)))) {
+        add(view3.Get(), 9, ShellViewHookKind::Create1);
+        add(view3.Get(), 10, ShellViewHookKind::Destroy);
+        add(view3.Get(), 17, ShellViewHookKind::Create2);
+        add(view3.Get(), 20, ShellViewHookKind::Create3);
+    }
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t j = 0; j < i; ++j) {
+            if (targets[i].address == targets[j].address &&
+                targets[i].kind != targets[j].kind) {
+                // Retire an already hooked version of this address. Do not
+                // register either conflicting target from this candidate.
+                for (auto& table : shellViewHooks) {
+                    for (auto& slot : table) {
+                        if (slot.target == targets[i].address &&
+                            !slot.retired && g->afterInit.load() &&
+                            Wh_RemoveFunctionHook(slot.target)) {
+                            slot.retired = true;
+                            shellViewHookOperationsPending = true;
+                        }
+                    }
+                }
+                DisableTrackedViews();
+                return false;
+            }
+        }
+    }
+    bool complete = true;
+    for (size_t i = 0; i < count; ++i)
+        if (!RegisterShellViewTarget(targets[i].address, targets[i].kind))
+            complete = false;
+    return complete;
+}
+bool ApplyShellViewHooksLocked() {
+    if (!shellViewHookOperationsPending)
+        return true;
+    if (!g->afterInit.load() || g->stopping.load() ||
+        !ShellViewLoaderContextSafe())
+        return false;
+    // hookMutex also serializes the integration's late draw-hook installer.
+    // No view/subclass/bind mutex is held across this expensive operation.
+    if (!Wh_ApplyHookOperations()) {
+        DisableTrackedViews();
+        return false;
+    }
+    shellViewHookOperationsPending = false;
+    return true;
+}
+HRESULT WINAPI SHFactoryHook(const SFV_CREATE* parameters, IShellView** view) {
+    SubclassLifetime lifetime;
+    HRESULT result = shellFactoryOriginal(parameters, view);
+    if (FAILED(result) || !view || !*view || g->stopping.load() ||
+        g->viewTrackingDisabled.load() || hookInstallDepth)
+        return result;
+    // COM view construction from a loader callout is unsupported. In particular
+    // do not acquire the install mutex or call Apply while the loader owns us.
+    if (!ShellViewLoaderContextSafe()) {
+        DisableTrackedViews();
+        return result;
+    }
+    if (!g->afterInit.load())
+        return result;
+    std::lock_guard lock(g->hookMutex);
+    HookInstallScope installing;
+    if (g->stopping.load() || g->viewTrackingDisabled.load())
+        return result;
+    if (!RegisterShellViewMethods(*view))
+        DisableTrackedViews();
+    // Activate before returning the factory's IShellView to its caller. A
+    // worker-deferred Apply would miss its immediate CreateViewWindow3 call.
+    if (!ApplyShellViewHooksLocked())
+        DisableTrackedViews();
+    return result;
+}
+bool HookShellFolderFactory() {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    withinLoaderCallout =
+        ntdll ? reinterpret_cast<WithinLoaderCallout>(
+                    GetProcAddress(ntdll, "RtlIsThreadWithinLoaderCallout"))
+              : nullptr;
+    // Rtl is the actual export on this machine; retain the alternate name only
+    // for hosts which expose that spelling. Neither present means no tracking.
+    if (!withinLoaderCallout && ntdll)
+        withinLoaderCallout = reinterpret_cast<WithinLoaderCallout>(
+            GetProcAddress(ntdll, "LdrIsThreadWithinLoaderCallout"));
+    if (!withinLoaderCallout) {
+        DisableTrackedViews();
+        return false;
+    }
+    HMODULE shell = GetModuleHandleW(L"shell32.dll");
+    void* target = shell ? reinterpret_cast<void*>(
+                               GetProcAddress(shell, "SHCreateShellFolderView"))
+                         : nullptr;
+    return target && RetainHookModule(target) &&
+           Wh_SetFunctionHook(target, reinterpret_cast<void*>(SHFactoryHook),
+                              reinterpret_cast<void**>(&shellFactoryOriginal));
+}
+bool PrepareShellViewHooks() {
+    // Explorer-only ModInit prewarming: no HWND, item enumeration or dialog is
+    // created. Windhawk applies the registered methods automatically when
+    // ModInit returns, before the factory hook can expose the first view.
+    if (!ShellViewLoaderContextSafe()) {
+        DisableTrackedViews();
+        return false;
+    }
+    HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE)
+        return false;
+    bool complete = false;
+    {
+        ComPtr<IShellFolder> desktop;
+        ComPtr<IShellView> view;
+        SFV_CREATE parameters{};
+        parameters.cbSize = sizeof(parameters);
+        if (SUCCEEDED(SHGetDesktopFolder(&desktop))) {
+            parameters.pshf = desktop.Get();
+            if (SUCCEEDED(SHCreateShellFolderView(&parameters, &view)) &&
+                view) {
+                std::lock_guard lock(g->hookMutex);
+                complete = RegisterShellViewMethods(view.Get());
+            }
+        }
+    }
+    if (SUCCEEDED(initialized))
+        CoUninitialize();
+    if (!complete)
+        DisableTrackedViews();
+    return complete;
+}
+
+void StartRuntime();
+void RefreshDrawHooks();
 void ObserveWindow(HWND w) {
     HWND root = GetAncestor(w, GA_ROOT);
-    if (!ExplorerRoot(root))
+    if (!SupportedRoot(root))
+        return;
+    bool shell = ClassIs(w, L"SHELLDLL_DefView");
+    HWND render = RenderForWindow(w);
+    // Generic dialogs alone must not start workers or hook their queues.
+    if (ClassIs(root, L"#32770") && !shell && !render)
         return;
     // Native DirectUI initialization may replace its window procedure after
     // creation. Observe message queues now; install paint subclasses only once
     // an actual UIA candidate proves that the native view is ready.
-    if (w == root || ClassIs(w, L"SHELLDLL_DefView") || RenderForWindow(w))
+    if (w == root || shell || render)
         EnsureMessageHook(w);
+    if (shell || render == w) {
+        g->drawRefresh.store(true);
+        StartRuntime();
+        if (RelevantWindow(w))
+            SetEvent(g->sensorWake);
+    }
 }
 bool AttachCandidate(const Candidate& candidate) {
     HWND root = GetAncestor(candidate.window, GA_ROOT);
-    return ExplorerRoot(root) && Attach(root) && Attach(candidate.shellView) &&
+    return SupportedRoot(root) && Attach(root) && Attach(candidate.shellView) &&
            Attach(candidate.window);
 }
 BOOL CALLBACK ObserveChild(HWND w, LPARAM) {
@@ -2130,8 +2873,9 @@ BOOL CALLBACK ObserveChild(HWND w, LPARAM) {
     return TRUE;
 }
 BOOL CALLBACK ObserveRoot(HWND w, LPARAM) {
-    if (ExplorerRoot(w)) {
-        EnsureMessageHook(w);
+    if (SupportedRoot(w)) {
+        if (!ClassIs(w, L"#32770"))
+            EnsureMessageHook(w);
         EnumChildWindows(w, ObserveChild, 0);
     }
     return TRUE;
@@ -2200,7 +2944,7 @@ void ObserveRemovedMessage(MSG* message) {
         return;
     }
     if (!message->hwnd || !InputMessage(message->message) ||
-        !ExplorerRoot(GetAncestor(message->hwnd, GA_ROOT)))
+        !SupportedRoot(GetAncestor(message->hwnd, GA_ROOT)))
         return;
     DWORD_PTR flags =
         reinterpret_cast<DWORD_PTR>(RenderForWindow(message->hwnd));
@@ -2227,6 +2971,7 @@ DWORD WINAPI SensorThread(void*) {
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HRESULT com = RoInitialize(RO_INIT_MULTITHREADED);
     if (FAILED(com)) {
+        g->sensorInitResult.store(com);
         Wh_Log(L"Sensor COM initialization failed: HRESULT=0x%08X",
                unsigned(com));
         if (oldDpi)
@@ -2238,12 +2983,47 @@ DWORD WINAPI SensorThread(void*) {
         RefreshAccent(colors.Get());
         ComPtr<IUIAutomation> automation;
         ComPtr<IUIAutomationTreeWalker> walker;
-        if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr,
-                                       CLSCTX_INPROC_SERVER,
-                                       IID_PPV_ARGS(&automation))) &&
-            SUCCEEDED(automation->get_ControlViewWalker(&walker))) {
+        AccessiblePointBackend accessible;
+        HRESULT initialized =
+            CoCreateInstance(CLSID_CUIAutomation8, nullptr,
+                             CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
+        if (SUCCEEDED(initialized))
+            initialized = automation->get_ControlViewWalker(&walker);
+        if (FAILED(initialized)) {
+            // Some dialog hosts cannot initialize the Windows 8 UIA client.
+            // Use the documented compatible client, without bypassing COM or
+            // changing the application's COM security policy.
+            Wh_Log(
+                L"Sensor UI Automation initialization failed (modern): "
+                L"HRESULT=0x%08X; trying compatible client.",
+                unsigned(initialized));
+            walker.Reset();
+            automation.Reset();
+            initialized = CoCreateInstance(CLSID_CUIAutomation, nullptr,
+                                           CLSCTX_INPROC_SERVER,
+                                           IID_PPV_ARGS(&automation));
+            if (SUCCEEDED(initialized))
+                initialized = automation->get_ControlViewWalker(&walker);
+        }
+        if (FAILED(initialized)) {
+            Wh_Log(
+                L"Sensor UI Automation initialization failed: "
+                L"HRESULT=0x%08X; trying MSAA.",
+                unsigned(initialized));
+            walker.Reset();
+            automation.Reset();
+            initialized = accessible.Initialize();
+        }
+        g->sensorInitResult.store(initialized);
+        if (FAILED(initialized))
+            Wh_Log(
+                L"Sensor accessibility initialization failed: "
+                L"HRESULT=0x%08X",
+                unsigned(initialized));
+        if (SUCCEEDED(initialized)) {
+            g->sensorBackend.store(accessible.fromPoint ? 2 : 1);
             ComPtr<IUIAutomation2> timed;
-            if (SUCCEEDED(automation.As(&timed))) {
+            if (automation && SUCCEEDED(automation.As(&timed))) {
                 timed->put_ConnectionTimeout(400);
                 timed->put_TransactionTimeout(400);
             }
@@ -2296,8 +3076,17 @@ DWORD WINAPI SensorThread(void*) {
                 }
                 HANDLE events[]{g->stop.h, g->sensorWake.h};
                 DWORD wait = WaitForMultipleObjects(2, events, FALSE, timeout);
-                if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED ||
-                    g->stopping.load())
+                if (wait == WAIT_FAILED) {
+                    HRESULT error = HRESULT_FROM_WIN32(GetLastError());
+                    g->sensorInitResult.store(error);
+                    Wh_Log(L"Sensor event wait failed: HRESULT=0x%08X",
+                           unsigned(error));
+                    break;
+                }
+                if (wait == WAIT_OBJECT_0 || g->stopping.load())
+                    break;
+                RefreshDrawHooks();
+                if (g->stopping.load())
                     break;
                 // Input is already forwarded; defer UIA/Shell work until
                 // the latest event deadline. Rest has no periodic timer.
@@ -2336,7 +3125,8 @@ DWORD WINAPI SensorThread(void*) {
                         continue;
                     }
                     pendingHit = false;
-                    c = Hit(automation.Get(), walker.Get(), cursor);
+                    c = Hit(automation.Get(), walker.Get(), cursor,
+                            accessible.fromPoint);
                     lastHit = GetTickCount64();
                 } else if (inside) {
                     pendingHit = false;
@@ -2426,7 +3216,8 @@ DWORD WINAPI SensorThread(void*) {
                         // an item changing identity while Shell COM resolves
                         // it. This is never an idle or per-mouse-move UIA
                         // query.
-                        confirmed = Hit(automation.Get(), walker.Get(), after);
+                        confirmed = Hit(automation.Get(), walker.Get(), after,
+                                        accessible.fromPoint);
                         lastHit = GetTickCount64();
                     }
                     if (!path.empty() && Same(c, confirmed) &&
@@ -2441,8 +3232,8 @@ DWORD WINAPI SensorThread(void*) {
                         t.window = c.window;
                         t.path = std::move(path);
                         t.item = c.screen;
-                        MapWindowPoints(HWND_DESKTOP, c.window,
-                                        reinterpret_cast<POINT*>(&t.item), 2);
+                        if (!PhysicalRectToClient(c.window, t.item))
+                            continue;
                         t.fraction =
                             std::clamp(double(after.x - c.screen.left) /
                                            std::max(1L, c.screen.right -
@@ -2718,7 +3509,8 @@ bool AddIndirect(void* address, IconSize iconSize) {
         return false;
     size_t i = indirectCount;
     indirectIconSize[i] = iconSize;
-    if (!Wh_SetFunctionHook(address, reinterpret_cast<void*>(indirectHooks[i]),
+    if (!RetainHookModule(address) ||
+        !Wh_SetFunctionHook(address, reinterpret_cast<void*>(indirectHooks[i]),
                             reinterpret_cast<void**>(&indirectOriginal[i])))
         return false;
     indirectAddress[indirectCount++] = address;
@@ -2733,14 +3525,16 @@ bool AddCom(IImageList* list) {
     if (comCount == kHooks)
         return false;
     size_t i = comCount;
-    if (!Wh_SetFunctionHook(address, reinterpret_cast<void*>(comHooks[i]),
+    if (!RetainHookModule(address) ||
+        !Wh_SetFunctionHook(address, reinterpret_cast<void*>(comHooks[i]),
                             reinterpret_cast<void**>(&comOriginal[i])))
         return false;
     comAddress[comCount++] = address;
     return true;
 }
-bool InstallHooks() {
+bool RegisterDrawHooksUnlocked() {
     // Inspect all loaded comctl32 versions, including the Explorer v6 SxS copy.
+    bool changed = indirectCount + comCount == 0;
     HMODULE modules[1024]{};
     DWORD bytes = 0;
     if (EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules),
@@ -2753,6 +3547,9 @@ bool InstallHooks() {
                                     ARRAYSIZE(name)) ||
                 _wcsicmp(name, L"comctl32.dll"))
                 continue;
+            if (!g->drawModules.insert(modules[i]).second)
+                continue;
+            changed = true;
             AddIndirect(reinterpret_cast<void*>(GetProcAddress(
                             modules[i], "ImageList_DrawIndirect")),
                         reinterpret_cast<IconSize>(GetProcAddress(
@@ -2778,6 +3575,8 @@ bool InstallHooks() {
             }
         }
     }
+    if (!changed)
+        return indirectCount + comCount > 0;
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (SUCCEEDED(com) || com == RPC_E_CHANGED_MODE) {
         for (int kind : {SHIL_LARGE, SHIL_EXTRALARGE, SHIL_JUMBO}) {
@@ -2790,20 +3589,80 @@ bool InstallHooks() {
         CoUninitialize();
     Wh_Log(L"Native draw hooks: Win32=%u COM=%u", (unsigned)indirectCount,
            (unsigned)comCount);
+    return indirectCount + comCount > 0;
+}
+bool EnsureDrawHooks(bool applyChanges) {
+    std::lock_guard lock(g->hookMutex);
+    HookInstallScope installing;
+    if (g->stopping.load())
+        return false;
+    size_t before = indirectCount + comCount;
+    bool available = RegisterDrawHooksUnlocked();
+    if (applyChanges && g->afterInit.load() &&
+        indirectCount + comCount != before && !Wh_ApplyHookOperations()) {
+        Wh_Log(L"Cannot activate late-loaded native draw hooks.");
+        return false;
+    }
+    return available;
+}
+void RefreshDrawHooks() {
+    if (!g->drawRefresh.exchange(false) || g->stopping.load())
+        return;
+    if (!EnsureDrawHooks(true)) {
+        g->stopping.store(true);
+        SetEvent(g->wake);
+        SetEvent(g->pinWake);
+    }
+}
+bool InstallDiscoveryHook() {
     auto user32 = GetModuleHandleW(L"user32.dll");
     void* create =
         user32
             ? reinterpret_cast<void*>(GetProcAddress(user32, "CreateWindowExW"))
             : nullptr;
-    return indirectCount + comCount > 0 && create &&
-           Wh_SetFunctionHook(
-               create, reinterpret_cast<void*>(CreateWindowExWHook),
-               reinterpret_cast<void**>(&createWindowExWOriginal));
+    return create && Wh_SetFunctionHook(
+                         create, reinterpret_cast<void*>(CreateWindowExWHook),
+                         reinterpret_cast<void**>(&createWindowExWOriginal));
+}
+DWORD WINAPI RuntimeThread(void*) {
+    // Only processes that actually create a native file view enter here.
+    // Explorer retains its eager draw-hook/FFmpeg setup during ModInit.
+    if ((!g->explorerProcess &&
+         (!FindTools(g->cfg) || !EnsureDrawHooks(true))) ||
+        g->stopping.load()) {
+        Wh_Log(L"Preview startup failed or was cancelled.");
+        return 0;
+    }
+    g->decoder.h = CreateThread(nullptr, 0, DecodeThread, nullptr, 0, nullptr);
+    if (g->cfg.pin)
+        g->saver.h = CreateThread(nullptr, 0, SaveThread, nullptr, 0, nullptr);
+    g->sensor.h = CreateThread(nullptr, 0, SensorThread, nullptr, 0, nullptr);
+    if (!g->sensor.h || !g->decoder.h || (g->cfg.pin && !g->saver.h)) {
+        g->stopping.store(true);
+        SetEvent(g->wake);
+        SetEvent(g->pinWake);
+        Wh_Log(L"Cannot start preview workers: error=%u", GetLastError());
+        return 0;
+    }
+    SetEvent(g->sensorWake);
+    return 0;
+}
+void StartRuntime() {
+    // Stop takes this same lock before joining, so it cannot miss a startup
+    // handle, including while a dialog is being created on another UI thread.
+    std::lock_guard lock(g->startMutex);
+    if (!g->afterInit || g->stopping.load() || g->bootstrap.h)
+        return;
+    g->bootstrap.h =
+        CreateThread(nullptr, 0, RuntimeThread, nullptr, 0, nullptr);
+    if (!g->bootstrap.h)
+        Wh_Log(L"Cannot start preview runtime: error=%u", GetLastError());
 }
 void Stop() {
     if (!g)
         return;
     {
+        std::lock_guard startLock(g->startMutex);
         std::lock_guard lock(g->subclassMutex);
         g->stopping.store(true);
     }
@@ -2813,6 +3672,8 @@ void Stop() {
     SetEvent(g->wake);
     SetEvent(g->pinWake);
     // Join workers without holding a mutex or the Explorer UI thread.
+    if (g->bootstrap.h)
+        WaitForSingleObject(g->bootstrap, INFINITE);
     if (g->sensor.h)
         WaitForSingleObject(g->sensor, INFINITE);
     if (g->decoder.h)
@@ -2820,6 +3681,12 @@ void Stop() {
     // Finish already accepted saves before unloading this module's code.
     if (g->saver.h)
         WaitForSingleObject(g->saver, INFINITE);
+    {
+        // Wait out any factory callback installing hooks before borrowed
+        // mappings/subclasses are cleared; never hold this during worker joins.
+        std::lock_guard lock(g->hookMutex);
+    }
+    ClearTrackedViews();
     MessageHooks messageHooks;
     {
         std::lock_guard lock(g->subclassMutex);
@@ -2841,21 +3708,558 @@ void Stop() {
 }
 }  // namespace evs
 
+namespace processpicker {
+// Windhawk 2's public UI extension ABI. This branch runs only in the settings
+// host; it never creates the preview App, hooks a view, or starts FFmpeg.
+using MessageHandler = void (*)(void*, UINT64, const wchar_t*, size_t);
+using Register = UINT64 (*)(const wchar_t*, MessageHandler, void*);
+using Post = BOOL (*)(UINT64, const wchar_t*, size_t);
+using Unregister = void (*)(UINT64);
+struct State {
+    Register add = nullptr;
+    Post post = nullptr;
+    Unregister remove = nullptr;
+    evs::Handle stop{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
+    evs::Handle wake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+    evs::Handle worker;
+    std::atomic<UINT64> requested{0};
+    UINT64 extension = 0;
+};
+std::unique_ptr<State> state;
+bool uiProcess = false;
+
+std::wstring JsonString(std::wstring_view value) {
+    std::wstring out = L"\"";
+    for (wchar_t c : value) {
+        if (c == L'\\' || c == L'\"') {
+            out += L'\\';
+            out += c;
+        } else if (c < 0x20) {
+            wchar_t escaped[7]{};
+            swprintf_s(escaped, ARRAYSIZE(escaped), L"\\u%04x", unsigned(c));
+            out += escaped;
+        } else {
+            out += c;
+        }
+    }
+    return out + L'\"';
+}
+bool SelectableName(std::wstring_view name) {
+    if (name.size() < 5 || name.size() > 255 ||
+        std::any_of(name.begin(), name.end(),
+                    [](wchar_t c) { return c < 0x20; }) ||
+        name.find_first_of(L"\\/:*?\"<>|\r\n") != std::wstring_view::npos ||
+        _wcsicmp(std::wstring(name.substr(name.size() - 4)).c_str(), L".exe"))
+        return false;
+    bool host = name.size() >= 8 &&
+                CompareStringOrdinal(name.data(), 8, L"windhawk", 8, TRUE) ==
+                    CSTR_EQUAL;
+    return !host && _wcsicmp(std::wstring(name).c_str(), L"explorer.exe");
+}
+struct NameLess {
+    bool operator()(const std::wstring& a, const std::wstring& b) const {
+        return CompareStringOrdinal(a.c_str(), int(a.size()), b.c_str(),
+                                    int(b.size()), TRUE) == CSTR_LESS_THAN;
+    }
+};
+BOOL CALLBACK VisibleProcess(HWND window, LPARAM data) {
+    if (IsWindowVisible(window)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(window, &pid);
+        if (pid)
+            reinterpret_cast<std::set<DWORD>*>(data)->insert(pid);
+    }
+    return TRUE;
+}
+std::wstring ProcessOptions(State& s) {
+    std::set<DWORD> pids;
+    if (!EnumWindows(VisibleProcess, reinterpret_cast<LPARAM>(&pids)))
+        return L"{\"type\":\"processes\",\"items\":[],"
+               L"\"error\":\"Cannot enumerate applications\"}";
+    DWORD session = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session))
+        return L"{\"type\":\"processes\",\"items\":[],"
+               L"\"error\":\"Cannot query session\"}";
+    std::set<std::wstring, NameLess> names;
+    for (DWORD pid : pids) {
+        if (WaitForSingleObject(s.stop, 0) == WAIT_OBJECT_0)
+            break;
+        DWORD processSession = 0;
+        if (!ProcessIdToSessionId(pid, &processSession) ||
+            processSession != session)
+            continue;
+        evs::Handle process(
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+        if (!process.h)
+            continue;
+        USHORT machine = 0, native = 0;
+        if (!IsWow64Process2(process, &machine, &native) ||
+            (machine != IMAGE_FILE_MACHINE_UNKNOWN &&
+             machine != IMAGE_FILE_MACHINE_AMD64 &&
+             machine != IMAGE_FILE_MACHINE_ARM64))
+            continue;
+        wchar_t path[32768]{};
+        DWORD length = ARRAYSIZE(path);
+        if (!QueryFullProcessImageNameW(process, 0, path, &length))
+            continue;
+        std::wstring name = PathFindFileNameW(path);
+        if (SelectableName(name))
+            names.insert(std::move(name));
+        if (names.size() >= 256)
+            break;
+    }
+    std::wstring json = L"{\"type\":\"processes\",\"items\":[";
+    for (const auto& name : names) {
+        if (json.back() != L'[')
+            json += L',';
+        auto value = JsonString(name);
+        json += L"{\"value\":" + value + L",\"label\":" + value + L"}";
+    }
+    return json + L"]}";
+}
+DWORD WINAPI Worker(void* context) {
+    auto& s = *static_cast<State*>(context);
+    HANDLE events[]{s.stop.h, s.wake.h};
+    while (WaitForMultipleObjects(2, events, FALSE, INFINITE) ==
+           WAIT_OBJECT_0 + 1) {
+        UINT64 extension = s.requested.exchange(0);
+        if (!extension)
+            continue;
+        auto json = ProcessOptions(s);
+        if (WaitForSingleObject(s.stop, 0) == WAIT_OBJECT_0)
+            break;
+        s.post(extension, json.c_str(), json.size());
+    }
+    return 0;
+}
+void Message(void* context,
+             UINT64 extension,
+             const wchar_t* text,
+             size_t length) {
+    if (!text || std::wstring_view(text, length) != L"processes")
+        return;
+    auto& s = *static_cast<State*>(context);
+    // The first request can arrive before Register returns its extension ID.
+    // Keep this shared host callback short; the worker does the enumeration.
+    s.requested.store(extension);
+    SetEvent(s.wake);
+}
+bool Init() {
+    int count = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!args)
+        return false;
+    bool broker = false;
+    for (int i = 1; args && i < count; ++i)
+        broker = broker || !wcscmp(args[i], L"--runtime-broker");
+    LocalFree(args);
+    if (broker)
+        return false;
+    auto app = GetModuleHandleW(nullptr);
+    auto s = std::make_unique<State>();
+    s->add = reinterpret_cast<Register>(
+        GetProcAddress(app, "WhUiExtensionRegister"));
+    s->post =
+        reinterpret_cast<Post>(GetProcAddress(app, "WhUiExtensionPostMessage"));
+    s->remove = reinterpret_cast<Unregister>(
+        GetProcAddress(app, "WhUiExtensionUnregister"));
+    if (!s->add || !s->post || !s->remove || !s->stop.h || !s->wake.h)
+        return false;
+    state = std::move(s);
+    return true;
+}
+void Start() {
+    if (!state)
+        return;
+    std::wstring script =
+        LR"EVSUI(
+// Executed as a Windhawk UI extension. The native embedding replaces this token
+// with a JSON string literal. No settings values are duplicated in mod YAML.
+(() => {
+  'use strict';
+  const modId = __EVS_MOD_ID__;
+  const ru = /^ru(-|$)/i.test(document.documentElement.lang || navigator.language || '');
+  const tr = (en, russian) => ru ? russian : en;
+  const text = {
+    title: tr('Additional target applications', 'Дополнительные приложения'),
+    description: tr('Choose applications whose standard Open / Save dialogs should show video previews. Explorer is enabled by default.', 'Выберите приложения, в стандартных окнах «Открыть / Сохранить» которых нужно превью видео. Проводник включён по умолчанию.'),
+    apps: tr('Running 64-bit applications', 'Запущенные 64-разрядные приложения'),
+    choose: tr('Select an application…', 'Выберите приложение…'),
+    manual: tr('Or enter an executable name, e.g. chrome.exe', 'Или введите имя процесса, например chrome.exe'),
+    add: tr('Add', 'Добавить'),
+    apply: tr('Apply targets', 'Применить список'),
+    reload: tr('Reload saved list', 'Загрузить сохранённый список'),
+    remove: tr('Remove', 'Удалить'),
+    advanced: tr('Advanced entry', 'Запись из расширенных настроек'),
+    restart: tr('After applying, fully exit the selected application, including its background processes, then reopen it. Closing only its window may not be enough.', 'После применения полностью закройте выбранное приложение, включая его фоновые процессы, затем откройте его снова. Закрытия одного окна может быть недостаточно.'),
+    customOnly: tr('“Use only custom inclusion/exclusion lists” is enabled in Advanced. Default targets, including Explorer and this settings extension, may be excluded. This control does not change that option.', 'В расширенных настройках включено «Использовать только пользовательские списки включения/исключения». Проводник и это расширение настроек могут быть исключены. Этот переключатель здесь не изменяется.'),
+    invalid: tr('Enter only an executable basename ending in .exe, without paths, wildcards or separators.', 'Введите только имя файла с расширением .exe, без пути, масок и разделителей.'),
+    conflict: tr('The saved targets or configuration scope changed elsewhere. Reload the saved list before editing again.', 'Сохранённый список или область конфигурации изменились в другом месте. Загрузите сохранённый список перед дальнейшим редактированием.'),
+    unavailable: tr('The installed editable configuration is unavailable.', 'Установленная конфигурация для редактирования недоступна.'),
+    success: tr('Targets saved and checked. Restart the affected application.', 'Список сохранён и проверен. Перезапустите выбранное приложение.'),
+    loading: tr('Reading saved targets…', 'Чтение сохранённого списка…'),
+    saving: tr('Saving and checking targets…', 'Сохранение и проверка списка…'),
+    empty: tr('No additional targets.', 'Дополнительных процессов нет.'),
+    noApps: tr('No eligible running applications found.', 'Подходящие запущенные приложения не найдены.'),
+  };
+  let closed = false, mounted = null, unlisten = null, listenerExpired = false, rejectListener = null;
+  let nextId = -1 - Math.floor(Math.random() * 1000000000);
+  let nativeItems = [], nativeError = '', nativePending = false, nativeTimer = null;
+  const pending = new Map();
+  const timers = new Set();
+  const later = (fn, delay) => {
+    const id = setTimeout(() => { timers.delete(id); fn(); }, delay);
+    timers.add(id);
+    return id;
+  };
+  const clear = id => { if (id !== null) { clearTimeout(id); timers.delete(id); } };
+  const unique = values => { const seen = new Set(); return values.filter(value => { const key = value.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }); };
+  const equivalent = (a, b) => {
+    const left = new Set(a.map(value => value.toLowerCase()));
+    const right = new Set(b.map(value => value.toLowerCase()));
+    return left.size === right.size && [...left].every(value => right.has(value));
+  };
+  const exeName = value => value.length <= 255 && !/[\\/:*?"<>|;\x00-\x1f]/.test(value) && /^\S(?:.*\S)?\.exe$/i.test(value);
+  const entries = config => {
+    if (!config || !Array.isArray(config.includeCustom) || !config.includeCustom.every(value => typeof value === 'string')) throw new Error(text.unavailable);
+    return unique(config.includeCustom);
+  };
+  const scope = config => config.userScope === 'active' ? 'user' : 'global';
+  const dirty = state => !equivalent(state.draft, state.base);
+  const active = state => !closed && mounted === state;
+  const errorMessage = error => error instanceof Error ? error.message : String(error);
+  const element = (tag, content, parent) => {
+    const node = document.createElement(tag);
+    if (content !== undefined) node.textContent = content;
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+  const button = (label, parent, click) => {
+    const node = element('button', label, parent);
+    node.type = 'button'; node.addEventListener('click', click);
+    return node;
+  };
+  const style = element('style', `
+    .evs-target-picker{--evs-bg:#fff;--evs-fg:#242424;--evs-border:#b7b7b7;--evs-muted:#606060;--evs-error:#ac2424;--evs-good:#237335;color:var(--evs-fg);background:var(--evs-bg);border:1px solid var(--evs-border);border-radius:10px;padding:16px;margin:12px 0;font:inherit;color-scheme:light}
+    .evs-target-picker[data-evs-theme=dark]{--evs-bg:#242424;--evs-fg:#eee;--evs-border:#626262;--evs-muted:#bbb;--evs-error:#ffabab;--evs-good:#9bd7a4;color-scheme:dark}
+    .evs-target-picker h3{margin:0 0 8px;font-size:1.05em}.evs-target-picker p{margin:8px 0;line-height:1.45}.evs-target-picker .evs-muted{color:var(--evs-muted)}
+    .evs-target-picker .evs-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.evs-target-picker input,.evs-target-picker select,.evs-target-picker button{font:inherit;color:var(--evs-fg);background:var(--evs-bg);border:1px solid var(--evs-border);border-radius:6px;padding:7px 10px;max-width:100%}.evs-target-picker select{min-width:220px}.evs-target-picker input{flex:1;min-width:200px}
+    .evs-target-picker button{cursor:pointer}.evs-target-picker button:disabled,.evs-target-picker select:disabled,.evs-target-picker input:disabled{opacity:.55;cursor:default}.evs-target-picker :focus-visible{outline:2px solid #6b9ff5;outline-offset:2px}
+    .evs-target-picker ul{list-style:none;padding:0;margin:10px 0}.evs-target-picker li{display:flex;align-items:center;gap:10px;padding:5px 0}.evs-target-picker li span{overflow-wrap:anywhere;flex:1}.evs-target-picker li small{color:var(--evs-muted)}.evs-target-picker [data-kind=error]{color:var(--evs-error)}.evs-target-picker [data-kind=success]{color:var(--evs-good)}
+  `, document.head || document.documentElement);
+
+  const listenerReady = new Promise((resolve, reject) => {
+    rejectListener = reject;
+    const api = window.__TAURI__;
+    if (!api?.event?.listen || !api?.core?.invoke) { reject(new Error('Windhawk IPC is unavailable.')); return; }
+    const deadline = later(() => { listenerExpired = true; reject(new Error('Windhawk IPC listener timed out.')); }, 8000);
+    Promise.resolve().then(() => api.event.listen('wh-ipc', event => {
+      if (closed) return;
+      const envelope = event.payload;
+      if (!envelope || typeof envelope !== 'object') return;
+      if (envelope.type === 'reply') {
+        const request = pending.get(envelope.messageId);
+        if (request && request.command === envelope.command && envelope.data?.modId === modId) {
+          pending.delete(envelope.messageId); clear(request.timer); request.resolve(envelope.data);
+        }
+      } else if (envelope.type === 'event' && envelope.command === 'setNewModConfig' && envelope.data?.modId === modId && mounted) {
+        if (mounted.saving) mounted.deferredRead = true;
+        else void readConfig(mounted, false);
+      }
+    })).then(remove => {
+      clear(deadline);
+      if (closed || listenerExpired) { remove(); reject(new Error('Extension closed.')); return; }
+      unlisten = remove; resolve();
+    }, error => { clear(deadline); reject(error); });
+  });
+  // A listener failure may precede mounting the settings page.
+  listenerReady.catch(() => {});
+
+  async function rpc(command, data) {
+    await listenerReady;
+    if (closed) throw new Error('Extension closed.');
+    return new Promise((resolve, reject) => {
+      const id = nextId--;
+      const fail = error => {
+        if (!pending.has(id)) return;
+        clear(pending.get(id).timer); pending.delete(id); reject(error);
+      };
+      const timer = later(() => fail(new Error(tr('Windhawk did not reply in time.', 'Windhawk не ответил вовремя.'))), 12000);
+      pending.set(id, { command, timer, resolve, reject });
+      Promise.resolve().then(() => window.__TAURI__.core.invoke('wh_ipc', {
+        envelope: { type: 'messageWithReply', command, messageId: id, data: { ...data, modId } }
+      })).catch(fail);
+    });
+  }
+  async function getConfig() {
+    const reply = await rpc('getModConfig', {});
+    if (reply.error) throw new Error(reply.error.message || JSON.stringify(reply.error));
+    entries(reply.config);
+    return reply.config;
+  }
+  function status(state, message, kind = '') {
+    state.message = message; state.kind = kind;
+    if (active(state)) { state.status.textContent = message; state.status.dataset.kind = kind; }
+  }
+  function theme(state) {
+    const values = (getComputedStyle(state.form).color || '').match(/[\d.]+/g);
+    state.section.dataset.evsTheme = values && (+values[0] + +values[1] + +values[2]) / 3 > 145 ? 'dark' : 'light';
+  }
+  function options(state) {
+    const chosen = new Set(state.draft.map(value => value.toLowerCase()));
+    const available = nativeItems.filter(item => !chosen.has(item.value.toLowerCase()));
+    const fingerprint = JSON.stringify(available);
+    // Replacing native select options while its popup is open can dismiss it.
+    // Keep the current menu stable, then apply changed results on blur/change.
+    if (!state.selectOpen && fingerprint !== state.optionsFingerprint) {
+      state.select.replaceChildren();
+      const placeholder = element('option', text.choose, state.select); placeholder.value = '';
+      for (const item of available) {
+        const option = element('option', item.label, state.select); option.value = item.value;
+      }
+      state.optionsFingerprint = fingerprint;
+    }
+    state.processStatus.textContent = nativeError || (nativeItems.length === 0 && !nativePending ? text.noApps : '');
+    state.processStatus.dataset.kind = nativeError ? 'error' : '';
+  }
+  function render(state) {
+    if (!active(state)) return;
+    state.list.replaceChildren();
+    if (!state.draft.length) element('li', text.empty, state.list);
+    for (const value of state.draft) {
+      const row = element('li', undefined, state.list);
+      element('span', value, row);
+      if (!exeName(value)) element('small', text.advanced, row);
+      const remove = button(text.remove, row, () => {
+        state.draft = state.draft.filter(item => item.toLowerCase() !== value.toLowerCase());
+        ++state.draftRevision;
+        status(state, state.conflict ? text.conflict : '', state.conflict ? 'error' : ''); render(state);
+      });
+      remove.setAttribute('aria-label', `${text.remove}: ${value}`); remove.disabled = state.saving || !state.loaded || state.conflict;
+    }
+    const disabled = !state.loaded || state.saving || state.conflict;
+    state.select.disabled = disabled; state.manual.disabled = disabled; state.add.disabled = disabled;
+    state.apply.disabled = disabled || !dirty(state); state.reload.disabled = state.saving;
+    state.warning.hidden = !state.config?.includeExcludeCustomOnly;
+    options(state); theme(state);
+  }
+  function acceptConfig(state, config, discard) {
+    const saved = entries(config);
+    if (!discard && state.loaded && dirty(state) && (!equivalent(saved, state.base) || scope(config) !== state.baseScope)) {
+      state.config = config; state.conflict = true;
+      status(state, text.conflict, 'error'); render(state); return;
+    }
+    state.config = config;
+    if (discard || !state.loaded || !dirty(state)) {
+      state.base = saved; state.draft = [...saved]; state.baseScope = scope(config); state.conflict = false;
+      status(state, '');
+    }
+    state.loaded = true; render(state);
+  }
+  async function readConfig(state, discard) {
+    const generation = ++state.readGeneration;
+    const revision = state.draftRevision;
+    try {
+      const config = await getConfig();
+      if (active(state) && generation === state.readGeneration) acceptConfig(state, config, discard && revision === state.draftRevision);
+    } catch (error) {
+      if (active(state) && generation === state.readGeneration) { status(state, errorMessage(error), 'error'); render(state); }
+    }
+  }
+  async function save(state) {
+    if (!active(state) || !state.loaded || state.saving || state.conflict || !dirty(state)) return;
+    const wanted = [...state.draft]; state.saving = true; ++state.readGeneration;
+    status(state, text.saving); render(state);
+    try {
+      const fresh = await getConfig();
+      if (!active(state)) return;
+      if (!equivalent(entries(fresh), state.base) || scope(fresh) !== state.baseScope) {
+        state.config = fresh; state.conflict = true; throw new Error(text.conflict);
+      }
+      const reply = await rpc('updateModConfig', { config: { includeCustom: wanted } });
+      if (!reply.succeeded) throw new Error(reply.error?.message || tr('Windhawk refused the change.', 'Windhawk отклонил изменение.'));
+      const checked = await getConfig();
+      if (!active(state)) return;
+      if (!equivalent(entries(checked), wanted) || scope(checked) !== scope(fresh)) {
+        state.conflict = true; throw new Error(tr('The saved targets did not match. Reload the saved list.', 'Сохранённый список не совпадает. Загрузите сохранённый список.'));
+      }
+      state.config = checked; state.base = entries(checked); state.draft = [...state.base];
+      state.baseScope = scope(checked); state.conflict = false; state.deferredRead = false;
+      status(state, text.success, 'success');
+    } catch (error) { if (active(state)) status(state, errorMessage(error), 'error'); }
+    finally {
+      state.saving = false;
+      if (active(state)) {
+        render(state);
+        if (state.deferredRead) { state.deferredRead = false; if (!state.conflict) void readConfig(state, false); }
+      }
+    }
+  }
+  function requestProcesses() {
+    if (closed || nativePending) return;
+    nativePending = true;
+    nativeTimer = later(() => {
+      nativePending = false; nativeTimer = null;
+      nativeError = tr('The running application list did not arrive.', 'Список запущенных приложений не получен.');
+      if (mounted) options(mounted);
+    }, 8000);
+    try { windhawkExtension.postMessage('processes'); }
+    catch (error) { clear(nativeTimer); nativeTimer = null; nativePending = false; nativeError = errorMessage(error); if (mounted) options(mounted); }
+  }
+  function onNativeMessage(event) {
+    if (closed) return;
+    try {
+      const reply = JSON.parse(event.data);
+      if (reply.type !== 'processes' || !Array.isArray(reply.items)) return;
+      clear(nativeTimer); nativeTimer = null; nativePending = false;
+      nativeItems = [...new Map(reply.items.filter(item => item && typeof item.value === 'string' && exeName(item.value) && typeof item.label === 'string').map(item => [item.value.toLowerCase(), item])).values()];
+      nativeError = typeof reply.error === 'string' ? reply.error : '';
+      if (mounted) options(mounted);
+    } catch { /* Ignore messages outside this extension's protocol. */ }
+  }
+  function mount(form) {
+    const state = { form, base: [], draft: [], config: null, loaded: false, saving: false, conflict: false, deferredRead: false, readGeneration: 0, draftRevision: 0 };
+    mounted = state;
+    state.section = element('section'); state.section.className = 'evs-target-picker';
+    state.section.setAttribute('data-evs-process-picker', '');
+    element('h3', text.title, state.section); element('p', text.description, state.section);
+    state.list = element('ul', undefined, state.section);
+    element('p', text.apps, state.section);
+    const controls = element('div', undefined, state.section); controls.className = 'evs-controls';
+    state.select = element('select', undefined, controls); state.select.setAttribute('aria-label', text.apps);
+    const openSelect = () => { state.selectOpen = true; requestProcesses(); };
+    state.select.addEventListener('focus', openSelect); state.select.addEventListener('pointerdown', openSelect);
+    state.select.addEventListener('blur', () => { state.selectOpen = false; options(state); });
+    const addValue = value => {
+      if (!state.loaded || state.saving || state.conflict) return;
+      value = value.trim();
+      if (!exeName(value)) { status(state, text.invalid, 'error'); return; }
+      if (!state.draft.some(item => item.toLowerCase() === value.toLowerCase())) {
+        state.draft.push(value); ++state.draftRevision;
+      }
+      state.manual.value = ''; status(state, ''); render(state);
+    };
+    state.select.addEventListener('change', () => { state.selectOpen = false; if (state.select.value) addValue(state.select.value); else options(state); });
+    state.processStatus = element('p', '', state.section); state.processStatus.className = 'evs-muted'; state.processStatus.setAttribute('aria-live', 'polite');
+    const manualRow = element('div', undefined, state.section); manualRow.className = 'evs-controls';
+    state.manual = element('input', undefined, manualRow); state.manual.type = 'text'; state.manual.placeholder = text.manual; state.manual.setAttribute('aria-label', text.manual);
+    state.manual.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addValue(state.manual.value); } });
+    state.add = button(text.add, manualRow, () => addValue(state.manual.value));
+    const actions = element('div', undefined, state.section); actions.className = 'evs-controls';
+    state.apply = button(text.apply, actions, () => { void save(state); });
+    state.reload = button(text.reload, actions, () => { if (!state.saving) void readConfig(state, true); });
+    element('p', text.restart, state.section).className = 'evs-muted';
+    state.warning = element('p', text.customOnly, state.section); state.warning.dataset.kind = 'error';
+    state.status = element('p', '', state.section); state.status.setAttribute('role', 'status'); state.status.setAttribute('aria-live', 'polite');
+    form.parentNode.appendChild(state.section);
+    status(state, text.loading); render(state); void readConfig(state, true); requestProcesses();
+  }
+  function syncMount() {
+    if (closed) return;
+    const root = [...document.querySelectorAll('[data-testid="mod-details"]')].find(node => node.getAttribute('data-mod-id') === modId);
+    const toolbar = root?.querySelector('[data-testid="mod-settings-toolbar"]');
+    const form = toolbar?.closest('form');
+    const editable = form && root.contains(form) && form.querySelector('[data-testid="mod-settings-save"]');
+    if (mounted && (!editable || mounted.form !== form || !mounted.section.isConnected)) {
+      ++mounted.readGeneration; mounted.section.remove(); mounted = null;
+    }
+    if (!mounted && editable) mount(form);
+  }
+  function close() {
+    if (closed) return;
+    closed = true; listenerExpired = true; rejectListener?.(new Error('Extension closed.'));
+    observer.disconnect(); themeObserver.disconnect();
+    windhawkExtension.removeEventListener('message', onNativeMessage);
+    windhawkExtension.removeEventListener('close', close);
+    if (unlisten) { unlisten(); unlisten = null; }
+    mounted?.section.remove(); mounted = null; style.remove();
+    for (const request of pending.values()) request.reject(new Error('Extension closed.'));
+    pending.clear(); for (const id of timers) clearTimeout(id); timers.clear();
+  }
+  const observer = new MutationObserver(syncMount);
+  const themeObserver = new MutationObserver(() => { if (mounted) theme(mounted); });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  windhawkExtension.addEventListener('message', onNativeMessage);
+  windhawkExtension.addEventListener('close', close);
+  syncMount();
+})();
+
+)EVSUI";
+    constexpr std::wstring_view marker = L"__EVS_MOD_ID__";
+    auto location = script.find(marker);
+    if (location == std::wstring::npos)
+        return;
+    script.replace(location, marker.size(), JsonString(WH_MOD_ID));
+    state->worker.h = CreateThread(nullptr, 0, Worker, state.get(), 0, nullptr);
+    if (!state->worker.h) {
+        Wh_Log(L"Cannot start application picker worker: error=%u",
+               GetLastError());
+        return;
+    }
+    state->extension = state->add(script.c_str(), Message, state.get());
+    if (!state->extension) {
+        SetEvent(state->stop);
+        WaitForSingleObject(state->worker, INFINITE);
+        Wh_Log(L"Cannot register application picker UI.");
+    }
+}
+
+void Stop() {
+    if (!state)
+        return;
+    if (state->extension)
+        state->remove(std::exchange(state->extension, 0));
+    SetEvent(state->stop);
+    SetEvent(state->wake);
+    if (state->worker.h)
+        WaitForSingleObject(state->worker, INFINITE);
+}
+}  // namespace processpicker
+
 BOOL Wh_ModInit() {
     using namespace evs;
+    wchar_t processPath[32768]{};
+    DWORD length =
+        GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
+    if (!length || length >= ARRAYSIZE(processPath))
+        return FALSE;
+    if (!_wcsicmp(PathFindFileNameW(processPath), L"windhawk-ui.exe")) {
+        processpicker::uiProcess = true;
+        return processpicker::Init();
+    }
+    bool explorer = !_wcsicmp(PathFindFileNameW(processPath), L"explorer.exe");
     g = new App;
     g->cfg = LoadSettings();
+    g->explorerProcess = explorer;
     size_t budget = size_t(g->cfg.cacheMiB) * 1024 * 1024;
     g->cfg.samples = std::min(
         g->cfg.samples,
         int(budget / (((size_t(g->cfg.resolution) * 3 + 3) & ~size_t(3)) *
                       g->cfg.resolution)));
     if (!g->stop.h || !g->wake.h || !g->sensorWake.h || !g->attached.h ||
-        !g->callbacksDone.h || !g->pinWake.h || !FindTools(g->cfg) ||
-        !InstallHooks()) {
+        !g->callbacksDone.h || !g->pinWake.h ||
+        (g->explorerProcess &&
+         (!FindTools(g->cfg) || !EnsureDrawHooks(false))) ||
+        !InstallDiscoveryHook()) {
         Wh_Log(
             L"Initialization failed. Set the full path to ffmpeg.exe and "
             L"install ffprobe.exe.");
+        ReleaseHookModules();
+        delete g;
+        g = nullptr;
+        return FALSE;
+    }
+    bool factory = HookShellFolderFactory();
+    if (!factory) {
+        DisableTrackedViews();
+        Wh_Log(
+            L"Shell-view lifetime tracking unavailable; using browser "
+            L"binding.");
+    } else if (g->explorerProcess && !PrepareShellViewHooks()) {
+        Wh_Log(L"Cannot safely prepare Shell-view lifetime hooks.");
+        ReleaseHookModules();
         delete g;
         g = nullptr;
         return FALSE;
@@ -2863,24 +4267,42 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 void Wh_ModAfterInit() {
+    if (processpicker::uiProcess) {
+        processpicker::Start();
+        return;
+    }
     using namespace evs;
+    {
+        // Windhawk has applied all hooks queued during ModInit.
+        std::lock_guard lock(g->hookMutex);
+        shellViewHookOperationsPending = false;
+    }
+    {
+        std::lock_guard lock(g->startMutex);
+        g->afterInit = true;
+    }
+    if (g->explorerProcess)
+        StartRuntime();
     EnumWindows(ObserveRoot, 0);
-    SetEvent(g->sensorWake);
-    g->decoder.h = CreateThread(nullptr, 0, DecodeThread, nullptr, 0, nullptr);
-    g->sensor.h = CreateThread(nullptr, 0, SensorThread, nullptr, 0, nullptr);
-    if (g->cfg.pin)
-        g->saver.h = CreateThread(nullptr, 0, SaveThread, nullptr, 0, nullptr);
-    if (!g->decoder.h || !g->sensor.h || (g->cfg.pin && !g->saver.h))
-        Stop();
 }
 void Wh_ModBeforeUninit() {
+    if (processpicker::uiProcess) {
+        processpicker::Stop();
+        return;
+    }
     evs::Stop();
 }
 void Wh_ModUninit() {
+    if (processpicker::uiProcess) {
+        processpicker::state.reset();
+        return;
+    }
+    // Function hooks have been removed before this entry point.
+    evs::ReleaseHookModules();
     delete evs::g;
     evs::g = nullptr;
 }
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    *reload = TRUE;
+    *reload = !processpicker::uiProcess;
     return TRUE;
 }
