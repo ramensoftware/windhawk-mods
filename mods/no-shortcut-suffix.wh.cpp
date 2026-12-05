@@ -32,7 +32,7 @@ This Windhawk mod intercepts Windows Shell shortcut naming in memory inside `exp
 - **Pure In-Memory Interception:** Hooks `LoadNameTemplate`, `_GetNewLinkInfo`, and `_BuildLinkName` in `windows.storage.dll` without modifying the Windows Registry or leaving persistent changes when disabled.
 - **Works in Native Windows 11 & ExplorerPatcher:** Supports both Windows 11 modern context menus and Windows 10 classic context menus.
 - **Language Independent:** Replaces the shell's shortcut name template directly, so it works regardless of Windows display language and never truncates filenames that contain ` - ` (like `Artist - Song.mp3`).
-- **Extension-Safe:** Strips an extension only when the display name actually ends with the target file's real extension, so folders with dots (`node.js`, `v1.2.3`) and files with hidden extensions (`arke-0.11.0.exe` when extensions are hidden) are never truncated.
+- **Extension-Safe:** Respects Windows' "Hide extensions for known file types" setting, skips folders with dots (`node.js`, `v1.2.3`), and matches the target file's real extension when available.
 - **Collision Safe:** If a shortcut with the clean name already exists (including from a different file extension, e.g. `report.pdf` and `report.docx`), Windows automatically numbers it (`report (2)`).
 - **Supports File Explorer Shortcut Creation Methods:**
   - Right-click ➔ "Create shortcut" ("Utwórz skrót")
@@ -71,15 +71,25 @@ static void LoadSettings() {
     g_stripSuffix.store(Wh_GetIntSetting(L"stripSuffix") != 0, std::memory_order_relaxed);
 }
 
-// Tracks the target file's real extension (e.g. ".exe") on the current thread
-// during _GetNewLinkInfo -> _BuildLinkName, so dotted folder names or hidden
-// extensions are never mistakenly stripped.
+// Tracks target context on the current thread when _GetNewLinkInfo is in the
+// call stack (e.g. Send To / Drag & Drop). Context-menu "Create shortcut" can
+// call _BuildLinkName directly without _GetNewLinkInfo, in which case
+// g_inGetNewLinkInfo stays false and BuildLinkName_Hook falls back to checking
+// Explorer's show-extensions setting and directory attributes.
+static thread_local bool g_inGetNewLinkInfo = false;
+static thread_local bool g_targetIsDirectory = false;
 static thread_local WCHAR g_targetExtension[MAX_PATH] = L"";
 
-struct ScopedTargetExtension {
-    WCHAR prev[MAX_PATH];
-    explicit ScopedTargetExtension(PCWSTR pszLinkTo, UINT uFlags) {
-        wcsncpy_s(prev, g_targetExtension, _TRUNCATE);
+struct ScopedTargetContext {
+    bool prevInCall;
+    bool prevIsDir;
+    WCHAR prevExt[MAX_PATH];
+
+    explicit ScopedTargetContext(PCWSTR pszLinkTo, UINT uFlags)
+        : prevInCall(g_inGetNewLinkInfo), prevIsDir(g_targetIsDirectory) {
+        wcsncpy_s(prevExt, g_targetExtension, _TRUNCATE);
+        g_inGetNewLinkInfo = true;
+        g_targetIsDirectory = false;
         g_targetExtension[0] = L'\0';
 
         if (!pszLinkTo) {
@@ -95,7 +105,12 @@ struct ScopedTargetExtension {
             wcsncpy_s(szPath, pszLinkTo, _TRUNCATE);
         }
 
-        if (!szPath[0] || PathIsDirectoryW(szPath)) {
+        if (!szPath[0]) {
+            return;
+        }
+
+        if (PathIsDirectoryW(szPath)) {
+            g_targetIsDirectory = true;
             return;
         }
 
@@ -105,8 +120,10 @@ struct ScopedTargetExtension {
         }
     }
 
-    ~ScopedTargetExtension() {
-        wcsncpy_s(g_targetExtension, prev, _TRUNCATE);
+    ~ScopedTargetContext() {
+        g_inGetNewLinkInfo = prevInCall;
+        g_targetIsDirectory = prevIsDir;
+        wcsncpy_s(g_targetExtension, prevExt, _TRUNCATE);
     }
 };
 
@@ -148,9 +165,52 @@ static int __cdecl GetNewLinkInfo_Hook(
     BOOL* pfMustCopy,
     UINT uFlags
 ) {
-    ScopedTargetExtension scopedExt(pszLinkTo, uFlags);
+    ScopedTargetContext scopedCtx(pszLinkTo, uFlags);
     return g_pOriginalGetNewLinkInfo(
         pszLinkTo, pszDir, pszTitle, pszName, cchName, pfMustCopy, uFlags);
+}
+
+static bool ShouldStripExtension(PCWSTR pszBase, PCWSTR pszDir, size_t* pNewLen) {
+    size_t baseLen = wcslen(pszBase);
+
+    if (g_inGetNewLinkInfo) {
+        if (g_targetIsDirectory || !g_targetExtension[0]) {
+            return false;
+        }
+        size_t extLen = wcslen(g_targetExtension);
+        if (baseLen > extLen &&
+            _wcsicmp(pszBase + baseLen - extLen, g_targetExtension) == 0) {
+            *pNewLen = baseLen - extLen;
+            return true;
+        }
+        return false;
+    }
+
+    // Direct _BuildLinkName call (e.g. context-menu "Create shortcut"):
+    // Only strip when Explorer is configured to show file extensions.
+    SHELLSTATEW ss{};
+    SHGetSetSettings(&ss, SSF_SHOWEXTENSIONS, FALSE);
+    if (!ss.fShowExtensions) {
+        return false;
+    }
+
+    // Skip folders with dots (e.g. "node.js", "v1.2.3") when creating in-place.
+    if (pszDir && *pszDir) {
+        WCHAR szCandidate[MAX_PATH];
+        if (PathCombineW(szCandidate, pszDir, pszBase)) {
+            DWORD attrs = GetFileAttributesW(szCandidate);
+            if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+                return false;
+            }
+        }
+    }
+
+    PCWSTR ext = PathFindExtensionW(pszBase);
+    if (ext && *ext && ext > pszBase) {
+        *pNewLen = static_cast<size_t>(ext - pszBase);
+        return true;
+    }
+    return false;
 }
 
 static void __cdecl BuildLinkName_Hook(
@@ -161,16 +221,11 @@ static void __cdecl BuildLinkName_Hook(
     int iIndex
 ) {
     WCHAR szCleanBase[MAX_PATH];
-    if (g_stripExtension.load(std::memory_order_relaxed) &&
-        g_targetExtension[0] &&
-        pszBase && *pszBase) {
-        size_t baseLen = wcslen(pszBase);
-        size_t extLen = wcslen(g_targetExtension);
-        if (baseLen > extLen &&
-            baseLen < ARRAYSIZE(szCleanBase) &&
-            _wcsicmp(pszBase + baseLen - extLen, g_targetExtension) == 0) {
-            wcsncpy_s(szCleanBase, pszBase, _TRUNCATE);
-            szCleanBase[baseLen - extLen] = L'\0';
+    if (g_stripExtension.load(std::memory_order_relaxed) && pszBase && *pszBase) {
+        size_t newLen = 0;
+        if (ShouldStripExtension(pszBase, pszDir, &newLen) && newLen < ARRAYSIZE(szCleanBase)) {
+            wcsncpy_s(szCleanBase, pszBase, newLen);
+            szCleanBase[newLen] = L'\0';
             pszBase = szCleanBase;
         }
     }
@@ -231,6 +286,7 @@ BOOL Wh_ModInit() {
             },
             &g_pOriginalGetNewLinkInfo,
             GetNewLinkInfo_Hook,
+            true, // optional
         },
     };
 
