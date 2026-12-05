@@ -2121,6 +2121,7 @@ struct Pane {
     // The mouse effect's piece for this monitor, sampled once per effect step.
     fx::Patch patch;
     unsigned patchStep = ~0u;
+    int waterIndex = -1;  // Its sample in the water thread's output.
 };
 
 void FreeGdiCache(Pane& p) {
@@ -2399,7 +2400,11 @@ int MaxMargin(const RECT& r, const RECT& main) {
 class Stage {
    public:
     explicit Stage(bool signIn) : signIn_(signIn) {}
-    ~Stage() { Clear(); }
+    ~Stage() {
+        Clear();
+        if (waterWake_)
+            CloseHandle(waterWake_);
+    }
 
     void SetShare(MotionShare* share) { share_ = share; }
     // Where the main monitor's part reads the mouse effect.
@@ -2430,7 +2435,6 @@ class Stage {
         mainRect_ = MainRect(layout_);
         mainScale_ = MainPictureScale(m, mainRect_);
         sim_.Configure(fx::Kind(m.effect), m.box, m.effectStrength / 100.0);
-        ++fxStep_;
         if (m.effect)
             Trace(L"Mouse effect: %s, %d%%", fx::KindName(fx::Kind(m.effect)), m.effectStrength);
         UpdateLook(true);
@@ -2457,6 +2461,20 @@ class Stage {
             if (auto pane = MakePane(spec, dir, spec.aroundMain))
                 panes_.push_back(std::move(pane));
         }
+        // What the water thread samples: each pane, then the cover.
+        waterRects_.clear();
+        for (auto& p : panes_) {
+            p->waterIndex = int(waterRects_.size());
+            waterRects_.push_back(p->rect);
+        }
+        if (cover_) {
+            cover_->waterIndex = int(waterRects_.size());
+            waterRects_.push_back(cover_->rect);
+        }
+        waterOut_.assign(waterRects_.size(), fx::Patch{});
+        waterIn_.clear();
+        waterStep_ = waterSeen_ = 0;
+        waterActive_ = fxOn_ = false;
         lastTick_ = ClockMs();
         hadInput_ = false;
     }
@@ -2484,6 +2502,7 @@ class Stage {
         if (cover_)
             cover_->drawnAt = 0;
         if (!show) {
+            StopWater();
             LogFrames();
             for (auto& p : panes_) {
                 ShowWindow(p->window, SW_HIDE);
@@ -2666,25 +2685,27 @@ class Stage {
             extra_ = level;
             MarkDirty();
         }
-        // The mouse effect, one surface over every monitor. It moves on 60
-        // times a second: only then is there anything new to draw or share
-        // (the main monitor's part draws it again itself as its picture moves).
+        // The mouse effect, one surface over every monitor, moved on by the
+        // water thread (see WaterLoop): it gets the pointer here each frame,
+        // and there's something new to draw when it has stepped.
         bool fxActive = false;
-        if (input && sim_.kind() != fx::Kind::None) {
-            bool was = sim_.Active();
-            fxActive = sim_.Step(cursor.x, cursor.y, true, elapsed / 1000.0);
-            if (sim_.Advanced())
-                ++fxStep_;
-            if (sim_.Advanced() || was != fxActive) {
+        if (input && sim_.kind() != fx::Kind::None && StartWater()) {
+            AcquireSRWLockExclusive(&waterLock_);
+            WaterPoint point{double(cursor.x), double(cursor.y), elapsed / 1000.0};
+            if (waterIn_.size() < 64) {
+                waterIn_.push_back(point);
+            } else {
+                point.dt += waterIn_.back().dt;  // It's behind: the latest, all the time.
+                waterIn_.back() = point;
+            }
+            unsigned step = waterStep_;
+            fxActive = waterActive_;
+            ReleaseSRWLockExclusive(&waterLock_);
+            SetEvent(waterWake_);
+            if (step != waterSeen_ || fxActive != fxOn_) {
+                waterSeen_ = step;
+                fxOn_ = fxActive;
                 MarkDirty();
-                if (fxShare_) {
-                    if (fxActive) {
-                        sim_.Sample(mainRect_, mainPatch_);
-                        mainPatch_.x -= mainRect_.left;  // Main monitor px.
-                        mainPatch_.y -= mainRect_.top;
-                    }
-                    fxShare_->Write(mainPatch_, sim_.kind(), fxActive);
-                }
             }
         }
         bool changed = false;
@@ -3011,6 +3032,7 @@ class Stage {
     }
 
     void Clear() {
+        StopWater();
         auto drop = [](Pane& p) {
             p.fx.Reset();
             p.place = nullptr;
@@ -3374,7 +3396,7 @@ class Stage {
                 float blur = float(std::clamp(frame_.blur, 0.0, 1.0));
                 bool blurOn = p.blurBitmap && blur > 0.002f;
                 bool drawn = false, blurDrawn = false;
-                if (sim_.Active() && p.dc) {
+                if (fxOn_ && p.dc) {
                     // The mouse effect works on the picture as placed here.
                     HRESULT fr = S_OK;
                     if (!p.place) {
@@ -3421,11 +3443,14 @@ class Stage {
                                 blurDrawn = true;
                             }
                         }
-                        // The effect changes 60 times a second; frames can
-                        // come faster: its piece is sampled once per step.
-                        if (p.patchStep != fxStep_) {
-                            sim_.Sample(p.rect, p.patch);
-                            p.patchStep = fxStep_;
+                        // The water thread's newest piece for this pane,
+                        // taken once per step.
+                        if (p.patchStep != waterSeen_) {
+                            AcquireSRWLockShared(&waterLock_);
+                            if (p.waterIndex >= 0 && size_t(p.waterIndex) < waterOut_.size())
+                                p.patch = waterOut_[p.waterIndex];
+                            ReleaseSRWLockShared(&waterLock_);
+                            p.patchStep = waterSeen_;
                         }
                         if (ID2D1Image* img = p.fx.Apply(
                                 p.dc.get(), placed.get(), p.patch, sim_.kind(),
@@ -3510,10 +3535,112 @@ class Stage {
     LookShare* look_ = nullptr;
     int lookSlot_ = kLookLockApp;
     FxShare* fxShare_ = nullptr;
+    // The mouse effect. While the water thread runs, only it touches sim_
+    // (kind() aside, which only Build changes, with the thread stopped).
     fx::Sim sim_;
-    unsigned fxStep_ = 0;  // Counts the effect's steps (see Render).
-    fx::Patch mainPatch_;
-    double nextGdiBuild_ = 0;  // See RenderHidden.
+    struct WaterPoint {
+        double x, y, dt;
+    };
+    HANDLE waterThread_ = nullptr, waterWake_ = nullptr;
+    std::atomic<bool> waterStop_{false}, waterFailed_{false};
+    SRWLOCK waterLock_ = SRWLOCK_INIT;  // Guards the four below.
+    std::vector<WaterPoint> waterIn_;   // The pointer, frame by frame, not stepped yet.
+    std::vector<fx::Patch> waterOut_;   // The newest piece for each of waterRects_.
+    unsigned waterStep_ = 0;            // Counts the water thread's new pieces.
+    bool waterActive_ = false;          // Anything shows.
+    std::vector<RECT> waterRects_;      // Set by Build: each pane, then the cover.
+    unsigned waterSeen_ = 0;            // This thread's: the last waterStep_ read...
+    bool fxOn_ = false;                 // ...and waterActive_ with it.
+    double nextGdiBuild_ = 0;           // See RenderHidden.
+
+    // The water steps 60 times a second and is sampled for every monitor,
+    // 3-4 ms each time: on the drawing thread that made frames late, so it
+    // runs on its own, at the drawing's priority (above normal: ahead of busy
+    // programs; the thread is there only while the lock screen shows).
+    bool StartWater() {
+        if (waterThread_)
+            return true;
+        if (waterFailed_)
+            return false;
+        if (!waterWake_)
+            waterWake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (waterWake_)
+            waterThread_ = CreateThread(nullptr, 0, WaterMain, this, 0, nullptr);
+        if (!waterThread_) {
+            waterFailed_ = true;
+            Trace(L"Mouse effect off: no thread for it");
+        }
+        return waterThread_ != nullptr;
+    }
+
+    void StopWater() {
+        if (!waterThread_)
+            return;
+        waterStop_ = true;
+        SetEvent(waterWake_);
+        WaitForSingleObject(waterThread_, INFINITE);  // Never waits on this thread.
+        CloseHandle(waterThread_);
+        waterThread_ = nullptr;
+        waterStop_ = false;
+        waterIn_.clear();
+    }
+
+    static DWORD WINAPI WaterMain(void* self) {
+        static_cast<Stage*>(self)->WaterLoop();
+        return 0;
+    }
+
+    void WaterLoop() {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        try {
+            std::vector<WaterPoint> points;
+            std::vector<fx::Patch> pieces(waterRects_.size());
+            fx::Patch mainPiece;
+            bool wasActive = sim_.Active();
+            while (!waterStop_) {
+                WaitForSingleObject(waterWake_, 100);
+                AcquireSRWLockExclusive(&waterLock_);
+                points.swap(waterIn_);
+                ReleaseSRWLockExclusive(&waterLock_);
+                if (waterStop_ || points.empty())
+                    continue;
+                bool advanced = false, active = wasActive;
+                for (const auto& p : points) {
+                    active = sim_.Step(p.x, p.y, true, p.dt);
+                    advanced = advanced || sim_.Advanced();
+                }
+                points.clear();
+                if (!advanced && active == wasActive)
+                    continue;
+                wasActive = active;
+                // The main monitor's part first (the one most looked at).
+                if (fxShare_) {
+                    if (active) {
+                        sim_.Sample(mainRect_, mainPiece);
+                        mainPiece.x -= mainRect_.left;  // Main monitor px.
+                        mainPiece.y -= mainRect_.top;
+                    }
+                    fxShare_->Write(mainPiece, sim_.kind(), active);
+                }
+                if (active)
+                    for (size_t i = 0; i < pieces.size(); ++i)
+                        sim_.Sample(waterRects_[i], pieces[i]);
+                AcquireSRWLockExclusive(&waterLock_);
+                if (active)
+                    waterOut_.swap(pieces);
+                ++waterStep_;
+                waterActive_ = active;
+                ReleaseSRWLockExclusive(&waterLock_);
+            }
+        } catch (...) {
+            // Out of memory: the effect stops, the rest goes on.
+            AcquireSRWLockExclusive(&waterLock_);
+            waterActive_ = false;
+            ++waterStep_;
+            ReleaseSRWLockExclusive(&waterLock_);
+            waterFailed_ = true;
+        }
+    }
     struct FrameStats {
         int frames = 0, late = 0;
         double since = 0, last = 0, workSum = 0, workMax = 0, gapMax = 0, periodMs = 16.7;
@@ -4916,11 +5043,12 @@ DWORD WINAPI CurtainThread(void*) {
     bool ahead = false;
     for (;;) {
         // While locked, ahead of busy programs: every monitor's motion comes
-        // from here (LockApp follows it). It waits for each frame.
+        // from here (LockApp follows it). It waits for each frame, and a
+        // frame is short (the water is on its own thread).
         if (stage.Visible() != ahead) {
             ahead = stage.Visible();
             SetThreadPriority(GetCurrentThread(),
-                              ahead ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL);
+                              ahead ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_NORMAL);
         }
         bool moving = stage.Step();
         if (moving)
