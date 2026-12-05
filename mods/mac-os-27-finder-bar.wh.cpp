@@ -20840,10 +20840,7 @@ static bool GlassConfirm(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabe
 // ---- Novidades: depois de atualizar, uma caixa com o que mudou nesta versão ----
 // Aparece uma vez por versão (o valor "whatsNewSeen" guarda a última mostrada),
 // alguns segundos depois de a barra subir.
-#ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"1.2.0"
-#endif
-static const wchar_t kModVersion[] = WH_MOD_VERSION;  // (o @version do mod)
+static const wchar_t kModVersion[] = WH_MOD_VERSION;  // (o @version do mod, definido pelo Windhawk)
 #define TIMER_WHATSNEW 1493
 static void WhatsNewOpen();
 static void WhatsNewCheck() {
