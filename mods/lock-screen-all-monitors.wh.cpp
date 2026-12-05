@@ -2,7 +2,7 @@
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
 // @description     Wallpaper on every monitor at the lock and password screens: Windows' own, spanned or one per monitor, moving together with the mouse
-// @version         0.8
+// @version         0.8.1
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -1776,6 +1776,40 @@ enum LookSlot { kLookLockApp = 0, kLookLogonUI = 1 };
 // screen; Windows is fading LockApp's page (the copy with it) out or in.
 constexpr uint32_t kLookShown = 2, kLookFading = 4;
 
+// What the other monitors show: the zoom (around the main monitor's zoom
+// center, or a picture of its own around itself), how dark and blurred, and
+// the motion with the main picture's settle.
+struct SidesLook {
+    double zoomMain = 1, zoomOwn = 1, cx = 0, cy = 0, alpha = 0, blur = 0;
+    double moveX = 0, moveY = 0, settle = 1;
+};
+
+SidesLook MixLooks(const SidesLook& a, const SidesLook& b, double e) {
+    auto m = [e](double x, double y) { return x + (y - x) * e; };
+    return {m(a.zoomMain, b.zoomMain), m(a.zoomOwn, b.zoomOwn), m(a.cx, b.cx),
+            m(a.cy, b.cy),             m(a.alpha, b.alpha),     m(a.blur, b.blur),
+            m(a.moveX, b.moveX),       m(a.moveY, b.moveY),     m(a.settle, b.settle)};
+}
+
+bool SameLook(const SidesLook& a, const SidesLook& b) {
+    return std::abs(a.zoomMain - b.zoomMain) < 1e-5 && std::abs(a.zoomOwn - b.zoomOwn) < 1e-5 &&
+           std::abs(a.cx - b.cx) < 0.01 && std::abs(a.cy - b.cy) < 0.01 &&
+           std::abs(a.alpha - b.alpha) < 1e-3 && std::abs(a.blur - b.blur) < 1e-3 &&
+           std::abs(a.moveX - b.moveX) < 0.01 && std::abs(a.moveY - b.moveY) < 0.01 &&
+           std::abs(a.settle - b.settle) < 1e-4;
+}
+
+// The other monitors as the part drawing them shows them right now (the lock
+// screen helper, or LogonUI), written while its desktop is on screen. When
+// the other desktop comes on, its part starts from this: no jump at a switch.
+struct SharedSides {
+    LONG seq;  // Odd while being written.
+    uint32_t magic, pid, signIn;
+    SidesLook look;
+    uint64_t tick;
+};
+constexpr uint32_t kSidesMagic = 0x534D534C;  // "LSMS"
+
 class LookShare {
    public:
     bool Open(const std::wstring& dir) {
@@ -1783,9 +1817,40 @@ class LookShare {
             return true;
         if (dir.empty())
             return false;
-        data_ = static_cast<SharedLookSlot*>(
-            file_.Open(dir + L"look.bin", true, 2 * sizeof(SharedLookSlot)));
+        data_ = static_cast<SharedLookSlot*>(file_.Open(
+            dir + L"look.bin", true, 2 * sizeof(SharedLookSlot) + sizeof(SharedSides)));
+        sides_ = data_ ? reinterpret_cast<SharedSides*>(data_ + 2) : nullptr;
         return data_ != nullptr;
+    }
+
+    void WriteSides(bool signIn, const SidesLook& look) {
+        if (!sides_)
+            return;
+        InterlockedIncrement(&sides_->seq);
+        sides_->magic = kSidesMagic;
+        sides_->pid = GetCurrentProcessId();
+        sides_->signIn = signIn ? 1 : 0;
+        sides_->look = look;
+        sides_->tick = GetTickCount64();
+        InterlockedIncrement(&sides_->seq);
+    }
+
+    bool ReadSides(SharedSides& out) const {
+        if (!sides_)
+            return false;
+        for (int i = 0; i < 8; ++i) {
+            LONG before = *reinterpret_cast<const volatile LONG*>(&sides_->seq);
+            MemoryBarrier();
+            if (before & 1) {
+                YieldProcessor();
+                continue;
+            }
+            out = *const_cast<const SharedSides*>(sides_);
+            MemoryBarrier();
+            if (*reinterpret_cast<const volatile LONG*>(&sides_->seq) == before)
+                return out.magic == kSidesMagic;
+        }
+        return false;
     }
 
     void Write(int slot, bool hooked, double zoom, double dim, double cx, double cy,
@@ -1828,6 +1893,7 @@ class LookShare {
    private:
     MappedFile file_;
     SharedLookSlot* data_ = nullptr;
+    SharedSides* sides_ = nullptr;
 };
 
 // The mouse effect over the main monitor, sampled each frame by the part
@@ -1937,6 +2003,10 @@ constexpr double kSignInZoom = 1.02;
 // How long the main picture takes to ease from Windows' fitted look to 1:1
 // once the mod has hold of it.
 constexpr double kSettleMs = 500;
+// When a desktop comes on (lock screen to password screen and back), how long
+// the other monitors take to go from what they showed on the other desktop to
+// this one's look (Windows' sign-in timeline: same length, same ease).
+constexpr double kHandoverMs = kRevealMs;
 // How much the tint layer darkens at full strength, until the main
 // monitor's part reads it live: Windows' backdrop is solid black at 0.45
 // (read live on Windows 11 26300).
@@ -2024,14 +2094,52 @@ struct Pane {
     bool gdiReady = false;
     D2D1_MATRIX_3X2_F gdiPlace{};
     float gdiAlpha = 1, gdiBlur = 0;
+    bool warmFailed = false;  // Direct2D couldn't start while hidden: on screen.
+    HDC memDc = nullptr;  // GDI's frame in memory (see PaintGdi).
+    HBITMAP memBitmap = nullptr;
+    HGDIOBJ memOld = nullptr;
+    int memW = 0, memH = 0;
 };
 
-bool PaintGdi(Pane& p, HDC dc) {
+// GDI's copy of a pane's picture, built in memory and copied to the window in
+// one go, so a half-drawn frame never shows.
+void FreeGdiBuffer(Pane& p) {
+    if (p.memDc && p.memOld)
+        SelectObject(p.memDc, p.memOld);
+    if (p.memBitmap)
+        DeleteObject(p.memBitmap);
+    if (p.memDc)
+        DeleteDC(p.memDc);
+    p.memDc = nullptr;
+    p.memBitmap = nullptr;
+    p.memOld = nullptr;
+    p.memW = p.memH = 0;
+}
+
+// The picture where it goes, darkened, drawn with GDI: as a pane shows (until
+// Direct2D's first frame), and while its desktop is hidden (Direct2D's frames
+// from a hidden desktop never reach the screen; GDI's do).
+bool PaintGdi(Pane& p, HDC dc, bool log = true) {
     if (!p.gdiReady || p.image.pixels.empty())
         return false;
     RECT r;
     GetClientRect(p.window, &r);
-    FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    if (r.right <= 0 || r.bottom <= 0)
+        return false;
+    if (!p.memDc || p.memW != r.right || p.memH != r.bottom) {
+        FreeGdiBuffer(p);
+        p.memDc = CreateCompatibleDC(dc);
+        p.memBitmap = p.memDc ? CreateCompatibleBitmap(dc, r.right, r.bottom) : nullptr;
+        if (p.memBitmap) {
+            p.memOld = SelectObject(p.memDc, p.memBitmap);
+            p.memW = r.right;
+            p.memH = r.bottom;
+        } else {
+            FreeGdiBuffer(p);
+        }
+    }
+    HDC out = p.memDc ? p.memDc : dc;  // Straight to the window if no memory.
+    FillRect(out, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
     if (p.gdiAlpha < 0.999f) {
         bool blurred = p.gdiBlur > 0.5f && !p.blurImage.pixels.empty();
         const Image& img = blurred ? p.blurImage : p.image;
@@ -2043,9 +2151,9 @@ bool PaintGdi(Pane& p, HDC dc) {
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = BI_RGB;
         const auto& m = p.gdiPlace;
-        SetStretchBltMode(dc, blurred ? HALFTONE : COLORONCOLOR);
-        SetBrushOrgEx(dc, 0, 0, nullptr);
-        StretchDIBits(dc, int(std::lround(m._31)), int(std::lround(m._32)),
+        SetStretchBltMode(out, blurred ? HALFTONE : COLORONCOLOR);
+        SetBrushOrgEx(out, 0, 0, nullptr);
+        StretchDIBits(out, int(std::lround(m._31)), int(std::lround(m._32)),
                       int(std::lround(p.fullWidth * m._11)), int(std::lround(p.fullHeight * m._22)),
                       0, 0, int(img.width), int(img.height), img.pixels.data(), &bmi,
                       DIB_RGB_COLORS, SRCCOPY);
@@ -2054,13 +2162,13 @@ bool PaintGdi(Pane& p, HDC dc) {
             one.bmiHeader = bmi.bmiHeader;
             one.bmiHeader.biWidth = one.bmiHeader.biHeight = 1;
             void* bits = nullptr;
-            HBITMAP black = CreateDIBSection(dc, &one, DIB_RGB_COLORS, &bits, nullptr, 0);
-            HDC mem = black ? CreateCompatibleDC(dc) : nullptr;
+            HBITMAP black = CreateDIBSection(out, &one, DIB_RGB_COLORS, &bits, nullptr, 0);
+            HDC mem = black ? CreateCompatibleDC(out) : nullptr;
             if (mem) {
                 *static_cast<uint32_t*>(bits) = 0;
                 HGDIOBJ old = SelectObject(mem, black);
                 BLENDFUNCTION blend{AC_SRC_OVER, 0, BYTE(std::lround(p.gdiAlpha * 255)), 0};
-                GdiAlphaBlend(dc, 0, 0, r.right, r.bottom, mem, 0, 0, 1, 1, blend);
+                GdiAlphaBlend(out, 0, 0, r.right, r.bottom, mem, 0, 0, 1, 1, blend);
                 SelectObject(mem, old);
                 DeleteDC(mem);
             }
@@ -2068,9 +2176,11 @@ bool PaintGdi(Pane& p, HDC dc) {
                 DeleteObject(black);
         }
     }
+    if (out != dc)
+        BitBlt(dc, 0, 0, r.right, r.bottom, out, 0, 0, SRCCOPY);
     GdiFlush();
     static int logs = 0;
-    if (logs < 8) {
+    if (log && logs < 8) {
         ++logs;
         Trace(L"Drawn with GDI until Direct2D's first frame: %ld,%ld, darkened %.0f%%",
               p.rect.left, p.rect.top, p.gdiAlpha * 100);
@@ -2249,8 +2359,10 @@ class Stage {
             return;
         visible_ = show;
         if (!show) {
-            for (auto& p : panes_)
+            for (auto& p : panes_) {
                 ShowWindow(p->window, SW_HIDE);
+                FreeGdiBuffer(*p);
+            }
             ShowCover(false, L"hidden");
             if (!signIn_)
                 entrance_ = kEntranceNo;
@@ -2279,11 +2391,13 @@ class Stage {
                                                                          : kEntranceNo;
         }
         extra_ = ExtraLevel(now);
+        handoverAt_ = 0;
         UpdateLook(true);
         // Until the main monitor's part moves it, hold still in the
         // middle, where Windows shows its picture.
         if (!mainLive_)
             motion_ = Motion{};
+        Compose(now);
         for (auto& p : panes_) {
             PrepareGdi(*p);
             SetWindowPos(p->window, HWND_TOPMOST, p->rect.left, p->rect.top,
@@ -2318,7 +2432,7 @@ class Stage {
     // there to follow (its zoom and darkening can change any frame).
     bool Moves() const {
         return manifest_.motion.on || mainAlive_ || sim_.kind() != fx::Kind::None ||
-               coverOn_ || entrance_ != kEntranceNo ||
+               coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
                (manifest_.extra != kExtraBoth && (manifest_.blur > 0 || manifest_.dim > 0));
     }
     bool Rendered() const { return rendered_; }
@@ -2338,8 +2452,10 @@ class Stage {
             ++screenLogs_;
             Trace(input ? L"On screen" : L"Off screen");
         }
-        if (input && !onScreen_)
+        if (input && !onScreen_) {
             onScreenAt_ = now;
+            framesLogged_ = 0;
+        }
         onScreen_ = input;
         if (cover_)
             UpdateCover(now, input);
@@ -2386,6 +2502,8 @@ class Stage {
                 MarkDirty();
             }
         }
+        if (input && !hadInput_)
+            StartHandover(now);
         hadInput_ = input;
         double level = ExtraLevel(now);
         bool extraChanged = std::abs(level - extra_) > 1e-4;
@@ -2434,7 +2552,17 @@ class Stage {
         }
         if (input && share_)
             share_->Write(canMove ? motion_ : Motion{});
-        bool dirty = changed || lookChanged;
+        bool handing = handoverAt_ > 0;
+        if (handing)
+            MarkDirty();
+        bool dirty = changed || lookChanged || handing;
+        // Off screen: these windows hold what the other desktop's monitors
+        // show right now (the other part's), so the moment this desktop comes
+        // on they show the same thing; from there they ease to this one's.
+        SidesLook other;
+        bool haveOther = !input && OtherSides(other);
+        if (haveOther && (!otherDrawn_ || !SameLook(other, frame_)))
+            MarkDirty();
         for (auto& p : panes_)
             dirty = dirty || p->dirty;
         if (coverOn_)
@@ -2442,20 +2570,35 @@ class Stage {
         // Deciding whether the lock is coming on, or covering it: no Direct2D
         // yet (its first frame takes a while here and would hold the cover up
         // past its time). GDI drew the still picture; Direct2D takes over after.
-        if (entrance_ == kEntranceDeciding || (signIn_ && entrance_ == kEntranceOn))
+        if (entrance_ == kEntranceDeciding || (signIn_ && entrance_ == kEntranceOn)) {
+            if (input && look_)
+                look_->WriteSides(signIn_, frame_);
             return false;
-        // Off screen too (ten times a second), so the moment this desktop
-        // shows they're already right: never a frame left from before.
+        }
+        // Off screen too (with GDI, up to 20 times a second), so the moment
+        // this desktop shows they're already right: never a frame left from
+        // before.
         if (input) {
             hiddenRenderOff_ = false;
-            if (dirty)
+            otherDrawn_ = false;
+            if (dirty) {
+                Compose(now);
                 RenderAll();
+            }
+            // What's on these monitors now, for the other desktop's part.
+            if (look_)
+                look_->WriteSides(signIn_, frame_);
         } else if (dirty && !hiddenRenderOff_ && now >= nextHiddenRender_) {
-            nextHiddenRender_ = now + 100;
+            nextHiddenRender_ = now + 50;
+            if (haveOther)
+                frame_ = other;
+            else
+                Compose(now);
+            otherDrawn_ = haveOther;
             RenderAll(true);
         }
         bool revealing = signIn_ && phaseStart_ > 0 && now - phaseStart_ < kRevealMs + 50;
-        return input && (lookChanged || extraChanged || fxActive || revealing ||
+        return input && (lookChanged || extraChanged || fxActive || revealing || handing ||
                          (canMove && (changed || StillMoving(motion_))));
     }
 
@@ -2468,7 +2611,7 @@ class Stage {
         int page = g_pagePicture;
         double unknownSince = std::max(shownAt_, double(g_pageUnknownAt));
         // LogonUI covering the lock coming on: the picture as the lock
-        // screen starts (fitted, still), not Windows' black.
+        // screen starts (1:1, still), not Windows' black.
         bool rest = signIn_ && entrance_ == kEntranceOn;
         bool black = !rest && signIn_ &&
                      (page == 0 || (page < 0 && ClockMs() - unknownSince < 1500));
@@ -2507,12 +2650,14 @@ class Stage {
                 cy = std::clamp(s.centerY, 0.0, 1.0);
             }
         }
-        // Not moved by the mod: Windows shows the main picture (which has
-        // the travel margin) fitted to the monitor, a little smaller. Once
-        // hooked, the main one eases to 1:1 (settle 0 -> 1); these follow.
-        double settle = live && alive ? std::clamp(s.scale, 0.0, 1.0) : 0.0;
+        // Every part shows the picture 1:1, the main monitor's too: LockApp's
+        // copy from its first frame, LogonUI's from before it's drawn. Only
+        // LogonUI's, if taken while already on screen, eases from Windows'
+        // fitted look (a little smaller: the picture has the travel margin)
+        // to 1:1 (settle 0 -> 1); these follow it then.
+        double settle = live && alive ? std::clamp(s.scale, 0.0, 1.0) : 1.0;
         double fitted = 1.0 / std::max(1.0, mainScale_);
-        double spanZoom = zoom * (live ? fitted + (1 - fitted) * settle : fitted);
+        double spanZoom = zoom * (fitted + (1 - fitted) * settle);
         POINT center{LONG(mainRect_.left + cx * Width(mainRect_)),
                      LONG(mainRect_.top + cy * Height(mainRect_))};
         bool changed = force || std::abs(spanZoom - zoomMain_) > 1e-5 ||
@@ -2561,13 +2706,60 @@ class Stage {
     // offScreen: this desktop isn't showing; a failure there only stops
     // these early renders until it shows (no retry wait for later).
     void RenderAll(bool offScreen = false) {
+        if (offScreen) {
+            RenderHidden();
+            return;
+        }
         for (auto& p : panes_)
-            if (!Render(*p, offScreen) && offScreen) {
-                hiddenRenderOff_ = true;
+            Render(*p);
+        if (coverOn_)
+            Render(*cover_);
+        landed_ = frame_;
+        // The first frames after this desktop came on, for the debug log:
+        // each one starts where the last left off.
+        if (!offScreen && !panes_.empty() && framesLogged_ < 12 && onScreenAt_ > 0 &&
+            frameLogs_ < 240) {
+            ++framesLogged_;
+            ++frameLogs_;
+            Trace(L"Frame %d, %.0f ms on: zoom %.4f, darkened %.1f%%, moved %.1f,%.1f%s",
+                  framesLogged_, ClockMs() - onScreenAt_, frame_.zoomMain, frame_.alpha * 100,
+                  frame_.moveX * frame_.settle, frame_.moveY * frame_.settle,
+                  handoverAt_ > 0 ? L" (from the other desktop's)" : L"");
+        }
+    }
+
+    // This desktop hidden: Direct2D's frames never reach the screen from here
+    // (its swap chain is occluded and drops them, tested in Windows
+    // Sandbox), GDI's do. So the frame is painted with GDI, and is on these
+    // monitors the moment the desktop comes on. Direct2D's target and pictures
+    // are still made here once (the first take a while), so the first frame
+    // on screen is quick.
+    void RenderHidden() {
+        bool painted = false;
+        auto paint = [&](Pane& p) {
+            if (!p.target && !p.warmFailed && !Render(p, true))
+                p.warmFailed = true;
+            PrepareGdi(p);
+            HDC dc = GetDC(p.window);
+            if (!dc)
                 return;
+            if (PaintGdi(p, dc, false)) {
+                p.dirty = false;
+                painted = true;
             }
-        if (coverOn_ && !Render(*cover_, offScreen) && offScreen)
-            hiddenRenderOff_ = true;
+            ReleaseDC(p.window, dc);
+        };
+        for (auto& p : panes_)
+            paint(*p);
+        if (coverOn_)
+            paint(*cover_);
+        if (painted)
+            landed_ = frame_;
+        if (painted && !hiddenLogged_) {
+            hiddenLogged_ = true;
+            Trace(L"Off screen: drawn with GDI (zoom %.4f, darkened %.1f%%)", frame_.zoomMain,
+                  frame_.alpha * 100);
+        }
     }
 
     void Clear() {
@@ -2581,6 +2773,7 @@ class Stage {
             p.dimBrush = nullptr;
             p.dc = nullptr;
             p.target = nullptr;
+            FreeGdiBuffer(p);
             if (p.window)
                 DestroyWindow(p.window);
         };
@@ -2647,18 +2840,19 @@ class Stage {
 
     // Picture -> desktop (monitor plus margins, moved by the motion), zoomed
     // around the main monitor's center, -> this window.
+    // Drawn with frame_ (see Compose).
     D2D1::Matrix3x2F Place(const Pane& p) const {
-        bool moving = manifest_.motion.on;
-        double travel = p.aroundMain ? settle_ : 1.0;  // With the main one.
-        float ox = float(p.marginX + (moving ? motion_.x * travel : 0));
-        float oy = float(p.marginY + (moving ? motion_.y * travel : 0));
+        const SidesLook& f = frame_;
+        double travel = p.aroundMain ? f.settle : 1.0;  // With the main one.
+        float ox = float(p.marginX + f.moveX * travel);
+        float oy = float(p.marginY + f.moveY * travel);
         auto toDesktop = D2D1::Matrix3x2F::Translation(float(p.rect.left) - ox,
                                                        float(p.rect.top) - oy);
         // One picture across the monitors zooms around the main monitor's
         // zoom center; a picture of its own around itself.
-        float z = float(p.aroundMain ? zoomMain_ : zoomOwn_);
+        float z = float(p.aroundMain ? f.zoomMain : f.zoomOwn);
         D2D1_POINT_2F at = p.aroundMain
-                               ? D2D1::Point2F(float(center_.x), float(center_.y))
+                               ? D2D1::Point2F(float(f.cx), float(f.cy))
                                : D2D1::Point2F(float(p.rect.left + p.rect.right) / 2,
                                                float(p.rect.top + p.rect.bottom) / 2);
         auto toWindow =
@@ -2666,10 +2860,77 @@ class Stage {
         return toDesktop * D2D1::Matrix3x2F::Scale(z, z, at) * toWindow;
     }
 
+    // This part's own look right now.
+    SidesLook LiveLook() const {
+        SidesLook l;
+        l.zoomMain = zoomMain_;
+        l.zoomOwn = zoomOwn_;
+        l.cx = center_.x;
+        l.cy = center_.y;
+        double extra = std::clamp(manifest_.dim, 0, 80) / 100.0 * extra_;
+        l.alpha = 1.0 - (1.0 - extra) * (1.0 - std::clamp(dim_, 0.0, 1.0));
+        l.blur = manifest_.blur > 0 ? std::clamp(extra_, 0.0, 1.0) : 0;
+        l.moveX = manifest_.motion.on ? motion_.x : 0;
+        l.moveY = manifest_.motion.on ? motion_.y : 0;
+        l.settle = settle_;
+        return l;
+    }
+
+    // What to draw now (frame_): this part's own look, or, just after its
+    // desktop came on, on the way there from what the other desktop showed.
+    void Compose(double now) {
+        SidesLook live = LiveLook();
+        if (handoverAt_ > 0) {
+            double t = (now - handoverAt_) / kHandoverMs;
+            if (t < 1) {
+                frame_ = MixLooks(from_, live, CubicEaseOut(t));
+                return;
+            }
+            handoverAt_ = 0;
+        }
+        frame_ = live;
+    }
+
+    // The other part's monitors, if its desktop was on screen a moment ago.
+    bool OtherSides(SidesLook& out) const {
+        SharedSides s{};
+        if (!look_ || !look_->ReadSides(s) || s.pid == GetCurrentProcessId() ||
+            (s.signIn != 0) == signIn_ || GetTickCount64() - s.tick > 500)
+            return false;
+        out = s.look;
+        return true;
+    }
+
+    // This desktop just came on: the other monitors start from what they
+    // showed on the other desktop (lock screen or password screen) and ease
+    // to this one's look on Windows' sign-in timeline. No jump at a switch,
+    // either way, in any setting.
+    void StartHandover(double now) {
+        SidesLook other;
+        handoverAt_ = 0;
+        if (!OtherSides(other))
+            return;
+        // From what these windows hold (the other desktop's look, painted a
+        // moment ago while hidden), so the first frame drawn here follows on.
+        if (otherDrawn_)
+            other = landed_;
+        if (SameLook(other, LiveLook()))
+            return;
+        from_ = other;
+        handoverAt_ = now;
+        MarkDirty();
+        if (handoverLogs_ < 40) {
+            ++handoverLogs_;
+            Trace(L"From the %s's look (zoom %.3f, darkened %.0f%%) to this one's",
+                  signIn_ ? L"lock screen" : L"password screen", other.zoomMain,
+                  other.alpha * 100);
+        }
+    }
+
     void PrepareGdi(Pane& p) {
         p.gdiPlace = Place(p);
         p.gdiAlpha = DimAlpha();
-        p.gdiBlur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
+        p.gdiBlur = float(frame_.blur);
         p.gdiReady = true;
     }
 
@@ -2679,6 +2940,7 @@ class Stage {
         coverOn_ = on;
         Pane& c = *cover_;
         if (on) {
+            Compose(ClockMs());
             PrepareGdi(c);
             SetWindowPos(c.window, HWND_TOPMOST, c.rect.left, c.rect.top, Width(c.rect),
                          Height(c.rect), SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
@@ -2686,6 +2948,7 @@ class Stage {
             c.dirty = true;
         } else {
             ShowWindow(c.window, SW_HIDE);
+            FreeGdiBuffer(c);
         }
         if (coverLogs_ < 60) {
             ++coverLogs_;
@@ -2713,6 +2976,8 @@ class Stage {
                     entranceSeen_ = false;
                     UpdateLook(true);
                     extra_ = ExtraLevel(now);
+                    handoverAt_ = 0;
+                    Compose(now);
                     for (auto& p : panes_) {
                         PrepareGdi(*p);
                         RedrawWindow(p->window, nullptr, nullptr,
@@ -2790,11 +3055,8 @@ class Stage {
     }
 
     // Windows' darkening of the main monitor, copied, with the darken
-    // setting on top (as far as its timeline has come).
-    float DimAlpha() const {
-        double extra = std::clamp(manifest_.dim, 0, 80) / 100.0 * extra_;
-        return float(1.0 - (1.0 - extra) * (1.0 - std::clamp(dim_, 0.0, 1.0)));
-    }
+    // setting on top (as far as its timeline has come), as drawn now.
+    float DimAlpha() const { return float(std::clamp(frame_.alpha, 0.0, 1.0)); }
 
     bool Render(Pane& p, bool offScreen = false) {
         double now = ClockMs();
@@ -2843,7 +3105,7 @@ class Stage {
             if (p.bitmap) {
                 auto place = Place(p);
                 const auto full = D2D1::RectF(0, 0, float(p.fullWidth), float(p.fullHeight));
-                float blur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
+                float blur = float(std::clamp(frame_.blur, 0.0, 1.0));
                 bool blurOn = p.blurBitmap && blur > 0.002f;
                 bool drawn = false, blurDrawn = false;
                 if (sim_.Active() && p.dc) {
@@ -2957,6 +3219,8 @@ class Stage {
         p.failures = 0;
         p.dirty = false;
         p.gdiReady = false;  // Direct2D has it now.
+        if (!offScreen)
+            FreeGdiBuffer(p);  // Needed again only while hidden.
         rendered_ = true;
         return true;
     }
@@ -2982,6 +3246,13 @@ class Stage {
     double zoomMain_ = 1.0, zoomOwn_ = 1.0, dim_ = 0;  // In use now.
     double settle_ = 1.0;  // The main picture's settle (motion scales with it).
     POINT center_{};
+    SidesLook frame_;          // As drawn (see Compose).
+    SidesLook from_;           // What the other desktop showed (handover).
+    SidesLook landed_;         // Last drawn where it shows (see RenderHidden).
+    bool hiddenLogged_ = false;
+    double handoverAt_ = 0;    // When this desktop came on; 0 = no handover.
+    bool otherDrawn_ = false;  // Off screen: drawn with the other part's look.
+    int handoverLogs_ = 0, framesLogged_ = 0, frameLogs_ = 0;
     bool mainLive_ = false, mainAlive_ = false, heldLogged_ = false, noPicture_ = false;
     double lastTick_ = 0, shownAt_ = 0, lastInputAt_ = 0;
     double regainAt_ = 0;                          // This desktop came on screen.
@@ -5447,7 +5718,7 @@ double ExtraLevelHere(const Manifest& m) {
     return from + (to - from) * CubicEaseOut(t);
 }
 
-bool g_lockPointerWorks = false, g_lockOnScreen = false;  // LockApp's UI thread.
+bool g_lockOnScreen = false;  // LockApp's UI thread.
 int g_lockScreenLogs = 0;
 
 // LogonUI's picture went away (Windows tore the page down: signing out). Until
@@ -5562,7 +5833,7 @@ void UpdateBackground() {
         return;
     }
     if (h->frames++ == 0)
-        Trace(L"First frame after hooking, %.0f ms in", ClockMs() - h->hookedAt);
+        Trace(L"First frame after hooking, %.0f ms in", ClockMs() - g_bgHookedAt);
     try {
         auto fe = h->element.get();
         auto target = h->target.get();
@@ -5588,29 +5859,22 @@ void UpdateBackground() {
         double now = ClockMs();
         bool logonUI = LookSlotHere() == kLookLogonUI;
         // Frames stop while the screen is hidden (LockApp sleeps between
-        // locks): the first one after a gap starts the settle again, from
-        // Windows' own look, on this very frame. LogonUI's page comes in
-        // under the lock screen's picture, which is 1:1 already: no settle.
+        // locks): the first one after a gap puts it back as it was (1:1),
+        // on this very frame. LockApp's copy stays 1:1 throughout, on screen
+        // or off (the password screen up, the lock just starting), so it
+        // never shows smaller and grows: the lock coming on and the way back
+        // from the password screen start where the others are.
         if (h->lastFrameAt > 0 && now - h->lastFrameAt > 1000) {
-            h->hookedAt = logonUI ? now - kSettleMs : now;
+            h->hookedAt = now - kSettleMs;
             h->applied = false;
         }
         h->lastFrameAt = now;
-        // LockApp, while its desktop isn't on screen (the password screen is
-        // up, or the lock is just starting): the copy rests just where
-        // Windows' own lock picture is (fitted, in the middle), so whatever
-        // shows first at the next lock matches it; on screen it eases to
-        // 1:1, the other monitors with it. Only once the pointer has been
-        // read here at all (else it would never move).
         if (!logonUI) {
             POINT pointer;
             bool onScreen = GetCursorPos(&pointer) != FALSE;
-            g_lockPointerWorks = g_lockPointerWorks || onScreen;
-            if (g_lockPointerWorks && !onScreen)
-                h->hookedAt = now;
             if (onScreen != g_lockOnScreen && g_lockScreenLogs < 40) {
                 ++g_lockScreenLogs;
-                Trace(onScreen ? L"On screen" : L"Off screen; resting where Windows' picture is");
+                Trace(onScreen ? L"On screen" : L"Off screen");
             }
             g_lockOnScreen = onScreen;
         }
@@ -5839,7 +6103,9 @@ void HookBackground(const wux::FrameworkElement& fe,
     h->thread = GetCurrentThreadId();
     h->applied = false;
     h->lookLogs = 0;
-    h->hookedAt = ClockMs();
+    // LockApp's copy is the mod's own: 1:1 from its first frame. LogonUI's
+    // picture, taken while on screen, eases from Windows' fitted look.
+    h->hookedAt = ClockMs() - (LookSlotHere() == kLookLogonUI ? 0 : kSettleMs);
     h->lastFrameAt = 0;
     h->rawX = h->rawY = 0;
     h->loggedZoom = h->loggedDim = -1;
