@@ -1571,10 +1571,11 @@ static bool HookSettings(HMODULE module) {
         Wh_Log(L"Unsupported SettingsHandlers_Devices build");
         return false;
     }
-    // Match the exact decorated names of the C++/CX interface methods.
+    // The C++/CX implementations and adjustment thunks have identical
+    // undecorated names. Match decorated symbols to select the implementations.
     const WH_HOOK_SYMBOLS_OPTIONS options{sizeof(WH_HOOK_SYMBOLS_OPTIONS),
                                           nullptr, TRUE, nullptr};
-    const WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    const WindhawkUtils::SYMBOL_HOOK settingsHandlers_DevicesDllHooks[] = {
         {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsApplicable@"
           L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
          &origApplicable,
@@ -1589,7 +1590,8 @@ static bool HookSettings(HMODULE module) {
          &origInvoke,
          InvokeHook},
     };
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks),
+    if (!WindhawkUtils::HookSymbols(module, settingsHandlers_DevicesDllHooks,
+                                    ARRAYSIZE(settingsHandlers_DevicesDllHooks),
                                     &options)) {
         Wh_Log(L"Settings symbols not found or hooks failed");
         return false;
