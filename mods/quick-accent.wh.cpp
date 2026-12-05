@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id                  quick-accent
 // @name                Quick Accent
-// @description         Type accents and special characters by holding a key and selecting an alternative.
+// @description         Type accented characters by holding a key and choosing a variant. Turkish is the default character set.
 // @version             1.2
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
@@ -13,8 +13,9 @@
 /*
 # Quick Accent
 
-Hold a letter and press **Space**. While holding the letter, use Space or the
-arrow keys to select a character, then release the letter to insert it.
+Hold a letter for the input delay, then press **Space**. While holding the
+letter, use Space or the arrow keys to select a character, then release the
+letter to insert it.
 For example, hold **G**, press Space and release **G** to type **ğ**.
 In hold-only mode, press Space or an arrow after the picker appears to make a selection.
 For **Custom hotkey**, hold the base key for the input delay, then press your
@@ -33,9 +34,7 @@ Turkish is enabled by default. To enable more sets, open Settings, click
 Under **Input languages**, choose which Windows input languages can open the
 picker. To allow English only, select **English**. Add more rows to allow
 multiple languages, or choose **Any language** to allow all layouts.
-Choose **All character sets** to enable every set. The default entry uses
-your previous selection when upgrading from a version with a text field or
-checkboxes. To use Turkish only, select **Turkish** explicitly.
+Choose **All character sets** to enable every set.
 
 The picker keeps focus in the active application.
 
@@ -64,12 +63,11 @@ which builds on Damien Leroy's PowerAccent. The picker is native Win32.
 - HoldDuration: 500
   $name: Hold duration (ms)
   $description: Delay when the base key itself opens the picker.
-- SelectedCharacterSets: [default]
+- SelectedCharacterSets: [TK]
   $name: Character sets
   $description: Add a row and choose a set from the list. Use the arrow beside a row to remove it.
   $options:
     - "": Choose a language or special character set
-    - "default": Turkish by default / previously saved sets
     - "all": All character sets
     - "BE": Belarusian
     - "BE_CYRL": Belarusian Cyrillic
@@ -199,6 +197,7 @@ which builds on Damien Leroy's PowerAccent. The picker is native Win32.
 #include <array>
 #include <climits>
 #include <cwctype>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -214,7 +213,6 @@ struct Mapping {
 };
 
 struct CharacterSet {
-    std::wstring_view name;
     std::wstring_view code;
     std::initializer_list<Mapping> mappings;
 };
@@ -222,7 +220,7 @@ struct CharacterSet {
 
 // PowerToys character mappings. The MIT notice is at the end of this file.
 constexpr CharacterSet kCharacterSets[] = {
-    {L"Belarusian", L"BE", {
+    {L"BE", { // Belarusian
         {'C', {L"ć", L"č"}},
         {'L', {L"ł"}},
         {'N', {L"ń"}},
@@ -231,19 +229,19 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ź", L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"«", L"»"}},
     }},
-    {L"Belarusian Cyrillic", L"BE_CYRL", {
+    {L"BE_CYRL", { // Belarusian Cyrillic
         {'E', {L"ё"}},
         {'G', {L"ґ"}},
         {'I', {L"і"}},
         {'U', {L"ў"}},
         {VK_OEM_COMMA, {L"’", L"„", L"“", L"«", L"»"}},
     }},
-    {L"Bulgarian", L"BG", {
+    {L"BG", { // Bulgarian
         {'E', {L"€"}},
         {'I', {L"ѝ"}},
         {VK_OEM_COMMA, {L"„", L"“", L"«", L"»"}},
     }},
-    {L"Catalan", L"CA", {
+    {L"CA", { // Catalan
         {'1', {L"¡"}},
         {'A', {L"à", L"á"}},
         {'C', {L"ç"}},
@@ -256,7 +254,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {VK_OEM_COMMA, {L"¿", L"?", L"¡", L"!", L"«", L"»", L"“", L"”", L"‘", L"’"}},
         {VK_OEM_2, {L"¿"}},
     }},
-    {L"Crimean Tatar", L"CRH", {
+    {L"CRH", { // Crimean Tatar
         {'A', {L"â"}},
         {'C', {L"ç"}},
         {'E', {L"€"}},
@@ -269,7 +267,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'T', {L"₺"}},
         {'U', {L"ü"}},
     }},
-    {L"Welsh", L"CY", {
+    {L"CY", { // Welsh
         {'A', {L"â", L"ä", L"à", L"á"}},
         {'E', {L"ê", L"ë", L"è", L"é"}},
         {'I', {L"î", L"ï", L"ì", L"í"}},
@@ -280,7 +278,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'W', {L"ŵ", L"ẅ", L"ẁ", L"ẃ"}},
         {VK_OEM_COMMA, {L"‘", L"’", L"“", L"”"}},
     }},
-    {L"Czech", L"CZ", {
+    {L"CZ", { // Czech
         {'A', {L"á"}},
         {'C', {L"č"}},
         {'D', {L"ď"}},
@@ -296,7 +294,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"‘", L"»", L"«", L"›", L"‹"}},
     }},
-    {L"German", L"DE", {
+    {L"DE", { // German
         {'A', {L"ä"}},
         {'E', {L"€"}},
         {'O', {L"ö"}},
@@ -304,13 +302,13 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ü"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"‘", L"»", L"«", L"›", L"‹"}},
     }},
-    {L"Danish", L"DK", {
+    {L"DK", { // Danish
         {'A', {L"å", L"æ"}},
         {'E', {L"€"}},
         {'O', {L"ø"}},
         {VK_OEM_COMMA, {L"»", L"«", L"“", L"”", L"›", L"‹", L"‘", L"’"}},
     }},
-    {L"Greek", L"EL", {
+    {L"EL", { // Greek
         {'A', {L"α", L"ά"}},
         {'B', {L"β"}},
         {'C', {L"χ"}},
@@ -334,7 +332,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ζ"}},
         {VK_OEM_COMMA, {L"“", L"”", L"«", L"»"}},
     }},
-    {L"Esperanto", L"EPO", {
+    {L"EPO", { // Esperanto
         {'C', {L"ĉ"}},
         {'G', {L"ĝ"}},
         {'H', {L"ĥ"}},
@@ -342,7 +340,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'S', {L"ŝ"}},
         {'U', {L"ŭ"}},
     }},
-    {L"Estonian", L"EST", {
+    {L"EST", { // Estonian
         {'A', {L"ä"}},
         {'E', {L"€"}},
         {'O', {L"ö", L"õ"}},
@@ -351,13 +349,13 @@ constexpr CharacterSet kCharacterSets[] = {
         {'S', {L"š"}},
         {VK_OEM_COMMA, {L"„", L"“", L"«", L"»"}},
     }},
-    {L"Finnish", L"FI", {
+    {L"FI", { // Finnish
         {'A', {L"ä", L"å"}},
         {'E', {L"€"}},
         {'O', {L"ö"}},
         {VK_OEM_COMMA, {L"”", L"’", L"»"}},
     }},
-    {L"French", L"FR", {
+    {L"FR", { // French
         {'A', {L"à", L"â", L"á", L"ä", L"ã", L"æ"}},
         {'C', {L"ç"}},
         {'E', {L"é", L"è", L"ê", L"ë", L"€"}},
@@ -367,7 +365,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Y', {L"ÿ", L"ý"}},
         {VK_OEM_COMMA, {L"«", L"»", L"‹", L"›", L"“", L"”", L"‘", L"’"}},
     }},
-    {L"Irish", L"GA", {
+    {L"GA", { // Irish
         {'A', {L"á"}},
         {'E', {L"é", L"€"}},
         {'I', {L"í"}},
@@ -375,7 +373,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ú"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’"}},
     }},
-    {L"Scottish Gaelic", L"GD", {
+    {L"GD", { // Scottish Gaelic
         {'A', {L"à"}},
         {'E', {L"è"}},
         {'I', {L"ì"}},
@@ -384,7 +382,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ù"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’"}},
     }},
-    {L"Hebrew", L"HE", {
+    {L"HE", { // Hebrew
         {'A', {L"שׂ", L"שׁ", L"\u05b0"}},
         {'B', {L"׆"}},
         {'E', {L"\u05b8", L"\u05b3", L"\u05bb"}},
@@ -402,7 +400,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {VK_OEM_PERIOD, {L"\u05ab", L"\u05bd", L"\u05bf"}},
         {VK_OEM_MINUS, {L"־"}},
     }},
-    {L"Croatian", L"HR", {
+    {L"HR", { // Croatian
         {'C', {L"ć", L"č"}},
         {'D', {L"đ"}},
         {'E', {L"€"}},
@@ -410,7 +408,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"»", L"«"}},
     }},
-    {L"Hungarian", L"HU", {
+    {L"HU", { // Hungarian
         {'A', {L"á"}},
         {'E', {L"é"}},
         {'I', {L"í"}},
@@ -419,7 +417,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Y', {L"ÿ", L"ý"}},
         {VK_OEM_COMMA, {L"„", L"”", L"»", L"«"}},
     }},
-    {L"Icelandic", L"IS", {
+    {L"IS", { // Icelandic
         {'A', {L"á", L"æ"}},
         {'D', {L"ð"}},
         {'E', {L"é"}},
@@ -430,7 +428,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'T', {L"þ"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"‘"}},
     }},
-    {L"Italian", L"IT", {
+    {L"IT", { // Italian
         {'A', {L"à"}},
         {'E', {L"è", L"é", L"ə", L"€"}},
         {'I', {L"ì", L"í"}},
@@ -438,7 +436,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ù", L"ú"}},
         {VK_OEM_COMMA, {L"«", L"»", L"“", L"”", L"‘", L"’"}},
     }},
-    {L"Kurdish", L"KU", {
+    {L"KU", { // Kurdish
         {'C', {L"ç"}},
         {'E', {L"ê", L"€"}},
         {'I', {L"î"}},
@@ -450,7 +448,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"û", L"ü"}},
         {VK_OEM_COMMA, {L"«", L"»", L"“", L"”"}},
     }},
-    {L"Lithuanian", L"LT", {
+    {L"LT", { // Lithuanian
         {'A', {L"ą"}},
         {'C', {L"č"}},
         {'E', {L"ę", L"ė", L"€"}},
@@ -460,7 +458,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"‘"}},
     }},
-    {L"Māori", L"MI", {
+    {L"MI", { // Māori
         {'A', {L"ā"}},
         {'E', {L"ē"}},
         {'I', {L"ī"}},
@@ -469,12 +467,12 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ū"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’"}},
     }},
-    {L"Macedonian", L"MK", {
+    {L"MK", { // Macedonian
         {'E', {L"ѐ"}},
         {'I', {L"ѝ"}},
         {VK_OEM_COMMA, {L"„", L"“", L"’", L"‘"}},
     }},
-    {L"Maltese", L"MT", {
+    {L"MT", { // Maltese
         {'A', {L"à"}},
         {'C', {L"ċ"}},
         {'E', {L"è", L"€"}},
@@ -485,7 +483,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ù"}},
         {'Z', {L"ż"}},
     }},
-    {L"Dutch", L"NL", {
+    {L"NL", { // Dutch
         {'A', {L"á", L"à", L"ä"}},
         {'C', {L"ç"}},
         {'E', {L"é", L"è", L"ë", L"ê", L"€"}},
@@ -495,14 +493,14 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ú", L"ü", L"û"}},
         {VK_OEM_COMMA, {L"“", L"„", L"”", L"‘", L",", L"’"}},
     }},
-    {L"Norwegian", L"NO", {
+    {L"NO", { // Norwegian
         {'A', {L"å", L"æ"}},
         {'E', {L"€", L"é"}},
         {'O', {L"ø"}},
         {'S', {L"$"}},
         {VK_OEM_COMMA, {L"«", L"»", L",", L"‘", L"’", L"„", L"“"}},
     }},
-    {L"Pinyin", L"PI", {
+    {L"PI", { // Pinyin
         {'1', {L"\u0304", L"ˉ"}},
         {'2', {L"\u0301", L"ˊ"}},
         {'3', {L"\u030c", L"ˇ"}},
@@ -522,13 +520,13 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ẑ"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’", L"「", L"」", L"『", L"』"}},
     }},
-    {L"Pitjantjatjara", L"PJT", {
+    {L"PJT", { // Pitjantjatjara
         {'L', {L"ḻ"}},
         {'N', {L"ṉ"}},
         {'R', {L"ṟ"}},
         {'T', {L"ṯ"}},
     }},
-    {L"Polish", L"PL", {
+    {L"PL", { // Polish
         {'A', {L"ą"}},
         {'C', {L"ć"}},
         {'E', {L"ę", L"€"}},
@@ -539,7 +537,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ż", L"ź"}},
         {VK_OEM_COMMA, {L"„", L"”", L"‘", L"’", L"»", L"«"}},
     }},
-    {L"Portuguese", L"PT", {
+    {L"PT", { // Portuguese
         {'A', {L"á", L"à", L"â", L"ã", L"ª"}},
         {'C', {L"ç"}},
         {'E', {L"é", L"ê", L"€"}},
@@ -549,14 +547,14 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ú"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’", L"«", L"»"}},
     }},
-    {L"Romanian", L"RO", {
+    {L"RO", { // Romanian
         {'A', {L"ă", L"â"}},
         {'I', {L"î"}},
         {'S', {L"ș"}},
         {'T', {L"ț"}},
         {VK_OEM_COMMA, {L"„", L"”", L"«", L"»"}},
     }},
-    {L"Slovak", L"SK", {
+    {L"SK", { // Slovak
         {'A', {L"á", L"ä"}},
         {'C', {L"č"}},
         {'D', {L"ď"}},
@@ -573,14 +571,14 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"‘", L"»", L"«", L"›", L"‹"}},
     }},
-    {L"Slovenian", L"SL", {
+    {L"SL", { // Slovenian
         {'C', {L"č", L"ć"}},
         {'E', {L"€"}},
         {'S', {L"š"}},
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"»", L"«"}},
     }},
-    {L"Spanish", L"SP", {
+    {L"SP", { // Spanish
         {'1', {L"¡"}},
         {'A', {L"á"}},
         {'E', {L"é", L"€"}},
@@ -593,26 +591,26 @@ constexpr CharacterSet kCharacterSets[] = {
         {VK_OEM_COMMA, {L"¿", L"?", L"¡", L"!", L"«", L"»", L"“", L"”", L"‘", L"’"}},
         {VK_OEM_2, {L"¿"}},
     }},
-    {L"Serbian Latin", L"SR", {
+    {L"SR", { // Serbian Latin
         {'C', {L"ć", L"č"}},
         {'D', {L"đ"}},
         {'S', {L"š"}},
         {'Z', {L"ž"}},
         {VK_OEM_COMMA, {L"„", L"“", L"‚", L"’", L"»", L"«", L"›", L"‹"}},
     }},
-    {L"Serbian Cyrillic", L"SR_CYRL", {
+    {L"SR_CYRL", { // Serbian Cyrillic
         {'D', {L"ђ", L"џ"}},
         {'L', {L"љ"}},
         {'N', {L"њ"}},
         {'C', {L"ћ"}},
     }},
-    {L"Swedish", L"SV", {
+    {L"SV", { // Swedish
         {'A', {L"å", L"ä"}},
         {'E', {L"é"}},
         {'O', {L"ö"}},
         {VK_OEM_COMMA, {L"”", L"’", L"»", L"«"}},
     }},
-    {L"Turkish", L"TK", {
+    {L"TK", { // Turkish
         {'A', {L"â"}},
         {'C', {L"ç"}},
         {'E', {L"ë", L"€"}},
@@ -624,7 +622,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ü", L"û"}},
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’", L"«", L"»", L"‹", L"›"}},
     }},
-    {L"Vietnamese", L"VI", {
+    {L"VI", { // Vietnamese
         {'A', {L"à", L"ả", L"ã", L"á", L"ạ", L"ă", L"ằ", L"ẳ", L"ẵ", L"ắ", L"ặ", L"â", L"ầ", L"ẩ", L"ẫ", L"ấ", L"ậ"}},
         {'D', {L"đ", L"₫"}},
         {'E', {L"è", L"ẻ", L"ẽ", L"é", L"ẹ", L"ê", L"ề", L"ể", L"ễ", L"ế", L"ệ"}},
@@ -633,7 +631,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'U', {L"ù", L"ủ", L"ũ", L"ú", L"ụ", L"ư", L"ừ", L"ử", L"ữ", L"ứ", L"ự"}},
         {'Y', {L"ỳ", L"ỷ", L"ỹ", L"ý", L"ỵ"}},
     }},
-    {L"Currency", L"CUR", {
+    {L"CUR", { // Currency
         {'B', {L"฿", L"в"}},
         {'C', {L"¢", L"₡", L"č"}},
         {'D', {L"₫"}},
@@ -651,7 +649,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'W', {L"₩"}},
         {'Y', {L"¥"}},
     }},
-    {L"Greek Polytonic", L"GRC", {
+    {L"GRC", { // Greek Polytonic
         {'A', {L"α", L"ἀ", L"ἁ", L"ὰ", L"ά", L"ᾶ", L"ᾱ", L"ᾰ", L"ἂ", L"ἃ", L"ἄ", L"ἅ", L"ἆ", L"ἇ", L"ᾳ", L"ᾀ", L"ᾁ", L"ᾴ", L"ᾲ", L"ᾷ", L"ᾄ", L"ᾅ", L"ᾂ", L"ᾃ", L"ᾆ", L"ᾇ"}},
         {'B', {L"β"}},
         {'C', {L"χ", L"ϲ"}},
@@ -680,7 +678,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {VK_OEM_COMMA, {L"“", L"”", L"‘", L"’", L";", L"`", L"´"}},
         {VK_OEM_PERIOD, {L"·"}},
     }},
-    {L"IPA", L"IPA", {
+    {L"IPA", { // IPA
         {'A', {L"ɑ", L"æ", L"ɒ", L"ɐ"}},
         {'B', {L"β", L"ʙ", L"ɓ", L"ʘ"}},
         {'C', {L"ç", L"χ", L"ǂ"}},
@@ -708,7 +706,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {VK_OEM_PERIOD, {L"ˈ", L"ˌ", L"ː", L"ʼ", L"\u031D", L"\u0325", L"\u031A", L"\u0361", L"\u035C"}},
         {VK_OEM_2, {L"ʔ"}},
     }},
-    {L"Proto Indo European", L"PIE", {
+    {L"PIE", { // Proto Indo European
         {'A', {L"ā"}},
         {'E', {L"ē"}},
         {'O', {L"ō"}},
@@ -719,7 +717,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'M', {L"m̥"}},
         {'N', {L"n̥"}},
     }},
-    {L"Romanization", L"ROM", {
+    {L"ROM", { // Romanization
         {'A', {L"á", L"â", L"ă", L"ā"}},
         {'B', {L"ḇ"}},
         {'C', {L"č", L"ç"}},
@@ -743,7 +741,7 @@ constexpr CharacterSet kCharacterSets[] = {
         {'Z', {L"ż", L"ž", L"z\u0304", L"z\u0327", L"ẓ", L"z\u0324", L"ẕ"}},
         {VK_OEM_PERIOD, {L"’", L"ʾ", L"ʿ", L"′", L"…"}},
     }},
-    {L"Special", L"SPECIAL", {
+    {L"SPECIAL", { // Special
         {'0', {L"₀", L"⁰", L"°", L"↉", L"₎", L"⁾"}},
         {'1', {L"₁", L"¹", L"½", L"⅓", L"¼", L"⅕", L"⅙", L"⅐", L"⅛", L"⅑", L"⅒"}},
         {'2', {L"₂", L"²", L"⅔", L"⅖"}},
@@ -913,27 +911,6 @@ std::vector<std::wstring> ReadSettingRows(PCWSTR format) {
     return selected;
 }
 
-std::vector<std::wstring> ReadPreviousCharacterSets() {
-    if (Wh_GetIntSetting(L"AllCharacterSets")) return {L"All"};
-
-    constexpr std::wstring_view specialSets[] = {L"CUR", L"GRC", L"IPA", L"PIE", L"ROM", L"SPECIAL"};
-    std::vector<std::wstring> checked;
-    for (const auto& set : kCharacterSets) {
-        const bool special = std::find(std::begin(specialSets), std::end(specialSets), set.code) != std::end(specialSets);
-        if (Wh_GetIntSetting(special ? L"SpecialCharacterSets.%ls" : L"LanguageCharacterSets.%ls", set.code.data())) {
-            checked.emplace_back(set.code);
-        }
-    }
-
-    const bool preserveText = Wh_GetIntSetting(L"PreservePreviousCharacterSets");
-    if (preserveText && checked.empty()) return checked;
-    if (!checked.empty() && (!preserveText || checked.size() != 1 || checked.front() != L"TK")) return checked;
-
-    auto text = Split(ReadStringSetting(L"CharacterSets"));
-    if (!text.empty()) return text;
-    return {L"TK"};
-}
-
 UINT ModifierForKey(UINT key) {
     switch (key) {
         case VK_CONTROL:
@@ -1040,8 +1017,7 @@ void LoadSettings() {
     settings->inputLanguages = ReadSettingRows(L"InputLanguages[%d]");
     if (std::find(settings->inputLanguages.begin(), settings->inputLanguages.end(), L"any") != settings->inputLanguages.end()) {
         settings->inputLanguages.clear();
-    } else if (settings->inputLanguages.empty() && ReadStringSetting(L"KeyboardLayout") == L"english") {
-        settings->inputLanguages.emplace_back(L"en");
+
     }
     settings->skipGames = Wh_GetIntSetting(L"SkipGames");
     settings->showUnicode = Wh_GetIntSetting(L"ShowUnicode");
@@ -1054,16 +1030,10 @@ void LoadSettings() {
 
     const auto selected = ReadSettingRows(L"SelectedCharacterSets[%d]");
     const bool selectAll = std::find(selected.begin(), selected.end(), L"all") != selected.end();
-    const bool usePrevious = !selectAll && std::find(selected.begin(), selected.end(), L"default") != selected.end();
-    const auto previous = usePrevious ? ReadPreviousCharacterSets() : std::vector<std::wstring>{};
-    const bool previousAll = std::any_of(previous.begin(), previous.end(), [](const auto& name) { return Equal(name, L"All"); });
 
     for (const auto& set : kCharacterSets) {
         const bool enabled = std::find(selected.begin(), selected.end(), set.code) != selected.end();
-        const bool previouslyEnabled = std::any_of(previous.begin(), previous.end(), [&](const auto& name) {
-            return Equal(name, set.name) || Equal(name, set.code);
-        });
-        if (!selectAll && !previousAll && !enabled && !previouslyEnabled) continue;
+        if (!selectAll && !enabled) continue;
         for (const auto& mapping : set.mappings) {
             auto& lower = settings->lower[mapping.key];
             auto& upper = settings->upper[mapping.key];
@@ -1071,8 +1041,7 @@ void LoadSettings() {
                 if (std::find(lower.begin(), lower.end(), character) == lower.end()) {
                     lower.emplace_back(character);
                     auto capital = ToUpper(std::wstring(character));
-                    if (!capital.empty() &&
-                        (!settings->sortByUsage || std::find(upper.begin(), upper.end(), capital) == upper.end())) {
+                    if (!capital.empty() && std::find(upper.begin(), upper.end(), capital) == upper.end()) {
                         upper.push_back(std::move(capital));
                     }
                 }
@@ -1086,12 +1055,15 @@ void LoadSettings() {
     g_settings = std::move(*settings);
 }
 
+// Portable Windhawk stores each value on one INI line.
+constexpr wchar_t kUsageRowSeparator = L'\x1e';
+
 void LoadUsage() {
     std::vector<wchar_t> saved(32768);
     if (!Wh_GetStringValue(L"Usage", saved.data(), saved.size())) return;
     std::wstring_view remaining(saved.data());
     while (!remaining.empty()) {
-        size_t end = remaining.find(L'\n');
+        size_t end = remaining.find_first_of(L"\x1e\n");
         auto row = remaining.substr(0, end);
         size_t first = row.find(L'\t');
         size_t second = row.find(L'\t', first == row.npos ? 0 : first + 1);
@@ -1111,7 +1083,7 @@ void LoadUsage() {
 void SaveUsage() {
     std::wstring saved;
     for (const auto& [character, usage] : g_usage) {
-        saved += character + L'\t' + std::to_wstring(usage.count) + L'\t' + std::to_wstring(usage.lastUsed) + L'\n';
+        saved += character + L'\t' + std::to_wstring(usage.count) + L'\t' + std::to_wstring(usage.lastUsed) + kUsageRowSeparator;
     }
     Wh_SetStringValue(L"Usage", saved.c_str());
 }
@@ -1274,16 +1246,27 @@ void QueuePicker() {
     PostMessageW(g_picker, kUpdatePicker, 0, 0);
 }
 
-void ResetGesture(bool replay = false) {
+bool ResetGesture(bool replay = false, const KBDLLHOOKSTRUCT* nextKey = nullptr) {
     UINT trigger = g_firstTrigger;
     bool restore = replay && trigger && g_settings.activation != Activation::Custom && CurrentTarget() == g_target;
     g_owner = 0;
     g_firstTrigger = 0;
     g_target = {};
-    if (g_candidates.empty()) return;
+    if (g_candidates.empty()) return false;
     g_candidates.clear();
     QueuePicker();
-    if (restore) Insert(trigger, {});
+    if (!restore) return false;
+    if (!nextKey) return Insert(trigger, {});
+
+    // A real key-down still in the hook would otherwise reach the app before the replayed trigger.
+    const DWORD triggerFlags = trigger == VK_SPACE ? 0 : KEYEVENTF_EXTENDEDKEY;
+    const DWORD nextFlags = (nextKey->flags & LLKHF_EXTENDED) ? KEYEVENTF_EXTENDEDKEY : 0;
+    INPUT inputs[] = {
+        KeyEvent(static_cast<WORD>(trigger), 0, triggerFlags),
+        KeyEvent(static_cast<WORD>(trigger), 0, triggerFlags | KEYEVENTF_KEYUP),
+        KeyEvent(static_cast<WORD>(nextKey->vkCode), static_cast<WORD>(nextKey->scanCode), nextFlags),
+    };
+    return SendInput(ARRAYSIZE(inputs), inputs, sizeof(INPUT)) == ARRAYSIZE(inputs);
 }
 
 void Commit() {
@@ -1354,7 +1337,8 @@ bool StartGesture(UINT trigger) {
     return true;
 }
 
-bool HandleKey(UINT key, bool up) {
+bool HandleKey(const KBDLLHOOKSTRUCT& info, bool up) {
+    const UINT key = info.vkCode;
     bool repeat = g_keyDown[key];
     g_keyDown[key] = !up;
     if (up) {
@@ -1375,6 +1359,7 @@ bool HandleKey(UINT key, bool up) {
     const bool customModifier = custom && (modifier & g_settings.customHotkey.modifiers);
     const bool customTrigger = custom && key == g_settings.customHotkey.key && ActiveModifiers() == g_settings.customHotkey.modifiers;
     const bool navigation = key == VK_SPACE || key == VK_LEFT || key == VK_RIGHT;
+    bool replayedKey = false;
     if (!g_candidates.empty()) {
         if (CurrentTarget() != g_target) {
             ResetGesture();
@@ -1404,7 +1389,7 @@ bool HandleKey(UINT key, bool up) {
             ResetGesture();
             return g_swallowed[key] = true;
         } else {
-            ResetGesture(true);
+            replayedKey = ResetGesture(true, &info);
         }
     }
 
@@ -1417,7 +1402,9 @@ bool HandleKey(UINT key, bool up) {
     }
     const bool builtInTrigger = navigation && (activation == Activation::Either ||
                                (key == VK_SPACE ? activation == Activation::Space : activation == Activation::Arrows));
-    if (builtInTrigger && !repeat && g_owner && StartGesture(key)) return g_swallowed[key] = true;
+    if (builtInTrigger && !repeat && g_owner && GetTickCount64() >= g_pressedAt + g_settings.delay && StartGesture(key)) {
+        return g_swallowed[key] = true;
+    }
 
     if (modifier && modifier != MOD_SHIFT) {
         if (!customModifier) ResetGesture();
@@ -1431,14 +1418,14 @@ bool HandleKey(UINT key, bool up) {
             if (activation == Activation::Hold) StartGesture(0);
         }
     }
-    return false;
+    return replayedKey;
 }
 
 LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM data) {
     if (code == HC_ACTION) {
         const auto& key = *reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
         if (key.vkCode < g_keyDown.size() && !(key.flags & LLKHF_INJECTED) &&
-            HandleKey(key.vkCode, message == WM_KEYUP || message == WM_SYSKEYUP)) {
+            HandleKey(key, message == WM_KEYUP || message == WM_SYSKEYUP)) {
             return 1;
         }
     }
@@ -1988,10 +1975,7 @@ BOOL Wh_ModInit() {
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        if (!Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr)) {
-            Wh_Log(L"Could not hook the tool process entry point");
-            ExitProcess(1);
-        }
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
