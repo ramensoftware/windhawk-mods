@@ -1,114 +1,201 @@
 // ==WindhawkMod==
 // @id              windowstack
 // @name            WindowStack
-// @description     Pin windows on top, manage their stacking order from a compact glass pill on the screen edge, switch between them with the mouse wheel, and have Windows remember where every window goes
-// @version         1.2.0
+// @description     Pin windows on top, keep them in order from a small glass pill, tile them in collage layouts, and reopen them where you left them
+// @version         1.3.0
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
-// @include         explorer.exe
-// @compilerOptions -lgdiplus -lgdi32 -ldwmapi -luser32 -lshell32 -lshlwapi -lshcore -ladvapi32 -lversion -lole32 -loleaut32 -lruntimeobject
+// @include         windhawk.exe
+// @compilerOptions -lgdiplus -lgdi32 -ldwmapi -luser32 -lshell32 -lshcore -ladvapi32 -lversion -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # WindowStack
 
-**Keep the windows you need always in view, and control their order from one small glass pill.**
+![WindowStack in action](https://i.imgur.com/CZREiUc.png)
 
-WindowStack adds a pin button to your windows, a compact translucent pill on the edge of your screen to
-manage everything you have pinned, and a memory for where each window likes to live.
+**Keep the windows you care about on top, in the order you like, without hunting
+for them.**
 
-## What it does
+WindowStack stays out of your way until you need it. Pin a window with one
+click, and a small glass pill appears at the edge of your screen to keep all
+your pinned windows together. Bring one forward, drag it up or down in the list,
+or scroll from one to the next. If you want, WindowStack can also remember where
+your windows were and put them back next time.
+
+## Getting started
+
+1. Click the pin button in a window's title bar. The window stays on top.
+2. Pin a second window. The pill slides in at the edge of the screen.
+3. Use the small arrow above the dots to open the list. Hover or click it,
+depending on your settings. Click a row to bring that window forward, or scroll
+over the dots to cycle through them.
+
+That is all you need. The rest of this page explains the details.
+
+## What you can do
 
 ### Pin any window on top
-A small pin button appears next to the minimize, maximize and close buttons of your windows. Click it and the
-window stays above everything else. Click again to unpin. The same thing works from the keyboard (see Hotkeys).
+A small pin button appears next to the minimize, maximize and close buttons of
+your windows. Click it and the window stays above everything else. Click again
+to unpin. The same thing works from the keyboard (see Hotkeys).
 
 ### The pill
-* It stays out of sight until you pin a **second** window, then slides in at the edge of your screen.
+* It stays out of sight until you pin a **second** window, then slides in at the
+edge of your screen.
 * **Collapsed**, it is a tiny handle with one dot for each pinned window.
-* **Expanded**, it lists your pinned windows. Click a row to bring that window forward, click the pin icon on a
-  row to unpin it, or drag a row up or down to change the stacking order. The real windows follow the list:
-  the window at the top is the one on top of the others.
-* Drag the handle or the header up and down to place the pill where you like. The position is remembered
-  (separately for each monitor).
-* Click the **gear** (or right-click the header) for quick options: display style, which edge, theme,
-  which monitor, reset the position, unpin everything, and clear saved window positions.
+* **Expanded**, it lists your pinned windows. Click a row to bring that window
+forward, click the pin icon on a row to unpin it, or drag a row up or down to
+change the order. The window at the top of the list is the one on top of the
+others.
+* Drag the handle or the header up and down to move the pill. Your position is
+remembered for each monitor.
+* Click the **gear** (or right-click the header) for quick options: display
+style, screen edge, theme, monitor, reset position, unpin everything, and clear
+saved window positions.
 
-### Two ways to list windows
-* **Icon + application name** (compact), or
-* **Application name + thumbnail** (a small live preview of each window).
+### Choose how the list looks
+* **Icon + application name** for a compact list, or
+* **Application name + thumbnail** for a small live preview of each window.
 
 ### Switch windows with the mouse wheel
-Put the cursor on the dots of the collapsed pill and scroll. Each notch brings the next (or previous) pinned
-window to the front and shows its name in a small pop-up. The wheel is only captured while your cursor is on
-the pill, so scrolling anywhere else is never affected.
+Put the cursor on the dots of the collapsed pill and scroll. Each notch brings
+the next (or previous) pinned window to the front and shows its name. The wheel
+is only captured while your cursor is on the pill, so scrolling anywhere else is
+never affected.
 
-### Expand on hover (with its own button)
-With "Expand the pill on" set to Hover, a small chevron button sits above the dots. Rest the cursor on that
-button to expand the pill. Resting on the dots never expands it, so the mouse wheel stays free there.
+### Open the pill on hover
+With "Open the pill by" set to Hover, a small chevron button sits above the
+dots. Rest the cursor on that button to expand the pill. Resting on the dots
+never expands it, so the mouse wheel stays free there.
 
-### Remember window positions
-Windows reopen where you left them: position, size, maximized state, the monitor they were on, and whether
-they were pinned. If a monitor is unplugged, windows come back on a visible part of your main screen instead
-of off-screen.
+### Keep your windows where you put them
+WindowStack can save where each window is: its position, size, maximized state,
+monitor, and whether it was pinned. Turn on "Put windows back where they were"
+and windows reopen in that spot. If a monitor is unplugged, restored windows
+come back on a visible part of your main screen instead of off-screen. Restoring
+is off by default because moving a window right after it opens can look like a
+jump.
 
-### Looks and feel
-Real Windows glass (the same system blur used by Windows itself) with a tint, soft light along the edge, a
-gentle shadow, rounded corners, and spring animations that follow your monitor's refresh rate. Dark and light
-themes, optional extra blur and color boost, and it respects Windows' "reduce animations" and "transparency
+### How it compares to similar mods
+- **Always On Top Windows** pins and unpins the active window with a hotkey,
+draws a highlight border and offers opacity shortcuts. WindowStack adds the
+title-bar pin button, the glass pill that lists, reorders and cycles pinned
+windows, and mouse-wheel cycling.
+- **Where I Left It** remembers position and size for an opt-in list of apps.
+WindowStack has one switch for every app and also restores the pinned state and
+order. If you use that mod, turn off "Remember where windows were" here so both
+mods do not save the same window.
+- **Window Rules** has a per-app "keep on top" rule, which overlaps with
+pinning.
+
+WindowStack is a separate mod because the pill-based stack manager (the list,
+drag reordering, live previews and wheel cycling) is not available in those
+mods, and the pin button needs its own per-window overlay. The position memory
+belongs here because it also restores which windows were pinned and their order,
+which the other mods do not track.
+
+### Made for Windows
+Real Windows glass (the same system blur Windows uses) with a tint, soft light
+along the edge, a gentle shadow, rounded corners, and spring animations that run
+at your monitor's refresh rate. Dark and light themes, optional extra blur and
+color boost, and it respects Windows' "reduce animations" and "transparency
 effects" settings.
 
 ## Hotkeys
-Set them in the mod settings, for example `Ctrl+Alt+P`. Leave a box empty to turn that hotkey off. Every
-hotkey needs at least one of Ctrl, Alt, Shift or Win.
+Set them in the mod settings, for example `Ctrl+Alt+Shift+P`. Leave a box empty
+to turn that hotkey off. Every hotkey needs at least one of Ctrl, Alt, Shift or
+Win. Only the pin and pill hotkeys have defaults. The next and previous hotkeys
+are empty because the pill and the mouse wheel already cover cycling.
 
 | Default | Action |
 |---|---|
-| Ctrl+Alt+P | Pin or unpin the window you are using |
-| Ctrl+Alt+W | Show or hide the pill |
-| Ctrl+Alt+Down | Next pinned window |
-| Ctrl+Alt+Up | Previous pinned window |
+| Ctrl+Alt+Shift+P | Pin or unpin the window you are using |
+| Ctrl+Alt+Shift+W | Show or hide the pill |
+| (not set) | Next pinned window |
+| (not set) | Previous pinned window |
+| Ctrl+Alt+Shift+C | Arrange the pinned windows in a collage, or go back to
+normal | | Ctrl+Alt+Shift+L | Open the collage panel | | (not set) | Next
+collage layout |
+
+**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr
+produces characters (for example AltGr+W types `|` on Czech and Hungarian
+keyboards), a Ctrl+Alt hotkey can block that character. Pick different
+combinations if this affects you.
+
+## Collage layouts
+Press the collage hotkey (or click the layout button in the pill header) and
+your pinned windows tile themselves across the screen. Press it again and every
+window goes back exactly where it was.
+
+* **Layouts for every count.** Each number of pinned windows has its own set of
+layouts, for example four columns, a 2x2 grid, or one big window with three
+beside it. Pick one in the collage panel, or step through them with the "Next
+collage layout" hotkey. WindowStack remembers your choice per count.
+* **Magnetic dividers.** Thin handles sit between the tiled windows. Drag one to
+resize the windows on both sides together. It snaps to halves, thirds and
+quarters when you get close.
+* **Swap windows.** Drag a tiled window by its title bar onto another tile, or
+drag the tiles in the panel. Swapping also reorders the list in the pill.
+* **The panel.** Opens in its own glass window with a miniature of your screen,
+the layouts for your window count, an Arrange button and a Reset sizes button.
+Changes show up on your real windows as you make them.
+* **Keeps up with you.** Pin, unpin, minimize or close a window and the collage
+re-flows to fit.
+* Windows that cannot be resized are centered in their tile. Windows running as
+administrator are skipped.
 
 ## Good to know
-* Windows that run **as administrator** cannot be pinned or moved (Windows blocks this on purpose). You will
-  see a short message if you try.
-* Some apps draw their own title bar. The pin button is placed where the standard buttons usually are; if it
-  looks off for a particular app, use the hotkey or the pill instead.
+* Windows that run **as administrator** cannot be pinned or moved. Windows
+blocks this on purpose, and you will see a short message if you try.
+* Some apps draw their own title bar. The pin button is placed where the
+standard buttons usually are. If it covers the app's own buttons, add the app's
+exe name to "Windows without the pin button", or use the hotkey or the pill
+instead.
 * The pill hides itself while a full-screen app is active on its monitor.
-* If Windows has **Transparency effects** turned off (or Energy saver is on), the pill uses a solid look
-  instead of glass, and switches back by itself.
-* Settings you change from the pill's gear menu win over the same setting here until you change that setting
-  here again.
-* Your saved positions and choices live in `%LOCALAPPDATA%\WindowStack\state.jsonl`. Deleting that file resets
-  them.
+* If Windows has **Transparency effects** turned off, or Energy saver is on, the
+pill uses a solid look instead of glass and switches back by itself.
+* Quick settings you change from the pill's gear menu win over the same setting
+in Windhawk until you change that setting in Windhawk again.
+* Your saved positions and choices live in Windhawk's per-mod storage folder,
+which Windhawk removes when you uninstall the mod. Only hashes of window titles
+are stored there, never the titles themselves.
 
 ## Troubleshooting
-* **No glass, just a flat color** - check Windows Settings > Personalization > Colors > Transparency effects,
-  and that "Background blur" is on below. The Windhawk log says why glass could not start.
+* **No glass, just a flat color** - check Windows Settings > Personalization >
+Colors > Transparency effects, and that "Glass blur effect" is on in the mod
+settings. The Windhawk log says why glass could not start.
 * **A window will not pin** - it is probably running as administrator.
-* **A hotkey does nothing** - another program may already own it. Pick a different combination.
+* **A hotkey does nothing** - another program may already own it. Pick a
+different combination.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- enabled: true
-  $name: Turn WindowStack on
-  $description: Master switch. When off, pinned windows go back to normal and all buttons and the pill are hidden. Your pins are remembered and return when you turn it on again.
 - pinOverlay: true
   $name: Show a pin button on windows
-  $description: Adds a small pin button next to each window's minimize, maximize and close buttons.
+  $description: Adds a small pin button next to the minimize, maximize and close
+    buttons. Click it to keep that window on top.
+- excludePinButton: ""
+  $name: Windows without the pin button
+  $description: Apps that draw their own title bar can put their own buttons
+    where the pin button would appear. List exe names or window classes here to
+hide the pin button for them, separated by commas or semicolons. Example
+    chrome.exe;WindowsTerminal. Leave empty to show it everywhere.
 - autoShowPill: true
   $name: Show the pill automatically
-  $description: The pill appears by itself once two or more windows are pinned. If off, use the show or hide hotkey instead.
+  $description: The pill appears by itself once two or more windows are pinned.
+    If off, use the show or hide hotkey instead.
 - positionMemory: true
   $name: Remember where windows were
-  $description: Saves each window's position, size and monitor so it can be put back next time you open it.
+  $description: Saves where each window is, so WindowStack can put it back the
+    next time it opens.
 - displayMode: icon
   $name: How to list pinned windows
-  $description: Choose a compact list of icons and names, or names with a small preview of each window.
-  $options:
+  $description: Choose a compact list of icons and names, or names with a small
+preview of each window. $options:
   - icon: Icon and application name
   - thumb: Application name and thumbnail
 - theme: system
@@ -116,26 +203,32 @@ hotkey needs at least one of Ctrl, Alt, Shift or Win.
   $description: Follow your Windows setting, or force the pill to dark or light.
   $options:
   - system: Follow Windows
-  - dark: Dark
+  - dark: Glass (dark)
   - light: Light
 - animations: true
   $name: Smooth animations
-  $description: Slides, springs and fades. Turn off for instant changes. Windows' own reduce animations setting is always respected.
+  $description: Slides, springs and fades. Turn off for instant changes.
+    Windows' "reduce animations" setting is always respected.
 - blur: true
   $name: Glass blur effect
-  $description: Blurs what is behind the pill like frosted glass. If off, or if Windows has transparency effects turned off, a solid color is used instead.
+  $description: Blurs what is behind the pill like frosted glass. If off, or if
+    Windows has transparency effects turned off, a solid color is used instead.
 - opacity: 60
   $name: Glass tint strength (5 to 95)
-  $description: How much color is laid over the glass. Lower is clearer, higher is more solid and easier to read over busy backgrounds.
+  $description: How much color is laid over the glass. Lower is clearer, higher
+    is more solid and easier to read over busy backgrounds.
 - blurStrength: 0
   $name: Extra blur (0 to 100)
-  $description: Adds more blur on top of Windows' own. 0 keeps the standard Windows blur.
+  $description: Adds more blur on top of Windows' own. 0 keeps the standard
+    Windows blur.
 - glassSaturation: 100
   $name: Glass color boost (100 to 200)
-  $description: Makes the colors showing through the glass more vivid. 100 is natural.
+  $description: Makes the colors showing through the glass more vivid. 100 is
+    natural.
 - shadow: true
   $name: Soft shadow
-  $description: A gentle shadow around the pill and its menu so they lift off the desktop.
+  $description: A gentle shadow around the pill and its menu so they lift off
+    the desktop.
 - pillSide: right
   $name: Screen edge
   $description: Which side of the screen the pill sits on.
@@ -144,60 +237,92 @@ hotkey needs at least one of Ctrl, Alt, Shift or Win.
   - right: Right edge
 - pillMonitor: primary
   $name: Show the pill on
-  $description: Always on your main monitor, or follow the monitor you are working on. When following, the pill moves after you stay on another monitor for a moment.
-  $options:
+  $description: Always on your main monitor, or follow the monitor you are
+    working on. When following, the pill moves after you stay on another monitor
+for a moment. $options:
   - primary: Main monitor
   - active: Monitor of the active window
 - expandMode: hover
   $name: Open the pill by
-  $description: Hover shows a small expand button above the dots - rest the cursor on it to open the pill. The dots stay free for the mouse wheel. Click only opens it when you click.
+  $description: Hover shows a small expand button above the dots; rest the
+    cursor on it to open the pill. The dots stay free for the mouse wheel. Click
+    only opens the pill when you click it.
   $options:
   - hover: Hovering the expand button
   - click: Clicking only
 - autoCollapse: true
   $name: Close the pill by itself
-  $description: Collapses the pill back to its handle after you stop using it. If off, it stays open until you close it with the arrow.
+  $description: Collapses the pill back to its handle after you stop using it.
+    If off, it stays open until you close it with the arrow.
 - autoCollapseSeconds: 4
   $name: Close delay for click mode (1 to 60 seconds)
-  $description: How long to wait before closing when the pill was opened by clicking. In hover mode it closes shortly after the cursor leaves.
+  $description: How long to wait before closing when the pill was opened by
+    clicking. In hover mode it closes shortly after the cursor leaves.
 - activateReorders: true
   $name: Clicked windows move to the top of the list
-  $description: When you bring a pinned window forward, it also becomes first in the list. Turn off to keep exactly the order you set by dragging.
+  $description: When you bring a pinned window forward, it also becomes first in
+    the list. Turn off to keep exactly the order you set by dragging.
 - thumbnails: live
   $name: Window previews
-  $description: Used when the list shows thumbnails. Live is smooth but uses a little more power, snapshots refresh every few seconds, off shows icons only.
+  $description: Used when the list shows previews. Live is smooth but uses a
+    little more power. Snapshots refresh every few seconds, and off shows icons
+    only.
   $options:
   - live: Live previews
   - static: Snapshots
   - off: Off
-- restorePositions: true
+- restorePositions: false
   $name: Put windows back where they were
-  $description: When an app opens, move it to its saved position and size.
+  $description: When an app opens, move it back to its saved spot. Off by
+    default because the move can look like a jump.
 - restoreMaximized: true
   $name: Restore maximized windows
   $description: Reopen windows maximized if they were maximized last time.
 - restorePinned: true
   $name: Restore pinned windows
-  $description: Pin windows again automatically if they were pinned last time, in the same order.
-- hotkeyTogglePill: Ctrl+Alt+W
+  $description: Pin windows again automatically if they were pinned last time,
+    in the same order.
+- collageGap: 8
+  $name: Space between tiled windows (0 to 40 pixels)
+  $description: The gap left around and between windows when they are arranged
+    in a collage. The dividers sit in this gap.
+- hotkeyTogglePill: Ctrl+Alt+Shift+W
   $name: Hotkey - show or hide the pill
-  $description: Example Ctrl+Alt+W. Use Ctrl, Alt, Shift or Win plus a key (letters, numbers, F1 to F24, arrows, Home, End, PageUp, PageDown, Space, Tab). Leave empty to disable.
-- hotkeyTogglePin: Ctrl+Alt+P
+  $description: Example Ctrl+Alt+Shift+W. Use Ctrl, Alt, Shift or Win plus a key
+    (letters, numbers, F1 to F24, arrows, Home, End, PageUp, PageDown, Space,
+Tab). Leave empty to disable.
+- hotkeyTogglePin: Ctrl+Alt+Shift+P
   $name: Hotkey - pin or unpin the active window
-  $description: Pins the window you are using, or unpins it if it is already pinned. Leave empty to disable.
-- hotkeyNext: Ctrl+Alt+Down
+  $description: Pins the window you are using, or unpins it if it is already
+    pinned. Leave empty to disable.
+- hotkeyNext: ""
   $name: Hotkey - next pinned window
-  $description: Brings the next pinned window to the front. Leave empty to disable.
-- hotkeyPrev: Ctrl+Alt+Up
+  $description: Brings the next pinned window to the front. Leave empty to
+    disable.
+- hotkeyPrev: ""
   $name: Hotkey - previous pinned window
-  $description: Brings the previous pinned window to the front. Leave empty to disable.
+  $description: Brings the previous pinned window to the front. Leave empty to
+    disable.
+- hotkeyCollage: Ctrl+Alt+Shift+C
+  $name: Hotkey - arrange in a collage, or back to normal
+  $description: Tiles your pinned windows in the chosen layout. Press it again
+    to put every window back. Leave empty to disable.
+- hotkeyCollagePanel: Ctrl+Alt+Shift+L
+  $name: Hotkey - open the collage panel
+  $description: Opens the panel where you choose a layout, swap windows and
+    adjust sizes. Leave empty to disable.
+- hotkeyCollageLayout: ""
+  $name: Hotkey - next collage layout
+  $description: Switches to the next layout for your current number of pinned
+    windows, and arranges them if they are not arranged yet. Leave empty to
+disable.
 */
 // ==/WindhawkModSettings==
 
 #include <dwmapi.h>
+#include <shellapi.h>
 #include <shellscalingapi.h>
-#include <shlobj.h>
-#include <shlwapi.h>
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -213,7 +338,8 @@ hotkey needs at least one of Ctrl, Alt, Shift or Win.
 #endif
 #include <dispatcherqueue.h>
 #undef GetCurrentTime
-// Windows.UI.Composition: the compositor that draws the glass (see the Glass section).
+// Windows.UI.Composition: the compositor that draws the glass (see the Glass
+// section).
 #include <gdiplus.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -223,6 +349,10 @@ hotkey needs at least one of Ctrl, Alt, Shift or Win.
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.h>
 namespace gp = Gdiplus;
+
+// The mod's own image, used for window classes and hooks so they are tied to
+// this module rather than to windhawk.exe.
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
 // ===================================================================
 // Constants, small helpers
@@ -234,7 +364,7 @@ enum : UINT_PTR {
     T_PENDING = 3,
     T_ZCHECK = 4
 };  // controller timers
-enum { HK_PILL = 1, HK_PIN, HK_NEXT, HK_PREV };
+enum { HK_PILL = 1, HK_PIN, HK_NEXT, HK_PREV, HK_COLL, HK_PANEL, HK_COLLNEXT };
 enum {
     DWA_TRANSITIONS_OFF = 3,
     DWA_CAPTION_BTN_BOUNDS = 5,
@@ -300,7 +430,7 @@ static gp::Color Ca(gp::Color c, float a) {
 // Settings (Windhawk schema + quick-menu overrides stored in the state file)
 // ===================================================================
 struct Cfg {
-    bool enabled = true, pinOverlay = true, autoShow = true, posMemory = true;
+    bool pinOverlay = true, autoShow = true, posMemory = true;
     bool thumbMode = false;
     int theme = 0;  // 0 system, 1 dark, 2 light
     int opacity = 60;
@@ -310,8 +440,10 @@ struct Cfg {
     int collapseSec = 4;
     bool activateReorders = true;
     int thumbs = 0;  // 0 live, 1 static, 2 off
-    bool restorePos = true, restoreMax = true, restorePin = true;
-    std::wstring hk[4];
+    bool restorePos = false, restoreMax = true, restorePin = true;
+    std::vector<std::wstring> pinExclude;
+    int collageGap = 8;
+    std::wstring hk[7];
 };
 static Cfg g_cfg;
 static std::unordered_map<std::wstring, std::wstring>
@@ -320,17 +452,58 @@ static std::unordered_map<std::wstring, std::wstring>
     g_schemaSnap;  // last schema values (to drop stale overrides)
 
 static std::wstring GetStr(const wchar_t* name) {
-    PCWSTR s = Wh_GetStringSetting(name);
-    std::wstring r = s ? s : L"";
-    Wh_FreeStringSetting(s);
-    return r;
+    return WindhawkUtils::StringSetting::make(name).get();
+}
+static std::vector<std::wstring> SplitList(const std::wstring& s) {
+    std::vector<std::wstring> out;
+    size_t p = 0;
+    while (p <= s.size()) {
+        size_t q = s.find_first_of(L",;\n", p);
+        if (q == std::wstring::npos)
+            q = s.size();
+        size_t a = p, b = q;
+        while (a < b && (s[a] == L' ' || s[a] == L'\t' || s[a] == L'\r'))
+            a++;
+        while (b > a &&
+               (s[b - 1] == L' ' || s[b - 1] == L'\t' || s[b - 1] == L'\r'))
+            b--;
+        if (b > a)
+            out.push_back(Lower(s.substr(a, b - a)));
+        if (q == s.size())
+            break;
+        p = q + 1;
+    }
+    return out;
+}
+
+// Window titles can contain document names and private-browsing page titles, so
+// only an irreversible hash is written to disk. Matching compares the hashes,
+// which keeps the same behavior without storing the text.
+static uint64_t HashTitle(const std::wstring& s) {
+    if (s.empty())
+        return 0;
+    uint64_t h = 14695981039346656037ULL;
+    for (wchar_t c : s) {
+        h ^= (uint64_t)(unsigned short)c;
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+static std::wstring Hex64(uint64_t v) {
+    wchar_t b[24];
+    swprintf(b, 24, L"%016llx", (unsigned long long)v);
+    return b;
+}
+static uint64_t ParseHex64(const std::wstring& s) {
+    return s.empty() ? 0 : wcstoull(s.c_str(), nullptr, 16);
 }
 
 // ===================================================================
 // Persistent store: JSON Lines (one flat JSON object per line), atomic writes
 // ===================================================================
 struct Rec {
-    std::wstring exe, cls, title, monDev;
+    std::wstring exe, cls, monDev;
+    uint64_t titleHash = 0, suffixHash = 0;
     int rx = 0, ry = 0, w = 0,
         h = 0;  // normal rect, relative to the monitor origin
     int monW = 0, monH = 0;
@@ -371,7 +544,8 @@ static std::string JsonLine(const KV& kv) {
     }
     return o + "}";
 }
-// Parses one flat object whose values are all strings (the only thing we write).
+// Parses one flat object whose values are all strings (the only thing we
+// write).
 static bool JsonParseLine(const std::string& s, KV& kv) {
     size_t i = 0, n = s.size();
     auto skip = [&] {
@@ -433,9 +607,9 @@ static std::wstring KvGet(const KV& kv, const wchar_t* k) {
 }
 static std::wstring StoreDir() {
     wchar_t b[MAX_PATH];
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, b)))
+    if (!Wh_GetModStoragePath(b, ARRAYSIZE(b)))
         return L"";
-    return std::wstring(b) + L"\\WindowStack";
+    return b;
 }
 static void MarkDirty() {
     g_storeDirty = true;
@@ -479,7 +653,8 @@ static void LoadStore() {
             Rec r;
             r.exe = KvGet(kv, L"exe");
             r.cls = KvGet(kv, L"cls");
-            r.title = KvGet(kv, L"title");
+            r.titleHash = ParseHex64(KvGet(kv, L"th"));
+            r.suffixHash = ParseHex64(KvGet(kv, L"hs"));
             r.monDev = KvGet(kv, L"mon");
             r.rx = _wtoi(KvGet(kv, L"rx").c_str());
             r.ry = _wtoi(KvGet(kv, L"ry").c_str());
@@ -513,7 +688,8 @@ static void SaveStore(bool force) {
         out += JsonLine({{L"t", L"win"},
                          {L"exe", r.exe},
                          {L"cls", r.cls},
-                         {L"title", r.title},
+                         {L"th", Hex64(r.titleHash)},
+                         {L"hs", Hex64(r.suffixHash)},
                          {L"mon", r.monDev},
                          {L"rx", std::to_wstring(r.rx)},
                          {L"ry", std::to_wstring(r.ry)},
@@ -527,7 +703,8 @@ static void SaveStore(bool force) {
                          {L"ts", std::to_wstring(r.ts)}}) +
                "\n";
     }
-    // Write to a temp file, flush, then atomically replace: a crash never leaves a half-written state file.
+    // Write to a temp file, flush, then atomically replace: a crash never
+    // leaves a half-written state file.
     std::wstring fin = dir + L"\\state.jsonl", tmp = fin + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr,
                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -546,8 +723,8 @@ static void SaveStore(bool force) {
 
 static void LoadSettings(bool fromWindhawk) {
     Cfg c;
-    c.enabled = Wh_GetIntSetting(L"enabled") != 0;
     c.pinOverlay = Wh_GetIntSetting(L"pinOverlay") != 0;
+    c.pinExclude = SplitList(GetStr(L"excludePinButton"));
     c.autoShow = Wh_GetIntSetting(L"autoShowPill") != 0;
     c.posMemory = Wh_GetIntSetting(L"positionMemory") != 0;
     c.opacity = iclamp(Wh_GetIntSetting(L"opacity"), 5, 95);
@@ -562,19 +739,21 @@ static void LoadSettings(bool fromWindhawk) {
     c.restorePos = Wh_GetIntSetting(L"restorePositions") != 0;
     c.restoreMax = Wh_GetIntSetting(L"restoreMaximized") != 0;
     c.restorePin = Wh_GetIntSetting(L"restorePinned") != 0;
-    c.hoverExpand = GetStr(L"expandMode") == L"hover";
-    std::wstring th = GetStr(L"thumbnails");
-    c.thumbs = th == L"static" ? 1 : (th == L"off" ? 2 : 0);
     c.hk[0] = GetStr(L"hotkeyTogglePill");
     c.hk[1] = GetStr(L"hotkeyTogglePin");
     c.hk[2] = GetStr(L"hotkeyNext");
     c.hk[3] = GetStr(L"hotkeyPrev");
-    const wchar_t* keys[4] = {L"displayMode", L"pillSide", L"theme",
-                              L"pillMonitor"};
-    std::wstring val[4] = {GetStr(keys[0]), GetStr(keys[1]), GetStr(keys[2]),
-                           GetStr(keys[3])};
-    for (int i = 0; i < 4; i++) {
-        // If the user changed the value in Windhawk's settings, that wins over an older quick-menu override.
+    c.hk[4] = GetStr(L"hotkeyCollage");
+    c.hk[5] = GetStr(L"hotkeyCollagePanel");
+    c.hk[6] = GetStr(L"hotkeyCollageLayout");
+    c.collageGap = iclamp(Wh_GetIntSetting(L"collageGap"), 0, 40);
+    const wchar_t* keys[6] = {L"displayMode", L"pillSide",   L"theme",
+                              L"pillMonitor", L"expandMode", L"thumbnails"};
+    std::wstring val[6] = {GetStr(keys[0]), GetStr(keys[1]), GetStr(keys[2]),
+                           GetStr(keys[3]), GetStr(keys[4]), GetStr(keys[5])};
+    for (int i = 0; i < 6; i++) {
+        // If the user changed the value in Windhawk's settings, that wins over
+        // an older quick-menu override.
         if (fromWindhawk && g_schemaSnap.count(keys[i]) &&
             g_schemaSnap[keys[i]] != val[i]) {
             g_prefs.erase(keys[i]);
@@ -588,6 +767,8 @@ static void LoadSettings(bool fromWindhawk) {
     c.sideRight = val[1] != L"left";
     c.theme = val[2] == L"dark" ? 1 : (val[2] == L"light" ? 2 : 0);
     c.pillMon = val[3] == L"active" ? 1 : 0;
+    c.hoverExpand = val[4] == L"hover";
+    c.thumbs = val[5] == L"static" ? 1 : (val[5] == L"off" ? 2 : 0);
     g_cfg = c;
 }
 static void SetPref(const wchar_t* k, const wchar_t* v) {
@@ -625,10 +806,21 @@ static void ApplySettings();
 static void RegisterHotkeys();
 static bool MenuStep(double dt);
 static void CloseMenu();
+static bool PanelStep(double dt);
+static bool IsPanelOpen();
+static bool CollageStep(double dt);
+static void ToggleCollage();
+static void TogglePanel();
+static void CollageSync();
+static void CollageRaise(int stage);
+static void CollageOnMoveEnd(HWND h);
+static void CollageAbort();
+static void CollageNextLayout(int dir);
+static bool g_collageOn = false;  // a collage is arranged: position memory
+                                  // pauses, clicks do not reorder
 
 static HWND g_ctl = nullptr;
-static HANDLE g_thread = nullptr, g_mutex = nullptr, g_ready = nullptr;
-static DWORD g_threadId = 0;
+static HANDLE g_thread = nullptr, g_stopEvent = nullptr;
 static HINSTANCE g_inst = nullptr;
 static float g_scale = 1.0f;
 static bool g_sysLight = false, g_blurSupported = false,
@@ -699,7 +891,8 @@ struct Canvas {
         g->SetPixelOffsetMode(gp::PixelOffsetModeHighQuality);
         g->SetInterpolationMode(gp::InterpolationModeHighQualityBicubic);
         g->SetTextRenderingHint(
-            gp::TextRenderingHintAntiAlias);  // grayscale AA: correct on alpha surfaces
+            gp::TextRenderingHintAntiAlias);  // grayscale AA: correct on alpha
+                                              // surfaces
         w = W;
         h = H;
         return true;
@@ -857,12 +1050,16 @@ static Theme CurTheme() {
 }
 static bool g_transparencyOn = true, g_energySaver = false,
             g_glassFailed = false;
-// Glass shows only when enabled, supported, and Windows' own transparency effects / energy saver allow it.
+static bool g_wheelRouting =
+    true;  // Windows routes the wheel to the hovered window
+// Glass shows only when enabled, supported, and Windows' own transparency
+// effects / energy saver allow it.
 static bool BlurActive() {
     return g_cfg.blur && g_blurSupported && g_transparencyOn &&
            !g_energySaver && !g_glassFailed;
 }
-// Modern 1px edge: bright at the top, fading toward the bottom (reads as light catching the glass).
+// Modern 1px edge: bright at the top, fading toward the bottom (reads as light
+// catching the glass).
 static void StrokeEdge(gp::Graphics& g,
                        const Theme& th,
                        float x,
@@ -941,7 +1138,8 @@ static bool IsEligible(HWND h) {
         return false;
     if (st & WS_CHILD)
         return false;
-    // Standard caption, or a resizable frame (custom-drawn title bars such as Electron), or an explicit app window.
+    // Standard caption, or a resizable frame (custom-drawn title bars such as
+    // Electron), or an explicit app window.
     if (!((st & WS_CAPTION) == WS_CAPTION || (st & WS_THICKFRAME) ||
           (ex & WS_EX_APPWINDOW)))
         return false;
@@ -990,6 +1188,18 @@ static Win* FindWin(HWND h) {
 }
 
 static std::unordered_map<std::wstring, std::wstring> g_nameCache;
+// Windhawk 1.7.3 runs tool mods as 32-bit; without this, System32 paths are
+// redirected to SysWOW64, so the name or icon of a 64-bit-only tool would fall
+// back to the file name or a generic icon.
+struct FsRedirectionOff {
+    PVOID old = nullptr;
+    bool off = false;
+    FsRedirectionOff() { off = Wow64DisableWow64FsRedirection(&old) != FALSE; }
+    ~FsRedirectionOff() {
+        if (off)
+            Wow64RevertWow64FsRedirection(old);
+    }
+};
 static std::wstring AppDisplayName(const Win* w) {
     std::wstring le = Lower(w->exe);
     if (le.size() >= 12 && le.compare(le.size() - 12, 12, L"explorer.exe") == 0)
@@ -1001,6 +1211,7 @@ static std::wstring AppDisplayName(const Win* w) {
     if (it != g_nameCache.end())
         return it->second;
     std::wstring name;
+    FsRedirectionOff fsOff;
     DWORD dummy = 0, sz = GetFileVersionInfoSizeW(w->exe.c_str(), &dummy);
     if (sz) {
         std::vector<BYTE> buf(sz);
@@ -1037,7 +1248,8 @@ static bool FillProcInfo(Win* w) {
     GetWindowThreadProcessId(w->h, &w->pid);
     DWORD pid = w->pid;
     if (w->cls ==
-        L"ApplicationFrameWindow") {  // packaged apps: identify the hosted app, not the frame host
+        L"ApplicationFrameWindow") {  // packaged apps: identify the hosted app,
+                                      // not the frame host
         HWND core = FindWindowExW(w->h, nullptr, L"Windows.UI.Core.CoreWindow",
                                   nullptr);
         DWORD p2 = 0;
@@ -1056,7 +1268,8 @@ static bool FillProcInfo(Win* w) {
     if (!ok)
         return false;
     w->exe = buf;
-    // Elevated processes deny OpenProcessToken to a non-elevated Explorer: UIPI would block SetWindowPos anyway.
+    // Elevated processes deny OpenProcessToken to a non-elevated Explorer: UIPI
+    // would block SetWindowPos anyway.
     HANDLE hw = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, w->pid),
            tok = nullptr;
     if (hw) {
@@ -1068,6 +1281,36 @@ static bool FillProcInfo(Win* w) {
         CloseHandle(hw);
     }
     return ok;
+}
+// Gdiplus::Bitmap::FromHICON drops the alpha channel of 32-bpp icons, which
+// leaves black or jagged edges. Drawing the icon into a zeroed 32-bpp DIB keeps
+// the alpha and gives a premultiplied bitmap.
+static gp::Bitmap* IconBitmap(HICON ic) {
+    int w = GetSystemMetrics(SM_CXICON), h = GetSystemMetrics(SM_CYICON);
+    if (w < 8 || h < 8)
+        w = h = 32;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp =
+        CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp)
+        return nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HGDIOBJ old = SelectObject(dc, bmp);
+    memset(bits, 0, (size_t)w * h * 4);
+    DrawIconEx(dc, 0, 0, ic, w, h, 0, nullptr, DI_NORMAL);
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    gp::Bitmap tmp(w, h, w * 4, PixelFormat32bppARGB, (BYTE*)bits);
+    gp::Bitmap* out = tmp.Clone(0, 0, w, h, PixelFormat32bppPARGB);
+    DeleteObject(bmp);
+    return out;
 }
 static gp::Bitmap* LoadIconBitmap(Win* w) {
     HICON ic = nullptr;
@@ -1088,6 +1331,7 @@ static gp::Bitmap* LoadIconBitmap(Win* w) {
     if (!ic)
         ic = (HICON)GetClassLongPtrW(w->h, GCLP_HICONSM);
     if (!ic) {
+        FsRedirectionOff fsOff;
         SHFILEINFOW sfi{};
         if (SHGetFileInfoW(w->exe.c_str(), 0, &sfi, sizeof sfi,
                            SHGFI_ICON | SHGFI_LARGEICON)) {
@@ -1097,7 +1341,7 @@ static gp::Bitmap* LoadIconBitmap(Win* w) {
     }
     if (!ic)
         return nullptr;
-    gp::Bitmap* b = gp::Bitmap::FromHICON(ic);
+    gp::Bitmap* b = IconBitmap(ic);
     if (own)
         DestroyIcon(ic);
     return b;
@@ -1152,9 +1396,11 @@ static std::wstring TitleSuffix(const std::wstring& t) {
     }
     return p == std::wstring::npos ? L"" : t.substr(p + 3);
 }
-// Identity = exe path + window class, then title. Weak matches are rejected when they would be ambiguous.
+// Identity = exe path + window class, then title. Weak matches are rejected
+// when they would be ambiguous.
 static int MatchRec(Win* w) {
-    std::wstring suf = TitleSuffix(w->title);
+    uint64_t th = HashTitle(w->title);
+    uint64_t suf = HashTitle(TitleSuffix(w->title));
     int same = 0, best = -1, bestScore = 0, atBest = 0;
     long long bestTs = -1;
     for (size_t i = 0; i < g_recs.size(); i++) {
@@ -1165,9 +1411,9 @@ static int MatchRec(Win* w) {
         if (r.owner)
             continue;
         int sc = 1;
-        if (r.title == w->title)
+        if (r.titleHash == th)
             sc = 3;
-        else if (!suf.empty() && TitleSuffix(r.title) == suf)
+        else if (suf && r.suffixHash == suf)
             sc = 2;
         if (sc > bestScore) {
             bestScore = sc;
@@ -1232,7 +1478,8 @@ static void EnsureRec(Win* w) {
     Rec r;
     r.exe = w->exe;
     r.cls = w->cls;
-    r.title = w->title;
+    r.titleHash = HashTitle(w->title);
+    r.suffixHash = HashTitle(TitleSuffix(w->title));
     r.owner = w->h;
     r.ts = (long long)time(nullptr);
     g_recs.push_back(r);
@@ -1242,7 +1489,7 @@ static void EnsureRec(Win* w) {
         CompactRecs();
 }
 static void CaptureGeometry(Win* w) {
-    if (!g_cfg.enabled || !g_cfg.posMemory || w->rec < 0 || g_mons.empty())
+    if (!g_cfg.posMemory || w->rec < 0 || g_mons.empty() || g_collageOn)
         return;
     if (GetTickCount() < g_noCaptureUntil)
         return;  // monitor layout is changing: do not overwrite saved positions
@@ -1250,7 +1497,8 @@ static void CaptureGeometry(Win* w) {
     wp.length = sizeof wp;
     if (!GetWindowPlacement(w->h, &wp))
         return;
-    // rcNormalPosition is in workspace coordinates: shift by the primary monitor's taskbar offset to get screen coords.
+    // rcNormalPosition is in workspace coordinates: shift by the primary
+    // monitor's taskbar offset to get screen coords.
     int ox = 0, oy = 0;
     for (auto& m : g_mons)
         if (m.primary) {
@@ -1273,10 +1521,17 @@ static void CaptureGeometry(Win* w) {
         wp.showCmd == SW_SHOWMAXIMIZED || (wp.flags & WPF_RESTORETOMAXIMIZED);
     int rx = n.left - mm->rc.left, ry = n.top - mm->rc.top,
         ww = n.right - n.left, hh = n.bottom - n.top;
-    bool ch = rx != r.rx || ry != r.ry || ww != r.w || hh != r.h ||
-              mx != r.maximized || r.monDev != mm->dev || r.title != w->title;
-    if (!ch)
+    uint64_t th = HashTitle(w->title), sh = HashTitle(TitleSuffix(w->title));
+    bool geometryChanged = rx != r.rx || ry != r.ry || ww != r.w || hh != r.h ||
+                           mx != r.maximized || r.monDev != mm->dev;
+    bool titleChanged = r.titleHash != th || r.suffixHash != sh;
+    if (!geometryChanged && !titleChanged)
         return;
+    r.titleHash = th;
+    r.suffixHash = sh;
+    if (!geometryChanged)
+        return;  // title changes stay in memory; they are saved with the next
+                 // geometry change
     r.rx = rx;
     r.ry = ry;
     r.w = ww;
@@ -1285,7 +1540,6 @@ static void CaptureGeometry(Win* w) {
     r.monDev = mm->dev;
     r.monW = mm->rc.right - mm->rc.left;
     r.monH = mm->rc.bottom - mm->rc.top;
-    r.title = w->title;
     r.ts = (long long)time(nullptr);
     MarkDirty();
 }
@@ -1307,11 +1561,13 @@ static void RestoreWindow(Win* w, const Rec& r) {
     int ww = m->work.right - m->work.left, wh = m->work.bottom - m->work.top;
     int w2 = imin(r.w, ww), h2 = imin(r.h, wh);
     int x, y;
-    if (found) {  // same monitor still present: keep the saved offset, but keep part of the window reachable
+    if (found) {  // same monitor still present: keep the saved offset, but keep
+                  // part of the window reachable
         x = iclamp(m->rc.left + r.rx, m->work.left - (w2 - 120),
                    m->work.right - 120);
         y = iclamp(m->rc.top + r.ry, m->work.top, m->work.bottom - 48);
-    } else {  // monitor was disconnected: fall back to a fully visible spot on the primary work area
+    } else {  // monitor was disconnected: fall back to a fully visible spot on
+              // the primary work area
         x = m->work.left + iclamp(r.rx, 0, imax(0, ww - w2));
         y = m->work.top + iclamp(r.ry, 0, imax(0, wh - h2));
     }
@@ -1322,7 +1578,8 @@ static void RestoreWindow(Win* w, const Rec& r) {
     if (!(st & WS_THICKFRAME))
         fl |= SWP_NOSIZE;
     SetWindowPos(w->h, nullptr, x, y, w2, h2, fl);
-    // Maximize *after* placing the normal rect so Windows maximizes on the right monitor and remembers the rect.
+    // Maximize *after* placing the normal rect so Windows maximizes on the
+    // right monitor and remembers the rect.
     if (r.maximized && g_cfg.restoreMax)
         ShowWindow(w->h, SW_MAXIMIZE);
 }
@@ -1333,7 +1590,7 @@ static void ProcessWin(Win* w) {
     w->processed = true;
     w->title = TitleOf(w->h);
     w->appName = AppDisplayName(w);
-    if (!g_cfg.enabled || !(g_cfg.posMemory || g_cfg.restorePin))
+    if (!(g_cfg.posMemory || g_cfg.restorePin))
         return;
     int r = MatchRec(w);
     if (r >= 0) {
@@ -1368,7 +1625,7 @@ static void ProcessPending() {
 }
 
 static void ConsiderWindow(HWND h, bool initial) {
-    if (!g_cfg.enabled || g_wins.count(h))
+    if (g_wins.count(h))
         return;
     auto ig = g_ignore.find(h);
     if (ig != g_ignore.end() && GetTickCount() - ig->second < 10000)
@@ -1396,7 +1653,8 @@ static void RemoveWin(HWND h) {
     if (it == g_wins.end())
         return;
     Win* w = it->second;
-    if (w->pinned) {  // closed while pinned: leave rec.pinned set so it is re-pinned when reopened
+    if (w->pinned) {  // closed while pinned: leave rec.pinned set so it is
+                      // re-pinned when reopened
         g_pinned.erase(std::remove(g_pinned.begin(), g_pinned.end(), h),
                        g_pinned.end());
     }
@@ -1439,15 +1697,17 @@ static void MoveToFront(HWND h) {
     std::rotate(g_pinned.begin(), it, it + 1);
     SaveOrders();
 }
-// All pinned windows live in the topmost band. Re-issuing HWND_TOPMOST from the bottom of the list upward puts
-// each window above the previous one, so the final stack equals the list order (index 0 on top).
+// All pinned windows live in the topmost band. Re-issuing HWND_TOPMOST from the
+// bottom of the list upward puts each window above the previous one, so the
+// final stack equals the list order (index 0 on top).
 static void ApplyZOrder() {
     for (int i = (int)g_pinned.size() - 1; i >= 0; i--)
         if (IsWindow(g_pinned[i]))
             SetWindowPos(
                 g_pinned[i], HWND_TOPMOST, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    RaiseOwn();  // our own pill/toast/overlays must stay above the pinned windows
+    RaiseOwn();  // our own pill/toast/overlays must stay above the pinned
+                 // windows
 }
 static bool PinWindow(HWND h, bool pin, bool restoring) {
     Win* w = FindWin(h);
@@ -1508,15 +1768,12 @@ static void ActivateWindow(HWND h) {
     if (IsIconic(h))
         ShowWindow(h,
                    SW_RESTORE);  // restore minimized windows before activating
-    if (!SetForegroundWindow(h)) {
-        DWORD fg = GetWindowThreadProcessId(GetForegroundWindow(), nullptr),
-              me = GetCurrentThreadId();
-        if (fg && fg != me && AttachThreadInput(me, fg, TRUE)) {
-            SetForegroundWindow(h);
-            BringWindowToTop(h);
-            AttachThreadInput(me, fg, FALSE);
-        }
-    }
+    // Called after input the mod handled itself (a pill click, a hotkey or a
+    // swallowed wheel event): an empty SendInput makes SetForegroundWindow
+    // succeed without attaching to the foreground app's input queue.
+    INPUT input{};
+    SendInput(1, &input, sizeof(INPUT));
+    SetForegroundWindow(h);
 }
 
 // ===================================================================
@@ -1530,9 +1787,11 @@ static double NowSec() {
     QueryPerformanceCounter(&c);
     return (double)c.QuadPart / (double)f.QuadPart;
 }
-// Moves `value` toward `target` like a damped spring over about `seconds`. damping 1 settles with no overshoot;
-// lower values bounce a little. Integrated in fixed sub-steps so it stays stable at any frame rate.
-// Returns true while still moving. With animations off (or reduced motion) it jumps straight there.
+// Moves `value` toward `target` like a damped spring over about `seconds`.
+// damping 1 settles with no overshoot; lower values bounce a little. Integrated
+// in fixed sub-steps so it stays stable at any frame rate. Returns true while
+// still moving. With animations off (or reduced motion) it jumps straight
+// there.
 static bool SpringTowards(double& value,
                           double& velocity,
                           double target,
@@ -1560,8 +1819,9 @@ static bool SpringTowards(double& value,
     }
     return true;
 }
-// Frames are paced by a high-resolution waitable timer set to the monitor's refresh interval, not WM_TIMER
-// (15.6 ms granularity, low priority). A frame running late starts the next interval from now.
+// Frames are paced by a high-resolution waitable timer set to the monitor's
+// refresh interval, not WM_TIMER (15.6 ms granularity, low priority). A frame
+// running late starts the next interval from now.
 static HANDLE g_frameTimer = nullptr;
 static bool g_animOn = false;
 static double g_frameNext = 0, g_rate = 60, g_rateAt = -100, g_lastAnimSec = 0;
@@ -1619,10 +1879,12 @@ PresentLayered(HWND h, Canvas& c, int x, int y, int w, int hh, float opacity) {
 
 // ===================================================================
 // Glass: Windows' real backdrop blur, drawn by the system compositor.
-// Content lives on a per-pixel-alpha layered window; a second no-redirection-bitmap window sits directly
-// BEHIND it and carries a Windows.UI.Composition tree: host-backdrop blur (the system acrylic), a tint, a top
-// sheen, a gradient rim, all clipped to a rounded shape on the GPU, plus layered soft shadows around it.
-// Nothing is redrawn by us per frame for the glass itself, and screenshots/recordings see it.
+// Content lives on a per-pixel-alpha layered window; a second
+// no-redirection-bitmap window sits directly BEHIND it and carries a
+// Windows.UI.Composition tree: host-backdrop blur (the system acrylic), a tint,
+// a top sheen, a gradient rim, all clipped to a rounded shape on the GPU, plus
+// layered soft shadows around it. Nothing is redrawn by us per frame for the
+// glass itself, and screenshots/recordings see it.
 // ===================================================================
 namespace comp = winrt::Windows::UI::Composition;
 constexpr DWORD kDwmUseHostBackdropBrush = 17;
@@ -1677,8 +1939,8 @@ static GlassParts* GlassPartsGet() {
         }
         p->compositor = comp::Compositor();
         p->backdrop =
-            p->compositor
-                .CreateHostBackdropBrush();  // Windows' own blur of what is behind
+            p->compositor.CreateHostBackdropBrush();  // Windows' own blur of
+                                                      // what is behind
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"WindowStack: glass unavailable: %08X", (unsigned)e.code());
         g_glassFailed = true;
@@ -1689,8 +1951,9 @@ static GlassParts* GlassPartsGet() {
     return p;
 }
 
-// ---- Extra blur and saturation: a custom effect over Windows' backdrop (the way the taskbar styler's
-// WindhawkBlur / TranslucentTB do it). Windows.UI.Composition takes Direct2D's effects through this interop.
+// ---- Extra blur and saturation: a custom effect over Windows' backdrop (the
+// way the taskbar styler's WindhawkBlur / TranslucentTB do it).
+// Windows.UI.Composition takes Direct2D's effects through this interop.
 struct IGraphicsEffectD2D1InteropLocal : ::IUnknown {
     virtual HRESULT __stdcall GetEffectId(GUID* id) = 0;
     virtual HRESULT __stdcall GetNamedPropertyMapping(LPCWSTR name,
@@ -1720,7 +1983,8 @@ constexpr GUID kD2DColorMatrix{
     0x47DF,
     {0x85, 0x2D, 0xB4, 0xBB, 0x61, 0x53, 0xAE, 0x11}};
 
-// One effect: a Gaussian blur ("BlurAmount" can change on the brush) or a color matrix (livelier colors).
+// One effect: a Gaussian blur ("BlurAmount" can change on the brush) or a color
+// matrix (livelier colors).
 struct GlassEffect
     : winrt::implements<
           GlassEffect,
@@ -1826,10 +2090,9 @@ struct Glass {
         comp::CompositionColorBrush brush{nullptr};
     };
     std::vector<Layer> layers;
-    bool
-        ok = false,
-        placed =
-            false;  // ok: the glass is showing, so content may leave its background clear
+    bool ok = false,
+         placed = false;  // ok: the glass is showing, so content may leave its
+                          // background clear
     double refusedAt =
         -100;  // Windows refused the blur: retry later, plain color meanwhile
     int W = 0, H = 0, cw = 0, ch = 0, M = 0, px = 0, py = 0;
@@ -1839,7 +2102,8 @@ struct Glass {
 };
 static LRESULT CALLBACK GlassProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_NCHITTEST)
-        return HTTRANSPARENT;  // the mouse goes through the glass to the content above it
+        return HTTRANSPARENT;  // the mouse goes through the glass to the
+                               // content above it
     return DefWindowProcW(h, m, w, l);
 }
 static void GlassHide(Glass& gl) {
@@ -1882,8 +2146,9 @@ static void GlassDestroy(Glass& gl) {
     gl.shOpacity = -1;
     gl.tintKey = 0;
 }
-// Theme tuning: dark glass gets white light (sheen and rim); light glass needs a stronger sheen and a rim that
-// is white on top but dark at the sides and bottom, or the edge disappears against a light desktop.
+// Theme tuning: dark glass gets white light (sheen and rim); light glass needs
+// a stronger sheen and a rim that is white on top but dark at the sides and
+// bottom, or the edge disappears against a light desktop.
 static void GlassApplyTheme(Glass& gl, bool dark) {
     if (gl.sheenStops.size() == 2) {
         gl.sheenStops[0].Color(WColor(dark ? 0x22 : 0x58, 255, 255, 255));
@@ -1902,7 +2167,8 @@ static void GlassApplyTheme(Glass& gl, bool dark) {
         }
     }
 }
-// Which brush fills the backdrop: Windows' own blur, or an effect on top of it (more blur and/or livelier colors).
+// Which brush fills the backdrop: Windows' own blur, or an effect on top of it
+// (more blur and/or livelier colors).
 static void GlassBackdropUpdate(Glass& gl,
                                 GlassParts& P,
                                 float blur,
@@ -1976,7 +2242,8 @@ static bool GlassBuild(Glass& gl, GlassParts& P) {
     if (!gl.hwnd)
         return false;
     SetLayeredWindowAttributes(gl.hwnd, 0, 255, LWA_ALPHA);
-    // An app that is not from the Store gets Windows' blur of what is behind it only with this attribute.
+    // An app that is not from the Store gets Windows' blur of what is behind it
+    // only with this attribute.
     BOOL hostBackdrop = TRUE;
     if (FAILED(DwmSetWindowAttribute(gl.hwnd, kDwmUseHostBackdropBrush,
                                      &hostBackdrop, sizeof hostBackdrop)))
@@ -2042,7 +2309,8 @@ static bool GlassBuild(Glass& gl, GlassParts& P) {
     gl.brushMode = 0;
     return true;
 }
-// Puts the glass behind `content` (a screen rect) as a rounded shape. Cheap when nothing changed.
+// Puts the glass behind `content` (a screen rect) as a rounded shape. Cheap
+// when nothing changed.
 static void GlassUpdate(Glass& gl,
                         HWND content,
                         const RECT& rc,
@@ -2125,7 +2393,8 @@ static void GlassUpdate(Glass& gl,
                                       GetBValue(th.tint)));
             gl.tintKey = key;
         }
-        // Shadow: depends on the glass size (small handle: close and light; a panel: wider and deeper) and on opacity.
+        // Shadow: depends on the glass size (small handle: close and light; a
+        // panel: wider and deeper) and on opacity.
         float so = shadowOn ? Clamp01(opacity) : 0.f;
         if (fabsf(so - gl.shOpacity) > 0.04f ||
             (so > 0.01f) != (gl.shOpacity > 0.01f) || gl.shOn != shadowOn) {
@@ -2213,7 +2482,6 @@ struct ToastState {
     gp::Image* icon = nullptr;
     double alpha = 0, vel = 0;
     float target = 0;
-    DWORD hideAt = 0;
     int W = 0, H = 0, x = 0, y = 0;
     float r = 10;
     Glass glass;
@@ -2222,9 +2490,12 @@ static float TintAlphaF() {
     return Clamp01(g_cfg.opacity / 100.f) * 0.9f;
 }
 
+// Timer IDs used by the toast window.
+enum : UINT_PTR { T_TOAST_HIDE = 1 };
 static void HideToast() {
+    if (g_toast.hwnd)
+        KillTimer(g_toast.hwnd, T_TOAST_HIDE);
     g_toast.target = 0;
-    g_toast.hideAt = 0;
     KickAnim();
 }
 static void ToastPresent() {
@@ -2270,7 +2541,7 @@ static void ShowToast(const std::wstring& text,
                       RECT a,
                       int placement,
                       DWORD durMs) {
-    if (!g_toast.hwnd || !g_cfg.enabled)
+    if (!g_toast.hwnd)
         return;
     delete g_toast.icon;
     g_toast.icon = icon ? icon->Clone() : nullptr;
@@ -2308,7 +2579,9 @@ static void ShowToast(const std::wstring& text,
     g_toast.H = H;
     g_toast.r = (float)Sc(12);
     g_toast.target = 1;
-    g_toast.hideAt = durMs ? GetTickCount() + durMs : 0;
+    KillTimer(g_toast.hwnd, T_TOAST_HIDE);
+    if (durMs)
+        SetTimer(g_toast.hwnd, T_TOAST_HIDE, durMs, nullptr);
     if (!(g_cfg.anim && !g_reducedMotion))
         g_toast.alpha = 1;
     ToastPresent();
@@ -2324,23 +2597,30 @@ static bool ToastStep(double dt) {
     if (!g_toast.hwnd ||
         (!IsWindowVisible(g_toast.hwnd) && g_toast.target <= 0))
         return false;
-    if (g_toast.target > 0 && g_toast.hideAt && GetTickCount() > g_toast.hideAt)
-        g_toast.target = 0;
-    SpringTowards(g_toast.alpha, g_toast.vel, g_toast.target, 0.22, dt, 1.0);
+    bool moving = SpringTowards(g_toast.alpha, g_toast.vel, g_toast.target,
+                                0.22, dt, 1.0);
     ToastPresent();
-    return IsWindowVisible(g_toast.hwnd) || g_toast.target > 0;
+    return moving || (g_toast.target <= 0 && g_toast.alpha > 0.002);
 }
 static LRESULT CALLBACK ToastProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case WM_PAINT:
             ValidateRect(h, nullptr);
-            return 0;  // layered window: content is pushed with UpdateLayeredWindow
+            return 0;  // layered window: content is pushed with
+                       // UpdateLayeredWindow
         case WM_ERASEBKGND:
             return 1;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_NCHITTEST:
             return HTTRANSPARENT;
+        case WM_TIMER:
+            if (w == T_TOAST_HIDE) {
+                KillTimer(h, T_TOAST_HIDE);
+                HideToast();
+                return 0;
+            }
+            break;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -2370,7 +2650,8 @@ static void OvRedraw(Ov* o) {
     Theme th = CurTheme();
     float s = o->sc;
     gp::Color base = o->dark ? C(255, 255, 255, 255) : C(255, 0, 0, 0);
-    // Alpha 1 background keeps the whole button hit-testable without being visible.
+    // Alpha 1 background keeps the whole button hit-testable without being
+    // visible.
     FillRound(g, C(1, 0, 0, 0), 0, 0, (float)o->W, (float)o->H, 6 * s);
     if (o->hover || o->down)
         FillRound(g, Ca(base, o->down ? 0.16f : 0.11f), 1, 1, o->W - 2.f,
@@ -2481,11 +2762,25 @@ static LRESULT CALLBACK OvProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     return DefWindowProcW(h, m, w, l);
 }
-// A real title-bar button cannot be injected into other processes' non-client area, so the button is a
-// no-activate overlay placed left of the caption buttons and z-ordered directly above its target window.
+static bool PinExcluded(const Win* w) {
+    if (g_cfg.pinExclude.empty())
+        return false;
+    std::wstring exe = Lower(w->exe);
+    size_t slash = exe.find_last_of(L"\\/");
+    std::wstring base =
+        slash == std::wstring::npos ? exe : exe.substr(slash + 1);
+    std::wstring cls = Lower(w->cls);
+    for (auto& x : g_cfg.pinExclude)
+        if (x == base || x == exe || x == cls)
+            return true;
+    return false;
+}
+// A real title-bar button cannot be injected into other processes' non-client
+// area, so the button is a no-activate overlay placed left of the caption
+// buttons and z-ordered directly above its target window.
 static void UpdateOverlay(Win* w) {
     HWND t = w->h;
-    bool want = g_cfg.enabled && g_cfg.pinOverlay && IsWindowVisible(t) &&
+    bool want = g_cfg.pinOverlay && !PinExcluded(w) && IsWindowVisible(t) &&
                 !IsIconic(t) && !IsCloaked(t) && !IsFullscreenWin(t);
     RECT wr{}, eb{}, cb{};
     if (want) {
@@ -2505,7 +2800,8 @@ static void UpdateOverlay(Win* w) {
         if (hasCb) {
             btnLeft = wr.left + cb.left;
             capH = cb.bottom - cb.top;
-        } else {  // custom-drawn title bar: assume the standard caption button strip
+        } else {  // custom-drawn title bar: assume the standard caption button
+                  // strip
             int n = 1 + ((st & WS_MINIMIZEBOX) ? 1 : 0) +
                     ((st & WS_MAXIMIZEBOX) ? 1 : 0);
             btnLeft = eb.right - (int)(n * 46 * sc);
@@ -2576,8 +2872,9 @@ static void UpdateAllOverlays() {
 // ===================================================================
 // Thumbnails: live (DWM) and static (PrintWindow) support
 // ===================================================================
-// Live thumbnails need a NON-layered top-level destination window, so each one gets a tiny host window placed
-// over its row (also gives the thumbnail rounded corners through a window region).
+// Live thumbnails need a NON-layered top-level destination window, so each one
+// gets a tiny host window placed over its row (also gives the thumbnail rounded
+// corners through a window region).
 struct ThumbHost {
     HWND host = nullptr;
     HTHUMBNAIL t = nullptr;
@@ -2671,7 +2968,17 @@ struct Row {
 };
 static std::vector<Row>
     g_rows;  // display order == pinned order (visible windows only)
-enum { H_NONE, H_HANDLE, H_HEADER, H_CHEV, H_GEAR, H_ROW, H_PIN, H_EXPAND };
+enum {
+    H_NONE,
+    H_HANDLE,
+    H_HEADER,
+    H_CHEV,
+    H_GEAR,
+    H_ROW,
+    H_PIN,
+    H_EXPAND,
+    H_COLL
+};
 struct Hit {
     int k;
     int idx;
@@ -2716,6 +3023,7 @@ struct MenuState {
     HWND hwnd = nullptr;
     Canvas cv;
     std::vector<MenuItem> items;
+    std::vector<RECT> rects;
     int hover = -1, press = -1, W = 0, H = 0, x = 0, y = 0;
     float r = 16, target = 0;
     double alpha = 0, vel = 0;
@@ -2726,8 +3034,27 @@ static HHOOK g_menuHook = nullptr;
 static bool IsMenuOpen() {
     return g_menu.hwnd && g_menu.target > 0;
 }
+// Collage panel state (the panel itself is built in the Collage section).
+enum { PK_NONE, PK_CLOSE, PK_TOGGLE, PK_RESET, PK_PICK, PK_CELL, PK_DIV };
+struct PHit {
+    int k, i;
+};
+#define WM_WS_PANELCLOSE (WM_APP + 5)
+struct PanelState {
+    HWND hwnd = nullptr;
+    Canvas cv;
+    Glass glass;
+    int W = 0, H = 0, x = 0, y = 0;
+    float r = 20, target = 0;
+    double alpha = 0, vel = 0;
+    bool dirty = false, dragCell = false, dragDiv = false;
+    PHit hot{PK_NONE, -1}, press{PK_NONE, -1};
+    POINT pressPt{}, cur{};
+} g_panel;
+static HHOOK g_panelHook = nullptr;
 
-// The monitor the pill lives on: the primary one, or the one holding the active window (see UpdatePillMonitor).
+// The monitor the pill lives on: the primary one, or the one holding the active
+// window (see UpdatePillMonitor).
 static HMONITOR g_pillMon = nullptr, g_pendingMon = nullptr;
 static DWORD g_pendingTick = 0;
 static std::wstring g_pillDev;
@@ -2805,8 +3132,9 @@ static RECT ChevRect(const Geo& g, int W) {
     RECT r = {W - Sc(12) - s, (g.hdr - s) / 2, W - Sc(12), (g.hdr - s) / 2 + s};
     return r;
 }
-// Hover mode: a dedicated expand button at the top of the collapsed handle, above the dots. Only it expands the
-// pill on hover, so resting the cursor on the dots (to use the mouse wheel) never opens it.
+// Hover mode: a dedicated expand button at the top of the collapsed handle,
+// above the dots. Only it expands the pill on hover, so resting the cursor on
+// the dots (to use the mouse wheel) never opens it.
 static RECT ExpandBtnRect(const Geo&, int W) {
     int s = Sc(16);
     RECT r = {(W - s) / 2, Sc(6), (W - s) / 2 + s, Sc(6) + s};
@@ -2817,6 +3145,12 @@ static RECT GearRect(const Geo& g, int W) {
     OffsetRect(&r, -Sc(32), 0);
     return r;
 }
+static RECT CollRect(const Geo& g,
+                     int W) {  // the collage panel button, left of the gear
+    RECT r = ChevRect(g, W);
+    OffsetRect(&r, -Sc(64), 0);
+    return r;
+}
 
 struct PR {
     int x, y, w, h;
@@ -2824,10 +3158,9 @@ struct PR {
 };
 static PR PillRect() {
     Geo g = GeoNow();
-    float
-        e = fmaxf(0.f, g_pill.expand),
-        a = g_pill
-                .appear;  // raw spring values: a little overshoot reads as a settle
+    float e = fmaxf(0.f, g_pill.expand),
+          a = g_pill.appear;  // raw spring values: a little overshoot reads as
+                              // a settle
     PR p;
     p.w = (int)Lerp((float)g.hw, (float)g.ew, e);
     p.h = (int)Lerp((float)g.hh, (float)g.eh, e);
@@ -2910,11 +3243,10 @@ static void RenderRow(gp::Graphics& g,
         RoundPath(cp, tx0, ty0, tw, th2, (float)Sc(7));
         g.SetClip(&cp, gp::CombineModeIntersect);
         if (w->snap)
-            g.DrawImage(
-                w->snap,
-                gp::RectF(
-                    tx0, ty0, tw,
-                    th2));  // static fallback; the DWM thumbnail covers it when live
+            g.DrawImage(w->snap,
+                        gp::RectF(tx0, ty0, tw,
+                                  th2));  // static fallback; the DWM thumbnail
+                                          // covers it when live
         else
             DrawIconImg(g, IconOf(w),
                         gp::Rect((int)(tx0 + tw / 2 - Sc(14)),
@@ -2942,7 +3274,8 @@ static void RenderPill(int W, int H, float r) {
     Geo geo = GeoNow();
     float e = g_pill.expand;
     bool gl = g_pill.glass.ok;
-    // With glass behind, the background stays clear (alpha 2 keeps it hit-testable); otherwise a solid surface.
+    // With glass behind, the background stays clear (alpha 2 keeps it
+    // hit-testable); otherwise a solid surface.
     if (!gl)
         FillRound(g, th.solid, 0, 0, (float)W, (float)H, r);
     else
@@ -3000,7 +3333,7 @@ static void RenderPill(int W, int H, float r) {
     DrawTxt(g, std::to_wstring(g_rows.size()), (float)Sc(12), true,
             Ca(th.accent, ca), gp::RectF(bx, by, (float)Sc(24), (float)Sc(20)),
             gp::StringAlignmentCenter);
-    RECT cr = ChevRect(geo, W), gr = GearRect(geo, W);
+    RECT cr = ChevRect(geo, W), gr = GearRect(geo, W), co = CollRect(geo, W);
     if (g_pill.hoverBtn == H_CHEV)
         FillRound(g, Ca(th.active, ca), (float)cr.left, (float)cr.top,
                   (float)(cr.right - cr.left), (float)(cr.bottom - cr.top),
@@ -3018,6 +3351,15 @@ static void RenderPill(int W, int H, float r) {
         g, 0xE713, (float)Sc(14), Ca(th.fg, ca * 0.8f),
         gp::RectF((float)gr.left, (float)gr.top, (float)(gr.right - gr.left),
                   (float)(gr.bottom - gr.top)));
+    if (g_pill.hoverBtn == H_COLL || IsPanelOpen())
+        FillRound(g, Ca(th.active, ca), (float)co.left, (float)co.top,
+                  (float)(co.right - co.left), (float)(co.bottom - co.top),
+                  (float)Sc(9));
+    DrawGlyph(
+        g, 0xE80A, (float)Sc(14),
+        g_collageOn ? Ca(th.accent, ca) : Ca(th.fg, ca * 0.8f),
+        gp::RectF((float)co.left, (float)co.top, (float)(co.right - co.left),
+                  (float)(co.bottom - co.top)));
     FillRound(g, Ca(th.border, 0.7f * ca), (float)geo.pad + Sc(4),
               (float)geo.hdr - 1, (float)(W - 2 * geo.pad - Sc(8)), 1.f, 0.5f);
     g.SetClip(gp::RectF(0, (float)geo.hdr, (float)W, (float)(H - geo.hdr)));
@@ -3058,19 +3400,26 @@ static void PillApply() {
         return;
     UpdateScale();
     Geo geo = GeoNow();
+    int oldScroll = g_pill.scroll;
     g_pill.scroll = iclamp(g_pill.scroll, 0, MaxScroll(geo));
     PR p = PillRect();
+    // Setting the same geometry every frame must not queue a full GDI+ repaint.
+    bool changed = p.x != g_pill.x || p.y != g_pill.y || p.w != g_pill.curW ||
+                   p.h != g_pill.curH || p.r != g_pill.radius ||
+                   oldScroll != g_pill.scroll;
     g_pill.x = p.x;
     g_pill.y = p.y;
     g_pill.curW = p.w;
     g_pill.curH = p.h;
     g_pill.radius = p.r;
-    g_pill.dirty = true;
+    if (changed)
+        g_pill.dirty = true;
     KickAnim();
 }
 static void RenderPill(int W, int H, float r);
-// One frame of the pill: glass first (so the content knows whether it may leave its background clear),
-// then the content pushed as a per-pixel-alpha layered bitmap.
+// One frame of the pill: glass first (so the content knows whether it may leave
+// its background clear), then the content pushed as a per-pixel-alpha layered
+// bitmap.
 static void PillPresent() {
     g_pill.dirty = false;
     bool want = g_pill.appear > 0.001f || g_pill.wantAppear;
@@ -3110,7 +3459,9 @@ static Hit PillHit(POINT p) {
         return {H_HANDLE, -1};
     }
     if (p.y < g.hdr) {
-        RECT c = ChevRect(g, W), ge = GearRect(g, W);
+        RECT c = ChevRect(g, W), ge = GearRect(g, W), cl = CollRect(g, W);
+        if (PtInRect(&cl, p))
+            return {H_COLL, -1};
         if (PtInRect(&c, p))
             return {H_CHEV, -1};
         if (PtInRect(&ge, p))
@@ -3127,9 +3478,10 @@ static Hit PillHit(POINT p) {
     return {H_NONE, -1};
 }
 
-// Live thumbnails: one DWM registration + host window per row, released as soon as a row leaves the list.
+// Live thumbnails: one DWM registration + host window per row, released as soon
+// as a row leaves the list.
 static void UpdateThumbs() {
-    bool want = g_cfg.enabled && g_cfg.thumbMode && g_cfg.thumbs == 0 &&
+    bool want = g_cfg.thumbMode && g_cfg.thumbs == 0 &&
                 g_pill.expand >= 0.99f && g_pill.hwnd &&
                 IsWindowVisible(g_pill.hwnd) && g_pill.curW > 0;
     if (!want) {
@@ -3242,7 +3594,6 @@ static void RefreshRows() {
         old[r.h] = r.y;
     Geo geo = GeoNow();
     g_rows.clear();
-    bool dragPresent = false;
     for (size_t i = 0; i < vis.size(); i++) {
         auto it = old.find(vis[i]);
         g_rows.push_back(
@@ -3250,14 +3601,9 @@ static void RefreshRows() {
                          ? it->second
                          : RowBase(geo) + (float)i * geo.rowH - g_pill.scroll});
     }
-    if (g_pill.dragRow) {
-        for (auto& r : g_rows)
-            (void)r;
-        dragPresent =
-            g_pill.dragIdx >= 0 && g_pill.dragIdx < (int)g_rows.size();
-        if (!dragPresent)
-            g_pill.dragRow = false;
-    }
+    if (g_pill.dragRow &&
+        (g_pill.dragIdx < 0 || g_pill.dragIdx >= (int)g_rows.size()))
+        g_pill.dragRow = false;
     if (g_cfg.thumbMode && g_cfg.thumbs == 1)
         for (auto& r : g_rows) {
             Win* w = FindWin(r.h);
@@ -3271,7 +3617,7 @@ static void UpdatePillTarget() {
     int n = (int)VisiblePinned().size();
     if (n < 2)
         g_pillToggled = false;
-    bool show = g_cfg.enabled && n >= 2 && !g_fsSuppress &&
+    bool show = n >= 2 && !g_fsSuppress &&
                 (g_cfg.autoShow ? !g_pillToggled : g_pillToggled);
     if (show == g_pill.wantAppear)
         return;
@@ -3286,6 +3632,8 @@ static void UpdatePillTarget() {
 static void OnPinnedChanged() {
     RefreshRows();
     UpdatePillTarget();
+    CollageSync();  // a tiled set re-flows when windows come and go
+    g_panel.dirty = true;
     PillInvalidate();
     KickAnim();
 }
@@ -3294,7 +3642,10 @@ static void RaiseOwn() {
         if (Win* w = FindWin(h))
             UpdateOverlay(w);
     UINT fl = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-    // Stack, top to bottom: toast, flyout (+glass), thumbnail hosts, pill (+glass). Each raise lands on top of the last.
+    CollageRaise(
+        0);  // tile dividers sit above the tiled windows and below the pill
+    // Stack, top to bottom: toast, flyout (+glass), thumbnail hosts, pill
+    // (+glass). Each raise lands on top of the last.
     if (g_pill.hwnd && IsWindowVisible(g_pill.hwnd)) {
         SetWindowPos(g_pill.hwnd, HWND_TOPMOST, 0, 0, 0, 0, fl);
         GlassFollow(g_pill.glass, g_pill.hwnd);
@@ -3302,6 +3653,7 @@ static void RaiseOwn() {
     for (auto& p : g_thumbs)
         if (p.second.host && IsWindowVisible(p.second.host))
             SetWindowPos(p.second.host, HWND_TOPMOST, 0, 0, 0, 0, fl);
+    CollageRaise(1);  // the collage panel
     if (g_menu.hwnd && IsWindowVisible(g_menu.hwnd)) {
         SetWindowPos(g_menu.hwnd, HWND_TOPMOST, 0, 0, 0, 0, fl);
         GlassFollow(g_menu.glass, g_menu.hwnd);
@@ -3311,8 +3663,9 @@ static void RaiseOwn() {
         GlassFollow(g_toast.glass, g_toast.hwnd);
     }
 }
-// A pinned window can be raised above the pill by Windows or by the app itself (no event tells us). Walk the
-// windows above the pill and, if any pinned one is there, put our surfaces back on top.
+// A pinned window can be raised above the pill by Windows or by the app itself
+// (no event tells us). Walk the windows above the pill and, if any pinned one
+// is there, put our surfaces back on top.
 static void KeepOwnOnTop() {
     if (!g_pill.hwnd || !IsWindowVisible(g_pill.hwnd))
         return;
@@ -3344,8 +3697,8 @@ static void SetExpanded(bool e) {
     KickAnim();
 }
 
-// Mouse-wheel over the collapsed handle: a low-level hook exists ONLY while the cursor is over the handle,
-// so wheel input is never intercepted anywhere else.
+// Mouse-wheel over the collapsed handle: a low-level hook exists ONLY while the
+// cursor is over the handle, so wheel input is never intercepted anywhere else.
 static LRESULT CALLBACK LowLevelMouse(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION && wp == WM_MOUSEWHEEL && g_pill.hwnd &&
         g_pill.expand < 0.05f && g_pill.appear > 0.9f) {
@@ -3360,9 +3713,10 @@ static LRESULT CALLBACK LowLevelMouse(int code, WPARAM wp, LPARAM lp) {
     return CallNextHookEx(nullptr, code, wp, lp);
 }
 static void WheelHook(bool on) {
+    if (on && g_wheelRouting)
+        return;  // Windows already sends WM_MOUSEWHEEL to the hovered pill
     if (on && !g_pill.hook)
-        g_pill.hook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouse,
-                                        GetModuleHandleW(nullptr), 0);
+        g_pill.hook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouse, g_inst, 0);
     else if (!on && g_pill.hook) {
         UnhookWindowsHookEx(g_pill.hook);
         g_pill.hook = nullptr;
@@ -3374,7 +3728,8 @@ static bool AnimStep() {
     g_lastAnimSec = now;
     dt = dt < 0.001 ? 0.001 : (dt > 0.05 ? 0.05 : dt);
     bool busy = false;
-    {  // The pill slides in and out, and opens, on springs (a slight bounce, like the iPhone's Dynamic Island).
+    {  // The pill slides in and out, and opens, on springs (a slight bounce,
+       // like the iPhone's Dynamic Island).
         double v = g_pill.appear, vel = g_pill.appearV;
         if (SpringTowards(v, vel, g_pill.wantAppear ? 1.0 : 0.0, 0.42, dt,
                           0.82))
@@ -3433,10 +3788,11 @@ static bool AnimStep() {
     }
     if (IsMenuOpen() && (g_pill.expand < 0.5f || !g_pill.wantAppear))
         CloseMenu();
-    bool tb = ToastStep(dt), mb = MenuStep(dt);
+    bool tb = ToastStep(dt), mb = MenuStep(dt), pb = PanelStep(dt),
+         cb = CollageStep(dt);
     if (g_pill.dirty)
         PillPresent();
-    return busy || tb || mb || g_pill.dragRow || g_pill.dragPill;
+    return busy || tb || mb || pb || cb || g_pill.dragRow || g_pill.dragPill;
 }
 
 static void CommitDrag() {
@@ -3471,7 +3827,8 @@ static void CommitDrag() {
     g_rows = nr;
     KickAnim();
 }
-// ---- Settings flyout: a rounded acrylic window docked OUTSIDE the pill (never over or under it) ----
+// ---- Settings flyout: a rounded acrylic window docked OUTSIDE the pill (never
+// over or under it) ----
 enum {
     MID_DI = 100,
     MID_DT,
@@ -3484,20 +3841,44 @@ enum {
     MID_MA,
     MID_RESET,
     MID_UNPIN,
-    MID_CLEAR
+    MID_CLEAR,
+    MID_COLL,
+    MID_PANEL,
+    MID_OH,
+    MID_OC,
+    MID_PL,
+    MID_PS,
+    MID_PO
 };
+// The flyout has two columns so every option fits on screen without scrolling.
+// Item kinds: 0 option, 1 section title, 2 separator, 3 start of the next
+// column.
 static int MenuKindH(int kind) {
     return Sc(kind == 0 ? 34 : (kind == 1 ? 30 : 10));
 }
-static int MenuHit(POINT p) {
-    int y = Sc(8);
-    for (int i = 0; i < (int)g_menu.items.size(); i++) {
+static void MenuLayout() {
+    const int colW = Sc(240), pad = Sc(8);
+    g_menu.rects.assign(g_menu.items.size(), RECT{});
+    int col = 0, y = pad, tallest = 0;
+    for (size_t i = 0; i < g_menu.items.size(); i++) {
+        if (g_menu.items[i].kind == 3) {
+            tallest = imax(tallest, y);
+            col++;
+            y = pad;
+            continue;
+        }
         int h = MenuKindH(g_menu.items[i].kind);
-        if (g_menu.items[i].kind == 0 && p.y >= y && p.y < y + h && p.x >= 0 &&
-            p.x < g_menu.W)
-            return i;
+        g_menu.rects[i] = {col * colW, y, (col + 1) * colW, y + h};
         y += h;
     }
+    tallest = imax(tallest, y);
+    g_menu.W = (col + 1) * colW;
+    g_menu.H = tallest + pad;
+}
+static int MenuHit(POINT p) {
+    for (int i = 0; i < (int)g_menu.items.size(); i++)
+        if (g_menu.items[i].kind == 0 && PtInRect(&g_menu.rects[i], p))
+            return i;
     return -1;
 }
 static void RenderMenu() {
@@ -3514,34 +3895,35 @@ static void RenderMenu() {
         StrokeEdge(g, th, 0.5f, 0.5f, W - 1.f, H - 1.f, g_menu.r);
     } else
         FillRound(g, C(2, 0, 0, 0), 0, 0, (float)W, (float)H, g_menu.r);
-    int y = Sc(8);
+    if (W > Sc(300))  // thin divider between the two columns
+        FillRound(g, Ca(th.border, 0.6f), W / 2.f, (float)Sc(14), 1.f,
+                  (float)(H - Sc(28)), 0.5f);
     for (int i = 0; i < (int)g_menu.items.size(); i++) {
         MenuItem& it = g_menu.items[i];
-        int h = MenuKindH(it.kind);
+        const RECT& r = g_menu.rects[i];
+        float x = (float)r.left, y = (float)r.top,
+              w = (float)(r.right - r.left), h = (float)(r.bottom - r.top);
         if (it.kind == 1)
             DrawTxt(g, it.text, (float)Sc(11), true, th.muted,
-                    gp::RectF((float)Sc(18), (float)y + Sc(4),
-                              (float)(W - Sc(36)), (float)(h - Sc(4))));
+                    gp::RectF(x + Sc(18), y + Sc(4), w - Sc(36), h - Sc(4)));
         else if (it.kind == 2)
-            FillRound(g, Ca(th.border, 0.8f), (float)Sc(14), (float)y + h / 2.f,
-                      (float)(W - Sc(28)), 1.f, 0.5f);
-        else {
+            FillRound(g, Ca(th.border, 0.8f), x + Sc(14), y + h / 2.f,
+                      w - Sc(28), 1.f, 0.5f);
+        else if (it.kind == 0) {
             if (i == g_menu.hover)
-                FillRound(g, th.active, (float)Sc(6), (float)y,
-                          (float)(W - Sc(12)), (float)h, (float)Sc(10));
+                FillRound(g, th.active, x + Sc(6), y, w - Sc(12), h,
+                          (float)Sc(10));
             if (it.checked)
                 DrawGlyph(g, 0xE73E, (float)Sc(13), th.accent,
-                          gp::RectF((float)Sc(12), (float)y, (float)Sc(24),
-                                    (float)h));
+                          gp::RectF(x + Sc(12), y, (float)Sc(24), h));
             DrawTxt(g, it.text, (float)Sc(13.5f), false, th.fg,
-                    gp::RectF((float)Sc(40), (float)y, (float)(W - Sc(52)),
-                              (float)h));
+                    gp::RectF(x + Sc(40), y, w - Sc(52), h));
         }
-        y += h;
     }
 }
 static LRESULT CALLBACK MenuMouseHook(int code, WPARAM wp, LPARAM lp) {
-    // Installed only while the flyout is open: a click anywhere outside the flyout and the pill dismisses it.
+    // Installed only while the flyout is open: a click anywhere outside the
+    // flyout and the pill dismisses it.
     if (code == HC_ACTION && IsMenuOpen() &&
         (wp == WM_LBUTTONDOWN || wp == WM_RBUTTONDOWN ||
          wp == WM_MBUTTONDOWN)) {
@@ -3556,8 +3938,7 @@ static LRESULT CALLBACK MenuMouseHook(int code, WPARAM wp, LPARAM lp) {
 }
 static void MenuHook(bool on) {
     if (on && !g_menuHook)
-        g_menuHook = SetWindowsHookExW(WH_MOUSE_LL, MenuMouseHook,
-                                       GetModuleHandleW(nullptr), 0);
+        g_menuHook = SetWindowsHookExW(WH_MOUSE_LL, MenuMouseHook, g_inst, 0);
     else if (!on && g_menuHook) {
         UnhookWindowsHookEx(g_menuHook);
         g_menuHook = nullptr;
@@ -3583,39 +3964,53 @@ static void OpenMenu() {
     auto I = [](int id, const wchar_t* t, bool chk) {
         return MenuItem{id, t, chk, 0};
     };
-    g_menu.items = {{0, L"Display", false, 1},
-                    I(MID_DI, L"Icon + application name", !g_cfg.thumbMode),
-                    I(MID_DT, L"Application name + thumbnail", g_cfg.thumbMode),
-                    {0, L"", false, 2},
-                    {0, L"Dock to", false, 1},
-                    I(MID_SL, L"Left edge", !g_cfg.sideRight),
-                    I(MID_SR, L"Right edge", g_cfg.sideRight),
-                    {0, L"", false, 2},
-                    {0, L"Theme", false, 1},
-                    I(MID_TS, L"Follow Windows", g_cfg.theme == 0),
-                    I(MID_TD, L"Dark", g_cfg.theme == 1),
-                    I(MID_TL, L"Light", g_cfg.theme == 2),
-                    {0, L"", false, 2},
-                    {0, L"Show on", false, 1},
-                    I(MID_MP, L"Primary monitor", g_cfg.pillMon == 0),
-                    I(MID_MA, L"Active window's monitor", g_cfg.pillMon == 1),
-                    {0, L"", false, 2},
-                    I(MID_RESET, L"Reset pill position", false),
-                    I(MID_UNPIN, L"Unpin all windows", false),
-                    I(MID_CLEAR, L"Clear saved window positions", false)};
-    int H = Sc(16);
-    for (auto& it : g_menu.items)
-        H += MenuKindH(it.kind);
-    int W = Sc(264);
+    g_menu.items = {
+        {0, L"Display", false, 1},
+        I(MID_DI, L"Icon + application name", !g_cfg.thumbMode),
+        I(MID_DT, L"Application name + thumbnail", g_cfg.thumbMode),
+        {0, L"", false, 2},
+        {0, L"Dock to", false, 1},
+        I(MID_SL, L"Left edge", !g_cfg.sideRight),
+        I(MID_SR, L"Right edge", g_cfg.sideRight),
+        {0, L"", false, 2},
+        {0, L"Theme", false, 1},
+        I(MID_TS, L"Follow Windows", g_cfg.theme == 0),
+        I(MID_TD, L"Glass", g_cfg.theme == 1),
+        I(MID_TL, L"Light", g_cfg.theme == 2),
+        {0, L"", false, 2},
+        {0, L"Show on", false, 1},
+        I(MID_MP, L"Primary monitor", g_cfg.pillMon == 0),
+        I(MID_MA, L"Active window's monitor", g_cfg.pillMon == 1),
+        {0, L"", false, 3},  // ---- second column ----
+        {0, L"Open the pill by", false, 1},
+        I(MID_OH, L"Hovering the expand button", g_cfg.hoverExpand),
+        I(MID_OC, L"Clicking only", !g_cfg.hoverExpand),
+        {0, L"", false, 2},
+        {0, L"Window previews", false, 1},
+        I(MID_PL, L"Live previews", g_cfg.thumbs == 0),
+        I(MID_PS, L"Snapshots", g_cfg.thumbs == 1),
+        I(MID_PO, L"Off", g_cfg.thumbs == 2),
+        {0, L"", false, 2},
+        {0, L"Collage", false, 1},
+        I(MID_COLL, g_collageOn ? L"Back to normal" : L"Arrange windows",
+          false),
+        I(MID_PANEL, L"Open collage panel", false),
+        {0, L"", false, 2},
+        I(MID_RESET, L"Reset pill position", false),
+        I(MID_UNPIN, L"Unpin all windows", false),
+        I(MID_CLEAR, L"Clear saved window positions", false)};
+    MenuLayout();
+    int W = g_menu.W, H = g_menu.H;
     RECT pr;
     GetWindowRect(g_pill.hwnd, &pr);
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
     GetMonitorInfoW(MonitorFromRect(&pr, MONITOR_DEFAULTTONEAREST), &mi);
+    W = imin(W, (mi.rcWork.right - mi.rcWork.left) - Sc(24));
     int gap = Sc(14);  // room for the pill's shadow too
     int x = g_cfg.sideRight
                 ? pr.left - gap - W
-                : pr.right + gap;  // stacked beside the pill, on its inner side
+                : pr.right + gap;  // beside the pill, on its inner side
     int y = iclamp(pr.top, mi.rcWork.top + Sc(8),
                    imax(mi.rcWork.top + Sc(8), mi.rcWork.bottom - Sc(8) - H));
     x = iclamp(x, mi.rcWork.left, imax(mi.rcWork.left, mi.rcWork.right - W));
@@ -3634,7 +4029,8 @@ static void OpenMenu() {
     PillInvalidate();
     KickAnim();
 }
-// One frame of the flyout: it glides out from the pill on a spring while the glass and content fade as one.
+// One frame of the flyout: it glides out from the pill on a spring while the
+// glass and content fade as one.
 static bool MenuStep(double dt) {
     if (!g_menu.hwnd)
         return false;
@@ -3703,6 +4099,27 @@ static void MenuExec(int id) {
                 g_prefs.erase(L"pillY");
             MarkDirty();
             break;
+        case MID_OH:
+            SetPref(L"expandMode", L"hover");
+            break;
+        case MID_OC:
+            SetPref(L"expandMode", L"click");
+            break;
+        case MID_PL:
+            SetPref(L"thumbnails", L"live");
+            break;
+        case MID_PS:
+            SetPref(L"thumbnails", L"static");
+            break;
+        case MID_PO:
+            SetPref(L"thumbnails", L"off");
+            break;
+        case MID_COLL:
+            ToggleCollage();
+            break;
+        case MID_PANEL:
+            TogglePanel();
+            break;
         case MID_UNPIN: {
             std::vector<HWND> v = g_pinned;
             for (HWND h : v)
@@ -3721,7 +4138,7 @@ static void MenuExec(int id) {
             SaveOrders();
             break;
     }
-    if (id >= MID_DI && id <= MID_MA) {
+    if ((id >= MID_DI && id <= MID_MA) || (id >= MID_OH && id <= MID_PO)) {
         LoadSettings(false);
         ApplySettings();
     }
@@ -3794,11 +4211,15 @@ static void ClickHit(Hit h) {
             if (!g_pill.menuWasOpen)
                 OpenMenu();
             break;  // a second click on the gear closes it
+        case H_COLL:
+            TogglePanel();
+            break;
         case H_ROW:
             if (h.idx >= 0 && h.idx < (int)g_rows.size()) {
                 HWND t = g_rows[h.idx].h;
                 ActivateWindow(t);
-                MoveToFront(t);
+                if (!g_collageOn)  // the order decides each window's tile
+                    MoveToFront(t);
                 ApplyZOrder();
                 RefreshRows();
                 KickAnim();
@@ -3830,8 +4251,9 @@ static std::wstring MonDev(HMONITOR m) {
     return GetMonitorInfoW(m, (MONITORINFO*)&mi) ? std::wstring(mi.szDevice)
                                                  : std::wstring();
 }
-// Chooses the pill's monitor. Following the active window is debounced (350 ms) so Alt-Tab or a passing
-// focus change does not make the pill hop around; a hop collapses the pill and slides it in on the new monitor.
+// Chooses the pill's monitor. Following the active window is debounced (350 ms)
+// so Alt-Tab or a passing focus change does not make the pill hop around; a hop
+// collapses the pill and slides it in on the new monitor.
 static void UpdatePillMonitor(bool force) {
     HMONITOR primary = PrimaryMon(), want = primary;
     if (g_cfg.pillMon == 1) {
@@ -3952,7 +4374,8 @@ static LRESULT CALLBACK PillProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (g_pill.expand < 0.5f) {
                 if (g_pill.appear > 0.9f) {
                     WheelHook(true);
-                    // Hover-to-expand only counts on the dedicated button; the dots below it stay free for the mouse wheel.
+                    // Hover-to-expand only counts on the dedicated button; the
+                    // dots below it stay free for the mouse wheel.
                     Hit ht = PillHit(p);
                     int hb = ht.k == H_EXPAND ? H_EXPAND : 0;
                     if (hb != g_pill.hoverBtn) {
@@ -3975,7 +4398,9 @@ static LRESULT CALLBACK PillProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             } else {
                 Hit ht = PillHit(p);
                 int hr = (ht.k == H_ROW || ht.k == H_PIN) ? ht.idx : -1,
-                    hb = (ht.k == H_CHEV || ht.k == H_GEAR) ? ht.k : 0;
+                    hb = (ht.k == H_CHEV || ht.k == H_GEAR || ht.k == H_COLL)
+                             ? ht.k
+                             : 0;
                 bool hp = ht.k == H_PIN;
                 if (hr != g_pill.hoverRow || hp != g_pill.hoverPin ||
                     hb != g_pill.hoverBtn) {
@@ -4122,11 +4547,11 @@ static LRESULT CALLBACK PillProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 GetCursorPos(&c);
                 RECT r;
                 GetWindowRect(h, &r);
-                DWORD delay =
-                    g_cfg.hoverExpand
-                        ? 800
-                        : (DWORD)g_cfg.collapseSec *
-                              1000;  // hover mode collapses shortly after the cursor leaves
+                DWORD delay = g_cfg.hoverExpand
+                                  ? 800
+                                  : (DWORD)g_cfg.collapseSec *
+                                        1000;  // hover mode collapses shortly
+                                               // after the cursor leaves
                 if (g_cfg.autoCollapse && !g_pill.pressed && !g_pill.menuOpen &&
                     !PtInRect(&r, c) &&
                     GetTickCount() - g_pill.lastInteract > delay)
@@ -4135,6 +4560,1427 @@ static LRESULT CALLBACK PillProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
     }
     return DefWindowProcW(h, m, w, l);
+}
+
+// ===================================================================
+// Collage: tile the pinned windows in a chosen layout, with magnetic dividers
+// and a layout panel
+// ===================================================================
+// A layout is a tree of splits. (V r a b) cuts left|right at ratio r, (H r a b)
+// cuts top|bottom, and a number is a cell. Dragging a divider changes one
+// ratio, which moves every window touching it.
+struct LNode {
+    int leaf = -1;
+    bool vert = false;
+    float ratio = 0.5f;
+    int a = -1, b = -1;
+};
+struct LTree {
+    std::vector<LNode> n;
+    int leaves = 0;
+};
+struct LayoutDef {
+    std::wstring name, spec;
+};
+static int ParseLNode(const wchar_t*& p, LTree& t) {
+    while (*p == L' ')
+        p++;
+    LNode nd;
+    if (*p == L'(') {
+        p++;
+        while (*p == L' ')
+            p++;
+        nd.vert = (*p == L'V');
+        p++;
+        wchar_t* e = nullptr;
+        nd.ratio = (float)wcstod(p, &e);
+        p = e;
+        int idx = (int)t.n.size();
+        t.n.push_back(nd);
+        int a = ParseLNode(p, t), b = ParseLNode(p, t);
+        while (*p == L' ')
+            p++;
+        if (*p == L')')
+            p++;
+        t.n[idx].a = a;
+        t.n[idx].b = b;
+        return idx;
+    }
+    wchar_t* e = nullptr;
+    nd.leaf = (int)wcstol(p, &e, 10);
+    p = e;
+    t.leaves++;
+    t.n.push_back(nd);
+    return (int)t.n.size() - 1;
+}
+static const LTree& TreeFor(const std::wstring& spec) {
+    static std::unordered_map<std::wstring, LTree> cache;
+    auto it = cache.find(spec);
+    if (it != cache.end())
+        return it->second;
+    LTree t;
+    const wchar_t* p = spec.c_str();
+    ParseLNode(p, t);
+    return cache.emplace(spec, std::move(t)).first->second;
+}
+static std::wstring ChainSpec(wchar_t dir,
+                              const std::vector<std::wstring>& it,
+                              size_t from) {
+    if (from + 1 >= it.size())
+        return it[from];
+    wchar_t r[32];
+    swprintf(r, 32, L"%.4f", 1.0 / (double)(it.size() - from));
+    return std::wstring(L"(") + dir + L" " + r + L" " + it[from] + L" " +
+           ChainSpec(dir, it, from + 1) + L")";
+}
+// A balanced grid for any number of windows (used above 8 windows).
+static std::wstring AutoSpec(int n) {
+    int rows = (int)ceil(sqrt((double)(n < 1 ? 1 : n)));
+    int leaf = 0;
+    std::vector<std::wstring> rs;
+    for (int r = 0; r < rows; r++) {
+        int cnt = n / rows + (r < n % rows ? 1 : 0);
+        std::vector<std::wstring> items;
+        for (int c = 0; c < cnt; c++)
+            items.push_back(std::to_wstring(leaf++));
+        if (!items.empty())
+            rs.push_back(ChainSpec(L'V', items, 0));
+    }
+    if (rs.empty())
+        rs.push_back(L"0");
+    return ChainSpec(L'H', rs, 0);
+}
+static std::vector<LayoutDef> LayoutsFor(int n) {
+    static const LayoutDef k2[] = {{L"Side by side", L"(V .5 0 1)"},
+                                   {L"Stacked", L"(H .5 0 1)"},
+                                   {L"Wide left", L"(V .66 0 1)"},
+                                   {L"Wide right", L"(V .34 0 1)"}};
+    static const LayoutDef k3[] = {{L"Columns", L"(V .333 0 (V .5 1 2))"},
+                                   {L"Big left", L"(V .6 0 (H .5 1 2))"},
+                                   {L"Big top", L"(H .6 0 (V .5 1 2))"},
+                                   {L"Rows", L"(H .333 0 (H .5 1 2))"}};
+    static const LayoutDef k4[] = {
+        {L"Grid", L"(H .5 (V .5 0 1) (V .5 2 3))"},
+        {L"Big left", L"(V .55 0 (H .333 1 (H .5 2 3)))"},
+        {L"Big top", L"(H .58 0 (V .333 1 (V .5 2 3)))"},
+        {L"Columns", L"(V .25 0 (V .333 1 (V .5 2 3)))"}};
+    static const LayoutDef k5[] = {
+        {L"Big left + grid", L"(V .5 0 (H .5 (V .5 1 2) (V .5 3 4)))"},
+        {L"Two over three", L"(H .5 (V .5 0 1) (V .333 2 (V .5 3 4)))"},
+        {L"Centered", L"(V .25 (H .5 0 1) (V .667 2 (H .5 3 4)))"},
+        {L"Big top", L"(H .55 0 (V .25 1 (V .333 2 (V .5 3 4))))"}};
+    static const LayoutDef k6[] = {
+        {L"Grid 3x2", L"(H .5 (V .333 0 (V .5 1 2)) (V .333 3 (V .5 4 5)))"},
+        {L"Grid 2x3", L"(V .5 (H .333 0 (H .5 1 2)) (H .333 3 (H .5 4 5)))"},
+        {L"Big left", L"(V .5 0 (H .2 1 (H .25 2 (H .333 3 (H .5 4 5)))))"}};
+    static const LayoutDef k7[] = {
+        {L"Four over three",
+         L"(H .5 (V .25 0 (V .333 1 (V .5 2 3))) (V .333 4 (V .5 5 6)))"},
+        {L"Big left",
+         L"(V .4 0 (H .333 (V .5 1 2) (H .5 (V .5 3 4) (V .5 5 6))))"}};
+    static const LayoutDef k8[] = {
+        {L"Grid 4x2",
+         L"(H .5 (V .25 0 (V .333 1 (V .5 2 3))) (V .25 4 (V .333 5 (V .5 6 "
+         L"7))))"},
+        {L"Grid 2x4",
+         L"(V .5 (H .25 0 (H .333 1 (H .5 2 3))) (H .25 4 (H .333 5 (H .5 6 "
+         L"7))))"}};
+    const LayoutDef* a = nullptr;
+    size_t c = 0;
+    switch (n) {
+        case 2:
+            a = k2;
+            c = ARRAYSIZE(k2);
+            break;
+        case 3:
+            a = k3;
+            c = ARRAYSIZE(k3);
+            break;
+        case 4:
+            a = k4;
+            c = ARRAYSIZE(k4);
+            break;
+        case 5:
+            a = k5;
+            c = ARRAYSIZE(k5);
+            break;
+        case 6:
+            a = k6;
+            c = ARRAYSIZE(k6);
+            break;
+        case 7:
+            a = k7;
+            c = ARRAYSIZE(k7);
+            break;
+        case 8:
+            a = k8;
+            c = ARRAYSIZE(k8);
+            break;
+    }
+    std::vector<LayoutDef> v;
+    for (size_t i = 0; i < c; i++)
+        v.push_back(a[i]);
+    if (v.empty())
+        v.push_back({n <= 1 ? L"Full screen" : L"Auto grid", AutoSpec(n)});
+    return v;
+}
+
+// The layout chosen for the current window count, and its (adjustable) split
+// ratios.
+struct ColSel {
+    int n = 0, idx = 0;
+    std::vector<LayoutDef> defs;
+    const LTree* tree = nullptr;
+    std::vector<float> ratios;
+} g_sel;
+static std::wstring PrefKeyL(int n) {
+    return L"colLayout:" + std::to_wstring(n);
+}
+static std::wstring PrefKeyR(int n, int i) {
+    return L"colRatios:" + std::to_wstring(n) + L":" + std::to_wstring(i);
+}
+static void ColSelect(int n) {
+    g_sel.n = n;
+    g_sel.defs = LayoutsFor(n);
+    int idx = 0;
+    auto it = g_prefs.find(PrefKeyL(n));
+    if (it != g_prefs.end())
+        idx = _wtoi(it->second.c_str());
+    g_sel.idx = iclamp(idx, 0, (int)g_sel.defs.size() - 1);
+    g_sel.tree = &TreeFor(g_sel.defs[g_sel.idx].spec);
+    g_sel.ratios.assign(g_sel.tree->n.size(), 0.5f);
+    for (size_t i = 0; i < g_sel.tree->n.size(); i++)
+        g_sel.ratios[i] = g_sel.tree->n[i].ratio;
+    auto rt = g_prefs.find(PrefKeyR(n, g_sel.idx));
+    if (rt != g_prefs.end()) {
+        const wchar_t* p = rt->second.c_str();
+        size_t k = 0;
+        while (*p && k < g_sel.ratios.size()) {
+            wchar_t* e = nullptr;
+            long v = wcstol(p, &e, 10);
+            if (e == p)
+                break;
+            if (v >= 100 && v <= 900)
+                g_sel.ratios[k] = v / 1000.f;
+            k++;
+            p = e;
+            if (*p == L',')
+                p++;
+        }
+    }
+}
+static void ColSaveRatios() {
+    std::wstring s;
+    for (size_t i = 0; i < g_sel.ratios.size(); i++) {
+        if (i)
+            s += L",";
+        s += std::to_wstring((int)lroundf(g_sel.ratios[i] * 1000));
+    }
+    g_prefs[PrefKeyR(g_sel.n, g_sel.idx)] = s;
+    MarkDirty();
+}
+static void ColResetRatios() {
+    g_prefs.erase(PrefKeyR(g_sel.n, g_sel.idx));
+    MarkDirty();
+    ColSelect(g_sel.n);
+}
+// Dividers snap to useful ratios (quarters, thirds, halves) when you get close:
+// the "magnetic" feel.
+static float SnapRatio(float r, bool* snapped) {
+    static const float pts[] = {0.25f, 1.f / 3, 0.5f, 2.f / 3, 0.75f};
+    r = fminf(0.85f, fmaxf(0.15f, r));
+    for (float p : pts)
+        if (fabsf(r - p) < 0.022f) {
+            if (snapped)
+                *snapped = true;
+            return p;
+        }
+    if (snapped)
+        *snapped = false;
+    return r;
+}
+struct DivInfo {
+    int node;
+    bool vert;
+    RECT bar, region;
+};
+static void LayoutCells(const LTree& t,
+                        const std::vector<float>& ratios,
+                        int ni,
+                        RECT rc,
+                        int gap,
+                        int hit,
+                        std::vector<RECT>& cells,
+                        std::vector<DivInfo>* divs) {
+    const LNode& nd = t.n[ni];
+    if (nd.leaf >= 0) {
+        if (nd.leaf < (int)cells.size())
+            cells[nd.leaf] = rc;
+        return;
+    }
+    float r = ratios[ni];
+    RECT A = rc, B = rc;
+    int half = gap / 2;
+    if (nd.vert) {
+        int x = rc.left + (int)lroundf((rc.right - rc.left) * r);
+        A.right = x - half;
+        B.left = x + (gap - half);
+        if (divs)
+            divs->push_back(
+                {ni,
+                 true,
+                 {x - hit / 2, rc.top, x - hit / 2 + hit, rc.bottom},
+                 rc});
+    } else {
+        int y = rc.top + (int)lroundf((rc.bottom - rc.top) * r);
+        A.bottom = y - half;
+        B.top = y + (gap - half);
+        if (divs)
+            divs->push_back(
+                {ni,
+                 false,
+                 {rc.left, y - hit / 2, rc.right, y - hit / 2 + hit},
+                 rc});
+    }
+    LayoutCells(t, ratios, nd.a, A, gap, hit, cells, divs);
+    LayoutCells(t, ratios, nd.b, B, gap, hit, cells, divs);
+}
+
+// ---- Collage state ----
+struct CWin {
+    HWND h = nullptr;
+    RECT orig{}, ins{}, cell{}, target{}, last{};
+    bool origMax = false, resizable = true, fixed = false, verified = false;
+    int retries = 0;
+    DWORD sentTick = 0;
+    double x = 0, y = 0, w = 0, hh = 0, vx = 0, vy = 0, vw = 0, vh = 0;
+};
+struct DivW {
+    HWND self = nullptr;
+    Canvas cv;
+    int node = -1;
+    bool vert = true, hover = false, drag = false, snapped = false;
+    RECT bar{}, region{};
+};
+struct Collage {
+    bool active = false, leaving = false, instant = false;
+    std::vector<CWin> wins;
+    std::vector<DivW*> divs;
+} g_col;
+
+static std::vector<HWND> CollageSet() {
+    std::vector<HWND> v;
+    for (HWND h : VisiblePinned()) {
+        Win* w = FindWin(h);
+        if (!w || w->noAccess || IsIconic(h))
+            continue;
+        v.push_back(h);
+        if (v.size() >= 12)
+            break;
+    }
+    return v;
+}
+static void FrameInsets(HWND h, RECT* ins) {
+    RECT wr{}, eb{};
+    GetWindowRect(h, &wr);
+    if (FAILED(DwmGetWindowAttribute(h, DWA_FRAME_BOUNDS, &eb, sizeof eb)))
+        eb = wr;
+    ins->left = eb.left - wr.left;
+    ins->top = eb.top - wr.top;
+    ins->right = wr.right - eb.right;
+    ins->bottom = wr.bottom - eb.bottom;
+}
+// The window's normal (un-maximized) rect in screen coordinates.
+static RECT NormalRect(HWND h, bool* maxed) {
+    RECT r{};
+    GetWindowRect(h, &r);
+    *maxed = false;
+    if (IsZoomed(h)) {
+        WINDOWPLACEMENT wp{};
+        wp.length = sizeof wp;
+        if (GetWindowPlacement(h, &wp)) {
+            int ox = 0, oy = 0;
+            for (auto& m : g_mons)
+                if (m.primary) {
+                    ox = m.work.left - m.rc.left;
+                    oy = m.work.top - m.rc.top;
+                }
+            r = wp.rcNormalPosition;
+            OffsetRect(&r, ox, oy);
+        }
+        *maxed = true;
+    }
+    return r;
+}
+static CWin MakeCWin(HWND h) {
+    CWin c;
+    c.h = h;
+    c.orig = NormalRect(h, &c.origMax);
+    if (c.origMax)
+        ShowWindow(h, SW_RESTORE);
+    RECT cur{};
+    GetWindowRect(h, &cur);
+    c.x = cur.left;
+    c.y = cur.top;
+    c.w = cur.right - cur.left;
+    c.hh = cur.bottom - cur.top;
+    c.last = cur;
+    c.resizable = (GetWindowLongW(h, GWL_STYLE) & WS_THICKFRAME) != 0;
+    return c;
+}
+static void CollageRelease(const CWin& c) {  // put a window back where it was
+    if (!IsWindow(c.h))
+        return;
+    SetWindowPos(c.h, nullptr, c.orig.left, c.orig.top,
+                 c.orig.right - c.orig.left, c.orig.bottom - c.orig.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    if (c.origMax)
+        ShowWindow(c.h, SW_MAXIMIZE);
+}
+static int
+PillReserve() {  // keep tiled windows out from under the collapsed pill
+    if (!g_pill.wantAppear)
+        return 0;
+    return Sc(g_cfg.hoverExpand ? 20 : 12) + Sc(8) * 2;
+}
+static RECT CollageArea() {
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoW(PillMonitor(), &mi);
+    RECT rc = mi.rcWork;
+    int res = PillReserve();
+    if (g_cfg.sideRight)
+        rc.right -= res;
+    else
+        rc.left += res;
+    int gap = Sc((float)g_cfg.collageGap);
+    InflateRect(&rc, -gap, -gap);
+    return rc;
+}
+
+// ---- On-screen magnetic dividers (thin glass handles in the gaps) ----
+static void DivRender(DivW* d) {
+    int W = d->bar.right - d->bar.left, H = d->bar.bottom - d->bar.top;
+    if (W < 1 || H < 1 || !d->cv.Ensure(W, H, false))
+        return;
+    Canvas& c = d->cv;
+    c.Clear(W, H);
+    gp::Graphics& g = *c.g;
+    Theme th = CurTheme();
+    FillRound(g, C(2, 0, 0, 0), 0, 0, (float)W, (float)H, 0);  // hit-testable
+    bool hot = d->hover || d->drag;
+    float len = (float)Sc(hot ? 56 : 44), thick = (float)Sc(hot ? 6 : 4);
+    float gw = d->vert ? thick : len, gh = d->vert ? len : thick;
+    gp::Color col =
+        (d->drag || d->snapped) ? th.accent : Ca(th.fg, hot ? 0.9f : 0.35f);
+    FillRound(g, col, (W - gw) / 2, (H - gh) / 2, gw, gh, fminf(gw, gh) / 2);
+}
+static void DivPlace(DivW* d) {
+    DivRender(d);
+    SetWindowPos(d->self, HWND_TOPMOST, d->bar.left, d->bar.top,
+                 d->bar.right - d->bar.left, d->bar.bottom - d->bar.top,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    PresentLayered(d->self, d->cv, d->bar.left, d->bar.top,
+                   d->bar.right - d->bar.left, d->bar.bottom - d->bar.top, 1.f);
+}
+static void CollageRetarget();
+static LRESULT CALLBACK DivProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    DivW* d = (DivW*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    switch (m) {
+        case WM_NCCREATE:
+            SetWindowLongPtrW(h, GWLP_USERDATA,
+                              (LONG_PTR)((CREATESTRUCTW*)l)->lpCreateParams);
+            break;
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_NCHITTEST:
+            return HTCLIENT;
+        case WM_SETCURSOR:
+            SetCursor(
+                LoadCursorW(nullptr, d && d->vert ? IDC_SIZEWE : IDC_SIZENS));
+            return TRUE;
+        case WM_MOUSEMOVE:
+            if (d && d->drag) {
+                POINT c;
+                GetCursorPos(&c);
+                float r = d->vert
+                              ? (float)(c.x - d->region.left) /
+                                    (float)(d->region.right - d->region.left)
+                              : (float)(c.y - d->region.top) /
+                                    (float)(d->region.bottom - d->region.top);
+                bool sn = false;
+                r = SnapRatio(r, &sn);
+                d->snapped = sn;
+                if (d->node >= 0 && d->node < (int)g_sel.ratios.size() &&
+                    fabsf(g_sel.ratios[d->node] - r) > 0.0005f) {
+                    g_sel.ratios[d->node] = r;
+                    g_col.instant = true;  // follow the cursor without gliding
+                    CollageRetarget();
+                    g_panel.dirty = true;
+                    KickAnim();
+                }
+            } else if (d && !d->hover) {
+                d->hover = true;
+                TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0};
+                TrackMouseEvent(&t);
+                DivRender(d);
+                PresentLayered(h, d->cv, d->bar.left, d->bar.top,
+                               d->bar.right - d->bar.left,
+                               d->bar.bottom - d->bar.top, 1.f);
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            if (d && !d->drag) {
+                d->hover = false;
+                DivRender(d);
+                PresentLayered(h, d->cv, d->bar.left, d->bar.top,
+                               d->bar.right - d->bar.left,
+                               d->bar.bottom - d->bar.top, 1.f);
+            }
+            return 0;
+        case WM_LBUTTONDOWN:
+            if (d) {
+                d->drag = true;
+                SetCapture(h);
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (d && d->drag) {
+                d->drag = false;
+                d->snapped = false;
+                ReleaseCapture();
+                g_col.instant = false;
+                ColSaveRatios();
+                CollageRetarget();
+                g_panel.dirty = true;
+                KickAnim();
+            }
+            return 0;
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            break;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+static void DivClear() {
+    for (DivW* d : g_col.divs) {
+        if (d->self)
+            DestroyWindow(d->self);
+        d->cv.Free();
+        delete d;
+    }
+    g_col.divs.clear();
+}
+static void DivSync(const std::vector<DivInfo>& infos) {
+    while (g_col.divs.size() > infos.size()) {
+        DivW* d = g_col.divs.back();
+        g_col.divs.pop_back();
+        if (d->self)
+            DestroyWindow(d->self);
+        d->cv.Free();
+        delete d;
+    }
+    while (g_col.divs.size() < infos.size()) {
+        DivW* d = new DivW;
+        d->self = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+            L"WindowStackDiv", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+            g_inst, d);
+        g_col.divs.push_back(d);
+    }
+    for (size_t i = 0; i < infos.size(); i++) {
+        DivW* d = g_col.divs[i];
+        d->node = infos[i].node;
+        d->vert = infos[i].vert;
+        d->bar = infos[i].bar;
+        d->region = infos[i].region;
+        if (d->self)
+            DivPlace(d);
+    }
+}
+
+// ---- Arranging ----
+// Computes every window's cell and its target rect (the cell grown by the
+// window's invisible frame), and moves the dividers. Windows then glide there
+// on springs (CollageStep).
+static void CollageRetarget() {
+    int n = (int)g_col.wins.size();
+    if (n < 1)
+        return;
+    if (n != g_sel.n || !g_sel.tree)
+        ColSelect(n);
+    std::vector<RECT> cells(n);
+    std::vector<DivInfo> divs;
+    int gap = Sc((float)g_cfg.collageGap), hit = imax(gap, Sc(12));
+    LayoutCells(*g_sel.tree, g_sel.ratios, 0, CollageArea(), gap, hit, cells,
+                &divs);
+    for (int i = 0; i < n; i++) {
+        CWin& c = g_col.wins[i];
+        if (!IsWindow(c.h))
+            continue;
+        FrameInsets(c.h, &c.ins);
+        c.cell = cells[i];
+        RECT wr{};
+        GetWindowRect(c.h, &wr);
+        c.resizable = (GetWindowLongW(c.h, GWL_STYLE) & WS_THICKFRAME) != 0;
+        if (c.resizable) {
+            c.target = {c.cell.left - c.ins.left, c.cell.top - c.ins.top,
+                        c.cell.right + c.ins.right,
+                        c.cell.bottom + c.ins.bottom};
+        } else {  // fixed-size window: keep its size, center it in the cell
+            int ww = wr.right - wr.left, hh = wr.bottom - wr.top;
+            int vw = ww - c.ins.left - c.ins.right,
+                vh = hh - c.ins.top - c.ins.bottom;
+            int x = c.cell.left + ((c.cell.right - c.cell.left) - vw) / 2 -
+                    c.ins.left;
+            int y = c.cell.top + ((c.cell.bottom - c.cell.top) - vh) / 2 -
+                    c.ins.top;
+            c.target = {x, y, x + ww, y + hh};
+        }
+        c.fixed = false;
+        c.verified = false;
+        c.retries = 0;
+        c.last = {-32000, -32000, -32000,
+                  -32000};  // always send the first frame, even if the model
+                            // thinks it is there
+    }
+    if (!g_col.leaving)
+        DivSync(divs);
+    KickAnim();
+}
+static void CollageFinish() {
+    for (auto& c : g_col.wins)
+        if (IsWindow(c.h) && c.origMax)
+            ShowWindow(c.h, SW_MAXIMIZE);
+    g_col.wins.clear();
+    g_col.active = g_col.leaving = g_col.instant = false;
+    g_collageOn = false;
+    DivClear();
+    g_panel.dirty = true;
+    PillInvalidate();
+}
+static void CollageEnter() {
+    std::vector<HWND> set = CollageSet();
+    if (set.size() < 2) {
+        ToastAtCursor(L"Pin at least two windows to arrange them");
+        return;
+    }
+    if (g_col.active && g_col.leaving) {  // changed our mind mid-way
+        g_col.leaving = false;
+    } else {
+        g_col.wins.clear();
+        for (HWND h : set)
+            g_col.wins.push_back(MakeCWin(h));
+    }
+    g_col.active = true;
+    g_collageOn = true;
+    ColSelect((int)g_col.wins.size());
+    CollageRetarget();
+    ApplyZOrder();
+    ShowToast(
+        g_sel.defs[g_sel.idx].name, nullptr,
+        [] {
+            RECT r{};
+            GetWindowRect(g_pill.hwnd, &r);
+            return r;
+        }(),
+        g_cfg.sideRight ? 0 : 1, 1100);
+    g_panel.dirty = true;
+    PillInvalidate();
+}
+static void CollageExit(bool instant) {
+    if (!g_col.active)
+        return;
+    DivClear();
+    g_col.leaving = true;
+    for (auto& c : g_col.wins) {
+        c.target = c.orig;
+        if (instant || !(g_cfg.anim && !g_reducedMotion))
+            CollageRelease(c);
+    }
+    if (instant || !(g_cfg.anim && !g_reducedMotion)) {
+        g_col.wins.clear();
+        g_col.active = g_col.leaving = false;
+        g_collageOn = false;
+        return;
+    }
+    KickAnim();
+    g_panel.dirty = true;
+    PillInvalidate();
+}
+static void ToggleCollage() {
+    if (g_col.active && !g_col.leaving)
+        CollageExit(false);
+    else
+        CollageEnter();
+}
+static void CollageNextLayout(int dir) {
+    int n = (int)CollageSet().size();
+    if (n < 2) {
+        ToastAtCursor(L"Pin at least two windows first");
+        return;
+    }
+    ColSelect(n);
+    int cnt = (int)g_sel.defs.size();
+    g_prefs[PrefKeyL(n)] = std::to_wstring((g_sel.idx + dir + cnt) % cnt);
+    MarkDirty();
+    ColSelect(n);
+    if (g_col.active && !g_col.leaving)
+        CollageRetarget();
+    else
+        CollageEnter();  // a layout hotkey also arranges
+    RECT r{};
+    GetWindowRect(g_pill.hwnd, &r);
+    ShowToast(g_sel.defs[g_sel.idx].name, nullptr, r, g_cfg.sideRight ? 0 : 1,
+              1100);
+    g_panel.dirty = true;
+    KickAnim();
+}
+// Keeps the tiled set in step with the pinned list (pin, unpin, close,
+// minimize, reorder).
+static void CollageSync() {
+    if (!g_col.active || g_col.leaving)
+        return;
+    std::vector<HWND> set = CollageSet();
+    if (set.size() < 2) {
+        CollageExit(false);
+        return;
+    }
+    bool same = set.size() == g_col.wins.size();
+    for (size_t i = 0; same && i < set.size(); i++)
+        same = set[i] == g_col.wins[i].h;
+    if (same)
+        return;
+    std::vector<CWin> nw;
+    for (HWND h : set) {
+        bool found = false;
+        for (auto& c : g_col.wins)
+            if (c.h == h) {
+                nw.push_back(c);
+                found = true;
+                break;
+            }
+        if (!found)
+            nw.push_back(MakeCWin(h));
+    }
+    for (auto& c : g_col.wins) {
+        bool kept = false;
+        for (auto& k : nw)
+            if (k.h == c.h)
+                kept = true;
+        if (!kept)
+            CollageRelease(c);
+    }
+    g_col.wins.swap(nw);
+    ColSelect((int)g_col.wins.size());
+    CollageRetarget();
+}
+static void SwapPinned(HWND a, HWND b) {
+    auto ia = std::find(g_pinned.begin(), g_pinned.end(), a);
+    auto ib = std::find(g_pinned.begin(), g_pinned.end(), b);
+    if (ia == g_pinned.end() || ib == g_pinned.end())
+        return;
+    std::iter_swap(ia, ib);
+    SaveOrders();
+    ApplyZOrder();
+    RefreshRows();
+    CollageSync();
+    g_panel.dirty = true;
+    PillInvalidate();
+}
+// Dropping a tiled window on another cell swaps them; dropping it anywhere else
+// snaps it back.
+static void CollageOnMoveEnd(HWND h) {
+    if (!g_col.active || g_col.leaving)
+        return;
+    int i = -1, j = -1;
+    POINT p;
+    GetCursorPos(&p);
+    for (int k = 0; k < (int)g_col.wins.size(); k++) {
+        if (g_col.wins[k].h == h)
+            i = k;
+        if (PtInRect(&g_col.wins[k].cell, p))
+            j = k;
+    }
+    if (i < 0)
+        return;
+    {  // the user moved this window: resync our idea of where it is, or nothing
+       // would ever be sent to snap it back
+        RECT wr{};
+        GetWindowRect(h, &wr);
+        CWin& m = g_col.wins[i];
+        m.x = wr.left;
+        m.y = wr.top;
+        m.w = wr.right - wr.left;
+        m.hh = wr.bottom - wr.top;
+        m.vx = m.vy = m.vw = m.vh = 0;
+    }
+    if (j >= 0 && j != i)
+        SwapPinned(g_col.wins[i].h, g_col.wins[j].h);
+    else
+        CollageRetarget();
+}
+// One frame: windows glide to their cells together (batched, async so a slow
+// app cannot stall us).
+static bool CollageStep(double dt) {
+    if (!g_col.active || g_col.wins.empty())
+        return false;
+    bool moving = false;
+    bool anim = g_cfg.anim && !g_reducedMotion && !g_col.instant;
+    for (auto& c : g_col.wins) {
+        if (!IsWindow(c.h))
+            continue;
+        if (!anim) {
+            c.x = c.target.left;
+            c.y = c.target.top;
+            c.w = c.target.right - c.target.left;
+            c.hh = c.target.bottom - c.target.top;
+            c.vx = c.vy = c.vw = c.vh = 0;
+        } else {  // critically damped: no overshoot, so windows never ride over
+                  // their neighbours
+            moving |= SpringTowards(c.x, c.vx, c.target.left, 0.28, dt, 1.0);
+            moving |= SpringTowards(c.y, c.vy, c.target.top, 0.28, dt, 1.0);
+            moving |= SpringTowards(c.w, c.vw, c.target.right - c.target.left,
+                                    0.28, dt, 1.0);
+            moving |= SpringTowards(c.hh, c.vh, c.target.bottom - c.target.top,
+                                    0.28, dt, 1.0);
+        }
+        RECT want = {(LONG)lround(c.x), (LONG)lround(c.y),
+                     (LONG)lround(c.x + c.w), (LONG)lround(c.y + c.hh)};
+        if (EqualRect(&want, &c.last))
+            continue;
+        UINT fl = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+        if (!c.resizable)
+            fl |= SWP_NOSIZE;
+        // One call per window (a batch is thrown away entirely if a single
+        // window refuses it).
+        SetWindowPos(c.h, nullptr, want.left, want.top, want.right - want.left,
+                     want.bottom - want.top, fl);
+        c.last = want;
+        c.sentTick = GetTickCount();
+    }
+    if (moving)
+        return true;
+    if (g_col.leaving) {
+        CollageFinish();
+        return false;
+    }
+    if (g_col.instant)
+        return false;
+    // Everything has glided into place. Some apps ignore a resize while they
+    // are busy, so check each window's real bounds and ask again
+    // (synchronously) if it did not take; at last center any that are still too
+    // big.
+    bool again = false;
+    DWORD now = GetTickCount();
+    for (auto& c : g_col.wins) {
+        if (c.verified || !IsWindow(c.h))
+            continue;
+        if (IsHungAppWindow(c.h)) {
+            c.verified = true;
+            continue;
+        }
+        if (now - c.sentTick <
+            160) {  // give the app a moment to apply the last request
+            again = true;
+            continue;
+        }
+        RECT eb{}, wr{};
+        GetWindowRect(c.h, &wr);
+        if (FAILED(
+                DwmGetWindowAttribute(c.h, DWA_FRAME_BOUNDS, &eb, sizeof eb)))
+            eb = wr;
+        auto off = [](LONG a, LONG b) { return abs((int)(a - b)) > 2; };
+        bool fits =
+            !c.resizable ||
+            !(off(eb.left, c.cell.left) || off(eb.top, c.cell.top) ||
+              off(eb.right, c.cell.right) || off(eb.bottom, c.cell.bottom));
+        if (!fits && c.retries < 3) {
+            c.retries++;
+            UINT fl =
+                SWP_NOZORDER | SWP_NOACTIVATE | (c.resizable ? 0 : SWP_NOSIZE);
+            SetWindowPos(c.h, nullptr, c.target.left, c.target.top,
+                         c.target.right - c.target.left,
+                         c.target.bottom - c.target.top, fl);
+            c.x = c.target.left;
+            c.y = c.target.top;
+            c.w = c.target.right - c.target.left;
+            c.hh = c.target.bottom - c.target.top;
+            c.last = c.target;
+            c.sentTick = now;
+            again = true;
+            continue;
+        }
+        c.verified = true;
+        int cw = c.cell.right - c.cell.left, ch = c.cell.bottom - c.cell.top;
+        int ew = eb.right - eb.left, eh = eb.bottom - eb.top;
+        if (ew > cw + 2 || eh > ch + 2) {  // an app minimum size: center it so
+                                           // the overlap is shared evenly
+            int x = c.cell.left + (cw - ew) / 2 - (eb.left - wr.left);
+            int y = c.cell.top + (ch - eh) / 2 - (eb.top - wr.top);
+            SetWindowPos(c.h, nullptr, x, y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    return again;
+}
+
+// ---- Collage panel: a separate glass window to pick a layout, swap apps and
+// adjust sizes ----
+static bool IsPanelOpen() {
+    return g_panel.hwnd && g_panel.target > 0;
+}
+struct PGeo {
+    RECT close{}, toggle{}, reset{}, prev{}, inner{};
+    std::vector<RECT> pick, cells;
+    std::vector<DivInfo> divs;
+};
+static std::vector<float> DefaultRatios(const LTree& t) {
+    std::vector<float> r(t.n.size(), 0.5f);
+    for (size_t i = 0; i < t.n.size(); i++)
+        r[i] = t.n[i].ratio;
+    return r;
+}
+static PGeo PanelGeometry(int n) {
+    PGeo g;
+    int W = g_panel.W, H = g_panel.H, pad = Sc(22);
+    g.close = {W - pad - Sc(32), Sc(16), W - pad, Sc(16) + Sc(32)};
+    g.toggle = {g.close.left - Sc(12) - Sc(176), Sc(16), g.close.left - Sc(12),
+                Sc(16) + Sc(32)};
+    if (n >= 2 && g_sel.n == n) {
+        int px = pad;
+        for (size_t i = 0; i < g_sel.defs.size(); i++) {
+            g.pick.push_back({px, Sc(108), px + Sc(88), Sc(108) + Sc(56)});
+            px += Sc(100);
+        }
+    }
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoW(PillMonitor(), &mi);
+    float aw = (float)(mi.rcWork.right - mi.rcWork.left),
+          ah = (float)(mi.rcWork.bottom - mi.rcWork.top);
+    int top = Sc(184), bottom = H - Sc(66), ph = bottom - top;
+    int pw = (int)(ph * aw / ah);
+    if (pw > W - 2 * pad) {
+        pw = W - 2 * pad;
+        ph = (int)(pw * ah / aw);
+    }
+    int pl = (W - pw) / 2, pt = top + ((bottom - top) - ph) / 2;
+    g.prev = {pl, pt, pl + pw, pt + ph};
+    g.inner = g.prev;
+    InflateRect(&g.inner, -Sc(6), -Sc(6));
+    if (n >= 2 && g_sel.n == n && g_sel.tree) {
+        g.cells.assign(n, RECT{});
+        LayoutCells(*g_sel.tree, g_sel.ratios, 0, g.inner, Sc(5), Sc(14),
+                    g.cells, &g.divs);
+    }
+    g.reset = {W - pad - Sc(128), H - Sc(48), W - pad, H - Sc(48) + Sc(32)};
+    return g;
+}
+static PHit PanelHit(POINT p, int n) {
+    PGeo g = PanelGeometry(n);
+    if (PtInRect(&g.close, p))
+        return {PK_CLOSE, 0};
+    if (PtInRect(&g.toggle, p))
+        return {PK_TOGGLE, 0};
+    if (PtInRect(&g.reset, p))
+        return {PK_RESET, 0};
+    for (int i = 0; i < (int)g.pick.size(); i++)
+        if (PtInRect(&g.pick[i], p))
+            return {PK_PICK, i};
+    for (int i = 0; i < (int)g.divs.size(); i++)
+        if (PtInRect(&g.divs[i].bar, p))
+            return {PK_DIV, i};
+    for (int i = 0; i < (int)g.cells.size(); i++)
+        if (PtInRect(&g.cells[i], p))
+            return {PK_CELL, i};
+    return {PK_NONE, -1};
+}
+static void DrawLayoutMini(gp::Graphics& g,
+                           const Theme& th,
+                           const LTree& t,
+                           RECT r,
+                           bool sel,
+                           bool hot) {
+    FillRound(g, hot ? th.active : th.hover, (float)r.left, (float)r.top,
+              (float)(r.right - r.left), (float)(r.bottom - r.top),
+              (float)Sc(10));
+    RECT in = r;
+    InflateRect(&in, -Sc(6), -Sc(6));
+    std::vector<RECT> cells(t.leaves);
+    LayoutCells(t, DefaultRatios(t), 0, in, Sc(2), 0, cells, nullptr);
+    for (auto& c : cells)
+        FillRound(g, sel ? Ca(th.accent, 0.75f) : Ca(th.fg, 0.28f),
+                  (float)c.left, (float)c.top, (float)(c.right - c.left),
+                  (float)(c.bottom - c.top), (float)Sc(2.5f));
+    if (sel)
+        StrokeRound(g, th.accent, r.left + 0.5f, r.top + 0.5f,
+                    (float)(r.right - r.left) - 1,
+                    (float)(r.bottom - r.top) - 1, (float)Sc(10), 1.5f);
+}
+static void RenderPanel(const std::vector<HWND>& set) {
+    int W = g_panel.W, H = g_panel.H, pad = Sc(22), n = (int)set.size();
+    if (W < 2 || !g_panel.cv.Ensure(W, H, false))
+        return;
+    Canvas& c = g_panel.cv;
+    c.Clear(W, H);
+    gp::Graphics& g = *c.g;
+    Theme th = CurTheme();
+    bool gl = g_panel.glass.ok;
+    if (!gl) {
+        FillRound(g, th.solid, 0, 0, (float)W, (float)H, g_panel.r);
+        StrokeEdge(g, th, 0.5f, 0.5f, W - 1.f, H - 1.f, g_panel.r);
+    } else
+        FillRound(g, C(2, 0, 0, 0), 0, 0, (float)W, (float)H, g_panel.r);
+    PGeo pg = PanelGeometry(n);
+    bool active = g_col.active && !g_col.leaving;
+    DrawTxt(
+        g, L"Collage", (float)Sc(19), true, th.fg,
+        gp::RectF((float)pad, (float)Sc(12), (float)Sc(200), (float)Sc(28)));
+    DrawTxt(
+        g,
+        n >= 2 ? std::to_wstring(n) + L" pinned windows"
+               : std::wstring(L"Pin two or more windows to use layouts"),
+        (float)Sc(12.5f), false, th.muted,
+        gp::RectF((float)pad, (float)Sc(42), (float)Sc(330), (float)Sc(20)));
+    // close
+    bool hc = g_panel.hot.k == PK_CLOSE;
+    if (hc)
+        FillRound(g, th.active, (float)pg.close.left, (float)pg.close.top,
+                  (float)Sc(32), (float)Sc(32), (float)Sc(10));
+    DrawGlyph(g, 0xE711, (float)Sc(12), th.fg,
+              gp::RectF((float)pg.close.left, (float)pg.close.top,
+                        (float)Sc(32), (float)Sc(32)));
+    // arrange / back to normal
+    bool ht = g_panel.hot.k == PK_TOGGLE;
+    float tw = (float)(pg.toggle.right - pg.toggle.left),
+          thh = (float)(pg.toggle.bottom - pg.toggle.top);
+    if (active) {
+        FillRound(g, ht ? th.active : th.hover, (float)pg.toggle.left,
+                  (float)pg.toggle.top, tw, thh, (float)Sc(10));
+        StrokeRound(g, Ca(th.accent, 0.9f), pg.toggle.left + 0.5f,
+                    pg.toggle.top + 0.5f, tw - 1, thh - 1, (float)Sc(10));
+    } else
+        FillRound(g, Ca(th.accent, ht ? 1.f : 0.85f), (float)pg.toggle.left,
+                  (float)pg.toggle.top, tw, thh, (float)Sc(10));
+    DrawTxt(g, active ? L"Back to normal" : L"Arrange windows",
+            (float)Sc(13.5f), true, active ? th.fg : C(255, 255, 255, 255),
+            gp::RectF((float)pg.toggle.left, (float)pg.toggle.top, tw, thh),
+            gp::StringAlignmentCenter);
+    if (n < 2) {
+        DrawTxt(g, L"Pin another window and its layouts appear here.",
+                (float)Sc(14), false, th.muted,
+                gp::RectF((float)pad, (float)Sc(180), (float)(W - 2 * pad),
+                          (float)Sc(40)),
+                gp::StringAlignmentCenter);
+        return;
+    }
+    // layouts for this count
+    DrawTxt(
+        g, L"Layouts for " + std::to_wstring(n) + L" windows", (float)Sc(12),
+        true, th.muted,
+        gp::RectF((float)pad, (float)Sc(82), (float)Sc(300), (float)Sc(20)));
+    for (int i = 0; i < (int)pg.pick.size(); i++) {
+        DrawLayoutMini(g, th, TreeFor(g_sel.defs[i].spec), pg.pick[i],
+                       i == g_sel.idx,
+                       g_panel.hot.k == PK_PICK && g_panel.hot.i == i);
+        DrawTxt(g, g_sel.defs[i].name, (float)Sc(11), false,
+                i == g_sel.idx ? th.fg : th.muted,
+                gp::RectF((float)pg.pick[i].left - Sc(4),
+                          (float)pg.pick[i].bottom + Sc(1),
+                          (float)(pg.pick[i].right - pg.pick[i].left + Sc(8)),
+                          (float)Sc(16)),
+                gp::StringAlignmentCenter);
+    }
+    // the monitor, with one cell per window
+    FillRound(g, Ca(th.fg, 0.06f), (float)pg.prev.left, (float)pg.prev.top,
+              (float)(pg.prev.right - pg.prev.left),
+              (float)(pg.prev.bottom - pg.prev.top), (float)Sc(12));
+    StrokeRound(g, th.border, pg.prev.left + 0.5f, pg.prev.top + 0.5f,
+                (float)(pg.prev.right - pg.prev.left) - 1,
+                (float)(pg.prev.bottom - pg.prev.top) - 1, (float)Sc(12));
+    int drop = -1;
+    if (g_panel.dragCell)
+        for (int i = 0; i < (int)pg.cells.size(); i++)
+            if (PtInRect(&pg.cells[i], g_panel.cur) && i != g_panel.press.i)
+                drop = i;
+    for (int i = 0; i < (int)pg.cells.size() && i < n; i++) {
+        if (g_panel.dragCell && i == g_panel.press.i)
+            continue;
+        RECT rc = pg.cells[i];
+        float x = (float)rc.left, y = (float)rc.top,
+              w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
+        bool hot =
+            (g_panel.hot.k == PK_CELL && g_panel.hot.i == i) || i == drop;
+        FillRound(g, hot ? th.active : Ca(th.fg, 0.14f), x, y, w, h,
+                  (float)Sc(8));
+        StrokeRound(g, i == drop ? th.accent : th.border, x + 0.5f, y + 0.5f,
+                    w - 1, h - 1, (float)Sc(8), i == drop ? 2.f : 1.f);
+        Win* wn = FindWin(set[i]);
+        float md = fminf(w, h);
+        if (wn && md > Sc(40)) {
+            int isz = (int)fminf((float)Sc(34), md * 0.4f);
+            DrawIconImg(
+                g, IconOf(wn),
+                gp::Rect((int)(x + (w - isz) / 2.f),
+                         (int)(y + (h - isz) / 2.f - (h > Sc(76) ? Sc(8) : 0)),
+                         isz, isz),
+                1.f);
+            if (h > Sc(76))
+                DrawTxt(g, wn->appName, (float)Sc(11), false, th.fg,
+                        gp::RectF(x + 4, y + (h + isz) / 2.f - Sc(2), w - 8,
+                                  (float)Sc(18)),
+                        gp::StringAlignmentCenter);
+        }
+        FillRound(g, Ca(th.accent, 0.9f), x + Sc(5), y + Sc(5), (float)Sc(17),
+                  (float)Sc(17), (float)Sc(8.5f));
+        DrawTxt(g, std::to_wstring(i + 1), (float)Sc(10.5f), true,
+                C(255, 255, 255, 255),
+                gp::RectF(x + Sc(5), y + Sc(5), (float)Sc(17), (float)Sc(17)),
+                gp::StringAlignmentCenter);
+    }
+    for (int i = 0; i < (int)pg.divs.size(); i++) {  // draggable dividers
+        bool hv = (g_panel.hot.k == PK_DIV && g_panel.hot.i == i) ||
+                  (g_panel.dragDiv && g_panel.press.i == i);
+        RECT b = pg.divs[i].bar;
+        float gw = pg.divs[i].vert ? (float)Sc(hv ? 5 : 3) : (float)Sc(34),
+              gh = pg.divs[i].vert ? (float)Sc(34) : (float)Sc(hv ? 5 : 3);
+        FillRound(g, hv ? th.accent : Ca(th.fg, 0.45f),
+                  (b.left + b.right - gw) / 2, (b.top + b.bottom - gh) / 2, gw,
+                  gh, 2.f);
+    }
+    if (g_panel.dragCell && g_panel.press.i >= 0 &&
+        g_panel.press.i <
+            (int)pg.cells.size()) {  // the dragged cell follows the cursor
+        RECT rc = pg.cells[g_panel.press.i];
+        float w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
+        float x = g_panel.cur.x - w / 2, y = g_panel.cur.y - h / 2;
+        for (int k = 4; k >= 1; k--)
+            FillRound(g, C(8, 0, 0, 0), x - k, y - k + 3, w + k * 2.f,
+                      h + k * 2.f, (float)Sc(8) + k);
+        FillRound(g, th.solid, x, y, w, h, (float)Sc(8));
+        FillRound(g, th.active, x, y, w, h, (float)Sc(8));
+        StrokeRound(g, th.accent, x + 0.5f, y + 0.5f, w - 1, h - 1,
+                    (float)Sc(8), 1.5f);
+        if (Win* wn = FindWin(set[g_panel.press.i]))
+            DrawIconImg(g, IconOf(wn),
+                        gp::Rect((int)(x + w / 2 - Sc(16)),
+                                 (int)(y + h / 2 - Sc(16)), Sc(32), Sc(32)),
+                        1.f);
+    }
+    // footer
+    DrawTxt(g,
+            L"Drag a window onto another to swap  -  drag a divider to resize",
+            (float)Sc(11.5f), false, th.muted,
+            gp::RectF((float)pad, (float)(H - Sc(48)),
+                      (float)(W - pad * 2 - Sc(140)), (float)Sc(32)));
+    bool hr = g_panel.hot.k == PK_RESET;
+    FillRound(g, hr ? th.active : th.hover, (float)pg.reset.left,
+              (float)pg.reset.top, (float)Sc(128), (float)Sc(32),
+              (float)Sc(10));
+    DrawTxt(g, L"Reset sizes", (float)Sc(12.5f), false, th.fg,
+            gp::RectF((float)pg.reset.left, (float)pg.reset.top, (float)Sc(128),
+                      (float)Sc(32)),
+            gp::StringAlignmentCenter);
+}
+static LRESULT CALLBACK PanelMouseHook(int code, WPARAM wp, LPARAM lp) {
+    // Installed only while the panel is open: a click outside the panel and the
+    // pill closes it.
+    if (code == HC_ACTION && IsPanelOpen() &&
+        (wp == WM_LBUTTONDOWN || wp == WM_RBUTTONDOWN ||
+         wp == WM_MBUTTONDOWN)) {
+        MSLLHOOKSTRUCT* ms = (MSLLHOOKSTRUCT*)lp;
+        RECT a, b;
+        GetWindowRect(g_panel.hwnd, &a);
+        GetWindowRect(g_pill.hwnd, &b);
+        bool onDiv = false;
+        for (DivW* d : g_col.divs) {
+            RECT r;
+            if (d->self && GetWindowRect(d->self, &r) && PtInRect(&r, ms->pt))
+                onDiv = true;
+        }
+        if (!PtInRect(&a, ms->pt) && !PtInRect(&b, ms->pt) && !onDiv)
+            PostMessageW(g_panel.hwnd, WM_WS_PANELCLOSE, 0, 0);
+    }
+    return CallNextHookEx(nullptr, code, wp, lp);
+}
+static void PanelHook(bool on) {
+    if (on && !g_panelHook)
+        g_panelHook = SetWindowsHookExW(WH_MOUSE_LL, PanelMouseHook, g_inst, 0);
+    else if (!on && g_panelHook) {
+        UnhookWindowsHookEx(g_panelHook);
+        g_panelHook = nullptr;
+    }
+}
+static void ClosePanel() {
+    if (!g_panel.hwnd || g_panel.target <= 0)
+        return;
+    g_panel.target = 0;
+    PanelHook(false);
+    g_panel.dragCell = g_panel.dragDiv = false;
+    if (!(g_cfg.anim && !g_reducedMotion))
+        g_panel.alpha = 0;
+    g_panel.dirty = true;
+    KickAnim();
+}
+static void OpenPanel() {
+    if (!g_panel.hwnd || IsPanelOpen())
+        return;
+    HideToast();
+    CloseMenu();
+    int n = (int)CollageSet().size();
+    if (n >= 2)
+        ColSelect(n);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoW(PillMonitor(), &mi);
+    int W = Sc(720), H = Sc(520);
+    W = imin(W, (mi.rcWork.right - mi.rcWork.left) - Sc(40));
+    H = imin(H, (mi.rcWork.bottom - mi.rcWork.top) - Sc(40));
+    g_panel.W = W;
+    g_panel.H = H;
+    g_panel.x = (mi.rcWork.left + mi.rcWork.right - W) / 2;
+    g_panel.y = (mi.rcWork.top + mi.rcWork.bottom - H) / 2;
+    g_panel.r = (float)Sc(22);
+    g_panel.hot = g_panel.press = {PK_NONE, -1};
+    g_panel.dragCell = g_panel.dragDiv = false;
+    g_panel.target = 1;
+    g_panel.vel = 0;
+    g_panel.alpha = (g_cfg.anim && !g_reducedMotion) ? 0.0 : 1.0;
+    g_panel.dirty = true;
+    PanelHook(true);
+    KickAnim();
+}
+static void TogglePanel() {
+    if (IsPanelOpen())
+        ClosePanel();
+    else
+        OpenPanel();
+}
+// One frame of the panel: it rises into place on a spring while the glass and
+// content fade as one.
+static bool PanelStep(double dt) {
+    if (!g_panel.hwnd)
+        return false;
+    bool open = g_panel.target > 0, shown = IsWindowVisible(g_panel.hwnd) != 0;
+    if (!open && !shown)
+        return false;
+    bool moving = SpringTowards(g_panel.alpha, g_panel.vel, g_panel.target,
+                                0.34, dt, 0.8);
+    if (!moving && !g_panel.dirty && shown)
+        return false;
+    g_panel.dirty = false;
+    float a = Clamp01((float)g_panel.alpha);
+    if (!open && g_panel.alpha <= 0.002) {
+        ShowWindow(g_panel.hwnd, SW_HIDE);
+        GlassHide(g_panel.glass);
+        return false;
+    }
+    std::vector<HWND> set = CollageSet();
+    int n = (int)set.size();
+    if (n >= 2 && (g_sel.n != n || !g_sel.tree))
+        ColSelect(n);
+    int y = g_panel.y + (int)((1 - g_panel.alpha) * Sc(28));
+    if (!shown)
+        ShowWindow(g_panel.hwnd, SW_SHOWNOACTIVATE);
+    Theme th = CurTheme();
+    RECT rc = {g_panel.x, y, g_panel.x + g_panel.W, y + g_panel.H};
+    GlassUpdate(g_panel.glass, g_panel.hwnd, rc, g_panel.r, a, TintAlphaF(), th,
+                g_cfg.shadow);
+    RenderPanel(set);
+    PresentLayered(g_panel.hwnd, g_panel.cv, g_panel.x, y, g_panel.W, g_panel.H,
+                   a);
+    if (!shown)
+        RaiseOwn();
+    return moving || open;
+}
+static void ColSetLayout(int idx) {
+    int n = g_sel.n;
+    if (n < 2)
+        return;
+    g_prefs[PrefKeyL(n)] = std::to_wstring(idx);
+    MarkDirty();
+    ColSelect(n);
+    if (g_col.active && !g_col.leaving)
+        CollageRetarget();
+    g_panel.dirty = true;
+    KickAnim();
+}
+static LRESULT CALLBACK PanelProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    int n = (int)CollageSet().size();
+    switch (m) {
+        case WM_PAINT:
+            ValidateRect(h, nullptr);
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_NCHITTEST:
+            return HTCLIENT;
+        case WM_SETCURSOR: {
+            POINT c;
+            GetCursorPos(&c);
+            ScreenToClient(h, &c);
+            PHit ht = g_panel.dragDiv ? g_panel.press : PanelHit(c, n);
+            LPCWSTR cur = IDC_ARROW;
+            if (ht.k == PK_DIV) {
+                PGeo g = PanelGeometry(n);
+                cur = (ht.i >= 0 && ht.i < (int)g.divs.size() &&
+                       g.divs[ht.i].vert)
+                          ? IDC_SIZEWE
+                          : IDC_SIZENS;
+            } else if (ht.k == PK_CLOSE || ht.k == PK_TOGGLE ||
+                       ht.k == PK_RESET || ht.k == PK_PICK)
+                cur = IDC_HAND;
+            else if (g_panel.dragCell)
+                cur = IDC_SIZEALL;
+            SetCursor(LoadCursorW(nullptr, cur));
+            return TRUE;
+        }
+        case WM_MOUSEMOVE: {
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0};
+            TrackMouseEvent(&t);
+            g_panel.cur = p;
+            if (g_panel.dragDiv) {
+                PGeo g = PanelGeometry(n);
+                int i = g_panel.press.i;
+                if (i >= 0 && i < (int)g.divs.size()) {
+                    const DivInfo& d = g.divs[i];
+                    float r = d.vert
+                                  ? (float)(p.x - d.region.left) /
+                                        (float)(d.region.right - d.region.left)
+                                  : (float)(p.y - d.region.top) /
+                                        (float)(d.region.bottom - d.region.top);
+                    r = SnapRatio(r, nullptr);
+                    if (d.node < (int)g_sel.ratios.size() &&
+                        fabsf(g_sel.ratios[d.node] - r) > 0.0005f) {
+                        g_sel.ratios[d.node] = r;
+                        if (g_col.active && !g_col.leaving) {
+                            g_col.instant = true;
+                            CollageRetarget();
+                        }
+                    }
+                }
+                g_panel.dirty = true;
+                KickAnim();
+            } else if (g_panel.press.k == PK_CELL) {
+                if (!g_panel.dragCell &&
+                    (abs(p.x - g_panel.pressPt.x) > Sc(5) ||
+                     abs(p.y - g_panel.pressPt.y) > Sc(5)))
+                    g_panel.dragCell = true;
+                g_panel.dirty = true;
+                KickAnim();
+            } else {
+                PHit ht = PanelHit(p, n);
+                if (ht.k != g_panel.hot.k || ht.i != g_panel.hot.i) {
+                    g_panel.hot = ht;
+                    g_panel.dirty = true;
+                    KickAnim();
+                }
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_panel.hot = {PK_NONE, -1};
+            g_panel.dirty = true;
+            KickAnim();
+            return 0;
+        case WM_LBUTTONDOWN: {
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            g_panel.press = PanelHit(p, n);
+            g_panel.pressPt = g_panel.cur = p;
+            g_panel.dragCell = false;
+            g_panel.dragDiv = g_panel.press.k == PK_DIV;
+            if (g_panel.press.k == PK_DIV || g_panel.press.k == PK_CELL)
+                SetCapture(h);
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            PHit pr = g_panel.press;
+            bool dc = g_panel.dragCell, dd = g_panel.dragDiv;
+            g_panel.press = {PK_NONE, -1};
+            g_panel.dragCell = g_panel.dragDiv = false;
+            if (GetCapture() == h)
+                ReleaseCapture();
+            std::vector<HWND> set = CollageSet();
+            if (dd) {
+                ColSaveRatios();
+                g_col.instant = false;
+                if (g_col.active && !g_col.leaving)
+                    CollageRetarget();
+            } else if (dc) {
+                PHit to = PanelHit(p, n);
+                if (to.k == PK_CELL && to.i != pr.i && pr.i >= 0 &&
+                    pr.i < (int)set.size() && to.i < (int)set.size())
+                    SwapPinned(set[pr.i],
+                               set[to.i]);  // swapping cells reorders the
+                                            // pinned list too
+            } else {
+                PHit up = PanelHit(p, n);
+                if (up.k == pr.k && up.i == pr.i) {
+                    switch (pr.k) {
+                        case PK_CLOSE:
+                            ClosePanel();
+                            break;
+                        case PK_TOGGLE:
+                            ToggleCollage();
+                            break;
+                        case PK_RESET:
+                            ColResetRatios();
+                            if (g_col.active && !g_col.leaving)
+                                CollageRetarget();
+                            break;
+                        case PK_PICK:
+                            ColSetLayout(pr.i);
+                            break;
+                        case PK_CELL:
+                            if (pr.i < (int)set.size())
+                                ActivateWindow(set[pr.i]);
+                            break;
+                    }
+                }
+            }
+            g_panel.dirty = true;
+            KickAnim();
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            g_panel.dragCell = g_panel.dragDiv = false;
+            g_col.instant = false;
+            return 0;
+        case WM_WS_PANELCLOSE:
+            ClosePanel();
+            return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+// Called from RaiseOwn: stage 0 raises the dividers (below the pill), stage 1
+// the panel (above the pill).
+static void CollageRaise(int stage) {
+    UINT fl = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    if (stage == 0) {
+        for (DivW* d : g_col.divs)
+            if (d->self && IsWindowVisible(d->self))
+                SetWindowPos(d->self, HWND_TOPMOST, 0, 0, 0, 0, fl);
+    } else if (g_panel.hwnd && IsWindowVisible(g_panel.hwnd)) {
+        SetWindowPos(g_panel.hwnd, HWND_TOPMOST, 0, 0, 0, 0, fl);
+        GlassFollow(g_panel.glass, g_panel.hwnd);
+    }
+}
+// Shutdown: put every tiled window back and drop the panel.
+static void CollageAbort() {
+    PanelHook(false);
+    if (g_col.active)
+        CollageExit(true);
+    DivClear();
+    GlassDestroy(g_panel.glass);
+    if (g_panel.hwnd)
+        DestroyWindow(g_panel.hwnd);
+    g_panel.hwnd = nullptr;
+    g_panel.cv.Free();
 }
 
 // ===================================================================
@@ -4148,7 +5994,8 @@ static bool SystemAppsLight() {
         L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz);
     return v != 0;
 }
-// Windows' own "transparency effects" switch and the energy saver turn glass off system-wide: show the solid look then.
+// Windows' own "transparency effects" switch and the energy saver turn glass
+// off system-wide: show the solid look then.
 static void RefreshSystemFlags() {
     DWORD on = 1, sz = sizeof on;
     RegGetValueW(
@@ -4157,15 +6004,22 @@ static void RefreshSystemFlags() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &sz);
     SYSTEM_POWER_STATUS sp{};
     bool saver = GetSystemPowerStatus(&sp) && sp.SystemStatusFlag == 1;
+    BOOL routing = TRUE;
+    if (!SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0))
+        routing = TRUE;
     bool changed = (on != 0) != g_transparencyOn || saver != g_energySaver;
     g_transparencyOn = on != 0;
     g_energySaver = saver;
+    g_wheelRouting = routing != FALSE;
+    if (g_wheelRouting)
+        WheelHook(false);  // the pill gets WM_MOUSEWHEEL directly
     if (changed) {
         g_pill.dirty = g_menu.dirty = true;
         KickAnim();
     }
 }
-// A glass made as Windows starts or resumes may never get the blur: build them again.
+// A glass made as Windows starts or resumes may never get the blur: build them
+// again.
 static void GlassRenewAll() {
     GlassDestroy(g_pill.glass);
     GlassDestroy(g_menu.glass);
@@ -4235,11 +6089,9 @@ static bool ParseHotkey(const std::wstring& s, UINT& mods, UINT& vk) {
            vk;  // a modifier is mandatory so a bare key is never hijacked
 }
 static void RegisterHotkeys() {
-    for (int i = HK_PILL; i <= HK_PREV; i++)
+    for (int i = HK_PILL; i <= HK_COLLNEXT; i++)
         UnregisterHotKey(g_ctl, i);
-    if (!g_cfg.enabled)
-        return;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 7; i++) {
         UINT mods, vk;
         if (g_cfg.hk[i].empty() || !ParseHotkey(g_cfg.hk[i], mods, vk))
             continue;
@@ -4251,8 +6103,9 @@ static void RegisterHotkeys() {
 static std::vector<HWND> g_cycleList;
 static int g_cycleIdx = 0;
 static DWORD g_cycleTick = 0;
-// A cycling "session" snapshots the order so Chrome -> VS Code -> Explorer -> Chrome works even though
-// every selection is moved to the top of the real pinned order.
+// A cycling "session" snapshots the order so Chrome -> VS Code -> Explorer ->
+// Chrome works even though every selection is moved to the top of the real
+// pinned order.
 static void CycleStep(int dir) {
     std::vector<HWND> vis = VisiblePinned();
     if (vis.size() < 2)
@@ -4284,7 +6137,8 @@ static void CycleStep(int dir) {
         return;
     g_cycleTick = now;
     ActivateWindow(sel);
-    MoveToFront(sel);
+    if (!g_collageOn)
+        MoveToFront(sel);
     ApplyZOrder();
     RefreshRows();
     Win* w = FindWin(sel);
@@ -4304,7 +6158,7 @@ static void OnForeground(HWND hwnd) {
         root = hwnd;
     ConsiderWindow(root, false);
     if (IsPinned(root)) {
-        if (g_cfg.activateReorders) {
+        if (g_cfg.activateReorders && !g_collageOn) {
             MoveToFront(root);
             RefreshRows();
         } else
@@ -4327,8 +6181,7 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK,
                                   LONG idChild,
                                   DWORD,
                                   DWORD) {
-    if (!hwnd || idObj != OBJID_WINDOW || idChild != CHILDID_SELF ||
-        !g_cfg.enabled)
+    if (!hwnd || idObj != OBJID_WINDOW || idChild != CHILDID_SELF)
         return;
     Win* w = FindWin(hwnd);
     switch (ev) {
@@ -4370,6 +6223,7 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK,
             if (w) {
                 CaptureGeometry(w);
                 UpdateOverlay(w);
+                CollageOnMoveEnd(hwnd);  // swap tiles, or snap back
             }
             break;
         case EVENT_SYSTEM_MINIMIZESTART:
@@ -4413,47 +6267,46 @@ static BOOL CALLBACK EnumProc(HWND h, LPARAM lp) {
     return TRUE;
 }
 
-// Low-frequency safety net behind the event hooks (missed events, apps changing their own topmost state).
+// Low-frequency safety net behind the event hooks (missed events, apps changing
+// their own topmost state).
 static void Reconcile() {
     DWORD now = GetTickCount();
-    if (g_cfg.enabled) {
-        std::vector<HWND> dead;
-        for (auto& p : g_wins)
-            if (!IsWindow(p.first))
-                dead.push_back(p.first);
-        for (HWND h : dead)
-            RemoveWin(h);
-        EnumWindows(
-            EnumProc,
-            1);  // windows found this way are never repositioned (they already existed)
-        bool re = false;
-        for (HWND h : g_pinned)
-            if (IsWindow(h) && !IsIconic(h) &&
-                !(GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
-                SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                re = true;
-            }
-        if (re)
-            ApplyZOrder();
-        UpdateAllOverlays();
-        HWND fg = GetForegroundWindow();
-        bool fs = false;
-        if (fg && fg != g_pill.hwnd && !Blacklisted(ClsOf(fg)))
-            fs = IsFullscreenWin(fg) &&
-                 MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) ==
-                     PillMonitor();  // only on the pill's own monitor
-        if (fs != g_fsSuppress) {
-            g_fsSuppress = fs;
-            UpdatePillTarget();
+    std::vector<HWND> dead;
+    for (auto& p : g_wins)
+        if (!IsWindow(p.first))
+            dead.push_back(p.first);
+    for (HWND h : dead)
+        RemoveWin(h);
+    EnumWindows(EnumProc,
+                1);  // windows found this way are never repositioned (they
+                     // already existed)
+    bool re = false;
+    for (HWND h : g_pinned)
+        if (IsWindow(h) && !IsIconic(h) &&
+            !(GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            re = true;
         }
-        if (g_cfg.thumbMode && g_cfg.thumbs == 1 && g_pill.expand > 0.9f) {
-            for (auto& r : g_rows)
-                if (Win* w = FindWin(r.h))
-                    if (now - w->snapTick > 4000)
-                        CaptureSnap(w);
-            PillInvalidate();
-        }
+    if (re)
+        ApplyZOrder();
+    UpdateAllOverlays();
+    HWND fg = GetForegroundWindow();
+    bool fs = false;
+    if (fg && fg != g_pill.hwnd && !Blacklisted(ClsOf(fg)))
+        fs = IsFullscreenWin(fg) &&
+             MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) ==
+                 PillMonitor();  // only on the pill's own monitor
+    if (fs != g_fsSuppress) {
+        g_fsSuppress = fs;
+        UpdatePillTarget();
+    }
+    if (g_cfg.thumbMode && g_cfg.thumbs == 1 && g_pill.expand > 0.9f) {
+        for (auto& r : g_rows)
+            if (Win* w = FindWin(r.h))
+                if (now - w->snapTick > 4000)
+                    CaptureSnap(w);
+        PillInvalidate();
     }
     for (auto it = g_ignore.begin(); it != g_ignore.end();)
         it = (now - it->second > 60000) ? g_ignore.erase(it) : std::next(it);
@@ -4469,27 +6322,16 @@ static void ApplySettings() {
     RegisterHotkeys();
     ApplyPillAccent();
     UpdatePillMonitor(true);
-    if (!g_cfg.enabled) {
-        for (HWND h : g_pinned) {
-            SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            if (Win* w = FindWin(h))
-                w->pinned = false;
-        }
-        g_pinned.clear();
-        WheelHook(false);
-    } else {
-        EnumWindows(EnumProc, 1);
-        if (g_cfg.restorePin) {
-            std::vector<std::pair<int, HWND>> want;
-            for (auto& p : g_wins)
-                if (p.second->processed && p.second->rec >= 0 &&
-                    g_recs[p.second->rec].pinned && !p.second->pinned)
-                    want.push_back({g_recs[p.second->rec].order, p.first});
-            std::sort(want.begin(), want.end());
-            for (auto& q : want)
-                PinWindow(q.second, true, true);
-        }
+    EnumWindows(EnumProc, 1);
+    if (g_cfg.restorePin) {
+        std::vector<std::pair<int, HWND>> want;
+        for (auto& p : g_wins)
+            if (p.second->processed && p.second->rec >= 0 &&
+                g_recs[p.second->rec].pinned && !p.second->pinned)
+                want.push_back({g_recs[p.second->rec].order, p.first});
+        std::sort(want.begin(), want.end());
+        for (auto& q : want)
+            PinWindow(q.second, true, true);
     }
     for (auto& p : g_wins)
         UpdateOverlay(p.second);
@@ -4531,6 +6373,12 @@ static LRESULT CALLBACK CtlProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 CycleStep(1);
             else if (w == HK_PREV)
                 CycleStep(-1);
+            else if (w == HK_COLL)
+                ToggleCollage();
+            else if (w == HK_PANEL)
+                TogglePanel();
+            else if (w == HK_COLLNEXT)
+                CollageNextLayout(1);
             return 0;
         case WM_SETTINGCHANGE:
             g_sysLight = SystemAppsLight();
@@ -4546,8 +6394,8 @@ static LRESULT CALLBACK CtlProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_DISPLAYCHANGE:
             g_noCaptureUntil =
-                GetTickCount() +
-                6000;  // windows are being shuffled by Windows: do not overwrite saved spots
+                GetTickCount() + 6000;  // windows are being shuffled by
+                                        // Windows: do not overwrite saved spots
             RefreshMonitors();
             g_pillMon = nullptr;
             UpdatePillMonitor(true);
@@ -4583,12 +6431,13 @@ static void Shutdown() {
     KillTimer(g_ctl, T_ANIM);
     KillTimer(g_ctl, T_PENDING);
     KillTimer(g_ctl, T_ZCHECK);
+    CollageAbort();  // tiled windows go back to where they were
     WheelHook(false);
     MenuHook(false);
     for (int i = 0; i < 6; i++)
         if (g_hooks[i])
             UnhookWinEvent(g_hooks[i]);
-    for (int i = HK_PILL; i <= HK_PREV; i++)
+    for (int i = HK_PILL; i <= HK_COLLNEXT; i++)
         UnregisterHotKey(g_ctl, i);
     for (auto& p : g_wins)
         CaptureGeometry(p.second);
@@ -4597,8 +6446,9 @@ static void Shutdown() {
     ThumbDropAll();
     for (HWND h : g_pinned)
         if (IsWindow(h))
-            SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(
+                h, HWND_NOTOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     for (auto& p : g_wins) {
         if (p.second->ov)
             DestroyWindow(p.second->ov);
@@ -4638,6 +6488,8 @@ static void Shutdown() {
     UnregisterClassW(L"WindowStackMenu", g_inst);
     UnregisterClassW(L"WindowStackGlass", g_inst);
     UnregisterClassW(L"WindowStackThumb", g_inst);
+    UnregisterClassW(L"WindowStackDiv", g_inst);
+    UnregisterClassW(L"WindowStackPanel", g_inst);
     UnregisterClassW(L"WindowStackPin", g_inst);
     delete g_ffText;
     delete g_ffIcon;
@@ -4662,22 +6514,44 @@ static DWORD WINAPI UiThread(LPVOID) {
     g_frameTimer = CreateWaitableTimerExW(nullptr, nullptr,
                                           CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                           TIMER_MODIFY_STATE | SYNCHRONIZE);
-    g_inst = GetModuleHandleW(nullptr);
+    g_inst = (HINSTANCE)&__ImageBase;
     struct {
         const wchar_t* n;
         WNDPROC p;
-    } cls[7] = {
+    } cls[9] = {
         {L"WindowStackCtl", CtlProc},     {L"WindowStackPill", PillProc},
         {L"WindowStackToast", ToastProc}, {L"WindowStackPin", OvProc},
         {L"WindowStackMenu", MenuProc},   {L"WindowStackGlass", GlassProc},
-        {L"WindowStackThumb", ThumbProc}};
+        {L"WindowStackThumb", ThumbProc}, {L"WindowStackDiv", DivProc},
+        {L"WindowStackPanel", PanelProc}};
+    bool classesOk = true;
     for (auto& c : cls) {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
         wc.lpfnWndProc = c.p;
         wc.hInstance = g_inst;
         wc.lpszClassName = c.n;
-        RegisterClassExW(&wc);
+        if (!RegisterClassExW(&wc)) {
+            Wh_Log(L"WindowStack: RegisterClassExW(%s) failed: %lu", c.n,
+                   GetLastError());
+            classesOk = false;
+            break;
+        }
+    }
+    if (!classesOk) {
+        // Never create windows from a class registered by an older image.
+        for (auto& c : cls)
+            UnregisterClassW(c.n, g_inst);
+        if (g_frameTimer) {
+            CloseHandle(g_frameTimer);
+            g_frameTimer = nullptr;
+        }
+        delete g_ffText;
+        delete g_ffIcon;
+        g_ffText = g_ffIcon = nullptr;
+        gp::GdiplusShutdown(g_gdipToken);
+        g_inst = nullptr;
+        return 0;
     }
     g_ctl = CreateWindowExW(WS_EX_TOOLWINDOW, L"WindowStackCtl", L"", WS_POPUP,
                             0, 0, 0, 0, nullptr, nullptr, g_inst, nullptr);
@@ -4690,6 +6564,10 @@ static DWORD WINAPI UiThread(LPVOID) {
                                    g_inst, nullptr);
     g_menu.hwnd = CreateWindowExW(ex, L"WindowStackMenu", L"", WS_POPUP, 0, 0,
                                   1, 1, nullptr, nullptr, g_inst, nullptr);
+    g_panel.hwnd = CreateWindowExW(ex, L"WindowStackPanel", L"", WS_POPUP, 0, 0,
+                                   1, 1, nullptr, nullptr, g_inst, nullptr);
+    if (g_panel.hwnd)
+        NoTransitions(g_panel.hwnd);
     if (g_menu.hwnd)
         NoTransitions(g_menu.hwnd);
     if (g_pill.hwnd)
@@ -4704,18 +6582,22 @@ static DWORD WINAPI UiThread(LPVOID) {
     SetTimer(g_ctl, T_RECONCILE, 1000, nullptr);
     SetTimer(g_ctl, T_ZCHECK, 250, nullptr);
     ApplySettings();
-    SetEvent(g_ready);
-    // Message loop that also wakes on the frame timer, so animation frames land on the monitor's refresh interval.
-    for (bool quit = false; !quit;) {
-        HANDLE hs[1] = {g_frameTimer};
-        DWORD n = g_frameTimer ? 1 : 0;
-        DWORD r = MsgWaitForMultipleObjectsEx(n, n ? hs : nullptr, INFINITE,
-                                              QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (n && r == WAIT_OBJECT_0 && g_animOn) {
+    // Message loop that also wakes on the frame timer, so animation frames land
+    // on the monitor's refresh interval, and on the stop event, so
+    // WhTool_ModUninit can always join this thread.
+    for (;;) {
+        HANDLE hs[2] = {g_stopEvent, g_frameTimer};
+        DWORD n = g_frameTimer ? 2 : 1;
+        DWORD r = MsgWaitForMultipleObjectsEx(n, hs, INFINITE, QS_ALLINPUT,
+                                              MWMO_INPUTAVAILABLE);
+        if (r == WAIT_OBJECT_0 || r == WAIT_FAILED)
+            break;
+        if (n == 2 && r == WAIT_OBJECT_0 + 1 && g_animOn) {
             if (AnimTick())
                 ArmFrame();
         }
         MSG msg;
+        bool quit = false;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) {
                 quit = true;
@@ -4724,54 +6606,223 @@ static DWORD WINAPI UiThread(LPVOID) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        if (quit)
+            break;
     }
     Shutdown();
     return 0;
 }
 
 // ===================================================================
-// Windhawk entry points
+// Tool mod entry points
 // ===================================================================
-BOOL Wh_ModInit() {
-    // Explorer may run several processes; only the first one hosts WindowStack (one pill, one set of hooks).
-    g_mutex = CreateMutexW(nullptr, FALSE, L"Local\\WindowStack.Instance");
-    if (!g_mutex)
+BOOL WhTool_ModInit() {
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent)
         return FALSE;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
-        return FALSE;
-    }
-    g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = CreateThread(nullptr, 0, UiThread, nullptr, 0, &g_threadId);
+    g_thread = CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr);
     if (!g_thread) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
         return FALSE;
     }
     return TRUE;
 }
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     if (g_ctl)
         PostMessageW(g_ctl, WM_WS_RELOAD, 0, 0);
 }
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     if (g_thread) {
-        WaitForSingleObject(g_ready, 4000);
-        if (g_ctl)
-            PostMessageW(g_ctl, WM_WS_QUIT, 0, 0);
-        else
-            PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, 10000);
+        if (g_stopEvent)
+            SetEvent(g_stopEvent);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
-    if (g_ready) {
-        CloseHandle(g_ready);
-        g_ready = nullptr;
-    }
-    if (g_mutex) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
     }
 }
+
+// clang-format off
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
+// clang-format on
