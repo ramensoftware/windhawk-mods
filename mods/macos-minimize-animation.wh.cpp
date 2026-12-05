@@ -23,10 +23,14 @@ Definitely not inspired from MacOS.
 
 ## WinMac Dock support
 
-With a compatible WinMac Dock running, animations target the matching Dock icon and prefer 
-the Dock on the window's monitor. If no icon is available, the Dock center is used. 
-Without a Dock, animations use the Windows taskbar. 
+Requires **WinMac Dock 1.1.0 or later**. With it running, animations target the matching
+Dock icon and prefer the Dock on the window's monitor. If no icon is available, the Dock
+center is used. Without a Dock, animations use the Windows taskbar.
 The animation runs behind the Dock and ends at the icon center, using its width automatically.
+
+In WinMac Dock's settings, set **Minimize animation** to **Genie**. With **Default** (the
+Dock's default), the mod leaves minimize and restore to Windows for as long as the Dock is
+running; the launch and close animations still play.
 
 Only Modern bends sideways for a left or right Dock. Classic narrows vertically while moving toward the icon.
 
@@ -75,8 +79,8 @@ ported from **ReDrag**'s [Windows Animations](https://github.com/ramensoftware/w
 mod, which found that hiding a Gecko browser's first window with a DWM cloak can
 make it open a second window. Thanks!
 
-WinMac Dock support (v3.3.0) - Dock icon targeting, Modern side-dock genie, the Dock
-reveal and the animation end width setting - was contributed by **Asteski** -
+WinMac Dock support (v3.3.0) - Dock icon targeting, the Modern side-dock genie and the
+Dock reveal - was contributed by **Asteski** -
 <https://github.com/Asteski> - the author of [WinMac Dock](https://github.com/Asteski/WinMac-Dock).
 Thanks!
 
@@ -611,13 +615,8 @@ void MacGenieLoadSettings() {
     }
 }
 
-// TRUE if the process that OWNS hWnd is on the "Excluded programs" list. This is
-// checked at the single animation choke point (StartMacGenieAnim), NOT via
-// Windhawk's own exclusion list: that list only prevents the mod from being
-// LOADED into a process, but this mod's hooks animate a window from whichever
-// process manipulates it (Explorer's taskbar click, the shell, the app itself),
-// so an app excluded there would still animate. Matching the window's owning
-// process here respects the exclusion no matter where the trigger came from.
+// WinMac Dock's own windows and the desktop surfaces (Explorer's WorkerW / Progman)
+// are never animated.
 static bool IsDockOrWallpaperSurface(HWND window) {
     if (!window) return false;
     if (GetPropW(window, L"WinMac.Dock.GenieEdge.v2") ||
@@ -641,6 +640,13 @@ static bool IsDockOrWallpaperSurface(HWND window) {
            wcscmp(title, L"WinMac Dock material surface") == 0;
 }
 
+// TRUE if the process that OWNS hWnd is on the "Excluded programs" list. This is
+// checked at the single animation choke point (StartMacGenieAnim), NOT via
+// Windhawk's own exclusion list: that list only prevents the mod from being
+// LOADED into a process, but this mod's hooks animate a window from whichever
+// process manipulates it (Explorer's taskbar click, the shell, the app itself),
+// so an app excluded there would still animate. Matching the window's owning
+// process here respects the exclusion no matter where the trigger came from.
 bool MacGenieIsExcluded(HWND hWnd) {
     if (IsDockOrWallpaperSurface(hWnd)) return true;
     {
