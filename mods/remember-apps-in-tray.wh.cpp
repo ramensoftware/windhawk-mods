@@ -2,13 +2,13 @@
 // @id                  remember-apps-in-tray
 // @name                Remember Apps in Tray
 // @description         Send windows to the tray with a right-click and remember rules for selected apps.
-// @version             1.5.2
+// @version             1.5.7
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
 // @include             windhawk.exe
 // @include             windhawk-mod.exe
 // @include             windhawk-mod-uiaccess.exe
-// @compilerOptions     -ldwmapi -lshell32 -lole32
+// @compilerOptions     -ldwmapi -lshell32 -lole32 -lbcrypt -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -30,7 +30,7 @@ are managed from the tray menu in 1.5.2.
 | Right-click Close | Remember the window and send it to the tray. The mod stores this rule locally. |
 | Right-click Maximize | Toggle always-on-top. If the window is active and PowerToys Always On Top is available, the mod uses it. |
 | Left-click the tray icon | Hide or restore the window. |
-| Right-click the tray icon | Choose Hide or Restore, or close the app with its usual save prompts. Use **Forget this rule** to remove a locally saved rule. |
+| Right-click the tray icon | Choose Hide or Restore, or close the app with its usual save prompts. Use **Copy rule** to copy a saved rule for Settings or **Forget this rule** to remove it. |
 
 ### Choose a rule mode
 
@@ -85,7 +85,8 @@ an exact title or `^(Mail|Calendar)$` to match either of two titles.
 
 Нажмите **ПКМ по «Свернуть»**, чтобы один раз убрать окно в трей.
 **ПКМ по «Закрыть»** сохраняет правило в хранилище мода и убирает окно в трей.
-Удалить сохранённое правило можно через **Forget this rule** в меню значка.
+В меню значка **Copy rule** копирует сохранённое правило для настроек Windhawk,
+а **Forget this rule** удаляет его.
 **ПКМ по «Развернуть»** включает или выключает закрепление поверх других окон.
 Щёлкните по значку в трее, чтобы скрыть или вернуть окно.
 
@@ -193,6 +194,7 @@ Inspired by [Trayy](https://github.com/alirezagsm/Trayy-Windows).
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <bcrypt.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -202,6 +204,7 @@ Inspired by [Trayy](https://github.com/alirezagsm/Trayy-Windows).
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <iomanip>
 #include <iterator>
 #include <optional>
@@ -226,9 +229,12 @@ constexpr UINT kSettingsMessage = WM_APP + 3;
 constexpr UINT kStopMessage = WM_APP + 4;
 constexpr UINT kAutomationMessage = WM_APP + 5;
 constexpr UINT kCaptionProbeMessage = WM_APP + 6;
+constexpr UINT kForegroundCloseProbeMessage = WM_APP + 7;
+constexpr UINT kForegroundCloseGestureMessage = WM_APP + 8;
 constexpr int kMaxCaptionButtonSize = 250;
 constexpr UINT_PTR kMinimizeTimer = 1;
 constexpr UINT_PTR kStartupTimer = 2;
+constexpr UINT_PTR kIconRefreshTimer = 3;
 
 bool EqualIgnoringCase(std::wstring_view left, std::wstring_view right) {
     return left.size() == right.size() &&
@@ -270,15 +276,24 @@ struct CaptionProbe {
     std::optional<Action> left;
 };
 
+struct ForegroundCloseProbe {
+    HWND hwnd = nullptr;
+    RECT windowBounds{};
+    RECT buttonBounds{};
+};
+
 struct Gesture {
     HWND hwnd = nullptr;
     DWORD thread = 0;
     Action action = Action::Hide;
+    RECT foregroundCloseBounds{};
 };
 
 struct TrayWindow {
     HWND hwnd;
     UINT id;
+    std::optional<GUID> iconGuid;
+    bool browser = false;
     std::wstring title;
     bool observedHidden = false;
     bool restoreRequested = false;
@@ -287,6 +302,9 @@ struct TrayWindow {
     bool keepIconVisible = false;
     bool hideTaskbarButton = false;
     bool taskbarButtonHidden = false;
+    ULONGLONG iconRefreshAt = 0;
+    unsigned iconRefreshes = 0;
+    bool hideWhenIconReady = false;
 };
 
 struct PendingMinimize {
@@ -315,6 +333,10 @@ std::atomic_bool g_probePosted;
 std::atomic<uint64_t> g_probePoint;
 SRWLOCK g_probeLock = SRWLOCK_INIT;
 CaptionProbe g_captionProbe;
+SRWLOCK g_foregroundCloseLock = SRWLOCK_INIT;
+ForegroundCloseProbe g_foregroundCloseProbe;
+bool g_foregroundCloseProbePosted;
+bool g_iconRefreshPending;
 bool g_stopping;
 UINT g_nextIconId = 1;
 Gesture g_rightGesture;
@@ -367,6 +389,36 @@ Rule GetWindowIdentity(HWND hwnd) {
 std::wstring_view ExecutableName(std::wstring_view path) {
     size_t slash = path.find_last_of(L"\\/");
     return slash == std::wstring_view::npos ? path : path.substr(slash + 1);
+}
+
+std::wstring FormatSavedRule(const Rule& rule) {
+    std::wstring_view executable = ExecutableName(rule.path);
+    std::wstring text(executable);
+    if (executable.find_first_of(L" \t") != std::wstring_view::npos || executable.size() <= 4 ||
+        !EqualIgnoringCase(executable.substr(executable.size() - 4), L".exe")) {
+        text = L'"' + text + L'"';
+    }
+
+    if (rule.title.empty()) {
+        return text;
+    }
+
+    text += L" regex:^";
+    constexpr std::wstring_view operators = LR"(\.^$|()[]{}*+?)";
+    constexpr wchar_t hex[] = L"0123456789abcdef";
+    for (wchar_t character : rule.title) {
+        if (character < L' ' || character == 0x7F) {
+            text += {L'\\', L'x', hex[character >> 4], hex[character & 0xF]};
+        } else {
+            if (operators.find(character) != std::wstring_view::npos) {
+                text += L'\\';
+            }
+            text += character;
+        }
+    }
+
+    text += L'$';
+    return text;
 }
 
 bool IsBrowser(std::wstring_view executable) {
@@ -423,14 +475,13 @@ bool IsAppWindow(HWND hwnd) {
     return IsTopLevelApp(hwnd) && (HasNativeCaption(hwnd) || (g_hasGraphicalRules && FindGraphicalRule(GetWindowIdentity(hwnd))));
 }
 
-bool IsRemembered(HWND hwnd) {
-    if (!HasRules()) {
-        return false;
-    }
-
-    Rule window = GetWindowIdentity(hwnd);
+bool IsRemembered(const Rule& window) {
     return FindSavedRule(window) != g_rules.end() ||
            std::ranges::any_of(g_applicationRules, [&](const ApplicationRule& rule) { return MatchesApplicationRule(rule, window); });
+}
+
+bool IsRemembered(HWND hwnd) {
+    return HasRules() && IsRemembered(GetWindowIdentity(hwnd));
 }
 
 std::wstring_view TrimRule(std::wstring_view text) {
@@ -623,28 +674,117 @@ bool SaveRules(std::vector<Rule> rules) {
     return true;
 }
 
-HICON CopyAppIcon(HWND hwnd) {
-    DWORD_PTR result = 0;
-    SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 40, &result);
-    HICON icon = reinterpret_cast<HICON>(result ? result : GetClassLongPtrW(hwnd, GCLP_HICONSM));
-    HICON copy = icon ? CopyIcon(icon) : nullptr;
-    return copy ? copy : CopyIcon(LoadIconW(nullptr, IDI_APPLICATION));
+bool IconHasVisiblePixels(HICON icon) {
+    constexpr int size = 32;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits{};
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) {
+        return true;
+    }
+
+    HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bitmap) {
+        DeleteDC(dc);
+        return true;
+    }
+
+    HGDIOBJ previous = SelectObject(dc, bitmap);
+    auto* pixels = static_cast<DWORD*>(bits);
+    auto drawsPixels = [&](DWORD background) {
+        std::fill_n(pixels, size * size, background);
+        if (!DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL)) {
+            return false;
+        }
+
+        GdiFlush();
+        return std::any_of(pixels, pixels + size * size, [background](DWORD pixel) {
+            return ((pixel ^ background) & 0xFFFFFF) != 0;
+        });
+    };
+    // Test both colors so a solid black or white icon is distinguishable from a transparent one.
+    bool visible = !previous || drawsPixels(0xFF000000) || drawsPixels(0xFFFFFFFF);
+    if (previous) {
+        SelectObject(dc, previous);
+    }
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+    return visible;
 }
 
-bool AddIcon(UINT id, PCWSTR title, HWND app) {
-    HICON icon = CopyAppIcon(app);
+HICON CopyVisibleIcon(HICON icon) {
+    HICON copy = icon ? CopyIcon(icon) : nullptr;
+    if (copy && !IconHasVisiblePixels(copy)) {
+        DestroyIcon(copy);
+        return nullptr;
+    }
+
+    return copy;
+}
+
+HICON CopyAppIcon(const TrayWindow& window) {
+    HWND hwnd = window.hwnd;
+    UINT dpi = GetDpiForWindow(hwnd);
+    auto smallClass = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICONSM));
+    auto largeClass = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICON));
+    for (WPARAM kind : {ICON_SMALL, ICON_BIG, ICON_SMALL2}) {
+        if (window.browser && kind == ICON_SMALL2) {
+            break;
+        }
+        DWORD_PTR result = 0;
+        if (!SendMessageTimeoutW(hwnd, WM_GETICON, kind, dpi, SMTO_ABORTIFHUNG | SMTO_BLOCK, 40, &result)) {
+            break;
+        }
+        auto icon = reinterpret_cast<HICON>(result);
+        if (window.browser && (icon == smallClass || icon == largeClass)) {
+            continue;
+        }
+        if (HICON copy = CopyVisibleIcon(icon)) {
+            return copy;
+        }
+    }
+
+    if (window.browser) {
+        return nullptr;
+    }
+
+    HICON icon = CopyVisibleIcon(smallClass);
+    return icon ? icon : CopyVisibleIcon(largeClass);
+}
+
+NOTIFYICONDATAW IconData(const TrayWindow& window) {
+    NOTIFYICONDATAW data{.cbSize = sizeof(data), .hWnd = g_controller, .uID = window.id};
+    if (window.iconGuid) {
+        data.uFlags = NIF_GUID;
+        data.guidItem = *window.iconGuid;
+    }
+    return data;
+}
+
+bool AddIcon(const TrayWindow& window) {
+    HICON icon = CopyAppIcon(window);
+    if (!icon && !window.browser) {
+        icon = CopyIcon(LoadIconW(nullptr, IDI_APPLICATION));
+    }
     if (!icon) {
         return false;
     }
 
-    NOTIFYICONDATAW data{.cbSize = sizeof(data), .hWnd = g_controller, .uID = id,
-                        .uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP,
-                        .uCallbackMessage = kTrayMessage, .hIcon = icon};
-    wcsncpy_s(data.szTip, title, _TRUNCATE);
+    auto data = IconData(window);
+    data.uFlags |= NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    data.uCallbackMessage = kTrayMessage;
+    data.hIcon = icon;
+    wcsncpy_s(data.szTip, window.title.c_str(), _TRUNCATE);
     bool added = Shell_NotifyIconW(NIM_ADD, &data);
     DestroyIcon(icon);
 
     if (added) {
+        data = IconData(window);
         data.uVersion = NOTIFYICON_VERSION_4;
         if (!Shell_NotifyIconW(NIM_SETVERSION, &data)) {
             Shell_NotifyIconW(NIM_DELETE, &data);
@@ -655,8 +795,29 @@ bool AddIcon(UINT id, PCWSTR title, HWND app) {
     return added;
 }
 
-void DeleteIcon(UINT id) {
-    NOTIFYICONDATAW data{.cbSize = sizeof(data), .hWnd = g_controller, .uID = id};
+void RefreshIconImage(const TrayWindow& window) {
+    if (HICON icon = CopyAppIcon(window)) {
+        auto data = IconData(window);
+        data.uFlags |= NIF_ICON;
+        data.hIcon = icon;
+        Shell_NotifyIconW(NIM_MODIFY, &data);
+        DestroyIcon(icon);
+    }
+}
+
+void ScheduleIconRefresh(TrayWindow& window) {
+    if (!g_iconRefreshPending) {
+        g_iconRefreshPending = SetTimer(g_controller, kIconRefreshTimer, 250, nullptr) != 0;
+    }
+    if (g_iconRefreshPending && !window.iconRefreshes) {
+        // A window may publish its real icon only after its first Show event.
+        window.iconRefreshAt = GetTickCount64() + 250;
+        window.iconRefreshes = window.browser && !window.iconAdded ? 10 : 2;
+    }
+}
+
+void DeleteIcon(const TrayWindow& window) {
+    auto data = IconData(window);
     Shell_NotifyIconW(NIM_DELETE, &data);
 }
 
@@ -666,9 +827,10 @@ bool SetIconVisible(TrayWindow& window, bool visible) {
     }
 
     if (window.iconAdded) {
-        NOTIFYICONDATAW data{.cbSize = sizeof(data), .hWnd = g_controller, .uID = window.id,
-                            .uFlags = NIF_STATE, .dwState = visible ? DWORD{0} : DWORD{NIS_HIDDEN},
-                            .dwStateMask = NIS_HIDDEN};
+        auto data = IconData(window);
+        data.uFlags |= NIF_STATE;
+        data.dwState = visible ? 0 : NIS_HIDDEN;
+        data.dwStateMask = NIS_HIDDEN;
         if (visible) {
             data.uFlags |= NIF_TIP | NIF_SHOWTIP;
             wcsncpy_s(data.szTip, window.title.c_str(), _TRUNCATE);
@@ -676,10 +838,13 @@ bool SetIconVisible(TrayWindow& window, bool visible) {
 
         if (Shell_NotifyIconW(NIM_MODIFY, &data)) {
             window.iconVisible = visible;
+            if (visible) {
+                ScheduleIconRefresh(window);
+            }
             return true;
         }
 
-        DeleteIcon(window.id);
+        DeleteIcon(window);
         window.iconAdded = false;
         window.iconVisible = false;
     }
@@ -688,8 +853,11 @@ bool SetIconVisible(TrayWindow& window, bool visible) {
         return true;
     }
 
-    window.iconAdded = AddIcon(window.id, window.title.c_str(), window.hwnd);
+    window.iconAdded = AddIcon(window);
     window.iconVisible = window.iconAdded;
+    if (window.iconAdded || window.browser) {
+        ScheduleIconRefresh(window);
+    }
     return window.iconAdded;
 }
 
@@ -717,10 +885,84 @@ void RefreshIconTitle(TrayWindow& window) {
 
     window.title = title;
     if (window.iconVisible) {
-        NOTIFYICONDATAW data{.cbSize = sizeof(data), .hWnd = g_controller, .uID = window.id, .uFlags = NIF_TIP | NIF_SHOWTIP};
+        auto data = IconData(window);
+        data.uFlags |= NIF_TIP | NIF_SHOWTIP;
         wcsncpy_s(data.szTip, title, _TRUNCATE);
         Shell_NotifyIconW(NIM_MODIFY, &data);
+        ScheduleIconRefresh(window);
     }
+}
+
+void RemoveStaleIcons() {
+    std::erase_if(g_windows, [](const TrayWindow& window) {
+        if (HasIconReservation(window)) {
+            return false;
+        }
+        if (window.iconAdded) {
+            DeleteIcon(window);
+        }
+        return true;
+    });
+}
+
+std::optional<GUID> AllocateIconGuid(std::wstring path) {
+    wchar_t hostPath[1024];
+    DWORD hostLength = GetModuleFileNameW(nullptr, hostPath, ARRAYSIZE(hostPath));
+    if (path.empty() || !hostLength || hostLength == ARRAYSIZE(hostPath)) {
+        return std::nullopt;
+    }
+
+    // Explorer binds a GUID to the executable that registered the icon.
+    path += L'|';
+    path.append(hostPath, hostLength);
+    int length = static_cast<int>(path.size());
+    int normalizedLength = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, path.data(), length,
+                                         nullptr, 0, nullptr, nullptr, 0);
+    if (!normalizedLength) {
+        return std::nullopt;
+    }
+
+    constexpr std::wstring_view nameSpace = L"Windhawk.RememberAppsInTray.Icon/";
+    std::wstring key(nameSpace);
+    key.resize(key.size() + normalizedLength);
+    if (!LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, path.data(), length, key.data() + nameSpace.size(),
+                       normalizedLength, nullptr, nullptr, 0)) {
+        return std::nullopt;
+    }
+
+    // Keep the first slot stable across launches, while allowing several windows of the same app.
+    key += L'|';
+    size_t prefixLength = key.size();
+    BCRYPT_ALG_HANDLE algorithm{};
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) {
+        return std::nullopt;
+    }
+
+    std::optional<GUID> result;
+    for (size_t slot = 0; slot <= g_windows.size(); ++slot) {
+        key.resize(prefixLength);
+        key += std::to_wstring(slot);
+        std::array<UCHAR, 32> hash{};
+        if (!BCRYPT_SUCCESS(BCryptHash(algorithm, nullptr, 0, reinterpret_cast<PUCHAR>(key.data()),
+                                      static_cast<ULONG>(key.size() * sizeof(wchar_t)), hash.data(),
+                                      static_cast<ULONG>(hash.size())))) {
+            break;
+        }
+
+        GUID guid;
+        std::memcpy(&guid, hash.data(), sizeof(guid));
+        guid.Data3 = (guid.Data3 & 0x0FFF) | 0x8000;
+        guid.Data4[0] = (guid.Data4[0] & 0x3F) | 0x80;
+        if (std::ranges::none_of(g_windows, [&](const TrayWindow& window) {
+                return window.iconGuid && IsEqualGUID(*window.iconGuid, guid);
+            })) {
+            result = guid;
+            break;
+        }
+    }
+
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+    return result;
 }
 
 TrayWindow* ReserveIcon(HWND hwnd) {
@@ -731,6 +973,7 @@ TrayWindow* ReserveIcon(HWND hwnd) {
         return &*window;
     }
 
+    RemoveStaleIcons();
     if (g_windows.size() >= 0xFFFF) {
         return nullptr;
     }
@@ -747,7 +990,9 @@ TrayWindow* ReserveIcon(HWND hwnd) {
         return nullptr;
     }
 
-    g_windows.push_back({hwnd, id});
+    auto path = GetWindowIdentity(hwnd).path;
+    bool browser = IsBrowser(ExecutableName(path));
+    g_windows.push_back({.hwnd = hwnd, .id = id, .iconGuid = AllocateIconGuid(std::move(path)), .browser = browser});
     RefreshIconTitle(g_windows.back());
     return &g_windows.back();
 }
@@ -768,8 +1013,15 @@ bool HideWindow(HWND hwnd) {
     }
 
     RefreshIconTitle(*window);
+    bool wasVisible = window->iconVisible;
     if (!SetIconVisible(*window, true)) {
-        return false;
+        // Keep the window accessible until there is a tray icon to bring it back.
+        window->hideWhenIconReady = window->browser && window->iconRefreshes != 0;
+        return window->hideWhenIconReady;
+    }
+    window->hideWhenIconReady = false;
+    if (wasVisible) {
+        RefreshIconImage(*window);
     }
 
     if (!SetPropW(hwnd, kHiddenProperty, reinterpret_cast<HANDLE>(1)) || !ShowWindowAsync(hwnd, SW_HIDE)) {
@@ -896,6 +1148,28 @@ bool IsOverTitleBarButton(const TITLEBARINFOEX& titlebar, size_t button, POINT p
     return !(titlebar.rgstate[button] & unavailable) && PtInRect(&titlebar.rgrect[button], point);
 }
 
+bool GetDwmCloseBounds(HWND hwnd, RECT& bounds) {
+    RECT window{};
+    RECT buttons{};
+    if (!GetWindowRect(hwnd, &window) ||
+        FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &buttons, sizeof(buttons)))) {
+        return false;
+    }
+
+    LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    int buttonCount = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) ? 3 : (exStyle & WS_EX_CONTEXTHELP) ? 2 : 1;
+    LONG closeWidth = (buttons.right - buttons.left) / buttonCount;
+    if (exStyle & WS_EX_LAYOUTRTL) {
+        buttons.right = buttons.left + closeWidth;
+    } else {
+        buttons.left = buttons.right - closeWidth;
+    }
+
+    OffsetRect(&buttons, window.left, window.top);
+    return IntersectRect(&bounds, &buttons, &window);
+}
+
 LRESULT CaptionHit(HWND hwnd, POINT point, RECT& bounds) {
     TITLEBARINFOEX titlebar{};
     if (ReadTitleBar(hwnd, titlebar)) {
@@ -922,39 +1196,7 @@ LRESULT CaptionHit(HWND hwnd, POINT point, RECT& bounds) {
         return hit;
     }
 
-    RECT window{};
-    RECT buttons{};
-    if (!GetWindowRect(hwnd, &window) ||
-        FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &buttons, sizeof(buttons)))) {
-        return HTNOWHERE;
-    }
-
-    point.x -= window.left;
-    point.y -= window.top;
-    if (!PtInRect(&buttons, point)) {
-        return HTNOWHERE;
-    }
-
-    // Stay inside the Close end of the native DWM button row when the
-    // application's UI thread cannot answer either hit-test message.
-    LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    int buttonCount = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) ? 3 : (exStyle & WS_EX_CONTEXTHELP) ? 2 : 1;
-    LONG closeWidth = (buttons.right - buttons.left) / buttonCount;
-    bool mirrored = (exStyle & WS_EX_LAYOUTRTL) != 0;
-    LONG offset = mirrored ? point.x - buttons.left : buttons.right - 1 - point.x;
-    if (offset >= closeWidth) {
-        return HTNOWHERE;
-    }
-
-    if (mirrored) {
-        buttons.right = buttons.left + closeWidth;
-    } else {
-        buttons.left = buttons.right - closeWidth;
-    }
-    OffsetRect(&buttons, window.left, window.top);
-    bounds = buttons;
-    return HTCLOSE;
+    return GetDwmCloseBounds(hwnd, bounds) && PtInRect(&bounds, point) ? HTCLOSE : HTNOWHERE;
 }
 
 LRESULT HitCaptionButton(HWND hwnd, POINT point, RECT& bounds) {
@@ -1017,6 +1259,63 @@ CaptionProbe GetCaptionProbe() {
     CaptionProbe probe = g_captionProbe;
     ReleaseSRWLockShared(&g_probeLock);
     return probe;
+}
+
+void SetForegroundCloseProbe(const ForegroundCloseProbe& probe) {
+    AcquireSRWLockExclusive(&g_foregroundCloseLock);
+    g_foregroundCloseProbe = probe;
+    ReleaseSRWLockExclusive(&g_foregroundCloseLock);
+}
+
+ForegroundCloseProbe GetForegroundCloseProbe() {
+    if (!TryAcquireSRWLockShared(&g_foregroundCloseLock)) {
+        return {};
+    }
+
+    ForegroundCloseProbe probe = g_foregroundCloseProbe;
+    ReleaseSRWLockShared(&g_foregroundCloseLock);
+    return probe;
+}
+
+void QueueForegroundCloseProbe() {
+    SetForegroundCloseProbe({});
+    if (g_closeToTray && HasRules() && !g_foregroundCloseProbePosted) {
+        g_foregroundCloseProbePosted = PostMessageW(g_controller, kForegroundCloseProbeMessage, 0, 0);
+    }
+}
+
+void UpdateForegroundCloseProbe() {
+    g_foregroundCloseProbePosted = false;
+    HWND hwnd = GetForegroundWindow();
+    if (g_stopping || !g_closeToTray || !HasRules() || !IsTopLevelApp(hwnd) || !HasNativeCaption(hwnd) || IsIconic(hwnd)) {
+        return;
+    }
+
+    Rule window = GetWindowIdentity(hwnd);
+    if (!IsRemembered(window) || (g_hasGraphicalRules && FindGraphicalRule(window))) {
+        return;
+    }
+
+    ForegroundCloseProbe probe{.hwnd = hwnd};
+    TITLEBARINFOEX titlebar{};
+    constexpr size_t closeButton = 5;
+    constexpr DWORD unavailable = STATE_SYSTEM_UNAVAILABLE | STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN;
+    if (!GetWindowRect(hwnd, &probe.windowBounds)) {
+        return;
+    }
+
+    if (ReadTitleBar(hwnd, titlebar) && !IsRectEmpty(&titlebar.rgrect[closeButton])) {
+        if (titlebar.rgstate[closeButton] & unavailable ||
+            !IntersectRect(&probe.buttonBounds, &probe.windowBounds, &titlebar.rgrect[closeButton])) {
+            return;
+        }
+    } else if (!GetDwmCloseBounds(hwnd, probe.buttonBounds)) {
+        return;
+    }
+
+    if (GetForegroundWindow() == hwnd) {
+        SetForegroundCloseProbe(probe);
+    }
 }
 
 void QueueCaptionProbe(POINT point) {
@@ -1100,13 +1399,27 @@ LRESULT CALLBACK MouseHook(int code, WPARAM message, LPARAM data) {
 
     bool right = message == WM_RBUTTONDOWN || message == WM_RBUTTONUP;
     Gesture& gesture = right ? g_rightGesture : g_leftGesture;
+    if (!right && message == WM_LBUTTONDOWN && !g_inMenu) {
+        // Native Close must still work if the button-down beats the hover probe.
+        ForegroundCloseProbe foreground = GetForegroundCloseProbe();
+        if (foreground.hwnd && PtInRect(&foreground.buttonBounds, point) && GetForegroundWindow() == foreground.hwnd) {
+            gesture = {.hwnd = foreground.hwnd, .action = Action::CloseToTray, .foregroundCloseBounds = foreground.buttonBounds};
+            return 1;
+        }
+    }
+
     CaptionProbe probe = GetCaptionProbe();
     auto action = right ? probe.right : probe.left;
     bool onButton = action && probe.thread && PtInRect(&probe.bounds, point) && !g_inMenu;
     if (message == WM_RBUTTONUP || message == WM_LBUTTONUP) {
         Gesture pressed = std::exchange(gesture, {});
         if (pressed.hwnd) {
-            if (onButton && probe.hwnd == pressed.hwnd && probe.thread == pressed.thread && action == pressed.action) {
+            if (!IsRectEmpty(&pressed.foregroundCloseBounds)) {
+                if (!g_inMenu && PtInRect(&pressed.foregroundCloseBounds, point) && GetForegroundWindow() == pressed.hwnd) {
+                    PostMessageW(g_controller, kForegroundCloseGestureMessage, reinterpret_cast<WPARAM>(pressed.hwnd),
+                                 MAKELPARAM(point.x, point.y));
+                }
+            } else if (onButton && probe.hwnd == pressed.hwnd && probe.thread == pressed.thread && action == pressed.action) {
                 PostMessageW(g_controller, kGestureMessage, static_cast<WPARAM>(pressed.action),
                              reinterpret_cast<LPARAM>(pressed.hwnd));
             }
@@ -1215,6 +1528,48 @@ void UpdateTrayWindow(TrayWindow& window) {
     }
 }
 
+void RefreshPendingIcons() {
+    ULONGLONG now = GetTickCount64();
+    bool pending = false;
+    for (auto& window : g_windows) {
+        if (!window.iconRefreshes) {
+            continue;
+        }
+        if (!HasIconReservation(window) ||
+            (!window.iconVisible && !window.keepIconVisible && !window.hideWhenIconReady && !IsTracked(window.hwnd))) {
+            window.iconRefreshes = 0;
+            window.hideWhenIconReady = false;
+            continue;
+        }
+        if (now >= window.iconRefreshAt) {
+            --window.iconRefreshes;
+            window.iconRefreshAt = now + 1000;
+            if (window.iconVisible) {
+                RefreshIconImage(window);
+            } else if (!window.iconAdded && AddIcon(window)) {
+                window.iconAdded = true;
+                window.iconVisible = true;
+                window.iconRefreshes = 0;
+                if (std::exchange(window.hideWhenIconReady, false) && IsWindowVisible(window.hwnd)) {
+                    HideWindow(window.hwnd);
+                }
+                UpdateTrayWindow(window);
+            } else if (!window.iconRefreshes) {
+                window.hideWhenIconReady = false;
+                if (IsTracked(window.hwnd)) {
+                    window.restoreRequested = RestoreWindow(window.hwnd);
+                }
+            }
+        }
+        pending |= window.iconRefreshes != 0;
+    }
+
+    if (!pending) {
+        KillTimer(g_controller, kIconRefreshTimer);
+        g_iconRefreshPending = false;
+    }
+}
+
 void UpdateMatchingWindow(HWND hwnd, bool hideOnStartup = false) {
     auto item = std::ranges::find(g_windows, hwnd, &TrayWindow::hwnd);
     TrayWindow* tray = item != g_windows.end() && HasIconReservation(*item) ? &*item : nullptr;
@@ -1244,16 +1599,9 @@ BOOL CALLBACK RefreshWindow(HWND hwnd, LPARAM hideOnStartup) {
 }
 
 void RefreshMatchingWindows(bool hideOnStartup) {
-    std::erase_if(g_windows, [](const TrayWindow& window) {
-        if (HasIconReservation(window)) {
-            return false;
-        }
-        if (window.iconAdded) {
-            DeleteIcon(window.id);
-        }
-        return true;
-    });
+    RemoveStaleIcons();
     EnumWindows(RefreshWindow, hideOnStartup);
+    QueueForegroundCloseProbe();
     InvalidateCaptionProbe();
 }
 
@@ -1268,12 +1616,15 @@ void CALLBACK OnWindowEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, 
                 return false;
             }
             if (window.iconAdded) {
-                DeleteIcon(window.id);
+                DeleteIcon(window);
             }
             return true;
         });
         if (GetCaptionProbe().hwnd == hwnd) {
             InvalidateCaptionProbe();
+        }
+        if (GetForegroundCloseProbe().hwnd == hwnd) {
+            QueueForegroundCloseProbe();
         }
         return;
     }
@@ -1281,6 +1632,13 @@ void CALLBACK OnWindowEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, 
     if (event == EVENT_OBJECT_LOCATIONCHANGE) {
         if (GetCaptionProbe().hwnd == hwnd) {
             InvalidateCaptionProbe();
+        }
+        if (g_closeToTray && HasRules() && GetForegroundWindow() == hwnd) {
+            RECT current{};
+            ForegroundCloseProbe probe = GetForegroundCloseProbe();
+            if (GetWindowRect(hwnd, &current) && !EqualRect(&current, &probe.windowBounds)) {
+                QueueForegroundCloseProbe();
+            }
         }
         return;
     }
@@ -1304,6 +1662,9 @@ void CALLBACK OnWindowEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, 
     if (event != EVENT_OBJECT_NAMECHANGE || GetCaptionProbe().hwnd == hwnd) {
         InvalidateCaptionProbe();
     }
+    if (event == EVENT_SYSTEM_FOREGROUND || GetForegroundWindow() == hwnd || GetForegroundCloseProbe().hwnd == hwnd) {
+        QueueForegroundCloseProbe();
+    }
 }
 
 UINT ShowMenu(HMENU menu, POINT point) {
@@ -1322,25 +1683,55 @@ UINT ShowMenu(HMENU menu, POINT point) {
     return g_stopping ? 0 : command;
 }
 
+bool CopyRuleToClipboard(const Rule& rule) {
+    std::wstring text = FormatSavedRule(rule);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
+    if (!memory) {
+        return false;
+    }
+
+    auto* buffer = static_cast<wchar_t*>(GlobalLock(memory));
+    if (!buffer) {
+        GlobalFree(memory);
+        return false;
+    }
+
+    std::copy_n(text.c_str(), text.size() + 1, buffer);
+    GlobalUnlock(memory);
+    bool copied = false;
+    if (OpenClipboard(g_controller)) {
+        copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory);
+        CloseClipboard();
+    }
+
+    if (!copied) {
+        GlobalFree(memory);
+    }
+    return copied;
+}
+
 void OnTrayIcon(UINT id, UINT event, POINT point) {
     bool select = event == WM_LBUTTONUP || event == NIN_KEYSELECT;
     if ((event != WM_CONTEXTMENU && !select) || g_inMenu) {
         return;
     }
 
+    auto item = std::ranges::find(g_windows, id, &TrayWindow::id);
+    if (item == g_windows.end() || !item->iconVisible || !HasIconReservation(*item)) {
+        return;
+    }
+
     if (event == WM_CONTEXTMENU) {
         NOTIFYICONIDENTIFIER icon{.cbSize = sizeof(icon), .hWnd = g_controller, .uID = id};
+        if (item->iconGuid) {
+            icon.guidItem = *item->iconGuid;
+        }
         RECT bounds{};
         if (SUCCEEDED(Shell_NotifyIconGetRect(&icon, &bounds))) {
             point = {bounds.left, bounds.top};
         } else {
             GetCursorPos(&point);
         }
-    }
-
-    auto item = std::ranges::find(g_windows, id, &TrayWindow::id);
-    if (item == g_windows.end() || !item->iconVisible || !HasIconReservation(*item)) {
-        return;
     }
 
     HWND hwnd = item->hwnd;
@@ -1362,6 +1753,7 @@ void OnTrayIcon(UINT id, UINT event, POINT point) {
         AppendMenuW(menu, MF_STRING, 2, L"Close");
         if (FindSavedRule(GetWindowIdentity(hwnd)) != g_rules.end()) {
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(menu, MF_STRING, 5, L"Copy rule");
             AppendMenuW(menu, MF_STRING, 3, L"Forget this rule");
         }
 
@@ -1388,10 +1780,15 @@ void OnTrayIcon(UINT id, UINT event, POINT point) {
                 PostMessageW(hwnd, WM_CLOSE, 0, 0);
             }
             break;
-        case 3: {
+        case 3:
+        case 5: {
             auto rule = FindSavedRule(GetWindowIdentity(hwnd));
             if (rule != g_rules.end()) {
-                ForgetRule(*rule);
+                if (command == 3) {
+                    ForgetRule(*rule);
+                } else if (!CopyRuleToClipboard(*rule)) {
+                    Wh_Log(L"Could not copy the saved rule to the clipboard");
+                }
             }
 
             break;
@@ -1440,6 +1837,18 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         case kCaptionProbeMessage:
             UpdateCaptionProbe();
             return 0;
+        case kForegroundCloseProbeMessage:
+            UpdateForegroundCloseProbe();
+            return 0;
+        case kForegroundCloseGestureMessage: {
+            HWND target = reinterpret_cast<HWND>(wParam);
+            POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            // Check for an overlapping window on the controller, off the input path.
+            if (!g_stopping && GetAncestor(WindowFromPoint(point), GA_ROOT) == target) {
+                HandleGesture(target, Action::CloseToTray);
+            }
+            return 0;
+        }
         case kAutomationMessage: {
             HWND target = reinterpret_cast<HWND>(lParam);
             if (!g_stopping) {
@@ -1489,6 +1898,8 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
                 } else if (wParam == kStartupTimer) {
                     KillTimer(hwnd, kStartupTimer);
                     RefreshMatchingWindows(true);
+                } else if (wParam == kIconRefreshTimer) {
+                    RefreshPendingIcons();
                 }
             }
             return 0;
@@ -1611,7 +2022,7 @@ DWORD WINAPI ControllerThread(void*) {
             }
 
             if (window.iconAdded) {
-                DeleteIcon(window.id);
+                DeleteIcon(window);
             }
         }
 
