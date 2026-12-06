@@ -1159,22 +1159,7 @@ inline bool HookTaskbarSymbols(void (*onTaskbarRebuilt)())
          nullptr,
          true},
     };
-    // Diagnostic: local@ mod IDs skip Windhawk's default online symbol cache.
-    // Explicitly use the public Mawaqit cache base URL. Windhawk appends the
-    // PDB-specific filename for the affected Windows 11 26H2 build.
-    // The cache is only an optimization; Windhawk still validates the requested
-    // symbols and falls back to the configured Microsoft symbol server.
-    constexpr PCWSTR kDiagnosticOnlineCacheUrl =
-        L"https://ramensoftware.github.io/windhawk-mod-symbol-cache/"
-        L"windhawk-mawaqit/";
-    WH_HOOK_SYMBOLS_OPTIONS hookOptions{};
-    hookOptions.optionsSize = sizeof(hookOptions);
-    hookOptions.symbolServer = nullptr;
-    hookOptions.noUndecoratedSymbols = FALSE;
-    hookOptions.onlineCacheUrl = kDiagnosticOnlineCacheUrl;
-
-    Wh_Log(L"[Mawaqit DIAG] taskbar.dll=%p, cache=%s", taskbar, kDiagnosticOnlineCacheUrl);
-    bool hooked = WindhawkUtils::HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &hookOptions);
+    const bool hooked = WindhawkUtils::HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
     Wh_Log(L"[Mawaqit DIAG] HookSymbols=%d; primary vftable=%p GetTaskbarHost=%p FrameHeight=%p; "
            L"Decref=%p StartTaskbar=%p; secondary vftable=%p GetTaskbarHost=%p",
            hooked ? 1 : 0, CTaskBand_ITaskListWndSite_vftable, CTaskBand_GetTaskbarHost_Original,
