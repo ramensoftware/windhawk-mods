@@ -59,7 +59,7 @@ Choose your theme, position, and display language, then **Save locally**. Local 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
 - **Internet access.** Prayer times come from Mawaqit and are cached locally. Enable **Download language packs and check for updates** to let the mod check `raw.githubusercontent.com` at startup, when Settings opens, and during refreshes, and download the packs you use or update. Leave it off to use English or local packs without these requests.
-- **Windows notifications.** Sending an alert or a test registers Mawaqit as a separate Windows sender for your account. The mod removes that registration when unloaded, or on its next start after an interrupted shutdown.
+- **Windows notifications.** Prayer alerts, language-pack notices, and test notifications register Mawaqit as a separate Windows sender. The mod removes the registration on unload. If Explorer exits first, it remains until the mod next starts, or until it’s removed manually.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
