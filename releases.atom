@@ -2,12 +2,143 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-06T14:00:32.000Z</updated>
+    <updated>2026-12-06T15:02:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
+        <updated>2026-12-06T15:02:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar icon lock</h1>
+<p>Windows 11 lets you drag taskbar icons into a new order, and it's easy to do
+by accident. This mod locks them in place.</p>
+<p>While the lock is on, dragging a taskbar icon does nothing: the icon stays
+where it is. Clicking, right-clicking, hovering for previews and dropping files
+onto icons all work as usual.</p>
+<h2>Turning the lock on and off</h2>
+<p>Right-click an empty part of the taskbar and choose <strong>Lock taskbar icons</strong>. A
+check mark shows when the lock is on. The choice is remembered across restarts.
+The lock is on when the mod is first installed.</p>
+<p>If you'd rather never see the menu item, turn off <strong>Show the menu item</strong> in the
+mod's settings: the icons then stay locked all the time.</p>
+<p>To rearrange your icons, turn the lock off, drag them where you want, and turn
+it back on.</p>
+<h2>Notes</h2>
+<ul>
+<li>Windows 11 only. Written for build 26300 (26H2).</li>
+<li>The lock is shared by every account on the PC: turning it on or off in one
+account changes it for all of them (each account picks up the change the
+next time its taskbar starts).</li>
+<li>If a future Windows update moves the taskbar's menu code, the menu item won't
+appear and the icons stay locked. To unlock them until the mod is updated,
+turn the mod off.</li>
+<li>Only reordering is locked. To also stop apps from being pinned or unpinned,
+Windows has a built-in policy: set the DWORD <code>NoPinningToTaskbar</code> to <code>1</code>
+under <code>HKCU\Software\Policies\Microsoft\Windows\Explorer</code> and sign out.</li>
+</ul>
+]]></content>
+        <author>
+            <name>doctorleonardchurch</name>
+            <uri>https://github.com/doctorleonardchurch</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[VS Code Workspace Icon 1.0.0]]></title>
+        <id>https://windhawk.net/mods/vscode-workspace-icon#9cf247fbe2e546f8c55f06b35f6933df00431f29</id>
+        <link href="https://windhawk.net/mods/vscode-workspace-icon"/>
+        <updated>2026-12-06T15:02:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>VS Code Workspace Icon</h1>
+<p>Adds an overlay icon to the taskbar button of each VS Code window, so you can
+tell windows apart by the folder or workspace they have open.</p>
+<p>If the file <code>.editoricon.ico</code> exists in the opened folder (or next to the
+opened <code>.code-workspace</code> file), it is used as the overlay icon. Otherwise a
+two-letter icon is generated from the folder name, with a color derived from
+the full path.</p>
+<p>Ported from the Visual Studio Solution Icon mod (lm-vs-solution-icon).</p>
+<p><img src="https://i.imgur.com/4emR4sn.png" alt="Example"></p>
+<h2>Required VS Code setting</h2>
+<p>VS Code doesn't tell other programs which folder a window has open. This mod
+reads it from the window title, so the title must contain the full path.
+Add this to your VS Code user <code>settings.json</code>:</p>
+<pre><code class="language-json">&quot;window.title&quot;: &quot;${dirty}${activeEditorShort}${separator}${rootPath}${separator}${appName}&quot;
+</code></pre>
+<p>Any title layout works as long as <code>${rootPath}</code> is one of the
+<code>${separator}</code>-delimited parts and no other full-path variable comes before it. If you
+changed <code>window.titleSeparator</code>, set the same separator in this mod's settings.</p>
+<p>Remote folders (WSL, SSH, containers) get a generated icon. <code>.editoricon.ico</code>
+is only looked up for local paths.</p>
+<h2>Notes</h2>
+<ul>
+<li>With combined taskbar buttons, all VS Code windows share one button. The
+button then shows the overlay of the most recently active window. Set
+&quot;Combine taskbar buttons&quot; to &quot;Never&quot; to see one icon per window.</li>
+<li>A folder path that itself contains the separator (<code>-</code>) can't be detected.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Yves Goergen</name>
+            <uri>https://github.com/ygoe</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer View Memory 0.3.0]]></title>
+        <id>https://windhawk.net/mods/explorer-view-memory#e9ac001ec59f75ba0557495884ba33671e0be3e6</id>
+        <link href="https://windhawk.net/mods/explorer-view-memory"/>
+        <updated>2026-12-06T15:02:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer View Memory</h1>
+<p>Hold <strong>Ctrl</strong> and scroll down over the File Explorer file pane to reach
+<strong>Details</strong>. Further downward scrolling keeps Details selected. Scroll up or
+use the <strong>View</strong> menu to pick another layout. Small icons, List, Tiles and
+Content go directly to Details on the next downward step.</p>
+<p><img src="https://raw.githubusercontent.com/nerdworldDE/windhawk-mods/93e1cd2025a3c05234cbdf95cb99ffaaa63e1f61/explorer-view-memory.png" alt="Large icons and Details in the same folder"></p>
+<p>The mod saves file-system folders' views and icon sizes by path, separately
+from Explorer's folder view history. Enable <strong>Use one view for all folders</strong>
+to share the last chosen
+layout across open File Explorer windows and newly opened folders. The shared
+view starts at Details and follows your subsequent changes. Turn the option
+off to return to the saved folder views. While the option is on, Explorer's
+own view-state saving is paused for those folders. Changes to other view
+preferences, such as sorting or column widths, may only last until you
+leave the folder.</p>
+<p>The mod targets 64-bit Windows 11. Start, Gallery, the desktop and file dialogs
+keep their own behavior.</p>
+<p><a href="https://windhawk.net/mods/explorer-large-icons-view">Large Icons View for File Explorer</a>
+applies a preset icon layout. Explorer View Memory follows the layout you
+choose, including Details, List and icon views.</p>
+]]></content>
+        <author>
+            <name>Nerdworld</name>
+            <uri>https://github.com/nerdworldDE</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Sound Icon Cycler 3.7]]></title>
+        <id>https://windhawk.net/mods/sound-icon-cycler#a3d43d53616fdf84e194c825e7b325aabfbe5729</id>
+        <link href="https://windhawk.net/mods/sound-icon-cycler"/>
+        <updated>2026-12-06T15:02:37.000Z</updated>
+        <content type="html"><![CDATA[<h1>Sound Icon Cycler</h1>
+<p>Fix wrong device icons in the Quick Settings sound output list (Win+Ctrl+V).</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sound-icon-cycler-assets/quick-settings.png" alt="Sound output list with changed icons"></p>
+<ul>
+<li><strong>Right-click</strong> a device (or press the Menu key on it): next icon</li>
+<li><strong>Shift + right-click</strong> (or Shift+F10): previous icon</li>
+<li><strong>Ctrl + right-click</strong>: back to the Windows icon</li>
+</ul>
+<p>Also keeps the spatial sound choice ticked after switching devices (a setting
+turns this off).</p>
+<p>Each device name keeps its own icon. Settings &gt; System &gt; Sound shows the
+closest match (speakers, headphones, headset or display) next time it opens.</p>
+<p>Needs Windows 11 24H2 or newer.</p>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skins & Tools for Power BI 1.7.1]]></title>
         <id>https://windhawk.net/mods/pbid-tweaks#fef0d9b4e4f2ac612c42cae70308b2f7f76f3a97</id>
@@ -1344,163 +1475,6 @@ keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; T
         <author>
             <name>Terru03</name>
             <uri>https://github.com/Terru03</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray icon End task 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-icon-end-task#6595ea3d632fe534e187246808809e65ae75d463</id>
-        <link href="https://windhawk.net/mods/tray-icon-end-task"/>
-        <updated>2026-12-03T15:00:51.000Z</updated>
-        <content type="html"><![CDATA[<h1>Tray icon End task</h1>
-<p>Hold <strong>Ctrl + Shift</strong> and middle click a system tray (notification area) icon to
-forcefully end the app that owns the icon. Icons in the hidden icons flyout
-work too. The keys can be changed in the mod settings.</p>
-<p>Plain middle clicks, and middle clicks with other keys, are passed to the app
-as usual.</p>
-<h2>Notes</h2>
-<ul>
-<li>The app is terminated immediately, without a chance to save its data.</li>
-<li>Apps running as administrator can't be ended, since explorer doesn't have the
-rights to do so. Critical system processes are always skipped.</li>
-<li>Only the process that owns the icon is ended. Some apps show their tray icon
-from a separate helper process, in which case the main app keeps running.</li>
-<li>The mod removes the app's tray icon just before ending it. Icons registered
-by GUID can't be removed this way. If an icon is left behind, hovering over
-it removes it.</li>
-<li>To try it safely first, turn on <strong>Test mode</strong>. In test mode nothing is ended,
-and the mod only logs which app it would have ended (enable debug logging in
-the mod's Advanced tab to see it).</li>
-</ul>
-<h2>How it works</h2>
-<p>When a tray icon is clicked, explorer forwards the mouse event to the window
-that registered the icon, using the icon's callback message. The mod watches
-for a forwarded middle click while the configured keys were held, which
-identifies the window, and from it the process, that owns the icon. No
-undocumented tray internals are used.</p>
-<p>Tested on Windows 11 24H2.</p>
-]]></content>
-        <author>
-            <name>SammySco</name>
-            <uri>https://github.com/SammySco</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar auto-hide: stay up for system panels 1.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-auto-hide-system-panels#16d83bb554f46d76c1293cfab446180a5d751839</id>
-        <link href="https://windhawk.net/mods/taskbar-auto-hide-system-panels"/>
-        <updated>2026-12-03T15:00:38.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar auto-hide: stay up for system panels</h1>
-<p><img src="https://raw.githubusercontent.com/FreedomPortal/asset-hosting/refs/heads/main/taskbar-auto-hide-system-panel.gif" alt="Demo"></p>
-<p>With Windows' <em>Automatically hide the taskbar</em> on, the taskbar slides away
-while you use the calendar, notifications, quick settings (Wi-Fi, volume,
-battery), Widgets or the language switcher, even though you opened them from
-the taskbar. This mod keeps the taskbar shown while one of those panels (or a
-popup of the taskbar itself) is in front or under the pointer, and lets it
-hide normally once the panel closes.</p>
-<p>Tested on Windows 11.</p>
-<h2>How it works</h2>
-<p>Explorer hides an auto-hidden taskbar from a timer. While the window in front
-(or under the pointer) belongs to one of the listed programs, the mod skips
-that timer, so the taskbar stays. Nothing else is changed and no symbols are
-needed.</p>
-<h2>Settings</h2>
-<p><strong>Panel programs:</strong> the programs that host Windows' panels, plus OneDrive's
-tray panel. Add any other tray app whose pop-up panel hides the taskbar (its
-other windows will keep the taskbar up too while in front). <strong>Panel window
-classes:</strong> panels that live inside Explorer and don't take focus, such as the
-keyboard input switcher. The defaults cover Windows 11; if a panel on your
-build still hides the taskbar, turn on Mod logs (Advanced tab): the &quot;Not kept&quot;
-line names the program and window class to add.</p>
-<p><strong>Tray apps with their own menus</strong> (Steam, WPS Office...): add their program
-to Panel programs (Task Manager &gt; Details shows the program name).</p>
-<h2>Known limits</h2>
-<ul>
-<li>The tooltips of the Wi-Fi, volume, battery and clock icons don't keep the
-taskbar shown (they only appear while you hover the taskbar anyway).</li>
-<li>Windows closes the tray overflow when a tray app's menu opens; the taskbar
-itself stays.</li>
-<li>A panel keeps only the taskbar of its own screen shown.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Faci Labs</name>
-            <uri>https://github.com/FreedomPortal</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Keyboard Layout Flag 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-keyboard-layout-flag#550c1e46f60191cf607a577f027cbdaf7ed3bde4</id>
-        <link href="https://windhawk.net/mods/taskbar-keyboard-layout-flag"/>
-        <updated>2026-12-03T15:00:33.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Keyboard Layout Flag</h1>
-<p>Replaces the Windows taskbar input language and keyboard layout indicator with a crisp, minimalist country flag.</p>
-<h2>Overview</h2>
-<table>
-<thead>
-<tr>
-<th style="text-align:center">Disabled</th>
-<th style="text-align:center">Enabled</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><img src="https://i.imgur.com/eS8PeBa.png" alt="Disabled"></td>
-<td style="text-align:center"><img src="https://i.imgur.com/HYsZyxR.png" alt="Enabled"></td>
-</tr>
-</tbody>
-</table>
-<p>By default, Windows displays a two-line text abbreviation in the system tray to indicate the active input language and keyboard layout. This mod replaces that text indicator with a high-resolution, properly proportioned country flag while preserving native taskbar transparency, acrylic effects, and hover/click highlights.</p>
-<h2>Supported Country Flags</h2>
-<p>Includes 24 custom-rendered flags in an authentic 3:2 aspect ratio (shown with <strong>Rounded Corners</strong> enabled), with a clean two-letter ISO fallback badge for any other locale:</p>
-<p><img src="https://i.imgur.com/ctzxW7I.png" alt="Supported Country Flags"></p>
-<p><code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>AU</code>, <code>DE</code>, <code>CH</code>, <code>AT</code>, <code>FR</code>, <code>BE</code>, <code>IT</code>, <code>ES</code>, <code>PT</code>, <code>BR</code>, <code>RU</code>, <code>UA</code>, <code>AZ</code>, <code>JP</code>, <code>KR</code>, <code>CN</code>, <code>NL</code>, <code>PL</code>, <code>SE</code>, <code>GR</code></p>
-<h2>Features</h2>
-<ul>
-<li><strong>4x Supersampled Vector Rendering</strong>: Flags are rendered at 4x resolution and downsampled with high-quality bicubic filtering for sharp edges and fine emblem details on any DPI scale.</li>
-<li><strong>Native Taskbar Visual Integration</strong>: Composites directly onto the taskbar's native buffered surface so background transparency, blur, and pointer hover/click states remain intact.</li>
-<li><strong>Accurate Layout &amp; Regional Detection</strong>: Identifies both cross-language keyboard layouts and regional language variants that share a base keyboard layout (such as <code>English (Australia)</code> for <code>AU</code> and <code>German (Austria)</code> for <code>AT</code>).</li>
-<li><strong>UK Flag Option for US Layout</strong>: Optional setting to display the United Kingdom flag whenever the English (US) keyboard layout is active.</li>
-<li><strong>3:2 Scale Presets</strong>: Five size presets (1 to 5) that scale proportionally while maintaining a strict 3:2 flag ratio.</li>
-<li><strong>Optional Dark Mode Palette</strong>: Transforms shape-distinctive flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) into a sleek deep dark grey and white monochrome palette while keeping color-dependent flags in their standard colors.</li>
-<li><strong>Dark Mode Sample</strong> (for UK Layout): <img src="https://i.imgur.com/K8tdMiB.png" alt="Dark Mode Country Flags"></li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Flag Scale (1 - 5)</strong>: Controls the size of the taskbar flag (<code>3</code> by default).</li>
-<li><strong>Rounded Corners</strong>: Applies subtle rounded corners and a hairline border to the flag (<code>true</code> by default).</li>
-<li><strong>Dark Mode</strong>: Renders supported monochrome-friendly flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) in a deep dark grey and white theme.</li>
-<li><strong>Use UK Flag for US Layout</strong>: Displays the UK flag instead of the US flag when the English (US) layout is active.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Supports <strong>Windows 10</strong> taskbar input indicators (<code>TrayInputIndicatorWClass</code>), including multi-monitor secondary taskbars and per-monitor DPI scaling.</li>
-<li>Supports <strong>Windows 11</strong> taskbar XAML input indicators (<code>SystemTray::IconView</code>) as well as Windows 10-style taskbar implementations.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akiyorm</name>
-            <uri>https://github.com/akiyorm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Keyboard Wheel 1.4.0]]></title>
-        <id>https://windhawk.net/mods/keyboard-wheel#deac6fcad438960cadf3987e7b932f508400f5ab</id>
-        <link href="https://windhawk.net/mods/keyboard-wheel"/>
-        <updated>2026-12-03T09:03:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>Keyboard Wheel</h1>
-<p>Use Alt + Arrow keys for continuous scrolling.</p>
-<ul>
-<li>Alt + Up: Scroll up.</li>
-<li>Alt + Down: Scroll down.</li>
-<li>Alt + Left: Scroll left.</li>
-<li>Alt + Right: Scroll right.</li>
-</ul>
-<p>Hold an arrow key to scroll continuously.
-Release Alt or the arrow key to start automatic deceleration.</p>
-]]></content>
-        <author>
-            <name>rockinggreninja-bot</name>
-            <uri>https://github.com/rockinggreninja-bot</uri>
         </author>
     </entry>
 </feed>

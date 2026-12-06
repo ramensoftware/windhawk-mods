@@ -45,6 +45,15 @@
       "parentId": null,
       "timestamp": 1796460568,
       "votes": 0
+    },
+    {
+      "authorName": "Aditya Pandey",
+      "content": "I take one of my cons back. It does offer compatibility with Win32 UI Modernizer. Must be some other mod that was causing issue with these 2 mods. Re-did the modding job today for both the mods, and it works like charm.",
+      "id": 202,
+      "modVersion": "1.1.1",
+      "parentId": 197,
+      "timestamp": 1796563511,
+      "votes": 0
     }
   ]
 }

@@ -428,7 +428,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796566010135,
+        "updated": 1796569619423,
         "users": 0
       },
       "metadata": {
@@ -447,8 +447,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8401",
       "source": {
-        "sha256": "bf11b0d286d3782e05151450e41cd9510fcec8ce3981dee85429cd0cc82f883a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d14af7fe7d4ecebc888459976fa34f7e8bddc659/mods/custom-border-width.wh.cpp"
+        "sha256": "2c39eb7cff70865e8f68c65999dec8071a2ddc601ea60a3c9fd39be8e5d4c733",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4bdac040536b57f9bc7fe89bdcfec574ebf2fe34/mods/custom-border-width.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -953,38 +953,6 @@
       "source": {
         "sha256": "d74c36ed835d1263befe2cf77bc9c83a7c2a787fd41b119005237bd6b1af8192",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
-      }
-    },
-    "explorer-view-memory": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796411308991,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796411308991,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Nerdworld",
-        "compilerOptions": "-ladvapi32 -lcomctl32 -lole32 -lshell32 -luuid",
-        "description": "Stops Ctrl+wheel down at Details and saves views per folder or for all folders",
-        "github": "https://github.com/nerdworldDE",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Explorer View Memory",
-        "version": "0.3.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8332",
-      "source": {
-        "sha256": "2ead69feafa447ed80ddccc248d1914c077804f68ebd184b1d1876ddf5c6a15a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7e544b5d4376e5399773ccdc117ddf7265a485fe/mods/explorer-view-memory.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
@@ -1752,38 +1720,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6bc0faf08cf0e5c59ca55cea8d84dfc267fb5a2d/mods/skyglass-live-weather.wh.cpp"
       }
     },
-    "sound-icon-cycler": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796449602806,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796449602806,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "akilluminati47",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
-        "description": "Right-click a sound output device in Quick Settings to change its icon",
-        "github": "https://github.com/akilluminati47",
-        "include": [
-          "ShellHost.exe",
-          "SystemSettings.exe"
-        ],
-        "name": "Sound Icon Cycler",
-        "version": "3.7"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8232",
-      "source": {
-        "sha256": "e10cf9841e5e37f24cb474da8d95876086dfcace4bafddc5c3c823bbd3b9e5d2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/491bd86bbdb450dfe0ee10c5ec958958a1ddc004/mods/sound-icon-cycler.wh.cpp"
-      }
-    },
     "split-layouts-radial-switcher": {
       "details": {
         "defaultSorting": 0,
@@ -2133,38 +2069,6 @@
       "source": {
         "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
-      }
-    },
-    "taskbar-icon-lock": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796424511856,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796424511856,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "doctorleonardchurch",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
-        "description": "Locks taskbar icons in place so they can't be dragged into a new order by accident; toggle the lock from the taskbar's right-click menu",
-        "github": "https://github.com/doctorleonardchurch",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0-only",
-        "name": "Taskbar icon lock",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8346",
-      "source": {
-        "sha256": "0478335f6eec9e69eb960bdbba720ad360cba8ec1e57e229eaafd10e7604e8d1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3dc5fd78edd9263c5e3cf0f66475f15143e1bd91/mods/taskbar-icon-lock.wh.cpp"
       }
     },
     "taskbar-keep-visible-on-hover": {
@@ -2649,37 +2553,6 @@
       "source": {
         "sha256": "4a8795b68b056f69b4d6782ee8b9b08278bc805d0b17c48e5180e32f227094de",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0a0e6754c09750b5b07547ee768374aed06c0a3c/mods/voicemeeter-auto-output-select.wh.cpp"
-      }
-    },
-    "vscode-workspace-icon": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796418421629,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796418421629,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Yves Goergen",
-        "compilerOptions": "-lole32 -lgdi32 -lcomctl32",
-        "description": "Adds a per-workspace overlay icon to the VS Code taskbar button",
-        "github": "https://github.com/ygoe",
-        "homepage": "https://ygoe.de/",
-        "include": [
-          "Code.exe",
-          "Code - Insiders.exe",
-          "VSCodium.exe"
-        ],
-        "name": "VS Code Workspace Icon",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8340",
-      "source": {
-        "sha256": "7a29b8a2e7508025666ee187b117cf16ec18e7910a9a514f828820c3b0ee394d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1eaa2d558ee5dfe7e118adf6525b716ee0916b0a/mods/vscode-workspace-icon.wh.cpp"
       }
     },
     "wallpaper-manager": {

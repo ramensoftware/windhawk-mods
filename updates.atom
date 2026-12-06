@@ -2,12 +2,143 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T14:00:48.000Z</updated>
+    <updated>2026-12-06T15:02:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
+        <updated>2026-12-06T15:02:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar icon lock</h1>
+<p>Windows 11 lets you drag taskbar icons into a new order, and it's easy to do
+by accident. This mod locks them in place.</p>
+<p>While the lock is on, dragging a taskbar icon does nothing: the icon stays
+where it is. Clicking, right-clicking, hovering for previews and dropping files
+onto icons all work as usual.</p>
+<h2>Turning the lock on and off</h2>
+<p>Right-click an empty part of the taskbar and choose <strong>Lock taskbar icons</strong>. A
+check mark shows when the lock is on. The choice is remembered across restarts.
+The lock is on when the mod is first installed.</p>
+<p>If you'd rather never see the menu item, turn off <strong>Show the menu item</strong> in the
+mod's settings: the icons then stay locked all the time.</p>
+<p>To rearrange your icons, turn the lock off, drag them where you want, and turn
+it back on.</p>
+<h2>Notes</h2>
+<ul>
+<li>Windows 11 only. Written for build 26300 (26H2).</li>
+<li>The lock is shared by every account on the PC: turning it on or off in one
+account changes it for all of them (each account picks up the change the
+next time its taskbar starts).</li>
+<li>If a future Windows update moves the taskbar's menu code, the menu item won't
+appear and the icons stay locked. To unlock them until the mod is updated,
+turn the mod off.</li>
+<li>Only reordering is locked. To also stop apps from being pinned or unpinned,
+Windows has a built-in policy: set the DWORD <code>NoPinningToTaskbar</code> to <code>1</code>
+under <code>HKCU\Software\Policies\Microsoft\Windows\Explorer</code> and sign out.</li>
+</ul>
+]]></content>
+        <author>
+            <name>doctorleonardchurch</name>
+            <uri>https://github.com/doctorleonardchurch</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[VS Code Workspace Icon 1.0.0]]></title>
+        <id>https://windhawk.net/mods/vscode-workspace-icon#9cf247fbe2e546f8c55f06b35f6933df00431f29</id>
+        <link href="https://windhawk.net/mods/vscode-workspace-icon"/>
+        <updated>2026-12-06T15:02:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>VS Code Workspace Icon</h1>
+<p>Adds an overlay icon to the taskbar button of each VS Code window, so you can
+tell windows apart by the folder or workspace they have open.</p>
+<p>If the file <code>.editoricon.ico</code> exists in the opened folder (or next to the
+opened <code>.code-workspace</code> file), it is used as the overlay icon. Otherwise a
+two-letter icon is generated from the folder name, with a color derived from
+the full path.</p>
+<p>Ported from the Visual Studio Solution Icon mod (lm-vs-solution-icon).</p>
+<p><img src="https://i.imgur.com/4emR4sn.png" alt="Example"></p>
+<h2>Required VS Code setting</h2>
+<p>VS Code doesn't tell other programs which folder a window has open. This mod
+reads it from the window title, so the title must contain the full path.
+Add this to your VS Code user <code>settings.json</code>:</p>
+<pre><code class="language-json">&quot;window.title&quot;: &quot;${dirty}${activeEditorShort}${separator}${rootPath}${separator}${appName}&quot;
+</code></pre>
+<p>Any title layout works as long as <code>${rootPath}</code> is one of the
+<code>${separator}</code>-delimited parts and no other full-path variable comes before it. If you
+changed <code>window.titleSeparator</code>, set the same separator in this mod's settings.</p>
+<p>Remote folders (WSL, SSH, containers) get a generated icon. <code>.editoricon.ico</code>
+is only looked up for local paths.</p>
+<h2>Notes</h2>
+<ul>
+<li>With combined taskbar buttons, all VS Code windows share one button. The
+button then shows the overlay of the most recently active window. Set
+&quot;Combine taskbar buttons&quot; to &quot;Never&quot; to see one icon per window.</li>
+<li>A folder path that itself contains the separator (<code>-</code>) can't be detected.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Yves Goergen</name>
+            <uri>https://github.com/ygoe</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer View Memory 0.3.0]]></title>
+        <id>https://windhawk.net/mods/explorer-view-memory#e9ac001ec59f75ba0557495884ba33671e0be3e6</id>
+        <link href="https://windhawk.net/mods/explorer-view-memory"/>
+        <updated>2026-12-06T15:02:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer View Memory</h1>
+<p>Hold <strong>Ctrl</strong> and scroll down over the File Explorer file pane to reach
+<strong>Details</strong>. Further downward scrolling keeps Details selected. Scroll up or
+use the <strong>View</strong> menu to pick another layout. Small icons, List, Tiles and
+Content go directly to Details on the next downward step.</p>
+<p><img src="https://raw.githubusercontent.com/nerdworldDE/windhawk-mods/93e1cd2025a3c05234cbdf95cb99ffaaa63e1f61/explorer-view-memory.png" alt="Large icons and Details in the same folder"></p>
+<p>The mod saves file-system folders' views and icon sizes by path, separately
+from Explorer's folder view history. Enable <strong>Use one view for all folders</strong>
+to share the last chosen
+layout across open File Explorer windows and newly opened folders. The shared
+view starts at Details and follows your subsequent changes. Turn the option
+off to return to the saved folder views. While the option is on, Explorer's
+own view-state saving is paused for those folders. Changes to other view
+preferences, such as sorting or column widths, may only last until you
+leave the folder.</p>
+<p>The mod targets 64-bit Windows 11. Start, Gallery, the desktop and file dialogs
+keep their own behavior.</p>
+<p><a href="https://windhawk.net/mods/explorer-large-icons-view">Large Icons View for File Explorer</a>
+applies a preset icon layout. Explorer View Memory follows the layout you
+choose, including Details, List and icon views.</p>
+]]></content>
+        <author>
+            <name>Nerdworld</name>
+            <uri>https://github.com/nerdworldDE</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Sound Icon Cycler 3.7]]></title>
+        <id>https://windhawk.net/mods/sound-icon-cycler#a3d43d53616fdf84e194c825e7b325aabfbe5729</id>
+        <link href="https://windhawk.net/mods/sound-icon-cycler"/>
+        <updated>2026-12-06T15:02:37.000Z</updated>
+        <content type="html"><![CDATA[<h1>Sound Icon Cycler</h1>
+<p>Fix wrong device icons in the Quick Settings sound output list (Win+Ctrl+V).</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sound-icon-cycler-assets/quick-settings.png" alt="Sound output list with changed icons"></p>
+<ul>
+<li><strong>Right-click</strong> a device (or press the Menu key on it): next icon</li>
+<li><strong>Shift + right-click</strong> (or Shift+F10): previous icon</li>
+<li><strong>Ctrl + right-click</strong>: back to the Windows icon</li>
+</ul>
+<p>Also keeps the spatial sound choice ticked after switching devices (a setting
+turns this off).</p>
+<p>Each device name keeps its own icon. Settings &gt; System &gt; Sound shows the
+closest match (speakers, headphones, headset or display) next time it opens.</p>
+<p>Needs Windows 11 24H2 or newer.</p>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Hide Taskbar Only on Desktop 8.5.1]]></title>
         <id>https://windhawk.net/mods/hide-taskbar-only-on-desktop#fb637d4162c38a1bbf10d30ec3341cdce736353e</id>
@@ -824,86 +955,6 @@ display.</li>
         <author>
             <name>Helgi</name>
             <uri>https://github.com/Veskomenas</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Task Manager Pause Button 1.1.2]]></title>
-        <id>https://windhawk.net/mods/task-manager-pause-button#8f32fc98d99247fb00ae1af8dd6624fcaa35410f</id>
-        <link href="https://windhawk.net/mods/task-manager-pause-button"/>
-        <updated>2026-12-05T10:02:58.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a compatibility issue where the Pause button did not appear on Windows 11 23H2 when the direct refresh symbol was unavailable.</li>
-<li>Added an automatic fallback to the Ctrl-key refresh hold used in v1.1.0 when the direct refresh hook cannot be installed. Compatible Windows builds still use direct refresh control.</li>
-<li>Added logs showing which pause method is used and documented the limitations of the fallback.</li>
-</ul>
-<p>Thanks to @VelixVowlance for reporting the issue and testing v1.1.0 on Windows 11 23H2. See <a href="https://github.com/luizbizzio/task-manager-pause-button/issues/2">issue #2</a>.</p>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.5]]></title>
-        <id>https://windhawk.net/mods/quick-settings-extra-dim#aedbec24016e3fa9461bc19edc87943cb56e0346</id>
-        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
-        <updated>2026-12-05T10:02:52.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Hover over the slider scroll up to increase dimming or down to decrease it</li>
-<li>Added option to Hover over the network icon on the primary taskbar and scroll up to increase dimming or down to decrease it</li>
-</ul>
-]]></content>
-        <author>
-            <name>DoubleCrunch</name>
-            <uri>https://github.com/Double-Crunch</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad Pro 1.3.0]]></title>
-        <id>https://windhawk.net/mods/notepad-pro#6c630e27b2d16b2c7e77e7753ecd30d129228461</id>
-        <link href="https://windhawk.net/mods/notepad-pro"/>
-        <updated>2026-12-05T09:01:09.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Moved every option from the Windhawk settings page into Notepad's window menu (right-click the title bar or Alt+Space), previous 1.2.0 values reset to defaults and need to be set again</li>
-<li>Improved the Preview context menu item, which is now dimmed for files without a supported preview</li>
-<li>Added Indent Guides, Markers and Syntax Highlighting toggles to the menu</li>
-<li>Added a Show only changed lines option to the Unsaved Changes submenu, which shows each change with three unchanged lines around it and collapses the rest into unmodified line counts</li>
-<li>Added a line-number gutter to the Unsaved Changes pane, shown when Show only changed lines is enabled and Line Numbers is on</li>
-<li>Added five optional status bar items (Find Matches, Selection, Last Action, Indent, and Language)</li>
-<li>Added a Status Bar submenu that turns every status bar item on or off individually</li>
-<li>Added a Shortcuts group to Notepad's window menu with a master toggle and editable Basic Editing, Rich Languages Editing, and Multi-cursor Editing shortcut keys (<a href="https://github.com/ramensoftware/windhawk-mods/issues/8080">#8080</a>)</li>
-<li>Added a Horizontal Scrolling toggle that enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held</li>
-<li>Added an Auto-close Pairs toggle that types the matching closing character for <code>(</code>, <code>[</code>, <code>{</code>, <code>&quot;</code>, and <code>'</code>, or surrounds selected text</li>
-<li>Added a Maximize on Open toggle to the Window settings group that maximizes the Notepad window when it is opened</li>
-</ul>
-]]></content>
-        <author>
-            <name>Armaninyow</name>
-            <uri>https://github.com/armaninyow</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Siri Plus Launchpad 2.0.0]]></title>
-        <id>https://windhawk.net/mods/siri-plus-launchpad#52318df729c9adbf98d0be23be6ba7e172d6dc1b</id>
-        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
-        <updated>2026-12-05T09:01:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Voice: the microphone in the bar, a voice shortcut (Alt+Space by default) or &quot;Hey Siri&quot; / &quot;Oi Siri&quot; (Windows' offline recognizer, off by default, with a sensitivity setting). An AI with the user's own key (Groq, Gemini, OpenAI, Mistral or another OpenAI-compatible service) or Windows voice typing writes what was said.</li>
-<li>Voice commands: open, close and switch to apps; open folders and find files; timers and reminders; media keys (pause, next, previous); shut down, restart and hibernate with 5 seconds to cancel; quick actions; the weather.</li>
-<li>Timers and reminders: kept on this PC; while a timer runs, a Windows notification counts down (or a pill in the theme's colors); when it's due, a notification stays on screen with a sound.</li>
-<li>Conversation with Siri: a card that answers with the same AI and can run what is asked; a side list of kept conversations, or an anonymous mode that keeps and sends nothing about the PC.</li>
-<li>Spoken replies (off by default): a Windows voice (offline) or a natural AI voice.</li>
-<li>Weather card with the next hours and 7 days (Open-Meteo, only when asked).</li>
-<li>Previews of pictures, videos, songs, PDFs and Office documents; the Drop shelf at the top of the screen.</li>
-<li>Smoke glass theme (replaces the Siri gradient theme; its users move to Smoke glass).</li>
-<li>Help section in the settings panel: an index, its own search, a 5-minute start, the free Groq key step by step, and a voice and microphone test. A one-time card shows what's new after installing or updating.</li>
-<li>The AI key is stored encrypted for the Windows user (DPAPI), never in Windhawk's settings, a log or a backup.</li>
-<li>Fixes: the glass no longer keeps the color of a closed window; busy AI services (503) are retried; Whisper's hallucinated &quot;Thank you.&quot; on silence is ignored.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
         </author>
     </entry>
 </feed>
