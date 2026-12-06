@@ -22,6 +22,11 @@ or 150%, and 4 px at 200%. Width 1 uses the stock border.
 ![Screenshot](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/screenshot.png)
 _Before & After_
 
+Tip: the wider border stands out most when it's colored. Turn on
+Settings > Personalization > Colors > "Show accent color on title bars and
+window borders", or use a mod that colors the border, such as
+[Windows 11 Accent Window Border](https://windhawk.net/mods/win11-accent-border).
+
 ## ⚠ Important usage note ⚠
 
 This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's
