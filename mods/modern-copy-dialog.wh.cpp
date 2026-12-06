@@ -62,7 +62,7 @@ Prismatic RGB border progress wrapping counter-clockwise from top-center with a 
 ## Key Features & Native Preservations
 - **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` cleanly so stock Windows copy dialogs never flash before the modern overlay appears.
 - **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` taskbar progress. **Cancel** opens an `"Are you sure you want to cancel?"` confirmation popup (`Ok` / `No`) and triggers a full dark blur overlay displaying `"Canceling..."` until Windows stops the operation.
-- **2-Second Completion Polish:** At `100%`, holds smoothly for 2 seconds before transitioning to `Process Complete!`, `Total : [N]`, `"You can close this dialog"`, and morphing Minimize (`-`) into Exit (`x`).
+- **Safe Completion & Auto-Close:** Waits until Windows actually finishes the transfer (`OperationStatusWindow` closes/hides), holds cleanly for 2 seconds, then transitions to `Process Complete!`, `Total : [N]`, drops `Always on Top`, and closes automatically after your configured delay (1-10s, default 2s), or stays open until clicking Exit (`x`) if **Auto-Close When Complete** is disabled.
 - **Native Pause / Resume & Preserved Explorer Preferences:** Synced with `OperationStatusWindow` via UI Automation (`IUIAutomationTogglePattern` / `IUIAutomationInvokePattern`). Virtualizes `EnthusiastMode` reads in memory so native transfer details stay accessible while MCD runs without modifying Explorer's saved registry preference.
 - **Live Conflict & Locked-File Bridge:** Intercepts simple `"Replace or skip"` and `"Try Again / Cancel"` prompts inside the modern dialog using real native button labels, and automatically reveals the native Windows dialog once for multi-item decisions, UAC elevation, or any unmapped prompt.
 - **Safe Unload & Pooling Stability:** Safely detaches pooled Explorer HWNDs across repeated transfers and restores active windows cleanly when disabling the mod.
@@ -114,7 +114,7 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
   $name: "Custom Font Family"
   $description: "Preferred installed UI font (falls back cleanly to Segoe UI Variable / Segoe UI)."
 - defaultExpanded: false
-  $name: "Expand More Details Automatically"
+  $name: 'Expand "More Details" Automatically'
   $description: "Automatically expand throughput speed history and volume details when a copy starts."
 - allowDragMove: true
   $name: "Allow Drag Move"
@@ -477,7 +477,7 @@ using PfnDwmSetWindowAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
 PfnDwmSetWindowAttribute ResolveDwmSetWindowAttribute() {
     HMODULE hDwm = GetModuleHandleW(L"dwmapi.dll");
-    if (!hDwm) hDwm = LoadLibraryW(L"dwmapi.dll");
+    if (!hDwm) hDwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hDwm) return nullptr;
     return reinterpret_cast<PfnDwmSetWindowAttribute>(
         GetProcAddress(hDwm, "DwmSetWindowAttribute"));
@@ -1361,8 +1361,8 @@ public:
             std::lock_guard<std::mutex> lk(g_sessionsMutex);
             g_activeOverlays.erase(m_hwnd);
         }
-        if (g_unloading.load()) {
-            RestoreNativeWindowState(m_rec);
+        if (g_unloading.load() || !m_nativeEnded) {
+            DetachNativeSession(m_rec);
         }
 
         if (m_hwnd && IsWindow(m_hwnd)) {
@@ -1481,8 +1481,9 @@ private:
     float m_cancelSpinnerAngle = 0.0f;
     ULONGLONG m_cancelFixedAt = 0;
 
-    // 100% -> 2s delay -> Process Complete! + smooth minimize/exit state
+    // Completion (after native dialog ends) -> 2s grace hold -> Process Complete! -> optional auto-close
     bool m_nativeEnded = false;
+    bool m_saw100 = false;
     bool m_reached100 = false;
     ULONGLONG m_reached100At = 0;
     bool m_processComplete = false;
@@ -1877,7 +1878,7 @@ private:
             m_simClock += dt * (m_processComplete ? 0.45f : 1.0f);
         }
 
-        if (m_reached100 && !m_processComplete && !m_canceling && !m_telem.isInterrupted) {
+        if (m_nativeEnded && m_reached100 && !m_processComplete && !m_canceling && !m_telem.isInterrupted) {
             if (now - m_reached100At >= 2000) {
                 m_processComplete = true;
                 m_processCompleteAt = now;
@@ -3479,9 +3480,8 @@ private:
                     std::lock_guard<std::mutex> lk(m_bridge->mu);
                     m_telem = m_bridge->snap;
                 }
-                if (m_telem.progress >= 0.999f && !m_telem.isInterrupted && !m_canceling && !m_reached100) {
-                    m_reached100 = true;
-                    m_reached100At = GetTickCount64();
+                if (m_telem.progress >= 0.999f && !m_telem.isInterrupted && !m_canceling) {
+                    m_saw100 = true;
                 }
                 bool wantReveal = m_bridge && m_bridge->revealNativeForComplexConflict.exchange(false);
                 if (wantReveal && !m_revealedNativeConflict) {
@@ -3510,15 +3510,15 @@ private:
                 if (m_revealedNativeConflict) {
                     m_revealedNativeConflict = false;
                     if (m_rec) m_rec->revealedForConflict.store(false);
-                    if (!m_canceling && (m_reached100 || m_visualProgress >= 0.95f || wParam == 1)) {
+                    if (!m_canceling && (m_saw100 || m_visualProgress >= 0.95f || wParam == 1)) {
                         ShowWindow(m_hwnd, SW_SHOW);
                     }
                 }
                 if (m_canceling) {
                     m_cancelFixed = true;
                     m_cancelFixedAt = GetTickCount64();
-                } else if (m_reached100 || m_visualProgress >= 0.95f || wParam == 1) {
-                    // Explorer pooled/hid OperationStatusWindow at 100%; lock final telemetry and run 2s grace delay
+                } else if (m_saw100 || m_visualProgress >= 0.95f || wParam == 1) {
+                    // Explorer finished and closed/pooled OperationStatusWindow; lock final telemetry and run 2s grace delay
                     m_telem.progress = 1.0f;
                     m_visualProgress = 1.0f;
                     m_telem.speedMBs = 0.0f;
@@ -3595,10 +3595,9 @@ private:
                     if (m_processComplete) {
                         m_isClosing = true;
                         m_cancelConfirmOpen = false;
-                        if (!m_nativeEnded && m_rec && IsWindow(m_rec->nativeHwnd)) {
-                            PostMessageW(m_rec->nativeHwnd, WM_CLOSE, 0, 0);
+                        if (!m_nativeEnded) {
+                            DetachNativeSession(m_rec);
                         }
-                        DetachNativeSession(m_rec);
                     } else if (!m_isMinimizing) {
                         m_isMinimizing = true;
                     }
