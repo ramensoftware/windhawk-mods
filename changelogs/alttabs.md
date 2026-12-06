@@ -1,3 +1,8 @@
+## 1.4.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/379c16e818d805b696a5af4ab69c3570ae0dd4ef/mods/alttabs.wh.cpp))
+
+* New "Font" setting to use any installed font for the list. It falls back to Segoe UI when left empty.
+* Tab titles are now regular weight by default. A new "Bold tab titles" setting brings back the semibold look.
+
 ## 1.3.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7c66b32b47ddfc425bbcdce668c3ec361e4db467/mods/alttabs.wh.cpp))
 
 * Each tab in the list shows its site's favicon next to the title.

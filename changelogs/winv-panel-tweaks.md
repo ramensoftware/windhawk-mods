@@ -1,3 +1,9 @@
+## 1.3.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b67a6d7403b58bcaadf3bd2c613ac19d08953b80/mods/winv-panel-tweaks.wh.cpp))
+
+* Added custom preview labels for pinned text items, with actions to set, edit, clear, and show the original preview while keeping the original content for paste.
+* Labels persist per history item and are cleared when the item is unpinned or deleted.
+* Kept native clipboard actions and the "..." toggle accessible alongside the new preview actions across panel widths and item sizes.
+
 ## 1.2.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f033d1434637681ca3a77fed8d9f47ce5b722ba5/mods/winv-panel-tweaks.wh.cpp))
 
 * Added configurable scaling for clipboard item text, actions, and height while keeping item width fixed.

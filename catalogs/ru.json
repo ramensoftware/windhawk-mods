@@ -774,7 +774,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796468685000,
+        "updated": 1796587419000,
         "users": 37
       },
       "metadata": {
@@ -787,7 +787,7 @@
           "windhawk.exe"
         ],
         "name": "AltTabs - Browser Tab Switcher HUD",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "always-allow-ctrl-shift-enter": {
@@ -8893,7 +8893,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796400077000,
+        "updated": 1796587414000,
         "users": 43
       },
       "metadata": {
@@ -8910,7 +8910,7 @@
         ],
         "license": "MIT",
         "name": "Перемотка видео в миниатюре Проводника",
-        "version": "0.2.8"
+        "version": "0.2.9"
       },
       "metadataEnglish": {
         "description": "Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.",
@@ -27813,13 +27813,13 @@
         "ratingUsers": 35,
         "reviews": 0,
         "trendingSorting": 1.7110050111161734,
-        "updated": 1796202205000,
+        "updated": 1796587409000,
         "users": 720
       },
       "metadata": {
         "author": "jayll1303",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32",
-        "description": "Resize the Win+V panel, scale clipboard items, show pinned items, and optionally include Chrome/Edge copies excluded from clipboard history",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32",
+        "description": "Resize the Win+V panel, scale clipboard items, label pinned previews, show pinned items, and optionally include browser copies excluded from local history",
         "github": "https://github.com/jayll1303",
         "include": [
           "TextInputHost.exe",
@@ -27829,7 +27829,7 @@
         ],
         "license": "MIT",
         "name": "Win+V Panel Tweaks",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "winver-custom-text": {

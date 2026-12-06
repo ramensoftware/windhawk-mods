@@ -2,12 +2,60 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T19:01:31.000Z</updated>
+    <updated>2026-12-06T20:03:39.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.4.0]]></title>
+        <id>https://windhawk.net/mods/alttabs#379c16e818d805b696a5af4ab69c3570ae0dd4ef</id>
+        <link href="https://windhawk.net/mods/alttabs"/>
+        <updated>2026-12-06T20:03:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New &quot;Font&quot; setting to use any installed font for the list. It falls back to Segoe UI when left empty.</li>
+<li>Tab titles are now regular weight by default. A new &quot;Bold tab titles&quot; setting brings back the semibold look.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dszae</name>
+            <uri>https://github.com/Dszae</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Video Scrubber 0.2.9]]></title>
+        <id>https://windhawk.net/mods/explorer-video-scrubber#ba4dec914d930a06ad252778f0f26297ac4b376a</id>
+        <link href="https://windhawk.net/mods/explorer-video-scrubber"/>
+        <updated>2026-12-06T20:03:34.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add scrubbing inside standard Windows Open/Save file dialogs in explicitly included 64-bit applications.</li>
+<li>Configure additional applications through Advanced → Custom process inclusion list, preserving existing entries and documenting the restart requirement.</li>
+<li>Track native Shell-view lifetime and handle DPI coordinates; fall back to MSAA when UI Automation cannot initialize.</li>
+<li>Bind dialogs through tracked native views and preserve Explorer previews when optional view-tracking setup fails.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.3.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#b67a6d7403b58bcaadf3bd2c613ac19d08953b80</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-06T20:03:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added custom preview labels for pinned text items, with actions to set, edit, clear, and show the original preview while keeping the original content for paste.</li>
+<li>Labels persist per history item and are cleared when the item is unpinned or deleted.</li>
+<li>Kept native clipboard actions and the &quot;...&quot; toggle accessible alongside the new preview actions across panel widths and item sizes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Registry Editor Modernizer 1.0]]></title>
         <id>https://windhawk.net/mods/registry-editor-modernizer#d38d8c44c4b4dfb90e18b2ae46e10cc800407081</id>
@@ -945,54 +993,6 @@ pick &quot;None&quot; to restore Power BI's own look.</p>
         <author>
             <name>HaVeN80</name>
             <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.7.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tree-nested-indent#0f0665d3de5d5f7301b571aaf1ffd785984e6681</id>
-        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
-        <updated>2026-12-06T00:03:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed vertical guide lines becoming invisible under translucent-window mods (such as <em>Windows 11 File Explorer Styler</em> with the entire-window effect) by setting the alpha channel of drawn guide line pixels to opaque.</li>
-<li>Added <strong>Custom line color</strong> (<code>customLineColor</code>) and <strong>Line color</strong> (<code>lineColor</code>) settings to allow specifying a fixed guide line color instead of auto-adapting to the theme.</li>
-<li>Updated the README settings documentation.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ivan Holik</name>
-            <uri>https://github.com/vanomuradeli</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tab Router 1.1.5]]></title>
-        <id>https://windhawk.net/mods/explorer-tab-router#3f125f6f41fa9ca6cd6d1fdd42c894c7826e6852</id>
-        <link href="https://windhawk.net/mods/explorer-tab-router"/>
-        <updated>2026-12-05T20:01:45.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix first-open focus flicker when routing Recycle Bin or an ordinary folder into an existing Explorer window.</li>
-</ul>
-]]></content>
-        <author>
-            <name>afate123</name>
-            <uri>https://github.com/afate123</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Clock to Left 2.3.20]]></title>
-        <id>https://windhawk.net/mods/taskbar-clock-to-left#e9aecef56034c5edcaea6b1307129841fc73f701</id>
-        <link href="https://windhawk.net/mods/taskbar-clock-to-left"/>
-        <updated>2026-12-05T20:01:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix clock placement on Windows 11 Insider builds that use the newer system tray layout.</li>
-<li>Improve support for formatted clock text from Taskbar Clock Customization.</li>
-<li>Resize the left clock tray when notification badges or desktop indicators change the clock button’s width.</li>
-<li>Let Windows position centered taskbar apps using the remaining native tray width. The app buttons may shift when the clock moves left.</li>
-<li>Allow the clock to move left with multiple monitors connected when the taskbar is shown only on the main display.</li>
-</ul>
-]]></content>
-        <author>
-            <name>pleromyst</name>
-            <uri>https://github.com/pleromyst</uri>
         </author>
     </entry>
 </feed>
