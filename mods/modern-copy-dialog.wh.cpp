@@ -122,6 +122,12 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
 - enableAnimations: true
   $name: "Enable 90 FPS Polish Animations"
   $description: "Smooth spring open/restore, 90 FPS progress interpolation, and particle effects."
+- autoCloseOnComplete: true
+  $name: "Auto-Close When Complete"
+  $description: "Automatically close the overlay after showing 'Process Complete!' (disable to keep it open until you click Close)."
+- autoCloseDelaySec: 2
+  $name: "Auto-Close Delay (seconds)"
+  $description: "Seconds to display 'Process Complete!' before closing automatically (1 to 10)."
 */
 // ==/WindhawkModSettings==
 
@@ -262,6 +268,8 @@ struct ModSettings {
     bool defaultExpanded = false;
     bool allowDragMove = true;
     bool enableAnimations = true;
+    bool autoCloseOnComplete = true;
+    int autoCloseDelaySec = 2;
 };
 
 enum class ConflictKind {
@@ -455,19 +463,76 @@ void LoadSettings() {
     next.defaultExpanded = Wh_GetIntSetting(L"defaultExpanded") != 0;
     next.allowDragMove = Wh_GetIntSetting(L"allowDragMove") != 0;
     next.enableAnimations = Wh_GetIntSetting(L"enableAnimations") != 0;
+    next.autoCloseOnComplete = Wh_GetIntSetting(L"autoCloseOnComplete") != 0;
+    int acDelay = Wh_GetIntSetting(L"autoCloseDelaySec");
+    if (acDelay < 1) acDelay = 1;
+    if (acDelay > 10) acDelay = 10;
+    next.autoCloseDelaySec = acDelay;
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(next);
 }
 
+using PfnDwmSetWindowAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+
+PfnDwmSetWindowAttribute ResolveDwmSetWindowAttribute() {
+    HMODULE hDwm = GetModuleHandleW(L"dwmapi.dll");
+    if (!hDwm) hDwm = LoadLibraryW(L"dwmapi.dll");
+    if (!hDwm) return nullptr;
+    return reinterpret_cast<PfnDwmSetWindowAttribute>(
+        GetProcAddress(hDwm, "DwmSetWindowAttribute"));
+}
+
+void ApplyNativeVisualSuppression(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    LONG_PTR masked = (ex & ~WS_EX_APPWINDOW) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW;
+    if (masked != ex) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, masked);
+    }
+    SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+
+    if (auto pDwmSet = ResolveDwmSetWindowAttribute()) {
+        BOOL disableTrans = TRUE;
+        pDwmSet(hwnd, 3 /* DWMWA_TRANSITIONS_FORCEDISABLED */, &disableTrans, sizeof(disableTrans));
+        BOOL cloak = TRUE;
+        pDwmSet(hwnd, 13 /* DWMWA_CLOAK */, &cloak, sizeof(cloak));
+        DWORD noBorder = 0xFFFFFFFEu; /* DWMWA_COLOR_NONE */
+        pDwmSet(hwnd, 34 /* DWMWA_BORDER_COLOR */, &noBorder, sizeof(noBorder));
+    }
+
+    HRGN emptyRgn = CreateRectRgn(0, 0, 0, 0);
+    if (emptyRgn) {
+        if (!SetWindowRgn(hwnd, emptyRgn, TRUE)) {
+            DeleteObject(emptyRgn);
+        }
+    }
+}
+
+void RemoveNativeVisualSuppression(HWND hwnd, LONG_PTR origExStyle, bool hasOrigEx) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    SetWindowRgn(hwnd, nullptr, TRUE);
+
+    if (auto pDwmSet = ResolveDwmSetWindowAttribute()) {
+        BOOL uncloak = FALSE;
+        pDwmSet(hwnd, 13 /* DWMWA_CLOAK */, &uncloak, sizeof(uncloak));
+        DWORD defBorder = 0xFFFFFFFFu; /* DWMWA_COLOR_DEFAULT */
+        pDwmSet(hwnd, 34 /* DWMWA_BORDER_COLOR */, &defBorder, sizeof(defBorder));
+        BOOL enableTrans = FALSE;
+        pDwmSet(hwnd, 3 /* DWMWA_TRANSITIONS_FORCEDISABLED */, &enableTrans, sizeof(enableTrans));
+    }
+
+    if (hasOrigEx) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, origExStyle);
+    }
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
 void RestoreNativeWindowState(const std::shared_ptr<SessionRecord>& rec) {
     if (!rec || !rec->nativeHwnd || !IsWindow(rec->nativeHwnd)) return;
-    if (rec->exStyleSaved.load()) {
-        SetWindowLongPtrW(rec->nativeHwnd, GWL_EXSTYLE, rec->origExStyle.load());
-    }
-    SetLayeredWindowAttributes(rec->nativeHwnd, 0, 255, LWA_ALPHA);
-    SetWindowPos(rec->nativeHwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    RemoveNativeVisualSuppression(rec->nativeHwnd, rec->origExStyle.load(), rec->exStyleSaved.load());
 }
 
 // Releases a finished/hidden pooled OperationStatusWindow so Explorer can reuse it cleanly.
@@ -498,12 +563,8 @@ void SuppressNativeWindowVisual(const std::shared_ptr<SessionRecord>& rec) {
         rec->exStyleSaved.store(true);
     }
     // Keep native HWND visible (`IsWindowVisible`) so Explorer DirectUI + UIA keep updating,
-    // while hiding its pixels (`LWA_ALPHA = 0`) and taskbar button (`WS_EX_TOOLWINDOW`).
-    LONG_PTR masked = (ex & ~WS_EX_APPWINDOW) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW;
-    if (masked != ex) {
-        SetWindowLongPtrW(rec->nativeHwnd, GWL_EXSTYLE, masked);
-    }
-    SetLayeredWindowAttributes(rec->nativeHwnd, 0, 0, LWA_ALPHA);
+    // while hiding its pixels, DWM border/cloak, and taskbar button cleanly across Windows 11 builds.
+    ApplyNativeVisualSuppression(rec->nativeHwnd);
 }
 
 // Fast 3-pass separable Box Blur + Smooth Glass shader (derived cleanly from MPRD / Satchel)
@@ -1238,11 +1299,16 @@ public:
             delete wctx;
         }
 
-        m_lastTickNs = GetTickCount64();
-        m_openProgress = m_settings.enableAnimations ? 0.0f : 1.0f;
+        if (auto pDwmSet = ResolveDwmSetWindowAttribute()) {
+            BOOL disableTrans = TRUE;
+            pDwmSet(m_hwnd, 3 /* DWMWA_TRANSITIONS_FORCEDISABLED */, &disableTrans, sizeof(disableTrans));
+        }
+
+        m_openProgress = m_settings.enableAnimations ? 0.01f : 1.0f;
 
         RenderAndPresent();
-        ShowWindow(m_hwnd, SW_SHOW);
+        ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
+        m_lastTickNs = GetTickCount64();
         SetForegroundWindow(m_hwnd);
 
         HANDLE hiResTimer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -1420,6 +1486,7 @@ private:
     bool m_reached100 = false;
     ULONGLONG m_reached100At = 0;
     bool m_processComplete = false;
+    ULONGLONG m_processCompleteAt = 0;
     float m_completeAnim = 0.0f;
     bool m_isMinimizing = false;
     float m_minAnim = 0.0f;
@@ -1813,7 +1880,18 @@ private:
         if (m_reached100 && !m_processComplete && !m_canceling && !m_telem.isInterrupted) {
             if (now - m_reached100At >= 2000) {
                 m_processComplete = true;
+                m_processCompleteAt = now;
+                if (m_hwnd && IsWindow(m_hwnd)) {
+                    SetWindowPos(m_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
                 SyncTaskbarProgress();
+            }
+        }
+        if (m_processComplete && !m_isClosing && m_settings.autoCloseOnComplete) {
+            ULONGLONG delayMs = static_cast<ULONGLONG>((max)(1, (min)(10, m_settings.autoCloseDelaySec))) * 1000ULL;
+            if (now - m_processCompleteAt >= delayMs) {
+                m_isClosing = true;
             }
         }
 
@@ -3738,18 +3816,13 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
             }
             if (!revealed) {
                 LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                const LONG_PTR mask = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW;
                 {
                     std::lock_guard<std::mutex> lk(g_sessionsMutex);
                     if (g_preSavedExStyles.find(hwnd) == g_preSavedExStyles.end()) {
                         g_preSavedExStyles[hwnd] = ex;
                     }
                 }
-                LONG_PTR masked = (ex & ~WS_EX_APPWINDOW) | mask;
-                if (masked != ex) {
-                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, masked);
-                }
-                SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+                ApplyNativeVisualSuppression(hwnd);
                 if (g_watcherTid != 0) {
                     PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hwnd), 0);
                 }
@@ -3887,10 +3960,7 @@ void Wh_ModUninit() {
     for (const auto& kv : leftoverPreStyles) {
         HWND hwnd = kv.first;
         if (hwnd && IsWindow(hwnd)) {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, kv.second);
-            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            RemoveNativeVisualSuppression(hwnd, kv.second, true);
         }
     }
     for (HWND ov : overlays) {
