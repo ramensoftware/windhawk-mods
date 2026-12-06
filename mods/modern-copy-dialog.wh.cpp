@@ -3502,6 +3502,9 @@ private:
             }
             case kMsgNativeDestroyed: {
                 m_nativeEnded = true;
+                m_telem.isInterrupted = false;
+                m_telem.conflictKind = ConflictKind::None;
+                m_telem.isPaused = false;
                 if (m_bridge) {
                     m_bridge->stopWorker.store(true);
                     m_bridge->SignalWake();
