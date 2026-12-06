@@ -2,10 +2,10 @@
 // @id              remove-hide-folders-button-from-save-dialog
 // @name            Remove "Hide Folders" Button from Save Dialog
 // @description     Removes the "Hide Folders" button, the most useless button in the Save dialog
-// @version         1.0-beta.3
+// @version         1.0
 // @author          Kitsune
 // @github          https://github.com/AromaKitsune
-// @include         notepad*.exe
+// @include         *
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
