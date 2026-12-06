@@ -14834,6 +14834,7 @@ static int g_miniVizUsers = 0;   // strips in the open mini player that need the
         RunFromWindowThread(h, [](void*) {
             g_miniVizUsers++;
             if (g_unloading || g_vizCurrentlyVisible || g_miniVizStartedCapture) return;
+            if (g_displayOff || g_vizPowerPaused.load()) return;   // the strips' tick starts it when that ends
             StartVizCaptureThread();
             g_miniVizStartedCapture = true;
         }, nullptr);
@@ -14869,7 +14870,15 @@ static void RunBarsWhileLoaded(Grid const& strip, std::function<void()> draw) {
     std::weak_ptr<OwnTimer> weakOwn = own;   // the timer holds its handler: no cycle
     own->timer.Tick([weak = winrt::make_weak(strip), weakOwn, draw](auto const&, auto const&) {
         if (g_unloading) { if (auto o = weakOwn.lock()) o->Stop(); return; }
-        if (g_displayOff || g_vizPowerPaused.load()) return;
+        if (g_displayOff || g_vizPowerPaused.load()) {
+            // "On battery" and the screen off stop the listening, not only the drawing;
+            // started again below once they end.
+            if (g_miniVizStartedCapture && !g_vizCurrentlyVisible) {
+                g_miniVizStartedCapture = false;
+                StopVizCaptureThreadAsync();
+            }
+            return;
+        }
         // A settings apply stops the capture under an open mini player: started
         // again here (at most every 2 s, for a PC with no audio device).
         static ULONGLONG s_lastStart = 0;
@@ -29450,15 +29459,28 @@ static wuxc::Button MakeColorButton(const std::wstring& key, const std::wstring&
 
 // State of one open color panel.
 // The picker's "Custom" preset: one color of the user's own, kept in the mod's
-// storage (not a setting). An edit made while it's the picked color becomes the
-// new Custom color; picking another preset leaves it as it was.
+// storage (not a setting). After its chip is tapped, an edit to that color
+// becomes the new Custom color; picking another preset leaves it as it was.
+// Read once and held here; written when the panel closes or the window does,
+// not on every move of a drag (portable Windhawk writes a file each time).
 static constexpr wchar_t PICKER_CUSTOM_KEY[] = L"PickerCustomColor";
 static constexpr wchar_t PICKER_CUSTOM_PRESET[] = L"custom";   // stands for it in the preset list
+[[clang::no_destroy]] static std::wstring s_customColor;
+static bool s_customColorRead = false, s_customColorDirty = false;
 static std::wstring SavedCustomColor() {
-    wchar_t buf[64] = {};
-    Wh_GetStringValue(PICKER_CUSTOM_KEY, buf, ARRAYSIZE(buf));
-    winrt::Windows::UI::Color c;
-    return *buf && TryParsePlainColor(buf, c) ? std::wstring(buf) : std::wstring(L"57 193 253");
+    if (!s_customColorRead) {
+        s_customColorRead = true;
+        wchar_t buf[64] = {};
+        Wh_GetStringValue(PICKER_CUSTOM_KEY, buf, ARRAYSIZE(buf));
+        winrt::Windows::UI::Color c;
+        s_customColor = *buf && TryParsePlainColor(buf, c) ? std::wstring(buf) : std::wstring(L"57 193 253");
+    }
+    return s_customColor;
+}
+static void FlushCustomColor() {
+    if (!s_customColorDirty) return;
+    s_customColorDirty = false;
+    Wh_SetStringValue(PICKER_CUSTOM_KEY, s_customColor.c_str());
 }
 
 struct ColorPickerState {
@@ -29493,6 +29515,7 @@ struct ColorPickerState {
     wuxc::Border shadeFill{ nullptr };
     wuxm::TranslateTransform shadeMove{ nullptr };
     double shadeHeight = 240, lastHue = 0, lastSat = 0;
+    bool customPicked = false;   // its Custom chip was tapped: edits to that color change Custom
 };
 
 static std::wstring EditedHalf(const ColorPickerState& st) {
@@ -29727,10 +29750,12 @@ static void CommitColorValue(ColorPickerState& st, const std::wstring& v) {
 // A color for the edited one: inside a gradient it replaces that color; a
 // whole gradient (a preset) replaces the half.
 [[maybe_unused]] static void CommitColorEnd(ColorPickerState& st, const std::wstring& v, bool preset = false) {
-    // Changed while Custom is the picked color: Custom changes with it.
+    // Changed after the Custom chip was tapped, while that's the color edited: Custom changes with it.
     winrt::Windows::UI::Color plain;
-    if (!preset && EditedEnd(st) == SavedCustomColor() && TryParsePlainColor(v, plain))
-        Wh_SetStringValue(PICKER_CUSTOM_KEY, v.c_str());
+    if (!preset && st.customPicked && EditedEnd(st) == SavedCustomColor() && TryParsePlainColor(v, plain)) {
+        s_customColor = v;
+        s_customColorDirty = true;
+    }
     auto parts = GradientParts(EditedHalf(st));
     std::wstring half;
     if (parts.size() > 1 && v.find(L'>') == std::wstring::npos) {
@@ -30777,6 +30802,7 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
                 chip.Children().Append(name);
                 wuxc::ToolTipService::SetToolTip(chip, winrt::box_value(hstring{ isCustom ? Loc(L"Custom color") : ColorValueName(value) }));
                 chip.Tapped([st, preset, isCustom](auto const&, auto const&) {
+                    st->customPicked = isCustom;
                     CommitColorEnd(*st, isCustom ? SavedCustomColor() : preset, /*preset*/ true);
                 });
                 st->chips.emplace_back(preset, ring);
@@ -30876,6 +30902,7 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
 
     root.Children().Append(side);
     outer.Child(root);
+    outer.Unloaded([](auto const&, auto const&) { FlushCustomColor(); });   // another page, or the window closing
     RepaintColorPicker(*st);
     return outer;
 }
@@ -33577,6 +33604,7 @@ static void BuildPage(const SettingCategory& cat, bool animate = false) {
                             AnimateTo(slide, L"Y", 0.0, 220, -8.0);
                         } else {
                             expandPanel.Visibility(wux::Visibility::Collapsed);
+                            FlushCustomColor();
                         }
                         try {
                             auto g = toggleBtn.Content().try_as<wuxc::Grid>();
@@ -34628,6 +34656,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_DESTROY:
             SaveWindowSize(h);
+            FlushCustomColor();
             try { if (s_src) s_src.Close(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
             s_src = nullptr;
             s_pagePanel = nullptr;
