@@ -16,6 +16,8 @@
 /*
 # Fix Task Manager Startup App Names
 
+![Before and After](https://i.imgur.com/ussiZw7.png)
+
 Fixes a bug in Windows 11 (e.g., 26H2) Task Manager where non-Store (Win32) apps
 on the **Startup apps** page initially show raw `.exe` filenames (such as
 `OneDrive.exe`, `msedge.exe`, `steam.exe`) and an empty **Publisher** column on
