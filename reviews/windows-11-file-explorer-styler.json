@@ -27,6 +27,15 @@
       "parentId": 22,
       "timestamp": 1790542244,
       "votes": 0
+    },
+    {
+      "authorName": "notsync",
+      "content": "A must have mod for me to remove the useless command bar in Explorer, which eats up a lot of space on my 1080p monitor.",
+      "id": 203,
+      "modVersion": "1.7.2",
+      "parentId": null,
+      "timestamp": 1796574641,
+      "votes": 0
     }
   ]
 }

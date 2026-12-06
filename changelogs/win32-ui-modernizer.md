@@ -1,3 +1,61 @@
+## 1.0.5 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/62b540a58279137870759cf2caad63fc5586a37b/mods/win32-ui-modernizer.wh.cpp))
+
+### Added
+- Date pickers and their calendar styled like WinUI's CalendarDatePicker
+- The shell's rating stars drawn like WinUI's RatingControl
+- WinUI empty state for empty folders and searches, with a progress ring while loading
+- Minimize, maximize and close button tooltips modernized; all tooltips get WinUI's padding
+- File-operation dialog: modern speed chart, band and progress track, with confirmations laid out like a ContentDialog
+- WinUI context menu icons for common shell commands in classic menus
+- Scrollbars stay expanded when "Always show scrollbars" is on
+- The file picker's view menu on the menus' acrylic, without the classic shadow
+
+### Changed
+- Renamed to Win32 Modernizer
+- Context menus follow WinUI's CommandBarFlyout: metrics, check and bullet glyphs, pressed state, submenu chevron, window menu glyphs and a fading hover
+- Menus and popups use the native flyout acrylic material
+- ComboBox dropdown items follow WinUI's ComboBoxItem (size, pressed state, DirectWrite labels), with acrylic in light mode too
+- Selected rows of compact lists and trees outside File Explorer are filled with the accent; File Explorer rows get the selection indicator and fade out on deselection
+- Hover and selection backgrounds rounded at WinUI's 4 DIP
+- The focus outline follows WinUI's focus visual: a 2 DIP outer and 1 DIP inner stroke in its colors
+- TaskDialog and MessageBox surfaces, expanders and buttons in WinUI colors
+- The Windows XP-style Open/Save dialog gets a rounded content area with its own shade, and is recognized by its comdlg32 controls
+- Fixed link blues in Windows' theme follow the accent color
+- The mod no longer writes the system color table: dark mode and the accent color are applied inside each process, so programs the mod doesn't run in keep their own colors
+- ListBox selection follows WinUI's ListBox: the accent at 60% in dark mode and 40% in light mode, with regular text color
+- Dark mode in Task Manager follows its own app theme instead of Windows' mode
+
+### Removed
+- Registry Editor modernization, now the standalone Registry Editor Modernizer mod
+
+### Fixed
+- White flashes while windows open, restore or close in dark mode, and while the classic Open/Save list loads
+- Dark-mode text unreadable on app-painted panels, GDI+ surfaces, images and gradients (installers, .NET apps)
+- Chromium page fields and buttons, WPF and Qt apps keep their own colors in dark mode
+- WinForms trees, lists, combo boxes and PropertyGrid in dark mode
+- AeroWizard pages, Previous Versions, Choose Font and Browse For Folder in dark mode
+- File Explorer, file pickers, status bars, menus and tooltips follow the window's own dark mode when custom dark mode is off
+- File pickers in dark-mode-excluded processes now fully styled, and menu text there readable
+- Black menus in programs that paint their own menus (Photoshop, recent locations)
+- Menus measured at the wrong DPI on a second monitor, and menu icon and text sizes at high DPI
+- Keyboard-focused menu items showed a gray block over their icon; they now get WinUI's focus visual
+- DirectWrite labels cut with an ellipsis or broken mid-word, including with a replaced Segoe UI
+- DirectWrite text falling back to GDI with content-animation, smooth-scroll and menu-animation mods
+- Drag label black with icon shadows off, and desktop labels losing DirectWrite after nested paints
+- Mica surfaces and GDI text vanishing on HDR or auto color managed displays
+- Black scrollbar backgrounds in File Explorer without Mica
+- Generic folder icons in the navigation pane without glyph icons, and a jagged pin in unmanifested programs' pickers
+- Explorer item check boxes not animating for some users
+- Office dialogs wiping neighboring controls when repainting
+- ComboBox interiors and stale fills in owner-drawn combos (VMware, the classic Open dialog)
+- IrfanView CPU loop, desktop selection rectangle trails and tab labels cut off
+- About dialog ghost OK button in solid mode
+- Unloading hanging on programs with idle hidden windows (Apple Music)
+- Unloading leaving the Fluent pin image list on file picker trees, and window markers behind
+
+### Performance
+- File pickers open faster: cached window lookups, Direct2D warmed up off the UI thread, shell icons rasterized on WARP
+
 ## 1.0.4 ([Oct 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d7ef637639feef3112cf86684415661d4c1d58b6/mods/win32-ui-modernizer.wh.cpp))
 
 ### Added

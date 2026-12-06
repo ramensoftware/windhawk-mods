@@ -12904,7 +12904,7 @@
         "rating": 9,
         "ratingBreakdown": [4, 1, 2, 4, 42],
         "ratingUsers": 53,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 4.099202017417317,
         "updated": 1794960085000,
         "users": 1118
@@ -16597,6 +16597,31 @@
         "version": "1.0.0"
       }
     },
+    "registry-editor-modernizer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796583691000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796583691000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "crazyboyybs",
+        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
+        "description": "Gives Registry Editor modern controls, Mica, and Fluent icons",
+        "github": "https://github.com/crazyboyybs",
+        "include": [
+          "regedit.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Registry Editor Modernizer",
+        "version": "1.0"
+      }
+    },
     "remap-copilot-key": {
       "details": {
         "defaultSorting": 1818,
@@ -19088,6 +19113,31 @@
         ],
         "name": "Ookla Speed Test for Network Menu",
         "version": "1.1"
+      }
+    },
+    "task-manager-modernizer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796583686000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796583686000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "crazyboyybs",
+        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
+        "description": "Gives Task Manager WinUI rows, chevrons, focus, charts and lists",
+        "github": "https://github.com/crazyboyybs",
+        "include": [
+          "Taskmgr.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Task Manager Modernizer",
+        "version": "1.0"
       }
     },
     "task-manager-pause-button": {
@@ -25309,23 +25359,30 @@
         "ratingUsers": 220,
         "reviews": 4,
         "trendingSorting": 0.7551686589300983,
-        "updated": 1792148509000,
+        "updated": 1796583681000,
         "users": 4143
       },
       "metadata": {
+        "architecture": [
+          "x86",
+          "amd64"
+        ],
         "author": "crazyboyybs",
         "compilerOptions": "-ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus",
-        "description": "Modernizes legacy Win32 UI elements",
+        "description": "Modernizes Win32 apps to look like WinUI 3, including dark mode and animations",
         "exclude": [
-          "dwm.exe"
+          "dwm.exe",
+          "windhawk.exe",
+          "windhawk-ui.exe",
+          "*\\UI\\VSCodium.exe"
         ],
         "github": "https://github.com/crazyboyybs",
         "include": [
           "*"
         ],
         "license": "GPL-3.0",
-        "name": "Win32 UI Modernizer",
-        "version": "1.0.4"
+        "name": "Win32 Modernizer",
+        "version": "1.0.5"
       }
     },
     "win7-action-center-recreation": {
@@ -26979,7 +27036,7 @@
         "rating": 9,
         "ratingBreakdown": [220, 156, 184, 383, 3274],
         "ratingUsers": 4217,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 1.4849574324165369,
         "updated": 1792952240000,
         "users": 387119

@@ -1292,7 +1292,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796424511856,
+        "updated": 1796583955080,
         "users": 3
       },
       "metadata": {
@@ -1312,8 +1312,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8336",
       "source": {
-        "sha256": "43c158f313cd636cfaba1fe1ac2ca3097f260eb7ddba8b05b5073dd45cedb774",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/598262493da3b8315cdcd2ae2e986584c76cbd59/mods/modern-copy-dialog.wh.cpp"
+        "sha256": "d75acefd26b6b56a86746453a8916fcf067a037ec0025270bdc23e1354ec33a5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d125efa8e183328a7a5e23e2f3f961f693469906/mods/modern-copy-dialog.wh.cpp"
       }
     },
     "modern-pill-run-dialog": {
@@ -1493,35 +1493,6 @@
       "source": {
         "sha256": "88a71c1764b956719ccbc4c463fffacd66df91e4803ef1c1eeaa84e9766e3c62",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
-      }
-    },
-    "registry-editor-modernizer": {
-      "details": {
-        "defaultSorting": 36,
-        "published": 1796411308991,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796411308991,
-        "users": 4
-      },
-      "metadata": {
-        "author": "crazyboyybs",
-        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
-        "description": "Gives Registry Editor modern controls, Mica, and Fluent icons",
-        "github": "https://github.com/crazyboyybs",
-        "include": [
-          "regedit.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Registry Editor Modernizer",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8276",
-      "source": {
-        "sha256": "ee13f3a1e99f8b931a6a44651e097e3a7ebe2a66976b025d4061e2dffe36067f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f06605205d09b313097afb2b0d48935ed77c29c5/mods/registry-editor-modernizer.wh.cpp"
       }
     },
     "ryjs-launchpad": {
@@ -1785,35 +1756,6 @@
       "source": {
         "sha256": "8757fe0e49fe3981354dc5b2b123718214f1db228dd2c4cbef1221d13f2fbd9a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/66c59a7938481ba84c007c598409461218b0c6c2/mods/sysbar-taskbar-monitor.wh.cpp"
-      }
-    },
-    "task-manager-modernizer": {
-      "details": {
-        "defaultSorting": 63,
-        "published": 1796411308991,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796411308991,
-        "users": 7
-      },
-      "metadata": {
-        "author": "crazyboyybs",
-        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
-        "description": "Gives Task Manager WinUI rows, chevrons, focus, charts and lists",
-        "github": "https://github.com/crazyboyybs",
-        "include": [
-          "Taskmgr.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Task Manager Modernizer",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8275",
-      "source": {
-        "sha256": "b0c6d6a99e62982f7dbd84a3f1a081e910a177bad0702846948a781d35089bcd",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10225ccace020bf70d8452d68feebf06fac1aa6b/mods/task-manager-modernizer.wh.cpp"
       }
     },
     "taskbar-app-volume-mixer": {

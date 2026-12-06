@@ -2,12 +2,186 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T16:05:19.000Z</updated>
+    <updated>2026-12-06T19:01:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Registry Editor Modernizer 1.0]]></title>
+        <id>https://windhawk.net/mods/registry-editor-modernizer#d38d8c44c4b4dfb90e18b2ae46e10cc800407081</id>
+        <link href="https://windhawk.net/mods/registry-editor-modernizer"/>
+        <updated>2026-12-06T19:01:31.000Z</updated>
+        <content type="html"><![CDATA[<h1>Registry Editor Modernizer</h1>
+<p>Modernizes the main Registry Editor window in the style of WinUI 3: the key
+tree, values, scrollbars, address bar and menu bar. It follows Windows' light
+or dark mode and can use Mica and Fluent icons.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Escuro.png" alt="Registry Editor with Mica, dark mode"></th>
+<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Claro.png" alt="Registry Editor with Mica, light mode"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">Mica, dark mode</td>
+<td style="text-align:center">Mica, light mode</td>
+</tr>
+</tbody>
+</table>
+<p>It does not require Win32 Modernizer. When both are installed, Win32 Modernizer
+1.0.5 or newer leaves the main window to this mod and keeps styling the dialogs
+Registry Editor opens (Find, Export, the About dialog and the Open/Save
+dialogs). Older Win32 UI Modernizer versions have their own Registry Editor
+section, so update it before using both.</p>
+<p>Mica requires Windows 11 22H2 or newer. Reopen Registry Editor after changing
+the icon option to refresh icons it already loaded.</p>
+<h3>Recommended mods</h3>
+<p>For a complete modern, WinUI-style experience these mods are recommended,
+though none of them is required:</p>
+<ul>
+<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/task-manager-modernizer">Task Manager Modernizer</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Task Manager Modernizer 1.0]]></title>
+        <id>https://windhawk.net/mods/task-manager-modernizer#3718b21d107d59545b99f82f8bb741fef13cae07</id>
+        <link href="https://windhawk.net/mods/task-manager-modernizer"/>
+        <updated>2026-12-06T19:01:26.000Z</updated>
+        <content type="html"><![CDATA[<h1>Task Manager Modernizer</h1>
+<p>Modernizes Task Manager's own surfaces in the style of WinUI 3:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Escuro.png" alt="Processes page, dark mode"></th>
+<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Escuro.png" alt="Performance page, dark mode"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Claro.png" alt="Processes page, light mode"></td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Claro.png" alt="Performance page, light mode"></td>
+</tr>
+<tr>
+<td style="text-align:center">Processes</td>
+<td style="text-align:center">Performance</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The sidebar and process rows: WinUI backplates and the selection indicator.</li>
+<li>Animated expand chevrons and rounded focus outlines.</li>
+<li>Rounded performance charts and memory bar.</li>
+<li>The Details and Services lists: WinUI rows, the accent selection pill and
+more compact metrics.</li>
+<li>Their scroll bars, in WinUI's thin style.</li>
+<li>Optionally, DirectWrite text with tabular figures.</li>
+</ul>
+<p>It follows Task Manager's own app theme, set in its settings, which can
+differ from Windows' mode. It does not require Win32 Modernizer; when both
+are installed, Win32 Modernizer 1.0.5 or newer leaves these surfaces to this
+mod and keeps styling the dialogs Task Manager opens (Run new task,
+Properties, Open/Save). Older Win32 UI Modernizer versions paint Task Manager
+themselves, so update it before using both.</p>
+<p>The focus outline of keyboard navigation between rows and columns needs
+Task Manager's symbols and is x64 only; elsewhere it stays native.</p>
+<h3>Recommended mods</h3>
+<p>For a complete modern, WinUI-style experience these mods are recommended,
+though none of them is required:</p>
+<ul>
+<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/registry-editor-modernizer">Registry Editor Modernizer</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
+<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win32 Modernizer 1.0.5]]></title>
+        <id>https://windhawk.net/mods/win32-ui-modernizer#62b540a58279137870759cf2caad63fc5586a37b</id>
+        <link href="https://windhawk.net/mods/win32-ui-modernizer"/>
+        <updated>2026-12-06T19:01:21.000Z</updated>
+        <content type="html"><![CDATA[<h3>Added</h3>
+<ul>
+<li>Date pickers and their calendar styled like WinUI's CalendarDatePicker</li>
+<li>The shell's rating stars drawn like WinUI's RatingControl</li>
+<li>WinUI empty state for empty folders and searches, with a progress ring while loading</li>
+<li>Minimize, maximize and close button tooltips modernized; all tooltips get WinUI's padding</li>
+<li>File-operation dialog: modern speed chart, band and progress track, with confirmations laid out like a ContentDialog</li>
+<li>WinUI context menu icons for common shell commands in classic menus</li>
+<li>Scrollbars stay expanded when &quot;Always show scrollbars&quot; is on</li>
+<li>The file picker's view menu on the menus' acrylic, without the classic shadow</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Renamed to Win32 Modernizer</li>
+<li>Context menus follow WinUI's CommandBarFlyout: metrics, check and bullet glyphs, pressed state, submenu chevron, window menu glyphs and a fading hover</li>
+<li>Menus and popups use the native flyout acrylic material</li>
+<li>ComboBox dropdown items follow WinUI's ComboBoxItem (size, pressed state, DirectWrite labels), with acrylic in light mode too</li>
+<li>Selected rows of compact lists and trees outside File Explorer are filled with the accent; File Explorer rows get the selection indicator and fade out on deselection</li>
+<li>Hover and selection backgrounds rounded at WinUI's 4 DIP</li>
+<li>The focus outline follows WinUI's focus visual: a 2 DIP outer and 1 DIP inner stroke in its colors</li>
+<li>TaskDialog and MessageBox surfaces, expanders and buttons in WinUI colors</li>
+<li>The Windows XP-style Open/Save dialog gets a rounded content area with its own shade, and is recognized by its comdlg32 controls</li>
+<li>Fixed link blues in Windows' theme follow the accent color</li>
+<li>The mod no longer writes the system color table: dark mode and the accent color are applied inside each process, so programs the mod doesn't run in keep their own colors</li>
+<li>ListBox selection follows WinUI's ListBox: the accent at 60% in dark mode and 40% in light mode, with regular text color</li>
+<li>Dark mode in Task Manager follows its own app theme instead of Windows' mode</li>
+</ul>
+<h3>Removed</h3>
+<ul>
+<li>Registry Editor modernization, now the standalone Registry Editor Modernizer mod</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>White flashes while windows open, restore or close in dark mode, and while the classic Open/Save list loads</li>
+<li>Dark-mode text unreadable on app-painted panels, GDI+ surfaces, images and gradients (installers, .NET apps)</li>
+<li>Chromium page fields and buttons, WPF and Qt apps keep their own colors in dark mode</li>
+<li>WinForms trees, lists, combo boxes and PropertyGrid in dark mode</li>
+<li>AeroWizard pages, Previous Versions, Choose Font and Browse For Folder in dark mode</li>
+<li>File Explorer, file pickers, status bars, menus and tooltips follow the window's own dark mode when custom dark mode is off</li>
+<li>File pickers in dark-mode-excluded processes now fully styled, and menu text there readable</li>
+<li>Black menus in programs that paint their own menus (Photoshop, recent locations)</li>
+<li>Menus measured at the wrong DPI on a second monitor, and menu icon and text sizes at high DPI</li>
+<li>Keyboard-focused menu items showed a gray block over their icon; they now get WinUI's focus visual</li>
+<li>DirectWrite labels cut with an ellipsis or broken mid-word, including with a replaced Segoe UI</li>
+<li>DirectWrite text falling back to GDI with content-animation, smooth-scroll and menu-animation mods</li>
+<li>Drag label black with icon shadows off, and desktop labels losing DirectWrite after nested paints</li>
+<li>Mica surfaces and GDI text vanishing on HDR or auto color managed displays</li>
+<li>Black scrollbar backgrounds in File Explorer without Mica</li>
+<li>Generic folder icons in the navigation pane without glyph icons, and a jagged pin in unmanifested programs' pickers</li>
+<li>Explorer item check boxes not animating for some users</li>
+<li>Office dialogs wiping neighboring controls when repainting</li>
+<li>ComboBox interiors and stale fills in owner-drawn combos (VMware, the classic Open dialog)</li>
+<li>IrfanView CPU loop, desktop selection rectangle trails and tab labels cut off</li>
+<li>About dialog ghost OK button in solid mode</li>
+<li>Unloading hanging on programs with idle hidden windows (Apple Music)</li>
+<li>Unloading leaving the Fluent pin image list on file picker trees, and window markers behind</li>
+</ul>
+<h3>Performance</h3>
+<ul>
+<li>File pickers open faster: cached window lookups, Direct2D warmed up off the UI thread, shell icons rasterized on WARP</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Quick Accent 1.2]]></title>
         <id>https://windhawk.net/mods/quick-accent#57b7e8a5b993950e444f3761cff8adb43cdc08fe</id>
@@ -819,154 +993,6 @@ pick &quot;None&quot; to restore Power BI's own look.</p>
         <author>
             <name>pleromyst</name>
             <uri>https://github.com/pleromyst</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MacOS Style Dock 1.2.7]]></title>
-        <id>https://windhawk.net/mods/macos-style-dock#61a6431a95229c312602fff9ad75eb7f1a2b8ceb</id>
-        <link href="https://windhawk.net/mods/macos-style-dock"/>
-        <updated>2026-12-05T16:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Dock shrinks to fit:</strong> with more apps open than fit, the icons get smaller instead of the dock running into the tray or going off-center. They grow back as apps close. With the tray hidden for good, the dock also gets the room Windows was keeping for it.</li>
-<li><strong>Sliding icons:</strong> icons, dividers, the Recycle Bin and the dock's ends now ease into their new places as apps open, close or are dragged, instead of jumping. This follows Animation Speed (0 turns it off).</li>
-<li><strong>macOS-style launch bounce</strong> (new &quot;MacOS Style Bounce&quot; setting, on by default): clicking an app that isn't open bounces its icon until its window appears, up to five bounces.</li>
-<li><strong>Icons darken while pressed</strong> (new &quot;Shade Icons When Clicked&quot; setting, on by default), including the Recycle Bin.</li>
-<li>New &quot;Bounce Recycle Bin Icon&quot; and &quot;Bounce File Explorer Icon&quot; settings, both off by default. When &quot;Keep File Explorer First&quot; keeps File Explorer on the far left, it no longer bounces or squishes, like Finder.</li>
-<li><strong>Custom icons for any app:</strong> a new &quot;App Icons&quot; list under Custom Icons. Each entry matches an app by its ID, name or .exe.</li>
-<li><strong>Ctrl+I info card:</strong> hover over a dock icon and press Ctrl+I to see the app's name, ID and .exe. The ID is copied; press Ctrl+I again to copy the .exe. This uses a low-level keyboard hook in Explorer that only acts on Ctrl+I and Esc while the pointer is on a dock icon.</li>
-<li><strong>New &quot;Squircle Icons&quot; section:</strong> light, dark and custom tile colors, vibrance, a sheen, a glow or shadow on each side, and drop shadow spread, distance, opacity and direction. Corners can be squircle or rounded, with a radius setting. By default, tiles now get a highlight along the top and left and shading along the bottom and right.</li>
-<li>Custom File Explorer, Start and app icons now go in squircle tiles too, each with an &quot;Ignores Squircle&quot; option. With Squircle Icons on, Start shows a blue tile modeled on Windows' logo.</li>
-<li><strong>New &quot;Tooltips&quot; section:</strong> color (blank now matches the dock), font (an installed font or a font file), font size, corner radius, the tail, and a glow or shadow on each side.</li>
-<li><strong>Mac border:</strong> each side has its own glow or shadow color, opacity and size, following the corners round, on both the dock and the tray.</li>
-<li><strong>Start and the tray's menus:</strong>
-<ul>
-<li>Start opens centered on the screen, fading in as it grows. Search typed into Start opens in its place.</li>
-<li>Quick Settings and the Notification Center open at the right edge just above the dock and slide in from the right. Sliding in from the right needs Windows 11 26H2 for Quick Settings.</li>
-<li>Their drop shadows are removed.</li>
-<li>A new &quot;Start and Tray Menus&quot; section turns either part off.</li>
-<li>To do this, the mod now also loads into StartMenuExperienceHost.exe, SearchHost.exe, ShellHost.exe and ShellExperienceHost.exe. It stays out of them when the matching setting is off.</li>
-</ul>
-</li>
-<li>Quick Settings and the clock now open from a click anywhere on them, including the gaps between their icons.</li>
-<li>With &quot;Use High Resolution Icons&quot; on, apps that only give Windows a small icon now get Start's icon or an enlarged one, instead of a tiny one.</li>
-<li>A newly opened app's icon now appears once its tile is ready, instead of showing Windows' icon first.</li>
-<li><strong>Liquid Glass:</strong> now works on HDR screens, matched to their SDR content brightness. The Lens style also stretches what's just inside the fold, as on macOS.</li>
-<li><strong>Liquid Glass fixes:</strong>
-<ul>
-<li>The mouse pointer no longer shows in the glass.</li>
-<li>If capturing or drawing fails on one screen, only that screen falls back to frosted glass, and it tries again later.</li>
-<li>Capture now works on PCs that only allow the newer screen-capture API.</li>
-</ul>
-</li>
-<li>Fixed squircle tiles flickering as an app's windows open and close.</li>
-<li>Fixed tiles showing the wrong app's icon when the taskbar reuses a button for another app.</li>
-<li>Fixed a thin light line along the bottom of some tiles.</li>
-<li>Tooltips and tiles are now drawn with Direct2D and DirectWrite instead of GDI+.</li>
-<li><strong>Settings changes for existing users:</strong>
-<ul>
-<li>&quot;Keep Icons Still&quot; is replaced by &quot;Windows Bounce and Squish&quot;, which is off by default. Windows' own icon bounce is now off unless you turn it on.</li>
-<li>&quot;Squircle Icons&quot; and &quot;Squircle Color&quot; moved to the new Squircle Icons section.</li>
-<li>&quot;Additional Settings&quot; (the glow and tooltip color) was removed.</li>
-<li>The moved and removed values aren't carried over, so set them again if you had changed them.</li>
-</ul>
-</li>
-</ul>
-]]></content>
-        <author>
-            <name>Zach Vaughn</name>
-            <uri>https://github.com/zachvdev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Set Default App Volume 1.0]]></title>
-        <id>https://windhawk.net/mods/set-default-app-volume#8d41833d25980540e5a1021949e3537636d18957</id>
-        <link href="https://windhawk.net/mods/set-default-app-volume"/>
-        <updated>2026-12-05T12:01:01.000Z</updated>
-        <content type="html"><![CDATA[<h1>Default App Volume</h1>
-<p>Windows starts every program at 100% volume in the volume mixer until you turn
-it down by hand. This mod sets a default volume for programs when they start
-playing audio, so a newly installed game or app doesn't blast at full volume.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Default volume</strong>: the volume (0-100) given to a program.</li>
-<li><strong>Respect volumes you already changed</strong>: skip a program that Windows already
-starts below 100%, which is the case once you have turned it down in the
-Windows volume mixer.</li>
-<li><strong>Apply to</strong>: when the default volume is applied.
-<ul>
-<li><em>Programs the first time they are seen</em>: each program gets the default
-volume once, the first time the mod notices it playing audio. After that
-the mod leaves it alone, so later changes you make in the volume mixer
-stick. Programs in the program list are never changed. &quot;Seen&quot; only counts
-from when the mod is installed: the mod can't know which programs you used
-before. A program that is already playing audio when the mod starts counts
-as seen, and so does a listed program. Windows keeps program volumes per
-output device, so a program is seen separately on each output device. The
-list of seen programs is kept by Windhawk and is cleared when the mod is
-removed.</li>
-<li><em>Every time, for every program except those listed</em>: the default volume
-is applied every time a program starts playing audio, except for the
-listed programs.</li>
-<li><em>Every time, for only the programs listed</em>: the default volume is applied
-every time one of the listed programs starts playing audio.</li>
-</ul>
-</li>
-<li><strong>Program list</strong>: executable file names, such as <code>spotify.exe</code>. Wildcards
-(<code>*</code> and <code>?</code>) are allowed, and an entry with a backslash is matched against
-the full path. Matching ignores case. List entries are read until the first
-empty one.</li>
-<li><strong>Output devices</strong>: apply to the Windows default output device (the one
-currently in use), to all output devices, or only to the selected devices.
-Pick the devices in the list below this setting. On Windhawk versions that
-can't show the device dropdown, type a part of the device name as it appears
-in the Windows sound settings instead.</li>
-</ul>
-<h2>Limitations</h2>
-<ul>
-<li><strong>A program can be briefly loud at the very start.</strong> Windows tells the mod
-about a new audio session only after the program has created it, so the
-volume is lowered a very short moment after the program starts. A program
-that plays loud sound right away (a game's startup sound, an autoplaying
-video) can be briefly audible at its old volume, which is 100% for a program
-you never turned down. This can't be avoided from outside the program. If it
-matters for a program, turn it down once in the Windows volume mixer: Windows
-remembers that volume, and with <em>Respect volumes you already changed</em> turned
-on the mod then leaves the program alone.</li>
-<li><strong>Windows may remember the volume the mod sets</strong>, in the same way it
-remembers volumes you set in the volume mixer. Disabling the mod doesn't undo
-that. Change the program's volume in the mixer to undo it.</li>
-<li>Programs already playing audio when the mod starts, or when you change the
-settings, are not touched.</li>
-<li>A program you used before installing the mod looks new to it, so it gets the
-default volume once, unless it is already playing when the mod starts or it
-is in the program list. A program that you control with its own volume
-slider and leave at 100% in Windows, such as a music player, is best put in
-the program list.</li>
-<li>The System sounds entry is never changed.</li>
-<li>Programs that Windows doesn't allow the mod to identify, such as some
-protected or higher-privileged ones, are skipped.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chokky</name>
-            <uri>https://github.com/chokkyAU</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.3.0]]></title>
-        <id>https://windhawk.net/mods/alttabs#7c66b32b47ddfc425bbcdce668c3ec361e4db467</id>
-        <link href="https://windhawk.net/mods/alttabs"/>
-        <updated>2026-12-05T11:04:45.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Each tab in the list shows its site's favicon next to the title.</li>
-<li>On a dark tab strip, the icon is drawn without the tab's background color. On a light one, it keeps the background so dark icons stay visible.</li>
-<li>Tabs scrolled out of the tab strip, tabs of a minimized window, and a narrow current tab (which shows its close button instead) are listed without an icon.</li>
-<li>When the browser adds a tab's memory use to its name (e.g. &quot;Facebook - Memory usage - 496 MB&quot;), it's removed from the title and site label.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dszae</name>
-            <uri>https://github.com/Dszae</uri>
         </author>
     </entry>
 </feed>
