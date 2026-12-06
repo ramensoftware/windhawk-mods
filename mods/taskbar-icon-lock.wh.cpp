@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              taskbar-icon-lock
-// @name            Taskbar icon lock
+// @name            Taskbar Icon Lock
 // @description     Locks taskbar icons in place so they can't be dragged into a new order by accident; toggle the lock from the taskbar's right-click menu
 // @version         1.0.1
 // @author          doctorleonardchurch
@@ -21,7 +21,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Taskbar icon lock
+# Taskbar Icon Lock
 
 Windows 11 lets you drag taskbar icons into a new order, and it's easy to do
 by accident. This mod locks them in place.
