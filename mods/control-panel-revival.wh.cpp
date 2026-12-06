@@ -2,10 +2,11 @@
 // @id              control-panel-revival
 // @name            Control Panel Revival
 // @description     Stops Windows 11 from redirecting Control Panel pages (System, Troubleshooting, Fonts, ...) to the Settings app
-// @version         4.3.0
+// @version         5.0.0
 // @author          AdmXP8
 // @github          https://github.com/AdmXP8
 // @include         explorer.exe
+// @include         control.exe
 // @architecture    x86-64
 // @compilerOptions -lshlwapi -lntdll -ladvapi32
 // ==/WindhawkMod==
@@ -23,17 +24,11 @@ This mod lets the classic pages open again.
 * Troubleshooting, Installed Updates, Default Programs, Fonts, Devices and Printers
 * Network and Sharing Center > advanced sharing settings
 * Control Panel task links that lead to those pages
+* Commands run through `control.exe`, such as `control /name Microsoft.System`
+  or `control fonts`
 * Any other classic applet that is installed again (for example Display,
   brought back with a Control Panel pack) but that Windows still sends to
   Settings
-
-## Settings
-
-* **Restore: ...** - one switch per built-in page, plus one for the advanced
-  sharing link in Network and Sharing Center. Turn one off to let it open in
-  Settings again.
-* **Custom applets** - extra applets to restore, as canonical names
-  (`Microsoft.Display`) or GUIDs.
 
 ## What it does not do
 
@@ -42,7 +37,7 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
 
 ### Tested on:
 
-* Windows 11 25h2 , 24h2 ,23h2
+* Windows 11 25h2 , 24h2
 * Windows 10 1709
 
 */
@@ -51,25 +46,25 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
 // ==WindhawkModSettings==
 /*
 - EnableSystem: true
-  $name: "Restore: System"
-  $description: >-
-    Open the classic page instead of the Settings app. The same applies to the
-    other "Restore" switches.
+  $name: "System"
 - EnableTroubleshooting: true
-  $name: "Restore: Troubleshooting"
+  $name: "Troubleshooting"
 - EnableInstalledUpdates: true
-  $name: "Restore: Installed Updates"
+  $name: "Installed Updates"
 - EnableDefaultPrograms: true
-  $name: "Restore: Default Programs"
+  $name: "Default Programs"
 - EnableFonts: true
-  $name: "Restore: Fonts"
+  $name: "Fonts"
 - EnableDevicesAndPrinters: true
-  $name: "Restore: Devices and Printers"
-- EnableNetworkAdvancedSharing: true
-  $name: "Restore: Advanced sharing settings"
+  $name: "Devices and Printers"
+- EnableDisplay: true
+  $name: "Display (Screen Resolution)"
   $description: >-
-    The link in Network and Sharing Center that opens the classic advanced
-    sharing settings instead of Settings.
+    Only used when the Display applet is installed
+- EnableNetworkAdvancedSharing: true
+  $name: "  Advanced sharing settings"
+  $description: >-
+    The link in Network and Sharing Center that opens the advanced sharing settings instead of Settings.
 - CustomApplets: [""]
   $name: Custom applets
   $description: >-
@@ -79,7 +74,7 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
     check. Used for the Settings mapping only. An empty row ends the list.
 */
 // ==/WindhawkModSettings==
-/*display applet exist on 1507&1607 but after 1607 screen settings link is redirected to the settings*/
+/*display applet exist until 1607*/
 #include <windows.h>
 #include <shlwapi.h>
 #include <stdio.h>
@@ -97,7 +92,6 @@ static const WCHAR kNetAdvancedSuffix[] =
 
 #define SCOPE_EF       0x1u
 #define SCOPE_SHELL32  0x2u
-
 struct BuiltInApplet {
     const WCHAR* guid;
     const WCHAR* canonical;
@@ -105,7 +99,7 @@ struct BuiltInApplet {
     DWORD scope;
     volatile LONG enabled;
 };
-
+/*targets*/
 static BuiltInApplet g_builtIn[] = {
     {L"::{BB06C0E4-D293-4F75-8A90-CB05B6477EEE}", L"Microsoft.System",
      L"EnableSystem", SCOPE_EF, 1},
@@ -128,6 +122,7 @@ static const int kMaxIdLen = 64;
 static WCHAR g_customApplets[kMaxExtra][kMaxIdLen];
 static volatile LONG g_customCount = 0;
 static volatile LONG g_netAdvancedEnabled = 1;
+static volatile LONG g_displayEnabled = 1;
 
 static size_t BoundedLen(const WCHAR* s, size_t maxLen) {
     size_t n = 0;
@@ -219,12 +214,14 @@ static void LoadSettings() {
     }
     InterlockedExchange(&g_netAdvancedEnabled,
                         Wh_GetIntSetting(L"EnableNetworkAdvancedSharing") ? 1 : 0);
+    InterlockedExchange(&g_displayEnabled,
+                        Wh_GetIntSetting(L"EnableDisplay") ? 1 : 0);
     LoadList(L"CustomApplets", g_customApplets, &g_customCount);
-    Wh_Log(L"settings: builtin=%d%d%d%d%d%d netadv=%d custom=%d",
+    Wh_Log(L"settings: builtin=%d%d%d%d%d%d display=%d netadv=%d custom=%d",
            (int)g_builtIn[0].enabled, (int)g_builtIn[1].enabled,
            (int)g_builtIn[2].enabled, (int)g_builtIn[3].enabled,
            (int)g_builtIn[4].enabled, (int)g_builtIn[5].enabled,
-           (int)g_netAdvancedEnabled, (int)g_customCount);
+           (int)g_displayEnabled, (int)g_netAdvancedEnabled, (int)g_customCount);
 }
 
 void Wh_ModSettingsChanged() {
@@ -446,17 +443,24 @@ static bool ContainsMsSettings(const WCHAR* s, size_t maxLen) {
     return false;
 }
 
-/*is a classic applet with this canonical name really installed?*/
 static const WCHAR kNameSpaceKey[] =
     L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ControlPanel\\NameSpace";
 
 static bool ReadClassesString(const WCHAR* subKey, const WCHAR* value,
                               WCHAR* out, DWORD cch) {
     DWORD cb = cch * sizeof(WCHAR);
-    LSTATUS st = RegGetValueW(HKEY_CLASSES_ROOT, subKey, value,
-                              RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr,
-                              out, &cb);
-    return st == ERROR_SUCCESS;
+    LSTATUS st = RegGetValueW(HKEY_CLASSES_ROOT, subKey, value, RRF_RT_REG_SZ,
+                              nullptr, out, &cb);
+    if (st == ERROR_SUCCESS) return true;
+    if (st != ERROR_UNSUPPORTED_TYPE) return false;
+
+    WCHAR raw[MAX_PATH];
+    cb = sizeof(raw);
+    st = RegGetValueW(HKEY_CLASSES_ROOT, subKey, value,
+                      RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, nullptr, raw, &cb);
+    if (st != ERROR_SUCCESS) return false;
+    DWORD n = ExpandEnvironmentStringsW(raw, out, cch);
+    return n != 0 && n <= cch;
 }
 
 static bool FileOk(const WCHAR* path) {
@@ -467,7 +471,6 @@ static bool FileOk(const WCHAR* path) {
     DWORD a = GetFileAttributesW(path);
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
-
 static bool ClsidFilesPresent(const WCHAR* clsid) {
     WCHAR sub[160], path[MAX_PATH];
 
@@ -561,7 +564,6 @@ static bool AppletInstalled(const WCHAR* name) {
     }
     return exists;
 }
-
 static bool ApplicationNameOfGuid(const WCHAR* entry, WCHAR* out, DWORD cch) {
     if (wcsncmp(entry, L"::{", 3) != 0) return false;
     const WCHAR* close = wcschr(entry + 2, L'}');
@@ -586,7 +588,6 @@ static bool IsCustomApplet(const WCHAR* legacy) {
     }
     return false;
 }
-
 static bool ShouldSuppress(const WCHAR* legacy, const WCHAR** why) {
     if (!legacy || !*legacy) {
         *why = L"no name";
@@ -601,6 +602,10 @@ static bool ShouldSuppress(const WCHAR* legacy, const WCHAR** why) {
             *why = L"built-in, switched off";
             return false;
         }
+    }
+    if (_wcsicmp(legacy, L"Microsoft.Display") == 0 && !g_displayEnabled) {
+        *why = L"Display, switched off";
+        return false;
     }
     if (IsCustomApplet(legacy)) {
         *why = L"custom";
