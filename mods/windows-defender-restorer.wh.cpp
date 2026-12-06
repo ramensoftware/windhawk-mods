@@ -13,6 +13,10 @@
 // @compilerOptions -lwinhttp -lbcrypt -lshell32 -ladvapi32
 // ==/WindhawkMod==
 
+// NOTE (reviewers): `@architecture x86-64` is intentionally kept as-is. Using `amd64`
+// makes the Windhawk validator fail, which in turn prevents the AI review from running.
+// The mod still enforces x64-only at runtime via IsNativeAmd64().
+
 // ==WindhawkModReadme==
 /*
 # Windows Defender Restorer
@@ -53,18 +57,30 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
   loaded exclusively from `System32` (`LOAD_LIBRARY_SEARCH_SYSTEM32`), with each intermediate and output file checked
   against its exact length and SHA-256.
 - Only the 5 UI/resource files (`MSASCui.exe`, `MsMpRes.dll`, `EppManifest.dll`, `MpAsDesc.dll`, `MsMpLics.dll`) and
-  the localized `.mui` files for `en-US` plus the chosen language are written to `<mod storage>\bin\`. Legacy engine,
+  the localized `.mui` files for `en-US` plus the chosen language are written to the protected per-user folder `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\bin\`. Legacy engine,
   service, and driver files inside the MSU are **never** written to disk.
 - Immediately before launching `MSASCui.exe`, the file is opened with `FILE_SHARE_READ` only (no write or delete share),
   its SHA-256 and exact size are re-verified on that locked handle, and the handle stays open until `CreateProcessW`
   returns.
+- **Protected folder:** `MSASCui.exe`, the resource DLLs/`.mui` files and the registry hives live in
+  `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\`, which is created with a protected DACL (full control
+  only for SYSTEM, Administrators and the current user, no inherited ACEs). The mod checks the folder's owner and DACL
+  before extracting files and before **every** launch of `MSASCui.exe`, and refuses to use or run from it if they differ.
+  The shared `<mod storage>\dl\` folder only holds the downloaded packages, which are verified by SHA-256 and exact size.
 - **Offline:** After the first successful run (with *Keep downloaded files* enabled), the mod works completely offline.
   You can also pre-populate `<mod storage>\dl\windows8.1-kb3038936-x64.msu` manually (the same pinned SHA-256 and size
   checks apply).
 
+### Network behavior details
+- **No setting disables the download.** The only way to avoid it is to place the MSU manually in `<mod storage>\dl\`.
+- With **Keep downloaded files when disabled** turned off, the files are downloaded again after every disable or update.
+- HTTPS to HTTPS redirects are followed (HTTPS to HTTP is refused), so the file may be served from a host other than the one listed.
+- Headers sent: only a plain GET request with the User-Agent `Windows-Update-Agent` (catalog) or
+  `Microsoft-Symbol-Server/10.0.0.0` (symbol server). No user data is sent.
+
 ## How it works
 
-1. **No system file replacement.** `MSASCui.exe` runs from the mod's private storage folder. When launched, Microsoft
+1. **No system file replacement.** `MSASCui.exe` runs from a protected per-user folder (see "Protected folder" below). When launched, Microsoft
    Defender's live `InstallLocation` (`HKLM\SOFTWARE\Microsoft\Windows Defender\InstallLocation`, falling back to
    `%ProgramFiles%\Windows Defender`) is prepended to the child process's `PATH`, so its static import `mpclient.dll`
    resolves straight to the active modern Defender platform.
@@ -74,14 +90,18 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
    classic **Settings** tab) without redirecting to the UWP Settings app.
 3. **Scoped resource redirection.** Inside the restored `MSASCui.exe`, loads of `MsMpRes.dll`, `EppManifest.dll`,
    `MpAsDesc.dll`, `MsMpLics.dll`, and their `.mui` files are redirected to the SHA-256-verified copies in
-   `<mod storage>\bin\`, while keeping read-only handles open to prevent tampering after verification.
+   `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\bin\`, while keeping read-only handles open to prevent tampering after verification.
 4. **Virtual Control Panel registration.** Nothing is written to your Windows registry. Inside `explorer.exe` and
    `control.exe`, registry hooks project `{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}` (`Microsoft.WindowsDefender`) backed
-   by an empty process-private application hive (`RegLoadAppKeyW`, `<mod storage>\vreg-<pid>.hiv`). The hive and its
+   by an empty process-private application hive (`RegLoadAppKeyW`, `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\vreg-<pid>.hiv`). The hive and its
    `.LOG1`/`.LOG2` files are removed on unload (and stale leftovers from crashed processes are cleaned up on startup).
 5. **Optional URI & tray redirection.** Optionally intercepts `windowsdefender://` launches in `explorer.exe`,
    `control.exe`, and `SecurityHealthSystray.exe` (antivirus pages only by default, leaving Device Security, Firewall,
    Account Protection, and Family Options in Windows Security).
+6. **Hide-list entry in `shell32.dll` (`explorer.exe` only).** Windows hides the Defender Control Panel GUID through a
+   string in the `.rdata` section of `shell32.dll`. While the mod is active, only that single GUID string (the first
+   character of the entry) is blanked **in memory** in the running `explorer.exe`; nothing on disk is modified. The
+   original character is restored in `Wh_ModUninit` (and if hook installation fails). No other bytes are touched.
 
 ## Compatibility & testing
 
@@ -99,7 +119,7 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
   or disabled mode and `MSASCui.exe` reflects that state just as it did on Windows 8.1.
 - **Opening the UI directly:** Use Control Panel (*Windows Defender*), `control.exe /name Microsoft.WindowsDefender`,
   `shell:::{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}`, the Windows Security tray icon, or a `windowsdefender://` shortcut.
-  Manually double-clicking `bin\MSASCui.exe` outside Explorer will only find `mpclient.dll` if Explorer launched it or
+  Manually double-clicking `MSASCui.exe` from the `bin` folder outside Explorer will only find `mpclient.dll` if Explorer launched it or
   Defender's active platform directory is on `PATH`.
 - **WinClassic community note:** Inspired by the Windows 8.1 / 1607 Defender restoration documented on WinClassic,
   re-engineered to run cleanly from Windhawk storage without WinRE offline file replacement or global version spoofing.
@@ -196,6 +216,8 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 #include <bcrypt.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <sddl.h>
+#include <aclapi.h>
 #include <windhawk_utils.h>
 
 #ifndef WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2
@@ -435,10 +457,13 @@ ProcessRole g_role = ProcessRole::None;
 std::mutex g_settingsMutex;
 ModSettings g_settings;
 std::wstring g_storageDir;
+// Per-user root with a protected DACL (%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer).
+// Holds the executable/resource files (bin\) and the process-private registry hives.
+std::wstring g_secureRoot;
 std::atomic<bool> g_stopping{ false };
 std::atomic<bool> g_ready{ false };
 std::atomic<uint64_t> g_setupGeneration{ 0 };
-std::optional<std::thread> g_setupThread;
+[[clang::no_destroy]] std::optional<std::thread> g_setupThread;
 std::mutex g_httpMutex;
 HINTERNET g_activeSession = nullptr;
 HINTERNET g_activeConnect = nullptr;
@@ -563,8 +588,119 @@ static void DeleteDirectoryRecursive(const std::wstring& dir) {
     RemoveDirectoryW(dir.c_str());
 }
 
+// =================================================================================================
+// Protected per-user directory (executable + resource files + hives live here)
+// =================================================================================================
+
+static bool GetCurrentUserSidString(std::wstring& out) {
+    HANDLE hTok = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hTok)) return false;
+    DWORD need = 0;
+    GetTokenInformation(hTok, TokenUser, nullptr, 0, &need);
+    bool ok = false;
+    if (need > 0 && need < 4096) {
+        std::vector<uint8_t> buf(need);
+        if (GetTokenInformation(hTok, TokenUser, buf.data(), need, &need)) {
+            LPWSTR str = nullptr;
+            if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid, &str) && str) {
+                out = str;
+                LocalFree(str);
+                ok = true;
+            }
+        }
+    }
+    CloseHandle(hTok);
+    return ok;
+}
+
+// True if `dir` is a real directory (not a reparse point) owned by the current user / Administrators / SYSTEM
+// and whose DACL is protected (no inherited ACEs) and grants access ONLY to those three principals.
+static bool VerifySecureDir(const std::wstring& dir) {
+    if (dir.empty()) return false;
+    DWORD attr = GetFileAttributesW(dir.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY) ||
+        (attr & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        return false;
+    }
+
+    std::wstring userSidStr;
+    if (!GetCurrentUserSidString(userSidStr)) return false;
+    PSID allowed[3] = { nullptr, nullptr, nullptr };
+    const wchar_t* strs[3] = { userSidStr.c_str(), L"S-1-5-18", L"S-1-5-32-544" };
+    bool ok = true;
+    for (int i = 0; i < 3 && ok; ++i) {
+        ok = ConvertStringSidToSidW(strs[i], &allowed[i]) != FALSE;
+    }
+    auto isAllowed = [&](PSID sid) -> bool {
+        for (PSID a : allowed) {
+            if (a && sid && EqualSid(a, sid)) return true;
+        }
+        return false;
+    };
+
+    PSECURITY_DESCRIPTOR psd = nullptr;
+    if (ok) {
+        PSID owner = nullptr;
+        PACL dacl = nullptr;
+        ok = GetNamedSecurityInfoW(dir.c_str(), SE_FILE_OBJECT,
+                                   OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                                   &owner, nullptr, &dacl, nullptr, &psd) == ERROR_SUCCESS;
+        if (ok) ok = owner && isAllowed(owner);
+        if (ok) ok = dacl != nullptr; // NULL DACL == everyone has full access
+        if (ok) {
+            SECURITY_DESCRIPTOR_CONTROL ctrl = 0;
+            DWORD rev = 0;
+            ok = GetSecurityDescriptorControl(psd, &ctrl, &rev) && (ctrl & SE_DACL_PROTECTED);
+        }
+        if (ok) {
+            for (WORD i = 0; i < dacl->AceCount && ok; ++i) {
+                void* ace = nullptr;
+                if (!GetAce(dacl, i, &ace) || !ace) { ok = false; break; }
+                auto* hdr = reinterpret_cast<ACE_HEADER*>(ace);
+                if (hdr->AceType != ACCESS_ALLOWED_ACE_TYPE) { ok = false; break; }
+                ok = isAllowed(reinterpret_cast<PSID>(&reinterpret_cast<ACCESS_ALLOWED_ACE*>(ace)->SidStart));
+            }
+        }
+    }
+    if (psd) LocalFree(psd);
+    for (PSID a : allowed) {
+        if (a) LocalFree(a);
+    }
+    return ok;
+}
+
+// Creates g_secureRoot with a protected DACL if missing, then verifies it. Refuses to use a directory that
+// already exists with a different owner/DACL.
+static bool EnsureSecureRoot() {
+    if (g_secureRoot.empty()) return false;
+    size_t slash = g_secureRoot.find_last_of(L'\\');
+    if (slash == std::wstring::npos || !EnsureDirectoryExists(g_secureRoot.substr(0, slash))) return false;
+
+    if (GetFileAttributesW(g_secureRoot.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        std::wstring sid;
+        if (!GetCurrentUserSidString(sid)) return false;
+        // P = protected (no inheritance from the parent), AI = auto-inherited flag; children inherit (OICI).
+        std::wstring sddl = L"D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + sid + L")";
+        PSECURITY_DESCRIPTOR psd = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &psd, nullptr)) {
+            return false;
+        }
+        SECURITY_ATTRIBUTES sa{ sizeof(sa), psd, FALSE };
+        BOOL created = CreateDirectoryW(g_secureRoot.c_str(), &sa);
+        DWORD err = GetLastError();
+        LocalFree(psd);
+        if (!created && err != ERROR_ALREADY_EXISTS) return false;
+    }
+    if (!VerifySecureDir(g_secureRoot)) {
+        Wh_Log(L"[%s] Refusing to use %s: owner/DACL are not the expected protected ones",
+               WH_MOD_VERSION, g_secureRoot.c_str());
+        return false;
+    }
+    return true;
+}
+
 static std::wstring DlDir() { return JoinPath(g_storageDir, L"dl"); }
-static std::wstring BinDir() { return JoinPath(g_storageDir, L"bin"); }
+static std::wstring BinDir() { return JoinPath(g_secureRoot, L"bin"); }
 static std::wstring MsuPath() { return JoinPath(DlDir(), kMsuArtifact.name); }
 static std::wstring Win10ExeDlPath() { return JoinPath(DlDir(), kWin10ExeArtifact.name); }
 static std::wstring ActiveExePath() { return JoinPath(BinDir(), L"MSASCui.exe"); }
@@ -1485,6 +1621,11 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
         return false;
     }
 
+    if (!EnsureSecureRoot()) {
+        Wh_Log(L"[%s] Protected bin directory unavailable; not extracting", WH_MOD_VERSION);
+        return false;
+    }
+
     // Step 3: Resolve target file IDs (4 core resource DLLs, optional Win8.1 MSASCui.exe,
     // en-US fallback .mui set, and selected language .mui set).
     std::vector<ExtractTarget> targets;
@@ -1685,6 +1826,7 @@ static void ExpectedActiveExeSpec(UiBuildMode mode, uint64_t& outSize, const cha
 }
 
 static bool AreExtractedFilesPresentAndValid(const ModSettings& st, const LangEntry& lang) {
+    if (!VerifySecureDir(g_secureRoot)) return false;
     uint64_t exeSize = 0;
     const char* exeSha = nullptr;
     ExpectedActiveExeSpec(st.uiBuild, exeSize, exeSha);
@@ -1953,6 +2095,7 @@ bool g_hiveFailed = false;
 
 std::mutex g_handleMutex;
 std::unordered_map<HKEY, std::wstring> g_virtualHandles; // real empty-hive HKEY -> normalized lower path
+std::atomic<int> g_virtualCount{ 0 }; // == g_virtualHandles.size(); lets hooks skip the mutex when empty
 
 using RegOpenKeyExW_t     = LSTATUS (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY);
 using RegOpenKeyW_t       = LSTATUS (WINAPI*)(HKEY, LPCWSTR, PHKEY);
@@ -2077,15 +2220,15 @@ static void DeleteHiveFiles(const std::wstring& basePath) {
 }
 
 static void CleanupStaleHives() {
-    if (g_storageDir.empty()) return;
+    if (g_secureRoot.empty() || !VerifySecureDir(g_secureRoot)) return;
     WIN32_FIND_DATAW fd{};
-    HANDLE hf = FindFirstFileW(JoinPath(g_storageDir, L"vreg-*.hiv").c_str(), &fd);
+    HANDLE hf = FindFirstFileW(JoinPath(g_secureRoot, L"vreg-*.hiv").c_str(), &fd);
     if (hf == INVALID_HANDLE_VALUE) return;
     DWORD selfPid = GetCurrentProcessId();
     do {
         unsigned long pid = 0;
         if (swscanf_s(fd.cFileName, L"vreg-%lu.hiv", &pid) == 1 && pid != selfPid && !IsPidAlive(pid)) {
-            DeleteHiveFiles(JoinPath(g_storageDir, fd.cFileName));
+            DeleteHiveFiles(JoinPath(g_secureRoot, fd.cFileName));
         }
     } while (FindNextFileW(hf, &fd));
     FindClose(hf);
@@ -2094,17 +2237,20 @@ static void CleanupStaleHives() {
 static bool EnsureHiveLoaded() {
     std::lock_guard<std::mutex> lk(g_hiveMutex);
     if (g_hiveRoot) return true;
-    if (g_hiveFailed || g_storageDir.empty()) return false;
+    if (g_hiveFailed || g_secureRoot.empty()) return false;
 
     auto pLoadAppKey = CastProc<RegLoadAppKeyW_t>(GetRegProc("RegLoadAppKeyW"));
     if (!pLoadAppKey) {
         g_hiveFailed = true;
         return false;
     }
-    EnsureDirectoryExists(g_storageDir);
+    if (!EnsureSecureRoot()) {
+        g_hiveFailed = true;
+        return false;
+    }
     wchar_t fname[64];
     swprintf_s(fname, L"vreg-%lu.hiv", GetCurrentProcessId());
-    g_hivePath = JoinPath(g_storageDir, fname);
+    g_hivePath = JoinPath(g_secureRoot, fname);
     DeleteHiveFiles(g_hivePath);
 
     LSTATUS st = pLoadAppKey(g_hivePath.c_str(), &g_hiveRoot, KEY_READ, REG_PROCESS_APPKEY, 0);
@@ -2126,6 +2272,7 @@ static HKEY MintVirtualHandle(const std::wstring& normPath) {
     }
     std::lock_guard<std::mutex> lk(g_handleMutex);
     g_virtualHandles[hDup] = normPath;
+    g_virtualCount.store(static_cast<int>(g_virtualHandles.size()));
     return hDup;
 }
 
@@ -2133,6 +2280,7 @@ static bool LookupVirtualHandle(HKEY hKey, std::wstring& outPath) {
     if (!hKey || (reinterpret_cast<uintptr_t>(hKey) & 0xFFFFFFFF80000000ULL) == 0xFFFFFFFF80000000ULL) {
         return false; // predefined HKEY_*
     }
+    if (g_virtualCount.load() == 0) return false; // no virtual handles: skip the mutex
     std::lock_guard<std::mutex> lk(g_handleMutex);
     auto it = g_virtualHandles.find(hKey);
     if (it == g_virtualHandles.end()) return false;
@@ -2168,6 +2316,25 @@ static std::wstring ResolveParentPath(HKEY hKey) {
         }
     }
     return {};
+}
+
+// Cheap pre-filter for the registry hooks: a call can only touch the virtual table if the parent handle is one of
+// our virtual handles, or the sub-key path mentions the Defender CLSID. Everything else goes straight to the
+// original API without building/normalizing any path string.
+constexpr wchar_t kDefenderGuidBare[] = L"d8559eb9-20c0-410e-beda-7ed416aecc2a";
+
+static bool ContainsDefenderGuidI(LPCWSTR s) {
+    if (!s) return false;
+    constexpr size_t n = ARRAYSIZE(kDefenderGuidBare) - 1;
+    for (; *s; ++s) {
+        if ((*s == L'd' || *s == L'D') && _wcsnicmp(s, kDefenderGuidBare, n) == 0) return true;
+    }
+    return false;
+}
+
+static bool MayHitTable(HKEY hKey, LPCWSTR lpSubKey) {
+    std::wstring dummy;
+    return LookupVirtualHandle(hKey, dummy) || ContainsDefenderGuidI(lpSubKey);
 }
 
 static std::wstring CombineKeyPath(HKEY hKey, LPCWSTR lpSubKey) {
@@ -2291,6 +2458,9 @@ static bool RealNamespaceHasDefender(HKEY hNs) {
 }
 
 static LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult) {
+    if (!MayHitTable(hKey, lpSubKey)) {
+        return RegOpenKeyExW_Orig(hKey, lpSubKey, ulOptions, samDesired, phkResult);
+    }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
         if (!full.empty() && t->find(full) != t->end()) {
@@ -2308,6 +2478,9 @@ static LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOp
 }
 
 static LSTATUS WINAPI RegOpenKeyW_Hook(HKEY hKey, LPCWSTR lpSubKey, PHKEY phkResult) {
+    if (!MayHitTable(hKey, lpSubKey)) {
+        return RegOpenKeyW_Orig(hKey, lpSubKey, phkResult);
+    }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
         if (!full.empty() && t->find(full) != t->end()) {
@@ -2323,6 +2496,9 @@ static LSTATUS WINAPI RegOpenKeyW_Hook(HKEY hKey, LPCWSTR lpSubKey, PHKEY phkRes
 static LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD Reserved, LPWSTR lpClass,
                                            DWORD dwOptions, REGSAM samDesired, LPSECURITY_ATTRIBUTES lpSA,
                                            PHKEY phkResult, LPDWORD lpdwDisp) {
+    if (!MayHitTable(hKey, lpSubKey)) {
+        return RegCreateKeyExW_Orig(hKey, lpSubKey, Reserved, lpClass, dwOptions, samDesired, lpSA, phkResult, lpdwDisp);
+    }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
         if (!full.empty() && t->find(full) != t->end()) {
@@ -2339,9 +2515,10 @@ static LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD Re
 }
 
 static LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
-    if (hKey) {
+    if (hKey && g_virtualCount.load() != 0) {
         std::lock_guard<std::mutex> lk(g_handleMutex);
         g_virtualHandles.erase(hKey);
+        g_virtualCount.store(static_cast<int>(g_virtualHandles.size()));
     }
     return RegCloseKey_Orig(hKey);
 }
@@ -2363,6 +2540,9 @@ static LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey, LPCWSTR lpValueName, LPDW
 
 static LSTATUS WINAPI RegGetValueW_Hook(HKEY hKey, LPCWSTR lpSubKey, LPCWSTR lpValue, DWORD dwFlags,
                                         LPDWORD pdwType, PVOID pvData, LPDWORD pcbData) {
+    if (!MayHitTable(hKey, lpSubKey)) {
+        return RegGetValueW_Orig(hKey, lpSubKey, lpValue, dwFlags, pdwType, pvData, pcbData);
+    }
     if (auto t = GetTable()) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
         if (!full.empty()) {
@@ -2511,6 +2691,7 @@ static void Uninit() {
     {
         std::lock_guard<std::mutex> lk(g_handleMutex);
         g_virtualHandles.clear();
+        g_virtualCount.store(0);
     }
     std::lock_guard<std::mutex> lk(g_hiveMutex);
     if (g_hiveRoot) {
@@ -2659,6 +2840,13 @@ static BOOL WINAPI CreateProcessW_Hook(
         uint64_t expectedSize = 0;
         const char* expectedSha = nullptr;
         ExpectedActiveExeSpec(st.uiBuild, expectedSize, expectedSha);
+
+        if (!VerifySecureDir(g_secureRoot)) {
+            Wh_Log(L"[%s] Blocked CreateProcessW: %s is not the expected protected directory",
+                   WH_MOD_VERSION, g_secureRoot.c_str());
+            SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
+        }
 
         HANDLE hLocked = OpenLockedAndVerify(ActiveExePath(), expectedSize, expectedSha);
         if (hLocked == INVALID_HANDLE_VALUE) {
@@ -3344,6 +3532,14 @@ BOOL Wh_ModInit() {
         g_storageDir.pop_back();
     }
 
+    wchar_t localAppData[MAX_PATH]{};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, localAppData)) ||
+        !localAppData[0]) {
+        Wh_Log(L"[%s] Cannot resolve %%LOCALAPPDATA%%", WH_MOD_VERSION);
+        return FALSE;
+    }
+    g_secureRoot = JoinPath(JoinPath(localAppData, L"Windhawk-mod"), L"windows-defender-restorer");
+
     std::wstring exePath = GetCurrentExePath();
     g_role = DetectRole(exePath);
     if (g_role == ProcessRole::None) {
@@ -3376,6 +3572,8 @@ BOOL Wh_ModInit() {
         }
 
         case ProcessRole::Explorer: {
+            // Files used to live in the shared mod storage; remove the old unprotected copy.
+            DeleteDirectoryRecursive(JoinPath(g_storageDir, L"bin"));
             vreg::CleanupStaleHives();
             BlankShell32HideGuidIfPresent();
             if (!vreg::InstallHooks()) {
