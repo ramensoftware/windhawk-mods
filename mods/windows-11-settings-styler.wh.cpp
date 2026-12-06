@@ -2,7 +2,7 @@
 // @id              windows-11-settings-styler
 // @name            Windows 11 Settings Styler
 // @description     Customize the Windows Settings app with themes contributed by others or create your own
-// @version         1.2.1
+// @version         1.2.2
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -2608,7 +2608,7 @@ const Theme g_themeTranslucent_Seamless = {{
     ThemeTargetStyles{L"SystemSettings.View.ButtonEntityItem > Button#ContainerButton > ContentPresenter#ContentPresenter", {
         L"CornerRadius:=$InRadius"}},
     ThemeTargetStyles{L"Grid#PaneRoot", {
-        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"#101010\" TintLuminosityOpacity=\"0.45\" TintOpacity=\"0.4\"/>",
+        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"{ThemeResource SeamlessFallback}\" TintColor=\"{ThemeResource SeamlessTint}\" TintLuminosityOpacity=\"{ThemeResource SeamlessLuminosity}\" TintOpacity=\"0.4\"/>",
         L"BorderThickness=0",
         L"BorderBrush:=<SolidColorBrush Color=\"#00000000\"/>"}},
     ThemeTargetStyles{L"SplitView#RootSplitView", {
@@ -2629,7 +2629,7 @@ const Theme g_themeTranslucent_Seamless = {{
         L"BorderThickness=0",
         L"BorderBrush:=<SolidColorBrush Color=\"#00000000\"/>"}},
     ThemeTargetStyles{L"SplitView#RootSplitView > Grid > Grid#ContentRoot > Border > Grid#ContentGrid", {
-        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"#101010\" TintLuminosityOpacity=\"0.45\" TintOpacity=\"0.4\"/>",
+        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"{ThemeResource SeamlessFallback}\" TintColor=\"{ThemeResource SeamlessTint}\" TintLuminosityOpacity=\"{ThemeResource SeamlessLuminosity}\" TintOpacity=\"0.4\"/>",
         L"CornerRadius=0",
         L"BorderThickness=0",
         L"BorderBrush:=<SolidColorBrush Color=\"#00000000\"/>"}},
@@ -2646,17 +2646,17 @@ const Theme g_themeTranslucent_Seamless = {{
     ThemeTargetStyles{L"Microsoft.UI.Xaml.Controls.NavigationView#PermanentNavigationView > Grid#RootGrid > Grid", {
         L"Background:=<SolidColorBrush Color=\"#00000000\"/>"}},
     ThemeTargetStyles{L"Grid#TitleBar", {
-        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"#101010\" TintLuminosityOpacity=\"0.45\" TintOpacity=\"0.4\"/>"}},
+        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"{ThemeResource SeamlessFallback}\" TintColor=\"{ThemeResource SeamlessTint}\" TintLuminosityOpacity=\"{ThemeResource SeamlessLuminosity}\" TintOpacity=\"0.4\"/>"}},
     ThemeTargetStyles{L"Border#TitleBarBackground", {
-        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"#101010\" TintLuminosityOpacity=\"0.45\" TintOpacity=\"0.4\"/>"}},
+        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"{ThemeResource SeamlessFallback}\" TintColor=\"{ThemeResource SeamlessTint}\" TintLuminosityOpacity=\"{ThemeResource SeamlessLuminosity}\" TintOpacity=\"0.4\"/>"}},
     ThemeTargetStyles{L"StackPanel#SettingsCommandSearchBoxBackground", {
         L"CornerRadius=$InRadius",
         L"MinHeight=32"}},
     ThemeTargetStyles{L"TextBox#CommandSearchTextBox", {
         L"CornerRadius=$InRadius",
         L"VerticalContentAlignment=Center",
-        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"#252525\" TintLuminosityOpacity=\"0.6\" TintOpacity=\"0.5\"/>",
-        L"BorderBrush:=<SolidColorBrush Color=\"#22FFFFFF\"/>",
+        L"Background:=<AcrylicBrush BackgroundSource=\"HostBackdrop\" FallbackColor=\"#00000000\" TintColor=\"{ThemeResource SeamlessSearchTint}\" TintLuminosityOpacity=\"0.6\" TintOpacity=\"0.5\"/>",
+        L"BorderBrush:=<SolidColorBrush Color=\"{ThemeResource SeamlessSearchBorder}\"/>",
         L"BorderThickness=1"}},
     ThemeTargetStyles{L"TextBox#CommandSearchTextBox > Grid > ScrollViewer", {
         L"VerticalAlignment=Center"}},
@@ -2692,11 +2692,24 @@ const Theme g_themeTranslucent_Seamless = {{
     L"OutRadius=8",
     L"InRadius=10",
     L"BgBorder=<SolidColorBrush Color=\"#00000000\"/>",
+    L"TranslucentLightFill=#99FFFFFF",
 }, {
     L"Overlay@Light=#55FFFFFF",
     L"Overlay@Dark=#09FFFFFF",
     L"Border@Light=#00000000",
     L"Border@Dark=#00000000",
+    L"SeamlessTint@Dark=#101010",
+    L"SeamlessTint@Light=#E6E6E6",
+    L"SeamlessFallback@Dark=#00000000",
+    L"SeamlessFallback@Light=#E0E6E6E6",
+    L"SeamlessLuminosity@Dark=0.45",
+    L"SeamlessLuminosity@Light=0.5",
+    L"SeamlessSearchTint@Dark=#252525",
+    L"SeamlessSearchTint@Light=#FBFBFB",
+    L"SeamlessSearchBorder@Dark=#22FFFFFF",
+    L"SeamlessSearchBorder@Light=#18000000",
+    L"TextFillColorPrimary@Light=#FF000000",
+    L"TextFillColorSecondary@Light=#C8000000",
     L"Accent@Dark={ThemeResource SystemAccentColorLight2}",
     L"Accent@Light={ThemeResource SystemAccentColorDark1}",
     L"WindowCaptionBackground@Dark=#00000000",
@@ -9978,6 +9991,114 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
 
 void MergeResourceVariables();
 
+// Optional, enabled by the TranslucentLightFill style constant (a color or a
+// XAML brush). In the dark theme the Settings card and control fills are
+// nearly transparent, but in the light theme they are almost opaque white, so
+// on translucent themes cards stand out from the backdrop. With the constant
+// set, every near-white fill on a Control, Panel or Border is replaced with it
+// in the light theme; switching to the dark theme restores the original value.
+namespace light_fill {
+
+std::optional<std::wstring> g_value;
+
+bool IsNearWhite(winrt::Windows::UI::Color c) {
+    return c.A >= 0x80 && c.R >= 0xF0 && c.G >= 0xF0 && c.B >= 0xF0;
+}
+
+Media::Brush CreateBrush(std::wstring const& value) {
+    try {
+        if (value.starts_with(L"<")) {
+            auto xaml = value;
+            xaml.insert(xaml.find_first_of(L" />"),
+                        L" xmlns=\"http://schemas.microsoft.com/winfx/2006/"
+                        L"xaml/presentation\"");
+            return Markup::XamlReader::Load(xaml).as<Media::Brush>();
+        }
+        return Media::SolidColorBrush{
+            winrt::unbox_value<winrt::Windows::UI::Color>(
+                Markup::XamlBindingHelper::ConvertValue(
+                    Interop::TypeName{L"Windows.UI.Color"},
+                    winrt::box_value(value)))};
+    } catch (winrt::hresult_error const& ex) {
+        Wh_Log(L"Invalid TranslucentLightFill: %08X %s", ex.code(),
+               ex.message().c_str());
+        return nullptr;
+    }
+}
+
+// Recognized by identity, so that switching to the dark theme clears only
+// the values set here.
+Media::Brush const& Brush() {
+    thread_local Media::Brush brush = CreateBrush(*g_value);
+    return brush;
+}
+
+void Apply(FrameworkElement const& element,
+           DependencyProperty const& property) {
+    if (!Brush()) {
+        return;
+    }
+    bool ours = element.ReadLocalValue(property).try_as<Media::Brush>() ==
+                Brush();
+    if (element.ActualTheme() != ElementTheme::Light) {
+        if (ours) {
+            element.ClearValue(property);
+        }
+        return;
+    }
+    if (ours) {
+        return;
+    }
+    auto brush = element.GetValue(property).try_as<Media::SolidColorBrush>();
+    if (brush && IsNearWhite(brush.Color())) {
+        element.SetValue(property, Brush());
+    }
+}
+
+DependencyProperty BackgroundOf(FrameworkElement const& element) {
+    if (element.try_as<Controls::Control>()) {
+        return Controls::Control::BackgroundProperty();
+    }
+    if (element.try_as<Controls::Panel>()) {
+        return Controls::Panel::BackgroundProperty();
+    }
+    if (element.try_as<Controls::Border>()) {
+        return Controls::Border::BackgroundProperty();
+    }
+    return nullptr;
+}
+
+// Elements are reported again when recycled. The callbacks live as long as
+// the element, so they are attached once.
+std::unordered_set<ElementId>& Tracked() {
+    thread_local std::unordered_set<ElementId> tracked;
+    return tracked;
+}
+
+void Track(ElementId id, FrameworkElement const& element) {
+    if (!g_value) {
+        return;
+    }
+    auto property = BackgroundOf(element);
+    if (!property || !Tracked().insert(id).second) {
+        return;
+    }
+    winrt::weak_ref<FrameworkElement> weak = element;
+    element.RegisterPropertyChangedCallback(
+        property, [weak, property](auto&&, auto&&) {
+            if (auto e = weak.get()) {
+                Apply(e, property);
+            }
+        });
+    element.ActualThemeChanged(
+        [property](FrameworkElement const& sender, auto&&) {
+            Apply(sender, property);
+        });
+    Apply(element, property);
+}
+
+}  // namespace light_fill
+
 void ApplyCustomizations(ElementId elementId,
                          FrameworkElement element,
                          PCWSTR fallbackClassName) {
@@ -9991,6 +10112,7 @@ void ApplyCustomizations(ElementId elementId,
     // Before the early return below: a repeater rarely has styles of its own,
     // but its item elements do.
     HandleVirtualizingRepeater(elementId, element);
+    light_fill::Track(elementId, element);
 
     auto* state = GetStyleVariableState();
     if (!state) {
@@ -11464,6 +11586,15 @@ void ProcessAllStylesFromSettings() {
 
     StyleConstants styleConstants = LoadStyleConstants(
         theme ? theme->styleConstants : std::vector<PCWSTR>{});
+
+    // User constants are ordered before theme constants with the same name.
+    light_fill::g_value.reset();
+    for (const auto& [name, value] : styleConstants) {
+        if (name == L"TranslucentLightFill") {
+            light_fill::g_value = value;
+            break;
+        }
+    }
 
     if (theme) {
         for (const auto& themeTargetStyle : theme->targetStyles) {
