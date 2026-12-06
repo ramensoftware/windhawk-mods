@@ -20175,7 +20175,7 @@ struct TrackingGroup {
     bool             hasOriginalMargin = false;
     Grid             targetGrid = nullptr;
     winrt::event_token layoutUpdateToken{};
-    struct Member { Grid grid; std::wstring side; };  // side: "left" or "right"
+    struct Member { Grid grid; std::wstring side; bool placed = false; };  // side: "left" or "right"
     std::vector<Member> members;   // stacking order per side: earliest-attached sits nearest the anchor
     bool             startButtonModActive = false;
     double           startButtonOffset = 0.0;
@@ -20195,8 +20195,13 @@ struct TrackingGroup {
     ULONGLONG unsettledSince = 0;
     bool      frozen = false;
     ULONGLONG frozenSince = 0;
+    // A member's spot that leaps further than the room change explains, held
+    // since then (see RecomputeTrackingGroup).
+    ULONGLONG jumpSince = 0;
 };
 static constexpr ULONGLONG TRACKING_FROZEN_RETRY_MS = 3000;
+static constexpr double    TRACKING_JUMP_SLACK      = 96.0;
+static constexpr ULONGLONG TRACKING_JUMP_CONFIRM_MS = 1200;
 static constexpr int       TRACKING_MAX_UNSETTLED_PASSES = 40;
 static constexpr ULONGLONG TRACKING_UNSETTLED_WINDOW_MS  = 1000;
 [[clang::no_destroy]] static std::optional<std::unordered_map<std::wstring, TrackingGroup>> g_trackingGroups{std::in_place};
@@ -20439,6 +20444,15 @@ static void RecomputeTrackingGroup(const std::wstring& groupKey) {
         }
         double anchorExtent = vertical ? posRef.ActualHeight() : posRef.ActualWidth();
         double cumulativeNear = 0.0, cumulativeFar = 0.0;
+        const ULONGLONG now = GetTickCount64();
+        // With a taskbar theme that moves or narrows the taskbar (Windows 11
+        // Taskbar Styler and the like), the anchor's place reads wrong for a few
+        // hundred ms after the player changes width (the visualizer hiding on
+        // pause): the player flashed to the screen's edge and back on every
+        // play and pause. A leap further than the room change explains waits
+        // until it's still wanted a second later; a real one only comes late.
+        const double expectedMove = std::abs(totalNear - curNear) + std::abs(totalFar - curFar) + TRACKING_JUMP_SLACK;
+        bool heldJump = false;
         for (size_t i = 0; i < grp.members.size(); i++) {
             Grid& mgrid = grp.members[i].grid;
             if (!mgrid) continue;
@@ -20457,14 +20471,29 @@ static void RecomputeTrackingGroup(const std::wstring& groupKey) {
             auto pm = mgrid.Margin();
             double curPos = vertical ? pm.Top : pm.Left;
             if (std::abs(curPos - pos) > 1.0) {
+                if (grp.members[i].placed && std::abs(pos - curPos) > expectedMove) {
+                    if (!grp.jumpSince) {
+                        grp.jumpSince = now;
+                        double shownAt = 0;
+                        try {
+                            auto p = posRef.TransformToVisual(grp.targetGrid).TransformPoint({0, 0});
+                            shownAt = vertical ? p.Y : p.X;
+                        } catch (...) { LOG_IGNORED_EXCEPTION(); }
+                        Wh_Log(L"RecomputeTrackingGroup: %s holds a leap from %.0f to %.0f (anchor at %.0f, %s; shown at %.0f; room %.0f)",
+                               groupKey.c_str(), curPos, pos, anchorStart, fromSlot ? L"slot" : L"placed", shownAt, totalNear);
+                    }
+                    if (now - grp.jumpSince < TRACKING_JUMP_CONFIRM_MS) { heldJump = true; continue; }
+                }
                 if (vertical) mgrid.Margin({0, pos, 0, 0});
                 else          mgrid.Margin({pos, 0, 0, 0});
                 changedAny = true;
             }
+            grp.members[i].placed = true;
         }
+        if (heldJump) SettleTrackingGroupSoon(groupKey);   // looked at again, then taken if it stays
+        else grp.jumpSince = 0;
 
         if (changedAny) SettleTrackingGroupSoon(groupKey);
-        const ULONGLONG now = GetTickCount64();
         if (changedAny && grp.unsettledPasses > 0 && now - grp.unsettledSince > TRACKING_UNSETTLED_WINDOW_MS)
             grp.unsettledPasses = 0;  // the last burst was long ago, this is a new change
         if (!changedAny) {
@@ -23606,7 +23635,7 @@ static DWORD WINAPI TimerThreadProc(void*) {
     std::wstring hotkeyFor;
     auto applyHotkey = [&]() {
         if (hotkeyOn) { UnregisterHotKey(nullptr, 1); hotkeyOn = false; }
-        hotkeyFor = g_settings.miniPlayerHotkey;
+        hotkeyFor = SettingNow(L"PlayerMenuSettings.miniPlayerHotkey", L"", true);   // not g_settings: a live apply rewrites it
         UINT mods = 0, vk = 0;
         if (!TrimCopy(hotkeyFor).empty()) {
             if (!ParseHotkey(hotkeyFor, mods, vk))
@@ -23634,7 +23663,7 @@ static DWORD WINAPI TimerThreadProc(void*) {
         if (themeKeyChanged && hKey) RegNotifyChangeKeyValue(hKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET, hEvent, TRUE);
         if (themeKeyChanged && g_applyingSettings) g_themeChangePending = true;
         if (g_applyingSettings) continue;
-        if (g_settings.miniPlayerHotkey != hotkeyFor) applyHotkey();
+        if (SettingNow(L"PlayerMenuSettings.miniPlayerHotkey", L"", true) != hotkeyFor) applyHotkey();
 
         // Must run before the hWnd fallback below, which would otherwise replace
         // g_taskbarWnd and hide the very mismatch this check looks for.
@@ -27510,6 +27539,7 @@ static constexpr LocRow LOC_TABLE[] = {
     { L"How much of the color covers the Acrylic.", L"Скільки кольору вкриває Acrylic.", L"Сколько цвета покрывает Acrylic.", L"Wie viel Farbe über dem Acrylic liegt.", L"Acrylic पर कितना रंग हो।", L"颜色覆盖 Acrylic 的程度。", L"顏色覆蓋 Acrylic 的程度。", L"Cuánto color cubre el Acrylic.", L"La part de couleur sur l'Acrylic.", L"Quanto da cor cobre o Acrylic.", L"Quanto colore copre l'Acrylic.", L"Ile koloru pokrywa Acrylic.", L"Rengin Acrylic'i ne kadar kapladığı.", L"Acrylic にかかる色の量。", L"Acrylic을 덮는 색의 양." },
     { L"How see-through Acrylic, Mica and Glass are.", L"Наскільки прозорі Acrylic, Mica і скло.", L"Насколько прозрачны Acrylic, Mica и стекло.", L"Wie durchsichtig Acrylic, Mica und Glas sind.", L"Acrylic, Mica और ग्लास कितने पारदर्शी हों।", L"Acrylic、Mica 和玻璃的透明程度。", L"Acrylic、Mica 和玻璃的透明程度。", L"Cuánto se transparentan Acrylic, Mica y Cristal.", L"La transparence d'Acrylic, Mica et Verre.", L"O quanto Acrylic, Mica e Vidro são transparentes.", L"Quanto sono trasparenti Acrylic, Mica e Vetro.", L"Jak przezroczyste są Acrylic, Mica i Szkło.", L"Acrylic, Mica ve Cam'ın ne kadar saydam olduğu.", L"Acrylic、Mica、ガラスの透け具合。", L"Acrylic, Mica, 유리의 투명도." },
     { L"Window color", L"Колір вікна", L"Цвет окна", L"Fensterfarbe", L"विंडो का रंग", L"窗口颜色", L"視窗色彩", L"Color de la ventana", L"Couleur de la fenêtre", L"Cor da janela", L"Colore della finestra", L"Kolor okna", L"Pencere rengi", L"ウィンドウの色", L"창 색상" },
+    { L"Custom", L"Власний", L"Свой", L"Eigene", L"कस्टम", L"自定义", L"自訂", L"Personalizado", L"Personnalisée", L"Personalizada", L"Personalizzato", L"Własny", L"Özel", L"カスタム", L"사용자 지정" },
     { L"Custom color", L"Власний колір", L"Свой цвет", L"Eigene Farbe", L"कस्टम रंग", L"自定义颜色", L"自訂色彩", L"Color personalizado", L"Couleur personnalisée", L"Cor personalizada", L"Colore personalizzato", L"Własny kolor", L"Özel renk", L"カスタム色", L"사용자 지정 색" },
     { L"Title bar color", L"Колір рядка заголовка", L"Цвет строки заголовка", L"Farbe der Titelleiste", L"शीर्षक पट्टी का रंग", L"标题栏颜色", L"標題列色彩", L"Color de la barra de título", L"Couleur de la barre de titre", L"Cor da barra de título", L"Colore della barra del titolo", L"Kolor paska tytułu", L"Başlık çubuğu rengi", L"タイトル バーの色", L"제목 표시줄 색" },
     { L"Colour of the sliders and toggles here.", L"Колір повзунків і перемикачів тут.", L"Цвет ползунков и переключателей здесь.", L"Farbe der Regler und Schalter hier.", L"यहाँ के स्लाइडर और टॉगल का रंग।", L"此处滑块和开关的颜色。", L"此處滑桿和開關的色彩。", L"Color de los controles deslizantes e interruptores de aquí.", L"Couleur des curseurs et interrupteurs ici.", L"Cor dos controles deslizantes e botões aqui.", L"Colore di cursori e interruttori qui.", L"Kolor suwaków i przełączników w tym oknie.", L"Buradaki kaydırıcıların ve anahtarların rengi.", L"ここのスライダーとスイッチの色です。", L"여기의 슬라이더와 토글 색입니다." },
@@ -27627,8 +27657,7 @@ static UiLanguage WindowsUiLanguage() {
 }
 
 static UiLanguage ResolveSettingsUiLanguage() {
-    const std::wstring lang = GetSettingOverride(L"SettingsWindowSettings.settingsLanguage",
-                                                 g_settings.settingsLanguage);
+    const std::wstring lang = SettingNow(L"SettingsWindowSettings.settingsLanguage", L"auto");
     if (lang.empty() || lang == L"auto") return WindowsUiLanguage();
     if (lang == L"uk") return UiLanguage::Ukrainian;
     if (lang == L"ru") return UiLanguage::Russian;
@@ -29420,6 +29449,18 @@ static wuxc::Button MakeColorButton(const std::wstring& key, const std::wstring&
 }
 
 // State of one open color panel.
+// The picker's "Custom" preset: one color of the user's own, kept in the mod's
+// storage (not a setting). An edit made while it's the picked color becomes the
+// new Custom color; picking another preset leaves it as it was.
+static constexpr wchar_t PICKER_CUSTOM_KEY[] = L"PickerCustomColor";
+static constexpr wchar_t PICKER_CUSTOM_PRESET[] = L"custom";   // stands for it in the preset list
+static std::wstring SavedCustomColor() {
+    wchar_t buf[64] = {};
+    Wh_GetStringValue(PICKER_CUSTOM_KEY, buf, ARRAYSIZE(buf));
+    winrt::Windows::UI::Color c;
+    return *buf && TryParsePlainColor(buf, c) ? std::wstring(buf) : std::wstring(L"57 193 253");
+}
+
 struct ColorPickerState {
     std::wstring key, value;
     bool dual = false;         // light$dark pair
@@ -29567,9 +29608,14 @@ static void RepaintColorPicker(ColorPickerState& st) {
     const std::wstring whole = EditedHalf(st);
     const std::wstring half = EditedEnd(st);
     const bool gradient = EditedIsGradient(st);
-    for (auto& [value, ring] : st.chips) {
+    const std::wstring custom = SavedCustomColor();
+    for (auto& [preset, ring] : st.chips) {
+        const bool isCustom = preset == PICKER_CUSTOM_PRESET;
+        const std::wstring& value = isCustom ? custom : preset;
         const bool picked = value.find(L'>') != std::wstring::npos ? value == whole : value == half;
         if (ring) ring.BorderBrush(picked ? AccentBrush() : Brush(0, 0, 0, 0));
+        if (isCustom && ring)
+            if (auto dot = ring.Child().try_as<wuxc::Border>()) PaintColorDot(dot, value);
     }
     for (int i = 0; i < (int)st.fillSegments.size(); i++) {
         auto seg = st.fillSegments[i].get();
@@ -29680,7 +29726,11 @@ static void CommitColorValue(ColorPickerState& st, const std::wstring& v) {
 
 // A color for the edited one: inside a gradient it replaces that color; a
 // whole gradient (a preset) replaces the half.
-[[maybe_unused]] static void CommitColorEnd(ColorPickerState& st, const std::wstring& v) {
+[[maybe_unused]] static void CommitColorEnd(ColorPickerState& st, const std::wstring& v, bool preset = false) {
+    // Changed while Custom is the picked color: Custom changes with it.
+    winrt::Windows::UI::Color plain;
+    if (!preset && EditedEnd(st) == SavedCustomColor() && TryParsePlainColor(v, plain))
+        Wh_SetStringValue(PICKER_CUSTOM_KEY, v.c_str());
     auto parts = GradientParts(EditedHalf(st));
     std::wstring half;
     if (parts.size() > 1 && v.find(L'>') == std::wstring::npos) {
@@ -30682,14 +30732,15 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
         spectrumColumn.Children().Append(editor);
     }
 
-    // Presets: the album's colors, then the others with the Windows accent among
-    // them (its lighter and darker shades still work when typed or set before).
+    // Presets: the album's colors, the Windows accent with its darker and lighter
+    // shades, then the others.
     {
-        static const wchar_t* const ROW_CAPTIONS[] = { L"Album colors", L"Other colors" };
+        static const wchar_t* const ROW_CAPTIONS[] = { L"Album colors", L"Windows accent", L"Other colors" };
         int rowIndex = 0;
         static const wchar_t* const ROWS[][8] = {
             { L"-6 -6 -1", L"-6 -6 -2", L"-6 -6 -5", L"-6 -6 -3", L"-6 -6 -4", nullptr },
-            { L"-2 -2 -2", L"-1 -1 -1", L"-3 -3 -3", L"255 255 255", L"0 0 0", L"", nullptr },   // gradients: Fill above
+            { L"-1 -1 -7", L"-1 -1 -6", L"-1 -1 -5", L"-1 -1 -1", L"-1 -1 -2", L"-1 -1 -3", L"-1 -1 -4", nullptr },   // darkest to lightest
+            { L"-2 -2 -2", PICKER_CUSTOM_PRESET, L"255 255 255", L"0 0 0", L"", nullptr },   // gradients: Fill above
         };
         for (auto& rowValues : ROWS) {
             side.Children().Append(caption(ROW_CAPTIONS[rowIndex++]));
@@ -30701,7 +30752,9 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
                 if (!pv) break;
                 if (!*pv && !ColorAllowsEmpty(st->key)) continue;  // "match the buttons"
                 if (wcschr(pv, L'>') && !st->gradientAllowed) continue;
-                const std::wstring value = pv;
+                const std::wstring preset = pv;
+                const bool isCustom = preset == PICKER_CUSTOM_PRESET;
+                const std::wstring value = isCustom ? SavedCustomColor() : preset;
                 wuxc::Border ring;  // accent ring around the selected preset
                 ring.Width(38);
                 ring.Height(38);
@@ -30711,7 +30764,7 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
                 ring.HorizontalAlignment(wux::HorizontalAlignment::Center);
                 ring.Child(MakeColorDot(30, value));
                 wuxc::TextBlock name;
-                name.Text(hstring{ PresetShortName(value) });
+                name.Text(hstring{ isCustom ? Loc(L"Custom") : PresetShortName(value) });
                 name.FontSize(11);
                 name.Opacity(0.75);
                 name.TextAlignment(wux::TextAlignment::Center);
@@ -30722,9 +30775,11 @@ static wuxc::Border MakeColorPickerPanel(const std::wstring& key, wuxc::Button c
                 chip.Background(Brush(0, 0, 0, 0));
                 chip.Children().Append(ring);
                 chip.Children().Append(name);
-                wuxc::ToolTipService::SetToolTip(chip, winrt::box_value(hstring{ ColorValueName(value) }));
-                chip.Tapped([st, value](auto const&, auto const&) { CommitColorEnd(*st, value); });
-                st->chips.emplace_back(value, ring);
+                wuxc::ToolTipService::SetToolTip(chip, winrt::box_value(hstring{ isCustom ? Loc(L"Custom color") : ColorValueName(value) }));
+                chip.Tapped([st, preset, isCustom](auto const&, auto const&) {
+                    CommitColorEnd(*st, isCustom ? SavedCustomColor() : preset, /*preset*/ true);
+                });
+                st->chips.emplace_back(preset, ring);
                 row.Children().Append(chip);
             }
             side.Children().Append(row);
