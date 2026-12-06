@@ -28,6 +28,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 ### System Changes and Persistence
 * **What Windows Stores**: The mod assigns backgrounds using `IVirtualDesktopManagerInternal::SetDesktopWallpaper`. Windows persists per-desktop wallpapers in the user registry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops\Desktops\{GUID}`.
 * **Restoration on Exit**: When `restoreOriginalOnUnload` is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.
+* **Position Sync & Cloned Overrides**: Assignments follow desktop positions when desktops are created, removed, or reordered. If a newly created unassigned desktop inherits an override wallpaper from the active desktop, the mod reverts it to the pre-mod baseline wallpaper (without creating a per-desktop backup for that new desktop).
 
 ### Compatibility Note
 * Designed specifically for Windows 11 Version 24H2 and newer (Build 26100+).
@@ -69,6 +70,7 @@ Source code, issue tracker & roadmap: [GitHub Repository](https://github.com/Dev
 #include <objectarray.h>
 #include <shlwapi.h>
 #include <winstring.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <atomic>
@@ -239,13 +241,13 @@ std::wstring NormalizeInputPath(std::wstring path) {
     return path;
 }
 
-bool IsValidImageFile(const std::wstring& path) {
+bool FileExists(const std::wstring& path) {
     if (path.empty()) return false;
     DWORD attrs = GetFileAttributesW(path.c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-bool IsPathInList(const std::vector<std::wstring>& list, const std::wstring& path) {
+bool ContainsNoCase(const std::vector<std::wstring>& list, const std::wstring& path) {
     for (const auto& item : list) {
         if (_wcsicmp(item.c_str(), path.c_str()) == 0) {
             return true;
@@ -271,7 +273,7 @@ void LoadSettings() {
     for (size_t i = 0; i < ARRAYSIZE(DESKTOP_SETTING_NAMES); i++) {
         std::wstring raw = NormalizeInputPath(
             WindhawkUtils::StringSetting(Wh_GetStringSetting(DESKTOP_SETTING_NAMES[i])).get());
-        if (!raw.empty() && !IsValidImageFile(raw)) {
+        if (!raw.empty() && !FileExists(raw)) {
             Wh_Log(L"Ignoring missing or invalid wallpaper path for %s: %s",
                    DESKTOP_SETTING_NAMES[i], raw.c_str());
             g_settings.desktopOverrides[i].clear();
@@ -305,10 +307,7 @@ void LoadSettings() {
                                 _wcsicmp(ext, L".png") == 0 ||
                                 _wcsicmp(ext, L".bmp") == 0 ||
                                 _wcsicmp(ext, L".webp") == 0)) {
-                        std::wstring fullPath = basePath + fd.cFileName;
-                        if (!IsPathInList(g_folderWallpapers, fullPath)) {
-                            g_folderWallpapers.push_back(std::move(fullPath));
-                        }
+                        g_folderWallpapers.push_back(basePath + fd.cFileName);
                     }
                 }
             } while (FindNextFileW(hFind, &fd));
@@ -409,7 +408,7 @@ std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
 void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     if (!pMgr) return;
 
-    IObjectArray* pDesktops = nullptr;
+    Microsoft::WRL::ComPtr<IObjectArray> pDesktops;
     HRESULT hrDesktops = pMgr->GetDesktops(&pDesktops);
     if (FAILED(hrDesktops) || !pDesktops) {
         if (IsDisconnectedHr(hrDesktops) && g_hWndMsg) {
@@ -427,19 +426,19 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     size_t folderCursor = 0;
 
     for (UINT i = 0; i < count; i++) {
-        IVirtualDesktop* pDesktop = nullptr;
-        if (SUCCEEDED(pDesktops->GetAt(i, IID_IVirtualDesktop, (void**)&pDesktop)) && pDesktop) {
+        Microsoft::WRL::ComPtr<IVirtualDesktop> pDesktop;
+        if (SUCCEEDED(pDesktops->GetAt(i, IID_IVirtualDesktop, &pDesktop)) && pDesktop) {
             GUID id{};
             pDesktop->GetId(&id);
             WCHAR guidStr[40] = {0};
             StringFromGUID2(id, guidStr, ARRAYSIZE(guidStr));
             const bool isNewDesktop = !isInitialEnumeration && guidStr[0] != L'\0' &&
-                                      !IsPathInList(g_seenDesktopGuids, guidStr);
-            if (guidStr[0] != L'\0' && !IsPathInList(g_seenDesktopGuids, guidStr)) {
+                                      !ContainsNoCase(g_seenDesktopGuids, guidStr);
+            if (guidStr[0] != L'\0' && !ContainsNoCase(g_seenDesktopGuids, guidStr)) {
                 g_seenDesktopGuids.push_back(guidStr);
             }
 
-            std::wstring currentWallpaper = GetDesktopWallpaperPath(pDesktop);
+            std::wstring currentWallpaper = GetDesktopWallpaperPath(pDesktop.Get());
 
             if (hasAnyTarget && baseline.empty()) {
                 std::wstring existingBackup = (guidStr[0] != L'\0') ? GetStoredOriginal(guidStr) : L"";
@@ -462,10 +461,8 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
                 }
 
                 if (_wcsicmp(currentWallpaper.c_str(), targetWallpaper.c_str()) != 0) {
-                    HRESULT hrSet = ApplyWallpaperPath(pMgr, pDesktop, targetWallpaper);
+                    HRESULT hrSet = ApplyWallpaperPath(pMgr, pDesktop.Get(), targetWallpaper);
                     if (IsDisconnectedHr(hrSet)) {
-                        pDesktop->Release();
-                        pDesktops->Release();
                         if (g_hWndMsg) PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
                         return;
                     }
@@ -473,10 +470,8 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
             } else if (guidStr[0] != L'\0') {
                 std::wstring stored = GetStoredOriginal(guidStr);
                 if (!stored.empty()) {
-                    HRESULT hrRestore = RestoreDesktopFromBackup(pMgr, pDesktop, guidStr);
+                    HRESULT hrRestore = RestoreDesktopFromBackup(pMgr, pDesktop.Get(), guidStr);
                     if (IsDisconnectedHr(hrRestore)) {
-                        pDesktop->Release();
-                        pDesktops->Release();
                         if (g_hWndMsg) PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
                         return;
                     }
@@ -484,25 +479,20 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
                     // Newly created unassigned desktop cloned an override wallpaper; revert to baseline.
                     std::wstring baselineTarget = (baseline == SYSTEM_DEFAULT_WALLPAPER_TAG) ? L"" : baseline;
                     if (_wcsicmp(currentWallpaper.c_str(), baselineTarget.c_str()) != 0) {
-                        HRESULT hrBaseline = ApplyWallpaperPath(pMgr, pDesktop, baselineTarget);
+                        HRESULT hrBaseline = ApplyWallpaperPath(pMgr, pDesktop.Get(), baselineTarget);
                         if (IsDisconnectedHr(hrBaseline)) {
-                            pDesktop->Release();
-                            pDesktops->Release();
                             if (g_hWndMsg) PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
                             return;
                         }
                     }
                 }
             }
-            pDesktop->Release();
         }
     }
 
     if (!hasAnyTarget) {
         Wh_DeleteValue(BASELINE_WALLPAPER_KEY);
     }
-
-    pDesktops->Release();
 }
 
 void RestoreOriginalWallpapers(IVirtualDesktopManagerInternal* pMgr) {
