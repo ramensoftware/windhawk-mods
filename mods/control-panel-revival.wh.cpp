@@ -2,13 +2,12 @@
 // @id              control-panel-revival
 // @name            Control Panel Revival
 // @description     Stops Windows 11 from redirecting Control Panel pages (System, Troubleshooting, Fonts, ...) to the Settings app
-// @version         4.0.0
+// @version         4.3.0
 // @author          AdmXP8
 // @github          https://github.com/AdmXP8
 // @include         explorer.exe
-// @include         rundll32.exe
 // @architecture    x86-64
-// @compilerOptions -lshlwapi -lntdll
+// @compilerOptions -lshlwapi -lntdll -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -24,19 +23,26 @@ This mod lets the classic pages open again.
 * Troubleshooting, Installed Updates, Default Programs, Fonts, Devices and Printers
 * Network and Sharing Center > advanced sharing settings
 * Control Panel task links that lead to those pages
+* Any other classic applet that is installed again (for example Display,
+  brought back with a Control Panel pack) but that Windows still sends to
+  Settings
 
-Everything else is left alone: a comparison is only changed when Control
-Panel's own UI code makes it, so unrelated shell behaviour keeps working.
+## Settings
+
+* **Restore: ...** - one switch per built-in page, plus one for the advanced
+  sharing link in Network and Sharing Center. Turn one off to let it open in
+  Settings again.
+* **Custom applets** - extra applets to restore, as canonical names
+  (`Microsoft.Display`) or GUIDs.
 
 ## What it does not do
 
 It does not unhide Control Panel items that Windows hides on purpose. For
-those there is the **Applet GUIDs to try to unhide** setting below, plus the
-separate `restore-classic-cpls` mod, which covers some of them.
+that, see the separate `restore-classic-cpls` mod, which covers some of them.
 
 ### Tested on:
 
-* Windows 11 25h2 , 24h2
+* Windows 11 25h2 , 24h2 ,23h2
 * Windows 10 1709
 
 */
@@ -44,30 +50,36 @@ separate `restore-classic-cpls` mod, which covers some of them.
 
 // ==WindhawkModSettings==
 /*
-- extraGuids: [""]
-  $name: Extra GUIDs to un redirect
+- EnableSystem: true
+  $name: "Restore: System"
   $description: >-
-    One entry per row. GUIDs can be written with or without braces and with or
-    without the "::" prefix; canonical names (Microsoft.Something) also work.
-    An empty row ends the list.
-- unhideGuids: [""]
-  $name: Applet GUIDs to try to unhide (experimental)
+    Open the classic page instead of the Settings app. The same applies to the
+    other "Restore" switches.
+- EnableTroubleshooting: true
+  $name: "Restore: Troubleshooting"
+- EnableInstalledUpdates: true
+  $name: "Restore: Installed Updates"
+- EnableDefaultPrograms: true
+  $name: "Restore: Default Programs"
+- EnableFonts: true
+  $name: "Restore: Fonts"
+- EnableDevicesAndPrinters: true
+  $name: "Restore: Devices and Printers"
+- EnableNetworkAdvancedSharing: true
+  $name: "Restore: Advanced sharing settings"
   $description: >-
-    Same format as above. Items listed here have the comparison that marks
-    them hidden blocked, including when shell32 asks for it. Best effort only.
-- passThroughNames: [""]
-  $name: Applets to leave redirected
+    The link in Network and Sharing Center that opens the classic advanced
+    sharing settings instead of Settings.
+- CustomApplets: [""]
+  $name: Custom applets
   $description: >-
-    Canonical names (for example Microsoft.WindowsUpdate) whose redirect to
-    Settings should be kept, so the click does not end up doing nothing.
-- discoveryMode: false
-  $name: Discovery mode (diagnostics)
-  $description: >-
-    Logs every equal comparison that involves a "::{GUID}"-looking string,
-    with the module and offset of the caller. Verbose.
+    Extra applets to restore, one per row: canonical names (Microsoft.Display)
+    or GUIDs (with or without braces and the "::" prefix). They are restored
+    whenever Windows maps them to Settings, without the installed-applet
+    check. Used for the Settings mapping only. An empty row ends the list.
 */
 // ==/WindhawkModSettings==
-
+/*display applet exist on 1507&1607 but after 1607 screen settings link is redirected to the settings*/
 #include <windows.h>
 #include <shlwapi.h>
 #include <stdio.h>
@@ -80,37 +92,42 @@ separate `restore-classic-cpls` mod, which covers some of them.
 #define CPR_NOINLINE __declspec(noinline)
 #endif
 
-//targets
-static const WCHAR* kRedirectGuids[] = {
-    L"::{BB06C0E4-D293-4F75-8A90-CB05B6477EEE}",  //System
-    L"::{C58C4893-3BE0-4B45-ABB5-A63E4B8C8651}",  //Troubleshooting
-    L"::{D450A8A1-9568-45C7-9C0E-B4F9FB4537BD}",  //Installed Updates
-    L"::{17CD9488-1228-4B2F-88CE-4298E93E0966}",  //Default Programs
-    L"::{BD84B380-8CA2-1069-AB1D-08000948F534}",  //Fonts
-    L"::{A8A91A66-3A7D-4424-8D24-04E180695C7A}",  //Devices and Printers
-};
-
-//target...
-static const WCHAR kDevicesAndPrinters[] =
-    L"::{A8A91A66-3A7D-4424-8D24-04E180695C7A}";  //devices and printers
-
-//another target
 static const WCHAR kNetAdvancedSuffix[] =
-    L"\\::{8E908FC9-BECC-40F6-915B-F4CA0E70D03D}\\Advanced";  //advance sharing settings (it's important for homegroup if u can port it)
+    L"\\::{8E908FC9-BECC-40F6-915B-F4CA0E70D03D}\\Advanced";  /*advance sharing settings (it's important for homegroup if u can port it)*/
 
 #define SCOPE_EF       0x1u
 #define SCOPE_SHELL32  0x2u
 
+struct BuiltInApplet {
+    const WCHAR* guid;
+    const WCHAR* canonical;
+    const WCHAR* setting;
+    DWORD scope;
+    volatile LONG enabled;
+};
+
+static BuiltInApplet g_builtIn[] = {
+    {L"::{BB06C0E4-D293-4F75-8A90-CB05B6477EEE}", L"Microsoft.System",
+     L"EnableSystem", SCOPE_EF, 1},
+    {L"::{C58C4893-3BE0-4B45-ABB5-A63E4B8C8651}", L"Microsoft.Troubleshooting",
+     L"EnableTroubleshooting", SCOPE_EF, 1},
+    {L"::{D450A8A1-9568-45C7-9C0E-B4F9FB4537BD}", L"Microsoft.InstalledUpdates",
+     L"EnableInstalledUpdates", SCOPE_EF, 1},
+    {L"::{17CD9488-1228-4B2F-88CE-4298E93E0966}", L"Microsoft.DefaultPrograms",
+     L"EnableDefaultPrograms", SCOPE_EF, 1},
+    {L"::{BD84B380-8CA2-1069-AB1D-08000948F534}", L"Microsoft.Fonts",
+     L"EnableFonts", SCOPE_EF, 1},
+    /*on some builds the decision for this one is made inside shell32*/
+    {L"::{A8A91A66-3A7D-4424-8D24-04E180695C7A}", L"Microsoft.DevicesAndPrinters",
+     L"EnableDevicesAndPrinters", SCOPE_EF | SCOPE_SHELL32, 1},
+};
+
 static const int kMaxExtra = 32;
 static const int kMaxIdLen = 64;
 
-static WCHAR g_extraGuids[kMaxExtra][kMaxIdLen];
-static volatile LONG g_extraGuidCount = 0;
-static WCHAR g_unhideGuids[kMaxExtra][kMaxIdLen];
-static volatile LONG g_unhideGuidCount = 0;
-static WCHAR g_passNames[kMaxExtra][kMaxIdLen];
-static volatile LONG g_passNameCount = 0;
-static volatile LONG g_discoveryMode = 0;
+static WCHAR g_customApplets[kMaxExtra][kMaxIdLen];
+static volatile LONG g_customCount = 0;
+static volatile LONG g_netAdvancedEnabled = 1;
 
 static size_t BoundedLen(const WCHAR* s, size_t maxLen) {
     size_t n = 0;
@@ -158,12 +175,12 @@ static bool NormalizeAppletId(const WCHAR* raw, WCHAR* dst, size_t cchDst) {
         return true;
     }
     if (tmp[0] == L'{' && tmp[len - 1] == L'}') {
-        _snwprintf(dst, cchDst, L"::%s", tmp);
+        _snwprintf(dst, cchDst, L"::%ls", tmp);
         dst[cchDst - 1] = 0;
         return true;
     }
     if (LooksLikeBareGuid(tmp, len)) {
-        _snwprintf(dst, cchDst, L"::{%s}", tmp);
+        _snwprintf(dst, cchDst, L"::{%ls}", tmp);
         dst[cchDst - 1] = 0;
         return true;
     }
@@ -172,7 +189,7 @@ static bool NormalizeAppletId(const WCHAR* raw, WCHAR* dst, size_t cchDst) {
 }
 
 static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
-                     volatile LONG* count, bool normalize) {
+                     volatile LONG* count) {
     InterlockedExchange(count, 0);
     LONG n = 0;
     for (int i = 0; i < kMaxExtra; i++) {
@@ -180,30 +197,14 @@ static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
         bool has = s && *s;
         if (has) {
             WCHAR norm[kMaxIdLen];
-            const WCHAR* value = s;
-            if (normalize) {
-                if (NormalizeAppletId(s, norm, kMaxIdLen)) {
-                    value = norm;
-                    if (_wcsicmp(norm, s) != 0) {
-                        Wh_Log(L"%s[%d]: \"%s\" -> \"%s\"", key, i, s, norm);
-                    }
-                } else {
-                    Wh_Log(L"%s[%d]: ignoring unusable entry (\"%s\")", key, i, s);
-                    value = nullptr;
+            if (!NormalizeAppletId(s, norm, kMaxIdLen)) {
+                Wh_Log(L"%s[%d]: ignoring unusable entry (\"%s\")", key, i, s);
+            } else {
+                if (_wcsicmp(norm, s) != 0) {
+                    Wh_Log(L"%s[%d]: \"%s\" -> \"%s\"", key, i, s, norm);
                 }
-            }
-            if (value) {
-                size_t len = wcslen(value);
-                if (len >= (size_t)kMaxIdLen) {
-                    Wh_Log(L"%s[%d]: ignoring entry, too long (%u chars)",
-                           key, i, (unsigned)len);
-                } else if (n < kMaxExtra) {
-                    wcscpy(dst[n], value);
-                    n++;
-                } else {
-                    Wh_Log(L"%s: more than %d entries, ignoring the rest",
-                           key, kMaxExtra);
-                }
+                wcscpy(dst[n], norm);
+                n++;
             }
         }
         Wh_FreeStringSetting(s);
@@ -213,14 +214,17 @@ static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
 }
 
 static void LoadSettings() {
-    LoadList(L"extraGuids", g_extraGuids, &g_extraGuidCount, true);
-    LoadList(L"unhideGuids", g_unhideGuids, &g_unhideGuidCount, true);
-    LoadList(L"passThroughNames", g_passNames, &g_passNameCount, false);
-    InterlockedExchange(&g_discoveryMode,
-                        Wh_GetIntSetting(L"discoveryMode") ? 1 : 0);
-    Wh_Log(L"settings: extra=%d unhide=%d passthrough=%d discovery=%d",
-           (int)g_extraGuidCount, (int)g_unhideGuidCount,
-           (int)g_passNameCount, (int)g_discoveryMode);
+    for (auto& a : g_builtIn) {
+        InterlockedExchange(&a.enabled, Wh_GetIntSetting(a.setting) ? 1 : 0);
+    }
+    InterlockedExchange(&g_netAdvancedEnabled,
+                        Wh_GetIntSetting(L"EnableNetworkAdvancedSharing") ? 1 : 0);
+    LoadList(L"CustomApplets", g_customApplets, &g_customCount);
+    Wh_Log(L"settings: builtin=%d%d%d%d%d%d netadv=%d custom=%d",
+           (int)g_builtIn[0].enabled, (int)g_builtIn[1].enabled,
+           (int)g_builtIn[2].enabled, (int)g_builtIn[3].enabled,
+           (int)g_builtIn[4].enabled, (int)g_builtIn[5].enabled,
+           (int)g_netAdvancedEnabled, (int)g_customCount);
 }
 
 void Wh_ModSettingsChanged() {
@@ -229,7 +233,7 @@ void Wh_ModSettingsChanged() {
 
 static thread_local bool g_inLog = false;
 static volatile LONG g_skipLogged = 0;
-static volatile LONG g_discLogged = 0;
+static volatile LONG g_blockLogged = 0;
 static volatile LONG g_mapLogged = 0;
 
 static HMODULE g_selfModule = nullptr;
@@ -345,40 +349,13 @@ static bool MatchTarget(const WCHAR* s, int cch, DWORD* scopeOut) {
     }
     if (len < 8) return false;
 
-    for (auto g : kRedirectGuids) {
-        if (_wcsicmp(buf, g) == 0) {
-            DWORD scope = SCOPE_EF;
-            if (_wcsicmp(buf, kDevicesAndPrinters) == 0) scope |= SCOPE_SHELL32;
-            *scopeOut = scope;
+    for (auto& a : g_builtIn) {
+        if (a.enabled && _wcsicmp(buf, a.guid) == 0) {
+            *scopeOut = a.scope;
             return true;
         }
     }
 
-    LONG n = g_extraGuidCount;
-    for (LONG i = 0; i < n; i++) {
-        if (_wcsicmp(buf, g_extraGuids[i]) == 0) {
-            *scopeOut = SCOPE_EF;
-            return true;
-        }
-    }
-
-    n = g_unhideGuidCount;
-    for (LONG i = 0; i < n; i++) {
-        if (_wcsicmp(buf, g_unhideGuids[i]) == 0) {
-            *scopeOut = SCOPE_EF | SCOPE_SHELL32;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-static bool IsPassThroughName(const WCHAR* name) {
-    if (!name) return false;
-    LONG n = g_passNameCount;
-    for (LONG i = 0; i < n; i++) {
-        if (_wcsicmp(name, g_passNames[i]) == 0) return true;
-    }
     return false;
 }
 
@@ -403,28 +380,6 @@ int WINAPI CompareStringOrdinal_hook(LPCWCH a, int ca, LPCWCH b, int cb,
 
     void* ret = __builtin_return_address(0);
 
-    if (g_discoveryMode) {
-        const WCHAR* cand = nullptr;
-        int candCch = 0;
-        if (b && cb != 0 && b[0] == L':' && b[1] == L':' && b[2] == L'{') {
-            cand = b; candCch = cb;
-        } else if (a && ca != 0 && a[0] == L':' && a[1] == L':' && a[2] == L'{') {
-            cand = a; candCch = ca;
-        }
-        if (cand && InterlockedIncrement(&g_discLogged) <= 500) {
-            WCHAR outBuf[80], where[96];
-            CopyForLog(cand == b ? a : b, cand == b ? ca : cb, outBuf,
-                       ARRAYSIZE(outBuf));
-            FormatAddr(ret, where, 96);
-            const WCHAR* via = nullptr;
-            DWORD scope = ResolveCallerScope(ret, &via);
-            g_inLog = true;
-            Wh_Log(L"DISC %s == \"%s\" caller=%s scope=%u via=%s", cand, outBuf,
-                   where, (unsigned)scope, via ? via : L"?");
-            g_inLog = false;
-        }
-    }
-
     DWORD needScope = 0;
     const WCHAR* hit = nullptr;
     if (b && MatchTarget(b, cb, &needScope)) hit = b;
@@ -436,7 +391,7 @@ int WINAPI CompareStringOrdinal_hook(LPCWCH a, int ca, LPCWCH b, int cb,
     if (callerScope & needScope) {
         WCHAR where[96];
         FormatAddr(ret, where, 96);
-        if (InterlockedIncrement(&g_skipLogged) <= 200) {
+        if (InterlockedIncrement(&g_blockLogged) <= 200) {
             g_inLog = true;
             Wh_Log(L"BLOCK CSO %s via=%s caller=%s", hit,
                    via ? via : L"?", where);
@@ -463,8 +418,9 @@ FindStringOrdinal_t FindStringOrdinal_orig;
 int WINAPI FindStringOrdinal_hook(DWORD flags, LPCWSTR src, int cchSrc,
                                   LPCWSTR val, int cchVal, BOOL ignoreCase) {
     int r = FindStringOrdinal_orig(flags, src, cchSrc, val, cchVal, ignoreCase);
-    if (r >= 0 && val && cchVal < 0 && val[0] == L'\\' && !g_inLog &&
-        _wcsicmp(val, kNetAdvancedSuffix) == 0) {
+
+    if (g_netAdvancedEnabled && r >= 0 && val && cchVal < 0 &&
+        val[0] == L'\\' && !g_inLog && _wcsicmp(val, kNetAdvancedSuffix) == 0) {
         const WCHAR* via = nullptr;
         DWORD scope = ResolveCallerScope(__builtin_return_address(0), &via);
         if (scope & SCOPE_EF) {
@@ -490,33 +446,211 @@ static bool ContainsMsSettings(const WCHAR* s, size_t maxLen) {
     return false;
 }
 
+/*is a classic applet with this canonical name really installed?*/
+static const WCHAR kNameSpaceKey[] =
+    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ControlPanel\\NameSpace";
+
+static bool ReadClassesString(const WCHAR* subKey, const WCHAR* value,
+                              WCHAR* out, DWORD cch) {
+    DWORD cb = cch * sizeof(WCHAR);
+    LSTATUS st = RegGetValueW(HKEY_CLASSES_ROOT, subKey, value,
+                              RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr,
+                              out, &cb);
+    return st == ERROR_SUCCESS;
+}
+
+static bool FileOk(const WCHAR* path) {
+    if (!wcschr(path, L'\\')) {
+        WCHAR full[MAX_PATH];
+        return SearchPathW(nullptr, path, nullptr, MAX_PATH, full, nullptr) != 0;
+    }
+    DWORD a = GetFileAttributesW(path);
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static bool ClsidFilesPresent(const WCHAR* clsid) {
+    WCHAR sub[160], path[MAX_PATH];
+
+    _snwprintf(sub, ARRAYSIZE(sub), L"CLSID\\%ls\\Instance\\InitPropertyBag", clsid);
+    sub[ARRAYSIZE(sub) - 1] = 0;
+    if (ReadClassesString(sub, L"ResourceDLL", path, ARRAYSIZE(path)) &&
+        !FileOk(path)) {
+        return false;
+    }
+
+    _snwprintf(sub, ARRAYSIZE(sub), L"CLSID\\%ls\\InProcServer32", clsid);
+    sub[ARRAYSIZE(sub) - 1] = 0;
+    if (ReadClassesString(sub, nullptr, path, ARRAYSIZE(path)) && !FileOk(path)) {
+        return false;
+    }
+    return true;
+}
+
+static bool FindClassicApplet(const WCHAR* name) {
+    static const HKEY roots[] = {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER};
+    for (HKEY root : roots) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(root, kNameSpaceKey, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
+            continue;
+        }
+        for (DWORD i = 0; i < 4096; i++) {
+            WCHAR sub[64];
+            DWORD cch = ARRAYSIZE(sub);
+            LSTATUS st = RegEnumKeyExW(hKey, i, sub, &cch, nullptr, nullptr,
+                                       nullptr, nullptr);
+            if (st == ERROR_NO_MORE_ITEMS) break;
+            if (st != ERROR_SUCCESS || sub[0] != L'{') continue;
+
+            WCHAR clsidKey[96], appName[128];
+            _snwprintf(clsidKey, ARRAYSIZE(clsidKey), L"CLSID\\%ls", sub);
+            clsidKey[ARRAYSIZE(clsidKey) - 1] = 0;
+            if (!ReadClassesString(clsidKey, L"System.ApplicationName", appName,
+                                   ARRAYSIZE(appName))) {
+                continue;
+            }
+            if (_wcsicmp(appName, name) != 0) continue;
+            if (ClsidFilesPresent(sub)) {
+                RegCloseKey(hKey);
+                return true;
+            }
+        }
+        RegCloseKey(hKey);
+    }
+    return false;
+}
+
+struct NameCacheEntry {
+    WCHAR name[kMaxIdLen];
+    bool exists;
+    ULONGLONG tick;
+};
+static NameCacheEntry g_nameCache[16];
+static int g_nameCacheNext = 0;
+static SRWLOCK g_nameCacheLock = SRWLOCK_INIT;
+static const ULONGLONG kNameCacheMs = 5000;
+
+static bool AppletInstalled(const WCHAR* name) {
+    size_t len = BoundedLen(name, kMaxIdLen);
+    if (len == 0) return false;
+    bool cacheable = len < (size_t)kMaxIdLen;
+    ULONGLONG now = GetTickCount64();
+
+    if (cacheable) {
+        AcquireSRWLockExclusive(&g_nameCacheLock);
+        for (auto& e : g_nameCache) {
+            if (e.name[0] && now - e.tick < kNameCacheMs &&
+                _wcsicmp(e.name, name) == 0) {
+                bool v = e.exists;
+                ReleaseSRWLockExclusive(&g_nameCacheLock);
+                return v;
+            }
+        }
+        ReleaseSRWLockExclusive(&g_nameCacheLock);
+    }
+
+    bool exists = FindClassicApplet(name);
+
+    if (cacheable) {
+        AcquireSRWLockExclusive(&g_nameCacheLock);
+        NameCacheEntry& e = g_nameCache[g_nameCacheNext];
+        g_nameCacheNext = (g_nameCacheNext + 1) % ARRAYSIZE(g_nameCache);
+        wcscpy(e.name, name);
+        e.exists = exists;
+        e.tick = now;
+        ReleaseSRWLockExclusive(&g_nameCacheLock);
+    }
+    return exists;
+}
+
+static bool ApplicationNameOfGuid(const WCHAR* entry, WCHAR* out, DWORD cch) {
+    if (wcsncmp(entry, L"::{", 3) != 0) return false;
+    const WCHAR* close = wcschr(entry + 2, L'}');
+    if (!close) return false;
+    size_t guidLen = (size_t)(close - (entry + 2)) + 1;
+    if (guidLen > 40) return false;
+    WCHAR sub[96] = L"CLSID\\";
+    wmemcpy(sub + 6, entry + 2, guidLen);
+    sub[6 + guidLen] = 0;
+    return ReadClassesString(sub, L"System.ApplicationName", out, cch);
+}
+
+static bool IsCustomApplet(const WCHAR* legacy) {
+    LONG n = g_customCount;
+    for (LONG i = 0; i < n; i++) {
+        if (_wcsicmp(legacy, g_customApplets[i]) == 0) return true;
+        WCHAR app[128];
+        if (ApplicationNameOfGuid(g_customApplets[i], app, ARRAYSIZE(app)) &&
+            _wcsicmp(app, legacy) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool ShouldSuppress(const WCHAR* legacy, const WCHAR** why) {
+    if (!legacy || !*legacy) {
+        *why = L"no name";
+        return false;
+    }
+    for (auto& a : g_builtIn) {
+        if (_wcsicmp(legacy, a.canonical) == 0 || _wcsicmp(legacy, a.guid) == 0) {
+            if (a.enabled) {
+                *why = L"built-in";
+                return true;
+            }
+            *why = L"built-in, switched off";
+            return false;
+        }
+    }
+    if (IsCustomApplet(legacy)) {
+        *why = L"custom";
+        return true;
+    }
+    if (AppletInstalled(legacy)) {
+        *why = L"classic applet installed";
+        return true;
+    }
+    *why = L"no classic applet installed";
+    return false;
+}
+
 bool MapLegacyName_hook(void* pThis, LPCWSTR legacy, LPWSTR out, UINT u, bool* changed) {
     bool r = MapLegacyName_orig(pThis, legacy, out, u, changed);
     bool ch = changed ? *changed : false;
 
     bool toSettings = (r && out && ch) ? ContainsMsSettings(out, 512) : false;
 
+    bool suppress = false;
+    const WCHAR* why = L"not a Settings mapping";
+    if (toSettings) {
+        bool prevInLog = g_inLog;
+        g_inLog = true;
+        suppress = ShouldSuppress(legacy, &why);
+        g_inLog = prevInLog;
+    }
+
     if (!g_inLog && InterlockedIncrement(&g_mapLogged) <= 150) {
         WCHAR outBuf[128];
         CopyForLog(out, (r && out) ? (int)ARRAYSIZE(outBuf) : 0, outBuf,
                    ARRAYSIZE(outBuf));
         g_inLog = true;
-        Wh_Log(L"MAPLEGACY name=%s result=%d changed=%d new=%s %s",
+        Wh_Log(L"MAPLEGACY name=%s result=%d changed=%d new=%s -> %s (%s)",
                legacy ? legacy : L"(null)", (int)r, (int)ch, outBuf,
-               toSettings ? L"-> SUPPRESSED" : L"-> passed");
+               !toSettings ? L"passed" : (suppress ? L"SUPPRESSED" : L"kept"),
+               why);
         g_inLog = false;
     }
 
-    //redirect break
-    if (toSettings && !IsPassThroughName(legacy)) {
+    /*redirect break*/
+    if (suppress) {
         if (changed) *changed = false;
-        if (out) *out = L'\0';//by bye
+        if (out) *out = L'\0';/*by bye*/
         return false;
     }
     return r;
 }
 
-const WindhawkUtils::SYMBOL_HOOK user32DllHooks[] = {
+const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     {
         {L"private: bool __cdecl COpenControlPanel::_MapLegacyName(unsigned short const *,unsigned short *,unsigned int,bool *)"},
         &MapLegacyName_orig,
@@ -562,11 +696,15 @@ BOOL Wh_ModInit() {
            fsoKb ? L"kernelbase" : L"import");
 
     HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    bool okSym = shell32 && WindhawkUtils::HookSymbols(shell32, user32DllHooks,
-                                                      ARRAYSIZE(user32DllHooks));
-    Wh_Log(L"cpr loaded correct (_MapLegacyName hook: %d)", (int)okSym);
+    if (!shell32) {
+        shell32 = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+    bool okSym = shell32 && WindhawkUtils::HookSymbols(shell32, shell32DllHooks,
+                                                      ARRAYSIZE(shell32DllHooks));
+    bool mapHooked = okSym && MapLegacyName_orig != nullptr;
+    Wh_Log(L"cpr loaded correct (_MapLegacyName hook: %d)", (int)mapHooked);
 
-    if (!csoOk && !fsoOk && !okSym) {
+    if (!csoOk && !fsoOk && !mapHooked) {
         Wh_Log(L"All hooks failed disabling the mod in this process");
         return FALSE;
     }
