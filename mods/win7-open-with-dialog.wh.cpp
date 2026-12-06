@@ -151,13 +151,6 @@ When the user explicitly selects **Always use**, the mod saves the selected file
 - `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithProgids` — registers the application's ProgID for the extension.
 
 The Shell's `IAssocHandler::MakeDefault` method is also used when an association handler is available. The mod does not directly overwrite the hash-protected `UserChoice` value. These registry changes are made in the current user's profile and are persistent: disabling or uninstalling the mod does not automatically remove or revert them.
-
-## Changelog
-
-### 1.3.0
-- Fixed graphical defects and lag when scrolling the Windows Vista/7 program list
-- The Windows 8.x and 10 flyouts now close when you click outside them
-- Added an option to choose a custom tile color for the Windows 8.x and 10 styles
 */
 // ==/WindhawkModReadme==
 
