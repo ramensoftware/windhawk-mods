@@ -1,3 +1,19 @@
+## 1.2.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/87fa33732e972568311b08b0f34cc869b5a8c912/mods/mac-os-27-finder-bar.wh.cpp))
+
+* What's New: after an update, a glass window lists what changed (it can be opened again from the settings window)
+* Notifications: mute everything (1 hour, until tomorrow or until turned back on) with a right-click on the bell, or mute a single app with a right-click on its card; muted notifications still go to the panel, without a pill
+* Notifications can be stacked by app: each app is a stack that turns with the mouse wheel, dragging dismisses the front card and a click opens the app's notifications
+* Notifications close in a cascade, like the Control Center (the same closing setting applies to both)
+* Control Center: new VPN (Windows' own VPN connections), mobile hotspot and timer/stopwatch tiles; a right-click on a tile adds it to the menu bar; a running timer or stopwatch shows its time on the bar
+* Hot Corners: an action for each screen corner (Task View, show desktop, notifications, Control Center, lock, Start); off by default
+* File Explorer gets a Finder-style Go menu (Recents, system folders, OneDrive, Network, Applications, Utilities, Recent Folders, Go to Folder, Connect to Server); folders open in the Explorer window in front
+* Logo menu: Recent Items (apps, documents, folders) and Task Manager (renamed from "Force Quit", which only opened Task Manager); the logo can be a custom image, optionally tinted with the bar's text color
+* Window menu: Move & Resize (halves, quarters, fill, center, previous size)
+* World Clock in the calendar (Windows' additional clocks) and Quick Actions on a right-click of the search icon
+* Glass menus: the highlight glides between items; with a menu or panel open, sliding along the bar switches to the next one (search and pinned tiles don't fire on hover)
+* Finder menus: Show Clipboard, Get Info, Quick Look (with PowerToys Peek running) and Show/Hide Status Bar
+* The "Copied" pill opens the clipboard history
+
 ## 1.1.1 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f25af3d2731fb9672e90d7538cc8c71b12c0ddb6/mods/mac-os-27-finder-bar.wh.cpp))
 
 * Stacked notifications: in the floating layout, notifications from three apps or more are stacked, with the newest in front. The stack follows the theme, and the front card hides the cards behind it, which show only at the bottom edge.

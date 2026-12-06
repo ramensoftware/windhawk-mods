@@ -1,3 +1,8 @@
+## 8.5.1 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/fb637d4162c38a1bbf10d30ec3341cdce736353e/mods/hide-taskbar-only-on-desktop.wh.cpp))
+
+* The taskbar now hides after opening and closing File Explorer twice in quick succession.
+* The taskbar now hides after closing Search with the three-finger touchpad gesture in laptops.
+
 ## 8.5.0 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9375a78883facfd4a0e0a7312b7f65f0b36eed32/mods/hide-taskbar-only-on-desktop.wh.cpp))
 
 * Choose the top, bottom, left, or right edge independently for each display on supported Windows 11 builds.

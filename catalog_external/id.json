@@ -29,6 +29,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b120b2bf65bbe07e66560d0a408bd5e2ef67540/mods/acrylic-media-pill.wh.cpp"
       }
     },
+    "adaptive-taskbar-color": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796566010135,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796566010135,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Eurycake",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32",
+        "description": "Draws a strip behind the taskbar that matches the color of the maximized app (works with most Windows 11 taskbar themes)",
+        "github": "https://github.com/Eurycake",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Adaptive Taskbar Color",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8406",
+      "source": {
+        "sha256": "c9e90fb4b9c8b87b42c68b9067cc90137ca535d3e44c552a851c9b2d0242b5a3",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/df0d0ec2e7878b45a1fa0193dde35058f4c87936/mods/adaptive-taskbar-color.wh.cpp"
+      }
+    },
     "aegis-capsule": {
       "details": {
         "defaultSorting": 0,
@@ -400,7 +428,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796555253270,
+        "updated": 1796566010135,
         "users": 0
       },
       "metadata": {
@@ -408,7 +436,7 @@
           "x86-64"
         ],
         "author": "meteoni",
-        "compilerOptions": "-ld2d1",
+        "compilerOptions": "-ld2d1 -lwevtapi",
         "description": "Sets the visible width of the native Windows 11 window border",
         "github": "https://github.com/Meteoni",
         "include": [
@@ -419,8 +447,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8401",
       "source": {
-        "sha256": "a1fce0ea41f88b675f9c046f1c6ac525713dfd2bba2ecc21061c0e81471f7bac",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ac09b88382a5b1a946be19b7945286e8e8e0edde/mods/custom-border-width.wh.cpp"
+        "sha256": "bf11b0d286d3782e05151450e41cd9510fcec8ce3981dee85429cd0cc82f883a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d14af7fe7d4ecebc888459976fa34f7e8bddc659/mods/custom-border-width.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -1458,37 +1486,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
-    "pbid-tweaks": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796449602806,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796449602806,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Analytic Endeavors",
-        "description": "Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs",
-        "github": "https://github.com/ae-reid-havens",
-        "include": [
-          "PBIDesktop.exe"
-        ],
-        "license": "CC-BY-ND-4.0",
-        "name": "Skins & Tools for Power BI",
-        "version": "1.7.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7060",
-      "source": {
-        "sha256": "125a26db88ef4e7be1b23f4fb7963eced92f9e0dc08529aa6e9aed30eb81d746",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0fbaebe034c1bd7a1c7089f4fbe3717e2b51e57b/mods/pbid-tweaks.wh.cpp"
-      }
-    },
     "power-plans-tray": {
       "details": {
         "defaultSorting": 18,
@@ -2152,6 +2149,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3dc5fd78edd9263c5e3cf0f66475f15143e1bd91/mods/taskbar-icon-lock.wh.cpp"
       }
     },
+    "taskbar-keep-visible-on-hover": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796566010135,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796566010135,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "MightyPotato22",
+        "description": "Keeps the auto-hidden taskbar shown when you close Start or Search while the pointer is over it, instead of hiding it and showing it again",
+        "github": "https://github.com/MightyPotato22",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar auto-hide: stay up after closing Start",
+        "version": "0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8375",
+      "source": {
+        "sha256": "5e7f5d1c1116d954df3f7b46e26dd46313e46ffa34ae1cae4baf0263e2a193a0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/455b779b578502e61ae279345c4eb0d9b08c3a8c/mods/taskbar-keep-visible-on-hover.wh.cpp"
+      }
+    },
     "taskbar-live-hud-radar-fork": {
       "details": {
         "defaultSorting": 10,
@@ -2189,7 +2216,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796486984658,
+        "updated": 1796566010135,
         "users": 0
       },
       "metadata": {
@@ -2207,8 +2234,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8374",
       "source": {
-        "sha256": "b67195f897b4c52b09db39c9cde17c13b18a269d174905f13bfb5c090600607f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/035805069d748152964a9411dbd5b8e079783389/mods/taskbar-lock-pinned.wh.cpp"
+        "sha256": "990a257915165a914c7503d181937e24fa6b34845c36685a042355eef8887dbb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c7aaea6a2fef240cc948d4276c29be34fa81a94/mods/taskbar-lock-pinned.wh.cpp"
       }
     },
     "taskbar-news-ticker": {

@@ -2,12 +2,255 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-05T12:01:01.000Z</updated>
+    <updated>2026-12-06T14:00:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.7.1]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#fef0d9b4e4f2ac612c42cae70308b2f7f76f3a97</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-06T14:00:32.000Z</updated>
+        <content type="html"><![CDATA[<h1>Skins &amp; Tools for Power BI</h1>
+<p>Restyles the Power BI Desktop window (title bar, ribbon, panes, page tabs, status bar, every
+view) with one of several skins. Skins never touch your report: the page and its visuals follow
+your report theme. Tools change a report only when you press their buttons: Filter map's hide,
+show, lock and unlock menu, Interactions' bar and Selection pane buttons, and Reading check's two
+card buttons. Stencil, Layout QA's Fix and Model view notes write report files only with &quot;Let
+Stencil write report files&quot; on (off by default); otherwise Stencil works through a script you run.
+Stencil and Fix also need your allow once for each report and a card that lists the files. No tool
+saves your report unless you click Save and continue (or Save and apply) on such a card.</p>
+<p><strong>Restart Power BI after enabling, updating or changing the settings of this mod.</strong> An open
+window keeps what it had when it opened; disabling the mod removes the skin and tools at once.</p>
+<p>Power BI is a trademark of Microsoft. This mod is not affiliated with or endorsed by Microsoft.
+Licensed CC BY-ND 4.0: share unchanged copies with credit; modified versions may not be shared.
+By Reid Havens, Analytic Endeavors (fingerprint AE-PBT-29A1ED34-2026).</p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/skins-tools-for-power-bi/main/media/skins-v3.webp" alt="The 13 skins, one after another"></p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/skins-tools-for-power-bi/main/media/skin-tools-v3.webp" alt="Layout QA and Colors staying on while the skin changes"></p>
+<p>More demos of each tool, and every release: https://github.com/ae-reid-havens/skins-tools-for-power-bi</p>
+<p><strong>Skins:</strong> Blue Hills, Classic Grey, Stronghold, Gunmetal Console, Hazard Suit, Analytic Endeavors, Starship Panel, Phosphor Terminal, Neon Grid, High Contrast Ink, Graph Paper, Midnight Orchid, Arctic Frost.</p>
+<p><strong>How to pick one:</strong> the <strong>Skins</strong> group at the end of the <strong>View</strong> ribbon, the status bar chip
+(skin name and visual count), or <strong>Ctrl+Alt+K</strong> for the menu. <strong>Ctrl+Alt+]</strong> and <strong>Ctrl+Alt+[</strong>
+step through the skins (on AltGr keyboards such as German or French, use the ribbon or menu).
+In a text box or the formula bar only the letter keys work. &quot;None&quot; restores Power BI's own look.
+Your choice is remembered; changing one of this mod's settings applies only that setting and
+keeps the rest (the skin, pinned tools, Stencil blocks). Classic has two styles, picked beside the gallery: Clean, and
+Power BI 95 (silver panes, heavy bevels, a teal desktop and a taskbar with a clock).
+<strong>Power BI's own look</strong> (under the skin tiles in the menu): switch on Report, Table, Model,
+DAX query or TMDL, and that view shows Power BI's own look (light or dark, as Power BI is set), title bar, ribbon and panes included,
+while the other views keep the skin.</p>
+<p><strong>Tools for report authors</strong> (top of the menu, grouped as Plan, Layout, Check, While editing):</p>
+<ul>
+<li><strong>Stencil (Ctrl+Alt+S):</strong> a mock-up layer on the page. Draw blocks on the grid in report
+pixels, or start from a template (ten built in, in three groups, with or without scrims, plus
+your own and the older layouts); they are saved per report and page. Convert to visuals turns
+them into visuals with no fields in the report project folder: with &quot;Let Stencil write report
+files&quot; on (off by default) it adds the files itself, after you allow it once for the report and
+click Add to report on a card that lists every file; otherwise it
+copies a PowerShell script that writes the same files (new files only). Then click Apply
+external changes in Power BI. Build also saves blocks as a template, copies a page's visuals
+(and groups) into the stencil, and draws scrims as one page background image. A scrim is a colored shape behind blocks you select and Frame
+(Ctrl+G), with its own color, padding, corners and border; a gap setting snaps blocks a grid
+step (or two or three) apart. After the build, a scrim that no longer fits its visuals is
+outlined on the page; Refit scrims and Edit scrims move scrims and write the background image
+again (with the setting on, through the same allow and file card).</li>
+<li><strong>Layout QA (Ctrl+Alt+G):</strong> a grid, rulers and a label on every visual with its position and
+size. Red marks an edge 1 to 8 px off a line other visuals share, a gap close to the page's
+usual gap, or a visual past the page edge; amber marks an edge off the grid. Hover a label for
+what to fix; click copies x, y, w, h, Shift+click copies the suggested values. Fix on a marked
+visual's card shows its suggested place as a dashed outline and, with &quot;Let Stencil write report
+files&quot; on and your allow once for the report, writes it into the visual's file when you click
+Apply on the card, which names the file (Fix all on this page does every safe fix at once); then
+click Apply external changes. Hover a visual for its distances and shared edges. Grid,
+near-miss range and amber marks are settings below.</li>
+<li><strong>Filter map (Ctrl+Alt+F):</strong> a badge on every visual with its visual, page and report filters
+and its slicers &amp; cross-filters; hover for the list, hidden and locked filters included. A
+menu (in the strip, and beside &quot;Filters on this visual&quot; in the Filters pane) hides, shows,
+locks or unlocks every visual-level filter on the selected visual, the page or every page. It
+updates when a filter changes. To read a visual's filters it opens that visual's filter list out
+of sight; if that selects the visual, your selection is put back.</li>
+<li><strong>Theme check (Ctrl+Alt+T):</strong> a badge on every visual whose formatting or colors differ from
+the report theme (&quot;3 differ from theme&quot;); the card gives the expected value. Settings that
+differ from most of the page show in grey (off by default). Needs the report's project files
+(see &quot;What it reads and keeps&quot;); for a .pbix, compares visuals with most of the page.</li>
+<li><strong>Colors (Ctrl+Alt+L, or Ctrl+Alt+A):</strong> a badge on every visual with text, bars, lines or
+points hard to read against their background (WCAG AA or AAA, picked in the strip), or colors
+off the palette (the report theme's colors for a Power BI project, else Power BI's defaults,
+unless you set your own below). Hover for each finding; click a swatch to copy its hex.</li>
+<li><strong>Color vision (Ctrl+Alt+V):</strong> a badge on every visual whose series or category colors merge
+for deuteranopia, protanopia or tritanopia (simulated with the Machado 2009 matrices; clearly
+different as built, alike once simulated). The card shows the colors in each view, the pair,
+and three replacements to copy (the report theme's colors first, then a color-blind-safe set).
+&quot;Select it and open Colors&quot; opens the Format pane at the visual's colors; the strip recolors the
+report canvas as each type sees it until &quot;Show original&quot;. Nothing in the report changes.</li>
+<li><strong>Reading check (Ctrl+Alt+R):</strong> warns on every visual that another visual overlaps while
+Maintain layer order is off (a click in reading view brings it to the front). Also checks
+header icons against AE defaults (off on slicers, cards, shapes, text boxes and images; on for
+charts, tables and matrices with Pin off) or your report's theme. Card buttons &quot;Turn header
+off&quot; and &quot;Turn on Maintain layer order&quot; switch them in the Format pane; save to keep them.
+Headers come from the project files, so header edits count after Save.</li>
+<li><strong>Bookmarks (Ctrl+Alt+B):</strong> a list of the report's bookmarks in the Bookmarks pane's order and
+groups, each with its page, how many visuals it hides and shows there, whether it holds filter
+or slicer values, its Data, Display and Current page options, and a red &quot;stale&quot; badge when it
+names visuals that are no longer in the saved files (changed outside Power BI since its last
+save). Select one for the open page to outline
+the visuals it hides (dashed) and shows (solid); one for another page offers &quot;Go to its page&quot;.
+The i on a row opens its card (the visuals by name, the filters and slicer states in plain
+words). Read-only: it never applies a bookmark and writes nothing. Reads the bookmark files saved
+with the report (see &quot;What it reads and keeps&quot;), so it shows the last save.</li>
+<li><strong>Model view notes (Ctrl+Alt+N, in Model view):</strong> a switch at the top of the diagram picks
+View, Annotate or Arrange. Annotate puts text, shapes and groups on the diagram, notes beside
+tables and traces (the route between two tables lit along the relationship lines; each layout
+remembers its shown trace), from a tool
+rail at the left or a right-click; a click on a drawing shows its handles and edit bar (Ctrl+X,
+Ctrl+C, Ctrl+V and the arrow keys work on it), and the panel at the bottom holds, in Annotate,
+every drawing with edit and delete.
+They are saved in &lt;report&gt;.model-notes.json beside the .pbip (with &quot;Let Stencil write report
+files&quot; on), so they travel with the PBIP and Git, or kept on this PC. A new note records the
+name Power BI shows for your signed-in account and the date, saved with the notes. Arrange (Ctrl+Alt+O) lays
+the layout tab's tables out in one of five styles (AE middle-out, Star, Left to right, Right to
+left or Top to bottom), previews the new places as dashed outlines and moves each table the way
+you drag it, so saving the report keeps the layout; Apply does it in one step and Put back
+returns the tables. Every style sets the measures tables apart in a column and the tables with
+no relationships in a grid; with &quot;Read the semantic model files&quot; on, it also knows the marked
+date tables and the measure-only tables from the model itself. Fit to screen (off by default) folds a big model's long columns to
+the diagram's shape; AE middle-out has Align tables (on by default) to level each column with
+the tables it links to; Card size (Keep, Same height or Fit columns) sizes the cards; Star is
+offered for models of 3 facts or fewer. Arrange writes no files. Esc returns to View.</li>
+<li><strong>Table layout (in Model view, on by default):</strong> box select (drag on the empty diagram; Shift
+adds, Ctrl switches), arrow keys to nudge (Ctrl+Arrow 10 units), red smart guides, and Snap to a
+10 or 20 unit grid as you drag or resize (Alt moves freely), with a dot grid that Show grid
+keeps on. Panning moves to Space+drag or the middle mouse button. A Position and size card in
+Power BI's Properties pane sets X, Y, W and H and has Align, Distribute (by a gap you type) and
+Same width and height. Every change goes through Power BI's own diagram code, so saving the
+report keeps it. Table layout writes no files.</li>
+<li><strong>Interactions (Ctrl+Alt+I, on by default; shows in Format &gt; Edit interactions):</strong> colors
+each visual's active icon (None red, Filter blue, Highlight green). A bar above the selected
+visual sets every other visual to None, Filter or Highlight at once; Ctrl+Z undoes them one at
+a time. With the Selection pane open (View &gt; Selection), every row gets Filter, Highlight and
+None buttons, a group row sets each visual in it, and Show hidden outlines hidden visuals on the
+page. A hidden visual is set from there too and stays hidden: it shows for about a second while
+its icon is pressed, then hides again.</li>
+<li><strong>Page list (right-click the page arrows, or Ctrl+Alt+P, in Report view):</strong> replaces Power BI's
+page list with one that has a search box: type any part of a page name to filter (case does not
+matter); arrows move, Enter goes to the page, Esc clears the text, then closes. The open page is
+checked, hidden pages are tagged, and First page and Last page sit at the foot.
+Shift+right-click on the arrows opens Power BI's own list. First page and Last page buttons
+also sit at the start of the page tabs. Read-only: it clicks Power BI's own page tab.</li>
+</ul>
+<p>Badge colors mean severity: red to fix, amber to look at, grey for information. With two or
+more check tools on, the tools not shown in the dock shrink to dots marked F, T, C, V or R.</p>
+<p><strong>Help (Ctrl+Alt+H, or &quot;Help and keys&quot; in the menu):</strong> what each mark means, the extras, every
+key, and where choices are kept.</p>
+<p><strong>Extras (menu):</strong> Fun: a splash when a skin is picked, notes on visual errors and finished
+refreshes, confetti when a refresh finishes, and &quot;Did you know facts&quot; (a random fact in the
+publish dialog). Sounds (all off by default): notes when you change skins, a sound when a
+refresh finishes, a chime or wah-wah when a publish ends, and Surprise sounds. Most have a Try
+button.</p>
+<p><strong>Hidden surprises:</strong> an Easter egg, Chaos Mode, found with a classic cheat code, and a Begin
+menu in the Power BI 95 style. Chaos Mode stays on (an assistant called Barry, the Power BI 95
+look, jokes and click gags) until you press <strong>Esc twice</strong> or type the code again; a note at the
+bottom of the window says so. While it is on, each page with a pie or donut chart shows a fake
+blue crash screen once; any key or click dismisses it. A plain key only dismisses it, so Delete
+or an arrow key never touches the selected visual; keys with Ctrl, Alt or Win still work (Ctrl+S
+still saves). The Begin menu's programs animate over the window for a few seconds. Neither
+changes the report. Their sounds play only when Surprise sounds is on. The &quot;Hidden surprises&quot;
+setting turns both off.</p>
+<p><strong>What it reads and keeps:</strong></p>
+<ul>
+<li><strong>Files:</strong> for a report saved as a Power BI project (.pbip), the mod reads that report's own
+JSON files (every .json under its .Report folder's definition and StaticResources folders),
+with no setting: the .pbip Power BI started with, then any .pbip it opens or saves (File &gt;
+Open, Recent, Save As), and again after each save. To find that report it watches the names of
+files Power BI opens and saves; it reads nothing else. Bookmarks reads the bookmark files among
+these (definition\bookmarks); it adds no file reads of its own. With the &quot;Read the semantic
+model files&quot; setting on (off by default) it also reads the semantic model files, only from the
+.SemanticModel folder that the report's definition.pbir names (every .tmdl under its definition
+folder except cultures, or model.bim).
+&quot;Report project folder&quot; is only a fallback for a window where no .pbip was seen, and &quot;Sound
+file for Refresh done&quot; reads that one file when Power BI starts and when the settings are
+saved, and the Model view notes file beside the .pbip when there is one. Apart from Stencil's
+Add to report, its scrim edits, Layout QA's Fix and that notes file below (and the copies they
+keep in the mod's storage folder, described below), the mod writes no files. It never changes the
+model, and Arrange moves tables only inside Power BI's Model view (Power BI saves the layout
+when you save the report).</li>
+<li><strong>Model view notes</strong> are written, with the same setting on, only to &lt;report&gt;.model-notes.json
+in the report folder's own parent folder (next to the .pbip): added once, then changed only if
+nobody changed it since, never with other files. A copy goes to the mod's storage folder first
+only when the file changed since the mod last wrote it (copies are kept 7 days; the newest 20
+always stay).</li>
+<li><strong>Stencil's writes</strong> (Convert to visuals, Convert to background, Refit scrims and Edit scrims'
+Save background) happen only with &quot;Let Stencil write report files&quot; on (off by default), only
+after you allow it once for each report and click the button on a card that lists every file
+by its path, and only inside the open report's own .Report folder (never the &quot;Report project
+folder&quot; setting's). When the report may hold changes not saved yet, Refit's and Save
+background's card says so and its button reads Save and continue: it saves the whole report
+(every change, not only this one), then writes. Cancel saves and writes nothing. Convert instead
+waits until you save the report yourself. The page never sends anything: while the setting is on, the mod
+asks each Power BI view about once a second whether a request is waiting, and writes it on its
+own thread. It may add new visual.json files, a new page's page.json and one
+StencilFrames_<em>.svg background image, and change definition\report.json, definition\pages<br>
+pages.json (only to add a new page) and one page.json; a new file never replaces one, a changed
+file is copied to the mod's storage folder first (kept 7 days, see below) and is written only
+if Power BI has not saved it since, and every folder written into must lead (through junctions and links) to a folder
+inside the report. Nothing in the report is ever deleted, except what the same request wrote
+when it fails part way. Refit scrims and Edit scrims change only that page's
+StencilFrames_</em>.svg, under the same rules. Power BI shows the changes after you click Apply
+external changes.</li>
+<li><strong>Copies in the mod's storage folder:</strong> each write keeps its copies in one
+<code>backups\&lt;date-time&gt;-&lt;id&gt;</code> folder in Windhawk's storage for this mod, which is machine-wide (under %ProgramData%\Windhawk
+in a regular install). Copies are kept 7 days (100 folders at most), and the newest 20 always
+stay. The mod deletes only its own old copy folders there, when it starts reading the report
+and after each write; a folder whose name it did not make, a link, or a folder holding a link is
+never touched. When a write fails part way and something could not be put back, its folder is
+renamed <code>&lt;name&gt;-kept</code> (or, if it cannot be renamed, marked with a <code>KEEP.txt</code> inside) and kept
+until you remove it.</li>
+<li><strong>Layout QA's Fix</strong> writes, with the same setting on, after you allow it once for the report,
+and only after you click Apply to report files (or Save and apply, which saves the whole report
+first, when it may hold changes not saved yet) on its card, whose rows name each visual.json by
+its path, the new position of each visual it moves into that visual's existing
+visual.json, in a request with no other kind of file. The mod compares the new text with the
+file and writes it only if nothing but the x, y, width and height numbers in its top-level
+&quot;position&quot; object changed (not z, tab order or angle; width and height above zero) and Power
+BI has not saved it since; a copy goes to the mod's storage folder first (kept 7 days; the
+newest 20 always stay). It never adds or deletes a file. Power BI shows the change after you click Apply
+external changes.</li>
+<li><strong>Stencil's Build script</strong> (when that setting is off) copies a PowerShell script to the
+clipboard and changes nothing by itself. Only when you run it does it write into the report
+project folder. Each existing file it changes is first copied to a .stencil-backup folder
+beside the .Report folder:
+<ul>
+<li>Building visuals writes new visual files only (an existing visual file stops the script
+before it writes anything), and for a new page its page.json, with pages.json backed up and
+then updated.</li>
+<li>Scrims (Convert to background, or &quot;with scrims as background&quot;) write one new SVG under
+StaticResources\RegisteredResources, then update definition\report.json and the page's
+page.json. Both are backed up first and written through temporary files, so a failed write
+leaves the originals.</li>
+<li>With -Replace, on a page that already has a scrims image, the old image moves into the
+backups (unless something else in the report uses it).</li>
+</ul>
+</li>
+<li><strong>Browser storage:</strong> choices made inside Power BI (skin, Classic's style, switches, tool
+settings, the views set to Power BI's own look, Stencil blocks, templates and removed pages' blocks) are kept in the Power BI page's
+localStorage under <code>pbid-skins</code>; viewer conveniences (folded menu sections, last help tab, dock
+tab, the one-time menu hint, Color vision's last simulated type, where the Bookmarks list sits
+and whether it is folded) under <code>pbid-skins-ui</code>; Model view notes kept on this PC, and edits
+not yet saved to the notes file, under <code>pbid-model-notes</code>. All three are per Windows user, in
+Power BI's WebView2 profile. Changing one of this mod's settings applies only that setting; the other
+choices, the pinned tools and Stencil blocks are kept.
+Disabling the mod leaves all three keys for next time.</li>
+</ul>
+<p>Works with Power BI's light and dark modes. If a Power BI update leaves something looking wrong,
+pick &quot;None&quot; to restore Power BI's own look.</p>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Set Default App Volume 1.0]]></title>
         <id>https://windhawk.net/mods/set-default-app-volume#8d41833d25980540e5a1021949e3537636d18957</id>
@@ -1258,136 +1501,6 @@ Release Alt or the arrow key to start automatic deceleration.</p>
         <author>
             <name>rockinggreninja-bot</name>
             <uri>https://github.com/rockinggreninja-bot</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Wireless Battery Widget 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-wireless-battery-widget#48265fac9fe2f990876eb331c59055826b5c2510</id>
-        <link href="https://windhawk.net/mods/taskbar-wireless-battery-widget"/>
-        <updated>2026-12-02T17:02:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Wireless Battery Widget</h1>
-<p><img src="https://i.imgur.com/CM06OIH.png" alt="Screenshot"></p>
-<p>Display battery levels for supported wireless mice, keyboards, headsets and
-controllers in the Windows 11 taskbar, or as one system tray icon per device.
-Hover for details, including the estimated time remaining. In the taskbar, click
-the battery levels to open a panel with the details of all devices, and
-right-click them to refresh or show/hide individual devices. Click a tray icon
-for the same menu.
-Configure the display mode, refresh interval, low-battery threshold, font size and
-device spacing in Windhawk. Windhawk manages startup and enabling/disabling the mod.</p>
-<p>In taskbar mode, the battery levels are part of the primary taskbar, at the left
-of its notification area, or above it on a vertical taskbar. On Windows 10, or
-with a taskbar that isn't the Windows 11 one, tray icons are shown instead.</p>
-<p>The devices are queried in a dedicated Windhawk process, and Explorer only shows
-the battery levels in the taskbar. The mod doesn't run together with the
-standalone BatteryHub app (formerly Wireless Battery) or its Chinese adaptation,
-so that the devices aren't queried twice. Exit the standalone app before
-enabling the mod. If the display does not start, exit that app and
-disable/re-enable the mod. While the mod is enabled, the standalone app doesn't
-start.</p>
-<p>Two other mods cover parts of this one: <a href="https://windhawk.net/mods/bt-battery-monitor">BT Battery
-Monitor</a> shows Bluetooth battery
-levels in the tray, and <a href="https://windhawk.net/mods/logitech-battery-tray">Logitech Battery
-Tray</a> shows Logitech devices
-in the taskbar, through G HUB and HID++. This mod also reads the Bluetooth
-levels that Windows exposes and speaks HID++ itself, and adds vendor protocols
-for many other brands. If Bluetooth or Logitech devices are all you need, one
-of those mods may be enough. Enabled together with this mod, they show the same
-devices twice.</p>
-<h2>Device support and limitations</h2>
-<ul>
-<li>The device drivers are ported from <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor">BatteryHub</a>,
-reviewed up to its commit <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor/commit/e3dcb8e37c241c30b1fb0e194367b1a7587cfc41">e3dcb8e</a>
-(November 30, 2026). Brand support does not mean every model is supported,
-and not every BatteryHub driver is included (see below).</li>
-<li>Vendor-specific battery queries send HID output/feature reports, or serial
-commands for supported ATK, Razer and Sony headsets, to peripherals and read
-their replies.
-These community-derived protocols have not been verified on every supported
-model. Queries can conflict with vendor utilities that access a device
-exclusively.</li>
-<li>Periodic queries can wake a device right after it goes to sleep, or keep its
-lights from turning off. Add such a device to the <strong>Devices to exclude</strong>
-setting to stop querying it. Hiding a device in the menu only hides it from
-the display.</li>
-<li>Drawing tablets are never queried for a standard HID battery level.</li>
-<li>Bluetooth PlayStation controllers are only read after another app (e.g. Steam)
-has switched them to full reports. The mod doesn't do that itself, because it
-breaks DirectInput for other apps until the controller is turned off and on.</li>
-<li>Standard Bluetooth battery readings depend on what Windows exposes.</li>
-<li>A phone's battery is read from the status file of Microsoft Phone Link, when
-Phone Link is set up. The phone itself isn't contacted.</li>
-<li>In taskbar mode low battery is indicated by red text; notification balloons
-are available in tray mode. Sleep/last-known readings are dimmed.</li>
-<li>The estimated time remaining, or until fully charged, is based on how fast
-the battery level changed, measured from one level change to the next. It's
-shown once the measurements span at least 10 minutes, and gaps of more than
-30 minutes without a reading, e.g. while the device or the computer sleeps,
-aren't counted. The rates are kept for each device, so after a restart the
-estimate is shown right away. Devices that only report coarse levels get no
-estimate.</li>
-</ul>
-<h2>Differences from BatteryHub</h2>
-<ul>
-<li>Battery queries are only sent to product IDs known to use each protocol,
-including on vendor IDs that several brands share and that BatteryHub queries
-as a whole (Glorious, Hitscan, G-Wolves, Kysona and its partner brands,
-LAMZU, ZOWIE). Logitech, Razer and Corsair vendor IDs belong to one brand
-each, so their devices are recognized by the HID collections of their
-protocol (HID++, Razer's 91-byte feature report, Corsair Bragi) instead.</li>
-<li>Not included: drivers that switch a device to another mode or need
-keep-alive traffic (e.g. Razer Barracuda X (2022), Razer BlackShark V2 Pro
-(2023), Logitech G435, Turtle Beach), drivers that hold Bluetooth connections
-(Galaxy Buds, Nothing Ear, Sony and Soundcore headphones, Steam Controller,
-GameSir Cyclone Pro), Google Fast Pair earbud details, the HeadsetControl
-integration, BatteryHub's optional auto-detection of shared protocol families,
-and drivers that query many products of a shared vendor ID or haven't been
-reviewed for the mod yet (e.g. Keychron mice, Jabra, 8BitDo, NuPhy, Royal
-Kludge, most VGN devices).</li>
-<li>Some devices are asked less often: the Razer BlackShark V3 / V3 X rate limit
-(one query per 5 minutes) also counts failed queries, and the ATK Z87
-receiver is asked every 10 minutes, also after a failed query.</li>
-<li>AirPods are read by the mod's own receiver, which is off by default (see
-below).</li>
-<li>The taskbar widget is part of the taskbar's layout, not a window placed over
-the taskbar, so the task buttons and the tray make room for it.</li>
-<li>BatteryHub's app features, such as battery history, alert rules, renaming
-and updates, aren't included.</li>
-</ul>
-<h2>Optional AirPods reception</h2>
-<p>AirPods BLE reception is <strong>off by default</strong>. Enable it in settings if needed.
-It passively receives nearby Apple proximity broadcasts while enabled, without
-changing pairing or audio settings. Battery levels are approximate, in steps
-of about 10%; open the charging case near the computer to obtain case readings.</p>
-<p>Only AirPods and Beats models that are paired with this PC are shown, with the
-strongest recent broadcast of each model. Broadcast ownership cannot be
-verified, so a nearby pair of the same model that belongs to someone else can
-be shown instead. Readings older than 30 seconds are marked as historical at
-the next refresh, and entries expire after about two minutes without a
-broadcast. Raw Bluetooth addresses and encrypted payloads are not written to
-disk.</p>
-<h2>Styling with Windows 11 Taskbar Styler</h2>
-<p>The taskbar widget can be styled with <a href="https://windhawk.net/mods/windows-11-taskbar-styler">Windows 11 Taskbar
-Styler</a>. It's a <code>Button</code>
-named <code>WirelessBatteryWidget</code>, with a <code>StackPanel</code> named <code>Device</code> for each
-device. A device has a <code>FontIcon</code> named <code>DeviceIcon</code>, a <code>TextBlock</code> named
-<code>LevelText</code> and a <code>FontIcon</code> named <code>ChargingIcon</code>. For example, the target
-<code>Button#WirelessBatteryWidget &gt; * &gt; TextBlock#LevelText</code> matches the battery
-levels.</p>
-<h2>Credits and license</h2>
-<p>The mod was <a href="https://github.com/ramensoftware/windhawk-mods/pull/7789">originally
-submitted</a> by
-<a href="https://github.com/TotallyWireless">TotallyWireless</a>.</p>
-<p>GNU GPL v3.0 or later. Based on <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor">BatteryHub</a> (formerly Wireless
-Battery) and the <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor/commit/d70a1b54f71c1f52e02b2e771d0071f14a3e0ede">Chinese / G87 adaptation</a>.
-The original port to a Windhawk mod was done by <a href="https://github.com/yaoiyiXu">yaoiyiXu</a>
-in <a href="https://github.com/ramensoftware/windhawk-mods/pull/7564">windhawk-mods#7564</a>.
-AirPods protocol reference: <a href="https://github.com/SpriteOvO/AirPodsDesktop">SpriteOvO/AirPodsDesktop</a>
-(GPL-3.0-or-later). The dedicated host follows the official Windhawk &quot;Mods as tools&quot; example.</p>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
         </author>
     </entry>
 </feed>

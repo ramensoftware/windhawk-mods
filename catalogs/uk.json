@@ -10740,7 +10740,7 @@
         "ratingUsers": 13,
         "reviews": 0,
         "trendingSorting": 0.4298482795291204,
-        "updated": 1796375042000,
+        "updated": 1796565648000,
         "users": 273
       },
       "metadata": {
@@ -10754,7 +10754,7 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Hide Taskbar Only on Desktop",
-        "version": "8.5.0"
+        "version": "8.5.1"
       }
     },
     "hide-taskbar-tooltips": {
@@ -12268,7 +12268,7 @@
         "ratingUsers": 130,
         "reviews": 0,
         "trendingSorting": 17.468875637432117,
-        "updated": 1795320199000,
+        "updated": 1796565643000,
         "users": 2866
       },
       "metadata": {
@@ -12283,7 +12283,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Mac OS 27 Finder Bar",
-        "version": "1.1.1"
+        "version": "1.2.0"
       }
     },
     "mac-text-keys": {
@@ -15197,6 +15197,33 @@
         ],
         "name": "Paste Clipboard Content to Explorer",
         "version": "2.1"
+      }
+    },
+    "pbid-tweaks": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796565632000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796565632000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Analytic Endeavors",
+        "description": "Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs",
+        "github": "https://github.com/ae-reid-havens",
+        "include": [
+          "PBIDesktop.exe"
+        ],
+        "license": "CC-BY-ND-4.0",
+        "name": "Skins & Tools for Power BI",
+        "version": "1.7.1"
       }
     },
     "per-app-language-preferences": {
@@ -23015,7 +23042,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796220234000,
+        "updated": 1796565638000,
         "users": 51
       },
       "metadata": {
@@ -23033,7 +23060,7 @@
         ],
         "license": "MIT",
         "name": "Tray EQ",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "tray-ghost-cleaner": {

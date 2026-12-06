@@ -2,12 +2,310 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T11:04:37.000Z</updated>
+    <updated>2026-12-06T14:00:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Hide Taskbar Only on Desktop 8.5.1]]></title>
+        <id>https://windhawk.net/mods/hide-taskbar-only-on-desktop#fb637d4162c38a1bbf10d30ec3341cdce736353e</id>
+        <link href="https://windhawk.net/mods/hide-taskbar-only-on-desktop"/>
+        <updated>2026-12-06T14:00:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The taskbar now hides after opening and closing File Explorer twice in quick succession.</li>
+<li>The taskbar now hides after closing Search with the three-finger touchpad gesture in laptops.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sahil Dashoni</name>
+            <uri>https://github.com/Sahil-Dashoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mac OS 27 Finder Bar 1.2.0]]></title>
+        <id>https://windhawk.net/mods/mac-os-27-finder-bar#87fa33732e972568311b08b0f34cc869b5a8c912</id>
+        <link href="https://windhawk.net/mods/mac-os-27-finder-bar"/>
+        <updated>2026-12-06T14:00:43.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>What's New: after an update, a glass window lists what changed (it can be opened again from the settings window)</li>
+<li>Notifications: mute everything (1 hour, until tomorrow or until turned back on) with a right-click on the bell, or mute a single app with a right-click on its card; muted notifications still go to the panel, without a pill</li>
+<li>Notifications can be stacked by app: each app is a stack that turns with the mouse wheel, dragging dismisses the front card and a click opens the app's notifications</li>
+<li>Notifications close in a cascade, like the Control Center (the same closing setting applies to both)</li>
+<li>Control Center: new VPN (Windows' own VPN connections), mobile hotspot and timer/stopwatch tiles; a right-click on a tile adds it to the menu bar; a running timer or stopwatch shows its time on the bar</li>
+<li>Hot Corners: an action for each screen corner (Task View, show desktop, notifications, Control Center, lock, Start); off by default</li>
+<li>File Explorer gets a Finder-style Go menu (Recents, system folders, OneDrive, Network, Applications, Utilities, Recent Folders, Go to Folder, Connect to Server); folders open in the Explorer window in front</li>
+<li>Logo menu: Recent Items (apps, documents, folders) and Task Manager (renamed from &quot;Force Quit&quot;, which only opened Task Manager); the logo can be a custom image, optionally tinted with the bar's text color</li>
+<li>Window menu: Move &amp; Resize (halves, quarters, fill, center, previous size)</li>
+<li>World Clock in the calendar (Windows' additional clocks) and Quick Actions on a right-click of the search icon</li>
+<li>Glass menus: the highlight glides between items; with a menu or panel open, sliding along the bar switches to the next one (search and pinned tiles don't fire on hover)</li>
+<li>Finder menus: Show Clipboard, Get Info, Quick Look (with PowerToys Peek running) and Show/Hide Status Bar</li>
+<li>The &quot;Copied&quot; pill opens the clipboard history</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Tray EQ 1.1.0]]></title>
+        <id>https://windhawk.net/mods/tray-eq#8793c82548409c094d8f6d2cdee99c162a309340</id>
+        <link href="https://windhawk.net/mods/tray-eq"/>
+        <updated>2026-12-06T14:00:38.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a &quot;Language&quot; setting to choose the interface language. The default, &quot;Auto (Windows)&quot;, keeps following the Windows display language.</li>
+</ul>
+]]></content>
+        <author>
+            <name>bacoinz</name>
+            <uri>https://github.com/bacoinz</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.7.1]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#fef0d9b4e4f2ac612c42cae70308b2f7f76f3a97</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-06T14:00:32.000Z</updated>
+        <content type="html"><![CDATA[<h1>Skins &amp; Tools for Power BI</h1>
+<p>Restyles the Power BI Desktop window (title bar, ribbon, panes, page tabs, status bar, every
+view) with one of several skins. Skins never touch your report: the page and its visuals follow
+your report theme. Tools change a report only when you press their buttons: Filter map's hide,
+show, lock and unlock menu, Interactions' bar and Selection pane buttons, and Reading check's two
+card buttons. Stencil, Layout QA's Fix and Model view notes write report files only with &quot;Let
+Stencil write report files&quot; on (off by default); otherwise Stencil works through a script you run.
+Stencil and Fix also need your allow once for each report and a card that lists the files. No tool
+saves your report unless you click Save and continue (or Save and apply) on such a card.</p>
+<p><strong>Restart Power BI after enabling, updating or changing the settings of this mod.</strong> An open
+window keeps what it had when it opened; disabling the mod removes the skin and tools at once.</p>
+<p>Power BI is a trademark of Microsoft. This mod is not affiliated with or endorsed by Microsoft.
+Licensed CC BY-ND 4.0: share unchanged copies with credit; modified versions may not be shared.
+By Reid Havens, Analytic Endeavors (fingerprint AE-PBT-29A1ED34-2026).</p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/skins-tools-for-power-bi/main/media/skins-v3.webp" alt="The 13 skins, one after another"></p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/skins-tools-for-power-bi/main/media/skin-tools-v3.webp" alt="Layout QA and Colors staying on while the skin changes"></p>
+<p>More demos of each tool, and every release: https://github.com/ae-reid-havens/skins-tools-for-power-bi</p>
+<p><strong>Skins:</strong> Blue Hills, Classic Grey, Stronghold, Gunmetal Console, Hazard Suit, Analytic Endeavors, Starship Panel, Phosphor Terminal, Neon Grid, High Contrast Ink, Graph Paper, Midnight Orchid, Arctic Frost.</p>
+<p><strong>How to pick one:</strong> the <strong>Skins</strong> group at the end of the <strong>View</strong> ribbon, the status bar chip
+(skin name and visual count), or <strong>Ctrl+Alt+K</strong> for the menu. <strong>Ctrl+Alt+]</strong> and <strong>Ctrl+Alt+[</strong>
+step through the skins (on AltGr keyboards such as German or French, use the ribbon or menu).
+In a text box or the formula bar only the letter keys work. &quot;None&quot; restores Power BI's own look.
+Your choice is remembered; changing one of this mod's settings applies only that setting and
+keeps the rest (the skin, pinned tools, Stencil blocks). Classic has two styles, picked beside the gallery: Clean, and
+Power BI 95 (silver panes, heavy bevels, a teal desktop and a taskbar with a clock).
+<strong>Power BI's own look</strong> (under the skin tiles in the menu): switch on Report, Table, Model,
+DAX query or TMDL, and that view shows Power BI's own look (light or dark, as Power BI is set), title bar, ribbon and panes included,
+while the other views keep the skin.</p>
+<p><strong>Tools for report authors</strong> (top of the menu, grouped as Plan, Layout, Check, While editing):</p>
+<ul>
+<li><strong>Stencil (Ctrl+Alt+S):</strong> a mock-up layer on the page. Draw blocks on the grid in report
+pixels, or start from a template (ten built in, in three groups, with or without scrims, plus
+your own and the older layouts); they are saved per report and page. Convert to visuals turns
+them into visuals with no fields in the report project folder: with &quot;Let Stencil write report
+files&quot; on (off by default) it adds the files itself, after you allow it once for the report and
+click Add to report on a card that lists every file; otherwise it
+copies a PowerShell script that writes the same files (new files only). Then click Apply
+external changes in Power BI. Build also saves blocks as a template, copies a page's visuals
+(and groups) into the stencil, and draws scrims as one page background image. A scrim is a colored shape behind blocks you select and Frame
+(Ctrl+G), with its own color, padding, corners and border; a gap setting snaps blocks a grid
+step (or two or three) apart. After the build, a scrim that no longer fits its visuals is
+outlined on the page; Refit scrims and Edit scrims move scrims and write the background image
+again (with the setting on, through the same allow and file card).</li>
+<li><strong>Layout QA (Ctrl+Alt+G):</strong> a grid, rulers and a label on every visual with its position and
+size. Red marks an edge 1 to 8 px off a line other visuals share, a gap close to the page's
+usual gap, or a visual past the page edge; amber marks an edge off the grid. Hover a label for
+what to fix; click copies x, y, w, h, Shift+click copies the suggested values. Fix on a marked
+visual's card shows its suggested place as a dashed outline and, with &quot;Let Stencil write report
+files&quot; on and your allow once for the report, writes it into the visual's file when you click
+Apply on the card, which names the file (Fix all on this page does every safe fix at once); then
+click Apply external changes. Hover a visual for its distances and shared edges. Grid,
+near-miss range and amber marks are settings below.</li>
+<li><strong>Filter map (Ctrl+Alt+F):</strong> a badge on every visual with its visual, page and report filters
+and its slicers &amp; cross-filters; hover for the list, hidden and locked filters included. A
+menu (in the strip, and beside &quot;Filters on this visual&quot; in the Filters pane) hides, shows,
+locks or unlocks every visual-level filter on the selected visual, the page or every page. It
+updates when a filter changes. To read a visual's filters it opens that visual's filter list out
+of sight; if that selects the visual, your selection is put back.</li>
+<li><strong>Theme check (Ctrl+Alt+T):</strong> a badge on every visual whose formatting or colors differ from
+the report theme (&quot;3 differ from theme&quot;); the card gives the expected value. Settings that
+differ from most of the page show in grey (off by default). Needs the report's project files
+(see &quot;What it reads and keeps&quot;); for a .pbix, compares visuals with most of the page.</li>
+<li><strong>Colors (Ctrl+Alt+L, or Ctrl+Alt+A):</strong> a badge on every visual with text, bars, lines or
+points hard to read against their background (WCAG AA or AAA, picked in the strip), or colors
+off the palette (the report theme's colors for a Power BI project, else Power BI's defaults,
+unless you set your own below). Hover for each finding; click a swatch to copy its hex.</li>
+<li><strong>Color vision (Ctrl+Alt+V):</strong> a badge on every visual whose series or category colors merge
+for deuteranopia, protanopia or tritanopia (simulated with the Machado 2009 matrices; clearly
+different as built, alike once simulated). The card shows the colors in each view, the pair,
+and three replacements to copy (the report theme's colors first, then a color-blind-safe set).
+&quot;Select it and open Colors&quot; opens the Format pane at the visual's colors; the strip recolors the
+report canvas as each type sees it until &quot;Show original&quot;. Nothing in the report changes.</li>
+<li><strong>Reading check (Ctrl+Alt+R):</strong> warns on every visual that another visual overlaps while
+Maintain layer order is off (a click in reading view brings it to the front). Also checks
+header icons against AE defaults (off on slicers, cards, shapes, text boxes and images; on for
+charts, tables and matrices with Pin off) or your report's theme. Card buttons &quot;Turn header
+off&quot; and &quot;Turn on Maintain layer order&quot; switch them in the Format pane; save to keep them.
+Headers come from the project files, so header edits count after Save.</li>
+<li><strong>Bookmarks (Ctrl+Alt+B):</strong> a list of the report's bookmarks in the Bookmarks pane's order and
+groups, each with its page, how many visuals it hides and shows there, whether it holds filter
+or slicer values, its Data, Display and Current page options, and a red &quot;stale&quot; badge when it
+names visuals that are no longer in the saved files (changed outside Power BI since its last
+save). Select one for the open page to outline
+the visuals it hides (dashed) and shows (solid); one for another page offers &quot;Go to its page&quot;.
+The i on a row opens its card (the visuals by name, the filters and slicer states in plain
+words). Read-only: it never applies a bookmark and writes nothing. Reads the bookmark files saved
+with the report (see &quot;What it reads and keeps&quot;), so it shows the last save.</li>
+<li><strong>Model view notes (Ctrl+Alt+N, in Model view):</strong> a switch at the top of the diagram picks
+View, Annotate or Arrange. Annotate puts text, shapes and groups on the diagram, notes beside
+tables and traces (the route between two tables lit along the relationship lines; each layout
+remembers its shown trace), from a tool
+rail at the left or a right-click; a click on a drawing shows its handles and edit bar (Ctrl+X,
+Ctrl+C, Ctrl+V and the arrow keys work on it), and the panel at the bottom holds, in Annotate,
+every drawing with edit and delete.
+They are saved in &lt;report&gt;.model-notes.json beside the .pbip (with &quot;Let Stencil write report
+files&quot; on), so they travel with the PBIP and Git, or kept on this PC. A new note records the
+name Power BI shows for your signed-in account and the date, saved with the notes. Arrange (Ctrl+Alt+O) lays
+the layout tab's tables out in one of five styles (AE middle-out, Star, Left to right, Right to
+left or Top to bottom), previews the new places as dashed outlines and moves each table the way
+you drag it, so saving the report keeps the layout; Apply does it in one step and Put back
+returns the tables. Every style sets the measures tables apart in a column and the tables with
+no relationships in a grid; with &quot;Read the semantic model files&quot; on, it also knows the marked
+date tables and the measure-only tables from the model itself. Fit to screen (off by default) folds a big model's long columns to
+the diagram's shape; AE middle-out has Align tables (on by default) to level each column with
+the tables it links to; Card size (Keep, Same height or Fit columns) sizes the cards; Star is
+offered for models of 3 facts or fewer. Arrange writes no files. Esc returns to View.</li>
+<li><strong>Table layout (in Model view, on by default):</strong> box select (drag on the empty diagram; Shift
+adds, Ctrl switches), arrow keys to nudge (Ctrl+Arrow 10 units), red smart guides, and Snap to a
+10 or 20 unit grid as you drag or resize (Alt moves freely), with a dot grid that Show grid
+keeps on. Panning moves to Space+drag or the middle mouse button. A Position and size card in
+Power BI's Properties pane sets X, Y, W and H and has Align, Distribute (by a gap you type) and
+Same width and height. Every change goes through Power BI's own diagram code, so saving the
+report keeps it. Table layout writes no files.</li>
+<li><strong>Interactions (Ctrl+Alt+I, on by default; shows in Format &gt; Edit interactions):</strong> colors
+each visual's active icon (None red, Filter blue, Highlight green). A bar above the selected
+visual sets every other visual to None, Filter or Highlight at once; Ctrl+Z undoes them one at
+a time. With the Selection pane open (View &gt; Selection), every row gets Filter, Highlight and
+None buttons, a group row sets each visual in it, and Show hidden outlines hidden visuals on the
+page. A hidden visual is set from there too and stays hidden: it shows for about a second while
+its icon is pressed, then hides again.</li>
+<li><strong>Page list (right-click the page arrows, or Ctrl+Alt+P, in Report view):</strong> replaces Power BI's
+page list with one that has a search box: type any part of a page name to filter (case does not
+matter); arrows move, Enter goes to the page, Esc clears the text, then closes. The open page is
+checked, hidden pages are tagged, and First page and Last page sit at the foot.
+Shift+right-click on the arrows opens Power BI's own list. First page and Last page buttons
+also sit at the start of the page tabs. Read-only: it clicks Power BI's own page tab.</li>
+</ul>
+<p>Badge colors mean severity: red to fix, amber to look at, grey for information. With two or
+more check tools on, the tools not shown in the dock shrink to dots marked F, T, C, V or R.</p>
+<p><strong>Help (Ctrl+Alt+H, or &quot;Help and keys&quot; in the menu):</strong> what each mark means, the extras, every
+key, and where choices are kept.</p>
+<p><strong>Extras (menu):</strong> Fun: a splash when a skin is picked, notes on visual errors and finished
+refreshes, confetti when a refresh finishes, and &quot;Did you know facts&quot; (a random fact in the
+publish dialog). Sounds (all off by default): notes when you change skins, a sound when a
+refresh finishes, a chime or wah-wah when a publish ends, and Surprise sounds. Most have a Try
+button.</p>
+<p><strong>Hidden surprises:</strong> an Easter egg, Chaos Mode, found with a classic cheat code, and a Begin
+menu in the Power BI 95 style. Chaos Mode stays on (an assistant called Barry, the Power BI 95
+look, jokes and click gags) until you press <strong>Esc twice</strong> or type the code again; a note at the
+bottom of the window says so. While it is on, each page with a pie or donut chart shows a fake
+blue crash screen once; any key or click dismisses it. A plain key only dismisses it, so Delete
+or an arrow key never touches the selected visual; keys with Ctrl, Alt or Win still work (Ctrl+S
+still saves). The Begin menu's programs animate over the window for a few seconds. Neither
+changes the report. Their sounds play only when Surprise sounds is on. The &quot;Hidden surprises&quot;
+setting turns both off.</p>
+<p><strong>What it reads and keeps:</strong></p>
+<ul>
+<li><strong>Files:</strong> for a report saved as a Power BI project (.pbip), the mod reads that report's own
+JSON files (every .json under its .Report folder's definition and StaticResources folders),
+with no setting: the .pbip Power BI started with, then any .pbip it opens or saves (File &gt;
+Open, Recent, Save As), and again after each save. To find that report it watches the names of
+files Power BI opens and saves; it reads nothing else. Bookmarks reads the bookmark files among
+these (definition\bookmarks); it adds no file reads of its own. With the &quot;Read the semantic
+model files&quot; setting on (off by default) it also reads the semantic model files, only from the
+.SemanticModel folder that the report's definition.pbir names (every .tmdl under its definition
+folder except cultures, or model.bim).
+&quot;Report project folder&quot; is only a fallback for a window where no .pbip was seen, and &quot;Sound
+file for Refresh done&quot; reads that one file when Power BI starts and when the settings are
+saved, and the Model view notes file beside the .pbip when there is one. Apart from Stencil's
+Add to report, its scrim edits, Layout QA's Fix and that notes file below (and the copies they
+keep in the mod's storage folder, described below), the mod writes no files. It never changes the
+model, and Arrange moves tables only inside Power BI's Model view (Power BI saves the layout
+when you save the report).</li>
+<li><strong>Model view notes</strong> are written, with the same setting on, only to &lt;report&gt;.model-notes.json
+in the report folder's own parent folder (next to the .pbip): added once, then changed only if
+nobody changed it since, never with other files. A copy goes to the mod's storage folder first
+only when the file changed since the mod last wrote it (copies are kept 7 days; the newest 20
+always stay).</li>
+<li><strong>Stencil's writes</strong> (Convert to visuals, Convert to background, Refit scrims and Edit scrims'
+Save background) happen only with &quot;Let Stencil write report files&quot; on (off by default), only
+after you allow it once for each report and click the button on a card that lists every file
+by its path, and only inside the open report's own .Report folder (never the &quot;Report project
+folder&quot; setting's). When the report may hold changes not saved yet, Refit's and Save
+background's card says so and its button reads Save and continue: it saves the whole report
+(every change, not only this one), then writes. Cancel saves and writes nothing. Convert instead
+waits until you save the report yourself. The page never sends anything: while the setting is on, the mod
+asks each Power BI view about once a second whether a request is waiting, and writes it on its
+own thread. It may add new visual.json files, a new page's page.json and one
+StencilFrames_<em>.svg background image, and change definition\report.json, definition\pages<br>
+pages.json (only to add a new page) and one page.json; a new file never replaces one, a changed
+file is copied to the mod's storage folder first (kept 7 days, see below) and is written only
+if Power BI has not saved it since, and every folder written into must lead (through junctions and links) to a folder
+inside the report. Nothing in the report is ever deleted, except what the same request wrote
+when it fails part way. Refit scrims and Edit scrims change only that page's
+StencilFrames_</em>.svg, under the same rules. Power BI shows the changes after you click Apply
+external changes.</li>
+<li><strong>Copies in the mod's storage folder:</strong> each write keeps its copies in one
+<code>backups\&lt;date-time&gt;-&lt;id&gt;</code> folder in Windhawk's storage for this mod, which is machine-wide (under %ProgramData%\Windhawk
+in a regular install). Copies are kept 7 days (100 folders at most), and the newest 20 always
+stay. The mod deletes only its own old copy folders there, when it starts reading the report
+and after each write; a folder whose name it did not make, a link, or a folder holding a link is
+never touched. When a write fails part way and something could not be put back, its folder is
+renamed <code>&lt;name&gt;-kept</code> (or, if it cannot be renamed, marked with a <code>KEEP.txt</code> inside) and kept
+until you remove it.</li>
+<li><strong>Layout QA's Fix</strong> writes, with the same setting on, after you allow it once for the report,
+and only after you click Apply to report files (or Save and apply, which saves the whole report
+first, when it may hold changes not saved yet) on its card, whose rows name each visual.json by
+its path, the new position of each visual it moves into that visual's existing
+visual.json, in a request with no other kind of file. The mod compares the new text with the
+file and writes it only if nothing but the x, y, width and height numbers in its top-level
+&quot;position&quot; object changed (not z, tab order or angle; width and height above zero) and Power
+BI has not saved it since; a copy goes to the mod's storage folder first (kept 7 days; the
+newest 20 always stay). It never adds or deletes a file. Power BI shows the change after you click Apply
+external changes.</li>
+<li><strong>Stencil's Build script</strong> (when that setting is off) copies a PowerShell script to the
+clipboard and changes nothing by itself. Only when you run it does it write into the report
+project folder. Each existing file it changes is first copied to a .stencil-backup folder
+beside the .Report folder:
+<ul>
+<li>Building visuals writes new visual files only (an existing visual file stops the script
+before it writes anything), and for a new page its page.json, with pages.json backed up and
+then updated.</li>
+<li>Scrims (Convert to background, or &quot;with scrims as background&quot;) write one new SVG under
+StaticResources\RegisteredResources, then update definition\report.json and the page's
+page.json. Both are backed up first and written through temporary files, so a failed write
+leaves the originals.</li>
+<li>With -Replace, on a page that already has a scrims image, the old image moves into the
+backups (unless something else in the report uses it).</li>
+</ul>
+</li>
+<li><strong>Browser storage:</strong> choices made inside Power BI (skin, Classic's style, switches, tool
+settings, the views set to Power BI's own look, Stencil blocks, templates and removed pages' blocks) are kept in the Power BI page's
+localStorage under <code>pbid-skins</code>; viewer conveniences (folded menu sections, last help tab, dock
+tab, the one-time menu hint, Color vision's last simulated type, where the Bookmarks list sits
+and whether it is folded) under <code>pbid-skins-ui</code>; Model view notes kept on this PC, and edits
+not yet saved to the notes file, under <code>pbid-model-notes</code>. All three are per Windows user, in
+Power BI's WebView2 profile. Changing one of this mod's settings applies only that setting; the other
+choices, the pinned tools and Stencil blocks are kept.
+Disabling the mod leaves all three keys for next time.</li>
+</ul>
+<p>Works with Power BI's light and dark modes. If a Power BI update leaves something looking wrong,
+pick &quot;None&quot; to restore Power BI's own look.</p>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0.1]]></title>
         <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#805050c77c004e20d978e7a75a17a52f7e24d5fd</id>
@@ -606,111 +904,6 @@ display.</li>
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Open Photos App instead of Gallery 2.0]]></title>
-        <id>https://windhawk.net/mods/explorer-gallery-photos-launcher#dedcce4411b8214cda6619694bd02fcb51188262</id>
-        <link href="https://windhawk.net/mods/explorer-gallery-photos-launcher"/>
-        <updated>2026-12-05T09:00:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>Open Photos App instead of Gallery</h1>
-<p>Intercepts navigation to the built-in &quot;Gallery&quot; folder in the Windows 11 File Explorer navigation pane and launches the Microsoft Photos app (<code>ms-photos:</code>) or any custom photo viewer of your choice instead.</p>
-<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/demo.gif" alt="Demonstration"></p>
-<h2>Why This Mod?</h2>
-<p>Windows 11 introduced the &quot;Gallery&quot; item in File Explorer's left navigation pane. For many users:</p>
-<ul>
-<li><strong>ExplorerPatcher Compatibility:</strong> When using ExplorerPatcher (e.g. restoring the Windows 10 ribbon or classic navigation), clicking the Gallery entry often causes glitches, navigation failures, or UI freezes.</li>
-<li><strong>Performance &amp; Convenience:</strong> The embedded XAML gallery can be sluggish to load. Launching the dedicated Microsoft Photos app or an alternative image viewer (such as ImageGlass, IrfanView, or FastStone) provides a much faster and full-featured experience.</li>
-</ul>
-<h2>Features</h2>
-<ul>
-<li><strong>ExplorerPatcher &amp; Native Windows 11 Ready:</strong> Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.</li>
-<li><strong>UI-Independent Interception:</strong> Hooks Explorer navigation directly — completely independent of visual styling or DPI scaling.</li>
-<li><strong>Asynchronous &amp; Non-Blocking:</strong> Launches the target app on a background thread, so Explorer never freezes.</li>
-<li><strong>Fully Customizable:</strong> Configure any target protocol (e.g. <code>ms-photos:</code>) or executable path with custom arguments in the mod settings.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Command to launch (<code>targetCommand</code>):</strong> Protocol or full executable path launched instead of navigating to the Gallery folder (default: <code>ms-photos:</code>).</li>
-<li><strong>Command arguments (<code>targetArguments</code>):</strong> Optional command-line arguments passed to the executable.</li>
-</ul>
-<p><em>(Note: Only in-Explorer navigation pane clicks are redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)</em></p>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Vista/7, 8.1 and 10 "Open with" Dialog Restorer 1.2.0]]></title>
-        <id>https://windhawk.net/mods/win7-open-with-dialog#ebe42c293a9f47ffb5b852a4babc7738d428ca74</id>
-        <link href="https://windhawk.net/mods/win7-open-with-dialog"/>
-        <updated>2026-12-05T08:04:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a Windows 8.1 skin (credits to CrazyDude for the suggestion)</li>
-<li>Added a Windows 10 skin (credits to CrazyDude for the suggestion)</li>
-<li>Improved the documentation</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
-        <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
-        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
-        <updated>2026-12-04T22:04:16.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows Vista Taskbar Tray Tooltips</h1>
-<p>In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional &quot;text-only&quot; ones, which were removed in Windows 7.
-This mod replicates this functionality.</p>
-<p><strong>Network flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png" alt="Network flyout"></p>
-<p><strong>Volume flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png" alt="Volume flyout"></p>
-<p><strong>Battery flyout (for laptops)</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png" alt="Battery flyout"></p>
-<p><strong>Calendar flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png" alt="Calendar flyout"></p>
-<h2>Notes</h2>
-<ul>
-<li><strong>Display language:</strong> On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three <em>icon keywords</em> settings so they match the accessibility names in your display language (for example <code>netzwerk</code> and <code>akku</code> on German Windows). The clock flyout does not depend on the language.</li>
-<li>This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.</li>
-<li>This isn't a full 1:1 recreation, so expect some inaccurate elements.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Don't be mad, but some of the code is written by <strong>Anthropic Claude</strong> (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)</li>
-<li><strong>Microsoft</strong> for Windows Vista and its icons of course</li>
-<li><strong>gilnett</strong>'s <a href="https://windhawk.net/mods/hide-taskbar-tooltips">Hide Taskbar Tooltips</a> mod, for the approach to suppressing the native tooltips of the Windows 11 taskbar</li>
-</ul>
-]]></content>
-        <author>
-            <name>chartersamster</name>
-            <uri>https://github.com/notalocalmoderator</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Zones 1.0.4]]></title>
-        <id>https://windhawk.net/mods/taskbar-zones#9d416e846d2ca25c3e4bea79d5fa6ae4a405556c</id>
-        <link href="https://windhawk.net/mods/taskbar-zones"/>
-        <updated>2026-12-04T22:04:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Removed the <strong>Keep system buttons on the left</strong> setting. Taskbar Zones now follows the Windows taskbar alignment automatically.</li>
-<li>Fixed centered taskbar alignment. Opening or closing apps in the right zone no longer shifts the main zone away from the center when there is enough space. On smaller taskbars, the main zone moves left when needed to keep both zones visible.</li>
-<li>Added the <strong>Remember app order after closing</strong> setting (enabled by default). When disabled, reopened apps appear at the end of their assigned zone while zone assignments are still saved.</li>
-<li>Fixed Jump List positioning for app buttons in both zones.</li>
-<li>Improved alignment updates when switching between Left and Center in Windows. The mod checks the alignment during the normal taskbar layout pass instead of using a separate timer.</li>
-<li>Updated the mod documentation to explain how Windows alignment affects system buttons, including Widgets, and how the new ordering setting works.</li>
-<li>Added support for negative values in <strong>Gap before tray</strong>, down to -20, allowing right-side apps to be placed closer to the notification area. The default value remains 8.</li>
-</ul>
-<p>Thanks to @xSwagboy69x for suggesting these improvements, reporting the issues, and testing the dev build. See <a href="https://github.com/luizbizzio/taskbar-zones/discussions/4">discussion #4</a>.</p>
-<p>Thanks to @gaveitatry2 for suggesting negative tray gap values. See <a href="https://github.com/luizbizzio/taskbar-zones/issues/2">issue #2</a>.</p>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
         </author>
     </entry>
 </feed>
