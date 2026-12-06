@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.22
+// @version         1.3.23
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -19,7 +19,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 62
+// Build: 63
 
 // ==WindhawkModReadme==
 /*
@@ -3055,7 +3055,8 @@ struct DialogScope : std::enable_shared_from_this<DialogScope> {
 
 std::mutex dialogTrackersMutex;
 std::condition_variable dialogTrackersChanged;
-std::map<HWND, std::shared_ptr<DialogScope>> dialogTrackers;
+// Process exit can destroy globals after the dialog threads have stopped.
+[[clang::no_destroy]] std::optional<std::map<HWND, std::shared_ptr<DialogScope>>> dialogTrackers;
 unsigned dialogCallbacks{};
 
 struct DialogCallback {
@@ -3087,11 +3088,11 @@ void StartDialogTracking(HWND window, IFileDialog* dialog) noexcept try {
     const auto scope = std::make_shared<DialogScope>(kind, window, dialog, *nativePinStore);
     const std::scoped_lock lock(dialogTrackersMutex);
     if (!dialogApiActive || !IsWindow(window)) return;
-    const auto [entry, inserted] = dialogTrackers.try_emplace(window, scope);
+    const auto [entry, inserted] = dialogTrackers->try_emplace(window, scope);
     if (!inserted) return;
     scope->timer = SetTimer(window, reinterpret_cast<UINT_PTR>(scope.get()), 200, nullptr);
     if (!scope->timer) {
-        dialogTrackers.erase(entry);
+        dialogTrackers->erase(entry);
         return;
     }
     scope->Link();
@@ -3101,10 +3102,11 @@ void UntrackDialog(HWND window) noexcept {
     std::shared_ptr<DialogScope> scope;
     {
         const std::scoped_lock lock(dialogTrackersMutex);
-        const auto entry = dialogTrackers.find(window);
-        if (entry == dialogTrackers.end()) return;
+        if (!dialogTrackers) return;
+        const auto entry = dialogTrackers->find(window);
+        if (entry == dialogTrackers->end()) return;
         scope = std::move(entry->second);
-        dialogTrackers.erase(entry);
+        dialogTrackers->erase(entry);
         ++dialogCallbacks;
     }
     KillTimer(window, scope->timer);
@@ -3120,8 +3122,9 @@ bool UpdateTrackedDialog(HWND window, UINT_PTR timer) noexcept {
     std::shared_ptr<DialogScope> scope;
     {
         const std::scoped_lock lock(dialogTrackersMutex);
-        const auto entry = dialogTrackers.find(window);
-        if (entry == dialogTrackers.end() || entry->second->timer != timer) return false;
+        if (!dialogTrackers) return false;
+        const auto entry = dialogTrackers->find(window);
+        if (entry == dialogTrackers->end() || entry->second->timer != timer) return false;
         scope = entry->second;
     }
     if (callback.active) scope->Update();
@@ -3130,12 +3133,12 @@ bool UpdateTrackedDialog(HWND window, UINT_PTR timer) noexcept {
 
 void StopDialogTracking() noexcept {
     std::unique_lock lock(dialogTrackersMutex);
-    while (!dialogTrackers.empty()) {
-        const auto window = dialogTrackers.begin()->first;
+    while (!dialogTrackers->empty()) {
+        const auto window = dialogTrackers->begin()->first;
         lock.unlock();
         SendMessageW(window, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove), 0);
         lock.lock();
-        dialogTrackersChanged.wait(lock, [window] { return !dialogTrackers.contains(window); });
+        dialogTrackersChanged.wait(lock, [window] { return !dialogTrackers->contains(window); });
     }
     dialogTrackersChanged.wait(lock, [] { return dialogCallbacks == 0; });
 }
@@ -4000,6 +4003,11 @@ void Wh_ModUninit() {
     using namespace explorer_item_pins;
     moduleWork.Stop();
     if (explorerProcess) StopNativeCommands();
+    {
+        const std::scoped_lock lock(dialogTrackersMutex);
+        // StopDialogTracking has already released all dialog scopes on their owning threads.
+        dialogTrackers.reset();
+    }
     nativePinStore.reset();
     for (auto* module : {&ownedExplorerFrame, &ownedShell, &ownedStorage, &ownedCommonDialogs}) {
         if (const auto handle = std::exchange(*module, nullptr)) FreeLibrary(handle);
@@ -4035,6 +4043,7 @@ BOOL Wh_ModInit() {
     classicMenuEnabled = settings.classicMenu;
     if (explorerProcess && !EnsureShellFeatures(true)) return FALSE;
     if (!PrepareFileDialogs() && !explorerProcess) return FALSE;
+    dialogTrackers.emplace();
     if (explorerProcess) PrepareNativeCommands(settings.contextMenu, settings.commandBar);
     return TRUE;
 }
