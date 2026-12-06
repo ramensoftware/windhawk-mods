@@ -20,6 +20,7 @@ to physical pixels. For example, width 2 is 2 px at 100%, 3 px at 125%
 or 150%, and 4 px at 200%. Width 1 uses the stock border.
 
 ![Screenshot](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/screenshot.png)
+
 _Before & After_
 
 Tip: the wider border stands out most when it's colored. Turn on
