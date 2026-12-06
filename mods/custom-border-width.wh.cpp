@@ -375,7 +375,7 @@ BOOL Wh_ModInit() {
     CreateAndAttachBorderBrush createAndAttachBorderBrush;
     SetClipRectangle setClipRectangle;
     SetRectangle setRectangle;
-    const WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    const WindhawkUtils::SYMBOL_HOOK udwmDllHooks[] = {
         {{LR"(public: long __cdecl CWindowBorder::SetBorderParameters(struct tagRECT const &,float,int,struct _D3DCOLORVALUE const &,enum CWindowBorder::BorderStyle,enum CWindowBorder::ShadowStyle))"},
          &setBorderParametersOriginal, SetBorderParametersHook},
         {{LR"(private: long __cdecl CWindowBorder::CreateAndAttachBorderBrush(struct Windows::UI::Composition::ISpriteVisual *))"},
@@ -393,7 +393,7 @@ BOOL Wh_ModInit() {
         {{LR"(public: long __cdecl CRectangleGeometryProxy::SetRectangle(float,float,float,float,float,float,float,float,float,float,float,float,bool))"},
          &setRectangle},
     };
-    if (!WindhawkUtils::HookSymbols(udwm, symbols, ARRAYSIZE(symbols))) {
+    if (!WindhawkUtils::HookSymbols(udwm, udwmDllHooks, ARRAYSIZE(udwmDllHooks))) {
         Wh_Log(L"Required uDWM border symbols are unavailable");
         return FALSE;
     }
