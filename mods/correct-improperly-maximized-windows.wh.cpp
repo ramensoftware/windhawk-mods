@@ -89,12 +89,12 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
 static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) {
 	if (IsHungAppWindow(hwnd))
 		return 0;
-	
+
 	// Only the primary monitor is supported; leave windows on other monitors alone.
 	HMONITOR primary = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
 	if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != primary)
-    return 0;
-	
+		return 0;
+
 	if (!IsWindowVisible(hwnd))
 		return 0;
 
@@ -248,7 +248,7 @@ BOOL WhTool_ModInit() {
 
 	ctx.quit = CreateEventW( NULL, 0, 0, NULL);
 	if (ctx.quit == NULL) {
-		Wh_Log("Failed to create Quit event");
+		Wh_Log(L"Failed to create Quit event");
 		return FALSE;
 	}
 
@@ -272,7 +272,7 @@ void WhTool_ModUninit() {
 }
 
 void WhTool_ModSettingsChanged() {
-    // none...
+	// none...
 }
 
 
