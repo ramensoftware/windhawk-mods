@@ -5,6 +5,7 @@
 // @version         1.0.1
 // @author          doctorleonardchurch
 // @github          https://github.com/doctorleonardchurch
+// @homepage        https://github.com/doctorleonardchurch/taskbar-icon-lock
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject
