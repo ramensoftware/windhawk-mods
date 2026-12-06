@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              bluetooth-device-connect-disconnect
+// @id              bluetooth-device-actions
 // @name            Bluetooth Device Actions
 // @name:pl-PL      Akcje urządzeń Bluetooth
 // @description     Connect, disconnect and remove Bluetooth devices directly from Quick Settings, including game controllers.
