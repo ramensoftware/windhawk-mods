@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              barra-grafica-ram
 // @name            Barra gráfica RAM
-// @description     Widget de RAM que vive SOLO en el escritorio, con el estilo de la gráfica de Memoria del Administrador de tareas: gráfica oscura con rejilla, línea azul clara y área rellena, 60 segundos de historial. Mantiene el fondo transparente y los bordes suaves difuminados que se funden con el fondo de pantalla, y el color azul claro semitransparente. Muestra GB usados / totales y % en tiempo real. Arrastrar está bloqueado: pulsa Ctrl+Alt+Shift+R para moverlo.
+// @description     Widget de RAM solo en el escritorio, estilo Administrador de tareas: gráfica de 60 segundos, GB usados/totales y %, fondo transparente.
 // @version         0.2.2
 // @author          miguuel-webb
 // @github         https://github.com/miguuel-webb
