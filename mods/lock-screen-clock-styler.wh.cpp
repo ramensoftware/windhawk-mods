@@ -49,7 +49,7 @@ Customize and enhance the Windows 11 lock screen clock with modern designs, fros
 | Style | Preview |
 | :---: | :---: |
 | Retro Pixel / LED Matrix | ![Retro Pixel](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/retro%20pixel%20v3.1.png) |
-| Apple Liquid Glass Styles (Stencil, Rails, Tall) | ![Apple Liquid Glass Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/apple%20styles.png) |
+| macOS Liquid Glass Styles (Stencil, Rails, Tall) | ![macOS Liquid Glass Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/macos%20styles.png) |
 | Vertical Stack Styles (Pixel, Modern, Poster) | ![Vertical Stack Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/vertical%20styles%20v3.1.png) |
 | ANSI Shadow (Terminal ASCII) | ![ANSI Shadow](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/ansi%20shadow.png) |
 | Flip Clock Styles (Classic, Modern) | ![Flip Clock Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/flip%20clock%20styles.png) |
@@ -57,11 +57,11 @@ Customize and enhance the Windows 11 lock screen clock with modern designs, fros
 | Cyberpunk Sci-Fi HUD | ![Cyberpunk Sci-Fi HUD](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/cyberpunk%20hud.png) |
 
 ## Features:
-- **Multiple Distinct Clock Styles:** 12 distinct styles including Retro Pixel, 3 Vertical Stack styles (Pixel, Dual Weight, Heavy Impact), ANSI Shadow (Terminal ASCII), Modern & Classic Flip Clocks, Minimalist Sonoma, 3 Apple Liquid Glass styles (Stencil, Tall / Stretch, Rails / Inline), and Cyberpunk Sci-Fi HUD.
-- **Adjustable Liquid Glass Engine:** GPU-accelerated Composition backdrop blur, color saturation, and specular rim highlights for Minimalist Sonoma and all 3 Apple Liquid Glass styles, plus adjustable vertical stretch and stroke weight.
+- **Multiple Distinct Clock Styles:** 12 distinct styles including Retro Pixel, 3 Vertical Stack styles (Pixel, Dual Weight, Heavy Impact), ANSI Shadow (Terminal ASCII), Modern & Classic Flip Clocks, Minimalist Sonoma, 3 macOS Liquid Glass styles (Stencil, Rails, Tall / Stretch), and Cyberpunk Sci-Fi HUD.
+- **Adjustable Liquid Glass Engine:** GPU-accelerated Composition backdrop blur, color saturation, and specular rim highlights for Minimalist Sonoma and all 3 macOS Liquid Glass styles, plus adjustable vertical stretch and stroke weight.
 - **Per-Theme Customizations:** Dedicated settings groups for each theme family — curated color palettes (plus custom `#RGB` / `#RRGGBB` / `#AARRGGBB` hex values via Windhawk's Advanced raw settings), built-in Windows fonts, font weight, drop-shadow toggles, LED dot shapes, backplate/card opacity, and HUD/terminal header bars.
 - **Lightweight & Thread-Safe:** Native XAML injection without XAML Diagnostics TAP, ensuring minimal CPU overhead.
-- **Show Seconds Toggle:** Theme-aware live seconds display (`Automatic`, `Always Show`, or `Always Hide` — now also supported on Modern & Classic Flip Clocks and Apple Liquid Glass styles).
+- **Show Seconds Toggle:** Theme-aware live seconds display (`Automatic`, `Always Show`, or `Always Hide` — now also supported on Modern & Classic Flip Clocks and macOS Liquid Glass styles).
 - **Extensive Customization:** Font size, vertical offsets, screen alignments, date capsule, battery status, and default widget visibility are fully customizable via settings.
 
 ## Security Note:
@@ -105,9 +105,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $description:uk-UA: "Стиль годинника для відображення на екрані блокування."
   $options:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -117,9 +117,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Default Clock Only (No Custom Clock)"
   $options:tr-TR:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -129,9 +129,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Yalnızca Varsayılan Saat (Özel Saat Yok)"
   $options:zh-CN:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -141,9 +141,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "仅默认时钟（无自定义时钟）"
   $options:zh-TW:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -153,9 +153,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "僅預設時鐘（無自訂時鐘）"
   $options:ru-RU:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -165,9 +165,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Только стандартные часы (без кастомных)"
   $options:de-DE:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -177,9 +177,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Nur Standard-Uhr (keine benutzerdefinierte Uhr)"
   $options:es-ES:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -189,9 +189,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Solo reloj predeterminado (sin reloj personalizado)"
   $options:pt-BR:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -201,9 +201,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Apenas relógio padrão (sem relógio personalizado)"
   $options:fr-FR:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -213,9 +213,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Horloge par défaut uniquement (aucune personnalisation)"
   $options:it-IT:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -225,9 +225,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Solo orologio predefinito (nessun orologio personalizzato)"
   $options:pl-PL:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -237,9 +237,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "Tylko domyślny zegar (brak własnego zegara)"
   $options:ja-JP:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -249,9 +249,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "デフォルトの時計のみ（カスタム時計なし）"
   $options:ko-KR:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -261,9 +261,9 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - defaultOnly: "기본 시계만 사용 (사용자 지정 시계 없음)"
   $options:uk-UA:
     - pixel: "Retro Pixel / LED Dot Matrix"
-    - appleStencil: "Apple Stencil (Liquid Glass)"
-    - appleRails: "Apple Rails / Inline (Liquid Glass)"
-    - appleTall: "Apple Tall / Stretch (Liquid Glass)"
+    - macosStencil: "macOS Stencil (Liquid Glass)"
+    - macosRails: "macOS Rails (Liquid Glass)"
+    - macosTall: "macOS Tall / Stretch (Liquid Glass)"
     - vertical: "Vertical Clocks"
     - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
@@ -371,20 +371,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "⏱️ 秒を表示"
   $name:ko-KR: "⏱️ 초 표시"
   $name:uk-UA: "⏱️ Показувати секунди"
-  $description: "Controls live seconds display. Automatic follows the theme default (off for Minimalist Sonoma, Apple Liquid Glass styles, flip clocks, and vertical stack styles; on for Retro Pixel, ANSI Shadow, and Cyberpunk HUD). Choose Always Show to enable seconds on flip clocks and Apple styles."
-  $description:tr-TR: "Canlı saniye görünümünü ayarlar. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma, Apple Liquid Glass stilleri, flip saatler ve dikey yığın stilleri için kapalı; Retro Pixel, ANSI Shadow ve Cyberpunk HUD için açık). Flip ve Apple stillerinde saniye için Her Zaman Göster'i seçin."
-  $description:zh-CN: "控制实时秒数显示。“自动”将使用主题默认值（Minimalist Sonoma、Apple Liquid Glass 样式、翻页时钟和垂直堆叠样式默认关闭；Retro Pixel、ANSI Shadow 和 Cyberpunk HUD 默认开启）。选择“始终显示”可在翻页时钟和 Apple 样式中启用秒数。"
-  $description:zh-TW: "控制即時秒數顯示。「自動」將使用佈景主題預設值（Minimalist Sonoma、Apple Liquid Glass 樣式、翻頁時鐘與垂直堆疊樣式預設關閉；Retro Pixel、ANSI Shadow 與 Cyberpunk HUD 預設開啟）。選擇「一律顯示」即可在翻頁時鐘與 Apple 樣式中啟用秒數。"
-  $description:ru-RU: "Управляет отображением секунд в реальном времени. «Автоматически» использует значение темы (выкл. для Minimalist Sonoma, стилей Apple Liquid Glass, перекидных и вертикальных часов; вкл. для Retro Pixel, ANSI Shadow и Cyberpunk HUD). Выберите «Всегда показывать» для секунд на перекидных и Apple часах."
-  $description:de-DE: "Steuert die Live-Sekundenanzeige. „Automatisch“ verwendet den Design-Standard (aus für Minimalist Sonoma, Apple Liquid Glass-Stile, Klappuhren und vertikale Stile; ein für Retro Pixel, ANSI Shadow und Cyberpunk HUD). Wählen Sie „Immer anzeigen“, um Sekunden bei Klapp- und Apple-Uhren zu aktivieren."
-  $description:es-ES: "Controla la visualización de segundos en vivo. Automático usa el valor predeterminado del tema (desactivado para Minimalist Sonoma, estilos Apple Liquid Glass, relojes flip y estilos verticales; activado para Retro Pixel, ANSI Shadow y Cyberpunk HUD). Elige Mostrar siempre para ver segundos en flip y Apple."
-  $description:pt-BR: "Controla a exibição de segundos ao vivo. Automático usa o padrão do tema (desativado para Minimalist Sonoma, estilos Apple Liquid Glass, relógios flip e estilos verticais; ativado para Retro Pixel, ANSI Shadow e Cyberpunk HUD). Escolha Sempre mostrar para exibir segundos nos estilos flip e Apple."
-  $description:fr-FR: "Contrôle l'affichage des secondes en direct. Automatique utilise le paramètre par défaut du thème (désactivé pour Minimalist Sonoma, les styles Apple Liquid Glass, les horloges à volets et les styles verticaux ; activé pour Retro Pixel, ANSI Shadow et Cyberpunk HUD). Choisissez Toujours afficher pour les activer."
-  $description:it-IT: "Controlla la visualizzazione dei secondi in tempo reale. Automatico usa il valore predefinito del tema (disattivato per Minimalist Sonoma, stili Apple Liquid Glass, orologi flip e stili verticali; attivato per Retro Pixel, ANSI Shadow e Cyberpunk HUD). Scegli Mostra sempre per abilitarli su flip e Apple."
-  $description:pl-PL: "Steruje wyświetlaniem sekund na żywo. Opcja „Automatycznie” używa ustawienia domyślnego motywu (wyłączone dla Minimalist Sonoma, stylów Apple Liquid Glass, zegarów klapkowych i stylów pionowych; włączone dla Retro Pixel, ANSI Shadow i Cyberpunk HUD). Wybierz „Zawsze pokazuj”, aby włączyć sekundy."
-  $description:ja-JP: "リアルタイムの秒表示を制御します。「自動」はテーマの既定値を使用します（Minimalist Sonoma、Apple Liquid Glass スタイル、フリップ時計、垂直スタックではオフ、Retro Pixel、ANSI Shadow、Cyberpunk HUD ではオン）。「常に表示」でフリップ時計や Apple スタイルでも秒を表示できます。"
-  $description:ko-KR: "실시간 초 표시를 제어합니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma, Apple Liquid Glass 스타일, 플립 시계, 세로 스택 스타일은 꺼짐, Retro Pixel, ANSI Shadow, Cyberpunk HUD는 켜짐). 플립 및 Apple 스타일에서 초를 보려면 '항상 표시'를 선택하세요."
-  $description:uk-UA: "Керує відображенням секунд у реальному часі. «Автоматично» використовує налаштування теми (вимк. для Minimalist Sonoma, стилів Apple Liquid Glass, перекидних і вертикальних годинників; увімк. для Retro Pixel, ANSI Shadow та Cyberpunk HUD). Оберіть «Завжди показувати», щоб увімкнути секунди."
+  $description: "Controls live seconds display. Automatic follows the theme default (off for Minimalist Sonoma, macOS Liquid Glass styles, flip clocks, and vertical stack styles; on for Retro Pixel, ANSI Shadow, and Cyberpunk HUD). Choose Always Show to enable seconds on flip clocks and macOS styles."
+  $description:tr-TR: "Canlı saniye görünümünü ayarlar. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma, macOS Liquid Glass stilleri, flip saatler ve dikey yığın stilleri için kapalı; Retro Pixel, ANSI Shadow ve Cyberpunk HUD için açık). Flip ve macOS stillerinde saniye için Her Zaman Göster'i seçin."
+  $description:zh-CN: "控制实时秒数显示。“自动”将使用主题默认值（Minimalist Sonoma、macOS Liquid Glass 样式、翻页时钟和垂直堆叠样式默认关闭；Retro Pixel、ANSI Shadow 和 Cyberpunk HUD 默认开启）。选择“始终显示”可在翻页时钟和 macOS 样式中启用秒数。"
+  $description:zh-TW: "控制即時秒數顯示。「自動」將使用佈景主題預設值（Minimalist Sonoma、macOS Liquid Glass 樣式、翻頁時鐘與垂直堆疊樣式預設關閉；Retro Pixel、ANSI Shadow 與 Cyberpunk HUD 預設開啟）。選擇「一律顯示」即可在翻頁時鐘與 macOS 樣式中啟用秒數。"
+  $description:ru-RU: "Управляет отображением секунд в реальном времени. «Автоматически» использует значение темы (выкл. для Minimalist Sonoma, стилей macOS Liquid Glass, перекидных и вертикальных часов; вкл. для Retro Pixel, ANSI Shadow и Cyberpunk HUD). Выберите «Всегда показывать» для секунд на перекидных и macOS часах."
+  $description:de-DE: "Steuert die Live-Sekundenanzeige. „Automatisch“ verwendet den Design-Standard (aus für Minimalist Sonoma, macOS Liquid Glass-Stile, Klappuhren und vertikale Stile; ein für Retro Pixel, ANSI Shadow und Cyberpunk HUD). Wählen Sie „Immer anzeigen“, um Sekunden bei Klapp- und macOS-Uhren zu aktivieren."
+  $description:es-ES: "Controla la visualización de segundos en vivo. Automático usa el valor predeterminado del tema (desactivado para Minimalist Sonoma, estilos macOS Liquid Glass, relojes flip y estilos verticales; activado para Retro Pixel, ANSI Shadow y Cyberpunk HUD). Elige Mostrar siempre para ver segundos en flip y macOS."
+  $description:pt-BR: "Controla a exibição de segundos ao vivo. Automático usa o padrão do tema (desactivado para Minimalist Sonoma, estilos macOS Liquid Glass, relógios flip e estilos verticais; ativado para Retro Pixel, ANSI Shadow e Cyberpunk HUD). Escolha Sempre mostrar para exibir segundos nos estilos flip e macOS."
+  $description:fr-FR: "Contrôle l'affichage des secondes en direct. Automatique utilise le paramètre par défaut du thème (désactivé pour Minimalist Sonoma, les styles macOS Liquid Glass, les horloges à volets et les styles verticaux ; activé pour Retro Pixel, ANSI Shadow et Cyberpunk HUD). Choisissez Toujours afficher pour les activer."
+  $description:it-IT: "Controlla la visualizzazione dei secondi in tempo reale. Automatico usa il valore predefinito del tema (disattivato per Minimalist Sonoma, stili macOS Liquid Glass, orologi flip e stili verticali; attivato per Retro Pixel, ANSI Shadow e Cyberpunk HUD). Scegli Mostra sempre per abilitarli su flip e macOS."
+  $description:pl-PL: "Steruje wyświetlaniem sekund na żywo. Opcja „Automatycznie” używa ustawienia domyślnego motywu (wyłączone dla Minimalist Sonoma, stylów macOS Liquid Glass, zegarów klapkowych i stylów pionowych; włączone dla Retro Pixel, ANSI Shadow i Cyberpunk HUD). Wybierz „Zawsze pokazuj”, aby włączyć sekundy."
+  $description:ja-JP: "リアルタイムの秒表示を制御します。「自動」はテーマの既定値を使用します（Minimalist Sonoma、macOS Liquid Glass スタイル、フリップ時計、垂直スタックではオフ、Retro Pixel、ANSI Shadow、Cyberpunk HUD ではオン）。「常に表示」でフリップ時計や macOS スタイルでも秒を表示できます。"
+  $description:ko-KR: "실시간 초 표시를 제어합니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma, macOS Liquid Glass 스타일, 플립 시계, 세로 스택 스타일은 꺼짐, Retro Pixel, ANSI Shadow, Cyberpunk HUD는 켜짐). 플립 및 macOS 스타일에서 초를 보려면 '항상 표시'를 선택하세요."
+  $description:uk-UA: "Керує відображенням секунд у реальному часі. «Автоматично» використовує налаштування теми (вимк. для Minimalist Sonoma, стилів macOS Liquid Glass, перекидних і вертикальних годинників; увімк. для Retro Pixel, ANSI Shadow та Cyberpunk HUD). Оберіть «Завжди показувати», щоб увімкнути секунди."
   $options:
     - auto: "Automatic (Theme Default)"
     - on: "Always Show"
@@ -485,20 +485,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "📍 時計の位置と配置"
   $name:ko-KR: "📍 시계 위치 및 정렬"
   $name:uk-UA: "📍 Розташування та вирівнювання годинника"
-  $description: "Alignment and layout of the clock on screen. Automatic uses the theme default (bottom-left for Minimalist Sonoma, top-center for Apple Liquid Glass styles, center for other styles)."
-  $description:tr-TR: "Saatin ekrandaki yerleşim ve hizalaması. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma için sol alt, Apple Liquid Glass stilleri için üst orta, diğer stiller için merkez)."
-  $description:zh-CN: "时钟在屏幕上的对齐与布局。“自动”将使用主题默认值（Minimalist Sonoma 为左下角，Apple Liquid Glass 样式为顶部居中，其他样式为居中）。"
-  $description:zh-TW: "時鐘在螢幕上的對齊與版面配置。「自動」將使用佈景主題預設值（Minimalist Sonoma 為左下角，Apple Liquid Glass 樣式為頂部置中，其他樣式為置中）。"
-  $description:ru-RU: "Выравнивание и расположение часов на экране. «Автоматически» использует настройки темы (слева внизу для Minimalist Sonoma, сверху по центру для стилей Apple Liquid Glass, по центру для остальных)."
-  $description:de-DE: "Ausrichtung und Anordnung der Uhr auf dem Bildschirm. „Automatisch“ nutzt den Design-Standard (unten links für Minimalist Sonoma, oben mittig für Apple Liquid Glass-Stile, mittig für andere)."
-  $description:es-ES: "Alineación y diseño del reloj en pantalla. Automático usa el predeterminado del tema (abajo a la izquierda para Minimalist Sonoma, arriba al centro para estilos Apple Liquid Glass, centro para otros)."
-  $description:pt-BR: "Alinhamento e layout do relógio na tela. Automático usa o padrão do tema (canto inferior esquerdo para Minimalist Sonoma, topo centralizado para estilos Apple Liquid Glass, centro para outros)."
-  $description:fr-FR: "Alignement et disposition de l'horloge à l'écran. Automatique utilise le style par défaut (en bas à gauche pour Minimalist Sonoma, en haut au centre pour Apple Liquid Glass, centré pour les autres)."
-  $description:it-IT: "Allineamento e layout dell'orologio sullo schermo. Automatico usa il predefinito del tema (in basso a sinistra per Minimalist Sonoma, in alto al centro per gli stili Apple Liquid Glass, centrato per gli altri)."
-  $description:pl-PL: "Wyrównanie i układ zegara na ekranie. „Automatycznie” używa domyślnego motywu (lewy dolny róg dla Minimalist Sonoma, góra środek dla stylów Apple Liquid Glass, środek dla pozostałych)."
-  $description:ja-JP: "画面上の時計の配置とレイアウト。「自動」はテーマの既定値を使用します（Minimalist Sonoma は左下、Apple Liquid Glass スタイルは上部中央、その他のスタイルは中央）。"
-  $description:ko-KR: "화면에서 시계의 정렬 및 레이아웃입니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma는 왼쪽 하단, Apple Liquid Glass 스타일은 상단 중앙, 기타 스타일은 중앙)."
-  $description:uk-UA: "Вирівнювання та розташування годинника на екрані. «Автоматично» використовує налаштування теми (внизу ліворуч для Minimalist Sonoma, зверху по центру для стилів Apple Liquid Glass, по центру для інших)."
+  $description: "Alignment and layout of the clock on screen. Automatic uses the theme default (bottom-left for Minimalist Sonoma, top-center for macOS Liquid Glass styles, center for other styles)."
+  $description:tr-TR: "Saatin ekrandaki yerleşim ve hizalaması. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma için sol alt, macOS Liquid Glass stilleri için üst orta, diğer stiller için merkez)."
+  $description:zh-CN: "时钟在屏幕上的对齐与布局。“自动”将使用主题默认值（Minimalist Sonoma 为左下角，macOS Liquid Glass 样式为顶部居中，其他样式为居中）。"
+  $description:zh-TW: "時鐘在螢幕上的對齊與版面配置。「自動」將使用佈景主題預設值（Minimalist Sonoma 為左下角，macOS Liquid Glass 樣式為頂部置中，其他樣式為置中）。"
+  $description:ru-RU: "Выравнивание и расположение часов на экране. «Автоматически» использует настройки темы (слева внизу для Minimalist Sonoma, сверху по центру для стилей macOS Liquid Glass, по центру для остальных)."
+  $description:de-DE: "Ausrichtung und Anordnung der Uhr auf dem Bildschirm. „Automatisch“ nutzt den Design-Standard (unten links für Minimalist Sonoma, oben mittig für macOS Liquid Glass-Stile, mittig für andere)."
+  $description:es-ES: "Alineación y diseño del reloj en pantalla. Automático usa el predeterminado del tema (abajo a la izquierda para Minimalist Sonoma, arriba al centro para estilos macOS Liquid Glass, centro para otros)."
+  $description:pt-BR: "Alinhamento e layout do relógio na tela. Automático usa o padrão do tema (canto inferior esquerdo para Minimalist Sonoma, topo centralizado para estilos macOS Liquid Glass, centro para outros)."
+  $description:fr-FR: "Alignement et disposition de l'horloge à l'écran. Automatique utilise le style par défaut (en bas à gauche pour Minimalist Sonoma, en haut au centre pour macOS Liquid Glass, centré pour les autres)."
+  $description:it-IT: "Allineamento e layout dell'orologio sullo schermo. Automatico usa il predefinito del tema (in basso a sinistra per Minimalist Sonoma, in alto al centro per gli stili macOS Liquid Glass, centrato per gli altri)."
+  $description:pl-PL: "Wyrównanie i układ zegara na ekranie. „Automatycznie” używa domyślnego motywu (lewy dolny róg dla Minimalist Sonoma, góra środek dla stylów macOS Liquid Glass, środek dla pozostałych)."
+  $description:ja-JP: "画面上の時計の配置とレイアウト。「自動」はテーマの既定値を使用します（Minimalist Sonoma は左下、macOS Liquid Glass スタイルは上部中央、その他のスタイルは中央）。"
+  $description:ko-KR: "화면에서 시계의 정렬 및 레이아웃입니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma는 왼쪽 하단, macOS Liquid Glass 스타일은 상단 중앙, 기타 스타일은 중앙)."
+  $description:uk-UA: "Вирівнювання та розташування годинника на екрані. «Автоматично» використовує налаштування теми (внизу ліворуч для Minimalist Sonoma, зверху по центру для стилів macOS Liquid Glass, по центру для інших)."
   $options:
     - auto: "Automatic (Theme Default)"
     - topCenter: "Top Center (macOS Style)"
@@ -1126,20 +1126,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🔤 フォントの太さ"
     $name:ko-KR: "🔤 글꼴 두께"
     $name:uk-UA: "🔤 Товщина шрифту"
-    $description: "Overrides digit weight for Minimalist Sonoma and stroke thickness for Apple Tall / Stretch."
-    $description:tr-TR: "Minimalist Sonoma için rakam kalınlığını ve Apple Tall / Stretch için çizgi kalınlığını belirler."
-    $description:zh-CN: "覆盖 Minimalist Sonoma 的数字粗细以及 Apple Tall / Stretch 的笔画厚度。"
-    $description:zh-TW: "覆寫 Minimalist Sonoma 的數字粗細以及 Apple Tall / Stretch 的筆畫厚度。"
-    $description:ru-RU: "Переопределяет насыщенность цифр Minimalist Sonoma и толщину штриха Apple Tall / Stretch."
-    $description:de-DE: "Überschreibt die Schriftstärke für Minimalist Sonoma und die Strichstärke für Apple Tall / Stretch."
-    $description:es-ES: "Anula el grosor de los dígitos en Minimalist Sonoma y el grosor del trazo en Apple Tall / Stretch."
-    $description:pt-BR: "Substitui a espessura dos dígitos no Minimalist Sonoma e a espessura do traço no Apple Tall / Stretch."
-    $description:fr-FR: "Remplace l'épaisseur des chiffres pour Minimalist Sonoma et l'épaisseur du trait pour Apple Tall / Stretch."
-    $description:it-IT: "Sostituisce lo spessore delle cifre per Minimalist Sonoma e lo spessore del tratto per Apple Tall / Stretch."
-    $description:pl-PL: "Nadpisuje grubość cyfr dla Minimalist Sonoma oraz grubość linii dla Apple Tall / Stretch."
-    $description:ja-JP: "Minimalist Sonoma の文字の太さと Apple Tall / Stretch の線の太さを上書きします。"
-    $description:ko-KR: "Minimalist Sonoma의 글꼴 두께와 Apple Tall / Stretch의 획 두께를 재정의합니다."
-    $description:uk-UA: "Перевизначає товщину цифр для Minimalist Sonoma та товщину штриха для Apple Tall / Stretch."
+    $description: "Overrides digit weight for Minimalist Sonoma and stroke thickness for macOS Tall / Stretch."
+    $description:tr-TR: "Minimalist Sonoma için rakam kalınlığını ve macOS Tall / Stretch için çizgi kalınlığını belirler."
+    $description:zh-CN: "覆盖 Minimalist Sonoma 的数字粗细以及 macOS Tall / Stretch 的笔画厚度。"
+    $description:zh-TW: "覆寫 Minimalist Sonoma 的數字粗細以及 macOS Tall / Stretch 的筆畫厚度。"
+    $description:ru-RU: "Переопределяет насыщенность цифр Minimalist Sonoma и толщину штриха macOS Tall / Stretch."
+    $description:de-DE: "Überschreibt die Schriftstärke für Minimalist Sonoma und die Strichstärke für macOS Tall / Stretch."
+    $description:es-ES: "Anula el grosor de los dígitos en Minimalist Sonoma y el grosor del trazo en macOS Tall / Stretch."
+    $description:pt-BR: "Substitui a espessura dos dígitos no Minimalist Sonoma e a espessura do traço no macOS Tall / Stretch."
+    $description:fr-FR: "Remplace l'épaisseur des chiffres pour Minimalist Sonoma et l'épaisseur du trait pour macOS Tall / Stretch."
+    $description:it-IT: "Sostituisce lo spessore delle cifre per Minimalist Sonoma e lo spessore del tratto per macOS Tall / Stretch."
+    $description:pl-PL: "Nadpisuje grubość cyfr dla Minimalist Sonoma oraz grubość linii dla macOS Tall / Stretch."
+    $description:ja-JP: "Minimalist Sonoma の文字の太さと macOS Tall / Stretch の線の太さを上書きします。"
+    $description:ko-KR: "Minimalist Sonoma의 글꼴 두께와 macOS Tall / Stretch의 획 두께를 재정의합니다."
+    $description:uk-UA: "Перевизначає товщину цифр для Minimalist Sonoma та товщину штриха для macOS Tall / Stretch."
     $options:
       - default: "Theme Default"
       - thin: "Thin"
@@ -1253,20 +1253,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🎨 テキストカラー"
     $name:ko-KR: "🎨 텍스트 색상"
     $name:uk-UA: "🎨 Колір тексту"
-    $description: "Color for Apple Liquid Glass and Minimalist Sonoma clock text."
-    $description:tr-TR: "Apple Liquid Glass ve Minimalist Sonoma saat metninin rengi."
-    $description:zh-CN: "Apple Liquid Glass 和 Minimalist Sonoma 时钟文本的颜色。"
-    $description:zh-TW: "Apple Liquid Glass 與 Minimalist Sonoma 時鐘文字的色彩。"
-    $description:ru-RU: "Цвет текста часов для стилей Apple Liquid Glass и Minimalist Sonoma."
-    $description:de-DE: "Textfarbe für Apple Liquid Glass-Stile und Minimalist Sonoma."
-    $description:es-ES: "Color del texto para los estilos Apple Liquid Glass y Minimalist Sonoma."
-    $description:pt-BR: "Cor do texto para os estilos Apple Liquid Glass e Minimalist Sonoma."
-    $description:fr-FR: "Couleur du texte pour les styles Apple Liquid Glass et Minimalist Sonoma."
-    $description:it-IT: "Colore del testo per gli stili Apple Liquid Glass e Minimalist Sonoma."
-    $description:pl-PL: "Kolor tekstu dla stylów Apple Liquid Glass i Minimalist Sonoma."
-    $description:ja-JP: "Apple Liquid Glass スタイルおよび Minimalist Sonoma の時計テキストの色。"
-    $description:ko-KR: "Apple Liquid Glass 스타일 및 Minimalist Sonoma 시계 텍스트의 색상입니다."
-    $description:uk-UA: "Колір тексту годинника для стилів Apple Liquid Glass і Minimalist Sonoma."
+    $description: "Color for macOS Liquid Glass and Minimalist Sonoma clock text."
+    $description:tr-TR: "macOS Liquid Glass ve Minimalist Sonoma saat metninin rengi."
+    $description:zh-CN: "macOS Liquid Glass 和 Minimalist Sonoma 时钟文本的颜色。"
+    $description:zh-TW: "macOS Liquid Glass 與 Minimalist Sonoma 時鐘文字的色彩。"
+    $description:ru-RU: "Цвет текста часов для стилей macOS Liquid Glass и Minimalist Sonoma."
+    $description:de-DE: "Textfarbe für macOS Liquid Glass-Stile und Minimalist Sonoma."
+    $description:es-ES: "Color del texto para los estilos macOS Liquid Glass y Minimalist Sonoma."
+    $description:pt-BR: "Cor do texto para os estilos macOS Liquid Glass e Minimalist Sonoma."
+    $description:fr-FR: "Couleur du texte pour les styles macOS Liquid Glass et Minimalist Sonoma."
+    $description:it-IT: "Colore del testo per gli stili macOS Liquid Glass e Minimalist Sonoma."
+    $description:pl-PL: "Kolor tekstu dla stylów macOS Liquid Glass i Minimalist Sonoma."
+    $description:ja-JP: "macOS Liquid Glass スタイルおよび Minimalist Sonoma の時計テキストの色。"
+    $description:ko-KR: "macOS Liquid Glass 스타일 및 Minimalist Sonoma 시계 텍스트의 색상입니다."
+    $description:uk-UA: "Колір тексту годинника для стилів macOS Liquid Glass і Minimalist Sonoma."
     $options:
       - default: "🎨 Theme Default (White)"
       - white: "⚪ Pure White"
@@ -1690,20 +1690,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🫧 Liquid Glass 強度"
     $name:ko-KR: "🫧 리퀴드 글래스 강도"
     $name:uk-UA: "🫧 Інтенсивність Liquid Glass"
-    $description: "Liquid Glass translucency, live backdrop blur, and specular rim intensity for Apple styles and Minimalist Sonoma (-1 uses theme default — 80 for Sonoma, 85 for Apple styles; 0 disables glass; 1 to 100 adjusts strength)."
-    $description:tr-TR: "Apple stilleri ve Minimalist Sonoma için Liquid Glass saydamlık, canlı arka plan bulanıklığı ve kenar parlaklığı (-1 tema varsayılanını kullanır — Sonoma için 80, Apple stilleri için 85; 0 cam efektini kapatır; 1–100 arası yoğunluğu ayarlar)."
-    $description:zh-CN: "Apple 样式与 Minimalist Sonoma 的液态玻璃半透明、实时背景模糊及高光描边强度（-1 使用主题默认值——Sonoma 为 80，Apple 样式为 85；0 关闭玻璃效果；1 到 100 调整强度）。"
-    $description:zh-TW: "Apple 樣式與 Minimalist Sonoma 的液態玻璃半透明、即時背景模糊與高光邊緣強度（-1 使用佈景主題預設值——Sonoma 為 80，Apple 樣式為 85；0 關閉玻璃效果；1 至 100 調整強度）。"
-    $description:ru-RU: "Прозрачность Liquid Glass, размытие фона и блики по краям для стилей Apple и Minimalist Sonoma (-1 — по умолчанию темы, 80 для Sonoma и 85 для Apple; 0 — выкл.; от 1 до 100 — сила эффекта)."
-    $description:de-DE: "Liquid-Glass-Transparenz, Live-Hintergrundunschärfe und Glanzkanten für Apple-Stile und Minimalist Sonoma (-1 nutzt Design-Standard — 80 für Sonoma, 85 für Apple-Stile; 0 deaktiviert Glas; 1 bis 100 regelt die Stärke)."
-    $description:es-ES: "Translucidez Liquid Glass, desenfoque de fondo en vivo y brillo de borde para estilos Apple y Minimalist Sonoma (-1 usa predeterminado del tema — 80 en Sonoma, 85 en Apple; 0 desactiva el cristal; 1 a 100 ajusta intensidad)."
-    $description:pt-BR: "Translucidez Liquid Glass, desfoque ao vivo do fundo e brilho de borda para estilos Apple e Minimalist Sonoma (-1 usa padrão do tema — 80 no Sonoma, 85 nos estilos Apple; 0 desativa o vidro; 1 a 100 ajusta intensidade)."
-    $description:fr-FR: "Translucidité Liquid Glass, flou d'arrière-plan en direct et reflets spéculaires pour les styles Apple et Minimalist Sonoma (-1 utilise la valeur par défaut — 80 pour Sonoma, 85 pour Apple ; 0 désactive ; 1 à 100 règle l'intensité)."
-    $description:it-IT: "Traslucenza Liquid Glass, sfocatura dello sfondo in tempo reale e riflessi sui bordi per gli stili Apple e Minimalist Sonoma (-1 usa il valore predefinito — 80 per Sonoma, 85 per Apple; 0 disattiva; 1–100 regola l'intensità)."
-    $description:pl-PL: "Przezroczystość Liquid Glass, rozmycie tła na żywo i połysk krawędzi dla stylów Apple i Minimalist Sonoma (-1 używa domyślnej wartości motywu — 80 dla Sonoma, 85 dla Apple; 0 wyłącza szkło; 1–100 reguluje siłę)."
-    $description:ja-JP: "Apple スタイルおよび Minimalist Sonoma の Liquid Glass の透明度、背景ぼかし、エッジの反射強度（-1 はテーマ既定値 — Sonoma は 80、Apple スタイルは 85、0 で無効、1〜100 で強さを調整）。"
-    $description:ko-KR: "Apple 스타일 및 Minimalist Sonoma의 리퀴드 글래스 투명도, 실시간 배경 흐림, 테두리 광택 강도입니다 (-1은 테마 기본값 — Sonoma는 80, Apple 스타일은 85, 0은 끄기, 1~100은 강도 조절)."
-    $description:uk-UA: "Напівпрозорість Liquid Glass, розмиття фону в реальному часі та відблиски країв для стилів Apple і Minimalist Sonoma (-1 — за замовчуванням теми, 80 для Sonoma і 85 для Apple; 0 — вимк.; 1–100 регулює силу)."
+    $description: "Liquid Glass translucency, live backdrop blur, and specular rim intensity for macOS styles and Minimalist Sonoma (-1 uses theme default — 80 for Sonoma, 85 for macOS styles; 0 disables glass; 1 to 100 adjusts strength)."
+    $description:tr-TR: "macOS stilleri ve Minimalist Sonoma için Liquid Glass saydamlık, canlı arka plan bulanıklığı ve kenar parlaklığı (-1 tema varsayılanını kullanır — Sonoma için 80, macOS stilleri için 85; 0 cam efektini kapatır; 1–100 arası yoğunluğu ayarlar)."
+    $description:zh-CN: "macOS 样式与 Minimalist Sonoma 的液态玻璃半透明、实时背景模糊及高光描边强度（-1 使用主题默认值——Sonoma 为 80，macOS 样式为 85；0 关闭玻璃效果；1 到 100 调整强度）。"
+    $description:zh-TW: "macOS 樣式與 Minimalist Sonoma 的液態玻璃半透明、即時背景模糊與高光邊緣強度（-1 使用佈景主題預設值——Sonoma 為 80，macOS 樣式為 85；0 關閉玻璃效果；1 至 100 調整強度）。"
+    $description:ru-RU: "Прозрачность Liquid Glass, размытие фона и блики по краям для стилей macOS и Minimalist Sonoma (-1 — по умолчанию темы, 80 для Sonoma и 85 для macOS; 0 — выкл.; от 1 до 100 — сила эффекта)."
+    $description:de-DE: "Liquid-Glass-Transparenz, Live-Hintergrundunschärfe und Glanzkanten für macOS-Stile und Minimalist Sonoma (-1 nutzt Design-Standard — 80 für Sonoma, 85 für macOS-Stile; 0 deaktiviert Glas; 1 bis 100 regelt die Stärke)."
+    $description:es-ES: "Translucidez Liquid Glass, desenfoque de fondo en vivo y brillo de borde para estilos macOS y Minimalist Sonoma (-1 usa predeterminado del tema — 80 en Sonoma, 85 en macOS; 0 desactiva el cristal; 1 a 100 ajusta intensidad)."
+    $description:pt-BR: "Translucidez Liquid Glass, desfoque ao vivo do fundo e brilho de borda para estilos macOS e Minimalist Sonoma (-1 usa padrão do tema — 80 no Sonoma, 85 nos estilos macOS; 0 desativa o vidro; 1 a 100 ajusta intensidade)."
+    $description:fr-FR: "Translucidité Liquid Glass, flou d'arrière-plan en direct et reflets spéculaires pour les styles macOS et Minimalist Sonoma (-1 utilise la valeur par défaut — 80 pour Sonoma, 85 pour macOS ; 0 désactive ; 1 à 100 règle l'intensité)."
+    $description:it-IT: "Traslucenza Liquid Glass, sfocatura dello sfondo in tempo reale e riflessi sui bordi per gli stili macOS e Minimalist Sonoma (-1 usa il valore predefinito — 80 per Sonoma, 85 per macOS; 0 disattiva; 1–100 regola l'intensità)."
+    $description:pl-PL: "Przezroczystość Liquid Glass, rozmycie tła na żywo i połysk krawędzi dla stylów macOS i Minimalist Sonoma (-1 używa domyślnej wartości motywu — 80 dla Sonoma, 85 dla macOS; 0 wyłącza szkło; 1–100 reguluje siłę)."
+    $description:ja-JP: "macOS スタイルおよび Minimalist Sonoma の Liquid Glass の透明度、背景ぼかし、エッジの反射強度（-1 はテーマ既定値 — Sonoma は 80、macOS スタイルは 85、0 で無効、1〜100 で強さを調整）。"
+    $description:ko-KR: "macOS 스타일 및 Minimalist Sonoma의 리퀴드 글래스 투명도, 실시간 배경 흐림, 테두리 광택 강도입니다 (-1은 테마 기본값 — Sonoma는 80, macOS 스타일은 85, 0은 끄기, 1~100은 강도 조절)."
+    $description:uk-UA: "Напівпрозорість Liquid Glass, розмиття фону в реальному часі та відблиски країв для стилів macOS і Minimalist Sonoma (-1 — за замовчуванням теми, 80 для Sonoma і 85 для macOS; 0 — вимк.; 1–100 регулює силу)."
   - verticalStretch: 175
     $name: "↕️ Tall Clock Vertical Stretch (%)"
     $name:tr-TR: "↕️ Uzun Saat Dikey Uzatma (%)"
@@ -1719,34 +1719,34 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "↕️ Tall 時計の垂直伸縮 (%)"
     $name:ko-KR: "↕️ Tall 시계 세로 늘리기 (%)"
     $name:uk-UA: "↕️ Вертикальне розтягнення Tall (%)"
-    $description: "Adjusts the vertical height stretch of Apple Tall / Stretch digits (100 to 240 percent; 175 is the default tall lock screen look)."
-    $description:tr-TR: "Apple Tall / Stretch rakamlarının dikey boy uzatma oranını ayarlar (%100 ile %240 arası; %175 varsayılan uzun kilit ekranı görünümüdür)."
-    $description:zh-CN: "调整 Apple Tall / Stretch 数字的垂直高度拉伸比例（100% 至 240%；175% 为默认修长锁屏外观）。"
-    $description:zh-TW: "調整 Apple Tall / Stretch 數字的垂直高度延伸比例（100% 至 240%；175% 為預設修長鎖定畫面外觀）。"
-    $description:ru-RU: "Настраивает вертикальное вытягивание цифр Apple Tall / Stretch (от 100 до 240%; 175% — стандартный высокий вид)."
-    $description:de-DE: "Passt die vertikale Höhenstreckung der Apple Tall / Stretch-Ziffern an (100 bis 240 Prozent; 175 ist der Standardwert)."
-    $description:es-ES: "Ajusta el estiramiento vertical de los dígitos de Apple Tall / Stretch (100 a 240 por ciento; 175 es el valor predeterminado)."
-    $description:pt-BR: "Ajusta o alongamento vertical dos dígitos do Apple Tall / Stretch (100 a 240 por cento; 175 é o padrão alto)."
-    $description:fr-FR: "Règle l'étirement vertical des chiffres Apple Tall / Stretch (100 à 240 % ; 175 est l'apparence haute par défaut)."
-    $description:it-IT: "Regola l'estensione verticale delle cifre di Apple Tall / Stretch (dal 100 al 240 percento; 175 è il valore predefinito)."
-    $description:pl-PL: "Reguluje rozciągnięcie pionowe cyfr Apple Tall / Stretch (100 do 240 procent; 175 to domyślny wysoki styl)."
-    $description:ja-JP: "Apple Tall / Stretch の数字の縦方向の伸びを調整します（100〜240%、既定値は 175）。"
-    $description:ko-KR: "Apple Tall / Stretch 숫자의 세로 높이 비율을 조절합니다 (100~240%, 기본값 175)."
-    $description:uk-UA: "Налаштовує вертикальне розтягнення цифр Apple Tall / Stretch (від 100 до 240%; 175 — стандартний високий вигляд)."
-  $name: "🍎 Apple Liquid Glass & Sonoma"
-  $name:tr-TR: "🍎 Apple Liquid Glass & Sonoma"
-  $name:zh-CN: "🍎 Apple Liquid Glass 与 Sonoma"
-  $name:zh-TW: "🍎 Apple Liquid Glass 與 Sonoma"
-  $name:ru-RU: "🍎 Apple Liquid Glass и Sonoma"
-  $name:de-DE: "🍎 Apple Liquid Glass & Sonoma"
-  $name:es-ES: "🍎 Apple Liquid Glass y Sonoma"
-  $name:pt-BR: "🍎 Apple Liquid Glass e Sonoma"
-  $name:fr-FR: "🍎 Apple Liquid Glass & Sonoma"
-  $name:it-IT: "🍎 Apple Liquid Glass e Sonoma"
-  $name:pl-PL: "🍎 Apple Liquid Glass i Sonoma"
-  $name:ja-JP: "🍎 Apple Liquid Glass & Sonoma"
-  $name:ko-KR: "🍎 Apple Liquid Glass 및 Sonoma"
-  $name:uk-UA: "🍎 Apple Liquid Glass і Sonoma"
+    $description: "Adjusts the vertical height stretch of macOS Tall / Stretch digits (100 to 240 percent; 175 is the default tall lock screen look)."
+    $description:tr-TR: "macOS Tall / Stretch rakamlarının dikey boy uzatma oranını ayarlar (%100 ile %240 arası; %175 varsayılan uzun kilit ekranı görünümüdür)."
+    $description:zh-CN: "调整 macOS Tall / Stretch 数字的垂直高度拉伸比例（100% 至 240%；175% 为默认修长锁屏外观）。"
+    $description:zh-TW: "調整 macOS Tall / Stretch 數字的垂直高度延伸比例（100% 至 240%；175% 為預設修長鎖定畫面外觀）。"
+    $description:ru-RU: "Настраивает вертикальное вытягивание цифр macOS Tall / Stretch (от 100 до 240%; 175% — стандартный высокий вид)."
+    $description:de-DE: "Passt die vertikale Höhenstreckung der macOS Tall / Stretch-Ziffern an (100 bis 240 Prozent; 175 ist der Standardwert)."
+    $description:es-ES: "Ajusta el estiramiento vertical de los dígitos de macOS Tall / Stretch (100 a 240 por ciento; 175 es el valor predeterminado)."
+    $description:pt-BR: "Ajusta o alongamento vertical dos dígitos do macOS Tall / Stretch (100 a 240 por cento; 175 é o padrão alto)."
+    $description:fr-FR: "Règle l'étirement vertical des chiffres macOS Tall / Stretch (100 à 240 % ; 175 est l'apparence haute par défaut)."
+    $description:it-IT: "Regola l'estensione verticale delle cifre di macOS Tall / Stretch (dal 100 al 240 percento; 175 è il valore predefinito)."
+    $description:pl-PL: "Reguluje rozciągnięcie pionowe cyfr macOS Tall / Stretch (100 do 240 procent; 175 to domyślny wysoki styl)."
+    $description:ja-JP: "macOS Tall / Stretch の数字の縦方向の伸びを調整します（100〜240%、既定値は 175）。"
+    $description:ko-KR: "macOS Tall / Stretch 숫자의 세로 높이 비율을 조절합니다 (100~240%, 기본값 175)."
+    $description:uk-UA: "Налаштовує вертикальне розтягнення цифр macOS Tall / Stretch (від 100 до 240%; 175 — стандартний високий вигляд)."
+  $name: "✨ macOS Liquid Glass & Sonoma"
+  $name:tr-TR: "✨ macOS Liquid Glass & Sonoma"
+  $name:zh-CN: "✨ macOS Liquid Glass 与 Sonoma"
+  $name:zh-TW: "✨ macOS Liquid Glass 與 Sonoma"
+  $name:ru-RU: "✨ macOS Liquid Glass и Sonoma"
+  $name:de-DE: "✨ macOS Liquid Glass & Sonoma"
+  $name:es-ES: "✨ macOS Liquid Glass y Sonoma"
+  $name:pt-BR: "✨ macOS Liquid Glass e Sonoma"
+  $name:fr-FR: "✨ macOS Liquid Glass & Sonoma"
+  $name:it-IT: "✨ macOS Liquid Glass e Sonoma"
+  $name:pl-PL: "✨ macOS Liquid Glass i Sonoma"
+  $name:ja-JP: "✨ macOS Liquid Glass & Sonoma"
+  $name:ko-KR: "✨ macOS Liquid Glass 및 Sonoma"
+  $name:uk-UA: "✨ macOS Liquid Glass і Sonoma"
 - verticalSettings:
   - variant: bahnschrift
     $name: "🧩 Vertical Clock Style"
@@ -3148,10 +3148,10 @@ inline bool IsVerticalStyle(const std::wstring& style) {
     return style == L"vertical";
 }
 
-inline bool IsAppleGlassStyle(const std::wstring& style) {
-    return style == L"appleStencil" ||
-           style == L"appleTall" ||
-           style == L"appleRails";
+inline bool IsMacosGlassStyle(const std::wstring& style) {
+    return style == L"macosStencil" ||
+           style == L"macosTall" ||
+           style == L"macosRails";
 }
 
 inline std::wstring ReadStringSetting(const wchar_t* name, const wchar_t* fallback = L"") {
@@ -3268,8 +3268,8 @@ void LoadSettings() {
 
     if (g_settings.clockStyle != L"pixel" && g_settings.clockStyle != L"flip" &&
         g_settings.clockStyle != L"vintage" && g_settings.clockStyle != L"macos" &&
-        g_settings.clockStyle != L"appleStencil" && g_settings.clockStyle != L"appleTall" &&
-        g_settings.clockStyle != L"appleRails" &&
+        g_settings.clockStyle != L"macosStencil" && g_settings.clockStyle != L"macosTall" &&
+        g_settings.clockStyle != L"macosRails" &&
         g_settings.clockStyle != L"cyberpunk" && g_settings.clockStyle != L"ansiShadow" &&
         g_settings.clockStyle != L"vertical" &&
         g_settings.clockStyle != L"defaultOnly") {
@@ -3284,7 +3284,7 @@ void LoadSettings() {
     }
 
     // 2-row vertical stack clocks have no seconds display.
-    // "auto" follows the theme default (off for Minimalist Sonoma, Apple styles, and flip clocks;
+    // "auto" follows the theme default (off for Minimalist Sonoma, macOS Liquid Glass styles, and flip clocks;
     // on for Retro Pixel, ANSI Shadow, and Cyberpunk HUD).
     bool isVertical = IsVerticalStyle(g_settings.clockStyle);
     bool supportsSeconds = !isVertical;
@@ -3297,7 +3297,7 @@ void LoadSettings() {
         bool autoOff = (g_settings.clockStyle == L"macos" ||
                         g_settings.clockStyle == L"flip" ||
                         g_settings.clockStyle == L"vintage" ||
-                        IsAppleGlassStyle(g_settings.clockStyle));
+                        IsMacosGlassStyle(g_settings.clockStyle));
         g_settings.showSeconds = supportsSeconds && !autoOff;
     }
 
@@ -3309,9 +3309,9 @@ void LoadSettings() {
     if (fontSetting <= 0) {
         if (g_settings.clockStyle == L"macos") {
             fontSetting = 95;
-        } else if (g_settings.clockStyle == L"appleTall") {
+        } else if (g_settings.clockStyle == L"macosTall") {
             fontSetting = 100;
-        } else if (IsAppleGlassStyle(g_settings.clockStyle)) {
+        } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
             fontSetting = 90;
         } else if (g_settings.clockStyle == L"flip" || g_settings.clockStyle == L"vintage") {
             fontSetting = 140;
@@ -3339,7 +3339,7 @@ void LoadSettings() {
     g_settings.clockAlignment = (rawAlign == L"auto")
         ? (g_settings.clockStyle == L"macos"
             ? L"bottomLeft"
-            : (IsAppleGlassStyle(g_settings.clockStyle) ? L"topCenter" : L"center"))
+            : (IsMacosGlassStyle(g_settings.clockStyle) ? L"topCenter" : L"center"))
         : rawAlign;
 
     g_settings.hideDefaultWidgets = Wh_GetIntSetting(L"hideDefaultWidgets") != 0;
@@ -3474,14 +3474,14 @@ void LoadSettings() {
 [[clang::no_destroy]] wuxc::TextBlock g_macosDateShadowBlock{ nullptr };
 [[clang::no_destroy]] wuxc::TextBlock g_macosAmPmShadowBlock{ nullptr };
 
-// Apple Liquid Glass Vector Themes State
+// macOS Liquid Glass Vector Themes State
 struct GlassEffectHost {
     wuxc::Grid host{ nullptr };
     wuc::CompositionMaskBrush maskBrush{ nullptr };
     wuc::DropShadow dropShadow{ nullptr };
 };
 
-struct AppleDigitSlot {
+struct GlassDigitSlot {
     wuxc::Grid container{ nullptr };
     wuxc::Grid glassHost{ nullptr };
     wuxs::Path mainPath{ nullptr };
@@ -3507,13 +3507,13 @@ struct DWriteFontContext {
 };
 
 [[clang::no_destroy]] std::optional<DWriteFontContext> g_macosDWriteCtx;
-[[clang::no_destroy]] std::optional<std::vector<AppleDigitSlot>> g_macosDigitSlots;
+[[clang::no_destroy]] std::optional<std::vector<GlassDigitSlot>> g_macosDigitSlots;
 
 [[clang::no_destroy]] std::optional<std::vector<GlassEffectHost>> g_glassEffectHosts;
-[[clang::no_destroy]] std::optional<std::vector<AppleDigitSlot>> g_appleDigitSlots;
-[[clang::no_destroy]] wuxc::TextBlock g_appleDateTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_appleDateShadowBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_appleAmPmShadowBlock{ nullptr };
+[[clang::no_destroy]] std::optional<std::vector<GlassDigitSlot>> g_macosVectorSlots;
+[[clang::no_destroy]] wuxc::TextBlock g_macosVectorDateTextBlock{ nullptr };
+[[clang::no_destroy]] wuxc::TextBlock g_macosVectorDateShadowBlock{ nullptr };
+[[clang::no_destroy]] wuxc::TextBlock g_macosVectorAmPmShadowBlock{ nullptr };
 
 // Vertical Stack Clock Themes State
 [[clang::no_destroy]] wuxc::TextBlock g_verticalHourText{ nullptr };
@@ -3573,7 +3573,7 @@ struct TimeCache {
     std::wstring lastDateStr;
     std::wstring lastMacosTime;
     std::wstring lastMacosDate;
-    std::wstring lastAppleDate;
+    std::wstring lastMacosVectorDate;
     std::wstring lastVerticalHour;
     std::wstring lastVerticalMin;
     std::wstring lastAnsiBanner;
@@ -3591,7 +3591,7 @@ struct TimeCache {
         lastDateStr.clear();
         lastMacosTime.clear();
         lastMacosDate.clear();
-        lastAppleDate.clear();
+        lastMacosVectorDate.clear();
         lastVerticalHour.clear();
         lastVerticalMin.clear();
         lastAnsiBanner.clear();
@@ -3994,7 +3994,7 @@ void SetPixelDigitValue(PixelDigitGrid& digitRef, int val) {
 }
 
 void UpdateMacOSVectorClock(int displayHour, int minute, int second, bool is12h);
-void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h);
+void UpdateMacosGlassClock(int displayHour, int minute, int second, bool is12h);
 void UpdateVerticalVectorClock(int displayHour, int minute, bool hourChanged, bool minuteChanged);
 
 // Update Time and Date with dirty-checking cache (eliminates 95%+ redundant DirectWrite passes)
@@ -4023,8 +4023,8 @@ void UpdateTimeAndDate() {
         if (g_macosAmPmShadowBlock) {
             g_macosAmPmShadowBlock.Text(ampmStr);
         }
-        if (g_appleAmPmShadowBlock) {
-            g_appleAmPmShadowBlock.Text(ampmStr);
+        if (g_macosVectorAmPmShadowBlock) {
+            g_macosVectorAmPmShadowBlock.Text(ampmStr);
         }
     }
     // Update the cache even when the current style renders AM/PM inside its
@@ -4087,22 +4087,22 @@ void UpdateTimeAndDate() {
             }
             g_timeCache.lastMacosDate = dateBuf;
         }
-    } else if (IsAppleGlassStyle(g_settings.clockStyle)) {
+    } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
         bool shouldUpdateTime = g_settings.showSeconds ? secondChanged : (minuteChanged || hourChanged);
         if (shouldUpdateTime || g_timeCache.lastDisplayHour == -1) {
-            UpdateAppleGlassClock(displayHour, st.wMinute, st.wSecond, is12h);
+            UpdateMacosGlassClock(displayHour, st.wMinute, st.wSecond, is12h);
         }
 
-        if (g_appleDateTextBlock && (dateChanged || g_timeCache.lastAppleDate.empty())) {
+        if (g_macosVectorDateTextBlock && (dateChanged || g_timeCache.lastMacosVectorDate.empty())) {
             WCHAR dateBuf[128];
             if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"ddd MMM d", dateBuf, ARRAYSIZE(dateBuf)) == 0) {
                 GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf));
             }
-            g_appleDateTextBlock.Text(dateBuf);
-            if (g_appleDateShadowBlock) {
-                g_appleDateShadowBlock.Text(dateBuf);
+            g_macosVectorDateTextBlock.Text(dateBuf);
+            if (g_macosVectorDateShadowBlock) {
+                g_macosVectorDateShadowBlock.Text(dateBuf);
             }
-            g_timeCache.lastAppleDate = dateBuf;
+            g_timeCache.lastMacosVectorDate = dateBuf;
         }
     } else if (IsVerticalStyle(g_settings.clockStyle)) {
         if (g_verticalHourPath || g_verticalMinPath) {
@@ -5639,7 +5639,7 @@ GlassEffectHost AttachLiquidGlassBackdrop(
 // DirectWrite Vector Glyph-to-PathGeometry Engine
 // Converts any installed Windows font's glyphs into exact XAML PathGeometry
 // outlines so Sonoma and Vertical Clocks share the same genuine Liquid Glass
-// (Fill + specular Stroke rim + CompositionBackdropBrush) pipeline as Apple.
+// (Fill + specular Stroke rim + CompositionBackdropBrush) pipeline as macOS Liquid Glass.
 // ---------------------------------------------------------------------------
 
 winrt::com_ptr<IDWriteFactory> GetSharedDWriteFactory() {
@@ -6210,7 +6210,7 @@ wux::UIElement BuildMacOSClockElement() {
             path.Data(BuildDWriteSingleGlyphGeometry(dwCtx, seedChar, slotW));
             slotContainer.Children().Append(path);
 
-            AppleDigitSlot slot;
+            GlassDigitSlot slot;
             slot.container = slotContainer;
             slot.glassHost = glassHost;
             slot.mainPath = path;
@@ -6278,9 +6278,11 @@ wux::UIElement BuildMacOSClockElement() {
 }
 
 // ---------------------------------------------------------------------------
-// Apple Liquid Glass Vector Clock Engine (Embedded Vector Outlines)
+// macOS Liquid Glass Vector Clock Engine (Custom Vector Glyph Outlines)
 // Supports Stencil, Tall/Stretch (with stretch + weight + centered circular colon),
-// and Rails/Inline with optical kerning via negative slot margins
+// and Rails with optical kerning via negative slot margins.
+// Outlines are self-contained custom vector paths inspired by modern lock screen
+// typography (no external or proprietary TTF font files are used).
 // ---------------------------------------------------------------------------
 
 inline winrt::Windows::Foundation::Point Pt(double x, double y) {
@@ -6313,12 +6315,12 @@ bool ParseAsciiDouble(const char*& p, double& outVal) {
     return true;
 }
 
-struct TtfGlyphData {
+struct VectorGlyphData {
     double advanceRatio; // advance width relative to cap height (1000 units)
     const char* pathData;
 };
 
-static constexpr TtfGlyphData kStencilGlyphs[11] = {
+static constexpr VectorGlyphData kStencilGlyphs[11] = {
     // '0'
     { 0.8821, "M 250.8 499.4 Q 250.8 358.2 287.1 274.8 Q 323.4 192.1 390 169.9 Q 414.2 160.5 414.2 138.3 L 414.2 25.4 Q 414.2 11.9 408.1 5.9 Q 401.4 -0.2 383.2 1.8 Q 278.4 15.3 203.7 77.8 Q 128.4 141 86.7 248.6 Q 45.7 355.5 45.7 499.4 Q 45.7 643.3 86.7 749.5 Q 127.7 856.4 203.7 920.3 Q 280.4 984.8 383.2 997.6 Q 401.4 999.6 408.1 993.6 Q 414.2 987.5 414.2 974.1 L 414.2 861.1 Q 414.2 838.9 390 828.8 Q 323.4 807.3 287.1 724 Q 250.8 641.3 250.8 499.4 Z M 631.3 499.4 Q 631.3 640.6 595.7 724 Q 559.4 806.7 492.2 828.8 Q 468 838.9 468 861.1 L 468 974.1 Q 468 987.5 474.7 993.6 Q 481.4 999.6 498.9 997.6 Q 602.4 984.8 679.1 920.3 Q 755.1 856.4 796.1 749.5 Q 837.1 643.3 837.1 499.4 Q 837.1 355.5 796.1 248.6 Q 754.4 141 679.1 77.8 Q 604.4 15.3 498.9 1.8 Q 481.4 -0.2 474.7 5.9 Q 468 11.9 468 25.4 L 468 138.3 Q 468 160.5 492.2 169.9 Q 559.4 192.1 595.7 274.8 Q 631.3 359.5 631.3 499.4 Z" },
     // '1'
@@ -6343,7 +6345,7 @@ static constexpr TtfGlyphData kStencilGlyphs[11] = {
     { 0.3187, "M 159.3 377.7 Q 205.1 377.7 236.7 346.1 Q 268.3 314.5 268.3 268.8 Q 268.3 223.7 236.7 192.1 Q 205.1 160.5 159.3 160.5 Q 114.3 160.5 82.7 192.1 Q 50.4 223.7 50.4 268.8 Q 50.4 315.2 82.7 346.1 Q 114.3 377.7 159.3 377.7 Z M 159.3 858.4 Q 205.7 858.4 236.7 826.2 Q 268.3 794.6 268.3 749.5 Q 268.3 705.1 236.7 672.2 Q 205.1 640.6 159.3 640.6 Q 114.3 640.6 82.7 672.2 Q 50.4 704.5 50.4 749.5 Q 50.4 795.2 82.7 826.2 Q 114.3 858.4 159.3 858.4 Z" },
 };
 
-static constexpr TtfGlyphData kTallGlyphs[11] = {
+static constexpr VectorGlyphData kTallGlyphs[11] = {
     // '0'
     { 0.3388, "M 170.4 1000 Q 132.1 1000 101.3 982.9 Q 70.5 965.8 53 931.9 Q 35.6 898 35.6 848 L 35.6 152 Q 35.6 102 53 68.1 Q 70.5 34.2 101.3 17.1 Q 132.1 0 170.4 0 Q 208.8 0 238.9 17.1 Q 269 34.2 286.1 68.1 Q 303.2 102 303.2 152 L 303.2 848 Q 303.2 898 286.1 931.9 Q 269 965.8 238.9 982.9 Q 208.8 1000 170.4 1000 Z M 169.1 927.4 Q 186.2 927.4 198.2 918.9 Q 210.1 910.3 216.3 893.9 Q 222.5 877.5 222.5 854.9 L 222.5 145.1 Q 222.5 122.5 216.3 106.1 Q 210.1 89.7 198.2 81.1 Q 186.2 72.6 169.1 72.6 Q 152.6 72.6 140.7 81.1 Q 128.7 89.7 122.2 106.1 Q 115.7 122.5 115.7 145.1 L 115.7 854.9 Q 115.7 877.5 122.2 893.9 Q 128.7 910.3 140.7 918.9 Q 152.6 927.4 169.1 927.4 Z" },
     // '1'
@@ -6368,7 +6370,7 @@ static constexpr TtfGlyphData kTallGlyphs[11] = {
     { 0.1848, "M 92.4 374.0 Q 69.8 374.0 54.4 358.3 Q 39.0 342.6 39.0 320.0 Q 39.0 296.8 54.4 281.4 Q 69.8 266.0 92.4 266.0 Q 115.0 266.0 130.0 281.4 Q 145.1 296.8 145.1 320.0 Q 145.1 342.6 130.0 358.3 Q 115.0 374.0 92.4 374.0 Z M 92.4 734.0 Q 69.8 734.0 54.4 718.3 Q 39.0 702.6 39.0 680.0 Q 39.0 656.8 54.4 641.4 Q 69.8 626.0 92.4 626.0 Q 115.0 626.0 130.0 641.4 Q 145.1 656.8 145.1 680.0 Q 145.1 702.6 130.0 718.3 Q 115.0 734.0 92.4 734.0 Z" },
 };
 
-static constexpr TtfGlyphData kRailsGlyphs[11] = {
+static constexpr VectorGlyphData kRailsGlyphs[11] = {
     // '0'
     { 0.8184, "M 363.3 970.7 L 363.3 1000 L 367.3 1000 Q 546.9 1000 649.4 873.6 Q 751.8 748.5 751.8 501 Q 751.8 253.5 649.4 128.4 Q 546.9 2.7 367.3 2.7 L 363.3 2.7 L 363.3 31.9 L 367.3 31.9 Q 526.9 31.9 621.4 152.4 Q 715.9 272.8 715.9 501 Q 715.9 729.2 621.4 849.6 Q 526.3 970.7 367.3 970.7 Z M 586.8 822.4 Q 668.7 713.9 668.7 501 Q 668.7 288.1 586.8 179.6 Q 505 71.2 367.3 71.2 Q 228.9 71.2 148.4 179.6 Q 66.5 288.1 66.5 501 Q 66.5 713.9 148.4 822.4 Q 229.5 931.5 367.3 931.5 Q 505 931.5 586.8 822.4 Z M 367.3 898.2 Q 246.2 898.2 175 796.4 Q 103.1 695.3 103.1 501 Q 103.1 306.7 175 205.6 Q 246.2 104.5 367.3 104.5 Q 489 104.5 560.9 205.6 Q 632.1 306.7 632.1 501 Q 632.1 695.3 560.9 796.4 Q 489 898.2 367.3 898.2 Z M 371.3 858.9 L 371.3 829.7 L 367.3 829.7 Q 284.8 829.7 236.2 745.2 Q 187 660.7 187 501 Q 187 341.3 236.2 256.8 Q 284.8 173 367.3 173 L 371.3 173 L 371.3 143.7 L 367.3 143.7 Q 268.1 143.7 209.6 232.2 Q 150.4 321.4 150.4 501 Q 150.4 680.6 209.6 769.8 Q 268.8 858.9 367.3 858.9 Z" },
     // '1'
@@ -6394,22 +6396,22 @@ static constexpr TtfGlyphData kRailsGlyphs[11] = {
 };
 
 
-inline int AppleGlyphIndex(wchar_t ch) {
+inline int VectorGlyphIndex(wchar_t ch) {
     if (ch >= L'0' && ch <= L'9') return (int)(ch - L'0');
     if (ch == L':') return 10;
     return 0;
 }
 
-inline const TtfGlyphData& GetAppleTtfGlyph(const std::wstring& style, wchar_t ch) {
-    int idx = AppleGlyphIndex(ch);
-    if (style == L"appleTall") return kTallGlyphs[idx];
-    if (style == L"appleRails") return kRailsGlyphs[idx];
+inline const VectorGlyphData& GetVectorGlyph(const std::wstring& style, wchar_t ch) {
+    int idx = VectorGlyphIndex(ch);
+    if (style == L"macosTall") return kTallGlyphs[idx];
+    if (style == L"macosRails") return kRailsGlyphs[idx];
     return kStencilGlyphs[idx];
 }
 
-inline double GetAppleTabularAdvanceRatio(const std::wstring& style) {
-    const TtfGlyphData* tbl = (style == L"appleTall") ? kTallGlyphs
-                            : (style == L"appleRails") ? kRailsGlyphs
+inline double GetVectorTabularAdvanceRatio(const std::wstring& style) {
+    const VectorGlyphData* tbl = (style == L"macosTall") ? kTallGlyphs
+                            : (style == L"macosRails") ? kRailsGlyphs
                                                        : kStencilGlyphs;
     double maxAdv = 0.0;
     for (int i = 0; i < 10; ++i) {
@@ -6418,7 +6420,7 @@ inline double GetAppleTabularAdvanceRatio(const std::wstring& style) {
     return maxAdv;
 }
 
-inline void GetAppleTallWeightOffset(double stretchRatio, double& outOx, double& outOy) {
+inline void GetTallWeightOffset(double stretchRatio, double& outOx, double& outOy) {
     const auto& fw = g_settings.minimalist.fontWeight;
     double ox = 0.0;
     if (fw == L"thin") ox = -11.0;
@@ -6476,7 +6478,7 @@ inline std::pair<double, double> MiterOffset(
     return { sx * ox, sy * oy };
 }
 
-wuxm::PathGeometry BuildExactTtfPathGeometry(
+wuxm::PathGeometry BuildVectorPathGeometry(
     const char* d,
     double scaleX,
     double scaleY,
@@ -6733,7 +6735,7 @@ wuxm::PathGeometry BuildExactTtfPathGeometry(
     return geom;
 }
 
-struct AppleLayoutMetrics {
+struct VectorLayoutMetrics {
     double scaleX = 0.1;
     double scaleY = 0.1;
     double padX = 2.0;
@@ -6744,17 +6746,17 @@ struct AppleLayoutMetrics {
     double offsetY = 0.0;
 };
 
-AppleLayoutMetrics ComputeAppleLayoutMetrics(const std::wstring& style, bool showSec) {
-    AppleLayoutMetrics m;
+VectorLayoutMetrics ComputeVectorLayoutMetrics(const std::wstring& style, bool showSec) {
+    VectorLayoutMetrics m;
     double scale = showSec ? 0.80 : 1.0;
     double baseSize = (double)g_settings.clockFontSize * scale;
 
-    if (style == L"appleTall") {
+    if (style == L"macosTall") {
         double nativeCapH = baseSize * 2.05;
         double stretchRatio = (double)g_settings.minimalist.verticalStretch / 175.0;
         m.scaleX = nativeCapH / 1000.0;
         m.scaleY = m.scaleX * stretchRatio;
-        GetAppleTallWeightOffset(stretchRatio, m.offsetX, m.offsetY);
+        GetTallWeightOffset(stretchRatio, m.offsetX, m.offsetY);
         double extraPadX = std::max(0.0, m.offsetX) * m.scaleX * 1.5;
         double extraPadY = std::max(0.0, m.offsetY) * m.scaleY * 1.5;
         m.padX = 2.5 + extraPadX;
@@ -6762,14 +6764,14 @@ AppleLayoutMetrics ComputeAppleLayoutMetrics(const std::wstring& style, bool sho
         m.slotH = 1000.0 * m.scaleY + 2.0 * m.padY;
         double trackPx = nativeCapH * 0.015;
         m.slotOverlapX = m.padX - (trackPx * 0.5);
-    } else if (style == L"appleRails") {
+    } else if (style == L"macosRails") {
         double capH = baseSize * 1.38;
         m.scaleX = capH / 1000.0;
         m.scaleY = m.scaleX;
         m.padX = 2.0;
         m.padY = 2.0;
         m.slotH = capH + 2.0 * m.padY;
-        // Tight optical tracking matching iOS Rails (13:23 reference)
+        // Tight optical tracking for Rails style
         double trackPx = -capH * 0.030;
         m.slotOverlapX = m.padX - (trackPx * 0.5);
     } else {
@@ -6779,15 +6781,15 @@ AppleLayoutMetrics ComputeAppleLayoutMetrics(const std::wstring& style, bool sho
         m.padX = 2.5;
         m.padY = 2.5;
         m.slotH = capH + 2.0 * m.padY;
-        // Tight optical tracking matching macOS Tahoe Stencil (12:21 reference)
+        // Tight optical tracking for Stencil style
         double trackPx = -capH * 0.022;
         m.slotOverlapX = m.padX - (trackPx * 0.5);
     }
     return m;
 }
 
-void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h) {
-    if (!g_appleDigitSlots) return;
+void UpdateMacosGlassClock(int displayHour, int minute, int second, bool is12h) {
+    if (!g_macosVectorSlots) return;
 
     const std::wstring& style = g_settings.clockStyle;
     bool showSec = g_settings.showSeconds;
@@ -6804,11 +6806,11 @@ void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h) 
     };
 
     bool hideLeadingZero = is12h && (displayHour < 10);
-    size_t count = std::min(g_appleDigitSlots->size(), showSec ? (size_t)8 : (size_t)5);
-    auto m = ComputeAppleLayoutMetrics(style, showSec);
+    size_t count = std::min(g_macosVectorSlots->size(), showSec ? (size_t)8 : (size_t)5);
+    auto m = ComputeVectorLayoutMetrics(style, showSec);
 
     for (size_t i = 0; i < count; ++i) {
-        auto& slot = (*g_appleDigitSlots)[i];
+        auto& slot = (*g_macosVectorSlots)[i];
         if (!slot.container || !slot.mainPath) continue;
 
         if (i == 0 && hideLeadingZero) {
@@ -6822,9 +6824,9 @@ void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h) 
         if (slot.lastChar == ch) continue;
         slot.lastChar = ch;
 
-        const auto& gd = GetAppleTtfGlyph(style, ch);
+        const auto& gd = GetVectorGlyph(style, ch);
         bool isColon = (ch == L':');
-        double effectiveAdv = (showSec && !isColon) ? GetAppleTabularAdvanceRatio(style) : gd.advanceRatio;
+        double effectiveAdv = (showSec && !isColon) ? GetVectorTabularAdvanceRatio(style) : gd.advanceRatio;
         double slotW = effectiveAdv * 1000.0 * m.scaleX + 2.0 * m.padX;
         double centerShiftX = (showSec && !isColon)
             ? ((effectiveAdv - gd.advanceRatio) * 1000.0 * m.scaleX * 0.5)
@@ -6833,8 +6835,8 @@ void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h) 
         if (slot.glassHost) slot.glassHost.Width(slotW);
         slot.mainPath.Width(slotW);
 
-        bool isTallColon = (style == L"appleTall" && isColon);
-        auto geom = BuildExactTtfPathGeometry(
+        bool isTallColon = (style == L"macosTall" && isColon);
+        auto geom = BuildVectorPathGeometry(
             gd.pathData, m.scaleX, m.scaleY, m.padX + centerShiftX, m.padY, m.offsetX, m.offsetY, isTallColon);
         slot.mainPath.Data(geom);
 
@@ -6850,9 +6852,9 @@ void UpdateAppleGlassClock(int displayHour, int minute, int second, bool is12h) 
     }
 }
 
-wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
+wux::UIElement BuildMacosGlassClockElement(const std::wstring& style) {
     wuxc::Grid rootContainer;
-    rootContainer.Name(L"WindhawkAppleGlassClockContainer");
+    rootContainer.Name(L"WindhawkMacosGlassClockContainer");
     ApplyAlignmentAndMargin(rootContainer);
 
     bool isLeft = (g_settings.clockAlignment == L"left" || g_settings.clockAlignment == L"bottomLeft");
@@ -6869,7 +6871,7 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
     verticalLayout.Orientation(wuxc::Orientation::Vertical);
     verticalLayout.HorizontalAlignment(hAlign);
 
-    // 1. Apple Lock Screen Date & Optional AM/PM Header ABOVE the clock
+    // 1. Lock Screen Date & Optional AM/PM Header ABOVE the clock
     bool is12h = (g_settings.timeFormat == L"12h");
     if (g_settings.showDateCapsule || is12h) {
         wuxc::Grid dateLayerGrid;
@@ -6894,7 +6896,7 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
 
             if (g_settings.showDateCapsule) {
                 wuxc::TextBlock dateText;
-                if (!isShadow) dateText.Name(L"WindhawkAppleDateText");
+                if (!isShadow) dateText.Name(L"WindhawkMacosDateText");
                 dateText.FontSize(dateFontSize);
                 dateText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
                 dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
@@ -6903,8 +6905,8 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
                     : wuxm::SolidColorBrush(dateColor));
                 dateText.VerticalAlignment(wux::VerticalAlignment::Center);
                 row.Children().Append(dateText);
-                if (isShadow) g_appleDateShadowBlock = dateText;
-                else g_appleDateTextBlock = dateText;
+                if (isShadow) g_macosVectorDateShadowBlock = dateText;
+                else g_macosVectorDateTextBlock = dateText;
             }
 
             if (g_settings.showDateCapsule && is12h) {
@@ -6922,7 +6924,7 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
 
             if (is12h) {
                 wuxc::TextBlock ampmText;
-                if (!isShadow) ampmText.Name(L"WindhawkAppleAmPmText");
+                if (!isShadow) ampmText.Name(L"WindhawkMacosAmPmText");
                 ampmText.FontSize(dateFontSize * 0.90);
                 ampmText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
                 ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
@@ -6931,7 +6933,7 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
                     : wuxm::SolidColorBrush(dateColor));
                 ampmText.VerticalAlignment(wux::VerticalAlignment::Center);
                 row.Children().Append(ampmText);
-                if (isShadow) g_appleAmPmShadowBlock = ampmText;
+                if (isShadow) g_macosVectorAmPmShadowBlock = ampmText;
                 else g_ampmTextBlock = ampmText;
             }
             return row;
@@ -6946,8 +6948,8 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
 
     // 2. Exact Vector Digit Slots Row (HH:MM or HH:MM:SS)
     bool showSec = g_settings.showSeconds;
-    bool isRails = (style == L"appleRails");
-    auto m = ComputeAppleLayoutMetrics(style, showSec);
+    bool isRails = (style == L"macosRails");
+    auto m = ComputeVectorLayoutMetrics(style, showSec);
 
     wuxc::StackPanel digitsRow;
     digitsRow.Orientation(wuxc::Orientation::Horizontal);
@@ -6956,16 +6958,16 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
     digitsRow.Spacing(0.0);
 
     size_t slotCount = showSec ? 8 : 5;
-    g_appleDigitSlots.emplace();
-    g_appleDigitSlots->reserve(slotCount);
+    g_macosVectorSlots.emplace();
+    g_macosVectorSlots->reserve(slotCount);
 
-    double rimThickness = isRails ? 0.9 : (style == L"appleTall" ? 1.6 : 1.9);
+    double rimThickness = isRails ? 0.9 : (style == L"macosTall" ? 1.6 : 1.9);
 
     for (size_t i = 0; i < slotCount; ++i) {
         bool isColon = (i == 2 || i == 5);
         wchar_t seedChar = isColon ? L':' : L'0';
-        const auto& gd = GetAppleTtfGlyph(style, seedChar);
-        double effectiveAdv = (showSec && !isColon) ? GetAppleTabularAdvanceRatio(style) : gd.advanceRatio;
+        const auto& gd = GetVectorGlyph(style, seedChar);
+        double effectiveAdv = (showSec && !isColon) ? GetVectorTabularAdvanceRatio(style) : gd.advanceRatio;
         double slotW = effectiveAdv * 1000.0 * m.scaleX + 2.0 * m.padX;
         double centerShiftX = (showSec && !isColon)
             ? ((effectiveAdv - gd.advanceRatio) * 1000.0 * m.scaleX * 0.5)
@@ -6993,12 +6995,12 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
         }
 
         // Seed initial geometry before GetAlphaMask()
-        bool isTallColon = (style == L"appleTall" && isColon);
-        path.Data(BuildExactTtfPathGeometry(
+        bool isTallColon = (style == L"macosTall" && isColon);
+        path.Data(BuildVectorPathGeometry(
             gd.pathData, m.scaleX, m.scaleY, m.padX + centerShiftX, m.padY, m.offsetX, m.offsetY, isTallColon));
         slotContainer.Children().Append(path);
 
-        AppleDigitSlot slot;
+        GlassDigitSlot slot;
         slot.container = slotContainer;
         slot.glassHost = glassHost;
         slot.mainPath = path;
@@ -7011,7 +7013,7 @@ wux::UIElement BuildAppleGlassClockElement(const std::wstring& style) {
             isRails ? 12.0f : 20.0f,
             4.5f);
 
-        g_appleDigitSlots->push_back(std::move(slot));
+        g_macosVectorSlots->push_back(std::move(slot));
         digitsRow.Children().Append(slotContainer);
     }
 
@@ -7640,8 +7642,8 @@ wux::UIElement BuildAnsiShadowClockElement() {
 wux::UIElement BuildClockElement() {
     if (g_settings.clockStyle == L"macos") {
         return BuildMacOSClockElement();
-    } else if (IsAppleGlassStyle(g_settings.clockStyle)) {
-        return BuildAppleGlassClockElement(g_settings.clockStyle);
+    } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
+        return BuildMacosGlassClockElement(g_settings.clockStyle);
     } else if (g_settings.clockStyle == L"pixel") {
         return BuildPixelClockElement();
     } else if (g_settings.clockStyle == L"flip") {
@@ -7712,6 +7714,8 @@ static constexpr GUID GUID_CONSOLE_DISPLAY_STATE_LOCAL = {
     0x704a,
     0x47a0,
     {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+
+static constexpr ULONGLONG kWakeGracePeriodMs = 1500;
 
 std::atomic<bool> g_isDisplayOn{true};
 std::atomic<bool> g_isSystemAwake{true};
@@ -7987,9 +7991,9 @@ void ResetClockElementReferences() {
     g_macosDateTextBlock = nullptr;
     g_macosDateShadowBlock = nullptr;
     g_macosAmPmShadowBlock = nullptr;
-    g_appleDateTextBlock = nullptr;
-    g_appleDateShadowBlock = nullptr;
-    g_appleAmPmShadowBlock = nullptr;
+    g_macosVectorDateTextBlock = nullptr;
+    g_macosVectorDateShadowBlock = nullptr;
+    g_macosVectorAmPmShadowBlock = nullptr;
     if (g_glassEffectHosts) {
         for (auto& entry : *g_glassEffectHosts) {
             if (entry.host) {
@@ -8020,8 +8024,8 @@ void ResetClockElementReferences() {
         g_macosDigitSlots.reset();
     }
     g_macosDWriteCtx.reset();
-    if (g_appleDigitSlots) {
-        for (auto& slot : *g_appleDigitSlots) {
+    if (g_macosVectorSlots) {
+        for (auto& slot : *g_macosVectorSlots) {
             if (slot.glassHost) {
                 try {
                     wuxh::ElementCompositionPreview::SetElementChildVisual(slot.glassHost, nullptr);
@@ -8034,7 +8038,7 @@ void ResetClockElementReferences() {
             slot.mainPath = nullptr;
             slot.container = nullptr;
         }
-        g_appleDigitSlots.reset();
+        g_macosVectorSlots.reset();
     }
     g_verticalHourText = nullptr;
     g_verticalHourShadow = nullptr;
@@ -8252,6 +8256,11 @@ void OnUiThreadTick() {
     }
 
     ULONGLONG now = GetTickCount64();
+    ULONGLONG resumeTime = g_resumeTimeMs.load();
+    if (resumeTime != 0 && (now < resumeTime || (now - resumeTime) < kWakeGracePeriodMs)) {
+        return;
+    }
+
     int intervalMs = g_settings.showSeconds ? 500 : 1000;
     if ((now - g_lastUiTick) < static_cast<ULONGLONG>(intervalMs)) {
         return;
@@ -8386,8 +8395,9 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             continue;
         }
 
+        ULONGLONG now = GetTickCount64();
         ULONGLONG resumeTime = g_resumeTimeMs.load();
-        if (resumeTime != 0 && (GetTickCount64() - resumeTime) < 1000) {
+        if (resumeTime != 0 && (now < resumeTime || (now - resumeTime) < kWakeGracePeriodMs)) {
             continue;
         }
 
