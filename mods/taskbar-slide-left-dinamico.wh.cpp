@@ -1,3 +1,16 @@
+// ==WindhawkMod==
+// @id              taskbar-slide-left-dinamico
+// @name            Barra de tareas: deslizar a la izquierda (dinámico)
+// @description     Centrada al inicio, se desplaza a la izquierda al añadir aplicaciones, hasta que el logo de Windows llegue a la esquina izquierda
+// @version         0.1.3
+// @author          miguuel-webb
+// @github         https://github.com/miguuel-webb
+// @include         explorer.exe
+// @architecture    x86-64
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32
+// ==/WindhawkMod==
+
+/*
 Barra de tareas: deslizar a la izquierda (dinámico) - v0.1.3
 Windhawk - 10/11/2026
 ============================================================
@@ -124,17 +137,7 @@ prendemos la Fase 2 hasta arreglarlo.
 CÓDIGO - Crea un mod nuevo local en Windhawk y pega esto
 En Windhawk: Crear mod > Ctrl+A > pegar todo > Compilar
 ============================================================
-// ==WindhawkMod==
-// @id              taskbar-slide-left-dinamico
-// @name            Barra de tareas: deslizar a la izquierda (dinámico)
-// @description     Centrada al inicio, se desplaza a la izquierda al añadir aplicaciones, hasta que el logo de Windows llegue a la esquina izquierda
-// @version         0.1.3
-// @author          miguuel-webb
-// @github         https://github.com/miguuel-webb
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32
-// ==/WindhawkMod==
+*/
 
 // ==WindhawkModReadme==
 /*
