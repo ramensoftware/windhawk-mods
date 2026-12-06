@@ -2722,6 +2722,10 @@ static bool MacGenieIsCloaked(HWND hWnd) {
 
 static void MacGenieClearCloseHandled(HWND hWnd) {
     if (GetPropW(hWnd, L"GenieCloseHandled")) RemovePropW(hWnd, L"GenieCloseHandled");
+    // Remember when a hidden window is shown: see MacGenieShouldTreatHideAsClose.
+    if (!IsWindowVisible(hWnd)) {
+        SetPropW(hWnd, L"GenieShownTick", (HANDLE)(UINT_PTR)(GetTickCount() | 1));
+    }
 }
 
 // Cloak the real window behind the close ghost. Under the worker lock so an unload
@@ -2905,6 +2909,13 @@ static bool MacGenieShouldTreatHideAsClose(HWND hWnd) {
         return false;
     }
     if (MacGenieIsCloaked(hWnd)) return false;
+    // A hide right after the window was shown is part of the app's own startup
+    // (egui / winit apps such as ZapFast show, hide and re-show their window
+    // while they restore a maximized state), not the user hiding it to the tray.
+    // Animating those hides held each one back, so the app kept re-showing and
+    // the close genie looped.
+    DWORD shownTick = (DWORD)(UINT_PTR)GetPropW(hWnd, L"GenieShownTick");
+    if (shownTick && GetTickCount() - shownTick < 1500) return false;
     RECT r;
     return GetWindowRect(hWnd, &r) && r.right - r.left >= 300 && r.bottom - r.top >= 300;
 }
@@ -3029,6 +3040,7 @@ LRESULT WINAPI DefWindowProcW_Hook(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lP
     }
 
     if (Msg == WM_DESTROY) {
+        RemovePropW(hWnd, L"GenieShownTick");
         RemovePropW(hWnd, L"GenieCloseHandled");
         RemovePropW(hWnd, L"GenieCloseAnimating");
         RemovePropW(hWnd, L"GenieCloseBypass");
