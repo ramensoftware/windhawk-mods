@@ -5,8 +5,9 @@
 // @version             1.5.1
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
-// @include             windhawk-mod-elevated.exe
 // @include             windhawk.exe
+// @include             windhawk-mod.exe
+// @include             windhawk-mod-elevated.exe
 // @compilerOptions     -ldwmapi -lshell32 -lole32
 // ==/WindhawkMod==
 
