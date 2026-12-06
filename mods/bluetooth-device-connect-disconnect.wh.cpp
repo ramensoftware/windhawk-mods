@@ -3,14 +3,14 @@
 // @name            Bluetooth Device Actions
 // @name:pl-PL      Akcje urządzeń Bluetooth
 // @description     Connect, disconnect and remove Bluetooth devices directly from Quick Settings, including game controllers.
-// @description:pl-PL Łaączenie, rozłączanie i usuwanie urządzeń Bluetooth, w tym kontrolerów, bezpośrednio w szybkich ustawieniach.
+// @description:pl-PL Łączenie, rozłączanie i usuwanie urządzeń Bluetooth, w tym kontrolerów, bezpośrednio w szybkich ustawieniach.
 // @version         1.0.0
 // @author          juliazero
 // @github          https://github.com/juliazero
 // @include         SystemSettings.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lbthprops -luser32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32 -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -26,12 +26,17 @@ pairing, without a confirmation step.
 
 The buttons use native Windows controls and localized system labels.
 
+In Settings > Bluetooth & devices, the mod also exposes Connect / Disconnect
+for supported paired non-audio Bluetooth devices.
+
 ## Compatibility
 
-This mod uses private Windows interfaces guarded by verified module identities.
-Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Only the verified
-module versions are supported; other Windows builds may not work. Some Bluetooth
-profiles do not support host-initiated connections.
+This mod uses symbol-resolved private Windows interfaces with runtime layout
+checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
+builds may work if the required symbols and layouts are recognized. Some
+Bluetooth profiles do not support host-initiated connections. LE disconnect
+uses a private Bluetooth driver request and is enabled only on the verified
+bthport.sys fixed-file version (10.0.26100.10068).
 
 Source and issues:
 [GitHub](https://github.com/juliazero/Bluetooth-Device-Actions).
@@ -41,6 +46,8 @@ Source and issues:
 #include <windows.h>
 #undef GetCurrentTime
 #include <bluetoothapis.h>
+#include <shellapi.h>
+#include <shlwapi.h>
 #include <windhawk_api.h>
 #include <windhawk_utils.h>
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
@@ -55,6 +62,7 @@ Source and issues:
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
+#include <winver.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -64,8 +72,8 @@ Source and issues:
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
 using namespace winrt;
@@ -130,9 +138,9 @@ struct Work {
     bool connect;
     bool unpair = false;
 };
-static auto& workMutex = *new std::mutex;
-static auto& workCv = *new std::condition_variable;
-static auto& queue = *new std::deque<Work>;
+static std::mutex workMutex;
+static std::condition_variable workCv;
+static std::deque<Work> queue;
 static HANDLE worker = nullptr;
 static void Enqueue(Identity const& i, bool connect) {
     std::lock_guard lock(workMutex);
@@ -156,9 +164,10 @@ static T Await(IAsyncOperation<T> const& op) {
         Sleep(100);
         status = op.Status();
     }
-    if (status != AsyncStatus::Completed || stopping) {
+    if (stopping || status == AsyncStatus::Started) {
         op.Cancel();
-        throw hresult_error(HRESULT_FROM_WIN32(ERROR_TIMEOUT));
+        throw hresult_error(
+            HRESULT_FROM_WIN32(stopping ? ERROR_CANCELLED : ERROR_TIMEOUT));
     }
     return op.GetResults();
 }
@@ -236,7 +245,41 @@ static int Score(Identity const& i, Device const& d) {
             score = std::max(score, 20);
     return score;
 }
-// Documented WDK Bluetooth IOCTLs. Never unpair or change PnP state.
+// The SDP and Classic disconnect IOCTLs are documented by the WDK.
+// The LE disconnect request is private to bthport.sys and is guarded below.
+static bool VerifiedLeDisconnectDriver() {
+    wchar_t system[MAX_PATH]{};
+    auto length = GetSystemDirectoryW(system, ARRAYSIZE(system));
+    if (!length || length >= ARRAYSIZE(system))
+        return false;
+    auto path = std::wstring(system) + L"\\drivers\\bthport.sys";
+    DWORD ignored = 0;
+    auto size = GetFileVersionInfoSizeW(path.c_str(), &ignored);
+    if (!size)
+        return false;
+    std::vector<unsigned char> data(size);
+    if (!GetFileVersionInfoW(path.c_str(), 0, size, data.data()))
+        return false;
+    void* raw = nullptr;
+    UINT bytes = 0;
+    if (!VerQueryValueW(data.data(), L"\\", &raw, &bytes) ||
+        bytes < sizeof(VS_FIXEDFILEINFO))
+        return false;
+    auto version = static_cast<VS_FIXEDFILEINFO const*>(raw);
+    if (version->dwSignature != 0xFEEF04BD)
+        return false;
+    // The request was identified in the driver implementation and tested on
+    // this fixed-file version with a paired BLE controller.
+    constexpr DWORD verifiedVersionMS = MAKELONG(0, 10);
+    constexpr DWORD verifiedVersionLS = MAKELONG(10068, 26100);
+    if (version->dwFileVersionMS == verifiedVersionMS &&
+        version->dwFileVersionLS == verifiedVersionLS)
+        return true;
+    Wh_Log(L"LE disconnect unsupported on bthport.sys %u.%u.%u.%u",
+           HIWORD(version->dwFileVersionMS), LOWORD(version->dwFileVersionMS),
+           HIWORD(version->dwFileVersionLS), LOWORD(version->dwFileVersionLS));
+    return false;
+}
 #pragma pack(push, 1)
 struct SdpConnect {
     unsigned long long address;
@@ -247,6 +290,10 @@ struct SdpConnect {
 #pragma pack(pop)
 static_assert(sizeof(SdpConnect) == 21);
 static bool RadioAction(unsigned long long address, bool connect, bool le) {
+    if (!connect && le && !VerifiedLeDisconnectDriver()) {
+        Wh_Log(L"LE disconnect skipped: driver layout is not verified");
+        return false;
+    }
     BLUETOOTH_FIND_RADIO_PARAMS p{sizeof(p)};
     HANDLE radio = nullptr;
     auto f = BluetoothFindFirstRadio(&p, &radio);
@@ -266,7 +313,8 @@ static bool RadioAction(unsigned long long address, bool connect, bool le) {
                                 nullptr, 0, &n, nullptr);
             }
         } else if (le) {
-            // Extended BthPort disconnect: LE transport flag, aligned BTH_ADDR.
+            // Undocumented extended BthPort disconnect: LE transport flag and
+            // an aligned BTH_ADDR, from the verified driver implementation.
             struct LeDisconnect {
                 DWORD flags;
                 DWORD reserved;
@@ -442,8 +490,177 @@ static void Worker() {
     }
 }
 
-// Private native view model ABI verified against the build 26300 PDB.
-// Fail closed if symbol names or vtable slots have changed.
+#if defined(__x86_64__) || defined(_M_X64)
+struct Instruction {
+    const unsigned char* address;
+    size_t length;
+
+    bool Matches(std::initializer_list<unsigned char> bytes) const {
+        return length >= bytes.size() &&
+               std::equal(bytes.begin(), bytes.end(), address);
+    }
+    int32_t Displacement(size_t offset) const {
+        int32_t value = 0;
+        if (offset + sizeof(value) <= length)
+            memcpy(&value, address + offset, sizeof(value));
+        return value;
+    }
+};
+
+// Bound decoding by the symbol's x64 unwind entry and real instruction
+// boundaries. Never scan arbitrary memory or infer offsets from a build number.
+static std::vector<Instruction> FunctionInstructions(void* function,
+                                                     size_t limit = 512) {
+    if (!function)
+        return {};
+    DWORD64 imageBase = 0;
+    auto address = reinterpret_cast<DWORD64>(function);
+    auto entry = RtlLookupFunctionEntry(address, &imageBase, nullptr);
+    if (!entry || imageBase + entry->BeginAddress != address ||
+        entry->EndAddress <= entry->BeginAddress)
+        return {};
+    auto begin = static_cast<const unsigned char*>(function);
+    auto length =
+        std::min<size_t>(entry->EndAddress - entry->BeginAddress, limit);
+    std::vector<Instruction> result;
+    for (size_t offset = 0; offset < length;) {
+        WH_DISASM_RESULT instruction{};
+        if (!Wh_Disasm(const_cast<unsigned char*>(begin + offset),
+                       &instruction) ||
+            !instruction.length || instruction.length > 15 ||
+            instruction.length > length - offset)
+            break;
+        result.push_back({begin + offset, instruction.length});
+        offset += instruction.length;
+    }
+    return result;
+}
+
+static bool IsObjectOffset(int32_t value) {
+    return value >= 0x30 && value <= 0x1000 && value % sizeof(void*) == 0;
+}
+
+// The getter loads the device from the same field for two distinct virtual
+// calls (slots 31 and 33). Accept only when both sequences agree and the
+// prologue saves the incoming this pointer in RDI.
+static size_t DecodeModelDeviceOffset(void* getter) {
+    auto code = FunctionInstructions(getter);
+    bool savedThis = false;
+    int32_t offset = 0;
+    unsigned matches = 0;
+    for (size_t i = 0; i + 5 < code.size(); ++i) {
+        auto const& ins = code[i];
+        if (ins.address - static_cast<const unsigned char*>(getter) < 80 &&
+            ins.Matches({0x48, 0x8B, 0xF9}))
+            savedThis = true;
+        if (!savedThis || ins.length != 7 || !ins.Matches({0x48, 0x8B, 0x8F}) ||
+            !code[i + 1].Matches({0x44, 0x89, 0x65}) ||
+            !code[i + 2].Matches({0x48, 0x8B, 0x01}) ||
+            !code[i + 3].Matches({0x48, 0x8D, 0x55}) ||
+            !code[i + 4].Matches({0x48, 0x8B, 0x80}) ||
+            !code[i + 5].Matches({0xE8}))
+            continue;
+        auto slot = code[i + 4].Displacement(3);
+        if (slot != 31 * sizeof(void*) && slot != 33 * sizeof(void*))
+            continue;
+        auto candidate = ins.Displacement(3);
+        if (!IsObjectOffset(candidate) || (offset && offset != candidate))
+            return 0;
+        offset = candidate;
+        matches |= slot == 31 * sizeof(void*) ? 1 : 2;
+    }
+    return matches == 3 ? offset : 0;
+}
+
+static bool IsSharedLockAcquire(Instruction const& call) {
+    if (call.length != 6 || !call.Matches({0xFF, 0x15}))
+        return false;
+    void* target = nullptr;
+    auto cell = call.address + 6 + call.Displacement(2);
+    MEMORY_BASIC_INFORMATION memory{};
+    if (!VirtualQuery(cell, &memory, sizeof(memory)) ||
+        memory.State != MEM_COMMIT ||
+        (memory.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+        reinterpret_cast<uintptr_t>(cell) + sizeof(target) >
+            reinterpret_cast<uintptr_t>(memory.BaseAddress) + memory.RegionSize)
+        return false;
+    memcpy(&target, cell, sizeof(target));
+    auto kernel = GetModuleHandleW(L"kernel32.dll");
+    auto ntdll = GetModuleHandleW(L"ntdll.dll");
+    return target &&
+           ((kernel && target == reinterpret_cast<void*>(GetProcAddress(
+                                     kernel, "AcquireSRWLockShared"))) ||
+            (ntdll && target == reinterpret_cast<void*>(GetProcAddress(
+                                    ntdll, "RtlAcquireSRWLockShared"))));
+}
+
+static size_t DecodeSettingsLockOffset(void* getter) {
+    auto code = FunctionInstructions(getter, 96);
+    for (size_t i = 0; i + 2 < code.size(); ++i) {
+        auto const& ins = code[i];
+        if (ins.length != 7 || !ins.Matches({0x48, 0x8D, 0x99}))
+            continue;
+        size_t j = i + 1;
+        if (code[j].Matches({0x48, 0x8B, 0xF9}))
+            ++j;
+        if (j + 1 >= code.size() || !code[j].Matches({0x48, 0x8B, 0xCB}) ||
+            !IsSharedLockAcquire(code[j + 1]))
+            continue;
+        auto offset = ins.Displacement(3);
+        if (IsObjectOffset(offset))
+            return offset;
+    }
+    return 0;
+}
+
+static size_t DecodeSettingsDeviceOffset(void* applicable) {
+    auto code = FunctionInstructions(applicable);
+    bool savedThis = false;
+    int32_t offset = 0;
+    unsigned uses = 0;
+    for (size_t i = 0; i + 3 < code.size(); ++i) {
+        auto const& ins = code[i];
+        if (ins.address - static_cast<const unsigned char*>(applicable) < 32 &&
+            ins.Matches({0x48, 0x8B, 0xF9}))
+            savedThis = true;
+        if (!savedThis || ins.length != 7)
+            continue;
+        // First use passes the device to a helper with the class identifier.
+        if (ins.Matches({0x48, 0x8B, 0x97}) &&
+            code[i + 1].Matches({0x40, 0xB6, 0x01}) &&
+            code[i + 2].Matches({0x40, 0x8A, 0xCE}) &&
+            code[i + 3].Matches({0xE8})) {
+            auto candidate = ins.Displacement(3);
+            if (!IsObjectOffset(candidate) || (offset && offset != candidate))
+                return 0;
+            offset = candidate;
+        }
+        // Subsequent calls take this same device as their first argument.
+        if (offset && ins.Matches({0x48, 0x8B, 0x8F}) &&
+            code[i + 1].Matches({0xE8}) && ins.Displacement(3) == offset)
+            ++uses;
+    }
+    return uses >= 2 ? offset : 0;
+}
+#else
+static size_t DecodeModelDeviceOffset(void*) {
+    return 0;
+}
+static size_t DecodeSettingsLockOffset(void*) {
+    return 0;
+}
+static size_t DecodeSettingsDeviceOffset(void*) {
+    return 0;
+}
+#endif
+
+// C++/CX interface implementations and their adjustment thunks may have
+// identical undecorated names. Preserve exact decorated symbol matching.
+static const WH_HOOK_SYMBOLS_OPTIONS decoratedSymbolOptions{
+    sizeof(decoratedSymbolOptions), nullptr, TRUE, nullptr};
+
+// Private native view model ABI. Resolve functions from symbols and fail closed
+// when interface identities or vtable slots do not match.
 static constexpr GUID vmIID{0xe2f808f4,
                             0xafa1,
                             0x36c2,
@@ -481,6 +698,8 @@ static void ReadSet(com_ptr<::IUnknown> const& p,
             values.push_back(std::move(s));
     }
 }
+static void* deviceIdentifierImpl = nullptr;
+static size_t modelDeviceOffset = 0;
 static constexpr GUID modelDeviceBaseIID{
     0xa67a4b35,
     0xf931,
@@ -488,12 +707,12 @@ static constexpr GUID modelDeviceBaseIID{
     {0x8d, 0x6f, 0x62, 0xab, 0xea, 0x43, 0x29, 0x3e}};
 static void ReadNativeDeviceId(com_ptr<::IUnknown> const& model,
                                Identity& identity) {
-    // The verified DeviceIdentifierProperties implementation reads the
-    // underlying device interface at +0xd8 of this exact private interface.
-    if (!model || Slot(model, 11) != idAddress)
+    // Only read the private field if it was decoded from the verified getter.
+    if (!model || !modelDeviceOffset || !deviceIdentifierImpl ||
+        Slot(model, 11) != idAddress || Slot(model, 19) != deviceIdentifierImpl)
         return;
     auto raw = *reinterpret_cast<::IUnknown**>(
-        reinterpret_cast<unsigned char*>(model.get()) + 0xd8);
+        reinterpret_cast<unsigned char*>(model.get()) + modelDeviceOffset);
     if (!raw)
         return;
     com_ptr<::IUnknown> device;
@@ -518,8 +737,7 @@ static void ReadNativeDeviceId(com_ptr<::IUnknown> const& model,
 static bool GetIdentity(void* item, Identity& i, bool* connected = nullptr) {
     if (!item)
         return false;
-    IInspectable m{nullptr};
-    copy_from_abi(m, item);
+
     auto unk = reinterpret_cast<::IUnknown*>(item);
     com_ptr<::IUnknown> vm, p;
     if (FAILED(unk->QueryInterface(vmIID, vm.put_void())) ||
@@ -571,15 +789,9 @@ static hstring ShellString(wchar_t const* key,
                            wchar_t const* fallback,
                            bool settings = false,
                            bool network = false) {
-    using LoadIndirect = HRESULT(WINAPI*)(PCWSTR, PWSTR, UINT, void**);
-    static HMODULE lib =
-        LoadLibraryExW(L"shlwapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    static auto load = lib ? reinterpret_cast<LoadIndirect>(
-                                 GetProcAddress(lib, "SHLoadIndirectString"))
-                           : nullptr;
     wchar_t windows[MAX_PATH]{}, buffer[512]{};
     auto n = GetSystemWindowsDirectoryW(windows, MAX_PATH);
-    if (load && n && n < MAX_PATH) {
+    if (n && n < MAX_PATH) {
         std::wstring uri = L"@{";
         uri += windows;
         uri += settings
@@ -594,7 +806,8 @@ static hstring ShellString(wchar_t const* key,
                 network ? L"NetworkUX/Resources/" : L"DevicesFlowUI/Resources/";
         uri += key;
         uri += L"}";
-        if (SUCCEEDED(load(uri.c_str(), buffer, ARRAYSIZE(buffer), nullptr)) &&
+        if (SUCCEEDED(SHLoadIndirectString(uri.c_str(), buffer,
+                                           ARRAYSIZE(buffer), nullptr)) &&
             buffer[0])
             return hstring(buffer);
     }
@@ -630,8 +843,22 @@ struct InlineRow {
     bool changedHeight = false, changedRowHeight = false, removed = false;
     int previousState = -1;
 };
-static auto& inlineMutex = *new std::mutex;
-static auto& inlineRows = *new std::vector<std::shared_ptr<InlineRow>>;
+static std::mutex uiDispatcherMutex;
+[[clang::no_destroy]] static std::optional<std::vector<CoreDispatcher>>
+    uiDispatchers{std::in_place};
+
+static void RememberDispatcher(CoreDispatcher const& dispatcher) {
+    std::lock_guard lock(uiDispatcherMutex);
+    if (!stopping && dispatcher &&
+        std::find(uiDispatchers->begin(), uiDispatchers->end(), dispatcher) ==
+            uiDispatchers->end())
+        uiDispatchers->push_back(dispatcher);
+}
+
+static std::mutex inlineMutex;
+[[clang::no_destroy]] static std::optional<
+    std::vector<std::shared_ptr<InlineRow>>> inlineRowsStorage{std::in_place};
+static auto& inlineRows = *inlineRowsStorage;
 static bool IsPairedState(IInspectable const& model,
                           bool& paired,
                           bool& active) {
@@ -654,7 +881,7 @@ static bool SameInlineModel(std::shared_ptr<InlineRow> const& p,
     model = p->model.get();
     return row && model && row.Content() == model;
 }
-static void RetainModuleForProcessLifetime();
+
 static void CollapseInline(std::shared_ptr<InlineRow> const& p) {
     if (p->removed)
         return;
@@ -664,14 +891,16 @@ static void CollapseInline(std::shared_ptr<InlineRow> const& p) {
         try {
             operation();
         } catch (...) {
-            RetainModuleForProcessLifetime();
+            Wh_Log(L"Bluetooth UI cleanup operation failed");
         }
     };
     attempt([&] {
-        if (p->timer) {
+        if (p->timer)
             p->timer.Stop();
+    });
+    attempt([&] {
+        if (p->timer)
             p->timer.Tick(p->tick);
-        }
     });
     attempt([&] {
         if (p->link)
@@ -794,7 +1023,9 @@ static bool ToggleInline(IInspectable const& sender,
     std::vector<std::shared_ptr<InlineRow>> old;
     {
         std::lock_guard lock(inlineMutex);
-        old = inlineRows;
+        for (auto const& p : inlineRows)
+            if (p->dispatcher.HasThreadAccess())
+                old.push_back(p);
     }
     bool already = false;
     for (auto const& p : old)
@@ -819,6 +1050,7 @@ static bool ToggleInline(IInspectable const& sender,
     p->row = make_weak(row);
     p->model = make_weak(model);
     p->dispatcher = row.Dispatcher();
+    RememberDispatcher(p->dispatcher);
     p->sender = sender;
     p->args = args;
     p->grid = root.try_as<Grid>();
@@ -832,70 +1064,77 @@ static bool ToggleInline(IInspectable const& sender,
     p->pair = Button();
     p->actions.Children().Append(p->link);
     p->actions.Children().Append(p->pair);
-    std::weak_ptr<InlineRow> weak = p;
-    p->linkClick = p->link.Click([weak](auto const&, auto const&) {
-        try {
-            if (auto q = weak.lock()) {
-                IInspectable m{nullptr};
-                Identity i;
-                bool active = false;
-                if (SameInlineModel(q, m) &&
-                    GetIdentity(get_abi(m), i, &active)) {
-                    Enqueue(i, !active);
-                    UpdateInline(q);
-                }
-            }
-        } catch (...) {
-            Wh_Log(L"Inline connect action failed");
-        }
-    });
-    p->pairClick = p->pair.Click([weak](auto const&, auto const&) {
-        try {
-            if (auto q = weak.lock()) {
-                IInspectable m{nullptr};
-                bool paired = false, active = false;
-                if (!SameInlineModel(q, m) || !IsPairedState(m, paired, active))
-                    return;
-                if (!paired) {
-                    auto s = q->sender;
-                    auto a = q->args;
-                    CollapseInline(q);
-                    origItemClick(get_abi(s), get_abi(a));
-                } else {
+    {
+        std::lock_guard lock(inlineMutex);
+        if (stopping)
+            return false;
+        inlineRows.push_back(p);
+    }
+    try {
+        std::weak_ptr<InlineRow> weak = p;
+        p->linkClick = p->link.Click([weak](auto const&, auto const&) {
+            try {
+                if (auto q = weak.lock()) {
+                    IInspectable m{nullptr};
                     Identity i;
-                    if (GetIdentity(get_abi(m), i, &active)) {
-                        Wh_Log(L"Remove requested: %zu device identifiers",
-                               i.ids.size());
-                        EnqueueUnpair(i);
-                        CollapseInline(q);
-                    } else {
-                        Wh_Log(L"Remove failed: no device identity");
-                        MessageBeep(MB_ICONWARNING);
+                    bool active = false;
+                    if (SameInlineModel(q, m) &&
+                        GetIdentity(get_abi(m), i, &active)) {
+                        Enqueue(i, !active);
+                        UpdateInline(q);
                     }
                 }
+            } catch (...) {
+                Wh_Log(L"Inline connect action failed");
             }
-        } catch (...) {
-            Wh_Log(L"Inline pairing action failed");
-        }
-    });
-    p->unloaded = row.Unloaded([weak](auto const&, auto const&) {
-        try {
-            if (auto q = weak.lock())
-                CollapseInline(q);
-        } catch (...) {
-        }
-    });
-    p->changed = row.DataContextChanged([weak](auto const&, auto const&) {
-        try {
-            if (auto q = weak.lock()) {
-                IInspectable m{nullptr};
-                if (!SameInlineModel(q, m))
+        });
+        p->pairClick = p->pair.Click([weak](auto const&, auto const&) {
+            try {
+                if (auto q = weak.lock()) {
+                    IInspectable m{nullptr};
+                    bool paired = false, active = false;
+                    if (!SameInlineModel(q, m) ||
+                        !IsPairedState(m, paired, active))
+                        return;
+                    if (!paired) {
+                        auto s = q->sender;
+                        auto a = q->args;
+                        CollapseInline(q);
+                        origItemClick(get_abi(s), get_abi(a));
+                    } else {
+                        Identity i;
+                        if (GetIdentity(get_abi(m), i, &active)) {
+                            Wh_Log(L"Remove requested: %zu device identifiers",
+                                   i.ids.size());
+                            EnqueueUnpair(i);
+                            CollapseInline(q);
+                        } else {
+                            Wh_Log(L"Remove failed: no device identity");
+                            MessageBeep(MB_ICONWARNING);
+                        }
+                    }
+                }
+            } catch (...) {
+                Wh_Log(L"Inline pairing action failed");
+            }
+        });
+        p->unloaded = row.Unloaded([weak](auto const&, auto const&) {
+            try {
+                if (auto q = weak.lock())
                     CollapseInline(q);
+            } catch (...) {
             }
-        } catch (...) {
-        }
-    });
-    try {
+        });
+        p->changed = row.DataContextChanged([weak](auto const&, auto const&) {
+            try {
+                if (auto q = weak.lock()) {
+                    IInspectable m{nullptr};
+                    if (!SameInlineModel(q, m))
+                        CollapseInline(q);
+                }
+            } catch (...) {
+            }
+        });
         p->oldHeight = root.Height();
         p->oldRowHeight = row.Height();
         if (!std::isnan(p->oldHeight)) {
@@ -923,10 +1162,6 @@ static bool ToggleInline(IInspectable const& sender,
             p->grid.Children().Append(p->actions);
         } else if (p->stack)
             p->stack.Children().Append(p->actions);
-        {
-            std::lock_guard lock(inlineMutex);
-            inlineRows.push_back(p);
-        }
         p->timer = DispatcherTimer();
         p->timer.Interval(500ms);
         p->tick = p->timer.Tick([weak](auto const&, auto const&) {
@@ -954,12 +1189,23 @@ struct PendingInline {
     event_token tick{};
     unsigned attempts = 0;
 };
-static auto& pendingMutex = *new std::mutex;
-static auto& pendingInline = *new std::vector<std::shared_ptr<PendingInline>>;
+static std::mutex pendingMutex;
+[[clang::no_destroy]] static std::optional<
+    std::vector<std::shared_ptr<PendingInline>>> pendingInlineStorage{
+    std::in_place};
+static auto& pendingInline = *pendingInlineStorage;
 static void StopPending(std::shared_ptr<PendingInline> const& p) {
     if (p->timer) {
-        p->timer.Stop();
-        p->timer.Tick(p->tick);
+        try {
+            p->timer.Stop();
+        } catch (...) {
+            Wh_Log(L"Deferred Bluetooth timer stop failed");
+        }
+        try {
+            p->timer.Tick(p->tick);
+        } catch (...) {
+            Wh_Log(L"Deferred Bluetooth timer handler removal failed");
+        }
         p->timer = nullptr;
     }
     p->sender = nullptr;
@@ -973,15 +1219,15 @@ static void CancelPendingOnThread() {
     std::vector<std::shared_ptr<PendingInline>> pending;
     {
         std::lock_guard lock(pendingMutex);
-        pending = pendingInline;
+        for (auto const& p : pendingInline)
+            if (p->dispatcher.HasThreadAccess())
+                pending.push_back(p);
     }
     for (auto const& p : pending)
         if (p->dispatcher.HasThreadAccess())
             StopPending(p);
 }
-static bool KnownBluetooth(IInspectable const& model) {
-    return IsBluetoothModel(model);
-}
+
 static void RetryInline(IInspectable const& sender,
                         ItemClickEventArgs const& args) {
     auto list = sender.try_as<ListViewBase>();
@@ -991,36 +1237,45 @@ static void RetryInline(IInspectable const& sender,
     p->sender = sender;
     p->args = args;
     p->dispatcher = list.Dispatcher();
+    RememberDispatcher(p->dispatcher);
     p->timer = DispatcherTimer();
     p->timer.Interval(50ms);
-    std::weak_ptr<PendingInline> weak = p;
-    p->tick = p->timer.Tick([weak](auto const&, auto const&) {
-        if (auto q = weak.lock()) {
-            try {
-                if (stopping || !q->sender || !q->args || ++q->attempts > 12) {
-                    StopPending(q);
-                    return;
-                }
-                auto list = q->sender.try_as<ListViewBase>();
-                auto model = q->args.ClickedItem();
-                uint32_t index = 0;
-                if (!list || !list.Items().IndexOf(model, index)) {
-                    StopPending(q);
-                    return;
-                }
-                if (ToggleInline(q->sender, q->args))
-                    StopPending(q);
-            } catch (...) {
-                Wh_Log(L"Deferred Bluetooth expansion failed");
-                StopPending(q);
-            }
-        }
-    });
     {
         std::lock_guard lock(pendingMutex);
+        if (stopping)
+            return;
         pendingInline.push_back(p);
     }
-    p->timer.Start();
+    try {
+        std::weak_ptr<PendingInline> weak = p;
+        p->tick = p->timer.Tick([weak](auto const&, auto const&) {
+            if (auto q = weak.lock()) {
+                try {
+                    if (stopping || !q->sender || !q->args ||
+                        ++q->attempts > 12) {
+                        StopPending(q);
+                        return;
+                    }
+                    auto list = q->sender.try_as<ListViewBase>();
+                    auto model = q->args.ClickedItem();
+                    uint32_t index = 0;
+                    if (!list || !list.Items().IndexOf(model, index)) {
+                        StopPending(q);
+                        return;
+                    }
+                    if (ToggleInline(q->sender, q->args))
+                        StopPending(q);
+                } catch (...) {
+                    Wh_Log(L"Deferred Bluetooth expansion failed");
+                    StopPending(q);
+                }
+            }
+        });
+        p->timer.Start();
+    } catch (...) {
+        StopPending(p);
+        throw;
+    }
 }
 // Native list items consume RightTapped before bubbling. Hook the verified
 // override and create a private flyout on demand, without template changes.
@@ -1087,18 +1342,8 @@ static ICommand DeviceSettingsCommand(IInspectable const& model) {
     return command;
 }
 static void OpenBluetoothSettings() {
-    using ShellExecuteFn =
-        HINSTANCE(WINAPI*)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
-    HMODULE shell =
-        LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!shell)
-        return;
-    auto launch = reinterpret_cast<ShellExecuteFn>(
-        GetProcAddress(shell, "ShellExecuteW"));
-    if (launch)
-        launch(nullptr, L"open", L"ms-settings:bluetooth", nullptr, nullptr,
-               SW_SHOWNORMAL);
-    FreeLibrary(shell);
+    ShellExecuteW(nullptr, L"open", L"ms-settings:bluetooth", nullptr, nullptr,
+                  SW_SHOWNORMAL);
 }
 static bool TryExecute(ICommand const& command) {
     if (command && command.CanExecute(nullptr)) {
@@ -1155,14 +1400,17 @@ struct ContextList {
     event_token linkClick{}, removeClick{}, propertiesClick{};
     bool removed = false;
 };
-static auto& contextMutex = *new std::mutex;
-static auto& contextLists = *new std::vector<std::shared_ptr<ContextList>>;
+static std::mutex contextMutex;
+[[clang::no_destroy]] static std::optional<
+    std::vector<std::shared_ptr<ContextList>>> contextListsStorage{
+    std::in_place};
+static auto& contextLists = *contextListsStorage;
 static void ClearContextMenu(std::shared_ptr<ContextList> const& p) {
     auto attempt = [](auto operation) {
         try {
             operation();
         } catch (...) {
-            RetainModuleForProcessLifetime();
+            Wh_Log(L"Bluetooth UI cleanup operation failed");
         }
     };
     if (p->link)
@@ -1187,7 +1435,7 @@ static void RemoveContextList(std::shared_ptr<ContextList> const& p) {
         try {
             list.Unloaded(p->unloaded);
         } catch (...) {
-            RetainModuleForProcessLifetime();
+            Wh_Log(L"Bluetooth UI cleanup operation failed");
         }
     p->list = {};
     std::lock_guard lock(contextMutex);
@@ -1208,6 +1456,7 @@ static std::shared_ptr<ContextList> GetContextList(ListViewBase const& list) {
         p = std::make_shared<ContextList>();
         p->list = make_weak(list);
         p->dispatcher = list.Dispatcher();
+        RememberDispatcher(p->dispatcher);
         contextLists.push_back(p);
     }
     try {
@@ -1217,7 +1466,7 @@ static std::shared_ptr<ContextList> GetContextList(ListViewBase const& list) {
                 try {
                     RemoveContextList(q);
                 } catch (...) {
-                    RetainModuleForProcessLifetime();
+                    Wh_Log(L"Bluetooth UI cleanup operation failed");
                 }
         });
     } catch (...) {
@@ -1386,8 +1635,10 @@ static void WINAPI ItemClickHook(void* sender, void* args) {
             copy_from_abi(a, args);
             auto event = a.try_as<ItemClickEventArgs>();
             if (event) {
-                bluetooth = KnownBluetooth(event.ClickedItem());
+                bluetooth = IsBluetoothModel(event.ClickedItem());
                 if (bluetooth) {
+                    if (auto list = s.try_as<ListViewBase>())
+                        RememberDispatcher(list.Dispatcher());
                     CancelPendingOnThread();
                     if (!ToggleInline(s, event))
                         RetryInline(s, event);
@@ -1405,61 +1656,136 @@ static void WINAPI ItemClickHook(void* sender, void* args) {
     origItemClick(sender, args);
 }
 
-static bool CheckPdb(HMODULE module, GUID const& expected);
 static bool Hook(HMODULE module) {
-    constexpr GUID pdb{0x54ef3eb2,
-                       0xa5af,
-                       0x6ca8,
-                       {0xfc, 0xe6, 0x2c, 0xd9, 0x72, 0xad, 0x0d, 0x20}};
-    if (!CheckPdb(module, pdb)) {
-        Wh_Log(L"Unsupported DevicesFlowUI build");
+    const WindhawkUtils::SYMBOL_HOOK devicesFlowUIDllHooks[] = {
+        {{L"?OnItemClick@ListViewItemClickCommand@View@DevicesFlowUI@@CAXPE$"
+          L"AAVObject@"
+          L"Platform@@PE$AAVItemClickEventArgs@Controls@Xaml@UI@Windows@@@Z"},
+         &origItemClick,
+         ItemClickHook},
+        {{L"?__abi_Windows_UI_Xaml_Controls_IControlOverrides____abi_"
+          L"OnRightTapped@"
+          L"?QIControlOverrides@Controls@Xaml@UI@Windows@@"
+          L"NoKeyboardFocusListViewItem@"
+          L"View@DevicesFlowUI@@UE$AAAJPE$AAVRightTappedRoutedEventArgs@Input@"
+          L"345@@Z"},
+         &originalRowTap,
+         RowTapHook},
+        {{L"?__abi_Windows_UI_Xaml_Controls_IControlOverrides____abi_"
+          L"OnRightTapped@"
+          L"?QIControlOverrides@Controls@Xaml@UI@Windows@@"
+          L"NoKeyboardFocusListView@"
+          L"View@DevicesFlowUI@@UE$AAAJPE$AAVRightTappedRoutedEventArgs@Input@"
+          L"345@@Z"},
+         &originalListTap,
+         ListTapHook},
+        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
+          L"get_IsPa"
+          L"ired@?QIConnectableDeviceViewModel@ViewModel@DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEA_N@Z"},
+         &pairedAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
+          L"get_IsDe"
+          L"viceConnected@?QIConnectableDeviceViewModel@ViewModel@"
+          L"DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEA_N@Z"},
+         &stateAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
+          L"get_Frie"
+          L"ndlyNameProperties@?QIConnectableDeviceViewModel@ViewModel@"
+          L"DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEAPE$AAVValueSet@"
+          L"Collections@"
+          L"Foundation@Windows@@@Z"},
+         &nameAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel___"
+          L"IConnectableDeviceViewModelPublicNonVirtu"
+          L"als____abi_get_DeviceIdentifierProperties@"
+          L"?Q__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
+          L"DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@UE$AAAJPEAPE$AAVValueSet@Collections@"
+          L"Foundation@Windows@@@Z"},
+         &idAddress},
+        {{L"?get@?QDeviceIdentifierProperties@"
+          L"__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
+          L"DevicesFlowUI@@"
+          L"1ConnectableDeviceViewModel@34@UE$AAAPE$AAVValueSet@Collections@"
+          L"Foundation@Windows@@XZ"},
+         &deviceIdentifierImpl,
+         nullptr,
+         true},
+        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
+          L"get_Devi"
+          L"ceType@?QIConnectableDeviceViewModel@ViewModel@DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEAW4DeviceClass@DataModel@"
+          L"DeviceFlows@@@Z"},
+         &deviceTypeAddress},
+        {{L"?ExecuteItemCommand@ListViewItemClickCommand@View@DevicesFlowUI@@"
+          L"SAXPE$AAVObject@Platform@@0@Z"},
+         &executeNativeItem},
+        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
+          L"get_Adva"
+          L"ncedPageLauncherViewModel@?QIConnectableDeviceViewModel@ViewModel@"
+          L"DevicesFlowUI@@ConnectableDeviceViewModel@23@WBA@"
+          L"E$AAAJPEAPE$AAVDevicesFlowViewModelBase@23@@Z"},
+         &launcherAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel___"
+          L"IBluetoothAdvancedPageLauncherViewModelPu"
+          L"blicNonVirtuals____abi_get_CanLaunchAdvancedPage@"
+          L"?Q__IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals@"
+          L"ViewModel@"
+          L"DevicesFlowUI@@BluetoothAdvancedPageLauncherViewModel@23@UE$"
+          L"AAAJPEA_N@Z"},
+         &launcherCanAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel___"
+          L"IBluetoothAdvancedPageLauncherViewModelPu"
+          L"blicNonVirtuals____abi_get_LaunchAdvancedPageCommand@"
+          L"?Q__IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals@"
+          L"ViewModel@"
+          L"DevicesFlowUI@@BluetoothAdvancedPageLauncherViewModel@23@"
+          L"UE$AAAJPEAPE$AAUICommand@Input@Xaml@UI@Windows@@@Z"},
+         &launcherCommandAddress},
+        {{L"?__abi_DevicesFlowUI_ViewModel___"
+          L"IConnectableDeviceViewModelPublicNonVirtu"
+          L"als____abi_get_LaunchDeviceSettingsPageCommand@"
+          L"?Q__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
+          L"DevicesFlowUI@@"
+          L"ConnectableDeviceViewModel@23@UE$AAAJPEAPE$AAUICommand@Input@Xaml@"
+          L"UI@"
+          L"Windows@@@Z"},
+         &deviceSettingsCommandAddress},
+    };
+    if (!WindhawkUtils::HookSymbols(module, devicesFlowUIDllHooks,
+                                    ARRAYSIZE(devicesFlowUIDllHooks),
+                                    &decoratedSymbolOptions))
         return false;
-    }
-    auto base = reinterpret_cast<unsigned char*>(module);
-    pairedAddress = base + 0x1AA740;
-    stateAddress = base + 0x1AA720;
-    nameAddress = base + 0x1AA6E0;
-    idAddress = base + 0xE4DE0;
-    deviceTypeAddress = base + 0x1AA6C0;
-    executeNativeItem = reinterpret_cast<ExecuteItemFn>(base + 0x675F8);
-    bool item = Wh_SetFunctionHook(base + 0x679B0,
-                                   reinterpret_cast<void*>(ItemClickHook),
-                                   reinterpret_cast<void**>(&origItemClick));
-    launcherAddress = base + 0x1AA660;
-    launcherCanAddress = base + 0xE4250;
-    launcherCommandAddress = base + 0xE42A0;
-    deviceSettingsCommandAddress = base + 0xE4E80;
-    if (item) {
-        Wh_SetFunctionHook(base + 0x78F34, reinterpret_cast<void*>(RowTapHook),
-                           reinterpret_cast<void**>(&originalRowTap));
-        Wh_SetFunctionHook(base + 0x78E64, reinterpret_cast<void*>(ListTapHook),
-                           reinterpret_cast<void**>(&originalListTap));
-    }
-    return item;
+    modelDeviceOffset = DecodeModelDeviceOffset(deviceIdentifierImpl);
+    Wh_Log(L"DevicesFlowUI symbols resolved, device field offset: 0x%zx",
+           modelDeviceOffset);
+    return true;
 }
-static constexpr GUID deviceBaseIID{
-    0xa67a4b35,
-    0xf931,
-    0x421a,
-    {0x8d, 0x6f, 0x62, 0xab, 0xea, 0x43, 0x29, 0x3e}};
 using SettingBool = bool(WINAPI*)(void*);
 using SettingInvoke = void(WINAPI*)(void*, void*, void*);
 static SettingBool origApplicable = nullptr, origEnabled = nullptr;
 static SettingInvoke origInvoke = nullptr;
 
-// SettingsHandlers_Devices build-specific layout. The RSDS identity must match
-// before accessing the lock or device pointer.
+static size_t settingsLockOffset = 0;
+static size_t settingsDeviceOffset = 0;
+
+// The offsets must be validated from the symbol-resolved methods before use.
 static bool SettingsInfo(void* self,
                          Identity* identity,
                          bool* connected,
                          bool* busy) {
+    if (!self || !settingsLockOffset || !settingsDeviceOffset)
+        return false;
     auto bytes = static_cast<unsigned char*>(self);
-    auto lock = reinterpret_cast<PSRWLOCK>(bytes + 0xb0);
+    auto lock = reinterpret_cast<PSRWLOCK>(bytes + settingsLockOffset);
     com_ptr<::IUnknown> device;
     AcquireSRWLockShared(lock);
-    auto raw = *reinterpret_cast<::IUnknown**>(bytes + 0xb8);
+    auto raw = *reinterpret_cast<::IUnknown**>(bytes + settingsDeviceOffset);
     if (raw)
-        raw->QueryInterface(deviceBaseIID, device.put_void());
+        raw->QueryInterface(modelDeviceBaseIID, device.put_void());
     ReleaseSRWLockShared(lock);
     if (!device)
         return false;
@@ -1538,179 +1864,249 @@ static void WINAPI InvokeHook(void* self, void* window, void* rect) {
     }
     origInvoke(self, window, rect);
 }
-static bool CheckPdb(HMODULE module, GUID const& expected) {
-    auto b = reinterpret_cast<const unsigned char*>(module);
-    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(b);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-        return false;
-    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(b + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE)
-        return false;
-    auto dd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
-    if (!dd.VirtualAddress || !dd.Size)
-        return false;
-    auto dirs =
-        reinterpret_cast<const IMAGE_DEBUG_DIRECTORY*>(b + dd.VirtualAddress);
-    for (size_t i = 0; i < dd.Size / sizeof(*dirs); ++i) {
-        auto const& d = dirs[i];
-        if (d.Type != IMAGE_DEBUG_TYPE_CODEVIEW || d.SizeOfData < 24 ||
-            !d.AddressOfRawData)
-            continue;
-        auto cv = b + d.AddressOfRawData;
-        if (memcmp(cv, "RSDS", 4) == 0 && memcmp(cv + 4, &expected, 16) == 0)
-            return true;
-    }
-    return false;
-}
 static bool HookSettings(HMODULE module) {
-    constexpr GUID pdb{0xb743be98,
-                       0xa836,
-                       0x73dd,
-                       {0x2c, 0xb8, 0x06, 0x01, 0x4b, 0xbf, 0x0b, 0x6c}};
-    if (!CheckPdb(module, pdb)) {
-        Wh_Log(L"Unsupported SettingsHandlers_Devices build");
-        return false;
-    }
-    // The C++/CX implementations and adjustment thunks have identical
-    // undecorated names. Match decorated symbols to select the implementations.
-    const WH_HOOK_SYMBOLS_OPTIONS options{sizeof(WH_HOOK_SYMBOLS_OPTIONS),
-                                          nullptr, TRUE, nullptr};
+    SettingBool applicableAddress = nullptr, enabledAddress = nullptr;
+    SettingInvoke invokeAddress = nullptr;
     const WindhawkUtils::SYMBOL_HOOK settingsHandlers_DevicesDllHooks[] = {
         {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsApplicable@"
           L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
-         &origApplicable,
-         ApplicableHook},
+         &applicableAddress},
         {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsEnabled@"
           L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
-         &origEnabled,
-         EnabledHook},
+         &enabledAddress},
         {{L"?Invoke@?QISettingItem@DataModel@SystemSettings@@"
           L"DeviceConnectAction@DevicesHandler@3@UE$AAAXPE$AAVCoreWindow@"
           L"Core@UI@Windows@@VRect@Foundation@9@@Z"},
-         &origInvoke,
-         InvokeHook},
+         &invokeAddress},
     };
     if (!WindhawkUtils::HookSymbols(module, settingsHandlers_DevicesDllHooks,
                                     ARRAYSIZE(settingsHandlers_DevicesDllHooks),
-                                    &options)) {
-        Wh_Log(L"Settings symbols not found or hooks failed");
+                                    &decoratedSymbolOptions))
+        return false;
+    auto applicable = reinterpret_cast<void*>(applicableAddress);
+    auto enabled = reinterpret_cast<void*>(enabledAddress);
+    auto lock = DecodeSettingsLockOffset(applicable);
+    auto device = DecodeSettingsDeviceOffset(applicable);
+    // Both getters must use the same SRW lock and the device pointer must be
+    // the immediately following field. Unknown layouts are not modified.
+    if (!lock || lock != DecodeSettingsLockOffset(enabled) ||
+        device != lock + sizeof(SRWLOCK)) {
+        Wh_Log(
+            L"Settings device layout not recognized (lock 0x%zx, device 0x%zx)",
+            lock, device);
         return false;
     }
-    Wh_Log(L"Native Settings Bluetooth hooks installed");
+    settingsLockOffset = lock;
+    settingsDeviceOffset = device;
+    if (!WindhawkUtils::SetFunctionHook(applicableAddress, ApplicableHook,
+                                        &origApplicable) ||
+        !WindhawkUtils::SetFunctionHook(enabledAddress, EnabledHook,
+                                        &origEnabled) ||
+        !WindhawkUtils::SetFunctionHook(invokeAddress, InvokeHook, &origInvoke))
+        return false;
+    Wh_Log(L"Settings symbols resolved, lock 0x%zx, device 0x%zx", lock,
+           device);
+    return true;
+}
+static bool shellMode = false;
+static std::atomic<int> moduleHookState{0};
+static std::mutex hookInstallMutex;
+
+using LoadLibraryExFn = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+static LoadLibraryExFn originalLoadLibraryEx = nullptr;
+
+static wchar_t const* TargetModule() {
+    return shellMode ? L"DevicesFlowUI.dll" : L"SettingsHandlers_Devices.dll";
+}
+
+static bool HookTargetModule(HMODULE module, bool applyNow) {
+    // Resolving symbols can itself load DLLs.
+    if (stopping || moduleHookState.load() != 0)
+        return moduleHookState.load() == 2;
+    std::lock_guard lock(hookInstallMutex);
+    if (stopping || moduleHookState.load() != 0)
+        return moduleHookState.load() == 2;
+    moduleHookState = 1;
+    bool ok = shellMode ? Hook(module) : HookSettings(module);
+    if (ok && applyNow)
+        ok = Wh_ApplyHookOperations();
+    moduleHookState = ok ? 2 : 3;
+    Wh_Log(L"Bluetooth target hooks %s", ok ? L"installed" : L"failed");
+    return ok;
+}
+
+static HMODULE WINAPI LoadLibraryExHook(LPCWSTR path,
+                                        HANDLE file,
+                                        DWORD flags) {
+    auto result = originalLoadLibraryEx(path, file, flags);
+    if (result && !stopping && moduleHookState.load() == 0 &&
+        !(flags &
+          (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
+           LOAD_LIBRARY_AS_IMAGE_RESOURCE)) &&
+        result == GetModuleHandleW(TargetModule())) {
+        HookTargetModule(result, true);
+    }
+    return result;
+}
+
+static bool InitializeHooks() {
+    if (auto module = GetModuleHandleW(TargetModule()))
+        return HookTargetModule(module, false);
+    auto kernelBase = GetModuleHandleW(L"kernelbase.dll");
+    auto loadLibraryEx = kernelBase
+                             ? reinterpret_cast<LoadLibraryExFn>(
+                                   GetProcAddress(kernelBase, "LoadLibraryExW"))
+                             : nullptr;
+    if (!loadLibraryEx ||
+        !WindhawkUtils::SetFunctionHook(loadLibraryEx, LoadLibraryExHook,
+                                        &originalLoadLibraryEx))
+        return false;
+    if (auto module = GetModuleHandleW(TargetModule()))
+        return HookTargetModule(module, false);
+    Wh_Log(L"Waiting for %s", TargetModule());
     return true;
 }
 
-static HANDLE hookWorker = nullptr;
-static bool shellMode = false;
-static bool shellHooked = false;
 static DWORD WINAPI BluetoothWorkerProc(void*) {
     Worker();
     return 0;
 }
-static DWORD WINAPI HookWorkerProc(void*) {
-    while (!stopping) {
-        if (auto m = GetModuleHandleW(L"DevicesFlowUI.dll")) {
-            if (!stopping && Hook(m) && !stopping)
-                Wh_ApplyHookOperations();
-            return 0;
-        }
-        Sleep(100);
-    }
-    return 0;
-}
-static void RetainModuleForProcessLifetime() {
-    HMODULE self = nullptr;
-    GetModuleHandleExW(
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-        reinterpret_cast<LPCWSTR>(&RetainModuleForProcessLifetime), &self);
-}
-static bool StopThread(HANDLE& h, DWORD timeout) {
-    if (!h)
-        return true;
-    bool ok = WaitForSingleObject(h, timeout) == WAIT_OBJECT_0;
-    if (!ok)
-        RetainModuleForProcessLifetime();
-    CloseHandle(h);
-    h = nullptr;
-    return ok;
-}
+
 BOOL Wh_ModInit() {
-    stopping = false;
     wchar_t exe[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    if (_wcsicmp(
-            wcsrchr(exe, wchar_t(92)) ? wcsrchr(exe, wchar_t(92)) + 1 : exe,
-            L"SystemSettings.exe") == 0) {
-        auto m = GetModuleHandleW(L"SettingsHandlers_Devices.dll");
-        if (!m)
-            m = LoadLibraryExW(L"SettingsHandlers_Devices.dll", nullptr,
-                               LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!m || !HookSettings(m))
-            return FALSE;
-    } else {
-        shellMode = true;
-        if (auto m = GetModuleHandleW(L"DevicesFlowUI.dll"))
-            shellHooked = Hook(m);
-    }
-    // A native handle has no terminating C++ destructor during shell exit.
+    GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
+    auto filename = wcsrchr(exe, L'\\');
+    shellMode =
+        _wcsicmp(filename ? filename + 1 : exe, L"SystemSettings.exe") != 0;
+    stopping = false;
+    if (!InitializeHooks())
+        return FALSE;
     worker = CreateThread(nullptr, 0, BluetoothWorkerProc, nullptr, 0, nullptr);
     return worker != nullptr;
 }
+
 void Wh_ModAfterInit() {
-    if (shellMode && !shellHooked)
-        hookWorker =
-            CreateThread(nullptr, 0, HookWorkerProc, nullptr, 0, nullptr);
+    if (auto module = GetModuleHandleW(TargetModule()))
+        HookTargetModule(module, true);
 }
-template <typename T, typename F>
-static void CleanupOnDispatcher(std::shared_ptr<T> const& p, F cleanup) {
+
+template <typename F>
+static bool CleanupOnDispatcher(CoreDispatcher const& dispatcher, F cleanup) {
     try {
-        if (p->dispatcher.HasThreadAccess()) {
-            cleanup(p);
-            return;
+        if (dispatcher.HasThreadAccess()) {
+            cleanup();
+            return true;
         }
-        auto action = p->dispatcher.RunAsync(
-            CoreDispatcherPriority::Normal, [p, cleanup] {
+        auto completed = std::make_shared<std::atomic_bool>(false);
+        auto action = dispatcher.RunAsync(
+            CoreDispatcherPriority::High, [cleanup, completed] {
                 try {
-                    cleanup(p);
+                    cleanup();
+                    *completed = true;
                 } catch (...) {
-                    RetainModuleForProcessLifetime();
+                    Wh_Log(L"Bluetooth UI teardown failed");
                 }
             });
-        // Never block the engine indefinitely on a suspended or closing UI.
-        if (action.wait_for(250ms) != AsyncStatus::Completed)
-            RetainModuleForProcessLifetime();
+        // Do not unload this module while a dispatched callback can still run.
+        while (action.Status() == AsyncStatus::Started)
+            Sleep(1);
+        return action.Status() == AsyncStatus::Completed && completed->load();
     } catch (...) {
-        RetainModuleForProcessLifetime();
+        Wh_Log(L"Bluetooth UI dispatcher unavailable during teardown");
+        return false;
     }
 }
+
+template <typename T>
+static void CollectDispatchers(std::mutex& mutex,
+                               std::vector<std::shared_ptr<T>> const& items,
+                               std::vector<CoreDispatcher>& dispatchers) {
+    std::lock_guard lock(mutex);
+    for (auto const& item : items) {
+        auto dispatcher = item->dispatcher;
+        if (dispatcher && std::find(dispatchers.begin(), dispatchers.end(),
+                                    dispatcher) == dispatchers.end())
+            dispatchers.push_back(dispatcher);
+    }
+}
+
+template <typename T, typename F>
+static void CleanupOnCurrentThread(std::mutex& mutex,
+                                   std::vector<std::shared_ptr<T>>& items,
+                                   F cleanup) {
+    std::vector<std::shared_ptr<T>> snapshot;
+    {
+        std::lock_guard lock(mutex);
+        for (auto const& item : items)
+            if (item->dispatcher.HasThreadAccess())
+                snapshot.push_back(item);
+    }
+    for (auto const& item : snapshot) {
+        try {
+            cleanup(item);
+        } catch (...) {
+            Wh_Log(L"Bluetooth UI object teardown failed");
+        }
+    }
+}
+
 void Wh_ModBeforeUninit() {
-    stopping = true;
+    {
+        std::lock_guard lock(workMutex);
+        stopping = true;
+    }
     workCv.notify_all();
-    StopThread(hookWorker, 1000);
-    std::vector<std::shared_ptr<PendingInline>> pending;
+    // Allow any late symbol installation to finish before Windhawk removes
+    // hooks.
+    std::lock_guard lock(hookInstallMutex);
+    if (worker)
+        CancelSynchronousIo(worker);
+}
+
+void Wh_ModUninit() {
+    // Hooks have been removed. No hook can create another row after this point.
+    // Copy only the agile dispatchers here; copy and release XAML state on its
+    // owning thread.
+    std::vector<CoreDispatcher> dispatchers;
     {
-        std::lock_guard lock(pendingMutex);
-        pending = pendingInline;
+        std::lock_guard lock(uiDispatcherMutex);
+        dispatchers = *uiDispatchers;
     }
-    for (auto const& p : pending)
-        CleanupOnDispatcher(p, StopPending);
-    std::vector<std::shared_ptr<InlineRow>> expanded;
-    {
-        std::lock_guard lock(inlineMutex);
-        expanded = inlineRows;
+    CollectDispatchers(pendingMutex, pendingInline, dispatchers);
+    CollectDispatchers(inlineMutex, inlineRows, dispatchers);
+    CollectDispatchers(contextMutex, contextLists, dispatchers);
+    for (auto const& dispatcher : dispatchers) {
+        if (!CleanupOnDispatcher(dispatcher, [] {
+                CleanupOnCurrentThread(pendingMutex, pendingInline,
+                                       StopPending);
+                CleanupOnCurrentThread(inlineMutex, inlineRows, CollapseInline);
+                CleanupOnCurrentThread(contextMutex, contextLists,
+                                       RemoveContextList);
+            })) {
+            Wh_Log(
+                L"Bluetooth UI dispatcher shut down before cleanup completed");
+        }
     }
-    for (auto const& p : expanded)
-        CleanupOnDispatcher(p, CollapseInline);
-    std::vector<std::shared_ptr<ContextList>> menus;
-    {
-        std::lock_guard lock(contextMutex);
-        menus = contextLists;
+    // A worker might have been about to enter a synchronous IOCTL when the
+    // first cancellation was issued. Repeat until the worker has exited.
+    if (worker) {
+        while (WaitForSingleObject(worker, 100) == WAIT_TIMEOUT)
+            CancelSynchronousIo(worker);
+        CloseHandle(worker);
+        worker = nullptr;
     }
-    for (auto const& p : menus)
-        CleanupOnDispatcher(p, RemoveContextList);
-    StopThread(worker, 1500);
     {
         std::lock_guard lock(workMutex);
         queue.clear();
     }
+    // Normally all three collections are empty following UI-thread teardown.
+    // If a dispatcher has already shut down, avoid releasing its thread-affine
+    // objects from the engine thread.
+    if (pendingInline.empty())
+        pendingInlineStorage.reset();
+    if (inlineRows.empty())
+        inlineRowsStorage.reset();
+    if (contextLists.empty())
+        contextListsStorage.reset();
+    uiDispatchers.reset();
 }
