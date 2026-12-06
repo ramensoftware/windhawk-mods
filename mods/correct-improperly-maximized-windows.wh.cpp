@@ -16,11 +16,11 @@ Listens to display resolution change events and detects and corrects any windows
 These windows usually manifest when some windows fail to restore their maximized
 size after a display change using an older API, usually older games and such.
 
-It also only considers windows SMALLER than the desktop to be improperly sized.
-
 ---
 ### Notes
-This mod uses windhawk in tool mode, its the only way to catch display change events without interfering with windhawk itself
+- This mod uses Windhawk in tool mode, it is the only way to catch display change events without interfering with Windhawk itself
+- Will not correct windows created by elevated processes unless Windhawk is also elevated
+- Only considers windows **smaller** than the desktop to be improperly maximized.
 
 ## Compatibility
 - Only corrects windows on the primary monitor
@@ -35,30 +35,24 @@ This mod uses windhawk in tool mode, its the only way to catch display change ev
 #define HIDDEN_WINDOW_TITLE L"Windhawk-ToolMod: Correct Improperly Maximized Windows"
 #define HIDDEN_WINDOW_CLASS L"Windhawk-ToolMod:CorrectImproperlyMaximizedWindows"
 
-enum {
-	CORRECT_WINDOWS = 1 << 0,
-};
-
 struct hidden_window {
-	int flags;
 	int resw;
 	int resh;
 	int deskw;
 	int deskh;
 	HWND wnd;
 	HANDLE quit;
+	std::vector<HWND> zorder;
 };
-
-// log each corrected window, potentially expensive
-static int logging_enabled = 0;
 
 static HANDLE g_thread = NULL;
 
-static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, int flags);
+static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh);
 
 static BOOL CALLBACK detect_improperly_maximized_windows_enumfn( HWND hwnd, LPARAM lparam) {
 	struct hidden_window* hidden_window = (struct hidden_window*)lparam;
-	detect_improperly_maximized_window( hwnd, hidden_window->deskw, hidden_window->deskh, hidden_window->flags);
+	hidden_window->zorder.push_back(hwnd);
+	detect_improperly_maximized_window( hwnd, hidden_window->deskw, hidden_window->deskh);
 	return 1;
 }
 
@@ -71,7 +65,13 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
 
             if (w == hidden_window->resw && h == hidden_window->resh) {
                 Wh_Log(L"Display restored: %dx%d, running detection + correction", w, h);
+								hidden_window->zorder.clear();
                 EnumWindows( detect_improperly_maximized_windows_enumfn, (LPARAM)hidden_window);
+								// restore z-order
+								for (int i = (int)hidden_window->zorder.size() - 1; i >= 0; --i) {
+									HWND below = (i > 0) ? hidden_window->zorder[i - 1] : NULL;
+									SetWindowPosition( hidden_window->zorder[i], below, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+								}
             } else {
                 Wh_Log(L"Display changed: %dx%d", w, h);
             }
@@ -81,12 +81,6 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
         case WM_KILLFOCUS:
         case WM_SETFOCUS:
             return 0;
-
-				case WM_GETTEXTLENGTH:
-						return sizeof(HIDDEN_WINDOW_TITLE) - 1;
-				
-				case WM_GETTEXT:
-						return snprintf( (char*)lparam, wparam, "%S", HIDDEN_WINDOW_TITLE);        
 
         case WM_CREATE:
             SetWindowLongPtrW( hwnd, 0, (LONG_PTR)((LPCREATESTRUCT)lparam)->lpCreateParams);
@@ -104,7 +98,10 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
 	return DefWindowProc( hwnd, msgid, wparam, lparam);
 }
 
-static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, int flags) {
+static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) {
+	if (IsHungAppWindow(hwnd))
+		return 0;
+	
 	// Only the primary monitor is supported; leave windows on other monitors alone.
 	HMONITOR primary = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
 	if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != primary)
@@ -134,26 +131,14 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, 
 
 	if (w < deskw || h < deskh) {
 
-		if (flags & CORRECT_WINDOWS) {
-			// restore+maximize puts the window back to its original size again
-			wp.flags = 0;
-			wp.showCmd = SW_RESTORE;
-			SetWindowPlacement( hwnd, &wp);
-			Sleep(10); // try to be nice
-			wp.showCmd = SW_MAXIMIZE;
-			SetWindowPlacement( hwnd, &wp);
-		}
+		// restore+maximize puts the window back to its original size again
+		wp.flags = WPF_ASYNCWINDOWPLACEMENT
+		wp.showCmd = SW_RESTORE;
+		SetWindowPlacement( hwnd, &wp);
+		Sleep(10); // try to be nice
+		wp.showCmd = SW_MAXIMIZE;
+		SetWindowPlacement( hwnd, &wp);
 
-		if (logging_enabled) {
-			wchar_t text[256] = L"\0";
-			wchar_t file[256] = L"\0";
-			DWORD pid;
-			GetWindowThreadProcessId( hwnd, &pid);
-			GetWindowTextW( hwnd, text, sizeof text / 2);
-			//GetModuleFileNameW( (HMODULE)GetClassLongPtr(hwnd, GCLP_HMODULE), file, sizeof file / 2);
-			Wh_Log( L"%c[%d, %d] %d %s \"%s\"\n", (flags & CORRECT_WINDOWS) ? '*' : ' ', w, h, pid, file, text);
-		}
-		
 		return 1;
 	}
 
@@ -249,7 +234,7 @@ static DWORD WINAPI hidden_window_thread( LPVOID ptr) {
 }
 
 
-static struct hidden_window ctx = { .flags = CORRECT_WINDOWS };
+static struct hidden_window ctx = {};
 
 BOOL WhTool_ModInit() {
     Wh_Log(L"Init");
@@ -268,6 +253,10 @@ BOOL WhTool_ModInit() {
     Wh_Log(L"desktop:    %dx%d", ctx.deskw, ctx.deskh);
 
     ctx.quit = CreateEventW( NULL, 0, 0, NULL);
+		if (ctx.quit == INVALID_HANDLE_VALUE) {
+			Wh_Log("Failed to create Quit event"
+			return FALSE;
+		}
 
     g_thread = CreateThread( NULL, 0, hidden_window_thread, &ctx, 0, NULL);
     if (!g_thread) {
