@@ -2,7 +2,7 @@
 // @id                  remember-apps-in-tray
 // @name                Remember Apps in Tray
 // @description         Send windows to the tray with a right-click and remember rules for selected apps.
-// @version             1.5.7
+// @version             1.5.8
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
 // @include             windhawk.exe
@@ -1402,7 +1402,8 @@ LRESULT CALLBACK MouseHook(int code, WPARAM message, LPARAM data) {
     if (!right && message == WM_LBUTTONDOWN && !g_inMenu) {
         // Native Close must still work if the button-down beats the hover probe.
         ForegroundCloseProbe foreground = GetForegroundCloseProbe();
-        if (foreground.hwnd && PtInRect(&foreground.buttonBounds, point) && GetForegroundWindow() == foreground.hwnd) {
+        if (foreground.hwnd && PtInRect(&foreground.buttonBounds, point) && GetForegroundWindow() == foreground.hwnd &&
+            GetAncestor(WindowFromPoint(point), GA_ROOT) == foreground.hwnd) {
             gesture = {.hwnd = foreground.hwnd, .action = Action::CloseToTray, .foregroundCloseBounds = foreground.buttonBounds};
             return 1;
         }
@@ -1425,7 +1426,7 @@ LRESULT CALLBACK MouseHook(int code, WPARAM message, LPARAM data) {
             }
             return 1;
         }
-    } else if (onButton) {
+    } else if (onButton && GetAncestor(WindowFromPoint(point), GA_ROOT) == probe.hwnd) {
         gesture = {probe.hwnd, probe.thread, *action};
         return 1;
     } else {
@@ -1441,6 +1442,7 @@ struct HookStartup {
 };
 
 DWORD WINAPI MouseHookThread(void* context) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto& startup = *static_cast<HookStartup*>(context);
     MSG message;
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
