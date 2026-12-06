@@ -2,7 +2,7 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.2.0
+// @version         0.4.1
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -16,12 +16,28 @@
 
 Changes the system cursors with the Windows app theme:
 
-- Dark: the cursors of the built-in "Windows Black" cursor scheme.
-- Light: the cursor scheme selected in Windows Mouse settings.
+- Dark: the cursors of the cursor scheme named in the "Dark cursor scheme" setting.
+  The default is the built-in "Windows Black" scheme.
+- Light: the cursor scheme named in the "Light cursor scheme" setting. If that setting is
+  empty (the default), the cursor scheme selected in Windows Mouse settings.
 
-The Windows Black files (`%SystemRoot%\Cursors\*_r.cur`, `*_rm.cur`, `*_rl.cur`) are part
-of Windows, so nothing has to be installed. Pick the size that matches the "Windows Black",
-"Windows Black (large)" or "Windows Black (extra large)" scheme in the settings.
+## Choosing your own cursors
+
+Any cursor scheme that is installed in Windows can be used, for dark and for light. Install the cursor set the
+usual way (right click on its `.inf` > Install, or add it in Mouse settings > Pointers),
+then type the scheme name exactly as it is shown in the "Scheme" list of the Mouse
+settings (Control Panel > Mouse > Pointers) into the "Dark cursor scheme" or "Light cursor
+scheme" setting, for example `Windows 11 Fluent Cursors v3 Dark`. The mod reads the file paths of that scheme
+from the registry (`HKCU` first, then `HKLM`, under
+`...\Control Panel\Cursors\Schemes`), so the files do not have to be renamed. You do not
+have to select the scheme in Mouse settings; the mod loads the files itself.
+
+If the scheme is not found, or a cursor file of it is missing, that cursor is left as it
+is and the reason is written to the mod log. A scheme entry that is empty (for example
+the hand cursor of "Windows Black") is not changed. The pin (location select) and person
+(person select) cursors are changed too.
+
+## How it works
 
 The theme is read from `HKCU\...\Themes\Personalize\AppsUseLightTheme` and watched
 for changes. The Windows color scheme is not changed and nothing is written to the
@@ -30,11 +46,9 @@ disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 
 ## Notes
 
-- Keep a light scheme (for example "Windows Default") selected in Mouse settings.
-  That scheme is what the mod shows in light mode. If a dark scheme is selected there,
-  light mode shows it too.
-- The Windows Black scheme has no hand (link select) cursor, so that cursor is not
-  changed. The pin and person cursors are not changed either.
+- With an empty "Light cursor scheme", keep a light scheme (for example "Windows Default")
+  selected in Mouse settings. That scheme is what the mod shows in light mode. If a dark
+  scheme is selected there, light mode shows it too.
 - Other mods that replace the system cursors (for example mouse-cursor-themes,
   language-cursor or cursor-auto-hide) override each other with this mod when they run
   at the same time.
@@ -43,13 +57,12 @@ disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 
 // ==WindhawkModSettings==
 /*
-- darkSize: normal
-  $name: Windows Black size
-  $description: Which Windows Black scheme is used in dark mode
-  $options:
-  - normal: Windows Black
-  - large: Windows Black (large)
-  - extralarge: Windows Black (extra large)
+- darkScheme: Windows Black
+  $name: Dark cursor scheme
+  $description: Name of an installed cursor scheme, exactly as in Mouse settings > Pointers > Scheme (for example "Windows Black (large)" or "Windows 11 Fluent Cursors v3 Dark")
+- lightScheme: ""
+  $name: Light cursor scheme
+  $description: Name of an installed cursor scheme for light mode. Empty (default) reloads the scheme selected in Mouse settings
 - delayMs: 400
   $name: Delay after a theme change (ms)
   $description: Waits before applying, so the change made by the theme itself does not override the cursors
@@ -62,40 +75,43 @@ disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 #include <algorithm>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace {
 
-struct CursorRole {
-    LPCWSTR baseName;  // File name without the "_r" (normal), "_rm" (large) or "_rl" suffix.
-    DWORD systemId;
-};
-
 // System cursor ids are the OCR_* values from winuser.h, written as numbers because
 // windows.h is already included by windhawk_api.h before this file, so OEMRESOURCE
-// cannot be defined here. Order follows the Windows Black scheme in
-// HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes.
-// The scheme has no hand cursor, so it is not listed. Pin and Person are not applied.
-constexpr CursorRole kRoles[] = {
-    {L"arrow", 32512},  // OCR_NORMAL
-    {L"help", 32651},   // OCR_HELP (not in this SDK; IDC_HELP value)
-    {L"wait", 32650},   // OCR_APPSTARTING (the scheme's "Working in background")
-    {L"busy", 32514},   // OCR_WAIT
-    {L"cross", 32515},  // OCR_CROSS
-    {L"beam", 32513},   // OCR_IBEAM
-    {L"pen", 32631},    // NWPen (not in this SDK; cursor-auto-hide passes the same id)
-    {L"no", 32648},     // OCR_NO
-    {L"size4", 32645},  // OCR_SIZENS
-    {L"size3", 32644},  // OCR_SIZEWE
-    {L"size2", 32642},  // OCR_SIZENWSE
-    {L"size1", 32643},  // OCR_SIZENESW
-    {L"move", 32646},   // OCR_SIZEALL
-    {L"up", 32516},     // OCR_UP
+// cannot be defined here. The order is the order of the paths in a cursor scheme value
+// under ...\\Control Panel\\Cursors\\Schemes: Arrow, Help, AppStarting, Wait, Crosshair,
+// IBeam, NWPen, No, SizeNS, SizeWE, SizeNWSE, SizeNESW, SizeAll, UpArrow, Hand, Pin,
+// Person.
+constexpr DWORD kRoleIds[] = {
+    32512,  // OCR_NORMAL
+    32651,  // OCR_HELP (not in this SDK; IDC_HELP value)
+    32650,  // OCR_APPSTARTING
+    32514,  // OCR_WAIT
+    32515,  // OCR_CROSS
+    32513,  // OCR_IBEAM
+    32631,  // NWPen (not in this SDK; cursor-auto-hide passes the same id)
+    32648,  // OCR_NO
+    32645,  // OCR_SIZENS
+    32644,  // OCR_SIZEWE
+    32642,  // OCR_SIZENWSE
+    32643,  // OCR_SIZENESW
+    32646,  // OCR_SIZEALL
+    32516,  // OCR_UP
+    32649,  // OCR_HAND
+    32671,  // IDC_PIN (Location Select)
+    32672,  // IDC_PERSON (Person Select)
 };
 
 constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+constexpr wchar_t kUserSchemesKey[] = L"Control Panel\\Cursors\\Schemes";
+constexpr wchar_t kMachineSchemesKey[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Control Panel\\Cursors\\Schemes";
 
 struct Settings {
-    std::wstring sizeSuffix = L"_r";  // _r, _rm or _rl: Windows Black, large, extra large.
+    std::wstring darkScheme = L"Windows Black";
+    std::wstring lightScheme;  // Empty: the scheme selected in Mouse settings.
     DWORD delayMs = 400;
 };
 
@@ -107,15 +123,13 @@ HANDLE g_watchThread = nullptr;
 
 // Caller must hold g_mutex.
 void ReadSettings() {
-    PCWSTR size = Wh_GetStringSetting(L"darkSize");
-    if (wcscmp(size, L"large") == 0) {
-        g_settings.sizeSuffix = L"_rm";
-    } else if (wcscmp(size, L"extralarge") == 0) {
-        g_settings.sizeSuffix = L"_rl";
-    } else {
-        g_settings.sizeSuffix = L"_r";
-    }
-    Wh_FreeStringSetting(size);
+    PCWSTR scheme = Wh_GetStringSetting(L"darkScheme");
+    g_settings.darkScheme = scheme;
+    Wh_FreeStringSetting(scheme);
+
+    scheme = Wh_GetStringSetting(L"lightScheme");
+    g_settings.lightScheme = scheme;
+    Wh_FreeStringSetting(scheme);
 
     g_settings.delayMs = static_cast<DWORD>(std::max(0, Wh_GetIntSetting(L"delayMs")));
 }
@@ -131,19 +145,62 @@ bool IsLightTheme() {
     return value != 0;
 }
 
-// Loads each role of the Windows Black set and puts it on the system cursor. A role
-// whose file cannot be loaded keeps its current cursor. Caller must hold g_mutex.
-void ApplyDarkSet(const std::wstring& suffix) {
-    wchar_t windowsDir[MAX_PATH];
-    UINT length = GetWindowsDirectoryW(windowsDir, ARRAYSIZE(windowsDir));
-    if (length == 0 || length >= ARRAYSIZE(windowsDir)) {
-        Wh_Log(L"GetWindowsDirectoryW failed (error %lu)", GetLastError());
+// Reads the paths of a cursor scheme: the comma separated value named after the scheme,
+// in HKCU first (user installed schemes), then in HKLM (built-in schemes). Environment
+// variables in the value are expanded. Returns false if the scheme is not found.
+bool ReadSchemePaths(const std::wstring& name, std::vector<std::wstring>& paths) {
+    struct Source {
+        HKEY root;
+        PCWSTR subKey;
+    };
+    const Source sources[] = {{HKEY_CURRENT_USER, kUserSchemesKey}, {HKEY_LOCAL_MACHINE, kMachineSchemesKey}};
+
+    for (const Source& source : sources) {
+        DWORD bytes = 0;
+        if (RegGetValueW(source.root, source.subKey, name.c_str(),
+                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, nullptr, &bytes) != ERROR_SUCCESS) {
+            continue;
+        }
+
+        std::wstring data(bytes / sizeof(wchar_t) + 1, L'\0');
+        if (RegGetValueW(source.root, source.subKey, name.c_str(),
+                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, data.data(), &bytes) != ERROR_SUCCESS) {
+            continue;
+        }
+        data.resize(wcslen(data.c_str()));
+
+        paths.clear();
+        size_t start = 0;
+        while (start <= data.size()) {
+            size_t comma = data.find(L',', start);
+            if (comma == std::wstring::npos) {
+                comma = data.size();
+            }
+            paths.push_back(data.substr(start, comma - start));
+            start = comma + 1;
+        }
+        return true;
+    }
+    return false;
+}
+
+// Loads each cursor of the scheme and puts it on the system cursor. A cursor whose
+// path is empty or whose file cannot be loaded keeps its current look. Caller must
+// hold g_mutex.
+void ApplyScheme(const std::wstring& schemeName) {
+    std::vector<std::wstring> paths;
+    if (!ReadSchemePaths(schemeName, paths)) {
+        Wh_Log(L"Cursor scheme \"%s\" not found", schemeName.c_str());
         return;
     }
 
     const int size = GetSystemMetrics(SM_CXCURSOR);
-    for (const CursorRole& role : kRoles) {
-        std::wstring path = std::wstring(windowsDir) + L"\\Cursors\\" + role.baseName + suffix + L".cur";
+    for (size_t i = 0; i < ARRAYSIZE(kRoleIds) && i < paths.size(); i++) {
+        const std::wstring& path = paths[i];
+        if (path.empty()) {
+            continue;
+        }
+
         HCURSOR cursor = static_cast<HCURSOR>(
             LoadImageW(nullptr, path.c_str(), IMAGE_CURSOR, size, size, LR_LOADFROMFILE));
         if (!cursor) {
@@ -153,7 +210,7 @@ void ApplyDarkSet(const std::wstring& suffix) {
 
         // On success SetSystemCursor takes ownership of the handle. On failure we
         // still own it and must destroy it.
-        if (!SetSystemCursor(cursor, role.systemId)) {
+        if (!SetSystemCursor(cursor, kRoleIds[i])) {
             Wh_Log(L"SetSystemCursor failed for %s (error %lu)", path.c_str(), GetLastError());
             DestroyCursor(cursor);
         }
@@ -164,10 +221,14 @@ void ApplyCurrentTheme() {
     std::lock_guard<std::mutex> lock(g_mutex);
 
     if (IsLightTheme()) {
-        // The scheme the user selected in Mouse settings.
-        SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+        if (g_settings.lightScheme.empty()) {
+            // The scheme the user selected in Mouse settings.
+            SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+        } else {
+            ApplyScheme(g_settings.lightScheme);
+        }
     } else {
-        ApplyDarkSet(g_settings.sizeSuffix);
+        ApplyScheme(g_settings.darkScheme);
     }
 }
 
