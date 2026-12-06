@@ -52,13 +52,14 @@ Open your mosque’s page on [Mawaqit](https://mawaqit.net/) or [Google search f
 Right-click the taskbar clock, choose **Settings**, and enter the mosque in **Quick setup**. If the clock is not visible yet, use the mod’s **Settings** tab in Windhawk.
 
 **3. Make it yours**
-Choose your theme, position, and display language, then **Save locally**.
+Choose your theme, position, and display language, then **Save locally**. Local settings take precedence until you change the same setting in Windhawk.
 
 **You're ready!**
 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
-- **Internet access.** The mod connects to Mawaqit to retrieve your mosque's published prayer times and stores a local copy for reuse.
+- **Internet access.** Prayer times come from Mawaqit and are cached locally. Enable **Download language packs and check for updates** to let the mod check `raw.githubusercontent.com` at startup, when Settings opens, and during refreshes, and download the packs you use or update. Leave it off to use English or local packs without these requests.
+- **Windows notifications.** Sending an alert or a test registers Mawaqit as a separate Windows sender for your account. The mod removes that registration when unloaded, or on its next start after an interrupted shutdown.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
@@ -141,6 +142,9 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - fr: Français
     - de: Deutsch
     - ar: العربية
+  - OnlineLanguagePacks: false
+    $name: Download language packs and check for updates
+    $description: 'Allow language catalog and pack requests to raw.githubusercontent.com. (Default: Off)'
   - LanguageNotifications: false
     $name: Language pack notifications
     $description: 'Notify when new languages are added or an installed translation has an update. (Default: Off)'
@@ -2083,7 +2087,7 @@ static int activeRevision{};
 static std::atomic<HANDLE> downloadEvent{nullptr};
 static std::atomic<unsigned> languageRequests{0};
 static constexpr unsigned kCheckLanguage = 1, kInstallMissingLanguage = 2, kUpdateLanguage = 4, kRefreshCatalog = 8, kManualCatalog = 16;
-static std::atomic<bool> notifyLanguageChanges{false};
+static std::atomic<bool> notifyLanguageChanges{false}, allowOnlinePacks{false};
 static std::atomic<int> catalogRefreshHours{168};
 static ULONGLONG lastIndexAttempt{}; // Worker thread only.
 static bool ShouldCheckCatalog(unsigned request, bool haveBaseline, bool due,
@@ -2350,7 +2354,7 @@ static Catalog ReadCatalog(const std::wstring &folder, unsigned request, bool &r
     constexpr ULONGLONG kCadenceSlack = 600000000ULL;
     const bool due = !lastIndexSuccess || wallNow < lastIndexSuccess ||
                      wallNow - lastIndexSuccess >= cadence - kCadenceSlack;
-    if (ShouldCheckCatalog(request, haveBaseline, due, now, lastIndexAttempt))
+    if (allowOnlinePacks.load() && ShouldCheckCatalog(request, haveBaseline, due, now, lastIndexAttempt))
     {
         lastIndexAttempt = now;
         Wh_Log(L"[Mawaqit][Language] Checking language catalog (request=%u)", request);
@@ -2380,6 +2384,8 @@ static Catalog ReadCatalog(const std::wstring &folder, unsigned request, bool &r
     }
 
     auto result = remote;
+    if (!allowOnlinePacks.load())
+        for (auto &[code, info] : result) info.remoteRevision = 0;
     // A manually supplied index supplies names for unpublished local packs.
     // It never authorizes or changes a network download.
     try
@@ -2487,14 +2493,14 @@ static std::pair<UpdateResult, bool> ProcessRequests(unsigned request, std::vect
     {
         const bool update = (request & kUpdateLanguage) && info.localRevision > 0;
         const bool missing = (request & kInstallMissingLanguage) && code == selected && !info.localRevision;
-        if (!(update || missing) || info.remoteRevision <= info.localRevision) continue;
+        if (!allowOnlinePacks.load() || !(update || missing) || info.remoteRevision <= info.localRevision) continue;
         try { installed |= InstallPack(folder, info); }
         catch (...) {
             failed = true;
             Wh_Log(L"[Mawaqit][Language] Could not update %ls; keeping the local copy", code.c_str());
         }
     }
-    if (refreshed && notifyLanguageChanges.load())
+    if (refreshed && allowOnlinePacks.load() && notifyLanguageChanges.load())
         for (const auto &[code, info] : catalog)
         {
             if (!info.localRevision || info.remoteRevision <= info.localRevision) continue;
@@ -3396,17 +3402,11 @@ static PrayerBadge PrayerBadgeForStyle(std::wstring_view style)
 
 static std::wstring CommittedPrayerIconStyle();
 
-static bool WritePrayerBadge(const std::wstring &path, PrayerBadge badge, bool ico)
+static bool WritePrayerBadge(const std::wstring &path, PrayerBadge badge)
 {
     if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
     const auto temp = path + L".tmp";
     std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
-    if (ico)
-    {
-        unsigned char header[22]{0,0,1,0,1,0,48,48,0,0,1,0,32,0,0,0,0,0,22,0,0,0};
-        for (int i = 0; i < 4; ++i) header[14+i] = static_cast<unsigned char>(badge.size >> (8*i));
-        out.write(reinterpret_cast<const char *>(header), sizeof(header));
-    }
     out.write(badge.png,badge.size);
     out.close();
     if (out && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
@@ -3414,81 +3414,47 @@ static bool WritePrayerBadge(const std::wstring &path, PrayerBadge badge, bool i
     return false;
 }
 
+static constexpr wchar_t kPrayerToastRegistryKey[] =
+    L"Software\\Classes\\AppUserModelId\\HHeitlager.Mawaqit.PrayerClock";
+static constexpr wchar_t kPrayerToastDisplayName[] = L"Mawaqit Prayer Clock";
+static bool g_createdToastRegistration = false; // Read at unload after all toast producers stop.
+
+static void RemovePrayerToastIdentity()
+{
+    const LSTATUS status = RegDeleteKeyW(HKEY_CURRENT_USER, kPrayerToastRegistryKey);
+    if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
+        Wh_Log(L"[Mawaqit][Notifications] Could not remove sender registration (%ld)", status);
+}
+
 static void EnsurePrayerToastIdentity(PCWSTR &stage)
 {
     static std::mutex identityLock;
+    static std::wstring registeredStyle;
     const std::lock_guard guard(identityLock);
-    // Register the sender explicitly for the current user. The Start-menu
-    // shortcut can take a while to appear in the shell's application catalog.
-    stage = L"register notification sender";
-    const auto key = std::wstring(L"Software\\Classes\\AppUserModelId\\") + kPrayerToastAppId;
-    constexpr wchar_t name[] = L"Mawaqit Prayer Clock";
-    HKEY sender{};
-    winrt::check_hresult(HRESULT_FROM_WIN32(RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr,
-        0, KEY_SET_VALUE, nullptr, &sender, nullptr)));
-    const LSTATUS status = RegSetValueExW(sender, L"DisplayName", 0, REG_SZ,
-                                         reinterpret_cast<const BYTE *>(name), sizeof(name));
-    RegCloseKey(sender);
-    winrt::check_hresult(HRESULT_FROM_WIN32(status));
-
-    std::wstring iconPath;
     const auto style = CommittedPrayerIconStyle();
+    if (g_createdToastRegistration && style == registeredStyle) return;
+
+    stage = L"register notification sender";
+    HKEY sender{};
+    winrt::check_hresult(HRESULT_FROM_WIN32(RegCreateKeyExW(HKEY_CURRENT_USER, kPrayerToastRegistryKey, 0,
+        nullptr, 0, KEY_SET_VALUE, nullptr, &sender, nullptr)));
+    g_createdToastRegistration = true;
+    struct KeyGuard { HKEY key; ~KeyGuard() { RegCloseKey(key); } } keyGuard{sender};
+    winrt::check_hresult(HRESULT_FROM_WIN32(RegSetValueExW(sender, L"DisplayName", 0, REG_SZ,
+        reinterpret_cast<const BYTE *>(kPrayerToastDisplayName), sizeof(kPrayerToastDisplayName))));
+
     const auto cache = CacheDir();
+    bool hasIcon = false;
     if (!cache.empty() && (CreateDirectoryW(cache.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS))
     {
-        const auto stem = cache + L"\\notification-badge-v1-" + style;
-        const auto png = stem + L".png";
-        const auto badge = PrayerBadgeForStyle(style);
-        if (WritePrayerBadge(png, badge, false))
-        {
-            // Cosmetic failure must not block a working notification.
-            RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), L"IconUri", REG_SZ, png.c_str(),
-                            static_cast<DWORD>((png.size()+1)*sizeof(wchar_t)));
-            if (WritePrayerBadge(stem + L".ico", badge, true)) iconPath = stem + L".ico";
-        }
+        const auto png = cache + L"\\notification-badge-v1-" + style + L".png";
+        if (WritePrayerBadge(png, PrayerBadgeForStyle(style)))
+            hasIcon = RegSetValueExW(sender, L"IconUri", 0, REG_SZ,
+                reinterpret_cast<const BYTE *>(png.c_str()),
+                static_cast<DWORD>((png.size()+1)*sizeof(wchar_t))) == ERROR_SUCCESS;
     }
-
-    stage = L"locate Start menu and Explorer";
-    wchar_t programs[MAX_PATH]{}, explorer[MAX_PATH]{};
-    winrt::check_hresult(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, programs));
-    if (!GetModuleFileNameW(nullptr, explorer, ARRAYSIZE(explorer)))
-        winrt::throw_last_error();
-    const auto path = std::wstring(programs) + L"\\Mawaqit Prayer Clock.lnk";
-    const bool exists = GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-    static std::wstring lastIconPath;
-    if (exists && (iconPath.empty() || iconPath == lastIconPath)) return;
-    try {
-    stage = L"create notification shortcut";
-    auto link = winrt::create_instance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
-    winrt::check_hresult(link->SetPath(explorer));
-    winrt::check_hresult(link->SetArguments(L"ms-settings:notifications"));
-    if (!iconPath.empty()) link->SetIconLocation(iconPath.c_str(), 0);
-    stage = L"set notification shortcut identity";
-    auto store = link.as<IPropertyStore>();
-    constexpr PROPERTYKEY appIdKey{
-        {0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xF3}},5};
-    constexpr PROPERTYKEY activatorKey{
-        {0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xF3}},26};
-    // Protocol-only activation: the stub CLSID is never registered as a COM server.
-    GUID stub{0x75b8b17c,0x1e90,0x4193,{0x93,0x08,0x4f,0x44,0x51,0x55,0xd3,0x29}};
-    PROPVARIANT value{};
-    value.vt = VT_LPWSTR;
-    value.pwszVal = const_cast<PWSTR>(kPrayerToastAppId);
-    winrt::check_hresult(store->SetValue(appIdKey, value));
-    value.vt = VT_CLSID;
-    value.puuid = &stub;
-    winrt::check_hresult(store->SetValue(activatorKey, value));
-    winrt::check_hresult(store->Commit());
-    stage = L"save notification shortcut";
-    winrt::check_hresult(link.as<IPersistFile>()->Save(path.c_str(), TRUE));
-    lastIconPath = iconPath;
-    SHChangeNotify(exists ? SHCNE_UPDATEITEM : SHCNE_CREATE, SHCNF_PATHW | SHCNF_FLUSH, path.c_str(), nullptr);
-    }
-    catch (const winrt::hresult_error &e)
-    {
-        if (!exists) throw;
-        Wh_Log(L"[Mawaqit][Notifications] Could not update shortcut icon: %ls", e.message().c_str());
-    }
+    if (!hasIcon) RegDeleteValueW(sender, L"IconUri");
+    registeredStyle = style;
 }
 
 static bool SendPrayerToast(const std::wstring &title, const std::wstring &body)
@@ -8158,9 +8124,9 @@ static void SetPillMenuSurface(const DependencyObject& element,
 
 // The flyout has its own XAML root, so its placement rectangle never
 // intersects the taskbar island. All objects belong to the taskbar UI thread.
-static winrt::Windows::UI::Xaml::Hosting::DesktopWindowXamlSource g_pillMenuSource{nullptr};
-static Grid g_pillMenuRoot{nullptr};
-static MenuFlyout g_pillMenu{nullptr};
+[[clang::no_destroy]] static winrt::Windows::UI::Xaml::Hosting::DesktopWindowXamlSource g_pillMenuSource{nullptr};
+[[clang::no_destroy]] static Grid g_pillMenuRoot{nullptr};
+[[clang::no_destroy]] static MenuFlyout g_pillMenu{nullptr};
 static winrt::event_token g_pillMenuClosedToken{};
 
 static void ClosePillContextMenu()
@@ -9546,7 +9512,7 @@ static DWORD WINAPI LanguageWorker(void *)
             const bool packUpdate = !packNotices.empty();
             if (!g_stopping.load() && (changed || result != localization::UpdateResult::StatusOnly))
                 native_settings::NotifyLanguageUpdate(result);
-            if (!g_stopping.load() && localization::notifyLanguageChanges.load() &&
+            if (!g_stopping.load() && localization::allowOnlinePacks.load() && localization::notifyLanguageChanges.load() &&
                 (newLanguage || packUpdate))
             {
                 winrt::init_apartment(winrt::apartment_type::multi_threaded);
@@ -9583,6 +9549,9 @@ static DWORD WINAPI StartWorker(void *)
             if (!workersStarted)
             {
                 workersStarted = true;
+                // Only the Explorer that owns the taskbar can have a sender.
+                // Clear any registration left by a previous interrupted run.
+                RemovePrayerToastIdentity();
                 mawaqit_monitor_discovery::LogInventory();
                 Wh_Log(L"[Mawaqit] Taskbar ownership detected; starting workers");
                 if (!g_stopping.load())
@@ -10109,6 +10078,7 @@ static const std::vector<Page> pages = {
     {L"Clock format", {
         {L"General.DisplayLanguage",L"Display language",L"system",0,
             {{L"system",L"Follow Windows"},{L"en",L"English"}}},
+        {L"General.OnlineLanguagePacks",L"Download language packs and check for updates",L"0",1,{}},
         {L"General.LanguageNotifications",L"Language pack notifications",L"0",1,{}},
         {L"General.TimeFormat",L"Time format",L"24h",0,{{L"24h",L"24-hour"},{L"12h",L"12-hour"}}},
         {L"General.ShowAmPm",L"Show AM/PM",L"1",1,{}},
@@ -10214,7 +10184,7 @@ static const std::vector<Page> pages = {
 };
 using Values = std::map<std::wstring,std::wstring>;
 static SRWLOCK valuesLock = SRWLOCK_INIT;
-static Values overrides, liveOverrides;
+static Values overrides, overrideBases, liveOverrides;
 static bool liveVisible{};
 static void SetLiveVisible(bool visible)
 {
@@ -10301,43 +10271,18 @@ static bool Valid(const Field& f, const std::wstring& value)
     }
     return true;
 }
-static void Load()
-{
-    Values next;
-    auto path = Path();
-    if (path.empty()) return;
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
-                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file != INVALID_HANDLE_VALUE) {
-        DWORD size = GetFileSize(file, nullptr), count{};
-        if (size >= 2 && size <= 262144 && size % sizeof(wchar_t) == 0) {
-            std::wstring data(size / sizeof(wchar_t), L'\0');
-            if (ReadFile(file,data.data(),size,&count,nullptr) && count == size && data.front() == 0xfeff) {
-                for (size_t pos=1; pos<data.size();) {
-                    size_t end=data.find(L'\n',pos);
-                    if (end==std::wstring::npos) break;
-                    auto line=data.substr(pos,end-pos); pos=end+1;
-                    auto split=line.find(L'\t');
-                    if (split==std::wstring::npos) continue;
-                    auto key=line.substr(0,split), value=line.substr(split+1);
-                    if (auto f=Find(key); f && Valid(*f,value)) next[key]=value;
-                }
-            }
-        }
-        CloseHandle(file);
-    }
-    AcquireSRWLockExclusive(&valuesLock);
-    overrides.swap(next);
-    ReleaseSRWLockExclusive(&valuesLock);
-}
-static bool Save(Values next)
+static std::wstring Base(const Field& f);
+static std::mutex overrideFileLock;
+
+static bool WriteOverrides(const Values& next, const Values& bases)
 {
     auto dir=CacheDir();
     if (dir.empty() || (!CreateDirectoryW(dir.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS)) return false;
-    auto path=dir+L"\\settings-session-v1.txt";
+    auto path=Path();
     auto temp=path+L".tmp-"+std::to_wstring(GetCurrentProcessId());
     std::wstring data(1,0xfeff);
-    for (auto& [key,value] : next) data+=key+L"\t"+value+L"\n";
+    for (const auto& [key,value] : next)
+        data+=key+L"\t"+value+L"\t"+bases.at(key)+L"\n";
     DWORD bytes=static_cast<DWORD>(data.size()*sizeof(wchar_t)), wrote{};
     HANDLE file=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if (file==INVALID_HANDLE_VALUE) return false;
@@ -10346,8 +10291,78 @@ static bool Save(Values next)
     if (!ok || !MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) {
         DeleteFileW(temp.c_str()); return false;
     }
+    return true;
+}
+
+static void Load()
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    Values next, bases;
+    bool rewrite=false;
+    auto path = Path();
+    if (path.empty()) return;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        struct FileGuard { HANDLE handle; ~FileGuard() { CloseHandle(handle); } } guard{file};
+        DWORD size = GetFileSize(file, nullptr), count{};
+        if (size >= 2 && size <= 262144 && size % sizeof(wchar_t) == 0) {
+            std::wstring data(size / sizeof(wchar_t), L'\0');
+            if (ReadFile(file,data.data(),size,&count,nullptr) && count == size && data.front() == 0xfeff) {
+                for (size_t pos=1; pos<data.size();) {
+                    const auto end=data.find(L'\n',pos);
+                    if (end==std::wstring::npos) break;
+                    const auto line=data.substr(pos,end-pos); pos=end+1;
+                    const auto split=line.find(L'\t');
+                    if (split==std::wstring::npos) continue;
+                    const auto baseline=line.find(L'\t',split+1);
+                    const auto key=line.substr(0,split), value=line.substr(split+1,baseline-split-1);
+                    const auto field=Find(key);
+                    if (!field || !Valid(*field,value)) continue;
+                    auto current=Base(*field);
+                    if (baseline!=std::wstring::npos && line.substr(baseline+1)!=current) {
+                        rewrite=true;
+                        continue;
+                    }
+                    rewrite |= baseline==std::wstring::npos;
+                    next[key]=value;
+                    bases[key]=std::move(current);
+                }
+            }
+        }
+    }
+    if (rewrite && !WriteOverrides(next,bases))
+        Wh_Log(L"[Mawaqit][Settings] Could not persist local override reconciliation");
     AcquireSRWLockExclusive(&valuesLock);
     overrides.swap(next);
+    overrideBases.swap(bases);
+    ReleaseSRWLockExclusive(&valuesLock);
+}
+
+static bool Save(Values next)
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    Values bases;
+    for (auto it=next.begin(); it!=next.end();) {
+        const auto& [key,value]=*it;
+        const auto field=Find(key);
+        if (!field) return false;
+        auto current=Base(*field);
+        // Keep the original basis of an unchanged override. If Windhawk
+        // edited it while this save was queued, discard just that override.
+        const auto prior=overrides.find(key), baseline=overrideBases.find(key);
+        if (prior!=overrides.end() && prior->second==value &&
+            baseline!=overrideBases.end() && baseline->second!=current) {
+            it=next.erase(it);
+            continue;
+        }
+        bases[key]=std::move(current);
+        ++it;
+    }
+    if (!WriteOverrides(next,bases)) return false;
+    AcquireSRWLockExclusive(&valuesLock);
+    overrides.swap(next);
+    overrideBases.swap(bases);
     ReleaseSRWLockExclusive(&valuesLock);
     g_settingsPending.store(true,std::memory_order_release);
     return true;
@@ -10423,6 +10438,7 @@ static void QueueSettingsBadgeRefresh()
 }
 static constexpr UINT focusSettings = WM_APP + 31;
 static constexpr UINT languageUpdated = WM_APP + 32;
+static constexpr UINT windhawkSettingsUpdated = WM_APP + 46;
 static void NotifyLanguageUpdate(localization::UpdateResult result)
 {
     if(auto host=settingsWindow.load())PostMessageW(host,languageUpdated,static_cast<WPARAM>(result),0);
@@ -10910,6 +10926,7 @@ struct SettingsView {
         for(auto& [field,control]:controls){
             std::wstring_view key=field->key;
             bool enabled=true;
+            if(key==L"General.LanguageNotifications")enabled=on(L"General.OnlineLanguagePacks");
             if(key==L"General.ShowAmPm")enabled=draft.at(L"General.TimeFormat")==L"12h";
             if(key==L"TaskbarPill.Content.ShowNextPrayerTime")enabled=draft.at(L"TaskbarPill.Content.ShowNextPrayer")!=L"none";
             if(key==L"TaskbarPill.Content.NextPrayerIconStyle"){
@@ -10934,17 +10951,33 @@ struct SettingsView {
         draft[f.key]=std::move(value);
         confirmReset=false;
         UpdateEnabled();
+        PublishDraft();
+        UpdateDraftActions();
+        status.Text(localization::Text(L""));
+    }
+
+    void PublishDraft()
+    {
         Values next;
         const bool hasDisplay=draft.at(L"TaskbarPill.Monitors.ShowPrimaryMonitor")==L"1"||
                               draft.at(L"TaskbarPill.Monitors.ShowSecondaryMonitors")==L"1";
         for(const auto& [key,v]:draft){
-            if(v==initial.at(key)||!Valid(*Find(key),v)||key==L"General.DisplayLanguage"||key==L"General.LanguageNotifications")continue;
+            if(v==initial.at(key)||!Valid(*Find(key),v)||key==L"General.DisplayLanguage"||key==L"General.LanguageNotifications"||key==L"General.OnlineLanguagePacks")continue;
             if(!hasDisplay&&std::wstring_view(key).starts_with(L"TaskbarPill.Monitors."))continue;
             next.emplace(key,v);
         }
         PublishLive(std::move(next));
-        UpdateDraftActions();
-        status.Text(localization::Text(L""));
+    }
+
+    void SyncWindhawkSettings()
+    {
+        auto oldDraft=draft, oldInitial=initial;
+        ReadDraft();
+        for (auto& [key,value] : draft)
+            if (initial.at(key)==oldInitial.at(key) && oldDraft.at(key)!=oldInitial.at(key))
+                value=std::move(oldDraft.at(key));
+        PublishDraft();
+        RefreshSettingsLanguage();
     }
 
     static wuxc::Grid InlineOptions(const wuxc::Button& mode,
@@ -11514,6 +11547,9 @@ struct SettingsView {
                 return rows;
             };
             auto localActions=actionGroup(L"Local settings");
+            auto precedence=Text(L"Local settings take precedence until you change the same setting in Windhawk.",12);
+            precedence.Margin({0,0,0,8});
+            localActions.Children().Append(precedence);
             AddActionRow(localActions,L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.",copy);
             AddActionRow(localActions,L"Clear local overrides and return to Windhawk settings.",reset);
             auto languageActions=actionGroup(L"Languages");
@@ -11610,7 +11646,7 @@ struct SettingsView {
             auto saved=draft;
             if(!Save(Changes())){status.Text(localization::Text(L"Could not save local settings."));return;}
             const bool languageChanged=initial.at(L"General.DisplayLanguage")!=saved.at(L"General.DisplayLanguage");
-            initial.swap(saved);
+            ReadDraft();
             PublishLive({});
             confirmReset=false;
             UpdateDraftActions();
@@ -11776,6 +11812,10 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         SetWindowPos(h,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
         return 0;
     }
+    case windhawkSettingsUpdated:
+        try { if(settingsView)settingsView->SyncWindhawkSettings(); }
+        catch (...) { LogException(L"Applying Windhawk settings"); }
+        return 0;
     case languageUpdated:
         try { if(settingsView)settingsView->UpdateLanguageIndicator(static_cast<localization::UpdateResult>(w)); }
         catch (...) { LogException(L"Applying downloaded translation"); }
@@ -12079,8 +12119,12 @@ static int ReadIntSetting(PCWSTR key, int missingDefault = 0)
 
 static void LoadModSettings()
 {
+    const bool online = ReadIntSetting(L"General.OnlineLanguagePacks", 0) != 0;
+    const bool onlineChanged = localization::allowOnlinePacks.exchange(online) != online;
     localization::Load(ReadSetting(L"General.DisplayLanguage"));
     localization::notifyLanguageChanges.store(ReadIntSetting(L"General.LanguageNotifications", 0) != 0);
+    if (onlineChanged)
+        localization::QueueDownload(localization::kCheckLanguage | localization::kInstallMissingLanguage);
     g_use12HourTime = ReadSetting(L"General.TimeFormat") == L"12h";
     g_showAmPm = ReadIntSetting(L"General.ShowAmPm", 1) != 0;
     std::wstring position = ReadSetting(L"General.Position");
@@ -12274,6 +12318,9 @@ void Wh_ModSettingsChanged()
     // They have no workers to retry a UI dispatch and no taskbar UI to rebuild.
     if (mawaqit_monitor_discovery::EnumerateTaskbars().empty())
         return;
+    native_settings::Load();
+    if (auto window=native_settings::settingsWindow.load())
+        PostMessageW(window,native_settings::windhawkSettingsUpdated,0,0);
     Wh_Log(L"[Mawaqit] Settings change received; scheduling native slot rebuild");
     g_settingsPending.store(true, std::memory_order_release);
     bool dispatched = OnTaskbarThread([](void *) { ApplyPendingSettingsOnUiThread(); });
@@ -12322,6 +12369,7 @@ void Wh_ModUninit()
                 wnd, [](void *) { RemoveOnUiThread(); }, nullptr, L"Windhawk_Mawaqit_TaskbarDispatch", INFINITE))
             Wh_Log(L"[Mawaqit] Teardown could not reach taskbar thread");
     }
+    if (g_createdToastRegistration) RemovePrayerToastIdentity();
     ShutdownGdiplus();
     if (g_refreshEvent)
     {
