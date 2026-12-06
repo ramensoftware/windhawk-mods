@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              win7-open-with-dialog-fork
+// @id              win7-open-with-dialog
 // @name            Windows Vista/7/8.1/10 "Open with" Dialog Restorer
 // @description     This mod restores the classic Windows Vista/7/8.1/10 "Open with" dialog on Windows 10 and 11
 // @version         1.3.0
