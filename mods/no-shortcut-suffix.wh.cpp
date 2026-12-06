@@ -4,7 +4,7 @@
 // @name:pl-PL      Czyste nazwy skrótów (Bez "— skrót" i rozszerzenia)
 // @description     Creates clean shortcut names without the annoying "- Shortcut" ("— skrót") suffix and strips the original file extension (e.g. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
 // @description:pl-PL Tworzy czyste nazwy skrótów bez dopisku "— skrót" oraz usuwa oryginalne rozszerzenie pliku (np. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
-// @version         1.3.5
+// @version         1.3.6
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
@@ -73,7 +73,7 @@ static void LoadSettings() {
 
 // Tracks nested shortcut-naming calls on the current thread.
 // Outer hooks increment/decrement g_callDepth; g_extStrippedInCall is only
-// cleared when returning to depth 0 so inner hooks don't cause double-stripping.
+// cleared when returning to depth 0 so outer post-processing doesn't strip twice.
 static thread_local int g_callDepth = 0;
 static thread_local bool g_extStrippedInCall = false;
 static thread_local bool g_targetIsDirectory = false;
@@ -167,18 +167,6 @@ using SHGetNewLinkInfoW_t = BOOL(WINAPI*)(
 static SHGetNewLinkInfoW_t g_pOriginalSHGetNewLinkInfoW_Storage = nullptr;
 static SHGetNewLinkInfoW_t g_pOriginalSHGetNewLinkInfoW_Shell32 = nullptr;
 
-// Context-menu "Create shortcut" on Windows 11 calls BuildUniqueLinkName
-// directly and may inline _BuildLinkName, bypassing both _BuildLinkName and
-// _GetNewLinkInfo hooks. Keep this hook so context-menu shortcuts are handled.
-using BuildUniqueLinkName_t = HRESULT(WINAPI*)(
-    void* pFolder,
-    LPCWSTR pszTarget,
-    DWORD dwFlags,
-    LPWSTR pszOutName,
-    void* pExtra
-);
-static BuildUniqueLinkName_t g_pOriginalBuildUniqueLinkName = nullptr;
-
 static bool AreExtensionsShown() {
     DWORD hideExt = 1;  // Windows default when value is absent
     DWORD size = sizeof(hideExt);
@@ -212,8 +200,6 @@ static bool ShouldStripExtension(PCWSTR pszBase, PCWSTR pszDir, size_t* pNewLen)
         return false;
     }
 
-    // When target path isn't known (e.g. BuildUniqueLinkName), only strip
-    // when Explorer is configured to show file extensions.
     if (!AreExtensionsShown()) {
         return false;
     }
@@ -298,8 +284,7 @@ static void __cdecl BuildLinkName_Hook(
     int iIndex
 ) {
     WCHAR szCleanBase[MAX_PATH];
-    if (!g_extStrippedInCall &&
-        g_stripExtension.load(std::memory_order_relaxed) &&
+    if (g_stripExtension.load(std::memory_order_relaxed) &&
         pszBase && *pszBase) {
         size_t newLen = 0;
         if (ShouldStripExtension(pszBase, pszDir, &newLen) && newLen < ARRAYSIZE(szCleanBase)) {
@@ -349,21 +334,6 @@ static int __cdecl GetNewLinkInfo_Hook(
     return res;
 }
 
-static HRESULT WINAPI BuildUniqueLinkName_Hook(
-    void* pFolder,
-    LPCWSTR pszTarget,
-    DWORD dwFlags,
-    LPWSTR pszOutName,
-    void* pExtra
-) {
-    ScopedNamingCall call;
-    HRESULT hr = g_pOriginalBuildUniqueLinkName(pFolder, pszTarget, dwFlags, pszOutName, pExtra);
-    if (SUCCEEDED(hr) && g_stripExtension.load(std::memory_order_relaxed)) {
-        StripExtensionFromLinkPath(pszOutName, MAX_PATH, nullptr);
-    }
-    return hr;
-}
-
 static BOOL WINAPI SHGetNewLinkInfoW_Storage_Hook(
     LPCWSTR pszLinkTo,
     LPCWSTR pszDir,
@@ -406,14 +376,6 @@ BOOL Wh_ModInit() {
     }
 
     if (hStorage) {
-        if (auto pBuln = reinterpret_cast<BuildUniqueLinkName_t>(
-                GetProcAddress(hStorage, "BuildUniqueLinkName"))) {
-            if (WindhawkUtils::SetFunctionHook(
-                    pBuln, BuildUniqueLinkName_Hook, &g_pOriginalBuildUniqueLinkName)) {
-                hooksSet++;
-            }
-        }
-
         if (auto pSgnli = reinterpret_cast<SHGetNewLinkInfoW_t>(
                 GetProcAddress(hStorage, "SHGetNewLinkInfoW"))) {
             if (WindhawkUtils::SetFunctionHook(
@@ -426,26 +388,24 @@ BOOL Wh_ModInit() {
         WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
             {
                 {
+                    L"void __cdecl _BuildLinkName(unsigned short *,unsigned int,unsigned short const *,unsigned short const *,int)",
                     L"?_BuildLinkName@@YAXPEAGIPEBG1H@Z",
-                    L"_BuildLinkName",
                 },
                 &g_pOriginalBuildLinkName,
                 BuildLinkName_Hook,
-                true, // optional
             },
             {
                 {
+                    L"void __cdecl LoadNameTemplate(enum TEMPLATE_TYPE,unsigned short *,unsigned long)",
                     L"?LoadNameTemplate@@YAXW4TEMPLATE_TYPE@@PEAGK@Z",
-                    L"LoadNameTemplate",
                 },
                 &g_pOriginalLoadNameTemplate,
                 LoadNameTemplate_Hook,
-                true, // optional
             },
             {
                 {
+                    L"int __cdecl _GetNewLinkInfo(unsigned short const *,unsigned short const *,unsigned short const *,unsigned short *,unsigned int,int *,unsigned int)",
                     L"?_GetNewLinkInfo@@YAHPEBG00PEAGIPEAHI@Z",
-                    L"_GetNewLinkInfo",
                 },
                 &g_pOriginalGetNewLinkInfo,
                 GetNewLinkInfo_Hook,
@@ -455,38 +415,6 @@ BOOL Wh_ModInit() {
 
         if (WindhawkUtils::HookSymbols(hStorage, symbolHooks, ARRAYSIZE(symbolHooks))) {
             hooksSet++;
-        }
-
-        // Fallback: if PDB symbol resolution didn't hook _BuildLinkName (e.g.
-        // decorated name mismatch or offline symbols), resolve its direct call
-        // inside BuildUniqueLinkName within windows.storage.dll module bounds.
-        if (!g_pOriginalBuildLinkName) {
-            if (auto pBuln = GetProcAddress(hStorage, "BuildUniqueLinkName")) {
-                HMODULE hModCheck = nullptr;
-                const BYTE* pBytes = reinterpret_cast<const BYTE*>(pBuln);
-                for (int i = 0; i < 120; ++i) {
-                    if (pBytes[i] == 0xE8) {
-                        INT32 rel = *reinterpret_cast<const INT32*>(pBytes + i + 1);
-                        const BYTE* pTarget = pBytes + i + 5 + rel;
-                        if (GetModuleHandleExW(
-                                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                reinterpret_cast<LPCWSTR>(pTarget),
-                                &hModCheck) &&
-                            hModCheck == hStorage &&
-                            pTarget[0] == 0x40 && pTarget[1] == 0x53 &&
-                            pTarget[2] == 0x55 && pTarget[3] == 0x56) {
-                            if (WindhawkUtils::SetFunctionHook(
-                                    reinterpret_cast<BuildLinkName_t>(const_cast<BYTE*>(pTarget)),
-                                    BuildLinkName_Hook,
-                                    &g_pOriginalBuildLinkName)) {
-                                hooksSet++;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
