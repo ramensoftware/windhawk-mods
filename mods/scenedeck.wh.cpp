@@ -7112,8 +7112,12 @@ struct ScopedDllModule {
     }
 };
 
-inline bool ExtractVideoFrameToPngMf(const std::wstring& videoPath, const std::wstring& outPngPath) {
+inline bool ExtractVideoFrameToPngMf(
+    const std::wstring& videoPath,
+    const std::wstring& outPngPath,
+    const std::atomic<bool>* cancelFlag = nullptr) {
     if (videoPath.empty() || outPngPath.empty() || !FileExistsW(videoPath)) return false;
+    if (cancelFlag && cancelFlag->load()) return false;
 
     ScopedDllModule mfPlatMod;
     ScopedDllModule mfRwMod;
@@ -7196,6 +7200,9 @@ inline bool ExtractVideoFrameToPngMf(const std::wstring& videoPath, const std::w
                         reader->SetCurrentPosition(kMfGuidNullSetup, varPos);
 
                         for (int f = 0; f < 24; ++f) {
+                            if (cancelFlag && cancelFlag->load()) {
+                                break;
+                            }
                             DWORD actualIdx = 0;
                             DWORD streamFlags = 0;
                             LONGLONG ts = 0;
@@ -7306,6 +7313,9 @@ inline bool ExtractVideoFrameToPngMf(const std::wstring& videoPath, const std::w
 
     pMFShutdown();
 
+    if (cancelFlag && cancelFlag->load()) {
+        return false;
+    }
     if (!bestBgra.empty() && bestW > 0 && bestH > 0) {
         return SavePbgraBufferAsPngWic(bestBgra.data(), bestW, bestH, bestW * 4u, outPngPath);
     }
@@ -7482,9 +7492,10 @@ inline void PruneCacheDirectory(const std::wstring& cacheDir, size_t maxEntries 
 inline bool EnsureLivelyStillFrameCachePath(
     const std::wstring& targetPath,
     std::wstring& outPngPath,
-    bool allowHeavyExtract = true) {
+    bool allowHeavyExtract = true,
+    const std::atomic<bool>* cancelFlag = nullptr) {
     outPngPath.clear();
-    if (targetPath.empty()) return false;
+    if (targetPath.empty() || (cancelFlag && cancelFlag->load())) return false;
 
     std::wstring mediaPath = targetPath;
     if (IsLikelyImageFilePathW(mediaPath) && FileExistsW(mediaPath)) {
@@ -7546,19 +7557,22 @@ inline bool EnsureLivelyStillFrameCachePath(
     PruneCacheDirectory(cacheDir, 47);
 
     // 1. Primary video extractor via Media Foundation (0.8s seek + non-black frame check)
+    if (cancelFlag && cancelFlag->load()) return false;
     if (setup_detail::IsLikelyVideoFilePathW(mediaPath) &&
-        setup_detail::ExtractVideoFrameToPngMf(mediaPath, cacheFile)) {
+        setup_detail::ExtractVideoFrameToPngMf(mediaPath, cacheFile, cancelFlag)) {
         outPngPath = cacheFile;
         return true;
     }
 
     // 2. Animated image / GIF first frame via WIC
+    if (cancelFlag && cancelFlag->load()) return false;
     if (setup_detail::ExtractImageFirstFrameToPngWic(mediaPath, cacheFile)) {
         outPngPath = cacheFile;
         return true;
     }
 
     // 3. Fallback: Explorer shell thumbnail cache
+    if (cancelFlag && cancelFlag->load()) return false;
     using PfnSHCreateItemFromParsingName = HRESULT(WINAPI*)(PCWSTR, IBindCtx*, REFIID, void**);
     setup_detail::ScopedDllModule shellMod;
     HMODULE hShell32 = shellMod.LoadSystem32(L"shell32.dll");
@@ -7573,14 +7587,16 @@ inline bool EnsureLivelyStillFrameCachePath(
         nullptr,
         setup_detail::kIidIShellItemImageFactorySetup,
         reinterpret_cast<void**>(imgFactory.put()));
-    if (FAILED(hrCreate) || !imgFactory) {
+    if (FAILED(hrCreate) || !imgFactory || (cancelFlag && cancelFlag->load())) {
         return false;
     }
 
     HBITMAP hbm = nullptr;
     // 0x09 = SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY, 0x08 = SIIGBF_THUMBNAILONLY
     if (FAILED(imgFactory->GetImage(SIZE{1366, 768}, 0x09, &hbm)) || !hbm) {
+        if (cancelFlag && cancelFlag->load()) return false;
         if (FAILED(imgFactory->GetImage(SIZE{960, 540}, 0x08, &hbm)) || !hbm) {
+            if (cancelFlag && cancelFlag->load()) return false;
             if (FAILED(imgFactory->GetImage(SIZE{512, 288}, 0x08, &hbm)) || !hbm) {
                 return false;
             }
@@ -7589,7 +7605,8 @@ inline bool EnsureLivelyStillFrameCachePath(
 
     BITMAP bm{};
     bool saved = false;
-    if (GetObjectW(hbm, sizeof(bm), &bm) != 0 && bm.bmWidth >= 96 && bm.bmHeight >= 54) {
+    if (!(cancelFlag && cancelFlag->load()) &&
+        GetObjectW(hbm, sizeof(bm), &bm) != 0 && bm.bmWidth >= 96 && bm.bmHeight >= 54) {
         saved = setup_detail::SaveHbitmapAsPngWic(hbm, cacheFile);
     }
     DeleteObject(hbm);
@@ -9180,23 +9197,6 @@ private:
             pushUnique(JoinPathW(JoinPathW(localApp, L"SceneDeck"), L"backup"));
             pushUnique(JoinPathW(localApp, L"SceneDeck"));
             pushUnique(JoinPathW(localApp, L"ActivitiesLayer"));
-        }
-
-        // Also check sibling Windhawk storage directories (e.g. local@scenedeck, activities-layer).
-        const std::wstring modFolder = ParentDirW(curDir);
-        const std::wstring modsWritableRoot = ParentDirW(modFolder);
-        const std::wstring sidLeaf = ExtractPathBaseNameW(curDir);
-        if (!modsWritableRoot.empty() && DirExistsW(modsWritableRoot)) {
-            const wchar_t* modIds[] = {
-                L"scenedeck", L"local@scenedeck", L"activities-layer", L"local@activities-layer"};
-            for (const wchar_t* mid : modIds) {
-                const std::wstring mDir = JoinPathW(modsWritableRoot, mid);
-                if (!DirExistsW(mDir)) continue;
-                if (!sidLeaf.empty()) {
-                    pushUnique(JoinPathW(mDir, sidLeaf));
-                }
-                pushUnique(mDir);
-            }
         }
         return dirs;
     }
@@ -12016,8 +12016,8 @@ private:
             if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 25, &res)) {
                 RECT wr{};
                 if (GetWindowRect(hwnd, &wr) && wr.right > wr.left && wr.bottom > wr.top) {
-                    constexpr int kMaxCaptureW = (sizeof(void*) == 4) ? 2560 : 3840;
-                    constexpr int kMaxCaptureH = (sizeof(void*) == 4) ? 1440 : 2160;
+                    constexpr int kMaxCaptureW = 3840;
+                    constexpr int kMaxCaptureH = 2160;
                     const int winW = std::min<int>(kMaxCaptureW, wr.right - wr.left);
                     const int winH = std::min<int>(kMaxCaptureH, wr.bottom - wr.top);
                     if (winW >= 32 && winH >= 32) {
@@ -14300,15 +14300,24 @@ public:
         state_.metrics.livelyDetected = (!setupEnv_.livelyCuPath.empty() || !setupEnv_.livelyExePath.empty());
         state_.metrics.rainmeterDetected = !setupEnv_.rainmeterExePath.empty();
 
-        vdNotifCb_ = [this](const wchar_t* evName, const DesktopGuid& desktopId) {
+        auto notifShared = std::make_shared<VdNotifShared>();
+        notifShared->targetHwnd = hwnd_;
+        vdNotifState_ = notifShared;
+        vdNotifCb_ = [notifShared](const wchar_t* evName, const DesktopGuid& desktopId) {
+            if (!notifShared || notifShared->stopped.load()) return;
             const bool isCur = (evName && (wcscmp(evName, L"CurrentChanged") == 0 ||
                                            wcscmp(evName, L"Switched") == 0));
-            if (isCur) {
-                std::lock_guard<std::mutex> lk(notifiedCurrentMu_);
-                notifiedCurrentId_ = desktopId;
+            HWND h = nullptr;
+            {
+                std::lock_guard<std::mutex> lk(notifShared->mu);
+                if (notifShared->stopped.load()) return;
+                if (isCur) {
+                    notifShared->notifiedCurrentId = desktopId;
+                }
+                h = notifShared->targetHwnd;
             }
-            if (hwnd_) {
-                PostMessageW(hwnd_, kVdChangedMsg, isCur ? 1 : 0, 0);
+            if (h) {
+                PostMessageW(h, kVdChangedMsg, isCur ? 1 : 0, 0);
             }
         };
 
@@ -14491,12 +14500,20 @@ private:
     struct StillCacheShared {
         std::mutex mu;
         std::condition_variable cv;
+        std::atomic<bool> abort{false};
         bool stopping = false;
         bool finished = false;
         std::deque<std::wstring> pending;
         std::vector<std::wstring> queuedNorms;
         std::vector<PendingStillCacheResult> done;
         HWND targetHwnd = nullptr;
+    };
+
+    struct VdNotifShared {
+        std::mutex mu;
+        DesktopGuid notifiedCurrentId{};
+        HWND targetHwnd = nullptr;
+        std::atomic<bool> stopped{false};
     };
 
     struct PendingMediaImportResult {
@@ -16593,9 +16610,9 @@ private:
                     if (animator_.IsHidden() || animator_.IsClosing()) {
                         // Fast lightweight path using desktop GUID pushed by NotificationSink (fallback query if zero)
                         DesktopGuid curId{};
-                        {
-                            std::lock_guard<std::mutex> lk(notifiedCurrentMu_);
-                            curId = notifiedCurrentId_;
+                        if (auto ns = vdNotifState_) {
+                            std::lock_guard<std::mutex> lk(ns->mu);
+                            curId = ns->notifiedCurrentId;
                         }
                         if (curId.isZero()) {
                             struct CurDeskRes {
@@ -17369,6 +17386,7 @@ private:
         auto shared = stillCache_;
         bool finishedInTime = true;
         if (shared) {
+            shared->abort.store(true);
             std::unique_lock<std::mutex> lk(shared->mu);
             shared->stopping = true;
             shared->targetHwnd = nullptr;
@@ -17434,7 +17452,7 @@ private:
             }
             if (target.empty()) continue;
             std::wstring stillPng;
-            if (EnsureLivelyStillFrameCachePath(target, stillPng, true) &&
+            if (EnsureLivelyStillFrameCachePath(target, stillPng, true, &shared->abort) &&
                 !stillPng.empty() && FileExistsW(stillPng)) {
                 HWND h = nullptr;
                 bool shouldNotify = false;
@@ -17489,7 +17507,7 @@ private:
                     res.livelyTitle = imported.title;
                     std::wstring stillFrame = imported.thumbnailPath;
                     if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                        EnsureLivelyStillFrameCachePath(imported.targetPath, stillFrame);
+                        EnsureLivelyStillFrameCachePath(imported.targetPath, stillFrame, true, &browseAborted_);
                     }
                     if (!stillFrame.empty() && FileExistsW(stillFrame)) {
                         res.previewImagePath = stillFrame;
@@ -17503,7 +17521,7 @@ private:
                         res.livelyTitle = item.title;
                         std::wstring stillFrame = item.thumbnailPath;
                         if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                            EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame);
+                            EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame, true, &browseAborted_);
                         }
                         if (!stillFrame.empty() && FileExistsW(stillFrame)) {
                             res.previewImagePath = stillFrame;
@@ -17515,7 +17533,7 @@ private:
                     res.targetPath = chosen;
                     res.livelyTitle = ExtractPathBaseNameW(chosen);
                     std::wstring stillFrame;
-                    if (EnsureLivelyStillFrameCachePath(chosen, stillFrame) &&
+                    if (EnsureLivelyStillFrameCachePath(chosen, stillFrame, true, &browseAborted_) &&
                         !stillFrame.empty() && FileExistsW(stillFrame)) {
                         res.previewImagePath = stillFrame;
                     }
@@ -17560,6 +17578,11 @@ private:
         RestoreAllOriginalWallpapersOnUnload();
         profileStore_.FinalizeUnloadSessionState(rev.rainmeterRestored, rev.livelyRestored);
         renderer_.Shutdown();
+        if (vdNotifState_) {
+            vdNotifState_->stopped.store(true);
+            std::lock_guard<std::mutex> lk(vdNotifState_->mu);
+            vdNotifState_->targetHwnd = nullptr;
+        }
         vdWorker_.Stop();
     }
 
@@ -17611,8 +17634,7 @@ private:
     ProfileStore profileStore_;
     SetupApplyWorker applyWorker_;
     DesktopGuid lastObservedCurrentId_{};
-    std::mutex notifiedCurrentMu_;
-    DesktopGuid notifiedCurrentId_{};
+    std::shared_ptr<VdNotifShared> vdNotifState_;
     VdComSession::NotificationSink::Callback vdNotifCb_;
     UINT taskbarCreatedMsg_ = 0;
     bool vdComCoreReady_ = false;
@@ -17918,9 +17940,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    STARTUPINFO si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
