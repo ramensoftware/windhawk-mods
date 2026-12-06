@@ -27,6 +27,15 @@
       "parentId": null,
       "timestamp": 1795448501,
       "votes": 0
+    },
+    {
+      "authorName": "HeyOkay",
+      "content": "Great mod, I love the design! but honestly, it needs more testing and debugging. it's plagued with bugs and performance issues. selecting desktop icons is lag so hard when you select a lot of them",
+      "id": 200,
+      "modVersion": "1.0.4",
+      "parentId": null,
+      "timestamp": 1796532823,
+      "votes": 0
     }
   ]
 }

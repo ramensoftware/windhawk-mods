@@ -392,6 +392,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf2040077729e403932a67c59f417e16bf256ad8/mods/cursor-theme-sync.wh.cpp"
       }
     },
+    "custom-border-width": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796555253270,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796555253270,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "meteoni",
+        "compilerOptions": "-ld2d1",
+        "description": "Sets the visible width of the native Windows 11 window border",
+        "github": "https://github.com/Meteoni",
+        "include": [
+          "dwm.exe"
+        ],
+        "name": "Custom Border Width",
+        "version": "0.4"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8401",
+      "source": {
+        "sha256": "a1fce0ea41f88b675f9c046f1c6ac525713dfd2bba2ecc21061c0e81471f7bac",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ac09b88382a5b1a946be19b7945286e8e8e0edde/mods/custom-border-width.wh.cpp"
+      }
+    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,
@@ -1693,7 +1724,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796458111654,
+        "updated": 1796555253270,
         "users": 3
       },
       "metadata": {
@@ -1702,19 +1733,19 @@
         ],
         "author": "EvZem",
         "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
-        "description": "A living sky in your taskbar: real-time weather, sun and moon behind your icons, and a beautiful forecast panel",
+        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
         "github": "https://github.com/EvZem1",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.0.1"
+        "version": "1.0.2"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8207",
       "source": {
-        "sha256": "11df21ea57776e732151a05d555aab632364f27a850a66a6dc6a62733794a4de",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c616dc024336e326f24fe4e0f12b2a30878e1de4/mods/skyglass-live-weather.wh.cpp"
+        "sha256": "b22c12d15f092c5ce6dbd6f14e9f838a3d9776e5de062cf618dd4fce564cb00a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6bc0faf08cf0e5c59ca55cea8d84dfc267fb5a2d/mods/skyglass-live-weather.wh.cpp"
       }
     },
     "sound-icon-cycler": {
@@ -2399,6 +2430,37 @@
       "source": {
         "sha256": "6f00fcb659ce20b478220eb6ba2bbd44fbcd9afc3572f6ba98b93cfd09a0db67",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44ab63376ca3b20410133f510ae1a10d9b38b/mods/taskbar-wireless-battery.wh.cpp"
+      }
+    },
+    "taskmgr-startup-names": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796555253270,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796555253270,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "poohpiggy",
+        "description": "Fixes Win32 startup apps showing raw .exe filenames and empty publishers on first load in Windows 11 Task Manager.",
+        "github": "https://github.com/poohpiggy",
+        "include": [
+          "Taskmgr.exe"
+        ],
+        "license": "MIT",
+        "name": "Fix Task Manager Startup App Names",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8402",
+      "source": {
+        "sha256": "517ce094765da3b118eea0034ef137addb0381f284373b5ae7f93542bb04edec",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0eff77fb05d86adc719b368b62ad8eb1ff00f1eb/mods/taskmgr-startup-names.wh.cpp"
       }
     },
     "three-zones-taskbar": {

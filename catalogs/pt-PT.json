@@ -19444,7 +19444,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0,
         "updated": 1796310038000,
         "users": 54
@@ -23574,7 +23574,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796112187000,
+        "updated": 1796555077000,
         "users": 49
       },
       "metadata": {
@@ -23588,7 +23588,7 @@
           "explorer.exe"
         ],
         "name": "Always Show/Hide USB Tray Icon",
-        "version": "1.0"
+        "version": "1.0.1"
       }
     },
     "uwp-assets-redirect": {
@@ -25182,7 +25182,7 @@
         "rating": 9,
         "ratingBreakdown": [9, 11, 20, 19, 161],
         "ratingUsers": 220,
-        "reviews": 3,
+        "reviews": 4,
         "trendingSorting": 0.7551686589300983,
         "updated": 1792148509000,
         "users": 4143
