@@ -391,7 +391,8 @@ HMODULE GetTaskbarViewModuleHandle() {
     return m;
 }
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
         {
             { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))" },
             &TaskbarFrame_OnPointerMoved_Original,
@@ -403,7 +404,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskbarFrame_OnPointerExited_Hook,
         },
     };
-    if (!HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!HookSymbols(module, taskbarViewDllHooks, ARRAYSIZE(taskbarViewDllHooks))) {
         Wh_Log(L"SlideLeft: HookSymbols fallo");
         return false;
     }
