@@ -31,6 +31,7 @@ size after a display change using an older API, usually older games and such.
 
 #include <stdio.h>
 #include <wchar.h>
+#include <vector>
 
 #define HIDDEN_WINDOW_TITLE L"Windhawk-ToolMod: Correct Improperly Maximized Windows"
 #define HIDDEN_WINDOW_CLASS L"Windhawk-ToolMod:CorrectImproperlyMaximizedWindows"
@@ -70,7 +71,7 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
 								// restore z-order
 								for (int i = (int)hidden_window->zorder.size() - 1; i >= 0; --i) {
 									HWND below = (i > 0) ? hidden_window->zorder[i - 1] : NULL;
-									SetWindowPosition( hidden_window->zorder[i], below, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+									SetWindowPos( hidden_window->zorder[i], below, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 								}
             } else {
                 Wh_Log(L"Display changed: %dx%d", w, h);
@@ -132,7 +133,7 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) 
 	if (w < deskw || h < deskh) {
 
 		// restore+maximize puts the window back to its original size again
-		wp.flags = WPF_ASYNCWINDOWPLACEMENT
+		wp.flags = WPF_ASYNCWINDOWPLACEMENT;
 		wp.showCmd = SW_RESTORE;
 		SetWindowPlacement( hwnd, &wp);
 		Sleep(10); // try to be nice
@@ -254,7 +255,7 @@ BOOL WhTool_ModInit() {
 
     ctx.quit = CreateEventW( NULL, 0, 0, NULL);
 		if (ctx.quit == INVALID_HANDLE_VALUE) {
-			Wh_Log("Failed to create Quit event"
+			Wh_Log("Failed to create Quit event");
 			return FALSE;
 		}
 
