@@ -256,7 +256,14 @@ PowerShell one-liner:
   also replaces a Slideshow or Windows Spotlight background. The mod keeps its caches
   (video stills, Wallhaven thumbnails) in its own Windhawk storage 
   folder, which is removed with the mod. Outside it, the mod only
-  writes your Wallhaven downloads, into the folder you chose.
+  writes your Wallhaven downloads, into the folder you chose. The caches are
+  shared by all Windows accounts on the PC (they hold only pictures and public
+  Wallhaven results, never your API key).
+- **Several Windows accounts on one PC.** The mod runs once per signed-in
+  account, and each account keeps its own saved choices (folders, last
+  wallpaper, video, transition, style, subjects, thumbnails), so accounts don't
+  affect each other.  Choices saved by an older version are taken over by the 
+  first account that uses them.
 - **It runs in its own process.** The mod runs in a separate Windhawk process,
   not inside Explorer, so a problem in it can't take the taskbar down.
 - **Seeing the old wallpaper flash for a moment after a transition?** After the
@@ -606,6 +613,7 @@ changes with your wallpaper:
 #include <dxgi1_2.h>
 #include <mfapi.h>
 #include <mfmediaengine.h>
+#include <sddl.h>
 
 #ifndef DWMWA_EXTENDED_FRAME_BOUNDS
 #define DWMWA_EXTENDED_FRAME_BOUNDS 9
@@ -925,10 +933,78 @@ std::wstring GetSettingString(PCWSTR name) {
     return result;
 }
 
+// Windhawk storage is shared by all accounts on the PC. Every value the mod
+// stores gets the user's SID in front of its name, so each account has its own.
+std::wstring UserValueName(PCWSTR name) {
+    static const std::wstring prefix = [] {
+        std::wstring result;
+        HANDLE token;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+            DWORD size;
+            PWSTR sid;
+            if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer),
+                                    &size) &&
+                ConvertSidToStringSidW(((TOKEN_USER*)buffer)->User.Sid, &sid)) {
+                result = std::wstring(sid) + L"_";
+                LocalFree(sid);
+            }
+            CloseHandle(token);
+        }
+        return result;
+    }();
+    return prefix + name;
+}
+
+// Values saved by older versions have no SID in their name. The first account
+// that asks for one takes it over (it is moved, not copied), so nothing is
+// lost and accounts never share it afterwards.
+constexpr int kNoIntValue = -2147483641;
+
+int UserGetInt(PCWSTR name, int defaultValue) {
+    const std::wstring own = UserValueName(name);
+    int value = Wh_GetIntValue(own.c_str(), kNoIntValue);
+    if (value != kNoIntValue) {
+        return value;
+    }
+    value = Wh_GetIntValue(name, kNoIntValue);  // saved by an older version
+    if (value == kNoIntValue) {
+        return defaultValue;
+    }
+    Wh_SetIntValue(own.c_str(), value);
+    Wh_DeleteValue(name);
+    return value;
+}
+
+BOOL UserSetInt(PCWSTR name, int value) {
+    return Wh_SetIntValue(UserValueName(name).c_str(), value);
+}
+
+BOOL UserSetString(PCWSTR name, PCWSTR value) {
+    return Wh_SetStringValue(UserValueName(name).c_str(), value);
+}
+
+BOOL UserDeleteValue(PCWSTR name) {
+    Wh_DeleteValue(name);  // (a value from an older version must not come back)
+    return Wh_DeleteValue(UserValueName(name).c_str());
+}
+
 std::wstring GetStoredString(PCWSTR key) {
+    const std::wstring own = UserValueName(key);
     std::wstring buffer(32768, L'\0');
+    Wh_GetStringValue(own.c_str(), buffer.data(), (UINT)buffer.size());
+    buffer.resize(wcslen(buffer.c_str()));
+    if (!buffer.empty()) {
+        return buffer;
+    }
+    // Saved by an older version (no SID in the name): take it over.
+    buffer.assign(32768, L'\0');
     Wh_GetStringValue(key, buffer.data(), (UINT)buffer.size());
     buffer.resize(wcslen(buffer.c_str()));
+    if (!buffer.empty()) {
+        Wh_SetStringValue(own.c_str(), buffer.c_str());
+        Wh_DeleteValue(key);
+    }
     return buffer;
 }
 
@@ -1071,7 +1147,7 @@ void LoadConfig() {
     if (g_cfg.folder.empty()) {
         g_cfg.folder = GetSettingString(L"folder");
     }
-    const int stored = Wh_GetIntValue(L"pickedTransition", -1);
+    const int stored = UserGetInt(L"pickedTransition", -1);
     if (stored >= 0 && stored < (int)Transition::Count) {
         g_cfg.transition = stored;
     } else {
@@ -1091,7 +1167,7 @@ void LoadConfig() {
                            : t == L"circle" ? 1
                                             : 4;  // default: Ink
     }
-    const int storedWe = Wh_GetIntValue(L"pickedWeTransition", -1);
+    const int storedWe = UserGetInt(L"pickedWeTransition", -1);
     if (storedWe >= 0 && storedWe < (int)Transition::Count) {
         g_cfg.weTransition = storedWe;
     } else {
@@ -1110,7 +1186,7 @@ void LoadConfig() {
                              : wt == L"dust"   ? 11
                                                : 12;  // none
     }
-    const int storedStyle = Wh_GetIntValue(L"pickedStyle", -1);
+    const int storedStyle = UserGetInt(L"pickedStyle", -1);
     if (storedStyle >= 0 && storedStyle < (int)PickerStyle::Count) {
         g_cfg.pickerStyle = storedStyle;
     } else {
@@ -2570,7 +2646,7 @@ void WhStartScan(int pageStart) {
     g_threads++;
     if (pageStart == 1 && !g_whReady) {
         // first load (or after a settings change): continue at the batch you were on
-        pageStart = std::max(1, Wh_GetIntValue(L"lastWhPage", 1));
+        pageStart = std::max(1, UserGetInt(L"lastWhPage", 1));
     }
     auto* job = new WhScanJob{g_cfg.wh, pageStart, g_whGen.load(),
                               WhSig(g_cfg.wh), WhSeed(g_cfg.wh)};
@@ -2615,7 +2691,7 @@ void WhApplySettings() {
         ReleaseSRWLockExclusive(&g_whLock);
         if (g_whMode) {
             g_whMode = false;
-            Wh_SetIntValue(L"pickedWeMode", 0);
+            UserSetInt(L"pickedWeMode", 0);
         }
         g_whSwitchPending = false;
         g_whReopen = false;
@@ -2630,7 +2706,7 @@ void WhApplySettings() {
     g_whList.clear();
     g_whReady = false;
     ReleaseSRWLockExclusive(&g_whLock);
-    Wh_SetIntValue(L"lastWhPage", 1);
+    UserSetInt(L"lastWhPage", 1);
     g_whNote.clear();
     if (WhPickerShowsOnlineBatch()) {
         g_whSwapWanted = true;  // the open picker gets the new results
@@ -3155,8 +3231,8 @@ void VwPublish(bool persist) {
     ReleaseSRWLockExclusive(&g_vwInfoLock);
     g_vwActive = (int)S.surfaces.size();
     if (persist) {
-        Wh_SetStringValue(L"vwPath", S.path.c_str());
-        Wh_SetIntValue(L"vwMask", (int)mask);
+        UserSetString(L"vwPath", S.path.c_str());
+        UserSetInt(L"vwMask", (int)mask);
     }
     VwWatchEnable(!S.surfaces.empty());
 }
@@ -4207,7 +4283,7 @@ void VwRestore() {
         return;
     }
     const std::wstring path = GetStoredString(L"vwPath");
-    const int mask = Wh_GetIntValue(L"vwMask", 0);
+    const int mask = UserGetInt(L"vwMask", 0);
     if (path.empty() || !mask || !PathFileExists(path.c_str())) {
         return;
     }
@@ -9302,10 +9378,10 @@ void ApplyWallpaperImpl(const std::wstring& path,
     }
     if (!weJson.empty()) {
         g_lastWeJson = weJson;
-        Wh_SetStringValue(L"lastWe", weJson.c_str());
+        UserSetString(L"lastWe", weJson.c_str());
     } else {
         g_lastPath = path;
-        Wh_SetStringValue(L"lastPath", path.c_str());
+        UserSetString(L"lastPath", path.c_str());
     }
 }
 
@@ -14017,7 +14093,7 @@ int g_fullStyle = (int)PickerStyle::Hex;
 void CarSetStyle(int style) {
     CarouselState& C = g_car;
     g_cfg.pickerStyle = style;
-    Wh_SetIntValue(L"pickedStyle", style);
+    UserSetInt(L"pickedStyle", style);
     C.mixTarget = style == (int)PickerStyle::Fan ? 1.0 : 0.0;
     C.slantTarget = style == (int)PickerStyle::Slant ||
                             style == (int)PickerStyle::Cards
@@ -14350,7 +14426,7 @@ void CarToggleMode(int only = -1) {
     g_whSwitchPending = false;
     g_weMode = want == 1;
     g_whMode = want == 2;
-    Wh_SetIntValue(L"pickedWeMode", want);
+    UserSetInt(L"pickedWeMode", want);
 
     // Drop what the other list was loading, and start clean.
     C.generation = ++g_carouselGeneration;
@@ -14467,7 +14543,7 @@ void FolderHistorySave(const std::vector<std::wstring>& list) {
     for (const auto& p : list) {
         s += (s.empty() ? L"" : L"|") + p;
     }
-    Wh_SetStringValue(L"folderHistory", s.c_str());
+    UserSetString(L"folderHistory", s.c_str());
 }
 
 void FolderHistoryAdd(const std::wstring& folder) {
@@ -14890,7 +14966,7 @@ void FoSwitch(int i) {
         return;
     }
     g_cfg.folder = path;
-    Wh_SetStringValue(L"pickedFolder", path.c_str());
+    UserSetString(L"pickedFolder", path.c_str());
     FoClose();
     CarToggleMode(0);  // reloads the picker in place with the new folder
 }
@@ -15264,7 +15340,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 case VK_DELETE:
                     if (UsesSubject(CarTransition())) {
                         const int di = CarIndex(C.target);
-                        Wh_DeleteValue(
+                        UserDeleteValue(
                             InkSubjectKey(C.wh && di < (int)C.whItems.size()
                                               ? WhLocalPath(C.whItems[di])
                                               : C.paths[di])
@@ -15274,7 +15350,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 case 'T':
                     CarTransition() =
                         (CarTransition() + 1) % (int)Transition::Count;
-                    Wh_SetIntValue(C.we ? L"pickedWeTransition"
+                    UserSetInt(C.we ? L"pickedWeTransition"
                                         : L"pickedTransition",
                                    CarTransition());
                     CarKick();
@@ -16059,7 +16135,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                     FolderHistoryAdd(g_cfg.folder);
                 }
                 FolderHistoryAdd(folder);
-                Wh_SetStringValue(L"pickedFolder", folder.c_str());
+                UserSetString(L"pickedFolder", folder.c_str());
                 g_cfg.folder = folder;
                 // (Only with pictures in it, or it would ask again and
                 // again.)
@@ -16079,7 +16155,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             }
             const std::wstring subject = PickSubject(hwnd);
             if (!subject.empty()) {
-                Wh_SetStringValue(InkSubjectKey(wallpaper).c_str(),
+                UserSetString(InkSubjectKey(wallpaper).c_str(),
                                   subject.c_str());
             }
             if (g_pendingWhActive) {
@@ -16098,12 +16174,12 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                 return 0;
             }
             if (wParam == 1) {
-                Wh_DeleteValue(WeThumbKey(json).c_str());
+                UserDeleteValue(WeThumbKey(json).c_str());
                 g_weThumbCache[json] = L"";
             } else {
                 const std::wstring image = PickThumbnail(hwnd);
                 if (!image.empty()) {
-                    Wh_SetStringValue(WeThumbKey(json).c_str(), image.c_str());
+                    UserSetString(WeThumbKey(json).c_str(), image.c_str());
                     g_weThumbCache[json] = image;
                 }
             }
@@ -16123,7 +16199,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                     WhStartScan(1);
                 }
             } else {
-                Wh_SetIntValue(L"lastWhPage", g_whPage);  // remember the batch
+                UserSetInt(L"lastWhPage", g_whPage);  // remember the batch
                 if (g_whSwapWanted) {
                     g_whSwapWanted = false;
                     if (g_car.hwnd && g_car.wh && !g_car.whGallery) {
@@ -16154,7 +16230,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             std::unique_ptr<WhApplied> done((WhApplied*)lParam);
             if (done && !g_unloading) {
                 g_lastWhId = done->id;
-                Wh_SetStringValue(L"lastWh", done->id.c_str());
+                UserSetString(L"lastWh", done->id.c_str());
                 RequestWallpaper(done->file, done->subject);
             }
             return 0;
@@ -16190,7 +16266,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
         g_lastWhId = GetStoredString(L"lastWh");
         g_whSigNow = WhSig(g_cfg.wh);
         {
-            const int savedMode = Wh_GetIntValue(L"pickedWeMode", 0);
+            const int savedMode = UserGetInt(L"pickedWeMode", 0);
             g_weMode = savedMode == 1;
             g_whMode = savedMode == 2 && WhAvailable();
         }
@@ -16277,10 +16353,10 @@ BOOL WhTool_ModInit() {
 
 void WhTool_ModSettingsChanged() {
     // What the settings page says wins over what the picker chose.
-    Wh_DeleteValue(L"pickedFolder");
-    Wh_DeleteValue(L"pickedTransition");
-    Wh_DeleteValue(L"pickedWeTransition");
-    Wh_DeleteValue(L"pickedStyle");
+    UserDeleteValue(L"pickedFolder");
+    UserDeleteValue(L"pickedTransition");
+    UserDeleteValue(L"pickedWeTransition");
+    UserDeleteValue(L"pickedStyle");
     if (g_hwnd) {
         PostMessage(g_hwnd, WM_APP_RELOAD, 0, 0);
     }
