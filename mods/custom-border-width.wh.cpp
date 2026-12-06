@@ -7,7 +7,7 @@
 // @github          https://github.com/Meteoni
 // @include         dwm.exe
 // @architecture    x86-64
-// @compilerOptions -DCINTERFACE -DD2D_USE_C_DEFINITIONS -ld2d1
+// @compilerOptions -ld2d1
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -67,7 +67,8 @@ namespace {
 
 using CreateBorderSurface = HRESULT(WINAPI*)(float, int, const D3DCOLORVALUE&,
                                              int, int, void**);
-using CreateRoundedRectangle = decltype(ID2D1FactoryVtbl::CreateRoundedRectangleGeometry);
+using CreateRoundedRectangle = HRESULT(STDMETHODCALLTYPE*)(
+    ID2D1Factory*, const D2D1_ROUNDED_RECT*, ID2D1RoundedRectangleGeometry**);
 using SetBorderParameters = HRESULT(WINAPI*)(void*, const RECT&, float, int,
                                               const D3DCOLORVALUE&, int, int);
 using FindOrCreateBorderBrush = HRESULT(WINAPI*)(float, int, const D3DCOLORVALUE&,
@@ -413,8 +414,11 @@ BOOL Wh_ModInit() {
         Wh_Log(L"Could not create a Direct2D factory");
         return FALSE;
     }
-    const auto createRoundedRectangle = factory->lpVtbl->CreateRoundedRectangleGeometry;
-    factory->lpVtbl->Base.Release(reinterpret_cast<IUnknown*>(factory));
+    // ID2D1Factory vtable: IUnknown (0-2), ReloadSystemMetrics, GetDesktopDpi,
+    // CreateRectangleGeometry, then CreateRoundedRectangleGeometry.
+    const auto createRoundedRectangle = reinterpret_cast<CreateRoundedRectangle>(
+        (*reinterpret_cast<void***>(factory))[6]);
+    factory->Release();
 
     return WindhawkUtils::SetFunctionHook(createBorderSurface, CreateBorderSurfaceHook,
                                          &createBorderSurfaceOriginal) &&
