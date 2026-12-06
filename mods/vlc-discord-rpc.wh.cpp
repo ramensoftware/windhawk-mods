@@ -61,11 +61,13 @@ This mod reads playback data from VLC's built-in HTTP interface. You only need t
    ![Enable Web Interface](https://raw.githubusercontent.com/ciizerr/vlc-discord-rpc-archive/main/screenshots/setup/web-interface.png)
 
 4. Expand *Main interfaces* in the sidebar and click **Lua**.
-5. Under *Lua HTTP*, set the **Password** to `1234`. Leave the port to default.
+5. Under *Lua HTTP*, set a strong **Password** of your choice (avoid common defaults like `1234` — the mod automatically reads your password from VLC's config). Leave the port to default.
 
    ![Lua Password Setup](https://raw.githubusercontent.com/ciizerr/vlc-discord-rpc-archive/main/screenshots/setup/password.png)
 
 6. Click **Save** and restart VLC.
+
+> **Optional (recommended on shared/public networks):** By default VLC's HTTP interface listens on all network interfaces (`::`). To restrict it to your PC only, open `%APPDATA%\vlc\vlcrc`, change `#http-host=` to `http-host=127.0.0.1`, save, and restart VLC.
 
 ## Settings Overview
 
@@ -81,10 +83,10 @@ This mod reads playback data from VLC's built-in HTTP interface. You only need t
 | **Title Filters** | Choose between live community filters or local-only |
 | **Custom Filter Words** | Add your own words to strip from titles |
 | **Notifications** | Shows a Windows toast when a new track starts |
-| **Show System Tray Icon** | Shows a tray icon while VLC is running to quickly toggle mod settings |
+| **Show System Tray Icon** | Off by default. Shows a tray icon while VLC is running to open Windhawk or quickly toggle mod settings (quick toggles require Windhawk 2.0+ and prompt for UAC on standard non-portable installs) |
 | **Search Button** | Picks which site the status button links to and sets its label |
-| **Enable Media Site Button** | Adds a **View Details** button linking to the matched movie or TV episode on `vlc-rpc.vercel.app` |
-| **Easter Egg (Instagram & Custom Message)** | Optional Instagram handle and custom message (up to 80 chars) shown on the Media Site |
+| **Enable Media Site Button** | Off by default. Adds a **View Details** button linking publicly to the matched movie or TV episode on `vlc-rpc.vercel.app` |
+| **Easter Egg (Instagram & Custom Message)** | Optional Instagram handle and custom message (up to 80 chars) appended to the public `vlc-rpc.vercel.app` URL on your Discord profile |
 | **"Listening to..." label** | Controls what shows in the activity name for music |
 
 ## Filter List
@@ -102,7 +104,7 @@ If you enable **Local Filters Only** in settings, the mod will stop downloading 
 |---|---|
 | **Before trying fixes** | Check the Windhawk mod logs (`...`) first to identify what the worker is doing. |
 | **Log: `Port X responded with status code 404`** | Another application on your computer is occupying port `8080` (or `X`) instead of VLC, or VLC's `status.json` file is missing. The mod will automatically check candidate fallback ports (`9080`, `9090`, etc.). |
-| **Log: `Auth failed (401) on port X`** | Wrong VLC password. Ensure your Lua HTTP password in VLC preferences or `%APPDATA%\vlc\vlcrc` (`http-password=`) is set exactly to `1234`. Restart VLC afterward. |
+| **Log: `Auth failed (401) on port X`** | Wrong VLC password. Ensure your Lua HTTP password in VLC preferences matches `http-password=` in `%APPDATA%\vlc\vlcrc` (do not use an empty password). Restart VLC afterward. |
 | **Log: `Could not reach VLC on port X (WinHttp error ...)`** | VLC Web Interface is either disabled, closed, or listening on a different port. The mod will automatically test candidate fallback ports (`8080`, `9080`, `9090`, `7080`, `4212`, `8081`, `8088`). To find VLC's exact port manually: open **Resource Monitor** → **Network** → **Listening Ports**, find `vlc.exe`, and enter that port into **Custom Port** (`CustomPort`) in the mod settings. |
 | **Log: `Checked all candidate ports. Still searching...`** | The mod tested all candidate ports and could not find VLC's Web Interface. Make sure VLC is running and the **Web** (`Lua HTTP`) checkbox is checked under **Main interfaces**. If VLC is using a non-standard port, use **Resource Monitor** → **Network** → **Listening Ports** to find `vlc.exe`'s port and enter it in **Custom Port** in the mod settings. |
 | **Connection still fails (rare)** | Open `%APPDATA%\vlc\vlcrc`, find `#http-port=8080` (or whichever port you want to use), change it to `http-port=8080` (removing the `#`), save, and restart VLC. |
@@ -111,16 +113,19 @@ If you enable **Local Filters Only** in settings, the mod will stop downloading 
 
 ## External Requests
 
-The mod makes external requests for certain features:
+The mod makes outbound requests for certain features. All network requests can be disabled via mod settings:
 
-- **`api.themoviedb.org`** / **`api.tmdb.org`** — used to fetch official movie/TV titles, release years, ⭐ ratings, genres, exact runtimes, and high-res poster URLs (`FetchTmdb` / `FetchTmdbMetadata`)  
-- **`api.tvmaze.com`** — used to fetch rich TV show titles, episode names, ratings, and poster URLs (`FetchTvMazeMetadata`)  
-- **`www.bing.com`** — used to search for fallback poster and artwork URLs (`FindExternalArtwork`)  
-- **`uguu.se`** — primary host used to upload local album art (`UploadToUguu` via `UploadLocalArtwork`)  
-- **`tmpfiles.org`** — fallback host used to upload local album art when `uguu.se` is unavailable (`UploadToTmpfiles` via `UploadLocalArtwork`)  
-- **`raw.githubusercontent.com`** — used to download `vlc-discord-icon.ico` and `filters.txt` for notifications and media title cleaning  
+| Host | What is sent / received | When it runs | Setting to disable |
+|---|---|---|---|
+| **`api.themoviedb.org`** (fallback **`api.tmdb.org`**) | Sends the cleaned movie/TV title, release year, season/episode numbers, and API key. Receives metadata, ratings, genres, runtimes, IDs, and poster paths (`FetchTmdb` / `FetchTmdbMetadata`). | Once per new movie or uncached TV episode (cached 30 days locally). | Disable **Enable TMDB Scraper** |
+| **`api.tvmaze.com`** | Sends the cleaned TV show title, release year, and season/episode numbers. Receives show/episode metadata and poster URLs (`FetchTvMazeMetadata`). | Once per new TV episode (prioritized for TV shows; cached 30 days locally). | Disable **Enable TVMaze Scraper** |
+| **`www.bing.com`** | Sends the cleaned media title plus artist or year (with `"song cover art"`, `"show poster"`, or `"movie poster"`). Scrapes a matching thumbnail ID (`FindExternalArtwork`). | When Cover Art is on and neither local artwork upload nor TMDB/TVMaze provides a poster. | Disable **Cover Art** |
+| **`uguu.se`** | Uploads the validated & re-encoded local cover-art image file (up to 10 MB) and receives a public URL (`UploadToUguu` via `UploadLocalArtwork`). Note: uploaded cover art becomes publicly downloadable via that URL. | When VLC reports a local `file:///` image file as artwork. | Disable **Cover Art** |
+| **`tmpfiles.org`** | Uploads the same validated & re-encoded local cover-art image file (12-hour expiry) and fetches its landing page to resolve the direct image URL (`UploadToTmpfiles`). Note: uploaded cover art becomes publicly downloadable for 12 hours. | Only when `uguu.se` fails or is in its 15-minute failure cooldown. | Disable **Cover Art** |
+| **`raw.githubusercontent.com`** | Downloads `filters.txt` for title cleaning (`FetchRemoteFilters`) and `vlc-discord-icon.ico` (`EnsureModIconCached`). | `filters.txt`: every 6 hours when **Local Filters Only** is off. `vlc-discord-icon.ico`: once when Toast Notifications or System Tray Icon needs the icon. | Enable **Local Filters Only** (for `filters.txt`); disable **Toast Notifications** and **Show System Tray Icon** (for `.ico`) |
+| **Presence image hosts** (`image.tmdb.org`, TVMaze CDN, `tse1.mm.bing.net`, `uguu.se`, `tmpfiles.org`) | Downloads the active cover-art image URL to render the notification icon (`ShowSystemToast`). | When a new track starts and **Toast Notifications** is enabled. | Disable **Toast Notifications** |
 
-These requests are only used for artwork, metadata scraping, uploads, notifications, and media title cleaning.
+Separately, when **Enable Media Site Button** is on, your Discord status includes a public **View Details** link to `vlc-rpc.vercel.app` (including your optional Easter Egg Instagram handle/message). The mod itself does not contact `vlc-rpc.vercel.app`; only users who click the button in Discord visit it.
 
 ## Support & Feedback
 
@@ -152,9 +157,9 @@ Found a bug, have a suggestion, or need help?
   - ShowNotifications: false
     $name: Toast Notifications
     $description: "Shows a Windows notification when a new file starts playing."
-  - EnableTrayIcon: true
+  - EnableTrayIcon: false
     $name: Show System Tray Icon
-    $description: "Shows a tray icon while VLC is running to quickly toggle mod settings."
+    $description: "Shows a tray icon while VLC is running to open Windhawk or quickly toggle mod settings. Quick toggles require Windhawk 2.0+ and prompt for UAC on standard (non-portable) installs."
   - ShowChapter: false
     $name: Show Chapter Number
     $description: "Displays the current chapter alongside the episode or track info."
@@ -222,15 +227,15 @@ Found a bug, have a suggestion, or need help?
   - CustomUrl: ""
     $name: Custom Search URL
     $description: "Only used when Search Button is set to Custom. Paste the base search URL here. Example: https://myanimelist.net/search/all?q="
-  - EnableMediaSiteButton: true
+  - EnableMediaSiteButton: false
     $name: "Enable Media Site Button"
-    $description: "Adds an extra button to your Discord status linking directly to the movie or TV show on vlc-rpc.vercel.app when a match is found."
+    $description: "Adds an extra 'View Details' button to your Discord status linking publicly to the matched movie or TV show on vlc-rpc.vercel.app."
   - EasterEggIg: ""
     $name: "Easter Egg: Instagram"
-    $description: "Your Instagram handle to show on the Media Site."
+    $description: "Optional Instagram handle appended to the public vlc-rpc.vercel.app link (?ig=...) shown on your Discord profile when Media Site Button is enabled."
   - EasterEggMsg: ""
     $name: "Easter Egg: Custom Message"
-    $description: "A custom message to show on the Media Site (limit: 80 characters)."
+    $description: "Optional custom message (up to 80 chars) appended to the public vlc-rpc.vercel.app link (&msg=...) shown on your Discord profile when Media Site Button is enabled."
   $name: "Search Button Customization"
 
 - AdvancedGroup:
@@ -265,6 +270,9 @@ Found a bug, have a suggestion, or need help?
 #include <optional>
 #include <chrono>
 #include <ctime>
+#include <memory>
+
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
 // =============================================================
 // ⚙️ GLOBALS
@@ -287,7 +295,9 @@ Found a bug, have a suggestion, or need help?
 #define ID_TRAY_OPEN_WINDHAWK          1015
 
 NOTIFYICONDATAW g_nid = { sizeof(NOTIFYICONDATAW) };
-HWND g_hTrayWnd = NULL;
+std::atomic<HWND> g_hTrayWnd{nullptr};
+HANDLE g_trayReadyEvent = NULL;
+UINT g_wmTaskbarCreated = 0;
 [[clang::no_destroy]] std::optional<std::thread> g_trayThread;
 
 ULONG_PTR g_gdiplusToken = 0;
@@ -326,13 +336,62 @@ std::map<std::string, bool> g_fetchInProgress;
 std::mutex g_cacheMutex;
 std::mutex g_diskMutex;
 std::mutex g_sessionMutex;
+std::mutex g_activeRequestsMutex;
+std::vector<HINTERNET> g_activeRequests;
 std::mutex g_uploadHostMutex;
 std::chrono::steady_clock::time_point g_uguuCooldownUntil{};
 constexpr int kUguuCooldownMinutes = 15;
 HINTERNET g_hWinHttpSession = NULL;
 
+class ScopedRequestHandle {
+public:
+    explicit ScopedRequestHandle(HINTERNET hRequest) : m_hRequest(hRequest) {
+        if (m_hRequest) {
+            std::lock_guard<std::mutex> lock(g_activeRequestsMutex);
+            g_activeRequests.push_back(m_hRequest);
+        }
+    }
+    ~ScopedRequestHandle() { Close(); }
+    ScopedRequestHandle(const ScopedRequestHandle&) = delete;
+    ScopedRequestHandle& operator=(const ScopedRequestHandle&) = delete;
+
+    void Close() {
+        if (!m_hRequest) return;
+        bool shouldClose = false;
+        {
+            std::lock_guard<std::mutex> lock(g_activeRequestsMutex);
+            auto it = std::find(g_activeRequests.begin(), g_activeRequests.end(), m_hRequest);
+            if (it != g_activeRequests.end()) {
+                g_activeRequests.erase(it);
+                shouldClose = true;
+            }
+        }
+        if (shouldClose) {
+            WinHttpCloseHandle(m_hRequest);
+        }
+        m_hRequest = NULL;
+    }
+
+private:
+    HINTERNET m_hRequest = NULL;
+};
+
+void CloseAllActiveRequests() {
+    std::vector<HINTERNET> toClose;
+    {
+        std::lock_guard<std::mutex> lock(g_activeRequestsMutex);
+        toClose.swap(g_activeRequests);
+    }
+    for (HINTERNET hReq : toClose) {
+        if (hReq) WinHttpCloseHandle(hReq);
+    }
+}
+
 HINTERNET GetSharedWinHttpSession() {
     std::lock_guard<std::mutex> lock(g_sessionMutex);
+    if (g_stopThread.load()) {
+        return NULL;
+    }
     if (!g_hWinHttpSession) {
         g_hWinHttpSession = WinHttpOpen(L"VLC-RPC-Mod/2.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
         if (g_hWinHttpSession) {
@@ -430,7 +489,6 @@ std::wstring StrToWStr(const std::string& str) {
 
 std::string GetStringSettingSafe(PCWSTR name) {
     PCWSTR val = Wh_GetStringSetting(name);
-    if (!val) return "";
     std::wstring wval(val);
     Wh_FreeStringSetting(val);
     return WStrToStr(wval);
@@ -828,9 +886,10 @@ std::string FetchHttps(const std::wstring& host, const std::wstring& path) {
     if (hConnect) {
         HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path.c_str(), NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
         if (hRequest) {
+            ScopedRequestHandle reqGuard(hRequest);
             std::wstring headers = L"User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36\r\n";
-            if (g_stopThread.load()) { WinHttpCloseHandle(hRequest); WinHttpCloseHandle(hConnect); return ""; }
-            if (WinHttpSendRequest(hRequest, headers.c_str(), headers.length(), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+            if (!g_stopThread.load() &&
+                WinHttpSendRequest(hRequest, headers.c_str(), headers.length(), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
                 WinHttpReceiveResponse(hRequest, NULL)) {
                 
                 DWORD dwSize = 0;
@@ -843,7 +902,7 @@ std::string FetchHttps(const std::wstring& host, const std::wstring& path) {
                         result.append(buffer.data(), dwDownloaded);
                     }
                 } while (dwSize > 0);
-            } else {
+            } else if (!g_stopThread.load()) {
                 DWORD err = GetLastError();
                 std::wstring cleanPath = path;
                 size_t apiKeyPos = cleanPath.find(L"api_key=");
@@ -857,7 +916,7 @@ std::string FetchHttps(const std::wstring& host, const std::wstring& path) {
                 }
                 Wh_Log(L"FetchHttps failed for %s%s (WinHttp error: %lu)", host.c_str(), cleanPath.c_str(), err);
             }
-            WinHttpCloseHandle(hRequest);
+            reqGuard.Close();
         }
         WinHttpCloseHandle(hConnect);
     }
@@ -928,21 +987,151 @@ bool ReadFileBytes(const std::wstring& path, std::vector<char>& data) {
 struct MultipartUploadResponse {
     bool transportOk = false;
     DWORD statusCode = 0;
-    DWORD winHttpError = 0;
     std::string body;
 };
 
-std::string GetCoverUploadFilename(const std::string& filePath) {
-    size_t slashPos = filePath.find_last_of("\\/");
-    size_t dotPos = filePath.find_last_of('.');
-    if (dotPos != std::string::npos && (slashPos == std::string::npos || dotPos > slashPos)) {
-        std::string ext = filePath.substr(dotPos);
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-        if (ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".webp" || ext == ".gif" || ext == ".bmp") {
-            return "cover" + ext;
+bool GetGdiplusEncoderClsid(const WCHAR* formatMime, CLSID* outClsid) {
+    UINT num = 0, size = 0;
+    Gdiplus::GetImageEncodersSize(&num, &size);
+    if (size == 0) return false;
+
+    std::vector<BYTE> buf(size);
+    Gdiplus::ImageCodecInfo* codecs = reinterpret_cast<Gdiplus::ImageCodecInfo*>(buf.data());
+    if (Gdiplus::GetImageEncoders(num, size, codecs) != Gdiplus::Ok) return false;
+
+    for (UINT i = 0; i < num; ++i) {
+        if (wcscmp(codecs[i].MimeType, formatMime) == 0) {
+            *outClsid = codecs[i].Clsid;
+            return true;
         }
     }
-    return "cover.jpg";
+    return false;
+}
+
+bool ValidateAndSanitizeCoverImage(
+    const std::string& filePath,
+    const std::vector<char>& rawData,
+    std::vector<char>& outData,
+    std::string& outFilename
+) {
+    size_t slashPos = filePath.find_last_of("\\/");
+    size_t dotPos = filePath.find_last_of('.');
+    if (dotPos == std::string::npos || (slashPos != std::string::npos && dotPos < slashPos)) {
+        Wh_Log(L"[UploadLocalArtwork] Refusing file without a recognized image extension: %S", filePath.c_str());
+        return false;
+    }
+
+    std::string ext = filePath.substr(dotPos);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+
+    const unsigned char* bytes = reinterpret_cast<const unsigned char*>(rawData.data());
+    size_t n = rawData.size();
+    bool magicOk = false;
+    bool isWebp = false;
+
+    if (ext == ".jpg" || ext == ".jpeg") {
+        magicOk = (n >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF);
+    } else if (ext == ".png") {
+        magicOk = (n >= 8 && memcmp(bytes, "\x89PNG\r\n\x1A\n", 8) == 0);
+    } else if (ext == ".gif") {
+        magicOk = (n >= 6 && (memcmp(bytes, "GIF87a", 6) == 0 || memcmp(bytes, "GIF89a", 6) == 0));
+    } else if (ext == ".bmp") {
+        magicOk = (n >= 2 && bytes[0] == 'B' && bytes[1] == 'M');
+    } else if (ext == ".webp") {
+        isWebp = true;
+        if (n >= 16 && memcmp(bytes, "RIFF", 4) == 0 && memcmp(bytes + 8, "WEBP", 4) == 0) {
+            uint32_t riffLen = (uint32_t)bytes[4] | ((uint32_t)bytes[5] << 8) | ((uint32_t)bytes[6] << 16) | ((uint32_t)bytes[7] << 24);
+            bool hasVp8Chunk = (memcmp(bytes + 12, "VP8 ", 4) == 0 || memcmp(bytes + 12, "VP8L", 4) == 0 || memcmp(bytes + 12, "VP8X", 4) == 0);
+            magicOk = hasVp8Chunk && riffLen >= 8 && (uint64_t)riffLen + 8 <= n;
+        }
+    } else {
+        Wh_Log(L"[UploadLocalArtwork] Refusing unsupported artwork extension '%S'.", ext.c_str());
+        return false;
+    }
+
+    if (!magicOk) {
+        Wh_Log(L"[UploadLocalArtwork] File bytes do not match extension '%S'; refusing upload.", ext.c_str());
+        return false;
+    }
+
+    // Re-encode through GDI+ so only decoded image data (no EXIF/trailing payloads) leaves the machine.
+    IStream* inStream = nullptr;
+    HGLOBAL hInMem = GlobalAlloc(GMEM_MOVEABLE, rawData.size());
+    if (hInMem) {
+        void* pIn = GlobalLock(hInMem);
+        if (pIn) {
+            memcpy(pIn, rawData.data(), rawData.size());
+            GlobalUnlock(hInMem);
+            if (FAILED(CreateStreamOnHGlobal(hInMem, TRUE, &inStream))) {
+                GlobalFree(hInMem);
+                inStream = nullptr;
+            }
+        } else {
+            GlobalFree(hInMem);
+        }
+    }
+
+    if (!inStream) {
+        Wh_Log(L"[UploadLocalArtwork] Failed to allocate stream for image validation.");
+        return false;
+    }
+
+    std::unique_ptr<Gdiplus::Bitmap> bmp(Gdiplus::Bitmap::FromStream(inStream));
+    inStream->Release();
+
+    if (!bmp || bmp->GetLastStatus() != Gdiplus::Ok || bmp->GetWidth() == 0 || bmp->GetHeight() == 0) {
+        if (isWebp) {
+            // Standard GDI+ builds without WIC WebP codec cannot decode WebP; magic-byte check already passed.
+            outData = rawData;
+            outFilename = "cover.webp";
+            return true;
+        }
+        Wh_Log(L"[UploadLocalArtwork] GDI+ failed to decode '%S' image; refusing upload.", ext.c_str());
+        return false;
+    }
+
+    const bool encodeAsJpeg = (ext == ".jpg" || ext == ".jpeg");
+    const WCHAR* targetMime = encodeAsJpeg ? L"image/jpeg" : L"image/png";
+    outFilename = encodeAsJpeg ? "cover.jpg" : "cover.png";
+
+    CLSID encoderClsid{};
+    if (!GetGdiplusEncoderClsid(targetMime, &encoderClsid)) {
+        Wh_Log(L"[UploadLocalArtwork] Could not find GDI+ encoder for %s.", targetMime);
+        return false;
+    }
+
+    IStream* outStream = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(NULL, TRUE, &outStream)) || !outStream) {
+        Wh_Log(L"[UploadLocalArtwork] Failed to create output stream for re-encoding.");
+        return false;
+    }
+
+    Gdiplus::Status saveStatus = bmp->Save(outStream, &encoderClsid, nullptr);
+    if (saveStatus != Gdiplus::Ok) {
+        outStream->Release();
+        Wh_Log(L"[UploadLocalArtwork] GDI+ re-encode failed (status %d).", (int)saveStatus);
+        return false;
+    }
+
+    HGLOBAL hOutMem = NULL;
+    if (FAILED(GetHGlobalFromStream(outStream, &hOutMem)) || !hOutMem) {
+        outStream->Release();
+        return false;
+    }
+
+    SIZE_T outSize = GlobalSize(hOutMem);
+    void* pOut = GlobalLock(hOutMem);
+    if (!pOut || outSize == 0 || outSize > 10 * 1024 * 1024) {
+        if (pOut) GlobalUnlock(hOutMem);
+        outStream->Release();
+        Wh_Log(L"[UploadLocalArtwork] Re-encoded image size invalid (%llu bytes).", (unsigned long long)outSize);
+        return false;
+    }
+
+    outData.assign(reinterpret_cast<const char*>(pOut), reinterpret_cast<const char*>(pOut) + outSize);
+    GlobalUnlock(hOutMem);
+    outStream->Release();
+    return true;
 }
 
 MultipartUploadResponse PostMultipartFile(
@@ -968,83 +1157,84 @@ MultipartUploadResponse PostMultipartFile(
 
     HINTERNET hConnect = WinHttpConnect(hSession, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
     if (!hConnect) {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpConnect failed for %s (error %lu)", providerLabel, host, resp.winHttpError);
+        Wh_Log(L"[%s] WinHttpConnect failed for %s (error %lu)", providerLabel, host, GetLastError());
         return resp;
     }
 
     HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"POST", path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (!hRequest) {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpOpenRequest failed for %s%s (error %lu)", providerLabel, host, path, resp.winHttpError);
+        Wh_Log(L"[%s] WinHttpOpenRequest failed for %s%s (error %lu)", providerLabel, host, path, GetLastError());
         WinHttpCloseHandle(hConnect);
         return resp;
     }
 
-    // Use a generous timeout for large file uploads (60 s send + receive).
-    // The shared session only has 3 s timeouts which is far too short for a hi-res image.
-    WinHttpSetTimeouts(hRequest, 10000, 10000, 60000, 60000);
+    {
+        ScopedRequestHandle reqGuard(hRequest);
 
-    std::wstring header = L"Content-Type: multipart/form-data; boundary=" + StrToWStr(boundary);
-    if (!WinHttpAddRequestHeaders(hRequest, header.c_str(), (DWORD)-1L, WINHTTP_ADDREQ_FLAG_ADD)) {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpAddRequestHeaders failed (error %lu)", providerLabel, resp.winHttpError);
-        WinHttpCloseHandle(hRequest);
-        WinHttpCloseHandle(hConnect);
-        return resp;
-    }
+        // Use a generous timeout for large file uploads (60 s send + receive).
+        // The shared session only has 3 s timeouts which is far too short for a hi-res image.
+        WinHttpSetTimeouts(hRequest, 10000, 10000, 60000, 60000);
 
-    DWORD totalSize = (DWORD)(bodyHead.size() + fileData.size() + bodyTail.size());
-    if (!WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, totalSize, 0)) {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpSendRequest failed for %s%s (error %lu)", providerLabel, host, path, resp.winHttpError);
-        WinHttpCloseHandle(hRequest);
-        WinHttpCloseHandle(hConnect);
-        return resp;
-    }
-
-    DWORD bytesWritten = 0;
-    if (!WinHttpWriteData(hRequest, bodyHead.c_str(), (DWORD)bodyHead.size(), &bytesWritten) ||
-        !WinHttpWriteData(hRequest, fileData.data(), (DWORD)fileData.size(), &bytesWritten) ||
-        !WinHttpWriteData(hRequest, bodyTail.c_str(), (DWORD)bodyTail.size(), &bytesWritten)) {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpWriteData failed (error %lu)", providerLabel, resp.winHttpError);
-        WinHttpCloseHandle(hRequest);
-        WinHttpCloseHandle(hConnect);
-        return resp;
-    }
-
-    if (WinHttpReceiveResponse(hRequest, NULL)) {
-        DWORD scSize = sizeof(resp.statusCode);
-        WinHttpQueryHeaders(hRequest,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &resp.statusCode, &scSize, WINHTTP_NO_HEADER_INDEX);
-
-        DWORD dwSize = 0, dwDownloaded = 0;
-        do {
-            if (!WinHttpQueryDataAvailable(hRequest, &dwSize)) break;
-            if (dwSize == 0) break;
-            std::vector<char> respBuf(dwSize + 1);
-            if (WinHttpReadData(hRequest, respBuf.data(), dwSize, &dwDownloaded)) {
-                resp.body.append(respBuf.data(), dwDownloaded);
-            }
-        } while (dwSize > 0);
-
-        while (!resp.body.empty() && (resp.body.back() == '\n' || resp.body.back() == '\r')) {
-            resp.body.pop_back();
+        std::wstring header = L"Content-Type: multipart/form-data; boundary=" + StrToWStr(boundary);
+        if (!WinHttpAddRequestHeaders(hRequest, header.c_str(), (DWORD)-1L, WINHTTP_ADDREQ_FLAG_ADD)) {
+            Wh_Log(L"[%s] WinHttpAddRequestHeaders failed (error %lu)", providerLabel, GetLastError());
+            WinHttpCloseHandle(hConnect);
+            return resp;
         }
-        resp.transportOk = true;
-    } else {
-        resp.winHttpError = GetLastError();
-        Wh_Log(L"[%s] WinHttpReceiveResponse failed (error %lu)", providerLabel, resp.winHttpError);
-    }
 
-    WinHttpCloseHandle(hRequest);
+        if (g_stopThread.load()) {
+            WinHttpCloseHandle(hConnect);
+            return resp;
+        }
+
+        DWORD totalSize = (DWORD)(bodyHead.size() + fileData.size() + bodyTail.size());
+        if (!WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, totalSize, 0)) {
+            Wh_Log(L"[%s] WinHttpSendRequest failed for %s%s (error %lu)", providerLabel, host, path, GetLastError());
+            WinHttpCloseHandle(hConnect);
+            return resp;
+        }
+
+        DWORD bytesWritten = 0;
+        if (!WinHttpWriteData(hRequest, bodyHead.c_str(), (DWORD)bodyHead.size(), &bytesWritten) ||
+            !WinHttpWriteData(hRequest, fileData.data(), (DWORD)fileData.size(), &bytesWritten) ||
+            !WinHttpWriteData(hRequest, bodyTail.c_str(), (DWORD)bodyTail.size(), &bytesWritten)) {
+            Wh_Log(L"[%s] WinHttpWriteData failed (error %lu)", providerLabel, GetLastError());
+            WinHttpCloseHandle(hConnect);
+            return resp;
+        }
+
+        if (WinHttpReceiveResponse(hRequest, NULL)) {
+            DWORD scSize = sizeof(resp.statusCode);
+            WinHttpQueryHeaders(hRequest,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &resp.statusCode, &scSize, WINHTTP_NO_HEADER_INDEX);
+
+            DWORD dwSize = 0, dwDownloaded = 0;
+            do {
+                if (!WinHttpQueryDataAvailable(hRequest, &dwSize)) break;
+                if (dwSize == 0) break;
+                std::vector<char> respBuf(dwSize + 1);
+                if (WinHttpReadData(hRequest, respBuf.data(), dwSize, &dwDownloaded)) {
+                    resp.body.append(respBuf.data(), dwDownloaded);
+                }
+            } while (dwSize > 0);
+
+            while (!resp.body.empty() && (resp.body.back() == '\n' || resp.body.back() == '\r')) {
+                resp.body.pop_back();
+            }
+            resp.transportOk = true;
+        } else {
+            Wh_Log(L"[%s] WinHttpReceiveResponse failed (error %lu)", providerLabel, GetLastError());
+        }
+
+        reqGuard.Close();
+    }
     WinHttpCloseHandle(hConnect);
     return resp;
 }
 
-std::string UploadToUguu(const std::vector<char>& fileData, const std::string& filename) {
+std::string UploadToUguu(const std::vector<char>& fileData, const std::string& filename, bool& outShouldCooldown) {
+    outShouldCooldown = false;
     double fileSizeMB = (double)fileData.size() / (1024.0 * 1024.0);
     Wh_Log(L"Uploading %.2f MB (%S) to uguu.se...", fileSizeMB, filename.c_str());
 
@@ -1060,6 +1250,7 @@ std::string UploadToUguu(const std::vector<char>& fileData, const std::string& f
         L"uguu.se", L"/upload.php", boundary, bodyHead, fileData, bodyTail, L"UploadToUguu"
     );
     if (!resp.transportOk) {
+        outShouldCooldown = true;
         return "";
     }
 
@@ -1072,6 +1263,9 @@ std::string UploadToUguu(const std::vector<char>& fileData, const std::string& f
     } else {
         std::string preview = resp.body.substr(0, 200);
         Wh_Log(L"Upload failed (HTTP %lu): %S", resp.statusCode, preview.c_str());
+        if (resp.statusCode == 0 || resp.statusCode >= 500 || resp.statusCode == 403 || resp.statusCode == 429) {
+            outShouldCooldown = true;
+        }
         return "";
     }
 
@@ -1162,12 +1356,17 @@ std::string UploadLocalArtwork(const std::string& fileUrl) {
     if (filePrefix != std::string::npos) pathStr = pathStr.substr(filePrefix + 8);
     for (auto& c : pathStr) if (c == '/') c = '\\';
 
-    std::vector<char> fileData;
-    if (!ReadFileBytes(StrToWStr(pathStr), fileData)) {
+    std::vector<char> rawData;
+    if (!ReadFileBytes(StrToWStr(pathStr), rawData)) {
         return "";
     }
 
-    std::string uploadFilename = GetCoverUploadFilename(pathStr);
+    std::vector<char> fileData;
+    std::string uploadFilename;
+    if (!ValidateAndSanitizeCoverImage(pathStr, rawData, fileData, uploadFilename)) {
+        return "";
+    }
+
     double fileSizeMB = (double)fileData.size() / (1024.0 * 1024.0);
     Wh_Log(L"Starting upload for %.2f MB (%S)...", fileSizeMB, uploadFilename.c_str());
 
@@ -1184,16 +1383,21 @@ std::string UploadLocalArtwork(const std::string& fileUrl) {
     }
 
     if (!skipUguu) {
-        std::string uguuUrl = UploadToUguu(fileData, uploadFilename);
+        bool shouldCooldown = false;
+        std::string uguuUrl = UploadToUguu(fileData, uploadFilename, shouldCooldown);
         if (!uguuUrl.empty()) {
             return uguuUrl;
         }
-        {
-            std::lock_guard<std::mutex> lock(g_uploadHostMutex);
-            g_uguuCooldownUntil = std::chrono::steady_clock::now() + std::chrono::minutes(kUguuCooldownMinutes);
+        if (shouldCooldown) {
+            {
+                std::lock_guard<std::mutex> lock(g_uploadHostMutex);
+                g_uguuCooldownUntil = std::chrono::steady_clock::now() + std::chrono::minutes(kUguuCooldownMinutes);
+            }
+            Wh_Log(L"uguu.se failed; entering %d-minute cooldown and falling back to tmpfiles.org...",
+                   kUguuCooldownMinutes);
+        } else {
+            Wh_Log(L"uguu.se rejected upload; falling back to tmpfiles.org without cooldown...");
         }
-        Wh_Log(L"uguu.se failed; entering %d-minute cooldown and falling back to tmpfiles.org...",
-               kUguuCooldownMinutes);
     }
 
     std::string tmpfilesUrl = UploadToTmpfiles(fileData, uploadFilename);
@@ -1405,7 +1609,7 @@ bool LoadMetadataFromDisk(const std::string& cacheKey, TvShowMetadata& outMeta) 
                 pos = next + 3;
             }
             parts.push_back(line.substr(pos));
-            if (parts.size() >= 9) {
+            if (parts.size() >= 10 && !parts[9].empty()) {
                 long long ts = 0;
                 try { ts = std::stoll(parts[1]); } catch (...) {}
                 if (ts > 0 && difftime(now, (time_t)ts) >= 2592000) {
@@ -1420,7 +1624,7 @@ bool LoadMetadataFromDisk(const std::string& cacheKey, TvShowMetadata& outMeta) 
                 outMeta.genres = parts[6];
                 outMeta.runtime = parts[7];
                 outMeta.showType = parts[8];
-                if (parts.size() >= 10) outMeta.mediaId = parts[9];
+                outMeta.mediaId = parts[9];
                 Wh_Log(L"Loaded metadata from disk cache for %S", cacheKey.c_str());
                 return true;
             }
@@ -1995,8 +2199,32 @@ void FetchRemoteFilters(bool strictLocalMode) {
 }
 
 // =============================================================
-// 5. NOTIFICATIONS
+// 5. NOTIFICATIONS & ICON HELPERS
 // =============================================================
+
+std::wstring EnsureModIconCached() {
+    WCHAR storagePath[MAX_PATH];
+    if (!Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
+        return L"";
+    }
+    std::wstring iconPath = std::wstring(storagePath) + L"\\vlc-discord-icon.ico";
+    struct _stat result;
+    if (_wstat(iconPath.c_str(), &result) != 0) {
+        const WH_URL_CONTENT* content = Wh_GetUrlContent(
+            L"https://raw.githubusercontent.com/ciizerr/vlc-discord-rpc-archive/main/assets/vlc-discord-icon.ico",
+            nullptr
+        );
+        if (content && content->length > 0) {
+            std::ofstream out(iconPath.c_str(), std::ios::binary | std::ios::trunc);
+            if (out.is_open()) {
+                out.write((const char*)content->data, content->length);
+                out.close();
+            }
+        }
+        if (content) Wh_FreeUrlContent(content);
+    }
+    return iconPath;
+}
 
 void ShowSystemToast(const std::wstring& title, const std::wstring& message, const std::string& imageUrl) {
     RunAsync([title, message, imageUrl]() {
@@ -2045,23 +2273,7 @@ void ShowSystemToast(const std::wstring& title, const std::wstring& message, con
             }
         }
 
-        WCHAR storagePath[MAX_PATH];
-        std::wstring defaultIconPath = L"";
-        if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
-            defaultIconPath = std::wstring(storagePath) + L"\\vlc-discord-icon.ico";
-            struct _stat result;
-            if (_wstat(defaultIconPath.c_str(), &result) != 0) {
-                const WH_URL_CONTENT* content = Wh_GetUrlContent(L"https://raw.githubusercontent.com/ciizerr/vlc-discord-rpc-archive/main/assets/vlc-discord-icon.ico", nullptr);
-                if (content && content->length > 0) {
-                    std::ofstream out(defaultIconPath.c_str(), std::ios::binary | std::ios::trunc);
-                    if (out.is_open()) {
-                        out.write((const char*)content->data, content->length);
-                        out.close();
-                    }
-                }
-                if (content) Wh_FreeUrlContent(content);
-            }
-        }
+        std::wstring defaultIconPath = EnsureModIconCached();
         
         HWND hwnd = CreateWindowExW(0, L"STATIC", L"VLC-RPC-Toast", WS_OVERLAPPED, 0, 0, 0, 0, NULL, NULL, NULL, NULL);
         if (!hwnd) {
@@ -2176,6 +2388,8 @@ void Worker() {
     std::string myBtnLabel = GetStringSettingSafe(L"ButtonGroup.ButtonLabel");
     if (myBtnLabel.empty()) myBtnLabel = "Search This";
     myBtnLabel = SanitizeString(myBtnLabel);
+
+    bool bEnableMediaSiteButton = Wh_GetIntSetting(L"ButtonGroup.EnableMediaSiteButton");
 
     std::string easterEggIg = GetStringSettingSafe(L"ButtonGroup.EasterEggIg");
     easterEggIg = SanitizeString(easterEggIg);
@@ -2808,13 +3022,10 @@ void Worker() {
                                     js += ",\"timestamps\":{\"start\":" + NumToStr(anchorStart) + ",\"end\":" + NumToStr(anchorEnd) + "}";
                                 }
                                 
-                                bool bEnableMediaSiteButton = Wh_GetIntSetting(L"ButtonGroup.EnableMediaSiteButton");
                                 std::string buttonsArr = "[{\"label\":\"" + myBtnLabel + "\",\"url\":\"" + btnUrl + "\"}";
                                 if (bEnableMediaSiteButton && foundValidMediaMeta && !activeMeta.mediaId.empty()) {
                                     std::string mediaSiteId = activeMeta.mediaId;
-                                    size_t dashPos = mediaSiteId.find('-');
-                                    if (dashPos != std::string::npos) mediaSiteId[dashPos] = '/';
-                                    
+
                                     std::string mediaSiteUrl;
                                     if (isTvDetected) {
                                         mediaSiteUrl = "https://vlc-rpc.vercel.app/show/" + mediaSiteId + "/season/" + NumToStr(tvSeason) + "/episode/" + NumToStr(tvEpisode);
@@ -2898,9 +3109,58 @@ void Worker() {
     if (hSession) WinHttpCloseHandle(hSession);
 }
 
+std::wstring GetWindhawkAppRoot() {
+    HMODULE hWh = GetModuleHandleW(L"windhawk.dll");
+    if (hWh) {
+        WCHAR dllPath[MAX_PATH];
+        DWORD len = GetModuleFileNameW(hWh, dllPath, ARRAYSIZE(dllPath));
+        if (len > 0 && len < ARRAYSIZE(dllPath)) {
+            std::wstring dir(dllPath, len);
+            while (true) {
+                size_t slash = dir.find_last_of(L"\\/");
+                if (slash == std::wstring::npos) break;
+                dir = dir.substr(0, slash);
+                std::wstring candidateExe = dir + L"\\windhawk.exe";
+                if (GetFileAttributesW(candidateExe.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    return dir;
+                }
+            }
+        }
+    }
+
+    HKEY hKey = NULL;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Windhawk", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        WCHAR regPath[MAX_PATH];
+        DWORD regSize = sizeof(regPath);
+        DWORD regType = 0;
+        if (RegQueryValueExW(hKey, L"InstallLocation", NULL, &regType, reinterpret_cast<LPBYTE>(regPath), &regSize) == ERROR_SUCCESS &&
+            (regType == REG_SZ || regType == REG_EXPAND_SZ) && regSize >= sizeof(WCHAR)) {
+            RegCloseKey(hKey);
+            return std::wstring(regPath);
+        }
+        RegCloseKey(hKey);
+    }
+
+    return L"C:\\Program Files\\Windhawk";
+}
+
 LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (g_wmTaskbarCreated && msg == g_wmTaskbarCreated) {
+        if (!Shell_NotifyIconW(NIM_ADD, &g_nid)) {
+            Wh_Log(L"[Tray] Failed to re-add tray icon after Explorer restart.");
+        }
+        return 0;
+    }
+
     if (msg == WM_TRAYICON) {
         if (lParam == WM_RBUTTONUP || lParam == WM_LBUTTONUP) {
+            std::wstring appRoot = GetWindhawkAppRoot();
+            std::wstring cliPath = appRoot + L"\\windhawk-cli.exe";
+            std::wstring uiPath = appRoot + L"\\windhawk.exe";
+            std::wstring iniPath = appRoot + L"\\windhawk.ini";
+            bool hasCli = (GetFileAttributesW(cliPath.c_str()) != INVALID_FILE_ATTRIBUTES);
+            bool isPortable = (GetPrivateProfileIntW(L"Storage", L"Portable", 0, iniPath.c_str()) != 0);
+
             POINT pt;
             GetCursorPos(&pt);
             HMENU hMenu = CreatePopupMenu();
@@ -2920,22 +3180,26 @@ LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             bool bCleanTitles = Wh_GetIntSetting(L"FilterGroup.EnableMetadataCleaner");
             bool bLocalFilters = Wh_GetIntSetting(L"FilterGroup.StrictLocalMode");
 
-            AppendMenuW(hMenu, MF_STRING | (bCoverArt ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_COVER_ART, L"Cover Art");
-            AppendMenuW(hMenu, MF_STRING | (bQualityTags ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_QUALITY_TAGS, L"Quality Tags");
-            AppendMenuW(hMenu, MF_STRING | (bMinimalMode ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_MINIMAL_MODE, L"Minimal Mode");
-            AppendMenuW(hMenu, MF_STRING | (bToastNotifs ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TOAST_NOTIFS, L"Toast Notifications");
-            AppendMenuW(hMenu, MF_STRING | (bChapter ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_CHAPTER, L"Show Chapter");
-            AppendMenuW(hMenu, MF_STRING | (bAudioLang ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUDIO_LANG, L"Show Audio Language");
-            AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
-            AppendMenuW(hMenu, MF_STRING | (bTmdb ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TMDB, L"TMDB Scraper");
-            AppendMenuW(hMenu, MF_STRING | (bTvMaze ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TVMAZE, L"TVMaze Scraper");
-            AppendMenuW(hMenu, MF_STRING | (bRating ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_RATING, L"Show Rating");
-            AppendMenuW(hMenu, MF_STRING | (bGenres ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_GENRES, L"Show Genres");
-            AppendMenuW(hMenu, MF_STRING | (bRuntime ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_RUNTIME, L"Show Runtime");
-            AppendMenuW(hMenu, MF_STRING | (bMediaType ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_MEDIA_TYPE, L"Show Media Type");
-            AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
-            AppendMenuW(hMenu, MF_STRING | (bCleanTitles ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_CLEAN_TITLES, L"Clean Media Titles");
-            AppendMenuW(hMenu, MF_STRING | (bLocalFilters ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_LOCAL_FILTERS, L"Local Filters Only");
+            if (hasCli) {
+                AppendMenuW(hMenu, MF_STRING | (bCoverArt ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_COVER_ART, L"Cover Art");
+                AppendMenuW(hMenu, MF_STRING | (bQualityTags ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_QUALITY_TAGS, L"Quality Tags");
+                AppendMenuW(hMenu, MF_STRING | (bMinimalMode ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_MINIMAL_MODE, L"Minimal Mode");
+                AppendMenuW(hMenu, MF_STRING | (bToastNotifs ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TOAST_NOTIFS, L"Toast Notifications");
+                AppendMenuW(hMenu, MF_STRING | (bChapter ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_CHAPTER, L"Show Chapter");
+                AppendMenuW(hMenu, MF_STRING | (bAudioLang ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_AUDIO_LANG, L"Show Audio Language");
+                AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+                AppendMenuW(hMenu, MF_STRING | (bTmdb ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TMDB, L"TMDB Scraper");
+                AppendMenuW(hMenu, MF_STRING | (bTvMaze ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_TVMAZE, L"TVMaze Scraper");
+                AppendMenuW(hMenu, MF_STRING | (bRating ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_RATING, L"Show Rating");
+                AppendMenuW(hMenu, MF_STRING | (bGenres ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_GENRES, L"Show Genres");
+                AppendMenuW(hMenu, MF_STRING | (bRuntime ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_RUNTIME, L"Show Runtime");
+                AppendMenuW(hMenu, MF_STRING | (bMediaType ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_MEDIA_TYPE, L"Show Media Type");
+                AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+                AppendMenuW(hMenu, MF_STRING | (bCleanTitles ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_CLEAN_TITLES, L"Clean Media Titles");
+                AppendMenuW(hMenu, MF_STRING | (bLocalFilters ? MF_CHECKED : MF_UNCHECKED), ID_TRAY_LOCAL_FILTERS, L"Local Filters Only");
+            } else {
+                AppendMenuW(hMenu, MF_STRING | MF_GRAYED, 0, L"Quick toggles require Windhawk 2.0+");
+            }
             AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
             AppendMenuW(hMenu, MF_STRING, ID_TRAY_OPEN_WINDHAWK, L"Open Windhawk Settings");
 
@@ -2946,8 +3210,11 @@ LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
             if (cmd != 0) {
                 if (cmd == ID_TRAY_OPEN_WINDHAWK) {
-                    ShellExecuteW(NULL, L"open", L"C:\\Program Files\\Windhawk\\windhawk.exe", NULL, NULL, SW_SHOWNORMAL);
-                } else {
+                    HINSTANCE res = ShellExecuteW(NULL, L"open", uiPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
+                    if ((INT_PTR)res <= 32) {
+                        Wh_Log(L"[Tray] Failed to launch Windhawk UI at %s (ShellExecute error %Id)", uiPath.c_str(), (INT_PTR)res);
+                    }
+                } else if (hasCli) {
                     const wchar_t* key = L"";
                     int newVal = 0;
                     switch (cmd) {
@@ -2968,14 +3235,23 @@ LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     }
                     
                     if (key[0] != L'\0') {
-                        wchar_t args[512];
-                        swprintf_s(args, 512, L"--app-root \"C:\\Program Files\\Windhawk\" mod settings set local@vlc-discord-rpc %ls=%d", key, newVal);
-                        ShellExecuteW(NULL, L"runas", L"C:\\Program Files\\Windhawk\\windhawk-cli.exe", args, NULL, SW_HIDE);
+                        wchar_t args[1024];
+                        swprintf_s(args, ARRAYSIZE(args), L"--app-root \"%ls\" mod settings set %ls %ls=%d",
+                                   appRoot.c_str(), WH_MOD_ID, key, newVal);
+                        LPCWSTR verb = isPortable ? L"open" : L"runas";
+                        HINSTANCE res = ShellExecuteW(NULL, verb, cliPath.c_str(), args, NULL, SW_HIDE);
+                        if ((INT_PTR)res <= 32) {
+                            Wh_Log(L"[Tray] Failed to run %s (verb=%s, ShellExecute error %Id)", cliPath.c_str(), verb, (INT_PTR)res);
+                        }
                     }
                 }
             }
         }
     } else if (msg == WM_CLOSE) {
+        DestroyWindow(hwnd);
+        return 0;
+    } else if (msg == WM_DESTROY) {
+        Shell_NotifyIconW(NIM_DELETE, &g_nid);
         PostQuitMessage(0);
         return 0;
     }
@@ -2983,31 +3259,51 @@ LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 }
 
 void TrayIconWorker() {
-    WNDCLASSW wc = {0};
+    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    HINSTANCE hModInst = reinterpret_cast<HINSTANCE>(&__ImageBase);
+
+    WNDCLASSW wc = {};
     wc.lpfnWndProc = TrayWndProc;
-    wc.hInstance = GetModuleHandle(NULL);
+    wc.hInstance = hModInst;
     wc.lpszClassName = L"VLCDiscordRPCTrayClass";
-    RegisterClassW(&wc);
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"[Tray] RegisterClassW failed (error %lu)", GetLastError());
+        if (g_trayReadyEvent) SetEvent(g_trayReadyEvent);
+        return;
+    }
     
-    g_hTrayWnd = CreateWindowExW(0, wc.lpszClassName, L"VLCDiscordRPCTray", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, wc.hInstance, NULL);
+    HWND hwnd = CreateWindowExW(
+        WS_EX_TOOLWINDOW,
+        wc.lpszClassName,
+        L"VLCDiscordRPCTray",
+        WS_POPUP,
+        0, 0, 0, 0,
+        nullptr, nullptr, hModInst, nullptr
+    );
+    g_hTrayWnd.store(hwnd);
+    if (g_trayReadyEvent) SetEvent(g_trayReadyEvent);
     
-    if (g_hTrayWnd) {
-        g_nid.hWnd = g_hTrayWnd;
+    if (hwnd) {
+        g_nid = { sizeof(NOTIFYICONDATAW) };
+        g_nid.hWnd = hwnd;
         g_nid.uID = 1;
         g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         g_nid.uCallbackMessage = WM_TRAYICON;
         wcscpy_s(g_nid.szTip, 128, L"VLC Discord RPC");
         
+        std::wstring iconPath = EnsureModIconCached();
         HICON hIcon = NULL;
-        WCHAR storagePath[MAX_PATH];
-        if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
-            std::wstring iconPath = std::wstring(storagePath) + L"\\vlc-discord-icon.ico";
+        if (!iconPath.empty()) {
             hIcon = (HICON)LoadImageW(NULL, iconPath.c_str(), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
         }
         if (!hIcon) hIcon = LoadIcon(NULL, IDI_APPLICATION);
         
         g_nid.hIcon = hIcon;
-        Shell_NotifyIconW(NIM_ADD, &g_nid);
+        if (!g_stopThread.load()) {
+            if (!Shell_NotifyIconW(NIM_ADD, &g_nid)) {
+                Wh_Log(L"[Tray] Shell_NotifyIconW(NIM_ADD) failed.");
+            }
+        }
         
         MSG msg;
         while (GetMessageW(&msg, NULL, 0, 0)) {
@@ -3015,9 +3311,13 @@ void TrayIconWorker() {
             DispatchMessageW(&msg);
         }
         
-        Shell_NotifyIconW(NIM_DELETE, &g_nid);
         if (hIcon) DestroyIcon(hIcon);
+    } else {
+        Wh_Log(L"[Tray] CreateWindowExW failed (error %lu)", GetLastError());
     }
+
+    g_hTrayWnd.store(nullptr);
+    UnregisterClassW(wc.lpszClassName, hModInst);
 }
 
 BOOL Wh_ModInit() {
@@ -3025,6 +3325,7 @@ BOOL Wh_ModInit() {
     Gdiplus::GdiplusStartup(&g_gdiplusToken, &gdiplusStartupInput, NULL);
     g_stopThread = false;
     if (Wh_GetIntSetting(L"DisplayGroup.EnableTrayIcon")) {
+        g_trayReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         g_trayThread.emplace(TrayIconWorker);
     }
     g_workerThread.emplace(Worker);
@@ -3034,9 +3335,9 @@ BOOL Wh_ModInit() {
 void Wh_ModUninit() {
     g_stopThread = true;
 
-    // Close the shared WinHttp session first — this aborts any in-flight async
-    // HTTP requests (scraper, artwork) immediately, so the thread joins below
-    // complete in milliseconds rather than waiting out 3-second per-request timeouts.
+    // Close all active request handles and the shared WinHttp session first so
+    // any in-flight HTTP requests (including long uploads) abort immediately.
+    CloseAllActiveRequests();
     {
         std::lock_guard<std::mutex> lock(g_sessionMutex);
         if (g_hWinHttpSession) {
@@ -3045,13 +3346,22 @@ void Wh_ModUninit() {
         }
     }
 
-    if (g_hTrayWnd) {
-        PostMessageW(g_hTrayWnd, WM_CLOSE, 0, 0);
+    if (g_trayThread) {
+        if (g_trayReadyEvent) {
+            WaitForSingleObject(g_trayReadyEvent, INFINITE);
+        }
+        if (HWND hwnd = g_hTrayWnd.load()) {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+        if (g_trayThread->joinable()) {
+            g_trayThread->join();
+        }
+        g_trayThread.reset();
     }
-    if (g_trayThread && g_trayThread->joinable()) {
-        g_trayThread->join();
+    if (g_trayReadyEvent) {
+        CloseHandle(g_trayReadyEvent);
+        g_trayReadyEvent = NULL;
     }
-    g_trayThread.reset();
 
     if (g_workerThread && g_workerThread->joinable()) {
         g_workerThread->join();
