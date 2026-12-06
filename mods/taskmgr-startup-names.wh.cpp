@@ -51,8 +51,6 @@ automatically on the first launch after installation.*
 */
 // ==/WindhawkModReadme==
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <windhawk_utils.h>
 
 #include <atomic>
@@ -138,9 +136,6 @@ HRESULT __cdecl GetDataHook(const void* pThis,
 
 BOOL Wh_ModInit() {
     HMODULE hTaskmgr = GetModuleHandleW(nullptr);
-    if (!hTaskmgr) {
-        return FALSE;
-    }
 
     WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {
@@ -154,8 +149,6 @@ BOOL Wh_ModInit() {
         {
             {
                 L"public: long __cdecl TaskManager::DataSources::IAsyncDataProvider<class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> >,class TaskManager::DataUnits::FileInfoDataUnit>::GetData(class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> > const &,class TaskManager::DataUnits::FileInfoDataUnit &)const ",
-                L"public: long __cdecl TaskManager::DataSources::IAsyncDataProvider<class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> >,class TaskManager::DataUnits::FileInfoDataUnit>::GetData(class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> > const &,class TaskManager::DataUnits::FileInfoDataUnit &) const",
-                L"public: long __cdecl TaskManager::DataSources::IAsyncDataProvider<class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> >,class TaskManager::DataUnits::FileInfoDataUnit>::GetData(class std::basic_string<unsigned short,struct std::char_traits<unsigned short>,class std::allocator<unsigned short> > const &,class TaskManager::DataUnits::FileInfoDataUnit &)const",
             },
             &g_originalGetData,
             GetDataHook,
@@ -183,5 +176,3 @@ BOOL Wh_ModInit() {
 void Wh_ModBeforeUninit() {
     g_unloading.store(true, std::memory_order_relaxed);
 }
-
-void Wh_ModUninit() {}
