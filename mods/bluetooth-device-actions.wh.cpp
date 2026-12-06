@@ -65,6 +65,7 @@ Source and issues:
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Data.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -143,24 +144,22 @@ struct Work {
     Identity identity;
     bool connect;
     bool unpair = false;
+    std::shared_ptr<std::atomic_bool> completed;
 };
 static std::mutex workMutex;
 static std::condition_variable workCv;
 static std::deque<Work> queue;
 static HANDLE worker = nullptr;
-static void Enqueue(Identity const& i, bool connect) {
+static bool Enqueue(Identity const& i,
+                    bool connect,
+                    bool unpair = false,
+                    std::shared_ptr<std::atomic_bool> completed = {}) {
     std::lock_guard lock(workMutex);
-    if (!stopping) {
-        queue.push_back({i, connect});
-        workCv.notify_one();
-    }
-}
-static void EnqueueUnpair(Identity const& i) {
-    std::lock_guard lock(workMutex);
-    if (!stopping) {
-        queue.push_back({i, false, true});
-        workCv.notify_one();
-    }
+    if (stopping)
+        return false;
+    queue.push_back({i, connect, unpair, std::move(completed)});
+    workCv.notify_one();
+    return true;
 }
 template <typename T>
 static T Await(IAsyncOperation<T> const& op) {
@@ -575,8 +574,11 @@ static void Worker() {
             try {
                 Execute(w);
             } catch (hresult_error const& e) {
-                if (stopping)
+                if (stopping) {
+                    if (w.completed)
+                        *w.completed = true;
                     break;
+                }
                 Wh_Log(L"Bluetooth error 0x%08X: %s",
                        static_cast<unsigned>(e.code().value),
                        e.message().c_str());
@@ -585,11 +587,18 @@ static void Worker() {
                 if (!stopping)
                     Wh_Log(L"Bluetooth operation failed");
             }
+            if (w.completed)
+                *w.completed = true;
         }
         uninit_apartment();
     } catch (...) {
         if (!stopping)
             Wh_Log(L"Worker initialization failed");
+        std::lock_guard lock(workMutex);
+        for (auto const& w : queue)
+            if (w.completed)
+                *w.completed = true;
+        queue.clear();
     }
 }
 
@@ -887,6 +896,8 @@ static bool IsBluetoothModel(IInspectable const& v) {
 // UI.
 struct SystemLabels {
     hstring connect, disconnect, pair, remove;
+    hstring connecting, disconnecting, removing, connected, disconnected,
+        paired;
 };
 static hstring ShellString(wchar_t const* key,
                            wchar_t const* fallback,
@@ -923,7 +934,13 @@ static SystemLabels const& Labels() {
         ShellString(L"DisconnectDevice/Content", L"Disconnect"),
         ShellString(L"SystemSettings_Devices_Bluetooth_PairButton_Text",
                     L"Pair", true),
-        ShellString(L"RemoveDevice/Content", L"Remove")};
+        ShellString(L"RemoveDevice/Content", L"Remove"),
+        ShellString(L"Connecting", L"Connecting..."),
+        ShellString(L"Disconnecting", L"Disconnecting"),
+        ShellString(L"Removing", L"Removing device"),
+        ShellString(L"Connected", L"Connected"),
+        ShellString(L"Disconnected", L"Not connected"),
+        ShellString(L"Paired", L"Paired")};
     return labels;
 }
 
@@ -956,6 +973,233 @@ static void RememberDispatcher(CoreDispatcher const& dispatcher) {
         std::find(uiDispatchers->begin(), uiDispatchers->end(), dispatcher) ==
             uiDispatchers->end())
         uiDispatchers->push_back(dispatcher);
+}
+
+enum class Operation { Connect, Disconnect, Remove };
+struct ProgressRow {
+    weak_ref<ListViewItem> row;
+    weak_ref<IInspectable> model;
+    CoreDispatcher dispatcher{nullptr};
+    std::shared_ptr<std::atomic_bool> completed =
+        std::make_shared<std::atomic_bool>(false);
+    Operation operation = Operation::Connect;
+    TextBlock nativeStatus{nullptr}, status{nullptr};
+    Controls::Panel parent{nullptr};
+    IInspectable oldVisibility{nullptr};
+    bool nativeHidden = false, removed = false;
+    DispatcherTimer timer{nullptr};
+    event_token tick{}, unloaded{}, changed{};
+};
+
+static std::mutex progressMutex;
+[[clang::no_destroy]] static std::optional<
+    std::vector<std::shared_ptr<ProgressRow>>> progressRows{std::in_place};
+
+static hstring ProgressLabel(Operation operation) {
+    auto const& labels = Labels();
+    switch (operation) {
+        case Operation::Remove:
+            return labels.removing;
+        case Operation::Disconnect:
+            return labels.disconnecting;
+        default:
+            return labels.connecting;
+    }
+}
+
+static std::shared_ptr<ProgressRow> FindProgress(ListViewItem const& row,
+                                                 IInspectable const& model) {
+    std::lock_guard lock(progressMutex);
+    for (auto const& p : *progressRows)
+        if (p->dispatcher.HasThreadAccess() && !p->removed &&
+            p->row.get() == row && p->model.get() == model)
+            return p;
+    return {};
+}
+
+static TextBlock FindNativeStatus(DependencyObject const& node, int depth = 0) {
+    if (!node || depth > 16)
+        return nullptr;
+    if (auto text = node.try_as<TextBlock>();
+        text && text.Visibility() == Visibility::Visible) {
+        auto const& labels = Labels();
+        auto value = Str(text.Text());
+        auto connected = Str(labels.connected);
+        // Prefer the actual DeviceStatus binding; text is a fallback for
+        // compiled XAML templates and battery-bearing connection labels.
+        auto expression = text.GetBindingExpression(TextBlock::TextProperty());
+        if (expression) {
+            auto path = expression.ParentBinding().Path();
+            if (path &&
+                Str(path.Path()).find(L"DeviceStatus") != std::wstring::npos)
+                return text;
+        }
+        if (value == Str(labels.disconnected) || value == Str(labels.paired) ||
+            value == connected ||
+            (!connected.empty() && value.starts_with(connected + L",")))
+            return text;
+    }
+    int count = Media::VisualTreeHelper::GetChildrenCount(node);
+    for (int i = 0; i < count; ++i)
+        if (auto status = FindNativeStatus(
+                Media::VisualTreeHelper::GetChild(node, i), depth + 1))
+            return status;
+    return nullptr;
+}
+
+static void RemoveProgress(std::shared_ptr<ProgressRow> const& p) {
+    if (p->removed)
+        return;
+    p->removed = true;
+    auto attempt = [](auto operation) {
+        try {
+            operation();
+        } catch (...) {
+            Wh_Log(L"Bluetooth progress cleanup failed");
+        }
+    };
+    attempt([&] {
+        if (p->timer)
+            p->timer.Stop();
+    });
+    attempt([&] {
+        if (p->timer)
+            p->timer.Tick(p->tick);
+    });
+    if (auto row = p->row.get()) {
+        attempt([&] { row.Unloaded(p->unloaded); });
+        attempt([&] { row.DataContextChanged(p->changed); });
+    }
+    attempt([&] {
+        uint32_t index = 0;
+        if (p->parent && p->status &&
+            p->parent.Children().IndexOf(p->status, index))
+            p->parent.Children().RemoveAt(index);
+    });
+    attempt([&] {
+        if (p->nativeHidden && p->nativeStatus &&
+            p->nativeStatus.Visibility() == Visibility::Collapsed) {
+            if (p->oldVisibility == DependencyProperty::UnsetValue())
+                p->nativeStatus.ClearValue(UIElement::VisibilityProperty());
+            else
+                p->nativeStatus.SetValue(UIElement::VisibilityProperty(),
+                                         p->oldVisibility);
+        }
+    });
+    p->timer = nullptr;
+    p->status = nullptr;
+    p->nativeStatus = nullptr;
+    p->parent = nullptr;
+    p->oldVisibility = nullptr;
+    p->row = {};
+    p->model = {};
+    std::lock_guard lock(progressMutex);
+    auto& rows = *progressRows;
+    rows.erase(std::remove(rows.begin(), rows.end(), p), rows.end());
+}
+
+static void ShowProgressStatus(std::shared_ptr<ProgressRow> const& p,
+                               ListViewItem const& row) {
+    auto native = FindNativeStatus(row);
+    if (!native || native.Visibility() != Visibility::Visible ||
+        native.GetBindingExpression(UIElement::VisibilityProperty()))
+        return;
+    auto parent =
+        Media::VisualTreeHelper::GetParent(native).try_as<Controls::Panel>();
+    if (!parent || (!parent.try_as<Grid>() && !parent.try_as<StackPanel>()))
+        return;
+    uint32_t index = 0;
+    if (!parent.Children().IndexOf(native, index))
+        return;
+    p->nativeStatus = native;
+    p->parent = parent;
+    p->oldVisibility = native.ReadLocalValue(UIElement::VisibilityProperty());
+    p->status = TextBlock();
+    auto status = p->status;
+    status.Style(native.Style());
+    status.FontFamily(native.FontFamily());
+    status.FontSize(native.FontSize());
+    status.FontWeight(native.FontWeight());
+    status.Foreground(native.Foreground());
+    status.Margin(native.Margin());
+    status.HorizontalAlignment(native.HorizontalAlignment());
+    status.VerticalAlignment(native.VerticalAlignment());
+    status.TextTrimming(native.TextTrimming());
+    status.Text(ProgressLabel(p->operation));
+    status.IsHitTestVisible(false);
+    if (parent.try_as<Grid>()) {
+        Grid::SetRow(status, Grid::GetRow(native));
+        Grid::SetColumn(status, Grid::GetColumn(native));
+        Grid::SetRowSpan(status, Grid::GetRowSpan(native));
+        Grid::SetColumnSpan(status, Grid::GetColumnSpan(native));
+    }
+    parent.Children().InsertAt(index, status);
+    native.Visibility(Visibility::Collapsed);
+    p->nativeHidden = true;
+}
+
+static bool StartProgress(ListViewItem const& row,
+                          IInspectable const& model,
+                          Identity const& identity,
+                          Operation operation) {
+    if (stopping || FindProgress(row, model))
+        return false;
+    auto p = std::make_shared<ProgressRow>();
+    p->row = make_weak(row);
+    p->model = make_weak(model);
+    p->dispatcher = row.Dispatcher();
+    p->operation = operation;
+    RememberDispatcher(p->dispatcher);
+    {
+        std::lock_guard lock(progressMutex);
+        if (stopping)
+            return false;
+        progressRows->push_back(p);
+    }
+    try {
+        std::weak_ptr<ProgressRow> weak = p;
+        p->unloaded = row.Unloaded([weak](auto const&, auto const&) {
+            if (auto q = weak.lock())
+                RemoveProgress(q);
+        });
+        p->changed = row.DataContextChanged([weak](auto const&, auto const&) {
+            if (auto q = weak.lock()) {
+                auto r = q->row.get();
+                if (!r || r.Content() != q->model.get())
+                    RemoveProgress(q);
+            }
+        });
+        try {
+            ShowProgressStatus(p, row);
+        } catch (...) {
+            Wh_Log(L"Native Bluetooth progress display failed");
+        }
+        Wh_Log(L"Bluetooth operation status: native=%d", p->nativeHidden);
+        p->timer = DispatcherTimer();
+        p->timer.Interval(100ms);
+        p->tick = p->timer.Tick([weak](auto const&, auto const&) {
+            if (auto q = weak.lock()) {
+                try {
+                    auto r = q->row.get();
+                    if (stopping || *q->completed || !r ||
+                        r.Content() != q->model.get())
+                        RemoveProgress(q);
+                } catch (...) {
+                    RemoveProgress(q);
+                }
+            }
+        });
+        p->timer.Start();
+        if (!Enqueue(identity, operation == Operation::Connect,
+                     operation == Operation::Remove, p->completed)) {
+            RemoveProgress(p);
+            return false;
+        }
+        return true;
+    } catch (...) {
+        RemoveProgress(p);
+        throw;
+    }
 }
 
 static std::mutex inlineMutex;
@@ -1079,6 +1323,22 @@ static void UpdateInline(std::shared_ptr<InlineRow> const& p) {
         return;
     }
     auto const& labels = Labels();
+    auto progress = FindProgress(p->row.get(), model);
+    if (progress) {
+        p->previousState = -1;
+        p->link.IsEnabled(false);
+        p->pair.IsEnabled(false);
+        // If a template has no usable native status element, still show
+        // progress on the action that initiated the operation.
+        if (!progress->nativeHidden) {
+            auto button =
+                progress->operation == Operation::Remove ? p->pair : p->link;
+            button.Content(box_value(ProgressLabel(progress->operation)));
+        }
+        return;
+    }
+    p->link.IsEnabled(true);
+    p->pair.IsEnabled(true);
     int state = (paired ? 1 : 0) | (active ? 2 : 0);
     if (state == p->previousState)
         return;
@@ -1121,6 +1381,8 @@ static bool ToggleInline(IInspectable const& sender,
     auto row = list.ContainerFromItem(model).try_as<ListViewItem>();
     if (!row || row.Content() != model)
         return false;
+    if (FindProgress(row, model))
+        return true;
     // Non-audio Bluetooth rows use a different template and need not pass
     // through BluetoothDeviceTileSelector. Validate the actual device class.
     std::vector<std::shared_ptr<InlineRow>> old;
@@ -1183,7 +1445,10 @@ static bool ToggleInline(IInspectable const& sender,
                     bool active = false;
                     if (SameInlineModel(q, m) &&
                         GetIdentity(get_abi(m), i, &active)) {
-                        Enqueue(i, !active);
+                        if (auto row = q->row.get())
+                            StartProgress(row, m, i,
+                                          active ? Operation::Disconnect
+                                                 : Operation::Connect);
                         UpdateInline(q);
                     }
                 }
@@ -1209,8 +1474,9 @@ static bool ToggleInline(IInspectable const& sender,
                         if (GetIdentity(get_abi(m), i, &active)) {
                             Wh_Log(L"Remove requested: %zu device identifiers",
                                    i.ids.size());
-                            EnqueueUnpair(i);
-                            CollapseInline(q);
+                            if (auto row = q->row.get())
+                                StartProgress(row, m, i, Operation::Remove);
+                            UpdateInline(q);
                         } else {
                             Wh_Log(L"Remove failed: no device identity");
                             MessageBeep(MB_ICONWARNING);
@@ -1600,6 +1866,10 @@ static bool ShowDeviceContext(
     auto model = row.Content();
     if (!IsBluetoothModel(model) || list.ContainerFromItem(model) != row)
         return false;
+    if (FindProgress(row, model)) {
+        args.Handled(true);
+        return true;
+    }
     bool paired = false, active = false;
     if (!IsPairedState(model, paired, active))
         return false;
@@ -1636,7 +1906,9 @@ static bool ShowDeviceContext(
                 if (paired) {
                     Identity i;
                     if (GetIdentity(get_abi(m), i, &active))
-                        Enqueue(i, !active);
+                        StartProgress(row, m, i,
+                                      active ? Operation::Disconnect
+                                             : Operation::Connect);
                 } else if (executeNativeItem)
                     executeNativeItem(get_abi(list), get_abi(m));
             } catch (...) {
@@ -1662,7 +1934,7 @@ static bool ShowDeviceContext(
                         return;
                     Identity i;
                     if (GetIdentity(get_abi(m), i))
-                        EnqueueUnpair(i);
+                        StartProgress(row, m, i, Operation::Remove);
                 } catch (...) {
                     Wh_Log(L"Bluetooth context remove failed");
                 }
@@ -2175,11 +2447,14 @@ void Wh_ModUninit() {
         std::lock_guard lock(uiDispatcherMutex);
         dispatchers = *uiDispatchers;
     }
+    CollectDispatchers(progressMutex, *progressRows, dispatchers);
     CollectDispatchers(pendingMutex, pendingInline, dispatchers);
     CollectDispatchers(inlineMutex, inlineRows, dispatchers);
     CollectDispatchers(contextMutex, contextLists, dispatchers);
     for (auto const& dispatcher : dispatchers) {
         if (!CleanupOnDispatcher(dispatcher, [] {
+                CleanupOnCurrentThread(progressMutex, *progressRows,
+                                       RemoveProgress);
                 CleanupOnCurrentThread(pendingMutex, pendingInline,
                                        StopPending);
                 CleanupOnCurrentThread(inlineMutex, inlineRows, CollapseInline);
@@ -2205,6 +2480,8 @@ void Wh_ModUninit() {
     // Normally all three collections are empty following UI-thread teardown.
     // If a dispatcher has already shut down, avoid releasing its thread-affine
     // objects from the engine thread.
+    if (progressRows->empty())
+        progressRows.reset();
     if (pendingInline.empty())
         pendingInlineStorage.reset();
     if (inlineRows.empty())
