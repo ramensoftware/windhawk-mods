@@ -10,7 +10,7 @@
 // @include         SystemSettings.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32 -lversion
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,8 +40,10 @@ This mod uses symbol-resolved private Windows interfaces with runtime layout
 checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
 builds may work if the required symbols and layouts are recognized. Some
 Bluetooth profiles do not support host-initiated connections. LE disconnect
-uses a private Bluetooth driver request and is enabled only on the verified
-bthport.sys fixed-file version (10.0.26100.10068).
+uses a private Bluetooth driver request and is enabled when the installed
+bthport.sys matches a recognized request layout. Driver implementations from
+Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
+versions may also work. Unknown layouts are rejected.
 
 Source and issues:
 [GitHub](https://github.com/juliazero/Bluetooth-Device-Actions).
@@ -67,7 +69,6 @@ Source and issues:
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
-#include <winver.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -251,39 +252,136 @@ static int Score(Identity const& i, Device const& d) {
     return score;
 }
 // The SDP and Classic disconnect IOCTLs are documented by the WDK.
-// The LE disconnect request is private to bthport.sys and is guarded below.
+// The private extended disconnect request uses a transport flag at offset 0
+// and BTH_ADDR at offset 8. Check the installed driver implementation rather
+// than rejecting every Windows update with a different version number.
+static bool MatchesBytes(const unsigned char* data,
+                         size_t size,
+                         std::initializer_list<int> pattern) {
+    return size >= pattern.size() &&
+           std::equal(pattern.begin(), pattern.end(), data,
+                      [](int expected, unsigned char actual) {
+                          return expected < 0 || expected == actual;
+                      });
+}
+
+static bool HasLeDisconnectHandler(const unsigned char* data, size_t size) {
+    // Verified x64 variants of the extended IOCTL handler. The signatures
+    // cover the control code, IRP SystemBuffer, flags, address offset, allowed
+    // transport mask, mutually exclusive transports, and Classic flag branch.
+    // Only relative jumps and the local stack slot are wildcards.
+    const std::initializer_list<int> variants[] = {
+        {0x3D, 0xD8, 0,    0x41, 0,    0x0F, 0x85, -1,   -1,   -1,   -1,
+         0x49, 0x8B, 0x46, 0x18, 0x8B, 0x18, 0x48, 0x8D, 0x78, 8,    0xF7,
+         0xC3, 0xFF, 0x3F, 0xFF, 0xFF, 0x0F, 0x85, -1,   -1,   -1,   -1,
+         0x81, 0xFB, 0,    0xC0, 0,    0,    0x0F, 0x84, -1,   -1,   -1,
+         -1,   0x44, 0x8B, 0xFB, 0x89, 0x5C, 0x24, -1,   0x41, 0x81, 0xE7,
+         0,    0x40, 0,    0,    0x74, -1},
+        {0x3D, 0xD8, 0,    0x41, 0,    0x0F, 0x85, -1,   -1, -1,   -1,   0x48,
+         0x8B, 0x45, 0x18, 0x8B, 0x18, 0x48, 0x8D, 0x78, 8,  0xF7, 0xC3, 0xFF,
+         0x3F, 0xFF, 0xFF, 0x0F, 0x85, -1,   -1,   -1,   -1, 0x81, 0xFB, 0,
+         0xC0, 0,    0,    0x0F, 0x84, -1,   -1,   -1,   -1, 0x8B, 0xEB, 0x89,
+         0x5C, 0x24, -1,   0x81, 0xE5, 0,    0x40, 0,    0,  0x74, -1},
+        {0x3D, 0xD8, 0,    0x41, 0,    0x0F, 0x85, -1,   -1,   -1, -1,   0x4C,
+         0x8B, 0x47, 0x18, 0x41, 0x8B, 0x30, 0x49, 0x8D, 0x78, 8,  0xF7, 0xC6,
+         0xFF, 0x3F, 0xFF, 0xFF, 0x0F, 0x85, -1,   -1,   -1,   -1, 0x81, 0xFE,
+         0,    0xC0, 0,    0,    0x0F, 0x84, -1,   -1,   -1,   -1, 0x8B, 0xDE,
+         0x81, 0xE3, 0,    0x40, 0,    0,    0x74, -1},
+    };
+
+    for (size_t offset = 0; offset < size; ++offset) {
+        if (data[offset] != 0x3D)
+            continue;
+        for (size_t i = 0; i < ARRAYSIZE(variants); ++i) {
+            auto pattern = variants[i];
+            if (!MatchesBytes(data + offset, size - offset, pattern))
+                continue;
+            // Follow the conditional branch to the LE path, where bit 15
+            // of the same transport flags must be tested. Some variants
+            // save the flags to a local stack slot first.
+            auto next = offset + pattern.size();
+            int displacement = static_cast<signed char>(data[next - 1]);
+            if (displacement < 0 ||
+                static_cast<size_t>(displacement) >= size - next)
+                continue;
+            auto le = next + displacement;
+            if (MatchesBytes(data + le, size - le, {0x89, 0x5C, 0x24, -1}))
+                le += 4;
+            if (le <= size &&
+                MatchesBytes(data + le, size - le,
+                             {0x0F, 0xBA, i == 2 ? 0xE6 : 0xE3, 0x0F}))
+                return true;
+        }
+    }
+    return false;
+}
+
+// Inspect executable sections of the on-disk PE without loading driver code.
+static bool HasLeDisconnectLayout(const std::vector<unsigned char>& file) {
+    auto read = [&]<typename T>(size_t offset, T& value) {
+        if (offset > file.size() || sizeof(value) > file.size() - offset)
+            return false;
+        memcpy(&value, file.data() + offset, sizeof(value));
+        return true;
+    };
+    IMAGE_DOS_HEADER dos{};
+    if (!read(0, dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew < 0)
+        return false;
+    IMAGE_NT_HEADERS64 nt{};
+    size_t peOffset = dos.e_lfanew;
+    if (!read(peOffset, nt) || nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        nt.FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64))
+        return false;
+    size_t sectionOffset = peOffset + sizeof(nt);
+    for (unsigned i = 0; i < nt.FileHeader.NumberOfSections; ++i) {
+        IMAGE_SECTION_HEADER section{};
+        if (!read(sectionOffset, section))
+            return false;
+        sectionOffset += sizeof(section);
+        if (!(section.Characteristics & IMAGE_SCN_MEM_EXECUTE) ||
+            !section.SizeOfRawData)
+            continue;
+        size_t start = section.PointerToRawData;
+        size_t size = std::min(section.SizeOfRawData, section.Misc.VirtualSize);
+        if (start > file.size() || size > file.size() - start)
+            return false;
+        if (HasLeDisconnectHandler(file.data() + start, size))
+            return true;
+    }
+    return false;
+}
+
 static bool VerifiedLeDisconnectDriver() {
     wchar_t system[MAX_PATH]{};
     auto length = GetSystemDirectoryW(system, ARRAYSIZE(system));
     if (!length || length >= ARRAYSIZE(system))
         return false;
     auto path = std::wstring(system) + L"\\drivers\\bthport.sys";
-    DWORD ignored = 0;
-    auto size = GetFileVersionInfoSizeW(path.c_str(), &ignored);
-    if (!size)
+    HANDLE handle = CreateFileW(path.c_str(), GENERIC_READ,
+                                FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
         return false;
-    std::vector<unsigned char> data(size);
-    if (!GetFileVersionInfoW(path.c_str(), 0, size, data.data()))
-        return false;
-    void* raw = nullptr;
-    UINT bytes = 0;
-    if (!VerQueryValueW(data.data(), L"\\", &raw, &bytes) ||
-        bytes < sizeof(VS_FIXEDFILEINFO))
-        return false;
-    auto version = static_cast<VS_FIXEDFILEINFO const*>(raw);
-    if (version->dwSignature != 0xFEEF04BD)
-        return false;
-    // The request was identified in the driver implementation and tested on
-    // this fixed-file version with a paired BLE controller.
-    constexpr DWORD verifiedVersionMS = MAKELONG(0, 10);
-    constexpr DWORD verifiedVersionLS = MAKELONG(10068, 26100);
-    if (version->dwFileVersionMS == verifiedVersionMS &&
-        version->dwFileVersionLS == verifiedVersionLS)
-        return true;
-    Wh_Log(L"LE disconnect unsupported on bthport.sys %u.%u.%u.%u",
-           HIWORD(version->dwFileVersionMS), LOWORD(version->dwFileVersionMS),
-           HIWORD(version->dwFileVersionLS), LOWORD(version->dwFileVersionLS));
-    return false;
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(handle, &size) && size.QuadPart > 0 &&
+              size.QuadPart <= 16 * 1024 * 1024;
+    std::vector<unsigned char> data;
+    if (ok) {
+        try {
+            data.resize(static_cast<size_t>(size.QuadPart));
+        } catch (...) {
+            CloseHandle(handle);
+            throw;
+        }
+        DWORD bytes = 0;
+        ok = ReadFile(handle, data.data(), static_cast<DWORD>(data.size()),
+                      &bytes, nullptr) &&
+             bytes == data.size();
+    }
+    CloseHandle(handle);
+    return ok && HasLeDisconnectLayout(data);
 }
 #pragma pack(push, 1)
 struct SdpConnect {
