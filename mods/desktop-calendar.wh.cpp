@@ -2154,11 +2154,12 @@ void ApplyAppearance(HWND window, View& view) {
                         view.positioned ? position.top : restore ? remembered.y : area.top + view.Scale(24)};
     const auto fitted = ClampPanel(area, desired, width, height);
     view.positioned = true; // Set before moving: a different monitor may send WM_DPICHANGED.
+    const int layoutDpi = view.dpi;
     SetWindowPos(window, HWND_BOTTOM, fitted.left, fitted.top, width, height, SWP_NOACTIVATE);
+    if (view.dpi != layoutDpi) return; // WM_DPICHANGED already applied the new size and region.
     HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1,
                                     view.Scale(24), view.Scale(24));
     if (region && !SetWindowRgn(window, region, TRUE)) DeleteObject(region);
-    view.positioned = true;
     InvalidateRect(window, nullptr, FALSE);
 }
 
