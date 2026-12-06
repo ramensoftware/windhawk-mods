@@ -1192,7 +1192,13 @@ static LRESULT CALLBACK CtrlProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             MediaState st; { std::lock_guard<std::mutex> lock(g_mediaMutex); st = g_media; }
             if (st.title != g_animTitle) { g_animTitle = st.title; g_animStartMs = GetTickCount64(); }
             static int volTick = 0;
-            if (++volTick >= 10) { volTick = 0; RefreshVolumeEndpoint(); float v = g_volume; if (g_epVol && SUCCEEDED(g_epVol->GetMasterVolumeLevelScalar(&v)) && !g_volDragging) g_volume = v; }
+            if (++volTick >= 10) {
+                volTick = 0;
+                RefreshVolumeEndpoint();
+                float v = g_volume;
+                if (g_epVol && SUCCEEDED(g_epVol->GetMasterVolumeLevelScalar(&v)) && !g_volDragging)
+                    g_volume = v;
+            }
             Render(g_player); // en cada frame: el progreso, el marquee y pulsar/pasar el ratón lo necesitan
         }
         return 0;
