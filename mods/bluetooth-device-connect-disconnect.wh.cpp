@@ -29,6 +29,11 @@ The buttons use native Windows controls and localized system labels.
 In Settings > Bluetooth & devices, the mod also exposes Connect / Disconnect
 for supported paired non-audio Bluetooth devices.
 
+![Expanded Bluetooth device actions and context menu (English-translated
+preview)](https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp)
+
+_English-language preview adapted from a screenshot._
+
 ## Compatibility
 
 This mod uses symbol-resolved private Windows interfaces with runtime layout
