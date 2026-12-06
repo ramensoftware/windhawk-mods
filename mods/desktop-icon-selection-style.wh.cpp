@@ -124,7 +124,10 @@ per-monitor. The pixel settings are scaled by a single DPI, read from the
 desktop's own window - but the icon rectangles the plate is drawn against come
 from that same window, so the plate and the icon are always scaled by the same
 number and stay in proportion to each other. Tested with a second display at a
-different resolution and scale factor.
+different resolution and scale factor. Folder windows are scaled by the
+system DPI instead, so on a monitor with a different scale factor their corner
+radius, border, glow and insets can come out slightly larger or smaller than
+set.
 
 ## Warnings
 
@@ -140,7 +143,11 @@ different resolution and scale factor.
   example - is styled like a folder window while that section is on.
 - **Don't run it next to another selection-style mod.** Two mods replacing the
   same highlight will draw over each other. In particular, turn off Folder Icon
-  Selection Style if you have it, since this mod now covers it.
+  Selection Style if you have it, since this mod now covers it. If you use
+  Explorer Visual Tweaks Dark, turn off "Enable file list customization" in its
+  "File list selection (ItemsView)" group, or leave this mod's File Explorer
+  section off. Win32 UI Modernizer's rounded selection backgrounds overlap the
+  same way.
 - **Open/Save dialogs in other apps are not styled.** The mod only runs inside
   Explorer.
 
@@ -159,9 +166,10 @@ different resolution and scale factor.
 
 Built and tested on Windows 11 build 26200. The highlight is intercepted through
 `DrawThemeBackground`, which is what the desktop was measured to use. That
-function is a wrapper over `DrawThemeBackgroundEx`, which is not hooked, so a
-Windows build that called the inner function directly would leave the mod inert.
-Inert, not broken: the stock highlight simply comes back.
+function is a wrapper over `DrawThemeBackgroundEx`, which the desktop path does
+not hook, so a Windows build that called the inner function directly would leave
+the desktop styling inert. Inert, not broken: the stock highlight simply comes
+back.
 
 Folder windows are different: they draw through `DrawThemeBackgroundEx`
 directly, so that function is hooked too, and only acts on draws that did not
@@ -526,10 +534,6 @@ struct {
     PlateStyle folder;
     int folderFocusBorder;
 } g_settings;
-
-// Logged once, so a single test tells us whether the focus rectangle really is
-// what DrawFocusRect draws here.
-std::atomic<bool> g_focusRectLogged{false};
 
 std::atomic<HWND> g_lv{nullptr};
 std::atomic<UINT> g_dpi{96};
@@ -1287,9 +1291,6 @@ DrawFocusRect_t DrawFocusRect_Original;
 
 BOOL WINAPI DrawFocusRect_Hook(HDC hdc, const RECT* lprc) {
     if (g_lvPaintDepth > 0 && g_settings.hideFocusRect) {
-        if (!g_focusRectLogged.exchange(true, std::memory_order_relaxed)) {
-            Wh_Log(L"Suppressed a focus rectangle on the desktop");
-        }
         return TRUE;
     }
 
@@ -1473,7 +1474,7 @@ void LoadColorSetting(PCWSTR prefix,
     }
 }
 
-PlateStyle LoadPlateStyle(PCWSTR prefix) {
+PlateStyle LoadPlateStyle(PCWSTR prefix, bool hasShape) {
     PlateStyle s{};
 
     s.widthPercent = std::clamp(GetPrefixedInt(prefix, L"widthPercent"), 1, 100);
@@ -1484,13 +1485,15 @@ PlateStyle LoadPlateStyle(PCWSTR prefix) {
     s.cornerRadius =
         std::clamp(GetPrefixedInt(prefix, L"cornerRadius"), 0, kMaxPixelSetting);
 
-    // Only the desktop offers a square shape; a folder section that does not
-    // declare it reads back empty, which is the auto shape.
-    WindhawkUtils::StringSetting shape =
-        WindhawkUtils::StringSetting::make(L"%s%s", prefix, L"shape");
-    s.square = _wcsicmp(shape.get(), L"square") == 0;
-    s.squareSize =
-        std::clamp(GetPrefixedInt(prefix, L"squareSize"), 0, kMaxPixelSetting);
+    // Only the desktop declares a shape; folder windows always use the auto
+    // shape (s.square stays false, s.squareSize 0).
+    if (hasShape) {
+        WindhawkUtils::StringSetting shape =
+            WindhawkUtils::StringSetting::make(L"%s%s", prefix, L"shape");
+        s.square = _wcsicmp(shape.get(), L"square") == 0;
+        s.squareSize = std::clamp(GetPrefixedInt(prefix, L"squareSize"), 0,
+                                  kMaxPixelSetting);
+    }
 
     s.fillColor = RGB(255, 255, 255);
     s.fillUsesAccent = true;
@@ -1529,17 +1532,18 @@ PlateStyle LoadPlateStyle(PCWSTR prefix) {
 }
 
 void LoadSettings() {
-    // Built up locally and published in one assignment. The paint thread reads
-    // g_settings without synchronisation, and writing it field by field let a
-    // repaint land midway through - drawing one frame from a mix of old and new
-    // values, and briefly showing the fallback colour seeded before each parse.
+    // Built up locally and copied over in one assignment, so a repaint never
+    // sees the fallback colour seeded before each parse. The copy is not
+    // atomic: a paint that lands during a settings change can still draw one
+    // frame from a mix of old and new values. That is cosmetic, and the
+    // redraw that follows a settings change corrects it.
     decltype(g_settings) s{};
 
-    s.desktop = LoadPlateStyle(L"desktop.");
+    s.desktop = LoadPlateStyle(L"desktop.", true);
     s.hideFocusRect = Wh_GetIntSetting(L"desktop.hideFocusRect");
 
     s.folderEnabled = Wh_GetIntSetting(L"folderWindows.enabled");
-    s.folder = LoadPlateStyle(L"folderWindows.");
+    s.folder = LoadPlateStyle(L"folderWindows.", false);
     if (Wh_GetIntSetting(L"folderWindows.useDesktopStyle")) {
         // The desktop's look, but the folder section's geometry: a width or
         // inset sized for a desktop icon cell makes no sense on a Details row,
@@ -1564,7 +1568,6 @@ void LoadSettings() {
                               : kFocusBorderHide;
 
     g_settings = s;
-    g_focusRectLogged.store(false, std::memory_order_relaxed);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
