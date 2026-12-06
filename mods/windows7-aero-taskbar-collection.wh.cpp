@@ -3,8 +3,8 @@
 // @name            Windows 7 Aero Taskbar Collection
 // @description     Windows 7 Aero presets with embedded Black2 and NVIDIA textures (Taskbar Styler fork)
 // @version         0.1.0
-// @author          m417z
-// @github          https://github.com/m417z
+// @author          brakenapx
+// @github          https://github.com/brakenapx
 // @twitter         https://twitter.com/m417z
 // @homepage        https://m417z.com/
 // @include         explorer.exe
