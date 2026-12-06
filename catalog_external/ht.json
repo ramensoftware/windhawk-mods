@@ -758,14 +758,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 63,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -887,14 +887,14 @@
     },
     "explorer-view-memory": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796411308991,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796411308991,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -978,14 +978,14 @@
     },
     "kde-style-hot-corners": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 18,
         "published": 1796195314970,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796195314970,
-        "users": 4
+        "users": 2
       },
       "metadata": {
         "author": "Soham",
@@ -1100,11 +1100,11 @@
     },
     "macos-tahoe-menubar": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 10,
         "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
         "users": 1
@@ -1130,14 +1130,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 30,
         "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -1159,14 +1159,14 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 20,
         "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -1188,14 +1188,14 @@
     },
     "macos-widgets": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795662511612,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796472309732,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Thiago Silva",
@@ -1279,14 +1279,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 30,
         "published": 1796424511856,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796424511856,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -1311,14 +1311,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 30,
         "published": 1796418421629,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1551,14 +1551,14 @@
     },
     "registry-editor-modernizer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 36,
         "published": 1796411308991,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796411308991,
-        "users": 0
+        "users": 4
       },
       "metadata": {
         "author": "crazyboyybs",
@@ -1679,14 +1679,14 @@
     },
     "skyglass-live-weather": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 30,
         "published": 1796367853931,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796458111654,
-        "users": 1
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -1711,14 +1711,14 @@
     },
     "sound-icon-cycler": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1772,14 +1772,14 @@
     },
     "start-orb": {
       "details": {
-        "defaultSorting": 81,
+        "defaultSorting": 70,
         "published": 1795820832381,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 9
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1803,14 +1803,14 @@
     },
     "start-shutdown-timers": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796432311740,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796432311740,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "DoubleCrunch",
@@ -1899,14 +1899,14 @@
     },
     "task-manager-modernizer": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 63,
         "published": 1796411308991,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796411308991,
-        "users": 1
+        "users": 7
       },
       "metadata": {
         "author": "crazyboyybs",
@@ -2052,14 +2052,14 @@
     },
     "taskbar-folders-xaml": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 30,
         "published": 1796129287413,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796307087463,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2087,14 +2087,14 @@
     },
     "taskbar-icon-lock": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796424511856,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796424511856,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2296,14 +2296,14 @@
     },
     "taskbar-system-monitor": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 18,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2328,14 +2328,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 50,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -2480,11 +2480,11 @@
     },
     "ultimate-minimize-animation": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 24,
         "published": 1795414058697,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
+        "rating": 8,
+        "ratingBreakdown": [0, 1, 0, 0, 2],
+        "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795414058697,
         "users": 3
@@ -2569,14 +2569,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [

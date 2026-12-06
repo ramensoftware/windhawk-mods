@@ -1,3 +1,7 @@
+## 1.9.1 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/30cdfabbc8470ffc5611fadaf5d844bd85233c77/mods/taskbar-thumbnail-stats.wh.cpp))
+
+Fix explorer crashing in rare cases (e.g. while windows are being closed) because of an unhandled error in the code added in v1.9
+
 ## 1.9 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/95d58252e5f678acb6b6f2facbc71ef159d2a147/mods/taskbar-thumbnail-stats.wh.cpp))
 
 - the stats line now appears immediately when moving between taskbar items with the thumbnail animations of newer Windows builds (feature 60511437), instead of after up to a second

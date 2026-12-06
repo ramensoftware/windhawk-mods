@@ -2,12 +2,40 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-05T20:01:45.000Z</updated>
+    <updated>2026-12-06T00:03:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#30cdfabbc8470ffc5611fadaf5d844bd85233c77</id>
+        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
+        <updated>2026-12-06T00:03:42.000Z</updated>
+        <content type="html"><![CDATA[<p>Fix explorer crashing in rare cases (e.g. while windows are being closed) because of an unhandled error in the code added in v1.9</p>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.7.0]]></title>
+        <id>https://windhawk.net/mods/explorer-tree-nested-indent#0f0665d3de5d5f7301b571aaf1ffd785984e6681</id>
+        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
+        <updated>2026-12-06T00:03:36.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed vertical guide lines becoming invisible under translucent-window mods (such as <em>Windows 11 File Explorer Styler</em> with the entire-window effect) by setting the alpha channel of drawn guide line pixels to opaque.</li>
+<li>Added <strong>Custom line color</strong> (<code>customLineColor</code>) and <strong>Line color</strong> (<code>lineColor</code>) settings to allow specifying a fixed guide line color instead of auto-adapting to the theme.</li>
+<li>Updated the README settings documentation.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ivan Holik</name>
+            <uri>https://github.com/vanomuradeli</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Tab Router 1.1.5]]></title>
         <id>https://windhawk.net/mods/explorer-tab-router#3f125f6f41fa9ca6cd6d1fdd42c894c7826e6852</id>
@@ -688,50 +716,6 @@ This mod replicates this functionality.</p>
         <author>
             <name>ferrys</name>
             <uri>https://github.com/atferrys</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Separate System Tray Icons 1.3.0]]></title>
-        <id>https://windhawk.net/mods/separate-system-tray-icons#e949df4e06c9ab2c33e3ce74d5cc84a584da7258</id>
-        <link href="https://windhawk.net/mods/separate-system-tray-icons"/>
-        <updated>2026-12-04T19:02:55.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added <strong>Show legacy bluetooth menu items</strong> and <strong>Show legacy sound menu items</strong>, controlling visiblity of legacy options in menus.</li>
-<li>Separated <strong>Project</strong> from the Control Center action into an independent button.</li>
-<li>Added an independent Cast button.</li>
-<li>Added <strong>Open context menu</strong> as a Battery click action.</li>
-<li>Improved native network glyph mirroring across Ethernet/Wi-Fi transitions.</li>
-<li>Fixed the manual network fallback to prioritize connected physical Ethernet over Wi-Fi.</li>
-<li>Fixed the unthemed Win32 (non-XAML) taskbar to have black background. <a href="https://github.com/ramensoftware/windhawk-mods/issues/7073">#7073</a></li>
-<li>Fixed certain flyouts not opening on older Windows 11 versions. <a href="https://github.com/ramensoftware/windhawk-mods/issues/8223">#8223</a></li>
-</ul>
-]]></content>
-        <author>
-            <name>Asteski</name>
-            <uri>https://github.com/Asteski</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Refined Quick Settings and Sound 0.9.13]]></title>
-        <id>https://windhawk.net/mods/refined-quick-settings-and-sound#9571117e2fec50ccaaa10d6ad6d2a4641d6a0a25</id>
-        <link href="https://windhawk.net/mods/refined-quick-settings-and-sound"/>
-        <updated>2026-12-04T19:02:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add configurable Quick Settings shortcuts, tile rows, and pill-shaped tiles and Sound selectors.</li>
-<li>Add optional microphone volume and mute controls, input/output device settings shortcuts, and spatial-sound visibility settings.</li>
-<li>Keep the native built-in brightness slider in the mod's brightness row and add Windows SDR-content brightness adjustment for external HDR monitors.</li>
-<li>Improve compatibility with newer Control Center layouts, Night light toggle detection, and restoring native controls.</li>
-<li>Fix Wi-Fi footer text leaking into Quick Settings and extra layout changes during Quick Settings/Sound transitions.</li>
-<li>Align device-selector and mixer glyphs with their text at fractional display scales.</li>
-<li>Use compact native slider value tooltips with Windows materials and animations, and safely clean up handlers when a Sound page is replaced or the mod is disabled.</li>
-<li>Restore native navigation commands on replaced pages and cancel pending render/timer work before unload.</li>
-<li>Attach volume/network icons to existing secondary taskbars and use glyph/registry change notifications for updates.</li>
-<li>Group settings into Taskbar, Sound and Quick Settings. Customized values for moved settings need to be selected again after updating.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
         </author>
     </entry>
 </feed>

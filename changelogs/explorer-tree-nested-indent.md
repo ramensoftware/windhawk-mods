@@ -1,3 +1,9 @@
+## 1.7.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0f0665d3de5d5f7301b571aaf1ffd785984e6681/mods/explorer-tree-nested-indent.wh.cpp))
+
+- Fixed vertical guide lines becoming invisible under translucent-window mods (such as *Windows 11 File Explorer Styler* with the entire-window effect) by setting the alpha channel of drawn guide line pixels to opaque.
+- Added **Custom line color** (`customLineColor`) and **Line color** (`lineColor`) settings to allow specifying a fixed guide line color instead of auto-adapting to the theme.
+- Updated the README settings documentation.
+
 ## 1.6.0 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ee4130790857d75c9194c153a722f3148f793c55/mods/explorer-tree-nested-indent.wh.cpp))
 
 - Added the **Custom indent width** (`customIndent`) toggle to enable or disable the horizontal indent shift independently of vertical guide lines.
