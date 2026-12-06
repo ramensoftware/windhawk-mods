@@ -2,12 +2,12 @@
 // @id                  remember-apps-in-tray
 // @name                Remember Apps in Tray
 // @description         Send windows to the tray with a right-click and remember rules for selected apps.
-// @version             1.5.1
+// @version             1.5.2
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
 // @include             windhawk.exe
 // @include             windhawk-mod.exe
-// @include             windhawk-mod-elevated.exe
+// @include             windhawk-mod-uiaccess.exe
 // @compilerOptions     -ldwmapi -lshell32 -lole32
 // ==/WindhawkMod==
 
@@ -17,14 +17,17 @@
 
 [Watch the English demo (MP4)](https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/remember-apps-in-tray/remember-apps-in-tray-demo.mp4)
 
-![Remember Apps in Tray settings showing Normal and Graphical mode rules](https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/remember-apps-in-tray/settings-en.png)
+![Remember Apps in Tray 1.5.1 settings showing Normal and Graphical mode rules](https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/remember-apps-in-tray/settings-en.png)
+
+The settings screenshot is from 1.5.1. New rules captured with right-click Close
+are managed from the tray menu in 1.5.2.
 
 ### Window shortcuts
 
 | Action | Result |
 | --- | --- |
 | Right-click Minimize | Send this window to the tray once. |
-| Right-click Close | Remember the window and send it to the tray. Windhawk 2.0 adds a rule in Settings. Windhawk 1.7.3 stores it locally. |
+| Right-click Close | Remember the window and send it to the tray. The mod stores this rule locally. |
 | Right-click Maximize | Toggle always-on-top. If the window is active and PowerToys Always On Top is available, the mod uses it. |
 | Left-click the tray icon | Hide or restore the window. |
 | Right-click the tray icon | Choose Hide or Restore, or close the app with its usual save prompts. Use **Forget this rule** to remove a locally saved rule. |
@@ -33,8 +36,9 @@
 
 **Normal mode** uses Windows caption buttons. Start here for apps such as
 Notepad++ and for browser windows with standard controls. Right-clicking Close
-saves the executable name. For browsers it adds an exact window-title pattern
-so other browser windows can stay on the taskbar.
+remembers the application. For browsers it also remembers the exact window title
+so other browser windows can stay on the taskbar. To remove a remembered rule,
+open the matching window's tray menu and choose **Forget this rule**.
 
 **Graphical mode** is for custom title bars. It can detect buttons by their
 position in the window's upper corner. Append a size such as `w55h50` when the
@@ -80,7 +84,8 @@ an exact title or `^(Mail|Calendar)$` to match either of two titles.
 ### Как пользоваться
 
 Нажмите **ПКМ по «Свернуть»**, чтобы один раз убрать окно в трей.
-**ПКМ по «Закрыть»** запоминает окно и убирает его в трей.
+**ПКМ по «Закрыть»** сохраняет правило в хранилище мода и убирает окно в трей.
+Удалить сохранённое правило можно через **Forget this rule** в меню значка.
 **ПКМ по «Развернуть»** включает или выключает закрепление поверх других окон.
 Щёлкните по значку в трее, чтобы скрыть или вернуть окно.
 
@@ -100,7 +105,8 @@ Windows. Добавьте `notepad++.exe` для всех окон програ�
 
 ### AutoHotkey v2
 
-Run the script at the same privilege level as the mod host.
+Windows must allow the AutoHotkey process to post to the mod host. If the call
+fails with access denied, run the script at the host's integrity level or higher.
 
 ```ahk
 DetectHiddenWindows true
@@ -112,13 +118,18 @@ if host && target
 
 ### Compatibility
 
-Supports Windhawk 1.7.3 and 2.0 on Windows 10 and 11. Windhawk 2.0 can use its
-elevated tool host to manage windows running as administrator. For portable
-Windhawk, start Windhawk as administrator to use that host.
+Supports Windhawk 1.7.3 and 2.0 on Windows 10 and 11. On Windhawk 2.0 the
+UIAccess tool host can interact with windows running as administrator.
+Portable Windhawk needs to start as administrator for UIAccess to be available.
 
-Disabling the mod restores hidden windows. After a forced stop, enabling the
-mod again can recover windows that were already hidden.
+Disabling the mod restores hidden windows. Windows pinned with the Maximize
+shortcut stay pinned until you toggle always-on-top again. After a forced stop,
+enabling the mod again can recover windows that were already hidden.
 
+[Minimize to tray](https://windhawk.net/mods/minimize-to-tray) and this mod
+both support one-off hiding with right-click Minimize. Remember Apps in Tray is
+built around persistent rules for executables and window titles. Those rules
+also govern ordinary Close and Minimize, startup hiding, and taskbar visibility.
 Inspired by [Trayy](https://github.com/alirezagsm/Trayy-Windows).
 */
 // ==/WindhawkModReadme==
@@ -166,11 +177,9 @@ Inspired by [Trayy](https://github.com/alirezagsm/Trayy-Windows).
   $description: >-
     For standard Windows caption buttons. Add one rule per row, for example WhatsApp Web, notepad++.exe,
     thunderbird.exe Write, or msedge.exe regex:^Outlook$. Use quotes around executable names with spaces.
-    On Windhawk 2.0, right-clicking Close can add a rule here.
   $description:ru: >-
     Для стандартных кнопок заголовка Windows. Одно правило на строку. Примеры: WhatsApp Web, notepad++.exe,
     thunderbird.exe Write или msedge.exe regex:^Outlook$. Имя файла с пробелами заключайте в кавычки.
-    В Windhawk 2.0 сюда также добавляются правила по правому клику на «Закрыть».
 - graphicalRules: [""]
   $name: Graphical mode rules
   $name:ru: Правила графического режима
@@ -191,6 +200,8 @@ Inspired by [Trayy](https://github.com/alirezagsm/Trayy-Windows).
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <iomanip>
 #include <iterator>
 #include <optional>
@@ -214,8 +225,10 @@ constexpr UINT kGestureMessage = WM_APP + 2;
 constexpr UINT kSettingsMessage = WM_APP + 3;
 constexpr UINT kStopMessage = WM_APP + 4;
 constexpr UINT kAutomationMessage = WM_APP + 5;
+constexpr UINT kCaptionProbeMessage = WM_APP + 6;
 constexpr int kMaxCaptionButtonSize = 250;
-constexpr UINT_PTR kMaintenanceTimer = 1;
+constexpr UINT_PTR kMinimizeTimer = 1;
+constexpr UINT_PTR kStartupTimer = 2;
 
 bool EqualIgnoringCase(std::wstring_view left, std::wstring_view right) {
     return left.size() == right.size() &&
@@ -249,10 +262,17 @@ struct ApplicationRule {
 
 enum class Action : WPARAM { Hide, Remember, CloseToTray, MinimizeToTray, ToggleTopmost };
 
+struct CaptionProbe {
+    HWND hwnd = nullptr;
+    DWORD thread = 0;
+    RECT bounds{};
+    std::optional<Action> right;
+    std::optional<Action> left;
+};
+
 struct Gesture {
     HWND hwnd = nullptr;
     DWORD thread = 0;
-    LRESULT hit = HTNOWHERE;
     Action action = Action::Hide;
 };
 
@@ -269,11 +289,6 @@ struct TrayWindow {
     bool taskbarButtonHidden = false;
 };
 
-struct RuleSettingWrite {
-    size_t index;
-    std::wstring text;
-};
-
 struct PendingMinimize {
     HWND hwnd;
     DWORD thread;
@@ -283,8 +298,8 @@ struct PendingMinimize {
 HWND g_controller;
 HANDLE g_thread;
 HANDLE g_started;
-HHOOK g_mouseHook;
-HWINEVENTHOOK g_minimizeHook;
+HANDLE g_hookThread;
+DWORD g_hookThreadId;
 UINT g_taskbarCreated;
 UINT g_shellHookMessage;
 ITaskbarList* g_taskbarList;
@@ -295,21 +310,17 @@ bool g_keepIconsVisible;
 bool g_hideFromTaskbar;
 bool g_peekOnClick;
 bool g_hasGraphicalRules;
-ULONGLONG g_startupHideAt;
-ULONGLONG g_nextIconScan;
-bool g_inMenu;
+std::atomic_bool g_inMenu;
+std::atomic_bool g_probePosted;
+std::atomic<uint64_t> g_probePoint;
+SRWLOCK g_probeLock = SRWLOCK_INIT;
+CaptionProbe g_captionProbe;
 bool g_stopping;
 UINT g_nextIconId = 1;
 Gesture g_rightGesture;
 Gesture g_leftGesture;
 std::vector<Rule> g_rules;
 std::vector<ApplicationRule> g_applicationRules;
-std::array<std::wstring, kMaxRules> g_ruleSettings;
-std::optional<RuleSettingWrite> g_legacyRewrite;
-std::optional<RuleSettingWrite> g_pendingRuleSetting;
-HANDLE g_settingsWriter;
-std::optional<Rule> g_ruleBeingWritten;
-bool g_publishRules;
 std::vector<TrayWindow> g_windows;
 std::vector<PendingMinimize> g_pendingMinimizes;
 
@@ -431,39 +442,10 @@ std::wstring_view TrimRule(std::wstring_view text) {
     return text.substr(start, text.find_last_not_of(L" \t") - start + 1);
 }
 
-std::wstring FormatApplicationRule(const Rule& rule) {
-    std::wstring_view executable = ExecutableName(rule.path);
-    std::wstring text(executable);
-    if (executable.find_first_of(L" \t") != std::wstring_view::npos) {
-        text = L'"' + text + L'"';
-    }
-    if (rule.title.empty()) {
-        return text;
-    }
-
-    text += L" regex:^";
-    constexpr std::wstring_view operators = LR"(\.^$|()[]{}*+?)";
-    constexpr wchar_t hex[] = L"0123456789abcdef";
-    for (wchar_t character : rule.title) {
-        if (character < L' ' || character == 0x7F) {
-            text += {L'\\', L'x', hex[character >> 4], hex[character & 0xF]};
-        } else {
-            if (operators.find(character) != std::wstring_view::npos) {
-                text += L'\\';
-            }
-            text += character;
-        }
-    }
-
-    text += L'$';
-    return text;
-}
-
 std::wstring DecodeTitle(std::wstring_view encoded);
 
 void LoadApplicationRules() {
     g_applicationRules.clear();
-    g_legacyRewrite.reset();
     g_hasGraphicalRules = false;
     for (int i = 0; i < static_cast<int>(kMaxRules) * 2; ++i) {
         bool graphical = i >= static_cast<int>(kMaxRules);
@@ -472,9 +454,6 @@ void LoadApplicationRules() {
         std::wstring text(TrimRule(setting));
         Wh_FreeStringSetting(setting);
 
-        if (!graphical) {
-            g_ruleSettings[index] = text;
-        }
         if (text.empty()) {
             continue;
         }
@@ -489,9 +468,6 @@ void LoadApplicationRules() {
             }
 
             captured.title = DecodeTitle(captured.title);
-            if (!g_legacyRewrite) {
-                g_legacyRewrite = RuleSettingWrite{static_cast<size_t>(i), FormatApplicationRule(captured)};
-            }
             g_applicationRules.push_back({.captured = std::move(captured)});
             continue;
         }
@@ -601,6 +577,7 @@ std::wstring DecodeTitle(std::wstring_view encoded) {
 }
 
 void LoadRules() {
+    g_rules.clear();
     std::array<wchar_t, kMaxRuleChars + 1> buffer{};
     size_t length = Wh_GetStringValue(kRulesValue, buffer.data(), buffer.size());
     std::wstring_view rules(buffer.data(), length);
@@ -643,130 +620,7 @@ bool SaveRules(std::vector<Rule> rules) {
     }
 
     g_rules = std::move(rules);
-    g_nextIconScan = 0;
     return true;
-}
-
-bool RuleIsInSettings(const Rule& rule) {
-    return std::ranges::find(g_ruleSettings, FormatApplicationRule(rule)) != g_ruleSettings.end() ||
-           std::ranges::any_of(g_applicationRules, [&](const ApplicationRule& application) {
-               return application.captured && *application.captured == rule;
-           });
-}
-
-// Quote one argument for Windows command-line parsing. The window title is
-// data even when it contains quotes, backslashes, or command-line switches.
-std::wstring QuoteArgument(std::wstring_view argument) {
-    std::wstring result = L"\"";
-    size_t backslashes = 0;
-    for (wchar_t character : argument) {
-        if (character == L'\\') {
-            ++backslashes;
-            continue;
-        }
-
-        result.append(character == L'"' ? backslashes * 2 + 1 : backslashes, L'\\');
-        result += character;
-        backslashes = 0;
-    }
-
-    result.append(backslashes * 2, L'\\');
-    result += L'"';
-    return result;
-}
-
-HANDLE StartSettingsWriter(const RuleSettingWrite& rule) {
-    wchar_t path[MAX_PATH];
-    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!length || length == ARRAYSIZE(path)) {
-        return nullptr;
-    }
-
-    std::wstring cli(path, length);
-    size_t slash = cli.find_last_of(L'\\');
-    if (slash == std::wstring::npos) {
-        return nullptr;
-    }
-
-    cli.replace(slash + 1, std::wstring::npos, L"windhawk-cli.exe");
-    if (GetFileAttributesW(cli.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        return nullptr;
-    }
-
-    std::wstring setting = L"applicationRules[" + std::to_wstring(rule.index) + L"]=" + rule.text;
-    std::wstring command = QuoteArgument(cli) + L" mod settings set --quiet " + QuoteArgument(WH_MOD_ID) + L' ' +
-                           QuoteArgument(setting);
-    STARTUPINFOW startup{.cb = sizeof(startup)};
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(cli.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
-                        &startup, &process)) {
-        Wh_Log(L"Could not start Windhawk settings writer");
-        return nullptr;
-    }
-
-    CloseHandle(process.hThread);
-    return process.hProcess;
-}
-
-void PublishRules() {
-    if (g_settingsWriter) {
-        if (WaitForSingleObject(g_settingsWriter, 0) == WAIT_TIMEOUT) {
-            return;
-        }
-
-        DWORD code = 1;
-        GetExitCodeProcess(g_settingsWriter, &code);
-        CloseHandle(std::exchange(g_settingsWriter, nullptr));
-        if (code != 0) {
-            g_publishRules = false;
-            g_ruleBeingWritten.reset();
-            g_pendingRuleSetting.reset();
-            Wh_Log(L"Windhawk could not write the captured rule to Settings (exit code %lu)", code);
-            return;
-        }
-    }
-
-    g_ruleBeingWritten.reset();
-    auto written = std::exchange(g_pendingRuleSetting, std::nullopt);
-    if (!std::exchange(g_publishRules, false)) {
-        return;
-    }
-
-    // Keep a locally captured rule until the same row appears in Settings.
-    LoadApplicationRules();
-    if (written && g_ruleSettings[written->index] != written->text) {
-        Wh_Log(L"The saved rule is not visible in Windhawk Settings yet");
-        return;
-    }
-
-    auto pending = g_rules;
-    std::erase_if(pending, RuleIsInSettings);
-    if (pending.size() != g_rules.size() && !SaveRules(std::move(pending))) {
-        return;
-    }
-
-    std::optional<RuleSettingWrite> next;
-    bool publishesLocalRule = false;
-    if (g_legacyRewrite) {
-        next = g_legacyRewrite;
-    } else if (!g_rules.empty()) {
-        auto free = std::ranges::find_if(g_ruleSettings, [](const auto& row) { return row.empty(); });
-        if (free != g_ruleSettings.end()) {
-            next = RuleSettingWrite{static_cast<size_t>(free - g_ruleSettings.begin()), FormatApplicationRule(g_rules.front())};
-            publishesLocalRule = true;
-        }
-    }
-
-    if (next) {
-        g_settingsWriter = StartSettingsWriter(*next);
-        if (g_settingsWriter) {
-            g_pendingRuleSetting = std::move(next);
-            if (publishesLocalRule) {
-                g_ruleBeingWritten = g_rules.front();
-            }
-            g_publishRules = true;
-        }
-    }
 }
 
 HICON CopyAppIcon(HWND hwnd) {
@@ -929,11 +783,9 @@ bool HideWindow(HWND hwnd) {
     return true;
 }
 
-void ForgetRule(Rule rule) {
-    if (g_ruleBeingWritten == rule) {
-        return;
-    }
+void RefreshMatchingWindows(bool hideOnStartup);
 
+void ForgetRule(Rule rule) {
     auto rules = g_rules;
     if (!std::erase(rules, rule) || !SaveRules(std::move(rules))) {
         return;
@@ -945,6 +797,7 @@ void ForgetRule(Rule rule) {
         }
     }
 
+    RefreshMatchingWindows(false);
 }
 
 void HandleGesture(HWND hwnd, Action action) {
@@ -981,14 +834,14 @@ void HandleGesture(HWND hwnd, Action action) {
             rule.title.clear();
         }
 
-        if (std::ranges::find(g_rules, rule) == g_rules.end() && !RuleIsInSettings(rule)) {
+        if (std::ranges::find(g_rules, rule) == g_rules.end()) {
             auto rules = g_rules;
             rules.push_back(std::move(rule));
             if (!SaveRules(std::move(rules))) {
                 return;
             }
 
-            g_publishRules = true;
+            RefreshMatchingWindows(false);
         }
     }
 
@@ -999,7 +852,11 @@ void HandleGesture(HWND hwnd, Action action) {
         return;
     }
 
-    if (action != Action::CloseToTray || (g_closeToTray && IsRemembered(hwnd))) {
+    if (action == Action::CloseToTray) {
+        if ((!g_closeToTray || !IsRemembered(hwnd) || !HideWindow(hwnd)) && !IsTracked(hwnd)) {
+            PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+        }
+    } else {
         HideWindow(hwnd);
     }
 }
@@ -1039,18 +896,21 @@ bool IsOverTitleBarButton(const TITLEBARINFOEX& titlebar, size_t button, POINT p
     return !(titlebar.rgstate[button] & unavailable) && PtInRect(&titlebar.rgrect[button], point);
 }
 
-LRESULT CaptionHit(HWND hwnd, POINT point) {
+LRESULT CaptionHit(HWND hwnd, POINT point, RECT& bounds) {
     TITLEBARINFOEX titlebar{};
     if (ReadTitleBar(hwnd, titlebar)) {
         // The individual DWM rectangles can be more accurate than a
         // cross-process WM_NCHITTEST at non-default DPI.
         if (IsOverTitleBarButton(titlebar, 2, point)) {
+            bounds = titlebar.rgrect[2];
             return HTMINBUTTON;
         }
         if (IsOverTitleBarButton(titlebar, 3, point)) {
+            bounds = titlebar.rgrect[3];
             return HTMAXBUTTON;
         }
         if (IsOverTitleBarButton(titlebar, 5, point)) {
+            bounds = titlebar.rgrect[5];
             return HTCLOSE;
         }
     }
@@ -1081,11 +941,23 @@ LRESULT CaptionHit(HWND hwnd, POINT point) {
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     int buttonCount = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) ? 3 : (exStyle & WS_EX_CONTEXTHELP) ? 2 : 1;
     LONG closeWidth = (buttons.right - buttons.left) / buttonCount;
-    LONG offset = (exStyle & WS_EX_LAYOUTRTL) ? point.x - buttons.left : buttons.right - 1 - point.x;
-    return offset < closeWidth ? HTCLOSE : HTNOWHERE;
+    bool mirrored = (exStyle & WS_EX_LAYOUTRTL) != 0;
+    LONG offset = mirrored ? point.x - buttons.left : buttons.right - 1 - point.x;
+    if (offset >= closeWidth) {
+        return HTNOWHERE;
+    }
+
+    if (mirrored) {
+        buttons.right = buttons.left + closeWidth;
+    } else {
+        buttons.left = buttons.right - closeWidth;
+    }
+    OffsetRect(&buttons, window.left, window.top);
+    bounds = buttons;
+    return HTCLOSE;
 }
 
-LRESULT HitCaptionButton(HWND hwnd, POINT point) {
+LRESULT HitCaptionButton(HWND hwnd, POINT point, RECT& bounds) {
     if (!hwnd) {
         return HTNOWHERE;
     }
@@ -1105,7 +977,7 @@ LRESULT HitCaptionButton(HWND hwnd, POINT point) {
             if (const auto* rule = FindGraphicalRule(GetWindowIdentity(hwnd))) {
                 if (!rule->buttonSize.cx) {
                     // Some custom frames still expose their buttons via the native API.
-                    LRESULT hit = IsNearCaptionButtons(hwnd, point) ? CaptionHit(hwnd, point) : HTNOWHERE;
+                    LRESULT hit = IsNearCaptionButtons(hwnd, point) ? CaptionHit(hwnd, point, bounds) : HTNOWHERE;
                     if (hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE) {
                         return hit;
                     }
@@ -1115,7 +987,10 @@ LRESULT HitCaptionButton(HWND hwnd, POINT point) {
                 int height = MulDiv(rule->buttonSize.cy ? rule->buttonSize.cy : 32, dpi, 96);
                 if (width > 0 && y < height && x < width * 3 && frame.right - frame.left >= width * 3) {
                     constexpr LRESULT buttons[] = {HTCLOSE, HTMAXBUTTON, HTMINBUTTON};
-                    return buttons[x / width];
+                    LONG button = x / width;
+                    LONG left = mirrored ? frame.left + button * width : frame.right - (button + 1) * width;
+                    bounds = {left, frame.top, left + width, frame.top + height};
+                    return buttons[button];
                 }
 
                 return HTNOWHERE;
@@ -1124,101 +999,177 @@ LRESULT HitCaptionButton(HWND hwnd, POINT point) {
     }
 
     return IsNearCaptionButtons(hwnd, point) && HasNativeCaption(hwnd) && IsTopLevelApp(hwnd)
-               ? CaptionHit(hwnd, point)
+               ? CaptionHit(hwnd, point, bounds)
                : HTNOWHERE;
 }
 
+void SetCaptionProbe(const CaptionProbe& probe) {
+    AcquireSRWLockExclusive(&g_probeLock);
+    g_captionProbe = probe;
+    ReleaseSRWLockExclusive(&g_probeLock);
+}
+
+CaptionProbe GetCaptionProbe() {
+    if (!TryAcquireSRWLockShared(&g_probeLock)) {
+        return {};
+    }
+
+    CaptionProbe probe = g_captionProbe;
+    ReleaseSRWLockShared(&g_probeLock);
+    return probe;
+}
+
+void QueueCaptionProbe(POINT point) {
+    uint64_t packed = (static_cast<uint64_t>(static_cast<uint32_t>(point.x)) << 32) | static_cast<uint32_t>(point.y);
+    g_probePoint.store(packed);
+    if (!g_probePosted.exchange(true) && !PostMessageW(g_controller, kCaptionProbeMessage, 0, 0)) {
+        g_probePosted.store(false);
+    }
+}
+
+void InvalidateCaptionProbe() {
+    SetCaptionProbe({});
+    POINT point;
+    if (GetCursorPos(&point)) {
+        QueueCaptionProbe(point);
+    }
+}
+
+void UpdateCaptionProbe() {
+    g_probePosted.store(false);
+    if (g_stopping || g_inMenu) {
+        return;
+    }
+
+    uint64_t packed = g_probePoint.load();
+    POINT point{static_cast<LONG>(packed >> 32), static_cast<LONG>(packed)};
+    HWND hwnd = GetAncestor(WindowFromPoint(point), GA_ROOT);
+    CaptionProbe previous = GetCaptionProbe();
+    if (previous.hwnd == hwnd && PtInRect(&previous.bounds, point)) {
+        return;
+    }
+
+    CaptionProbe probe;
+    probe.bounds = {point.x, point.y, point.x + 1, point.y + 1};
+    LRESULT hit = HitCaptionButton(hwnd, point, probe.bounds);
+    if (hit == HTCLOSE || hit == HTMAXBUTTON || hit == HTMINBUTTON) {
+        probe.hwnd = hwnd;
+        probe.thread = GetWindowThreadProcessId(hwnd, nullptr);
+        switch (hit) {
+            case HTCLOSE:
+                probe.right = Action::Remember;
+                if (g_closeToTray && IsRemembered(hwnd)) {
+                    probe.left = Action::CloseToTray;
+                }
+                break;
+            case HTMAXBUTTON:
+                probe.right = Action::ToggleTopmost;
+                break;
+            case HTMINBUTTON:
+                if (g_rightClickMinimize) {
+                    probe.right = Action::Hide;
+                }
+                if (g_minimizeToTray && IsRemembered(hwnd)) {
+                    probe.left = Action::MinimizeToTray;
+                }
+                break;
+        }
+    }
+
+    // Discard the probe if the pointer moved to a different button while the target was busy.
+    packed = g_probePoint.load();
+    POINT latest{static_cast<LONG>(packed >> 32), static_cast<LONG>(packed)};
+    SetCaptionProbe(PtInRect(&probe.bounds, latest) ? probe : CaptionProbe{});
+}
+
 LRESULT CALLBACK MouseHook(int code, WPARAM message, LPARAM data) {
-    if (code != HC_ACTION || g_stopping ||
-        (message != WM_RBUTTONDOWN && message != WM_RBUTTONUP &&
-         message != WM_LBUTTONDOWN && message != WM_LBUTTONUP)) {
+    if (code != HC_ACTION) {
+        return CallNextHookEx(nullptr, code, message, data);
+    }
+
+    POINT point = reinterpret_cast<const MSLLHOOKSTRUCT*>(data)->pt;
+    if (message == WM_MOUSEMOVE) {
+        QueueCaptionProbe(point);
+        return CallNextHookEx(nullptr, code, message, data);
+    }
+
+    if (message != WM_RBUTTONDOWN && message != WM_RBUTTONUP &&
+        message != WM_LBUTTONDOWN && message != WM_LBUTTONUP) {
         return CallNextHookEx(nullptr, code, message, data);
     }
 
     bool right = message == WM_RBUTTONDOWN || message == WM_RBUTTONUP;
     Gesture& gesture = right ? g_rightGesture : g_leftGesture;
-    POINT point = reinterpret_cast<const MSLLHOOKSTRUCT*>(data)->pt;
+    CaptionProbe probe = GetCaptionProbe();
+    auto action = right ? probe.right : probe.left;
+    bool onButton = action && probe.thread && PtInRect(&probe.bounds, point) && !g_inMenu;
     if (message == WM_RBUTTONUP || message == WM_LBUTTONUP) {
         Gesture pressed = std::exchange(gesture, {});
         if (pressed.hwnd) {
-            if (!g_inMenu && GetAncestor(WindowFromPoint(point), GA_ROOT) == pressed.hwnd &&
-                GetWindowThreadProcessId(pressed.hwnd, nullptr) == pressed.thread &&
-                HitCaptionButton(pressed.hwnd, point) == pressed.hit) {
+            if (onButton && probe.hwnd == pressed.hwnd && probe.thread == pressed.thread && action == pressed.action) {
                 PostMessageW(g_controller, kGestureMessage, static_cast<WPARAM>(pressed.action),
                              reinterpret_cast<LPARAM>(pressed.hwnd));
             }
-
             return 1;
         }
-    } else if (!g_inMenu && (right || ((g_minimizeToTray || g_closeToTray) && HasRules()))) {
-        HWND hwnd = GetAncestor(WindowFromPoint(point), GA_ROOT);
-        LRESULT hit = HitCaptionButton(hwnd, point);
-        if (right && (hit == HTCLOSE || hit == HTMAXBUTTON || (hit == HTMINBUTTON && g_rightClickMinimize))) {
-            Action action = hit == HTCLOSE ? Action::Remember : hit == HTMAXBUTTON ? Action::ToggleTopmost : Action::Hide;
-            gesture = {hwnd, GetWindowThreadProcessId(hwnd, nullptr), hit, action};
-            return 1;
-        }
-
-        if (!right && ((hit == HTMINBUTTON && g_minimizeToTray) || (hit == HTCLOSE && g_closeToTray)) && IsRemembered(hwnd)) {
-            Action action = hit == HTMINBUTTON ? Action::MinimizeToTray : Action::CloseToTray;
-            gesture = {hwnd, GetWindowThreadProcessId(hwnd, nullptr), hit, action};
-            return 1;
-        }
+    } else if (onButton) {
+        gesture = {probe.hwnd, probe.thread, *action};
+        return 1;
+    } else {
+        QueueCaptionProbe(point);
     }
 
     return CallNextHookEx(nullptr, code, message, data);
 }
 
-void CALLBACK OnMinimize(HWINEVENTHOOK, DWORD, HWND hwnd, LONG object, LONG child, DWORD, DWORD) {
-    if (g_minimizeToTray && object == OBJID_WINDOW && child == CHILDID_SELF && !g_stopping &&
-        IsAppWindow(hwnd) && !IsTracked(hwnd) && IsRemembered(hwnd) &&
+struct HookStartup {
+    HANDLE ready;
+    bool installed;
+};
+
+DWORD WINAPI MouseHookThread(void* context) {
+    auto& startup = *static_cast<HookStartup*>(context);
+    MSG message;
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, GetModuleHandleW(nullptr), 0);
+    startup.installed = hook != nullptr;
+    SetEvent(startup.ready);
+    if (!hook) {
+        return 1;
+    }
+
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        DispatchMessageW(&message);
+    }
+
+    UnhookWindowsHookEx(hook);
+    return 0;
+}
+
+bool StartMouseHook() {
+    HookStartup startup{CreateEventW(nullptr, FALSE, FALSE, nullptr), false};
+    if (!startup.ready) {
+        return false;
+    }
+
+    g_hookThread = CreateThread(nullptr, 0, MouseHookThread, &startup, 0, &g_hookThreadId);
+    if (g_hookThread) {
+        WaitForSingleObject(startup.ready, INFINITE);
+    }
+    CloseHandle(startup.ready);
+    return startup.installed;
+}
+
+void QueueMinimize(HWND hwnd) {
+    if (g_minimizeToTray && IsAppWindow(hwnd) && !IsTracked(hwnd) && IsRemembered(hwnd) &&
         std::ranges::find(g_pendingMinimizes, hwnd, &PendingMinimize::hwnd) == g_pendingMinimizes.end()) {
         g_pendingMinimizes.push_back({hwnd, GetWindowThreadProcessId(hwnd, nullptr), GetTickCount64() + 1000});
+        SetTimer(g_controller, kMinimizeTimer, 75, nullptr);
     }
 }
 
-BOOL CALLBACK MarkMatchingWindow(HWND hwnd, LPARAM hideOnStartup) {
-    if ((IsTracked(hwnd) || IsAppWindow(hwnd)) && IsRemembered(hwnd)) {
-        if (g_keepIconsVisible || (g_hideFromTaskbar && g_taskbarList)) {
-            if (TrayWindow* window = ReserveIcon(hwnd)) {
-                window->hideTaskbarButton = g_hideFromTaskbar && g_taskbarList;
-                window->keepIconVisible = g_keepIconsVisible || window->hideTaskbarButton;
-                RefreshIconTitle(*window);
-            }
-        }
-
-        if (hideOnStartup && !IsTracked(hwnd)) {
-            HideWindow(hwnd);
-        }
-    }
-
-    return TRUE;
-}
-
-void RefreshMatchingWindows(bool hideOnStartup) {
-    for (auto& window : g_windows) {
-        window.keepIconVisible = false;
-        window.hideTaskbarButton = false;
-    }
-
-    if ((g_keepIconsVisible || g_hideFromTaskbar || hideOnStartup) && HasRules()) {
-        EnumWindows(MarkMatchingWindow, hideOnStartup);
-    }
-}
-
-void MaintainWindows() {
-    PublishRules();
+void FinishPendingMinimizes() {
     ULONGLONG now = GetTickCount64();
-    bool hideOnStartup = g_startupHideAt && now >= g_startupHideAt;
-    bool scan = now >= g_nextIconScan || hideOnStartup;
-    if (scan) {
-        g_nextIconScan = now + 1000;
-        RefreshMatchingWindows(hideOnStartup);
-        if (hideOnStartup) {
-            g_startupHideAt = 0;
-        }
-    }
-
     std::erase_if(g_pendingMinimizes, [now](const PendingMinimize& pending) {
         if (pending.deadline < now || GetWindowThreadProcessId(pending.hwnd, nullptr) != pending.thread) {
             return true;
@@ -1231,43 +1182,129 @@ void MaintainWindows() {
         if (IsRemembered(pending.hwnd)) {
             HideWindow(pending.hwnd);
         }
-
         return true;
     });
+    if (g_pendingMinimizes.empty()) {
+        KillTimer(g_controller, kMinimizeTimer);
+    }
+}
 
-    std::erase_if(g_windows, [scan](TrayWindow& window) {
-        if (!HasIconReservation(window)) {
+void UpdateTrayWindow(TrayWindow& window) {
+    HWND hwnd = window.hwnd;
+    if (IsTracked(hwnd)) {
+        window.observedHidden |= !IsWindowVisible(hwnd);
+        if (IsHiddenOrHiding(window)) {
+            SetIconVisible(window, true);
+            window.taskbarButtonHidden = false;
+            return;
+        }
+
+        RemovePropW(hwnd, kHiddenProperty);
+    }
+
+    // Keep the same notification-area entry between hide/restore cycles.
+    SetIconVisible(window, window.keepIconVisible);
+    if (g_taskbarList && IsWindowVisible(hwnd)) {
+        if (window.hideTaskbarButton && window.iconVisible && !window.taskbarButtonHidden) {
+            window.taskbarButtonHidden = SUCCEEDED(g_taskbarList->DeleteTab(hwnd));
+        } else if (!window.hideTaskbarButton && window.taskbarButtonHidden) {
+            window.taskbarButtonHidden = FAILED(g_taskbarList->AddTab(hwnd));
+        }
+    } else if (!IsWindowVisible(hwnd)) {
+        window.taskbarButtonHidden = false;
+    }
+}
+
+void UpdateMatchingWindow(HWND hwnd, bool hideOnStartup = false) {
+    auto item = std::ranges::find(g_windows, hwnd, &TrayWindow::hwnd);
+    TrayWindow* tray = item != g_windows.end() && HasIconReservation(*item) ? &*item : nullptr;
+    bool matching = (g_keepIconsVisible || g_hideFromTaskbar || hideOnStartup) &&
+                    (IsTracked(hwnd) || IsAppWindow(hwnd)) && IsRemembered(hwnd);
+    bool hideTaskbarButton = matching && g_hideFromTaskbar && g_taskbarList;
+    bool keepIconVisible = matching && (g_keepIconsVisible || hideTaskbarButton);
+    if (!tray && keepIconVisible) {
+        tray = ReserveIcon(hwnd);
+    }
+    if (tray) {
+        tray->hideTaskbarButton = hideTaskbarButton;
+        tray->keepIconVisible = keepIconVisible;
+        if (tray->keepIconVisible || IsTracked(hwnd)) {
+            RefreshIconTitle(*tray);
+        }
+        UpdateTrayWindow(*tray);
+    }
+    if (matching && hideOnStartup && !IsTracked(hwnd)) {
+        HideWindow(hwnd);
+    }
+}
+
+BOOL CALLBACK RefreshWindow(HWND hwnd, LPARAM hideOnStartup) {
+    UpdateMatchingWindow(hwnd, hideOnStartup != 0);
+    return TRUE;
+}
+
+void RefreshMatchingWindows(bool hideOnStartup) {
+    std::erase_if(g_windows, [](const TrayWindow& window) {
+        if (HasIconReservation(window)) {
+            return false;
+        }
+        if (window.iconAdded) {
+            DeleteIcon(window.id);
+        }
+        return true;
+    });
+    EnumWindows(RefreshWindow, hideOnStartup);
+    InvalidateCaptionProbe();
+}
+
+void CALLBACK OnWindowEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LONG child, DWORD, DWORD) {
+    if (!hwnd || hwnd == g_controller || object != OBJID_WINDOW || child != CHILDID_SELF || g_stopping) {
+        return;
+    }
+
+    if (event == EVENT_OBJECT_DESTROY) {
+        std::erase_if(g_windows, [hwnd](const TrayWindow& window) {
+            if (window.hwnd != hwnd) {
+                return false;
+            }
             if (window.iconAdded) {
                 DeleteIcon(window.id);
             }
-
             return true;
+        });
+        if (GetCaptionProbe().hwnd == hwnd) {
+            InvalidateCaptionProbe();
         }
+        return;
+    }
 
-        if (IsTracked(window.hwnd)) {
-            window.observedHidden |= !IsWindowVisible(window.hwnd);
-            if (IsHiddenOrHiding(window)) {
-                SetIconVisible(window, true);
-                window.taskbarButtonHidden = false;
-                return false;
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        if (GetCaptionProbe().hwnd == hwnd) {
+            InvalidateCaptionProbe();
+        }
+        return;
+    }
+
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd) {
+        return;
+    }
+
+    if (event == EVENT_SYSTEM_MINIMIZESTART) {
+        QueueMinimize(hwnd);
+    } else if (event != EVENT_SYSTEM_FOREGROUND) {
+        if (event == EVENT_OBJECT_HIDE) {
+            auto item = std::ranges::find(g_windows, hwnd, &TrayWindow::hwnd);
+            if (item != g_windows.end() && HasIconReservation(*item) && IsTracked(hwnd)) {
+                item->observedHidden = true;
             }
-
-            RemovePropW(window.hwnd, kHiddenProperty);
         }
+        UpdateMatchingWindow(hwnd);
+    }
 
-        // Keep the same notification-area entry between hide/restore cycles.
-        SetIconVisible(window, window.keepIconVisible);
-        if (g_taskbarList && IsWindowVisible(window.hwnd)) {
-            if (window.hideTaskbarButton && window.iconVisible && (scan || !window.taskbarButtonHidden)) {
-                window.taskbarButtonHidden = SUCCEEDED(g_taskbarList->DeleteTab(window.hwnd));
-            } else if (!window.hideTaskbarButton && window.taskbarButtonHidden) {
-                window.taskbarButtonHidden = FAILED(g_taskbarList->AddTab(window.hwnd));
-            }
-        }
-        return false;
-    });
+    if (event != EVENT_OBJECT_NAMECHANGE || GetCaptionProbe().hwnd == hwnd) {
+        InvalidateCaptionProbe();
+    }
 }
-
 
 UINT ShowMenu(HMENU menu, POINT point) {
     if (point.x == -1 && point.y == -1) {
@@ -1279,6 +1316,7 @@ UINT ShowMenu(HMENU menu, POINT point) {
     UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
                                   point.x, point.y, 0, g_controller, nullptr);
     g_inMenu = false;
+    InvalidateCaptionProbe();
     PostMessageW(g_controller, WM_NULL, 0, 0);
     DestroyMenu(menu);
     return g_stopping ? 0 : command;
@@ -1369,7 +1407,12 @@ void OnTrayIcon(UINT id, UINT event, POINT point) {
 LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     if (g_shellHookMessage && message == g_shellHookMessage) {
         if (g_hideFromTaskbar && wParam == HSHELL_WINDOWCREATED) {
-            g_nextIconScan = 0;
+            HWND target = reinterpret_cast<HWND>(lParam);
+            auto item = std::ranges::find(g_windows, target, &TrayWindow::hwnd);
+            if (item != g_windows.end() && HasIconReservation(*item)) {
+                item->taskbarButtonHidden = false;
+            }
+            UpdateMatchingWindow(target);
         }
         return 0;
     }
@@ -1378,10 +1421,10 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         for (auto& window : g_windows) {
             window.iconAdded = false;
             window.iconVisible = false;
+            window.taskbarButtonHidden = false;
         }
 
-        g_nextIconScan = 0;
-        MaintainWindows();
+        RefreshMatchingWindows(false);
         return 0;
     }
 
@@ -1393,6 +1436,9 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             if (!g_stopping) {
                 HandleGesture(reinterpret_cast<HWND>(lParam), static_cast<Action>(wParam));
             }
+            return 0;
+        case kCaptionProbeMessage:
+            UpdateCaptionProbe();
             return 0;
         case kAutomationMessage: {
             HWND target = reinterpret_cast<HWND>(lParam);
@@ -1416,6 +1462,7 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             g_minimizeToTray = Wh_GetIntSetting(L"minimizeToTray");
             if (!g_minimizeToTray) {
                 g_pendingMinimizes.clear();
+                KillTimer(hwnd, kMinimizeTimer);
             }
 
             g_closeToTray = Wh_GetIntSetting(L"closeToTray");
@@ -1423,11 +1470,10 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             g_hideFromTaskbar = Wh_GetIntSetting(L"hideFromTaskbar");
             g_peekOnClick = Wh_GetIntSetting(L"peekOnClick");
             if (!Wh_GetIntSetting(L"hideOnStartup")) {
-                g_startupHideAt = 0;
+                KillTimer(hwnd, kStartupTimer);
             }
             LoadApplicationRules();
-            g_publishRules |= g_legacyRewrite.has_value();
-            g_nextIconScan = 0;
+            RefreshMatchingWindows(false);
             return 0;
         case kStopMessage:
             g_stopping = true;
@@ -1437,8 +1483,13 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             PostQuitMessage(0);
             return 0;
         case WM_TIMER:
-            if (wParam == kMaintenanceTimer && !g_stopping) {
-                MaintainWindows();
+            if (!g_stopping) {
+                if (wParam == kMinimizeTimer) {
+                    FinishPendingMinimizes();
+                } else if (wParam == kStartupTimer) {
+                    KillTimer(hwnd, kStartupTimer);
+                    RefreshMatchingWindows(true);
+                }
             }
             return 0;
     }
@@ -1468,16 +1519,26 @@ DWORD WINAPI ControllerThread(void*) {
                                    WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
 
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
-    // Explorer may be at a lower integrity level than the tool host.
+    constexpr std::array eventRanges{
+        std::pair{EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
+        std::pair{EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZESTART},
+        std::pair{EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE},
+        std::pair{EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE},
+        std::pair{EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE},
+    };
+    std::array<HWINEVENTHOOK, eventRanges.size()> windowHooks{};
+    // Explorer can be at a lower integrity level than the tool host.
     if (g_controller && g_taskbarCreated &&
         ChangeWindowMessageFilterEx(g_controller, kTrayMessage, MSGFLT_ALLOW, nullptr) &&
         ChangeWindowMessageFilterEx(g_controller, g_taskbarCreated, MSGFLT_ALLOW, nullptr)) {
-        g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, instance, 0);
-        g_minimizeHook = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZESTART,
-                                       nullptr, OnMinimize, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        for (size_t i = 0; i < eventRanges.size(); ++i) {
+            auto [first, last] = eventRanges[i];
+            windowHooks[i] = SetWinEventHook(first, last, nullptr, OnWindowEvent, 0, 0,
+                                            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        }
     }
 
-    if (g_mouseHook && g_minimizeHook && SetTimer(g_controller, kMaintenanceTimer, 150, nullptr)) {
+    if (std::ranges::all_of(windowHooks, [](HWINEVENTHOOK hook) { return hook != nullptr; }) && StartMouseHook()) {
         bool comInitialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
         if (comInitialized && SUCCEEDED(CoCreateInstance(__uuidof(TaskbarList), nullptr, CLSCTX_INPROC_SERVER,
                                                          IID_PPV_ARGS(&g_taskbarList)))) {
@@ -1492,14 +1553,12 @@ DWORD WINAPI ControllerThread(void*) {
             }
         }
 
+        LoadRules();
+        EnumWindows(RecoverWindow, 0);
         SendMessageW(g_controller, kSettingsMessage, 0, 0);
         if (Wh_GetIntSetting(L"hideOnStartup")) {
-            ULONGLONG now = GetTickCount64();
-            g_startupHideAt = now + (now < 300000 ? 11000 : 150);
+            SetTimer(g_controller, kStartupTimer, GetTickCount64() < 300000 ? 11000 : 150, nullptr);
         }
-        LoadRules();
-        g_publishRules = !g_rules.empty() || g_legacyRewrite.has_value();
-        EnumWindows(RecoverWindow, 0);
 
         SetEvent(g_started);
         MSG message;
@@ -1529,16 +1588,16 @@ DWORD WINAPI ControllerThread(void*) {
         SetEvent(g_started);
     }
 
-    if (g_settingsWriter) {
-        CloseHandle(std::exchange(g_settingsWriter, nullptr));
+    if (g_hookThread) {
+        PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_hookThread, INFINITE);
+        CloseHandle(g_hookThread);
     }
 
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-    }
-
-    if (g_minimizeHook) {
-        UnhookWinEvent(g_minimizeHook);
+    for (HWINEVENTHOOK hook : windowHooks) {
+        if (hook) {
+            UnhookWinEvent(hook);
+        }
     }
 
     if (g_controller) {
