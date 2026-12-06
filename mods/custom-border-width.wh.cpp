@@ -138,6 +138,13 @@ std::mutex borderStateMutex;
 std::map<BrushKey, BorderInsets> renderedBrushes;
 std::unordered_map<void*, BorderInsets> attachedInsets;
 
+// DWM keeps its border brush cache for the life of dwm.exe, but
+// renderedBrushes starts empty on each load. Give each load its own cache
+// keys so it never reuses a surface an earlier load widened. The count
+// survives reloads as a property on DWM's notification window.
+constexpr WCHAR kLoadCountProp[] = L"Windhawk_LoadCount_" WH_MOD_ID;
+std::atomic<int> loadGeneration;  // 0..255, also advanced when renderedBrushes is cleared
+
 void LoadSettings() {
     borderWidth = std::clamp(Wh_GetIntSetting(L"borderWidth"), 1, maxBorderWidth);
 }
@@ -157,9 +164,10 @@ HRESULT WINAPI SetBorderParametersHook(void* border, const RECT& bounds,
     auto brushColor = color;
     const int width = borderWidth.load();
     if (width > 1 && color.a > 0 && color.b >= 0 && color.b <= 1) {
-        // The brush cache compares float colors exactly. Give each width a
-        // distinct key with a shift well below an 8-bit color step.
-        const float shift = width * std::numeric_limits<float>::epsilon() * 4;
+        // The brush cache compares float colors exactly. Give each load and
+        // width a distinct key with a shift well below an 8-bit color step.
+        const float shift = (loadGeneration.load() * maxBorderWidth + width) *
+                            std::numeric_limits<float>::epsilon() * 4;
         brushColor.b += color.b <= 0.5f ? shift : -shift;
     }
     const int previous = updatingWidth;
@@ -222,8 +230,10 @@ HRESULT WINAPI GetBorderBrushHook(float radius, int dpi, const D3DCOLORVALUE& co
     if (lookup.rebuilt) {
         if (SUCCEEDED(result) && lookup.insets.extraWidth > 0) {
             // Forget old evidence conservatively if the cache history grows.
+            // DWM still caches the forgotten keys, so move to new ones.
             if (renderedBrushes.size() >= maxRememberedBrushes) {
                 renderedBrushes.clear();
+                loadGeneration = (loadGeneration + 1) % 256;
             }
             renderedBrushes.insert_or_assign(key, lookup.insets);
         } else {
@@ -417,6 +427,10 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    if (HWND dwm = FindWindowW(L"Dwm", nullptr)) {
+        loadGeneration = (PtrToInt(GetPropW(dwm, kLoadCountProp)) + 1) % 256;
+    }
+
     LoadSettings();
     HMODULE udwm = GetModuleHandleW(L"udwm.dll");
     if (!udwm) {
@@ -493,5 +507,8 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
+    if (HWND dwm = FindWindowW(L"Dwm", nullptr)) {
+        SetPropW(dwm, kLoadCountProp, IntToPtr(loadGeneration.load()));
+    }
     RequestDwmRefresh();
 }
