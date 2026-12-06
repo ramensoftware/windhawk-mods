@@ -2,12 +2,324 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T15:02:52.000Z</updated>
+    <updated>2026-12-06T16:05:19.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Quick Accent 1.2]]></title>
+        <id>https://windhawk.net/mods/quick-accent#57b7e8a5b993950e444f3761cff8adb43cdc08fe</id>
+        <link href="https://windhawk.net/mods/quick-accent"/>
+        <updated>2026-12-06T16:05:19.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick Accent</h1>
+<p>Hold a letter for the input delay, then press <strong>Space</strong>. While holding the
+letter, use Space or the arrow keys to select a character, then release the
+letter to insert it.
+For example, hold <strong>G</strong>, press Space and release <strong>G</strong> to type <strong>ğ</strong>.
+In hold-only mode, press Space or an arrow after the picker appears to make a selection.
+For <strong>Custom hotkey</strong>, hold the base key for the input delay, then press your
+chosen key or combination. Press it again or use the arrows to change the selection.</p>
+<h2>Demo</h2>
+<p><img src="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.gif" alt="Quick Accent demo showing how to choose and insert î"></p>
+<p><a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.mp4">Watch the MP4</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/choose-character.png">Selection screenshot</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/insert-character.png">Insertion screenshot</a></p>
+<h2>Settings</h2>
+<p>Turkish is enabled by default. To enable more sets, open Settings, click
+<strong>Add new item</strong> under <strong>Character sets</strong>, and choose a set in the new row.
+Under <strong>Input languages</strong>, choose which Windows input languages can open the
+picker. To allow English only, select <strong>English</strong>. Add more rows to allow
+multiple languages, or choose <strong>Any language</strong> to allow all layouts.
+Choose <strong>All character sets</strong> to enable every set.</p>
+<p>The picker keeps focus in the active application.
+Typing in apps running as administrator requires Windhawk 2.0 with UIAccess.</p>
+<p>The built-in character mappings come from
+<a href="https://github.com/microsoft/PowerToys/tree/7060cd09a87bc9b9ace904987ab21771bb7d9d27/src/modules/poweraccent">Microsoft PowerToys Quick Accent</a>,
+which builds on Damien Leroy's PowerAccent. The picker is native Win32.</p>
+]]></content>
+        <author>
+            <name>RoccoZero</name>
+            <uri>https://github.com/RoccoZero</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows 11 Multi-Monitor OSD 1.0]]></title>
+        <id>https://windhawk.net/mods/win11-multi-monitor-osd#ed4decab2f51cbffcf936cbe2838b535ad8342d5</id>
+        <link href="https://windhawk.net/mods/win11-multi-monitor-osd"/>
+        <updated>2026-12-06T16:05:14.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows 11 Multi-Monitor OSD</h1>
+<p>Mirrors Windows 11's native <strong>&quot;Indicators from keyboard actions&quot;</strong> On-Screen
+Display (volume, brightness, keyboard brightness, mute, airplane mode, camera
+privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.</p>
+<p><img src="https://raw.githubusercontent.com/stoilms/windhawk-multi-monitor-osd/main/docs/screenshot.jpg" alt="Windows 11 Multi-Monitor OSD"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>100% native Windows 11 look &amp; animations:</strong> Preserves Fluent visuals, Light
+and Dark themes, High Contrast mode, Lottie animated icons, and fade
+animations across all native indicator types.</li>
+<li><strong>Follows Windows Settings:</strong> Automatically respects <strong>Settings → System →
+Notifications → Indicators from keyboard actions → Position of on-screen
+indicators</strong> (<em>Bottom center</em>, <em>Top left</em>, <em>Top center</em>).</li>
+<li><strong>Per-monitor DPI &amp; taskbar aware:</strong> Scales size and edge margins for each
+monitor and anchors within each monitor's work area.</li>
+<li><strong>Shell Z-order band matched:</strong> Runs inside <code>explorer.exe</code> and matches the
+native OSD's window band (<code>CreateWindowInBand</code>), appearing above secondary
+taskbars, Start Menu, and borderless fullscreen apps without stealing focus
+or clicks.</li>
+<li><strong>No private PDB symbols required:</strong> Resilient across Windows 11 updates.</li>
+</ul>
+<h2>Settings</h2>
+<p><em>(Note: &quot;Primary&quot; below refers to the monitor where Windows displays the native OSD.)</em></p>
+<ul>
+<li><strong>Display mode (live reload):</strong>
+<ul>
+<li><strong>All monitors</strong> <em>(default)</em></li>
+<li><strong>Primary + monitor with mouse cursor</strong></li>
+<li><strong>Primary + monitor with active window</strong></li>
+<li><strong>Only monitor with mouse cursor</strong></li>
+<li><strong>Only monitor with active window</strong></li>
+</ul>
+</li>
+<li><strong>Hide on fullscreen monitors (optional):</strong> Automatically hides the OSD on
+any monitor currently running a borderless fullscreen video, game, or app.
+Also applies to the primary monitor regardless of the <strong>Display mode</strong>
+setting.</li>
+<li><strong>Per-monitor include/exclude filter (optional):</strong> Exclude or include
+specific monitors using comma-separated monitor numbers ordered left-to-right,
+then top-to-bottom (e.g., <code>1, 2</code> or <code>2,3</code>). Also applies to the primary
+monitor regardless of the <strong>Display mode</strong> setting.</li>
+</ul>
+<h2>Known Limitations</h2>
+<ul>
+<li><strong>Mirrored OSDs are non-interactive:</strong> Only the native OSD on the primary
+monitor is interactive (for example, clicking the volume icon with the mouse
+to mute/unmute). Mirrored OSDs on non-primary monitors are display-only and
+click-through.</li>
+<li><strong>Exclusive fullscreen apps:</strong> Hardware-flipped exclusive DirectX/Vulkan
+fullscreen surfaces bypass DWM composition on secondary monitors, just like the
+native OSD on the primary monitor.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Windows 11 (22H2, 23H2, 24H2, 25H2, 26H2+).</li>
+<li><strong>Tested environment:</strong> Only reliably tested by the author using Windhawk
+1.7.3 on Windows 11 26H2.</li>
+</ul>
+<h2>Related Mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/volume-control-open-location">Volume control open location</a> moves the native OSD window itself to the mouse cursor monitor (or a chosen monitor), keeping it interactive and rendered at native DPI. If you only want a single interactive OSD on the cursor monitor, that mod is a better fit. This mod keeps the <strong>Only monitor with mouse cursor</strong> and <strong>Only monitor with active window</strong> modes so users who also want active-window targeting, <strong>Hide on fullscreen monitors</strong>, or <strong>Per-monitor include/exclude filtering</strong> can manage everything in one mod without running conflicting OSD mods.</li>
+</ul>
+<h2>Links</h2>
+<ul>
+<li>Source &amp; docs: https://github.com/stoilms/windhawk-multi-monitor-osd</li>
+</ul>
+]]></content>
+        <author>
+            <name>stoilms</name>
+            <uri>https://github.com/stoilms</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Sharp & Flush 0.6]]></title>
+        <id>https://windhawk.net/mods/sharp-and-flush#f1b7308c00ea33749e221b5ef1887c1350c894c6</id>
+        <link href="https://windhawk.net/mods/sharp-and-flush"/>
+        <updated>2026-12-06T16:05:08.000Z</updated>
+        <content type="html"><![CDATA[<h1>Sharp &amp; Flush</h1>
+<p>Everything that opens from the taskbar gets 90° corners and sits right on
+the taskbar (and on the screen edge, for the panels in the corner). Same
+open animations as Windows.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sharp-and-flush-assets/before-after.png" alt="Start, Quick Settings and a thumbnail: Windows on the left, Sharp &amp; Flush on the right"></p>
+<ul>
+<li>Start and Search</li>
+<li>Taskbar button menus (right-click) and thumbnails (hover)</li>
+<li>Quick Settings, notifications, calendar and toasts</li>
+<li>Tray overflow and taskbar context menus</li>
+<li>Desktop and File Explorer menus (square only)</li>
+</ul>
+<p>Turn either part off in the settings for the Windows 11 look.</p>
+<h2>Notes</h2>
+<ul>
+<li>&quot;No gaps&quot; needs the taskbar at the bottom, not auto-hiding.</li>
+<li>Tested on Windows 11 builds 26100 and 26300. Popups are found by their
+element names, which can change in other builds.</li>
+<li>Styler mods that set corner radius or margins on the same popups
+(Windows 11 Taskbar, Start Menu or Notification Center Styler) fight
+with this one: set those in one mod only.</li>
+<li>&quot;Desktop and File Explorer menus&quot; squares all WinUI 3 menus and flyouts
+in File Explorer and on the desktop.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MacOS Widgets 1.0.0]]></title>
+        <id>https://windhawk.net/mods/macos-widgets#0126ea8df450c50da9fa40dd1e12d91c7606af2b</id>
+        <link href="https://windhawk.net/mods/macos-widgets"/>
+        <updated>2026-12-06T16:05:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>MacOS Widgets</h1>
+<p>macOS 27-style desktop widgets for Windows 11, with the same themes and the same Liquid Glass as Siri Plus Launchpad.</p>
+<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/preview.webp" alt="MacOS Widgets: the themes"></p>
+<p><a href="https://github.com/brideinflame-rgb/Mac-OS-Widgets/blob/main/screenshots/demo.mp4">Watch the full demo video</a></p>
+<p>The widgets run in their own Windhawk process, not inside Explorer: a problem in them can never take the taskbar or the
+desktop down.</p>
+<h2>Widgets</h2>
+<p>In up to four sizes (small, medium, large and extra large, a portrait size as in macOS 27):</p>
+<ul>
+<li><strong>Clock</strong>: time and date, with hands, digital or both (right-click the Clock).</li>
+<li><strong>Weather</strong>: temperature now, the next hours and the next days (Open-Meteo, no API key). The moon at night. A click on
+it the first time asks for your city.</li>
+<li><strong>Music</strong>: what's playing, with the cover, previous / play-pause / next. A click opens the player.</li>
+<li><strong>System</strong>: CPU, GPU, memory and drive C:; the large size adds memory and disk in GB, processors and processes.</li>
+<li><strong>Calendar</strong>: today, the month and the next events from iCal links or .ics files (right-click &gt; Import Calendar).</li>
+<li><strong>World Clock</strong>: up to 4 cities.</li>
+<li><strong>Sunrise</strong>: sunrise and sunset in the Weather city.</li>
+<li><strong>Batteries</strong>: the PC's battery and those of Bluetooth devices that report it to Windows.</li>
+<li><strong>Network</strong>: download and upload right now, and the last minute.</li>
+<li><strong>Photos</strong>: a photo from the OneDrive Pictures folder, changed every 20 minutes.</li>
+<li><strong>Notifications</strong>: the notifications that reach Windows (WhatsApp, Instagram, Outlook...).</li>
+<li><strong>Notes</strong>: write right in the widget (+ creates one, a click opens a note to edit; the first line is the title). They're
+saved by themselves as .txt files in Documents\MacOS Widgets\Notes.</li>
+<li><strong>Reminders</strong>: + writes a new one (Enter starts the next), a click on the text edits it, the circle checks it off. They're
+kept one per line in Documents\MacOS Widgets\Reminders.txt.</li>
+<li><strong>Shortcuts</strong>: apps (Store apps too), folders and sites one click away, chosen from a list.</li>
+<li><strong>Stocks</strong>: stocks, indexes, currencies and crypto (Yahoo Finance's public data).</li>
+<li><strong>News</strong>: headlines with their covers from any site or RSS feed, newest first. The mouse wheel goes through them.</li>
+<li><strong>Screen Time</strong>: how long you spent in each app today, counted while the widget is on (Store apps that run in a frame
+window count together as &quot;Application Frame Host&quot;).</li>
+<li><strong>Sensors</strong>: CPU and GPU temperatures, usage, clock, memory, fan, power, disk and network, live; you choose what goes in
+each slot. CPU temperature and power need LibreHardwareMonitor running.</li>
+<li><strong>Home</strong>: lights, plugs, scenes and sensors from Home Assistant (which brings together SmartThings, Matter and the device
+brands); a tap turns them on and off. Favorites are chosen from a list.</li>
+</ul>
+<p>Clock, Weather, Music and System start on; the others are turned on by right-clicking any widget or in Settings &gt; Widgets.</p>
+<p>The notes and reminders folder (Documents\MacOS Widgets, or the one chosen in the settings) is only created when the first
+note or reminder is saved. It's yours: it stays when the mod is disabled or removed.</p>
+<h2>Themes (the ones of Siri Plus)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:center"></th>
+<th style="text-align:center"></th>
+<th style="text-align:center"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro.jpg" alt="Glass"> Glass</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-liquido.jpg" alt="Liquid glass"> Liquid glass</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-personalizado.jpg" alt="Custom glass"> Custom glass</td>
+</tr>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-claro.jpg" alt="Light"> Light</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-degrade-siri.jpg" alt="Siri gradient"> Siri gradient</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-escuro.jpg" alt="Dark"> Dark</td>
+</tr>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-oled.jpg" alt="OLED"> OLED</td>
+<td style="text-align:center"></td>
+<td style="text-align:center"></td>
+</tr>
+</tbody>
+</table>
+<p>Each theme keeps its own values (transparency, blur, refraction, effects and colors); &quot;Restore default theme&quot; brings the
+chosen one back to how it comes.</p>
+<h2>Settings</h2>
+<p>Right-click any widget &gt; MacOS Widgets Settings…: a window in the style of Siri Plus, with sections on the side (one for
+each widget that has settings), search and cards. Everything is also in Windhawk's Settings tab.</p>
+<h2>Languages</h2>
+<p>Português, English, Español, Français, Deutsch, Italiano and 中文（简体）. &quot;Automatic&quot; follows the language of Windows;
+another one can be chosen in Settings &gt; Language. Dates and weekdays change with it.</p>
+<h2>Backup</h2>
+<p>Settings &gt; Backup and defaults: &quot;Back up…&quot; saves to a file all the settings (of every theme), the widgets that are on,
+their sizes and places; &quot;Restore backup…&quot; brings everything back, on this PC or another.</p>
+<h2>Live glass</h2>
+<p>The glass is made by the mod from a picture of what is behind the widget, as in Siri Plus. With &quot;Live glass&quot; on, the glass
+follows what changes behind it, up to 20 times a second and only where something changed (Windows' Desktop Duplication),
+and follows the widget while you drag it: videos and animated wallpapers show in the glass. Off, the glass uses a still
+picture of the wallpaper and the icons, taken again when the wallpaper changes (animated-wallpaper apps such as Wallpaper
+Engine included), and is lighter; the widgets then also show in screenshots. With an animated-wallpaper app running,
+the glass is read from the screen when the active window changes and every 2 seconds: at those instants the widgets
+are left out of screen captures and recordings for a fraction of a second.</p>
+<h2>Network access</h2>
+<p>Nothing is sent anywhere unless a widget that needs it is on. No API keys, no accounts, no telemetry; TLS certificate checks
+are never turned off.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>What is sent</th>
+<th>When</th>
+<th>Turned off by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>api.open-meteo.com</td>
+<td>The latitude and longitude of your city</td>
+<td>Every 15 minutes, on every settings change, and after a failed try again in 30 seconds, then 1, 2, 4… up to 15 minutes</td>
+<td>Weather and Sunrise both off (and nothing is asked before a city is chosen)</td>
+</tr>
+<tr>
+<td>geocoding-api.open-meteo.com</td>
+<td>The city name you type</td>
+<td>Only when you search for a city in the settings window</td>
+<td>—</td>
+</tr>
+<tr>
+<td>query1.finance.yahoo.com</td>
+<td>The stock symbols, one request each</td>
+<td>Every 5 minutes</td>
+<td>Stocks widget off (off by default)</td>
+</tr>
+<tr>
+<td>The news sites you add</td>
+<td>Nothing beyond the request</td>
+<td>Every 15 minutes. When an address is a page and not a feed, finding its feed takes up to 10 more requests: the feeds the page announces, links on the page that look like feeds (these can be on other hosts) and the usual places on the site (/feed, /rss, /rss.xml, /feed.xml, /index.xml, /atom.xml, /rss/&lt;site&gt;/). That happens the first time, again an hour after no feed was found, and again if the feed found goes 30 days without a story. A site that doesn't answer is left alone for 1, 2, 4… up to 60 minutes, and no other addresses are tried on it</td>
+<td>News widget off (off by default; no sites until you add them)</td>
+</tr>
+<tr>
+<td>The hosts the feeds name for their cover images</td>
+<td>Nothing beyond the request</td>
+<td>Up to 30 images after each news update</td>
+<td>News widget off</td>
+</tr>
+<tr>
+<td>Your calendar links</td>
+<td>The link itself, which for a private iCal address includes its secret token</td>
+<td>Every 15 minutes</td>
+<td>Calendar widget off (off by default)</td>
+</tr>
+<tr>
+<td>Your Home Assistant</td>
+<td>Your access token (<code>Authorization: Bearer</code>)</td>
+<td>The entities on the widget every 5 seconds, one small request each, and the whole list every 5 minutes or when the favorites picker opens (every minute while it doesn't answer); a request on each tap</td>
+<td>Home widget off (off by default) or no token</td>
+</tr>
+</tbody>
+</table>
+<p>The default Home Assistant address is <code>http://homeassistant.local:8123</code>: on plain http the token travels unencrypted over your
+network. Use an <code>https://</code> address if your Home Assistant has one.</p>
+<p>A click on a news story opens it in the browser; only <code>http://</code> and <code>https://</code> links are opened.</p>
+<h2>Use</h2>
+<ul>
+<li>Drag a widget: a glass outline shows the grid cell where it will go, and it snaps into it when released.</li>
+<li>Right-click: size, Edit Location, Remove Widget, show/hide each widget, Arrange Widgets (puts all of them in order, the
+biggest first, without leaving any out) and the Settings.</li>
+<li>The widgets stay right above the desktop: Win+D doesn't hide them.</li>
+</ul>
+<hr>
+<h2>Support the project</h2>
+<p>If you enjoy MacOS Widgets, you can support its development with a Pix donation:</p>
+<p><strong><a href="https://livepix.gg/kurokobr">Donate with LivePix (Pix)</a></strong></p>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
         <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
@@ -655,306 +967,6 @@ protected or higher-privileged ones, are skipped.</li>
         <author>
             <name>Dszae</name>
             <uri>https://github.com/Dszae</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Touchpad Relaxed Hand Tracking 1.2.2]]></title>
-        <id>https://windhawk.net/mods/touchpad-relaxed-hand-tracking#4ca6947f934114c776aaad878dfdf4e1812d0c3d</id>
-        <link href="https://windhawk.net/mods/touchpad-relaxed-hand-tracking"/>
-        <updated>2026-12-05T11:04:40.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Improved scroll &quot;locking&quot;:</strong> after starting a scroll with 2-finger tap-slide and not lifting all fingers/thumb from the pad, 2-finger slides stay reserved for scrolling. Other tap/slides will operate normally.</li>
-<li>Fix 1 resting + 1 clicking finger inconsistencies against windows trying to take control.</li>
-<li>Improved stability by temporarily inhibiting the affected point when near the edge fingers cause the pad's firmware to introduce some noise/shaking to another active point.</li>
-</ul>
-]]></content>
-        <author>
-            <name>3DDinosaur</name>
-            <uri>https://github.com/3DDinosaur</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.1.0]]></title>
-        <id>https://windhawk.net/mods/fast-wallpaper-switcher#527b800187f2676a6f67abd87d83e3226ea5ae09</id>
-        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
-        <updated>2026-12-05T11:04:34.000Z</updated>
-        <content type="html"><![CDATA[<h1>Fast Wallpaper Switcher</h1>
-<p>A fast, good-looking wallpaper picker for Windows. Press a hotkey, browse your
-wallpapers in a carousel, and switch with an animated transition: Ink, Burn,
-Freeze, Dust, Glitch, Hyperspace and more.</p>
-<blockquote>
-<p>⭐ <strong>Like it? Star the project on GitHub:</strong>
-<strong>https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets</strong>
-Screenshots, sample wallpapers, subject cutouts, and companion mods
-(Audio Visualizer + Lyrics, Desktop Clock) are all there. Found a bug or have
-an idea? Open an issue or a pull request, and share your setups!</p>
-</blockquote>
-<p><img src="https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/Picker1.png" alt="Fast Wallpaper Switcher">
-<img src="https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/picker2.png" alt="Picker styles"></p>
-<h2>✨ Features</h2>
-<ul>
-<li><strong>12 picker styles</strong>, from a classic carousel to full-screen layouts
-(Hexagons, Spiral, Fisheye grid, Tunnel)</li>
-<li><strong>12 animated transitions</strong>: Fade, Circle, Slide, Zoom, Ink, Slash, Whip,
-Glitch, Hyperspace, Burn, Freeze, Dust</li>
-<li><strong>Subject cutouts</strong> for Ink and Dust, remembered per wallpaper</li>
-<li><strong>Hotkeys</strong> for next / previous / random without opening the picker</li>
-<li><strong>Scriptable</strong>: trigger everything from other tools via named events</li>
-<li>Works with the <strong>Desktop Clock</strong> mod from the same repo, which switches
-layout at exactly the right moment so it never flashes the old one</li>
-</ul>
-<h2>🚀 Quick start</h2>
-<ol>
-<li>Install and enable the mod.</li>
-<li>Press <code>Ctrl+Alt+Shift+W</code>.</li>
-<li>The first time, choose the folder that contains your wallpapers.</li>
-<li>Browse, press <code>Enter</code>, and enjoy the transition.</li>
-</ol>
-<p><strong>Tip:</strong> for the cleanest result, turn off Windows' own wallpaper fade.
-Press <code>Win+R</code>, run <code>SystemPropertiesPerformance.exe</code>, choose <strong>Custom</strong>, and
-uncheck <strong>Animate controls and elements inside windows</strong>.</p>
-<h2>⌨️ The picker</h2>
-<p>A strip of your wallpapers appears in the middle of the screen. The one in the
-center is big: that's the preview.</p>
-<table>
-<thead>
-<tr>
-<th>Key / mouse</th>
-<th>Does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Left / Right (or A / D), wheel</td>
-<td>browse</td>
-</tr>
-<tr>
-<td>Up / Down (Hexagons, Fisheye)</td>
-<td>move a row up / down</td>
-</tr>
-<tr>
-<td>Home / End, PageUp / PageDown</td>
-<td>first / last, 5 back / forward</td>
-</tr>
-<tr>
-<td>Enter / Space, click the middle</td>
-<td>set it (with the transition)</td>
-</tr>
-<tr>
-<td>Click a side picture</td>
-<td>bring it to the middle</td>
-</tr>
-<tr>
-<td>T</td>
-<td>change the transition</td>
-</tr>
-<tr>
-<td>S</td>
-<td>change the picker style (normal)</td>
-</tr>
-<tr>
-<td>H</td>
-<td>full-screen styles (Hexagons, Spiral,</td>
-</tr>
-<tr>
-<td></td>
-<td>Fisheye grid, Tunnel)</td>
-</tr>
-<tr>
-<td>U</td>
-<td>choose a subject cutout (Ink / Dust)</td>
-</tr>
-<tr>
-<td>F</td>
-<td>choose another folder</td>
-</tr>
-<tr>
-<td>Esc, click anywhere else</td>
-<td>close</td>
-</tr>
-</tbody>
-</table>
-<p>Extra controls in the full-screen styles:</p>
-<ul>
-<li><strong>Hexagons:</strong> the mouse hover selects, click sets.</li>
-<li><strong>Fisheye:</strong> the wheel or drag scrolls rows.</li>
-<li><strong>Tunnel:</strong> arrows or wheel fly forward / back, click a frame to pick it.</li>
-</ul>
-<h2>🌌 Ink and Dust: subject cutouts</h2>
-<p>These two transitions can wrap around the main subject of your wallpaper, such
-as a character or a mountain, using a <strong>PNG cutout</strong> (transparent background,
-<strong>same size as the wallpaper</strong>).</p>
-<ol>
-<li>Select the wallpaper in the picker and press <code>T</code> until Ink or Dust is chosen.</li>
-<li>Press <code>U</code> and pick the cutout PNG. It's remembered <strong>per wallpaper</strong>.</li>
-<li>Press <code>Delete</code> in the picker to forget the cutout. <code>Cancel</code> in the dialog falls back to the
-no-cutout version.</li>
-</ol>
-<p>Without a cutout, Ink uses ink drops and Dust uses a wind wave.
-<code>Enter</code> never asks anything: it uses the cutout saved for that wallpaper.</p>
-<p>Ready-made cutouts for the sample wallpapers are in the <code>cutout/</code> folder of the
-GitHub repo.</p>
-<h2>🎲 Hotkeys</h2>
-<p>Next / previous / random wallpaper without opening the picker. They are editable
-in the settings, and an empty field means off. If one doesn't work, another
-program (komorebi's whkd, for example) is already using it. Check the mod's log.</p>
-<h2>🔌 Triggering it from other tools</h2>
-<p>The mod creates named events. Setting one runs the action, so it works with
-status bars, scripts, Stream Deck, task scheduler and so on.</p>
-<table>
-<thead>
-<tr>
-<th>Event</th>
-<th>Action</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Local\FastWallpaper.Picker</code></td>
-<td>open picker</td>
-</tr>
-<tr>
-<td><code>Local\FastWallpaper.Next</code></td>
-<td>next picture</td>
-</tr>
-<tr>
-<td><code>Local\FastWallpaper.Prev</code></td>
-<td>previous</td>
-</tr>
-<tr>
-<td><code>Local\FastWallpaper.Random</code></td>
-<td>random</td>
-</tr>
-</tbody>
-</table>
-<p>PowerShell one-liner:</p>
-<pre><code>powershell -NoProfile -WindowStyle Hidden -Command &quot;[Threading.EventWaitHandle]::OpenExisting('Local\FastWallpaper.Picker').Set()&quot;
-</code></pre>
-<h2>Good to know</h2>
-<ul>
-<li><strong>It changes your Windows wallpaper setting.</strong> Choosing a wallpaper sets it
-through Windows itself, the same as Settings &gt; Personalization &gt; Background.
-Windows saves it in your profile, so the last wallpaper stays after you
-disable or remove the mod. It also replaces a Slideshow or Windows Spotlight
-background. The mod writes nothing else outside Windhawk's own storage.</li>
-<li><strong>It runs in its own process.</strong> The mod runs in a separate Windhawk process,
-not inside Explorer, so a problem in it can't take the taskbar down.</li>
-<li><strong>The heavy transitions use memory.</strong> Each one builds full-screen pictures,
-which can take a few hundred MB at 4K, more with &quot;All monitors&quot;. On a
-low-memory PC, use Fade, Circle, Slide or Zoom.</li>
-<li><strong>Why a separate mod?</strong> Simple Wallpaper Switcher is a light picker with
-simple transitions. This mod is a much larger engine: 12 picker layouts,
-8 pixel-based transitions (Ink, Slash, Whip, Glitch, Hyperspace, Burn,
-Freeze, Dust), per-wallpaper subject cutouts, hotkeys and named events for
-next / previous / random, and cooperation with the Desktop Clock and Audio
-Visualizer mods. Folding all of that into a small mod would change its
-scope, so it is kept separate.</li>
-<li><strong>License.</strong> GPL-3.0, because part of the code comes from the Mac Island &amp;
-Dock mod.</li>
-</ul>
-<h2>🧩 Part of a bigger setup</h2>
-<p>This mod is part of <strong>windhawk-wallpaper-adaptive-widgets</strong>, a desktop that
-changes with your wallpaper:</p>
-<ul>
-<li>🎵 <strong>Audio Visualizer + Lyrics</strong>: remembers its layout per wallpaper</li>
-<li>🕒 <strong>Desktop Clock</strong>: its style and position change per wallpaper</li>
-<li>🖼️ <strong>Sample wallpapers and cutouts</strong> for the &quot;behind the subject&quot; 3D effect</li>
-</ul>
-<p>👉 <strong>https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets</strong></p>
-<h2>🤝 Support and contributing</h2>
-<ul>
-<li>🐛 Bug or feature request? Open an issue on GitHub.</li>
-<li>🔧 Want to add a transition or picker style? Pull requests are welcome.</li>
-<li>🖼️ Made a nice wallpaper + cutout combo? Share it in the repo.</li>
-<li>⭐ A star on GitHub helps other people find the project.</li>
-</ul>
-<h2>🙏 Credits</h2>
-<ul>
-<li>Built on top of the <strong>Mac Island &amp; Dock</strong> Windhawk mod</li>
-<li><strong>Ink transition</strong> inspired by <a href="https://github.com/diegoMalagrida/pocket-dots">pocket-dots</a>
-by diegoMalagrida</li>
-<li>Many ideas inspired by <a href="https://github.com/liixini/skwd-wall">skwd-wall</a>
-by liixini</li>
-<li>Made by <strong>sarthakaksh</strong></li>
-</ul>
-]]></content>
-        <author>
-            <name>sarthakaksh</name>
-            <uri>https://github.com/sarthakaksh</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wheel Context Menu 0.2]]></title>
-        <id>https://windhawk.net/mods/wheel-context-menu#a22a9af5c28cc19a2e4ea7a9094ee87abb7aa2be</id>
-        <link href="https://windhawk.net/mods/wheel-context-menu"/>
-        <updated>2026-12-05T10:03:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Menu icons, shown beside each item (can be turned off)</li>
-<li>Text size setting; the rest of the menu scales with it</li>
-<li>Item spacing now sets the row height in the list shapes</li>
-<li>Straight (list) menus stay on screen at the top and bottom edges</li>
-<li>Click on empty space set to &quot;Go back&quot; now closes the menu when there is nothing to go back to</li>
-<li>Readme: how to enable the classic context menu after the November 2026 update (two registry keys, or the Classic context menu on Windows 11 mod). The mod logs a note at startup when the keys are missing.</li>
-<li>Polish from the 0.1 review</li>
-</ul>
-]]></content>
-        <author>
-            <name>Johhannas Reyn</name>
-            <uri>https://github.com/JohhannasReyn</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fences Smooth Page Swipe 1.0]]></title>
-        <id>https://windhawk.net/mods/fences-smooth-page-swipe#b80b147fdad74bcd7046522d0eb6e4cb0b518226</id>
-        <link href="https://windhawk.net/mods/fences-smooth-page-swipe"/>
-        <updated>2026-12-05T10:03:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Fences Smooth Page Swipe</h1>
-<p>Makes desktop page swipes in
-<a href="https://www.stardock.com/products/fences/">Stardock Fences 7</a> smooth,
-especially on high refresh rate monitors.</p>
-<p>Fences draws the swipe animation with GDI on the CPU, and a few details of how
-it does that make it stutter:</p>
-<ul>
-<li><strong>Dragging:</strong> on every frame Fences moves each fence window, makes it repaint
-right away and waits for it (about 13 ms per fence). With a few fences on the
-page, dragging runs at about 15 fps.</li>
-<li><strong>Slide after letting go:</strong> a separate thread animates the slide, but every
-step still repaints every fence, so the fences fall behind the sliding page.</li>
-<li><strong>Timing:</strong> the animation uses a 10 ms timer that is not in step with the
-monitor, so frames stay on screen for uneven times.</li>
-<li><strong>Frame clear:</strong> every frame copies the background pixel by pixel in a slow
-loop.</li>
-</ul>
-<p>What the mod changes:</p>
-<ul>
-<li>While the page moves, fences change position without repainting (their
-content stays the same) and repaint once when the page stops.</li>
-<li>Animation frames are timed to the monitor refresh. When frames are fast
-enough, the slide runs one step per refresh and still takes as long as it
-does without the mod (on a high refresh rate monitor that means more,
-smaller steps).</li>
-<li>Mouse moves are ignored while the page slides, so a flick does not hold up
-the fences.</li>
-<li>The frame clear is a single memory copy.</li>
-</ul>
-<p>On a 165 Hz monitor a drag frame went from about 60 ms to about 7 ms, and the
-slide runs at the full refresh rate.</p>
-<h2>Compatibility</h2>
-<ul>
-<li>Made for and tested with Fences 7.0.0.9 on Windows 11 (64-bit).</li>
-<li>The mod finds the code it changes with byte patterns and checks it before
-changing anything. If a Fences update changes that code, the affected part of
-the mod turns itself off and Fences works as it does without the mod. The
-mod's log shows what was found.</li>
-<li>With monitors of different refresh rates, the animation is timed to the main
-display.</li>
-<li>Fences 5 and 6 are not supported.</li>
-</ul>
-<p>This mod is not affiliated with Stardock.</p>
-]]></content>
-        <author>
-            <name>Helgi</name>
-            <uri>https://github.com/Veskomenas</uri>
         </author>
     </entry>
 </feed>

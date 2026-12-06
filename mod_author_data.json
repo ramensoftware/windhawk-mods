@@ -432,6 +432,7 @@
     "githubId": 286497211,
     "homepages": [
       "https://github.com/brideinflame-rgb/Mac-OS-27-Finder-Bar",
+      "https://github.com/brideinflame-rgb/Mac-OS-Widgets",
       "https://github.com/brideinflame-rgb/Siri-Plus-Launchpad"
     ]
   },
@@ -2335,6 +2336,12 @@
     "githubId": 157146435,
     "homepages": []
   },
+  "https://github.com/roccozero": {
+    "author": "RoccoZero",
+    "github": "https://github.com/RoccoZero",
+    "githubId": 33149580,
+    "homepages": []
+  },
   "https://github.com/rockinggreninja-bot": {
     "author": "rockinggreninja-bot",
     "github": "https://github.com/rockinggreninja-bot",
@@ -2620,7 +2627,10 @@
     "author": "stoilms",
     "github": "https://github.com/stoilms",
     "githubId": 20355843,
-    "homepages": []
+    "homepages": [
+      "https://stoilms.com/"
+    ],
+    "twitter": "https://x.com/stoilms"
   },
   "https://github.com/stunning-dev": {
     "author": "Jona like it, code it",

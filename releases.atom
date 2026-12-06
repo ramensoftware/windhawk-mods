@@ -2,12 +2,324 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-06T15:02:52.000Z</updated>
+    <updated>2026-12-06T16:05:19.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Quick Accent 1.2]]></title>
+        <id>https://windhawk.net/mods/quick-accent#57b7e8a5b993950e444f3761cff8adb43cdc08fe</id>
+        <link href="https://windhawk.net/mods/quick-accent"/>
+        <updated>2026-12-06T16:05:19.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick Accent</h1>
+<p>Hold a letter for the input delay, then press <strong>Space</strong>. While holding the
+letter, use Space or the arrow keys to select a character, then release the
+letter to insert it.
+For example, hold <strong>G</strong>, press Space and release <strong>G</strong> to type <strong>ğ</strong>.
+In hold-only mode, press Space or an arrow after the picker appears to make a selection.
+For <strong>Custom hotkey</strong>, hold the base key for the input delay, then press your
+chosen key or combination. Press it again or use the arrows to change the selection.</p>
+<h2>Demo</h2>
+<p><img src="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.gif" alt="Quick Accent demo showing how to choose and insert î"></p>
+<p><a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.mp4">Watch the MP4</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/choose-character.png">Selection screenshot</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/insert-character.png">Insertion screenshot</a></p>
+<h2>Settings</h2>
+<p>Turkish is enabled by default. To enable more sets, open Settings, click
+<strong>Add new item</strong> under <strong>Character sets</strong>, and choose a set in the new row.
+Under <strong>Input languages</strong>, choose which Windows input languages can open the
+picker. To allow English only, select <strong>English</strong>. Add more rows to allow
+multiple languages, or choose <strong>Any language</strong> to allow all layouts.
+Choose <strong>All character sets</strong> to enable every set.</p>
+<p>The picker keeps focus in the active application.
+Typing in apps running as administrator requires Windhawk 2.0 with UIAccess.</p>
+<p>The built-in character mappings come from
+<a href="https://github.com/microsoft/PowerToys/tree/7060cd09a87bc9b9ace904987ab21771bb7d9d27/src/modules/poweraccent">Microsoft PowerToys Quick Accent</a>,
+which builds on Damien Leroy's PowerAccent. The picker is native Win32.</p>
+]]></content>
+        <author>
+            <name>RoccoZero</name>
+            <uri>https://github.com/RoccoZero</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows 11 Multi-Monitor OSD 1.0]]></title>
+        <id>https://windhawk.net/mods/win11-multi-monitor-osd#ed4decab2f51cbffcf936cbe2838b535ad8342d5</id>
+        <link href="https://windhawk.net/mods/win11-multi-monitor-osd"/>
+        <updated>2026-12-06T16:05:14.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows 11 Multi-Monitor OSD</h1>
+<p>Mirrors Windows 11's native <strong>&quot;Indicators from keyboard actions&quot;</strong> On-Screen
+Display (volume, brightness, keyboard brightness, mute, airplane mode, camera
+privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.</p>
+<p><img src="https://raw.githubusercontent.com/stoilms/windhawk-multi-monitor-osd/main/docs/screenshot.jpg" alt="Windows 11 Multi-Monitor OSD"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>100% native Windows 11 look &amp; animations:</strong> Preserves Fluent visuals, Light
+and Dark themes, High Contrast mode, Lottie animated icons, and fade
+animations across all native indicator types.</li>
+<li><strong>Follows Windows Settings:</strong> Automatically respects <strong>Settings → System →
+Notifications → Indicators from keyboard actions → Position of on-screen
+indicators</strong> (<em>Bottom center</em>, <em>Top left</em>, <em>Top center</em>).</li>
+<li><strong>Per-monitor DPI &amp; taskbar aware:</strong> Scales size and edge margins for each
+monitor and anchors within each monitor's work area.</li>
+<li><strong>Shell Z-order band matched:</strong> Runs inside <code>explorer.exe</code> and matches the
+native OSD's window band (<code>CreateWindowInBand</code>), appearing above secondary
+taskbars, Start Menu, and borderless fullscreen apps without stealing focus
+or clicks.</li>
+<li><strong>No private PDB symbols required:</strong> Resilient across Windows 11 updates.</li>
+</ul>
+<h2>Settings</h2>
+<p><em>(Note: &quot;Primary&quot; below refers to the monitor where Windows displays the native OSD.)</em></p>
+<ul>
+<li><strong>Display mode (live reload):</strong>
+<ul>
+<li><strong>All monitors</strong> <em>(default)</em></li>
+<li><strong>Primary + monitor with mouse cursor</strong></li>
+<li><strong>Primary + monitor with active window</strong></li>
+<li><strong>Only monitor with mouse cursor</strong></li>
+<li><strong>Only monitor with active window</strong></li>
+</ul>
+</li>
+<li><strong>Hide on fullscreen monitors (optional):</strong> Automatically hides the OSD on
+any monitor currently running a borderless fullscreen video, game, or app.
+Also applies to the primary monitor regardless of the <strong>Display mode</strong>
+setting.</li>
+<li><strong>Per-monitor include/exclude filter (optional):</strong> Exclude or include
+specific monitors using comma-separated monitor numbers ordered left-to-right,
+then top-to-bottom (e.g., <code>1, 2</code> or <code>2,3</code>). Also applies to the primary
+monitor regardless of the <strong>Display mode</strong> setting.</li>
+</ul>
+<h2>Known Limitations</h2>
+<ul>
+<li><strong>Mirrored OSDs are non-interactive:</strong> Only the native OSD on the primary
+monitor is interactive (for example, clicking the volume icon with the mouse
+to mute/unmute). Mirrored OSDs on non-primary monitors are display-only and
+click-through.</li>
+<li><strong>Exclusive fullscreen apps:</strong> Hardware-flipped exclusive DirectX/Vulkan
+fullscreen surfaces bypass DWM composition on secondary monitors, just like the
+native OSD on the primary monitor.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Windows 11 (22H2, 23H2, 24H2, 25H2, 26H2+).</li>
+<li><strong>Tested environment:</strong> Only reliably tested by the author using Windhawk
+1.7.3 on Windows 11 26H2.</li>
+</ul>
+<h2>Related Mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/volume-control-open-location">Volume control open location</a> moves the native OSD window itself to the mouse cursor monitor (or a chosen monitor), keeping it interactive and rendered at native DPI. If you only want a single interactive OSD on the cursor monitor, that mod is a better fit. This mod keeps the <strong>Only monitor with mouse cursor</strong> and <strong>Only monitor with active window</strong> modes so users who also want active-window targeting, <strong>Hide on fullscreen monitors</strong>, or <strong>Per-monitor include/exclude filtering</strong> can manage everything in one mod without running conflicting OSD mods.</li>
+</ul>
+<h2>Links</h2>
+<ul>
+<li>Source &amp; docs: https://github.com/stoilms/windhawk-multi-monitor-osd</li>
+</ul>
+]]></content>
+        <author>
+            <name>stoilms</name>
+            <uri>https://github.com/stoilms</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Sharp & Flush 0.6]]></title>
+        <id>https://windhawk.net/mods/sharp-and-flush#f1b7308c00ea33749e221b5ef1887c1350c894c6</id>
+        <link href="https://windhawk.net/mods/sharp-and-flush"/>
+        <updated>2026-12-06T16:05:08.000Z</updated>
+        <content type="html"><![CDATA[<h1>Sharp &amp; Flush</h1>
+<p>Everything that opens from the taskbar gets 90° corners and sits right on
+the taskbar (and on the screen edge, for the panels in the corner). Same
+open animations as Windows.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sharp-and-flush-assets/before-after.png" alt="Start, Quick Settings and a thumbnail: Windows on the left, Sharp &amp; Flush on the right"></p>
+<ul>
+<li>Start and Search</li>
+<li>Taskbar button menus (right-click) and thumbnails (hover)</li>
+<li>Quick Settings, notifications, calendar and toasts</li>
+<li>Tray overflow and taskbar context menus</li>
+<li>Desktop and File Explorer menus (square only)</li>
+</ul>
+<p>Turn either part off in the settings for the Windows 11 look.</p>
+<h2>Notes</h2>
+<ul>
+<li>&quot;No gaps&quot; needs the taskbar at the bottom, not auto-hiding.</li>
+<li>Tested on Windows 11 builds 26100 and 26300. Popups are found by their
+element names, which can change in other builds.</li>
+<li>Styler mods that set corner radius or margins on the same popups
+(Windows 11 Taskbar, Start Menu or Notification Center Styler) fight
+with this one: set those in one mod only.</li>
+<li>&quot;Desktop and File Explorer menus&quot; squares all WinUI 3 menus and flyouts
+in File Explorer and on the desktop.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MacOS Widgets 1.0.0]]></title>
+        <id>https://windhawk.net/mods/macos-widgets#0126ea8df450c50da9fa40dd1e12d91c7606af2b</id>
+        <link href="https://windhawk.net/mods/macos-widgets"/>
+        <updated>2026-12-06T16:05:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>MacOS Widgets</h1>
+<p>macOS 27-style desktop widgets for Windows 11, with the same themes and the same Liquid Glass as Siri Plus Launchpad.</p>
+<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/preview.webp" alt="MacOS Widgets: the themes"></p>
+<p><a href="https://github.com/brideinflame-rgb/Mac-OS-Widgets/blob/main/screenshots/demo.mp4">Watch the full demo video</a></p>
+<p>The widgets run in their own Windhawk process, not inside Explorer: a problem in them can never take the taskbar or the
+desktop down.</p>
+<h2>Widgets</h2>
+<p>In up to four sizes (small, medium, large and extra large, a portrait size as in macOS 27):</p>
+<ul>
+<li><strong>Clock</strong>: time and date, with hands, digital or both (right-click the Clock).</li>
+<li><strong>Weather</strong>: temperature now, the next hours and the next days (Open-Meteo, no API key). The moon at night. A click on
+it the first time asks for your city.</li>
+<li><strong>Music</strong>: what's playing, with the cover, previous / play-pause / next. A click opens the player.</li>
+<li><strong>System</strong>: CPU, GPU, memory and drive C:; the large size adds memory and disk in GB, processors and processes.</li>
+<li><strong>Calendar</strong>: today, the month and the next events from iCal links or .ics files (right-click &gt; Import Calendar).</li>
+<li><strong>World Clock</strong>: up to 4 cities.</li>
+<li><strong>Sunrise</strong>: sunrise and sunset in the Weather city.</li>
+<li><strong>Batteries</strong>: the PC's battery and those of Bluetooth devices that report it to Windows.</li>
+<li><strong>Network</strong>: download and upload right now, and the last minute.</li>
+<li><strong>Photos</strong>: a photo from the OneDrive Pictures folder, changed every 20 minutes.</li>
+<li><strong>Notifications</strong>: the notifications that reach Windows (WhatsApp, Instagram, Outlook...).</li>
+<li><strong>Notes</strong>: write right in the widget (+ creates one, a click opens a note to edit; the first line is the title). They're
+saved by themselves as .txt files in Documents\MacOS Widgets\Notes.</li>
+<li><strong>Reminders</strong>: + writes a new one (Enter starts the next), a click on the text edits it, the circle checks it off. They're
+kept one per line in Documents\MacOS Widgets\Reminders.txt.</li>
+<li><strong>Shortcuts</strong>: apps (Store apps too), folders and sites one click away, chosen from a list.</li>
+<li><strong>Stocks</strong>: stocks, indexes, currencies and crypto (Yahoo Finance's public data).</li>
+<li><strong>News</strong>: headlines with their covers from any site or RSS feed, newest first. The mouse wheel goes through them.</li>
+<li><strong>Screen Time</strong>: how long you spent in each app today, counted while the widget is on (Store apps that run in a frame
+window count together as &quot;Application Frame Host&quot;).</li>
+<li><strong>Sensors</strong>: CPU and GPU temperatures, usage, clock, memory, fan, power, disk and network, live; you choose what goes in
+each slot. CPU temperature and power need LibreHardwareMonitor running.</li>
+<li><strong>Home</strong>: lights, plugs, scenes and sensors from Home Assistant (which brings together SmartThings, Matter and the device
+brands); a tap turns them on and off. Favorites are chosen from a list.</li>
+</ul>
+<p>Clock, Weather, Music and System start on; the others are turned on by right-clicking any widget or in Settings &gt; Widgets.</p>
+<p>The notes and reminders folder (Documents\MacOS Widgets, or the one chosen in the settings) is only created when the first
+note or reminder is saved. It's yours: it stays when the mod is disabled or removed.</p>
+<h2>Themes (the ones of Siri Plus)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:center"></th>
+<th style="text-align:center"></th>
+<th style="text-align:center"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro.jpg" alt="Glass"> Glass</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-liquido.jpg" alt="Liquid glass"> Liquid glass</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-personalizado.jpg" alt="Custom glass"> Custom glass</td>
+</tr>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-claro.jpg" alt="Light"> Light</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-degrade-siri.jpg" alt="Siri gradient"> Siri gradient</td>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-escuro.jpg" alt="Dark"> Dark</td>
+</tr>
+<tr>
+<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-oled.jpg" alt="OLED"> OLED</td>
+<td style="text-align:center"></td>
+<td style="text-align:center"></td>
+</tr>
+</tbody>
+</table>
+<p>Each theme keeps its own values (transparency, blur, refraction, effects and colors); &quot;Restore default theme&quot; brings the
+chosen one back to how it comes.</p>
+<h2>Settings</h2>
+<p>Right-click any widget &gt; MacOS Widgets Settings…: a window in the style of Siri Plus, with sections on the side (one for
+each widget that has settings), search and cards. Everything is also in Windhawk's Settings tab.</p>
+<h2>Languages</h2>
+<p>Português, English, Español, Français, Deutsch, Italiano and 中文（简体）. &quot;Automatic&quot; follows the language of Windows;
+another one can be chosen in Settings &gt; Language. Dates and weekdays change with it.</p>
+<h2>Backup</h2>
+<p>Settings &gt; Backup and defaults: &quot;Back up…&quot; saves to a file all the settings (of every theme), the widgets that are on,
+their sizes and places; &quot;Restore backup…&quot; brings everything back, on this PC or another.</p>
+<h2>Live glass</h2>
+<p>The glass is made by the mod from a picture of what is behind the widget, as in Siri Plus. With &quot;Live glass&quot; on, the glass
+follows what changes behind it, up to 20 times a second and only where something changed (Windows' Desktop Duplication),
+and follows the widget while you drag it: videos and animated wallpapers show in the glass. Off, the glass uses a still
+picture of the wallpaper and the icons, taken again when the wallpaper changes (animated-wallpaper apps such as Wallpaper
+Engine included), and is lighter; the widgets then also show in screenshots. With an animated-wallpaper app running,
+the glass is read from the screen when the active window changes and every 2 seconds: at those instants the widgets
+are left out of screen captures and recordings for a fraction of a second.</p>
+<h2>Network access</h2>
+<p>Nothing is sent anywhere unless a widget that needs it is on. No API keys, no accounts, no telemetry; TLS certificate checks
+are never turned off.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>What is sent</th>
+<th>When</th>
+<th>Turned off by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>api.open-meteo.com</td>
+<td>The latitude and longitude of your city</td>
+<td>Every 15 minutes, on every settings change, and after a failed try again in 30 seconds, then 1, 2, 4… up to 15 minutes</td>
+<td>Weather and Sunrise both off (and nothing is asked before a city is chosen)</td>
+</tr>
+<tr>
+<td>geocoding-api.open-meteo.com</td>
+<td>The city name you type</td>
+<td>Only when you search for a city in the settings window</td>
+<td>—</td>
+</tr>
+<tr>
+<td>query1.finance.yahoo.com</td>
+<td>The stock symbols, one request each</td>
+<td>Every 5 minutes</td>
+<td>Stocks widget off (off by default)</td>
+</tr>
+<tr>
+<td>The news sites you add</td>
+<td>Nothing beyond the request</td>
+<td>Every 15 minutes. When an address is a page and not a feed, finding its feed takes up to 10 more requests: the feeds the page announces, links on the page that look like feeds (these can be on other hosts) and the usual places on the site (/feed, /rss, /rss.xml, /feed.xml, /index.xml, /atom.xml, /rss/&lt;site&gt;/). That happens the first time, again an hour after no feed was found, and again if the feed found goes 30 days without a story. A site that doesn't answer is left alone for 1, 2, 4… up to 60 minutes, and no other addresses are tried on it</td>
+<td>News widget off (off by default; no sites until you add them)</td>
+</tr>
+<tr>
+<td>The hosts the feeds name for their cover images</td>
+<td>Nothing beyond the request</td>
+<td>Up to 30 images after each news update</td>
+<td>News widget off</td>
+</tr>
+<tr>
+<td>Your calendar links</td>
+<td>The link itself, which for a private iCal address includes its secret token</td>
+<td>Every 15 minutes</td>
+<td>Calendar widget off (off by default)</td>
+</tr>
+<tr>
+<td>Your Home Assistant</td>
+<td>Your access token (<code>Authorization: Bearer</code>)</td>
+<td>The entities on the widget every 5 seconds, one small request each, and the whole list every 5 minutes or when the favorites picker opens (every minute while it doesn't answer); a request on each tap</td>
+<td>Home widget off (off by default) or no token</td>
+</tr>
+</tbody>
+</table>
+<p>The default Home Assistant address is <code>http://homeassistant.local:8123</code>: on plain http the token travels unencrypted over your
+network. Use an <code>https://</code> address if your Home Assistant has one.</p>
+<p>A click on a news story opens it in the browser; only <code>http://</code> and <code>https://</code> links are opened.</p>
+<h2>Use</h2>
+<ul>
+<li>Drag a widget: a glass outline shows the grid cell where it will go, and it snaps into it when released.</li>
+<li>Right-click: size, Edit Location, Remove Widget, show/hide each widget, Arrange Widgets (puts all of them in order, the
+biggest first, without leaving any out) and the Settings.</li>
+<li>The widgets stay right above the desktop: Win+D doesn't hide them.</li>
+</ul>
+<hr>
+<h2>Support the project</h2>
+<p>If you enjoy MacOS Widgets, you can support its development with a Pix donation:</p>
+<p><strong><a href="https://livepix.gg/kurokobr">Donate with LivePix (Pix)</a></strong></p>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
         <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
@@ -1274,207 +1586,6 @@ the technique of using older Control Panel pages from Microsoft's symbol server.
         <author>
             <name>FearedFusionX</name>
             <uri>https://github.com/FearedFusionX</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar flash sounds 1.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-flash-sounds#2b5a50f112b50fb9ce244241e52a662aad9e6cab</id>
-        <link href="https://windhawk.net/mods/taskbar-flash-sounds"/>
-        <updated>2026-12-03T23:02:08.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar flash sounds</h1>
-<p><a href="https://github.com/FreedomPortal/asset-hosting/raw/refs/heads/main/taskbar-flash-sounds.mp4">Demo video with sound (MP4)</a></p>
-<p>Apps flash their taskbar button to get your attention (a new message, a
-finished download, a login window), but Windows plays no sound for it, so a
-flash on a hidden or auto-hidden taskbar is easy to miss. This mod plays a
-sound when a taskbar button starts flashing, and you can pick a different
-sound for each app.</p>
-<p>The mod runs as a small background tool: it only listens to Windows'
-&quot;window is flashing&quot; notice and doesn't change Explorer or any app.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>App sounds:</strong> a program name (like <code>Discord.exe</code>, as shown in Task
-Manager &gt; Details) or full path, and the sound to play for it.</li>
-<li><strong>Default sound:</strong> played for apps that aren't in the list (or <em>No sound</em>).</li>
-<li><strong>Sounds:</strong> the list holds Windows' own sounds from <code>C:\Windows\Media</code>,
-the same ones Control Panel &gt; Sound lists. Pick <em>Custom file</em> to use your
-own <code>.wav</code> file and enter its full path.</li>
-<li><strong>Preview on save:</strong> pick a sound and click Save: the changed sound plays
-once, so you can hear it right away. Only one sound plays per save, so if
-you change several sounds, save after each change to hear each one.</li>
-<li><strong>Quiet time:</strong> after a sound, the same app stays quiet for this many
-seconds. Apps keep flashing until you look, so the sound repeats as a
-reminder after each quiet time; set a longer time for fewer repeats.
-Switching to the app resets it, so its next flash plays right away.</li>
-<li><strong>Mute in full screen:</strong> no sounds while the window in front covers its
-whole screen (a full-screen or borderless game, a video in full screen) or
-presentation mode is on. A maximized window isn't full screen. Windows'
-<em>Do not disturb</em> doesn't mute these sounds (Windows offers mods no way to
-read it); turn the mod off or set <em>No sound</em> if you need silence.</li>
-<li><strong>Volume:</strong> the sounds follow the <em>System sounds</em> slider in the Volume
-mixer.</li>
-</ul>
-<p>Windows' <em>Show flashing on taskbar apps</em> setting must stay on (Settings &gt;
-Personalization &gt; Taskbar &gt; Taskbar behaviors).</p>
-]]></content>
-        <author>
-            <name>Faci Labs</name>
-            <uri>https://github.com/FreedomPortal</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Window Edge Auto-Hide 1.0.1]]></title>
-        <id>https://windhawk.net/mods/window-edge-autohide#0751a91786235578256569829c8a451f4dda1822</id>
-        <link href="https://windhawk.net/mods/window-edge-autohide"/>
-        <updated>2026-12-03T23:01:56.000Z</updated>
-        <content type="html"><![CDATA[<h1>Window Edge Auto-Hide</h1>
-<p>Dock the focused window to a screen edge. It slides off the screen and leaves a
-thin strip visible. Hover the strip to bring the window back in front of other
-windows. Drag a docked window by its title bar to slide it along its edge.</p>
-<p><img src="https://raw.githubusercontent.com/roeseth/windhawk-mod-assets/main/window-edge-autohide/demo.gif" alt="Demo: a window docks to the left edge, hides, returns on hover and slides along the edge"></p>
-<h2>Default hotkeys</h2>
-<ul>
-<li>Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge</li>
-<li>Win+Ctrl+Delete: stop auto-hiding the focused window</li>
-<li>Win+Ctrl+Shift+Delete: stop auto-hiding every docked window</li>
-</ul>
-<p>Each hotkey is a set of modifier keys plus one key, picked in the settings.</p>
-<h2>Games and full-screen apps</h2>
-<p>Pointing at a strip doesn't reveal its window in three cases. Each has its own
-setting, and all three are on by default:</p>
-<ul>
-<li>The app in front runs in exclusive full screen on the window's monitor.</li>
-<li>The app in front covers the window's whole monitor with a window that has no
-title bar or border, such as a borderless game or a browser in full screen.</li>
-<li>The pointer is hidden. A game hides it while the mouse turns the camera, and
-a quick flick can still carry it to the screen edge.</li>
-</ul>
-<p>An app list overrides these per app. As a blacklist, it keeps windows hidden
-whenever a listed app is in front, also when that app runs in a window. As a
-whitelist, a listed app never keeps windows hidden.</p>
-<p>While the app in front keeps windows hidden, by full screen or by the app
-list, their strips leave the screen as well, so nothing lies on top of a game.</p>
-<h2>Virtual desktops</h2>
-<p>A docked window stays on its virtual desktop, and on the other desktops its
-screen edge does nothing. With &quot;Follow me across virtual desktops&quot; on, docked
-windows come along to the desktop you switch to. Windows offers no way to move
-another app's window between desktops, so the mod hides the window for a
-moment and shows it again, and its taskbar button moves with it. Tab groups
-stay on their desktop.</p>
-<h2>Compatibility</h2>
-<h3>Stardock Groupy</h3>
-<p>Windows grouped with Stardock Groupy dock as one group, tab bar included.
-Switching tabs keeps the group docked, a window added to a docked group joins
-it, and a window taken out of the group is released where you drop it.</p>
-<p>A group docked to the top edge leaves no strip and doesn't slide. Groupy
-shrinks a window that moves above the top of the screen, so the hidden group
-waits off screen below its monitor. Point at the top edge where the group was
-docked to bring it back. With another monitor below, there is no room to hide
-the group, and it doesn't dock to the top.</p>
-<h2>Notes</h2>
-<ul>
-<li>Windows of apps that run as administrator, including Windhawk's own window,
-can't be docked. The mod runs without administrator rights, and Windows
-doesn't pass it the hotkey while such a window has focus.</li>
-<li>Disabling the mod, or closing Windhawk, puts docked windows back on screen.
-A reload or an update of the mod does the same, and the mod docks them again
-when it starts within 10 seconds. If the mod's process is killed instead,
-hidden windows stay at the edge, and the mod docks them again when it next
-starts. A window caught in the middle of following you to another desktop
-stays hidden until then.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Molko</name>
-            <uri>https://github.com/roeseth</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.4]]></title>
-        <id>https://windhawk.net/mods/quick-settings-extra-dim#3d6628eabee3479ad0496c20bbffb47d79aae9b2</id>
-        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
-        <updated>2026-12-03T22:04:54.000Z</updated>
-        <content type="html"><![CDATA[<p>Quick Settings has an Extra Dim slider below the Windows sliders, with a
-power toggle on its right. While the toggle is on, the slider sets the
-opacity of a click-through black layer on each connected display. The
-maximum is 90%. The mod remembers the level and toggle across shell restarts.</p>
-<p>Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
-<strong>Disable dimming</strong> in the mod's Settings turns off all overlays, including
-when Quick Settings is unavailable. The stored level and toggle are restored
-when this setting is turned off. The Quick Settings controls are greyed out
-and the shortcuts are released while dimming is disabled.</p>
-<p>The global shortcuts can be changed in Windhawk Settings. By default,
-Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
-by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
-codes, so their physical keys can vary by keyboard layout. You can also use
-keys such as Left and Right.</p>
-<p>The overlay appears in screenshots and recordings and leaves the mouse pointer
-at normal brightness. It can also prevent direct scanout for fullscreen games
-and video while dimming is active.</p>
-<p>Inspired by Extra Dim by DpakB. This mod puts software dimming in Quick
-Settings, with no separate tray icon or control panel. It works alongside
-the display's native brightness controls, including on external monitors.
-The Control Center discovery technique is documented by the Windows 11
-Control Center Buttons project.</p>
-<p><img src="https://i.imgur.com/7s0EFgn.png" alt="Extra Dim slider in Windows Quick Settings"></p>
-]]></content>
-        <author>
-            <name>DoubleCrunch</name>
-            <uri>https://github.com/Double-Crunch</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chromium / Electron Predictive Text Fix 1.0.0]]></title>
-        <id>https://windhawk.net/mods/chromium-predictive-text-fix#0a18f31f4584055a5b81c768c69578e05bcf1a66</id>
-        <link href="https://windhawk.net/mods/chromium-predictive-text-fix"/>
-        <updated>2026-12-03T18:02:06.000Z</updated>
-        <content type="html"><![CDATA[<h1>Chromium / Electron Predictive Text Fix</h1>
-<p>Chromium (<code>145+</code>) introduced <code>TSFHonorAutocorrectOff</code> (enabled by default), which
-causes <code>TSFTextStore::RequestLock</code> to silently revert Windows Text Services
-Framework (TSF) predictive-text insertions (<code>TextInputHost.exe</code>) in input fields
-that set <code>autocorrect=&quot;off&quot;</code>.</p>
-<p>Many Chromium-based browsers, Electron apps, CEF hosts, WebView2 apps, and Qt
-WebEngine apps set <code>autocorrect=&quot;off&quot;</code> on chat boxes and editors, and several
-overwrite CLI <code>--disable-features</code> switches or replace patched <code>app.asar</code> files
-on auto-update.</p>
-<h2>How it works</h2>
-<p>This mod works across <strong>all</strong> Chromium-based applications (32-bit, 64-bit, and
-ARM64) without maintaining a fixed app list:</p>
-<ul>
-<li><strong>Automatic detection:</strong> Inspects loaded executables and DLLs (both at mod
-initialization and on delayed DLL loads via <code>LdrRegisterDllNotification</code>) for
-standard Chromium / CEF PE export markers (<code>GetHandleVerifier</code> +
-<code>IsSandboxedProcess</code>, or <code>cef_version_info</code>) as well as known embedded engine
-DLLs (<code>chrome.dll</code>, <code>msedge.dll</code>, <code>libcef.dll</code>, <code>EmbeddedBrowserWebView.dll</code>,
-<code>Qt6WebEngineCore.dll</code>, <code>Qt5WebEngineCore.dll</code>, <code>opera_browser.dll</code>,
-<code>vivaldi.dll</code>, <code>electron.dll</code>, <code>nw.dll</code>, <code>browser.dll</code>).</li>
-<li><strong>Runtime patch:</strong> Safely locates <code>&quot;TSFHonorAutocorrectOff&quot;</code> in readable
-<code>.rdata</code> pages and flips the matching <code>base::Feature</code> <code>default_state</code>
-(<code>1 -&gt; 0</code>) in <code>.data</code>, clearing cached feature state bits before Chromium
-evaluates it. Because it operates in runtime memory, it survives app updates
-and works in Microsoft Store / MSIX (<code>WindowsApps</code>) and integrity-verified
-apps.</li>
-<li><strong>Additional apps setting:</strong> If a custom or stripped Chromium/WebView fork uses
-an unrecognized executable or DLL name without standard exports, add its name
-or wildcard pattern (e.g. <code>myapp.exe</code>, <code>*webview*.dll</code>) under <strong>Additional
-modules or executables</strong> in the mod's settings—or enable <strong>Scan all large
-modules</strong>.</li>
-</ul>
-<blockquote>
-<p><strong>Notes:</strong></p>
-<ul>
-<li>Restart any already-running Chromium/Electron apps once after enabling or
-disabling the mod so they initialize cleanly (apps that already cached the
-feature flag at startup may keep their current behavior until restarted).</li>
-<li>Explicit <code>--enable-features=TSFHonorAutocorrectOff</code> CLI overrides or
-server-side Finch trials take precedence over <code>default_state</code>.</li>
-<li>Ensure Windows <strong>Show text suggestions when typing on the physical
-keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; Typing</strong>.</li>
-</ul>
-</blockquote>
-]]></content>
-        <author>
-            <name>Terru03</name>
-            <uri>https://github.com/Terru03</uri>
         </author>
     </entry>
 </feed>
