@@ -31,7 +31,7 @@ This mod has been tested on **Windows 11 24H2 (x64)** and **Windows Server 2025 
 
 **Important:** This mod only restores the classic desktop **user interface**. It connects directly to your system's
 live, up-to-date Microsoft Defender Antivirus platform (`MpClient.dll` / `MsMpEng.exe`) and **never** replaces files
-in `C:\Program Files\Windows Defender`, **never** writes to your system registry, **never** extracts or loads legacy
+in `C:\Program Files\Windows Defender`, **never** writes to your system registry on its own (settings you change inside `MSASCui.exe` go through Defender's live engine as normal), **never** extracts or loads legacy
 antivirus drivers/services, and **never** disables Defender or Tamper Protection.
 
 ## What is downloaded, from where, and when
@@ -57,15 +57,18 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
   loaded exclusively from `System32` (`LOAD_LIBRARY_SEARCH_SYSTEM32`), with each intermediate and output file checked
   against its exact length and SHA-256.
 - Only the 5 UI/resource files (`MSASCui.exe`, `MsMpRes.dll`, `EppManifest.dll`, `MpAsDesc.dll`, `MsMpLics.dll`) and
-  the localized `.mui` files for `en-US` plus the chosen language are written to the protected per-user folder `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\bin\`. Legacy engine,
+  the localized `.mui` files for `en-US` plus the chosen language are written to the protected per-user folder `<mod storage>\<user SID>\bin\`. Legacy engine,
   service, and driver files inside the MSU are **never** written to disk.
 - Immediately before launching `MSASCui.exe`, the file is opened with `FILE_SHARE_READ` only (no write or delete share),
   its SHA-256 and exact size are re-verified on that locked handle, and the handle stays open until `CreateProcessW`
   returns.
 - **Protected folder:** `MSASCui.exe`, the resource DLLs/`.mui` files and the registry hives live in
-  `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\`, which is created with a protected DACL (full control
-  only for SYSTEM, Administrators and the current user, no inherited ACEs). The mod checks the folder's owner and DACL
-  before extracting files and before **every** launch of `MSASCui.exe`, and refuses to use or run from it if they differ.
+  `<mod storage>\<user SID>\`, which is created with a protected DACL (full control only for SYSTEM,
+  Administrators and the current user, no inherited ACEs). The mod checks the folder's owner and DACL (it must not be
+  a link and must not be owned by anyone else) before extracting files and before **every** launch of `MSASCui.exe`,
+  whether from Control Panel, the tray icon or a `windowsdefender://` link. The folder is held open without
+  delete/rename sharing until the process has been created, and the mod refuses to use or run from it if the check
+  fails. It lives inside the mod storage, so Windhawk removes it together with the mod.
   The shared `<mod storage>\dl\` folder only holds the downloaded packages, which are verified by SHA-256 and exact size.
 - **Offline:** After the first successful run (with *Keep downloaded files* enabled), the mod works completely offline.
   You can also pre-populate `<mod storage>\dl\windows8.1-kb3038936-x64.msu` manually (the same pinned SHA-256 and size
@@ -80,7 +83,7 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 
 ## How it works
 
-1. **No system file replacement.** `MSASCui.exe` runs from a protected per-user folder (see "Protected folder" below). When launched, Microsoft
+1. **No system file replacement.** `MSASCui.exe` runs from a protected per-user folder (see "Protected folder" above). When launched, Microsoft
    Defender's live `InstallLocation` (`HKLM\SOFTWARE\Microsoft\Windows Defender\InstallLocation`, falling back to
    `%ProgramFiles%\Windows Defender`) is prepended to the child process's `PATH`, so its static import `mpclient.dll`
    resolves straight to the active modern Defender platform.
@@ -90,20 +93,18 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
    classic **Settings** tab) without redirecting to the UWP Settings app.
 3. **Scoped resource redirection.** Inside the restored `MSASCui.exe`, loads of `MsMpRes.dll`, `EppManifest.dll`,
    `MpAsDesc.dll`, `MsMpLics.dll`, and their `.mui` files are redirected to the SHA-256-verified copies in
-   `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\bin\`, while keeping read-only handles open to prevent tampering after verification.
+   `<mod storage>\<user SID>\bin\`, while keeping read-only handles open to prevent tampering after verification.
 4. **Virtual Control Panel registration.** Nothing is written to your Windows registry. Inside `explorer.exe` and
    `control.exe`, registry hooks project `{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}` (`Microsoft.WindowsDefender`) backed
-   by an empty process-private application hive (`RegLoadAppKeyW`, `%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer\vreg-<pid>.hiv`). The hive and its
+   by an empty process-private application hive (`RegLoadAppKeyW`, `<mod storage>\<user SID>\vreg-<pid>.hiv`). The hive and its
    `.LOG1`/`.LOG2` files are removed on unload (and stale leftovers from crashed processes are cleaned up on startup).
 5. **Optional URI & tray redirection.** Optionally intercepts `windowsdefender://` launches in `explorer.exe`,
    `control.exe`, and `SecurityHealthSystray.exe` (antivirus pages only by default, leaving Device Security, Firewall,
    Account Protection, and Family Options in Windows Security).
-6. **Hide-list entry in `shell32.dll` (`explorer.exe` only).** Windows hides the Defender Control Panel GUID through
-   a string in the `.rdata` section of `shell32.dll`. At startup, the mod scans `.rdata` of the loaded `shell32.dll`
-   and blanks, **in memory only**, the first character of every occurrence of that GUID string in the running
-   `explorer.exe`; nothing on disk is modified. The original characters are restored in `Wh_ModUninit` (and if hook
-   installation fails). This is a known limitation: it is a string patch, not a hook on the code that reads the list,
-   so it can also affect other places where shell32 uses the same string.
+6. **No `shell32.dll` memory patching.** Unlike legacy applets that Windows hides through a hardcoded array in
+   `shell32.dll`, `{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}` is not in `shell32.dll`'s Control Panel hide list (verified
+   against official Microsoft binaries across Windows 10 1507–22H2, Windows 11 21H2–24H2, and Windows Server 2025).
+   Virtual registry registration alone makes the applet appear in Control Panel without modifying `shell32.dll`.
 
 ## Compatibility & testing
 
@@ -113,6 +114,10 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 ## Known limitations
 
 - **Only x64 is supported** (no x86 or ARM64).
+- **Classic UI status scope:** The 2015 `MSASCui.exe` "protected" banner only reflects features known to that UI
+  (real-time protection, definitions, and scan status). Newer Windows Security features such as cloud-delivered
+  protection levels, Controlled folder access (ransomware protection), and Attack Surface Reduction (ASR) rules are
+  not displayed in the classic window; use the built-in Windows Security app to inspect or configure them.
 - **Tamper Protection:** When Windows Security's Tamper Protection is enabled (default on Windows 10/11), Defender
   intentionally blocks legacy client APIs from toggling Real-Time Protection and other tamper-protected settings.
   Status monitoring, Quick/Full/Custom scans, signature updates, threat history, and viewing settings still operate;
@@ -191,7 +196,7 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
   $name: Redirect windowsdefender:// URIs
   $description: This setting controls whether windowsdefender:// links opened via Explorer or control.exe are redirected to the classic MSASCui.exe window.
   $options:
-    - avPagesOnly: Antivirus pages only (home, threat, scan, update, history)
+    - avPagesOnly: Antivirus pages only (home, threat, threatsettings, scan, update, history, exclusions, settings)
     - all: All windowsdefender:// URIs
     - off: Disabled
 - redirectTrayIcon: true
@@ -205,13 +210,6 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
   $description: This setting keeps the cached MSU archive and extracted UI files in mod storage when the mod is disabled so subsequent runs work offline without re-downloading.
 */
 // ==/WindhawkModSettings==
-
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 
 #include <windows.h>
 #include <winhttp.h>
@@ -239,7 +237,6 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 #endif
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cctype>
 #include <cstdint>
@@ -247,11 +244,9 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -410,7 +405,6 @@ constexpr const wchar_t* kMuiFileNames[] = {
 
 constexpr wchar_t kDefenderClsid[] = L"{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}";
 constexpr wchar_t kDefenderClsidLower[] = L"{d8559eb9-20c0-410e-beda-7ed416aecc2a}";
-constexpr wchar_t kHideGuidStr[] = L"::{D8559EB9-20C0-410E-BEDA-7ED416AECC2A}";
 constexpr wchar_t kCanonicalName[] = L"Microsoft.WindowsDefender";
 constexpr size_t kMaxInMemoryFileBytes = 16U * 1024U * 1024U; // 16 MiB defensive cap
 
@@ -459,12 +453,13 @@ ProcessRole g_role = ProcessRole::None;
 std::mutex g_settingsMutex;
 ModSettings g_settings;
 std::wstring g_storageDir;
-// Per-user root with a protected DACL (%LOCALAPPDATA%\Windhawk-mod\windows-defender-restorer).
+// Per-user root with a protected DACL, inside the mod storage: <mod storage>\<user SID>.
 // Holds the executable/resource files (bin\) and the process-private registry hives.
 std::wstring g_secureRoot;
 std::atomic<bool> g_stopping{ false };
 std::atomic<bool> g_ready{ false };
 std::atomic<uint64_t> g_setupGeneration{ 0 };
+std::atomic<uint64_t> g_tmpSeq{ 0 };
 [[clang::no_destroy]] std::optional<std::thread> g_setupThread;
 std::mutex g_httpMutex;
 HINTERNET g_activeSession = nullptr;
@@ -550,19 +545,51 @@ static std::wstring JoinPath(const std::wstring& a, const std::wstring& b) {
     return a + L"\\" + b;
 }
 
+static bool IsReparsePointPath(const std::wstring& path) {
+    DWORD attr = GetFileAttributesW(path.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+}
+
+// Opens an existing real directory (not a reparse point) without FILE_SHARE_DELETE so it cannot be
+// renamed or swapped for a junction/symlink while the returned handle remains open.
+static HANDLE OpenNonReparseDirLock(const std::wstring& dir) {
+    if (dir.empty()) return INVALID_HANDLE_VALUE;
+    HANDLE h = CreateFileW(dir.c_str(), FILE_READ_ATTRIBUTES,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return INVALID_HANDLE_VALUE;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(h, &info) ||
+        !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        CloseHandle(h);
+        return INVALID_HANDLE_VALUE;
+    }
+    return h;
+}
+
 static bool EnsureDirectoryExists(const std::wstring& dir) {
     if (dir.empty()) return false;
     DWORD attr = GetFileAttributesW(dir.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
-        return true;
+    if (attr != INVALID_FILE_ATTRIBUTES) {
+        return (attr & FILE_ATTRIBUTE_DIRECTORY) != 0 && (attr & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
     }
     int rc = SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
-    return rc == ERROR_SUCCESS || rc == ERROR_ALREADY_EXISTS || rc == ERROR_FILE_EXISTS;
+    if (rc != ERROR_SUCCESS && rc != ERROR_ALREADY_EXISTS && rc != ERROR_FILE_EXISTS) {
+        return false;
+    }
+    return !IsReparsePointPath(dir);
 }
 
 static void DeleteDirectoryRecursive(const std::wstring& dir) {
     DWORD attr = GetFileAttributesW(dir.c_str());
     if (attr == INVALID_FILE_ATTRIBUTES) return;
+    if (attr & FILE_ATTRIBUTE_REPARSE_POINT) {
+        // Remove the link itself, never what it points to.
+        RemoveDirectoryW(dir.c_str());
+        DeleteFileW(dir.c_str());
+        return;
+    }
     if (!(attr & FILE_ATTRIBUTE_DIRECTORY)) {
         SetFileAttributesW(dir.c_str(), FILE_ATTRIBUTE_NORMAL);
         DeleteFileW(dir.c_str());
@@ -617,19 +644,26 @@ static bool GetCurrentUserSidString(std::wstring& out) {
 
 // True if `dir` is a real directory (not a reparse point) owned by the current user / Administrators / SYSTEM
 // and whose DACL is protected (no inherited ACEs) and grants access ONLY to those three principals.
-static bool VerifySecureDir(const std::wstring& dir) {
+static bool VerifySecureDir(const std::wstring& dir, HANDLE* keepOpen = nullptr) {
+    if (keepOpen) *keepOpen = INVALID_HANDLE_VALUE;
     if (dir.empty()) return false;
-    DWORD attr = GetFileAttributesW(dir.c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY) ||
-        (attr & FILE_ATTRIBUTE_REPARSE_POINT)) {
-        return false;
-    }
+
+    // Open the folder itself (never what a link points to) without FILE_SHARE_DELETE, so it can't be renamed or
+    // replaced while the handle is open, and check owner/DACL on that very handle.
+    HANDLE hDir = CreateFileW(dir.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (hDir == INVALID_HANDLE_VALUE) return false;
+
+    BY_HANDLE_FILE_INFORMATION info{};
+    bool ok = GetFileInformationByHandle(hDir, &info) &&
+              (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+              !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
 
     std::wstring userSidStr;
-    if (!GetCurrentUserSidString(userSidStr)) return false;
     PSID allowed[3] = { nullptr, nullptr, nullptr };
+    if (ok) ok = GetCurrentUserSidString(userSidStr);
     const wchar_t* strs[3] = { userSidStr.c_str(), L"S-1-5-18", L"S-1-5-32-544" };
-    bool ok = true;
     for (int i = 0; i < 3 && ok; ++i) {
         ok = ConvertStringSidToSidW(strs[i], &allowed[i]) != FALSE;
     }
@@ -644,9 +678,8 @@ static bool VerifySecureDir(const std::wstring& dir) {
     if (ok) {
         PSID owner = nullptr;
         PACL dacl = nullptr;
-        ok = GetNamedSecurityInfoW(dir.c_str(), SE_FILE_OBJECT,
-                                   OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-                                   &owner, nullptr, &dacl, nullptr, &psd) == ERROR_SUCCESS;
+        ok = GetSecurityInfo(hDir, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                             &owner, nullptr, &dacl, nullptr, &psd) == ERROR_SUCCESS;
         if (ok) ok = owner && isAllowed(owner);
         if (ok) ok = dacl != nullptr; // NULL DACL == everyone has full access
         if (ok) {
@@ -655,9 +688,9 @@ static bool VerifySecureDir(const std::wstring& dir) {
             ok = GetSecurityDescriptorControl(psd, &ctrl, &rev) && (ctrl & SE_DACL_PROTECTED);
         }
         if (ok) {
-            for (WORD i = 0; i < dacl->AceCount && ok; ++i) {
+            for (WORD k = 0; k < dacl->AceCount && ok; ++k) {
                 void* ace = nullptr;
-                if (!GetAce(dacl, i, &ace) || !ace) { ok = false; break; }
+                if (!GetAce(dacl, k, &ace) || !ace) { ok = false; break; }
                 auto* hdr = reinterpret_cast<ACE_HEADER*>(ace);
                 if (hdr->AceType != ACCESS_ALLOWED_ACE_TYPE) { ok = false; break; }
                 ok = isAllowed(reinterpret_cast<PSID>(&reinterpret_cast<ACCESS_ALLOWED_ACE*>(ace)->SidStart));
@@ -668,12 +701,19 @@ static bool VerifySecureDir(const std::wstring& dir) {
     for (PSID a : allowed) {
         if (a) LocalFree(a);
     }
+
+    if (ok && keepOpen) {
+        *keepOpen = hDir;
+    } else {
+        CloseHandle(hDir);
+    }
     return ok;
 }
 
 // Creates g_secureRoot with a protected DACL if missing, then verifies it. Refuses to use a directory that
 // already exists with a different owner/DACL.
-static bool EnsureSecureRoot() {
+static bool EnsureSecureRoot(HANDLE* keepOpen = nullptr) {
+    if (keepOpen) *keepOpen = INVALID_HANDLE_VALUE;
     if (g_secureRoot.empty()) return false;
     size_t slash = g_secureRoot.find_last_of(L'\\');
     if (slash == std::wstring::npos || !EnsureDirectoryExists(g_secureRoot.substr(0, slash))) return false;
@@ -693,9 +733,9 @@ static bool EnsureSecureRoot() {
         LocalFree(psd);
         if (!created && err != ERROR_ALREADY_EXISTS) return false;
     }
-    if (!VerifySecureDir(g_secureRoot)) {
-        Wh_Log(L"[%s] Refusing to use %s: owner/DACL are not the expected protected ones",
-               WH_MOD_VERSION, g_secureRoot.c_str());
+    if (!VerifySecureDir(g_secureRoot, keepOpen)) {
+        Wh_Log(L"Refusing to use %s: owner/DACL are not the expected protected ones",
+               g_secureRoot.c_str());
         return false;
     }
     return true;
@@ -999,13 +1039,14 @@ static bool WriteFileAtomic(const std::wstring& destPath, const void* data, size
     if (slash != std::wstring::npos && !EnsureDirectoryExists(destPath.substr(0, slash))) {
         return false;
     }
-    wchar_t tmpSuffix[64];
-    swprintf_s(tmpSuffix, L".%lu.%llu.tmp", GetCurrentProcessId(),
-               static_cast<unsigned long long>(GetTickCount64()));
+    wchar_t tmpSuffix[96];
+    swprintf_s(tmpSuffix, L".%lu.%llu.%llu.tmp", GetCurrentProcessId(),
+               static_cast<unsigned long long>(GetTickCount64()),
+               static_cast<unsigned long long>(++g_tmpSeq));
     std::wstring tmpPath = destPath + tmpSuffix;
 
     HANDLE h = CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                           CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         return false;
     }
@@ -1047,25 +1088,47 @@ static void CancelActiveHttp() {
     if (g_activeSession) { WinHttpCloseHandle(g_activeSession); g_activeSession = nullptr; }
 }
 
-static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring& destPath) {
-    // Check existing cached file (including manually provided files) strictly by size + SHA-256.
-    if (GetFileAttributesW(destPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        if (VerifyFileSha256(destPath, art.exactSize, art.sha256Hex)) {
-            return true;
-        }
-        Wh_Log(L"[%s] Cached %s failed exact size/SHA-256 check; deleting", WH_MOD_VERSION, art.name);
-        SetFileAttributesW(destPath.c_str(), FILE_ATTRIBUTE_NORMAL);
-        DeleteFileW(destPath.c_str());
-    }
+static bool IsSetupCancelled(uint64_t gen) {
+    return g_stopping.load() || g_setupGeneration.load() != gen;
+}
 
+static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring& destPath, uint64_t gen) {
     if (!EnsureDirectoryExists(DlDir())) {
-        Wh_Log(L"[%s] Failed to create download directory %s", WH_MOD_VERSION, DlDir().c_str());
+        Wh_Log(L"Failed to create or verify download directory %s", DlDir().c_str());
         return false;
     }
 
-    for (int attempt = 1; attempt <= 3 && !g_stopping.load(); ++attempt) {
-        Wh_Log(L"[%s] Downloading %s (attempt %d/3) from https://%s%s",
-               WH_MOD_VERSION, art.name, attempt, art.host, art.urlPath);
+    // Hold dl\ open without FILE_SHARE_DELETE while inspecting/deleting a cached file so it cannot be
+    // swapped for a junction mid-operation.
+    {
+        HANDLE hDlLock = OpenNonReparseDirLock(DlDir());
+        if (hDlLock == INVALID_HANDLE_VALUE) {
+            Wh_Log(L"Refusing to use download directory %s: unexpected reparse point or inaccessible", DlDir().c_str());
+            return false;
+        }
+        bool cacheValid = false;
+        DWORD destAttr = GetFileAttributesW(destPath.c_str());
+        if (destAttr != INVALID_FILE_ATTRIBUTES) {
+            if (!(destAttr & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                VerifyFileSha256(destPath, art.exactSize, art.sha256Hex)) {
+                cacheValid = true;
+            } else {
+                Wh_Log(L"Cached %s failed exact size/SHA-256 check; deleting", art.name);
+                if (destAttr & FILE_ATTRIBUTE_REPARSE_POINT) {
+                    RemoveDirectoryW(destPath.c_str());
+                } else {
+                    SetFileAttributesW(destPath.c_str(), FILE_ATTRIBUTE_NORMAL);
+                }
+                DeleteFileW(destPath.c_str());
+            }
+        }
+        CloseHandle(hDlLock);
+        if (cacheValid) return true;
+    }
+
+    for (int attempt = 1; attempt <= 3 && !IsSetupCancelled(gen); ++attempt) {
+        Wh_Log(L"Downloading %s (attempt %d/3) from https://%s%s",
+               art.name, attempt, art.host, art.urlPath);
 
         HINTERNET hSession = WinHttpOpen(
             art.userAgent,
@@ -1078,7 +1141,7 @@ static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring
                                    WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
         }
         if (!hSession) {
-            Wh_Log(L"[%s] WinHttpOpen failed (%lu)", WH_MOD_VERSION, GetLastError());
+            Wh_Log(L"WinHttpOpen failed (%lu)", GetLastError());
             continue;
         }
 
@@ -1105,7 +1168,7 @@ static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring
 
         bool ok = false;
         std::vector<uint8_t> data;
-        if (hRequest && !g_stopping.load()) {
+        if (hRequest && !IsSetupCancelled(gen)) {
             // Allow HTTPS->HTTPS redirects only (disallow downgrade to HTTP)
             DWORD redirPolicy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
             WinHttpSetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &redirPolicy, sizeof(redirPolicy));
@@ -1122,7 +1185,7 @@ static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring
                     data.reserve(static_cast<size_t>(art.exactSize));
                     std::vector<uint8_t> chunk(65536);
                     bool readOk = true;
-                    while (!g_stopping.load()) {
+                    while (!IsSetupCancelled(gen)) {
                         DWORD avail = 0;
                         if (!WinHttpQueryDataAvailable(hRequest, &avail)) {
                             readOk = false;
@@ -1137,48 +1200,54 @@ static bool DownloadPinnedArtifact(const PinnedArtifact& art, const std::wstring
                         }
                         if (got == 0) break;
                         if (data.size() + got > art.exactSize) {
-                            Wh_Log(L"[%s] %s exceeded expected exact size (%llu B); aborting",
-                                   WH_MOD_VERSION, art.name, static_cast<unsigned long long>(art.exactSize));
+                            Wh_Log(L"%s exceeded expected exact size (%llu B); aborting",
+                                   art.name, static_cast<unsigned long long>(art.exactSize));
                             readOk = false;
                             break;
                         }
                         data.insert(data.end(), chunk.data(), chunk.data() + got);
                     }
-                    if (readOk && !g_stopping.load() && data.size() == art.exactSize) {
+                    if (readOk && !IsSetupCancelled(gen) && data.size() == art.exactSize) {
                         std::string hex;
                         if (ComputeSha256Buffer(data.data(), data.size(), hex) &&
                             _stricmp(hex.c_str(), art.sha256Hex) == 0) {
-                            ok = WriteFileAtomic(destPath, data.data(), data.size());
+                            HANDLE hDlLock = EnsureDirectoryExists(DlDir()) ? OpenNonReparseDirLock(DlDir()) : INVALID_HANDLE_VALUE;
+                            if (hDlLock != INVALID_HANDLE_VALUE) {
+                                ok = WriteFileAtomic(destPath, data.data(), data.size());
+                                CloseHandle(hDlLock);
+                            } else {
+                                SetLastError(ERROR_ACCESS_DENIED);
+                            }
                             if (!ok) {
-                                Wh_Log(L"[%s] WriteFileAtomic failed for %s (%lu)",
-                                       WH_MOD_VERSION, destPath.c_str(), GetLastError());
+                                Wh_Log(L"WriteFileAtomic failed for %s (%lu)",
+                                       destPath.c_str(), GetLastError());
                             }
                         } else {
-                            Wh_Log(L"[%s] SHA-256 mismatch for %s (got %S)",
-                                   WH_MOD_VERSION, art.name, hex.c_str());
+                            Wh_Log(L"SHA-256 mismatch for %s (got %S)",
+                                   art.name, hex.c_str());
                         }
-                    } else if (!g_stopping.load()) {
-                        Wh_Log(L"[%s] Incomplete download for %s (%zu / %llu B)",
-                               WH_MOD_VERSION, art.name, data.size(),
+                    } else if (!IsSetupCancelled(gen)) {
+                        Wh_Log(L"Incomplete download for %s (%zu / %llu B)",
+                               art.name, data.size(),
                                static_cast<unsigned long long>(art.exactSize));
                     }
                 } else {
-                    Wh_Log(L"[%s] HTTP %lu fetching %s", WH_MOD_VERSION, status, art.name);
+                    Wh_Log(L"HTTP %lu fetching %s", status, art.name);
                 }
-            } else if (!g_stopping.load()) {
-                Wh_Log(L"[%s] WinHTTP request failed for %s (%lu)",
-                       WH_MOD_VERSION, art.name, GetLastError());
+            } else if (!IsSetupCancelled(gen)) {
+                Wh_Log(L"WinHTTP request failed for %s (%lu)",
+                       art.name, GetLastError());
             }
         }
 
         CancelActiveHttp();
         if (ok) {
-            Wh_Log(L"[%s] Verified and cached %s (%llu B)",
-                   WH_MOD_VERSION, art.name, static_cast<unsigned long long>(art.exactSize));
+            Wh_Log(L"Verified and cached %s (%llu B)",
+                   art.name, static_cast<unsigned long long>(art.exactSize));
             return true;
         }
-        if (attempt < 3 && !g_stopping.load()) {
-            for (int i = 0; i < 15 && !g_stopping.load(); ++i) Sleep(100);
+        if (attempt < 3 && !IsSetupCancelled(gen)) {
+            for (int i = 0; i < 15 && !IsSetupCancelled(gen); ++i) Sleep(100);
         }
     }
     return false;
@@ -1370,7 +1439,7 @@ static bool ExtractSelectedFiles(const std::vector<uint8_t>& cabBytes,
                                  std::unordered_map<std::string, std::vector<uint8_t>>& outFiles) {
     HMODULE hCab = LoadLibraryExW(L"cabinet.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hCab) {
-        Wh_Log(L"[%s] Failed to load System32\\cabinet.dll (%lu)", WH_MOD_VERSION, GetLastError());
+        Wh_Log(L"Failed to load System32\\cabinet.dll (%lu)", GetLastError());
         return false;
     }
     auto pCreate  = CastProc<FDICreate_t>(GetProcAddress(hCab, "FDICreate"));
@@ -1397,7 +1466,7 @@ static bool ExtractSelectedFiles(const std::vector<uint8_t>& cabBytes,
         char cabPath[] = "";
         ok = (pCopy(hfdi, cabName, cabPath, 0, CbNotify, nullptr, &ctx) != FALSE) && !ctx.aborted;
         if (!ok && !g_stopping.load()) {
-            Wh_Log(L"[%s] FDICopy failed (erfOper=%d, erfType=%d)", WH_MOD_VERSION, erf.erfOper, erf.erfType);
+            Wh_Log(L"FDICopy failed (erfOper=%d, erfType=%d)", erf.erfOper, erf.erfType);
         }
         pDestroy(hfdi);
     }
@@ -1570,7 +1639,7 @@ struct ExtractTarget {
 static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractWin81Exe) {
     std::vector<uint8_t> msuBytes;
     if (!ReadEntireFileLockedVerified(MsuPath(), kMsuArtifact.exactSize, kMsuArtifact.sha256Hex, msuBytes)) {
-        Wh_Log(L"[%s] Failed to read/verify %s", WH_MOD_VERSION, MsuPath().c_str());
+        Wh_Log(L"Failed to read/verify %s", MsuPath().c_str());
         return false;
     }
 
@@ -1585,13 +1654,13 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
 
     auto itCab = stage1.find(ToLowerA(kInnerCabName));
     if (itCab == stage1.end() || itCab->second.size() != kInnerCabSize) {
-        Wh_Log(L"[%s] Inner CAB missing or wrong size", WH_MOD_VERSION);
+        Wh_Log(L"Inner CAB missing or wrong size");
         return false;
     }
     std::string innerHex;
     if (!ComputeSha256Buffer(itCab->second.data(), itCab->second.size(), innerHex) ||
         _stricmp(innerHex.c_str(), kInnerCabSha256) != 0) {
-        Wh_Log(L"[%s] Inner CAB SHA-256 mismatch (%S)", WH_MOD_VERSION, innerHex.c_str());
+        Wh_Log(L"Inner CAB SHA-256 mismatch (%S)", innerHex.c_str());
         return false;
     }
     std::vector<uint8_t> innerCab = std::move(itCab->second);
@@ -1605,13 +1674,13 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
     }
     auto itCix = stage2.find(kCixXmlName);
     if (itCix == stage2.end() || itCix->second.size() != kCixXmlSize) {
-        Wh_Log(L"[%s] _manifest_.cix.xml missing or wrong size", WH_MOD_VERSION);
+        Wh_Log(L"_manifest_.cix.xml missing or wrong size");
         return false;
     }
     std::string cixHex;
     if (!ComputeSha256Buffer(itCix->second.data(), itCix->second.size(), cixHex) ||
         _stricmp(cixHex.c_str(), kCixXmlSha256) != 0) {
-        Wh_Log(L"[%s] _manifest_.cix.xml SHA-256 mismatch (%S)", WH_MOD_VERSION, cixHex.c_str());
+        Wh_Log(L"_manifest_.cix.xml SHA-256 mismatch (%S)", cixHex.c_str());
         return false;
     }
     std::string cixXml(reinterpret_cast<const char*>(itCix->second.data()), itCix->second.size());
@@ -1619,12 +1688,16 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
 
     std::unordered_map<int, CixFileNode> nodes;
     if (!ParseCixManifest(cixXml, nodes)) {
-        Wh_Log(L"[%s] Failed to parse _manifest_.cix.xml", WH_MOD_VERSION);
+        Wh_Log(L"Failed to parse _manifest_.cix.xml");
         return false;
     }
 
-    if (!EnsureSecureRoot()) {
-        Wh_Log(L"[%s] Protected bin directory unavailable; not extracting", WH_MOD_VERSION);
+    struct ScopedHandle {
+        HANDLE h = INVALID_HANDLE_VALUE;
+        ~ScopedHandle() { if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
+    } dirLock;
+    if (!EnsureSecureRoot(&dirLock.h) || IsReparsePointPath(BinDir())) {
+        Wh_Log(L"Protected bin directory unavailable; not extracting");
         return false;
     }
 
@@ -1648,7 +1721,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
         for (size_t i = 0; i < ARRAYSIZE(kMuiSuffixes); ++i) {
             int id = FindUniqueCixNode(nodes, "amd64_windows-defender-", token.c_str(), kMuiSuffixes[i]);
             if (id < 0) {
-                Wh_Log(L"[%s] Missing MUI node for %s / %s", WH_MOD_VERSION, lang.tag, kMuiFileNames[i]);
+                Wh_Log(L"Missing MUI node for %s / %s", lang.tag, kMuiFileNames[i]);
                 return false;
             }
             targets.push_back({ id, JoinPath(langDir, kMuiFileNames[i]), 0, nullptr });
@@ -1671,7 +1744,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
 
     std::vector<int> topo;
     if (!ComputeTopoOrder(nodes, targetIds, topo)) {
-        Wh_Log(L"[%s] Failed to compute delta DAG order", WH_MOD_VERSION);
+        Wh_Log(L"Failed to compute delta DAG order");
         return false;
     }
 
@@ -1695,7 +1768,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
     // Step 5: Reconstruct in memory via System32\msdelta.dll (ApplyDeltaB).
     HMODULE hDelta = LoadLibraryExW(L"msdelta.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hDelta) {
-        Wh_Log(L"[%s] Failed to load System32\\msdelta.dll (%lu)", WH_MOD_VERSION, GetLastError());
+        Wh_Log(L"Failed to load System32\\msdelta.dll (%lu)", GetLastError());
         return false;
     }
     auto pApplyDeltaB = CastProc<ApplyDeltaB_t>(GetProcAddress(hDelta, "ApplyDeltaB"));
@@ -1712,7 +1785,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
         const CixFileNode& n = nodes[id];
         auto itBlob = blobs.find(n.srcNameLower);
         if (itBlob == blobs.end()) {
-            Wh_Log(L"[%s] Missing CAB delta blob %S for node %d", WH_MOD_VERSION, n.srcNameLower.c_str(), id);
+            Wh_Log(L"Missing CAB delta blob %S for node %d", n.srcNameLower.c_str(), id);
             ok = false;
             break;
         }
@@ -1742,15 +1815,13 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
                 applied = pApplyDeltaB(kDeltaApplyAllowPa19, src, dlt, &tgt);
             }
             if (!applied || !tgt.lpStart) {
-                Wh_Log(L"[%s] ApplyDeltaB failed for node %d (err=%lu)",
-                       WH_MOD_VERSION, id, GetLastError());
+                Wh_Log(L"ApplyDeltaB failed for node %d (err=%lu)", id, GetLastError());
                 ok = false;
                 break;
             }
             if (tgt.uSize != n.length || tgt.uSize > kMaxInMemoryFileBytes) {
                 pDeltaFree(tgt.lpStart);
-                Wh_Log(L"[%s] Delta output size mismatch for node %d (%zu != %llu)",
-                       WH_MOD_VERSION, id, tgt.uSize, static_cast<unsigned long long>(n.length));
+                Wh_Log(L"Delta output size mismatch for node %d (%zu != %llu)", id, tgt.uSize, static_cast<unsigned long long>(n.length));
                 ok = false;
                 break;
             }
@@ -1758,7 +1829,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
             std::memcpy(outBuf.data(), tgt.lpStart, tgt.uSize);
             pDeltaFree(tgt.lpStart);
         } else {
-            Wh_Log(L"[%s] Unsupported delta source type %S", WH_MOD_VERSION, n.srcType.c_str());
+            Wh_Log(L"Unsupported delta source type %S", n.srcType.c_str());
             ok = false;
             break;
         }
@@ -1771,7 +1842,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
         if (outBuf.size() != n.length || n.sha256Lower.size() != 64 ||
             !ComputeSha256Buffer(outBuf.data(), outBuf.size(), gotHex) ||
             _stricmp(gotHex.c_str(), n.sha256Lower.c_str()) != 0) {
-            Wh_Log(L"[%s] SHA-256 verification failed for reconstructed node %d", WH_MOD_VERSION, id);
+            Wh_Log(L"SHA-256 verification failed for reconstructed node %d", id);
             ok = false;
             break;
         }
@@ -1799,7 +1870,7 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
             if (it->second.size() != t.pinnedSize ||
                 !ComputeSha256Buffer(it->second.data(), it->second.size(), hex) ||
                 _stricmp(hex.c_str(), t.pinnedSha256) != 0) {
-                Wh_Log(L"[%s] Pinned SHA-256 mismatch on target %s", WH_MOD_VERSION, t.destPath.c_str());
+                Wh_Log(L"Pinned SHA-256 mismatch on target %s", t.destPath.c_str());
                 return false;
             }
         }
@@ -1807,13 +1878,12 @@ static bool ExtractKb3038936UiFiles(const LangEntry& selectedLang, bool extractW
             continue; // already present and verified (safe even if currently mapped in MSASCui.exe)
         }
         if (!WriteFileAtomic(t.destPath, it->second.data(), it->second.size())) {
-            Wh_Log(L"[%s] Failed to write %s (%lu)", WH_MOD_VERSION, t.destPath.c_str(), GetLastError());
+            Wh_Log(L"Failed to write %s (%lu)", t.destPath.c_str(), GetLastError());
             return false;
         }
     }
 
-    Wh_Log(L"[%s] Extracted %zu verified UI/resource files (lang=%s, nodes=%zu)",
-           WH_MOD_VERSION, targets.size(), selectedLang.tag, topo.size());
+    Wh_Log(L"Extracted %zu verified UI/resource files (lang=%s, nodes=%zu)", targets.size(), selectedLang.tag, topo.size());
     return true;
 }
 
@@ -1975,12 +2045,20 @@ static bool LaunchVerifiedDefender(const std::wstring& args, int nShow = SW_SHOW
 
     const std::wstring exePath = ActiveExePath();
 
+    // The protected folder must still be the one we created (owner + DACL); its handle stays open until
+    // CreateProcessW returns so it can't be renamed or replaced in between.
+    HANDLE hDirLock = INVALID_HANDLE_VALUE;
+    if (!VerifySecureDir(g_secureRoot, &hDirLock)) {
+        Wh_Log(L"Refusing to launch: %s is not the expected protected directory", g_secureRoot.c_str());
+        return false;
+    }
+
     // Open with FILE_SHARE_READ ONLY (no write or delete sharing) and verify SHA-256 on the open handle.
     // Keep the handle open until CreateProcessW returns to eliminate TOCTOU races.
     HANDLE hLocked = OpenLockedAndVerify(exePath, expectedSize, expectedSha);
     if (hLocked == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"[%s] Refusing to launch %s: missing or SHA-256/size verification failed",
-               WH_MOD_VERSION, exePath.c_str());
+        CloseHandle(hDirLock);
+        Wh_Log(L"Refusing to launch %s: missing or SHA-256/size verification failed", exePath.c_str());
         return false;
     }
 
@@ -2017,10 +2095,10 @@ static bool LaunchVerifiedDefender(const std::wstring& args, int nShow = SW_SHOW
 
     DWORD err = ok ? 0 : GetLastError();
     CloseHandle(hLocked);
+    CloseHandle(hDirLock);
 
     if (!ok) {
-        Wh_Log(L"[%s] CreateProcessW failed for MSASCui.exe (err=%lu, platformDir=%s)",
-               WH_MOD_VERSION, err, platformDir.c_str());
+        Wh_Log(L"CreateProcessW failed for MSASCui.exe (err=%lu, platformDir=%s)", err, platformDir.c_str());
         return false;
     }
 
@@ -2030,8 +2108,7 @@ static bool LaunchVerifiedDefender(const std::wstring& args, int nShow = SW_SHOW
     } else {
         CloseHandle(pi.hProcess);
     }
-    Wh_Log(L"[%s] Launched verified MSASCui.exe (pid=%lu, platform=%s, args='%s')",
-           WH_MOD_VERSION, pi.dwProcessId, platformDir.c_str(), args.c_str());
+    Wh_Log(L"Launched verified MSASCui.exe (pid=%lu, platform=%s, args='%s')", pi.dwProcessId, platformDir.c_str(), args.c_str());
     return true;
 }
 
@@ -2062,7 +2139,7 @@ static bool MapWindowsDefenderUri(const std::wstring& uri, UriRedirectMode mode,
     }
     if (rest.empty() || rest == L"home" || rest == L"threat" || rest == L"threatsettings" ||
         rest == L"history" || rest == L"protectionhistory" || rest == L"exclusions" ||
-        rest == L"settings" || rest == L"ransomwareprotection") {
+        rest == L"settings") {
         return true;
     }
     return mode == UriRedirectMode::All;
@@ -2098,6 +2175,8 @@ bool g_hiveFailed = false;
 std::mutex g_handleMutex;
 std::unordered_map<HKEY, std::wstring> g_virtualHandles; // real empty-hive HKEY -> normalized lower path
 std::atomic<int> g_virtualCount{ 0 }; // == g_virtualHandles.size(); lets hooks skip the mutex when empty
+std::unordered_set<HKEY> g_nsHandles;  // real handles to HKLM\...\ControlPanel\NameSpace (guarded by g_handleMutex)
+std::atomic<int> g_nsCount{ 0 };       // == g_nsHandles.size()
 
 using RegOpenKeyExW_t     = LSTATUS (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY);
 using RegOpenKeyW_t       = LSTATUS (WINAPI*)(HKEY, LPCWSTR, PHKEY);
@@ -2222,18 +2301,21 @@ static void DeleteHiveFiles(const std::wstring& basePath) {
 }
 
 static void CleanupStaleHives() {
-    if (g_secureRoot.empty() || !VerifySecureDir(g_secureRoot)) return;
+    HANDLE hDirLock = INVALID_HANDLE_VALUE;
+    if (g_secureRoot.empty() || !VerifySecureDir(g_secureRoot, &hDirLock)) return;
     WIN32_FIND_DATAW fd{};
     HANDLE hf = FindFirstFileW(JoinPath(g_secureRoot, L"vreg-*.hiv").c_str(), &fd);
-    if (hf == INVALID_HANDLE_VALUE) return;
-    DWORD selfPid = GetCurrentProcessId();
-    do {
-        unsigned long pid = 0;
-        if (swscanf_s(fd.cFileName, L"vreg-%lu.hiv", &pid) == 1 && pid != selfPid && !IsPidAlive(pid)) {
-            DeleteHiveFiles(JoinPath(g_secureRoot, fd.cFileName));
-        }
-    } while (FindNextFileW(hf, &fd));
-    FindClose(hf);
+    if (hf != INVALID_HANDLE_VALUE) {
+        DWORD selfPid = GetCurrentProcessId();
+        do {
+            unsigned long pid = 0;
+            if (swscanf_s(fd.cFileName, L"vreg-%lu.hiv", &pid) == 1 && pid != selfPid && !IsPidAlive(pid)) {
+                DeleteHiveFiles(JoinPath(g_secureRoot, fd.cFileName));
+            }
+        } while (FindNextFileW(hf, &fd));
+        FindClose(hf);
+    }
+    CloseHandle(hDirLock);
 }
 
 static bool EnsureHiveLoaded() {
@@ -2246,7 +2328,8 @@ static bool EnsureHiveLoaded() {
         g_hiveFailed = true;
         return false;
     }
-    if (!EnsureSecureRoot()) {
+    HANDLE hDirLock = INVALID_HANDLE_VALUE;
+    if (!EnsureSecureRoot(&hDirLock)) {
         g_hiveFailed = true;
         return false;
     }
@@ -2256,10 +2339,11 @@ static bool EnsureHiveLoaded() {
     DeleteHiveFiles(g_hivePath);
 
     LSTATUS st = pLoadAppKey(g_hivePath.c_str(), &g_hiveRoot, KEY_READ, REG_PROCESS_APPKEY, 0);
+    CloseHandle(hDirLock);
     if (st != ERROR_SUCCESS) {
         g_hiveRoot = nullptr;
         g_hiveFailed = true;
-        Wh_Log(L"[%s] RegLoadAppKeyW failed (%ld); Control Panel applet hidden", WH_MOD_VERSION, st);
+        Wh_Log(L"RegLoadAppKeyW failed (%ld); Control Panel applet hidden", st);
         return false;
     }
     return true;
@@ -2334,9 +2418,17 @@ static bool ContainsDefenderGuidI(LPCWSTR s) {
     return false;
 }
 
+static bool IsVirtualHandle(HKEY hKey) {
+    if (!hKey || (reinterpret_cast<uintptr_t>(hKey) & 0xFFFFFFFF80000000ULL) == 0xFFFFFFFF80000000ULL) {
+        return false;
+    }
+    if (g_virtualCount.load() == 0) return false;
+    std::lock_guard<std::mutex> lk(g_handleMutex);
+    return g_virtualHandles.find(hKey) != g_virtualHandles.end();
+}
+
 static bool MayHitTable(HKEY hKey, LPCWSTR lpSubKey) {
-    std::wstring dummy;
-    return LookupVirtualHandle(hKey, dummy) || ContainsDefenderGuidI(lpSubKey);
+    return IsVirtualHandle(hKey) || ContainsDefenderGuidI(lpSubKey);
 }
 
 static std::wstring CombineKeyPath(HKEY hKey, LPCWSTR lpSubKey) {
@@ -2348,6 +2440,34 @@ static std::wstring CombineKeyPath(HKEY hKey, LPCWSTR lpSubKey) {
 
 static bool IsMachineCpNamespace(const std::wstring& normPath) {
     return normPath == L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\controlpanel\\namespace";
+}
+
+static bool EndsWithNameSpace(LPCWSTR s) {
+    if (!s) return false;
+    size_t n = wcslen(s);
+    while (n && s[n - 1] == L'\\') --n;
+    constexpr size_t k = 9; // "namespace"
+    return n >= k && _wcsnicmp(s + n - k, L"namespace", k) == 0;
+}
+
+// Remember the handle when ControlPanel\NameSpace is opened, so the enumeration/query hooks don't have to resolve
+// the name of every handle they see. Path resolution only happens for sub-key strings ending in "NameSpace".
+static bool IsNamespaceHandle(HKEY hKey) {
+    if (!hKey || g_nsCount.load() == 0) return false;
+    std::lock_guard<std::mutex> lk(g_handleMutex);
+    return g_nsHandles.count(hKey) != 0;
+}
+
+static void NoteNamespaceOpen(HKEY parent, LPCWSTR lpSubKey, HKEY opened) {
+    if (!opened) return;
+    const bool isReopen = (!lpSubKey || !*lpSubKey) && IsNamespaceHandle(parent);
+    if (!isReopen) {
+        if (!EndsWithNameSpace(lpSubKey)) return;
+        if (!IsMachineCpNamespace(CombineKeyPath(parent, lpSubKey))) return;
+    }
+    std::lock_guard<std::mutex> lk(g_handleMutex);
+    g_nsHandles.insert(opened);
+    g_nsCount.store(static_cast<int>(g_nsHandles.size()));
 }
 
 static std::shared_ptr<KeyTable> GetTable() {
@@ -2461,7 +2581,9 @@ static bool RealNamespaceHasDefender(HKEY hNs) {
 
 static LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult) {
     if (!MayHitTable(hKey, lpSubKey)) {
-        return RegOpenKeyExW_Orig(hKey, lpSubKey, ulOptions, samDesired, phkResult);
+        LSTATUS st0 = RegOpenKeyExW_Orig(hKey, lpSubKey, ulOptions, samDesired, phkResult);
+        if (st0 == ERROR_SUCCESS && phkResult) NoteNamespaceOpen(hKey, lpSubKey, *phkResult);
+        return st0;
     }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
@@ -2481,7 +2603,9 @@ static LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOp
 
 static LSTATUS WINAPI RegOpenKeyW_Hook(HKEY hKey, LPCWSTR lpSubKey, PHKEY phkResult) {
     if (!MayHitTable(hKey, lpSubKey)) {
-        return RegOpenKeyW_Orig(hKey, lpSubKey, phkResult);
+        LSTATUS st0 = RegOpenKeyW_Orig(hKey, lpSubKey, phkResult);
+        if (st0 == ERROR_SUCCESS && phkResult) NoteNamespaceOpen(hKey, lpSubKey, *phkResult);
+        return st0;
     }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
@@ -2499,17 +2623,20 @@ static LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD Re
                                            DWORD dwOptions, REGSAM samDesired, LPSECURITY_ATTRIBUTES lpSA,
                                            PHKEY phkResult, LPDWORD lpdwDisp) {
     if (!MayHitTable(hKey, lpSubKey)) {
-        return RegCreateKeyExW_Orig(hKey, lpSubKey, Reserved, lpClass, dwOptions, samDesired, lpSA, phkResult, lpdwDisp);
+        LSTATUS st0 = RegCreateKeyExW_Orig(hKey, lpSubKey, Reserved, lpClass, dwOptions, samDesired, lpSA, phkResult, lpdwDisp);
+        if (st0 == ERROR_SUCCESS && phkResult) NoteNamespaceOpen(hKey, lpSubKey, *phkResult);
+        return st0;
     }
     if (auto t = GetTable(); t && phkResult) {
         std::wstring full = CombineKeyPath(hKey, lpSubKey);
         if (!full.empty() && t->find(full) != t->end()) {
-            if (!(samDesired & (KEY_SET_VALUE | KEY_CREATE_SUB_KEY | DELETE | WRITE_DAC | WRITE_OWNER))) {
-                if (HKEY vh = MintVirtualHandle(full)) {
-                    *phkResult = vh;
-                    if (lpdwDisp) *lpdwDisp = REG_OPENED_EXISTING_KEY;
-                    return ERROR_SUCCESS;
-                }
+            if (samDesired & (KEY_SET_VALUE | KEY_CREATE_SUB_KEY | DELETE | WRITE_DAC | WRITE_OWNER)) {
+                return ERROR_ACCESS_DENIED;
+            }
+            if (HKEY vh = MintVirtualHandle(full)) {
+                *phkResult = vh;
+                if (lpdwDisp) *lpdwDisp = REG_OPENED_EXISTING_KEY;
+                return ERROR_SUCCESS;
             }
         }
     }
@@ -2517,10 +2644,12 @@ static LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD Re
 }
 
 static LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
-    if (hKey && g_virtualCount.load() != 0) {
+    if (hKey && (g_virtualCount.load() != 0 || g_nsCount.load() != 0)) {
         std::lock_guard<std::mutex> lk(g_handleMutex);
         g_virtualHandles.erase(hKey);
         g_virtualCount.store(static_cast<int>(g_virtualHandles.size()));
+        g_nsHandles.erase(hKey);
+        g_nsCount.store(static_cast<int>(g_nsHandles.size()));
     }
     return RegCloseKey_Orig(hKey);
 }
@@ -2583,8 +2712,7 @@ static LSTATUS WINAPI RegEnumKeyExW_Hook(HKEY hKey, DWORD dwIndex, LPWSTR lpName
 
     LSTATUS st = RegEnumKeyExW_Orig(hKey, dwIndex, lpName, lpcchName, lpReserved, lpClass, lpcchClass, lpftLastWriteTime);
     if (st == ERROR_NO_MORE_ITEMS && GetTable()) {
-        std::wstring parent = ResolveParentPath(hKey);
-        if (IsMachineCpNamespace(parent) && !RealNamespaceHasDefender(hKey)) {
+        if (IsNamespaceHandle(hKey) && !RealNamespaceHasDefender(hKey)) {
             DWORD realCount = 0;
             if (RegQueryInfoKeyW_Orig(hKey, nullptr, nullptr, nullptr, &realCount,
                                       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS &&
@@ -2644,8 +2772,7 @@ static LSTATUS WINAPI RegQueryInfoKeyW_Hook(HKEY hKey, LPWSTR lpClass, LPDWORD l
                                        lpcbMaxClassLen, lpcValues, lpcbMaxValueNameLen, lpcbMaxValueLen,
                                        lpcbSecurityDescriptor, lpftLastWriteTime);
     if (st == ERROR_SUCCESS && lpcSubKeys && GetTable()) {
-        std::wstring parent = ResolveParentPath(hKey);
-        if (IsMachineCpNamespace(parent) && !RealNamespaceHasDefender(hKey)) {
+        if (IsNamespaceHandle(hKey) && !RealNamespaceHasDefender(hKey)) {
             (*lpcSubKeys)++;
             if (lpcbMaxSubKeyLen) {
                 *lpcbMaxSubKeyLen = std::max<DWORD>(*lpcbMaxSubKeyLen, static_cast<DWORD>(wcslen(kDefenderClsid)));
@@ -2694,6 +2821,8 @@ static void Uninit() {
         std::lock_guard<std::mutex> lk(g_handleMutex);
         g_virtualHandles.clear();
         g_virtualCount.store(0);
+        g_nsHandles.clear();
+        g_nsCount.store(0);
     }
     std::lock_guard<std::mutex> lk(g_hiveMutex);
     if (g_hiveRoot) {
@@ -2708,69 +2837,6 @@ static void Uninit() {
 }
 
 } // namespace vreg
-
-// =================================================================================================
-// Optional in-memory shell32.dll Control Panel hide-list blanker (restored cleanly on unload)
-// =================================================================================================
-
-struct HidePatch {
-    uint8_t* addr = nullptr;
-    std::vector<uint8_t> orig;
-};
-
-std::mutex g_hidePatchMutex;
-std::vector<HidePatch> g_hidePatches;
-
-static void BlankShell32HideGuidIfPresent() {
-    HMODULE hShell32 = GetModuleHandleW(L"shell32.dll");
-    if (!hShell32) return;
-    auto* base = reinterpret_cast<uint8_t*>(hShell32);
-    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-
-    const size_t needleBytes = wcslen(kHideGuidStr) * sizeof(wchar_t);
-    auto* sec = IMAGE_FIRST_SECTION(nt);
-    std::lock_guard<std::mutex> lk(g_hidePatchMutex);
-
-    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
-        if (std::strncmp(reinterpret_cast<const char*>(sec->Name), ".rdata", 6) != 0) continue;
-        uint8_t* start = base + sec->VirtualAddress;
-        size_t len = sec->Misc.VirtualSize;
-        if (len < needleBytes) continue;
-        for (size_t off = 0; off + needleBytes <= len; off += sizeof(wchar_t)) {
-            if (_wcsnicmp(reinterpret_cast<const wchar_t*>(start + off),
-                          kHideGuidStr, wcslen(kHideGuidStr)) == 0) {
-                DWORD oldProt = 0;
-                if (VirtualProtect(start + off, sizeof(wchar_t), PAGE_READWRITE, &oldProt)) {
-                    HidePatch hp{};
-                    hp.addr = start + off;
-                    hp.orig.assign(start + off, start + off + sizeof(wchar_t));
-                    // Replace leading ':' with NUL so the hide-list entry is empty while mod is active
-                    *reinterpret_cast<wchar_t*>(start + off) = L'\0';
-                    DWORD dummy = 0;
-                    VirtualProtect(start + off, sizeof(wchar_t), oldProt, &dummy);
-                    g_hidePatches.push_back(std::move(hp));
-                    Wh_Log(L"[%s] Blanked shell32.dll hide-list entry for Windows Defender", WH_MOD_VERSION);
-                }
-            }
-        }
-    }
-}
-
-static void RestoreShell32HideGuid() {
-    std::lock_guard<std::mutex> lk(g_hidePatchMutex);
-    for (const auto& hp : g_hidePatches) {
-        DWORD oldProt = 0;
-        if (VirtualProtect(hp.addr, hp.orig.size(), PAGE_READWRITE, &oldProt)) {
-            std::memcpy(hp.addr, hp.orig.data(), hp.orig.size());
-            DWORD dummy = 0;
-            VirtualProtect(hp.addr, hp.orig.size(), oldProt, &dummy);
-        }
-    }
-    g_hidePatches.clear();
-}
 
 // =================================================================================================
 // Shell launch hooks (explorer.exe, control.exe, SecurityHealthSystray.exe)
@@ -2843,16 +2909,18 @@ static BOOL WINAPI CreateProcessW_Hook(
         const char* expectedSha = nullptr;
         ExpectedActiveExeSpec(st.uiBuild, expectedSize, expectedSha);
 
-        if (!VerifySecureDir(g_secureRoot)) {
-            Wh_Log(L"[%s] Blocked CreateProcessW: %s is not the expected protected directory",
-                   WH_MOD_VERSION, g_secureRoot.c_str());
+        // The folder handle stays open (no delete/rename sharing) until CreateProcessW returns.
+        HANDLE hDirLock = INVALID_HANDLE_VALUE;
+        if (!VerifySecureDir(g_secureRoot, &hDirLock)) {
+            Wh_Log(L"Blocked CreateProcessW: %s is not the expected protected directory", g_secureRoot.c_str());
             SetLastError(ERROR_ACCESS_DENIED);
             return FALSE;
         }
 
         HANDLE hLocked = OpenLockedAndVerify(ActiveExePath(), expectedSize, expectedSha);
         if (hLocked == INVALID_HANDLE_VALUE) {
-            Wh_Log(L"[%s] Blocked CreateProcessW of unverified %s", WH_MOD_VERSION, ActiveExePath().c_str());
+            CloseHandle(hDirLock);
+            Wh_Log(L"Blocked CreateProcessW of unverified %s", ActiveExePath().c_str());
             SetLastError(ERROR_INVALID_DATA);
             return FALSE;
         }
@@ -2880,6 +2948,7 @@ static BOOL WINAPI CreateProcessW_Hook(
             lpProcessInformation);
         DWORD err = GetLastError();
         CloseHandle(hLocked);
+        CloseHandle(hDirLock);
         SetLastError(err);
         return ok;
     }
@@ -3165,11 +3234,13 @@ static bool EnsureResourceDllLockedVerified(const PinnedExtractedFile& spec, con
     // Use CreateFileW_Orig to avoid hook recursion
     auto pCreate = CreateFileW_Orig ? CreateFileW_Orig : &CreateFileW;
     HANDLE h = pCreate(fullPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+                       OPEN_EXISTING,
+                       FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_REPARSE_POINT,
+                       nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     if (!VerifyOpenHandleSha256(h, spec.exactSize, spec.sha256Hex)) {
         CloseHandle(h);
-        Wh_Log(L"[%s] Refused resource DLL %s: SHA-256 mismatch", WH_MOD_VERSION, fullPath.c_str());
+        Wh_Log(L"Refused resource DLL %s: SHA-256 mismatch", fullPath.c_str());
         return false;
     }
     std::lock_guard<std::mutex> lk(g_lockedResMutex);
@@ -3186,7 +3257,7 @@ static bool IsDefenderPathOrBare(const std::wstring& raw) {
     return StartsWithI(low, binLow.c_str());
 }
 
-// Redirects ONLY the 4 classic UI resource DLLs and their 3 .mui satellite files to <storage>\bin\.
+// Redirects ONLY the 4 classic UI resource DLLs and their 3 .mui satellite files to <storage>\<SID>\bin\.
 static bool TryRedirectDefenderResourcePath(LPCWSTR lpPath, std::wstring& outPath) {
     if (!lpPath || !*lpPath) return false;
     std::wstring raw = lpPath;
@@ -3235,8 +3306,7 @@ static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, D
         }
         HMODULE h = LoadLibraryExW_Orig(redir.c_str(), nullptr, cleanFlags);
         if (!h) {
-            Wh_Log(L"[%s] Redirected LoadLibraryExW(%s -> %s) failed (%lu)",
-                   WH_MOD_VERSION, lpLibFileName, redir.c_str(), GetLastError());
+            Wh_Log(L"Redirected LoadLibraryExW(%s -> %s) failed (%lu)", lpLibFileName, redir.c_str(), GetLastError());
         }
         return h;
     }
@@ -3298,6 +3368,12 @@ static bool InstallHooks() {
     g_activeLangTag = lang.tag;
     g_forcedLangId = forced ? lang.langId : 0;
 
+    if (!VerifySecureDir(g_secureRoot)) {
+        Wh_Log(L"Refusing MSASCui.exe hooks: %s is not the expected protected directory",
+               g_secureRoot.c_str());
+        return false;
+    }
+
     if (forced) {
         std::wstring multi = std::wstring(lang.tag) + L'\0' + L"en-US" + L'\0' + L'\0';
         ULONG count = 2;
@@ -3358,8 +3434,7 @@ static bool InstallHooks() {
         EnsureResourceDllLockedVerified(spec, JoinPath(BinDir(), spec.fileName));
     }
 
-    Wh_Log(L"[%s] MSASCui.exe hooks installed (spoof=%d, lang=%s, forced=%d)",
-           WH_MOD_VERSION, st.spoofOsVersion ? 1 : 0, lang.tag, forced ? 1 : 0);
+    Wh_Log(L"MSASCui.exe hooks installed (spoof=%d, lang=%s, forced=%d)", st.spoofOsVersion ? 1 : 0, lang.tag, forced ? 1 : 0);
     return ok;
 }
 
@@ -3382,37 +3457,33 @@ static void ReleaseLockedHandles() {
 static void LoadSettings() {
     ModSettings st{};
 
-    PCWSTR sLang = Wh_GetStringSetting(L"language");
-    if (sLang && *sLang) st.language = sLang;
-    Wh_FreeStringSetting(sLang);
+    auto sLang = WindhawkUtils::StringSetting::make(L"language");
+    if (*sLang.get()) st.language = sLang.get();
 
-    PCWSTR sBuild = Wh_GetStringSetting(L"uiBuild");
-    if (sBuild && _wcsicmp(sBuild, L"win10_1607") == 0) {
+    auto sBuild = WindhawkUtils::StringSetting::make(L"uiBuild");
+    if (_wcsicmp(sBuild.get(), L"win10_1607") == 0) {
         st.uiBuild = UiBuildMode::Win10_1607_41014393;
     } else {
         st.uiBuild = UiBuildMode::Win81_48207;
     }
-    Wh_FreeStringSetting(sBuild);
 
     st.showInControlPanel = Wh_GetIntSetting(L"showInControlPanel") != 0;
 
-    PCWSTR sCat = Wh_GetStringSetting(L"controlPanelCategory");
-    if (sCat && _wcsicmp(sCat, L"iconsOnly") == 0) {
+    auto sCat = WindhawkUtils::StringSetting::make(L"controlPanelCategory");
+    if (_wcsicmp(sCat.get(), L"iconsOnly") == 0) {
         st.controlPanelCategory = L"0";
     } else {
         st.controlPanelCategory = L"5";
     }
-    Wh_FreeStringSetting(sCat);
 
-    PCWSTR sUri = Wh_GetStringSetting(L"redirectUri");
-    if (sUri && _wcsicmp(sUri, L"all") == 0) {
+    auto sUri = WindhawkUtils::StringSetting::make(L"redirectUri");
+    if (_wcsicmp(sUri.get(), L"all") == 0) {
         st.redirectUri = UriRedirectMode::All;
-    } else if (sUri && _wcsicmp(sUri, L"off") == 0) {
+    } else if (_wcsicmp(sUri.get(), L"off") == 0) {
         st.redirectUri = UriRedirectMode::Off;
     } else {
         st.redirectUri = UriRedirectMode::AvPagesOnly;
     }
-    Wh_FreeStringSetting(sUri);
 
     st.redirectTrayIcon = Wh_GetIntSetting(L"redirectTrayIcon") != 0;
     st.spoofOsVersion = Wh_GetIntSetting(L"spoofOsVersion") != 0;
@@ -3429,41 +3500,48 @@ static void RunExplorerSetup(uint64_t gen) {
     if (AreExtractedFilesPresentAndValid(st, lang)) {
         g_ready.store(true);
         vreg::RebuildTable();
-        Wh_Log(L"[%s] Cached Windows Defender UI files verified (lang=%s, build=%s)",
-               WH_MOD_VERSION, lang.tag,
+        Wh_Log(L"Cached Windows Defender UI files verified (lang=%s, build=%s)", lang.tag,
                st.uiBuild == UiBuildMode::Win10_1607_41014393 ? L"1607" : L"8.1");
         return;
     }
 
-    if (g_stopping.load() || g_setupGeneration.load() != gen) return;
+    if (IsSetupCancelled(gen)) return;
 
-    if (!DownloadPinnedArtifact(kMsuArtifact, MsuPath())) {
-        Wh_Log(L"[%s] Could not acquire KB3038936 MSU (offline or download failed); applet inactive",
-               WH_MOD_VERSION);
+    if (!DownloadPinnedArtifact(kMsuArtifact, MsuPath(), gen)) {
+        if (!IsSetupCancelled(gen)) {
+            Wh_Log(L"Could not acquire KB3038936 MSU (offline or download failed); applet inactive");
+        }
         return;
     }
-    if (g_stopping.load() || g_setupGeneration.load() != gen) return;
+    if (IsSetupCancelled(gen)) return;
 
     const bool use1607 = (st.uiBuild == UiBuildMode::Win10_1607_41014393);
     if (use1607) {
-        if (!DownloadPinnedArtifact(kWin10ExeArtifact, Win10ExeDlPath())) {
-            Wh_Log(L"[%s] Could not acquire Windows 10 1607 MSASCui.exe; applet inactive", WH_MOD_VERSION);
+        if (!DownloadPinnedArtifact(kWin10ExeArtifact, Win10ExeDlPath(), gen)) {
+            if (!IsSetupCancelled(gen)) {
+                Wh_Log(L"Could not acquire Windows 10 1607 MSASCui.exe; applet inactive");
+            }
             return;
         }
     }
-    if (g_stopping.load() || g_setupGeneration.load() != gen) return;
+    if (IsSetupCancelled(gen)) return;
 
     if (!ExtractKb3038936UiFiles(lang, !use1607)) {
-        Wh_Log(L"[%s] Extraction from KB3038936 failed; applet inactive", WH_MOD_VERSION);
+        Wh_Log(L"Extraction from KB3038936 failed; applet inactive");
         return;
     }
 
     if (use1607) {
+        HANDLE hDirLock = INVALID_HANDLE_VALUE;
         std::vector<uint8_t> exeBytes;
-        if (!ReadEntireFileLockedVerified(Win10ExeDlPath(), kWin10ExeArtifact.exactSize,
-                                          kWin10ExeArtifact.sha256Hex, exeBytes) ||
-            !WriteFileAtomic(ActiveExePath(), exeBytes.data(), exeBytes.size())) {
-            Wh_Log(L"[%s] Failed to stage verified 1607 MSASCui.exe", WH_MOD_VERSION);
+        bool staged = EnsureSecureRoot(&hDirLock) &&
+                      !IsReparsePointPath(BinDir()) &&
+                      ReadEntireFileLockedVerified(Win10ExeDlPath(), kWin10ExeArtifact.exactSize,
+                                                   kWin10ExeArtifact.sha256Hex, exeBytes) &&
+                      WriteFileAtomic(ActiveExePath(), exeBytes.data(), exeBytes.size());
+        if (hDirLock != INVALID_HANDLE_VALUE) CloseHandle(hDirLock);
+        if (!staged) {
+            Wh_Log(L"Failed to stage verified 1607 MSASCui.exe");
             return;
         }
     }
@@ -3474,7 +3552,7 @@ static void RunExplorerSetup(uint64_t gen) {
         g_ready.store(true);
         vreg::RebuildTable();
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-        Wh_Log(L"[%s] Windows Defender Restorer ready (lang=%s)", WH_MOD_VERSION, lang.tag);
+        Wh_Log(L"Windows Defender Restorer ready (lang=%s)", lang.tag);
     }
 }
 
@@ -3487,13 +3565,13 @@ static void StopSetupThread() {
 }
 
 static void StartExplorerSetupThread() {
-    StopSetupThread();
     uint64_t gen = ++g_setupGeneration;
+    StopSetupThread();
     g_setupThread.emplace([gen]() {
         try {
             RunExplorerSetup(gen);
         } catch (...) {
-            Wh_Log(L"[%s] Unexpected exception in setup thread", WH_MOD_VERSION);
+            Wh_Log(L"Unexpected exception in setup thread");
         }
     });
 }
@@ -3520,13 +3598,13 @@ static ProcessRole DetectRole(const std::wstring& exePath) {
 
 BOOL Wh_ModInit() {
     if (!IsNativeAmd64()) {
-        Wh_Log(L"[%s] Unsupported architecture (x64 required)", WH_MOD_VERSION);
+        Wh_Log(L"Unsupported architecture (x64 required)");
         return FALSE;
     }
 
     wchar_t storageBuf[MAX_PATH * 4]{};
     if (!Wh_GetModStoragePath(storageBuf, ARRAYSIZE(storageBuf)) || !storageBuf[0]) {
-        Wh_Log(L"[%s] Wh_GetModStoragePath failed", WH_MOD_VERSION);
+        Wh_Log(L"Wh_GetModStoragePath failed");
         return FALSE;
     }
     g_storageDir = storageBuf;
@@ -3534,13 +3612,12 @@ BOOL Wh_ModInit() {
         g_storageDir.pop_back();
     }
 
-    wchar_t localAppData[MAX_PATH]{};
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, localAppData)) ||
-        !localAppData[0]) {
-        Wh_Log(L"[%s] Cannot resolve %%LOCALAPPDATA%%", WH_MOD_VERSION);
+    std::wstring userSid;
+    if (!GetCurrentUserSidString(userSid)) {
+        Wh_Log(L"Cannot resolve the current user SID");
         return FALSE;
     }
-    g_secureRoot = JoinPath(JoinPath(localAppData, L"Windhawk-mod"), L"windows-defender-restorer");
+    g_secureRoot = JoinPath(g_storageDir, userSid);
 
     std::wstring exePath = GetCurrentExePath();
     g_role = DetectRole(exePath);
@@ -3574,18 +3651,9 @@ BOOL Wh_ModInit() {
         }
 
         case ProcessRole::Explorer: {
-            // Files used to live in the shared mod storage; remove the old unprotected copy.
-            DeleteDirectoryRecursive(JoinPath(g_storageDir, L"bin"));
             vreg::CleanupStaleHives();
-            BlankShell32HideGuidIfPresent();
-            if (!vreg::InstallHooks()) {
-                RestoreShell32HideGuid();
-                return FALSE;
-            }
-            if (!InstallShellLaunchHooks()) {
-                RestoreShell32HideGuid();
-                return FALSE;
-            }
+            if (!vreg::InstallHooks()) return FALSE;
+            if (!InstallShellLaunchHooks()) return FALSE;
             ModSettings st = GetSettingsSnapshot();
             const LangEntry& lang = ResolveEffectiveLanguage(st.language);
             if (AreExtractedFilesPresentAndValid(st, lang)) {
@@ -3612,6 +3680,8 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
 
     if (g_role == ProcessRole::Explorer) {
         if (AreExtractedFilesPresentAndValid(st, lang)) {
+            ++g_setupGeneration;
+            StopSetupThread();
             g_ready.store(true);
             vreg::RebuildTable();
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
@@ -3648,17 +3718,32 @@ void Wh_ModUninit() {
             vreg::Uninit();
         }
         if (g_role == ProcessRole::Explorer) {
-            RestoreShell32HideGuid();
             if (!GetSettingsSnapshot().keepDownloadedFiles) {
-                Wh_Log(L"[%s] keepDownloadedFiles is off; removing cached files", WH_MOD_VERSION);
-                DeleteDirectoryRecursive(BinDir());
-                DeleteDirectoryRecursive(DlDir());
+                Wh_Log(L"keepDownloadedFiles is off; removing cached files");
+                // Hold the verified per-user directory open (no delete/rename sharing) while deleting bin\.
+                HANDLE hDirLock = INVALID_HANDLE_VALUE;
+                if (VerifySecureDir(g_secureRoot, &hDirLock)) {
+                    DeleteDirectoryRecursive(BinDir());
+                    CloseHandle(hDirLock);
+                }
+                // dl\ lives in shared storage: hold it open without FILE_SHARE_DELETE to prevent
+                // junction swaps while removing only our two known cached filenames.
+                const std::wstring dlDir = DlDir();
+                HANDLE hDlLock = OpenNonReparseDirLock(dlDir);
+                if (hDlLock != INVALID_HANDLE_VALUE) {
+                    DeleteFileW(MsuPath().c_str());
+                    DeleteFileW(Win10ExeDlPath().c_str());
+                    CloseHandle(hDlLock);
+                    RemoveDirectoryW(dlDir.c_str());
+                } else if (IsReparsePointPath(dlDir)) {
+                    RemoveDirectoryW(dlDir.c_str());
+                }
             }
         }
         if (g_role == ProcessRole::MsAsCui) {
             cui::ReleaseLockedHandles();
         }
     } catch (...) {
-        Wh_Log(L"[%s] Unexpected exception during Wh_ModUninit", WH_MOD_VERSION);
+        Wh_Log(L"Unexpected exception during Wh_ModUninit");
     }
 }
