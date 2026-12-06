@@ -23,9 +23,11 @@ Definitely not inspired from MacOS.
 
 ## WinMac Dock support
 
-Requires **WinMac Dock 1.1.0 or later**. With it running, animations target the matching
-Dock icon and prefer the Dock on the window's monitor. If no icon is available, the Dock
-center is used. Without a Dock, animations use the Windows taskbar.
+Needs a WinMac Dock release with its **Minimize animation** option (WinMac Dock 1.1.0
+ships without it; with 1.1.0 the mod keeps animating to the taskbar as usual). With a
+supported Dock running, animations target the matching Dock icon and prefer the Dock on
+the window's monitor. If no icon is available, the Dock center is used. Without a Dock,
+animations use the Windows taskbar.
 The animation runs behind the Dock and ends at the icon center, using its width automatically.
 
 In WinMac Dock's settings, set **Minimize animation** to **Genie**. With **Default** (the
@@ -736,10 +738,15 @@ static bool MacGenieShouldAnimate(HWND hWnd) {
 }
 
 static bool ShouldAnimateMinimizeRestore(HWND hwnd) {
-    HANDLE signal = OpenEventW(SYNCHRONIZE, FALSE, L"Local\\WinMac.Dock.UseDefaultMinimize.v1");
-    if (signal) {
-        CloseHandle(signal);
-        return false;
+    // Only a WinMac Dock build with the Genie option publishes GenieLookup.v3; a
+    // build without it (WinMac Dock 1.1.0) signals UseDefaultMinimize
+    // unconditionally, which would otherwise turn the genie off for every window.
+    if (GlobalFindAtomW(L"WinMac.Dock.GenieLookup.v3")) {
+        HANDLE signal = OpenEventW(SYNCHRONIZE, FALSE, L"Local\\WinMac.Dock.UseDefaultMinimize.v1");
+        if (signal) {
+            CloseHandle(signal);
+            return false;
+        }
     }
     return MacGenieShouldAnimate(hwnd);
 }
