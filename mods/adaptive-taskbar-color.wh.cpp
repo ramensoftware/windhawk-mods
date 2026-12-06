@@ -58,10 +58,10 @@ pair with most taskbar themes from **Windows 11 Taskbar Styler**.
 - **RAM**: Negligible (~1–2 MB total, using a single reused ~100–250 KB
   capture buffer depending on monitor width and DPI).
 - **CPU / GPU**: Event-driven and adaptive. When no window is maximized, the
-  poll timer is **completely off** (0 wakeups). While a maximized window is
-  active, it polls at 16 ms only during active transitions or color changes
-  (e.g., scrolling) and automatically drops to a low 200 ms steady poll once
-  the color settles.
+  poll timer is **completely off** (no periodic polling or screen capture).
+  While a maximized window is active, it polls at 16 ms only during active
+  transitions or color changes (e.g., scrolling) and automatically drops to a
+  low 200 ms steady poll once the color settles.
 - **Power / Battery**: Minimal impact on both desktop and battery-powered
   laptops thanks to zero idle polling when unmaximized and low steady polling
   on static maximized windows.
@@ -320,6 +320,7 @@ void Tick(HWND wnd) {
 
     MONITORINFO mi = {sizeof(mi)};
     if (!GetMonitorInfoW(taskbarMon, &mi)) {
+        HideStrip(wnd);
         return;
     }
 
@@ -328,6 +329,7 @@ void Tick(HWND wnd) {
     int sampleY = isTopTaskbar ? (rc.bottom + kSampleOffset)
                                : (rc.top - kSampleOffset);
     if (sampleY < mi.rcMonitor.top || sampleY >= mi.rcMonitor.bottom) {
+        HideStrip(wnd);
         return;
     }
 
