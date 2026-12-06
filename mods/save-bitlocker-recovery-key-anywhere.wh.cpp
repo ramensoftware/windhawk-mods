@@ -23,9 +23,9 @@ any location.
 ![](https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png)
 
 ## ⚠️ Warning: Risk of data loss
-Don't keep the only copy of the recovery key on the drive it protects. If
+Do not keep the only copy of the recovery key on the drive it protects. If
 BitLocker prompts for the recovery key (e.g., after a firmware update or TPM
-change), you won't be able to access the file.
+change), you will not be able to access the file.
 
 If you save a recovery key to a BitLocker-encrypted USB drive, the pre-boot
 recovery screen cannot read it. You will need to unlock that USB drive on
