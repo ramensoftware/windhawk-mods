@@ -98,10 +98,12 @@ If you optionally switch **UI executable build** to *Windows 10 1607 (4.10.14393
 5. **Optional URI & tray redirection.** Optionally intercepts `windowsdefender://` launches in `explorer.exe`,
    `control.exe`, and `SecurityHealthSystray.exe` (antivirus pages only by default, leaving Device Security, Firewall,
    Account Protection, and Family Options in Windows Security).
-6. **Hide-list entry in `shell32.dll` (`explorer.exe` only).** Windows hides the Defender Control Panel GUID through a
-   string in the `.rdata` section of `shell32.dll`. While the mod is active, only that single GUID string (the first
-   character of the entry) is blanked **in memory** in the running `explorer.exe`; nothing on disk is modified. The
-   original character is restored in `Wh_ModUninit` (and if hook installation fails). No other bytes are touched.
+6. **Hide-list entry in `shell32.dll` (`explorer.exe` only).** Windows hides the Defender Control Panel GUID through
+   a string in the `.rdata` section of `shell32.dll`. At startup, the mod scans `.rdata` of the loaded `shell32.dll`
+   and blanks, **in memory only**, the first character of every occurrence of that GUID string in the running
+   `explorer.exe`; nothing on disk is modified. The original characters are restored in `Wh_ModUninit` (and if hook
+   installation fails). This is a known limitation: it is a string patch, not a hook on the code that reads the list,
+   so it can also affect other places where shell32 uses the same string.
 
 ## Compatibility & testing
 
