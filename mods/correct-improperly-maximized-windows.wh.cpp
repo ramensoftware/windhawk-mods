@@ -31,7 +31,6 @@ size after a display change using an older API, usually older games and such.
 
 #include <stdio.h>
 #include <wchar.h>
-#include <vector>
 
 #define HIDDEN_WINDOW_TITLE L"Windhawk-ToolMod: Correct Improperly Maximized Windows"
 #define HIDDEN_WINDOW_CLASS L"Windhawk-ToolMod:CorrectImproperlyMaximizedWindows"
@@ -43,7 +42,6 @@ struct hidden_window {
 	int deskh;
 	HWND wnd;
 	HANDLE quit;
-	std::vector<HWND> zorder;
 };
 
 static HANDLE g_thread = NULL;
@@ -52,49 +50,38 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh);
 
 static BOOL CALLBACK detect_improperly_maximized_windows_enumfn( HWND hwnd, LPARAM lparam) {
 	struct hidden_window* hidden_window = (struct hidden_window*)lparam;
-	hidden_window->zorder.push_back(hwnd);
 	detect_improperly_maximized_window( hwnd, hidden_window->deskw, hidden_window->deskh);
 	return 1;
 }
 
 static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam, LPARAM lparam) {
-    switch (msgid) {
-        case WM_DISPLAYCHANGE: {            
-            struct hidden_window* hidden_window = (struct hidden_window*)GetWindowLongPtr( hwnd, 0);
-            int w = lparam & 0xFFFF;
-            int h = lparam >> 16;
+	switch (msgid) {
+		case WM_DISPLAYCHANGE: {            
+			struct hidden_window* hidden_window = (struct hidden_window*)GetWindowLongPtr( hwnd, 0);
+			int w = LOWORD(lparam);
+			int h = HIWORD(lparam);
 
-            if (w == hidden_window->resw && h == hidden_window->resh) {
-                Wh_Log(L"Display restored: %dx%d, running detection + correction", w, h);
-								hidden_window->zorder.clear();
-                EnumWindows( detect_improperly_maximized_windows_enumfn, (LPARAM)hidden_window);
-								// restore z-order
-								for (int i = (int)hidden_window->zorder.size() - 1; i >= 0; --i) {
-									HWND below = (i > 0) ? hidden_window->zorder[i - 1] : NULL;
-									SetWindowPos( hidden_window->zorder[i], below, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-								}
-            } else {
-                Wh_Log(L"Display changed: %dx%d", w, h);
-            }
-            return 0;
-        }
+			if (w == hidden_window->resw && h == hidden_window->resh) {
+				Wh_Log(L"Display restored: %dx%d, running detection + correction", w, h);
+				EnumWindows( detect_improperly_maximized_windows_enumfn, (LPARAM)hidden_window);
+			} else {
+				Wh_Log(L"Display changed: %dx%d", w, h);
+			}
+			return 0;
+		}
 
-        case WM_KILLFOCUS:
-        case WM_SETFOCUS:
-            return 0;
+		case WM_CREATE:
+			SetWindowLongPtrW( hwnd, 0, (LONG_PTR)((LPCREATESTRUCT)lparam)->lpCreateParams);
+			return 0;
 
-        case WM_CREATE:
-            SetWindowLongPtrW( hwnd, 0, (LONG_PTR)((LPCREATESTRUCT)lparam)->lpCreateParams);
-            return 0;
+		case WM_DESTROY:
+			PostQuitMessage(0);
+			return 0;
 
-        case WM_DESTROY:
-            PostQuitMessage(0);
-            return 0;
-
-        case WM_CLOSE:
-            DestroyWindow(hwnd);
-            return 0;
-    }
+		case WM_CLOSE:
+			DestroyWindow(hwnd);
+			return 0;
+	}
 
 	return DefWindowProc( hwnd, msgid, wparam, lparam);
 }
@@ -115,11 +102,13 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) 
 	if (!GetWindowPlacement( hwnd, &wp))
 		return 0;
 
-	if (wp.showCmd != SW_MAXIMIZE && wp.showCmd != SW_SHOWMAXIMIZED)
+	if (wp.showCmd != SW_MAXIMIZE)
 		return 0;
 
 	RECT rect;
-	GetWindowRect(hwnd, &rect);
+	if (!GetWindowRect(hwnd, &rect))
+		return 0;
+	
 	int w = rect.right - rect.left;
 	int h = rect.bottom - rect.top;
 
@@ -131,15 +120,19 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) 
 	h += wp.ptMaxPosition.y;
 
 	if (w < deskw || h < deskh) {
-
+		HWND above = GetWindow( hwnd, GW_HWNDPREV);
+		
 		// restore+maximize puts the window back to its original size again
 		wp.flags = WPF_ASYNCWINDOWPLACEMENT;
 		wp.showCmd = SW_RESTORE;
 		SetWindowPlacement( hwnd, &wp);
-		Sleep(10); // try to be nice
 		wp.showCmd = SW_MAXIMIZE;
 		SetWindowPlacement( hwnd, &wp);
+		
+		// restore original z-order
+		SetWindowPos( hwnd, above, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 
+		Wh_Log(L"Corrected %p (%dx%d)", hwnd, w, h);
 		return 1;
 	}
 
@@ -149,7 +142,7 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh) 
 static int create_hidden_window( struct hidden_window* hidden_window) {
 	WNDCLASSW wc = {};
 	wc.lpfnWndProc = hidden_window_proc;
-    wc.cbWndExtra = sizeof(hidden_window);
+	wc.cbWndExtra = sizeof(LONG_PTR);
 	wc.hInstance = GetModuleHandle(NULL);
 	wc.lpszClassName = HIDDEN_WINDOW_CLASS;
 	if (!RegisterClassW(&wc))
@@ -172,56 +165,56 @@ fail:
 }	
 
 static void pump_hidden_window(struct hidden_window* hidden_window) {
-    MSG msg;
-    for (;;) {
-        DWORD result = MsgWaitForMultipleObjects(1, &hidden_window->quit, FALSE,
-                                                 INFINITE, QS_ALLINPUT);
-        if (result == WAIT_OBJECT_0) {
-            DestroyWindow(hidden_window->wnd);  // WM_DESTROY posts WM_QUIT
-        } else if (result != WAIT_OBJECT_0 + 1) {
-            return;
-        }
+	MSG msg;
+	for (;;) {
+		DWORD result = MsgWaitForMultipleObjects(1, &hidden_window->quit, FALSE,
+																						 INFINITE, QS_ALLINPUT);
+		if (result == WAIT_OBJECT_0) {
+			DestroyWindow(hidden_window->wnd);  // WM_DESTROY posts WM_QUIT
+		} else if (result != WAIT_OBJECT_0 + 1) {
+			return;
+		}
 
-        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT)
-                return;
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
+		while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+			if (msg.message == WM_QUIT)
+				return;
+			TranslateMessage(&msg);
+			DispatchMessageW(&msg);
+		}
+	}
 }
 
 static void free_hidden_window(struct hidden_window* hidden_window) {
-    UnregisterClassW(HIDDEN_WINDOW_CLASS, GetModuleHandleW(NULL));
+	UnregisterClassW(HIDDEN_WINDOW_CLASS, GetModuleHandleW(NULL));
 }
 
 static int get_configured_resolution( int* w, int* h) {
 	DEVMODE devmode = { .dmSize = sizeof devmode };
 	if (EnumDisplaySettings( NULL, ENUM_REGISTRY_SETTINGS, &devmode)) {
-        *w = devmode.dmPelsWidth;
-        *h = devmode.dmPelsHeight;
+		*w = devmode.dmPelsWidth;
+		*h = devmode.dmPelsHeight;
 	} else {
 		*w = GetSystemMetrics(SM_CXSCREEN);
 		*h = GetSystemMetrics(SM_CYSCREEN);
 	}
-    return 1;
+	return 1;
 }
 
 static int get_desktop_resolution( int* w, int* h) {
 	RECT desktoprect;
 	if (!SystemParametersInfo( SPI_GETWORKAREA, 0, &desktoprect, 0))
-        return 0;
+		return 0;
 	*w = desktoprect.right - desktoprect.left;
 	*h = desktoprect.bottom - desktoprect.top;
-    return 1;
+	return 1;
 }
 
 static DWORD WINAPI hidden_window_thread( LPVOID ptr) {
 	struct hidden_window* hidden_window = (struct hidden_window*)ptr;
 
 	if (!create_hidden_window(hidden_window)) {
-        Wh_Log(L"Failed to create hidden window");
-	    return 1;
+		Wh_Log(L"Failed to create hidden window");
+		return 1;
 	}
 
 	Wh_Log(L"Listening for display change messages...");
@@ -238,44 +231,44 @@ static DWORD WINAPI hidden_window_thread( LPVOID ptr) {
 static struct hidden_window ctx = {};
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"Init");
+	Wh_Log(L"Init");
 
-    if (!get_configured_resolution( &ctx.resw, &ctx.resh)) {
-        Wh_Log(L"Failed to get configured resolution");
-        return FALSE;
-    }
+	if (!get_configured_resolution( &ctx.resw, &ctx.resh)) {
+		Wh_Log(L"Failed to get configured resolution");
+		return FALSE;
+	}
 
-    if (!get_desktop_resolution( &ctx.deskw, &ctx.deskh)) {
-        Wh_Log(L"Failed to get desktop resolution");
-        return FALSE;
-    }
+	if (!get_desktop_resolution( &ctx.deskw, &ctx.deskh)) {
+		Wh_Log(L"Failed to get desktop resolution");
+		return FALSE;
+	}
 
-    Wh_Log(L"configured: %dx%d", ctx.resw, ctx.resh);
-    Wh_Log(L"desktop:    %dx%d", ctx.deskw, ctx.deskh);
+	Wh_Log(L"configured: %dx%d", ctx.resw, ctx.resh);
+	Wh_Log(L"desktop:    %dx%d", ctx.deskw, ctx.deskh);
 
-    ctx.quit = CreateEventW( NULL, 0, 0, NULL);
-		if (ctx.quit == INVALID_HANDLE_VALUE) {
-			Wh_Log("Failed to create Quit event");
-			return FALSE;
-		}
+	ctx.quit = CreateEventW( NULL, 0, 0, NULL);
+	if (ctx.quit == NULL) {
+		Wh_Log("Failed to create Quit event");
+		return FALSE;
+	}
 
-    g_thread = CreateThread( NULL, 0, hidden_window_thread, &ctx, 0, NULL);
-    if (!g_thread) {
-				CloseHandle(ctx.quit);
-        Wh_Log(L"Failed to create thread");
-        return FALSE;
-    }
+	g_thread = CreateThread( NULL, 0, hidden_window_thread, &ctx, 0, NULL);
+	if (!g_thread) {
+		CloseHandle(ctx.quit);
+		Wh_Log(L"Failed to create thread");
+		return FALSE;
+	}
 
-    return TRUE;
+	return TRUE;
 }
 
 void WhTool_ModUninit() {
-    Wh_Log(L"Uninit");
+	Wh_Log(L"Uninit");
 
-    SetEvent(ctx.quit);
-    WaitForSingleObject( g_thread, INFINITE);
-    CloseHandle(g_thread);
-    CloseHandle(ctx.quit);
+	SetEvent(ctx.quit);
+	WaitForSingleObject( g_thread, INFINITE);
+	CloseHandle(g_thread);
+	CloseHandle(ctx.quit);
 }
 
 void WhTool_ModSettingsChanged() {
