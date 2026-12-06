@@ -80,14 +80,16 @@ Pick the look in the **Dialog style** setting. The behavior (which programs are 
   app for all files" checkbox and a *More options* link. Clicking an app opens the file
   right away (can be turned off), the default app is labeled "Keep using ...", the flyout
   fades and slides in when it opens. Tile colors can follow
-  each app (Windows 8.x colors) or the system accent color. Always light, like Windows 8.x.
+  each app (Windows 8.x colors), the system accent color or a custom color. Always light,
+  like Windows 8.x.
 - **Windows 10**: the "How do you want to open this file?" flyout with the *Keep using this
   app* and *Other options* headings, the selected app in the accent color, the *More apps*
   expander, *Look for another app on this PC*, the "Always use this app" checkbox and a
-  semibold OK button. The dialog follows the dark mode setting.
+  semibold OK button. The dialog follows the dark mode setting. Its tiles can use the
+  custom tile color as well.
 
-Both flyouts stay open when they lose focus, like the Windows Vista/7 dialog, and **Esc**
-closes them even then. Program icons without an alpha channel are drawn correctly, and
+Both flyouts close when you click outside them (when another window is activated), like
+the Windows 8.x and 10 flyouts; the Windows Vista/7 dialog stays open. Program icons without an alpha channel are drawn correctly, and
 the scrollbar arrows are drawn anti-aliased with GDI+.
 
 Both flyouts are drawn 1:1 from the Windows shell's own *Open with* flyout and app tile UI
@@ -149,6 +151,13 @@ When the user explicitly selects **Always use**, the mod saves the selected file
 - `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithProgids` — registers the application's ProgID for the extension.
 
 The Shell's `IAssocHandler::MakeDefault` method is also used when an association handler is available. The mod does not directly overwrite the hash-protected `UserChoice` value. These registry changes are made in the current user's profile and are persistent: disabling or uninstalling the mod does not automatically remove or revert them.
+
+## Changelog
+
+### 1.3.0
+- Fixed graphical defects and lag when scrolling the Windows Vista/7 program list
+- The Windows 8.x and 10 flyouts now close when you click outside them
+- Added an option to choose a custom tile color for the Windows 8.x and 10 styles
 */
 // ==/WindhawkModReadme==
 
@@ -165,8 +174,8 @@ The Shell's `IAssocHandler::MakeDefault` method is also used when an association
     - win8: Windows 8.x
     - win10: Windows 10
 - win8TileColors: win8
-  $name: Windows 8.x style - tile colors
-  $description: This setting applies only to the Windows 8.x style. "Windows 8.x colors" gives every app tile the color taken from its own icon, like Windows 8.x, while "Follow the system accent color" paints all tiles with the current Windows accent color.
+  $name: Windows 8.x and 10 styles - tile colors
+  $description: In the Windows 8.x style, "Windows 8.x colors" gives every app tile the color taken from its own icon, and "Follow the system accent color" paints all tiles with the current Windows accent color. "Custom color" paints all tiles with the color set below, in both the Windows 8.x and Windows 10 styles.
   $options:
     - win8: Windows 8.x colors
     - accent: Follow the system accent color
@@ -6241,16 +6250,12 @@ static void PaintWin7ListRow(PickerState& state,
         COLORREF background = ListView_GetBkColor(list);
         if (background == CLR_NONE || background == CLR_DEFAULT)
             background = GetSysColor(COLOR_WINDOW);
-        // Cached brush: one per colour instead of one GDI object per row
-        // per paint (thousands of create/delete calls while scrolling).
-        static thread_local HBRUSH cachedBrush = nullptr;
-        static thread_local COLORREF cachedColor = CLR_INVALID;
-        if (!cachedBrush || cachedColor != background) {
-            if (cachedBrush) DeleteObject(cachedBrush);
-            cachedBrush = CreateSolidBrush(background);
-            cachedColor = background;
-        }
-        if (cachedBrush) FillRect(hdc, &rcBounds, cachedBrush);
+        // The DC brush needs no GDI object of our own (no per-row
+        // CreateSolidBrush, nothing to leak); the SaveDC/RestoreDC guard
+        // above restores the DC's brush colour afterwards.
+        SetDCBrushColor(hdc, background);
+        FillRect(hdc, &rcBounds,
+                 static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
     const bool listFocused = GetFocus() == list;
     RowHighlight highlight = RowHighlight::None;
