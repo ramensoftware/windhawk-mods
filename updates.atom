@@ -2,12 +2,42 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-06T20:03:39.000Z</updated>
+    <updated>2026-12-07T04:00:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Spotlight Launcher 1.3.1]]></title>
+        <id>https://windhawk.net/mods/spotlight-launcher#0f819e9bd962e465b009b7990285d3307563bd2c</id>
+        <link href="https://windhawk.net/mods/spotlight-launcher"/>
+        <updated>2026-12-07T04:00:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Clipboard history catches text copies from Chrome, Notepad and Office.</strong> Windows posts
+<code>WM_CLIPBOARDUPDATE</code> several times per real copy, and the source app often still holds the
+clipboard for the first few milliseconds. The old capture opened the clipboard once per format
+(opt-out marker, file, text, image) and gave up on the first failure, so a copy that lost the
+race left nothing in <code>clip:</code>. A screenshot writes once and releases, which is why only pictures
+came through. The capture now opens the clipboard a single time per copy and reads every format
+in that one window, deduplicates the repeat notifications with <code>GetClipboardSequenceNumber</code>, and
+when the clipboard is busy reschedules the open with a Windows timer instead of sleeping, the
+message pump keeps running, which is exactly what the OLE handoff Chrome and Office use needs.</li>
+<li><strong>Diagnosable skips.</strong> When a copy cannot be stored, the Windhawk log now names the reason:
+the source app marked it as private, the text was over the 8,000-character limit, or the
+clipboard stayed busy past the retry budget. Previously the copy was dropped in silence.</li>
+<li><strong>Glass effect gets a liquid finish.</strong> The Glass background now layers a soft white veil,
+a top-to-bottom sheen and a touch of grain over the DWM blur, so the card looks like a
+real frosted panel with light catching the upper edge instead of a plain blurred colour.
+The tuning started from the Liquid Search mod (shared by its author with permission) and
+was raised so the effect reads on dark wallpapers.</li>
+</ul>
+]]></content>
+        <author>
+            <name>David Ravelo</name>
+            <uri>https://github.com/DavidRaveloU</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.4.0]]></title>
         <id>https://windhawk.net/mods/alttabs#379c16e818d805b696a5af4ab69c3570ae0dd4ef</id>
@@ -981,18 +1011,6 @@ pick &quot;None&quot; to restore Power BI's own look.</p>
         <author>
             <name>Kitsune</name>
             <uri>https://github.com/AromaKitsune</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#30cdfabbc8470ffc5611fadaf5d844bd85233c77</id>
-        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
-        <updated>2026-12-06T00:03:42.000Z</updated>
-        <content type="html"><![CDATA[<p>Fix explorer crashing in rare cases (e.g. while windows are being closed) because of an unhandled error in the code added in v1.9</p>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,23 @@
+## 1.3.1 ([Dec 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0f819e9bd962e465b009b7990285d3307563bd2c/mods/spotlight-launcher.wh.cpp))
+
+* **Clipboard history catches text copies from Chrome, Notepad and Office.** Windows posts
+  `WM_CLIPBOARDUPDATE` several times per real copy, and the source app often still holds the
+  clipboard for the first few milliseconds. The old capture opened the clipboard once per format
+  (opt-out marker, file, text, image) and gave up on the first failure, so a copy that lost the
+  race left nothing in `clip:`. A screenshot writes once and releases, which is why only pictures
+  came through. The capture now opens the clipboard a single time per copy and reads every format
+  in that one window, deduplicates the repeat notifications with `GetClipboardSequenceNumber`, and
+  when the clipboard is busy reschedules the open with a Windows timer instead of sleeping, the
+  message pump keeps running, which is exactly what the OLE handoff Chrome and Office use needs.
+* **Diagnosable skips.** When a copy cannot be stored, the Windhawk log now names the reason:
+  the source app marked it as private, the text was over the 8,000-character limit, or the
+  clipboard stayed busy past the retry budget. Previously the copy was dropped in silence.
+* **Glass effect gets a liquid finish.** The Glass background now layers a soft white veil,
+  a top-to-bottom sheen and a touch of grain over the DWM blur, so the card looks like a
+  real frosted panel with light catching the upper edge instead of a plain blurred colour.
+  The tuning started from the Liquid Search mod (shared by its author with permission) and
+  was raised so the effect reads on dark wallpapers.
+
 ## 1.3.0 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b256288a57106c8f21f050e787ee7c4d95ed88d4/mods/spotlight-launcher.wh.cpp))
 
 * **Write in your own language.** The bar takes input from the Windows language bar and its input

@@ -2,14 +2,14 @@
   "mods": {
     "acrylic-media-pill": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795396153896,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795396153896,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "nozwin",
@@ -31,14 +31,14 @@
     },
     "adaptive-taskbar-color": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796566010135,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Eurycake",
@@ -237,14 +237,14 @@
     },
     "center-all-windows": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "akilluminati47",
@@ -266,14 +266,14 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 63,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795929209212,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "author": "mamt104",
@@ -664,14 +664,14 @@
     },
     "dwm-center-titlebar-text": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 54,
         "published": 1796202726426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796202726426,
-        "users": 8
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -817,14 +817,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 63,
+        "defaultSorting": 72,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 7
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -1003,6 +1003,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
+    "icon-viewer-properties": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796616290537,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796616290537,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jäkubix",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lcomdlg32 -lcomctl32 -lole32 -lgdiplus",
+        "description": "Adds an \"Icons\" tab to the Windows Properties dialog for EXE, DLL, ICO, MUN and other icon-containing files, allowing viewing, copying, and saving embedded icons.",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Icon Viewer Properties Tab",
+        "version": "0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8429",
+      "source": {
+        "sha256": "fe1b09442aab8523e9ae91c4f02c8d5d9674efc95bc6c307cc3d80b5a2c71523",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f42dbab74ce62f5473454f1c652e636c49a9d4f4/mods/icon-viewer-properties.wh.cpp"
+      }
+    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 18,
@@ -1098,14 +1130,14 @@
     },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 18,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -1186,14 +1218,14 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -1279,14 +1311,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796583955080,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -1311,14 +1343,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 60,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 3
+        "users": 6
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1400,14 +1432,14 @@
     },
     "pause-on-audio": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1796148474740,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796148474740,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "author": "pochtaaaa",
@@ -1554,14 +1586,14 @@
     },
     "skyglass-live-weather": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1796367853931,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796555253270,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -1615,14 +1647,14 @@
     },
     "start-orb": {
       "details": {
-        "defaultSorting": 70,
+        "defaultSorting": 80,
         "published": 1795820832381,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 7
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -1968,14 +2000,14 @@
     },
     "taskbar-lock-pinned": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796486984658,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2389,14 +2421,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -2423,14 +2455,14 @@
     },
     "win10vd-in-win11vd": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 60,
         "published": 1795990015705,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 5
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -2453,14 +2485,14 @@
     },
     "windows-11-lock-screen-styler": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 16,
         "published": 1794796718242,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 8,
+        "ratingBreakdown": [0, 0, 0, 1, 0],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
