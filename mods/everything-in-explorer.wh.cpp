@@ -37,7 +37,7 @@ Type in File Explorer's normal search box and get instant results from
 
 ## Settings
 - **Search scope**: Search the current folder and subfolders, the current folder only, or all indexed drives.
-- **Maximum results**: Maximum number of results to show (`-1` for 1,000,000 default limit, `0` for unlimited).
+- **Maximum results**: Maximum number of results to show (`0` for unlimited, or a custom limit).
 - **Include folders**: Show matching folders alongside files.
 - **Include hidden & system files**: Show hidden and system files in results.
 - **Enable debug logging**: Record diagnostic details in Windhawk logs for troubleshooting.
@@ -63,9 +63,9 @@ If you find this mod useful, you can support its development and maintenance:
     - currentFolder: Current folder and subfolders
     - currentFolderDirect: Current folder only (no subfolders)
     - global: Entire system (all drives)
-- maxResults: -1
+- maxResults: 0
   $name: Maximum results
-  $description: Maximum search results to display (-1 for default 1,000,000 safety limit, 0 for unlimited, or custom number up to 5000000).
+  $description: Maximum search results to display (0 for unlimited, or a custom positive number up to 5000000).
 - includeFolders: true
   $name: Include folders
   $description: Include matching folders in search results alongside files.
@@ -93,6 +93,7 @@ If you find this mod useful, you can support its development and maintenance:
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
@@ -175,9 +176,41 @@ inline HRESULT MakeCompareResult(int cmp) {
     return MAKE_HRESULT(SEVERITY_SUCCESS, 0, static_cast<WORD>(static_cast<SHORT>(cmp)));
 }
 
-// Global COM living object counter
+// Global COM living object counters and event-driven unload coordination
 static std::atomic<LONG> g_objectCount{0};
+static std::atomic<LONG> g_liveFolderCount{0};
+static std::atomic<LONG> g_liveEnumCount{0};
+static std::atomic<LONG> g_liveFactoryCount{0};
 static std::atomic<bool> g_unloading{false};
+static std::mutex g_zeroObjectsMutex;
+static std::condition_variable g_zeroObjectsCv;
+static std::atomic<HMODULE> g_deferredUnloadModule{nullptr};
+
+static DWORD WINAPI DeferredUnloadProc(LPVOID param) {
+    ::FreeLibraryAndExitThread(static_cast<HMODULE>(param), 0);
+}
+
+inline void OnComObjectCreated(std::atomic<LONG>& typeCounter) {
+    typeCounter.fetch_add(1, std::memory_order_relaxed);
+    g_objectCount.fetch_add(1, std::memory_order_acq_rel);
+}
+
+inline void OnComObjectDestroyed(std::atomic<LONG>& typeCounter) {
+    typeCounter.fetch_sub(1, std::memory_order_relaxed);
+    if (g_objectCount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+        {
+            std::lock_guard<std::mutex> lock(g_zeroObjectsMutex);
+        }
+        g_zeroObjectsCv.notify_all();
+        HMODULE hMod = g_deferredUnloadModule.exchange(nullptr, std::memory_order_acq_rel);
+        if (hMod) {
+            HANDLE h = ::CreateThread(nullptr, 0, DeferredUnloadProc, hMod, 0, nullptr); // NOLINT(sentinel-thread-lifecycle)
+            if (h) {
+                ::CloseHandle(h);
+            }
+        }
+    }
+}
 
 // ============================================================================
 // Settings Management
@@ -191,7 +224,7 @@ enum class SearchScope {
 
 struct Settings {
     SearchScope searchScope = SearchScope::CurrentFolder;
-    int32_t maxResults = -1;
+    int32_t maxResults = 0;
     bool includeFolders = true;
     bool includeSystemFiles = false;
     bool enableLogging = false;
@@ -202,10 +235,7 @@ inline DWORD GetEffectiveMaxResults(DWORD totAvailable) {
         const DWORD limit = static_cast<DWORD>(g_settings.maxResults);
         return (totAvailable < limit) ? totAvailable : limit;
     }
-    if (g_settings.maxResults == 0) {
-        return totAvailable;
-    }
-    return (totAvailable < 1000000) ? totAvailable : 1000000;
+    return totAvailable;
 }
 
 static std::mutex g_searchViewModeMutex;
@@ -927,7 +957,7 @@ struct ItemPidlData {
     uint32_t sortOrder = 0;
     uint64_t fileSize = 0;
     FILETIME dateModified{0, 0};
-    char text[1];
+    char text[1] = {0};
 };
 #pragma pack(pop)
 
@@ -2127,7 +2157,7 @@ class CFolder final : public IShellFolder2,
   public:
     static HRESULT Create(REFIID riid, void** ppv);
     CFolder() {
-        g_objectCount.fetch_add(1, std::memory_order_relaxed);
+        OnComObjectCreated(g_liveFolderCount);
         bool becameNonEmpty = false;
         {
             std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
@@ -2334,7 +2364,7 @@ CFolder::~CFolder() {
         ::CoTaskMemFree(m_rootPidl);
         m_rootPidl = nullptr;
     }
-    g_objectCount.fetch_sub(1, std::memory_order_relaxed);
+    OnComObjectDestroyed(g_liveFolderCount);
 }
 
 HRESULT CFolder::Create(REFIID riid, void** ppv) {
@@ -2603,6 +2633,9 @@ HRESULT STDMETHODCALLTYPE CFolder::EnumObjects(HWND hwndOwner, DWORD grfFlags, I
     Log(L"[SESSION] CFolder::EnumObjects called (pid=%lu, grfFlags=0x%08X, tab=%p, identity=%p, TID=%lu)",
         ::GetCurrentProcessId(), grfFlags, hTab, tabIdentity.Get(), ::GetCurrentThreadId());
 
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return E_FAIL;
+    }
     auto* enumList = new (std::nothrow) CEnumIDList(this, nullptr, grfFlags);
     if (!enumList)
         return E_OUTOFMEMORY;
@@ -2616,6 +2649,9 @@ HRESULT STDMETHODCALLTYPE CFolder::BindToObject(PCUIDLIST_RELATIVE pidl, IBindCt
     if (!ppv)
         return E_POINTER;
     *ppv = nullptr;
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return E_FAIL;
+    }
     std::wstring scopeLabel;
     if (!GetScopePidlLabel(pidl, scopeLabel)) {
         return E_NOTIMPL;
@@ -3012,6 +3048,9 @@ HRESULT STDMETHODCALLTYPE CFolder::CreateViewObject(HWND hwndOwner, REFIID riid,
     if (!ppv)
         return E_POINTER;
     *ppv = nullptr;
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return E_FAIL;
+    }
 
     if (!GetTabHwnd() && hwndOwner) {
         HWND tab = AncestorWithClass(hwndOwner, L"ShellTabWindowClass");
@@ -3491,7 +3530,7 @@ HRESULT STDMETHODCALLTYPE CFolder::GetPaneState(REFEXPLORERPANE ep, EXPLORERPANE
 
 CEnumIDList::CEnumIDList(CFolder* folder, HWND, DWORD grfFlags)
     : m_folder(folder), m_flags(grfFlags), m_index(0), m_querySeq(0) {
-    g_objectCount.fetch_add(1, std::memory_order_relaxed);
+    OnComObjectCreated(g_liveEnumCount);
     if (m_folder) {
         m_folder->AddRef();
         m_session = m_folder->GetSession();
@@ -3511,7 +3550,7 @@ CEnumIDList::~CEnumIDList() {
         m_folder->Release();
         m_folder = nullptr;
     }
-    g_objectCount.fetch_sub(1, std::memory_order_relaxed);
+    OnComObjectDestroyed(g_liveEnumCount);
 }
 
 HRESULT STDMETHODCALLTYPE CEnumIDList::QueryInterface(REFIID riid, void** ppv) {
@@ -3625,10 +3664,10 @@ HRESULT STDMETHODCALLTYPE CEnumIDList::Clone(IEnumIDList**) {
 class CFolderClassFactory final : public IClassFactory {
   public:
     CFolderClassFactory() {
-        g_objectCount.fetch_add(1, std::memory_order_relaxed);
+        OnComObjectCreated(g_liveFactoryCount);
     }
     ~CFolderClassFactory() {
-        g_objectCount.fetch_sub(1, std::memory_order_relaxed);
+        OnComObjectDestroyed(g_liveFactoryCount);
     }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
@@ -3845,7 +3884,7 @@ static LSTATUS WriteRegBytes(const void* src, DWORD needed, DWORD regType, LPDWO
 }
 
 static LSTATUS ResolveFakeKeyValue(FakeKeyKind kind, LPCWSTR lpValueName, LPDWORD lpType, LPBYTE lpData,
-                                     LPDWORD lpcbData) {
+                                   LPDWORD lpcbData) {
     if (kind == FakeKeyKind::Clsid) {
         if (!lpValueName || *lpValueName == L'\0') {
             const std::wstring title = GetThisPcDisplayName();
@@ -4781,7 +4820,7 @@ void LoadSettings() {
         g_settings.searchScope = SearchScope::CurrentFolder;
     }
     const int maxRes = Wh_GetIntSetting(L"maxResults");
-    g_settings.maxResults = std::clamp(maxRes, -1, 5000000);
+    g_settings.maxResults = std::clamp(maxRes, 0, 5000000);
     g_settings.includeFolders = Wh_GetIntSetting(L"includeFolders") != 0;
     g_settings.includeSystemFiles = Wh_GetIntSetting(L"includeSystemFiles") != 0;
     g_settings.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
@@ -4790,7 +4829,7 @@ void LoadSettings() {
 static std::atomic<UINT> g_runFromWindowThreadMsg{0};
 
 struct RunFromWindowThreadParam {
-    std::function<void()>* fn;
+    std::function<void()>* fn = nullptr;
     bool executed = false;
 };
 
@@ -4863,18 +4902,28 @@ static bool PathMatchesScope(const std::wstring& path, const std::wstring& scope
 }
 
 static void ProcessPendingShChangeRefresh() {
-    std::vector<std::wstring> changedPaths;
-    {
-        std::lock_guard<std::mutex> lock(g_shChangePathsMutex);
-        changedPaths.swap(g_shChangePaths);
-    }
-    if (changedPaths.empty() || g_unloading.load()) {
+    if (g_unloading.load()) {
         return;
     }
 
     static ULONGLONG s_lastAutoRefreshTick = 0;
     const ULONGLONG now = ::GetTickCount64();
     if (s_lastAutoRefreshTick != 0 && (now - s_lastAutoRefreshTick) < 1500) {
+        const DWORD waitMs = static_cast<DWORD>(1500 - (now - s_lastAutoRefreshTick));
+        if (g_hStopEvent) {
+            ::WaitForSingleObject(g_hStopEvent, waitMs);
+        }
+        if (g_unloading.load()) {
+            return;
+        }
+    }
+
+    std::vector<std::wstring> changedPaths;
+    {
+        std::lock_guard<std::mutex> lock(g_shChangePathsMutex);
+        changedPaths.swap(g_shChangePaths);
+    }
+    if (changedPaths.empty() || g_unloading.load()) {
         return;
     }
 
@@ -5236,6 +5285,13 @@ void Wh_ModBeforeUninit() {
         }
     }
     for (const auto& folder : liveFolders) {
+        if (auto session = folder->GetSession()) {
+            std::lock_guard<std::mutex> lock(session->sessionMutex);
+            session->isCancelled.store(true, std::memory_order_release);
+            session->batchCv.notify_all();
+        }
+    }
+    for (const auto& folder : liveFolders) {
         HWND hTab = folder->GetTabHwnd();
         if (!hTab) {
             ComPtr<IUnknown> spSite;
@@ -5247,6 +5303,7 @@ void Wh_ModBeforeUninit() {
             continue;
         }
         RunFromWindowThread(hTab, [&folder, hTab]() {
+            ::EndMenu();
             ComPtr<IShellBrowser> spBrowser;
             ComPtr<IServiceProvider> spSiteSp;
             if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
@@ -5323,9 +5380,29 @@ void Wh_ModUninit() {
     }
     TabContextManager::Instance().ClearAll();
 
-    // 3. Wait for all open CFolder/CEnumIDList COM views to release before stopping IPC or closing handles
-    while (g_objectCount.load(std::memory_order_acquire) > 0) {
-        ::Sleep(10);
+    // 3. Wait event-driven (up to 2.5 s) for all COM views/enumerators to release
+    {
+        std::unique_lock<std::mutex> lock(g_zeroObjectsMutex);
+        g_zeroObjectsCv.wait_for(lock, std::chrono::milliseconds(2500),
+                                 [] { return g_objectCount.load(std::memory_order_acquire) == 0; });
+    }
+    const LONG remainingObjects = g_objectCount.load(std::memory_order_acquire);
+    if (remainingObjects > 0) {
+        Wh_Log(L"[UNINIT] Deferring DLL unload while %ld COM object(s) remain (folders=%ld, enums=%ld, factories=%ld)",
+               remainingObjects, g_liveFolderCount.load(std::memory_order_relaxed),
+               g_liveEnumCount.load(std::memory_order_relaxed), g_liveFactoryCount.load(std::memory_order_relaxed));
+        HMODULE hSelf = nullptr;
+        if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                 reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &hSelf) &&
+            hSelf) {
+            g_deferredUnloadModule.store(hSelf, std::memory_order_release);
+            if (g_objectCount.load(std::memory_order_acquire) == 0) {
+                HMODULE hUndo = g_deferredUnloadModule.exchange(nullptr, std::memory_order_acq_rel);
+                if (hUndo) {
+                    ::FreeLibrary(hUndo);
+                }
+            }
+        }
     }
     DirectoryInternTable::Instance().Clear();
 
