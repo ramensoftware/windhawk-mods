@@ -3756,6 +3756,12 @@ class Renderer {
         if (smallTextFormat_) {
             smallTextFormat_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         }
+        if (clockFormat_) {
+            clockFormat_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        }
+        if (timeFormat_) {
+            timeFormat_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        }
         if (boldTextFormat_) {
             boldTextFormat_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
             boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -4058,16 +4064,24 @@ class Renderer {
 
 
 
-    void DrawInlineStopwatch(D2D1_RECT_F rect) {
+    static void FormatStopwatchText(wchar_t* out, size_t count) {
         const auto seconds = static_cast<unsigned long long>(StopwatchElapsed());
-        wchar_t elapsed[64];
         const auto h = seconds / 3600;
         const auto m = (seconds % 3600) / 60;
         const auto s = seconds % 60;
         if (h > 0) {
-            swprintf_s(elapsed, L"%llu:%02llu:%02llu", h, m, s);
+            swprintf_s(out, count, L"%llu:%02llu:%02llu", h, m, s);
         } else {
-            swprintf_s(elapsed, L"%02llu:%02llu", m, s);
+            swprintf_s(out, count, L"%02llu:%02llu", m, s);
+        }
+    }
+
+    void DrawInlineStopwatch(D2D1_RECT_F rect, const wchar_t* preformatted = nullptr) {
+        wchar_t elapsed[64] = {};
+        if (preformatted) {
+            wcscpy_s(elapsed, ARRAYSIZE(elapsed), preformatted);
+        } else {
+            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
         }
         const float cy = (rect.top + rect.bottom) * 0.5f;
         mutedBrush_->SetOpacity(0.4f);
@@ -4076,7 +4090,8 @@ class Renderer {
         auto brush = textBrush_.Get();
         brush->SetOpacity(0.96f);
         target_->DrawTextW(elapsed, static_cast<UINT32>(wcslen(elapsed)), timeFormat_.Get(),
-            D2D1::RectF(rect.left + 6, rect.top, rect.right, rect.bottom), brush);
+            D2D1::RectF(rect.left + 6, rect.top, rect.right, rect.bottom), brush,
+            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         brush->SetOpacity(1.0f);
         D2D1_MATRIX_3X2_F t;
         target_->GetTransform(&t);
@@ -4100,9 +4115,10 @@ class Renderer {
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &local, L"MMMM", monthName, ARRAYSIZE(monthName), nullptr);
         for (int i = 0; monthName[i]; ++i) monthName[i] = towupper(monthName[i]);
         
-        target_->DrawTextW(monthName, static_cast<UINT32>(wcslen(monthName)), boldTextFormat_.Get(),
-                           D2D1::RectF(leftBlock.left, leftBlock.top + 6.0f * scale, leftBlock.right, leftBlock.top + 24.0f * scale),
-                           calHeader.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        DrawEllipsisText(monthName,
+                         D2D1::RectF(leftBlock.left + 4.0f * scale, leftBlock.top + 6.0f * scale,
+                                     leftBlock.right - 4.0f * scale, leftBlock.top + 24.0f * scale),
+                         boldTextFormat_.Get(), calHeader.Get());
 
         wchar_t yearStr[16] = {};
         swprintf_s(yearStr, L"%d", local.wYear);
@@ -4121,9 +4137,10 @@ class Renderer {
         wchar_t weekdayName[32] = {};
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &local, L"dddd", weekdayName, ARRAYSIZE(weekdayName), nullptr);
         mutedBrush_->SetOpacity(0.75f);
-        target_->DrawTextW(weekdayName, static_cast<UINT32>(wcslen(weekdayName)), boldTextFormat_.Get(),
-                           D2D1::RectF(leftBlock.left, leftBlock.bottom - 22.0f * scale, leftBlock.right, leftBlock.bottom),
-                           mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        DrawEllipsisText(weekdayName,
+                         D2D1::RectF(leftBlock.left + 4.0f * scale, leftBlock.bottom - 22.0f * scale,
+                                     leftBlock.right - 4.0f * scale, leftBlock.bottom),
+                         boldTextFormat_.Get(), mutedBrush_.Get());
 
         // Right Grid
         const float gridStart = rect.left + 144.0f * scale;
@@ -4185,7 +4202,7 @@ class Renderer {
         const float scale = 1.0f;
 
         if (rect.bottom - rect.top < 100.0f) {
-            // Collapsed Mode - Show Time cleanly
+            // Collapsed Mode - Measure time & stopwatch so neither clips
             float shiftX = 0.0f;
             if (state.system.micActive && state.system.cameraActive) {
                 shiftX = 30.0f * scale;
@@ -4193,13 +4210,22 @@ class Renderer {
                 shiftX = 16.0f * scale;
             }
 
-            D2D1_RECT_F timeRect = D2D1::RectF(rect.left + 10.0f * scale, rect.top,
-                                               rect.right - 86.0f * scale - shiftX, rect.bottom);
+            IDWriteTextFormat* clockFmt = timeFormat_ ? timeFormat_.Get() : clockFormat_.Get();
+            wchar_t elapsed[64] = {};
+            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
+
+            const float rightLimit = rect.right - 10.0f * scale - shiftX;
+            const float timeLeft = rect.left + 10.0f * scale;
+            const float swTextW = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f);
+            const float swBoxW = swTextW + 14.0f;
+            const float timeAvailMax = std::max(44.0f, rightLimit - swBoxW - 6.0f - timeLeft);
+            const float timeMeasured = MeasureTextWidth(timeBuf, clockFmt, 62.0f);
+            const float timeBoxW = std::min(timeAvailMax, std::max(44.0f, timeMeasured + 4.0f));
+
+            D2D1_RECT_F timeRect = D2D1::RectF(timeLeft, rect.top, timeLeft + timeBoxW, rect.bottom);
             textBrush_->SetOpacity(0.96f);
-            target_->DrawTextW(timeBuf, static_cast<UINT32>(wcslen(timeBuf)),
-                               timeFormat_ ? timeFormat_.Get() : clockFormat_.Get(),
-                               timeRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
-            DrawInlineStopwatch(D2D1::RectF(timeRect.right + 4, rect.top, rect.right - 10 - shiftX, rect.bottom));
+            DrawEllipsisText(timeBuf, timeRect, clockFmt, textBrush_.Get());
+            DrawInlineStopwatch(D2D1::RectF(timeRect.right + 4.0f, rect.top, rightLimit, rect.bottom), elapsed);
             textBrush_->SetOpacity(1.0f);
             target_->PopAxisAlignedClip();
             return;
@@ -4243,7 +4269,7 @@ class Renderer {
                            fpsValueRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
 
         const float cardTop = rect.top + 10.0f * scale;
-        const float cardW = 62.0f * scale;
+        const float cardW = 66.0f * scale;
         const float gap = 6.0f * scale;
         const float start = fpsPanel.right + 8.0f * scale;
         DrawGameMetricCard(D2D1::RectF(start, cardTop, start + cardW, rect.bottom - 10.0f * scale),
@@ -4315,10 +4341,9 @@ class Renderer {
         }
         textBrush_->SetOpacity(0.90f);
         D2D1_RECT_F valueRect = g_settings.showMetricText 
-            ? D2D1::RectF(rect.left + 10.0f * scale, rect.top + 22.0f * scale, rect.right - 8.0f * scale, rect.bottom - 8.0f * scale)
-            : D2D1::RectF(rect.left + 31.0f * scale, rect.top + 10.0f * scale, rect.right - 5.0f * scale, rect.bottom - 8.0f * scale);
-        target_->DrawTextW(value, static_cast<UINT32>(wcslen(value)), textFormat_.Get(),
-                           valueRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            ? D2D1::RectF(rect.left + 10.0f * scale, rect.top + 22.0f * scale, rect.right - 6.0f * scale, rect.bottom - 8.0f * scale)
+            : D2D1::RectF(rect.left + 26.0f * scale, rect.top + 10.0f * scale, rect.right - 4.0f * scale, rect.bottom - 8.0f * scale);
+        DrawEllipsisText(value, valueRect, textFormat_.Get(), textBrush_.Get());
 
         const float pct = percent < 0 ? 0.0f : Clamp(percent / 100.0f, 0.0f, 1.0f);
         D2D1_RECT_F track = D2D1::RectF(rect.left + 10.0f * scale, rect.bottom - 6.0f * scale,
@@ -4507,8 +4532,7 @@ class Renderer {
                 }
                 D2D1_RECT_F headerRect = D2D1::RectF(textLeft, rect.top + 16.0f, textRight, rect.top + 32.0f);
                 mutedBrush_->SetOpacity(0.70f);
-                target_->DrawTextW(headerText.c_str(), static_cast<UINT32>(headerText.size()),
-                                   smallTextFormat_.Get(), headerRect, mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+                DrawEllipsisText(headerText, headerRect, smallTextFormat_.Get(), mutedBrush_.Get());
                 mutedBrush_->SetOpacity(0.50f);
                 
                 // Title - bold, prominent.
@@ -4654,18 +4678,23 @@ class Renderer {
                 shiftX = 16.0f;
             }
 
-            // 1. Time on the left
-            const float timeWidth = 62.0f;
+            // 1. Time on the left (measured so clock and stopwatch never collide or clip)
+            const float timeMeasured = MeasureTextWidth(timeBuf, smallTextFormat_.Get(), 54.0f);
+            const float timeWidth = std::clamp(timeMeasured + 6.0f, 52.0f, 84.0f);
             D2D1_RECT_F timeRect = D2D1::RectF(rect.left + 14.0f, cy - 9.0f, rect.left + 14.0f + timeWidth, cy + 9.0f);
             textBrush_->SetOpacity(0.96f);
-            target_->DrawTextW(timeBuf, static_cast<UINT32>(wcslen(timeBuf)),
-                               smallTextFormat_.Get(), timeRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            DrawEllipsisText(timeBuf, timeRect, smallTextFormat_.Get(), textBrush_.Get());
             textBrush_->SetOpacity(1.0f);
 
             // Stopwatch sits between the clock and media information.
-            DrawInlineStopwatch(D2D1::RectF(timeRect.right + 4, cy - 15, timeRect.right + 78, cy + 15));
+            wchar_t elapsed[64] = {};
+            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
+            const float swMeasured = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f);
+            const float swBoxW = std::clamp(swMeasured + 14.0f, 54.0f, 96.0f);
+            const float swLeft = timeRect.right + 4.0f;
+            DrawInlineStopwatch(D2D1::RectF(swLeft, cy - 15, swLeft + swBoxW, cy + 15), elapsed);
             // Divider before the album art.
-            const float divX = timeRect.right + 82.0f;
+            const float divX = swLeft + swBoxW + 4.0f;
             ComPtr<ID2D1SolidColorBrush> divider;
             target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.12f * settingsOpacity_), &divider);
             if (divider) {
@@ -4889,6 +4918,85 @@ class Renderer {
         if (border) {
             target_->DrawEllipse(D2D1::Ellipse(center, radius, radius), border.Get(), 1.0f);
         }
+    }
+
+    float MeasureTextWidth(const std::wstring& text, IDWriteTextFormat* format, float fallback = 0.0f) {
+        if (!dwriteFactory_ || !format || text.empty()) return fallback;
+        ComPtr<IDWriteTextLayout> layout;
+        if (SUCCEEDED(dwriteFactory_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
+                                                       format, 2000.0f, 100.0f, &layout)) && layout) {
+            layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            DWRITE_TEXT_METRICS metrics = {};
+            if (SUCCEEDED(layout->GetMetrics(&metrics))) {
+                return std::ceil(metrics.widthIncludingTrailingWhitespace);
+            }
+        }
+        return fallback;
+    }
+
+    void DrawEllipsisText(const std::wstring& text, D2D1_RECT_F rect, IDWriteTextFormat* format,
+                          ID2D1Brush* brush) {
+        if (!format || !brush || text.empty()) return;
+        const float w = std::max(1.0f, rect.right - rect.left);
+        const float h = std::max(1.0f, rect.bottom - rect.top);
+        ComPtr<IDWriteTextLayout> layout;
+        if (dwriteFactory_ &&
+            SUCCEEDED(dwriteFactory_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
+                                                       format, w, h, &layout)) && layout) {
+            layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            ComPtr<IDWriteInlineObject> trimSign;
+            DWRITE_TRIMMING trimming = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            dwriteFactory_->CreateEllipsisTrimmingSign(format, &trimSign);
+            layout->SetTrimming(&trimming, trimSign.Get());
+            target_->DrawTextLayout(D2D1::Point2F(rect.left, rect.top), layout.Get(), brush,
+                                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            return;
+        }
+        target_->DrawTextW(text.c_str(), static_cast<UINT32>(text.size()), format, rect, brush,
+                           D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+    }
+
+    D2D1_RECT_F DrawCenteredPillTag(float anchorX, float limitX, float cy, float pillH,
+                                    const std::wstring& text, IDWriteTextFormat* format,
+                                    ID2D1Brush* fgBrush, ID2D1Brush* bgBrush,
+                                    float minW, float padX, bool alignLeft,
+                                    float cornerRadius = -1.0f) {
+        const float maxW = std::max(minW > 0.0f ? minW : 24.0f,
+                                    alignLeft ? (limitX - anchorX) : (anchorX - limitX));
+        const float measured = MeasureTextWidth(text, format, std::max(0.0f, minW - padX));
+        const float pillW = std::min(maxW, std::max(minW, measured + padX));
+        const float left = alignLeft ? anchorX : (anchorX - pillW);
+        const float right = alignLeft ? (anchorX + pillW) : anchorX;
+        D2D1_RECT_F pillRect = D2D1::RectF(left, cy - pillH * 0.5f, right, cy + pillH * 0.5f);
+        const float radius = cornerRadius >= 0.0f ? cornerRadius : (pillH * 0.5f);
+        if (bgBrush) {
+            target_->FillRoundedRectangle(D2D1::RoundedRect(pillRect, radius, radius), bgBrush);
+        }
+        if (format && fgBrush && !text.empty()) {
+            ComPtr<IDWriteTextLayout> layout;
+            if (dwriteFactory_ &&
+                SUCCEEDED(dwriteFactory_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
+                                                           format, std::max(1.0f, pillW - 4.0f),
+                                                           std::max(1.0f, pillH), &layout)) && layout) {
+                layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                ComPtr<IDWriteInlineObject> trimSign;
+                DWRITE_TRIMMING trimming = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+                dwriteFactory_->CreateEllipsisTrimmingSign(format, &trimSign);
+                layout->SetTrimming(&trimming, trimSign.Get());
+                target_->DrawTextLayout(D2D1::Point2F(pillRect.left + 2.0f, pillRect.top), layout.Get(),
+                                        fgBrush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            } else {
+                format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                target_->DrawTextW(text.c_str(), static_cast<UINT32>(text.size()), format, pillRect,
+                                   fgBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+                format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            }
+        }
+        return pillRect;
     }
 
     void DrawMarqueeText(const std::wstring& text, D2D1_RECT_F rect, IDWriteTextFormat* format,
@@ -5153,28 +5261,20 @@ class Renderer {
         }
 
         const float tx = badge.right + 12.0f;
-        // Tag pill + source
+        // Tag pill (auto-sized so "IMAGE COPIED" / "CLIPPED" never clips) + source
         const std::wstring tag = state.clipboard.image ? L"IMAGE COPIED" : L"CLIPPED";
-        D2D1_RECT_F tagPill = D2D1::RectF(tx, rect.top + 9.0f, tx + 68.0f, rect.top + 23.0f);
         ComPtr<ID2D1SolidColorBrush> pillBg;
         target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.08f), &pillBg);
-        target_->FillRoundedRectangle(D2D1::RoundedRect(tagPill, 4.0f, 4.0f), pillBg.Get());
         accentBrush_->SetOpacity(0.95f);
-        if (smallTextFormat_) {
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            target_->DrawTextW(tag.c_str(), static_cast<UINT32>(tag.size()),
-                               smallTextFormat_.Get(), tagPill, accentBrush_.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        }
+        D2D1_RECT_F tagPill = DrawCenteredPillTag(tx, rect.right - 16.0f, rect.top + 16.0f, 16.0f,
+                                                  tag, smallTextFormat_.Get(), accentBrush_.Get(),
+                                                  pillBg.Get(), 56.0f, 16.0f, true, 4.0f);
         accentBrush_->SetOpacity(1.0f);
 
-        if (!state.clipboard.appName.empty()) {
+        if (!state.clipboard.appName.empty() && tagPill.right + 14.0f < rect.right - 16.0f) {
             D2D1_RECT_F srcRect = D2D1::RectF(tagPill.right + 8.0f, rect.top + 9.0f, rect.right - 16.0f, rect.top + 24.0f);
             mutedBrush_->SetOpacity(0.60f);
-            target_->DrawTextW(state.clipboard.appName.c_str(), static_cast<UINT32>(state.clipboard.appName.size()),
-                               smallTextFormat_.Get(), srcRect, mutedBrush_.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+            DrawEllipsisText(state.clipboard.appName, srcRect, smallTextFormat_.Get(), mutedBrush_.Get());
         }
 
         D2D1_RECT_F textRect = D2D1::RectF(tx, rect.top + 25.0f, rect.right - 16.0f, rect.bottom - 10.0f);
@@ -5231,9 +5331,7 @@ class Renderer {
         D2D1_RECT_F appRect = D2D1::RectF(tx, rect.top + 9.0f, rect.right - 16.0f, rect.top + 24.0f);
         accentBrush_->SetOpacity(0.88f);
         const std::wstring appLabel = state.notification.app.empty() ? L"Notification" : state.notification.app;
-        target_->DrawTextW(appLabel.c_str(), static_cast<UINT32>(appLabel.size()),
-                           smallTextFormat_.Get(), appRect, accentBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawEllipsisText(appLabel, appRect, smallTextFormat_.Get(), accentBrush_.Get());
         accentBrush_->SetOpacity(1.0f);
 
         // Title with full color emoji support
@@ -5301,37 +5399,24 @@ class Renderer {
             }
         }
 
-        // Right-side pill chip for percentage / MUTED
-        const float chipW = 46.0f;
-        const float chipH = 20.0f;
-        D2D1_RECT_F chipRect = D2D1::RectF(rect.right - 12.0f - chipW, cy - chipH * 0.5f,
-                                           rect.right - 12.0f, cy + chipH * 0.5f);
+        // Right-side pill chip for percentage / MUTE (expands if needed)
+        const float barLeft = iconCx + badgeSz * 0.5f + 12.0f;
         ComPtr<ID2D1SolidColorBrush> chipBg;
         target_->CreateSolidColorBrush(muted ? D2D1::ColorF(1.0f, 0.25f, 0.22f, 0.20f)
                                              : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f), &chipBg);
-        target_->FillRoundedRectangle(D2D1::RoundedRect(chipRect, chipH * 0.5f, chipH * 0.5f), chipBg.Get());
-
         wchar_t value[16] = {};
         if (muted) wcscpy_s(value, ARRAYSIZE(value), L"MUTE");
         else swprintf_s(value, L"%d%%", state.volume.percent);
-        if (smallTextFormat_) {
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            textBrush_->SetOpacity(0.95f);
-            target_->DrawTextW(value, static_cast<UINT32>(wcslen(value)), smallTextFormat_.Get(),
-                               chipRect, textBrush_.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
+        textBrush_->SetOpacity(0.95f);
+        D2D1_RECT_F chipRect = DrawCenteredPillTag(rect.right - 12.0f, barLeft + 52.0f, cy, 20.0f,
+                                                   value, smallTextFormat_.Get(), textBrush_.Get(),
+                                                   chipBg.Get(), 46.0f, 16.0f, false);
 
         // Center volume slider bar + label
-        const float barLeft = iconCx + badgeSz * 0.5f + 12.0f;
         const float barRight = chipRect.left - 12.0f;
         D2D1_RECT_F labelRect = D2D1::RectF(barLeft, cy - 17.0f, barRight, cy - 2.0f);
         mutedBrush_->SetOpacity(0.60f);
-        target_->DrawTextW(L"VOLUME", 6, smallTextFormat_.Get(), labelRect, mutedBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawEllipsisText(L"VOLUME", labelRect, smallTextFormat_.Get(), mutedBrush_.Get());
 
         D2D1_RECT_F track = D2D1::RectF(barLeft, cy + 4.0f, barRight, cy + 10.0f);
         ComPtr<ID2D1SolidColorBrush> trackBrush;
@@ -5374,35 +5459,21 @@ class Renderer {
         target_->DrawTextW(glyph, static_cast<UINT32>(wcslen(glyph)), timeFormat_.Get(), badge,
                            textBrush_.Get(), (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
 
-        // Status pill on right (ON green pill vs OFF muted pill)
-        const float pillW = 38.0f;
-        const float pillH = 20.0f;
-        D2D1_RECT_F statusPill = D2D1::RectF(rect.right - 12.0f - pillW, cy - pillH * 0.5f,
-                                             rect.right - 12.0f, cy + pillH * 0.5f);
+        // Status pill on right (ON green pill vs OFF muted pill, expands to fit)
+        const float tx = badge.right + 12.0f;
         ComPtr<ID2D1SolidColorBrush> pillBg;
         target_->CreateSolidColorBrush(isOn ? D2D1::ColorF(0.19f, 0.83f, 0.38f, 0.90f)
                                             : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.12f), &pillBg);
-        target_->FillRoundedRectangle(D2D1::RoundedRect(statusPill, pillH * 0.5f, pillH * 0.5f), pillBg.Get());
-
         ComPtr<ID2D1SolidColorBrush> pillFg;
         target_->CreateSolidColorBrush(isOn ? D2D1::ColorF(0.03f, 0.05f, 0.04f, 1.0f)
                                             : D2D1::ColorF(0.85f, 0.85f, 0.88f, 0.85f), &pillFg);
         const std::wstring status = isOn ? L"ON" : L"OFF";
-        if (smallTextFormat_) {
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            target_->DrawTextW(status.c_str(), static_cast<UINT32>(status.size()), smallTextFormat_.Get(),
-                               statusPill, pillFg.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
+        D2D1_RECT_F statusPill = DrawCenteredPillTag(rect.right - 12.0f, tx + 48.0f, cy, 20.0f,
+                                                     status, smallTextFormat_.Get(), pillFg.Get(),
+                                                     pillBg.Get(), 38.0f, 16.0f, false);
 
-        const float tx = badge.right + 12.0f;
         D2D1_RECT_F labelRect = D2D1::RectF(tx, cy - 10.0f, statusPill.left - 8.0f, cy + 10.0f);
-        target_->DrawTextW(label.c_str(), static_cast<UINT32>(label.size()),
-                           textFormat_.Get(), labelRect, textBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawEllipsisText(label, labelRect, textFormat_.Get(), textBrush_.Get());
         textBrush_->SetOpacity(0.90f);
     }
 
@@ -5434,32 +5505,19 @@ class Renderer {
         target_->FillRectangle(D2D1::RectF(cx - ps * 0.35f, cy - ps * 1.15f, cx - ps * 0.12f, cy - ps * 0.7f), iconBrush.Get());
         target_->FillRectangle(D2D1::RectF(cx + ps * 0.12f, cy - ps * 1.15f, cx + ps * 0.35f, cy - ps * 0.7f), iconBrush.Get());
 
-        // Right-aligned status pill
-        const float pillW = 68.0f;
-        const float pillH = 20.0f;
-        D2D1_RECT_F statusPill = D2D1::RectF(rect.right - 12.0f - pillW, cy - pillH * 0.5f,
-                                             rect.right - 12.0f, cy + pillH * 0.5f);
-        target_->FillRoundedRectangle(D2D1::RoundedRect(statusPill, pillH * 0.5f, pillH * 0.5f), ringBg.Get());
-        const std::wstring statusText = connected ? L"PAIRED" : L"REMOVED";
-        if (smallTextFormat_) {
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            target_->DrawTextW(statusText.c_str(), static_cast<UINT32>(statusText.size()),
-                               smallTextFormat_.Get(), statusPill, ringBorder.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
-
+        // Right-aligned status pill (auto-sized so "PAIRED" / "REMOVED" never clips)
         const float tx = badge.right + 12.0f;
+        const std::wstring statusText = connected ? L"PAIRED" : L"REMOVED";
+        D2D1_RECT_F statusPill = DrawCenteredPillTag(rect.right - 12.0f, tx + 48.0f, cy, 20.0f,
+                                                     statusText, smallTextFormat_.Get(),
+                                                     ringBorder.Get(), ringBg.Get(), 64.0f, 18.0f, false);
+
         const std::wstring& name = state.device.deviceName.empty()
             ? (state.device.isBluetoothLike ? std::wstring(L"Bluetooth") : std::wstring(L"USB Device"))
             : state.device.deviceName;
         D2D1_RECT_F nameRect = D2D1::RectF(tx, cy - 10.0f, statusPill.left - 8.0f, cy + 10.0f);
         textBrush_->SetOpacity(0.95f);
-        target_->DrawTextW(name.c_str(), static_cast<UINT32>(name.size()),
-                           textFormat_.Get(), nameRect, textBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawMarqueeText(name, nameRect, textFormat_.Get(), textBrush_.Get(), NowSeconds(), 24.0f);
         textBrush_->SetOpacity(0.90f);
     }
 
@@ -5536,32 +5594,18 @@ class Renderer {
                                            batRect.left + 2.0f + (bw - 4.0f) * pct, batRect.bottom - 2.0f);
         target_->FillRoundedRectangle(D2D1::RoundedRect(fillRect, 1.0f, 1.0f), toneBrush.Get());
 
-        // Right-aligned percentage chip
-        const float chipW = 48.0f;
-        const float chipH = 22.0f;
-        D2D1_RECT_F chipRect = D2D1::RectF(rect.right - 12.0f - chipW, cy - chipH * 0.5f,
-                                           rect.right - 12.0f, cy + chipH * 0.5f);
-        target_->FillRoundedRectangle(D2D1::RoundedRect(chipRect, chipH * 0.5f, chipH * 0.5f), badgeBg.Get());
-
+        // Right-aligned percentage chip (expands to fit)
+        const float tx = badge.right + 12.0f;
         wchar_t pctBuf[16] = {};
         swprintf_s(pctBuf, L"%d%%", state.battery.percent);
-        if (smallTextFormat_) {
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            target_->DrawTextW(pctBuf, static_cast<UINT32>(wcslen(pctBuf)), smallTextFormat_.Get(),
-                               chipRect, toneBrush.Get(),
-                               (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
-            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
+        D2D1_RECT_F chipRect = DrawCenteredPillTag(rect.right - 12.0f, tx + 64.0f, cy, 22.0f,
+                                                   pctBuf, smallTextFormat_.Get(),
+                                                   toneBrush.Get(), badgeBg.Get(), 48.0f, 16.0f, false);
 
-        const float tx = badge.right + 12.0f;
         D2D1_RECT_F labelRect = D2D1::RectF(tx, cy - 17.0f, chipRect.left - 8.0f, cy - 1.0f);
         std::wstring label = state.battery.low ? L"LOW BATTERY" : (state.battery.charging ? L"CHARGING" : L"BATTERY");
         mutedBrush_->SetOpacity(0.65f);
-        target_->DrawTextW(label.c_str(), static_cast<UINT32>(label.size()),
-                           smallTextFormat_.Get(), labelRect, mutedBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawEllipsisText(label, labelRect, smallTextFormat_.Get(), mutedBrush_.Get());
 
         wchar_t subBuf[96] = {};
         if (state.battery.secondsRemaining != BATTERY_LIFE_UNKNOWN && !state.battery.charging) {
@@ -5572,9 +5616,7 @@ class Renderer {
         }
         D2D1_RECT_F subRect = D2D1::RectF(tx, cy - 1.0f, chipRect.left - 8.0f, cy + 17.0f);
         textBrush_->SetOpacity(0.95f);
-        target_->DrawTextW(subBuf, static_cast<UINT32>(wcslen(subBuf)), textFormat_.Get(),
-                           subRect, textBrush_.Get(),
-                           (D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT));
+        DrawEllipsisText(subBuf, subRect, textFormat_.Get(), textBrush_.Get());
         textBrush_->SetOpacity(0.90f);
     }
 
@@ -5616,42 +5658,62 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
     Activity activity;
     activity.kind = kind;
 
+    const bool longStopwatch = StopwatchElapsed() >= 3600.0;
+
     switch (kind) {
         case IslandKind::Media:
-            activity.width = 418.0f;
+            activity.width = 418.0f + (longStopwatch ? 20.0f : 0.0f);
             activity.height = 40.0f;
             break;
-        case IslandKind::Clipboard:
-            activity.width = 340.0f;
+        case IslandKind::Clipboard: {
+            float w = 340.0f + (state.clipboard.image ? 22.0f : 0.0f);
+            const size_t approxChars = (state.clipboard.image ? 12 : state.clipboard.text.size()) + state.clipboard.appName.size();
+            if (approxChars > 18) {
+                w = std::min(460.0f, w + static_cast<float>(approxChars - 18) * 5.0f);
+            }
+            activity.width = w;
             activity.height = 56.0f;
             break;
-        case IslandKind::Notification:
-            activity.width = 360.0f;
+        }
+        case IslandKind::Notification: {
+            float w = 360.0f;
+            const size_t approxChars = state.notification.app.size() + state.notification.title.size();
+            if (approxChars > 26) {
+                w = std::min(480.0f, w + static_cast<float>(approxChars - 26) * 4.5f);
+            }
+            activity.width = w;
             activity.height = 58.0f;
             break;
+        }
         case IslandKind::Volume:
             activity.width = 300.0f;
             activity.height = 54.0f;
             break;
         case IslandKind::BatteryLow:
-            activity.width = 290.0f;
+            activity.width = 300.0f;
             activity.height = 52.0f;
             break;
         case IslandKind::CapsLock:
-            activity.width = 180.0f;
+            activity.width = 196.0f;
             activity.height = 42.0f;
             break;
-        case IslandKind::Device:
-            activity.width = 240.0f;
+        case IslandKind::Device: {
+            float w = 240.0f + (state.device.eventType == DeviceEventType::Disconnected ? 12.0f : 0.0f);
+            if (state.device.deviceName.size() > 12) {
+                w = std::min(400.0f, w + static_cast<float>(state.device.deviceName.size() - 12) * 7.0f);
+            }
+            activity.width = w;
             activity.height = 50.0f;
             break;
+        }
         case IslandKind::Idle:
         default:
             if (settings.autoHideIdleSeconds == -1 && !g_stopwatchRunning && !state.system.micActive && !state.system.cameraActive) {
                 activity.width = 0.0f;
                 activity.height = 0.0f;
             } else {
-                activity.width = (state.system.micActive || state.system.cameraActive) ? 210.0f : 190.0f;
+                activity.width = ((state.system.micActive || state.system.cameraActive) ? 210.0f : 190.0f) +
+                                 (longStopwatch ? 20.0f : 0.0f);
                 activity.height = 36.0f;
             }
             break;
@@ -6534,7 +6596,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
         if (primary.kind == IslandKind::Idle &&
             (g_settings.gameOverlay || g_gameOverlayPinned.load())) {
-            primary.width = 402.0f * g_settings.sizeScale;
+            primary.width = 418.0f * g_settings.sizeScale;
             primary.height = 64.0f * g_settings.sizeScale;
         }
         if (primary.kind == IslandKind::Media) {
