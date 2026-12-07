@@ -2,7 +2,7 @@
 // @id              virtual-desktop-wallpaper-switch
 // @name            Virtual Desktop Wallpaper Switch
 // @description     Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.
-// @version         1.1.0
+// @version         1.1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/FluxDesk
@@ -21,7 +21,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 
 ### Key Features
 * **Per-Desktop Wallpapers**: Assigns individual background images per virtual workspace from a folder or specific overrides.
-* **Touchpad Preloading**: Proactively pre-warms the Windows thumbnail cache for left and right adjacent virtual desktops after switches and assignments so 4-finger touchpad swipe transitions render without blank frames.
+* **Touchpad Preloading**: Proactively pre-warms the Windows thumbnail cache for left and right adjacent virtual desktops after switches and assignments so 4-finger touchpad swipe transitions have adjacent wallpaper thumbnails ready without blank frames.
 * **Persistent Wallpaper Backup**: Safely saves original desktop wallpaper paths to Windhawk mod storage before any assignment is applied, ensuring your original backgrounds can be restored even across Explorer restarts or reboots.
 * **Isolated Tool Mod Design**: Runs as a dedicated background tool mod process (`windhawk.exe`) making COM calls to the Immersive Shell, guaranteeing Explorer stability with zero in-process hooks.
 
@@ -29,6 +29,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 * **What Windows Stores**: The mod assigns backgrounds using `IVirtualDesktopManagerInternal::SetDesktopWallpaper`. Windows persists per-desktop wallpapers in the user registry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops\Desktops\{GUID}`.
 * **Restoration on Exit**: When `restoreOriginalOnUnload` is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.
 * **Position Sync & Cloned Overrides**: Assignments follow desktop positions when desktops are created, removed, or reordered. If a newly created unassigned desktop inherits an override wallpaper from the active desktop, the mod reverts it to the pre-mod baseline wallpaper (without creating a per-desktop backup for that new desktop).
+* **Thumbnail Cache Pre-warming**: Calling `IThumbnailCache::GetThumbnail` (`WTS_EXTRACT`) stores thumbnails for adjacent desktop wallpapers in Windows' local thumbnail cache (`%LocalAppData%\Microsoft\Windows\Explorer\thumbcache_*.db`). Windows manages and evicts this cache automatically, and cached entries persist after the mod is unloaded.
 
 ### Compatibility Note
 * Designed specifically for Windows 11 Version 24H2 and newer (Build 26100+).
@@ -216,6 +217,14 @@ std::vector<std::wstring> g_folderWallpapers;
 std::vector<std::wstring> g_effectiveFolderWallpapers;
 std::vector<std::wstring> g_seenDesktopGuids;
 std::vector<std::wstring> g_warmedThumbnails;
+std::vector<std::wstring> g_prewarmQueue;
+UINT g_prewarmReqSize = 1920;
+
+CRITICAL_SECTION g_prewarmCs{};
+bool g_prewarmCsInit = false;
+HANDLE g_hPrewarmThread = nullptr;
+HANDLE g_hPrewarmEvent = nullptr;
+std::atomic<bool> g_stopPrewarm{false};
 
 HANDLE g_hWorkerThread = nullptr;
 HANDLE g_hWndReadyEvent = nullptr;
@@ -273,6 +282,34 @@ bool IsStaticOverridePath(const std::wstring& path) {
     return false;
 }
 
+void ClearPrewarmState() {
+    if (!g_prewarmCsInit) return;
+    EnterCriticalSection(&g_prewarmCs);
+    g_warmedThumbnails.clear();
+    g_prewarmQueue.clear();
+    LeaveCriticalSection(&g_prewarmCs);
+}
+
+bool IsThumbnailWarmed(const std::wstring& path) {
+    if (!g_prewarmCsInit) return false;
+    EnterCriticalSection(&g_prewarmCs);
+    const bool warmed = ContainsNoCase(g_warmedThumbnails, path);
+    LeaveCriticalSection(&g_prewarmCs);
+    return warmed;
+}
+
+void MarkThumbnailWarmed(const std::wstring& path) {
+    if (!g_prewarmCsInit || path.empty()) return;
+    EnterCriticalSection(&g_prewarmCs);
+    if (!ContainsNoCase(g_warmedThumbnails, path)) {
+        if (g_warmedThumbnails.size() >= 64) {
+            g_warmedThumbnails.clear();
+        }
+        g_warmedThumbnails.push_back(path);
+    }
+    LeaveCriticalSection(&g_prewarmCs);
+}
+
 void LoadSettings() {
     g_settings.wallpaperFolder = NormalizeInputPath(
         WindhawkUtils::StringSetting(Wh_GetStringSetting(L"wallpaperFolder")).get());
@@ -294,7 +331,7 @@ void LoadSettings() {
 
     g_folderWallpapers.clear();
     g_effectiveFolderWallpapers.clear();
-    g_warmedThumbnails.clear();
+    ClearPrewarmState();
 
     if (!g_settings.wallpaperFolder.empty()) {
         std::wstring searchPattern = g_settings.wallpaperFolder;
@@ -415,17 +452,14 @@ std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
 
 BOOL CALLBACK CollectMonitorMaxDimProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lParam) {
     auto* maxDim = reinterpret_cast<UINT*>(lParam);
-    MONITORINFOEXW mi{};
+    MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(hMonitor, &mi)) {
-        DEVMODEW dm{};
-        dm.dmSize = sizeof(dm);
-        // Query physical mode resolution so DPI virtualization does not shrink the cache size.
-        if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) {
-            UINT dim = (dm.dmPelsWidth > dm.dmPelsHeight) ? dm.dmPelsWidth : dm.dmPelsHeight;
-            if (dim > *maxDim) {
-                *maxDim = dim;
-            }
+        UINT w = static_cast<UINT>(mi.rcMonitor.right - mi.rcMonitor.left);
+        UINT h = static_cast<UINT>(mi.rcMonitor.bottom - mi.rcMonitor.top);
+        UINT dim = (w > h) ? w : h;
+        if (dim > *maxDim) {
+            *maxDim = dim;
         }
     }
     return TRUE;
@@ -434,15 +468,9 @@ BOOL CALLBACK CollectMonitorMaxDimProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lP
 UINT GetPhysicalMonitorMaxDimension() {
     UINT maxDim = 0;
     EnumDisplayMonitors(nullptr, nullptr, CollectMonitorMaxDimProc, reinterpret_cast<LPARAM>(&maxDim));
-    if (maxDim == 0) {
-        DEVMODEW dm{};
-        dm.dmSize = sizeof(dm);
-        if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm)) {
-            maxDim = (dm.dmPelsWidth > dm.dmPelsHeight) ? dm.dmPelsWidth : dm.dmPelsHeight;
-        }
-    }
-    if (maxDim < 1024) maxDim = 1920;
-    if (maxDim > 4096) maxDim = 4096;
+    if (maxDim == 0) maxDim = 1920;
+    if (maxDim < 1024) maxDim = 1024;
+    if (maxDim > 2560) maxDim = 2560;
     return maxDim;
 }
 
@@ -453,40 +481,97 @@ void ScheduleAdjacentPrewarm(HWND hWnd) {
 }
 
 void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path, UINT reqSize) {
-    if (!pCache || path.empty() || !FileExists(path)) {
-        return;
-    }
-    if (ContainsNoCase(g_warmedThumbnails, path)) {
+    if (!pCache || path.empty()) {
         return;
     }
 
     Microsoft::WRL::ComPtr<IShellItem> pItem;
     HRESULT hr = SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&pItem));
     if (FAILED(hr) || !pItem) {
+        Wh_Log(L"Prewarm %s (shell-item failed): hr=0x%08X", path.c_str(), hr);
+        MarkThumbnailWarmed(path);
         return;
     }
 
     Microsoft::WRL::ComPtr<ISharedBitmap> pBmp;
     WTS_CACHEFLAGS outFlags = WTS_DEFAULT;
-    // Fast-path check: skip decode work when a full-quality cached thumbnail already exists.
     hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_INCACHEONLY, &pBmp, &outFlags, nullptr);
-    if (FAILED(hr) || (outFlags & WTS_LOWQUALITY)) {
+    const bool cachedFullQuality = (hr == S_OK && pBmp && !(outFlags & WTS_LOWQUALITY));
+    if (!cachedFullQuality) {
         pBmp.Reset();
         outFlags = WTS_DEFAULT;
         hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_EXTRACT, &pBmp, &outFlags, nullptr);
     }
-    pBmp.Reset();
 
-    if (SUCCEEDED(hr)) {
-        if (g_warmedThumbnails.size() >= 64) {
-            g_warmedThumbnails.clear();
-        }
-        g_warmedThumbnails.push_back(path);
+    SIZE sz{};
+    if (pBmp) {
+        pBmp->GetSize(&sz);
+        pBmp.Reset();
     }
+
+    Wh_Log(L"Prewarm %s (%s): req=%u hr=0x%08X flags=0x%X size=%ldx%ld",
+           path.c_str(),
+           cachedFullQuality ? L"cached" : L"extracted",
+           reqSize,
+           hr,
+           static_cast<unsigned>(outFlags),
+           sz.cx,
+           sz.cy);
+
+    // Record both succeeded and failed paths so unreadable files are not retried on every switch.
+    MarkThumbnailWarmed(path);
+}
+
+DWORD WINAPI PrewarmThreadProc(LPVOID) {
+    HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+
+    // Keep thumbnail extraction isolated from WorkerThreadProc so Explorer notification callbacks never wait on disk/decode I/O.
+    Microsoft::WRL::ComPtr<IThumbnailCache> pCache;
+
+    while (!g_stopPrewarm.load()) {
+        std::wstring nextPath;
+        UINT reqSize = 1920;
+
+        EnterCriticalSection(&g_prewarmCs);
+        if (!g_prewarmQueue.empty()) {
+            nextPath = std::move(g_prewarmQueue.back());
+            g_prewarmQueue.pop_back();
+            reqSize = g_prewarmReqSize;
+        }
+        LeaveCriticalSection(&g_prewarmCs);
+
+        if (nextPath.empty()) {
+            if (g_hPrewarmEvent) {
+                WaitForSingleObject(g_hPrewarmEvent, INFINITE);
+            } else {
+                break;
+            }
+            continue;
+        }
+
+        if (IsThumbnailWarmed(nextPath)) {
+            continue;
+        }
+
+        if (!pCache) {
+            CoCreateInstance(
+                CLSID_LocalThumbnailCacheVal, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pCache));
+        }
+        if (pCache) {
+            PrewarmWallpaperThumbnail(pCache.Get(), nextPath, reqSize);
+        }
+    }
+
+    pCache.Reset();
+    if (SUCCEEDED(hrCo)) {
+        CoUninitialize();
+    }
+    return 0;
 }
 
 void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
-    if (!pMgr) return;
+    if (!pMgr || !g_hPrewarmEvent || !g_hPrewarmThread) return;
 
     Microsoft::WRL::ComPtr<IVirtualDesktop> pCurrent;
     HRESULT hrCur = pMgr->GetCurrentDesktop(&pCurrent);
@@ -538,34 +623,29 @@ void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
         if (SUCCEEDED(pDesktops->GetAt(idx, IID_IVirtualDesktop, &pNeighbor)) && pNeighbor) {
             std::wstring path = GetDesktopWallpaperPath(pNeighbor.Get());
             if (!path.empty() && FileExists(path) &&
-                !ContainsNoCase(g_warmedThumbnails, path) &&
+                !IsThumbnailWarmed(path) &&
                 !ContainsNoCase(adjacentPaths, path)) {
                 adjacentPaths.push_back(std::move(path));
             }
         }
     };
 
-    if (currentIndex > 0) {
-        collectAdjacent(currentIndex - 1);
-    }
     if (currentIndex + 1 < count) {
         collectAdjacent(currentIndex + 1);
+    }
+    if (currentIndex > 0) {
+        collectAdjacent(currentIndex - 1);
     }
     if (adjacentPaths.empty()) {
         return;
     }
 
-    Microsoft::WRL::ComPtr<IThumbnailCache> pCache;
-    HRESULT hrCache = CoCreateInstance(
-        CLSID_LocalThumbnailCacheVal, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pCache));
-    if (FAILED(hrCache) || !pCache) {
-        return;
-    }
-
     const UINT reqSize = GetPhysicalMonitorMaxDimension();
-    for (const auto& path : adjacentPaths) {
-        PrewarmWallpaperThumbnail(pCache.Get(), path, reqSize);
-    }
+    EnterCriticalSection(&g_prewarmCs);
+    g_prewarmQueue = std::move(adjacentPaths);
+    g_prewarmReqSize = reqSize;
+    LeaveCriticalSection(&g_prewarmCs);
+    SetEvent(g_hPrewarmEvent);
 }
 
 void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
@@ -798,7 +878,7 @@ void DisconnectShell() {
     }
 
     g_seenDesktopGuids.clear();
-    g_warmedThumbnails.clear();
+    ClearPrewarmState();
 }
 
 HRESULT ConnectShell() {
@@ -963,6 +1043,14 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         SetEvent(g_hWndReadyEvent);
     }
 
+    InitializeCriticalSection(&g_prewarmCs);
+    g_prewarmCsInit = true;
+    g_stopPrewarm.store(false);
+    g_hPrewarmEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_hPrewarmEvent) {
+        g_hPrewarmThread = CreateThread(nullptr, 0, PrewarmThreadProc, nullptr, 0, nullptr);
+    }
+
     LoadSettings();
 
     // Start event-driven connection attempt without blocking message processing
@@ -974,7 +1062,26 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
-    // Unload path: restore original wallpapers only on shutdown
+    // Unload path: stop background prewarm worker before restoring wallpapers and freeing state
+    g_stopPrewarm.store(true);
+    if (g_hPrewarmEvent) {
+        SetEvent(g_hPrewarmEvent);
+    }
+    if (g_hPrewarmThread) {
+        WaitForSingleObject(g_hPrewarmThread, INFINITE);
+        CloseHandle(g_hPrewarmThread);
+        g_hPrewarmThread = nullptr;
+    }
+    if (g_hPrewarmEvent) {
+        CloseHandle(g_hPrewarmEvent);
+        g_hPrewarmEvent = nullptr;
+    }
+    if (g_prewarmCsInit) {
+        ClearPrewarmState();
+        DeleteCriticalSection(&g_prewarmCs);
+        g_prewarmCsInit = false;
+    }
+
     if (g_hWndMsg) {
         KillTimer(g_hWndMsg, TIMER_CONNECT);
         KillTimer(g_hWndMsg, TIMER_APPLY_DEBOUNCE);
@@ -1043,6 +1150,11 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     Wh_Log(L"Uninitializing Virtual Desktop Wallpaper Switch");
+
+    g_stopPrewarm.store(true);
+    if (g_hPrewarmEvent) {
+        SetEvent(g_hPrewarmEvent);
+    }
 
     if (g_hWorkerThread) {
         if (g_hWndMsg) {
