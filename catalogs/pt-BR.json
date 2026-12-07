@@ -21003,6 +21003,32 @@
         "version": "1.0"
       }
     },
+    "taskbar-keep-visible-on-hover": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796641271000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796641271000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "MightyPotato22",
+        "description": "Keeps the auto-hidden taskbar shown when you close Start or Search while the pointer is over it, instead of hiding it and showing it again",
+        "github": "https://github.com/MightyPotato22",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar auto-hide: stay up after closing Start",
+        "version": "0.2"
+      }
+    },
     "taskbar-keyboard-layout-flag": {
       "details": {
         "defaultSorting": 304,
@@ -21139,6 +21165,32 @@
         "license": "MIT",
         "name": "Taskbar Live HUD",
         "version": "1.2.3"
+      }
+    },
+    "taskbar-lock-pinned": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796641264000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796641264000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "grable",
+        "description": "Prevent pinned taskbar buttons from being rearranged",
+        "github": "https://github.com/grable0",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Lock Pinned Buttons",
+        "version": "1.0.0"
       }
     },
     "taskbar-margin": {
@@ -22692,6 +22744,33 @@
         ],
         "name": "Task Manager Network Speed in Bytes",
         "version": "1.3"
+      }
+    },
+    "taskmgr-startup-names": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796641277000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796641277000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "poohpiggy",
+        "description": "Fixes Win32 startup apps showing raw .exe filenames and empty publishers on first load in Windows 11 Task Manager.",
+        "github": "https://github.com/poohpiggy",
+        "include": [
+          "Taskmgr.exe"
+        ],
+        "license": "MIT",
+        "name": "Fix Task Manager Startup App Names",
+        "version": "1.0.0"
       }
     },
     "taskmgr-tab-slide-animation": {

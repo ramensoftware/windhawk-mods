@@ -2,12 +2,103 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-06T19:01:31.000Z</updated>
+    <updated>2026-12-07T11:01:17.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Fix Task Manager Startup App Names 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskmgr-startup-names#1964e45081d92b84e3917814435bca44f14b1133</id>
+        <link href="https://windhawk.net/mods/taskmgr-startup-names"/>
+        <updated>2026-12-07T11:01:17.000Z</updated>
+        <content type="html"><![CDATA[<h1>Fix Task Manager Startup App Names</h1>
+<p><img src="https://i.imgur.com/ussiZw7.png" alt="Before and After"></p>
+<p>Fixes a bug in Windows 11 (e.g., 26H2) Task Manager where non-Store (Win32) apps
+on the <strong>Startup apps</strong> page initially show raw <code>.exe</code> filenames (such as
+<code>OneDrive.exe</code>, <code>msedge.exe</code>, <code>steam.exe</code>) and an empty <strong>Publisher</strong> column on
+a cold launch, even though the files contain valid version metadata and
+<strong>Settings &gt; Apps &gt; Startup</strong> displays them properly.</p>
+<h2>Cause &amp; How This Mod Fixes It</h2>
+<p>Inside <code>WdcStartupMonitor::SetFileData</code>, <code>Taskmgr.exe</code> kicks off an asynchronous
+<code>FileInfoDataSource::LoadData</code> call and immediately invokes <code>GetData</code> without
+waiting for completion. On a cold cache, <code>GetData</code> returns <code>ERROR_NOT_FOUND</code>
+(<code>0x80070490</code>), falling back to the raw <code>.exe</code> filename, and
+<code>WdcStartupMonitor::DoEnumeration</code> never refreshes the name/publisher fields
+after the background read finishes.</p>
+<p>This mod hooks <code>WdcStartupMonitor::SetFileData</code> and
+<code>IAsyncDataProvider&lt;wstring, FileInfoDataUnit&gt;::GetData</code>. When <code>GetData</code> returns
+<code>ERROR_NOT_FOUND</code> while inside <code>SetFileData</code>, it briefly waits (in 5 ms steps,
+capped at 250 ms per item and 2000 ms per load) for the background read to
+complete so real app names and publishers appear immediately on the first load,
+without touching the registry or triggering a delayed UI refresh.</p>
+<p><em>Note: This mod requires symbols for <code>Taskmgr.exe</code>, which Windhawk downloads
+automatically on the first launch after installation.</em></p>
+<hr>
+<h1>修复任务管理器启动应用名称与发布者</h1>
+<p>修复 Windows 11（如 26H2）任务管理器首次打开**“启动应用”<strong>页时，非微软商店（Win32）程序全部显示为原始 <code>.exe</code> 文件名（如 <code>OneDrive.exe</code>、<code>msedge.exe</code>、<code>steam.exe</code>）且</strong>发布者**一栏空白的 Bug。</p>
+<p>本 Mod 在 <code>WdcStartupMonitor::SetFileData</code> 读取文件版本信息时短暂等待后台异步加载完成，使启动页首次打开即可直接显示正确的程序名称和发布者，无需延迟刷新，也不修改任何注册表。</p>
+]]></content>
+        <author>
+            <name>poohpiggy</name>
+            <uri>https://github.com/poohpiggy</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar auto-hide: stay up after closing Start 0.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-keep-visible-on-hover#aef04cf632375fa18ca4a9af08a221f2ffa7d48a</id>
+        <link href="https://windhawk.net/mods/taskbar-keep-visible-on-hover"/>
+        <updated>2026-12-07T11:01:11.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar auto-hide: stay up after closing Start</h1>
+<p>With <em>Automatically hide the taskbar</em> turned on, closing Start or Search while
+the pointer is over the taskbar makes the taskbar hide and then show again right
+away, because the pointer is still over it. This mod keeps the taskbar shown in
+that case. It hides as usual once the pointer leaves it.</p>
+<p>In the GIF, the first two times Search is closed, the taskbar hides and
+reappears because the pointer is still over it. With the mod enabled, it stays
+visible.</p>
+<p><img src="https://i.imgur.com/MvI2jXz.gif" alt="Demonstration"></p>
+<p><a href="https://files.catbox.moe/4c9dkq.mp4">Watch the full-quality video</a></p>
+<p>The mod works on the taskbars of all monitors. It requires Windows 11 with
+taskbar auto-hide turned on.</p>
+]]></content>
+        <author>
+            <name>MightyPotato22</name>
+            <uri>https://github.com/MightyPotato22</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Lock Pinned Buttons 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-lock-pinned#7d4ae239767ba251c6c20c9699e7e91d4f83be88</id>
+        <link href="https://windhawk.net/mods/taskbar-lock-pinned"/>
+        <updated>2026-12-07T11:01:04.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Lock Pinned Buttons</h1>
+<p>Prevents pinned taskbar buttons from being rearranged, and keeps the other
+buttons from being moved in front of them.</p>
+<ul>
+<li>Pinned buttons can't be moved, by dragging or with Alt+Shift+arrow keys.</li>
+<li>Other buttons can be rearranged among themselves, and moved past a pinned
+button toward the end of the taskbar, but not in front of a pinned button.</li>
+<li>An app pinned by dragging it to the taskbar is placed where it's dropped.</li>
+</ul>
+<p>To rearrange the pinned buttons, disable the mod temporarily.</p>
+<p>An app pinned while other apps are running can get its button after theirs,
+for example when it's pinned from the Start menu or from its own taskbar
+button. Unpinning a running app leaves its button among the pinned ones. In
+both cases, drag the buttons of the apps that aren't pinned to the end of the
+taskbar to keep the pinned buttons together.</p>
+<p>A secondary taskbar that doesn't show the pinned apps (&quot;Show my taskbar apps
+on&quot; set to one of the &quot;taskbar where window is open&quot; options) has no pinned
+buttons to keep in place, so its buttons can be rearranged freely.</p>
+<p>Only the Windows 11 taskbar is supported.</p>
+<p>Co-authored by <strong>m417z</strong></p>
+]]></content>
+        <author>
+            <name>grable</name>
+            <uri>https://github.com/grable0</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Registry Editor Modernizer 1.0]]></title>
         <id>https://windhawk.net/mods/registry-editor-modernizer#d38d8c44c4b4dfb90e18b2ae46e10cc800407081</id>
@@ -1273,280 +1364,6 @@ AleksaB98. This mod is an independent implementation.</p>
         <author>
             <name>HeyOkay</name>
             <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.0.0]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#3a786b0ef2449529eeac7d718f919d9566d25f51</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
-        <updated>2026-12-04T14:02:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Virtual Desktop Wallpaper Switch</h1>
-<p>Assigns, preloads, and coordinates distinct background wallpapers across virtual desktops on Windows 11 Version 24H2 and newer (Build 26100+).</p>
-<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/FluxDesk/main/assets/virtual-desktops-preview.jpg" alt="Distinct wallpapers per virtual desktop in Windows 11 Task View"></p>
-<h3>Key Features</h3>
-<ul>
-<li><strong>Per-Desktop Wallpapers</strong>: Assigns individual background images per virtual workspace from a folder or specific overrides.</li>
-<li><strong>Touchpad Preloading</strong>: Direct assignment through Windows 11 internal virtual desktop manager ensures backgrounds are preloaded for smooth trackpad swipe transitions.</li>
-<li><strong>Persistent Wallpaper Backup</strong>: Safely saves original desktop wallpaper paths to Windhawk mod storage before any assignment is applied, ensuring your original backgrounds can be restored even across Explorer restarts or reboots.</li>
-<li><strong>Isolated Tool Mod Design</strong>: Runs as a dedicated background tool mod process (<code>windhawk.exe</code>) making COM calls to the Immersive Shell, guaranteeing Explorer stability with zero in-process hooks.</li>
-</ul>
-<h3>System Changes and Persistence</h3>
-<ul>
-<li><strong>What Windows Stores</strong>: The mod assigns backgrounds using <code>IVirtualDesktopManagerInternal::SetDesktopWallpaper</code>. Windows persists per-desktop wallpapers in the user registry under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops\Desktops\{GUID}</code>.</li>
-<li><strong>Restoration on Exit</strong>: When <code>restoreOriginalOnUnload</code> is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.</li>
-</ul>
-<h3>Compatibility Note</h3>
-<ul>
-<li>Designed specifically for Windows 11 Version 24H2 and newer (Build 26100+).</li>
-<li>If using <strong>Wallpaper Engine</strong>: Open Wallpaper Engine Settings -&gt; General -&gt; uncheck &quot;Override wallpaper image&quot; so Windows native per-desktop backgrounds remain active.</li>
-</ul>
-<p>Source code, issue tracker &amp; roadmap: <a href="https://github.com/Dev-StudioCode/FluxDesk">GitHub Repository</a></p>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[PowerPoint Web Viewer 2.0.1.0]]></title>
-        <id>https://windhawk.net/mods/powerpoint-web-viewer#03f76e238d5348935d518830585872fadfa79bc8</id>
-        <link href="https://windhawk.net/mods/powerpoint-web-viewer"/>
-        <updated>2026-12-04T09:03:56.000Z</updated>
-        <content type="html"><![CDATA[<h1>PowerPoint Web Viewer</h1>
-<p><strong>Version 2.0.1.0 (Build 12)</strong> | <strong>Languages:</strong> English &amp; Tiếng Việt</p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/powerpointwebviewer/demopp.png" alt="PowerPoint Web Viewer Demo"></p>
-<p>PowerPoint Web Viewer Demo</p>
-<hr>
-<h2>English</h2>
-<p>Embeds live, interactive web pages (<code>http://localhost:...</code> or <code>https://...</code>) directly inside
-Microsoft PowerPoint slide shapes using <strong>Microsoft Edge WebView2</strong>, with automatic fallback
-to an installed Chromium browser (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) in
-borderless <code>--app</code> mode when WebView2 Runtime or <code>WebView2Loader.dll</code> is unavailable.</p>
-<p>Works in <strong>Slide Show</strong>, <strong>Edit Mode (main canvas)</strong>, and the <strong>left navigation thumbnail strip</strong>
-with 0ms DWM cloak on close/minimize, Backstage View auto-hide, event-driven COM sync, and
-Windows 10/11 restore-animation sync.</p>
-<h3>Network Access &amp; Security Disclosure</h3>
-<ul>
-<li><strong>Which hosts are contacted:</strong> Whatever <code>http://</code> or <code>https://</code> URL is placed inside a slide shape whose name or text starts with <code>WEBVIEW:</code> (there is no fixed host). By default (<strong><code>urlAccessPolicy = all</code></strong>), all <code>http://</code> and <code>https://</code> hosts are allowed — including in presentations received from others. You can restrict this in Mod Settings to <strong>Localhost only (<code>localOnly</code>)</strong>, <strong>Localhost + Allowed hosts (<code>allowlist</code>)</strong>, or <strong>Disabled (<code>disabled</code>)</strong>.</li>
-<li><strong>What is sent and received:</strong> Standard browser HTTP/HTTPS requests (IP address, User-Agent, and cookies stored in the mod's per-user browser profile inside Windhawk's mod storage folder). Pages are rendered over the slide with JavaScript enabled.</li>
-<li><strong>When requests happen:</strong> Automatically without an additional prompt as soon as a slide containing an allowed <code>WEBVIEW:</code> shape becomes the active slide in Normal View or Slide Show while PowerPoint is in the foreground (applies to any opened presentation whose URL matches your configured policy).</li>
-<li><strong>How to turn it off:</strong> Set <strong>URL access policy</strong> to <strong>Disabled</strong> in Mod Settings, or press <strong><code>Ctrl + Alt + W</code></strong> (registered only while PowerPoint is in the foreground; can be disabled in Settings) to temporarily pause overlays.</li>
-</ul>
-<h3>Compatibility &amp; <code>WebView2Loader.dll</code></h3>
-<ul>
-<li><strong>Microsoft PowerPoint:</strong> Office 2016, 2019, 2021, 2024, and Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) on Windows 10 and Windows 11.</li>
-<li><strong>Where to get <code>WebView2Loader.dll</code>:</strong> Microsoft 365 typically ships <code>WebView2Loader.dll</code> in Office's Program Files folder. Note that the <strong>WebView2 Runtime installer does not install <code>WebView2Loader.dll</code> globally</strong>; if your PowerPoint installation does not include it, <strong>Auto</strong> mode automatically switches to the Chromium <code>--app</code> fallback. To use WebView2 on Office 2016/2019, you can extract the architecture-matched <code>WebView2Loader.dll</code> (<code>build\native\x64\</code> or <code>build\native\x86\</code>) from the official <code>Microsoft.Web.WebView2</code> NuGet package into a protected folder and set its full path in <strong>Custom WebView2Loader.dll path</strong>.</li>
-</ul>
-<h3>Usage</h3>
-<ol>
-<li>In PowerPoint Edit Mode, insert a <strong>Rectangle</strong> shape and resize it to the desired area on your slide.</li>
-<li>Set the target URL using either method (<code>http://</code> is auto-added for <code>localhost</code> / local IPs, <code>https://</code> for domains):
-<ul>
-<li><strong>Direct text:</strong> Type <code>WEBVIEW:localhost:7860</code> or <code>WEBVIEW:https://example.com</code> inside the rectangle.</li>
-<li><strong>Selection Pane (<code>Alt + F10</code>):</strong> Rename the shape to <code>WEBVIEW:localhost:7860</code>.</li>
-</ul>
-</li>
-<li>If you want to restrict which hosts can be loaded (for example when opening presentations from untrusted sources), change <strong>URL access policy</strong> to <strong>Localhost only</strong>, <strong>Localhost + Allowed hosts</strong>, or <strong>Disabled</strong> in Mod Settings.</li>
-<li>Press <strong><code>Ctrl + Alt + W</code></strong> while PowerPoint is focused to temporarily pause/hide overlays when editing the URL or resizing the shape.</li>
-</ol>
-<hr>
-<h2>Tiếng Việt</h2>
-<p>Nhúng trực tiếp trang web tương tác (<code>http://localhost:...</code> hoặc <code>https://...</code>) vào khung hình
-trên slide Microsoft PowerPoint bằng <strong>Microsoft Edge WebView2</strong>, tự động chuyển sang trình duyệt
-nhân Chromium sẵn có (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) ở chế độ <code>--app</code>
-không viền nếu thiếu WebView2 Runtime hoặc <code>WebView2Loader.dll</code>.</p>
-<h3>Quyền truy cập mạng &amp; Bảo mật</h3>
-<ul>
-<li><strong>Máy chủ được kết nối:</strong> Bất kỳ địa chỉ <code>http://</code> hoặc <code>https://</code> nào ghi trong shape có tên hoặc nội dung bắt đầu bằng <code>WEBVIEW:</code> (không cố định máy chủ). <strong>Mặc định (<code>all</code>) cho phép tất cả địa chỉ <code>http://</code>/<code>https://</code></strong>, kể cả khi mở file <code>.pptx</code> của người khác. Bạn có thể giới hạn trong Cài đặt sang chỉ localhost (<code>localOnly</code>), danh sách tên miền cho phép (<code>allowlist</code>), hoặc tắt hẳn (<code>disabled</code>).</li>
-<li><strong>Dữ liệu gửi/nhận:</strong> Yêu cầu trình duyệt thông thường (địa chỉ IP, User-Agent và cookie lưu trong thư mục hồ sơ riêng theo từng người dùng Windows trong vùng lưu trữ của Windhawk). Trang web được hiển thị kèm JavaScript đè lên khung slide.</li>
-<li><strong>Thời điểm kích hoạt:</strong> Tự động tải không hỏi lại ngay khi slide có shape <code>WEBVIEW:</code> hợp lệ trở thành slide hiện tại (ở chế độ Chỉnh sửa hoặc Trình chiếu) khi PowerPoint đang ở cửa sổ nền trước.</li>
-<li><strong>Cách tắt:</strong> Chọn <strong>URL access policy = Disabled</strong> trong Cài đặt mod, hoặc nhấn <strong><code>Ctrl + Alt + W</code></strong> (chỉ đăng ký khi PowerPoint đang focus, có thể tắt phím tắt trong Cài đặt) để tạm ẩn khung.</li>
-</ul>
-<h3>Tương thích &amp; <code>WebView2Loader.dll</code></h3>
-<ul>
-<li><strong>Microsoft PowerPoint:</strong> Hỗ trợ Office 2016, 2019, 2021, 2024 và Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) trên Windows 10 và Windows 11.</li>
-<li><strong>Nguồn lấy <code>WebView2Loader.dll</code>:</strong> Bộ cài WebView2 Runtime không tự cài <code>WebView2Loader.dll</code> cho toàn hệ thống; nếu bản Office (như Office 2016/2019) không kèm sẵn file này, chế độ <strong>Auto</strong> sẽ tự chuyển sang trình duyệt Chromium <code>--app</code>. Nếu muốn dùng WebView2, có thể lấy <code>WebView2Loader.dll</code> đúng kiến trúc (<code>x64</code>/<code>x86</code>) từ gói NuGet chính thức <code>Microsoft.Web.WebView2</code> và điền đường dẫn đầy đủ vào mục <strong>Custom WebView2Loader.dll path</strong>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>caotu2005</name>
-            <uri>https://github.com/caotu2005</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Calendar 1.0]]></title>
-        <id>https://windhawk.net/mods/desktop-calendar#c1e163176c0e82032724c5148193deaace099929</id>
-        <link href="https://windhawk.net/mods/desktop-calendar"/>
-        <updated>2026-12-04T08:02:13.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Calendar</h1>
-<p>A desktop calendar for Windows 11 with read-only iCalendar subscriptions.
-It runs in its own Windhawk tool process. English is the fallback language;
-Spanish Windows UI languages use Spanish controls. Month and weekday names
-follow the user's regional settings.</p>
-<p>Add HTTPS or webcal subscriptions in Settings. Google Calendar provides a
-secret iCal address; iCloud provides a Public Calendar link. Anyone with a
-public iCloud link can read its events. Keep private calendar links secret.</p>
-<p>Switch between Compact, Month, Week, Day and Year using the tabs. Select a
-date to see its agenda, use the wheel to scroll events, and drag the title
-to move the panel. Settings control the initial view, dimensions, opacity,
-colors and the header. Today's weather, date and local time share one row,
-from left to right. Clock, date and weather sizes are independent and fitted to
-the available space, with extra panel height reserved for the calendar.
-Date format is editable: <code>dddd, d MMMM yyyy</code>, <code>dd/MM/yyyy</code>, or for Spanish
-<code>dddd, d 'de' MMMM 'de' yyyy</code>. Quote literal text with single quotes. Month and
-weekday names follow Windows regional settings. The viewed period stays on a
-separate line; navigation never changes today's header date or weather.
-Clock color and Date color each accept <code>auto</code> or <code>#RRGGBB</code>, independently of
-the weather. Automatic colors follow the theme accent and text respectively;
-custom colors adapt their contrast without overwriting the saved values.
-Short date formats leave more room in narrow panels; long text uses an ellipsis.
-Choose one of twelve saved themes: Original, Original light, Google Calendar
-light/dark, Apple Calendar light/dark, Acrylic (simulated glass), Floating Dock,
-Classic XP, Rosé Pine or Outlook light/dark. Original keeps its layout and
-custom colors. All five views and saved customization are preserved.
-Google places Today/arrows left of the period title, above a pill-tab strip;
-its agenda has a time rail. Apple places a segmented selector above the title,
-with date navigation to its right, circular selections and grouped event rows.
-Acrylic separates a centered title, floating controls and layered surfaces.
-It simulates tinted glass in GDI and does not apply native background blur.
-Dock uses centered navigation, a floating view strip, date tiles and event cards.
-Classic XP uses Tahoma, a blue title bar, framed buttons, raised tabs and a
-ruled agenda. Rosé Pine uses Consolas, an asymmetric title, accent rail and
-two-column event rows. Outlook uses a view ribbon, Today/arrows left of the
-title, calendar grids and meeting cards with their own time column.
-Light/dark variants share their family's geometry. These are visual adaptations,
-not exact replicas or account integrations. The top weather/date/clock row
-and its independent sizes and colors remain available in every theme.
-Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
-control stays available and the state is remembered after restarting.</p>
-<p>Compact view shows colored event dots; Month view shows event labels.
-Both use +N for events that do not fit. The refresh icon rotates during a
-refresh. Failed downloads retain the last valid data in memory for that source.
-Import issues and download failures are logged in Windhawk.</p>
-<p>In Weather, enter valid latitude and longitude (decimal degrees with a dot).
-Choose a place name, metric/imperial units, update interval, font, size and color.
-<code>auto</code> follows the calendar theme; <code>#RRGGBB</code> is adapted for readable contrast.
-Hover for feels-like temperature, today's high/low, humidity, wind and reading
-age; click to refresh when unlocked. Failed weather requests keep the last valid
-reading in memory for those coordinates and units. An asterisk marks failure or
-data older than 30 minutes or twice the interval, whichever is longer.
-Weather data: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
-<p>In Holidays, enter a five-digit Spanish INE municipality code (not a postal
-code), or an alternative holiday iCalendar URL. Published holidays and Sundays
-are highlighted. Municipal data comes from <a href="https://festivos.io/api">festivos.io</a>
-under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-<h2>Network access</h2>
-<p>Network access is off by default: all calendar URLs, the alternative holiday
-URL, municipality code and weather coordinates are empty. When configured, the widget sends
-HTTPS GET requests to each calendar URL and the alternative holiday URL.
-Otherwise, a valid municipality code enables three requests per refresh to
-<code>https://festivos.io/v1/&lt;year&gt;/municipio/&lt;INE-code&gt;.ics</code>, for the previous,
-current and next year. The year and municipality code are sent to festivos.io,
-revealing the approximate location. Calendar requests include the URL path
-and query, including any private access token. Requests happen on load, after
-settings changes, on manual refresh and every 15 minutes by default (minimum 5).
-WinHTTP uses automatic proxy detection, disables cookies and authentication,
-and identifies itself as <code>desktop-calendar/1.0</code>. Each response is limited to
-8 MiB of iCalendar text, parsed for display and never executed.</p>
-<p>Enabled weather with two valid coordinates sends HTTPS GET requests to
-<code>https://api.open-meteo.com/v1/forecast</code>, with coordinates rounded to three
-decimals, selected units and requested weather variables. Open-Meteo also sees
-the connection's IP address. Place names and calendar data are not sent to it.
-Weather uses the same WinHTTP policy above, with a 64 KiB JSON response limit.
-It refreshes on load, settings changes, every 10 minutes by default (5–60),
-after one minute on failure, on weather/refresh clicks, resume, time changes
-and local date changes. Results for changed coordinates or units are discarded.
-To stop all subsequent requests, clear subscription URLs and the municipality
-code, and clear either weather coordinate or disable weather.</p>
-<p>See the <a href="https://github.com/SharkIT-sys/calendar_desktop#readme">project README</a>
-for supported recurrence rules, exception handling and import limits.
-The mod's code uses the <a href="https://github.com/SharkIT-sys/calendar_desktop/blob/main/LICENSE">MIT license</a>.</p>
-<h2>Screenshots</h2>
-<p>The previews below show the Spanish interface rendered from the current source,
-with fixed demonstration events, date/time and synthetic weather. They do not
-show verified live weather or private subscriptions. Reproduce the full gallery
-with <code>tests/render-gallery.ps1</code> in the project repository. Previews are 260 px
-wide (640 px for the theme gallery); click an image for its full-size capture.</p>
-<h3>Compact view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-compacta.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png" alt="Compact view"></a></p>
-<h3>Month view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-mes.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png" alt="Month view"></a></p>
-<h3>Week view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-semana.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png" alt="Week view"></a></p>
-<h3>Day view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-dia.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png" alt="Day view"></a></p>
-<h3>Year view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-ano.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png" alt="Year view"></a></p>
-<h3>Twelve themes</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/galeria-temas.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/galeria-temas.png" alt="All twelve themes"></a></p>
-<p><a href="https://github.com/SharkIT-sys/calendar_desktop/tree/main/docs/images/themes">All 60 theme/view previews</a>.
-Theme is the first option in Settings. Each preview opens its full-size capture.</p>
-<h3>Weather details and custom header</h3>
-<p>Synthetic weather readings in the hover card, followed by independent clock/date
-colors and sizes, both drawn by the actual widget renderer.</p>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/detalle-tiempo.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/detalle-tiempo.png" alt="Weather details"></a></p>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/cabecera-personalizada.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/cabecera-personalizada.png" alt="Custom header"></a></p>
-<h2>Español</h2>
-<p>Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
-las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
-su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
-con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
-Los meses y días siguen la configuración regional de Windows.
-Tema ofrece doce opciones: Original, Original claro, Google Calendar claro/oscuro,
-Apple Calendar claro/oscuro, Acrylic (cristal simulado), Dock flotante, Clásico XP,
-Rosé Pine y Outlook claro/oscuro. Original conserva su distribución y colores;
-se mantienen las cinco vistas y los ajustes guardados en todas las familias.
-Google coloca Hoy/flechas a la izquierda del título, sobre las pestañas, y usa
-agenda con columna horaria. Apple sitúa el selector segmentado sobre el título,
-con navegación a su derecha, fechas circulares y eventos agrupados.
-Acrylic separa título centrado, controles flotantes y superficies por capas:
-simula cristal mediante GDI, sin desenfoque nativo. Dock usa navegación centrada,
-selector flotante, fechas en teselas y eventos en tarjetas. Clásico XP combina
-Tahoma, barra azul, botones enmarcados, pestañas con relieve y agenda con líneas.
-Rosé Pine usa Consolas, título asimétrico, guía de acento y agenda en dos columnas.
-Outlook coloca la cinta de vistas sobre Hoy/flechas y el título, con cuadrícula
-y tarjetas de reuniones con columna horaria. Las variantes clara/oscura comparten
-la distribución de su familia. Son adaptaciones visuales, no réplicas exactas
-ni conexiones nuevas de cuentas.
-El tiempo de hoy, la fecha y la hora comparten la misma fila, de izquierda a derecha.
-Hora, fecha y tiempo tienen tamaños independientes; el panel reserva espacio
-para evitar solapamientos y conservar el estilo de los temas.
-Color de la hora y Color de la fecha admiten <code>auto</code> o <code>#RRGGBB</code>, por separado.
-En automático siguen el acento y el texto del tema, respectivamente. Los colores
-personalizados adaptan su contraste sin sobrescribir el valor guardado.
-Formato de la fecha permite elegir su contenido y orden, por ejemplo
-<code>dddd, d 'de' MMMM 'de' yyyy</code>, <code>dd/MM/yyyy</code> o <code>'Hoy: 'dddd d</code>.
-El periodo consultado se muestra aparte, sin cambiar la fecha actual.
-En Tiempo meteorológico configura las coordenadas, unidades, intervalo,
-fuente, tamaño y color (<code>auto</code> o <code>#RRGGBB</code>, con contraste adaptado al tema).
-Pasa el ratón para ver los detalles; pulsa para actualizar si está desbloqueado.
-Un asterisco avisa de fallo o datos antiguos; se conserva la última lectura
-válida en memoria para esas coordenadas y unidades.</p>
-<h3>Acceso a la red</h3>
-<p>Desactivado por defecto, incluidas las coordenadas meteorológicas vacías.
-Al configurar suscripciones, se envían peticiones
-HTTPS a sus enlaces, incluidos los tokens privados que contengan. Un código
-INE válido sin enlace alternativo genera tres peticiones a festivos.io por
-actualización: año anterior, actual y siguiente. El código y el año se envían
-a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
-guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
-Se usa detección automática de proxy, sin cookies ni autenticación, con el
-agente <code>desktop-calendar/1.0</code>. Cada respuesta admite hasta 8 MiB de texto
-iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
-Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
-<code>api.open-meteo.com/v1/forecast</code>. Se envían las coordenadas redondeadas a tres
-decimales, unidades y variables solicitadas; el servicio también recibe la IP.
-El nombre del lugar y los calendarios no se envían a Open-Meteo.
-La consulta es independiente: al cargar, guardar ajustes, cada 10 minutos por
-defecto (5–60), al minuto si falla, al pulsar el tiempo o actualizar, al reanudar
-el equipo y al cambiar la hora o el día local. Respuestas JSON de hasta 64 KiB,
-con la misma política WinHTTP anterior. Datos de Open-Meteo bajo CC BY 4.0.
-Vacía los enlaces y el código municipal, y desactiva el tiempo o vacía una de
-sus coordenadas para detener todas las consultas posteriores.</p>
-]]></content>
-        <author>
-            <name>SharkIT-sys</name>
-            <uri>https://github.com/SharkIT-sys</uri>
         </author>
     </entry>
 </feed>

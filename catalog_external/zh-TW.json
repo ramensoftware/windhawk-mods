@@ -235,6 +235,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "bluetooth-device-actions": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796641446427,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796641446427,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "juliazero",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32",
+        "description": "Connect, disconnect and remove Bluetooth devices directly from Quick Settings, including game controllers.",
+        "github": "https://github.com/juliazero",
+        "include": [
+          "SystemSettings.exe",
+          "ShellHost.exe"
+        ],
+        "name": "Bluetooth Device Actions",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8390",
+      "source": {
+        "sha256": "903e0299c090df4660391b6f476be0b658c7b2f9811e9123ee8bea197354e024",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15f43d5a12d7d622d638c3ebaef9c8906f1a855b/mods/bluetooth-device-actions.wh.cpp"
+      }
+    },
     "center-all-windows": {
       "details": {
         "defaultSorting": 9,
@@ -1949,36 +1981,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
       }
     },
-    "taskbar-keep-visible-on-hover": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796566010135,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796566010135,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "MightyPotato22",
-        "description": "Keeps the auto-hidden taskbar shown when you close Start or Search while the pointer is over it, instead of hiding it and showing it again",
-        "github": "https://github.com/MightyPotato22",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Taskbar auto-hide: stay up after closing Start",
-        "version": "0.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8375",
-      "source": {
-        "sha256": "5e7f5d1c1116d954df3f7b46e26dd46313e46ffa34ae1cae4baf0263e2a193a0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/455b779b578502e61ae279345c4eb0d9b08c3a8c/mods/taskbar-keep-visible-on-hover.wh.cpp"
-      }
-    },
     "taskbar-live-hud-radar-fork": {
       "details": {
         "defaultSorting": 10,
@@ -2006,36 +2008,6 @@
       "source": {
         "sha256": "9f00815ea8887b26e58268d2356cdd98c5116164d11310df91a274f96d20998e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/220067a9480d3ceb66acb3910114c21f6ac8e90b/mods/taskbar-live-hud-radar-fork.wh.cpp"
-      }
-    },
-    "taskbar-lock-pinned": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796486984658,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796566010135,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "grable",
-        "description": "Prevent pinned taskbar buttons from being rearranged",
-        "github": "https://github.com/grable0",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Taskbar Lock Pinned Buttons",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8374",
-      "source": {
-        "sha256": "990a257915165a914c7503d181937e24fa6b34845c36685a042355eef8887dbb",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c7aaea6a2fef240cc948d4276c29be34fa81a94/mods/taskbar-lock-pinned.wh.cpp"
       }
     },
     "taskbar-news-ticker": {
@@ -2245,41 +2217,6 @@
       "source": {
         "sha256": "6f00fcb659ce20b478220eb6ba2bbd44fbcd9afc3572f6ba98b93cfd09a0db67",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44ab63376ca3b20410133f510ae1a10d9b38b/mods/taskbar-wireless-battery.wh.cpp"
-      }
-    },
-    "taskmgr-startup-names": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796555253270,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796555253270,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "poohpiggy",
-        "description": "修复 Windows 11 任务管理器首次打开“启动应用”页时，Win32 程序显示原始 .exe 文件名且发布者空白的问题。",
-        "github": "https://github.com/poohpiggy",
-        "include": [
-          "Taskmgr.exe"
-        ],
-        "license": "MIT",
-        "name": "修复任务管理器启动应用名称与发布者",
-        "version": "1.0.0"
-      },
-      "metadataEnglish": {
-        "description": "Fixes Win32 startup apps showing raw .exe filenames and empty publishers on first load in Windows 11 Task Manager.",
-        "name": "Fix Task Manager Startup App Names"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8402",
-      "source": {
-        "sha256": "517ce094765da3b118eea0034ef137addb0381f284373b5ae7f93542bb04edec",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0eff77fb05d86adc719b368b62ad8eb1ff00f1eb/mods/taskmgr-startup-names.wh.cpp"
       }
     },
     "three-zones-taskbar": {
