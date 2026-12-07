@@ -521,6 +521,8 @@ Everything below is in the mod settings. Defaults are shown in brackets.
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <windhawk_utils.h>
+#include <memory>
+#include <map>
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -2059,6 +2061,13 @@ static bool SpringTowards(double& value,
                           double seconds,
                           double dt,
                           double damping = 1.0) {
+    auto bad = [](double v) { return !std::isfinite(v); };
+    if (bad(value) || bad(velocity) || bad(target) || bad(seconds) ||
+        bad(dt) || bad(damping) || seconds <= 0.0) {
+        value = bad(target) ? 0.0 : target;
+        velocity = 0;
+        return false;
+    }
     if (!(g_cfg.anim && !g_reducedMotion)) {
         bool jumped = value != target || velocity != 0;
         value = target;
@@ -2072,6 +2081,11 @@ static bool SpringTowards(double& value,
                      2 * damping * omega * velocity) *
                     h;
         value += velocity * h;
+        if (bad(value) || bad(velocity)) {
+            value = target;
+            velocity = 0;
+            return false;
+        }
     }
     if (fabs(target - value) < 0.001 && fabs(velocity) < 0.01) {
         value = target;
@@ -4958,7 +4972,8 @@ static int ParseLNode(const wchar_t*& p, LTree& t) {
     return (int)t.n.size() - 1;
 }
 static const LTree& TreeFor(const std::wstring& spec) {
-    static std::unordered_map<std::wstring, LTree> cache;
+    // std::map keeps element addresses stable (no rehash), so g_sel.tree stays valid.
+    static std::map<std::wstring, LTree> cache;
     auto it = cache.find(spec);
     if (it != cache.end())
         return it->second;
@@ -5155,14 +5170,21 @@ static void LayoutCells(const LTree& t,
                         int gap,
                         int hit,
                         std::vector<RECT>& cells,
-                        std::vector<DivInfo>* divs) {
+                        std::vector<DivInfo>* divs,
+                        int depth = 0) {
+    if (depth > 64 || ni < 0 || ni >= (int)t.n.size())
+        return;
     const LNode& nd = t.n[ni];
     if (nd.leaf >= 0) {
         if (nd.leaf < (int)cells.size())
             cells[nd.leaf] = rc;
         return;
     }
-    float r = ratios[ni];
+    if (nd.a < 0 || nd.b < 0 || nd.a >= (int)t.n.size() || nd.b >= (int)t.n.size())
+        return;
+    float r = (ni < (int)ratios.size()) ? ratios[ni] : 0.5f;
+    if (!std::isfinite(r)) r = 0.5f;
+    r = fminf(0.85f, fmaxf(0.15f, r));
     RECT A = rc, B = rc;
     int half = gap / 2;
     if (nd.vert) {
@@ -5186,8 +5208,8 @@ static void LayoutCells(const LTree& t,
                  {rc.left, y - hit / 2, rc.right, y - hit / 2 + hit},
                  rc});
     }
-    LayoutCells(t, ratios, nd.a, A, gap, hit, cells, divs);
-    LayoutCells(t, ratios, nd.b, B, gap, hit, cells, divs);
+    LayoutCells(t, ratios, nd.a, A, gap, hit, cells, divs, depth + 1);
+    LayoutCells(t, ratios, nd.b, B, gap, hit, cells, divs, depth + 1);
 }
 
 // ---- Collage state ----
@@ -5874,19 +5896,29 @@ static PGeo PanelGeometry(int n) {
     GetMonitorInfoW(PillMonitor(), &mi);
     float aw = (float)(mi.rcWork.right - mi.rcWork.left),
           ah = (float)(mi.rcWork.bottom - mi.rcWork.top);
+    if (aw < 1.f) aw = 16.f;
+    if (ah < 1.f) ah = 9.f;
     int top = Sc(184), bottom = H - Sc(66), ph = bottom - top;
+    if (ph < 40) ph = 40;
     int pw = (int)(ph * aw / ah);
-    if (pw > W - 2 * pad) {
-        pw = W - 2 * pad;
+    int maxPw = W - 2 * pad;
+    if (maxPw < 40) maxPw = 40;
+    if (pw > maxPw) {
+        pw = maxPw;
         ph = (int)(pw * ah / aw);
     }
+    if (ph < 40) ph = 40;
+    if (pw < 40) pw = 40;
     int pl = (W - pw) / 2, pt = top + ((bottom - top) - ph) / 2;
     g.prev = {pl, pt, pl + pw, pt + ph};
     g.inner = g.prev;
     InflateRect(&g.inner, -Sc(6), -Sc(6));
-    if (n >= 2 && g_sel.n == n && g_sel.tree) {
+    if (n >= 2 && g_sel.n == n && g_sel.tree && !g_sel.tree->n.empty()) {
+        std::vector<float> ratios = g_sel.ratios;
+        if (ratios.size() < g_sel.tree->n.size())
+            ratios.resize(g_sel.tree->n.size(), 0.5f);
         g.cells.assign(n, RECT{});
-        LayoutCells(*g_sel.tree, g_sel.ratios, 0, g.inner, Sc(5), Sc(14),
+        LayoutCells(*g_sel.tree, ratios, 0, g.inner, Sc(5), Sc(14),
                     g.cells, &g.divs);
     }
     g.reset = {W - pad - Sc(128), H - Sc(48), W - pad, H - Sc(48) + Sc(32)};
@@ -5910,6 +5942,9 @@ static RECT AnimCell(HWND h, const RECT& fallback) {
     if (it == g_panelAnim.end() || !it->second.init)
         return fallback;
     const PAnim& a = it->second;
+    if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(a.w) ||
+        !std::isfinite(a.h))
+        return fallback;
     return {(LONG)lround(a.x), (LONG)lround(a.y), (LONG)lround(a.x + a.w),
             (LONG)lround(a.y + a.h)};
 }
@@ -5925,29 +5960,41 @@ static bool PanelAnimate(const std::vector<HWND>& set, double dt) {
     bool moving = false;
     const bool direct = g_panel.dragDiv || g_col.instant;
     for (int i = 0; i < (int)pg.cells.size() && i < n; i++) {
-        PAnim& a = g_panelAnim[set[i]];
+        HWND hw = set[i];
+        auto itA = g_panelAnim.find(hw);
+        if (itA == g_panelAnim.end())
+            itA = g_panelAnim.emplace(hw, PAnim{}).first;
+        PAnim a = itA->second; // copy: avoid reference invalidation on rehash
         const RECT& t = pg.cells[i];
         double tx = t.left, ty = t.top, tw = t.right - t.left, th = t.bottom - t.top;
+        if (!std::isfinite(tx) || !std::isfinite(ty) || !std::isfinite(tw) ||
+            !std::isfinite(th)) {
+            a = {};
+            g_panelAnim[hw] = a;
+            continue;
+        }
         if (!a.init || direct) {
             a.x = tx; a.y = ty; a.w = tw; a.h = th;
             a.vx = a.vy = a.vw = a.vh = 0;
             a.init = true;
+            g_panelAnim[hw] = a;
             continue;
         }
         moving |= SpringTowards(a.x, a.vx, tx, 0.16, dt, 1.0);
         moving |= SpringTowards(a.y, a.vy, ty, 0.16, dt, 1.0);
         moving |= SpringTowards(a.w, a.vw, tw, 0.16, dt, 1.0);
         moving |= SpringTowards(a.h, a.vh, th, 0.16, dt, 1.0);
+        g_panelAnim[hw] = a;
     }
-    if (g_panel.dragCell) {
+    if (g_panel.dragCell && g_panel.press.i >= 0 && g_panel.press.i < n) {
         if (!g_panelGhost.init) {
             g_panelGhost.x = g_panel.cur.x;
             g_panelGhost.y = g_panel.cur.y;
             g_panelGhost.vx = g_panelGhost.vy = 0;
             g_panelGhost.init = true;
         }
-        moving |= SpringTowards(g_panelGhost.x, g_panelGhost.vx, g_panel.cur.x, 0.05, dt, 1.0);
-        moving |= SpringTowards(g_panelGhost.y, g_panelGhost.vy, g_panel.cur.y, 0.05, dt, 1.0);
+        moving |= SpringTowards(g_panelGhost.x, g_panelGhost.vx, (double)g_panel.cur.x, 0.05, dt, 1.0);
+        moving |= SpringTowards(g_panelGhost.y, g_panelGhost.vy, (double)g_panel.cur.y, 0.05, dt, 1.0);
     } else
         g_panelGhost.init = false;
     return moving;
@@ -5995,10 +6042,12 @@ static void DrawLayoutMini(gp::Graphics& g,
 }
 static void RenderPanel(const std::vector<HWND>& set) {
     int W = g_panel.W, H = g_panel.H, pad = Sc(22), n = (int)set.size();
-    if (W < 2 || !g_panel.cv.Ensure(W, H, false))
+    if (W < 2 || H < 2 || !g_panel.cv.Ensure(W, H, false))
         return;
     Canvas& c = g_panel.cv;
     c.Clear(W, H);
+    if (!c.g)
+        return;
     gp::Graphics& g = *c.g;
     Theme th = CurTheme();
     bool gl = g_panel.glass.ok;
@@ -6133,8 +6182,8 @@ static void RenderPanel(const std::vector<HWND>& set) {
                   gh, 2.f);
     }
     if (g_panel.dragCell && g_panel.press.i >= 0 &&
-        g_panel.press.i <
-            (int)pg.cells.size()) {  // the dragged cell follows the cursor
+        g_panel.press.i < (int)pg.cells.size() &&
+        g_panel.press.i < (int)set.size()) {  // the dragged cell follows the cursor
         RECT rc = pg.cells[g_panel.press.i];
         float w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
         float x = (float)g_panelGhost.x - w / 2, y = (float)g_panelGhost.y - h / 2;
@@ -6217,14 +6266,22 @@ static void OpenPanel() {
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
     GetMonitorInfoW(PillMonitor(), &mi);
+    int workW = mi.rcWork.right - mi.rcWork.left;
+    int workH = mi.rcWork.bottom - mi.rcWork.top;
+    if (workW < 200) workW = 800;
+    if (workH < 200) workH = 600;
     int W = Sc(720), H = Sc(520);
-    W = imin(W, (mi.rcWork.right - mi.rcWork.left) - Sc(40));
-    H = imin(H, (mi.rcWork.bottom - mi.rcWork.top) - Sc(40));
+    W = imin(W, workW - Sc(40));
+    H = imin(H, workH - Sc(40));
+    W = iclamp(W, Sc(360), workW);
+    H = iclamp(H, Sc(260), workH);
     g_panel.W = W;
     g_panel.H = H;
     g_panel.x = (mi.rcWork.left + mi.rcWork.right - W) / 2;
     g_panel.y = (mi.rcWork.top + mi.rcWork.bottom - H) / 2;
     g_panel.r = (float)Sc(22);
+    if (g_panel.W < 40 || g_panel.H < 40)
+        return;
     g_panel.hot = g_panel.press = {PK_NONE, -1};
     g_panelAnim.clear();
     g_panelAnimating = false;
@@ -6251,6 +6308,15 @@ static bool PanelStep(double dt) {
     bool open = g_panel.target > 0, shown = IsWindowVisible(g_panel.hwnd) != 0;
     if (!open && !shown)
         return false;
+    if (g_panel.W < 40 || g_panel.H < 40) {
+        g_panel.target = 0;
+        g_panel.alpha = 0;
+        g_panel.vel = 0;
+        g_panelAnimating = false;
+        ShowWindow(g_panel.hwnd, SW_HIDE);
+        GlassHide(g_panel.glass);
+        return false;
+    }
     bool moving = SpringTowards(g_panel.alpha, g_panel.vel, g_panel.target,
                                 0.34, dt, 0.8);
     if (!moving && !g_panel.dirty && !g_panelAnimating && shown)
@@ -6280,7 +6346,7 @@ static bool PanelStep(double dt) {
                    a);
     if (!shown)
         RaiseOwn();
-    return moving || am || open;
+    return moving || am;
 }
 static void ColSetLayout(int idx) {
     int n = g_sel.n;
