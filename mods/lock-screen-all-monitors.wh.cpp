@@ -35,6 +35,14 @@ blur and darken the same way. It plays while the lock or password screen is up,
 from its first frame at each lock, and pauses while the display is off. A video
 across all monitors plays once, so every monitor shows the same frame.
 
+**One media per monitor** comes with Display 1, Display 2 and Display 3
+filled in: Display 1 is the main monitor, then the others from left to
+right. Add entries for more. Text in brackets after the number is a note
+for you, such as "Display 2 (HP M27h, HDMI 1)". "main" or a device name
+such as `\\.\DISPLAY2` work too; an empty name or one of your own takes the
+next monitor without an entry. Monitors without media use the Windows
+wallpaper.
+
 On the main monitor the mod shows its own copy of the media over Windows' and
 moves it with the others. Your Windows lock screen picture isn't changed. While
 the lock comes on, the mod briefly covers the main monitor too (Windows shows its
@@ -94,14 +102,23 @@ screen part off until you change a setting.
   $name: Media across all monitors
   $description: Full path to an image or a video
 - images:
-  - - monitor: ""
+  - - monitor: Display 1
       $name: Monitor
-      $description: main, DISPLAY2, or empty for the next one
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 2
+      $name: Monitor
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 3
+      $name: Monitor
     - image: ""
       $name: Media
       $description: Full path to an image or a video
   $name: Per-monitor media
-  $description: For "One media per monitor". Monitors without media use the Windows wallpaper
+  $description: For "One media per monitor". Display 1 is the main monitor, then left to right; text in brackets is a note. Monitors without media use the Windows wallpaper
 - motion: elegance
   $name: Mouse motion
   $options:
@@ -4799,11 +4816,13 @@ Config ReadConfig() {
     c.mode = StringSetting(L"wallpaper");
     c.spanImage = NormalizePath(StringSetting(L"spanImage"));
     for (int i = 0; i < 16; ++i) {
+        std::wstring monitor = NormalizePath(StringSetting(L"images[%d].monitor", i));
         std::wstring image = NormalizePath(StringSetting(L"images[%d].image", i));
-        if (image.empty())
+        // An entry with neither ends the list. One without media keeps its
+        // monitor on the Windows wallpaper.
+        if (monitor.empty() && image.empty())
             break;
-        c.images.emplace_back(NormalizePath(StringSetting(L"images[%d].monitor", i)),
-                              image);
+        c.images.emplace_back(std::move(monitor), std::move(image));
     }
     c.motion = StringSetting(L"motion");
     c.blur = std::clamp(_wtoi(StringSetting(L"blur").c_str()), 0, 5);
@@ -4926,6 +4945,84 @@ std::vector<Source> WindowsSources(const std::vector<Display>& displays) {
     return out;
 }
 
+// A Monitor field without its note: "Display 2 (HP M27h)" is "Display 2".
+std::wstring WithoutNote(std::wstring s) {
+    if (!s.empty() && s.back() == L')')
+        if (size_t open = s.rfind(L'('); open != std::wstring::npos)
+            s.erase(open);
+    size_t first = s.find_first_not_of(L' ');
+    if (first == std::wstring::npos)
+        return L"";
+    return s.substr(first, s.find_last_not_of(L' ') - first + 1);
+}
+// "Display 2", "Display2" or "Monitor 2": 2. Zero when it isn't one.
+int Ordinal(const std::wstring& s) {
+    for (const wchar_t* word : {L"display", L"monitor"}) {
+        size_t at = wcslen(word);
+        if (s.size() <= at || _wcsnicmp(s.c_str(), word, at))
+            continue;
+        while (at < s.size() && s[at] == L' ')
+            ++at;
+        int number = 0;
+        for (; at < s.size(); ++at) {
+            if (s[at] < L'0' || s[at] > L'9' || number > 999)
+                return 0;
+            number = number * 10 + (s[at] - L'0');
+        }
+        return number;
+    }
+    return 0;
+}
+// Takes the next monitor without an entry (see NamedMonitor).
+constexpr int kNextFree = -2;
+// The monitor a Monitor field names: "Display 2" counts as Displays() sorts
+// them (the main monitor first, then left to right); "main" and the device
+// name ("\\.\DISPLAY2") name one wherever it sits. -1: none connected.
+// kNextFree: empty, or a name of your own.
+int NamedMonitor(const std::wstring& field, const std::vector<Display>& displays) {
+    std::wstring s = WithoutNote(field);
+    if (s.empty())
+        return kNextFree;
+    if (int number = Ordinal(s))
+        return size_t(number) <= displays.size() ? number - 1 : -1;
+    const bool main = !_wcsicmp(s.c_str(), L"main");
+    const bool device = s.rfind(L"\\\\.\\", 0) == 0;
+    for (size_t k = 0; k < displays.size(); ++k)
+        if ((main && displays[k].primary) ||
+            (device && !_wcsicmp(s.c_str() + 4, displays[k].device.c_str())))
+            return int(k);
+    return main || device ? -1 : kNextFree;
+}
+// Which monitor each Per-monitor media entry goes to (-1: none). Entries that
+// name a monitor go first, so a name of your own can't take it; within each
+// kind the first entry wins.
+std::vector<int> AssignMonitors(const std::vector<std::wstring>& fields,
+                                const std::vector<Display>& displays) {
+    std::vector<int> at(fields.size(), -1);
+    std::vector<bool> taken(displays.size());
+    for (size_t i = 0; i < fields.size(); ++i) {
+        int k = NamedMonitor(fields[i], displays);
+        if (k >= 0 && !taken[size_t(k)]) {
+            taken[size_t(k)] = true;
+            at[i] = k;
+        } else if (k == kNextFree) {
+            at[i] = kNextFree;
+        }
+    }
+    for (size_t i = 0; i < fields.size(); ++i) {
+        if (at[i] != kNextFree)
+            continue;
+        at[i] = -1;
+        for (size_t k = 0; k < displays.size(); ++k)
+            if (!taken[k]) {
+                taken[k] = true;
+                at[i] = int(k);
+                break;
+            }
+    }
+    return at;
+}
+
 std::vector<Source> PlanSources(const Config& c,
                                 const std::vector<Display>& displays) {
     std::vector<Source> windows = WindowsSources(displays);
@@ -4939,31 +5036,16 @@ std::vector<Source> PlanSources(const Config& c,
     }
     if (c.mode != L"each")
         return windows;
+    std::vector<std::wstring> fields;
+    for (const auto& entry : c.images)
+        fields.push_back(entry.first);
+    const std::vector<int> at = AssignMonitors(fields, displays);
     std::vector<Source> out = windows;
-    std::vector<bool> taken(displays.size());
-    for (const auto& [selector, image] : c.images) {
-        int index = -1;
-        if (selector.empty()) {
-            for (size_t k = 0; k < displays.size() && index < 0; ++k)
-                if (!taken[k])
-                    index = int(k);
-        } else if (!_wcsicmp(selector.c_str(), L"main")) {
-            for (size_t k = 0; k < displays.size(); ++k)
-                if (displays[k].primary)
-                    index = int(k);
-        } else {
-            std::wstring name = selector;
-            if (name.rfind(L"\\\\.\\", 0) == 0)
-                name = name.substr(4);
-            for (size_t k = 0; k < displays.size(); ++k)
-                if (!_wcsicmp(name.c_str(), displays[k].device.c_str()))
-                    index = int(k);
-        }
-        if (index < 0 || taken[size_t(index)])
+    for (size_t i = 0; i < at.size(); ++i) {
+        if (at[i] < 0 || c.images[i].second.empty())
             continue;
-        taken[size_t(index)] = true;
-        out[size_t(index)].path = image;
-        out[size_t(index)].fit = Fit::Fill;
+        out[size_t(at[i])].path = c.images[i].second;
+        out[size_t(at[i])].fit = Fit::Fill;
     }
     return out;
 }
@@ -6205,6 +6287,11 @@ bool Prepare(bool force) {
     std::vector<VideoCut> videoCuts;
     std::wstring lockPicture;
     double started = ClockMs();
+    for (size_t i = 0; i < displays.size(); ++i)
+        Trace(L"Display %d: %s (%ld,%ld,%ld,%ld), media %s", int(i + 1),
+              displays[i].device.c_str(), displays[i].rect.left, displays[i].rect.top,
+              displays[i].rect.right, displays[i].rect.bottom,
+              sources[i].path.empty() ? L"(Windows wallpaper)" : sources[i].path.c_str());
     for (size_t i = 0; i < displays.size(); ++i) {
         const Display& d = displays[i];
         const Source& s = sources[i];
