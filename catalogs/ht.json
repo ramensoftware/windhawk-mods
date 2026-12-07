@@ -20605,7 +20605,7 @@
         "ratingUsers": 892,
         "reviews": 0,
         "trendingSorting": -0.9088544876795356,
-        "updated": 1794344437000,
+        "updated": 1796659247000,
         "users": 34625
       },
       "metadata": {
@@ -20613,8 +20613,8 @@
           "x86-64"
         ],
         "author": "Salyts",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwindowsapp -lshell32 -lgdi32 -lgdiplus -lshlwapi -lwindowscodecs -ldwmapi -lshcore -lksuser -ladvapi32",
-        "description": "A media player built into the Windows 11 taskbar in native Fluent Design: album art, track info, media controls, an audio visualizer and a mini player popup.",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwindowsapp -lshell32 -lgdi32 -lgdiplus -lshlwapi -lwindowscodecs -ldwmapi -lshcore -lksuser -ladvapi32 -lpowrprof -lwinmm -lwinhttp",
+        "description": "A media player built into the Windows 11 taskbar in native Fluent Design: album art, track info, media controls, synced lyrics, an audio visualizer and a mini player popup.",
         "donateUrl": "https://buymeacoffee.com/tfmp",
         "github": "https://github.com/Salyts",
         "homepage": "https://discord.gg/vdSrFVMY6J",
@@ -20623,7 +20623,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Fluent Media Player",
-        "version": "1.7.0"
+        "version": "1.7.1"
       }
     },
     "taskbar-folder-menus": {
