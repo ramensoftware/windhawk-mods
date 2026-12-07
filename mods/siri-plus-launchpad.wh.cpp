@@ -21495,6 +21495,7 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
         if (g_openFolderIndex >= 0) BuildMainItems(g_mainItems);
         RebuildLayout(); ComputeLayout(); Render();
     }
+    if (iconPixels != IconPixels()) SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);   // (the size changed while it was read: again at the new one)
 }
 
 void UndoFolderAt(int index) {
@@ -23595,7 +23596,8 @@ void CfgApplySettings() {
     // What opening the launcher would do, done now (the settings are shown inside the open launcher): a Phone category
     // just turned on reads Phone Link, and a new icon size reads the apps' icons again at that size
     if (g_settings.phoneEnabled && !phoneWas) PhoneRefresh(false);
-    if (g_appsLoaded && g_appsIconPixels != IconPixels()) StartLoadingApps();
+    // (a slider sends many sizes, and a list being read isn't restarted: read once, at the last size, when the worker is free)
+    if (g_appsLoaded && g_appsIconPixels != IconPixels()) SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);
     timerpill::Update(); timertoast::Update();
     g_fileStatus.clear();
     ComputeLayout();
@@ -24988,7 +24990,8 @@ void MaybeShowWhatsNew() {
     WCHAR seen[32] = {};
     Wh_GetStringValue(L"whatsNewSeen", seen, ARRAYSIZE(seen));
     // The card tells about a feature release (2.0): a fix release after it (2.0.1) doesn't show it again
-    if (!g_wnd || !wcscmp(seen, kWhatsNewRelease) || (!wcsncmp(seen, kWhatsNewRelease, wcslen(kWhatsNewRelease)) && seen[wcslen(kWhatsNewRelease)] == L'.')) return;
+    std::wstring_view was = seen, release = kWhatsNewRelease;
+    if (!g_wnd || was == release || (was.starts_with(release) && was.size() > release.size() && was[release.size()] == L'.')) return;
     QUERY_USER_NOTIFICATION_STATE busy = QUNS_ACCEPTS_NOTIFICATIONS;
     SHQueryUserNotificationState(&busy);
     bool quiet = busy == QUNS_ACCEPTS_NOTIFICATIONS || busy == QUNS_QUIET_TIME;
