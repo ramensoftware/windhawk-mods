@@ -120,12 +120,12 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
   - AutoClosePairs: false
     $name: Auto-close Pairs
     $description: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
-  $name: Editor
+  $name: Editor Settings
   $description: Editor behavior settings.
 - PreviewSettings:
   - HtmlRemoteContent: false
     $name: HTML Preview Remote Content
-    $description: Lets the HTML preview load http/https resources and run page scripts. This contacts the servers the file references (they see your IP and when it was opened) and sends cookies.
+    $description: Lets the HTML preview run page scripts and load http/https resources. While on, each preview build sends requests to the servers the file references, revealing your IP address, when the file was opened, and your WebView2 cookies.
   $name: Preview Settings
   $description: Preview behavior settings.
 - Shortcuts:
@@ -210,7 +210,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
       $description: Ctrl+Click adds a caret at the clicked position, or removes one that is already there.
     $name: Multi-cursor Editing
     $description: Extra carets that all receive the same typing and edits.
-  $name: Shortcuts
+  $name: Shortcuts Settings
   $description: >-
     Leave a shortcut empty to turn it off.
 
@@ -226,6 +226,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
 #include <shobjidl.h>
+#include <sddl.h>  // ConvertSidToStringSidW (per-user WebView2 profile)
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
 #include <d2d1.h>
@@ -1995,6 +1996,7 @@ struct PvData {
 
 // [keep] remote opt-in flag, live COM object count, loader DLLs freed only after the wait
 static std::atomic<bool> g_wv2Remote{false};
+static std::atomic<int> g_wv2RemoteEpoch{0};
 static std::atomic<LONG> g_wv2Live{0};
 static std::vector<HMODULE> g_wv2Loaders;
 static std::mutex g_wv2LoaderMu;
@@ -2187,6 +2189,7 @@ struct EditorCtx {
     bool pvKeep = false;
     int pvW = 0, pvKind = 0;
     unsigned pvRev = ~0u;
+    int wv2RemoteSeen = 0;
     ULONGLONG pvDue = 0;
     RECT pvPlacement = {};
     std::wstring pvName, pvText;
@@ -11781,12 +11784,27 @@ static bool Wv2NetAllowed(const std::wstring& uri) {
 }
 
 static std::wstring Wv2UserDataFolder() {
-    // [keep] profile lives in the mod storage folder (removed with the mod)
+    // [keep] mod storage is shared by all users, so keep one profile per user SID
     WCHAR path[MAX_PATH]{};
     if (!Wh_GetModStoragePath(path, ARRAYSIZE(path))) return std::wstring();
     std::wstring dir = std::wstring(path) + L"\\WebView2";
     CreateDirectoryW(dir.c_str(), nullptr);
-    return dir;
+    std::wstring sidDir;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        std::vector<BYTE> buf(size);
+        PWSTR sid = nullptr;
+        if (size && GetTokenInformation(token, TokenUser, buf.data(), size, &size) &&
+            ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid, &sid)) {
+            sidDir = dir + L"\\" + sid;
+            LocalFree(sid);
+        }
+        CloseHandle(token);
+    }
+    if (!sidDir.empty()) CreateDirectoryW(sidDir.c_str(), nullptr);
+    return sidDir;
 }
 
 static void Wv2FreeString(LPWSTR p) {
@@ -12143,7 +12161,8 @@ struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>
 };
 
 // [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order from WebView2.h)
-static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4a, 0x1b, 0x02}};
+// [keep] fixed ICoreWebView2_4 IID (download blocker was never registered)
+static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4b, 0x13, 0x02}};
 static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
 struct Wv2Web4 : ICoreWebView2 {
     virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedAdd(void*, void*) = 0;
@@ -12220,6 +12239,8 @@ static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
         w4->add_DownloadStarting(dl, &st->tokDl);
         dl->Release();
         w4->Release();
+    } else {
+        Wh_Log(L"WebView2: ICoreWebView2_4 unavailable, downloads are not blocked");  // [keep] make a failed QI visible
     }
     st->web->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
 }
@@ -12227,6 +12248,14 @@ static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
 static void Wv2Render(EditorCtx* c, const std::wstring& html) {
     auto st = c->wv2;
     if (!st || !st->web || st->dead.load()) return;
+    {
+        // [keep] re-apply the setting before each navigation so open previews follow it
+        ICoreWebView2Settings* se = nullptr;
+        if (SUCCEEDED(st->web->get_Settings(&se)) && se) {
+            se->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);
+            se->Release();
+        }
+    }
     std::wstring doc = Wv2ThemeDoc(html, c->pvDark);
     int len = (int)std::min<size_t>(doc.size(), 0x7FFFFFFF);
     int need = WideCharToMultiByte(CP_UTF8, 0, doc.c_str(), len, nullptr, 0, nullptr, nullptr);
@@ -15514,6 +15543,14 @@ static void PreviewReposition(EditorCtx* c, const RECT& cr) {
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now) {
+    int re = g_wv2RemoteEpoch.load();
+    if (re != c->wv2RemoteSeen) {
+        c->wv2RemoteSeen = re;
+        if (c->pvKind == pvHtml) {
+            c->pvRev = ~0u;
+            c->pvDue = 0;
+        }
+    }
     int mode = (DfDiffOnly() ? 1 : 0) | (g_enabled.load() ? 2 : 0);
     if (mode != c->dfModeSeen) {
         c->dfModeSeen = mode;
@@ -17576,7 +17613,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
     g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
-    g_wv2Remote = SettingOn(L"PreviewSettings.HtmlRemoteContent");  // [keep] remote content and scripts are opt-in
+    {
+        bool r = SettingOn(L"PreviewSettings.HtmlRemoteContent");
+        if (g_wv2Remote.exchange(r) != r) g_wv2RemoteEpoch++;  // [keep] open HTML previews rebuild on change
+    }  // [keep] remote content and scripts are opt-in
     g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
