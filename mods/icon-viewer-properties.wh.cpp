@@ -17,6 +17,8 @@
 
 Adds an **Icons** tab to the standard Windows file Properties dialog (similar to Bot Productions IconViewer), supporting Windows 10 and Windows 11 natively.
 
+![Icon Viewer Properties Tab](https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon_viewer.png)
+
 ### Features
 - Works with `.exe`, `.dll`, `.ico`, `.ocx`, `.cpl`, `.scr`, `.icl`, and Windows `.mun` resource files.
 - Lists all embedded icon groups (`#1`, `#2`, or named resources) with thumbnails.
@@ -44,6 +46,7 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 #include <windhawk_utils.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -56,6 +59,38 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 
 static SRWLOCK g_settingsLock = SRWLOCK_INIT;
 static WCHAR g_tabTitle[128] = L"Icons";
+
+static std::atomic<int> g_hookCallsInFlight{0};
+static SRWLOCK g_openSheetsLock = SRWLOCK_INIT;
+static std::vector<HWND>* g_openSheets = nullptr;
+
+struct HookCallScope {
+    HookCallScope() { g_hookCallsInFlight.fetch_add(1, std::memory_order_acq_rel); }
+    ~HookCallScope() { g_hookCallsInFlight.fetch_sub(1, std::memory_order_release); }
+};
+
+static void RegisterOpenSheet(HWND hwnd) {
+    if (!hwnd) return;
+    AcquireSRWLockExclusive(&g_openSheetsLock);
+    if (!g_openSheets) {
+        g_openSheets = new std::vector<HWND>();
+    }
+    if (std::find(g_openSheets->begin(), g_openSheets->end(), hwnd) == g_openSheets->end()) {
+        g_openSheets->push_back(hwnd);
+    }
+    ReleaseSRWLockExclusive(&g_openSheetsLock);
+}
+
+static void UnregisterOpenSheet(HWND hwnd) {
+    if (!hwnd) return;
+    AcquireSRWLockExclusive(&g_openSheetsLock);
+    if (g_openSheets) {
+        g_openSheets->erase(
+            std::remove(g_openSheets->begin(), g_openSheets->end(), hwnd),
+            g_openSheets->end());
+    }
+    ReleaseSRWLockExclusive(&g_openSheetsLock);
+}
 
 static std::wstring GetTabTitleSetting() {
     AcquireSRWLockShared(&g_settingsLock);
@@ -197,6 +232,8 @@ static void ParseIconImageMetadata(IconImage& img, int fallbackW, int fallbackH,
     }
 
     if (img.bitCount <= 0) img.bitCount = 32;
+    img.width = std::clamp(img.width, 1, 1024);
+    img.height = std::clamp(img.height, 1, 1024);
 
     wchar_t buf[64];
     if (img.isPng) {
@@ -306,6 +343,35 @@ static BOOL CALLBACK EnumResNameProc(HMODULE hMod, LPCWSTR /*lpType*/, LPWSTR lp
     return TRUE;
 }
 
+static BOOL CALLBACK HasAnyIconsEnumProc(HMODULE /*hMod*/, LPCWSTR /*lpType*/, LPWSTR /*lpName*/, LONG_PTR lParam) {
+    *reinterpret_cast<bool*>(lParam) = true;
+    return FALSE; // Stop at first RT_GROUP_ICON
+}
+
+static bool HasAnyIcons(const std::wstring& path) {
+    size_t dot = path.find_last_of(L'.');
+    if (dot != std::wstring::npos && ToLower(path.substr(dot)) == L".ico") {
+        HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hFile == INVALID_HANDLE_VALUE) return false;
+        ICONDIR_FILE hdr{};
+        DWORD read = 0;
+        BOOL ok = ReadFile(hFile, &hdr, sizeof(WORD) * 3, &read, nullptr);
+        CloseHandle(hFile);
+        return ok && read == sizeof(WORD) * 3 &&
+               hdr.idReserved == 0 && hdr.idType == 1 && hdr.idCount > 0;
+    }
+
+    HMODULE hMod = LoadLibraryExW(path.c_str(), nullptr,
+                                  LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!hMod) return false;
+
+    bool found = false;
+    EnumResourceNamesW(hMod, RT_GROUP_ICON, HasAnyIconsEnumProc, reinterpret_cast<LONG_PTR>(&found));
+    FreeLibrary(hMod);
+    return found;
+}
+
 static bool LoadIconsFromFile(const std::wstring& path, std::vector<IconGroup>& outGroups) {
     outGroups.clear();
     size_t dot = path.find_last_of(L'.');
@@ -374,7 +440,7 @@ static bool WriteIcoFile(const std::wstring& outPath, const std::vector<const Ic
         auto& e = dir->idEntries[i];
         e.bWidth = (img->width >= 256) ? 0 : static_cast<BYTE>(img->width);
         e.bHeight = (img->height >= 256) ? 0 : static_cast<BYTE>(img->height);
-        e.bColorCount = (img->bitCount <= 4) ? 16 : 0;
+        e.bColorCount = (img->bitCount == 1) ? 2 : ((img->bitCount <= 4) ? 16 : 0);
         e.bReserved = 0;
         e.wPlanes = 1;
         e.wBitCount = static_cast<WORD>(img->bitCount);
@@ -476,7 +542,7 @@ static bool WritePngFile(const std::wstring& outPath, const IconImage& img) {
 
         CLSID pngClsid{};
         if (GetEncoderClsid(L"image/png", &pngClsid)) {
-            Gdiplus::Bitmap bmp(img.width, img.height, img.width * 4, PixelFormat32bppARGB,
+            Gdiplus::Bitmap bmp(img.width, img.height, img.width * 4, PixelFormat32bppPARGB,
                                 static_cast<BYTE*>(bits));
             saved = (bmp.Save(outPath.c_str(), &pngClsid, nullptr) == Gdiplus::Ok);
         }
@@ -630,17 +696,38 @@ static void LayoutPageControls(HWND hwndDlg) {
     MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_EXPORT), pad + (btnW + gap) * 2, btnY, ScaleDpi(96, dpi), btnH, TRUE);
 }
 
+static std::wstring SanitizeResourceFileName(const std::wstring& rawName) {
+    std::wstring name = rawName;
+    if (!name.empty() && name[0] == L'#') {
+        name = L"icon_" + name.substr(1);
+    }
+
+    std::wstring clean;
+    clean.reserve(std::min<size_t>(name.size(), 100));
+    for (wchar_t ch : name) {
+        if (clean.size() >= 100) break;
+        if (ch < 0x20 || ch == L'\\' || ch == L'/' || ch == L':' ||
+            ch == L'*' || ch == L'?' || ch == L'"' || ch == L'<' ||
+            ch == L'>' || ch == L'|') {
+            clean.push_back(L'_');
+        } else {
+            clean.push_back(ch);
+        }
+    }
+    while (!clean.empty() && (clean.back() == L' ' || clean.back() == L'.')) {
+        clean.pop_back();
+    }
+    return clean.empty() ? L"icon" : clean;
+}
+
 static void HandleSaveButton(HWND hwndDlg, IconsPageState* state) {
     if (state->selectedGroup < 0 || state->selectedImage < 0) return;
     const auto& grp = state->groups[state->selectedGroup];
     const auto& img = grp.images[state->selectedImage];
 
     wchar_t fileBuf[MAX_PATH] = {};
-    std::wstring baseName = grp.name;
-    if (!baseName.empty() && baseName[0] == L'#') {
-        baseName = L"icon_" + baseName.substr(1);
-    }
-    swprintf_s(fileBuf, L"%s.ico", baseName.c_str());
+    std::wstring defaultName = SanitizeResourceFileName(grp.name) + L".ico";
+    wcsncpy_s(fileBuf, defaultName.c_str(), _TRUNCATE);
 
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
@@ -689,10 +776,7 @@ static void HandleExportAllButton(HWND hwndDlg, IconsPageState* state) {
 
     int exported = 0;
     for (const auto& grp : state->groups) {
-        std::wstring name = grp.name;
-        if (!name.empty() && name[0] == L'#') {
-            name = L"icon_" + name.substr(1);
-        }
+        std::wstring name = SanitizeResourceFileName(grp.name);
         std::wstring outPath = std::wstring(folder) + L"\\" + name + L".ico";
         std::vector<const IconImage*> all;
         all.reserve(grp.images.size());
@@ -735,7 +819,7 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             HWND hHeader = CreateWindowExW(0, L"STATIC", headerText, WS_CHILD | WS_VISIBLE | SS_PATHELLIPSIS,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_HEADER_LABEL)), nullptr, nullptr);
             HWND hList = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
-                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
                                          0, 0, 100, 100, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ICON_LIST)), nullptr, nullptr);
             HWND hDevLbl = CreateWindowExW(0, L"STATIC", L"Device images:", WS_CHILD | WS_VISIBLE,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_DEVICE_LABEL)), nullptr, nullptr);
@@ -758,6 +842,8 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             for (HWND c : ctrls) {
                 SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(state->hFont), FALSE);
             }
+
+            LoadIconsFromFile(state->filePath, state->groups);
 
             int thumbSize = ScaleDpi(32, dpi);
             state->hImageList = ImageList_Create(thumbSize, thumbSize, ILC_COLOR32 | ILC_MASK,
@@ -902,7 +988,7 @@ static HPROPSHEETPAGE CreateIconsPropertyPage(const std::wstring& filePath) {
     auto state = std::make_unique<IconsPageState>();
     state->filePath = filePath;
     state->tabTitle = GetTabTitleSetting();
-    if (!LoadIconsFromFile(filePath, state->groups)) {
+    if (!HasAnyIcons(filePath)) {
         return nullptr;
     }
 
@@ -950,9 +1036,24 @@ static std::wstring ExtractSingleFilePath(IDataObject* pdtobj) {
     return result;
 }
 
+static thread_local PFNPROPSHEETCALLBACK tls_origPropSheetCallback = nullptr;
+static thread_local HWND tls_currentSheetHwnd = nullptr;
+
+static int CALLBACK TrackedPropSheetCallback(HWND hwndDlg, UINT uMsg, LPARAM lParam) {
+    if (uMsg == PSCB_INITIALIZED && hwndDlg) {
+        tls_currentSheetHwnd = hwndDlg;
+        RegisterOpenSheet(hwndDlg);
+    }
+    if (tls_origPropSheetCallback) {
+        return tls_origPropSheetCallback(hwndDlg, uMsg, lParam);
+    }
+    return 0;
+}
+
 static BOOL WINAPI SHOpenPropSheetW_Hook(LPCWSTR pszCaption, HKEY ahkeys[], UINT ckeys,
                                          const CLSID* pclsidDefault, IDataObject* pdtobj,
                                          IShellBrowser* psb, LPCWSTR pStartPage) {
+    HookCallScope callScope;
     std::wstring prevPath = std::move(tls_pendingFilePath);
     tls_pendingFilePath.clear();
 
@@ -967,25 +1068,48 @@ static BOOL WINAPI SHOpenPropSheetW_Hook(LPCWSTR pszCaption, HKEY ahkeys[], UINT
 }
 
 static INT_PTR WINAPI PropertySheetW_Hook(LPCPROPSHEETHEADERW ppsh) {
+    HookCallScope callScope;
     std::wstring targetPath = std::move(tls_pendingFilePath);
     tls_pendingFilePath.clear();
 
-    if (!targetPath.empty() && ppsh && !(ppsh->dwFlags & PSH_PROPSHEETPAGE) &&
+    if (!ppsh) {
+        return g_origPropertySheetW(ppsh);
+    }
+
+    PROPSHEETHEADERW modified = *ppsh;
+    std::vector<HPROPSHEETPAGE> pages;
+
+    if (!targetPath.empty() && !(ppsh->dwFlags & PSH_PROPSHEETPAGE) &&
         ppsh->phpage && ppsh->nPages > 0) {
         HPROPSHEETPAGE hIconsPage = CreateIconsPropertyPage(targetPath);
         if (hIconsPage) {
-            std::vector<HPROPSHEETPAGE> pages(ppsh->phpage, ppsh->phpage + ppsh->nPages);
+            pages.assign(ppsh->phpage, ppsh->phpage + ppsh->nPages);
             size_t insertPos = std::min<size_t>(1, pages.size());
             pages.insert(pages.begin() + insertPos, hIconsPage);
-
-            PROPSHEETHEADERW modified = *ppsh;
             modified.nPages = static_cast<UINT>(pages.size());
             modified.phpage = pages.data();
-            return g_origPropertySheetW(&modified);
+            if (!(modified.dwFlags & PSH_USEPSTARTPAGE) && modified.nStartPage >= insertPos) {
+                ++modified.nStartPage;
+            }
         }
     }
 
-    return g_origPropertySheetW(ppsh);
+    PFNPROPSHEETCALLBACK prevOrigCb = tls_origPropSheetCallback;
+    HWND prevSheetHwnd = tls_currentSheetHwnd;
+    tls_origPropSheetCallback = (ppsh->dwFlags & PSH_USECALLBACK) ? ppsh->pfnCallback : nullptr;
+    tls_currentSheetHwnd = nullptr;
+
+    modified.dwFlags |= PSH_USECALLBACK;
+    modified.pfnCallback = TrackedPropSheetCallback;
+
+    INT_PTR ret = g_origPropertySheetW(&modified);
+
+    if (tls_currentSheetHwnd) {
+        UnregisterOpenSheet(tls_currentSheetHwnd);
+    }
+    tls_currentSheetHwnd = prevSheetHwnd;
+    tls_origPropSheetCallback = prevOrigCb;
+    return ret;
 }
 
 // ---------------------------------------------------------------------------
@@ -993,11 +1117,10 @@ static INT_PTR WINAPI PropertySheetW_Hook(LPCPROPSHEETHEADERW ppsh) {
 // ---------------------------------------------------------------------------
 
 static void LoadSettings() {
-    PCWSTR title = Wh_GetStringSetting(L"tabTitle");
+    auto title = WindhawkUtils::StringSetting::make(L"tabTitle");
     AcquireSRWLockExclusive(&g_settingsLock);
-    wcsncpy_s(g_tabTitle, (title && *title) ? title : L"Icons", _TRUNCATE);
+    wcsncpy_s(g_tabTitle, *title.get() ? title.get() : L"Icons", _TRUNCATE);
     ReleaseSRWLockExclusive(&g_settingsLock);
-    Wh_FreeStringSetting(title);
 }
 
 BOOL Wh_ModInit() {
@@ -1056,8 +1179,30 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+void Wh_ModBeforeUninit() {
+    AcquireSRWLockShared(&g_openSheetsLock);
+    if (g_openSheets) {
+        for (HWND hwnd : *g_openSheets) {
+            if (IsWindow(hwnd)) {
+                PostMessageW(hwnd, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+            }
+        }
+    }
+    ReleaseSRWLockShared(&g_openSheetsLock);
+}
+
 void Wh_ModUninit() {
     Wh_Log(L"Uninitializing icon-viewer-properties");
+
+    while (g_hookCallsInFlight.load(std::memory_order_acquire) > 0) {
+        Sleep(50);
+    }
+
+    AcquireSRWLockExclusive(&g_openSheetsLock);
+    delete g_openSheets;
+    g_openSheets = nullptr;
+    ReleaseSRWLockExclusive(&g_openSheetsLock);
+
     if (g_gdiplusToken) {
         Gdiplus::GdiplusShutdown(g_gdiplusToken);
         g_gdiplusToken = 0;
