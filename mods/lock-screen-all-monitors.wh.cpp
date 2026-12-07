@@ -7047,7 +7047,7 @@ void LoadCurtain() {
 }
 
 void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
-                              DWORD event,
+                              DWORD,
                               HWND window,
                               LONG object,
                               LONG child,
@@ -7861,7 +7861,6 @@ bool IsInside(wux::DependencyObject e, const wux::FrameworkElement& outer) {
 // in the compositor don't show here; the stored values cover those.)
 void MeasureLook(const BackgroundHook& h,
                  const wux::FrameworkElement& fe,
-                 const wux::FrameworkElement& target,
                  const wux::XamlRoot& root,
                  double& zoom,
                  double& dim,
@@ -8775,7 +8774,7 @@ void UpdateBackground() {
         }
         // Tell the other monitors how this one looks, every frame.
         double zoom, dim, cx, cy;
-        MeasureLook(*h, fe, target, root, zoom, dim, cx, cy);
+        MeasureLook(*h, fe, root, zoom, dim, cx, cy);
         // LockApp: whether the copy is on screen, and whether Windows fades
         // its page (the copy with it) in or out. Then Windows' own lock
         // picture shows through, not the mod's: the helper covers the main
