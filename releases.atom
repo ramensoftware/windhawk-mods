@@ -2,12 +2,69 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-07T12:02:58.000Z</updated>
+    <updated>2026-12-07T15:03:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Custom Border Width 0.4]]></title>
+        <id>https://windhawk.net/mods/custom-border-width#c36661e35f57b0aebb6beb0b5e01edae8c0e99d6</id>
+        <link href="https://windhawk.net/mods/custom-border-width"/>
+        <updated>2026-12-07T15:03:46.000Z</updated>
+        <content type="html"><![CDATA[<h1>Custom Border Width</h1>
+<p>Sets the visible native border width on Windows 11 x64. The setting is
+in pixels at 100% scaling. DWM uses the window's DPI to round the width
+to physical pixels. For example, width 2 is 2 px at 100%, 3 px at 125%
+or 150%, and 4 px at 200%. Width 1 uses the stock border.</p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/screenshot.png" alt="Screenshot"></p>
+<p><em>Before &amp; After</em></p>
+<p>Tip: the wider border stands out most when it's colored. Turn on
+Settings &gt; Personalization &gt; Colors &gt; &quot;Show accent color on title bars and
+window borders&quot;, or use a mod that colors the border, such as
+<a href="https://windhawk.net/mods/win11-accent-border">Windows 11 Accent Window Border</a>.</p>
+<h2>⚠ Important usage note ⚠</h2>
+<p>This mod needs to hook into <code>dwm.exe</code> to work. Please navigate to Windhawk's
+Settings &gt; Advanced settings &gt; More advanced settings &gt; Process inclusion list,
+and make sure that <code>dwm.exe</code> is in the list.</p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/advanced-settings-screenshot.png" alt="Advanced settings screenshot"></p>
+<p>The mod requires Microsoft symbols for the installed copy of uDWM.
+It uses the original drawing behavior if the required functions or
+geometry cannot be identified.</p>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Save BitLocker Recovery Key Anywhere 1.0]]></title>
+        <id>https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere#5b40f373d88710c97d3e78769e63e41aa41afc65</id>
+        <link href="https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere"/>
+        <updated>2026-12-07T15:03:33.000Z</updated>
+        <content type="html"><![CDATA[<h1>Save BitLocker Recovery Key Anywhere</h1>
+<p>By default, the BitLocker Drive Encryption wizard prevents saving a recovery key
+as a <code>.TXT</code> file to an encrypted drive, including cloud-synced folders located
+on that drive.</p>
+<p>This mod lifts that restriction, allowing you to save the recovery key file to
+any location.</p>
+<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png" alt=""></p>
+<h2>⚠️ Warning: Risk of data loss</h2>
+<p>Do not keep the only copy of the recovery key on the drive it protects. If
+BitLocker prompts for the recovery key (e.g., after a firmware update or TPM
+change), you will not be able to access the file.</p>
+<p>If you save a recovery key to a BitLocker-encrypted USB drive, the pre-boot
+recovery screen cannot read it. You will need to unlock that USB drive on
+another PC first.</p>
+<p>To avoid losing access to your data, save the key to a cloud-synced folder and
+make sure it finishes syncing, or keep another backup elsewhere.</p>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.0.2]]></title>
         <id>https://windhawk.net/mods/skyglass-live-weather#2dfcc1fe806a91cd4127ead5468a999f9de8091f</id>
@@ -1293,73 +1350,6 @@ display.</li>
         <author>
             <name>Helgi</name>
             <uri>https://github.com/Veskomenas</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Open Photos App instead of Gallery 2.0]]></title>
-        <id>https://windhawk.net/mods/explorer-gallery-photos-launcher#dedcce4411b8214cda6619694bd02fcb51188262</id>
-        <link href="https://windhawk.net/mods/explorer-gallery-photos-launcher"/>
-        <updated>2026-12-05T09:00:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>Open Photos App instead of Gallery</h1>
-<p>Intercepts navigation to the built-in &quot;Gallery&quot; folder in the Windows 11 File Explorer navigation pane and launches the Microsoft Photos app (<code>ms-photos:</code>) or any custom photo viewer of your choice instead.</p>
-<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/demo.gif" alt="Demonstration"></p>
-<h2>Why This Mod?</h2>
-<p>Windows 11 introduced the &quot;Gallery&quot; item in File Explorer's left navigation pane. For many users:</p>
-<ul>
-<li><strong>ExplorerPatcher Compatibility:</strong> When using ExplorerPatcher (e.g. restoring the Windows 10 ribbon or classic navigation), clicking the Gallery entry often causes glitches, navigation failures, or UI freezes.</li>
-<li><strong>Performance &amp; Convenience:</strong> The embedded XAML gallery can be sluggish to load. Launching the dedicated Microsoft Photos app or an alternative image viewer (such as ImageGlass, IrfanView, or FastStone) provides a much faster and full-featured experience.</li>
-</ul>
-<h2>Features</h2>
-<ul>
-<li><strong>ExplorerPatcher &amp; Native Windows 11 Ready:</strong> Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.</li>
-<li><strong>UI-Independent Interception:</strong> Hooks Explorer navigation directly — completely independent of visual styling or DPI scaling.</li>
-<li><strong>Asynchronous &amp; Non-Blocking:</strong> Launches the target app on a background thread, so Explorer never freezes.</li>
-<li><strong>Fully Customizable:</strong> Configure any target protocol (e.g. <code>ms-photos:</code>) or executable path with custom arguments in the mod settings.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Command to launch (<code>targetCommand</code>):</strong> Protocol or full executable path launched instead of navigating to the Gallery folder (default: <code>ms-photos:</code>).</li>
-<li><strong>Command arguments (<code>targetArguments</code>):</strong> Optional command-line arguments passed to the executable.</li>
-</ul>
-<p><em>(Note: Only in-Explorer navigation pane clicks are redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)</em></p>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
-        <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
-        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
-        <updated>2026-12-04T22:04:16.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows Vista Taskbar Tray Tooltips</h1>
-<p>In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional &quot;text-only&quot; ones, which were removed in Windows 7.
-This mod replicates this functionality.</p>
-<p><strong>Network flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png" alt="Network flyout"></p>
-<p><strong>Volume flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png" alt="Volume flyout"></p>
-<p><strong>Battery flyout (for laptops)</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png" alt="Battery flyout"></p>
-<p><strong>Calendar flyout</strong></p>
-<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png" alt="Calendar flyout"></p>
-<h2>Notes</h2>
-<ul>
-<li><strong>Display language:</strong> On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three <em>icon keywords</em> settings so they match the accessibility names in your display language (for example <code>netzwerk</code> and <code>akku</code> on German Windows). The clock flyout does not depend on the language.</li>
-<li>This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.</li>
-<li>This isn't a full 1:1 recreation, so expect some inaccurate elements.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Don't be mad, but some of the code is written by <strong>Anthropic Claude</strong> (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)</li>
-<li><strong>Microsoft</strong> for Windows Vista and its icons of course</li>
-<li><strong>gilnett</strong>'s <a href="https://windhawk.net/mods/hide-taskbar-tooltips">Hide Taskbar Tooltips</a> mod, for the approach to suppressing the native tooltips of the Windows 11 taskbar</li>
-</ul>
-]]></content>
-        <author>
-            <name>chartersamster</name>
-            <uri>https://github.com/notalocalmoderator</uri>
         </author>
     </entry>
 </feed>

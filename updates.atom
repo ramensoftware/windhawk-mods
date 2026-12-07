@@ -2,12 +2,89 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-07T13:05:10.000Z</updated>
+    <updated>2026-12-07T15:03:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Custom Border Width 0.4]]></title>
+        <id>https://windhawk.net/mods/custom-border-width#c36661e35f57b0aebb6beb0b5e01edae8c0e99d6</id>
+        <link href="https://windhawk.net/mods/custom-border-width"/>
+        <updated>2026-12-07T15:03:46.000Z</updated>
+        <content type="html"><![CDATA[<h1>Custom Border Width</h1>
+<p>Sets the visible native border width on Windows 11 x64. The setting is
+in pixels at 100% scaling. DWM uses the window's DPI to round the width
+to physical pixels. For example, width 2 is 2 px at 100%, 3 px at 125%
+or 150%, and 4 px at 200%. Width 1 uses the stock border.</p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/screenshot.png" alt="Screenshot"></p>
+<p><em>Before &amp; After</em></p>
+<p>Tip: the wider border stands out most when it's colored. Turn on
+Settings &gt; Personalization &gt; Colors &gt; &quot;Show accent color on title bars and
+window borders&quot;, or use a mod that colors the border, such as
+<a href="https://windhawk.net/mods/win11-accent-border">Windows 11 Accent Window Border</a>.</p>
+<h2>⚠ Important usage note ⚠</h2>
+<p>This mod needs to hook into <code>dwm.exe</code> to work. Please navigate to Windhawk's
+Settings &gt; Advanced settings &gt; More advanced settings &gt; Process inclusion list,
+and make sure that <code>dwm.exe</code> is in the list.</p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/custom-border-width/advanced-settings-screenshot.png" alt="Advanced settings screenshot"></p>
+<p>The mod requires Microsoft symbols for the installed copy of uDWM.
+It uses the original drawing behavior if the required functions or
+geometry cannot be identified.</p>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Glass Widget Bar 0.6.1]]></title>
+        <id>https://windhawk.net/mods/glass-widget-bar#0917da1a6bc2fd05018c48f42ce728add99da067</id>
+        <link href="https://windhawk.net/mods/glass-widget-bar"/>
+        <updated>2026-12-07T15:03:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Widget stacks: scroll over any cell to switch its widget (Clock, Calendar, Music, Weather, Notes) with a card-stack animation. Page dots show the current page; each cell remembers its page.</li>
+<li>Right-click menu with an edit mode (pick a widget for each cell with the page dots, Done locks the pages) and a lock toggle, so no trip to the settings is needed.</li>
+<li>New Notes widget: a frosted-glass editor opens from the widget, with a send button. Click a note to expand it, double-click to edit; right-click to edit, copy, pin to top or delete (with undo). Notes are kept only on the PC in a readable <code>notes.txt</code> that can be opened in a text editor; outside edits are picked up.</li>
+<li>Optional weather widget (off by default), now a stack page. Data comes from Open-Meteo with the city typed in the settings; no API key, and no network use while it is off.</li>
+<li>Music: &quot;Media from web browsers&quot; gets a music-only mode; click or drag the progress bar to seek; faster play/pause/skip response.</li>
+<li>All texts, including menus, notes and weather messages, are translated into the 28 supported languages.</li>
+<li>New readme GIFs for stacks, edit mode and notes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>TheRealAlperN</name>
+            <uri>https://github.com/TheRealAlperN</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Save BitLocker Recovery Key Anywhere 1.0]]></title>
+        <id>https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere#5b40f373d88710c97d3e78769e63e41aa41afc65</id>
+        <link href="https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere"/>
+        <updated>2026-12-07T15:03:33.000Z</updated>
+        <content type="html"><![CDATA[<h1>Save BitLocker Recovery Key Anywhere</h1>
+<p>By default, the BitLocker Drive Encryption wizard prevents saving a recovery key
+as a <code>.TXT</code> file to an encrypted drive, including cloud-synced folders located
+on that drive.</p>
+<p>This mod lifts that restriction, allowing you to save the recovery key file to
+any location.</p>
+<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png" alt=""></p>
+<h2>⚠️ Warning: Risk of data loss</h2>
+<p>Do not keep the only copy of the recovery key on the drive it protects. If
+BitLocker prompts for the recovery key (e.g., after a firmware update or TPM
+change), you will not be able to access the file.</p>
+<p>If you save a recovery key to a BitLocker-encrypted USB drive, the pre-boot
+recovery screen cannot read it. You will need to unlock that USB drive on
+another PC first.</p>
+<p>To avoid losing access to your data, save the key to a cloud-synced folder and
+make sure it finishes syncing, or keep another backup elsewhere.</p>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Control Panel Revival 5.0.0]]></title>
         <id>https://windhawk.net/mods/control-panel-revival#991320e82b30d82f828e8db3d729036b2d5456a0</id>
@@ -763,113 +840,6 @@ biggest first, without leaving any out) and the Settings.</li>
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
-        <updated>2026-12-06T15:02:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar icon lock</h1>
-<p>Windows 11 lets you drag taskbar icons into a new order, and it's easy to do
-by accident. This mod locks them in place.</p>
-<p>While the lock is on, dragging a taskbar icon does nothing: the icon stays
-where it is. Clicking, right-clicking, hovering for previews and dropping files
-onto icons all work as usual.</p>
-<h2>Turning the lock on and off</h2>
-<p>Right-click an empty part of the taskbar and choose <strong>Lock taskbar icons</strong>. A
-check mark shows when the lock is on. The choice is remembered across restarts.
-The lock is on when the mod is first installed.</p>
-<p>If you'd rather never see the menu item, turn off <strong>Show the menu item</strong> in the
-mod's settings: the icons then stay locked all the time.</p>
-<p>To rearrange your icons, turn the lock off, drag them where you want, and turn
-it back on.</p>
-<h2>Notes</h2>
-<ul>
-<li>Windows 11 only. Written for build 26300 (26H2).</li>
-<li>The lock is shared by every account on the PC: turning it on or off in one
-account changes it for all of them (each account picks up the change the
-next time its taskbar starts).</li>
-<li>If a future Windows update moves the taskbar's menu code, the menu item won't
-appear and the icons stay locked. To unlock them until the mod is updated,
-turn the mod off.</li>
-<li>Only reordering is locked. To also stop apps from being pinned or unpinned,
-Windows has a built-in policy: set the DWORD <code>NoPinningToTaskbar</code> to <code>1</code>
-under <code>HKCU\Software\Policies\Microsoft\Windows\Explorer</code> and sign out.</li>
-</ul>
-]]></content>
-        <author>
-            <name>doctorleonardchurch</name>
-            <uri>https://github.com/doctorleonardchurch</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[VS Code Workspace Icon 1.0.0]]></title>
-        <id>https://windhawk.net/mods/vscode-workspace-icon#9cf247fbe2e546f8c55f06b35f6933df00431f29</id>
-        <link href="https://windhawk.net/mods/vscode-workspace-icon"/>
-        <updated>2026-12-06T15:02:47.000Z</updated>
-        <content type="html"><![CDATA[<h1>VS Code Workspace Icon</h1>
-<p>Adds an overlay icon to the taskbar button of each VS Code window, so you can
-tell windows apart by the folder or workspace they have open.</p>
-<p>If the file <code>.editoricon.ico</code> exists in the opened folder (or next to the
-opened <code>.code-workspace</code> file), it is used as the overlay icon. Otherwise a
-two-letter icon is generated from the folder name, with a color derived from
-the full path.</p>
-<p>Ported from the Visual Studio Solution Icon mod (lm-vs-solution-icon).</p>
-<p><img src="https://i.imgur.com/4emR4sn.png" alt="Example"></p>
-<h2>Required VS Code setting</h2>
-<p>VS Code doesn't tell other programs which folder a window has open. This mod
-reads it from the window title, so the title must contain the full path.
-Add this to your VS Code user <code>settings.json</code>:</p>
-<pre><code class="language-json">&quot;window.title&quot;: &quot;${dirty}${activeEditorShort}${separator}${rootPath}${separator}${appName}&quot;
-</code></pre>
-<p>Any title layout works as long as <code>${rootPath}</code> is one of the
-<code>${separator}</code>-delimited parts and no other full-path variable comes before it. If you
-changed <code>window.titleSeparator</code>, set the same separator in this mod's settings.</p>
-<p>Remote folders (WSL, SSH, containers) get a generated icon. <code>.editoricon.ico</code>
-is only looked up for local paths.</p>
-<h2>Notes</h2>
-<ul>
-<li>With combined taskbar buttons, all VS Code windows share one button. The
-button then shows the overlay of the most recently active window. Set
-&quot;Combine taskbar buttons&quot; to &quot;Never&quot; to see one icon per window.</li>
-<li>A folder path that itself contains the separator (<code>-</code>) can't be detected.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Yves Goergen</name>
-            <uri>https://github.com/ygoe</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer View Memory 0.3.0]]></title>
-        <id>https://windhawk.net/mods/explorer-view-memory#e9ac001ec59f75ba0557495884ba33671e0be3e6</id>
-        <link href="https://windhawk.net/mods/explorer-view-memory"/>
-        <updated>2026-12-06T15:02:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer View Memory</h1>
-<p>Hold <strong>Ctrl</strong> and scroll down over the File Explorer file pane to reach
-<strong>Details</strong>. Further downward scrolling keeps Details selected. Scroll up or
-use the <strong>View</strong> menu to pick another layout. Small icons, List, Tiles and
-Content go directly to Details on the next downward step.</p>
-<p><img src="https://raw.githubusercontent.com/nerdworldDE/windhawk-mods/93e1cd2025a3c05234cbdf95cb99ffaaa63e1f61/explorer-view-memory.png" alt="Large icons and Details in the same folder"></p>
-<p>The mod saves file-system folders' views and icon sizes by path, separately
-from Explorer's folder view history. Enable <strong>Use one view for all folders</strong>
-to share the last chosen
-layout across open File Explorer windows and newly opened folders. The shared
-view starts at Details and follows your subsequent changes. Turn the option
-off to return to the saved folder views. While the option is on, Explorer's
-own view-state saving is paused for those folders. Changes to other view
-preferences, such as sorting or column widths, may only last until you
-leave the folder.</p>
-<p>The mod targets 64-bit Windows 11. Start, Gallery, the desktop and file dialogs
-keep their own behavior.</p>
-<p><a href="https://windhawk.net/mods/explorer-large-icons-view">Large Icons View for File Explorer</a>
-applies a preset icon layout. Explorer View Memory follows the layout you
-choose, including Details, List and icon views.</p>
-]]></content>
-        <author>
-            <name>Nerdworld</name>
-            <uri>https://github.com/nerdworldDE</uri>
         </author>
     </entry>
 </feed>

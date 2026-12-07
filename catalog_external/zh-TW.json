@@ -452,37 +452,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf2040077729e403932a67c59f417e16bf256ad8/mods/cursor-theme-sync.wh.cpp"
       }
     },
-    "custom-border-width": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796555253270,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796569619423,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "meteoni",
-        "compilerOptions": "-ld2d1 -lwevtapi",
-        "description": "Sets the visible width of the native Windows 11 window border",
-        "github": "https://github.com/Meteoni",
-        "include": [
-          "dwm.exe"
-        ],
-        "name": "Custom Border Width",
-        "version": "0.4"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8401",
-      "source": {
-        "sha256": "2c39eb7cff70865e8f68c65999dec8071a2ddc601ea60a3c9fd39be8e5d4c733",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4bdac040536b57f9bc7fe89bdcfec574ebf2fe34/mods/custom-border-width.wh.cpp"
-      }
-    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,
@@ -1624,37 +1593,6 @@
       "source": {
         "sha256": "a25c3486fc76a17fb8766b9dd1bc37e5c2dc157800e9d82108217ef8380b6f24",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
-      }
-    },
-    "save-bitlocker-recovery-key-anywhere": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796501101024,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796573568192,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Kitsune",
-        "description": "Allows saving the BitLocker recovery key file to any location, including encrypted drives",
-        "github": "https://github.com/AromaKitsune",
-        "include": [
-          "BitLockerWizard.exe",
-          "BitLockerWizardElev.exe"
-        ],
-        "name": "Save BitLocker Recovery Key Anywhere",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8331",
-      "source": {
-        "sha256": "ad70f3d2dc80dcf24821d7f26f79be5903c51915aabd87944ac7d975f0c6d0ca",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1cb74df9bc469254403a84fab64859aa42aec6b/mods/save-bitlocker-recovery-key-anywhere.wh.cpp"
       }
     },
     "split-layouts-radial-switcher": {

@@ -4695,6 +4695,33 @@
         "version": "1.6"
       }
     },
+    "custom-border-width": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796655826000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796655826000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "meteoni",
+        "compilerOptions": "-ld2d1 -lwevtapi",
+        "description": "Sets the visible width of the native Windows 11 window border",
+        "github": "https://github.com/Meteoni",
+        "include": [
+          "dwm.exe"
+        ],
+        "name": "Custom Border Width",
+        "version": "0.4"
+      }
+    },
     "custom-cached-context-menu": {
       "details": {
         "defaultSorting": 4482,
@@ -10355,20 +10382,20 @@
         "ratingUsers": 38,
         "reviews": 0,
         "trendingSorting": 12.279373752996424,
-        "updated": 1794855921000,
+        "updated": 1796655819000,
         "users": 1454
       },
       "metadata": {
         "author": "TheRealAlperN",
-        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore",
-        "description": "A frosted-glass desktop bar with an analog clock, a calendar and music controls",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore -lwinhttp -ldwmapi -lwinmm -luxtheme -lcomctl32",
+        "description": "A frosted-glass desktop bar with an analog clock, a calendar and music controls, with optional weather",
         "github": "https://github.com/TheRealAlperN",
         "include": [
           "windhawk.exe"
         ],
         "license": "GPL-3.0",
         "name": "Glass Widget Bar",
-        "version": "0.3.0"
+        "version": "0.6.1"
       }
     },
     "gnome-dynamic-desktops": {
@@ -17381,6 +17408,33 @@
         "license": "MIT",
         "name": "Same-App Window Cycler (Alt+`)",
         "version": "0.1.4"
+      }
+    },
+    "save-bitlocker-recovery-key-anywhere": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796655813000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796655813000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Kitsune",
+        "description": "Allows saving the BitLocker recovery key file to any location, including encrypted drives",
+        "github": "https://github.com/AromaKitsune",
+        "include": [
+          "BitLockerWizard.exe",
+          "BitLockerWizardElev.exe"
+        ],
+        "name": "Save BitLocker Recovery Key Anywhere",
+        "version": "1.0"
       }
     },
     "saved-run-commands": {
