@@ -126,12 +126,10 @@ End, PageUp, PageDown, Space or Tab). Leave a box empty to turn that hotkey off.
 | Ctrl+Alt+Shift+L | Open or close the collage panel |
 | (not set) | Switch to the next collage layout (and arrange if needed) |
 
-**AltGr note:** Windows reports AltGr as Ctrl+Alt (and AltGr+Shift as
-Ctrl+Alt+Shift). On layouts where that combination types a character (for
-example AltGr+Shift+W types `Å` on US-International, and AltGr+W types `|`
-on Czech and Hungarian keyboards), a hotkey using the same combination can
-block that character. Pick different combinations if this affects you. If a
-hotkey does nothing, another program probably owns it.
+**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr types
+a character (for example AltGr+W types `|` on Czech and Hungarian keyboards), a
+Ctrl+Alt hotkey can block that character. Pick another combination if this
+affects you. If a hotkey does nothing, another program probably owns it.
 
 ### Mouse
 | Where | Action | Result |
@@ -521,8 +519,6 @@ Everything below is in the mod settings. Defaults are shown in brackets.
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <windhawk_utils.h>
-#include <memory>
-#include <map>
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -1555,23 +1551,8 @@ static gp::Bitmap* IconBitmap(HICON ic) {
     DrawIconEx(dc, 0, 0, ic, w, h, 0, nullptr, DI_NORMAL);
     SelectObject(dc, old);
     DeleteDC(dc);
-    // Detect mask-based icons (no alpha written).
-    bool hasAlpha = false;
-    const BYTE* p = (const BYTE*)bits;
-    for (int i = 0, n = w * h; i < n; i++) {
-        if (p[i * 4 + 3] != 0) {
-            hasAlpha = true;
-            break;
-        }
-    }
-    gp::Bitmap* out = nullptr;
-    if (hasAlpha) {
-        // Pixels from DrawIconEx into a 32-bpp DIB are premultiplied.
-        gp::Bitmap tmp(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-        out = tmp.Clone(0, 0, w, h, PixelFormat32bppPARGB);
-    } else {
-        out = gp::Bitmap::FromHICON(ic);
-    }
+    gp::Bitmap tmp(w, h, w * 4, PixelFormat32bppARGB, (BYTE*)bits);
+    gp::Bitmap* out = tmp.Clone(0, 0, w, h, PixelFormat32bppPARGB);
     DeleteObject(bmp);
     return out;
 }
@@ -2061,13 +2042,6 @@ static bool SpringTowards(double& value,
                           double seconds,
                           double dt,
                           double damping = 1.0) {
-    auto bad = [](double v) { return !std::isfinite(v); };
-    if (bad(value) || bad(velocity) || bad(target) || bad(seconds) ||
-        bad(dt) || bad(damping) || seconds <= 0.0) {
-        value = bad(target) ? 0.0 : target;
-        velocity = 0;
-        return false;
-    }
     if (!(g_cfg.anim && !g_reducedMotion)) {
         bool jumped = value != target || velocity != 0;
         value = target;
@@ -2081,11 +2055,6 @@ static bool SpringTowards(double& value,
                      2 * damping * omega * velocity) *
                     h;
         value += velocity * h;
-        if (bad(value) || bad(velocity)) {
-            value = target;
-            velocity = 0;
-            return false;
-        }
     }
     if (fabs(target - value) < 0.001 && fabs(velocity) < 0.01) {
         value = target;
@@ -2206,7 +2175,7 @@ static GlassParts* GlassPartsGet() {
     HRESULT hr = E_NOTIMPL;
     try {
         if (!create || FAILED(hr = create(opt, winrt::put_abi(p->queue)))) {
-            Wh_Log(L"Glass unavailable (dispatcher queue): %08X",
+            Wh_Log(L"WindowStack: glass unavailable (dispatcher queue): %08X",
                    (unsigned)hr);
             g_glassFailed = true;
             delete p;
@@ -2217,7 +2186,7 @@ static GlassParts* GlassPartsGet() {
             p->compositor.CreateHostBackdropBrush();  // Windows' own blur of
                                                       // what is behind
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"Glass unavailable: %08X", (unsigned)e.code());
+        Wh_Log(L"WindowStack: glass unavailable: %08X", (unsigned)e.code());
         g_glassFailed = true;
         delete p;
         return nullptr;
@@ -2499,8 +2468,9 @@ static void GlassBackdropUpdate(Glass& gl,
             gl.brushMode = 1;
         }
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"Glass effect failed, using Windows' blur: %08X",
-               (unsigned)e.code());
+        Wh_Log(
+            L"WindowStack: the glass effect failed, using Windows' blur: %08X",
+            (unsigned)e.code());
         gl.effect = nullptr;
         gl.effFailed = true;
         gl.backdrop.Brush(P.backdrop);
@@ -2708,7 +2678,7 @@ static void GlassUpdate(Glass& gl,
         }
         gl.ok = true;
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"Glass refused: %08X", (unsigned)e.code());
+        Wh_Log(L"WindowStack: glass refused: %08X", (unsigned)e.code());
         gl.refusedAt = NowSec();
         GlassDestroy(gl);
     }
@@ -4972,8 +4942,7 @@ static int ParseLNode(const wchar_t*& p, LTree& t) {
     return (int)t.n.size() - 1;
 }
 static const LTree& TreeFor(const std::wstring& spec) {
-    // std::map keeps element addresses stable (no rehash), so g_sel.tree stays valid.
-    static std::map<std::wstring, LTree> cache;
+    static std::unordered_map<std::wstring, LTree> cache;
     auto it = cache.find(spec);
     if (it != cache.end())
         return it->second;
@@ -5170,21 +5139,14 @@ static void LayoutCells(const LTree& t,
                         int gap,
                         int hit,
                         std::vector<RECT>& cells,
-                        std::vector<DivInfo>* divs,
-                        int depth = 0) {
-    if (depth > 64 || ni < 0 || ni >= (int)t.n.size())
-        return;
+                        std::vector<DivInfo>* divs) {
     const LNode& nd = t.n[ni];
     if (nd.leaf >= 0) {
         if (nd.leaf < (int)cells.size())
             cells[nd.leaf] = rc;
         return;
     }
-    if (nd.a < 0 || nd.b < 0 || nd.a >= (int)t.n.size() || nd.b >= (int)t.n.size())
-        return;
-    float r = (ni < (int)ratios.size()) ? ratios[ni] : 0.5f;
-    if (!std::isfinite(r)) r = 0.5f;
-    r = fminf(0.85f, fmaxf(0.15f, r));
+    float r = ratios[ni];
     RECT A = rc, B = rc;
     int half = gap / 2;
     if (nd.vert) {
@@ -5208,8 +5170,8 @@ static void LayoutCells(const LTree& t,
                  {rc.left, y - hit / 2, rc.right, y - hit / 2 + hit},
                  rc});
     }
-    LayoutCells(t, ratios, nd.a, A, gap, hit, cells, divs, depth + 1);
-    LayoutCells(t, ratios, nd.b, B, gap, hit, cells, divs, depth + 1);
+    LayoutCells(t, ratios, nd.a, A, gap, hit, cells, divs);
+    LayoutCells(t, ratios, nd.b, B, gap, hit, cells, divs);
 }
 
 // ---- Collage state ----
@@ -5240,10 +5202,7 @@ struct Collage {
 // a member (then its tile is held for it).
 static std::vector<HWND> CollageSet() {
     std::vector<HWND> v;
-    HMONITOR mon = PillMonitor();
     for (HWND h : VisiblePinned()) {
-        if (MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != mon)
-            continue;
         Win* w = FindWin(h);
         if (!w || w->noAccess)
             continue;
@@ -5896,29 +5855,19 @@ static PGeo PanelGeometry(int n) {
     GetMonitorInfoW(PillMonitor(), &mi);
     float aw = (float)(mi.rcWork.right - mi.rcWork.left),
           ah = (float)(mi.rcWork.bottom - mi.rcWork.top);
-    if (aw < 1.f) aw = 16.f;
-    if (ah < 1.f) ah = 9.f;
     int top = Sc(184), bottom = H - Sc(66), ph = bottom - top;
-    if (ph < 40) ph = 40;
     int pw = (int)(ph * aw / ah);
-    int maxPw = W - 2 * pad;
-    if (maxPw < 40) maxPw = 40;
-    if (pw > maxPw) {
-        pw = maxPw;
+    if (pw > W - 2 * pad) {
+        pw = W - 2 * pad;
         ph = (int)(pw * ah / aw);
     }
-    if (ph < 40) ph = 40;
-    if (pw < 40) pw = 40;
     int pl = (W - pw) / 2, pt = top + ((bottom - top) - ph) / 2;
     g.prev = {pl, pt, pl + pw, pt + ph};
     g.inner = g.prev;
     InflateRect(&g.inner, -Sc(6), -Sc(6));
-    if (n >= 2 && g_sel.n == n && g_sel.tree && !g_sel.tree->n.empty()) {
-        std::vector<float> ratios = g_sel.ratios;
-        if (ratios.size() < g_sel.tree->n.size())
-            ratios.resize(g_sel.tree->n.size(), 0.5f);
+    if (n >= 2 && g_sel.n == n && g_sel.tree) {
         g.cells.assign(n, RECT{});
-        LayoutCells(*g_sel.tree, ratios, 0, g.inner, Sc(5), Sc(14),
+        LayoutCells(*g_sel.tree, g_sel.ratios, 0, g.inner, Sc(5), Sc(14),
                     g.cells, &g.divs);
     }
     g.reset = {W - pad - Sc(128), H - Sc(48), W - pad, H - Sc(48) + Sc(32)};
@@ -5942,9 +5891,6 @@ static RECT AnimCell(HWND h, const RECT& fallback) {
     if (it == g_panelAnim.end() || !it->second.init)
         return fallback;
     const PAnim& a = it->second;
-    if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(a.w) ||
-        !std::isfinite(a.h))
-        return fallback;
     return {(LONG)lround(a.x), (LONG)lround(a.y), (LONG)lround(a.x + a.w),
             (LONG)lround(a.y + a.h)};
 }
@@ -5960,41 +5906,29 @@ static bool PanelAnimate(const std::vector<HWND>& set, double dt) {
     bool moving = false;
     const bool direct = g_panel.dragDiv || g_col.instant;
     for (int i = 0; i < (int)pg.cells.size() && i < n; i++) {
-        HWND hw = set[i];
-        auto itA = g_panelAnim.find(hw);
-        if (itA == g_panelAnim.end())
-            itA = g_panelAnim.emplace(hw, PAnim{}).first;
-        PAnim a = itA->second; // copy: avoid reference invalidation on rehash
+        PAnim& a = g_panelAnim[set[i]];
         const RECT& t = pg.cells[i];
         double tx = t.left, ty = t.top, tw = t.right - t.left, th = t.bottom - t.top;
-        if (!std::isfinite(tx) || !std::isfinite(ty) || !std::isfinite(tw) ||
-            !std::isfinite(th)) {
-            a = {};
-            g_panelAnim[hw] = a;
-            continue;
-        }
         if (!a.init || direct) {
             a.x = tx; a.y = ty; a.w = tw; a.h = th;
             a.vx = a.vy = a.vw = a.vh = 0;
             a.init = true;
-            g_panelAnim[hw] = a;
             continue;
         }
         moving |= SpringTowards(a.x, a.vx, tx, 0.16, dt, 1.0);
         moving |= SpringTowards(a.y, a.vy, ty, 0.16, dt, 1.0);
         moving |= SpringTowards(a.w, a.vw, tw, 0.16, dt, 1.0);
         moving |= SpringTowards(a.h, a.vh, th, 0.16, dt, 1.0);
-        g_panelAnim[hw] = a;
     }
-    if (g_panel.dragCell && g_panel.press.i >= 0 && g_panel.press.i < n) {
+    if (g_panel.dragCell) {
         if (!g_panelGhost.init) {
             g_panelGhost.x = g_panel.cur.x;
             g_panelGhost.y = g_panel.cur.y;
             g_panelGhost.vx = g_panelGhost.vy = 0;
             g_panelGhost.init = true;
         }
-        moving |= SpringTowards(g_panelGhost.x, g_panelGhost.vx, (double)g_panel.cur.x, 0.05, dt, 1.0);
-        moving |= SpringTowards(g_panelGhost.y, g_panelGhost.vy, (double)g_panel.cur.y, 0.05, dt, 1.0);
+        moving |= SpringTowards(g_panelGhost.x, g_panelGhost.vx, g_panel.cur.x, 0.05, dt, 1.0);
+        moving |= SpringTowards(g_panelGhost.y, g_panelGhost.vy, g_panel.cur.y, 0.05, dt, 1.0);
     } else
         g_panelGhost.init = false;
     return moving;
@@ -6042,12 +5976,10 @@ static void DrawLayoutMini(gp::Graphics& g,
 }
 static void RenderPanel(const std::vector<HWND>& set) {
     int W = g_panel.W, H = g_panel.H, pad = Sc(22), n = (int)set.size();
-    if (W < 2 || H < 2 || !g_panel.cv.Ensure(W, H, false))
+    if (W < 2 || !g_panel.cv.Ensure(W, H, false))
         return;
     Canvas& c = g_panel.cv;
     c.Clear(W, H);
-    if (!c.g)
-        return;
     gp::Graphics& g = *c.g;
     Theme th = CurTheme();
     bool gl = g_panel.glass.ok;
@@ -6182,8 +6114,8 @@ static void RenderPanel(const std::vector<HWND>& set) {
                   gh, 2.f);
     }
     if (g_panel.dragCell && g_panel.press.i >= 0 &&
-        g_panel.press.i < (int)pg.cells.size() &&
-        g_panel.press.i < (int)set.size()) {  // the dragged cell follows the cursor
+        g_panel.press.i <
+            (int)pg.cells.size()) {  // the dragged cell follows the cursor
         RECT rc = pg.cells[g_panel.press.i];
         float w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
         float x = (float)g_panelGhost.x - w / 2, y = (float)g_panelGhost.y - h / 2;
@@ -6266,22 +6198,14 @@ static void OpenPanel() {
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
     GetMonitorInfoW(PillMonitor(), &mi);
-    int workW = mi.rcWork.right - mi.rcWork.left;
-    int workH = mi.rcWork.bottom - mi.rcWork.top;
-    if (workW < 200) workW = 800;
-    if (workH < 200) workH = 600;
     int W = Sc(720), H = Sc(520);
-    W = imin(W, workW - Sc(40));
-    H = imin(H, workH - Sc(40));
-    W = iclamp(W, Sc(360), workW);
-    H = iclamp(H, Sc(260), workH);
+    W = imin(W, (mi.rcWork.right - mi.rcWork.left) - Sc(40));
+    H = imin(H, (mi.rcWork.bottom - mi.rcWork.top) - Sc(40));
     g_panel.W = W;
     g_panel.H = H;
     g_panel.x = (mi.rcWork.left + mi.rcWork.right - W) / 2;
     g_panel.y = (mi.rcWork.top + mi.rcWork.bottom - H) / 2;
     g_panel.r = (float)Sc(22);
-    if (g_panel.W < 40 || g_panel.H < 40)
-        return;
     g_panel.hot = g_panel.press = {PK_NONE, -1};
     g_panelAnim.clear();
     g_panelAnimating = false;
@@ -6308,15 +6232,6 @@ static bool PanelStep(double dt) {
     bool open = g_panel.target > 0, shown = IsWindowVisible(g_panel.hwnd) != 0;
     if (!open && !shown)
         return false;
-    if (g_panel.W < 40 || g_panel.H < 40) {
-        g_panel.target = 0;
-        g_panel.alpha = 0;
-        g_panel.vel = 0;
-        g_panelAnimating = false;
-        ShowWindow(g_panel.hwnd, SW_HIDE);
-        GlassHide(g_panel.glass);
-        return false;
-    }
     bool moving = SpringTowards(g_panel.alpha, g_panel.vel, g_panel.target,
                                 0.34, dt, 0.8);
     if (!moving && !g_panel.dirty && !g_panelAnimating && shown)
@@ -6346,7 +6261,7 @@ static bool PanelStep(double dt) {
                    a);
     if (!shown)
         RaiseOwn();
-    return moving || am;
+    return moving || am || open;
 }
 static void ColSetLayout(int idx) {
     int n = g_sel.n;
@@ -6558,15 +6473,13 @@ static void RefreshSystemFlags() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &sz);
     SYSTEM_POWER_STATUS sp{};
     bool saver = GetSystemPowerStatus(&sp) && sp.SystemStatusFlag == 1;
-    DWORD routing = 0;
+    BOOL routing = TRUE;
     if (!SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0))
-        routing = 0;
+        routing = TRUE;
     bool changed = (on != 0) != g_transparencyOn || saver != g_energySaver;
     g_transparencyOn = on != 0;
     g_energySaver = saver;
-    // 2 = mouse position (MOUSEWHEEL_ROUTING_MOUSE_POS): the wheel goes to the
-    // window under the cursor. Hybrid (1) still follows focus, so keep the hook.
-    g_wheelRouting = (routing == 2);
+    g_wheelRouting = routing != FALSE;
     if (g_wheelRouting)
         WheelHook(false);  // the pill gets WM_MOUSEWHEEL directly
     if (changed) {
@@ -6580,8 +6493,7 @@ static void GlassRenewAll() {
     GlassDestroy(g_pill.glass);
     GlassDestroy(g_menu.glass);
     GlassDestroy(g_toast.glass);
-    GlassDestroy(g_panel.glass);
-    g_pill.dirty = g_menu.dirty = g_panel.dirty = true;
+    g_pill.dirty = g_menu.dirty = true;
     KickAnim();
 }
 static DWORD OsBuild() {
@@ -6653,7 +6565,7 @@ static void RegisterHotkeys() {
         if (g_cfg.hk[i].empty() || !ParseHotkey(g_cfg.hk[i], mods, vk))
             continue;
         if (!RegisterHotKey(g_ctl, HK_PILL + i, mods | MOD_NOREPEAT, vk))
-            Wh_Log(L"Hotkey %d is already in use", i);
+            Wh_Log(L"WindowStack: hotkey %d is already in use", i);
     }
 }
 
@@ -7091,7 +7003,7 @@ static DWORD WINAPI UiThread(LPVOID) {
         wc.hInstance = g_inst;
         wc.lpszClassName = c.n;
         if (!RegisterClassExW(&wc)) {
-            Wh_Log(L"RegisterClassExW(%s) failed: %lu", c.n,
+            Wh_Log(L"WindowStack: RegisterClassExW(%s) failed: %lu", c.n,
                    GetLastError());
             classesOk = false;
             break;
