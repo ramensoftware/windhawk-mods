@@ -32,7 +32,8 @@ This mod removes the "Hide Folders" button from the Save dialog footer.
 #include <windows.h>
 #include <atomic>
 
-std::atomic<bool> g_comDlg32DllLoaded = false;
+std::atomic<bool> g_isComDlg32DllLoaded = false;
+HMODULE g_hComDlg32 = nullptr;
 
 // Hook for CFileOpenSave::_SetToggleBar (comdlg32.dll)
 using SetToggleBar_t = void(__thiscall*)(void*);
@@ -86,21 +87,33 @@ bool HookComDlg32DllSymbols(HMODULE hComDlg32)
 // Helper: Apply hooks once comdlg32.dll is loaded into the process
 void HookComDlg32DllIfLoaded()
 {
-    if (g_comDlg32DllLoaded.load(std::memory_order_relaxed))
+    if (g_isComDlg32DllLoaded.load(std::memory_order_relaxed))
     {
         return;
     }
 
-    HMODULE hComDlg32 = GetModuleHandleW(L"comdlg32.dll");
-    if (hComDlg32 && !g_comDlg32DllLoaded.exchange(true))
+    HMODULE hComDlg32 = nullptr;
+    if (!GetModuleHandleExW(0, L"comdlg32.dll", &hComDlg32))
     {
-        Wh_Log(L"Loaded comdlg32.dll");
-
-        if (HookComDlg32DllSymbols(hComDlg32))
-        {
-            Wh_ApplyHookOperations();
-        }
+        return;
     }
+
+    if (g_isComDlg32DllLoaded.exchange(true))
+    {
+        FreeLibrary(hComDlg32);
+        return;
+    }
+
+    Wh_Log(L"Loaded comdlg32.dll");
+
+    if (!HookComDlg32DllSymbols(hComDlg32))
+    {
+        FreeLibrary(hComDlg32);
+        return;
+    }
+
+    g_hComDlg32 = hComDlg32;
+    Wh_ApplyHookOperations();
 }
 
 // Hook for LoadLibraryExW (kernelbase.dll)
@@ -148,11 +161,18 @@ BOOL Wh_ModInit()
 {
     Wh_Log(L"Init");
 
-    HMODULE hComDlg32 = GetModuleHandleW(L"comdlg32.dll");
-    if (hComDlg32)
+    HMODULE hComDlg32 = nullptr;
+    if (GetModuleHandleExW(0, L"comdlg32.dll", &hComDlg32))
     {
-        g_comDlg32DllLoaded = true;
-        return HookComDlg32DllSymbols(hComDlg32) ? TRUE : FALSE;
+        g_isComDlg32DllLoaded = true;
+        if (!HookComDlg32DllSymbols(hComDlg32))
+        {
+            FreeLibrary(hComDlg32);
+            return FALSE;
+        }
+
+        g_hComDlg32 = hComDlg32;
+        return TRUE;
     }
 
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
@@ -197,4 +217,15 @@ void Wh_ModAfterInit()
     Wh_Log(L"AfterInit");
 
     HookComDlg32DllIfLoaded();
+}
+
+// Mod uninitialization
+void Wh_ModUninit()
+{
+    Wh_Log(L"Uninit");
+
+    if (g_hComDlg32)
+    {
+        FreeLibrary(g_hComDlg32);
+    }
 }
