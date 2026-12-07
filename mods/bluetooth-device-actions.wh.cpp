@@ -766,11 +766,6 @@ static size_t DecodeSettingsDeviceOffset(void*) {
 }
 #endif
 
-// C++/CX interface implementations and their adjustment thunks may have
-// identical undecorated names. Preserve exact decorated symbol matching.
-static const WH_HOOK_SYMBOLS_OPTIONS decoratedSymbolOptions{
-    sizeof(decoratedSymbolOptions), nullptr, TRUE, nullptr};
-
 // Private native view model ABI. Resolve functions from symbols and fail closed
 // when interface identities or vtable slots do not match.
 static constexpr GUID vmIID{0xe2f808f4,
@@ -2033,106 +2028,108 @@ static void WINAPI ItemClickHook(void* sender, void* args) {
 
 static bool Hook(HMODULE module) {
     const WindhawkUtils::SYMBOL_HOOK devicesFlowUIDllHooks[] = {
-        {{L"?OnItemClick@ListViewItemClickCommand@View@DevicesFlowUI@@CAXPE$"
-          L"AAVObject@"
-          L"Platform@@PE$AAVItemClickEventArgs@Controls@Xaml@UI@Windows@@@Z"},
+        {{L"private: static void __cdecl "
+          L"DevicesFlowUI::View::ListViewItemClickCommand::OnItemClick(class "
+          L"Platform::Object ^,class "
+          L"Windows::UI::Xaml::Controls::ItemClickEventArgs ^)"},
          &origItemClick,
          ItemClickHook},
-        {{L"?__abi_Windows_UI_Xaml_Controls_IControlOverrides____abi_"
-          L"OnRightTapped@"
-          L"?QIControlOverrides@Controls@Xaml@UI@Windows@@"
-          L"NoKeyboardFocusListViewItem@"
-          L"View@DevicesFlowUI@@UE$AAAJPE$AAVRightTappedRoutedEventArgs@Input@"
-          L"345@@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::View::NoKeyboardFocusListViewItem::[Windows::UI::"
+          L"Xaml::Controls::IControlOverrides]::__abi_Windows_UI_Xaml_Controls_"
+          L"IControlOverrides____abi_OnRightTapped(class "
+          L"Windows::UI::Xaml::Input::RightTappedRoutedEventArgs ^)"},
          &originalRowTap,
          RowTapHook},
-        {{L"?__abi_Windows_UI_Xaml_Controls_IControlOverrides____abi_"
-          L"OnRightTapped@"
-          L"?QIControlOverrides@Controls@Xaml@UI@Windows@@"
-          L"NoKeyboardFocusListView@"
-          L"View@DevicesFlowUI@@UE$AAAJPE$AAVRightTappedRoutedEventArgs@Input@"
-          L"345@@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::View::NoKeyboardFocusListView::[Windows::UI::Xaml::"
+          L"Controls::IControlOverrides]::__abi_Windows_UI_Xaml_Controls_"
+          L"IControlOverrides____abi_OnRightTapped(class "
+          L"Windows::UI::Xaml::Input::RightTappedRoutedEventArgs ^)"},
          &originalListTap,
          ListTapHook},
-        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
-          L"get_IsPa"
-          L"ired@?QIConnectableDeviceViewModel@ViewModel@DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEA_N@Z"},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"IsPaired`adjustor{16}' (bool *)"},
          &pairedAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
-          L"get_IsDe"
-          L"viceConnected@?QIConnectableDeviceViewModel@ViewModel@"
-          L"DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEA_N@Z"},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"IsDeviceConnected`adjustor{16}' (bool *)"},
          &stateAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
-          L"get_Frie"
-          L"ndlyNameProperties@?QIConnectableDeviceViewModel@ViewModel@"
-          L"DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEAPE$AAVValueSet@"
-          L"Collections@"
-          L"Foundation@Windows@@@Z"},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"FriendlyNameProperties`adjustor{16}' (class "
+          L"Windows::Foundation::Collections::ValueSet ^ *)"},
          &nameAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel___"
-          L"IConnectableDeviceViewModelPublicNonVirtu"
-          L"als____abi_get_DeviceIdentifierProperties@"
-          L"?Q__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
-          L"DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@UE$AAAJPEAPE$AAVValueSet@Collections@"
-          L"Foundation@Windows@@@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::__"
+          L"IConnectableDeviceViewModelPublicNonVirtuals]::__abi_DevicesFlowUI_"
+          L"ViewModel___IConnectableDeviceViewModelPublicNonVirtuals____abi_"
+          L"get_DeviceIdentifierProperties(class "
+          L"Windows::Foundation::Collections::ValueSet ^ *)"},
          &idAddress},
-        {{L"?get@?QDeviceIdentifierProperties@"
-          L"__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
-          L"DevicesFlowUI@@"
-          L"1ConnectableDeviceViewModel@34@UE$AAAPE$AAVValueSet@Collections@"
-          L"Foundation@Windows@@XZ"},
+        {{L"public: virtual class Windows::Foundation::Collections::ValueSet ^ "
+          L"__cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::"
+          L"DeviceIdentifierProperties::[DevicesFlowUI::ViewModel::__"
+          L"IConnectableDeviceViewModelPublicNonVirtuals::"
+          L"DeviceIdentifierProperties]::get(void)"},
          &deviceIdentifierImpl,
          nullptr,
          true},
-        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
-          L"get_Devi"
-          L"ceType@?QIConnectableDeviceViewModel@ViewModel@DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@WBA@E$AAAJPEAW4DeviceClass@DataModel@"
-          L"DeviceFlows@@@Z"},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"DeviceType`adjustor{16}' (enum DeviceFlows::DataModel::DeviceClass "
+          L"*)"},
          &deviceTypeAddress},
-        {{L"?ExecuteItemCommand@ListViewItemClickCommand@View@DevicesFlowUI@@"
-          L"SAXPE$AAVObject@Platform@@0@Z"},
+        {{L"public: static void __cdecl "
+          L"DevicesFlowUI::View::ListViewItemClickCommand::ExecuteItemCommand("
+          L"class Platform::Object ^,class Platform::Object ^)"},
          &executeNativeItem},
-        {{L"?__abi_DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_"
-          L"get_Adva"
-          L"ncedPageLauncherViewModel@?QIConnectableDeviceViewModel@ViewModel@"
-          L"DevicesFlowUI@@ConnectableDeviceViewModel@23@WBA@"
-          L"E$AAAJPEAPE$AAVDevicesFlowViewModelBase@23@@Z"},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"AdvancedPageLauncherViewModel`adjustor{16}' (class "
+          L"DevicesFlowUI::ViewModel::DevicesFlowViewModelBase ^ *)"},
          &launcherAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel___"
-          L"IBluetoothAdvancedPageLauncherViewModelPu"
-          L"blicNonVirtuals____abi_get_CanLaunchAdvancedPage@"
-          L"?Q__IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals@"
-          L"ViewModel@"
-          L"DevicesFlowUI@@BluetoothAdvancedPageLauncherViewModel@23@UE$"
-          L"AAAJPEA_N@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::BluetoothAdvancedPageLauncherViewModel::["
+          L"DevicesFlowUI::ViewModel::__"
+          L"IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals]::__abi_"
+          L"DevicesFlowUI_ViewModel___"
+          L"IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals____abi_"
+          L"get_CanLaunchAdvancedPage(bool *)"},
          &launcherCanAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel___"
-          L"IBluetoothAdvancedPageLauncherViewModelPu"
-          L"blicNonVirtuals____abi_get_LaunchAdvancedPageCommand@"
-          L"?Q__IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals@"
-          L"ViewModel@"
-          L"DevicesFlowUI@@BluetoothAdvancedPageLauncherViewModel@23@"
-          L"UE$AAAJPEAPE$AAUICommand@Input@Xaml@UI@Windows@@@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::BluetoothAdvancedPageLauncherViewModel::["
+          L"DevicesFlowUI::ViewModel::__"
+          L"IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals]::__abi_"
+          L"DevicesFlowUI_ViewModel___"
+          L"IBluetoothAdvancedPageLauncherViewModelPublicNonVirtuals____abi_"
+          L"get_LaunchAdvancedPageCommand(struct "
+          L"Windows::UI::Xaml::Input::ICommand ^ *)"},
          &launcherCommandAddress},
-        {{L"?__abi_DevicesFlowUI_ViewModel___"
-          L"IConnectableDeviceViewModelPublicNonVirtu"
-          L"als____abi_get_LaunchDeviceSettingsPageCommand@"
-          L"?Q__IConnectableDeviceViewModelPublicNonVirtuals@ViewModel@"
-          L"DevicesFlowUI@@"
-          L"ConnectableDeviceViewModel@23@UE$AAAJPEAPE$AAUICommand@Input@Xaml@"
-          L"UI@"
-          L"Windows@@@Z"},
+        {{L"public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::__"
+          L"IConnectableDeviceViewModelPublicNonVirtuals]::__abi_DevicesFlowUI_"
+          L"ViewModel___IConnectableDeviceViewModelPublicNonVirtuals____abi_"
+          L"get_LaunchDeviceSettingsPageCommand(struct "
+          L"Windows::UI::Xaml::Input::ICommand ^ *)"},
          &deviceSettingsCommandAddress},
     };
     if (!WindhawkUtils::HookSymbols(module, devicesFlowUIDllHooks,
-                                    ARRAYSIZE(devicesFlowUIDllHooks),
-                                    &decoratedSymbolOptions))
+                                    ARRAYSIZE(devicesFlowUIDllHooks)))
         return false;
     modelDeviceOffset = DecodeModelDeviceOffset(deviceIdentifierImpl);
     Wh_Log(L"DevicesFlowUI symbols resolved, device field offset: 0x%zx",
@@ -2243,20 +2240,23 @@ static bool HookSettings(HMODULE module) {
     SettingBool applicableAddress = nullptr, enabledAddress = nullptr;
     SettingInvoke invokeAddress = nullptr;
     const WindhawkUtils::SYMBOL_HOOK settingsHandlers_DevicesDllHooks[] = {
-        {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsApplicable@"
-          L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
+        {{L"public: virtual bool __cdecl "
+          L"SystemSettings::DevicesHandler::DeviceConnectAction::IsApplicable::"
+          L"[SystemSettings::DataModel::ISettingItem]::get(void)"},
          &applicableAddress},
-        {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsEnabled@"
-          L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
+        {{L"public: virtual bool __cdecl "
+          L"SystemSettings::DevicesHandler::DeviceConnectAction::IsEnabled::["
+          L"SystemSettings::DataModel::ISettingItem]::get(void)"},
          &enabledAddress},
-        {{L"?Invoke@?QISettingItem@DataModel@SystemSettings@@"
-          L"DeviceConnectAction@DevicesHandler@3@UE$AAAXPE$AAVCoreWindow@"
-          L"Core@UI@Windows@@VRect@Foundation@9@@Z"},
+        {{L"public: virtual void __cdecl "
+          L"SystemSettings::DevicesHandler::DeviceConnectAction::["
+          L"SystemSettings::DataModel::ISettingItem]::Invoke(class "
+          L"Windows::UI::Core::CoreWindow ^,class Windows::Foundation::Rect)"},
          &invokeAddress},
     };
-    if (!WindhawkUtils::HookSymbols(module, settingsHandlers_DevicesDllHooks,
-                                    ARRAYSIZE(settingsHandlers_DevicesDllHooks),
-                                    &decoratedSymbolOptions))
+    if (!WindhawkUtils::HookSymbols(
+            module, settingsHandlers_DevicesDllHooks,
+            ARRAYSIZE(settingsHandlers_DevicesDllHooks)))
         return false;
     auto applicable = reinterpret_cast<void*>(applicableAddress);
     auto enabled = reinterpret_cast<void*>(enabledAddress);
