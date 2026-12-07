@@ -4,7 +4,7 @@
 // @name:pl-PL      Czyste nazwy skrótów (Bez "— skrót" i rozszerzenia)
 // @description     Creates clean shortcut names without the annoying "- Shortcut" ("— skrót") suffix and strips the original file extension (e.g. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
 // @description:pl-PL Tworzy czyste nazwy skrótów bez dopisku "— skrót" oraz usuwa oryginalne rozszerzenie pliku (np. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
-// @version         1.3.6
+// @version         1.3.7
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
@@ -307,11 +307,14 @@ static void __cdecl LoadNameTemplate_Hook(
 ) {
     g_pOriginalLoadNameTemplate(type, pszBuf, cchBuf);
 
-    constexpr int kShortcutNameTemplateType = 1;
-    if (type == kShortcutNameTemplateType &&
-        g_stripSuffix.load(std::memory_order_relaxed) &&
-        pszBuf && cchBuf > 8) {
-        wcscpy_s(pszBuf, cchBuf, L"%s.lnk");
+    // Only replace shortcut templates (which always end with ".lnk", e.g.
+    // "%s - Shortcut.lnk"), never copy/rename templates (e.g. "%s - Copy").
+    if (g_stripSuffix.load(std::memory_order_relaxed) &&
+        pszBuf && cchBuf > 8 && wcsstr(pszBuf, L"%s")) {
+        size_t len = wcslen(pszBuf);
+        if (len >= 4 && _wcsicmp(pszBuf + len - 4, L".lnk") == 0) {
+            wcscpy_s(pszBuf, cchBuf, L"%s.lnk");
+        }
     }
 }
 
