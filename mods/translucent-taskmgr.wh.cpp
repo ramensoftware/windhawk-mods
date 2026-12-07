@@ -502,10 +502,11 @@ void StopRefresh() {
     }
 }
 
+// Direct calls: during unload the hooks are already removed; while hooked, the hook forces alpha 1.
 void SetHostsAlpha(HWND main, BYTE alpha) {
     EnumChildWindows(main, [](HWND child, LPARAM alpha) -> BOOL {
         if (IsHostWindow(child)) {
-            SetLayeredWindowAttributes_Original(child, 0, BYTE(alpha), LWA_ALPHA);
+            SetLayeredWindowAttributes(child, 0, BYTE(alpha), LWA_ALPHA);
         }
         return TRUE;
     }, alpha);
@@ -529,8 +530,9 @@ void FreeThreadText();
 void RestoreMain(HWND main) {
     xaml::Restore();
     SetHostsAlpha(main, 255);
-    DwmSetWindowAttribute_Original(main, DWMWA_SYSTEMBACKDROP_TYPE, &g_requestedBackdrop, sizeof(int));
-    DwmExtendFrameIntoClientArea_Original(main, &g_requestedMargins);
+    // Direct calls: Windhawk removed the hooks before Wh_ModUninit.
+    DwmSetWindowAttribute(main, DWMWA_SYSTEMBACKDROP_TYPE, &g_requestedBackdrop, sizeof(int));
+    DwmExtendFrameIntoClientArea(main, &g_requestedMargins);
     if (g_addedClipChildren) {
         SetWindowLongPtrW(main, GWL_STYLE, GetWindowLongPtrW(main, GWL_STYLE) & ~WS_CLIPCHILDREN);
         g_addedClipChildren = false;
