@@ -216,17 +216,17 @@ UINT GetDpiFromMonitor()
         return dpiY;
     return USER_DEFAULT_SCREEN_DPI;
 }
-UINT g_Dpi = GetDpiFromMonitor();
+UINT g_Dpi = USER_DEFAULT_SCREEN_DPI;
 
 typedef HRESULT(WINAPI* pDrawTextWithGlow)(HDC hdcMem, LPWSTR pszText, UINT cch, RECT* pRect, DWORD dwFlags, COLORREF crText,
                                           COLORREF crGlow, UINT nGlowRadius, UINT nGlowIntensity, BOOL fPreMultiply,
                                           DTT_CALLBACK_PROC pfnDrawTextCallback, LPARAM lParam);
-static auto DrawTextWithGlow = (pDrawTextWithGlow)GetProcAddress(GetModuleHandle(L"uxtheme.dll"), MAKEINTRESOURCEA(126));
+static pDrawTextWithGlow DrawTextWithGlow = nullptr;
 
 // Detects system dark/light theme mode
 typedef BOOL(WINAPI* pShouldSystemUseDarkMode)();
-static auto ShouldSystemUseDarkMode = (pShouldSystemUseDarkMode)GetProcAddress(GetModuleHandle(L"uxtheme.dll"), MAKEINTRESOURCEA(138));
-BOOL g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+static pShouldSystemUseDarkMode ShouldSystemUseDarkMode = nullptr;
+BOOL g_IsSysThemeDarkMode = FALSE;
 
 // Redirect per ruled program the system colors to hardcoded default ones 
 // when custom system colors are applied in global settings.
@@ -240,7 +240,7 @@ SRWLOCK g_SysColorsLock = SRWLOCK_INIT;
 std::wstring GetCurrentWindowsThemePath();
 // Lock in order to safely reset theme cache and attributes on theme change
 SRWLOCK g_ThemeChangeLock = SRWLOCK_INIT;
-std::wstring g_LastThemePath = GetCurrentWindowsThemePath();
+std::wstring g_LastThemePath;
 
 // Flag to prevent customizing text colors of Task Manager
 BOOL g_InsideTaskMgrProc = FALSE;
@@ -351,7 +351,7 @@ enum WINDOWCOMPOSITIONATTRIB
 };
 
 typedef BOOL(WINAPI* pSetWindowCompositionAttribute)(HWND, WINCOMPATTRDATA*);
-auto SetWindowCompositionAttribute = (pSetWindowCompositionAttribute) GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute");
+pSetWindowCompositionAttribute SetWindowCompositionAttribute = nullptr;
 
 ID2D1Factory* g_d2dFactory = nullptr;
 
@@ -407,25 +407,38 @@ VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT *puPtrLen)
 HMODULE LoadComCtlModule(void)
 {
     HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
+    if (!hShell32)
+        return nullptr;
+
     ACTCTXW actCtx = { sizeof(actCtx) };
     actCtx.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID | ACTCTX_FLAG_HMODULE_VALID;
     actCtx.lpResourceName = MAKEINTRESOURCEW(124);
     actCtx.hModule = hShell32;
     HANDLE hActCtx = CreateActCtxW(&actCtx);
-    ULONG_PTR ulCookie;
-    ActivateActCtx(hActCtx, &ulCookie);
+    if (hActCtx == INVALID_HANDLE_VALUE)
+    {
+        FreeLibrary(hShell32);
+        return nullptr;
+    }
+
+    ULONG_PTR ulCookie = 0;
+    BOOL activated = ActivateActCtx(hActCtx, &ulCookie);
     HMODULE hComCtl = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     /**
       * Certain processes will ignore the activation context and load
       * comctl32.dll 5.82 anyway. If that occurs, just reject it.
       */
-    VS_FIXEDFILEINFO *pVerInfo = GetModuleVersionInfo(hComCtl, nullptr);
-    if (!pVerInfo || HIWORD(pVerInfo->dwFileVersionMS) < 6)
+    if (hComCtl)
     {
-        FreeLibrary(hComCtl);
-        hComCtl = NULL;
+        VS_FIXEDFILEINFO *pVerInfo = GetModuleVersionInfo(hComCtl, nullptr);
+        if (!pVerInfo || HIWORD(pVerInfo->dwFileVersionMS) < 6)
+        {
+            FreeLibrary(hComCtl);
+            hComCtl = NULL;
+        }
     }
-    DeactivateActCtx(0, ulCookie);
+    if (activated)
+        DeactivateActCtx(0, ulCookie);
     ReleaseActCtx(hActCtx);
     FreeLibrary(hShell32);
     return hComCtl;
@@ -634,7 +647,7 @@ class AccentPalette
 public:
     std::array<COLORREF, AccentColorCount> Colors{};
     BOOL LoadAccentPalette();
-    AccentPalette()
+    void Init()
     {
         if (!LoadAccentPalette())
             Colors.fill(GetSysColor(COLOR_HIGHLIGHT));
@@ -1234,15 +1247,28 @@ constexpr INT SysColorElements[] = {
     COLOR_HOTLIGHT
 };
 
-HTHEME SetThemeHandle(HWND hWnd, HTHEME& hTheme, LPCWSTR themeclass)
+class ScopedTheme
 {
-    return hTheme = OpenThemeData(hWnd, themeclass);
-}
+public:
+    explicit ScopedTheme(HWND hWnd, LPCWSTR pszClassList)
+        : m_hTheme(OpenThemeData(hWnd, pszClassList)) {}
+    ~ScopedTheme()
+    {
+        if (m_hTheme)
+            CloseThemeData(m_hTheme);
+    }
+    ScopedTheme(const ScopedTheme&) = delete;
+    ScopedTheme& operator=(const ScopedTheme&) = delete;
+    operator HTHEME() const { return m_hTheme; }
+    explicit operator bool() const { return m_hTheme != nullptr; }
+private:
+    HTHEME m_hTheme = nullptr;
+};
 
 VOID RevertSysColors()
 {
-    HTHEME hThemeSysMetrics = nullptr;
-    if (!SetThemeHandle(nullptr, hThemeSysMetrics, L"sysmetrics"))
+    ScopedTheme hThemeSysMetrics(nullptr, L"sysmetrics");
+    if (!hThemeSysMetrics)
         return;
     
     COLORREF aNewColors[ARRAYSIZE(SysColorElements)];
@@ -1250,9 +1276,6 @@ VOID RevertSysColors()
     for (UINT i = 0; i < ARRAYSIZE(SysColorElements); i++) 
         aNewColors[i] = GetThemeSysColor(hThemeSysMetrics, i); 
     SetSysColors(ARRAYSIZE(SysColorElements), SysColorElements, aNewColors); 
-
-    CloseThemeData(hThemeSysMetrics);
-    hThemeSysMetrics = nullptr;
 }
 
 static COLORREF GetDefaultSysColor(INT nIndex)
@@ -1466,7 +1489,7 @@ HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT
         // TASKBUTTON
         if(iPartId == 3 && iStateId == 1)
         {
-            *pColor = *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
             return S_OK;
         }
         // LYBRARYPANETOPVIEW
@@ -1723,7 +1746,7 @@ HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT
 HRESULT CreateBoundD2DRenderTarget(HDC hdc, LPCRECT pRect, ID2D1Factory* pFactory, ID2D1DCRenderTarget** ppRenderTarget)
 {
     if (!pFactory || !ppRenderTarget)
-        return FALSE;
+        return E_INVALIDARG;
 
     D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_SOFTWARE,
@@ -1753,35 +1776,36 @@ HRESULT CreateBoundD2DRenderTarget(HDC hdc, LPCRECT pRect, ID2D1Factory* pFactor
 class CThemeCache
 {
 public:
-    std::array<HDC, 4> pushbutton;
-    std::array<HDC, 8> radiobutton;
-    std::array<HDC, 20> checkbutton;
-    std::array<HDC, 4> commandlinkbutton;
-    std::array<HDC, 3> commandlinkglyph;
-    std::array<HDC, 14> listview;
-    std::array<HDC, 4> scrollbar;
-    std::array<HDC, 4> tab;
-    std::array<HDC, 8> combobox;
-    std::array<HDC, 4> editbox;
-    std::array<HDC, 5> treeview;
-    std::array<HDC, 8> treeviewglyph;
-    std::array<HDC, 6> itemsview;
-    std::array<HDC, 10> progressbar;
-    std::array<HDC, 2> indeterminatebar;
-    std::array<HDC, 2> trackbar;
-    std::array<HDC, 24> trackbarthumb;
-    std::array<HDC, 2> header;
-    std::array<HDC, 1> previewseparator;
-    std::array<HDC, 4> modulebutton;
-    std::array<HDC, 4> modulelocationbutton;
-    std::array<HDC, 8> modulesplitbutton;
-    std::array<HDC, 12> navigationbutton;
-    std::array<HDC, 1> navigationdivider;
-    std::array<HDC, 5> toolbarbutton;
-    std::array<HDC, 4> addressband;
-    std::array<HDC, 4> menuitem;
-    std::array<HDC, 1> dragdrop;
-    std::array<HDC, 8> spin;
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::array<HDC, 4> pushbutton{};
+    std::array<HDC, 8> radiobutton{};
+    std::array<HDC, 20> checkbutton{};
+    std::array<HDC, 4> commandlinkbutton{};
+    std::array<HDC, 4> commandlinkglyph{};
+    std::array<HDC, 14> listview{};
+    std::array<HDC, 4> scrollbar{};
+    std::array<HDC, 4> tab{};
+    std::array<HDC, 8> combobox{};
+    std::array<HDC, 4> editbox{};
+    std::array<HDC, 5> treeview{};
+    std::array<HDC, 8> treeviewglyph{};
+    std::array<HDC, 6> itemsview{};
+    std::array<HDC, 10> progressbar{};
+    std::array<HDC, 2> indeterminatebar{};
+    std::array<HDC, 2> trackbar{};
+    std::array<HDC, 24> trackbarthumb{};
+    std::array<HDC, 2> header{};
+    std::array<HDC, 1> previewseparator{};
+    std::array<HDC, 4> modulebutton{};
+    std::array<HDC, 4> modulelocationbutton{};
+    std::array<HDC, 8> modulesplitbutton{};
+    std::array<HDC, 12> navigationbutton{};
+    std::array<HDC, 1> navigationdivider{};
+    std::array<HDC, 5> toolbarbutton{};
+    std::array<HDC, 4> addressband{};
+    std::array<HDC, 4> menuitem{};
+    std::array<HDC, 1> dragdrop{};
+    std::array<HDC, 8> spin{};
 
     BOOL CachePushButton(INT, INT);
     BOOL CacheRadioButton(LPCRECT, INT, INT);
@@ -1816,6 +1840,24 @@ public:
     BOOL CacheDragDrop();
     BOOL CacheSpinButton(INT, INT, INT);
 
+    BOOL DrawCachedImpl(HDC* slots, size_t count, INT index,
+                        BOOL (*cacheFn)(void*), void* ctx,
+                        HDC hdc, LPCRECT pRect,
+                        INT left, INT top, INT right, INT bottom,
+                        BOOL clearBlack);
+
+    template <size_t N, typename CacheFn>
+    __forceinline BOOL DrawCached(std::array<HDC, N>& slots, INT index, CacheFn&& cacheFn,
+                                  HDC hdc, LPCRECT pRect,
+                                  INT left = 0, INT top = 0, INT right = 0, INT bottom = 0,
+                                  BOOL clearBlack = FALSE)
+    {
+        return DrawCachedImpl(
+            slots.data(), N, index,
+            [](void* p) -> BOOL { return (*static_cast<CacheFn*>(p))(); },
+            &cacheFn, hdc, pRect, left, top, right, bottom, clearBlack);
+    }
+
     BOOL CreateDIB(HDC& elementHdc, INT Width, INT Height)
     {
         if (elementHdc)
@@ -1824,7 +1866,7 @@ public:
         if (!(elementHdc = CreateCompatibleDC(NULL)))
             return FALSE;
 
-        BITMAPINFO bmi;
+        BITMAPINFO bmi = {};
         bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         bmi.bmiHeader.biWidth = Width;
         bmi.bmiHeader.biHeight = -Height;
@@ -1834,8 +1876,10 @@ public:
         
         VOID* pvBits;
         HBITMAP hBitmap = CreateDIBSection(elementHdc, &bmi, DIB_RGB_COLORS, &pvBits, nullptr, 0);
-        if (!hBitmap)
+        if (!hBitmap) {
+            DeleteDC(std::exchange(elementHdc, nullptr));
             return FALSE;
+        }
         
         SelectObject(elementHdc, hBitmap);
         return TRUE;
@@ -1843,6 +1887,7 @@ public:
 
     VOID ClearCache()
     {
+        AcquireSRWLockExclusive(&lock);
         for (HDC& hDC : pushbutton)
             DeleteHDC(hDC);
         for (HDC& hDC : radiobutton)
@@ -1901,6 +1946,7 @@ public:
             DeleteHDC(hDC);
         for (HDC& hDC : spin)
             DeleteHDC(hDC);
+        ReleaseSRWLockExclusive(&lock);
     }
 
     VOID DeleteHDC(HDC& hDC)
@@ -2016,6 +2062,38 @@ VOID DrawNineGridStretch(HDC hdc, HDC& srcDC, LPCRECT dstRect, INT left = 0, INT
     }
 }
 
+BOOL CThemeCache::DrawCachedImpl(HDC* slots, size_t count, INT index,
+                                 BOOL (*cacheFn)(void*), void* ctx,
+                                 HDC hdc, LPCRECT pRect,
+                                 INT left, INT top, INT right, INT bottom,
+                                 BOOL clearBlack)
+{
+    if (index < 0 || static_cast<size_t>(index) >= count)
+        return FALSE;
+
+    AcquireSRWLockShared(&lock);
+    if (slots[index])
+    {
+        if (clearBlack)
+            FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        DrawNineGridStretch(hdc, slots[index], pRect, left, top, right, bottom);
+        ReleaseSRWLockShared(&lock);
+        return TRUE;
+    }
+    ReleaseSRWLockShared(&lock);
+
+    AcquireSRWLockExclusive(&lock);
+    BOOL ok = slots[index] != nullptr || cacheFn(ctx);
+    if (ok)
+    {
+        if (clearBlack)
+            FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        DrawNineGridStretch(hdc, slots[index], pRect, left, top, right, bottom);
+    }
+    ReleaseSRWLockExclusive(&lock);
+    return ok;
+}
+
 BOOL PaintScroll(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
     if ((iPartId == SBP_UPPERTRACKVERT || iPartId == SBP_LOWERTRACKVERT
@@ -2027,13 +2105,10 @@ BOOL PaintScroll(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == SCRBS_NORMAL) ? 0 : 1;
     if (iPartId == SBP_THUMBBTNHORZ) index += 2;
 
-    if (!g_themeCache.scrollbar[index])
-        if (!g_themeCache.CacheScrollbar(iPartId, iStateId, index))
-            return FALSE;
-
-    FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-    DrawNineGridStretch(hdc, g_themeCache.scrollbar[index], pRect, 8, 5, 8, 5);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.scrollbar, index,
+        [&]() { return g_themeCache.CacheScrollbar(iPartId, iStateId, index); },
+        hdc, pRect, 8, 5, 8, 5, TRUE);
 }
 
 BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
@@ -2093,7 +2168,7 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     FLOAT centerX = width / 2.0f;
     FLOAT centerY = height / 2.0f;
 
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     if (iStateId == 2 || iStateId == 6 || iStateId == 10 || iStateId == 14) {
         triangleBaseWidth = 8.0f * scale;
         triangleHeight = 5.5f * scale;
@@ -2183,11 +2258,10 @@ BOOL PaintPushButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT 
     INT index = (iStateId == PBS_HOT) ? 1 : (iStateId == PBS_PRESSED) ? 2
     : (iStateId == PBS_DISABLED) ? 3 : 0;
 
-    if (!g_themeCache.pushbutton[index])
-        if (!g_themeCache.CachePushButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.pushbutton[index], &clipRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.pushbutton, index,
+        [&]() { return g_themeCache.CachePushButton(iStateId, index); },
+        hdc, &clipRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
@@ -2235,12 +2309,10 @@ BOOL PaintRadioButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = iStateId - 1;
 
-    if (!g_themeCache.radiobutton[index])
-        if (!g_themeCache.CacheRadioButton(pRect, iStateId, index))
-            return FALSE;
-    // Some theme parts are always fixed size so no stretching is needed
-    DrawNineGridStretch(hdc, g_themeCache.radiobutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.radiobutton, index,
+        [&]() { return g_themeCache.CacheRadioButton(pRect, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
@@ -2263,7 +2335,7 @@ BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
         diameter / 2.f, diameter / 2.f
     );
 
-    D2D1_COLOR_F borderColor, radioColor;
+    D2D1_COLOR_F borderColor = {}, radioColor = {};
     D2D1_COLOR_F innerColor = MyD2D1Color(0, 0, 0);
     FLOAT innerRatio = 0.0f;
 
@@ -2333,11 +2405,10 @@ BOOL PaintCheckBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = iStateId - 1;
 
-    if (!g_themeCache.checkbutton[index])
-        if (!g_themeCache.CacheCheckButton(pRect, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.checkbutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.checkbutton, index,
+        [&]() { return g_themeCache.CacheCheckButton(pRect, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
@@ -2359,7 +2430,7 @@ BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
         cornerRadius, cornerRadius
     };
 
-    D2D1_COLOR_F fillColor, borderColor;
+    D2D1_COLOR_F fillColor = {}, borderColor = {};
     switch (iStateId) 
     {
         case CBS_UNCHECKEDNORMAL:
@@ -2513,11 +2584,10 @@ BOOL PaintCommandLink(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == CMDLS_NORMAL || iStateId == CMDLS_DISABLED) ? 0 : (iStateId == CMDLS_HOT) ? 1
     : (iStateId == CMDLS_PRESSED) ? 2 : 3;
 
-    if (!g_themeCache.commandlinkbutton[index])
-        if (!g_themeCache.CacheCommandlinkButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.commandlinkbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.commandlinkbutton, index,
+        [&]() { return g_themeCache.CacheCommandlinkButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheCommandlinkButton(INT iStateId, INT stateIndex)
@@ -2572,11 +2642,10 @@ BOOL PaintCommandLinkGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == CMDLGS_HOT) ? 1 : (iStateId == CMDLGS_PRESSED) ? 2
     : (iStateId == CMDLGS_DISABLED) ? 3 : 0;
 
-    if (!g_themeCache.commandlinkglyph[index])
-        if (!g_themeCache.CacheCommandlinkGlyph(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.commandlinkglyph[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.commandlinkglyph, index,
+        [&]() { return g_themeCache.CacheCommandlinkGlyph(iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
@@ -2636,14 +2705,11 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
 
 BOOL SanitizeAddressCombobox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId)
 {
-    HTHEME hThemeAddressCB = nullptr;
-    if (SetThemeHandle(WindowFromDC(hdc), hThemeAddressCB, L"AddressComposited::ComboBox")
-    && (iPartId == CP_BORDER || iPartId == CP_TRANSPARENTBACKGROUND))
-    {
-        CloseThemeData(hThemeAddressCB);
-        return TRUE;
-    }
-    return FALSE;
+    if (iPartId != CP_BORDER && iPartId != CP_TRANSPARENTBACKGROUND)
+        return FALSE;
+
+    ScopedTheme hThemeAddressCB(WindowFromDC(hdc), L"AddressComposited::ComboBox");
+    return hThemeAddressCB != nullptr;
 }
 
 BOOL PaintCombobox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2653,11 +2719,10 @@ BOOL PaintCombobox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = (iPartId == CP_READONLY) ? iStateId - 1 : iStateId + 3;
     
-    if (!g_themeCache.combobox[index])
-        if (!g_themeCache.CacheCombobox(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.combobox[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.combobox, index,
+        [&]() { return g_themeCache.CacheCombobox(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheCombobox(INT iPartId, INT iStateId, INT stateIndex)
@@ -2726,13 +2791,11 @@ BOOL CThemeCache::CacheCombobox(INT iPartId, INT iStateId, INT stateIndex)
 
 BOOL IsAddressInnerBackground(HTHEME hTheme, HDC hdc, INT iPartId)
 {
-    HTHEME hThemeAddress = NULL;
-    if (SetThemeHandle(WindowFromDC(hdc), hThemeAddress, L"AddressComposited::Edit") && iPartId == EP_BACKGROUNDWITHBORDER)
-    {
-        CloseThemeData(hThemeAddress);
-        return TRUE;
-    }
-    return FALSE;
+    if (iPartId != EP_BACKGROUNDWITHBORDER)
+        return FALSE;
+
+    ScopedTheme hThemeAddress(WindowFromDC(hdc), L"AddressComposited::Edit");
+    return hThemeAddress != nullptr;
 }
 
 BOOL PaintEditBox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2750,13 +2813,12 @@ BOOL PaintEditBox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCRECT pRe
     }
     INT index = (iPartId == EP_BACKGROUNDWITHBORDER) ? 3 : (iStateId == 1) ? 0 : iStateId - 2;
 
-    if (!g_themeCache.editbox[index])
-        if (!g_themeCache.CacheEditBox(iPartId, iStateId, index))
-            return FALSE;
     // hide the borders of the inner black background of EP_BACKGROUNDWITHBORDER theme class by expanding the black drawing.
     RECT rc = (iPartId == EP_BACKGROUNDWITHBORDER) ? RECT{pRect->left-1, pRect->top-1, pRect->right+3,pRect->bottom+1} : *pRect;
-    DrawNineGridStretch(hdc, g_themeCache.editbox[index], &rc, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.editbox, index,
+        [&]() { return g_themeCache.CacheEditBox(iPartId, iStateId, index); },
+        hdc, &rc, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheEditBox(INT iPartId, INT iStateId, INT stateIndex)
@@ -2835,7 +2897,7 @@ BOOL PaintListBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else
     {
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush = nullptr;
-        D2D1_COLOR_F borderColor;
+        D2D1_COLOR_F borderColor = {};
         switch (iStateId)
         {
         case LBPSH_NORMAL:
@@ -2871,7 +2933,7 @@ BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL 
         return FALSE;
 
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     switch (iStateId)
     {
     case CBXSL_NORMAL:
@@ -2921,12 +2983,10 @@ BOOL PaintTab(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == TIS_NORMAL) ? 0 
               : (iStateId == TIS_HOT) ? 1 : (iStateId == TIS_DISABLED) ? 2 : 3;
 
-    if (!g_themeCache.tab[index])
-        if (!g_themeCache.CacheTab(iStateId, index))
-            return FALSE;
-
-    DrawNineGridStretch(hdc, g_themeCache.tab[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.tab, index,
+        [&]() { return g_themeCache.CacheTab(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheTab(INT iStateId, INT stateIndex)
@@ -2990,11 +3050,10 @@ BOOL PaintTrackbar(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = (iPartId == TKP_TRACK) ? 0 : 1;
 
-    if (!g_themeCache.trackbar[index])
-        if (!g_themeCache.CacheTrackBar(iPartId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbar[index], pRect, 2, 2, 2, 2);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbar, index,
+        [&]() { return g_themeCache.CacheTrackBar(iPartId, index); },
+        hdc, pRect, 2, 2, 2, 2);
 }
 
 BOOL CThemeCache::CacheTrackBar(INT iPartId, INT stateIndex)
@@ -3027,11 +3086,10 @@ BOOL PaintTrackbarThumb(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else if (iStateId == TUBS_DISABLED) iStateId = 4;
     INT index = (iPartId == TKP_THUMB) ? iStateId - 1 : iStateId + 3;
 
-    if (!g_themeCache.trackbarthumb[index])
-        if (!g_themeCache.CacheTrackBarThumb(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbarthumb[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbarthumb, index,
+        [&]() { return g_themeCache.CacheTrackBarThumb(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTrackBarThumb(INT iPartId, INT iStateId, INT stateIndex)
@@ -3075,11 +3133,10 @@ BOOL PaintTrackBarPointedThumb(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect
     INT index = (iPartId == TKP_THUMBBOTTOM) ? iStateId + 7 : (iPartId == TKP_THUMBTOP) ? iStateId + 11 :
                 (iPartId == TKP_THUMBLEFT) ? iStateId + 15 : iStateId + 19;
 
-    if (!g_themeCache.trackbarthumb[index])
-        if (!g_themeCache.CacheTrackBarPointedThumb(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbarthumb[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbarthumb, index,
+        [&]() { return g_themeCache.CacheTrackBarPointedThumb(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTrackBarPointedThumb(INT iPartId, INT iStateId, INT stateIndex)
@@ -3215,16 +3272,14 @@ BOOL PaintProgressBar(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iPartId == PP_FILL) ? iStateId - 1 : (iPartId == PP_FILLVERT) ? iStateId + 3 
               : (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT) ? 8 : 9;
     
-    if (!g_themeCache.progressbar[index])
-        if (!g_themeCache.CacheProgressBar(iPartId, iStateId, index))
-            return FALSE;
-    if (iPartId == PP_FILL)
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 8, 10, 8, 10);
-    else if (iPartId == PP_FILLVERT)
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 10, 8, 10, 8);
-    else
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 8, 8, 9, 9);
-    return TRUE;
+    INT mH = (iPartId == PP_FILL) ? 8 : (iPartId == PP_FILLVERT) ? 10 : 8;
+    INT mV = (iPartId == PP_FILL) ? 10 : (iPartId == PP_FILLVERT) ? 8 : 8;
+    INT mR = (iPartId == PP_FILL || iPartId == PP_FILLVERT) ? mH : 9;
+    INT mB = (iPartId == PP_FILL || iPartId == PP_FILLVERT) ? mV : 9;
+    return g_themeCache.DrawCached(
+        g_themeCache.progressbar, index,
+        [&]() { return g_themeCache.CacheProgressBar(iPartId, iStateId, index); },
+        hdc, pRect, mH, mV, mR, mB);
 }
 
 BOOL CThemeCache::CacheProgressBar(INT iPartId, INT iStateId, INT stateIndex)
@@ -3348,11 +3403,10 @@ BOOL PaintIndeterminateProgressBar(HDC hdc, INT iPartId, INT iStateId, LPCRECT p
         overlayRect = RECT(overlayX, pRect->top, overlayX + overlayWidth, pRect->bottom);
     }
     
-    if (!g_themeCache.indeterminatebar[index])
-        if (!g_themeCache.CacheIndeterminateBar(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.indeterminatebar[index], &overlayRect, 6, 6, 5, 5);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.indeterminatebar, index,
+        [&]() { return g_themeCache.CacheIndeterminateBar(iStateId, index); },
+        hdc, &overlayRect, 6, 6, 5, 5);
 }
 
 BOOL CThemeCache::CacheIndeterminateBar(INT iPartId, INT stateIndex)
@@ -3406,19 +3460,14 @@ BOOL PaintListView(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else if (iPartId == LVP_COLUMNDETAIL) index = 13;
     else return FALSE;
 
-    if (!g_themeCache.listview[index])
-    {
-        if (index <= 6)
-        {
-            if (!g_themeCache.CacheListItem(iPartId, iStateId, index))
-                return FALSE;
-        }
-        else
-            if (!g_themeCache.CacheListGroupHeader(iPartId, iStateId, index))
-                return FALSE;
-    }
-    DrawNineGridStretch(hdc, g_themeCache.listview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.listview, index,
+        [&]() {
+            return (index <= 6)
+                ? g_themeCache.CacheListItem(iPartId, iStateId, index)
+                : g_themeCache.CacheListGroupHeader(iPartId, iStateId, index);
+        },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheListItem(INT iPartId, INT iStateId, INT stateIndex)
@@ -3451,7 +3500,7 @@ BOOL CThemeCache::CacheListItem(INT iPartId, INT iStateId, INT stateIndex)
     }
     else
     {
-        D2D1_COLOR_F fillColor, borderColor;
+        D2D1_COLOR_F fillColor = {}, borderColor = {};
         switch (iStateId)
         {
             case LISS_NORMAL:
@@ -3594,11 +3643,10 @@ BOOL PaintTreeViewButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iPartId == THEMECLS_COMMONPROPS_PART) ? 0 : (iStateId == TREIS_HOT) ? 1 : (iStateId == TREIS_SELECTED) ? 2 :
                 (iStateId == TREIS_SELECTEDNOTFOCUS) ? 3 : 4;
 
-    if (!g_themeCache.treeview[index])
-        if (!g_themeCache.CacheTreeViewButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.treeview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.treeview, index,
+        [&]() { return g_themeCache.CacheTreeViewButton(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheTreeViewButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -3663,14 +3711,13 @@ BOOL PaintTreeViewGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (width / (16 * scale) == 1)
         ExplorerTreeView = TRUE;
 
-    INT index = (iPartId == TVP_GLYPH) ? index = iStateId - 1 : index = iStateId + 1;
+    INT index = (iPartId == TVP_GLYPH) ? (iStateId - 1) : (iStateId + 1);
     index = (ExplorerTreeView) ? index + 4 : index;
 
-    if (!g_themeCache.treeviewglyph[index])
-        if (!g_themeCache.CacheTreeViewGlyph(iPartId, iStateId, index, ExplorerTreeView))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.treeviewglyph[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.treeviewglyph, index,
+        [&]() { return g_themeCache.CacheTreeViewGlyph(iPartId, iStateId, index, ExplorerTreeView); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, BOOL ExplorerTreeView)
@@ -3690,7 +3737,7 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.treeviewglyph[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
     
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     if (iPartId == TVP_HOTGLYPH) {
         if (iStateId == HGLPS_CLOSED) arrowColor =  MyD2D1Color(255, 255, 255);
         else if (iStateId == HGLPS_OPENED) arrowColor = (g_IsSysThemeDarkMode) ? MyD2D1Color(192, 192, 192) : MyD2D1Color(128, 128, 128);
@@ -3737,24 +3784,25 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
 
 BOOL PaintItemsView(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
-    if (!g_d2dFactory || (iPartId != 1 && iPartId != 3 && iPartId != 6
-        && (iPartId != 4 && (iStateId == 11 || iStateId == 12))))
+    if (!g_d2dFactory)
         return FALSE;
 
-    INT index = (iPartId == 1 && (iStateId % 2 == 1)) ? 0 :
-                (iPartId == 1 && (iStateId % 2 == 0)) ? 1 : (iPartId == 6) ? iStateId + 1 : iStateId + 3;
-    
     // New DarkTheme file conflict dialog buttons
     if (iPartId == 4 && iStateId == 11)
         return PaintListView(hdc, 1, 6, pRect);
     else if (iPartId == 4 && iStateId == 12)
         return PaintListView(hdc, 1, 2, pRect);
+
+    if (iPartId != 1 && iPartId != 3 && iPartId != 6)
+        return FALSE;
+
+    INT index = (iPartId == 1 && (iStateId % 2 == 1)) ? 0 :
+                (iPartId == 1 && (iStateId % 2 == 0)) ? 1 : (iPartId == 6) ? iStateId + 1 : iStateId + 3;
     
-    if (!g_themeCache.itemsview[index])
-        if (!g_themeCache.CacheItemsView(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.itemsview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.itemsview, index,
+        [&]() { return g_themeCache.CacheItemsView(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheItemsView(INT iPartId, INT iStateId, INT stateIndex)
@@ -3828,11 +3876,10 @@ BOOL PaintHeader(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId % 3 == 1) return TRUE;
     INT index = (iStateId % 3 == 2) ? 0 : 1;
     
-    if (!g_themeCache.header[index])
-        if (!g_themeCache.CacheHeader(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.header[index], pRect, 12, 0, 11, 12);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.header, index,
+        [&]() { return g_themeCache.CacheHeader(iStateId, index); },
+        hdc, pRect, 12, 0, 11, 12);
 }
 
 BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
@@ -3850,7 +3897,7 @@ BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.header[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
 
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     switch (iStateId)
     {
         case HIS_HOT: case HIS_SORTEDHOT:
@@ -3898,13 +3945,11 @@ BOOL PaintPreviewPaneSeparator(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect
     if (!g_d2dFactory || (iPartId != 3 && iPartId != 4))
         return FALSE;
 
-    if (!g_themeCache.previewseparator[0])
-        if (!g_themeCache.CachePreviewPaneSeparator())
-            return FALSE;
-    
     RECT rc{pRect->left+1, pRect->top, pRect->right, pRect->bottom};
-    DrawNineGridStretch(hdc, g_themeCache.previewseparator[0], &rc, 1, 0, 0, 0);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.previewseparator, 0,
+        []() { return g_themeCache.CachePreviewPaneSeparator(); },
+        hdc, &rc, 1, 0, 0, 0);
 }
 
 BOOL CThemeCache::CachePreviewPaneSeparator()
@@ -3938,11 +3983,10 @@ BOOL PaintModuleButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 1 || iStateId == 6) return FALSE;
     INT index = iStateId - 2; 
 
-    if (!g_themeCache.modulebutton[index])
-        if (!g_themeCache.CacheModuleButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.modulebutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulebutton, index,
+        [&]() { return g_themeCache.CacheModuleButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
@@ -3960,7 +4004,7 @@ BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulebutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
 
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     D2D1_COLOR_F borderColor = MyD2D1Color(255, 255, 255);
     FLOAT Border2pxOffset = 0.f;
     switch (iStateId) 
@@ -4009,11 +4053,10 @@ BOOL PaintModuleLocation(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 6) return FALSE;
     INT index = iStateId - 1; 
 
-    if (!g_themeCache.modulelocationbutton[index])
-        if (!g_themeCache.CacheModuleLocationButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.modulelocationbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulelocationbutton, index,
+        [&]() { return g_themeCache.CacheModuleLocationButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
@@ -4030,7 +4073,7 @@ BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulelocationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
     
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     D2D1_COLOR_F borderColor = MyD2D1Color(255, 255, 255);
     FLOAT Border2pxOffset = 0.f;
     switch (iStateId) 
@@ -4084,12 +4127,11 @@ BOOL PaintModuleSplitButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 1 || iStateId == 6) return FALSE;
     INT index = (iPartId == 4) ? iStateId - 2 : iStateId + 2; 
 
-    if (!g_themeCache.modulesplitbutton[index])
-        if (!g_themeCache.CacheModuleSplitButton(iPartId, iStateId, index))
-            return FALSE;
     RECT newRc = (iPartId == 4 && iStateId == 4) ? RECT{pRect->left, pRect->top, pRect->right+2, pRect->bottom} : *pRect;
-    DrawNineGridStretch(hdc, g_themeCache.modulesplitbutton[index], &newRc, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulesplitbutton, index,
+        [&]() { return g_themeCache.CacheModuleSplitButton(iPartId, iStateId, index); },
+        hdc, &newRc, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleSplitButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -4107,7 +4149,7 @@ BOOL CThemeCache::CacheModuleSplitButton(INT iPartId, INT iStateId, INT stateInd
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulesplitbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
 
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     if (iStateId == 2) fillColor = MyD2D1Color(96, 144, 144, 144);
     else if (iStateId == 3 || iStateId == 5) fillColor = MyD2D1Color(64, 144, 144, 144);
     if (iStateId == 4) {
@@ -4199,11 +4241,10 @@ BOOL PaintNavigationButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         return FALSE;
     INT index = (iPartId == NAV_BACKBUTTON) ? iStateId - 1 : (iPartId == NAV_FORWARDBUTTON) ? iStateId + 3 : iStateId + 7;
 
-    if (!g_themeCache.navigationbutton[index])
-        if (!g_themeCache.CacheNavigationButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.navigationbutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.navigationbutton, index,
+        [&]() { return g_themeCache.CacheNavigationButton(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -4223,7 +4264,7 @@ BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateInde
     RECT rc = { x, y, width, height};
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.navigationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
-    D2D1_COLOR_F fillColor, arrowColor;
+    D2D1_COLOR_F fillColor = {}, arrowColor = {};
     switch (iStateId) 
     {
         case NAV_BB_NORMAL:
@@ -4340,11 +4381,10 @@ BOOL PaintToolbarButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     INT index = (iStateId == TS_HOTCHECKED) ? 0 : (iStateId == TS_PRESSED) ? 1 : (iStateId == TS_CHECKED) ? 2 : 3;
 
-    if (!g_themeCache.toolbarbutton[index])
-        if (!g_themeCache.CacheToolbarButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.toolbarbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.toolbarbutton, index,
+        [&]() { return g_themeCache.CacheToolbarButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheToolbarButton(INT iStateId, INT stateIndex)
@@ -4436,11 +4476,10 @@ BOOL PaintAddressBand(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         return FALSE;
     INT index = iStateId - 1;
 
-    if (!g_themeCache.addressband[index])
-        if (!g_themeCache.CacheAddressBand(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.addressband[index], pRect, 12, 12, 11, 11);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.addressband, index,
+        [&]() { return g_themeCache.CacheAddressBand(iStateId, index); },
+        hdc, pRect, 12, 12, 11, 11);
 }
 
 BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
@@ -4456,7 +4495,7 @@ BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
     RECT rc = { 0, 0, width, height};
     if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.addressband[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
         return FALSE;
-    D2D1_COLOR_F fillColor, borderColor;
+    D2D1_COLOR_F fillColor = {}, borderColor = {};
     switch (iStateId) 
     {
         case 1:
@@ -4503,14 +4542,15 @@ BOOL PaintMenu(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     INT index = (iPartId == MENU_POPUPSEPARATOR) ? 0 : (iPartId == 27 || iPartId == MENU_POPUPITEM) ? 1 : (iPartId == MENU_BARITEM && iStateId == MBI_PUSHED) ?  3 : 2;
 
-    if (!g_themeCache.menuitem[index])
-        if (!g_themeCache.CacheMenuItem(iPartId, iStateId, index))
-            return FALSE;
     if (iPartId != MENU_POPUPSEPARATOR)
-        DrawNineGridStretch(hdc, g_themeCache.menuitem[index], pRect, 9, 9, 8, 8);
-    else
-        DrawNineGridStretch(hdc, g_themeCache.menuitem[index], pRect, 1, 5, 0, 0);
-    return TRUE;
+        return g_themeCache.DrawCached(
+            g_themeCache.menuitem, index,
+            [&]() { return g_themeCache.CacheMenuItem(iPartId, iStateId, index); },
+            hdc, pRect, 9, 9, 8, 8);
+    return g_themeCache.DrawCached(
+        g_themeCache.menuitem, index,
+        [&]() { return g_themeCache.CacheMenuItem(iPartId, iStateId, index); },
+        hdc, pRect, 1, 5, 0, 0);
 }
 
 BOOL CThemeCache::CacheMenuItem(INT iPartId, INT iStateId, INT indexState)
@@ -4566,11 +4606,10 @@ BOOL PaintDragDrop(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (!g_d2dFactory || iPartId != DD_IMAGEBG)
         return FALSE;
 
-    if (!g_themeCache.dragdrop[0])
-        if (!g_themeCache.CacheDragDrop())
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.dragdrop[0], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.dragdrop, 0,
+        []() { return g_themeCache.CacheDragDrop(); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheDragDrop()
@@ -4675,10 +4714,11 @@ BOOL PaintSpin(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     // Clean previous paintings
     PatBlt(hdc, pRect->left, pRect->top, RECTWIDTH(pRect), RECTHEIGHT(pRect), BLACKNESS);
 
-    if (!g_themeCache.spin[index])
-        if (!g_themeCache.CacheSpinButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.spin[index], pRect, 6, 5, 6, 5);
+    if (!g_themeCache.DrawCached(
+            g_themeCache.spin, index,
+            [&]() { return g_themeCache.CacheSpinButton(iPartId, iStateId, index); },
+            hdc, pRect, 6, 5, 6, 5))
+        return FALSE;
 
     // Custom glyphs aren't cached due to no image stretching, draw them at runtime
     if (PaintSpinArrowGlyph(hdc, iPartId, iStateId, pRect))
@@ -4759,17 +4799,9 @@ HRESULT WINAPI HookedDrawThemeBackground(
             return S_OK;
         else if (iPartId == BP_GROUPBOX)
         {
-            HTHEME hThemeGroupBox = nullptr;
-            if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeGroupBox, L"Button"))
-            {
-                if (PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect)) {
-                    CloseThemeData(hThemeGroupBox);
-                    return S_OK;
-                }
-            }
-            
-            if (hThemeGroupBox)
-                CloseThemeData(hThemeGroupBox);
+            ScopedTheme hThemeGroupBox(WindowFromDC(hdc), L"Button");
+            if (hTheme == hThemeGroupBox && PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect))
+                return S_OK;
         }
     }
     else if (ThemeClassName == L"Tab")
@@ -4817,23 +4849,16 @@ HRESULT WINAPI HookedDrawThemeBackground(
         // The exported GetThemeClass function does not provide
         // full string of theme class names of derived theme classes
         // Use the OpenThemeData API instead.
-        HTHEME hThemeProgress = NULL;
-        if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeProgress, L"Indeterminate::Progress"))
+        ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+        if (hTheme == hThemeProgress)
         {
             if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
-            {
-                CloseThemeData(hThemeProgress);
                 return S_OK;
-            }
-            CloseThemeData(hThemeProgress);
         }
         else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
         {
-            CloseThemeData(hThemeProgress);
             return S_OK;
         }
-        if (hThemeProgress)
-            CloseThemeData(hThemeProgress);
     } 
     else if (ThemeClassName == L"ListView")
     {
@@ -4859,13 +4884,11 @@ HRESULT WINAPI HookedDrawThemeBackground(
     }
     else if (ThemeClassName == L"Toolbar")
     {
-        HTHEME hThemeToolbar = NULL;
-        if (SetThemeHandle(WindowFromDC(hdc), hThemeToolbar, L"BB::Toolbar"))
+        if (iPartId == TP_SPLITBUTTONDROPDOWN)
         {
-            if (PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect)) {
-                CloseThemeData(hThemeToolbar);
+            ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"BB::Toolbar");
+            if (hThemeToolbar && PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect))
                 return S_OK;
-            }
         }
         if (PaintToolbarButton(hdc, iPartId, iStateId, pRect))
             return S_OK;
@@ -4881,12 +4904,9 @@ HRESULT WINAPI HookedDrawThemeBackground(
             return S_OK;
         // Force menu white glyphs
         else if (iPartId <= MENU_SYSTEMRESTORE && iPartId >= MENU_SYSTEMCLOSE && g_IsSysThemeDarkMode) {
-            HTHEME hThemeMenu = NULL;
-            if (SetThemeHandle(WindowFromDC(hdc), hThemeMenu, L"DarkMode::Menu")) {
-                auto hr = DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
-                CloseThemeData(hThemeMenu);
-                return hr;
-            }
+            ScopedTheme hThemeMenu(WindowFromDC(hdc), L"DarkMode::Menu");
+            if (hThemeMenu)
+                return DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
         }
     }
     else if (ThemeClassName == L"DragDrop")
@@ -4936,10 +4956,9 @@ HRESULT WINAPI HookedDrawThemeBackground(
         return S_OK;
     }
     else if (ThemeClassName == L"Toolbar" && iPartId == THEMECLS_COMMONPROPS_PART) {
-        HTHEME hThemeToolbar = nullptr;
-        if ((SetThemeHandle(WindowFromDC(hdc), hThemeToolbar, L"Placesbar::Toolbar"))) {
+        ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"Placesbar::Toolbar");
+        if (hThemeToolbar) {
             FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-            CloseThemeData(hThemeToolbar);
             return S_OK;
         }
     }
@@ -5006,23 +5025,16 @@ HRESULT WINAPI HookedDrawThemeBackgroundEx(
     }
     else if (ThemeClassName == L"Progress")
     {
-        HTHEME hThemeProgress = NULL;
-        if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeProgress, L"Indeterminate::Progress"))
+        ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+        if (hTheme == hThemeProgress)
         {
             if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
-            {
-                CloseThemeData(hThemeProgress);
                 return S_OK;
-            }
         }
         else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
         {
-            CloseThemeData(hThemeProgress);
             return S_OK;
         }
-
-        if (hThemeProgress)
-            CloseThemeData(hThemeProgress);
     } 
     else if (ThemeClassName == L"CommandModule")
     {
@@ -5196,7 +5208,8 @@ static LRESULT WINAPI HookedDefWindowProcW(HWND hWnd, UINT msg, WPARAM wParam, L
 
                 // Process the theme change
                 g_themeCache.ClearCache();
-                g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+                if (ShouldSystemUseDarkMode)
+                    g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
                 g_AccentPalette.LoadAccentPalette();
                 
                 if (g_settings.AccentColorize)
@@ -6088,9 +6101,6 @@ void THISCALL Hooked_CNscTree_DrawDivider(CNscTree *__this, HDC hdc, struct _TRE
     if (!g_d2dFactory)
         return Fallback();
 
-    if (!g_themeCache.navigationdivider[0] && !g_themeCache.CacheNavigationDivider())
-        return Fallback();
-    
     RECT lineRc = treeItemRect;
     INT middlePoint = RECTHEIGHT(&treeItemRect) / 4.f;
     lineRc.top = treeItemRect.top + middlePoint - 1;
@@ -6098,7 +6108,11 @@ void THISCALL Hooked_CNscTree_DrawDivider(CNscTree *__this, HDC hdc, struct _TRE
     lineRc.left = treeItemRect.left + RECTWIDTH(&treeItemRect) * 0.05f; // default horizontal bounds offset
     lineRc.right = treeItemRect.right - lineRc.left;
 
-    DrawNineGridStretch(hdc, g_themeCache.navigationdivider[0], &lineRc, 1, 1, 0, 0);
+    if (!g_themeCache.DrawCached(
+            g_themeCache.navigationdivider, 0,
+            []() { return g_themeCache.CacheNavigationDivider(); },
+            hdc, &lineRc, 1, 1, 0, 0))
+        return Fallback();
     return;
 }
 
@@ -6378,7 +6392,8 @@ VOID CustomRenderingHooks()
         WindhawkUtils::SetFunctionHook(GetSysColor, HookedGetSysColor, &GetSysColor_orig);
         WindhawkUtils::SetFunctionHook(GetSysColorBrush, HookedGetSysColorBrush, &GetSysColorBrush_orig);
     }
-    WindhawkUtils::SetFunctionHook(DrawTextWithGlow, HookedDrawTextWithGlow, &DrawTextWithGlow);
+    if (DrawTextWithGlow)
+        WindhawkUtils::SetFunctionHook(DrawTextWithGlow, HookedDrawTextWithGlow, &DrawTextWithGlow);
     WindhawkUtils::SetFunctionHook(DrawTextW, HookedDrawTextW, &DrawTextW_orig);
     WindhawkUtils::SetFunctionHook(ExtTextOutW, HookedExtTextOutW, &ExtTextOutW_orig);
     WindhawkUtils::SetFunctionHook(DrawThemeText, HookedDrawThemeText, &DrawThemeText_orig);
@@ -6584,6 +6599,19 @@ VOID LoadSettings()
 
 BOOL Wh_ModInit(VOID) 
 {
+    g_Dpi = GetDpiFromMonitor();
+    if (HMODULE hUxTheme = GetModuleHandleW(L"uxtheme.dll")) {
+        DrawTextWithGlow = (pDrawTextWithGlow)GetProcAddress(hUxTheme, MAKEINTRESOURCEA(126));
+        ShouldSystemUseDarkMode = (pShouldSystemUseDarkMode)GetProcAddress(hUxTheme, MAKEINTRESOURCEA(138));
+    }
+    if (ShouldSystemUseDarkMode)
+        g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+    if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
+        SetWindowCompositionAttribute = (pSetWindowCompositionAttribute)GetProcAddress(hUser32, "SetWindowCompositionAttribute");
+    }
+    g_LastThemePath = GetCurrentWindowsThemePath();
+    g_AccentPalette.Init();
+
     g_InsideExplorerProc = CheckExplorerProcess();
     if (g_InsideExplorerProc)
         g_explorerStylerNoBackgroundEffectAtom = AddAtom(L"WindhawkFileExplorerStylerNoBackgroundEffect");
@@ -6623,12 +6651,16 @@ VOID Wh_ModUninit(VOID)
         DeleteAtom(g_explorerStylerNoBackgroundEffectAtom);
      
     g_settings.Unload = TRUE;
-    if (g_settings.FillBg && g_d2dFactory)
+    g_themeCache.ClearCache();
+    if (g_d2dFactory) {
         g_d2dFactory->Release();
+        g_d2dFactory = nullptr;
+    }
     
     if (g_settings.SetSystemColors)
         RevertSysColors();
 
+    AcquireSRWLockExclusive(&g_SysColorsLock);
     for (size_t i = 0; i < g_themeCachedDefaultSysColorBrushes.size(); i++) {
         HBRUSH& brushCustom = g_themeCachedCustomSysColorBrushes[i];
         HBRUSH& brushDefault = g_themeCachedDefaultSysColorBrushes[i];
@@ -6641,6 +6673,7 @@ VOID Wh_ModUninit(VOID)
             brushDefault = nullptr; 
         }
     }
+    ReleaseSRWLockExclusive(&g_SysColorsLock);
 
     ApplyForExistingWindows();
 }
