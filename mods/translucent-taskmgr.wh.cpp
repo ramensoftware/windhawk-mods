@@ -8,7 +8,7 @@
 // @homepage        https://github.com/Andreigr0/translucent-taskmgr
 // @include         taskmgr.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -39,7 +39,8 @@ How it works:
   Processes, Details and Services use Segoe UI Variable 17 px, weight 500 (a setting).
 - The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
   content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).
-- Everything is undone when the mod is disabled.
+- Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
+  created keep Segoe UI Variable until it recreates them or restarts.
 */
 // ==/WindhawkModReadme==
 
@@ -72,6 +73,7 @@ How it works:
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <memory>
 #include <unordered_map>
@@ -122,7 +124,8 @@ struct ListSurface {
 // Recursive: Direct2D, drawing text under the lock, calls the hooked GetDC/ReleaseDC.
 std::recursive_mutex g_mutex;
 
-// Set at the start of Wh_ModUninit: the hooks stop changing anything while the changes are undone.
+// Set at the start of Wh_ModUninit. Windhawk has already removed the function hooks by then; this
+// stops the subclass procedures and the present timer from changing anything during the undo.
 std::atomic<bool> g_unloading;
 
 // What Task Manager itself asked for on the main window, put back on unload. UI thread.
@@ -521,6 +524,8 @@ void RedrawEverything(HWND main) {
 }
 
 // Undoes every change to the main window. UI thread, after its subclass is removed.
+void FreeThreadText();
+
 void RestoreMain(HWND main) {
     xaml::Restore();
     SetHostsAlpha(main, 255);
@@ -530,8 +535,9 @@ void RestoreMain(HWND main) {
         SetWindowLongPtrW(main, GWL_STYLE, GetWindowLongPtrW(main, GWL_STYLE) & ~WS_CLIPCHILDREN);
         g_addedClipChildren = false;
     }
-    // Painted now, while the paint hooks already pass everything through (g_unloading).
+    // Painted now; the paint hooks are already removed.
     RedrawEverything(main);
+    FreeThreadText();
 }
 
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
@@ -592,6 +598,9 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
 }
 
 void SchedulePresent(HWND main) {
+    if (g_unloading) {
+        return;  // The main window may already be restored; nothing would kill the timer.
+    }
     SetTimer(main, kPresentTimer, 0, PresentPending);
 }
 
@@ -630,6 +639,9 @@ int WINAPI ScrollWindowEx_Hook(HWND hwnd, int dx, int dy, const RECT* scroll, co
 // remain visible redrawn.
 
 void ClearInMain(HWND hwnd, const RECT& screenRect) {
+    if (g_unloading) {
+        return;
+    }
     HWND main = GetAncestor(hwnd, GA_ROOT);
     RECT rc = screenRect;
     MapWindowPoints(nullptr, main, (POINT*)&rc, 2);
@@ -741,9 +753,14 @@ struct TextOp {
 };
 
 using TextOps = std::vector<std::shared_ptr<TextOp>>;
+thread_local std::unordered_map<HDC, TextOps> t_text;
+
+// thread_local destructors do not run for a thread that outlives the mod: frees the buckets now.
+void FreeThreadText() {
+    std::unordered_map<HDC, TextOps>().swap(t_text);
+}
 
 // Paints run on the thread that owns the list windows.
-thread_local std::unordered_map<HDC, TextOps> t_text;
 thread_local int t_paintDepth = 0;
 // Set while Direct2D draws onto a surface: its own BitBlt calls must not move the runs.
 thread_local bool t_compositing = false;
@@ -1472,7 +1489,9 @@ struct ClearedBrush {
     winrt::weak_ref<wux::Media::SolidColorBrush> brush;
     winrt::Windows::UI::Color color;
 };
-std::vector<ClearedBackground> g_backgrounds;
+// Strong XAML references: released on the UI thread by Restore(), never by the automatic destructor
+// at process exit.
+[[clang::no_destroy]] std::optional<std::vector<ClearedBackground>> g_backgrounds{std::in_place};
 std::vector<ClearedBrush> g_brushes;
 bool g_brushCleared = false;
 
@@ -1485,16 +1504,17 @@ wux::DependencyProperty BackgroundProperty(const wux::DependencyObject& element)
 
 void ClearBackground(const wux::DependencyObject& element) {
     auto property = BackgroundProperty(element);
-    if (!property) {
+    if (!property || !g_backgrounds) {
         return;
     }
-    for (auto& cleared : g_backgrounds) {
+    std::erase_if(*g_backgrounds, [](const ClearedBackground& c) { return !c.element.get(); });
+    for (auto& cleared : *g_backgrounds) {
         if (cleared.element.get() == element) {
             element.SetValue(property, nullptr);  // A page loaded again: keep the first original.
             return;
         }
     }
-    g_backgrounds.push_back({winrt::make_weak(element), property, element.ReadLocalValue(property)});
+    g_backgrounds->push_back({winrt::make_weak(element), property, element.ReadLocalValue(property)});
     element.SetValue(property, nullptr);
 }
 
@@ -1687,8 +1707,11 @@ bool HookPageLoaded() {
 
 // Puts back every changed value. UI thread (the main window's unsubclass message).
 void Restore() {
+    if (!g_backgrounds) {
+        return;  // Already restored.
+    }
     try {
-        for (auto& cleared : g_backgrounds) {
+        for (auto& cleared : *g_backgrounds) {
             if (auto element = cleared.element.get()) {
                 if (cleared.value == wux::DependencyProperty::UnsetValue()) {
                     element.ClearValue(cleared.property);
@@ -1717,7 +1740,7 @@ void Restore() {
         }
     }
     g_pendingLoads.clear();
-    g_backgrounds.clear();
+    g_backgrounds.reset();
     g_brushes.clear();
     g_brushCleared = false;
 }
