@@ -696,7 +696,7 @@ LRESULT CALLBACK RightControlSubclassProc(HWND hWnd,
                                           LPARAM lParam,
                                           UINT_PTR uIdSubclass,
                                           DWORD_PTR /*dwRefData*/) {
-    if (g_unloading) {
+    if (g_unloading || IsVerticalTaskbar(hWnd)) {
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
@@ -751,7 +751,7 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
                                         LPARAM lParam,
                                         UINT_PTR uIdSubclass,
                                         DWORD_PTR /*dwRefData*/) {
-    if (g_unloading) {
+    if (g_unloading || IsVerticalTaskbar(hWnd)) {
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
@@ -916,7 +916,32 @@ LRESULT CALLBACK ShellTrayWndSubclassProc(HWND hWnd,
                         if (hPager) {
                             HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
                             if (hToolbar) {
-                                RelayoutTray(hToolbar);
+                                if (IsVerticalTaskbar(hWnd)) {
+                                    auto it = g_origToolbarStates.find(hToolbar);
+                                    if (it != g_origToolbarStates.end() && it->second.valid) {
+                                        const OriginalToolbarState orig = it->second;
+                                        g_origToolbarStates.erase(it);
+                                        int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
+                                        for (int i = 0; i < count; i++) {
+                                            TBBUTTON btn{};
+                                            if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn)) &&
+                                                (btn.fsState & TBSTATE_WRAP)) {
+                                                SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
+                                                            MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
+                                            }
+                                        }
+                                        g_wrapButtonId = -1;
+                                        SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
+                                        SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
+                                        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
+                                        SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
+                                        SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
+                                        SendNotifyMessageW(hWnd, WM_SETTINGCHANGE, 0,
+                                                           reinterpret_cast<LPARAM>(L"TraySettings"));
+                                    }
+                                } else {
+                                    RelayoutTray(hToolbar);
+                                }
                             }
                         }
                     }
@@ -1369,42 +1394,34 @@ void UnsubclassToolbar(HWND hToolbar) {
         RemoveWindowSubclass(hTrayWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND);
     }
 
-    // Clear all wrap states
-    int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
-    for (int i = 0; i < count; i++) {
-        TBBUTTON btn{};
-        if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
-            if (btn.fsState & TBSTATE_WRAP) {
-                SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
-                            MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
-            }
-        }
-    }
-
-    // Restore original Explorer style, padding, and button size
+    // Only restore toolbars that this mod actually modified
     auto it = g_origToolbarStates.find(hToolbar);
     if (it != g_origToolbarStates.end() && it->second.valid) {
-        const OriginalToolbarState& orig = it->second;
+        const OriginalToolbarState orig = it->second;
+        g_origToolbarStates.erase(it);
+
+        int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
+        for (int i = 0; i < count; i++) {
+            TBBUTTON btn{};
+            if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
+                if (btn.fsState & TBSTATE_WRAP) {
+                    SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
+                                MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
+                }
+            }
+        }
+
         SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
         SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
         SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
-        g_origToolbarStates.erase(it);
-    } else {
-        DWORD curStyle = static_cast<DWORD>(SendMessage(hToolbar, TB_GETSTYLE, 0, 0));
-        if (curStyle & TBSTYLE_WRAPABLE) {
-            SendMessage(hToolbar, TB_SETSTYLE, 0, curStyle & ~TBSTYLE_WRAPABLE);
+        SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
+        SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
+        InvalidateRect(hToolbar, nullptr, TRUE);
+
+        if (hNotify) {
+            RedrawWindow(hNotify, nullptr, nullptr,
+                         RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
         }
-        SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(0, 0));
-        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, 0);
-    }
-
-    SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
-    SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
-    InvalidateRect(hToolbar, nullptr, TRUE);
-
-    if (hNotify) {
-        RedrawWindow(hNotify, nullptr, nullptr,
-                     RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
 }
 
