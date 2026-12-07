@@ -263,9 +263,6 @@ constexpr Rgb kOrange = {0xF9, 0x73, 0x16};
 // An unassigned key, pressed between Ctrl's press and release so Windows' "show
 // the pointer when I press Ctrl" and similar tools don't count it as Ctrl alone.
 constexpr WORD kMaskKey = 0xE8;
-// A Ctrl the mod pressed and the key state still says is up, this long after
-// the press, was released by the user's own Ctrl key.
-constexpr DWORD kCopyKeySettleMs = 150;
 
 // ---------------------------------------------------------------------------
 // Settings. Written on the Windhawk thread only before the worker starts, then
@@ -653,7 +650,7 @@ bool g_buttonHeld;
 DWORD g_heldUp;  // the button-up flag for the press the drag made, fixed at the press
 bool g_graceTapDown;  // a tap's press swallowed during the lift grace
 bool g_copyKey;       // the drag holds Ctrl down, so dropping copies instead of moving
-DWORD g_copyKeyTick;  // when it was pressed
+bool g_copyKeySeen;   // the key state has shown that Ctrl as down
 // The last primary-button press Windows got, so a drag's double-click doesn't
 // land right after another click and make a triple-click.
 DWORD g_lastPressTick;
@@ -974,7 +971,7 @@ static void SetCopyKey(bool on) {
             return;
         }
         g_owedCtrlUp = false;
-        g_copyKeyTick = GetTickCount();
+        g_copyKeySeen = false;
     } else {
         SendKey(kMaskKey, false);
         SendKey(kMaskKey, true);
@@ -1037,17 +1034,19 @@ static void TryStartDrag() {
     bool grab = InKeptSelection(pt);
     bool words = g_s.wordSelect && !grab && PointerOverText();
     // Right after another click there, Windows would count the double-click as
-    // its second and third clicks. The press alone then makes the double-click.
+    // its second and third clicks. The press alone then makes the double-click,
+    // and the drag still selects by words.
+    bool extraClick = words;
     if (words && GetTickCount() - g_lastPressTick <= GetDoubleClickTime() &&
         std::abs(pt.x - g_lastPressPt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
         std::abs(pt.y - g_lastPressPt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2) {
-        Wh_Log(L"Two-finger drag: a click just before, so no extra double-click");
-        words = false;
+        Wh_Log(L"Two-finger drag: a click just before, so no extra click");
+        extraClick = false;
     }
     g_selKept = false;
     g_dragWords = words;
     g_dragStartPt = pt;
-    if (words)
+    if (extraClick)
         SendClick(down);
     if (!SendDown(down)) {
         Wh_Log(L"Two-finger drag: the button press failed (%u)", GetLastError());
@@ -1138,12 +1137,16 @@ static void UpdateTwoFinger() {
 
     if (g_twoMode == 2) {
         // The user's own Ctrl key, pressed and let go, releases the mod's Ctrl too.
-        if (g_copyKey && GetTickCount() - g_copyKeyTick > kCopyKeySettleMs &&
-            !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
-            g_copyKey = false;
-            g_ringSteady = false;
-            RingFollowCursor();
-            Wh_Log(L"Ctrl was released by the keyboard, drag moves again");
+        // Only once the key state has shown it down: the press can arrive late,
+        // and on another desktop the state reads as up. The release is still
+        // sent, which does nothing if Ctrl is already up.
+        if (g_copyKey) {
+            if (GetAsyncKeyState(VK_CONTROL) & 0x8000) {
+                g_copyKeySeen = true;
+            } else if (g_copyKeySeen) {
+                Wh_Log(L"Ctrl was released by the keyboard");
+                SetCopyKey(false);
+            }
         }
         Centroid(&cx, &cy);
         if (count != g_lastCount) {  // a finger joined: the centroid jumps, so start over from here
