@@ -126,10 +126,12 @@ End, PageUp, PageDown, Space or Tab). Leave a box empty to turn that hotkey off.
 | Ctrl+Alt+Shift+L | Open or close the collage panel |
 | (not set) | Switch to the next collage layout (and arrange if needed) |
 
-**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr types
-a character (for example AltGr+W types `|` on Czech and Hungarian keyboards), a
-Ctrl+Alt hotkey can block that character. Pick another combination if this
-affects you. If a hotkey does nothing, another program probably owns it.
+**AltGr note:** Windows reports AltGr as Ctrl+Alt (and AltGr+Shift as
+Ctrl+Alt+Shift). On layouts where that combination types a character (for
+example AltGr+Shift+W types `Å` on US-International, and AltGr+W types `|`
+on Czech and Hungarian keyboards), a hotkey using the same combination can
+block that character. Pick different combinations if this affects you. If a
+hotkey does nothing, another program probably owns it.
 
 ### Mouse
 | Where | Action | Result |
@@ -1551,8 +1553,23 @@ static gp::Bitmap* IconBitmap(HICON ic) {
     DrawIconEx(dc, 0, 0, ic, w, h, 0, nullptr, DI_NORMAL);
     SelectObject(dc, old);
     DeleteDC(dc);
-    gp::Bitmap tmp(w, h, w * 4, PixelFormat32bppARGB, (BYTE*)bits);
-    gp::Bitmap* out = tmp.Clone(0, 0, w, h, PixelFormat32bppPARGB);
+    // Detect mask-based icons (no alpha written).
+    bool hasAlpha = false;
+    const BYTE* p = (const BYTE*)bits;
+    for (int i = 0, n = w * h; i < n; i++) {
+        if (p[i * 4 + 3] != 0) {
+            hasAlpha = true;
+            break;
+        }
+    }
+    gp::Bitmap* out = nullptr;
+    if (hasAlpha) {
+        // Pixels from DrawIconEx into a 32-bpp DIB are premultiplied.
+        gp::Bitmap tmp(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
+        out = tmp.Clone(0, 0, w, h, PixelFormat32bppPARGB);
+    } else {
+        out = gp::Bitmap::FromHICON(ic);
+    }
     DeleteObject(bmp);
     return out;
 }
@@ -2175,7 +2192,7 @@ static GlassParts* GlassPartsGet() {
     HRESULT hr = E_NOTIMPL;
     try {
         if (!create || FAILED(hr = create(opt, winrt::put_abi(p->queue)))) {
-            Wh_Log(L"WindowStack: glass unavailable (dispatcher queue): %08X",
+            Wh_Log(L"Glass unavailable (dispatcher queue): %08X",
                    (unsigned)hr);
             g_glassFailed = true;
             delete p;
@@ -2186,7 +2203,7 @@ static GlassParts* GlassPartsGet() {
             p->compositor.CreateHostBackdropBrush();  // Windows' own blur of
                                                       // what is behind
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"WindowStack: glass unavailable: %08X", (unsigned)e.code());
+        Wh_Log(L"Glass unavailable: %08X", (unsigned)e.code());
         g_glassFailed = true;
         delete p;
         return nullptr;
@@ -2468,9 +2485,8 @@ static void GlassBackdropUpdate(Glass& gl,
             gl.brushMode = 1;
         }
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(
-            L"WindowStack: the glass effect failed, using Windows' blur: %08X",
-            (unsigned)e.code());
+        Wh_Log(L"Glass effect failed, using Windows' blur: %08X",
+               (unsigned)e.code());
         gl.effect = nullptr;
         gl.effFailed = true;
         gl.backdrop.Brush(P.backdrop);
@@ -2678,7 +2694,7 @@ static void GlassUpdate(Glass& gl,
         }
         gl.ok = true;
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"WindowStack: glass refused: %08X", (unsigned)e.code());
+        Wh_Log(L"Glass refused: %08X", (unsigned)e.code());
         gl.refusedAt = NowSec();
         GlassDestroy(gl);
     }
@@ -5202,7 +5218,10 @@ struct Collage {
 // a member (then its tile is held for it).
 static std::vector<HWND> CollageSet() {
     std::vector<HWND> v;
+    HMONITOR mon = PillMonitor();
     for (HWND h : VisiblePinned()) {
+        if (MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != mon)
+            continue;
         Win* w = FindWin(h);
         if (!w || w->noAccess)
             continue;
@@ -6473,13 +6492,15 @@ static void RefreshSystemFlags() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &sz);
     SYSTEM_POWER_STATUS sp{};
     bool saver = GetSystemPowerStatus(&sp) && sp.SystemStatusFlag == 1;
-    BOOL routing = TRUE;
+    DWORD routing = 0;
     if (!SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0))
-        routing = TRUE;
+        routing = 0;
     bool changed = (on != 0) != g_transparencyOn || saver != g_energySaver;
     g_transparencyOn = on != 0;
     g_energySaver = saver;
-    g_wheelRouting = routing != FALSE;
+    // 2 = mouse position (MOUSEWHEEL_ROUTING_MOUSE_POS): the wheel goes to the
+    // window under the cursor. Hybrid (1) still follows focus, so keep the hook.
+    g_wheelRouting = (routing == 2);
     if (g_wheelRouting)
         WheelHook(false);  // the pill gets WM_MOUSEWHEEL directly
     if (changed) {
@@ -6493,7 +6514,8 @@ static void GlassRenewAll() {
     GlassDestroy(g_pill.glass);
     GlassDestroy(g_menu.glass);
     GlassDestroy(g_toast.glass);
-    g_pill.dirty = g_menu.dirty = true;
+    GlassDestroy(g_panel.glass);
+    g_pill.dirty = g_menu.dirty = g_panel.dirty = true;
     KickAnim();
 }
 static DWORD OsBuild() {
@@ -6565,7 +6587,7 @@ static void RegisterHotkeys() {
         if (g_cfg.hk[i].empty() || !ParseHotkey(g_cfg.hk[i], mods, vk))
             continue;
         if (!RegisterHotKey(g_ctl, HK_PILL + i, mods | MOD_NOREPEAT, vk))
-            Wh_Log(L"WindowStack: hotkey %d is already in use", i);
+            Wh_Log(L"Hotkey %d is already in use", i);
     }
 }
 
@@ -7003,7 +7025,7 @@ static DWORD WINAPI UiThread(LPVOID) {
         wc.hInstance = g_inst;
         wc.lpszClassName = c.n;
         if (!RegisterClassExW(&wc)) {
-            Wh_Log(L"WindowStack: RegisterClassExW(%s) failed: %lu", c.n,
+            Wh_Log(L"RegisterClassExW(%s) failed: %lu", c.n,
                    GetLastError());
             classesOk = false;
             break;
