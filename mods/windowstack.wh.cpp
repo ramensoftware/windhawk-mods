@@ -109,29 +109,65 @@ at your monitor's refresh rate. Dark and light themes, optional extra blur and
 color boost, and it respects Windows' "reduce animations" and "transparency
 effects" settings.
 
-## Hotkeys
-Set them in the mod settings, for example `Ctrl+Alt+Shift+P`. Leave a box empty
-to turn that hotkey off. Every hotkey needs at least one of Ctrl, Alt, Shift or
-Win. Only the pin and pill hotkeys have defaults. The next and previous hotkeys
-are empty because the pill and the mouse wheel already cover cycling.
+## Shortcuts at a glance
 
-// clang-format off
-| Default | Action |
+### Keyboard
+Set or clear every hotkey in the mod settings. Each one needs at least one of
+Ctrl, Alt, Shift or Win, plus a key (letters, numbers, F1 to F24, arrows, Home,
+End, PageUp, PageDown, Space or Tab). Leave a box empty to turn that hotkey off.
+
+| Default | What it does |
 |---|---|
 | Ctrl+Alt+Shift+P | Pin or unpin the window you are using |
 | Ctrl+Alt+Shift+W | Show or hide the pill |
-| (not set) | Next pinned window |
-| (not set) | Previous pinned window |
-| Ctrl+Alt+Shift+C | Arrange the pinned windows in a collage, or go back to
-normal | | Ctrl+Alt+Shift+L | Open the collage panel | | (not set) | Next
-collage layout |
-// clang-format on
+| (not set) | Bring the next pinned window forward |
+| (not set) | Bring the previous pinned window forward |
+| Ctrl+Alt+Shift+C | Arrange the pinned windows in a collage, or go back to normal |
+| Ctrl+Alt+Shift+L | Open or close the collage panel |
+| (not set) | Switch to the next collage layout (and arrange if needed) |
 
-**AltGr note:** Windows reports AltGr as Ctrl+Alt (and AltGr+Shift as
-Ctrl+Alt+Shift). On layouts where that combination types a character (for
-example AltGr+Shift+W types `Å` on US-International, and AltGr+W types `|`
-on Czech and Hungarian keyboards), a hotkey using the same combination can
-block that character. Pick different combinations if this affects you.
+**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr types
+a character (for example AltGr+W types `|` on Czech and Hungarian keyboards), a
+Ctrl+Alt hotkey can block that character. Pick another combination if this
+affects you. If a hotkey does nothing, another program probably owns it.
+
+### Mouse
+| Where | Action | Result |
+|---|---|---|
+| Pin button on a window | Click | Pin or unpin that window |
+| Collapsed pill, dots | Scroll the wheel | Bring the next or previous pinned window forward |
+| Collapsed pill, expand button | Rest the cursor on it (hover mode) | Open the pill |
+| Collapsed pill | Click | Open the pill |
+| Collapsed pill or header | Drag up or down | Move the pill along the edge |
+| Expanded pill, a row | Click | Bring that window forward |
+| Expanded pill, pin icon on a row | Click | Unpin that window |
+| Expanded pill, a row | Drag up or down | Change the order and the stacking |
+| Expanded pill | Scroll the wheel | Scroll a long list, or cycle windows if the list fits |
+| Header, arrow button | Click | Collapse the pill |
+| Header, layout button | Click | Open or close the collage panel |
+| Header, gear (or right-click the header) | Click | Open the quick menu |
+| Tiled window's title bar | Drag onto another tile | Swap the two windows |
+| Divider between tiles | Drag | Resize the windows on both sides |
+
+## The quick menu (the gear)
+The gear opens a compact menu next to the pill. It has two columns, so every
+option fits on screen. Click an option to apply it, click outside the menu to
+close it. Choices from this menu are applied immediately and take priority over
+the same setting in Windhawk until you change that setting in Windhawk again.
+
+* **Display** - list windows as icon and name, or as name and thumbnail.
+* **Dock to** - left edge or right edge of the screen.
+* **Theme** - Follow Windows, Glass (the dark look) or Light.
+* **Show on** - the main monitor, or the monitor of the window you are using.
+* **Open the pill by** - hovering the expand button, or clicking only.
+* **Window previews** - live previews, snapshots, or off.
+* **Collage** - Arrange windows (or Back to normal), Open collage panel,
+  Include minimized windows, Re-flow when a window is minimized.
+* **Reset pill position** - puts the pill back at its default height on the
+  monitor it is on.
+* **Unpin all windows** - unpins everything at once.
+* **Clear saved window positions** - forgets every saved window position. See
+  "Remember where windows were" below.
 
 ## Collage layouts
 Press the collage hotkey (or click the layout button in the pill header) and
@@ -139,45 +175,187 @@ your pinned windows tile themselves across the screen. Press it again and every
 window goes back exactly where it was.
 
 * **Layouts for every count.** Each number of pinned windows has its own set of
-layouts, for example four columns, a 2x2 grid, or one big window with three
-beside it. Pick one in the collage panel, or step through them with the "Next
-collage layout" hotkey. WindowStack remembers your choice per count.
+  layouts, for example four columns, a 2x2 grid, or one big window with three
+  beside it. Counts from 2 to 8 have several presets, counts from 9 to 12 use an
+  automatic grid. Pick a layout in the collage panel, or step through them with
+  the "Next collage layout" hotkey. WindowStack remembers your choice for each
+  count.
 * **Magnetic dividers.** Thin handles sit between the tiled windows. Drag one to
-resize the windows on both sides together. It snaps to halves, thirds and
-quarters when you get close.
+  resize the windows on both sides together. It snaps to halves, thirds and
+  quarters when you get close. Sizes are remembered for each layout, and "Reset
+  sizes" in the panel brings back the preset sizes.
 * **Swap windows.** Drag a tiled window by its title bar onto another tile, or
-drag the tiles in the panel. Swapping also reorders the list in the pill.
+  drag the tiles in the panel. Swapping also reorders the list in the pill. Drop
+  a window anywhere else and it snaps back to its tile.
 * **The panel.** Opens in its own glass window with a miniature of your screen,
-the layouts for your window count, an Arrange button and a Reset sizes button.
-Changes show up on your real windows as you make them.
+  the layouts for your window count, an Arrange button and a Reset sizes button.
+  Changes show up on your real windows as you make them. Click outside the panel
+  to close it.
 * **Keeps up with you.** Pin, unpin, minimize or close a window and the collage
-re-flows to fit.
-* Windows that cannot be resized are centered in their tile. Windows running as
-administrator are skipped.
+  re-flows to fit.
+* **Minimized windows.** "Include minimized windows" gives a minimized window
+  its own tile, shows it in the panel and brings it back when you arrange. If it
+  is off, a minimized window leaves the layout. "Re-flow when a window is
+  minimized" then decides what the others do: rearrange into the layout for the
+  smaller number of windows (on), or stay where they are and leave the tile
+  empty until the window returns (off).
+
+**Limits of the collage**
+* At most 12 windows are tiled. It needs at least two.
+* The collage fills the monitor the pill is on. Pinned windows on other monitors
+  are not moved.
+* A window with a minimum size larger than its tile is centered in the tile, so
+  it can overlap a neighbour a little. Windows that cannot be resized are
+  centered at their own size.
+* Windows running as administrator are skipped.
+* While a collage is arranged, saved positions are not updated, and clicking or
+  cycling to a window does not change its place in the list.
+
+## Settings reference
+Everything below is in the mod settings. Defaults are shown in brackets.
+
+### Pin button and pill
+* **Show a pin button on windows** [on] - Adds the small pin button next to the
+  minimize, maximize and close buttons. *Limits:* Windows has no way to add a
+  real title-bar button to another program, so this is a small overlay placed
+  where the standard buttons usually are. Apps with their own custom title bar
+  can put the overlay in the wrong spot. It hides for minimized, full-screen and
+  very narrow windows, and never appears on windows running as administrator.
+* **Windows without the pin button** [empty] - A list of exe names or window
+  classes (for example `chrome.exe;WindowsTerminal`), separated by commas or
+  semicolons, that should not get the pin button. Not case sensitive. *Limits:*
+  it only hides the button. You can still pin those windows with the hotkey or
+  from the pill.
+* **Show the pill automatically** [on] - The pill appears by itself when two or
+  more windows are pinned. If off, use the show or hide hotkey. *Limits:* the
+  pill never shows for fewer than two pinned windows.
+* **Screen edge** [right] - The left or right edge of the screen. The vertical
+  position is set by dragging.
+* **Show the pill on** [main monitor] - Always the main monitor, or the monitor
+  of the window you are using. *Limits:* when following your window the pill
+  waits about a third of a second before moving, so a quick Alt+Tab does not make
+  it hop. It hides while a full-screen app is active on its monitor.
+* **Open the pill by** [hovering the expand button] - Hover shows a small
+  expand button above the dots, and resting the cursor on it opens the pill. The
+  dots stay free for the mouse wheel. Click only opens it when you click.
+  *Limits:* in hover mode, scrolling on the button cancels the opening for a
+  moment so the wheel keeps cycling.
+* **Close the pill by itself** [on] - Collapses the pill after you stop using
+  it. If off, it stays open until you click the arrow. *Limits:* it never closes
+  while you are dragging or while the quick menu is open.
+* **Close delay for click mode** [4 seconds, 1 to 60] - How long to wait before
+  closing when you opened the pill by clicking. In hover mode the pill closes
+  shortly after the cursor leaves, whatever this says.
+* **Clicked windows move to the top of the list** [on] - Bringing a pinned
+  window forward also makes it first in the list. Turn it off to keep exactly the
+  order you set by dragging. *Limits:* ignored while a collage is arranged,
+  because the order decides each window's tile.
+* **How to list pinned windows** [icon and name] - A compact icon-and-name list,
+  or names with a small preview.
+* **Window previews** [live] - Used when the list shows previews. Live is
+  smooth but uses a little more power. Snapshots refresh about every four
+  seconds. Off shows icons only. *Limits:* minimized windows always show their
+  icon. Some windows (for example games or video players) can show blank
+  previews, and snapshots can be blank for windows that draw on the GPU.
+
+### Look and feel
+* **Color theme** [follow Windows] - Follow your Windows setting, Glass (dark)
+  or Light.
+* **Smooth animations** [on] - Slides, springs and fades. Turn off for instant
+  changes. Windows' own "reduce animations" setting is always respected.
+* **Glass blur effect** [on] - Blurs what is behind the pill like frosted glass.
+  *Limits:* it turns itself off, and a solid color is used instead, when Windows
+  has "Transparency effects" turned off or Energy saver is on. It needs a
+  recent Windows 10 or Windows 11.
+* **Glass tint strength** [60, 5 to 95] - How much color is laid over the glass.
+  Lower is clearer, higher is more solid and easier to read over busy
+  backgrounds.
+* **Extra blur** [0, 0 to 100] - Adds more blur on top of Windows' own. 0 keeps
+  the standard Windows blur. *Limits:* needs glass. If Windows refuses the
+  effect, the standard blur is used and the Windhawk log says so.
+* **Glass color boost** [100, 100 to 200] - Makes the colors showing through the
+  glass more vivid. 100 is natural.
+* **Soft shadow** [on] - A gentle shadow around the pill, menu and panel.
+  *Limits:* drawn with the glass, so it disappears when glass is off.
+
+### Remembering windows
+* **Remember where windows were** [on] - Saves each window's position, size,
+  maximized state, monitor and pinned state so they can be restored later.
+  *Limits:* windows are matched by program, window class and a hash of the
+  title. If two windows look the same and could be confused, WindowStack does not
+  guess. Positions are saved in pixels and are not rescaled if you move between
+  monitors with different scaling. Saving pauses for a few seconds after a
+  monitor or power change, so unplugging a screen does not overwrite your
+  layout. About the last 400 windows are kept. Windows running as administrator
+  are not saved. Only hashes of titles are stored, never the titles.
+* **Put windows back where they were** [off] - When an app opens, move it back
+  to its saved spot. *Limits:* off by default because moving a window right
+  after it opens can look like a jump. It only affects windows that open after
+  WindowStack started, and it only does this once per window. Windows that
+  cannot be resized are moved but not resized. If a saved monitor is gone, the
+  window is placed on a visible part of your main screen.
+* **Restore maximized windows** [on] - Reopen windows maximized if they were
+  maximized last time. The window is placed first and then maximized, so it
+  maximizes on the right monitor.
+* **Restore pinned windows** [on] - Pin windows again automatically, in the
+  same order, if they were pinned last time. *Limits:* when the mod is turned off
+  or reloaded, windows are unpinned, and pinned again when it starts.
+* **Clear saved window positions** (quick menu) - Forgets all saved positions,
+  writes the change straight away and shows a message. What is pinned right now
+  stays pinned. Windows that are open start being remembered again the next time
+  you move or resize them.
+
+### Collage
+* **Space between tiled windows** [8 pixels, 0 to 40] - The gap around and
+  between windows. The dividers sit in this gap. It scales with display scaling.
+* **Include minimized windows in the collage** [off] - Minimized pinned windows
+  keep a tile and show in the panel (dimmed, marked Minimized). They are brought
+  back when you arrange, and minimized again when you go back to normal if they
+  were minimized before.
+* **Re-flow the collage when a window is minimized** [on] - When a window in the
+  collage is minimized, the others rearrange into the layout for the smaller
+  number of windows. If off, the others stay put and its tile stays empty until
+  it returns. *Limits:* only applies when minimized windows are not included.
+
+### Hotkeys
+* **Hotkey - show or hide the pill** [Ctrl+Alt+Shift+W]
+* **Hotkey - pin or unpin the active window** [Ctrl+Alt+Shift+P] - *Limits:*
+  it does nothing on the taskbar, desktop and similar shell windows, and shows a
+  message for windows running as administrator.
+* **Hotkey - next pinned window** [empty] and **previous pinned window** [empty]
+  - Cycle with the keyboard. Repeated presses within about two seconds walk
+  through the list in order, even though each selected window moves to the top.
+* **Hotkey - arrange in a collage, or back to normal** [Ctrl+Alt+Shift+C]
+* **Hotkey - open the collage panel** [Ctrl+Alt+Shift+L]
+* **Hotkey - next collage layout** [empty] - Steps through the layouts for your
+  current number of pinned windows, and arranges them if they are not arranged
+  yet.
 
 ## Good to know
-* Windows that run **as administrator** cannot be pinned or moved. Windows
-blocks this on purpose, and you will see a short message if you try.
+* Windows that run **as administrator** cannot be pinned, moved or tiled.
+  Windows blocks this on purpose, and you will see a short message if you try.
 * Some apps draw their own title bar. The pin button is placed where the
-standard buttons usually are. If it covers the app's own buttons, add the app's
-exe name to "Windows without the pin button", or use the hotkey or the pill
-instead.
+  standard buttons usually are. If it covers the app's own buttons, add the
+  app's exe name to "Windows without the pin button", or use the hotkey or the
+  pill instead.
 * The pill hides itself while a full-screen app is active on its monitor.
-* If Windows has **Transparency effects** turned off, or Energy saver is on, the
-pill uses a solid look instead of glass and switches back by itself.
 * Quick settings you change from the pill's gear menu win over the same setting
-in Windhawk until you change that setting in Windhawk again.
+  in Windhawk until you change that setting in Windhawk again.
 * Your saved positions and choices live in Windhawk's per-mod storage folder,
-which Windhawk removes when you uninstall the mod. Only hashes of window titles
-are stored there, never the titles themselves.
+  which Windhawk removes when you uninstall the mod. Only hashes of window
+  titles are stored there, never the titles themselves.
 
 ## Troubleshooting
 * **No glass, just a flat color** - check Windows Settings > Personalization >
-Colors > Transparency effects, and that "Glass blur effect" is on in the mod
-settings. The Windhawk log says why glass could not start.
+  Colors > Transparency effects, and that "Glass blur effect" is on in the mod
+  settings. The Windhawk log says why glass could not start.
 * **A window will not pin** - it is probably running as administrator.
 * **A hotkey does nothing** - another program may already own it. Pick a
-different combination.
+  different combination.
+* **Tiled windows overlap a little** - the app has a minimum size larger than
+  its tile. Choose a layout with bigger tiles or pin fewer windows.
+* **Windows did not go back to their places** - turn on "Put windows back where
+  they were". It is off by default.
 */
 // ==/WindhawkModReadme==
 
@@ -213,7 +391,7 @@ different combination.
   $description: Follow your Windows setting, or force the pill to dark or light.
   $options:
   - system: Follow Windows
-  - dark: Glass mode
+  - dark: Glass (dark)
   - light: Light
 - animations: true
   $name: Smooth animations
@@ -297,6 +475,12 @@ different combination.
   $name: Space between tiled windows (0 to 40 pixels)
   $description: The gap left around and between windows when they are arranged
     in a collage. The dividers sit in this gap.
+- collageIncludeMinimized: false
+  $name: Include minimized windows in the collage
+  $description: Minimized pinned windows keep a tile and show up in the collage panel. They are brought back when you arrange. If off, minimized windows are left out of the layout.
+- collageReflow: true
+  $name: Re-flow the collage when a window is minimized
+  $description: When a window in the collage is minimized, the others rearrange into the layout for the smaller number of windows. If off, the others stay put and its tile stays empty until it returns. Only applies when minimized windows are not included.
 - hotkeyTogglePill: Ctrl+Alt+Shift+W
   $name: Hotkey - show or hide the pill
   $description: Example Ctrl+Alt+Shift+W. Use Ctrl, Alt, Shift or Win plus a key
@@ -449,12 +633,13 @@ struct Cfg {
     bool blur = true, anim = true, shadow = true;
     int blurStrength = 0, glassSat = 100, pillMon = 0;
     bool sideRight = true, hoverExpand = true, autoCollapse = true;
-    int collapseSec = 4;
+    int collapseSec = 2;
     bool activateReorders = true;
     int thumbs = 0;  // 0 live, 1 static, 2 off
     bool restorePos = false, restoreMax = true, restorePin = true;
     std::vector<std::wstring> pinExclude;
     int collageGap = 8;
+    bool colIncludeMin = false, colReflow = true;
     std::wstring hk[7];
 };
 static Cfg g_cfg;
@@ -715,10 +900,10 @@ static void LoadStore() {
 static void SaveStore(bool force) {
     if (!g_storeDirty && !force)
         return;
-    std::wstring fin = StoreFile();
-    if (fin.empty())
+    std::wstring dir = StoreDir();
+    if (dir.empty())
         return;
-    CreateDirectoryW(StoreDir().c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
     std::string out;
     for (auto& p : g_prefs)
         out += JsonLine({{L"t", L"pref"}, {L"k", p.first}, {L"v", p.second}}) +
@@ -786,6 +971,20 @@ static void LoadSettings(bool fromWindhawk) {
     c.hk[5] = GetStr(L"hotkeyCollagePanel");
     c.hk[6] = GetStr(L"hotkeyCollageLayout");
     c.collageGap = iclamp(Wh_GetIntSetting(L"collageGap"), 0, 40);
+    // Yes/no options that the gear menu can override, like the choice lists below.
+    auto resolveBool = [&](const wchar_t* key) {
+        std::wstring v = Wh_GetIntSetting(key) != 0 ? L"1" : L"0";
+        if (fromWindhawk && g_schemaSnap.count(key) && g_schemaSnap[key] != v) {
+            g_prefs.erase(key);
+            MarkDirty();
+        }
+        g_schemaSnap[key] = v;
+        if (g_prefs.count(key))
+            v = g_prefs[key];
+        return v == L"1";
+    };
+    c.colIncludeMin = resolveBool(L"collageIncludeMinimized");
+    c.colReflow = resolveBool(L"collageReflow");
     const wchar_t* keys[6] = {L"displayMode", L"pillSide",   L"theme",
                               L"pillMonitor", L"expandMode", L"thumbnails"};
     std::wstring val[6] = {GetStr(keys[0]), GetStr(keys[1]), GetStr(keys[2]),
@@ -1976,7 +2175,8 @@ static GlassParts* GlassPartsGet() {
     HRESULT hr = E_NOTIMPL;
     try {
         if (!create || FAILED(hr = create(opt, winrt::put_abi(p->queue)))) {
-            Wh_Log(L"glass unavailable (dispatcher queue): %08X", (unsigned)hr);
+            Wh_Log(L"WindowStack: glass unavailable (dispatcher queue): %08X",
+                   (unsigned)hr);
             g_glassFailed = true;
             delete p;
             return nullptr;
@@ -1986,7 +2186,7 @@ static GlassParts* GlassPartsGet() {
             p->compositor.CreateHostBackdropBrush();  // Windows' own blur of
                                                       // what is behind
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"glass unavailable: %08X", (unsigned)e.code());
+        Wh_Log(L"WindowStack: glass unavailable: %08X", (unsigned)e.code());
         g_glassFailed = true;
         delete p;
         return nullptr;
@@ -2478,7 +2678,7 @@ static void GlassUpdate(Glass& gl,
         }
         gl.ok = true;
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"glass refused: %08X", (unsigned)e.code());
+        Wh_Log(L"WindowStack: glass refused: %08X", (unsigned)e.code());
         gl.refusedAt = NowSec();
         GlassDestroy(gl);
     }
@@ -3068,6 +3268,7 @@ struct MenuState {
     Canvas cv;
     std::vector<MenuItem> items;
     std::vector<RECT> rects;
+    int col2x = 0;
     int hover = -1, press = -1, W = 0, H = 0, x = 0, y = 0;
     float r = 16, target = 0;
     double alpha = 0, vel = 0;
@@ -3109,10 +3310,22 @@ static HMONITOR PrimaryMon() {
 static HMONITOR PillMonitor() {
     return g_pillMon ? g_pillMon : PrimaryMon();
 }
-static void UpdateScale() {
+static void UpdateScale() {  // cached: this runs every frame
+    static HMONITOR cm = nullptr;
+    static DWORD ct = 0;
+    static float cs = 1.f;
+    HMONITOR m = PillMonitor();
+    DWORD now = GetTickCount();
+    if (m == cm && now - ct < 1000) {
+        g_scale = cs;
+        return;
+    }
     UINT dx = 96, dy = 96;
-    if (SUCCEEDED(GetDpiForMonitor(PillMonitor(), MDT_EFFECTIVE_DPI, &dx, &dy)))
+    if (SUCCEEDED(GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &dx, &dy)))
         g_scale = dx / 96.f;
+    cm = m;
+    ct = now;
+    cs = g_scale;
 }
 struct Geo {
     int hw, hh, ew, eh, hdr, rowH, pad, margin, thW, thH;
@@ -3120,10 +3333,20 @@ struct Geo {
 };
 static Geo GeoNow() {
     Geo g{};
-    MONITORINFO mi{};
-    mi.cbSize = sizeof mi;
-    GetMonitorInfoW(PillMonitor(), &mi);
-    g.work = mi.rcWork;
+    static HMONITOR cm = nullptr;  // the work area is cached: this runs many times per frame
+    static DWORD ct = 0;
+    static RECT cw{};
+    HMONITOR pm = PillMonitor();
+    DWORD now = GetTickCount();
+    if (pm != cm || now - ct > 500) {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof mi;
+        GetMonitorInfoW(pm, &mi);
+        cw = mi.rcWork;
+        cm = pm;
+        ct = now;
+    }
+    g.work = cw;
     g.margin = Sc(8);
     g.hw = Sc(g_cfg.hoverExpand ? 20 : 12);
     g.hh = Sc(g_cfg.hoverExpand ? 82 : 54);
@@ -3801,8 +4024,12 @@ static bool AnimStep() {
             g_pill.scroll += step;
         g_pill.scroll = iclamp(g_pill.scroll, 0, MaxScroll(geo));
         float top = p.y - g_pill.dragGrab;
-        g_rows[g_pill.dragIdx].y = top;
-        g_rows[g_pill.dragIdx].vy = 0;
+        {  // the dragged row follows the cursor on a quick spring, which smooths out jitter
+            double yy = g_rows[g_pill.dragIdx].y, vv = g_rows[g_pill.dragIdx].vy;
+            SpringTowards(yy, vv, top, 0.045, dt, 1.0);
+            g_rows[g_pill.dragIdx].y = (float)yy;
+            g_rows[g_pill.dragIdx].vy = (float)vv;
+        }
         g_pill.dragInsert =
             iclamp((int)floorf(
                        (top + geo.rowH / 2.f - (RowBase(geo) - g_pill.scroll)) /
@@ -3810,16 +4037,24 @@ static bool AnimStep() {
                    0, (int)g_rows.size() - 1);
         busy = true;
     }
+    bool rowsMoved = g_pill.dragRow;  // the dragged row moves every frame
     for (int i = 0; i < (int)g_rows.size(); i++) {
         if (g_pill.dragRow && i == g_pill.dragIdx)
             continue;
         double y = g_rows[i].y, vy = g_rows[i].vy;
-        if (SpringTowards(y, vy, TargetY(geo, i), 0.22, dt, 1.0))
+        if (SpringTowards(y, vy, TargetY(geo, i), 0.22, dt, 1.0)) {
             busy = true;  // neighbouring rows glide aside
+            rowsMoved = true;
+        }
         g_rows[i].y = (float)y;
         g_rows[i].vy = (float)vy;
     }
     PillApply();
+    // PillApply only repaints when the pill itself changed size or place. Rows
+    // sliding or being dragged inside it do not change that, so ask for the
+    // frame here, or the drag would never be drawn.
+    if (rowsMoved)
+        g_pill.dirty = true;
     if (g_pill.expand >= 0.99f)
         UpdateThumbs();
     else
@@ -3892,31 +4127,60 @@ enum {
     MID_OC,
     MID_PL,
     MID_PS,
-    MID_PO
+    MID_PO,
+    MID_CMIN,
+    MID_CRF
 };
-// The flyout has two columns so every option fits on screen without scrolling.
-// Item kinds: 0 option, 1 section title, 2 separator, 3 start of the next
-// column.
+// The flyout is compact and has two columns. Each column is as wide as its longest line, so no text is cut
+// short. Item kinds: 0 option, 1 section title, 2 separator, 3 start of the next column.
 static int MenuKindH(int kind) {
-    return Sc(kind == 0 ? 34 : (kind == 1 ? 30 : 10));
+    return Sc(kind == 0 ? 28 : (kind == 1 ? 24 : 7));
+}
+static float MenuTextW(const std::wstring& t, float px, bool bold) {
+    if (t.empty() || !g_menu.cv.Ensure(Sc(64), Sc(32), false))
+        return 0;
+    gp::Font f(g_ffText, px, bold ? gp::FontStyleBold : gp::FontStyleRegular,
+               gp::UnitPixel);
+    gp::RectF box;
+    g_menu.cv.g->MeasureString(t.c_str(), (INT)t.size(), &f,
+                               gp::RectF(0, 0, 10000.f, 100.f), &box);
+    return box.Width;
 }
 static void MenuLayout() {
-    const int colW = Sc(240), pad = Sc(8);
+    const int pad = Sc(6);
+    std::vector<int> colW(1, Sc(160));
+    int col = 0;
+    for (auto& it : g_menu.items) {
+        if (it.kind == 3) {
+            col++;
+            colW.push_back(Sc(160));
+            continue;
+        }
+        float w = it.kind == 0 ? MenuTextW(it.text, (float)Sc(12.5f), false) + Sc(52)
+                  : it.kind == 1 ? MenuTextW(it.text, (float)Sc(10.5f), true) + Sc(40)
+                                 : 0.f;
+        colW[col] = imax(colW[col], (int)ceilf(w));
+    }
     g_menu.rects.assign(g_menu.items.size(), RECT{});
-    int col = 0, y = pad, tallest = 0;
+    g_menu.col2x = 0;
+    col = 0;
+    int x = 0, y = pad, tallest = 0;
     for (size_t i = 0; i < g_menu.items.size(); i++) {
         if (g_menu.items[i].kind == 3) {
             tallest = imax(tallest, y);
+            x += colW[col];
             col++;
+            if (!g_menu.col2x)
+                g_menu.col2x = x;
             y = pad;
             continue;
         }
         int h = MenuKindH(g_menu.items[i].kind);
-        g_menu.rects[i] = {col * colW, y, (col + 1) * colW, y + h};
+        g_menu.rects[i] = {x, y, x + colW[col], y + h};
         y += h;
     }
     tallest = imax(tallest, y);
-    g_menu.W = (col + 1) * colW;
+    g_menu.W = x + colW[col];
     g_menu.H = tallest + pad;
 }
 static int MenuHit(POINT p) {
@@ -3939,29 +4203,28 @@ static void RenderMenu() {
         StrokeEdge(g, th, 0.5f, 0.5f, W - 1.f, H - 1.f, g_menu.r);
     } else
         FillRound(g, C(2, 0, 0, 0), 0, 0, (float)W, (float)H, g_menu.r);
-    if (W > Sc(300))  // thin divider between the two columns
-        FillRound(g, Ca(th.border, 0.6f), W / 2.f, (float)Sc(14), 1.f,
-                  (float)(H - Sc(28)), 0.5f);
+    if (g_menu.col2x > 0)  // thin divider between the two columns
+        FillRound(g, Ca(th.border, 0.6f), (float)g_menu.col2x, (float)Sc(10), 1.f,
+                  (float)(H - Sc(20)), 0.5f);
     for (int i = 0; i < (int)g_menu.items.size(); i++) {
         MenuItem& it = g_menu.items[i];
         const RECT& r = g_menu.rects[i];
-        float x = (float)r.left, y = (float)r.top,
-              w = (float)(r.right - r.left), h = (float)(r.bottom - r.top);
+        float x = (float)r.left, y = (float)r.top, w = (float)(r.right - r.left),
+              h = (float)(r.bottom - r.top);
         if (it.kind == 1)
-            DrawTxt(g, it.text, (float)Sc(11), true, th.muted,
-                    gp::RectF(x + Sc(18), y + Sc(4), w - Sc(36), h - Sc(4)));
+            DrawTxt(g, it.text, (float)Sc(10.5f), true, th.muted,
+                    gp::RectF(x + Sc(16), y + Sc(3), w - Sc(24), h - Sc(3)));
         else if (it.kind == 2)
-            FillRound(g, Ca(th.border, 0.8f), x + Sc(14), y + h / 2.f,
-                      w - Sc(28), 1.f, 0.5f);
+            FillRound(g, Ca(th.border, 0.8f), x + Sc(12), y + h / 2.f, w - Sc(24),
+                      1.f, 0.5f);
         else if (it.kind == 0) {
             if (i == g_menu.hover)
-                FillRound(g, th.active, x + Sc(6), y, w - Sc(12), h,
-                          (float)Sc(10));
+                FillRound(g, th.active, x + Sc(4), y, w - Sc(8), h, (float)Sc(8));
             if (it.checked)
-                DrawGlyph(g, 0xE73E, (float)Sc(13), th.accent,
-                          gp::RectF(x + Sc(12), y, (float)Sc(24), h));
-            DrawTxt(g, it.text, (float)Sc(13.5f), false, th.fg,
-                    gp::RectF(x + Sc(40), y, w - Sc(52), h));
+                DrawGlyph(g, 0xE73E, (float)Sc(12), th.accent,
+                          gp::RectF(x + Sc(10), y, (float)Sc(20), h));
+            DrawTxt(g, it.text, (float)Sc(12.5f), false, th.fg,
+                    gp::RectF(x + Sc(32), y, w - Sc(36), h));
         }
     }
 }
@@ -4019,7 +4282,7 @@ static void OpenMenu() {
         {0, L"", false, 2},
         {0, L"Theme", false, 1},
         I(MID_TS, L"Follow Windows", g_cfg.theme == 0),
-        I(MID_TD, L"Glass mode", g_cfg.theme == 1),
+        I(MID_TD, L"Glass", g_cfg.theme == 1),
         I(MID_TL, L"Light", g_cfg.theme == 2),
         {0, L"", false, 2},
         {0, L"Show on", false, 1},
@@ -4036,9 +4299,10 @@ static void OpenMenu() {
         I(MID_PO, L"Off", g_cfg.thumbs == 2),
         {0, L"", false, 2},
         {0, L"Collage", false, 1},
-        I(MID_COLL, g_collageOn ? L"Back to normal" : L"Arrange windows",
-          false),
+        I(MID_COLL, g_collageOn ? L"Back to normal" : L"Arrange windows", false),
         I(MID_PANEL, L"Open collage panel", false),
+        I(MID_CMIN, L"Include minimized windows", g_cfg.colIncludeMin),
+        I(MID_CRF, L"Re-flow when a window is minimized", g_cfg.colReflow),
         {0, L"", false, 2},
         I(MID_RESET, L"Reset pill position", false),
         I(MID_UNPIN, L"Unpin all windows", false),
@@ -4052,9 +4316,7 @@ static void OpenMenu() {
     GetMonitorInfoW(MonitorFromRect(&pr, MONITOR_DEFAULTTONEAREST), &mi);
     W = imin(W, (mi.rcWork.right - mi.rcWork.left) - Sc(24));
     int gap = Sc(14);  // room for the pill's shadow too
-    int x = g_cfg.sideRight
-                ? pr.left - gap - W
-                : pr.right + gap;  // beside the pill, on its inner side
+    int x = g_cfg.sideRight ? pr.left - gap - W : pr.right + gap;  // beside the pill, on its inner side
     int y = iclamp(pr.top, mi.rcWork.top + Sc(8),
                    imax(mi.rcWork.top + Sc(8), mi.rcWork.bottom - Sc(8) - H));
     x = iclamp(x, mi.rcWork.left, imax(mi.rcWork.left, mi.rcWork.right - W));
@@ -4062,7 +4324,7 @@ static void OpenMenu() {
     g_menu.H = H;
     g_menu.x = x;
     g_menu.y = y;
-    g_menu.r = (float)Sc(18);
+    g_menu.r = (float)Sc(16);
     g_menu.hover = g_menu.press = -1;
     g_menu.target = 1;
     g_menu.vel = 0;
@@ -4106,6 +4368,26 @@ static bool MenuStep(double dt) {
     if (!shown)
         RaiseOwn();
     return moving || open;
+}
+// Forgets every saved window position (what is pinned right now stays pinned), writes the file immediately,
+// and says so. Windows that are open start remembering again the next time you move or resize them.
+static void ClearSavedPositions() {
+    size_t count = g_recs.size();
+    g_recs.clear();
+    for (auto& p : g_wins)
+        p.second->rec = -1;
+    for (HWND h : g_pinned)
+        if (Win* w = FindWin(h)) {
+            EnsureRec(w);
+            g_recs[w->rec].pinned = true;
+        }
+    SaveOrders();
+    SaveStore(true);
+    RECT r{};
+    GetWindowRect(g_pill.hwnd, &r);
+    ShowToast(count ? L"Saved window positions cleared"
+                    : L"There were no saved positions",
+              nullptr, r, g_cfg.sideRight ? 0 : 1, 1800);
 }
 static void MenuExec(int id) {
     switch (id) {
@@ -4158,6 +4440,12 @@ static void MenuExec(int id) {
         case MID_PO:
             SetPref(L"thumbnails", L"off");
             break;
+        case MID_CMIN:
+            SetPref(L"collageIncludeMinimized", g_cfg.colIncludeMin ? L"0" : L"1");
+            break;
+        case MID_CRF:
+            SetPref(L"collageReflow", g_cfg.colReflow ? L"0" : L"1");
+            break;
         case MID_COLL:
             ToggleCollage();
             break;
@@ -4171,20 +4459,16 @@ static void MenuExec(int id) {
             break;
         }
         case MID_CLEAR:
-            g_recs.clear();
-            for (auto& p : g_wins) {
-                p.second->rec = -1;
-                if (p.second->pinned) {
-                    EnsureRec(p.second);
-                    g_recs[p.second->rec].pinned = true;
-                }
-            }
-            SaveOrders();
+            ClearSavedPositions();
             break;
     }
-    if ((id >= MID_DI && id <= MID_MA) || (id >= MID_OH && id <= MID_PO)) {
+    if ((id >= MID_DI && id <= MID_MA) || (id >= MID_OH && id <= MID_CRF)) {
         LoadSettings(false);
         ApplySettings();
+    }
+    if (id == MID_CMIN || id == MID_CRF) {  // the tiled set may change
+        CollageSync();
+        g_panel.dirty = true;
     }
     PillApply();
     KickAnim();
@@ -4894,7 +5178,8 @@ static void LayoutCells(const LTree& t,
 struct CWin {
     HWND h = nullptr;
     RECT orig{}, ins{}, cell{}, target{}, last{};
-    bool origMax = false, resizable = true, fixed = false, verified = false;
+    bool origMax = false, origMin = false, wasIconic = false, resizable = true,
+         fixed = false, verified = false;
     int retries = 0;
     DWORD sentTick = 0;
     double x = 0, y = 0, w = 0, hh = 0, vx = 0, vy = 0, vw = 0, vh = 0;
@@ -4912,12 +5197,24 @@ struct Collage {
     std::vector<DivW*> divs;
 } g_col;
 
+// The windows the collage tiles, in pinned order (so cell 1 is the top of the pill's list).
+// A minimized window is left out, unless "Include minimized windows" is on, or re-flow is off and it was already
+// a member (then its tile is held for it).
 static std::vector<HWND> CollageSet() {
     std::vector<HWND> v;
     for (HWND h : VisiblePinned()) {
         Win* w = FindWin(h);
-        if (!w || w->noAccess || IsIconic(h))
+        if (!w || w->noAccess)
             continue;
+        if (IsIconic(h) && !g_cfg.colIncludeMin) {
+            bool holds = false;
+            if (!g_cfg.colReflow && g_col.active && !g_col.leaving)
+                for (auto& c : g_col.wins)
+                    if (c.h == h)
+                        holds = true;
+            if (!holds)
+                continue;
+        }
         v.push_back(h);
         if (v.size() >= 12)
             break;
@@ -4934,12 +5231,13 @@ static void FrameInsets(HWND h, RECT* ins) {
     ins->right = wr.right - eb.right;
     ins->bottom = wr.bottom - eb.bottom;
 }
-// The window's normal (un-maximized) rect in screen coordinates.
-static RECT NormalRect(HWND h, bool* maxed) {
+// The window's normal (not maximized, not minimized) rect in screen coordinates.
+static RECT NormalRect(HWND h, bool* maxed, bool* minimized) {
     RECT r{};
     GetWindowRect(h, &r);
     *maxed = false;
-    if (IsZoomed(h)) {
+    *minimized = IsIconic(h) != 0;
+    if (IsZoomed(h) || *minimized) {
         WINDOWPLACEMENT wp{};
         wp.length = sizeof wp;
         if (GetWindowPlacement(h, &wp)) {
@@ -4951,16 +5249,18 @@ static RECT NormalRect(HWND h, bool* maxed) {
                 }
             r = wp.rcNormalPosition;
             OffsetRect(&r, ox, oy);
+            *maxed = IsZoomed(h) || (wp.flags & WPF_RESTORETOMAXIMIZED) != 0;
         }
-        *maxed = true;
     }
     return r;
 }
 static CWin MakeCWin(HWND h) {
     CWin c;
     c.h = h;
-    c.orig = NormalRect(h, &c.origMax);
-    if (c.origMax)
+    c.orig = NormalRect(h, &c.origMax, &c.origMin);
+    if (c.origMin)
+        ShowWindow(h, SW_SHOWNOACTIVATE);  // an included minimized window gets its tile: bring it back
+    if (IsZoomed(h))
         ShowWindow(h, SW_RESTORE);
     RECT cur{};
     GetWindowRect(h, &cur);
@@ -4975,11 +5275,30 @@ static CWin MakeCWin(HWND h) {
 static void CollageRelease(const CWin& c) {  // put a window back where it was
     if (!IsWindow(c.h))
         return;
+    if (IsIconic(c.h)) {  // minimized meanwhile: set where it reopens, leave the icon alone
+        WINDOWPLACEMENT wp{};
+        wp.length = sizeof wp;
+        if (GetWindowPlacement(c.h, &wp)) {
+            int ox = 0, oy = 0;
+            for (auto& m : g_mons)
+                if (m.primary) {
+                    ox = m.work.left - m.rc.left;
+                    oy = m.work.top - m.rc.top;
+                }
+            RECT r = c.orig;
+            OffsetRect(&r, -ox, -oy);
+            wp.rcNormalPosition = r;
+            SetWindowPlacement(c.h, &wp);
+        }
+        return;
+    }
     SetWindowPos(c.h, nullptr, c.orig.left, c.orig.top,
                  c.orig.right - c.orig.left, c.orig.bottom - c.orig.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     if (c.origMax)
         ShowWindowAsync(c.h, SW_MAXIMIZE);
+    if (c.origMin)
+        ShowWindowAsync(c.h, SW_MINIMIZE);
 }
 static int
 PillReserve() {  // keep tiled windows out from under the collapsed pill
@@ -5144,6 +5463,25 @@ static void DivSync(const std::vector<DivInfo>& infos) {
 }
 
 // ---- Arranging ----
+// A window's target rect: its cell grown by the window's invisible frame (measured now, not when it was
+// maximized), or, for a fixed-size window, its own size centered in the cell.
+static void CollageSetTarget(CWin& c) {
+    if (IsIconic(c.h))
+        return;
+    FrameInsets(c.h, &c.ins);
+    RECT wr{};
+    GetWindowRect(c.h, &wr);
+    if (c.resizable) {
+        c.target = {c.cell.left - c.ins.left, c.cell.top - c.ins.top,
+                    c.cell.right + c.ins.right, c.cell.bottom + c.ins.bottom};
+    } else {
+        int ww = wr.right - wr.left, hh = wr.bottom - wr.top;
+        int vw = ww - c.ins.left - c.ins.right, vh = hh - c.ins.top - c.ins.bottom;
+        int x = c.cell.left + ((c.cell.right - c.cell.left) - vw) / 2 - c.ins.left;
+        int y = c.cell.top + ((c.cell.bottom - c.cell.top) - vh) / 2 - c.ins.top;
+        c.target = {x, y, x + ww, y + hh};
+    }
+}
 // Computes every window's cell and its target rect (the cell grown by the
 // window's invisible frame), and moves the dividers. Windows then glide there
 // on springs (CollageStep).
@@ -5162,25 +5500,9 @@ static void CollageRetarget() {
         CWin& c = g_col.wins[i];
         if (!IsWindow(c.h))
             continue;
-        FrameInsets(c.h, &c.ins);
         c.cell = cells[i];
-        RECT wr{};
-        GetWindowRect(c.h, &wr);
         c.resizable = (GetWindowLongW(c.h, GWL_STYLE) & WS_THICKFRAME) != 0;
-        if (c.resizable) {
-            c.target = {c.cell.left - c.ins.left, c.cell.top - c.ins.top,
-                        c.cell.right + c.ins.right,
-                        c.cell.bottom + c.ins.bottom};
-        } else {  // fixed-size window: keep its size, center it in the cell
-            int ww = wr.right - wr.left, hh = wr.bottom - wr.top;
-            int vw = ww - c.ins.left - c.ins.right,
-                vh = hh - c.ins.top - c.ins.bottom;
-            int x = c.cell.left + ((c.cell.right - c.cell.left) - vw) / 2 -
-                    c.ins.left;
-            int y = c.cell.top + ((c.cell.bottom - c.cell.top) - vh) / 2 -
-                    c.ins.top;
-            c.target = {x, y, x + ww, y + hh};
-        }
+        CollageSetTarget(c);
         c.fixed = false;
         c.verified = false;
         c.retries = 0;
@@ -5194,8 +5516,12 @@ static void CollageRetarget() {
 }
 static void CollageFinish() {
     for (auto& c : g_col.wins)
-        if (IsWindow(c.h) && c.origMax)
-            ShowWindowAsync(c.h, SW_MAXIMIZE);
+        if (IsWindow(c.h) && !IsIconic(c.h)) {
+            if (c.origMax)
+                ShowWindowAsync(c.h, SW_MAXIMIZE);
+            if (c.origMin)
+                ShowWindowAsync(c.h, SW_MINIMIZE);
+        }
     g_col.wins.clear();
     g_col.active = g_col.leaving = g_col.instant = false;
     g_collageOn = false;
@@ -5293,8 +5619,14 @@ static void CollageSync() {
     bool same = set.size() == g_col.wins.size();
     for (size_t i = 0; same && i < set.size(); i++)
         same = set[i] == g_col.wins[i].h;
-    if (same)
+    if (same) {  // same windows: only react when one was minimized or restored
+        for (auto& c : g_col.wins)
+            if (c.wasIconic != (IsIconic(c.h) != 0)) {
+                KickAnim();
+                break;
+            }
         return;
+    }
     std::vector<CWin> nw;
     for (HWND h : set) {
         bool found = false;
@@ -5374,6 +5706,25 @@ static bool CollageStep(double dt) {
     for (auto& c : g_col.wins) {
         if (!IsWindow(c.h))
             continue;
+        if (IsIconic(c.h)) {  // minimized: its tile stays reserved, nothing to move
+            c.wasIconic = true;
+            continue;
+        }
+        if (c.wasIconic) {  // it came back: send it to its tile
+            c.wasIconic = false;
+            RECT cur{};
+            GetWindowRect(c.h, &cur);
+            c.x = cur.left;
+            c.y = cur.top;
+            c.w = cur.right - cur.left;
+            c.hh = cur.bottom - cur.top;
+            c.vx = c.vy = c.vw = c.vh = 0;
+            c.last = {-32000, -32000, -32000, -32000};
+            c.verified = false;
+            c.retries = 0;
+            c.resizable = (GetWindowLongW(c.h, GWL_STYLE) & WS_THICKFRAME) != 0;
+            CollageSetTarget(c);
+        }
         if (!anim) {
             c.x = c.target.left;
             c.y = c.target.top;
@@ -5418,7 +5769,7 @@ static bool CollageStep(double dt) {
     bool again = false;
     DWORD now = GetTickCount();
     for (auto& c : g_col.wins) {
-        if (c.verified || !IsWindow(c.h))
+        if (c.verified || !IsWindow(c.h) || IsIconic(c.h))
             continue;
         if (IsHungAppWindow(c.h)) {
             c.verified = true;
@@ -5439,8 +5790,9 @@ static bool CollageStep(double dt) {
             !c.resizable ||
             !(off(eb.left, c.cell.left) || off(eb.top, c.cell.top) ||
               off(eb.right, c.cell.right) || off(eb.bottom, c.cell.bottom));
-        if (!fits && c.retries < 3) {
+        if (!fits && c.retries < 4) {
             c.retries++;
+            CollageSetTarget(c);  // measure the frame again: it differs between maximized and normal windows
             UINT fl =
                 SWP_NOZORDER | SWP_NOACTIVATE | (c.resizable ? 0 : SWP_NOSIZE);
             SetWindowPos(c.h, nullptr, c.target.left, c.target.top,
@@ -5520,6 +5872,66 @@ static PGeo PanelGeometry(int n) {
     }
     g.reset = {W - pad - Sc(128), H - Sc(48), W - pad, H - Sc(48) + Sc(32)};
     return g;
+}
+// Smooth motion in the panel: every tile belongs to a window and glides to wherever the layout puts it (so a swap
+// or a layout change animates), the dragged tile follows the cursor on a quick spring, and resizing by a divider
+// follows the cursor exactly.
+struct PAnim {
+    double x = 0, y = 0, w = 0, h = 0, vx = 0, vy = 0, vw = 0, vh = 0;
+    bool init = false;
+};
+static std::unordered_map<HWND, PAnim> g_panelAnim;
+static struct {
+    double x = 0, y = 0, vx = 0, vy = 0;
+    bool init = false;
+} g_panelGhost;
+static bool g_panelAnimating = false;
+static RECT AnimCell(HWND h, const RECT& fallback) {
+    auto it = g_panelAnim.find(h);
+    if (it == g_panelAnim.end() || !it->second.init)
+        return fallback;
+    const PAnim& a = it->second;
+    return {(LONG)lround(a.x), (LONG)lround(a.y), (LONG)lround(a.x + a.w),
+            (LONG)lround(a.y + a.h)};
+}
+static bool PanelAnimate(const std::vector<HWND>& set, double dt) {
+    int n = (int)set.size();
+    PGeo pg = PanelGeometry(n);
+    for (auto it = g_panelAnim.begin(); it != g_panelAnim.end();) {
+        if (std::find(set.begin(), set.end(), it->first) == set.end())
+            it = g_panelAnim.erase(it);
+        else
+            ++it;
+    }
+    bool moving = false;
+    const bool direct = g_panel.dragDiv || g_col.instant;
+    for (int i = 0; i < (int)pg.cells.size() && i < n; i++) {
+        PAnim& a = g_panelAnim[set[i]];
+        const RECT& t = pg.cells[i];
+        double tx = t.left, ty = t.top, tw = t.right - t.left, th = t.bottom - t.top;
+        if (!a.init || direct) {
+            a.x = tx; a.y = ty; a.w = tw; a.h = th;
+            a.vx = a.vy = a.vw = a.vh = 0;
+            a.init = true;
+            continue;
+        }
+        moving |= SpringTowards(a.x, a.vx, tx, 0.16, dt, 1.0);
+        moving |= SpringTowards(a.y, a.vy, ty, 0.16, dt, 1.0);
+        moving |= SpringTowards(a.w, a.vw, tw, 0.16, dt, 1.0);
+        moving |= SpringTowards(a.h, a.vh, th, 0.16, dt, 1.0);
+    }
+    if (g_panel.dragCell) {
+        if (!g_panelGhost.init) {
+            g_panelGhost.x = g_panel.cur.x;
+            g_panelGhost.y = g_panel.cur.y;
+            g_panelGhost.vx = g_panelGhost.vy = 0;
+            g_panelGhost.init = true;
+        }
+        moving |= SpringTowards(g_panelGhost.x, g_panelGhost.vx, g_panel.cur.x, 0.05, dt, 1.0);
+        moving |= SpringTowards(g_panelGhost.y, g_panelGhost.vy, g_panel.cur.y, 0.05, dt, 1.0);
+    } else
+        g_panelGhost.init = false;
+    return moving;
 }
 static PHit PanelHit(POINT p, int n) {
     PGeo g = PanelGeometry(n);
@@ -5649,9 +6061,14 @@ static void RenderPanel(const std::vector<HWND>& set) {
             if (PtInRect(&pg.cells[i], g_panel.cur) && i != g_panel.press.i)
                 drop = i;
     for (int i = 0; i < (int)pg.cells.size() && i < n; i++) {
-        if (g_panel.dragCell && i == g_panel.press.i)
+        if (g_panel.dragCell && i == g_panel.press.i) {  // an outline marks where the dragged tile came from
+            RECT ph = pg.cells[i];
+            StrokeRound(g, Ca(th.fg, 0.25f), ph.left + 0.5f, ph.top + 0.5f,
+                        (float)(ph.right - ph.left) - 1, (float)(ph.bottom - ph.top) - 1,
+                        (float)Sc(8));
             continue;
-        RECT rc = pg.cells[i];
+        }
+        RECT rc = AnimCell(set[i], pg.cells[i]);
         float x = (float)rc.left, y = (float)rc.top,
               w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
         bool hot =
@@ -5669,13 +6086,16 @@ static void RenderPanel(const std::vector<HWND>& set) {
                 gp::Rect((int)(x + (w - isz) / 2.f),
                          (int)(y + (h - isz) / 2.f - (h > Sc(76) ? Sc(8) : 0)),
                          isz, isz),
-                1.f);
+                IsIconic(set[i]) ? 0.45f : 1.f);
             if (h > Sc(76))
                 DrawTxt(g, wn->appName, (float)Sc(11), false, th.fg,
                         gp::RectF(x + 4, y + (h + isz) / 2.f - Sc(2), w - 8,
                                   (float)Sc(18)),
                         gp::StringAlignmentCenter);
         }
+        if (IsIconic(set[i]) && h > Sc(50))
+            DrawTxt(g, L"Minimized", (float)Sc(10.5f), false, th.muted,
+                    gp::RectF(x + 4, y + h - Sc(22), w - 8, (float)Sc(18)), gp::StringAlignmentCenter);
         FillRound(g, Ca(th.accent, 0.9f), x + Sc(5), y + Sc(5), (float)Sc(17),
                   (float)Sc(17), (float)Sc(8.5f));
         DrawTxt(g, std::to_wstring(i + 1), (float)Sc(10.5f), true,
@@ -5698,7 +6118,7 @@ static void RenderPanel(const std::vector<HWND>& set) {
             (int)pg.cells.size()) {  // the dragged cell follows the cursor
         RECT rc = pg.cells[g_panel.press.i];
         float w = (float)(rc.right - rc.left), h = (float)(rc.bottom - rc.top);
-        float x = g_panel.cur.x - w / 2, y = g_panel.cur.y - h / 2;
+        float x = (float)g_panelGhost.x - w / 2, y = (float)g_panelGhost.y - h / 2;
         for (int k = 4; k >= 1; k--)
             FillRound(g, C(8, 0, 0, 0), x - k, y - k + 3, w + k * 2.f,
                       h + k * 2.f, (float)Sc(8) + k);
@@ -5787,6 +6207,9 @@ static void OpenPanel() {
     g_panel.y = (mi.rcWork.top + mi.rcWork.bottom - H) / 2;
     g_panel.r = (float)Sc(22);
     g_panel.hot = g_panel.press = {PK_NONE, -1};
+    g_panelAnim.clear();
+    g_panelAnimating = false;
+    g_panelGhost.init = false;
     g_panel.dragCell = g_panel.dragDiv = false;
     g_panel.target = 1;
     g_panel.vel = 0;
@@ -5811,7 +6234,7 @@ static bool PanelStep(double dt) {
         return false;
     bool moving = SpringTowards(g_panel.alpha, g_panel.vel, g_panel.target,
                                 0.34, dt, 0.8);
-    if (!moving && !g_panel.dirty && shown)
+    if (!moving && !g_panel.dirty && !g_panelAnimating && shown)
         return false;
     g_panel.dirty = false;
     float a = Clamp01((float)g_panel.alpha);
@@ -5824,6 +6247,8 @@ static bool PanelStep(double dt) {
     int n = (int)set.size();
     if (n >= 2 && (g_sel.n != n || !g_sel.tree))
         ColSelect(n);
+    bool am = PanelAnimate(set, dt);
+    g_panelAnimating = am;
     int y = g_panel.y + (int)((1 - g_panel.alpha) * Sc(28));
     if (!shown)
         ShowWindow(g_panel.hwnd, SW_SHOWNOACTIVATE);
@@ -5836,7 +6261,7 @@ static bool PanelStep(double dt) {
                    a);
     if (!shown)
         RaiseOwn();
-    return moving || open;
+    return moving || am || open;
 }
 static void ColSetLayout(int idx) {
     int n = g_sel.n;
@@ -6048,14 +6473,13 @@ static void RefreshSystemFlags() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &sz);
     SYSTEM_POWER_STATUS sp{};
     bool saver = GetSystemPowerStatus(&sp) && sp.SystemStatusFlag == 1;
-    DWORD routing = MOUSEWHEEL_ROUTING_FOCUS;
+    BOOL routing = TRUE;
     if (!SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0))
-        routing = MOUSEWHEEL_ROUTING_FOCUS;
+        routing = TRUE;
     bool changed = (on != 0) != g_transparencyOn || saver != g_energySaver;
     g_transparencyOn = on != 0;
     g_energySaver = saver;
-    // Only mouse-position routing delivers the wheel to the hovered window.
-    g_wheelRouting = routing == MOUSEWHEEL_ROUTING_MOUSE_POS;
+    g_wheelRouting = routing != FALSE;
     if (g_wheelRouting)
         WheelHook(false);  // the pill gets WM_MOUSEWHEEL directly
     if (changed) {
@@ -6069,8 +6493,7 @@ static void GlassRenewAll() {
     GlassDestroy(g_pill.glass);
     GlassDestroy(g_menu.glass);
     GlassDestroy(g_toast.glass);
-    GlassDestroy(g_panel.glass);
-    g_pill.dirty = g_menu.dirty = g_panel.dirty = true;
+    g_pill.dirty = g_menu.dirty = true;
     KickAnim();
 }
 static DWORD OsBuild() {
@@ -6142,7 +6565,7 @@ static void RegisterHotkeys() {
         if (g_cfg.hk[i].empty() || !ParseHotkey(g_cfg.hk[i], mods, vk))
             continue;
         if (!RegisterHotKey(g_ctl, HK_PILL + i, mods | MOD_NOREPEAT, vk))
-            Wh_Log(L"hotkey %d is already in use", i);
+            Wh_Log(L"WindowStack: hotkey %d is already in use", i);
     }
 }
 
@@ -6267,6 +6690,8 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK,
             break;
         case EVENT_SYSTEM_MOVESIZEEND:
             if (w) {
+                if (w->rec < 0 && g_cfg.posMemory && w->processed)
+                    EnsureRec(w);  // starts remembering again after a clear
                 CaptureGeometry(w);
                 UpdateOverlay(w);
                 CollageOnMoveEnd(hwnd);  // swap tiles, or snap back
@@ -6578,7 +7003,8 @@ static DWORD WINAPI UiThread(LPVOID) {
         wc.hInstance = g_inst;
         wc.lpszClassName = c.n;
         if (!RegisterClassExW(&wc)) {
-            Wh_Log(L"RegisterClassExW(%s) failed: %lu", c.n, GetLastError());
+            Wh_Log(L"WindowStack: RegisterClassExW(%s) failed: %lu", c.n,
+                   GetLastError());
             classesOk = false;
             break;
         }
