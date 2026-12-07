@@ -1,13 +1,27 @@
 // ==WindhawkMod==
 // @id              change-more-fonts
 // @name            Change More Fonts
-// @description     Use an installed font for Windows 11 text in Explorer, Start, Settings, and other shell surfaces, or in every app.
+// @description     Use an installed font for Windows 11 text in Explorer, Start, Settings, and other shell surfaces, plus apps and title bars you pick.
 // @version         1.2.0
 // @author          xh1le
 // @github          https://github.com/xh1le
 // @license         MIT
-// @include         *
-// @compilerOptions -lgdi32 -luser32
+// @include         explorer.exe
+// @include         StartMenuExperienceHost.exe
+// @include         SearchHost.exe
+// @include         ShellExperienceHost.exe
+// @include         ShellHost.exe
+// @include         TextInputHost.exe
+// @include         SystemSettings.exe
+// @include         dwm.exe
+// @include         Notepad.exe
+// @include         mspaint.exe
+// @include         Taskmgr.exe
+// @include         regedit.exe
+// @include         mmc.exe
+// @include         charmap.exe
+// @include         msinfo32.exe
+// @compilerOptions -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -22,28 +36,40 @@ own. Some fonts take up more room, so labels may wrap or cut off sooner.
 
 | I want to | Do this |
 | --- | --- |
-| Change Explorer, the taskbar, Start, Search, and Settings | Set **Font family**. Nothing else is needed. |
-| Change every app | Also turn on **Change everything**. |
+| Change Explorer, the taskbar, Start, and Settings | Set **Font family**. Nothing else is needed. |
+| Change Notepad, Paint, Task Manager, and other Windows apps | Tick them under **More apps**. |
+| Change every app | Add `*` to this mod's **Advanced > Process inclusion list**. See **Other apps** below. |
 | Change window title bars | Turn on **Change title bar text** and follow **Title bars** below. |
 | Change Arial, Calibri, and other document fonts | Turn on **Fonts to replace > Replace all eligible fonts**. |
 | Change one app, or leave one alone | Add a row under **Process overrides**. |
 | Make text bigger or smaller | Set **Text size (%)**, for example 110. |
 | Use a different font for one family | Add a row under **Font replacement rules**. |
 
-## Change everything
+## More apps
 
-By default the mod changes the Windows shell and Settings, listed below. Turn on
-**Settings > Font > Change everything** to use your font in every app as well,
-such as Notepad, Paint, Task Manager, Control Panel, and app menus and dialogs.
-Reopen an app after turning it on. Windhawk loads the mod into apps as they
-start, and the mod turns itself off right away in apps it doesn't change.
+By default the mod changes the Windows shell and Settings, listed below. Under
+**Settings > More apps**, tick the Windows apps that should use your font too:
+Notepad, Paint, Task Manager, Registry Editor, management consoles such as
+Device Manager and Event Viewer, Character Map, and System Information. Reopen
+an app after ticking it.
 
-Change everything covers 32-bit and 64-bit desktop apps. It skips console programs and
-Windows background processes. Icon, emoji, and symbol fonts keep their look.
-Document fonts such as Arial and Calibri change only if you also turn on
-**Replace all eligible fonts**. To keep one app's fonts, add it under
-**Process overrides** with **Turn off replacement**, or add it to the mod's
-exclusion list under **Advanced**.
+### Other apps
+
+To use your font in any other app, add its executable, such as `wordpad.exe`,
+under this mod's **Advanced > Process inclusion list** in Windhawk. Add `*` to
+use it in every app. The mod then skips console programs, Windows background
+processes, and the helper processes of Chromium-based browsers and Electron
+apps. The apps under **More apps** still follow their checkboxes. Windhawk
+leaves critical system processes alone either way.
+
+The mod covers 32-bit and 64-bit desktop apps that draw text with GDI or system
+DirectWrite. Icon, emoji, and symbol fonts keep their look. Document fonts such
+as Arial and Calibri change only if you also turn on **Replace all eligible
+fonts**. Printed pages and PDFs made with **Microsoft Print to PDF** from
+classic apps use the replacement too, since Windows creates printer fonts the
+same way as screen fonts. To keep one app's fonts, add it under **Process
+overrides** with **Turn off replacement**, or add it to the mod's exclusion
+list under **Advanced**.
 
 ## Where it applies
 
@@ -52,12 +78,13 @@ exclusion list under **Advanced**.
 | File Explorer | File names, details, navigation pane, address bar, and context menus |
 | Desktop | Icon labels and menus |
 | Taskbar | Labels, tooltips, and menus |
-| Start and Search | Menu text, app labels, and the search box |
+| Start | Menu text, app labels, and the search box |
+| Windows Search | Native labels only. On recent builds the search panel is web content and keeps its font |
 | Quick Settings and notification center | Labels and buttons |
 | Windows Settings | Page headings, row labels, and descriptions |
 | Touch keyboard and input UI | Labels drawn by the Windows input host |
 | Classic controls in these processes | Menus, tooltips, status bars, and dialogs |
-| Other apps, with **Change everything** on | Text drawn with GDI or system DirectWrite |
+| Apps under **More apps**, and apps you add | Text drawn with GDI or system DirectWrite |
 
 Coverage depends on how each control draws text. Web content and text
 rendered as images are outside the supported paths. Title bars need their own
@@ -72,14 +99,17 @@ Windows draws the title bars of most windows in the Desktop Window Manager
 patching each app, the mod can run inside DWM and change the text there, which
 covers every window that uses the standard title bar at once.
 
-1. In Windhawk, open **Settings > Advanced settings** and allow injecting into
-   critical system processes. Portable Windhawk can't do this.
-2. Turn on **Settings > Font > Change title bar text**.
-3. Sign out and back in, or restart DWM, so it loads the mod.
+1. Install the font for all users. DWM runs under its own account and doesn't
+   see fonts installed only for you. In File Explorer, right-click the font
+   file and choose **Install for all users**.
+2. In Windhawk, open **Settings > Advanced settings > More advanced settings**
+   and add `dwm.exe` to the **Process inclusion list**.
+3. Turn on **Settings > Font > Change title bar text**.
+4. Sign out and back in so DWM loads the mod.
 
 Apps that draw their own title bar, such as browsers and many modern apps, use
-their own font there. With **Change everything** on, the mod already changes
-those where the app uses GDI or system DirectWrite.
+their own font there. The mod changes those in the apps it runs in, where the
+app uses GDI or system DirectWrite.
 
 ## Screenshots
 
@@ -135,8 +165,9 @@ wins. An override for `explorer.exe`
 also applies to the desktop and taskbar hosted by that process.
 
 A row with **Use global settings** or **Custom font settings** also turns the
-mod on for an app outside the built-in list, without turning on **Change
-everything**. The app needs to use GDI or system DirectWrite for its text.
+mod on for an app under **More apps** whose checkbox is off. For an app the mod
+doesn't load into, add it to the **Process inclusion list** as described under
+**Other apps**.
 
 ## Compatibility
 
@@ -193,15 +224,12 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
   - FontWeight: 0
     $name: Font weight
     $description: Use 0 to keep the requested weight, or enter a value from 100 to 900. 400 is Regular and 500 is Medium.
-  - FontSize: 100
+  - TextSize: 100
     $name: Text size (%)
     $description: Scale text that switches to your font, from 50 to 200. 100 keeps the size each app asks for. Larger text can clip in the taskbar and Start.
-  - ChangeEverything: false
-    $name: Change everything
-    $description: Use the font in every app, not only Explorer, the taskbar, Start, Search, and Settings. Applies to desktop apps. Console programs and Windows background processes are skipped.
   - ChangeTitleBars: false
     $name: Change title bar text
-    $description: Use the font for window title bars too. Windows draws them in dwm.exe, so this needs Windhawk's advanced setting that allows injecting into system processes. Not available in portable Windhawk.
+    $description: Use the font for window title bars too. Windows draws them in dwm.exe, so also add dwm.exe to Windhawk's Process inclusion list under Settings > Advanced settings > More advanced settings, and install the font for all users.
   - ForceBaseWeight: false
     $name: Use the chosen weight for bold text too
     $description: Applies when you set a weight. Some controls set their own weight after choosing a font.
@@ -209,6 +237,24 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
     $name: Pause font changes
     $description: Apps use their usual font the next time they create or lay out text.
   $name: Font
+- Apps:
+  - Notepad: false
+    $name: Notepad
+  - Paint: false
+    $name: Paint
+  - TaskManager: false
+    $name: Task Manager
+  - RegistryEditor: false
+    $name: Registry Editor
+  - ManagementConsoles: false
+    $name: Management consoles
+    $description: Device Manager, Disk Management, Event Viewer, Services, and other mmc.exe tools.
+  - CharacterMap: false
+    $name: Character Map
+  - SystemInformation: false
+    $name: System Information
+  $name: More apps
+  $description: Use the font in these Windows apps too. For other apps, see Other apps in the readme.
 - Rendering:
   - DisableGdi: false
     $name: Disable GDI replacement
@@ -257,7 +303,7 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
 - ProcessOverrides:
   - - Process: ""
       $name: Executable name
-      $description: Enter a name such as notepad.exe. Separate several names with commas. Listing an app turns the mod on for it, even with Change everything off. The first matching row wins.
+      $description: Enter a name such as notepad.exe. Separate several names with commas. Listing an app under More apps turns the mod on for it, even with its checkbox off. Other apps also need the mod's Process inclusion list. The first matching row wins.
     - Mode: inherit
       $name: Font settings for this process
       $options:
@@ -604,9 +650,7 @@ std::wstring GetProcessBaseName() {
 // Process scope
 // ---------------------------------------------------------------------------
 
-// The mod loads into every process (@include *) so that Change everything can
-// take effect without a separate inclusion list. Without that setting it runs
-// only in these processes and in apps named by a process override.
+// The mod always changes fonts in these processes.
 constexpr const wchar_t* kShellProcesses[] = {
     L"explorer.exe",       L"startmenuexperiencehost.exe",
     L"searchhost.exe",     L"shellexperiencehost.exe",
@@ -617,18 +661,28 @@ constexpr const wchar_t* kShellProcesses[] = {
 // Draws window title bars. Runs only with Change title bar text on.
 constexpr wchar_t kTitleBarProcess[] = L"dwm.exe";
 
-// Windows processes that draw no app text. Change everything skips them.
+// Windows apps in @include that the user turns on under More apps.
+struct OptionalApp {
+    const wchar_t* process;
+    const wchar_t* setting;
+};
+constexpr OptionalApp kOptionalApps[] = {
+    {L"notepad.exe", L"Apps.Notepad"},
+    {L"mspaint.exe", L"Apps.Paint"},
+    {L"taskmgr.exe", L"Apps.TaskManager"},
+    {L"regedit.exe", L"Apps.RegistryEditor"},
+    {L"mmc.exe", L"Apps.ManagementConsoles"},
+    {L"charmap.exe", L"Apps.CharacterMap"},
+    {L"msinfo32.exe", L"Apps.SystemInformation"},
+};
+
+// Windows processes that draw no app text. They are skipped when the user adds
+// a pattern such as * to the mod's process inclusion list. Windhawk already
+// keeps patterns out of critical processes such as csrss.exe and svchost.exe.
 constexpr const wchar_t* kBackgroundProcesses[] = {
     L"audiodg.exe",          L"backgroundtaskhost.exe",
-    L"csrss.exe",            L"dwm.exe",
-    L"fontdrvhost.exe",      L"lsass.exe",
     L"msmpeng.exe",          L"runtimebroker.exe",
-    L"searchfilterhost.exe", L"searchindexer.exe",
-    L"searchprotocolhost.exe", L"services.exe",
-    L"smss.exe",             L"spoolsv.exe",
-    L"svchost.exe",          L"taskhostw.exe",
-    L"wininit.exe",          L"winlogon.exe",
-    L"wmiprvse.exe",
+    L"searchfilterhost.exe",
 };
 
 template <size_t N>
@@ -652,6 +706,13 @@ bool IsConsoleProcess() {
     auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
     return nt->Signature == IMAGE_NT_SIGNATURE &&
            nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI;
+}
+
+// Chromium and Electron start renderer, GPU, and utility processes with a
+// --type= switch. Their text is web content, which the mod doesn't change.
+bool IsChromiumChildProcess() {
+    PCWSTR commandLine = GetCommandLineW();
+    return commandLine && wcsstr(commandLine, L" --type=") != nullptr;
 }
 
 // Returns the mode of the first process override row naming this process,
@@ -695,8 +756,15 @@ bool ShouldRunInProcess(std::wstring_view processName) {
     if (EqualsCI(processName, kTitleBarProcess)) {
         return Wh_GetIntSetting(L"General.ChangeTitleBars") != 0;
     }
-    return Wh_GetIntSetting(L"General.ChangeEverything") != 0 &&
-           !IsNamedProcess(processName, kBackgroundProcesses) && !IsConsoleProcess();
+    for (const auto& app : kOptionalApps) {
+        if (EqualsCI(processName, app.process)) {
+            return Wh_GetIntSetting(app.setting) != 0;
+        }
+    }
+    // Any other process is here because the user added it, or a pattern such
+    // as *, to the mod's process inclusion list.
+    return !IsNamedProcess(processName, kBackgroundProcesses) && !IsConsoleProcess() &&
+           !IsChromiumChildProcess();
 }
 
 // ---------------------------------------------------------------------------
@@ -1403,7 +1471,7 @@ Settings LoadSettings(std::wstring_view processName) {
         settings.fontFamily = std::move(family);
     }
     settings.fontWeight = NormalizeFontWeight(Wh_GetIntSetting(L"General.FontWeight"));
-    settings.fontScale = NormalizeFontScale(Wh_GetIntSetting(L"General.FontSize"));
+    settings.fontScale = NormalizeFontScale(Wh_GetIntSetting(L"General.TextSize"));
     settings.forceBaseWeight =
         Wh_GetIntSetting(L"General.ForceBaseWeight") != 0;
     settings.disableMod = Wh_GetIntSetting(L"General.DisableMod") != 0;
@@ -2543,7 +2611,7 @@ void InstallGdiHooks(const Runtime& rt) {
     }
 
     HMODULE gdi32 = GetModuleHandleW(L"gdi32.dll");
-    // With Change everything on, the mod can start before an app loads
+    // Windhawk can load the mod before an app loads
     // user32.dll. Load it so the drawing hooks have a target. The reference
     // is kept for the life of the process, since user32 doesn't support
     // being unloaded.
@@ -2729,15 +2797,19 @@ void RefreshOpenWindows() {
         return;
     }
     constexpr UINT kSendFlags = SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
+    // SystemParametersInfo names the changed section in lParam, and some apps
+    // ignore the message without it. The windows belong to this process, so
+    // the pointer stays valid for the synchronous send.
+    const auto section = reinterpret_cast<LPARAM>(L"WindowMetrics");
     constexpr UINT kSendTimeoutMs = 200;
     try {
         WindowCollector collector{GetCurrentProcessId(), getWindowProcess, {}};
         enumWindows(CollectProcessWindow, reinterpret_cast<LPARAM>(&collector));
         for (HWND window : collector.windows) {
             DWORD_PTR result = 0;
-            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS, 0,
+            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS, section,
                         kSendFlags, kSendTimeoutMs, &result);
-            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETICONTITLELOGFONT, 0,
+            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETICONTITLELOGFONT, section,
                         kSendFlags, kSendTimeoutMs, &result);
             sendNotify(window, WM_FONTCHANGE, 0, 0);
         }
@@ -2813,7 +2885,11 @@ void Wh_ModAfterInit() {
     }
 }
 
-void Wh_ModSettingsChanged() {
+// Returning FALSE unloads the mod from this process until the settings change
+// again. Wh_ModUninit then refreshes open windows after the hooks are gone, and
+// Wh_ModInit decides afresh on the next change.
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+    *bReload = FALSE;
     Wh_Log(L"Settings changed; rebuilding runtime");
     auto processName = GetProcessBaseName();
     g_refreshWindows = Wh_GetIntSetting(L"Rendering.RefreshWindows") != 0;
@@ -2821,21 +2897,15 @@ void Wh_ModSettingsChanged() {
     try {
         if (!ShouldRunInProcess(processName)) {
             PublishRuntime(nullptr);
-            Wh_Log(L"'%s' is outside the mod's apps; fonts stay unchanged",
+            Wh_Log(L"'%s' is outside the mod's apps; unloading",
                    processName.c_str());
-            if (g_refreshWindows) {
-                RefreshOpenWindows();
-            }
-            return;
+            return FALSE;
         }
         auto settings = LoadSettings(processName);
         if (settings.disableMod) {
             PublishRuntime(nullptr);
-            Wh_Log(L"Font replacement is off in '%s'", processName.c_str());
-            if (g_refreshWindows) {
-                RefreshOpenWindows();
-            }
-            return;
+            Wh_Log(L"Font replacement is off in '%s'; unloading", processName.c_str());
+            return FALSE;
         }
         if (!settings.disableDirectWrite && !g_dwFactory) {
             CreateDWriteFactory();
@@ -2845,7 +2915,7 @@ void Wh_ModSettingsChanged() {
         Wh_Log(
             L"Exception while rebuilding settings; keeping the previous "
             L"runtime");
-        return;
+        return TRUE;
     }
     PublishRuntime(runtime);
     LogInitInfo(*runtime, processName);
@@ -2865,6 +2935,7 @@ void Wh_ModSettingsChanged() {
             L"Settings applied. Existing text may keep the old font until the "
             L"app creates it again; reopen the app for a full refresh.");
     }
+    return TRUE;
 }
 
 void Wh_ModUninit() {
