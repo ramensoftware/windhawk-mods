@@ -74,6 +74,7 @@ struct OriginalToolbarState {
     DWORD padding = 0;
     DWORD buttonSize = 0;
     bool valid = false;
+    bool applied = false;
 };
 
 std::atomic<bool> g_unloading{false};
@@ -494,6 +495,36 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow);
 void FindAndConfigureAllTrayToolbars();
 void RestoreAllTrayToolbars();
 
+// Restores a toolbar's saved original style, padding, and button size if currently applied.
+bool RestoreToolbarMetrics(HWND hToolbar) {
+    auto it = g_origToolbarStates.find(hToolbar);
+    if (it == g_origToolbarStates.end() || !it->second.valid || !it->second.applied) {
+        return false;
+    }
+
+    const OriginalToolbarState orig = it->second;
+    it->second.applied = false;
+
+    int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
+    for (int i = 0; i < count; i++) {
+        TBBUTTON btn{};
+        if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn)) &&
+            (btn.fsState & TBSTATE_WRAP)) {
+            SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
+                        MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
+        }
+    }
+    g_wrapButtonId = -1;
+
+    SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
+    SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
+    SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
+    SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
+    SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
+    InvalidateRect(hToolbar, nullptr, TRUE);
+    return true;
+}
+
 // Balances visible buttons 50/50 and sets TBSTATE_WRAP strictly on the middle visible button.
 // Avoids resetting wrap state if already correct to prevent 1-row layout flicker.
 int UpdateRowWrapping(HWND hToolbar) {
@@ -585,6 +616,10 @@ void RelayoutTray(HWND hToolbar) {
     int cyPad = (btnH >= iconH) ? ((btnH - iconH) / 2) : 0;
 
     // 1. Ensure WRAPABLE style (always needed for 2-row layout)
+    auto origIt = g_origToolbarStates.find(hToolbar);
+    if (origIt != g_origToolbarStates.end()) {
+        origIt->second.applied = true;
+    }
     DWORD curStyle = static_cast<DWORD>(SendMessage(hToolbar, TB_GETSTYLE, 0, 0));
     if (!(curStyle & TBSTYLE_WRAPABLE)) {
         SendMessage(hToolbar, TB_SETSTYLE, 0, curStyle | TBSTYLE_WRAPABLE);
@@ -917,25 +952,7 @@ LRESULT CALLBACK ShellTrayWndSubclassProc(HWND hWnd,
                             HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
                             if (hToolbar) {
                                 if (IsVerticalTaskbar(hWnd)) {
-                                    auto it = g_origToolbarStates.find(hToolbar);
-                                    if (it != g_origToolbarStates.end() && it->second.valid) {
-                                        const OriginalToolbarState orig = it->second;
-                                        g_origToolbarStates.erase(it);
-                                        int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
-                                        for (int i = 0; i < count; i++) {
-                                            TBBUTTON btn{};
-                                            if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn)) &&
-                                                (btn.fsState & TBSTATE_WRAP)) {
-                                                SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
-                                                            MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
-                                            }
-                                        }
-                                        g_wrapButtonId = -1;
-                                        SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
-                                        SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
-                                        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
-                                        SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
-                                        SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
+                                    if (RestoreToolbarMetrics(hToolbar)) {
                                         SendNotifyMessageW(hWnd, WM_SETTINGCHANGE, 0,
                                                            reinterpret_cast<LPARAM>(L"TraySettings"));
                                     }
@@ -1291,7 +1308,10 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
         state.padding    = static_cast<DWORD>(SendMessage(hToolbar, TB_GETPADDING, 0, 0));
         state.buttonSize = static_cast<DWORD>(SendMessage(hToolbar, TB_GETBUTTONSIZE, 0, 0));
         state.valid      = true;
+        state.applied    = true;
         g_origToolbarStates[hToolbar] = state;
+    } else {
+        g_origToolbarStates[hToolbar].applied = true;
     }
 
     SetWindowSubclass(hToolbar, TrayToolbarSubclassProc, SUBCLASS_ID_TOOLBAR,
@@ -1395,34 +1415,11 @@ void UnsubclassToolbar(HWND hToolbar) {
     }
 
     // Only restore toolbars that this mod actually modified
-    auto it = g_origToolbarStates.find(hToolbar);
-    if (it != g_origToolbarStates.end() && it->second.valid) {
-        const OriginalToolbarState orig = it->second;
-        g_origToolbarStates.erase(it);
-
-        int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
-        for (int i = 0; i < count; i++) {
-            TBBUTTON btn{};
-            if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
-                if (btn.fsState & TBSTATE_WRAP) {
-                    SendMessage(hToolbar, TB_SETSTATE, btn.idCommand,
-                                MAKELPARAM(btn.fsState & ~TBSTATE_WRAP, 0));
-                }
-            }
-        }
-
-        SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
-        SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
-        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
-        SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
-        SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
-        InvalidateRect(hToolbar, nullptr, TRUE);
-
-        if (hNotify) {
-            RedrawWindow(hNotify, nullptr, nullptr,
-                         RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
-        }
+    if (RestoreToolbarMetrics(hToolbar) && hNotify) {
+        RedrawWindow(hNotify, nullptr, nullptr,
+                     RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
+    g_origToolbarStates.erase(hToolbar);
 }
 
 void ConfigureTrayInTaskbar(HWND hTaskbar) {
