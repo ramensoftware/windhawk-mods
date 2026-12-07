@@ -2,7 +2,7 @@
 // @id              win10vd-in-win11vd
 // @name            Windows 10 Virtual Desktop animations
 // @description     Restores native Windows 10 virtual desktop switch animations on Windows 11
-// @version         1.7
+// @version         1.7.1
 // @author          iamfromreallife
 // @github          https://github.com/iamfromreallife
 // @include         explorer.exe
@@ -21,13 +21,13 @@ Restores the native Windows 10 virtual desktop transition on Windows 11 using th
 
 ## Requirements
 
-Windows 11, 64-bit. The previous implementation was tested on x64 build 26300.9974. This implementation resolves symbols once per DLL. On x64, it also validates an earlier hotkey route needed on builds where the normal animated-switch hook is bypassed. Native ARM64 uses the symbol-based native-selected route; native ARM64 and this revision have not yet been verified. Unsupported symbol paths retain native behavior or prevent initialization. An initial symbol download may be necessary.
+Windows 11, 64-bit. The Windows 10 animation was tested on x64 during development, including on build 26300.9974. Native ARM64 is untested. If Windows bypasses the animated keyboard switch on ARM64, the keyboard shortcut keeps the Windows 11 transition. The first run may need to download symbols.
 
 ## Compatibility
 
 Do not combine with [Disable Virtual Desktop Transition Animation](https://windhawk.net/mods/disable-virtual-desktop-transition), [Smooth Virtual Desktop Switching](https://windhawk.net/mods/smooth-virtual-desktop-switching) or [Faster Virtual Desktop Switching](https://windhawk.net/mods/faster-virtual-desktop-switching). They hook overlapping Windows functions.
 
-The optional popup suppression overlaps with [Disable Virtual Desktop Popups](https://windhawk.net/mods/virtual-desktop-popups-disable). Prefer using only one of these mods. Suppression is limited to resolved desktop notification callbacks and may not cover all builds.
+**Remove desktop indicator popups** is off by default. Turn it on to hide the desktop name shown after a switch. If you already use [Disable Virtual Desktop Popups](https://windhawk.net/mods/virtual-desktop-popups-disable), leave this setting off. The standalone mod also works if you want to keep your usual desktop animation.
 
 The mod uses undocumented Windows interfaces, so future Windows updates may affect compatibility. The earlier x64 route is guarded by function-layout and vtable checks; a known-image fallback requires matching PE/PDB identity and entry bytes. It is necessary because the native-selected-only implementation in version 1.6 did not display the legacy transition on the author's machine.
 */
@@ -37,7 +37,7 @@ The mod uses undocumented Windows interfaces, so future Windows updates may affe
 /*
 - removeDesktopPopups: false
   $name: Remove desktop indicator popups
-  $description: Hides desktop notifications on builds with supported notification callbacks.
+  $description: Hides the desktop name shown after switching virtual desktops on supported Windows builds.
 */
 // ==/WindhawkModSettings==
 
@@ -57,7 +57,7 @@ using CycleFn = HRESULT (*)(void*, int);
 using SwitchFn = HRESULT (*)(void*, IVirtualDesktop*);
 using SwitchMonitorFn = HRESULT (*)(void*, HMONITOR, IVirtualDesktop*);
 using AdjacentFn = HRESULT (*)(void*, IVirtualDesktop*, int, IVirtualDesktop**);
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 using CurrentFn = HRESULT (*)(void*, IVirtualDesktop**);
 using SpecialRouteFn = HRESULT (*)(void*, IVirtualDesktop*, BOOL*);
 #endif
@@ -107,7 +107,7 @@ struct GestureScope {
     ~GestureScope() { g_gestureState = previous; }
 };
 decltype(&SystemParametersInfoW) g_spi = nullptr;
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 struct NativeLayout {
     HMODULE shell = nullptr;
     size_t managerOffset = 0;
@@ -130,7 +130,7 @@ constexpr GUID kTransitionGuid = {0xe322e3ee,0xc875,0x48e8,{0xbc,0x8a,0x6a,0x7a,
 constexpr int kTransitionType = 0x5a;
 constexpr int LegacyTarget(int direction) { return direction == 0 ? 0x4c : 0x4b; }
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 struct DesktopRef {
     IVirtualDesktop* p = nullptr;
     ~DesktopRef() { if (p) reinterpret_cast<IUnknown*>(p)->Release(); }
@@ -167,7 +167,7 @@ HMODULE SystemModule(PCWSTR name) {
     return module;
 }
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 template<typename T> bool ReadNative(uintptr_t address, T& value) {
     SIZE_T count = 0;
     return address && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address),
@@ -480,7 +480,7 @@ bool PreferenceHook(void* self) {
     return SuppressNativeSlide() ? false : g_preference(self);
 }
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 bool TryLegacyCycle(void* self, int direction, HRESULT& result) {
     if (!g_enabled.load() || !g_layout.special || !self || (direction != 0 && direction != 1)) return false;
     if (g_busy.test_and_set(std::memory_order_acquire)) { Wh_Log(L"Legacy request busy: using native switch"); return false; }
@@ -536,7 +536,7 @@ bool TryLegacyCycle(void* self, int direction, HRESULT& result) {
 HRESULT CycleHook(void* self, int direction) {
     GestureScope suspendGesture(nullptr);
     if (SuppressNativeSlide()) return S_OK;
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
     HRESULT result = S_OK;
     if (TryLegacyCycle(self, direction, result)) return result;
     // When the verified early route is available, a declined switch must keep
@@ -583,7 +583,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     GestureWindowCommitFn window = nullptr;
     GestureSwitchFn nativeSwitch = nullptr;
     AdjacentFn adjacent = nullptr, adjacentInternal = nullptr;
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
     CurrentFn current = nullptr, currentInternal = nullptr;
 #endif
     GestureTimingFn timing = nullptr;
@@ -600,7 +600,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
         {{L"public: long __cdecl VirtualDesktopGestureContext::Commit(struct IVirtualDesktopGestureHandlerPrivate *,int,bool)"}, reinterpret_cast<void**>(&context), nullptr, true},
         {{L"public: long __cdecl VirtualDesktopGestureWindow::Commit(struct IVirtualDesktopGestureHandlerPrivate *,unsigned int,float,bool)"}, reinterpret_cast<void**>(&window), nullptr, true},
         {{L"private: long __cdecl CVirtualDesktopManager::SwitchDesktopInternalPrivate(struct IVirtualDesktop *,enum VirtualDesktopSwitchType)"}, reinterpret_cast<void**>(&nativeSwitch), nullptr, true},
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetCurrentDesktop(struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&current), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetCurrentDesktopInternal(struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&currentInternal), nullptr, true},
 #endif
@@ -615,7 +615,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     if (animated && animatedMonitor &&
         reinterpret_cast<void*>(animated) == reinterpret_cast<void*>(animatedMonitor)) return false;
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
     // On newer builds the hotkey handler may bypass SwitchDesktopWithAnimation.
     // v1.6's native-selected-only route failed on the author's machine.
     // Validate the earlier route before any hooks modify the target code.
