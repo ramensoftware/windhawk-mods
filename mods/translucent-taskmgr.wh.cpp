@@ -23,8 +23,8 @@ Requires Windows 11 22H2 or later, with transparency effects on. Like every acry
 opaque while inactive.
 
 Notes:
-- If the mod is enabled while Task Manager is open, the header of the page shown becomes transparent
-  after the next page switch, or restart Task Manager.
+- If the mod is enabled while Task Manager is open and maximized, the header of the page shown
+  becomes transparent after the next page switch.
 - Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
   the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).
 
@@ -78,11 +78,14 @@ How it works:
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace xaml {
 void ClearPageBackgroundBrush();
 void Restore();
+void FindCurrentPage(HWND main);
+void StopFindingPage(HWND main);
 }  // namespace xaml
 
 namespace {
@@ -528,6 +531,7 @@ void RedrawEverything(HWND main) {
 void FreeThreadText();
 
 void RestoreMain(HWND main) {
+    xaml::StopFindingPage(main);
     xaml::Restore();
     SetHostsAlpha(main, 255);
     // Direct calls: Windhawk removed the hooks before Wh_ModUninit.
@@ -1695,16 +1699,121 @@ void** WINAPI ContentFrame_Hook(void* self, void** result) {
     return returned;
 }
 
+// Loaded into a running Task Manager, the mod has missed the navigation to the page shown, and
+// ContentFrame() is not called again until the next one. The pages' MeasureOverride is (two folded
+// templates cover all of them), so the Frame is found as the ancestor of the page measured. UI thread.
+bool g_findFrame = false;
+constexpr UINT_PTR kFindPageTimer = 0x7467;
+constexpr UINT_PTR kRestoreSizeTimer = 0x7468;
+constexpr UINT kFindPageTimeout = 250;
+HWND g_resizedMain;
+RECT g_resizedFrom;
+void CALLBACK PutSizeBackNow(HWND, UINT, UINT_PTR, DWORD);
+
+void FindFrameAbove(wux::DependencyObject element) {
+    for (; element; element = wux::Media::VisualTreeHelper::GetParent(element)) {
+        if (auto frame = element.try_as<wux::Controls::Frame>()) {
+            g_findFrame = false;
+            WatchFrame(frame);
+            if (g_resizedMain) {
+                SetTimer(g_resizedMain, kRestoreSizeTimer, 0, PutSizeBackNow);  // Not inside layout.
+            }
+            return;
+        }
+    }
+}
+
+// Size MeasureOverride(Size const&) const of C++/WinRT's IFrameworkElementOverridesT, returned
+// through a hidden result pointer. Like the original, the composed XAML object is read from this + 8.
+using MeasureOverride_t = void*(WINAPI*)(void* self, void* result, const void* availableSize);
+
+void OnMeasure(void* self) {
+    if (!g_findFrame || g_unloading) {
+        return;
+    }
+    try {
+        winrt::Windows::Foundation::IInspectable inner{nullptr};
+        winrt::copy_from_abi(inner, *reinterpret_cast<void**>(static_cast<char*>(self) + 8));
+        if (auto element = inner.try_as<wux::DependencyObject>()) {
+            FindFrameAbove(element);
+        }
+    } catch (...) {
+        Wh_Log(L"MeasureOverride: %08X", winrt::to_hresult());
+    }
+}
+
+MeasureOverride_t MeasureProcesses_Original;
+void* WINAPI MeasureProcesses_Hook(void* self, void* result, const void* availableSize) {
+    void* returned = MeasureProcesses_Original(self, result, availableSize);
+    OnMeasure(self);
+    return returned;
+}
+
+MeasureOverride_t MeasurePerformance_Original;
+void* WINAPI MeasurePerformance_Hook(void* self, void* result, const void* availableSize) {
+    void* returned = MeasurePerformance_Original(self, result, availableSize);
+    OnMeasure(self);
+    return returned;
+}
+
 bool HookPageLoaded() {
     WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {{LR"(public: struct winrt::Windows::UI::Xaml::Controls::Frame __cdecl winrt::TaskManagerApp::implementation::NavigationControl::ContentFrame(void))"},
          &ContentFrame_Original, ContentFrame_Hook},
+        // Optional, for loading into a running Task Manager. The names Windhawk gives end with a space.
+        {{LR"(public: __cdecl winrt::Windows::UI::Xaml::IFrameworkElementOverridesT<struct winrt::TaskManagerApp::implementation::ProcessesPage>::MeasureOverride(struct winrt::Windows::Foundation::Size const &)const )"},
+         &MeasureProcesses_Original, MeasureProcesses_Hook, true},
+        {{LR"(public: __cdecl winrt::Windows::UI::Xaml::IFrameworkElementOverridesT<struct winrt::TaskManagerApp::implementation::PerformancePage>::MeasureOverride(struct winrt::Windows::Foundation::Size const &)const )"},
+         &MeasurePerformance_Original, MeasurePerformance_Hook, true},
     };
     if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), taskmgrExeHooks, ARRAYSIZE(taskmgrExeHooks))) {
         Wh_Log(L"Task Manager symbols not found");
         return false;
     }
     return true;
+}
+
+// Task Manager lays the XAML out again when its window is resized, but asynchronously: the window
+// is made one pixel wider, and put back once the Frame is found (or after kFindPageTimeout).
+
+void PutSizeBack() {
+    HWND main = std::exchange(g_resizedMain, nullptr);
+    if (!main) {
+        return;
+    }
+    KillTimer(main, kRestoreSizeTimer);
+    g_findFrame = false;
+    SetWindowPos(main, nullptr, 0, 0, g_resizedFrom.right - g_resizedFrom.left,
+                 g_resizedFrom.bottom - g_resizedFrom.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void CALLBACK PutSizeBackNow(HWND, UINT, UINT_PTR, DWORD) {
+    PutSizeBack();
+}
+
+void CALLBACK FindPageNow(HWND main, UINT, UINT_PTR id, DWORD) {
+    KillTimer(main, id);
+    if (g_unloading || IsIconic(main) || IsZoomed(main) || g_resizedMain) {
+        return;  // The header turns transparent at the next page switch.
+    }
+    GetWindowRect(main, &g_resizedFrom);
+    g_resizedMain = main;
+    g_findFrame = true;
+    SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, PutSizeBackNow);
+    // Wider, not taller: the pages sit in a ScrollViewer, unbounded vertically.
+    SetWindowPos(main, nullptr, 0, 0, g_resizedFrom.right - g_resizedFrom.left + 1,
+                 g_resizedFrom.bottom - g_resizedFrom.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void StopFindingPage(HWND main) {
+    KillTimer(main, kFindPageTimer);
+    PutSizeBack();
+}
+
+void FindCurrentPage(HWND main) {
+    if (MeasureProcesses_Original && MeasurePerformance_Original) {
+        SetTimer(main, kFindPageTimer, 0, FindPageNow);
+    }
 }
 
 // Puts back every changed value. UI thread (the main window's unsubclass message).
@@ -1745,6 +1854,7 @@ void Restore() {
     g_backgrounds.reset();
     g_brushes.clear();
     g_brushCleared = false;
+    g_findFrame = false;
 }
 
 }  // namespace xaml
@@ -1753,12 +1863,13 @@ namespace {
 
 // The mod can be loaded into a running Task Manager (enabled or updated): the main window exists
 // already, so it is set up on its UI thread through a one-off WH_CALLWNDPROC hook. The pages shown
-// keep their opaque XAML backgrounds until the next page switch.
+// are found through FindCurrentPage.
 void SetUpRunning(HWND main) {
     ApplyBackdrop(main);
     SubclassMain(main);
     SetHostsAlpha(main, kHostAlpha);
     xaml::ClearPageBackgroundBrush();
+    xaml::FindCurrentPage(main);
     RedrawEverything(main);
 }
 
