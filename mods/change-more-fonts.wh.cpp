@@ -37,21 +37,36 @@ own. Some fonts take up more room, so labels may wrap or cut off sooner.
 | I want to | Do this |
 | --- | --- |
 | Change Explorer, the taskbar, Start, and Settings | Set **Font family**. Nothing else is needed. |
-| Change Notepad, Paint, Task Manager, and other Windows apps | Tick them under **More apps**. |
+| Change Notepad, Paint, Task Manager, and other Windows apps | Tick them under **Apps**. |
+| Change only one app and leave Explorer alone | Turn on **Apps > Only change the apps I pick**, then tick the app. See **Only some apps** below. |
 | Change every app | Add `*` to this mod's **Advanced > Process inclusion list**. See **Other apps** below. |
 | Change window title bars | Turn on **Change title bar text** and follow **Title bars** below. |
 | Change Arial, Calibri, and other document fonts | Turn on **Fonts to replace > Replace all eligible fonts**. |
-| Change one app, or leave one alone | Add a row under **Process overrides**. |
-| Make text bigger or smaller | Set **Text size (%)**, for example 110. |
+| Use a different font in one app, or leave one alone | Add a row under **Process overrides**. |
+| Make text bigger or smaller | Set **Text size (%)**, for example 110. For one app, set **Text size (%)** in its **Process overrides** row. |
 | Use a different font for one family | Add a row under **Font replacement rules**. |
 
-## More apps
+## Apps
 
 By default the mod changes the Windows shell and Settings, listed below. Under
-**Settings > More apps**, tick the Windows apps that should use your font too:
+**Settings > Apps**, tick the Windows apps that should use your font too:
 Notepad, Paint, Task Manager, Registry Editor, management consoles such as
 Device Manager and Event Viewer, Character Map, and System Information. Reopen
 an app after ticking it.
+
+### Only some apps
+
+To use your font in one app and leave File Explorer, the taskbar, Start, and
+Settings alone:
+
+1. Turn on **Apps > Only change the apps I pick**.
+2. Tick the app under **Apps**. For an app that isn't listed there, add it as
+   described under **Other apps**.
+3. Save. Open shell windows switch back to their usual font. Reopen the app
+   to see your font.
+
+To keep one shell part, such as File Explorer, add `explorer.exe` under
+**Process overrides**.
 
 ### Other apps
 
@@ -59,7 +74,7 @@ To use your font in any other app, add its executable, such as `wordpad.exe`,
 under this mod's **Advanced > Process inclusion list** in Windhawk. Add `*` to
 use it in every app. The mod then skips console programs, Windows background
 processes, and the helper processes of Chromium-based browsers and Electron
-apps. The apps under **More apps** still follow their checkboxes. Windhawk
+apps. The apps under **Apps** still follow their checkboxes. Windhawk
 leaves critical system processes alone either way.
 
 The mod covers 32-bit and 64-bit desktop apps that draw text with GDI or system
@@ -84,7 +99,7 @@ list under **Advanced**.
 | Windows Settings | Page headings, row labels, and descriptions |
 | Touch keyboard and input UI | Labels drawn by the Windows input host |
 | Classic controls in these processes | Menus, tooltips, status bars, and dialogs |
-| Apps under **More apps**, and apps you add | Text drawn with GDI or system DirectWrite |
+| Apps ticked under **Apps**, and apps you add | Text drawn with GDI or system DirectWrite |
 
 Coverage depends on how each control draws text. Web content and text
 rendered as images are outside the supported paths. Title bars need their own
@@ -153,19 +168,22 @@ A rule's destination takes priority if another rule or list includes it as
 a source. This keeps the replacement family when an app creates a bold or
 underlined font from it.
 
-## Use different fonts in different apps
+## Use different fonts or sizes in different apps
 
 Add a row under **Process overrides** and enter an executable name such as
-`SystemSettings.exe`, or several names separated by commas. Choose **Custom
-font settings** or **Turn off replacement**.
-A blank family and weight -1 inherit the global values. Weight 0 keeps the
-original weight. If a renderer can't find the override family, it uses the
-global family with the override's weight setting. The first matching row
-wins. An override for `explorer.exe`
-also applies to the desktop and taskbar hosted by that process.
+`notepad.exe`, or several names separated by commas. Choose **Custom font
+settings** or **Turn off replacement**.
+For example, to make Notepad's text bigger, enter `notepad.exe`, choose
+**Custom font settings**, and set **Text size (%)** to 130.
+A blank family, weight -1, and text size 0 inherit the global values. Weight 0
+keeps the original weight. If a renderer can't find the override family, it
+uses the global family with the override's weight and size. The first
+matching row wins. An override for `explorer.exe` also applies to the desktop
+and taskbar hosted by that process.
 
 A row with **Use global settings** or **Custom font settings** also turns the
-mod on for an app under **More apps** whose checkbox is off. For an app the mod
+mod on for an app under **Apps** whose checkbox is off, and for a shell
+process while **Only change the apps I pick** is on. For an app the mod
 doesn't load into, add it to the **Process inclusion list** as described under
 **Other apps**.
 
@@ -226,7 +244,7 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
     $description: Use 0 to keep the requested weight, or enter a value from 100 to 900. 400 is Regular and 500 is Medium.
   - TextSize: 100
     $name: Text size (%)
-    $description: Scale text that switches to your font, from 50 to 200. 100 keeps the size each app asks for. Larger text can clip in the taskbar and Start.
+    $description: Scale text that switches to your font, from 50 to 200. 100 keeps the size each app asks for. Larger text can clip in the taskbar and Start. To size one app differently, use Process overrides.
   - ChangeTitleBars: false
     $name: Change title bar text
     $description: Use the font for window title bars too. Windows draws them in dwm.exe, so also add dwm.exe to Windhawk's Process inclusion list under Settings > Advanced settings > More advanced settings, and install the font for all users.
@@ -238,6 +256,9 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
     $description: Apps use their usual font the next time they create or lay out text.
   $name: Font
 - Apps:
+  - OnlyPickedApps: false
+    $name: Only change the apps I pick
+    $description: Leave File Explorer, the taskbar, Start, Search, and Settings alone, and use your font only in the apps you tick below or add yourself.
   - Notepad: false
     $name: Notepad
   - Paint: false
@@ -253,8 +274,8 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
     $name: Character Map
   - SystemInformation: false
     $name: System Information
-  $name: More apps
-  $description: Use the font in these Windows apps too. For other apps, see Other apps in the readme.
+  $name: Apps
+  $description: The font is used in the Windows shell and Settings, plus the Windows apps you tick here. For other apps, see Other apps in the readme.
 - Rendering:
   - DisableGdi: false
     $name: Disable GDI replacement
@@ -303,7 +324,7 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
 - ProcessOverrides:
   - - Process: ""
       $name: Executable name
-      $description: Enter a name such as notepad.exe. Separate several names with commas. Listing an app under More apps turns the mod on for it, even with its checkbox off. Other apps also need the mod's Process inclusion list. The first matching row wins.
+      $description: Enter a name such as notepad.exe or explorer.exe. Separate several names with commas. A row turns the mod on for that app even if its checkbox under Apps is off. Apps not listed under Apps also need the mod's Process inclusion list. The first matching row wins.
     - Mode: inherit
       $name: Font settings for this process
       $options:
@@ -316,8 +337,11 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
     - FontWeight: -1
       $name: Font weight
       $description: Use -1 for the global weight, 0 to keep the original weight, or 100 to 900 to set a weight.
+    - TextSize: 0
+      $name: Text size (%)
+      $description: Use 0 for the global text size, or 50 to 200 to set this app's size.
   $name: Process overrides
-  $description: Set a different font or turn off replacement for individual executables.
+  $description: Set a different font or text size, or turn off replacement, for individual executables. Choose Custom font settings to use the family, weight, and size below.
 */
 // ==/WindhawkModSettings==
 
@@ -661,7 +685,7 @@ constexpr const wchar_t* kShellProcesses[] = {
 // Draws window title bars. Runs only with Change title bar text on.
 constexpr wchar_t kTitleBarProcess[] = L"dwm.exe";
 
-// Windows apps in @include that the user turns on under More apps.
+// Windows apps in @include that the user turns on under Apps.
 struct OptionalApp {
     const wchar_t* process;
     const wchar_t* setting;
@@ -748,8 +772,10 @@ bool ShouldRunInProcess(std::wstring_view processName) {
     if (!mode.empty()) {
         return mode != L"disabled";
     }
+    // With Only change the apps I pick on, the shell needs a process
+    // override row, which was checked above.
     if (IsNamedProcess(processName, kShellProcesses)) {
-        return true;
+        return Wh_GetIntSetting(L"Apps.OnlyPickedApps") == 0;
     }
     // DWM draws the title bars of most windows. Changing its text is a
     // separate choice because it reaches every window on the desktop.
@@ -1460,6 +1486,10 @@ void ApplyProcessOverride(Settings& settings, std::wstring_view processName) {
         int weight = Wh_GetIntSetting(L"ProcessOverrides[%d].FontWeight", i);
         if (weight >= 0) {
             settings.fontWeight = NormalizeFontWeight(weight);
+        }
+        int scale = Wh_GetIntSetting(L"ProcessOverrides[%d].TextSize", i);
+        if (scale > 0) {
+            settings.fontScale = NormalizeFontScale(scale);
         }
     }
 }
