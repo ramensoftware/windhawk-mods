@@ -1993,7 +1993,7 @@ struct PvData {
     std::vector<PvToggle> toggles;
 };
 
-// [keep] issue 1/4: remote opt-in flag, live COM object count, loader DLLs freed only after the wait
+// [keep] remote opt-in flag, live COM object count, loader DLLs freed only after the wait
 static std::atomic<bool> g_wv2Remote{false};
 static std::atomic<LONG> g_wv2Live{0};
 static std::vector<HMODULE> g_wv2Loaders;
@@ -11777,11 +11777,11 @@ static bool Wv2NetAllowed(const std::wstring& uri) {
     if (colon == std::wstring::npos || colon < 2) return false;
     std::wstring scheme = uri.substr(0, colon);
     for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
-    return g_wv2Remote.load() && (scheme == L"http" || scheme == L"https");  // [keep] issue 1: blocked unless opted in
+    return g_wv2Remote.load() && (scheme == L"http" || scheme == L"https");  // [keep] blocked unless opted in
 }
 
 static std::wstring Wv2UserDataFolder() {
-    // [keep] issue 2: profile lives in the mod storage folder (removed with the mod)
+    // [keep] profile lives in the mod storage folder (removed with the mod)
     WCHAR path[MAX_PATH]{};
     if (!Wh_GetModStoragePath(path, ARRAYSIZE(path))) return std::wstring();
     std::wstring dir = std::wstring(path) + L"\\WebView2";
@@ -11940,7 +11940,7 @@ class Wv2MemStream : public IStream {
     ULONGLONG pos = 0;
 
 public:
-    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) { g_wv2Live++; }  // [keep] issue 4: live object count
+    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) { g_wv2Live++; }  // [keep] live object count
     virtual ~Wv2MemStream() { g_wv2Live--; }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
         if (!p) return E_POINTER;
@@ -12007,7 +12007,7 @@ static IStream* Wv2MakeStream(const std::vector<uint8_t>& bytes) {
 
 template <class I>
 struct Wv2Handler : I {
-    virtual ~Wv2Handler() { g_wv2Live--; }  // [keep] issue 4: live object count
+    virtual ~Wv2Handler() { g_wv2Live--; }  // [keep] live object count
     LONG ref = 1;
     GUID iid{};
     explicit Wv2Handler(const GUID& id) : iid(id) { g_wv2Live++; }
@@ -12142,7 +12142,7 @@ struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>
     }
 };
 
-// [keep] issue 1: minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order from WebView2.h)
+// [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order from WebView2.h)
 static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4a, 0x1b, 0x02}};
 static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
 struct Wv2Web4 : ICoreWebView2 {
@@ -12183,7 +12183,7 @@ struct Wv2DlHandler : Wv2Handler<Wv2DlIface> {
 static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
     ICoreWebView2Settings* settings = nullptr;
     if (SUCCEEDED(st->web->get_Settings(&settings)) && settings) {
-        settings->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);  // [keep] issue 1: scripts opt-in
+        settings->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);  // [keep] scripts opt-in
         settings->put_IsWebMessageEnabled(FALSE);
         settings->put_AreDefaultScriptDialogsEnabled(FALSE);
         settings->put_AreDevToolsEnabled(FALSE);
@@ -12263,7 +12263,7 @@ static HMODULE Wv2TryLoader(const std::wstring& path) {
 }
 
 static HMODULE Wv2LoadLoader() {
-    // [keep] issue 3: reuse a loader Notepad already has, else absolute paths under Program Files only
+    // [keep] reuse a loader Notepad already has, else absolute paths under Program Files only
     HMODULE m = nullptr;
     if (GetModuleHandleExW(0, L"WebView2Loader.dll", &m) && m) return m;
     const std::wstring pfs[] = {Wv2EnvVar(L"ProgramFiles"), Wv2EnvVar(L"ProgramFiles(x86)")};
@@ -12421,7 +12421,7 @@ static void Wv2Destroy(EditorCtx* c) {
         st->env->Release();
         st->env = nullptr;
     }
-    Wv2FreeLoader(st->loader);  // [keep] issue 4: freed after the live-object wait in Wh_ModUninit
+    Wv2FreeLoader(st->loader);  // [keep] freed after the live-object wait in Wh_ModUninit
     st->loader = nullptr;
     st->bytes.clear();
     c->wv2.reset();
@@ -17576,7 +17576,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
     g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
-    g_wv2Remote = SettingOn(L"PreviewSettings.HtmlRemoteContent");  // [keep] issue 1: remote content and scripts are opt-in
+    g_wv2Remote = SettingOn(L"PreviewSettings.HtmlRemoteContent");  // [keep] remote content and scripts are opt-in
     g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
@@ -17754,7 +17754,7 @@ void Wh_ModUninit() {
                 },
                 h);
     }
-    // [keep] issue 4: wait (bounded) for WebView2 to release our COM objects, then free the loaders
+    // [keep] wait (bounded) for WebView2 to release our COM objects, then free the loaders
     for (int i = 0; i < 500 && g_wv2Live.load() > 0; i++) Sleep(10);
     {
         std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
