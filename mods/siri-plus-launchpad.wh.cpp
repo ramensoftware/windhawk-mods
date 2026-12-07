@@ -2,7 +2,7 @@
 // @id              siri-plus-launchpad
 // @name            Siri Plus Launchpad
 // @description     Replaces the Start menu with a macOS 27 Siri-style launcher: search bar with categories, app tabs, files, clipboard, actions and live glass
-// @version         2.0.0
+// @version         2.0.1
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Siri-Plus-Launchpad
@@ -23576,6 +23576,7 @@ void DrawCfgBehind() { DrawCfgPlain(); }
 
 // ---------- Changing values ----------
 void CfgApplySettings() {
+    bool phoneWas = g_settings.phoneEnabled;
     LoadSettings();
     // A new mode is used the next time the launcher opens: until the settings close, they keep the current one
     // (only while the settings window is open: closed meanwhile, there is no mode to hold back)
@@ -23590,7 +23591,13 @@ void CfgApplySettings() {
         BuildTabs();
     }
     TrimClipHistory(g_settings.clipEnabled ? (size_t)std::max(0, g_settings.clipMax) : 0);
+    UpdateDropWindows();   // (the Drop shelf comes or goes with its option, as after a change in Windhawk)
+    // What opening the launcher would do, done now (the settings are shown inside the open launcher): a Phone category
+    // just turned on reads Phone Link, and a new icon size reads the apps' icons again at that size
+    if (g_settings.phoneEnabled && !phoneWas) PhoneRefresh(false);
+    if (g_appsLoaded && g_appsIconPixels != IconPixels()) StartLoadingApps();
     timerpill::Update(); timertoast::Update();
+    g_fileStatus.clear();
     ComputeLayout();
     Render();
 }
@@ -24973,14 +24980,15 @@ void CfgJumpTo(PCWSTR key) {
     ComputeLayout(); Render(); StartFrames();
 }
 // ---------- What's new: once after installing or updating, the launcher opens with a card of the news ----------
-constexpr PCWSTR kModVersion = WH_MOD_VERSION;   // (@version, given by Windhawk)
+constexpr PCWSTR kWhatsNewRelease = L"2.0";   // the release the What's new card tells about (2.0.x share it)
 constexpr UINT_PTR kTimerWhatsNew = 48;
 void Open();
 void Close();
 void MaybeShowWhatsNew() {
     WCHAR seen[32] = {};
     Wh_GetStringValue(L"whatsNewSeen", seen, ARRAYSIZE(seen));
-    if (!wcscmp(seen, kModVersion) || !g_wnd) return;
+    // The card tells about a feature release (2.0): a fix release after it (2.0.1) doesn't show it again
+    if (!g_wnd || !wcscmp(seen, kWhatsNewRelease) || (!wcsncmp(seen, kWhatsNewRelease, wcslen(kWhatsNewRelease)) && seen[wcslen(kWhatsNewRelease)] == L'.')) return;
     QUERY_USER_NOTIFICATION_STATE busy = QUNS_ACCEPTS_NOTIFICATIONS;
     SHQueryUserNotificationState(&busy);
     bool quiet = busy == QUNS_ACCEPTS_NOTIFICATIONS || busy == QUNS_QUIET_TIME;
@@ -24988,7 +24996,7 @@ void MaybeShowWhatsNew() {
         SetTimer(g_wnd, kTimerWhatsNew, 60000, nullptr);
         return;
     }
-    Wh_SetStringValue(L"whatsNewSeen", kModVersion);   // (once, whatever happens next)
+    Wh_SetStringValue(L"whatsNewSeen", kWhatsNewRelease);   // (once, whatever happens next)
     INPUT nothing{};
     nothing.type = INPUT_MOUSE;
     nothing.mi.dwFlags = MOUSEEVENTF_MOVE;
