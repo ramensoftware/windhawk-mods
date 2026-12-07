@@ -2,7 +2,7 @@
 // @id              dynamic-island-persian
 // @name            Dynamic Island Persian
 // @description     Persian & Iranian edition of Dynamic Island for Windows with Jalali calendar, live Toman Market & Crypto tickers, Focus Timer, RTL To-Do list, and full customization.
-// @version         1.1.0
+// @version         1.2.0
 // @author          ItsReZNuM
 // @github          https://github.com/ItsReZNuM
 // @homepage        https://reznum.ir
@@ -258,6 +258,7 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
       - espresso: Espresso - warm brown
       - plum: Plum - muted mauve
       - porcelain: Porcelain - light theme
+      - glass: Glass - frosted translucent blur
       - custom: Custom Colors (Use Hex Below)
   - PillOpacity: 96
     $name: Pill transparency
@@ -1406,6 +1407,7 @@ enum class ThemePreset {
     Espresso,
     Plum,
     Porcelain,
+    Glass,
     Custom,
 };
 
@@ -1434,6 +1436,7 @@ static constexpr ThemePalette kThemePalettes[] = {
     {L"espresso",  L"Espresso",           L"#1A1512", L"#F6EEE7", L"#B7A395", L"#2E2420"},
     {L"plum",      L"Plum",               L"#16111C", L"#F1EAF6", L"#AC9BB9", L"#281F33"},
     {L"porcelain", L"Porcelain (Light)",  L"#F5F6F8", L"#14161A", L"#5B6270", L"#D8DBE1"},
+    {L"glass",     L"Glass",              L"#161E2C", L"#FFFFFF", L"#DCE7F7", L"#FFFFFF44"},
 };
 
 // Custom sits one past the last real palette. Derived, so adding a palette
@@ -4360,6 +4363,22 @@ void LoadSettings() {
     // a little. The rest of the palettes are opaque unless the user says so.
     if (next.themePreset == ThemePreset::Graphite && localOpacity < 0) {
         next.pillOpacity = 0.88f;
+    } else if (next.themePreset == ThemePreset::Glass) {
+        // Glass uses lighter DWM Blur behind a thin translucent wash so desktop
+        // and window colors show clearly through the frosted surface.
+        if (next.backdropMaterial == BackdropMaterial::None) {
+            next.backdropMaterial = BackdropMaterial::Blur;
+        }
+        const bool customTransparency = (localOpacity >= 0 || settingOpacity != 96);
+        const float t = Clamp((next.pillOpacity - 0.35f) / 0.65f, 0.0f, 1.0f);
+        if (Wh_GetIntSetting(L"Themes.BackdropFillOpacity") == 45) {
+            next.backdropFillAlpha = customTransparency ? (0.88f * std::pow(t, 2.7f)) : 0.09f;
+        } else if (customTransparency) {
+            next.backdropFillAlpha = Clamp(next.backdropFillAlpha * (0.25f + 1.4f * t * t), 0.01f, 0.92f);
+        }
+        if (Wh_GetIntSetting(L"Themes.BackdropTint") == 55) {
+            next.backdropTint = customTransparency ? Clamp(0.05f + 0.65f * t * t, 0.05f, 0.70f) : 0.18f;
+        }
     }
 
     next.borderMergedMode = Wh_GetIntSetting(L"Appearance.BorderMergedMode") != 0;
@@ -16146,6 +16165,7 @@ class Renderer {
         raisedBrush_.Reset();
         raisedStrongBrush_.Reset();
         depthGrad_ = LinearGradientSlot{};
+        glassSheenGrad_ = LinearGradientSlot{};
         trackGrad_ = LinearGradientSlot{};
         bloomGrad_ = RadialGradientSlot{};
         swapGroupLayer_.Reset();
@@ -16168,9 +16188,10 @@ class Renderer {
         // Cards carry a slightly stronger fill than before. They used to be
         // outlined with a hairline ring, and losing that ring is what the fill
         // now has to compensate for so a card still reads as a distinct surface.
-        t.raised = WithAlpha(lift, onDark ? 0.085f : 0.062f);
-        t.raisedStrong = WithAlpha(lift, onDark ? 0.150f : 0.105f);
-        t.hairline = WithAlpha(lift, onDark ? 0.100f : 0.085f);
+        const bool isGlass = (settings.themePreset == ThemePreset::Glass);
+        t.raised = WithAlpha(lift, onDark ? (isGlass ? 0.115f : 0.085f) : 0.062f);
+        t.raisedStrong = WithAlpha(lift, onDark ? (isGlass ? 0.185f : 0.150f) : 0.105f);
+        t.hairline = WithAlpha(lift, onDark ? (isGlass ? 0.140f : 0.100f) : 0.085f);
         t.shadow = WithAlpha(black, 0.55f);
 
         t.stroke = settings.contourBorderColor;
@@ -16379,6 +16400,7 @@ class Renderer {
         // Light backgrounds need less of it: the same alpha over near-white
         // turns into a visible grey wash rather than subtle depth.
         const float botA = (strong ? 0.085f : 0.060f) *
+                           (g_settings.themePreset == ThemePreset::Glass ? 0.35f : 1.0f) *
                            (material_.onDark ? 1.0f : 0.55f) * settingsOpacity_;
 
         // Stops are constant; `botA` is applied as brush opacity (identical result,
@@ -16565,8 +16587,28 @@ class Renderer {
         target_->DrawRoundedRectangle(D2D1::RoundedRect(rect, radius, radius), brush, strokeWidth);
     }
 
+    void FillGlassSheen(D2D1_RECT_F rect, float radius) {
+        const float h = rect.bottom - rect.top;
+        if (h <= 2.0f) {
+            return;
+        }
+        static const D2D1_GRADIENT_STOP kSheenStops[3] = {
+            {0.0f,  D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.11f)},
+            {0.35f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.025f)},
+            {1.0f,  D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
+        };
+        ID2D1LinearGradientBrush* brush = UseLinearGradient(
+            glassSheenGrad_, kSheenStops, 3,
+            D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom));
+        if (!brush) {
+            return;
+        }
+        brush->SetOpacity(Clamp(settingsOpacity_, 0.0f, 1.0f));
+        FillIslandShape(rect, radius, g_settings.w11Style, g_settings.notchStyle, brush);
+    }
+
     // The island's material, composed bottom-up:
-    //   tint scrim -> base fill -> depth shading -> accent bloom -> contour
+    //   tint scrim -> base fill -> depth shading -> accent bloom -> (glass sheen) -> contour
     // Each layer is individually subtle; together they give the pill depth
     // instead of the flat single-fill look it had before. Deliberately absent:
     // any bright rim, hairline or sheen tracing the island's edge.
@@ -16586,8 +16628,8 @@ class Renderer {
         D2D1_COLOR_F bg = pillBgColor_;
         bg.a = Clamp(bg.a * settingsOpacity_, 0.0f, 1.0f);
         if (settings.backdropMaterial != BackdropMaterial::None) {
-            // An opaque fill would hide the backdrop, so cap it.
-            bg.a = std::min(bg.a, settings.backdropFillAlpha);
+            // An opaque fill would hide the backdrop, so cap it (and scale with user transparency).
+            bg.a = std::min(bg.a, settings.backdropFillAlpha * settingsOpacity_);
         }
         if (ID2D1SolidColorBrush* fillBrush = AcquireBrush(bg)) {
             FillIslandShape(rect, radius, settings.w11Style, settings.notchStyle, fillBrush);
@@ -16602,6 +16644,10 @@ class Renderer {
                                 : (kind == IslandKind::Idle) ? 0.055f
                                                              : 0.075f;
             FillAccentBloom(rect, radius, bloom * settings.accentBloom);
+        }
+
+        if (settings.themePreset == ThemePreset::Glass) {
+            FillGlassSheen(rect, radius);
         }
 
         if (settings.contourBorderMode != ContourBorderMode::Borderless && settings.contourBorderEnabled) {
@@ -25502,6 +25548,7 @@ class Renderer {
     ComPtr<ID2D1SolidColorBrush> raisedBrush_;        // DrawCard fill
     ComPtr<ID2D1SolidColorBrush> raisedStrongBrush_;  // active card, badges, tracks
     LinearGradientSlot depthGrad_;
+    LinearGradientSlot glassSheenGrad_;
     LinearGradientSlot trackGrad_;
     RadialGradientSlot bloomGrad_;
     ShapeEntry shapeCache_[kShapeCacheSize];
@@ -29087,6 +29134,17 @@ DWORD WINAPI RenderThreadProc(void*) {
             if (renderSettings.backdropMaterial != BackdropMaterial::None &&
                 !DwmBackdrop::Available()) {
                 renderSettings.backdropMaterial = BackdropMaterial::None;
+            }
+            if (renderSettings.themePreset == ThemePreset::Glass && !ctrlHoverCT) {
+                if (renderSettings.backdropMaterial == BackdropMaterial::None) {
+                    if (g_pillOpacityOverride.load() < 0) {
+                        renderSettings.pillOpacity = std::min(renderSettings.pillOpacity, 0.72f);
+                    }
+                } else {
+                    // Keep text/icons crisp over the DWM Blur window; Transparency scales
+                    // backdropFillAlpha and backdropTint above instead of dimming text.
+                    renderSettings.pillOpacity = 1.0f;
+                }
             }
             renderer.Render(snapshot, renderSettings, primary, secondary,
                             widthSpring.value, heightSpring.value, nudgeSpring.value,
