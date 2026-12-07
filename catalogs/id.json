@@ -18032,6 +18032,34 @@
         "version": "2.0.0"
       }
     },
+    "skyglass-live-weather": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796644978000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796644978000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "EvZem",
+        "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
+        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
+        "github": "https://github.com/EvZem1",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Skyglass — Live Weather Taskbar",
+        "version": "1.0.2"
+      }
+    },
     "sleep-countdown-reset": {
       "details": {
         "defaultSorting": 54,
@@ -25448,7 +25476,7 @@
         "rating": 9,
         "ratingBreakdown": [9, 11, 20, 18, 163],
         "ratingUsers": 221,
-        "reviews": 4,
+        "reviews": 5,
         "trendingSorting": 1.0639467355118206,
         "updated": 1796583681000,
         "users": 4166

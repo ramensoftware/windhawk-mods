@@ -36,6 +36,15 @@
       "parentId": null,
       "timestamp": 1796532823,
       "votes": 0
+    },
+    {
+      "authorName": "3DDinosaur",
+      "content": "Also having issues with wizards and some dialogs (e.g. excel find/replace). Hard to read black text and background.",
+      "id": 210,
+      "modVersion": "1.0.5",
+      "parentId": null,
+      "timestamp": 1796643761,
+      "votes": 0
     }
   ]
 }

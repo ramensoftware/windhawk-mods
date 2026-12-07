@@ -1555,6 +1555,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
       }
     },
+    "remember-apps-in-tray": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796645247046,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796645247046,
+        "users": 0
+      },
+      "metadata": {
+        "author": "RoccoZero",
+        "compilerOptions": "-ldwmapi -lshell32 -lole32 -lbcrypt -lgdi32",
+        "description": "Send windows to the tray with a right-click and remember rules for selected apps.",
+        "github": "https://github.com/RoccoZero",
+        "include": [
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
+        ],
+        "name": "Remember Apps in Tray",
+        "version": "1.5.8"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8404",
+      "source": {
+        "sha256": "bbe749c1b95a0d70abf4a66e595601873c6b1ee9da333342daba87241edd792a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
+      }
+    },
     "ryjs-launchpad": {
       "details": {
         "defaultSorting": 0,
@@ -1617,38 +1647,6 @@
       "source": {
         "sha256": "ad70f3d2dc80dcf24821d7f26f79be5903c51915aabd87944ac7d975f0c6d0ca",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1cb74df9bc469254403a84fab64859aa42aec6b/mods/save-bitlocker-recovery-key-anywhere.wh.cpp"
-      }
-    },
-    "skyglass-live-weather": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1796367853931,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1796555253270,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "EvZem",
-        "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
-        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
-        "github": "https://github.com/EvZem1",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.0.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8207",
-      "source": {
-        "sha256": "b22c12d15f092c5ce6dbd6f14e9f838a3d9776e5de062cf618dd4fce564cb00a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6bc0faf08cf0e5c59ca55cea8d84dfc267fb5a2d/mods/skyglass-live-weather.wh.cpp"
       }
     },
     "split-layouts-radial-switcher": {

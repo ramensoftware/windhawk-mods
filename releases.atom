@@ -2,12 +2,81 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-07T11:01:17.000Z</updated>
+    <updated>2026-12-07T12:02:58.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.0.2]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#2dfcc1fe806a91cd4127ead5468a999f9de8091f</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-07T12:02:58.000Z</updated>
+        <content type="html"><![CDATA[<h1>Skyglass — Live Weather Taskbar</h1>
+<p>Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, with real rain, snow and thunderstorms. Click the weather on the left to see the forecast.</p>
+<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/timelapse.gif" alt="A day on the taskbar"></p>
+<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.gif" alt="Thunderstorm, snow, fog, rainbow, northern lights"></p>
+<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/panel.png" alt="Forecast panel"></p>
+<h2>How to install</h2>
+<ol>
+<li>Click <strong>Install</strong>.</li>
+<li>Let Skyglass know where you are: turn on Settings → Privacy &amp; security → Location → &quot;Let desktop apps access your location&quot;. Or type your city in the mod settings.</li>
+</ol>
+<p>Using a taskbar theme you want to keep? Turn off &quot;Sky behind icons&quot; in the settings: the weather stays, the sky goes.</p>
+<h2>Details</h2>
+<ul>
+<li>Windows 11, taskbar at the bottom. Tested on build 26300.</li>
+<li>Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.</li>
+<li>60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.</li>
+<li>English and Russian. Units follow your region.</li>
+<li>Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.</li>
+</ul>
+<h2>Privacy</h2>
+<p>No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.</p>
+<ul>
+<li><a href="https://open-meteo.com">Open-Meteo</a> forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.</li>
+<li><a href="https://www.swpc.noaa.gov">NOAA SWPC</a> aurora index: sends nothing. At most once an hour.</li>
+<li><a href="https://open-meteo.com">Open-Meteo</a> city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.</li>
+<li><a href="https://www.bigdatacloud.com">BigDataCloud</a> city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with &quot;Show city name&quot; on.</li>
+</ul>
+<p>The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.</p>
+<h2>Feedback</h2>
+<p>Bugs and ideas: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
+<hr>
+<h1>Skyglass: живая погода на панели задач</h1>
+<p>Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.</p>
+<h2>Как установить</h2>
+<ol>
+<li>Нажмите <strong>Установить</strong>.</li>
+<li>Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.</li>
+</ol>
+<p>Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.</p>
+<h2>Подробности</h2>
+<ul>
+<li>Windows 11, панель задач внизу. Проверено на сборке 26300.</li>
+<li>Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.</li>
+<li>60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.</li>
+<li>Английский и русский. Единицы измерения по региону.</li>
+<li>Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.</li>
+</ul>
+<h2>Приватность</h2>
+<p>Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.</p>
+<ul>
+<li>Прогноз <a href="https://open-meteo.com">Open-Meteo</a>: округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.</li>
+<li>Индекс северного сияния <a href="https://www.swpc.noaa.gov">NOAA SWPC</a>: ничего не отправляет. Не чаще раза в час.</li>
+<li>Поиск города <a href="https://open-meteo.com">Open-Meteo</a>, только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.</li>
+<li>Название города от <a href="https://www.bigdatacloud.com">BigDataCloud</a>: округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».</li>
+</ul>
+<p>Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.</p>
+<h2>Обратная связь</h2>
+<p>Ошибки и идеи: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Fix Task Manager Startup App Names 1.0.0]]></title>
         <id>https://windhawk.net/mods/taskmgr-startup-names#1964e45081d92b84e3917814435bca44f14b1133</id>
@@ -1291,79 +1360,6 @@ This mod replicates this functionality.</p>
         <author>
             <name>chartersamster</name>
             <uri>https://github.com/notalocalmoderator</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Video Scrubber 0.2.8]]></title>
-        <id>https://windhawk.net/mods/explorer-video-scrubber#080a597343212ff368a817c8efa6352afb82d848</id>
-        <link href="https://windhawk.net/mods/explorer-video-scrubber"/>
-        <updated>2026-12-04T16:01:17.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Video Scrubber</h1>
-<p>Scrub videos directly inside their native File Explorer thumbnails by moving
-the pointer horizontally: left is the beginning, right is the end. Frames
-replace Explorer's own thumbnail drawing; there are no popup windows or audio.
-The ordinary thumbnail returns when the pointer leaves the item.</p>
-<p><img src="https://raw.githubusercontent.com/HeyOkay/ExplorerVideoScrubber/182cc76971c395309bfa49688657026d2bf443cf/assets/demo-driveclub.gif" alt="Explorer Video Scrubber demo"></p>
-<h2>Setup</h2>
-<ol>
-<li>Install FFmpeg, with <code>ffmpeg.exe</code> and <code>ffprobe.exe</code> in the same folder.</li>
-<li>Set <strong>FFmpeg executable</strong> to the full path to <code>ffmpeg.exe</code>. Leave it empty
-to search PATH and WinGet Links automatically.</li>
-<li>Open an ordinary filesystem folder in Explorer and use Medium, Large or
-Extra large icons. Details and List views are excluded.</li>
-<li>To save frames, explicitly enable <strong>Middle button &gt; Save frame as Windows
-thumbnail</strong>. A fresh installation keeps the ordinary middle-button action.</li>
-</ol>
-<p>Network videos and cloud placeholder files are excluded by default. Virtual
-folders and views such as search results are not supported.</p>
-<h2>Controls</h2>
-<ul>
-<li>Move horizontally across a video thumbnail to select a sampled position.</li>
-<li>Press <strong>Esc</strong> to dismiss the preview until the pointer leaves that item.</li>
-<li><strong>Middle-click</strong> a visible preview to save that exact frame as its Windows
-thumbnail. This deliberate action writes the system thumbnail cache.</li>
-<li><strong>Shift+middle-click</strong> restores Windows' automatically generated thumbnail.
-These shortcuts require enabling saving in the <strong>Middle button</strong> setting.</li>
-</ul>
-<p>Saving or restoring a thumbnail does not alter the video file. A saved frame
-remains visible with the mod disabled until Windows rebuilds the thumbnail
-cache or the file's cache identity changes. This is a cache entry, not a
-permanent thumbnail embedded in the video.</p>
-<h2>Preview quality and caching</h2>
-<p>Decoding runs in a hidden, cancellable FFmpeg child process on a worker.
-This is sampled scrubbing, not full-rate playback. On the first hover,
-positions that are not ready use the nearest decoded frame. Subsequent visits
-can reuse frames in the bounded RAM cache. These frames last only while the
-mod's worker retains them and may be evicted to make room; there is no custom
-disk frame cache. Hovering alone does not save frames to the Windows cache.</p>
-<p>The default Sharp profile uses 512-pixel Lanczos frames, smoothed rendering
-and a 128 MiB RAM cache. Balanced uses 384 pixels and 96 MiB. Custom uses the
-frame size and memory controls. Background seeks are batched without delaying
-a missing requested frame; 4K/8K inputs use smaller batches. Fast mode first
-shows the preceding seek-point frame, then refines it to the requested sample
-without reducing the selected resolution.</p>
-<p>The timeline follows the Windows accent color. While a frame is available,
-it replaces the native thumbnail, including its filmstrip and file-type
-badge. Explorer's existing background remains around the aspect-fit frame.
-Until a frame is ready, and after leaving the item, native drawing is used.</p>
-<h2>Compatibility</h2>
-<p>Explorer rendering varies across Windows builds. The mod only replaces an
-unambiguously detected native image-list draw. Unsupported renderers retain
-the ordinary thumbnail. Enable diagnostic logging to investigate missing
-previews.</p>
-<p>Saving thumbnails uses an internal Windows thumbnail-stream cache interface
-that the Windows SDK describes as internal and intended for Photos. It has
-been verified on the development system, but saving and restoring are not
-guaranteed to work on every Windows build. A failed operation may partially
-update the system cache.</p>
-<h2>Credits</h2>
-<p>Inspired by the idea of
-<a href="https://github.com/AleksaB98/ExplorerVideoPreview">ExplorerVideoPreview</a> by
-AleksaB98. This mod is an independent implementation.</p>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
         </author>
     </entry>
 </feed>
