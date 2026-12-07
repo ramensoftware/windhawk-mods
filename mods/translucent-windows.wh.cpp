@@ -6,7 +6,7 @@
 // @author          Undisputed00x
 // @github          https://github.com/Undisputed00x
 // @include         *
-// @compilerOptions -ldwmapi -luxtheme -lcomctl32 -lgdi32 -ld2d1 -lmsimg32 -lshcore -lversion -ffp-exception-behavior=maytrap
+// @compilerOptions -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ffp-exception-behavior=maytrap
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -177,8 +177,40 @@ This is caused by default by the AccentBlur API.❕
 #include <string>
 #include <array>
 #include <d2d1.h>
-#include <wrl.h>
-#include <ShellScalingApi.h>
+
+template <typename T>
+class ComPtr
+{
+public:
+    ComPtr() = default;
+    ComPtr(std::nullptr_t) {}
+    ~ComPtr() { Reset(); }
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    ComPtr& operator=(std::nullptr_t) { Reset(); return *this; }
+    T* Get() const { return ptr_; }
+    T* operator->() const { return ptr_; }
+    T** operator&() { Reset(); return &ptr_; }
+    explicit operator bool() const { return ptr_ != nullptr; }
+    void Reset()
+    {
+        if (ptr_) {
+            ptr_->Release();
+            ptr_ = nullptr;
+        }
+    }
+private:
+    T* ptr_ = nullptr;
+};
+
+template <typename T>
+T ResolveSystemProc(LPCWSTR dllName, LPCSTR procName)
+{
+    HMODULE hMod = GetModuleHandleW(dllName);
+    if (!hMod)
+        hMod = LoadLibraryExW(dllName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return hMod ? reinterpret_cast<T>(GetProcAddress(hMod, procName)) : nullptr;
+}
 
 #define RECTWIDTH(lprc)     ((lprc)->right - (lprc)->left)
 #define RECTHEIGHT(lprc)    ((lprc)->bottom - (lprc)->top)
@@ -210,10 +242,17 @@ static constexpr UINT TABBEDWINDOW = 4; // DWMSBT_TABBEDWINDOW
 // TODO: Get DPI per window monitor
 UINT GetDpiFromMonitor()
 {
+    using GetDpiForMonitor_t = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static const auto pGetDpiForMonitor =
+        ResolveSystemProc<GetDpiForMonitor_t>(L"shcore.dll", "GetDpiForMonitor");
+    if (!pGetDpiForMonitor)
+        return USER_DEFAULT_SCREEN_DPI;
+
+    constexpr int kMdtEffectiveDpi = 0;
     // Get monitor handle without the need of a window handle
     HMONITOR hPrimary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     UINT dpiX = USER_DEFAULT_SCREEN_DPI, dpiY = USER_DEFAULT_SCREEN_DPI;
-    if (SUCCEEDED(GetDpiForMonitor(hPrimary, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)))
+    if (SUCCEEDED(pGetDpiForMonitor(hPrimary, kMdtEffectiveDpi, &dpiX, &dpiY)))
         return dpiY;
     return USER_DEFAULT_SCREEN_DPI;
 }
@@ -258,7 +297,6 @@ struct Settings{
     BOOL FillBg = FALSE;
     BOOL AccentColorize = FALSE;
     COLORREF AccentColor = 0xFFFFFFFF;
-    BOOL TextAlphaBlend = FALSE;
     BOOL SetSystemColors = FALSE;
     COLORREF AccentBlurBehindClr = 0x00000000;
     BOOL FlyoutsEffects = FALSE;
@@ -355,36 +393,75 @@ typedef BOOL(WINAPI* pSetWindowCompositionAttribute)(HWND, WINCOMPATTRDATA*);
 pSetWindowCompositionAttribute SetWindowCompositionAttribute = nullptr;
 
 ID2D1Factory* g_d2dFactory = nullptr;
+SRWLOCK g_d2dRenderLock = SRWLOCK_INIT;
+ID2D1DCRenderTarget* g_d2dRenderTarget = nullptr;
+ID2D1SolidColorBrush* g_d2dBrush = nullptr;
 
 VOID InitDirect2D()
 {
     if (!g_d2dFactory)
     {
-        D2D1_FACTORY_OPTIONS options = {};
-        D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, options, &g_d2dFactory);
+        using D2D1CreateFactory_t = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID, const D2D1_FACTORY_OPTIONS*, void**);
+        static const auto pD2D1CreateFactory =
+            ResolveSystemProc<D2D1CreateFactory_t>(L"d2d1.dll", "D2D1CreateFactory");
+        if (pD2D1CreateFactory)
+        {
+            D2D1_FACTORY_OPTIONS options = {};
+            pD2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, __uuidof(ID2D1Factory),
+                               &options, reinterpret_cast<void**>(&g_d2dFactory));
+        }
     }
+}
+
+VOID ReleaseD2DRenderTarget()
+{
+    if (g_d2dBrush) {
+        g_d2dBrush->Release();
+        g_d2dBrush = nullptr;
+    }
+    if (g_d2dRenderTarget) {
+        g_d2dRenderTarget->Release();
+        g_d2dRenderTarget = nullptr;
+    }
+}
+
+VOID ReleaseDirect2D()
+{
+    AcquireSRWLockExclusive(&g_d2dRenderLock);
+    ReleaseD2DRenderTarget();
+    if (g_d2dFactory) {
+        g_d2dFactory->Release();
+        g_d2dFactory = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_d2dRenderLock);
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT *puPtrLen)
 {
+    using VerQueryValueW_t = BOOL(WINAPI*)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
+    static const auto pVerQueryValueW =
+        ResolveSystemProc<VerQueryValueW_t>(L"version.dll", "VerQueryValueW");
     void *pFixedFileInfo = nullptr;
     UINT uPtrLen = 0;
 
-    HRSRC hResource =
-        FindResourceW(hModule, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
-    if (hResource)
+    if (pVerQueryValueW)
     {
-        HGLOBAL hGlobal = LoadResource(hModule, hResource);
-        if (hGlobal)
+        HRSRC hResource =
+            FindResourceW(hModule, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
+        if (hResource)
         {
-            void *pData = LockResource(hGlobal);
-            if (pData)
+            HGLOBAL hGlobal = LoadResource(hModule, hResource);
+            if (hGlobal)
             {
-                if (!VerQueryValueW(pData, L"\\", &pFixedFileInfo, &uPtrLen)
-                || uPtrLen == 0)
+                void *pData = LockResource(hGlobal);
+                if (pData)
                 {
-                    pFixedFileInfo = nullptr;
-                    uPtrLen = 0;
+                    if (!pVerQueryValueW(pData, L"\\", &pFixedFileInfo, &uPtrLen)
+                    || uPtrLen == 0)
+                    {
+                        pFixedFileInfo = nullptr;
+                        uPtrLen = 0;
+                    }
                 }
             }
         }
@@ -610,41 +687,6 @@ std::wstring GetCurrentWindowsThemePath()
     RegCloseKey(hKey);
 
     return themePath;
-}
-
-std::wstring GetProcStrFromPath(std::wstring path) {
-    size_t pos = path.find_last_of(L"\\/");
-    if (pos != std::wstring::npos && pos + 1 < path.length()) {
-        path = path.substr(pos + 1);
-    }
-
-    if (!path.empty()) 
-    {
-        LCMapStringEx(
-            LOCALE_NAME_USER_DEFAULT, 
-            LCMAP_LOWERCASE,
-            path.c_str(),
-            path.length(),
-            &path[0],
-            path.length(),
-            nullptr, nullptr, 0);
-    }
-    return path;
-}
-
-std::wstring GetCurrProcStr() {
-    WCHAR modulePath[MAX_PATH];
-    GetModuleFileNameW(NULL, modulePath, MAX_PATH);
-
-    return GetProcStrFromPath(modulePath);
-}
-
-BOOL CheckExplorerProcess() {
-    return GetCurrProcStr() == L"explorer.exe";
-}
-
-BOOL InTaskManagerProcess() {
-    return GetCurrProcStr() == L"taskmgr.exe";
 }
 
 enum AccentColorShade
@@ -1390,87 +1432,99 @@ VOID RevertSysColors()
 
 static COLORREF GetDefaultSysColor(INT nIndex)
 {
-    if (nIndex == COLOR_SCROLLBAR)
-        return RGB(200, 200, 200);
-    else if (nIndex == COLOR_BACKGROUND || nIndex == COLOR_MENUTEXT || nIndex == COLOR_WINDOWTEXT || nIndex == COLOR_CAPTIONTEXT
-            || nIndex == COLOR_BTNTEXT || nIndex == COLOR_INACTIVECAPTIONTEXT || nIndex == COLOR_INFOTEXT)
-                return RGB(0, 0, 0);
-    else if (nIndex == COLOR_ACTIVECAPTION)
-        return RGB(153, 180, 209);
-    else if (nIndex == COLOR_INACTIVECAPTION)
-        return RGB (191, 205, 219);
-    else if (nIndex == COLOR_MENU || nIndex == COLOR_BTNFACE || nIndex == COLOR_MENUBAR)  
-        return RGB(240, 240, 240);
-    else if (nIndex == COLOR_WINDOW || nIndex == COLOR_BTNHIGHLIGHT || nIndex == COLOR_INFOBK || nIndex == COLOR_HIGHLIGHTTEXT)
-        return RGB(255, 255, 255);
-    else if (nIndex == COLOR_WINDOWFRAME)
-        return RGB(100, 100, 100);
-    else if (nIndex == COLOR_ACTIVEBORDER)
-        return RGB(180, 180, 180);
-    else if (nIndex == COLOR_INACTIVEBORDER)
-        return RGB(244, 247, 252);
-    else if (nIndex == COLOR_APPWORKSPACE)
-        return RGB(171, 171, 171);
-    else if (nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT)
-        return RGB(0, 120, 212);
-    else if (nIndex == COLOR_BTNSHADOW)
-        return RGB(160, 160, 160);
-    else if (nIndex == COLOR_GRAYTEXT)
-        return RGB(109, 109, 109);
-    else if (nIndex == COLOR_3DDKSHADOW)
-        return RGB(105, 105, 105);
-    else if (nIndex == COLOR_3DLIGHT)
-        return RGB(227, 227, 227);
-    else if (nIndex == COLOR_HOTLIGHT)
-        return RGB(0, 102, 204);
-    else if (nIndex == COLOR_GRADIENTACTIVECAPTION)
-        return RGB(185, 209, 234);
-    else if (nIndex == COLOR_GRADIENTINACTIVECAPTION)
-        return RGB(215, 228, 242);
-    
+    static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+    constexpr auto kTable = []() {
+        std::array<COLORREF, COLOR_MENUBAR + 1> t{};
+        t.fill(kUnset);
+        t[COLOR_SCROLLBAR]               = RGB(200, 200, 200);
+        t[COLOR_BACKGROUND]              = RGB(0, 0, 0);
+        t[COLOR_ACTIVECAPTION]           = RGB(153, 180, 209);
+        t[COLOR_INACTIVECAPTION]         = RGB(191, 205, 219);
+        t[COLOR_MENU]                    = RGB(240, 240, 240);
+        t[COLOR_WINDOW]                  = RGB(255, 255, 255);
+        t[COLOR_WINDOWFRAME]             = RGB(100, 100, 100);
+        t[COLOR_MENUTEXT]                = RGB(0, 0, 0);
+        t[COLOR_WINDOWTEXT]              = RGB(0, 0, 0);
+        t[COLOR_CAPTIONTEXT]             = RGB(0, 0, 0);
+        t[COLOR_ACTIVEBORDER]            = RGB(180, 180, 180);
+        t[COLOR_INACTIVEBORDER]          = RGB(244, 247, 252);
+        t[COLOR_APPWORKSPACE]            = RGB(171, 171, 171);
+        t[COLOR_HIGHLIGHT]               = RGB(0, 120, 212);
+        t[COLOR_HIGHLIGHTTEXT]           = RGB(255, 255, 255);
+        t[COLOR_BTNFACE]                 = RGB(240, 240, 240);
+        t[COLOR_BTNSHADOW]               = RGB(160, 160, 160);
+        t[COLOR_GRAYTEXT]                = RGB(109, 109, 109);
+        t[COLOR_BTNTEXT]                 = RGB(0, 0, 0);
+        t[COLOR_INACTIVECAPTIONTEXT]     = RGB(0, 0, 0);
+        t[COLOR_BTNHIGHLIGHT]            = RGB(255, 255, 255);
+        t[COLOR_3DDKSHADOW]              = RGB(105, 105, 105);
+        t[COLOR_3DLIGHT]                 = RGB(227, 227, 227);
+        t[COLOR_INFOTEXT]                = RGB(0, 0, 0);
+        t[COLOR_INFOBK]                  = RGB(255, 255, 255);
+        t[COLOR_HOTLIGHT]                = RGB(0, 102, 204);
+        t[COLOR_GRADIENTACTIVECAPTION]   = RGB(185, 209, 234);
+        t[COLOR_GRADIENTINACTIVECAPTION] = RGB(215, 228, 242);
+        t[COLOR_MENUHILIGHT]             = RGB(0, 120, 212);
+        t[COLOR_MENUBAR]                 = RGB(240, 240, 240);
+        return t;
+    }();
+    if (nIndex >= 0 && nIndex <= COLOR_MENUBAR && kTable[nIndex] != kUnset)
+        return kTable[nIndex];
     return GetSysColor_orig(nIndex);
 }
 
 static COLORREF GetCustomSysColor(INT nIndex)
 {
-    if (nIndex == COLOR_SCROLLBAR || nIndex == COLOR_BACKGROUND || nIndex == COLOR_MENU || nIndex == COLOR_WINDOW || nIndex == COLOR_INACTIVEBORDER || nIndex == COLOR_INFOBK ||
-        nIndex == COLOR_MENUBAR)
-        return RGB(0, 0, 0);
-    else if (nIndex == COLOR_GRADIENTACTIVECAPTION || nIndex == COLOR_INACTIVECAPTION)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 0, 0);
-    else if (nIndex == COLOR_ACTIVECAPTION || nIndex == COLOR_GRADIENTINACTIVECAPTION)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(32, 32, 32);
-    else if (nIndex == COLOR_ACTIVEBORDER)
-        return RGB(32, 32, 32);
-    else if (nIndex == COLOR_BTNSHADOW)
-        return RGB(32, 32, 32);
-    else if (nIndex == COLOR_WINDOWFRAME)
-        return RGB(96, 96, 96);
-    else if (nIndex == COLOR_BTNHIGHLIGHT)
-        return RGB(64, 64, 64);
-    else if (nIndex == COLOR_WINDOWTEXT)
-        return RGB(240, 240, 240);
-    else if (nIndex == COLOR_MENUTEXT || nIndex == COLOR_CAPTIONTEXT ||
-             nIndex == COLOR_BTNTEXT || nIndex == COLOR_INFOTEXT || nIndex == COLOR_HIGHLIGHTTEXT)
-        return RGB(255, 255, 255);
-    else if (nIndex == COLOR_APPWORKSPACE)
-        return RGB(8, 8, 8);
-    else if (nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 120, 215);
-    else if (nIndex == COLOR_BTNFACE)
-        return RGB(0, 0, 0);
-    else if (nIndex == COLOR_GRAYTEXT)
-        return RGB(128, 128, 128);
-    else if (nIndex == COLOR_INACTIVECAPTIONTEXT)
-        return RGB(160, 160, 160);
-    else if (nIndex == COLOR_3DDKSHADOW)
-        return RGB(16, 16, 16);
-    else if (nIndex == COLOR_3DLIGHT)
-        return RGB(4, 4, 4);
-    else if (nIndex == COLOR_HOTLIGHT)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 148, 251);
+    static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+    constexpr uint32_t kAccentMask =
+        (1u << COLOR_ACTIVECAPTION) |
+        (1u << COLOR_INACTIVECAPTION) |
+        (1u << COLOR_HIGHLIGHT) |
+        (1u << COLOR_HOTLIGHT) |
+        (1u << COLOR_GRADIENTACTIVECAPTION) |
+        (1u << COLOR_GRADIENTINACTIVECAPTION) |
+        (1u << COLOR_MENUHILIGHT);
 
-    return GetSysColor_orig(nIndex);
+    constexpr auto kTable = []() {
+        std::array<COLORREF, COLOR_MENUBAR + 1> t{};
+        t.fill(kUnset);
+        t[COLOR_SCROLLBAR]               = RGB(0, 0, 0);
+        t[COLOR_BACKGROUND]              = RGB(0, 0, 0);
+        t[COLOR_ACTIVECAPTION]           = RGB(32, 32, 32);
+        t[COLOR_INACTIVECAPTION]         = RGB(0, 0, 0);
+        t[COLOR_MENU]                    = RGB(0, 0, 0);
+        t[COLOR_WINDOW]                  = RGB(0, 0, 0);
+        t[COLOR_WINDOWFRAME]             = RGB(96, 96, 96);
+        t[COLOR_MENUTEXT]                = RGB(255, 255, 255);
+        t[COLOR_WINDOWTEXT]              = RGB(240, 240, 240);
+        t[COLOR_CAPTIONTEXT]             = RGB(255, 255, 255);
+        t[COLOR_ACTIVEBORDER]            = RGB(32, 32, 32);
+        t[COLOR_INACTIVEBORDER]          = RGB(0, 0, 0);
+        t[COLOR_APPWORKSPACE]            = RGB(8, 8, 8);
+        t[COLOR_HIGHLIGHT]               = RGB(0, 120, 215);
+        t[COLOR_HIGHLIGHTTEXT]           = RGB(255, 255, 255);
+        t[COLOR_BTNFACE]                 = RGB(0, 0, 0);
+        t[COLOR_BTNSHADOW]               = RGB(32, 32, 32);
+        t[COLOR_GRAYTEXT]                = RGB(128, 128, 128);
+        t[COLOR_BTNTEXT]                 = RGB(255, 255, 255);
+        t[COLOR_INACTIVECAPTIONTEXT]     = RGB(160, 160, 160);
+        t[COLOR_BTNHIGHLIGHT]            = RGB(64, 64, 64);
+        t[COLOR_3DDKSHADOW]              = RGB(16, 16, 16);
+        t[COLOR_3DLIGHT]                 = RGB(4, 4, 4);
+        t[COLOR_INFOTEXT]                = RGB(255, 255, 255);
+        t[COLOR_INFOBK]                  = RGB(0, 0, 0);
+        t[COLOR_HOTLIGHT]                = RGB(0, 148, 251);
+        t[COLOR_GRADIENTACTIVECAPTION]   = RGB(0, 0, 0);
+        t[COLOR_GRADIENTINACTIVECAPTION] = RGB(32, 32, 32);
+        t[COLOR_MENUHILIGHT]             = RGB(0, 120, 215);
+        t[COLOR_MENUBAR]                 = RGB(0, 0, 0);
+        return t;
+    }();
+    if (nIndex < 0 || nIndex > COLOR_MENUBAR || kTable[nIndex] == kUnset)
+        return GetSysColor_orig(nIndex);
+    if (g_settings.AccentColorize && (kAccentMask & (1u << nIndex)))
+        return g_settings.AccentColor;
+    return kTable[nIndex];
 }
 
 COLORREF WINAPI HookedGetSysColor(INT nIndex) 
@@ -1801,79 +1855,53 @@ HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT
             break;
 
         case ThemeClass::TaskManager:
-            switch (iPartId)
-            {
-                case 2: case 41:
-                case 42:
-                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(21, 21, 21) : *pColor;
-                    break;
-                case 3: case 20:
-                case 26:
-                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(0, 0, 0) : *pColor;
-                    break;
-                case 4:
-                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(8, 4, 0) : *pColor;
-                    break;
-                case 5:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(20, 8, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(0, 0, 0);
-                    break;
-                case 6:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(36, 12, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(12, 0, 0);
-                    break;
-                case 7:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(56, 16, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(24, 0, 0);
-                    break;
-                case 8:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(80, 20, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(40, 0, 0);
-                    break;
-                case 9:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(108, 24, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(60, 0, 0);
-                    break;
-                case 10:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(140, 24, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(84, 0, 0);
-                    break;
-                case 11:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(176, 32, 0);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(112, 0, 0);
-                    break;
-                case 12:
-                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(252, 104, 42);
-                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(140, 0, 0);
-                    break;
-                case 13:
-                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(241, 112, 122) : *pColor;
-                    break;
-                case 14: case 15:
-                case 16: case 17:
-                case 18: case 19:
-                case 24: case 25:
-                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(255, 255, 255) : *pColor;
-                    break;
-                case 21: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(97, 113, 186) : *pColor; break;
-                case 22: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(68, 79, 125) : *pColor; break;
-                case 23: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(64, 64, 64) : *pColor; break;
-                case 27: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 36, 44) : *pColor; break;
-                case 28: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 40, 56) : *pColor; break;
-                case 29: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 44, 68) : *pColor; break;
-                case 30: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 48, 80) : *pColor; break;
-                case 31: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 92) : *pColor; break;
-                case 32: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 104) : *pColor; break;
-                case 33: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 60, 116) : *pColor; break;
-                case 34: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 64, 128) : *pColor; break;
-                case 35: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 68, 140) : *pColor; break;
-                case 36: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 72, 152) : *pColor; break;
-                case 37: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 76, 164) : *pColor; break;
-                case 38: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(17, 125, 187) : *pColor; break;
-                case 39: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(34, 38, 55) : *pColor; break;
-                case 40: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(35, 45, 71) : *pColor; break;
+        {
+            static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+            struct TaskMgrPartColors { COLORREF fill; COLORREF text; };
+            constexpr auto kTaskMgrTable = []() {
+                std::array<TaskMgrPartColors, 43> t{};
+                t.fill({kUnset, kUnset});
+                t[2]  = t[41] = t[42] = {RGB(21, 21, 21), kUnset};
+                t[3]  = t[20] = t[26] = {RGB(0, 0, 0), kUnset};
+                t[4]  = {RGB(8, 4, 0), kUnset};
+                t[5]  = {RGB(20, 8, 0), RGB(0, 0, 0)};
+                t[6]  = {RGB(36, 12, 0), RGB(12, 0, 0)};
+                t[7]  = {RGB(56, 16, 0), RGB(24, 0, 0)};
+                t[8]  = {RGB(80, 20, 0), RGB(40, 0, 0)};
+                t[9]  = {RGB(108, 24, 0), RGB(60, 0, 0)};
+                t[10] = {RGB(140, 24, 0), RGB(84, 0, 0)};
+                t[11] = {RGB(176, 32, 0), RGB(112, 0, 0)};
+                t[12] = {RGB(252, 104, 42), RGB(140, 0, 0)};
+                t[13] = {RGB(241, 112, 122), kUnset};
+                t[14] = t[15] = t[16] = t[17] = t[18] = t[19] = t[24] = t[25] = {RGB(255, 255, 255), kUnset};
+                t[21] = {RGB(97, 113, 186), kUnset};
+                t[22] = {RGB(68, 79, 125), kUnset};
+                t[23] = {RGB(64, 64, 64), kUnset};
+                t[27] = {RGB(32, 36, 44), kUnset};
+                t[28] = {RGB(32, 40, 56), kUnset};
+                t[29] = {RGB(32, 44, 68), kUnset};
+                t[30] = {RGB(32, 48, 80), kUnset};
+                t[31] = {RGB(32, 52, 92), kUnset};
+                t[32] = {RGB(32, 52, 104), kUnset};
+                t[33] = {RGB(32, 60, 116), kUnset};
+                t[34] = {RGB(32, 64, 128), kUnset};
+                t[35] = {RGB(32, 68, 140), kUnset};
+                t[36] = {RGB(32, 72, 152), kUnset};
+                t[37] = {RGB(32, 76, 164), kUnset};
+                t[38] = {RGB(17, 125, 187), kUnset};
+                t[39] = {RGB(34, 38, 55), kUnset};
+                t[40] = {RGB(35, 45, 71), kUnset};
+                return t;
+            }();
+            if (iPartId >= 0 && static_cast<size_t>(iPartId) < kTaskMgrTable.size()) {
+                const auto& entry = kTaskMgrTable[iPartId];
+                if (iPropId == TMT_FILLCOLOR && entry.fill != kUnset)
+                    *pColor = entry.fill;
+                else if (iPropId == TMT_TEXTCOLOR && entry.text != kUnset)
+                    *pColor = entry.text;
             }
             return S_OK;
+        }
 
         default:
             break;
@@ -1893,69 +1921,113 @@ HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT
     return hr;
 }
 
-HRESULT CreateBoundD2DRenderTarget(HDC hdc, LPCRECT pRect, ID2D1Factory* pFactory, ID2D1DCRenderTarget** ppRenderTarget)
+BOOL DrawWithD2DImpl(HDC hdc, LPCRECT pRect,
+                     void (*drawFn)(ID2D1DCRenderTarget*, ID2D1SolidColorBrush*, void*),
+                     void* ctx)
 {
-    if (!pFactory || !ppRenderTarget)
-        return E_INVALIDARG;
+    if (!g_d2dFactory || !hdc || !pRect)
+        return FALSE;
 
-    D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-        NULL,
-        NULL,
-        D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
-        D2D1_FEATURE_LEVEL_DEFAULT
-    );
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> renderTarget;
-    HRESULT hr = pFactory->CreateDCRenderTarget(&rtProps, &renderTarget);
-    if (FAILED(hr)) {
-        Wh_Log(L"Failed to create DC target [ERROR]: 0x%08X\n", hr);
-        return hr;
+    AcquireSRWLockExclusive(&g_d2dRenderLock);
+    if (!g_d2dRenderTarget)
+    {
+        D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
+            D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            0.0f, 0.0f,
+            D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
+            D2D1_FEATURE_LEVEL_DEFAULT
+        );
+        HRESULT hr = g_d2dFactory->CreateDCRenderTarget(&rtProps, &g_d2dRenderTarget);
+        if (FAILED(hr)) {
+            Wh_Log(L"Failed to create DC target [ERROR]: 0x%08X\n", hr);
+            ReleaseSRWLockExclusive(&g_d2dRenderLock);
+            return FALSE;
+        }
+        hr = g_d2dRenderTarget->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &g_d2dBrush);
+        if (FAILED(hr)) {
+            ReleaseD2DRenderTarget();
+            ReleaseSRWLockExclusive(&g_d2dRenderLock);
+            return FALSE;
+        }
     }
 
-    hr = renderTarget->BindDC(hdc, pRect);
+    HRESULT hr = g_d2dRenderTarget->BindDC(hdc, pRect);
     if (FAILED(hr)) {
         Wh_Log(L"Failed to Bind DC target [ERROR]: 0x%08X\n", hr);
-        return hr;
+        if (hr == D2DERR_RECREATE_TARGET)
+            ReleaseD2DRenderTarget();
+        ReleaseSRWLockExclusive(&g_d2dRenderLock);
+        return FALSE;
     }
-    *ppRenderTarget = renderTarget.Detach();
-    return S_OK;
+
+    g_d2dRenderTarget->BeginDraw();
+    drawFn(g_d2dRenderTarget, g_d2dBrush, ctx);
+    hr = g_d2dRenderTarget->EndDraw();
+    if (FAILED(hr)) {
+        Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr);
+        if (hr == D2DERR_RECREATE_TARGET)
+            ReleaseD2DRenderTarget();
+        ReleaseSRWLockExclusive(&g_d2dRenderLock);
+        return FALSE;
+    }
+
+    ReleaseSRWLockExclusive(&g_d2dRenderLock);
+    return TRUE;
 }
+
+template <typename DrawFn>
+__forceinline BOOL DrawWithD2D(HDC hdc, LPCRECT pRect, DrawFn&& drawFn)
+{
+    return DrawWithD2DImpl(
+        hdc, pRect,
+        [](ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* brush, void* p) {
+            (*static_cast<DrawFn*>(p))(rt, brush);
+        },
+        &drawFn);
+}
+
+struct CachedBitmap
+{
+    HDC hdc = nullptr;
+    INT w = 0;
+    INT h = 0;
+    explicit operator bool() const { return hdc != nullptr; }
+};
 
 class CThemeCache
 {
 public:
     SRWLOCK lock = SRWLOCK_INIT;
-    std::array<HDC, 4> pushbutton{};
-    std::array<HDC, 8> radiobutton{};
-    std::array<HDC, 20> checkbutton{};
-    std::array<HDC, 4> commandlinkbutton{};
-    std::array<HDC, 4> commandlinkglyph{};
-    std::array<HDC, 14> listview{};
-    std::array<HDC, 4> scrollbar{};
-    std::array<HDC, 4> tab{};
-    std::array<HDC, 8> combobox{};
-    std::array<HDC, 4> editbox{};
-    std::array<HDC, 5> treeview{};
-    std::array<HDC, 8> treeviewglyph{};
-    std::array<HDC, 6> itemsview{};
-    std::array<HDC, 10> progressbar{};
-    std::array<HDC, 2> indeterminatebar{};
-    std::array<HDC, 2> trackbar{};
-    std::array<HDC, 24> trackbarthumb{};
-    std::array<HDC, 2> header{};
-    std::array<HDC, 1> previewseparator{};
-    std::array<HDC, 4> modulebutton{};
-    std::array<HDC, 4> modulelocationbutton{};
-    std::array<HDC, 8> modulesplitbutton{};
-    std::array<HDC, 12> navigationbutton{};
-    std::array<HDC, 1> navigationdivider{};
-    std::array<HDC, 5> toolbarbutton{};
-    std::array<HDC, 4> addressband{};
-    std::array<HDC, 4> menuitem{};
-    std::array<HDC, 1> dragdrop{};
-    std::array<HDC, 8> spin{};
+    std::array<CachedBitmap, 4> pushbutton{};
+    std::array<CachedBitmap, 8> radiobutton{};
+    std::array<CachedBitmap, 20> checkbutton{};
+    std::array<CachedBitmap, 4> commandlinkbutton{};
+    std::array<CachedBitmap, 4> commandlinkglyph{};
+    std::array<CachedBitmap, 14> listview{};
+    std::array<CachedBitmap, 4> scrollbar{};
+    std::array<CachedBitmap, 4> tab{};
+    std::array<CachedBitmap, 8> combobox{};
+    std::array<CachedBitmap, 4> editbox{};
+    std::array<CachedBitmap, 5> treeview{};
+    std::array<CachedBitmap, 8> treeviewglyph{};
+    std::array<CachedBitmap, 6> itemsview{};
+    std::array<CachedBitmap, 10> progressbar{};
+    std::array<CachedBitmap, 2> indeterminatebar{};
+    std::array<CachedBitmap, 2> trackbar{};
+    std::array<CachedBitmap, 24> trackbarthumb{};
+    std::array<CachedBitmap, 2> header{};
+    std::array<CachedBitmap, 1> previewseparator{};
+    std::array<CachedBitmap, 4> modulebutton{};
+    std::array<CachedBitmap, 4> modulelocationbutton{};
+    std::array<CachedBitmap, 8> modulesplitbutton{};
+    std::array<CachedBitmap, 12> navigationbutton{};
+    std::array<CachedBitmap, 1> navigationdivider{};
+    std::array<CachedBitmap, 5> toolbarbutton{};
+    std::array<CachedBitmap, 4> addressband{};
+    std::array<CachedBitmap, 4> menuitem{};
+    std::array<CachedBitmap, 1> dragdrop{};
+    std::array<CachedBitmap, 8> spin{};
 
     BOOL CachePushButton(INT, INT);
     BOOL CacheRadioButton(LPCRECT, INT, INT);
@@ -1965,7 +2037,6 @@ public:
     BOOL CacheListItem(INT, INT, INT);
     BOOL CacheListGroupHeader(INT, INT, INT);
     BOOL CacheScrollbar(INT, INT, INT);
-    BOOL CacheScrollArrow(INT, INT);
     BOOL CacheTab(INT, INT);
     BOOL CacheCombobox(INT, INT, INT);
     BOOL CacheEditBox(INT, INT, INT);
@@ -1990,14 +2061,14 @@ public:
     BOOL CacheDragDrop();
     BOOL CacheSpinButton(INT, INT, INT);
 
-    BOOL DrawCachedImpl(HDC* slots, size_t count, INT index,
+    BOOL DrawCachedImpl(CachedBitmap* slots, size_t count, INT index,
                         BOOL (*cacheFn)(void*), void* ctx,
                         HDC hdc, LPCRECT pRect,
                         INT left, INT top, INT right, INT bottom,
                         BOOL clearBlack);
 
     template <size_t N, typename CacheFn>
-    __forceinline BOOL DrawCached(std::array<HDC, N>& slots, INT index, CacheFn&& cacheFn,
+    __forceinline BOOL DrawCached(std::array<CachedBitmap, N>& slots, INT index, CacheFn&& cacheFn,
                                   HDC hdc, LPCRECT pRect,
                                   INT left = 0, INT top = 0, INT right = 0, INT bottom = 0,
                                   BOOL clearBlack = FALSE)
@@ -2008,12 +2079,12 @@ public:
             &cacheFn, hdc, pRect, left, top, right, bottom, clearBlack);
     }
 
-    BOOL CreateDIB(HDC& elementHdc, INT Width, INT Height)
+    BOOL CreateDIB(CachedBitmap& slot, INT Width, INT Height)
     {
-        if (elementHdc)
-            DeleteHDC(elementHdc);
+        if (slot.hdc)
+            DeleteHDC(slot);
 
-        if (!(elementHdc = CreateCompatibleDC(NULL)))
+        if (!(slot.hdc = CreateCompatibleDC(NULL)))
             return FALSE;
 
         BITMAPINFO bmi = {};
@@ -2025,88 +2096,63 @@ public:
         bmi.bmiHeader.biCompression = BI_RGB;
         
         VOID* pvBits;
-        HBITMAP hBitmap = CreateDIBSection(elementHdc, &bmi, DIB_RGB_COLORS, &pvBits, nullptr, 0);
+        HBITMAP hBitmap = CreateDIBSection(slot.hdc, &bmi, DIB_RGB_COLORS, &pvBits, nullptr, 0);
         if (!hBitmap) {
-            DeleteDC(std::exchange(elementHdc, nullptr));
+            DeleteDC(std::exchange(slot.hdc, nullptr));
             return FALSE;
         }
         
-        SelectObject(elementHdc, hBitmap);
+        SelectObject(slot.hdc, hBitmap);
+        slot.w = Width;
+        slot.h = Height;
         return TRUE;
     }
 
     VOID ClearCache()
     {
         AcquireSRWLockExclusive(&lock);
-        for (HDC& hDC : pushbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : radiobutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : checkbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : commandlinkbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : commandlinkglyph)
-            DeleteHDC(hDC);
-        for (HDC& hDC : listview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : scrollbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : tab)
-            DeleteHDC(hDC);
-        for (HDC& hDC : combobox)
-            DeleteHDC(hDC);
-        for (HDC& hDC : editbox)
-            DeleteHDC(hDC);
-        for (HDC& hDC : treeview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : treeviewglyph)
-            DeleteHDC(hDC);
-        for (HDC& hDC : itemsview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : progressbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : indeterminatebar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : trackbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : trackbarthumb)
-            DeleteHDC(hDC);
-        for (HDC& hDC : header)
-            DeleteHDC(hDC);
-        for (HDC& hDC : previewseparator)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulebutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulelocationbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulesplitbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : navigationbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : navigationdivider)
-            DeleteHDC(hDC);
-        for (HDC& hDC : toolbarbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : addressband)
-            DeleteHDC(hDC);
-        for (HDC& hDC : menuitem)
-            DeleteHDC(hDC);
-        for (HDC& hDC : dragdrop)
-            DeleteHDC(hDC);
-        for (HDC& hDC : spin)
-            DeleteHDC(hDC);
+        for (auto& s : pushbutton) DeleteHDC(s);
+        for (auto& s : radiobutton) DeleteHDC(s);
+        for (auto& s : checkbutton) DeleteHDC(s);
+        for (auto& s : commandlinkbutton) DeleteHDC(s);
+        for (auto& s : commandlinkglyph) DeleteHDC(s);
+        for (auto& s : listview) DeleteHDC(s);
+        for (auto& s : scrollbar) DeleteHDC(s);
+        for (auto& s : tab) DeleteHDC(s);
+        for (auto& s : combobox) DeleteHDC(s);
+        for (auto& s : editbox) DeleteHDC(s);
+        for (auto& s : treeview) DeleteHDC(s);
+        for (auto& s : treeviewglyph) DeleteHDC(s);
+        for (auto& s : itemsview) DeleteHDC(s);
+        for (auto& s : progressbar) DeleteHDC(s);
+        for (auto& s : indeterminatebar) DeleteHDC(s);
+        for (auto& s : trackbar) DeleteHDC(s);
+        for (auto& s : trackbarthumb) DeleteHDC(s);
+        for (auto& s : header) DeleteHDC(s);
+        for (auto& s : previewseparator) DeleteHDC(s);
+        for (auto& s : modulebutton) DeleteHDC(s);
+        for (auto& s : modulelocationbutton) DeleteHDC(s);
+        for (auto& s : modulesplitbutton) DeleteHDC(s);
+        for (auto& s : navigationbutton) DeleteHDC(s);
+        for (auto& s : navigationdivider) DeleteHDC(s);
+        for (auto& s : toolbarbutton) DeleteHDC(s);
+        for (auto& s : addressband) DeleteHDC(s);
+        for (auto& s : menuitem) DeleteHDC(s);
+        for (auto& s : dragdrop) DeleteHDC(s);
+        for (auto& s : spin) DeleteHDC(s);
         ReleaseSRWLockExclusive(&lock);
     }
 
-    VOID DeleteHDC(HDC& hDC)
-{
-    if (hDC) {
-        HBITMAP hBmp = (HBITMAP)GetCurrentObject(hDC, OBJ_BITMAP);
-        DeleteDC(std::exchange(hDC, nullptr));
-        DeleteObject(hBmp);
+    VOID DeleteHDC(CachedBitmap& slot)
+    {
+        if (slot.hdc) {
+            HBITMAP hBmp = (HBITMAP)GetCurrentObject(slot.hdc, OBJ_BITMAP);
+            DeleteDC(std::exchange(slot.hdc, nullptr));
+            DeleteObject(hBmp);
+            slot.w = 0;
+            slot.h = 0;
+        }
     }
-}
 
     ~CThemeCache()
     {
@@ -2115,17 +2161,14 @@ public:
 };
 CThemeCache g_themeCache;
 
-VOID DrawNineGridStretch(HDC hdc, HDC& srcDC, LPCRECT dstRect, INT left = 0, INT top = 0, INT right = 0, INT bottom = 0)
+VOID DrawNineGridStretch(HDC hdc, const CachedBitmap& src, LPCRECT dstRect, INT left = 0, INT top = 0, INT right = 0, INT bottom = 0)
 {
-    if (!hdc || !srcDC)
+    if (!hdc || !src.hdc)
         return;
-    
-    HBITMAP hBmp = (HBITMAP)GetCurrentObject(srcDC, OBJ_BITMAP);
-    BITMAP bmp = {};
-    GetObject(hBmp, sizeof(bmp), &bmp);
 
-    INT srcW = bmp.bmWidth;
-    INT srcH = bmp.bmHeight;
+    HDC srcDC = src.hdc;
+    INT srcW = src.w;
+    INT srcH = src.h;
     INT dstW = dstRect->right - dstRect->left;
     INT dstH = dstRect->bottom - dstRect->top;
 
@@ -2212,7 +2255,7 @@ VOID DrawNineGridStretch(HDC hdc, HDC& srcDC, LPCRECT dstRect, INT left = 0, INT
     }
 }
 
-BOOL CThemeCache::DrawCachedImpl(HDC* slots, size_t count, INT index,
+BOOL CThemeCache::DrawCachedImpl(CachedBitmap* slots, size_t count, INT index,
                                  BOOL (*cacheFn)(void*), void* ctx,
                                  HDC hdc, LPCRECT pRect,
                                  INT left, INT top, INT right, INT bottom,
@@ -2233,7 +2276,7 @@ BOOL CThemeCache::DrawCachedImpl(HDC* slots, size_t count, INT index,
     ReleaseSRWLockShared(&lock);
 
     AcquireSRWLockExclusive(&lock);
-    BOOL ok = slots[index] != nullptr || cacheFn(ctx);
+    BOOL ok = slots[index].hdc != nullptr || cacheFn(ctx);
     if (ok)
     {
         if (clearBlack)
@@ -2269,12 +2312,7 @@ BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
         width = 20 * scale, height = 17 * scale;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.scrollbar[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.scrollbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(scrollbar[stateIndex], width, height))
         return FALSE;
 
     D2D1_RECT_F Rect;
@@ -2286,27 +2324,24 @@ BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
         Rect = D2D1::RectF(width*0.25, 0, width-width*0.25, height);
     else if (iPartId == SBP_THUMBBTNHORZ)
         Rect = D2D1::RectF(0, height*0.25, width, height-height*0.25);
-    
+
     D2D1_COLOR_F Color = (iStateId == SCRBS_NORMAL) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(160, 224, 224, 224);
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(Color, &brush);
     D2D1_ROUNDED_RECT rr = {Rect, cornerRadius, cornerRadius};
+    RECT rc = { 0, 0, width, height};
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rr, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    if (!DrawWithD2D(scrollbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(Color);
+        pRenderTarget->FillRoundedRectangle(&rr, brush);
+    })) {
+        DeleteHDC(scrollbar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
 BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
     if (iPartId != SBP_ARROWBTN || !g_d2dFactory)
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> dcRenderTarget = nullptr;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &dcRenderTarget)))
         return FALSE;
 
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
@@ -2329,8 +2364,6 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else 
         arrowColor = MyD2D1Color(128, 160, 160, 160);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    dcRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
     D2D1_POINT_2F points[6] = {};
     if ((iStateId > ABS_UPNORMAL && iStateId <= ABS_UPDISABLED) || iStateId == ABS_UPHOVER)
     {
@@ -2371,29 +2404,27 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
 
-    dcRenderTarget->BeginDraw();
-
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> triangleGeo = nullptr;
-    if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&triangleGeo)))
-    {
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink = nullptr;
-        if (SUCCEEDED(triangleGeo->Open(&sink)))
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* dcRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        ComPtr<ID2D1PathGeometry> triangleGeo = nullptr;
+        if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&triangleGeo)))
         {
-            sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
-            sink->AddLine(points[1]);
-            sink->AddLine(points[2]);
-            sink->AddLine(points[3]);
-            sink->AddLine(points[4]);
-            sink->AddLine(points[5]);
-            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-            sink->Close();
+            ComPtr<ID2D1GeometrySink> sink = nullptr;
+            if (SUCCEEDED(triangleGeo->Open(&sink)))
+            {
+                sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddLine(points[1]);
+                sink->AddLine(points[2]);
+                sink->AddLine(points[3]);
+                sink->AddLine(points[4]);
+                sink->AddLine(points[5]);
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink->Close();
 
-            dcRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
+                dcRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+            }
         }
-    }
-    auto hr = dcRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    });
 }
 
 BOOL PaintPushButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT pClipRect)
@@ -2420,12 +2451,7 @@ BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
     INT width = 18, height = 18;
     FLOAT cornerRadius = 3.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.pushbutton[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.pushbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(pushbutton[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT rr = {
@@ -2439,16 +2465,16 @@ BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
         (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64)  :
                                      MyD2D1Color(96, 80, 80, 80);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 112, 112, 112), &borderBrush);
-    
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rr, fillBrush.Get());
-    pRenderTarget->DrawRoundedRectangle(&rr, borderBrush.Get(), scale);
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(pushbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&rr, brush);
+        brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+        pRenderTarget->DrawRoundedRectangle(&rr, brush, scale);
+    })) {
+        DeleteHDC(pushbutton[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -2469,12 +2495,7 @@ BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
 {
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
     FLOAT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
-    if (!g_themeCache.CreateDIB(g_themeCache.radiobutton[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, (INT)width, (INT)height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.radiobutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(radiobutton[stateIndex], width, height))
         return FALSE;
 
     FLOAT diameter = width - 1.f;
@@ -2524,27 +2545,28 @@ BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
             break;
     }
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(radioColor, &brush);
+    RECT rc = { 0, 0, (INT)width, (INT)height};
+    if (!DrawWithD2D(radiobutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(radioColor);
+        pRenderTarget->FillEllipse(outerEllipse, brush);
+        brush->SetColor(borderColor);
+        pRenderTarget->DrawEllipse(outerEllipse, brush, scale);
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillEllipse(outerEllipse, brush.Get());
-    brush->SetColor(borderColor);
-    pRenderTarget->DrawEllipse(outerEllipse, brush.Get(), scale);
+        if (innerRatio > 0.f)
+        {
+            FLOAT innerDiameter = diameter * innerRatio;
+            D2D1_ELLIPSE innerEllipse = D2D1::Ellipse(
+                D2D1::Point2F(x + diameter / 2.f, y + diameter / 2.f),
+                innerDiameter / 2.f, innerDiameter / 2.f
+            );
 
-    if (innerRatio > 0.f)
-    {
-        FLOAT innerDiameter = diameter * innerRatio;
-        D2D1_ELLIPSE innerEllipse = D2D1::Ellipse(
-            D2D1::Point2F(x + diameter / 2.f, y + diameter / 2.f),
-            innerDiameter / 2.f, innerDiameter / 2.f
-        );
-
-        pRenderTarget->CreateSolidColorBrush(innerColor, &brush);
-        pRenderTarget->FillEllipse(innerEllipse, brush.Get());
+            brush->SetColor(innerColor);
+            pRenderTarget->FillEllipse(innerEllipse, brush);
+        }
+    })) {
+        DeleteHDC(radiobutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2567,14 +2589,9 @@ BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
     FLOAT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
     FLOAT cornerRadius = 3.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.checkbutton[stateIndex], width, height))
+    if (!CreateDIB(checkbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, (INT)width, (INT)height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.checkbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = {
         D2D1::RectF(0, 0, width, height),
         cornerRadius, cornerRadius
@@ -2615,53 +2632,53 @@ BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
         case CBS_IMPLICITDISABLED: case CBS_EXCLUDEDDISABLED:
             fillColor = MyD2D1Color(96, 96, 96);
     }
-    pRenderTarget->BeginDraw();
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &Brush);
-    pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
+    RECT rc = { 0, 0, (INT)width, (INT)height};
+    if (!DrawWithD2D(checkbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> glyphBrush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0), &glyphBrush);
-
-    if (iStateId >= CBS_UNCHECKEDNORMAL && iStateId <= CBS_UNCHECKEDDISABLED)
-    {
-        Brush->SetColor(borderColor);
-        pRenderTarget->DrawRoundedRectangle
-        (D2D1_ROUNDED_RECT(D2D1::RectF(.5f, .5f, width - .5f, height - .5f), cornerRadius, cornerRadius), Brush.Get(), scale);
-    }
-    if (iStateId > CBS_UNCHECKEDDISABLED)
-    {       
-        if ((iStateId >= CBS_CHECKEDNORMAL && iStateId <= CBS_CHECKEDDISABLED) ||
-            (iStateId >= CBS_IMPLICITNORMAL && iStateId <= CBS_IMPLICITDISABLED)) // Checkmark
+        if (iStateId >= CBS_UNCHECKEDNORMAL && iStateId <= CBS_UNCHECKEDDISABLED)
         {
-            FLOAT centerX = width/2.f - 2*scale;
-            FLOAT centerY = height/2.f + 2.5*scale;
-            FLOAT rightLen = width *.65f ;
-            FLOAT leftLen  = width *.3f;
-
-            DOUBLE dxyR = rightLen * 0.7071067;
-
-            DOUBLE dxL = leftLen * 0.5;
-            DOUBLE dyL = leftLen * 0.8660254;
-
-            D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY);
-            D2D1_POINT_2F ptLeft  = D2D1::Point2F(ptTip.x - dxL, ptTip.y - dyL);
-            D2D1_POINT_2F ptRight = D2D1::Point2F(ptTip.x + dxyR, ptTip.y - dxyR);
-
-            pRenderTarget->DrawLine(ptLeft, ptTip, glyphBrush.Get(), scale * 1.2f);
-            pRenderTarget->DrawLine(ptTip, ptRight, glyphBrush.Get(), scale * 1.2f);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle
+            (D2D1_ROUNDED_RECT(D2D1::RectF(.5f, .5f, width - .5f, height - .5f), cornerRadius, cornerRadius), brush, scale);
         }
-        if (iStateId >= CBS_EXCLUDEDNORMAL && iStateId <= CBS_EXCLUDEDDISABLED) // X
-        {
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/3.f)), (D2D1::Point2F(width *.7f, height/1.5f)), glyphBrush.Get());
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/1.5f)), (D2D1::Point2F(width *.7f, height/3.f)), glyphBrush.Get()); 
+        if (iStateId > CBS_UNCHECKEDDISABLED)
+        {       
+            brush->SetColor(MyD2D1Color(0, 0, 0));
+            if ((iStateId >= CBS_CHECKEDNORMAL && iStateId <= CBS_CHECKEDDISABLED) ||
+                (iStateId >= CBS_IMPLICITNORMAL && iStateId <= CBS_IMPLICITDISABLED)) // Checkmark
+            {
+                FLOAT centerX = width/2.f - 2*scale;
+                FLOAT centerY = height/2.f + 2.5*scale;
+                FLOAT rightLen = width *.65f ;
+                FLOAT leftLen  = width *.3f;
+
+                DOUBLE dxyR = rightLen * 0.7071067;
+
+                DOUBLE dxL = leftLen * 0.5;
+                DOUBLE dyL = leftLen * 0.8660254;
+
+                D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY);
+                D2D1_POINT_2F ptLeft  = D2D1::Point2F(ptTip.x - dxL, ptTip.y - dyL);
+                D2D1_POINT_2F ptRight = D2D1::Point2F(ptTip.x + dxyR, ptTip.y - dxyR);
+
+                pRenderTarget->DrawLine(ptLeft, ptTip, brush, scale * 1.2f);
+                pRenderTarget->DrawLine(ptTip, ptRight, brush, scale * 1.2f);
+            }
+            if (iStateId >= CBS_EXCLUDEDNORMAL && iStateId <= CBS_EXCLUDEDDISABLED) // X
+            {
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/3.f)), (D2D1::Point2F(width *.7f, height/1.5f)), brush);
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/1.5f)), (D2D1::Point2F(width *.7f, height/3.f)), brush); 
+            }
+            if (iStateId >= CBS_MIXEDNORMAL && iStateId <= CBS_MIXEDDISABLED) // Minus
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/2.f)), (D2D1::Point2F(width *.7f, height/2.f)), brush);        
         }
-        if (iStateId >= CBS_MIXEDNORMAL && iStateId <= CBS_MIXEDDISABLED) // Minus
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/2.f)), (D2D1::Point2F(width *.7f, height/2.f)), glyphBrush.Get());        
+    })) {
+        DeleteHDC(checkbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2670,60 +2687,51 @@ BOOL PaintGroupBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT pC
     if (!g_d2dFactory)
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     const FLOAT radius = 4.0f;
     const FLOAT x = 0.5f;
     const FLOAT y = 0.5f;
     const FLOAT width = static_cast<FLOAT>RECTWIDTH(pRect) - 0.5f;
     const FLOAT h = static_cast<FLOAT>RECTHEIGHT(pRect) - 0.5f;
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(96, 96, 96));
 
-    pRenderTarget->BeginDraw();
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        g_d2dFactory->CreatePathGeometry(&geometry);
+        geometry->Open(&sink);
+        
+        if (!pClippedRect) // Top line if label does clip it
+        {
+            sink->BeginFigure(D2D1::Point2F(radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddLine(D2D1::Point2F(width - radius, y));
+        }
+        else
+            sink->BeginFigure(D2D1::Point2F(width - radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
 
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> geometry;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-    g_d2dFactory->CreatePathGeometry(&geometry);
-    geometry->Open(&sink);
-    
-    if (!pClippedRect) // Top line if label does clip it
-    {
-        sink->BeginFigure(D2D1::Point2F(radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddLine(D2D1::Point2F(width - radius, y));
-    }
-    else
-        sink->BeginFigure(D2D1::Point2F(width - radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
-
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(width, h - radius));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - radius, h), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(radius, h));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, h - radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(x, radius));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(radius + 1.f, y), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    if (pClippedRect && (FLOAT)(pClippedRect->top) == (FLOAT)pRect->top) 
-    {
-        // Clipped rect sides
-        const FLOAT cx = static_cast<FLOAT>(pClippedRect->left) + radius - .5f;
-        const FLOAT cx2 = static_cast<FLOAT>(pClippedRect->right) - radius;
-        // Top line right side of the label
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(cx, .5f),
-            D2D1::Point2F(cx2, .5f),
-            brush.Get()
-        );
-    }
-    sink->Close();
-    pRenderTarget->DrawGeometry(geometry.Get(), brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-
-    return TRUE;
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(width, h - radius));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - radius, h), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(radius, h));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, h - radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(x, radius));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(radius + 1.f, y), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        if (pClippedRect && (FLOAT)(pClippedRect->top) == (FLOAT)pRect->top) 
+        {
+            // Clipped rect sides
+            const FLOAT cx = static_cast<FLOAT>(pClippedRect->left) + radius - .5f;
+            const FLOAT cx2 = static_cast<FLOAT>(pClippedRect->right) - radius;
+            // Top line right side of the label
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(cx, .5f),
+                D2D1::Point2F(cx2, .5f),
+                brush
+            );
+        }
+        sink->Close();
+        pRenderTarget->DrawGeometry(geometry.Get(), brush);
+    });
 }
 
 BOOL PaintCommandLink(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2746,41 +2754,38 @@ BOOL CThemeCache::CacheCommandlinkButton(INT iStateId, INT stateIndex)
     INT width = 18, height = 18;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.commandlinkbutton[stateIndex], width, height))
+    if (!CreateDIB(commandlinkbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.commandlinkbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = { D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius};
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->BeginDraw();
-    switch (iStateId)
-    {
-        case CMDLS_NORMAL:
-        case CMDLS_DISABLED:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0, 0), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_HOT:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 144, 144, 144), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_PRESSED:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(64, 144, 144, 144), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_DEFAULTED:
-        case CMDLS_DEFAULTED_ANIMATING:
-            roundedRect = {D2D1::RectF(1.f * scale, 1.f * scale, width - 1.f * scale, height - 1.f * scale), cornerRadius - 1.f, cornerRadius - 1.f};
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush.Get(), 2.f * scale);
-            break;
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(commandlinkbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        switch (iStateId)
+        {
+            case CMDLS_NORMAL:
+            case CMDLS_DISABLED:
+                brush->SetColor(MyD2D1Color(0, 0, 0, 0));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_HOT:
+                brush->SetColor(MyD2D1Color(96, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_PRESSED:
+                brush->SetColor(MyD2D1Color(64, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_DEFAULTED:
+            case CMDLS_DEFAULTED_ANIMATING:
+                roundedRect = {D2D1::RectF(1.f * scale, 1.f * scale, width - 1.f * scale, height - 1.f * scale), cornerRadius - 1.f, cornerRadius - 1.f};
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, 2.f * scale);
+                break;
+        }
+    })) {
+        DeleteHDC(commandlinkbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2803,14 +2808,9 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
     INT x = 0;
     INT width = 20 * scale, height = 20 * scale;
-    if (!g_themeCache.CreateDIB(g_themeCache.commandlinkglyph[stateIndex], width, height))
+    if (!CreateDIB(commandlinkglyph[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.commandlinkglyph[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     FLOAT tailScale = 1.f;
     D2D1_COLOR_F arrowColor = MyD2D1Color(192, 192, 192);
     if (iStateId == CMDLGS_HOT || iStateId == CMDLGS_PRESSED) {
@@ -2821,9 +2821,6 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     else if (iStateId == CMDLGS_DISABLED)
         arrowColor = MyD2D1Color(160, 160, 160);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
-
     FLOAT centerY = height / 2.f;
     FLOAT tailLength = width * tailScale;
     FLOAT tailStartX = x;
@@ -2832,24 +2829,28 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     FLOAT headSpan = tailLength * 0.4f;
     FLOAT headOffset = headSpan * 0.7071f; // 45 degrees
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(
-    D2D1::Point2F(x, centerY),
-    D2D1::Point2F(tailLength, centerY),
-    brush.Get(), 1.f
-    );
-    pRenderTarget->DrawLine(
-        D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
-        D2D1::Point2F(tailEndX, centerY),
-        brush.Get(), 1.f
-    );
-    pRenderTarget->DrawLine(
-        D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
-        D2D1::Point2F(tailEndX, centerY),
-        brush.Get()
-    );  
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(commandlinkglyph[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(x, centerY),
+            D2D1::Point2F(tailLength, centerY),
+            brush, 1.f
+        );
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
+            D2D1::Point2F(tailEndX, centerY),
+            brush, 1.f
+        );
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
+            D2D1::Point2F(tailEndX, centerY),
+            brush
+        );
+    })) {
+        DeleteHDC(commandlinkglyph[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -2881,61 +2882,54 @@ BOOL CThemeCache::CacheCombobox(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 3.f * scale;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.combobox[stateIndex], width, height))
-        return FALSE;
-    
-    // Direct2D render target
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.combobox[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(combobox[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT roundedRect = {D2D1::RectF(0.5, 0.5, width - .5f, height - .5f), cornerRadius, cornerRadius};
-
-    pRenderTarget->BeginDraw();
-    if (iPartId == CP_READONLY)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == PBS_HOT)      ? MyD2D1Color(128, 96, 96, 96) : 
-                                 (iStateId == PBS_PRESSED)  ? MyD2D1Color(180, 60, 60, 60) :
-                                 (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64) :
-                                                              MyD2D1Color(96, 80, 80, 80);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &Brush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
-
-        Brush->SetColor(MyD2D1Color(96, 112, 112, 112));
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, Brush.Get(), scale);
-    }
-    else if (iPartId == CP_BORDER)
-    {
-        D2D1_COLOR_F borderColor = (iStateId == CBXS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 128, 128, 128);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), scale);
-
-        if (iStateId == CBXS_PRESSED) 
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(combobox[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == CP_READONLY)
         {
-            borderBrush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
-            pRenderTarget->DrawLine(
-                D2D1::Point2F(cornerRadius/2 - 1.f * scale, height - 1.5f),
-                D2D1::Point2F(width - cornerRadius/2 + 1.f *scale, height - 1.5f),
-                borderBrush.Get()
-            );
-            pRenderTarget->DrawLine(
-                D2D1::Point2F(2.f * scale, height - .5f),
-                D2D1::Point2F(width - 2.f * scale, height - .5f),
-                borderBrush.Get()
-            );
+            D2D1_COLOR_F fillColor = (iStateId == PBS_HOT)      ? MyD2D1Color(128, 96, 96, 96) : 
+                                     (iStateId == PBS_PRESSED)  ? MyD2D1Color(180, 60, 60, 60) :
+                                     (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64) :
+                                                                  MyD2D1Color(96, 80, 80, 80);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+
+            brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, scale);
         }
-        else if (iStateId == CBXS_DISABLED)
+        else if (iPartId == CP_BORDER)
         {
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 80, 80, 80), &Brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
+            D2D1_COLOR_F borderColor = (iStateId == CBXS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 128, 128, 128);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, scale);
+
+            if (iStateId == CBXS_PRESSED) 
+            {
+                brush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+                pRenderTarget->DrawLine(
+                    D2D1::Point2F(cornerRadius/2 - 1.f * scale, height - 1.5f),
+                    D2D1::Point2F(width - cornerRadius/2 + 1.f *scale, height - 1.5f),
+                    brush
+                );
+                pRenderTarget->DrawLine(
+                    D2D1::Point2F(2.f * scale, height - .5f),
+                    D2D1::Point2F(width - 2.f * scale, height - .5f),
+                    brush
+                );
+            }
+            else if (iStateId == CBXS_DISABLED)
+            {
+                brush->SetColor(MyD2D1Color(96, 80, 80, 80));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+            }
         }
+    })) {
+        DeleteHDC(combobox[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2977,51 +2971,44 @@ BOOL CThemeCache::CacheEditBox(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 3.f * scale;
     INT x = 0, y = 0;
     INT width = 18, height = 18;
-    if(!g_themeCache.CreateDIB(g_themeCache.editbox[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.editbox[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(editbox[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x + .5f, y + .5f, width - .5f, height - .5f), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();  
-    if (iPartId == EP_BACKGROUNDWITHBORDER)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(0, 0, 0) : MyD2D1Color(255, 255, 255), &brush);
-        D2D1_RECT_F rc (0, 0, (FLOAT)width, (FLOAT)height);
-        pRenderTarget->FillRectangle(&rc, brush.Get());
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(editbox[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == EP_BACKGROUNDWITHBORDER)
+        {
+            brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(0, 0, 0) : MyD2D1Color(255, 255, 255));
+            D2D1_RECT_F fillRc(0, 0, (FLOAT)width, (FLOAT)height);
+            pRenderTarget->FillRectangle(&fillRc, brush);
+        }
+        if (iStateId == ETS_NORMAL || iStateId == ETS_HOT)
+        {
+            D2D1_COLOR_F borderColor = (iStateId == ETS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 112, 112, 112);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(rect, brush, scale);
+        }
+        else if (iStateId == ETS_SELECTED)
+        {
+            FLOAT X = .5f;
+            FLOAT Width = static_cast<FLOAT>(width) - .5f, Height = static_cast<FLOAT>(height) - .5f;
+            brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+            pRenderTarget->DrawRoundedRectangle(rect, brush, scale);
+            brush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+            pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.f * scale, Height - 1.f), D2D1::Point2F(width - cornerRadius/2 + 1.f * scale, Height - 1.f), brush);
+            pRenderTarget->DrawLine(D2D1::Point2F(X + 2.f * scale, Height), D2D1::Point2F(Width - 2.f * scale , Height), brush);
+        }
+        else if (iStateId == ETS_DISABLED)
+        {
+            D2D1_ROUNDED_RECT disabledRect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRoundedRectangle(disabledRect, brush);
+        }
+    })) {
+        DeleteHDC(editbox[stateIndex]);
+        return FALSE;
     }
-    if (iStateId == ETS_NORMAL || iStateId == ETS_HOT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        D2D1_COLOR_F borderColor = (iStateId == ETS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 112, 112, 112);
-        pRenderTarget->CreateSolidColorBrush(borderColor, &brush);
-        pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), scale);
-    }
-    else if (iStateId == ETS_SELECTED)
-    {
-        FLOAT X = .5f;
-        FLOAT Width = static_cast<FLOAT>(width) - .5f, Height = static_cast<FLOAT>(height) - .5f;
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 112, 112, 112), &brush);
-        pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), scale);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> linebrush;
-        pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2), &linebrush);
-        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.f * scale, Height - 1.f), D2D1::Point2F(width - cornerRadius/2 + 1.f * scale, Height - 1.f), linebrush.Get());
-        pRenderTarget->DrawLine(D2D1::Point2F(X + 2.f * scale, Height), D2D1::Point2F(Width - 2.f * scale , Height), linebrush.Get());
-    }
-    else if (iStateId == ETS_DISABLED)
-    {
-        D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush); 
-        pRenderTarget->FillRoundedRectangle(rect, brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3030,46 +3017,37 @@ BOOL PaintListBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (!g_d2dFactory)
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_RECT_F rect((FLOAT)pRect->left, (FLOAT)pRect->top, (FLOAT)RECTWIDTH(pRect), (FLOAT)RECTHEIGHT(pRect));
 
-    pRenderTarget->BeginDraw();
-
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {   
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &Brush);
-        pRenderTarget->FillRectangle(&rect, Brush.Get());
-    }
-    else
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush = nullptr;
-        D2D1_COLOR_F borderColor = {};
-        switch (iStateId)
-        {
-        case LBPSH_NORMAL:
-            borderColor = MyD2D1Color(160, 160, 160);
-            break;
-        case LBPSH_HOT:
-        case LBPSH_FOCUSED:
-            borderColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
-            break;
-        case LBPSH_DISABLED:
-            borderColor = MyD2D1Color(96, 96, 96);
-            break;
-        default:
-            borderColor = MyD2D1Color(160, 160, 160);
-            break;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
+        {   
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(&rect, brush);
         }
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->FillRectangle(&rect, borderBrush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+        else
+        {
+            D2D1_COLOR_F borderColor = {};
+            switch (iStateId)
+            {
+            case LBPSH_NORMAL:
+                borderColor = MyD2D1Color(160, 160, 160);
+                break;
+            case LBPSH_HOT:
+            case LBPSH_FOCUSED:
+                borderColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
+                break;
+            case LBPSH_DISABLED:
+                borderColor = MyD2D1Color(96, 96, 96);
+                break;
+            default:
+                borderColor = MyD2D1Color(160, 160, 160);
+                break;
+            }
+            brush->SetColor(borderColor);
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+    });
 }
 
 BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL addressPart)
@@ -3078,11 +3056,6 @@ BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL 
         && iPartId != CP_DROPDOWNBUTTONLEFT))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
     D2D1_COLOR_F arrowColor = {};
     switch (iStateId)
     {
@@ -3115,14 +3088,11 @@ BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL 
     D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
     D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
 
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
-
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(ptLeft, ptTip, brush.Get(), scale*1.2f);
-    pRenderTarget->DrawLine(ptRight, ptTip, brush.Get(), scale*1.2f);
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, brush, scale*1.2f);
+        pRenderTarget->DrawLine(ptRight, ptTip, brush, scale*1.2f);
+    });
 }
 
 BOOL PaintTab(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -3145,51 +3115,45 @@ BOOL CThemeCache::CacheTab(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.tab[stateIndex], width, height))
+    if(!CreateDIB(tab[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.tab[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(tab[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId == TIS_NORMAL)
+        {
+            D2D1_RECT_F rect{0, 0, (FLOAT)width, (FLOAT)height};
+            brush->SetColor(MyD2D1Color(0, 0, 0, 0));
+            pRenderTarget->FillRectangle(rect, brush);
+        }
+        else if (iStateId == TIS_HOT || iStateId == TIS_DISABLED)
+        {
+            D2D1_COLOR_F fillColor = (iStateId == TIS_HOT) ? MyD2D1Color(128, 96, 96, 96) : MyD2D1Color(96, 96, 96);
+            brush->SetColor(fillColor);
+            D2D1_ROUNDED_RECT tabRect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            pRenderTarget->FillRoundedRectangle(tabRect, brush);
+        }
+        else if (iStateId == TIS_SELECTED || iStateId == TIS_FOCUSED)
+        {
+            const FLOAT desiredHeight = 2.0f + round(scale);       
+            const FLOAT widthPadding  = 5.0f;
+            const FLOAT verticalOffset = 1.0f;      
+        
+            FLOAT pillLeft   = widthPadding;
+            FLOAT pillRight  = width - widthPadding;
+            FLOAT pillBottom = height - verticalOffset;
+            FLOAT pillTop    = pillBottom - desiredHeight;
+            FLOAT pillRadius = 1.f + round(scale);
+
+            D2D1_ROUNDED_RECT pillRect = D2D1::RoundedRect(D2D1::RectF(pillLeft, pillTop, pillRight, pillBottom),pillRadius, pillRadius);
+
+            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+            pRenderTarget->FillRoundedRectangle(pillRect, brush);
+        }
+    })) {
+        DeleteHDC(tab[stateIndex]);
         return FALSE;
-
-    pRenderTarget->BeginDraw();
-    if (iStateId == TIS_NORMAL)
-    {
-        D2D1_RECT_F rect{0, 0, (FLOAT)width, (FLOAT)height};
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0, 0), &brush);
-        pRenderTarget->FillRectangle(rect, brush.Get());
     }
-    else if (iStateId == TIS_HOT || iStateId == TIS_DISABLED)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == TIS_HOT) ? MyD2D1Color(128, 96, 96, 96) : MyD2D1Color(96, 96, 96);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        D2D1_ROUNDED_RECT tabRect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        pRenderTarget->FillRoundedRectangle(tabRect, brush.Get());
-    }
-    else if (iStateId == TIS_SELECTED || iStateId == TIS_FOCUSED)
-    {
-        const FLOAT desiredHeight = 2.0f + round(scale);       
-        const FLOAT widthPadding  = 5.0f;
-        const FLOAT verticalOffset = 1.0f;      
-    
-        FLOAT pillLeft   = widthPadding;
-        FLOAT pillRight  = width - widthPadding;
-        FLOAT pillBottom = height - verticalOffset;
-        FLOAT pillTop    = pillBottom - desiredHeight;
-        FLOAT pillRadius = 1.f + round(scale);
-
-        D2D1_ROUNDED_RECT pillRect = D2D1::RoundedRect(D2D1::RectF(pillLeft, pillTop, pillRight, pillBottom),pillRadius, pillRadius);
-
-        D2D1_COLOR_F pillColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(pillColor, &brush);
-        pRenderTarget->FillRoundedRectangle(pillRect, brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3209,21 +3173,18 @@ BOOL PaintTrackbar(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 BOOL CThemeCache::CacheTrackBar(INT iPartId, INT stateIndex)
 {
     INT width = 6, height = 6;
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbar[stateIndex], width, height))
+    if(!CreateDIB(trackbar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    pRenderTarget->BeginDraw();
+
     D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), 2.f, 2.f);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-    pRenderTarget->FillRoundedRectangle(&body, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(96, 96, 96));
+        pRenderTarget->FillRoundedRectangle(&body, brush);
+    })) {
+        DeleteHDC(trackbar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3251,24 +3212,21 @@ BOOL CThemeCache::CacheTrackBarThumb(INT iPartId, INT iStateId, INT stateIndex)
     if (iPartId == TKP_THUMBVERT)
         width = std::exchange(height, width);
     
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbarthumb[stateIndex], width, height))
+    if(!CreateDIB(trackbarthumb[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbarthumb[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_COLOR_F fillColor = (iStateId == TUBS_HOT) ? IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight3) : 
                              (iStateId == TUBS_PRESSED) ? IsAccentColorPossibleD2D(60, 110, 180, SystemAccentColorLight1) :
                              (iStateId == TUBS_DISABLED) ? MyD2D1Color(96, 96, 96) : MyD2D1Color(64, 64, 64);
     D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&body, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbarthumb[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&body, brush);
+    })) {
+        DeleteHDC(trackbarthumb[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3297,118 +3255,114 @@ BOOL CThemeCache::CacheTrackBarPointedThumb(INT iPartId, INT iStateId, INT state
     if (iPartId == TKP_THUMBLEFT || iPartId == TKP_THUMBRIGHT)
         width = std::exchange(height, width);
     
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbarthumb[stateIndex], width, height))
+    if(!CreateDIB(trackbarthumb[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbarthumb[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_COLOR_F fillColor = (iStateId == TUBS_HOT) ? IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight3) : 
                              (iStateId == TUBS_PRESSED) ? IsAccentColorPossibleD2D(60, 110, 180, SystemAccentColorLight1) :
                              (iStateId == TUBS_DISABLED) ? MyD2D1Color(96, 96, 96) : MyD2D1Color(64, 64, 64);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-
     FLOAT cx = width * 0.5f;
     FLOAT cy = height * 0.5f;
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> triangleGeo;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbarthumb[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        ComPtr<ID2D1PathGeometry> triangleGeo;
+        ComPtr<ID2D1GeometrySink> sink;
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == TKP_THUMBBOTTOM)
-    {
-        FLOAT tipHeight = height * 0.3f;
-        FLOAT bodyHeight = height - tipHeight;
-        FLOAT bodyRadius = 2.f * scale;
+        if (iPartId == TKP_THUMBBOTTOM)
+        {
+            FLOAT tipHeight = height * 0.3f;
+            FLOAT bodyHeight = height - tipHeight;
+            FLOAT bodyRadius = 2.f * scale;
 
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, bodyHeight), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, bodyHeight), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
 
-        D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, bodyHeight - 1.f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, bodyHeight - 1.f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(cx, height);
+            D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, bodyHeight - 1.f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, bodyHeight - 1.f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(cx, height);
 
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBTOP)
+        {
+            FLOAT tipHeight = height * 0.3f;
+            FLOAT bodyY = tipHeight;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, bodyY, width, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, tipHeight + 1.f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, tipHeight + 1.f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(cx, 0);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBLEFT)
+        {
+            FLOAT tipWidth = width * 0.3f;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(tipWidth, 0, width, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(tipWidth + 1.f, cy - height * 0.5f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(tipWidth + 1.f, cy + height * 0.5f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(0, cy);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBRIGHT)
+        {
+            FLOAT tipWidth = width * 0.3f;
+            FLOAT bodyWidth = width - tipWidth;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, bodyWidth, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(bodyWidth - 1.f, cy - height * 0.5f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(bodyWidth - 1.f, cy + height * 0.5f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(width, cy);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+    })) {
+        DeleteHDC(trackbarthumb[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == TKP_THUMBTOP)
-    {
-        FLOAT tipHeight = height * 0.3f;
-        FLOAT bodyY = tipHeight;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, bodyY, width, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, tipHeight + 1.f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, tipHeight + 1.f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(cx, 0);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    else if (iPartId == TKP_THUMBLEFT)
-    {
-        FLOAT tipWidth = width * 0.3f;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(tipWidth, 0, width, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(tipWidth + 1.f, cy - height * 0.5f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(tipWidth + 1.f, cy + height * 0.5f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(0, cy);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    else if (iPartId == TKP_THUMBRIGHT)
-    {
-        FLOAT tipWidth = width * 0.3f;
-        FLOAT bodyWidth = width - tipWidth;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, bodyWidth, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(bodyWidth - 1.f, cy - height * 0.5f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(bodyWidth - 1.f, cy + height * 0.5f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(width, cy);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3444,88 +3398,82 @@ BOOL CThemeCache::CacheProgressBar(INT iPartId, INT iStateId, INT stateIndex)
     else if (iPartId == PP_FILLVERT)
         width = 23, height = 50;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.progressbar[stateIndex], width, height))
+    if(!CreateDIB(progressbar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.progressbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_RECT_F rect = D2D1::RectF(0, 0, width, height);
     D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(rect, cornerRadius, cornerRadius);
-
-    pRenderTarget->BeginDraw();
-    if (iPartId == PP_BAR || iPartId == PP_BARVERT ||
-        iPartId == PP_TRANSPARENTBAR || iPartId == PP_TRANSPARENTBARVERT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-        pRenderTarget->FillRoundedRectangle(rounded, brush.Get());
-    }
-    else if (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &brush);
-        pRenderTarget->FillRoundedRectangle(rounded, brush.Get());
-    }
-    else if (iPartId == PP_FILL || iPartId == PP_FILLVERT)
-    {
-        BOOL isVertical = (iPartId == PP_FILLVERT);
-        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props = {};
-        props.startPoint = isVertical ? D2D1::Point2F(rect.right/2, rect.bottom)
-                                      : D2D1::Point2F(rect.left, rect.bottom/2);
-        props.endPoint   = isVertical ? D2D1::Point2F(rect.right/2, rect.top)
-                                      : D2D1::Point2F(rect.right, rect.bottom/2);
-        D2D1_GRADIENT_STOP stops[2];
-
-        switch (iStateId)
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(progressbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == PP_BAR || iPartId == PP_BARVERT ||
+            iPartId == PP_TRANSPARENTBAR || iPartId == PP_TRANSPARENTBARVERT)
         {
-            case PBFS_NORMAL:
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRoundedRectangle(rounded, brush);
+        }
+        else if (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT)
+        {
+            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+            pRenderTarget->FillRoundedRectangle(rounded, brush);
+        }
+        else if (iPartId == PP_FILL || iPartId == PP_FILLVERT)
+        {
+            BOOL isVertical = (iPartId == PP_FILLVERT);
+            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props = {};
+            props.startPoint = isVertical ? D2D1::Point2F(rect.right/2, rect.bottom)
+                                          : D2D1::Point2F(rect.left, rect.bottom/2);
+            props.endPoint   = isVertical ? D2D1::Point2F(rect.right/2, rect.top)
+                                          : D2D1::Point2F(rect.right, rect.bottom/2);
+            D2D1_GRADIENT_STOP stops[2] = {};
+
+            switch (iStateId)
             {
-                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> solidBrush;
-                pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &solidBrush);
-                pRenderTarget->FillRoundedRectangle(rounded, solidBrush.Get());
-                break;
+                case PBFS_NORMAL:
+                {
+                    brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+                    pRenderTarget->FillRoundedRectangle(rounded, brush);
+                    break;
+                }
+                case PBFS_ERROR:
+                {
+                    stops[0].color = MyD2D1Color(228, 48, 96);
+                    stops[0].position = 0.0f;
+                    stops[1].color = MyD2D1Color(255, 96, 81);
+                    stops[1].position = 1.0f;
+                    break;
+                }
+                case PBFS_PAUSED:
+                {
+                    stops[0].color = MyD2D1Color(228, 128, 48);
+                    stops[0].position = 0.0f;
+                    stops[1].color = MyD2D1Color(237, 206, 80);
+                    stops[1].position = 1.0f;
+                    break;
+                }
+                case PBFS_PARTIAL:
+                {
+                    stops[0].color = IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorBase);
+                    stops[0].position = 0.0f;
+                    stops[1].color = IsAccentColorPossibleD2D(64, 160, 255, SystemAccentColorLight2);
+                    stops[1].position = 1.0f;
+                    break;
+                }
             }
-            case PBFS_ERROR:
+            if (iStateId != PBFS_NORMAL)
             {
-                stops[0].color = MyD2D1Color(228, 48, 96);
-                stops[0].position = 0.0f;
-                stops[1].color = MyD2D1Color(255, 96, 81);
-                stops[1].position = 1.0f;
-                break;
-            }
-            case PBFS_PAUSED:
-            {
-                stops[0].color = MyD2D1Color(228, 128, 48);
-                stops[0].position = 0.0f;
-                stops[1].color = MyD2D1Color(237, 206, 80);
-                stops[1].position = 1.0f;
-                break;
-            }
-            case PBFS_PARTIAL:
-            {
-                stops[0].color = IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorBase);
-                stops[0].position = 0.0f;
-                stops[1].color = IsAccentColorPossibleD2D(64, 160, 255, SystemAccentColorLight2);
-                stops[1].position = 1.0f;
-                break;
+                ComPtr<ID2D1GradientStopCollection> gradientStops;
+                pRenderTarget->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &gradientStops);
+
+                ComPtr<ID2D1LinearGradientBrush> gradientBrush;
+                pRenderTarget->CreateLinearGradientBrush(props, gradientStops.Get(), &gradientBrush);
+
+                pRenderTarget->FillRoundedRectangle(rounded, gradientBrush.Get());
             }
         }
-        if (iStateId != PBFS_NORMAL)
-        {
-            Microsoft::WRL::ComPtr<ID2D1GradientStopCollection> gradientStops;
-            pRenderTarget->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &gradientStops);
-
-            Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> gradientBrush;
-            pRenderTarget->CreateLinearGradientBrush(props, gradientStops.Get(), &gradientBrush);
-
-            pRenderTarget->FillRoundedRectangle(rounded, gradientBrush.Get());
-        }
+    })) {
+        DeleteHDC(progressbar[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3568,22 +3516,18 @@ BOOL CThemeCache::CacheIndeterminateBar(INT iPartId, INT stateIndex)
     if (iPartId == PP_MOVEOVERLAYVERT)
         width = std::exchange(height, width);
 
-    if(!g_themeCache.CreateDIB(g_themeCache.indeterminatebar[stateIndex], width, height))
+    if(!CreateDIB(indeterminatebar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = {0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.indeterminatebar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &brush);
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+    RECT rc = {0, 0, width, height};
+    if (!DrawWithD2D(indeterminatebar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+        pRenderTarget->FillRoundedRectangle(&rounded, brush);
+    })) {
+        DeleteHDC(indeterminatebar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3630,67 +3574,61 @@ BOOL CThemeCache::CacheListItem(INT iPartId, INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.listview[stateIndex], width, height))
+    if(!CreateDIB(listview[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
+
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.listview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(listview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
+        {
+            D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+        else
+        {
+            D2D1_COLOR_F fillColor = {}, borderColor = {};
+            switch (iStateId)
+            {
+                case LISS_NORMAL:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+                case LISS_HOT:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    break;
+                case LISS_SELECTED:
+                    fillColor = MyD2D1Color(64, 144, 144, 144);
+                    break;
+                case LISS_DISABLED:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+                case LISS_SELECTEDNOTFOCUS:
+                    fillColor = MyD2D1Color(32, 144, 144, 144);
+                    break;
+                case LISS_HOTSELECTED:
+                    fillColor = MyD2D1Color(64, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+            }
+            
+            D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&rounded, brush);
+
+            if (iStateId == LISS_HOTSELECTED || iStateId == LISS_NORMAL || iStateId == LISS_DISABLED)
+            {
+                x = y = 1.f;
+                width = height -= 1.f;
+                rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
+                brush->SetColor(borderColor);
+                pRenderTarget->DrawRoundedRectangle(&rounded, brush, 2.f * scale);
+            }
+        }
+    })) {
+        DeleteHDC(listview[stateIndex]);
         return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {
-        D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRectangle(&rect, brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    }
-    else
-    {
-        D2D1_COLOR_F fillColor = {}, borderColor = {};
-        switch (iStateId)
-        {
-            case LISS_NORMAL:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-            case LISS_HOT:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                break;
-            case LISS_SELECTED:
-                fillColor = MyD2D1Color(64, 144, 144, 144);
-                break;
-            case LISS_DISABLED:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-            case LISS_SELECTEDNOTFOCUS:
-                fillColor = MyD2D1Color(32, 144, 144, 144);
-                break;
-            case LISS_HOTSELECTED:
-                fillColor = MyD2D1Color(64, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-        }
-        
-        D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-
-        if (iStateId == LISS_HOTSELECTED || iStateId == LISS_NORMAL || iStateId == LISS_DISABLED)
-        {
-            x = y = 1.f;
-            width = height -= 1.f;
-            rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
-            brush->SetColor(borderColor);
-            pRenderTarget->DrawRoundedRectangle(&rounded, brush.Get(), 2.f * scale);
-        }
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     }
     return TRUE;
 }
@@ -3700,35 +3638,10 @@ BOOL CThemeCache::CacheListGroupHeader(INT iPartId, INT iStateId, INT stateIndex
     if (iPartId != LVP_GROUPHEADER && iPartId != LVP_GROUPHEADERLINE && iPartId != LVP_COLUMNDETAIL)
         return FALSE;
 
-    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
-    FLOAT cornerRadius = 4.f * scale;
-    INT x = 0, y = 0;
-    INT width = (iPartId == LVP_COLUMNDETAIL) ? 2 : 18, height = (iPartId == LVP_COLUMNDETAIL) ? 1 : 18;
-
-    if (!g_themeCache.CreateDIB(g_themeCache.listview[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.listview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (iPartId == LVP_COLUMNDETAIL)
+    D2D1_COLOR_F fillColor = {};
+    D2D1_COLOR_F borderColor = {};
+    if (iPartId == LVP_GROUPHEADER)
     {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 160, 160, 160), &brush);
-
-        pRenderTarget->BeginDraw();
-        pRenderTarget->DrawLine(D2D1_POINT_2F(width, y), D2D1_POINT_2F(width, height), brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    }
-    else if (iPartId == LVP_GROUPHEADER)
-    {
-        D2D1_COLOR_F fillColor = {};
-        D2D1_COLOR_F borderColor = {};
-
         switch (iStateId)
         {
             case LVGH_OPENHOT: case LVGH_OPENSELECTEDHOT:
@@ -3754,33 +3667,50 @@ BOOL CThemeCache::CacheListGroupHeader(INT iPartId, INT iStateId, INT stateIndex
             default:
                 return FALSE;
         }
-        D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
-        pRenderTarget->BeginDraw();
-        if (iStateId != LVGHL_CLOSESELECTEDNOTFOCUSED)
-        {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-        }
-
-        if (iStateId == LVGHL_CLOSESELECTEDNOTFOCUSED || iStateId == LVGHL_CLOSESELECTEDNOTFOCUSEDHOT)
-        {
-            x = y = 1.f;
-            width = height -= 1.f;
-            rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
-            pRenderTarget->CreateSolidColorBrush(borderColor, &brush);
-            pRenderTarget->DrawRoundedRectangle(&rounded, brush.Get(), 2.f * scale);
-        }
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     }
-    else
-    {
-        D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 160, 160, 160), &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRectangle(&rect, brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+
+    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
+    FLOAT cornerRadius = 4.f * scale;
+    INT x = 0, y = 0;
+    INT width = (iPartId == LVP_COLUMNDETAIL) ? 2 : 18, height = (iPartId == LVP_COLUMNDETAIL) ? 1 : 18;
+
+    if (!CreateDIB(listview[stateIndex], width, height))
+        return FALSE;
+
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(listview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == LVP_COLUMNDETAIL)
+        {
+            brush->SetColor(MyD2D1Color(128, 160, 160, 160));
+            pRenderTarget->DrawLine(D2D1_POINT_2F(width, y), D2D1_POINT_2F(width, height), brush);
+        }
+        else if (iPartId == LVP_GROUPHEADER)
+        {
+            D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
+            if (iStateId != LVGHL_CLOSESELECTEDNOTFOCUSED)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillRoundedRectangle(&rounded, brush);
+            }
+
+            if (iStateId == LVGHL_CLOSESELECTEDNOTFOCUSED || iStateId == LVGHL_CLOSESELECTEDNOTFOCUSEDHOT)
+            {
+                x = y = 1.f;
+                width = height -= 1.f;
+                rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
+                brush->SetColor(borderColor);
+                pRenderTarget->DrawRoundedRectangle(&rounded, brush, 2.f * scale);
+            }
+        }
+        else
+        {
+            D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
+            brush->SetColor(MyD2D1Color(96, 160, 160, 160));
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+    })) {
+        DeleteHDC(listview[stateIndex]);
+        return FALSE;
     }
     return TRUE;
 }
@@ -3806,43 +3736,39 @@ BOOL CThemeCache::CacheTreeViewButton(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.treeview[stateIndex], width, height))
+    if (!CreateDIB(treeview[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.treeview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &borderBrush);
-        pRenderTarget->FillRectangle(D2D1::RectF(x, y, width, height), borderBrush.Get());
-    }
-    else if (iPartId == TVP_TREEITEM)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == TREIS_HOT)              ? MyD2D1Color(96, 144, 144, 144) : 
-                                 (iStateId == TREIS_SELECTED)         ? MyD2D1Color(64, 144, 144, 144) :
-                                 (iStateId == TREIS_SELECTEDNOTFOCUS) ? MyD2D1Color(32, 144, 144, 144) :
-                                                                        //TREIS_HOTSELECTED
-                                                                        MyD2D1Color(64, 144, 144, 144); 
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-
-        if (iStateId == TREIS_SELECTED || iStateId == TREIS_SELECTEDNOTFOCUS || iStateId == TREIS_HOTSELECTED)
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(treeview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
         {
-            FLOAT pillOffsetY = 7, pillWidth = round(3.4f + scale), pillRadius = round(1.4f + scale);
-            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
-            pRenderTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y + pillOffsetY, x + pillWidth, height - pillOffsetY), pillRadius, pillRadius),brush.Get());
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(D2D1::RectF(x, y, width, height), brush);
         }
+        else if (iPartId == TVP_TREEITEM)
+        {
+            D2D1_COLOR_F fillColor = (iStateId == TREIS_HOT)              ? MyD2D1Color(96, 144, 144, 144) : 
+                                     (iStateId == TREIS_SELECTED)         ? MyD2D1Color(64, 144, 144, 144) :
+                                     (iStateId == TREIS_SELECTEDNOTFOCUS) ? MyD2D1Color(32, 144, 144, 144) :
+                                                                            //TREIS_HOTSELECTED
+                                                                            MyD2D1Color(64, 144, 144, 144); 
+
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+
+            if (iStateId == TREIS_SELECTED || iStateId == TREIS_SELECTEDNOTFOCUS || iStateId == TREIS_HOTSELECTED)
+            {
+                FLOAT pillOffsetY = 7, pillWidth = round(3.4f + scale), pillRadius = round(1.4f + scale);
+                brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y + pillOffsetY, x + pillWidth, height - pillOffsetY), pillRadius, pillRadius), brush);
+            }
+        }
+    })) {
+        DeleteHDC(treeview[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3879,14 +3805,9 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
     if (ExplorerTreeView)
         width = height = 16 * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.treeviewglyph[stateIndex], width, height))
+    if (!CreateDIB(treeviewglyph[stateIndex], width, height))
         return FALSE;
 
-    RECT rc {0, 0, width, height};
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.treeviewglyph[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_COLOR_F arrowColor = {};
     if (iPartId == TVP_HOTGLYPH) {
         if (iStateId == HGLPS_CLOSED) arrowColor =  MyD2D1Color(255, 255, 255);
@@ -3897,9 +3818,6 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
         else if (iStateId == GLPS_OPENED) arrowColor = MyD2D1Color(255, 255, 255);
     }
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
-
     FLOAT centerX = width / 2.f;
     FLOAT centerY = height / 2.f;
     FLOAT arrowLength = (ExplorerTreeView) ? width * 0.3f : width * 0.55f;
@@ -3907,7 +3825,7 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
     FLOAT dx = arrowLength * 0.866f;
     FLOAT dy = arrowLength * 0.5f;
 
-    D2D1_POINT_2F ptTip, ptLeft, ptRight;
+    D2D1_POINT_2F ptTip{}, ptLeft{}, ptRight{};
 
     if (iStateId == GLPS_OPENED)
     {
@@ -3922,13 +3840,15 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
         ptRight = { centerX - dy, centerY + dx };
     }
 
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 1.5f * scale);
-    pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 1.5f * scale);
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc {0, 0, width, height};
+    if (!DrawWithD2D(treeviewglyph[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* arrowBrush) {
+        arrowBrush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush, 1.5f * scale);
+        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush, 1.5f * scale);
+    })) {
+        DeleteHDC(treeviewglyph[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3962,59 +3882,52 @@ BOOL CThemeCache::CacheItemsView(INT iPartId, INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.itemsview[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.itemsview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(itemsview[stateIndex], width, height))
         return FALSE;
 
+    RECT rc = { x, y, width, height};
     x = y += 1;
     width = height -= 1;
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == 1)
-    {
-        if (iStateId == 1 || iStateId == 3)
+    if (!DrawWithD2D(itemsview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == 1)
         {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-            pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2), &brush);
-            pRenderTarget->FillRoundedRectangle(rect, brush.Get());
+            if (iStateId == 1 || iStateId == 3)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
 
-            brush->SetColor(IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorLight2));
-            pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), 2.0f * scale);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorLight2));
+                pRenderTarget->DrawRoundedRectangle(rect, brush, 2.0f * scale);
+            }
+            else if (iStateId == 2 || iStateId == 4)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
+            }
         }
-        else if (iStateId == 2 || iStateId == 4)
+        else if (iPartId == 3 || iPartId == 6)
         {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-            pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2), &fillBrush);
-            pRenderTarget->FillRoundedRectangle(rect, fillBrush.Get());
+            if (iStateId == 1)
+            {
+                FLOAT radius = (iPartId == 6) ? 2.f * scale : 3.f * scale;
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), radius, radius);
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawRoundedRectangle(rect, brush, 2.0f * scale);
+            }
+            else if (iStateId == 2)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x-1, y-1, width+1, height+1), cornerRadius, cornerRadius);
+                brush->SetColor(MyD2D1Color(128, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
+            }
         }
+    })) {
+        DeleteHDC(itemsview[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == 3 || iPartId == 6)
-    {
-        if (iStateId == 1)
-        {
-            FLOAT radius = (iPartId == 6) ? 2.f * scale : 3.f * scale;
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), radius, radius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &borderBrush);
-            pRenderTarget->DrawRoundedRectangle(rect, borderBrush.Get(), 2.0f * scale);
-        }
-        else if (iStateId == 2)
-        {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x-1, y-1, width+1, height+1), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 144, 144, 144), &fillBrush);
-            pRenderTarget->FillRoundedRectangle(rect, fillBrush.Get());
-        }
-    }
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4034,19 +3947,6 @@ BOOL PaintHeader(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
 BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
 {
-    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
-    FLOAT cornerRadius = 6.f * scale;
-    INT x = 0, y = 0;
-    INT width = 24, height = 24;
-
-    if(!g_themeCache.CreateDIB(g_themeCache.header[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.header[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_COLOR_F fillColor = {};
     switch (iStateId)
     {
@@ -4062,31 +3962,40 @@ BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
         case HIS_ICONNORMAL: case HIS_ICONSORTEDNORMAL:
             return TRUE;
     }
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> geometry;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-    pRenderTarget->BeginDraw();
 
-    g_d2dFactory->CreatePathGeometry(&geometry);
-    geometry->Open(&sink);
-    sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddLine(D2D1::Point2F(width, y));
-    sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
-    sink->AddArc(D2D1::ArcSegment(
-        D2D1::Point2F(width - cornerRadius, height),
-        D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(cornerRadius, height));
-    sink->AddArc(D2D1::ArcSegment(
-        D2D1::Point2F(x, height - cornerRadius),
-        D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(x, y));
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    sink->Close();
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    pRenderTarget->FillGeometry(geometry.Get(), brush.Get());
+    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
+    FLOAT cornerRadius = 6.f * scale;
+    INT x = 0, y = 0;
+    INT width = 24, height = 24;
 
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    if(!CreateDIB(header[stateIndex], width, height))
+        return FALSE;
+
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(header[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        g_d2dFactory->CreatePathGeometry(&geometry);
+        geometry->Open(&sink);
+        sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
+        sink->AddLine(D2D1::Point2F(width, y));
+        sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
+        sink->AddArc(D2D1::ArcSegment(
+            D2D1::Point2F(width - cornerRadius, height),
+            D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(cornerRadius, height));
+        sink->AddArc(D2D1::ArcSegment(
+            D2D1::Point2F(x, height - cornerRadius),
+            D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(x, y));
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink->Close();
+        brush->SetColor(fillColor);
+        pRenderTarget->FillGeometry(geometry.Get(), brush);
+    })) {
+        DeleteHDC(header[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4106,22 +4015,17 @@ BOOL CThemeCache::CachePreviewPaneSeparator()
 {
     INT x = 0, y = 0;
     INT width = 3, height = 3;
-    if(!g_themeCache.CreateDIB(g_themeCache.previewseparator[0], width, height))
+    if(!CreateDIB(previewseparator[0], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
+
     RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.previewseparator[0], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(previewseparator[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(128, 0, 0, 0));
+        pRenderTarget->DrawLine(D2D1_POINT_2F(x, y), D2D1_POINT_2F(x, height), brush);
+    })) {
+        DeleteHDC(previewseparator[0]);
         return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(128, 0, 0, 0), &brush);
-
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(D2D1_POINT_2F(x, y), D2D1_POINT_2F(x, height), brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    }
     return TRUE;
 }
 
@@ -4146,12 +4050,7 @@ BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.modulebutton[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulebutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(modulebutton[stateIndex], width, height))
         return FALSE;
 
     D2D1_COLOR_F fillColor = {};
@@ -4177,22 +4076,23 @@ BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
         cornerRadius, cornerRadius
     };
 
-    pRenderTarget->BeginDraw();
-    if (iStateId != 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(modulebutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId != 4)
+        {
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+        }
+        if (iStateId == 4 || iStateId == 5)
+        {
+            Border2pxOffset += 1.f;
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, Border2pxOffset);
+        }
+    })) {
+        DeleteHDC(modulebutton[stateIndex]);
+        return FALSE;
     }
-    if (iStateId == 4 || iStateId == 5)
-    {
-        Border2pxOffset += 1.f;
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), Border2pxOffset);
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4215,14 +4115,9 @@ BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT x = 0, y = 0;
     INT width = 18, height = 18;
-    if(!g_themeCache.CreateDIB(g_themeCache.modulelocationbutton[stateIndex], width, height))
+    if(!CreateDIB(modulelocationbutton[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulelocationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_COLOR_F fillColor = {};
     D2D1_COLOR_F borderColor = MyD2D1Color(255, 255, 255);
     FLOAT Border2pxOffset = 0.f;
@@ -4252,21 +4147,21 @@ BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
         cornerRadius, cornerRadius
     };
 
-    pRenderTarget->BeginDraw();
-    if (iStateId != 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(modulelocationbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId != 4)
+        {
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+        }
+
+        Border2pxOffset += 1.f;
+        brush->SetColor(borderColor);
+        pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, Border2pxOffset);
+    })) {
+        DeleteHDC(modulelocationbutton[stateIndex]);
+        return FALSE;
     }
-
-    Border2pxOffset += 1.f;
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-    pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-    pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), Border2pxOffset);
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4291,97 +4186,94 @@ BOOL CThemeCache::CacheModuleSplitButton(INT iPartId, INT iStateId, INT stateInd
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.modulesplitbutton[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulesplitbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(modulesplitbutton[stateIndex], width, height))
         return FALSE;
 
     D2D1_COLOR_F fillColor = {};
     if (iStateId == 2) fillColor = MyD2D1Color(96, 144, 144, 144);
     else if (iStateId == 3 || iStateId == 5) fillColor = MyD2D1Color(64, 144, 144, 144);
+
+    RECT rc = { x, y, width, height};
     if (iStateId == 4) {
         y = x += 1.f;
         width = height -= 1;
     }
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> path;
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-        g_d2dFactory->CreatePathGeometry(&path);
-        path->Open(&sink);
-
-        sink->BeginFigure(D2D1::Point2F(width, y), D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(D2D1::Point2F(x + cornerRadius, y));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, cornerRadius + y), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(x, height - cornerRadius));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x + cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(width, height));
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-        sink->Close();
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+    if (!DrawWithD2D(modulesplitbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == 4)
         {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillGeometry(path.Get(), brush.Get());
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            g_d2dFactory->CreatePathGeometry(&path);
+            path->Open(&sink);
+
+            sink->BeginFigure(D2D1::Point2F(width, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(x + cornerRadius, y));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, cornerRadius + y), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(x, height - cornerRadius));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x + cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(width, height));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+
+            if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillGeometry(path.Get(), brush);
+            }
+            else if (iStateId == 4)
+            {
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawGeometry(path.Get(), brush, 2.f * scale);
+            }
         }
-        else if (iStateId == 4)
+        else if (iPartId == 5)
         {
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawGeometry(path.Get(), brush.Get(), 2.f * scale);
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            g_d2dFactory->CreatePathGeometry(&path);
+            path->Open(&sink);
+
+            sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(width - cornerRadius, y));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, y + cornerRadius), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(x, height));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+
+            if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillGeometry(path.Get(), brush);
+            }
+            else if (iStateId == 4)
+            {
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawGeometry(path.Get(), brush, 2.f * scale);
+            }
         }
+    })) {
+        DeleteHDC(modulesplitbutton[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == 5)
-    {
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> path;
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-        g_d2dFactory->CreatePathGeometry(&path);
-        path->Open(&sink);
-
-        sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(D2D1::Point2F(width - cornerRadius, y));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, y + cornerRadius), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(x, height));
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-        sink->Close();
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (iStateId == 2 || iStateId == 3 || iStateId == 5)
-        {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillGeometry(path.Get(), brush.Get());
-        }
-        else if (iStateId == 4)
-        {
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawGeometry(path.Get(), brush.Get(), 2.f * scale);
-        }
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4407,13 +4299,9 @@ BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateInde
     if (iPartId == NAV_MENUBUTTON)
         width = 13 * scale, height = 27 * scale;
     
-    if(!g_themeCache.CreateDIB(g_themeCache.navigationbutton[stateIndex], width, height))
+    if(!CreateDIB(navigationbutton[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.navigationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
+
     D2D1_COLOR_F fillColor = {}, arrowColor = {};
     switch (iStateId) 
     {
@@ -4436,90 +4324,89 @@ BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateInde
     }
 
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(navigationbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, brush);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
+        brush->SetColor(arrowColor);
+        if (iPartId == NAV_BACKBUTTON)
+        {
+            FLOAT centerY = height / 2.f;
+            FLOAT tailLength = width / 2.5f;
+            FLOAT tailStartX = width - (tailLength / 1.5f);
+            FLOAT tailEndX = tailStartX - tailLength;
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
+            FLOAT headSpand = tailLength * .5f;
+            FLOAT headOffset = headSpand * 0.866f;
 
-    if (iPartId == NAV_BACKBUTTON)
-    {
-        FLOAT centerY = height / 2.f;
-        FLOAT tailLength = width / 2.5f;
-        FLOAT tailStartX = width - (tailLength / 1.5f);
-        FLOAT tailEndX = tailStartX - tailLength;
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailStartX, centerY),
+                D2D1::Point2F(tailEndX+1.5f, centerY),
+                brush, 1.5f
+            );
+            
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX + headOffset, centerY + headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );
 
-        FLOAT headSpand = tailLength * .5f;
-        FLOAT headOffset = headSpand * 0.866f;
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX + headOffset, centerY - headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );  
+        }
+        else if (iPartId == NAV_FORWARDBUTTON)
+        {
+            FLOAT centerY = height / 2.f;
+            FLOAT tailLength = width / 2.5f;
+            FLOAT tailStartX = tailLength / 1.5f;
+            FLOAT tailEndX = tailStartX + tailLength;
 
-        pRenderTarget->DrawLine(
-        D2D1::Point2F(tailStartX, centerY),
-        D2D1::Point2F(tailEndX+1.5f, centerY),
-        arrowBrush.Get(), 1.5f
-        );
-        
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX + headOffset, centerY + headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );
+            FLOAT headSpand = tailLength * .5f;
+            FLOAT headOffset = headSpand * 0.866f;
 
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX + headOffset, centerY - headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );  
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailStartX, centerY),
+                D2D1::Point2F(tailEndX-1.5f, centerY),
+                brush, 1.5f
+            );
+            
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );
+
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 2.f
+            );  
+        }
+        else if (iPartId == NAV_MENUBUTTON)
+        {
+            FLOAT centerX = width / 2.f;
+            FLOAT centerY = height / 2.f;
+
+            FLOAT arrowLength = std::min(width, height) * 0.33f;
+            // 60 degree angle
+            FLOAT dx = arrowLength * 0.866f;
+            FLOAT dy = arrowLength * 0.5f;
+
+            D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY + dy);
+            D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
+            D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
+
+            pRenderTarget->DrawLine(ptLeft, ptTip, brush, 2.f);
+            pRenderTarget->DrawLine(ptRight, ptTip, brush, 2.f);
+        }
+    })) {
+        DeleteHDC(navigationbutton[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == NAV_FORWARDBUTTON)
-    {
-        FLOAT centerY = height / 2.f;
-        FLOAT tailLength = width / 2.5f;
-        FLOAT tailStartX = tailLength / 1.5f;
-        FLOAT tailEndX = tailStartX + tailLength;
-
-        FLOAT headSpand = tailLength * .5f;
-        FLOAT headOffset = headSpand * 0.866f;
-
-        pRenderTarget->DrawLine(
-        D2D1::Point2F(tailStartX, centerY),
-        D2D1::Point2F(tailEndX-1.5f, centerY),
-        arrowBrush.Get(), 1.5f
-        );
-        
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );
-
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 2.f
-        );  
-    }
-    else if (iPartId == NAV_MENUBUTTON)
-    {
-        FLOAT centerX = width / 2.f;
-        FLOAT centerY = height / 2.f;
-
-        FLOAT arrowLength = std::min(width, height) * 0.33f;
-        // 60 degree angle
-        FLOAT dx = arrowLength * 0.866f;
-        FLOAT dy = arrowLength * 0.5f;
-
-        D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY + dy);
-        D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
-        D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
-
-        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 2.f);
-        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 2.f);
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4543,32 +4430,28 @@ BOOL CThemeCache::CacheToolbarButton(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.toolbarbutton[stateIndex], width, height))
+    if (!CreateDIB(toolbarbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.toolbarbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
     D2D1_COLOR_F fillColor = (iStateId == TS_HOT || iStateId == TS_OTHERSIDEHOT) ? MyD2D1Color(96, 144, 144, 144) :
                              (iStateId == TS_PRESSED || iStateId == TS_CHECKED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(80, 144, 144, 144);
-
-    pRenderTarget->BeginDraw();
-
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
+    RECT rc = { 0, 0, width, height};
 
-    if (iStateId == TS_HOTCHECKED || iStateId == TS_CHECKED)
-    {
-        FLOAT pillOffset = width * 0.2f;
-        D2D1_COLOR_F pillColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
-        fillBrush->SetColor(pillColor);
-        pRenderTarget->DrawLine(D2D1::Point2F(pillOffset, height-1), D2D1::Point2F(width - pillOffset, height-1), fillBrush.Get(), 2.0f);
+    if (!DrawWithD2D(toolbarbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush);
+
+        if (iStateId == TS_HOTCHECKED || iStateId == TS_CHECKED)
+        {
+            FLOAT pillOffset = width * 0.2f;
+            fillBrush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+            pRenderTarget->DrawLine(D2D1::Point2F(pillOffset, height-1), D2D1::Point2F(width - pillOffset, height-1), fillBrush, 2.0f);
+        }
+    })) {
+        DeleteHDC(toolbarbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4581,16 +4464,9 @@ BOOL PaintToolbarSplitDropDown(HDC hdc, INT iPartId,  INT iStateId, LPCRECT pRec
     FLOAT cornerRadius = 4.f * scale;
     INT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_COLOR_F fillColor = (iStateId == TS_HOT || iStateId == TS_HOTCHECKED || iStateId == TS_OTHERSIDEHOT) ? MyD2D1Color(96, 144, 144, 144) : 
                              (iStateId == TS_PRESSED || iStateId == TS_CHECKED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(0, 0, 0, 0);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(1.f, 0.f, (FLOAT)width, (FLOAT)height),cornerRadius, cornerRadius);
     FLOAT centerX = width/2.f + 1;
     FLOAT centerY = height/2.f;
@@ -4598,26 +4474,23 @@ BOOL PaintToolbarSplitDropDown(HDC hdc, INT iPartId,  INT iStateId, LPCRECT pRec
     FLOAT arrowLen = width * .25f;
     FLOAT dx = arrowLen * 0.707f;
 
-    pRenderTarget->BeginDraw();
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        if (iStateId == TS_DISABLED) 
+            brush->SetColor(MyD2D1Color(64, 64, 64));
+        else
+            brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(255, 255, 255) : MyD2D1Color(0, 0, 0));
 
-    pRenderTarget->FillRoundedRectangle(&Rect, brush.Get());
-    if (iStateId == TS_DISABLED) 
-        brush->SetColor(MyD2D1Color(64, 64, 64));
-    else
-        brush->SetColor( g_IsSysThemeDarkMode ?  MyD2D1Color(255, 255, 255) : MyD2D1Color(0, 0, 0));
-
-    if (iStateId == TS_PRESSED) {
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX - dx , centerY - arrowLen/2.f), brush.Get(), scale * 1.5f);
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX + dx, centerY - arrowLen/2.f), brush.Get(), scale * 1.5f);
-    }
-    else {
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY - dx), brush.Get(), scale * 1.5f);
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY + dx), brush.Get(), scale * 1.5f);
-    }
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+        if (iStateId == TS_PRESSED) {
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX - dx , centerY - arrowLen/2.f), brush, scale * 1.5f);
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX + dx, centerY - arrowLen/2.f), brush, scale * 1.5f);
+        }
+        else {
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY - dx), brush, scale * 1.5f);
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY + dx), brush, scale * 1.5f);
+        }
+    });
 }
 
 BOOL PaintAddressBand(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -4638,13 +4511,9 @@ BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 5.f * scale;
     INT width = 24, height = 24;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.addressband[stateIndex], width, height))
+    if (!CreateDIB(addressband[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.addressband[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
     D2D1_COLOR_F fillColor = {}, borderColor = {};
     switch (iStateId) 
     {
@@ -4666,18 +4535,17 @@ BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
             break;
     }
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
-    fillBrush->SetColor(borderColor);
-    pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2, height-.5f), D2D1::Point2F(width-cornerRadius/2, height-.5f), fillBrush.Get());
-    pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.5f, height-1.5f), D2D1::Point2F(width - cornerRadius/2 + 1.5f, height-1.5f), fillBrush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(addressband[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush);
+        fillBrush->SetColor(borderColor);
+        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2, height-.5f), D2D1::Point2F(width-cornerRadius/2, height-.5f), fillBrush);
+        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.5f, height-1.5f), D2D1::Point2F(width - cornerRadius/2 + 1.5f, height-1.5f), fillBrush);
+    })) {
+        DeleteHDC(addressband[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4714,40 +4582,31 @@ BOOL CThemeCache::CacheMenuItem(INT iPartId, INT iStateId, INT indexState)
         height = 5;
     }
 
-    if (!g_themeCache.CreateDIB(g_themeCache.menuitem[indexState], width, height))
+    if (!CreateDIB(menuitem[indexState], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.menuitem[indexState], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(menuitem[indexState].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == MENU_POPUPITEM || iPartId == 27)
+        {
+            D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(IsAccentColorPossibleD2D(0, 160, 255, SystemAccentColorLight1));
+            pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        }
+        else if (iPartId == MENU_POPUPSEPARATOR) {
+            brush->SetColor((g_IsSysThemeDarkMode) ? MyD2D1Color(96, 255, 255, 255) : MyD2D1Color(64, 0, 0, 0));
+            pRenderTarget->DrawLine({0, (FLOAT)height/2}, {(FLOAT)width, (FLOAT)height/2}, brush);
+        }
+        else {
+            D2D1_COLOR_F fillColor = (iStateId == MBI_PUSHED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(128, 96, 96, 96);
+            D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        }
+    })) {
+        DeleteHDC(menuitem[indexState]);
         return FALSE;
-    
-    pRenderTarget->BeginDraw();
-    
-    if (iPartId == MENU_POPUPITEM || iPartId == 27)
-    {
-        D2D1_COLOR_F fillColor = IsAccentColorPossibleD2D(0, 160, 255, SystemAccentColorLight1);
-        D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
     }
-    else if (iPartId == MENU_POPUPSEPARATOR) {
-        D2D1_COLOR_F lineColor = (g_IsSysThemeDarkMode) ? MyD2D1Color(96, 255, 255, 255) : MyD2D1Color(64, 0, 0, 0);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> lineBrush;
-        pRenderTarget->CreateSolidColorBrush(lineColor, &lineBrush);
-
-        pRenderTarget->DrawLine({0, (FLOAT)height/2}, {(FLOAT)width, (FLOAT)height/2}, lineBrush.Get());
-    }
-    else {
-        D2D1_COLOR_F fillColor = (iStateId == MBI_PUSHED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(128, 96, 96, 96);
-        D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4768,23 +4627,18 @@ BOOL CThemeCache::CacheDragDrop()
     INT width = 108, height = 108;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.dragdrop[0], width, height))
+    if (!CreateDIB(dragdrop[0], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.dragdrop[0], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = { D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius};
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 96, 96, 96), &brush);
-    pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(dragdrop[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(128, 96, 96, 96));
+        pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+    })) {
+        DeleteHDC(dragdrop[0]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4796,18 +4650,11 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT width = RECTWIDTH(pRect);
     INT height = RECTHEIGHT(pRect);
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_COLOR_F arrowColor =
         (iStateId == UPS_HOT)      ? MyD2D1Color(255, 255, 255) :
         (iStateId == UPS_PRESSED)  ? MyD2D1Color(128, 128, 128)  :
         (iStateId == UPS_DISABLED) ? MyD2D1Color(64, 64, 64)  :
                                      MyD2D1Color(192, 192, 192);
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
 
     FLOAT centerX = width / 2.f;
     FLOAT centerY = height / 2.f;
@@ -4816,7 +4663,7 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     FLOAT dx = arrowLength * 0.866f;
     FLOAT dy = arrowLength * .5f;
 
-    D2D1_POINT_2F ptTip, ptLeft, ptRight;
+    D2D1_POINT_2F ptTip{}, ptLeft{}, ptRight{};
 
     if (iPartId == SPNP_UP) {
         ptTip   = { centerX,      centerY - dy };
@@ -4841,14 +4688,11 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         ptRight = { centerX - dy, centerY + dx };
     }
 
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 1.5f);
-    pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 1.5f);
-    
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* arrowBrush) {
+        arrowBrush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush, 1.5f);
+        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush, 1.5f);
+    });
 }
 
 BOOL PaintSpin(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -4886,14 +4730,9 @@ BOOL CThemeCache::CacheSpinButton(INT iPartId, INT iStateId, INT stateIndex)
     INT width = 12, height = 12;
     FLOAT cornerRadius = 2.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.spin[stateIndex], width, height))
+    if (!CreateDIB(spin[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.spin[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = {{0.f, 0.f, (FLOAT)width, (FLOAT)height}, cornerRadius, cornerRadius};
     D2D1_RECT_F Rect = {0.f, 0.f, (FLOAT)width, (FLOAT)height};
 
@@ -4903,18 +4742,17 @@ BOOL CThemeCache::CacheSpinButton(INT iPartId, INT iStateId, INT stateIndex)
         (iStateId == UPS_DISABLED) ? MyD2D1Color(160, 0, 0, 0)  :
                                      MyD2D1Color(96, 80, 80, 80);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-
-    pRenderTarget->BeginDraw();
-
-    if (iPartId == SPNP_UP || iPartId == SPNP_DOWN)
-        pRenderTarget->FillRectangle(&Rect, fillBrush.Get());
-    else
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(spin[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        if (iPartId == SPNP_UP || iPartId == SPNP_DOWN)
+            pRenderTarget->FillRectangle(&Rect, fillBrush);
+        else
+            pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush);
+    })) {
+        DeleteHDC(spin[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -6220,25 +6058,18 @@ BOOL CThemeCache::CacheNavigationDivider()
     FLOAT x = 0, y = 0;
     FLOAT width = 2, height = 2;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.navigationdivider[0], width, height))
+    if(!CreateDIB(navigationdivider[0], width, height))
         return FALSE;
 
     RECT rc = {(INT)x, (INT)y, (INT)width, (INT)height};
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.navigationdivider[0], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(navigationdivider[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(96, 160, 160, 160) : MyD2D1Color(96, 0, 0, 0));
+        // 0.5f makes stroke height 1px
+        pRenderTarget->DrawLine(D2D1_POINT_2F(x, y + .5f), D2D1_POINT_2F(width, y + .5f), brush);
+    })) {
+        DeleteHDC(navigationdivider[0]);
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(96, 160, 160, 160) : MyD2D1Color(96, 0, 0, 0), &brush);
-
-    pRenderTarget->BeginDraw();
-
-    // 0.5f makes stroke height 1px
-    pRenderTarget->DrawLine(D2D1_POINT_2F(x, y + .5f), D2D1_POINT_2F(width, y + .5f), brush.Get());
-
-    HRESULT hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    }
     return TRUE;
 }
 
@@ -6674,9 +6505,8 @@ bool MatchesProcessRule(const std::wstring& rawEntry, const CurrentProcessInfo& 
     return false;
 }
 
-VOID LoadWindowProcessRules()
+VOID LoadWindowProcessRules(const CurrentProcessInfo& currProc)
 {
-    CurrentProcessInfo currProc = GetCurrentProcessInfo();
 
     for (INT i = 0;; i++) 
     {
@@ -6730,7 +6560,7 @@ VOID LoadWindowProcessRules()
     }
 }
 
-VOID LoadSettings()
+VOID LoadSettings(const CurrentProcessInfo& currProc)
 {
     g_settings.AccentColorize = Wh_GetIntSetting(L"RenderingMod.AccentColorControls");
     if (g_settings.AccentColorize)
@@ -6761,7 +6591,7 @@ VOID LoadSettings()
 
     g_settings.FlyoutsEffects = Wh_GetIntSetting(L"FlyoutsEffects");
         
-    LoadWindowProcessRules();
+    LoadWindowProcessRules(currProc);
     
     ApplyHooks();
 }
@@ -6781,13 +6611,13 @@ BOOL Wh_ModInit(VOID)
     g_LastThemePath = GetCurrentWindowsThemePath();
     g_AccentPalette.Init();
 
-    g_InsideExplorerProc = CheckExplorerProcess();
+    CurrentProcessInfo currProc = GetCurrentProcessInfo();
+    g_InsideExplorerProc = (currProc.fileName == L"explorer.exe");
     if (g_InsideExplorerProc)
         g_explorerStylerNoBackgroundEffectAtom = AddAtom(L"WindhawkFileExplorerStylerNoBackgroundEffect");
-    if (InTaskManagerProcess())
-        g_InsideTaskMgrProc = TRUE;
+    g_InsideTaskMgrProc = (currProc.fileName == L"taskmgr.exe");
 
-    LoadSettings();
+    LoadSettings(currProc);
 
     HMODULE hModule = GetModuleHandle(L"win32u.dll");
     if (!hModule) 
@@ -6821,10 +6651,7 @@ VOID Wh_ModUninit(VOID)
      
     g_settings.Unload = TRUE;
     g_themeCache.ClearCache();
-    if (g_d2dFactory) {
-        g_d2dFactory->Release();
-        g_d2dFactory = nullptr;
-    }
+    ReleaseDirect2D();
     
     if (g_settings.SetSystemColors)
         RevertSysColors();
