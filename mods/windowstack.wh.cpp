@@ -85,7 +85,7 @@ ordered stack + cycling + collage for that same set). Splitting this across
 separate mods would lose that single workflow. If maintainers prefer, parts of
 this can still be consolidated upstream.
 */
-
+// ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
