@@ -2968,6 +2968,7 @@ struct TaskbarBadgeSlot {
     Controls::Canvas corner{nullptr};
     Controls::Border indicator{nullptr};
     BadgeVisualState badgeVisual;
+    std::wstring customTarget;
     winrt::event_token themeChanged{};
     winrt::event_token unloaded{};
     winrt::event_token layoutUpdated{};
@@ -4063,9 +4064,11 @@ bool AttachBadgeSlot(HWND window, TaskbarBadgeSlot& slot, FrameworkElement const
                      BadgePlacement placement) {
     FrameworkElement target{nullptr};
     const bool fitToTarget = placement != BadgePlacement::TaskView;
+    std::wstring customTarget;
     if (placement == BadgePlacement::Custom) {
         const auto setting = StringSetting::make(L"Badge.customTarget");
-        const auto match = FindCustomTaskbarTarget(root, setting.get(), L"badge", !slot.parent || slot.target);
+        customTarget = setting.get();
+        const auto match = FindCustomTaskbarTarget(root, customTarget, L"badge", !slot.parent || slot.target);
         if (!match.valid) {
             RemoveBadgeSlot(slot);
             return true;
@@ -4109,6 +4112,7 @@ bool AttachBadgeSlot(HWND window, TaskbarBadgeSlot& slot, FrameworkElement const
         return false;
     }
     if (slot.parent == host && slot.target == target && slot.fitToTarget == fitToTarget) {
+        slot.customTarget = std::move(customTarget);
         return !!target;
     }
     RemoveBadgeSlot(slot);
@@ -4126,7 +4130,7 @@ bool AttachBadgeSlot(HWND window, TaskbarBadgeSlot& slot, FrameworkElement const
     corner.Children().Append(indicator);
     overlay.Children().Append(corner);
     slot = {.parent = host, .target = target, .overlay = overlay, .corner = corner, .indicator = indicator,
-            .fitToTarget = fitToTarget};
+            .customTarget = std::move(customTarget), .fitToTarget = fitToTarget};
     host.Children().Append(overlay);
     slot.themeChanged = indicator.ActualThemeChanged([window](auto const&, auto const&) {
         PostTaskbarUpdate(window, TaskbarUpdate::Render);
@@ -4150,8 +4154,15 @@ bool AttachBadgeSlot(HWND window, TaskbarBadgeSlot& slot, FrameworkElement const
 bool PositionBadgeSlot(TaskbarBadgeSlot& slot) {
     slot.layoutQueued = false;
     if (!slot.parent) return true;
-    const bool targetVisible = IsVisibleTaskbarTarget(slot.target, slot.parent);
-    bool show = targetVisible && slot.indicator.Visibility() == Visibility::Visible;
+    bool targetReady = IsVisibleTaskbarTarget(slot.target, slot.parent);
+    const bool badgeVisible = slot.indicator.Visibility() == Visibility::Visible;
+    if (targetReady && badgeVisible && !slot.customTarget.empty()) {
+        // A layout change can add a second visible match while the original stays loaded.
+        const auto xamlRoot = slot.parent.XamlRoot();
+        const auto root = xamlRoot ? xamlRoot.Content().try_as<FrameworkElement>() : nullptr;
+        targetReady = FindCustomTaskbarTarget(root, slot.customTarget, L"badge", false).element == slot.target;
+    }
+    bool show = targetReady && badgeVisible;
     if (show) {
         const auto bounds = slot.target == slot.parent
             ? winrt::Windows::Foundation::Rect{
@@ -4169,7 +4180,7 @@ bool PositionBadgeSlot(TaskbarBadgeSlot& slot) {
     }
     const auto visibility = show ? Visibility::Visible : Visibility::Collapsed;
     if (slot.corner.Visibility() != visibility) slot.corner.Visibility(visibility);
-    return targetVisible;
+    return targetReady;
 }
 
 template <typename Update, typename Cleanup>
@@ -4561,9 +4572,11 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     g_taskbarRootAvailable = g_placement.UsesTaskbarRoot() && ResolveTaskbarPlacementSymbols();
-    if (g_placement.UsesTaskbarRoot() && !g_taskbarRootAvailable &&
-        (g_placement.UsesBadge() || !g_placement.UsesClockHooks())) {
-        return FALSE;
+    if (g_placement.UsesTaskbarRoot() && !g_taskbarRootAvailable) {
+        if (!g_placement.UsesClockHooks()) return FALSE;
+        if (g_placement.UsesBadge()) {
+            Wh_Log(L"Taskbar placement symbols unavailable; continuing with clock markers");
+        }
     }
 
     if (g_placement.UsesClockHooks()) {
@@ -4601,7 +4614,7 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     const auto placement = ReadIndicatorPlacement();
     if (placement.UsesClockHooks() != g_placement.UsesClockHooks() ||
         placement.UsesTaskbarRoot() != g_placement.UsesTaskbarRoot() ||
-        (placement.UsesBadge() && !g_taskbarRootAvailable)) {
+        (placement.UsesBadge() && !g_requestedPlacement.load().UsesBadge() && !g_taskbarRootAvailable)) {
         *reload = TRUE;
         return TRUE;
     }
