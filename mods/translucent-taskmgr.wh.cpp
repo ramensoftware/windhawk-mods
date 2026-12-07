@@ -1674,11 +1674,11 @@ void** WINAPI ContentFrame_Hook(void* self, void** result) {
 }
 
 bool HookPageLoaded() {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {{LR"(public: struct winrt::Windows::UI::Xaml::Controls::Frame __cdecl winrt::TaskManagerApp::implementation::NavigationControl::ContentFrame(void))"},
          &ContentFrame_Original, ContentFrame_Hook},
     };
-    if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), taskmgrExeHooks, ARRAYSIZE(taskmgrExeHooks))) {
         Wh_Log(L"Task Manager symbols not found");
         return false;
     }
