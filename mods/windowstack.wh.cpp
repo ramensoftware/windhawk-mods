@@ -900,10 +900,10 @@ static void LoadStore() {
 static void SaveStore(bool force) {
     if (!g_storeDirty && !force)
         return;
-    std::wstring dir = StoreDir();
-    if (dir.empty())
+    std::wstring fin = StoreFile();
+    if (fin.empty())
         return;
-    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW(StoreDir().c_str(), nullptr);
     std::string out;
     for (auto& p : g_prefs)
         out += JsonLine({{L"t", L"pref"}, {L"k", p.first}, {L"v", p.second}}) +
