@@ -29,7 +29,7 @@ Type in File Explorer's normal search box and get instant results from
 - **Instant search in any folder**: Search inside the current folder, only its direct files, or across all indexed drives.
 - **Works just like normal files**: Icons, right-click menu, properties, and drag-and-drop work as expected.
 - **Automatic fallback**: Unsupported or virtual folders automatically fall back to normal Windows Search.
-- **Multiple tabs**: Simultaneous searches across multiple tabs are not yet supported and are coming soon.
+- **Multiple tabs**: Simultaneous searches across multiple tabs are supported independently.
 
 ## Compatibility
 - Windows 11 (22H2, 23H2, 24H2 and newer)
@@ -98,10 +98,12 @@ If you find this mod useful, you can support its development and maintenance:
 #include <cstring>
 #include <cwchar>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <windhawk_api.h>
@@ -133,15 +135,35 @@ inline constexpr GUID kSID_ShellTaskScheduler = {
 inline constexpr GUID kIID_IShellTaskScheduler2 = {
     0x3e24a11c, 0x15b2, 0x4f71, {0xb8, 0x1e, 0x00, 0x8f, 0x77, 0x99, 0x8e, 0x9f}};
 
+// Explorer Pane Visibility GUIDs (shlguid.h)
+inline constexpr GUID kEP_Commands = {
+    0xd9745868, 0xca5f, 0x4a76, {0x91, 0xcd, 0xf5, 0xa1, 0x29, 0xfb, 0xb0, 0x7e}};
+inline constexpr GUID kEP_Commands_Organize = {
+    0x72e81700, 0xe3ec, 0x4660, {0xbf, 0x24, 0x3c, 0x3b, 0x7b, 0x64, 0x88, 0x06}};
+inline constexpr GUID kEP_Commands_View = {
+    0x21f7c32d, 0xeeaa, 0x439b, {0xbb, 0x51, 0x37, 0xb9, 0x6f, 0xd6, 0xa9, 0x43}};
+inline constexpr GUID kEP_Ribbon = {
+    0xd27524a8, 0xc9f2, 0x4834, {0xa1, 0x06, 0xdf, 0x88, 0x89, 0xfd, 0x4f, 0x37}};
+
 #ifndef IID_IShellFolderViewCB
 inline constexpr GUID IID_IShellFolderViewCB = {
     0x2047E320, 0x2749, 0x11D0, {0xA2, 0x34, 0x00, 0xA0, 0xC9, 0x22, 0x31, 0x96}};
+#endif
+
+#ifndef SFVM_DEFVIEWMODE
+#define SFVM_DEFVIEWMODE 27
+#endif
+
+#ifndef SFVM_VIEWRELEASE
+#define SFVM_VIEWRELEASE 12
 #endif
 
 constexpr GUID kPKEY_FMTID_Storage = {0xB725F130, 0x47EF, 0x101A, {0xA5, 0xF1, 0x02, 0x60, 0x8C, 0x9E, 0xEB, 0xAC}};
 constexpr GUID kPKEY_FMTID_ItemPath = {0xE3E0584C, 0xB788, 0x4A5A, {0xBB, 0x20, 0x7F, 0x5A, 0x44, 0xC9, 0xAC, 0xDD}};
 
 constexpr PROPERTYKEY kPKEY_ItemNameDisplay = {kPKEY_FMTID_Storage, 10};
+constexpr PROPERTYKEY kPKEY_Size = {kPKEY_FMTID_Storage, 12};
+constexpr PROPERTYKEY kPKEY_DateModified = {kPKEY_FMTID_Storage, 14};
 constexpr PROPERTYKEY kPKEY_ItemPathDisplay = {kPKEY_FMTID_ItemPath, 7};
 
 #define PKEY_ItemNameDisplay kPKEY_ItemNameDisplay
@@ -156,8 +178,6 @@ static std::atomic<LONG> g_objectCount{0};
 static std::atomic<bool> g_unloading{false};
 
 // ============================================================================
-// Multi-Explorer Instance Tracking (Volatile Clean Management)
-// ============================================================================// ============================================================================
 // Settings Management
 // ============================================================================
 
@@ -186,14 +206,33 @@ inline DWORD GetEffectiveMaxResults(DWORD totAvailable) {
     return (totAvailable < 1000000) ? totAvailable : 1000000;
 }
 
-inline bool HasSearchableAlphanumeric(const std::wstring& query) {
+static std::mutex g_searchViewModeMutex;
+static FOLDERVIEWMODE g_searchViewMode = FVM_CONTENT;
+static int g_searchIconSize = -1;
+
+inline void SaveSearchViewMode(FOLDERVIEWMODE mode, int iconSize) {
+    if (mode == FVM_AUTO) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_searchViewModeMutex);
+    g_searchViewMode = mode;
+    g_searchIconSize = iconSize;
+}
+
+inline void GetSearchViewMode(FOLDERVIEWMODE& outMode, int& outIconSize) {
+    std::lock_guard<std::mutex> lock(g_searchViewModeMutex);
+    outMode = g_searchViewMode;
+    outIconSize = g_searchIconSize;
+}
+
+inline bool HasNonWhitespaceChar(const std::wstring& query) {
     if (query.empty()) {
         return false;
     }
     std::vector<WORD> charTypes(query.size(), 0);
     if (::GetStringTypeW(CT_CTYPE1, query.data(), static_cast<int>(query.size()), charTypes.data())) {
         for (WORD type : charTypes) {
-            if (type & (C1_ALPHA | C1_DIGIT)) {
+            if (!(type & C1_SPACE)) {
                 return true;
             }
         }
@@ -324,28 +363,47 @@ inline std::wstring GetThisPcDisplayName() {
     return L"This PC";
 }
 
-inline std::wstring GetHomeDisplayName() {
-    static constexpr GUID kFolderIdHome = {
+inline bool IsGlobalVirtualFolderPidl(PCIDLIST_ABSOLUTE pidl, const CLSID& folderClsid) {
+    static constexpr GUID kClsidMyComputer = {
+        0x20D04FE0, 0x3AEA, 0x1069, {0xA2, 0xD8, 0x08, 0x00, 0x2B, 0x30, 0x30, 0x9D}};
+    static constexpr GUID kClsidHomeFolder = {
         0xF874310E, 0xB6B7, 0x47DC, {0xBC, 0x84, 0xB9, 0xE6, 0xB3, 0x8F, 0x59, 0x03}};
-    ComPtr<IShellItem> spItem;
-    if (SUCCEEDED(::SHGetKnownFolderItem(kFolderIdHome, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&spItem))) && spItem) {
-        PWSTR psz = nullptr;
-        if (SUCCEEDED(spItem->GetDisplayName(SIGDN_NORMALDISPLAY, &psz)) && psz) {
-            std::wstring res = psz;
-            ::CoTaskMemFree(psz);
-            if (!res.empty())
-                return res;
-        }
-    }
-    return L"Home";
-}
+    static constexpr GUID kClsidQuickAccess = {
+        0x679F85CB, 0x0220, 0x4080, {0xB2, 0x9B, 0x55, 0x40, 0xCC, 0x05, 0xAA, 0xB6}};
 
-inline bool IsGlobalVirtualShellFolder(const std::wstring& displayName) {
-    if (displayName.empty()) {
+    if (::IsEqualCLSID(folderClsid, kClsidMyComputer) || ::IsEqualCLSID(folderClsid, kClsidHomeFolder) ||
+        ::IsEqualCLSID(folderClsid, kClsidQuickAccess)) {
         return true;
     }
-    return _wcsicmp(displayName.c_str(), GetThisPcDisplayName().c_str()) == 0 ||
-           _wcsicmp(displayName.c_str(), GetHomeDisplayName().c_str()) == 0;
+
+    if (!pidl) {
+        return false;
+    }
+
+    PIDLIST_ABSOLUTE pidlKnown = nullptr;
+    if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlKnown)) && pidlKnown) {
+        const bool match = ::ILIsEqual(pidl, pidlKnown) != FALSE;
+        ::CoTaskMemFree(pidlKnown);
+        if (match) {
+            return true;
+        }
+    }
+
+    constexpr const wchar_t* kVirtualShellPaths[] = {
+        L"shell:::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+        L"shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}",
+    };
+    for (const wchar_t* shellPath : kVirtualShellPaths) {
+        pidlKnown = nullptr;
+        if (SUCCEEDED(::SHParseDisplayName(shellPath, nullptr, &pidlKnown, 0, nullptr)) && pidlKnown) {
+            const bool match = ::ILIsEqual(pidl, pidlKnown) != FALSE;
+            ::CoTaskMemFree(pidlKnown);
+            if (match) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 inline std::wstring GetFolderDisplayName(const std::wstring& folderPath) {
@@ -451,7 +509,6 @@ enum QueryFlags : uint32_t {
 
 struct QueryRequest {
     uint32_t seq = 0;
-    int32_t maxResults = -1;
     uint32_t flags = 0;
     std::wstring folder;
     std::wstring folderDisplayName;
@@ -611,6 +668,7 @@ struct TabContext {
     mutable std::mutex ctxMutex;
     std::wstring baseFolderPath;
     std::wstring baseFolderDisplayName;
+    bool baseFolderIsGlobalVirtual = false;
     std::wstring pendingSearchQuery;
     esx::QueryRequest activeRequest;
     std::shared_ptr<SearchSession> session;
@@ -656,16 +714,21 @@ struct TabContext {
         pendingSearchQuery = query;
     }
 
-    void SetBaseFolder(const std::wstring& path, const std::wstring& displayName) {
+    void SetBaseFolder(const std::wstring& path, const std::wstring& displayName, bool isGlobalVirtual = false) {
         std::lock_guard<std::mutex> lock(ctxMutex);
         baseFolderPath = path;
         baseFolderDisplayName = displayName;
+        baseFolderIsGlobalVirtual = isGlobalVirtual;
     }
 
-    void SnapshotSearchContext(std::wstring& outPath, std::wstring& outDisplayName) const {
+    void SnapshotSearchContext(std::wstring& outPath, std::wstring& outDisplayName,
+                               bool* pOutIsGlobalVirtual = nullptr) const {
         std::lock_guard<std::mutex> lock(ctxMutex);
         outPath = baseFolderPath;
         outDisplayName = baseFolderDisplayName;
+        if (pOutIsGlobalVirtual) {
+            *pOutIsGlobalVirtual = baseFolderIsGlobalVirtual;
+        }
     }
 
     void SnapshotDisplayInfo(std::wstring& outDisplayName, std::wstring& outQuery) const {
@@ -841,6 +904,7 @@ struct ItemPidlData {
 
 constexpr USHORT kRootMagic = 0x5345;
 constexpr USHORT kItemMagic = 0x4945;
+constexpr USHORT kScopeMagic = 0x4353;
 constexpr size_t kItemHeaderSize = offsetof(ItemPidlData, path);
 
 PIDLIST_RELATIVE CreateItemPidl(const esx::QueryResultItem& item) {
@@ -891,6 +955,46 @@ PIDLIST_ABSOLUTE CreateRootPidl() {
     return reinterpret_cast<PIDLIST_ABSOLUTE>(raw);
 }
 
+PIDLIST_RELATIVE CreateScopePidl(const std::wstring& scopeDisplayName) {
+    const size_t nameBytes = (scopeDisplayName.size() + 1) * sizeof(WCHAR);
+    const size_t totalBytes = kItemHeaderSize + nameBytes + sizeof(USHORT);
+    auto* raw = static_cast<BYTE*>(::CoTaskMemAlloc(totalBytes));
+    if (!raw)
+        return nullptr;
+
+    auto* data = reinterpret_cast<ItemPidlData*>(raw);
+    data->cb = static_cast<USHORT>(kItemHeaderSize + nameBytes);
+    data->magic = kScopeMagic;
+    data->isFolder = 1;
+    data->nameOffset = 0;
+    data->fileSize = 0;
+    data->dateModified = {0, 0};
+    std::memcpy(data->path, scopeDisplayName.c_str(), nameBytes);
+    *reinterpret_cast<USHORT*>(raw + data->cb) = 0;
+    return reinterpret_cast<PIDLIST_RELATIVE>(raw);
+}
+
+bool GetScopePidlLabel(PCUIDLIST_RELATIVE pidl, std::wstring& outLabel) {
+    outLabel.clear();
+    if (!pidl || pidl->mkid.cb < kItemHeaderSize)
+        return false;
+    const auto* data = reinterpret_cast<const ItemPidlData*>(pidl);
+    if (data->magic == kRootMagic) {
+        pidl = reinterpret_cast<PCUIDLIST_RELATIVE>(reinterpret_cast<const BYTE*>(pidl) + pidl->mkid.cb);
+        if (!pidl || pidl->mkid.cb < kItemHeaderSize)
+            return false;
+        data = reinterpret_cast<const ItemPidlData*>(pidl);
+    }
+    if (data->magic != kScopeMagic || data->cb < kItemHeaderSize)
+        return false;
+    const size_t maxChars = (data->cb - kItemHeaderSize) / sizeof(WCHAR);
+    if (maxChars == 0)
+        return false;
+    const size_t len = ::wcsnlen(data->path, maxChars);
+    outLabel.assign(data->path, len);
+    return !outLabel.empty();
+}
+
 const ItemPidlData* GetPidlItemData(PCUIDLIST_RELATIVE pidl) {
     if (!pidl || pidl->mkid.cb < kItemHeaderSize)
         return nullptr;
@@ -905,15 +1009,6 @@ const ItemPidlData* GetPidlItemData(PCUIDLIST_RELATIVE pidl) {
         return data;
     }
     return nullptr;
-}
-
-inline const WCHAR* GetPidlPathPtr(PCUIDLIST_RELATIVE pidl, bool* pOutIsFolder = nullptr) {
-    const auto* data = GetPidlItemData(pidl);
-    if (!data)
-        return nullptr;
-    if (pOutIsFolder)
-        *pOutIsFolder = (data->isFolder != 0);
-    return data->path;
 }
 
 bool GetPidlPath(PCUIDLIST_ABSOLUTE pidl, std::wstring& path) {
@@ -940,9 +1035,7 @@ bool GetPidlIsFolder(PCUIDLIST_ABSOLUTE pidl, bool& isFolder) {
 // ============================================================================
 // Concurrent Multiplexed Everything IPC
 // ============================================================================
-constexpr size_t kIpcPoolSize = 4;
-
-struct IpcPoolSlot {
+struct IpcSlot {
     HWND hWnd = nullptr;
     HWND expectedSender = nullptr;
     HANDLE hDoneEvent = nullptr;
@@ -950,7 +1043,6 @@ struct IpcPoolSlot {
     std::vector<esx::QueryResultItem> results;
     DWORD totAvailable = 0;
     DWORD expectedToken = 0;
-    bool inUse = false;
     bool success = false;
 };
 
@@ -1016,10 +1108,9 @@ class FifoIpcGuard {
     bool m_acquired = false;
 };
 
-static IpcPoolSlot g_ipcSlots[kIpcPoolSize];
-static std::mutex g_ipcPoolMutex;
+static IpcSlot g_ipcSlot;
+static std::mutex g_ipcThreadMutex;
 static FifoIpcLock g_everythingIpcLock;
-static HANDLE g_hIpcSlotSemaphore = nullptr;
 static DWORD g_dwIpcThreadId = 0;
 static HANDLE g_hIpcThread = nullptr;
 static HANDLE g_hIpcReadyEvent = nullptr;
@@ -1091,8 +1182,50 @@ static bool IsEverythingIpcReachable(HWND hEverything, DWORD* outError = nullptr
     return true;
 }
 
+static HANDLE g_hPrefetchEvent = nullptr;
+static constexpr UINT WM_EVERYTHING_SHCHANGE = WM_APP + 101;
+static ULONG g_shChangeNotifyId = 0;
+static std::atomic<bool> g_pendingShChangeRefresh{false};
+static std::mutex g_shChangePathsMutex;
+static std::vector<std::wstring> g_shChangePaths;
+void EnsurePrefetchThreadInitialized();
+static void ProcessPendingShChangeRefresh();
+
 static LRESULT CALLBACK EverythingReplyWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
+    case WM_EVERYTHING_SHCHANGE: {
+        if (g_unloading.load(std::memory_order_relaxed) ||
+            g_objectCount.load(std::memory_order_acquire) == 0) {
+            return 0;
+        }
+        PIDLIST_ABSOLUTE* ppidls = nullptr;
+        LONG lEvent = 0;
+        HANDLE hLock = ::SHChangeNotification_Lock(reinterpret_cast<HANDLE>(wParam),
+                                                   static_cast<DWORD>(lParam), &ppidls, &lEvent);
+        if (hLock) {
+            if (ppidls) {
+                for (int idx = 0; idx < 2; ++idx) {
+                    if (ppidls[idx]) {
+                        WCHAR szPath[MAX_PATH]{};
+                        if (::SHGetPathFromIDListW(ppidls[idx], szPath) && szPath[0] != L'\0') {
+                            std::lock_guard<std::mutex> lock(g_shChangePathsMutex);
+                            if (g_shChangePaths.size() < 64) {
+                                g_shChangePaths.emplace_back(szPath);
+                            }
+                        }
+                    }
+                }
+            }
+            ::SHChangeNotification_Unlock(hLock);
+        }
+        g_pendingShChangeRefresh.store(true, std::memory_order_release);
+        EnsurePrefetchThreadInitialized();
+        if (g_hPrefetchEvent) {
+            ::SetEvent(g_hPrefetchEvent);
+        }
+        return 0;
+    }
+
     case WM_CLOSE:
         ::DestroyWindow(hWnd);
         return 0;
@@ -1106,28 +1239,22 @@ static LRESULT CALLBACK EverythingReplyWndProc(HWND hWnd, UINT uMsg, WPARAM wPar
             return FALSE;
         }
 
-        IpcPoolSlot* slot = nullptr;
-        for (size_t i = 0; i < kIpcPoolSize; ++i) {
-            if (g_ipcSlots[i].hWnd == hWnd) {
-                slot = &g_ipcSlots[i];
-                break;
-            }
-        }
-        if (!slot) {
+        if (hWnd != g_ipcSlot.hWnd) {
             return FALSE;
         }
 
-        std::lock_guard<std::mutex> slotLock(slot->slotMutex);
+        IpcSlot& slot = g_ipcSlot;
+        std::lock_guard<std::mutex> slotLock(slot.slotMutex);
 
-        if (slot->expectedSender && reinterpret_cast<HWND>(wParam) != slot->expectedSender) {
+        if (slot.expectedSender && reinterpret_cast<HWND>(wParam) != slot.expectedSender) {
             Log(L"[IPC] WM_COPYDATA sender mismatch (got=%p, expected=%p)", reinterpret_cast<void*>(wParam),
-                static_cast<void*>(slot->expectedSender));
+                static_cast<void*>(slot.expectedSender));
             return FALSE;
         }
 
-        if (slot->expectedToken == 0 || pcds->dwData != static_cast<ULONG_PTR>(slot->expectedToken)) {
+        if (slot.expectedToken == 0 || pcds->dwData != static_cast<ULONG_PTR>(slot.expectedToken)) {
             Log(L"[IPC] Reply ignored (token mismatch: got=%llu, expected=%lu)",
-                static_cast<unsigned long long>(pcds->dwData), slot->expectedToken);
+                static_cast<unsigned long long>(pcds->dwData), slot.expectedToken);
             return FALSE;
         }
 
@@ -1142,9 +1269,9 @@ static LRESULT CALLBACK EverythingReplyWndProc(HWND hWnd, UINT uMsg, WPARAM wPar
             }
             const auto* items = reinterpret_cast<const EVERYTHING_IPC_ITEM2*>(plist + 1);
 
-            slot->totAvailable = plist->totitems;
-            slot->results.clear();
-            slot->results.reserve(plist->numitems);
+            slot.totAvailable = plist->totitems;
+            slot.results.clear();
+            slot.results.reserve(plist->numitems);
 
             for (DWORD i = 0; i < plist->numitems; ++i) {
                 if (items[i].data_offset >= pcds->cbData) {
@@ -1186,13 +1313,13 @@ static LRESULT CALLBACK EverythingReplyWndProc(HWND hWnd, UINT uMsg, WPARAM wPar
                 }
 
                 if (!item.fullPath.empty()) {
-                    slot->results.push_back(std::move(item));
+                    slot.results.push_back(std::move(item));
                 }
             }
-            slot->success = true;
-            slot->expectedToken = 0;
-            if (slot->hDoneEvent) {
-                ::SetEvent(slot->hDoneEvent);
+            slot.success = true;
+            slot.expectedToken = 0;
+            if (slot.hDoneEvent) {
+                ::SetEvent(slot.hDoneEvent);
             }
             return TRUE;
         }
@@ -1219,19 +1346,29 @@ static DWORD WINAPI IpcThreadProc(LPVOID) {
     wc.lpfnWndProc = EverythingReplyWndProc;
     wc.hInstance = hSelf ? hSelf : ::GetModuleHandleW(nullptr);
     wc.lpszClassName = kClassName;
-    if (!::RegisterClassExW(&wc) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!::RegisterClassExW(&wc)) {
         if (g_hIpcReadyEvent) {
             ::SetEvent(g_hIpcReadyEvent);
         }
         return 1;
     }
 
-    for (size_t i = 0; i < kIpcPoolSize; ++i) {
-        WCHAR szTitle[32]{};
-        ::StringCchPrintfW(szTitle, ARRAYSIZE(szTitle), L"EverythingSlot_%zu", i);
-        g_ipcSlots[i].hWnd = ::CreateWindowExW(0, kClassName, szTitle, WS_POPUP,
-                                               0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
-        g_ipcSlots[i].hDoneEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_ipcSlot.hWnd =
+        ::CreateWindowExW(0, kClassName, L"EverythingReply", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    g_ipcSlot.hDoneEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+
+    if (g_ipcSlot.hWnd) {
+        PIDLIST_ABSOLUTE pidlDesktop = nullptr;
+        if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_Desktop, 0, nullptr, &pidlDesktop)) && pidlDesktop) {
+            SHChangeNotifyEntry entry{};
+            entry.pidl = pidlDesktop;
+            entry.fRecursive = TRUE;
+            g_shChangeNotifyId = ::SHChangeNotifyRegister(
+                g_ipcSlot.hWnd, SHCNRF_ShellLevel | SHCNRF_NewDelivery,
+                SHCNE_DELETE | SHCNE_RMDIR | SHCNE_RENAMEITEM | SHCNE_RENAMEFOLDER,
+                WM_EVERYTHING_SHCHANGE, 1, &entry);
+            ::CoTaskMemFree(pidlDesktop);
+        }
     }
 
     if (g_hIpcReadyEvent) {
@@ -1244,15 +1381,17 @@ static DWORD WINAPI IpcThreadProc(LPVOID) {
         ::DispatchMessageW(&msg);
     }
 
-    for (size_t i = 0; i < kIpcPoolSize; ++i) {
-        if (g_ipcSlots[i].hWnd) {
-            ::DestroyWindow(g_ipcSlots[i].hWnd);
-            g_ipcSlots[i].hWnd = nullptr;
-        }
-        if (g_ipcSlots[i].hDoneEvent) {
-            ::CloseHandle(g_ipcSlots[i].hDoneEvent);
-            g_ipcSlots[i].hDoneEvent = nullptr;
-        }
+    if (g_shChangeNotifyId) {
+        ::SHChangeNotifyDeregister(g_shChangeNotifyId);
+        g_shChangeNotifyId = 0;
+    }
+    if (g_ipcSlot.hWnd) {
+        ::DestroyWindow(g_ipcSlot.hWnd);
+        g_ipcSlot.hWnd = nullptr;
+    }
+    if (g_ipcSlot.hDoneEvent) {
+        ::CloseHandle(g_ipcSlot.hDoneEvent);
+        g_ipcSlot.hDoneEvent = nullptr;
     }
     ::UnregisterClassW(kClassName, wc.hInstance);
     return 0;
@@ -1262,13 +1401,10 @@ void EnsureIpcThreadInitialized() {
     if (g_unloading.load()) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_ipcPoolMutex);
+    std::lock_guard<std::mutex> lock(g_ipcThreadMutex);
     if (g_unloading.load() || g_hIpcThread)
         return;
 
-    if (!g_hIpcSlotSemaphore) {
-        g_hIpcSlotSemaphore = ::CreateSemaphoreW(nullptr, kIpcPoolSize, kIpcPoolSize, nullptr);
-    }
     g_hIpcReadyEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_hIpcThread = CreateThread(nullptr, 0, IpcThreadProc, nullptr, 0, nullptr);
     if (g_hIpcReadyEvent) {
@@ -1291,40 +1427,18 @@ bool QueryPageDirect(const std::wstring& query, DWORD offset, DWORD batchSize,
         return false;
     }
 
+    FifoIpcGuard ipcGuard(g_everythingIpcLock);
+    if (!ipcGuard.Acquired()) {
+        return false;
+    }
+
     EnsureIpcThreadInitialized();
-
-    if (!g_hIpcSlotSemaphore || ::WaitForSingleObject(g_hIpcSlotSemaphore, 3000) != WAIT_OBJECT_0) {
-        Log(L"[IPC] Semaphore wait timed out or failed for slot acquisition");
+    IpcSlot& slot = g_ipcSlot;
+    if (!slot.hWnd || !slot.hDoneEvent) {
+        Log(L"[IPC] IPC reply window unavailable");
         return false;
     }
 
-    struct SemaphoreGuard {
-        HANDLE hSem;
-        ~SemaphoreGuard() {
-            if (hSem) {
-                ::ReleaseSemaphore(hSem, 1, nullptr);
-            }
-        }
-    } semGuard{g_hIpcSlotSemaphore};
-
-    size_t slotIdx = static_cast<size_t>(-1);
-    {
-        std::lock_guard<std::mutex> lock(g_ipcPoolMutex);
-        for (size_t i = 0; i < kIpcPoolSize; ++i) {
-            if (!g_ipcSlots[i].inUse && g_ipcSlots[i].hWnd) {
-                g_ipcSlots[i].inUse = true;
-                slotIdx = i;
-                break;
-            }
-        }
-    }
-
-    if (slotIdx == static_cast<size_t>(-1)) {
-        Log(L"[IPC] No available IPC pool slot despite semaphore acquisition");
-        return false;
-    }
-
-    IpcPoolSlot& slot = g_ipcSlots[slotIdx];
     DWORD token = ++g_replyTokenCounter;
     if (token == 0) {
         token = ++g_replyTokenCounter;
@@ -1363,18 +1477,6 @@ bool QueryPageDirect(const std::wstring& query, DWORD offset, DWORD batchSize,
     cds.cbData = querySize;
     cds.lpData = buf.data();
 
-    FifoIpcGuard ipcGuard(g_everythingIpcLock);
-    if (!ipcGuard.Acquired()) {
-        {
-            std::lock_guard<std::mutex> slotLock(slot.slotMutex);
-            slot.expectedToken = 0;
-        }
-        {
-            std::lock_guard<std::mutex> lock(g_ipcPoolMutex);
-            slot.inUse = false;
-        }
-        return false;
-    }
     const ULONGLONG tStart = ::GetTickCount64();
     DWORD_PTR dwResult = 0;
     const LRESULT lr = ::SendMessageTimeoutW(hEverything, WM_COPYDATA,
@@ -1435,18 +1537,12 @@ bool QueryPageDirect(const std::wstring& query, DWORD offset, DWORD batchSize,
         slot.expectedToken = 0;
     }
 
-    {
-        std::lock_guard<std::mutex> lock(g_ipcPoolMutex);
-        slot.inUse = false;
-    }
-
     return ok;
 }
 // ============================================================================
 // Background Prefetch Worker Engine
 // ============================================================================
 static HANDLE g_hPrefetchThread = nullptr;
-static HANDLE g_hPrefetchEvent = nullptr;
 static std::mutex g_prefetchMutex;
 static std::deque<std::shared_ptr<SearchSession>> g_prefetchQueue;
 static std::atomic<bool> g_prefetchThreadRunning{false};
@@ -1455,6 +1551,15 @@ static DWORD WINAPI PrefetchThreadProc(LPVOID) {
     ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     constexpr size_t kPrefetchLookahead = 10000;
     while (g_prefetchThreadRunning.load() && !g_unloading.load()) {
+        if (g_pendingShChangeRefresh.exchange(false, std::memory_order_acq_rel) && !g_unloading.load()) {
+            if (g_hStopEvent) {
+                ::WaitForSingleObject(g_hStopEvent, 250);
+            }
+            if (!g_unloading.load()) {
+                ProcessPendingShChangeRefresh();
+            }
+            continue;
+        }
         std::shared_ptr<SearchSession> session;
         {
             std::lock_guard<std::mutex> lock(g_prefetchMutex);
@@ -1685,6 +1790,8 @@ static std::shared_ptr<SearchSession> TakeNavPending(IUnknown* tabIdentity, HWND
 // ============================================================================
 
 class CFolder;
+static std::mutex g_liveFoldersMutex;
+static std::unordered_set<CFolder*> g_liveFolders;
 
 // {4B6E1C87-194D-4F2A-A2D9-5D8B4F1A3E20}
 inline constexpr IID IID_IEverythingFolderInternal = {
@@ -1733,8 +1840,22 @@ class CFolder final : public IShellFolder2,
     static HRESULT Create(REFIID riid, void** ppv);
     CFolder() {
         g_objectCount.fetch_add(1, std::memory_order_relaxed);
+        std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
+        g_liveFolders.insert(this);
     }
     ~CFolder();
+
+    bool TryAddRef() {
+        LONG cur = m_ref;
+        while (cur > 0) {
+            const LONG prev = ::InterlockedCompareExchange(&m_ref, cur + 1, cur);
+            if (prev == cur) {
+                return true;
+            }
+            cur = prev;
+        }
+        return false;
+    }
 
     uint32_t GetActiveQuerySeq() const {
         return m_activeQuerySeq.load(std::memory_order_acquire);
@@ -1761,6 +1882,16 @@ class CFolder final : public IShellFolder2,
     void SetTabHwnd(HWND hTab) {
         std::lock_guard<std::mutex> lock(m_folderMutex);
         m_hTabWnd = hTab;
+    }
+
+    void SetScopeDisplayName(const std::wstring& label) {
+        std::lock_guard<std::mutex> lock(m_folderMutex);
+        m_scopeDisplayName = label;
+    }
+
+    std::wstring GetScopeDisplayName() const {
+        std::lock_guard<std::mutex> lock(m_folderMutex);
+        return m_scopeDisplayName;
     }
 
     void SetTabIdentity(IUnknown* tabIdentity) {
@@ -1879,17 +2010,25 @@ class CFolder final : public IShellFolder2,
   private:
     LONG m_ref = 1;
     std::atomic<uint32_t> m_activeQuerySeq{0};
+    std::atomic<int> m_initialViewMode{static_cast<int>(FVM_CONTENT)};
+    std::atomic<bool> m_appliedIconSize{false};
     mutable std::mutex m_folderMutex;
     HWND m_hTabWnd = nullptr;
     ComPtr<IUnknown> m_tabIdentity;
     ComPtr<IUnknown> m_spSite;
     PIDLIST_ABSOLUTE m_rootPidl = nullptr;
+    std::wstring m_scopeDisplayName;
     std::shared_ptr<SearchSession> m_session;
 
     void EnsureSessionBinding();
+    ComPtr<IFolderView2> GetActiveFolderView2() const;
 };
 
 CFolder::~CFolder() {
+    {
+        std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
+        g_liveFolders.erase(this);
+    }
     if (m_rootPidl) {
         ::CoTaskMemFree(m_rootPidl);
         m_rootPidl = nullptr;
@@ -2172,10 +2311,30 @@ HRESULT STDMETHODCALLTYPE CFolder::EnumObjects(HWND hwndOwner, DWORD grfFlags, I
     return hr;
 }
 
-HRESULT STDMETHODCALLTYPE CFolder::BindToObject(PCUIDLIST_RELATIVE, IBindCtx*, REFIID, void** ppv) {
-    if (ppv)
-        *ppv = nullptr;
-    return E_NOTIMPL;
+HRESULT STDMETHODCALLTYPE CFolder::BindToObject(PCUIDLIST_RELATIVE pidl, IBindCtx*, REFIID riid, void** ppv) {
+    if (!ppv)
+        return E_POINTER;
+    *ppv = nullptr;
+    std::wstring scopeLabel;
+    if (!GetScopePidlLabel(pidl, scopeLabel)) {
+        return E_NOTIMPL;
+    }
+    auto* child = new (std::nothrow) CFolder();
+    if (!child)
+        return E_OUTOFMEMORY;
+    child->SetScopeDisplayName(scopeLabel);
+    PIDLIST_ABSOLUTE baseRoot = m_rootPidl ? ::ILCloneFull(m_rootPidl) : CreateRootPidl();
+    if (baseRoot) {
+        PIDLIST_ABSOLUTE combined = ::ILCombine(baseRoot, reinterpret_cast<PCUIDLIST_RELATIVE>(pidl));
+        ::CoTaskMemFree(baseRoot);
+        if (combined) {
+            child->Initialize(combined);
+            ::CoTaskMemFree(combined);
+        }
+    }
+    const HRESULT hr = child->QueryInterface(riid, ppv);
+    child->Release();
+    return hr;
 }
 
 HRESULT STDMETHODCALLTYPE CFolder::BindToStorage(PCUIDLIST_RELATIVE, IBindCtx*, REFIID, void** ppv) {
@@ -2466,6 +2625,16 @@ static int FastCompareAsciiI(const WCHAR* s1, const WCHAR* s2) {
 }
 
 HRESULT STDMETHODCALLTYPE CFolder::CompareIDs(LPARAM lParam, PCUIDLIST_RELATIVE pidl1, PCUIDLIST_RELATIVE pidl2) {
+    std::wstring s1, s2;
+    const bool isScope1 = GetScopePidlLabel(pidl1, s1);
+    const bool isScope2 = GetScopePidlLabel(pidl2, s2);
+    if (isScope1 || isScope2) {
+        if (isScope1 && isScope2) {
+            return MakeCompareResult(FastCompareAsciiI(s1.c_str(), s2.c_str()));
+        }
+        return MakeCompareResult(isScope1 ? -1 : 1);
+    }
+
     const auto* d1 = GetPidlItemData(pidl1);
     const auto* d2 = GetPidlItemData(pidl2);
     if (!d1 || !d2)
@@ -2520,6 +2689,10 @@ HRESULT STDMETHODCALLTYPE CFolder::CreateViewObject(HWND hwndOwner, REFIID riid,
 
     EnsureSessionBinding();
 
+    if (IsEqualIID(riid, IID_IExplorerPaneVisibility)) {
+        return QueryInterface(riid, ppv);
+    }
+
     if (IsEqualIID(riid, IID_IShellView)) {
         const HWND hTab = GetTabHwnd();
         Log(L"CFolder::CreateViewObject requested IID_IShellView (pid=%lu, tab=%p)",
@@ -2542,6 +2715,13 @@ HRESULT STDMETHODCALLTYPE CFolder::GetAttributesOf(UINT cidl, PCUITEMID_CHILD_AR
         *rgfInOut &= (SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER);
         return S_OK;
     }
+    {
+        std::wstring scopeLabel;
+        if (GetScopePidlLabel(apidl[0], scopeLabel)) {
+            *rgfInOut &= (SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER);
+            return S_OK;
+        }
+    }
 
     bool hasFolder = false;
     bool hasFile = false;
@@ -2556,7 +2736,7 @@ HRESULT STDMETHODCALLTYPE CFolder::GetAttributesOf(UINT cidl, PCUITEMID_CHILD_AR
     }
 
     SFGAOF attrs = SFGAO_FILESYSTEM | SFGAO_CANCOPY | SFGAO_CANMOVE | SFGAO_CANLINK |
-                   SFGAO_CANDELETE | SFGAO_CANRENAME | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET;
+                   SFGAO_CANDELETE | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET;
     if (hasFolder) {
         attrs |= (SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER);
     }
@@ -2619,6 +2799,15 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDisplayNameOf(PCUITEMID_CHILD pidl, SHGDNF
     if (!pName)
         return E_POINTER;
 
+    {
+        std::wstring scopeLabel;
+        if (GetScopePidlLabel(pidl, scopeLabel)) {
+            pName->uType = STRRET_WSTR;
+            const std::wstring out = (uFlags & SHGDN_FORADDRESSBAR) ? GetSearchFolderTitle(scopeLabel) : scopeLabel;
+            return ::SHStrDupW(out.c_str(), &pName->pOleStr);
+        }
+    }
+
     if (!pidl || pidl->mkid.cb == 0) {
         if ((uFlags & SHGDN_FORPARSING) && !(uFlags & SHGDN_FORADDRESSBAR)) {
             pName->uType = STRRET_WSTR;
@@ -2642,14 +2831,14 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDisplayNameOf(PCUITEMID_CHILD pidl, SHGDNF
                 }
             }
         }
-        const std::wstring baseTitle = GetSearchFolderTitle(displayName);
-        std::wstring title;
-        if (!(uFlags & SHGDN_FORADDRESSBAR) && !query.empty()) {
-            title = query + L" - " + baseTitle;
-        } else {
-            title = baseTitle;
+        if (displayName.empty()) {
+            displayName = GetScopeDisplayName();
         }
-        return ::SHStrDupW(title.c_str(), &pName->pOleStr);
+        if (displayName.empty()) {
+            displayName = GetThisPcDisplayName();
+        }
+        const std::wstring out = (uFlags & SHGDN_FORADDRESSBAR) ? GetSearchFolderTitle(displayName) : displayName;
+        return ::SHStrDupW(out.c_str(), &pName->pOleStr);
     }
 
     std::wstring path;
@@ -2690,19 +2879,40 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDetailsEx(PCUITEMID_CHILD pidl, const SHCO
         return E_POINTER;
     ::VariantInit(pv);
 
-    const WCHAR* path = GetPidlPathPtr(pidl);
-    if (!path)
+    const auto* itemData = GetPidlItemData(pidl);
+    if (!itemData)
         return E_INVALIDARG;
 
     if (IsEqualPropertyKey(*pscid, PKEY_ItemNameDisplay)) {
         V_VT(pv) = VT_BSTR;
-        V_BSTR(pv) = ::SysAllocString(::PathFindFileNameW(path));
+        V_BSTR(pv) = ::SysAllocString(::PathFindFileNameW(itemData->path));
         return S_OK;
     }
     if (IsEqualPropertyKey(*pscid, PKEY_ItemPathDisplay)) {
         V_VT(pv) = VT_BSTR;
-        V_BSTR(pv) = ::SysAllocString(path);
+        V_BSTR(pv) = ::SysAllocString(itemData->path);
         return S_OK;
+    }
+    if (IsEqualPropertyKey(*pscid, kPKEY_Size)) {
+        if (itemData->isFolder) {
+            return E_NOTIMPL;
+        }
+        V_VT(pv) = VT_UI8;
+        V_UI8(pv) = itemData->fileSize;
+        return S_OK;
+    }
+    if (IsEqualPropertyKey(*pscid, kPKEY_DateModified)) {
+        FILETIME ftLocal{};
+        SYSTEMTIME st{};
+        DOUBLE vDate = 0.0;
+        if (::FileTimeToLocalFileTime(&itemData->dateModified, &ftLocal) &&
+            ::FileTimeToSystemTime(&ftLocal, &st) &&
+            ::SystemTimeToVariantTime(&st, &vDate)) {
+            V_VT(pv) = VT_DATE;
+            V_DATE(pv) = vDate;
+            return S_OK;
+        }
+        return E_FAIL;
     }
     return E_NOTIMPL;
 }
@@ -2778,13 +2988,58 @@ HRESULT STDMETHODCALLTYPE CFolder::MapColumnToSCID(UINT iColumn, SHCOLUMNID* psc
     case 1:
         *pscid = PKEY_ItemPathDisplay;
         return S_OK;
+    case 2:
+        *pscid = kPKEY_Size;
+        return S_OK;
+    case 3:
+        *pscid = kPKEY_DateModified;
+        return S_OK;
     default:
         return E_INVALIDARG;
     }
 }
 
+ComPtr<IFolderView2> CFolder::GetActiveFolderView2() const {
+    ComPtr<IShellBrowser> spBrowser;
+    ComPtr<IServiceProvider> spSiteSp;
+    if (SUCCEEDED(const_cast<CFolder*>(this)->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
+        spSiteSp->QueryService(SID_SShellBrowser, IID_PPV_ARGS(&spBrowser));
+    }
+    if (!spBrowser) {
+        const_cast<CFolder*>(this)->GetSite(IID_PPV_ARGS(&spBrowser));
+    }
+    if (!spBrowser) {
+        return nullptr;
+    }
+    ComPtr<IShellView> spView;
+    if (FAILED(spBrowser->QueryActiveShellView(&spView)) || !spView) {
+        return nullptr;
+    }
+    ComPtr<IFolderView2> spFv2;
+    if (FAILED(spView->QueryInterface(IID_PPV_ARGS(&spFv2))) || !spFv2) {
+        return nullptr;
+    }
+    ComPtr<IEverythingFolderInternal> spInternal;
+    if (FAILED(spFv2->GetFolder(IID_IEverythingFolderInternal, reinterpret_cast<void**>(spInternal.Put()))) ||
+        spInternal.Get() != static_cast<const IEverythingFolderInternal*>(this)) {
+        return nullptr;
+    }
+    return spFv2;
+}
+
 STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept {
     switch (uMsg) {
+    case SFVM_DEFVIEWMODE:
+        if (lParam) {
+            FOLDERVIEWMODE vm = FVM_CONTENT;
+            int iconSz = -1;
+            GetSearchViewMode(vm, iconSz);
+            m_initialViewMode.store(static_cast<int>(vm), std::memory_order_release);
+            *reinterpret_cast<FOLDERVIEWMODE*>(lParam) = vm;
+            return S_OK;
+        }
+        break;
+
     case SFVM_DEFITEMCOUNT:
         if (lParam) {
             DWORD tot = 0;
@@ -2804,7 +3059,40 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
     case SFVM_BACKGROUNDENUMDONE:
         Log(L"[SFVCB] SFVM_BACKGROUNDENUMDONE (tab=%p, seq=%u, TID=%lu)", GetTabHwnd(), GetActiveQuerySeq(),
             ::GetCurrentThreadId());
+        if (!m_appliedIconSize.exchange(true, std::memory_order_acq_rel)) {
+            ComPtr<IFolderView2> spFv2 = GetActiveFolderView2();
+            if (spFv2) {
+                FOLDERVIEWMODE curVm = FVM_AUTO;
+                int curSz = -1;
+                if (SUCCEEDED(spFv2->GetViewModeAndIconSize(&curVm, &curSz)) && curVm != FVM_AUTO) {
+                    const FOLDERVIEWMODE initialVm =
+                        static_cast<FOLDERVIEWMODE>(m_initialViewMode.load(std::memory_order_acquire));
+                    if (curVm != initialVm) {
+                        SaveSearchViewMode(curVm, curSz);
+                    } else {
+                        FOLDERVIEWMODE prefVm = FVM_CONTENT;
+                        int prefSz = -1;
+                        GetSearchViewMode(prefVm, prefSz);
+                        if (prefSz > 0 && curSz != prefSz) {
+                            spFv2->SetViewModeAndIconSize(curVm, prefSz);
+                        }
+                    }
+                }
+            }
+        }
         break;
+
+    case SFVM_VIEWRELEASE: {
+        ComPtr<IFolderView2> spFv2 = GetActiveFolderView2();
+        if (spFv2) {
+            FOLDERVIEWMODE curVm = FVM_AUTO;
+            int curSz = -1;
+            if (SUCCEEDED(spFv2->GetViewModeAndIconSize(&curVm, &curSz)) && curVm != FVM_AUTO) {
+                SaveSearchViewMode(curVm, curSz);
+            }
+        }
+        break;
+    }
 
     case SFVM_GETNOTIFY:
         if (wParam && lParam) {
@@ -2827,9 +3115,20 @@ HRESULT STDMETHODCALLTYPE CFolder::QueryService(REFGUID guidService, REFIID riid
     return E_NOINTERFACE;
 }
 
-HRESULT STDMETHODCALLTYPE CFolder::GetPaneState(REFEXPLORERPANE, EXPLORERPANESTATE* peps) {
-    if (peps)
-        *peps = EPS_DONTCARE;
+HRESULT STDMETHODCALLTYPE CFolder::GetPaneState(REFEXPLORERPANE ep, EXPLORERPANESTATE* peps) {
+    if (!peps) {
+        return E_POINTER;
+    }
+    if (::IsEqualGUID(ep, kEP_Commands) || ::IsEqualGUID(ep, kEP_Commands_Organize) ||
+        ::IsEqualGUID(ep, kEP_Commands_View)) {
+        *peps = EPS_DEFAULT_OFF | EPS_FORCE;
+        return S_OK;
+    }
+    if (::IsEqualGUID(ep, kEP_Ribbon)) {
+        *peps = EPS_DEFAULT_ON | EPS_FORCE;
+        return S_OK;
+    }
+    *peps = EPS_DONTCARE;
     return S_OK;
 }
 
@@ -2935,7 +3234,7 @@ HRESULT STDMETHODCALLTYPE CEnumIDList::Skip(ULONG celt) {
 
     ULONG skipped = 0;
     while (skipped < celt) {
-        // Fetch-Before-Check invariant (Rule 23.12):
+        // Fetch-Before-Check invariant:
         if (!m_folder->EnsureLoaded(m_index)) {
             break;
         }
@@ -3014,10 +3313,73 @@ class CFolderClassFactory final : public IClassFactory {
     LONG m_ref = 1;
 };
 
-static const HKEY kFakeClsidKey = reinterpret_cast<HKEY>(static_cast<ULONG_PTR>(0x7B39C2A2));
-static const HKEY kFakeShellFolderKey = reinterpret_cast<HKEY>(static_cast<ULONG_PTR>(0x7B39C2A3));
-static const HKEY kFakeInProcKey = reinterpret_cast<HKEY>(static_cast<ULONG_PTR>(0x7B39C2A4));
-static const HKEY kFakeDefaultIconKey = reinterpret_cast<HKEY>(static_cast<ULONG_PTR>(0x7B39C2A5));
+enum class FakeKeyKind {
+    Clsid,
+    ShellFolder,
+    InProcServer32,
+    DefaultIcon,
+};
+
+struct FakeRegHandle {
+    FakeKeyKind kind;
+};
+
+static std::mutex g_fakeRegMutex;
+static std::unordered_map<HKEY, FakeKeyKind> g_fakeRegHandles;
+
+static HKEY AllocFakeRegKey(FakeKeyKind kind) {
+    auto* handle = new (std::nothrow) FakeRegHandle{kind};
+    if (!handle) {
+        return nullptr;
+    }
+    const HKEY hKey = reinterpret_cast<HKEY>(handle);
+    std::lock_guard<std::mutex> lock(g_fakeRegMutex);
+    g_fakeRegHandles.emplace(hKey, kind);
+    return hKey;
+}
+
+static bool TryGetFakeKeyKind(HKEY hKey, FakeKeyKind& outKind) {
+    if (!hKey) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_fakeRegMutex);
+    auto it = g_fakeRegHandles.find(hKey);
+    if (it == g_fakeRegHandles.end()) {
+        return false;
+    }
+    outKind = it->second;
+    return true;
+}
+
+static bool IsFakeRegistryKey(HKEY hKey) {
+    FakeKeyKind kind{};
+    return TryGetFakeKeyKind(hKey, kind);
+}
+
+static void FreeFakeRegKey(HKEY hKey) {
+    if (!hKey) {
+        return;
+    }
+    bool erased = false;
+    {
+        std::lock_guard<std::mutex> lock(g_fakeRegMutex);
+        erased = g_fakeRegHandles.erase(hKey) > 0;
+    }
+    if (erased) {
+        delete reinterpret_cast<FakeRegHandle*>(hKey);
+    }
+}
+
+static void CleanupAllFakeRegKeys() {
+    std::unordered_map<HKEY, FakeKeyKind> handles;
+    {
+        std::lock_guard<std::mutex> lock(g_fakeRegMutex);
+        handles.swap(g_fakeRegHandles);
+    }
+    for (const auto& entry : handles) {
+        delete reinterpret_cast<FakeRegHandle*>(entry.first);
+    }
+}
 
 static const std::wstring& GetDefaultSearchIconLocation() {
     static const std::wstring kIcon = [] {
@@ -3050,30 +3412,32 @@ static bool IsEverythingComClsidKey(LPCWSTR lpSubKey) {
     return false;
 }
 
-static bool IsFakeRegistryKey(HKEY hKey) {
-    return hKey == kFakeClsidKey || hKey == kFakeShellFolderKey || hKey == kFakeInProcKey ||
-           hKey == kFakeDefaultIconKey;
-}
-
 static bool EndsWithInsensitive(LPCWSTR str, size_t len, LPCWSTR suffix, size_t suffixLen) {
     return len >= suffixLen && _wcsicmp(str + len - suffixLen, suffix) == 0;
 }
 
-static HKEY ResolveFakeSubKey(HKEY hKey, LPCWSTR lpSubKey) {
-    if (hKey == kFakeClsidKey) {
-        if (lpSubKey && _wcsicmp(lpSubKey, L"ShellFolder") == 0) {
-            return kFakeShellFolderKey;
+static bool ResolveFakeSubKeyKind(HKEY hKey, LPCWSTR lpSubKey, FakeKeyKind& outKind) {
+    FakeKeyKind baseKind{};
+    if (TryGetFakeKeyKind(hKey, baseKind)) {
+        if (!lpSubKey || *lpSubKey == L'\0') {
+            outKind = baseKind;
+            return true;
         }
-        if (lpSubKey && _wcsicmp(lpSubKey, L"InProcServer32") == 0) {
-            return kFakeInProcKey;
+        if (baseKind == FakeKeyKind::Clsid) {
+            if (_wcsicmp(lpSubKey, L"ShellFolder") == 0) {
+                outKind = FakeKeyKind::ShellFolder;
+                return true;
+            }
+            if (_wcsicmp(lpSubKey, L"InProcServer32") == 0) {
+                outKind = FakeKeyKind::InProcServer32;
+                return true;
+            }
+            if (_wcsicmp(lpSubKey, L"DefaultIcon") == 0) {
+                outKind = FakeKeyKind::DefaultIcon;
+                return true;
+            }
         }
-        if (lpSubKey && _wcsicmp(lpSubKey, L"DefaultIcon") == 0) {
-            return kFakeDefaultIconKey;
-        }
-        return nullptr;
-    }
-    if (hKey == kFakeShellFolderKey || hKey == kFakeInProcKey || hKey == kFakeDefaultIconKey) {
-        return nullptr;
+        return false;
     }
     if (!g_unloading.load() && IsEverythingComClsidKey(lpSubKey)) {
         const size_t len = wcslen(lpSubKey);
@@ -3082,19 +3446,23 @@ static HKEY ResolveFakeSubKey(HKEY hKey, LPCWSTR lpSubKey) {
         constexpr wchar_t kDefaultIconSuffix[] = L"\\DefaultIcon";
         constexpr wchar_t kClsidSuffix[] = L"{7B39C2A2-3E1F-4E4C-9E58-2D9A7B1C4F60}";
         if (EndsWithInsensitive(lpSubKey, len, kShellFolderSuffix, ARRAYSIZE(kShellFolderSuffix) - 1)) {
-            return kFakeShellFolderKey;
+            outKind = FakeKeyKind::ShellFolder;
+            return true;
         }
         if (EndsWithInsensitive(lpSubKey, len, kInProcSuffix, ARRAYSIZE(kInProcSuffix) - 1)) {
-            return kFakeInProcKey;
+            outKind = FakeKeyKind::InProcServer32;
+            return true;
         }
         if (EndsWithInsensitive(lpSubKey, len, kDefaultIconSuffix, ARRAYSIZE(kDefaultIconSuffix) - 1)) {
-            return kFakeDefaultIconKey;
+            outKind = FakeKeyKind::DefaultIcon;
+            return true;
         }
         if (EndsWithInsensitive(lpSubKey, len, kClsidSuffix, ARRAYSIZE(kClsidSuffix) - 1)) {
-            return kFakeClsidKey;
+            outKind = FakeKeyKind::Clsid;
+            return true;
         }
     }
-    return nullptr;
+    return false;
 }
 
 static LSTATUS WriteRegBytes(const void* src, DWORD needed, DWORD regType, LPDWORD lpType, LPBYTE lpData,
@@ -3119,23 +3487,24 @@ static LSTATUS WriteRegBytes(const void* src, DWORD needed, DWORD regType, LPDWO
     return ERROR_SUCCESS;
 }
 
-static LSTATUS ResolveFakeKeyValue(HKEY fakeKey, LPCWSTR lpValueName, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData) {
-    if (fakeKey == kFakeClsidKey) {
+static LSTATUS ResolveFakeKeyValue(FakeKeyKind kind, LPCWSTR lpValueName, LPDWORD lpType, LPBYTE lpData,
+                                     LPDWORD lpcbData) {
+    if (kind == FakeKeyKind::Clsid) {
         if (!lpValueName || *lpValueName == L'\0') {
-            const std::wstring title = GetSearchFolderTitle(L"");
+            const std::wstring title = GetThisPcDisplayName();
             const DWORD needed = static_cast<DWORD>((title.length() + 1) * sizeof(wchar_t));
             return WriteRegBytes(title.c_str(), needed, REG_SZ, lpType, lpData, lpcbData);
         }
         return ERROR_FILE_NOT_FOUND;
     }
-    if (fakeKey == kFakeShellFolderKey) {
+    if (kind == FakeKeyKind::ShellFolder) {
         if (lpValueName && _wcsicmp(lpValueName, L"Attributes") == 0) {
             const DWORD attr = SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER;
             return WriteRegBytes(&attr, sizeof(DWORD), REG_DWORD, lpType, lpData, lpcbData);
         }
         return ERROR_FILE_NOT_FOUND;
     }
-    if (fakeKey == kFakeInProcKey) {
+    if (kind == FakeKeyKind::InProcServer32) {
         if (!lpValueName || *lpValueName == L'\0') {
             constexpr wchar_t kServer[] = L"shell32.dll";
             return WriteRegBytes(kServer, sizeof(kServer), REG_SZ, lpType, lpData, lpcbData);
@@ -3146,7 +3515,7 @@ static LSTATUS ResolveFakeKeyValue(HKEY fakeKey, LPCWSTR lpValueName, LPDWORD lp
         }
         return ERROR_FILE_NOT_FOUND;
     }
-    if (fakeKey == kFakeDefaultIconKey) {
+    if (kind == FakeKeyKind::DefaultIcon) {
         if (!lpValueName || *lpValueName == L'\0') {
             const std::wstring& icon = GetDefaultSearchIconLocation();
             const DWORD needed = static_cast<DWORD>((icon.length() + 1) * sizeof(wchar_t));
@@ -3162,10 +3531,19 @@ PFN_RegOpenKeyExW pOriginalRegOpenKeyExW = nullptr;
 
 LSTATUS WINAPI Hook_RegOpenKeyExW(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult) {
     if (IsFakeRegistryKey(hKey) || (!g_unloading.load() && IsEverythingComClsidKey(lpSubKey))) {
-        HKEY fakeKey = ResolveFakeSubKey(hKey, lpSubKey);
-        if (fakeKey) {
+        FakeKeyKind kind{};
+        if (ResolveFakeSubKeyKind(hKey, lpSubKey, kind)) {
+            HKEY fakeKey = AllocFakeRegKey(kind);
+            if (!fakeKey) {
+                if (phkResult) {
+                    *phkResult = nullptr;
+                }
+                return ERROR_NOT_ENOUGH_MEMORY;
+            }
             if (phkResult) {
                 *phkResult = fakeKey;
+            } else {
+                FreeFakeRegKey(fakeKey);
             }
             return ERROR_SUCCESS;
         }
@@ -3182,8 +3560,9 @@ PFN_RegQueryValueExW pOriginalRegQueryValueExW = nullptr;
 
 LSTATUS WINAPI Hook_RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData,
                                      LPDWORD lpcbData) {
-    if (IsFakeRegistryKey(hKey)) {
-        return ResolveFakeKeyValue(hKey, lpValueName, lpType, lpData, lpcbData);
+    FakeKeyKind kind{};
+    if (TryGetFakeKeyKind(hKey, kind)) {
+        return ResolveFakeKeyValue(kind, lpValueName, lpType, lpData, lpcbData);
     }
     return pOriginalRegQueryValueExW(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
 }
@@ -3193,16 +3572,17 @@ PFN_RegGetValueW pOriginalRegGetValueW = nullptr;
 
 LSTATUS WINAPI Hook_RegGetValueW(HKEY hkey, LPCWSTR lpSubKey, LPCWSTR lpValue, DWORD dwFlags, LPDWORD pdwType,
                                  PVOID pvData, LPDWORD pcbData) {
-    const bool isFakeRoot = IsFakeRegistryKey(hkey);
+    FakeKeyKind rootKind{};
+    const bool isFakeRoot = TryGetFakeKeyKind(hkey, rootKind);
     const bool isEverythingSubKey = !g_unloading.load() && IsEverythingComClsidKey(lpSubKey);
     if (isFakeRoot || isEverythingSubKey) {
-        HKEY targetKey = (lpSubKey && *lpSubKey) ? ResolveFakeSubKey(hkey, lpSubKey) : hkey;
-        if (!targetKey) {
+        FakeKeyKind targetKind = rootKind;
+        if ((lpSubKey && *lpSubKey) && !ResolveFakeSubKeyKind(hkey, lpSubKey, targetKind)) {
             return ERROR_FILE_NOT_FOUND;
         }
         DWORD actualType = REG_NONE;
         const LSTATUS status =
-            ResolveFakeKeyValue(targetKey, lpValue, &actualType, static_cast<LPBYTE>(pvData), pcbData);
+            ResolveFakeKeyValue(targetKind, lpValue, &actualType, static_cast<LPBYTE>(pvData), pcbData);
         if (status == ERROR_SUCCESS || status == ERROR_MORE_DATA) {
             const DWORD typeMask = dwFlags & 0xFFFF;
             if (typeMask != 0 && (dwFlags & RRF_RT_ANY) != RRF_RT_ANY) {
@@ -3226,6 +3606,7 @@ PFN_RegCloseKey pOriginalRegCloseKey = nullptr;
 
 LSTATUS WINAPI Hook_RegCloseKey(HKEY hKey) {
     if (IsFakeRegistryKey(hKey)) {
+        FreeFakeRegKey(hKey);
         return ERROR_SUCCESS;
     }
     return pOriginalRegCloseKey(hKey);
@@ -3464,7 +3845,11 @@ HRESULT STDAPICALLTYPE Hook_IUnknown_QueryService(IUnknown* punk, REFGUID guidSe
     return pOriginalIUnknown_QueryService(punk, guidService, riid, ppvOut);
 }
 
-static bool GetFolderFromDefView(void* pThis, std::wstring& outPath, std::wstring& outDisplayName) {
+static bool GetFolderFromDefView(void* pThis, std::wstring& outPath, std::wstring& outDisplayName,
+                                 bool* pOutIsGlobalVirtual = nullptr) {
+    if (pOutIsGlobalVirtual) {
+        *pOutIsGlobalVirtual = false;
+    }
     if (!pThis)
         return false;
 
@@ -3506,6 +3891,10 @@ static bool GetFolderFromDefView(void* pThis, std::wstring& outPath, std::wstrin
         ::CoTaskMemFree(pszName);
     }
 
+    if (pOutIsGlobalVirtual) {
+        *pOutIsGlobalVirtual = IsGlobalVirtualFolderPidl(pidl, clsid);
+    }
+
     ::CoTaskMemFree(pidl);
     return !outPath.empty() || !outDisplayName.empty();
 }
@@ -3527,7 +3916,6 @@ static std::shared_ptr<SearchSession> BuildSearchSession(const std::wstring& que
                                                          const std::wstring& displayName, esx::QueryRequest& outReq) {
     outReq = {};
     outReq.seq = ++g_querySeqCounter;
-    outReq.maxResults = g_settings.maxResults;
     outReq.flags =
         esx::IncludeFolders | (g_settings.searchScope == SearchScope::CurrentFolderDirect ? 0 : esx::IncludeSubfolders);
     if (g_settings.searchScope != SearchScope::Global && !folder.empty()) {
@@ -3718,7 +4106,7 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
             tabCtx->SetPendingQuery(q);
         }
 
-        if (!HasSearchableAlphanumeric(q)) {
+        if (!HasNonWhitespaceChar(q)) {
             return S_OK;
         }
 
@@ -3877,8 +4265,8 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
         return S_OK;
     }
 
-    if (!HasSearchableAlphanumeric(query)) {
-        Log(L"[HOOK] Query '%ls' contains no alphanumeric characters (tab=%p)", query.c_str(), hTab);
+    if (!HasNonWhitespaceChar(query)) {
+        Log(L"[HOOK] Query '%ls' contains only whitespace (tab=%p)", query.c_str(), hTab);
         return S_OK;
     }
 
@@ -3914,31 +4302,33 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
 
     std::wstring folderPath;
     std::wstring folderDisplayName;
-    const bool gotFolder = GetFolderFromDefView(pThis, folderPath, folderDisplayName);
-    Log(L"[DIAG] Source folder resolved (got=%d, path='%ls', display='%ls', ipcClass='%ls')", gotFolder ? 1 : 0,
-        folderPath.c_str(), folderDisplayName.c_str(), ipcClass.c_str());
+    bool isGlobalVirtual = false;
+    const bool gotFolder = GetFolderFromDefView(pThis, folderPath, folderDisplayName, &isGlobalVirtual);
+    Log(L"[DIAG] Source folder resolved (got=%d, path='%ls', display='%ls', globalVirtual=%d, ipcClass='%ls')",
+        gotFolder ? 1 : 0, folderPath.c_str(), folderDisplayName.c_str(), isGlobalVirtual ? 1 : 0, ipcClass.c_str());
     if (tabCtx) {
         if (gotFolder) {
-            tabCtx->SetBaseFolder(folderPath, folderDisplayName);
+            tabCtx->SetBaseFolder(folderPath, folderDisplayName, isGlobalVirtual);
         } else {
             ComPtr<IShellView> spCurView;
             ComPtr<IFolderView> spCurFolderView;
             GetShellViewAndFolder(pThis, spBrowser.Get(), spCurView, spCurFolderView);
             if (!spCurFolderView || !GetEverythingFolderFromFolderView(spCurFolderView.Get())) {
-                tabCtx->SetBaseFolder(L"", L"");
+                tabCtx->SetBaseFolder(L"", L"", false);
             }
         }
     }
 
     std::wstring folder;
     std::wstring displayName;
+    bool baseIsGlobalVirtual = false;
     if (tabCtx) {
-        tabCtx->SnapshotSearchContext(folder, displayName);
+        tabCtx->SnapshotSearchContext(folder, displayName, &baseIsGlobalVirtual);
     }
 
     if (g_settings.searchScope != SearchScope::Global) {
         const bool nonFilesystemPath = !folder.empty() && !esx::IsFileSystemPath(folder);
-        const bool nonGlobalVirtualFolder = folder.empty() && !IsGlobalVirtualShellFolder(displayName);
+        const bool nonGlobalVirtualFolder = folder.empty() && !baseIsGlobalVirtual;
         if (nonFilesystemPath || nonGlobalVirtualFolder) {
             Log(L"[HOOK] Virtual/non-filesystem folder (path='%ls', display='%ls', tab=%p), delegating to native search",
                 folder.c_str(), displayName.c_str(), hTab);
@@ -3970,6 +4360,14 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
     if (spFolderView) {
         auto spInternal = GetEverythingFolderFromFolderView(spFolderView.Get());
         if (spInternal) {
+            ComPtr<IFolderView2> spFv2;
+            if (SUCCEEDED(spFolderView->QueryInterface(IID_PPV_ARGS(&spFv2))) && spFv2) {
+                FOLDERVIEWMODE vm = FVM_AUTO;
+                int iconSz = -1;
+                if (SUCCEEDED(spFv2->GetViewModeAndIconSize(&vm, &iconSz)) && vm != FVM_AUTO) {
+                    SaveSearchViewMode(vm, iconSz);
+                }
+            }
             Log(L"[NAV] Already in Everything search folder, refreshing active view for query: %ls (tab=%p, seq=%u)",
                 query.c_str(), hTab, req.seq);
             spInternal->UpdateSession(session, req.seq);
@@ -3981,14 +4379,27 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
     }
 
     if (spBrowser) {
-        PIDLIST_ABSOLUTE pidlResults = nullptr;
-        if (SUCCEEDED(::SHParseDisplayName(L"shell:::{7B39C2A2-3E1F-4E4C-9E58-2D9A7B1C4F60}", nullptr, &pidlResults, 0,
+        PIDLIST_ABSOLUTE pidlRoot = nullptr;
+        if (SUCCEEDED(::SHParseDisplayName(L"shell:::{7B39C2A2-3E1F-4E4C-9E58-2D9A7B1C4F60}", nullptr, &pidlRoot, 0,
                                            nullptr)) &&
-            pidlResults) {
+            pidlRoot) {
+            const std::wstring scopeLabel =
+                !displayName.empty() ? displayName
+                                     : (!folder.empty() ? GetFolderDisplayName(folder) : GetThisPcDisplayName());
+            PIDLIST_RELATIVE pidlScope = CreateScopePidl(scopeLabel);
+            PIDLIST_ABSOLUTE pidlTarget =
+                pidlScope ? ::ILCombine(pidlRoot, reinterpret_cast<PCUIDLIST_RELATIVE>(pidlScope)) : nullptr;
+            if (pidlScope) {
+                ::CoTaskMemFree(pidlScope);
+            }
+            if (pidlTarget) {
+                ::CoTaskMemFree(pidlRoot);
+                pidlRoot = pidlTarget;
+            }
             PublishNavPending(tabIdentity.Get(), hTab, session);
             constexpr UINT kNavFlags = SBSP_SAMEBROWSER | SBSP_ABSOLUTE | SBSP_KEEPWORDWHEELTEXT;
-            const HRESULT hrNav = spBrowser->BrowseObject(pidlResults, kNavFlags);
-            ::CoTaskMemFree(pidlResults);
+            const HRESULT hrNav = spBrowser->BrowseObject(pidlRoot, kNavFlags);
+            ::CoTaskMemFree(pidlRoot);
             if (FAILED(hrNav)) {
                 WarnOnce(g_warnedNavFailed, L"[NAV] BrowseObject failed (hr=0x%08X)", hrNav);
             }
@@ -4004,20 +4415,160 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
 }
 
 void LoadSettings() {
-    PCWSTR scopeStr = Wh_GetStringSetting(L"searchScope");
-    if (wcscmp(scopeStr, L"currentFolderDirect") == 0) {
+    const auto scopeStr = WindhawkUtils::StringSetting::make(L"searchScope");
+    if (wcscmp(scopeStr.get(), L"currentFolderDirect") == 0) {
         g_settings.searchScope = SearchScope::CurrentFolderDirect;
-    } else if (wcscmp(scopeStr, L"global") == 0) {
+    } else if (wcscmp(scopeStr.get(), L"global") == 0) {
         g_settings.searchScope = SearchScope::Global;
     } else {
         g_settings.searchScope = SearchScope::CurrentFolder;
     }
-    Wh_FreeStringSetting(scopeStr);
     const int maxRes = Wh_GetIntSetting(L"maxResults");
     g_settings.maxResults = std::clamp(maxRes, -1, 5000000);
     g_settings.includeFolders = Wh_GetIntSetting(L"includeFolders") != 0;
     g_settings.includeSystemFiles = Wh_GetIntSetting(L"includeSystemFiles") != 0;
     g_settings.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
+}
+
+static std::atomic<UINT> g_runFromWindowThreadMsg{0};
+
+struct RunFromWindowThreadParam {
+    std::function<void()>* fn;
+    bool executed = false;
+};
+
+static LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        const auto* pCwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        const UINT targetMsg = g_runFromWindowThreadMsg.load(std::memory_order_acquire);
+        if (pCwp && targetMsg != 0 && pCwp->message == targetMsg && pCwp->wParam) {
+            auto* param = reinterpret_cast<RunFromWindowThreadParam*>(pCwp->wParam);
+            if (!param->executed && param->fn) {
+                param->executed = true;
+                try {
+                    (*param->fn)();
+                } catch (...) {
+                    Wh_Log(L"[UNINIT] Exception in RunFromWindowThread callback");
+                }
+            }
+        }
+    }
+    return ::CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool RunFromWindowThread(HWND hWnd, std::function<void()> fn) {
+    if (!hWnd || !::IsWindow(hWnd)) {
+        return false;
+    }
+    const DWORD dwThreadId = ::GetWindowThreadProcessId(hWnd, nullptr);
+    if (!dwThreadId) {
+        return false;
+    }
+    if (dwThreadId == ::GetCurrentThreadId()) {
+        fn();
+        return true;
+    }
+    UINT msg = g_runFromWindowThreadMsg.load(std::memory_order_acquire);
+    if (!msg) {
+        msg = ::RegisterWindowMessageW(L"WindhawkEverything_RunFromWindowThread");
+        if (msg) {
+            g_runFromWindowThreadMsg.store(msg, std::memory_order_release);
+        }
+    }
+    if (!msg) {
+        return false;
+    }
+    HHOOK hHook = ::SetWindowsHookExW(WH_CALLWNDPROC, RunFromWindowThreadHookProc, nullptr, dwThreadId);
+    if (!hHook) {
+        return false;
+    }
+    RunFromWindowThreadParam param{&fn, false};
+    DWORD_PTR dwResult = 0;
+    const LRESULT lr = ::SendMessageTimeoutW(hWnd, msg, reinterpret_cast<WPARAM>(&param), 0,
+                                             SMTO_ABORTIFHUNG | SMTO_NORMAL, 5000, &dwResult);
+    ::UnhookWindowsHookEx(hHook);
+    return lr != 0;
+}
+
+static bool PathMatchesScope(const std::wstring& path, const std::wstring& scope) {
+    if (scope.empty()) {
+        return true;
+    }
+    if (path.size() < scope.size() || _wcsnicmp(path.c_str(), scope.c_str(), scope.size()) != 0) {
+        return false;
+    }
+    return path.size() == scope.size() || scope.back() == L'\\' || path[scope.size()] == L'\\';
+}
+
+static void ProcessPendingShChangeRefresh() {
+    std::vector<std::wstring> changedPaths;
+    {
+        std::lock_guard<std::mutex> lock(g_shChangePathsMutex);
+        changedPaths.swap(g_shChangePaths);
+    }
+    if (changedPaths.empty() || g_unloading.load()) {
+        return;
+    }
+
+    std::vector<ComPtr<CFolder>> liveFolders;
+    {
+        std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
+        liveFolders.reserve(g_liveFolders.size());
+        for (CFolder* folder : g_liveFolders) {
+            if (folder && folder->TryAddRef()) {
+                ComPtr<CFolder> spFolder;
+                *spFolder.Put() = folder;
+                liveFolders.push_back(std::move(spFolder));
+            }
+        }
+    }
+
+    for (const auto& folder : liveFolders) {
+        if (g_unloading.load()) {
+            break;
+        }
+        const HWND hTab = folder->GetTabHwnd();
+        auto session = folder->GetSession();
+        if (!session || !hTab || !::IsWindow(hTab)) {
+            continue;
+        }
+        bool shouldRefresh = false;
+        {
+            std::lock_guard<std::mutex> lock(session->sessionMutex);
+            if (session->loaded) {
+                for (const auto& p : changedPaths) {
+                    if (PathMatchesScope(p, session->folderScope)) {
+                        shouldRefresh = true;
+                        break;
+                    }
+                }
+                if (shouldRefresh) {
+                    session->loaded = false;
+                    session->baseOffset = 0;
+                    std::deque<esx::QueryResultItem>().swap(session->items);
+                }
+            }
+        }
+        if (shouldRefresh) {
+            RunFromWindowThread(hTab, [&folder]() {
+                ComPtr<IShellBrowser> spBrowser;
+                ComPtr<IServiceProvider> spSiteSp;
+                if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
+                    spSiteSp->QueryService(SID_SShellBrowser, IID_PPV_ARGS(&spBrowser));
+                }
+                if (!spBrowser) {
+                    folder->GetSite(IID_PPV_ARGS(&spBrowser));
+                }
+                if (!spBrowser) {
+                    return;
+                }
+                ComPtr<IShellView> spView;
+                if (SUCCEEDED(spBrowser->QueryActiveShellView(&spView)) && spView) {
+                    spView->Refresh();
+                }
+            });
+        }
+    }
 }
 
 } // namespace
@@ -4187,12 +4738,6 @@ BOOL Wh_ModInit() {
     ResetWarningFlags();
     LoadSettings();
 
-    if (!g_hStopEvent) {
-        g_hStopEvent = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    } else {
-        ::ResetEvent(g_hStopEvent);
-    }
-
     void* pRegOpenKeyExW = ResolveProcAddress(L"kernelbase.dll", L"advapi32.dll", "RegOpenKeyExW");
     void* pRegQueryValueExW = ResolveProcAddress(L"kernelbase.dll", L"advapi32.dll", "RegQueryValueExW");
     void* pRegGetValueW = ResolveProcAddress(L"kernelbase.dll", L"advapi32.dll", "RegGetValueW");
@@ -4206,20 +4751,23 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    WindhawkUtils::SetFunctionHook(pRegOpenKeyExW, reinterpret_cast<void*>(Hook_RegOpenKeyExW),
-                                   reinterpret_cast<void**>(&pOriginalRegOpenKeyExW));
-    WindhawkUtils::SetFunctionHook(pRegQueryValueExW, reinterpret_cast<void*>(Hook_RegQueryValueExW),
-                                   reinterpret_cast<void**>(&pOriginalRegQueryValueExW));
-    WindhawkUtils::SetFunctionHook(pRegGetValueW, reinterpret_cast<void*>(Hook_RegGetValueW),
-                                   reinterpret_cast<void**>(&pOriginalRegGetValueW));
-    WindhawkUtils::SetFunctionHook(pRegCloseKey, reinterpret_cast<void*>(Hook_RegCloseKey),
-                                   reinterpret_cast<void**>(&pOriginalRegCloseKey));
-    WindhawkUtils::SetFunctionHook(pCoGetClassObject, reinterpret_cast<void*>(Hook_CoGetClassObject),
-                                   reinterpret_cast<void**>(&pOriginalCoGetClassObject));
-    WindhawkUtils::SetFunctionHook(pCoCreateInstance, reinterpret_cast<void*>(Hook_CoCreateInstance),
-                                   reinterpret_cast<void**>(&pOriginalCoCreateInstance));
-    WindhawkUtils::SetFunctionHook(pCoCreateInstanceEx, reinterpret_cast<void*>(Hook_CoCreateInstanceEx),
-                                   reinterpret_cast<void**>(&pOriginalCoCreateInstanceEx));
+    if (!WindhawkUtils::SetFunctionHook(pRegOpenKeyExW, reinterpret_cast<void*>(Hook_RegOpenKeyExW),
+                                        reinterpret_cast<void**>(&pOriginalRegOpenKeyExW)) ||
+        !WindhawkUtils::SetFunctionHook(pRegQueryValueExW, reinterpret_cast<void*>(Hook_RegQueryValueExW),
+                                        reinterpret_cast<void**>(&pOriginalRegQueryValueExW)) ||
+        !WindhawkUtils::SetFunctionHook(pRegGetValueW, reinterpret_cast<void*>(Hook_RegGetValueW),
+                                        reinterpret_cast<void**>(&pOriginalRegGetValueW)) ||
+        !WindhawkUtils::SetFunctionHook(pRegCloseKey, reinterpret_cast<void*>(Hook_RegCloseKey),
+                                        reinterpret_cast<void**>(&pOriginalRegCloseKey)) ||
+        !WindhawkUtils::SetFunctionHook(pCoGetClassObject, reinterpret_cast<void*>(Hook_CoGetClassObject),
+                                        reinterpret_cast<void**>(&pOriginalCoGetClassObject)) ||
+        !WindhawkUtils::SetFunctionHook(pCoCreateInstance, reinterpret_cast<void*>(Hook_CoCreateInstance),
+                                        reinterpret_cast<void**>(&pOriginalCoCreateInstance)) ||
+        !WindhawkUtils::SetFunctionHook(pCoCreateInstanceEx, reinterpret_cast<void*>(Hook_CoCreateInstanceEx),
+                                        reinterpret_cast<void**>(&pOriginalCoCreateInstanceEx))) {
+        Wh_Log(L"[INIT] Failed to install required registry/COM hooks");
+        return FALSE;
+    }
 
     void* pSHCoCreateInstanceWorker =
         ResolveProcAddress(L"windows.storage.dll", L"shell32.dll", "SHCoCreateInstanceWorker");
@@ -4239,8 +4787,6 @@ BOOL Wh_ModInit() {
         WindhawkUtils::SetFunctionHook(pIUnknownQueryService, reinterpret_cast<void*>(Hook_IUnknown_QueryService),
                                        reinterpret_cast<void**>(&pOriginalIUnknown_QueryService));
     }
-
-    EnsureIpcThreadInitialized();
 
     HMODULE hShell32 = ::GetModuleHandleW(L"shell32.dll");
     if (!hShell32) {
@@ -4282,6 +4828,13 @@ BOOL Wh_ModInit() {
         Wh_Log(L"[INIT] Failed to hook required CDefView search symbols in shell32.dll");
         return FALSE;
     }
+
+    if (!g_hStopEvent) {
+        g_hStopEvent = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    } else {
+        ::ResetEvent(g_hStopEvent);
+    }
+
     Wh_Log(L"[INIT] HookSymbols registered on shell32.dll (result=1)");
     LogEnvironmentDiagnostics(L"Startup");
 
@@ -4299,6 +4852,57 @@ void Wh_ModBeforeUninit() {
     if (g_hPrefetchEvent) {
         ::SetEvent(g_hPrefetchEvent);
     }
+
+    std::vector<ComPtr<CFolder>> liveFolders;
+    {
+        std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
+        liveFolders.reserve(g_liveFolders.size());
+        for (CFolder* folder : g_liveFolders) {
+            if (folder && folder->TryAddRef()) {
+                ComPtr<CFolder> spFolder;
+                *spFolder.Put() = folder;
+                liveFolders.push_back(std::move(spFolder));
+            }
+        }
+    }
+    for (const auto& folder : liveFolders) {
+        const HWND hTab = folder->GetTabHwnd();
+        if (!hTab || !::IsWindow(hTab)) {
+            continue;
+        }
+        RunFromWindowThread(hTab, [&folder, hTab]() {
+            ComPtr<IShellBrowser> spBrowser;
+            ComPtr<IServiceProvider> spSiteSp;
+            if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
+                spSiteSp->QueryService(SID_SShellBrowser, IID_PPV_ARGS(&spBrowser));
+            }
+            if (!spBrowser) {
+                folder->GetSite(IID_PPV_ARGS(&spBrowser));
+            }
+            if (!spBrowser) {
+                return;
+            }
+            std::wstring baseFolderPath;
+            auto tabIdentity = folder->GetTabIdentity();
+            auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
+            if (tabCtx) {
+                std::wstring dummyDisplay;
+                tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
+            }
+            PIDLIST_ABSOLUTE pidlBase = nullptr;
+            if (!baseFolderPath.empty()) {
+                ::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr);
+            }
+            if (!pidlBase) {
+                ::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlBase);
+            }
+            if (pidlBase) {
+                spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                ::CoTaskMemFree(pidlBase);
+            }
+        });
+    }
+    liveFolders.clear();
 }
 
 void Wh_ModUninit() {
@@ -4320,7 +4924,26 @@ void Wh_ModUninit() {
         g_hPrefetchThread = nullptr;
     }
 
-    // 2. Stop IPC thread second
+    // 2. Clear pending maps and queued shell-change paths
+    {
+        std::unordered_map<uintptr_t, PendingNavSession> pendingSessions;
+        std::unordered_map<HWND, PendingNavSession> pendingTabSessions;
+        std::lock_guard<std::mutex> lock(g_navSessionMutex);
+        pendingSessions.swap(g_navPending);
+        pendingTabSessions.swap(g_navPendingByTab);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_shChangePathsMutex);
+        g_shChangePaths.clear();
+    }
+    TabContextManager::Instance().ClearAll();
+
+    // 3. Wait for all open CFolder/CEnumIDList COM views to release before stopping IPC or closing handles
+    while (g_objectCount.load(std::memory_order_acquire) > 0) {
+        ::Sleep(10);
+    }
+
+    // 4. Stop IPC thread after all enumerations have exited
     if (g_dwIpcThreadId) {
         ::PostThreadMessageW(g_dwIpcThreadId, WM_QUIT, 0, 0);
         g_dwIpcThreadId = 0;
@@ -4331,41 +4954,16 @@ void Wh_ModUninit() {
         g_hIpcThread = nullptr;
     }
 
-    // 3. Close shared synchronization handles only after both threads exited
+    // 5. Close shared synchronization handles and fake registry handles
     if (g_hPrefetchEvent) {
         ::CloseHandle(g_hPrefetchEvent);
         g_hPrefetchEvent = nullptr;
-    }
-    if (g_hIpcSlotSemaphore) {
-        ::CloseHandle(g_hIpcSlotSemaphore);
-        g_hIpcSlotSemaphore = nullptr;
     }
     if (g_hStopEvent) {
         ::CloseHandle(g_hStopEvent);
         g_hStopEvent = nullptr;
     }
-
-    std::unordered_map<uintptr_t, PendingNavSession> pendingSessions;
-    std::unordered_map<HWND, PendingNavSession> pendingTabSessions;
-    {
-        std::lock_guard<std::mutex> lock(g_navSessionMutex);
-        pendingSessions.swap(g_navPending);
-        pendingTabSessions.swap(g_navPendingByTab);
-    }
-    TabContextManager::Instance().ClearAll();
-
-    // 4. Bounded drain for any open CFolder/CEnumIDList COM views; pin DLL if a modal dialog retains one
-    for (int i = 0; i < 200 && g_objectCount.load(std::memory_order_acquire) > 0; ++i) {
-        ::Sleep(10);
-    }
-    if (g_objectCount.load(std::memory_order_acquire) > 0) {
-        HMODULE hSelf = nullptr;
-        if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                 reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &hSelf)) {
-            Wh_Log(L"[UNINIT] Retained mod image while %ld COM view object(s) remain open",
-                   g_objectCount.load(std::memory_order_acquire));
-        }
-    }
+    CleanupAllFakeRegKeys();
 }
 
 void Wh_ModSettingsChanged() {
