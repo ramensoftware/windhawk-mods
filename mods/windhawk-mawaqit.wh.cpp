@@ -24,7 +24,7 @@ See the next prayer and a live countdown, then click the clock to open the praye
 - Mark prayers as completed locally. The clock can show **Now** and an optional **Time passed** reminder for an unmarked prayer.
 - Enable optional Windows prayer notifications and mute individual prayers from the schedule. Notifications are off by default.
 - Customize colors, icons, popup animations, and placement on primary and secondary taskbars.
-- Use English or download Arabic, Dutch, French, German, or Turkish for the mod’s interface.
+- Use the mod’s interface in English, Arabic, Dutch, French, German, or Turkish.
 
 ## Screenshots
 Choose a style that matches your Windows desktop.
@@ -58,8 +58,8 @@ Choose your theme, position, and display language, then **Save locally**. Local 
 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
-- **Internet access.** Prayer times come from Mawaqit and are cached locally. Enable **Download language packs and check for updates** to let the mod check `raw.githubusercontent.com` at startup, when Settings opens, and during refreshes, and download the packs you use or update. Leave it off to use English or local packs without these requests.
-- **Windows notifications.** Prayer alerts, language-pack notices, and test notifications register Mawaqit as a separate Windows sender. The mod removes the registration on unload. If Explorer exits first, it remains until the mod next starts, or until it’s removed manually.
+- **Internet access.** Prayer times come from Mawaqit and are cached locally.
+- **Windows notifications.** Prayer alerts and tests temporarily register Mawaqit as a separate sender. The mod removes the registration on unload, and Windows discards it at sign-out.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
@@ -133,7 +133,7 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - center: Dynamic center (experimental)
   - DisplayLanguage: system
     $name: Display language
-    $description: 'Language for the custom settings and prayer interface. Additional language packs can be selected in the custom settings window. (Default: Follow Windows)'
+    $description: 'Language for the custom settings and prayer interface. (Default: Follow Windows)'
     $options:
     - system: Follow Windows
     - en: English
@@ -142,12 +142,6 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - fr: Français
     - de: Deutsch
     - ar: العربية
-  - OnlineLanguagePacks: false
-    $name: Download language packs and check for updates
-    $description: 'Allow language catalog and pack requests to raw.githubusercontent.com. (Default: Off)'
-  - LanguageNotifications: false
-    $name: Language pack notifications
-    $description: 'Notify when new languages are added or an installed translation has an update. (Default: Off)'
   - TimeFormat: 24h
     $name: Time format
     $options:
@@ -2079,451 +2073,1629 @@ static std::wstring Utf8ToWide(const std::string &s)
     return result;
 }
 namespace localization {
-using Messages = std::map<std::wstring, std::wstring, std::less<>>;
-static std::mutex lock;
-static Messages messages;
-static std::wstring activeLocale;
-static int activeRevision{};
-static std::atomic<HANDLE> downloadEvent{nullptr};
-static std::atomic<unsigned> languageRequests{0};
-static constexpr unsigned kCheckLanguage = 1, kInstallMissingLanguage = 2, kUpdateLanguage = 4, kRefreshCatalog = 8, kManualCatalog = 16;
-static std::atomic<bool> notifyLanguageChanges{false}, allowOnlinePacks{false};
-static std::atomic<int> catalogRefreshHours{168};
-static ULONGLONG lastIndexAttempt{}; // Worker thread only.
-static bool ShouldCheckCatalog(unsigned request, bool haveBaseline, bool due,
-                               ULONGLONG now, ULONGLONG lastAttempt)
-{
-    const bool manual = (request & kManualCatalog) != 0;
-    const bool onOpen = (request & kCheckLanguage) != 0;
-    const bool scheduled = (request & kRefreshCatalog) && due;
-    const ULONGLONG cooldown = manual ? 30000ULL : 300000ULL;
-    return (manual || onOpen || scheduled || !haveBaseline) &&
-           (!lastAttempt || now - lastAttempt >= cooldown);
-}
-static constexpr size_t kPackLimit = 128 * 1024;
-enum class UpdateResult : unsigned { StatusOnly, Installed, NoUpdate, Failed };
-
-struct Language
-{
-    std::wstring code, name;
-    int localRevision{}, remoteRevision{};
-    bool operator==(const Language &) const = default;
+using Entry = std::pair<std::wstring_view, std::wstring_view>;
+// Built-in translations are reviewed and shipped with the mod.
+static constexpr Entry ar[] = {
+    {L"Missing a language? Request it on GitHub.", L"هل هناك لغة غير متوفرة؟ اطلب إضافتها على GitHub."},
+    {L"Request a language", L"اطلب إضافة لغة"},
+    {L"Ask for a new display language on GitHub.", L"اطلب إضافة لغة عرض جديدة على GitHub."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"تسري الإعدادات المحلية حتى تغيّر الإعداد نفسه في Windhawk."},
+    {L"Help improve this translation", L"ساعد في تحسين هذه الترجمة"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"هل هناك عبارة غير واضحة أو غير مألوفة؟ أخبرنا بما يمكن تحسينه أو اقترح ترجمة."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"افتح مسودة على GitHub لاقتراح ترجمة أو تحسين الصياغة."},
+    {L" and ", L" و"},
+    {L"1 second", L"ثانية واحدة"},
+    {L"10 seconds", L"١٠ ثوانٍ"},
+    {L"100% (Recommended)", L"١٠٠٪ (موصى به)"},
+    {L"12-hour", L"١٢ ساعة"},
+    {L"24-hour", L"٢٤ ساعة"},
+    {L"250 ms", L"٢٥٠ مللي ثانية"},
+    {L"3 seconds", L"٣ ثوانٍ"},
+    {L"30 seconds", L"٣٠ ثانية"},
+    {L"5 seconds (Default)", L"٥ ثوانٍ (افتراضي)"},
+    {L"500 ms (Default)", L"٥٠٠ مللي ثانية (افتراضي)"},
+    {L"750 ms", L"٧٥٠ مللي ثانية"},
+    {L"AH", L"هـ"},
+    {L"Acrylic (experimental)", L"أكريليك (تجريبي)"},
+    {L"Adaptive", L"متكيف"},
+    {L"Advanced", L"متقدم"},
+    {L"After taskbar icons", L"بعد أيقونات شريط المهام"},
+    {L"After tray icons", L"بعد أيقونات منطقة الإعلام"},
+    {L"Appearance", L"المظهر"},
+    {L"Apr", L"أبريل"},
+    {L"Asr", L"العصر"},
+    {L"Attached corner style", L"نمط الزوايا عند الإرساء"},
+    {L"Attached pill", L"ساعة مرساة"},
+    {L"Attached to pill", L"مرسى إلى الساعة"},
+    {L"Attached to taskbar", L"مرسى إلى شريط المهام"},
+    {L"Aug", L"أغسطس"},
+    {L"Automatic", L"تلقائي"},
+    {L"Automatic light/dark theme", L"سمة فاتحة أو داكنة تلقائيًا"},
+    {L"Background opacity (%)", L"عتامة الخلفية (%)"},
+    {L"Background style", L"نمط الخلفية"},
+    {L"Before Windows start", L"قبل زر البدء"},
+    {L"Before system tray", L"قبل منطقة الإعلام"},
+    {L"Before taskbar icons", L"قبل أيقونات شريط المهام"},
+    {L"Behavior", L"السلوك"},
+    {L"Blur (experimental)", L"تمويه (تجريبي)"},
+    {L"Bold", L"عريض"},
+    {L"Bold next prayer", L"عرض الصلاة القادمة بخط عريض"},
+    {L"Border around next prayer", L"إطار حول الصلاة القادمة"},
+    {L"Border opacity (%)", L"عتامة الإطار (%)"},
+    {L"Bottom", L"أسفل"},
+    {L"Celestial (preview)", L"رموز فلكية (معاينة)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"مسح التعديلات المحلية والعودة إلى إعدادات Windhawk."},
+    {L"Click again to clear local overrides and discard this draft.", L"انقر مرة أخرى لمسح التعديلات المحلية وتجاهل هذه المسودة."},
+    {L"Clock", L"ساعة"},
+    {L"Clock format", L"تنسيق الساعة"},
+    {L"Compact", L"مختصر"},
+    {L"Content", L"المحتوى"},
+    {L"Copy diagnostics", L"نسخ بيانات التشخيص"},
+    {L"Copy settings", L"نسخ الإعدادات"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"نسخ إصدار الإضافة ورقم بناء ويندوز والموضع في شريط المهام."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"انسخ الإعدادات بصيغة JSON، ثم ألصقها في صفحة «متقدم» للإضافة في Windhawk."},
+    {L"Corner radius", L"نصف قطر الزوايا"},
+    {L"Could not clear local overrides.", L"تعذر مسح التعديلات المحلية."},
+    {L"Could not complete the action.", L"تعذر إكمال الإجراء."},
+    {L"Could not copy diagnostics.", L"تعذر نسخ بيانات التشخيص."},
+    {L"Could not copy settings.", L"تعذر نسخ الإعدادات."},
+    {L"Could not copy settings. Check the draft values.", L"تعذر نسخ الإعدادات. تحقّق من قيم المسودة."},
+    {L"Could not discard draft.", L"تعذر تجاهل المسودة."},
+    {L"Could not open GitHub.", L"تعذر فتح GitHub."},
+    {L"Could not request a refresh.", L"تعذر طلب التحديث."},
+    {L"Could not reset settings.", L"تعذر إعادة ضبط الإعدادات."},
+    {L"Could not save local settings.", L"تعذر حفظ الإعدادات محليًا."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"تعذّر إرسال الإشعار التجريبي. تحقّق من إعدادات الإشعارات في ويندوز."},
+    {L"Crescent and star", L"هلال ونجمة"},
+    {L"Custom", L"مخصص"},
+    {L"Daily (24 hours)", L"يوميًا (٢٤ ساعة)"},
+    {L"Data & timing", L"البيانات والتوقيت"},
+    {L"Dec", L"ديسمبر"},
+    {L"Dhu al-Hijjah", L"ذو الحجة"},
+    {L"Dhu al-Qi'dah", L"ذو القعدة"},
+    {L"Dhuhr", L"الظهر"},
+    {L"Diagnostics copied.", L"تم نسخ بيانات التشخيص."},
+    {L"Discard changes", L"تجاهل التغييرات"},
+    {L"Display language", L"لغة العرض"},
+    {L"Draft discarded.", L"تم تجاهل المسودة."},
+    {L"Dynamic center (experimental)", L"توسيط ديناميكي (تجريبي)"},
+    {L"Emerald Mosque", L"المسجد الزمردي"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"كل أسبوعين"},
+    {L"Every 3 days", L"كل ٣ أيام"},
+    {L"Fade", L"تلاشٍ"},
+    {L"Fajr", L"الفجر"},
+    {L"Fajr ends", L"نهاية وقت الفجر"},
+    {L"Feb", L"فبراير"},
+    {L"Fetch the latest schedule now using your active mosque.", L"جلب أحدث مواقيت الصلاة للمسجد المحدد الآن."},
+    {L"Floating", L"عائم"},
+    {L"Floating pill", L"ساعة عائمة"},
+    {L"Follow Windows", L"اتباع لغة ويندوز"},
+    {L"Follow pill", L"اتباع إعداد ساعة شريط المهام"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"اتبع عتامة ساعة شريط المهام أو عيّن قيمة مستقلة."},
+    {L"Font size", L"حجم الخط"},
+    {L"Font weight", L"سماكة الخط"},
+    {L"Footer countdown format", L"تنسيق العد التنازلي في التذييل"},
+    {L"Fri", L"الجمعة"},
+    {L"From theme", L"من السمة"},
+    {L"Full", L"كامل"},
+    {L"Full words", L"وحدات مكتوبة بالكامل"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"تلقَّ إشعارًا من ويندوز عند دخول وقت الصلاة. استخدم رموز الأجراس في الجدول لكتم إشعار أي صلاة على حدة."},
+    {L"Grand mosque", L"مسجد كبير"},
+    {L"Help & diagnostics", L"المساعدة والتشخيص"},
+    {L"Help & feedback", L"المساعدة والملاحظات"},
+    {L"Highlight next prayer", L"إبراز الصلاة القادمة"},
+    {L"Highlight opacity (%)", L"عتامة الإبراز (%)"},
+    {L"Hijri date in pill", L"التاريخ الهجري في الساعة"},
+    {L"Hijri date in popup", L"التاريخ الهجري في النافذة"},
+    {L"Hover close delay (ms)", L"تأخير الإغلاق بعد مغادرة المؤشر (مللي ثانية)"},
+    {L"Hover open delay (ms)", L"تأخير الفتح عند التمرير (مللي ثانية)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"الفاصل بالساعات بين تحديث مواقيت الصلاة والتحقّق من اللغات المتوفرة."},
+    {L"How to enter margins", L"كيفية إدخال الهوامش"},
+    {L"Icon", L"الأيقونة"},
+    {L"Imsak", L"الإمساك"},
+    {L"Install or update a local translation pack.", L"تثبيت حزمة لغة محلية أو تحديثها."},
+    {L"Iqamah font scale (%)", L"مقياس خط الإقامة (%)"},
+    {L"Isha", L"العشاء"},
+    {L"Issue draft opened in your browser.", L"تم فتح مسودة البلاغ في متصفحك."},
+    {L"Jan", L"يناير"},
+    {L"Jul", L"يوليو"},
+    {L"Jumada al-Akhirah", L"جمادى الآخرة"},
+    {L"Jumada al-Ula", L"جمادى الأولى"},
+    {L"Jun", L"يونيو"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"أبقِ شاشة واحدة على الأقل مفعّلة لتتمكن من إعادة فتح الإعدادات."},
+    {L"Languages", L"اللغات"},
+    {L"Layout", L"التخطيط"},
+    {L"Layout & typography", L"التخطيط والخطوط"},
+    {L"Left", L"يسار"},
+    {L"Loading schedule", L"جارٍ تحميل مواقيت الصلاة"},
+    {L"Loading...", L"جارٍ التحميل…"},
+    {L"Local settings", L"الإعدادات المحلية"},
+    {L"Maghrib", L"المغرب"},
+    {L"Mar", L"مارس"},
+    {L"Margin (left, top, right, bottom)", L"الهامش (يسار، أعلى، يمين، أسفل)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"تحرّك الهوامش الساعة بالنسبة إلى موضعها في شريط المهام. مثلًا، اضبط «أسفل» على ٤ لإضافة أربع وحدات تحت الساعة. يمكن أن تتراوح كل قيمة بين −١٠٠ و١٠٠."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"علّم الصلوات محليًا واعرض تذكيرًا بعد انتهاء «الآن»."},
+    {L"Mawaqit Prayer Clock Settings", L"إعدادات ساعة مواقيت الصلاة"},
+    {L"Mawaqit mosque identifier or URL", L"معرّف المسجد في مواقيت أو رابطه"},
+    {L"May", L"مايو"},
+    {L"Medium", L"متوسط"},
+    {L"Minimum Now duration (minutes)", L"الحد الأدنى لمدة «الآن» (بالدقائق)"},
+    {L"Mon", L"الاثنين"},
+    {L"Monochrome", L"أحادي اللون"},
+    {L"Mosque", L"المسجد"},
+    {L"Mosque name", L"اسم المسجد"},
+    {L"Mosque, theme and displays", L"المسجد والسمة والشاشات"},
+    {L"Muharram", L"المحرّم"},
+    {L"Name", L"الاسم"},
+    {L"Name and icon", L"الاسم والأيقونة"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"خلفية إبراز الصلاة القادمة"},
+    {L"Next prayer highlight border", L"إطار إبراز الصلاة القادمة"},
+    {L"Next prayer highlight text", L"نص إبراز الصلاة القادمة"},
+    {L"Next prayer icon style", L"نمط أيقونة الصلاة القادمة"},
+    {L"No delay", L"بلا تأخير"},
+    {L"No unsaved changes", L"لا توجد تغييرات غير محفوظة"},
+    {L"No unsaved changes.", L"لا توجد تغييرات غير محفوظة."},
+    {L"None", L"بلا"},
+    {L"Normal", L"عادي"},
+    {L"Nov", L"نوفمبر"},
+    {L"Now", L"الآن"},
+    {L"Now using Windhawk settings.", L"تُستخدم الآن إعدادات Windhawk."},
+    {L"Numeric", L"رقمي"},
+    {L"Oct", L"أكتوبر"},
+    {L"Off", L"إيقاف"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"يؤثر فقط في الوقت المعروض على شريط المهام. لا يغيّر العد التنازلي أو المواقيت في النافذة."},
+    {L"Open Quick setup → Display language to see what’s available.", L"افتح الإعداد السريع ← لغة العرض للاطّلاع على اللغات والتحديثات المتوفرة."},
+    {L"Open a GitHub bug report draft.", L"فتح مسودة بلاغ عن خلل على GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"افتح مسودة على GitHub وأرفق حزمة اللغة."},
+    {L"Open a GitHub feature request draft.", L"فتح مسودة طلب ميزة على GitHub."},
+    {L"Open hands (Du’a)", L"يدان مرفوعتان للدعاء"},
+    {L"Open popup when hovering over clock", L"فتح النافذة عند تمرير المؤشر فوق الساعة"},
+    {L"Padding (left, top, right, bottom)", L"الحشو (يسار، أعلى، يمين، أسفل)"},
+    {L"Pill Hijri date", L"التاريخ الهجري في الساعة"},
+    {L"Pill Iqamah", L"الإقامة في الساعة"},
+    {L"Pill background", L"خلفية الساعة"},
+    {L"Pill border", L"إطار الساعة"},
+    {L"Pill countdown", L"العد التنازلي في الساعة"},
+    {L"Pill height", L"ارتفاع الساعة"},
+    {L"Pill icon", L"أيقونة الساعة"},
+    {L"Pill layout", L"تخطيط الساعة"},
+    {L"Pill prayer text", L"اسم الصلاة في الساعة"},
+    {L"Pill separator", L"فاصل الساعة"},
+    {L"Pill text shadow", L"ظل نص الساعة"},
+    {L"Pill width", L"عرض الساعة"},
+    {L"Popup", L"النافذة المنبثقة"},
+    {L"Popup Hijri date", L"التاريخ الهجري في النافذة"},
+    {L"Popup Iqamah", L"الإقامة في النافذة"},
+    {L"Popup animation", L"حركة النافذة"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"إغلاق النافذة تلقائيًا (ثوانٍ، ٠ = إيقاف)"},
+    {L"Popup background", L"خلفية النافذة"},
+    {L"Popup background material", L"خامة خلفية النافذة"},
+    {L"Popup background opacity mode", L"وضع عتامة خلفية النافذة"},
+    {L"Popup border", L"إطار النافذة"},
+    {L"Popup colors", L"ألوان النافذة"},
+    {L"Popup dividers", L"فواصل النافذة"},
+    {L"Popup footer", L"تذييل النافذة"},
+    {L"Popup highlight & footer", L"إبراز النافذة وتذييلها"},
+    {L"Popup main text", L"النص الرئيسي للنافذة"},
+    {L"Popup placement", L"موضع النافذة"},
+    {L"Popup scale (%)", L"مقياس النافذة (%)"},
+    {L"Popup secondary text", L"النص الثانوي للنافذة"},
+    {L"Popup text shadow", L"ظل نص النافذة"},
+    {L"Prayer icons", L"أيقونات الصلاة"},
+    {L"Prayer notification test", L"اختبار إشعارات الصلاة"},
+    {L"Prayer notifications", L"إشعارات الصلاة"},
+    {L"Prayer period", L"فترة الصلاة"},
+    {L"Prayer schedule", L"مواقيت الصلاة"},
+    {L"Prayer times refresh requested.", L"تم طلب تحديث مواقيت الصلاة."},
+    {L"Prayer tracker", L"متابعة الصلوات"},
+    {L"Quick setup", L"الإعداد السريع"},
+    {L"Rabi' al-Awwal", L"ربيع الأول"},
+    {L"Rabi' al-Thani", L"ربيع الآخر"},
+    {L"Rajab", L"رجب"},
+    {L"Ramadan", L"رمضان"},
+    {L"Refresh interval (hours)", L"الفاصل بين التحديثات (بالساعات)"},
+    {L"Refresh prayer times", L"تحديث مواقيت الصلاة"},
+    {L"Report a bug", L"الإبلاغ عن خلل"},
+    {L"Request a feature", L"اقتراح ميزة"},
+    {L"Reset to theme", L"استعادة قيمة السمة"},
+    {L"Reveal", L"إظهار"},
+    {L"Reveal & Settle", L"إظهار واستقرار"},
+    {L"Right", L"يمين"},
+    {L"Rounded", L"مستدير"},
+    {L"Safar", L"صفر"},
+    {L"Sat", L"السبت"},
+    {L"Save locally", L"حفظ محليًا"},
+    {L"Saved locally.", L"تم الحفظ محليًا."},
+    {L"Scale & Fade", L"تحجيم وتلاشٍ"},
+    {L"Schedule icon style", L"نمط رموز جدول الصلاة"},
+    {L"Schedule unavailable", L"مواقيت الصلاة غير متاحة"},
+    {L"Semi-bold", L"شبه عريض"},
+    {L"Send test notification", L"إرسال إشعار تجريبي"},
+    {L"Sep", L"سبتمبر"},
+    {L"Settings", L"الإعدادات"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"تم نسخ الإعدادات. ألصق JSON في صفحة «متقدم» للإضافة في Windhawk."},
+    {L"Sha'ban", L"شعبان"},
+    {L"Shawwal", L"شوّال"},
+    {L"Short units", L"وحدات مختصرة"},
+    {L"Show AM/PM", L"عرض ص/م"},
+    {L"Show Iqamah time", L"عرض وقت الإقامة"},
+    {L"Show Shuruq and Imsak", L"عرض الشروق والإمساك"},
+    {L"Show clock on primary monitor", L"عرض الساعة على الشاشة الرئيسية"},
+    {L"Show clock on secondary monitors", L"عرض الساعة على الشاشات الثانوية"},
+    {L"Show countdown", L"عرض العد التنازلي"},
+    {L"Show next prayer", L"عرض الصلاة القادمة"},
+    {L"Show next prayer time", L"عرض وقت الصلاة القادمة"},
+    {L"Show pill border", L"عرض إطار الساعة"},
+    {L"Show popup", L"عرض النافذة المنبثقة"},
+    {L"Show popup border", L"عرض إطار النافذة"},
+    {L"Show popup separators", L"عرض الفواصل في النافذة"},
+    {L"Show prayer icons", L"عرض أيقونات الصلاة"},
+    {L"Shuruq", L"الشروق"},
+    {L"Slide", L"انزلاق"},
+    {L"Soft Spring", L"ارتداد ناعم"},
+    {L"Solid", L"لون مصمت"},
+    {L"Square", L"مربع"},
+    {L"Start after Now ends. Use 0 for Off.", L"تبدأ بعد انتهاء «الآن». استخدم ٠ للإيقاف."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"تبدأ عند الأذان. إذا تأخرت الإقامة، تبقى «الآن» ظاهرة مدة أطول."},
+    {L"Submit a translation", L"إرسال ترجمة"},
+    {L"Sun", L"الأحد"},
+    {L"Switches between light and dark variants when the theme has both.", L"يبدّل بين النسختين الفاتحة والداكنة إذا كانت السمة توفرهما."},
+    {L"Taskbar pill", L"ساعة شريط المهام"},
+    {L"Taskbar pill colors", L"ألوان ساعة شريط المهام"},
+    {L"Taskbar position", L"الموضع في شريط المهام"},
+    {L"Test notification sent.", L"تم إرسال الإشعار التجريبي."},
+    {L"Theme", L"السمة"},
+    {L"Theme & colors", L"السمة والألوان"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"هذا إشعار تجريبي من ساعة مواقيت الصلاة."},
+    {L"Thu", L"الخميس"},
+    {L"Time format", L"تنسيق الوقت"},
+    {L"Time passed", L"مضى وقت الأذان"},
+    {L"Time passed reminder duration (minutes)", L"مدة التذكير بعد الأذان (بالدقائق)"},
+    {L"Today", L"اليوم"},
+    {L"Tomorrow", L"غدًا"},
+    {L"Tomorrow unavailable", L"مواقيت الغد غير متاحة"},
+    {L"Top", L"أعلى"},
+    {L"Traditional Islamic", L"إسلامي تقليدي"},
+    {L"Transparent", L"شفاف"},
+    {L"Try a Windows notification without waiting for prayer time.", L"جرّب إشعار ويندوز دون انتظار وقت الصلاة."},
+    {L"Tue", L"الثلاثاء"},
+    {L"Typography", L"الخطوط"},
+    {L"Unsaved changes", L"تغييرات غير محفوظة"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"أدخل ٠ للعرض التلقائي، أو اختر عرضًا ثابتًا بين ١٩٠ و٤٠٠."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"استخدم ٠ لإبقاء النافذة مفتوحة حتى تغلقها."},
+    {L"Use Windhawk settings", L"استخدام إعدادات Windhawk"},
+    {L"Wed", L"الأربعاء"},
+    {L"Weekly (Default)", L"أسبوعيًا (افتراضي)"},
+    {L"Windows / System", L"ويندوز / النظام"},
+    {L"Yesterday", L"أمس"},
+    {L"footer.duration", L"بعد {duration}"},
+    {L"footer.heading", L"{prayer} الساعة {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"غدًا: {heading}"},
+    {L"h", L"س"},
+    {L"hour", L"ساعة"},
+    {L"hours", L"ساعات"},
+    {L"m", L"د"},
+    {L"minute", L"دقيقة"},
+    {L"minutes", L"دقائق"},
+    {L"notifications.mute", L"كتم إشعارات صلاة {prayer}"},
+    {L"notifications.prayer-time", L"حان وقت صلاة {prayer}"},
+    {L"notifications.unmute", L"إلغاء كتم إشعارات صلاة {prayer}"},
+    {L"s", L"ث"},
+    {L"second", L"ثانية"},
+    {L"seconds", L"ثوانٍ"},
+    {L"settings.custom-percent", L"{value}٪ (مخصص)"},
+    {L"settings.invalid-value", L"تحقّق من قيمة «{setting}»."},
 };
-using Catalog = std::map<std::wstring, Language, std::less<>>;
-static Catalog choices;
+static constexpr Entry de[] = {
+    {L"Missing a language? Request it on GitHub.", L"Fehlt eine Sprache? Bitte auf GitHub um ihre Ergänzung."},
+    {L"Request a language", L"Sprache anfragen"},
+    {L"Ask for a new display language on GitHub.", L"Bitte auf GitHub um eine neue Anzeigesprache."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale Einstellungen haben Vorrang, bis du dieselbe Einstellung in Windhawk änderst."},
+    {L"Help improve this translation", L"Hilf mit, diese Übersetzung zu verbessern"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klingt etwas unklar oder ungewohnt? Sag uns, was verständlicher sein könnte, oder schlage eine Übersetzung vor."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Öffne einen Entwurf auf GitHub, um eine Übersetzung oder bessere Formulierung vorzuschlagen."},
+    {L" and ", L" und "},
+    {L"1 second", L"1 Sekunde"},
+    {L"10 seconds", L"10 Sekunden"},
+    {L"100% (Recommended)", L"100 % (empfohlen)"},
+    {L"12-hour", L"12 Stunden"},
+    {L"24-hour", L"24 Stunden"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 Sekunden"},
+    {L"30 seconds", L"30 Sekunden"},
+    {L"5 seconds (Default)", L"5 Sekunden (Standard)"},
+    {L"500 ms (Default)", L"500 ms (Standard)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acryl (experimentell)"},
+    {L"Adaptive", L"Adaptiv"},
+    {L"Advanced", L"Erweitert"},
+    {L"After taskbar icons", L"Nach den Taskleistensymbolen"},
+    {L"After tray icons", L"Nach den Infobereichssymbolen"},
+    {L"Appearance", L"Darstellung"},
+    {L"Apr", L"Apr."},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Eckenstil beim Andocken"},
+    {L"Attached pill", L"Angedockte Uhr"},
+    {L"Attached to pill", L"An die Uhr angedockt"},
+    {L"Attached to taskbar", L"An die Taskleiste angedockt"},
+    {L"Aug", L"Aug."},
+    {L"Automatic", L"Automatisch"},
+    {L"Automatic light/dark theme", L"Automatisches Hell-/Dunkeldesign"},
+    {L"Background opacity (%)", L"Deckkraft des Hintergrunds (%)"},
+    {L"Background style", L"Hintergrundstil"},
+    {L"Before Windows start", L"Vor der Startschaltfläche"},
+    {L"Before system tray", L"Vor dem Infobereich"},
+    {L"Before taskbar icons", L"Vor den Taskleistensymbolen"},
+    {L"Behavior", L"Verhalten"},
+    {L"Blur (experimental)", L"Weichzeichnung (experimentell)"},
+    {L"Bold", L"Fett"},
+    {L"Bold next prayer", L"Nächstes Gebet fett anzeigen"},
+    {L"Border around next prayer", L"Rahmen um das nächste Gebet"},
+    {L"Border opacity (%)", L"Deckkraft des Rahmens (%)"},
+    {L"Bottom", L"Unten"},
+    {L"Celestial (preview)", L"Himmelssymbole (Vorschau)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Lokale Anpassungen entfernen und wieder die Windhawk-Einstellungen verwenden."},
+    {L"Click again to clear local overrides and discard this draft.", L"Erneut klicken, um lokale Anpassungen zu entfernen und diesen Entwurf zu verwerfen."},
+    {L"Clock", L"Uhr"},
+    {L"Clock format", L"Uhrzeitformat"},
+    {L"Compact", L"Kompakt"},
+    {L"Content", L"Inhalt"},
+    {L"Copy diagnostics", L"Diagnosedaten kopieren"},
+    {L"Copy settings", L"Einstellungen kopieren"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Mod-Version, Windows-Build und Taskleistenposition kopieren."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Einstellungen als JSON kopieren und auf der Seite „Erweitert“ des Mods in Windhawk einfügen."},
+    {L"Corner radius", L"Eckenradius"},
+    {L"Could not clear local overrides.", L"Lokale Anpassungen konnten nicht entfernt werden."},
+    {L"Could not complete the action.", L"Die Aktion konnte nicht abgeschlossen werden."},
+    {L"Could not copy diagnostics.", L"Diagnosedaten konnten nicht kopiert werden."},
+    {L"Could not copy settings.", L"Einstellungen konnten nicht kopiert werden."},
+    {L"Could not copy settings. Check the draft values.", L"Einstellungen konnten nicht kopiert werden. Bitte die Werte im Entwurf prüfen."},
+    {L"Could not discard draft.", L"Der Entwurf konnte nicht verworfen werden."},
+    {L"Could not open GitHub.", L"GitHub konnte nicht geöffnet werden."},
+    {L"Could not request a refresh.", L"Aktualisierung konnte nicht angefordert werden."},
+    {L"Could not reset settings.", L"Einstellungen konnten nicht zurückgesetzt werden."},
+    {L"Could not save local settings.", L"Die Einstellungen konnten nicht lokal gespeichert werden."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Die Testbenachrichtigung konnte nicht gesendet werden. Prüfe die Windows-Benachrichtigungseinstellungen."},
+    {L"Crescent and star", L"Mondsichel und Stern"},
+    {L"Custom", L"Benutzerdefiniert"},
+    {L"Daily (24 hours)", L"Täglich (24 Stunden)"},
+    {L"Data & timing", L"Daten und Zeitsteuerung"},
+    {L"Dec", L"Dez."},
+    {L"Dhu al-Hijjah", L"Dhū l-Hiddscha"},
+    {L"Dhu al-Qi'dah", L"Dhū l-Qaʿda"},
+    {L"Dhuhr", L"Dhuhr"},
+    {L"Diagnostics copied.", L"Diagnosedaten kopiert."},
+    {L"Discard changes", L"Änderungen verwerfen"},
+    {L"Display language", L"Anzeigesprache"},
+    {L"Draft discarded.", L"Entwurf verworfen."},
+    {L"Dynamic center (experimental)", L"Dynamische Zentrierung (experimentell)"},
+    {L"Emerald Mosque", L"Smaragdmoschee"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Alle 2 Wochen"},
+    {L"Every 3 days", L"Alle 3 Tage"},
+    {L"Fade", L"Überblenden"},
+    {L"Fajr", L"Fadschr"},
+    {L"Fajr ends", L"Ende der Fadschr-Zeit"},
+    {L"Feb", L"Feb."},
+    {L"Fetch the latest schedule now using your active mosque.", L"Die neuesten Gebetszeiten der ausgewählten Moschee jetzt abrufen."},
+    {L"Floating", L"Schwebend"},
+    {L"Floating pill", L"Schwebende Uhr"},
+    {L"Follow Windows", L"Windows-Sprache verwenden"},
+    {L"Follow pill", L"Taskleistenuhr übernehmen"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Deckkraft der Taskleistenuhr übernehmen oder einen eigenen Wert festlegen."},
+    {L"Font size", L"Schriftgröße"},
+    {L"Font weight", L"Schriftstärke"},
+    {L"Footer countdown format", L"Countdownformat in der Fußzeile"},
+    {L"Fri", L"Fr"},
+    {L"From theme", L"Aus dem Design"},
+    {L"Full", L"Vollständig"},
+    {L"Full words", L"Ausgeschriebene Einheiten"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Erhalte Windows-Benachrichtigungen zur Gebetszeit. Über die Glocken im Gebetsplan lassen sich einzelne Gebete stummschalten."},
+    {L"Grand mosque", L"Große Moschee"},
+    {L"Help & diagnostics", L"Hilfe und Diagnose"},
+    {L"Help & feedback", L"Hilfe und Feedback"},
+    {L"Highlight next prayer", L"Nächstes Gebet hervorheben"},
+    {L"Highlight opacity (%)", L"Deckkraft der Hervorhebung (%)"},
+    {L"Hijri date in pill", L"Hidschra-Datum in der Uhr"},
+    {L"Hijri date in popup", L"Hidschra-Datum im Fenster"},
+    {L"Hover close delay (ms)", L"Schließverzögerung nach dem Zeigen (ms)"},
+    {L"Hover open delay (ms)", L"Öffnungsverzögerung beim Zeigen (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Legt fest, wie oft Gebetszeiten und verfügbare Sprachen geprüft werden (in Stunden)."},
+    {L"How to enter margins", L"Außenabstände eingeben"},
+    {L"Icon", L"Symbol"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Ein lokales Sprachpaket installieren oder aktualisieren."},
+    {L"Iqamah font scale (%)", L"Schriftskalierung der Iqama (%)"},
+    {L"Isha", L"Ischa"},
+    {L"Issue draft opened in your browser.", L"Der Issue-Entwurf wurde im Browser geöffnet."},
+    {L"Jan", L"Jan."},
+    {L"Jul", L"Juli"},
+    {L"Jumada al-Akhirah", L"Dschumādā ath-Thāniya"},
+    {L"Jumada al-Ula", L"Dschumādā al-Ūlā"},
+    {L"Jun", L"Juni"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Mindestens einen Bildschirm aktiviert lassen, damit sich die Einstellungen erneut öffnen lassen."},
+    {L"Languages", L"Sprachen"},
+    {L"Layout", L"Layout"},
+    {L"Layout & typography", L"Layout und Typografie"},
+    {L"Left", L"Links"},
+    {L"Loading schedule", L"Gebetszeiten werden geladen"},
+    {L"Loading...", L"Wird geladen …"},
+    {L"Local settings", L"Lokale Einstellungen"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"März"},
+    {L"Margin (left, top, right, bottom)", L"Außenabstand (links, oben, rechts, unten)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Außenabstände verschieben die Uhr relativ zu ihrer Position auf der Taskleiste. Mit dem Wert 4 bei „Unten“ kommen beispielsweise vier Einheiten unter der Uhr hinzu. Jeder Wert kann zwischen −100 und 100 liegen."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Gebete lokal abhaken und nach Ablauf von „Jetzt“ eine Erinnerung anzeigen."},
+    {L"Mawaqit Prayer Clock Settings", L"Einstellungen der Mawaqit-Gebetsuhr"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit-Moscheekennung oder URL"},
+    {L"May", L"Mai"},
+    {L"Medium", L"Mittel"},
+    {L"Minimum Now duration (minutes)", L"Mindestdauer für „Jetzt“ (Minuten)"},
+    {L"Mon", L"Mo"},
+    {L"Monochrome", L"Monochrom"},
+    {L"Mosque", L"Moschee"},
+    {L"Mosque name", L"Name der Moschee"},
+    {L"Mosque, theme and displays", L"Moschee, Design und Bildschirme"},
+    {L"Muharram", L"Muharram"},
+    {L"Name", L"Name"},
+    {L"Name and icon", L"Name und Symbol"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Hintergrund der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer highlight border", L"Rahmen der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer highlight text", L"Text der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer icon style", L"Symbolstil für das nächste Gebet"},
+    {L"No delay", L"Keine Verzögerung"},
+    {L"No unsaved changes", L"Keine ungespeicherten Änderungen"},
+    {L"No unsaved changes.", L"Keine ungespeicherten Änderungen."},
+    {L"None", L"Keine"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"Nov."},
+    {L"Now", L"Jetzt"},
+    {L"Now using Windhawk settings.", L"Jetzt werden die Windhawk-Einstellungen verwendet."},
+    {L"Numeric", L"Numerisch"},
+    {L"Oct", L"Okt."},
+    {L"Off", L"Aus"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Betrifft nur die Uhrzeit in der Taskleiste. Countdown und Gebetszeiten im Fenster bleiben unverändert."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Öffne Schnelleinrichtung → Anzeigesprache, um die verfügbaren Sprachen und Updates zu sehen."},
+    {L"Open a GitHub bug report draft.", L"Einen Entwurf für einen Fehlerbericht auf GitHub öffnen."},
+    {L"Open a GitHub draft and attach your language pack.", L"Einen Entwurf auf GitHub öffnen und das Sprachpaket anhängen."},
+    {L"Open a GitHub feature request draft.", L"Einen Entwurf für einen Funktionswunsch auf GitHub öffnen."},
+    {L"Open hands (Du’a)", L"Offene Hände (Du’a)"},
+    {L"Open popup when hovering over clock", L"Beim Zeigen auf die Uhr öffnen"},
+    {L"Padding (left, top, right, bottom)", L"Innenabstand (links, oben, rechts, unten)"},
+    {L"Pill Hijri date", L"Hidschra-Datum in der Uhr"},
+    {L"Pill Iqamah", L"Iqama in der Uhr"},
+    {L"Pill background", L"Hintergrund der Uhr"},
+    {L"Pill border", L"Rahmen der Uhr"},
+    {L"Pill countdown", L"Countdown in der Uhr"},
+    {L"Pill height", L"Höhe der Uhr"},
+    {L"Pill icon", L"Symbol der Uhr"},
+    {L"Pill layout", L"Layout der Uhr"},
+    {L"Pill prayer text", L"Gebetsname in der Uhr"},
+    {L"Pill separator", L"Trennlinie in der Uhr"},
+    {L"Pill text shadow", L"Textschatten der Uhr"},
+    {L"Pill width", L"Breite der Uhr"},
+    {L"Popup", L"Gebetsfenster"},
+    {L"Popup Hijri date", L"Hidschra-Datum im Fenster"},
+    {L"Popup Iqamah", L"Iqama im Fenster"},
+    {L"Popup animation", L"Fensteranimation"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Automatisch schließen (Sekunden, 0 = aus)"},
+    {L"Popup background", L"Hintergrund des Fensters"},
+    {L"Popup background material", L"Hintergrundmaterial des Fensters"},
+    {L"Popup background opacity mode", L"Modus für die Deckkraft des Fensterhintergrunds"},
+    {L"Popup border", L"Rahmen des Fensters"},
+    {L"Popup colors", L"Fensterfarben"},
+    {L"Popup dividers", L"Trennlinien im Fenster"},
+    {L"Popup footer", L"Fußzeile des Fensters"},
+    {L"Popup highlight & footer", L"Hervorhebung und Fußzeile"},
+    {L"Popup main text", L"Haupttext des Fensters"},
+    {L"Popup placement", L"Fensterposition"},
+    {L"Popup scale (%)", L"Fensterskalierung (%)"},
+    {L"Popup secondary text", L"Sekundärtext des Fensters"},
+    {L"Popup text shadow", L"Textschatten im Fenster"},
+    {L"Prayer icons", L"Gebetssymbole"},
+    {L"Prayer notification test", L"Test der Gebetsbenachrichtigungen"},
+    {L"Prayer notifications", L"Gebetsbenachrichtigungen"},
+    {L"Prayer period", L"Gebetsabschnitt"},
+    {L"Prayer schedule", L"Gebetszeiten"},
+    {L"Prayer times refresh requested.", L"Aktualisierung der Gebetszeiten angefordert."},
+    {L"Prayer tracker", L"Gebete abhaken"},
+    {L"Quick setup", L"Schnelleinrichtung"},
+    {L"Rabi' al-Awwal", L"Rabīʿ al-awwal"},
+    {L"Rabi' al-Thani", L"Rabīʿ ath-thānī"},
+    {L"Rajab", L"Radschab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Aktualisierungsintervall (Stunden)"},
+    {L"Refresh prayer times", L"Gebetszeiten aktualisieren"},
+    {L"Report a bug", L"Fehler melden"},
+    {L"Request a feature", L"Funktion vorschlagen"},
+    {L"Reset to theme", L"Auf Designwert zurücksetzen"},
+    {L"Reveal", L"Aufdecken"},
+    {L"Reveal & Settle", L"Aufdecken und Einrasten"},
+    {L"Right", L"Rechts"},
+    {L"Rounded", L"Abgerundet"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"Sa"},
+    {L"Save locally", L"Lokal speichern"},
+    {L"Saved locally.", L"Lokal gespeichert."},
+    {L"Scale & Fade", L"Skalieren und überblenden"},
+    {L"Schedule icon style", L"Symbolstil für Gebetszeiten"},
+    {L"Schedule unavailable", L"Gebetszeiten nicht verfügbar"},
+    {L"Semi-bold", L"Halbfett"},
+    {L"Send test notification", L"Testbenachrichtigung senden"},
+    {L"Sep", L"Sept."},
+    {L"Settings", L"Einstellungen"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Einstellungen kopiert. Das JSON auf der Seite „Erweitert“ des Mods in Windhawk einfügen."},
+    {L"Sha'ban", L"Schaʿbān"},
+    {L"Shawwal", L"Schawwāl"},
+    {L"Short units", L"Abgekürzte Einheiten"},
+    {L"Show AM/PM", L"AM/PM anzeigen"},
+    {L"Show Iqamah time", L"Iqama-Zeit anzeigen"},
+    {L"Show Shuruq and Imsak", L"Schuruq und Imsak anzeigen"},
+    {L"Show clock on primary monitor", L"Uhr auf dem Hauptbildschirm anzeigen"},
+    {L"Show clock on secondary monitors", L"Uhr auf weiteren Bildschirmen anzeigen"},
+    {L"Show countdown", L"Countdown anzeigen"},
+    {L"Show next prayer", L"Nächstes Gebet anzeigen"},
+    {L"Show next prayer time", L"Uhrzeit des nächsten Gebets anzeigen"},
+    {L"Show pill border", L"Rahmen der Uhr anzeigen"},
+    {L"Show popup", L"Gebetsfenster anzeigen"},
+    {L"Show popup border", L"Fensterrahmen anzeigen"},
+    {L"Show popup separators", L"Trennlinien im Fenster anzeigen"},
+    {L"Show prayer icons", L"Gebetssymbole anzeigen"},
+    {L"Shuruq", L"Schuruq"},
+    {L"Slide", L"Gleiten"},
+    {L"Soft Spring", L"Sanftes Federn"},
+    {L"Solid", L"Einfarbig"},
+    {L"Square", L"Eckig"},
+    {L"Start after Now ends. Use 0 for Off.", L"Beginnt nach Ablauf von „Jetzt“. Mit 0 deaktivieren."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Beginnt mit dem Adhan. Eine spätere Iqama verlängert „Jetzt“."},
+    {L"Submit a translation", L"Übersetzung einreichen"},
+    {L"Sun", L"So"},
+    {L"Switches between light and dark variants when the theme has both.", L"Wechselt zwischen hellen und dunklen Varianten, wenn das Design beide anbietet."},
+    {L"Taskbar pill", L"Taskleistenuhr"},
+    {L"Taskbar pill colors", L"Farben der Taskleistenuhr"},
+    {L"Taskbar position", L"Position in der Taskleiste"},
+    {L"Test notification sent.", L"Testbenachrichtigung gesendet."},
+    {L"Theme", L"Design"},
+    {L"Theme & colors", L"Design und Farben"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Dies ist ein Test der Mawaqit-Gebetsuhr."},
+    {L"Thu", L"Do"},
+    {L"Time format", L"Zeitformat"},
+    {L"Time passed", L"Zeit bereits verstrichen"},
+    {L"Time passed reminder duration (minutes)", L"Dauer der Erinnerung nach Gebetsbeginn (Minuten)"},
+    {L"Today", L"Heute"},
+    {L"Tomorrow", L"Morgen"},
+    {L"Tomorrow unavailable", L"Gebetszeiten für morgen nicht verfügbar"},
+    {L"Top", L"Oben"},
+    {L"Traditional Islamic", L"Traditionell islamisch"},
+    {L"Transparent", L"Transparent"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Teste eine Windows-Benachrichtigung, ohne auf die Gebetszeit zu warten."},
+    {L"Tue", L"Di"},
+    {L"Typography", L"Typografie"},
+    {L"Unsaved changes", L"Ungespeicherte Änderungen"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Für automatische Breite 0 eingeben oder eine feste Breite von 190 bis 400 wählen."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Mit 0 bleibt das Fenster bis zum manuellen Schließen geöffnet."},
+    {L"Use Windhawk settings", L"Windhawk-Einstellungen verwenden"},
+    {L"Wed", L"Mi"},
+    {L"Weekly (Default)", L"Wöchentlich (Standard)"},
+    {L"Windows / System", L"Windows / System"},
+    {L"Yesterday", L"Gestern"},
+    {L"footer.duration", L"in {duration}"},
+    {L"footer.heading", L"{prayer} um {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Morgen: {heading}"},
+    {L"h", L"h"},
+    {L"hour", L"Stunde"},
+    {L"hours", L"Stunden"},
+    {L"m", L"min"},
+    {L"minute", L"Minute"},
+    {L"minutes", L"Minuten"},
+    {L"notifications.mute", L"Benachrichtigungen für {prayer} stummschalten"},
+    {L"notifications.prayer-time", L"Zeit für {prayer}"},
+    {L"notifications.unmute", L"Benachrichtigungen für {prayer} wieder einschalten"},
+    {L"s", L"s"},
+    {L"second", L"Sekunde"},
+    {L"seconds", L"Sekunden"},
+    {L"settings.custom-percent", L"{value} % (benutzerdefiniert)"},
+    {L"settings.invalid-value", L"Bitte den Wert für „{setting}“ prüfen."},
+};
+static constexpr Entry fr[] = {
+    {L"Missing a language? Request it on GitHub.", L"Une langue manque ? Demandez son ajout sur GitHub."},
+    {L"Request a language", L"Demander une langue"},
+    {L"Ask for a new display language on GitHub.", L"Demandez l’ajout d’une langue d’affichage sur GitHub."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Les réglages locaux restent prioritaires jusqu’à ce que vous modifiiez le même réglage dans Windhawk."},
+    {L"Help improve this translation", L"Aidez-nous à améliorer cette traduction"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Une formulation vous semble peu claire ou peu naturelle ? Dites-nous ce qui pourrait être plus lisible ou proposez une traduction."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Ouvrez un brouillon sur GitHub pour proposer une traduction ou une meilleure formulation."},
+    {L" and ", L" et "},
+    {L"1 second", L"1 seconde"},
+    {L"10 seconds", L"10 secondes"},
+    {L"100% (Recommended)", L"100 % (recommandé)"},
+    {L"12-hour", L"12 heures"},
+    {L"24-hour", L"24 heures"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 secondes"},
+    {L"30 seconds", L"30 secondes"},
+    {L"5 seconds (Default)", L"5 secondes (par défaut)"},
+    {L"500 ms (Default)", L"500 ms (par défaut)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acrylique (expérimental)"},
+    {L"Adaptive", L"Adaptatif"},
+    {L"Advanced", L"Avancé"},
+    {L"After taskbar icons", L"Après les icônes de la barre des tâches"},
+    {L"After tray icons", L"Après les icônes de notification"},
+    {L"Appearance", L"Apparence"},
+    {L"Apr", L"avr."},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Style des coins en mode ancré"},
+    {L"Attached pill", L"Horloge ancrée"},
+    {L"Attached to pill", L"Ancrée à l’horloge"},
+    {L"Attached to taskbar", L"Ancrée à la barre des tâches"},
+    {L"Aug", L"août"},
+    {L"Automatic", L"Automatique"},
+    {L"Automatic light/dark theme", L"Thème clair/sombre automatique"},
+    {L"Background opacity (%)", L"Opacité de l’arrière-plan (%)"},
+    {L"Background style", L"Style de l’arrière-plan"},
+    {L"Before Windows start", L"Avant le bouton Démarrer"},
+    {L"Before system tray", L"Avant la zone de notification"},
+    {L"Before taskbar icons", L"Avant les icônes de la barre des tâches"},
+    {L"Behavior", L"Comportement"},
+    {L"Blur (experimental)", L"Flou (expérimental)"},
+    {L"Bold", L"Gras"},
+    {L"Bold next prayer", L"Afficher la prochaine prière en gras"},
+    {L"Border around next prayer", L"Bordure de la prochaine prière"},
+    {L"Border opacity (%)", L"Opacité de la bordure (%)"},
+    {L"Bottom", L"Bas"},
+    {L"Celestial (preview)", L"Icônes célestes (aperçu)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Effacez les réglages locaux et revenez aux paramètres de Windhawk."},
+    {L"Click again to clear local overrides and discard this draft.", L"Cliquez de nouveau pour effacer les réglages locaux et abandonner ce brouillon."},
+    {L"Clock", L"Horloge"},
+    {L"Clock format", L"Format de l’horloge"},
+    {L"Compact", L"Compact"},
+    {L"Content", L"Contenu"},
+    {L"Copy diagnostics", L"Copier les diagnostics"},
+    {L"Copy settings", L"Copier les paramètres"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Copiez la version du mod, la build de Windows et la position dans la barre des tâches."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Copiez les paramètres au format JSON, puis collez-les dans la page Avancé du mod dans Windhawk."},
+    {L"Corner radius", L"Rayon des coins"},
+    {L"Could not clear local overrides.", L"Impossible d’effacer les réglages locaux."},
+    {L"Could not complete the action.", L"Impossible de terminer l’action."},
+    {L"Could not copy diagnostics.", L"Impossible de copier les diagnostics."},
+    {L"Could not copy settings.", L"Impossible de copier les paramètres."},
+    {L"Could not copy settings. Check the draft values.", L"Impossible de copier les paramètres. Vérifiez les valeurs du brouillon."},
+    {L"Could not discard draft.", L"Impossible d’abandonner le brouillon."},
+    {L"Could not open GitHub.", L"Impossible d’ouvrir GitHub."},
+    {L"Could not request a refresh.", L"Impossible de demander l’actualisation."},
+    {L"Could not reset settings.", L"Impossible de réinitialiser les paramètres."},
+    {L"Could not save local settings.", L"Impossible d’enregistrer les paramètres localement."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Impossible d’envoyer la notification de test. Vérifiez les paramètres de notification de Windows."},
+    {L"Crescent and star", L"Croissant et étoile"},
+    {L"Custom", L"Personnalisé"},
+    {L"Daily (24 hours)", L"Chaque jour (24 heures)"},
+    {L"Data & timing", L"Données et horaires"},
+    {L"Dec", L"déc."},
+    {L"Dhu al-Hijjah", L"Dhou al-hijja"},
+    {L"Dhu al-Qi'dah", L"Dhou al-qi’da"},
+    {L"Dhuhr", L"Dhohr"},
+    {L"Diagnostics copied.", L"Diagnostics copiés."},
+    {L"Discard changes", L"Annuler les modifications"},
+    {L"Display language", L"Langue d’affichage"},
+    {L"Draft discarded.", L"Brouillon abandonné."},
+    {L"Dynamic center (experimental)", L"Centrage dynamique (expérimental)"},
+    {L"Emerald Mosque", L"Mosquée émeraude"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Toutes les 2 semaines"},
+    {L"Every 3 days", L"Tous les 3 jours"},
+    {L"Fade", L"Fondu"},
+    {L"Fajr", L"Fajr"},
+    {L"Fajr ends", L"Fin du Fajr"},
+    {L"Feb", L"févr."},
+    {L"Fetch the latest schedule now using your active mosque.", L"Récupérez les derniers horaires de la mosquée sélectionnée."},
+    {L"Floating", L"Flottante"},
+    {L"Floating pill", L"Horloge flottante"},
+    {L"Follow Windows", L"Suivre la langue de Windows"},
+    {L"Follow pill", L"Suivre l’horloge de la barre des tâches"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Reprenez l’opacité de l’horloge de la barre des tâches ou définissez une autre valeur."},
+    {L"Font size", L"Taille de police"},
+    {L"Font weight", L"Graisse de la police"},
+    {L"Footer countdown format", L"Format du compte à rebours en bas"},
+    {L"Fri", L"ven."},
+    {L"From theme", L"Du thème"},
+    {L"Full", L"Complet"},
+    {L"Full words", L"En toutes lettres"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Recevez une notification Windows à l’heure de la prière. Utilisez les cloches du calendrier pour désactiver les notifications de chaque prière."},
+    {L"Grand mosque", L"Grande mosquée"},
+    {L"Help & diagnostics", L"Aide et diagnostic"},
+    {L"Help & feedback", L"Aide et commentaires"},
+    {L"Highlight next prayer", L"Mettre en évidence la prochaine prière"},
+    {L"Highlight opacity (%)", L"Opacité de la mise en évidence (%)"},
+    {L"Hijri date in pill", L"Date hégirienne dans l’horloge"},
+    {L"Hijri date in popup", L"Date hégirienne dans la fenêtre"},
+    {L"Hover close delay (ms)", L"Délai de fermeture après survol (ms)"},
+    {L"Hover open delay (ms)", L"Délai d’ouverture au survol (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Fréquence, en heures, de l’actualisation des horaires de prière et de la vérification des langues disponibles."},
+    {L"How to enter margins", L"Comment saisir les marges"},
+    {L"Icon", L"Icône"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Installer ou mettre à jour un pack de langue local."},
+    {L"Iqamah font scale (%)", L"Taille du texte de l’iqama (%)"},
+    {L"Isha", L"Icha"},
+    {L"Issue draft opened in your browser.", L"Le brouillon a été ouvert dans votre navigateur."},
+    {L"Jan", L"janv."},
+    {L"Jul", L"juil."},
+    {L"Jumada al-Akhirah", L"Joumada ath-thania"},
+    {L"Jumada al-Ula", L"Joumada al-oula"},
+    {L"Jun", L"juin"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Laissez au moins un écran activé pour pouvoir rouvrir les paramètres."},
+    {L"Languages", L"Langues"},
+    {L"Layout", L"Disposition"},
+    {L"Layout & typography", L"Disposition et typographie"},
+    {L"Left", L"Gauche"},
+    {L"Loading schedule", L"Chargement des horaires"},
+    {L"Loading...", L"Chargement…"},
+    {L"Local settings", L"Paramètres locaux"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"mars"},
+    {L"Margin (left, top, right, bottom)", L"Marge (gauche, haut, droite, bas)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Les marges déplacent l’horloge par rapport à sa position dans la barre des tâches. Par exemple, réglez Bas sur 4 pour ajouter quatre unités sous l’horloge. Chaque valeur peut aller de −100 à 100."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Cochez les prières localement et affichez un rappel à la fin de « Maintenant »."},
+    {L"Mawaqit Prayer Clock Settings", L"Paramètres de l’horloge de prière Mawaqit"},
+    {L"Mawaqit mosque identifier or URL", L"Identifiant ou URL de la mosquée Mawaqit"},
+    {L"May", L"mai"},
+    {L"Medium", L"Moyen"},
+    {L"Minimum Now duration (minutes)", L"Durée minimale de « Maintenant » (minutes)"},
+    {L"Mon", L"lun."},
+    {L"Monochrome", L"Monochrome"},
+    {L"Mosque", L"Mosquée"},
+    {L"Mosque name", L"Nom de la mosquée"},
+    {L"Mosque, theme and displays", L"Mosquée, thème et écrans"},
+    {L"Muharram", L"Mouharram"},
+    {L"Name", L"Nom"},
+    {L"Name and icon", L"Nom et icône"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Fond de la mise en évidence de la prochaine prière"},
+    {L"Next prayer highlight border", L"Bordure de la mise en évidence de la prochaine prière"},
+    {L"Next prayer highlight text", L"Texte de la mise en évidence de la prochaine prière"},
+    {L"Next prayer icon style", L"Style de l’icône de la prochaine prière"},
+    {L"No delay", L"Sans délai"},
+    {L"No unsaved changes", L"Aucune modification non enregistrée"},
+    {L"No unsaved changes.", L"Aucune modification non enregistrée."},
+    {L"None", L"Aucun"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"nov."},
+    {L"Now", L"Maintenant"},
+    {L"Now using Windhawk settings.", L"Les paramètres de Windhawk sont désormais utilisés."},
+    {L"Numeric", L"Numérique"},
+    {L"Oct", L"oct."},
+    {L"Off", L"Désactivé"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Affecte uniquement l’heure dans la barre des tâches. Le compte à rebours et les horaires de la fenêtre restent inchangés."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Ouvrez Configuration rapide → Langue d’affichage pour voir les nouveautés."},
+    {L"Open a GitHub bug report draft.", L"Ouvrez un brouillon de signalement de bogue sur GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"Ouvrez un brouillon sur GitHub et joignez votre pack de langue."},
+    {L"Open a GitHub feature request draft.", L"Ouvrez un brouillon de demande de fonctionnalité sur GitHub."},
+    {L"Open hands (Du’a)", L"Mains ouvertes (dou’a)"},
+    {L"Open popup when hovering over clock", L"Ouvrir au survol de l’horloge"},
+    {L"Padding (left, top, right, bottom)", L"Marge intérieure (gauche, haut, droite, bas)"},
+    {L"Pill Hijri date", L"Date hégirienne de l’horloge"},
+    {L"Pill Iqamah", L"Iqama dans l’horloge"},
+    {L"Pill background", L"Arrière-plan de l’horloge"},
+    {L"Pill border", L"Bordure de l’horloge"},
+    {L"Pill countdown", L"Compte à rebours de l’horloge"},
+    {L"Pill height", L"Hauteur de l’horloge"},
+    {L"Pill icon", L"Icône de l’horloge"},
+    {L"Pill layout", L"Disposition de l’horloge"},
+    {L"Pill prayer text", L"Nom de la prière dans l’horloge"},
+    {L"Pill separator", L"Séparateur de l’horloge"},
+    {L"Pill text shadow", L"Ombre du texte de l’horloge"},
+    {L"Pill width", L"Largeur de l’horloge"},
+    {L"Popup", L"Fenêtre contextuelle"},
+    {L"Popup Hijri date", L"Date hégirienne dans la fenêtre"},
+    {L"Popup Iqamah", L"Iqama dans la fenêtre"},
+    {L"Popup animation", L"Animation de la fenêtre"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Fermeture automatique (secondes, 0 = désactivée)"},
+    {L"Popup background", L"Arrière-plan de la fenêtre"},
+    {L"Popup background material", L"Matériau d’arrière-plan de la fenêtre"},
+    {L"Popup background opacity mode", L"Mode d’opacité de l’arrière-plan de la fenêtre"},
+    {L"Popup border", L"Bordure de la fenêtre"},
+    {L"Popup colors", L"Couleurs de la fenêtre"},
+    {L"Popup dividers", L"Séparateurs de la fenêtre"},
+    {L"Popup footer", L"Pied de la fenêtre"},
+    {L"Popup highlight & footer", L"Mise en évidence et pied de la fenêtre"},
+    {L"Popup main text", L"Texte principal de la fenêtre"},
+    {L"Popup placement", L"Placement de la fenêtre"},
+    {L"Popup scale (%)", L"Échelle de la fenêtre (%)"},
+    {L"Popup secondary text", L"Texte secondaire de la fenêtre"},
+    {L"Popup text shadow", L"Ombre du texte de la fenêtre"},
+    {L"Prayer icons", L"Icônes de prière"},
+    {L"Prayer notification test", L"Test des notifications de prière"},
+    {L"Prayer notifications", L"Notifications de prière"},
+    {L"Prayer period", L"Moment de la prière"},
+    {L"Prayer schedule", L"Horaires de prière"},
+    {L"Prayer times refresh requested.", L"Actualisation des horaires demandée."},
+    {L"Prayer tracker", L"Suivi des prières"},
+    {L"Quick setup", L"Configuration rapide"},
+    {L"Rabi' al-Awwal", L"Rabi al-awwal"},
+    {L"Rabi' al-Thani", L"Rabi ath-thani"},
+    {L"Rajab", L"Rajab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Intervalle d’actualisation (heures)"},
+    {L"Refresh prayer times", L"Actualiser les horaires"},
+    {L"Report a bug", L"Signaler un bogue"},
+    {L"Request a feature", L"Suggérer une fonctionnalité"},
+    {L"Reset to theme", L"Rétablir la valeur du thème"},
+    {L"Reveal", L"Dévoilement"},
+    {L"Reveal & Settle", L"Dévoilement et stabilisation"},
+    {L"Right", L"Droite"},
+    {L"Rounded", L"Arrondi"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"sam."},
+    {L"Save locally", L"Enregistrer localement"},
+    {L"Saved locally.", L"Enregistré localement."},
+    {L"Scale & Fade", L"Mise à l’échelle et fondu"},
+    {L"Schedule icon style", L"Style des icônes du calendrier de prière"},
+    {L"Schedule unavailable", L"Horaires indisponibles"},
+    {L"Semi-bold", L"Semi-gras"},
+    {L"Send test notification", L"Envoyer une notification de test"},
+    {L"Sep", L"sept."},
+    {L"Settings", L"Paramètres"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Paramètres copiés. Collez le JSON dans la page Avancé du mod dans Windhawk."},
+    {L"Sha'ban", L"Chaabane"},
+    {L"Shawwal", L"Chawwal"},
+    {L"Short units", L"Unités abrégées"},
+    {L"Show AM/PM", L"Afficher AM/PM"},
+    {L"Show Iqamah time", L"Afficher l’heure de l’iqama"},
+    {L"Show Shuruq and Imsak", L"Afficher le chourouq et l’imsak"},
+    {L"Show clock on primary monitor", L"Afficher l’horloge sur l’écran principal"},
+    {L"Show clock on secondary monitors", L"Afficher l’horloge sur les écrans secondaires"},
+    {L"Show countdown", L"Afficher le compte à rebours"},
+    {L"Show next prayer", L"Afficher la prochaine prière"},
+    {L"Show next prayer time", L"Afficher l’heure de la prochaine prière"},
+    {L"Show pill border", L"Afficher la bordure de l’horloge"},
+    {L"Show popup", L"Afficher la fenêtre contextuelle"},
+    {L"Show popup border", L"Afficher la bordure de la fenêtre"},
+    {L"Show popup separators", L"Afficher les séparateurs dans la fenêtre"},
+    {L"Show prayer icons", L"Afficher les icônes de prière"},
+    {L"Shuruq", L"Chourouq"},
+    {L"Slide", L"Glissement"},
+    {L"Soft Spring", L"Rebond doux"},
+    {L"Solid", L"Uni"},
+    {L"Square", L"Carré"},
+    {L"Start after Now ends. Use 0 for Off.", L"Commence à la fin de « Maintenant ». Saisissez 0 pour désactiver."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Commence à l’adhan. Une iqama plus tardive prolonge « Maintenant »."},
+    {L"Submit a translation", L"Proposer une traduction"},
+    {L"Sun", L"dim."},
+    {L"Switches between light and dark variants when the theme has both.", L"Bascule entre les variantes claire et sombre si le thème propose les deux."},
+    {L"Taskbar pill", L"Horloge de la barre des tâches"},
+    {L"Taskbar pill colors", L"Couleurs de l’horloge de la barre des tâches"},
+    {L"Taskbar position", L"Position dans la barre des tâches"},
+    {L"Test notification sent.", L"Notification de test envoyée."},
+    {L"Theme", L"Thème"},
+    {L"Theme & colors", L"Thème et couleurs"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Ceci est un test de l’horloge de prière Mawaqit."},
+    {L"Thu", L"jeu."},
+    {L"Time format", L"Format de l’heure"},
+    {L"Time passed", L"L’heure est passée"},
+    {L"Time passed reminder duration (minutes)", L"Durée du rappel après l’heure (minutes)"},
+    {L"Today", L"Aujourd’hui"},
+    {L"Tomorrow", L"Demain"},
+    {L"Tomorrow unavailable", L"Horaires de demain indisponibles"},
+    {L"Top", L"Haut"},
+    {L"Traditional Islamic", L"Islamique traditionnel"},
+    {L"Transparent", L"Transparent"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Essayez une notification Windows sans attendre l’heure de la prière."},
+    {L"Tue", L"mar."},
+    {L"Typography", L"Typographie"},
+    {L"Unsaved changes", L"Modifications non enregistrées"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Saisissez 0 pour une largeur automatique ou choisissez une largeur fixe de 190 à 400."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Saisissez 0 pour garder la fenêtre ouverte jusqu’à sa fermeture manuelle."},
+    {L"Use Windhawk settings", L"Utiliser les paramètres de Windhawk"},
+    {L"Wed", L"mer."},
+    {L"Weekly (Default)", L"Chaque semaine (par défaut)"},
+    {L"Windows / System", L"Windows / Système"},
+    {L"Yesterday", L"Hier"},
+    {L"footer.duration", L"dans {duration}"},
+    {L"footer.heading", L"{prayer} à {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Demain : {heading}"},
+    {L"h", L"h"},
+    {L"hour", L"heure"},
+    {L"hours", L"heures"},
+    {L"m", L"min"},
+    {L"minute", L"minute"},
+    {L"minutes", L"minutes"},
+    {L"notifications.mute", L"Désactiver les notifications pour {prayer}"},
+    {L"notifications.prayer-time", L"C’est l’heure de la prière : {prayer}"},
+    {L"notifications.unmute", L"Réactiver les notifications pour {prayer}"},
+    {L"s", L"s"},
+    {L"second", L"seconde"},
+    {L"seconds", L"secondes"},
+    {L"settings.custom-percent", L"{value} % (personnalisé)"},
+    {L"settings.invalid-value", L"Vérifiez la valeur de « {setting} »."},
+};
+static constexpr Entry nl[] = {
+    {L"Missing a language? Request it on GitHub.", L"Mis je een taal? Vraag die aan op GitHub."},
+    {L"Request a language", L"Taal aanvragen"},
+    {L"Ask for a new display language on GitHub.", L"Vraag op GitHub om een nieuwe weergavetaal."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale instellingen hebben voorrang totdat je dezelfde instelling in Windhawk wijzigt."},
+    {L"Help improve this translation", L"Help deze vertaling te verbeteren"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klinkt iets onduidelijk of onnatuurlijk? Laat ons weten wat beter kan of stel een vertaling voor."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Open een concept op GitHub om een vertaling of betere formulering voor te stellen."},
+    {L" and ", L" en "},
+    {L"1 second", L"1 seconde"},
+    {L"10 seconds", L"10 seconden"},
+    {L"100% (Recommended)", L"100% (aanbevolen)"},
+    {L"12-hour", L"12-uursnotatie"},
+    {L"24-hour", L"24-uursnotatie"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 seconden"},
+    {L"30 seconds", L"30 seconden"},
+    {L"5 seconds (Default)", L"5 seconden (standaard)"},
+    {L"500 ms (Default)", L"500 ms (standaard)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acryl (experimenteel)"},
+    {L"Adaptive", L"Adaptief"},
+    {L"Advanced", L"Geavanceerd"},
+    {L"After taskbar icons", L"Na de taakbalkpictogrammen"},
+    {L"After tray icons", L"Na de systeemvakpictogrammen"},
+    {L"Appearance", L"Uiterlijk"},
+    {L"Apr", L"apr"},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Hoekstijl bij vastmaken"},
+    {L"Attached pill", L"Vast aan de taakbalk"},
+    {L"Attached to pill", L"Vast aan de taakbalkklok"},
+    {L"Attached to taskbar", L"Vast aan de taakbalk"},
+    {L"Aug", L"aug"},
+    {L"Automatic", L"Automatisch"},
+    {L"Automatic light/dark theme", L"Automatisch licht/donker thema"},
+    {L"Background opacity (%)", L"Achtergronddekking (%)"},
+    {L"Background style", L"Achtergrondstijl"},
+    {L"Before Windows start", L"Vóór de Startknop"},
+    {L"Before system tray", L"Vóór het systeemvak"},
+    {L"Before taskbar icons", L"Vóór de taakbalkpictogrammen"},
+    {L"Behavior", L"Gedrag"},
+    {L"Blur (experimental)", L"Vervaging (experimenteel)"},
+    {L"Bold", L"Vet"},
+    {L"Bold next prayer", L"Volgend gebed vet tonen"},
+    {L"Border around next prayer", L"Rand om volgend gebed"},
+    {L"Border opacity (%)", L"Randdekking (%)"},
+    {L"Bottom", L"Onder"},
+    {L"Celestial (preview)", L"Hemeliconen (voorbeeld)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Wis lokale aanpassingen en gebruik weer de Windhawk-instellingen."},
+    {L"Click again to clear local overrides and discard this draft.", L"Klik opnieuw om lokale aanpassingen te wissen en wijzigingen te verwerpen."},
+    {L"Clock", L"Klok"},
+    {L"Clock format", L"Kloknotatie"},
+    {L"Compact", L"Compact"},
+    {L"Content", L"Inhoud"},
+    {L"Copy diagnostics", L"Diagnosegegevens kopiëren"},
+    {L"Copy settings", L"Instellingen kopiëren"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Kopieer de modversie, Windows-build en positie op de taakbalk."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Kopieer de instellingen als JSON en plak ze op de pagina Geavanceerd van de mod in Windhawk."},
+    {L"Corner radius", L"Hoekradius"},
+    {L"Could not clear local overrides.", L"Lokale aanpassingen konden niet worden gewist."},
+    {L"Could not complete the action.", L"De actie kon niet worden voltooid."},
+    {L"Could not copy diagnostics.", L"Diagnosegegevens konden niet worden gekopieerd."},
+    {L"Could not copy settings.", L"Instellingen konden niet worden gekopieerd."},
+    {L"Could not copy settings. Check the draft values.", L"Instellingen konden niet worden gekopieerd. Controleer de ingevulde waarden."},
+    {L"Could not discard draft.", L"De wijzigingen konden niet worden verworpen."},
+    {L"Could not open GitHub.", L"GitHub kon niet worden geopend."},
+    {L"Could not request a refresh.", L"Vernieuwen kon niet worden aangevraagd."},
+    {L"Could not reset settings.", L"Instellingen konden niet worden teruggezet."},
+    {L"Could not save local settings.", L"De lokale instellingen konden niet worden opgeslagen."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Kan de testmelding niet verzenden. Controleer de meldingsinstellingen van Windows."},
+    {L"Crescent and star", L"Halve maan en ster"},
+    {L"Custom", L"Aangepast"},
+    {L"Daily (24 hours)", L"Dagelijks (24 uur)"},
+    {L"Data & timing", L"Gegevens en timing"},
+    {L"Dec", L"dec"},
+    {L"Dhu al-Hijjah", L"Dhoel Hidja"},
+    {L"Dhu al-Qi'dah", L"Dhoel Qi'dah"},
+    {L"Dhuhr", L"Dhohr"},
+    {L"Diagnostics copied.", L"Diagnosegegevens gekopieerd."},
+    {L"Discard changes", L"Wijzigingen verwerpen"},
+    {L"Display language", L"Taalweergave"},
+    {L"Draft discarded.", L"Wijzigingen verworpen."},
+    {L"Dynamic center (experimental)", L"Dynamisch centreren (experimenteel)"},
+    {L"Emerald Mosque", L"Smaragdgroene moskee"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Elke 2 weken"},
+    {L"Every 3 days", L"Elke 3 dagen"},
+    {L"Fade", L"Vervagen"},
+    {L"Fajr", L"Fadjr"},
+    {L"Fajr ends", L"Fadjr eindigt"},
+    {L"Feb", L"feb"},
+    {L"Fetch the latest schedule now using your active mosque.", L"Haal nu de nieuwste gebedstijden voor je actieve moskee op."},
+    {L"Floating", L"Zwevend"},
+    {L"Floating pill", L"Zwevende klok"},
+    {L"Follow Windows", L"Windows volgen"},
+    {L"Follow pill", L"Taakbalkklok volgen"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Volg de dekking van de taakbalkklok of kies een eigen waarde."},
+    {L"Font size", L"Lettergrootte"},
+    {L"Font weight", L"Letterdikte"},
+    {L"Footer countdown format", L"Notatie van aftelling onderaan"},
+    {L"Fri", L"vr"},
+    {L"From theme", L"Uit thema"},
+    {L"Full", L"Voluit"},
+    {L"Full words", L"Voluit"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Ontvang Windows-meldingen op gebedstijd. Gebruik de bellen bij de gebedstijden om afzonderlijke gebeden te dempen."},
+    {L"Grand mosque", L"Grote moskee"},
+    {L"Help & diagnostics", L"Hulp en diagnose"},
+    {L"Help & feedback", L"Hulp en feedback"},
+    {L"Highlight next prayer", L"Volgend gebed markeren"},
+    {L"Highlight opacity (%)", L"Dekking van markering (%)"},
+    {L"Hijri date in pill", L"Hidjridatum op de taakbalk"},
+    {L"Hijri date in popup", L"Hidjridatum in de pop-up"},
+    {L"Hover close delay (ms)", L"Sluitvertraging na aanwijzen (ms)"},
+    {L"Hover open delay (ms)", L"Openingsvertraging bij aanwijzen (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Hoe vaak de gebedstijden en de lijst met beschikbare talen worden gecontroleerd, in uren."},
+    {L"How to enter margins", L"Marges invoeren"},
+    {L"Icon", L"Pictogram"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Installeer of werk een lokaal taalpakket bij."},
+    {L"Iqamah font scale (%)", L"Lettergrootte voor iqamah (%)"},
+    {L"Isha", L"Isha"},
+    {L"Issue draft opened in your browser.", L"Het concept is geopend in je browser."},
+    {L"Jan", L"jan"},
+    {L"Jul", L"jul"},
+    {L"Jumada al-Akhirah", L"Jumadal Akhira"},
+    {L"Jumada al-Ula", L"Jumadal Oela"},
+    {L"Jun", L"jun"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Laat minstens één scherm ingeschakeld om Instellingen opnieuw te kunnen openen."},
+    {L"Languages", L"Talen"},
+    {L"Layout", L"Indeling"},
+    {L"Layout & typography", L"Indeling en typografie"},
+    {L"Left", L"Links"},
+    {L"Loading schedule", L"Gebedstijden laden"},
+    {L"Loading...", L"Laden…"},
+    {L"Local settings", L"Lokale instellingen"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"mrt"},
+    {L"Margin (left, top, right, bottom)", L"Marge (links, boven, rechts, onder)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Met marges verschuif je de klok op de taakbalk. Zet Onder bijvoorbeeld op 4 voor vier extra eenheden onder de klok. Elke waarde mag tussen −100 en 100 liggen."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Vink gebeden lokaal af en toon een herinnering nadat ‘Nu’ afloopt."},
+    {L"Mawaqit Prayer Clock Settings", L"Mawaqit Gebedsklok Instellingen"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit-moskee-ID of URL"},
+    {L"May", L"mei"},
+    {L"Medium", L"Medium"},
+    {L"Minimum Now duration (minutes)", L"Minimale duur van ‘Nu’ (minuten)"},
+    {L"Mon", L"ma"},
+    {L"Monochrome", L"Monochroom"},
+    {L"Mosque", L"Moskee"},
+    {L"Mosque name", L"Naam van moskee"},
+    {L"Mosque, theme and displays", L"Moskee, thema en beeldschermen"},
+    {L"Muharram", L"Moeharram"},
+    {L"Name", L"Naam"},
+    {L"Name and icon", L"Naam en pictogram"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Achtergrond bij volgend gebed"},
+    {L"Next prayer highlight border", L"Rand bij volgend gebed"},
+    {L"Next prayer highlight text", L"Tekst bij volgend gebed"},
+    {L"Next prayer icon style", L"Pictogramstijl van volgend gebed"},
+    {L"No delay", L"Geen vertraging"},
+    {L"No unsaved changes", L"Geen niet-opgeslagen wijzigingen"},
+    {L"No unsaved changes.", L"Geen niet-opgeslagen wijzigingen."},
+    {L"None", L"Geen"},
+    {L"Normal", L"Normaal"},
+    {L"Nov", L"nov"},
+    {L"Now", L"Nu"},
+    {L"Now using Windhawk settings.", L"De Windhawk-instellingen zijn nu actief."},
+    {L"Numeric", L"Numeriek"},
+    {L"Oct", L"okt"},
+    {L"Off", L"Uit"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Geldt alleen voor de tijd op de taakbalk. De aftelling en de gebedstijden in de pop-up blijven gelijk."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Ga naar Snel instellen → Taalweergave om te zien wat er beschikbaar is."},
+    {L"Open a GitHub bug report draft.", L"Open een concept voor een foutmelding op GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"Open een concept op GitHub en voeg je taalpakket als bijlage toe."},
+    {L"Open a GitHub feature request draft.", L"Open een concept voor een functieverzoek op GitHub."},
+    {L"Open hands (Du’a)", L"Open handen (du’a)"},
+    {L"Open popup when hovering over clock", L"Pop-up openen bij aanwijzen van de klok"},
+    {L"Padding (left, top, right, bottom)", L"Binnenruimte (links, boven, rechts, onder)"},
+    {L"Pill Hijri date", L"Hidjridatum op de taakbalk"},
+    {L"Pill Iqamah", L"Iqamah op de taakbalk"},
+    {L"Pill background", L"Achtergrond van taakbalkklok"},
+    {L"Pill border", L"Rand van taakbalkklok"},
+    {L"Pill countdown", L"Aftelling op de taakbalk"},
+    {L"Pill height", L"Hoogte van de taakbalkklok"},
+    {L"Pill icon", L"Pictogram van taakbalkklok"},
+    {L"Pill layout", L"Indeling van de taakbalkklok"},
+    {L"Pill prayer text", L"Gebedstekst op de taakbalk"},
+    {L"Pill separator", L"Scheidingslijn op de taakbalk"},
+    {L"Pill text shadow", L"Tekstschaduw op de taakbalk"},
+    {L"Pill width", L"Breedte van de taakbalkklok"},
+    {L"Popup", L"Pop-up"},
+    {L"Popup Hijri date", L"Hidjridatum in de pop-up"},
+    {L"Popup Iqamah", L"Iqamah in de pop-up"},
+    {L"Popup animation", L"Pop-upanimatie"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Pop-up automatisch sluiten (seconden, 0 = uit)"},
+    {L"Popup background", L"Achtergrond van pop-up"},
+    {L"Popup background material", L"Achtergrondmateriaal van de pop-up"},
+    {L"Popup background opacity mode", L"Modus voor achtergronddekking van de pop-up"},
+    {L"Popup border", L"Rand van pop-up"},
+    {L"Popup colors", L"Kleuren van de pop-up"},
+    {L"Popup dividers", L"Scheidingslijnen in pop-up"},
+    {L"Popup footer", L"Voettekst van pop-up"},
+    {L"Popup highlight & footer", L"Markering en voettekst"},
+    {L"Popup main text", L"Hoofdtekst van pop-up"},
+    {L"Popup placement", L"Plaatsing van de pop-up"},
+    {L"Popup scale (%)", L"Schaal van de pop-up (%)"},
+    {L"Popup secondary text", L"Secundaire tekst van pop-up"},
+    {L"Popup text shadow", L"Tekstschaduw in de pop-up"},
+    {L"Prayer icons", L"Gebedspictogrammen"},
+    {L"Prayer notification test", L"Test van gebedsmeldingen"},
+    {L"Prayer notifications", L"Gebedsmeldingen"},
+    {L"Prayer period", L"Gebedsperiode"},
+    {L"Prayer schedule", L"Gebedstijden"},
+    {L"Prayer times refresh requested.", L"Vernieuwen van gebedstijden aangevraagd."},
+    {L"Prayer tracker", L"Gebeden afvinken"},
+    {L"Quick setup", L"Snel instellen"},
+    {L"Rabi' al-Awwal", L"Rabi al-awwal"},
+    {L"Rabi' al-Thani", L"Rabi al-thani"},
+    {L"Rajab", L"Radjab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Vernieuwingsinterval (uren)"},
+    {L"Refresh prayer times", L"Gebedstijden vernieuwen"},
+    {L"Report a bug", L"Fout melden"},
+    {L"Request a feature", L"Functie aanvragen"},
+    {L"Reset to theme", L"Terugzetten naar thema"},
+    {L"Reveal", L"Onthullen"},
+    {L"Reveal & Settle", L"Onthullen en vertragen"},
+    {L"Right", L"Rechts"},
+    {L"Rounded", L"Afgerond"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"za"},
+    {L"Save locally", L"Lokaal opslaan"},
+    {L"Saved locally.", L"Lokaal opgeslagen."},
+    {L"Scale & Fade", L"Schalen en vervagen"},
+    {L"Schedule icon style", L"Pictogramstijl gebedstijden"},
+    {L"Schedule unavailable", L"Gebedstijden niet beschikbaar"},
+    {L"Semi-bold", L"Halfvet"},
+    {L"Send test notification", L"Testmelding verzenden"},
+    {L"Sep", L"sep"},
+    {L"Settings", L"Instellingen"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Instellingen gekopieerd. Plak de JSON op de pagina Geavanceerd van de mod in Windhawk."},
+    {L"Sha'ban", L"Sja'baan"},
+    {L"Shawwal", L"Sjawwal"},
+    {L"Short units", L"Korte eenheden"},
+    {L"Show AM/PM", L"AM/PM tonen"},
+    {L"Show Iqamah time", L"Iqamah-tijd tonen"},
+    {L"Show Shuruq and Imsak", L"Sjoeroeq en Imsak tonen"},
+    {L"Show clock on primary monitor", L"Klok tonen op het hoofdscherm"},
+    {L"Show clock on secondary monitors", L"Klok tonen op andere beeldschermen"},
+    {L"Show countdown", L"Aftelling tonen"},
+    {L"Show next prayer", L"Volgend gebed tonen"},
+    {L"Show next prayer time", L"Tijd van volgend gebed tonen"},
+    {L"Show pill border", L"Rand om de taakbalkklok tonen"},
+    {L"Show popup", L"Pop-up tonen"},
+    {L"Show popup border", L"Rand om de pop-up tonen"},
+    {L"Show popup separators", L"Scheidingslijnen in de pop-up tonen"},
+    {L"Show prayer icons", L"Gebedspictogrammen tonen"},
+    {L"Shuruq", L"Sjoeroeq"},
+    {L"Slide", L"Schuiven"},
+    {L"Soft Spring", L"Zachte veer"},
+    {L"Solid", L"Effen"},
+    {L"Square", L"Recht"},
+    {L"Start after Now ends. Use 0 for Off.", L"Begint nadat ‘Nu’ afloopt. Gebruik 0 om uit te schakelen."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Begint bij adhan. Een latere iqamah houdt ‘Nu’ langer zichtbaar."},
+    {L"Submit a translation", L"Vertaling indienen"},
+    {L"Sun", L"zo"},
+    {L"Switches between light and dark variants when the theme has both.", L"Schakelt tussen lichte en donkere varianten als het thema beide heeft."},
+    {L"Taskbar pill", L"Taakbalkklok"},
+    {L"Taskbar pill colors", L"Kleuren van de taakbalkklok"},
+    {L"Taskbar position", L"Positie op de taakbalk"},
+    {L"Test notification sent.", L"Testmelding verzonden."},
+    {L"Theme", L"Thema"},
+    {L"Theme & colors", L"Thema en kleuren"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Dit is een test van Mawaqit Gebedsklok."},
+    {L"Thu", L"do"},
+    {L"Time format", L"Tijdnotatie"},
+    {L"Time passed", L"Tijd verstreken"},
+    {L"Time passed reminder duration (minutes)", L"Duur van herinnering na gebedstijd (minuten)"},
+    {L"Today", L"Vandaag"},
+    {L"Tomorrow", L"Morgen"},
+    {L"Tomorrow unavailable", L"Gebedstijden voor morgen niet beschikbaar"},
+    {L"Top", L"Boven"},
+    {L"Traditional Islamic", L"Traditioneel islamitisch"},
+    {L"Transparent", L"Transparant"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Probeer een Windows-melding zonder op de gebedstijd te wachten."},
+    {L"Tue", L"di"},
+    {L"Typography", L"Typografie"},
+    {L"Unsaved changes", L"Niet-opgeslagen wijzigingen"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Gebruik 0 voor automatische breedte of kies een vaste breedte van 190 tot 400."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Gebruik 0 om de pop-up open te houden tot je deze sluit."},
+    {L"Use Windhawk settings", L"Windhawk-instellingen gebruiken"},
+    {L"Wed", L"wo"},
+    {L"Weekly (Default)", L"Wekelijks (standaard)"},
+    {L"Windows / System", L"Windows / systeem"},
+    {L"Yesterday", L"Gisteren"},
+    {L"footer.duration", L"over {duration}"},
+    {L"footer.heading", L"{prayer} om {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Morgen: {heading}"},
+    {L"h", L"u"},
+    {L"hour", L"uur"},
+    {L"hours", L"uur"},
+    {L"m", L"m"},
+    {L"minute", L"minuut"},
+    {L"minutes", L"minuten"},
+    {L"notifications.mute", L"Meldingen voor {prayer} dempen"},
+    {L"notifications.prayer-time", L"Tijd voor {prayer}"},
+    {L"notifications.unmute", L"Meldingen voor {prayer} inschakelen"},
+    {L"s", L"s"},
+    {L"second", L"seconde"},
+    {L"seconds", L"seconden"},
+    {L"settings.custom-percent", L"{value}% (aangepast)"},
+    {L"settings.invalid-value", L"Controleer de waarde voor {setting}."},
+};
+static constexpr Entry tr[] = {
+    {L"Missing a language? Request it on GitHub.", L"Eksik bir dil mi var? GitHub’da eklenmesini isteyin."},
+    {L"Request a language", L"Dil talep et"},
+    {L"Ask for a new display language on GitHub.", L"GitHub’da yeni bir görüntüleme dili isteyin."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Windhawk’ta aynı ayarı değiştirene kadar yerel ayarlar önceliklidir."},
+    {L"Help improve this translation", L"Bu çeviriyi geliştirmeye yardımcı olun"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Anlaşılması zor veya kulağa doğal gelmeyen bir ifade mi var? Nasıl iyileştirebileceğimizi söyleyin veya bir çeviri önerin."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Çeviri veya ifade önerisinde bulunmak için GitHub’da bir taslak açın."},
+    {L" and ", L" ve "},
+    {L"1 second", L"1 saniye"},
+    {L"10 seconds", L"10 saniye"},
+    {L"100% (Recommended)", L"%100 (önerilen)"},
+    {L"12-hour", L"12 saat"},
+    {L"24-hour", L"24 saat"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 saniye"},
+    {L"30 seconds", L"30 saniye"},
+    {L"5 seconds (Default)", L"5 saniye (varsayılan)"},
+    {L"500 ms (Default)", L"500 ms (varsayılan)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"H"},
+    {L"Acrylic (experimental)", L"Akrilik (deneysel)"},
+    {L"Adaptive", L"Uyarlanabilir"},
+    {L"Advanced", L"Gelişmiş"},
+    {L"After taskbar icons", L"Görev çubuğu simgelerinden sonra"},
+    {L"After tray icons", L"Bildirim alanı simgelerinden sonra"},
+    {L"Appearance", L"Görünüm"},
+    {L"Apr", L"Nis"},
+    {L"Asr", L"İkindi"},
+    {L"Attached corner style", L"Sabitleme köşe biçimi"},
+    {L"Attached pill", L"Sabitlenmiş saat"},
+    {L"Attached to pill", L"Saate sabitlenmiş"},
+    {L"Attached to taskbar", L"Görev çubuğuna sabitlenmiş"},
+    {L"Aug", L"Ağu"},
+    {L"Automatic", L"Otomatik"},
+    {L"Automatic light/dark theme", L"Otomatik açık/koyu tema"},
+    {L"Background opacity (%)", L"Arka plan opaklığı (%)"},
+    {L"Background style", L"Arka plan biçimi"},
+    {L"Before Windows start", L"Başlat düğmesinden önce"},
+    {L"Before system tray", L"Bildirim alanından önce"},
+    {L"Before taskbar icons", L"Görev çubuğu simgelerinden önce"},
+    {L"Behavior", L"Davranış"},
+    {L"Blur (experimental)", L"Bulanık (deneysel)"},
+    {L"Bold", L"Kalın"},
+    {L"Bold next prayer", L"Sıradaki namazı kalın yaz"},
+    {L"Border around next prayer", L"Sıradaki namazın çevresinde kenarlık"},
+    {L"Border opacity (%)", L"Kenarlık opaklığı (%)"},
+    {L"Bottom", L"Alt"},
+    {L"Celestial (preview)", L"Gökyüzü simgeleri (önizleme)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Yerel değişiklikleri silin ve Windhawk ayarlarını kullanmaya dönün."},
+    {L"Click again to clear local overrides and discard this draft.", L"Yerel değişiklikleri silmek ve bu taslağı iptal etmek için tekrar tıklayın."},
+    {L"Clock", L"Saat"},
+    {L"Clock format", L"Saat biçimi"},
+    {L"Compact", L"Kompakt"},
+    {L"Content", L"İçerik"},
+    {L"Copy diagnostics", L"Tanılama bilgilerini kopyala"},
+    {L"Copy settings", L"Ayarları kopyala"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Mod sürümünü, Windows derlemesini ve görev çubuğundaki konumu kopyalayın."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Ayarları JSON olarak kopyalayın, ardından Windhawk’ta modun Gelişmiş sayfasına yapıştırın."},
+    {L"Corner radius", L"Köşe yarıçapı"},
+    {L"Could not clear local overrides.", L"Yerel değişiklikler silinemedi."},
+    {L"Could not complete the action.", L"İşlem tamamlanamadı."},
+    {L"Could not copy diagnostics.", L"Tanılama bilgileri kopyalanamadı."},
+    {L"Could not copy settings.", L"Ayarlar kopyalanamadı."},
+    {L"Could not copy settings. Check the draft values.", L"Ayarlar kopyalanamadı. Taslaktaki değerleri denetleyin."},
+    {L"Could not discard draft.", L"Taslak iptal edilemedi."},
+    {L"Could not open GitHub.", L"GitHub açılamadı."},
+    {L"Could not request a refresh.", L"Yenileme istenemedi."},
+    {L"Could not reset settings.", L"Ayarlar sıfırlanamadı."},
+    {L"Could not save local settings.", L"Yerel ayarlar kaydedilemedi."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Test bildirimi gönderilemedi. Windows bildirim ayarlarını kontrol edin."},
+    {L"Crescent and star", L"Hilal ve yıldız"},
+    {L"Custom", L"Özel"},
+    {L"Daily (24 hours)", L"Günlük (24 saat)"},
+    {L"Data & timing", L"Veri ve zamanlama"},
+    {L"Dec", L"Ara"},
+    {L"Dhu al-Hijjah", L"Zilhicce"},
+    {L"Dhu al-Qi'dah", L"Zilkade"},
+    {L"Dhuhr", L"Öğle"},
+    {L"Diagnostics copied.", L"Tanılama bilgileri kopyalandı."},
+    {L"Discard changes", L"Değişiklikleri iptal et"},
+    {L"Display language", L"Görüntüleme dili"},
+    {L"Draft discarded.", L"Taslak iptal edildi."},
+    {L"Dynamic center (experimental)", L"Dinamik ortalama (deneysel)"},
+    {L"Emerald Mosque", L"Zümrüt Camii"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"2 haftada bir"},
+    {L"Every 3 days", L"3 günde bir"},
+    {L"Fade", L"Soldurma"},
+    {L"Fajr", L"Sabah"},
+    {L"Fajr ends", L"Sabah namazının bitişi"},
+    {L"Feb", L"Şub"},
+    {L"Fetch the latest schedule now using your active mosque.", L"Seçili caminin güncel namaz vakitlerini şimdi alın."},
+    {L"Floating", L"Yüzen"},
+    {L"Floating pill", L"Yüzen saat"},
+    {L"Follow Windows", L"Windows dilini kullan"},
+    {L"Follow pill", L"Görev çubuğu saatini izle"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Görev çubuğu saatinin opaklığını izleyin veya ayrı bir değer belirleyin."},
+    {L"Font size", L"Yazı boyutu"},
+    {L"Font weight", L"Yazı kalınlığı"},
+    {L"Footer countdown format", L"Alt bilgi geri sayım biçimi"},
+    {L"Fri", L"Cum"},
+    {L"From theme", L"Temadan"},
+    {L"Full", L"Tam"},
+    {L"Full words", L"Tam sözcükler"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Namaz vakti geldiğinde Windows bildirimi alın. Her namazın bildirimini ayrı ayrı kapatmak için vakit listesindeki zil simgelerini kullanın."},
+    {L"Grand mosque", L"Büyük cami"},
+    {L"Help & diagnostics", L"Yardım ve tanılama"},
+    {L"Help & feedback", L"Yardım ve geri bildirim"},
+    {L"Highlight next prayer", L"Sıradaki namazı vurgula"},
+    {L"Highlight opacity (%)", L"Vurgu opaklığı (%)"},
+    {L"Hijri date in pill", L"Saatte hicrî tarih"},
+    {L"Hijri date in popup", L"Pencerede hicrî tarih"},
+    {L"Hover close delay (ms)", L"İşaretçi ayrılınca kapatma gecikmesi (ms)"},
+    {L"Hover open delay (ms)", L"Üzerine gelince açma gecikmesi (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Namaz vakitlerinin ve kullanılabilir diller listesinin kaç saatte bir kontrol edileceği."},
+    {L"How to enter margins", L"Dış boşluk nasıl girilir?"},
+    {L"Icon", L"Simge"},
+    {L"Imsak", L"İmsak"},
+    {L"Install or update a local translation pack.", L"Yerel bir dil paketi kurun veya güncelleyin."},
+    {L"Iqamah font scale (%)", L"Kamet yazı ölçeği (%)"},
+    {L"Isha", L"Yatsı"},
+    {L"Issue draft opened in your browser.", L"Bildirim taslağı tarayıcınızda açıldı."},
+    {L"Jan", L"Oca"},
+    {L"Jul", L"Tem"},
+    {L"Jumada al-Akhirah", L"Cemâziyelâhir"},
+    {L"Jumada al-Ula", L"Cemâziyelevvel"},
+    {L"Jun", L"Haz"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Ayarları tekrar açabilmek için en az bir ekranı etkin bırakın."},
+    {L"Languages", L"Diller"},
+    {L"Layout", L"Yerleşim"},
+    {L"Layout & typography", L"Yerleşim ve tipografi"},
+    {L"Left", L"Sol"},
+    {L"Loading schedule", L"Vakitler yükleniyor"},
+    {L"Loading...", L"Yükleniyor…"},
+    {L"Local settings", L"Yerel ayarlar"},
+    {L"Maghrib", L"Akşam"},
+    {L"Mar", L"Mar"},
+    {L"Margin (left, top, right, bottom)", L"Dış boşluk (sol, üst, sağ, alt)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Dış boşluk, saatin görev çubuğundaki konumunu kaydırır. Örneğin Alt değerini 4 yaparak saatin altına dört birim boşluk ekleyin. Her değer −100 ile 100 arasında olabilir."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Namazları yerel olarak işaretleyin ve “Şimdi” süresi bitince hatırlatma gösterin."},
+    {L"Mawaqit Prayer Clock Settings", L"Mawaqit Namaz Saati Ayarları"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit cami kimliği veya URL’si"},
+    {L"May", L"May"},
+    {L"Medium", L"Orta"},
+    {L"Minimum Now duration (minutes)", L"En kısa “Şimdi” süresi (dakika)"},
+    {L"Mon", L"Pzt"},
+    {L"Monochrome", L"Tek renkli"},
+    {L"Mosque", L"Cami"},
+    {L"Mosque name", L"Cami adı"},
+    {L"Mosque, theme and displays", L"Cami, tema ve ekranlar"},
+    {L"Muharram", L"Muharrem"},
+    {L"Name", L"Ad"},
+    {L"Name and icon", L"Ad ve simge"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Sıradaki namazın vurgu arka planı"},
+    {L"Next prayer highlight border", L"Sıradaki namazın vurgu kenarlığı"},
+    {L"Next prayer highlight text", L"Sıradaki namazın vurgu metni"},
+    {L"Next prayer icon style", L"Sıradaki namazın simge biçimi"},
+    {L"No delay", L"Gecikme yok"},
+    {L"No unsaved changes", L"Kaydedilmemiş değişiklik yok"},
+    {L"No unsaved changes.", L"Kaydedilmemiş değişiklik yok."},
+    {L"None", L"Yok"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"Kas"},
+    {L"Now", L"Şimdi"},
+    {L"Now using Windhawk settings.", L"Artık Windhawk ayarları kullanılıyor."},
+    {L"Numeric", L"Sayısal"},
+    {L"Oct", L"Eki"},
+    {L"Off", L"Kapalı"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Yalnızca görev çubuğundaki saati etkiler. Geri sayım ve pencere içindeki vakitler değişmez."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Nelerin mevcut olduğunu görmek için Hızlı kurulum → Görüntüleme dili bölümünü açın."},
+    {L"Open a GitHub bug report draft.", L"GitHub’da bir hata bildirimi taslağı açın."},
+    {L"Open a GitHub draft and attach your language pack.", L"GitHub’da bir taslak açın ve dil paketinizi ekleyin."},
+    {L"Open a GitHub feature request draft.", L"GitHub’da bir özellik isteği taslağı açın."},
+    {L"Open hands (Du’a)", L"Açık eller (dua)"},
+    {L"Open popup when hovering over clock", L"İşaretçi saatin üzerindeyken pencereyi aç"},
+    {L"Padding (left, top, right, bottom)", L"İç boşluk (sol, üst, sağ, alt)"},
+    {L"Pill Hijri date", L"Saatte hicrî tarih"},
+    {L"Pill Iqamah", L"Saatte kamet vakti"},
+    {L"Pill background", L"Saat arka planı"},
+    {L"Pill border", L"Saat kenarlığı"},
+    {L"Pill countdown", L"Saatte geri sayım"},
+    {L"Pill height", L"Saat yüksekliği"},
+    {L"Pill icon", L"Saat simgesi"},
+    {L"Pill layout", L"Saat yerleşimi"},
+    {L"Pill prayer text", L"Saatte namaz adı"},
+    {L"Pill separator", L"Saat ayırıcısı"},
+    {L"Pill text shadow", L"Saat metin gölgesi"},
+    {L"Pill width", L"Saat genişliği"},
+    {L"Popup", L"Açılır pencere"},
+    {L"Popup Hijri date", L"Pencerede hicrî tarih"},
+    {L"Popup Iqamah", L"Pencerede kamet vakti"},
+    {L"Popup animation", L"Pencere animasyonu"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Pencereyi otomatik kapat (saniye, 0 = kapalı)"},
+    {L"Popup background", L"Pencere arka planı"},
+    {L"Popup background material", L"Pencere arka plan malzemesi"},
+    {L"Popup background opacity mode", L"Pencere arka plan opaklığı modu"},
+    {L"Popup border", L"Pencere kenarlığı"},
+    {L"Popup colors", L"Pencere renkleri"},
+    {L"Popup dividers", L"Pencere ayırıcıları"},
+    {L"Popup footer", L"Pencere alt bilgisi"},
+    {L"Popup highlight & footer", L"Pencere vurgusu ve alt bilgisi"},
+    {L"Popup main text", L"Pencere ana metni"},
+    {L"Popup placement", L"Pencere konumu"},
+    {L"Popup scale (%)", L"Pencere ölçeği (%)"},
+    {L"Popup secondary text", L"Pencere ikincil metni"},
+    {L"Popup text shadow", L"Pencere metin gölgesi"},
+    {L"Prayer icons", L"Namaz simgeleri"},
+    {L"Prayer notification test", L"Namaz bildirimi testi"},
+    {L"Prayer notifications", L"Namaz bildirimleri"},
+    {L"Prayer period", L"Namaz vakti"},
+    {L"Prayer schedule", L"Namaz vakitleri"},
+    {L"Prayer times refresh requested.", L"Namaz vakitlerinin yenilenmesi istendi."},
+    {L"Prayer tracker", L"Namaz takibi"},
+    {L"Quick setup", L"Hızlı kurulum"},
+    {L"Rabi' al-Awwal", L"Rebiülevvel"},
+    {L"Rabi' al-Thani", L"Rebiülahir"},
+    {L"Rajab", L"Recep"},
+    {L"Ramadan", L"Ramazan"},
+    {L"Refresh interval (hours)", L"Yenileme aralığı (saat)"},
+    {L"Refresh prayer times", L"Namaz vakitlerini yenile"},
+    {L"Report a bug", L"Hata bildir"},
+    {L"Request a feature", L"Özellik öner"},
+    {L"Reset to theme", L"Tema değerine dön"},
+    {L"Reveal", L"Ortaya çıkma"},
+    {L"Reveal & Settle", L"Ortaya çıkma ve yerleşme"},
+    {L"Right", L"Sağ"},
+    {L"Rounded", L"Yuvarlatılmış"},
+    {L"Safar", L"Safer"},
+    {L"Sat", L"Cmt"},
+    {L"Save locally", L"Yerel olarak kaydet"},
+    {L"Saved locally.", L"Yerel olarak kaydedildi."},
+    {L"Scale & Fade", L"Ölçekleme ve soldurma"},
+    {L"Schedule icon style", L"Namaz vakitleri simge stili"},
+    {L"Schedule unavailable", L"Namaz vakitleri kullanılamıyor"},
+    {L"Semi-bold", L"Yarı kalın"},
+    {L"Send test notification", L"Test bildirimi gönder"},
+    {L"Sep", L"Eyl"},
+    {L"Settings", L"Ayarlar"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Ayarlar kopyalandı. JSON’u Windhawk’ta modun Gelişmiş sayfasına yapıştırın."},
+    {L"Sha'ban", L"Şaban"},
+    {L"Shawwal", L"Şevval"},
+    {L"Short units", L"Kısa birimler"},
+    {L"Show AM/PM", L"AM/PM göster"},
+    {L"Show Iqamah time", L"Kamet vaktini göster"},
+    {L"Show Shuruq and Imsak", L"Güneş ve imsak vakitlerini göster"},
+    {L"Show clock on primary monitor", L"Saati ana ekranda göster"},
+    {L"Show clock on secondary monitors", L"Saati diğer ekranlarda göster"},
+    {L"Show countdown", L"Geri sayımı göster"},
+    {L"Show next prayer", L"Sıradaki namazı göster"},
+    {L"Show next prayer time", L"Sıradaki namazın vaktini göster"},
+    {L"Show pill border", L"Saat kenarlığını göster"},
+    {L"Show popup", L"Açılır pencereyi göster"},
+    {L"Show popup border", L"Pencere kenarlığını göster"},
+    {L"Show popup separators", L"Pencere ayırıcılarını göster"},
+    {L"Show prayer icons", L"Namaz simgelerini göster"},
+    {L"Shuruq", L"Güneş"},
+    {L"Slide", L"Kaydırma"},
+    {L"Soft Spring", L"Yumuşak yay"},
+    {L"Solid", L"Düz renk"},
+    {L"Square", L"Köşeli"},
+    {L"Start after Now ends. Use 0 for Off.", L"“Şimdi” bitince başlar. Kapatmak için 0 girin."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Ezanla başlar. Kamet daha geçse “Şimdi” daha uzun görünür."},
+    {L"Submit a translation", L"Çeviri gönder"},
+    {L"Sun", L"Paz"},
+    {L"Switches between light and dark variants when the theme has both.", L"Tema açık ve koyu seçenekleri içeriyorsa bunlar arasında otomatik geçiş yapar."},
+    {L"Taskbar pill", L"Görev çubuğu saati"},
+    {L"Taskbar pill colors", L"Görev çubuğu saati renkleri"},
+    {L"Taskbar position", L"Görev çubuğundaki konum"},
+    {L"Test notification sent.", L"Test bildirimi gönderildi."},
+    {L"Theme", L"Tema"},
+    {L"Theme & colors", L"Tema ve renkler"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Bu, Mawaqit Namaz Saati’nden gelen bir test bildirimidir."},
+    {L"Thu", L"Per"},
+    {L"Time format", L"Zaman biçimi"},
+    {L"Time passed", L"Vakit geçti"},
+    {L"Time passed reminder duration (minutes)", L"Vakit geçti hatırlatmasının süresi (dakika)"},
+    {L"Today", L"Bugün"},
+    {L"Tomorrow", L"Yarın"},
+    {L"Tomorrow unavailable", L"Yarının vakitleri kullanılamıyor"},
+    {L"Top", L"Üst"},
+    {L"Traditional Islamic", L"Geleneksel İslami"},
+    {L"Transparent", L"Saydam"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Namaz vaktini beklemeden bir Windows bildirimi deneyin."},
+    {L"Tue", L"Sal"},
+    {L"Typography", L"Tipografi"},
+    {L"Unsaved changes", L"Kaydedilmemiş değişiklikler"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Otomatik genişlik için 0 girin veya 190 ile 400 arasında sabit bir genişlik seçin."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Pencereyi siz kapatana kadar açık tutmak için 0 girin."},
+    {L"Use Windhawk settings", L"Windhawk ayarlarını kullan"},
+    {L"Wed", L"Çar"},
+    {L"Weekly (Default)", L"Haftalık (varsayılan)"},
+    {L"Windows / System", L"Windows / Sistem"},
+    {L"Yesterday", L"Dün"},
+    {L"footer.duration", L"{duration} kaldı"},
+    {L"footer.heading", L"{prayer}, saat {time}"},
+    {L"footer.inline", L"{heading} · {duration}"},
+    {L"footer.tomorrow", L"Yarın: {heading}"},
+    {L"h", L"sa"},
+    {L"hour", L"saat"},
+    {L"hours", L"saat"},
+    {L"m", L"dk"},
+    {L"minute", L"dakika"},
+    {L"minutes", L"dakika"},
+    {L"notifications.mute", L"{prayer} bildirimlerini kapat"},
+    {L"notifications.prayer-time", L"{prayer} vakti"},
+    {L"notifications.unmute", L"{prayer} bildirimlerini aç"},
+    {L"s", L"sn"},
+    {L"second", L"saniye"},
+    {L"seconds", L"saniye"},
+    {L"settings.custom-percent", L"%{value} (özel)"},
+    {L"settings.invalid-value", L"{setting} değerini denetleyin."},
+};
 
-static bool PackCode(std::wstring_view code)
+static constexpr std::wstring_view supported[] = {L"ar", L"de", L"fr", L"nl", L"tr"};
+static std::atomic<int> active{-1};
+
+static int LocaleIndex(std::wstring_view code)
 {
-    // Path-safe locale identifiers. English and Follow Windows are built in.
-    if (code.size() < 2 || code.size() > 20 || code == L"en" || code == L"system")
-        return false;
-    bool previousDash = true;
-    for (wchar_t ch : code)
+    for (size_t i = 0; i < ARRAYSIZE(supported); ++i)
+        if (supported[i] == code) return static_cast<int>(i);
+    return -1;
+}
+
+static bool IsTranslated() { return active.load() >= 0; }
+
+static bool PackCode(std::wstring_view code) { return LocaleIndex(code) >= 0; }
+
+static void Load(std::wstring_view selected)
+{
+    if (selected.empty() || selected == L"system")
     {
-        if (ch == L'-')
+        wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+        if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                             locale, ARRAYSIZE(locale), 0))
         {
-            if (previousDash) return false;
-            previousDash = true;
+            std::wstring_view code(locale);
+            selected = code.substr(0, code.find(L'-'));
         }
-        else
-        {
-            if (!(ch >= L'a' && ch <= L'z') && !(ch >= L'0' && ch <= L'9'))
-                return false;
-            previousDash = false;
-        }
+        active.store(LocaleIndex(selected));
+        return;
     }
-    return !previousDash && code[0] >= L'a' && code[0] <= L'z' &&
-           code[1] >= L'a' && code[1] <= L'z';
-}
-
-static Catalog Choices()
-{
-    const std::lock_guard guard(lock);
-    return choices;
-}
-
-static bool UpdateAvailable()
-{
-    const std::lock_guard guard(lock);
-    return std::any_of(choices.begin(), choices.end(), [](const auto &entry) {
-        const auto &lang = entry.second;
-        return lang.localRevision > 0 && lang.remoteRevision > lang.localRevision;
-    });
-}
-
-static bool PackActive()
-{
-    const std::lock_guard guard(lock);
-    return activeRevision > 0;
+    active.store(LocaleIndex(selected));
 }
 
 static std::wstring Text(std::wstring_view id, std::wstring_view fallback)
 {
-    const std::lock_guard guard(lock);
-    const auto it = messages.find(id);
-    return it == messages.end() ? std::wstring(fallback) : it->second;
+    const auto find = [&](const auto& entries) -> std::wstring {
+        for (const auto& [key, value] : entries)
+            if (id == key) return std::wstring(value);
+        return std::wstring(fallback);
+    };
+    switch (active.load())
+    {
+    case 0: return find(ar);
+    case 1: return find(de);
+    case 2: return find(fr);
+    case 3: return find(nl);
+    case 4: return find(tr);
+    default: return std::wstring(fallback);
+    }
 }
 
 static std::wstring Text(std::wstring_view english) { return Text(english, english); }
-
-static std::wstring LanguageUpdateSuffix()
-{
-    const auto badge = Text(L"Update available", PackActive() ? L"" : L"Update available");
-    return badge.empty() ? std::wstring{} : L" · " + badge;
-}
-
-static std::wstring PackFolder()
-{
-    const auto dir = CacheDir();
-    return dir.empty() ? L"" : dir + L"\\languages";
-}
-
-static NativeUpdater::J ReadJson(std::string &bytes)
-{
-    if (bytes.starts_with("\xEF\xBB\xBF")) bytes.erase(0, 3);
-    if (bytes.empty() || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        bytes.data(), static_cast<int>(bytes.size()), nullptr, 0))
-        throw std::runtime_error("Invalid UTF-8");
-    NativeUpdater::Parser parser{bytes};
-    auto root = parser.value();
-    parser.ws();
-    if (parser.p != bytes.size() || root.kind != NativeUpdater::J::Obj)
-        throw std::runtime_error("Invalid language JSON");
-    return root;
-}
-
-static int PositiveInteger(const NativeUpdater::J &value)
-{
-    if (value.kind != NativeUpdater::J::Other || value.s.empty() || value.s.size() > 9 ||
-        !std::all_of(value.s.begin(), value.s.end(), [](char c){ return c >= '0' && c <= '9'; }))
-        throw std::runtime_error("Invalid language revision or schema");
-    const int number = std::stoi(value.s);
-    if (number <= 0) throw std::runtime_error("Invalid language revision or schema");
-    return number;
-}
-
-struct Pack { int revision{}; Messages strings; };
-
-static Pack ParsePack(std::string &bytes, std::wstring_view code)
-{
-    const auto root = ReadJson(bytes);
-    const auto& language = root.key("language");
-    const auto& strings = root.key("strings");
-    if (PositiveInteger(root.key("schema")) != 1 || language.kind != NativeUpdater::J::Str ||
-        Utf8ToWide(language.s) != code || strings.kind != NativeUpdater::J::Obj)
-        throw std::runtime_error("Unsupported language pack");
-    Pack pack;
-    pack.revision = PositiveInteger(root.key("revision"));
-    for (const auto& [key, value] : strings.o)
-    {
-        if (value.kind != NativeUpdater::J::Str || key.empty() || key.size() > 300 ||
-            value.s.empty() || value.s.size() > 1200 || key.find('\0') != std::string::npos ||
-            value.s.find('\0') != std::string::npos)
-            throw std::runtime_error("Invalid language entry");
-        pack.strings.emplace(Utf8ToWide(key), Utf8ToWide(value.s));
-    }
-    if (pack.strings.empty()) throw std::runtime_error("Empty language pack");
-    return pack;
-}
-
-static std::string ReadLocalFile(const std::wstring &path, size_t limit)
-{
-    std::ifstream file(path.c_str(), std::ios::binary);
-    if (!file) return {};
-    std::string bytes(limit + 1, '\0');
-    file.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    bytes.resize(static_cast<size_t>(file.gcount()));
-    if (bytes.size() > limit) throw std::runtime_error("Language file is too large");
-    return bytes;
-}
-
-static Pack LocalPack(const std::wstring &folder, const std::wstring &code)
-{
-    if (folder.empty() || !PackCode(code)) return {};
-    try
-    {
-        auto bytes = ReadLocalFile(folder + L"\\" + code + L".json", kPackLimit);
-        return bytes.empty() ? Pack{} : ParsePack(bytes, code);
-    }
-    catch (...) { return {}; }
-}
-
-static Catalog ParseIndex(std::string &bytes)
-{
-    const auto root = ReadJson(bytes);
-    const auto &languages = root.key("languages");
-    if (PositiveInteger(root.key("schema")) != 1 || languages.kind != NativeUpdater::J::Obj ||
-        languages.o.size() > 64)
-        throw std::runtime_error("Unsupported language index");
-    Catalog result;
-    for (const auto &[id, entry] : languages.o)
-    {
-        const auto code = Utf8ToWide(id);
-        if (!PackCode(code)) continue;
-        try
-        {
-            if (PositiveInteger(entry.key("packSchema")) != 1) continue;
-            const auto &name = entry.key("name");
-            if (name.kind != NativeUpdater::J::Str || name.s.empty() || name.s.size() > 120 ||
-                name.s.find('\0') != std::string::npos) continue;
-            result.emplace(code, Language{code, Utf8ToWide(name.s), 0, PositiveInteger(entry.key("revision"))});
-        }
-        catch (...) { /* Ignore malformed entries, not other languages. */ }
-    }
-    return result;
-}
-
-static void QueueDownload(unsigned request = kInstallMissingLanguage)
-{
-    languageRequests.fetch_or(request);
-    if (auto event = downloadEvent.load()) SetEvent(event);
-}
-
-static std::wstring ResolveLocale(std::wstring_view selected)
-{
-    if (!selected.empty() && selected != L"system")
-        return PackCode(selected) ? std::wstring(selected) : L"en";
-    wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
-    if (!LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), locale, ARRAYSIZE(locale), 0))
-        return L"en";
-    std::wstring code(locale);
-    for (auto &ch : code)
-        if (ch >= L'A' && ch <= L'Z') ch += L'a' - L'A';
-    const auto separator = code.find(L'-');
-    const auto options = Choices();
-    if (PackCode(code) && (options.contains(code) || LocalPack(PackFolder(), code).revision))
-        return code;
-    code = code.substr(0, separator);
-    return PackCode(code) ? code : L"en";
-}
-
-static void Load(std::wstring_view selected)
-{
-    auto code = ResolveLocale(selected);
-    auto pack = LocalPack(PackFolder(), code);
-    bool changed = false;
-    {
-        const std::lock_guard guard(lock);
-        changed = activeLocale != code;
-        if (changed)
-        {
-            activeLocale = code;
-            activeRevision = 0;
-            messages.clear();
-        }
-        if (pack.revision && pack.revision >= activeRevision)
-        {
-            messages.swap(pack.strings);
-            activeRevision = pack.revision;
-        }
-    }
-    if (changed && PackCode(code) && !pack.revision) QueueDownload();
-}
-
-static Catalog ReadCatalog(const std::wstring &folder, unsigned request, bool &refreshed,
-                           bool &newLanguage)
-{
-    static Catalog remote; // Worker thread only.
-    static bool loaded = false, haveBaseline = false;
-    static ULONGLONG lastIndexSuccess{};
-    const auto cache = folder + L"\\catalog-cache-v1.json";
-    if (!loaded)
-    {
-        loaded = true;
-        try
-        {
-            auto bytes = ReadLocalFile(cache, 32 * 1024);
-            if (!bytes.empty())
-            {
-                remote = ParseIndex(bytes);
-                haveBaseline = true;
-                WIN32_FILE_ATTRIBUTE_DATA attrs{};
-                if (GetFileAttributesExW(cache.c_str(), GetFileExInfoStandard, &attrs))
-                    lastIndexSuccess = (static_cast<ULONGLONG>(attrs.ftLastWriteTime.dwHighDateTime) << 32)
-                                       | attrs.ftLastWriteTime.dwLowDateTime;
-            }
-        }
-        catch (...) {}
-    }
-    const auto now = GetTickCount64();
-    FILETIME wallTime{};
-    GetSystemTimeAsFileTime(&wallTime);
-    const auto wallNow = (static_cast<ULONGLONG>(wallTime.dwHighDateTime) << 32) | wallTime.dwLowDateTime;
-    const auto cadence = static_cast<ULONGLONG>(catalogRefreshHours.load()) * 36000000000ULL;
-    // Schedule and catalog downloads finish independently; allow small drift.
-    constexpr ULONGLONG kCadenceSlack = 600000000ULL;
-    const bool due = !lastIndexSuccess || wallNow < lastIndexSuccess ||
-                     wallNow - lastIndexSuccess >= cadence - kCadenceSlack;
-    if (allowOnlinePacks.load() && ShouldCheckCatalog(request, haveBaseline, due, now, lastIndexAttempt))
-    {
-        lastIndexAttempt = now;
-        Wh_Log(L"[Mawaqit][Language] Checking language catalog (request=%u)", request);
-        try
-        {
-            auto bytes = NativeUpdater::fetch(L"/hheitlager/windhawk-mawaqit/main/src/languages/index.json",
-                                              L"raw.githubusercontent.com", 32 * 1024);
-            auto next = ParseIndex(bytes);
-            if (haveBaseline)
-                for (const auto &[code, info] : next)
-                    if (!remote.contains(code)) { newLanguage = true; break; }
-            remote.swap(next);
-            haveBaseline = true;
-            refreshed = true;
-            lastIndexSuccess = wallNow;
-            const auto temp = cache + L".tmp";
-            const auto base = CacheDir();
-            if (!base.empty()) CreateDirectoryW(base.c_str(), nullptr);
-            CreateDirectoryW(folder.c_str(), nullptr);
-            std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
-            out.write(bytes.data(), bytes.size());
-            out.close();
-            if (!out || !MoveFileExW(temp.c_str(), cache.c_str(), MOVEFILE_REPLACE_EXISTING))
-                DeleteFileW(temp.c_str());
-        }
-        catch (...) { Wh_Log(L"[Mawaqit][Language] Could not check language index"); }
-    }
-
-    auto result = remote;
-    if (!allowOnlinePacks.load())
-        for (auto &[code, info] : result) info.remoteRevision = 0;
-    // A manually supplied index supplies names for unpublished local packs.
-    // It never authorizes or changes a network download.
-    try
-    {
-        auto bytes = ReadLocalFile(folder + L"\\index.json", 32 * 1024);
-        if (!bytes.empty())
-            for (auto &[code, info] : ParseIndex(bytes))
-            {
-                info.remoteRevision = 0;
-                result.try_emplace(code, std::move(info));
-            }
-    }
-    catch (...) {}
-    WIN32_FIND_DATAW entry{};
-    const HANDLE search = FindFirstFileW((folder + L"\\*.json").c_str(), &entry);
-    if (search != INVALID_HANDLE_VALUE)
-    {
-        struct SearchGuard { HANDLE handle; ~SearchGuard() { FindClose(handle); } } guard{search};
-        unsigned count = 0;
-        do
-        {
-            if (++count > 128) break;
-            if (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            const std::wstring filename(entry.cFileName);
-            if (!filename.ends_with(L".json")) continue;
-            const auto code = filename.substr(0, filename.size() - 5);
-            if (!PackCode(code)) continue;
-            const int revision = LocalPack(folder, code).revision;
-            if (!revision) continue;
-            auto [it, inserted] = result.try_emplace(code, Language{code, code});
-            it->second.localRevision = revision;
-        } while (FindNextFileW(search, &entry));
-    }
-    for (auto it = result.begin(); it != result.end();)
-        if (!it->second.localRevision && !it->second.remoteRevision) it = result.erase(it);
-        else ++it;
-    return result;
-}
-
-static bool InstallPack(const std::wstring &folder, Language &language)
-{
-    const auto &code = language.code;
-    const int revision = language.remoteRevision;
-    if (!PackCode(code) || revision <= language.localRevision) return false;
-    const auto path = L"/hheitlager/windhawk-mawaqit/main/src/languages/" + code +
-                      L".json?revision=" + std::to_wstring(revision);
-    std::string bytes;
-    Pack pack;
-    for (int attempt = 0; attempt < 2; ++attempt)
-    {
-        try
-        {
-            const auto url = attempt == 0 ? path : path + L"&retry=" + std::to_wstring(GetTickCount64());
-            bytes = NativeUpdater::fetch(url, L"raw.githubusercontent.com", kPackLimit);
-            pack = ParsePack(bytes, code);
-            if (pack.revision >= revision) break;
-        }
-        catch (...) { if (attempt != 0) throw; }
-    }
-    if (pack.revision < revision) throw std::runtime_error("Language pack is older than its index");
-    if (LocalPack(folder, code).revision >= pack.revision) return false;
-    const auto base = CacheDir();
-    if (!CreateDirectoryW(base.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
-        throw std::runtime_error("Cannot create mod storage");
-    if (!CreateDirectoryW(folder.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
-        throw std::runtime_error("Cannot create language storage");
-    const auto dest = folder + L"\\" + code + L".json";
-    const auto temp = dest + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
-    try
-    {
-        NativeUpdater::writeFile(temp, bytes);
-        NativeUpdater::replace(temp, dest);
-    }
-    catch (...) { DeleteFileW(temp.c_str()); throw; }
-
-    {
-        const std::lock_guard guard(lock);
-        if (activeLocale == code && pack.revision >= activeRevision)
-        {
-            messages.swap(pack.strings);
-            activeRevision = pack.revision;
-        }
-    }
-    language.localRevision = language.remoteRevision = pack.revision;
-    Wh_Log(L"[Mawaqit][Language] %ls pack installed: revision %d", code.c_str(), pack.revision);
-    return true;
-}
-
-static std::pair<UpdateResult, bool> ProcessRequests(unsigned request, std::vector<std::pair<std::wstring, int>> &packNotices,
-                                                       bool &newLanguage)
-{
-    const auto folder = PackFolder();
-    if (folder.empty()) return {UpdateResult::Failed, false};
-    bool refreshed = false;
-    auto catalog = ReadCatalog(folder, request, refreshed, newLanguage);
-    std::wstring selected;
-    {
-        const std::lock_guard guard(lock);
-        selected = activeLocale;
-    }
-
-    if (!refreshed || !notifyLanguageChanges.load()) newLanguage = false;
-    bool installed = false, failed = false;
-    for (auto &[code, info] : catalog)
-    {
-        const bool update = (request & kUpdateLanguage) && info.localRevision > 0;
-        const bool missing = (request & kInstallMissingLanguage) && code == selected && !info.localRevision;
-        if (!allowOnlinePacks.load() || !(update || missing) || info.remoteRevision <= info.localRevision) continue;
-        try { installed |= InstallPack(folder, info); }
-        catch (...) {
-            failed = true;
-            Wh_Log(L"[Mawaqit][Language] Could not update %ls; keeping the local copy", code.c_str());
-        }
-    }
-    if (refreshed && allowOnlinePacks.load() && notifyLanguageChanges.load())
-        for (const auto &[code, info] : catalog)
-        {
-            if (!info.localRevision || info.remoteRevision <= info.localRevision) continue;
-            const auto key = L"LanguageUpdateNotice-" + code;
-            if (info.remoteRevision > Wh_GetIntValue(key.c_str(), 0))
-                packNotices.emplace_back(key, info.remoteRevision);
-        }
-    const std::lock_guard guard(lock);
-    const bool changed = choices != catalog;
-    choices.swap(catalog);
-    return {failed ? UpdateResult::Failed : installed ? UpdateResult::Installed :
-            (request & kUpdateLanguage) ? UpdateResult::NoUpdate : UpdateResult::StatusOnly, changed};
-}
-
-static bool OpenPackFolder()
-{
-    const auto folder = PackFolder();
-    const auto base = CacheDir();
-    if (folder.empty() || base.empty()) return false;
-    if (!CreateDirectoryW(base.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
-    if (!CreateDirectoryW(folder.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
-    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
-}
 
 static std::wstring Format(std::wstring_view id, std::wstring_view fallback,
                            std::initializer_list<std::pair<std::wstring_view, std::wstring_view>> fields)
@@ -3437,7 +4609,7 @@ static void EnsurePrayerToastIdentity(PCWSTR &stage)
     stage = L"register notification sender";
     HKEY sender{};
     winrt::check_hresult(HRESULT_FROM_WIN32(RegCreateKeyExW(HKEY_CURRENT_USER, kPrayerToastRegistryKey, 0,
-        nullptr, 0, KEY_SET_VALUE, nullptr, &sender, nullptr)));
+        nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &sender, nullptr)));
     g_createdToastRegistration = true;
     struct KeyGuard { HKEY key; ~KeyGuard() { RegCloseKey(key); } } keyGuard{sender};
     winrt::check_hresult(HRESULT_FROM_WIN32(RegSetValueExW(sender, L"DisplayName", 0, REG_SZ,
@@ -8014,7 +9186,8 @@ static winrt::Windows::UI::Xaml::Controls::Viewbox MakePillPrayerIcon(winrt::Win
     // TextBlock centers its line box, whose visible glyphs sit slightly lower.
     // Correct the optical center without changing layout height or spacing.
     TranslateTransform opticalOffset;
-    opticalOffset.Y(1.0 + ((double)g_fontSize - 15.0) * 0.08);
+    const double clockOffset = g_nextPrayerIconStyle == L"clock" ? 1.0 : 0.0;
+    opticalOffset.Y(1.0 + ((double)g_fontSize - 15.0) * 0.08 + clockOffset);
     view.RenderTransform(opticalOffset);
     view.Child(MakePrayerIconArtwork(g_nextPrayerIconStyle,g_label,color));
     return view;
@@ -8067,7 +9240,6 @@ static bool RequestPrayerTimesRefresh()
 {
     if (g_stopping.load() || !g_refreshEvent || !SetEvent(g_refreshEvent))
         return false;
-    localization::QueueDownload(localization::kManualCatalog | localization::kInstallMissingLanguage);
     Wh_Log(L"[Mawaqit] Manual prayer schedule refresh requested");
     return true;
 }
@@ -9491,53 +10663,6 @@ static bool OnTaskbarThread(folder_menus_dispatch::ThreadProc proc)
 // waits for ownership rather than permanently skipping workers at AfterInit.
 static DWORD WINAPI ScheduleWorker(void *);
 static DWORD WINAPI CountdownWorker(void *);
-namespace native_settings { static void NotifyLanguageUpdate(localization::UpdateResult result); }
-
-static HANDLE g_languageWorker{};
-static DWORD WINAPI LanguageWorker(void *)
-{
-    HANDLE events[]{g_stopEvent, localization::downloadEvent.load()};
-    while (!g_stopping.load())
-    {
-        if (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE) != WAIT_OBJECT_0 + 1)
-            break;
-        if (g_stopping.load()) break;
-        const unsigned request = localization::languageRequests.exchange(0);
-        if (!request) continue;
-        try
-        {
-            std::vector<std::pair<std::wstring, int>> packNotices;
-            bool newLanguage = false;
-            const auto [result, changed] = localization::ProcessRequests(request, packNotices, newLanguage);
-            const bool packUpdate = !packNotices.empty();
-            if (!g_stopping.load() && (changed || result != localization::UpdateResult::StatusOnly))
-                native_settings::NotifyLanguageUpdate(result);
-            if (!g_stopping.load() && localization::allowOnlinePacks.load() && localization::notifyLanguageChanges.load() &&
-                (newLanguage || packUpdate))
-            {
-                winrt::init_apartment(winrt::apartment_type::multi_threaded);
-                struct ApartmentScope { ~ApartmentScope() { winrt::uninit_apartment(); } } apartment;
-                const auto message = newLanguage && packUpdate
-                    ? L"New languages and a translation update are available."
-                    : newLanguage ? L"New languages are available." : L"A translation update is available.";
-                if (SendPrayerToast(localization::Text(L"Mawaqit language packs"),
-                    localization::Text(message) + L" " +
-                    localization::Text(L"Open Quick setup → Display language to see what’s available.")))
-                    for (const auto &[key, revision] : packNotices)
-                        Wh_SetIntValue(key.c_str(), revision);
-            }
-
-        }
-        catch (...)
-        {
-            if (!g_stopping.load() && (request & localization::kUpdateLanguage))
-                native_settings::NotifyLanguageUpdate(localization::UpdateResult::Failed);
-            Wh_Log(L"[Mawaqit][Language] Could not process language packs");
-        }
-
-    }
-    return 0;
-}
 static DWORD WINAPI StartWorker(void *)
 {
     bool workersStarted = false;
@@ -9556,14 +10681,6 @@ static DWORD WINAPI StartWorker(void *)
                 Wh_Log(L"[Mawaqit] Taskbar ownership detected; starting workers");
                 if (!g_stopping.load())
                 {
-                    localization::languageRequests.fetch_or(localization::kCheckLanguage |
-                        localization::kInstallMissingLanguage);
-                    if (auto event = CreateEventW(nullptr, FALSE, FALSE, nullptr))
-                    {
-                        localization::downloadEvent.store(event);
-                        g_languageWorker = CreateThread(nullptr, 0, LanguageWorker, nullptr, 0, nullptr);
-                        if (g_languageWorker) SetEvent(event);
-                    }
                     g_updateWorker = CreateThread(nullptr, 0, ScheduleWorker, nullptr, 0, nullptr);
                     if (!g_updateWorker)
                         Wh_Log(L"[Mawaqit] Failed to start schedule worker: error=%lu", GetLastError());
@@ -10018,8 +11135,6 @@ static DWORD WINAPI ScheduleWorker(void *)
         hours = g_refreshHours;
         const auto generation = g_scheduleConfigGeneration.load(std::memory_order_acquire);
         ReleaseSRWLockShared(&g_settingsLock);
-        localization::catalogRefreshHours.store(hours);
-        localization::QueueDownload(localization::kRefreshCatalog | localization::kInstallMissingLanguage);
         Wh_Log(L"[Mawaqit] Refresh started: mosque=%s interval=%d hours", mosque.c_str(), hours);
         bool ok = false;
         try
@@ -10077,9 +11192,8 @@ static const std::vector<Page> pages = {
     }},
     {L"Clock format", {
         {L"General.DisplayLanguage",L"Display language",L"system",0,
-            {{L"system",L"Follow Windows"},{L"en",L"English"}}},
-        {L"General.OnlineLanguagePacks",L"Download language packs and check for updates",L"0",1,{}},
-        {L"General.LanguageNotifications",L"Language pack notifications",L"0",1,{}},
+            {{L"system",L"Follow Windows"},{L"en",L"English"},{L"nl",L"Nederlands"},
+             {L"tr",L"Türkçe"},{L"fr",L"Français"},{L"de",L"Deutsch"},{L"ar",L"العربية"}}},
         {L"General.TimeFormat",L"Time format",L"24h",0,{{L"24h",L"24-hour"},{L"12h",L"12-hour"}}},
         {L"General.ShowAmPm",L"Show AM/PM",L"1",1,{}},
     }},
@@ -10437,12 +11551,7 @@ static void QueueSettingsBadgeRefresh()
     if (auto window=settingsWindow.load()) PostMessageW(window,refreshSettingsBadge,0,0);
 }
 static constexpr UINT focusSettings = WM_APP + 31;
-static constexpr UINT languageUpdated = WM_APP + 32;
 static constexpr UINT windhawkSettingsUpdated = WM_APP + 46;
-static void NotifyLanguageUpdate(localization::UpdateResult result)
-{
-    if(auto host=settingsWindow.load())PostMessageW(host,languageUpdated,static_cast<WPARAM>(result),0);
-}
 static bool s_light{};
 static constexpr bool s_micaOn = false;
 
@@ -10787,13 +11896,15 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
     return btn;
 }
 
-static bool OpenTranslationDraft()
+static bool OpenTranslationDraft(bool requestLanguage)
 {
+    constexpr PCWSTR requestUrl=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BLanguage%20request%5D%20"
+        L"&body=Requested%20language%3A%20%0ALocale%20code%20%28if%20known%29%3A%20%0A";
     constexpr PCWSTR url=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BTranslation%5D%20"
-        L"&body=Language%3A%20%0ALocale%20code%3A%20%0A%0AAttach%20your%20language%20pack%20JSON%20here%20"
-        L"or%20in%20the%20first%20comment.%20A%20link%20to%20a%20pull%20request%20also%20works.%0A";
+        L"&body=Language%3A%20%0ALocale%20code%3A%20%0A%0ACurrent%20wording%3A%20%0ASuggested%20wording%3A%20%0A%0A"
+        L"For%20a%20new%20translation%2C%20you%20can%20attach%20a%20JSON%20file%20or%20link%20a%20pull%20request.%0A";
     return reinterpret_cast<INT_PTR>(ShellExecuteW(settingsWindow.load(), L"open",
-        url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+        requestLanguage ? requestUrl : url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
 static bool OpenIssue(bool bug)
@@ -10835,8 +11946,6 @@ static bool CopyDiagnostics()
 
 static PCWSTR SettingHelp(std::wstring_view key)
 {
-    if(key==L"General.LanguageNotifications")return L"Get a Windows notification for new languages or updates to installed translations.";
-    if(key==L"General.DisplayLanguage")return L"Save to switch languages. To install a language pack manually, use Advanced > Open language folder.";
     if(key==L"General.AutomaticTheme")return L"Switches between light and dark variants when the theme has both.";
     if(key==L"TaskbarPill.Layout.Width")return L"Use 0 for automatic width, or set a fixed width from 190 to 400.";
     if(key==L"TaskbarPill.Content.ShowNextPrayerTime")return L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.";
@@ -10926,7 +12035,6 @@ struct SettingsView {
         for(auto& [field,control]:controls){
             std::wstring_view key=field->key;
             bool enabled=true;
-            if(key==L"General.LanguageNotifications")enabled=on(L"General.OnlineLanguagePacks");
             if(key==L"General.ShowAmPm")enabled=draft.at(L"General.TimeFormat")==L"12h";
             if(key==L"TaskbarPill.Content.ShowNextPrayerTime")enabled=draft.at(L"TaskbarPill.Content.ShowNextPrayer")!=L"none";
             if(key==L"TaskbarPill.Content.NextPrayerIconStyle"){
@@ -10962,7 +12070,7 @@ struct SettingsView {
         const bool hasDisplay=draft.at(L"TaskbarPill.Monitors.ShowPrimaryMonitor")==L"1"||
                               draft.at(L"TaskbarPill.Monitors.ShowSecondaryMonitors")==L"1";
         for(const auto& [key,v]:draft){
-            if(v==initial.at(key)||!Valid(*Find(key),v)||key==L"General.DisplayLanguage"||key==L"General.LanguageNotifications"||key==L"General.OnlineLanguagePacks")continue;
+            if(v==initial.at(key)||!Valid(*Find(key),v)||key==L"General.DisplayLanguage")continue;
             if(!hasDisplay&&std::wstring_view(key).starts_with(L"TaskbarPill.Monitors."))continue;
             next.emplace(key,v);
         }
@@ -11037,24 +12145,32 @@ struct SettingsView {
         titleLine.Spacing(6);
         const bool languageRow=std::wstring_view(f.key)==L"General.DisplayLanguage";
         auto title=Text(f.label);
-        if(languageRow && localization::UpdateAvailable()){
-            const auto update=localization::LanguageUpdateSuffix();
-            if(!update.empty()){
-                namespace docs = winrt::Windows::UI::Xaml::Documents;
-                title.Text(L"");
-                docs::Run base, suffix;
-                base.Text(localization::Text(f.label));
-                suffix.Text(update);
-                suffix.Foreground(s_light ? Brush(255,43,78,144) : Brush(255,174,197,255));
-                title.Inlines().Append(base);
-                title.Inlines().Append(suffix);
-            }
-        }
         title.VerticalAlignment(wux::VerticalAlignment::Center);
-        if(languageRow)label.Children().Append(title);
-        else {
-            titleLine.Children().Append(title);
-            label.Children().Append(titleLine);
+        titleLine.Children().Append(title);
+        label.Children().Append(titleLine);
+        if(languageRow){
+            wuxc::Button info;
+            StyleButton(info);
+            wuxc::FontIcon glyph;
+            glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            glyph.Glyph(L"\uE946");
+            glyph.FontSize(12);
+            info.Content(glyph);
+            info.Padding({6,3,6,3});
+            info.VerticalAlignment(wux::VerticalAlignment::Center);
+            wux::Automation::AutomationProperties::SetName(info,localization::Text(L"Missing a language? Request it on GitHub."));
+            wuxc::StackPanel content;
+            content.Spacing(8);
+            auto text=Text(L"Missing a language? Request it on GitHub.",13);
+            text.MaxWidth(270);
+            content.Children().Append(text);
+            auto request=TranslationButton(true);
+            StyleButton(request);
+            content.Children().Append(request);
+            wuxc::Flyout tip;
+            tip.Content(content);
+            info.Flyout(tip);
+            titleLine.Children().Append(info);
         }
         if(auto help=SettingHelp(f.key)){
             auto details=Text(help,12);
@@ -11087,80 +12203,7 @@ struct SettingsView {
         wuxc::Control control{nullptr};
         wuxc::Control labelFocus{nullptr};
         wux::FrameworkElement adornment{nullptr};
-        if(languageRow){
-            const auto catalog=localization::Choices();
-            std::vector<std::wstring> codes, labels;
-            auto addPack=[&](const std::wstring& code, const std::wstring& label,
-                             const localization::Language* info){
-                codes.push_back(code);
-                const auto suffix = !info || info->remoteRevision <= info->localRevision ? L"" :
-                                    info->localRevision ? L" (Update)" : L" (Download)";
-                labels.push_back(label + suffix);
-            };
-            for(const auto& option:f.options){
-                const auto it=catalog.find(option.value);
-                const auto* info=it==catalog.end() ? nullptr : &it->second;
-                // With no catalog metadata, keep the known display name.
-                const bool hasName=info && info->name!=info->code;
-                addPack(option.value, hasName ? info->name :
-                    std::wstring_view(option.value)==L"system" ? localization::Text(option.label) :
-                    std::wstring(option.label), info);
-            }
-            for(const auto& [code,info]:catalog)
-                if(std::find(codes.begin(),codes.end(),code)==codes.end())
-                    addPack(code,info.name,&info);
-            auto match=std::find(codes.begin(),codes.end(),value);
-            const int selectedOption=static_cast<int>(match-codes.begin());
-            if(match==codes.end()){
-                codes.push_back(value);
-                labels.push_back(value);
-            }
-            control=MakeDropdown(std::move(labels),selectedOption,
-                [this,field,codes=std::move(codes)](int index){
-                    Changed(*field,codes[static_cast<size_t>(index)]);
-                },{},true);
-            if(languageRow && localization::UpdateAvailable()){
-                auto selector=control.as<wuxc::Button>();
-                selector.MinWidth(0);
-                wuxc::Button update;
-                StyleButton(update);
-                update.Width(34);
-                update.Padding({0,0,0,0});
-                update.VerticalAlignment(wux::VerticalAlignment::Stretch);
-                wuxc::FontIcon glyph;
-                glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-                glyph.Glyph(L"\uE72C");
-                glyph.FontSize(13);
-                update.Content(glyph);
-                const auto tip=localization::Text(L"Download available language pack updates");
-                wuxc::ToolTipService::SetToolTip(update,winrt::box_value(winrt::hstring{tip}));
-                wux::Automation::AutomationProperties::SetName(update,tip);
-                update.IsEnabled(!languageUpdateInProgress);
-                update.Click([this](auto const& sender,auto const&){
-                    if (languageUpdateInProgress) return;
-                    languageUpdateInProgress=true;
-                    sender.template as<wuxc::Button>().IsEnabled(false);
-                    localization::QueueDownload(localization::kUpdateLanguage);
-                    status.Text(localization::Text(L"Downloading language pack update…"));
-                });
-                wuxc::Grid pair;
-                pair.ColumnSpacing(8);
-                wuxc::ColumnDefinition flexible, button;
-                flexible.Width({1,wux::GridUnitType::Star});
-                button.Width({34,wux::GridUnitType::Pixel});
-                pair.ColumnDefinitions().Append(flexible);
-                pair.ColumnDefinitions().Append(button);
-                pair.Children().Append(selector);
-                wuxc::Grid::SetColumn(update,1);
-                pair.Children().Append(update);
-                wuxc::ContentControl wrap;
-                wrap.IsTabStop(false);
-                wrap.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
-                wrap.Content(pair);
-                control=wrap;
-                labelFocus=selector;
-            }
-        }else if(!f.options.empty()){
+        if(!f.options.empty()){
             std::vector<std::wstring> labels,themes,iconStyles;
             const auto key=std::wstring_view(f.key);
             const bool showIconPreview=key==L"TaskbarPill.Content.NextPrayerIconStyle" ||
@@ -11461,9 +12504,9 @@ struct SettingsView {
     }
 
     void AddActionRow(const wuxc::StackPanel& rows, PCWSTR description,
-                      const wuxc::Button& button)
+                      const wuxc::Button& button, bool showDivider=true)
     {
-        if(rows.Children().Size()){
+        if(showDivider && rows.Children().Size()){
             wuxc::Border rule;
             rule.Height(1);
             rule.Background(s_light?Brush(20,0,0,0):Brush(24,255,255,255));
@@ -11493,6 +12536,17 @@ struct SettingsView {
         rows.Children().Append(row);
     }
 
+    wuxc::Button TranslationButton(bool requestLanguage=false)
+    {
+        wuxc::Button button;
+        button.Content(winrt::box_value(winrt::hstring{localization::Text(requestLanguage ? L"Request a language" : L"Submit a translation")}));
+        button.Click([this,requestLanguage](auto const&,auto const&){
+            status.Text(localization::Text(OpenTranslationDraft(requestLanguage) ?
+                L"Issue draft opened in your browser." : L"Could not open GitHub."));
+        });
+        return button;
+    }
+
     void ShowPage(int index)
     {
         if(index<0||index>=5)return;
@@ -11503,18 +12557,25 @@ struct SettingsView {
         page.ChildrenTransitions(EntranceTransitions(16));
         page.Children().Append(Text(groups[index],28,true));
         switch(index){
-        case 0: AddCard(0,L"Mosque, theme and displays"); AddCard(1,L"Clock format");break;
+        case 0:
+            AddCard(0,L"Mosque, theme and displays");
+            AddCard(1,L"Clock format");
+            if(localization::IsTranslated()){
+                auto card=MakeCard();
+                card.Margin({0,14,0,0});
+                wuxc::StackPanel rows;
+                rows.Children().Append(Text(L"Help improve this translation",14,true));
+                AddActionRow(rows,L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.",TranslationButton(),false);
+                card.Child(rows);
+                page.Children().Append(card);
+            }
+            break;
         case 1: AddCard(2,L"Layout");AddCard(3,L"Content");AddCard(4,L"Typography");AddCard(5,L"Appearance");break;
         case 2: AddCard(6,L"Behavior");AddCard(7,L"Layout & typography");AddCard(8,L"Content");AddCard(9,L"Appearance");break;
         case 3: AddCard(10,L"Taskbar pill colors");AddCard(11,L"Popup colors");AddCard(12,L"Popup highlight & footer");break;
         case 4: {
             auto dataRows=AddCard(13,L"Data & timing");
-            wuxc::Button refresh, copy, reset, languages;
-            languages.Content(winrt::box_value(winrt::hstring{localization::Text(L"Open language folder")}));
-            languages.Click([this](auto const&,auto const&){
-                status.Text(localization::Text(localization::OpenPackFolder()
-                    ? L"Place the language pack here, then reload the mod." : L"Could not open the language folder."));
-            });
+            wuxc::Button refresh, copy, reset;
             refresh.Content(winrt::box_value(winrt::hstring{localization::Text(L"Refresh prayer times")}));
             refresh.Click([this](auto const&,auto const&){
                 status.Text(localization::Text(RequestPrayerTimesRefresh()?L"Prayer times refresh requested.":L"Could not request a refresh."));
@@ -11553,14 +12614,8 @@ struct SettingsView {
             AddActionRow(localActions,L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.",copy);
             AddActionRow(localActions,L"Clear local overrides and return to Windhawk settings.",reset);
             auto languageActions=actionGroup(L"Languages");
-            AddActionRow(languageActions,L"Install or update a local translation pack.",languages);
-            wuxc::Button translation;
-            translation.Content(winrt::box_value(winrt::hstring{localization::Text(L"Submit a translation")}));
-            translation.Click([this](auto const&,auto const&){
-                status.Text(localization::Text(OpenTranslationDraft() ?
-                    L"Issue draft opened in your browser." : L"Could not open GitHub."));
-            });
-            AddActionRow(languageActions,L"Open a GitHub draft and attach your language pack.",translation);
+            AddActionRow(languageActions,L"Open a GitHub draft to suggest a translation or wording improvement.",TranslationButton());
+            AddActionRow(languageActions,L"Ask for a new display language on GitHub.",TranslationButton(true));
             auto helpActions=actionGroup(L"Help & diagnostics");
             auto addHelpAction=[&](int i){
                 constexpr PCWSTR labels[]={L"Report a bug",L"Request a feature",L"Copy diagnostics"};
@@ -11596,19 +12651,6 @@ struct SettingsView {
         UpdateEnabled();
         UpdateDraftActions();
         scroll.ChangeView(nullptr,winrt::box_value(0.0).as<winrt::Windows::Foundation::IReference<double>>(),nullptr,true);
-    }
-
-    bool languageUpdateInProgress = false;
-
-    void UpdateLanguageIndicator(localization::UpdateResult result)
-    {
-        using Result = localization::UpdateResult;
-        if(result!=Result::StatusOnly)languageUpdateInProgress=false;
-        if(result==Result::Installed)RefreshSettingsLanguage();
-        else if(selected==0)ShowPage(selected);
-        if(result==Result::Installed)status.Text(localization::Text(L"Language pack updated."));
-        else if(result==Result::Failed)status.Text(localization::Text(L"Could not update the language pack. Try again later."));
-        else if(result==Result::NoUpdate)status.Text(localization::Text(L"The language pack is already up to date."));
     }
 
     void RefreshSettingsLanguage()
@@ -11816,16 +12858,11 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         try { if(settingsView)settingsView->SyncWindhawkSettings(); }
         catch (...) { LogException(L"Applying Windhawk settings"); }
         return 0;
-    case languageUpdated:
-        try { if(settingsView)settingsView->UpdateLanguageIndicator(static_cast<localization::UpdateResult>(w)); }
-        catch (...) { LogException(L"Applying downloaded translation"); }
-        return 0;
     case refreshSettingsBadge:
         RefreshSettingsBadge(h);
         return 0;
     case focusSettings:
         RefreshSettingsBadge(h);
-        localization::QueueDownload(localization::kCheckLanguage);
         SetLiveVisible(true);
         ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);
         SetForegroundWindow(h);
@@ -11876,8 +12913,20 @@ static DWORD WINAPI SettingsThread(void*)
 {
     HWND host{};
     bool initialized=false, registered=false;
-    const auto instance=GetModuleHandleW(nullptr);
-    constexpr PCWSTR name=L"Windhawk.Mawaqit.XamlSettings";
+    HMODULE instance{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&SettingsProc), &instance))
+    {
+        Wh_Log(L"[Mawaqit] Settings module lookup failed: %lu", GetLastError());
+        return 0;
+    }
+    // A previous mod load may have left its class registered in Explorer.
+    wchar_t name[128]{};
+    LARGE_INTEGER stamp{};
+    QueryPerformanceCounter(&stamp);
+    swprintf_s(name, L"MawaqitSettings_%lu_%llX_%p", GetCurrentProcessId(),
+               (unsigned long long)stamp.QuadPart, reinterpret_cast<void *>(&SettingsProc));
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -11940,7 +12989,6 @@ static DWORD WINAPI SettingsThread(void*)
                 settingsView=&view;
                 ResizeSettingsIsland(host);
                 settingsWindow.store(host);
-                localization::QueueDownload(localization::kCheckLanguage);
                 if(!g_stopping.load()){
                     SetLiveVisible(true);
                     ShowWindow(host,SW_SHOW);
@@ -12119,12 +13167,7 @@ static int ReadIntSetting(PCWSTR key, int missingDefault = 0)
 
 static void LoadModSettings()
 {
-    const bool online = ReadIntSetting(L"General.OnlineLanguagePacks", 0) != 0;
-    const bool onlineChanged = localization::allowOnlinePacks.exchange(online) != online;
     localization::Load(ReadSetting(L"General.DisplayLanguage"));
-    localization::notifyLanguageChanges.store(ReadIntSetting(L"General.LanguageNotifications", 0) != 0);
-    if (onlineChanged)
-        localization::QueueDownload(localization::kCheckLanguage | localization::kInstallMissingLanguage);
     g_use12HourTime = ReadSetting(L"General.TimeFormat") == L"12h";
     g_showAmPm = ReadIntSetting(L"General.ShowAmPm", 1) != 0;
     std::wstring position = ReadSetting(L"General.Position");
@@ -12252,7 +13295,6 @@ static void LoadModSettings()
     bool changed = g_mosque != mosque || g_refreshHours != hours;
     g_mosque = mosque;
     g_refreshHours = hours;
-    localization::catalogRefreshHours.store(hours);
     if (changed)
         g_scheduleConfigGeneration.fetch_add(1, std::memory_order_release);
     ReleaseSRWLockExclusive(&g_settingsLock);
@@ -12344,13 +13386,6 @@ void Wh_ModUninit()
         CloseHandle(g_worker);
         g_worker = nullptr;
     }
-    if (g_languageWorker)
-    {
-        WaitForSingleObject(g_languageWorker, INFINITE);
-        CloseHandle(g_languageWorker);
-        g_languageWorker = nullptr;
-    }
-    if (auto event = localization::downloadEvent.exchange(nullptr)) CloseHandle(event);
     if (g_updateWorker)
     {
         WaitForSingleObject(g_updateWorker, INFINITE);
