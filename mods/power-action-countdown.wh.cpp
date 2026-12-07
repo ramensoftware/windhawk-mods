@@ -46,8 +46,8 @@ input on other monitors still cancels it.
 The mod targets power actions initiated through the Windows shell. It is loaded
 into:
 
-- `explorer.exe` for classic shell power paths
-- `StartMenuExperienceHost.exe` for the Windows 11 Start menu
+- `explorer.exe` for classic shell power paths and the Start menu overlay
+- `StartMenuExperienceHost.exe` to intercept Windows 11 Start menu power calls
 - `RuntimeBroker.exe` because current Windows 11 builds can delegate Start-menu
   power actions to a runtime broker
 
@@ -97,6 +97,9 @@ constexpr UINT kCancelCountdownMessage = WM_APP + 1;
 constexpr UINT_PTR kCountdownTimerId = 1;
 constexpr UINT kCountdownTimerIntervalMs = 250;
 constexpr NTSTATUS kStatusCancelled = static_cast<NTSTATUS>(0xC0000120L);
+constexpr wchar_t kExplorerCountdownWindowClass[] =
+    L"Windhawk_" WH_MOD_ID L"_CountdownReceiver";
+constexpr DWORD kExplorerCountdownRequestMaxAgeMs = 2000;
 
 enum class PowerAction {
     Shutdown,
@@ -108,6 +111,11 @@ enum class PowerAction {
 enum class CountdownInputSource : WPARAM {
     KeyboardHook,
     MouseHook,
+};
+
+enum class ExplorerCountdownResult : LRESULT {
+    Cancel,
+    Proceed,
 };
 
 struct UiStrings {
@@ -148,6 +156,12 @@ wchar_t g_countdownWindowClassName[96]{};
 HANDLE g_countdownStopEvent = nullptr;
 HANDLE g_countdownIdleEvent = nullptr;
 SRWLOCK g_countdownLifecycleLock = SRWLOCK_INIT;
+
+bool g_isStartMenuHost = false;
+bool g_isExplorer = false;
+UINT g_explorerCountdownMessage = 0;
+HANDLE g_explorerCountdownStopEvent = nullptr;
+HANDLE g_explorerCountdownThread = nullptr;
 
 thread_local bool g_bypassHooks = false;
 
@@ -429,8 +443,11 @@ LRESULT CALLBACK CountdownWindowProc(HWND hWnd,
 
     switch (message) {
         case WM_CREATE:
-            SetTimer(hWnd, kCountdownTimerId,
-                     kCountdownTimerIntervalMs, nullptr);
+            if (!SetTimer(hWnd, kCountdownTimerId,
+                          kCountdownTimerIntervalMs, nullptr)) {
+                Wh_Log(L"Couldn't start countdown timer: %lu", GetLastError());
+                return -1;
+            }
             return 0;
 
         case WM_TIMER: {
@@ -796,30 +813,11 @@ bool WaitForCountdownWithoutPumpingPostedMessages(HANDLE doneEvent) {
     }
 }
 
-bool RunCountdown(PowerAction action, int seconds) {
-    HANDLE mutex = AcquireCountdownMutex();
-    if (mutex == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"A countdown is already active; blocking duplicate action");
-        return false;
-    }
-
-    if (!mutex) {
-        Wh_Log(L"CreateMutexW failed: %lu; allowing power action",
-               GetLastError());
-        return true;
-    }
-
-    CountdownActivityGuard activity;
-    if (!activity.Begin()) {
-        ReleaseCountdownMutex(mutex);
-        return true;
-    }
-
+bool RunLocalCountdown(PowerAction action, int seconds, bool dispatchComCalls) {
     HANDLE doneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!doneEvent) {
         Wh_Log(L"CreateEventW failed: %lu; allowing power action",
                GetLastError());
-        ReleaseCountdownMutex(mutex);
         return true;
     }
 
@@ -840,12 +838,14 @@ bool RunCountdown(PowerAction action, int seconds) {
         Wh_Log(L"CreateThread failed: %lu; allowing power action",
                GetLastError());
         CloseHandle(doneEvent);
-        ReleaseCountdownMutex(mutex);
         return true;
     }
 
+    // The Explorer receiver has a dedicated thread with no COM calls to dispatch.
     const bool waited =
-        WaitForCountdownWithoutPumpingPostedMessages(doneEvent);
+        dispatchComCalls
+            ? WaitForCountdownWithoutPumpingPostedMessages(doneEvent)
+            : WaitForSingleObject(doneEvent, INFINITE) == WAIT_OBJECT_0;
     if (!waited) {
         SetEvent(g_countdownStopEvent);
     }
@@ -857,11 +857,137 @@ bool RunCountdown(PowerAction action, int seconds) {
 
     CloseHandle(thread);
     CloseHandle(doneEvent);
-    ReleaseCountdownMutex(mutex);
+    return waited ? context.proceed : true;
+}
 
-    const bool proceed = waited ? context.proceed : true;
+bool RunCountdownInExplorer(PowerAction action) {
+    DWORD shellProcessId = 0;
+    GetWindowThreadProcessId(GetShellWindow(), &shellProcessId);
+
+    if (g_explorerCountdownMessage && shellProcessId) {
+        HWND receiver = nullptr;
+        while ((receiver = FindWindowExW(HWND_MESSAGE, receiver,
+                                        kExplorerCountdownWindowClass, nullptr))) {
+            DWORD receiverProcessId = 0;
+            GetWindowThreadProcessId(receiver, &receiverProcessId);
+            if (receiverProcessId != shellProcessId) {
+                continue;
+            }
+
+            AllowSetForegroundWindow(shellProcessId);
+            DWORD_PTR result = 0;
+            SetLastError(ERROR_SUCCESS);
+            // The receiver intentionally stops pumping messages while waiting
+            // for the overlay. Use the deadline without the hung-thread heuristic.
+            if (!SendMessageTimeoutW(
+                    receiver, g_explorerCountdownMessage,
+                    static_cast<WPARAM>(action),
+                    static_cast<LPARAM>(GetTickCount64()),
+                    SMTO_BLOCK | SMTO_ERRORONEXIT,
+                    kMaximumCountdownSeconds * 1000 + 5000, &result)) {
+                const DWORD error = GetLastError();
+                Wh_Log(L"Explorer countdown request failed: %lu", error);
+                // A denied message never reached the receiver. Other failures
+                // may have left an active countdown, so cancel this request.
+                return error == ERROR_ACCESS_DENIED;
+            }
+            return result ==
+                   static_cast<DWORD_PTR>(ExplorerCountdownResult::Proceed);
+        }
+    }
+
+    Wh_Log(L"Explorer countdown receiver unavailable; allowing power action");
+    return true;
+}
+
+bool RunCountdown(PowerAction action, int seconds, bool dispatchComCalls = true) {
+    HANDLE mutex = AcquireCountdownMutex();
+    if (mutex == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"A countdown is already active; blocking duplicate action");
+        return false;
+    }
+
+    if (!mutex) {
+        Wh_Log(L"CreateMutexW failed: %lu; allowing power action",
+               GetLastError());
+        return true;
+    }
+
+    bool proceed = true;
+    {
+        CountdownActivityGuard activity;
+        if (activity.Begin()) {
+            proceed = g_isStartMenuHost
+                          ? RunCountdownInExplorer(action) &&
+                                !g_unloading.load(std::memory_order_acquire)
+                          : RunLocalCountdown(action, seconds, dispatchComCalls);
+        }
+    }
+    ReleaseCountdownMutex(mutex);
     Wh_Log(L"Countdown result: %ls", proceed ? L"execute" : L"cancel");
     return proceed;
+}
+
+LRESULT CALLBACK ExplorerCountdownWindowProc(HWND hWnd, UINT message,
+                                             WPARAM wParam, LPARAM lParam) {
+    if (message != g_explorerCountdownMessage) {
+        return DefWindowProcW(hWnd, message, wParam, lParam);
+    }
+
+    // This message can cross integrity levels. It only requests UI and can
+    // never initiate a power action. Ignore posted or stale requests.
+    if (!(InSendMessageEx(nullptr) & ISMEX_SEND) ||
+        g_unloading.load(std::memory_order_acquire) ||
+        wParam > static_cast<WPARAM>(PowerAction::Hibernate) ||
+        GetTickCount64() - static_cast<ULONGLONG>(lParam) >
+            kExplorerCountdownRequestMaxAgeMs) {
+        return static_cast<LRESULT>(ExplorerCountdownResult::Cancel);
+    }
+
+    const auto action = static_cast<PowerAction>(wParam);
+    const int seconds = GetCountdownSeconds(action);
+    const bool proceed = seconds == 0 || RunCountdown(action, seconds, false);
+    return static_cast<LRESULT>(proceed ? ExplorerCountdownResult::Proceed
+                                        : ExplorerCountdownResult::Cancel);
+}
+
+DWORD WINAPI ExplorerCountdownThread(void*) {
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = ExplorerCountdownWindowProc;
+    windowClass.hInstance = g_modModule;
+    windowClass.lpszClassName = kExplorerCountdownWindowClass;
+    if (!RegisterClassExW(&windowClass)) {
+        Wh_Log(L"Couldn't register Explorer countdown receiver: %lu", GetLastError());
+        return 0;
+    }
+
+    HWND receiver = CreateWindowExW(0, kExplorerCountdownWindowClass, nullptr,
+                                    0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                    g_modModule, nullptr);
+    if (!receiver) {
+        Wh_Log(L"Couldn't create Explorer countdown receiver: %lu", GetLastError());
+    } else if (!ChangeWindowMessageFilterEx(
+                   receiver, g_explorerCountdownMessage, MSGFLT_ALLOW, nullptr)) {
+        Wh_Log(L"Couldn't enable Start menu countdown requests: %lu", GetLastError());
+    } else {
+        Wh_Log(L"Explorer countdown receiver ready");
+        while (MsgWaitForMultipleObjectsEx(
+                   1, &g_explorerCountdownStopEvent, INFINITE, QS_ALLINPUT,
+                   MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1) {
+            MSG message;
+            while (WaitForSingleObject(g_explorerCountdownStopEvent, 0) == WAIT_TIMEOUT &&
+                   PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                DispatchMessageW(&message);
+            }
+        }
+    }
+
+    if (receiver) {
+        DestroyWindow(receiver);
+    }
+    UnregisterClassW(kExplorerCountdownWindowClass, g_modModule);
+    return 0;
 }
 
 bool IsLocalMachineName(const wchar_t* machineName) {
@@ -1175,6 +1301,15 @@ BOOL Wh_ModInit() {
     Wh_Log(L"Initializing in process %lu: %ls",
            GetCurrentProcessId(), processPath);
 
+    const wchar_t* fileName = wcsrchr(processPath, L'\\');
+    fileName = fileName ? fileName + 1 : processPath;
+    g_isStartMenuHost = _wcsicmp(fileName, L"StartMenuExperienceHost.exe") == 0;
+    g_isExplorer = _wcsicmp(fileName, L"explorer.exe") == 0;
+    if (g_isStartMenuHost || g_isExplorer) {
+        g_explorerCountdownMessage = RegisterWindowMessageW(
+            L"Windhawk_" WH_MOD_ID L"_StartCountdown");
+    }
+
     if (!InitializeModModuleHandle()) {
         Wh_Log(L"Couldn't resolve the mod module handle: %lu",
                GetLastError());
@@ -1242,6 +1377,21 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    if (!g_isExplorer || !g_explorerCountdownMessage) {
+        return;
+    }
+
+    g_explorerCountdownStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_explorerCountdownStopEvent) {
+        g_explorerCountdownThread = CreateThread(
+            nullptr, 0, ExplorerCountdownThread, nullptr, 0, nullptr);
+    }
+    if (!g_explorerCountdownThread) {
+        Wh_Log(L"Couldn't start Explorer countdown receiver: %lu", GetLastError());
+    }
+}
+
 void Wh_ModBeforeUninit() {
     AcquireSRWLockExclusive(&g_countdownLifecycleLock);
     g_unloading.store(true, std::memory_order_release);
@@ -1249,6 +1399,19 @@ void Wh_ModBeforeUninit() {
         SetEvent(g_countdownStopEvent);
     }
     ReleaseSRWLockExclusive(&g_countdownLifecycleLock);
+
+    if (g_explorerCountdownStopEvent) {
+        SetEvent(g_explorerCountdownStopEvent);
+    }
+    if (g_explorerCountdownThread) {
+        WaitForSingleObject(g_explorerCountdownThread, INFINITE);
+        CloseHandle(g_explorerCountdownThread);
+        g_explorerCountdownThread = nullptr;
+    }
+    if (g_explorerCountdownStopEvent) {
+        CloseHandle(g_explorerCountdownStopEvent);
+        g_explorerCountdownStopEvent = nullptr;
+    }
 
     if (g_countdownIdleEvent) {
         if (WaitForSingleObject(g_countdownIdleEvent, INFINITE) == WAIT_FAILED) {
