@@ -173,6 +173,7 @@ This is caused by default by the AccentBlur API.❕
 #include <vssym32.h>
 #include <uxtheme.h>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <array>
 #include <d2d1.h>
@@ -470,20 +471,24 @@ static decltype(&DefWindowProcW) DefWindowProc_orig = nullptr;
 VOID NewWindowShown(HWND);
 VOID HandleEffects(HWND hWnd);
 
-std::wstring GetWindowClass(HWND hWnd)
+inline int GetWindowClassBuf(HWND hWnd, WCHAR (&buffer)[256])
 {
-    if (!hWnd)
-        return L"";
-    WCHAR buffer[MAX_PATH];
-    GetClassNameW(hWnd, buffer, MAX_PATH);
-    return buffer;
+    if (!hWnd) {
+        buffer[0] = L'\0';
+        return 0;
+    }
+    int len = GetClassNameW(hWnd, buffer, ARRAYSIZE(buffer));
+    if (len <= 0) {
+        buffer[0] = L'\0';
+        return 0;
+    }
+    return len;
 }
 
 BOOL IsWindowClass(HWND hWnd, LPCWSTR className)
 {
-    if (!hWnd)
-        return FALSE;
-    return GetWindowClass(hWnd) == className;
+    WCHAR buffer[256];
+    return GetWindowClassBuf(hWnd, buffer) > 0 && wcscmp(buffer, className) == 0;
 }
 
 BOOL IsWindowCloaked(HWND hwnd) {
@@ -493,15 +498,28 @@ BOOL IsWindowCloaked(HWND hwnd) {
            isCloaked;
 }
 
+BOOL IsFlyoutClassName(LPCWSTR cls)
+{
+    return wcscmp(cls, TOOLTIPS_CLASS) == 0
+        || wcscmp(cls, L"DropDown") == 0
+        || wcscmp(cls, L"ViewControlClass") == 0
+        || wcscmp(cls, MENUPOPUP_CLASS) == 0
+        || wcscmp(cls, L"MicrosoftWindowsTooltip") == 0
+        || wcscmp(cls, L"BaseBar") == 0; // Support m417z Folder Hover Menu mod
+}
+
 BOOL isWindowFlyout(HWND hWnd)
 {
-    return IsWindowClass(hWnd, TOOLTIPS_CLASS) || IsWindowClass(hWnd, L"DropDown") || IsWindowClass(hWnd, L"ViewControlClass") 
-           || IsWindowClass(hWnd, MENUPOPUP_CLASS) || IsWindowClass(hWnd, L"MicrosoftWindowsTooltip") ||IsWindowClass(hWnd, L"BaseBar"); // Support m417z Folder Hover Menu mod
+    WCHAR cls[256];
+    return GetWindowClassBuf(hWnd, cls) > 0 && IsFlyoutClassName(cls);
 }
 
 BOOL IsWindowEligible(HWND hWnd) 
 {       
-    if (isWindowFlyout(hWnd) && g_settings.FlyoutsEffects)
+    WCHAR cls[256];
+    int clsLen = GetWindowClassBuf(hWnd, cls);
+
+    if (g_settings.FlyoutsEffects && clsLen > 0 && IsFlyoutClassName(cls))
         return TRUE;
     
     LONG_PTR styleEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
@@ -515,12 +533,12 @@ BOOL IsWindowEligible(HWND hWnd)
     BOOL hasCaptionButtons = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) != 0;
     BOOL hasSystemMenu = (style & WS_SYSMENU) != 0;
     BOOL hasThickFrame = (style & WS_THICKFRAME) == WS_THICKFRAME;
-    BOOL isWindowCEF = (IsWindowClass(hWnd, L"Chrome_WidgetWin_1") || IsWindowClass(hWnd, L"Chrome_WidgetWin_0"));
+    BOOL isWindowCEF = clsLen > 0 && (wcscmp(cls, L"Chrome_WidgetWin_1") == 0 || wcscmp(cls, L"Chrome_WidgetWin_0") == 0);
 
     // https://devblogs.microsoft.com/oldnewthing/20200302-00/?p=103507
     // Allow containers of Windows Store apps (WinStore.exe, Settings.exe, etc.)
     // Allow also Chromium Embedded Framework (Brave.exe) created as cloaked.
-    if (IsWindowCloaked(hWnd) && !IsWindowClass(hWnd, L"ApplicationFrameWindow") && !isWindowCEF)
+    if (IsWindowCloaked(hWnd) && !isWindowCEF && (clsLen == 0 || wcscmp(cls, L"ApplicationFrameWindow") != 0))
         return FALSE;
 
     // Windows become disabled even when they are displayed (e.g. Recycle Bin) when a pop-up window opens in front.
@@ -698,9 +716,10 @@ COLORREF GetAccentColor()
     
     if (s_GetImmersiveColorFromColorSetEx && s_GetImmersiveColorTypeFromName && s_GetImmersiveUserColorSetPreference) 
     {
+        static const DWORD s_colorType = s_GetImmersiveColorTypeFromName(L"ImmersiveStartHoverBackground");
         AccentClr = s_GetImmersiveColorFromColorSetEx(
             s_GetImmersiveUserColorSetPreference(FALSE, FALSE),
-            s_GetImmersiveColorTypeFromName(L"ImmersiveStartHoverBackground"),
+            s_colorType,
             TRUE,
             0
         );
@@ -766,13 +785,18 @@ D2D1_COLOR_F IsAccentColorPossibleD2D(BYTE R, BYTE G, BYTE B, AccentColorShade A
 }
 
 HRESULT WINAPI HookedDwmSetWindowAttribute(HWND hWnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute)
-{    
+{
+    if (dwAttribute != DWMWA_WINDOW_CORNER_PREFERENCE
+        && dwAttribute != DWMWA_SYSTEMBACKDROP_TYPE
+        && dwAttribute != DWMWA_USE_HOSTBACKDROPBRUSH)
+        return DwmSetWindowAttribute_orig(hWnd, dwAttribute, pvAttribute, cbAttribute);
+
     if(!IsWindowEligible(hWnd))
         return DwmSetWindowAttribute_orig(hWnd, dwAttribute, pvAttribute, cbAttribute);
     
     // Popup menus (#32768) pass here by default to paint 
     // handle by the internal uxtheme function CThemeMenuPopup::EnableRoundedCorners()
-    if (IsWindowClass(hWnd, MENUPOPUP_CLASS) && g_settings.FlyoutsEffects && dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE) {
+    if (dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE && g_settings.FlyoutsEffects && IsWindowClass(hWnd, MENUPOPUP_CLASS)) {
         UINT menuCornerRadius = DWMWCP_ROUND;
         return DwmSetWindowAttribute_orig(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &menuCornerRadius, sizeof(menuCornerRadius));
     }
@@ -834,19 +858,112 @@ HWND WINAPI HookedNtUserCreateWindowEx(DWORD dwExStyle,
     return hWnd;
 }
 
-std::wstring GetThemeClass(HTHEME hTheme) 
+enum class ThemeClass : uint8_t
+{
+    Unknown = 0,
+    AddressBand,
+    AeroWizard,
+    AeroWizardStyle,
+    Button,
+    ChartView,
+    ComboBox,
+    Combobox,
+    CommandModule,
+    CommonItemsDialog,
+    ControlPanel,
+    ControlPanelStyle,
+    DragDrop,
+    Edit,
+    Header,
+    ItemsView,
+    ListView,
+    Listbox,
+    Menu,
+    MonthCal,
+    Navigation,
+    PreviewPane,
+    Progress,
+    Rebar,
+    ScrollBar,
+    ScrollbarStyle,
+    SearchBox,
+    SearchEditBox,
+    Spin,
+    Static,
+    Status,
+    Tab,
+    TaskDialog,
+    TaskDialogStyle,
+    TaskManager,
+    Toolbar,
+    Tooltip,
+    TrackBar,
+    TreeView,
+};
+
+constexpr uint32_t ThemeClassHash(LPCWSTR s)
+{
+    uint32_t h = 2166136261u;
+    while (*s) {
+        h ^= static_cast<uint32_t>(*s++);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+ThemeClass GetThemeClassId(HTHEME hTheme)
 {
     typedef HRESULT(WINAPI* pGetThemeClass)(HTHEME, LPCTSTR, INT);
     static auto GetClassName = (pGetThemeClass)GetProcAddress(GetModuleHandleW(L"uxtheme"), MAKEINTRESOURCEA(74));
+    if (!hTheme || !GetClassName)
+        return ThemeClass::Unknown;
 
-    std::wstring ret;
-    if (GetClassName)
+    WCHAR buffer[256];
+    if (FAILED(GetClassName(hTheme, buffer, ARRAYSIZE(buffer))))
+        return ThemeClass::Unknown;
+
+    switch (ThemeClassHash(buffer))
     {
-        WCHAR buffer[255] = { 0 };
-        HRESULT hr = GetClassName(hTheme, buffer, 255);
-        return SUCCEEDED(hr) ? buffer : L"";
+        case ThemeClassHash(L"AddressBand"):       return wcscmp(buffer, L"AddressBand") == 0 ? ThemeClass::AddressBand : ThemeClass::Unknown;
+        case ThemeClassHash(L"AeroWizard"):        return wcscmp(buffer, L"AeroWizard") == 0 ? ThemeClass::AeroWizard : ThemeClass::Unknown;
+        case ThemeClassHash(L"AeroWizardStyle"):   return wcscmp(buffer, L"AeroWizardStyle") == 0 ? ThemeClass::AeroWizardStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"Button"):            return wcscmp(buffer, L"Button") == 0 ? ThemeClass::Button : ThemeClass::Unknown;
+        case ThemeClassHash(L"ChartView"):         return wcscmp(buffer, L"ChartView") == 0 ? ThemeClass::ChartView : ThemeClass::Unknown;
+        case ThemeClassHash(L"ComboBox"):          return wcscmp(buffer, L"ComboBox") == 0 ? ThemeClass::ComboBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Combobox"):          return wcscmp(buffer, L"Combobox") == 0 ? ThemeClass::Combobox : ThemeClass::Unknown;
+        case ThemeClassHash(L"CommandModule"):     return wcscmp(buffer, L"CommandModule") == 0 ? ThemeClass::CommandModule : ThemeClass::Unknown;
+        case ThemeClassHash(L"CommonItemsDialog"): return wcscmp(buffer, L"CommonItemsDialog") == 0 ? ThemeClass::CommonItemsDialog : ThemeClass::Unknown;
+        case ThemeClassHash(L"ControlPanel"):      return wcscmp(buffer, L"ControlPanel") == 0 ? ThemeClass::ControlPanel : ThemeClass::Unknown;
+        case ThemeClassHash(L"ControlPanelStyle"): return wcscmp(buffer, L"ControlPanelStyle") == 0 ? ThemeClass::ControlPanelStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"DragDrop"):          return wcscmp(buffer, L"DragDrop") == 0 ? ThemeClass::DragDrop : ThemeClass::Unknown;
+        case ThemeClassHash(L"Edit"):              return wcscmp(buffer, L"Edit") == 0 ? ThemeClass::Edit : ThemeClass::Unknown;
+        case ThemeClassHash(L"Header"):            return wcscmp(buffer, L"Header") == 0 ? ThemeClass::Header : ThemeClass::Unknown;
+        case ThemeClassHash(L"ItemsView"):         return wcscmp(buffer, L"ItemsView") == 0 ? ThemeClass::ItemsView : ThemeClass::Unknown;
+        case ThemeClassHash(L"ListView"):          return wcscmp(buffer, L"ListView") == 0 ? ThemeClass::ListView : ThemeClass::Unknown;
+        case ThemeClassHash(L"Listbox"):           return wcscmp(buffer, L"Listbox") == 0 ? ThemeClass::Listbox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Menu"):              return wcscmp(buffer, L"Menu") == 0 ? ThemeClass::Menu : ThemeClass::Unknown;
+        case ThemeClassHash(L"MonthCal"):          return wcscmp(buffer, L"MonthCal") == 0 ? ThemeClass::MonthCal : ThemeClass::Unknown;
+        case ThemeClassHash(L"Navigation"):        return wcscmp(buffer, L"Navigation") == 0 ? ThemeClass::Navigation : ThemeClass::Unknown;
+        case ThemeClassHash(L"PreviewPane"):       return wcscmp(buffer, L"PreviewPane") == 0 ? ThemeClass::PreviewPane : ThemeClass::Unknown;
+        case ThemeClassHash(L"Progress"):          return wcscmp(buffer, L"Progress") == 0 ? ThemeClass::Progress : ThemeClass::Unknown;
+        case ThemeClassHash(L"Rebar"):             return wcscmp(buffer, L"Rebar") == 0 ? ThemeClass::Rebar : ThemeClass::Unknown;
+        case ThemeClassHash(L"ScrollBar"):         return wcscmp(buffer, L"ScrollBar") == 0 ? ThemeClass::ScrollBar : ThemeClass::Unknown;
+        case ThemeClassHash(L"ScrollbarStyle"):    return wcscmp(buffer, L"ScrollbarStyle") == 0 ? ThemeClass::ScrollbarStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"SearchBox"):         return wcscmp(buffer, L"SearchBox") == 0 ? ThemeClass::SearchBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"SearchEditBox"):     return wcscmp(buffer, L"SearchEditBox") == 0 ? ThemeClass::SearchEditBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Spin"):              return wcscmp(buffer, L"Spin") == 0 ? ThemeClass::Spin : ThemeClass::Unknown;
+        case ThemeClassHash(L"Static"):            return wcscmp(buffer, L"Static") == 0 ? ThemeClass::Static : ThemeClass::Unknown;
+        case ThemeClassHash(L"Status"):            return wcscmp(buffer, L"Status") == 0 ? ThemeClass::Status : ThemeClass::Unknown;
+        case ThemeClassHash(L"Tab"):               return wcscmp(buffer, L"Tab") == 0 ? ThemeClass::Tab : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskDialog"):        return wcscmp(buffer, L"TaskDialog") == 0 ? ThemeClass::TaskDialog : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskDialogStyle"):   return wcscmp(buffer, L"TaskDialogStyle") == 0 ? ThemeClass::TaskDialogStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskManager"):       return wcscmp(buffer, L"TaskManager") == 0 ? ThemeClass::TaskManager : ThemeClass::Unknown;
+        case ThemeClassHash(L"Toolbar"):           return wcscmp(buffer, L"Toolbar") == 0 ? ThemeClass::Toolbar : ThemeClass::Unknown;
+        case ThemeClassHash(L"Tooltip"):           return wcscmp(buffer, L"Tooltip") == 0 ? ThemeClass::Tooltip : ThemeClass::Unknown;
+        case ThemeClassHash(L"TrackBar"):          return wcscmp(buffer, L"TrackBar") == 0 ? ThemeClass::TrackBar : ThemeClass::Unknown;
+        case ThemeClassHash(L"TreeView"):          return wcscmp(buffer, L"TreeView") == 0 ? ThemeClass::TreeView : ThemeClass::Unknown;
+        default:                                  return ThemeClass::Unknown;
     }
-    return ret;
 }
 
 // Alpha gamma correction LUT — built once at process startup.
@@ -894,9 +1011,7 @@ BOOL ExtTextOutBkPaint(HDC hdc, LPCRECT lprect, UINT options)
         }
     }
     else {
-        HBRUSH brush = CreateSolidBrush(GetBkColor(hdc));
-        FillRect(hdc, lprect, brush);
-        DeleteObject(brush);
+        ExtTextOutW_orig(hdc, 0, 0, ETO_OPAQUE, lprect, nullptr, 0, nullptr);
     }
     return TRUE;
 }
@@ -914,9 +1029,10 @@ BOOL ExtTextOutComposition(HDC hdc, HPAINTBUFFER hpb, LPCRECT pTextRect)
     INT txtRcHeight = RECTHEIGHT(pTextRect);
     INT txtRcWidth = RECTWIDTH(pTextRect);
     
-    BYTE pxBlue = GetBValue(GetTextColor(hdc));
-    BYTE pxGreen = GetGValue(GetTextColor(hdc));
-    BYTE pxRed = GetRValue(GetTextColor(hdc));
+    COLORREF textColor = GetTextColor(hdc);
+    BYTE pxBlue = GetBValue(textColor);
+    BYTE pxGreen = GetGValue(textColor);
+    BYTE pxRed = GetRValue(textColor);
     
     // Alpha composition
     for (INT cy = 0; cy < txtRcHeight; ++cy) {
@@ -924,7 +1040,7 @@ BOOL ExtTextOutComposition(HDC hdc, HPAINTBUFFER hpb, LPCRECT pTextRect)
         for (INT cx = 0; cx < txtRcWidth; ++cx) {
             RGBQUAD& px = row[cx];
             // Avoid background pixels
-            if ((px.rgbBlue | px.rgbGreen | px.rgbRed) == 0)
+            if (((*reinterpret_cast<const DWORD*>(&px)) & 0x00FFFFFF) == 0)
                 continue;
             
             // Greyscale alpha
@@ -987,10 +1103,9 @@ VOID ExtTextOutDxWidth(UINT options, const INT* lpDx, UINT c, SIZE& textSize)
 
 // Calculate text boundaries
 BOOL ExtTextOutCalcRect(HDC hdc, POINT point, UINT options, RECT& textRect,
-                        LPCRECT lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+                        LPCRECT lprect, LPCWSTR lpString, UINT c, const INT* lpDx, UINT ta)
 {
     SIZE textSize = {0};
-    UINT ta = GetTextAlign(hdc);
 
     BOOL res = (options & ETO_GLYPH_INDEX)
         ? GetTextExtentPointI(hdc, (WORD*)lpString, c, &textSize)
@@ -1015,17 +1130,6 @@ BOOL ExtTextOutCalcRect(HDC hdc, POINT point, UINT options, RECT& textRect,
     return !IsRectEmpty(&textRect);
 }
 
-BOOL ExtTextOutShouldSkip(HDC hdc, UINT options, LPCRECT lprect, LPCWSTR lpString, INT c)
-{
-    if (!hdc || !lpString || !c || !options || GetTextAlign(hdc) & TA_UPDATECP)
-        return TRUE;
-    
-    if (options & (ETO_OPAQUE | ETO_CLIPPED) && (!lprect || IsRectEmpty(lprect)))
-        return TRUE;
-    
-    return FALSE;
-}
-
 BOOL WINAPI HookedExtTextOutW(
     HDC hdc,
     INT x,
@@ -1036,11 +1140,18 @@ BOOL WINAPI HookedExtTextOutW(
     UINT c,
     const INT* lpDx)
 {   
-    if (ExtTextOutShouldSkip(hdc, options, lprect, lpString, c))
+    if (!hdc || !lpString || !c || !options)
+        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+
+    if ((options & (ETO_OPAQUE | ETO_CLIPPED)) && (!lprect || IsRectEmpty(lprect)))
+        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+
+    UINT ta = GetTextAlign(hdc);
+    if (ta & TA_UPDATECP)
         return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
 
     RECT textRect {0};
-    if (!ExtTextOutCalcRect(hdc, {x, y}, options, textRect, lprect, lpString, c, lpDx))
+    if (!ExtTextOutCalcRect(hdc, {x, y}, options, textRect, lprect, lpString, c, lpDx, ta))
         return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
 
     if (!ExtTextOutBkPaint(hdc, lprect, options))
@@ -1060,7 +1171,7 @@ BOOL WINAPI HookedExtTextOutW(
     }
 
     SelectObject(memDC, GetCurrentObject(hdc, OBJ_FONT));
-    SetTextAlign(memDC, GetTextAlign(hdc));
+    SetTextAlign(memDC, ta);
     SetLayout(memDC, GetLayout(hdc));
     SetBkMode(memDC, TRANSPARENT);
     SetTextColor(memDC, RGB(255, 255, 255)); // White text mask
@@ -1131,7 +1242,7 @@ INT WINAPI HookedDrawTextW(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, 
         return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
     
     HWND hWnd = WindowFromDC(hdc);
-    if (GetWindowClass(hWnd) == L"SysLink")
+    if (IsWindowClass(hWnd, L"SysLink"))
         SetTextColor(hdc, RGB(255, 255, 255));
 
     return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
@@ -1140,7 +1251,6 @@ INT WINAPI HookedDrawTextW(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, 
 HRESULT WINAPI HookedDrawThemeTextEx(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCWSTR pszText,
     INT cchText, DWORD dwTextFlags, LPRECT pRect, const DTTOPTS* pOptions)
 {
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
     if (pOptions == nullptr) {
         DTTOPTS Options = { sizeof(DTTOPTS) };
         GetThemeColor(hTheme, iPartId, iStateId, TMT_TEXTCOLOR, &Options.crText);
@@ -1423,323 +1533,363 @@ VOID ColorizeSysColors()
 HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT iPropId, COLORREF *pColor) 
 {
     HRESULT hr = GetThemeColor_orig(hTheme, iPartId, iStateId, iPropId, pColor);
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    switch (GetThemeClassId(hTheme))
+    {
+        case ThemeClass::ItemsView:
+            if (iPropId == TMT_TEXTCOLOR && ((iPartId == 4 && iStateId == 1) || iPartId == 5)) {
+                *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
+                return S_OK;
+            }
+            break;
 
-    if (ThemeClassName == L"ItemsView" && iPropId == TMT_TEXTCOLOR && ((iPartId == 4 && iStateId == 1) || iPartId == 5))
-    {
-        *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
-        return S_OK;
-    }
-    if (ThemeClassName == L"ListView" && iPropId == TMT_TEXTCOLOR && iPartId == LVP_LISTITEM)
-    {
-        *pColor = (g_IsSysThemeDarkMode && (iStateId == THEMECLS_COMMONPROPS_PART || iStateId == LISS_SELECTED)) ? RGB(255, 255, 255) : *pColor;
-        *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"ListView" && iPartId == LVP_GROUPHEADER)
-    {
-        *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane" && (iPartId == 5 || iPartId == 7 || iPartId == 6) && iPropId == TMT_FILLCOLOR) {
-        *pColor = (iPartId == 6) ? RGB(192, 192, 192) : RGB(255, 255, 255);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane" && iPropId == TMT_TEXTCOLOR) {
-        *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (iPropId == TMT_TEXTCOLOR && ThemeClassName == L"ControlPanel" && iPartId == CPANEL_HELPLINK) {
-        *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-        return S_OK;
-    }  
-    else if (ThemeClassName == L"ControlPanelStyle" && iPropId == TMT_TEXTCOLOR)
-    {
-        if ((iPartId == CPANEL_BODYTITLE || iPartId == CPANEL_GROUPTEXT || iPartId == CPANEL_MESSAGETEXT 
-            || iPartId == CPANEL_BODYTEXT || iPartId == CPANEL_TITLE || iPartId == CPANEL_CONTENTPANELABEL) && iStateId == 0)
-        {
-            *pColor =  (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == CPANEL_SECTIONTITLELINK && (iStateId == CPCL_NORMAL || iStateId == CPCL_HOT))
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPCL_NORMAL) ? RGB(240, 255, 240) : RGB(224, 255, 224)) : *pColor;
-            return S_OK;                   
-        }
-        else if (iPartId == CPANEL_CONTENTLINK || iPartId == CPANEL_HELPLINK)
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPHL_NORMAL) ? RGB(96, 205, 255) : (iStateId == CPHL_HOT) ? RGB(153, 236, 255) : 
-                      (iStateId == CPHL_PRESSED) ? RGB(0, 148, 251) : RGB(96, 96, 96)) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == CPANEL_TASKLINK) 
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPTL_NORMAL) ? RGB(190, 190, 190): (iStateId == CPTL_HOT) ? RGB(255, 255, 255) : 
-                      (iStateId == CPTL_PRESSED) ? RGB(160, 160, 160) : (iStateId == CPTL_DISABLED) ? RGB(96, 96, 96) : RGB(255, 255, 255)) : *pColor;
-            return S_OK;
-        }
-    }     
-    else if (ThemeClassName == L"ControlPanelStyle" && iPropId == TMT_FILLCOLORHINT && (iPartId == CPANEL_CONTENTPANELINE && iStateId == 0))
-    {
-        *pColor = RGB(64, 64, 64);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"CommandModule" && iPropId == TMT_TEXTCOLOR)
-    {
-        // TASKBUTTON
-        if(iPartId == 3 && iStateId == 1)
-        {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        // LYBRARYPANETOPVIEW
-        else if (iPartId == 9)
-        {
-            *pColor = (iStateId == 1) ? RGB(96, 205, 255) : (iStateId == 2) ? RGB(153, 236, 255) : (iStateId == 3) ? RGB(0, 148, 251) : RGB(96, 96, 96);
-            return S_OK;
-        }  
-    }
-    else if (ThemeClassName == L"TaskDialogStyle" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == TDLG_MAININSTRUCTIONPANE) {
-            *pColor = RGB(96, 205, 255);
-            return S_OK;
-        }
-        else if (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_VERIFICATIONTEXT) {
-            *pColor =  (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Button" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == BP_PUSHBUTTON && iStateId != PBS_DISABLED)
-        {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId != BP_PUSHBUTTON)
-        {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
-            return S_OK;
-        }   
-    }
-    else if (ThemeClassName == L"Static")
-    {
-        *pColor = (g_IsSysThemeDarkMode && *pColor < RGB(16, 16, 16)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"TreeView" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Tab" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iStateId == CSTB_HOT)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(224, 224, 224) : *pColor;
-        else if (iStateId == CSTB_SELECTED)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        else
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Edit" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == 1) {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == THEMECLS_COMMONPROPS_PART) {
-            *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Header" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"SearchEditBox" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (*pColor == 0x006d6d6d) ? ((g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0)) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Combobox" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iStateId != CBXS_DISABLED)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    
-    else if (ThemeClassName == L"Menu" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == MENU_BARITEM && (iStateId != MBI_DISABLED && iStateId != MBI_DISABLEDPUSHED)) {
-            *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        else if ((iPartId == MENU_POPUPITEM || iPartId == 27) && (iStateId != 3 && iStateId != 4)) {
-            *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Menu" && (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT))
-    {
-        *pColor = (g_settings.FlyoutsEffects) ? RGB(0, 0, 0) : (g_settings.FillBg) ? RGB(32, 32, 32) : *pColor;
-        return S_OK;
-    }
-    else if ((ThemeClassName == L"Toolbar") && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == THEMECLS_COMMONPROPS_PART && iStateId != TS_DISABLED) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        if (iStateId == TS_DISABLED) {
-            *pColor = RGB(128,128,128);
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Tooltip" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId== TTP_STANDARD || iPartId == TTP_BALLOON) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        else if (iPartId == TTP_BALLOONTITLE) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(96, 205, 255) : *pColor;
-            return hr;        
-        }        
-    }
-    else if (ThemeClassName == L"DragDrop" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (iStateId == 1) ? ((g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96, 205, 255)) : RGB(255, 255, 255);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"ChartView")
-    {
-        if ((iPartId == 29 || iPartId == 31 || iPartId == 32 || iPartId == 33) && iStateId == 1) {
-            if (iPropId == TMT_FILLCOLOR)
+        case ThemeClass::ListView:
+            if (iPropId == TMT_TEXTCOLOR && iPartId == LVP_LISTITEM) {
+                *pColor = (g_IsSysThemeDarkMode && (iStateId == THEMECLS_COMMONPROPS_PART || iStateId == LISS_SELECTED)) ? RGB(255, 255, 255) : *pColor;
+                *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
+                return S_OK;
+            }
+            if (iPartId == LVP_GROUPHEADER) {
+                *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::PreviewPane:
+            if ((iPartId == 5 || iPartId == 7 || iPartId == 6) && iPropId == TMT_FILLCOLOR) {
+                *pColor = (iPartId == 6) ? RGB(192, 192, 192) : RGB(255, 255, 255);
+                return S_OK;
+            }
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ControlPanel:
+            if (iPropId == TMT_TEXTCOLOR && iPartId == CPANEL_HELPLINK) {
                 *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-            // Instead of the 1st byte of the DWORD/COLORREF variable, the last byte is used as the alpha of the fill color
-            else if (iPropId == TMT_ALPHALEVEL)
-                *pColor = RGB(255, 0, 0);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ControlPanelStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if ((iPartId == CPANEL_BODYTITLE || iPartId == CPANEL_GROUPTEXT || iPartId == CPANEL_MESSAGETEXT 
+                    || iPartId == CPANEL_BODYTEXT || iPartId == CPANEL_TITLE || iPartId == CPANEL_CONTENTPANELABEL) && iStateId == 0)
+                {
+                    *pColor =  (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_SECTIONTITLELINK && (iStateId == CPCL_NORMAL || iStateId == CPCL_HOT))
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPCL_NORMAL) ? RGB(240, 255, 240) : RGB(224, 255, 224)) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_CONTENTLINK || iPartId == CPANEL_HELPLINK)
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPHL_NORMAL) ? RGB(96, 205, 255) : (iStateId == CPHL_HOT) ? RGB(153, 236, 255) : 
+                              (iStateId == CPHL_PRESSED) ? RGB(0, 148, 251) : RGB(96, 96, 96)) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_TASKLINK) 
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPTL_NORMAL) ? RGB(190, 190, 190): (iStateId == CPTL_HOT) ? RGB(255, 255, 255) : 
+                              (iStateId == CPTL_PRESSED) ? RGB(160, 160, 160) : (iStateId == CPTL_DISABLED) ? RGB(96, 96, 96) : RGB(255, 255, 255)) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            if (iPropId == TMT_FILLCOLORHINT && (iPartId == CPANEL_CONTENTPANELINE && iStateId == 0)) {
+                *pColor = RGB(64, 64, 64);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::CommandModule:
+            if (iPropId == TMT_TEXTCOLOR) {
+                // TASKBUTTON
+                if(iPartId == 3 && iStateId == 1)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                // LYBRARYPANETOPVIEW
+                if (iPartId == 9)
+                {
+                    *pColor = (iStateId == 1) ? RGB(96, 205, 255) : (iStateId == 2) ? RGB(153, 236, 255) : (iStateId == 3) ? RGB(0, 148, 251) : RGB(96, 96, 96);
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::TaskDialogStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == TDLG_MAININSTRUCTIONPANE) {
+                    *pColor = RGB(96, 205, 255);
+                    return S_OK;
+                }
+                if (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_VERIFICATIONTEXT) {
+                    *pColor =  (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Button:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == BP_PUSHBUTTON && iStateId != PBS_DISABLED)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId != BP_PUSHBUTTON)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Static:
+            *pColor = (g_IsSysThemeDarkMode && *pColor < RGB(16, 16, 16)) ? RGB(255, 255, 255) : *pColor;
             return S_OK;
-        }
-        if ((iPartId == 34) && iStateId == 1) {
-            if (iPropId == TMT_FILLCOLOR)
-                *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-            else if (iPropId == TMT_ALPHALEVEL)
-                *pColor = RGB(96, 0, 0);
+
+        case ThemeClass::TreeView:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Tab:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iStateId == CSTB_HOT)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(224, 224, 224) : *pColor;
+                else if (iStateId == CSTB_SELECTED)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                else
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Edit:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == 1) {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == THEMECLS_COMMONPROPS_PART) {
+                    *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Header:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::SearchEditBox:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (*pColor == 0x006d6d6d) ? ((g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0)) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Combobox:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iStateId != CBXS_DISABLED)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Menu:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == MENU_BARITEM && (iStateId != MBI_DISABLED && iStateId != MBI_DISABLEDPUSHED)) {
+                    *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if ((iPartId == MENU_POPUPITEM || iPartId == 27) && (iStateId != 3 && iStateId != 4)) {
+                    *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                return hr;
+            }
+            if (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT) {
+                *pColor = (g_settings.FlyoutsEffects) ? RGB(0, 0, 0) : (g_settings.FillBg) ? RGB(32, 32, 32) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Toolbar:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == THEMECLS_COMMONPROPS_PART && iStateId != TS_DISABLED) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if (iStateId == TS_DISABLED) {
+                    *pColor = RGB(128,128,128);
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Tooltip:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if (iPartId == TTP_BALLOONTITLE) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(96, 205, 255) : *pColor;
+                    return hr;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::DragDrop:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (iStateId == 1) ? ((g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96, 205, 255)) : RGB(255, 255, 255);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ChartView:
+            if ((iPartId == 29 || iPartId == 31 || iPartId == 32 || iPartId == 33) && iStateId == 1) {
+                if (iPropId == TMT_FILLCOLOR)
+                    *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
+                // Instead of the 1st byte of the DWORD/COLORREF variable, the last byte is used as the alpha of the fill color
+                else if (iPropId == TMT_ALPHALEVEL)
+                    *pColor = RGB(255, 0, 0);
+                return S_OK;
+            }
+            if ((iPartId == 34) && iStateId == 1) {
+                if (iPropId == TMT_FILLCOLOR)
+                    *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
+                else if (iPropId == TMT_ALPHALEVEL)
+                    *pColor = RGB(96, 0, 0);
+                return S_OK;
+            }
+            return hr;
+
+        case ThemeClass::MonthCal:
+            return hr;
+
+        case ThemeClass::AeroWizardStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = RGB(255, 255, 255);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ScrollbarStyle:
+            if (iPropId == TMT_FILLCOLORHINT) {
+                *pColor = RGB(96, 96, 96);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::TaskManager:
+            switch (iPartId)
+            {
+                case 2: case 41:
+                case 42:
+                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(21, 21, 21) : *pColor;
+                    break;
+                case 3: case 20:
+                case 26:
+                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(0, 0, 0) : *pColor;
+                    break;
+                case 4:
+                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(8, 4, 0) : *pColor;
+                    break;
+                case 5:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(20, 8, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(0, 0, 0);
+                    break;
+                case 6:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(36, 12, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(12, 0, 0);
+                    break;
+                case 7:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(56, 16, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(24, 0, 0);
+                    break;
+                case 8:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(80, 20, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(40, 0, 0);
+                    break;
+                case 9:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(108, 24, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(60, 0, 0);
+                    break;
+                case 10:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(140, 24, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(84, 0, 0);
+                    break;
+                case 11:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(176, 32, 0);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(112, 0, 0);
+                    break;
+                case 12:
+                    if (iPropId == TMT_FILLCOLOR) *pColor = RGB(252, 104, 42);
+                    else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(140, 0, 0);
+                    break;
+                case 13:
+                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(241, 112, 122) : *pColor;
+                    break;
+                case 14: case 15:
+                case 16: case 17:
+                case 18: case 19:
+                case 24: case 25:
+                    *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(255, 255, 255) : *pColor;
+                    break;
+                case 21: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(97, 113, 186) : *pColor; break;
+                case 22: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(68, 79, 125) : *pColor; break;
+                case 23: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(64, 64, 64) : *pColor; break;
+                case 27: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 36, 44) : *pColor; break;
+                case 28: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 40, 56) : *pColor; break;
+                case 29: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 44, 68) : *pColor; break;
+                case 30: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 48, 80) : *pColor; break;
+                case 31: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 92) : *pColor; break;
+                case 32: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 104) : *pColor; break;
+                case 33: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 60, 116) : *pColor; break;
+                case 34: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 64, 128) : *pColor; break;
+                case 35: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 68, 140) : *pColor; break;
+                case 36: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 72, 152) : *pColor; break;
+                case 37: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 76, 164) : *pColor; break;
+                case 38: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(17, 125, 187) : *pColor; break;
+                case 39: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(34, 38, 55) : *pColor; break;
+                case 40: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(35, 45, 71) : *pColor; break;
+            }
             return S_OK;
-        }
+
+        default:
+            break;
     }
-    else if (ThemeClassName == L"MonthCal") {
-        return hr;
-    }
-    else if (ThemeClassName == L"AeroWizardStyle" && iPropId == TMT_TEXTCOLOR)
+
+    if (iPropId == TMT_TEXTCOLOR)
     {
-        *pColor = RGB(255, 255, 255);
+        *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
         return S_OK;
     }
-    else if (ThemeClassName == L"ScrollbarStyle" && iPropId == TMT_FILLCOLORHINT)
+    if (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT)
     {
-        *pColor = RGB(96, 96, 96);
+        *pColor = RGB(0,0,0);
         return S_OK;
     }
-    else if (ThemeClassName == L"TaskManager")
-    {
-        switch (iPartId)
-        {
-            case 2: case 41:
-            case 42:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(21, 21, 21) : *pColor;
-                break;
-            case 3: case 20:
-            case 26:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(0, 0, 0) : *pColor;
-                break;
-            case 4:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(8, 4, 0) : *pColor;
-                break;
-            case 5:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(20, 8, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(0, 0, 0);
-                break;
-            case 6:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(36, 12, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(12, 0, 0);
-                break;
-            case 7:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(56, 16, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(24, 0, 0);
-                break;
-            case 8:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(80, 20, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(40, 0, 0);
-                break;
-            case 9:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(108, 24, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(60, 0, 0);
-                break;
-            case 10:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(140, 24, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(84, 0, 0);
-                break;
-            case 11:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(176, 32, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(112, 0, 0);
-                break;
-            case 12:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(252, 104, 42);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(140, 0, 0);
-                break;
-            case 13:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(241, 112, 122) : *pColor;
-                break;
-            case 14: case 15:
-            case 16: case 17:
-            case 18: case 19:
-            case 24: case 25:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(255, 255, 255) : *pColor;
-                break;
-            case 21: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(97, 113, 186) : *pColor; break;
-            case 22: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(68, 79, 125) : *pColor; break;
-            case 23: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(64, 64, 64) : *pColor; break;
-            case 27: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 36, 44) : *pColor; break;
-            case 28: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 40, 56) : *pColor; break;
-            case 29: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 44, 68) : *pColor; break;
-            case 30: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 48, 80) : *pColor; break;
-            case 31: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 92) : *pColor; break;
-            case 32: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 104) : *pColor; break;
-            case 33: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 60, 116) : *pColor; break;
-            case 34: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 64, 128) : *pColor; break;
-            case 35: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 68, 140) : *pColor; break;
-            case 36: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 72, 152) : *pColor; break;
-            case 37: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 76, 164) : *pColor; break;
-            case 38: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(17, 125, 187) : *pColor; break;
-            case 39: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(34, 38, 55) : *pColor; break;
-            case 40: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(35, 45, 71) : *pColor; break;
-        }
-        return S_OK;
-    }
-    else
-    {
-        if (iPropId == TMT_TEXTCOLOR)
-        {
-            *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        if (iPropId == TMT_FILLCOLOR)
-        {
-            *pColor = RGB(0,0,0);
-            return S_OK;
-        }
-        else if (iPropId == TMT_FILLCOLORHINT)
-        {
-            *pColor = RGB(0,0,0);
-            return S_OK;
-        }
-    }
-    
+
     return hr;
 }
 
@@ -4776,163 +4926,171 @@ HRESULT WINAPI HookedDrawThemeBackground(
     LPCRECT pRect,
     LPCRECT pClipRect)
 {       
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    ThemeClass themeClass = GetThemeClassId(hTheme);
 
-    if (ThemeClassName == L"ScrollBar")
+    switch (themeClass)
     {
-        if (PaintScroll(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Button")
-    {
-        if (PaintPushButton(hdc, iPartId, iStateId, pRect, pClipRect))
-            return S_OK;
-        else if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (iPartId == BP_GROUPBOX)
-        {
-            ScopedTheme hThemeGroupBox(WindowFromDC(hdc), L"Button");
-            if (hTheme == hThemeGroupBox && PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect))
+        case ThemeClass::ScrollBar:
+            if (PaintScroll(hdc, iPartId, iStateId, pRect))
                 return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Tab")
-    {
-        if (PaintTab(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ComboBox")
-    {
-        // The Win32 address bar uses both the "Combobox" and "ComboBox" theme classes along with other classes
-        // ComboBox is used when the address bar is selected, while combobox is used when the drop-down window is open
-        if (SanitizeAddressCombobox(hTheme, hdc, iPartId, iStateId))
-            return S_OK;
-        else if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, TRUE))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Combobox")
-    {
-        if (PaintCombobox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, FALSE))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Listbox")
-    {
-        if (PaintListBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"TrackBar")
-    {
-        if (PaintTrackbar(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        if (PaintTrackbarThumb(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintTrackBarPointedThumb(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Progress")
-    {
-        // The exported GetThemeClass function does not provide
-        // full string of theme class names of derived theme classes
-        // Use the OpenThemeData API instead.
-        ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
-        if (hTheme == hThemeProgress)
-        {
-            if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+            if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
                 return S_OK;
-        }
-        else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
-        {
-            return S_OK;
-        }
-    } 
-    else if (ThemeClassName == L"ListView")
-    {
-        if (PaintListView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"TreeView")
-    {
-        if (PaintTreeViewButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        if (PaintTreeViewGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Header")
-    {
-        if (PaintHeader(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Navigation")
-    {
-        if (PaintNavigationButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Toolbar")
-    {
-        if (iPartId == TP_SPLITBUTTONDROPDOWN)
-        {
-            ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"BB::Toolbar");
-            if (hThemeToolbar && PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect))
+            break;
+
+        case ThemeClass::Button:
+            if (PaintPushButton(hdc, iPartId, iStateId, pRect, pClipRect))
                 return S_OK;
+            if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (iPartId == BP_GROUPBOX)
+            {
+                ScopedTheme hThemeGroupBox(WindowFromDC(hdc), L"Button");
+                if (hTheme == hThemeGroupBox && PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect))
+                    return S_OK;
+            }
+            break;
+
+        case ThemeClass::Tab:
+            if (PaintTab(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::ComboBox:
+            // The Win32 address bar uses both the "Combobox" and "ComboBox" theme classes along with other classes
+            // ComboBox is used when the address bar is selected, while combobox is used when the drop-down window is open
+            if (SanitizeAddressCombobox(hTheme, hdc, iPartId, iStateId))
+                return S_OK;
+            if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, TRUE))
+                return S_OK;
+            break;
+
+        case ThemeClass::Combobox:
+            if (PaintCombobox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, FALSE))
+                return S_OK;
+            break;
+
+        case ThemeClass::Listbox:
+            if (PaintListBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Edit:
+            if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::TrackBar:
+            if (PaintTrackbar(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTrackbarThumb(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTrackBarPointedThumb(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Progress:
+        {
+            // The exported GetThemeClass function does not provide
+            // full string of theme class names of derived theme classes
+            // Use the OpenThemeData API instead.
+            ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+            if (hTheme == hThemeProgress)
+            {
+                if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
+            }
+            else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
+            {
+                return S_OK;
+            }
+            break;
         }
-        if (PaintToolbarButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"AddressBand" || ThemeClassName == L"SearchBox")
-    {
-        if (PaintAddressBand(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Menu")
-    {
-        if (PaintMenu(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        // Force menu white glyphs
-        else if (iPartId <= MENU_SYSTEMRESTORE && iPartId >= MENU_SYSTEMCLOSE && g_IsSysThemeDarkMode) {
-            ScopedTheme hThemeMenu(WindowFromDC(hdc), L"DarkMode::Menu");
-            if (hThemeMenu)
-                return DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
-        }
-    }
-    else if (ThemeClassName == L"DragDrop")
-    {
-        if (PaintDragDrop(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Spin")
-    {
-        if (PaintSpin(hdc, iPartId, iStateId, pRect))
-            return S_OK;
+
+        case ThemeClass::ListView:
+            if (PaintListView(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::TreeView:
+            if (PaintTreeViewButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTreeViewGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Header:
+            if (PaintHeader(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Navigation:
+            if (PaintNavigationButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Toolbar:
+            if (iPartId == TP_SPLITBUTTONDROPDOWN)
+            {
+                ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"BB::Toolbar");
+                if (hThemeToolbar && PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
+            }
+            if (PaintToolbarButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::AddressBand:
+        case ThemeClass::SearchBox:
+            if (PaintAddressBand(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Menu:
+            if (PaintMenu(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            // Force menu white glyphs
+            if (iPartId <= MENU_SYSTEMRESTORE && iPartId >= MENU_SYSTEMCLOSE && g_IsSysThemeDarkMode) {
+                ScopedTheme hThemeMenu(WindowFromDC(hdc), L"DarkMode::Menu");
+                if (hThemeMenu)
+                    return DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
+            }
+            break;
+
+        case ThemeClass::DragDrop:
+            if (PaintDragDrop(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Spin:
+            if (PaintSpin(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        default:
+            break;
     }
 
     HRESULT hr = DrawThemeBackground_orig(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
     
-    if((ThemeClassName == L"Rebar" && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0)
-        || (ThemeClassName == L"Header" && (iPartId == THEMECLS_COMMONPROPS_PART || (iPartId == HP_HEADERITEM && (iStateId == HIS_NORMAL || iStateId == HIS_SORTEDNORMAL || iStateId == HIS_ICONNORMAL))))
-        || (ThemeClassName == L"TaskDialog" && iPartId == TDLG_FOOTNOTEPANE && iStateId == 0)
-        || (ThemeClassName == L"Tab" && iPartId == TABP_PANE)
-        || (ThemeClassName == L"Status" && iPartId == THEMECLS_COMMONPROPS_PART)
-        || (ThemeClassName == L"Tooltip" && (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON || iPartId == TTP_BALLOONSTEM)))
+    if ((themeClass == ThemeClass::Rebar && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0)
+        || (themeClass == ThemeClass::Header && (iPartId == THEMECLS_COMMONPROPS_PART || (iPartId == HP_HEADERITEM && (iStateId == HIS_NORMAL || iStateId == HIS_SORTEDNORMAL || iStateId == HIS_ICONNORMAL))))
+        || (themeClass == ThemeClass::TaskDialog && iPartId == TDLG_FOOTNOTEPANE && iStateId == 0)
+        || (themeClass == ThemeClass::Tab && iPartId == TABP_PANE)
+        || (themeClass == ThemeClass::Status && iPartId == THEMECLS_COMMONPROPS_PART)
+        || (themeClass == ThemeClass::Tooltip && (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON || iPartId == TTP_BALLOONSTEM)))
     {
         FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
-    else if (ThemeClassName == L"Menu" && (iPartId == MENU_BARBACKGROUND || iPartId == MENU_BARITEM))
+    if (themeClass == ThemeClass::Menu && (iPartId == MENU_BARBACKGROUND || iPartId == MENU_BARITEM))
     {
         RECT clipRect{*pRect};
         if (pClipRect)
@@ -4940,7 +5098,7 @@ HRESULT WINAPI HookedDrawThemeBackground(
         FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
-    else if (ThemeClassName == L"Menu" && (iPartId == MENU_POPUPBACKGROUND || iPartId == MENU_POPUPBORDERS || iPartId == MENU_POPUPGUTTER || 
+    if (themeClass == ThemeClass::Menu && (iPartId == MENU_POPUPBACKGROUND || iPartId == MENU_POPUPBORDERS || iPartId == MENU_POPUPGUTTER || 
         iPartId == MENU_POPUPCHECKBACKGROUND || ((iPartId == MENU_POPUPITEM || iPartId == 27) && iStateId != MPI_HOT)))
     {
         RECT clipRect{*pRect};
@@ -4949,13 +5107,13 @@ HRESULT WINAPI HookedDrawThemeBackground(
         if (g_settings.FlyoutsEffects)
             FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         else if (g_settings.FillBg) {
-            HBRUSH brush = CreateSolidBrush(RGB(32, 32, 32));
-            FillRect(hdc, &clipRect, brush);
-            DeleteObject(brush);
+            COLORREF prevClr = SetDCBrushColor(hdc, RGB(32, 32, 32));
+            FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(DC_BRUSH));
+            SetDCBrushColor(hdc, prevClr);
         }
         return S_OK;
     }
-    else if (ThemeClassName == L"Toolbar" && iPartId == THEMECLS_COMMONPROPS_PART) {
+    if (themeClass == ThemeClass::Toolbar && iPartId == THEMECLS_COMMONPROPS_PART) {
         ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"Placesbar::Toolbar");
         if (hThemeToolbar) {
             FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
@@ -4973,94 +5131,103 @@ HRESULT WINAPI HookedDrawThemeBackgroundEx(
     LPCRECT pRect,
     const DTBGOPTS* pOptions)
 {    
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    ThemeClass themeClass = GetThemeClassId(hTheme);
 
-    if (ThemeClassName == L"ScrollBar")
+    switch (themeClass)
     {
-        if (PaintScroll(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ListView")
-    {
-        if (PaintListView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (PaintEditBox(hTheme ,hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Button")
-    {
-        RECT rcClip = *pRect;
-        if(pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
-            rcClip = pOptions->rcClip;
-        if (PaintPushButton(hdc, iPartId, iStateId, pRect, &rcClip))
-            return S_OK;
-        else if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ItemsView")
-    {
-        if (PaintItemsView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Header")
-    {
-        if (PaintHeader(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane")
-    {
-        if (PaintPreviewPaneSeparator(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Progress")
-    {
-        ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
-        if (hTheme == hThemeProgress)
-        {
-            if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+        case ThemeClass::ScrollBar:
+            if (PaintScroll(hdc, iPartId, iStateId, pRect))
                 return S_OK;
-        }
-        else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
+            if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::ListView:
+            if (PaintListView(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Edit:
+            if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Button:
         {
-            return S_OK;
+            RECT rcClip = *pRect;
+            if(pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
+                rcClip = pOptions->rcClip;
+            if (PaintPushButton(hdc, iPartId, iStateId, pRect, &rcClip))
+                return S_OK;
+            if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
         }
-    } 
-    else if (ThemeClassName == L"CommandModule")
-    {
-        if (PaintModuleButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintModuleSplitButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintModuleLocation(hdc, iPartId, iStateId, pRect))
-            return S_OK;
+
+        case ThemeClass::ItemsView:
+            if (PaintItemsView(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Header:
+            if (PaintHeader(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::PreviewPane:
+            if (PaintPreviewPaneSeparator(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Progress:
+        {
+            ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+            if (hTheme == hThemeProgress)
+            {
+                if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
+            }
+            else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
+            {
+                return S_OK;
+            }
+            break;
+        }
+
+        case ThemeClass::CommandModule:
+            if (PaintModuleButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintModuleSplitButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintModuleLocation(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        default:
+            break;
     }
 
     HRESULT hr = DrawThemeBackgroundEx_orig(hTheme, hdc, iPartId, iStateId, pRect, pOptions);
 
-    if ((ThemeClassName == L"Rebar" && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0) 
-        || (ThemeClassName == L"TreeView" && iPartId == THEMECLS_COMMONPROPS_PART))
+    if ((themeClass == ThemeClass::Rebar && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0) 
+        || (themeClass == ThemeClass::TreeView && iPartId == THEMECLS_COMMONPROPS_PART))
     {
         return S_OK;    
     }
-    else if ((ThemeClassName == L"PreviewPane" && iPartId == 1)
-        || (ThemeClassName == L"Header" && iPartId == THEMECLS_COMMONPROPS_PART)
-        || (ThemeClassName == L"CommandModule" && iPartId == 1 && iStateId == 0)
-        || (ThemeClassName == L"TaskDialog" && (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_FOOTNOTESEPARATOR ||  iPartId == TDLG_FOOTNOTEPANE || iPartId == TDLG_SECONDARYPANEL) && iStateId == 0)
-        || (ThemeClassName == L"TaskDialog" && iPartId == TDLG_PRIMARYPANEL)
-        || (ThemeClassName == L"AeroWizard" && (iPartId == AW_TITLEBAR || iPartId == AW_HEADERAREA || iPartId == AW_CONTENTAREA || iPartId == AW_COMMANDAREA))
-        || (ThemeClassName == L"CommonItemsDialog" && iPartId == 1)
-        || (ThemeClassName == L"ControlPanel" && (iPartId == CPANEL_CONTENTPANE || iPartId == CPANEL_CONTENTPANELINE || iPartId == CPANEL_BANNERAREA || iPartId == CPANEL_LARGECOMMANDAREA || iPartId == CPANEL_SMALLCOMMANDAREA)))
+    if ((themeClass == ThemeClass::PreviewPane && iPartId == 1)
+        || (themeClass == ThemeClass::Header && iPartId == THEMECLS_COMMONPROPS_PART)
+        || (themeClass == ThemeClass::CommandModule && iPartId == 1 && iStateId == 0)
+        || (themeClass == ThemeClass::TaskDialog && (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_FOOTNOTESEPARATOR ||  iPartId == TDLG_FOOTNOTEPANE || iPartId == TDLG_SECONDARYPANEL) && iStateId == 0)
+        || (themeClass == ThemeClass::TaskDialog && iPartId == TDLG_PRIMARYPANEL)
+        || (themeClass == ThemeClass::AeroWizard && (iPartId == AW_TITLEBAR || iPartId == AW_HEADERAREA || iPartId == AW_CONTENTAREA || iPartId == AW_COMMANDAREA))
+        || (themeClass == ThemeClass::CommonItemsDialog && iPartId == 1)
+        || (themeClass == ThemeClass::ControlPanel && (iPartId == CPANEL_CONTENTPANE || iPartId == CPANEL_CONTENTPANELINE || iPartId == CPANEL_BANNERAREA || iPartId == CPANEL_LARGECOMMANDAREA || iPartId == CPANEL_SMALLCOMMANDAREA)))
     {
         FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
@@ -5071,9 +5238,7 @@ HRESULT WINAPI HookedDrawThemeBackgroundEx(
 // Remove white rect below menubar (e.g. seen in mmc.exe)
 HRESULT WINAPI HookedDrawThemeEdge(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, const RECT *pDestRect, UINT uEdge, UINT uFlags, RECT *pContentRect)
 {
-    std::wstring ThemeClass = GetThemeClass(hTheme);
-
-    if (ThemeClass == L"Rebar" && iPartId == RP_BAND) {
+    if (iPartId == RP_BAND && GetThemeClassId(hTheme) == ThemeClass::Rebar) {
         FillRect(hdc, pContentRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
@@ -5083,37 +5248,45 @@ HRESULT WINAPI HookedDrawThemeEdge(HTHEME hTheme, HDC hdc, INT iPartId, INT iSta
 
 HRESULT WINAPI HookedGetThemeMargins(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, INT iPropId, RECT* prc, MARGINS *pMargins)
 {
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
-
     auto ret = GetThemeMargins_orig(hTheme, hdc, iPartId, iStateId, iPropId, prc, pMargins);
 
-    if (ThemeClassName == L"Tooltip" && iPartId == TTP_STANDARD) {
-        if (iPropId == TMT_CONTENTMARGINS)
-            *pMargins = {8, 8, 8, 8};
-        else if (iPropId == TMT_CAPTIONMARGINS)
-            *pMargins = {10, 10, 10, 10};
-    }
-    else if (ThemeClassName == L"Menu")
+    if (iPropId != TMT_CONTENTMARGINS && iPropId != TMT_CAPTIONMARGINS && iPropId != TMT_SIZINGMARGINS && iPropId != 10000)
+        return ret;
+
+    switch (GetThemeClassId(hTheme))
     {
-        if (iPartId == MENU_POPUPITEM || iPartId == 27 || iPartId == 26) 
-        {
-            if (iPropId == TMT_CONTENTMARGINS)
-                *pMargins = {2, 2, 4, 4};
-            else if (iPropId == TMT_SIZINGMARGINS)
-                *pMargins = {10, 10, 10, 10};
-            else if (iPropId == 10000)
-                *pMargins = {0, 0, 4, 4};
-        }
-        else if (iPartId == MENU_BARITEM) {
-            if (iPropId == 10000)
+        case ThemeClass::Tooltip:
+            if (iPartId == TTP_STANDARD) {
+                if (iPropId == TMT_CONTENTMARGINS)
+                    *pMargins = {8, 8, 8, 8};
+                else if (iPropId == TMT_CAPTIONMARGINS)
+                    *pMargins = {10, 10, 10, 10};
+            }
+            break;
+
+        case ThemeClass::Menu:
+            if (iPartId == MENU_POPUPITEM || iPartId == 27 || iPartId == 26) 
+            {
+                if (iPropId == TMT_CONTENTMARGINS)
+                    *pMargins = {2, 2, 4, 4};
+                else if (iPropId == TMT_SIZINGMARGINS)
+                    *pMargins = {10, 10, 10, 10};
+                else if (iPropId == 10000)
+                    *pMargins = {0, 0, 4, 4};
+            }
+            else if (iPartId == MENU_BARITEM && iPropId == 10000) {
                 *pMargins = {9, 9, 3, 3};
-        }
+            }
+            break;
+
+        case ThemeClass::Edit:
+            if (iPropId == TMT_SIZINGMARGINS)
+                *pMargins = {8, 8, 8, 8};
+            break;
+
+        default:
+            break;
     }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (iPropId == TMT_SIZINGMARGINS)
-            *pMargins = {8, 8, 8, 8};
-    }   
     
     return ret;
 }
@@ -5121,22 +5294,31 @@ HRESULT WINAPI HookedGetThemeMargins(HTHEME hTheme, HDC hdc, INT iPartId, INT iS
 HRESULT WINAPI HookedGetThemeFont (HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, INT iPropId, LOGFONTW* pFont)
 {
     auto hr = GetThemeFont_orig(hTheme, hdc, iPartId, iStateId, iPropId, pFont);
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
-    
-    if (ThemeClassName == L"Menu" && iPropId == TMT_FONT) 
+    if (iPropId != TMT_FONT)
+        return hr;
+
+    switch (GetThemeClassId(hTheme))
     {
-        // Return if it's not the original font
-        if (wcscmp(pFont->lfFaceName, L"Segoe UI"))
-            return hr;
-        wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Small");
-        pFont->lfHeight = -13;
-        pFont->lfWeight = 400;
-        pFont->lfQuality = CLEARTYPE_QUALITY;
-        pFont->lfPitchAndFamily = DEFAULT_PITCH;
-    }
-    else if (ThemeClassName == L"ControlPanelStyle" && iPartId == CPANEL_TITLE && iPropId == TMT_FONT) {
-        wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Display Semib");
-        pFont->lfHeight = -24;
+        case ThemeClass::Menu:
+            // Return if it's not the original font
+            if (wcscmp(pFont->lfFaceName, L"Segoe UI") != 0)
+                return hr;
+            wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Small");
+            pFont->lfHeight = -13;
+            pFont->lfWeight = 400;
+            pFont->lfQuality = CLEARTYPE_QUALITY;
+            pFont->lfPitchAndFamily = DEFAULT_PITCH;
+            break;
+
+        case ThemeClass::ControlPanelStyle:
+            if (iPartId == CPANEL_TITLE) {
+                wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Display Semib");
+                pFont->lfHeight = -24;
+            }
+            break;
+
+        default:
+            break;
     }
     return hr;
 }
@@ -5160,7 +5342,9 @@ VOID DwmMakeWindowTransparent(HWND hwnd)
 VOID EnableBlurBehind(HWND hWnd)
 {
     // Does not interfere with the Windows Terminal, GameBar overlay
-    if(!(IsWindowClass(hWnd, L"CASCADIA_HOSTING_WINDOW_CLASS") || IsWindowClass(hWnd, L"ApplicationFrameWindow")))
+    WCHAR cls[256];
+    int clsLen = GetWindowClassBuf(hWnd, cls);
+    if (clsLen == 0 || (wcscmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") != 0 && wcscmp(cls, L"ApplicationFrameWindow") != 0))
     {
         ACCENT_POLICY accentPolicy = {};
         WINCOMPATTRDATA winCompositionAttrib = {};
@@ -5231,7 +5415,7 @@ static LRESULT WINAPI HookedDefWindowProcW(HWND hWnd, UINT msg, WPARAM wParam, L
         }
     }   
 
-    if (IsWindowClass(hWnd, L"ViewControlClass") && msg == WM_NCPAINT) {
+    if (msg == WM_NCPAINT && IsWindowClass(hWnd, L"ViewControlClass")) {
         UINT borderType = DWMWCP_ROUND;
         DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &borderType, sizeof(UINT));
     }
@@ -5289,12 +5473,12 @@ VOID DwmSetWindowAttributeHook() {
 HRESULT WINAPI HookedGetThemeTransitionDuration(HTHEME hTheme, INT iPartId, INT iStateIdFrom, INT iStateIdTo, INT iPropId, DWORD *pdwDuration)
 {
     auto hr = GetThemeTransitionDuration_orig(hTheme, iPartId, iStateIdFrom, iStateIdTo, iPropId, pdwDuration);
-    std::wstring ThemeClassStr = GetThemeClass(hTheme);
-    
-    if (ThemeClassStr == L"ScrollBar" && (iPartId == SBP_ARROWBTN || iPartId == SBP_THUMBBTNHORZ || iPartId == SBP_THUMBBTNVERT) && iStateIdTo == SCRBS_NORMAL)
+    if ((((iPartId == SBP_ARROWBTN || iPartId == SBP_THUMBBTNHORZ || iPartId == SBP_THUMBBTNVERT) && iStateIdTo == SCRBS_NORMAL)
+         || (iPartId == SBP_ARROWBTN && iStateIdFrom == SCRBS_HOT && iStateIdTo == SCRBS_HOVER))
+        && GetThemeClassId(hTheme) == ThemeClass::ScrollBar)
+    {
         *pdwDuration = 40;
-    else if (ThemeClassStr == L"ScrollBar" && (iPartId == SBP_ARROWBTN && iStateIdFrom == SCRBS_HOT && iStateIdTo == SCRBS_HOVER))
-        *pdwDuration = 40;
+    }
     
     return hr;
 }
@@ -5313,7 +5497,7 @@ LRESULT STDCALL HookedCThemeMenu_MenuKeyboardMsgProc_orig(INT code, WPARAM wPara
     UINT msg = *reinterpret_cast<DWORD*>(lParam + 16 / archOffset);
     HWND hWnd = *reinterpret_cast<HWND*>(lParam + 24 / archOffset);
 
-    if (IsWindowClass(hWnd, MENUPOPUP_CLASS) && (msg == WM_NCPAINT || msg == WM_PRINT))
+    if ((msg == WM_NCPAINT || msg == WM_PRINT) && IsWindowClass(hWnd, MENUPOPUP_CLASS))
         HandleEffects(hWnd);
 
     return res;
@@ -5322,9 +5506,7 @@ LRESULT STDCALL HookedCThemeMenu_MenuKeyboardMsgProc_orig(INT code, WPARAM wPara
 HRESULT (__fastcall *_GetBrushesForPart_orig)(HTHEME, INT, COLORREF, HBITMAP*, HBRUSH*);
 HRESULT __fastcall Hooked_GetBrushesForPart(HTHEME hTheme, INT iPartId, COLORREF Color, HBITMAP *phBitmap, HBRUSH *phBrush)
 {
-   std::wstring ThemeClass = GetThemeClass(hTheme);
-    
-    if (ThemeClass == L"Tab" && (iPartId == TABP_BODY || iPartId == TABP_AEROWIZARDBODY)) {
+    if ((iPartId == TABP_BODY || iPartId == TABP_AEROWIZARDBODY) && GetThemeClassId(hTheme) == ThemeClass::Tab) {
         if (!*phBrush || *phBrush != GetSysColorBrush(COLOR_WINDOW)) {
             *phBrush = GetSysColorBrush(COLOR_WINDOW);
             return S_OK;
@@ -5468,7 +5650,7 @@ VOID RestoreWindowCustomizations(HWND hWnd)
     DwmSetWindowAttribute(hWnd, DWMWA_SYSTEMBACKDROP_TYPE , &backdrop, sizeof(UINT));
 
     // Manually restore frame extension
-    if(!(IsWindowClass(hWnd,  L"TaskManagerWindow") && g_settings.BgType != g_settings.Default))
+    if(!(g_settings.BgType != g_settings.Default && IsWindowClass(hWnd, L"TaskManagerWindow")))
     {
         MARGINS margins = { 0, 0, 0, 0 };
         DwmExtendFrameIntoClientArea(hWnd, &margins);
@@ -5695,20 +5877,7 @@ void THISCALL Hooked_DrawCommandRectangle(HWND hWnd)
     GetClientRect(hWnd, &rc);
 
     // Match USER behavior
-    HBRUSH hBrush = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); // Default: gpsi + 4736 (COLOR_WINDOW)
-    HGDIOBJ oldBrush = SelectObject(hdc, hBrush);
-
-    HPEN hPen = CreatePen(PS_NULL, 0, 0);
-    HGDIOBJ oldPen = SelectObject(hdc, hPen);
-
-    Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
-
-    // Restore
-    SelectObject(hdc, oldPen);
-    DeleteObject(hPen);
-
-    SelectObject(hdc, oldBrush);
-    DeleteObject(hBrush);
+    FillRect(hdc, &rc, GetSysColorBrush(COLOR_WINDOW));
 
     EndPaint(hWnd, &ps);
 }
