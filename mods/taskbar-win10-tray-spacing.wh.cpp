@@ -2,12 +2,11 @@
 // @id              taskbar-win10-tray-spacing
 // @name            Taskbar Tray Icon Spacing & 2 Rows (Windows 10 / ExplorerPatcher)
 // @description     Customize icon spacing and force a compact 2-row grid in the system tray on Windows 10 taskbar (including ExplorerPatcher)
-// @version         1.15
+// @version         1.23
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lcomctl32 -luxtheme
+// @compilerOptions -lcomctl32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -29,6 +28,8 @@ Arranges system tray icons into a compact **two-row balanced grid (50% top / 50%
 - **Centered Icons & Hover Highlights:** Symmetrical horizontal and vertical padding.
 - **Auto-Debounced Taskbar Resize:** Automatically recalculates geometry when dragging or resizing the taskbar.
 - **Full Drag-and-Drop Support:** Freely rearrange icons across rows.
+
+> **Note:** Only horizontal taskbars are supported (vertical taskbars are left unchanged). Do not enable this mod together with **Adjustable tray icons padding for Win10 taskbar** (`dense-tray-icons-padding-old-taskbar`), as both modify tray toolbar padding and button sizing.
 */
 // ==/WindhawkModReadme==
 
@@ -51,36 +52,104 @@ Arranges system tray icons into a compact **two-row balanced grid (50% top / 50%
 #include <windhawk_utils.h>
 
 #include <atomic>
+#include <unordered_map>
+#include <vector>
 
 constexpr UINT_PTR SUBCLASS_ID_TOOLBAR       = 0x54524159; // 'TRAY'
 constexpr UINT_PTR SUBCLASS_ID_PAGER         = 0x50414752; // 'PAGR'
 constexpr UINT_PTR SUBCLASS_ID_NOTIFY        = 0x4E4F5446; // 'NOTF'
 constexpr UINT_PTR SUBCLASS_ID_TRAYWND       = 0x54574E44; // 'TWND'
+constexpr UINT_PTR SUBCLASS_ID_RIGHTCTRL     = 0x5243544C; // 'RCTL'
 constexpr UINT_PTR TIMER_ID_RESIZE_RELAYOUT  = 0x5245535A; // 'RESZ'
 constexpr UINT_PTR TIMER_ID_TOOLBAR_RELAYOUT = 0x54424C59; // 'TBLY'
+constexpr UINT_PTR TIMER_ID_NOTIFY_RELAYOUT  = 0x4E54524C; // 'NTRL'
 
 struct Settings {
     std::atomic<int> horizontalPadding{2};
     std::atomic<bool> applyToOverflow{false};
 } g_settings;
 
+struct OriginalToolbarState {
+    DWORD style = 0;
+    DWORD padding = 0;
+    DWORD buttonSize = 0;
+    bool valid = false;
+};
+
 std::atomic<bool> g_unloading{false};
 volatile LONG     g_wrapButtonId = -1;
+volatile LONG     g_in0464       = 0;
+volatile LONG     g_inNotifySize = 0;
+HANDLE            g_stopEvent    = nullptr;
+HANDLE            g_retryThread  = nullptr;
+
+std::unordered_map<HWND, OriginalToolbarState> g_origToolbarStates;
+std::vector<HWND>                              g_subclassedSecondaryTrays;
 
 // Re-entrant guard: prevents RelayoutTray from triggering itself via
 // WM_WINDOWPOSCHANGED -> SetWindowPos(pager) -> WM_WINDOWPOSCHANGED -> ...
-// Use volatile LONG + Win32 Interlocked API for compatibility with
-// Windhawk's clang SDK.
 volatile LONG g_layoutDepth = 0;
 
 inline bool LayoutDepthTryEnter() {
-    return InterlockedIncrement(&g_layoutDepth) == 1;
+    if (InterlockedIncrement(&g_layoutDepth) == 1) {
+        return true;
+    }
+    InterlockedDecrement(&g_layoutDepth);
+    return false;
 }
 inline void LayoutDepthLeave() {
     InterlockedDecrement(&g_layoutDepth);
 }
 inline bool LayoutDepthIsZero() {
     return InterlockedAdd(&g_layoutDepth, 0) == 0;
+}
+
+bool IsCurrentProcessWindow(HWND hWnd) {
+    if (!hWnd || !IsWindow(hWnd)) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+HWND FindCurrentProcessTaskbarWnd() {
+    HWND hWnd = nullptr;
+    while ((hWnd = FindWindowExW(nullptr, hWnd, L"Shell_TrayWnd", nullptr)) != nullptr) {
+        if (IsCurrentProcessWindow(hWnd)) {
+            return hWnd;
+        }
+    }
+    return nullptr;
+}
+
+bool IsVerticalTaskbar(HWND hAnyWnd) {
+    HWND hTrayWnd = GetAncestor(hAnyWnd, GA_ROOT);
+    if (!hTrayWnd) {
+        hTrayWnd = FindCurrentProcessTaskbarWnd();
+    }
+    if (!hTrayWnd) {
+        return false;
+    }
+    RECT rc{};
+    if (GetClientRect(hTrayWnd, &rc)) {
+        return (rc.bottom - rc.top) > (rc.right - rc.left);
+    }
+    return false;
+}
+
+bool IsTrayPagerToolbar(HWND hToolbar, HWND& outPager, HWND& outNotify) {
+    outPager = GetParent(hToolbar);
+    outNotify = outPager ? GetParent(outPager) : nullptr;
+    if (!outPager || !outNotify) {
+        return false;
+    }
+    WCHAR pagerCls[64]{};
+    WCHAR notifyCls[64]{};
+    GetClassNameW(outPager, pagerCls, ARRAYSIZE(pagerCls));
+    GetClassNameW(outNotify, notifyCls, ARRAYSIZE(notifyCls));
+    return _wcsicmp(pagerCls, L"SysPager") == 0 &&
+           _wcsicmp(notifyCls, L"TrayNotifyWnd") == 0;
 }
 
 // Helper to run code synchronously on the taskbar's UI thread
@@ -312,30 +381,34 @@ void AlignRightControls(HWND hNotify, HWND hPager) {
 
 // Dynamically finds the leftmost boundary of any right-side controls in TrayNotifyWnd
 // (e.g. ControlCenterButton, TrayClockWClass, TrayButton, TrayInputIndicatorWClass).
-// SysPager's right edge is docked directly against this anchor, leaving zero gap.
+// Sums individual control widths anchored to rcNotify.right so SysPager never follows
+// temporarily shifted or overlapping right controls during WM_WINDOWPOSCHANGING.
 int GetTrayRightAnchor(HWND hTrayNotify) {
     RECT rcNotify{};
     GetClientRect(hTrayNotify, &rcNotify);
-    int rightAnchor = rcNotify.right;
+    if (rcNotify.right <= 0) {
+        return 0;
+    }
 
     HWND hPager = FindWindowExW(hTrayNotify, nullptr, L"SysPager", nullptr);
-    HWND hChild = FindWindowExW(hTrayNotify, nullptr, nullptr, nullptr);
+    int totalRightW = 0;
+    HWND hChild     = FindWindowExW(hTrayNotify, nullptr, nullptr, nullptr);
     while (hChild) {
         if (IsRightTrayControl(hChild, hPager)) {
             RECT rcChild{};
-            GetWindowRect(hChild, &rcChild);
-            if (rcChild.right > rcChild.left) {
-                POINT pt = {rcChild.left, rcChild.top};
-                ScreenToClient(hTrayNotify, &pt);
-                if (pt.x > 0 && pt.x < rightAnchor) {
-                    rightAnchor = pt.x;
-                }
+            if (GetWindowRect(hChild, &rcChild) && rcChild.right > rcChild.left) {
+                totalRightW += (rcChild.right - rcChild.left);
             }
         }
         hChild = FindWindowExW(hTrayNotify, hChild, nullptr, nullptr);
     }
 
-    return rightAnchor;
+    if (totalRightW > 0) {
+        int anchor = rcNotify.right - totalRightW;
+        return (anchor > 0) ? anchor : 0;
+    }
+
+    return rcNotify.right;
 }
 
 // Compute the expected pager geometry given visible icon count.
@@ -387,21 +460,18 @@ int ComputeNeededTrayWidth(HWND hTrayNotify, int origW) {
     int cols         = (visibleCount + 1) / 2;
     int twoRowIconsW = cols * btnW;
 
-    int minLeft  = 0x7FFFFFFF;
-    int maxRight = -0x7FFFFFFF;
+    int rightControlsW = 0;
     HWND hChild = FindWindowExW(hTrayNotify, nullptr, nullptr, nullptr);
     while (hChild) {
         if (IsRightTrayControl(hChild, hPager)) {
             RECT rcChild{};
             if (GetWindowRect(hChild, &rcChild) && rcChild.right > rcChild.left) {
-                if (rcChild.left < minLeft)   minLeft  = rcChild.left;
-                if (rcChild.right > maxRight) maxRight = rcChild.right;
+                rightControlsW += (rcChild.right - rcChild.left);
             }
         }
         hChild = FindWindowExW(hTrayNotify, hChild, nullptr, nullptr);
     }
 
-    int rightControlsW = (maxRight > minLeft) ? (maxRight - minLeft) : 0;
     if (rightControlsW <= 0) return origW;
 
     int chevW = 0;
@@ -435,14 +505,12 @@ int UpdateRowWrapping(HWND hToolbar) {
 
     // 1. Collect visible buttons
     int visibleCount = 0;
-    int visibleIndices[64];
     int visibleIds[64];
 
     for (int i = 0; i < count && visibleCount < 64; i++) {
         TBBUTTON btn{};
         if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
             if (!(btn.fsState & TBSTATE_HIDDEN)) {
-                visibleIndices[visibleCount] = i;
                 visibleIds[visibleCount] = btn.idCommand;
                 visibleCount++;
             }
@@ -491,7 +559,7 @@ int UpdateRowWrapping(HWND hToolbar) {
 // Recalculates exact dimensions, positions SysPager and Toolbar, and updates wrapping.
 // Guarded by g_layoutDepth to prevent reentrancy loops.
 void RelayoutTray(HWND hToolbar) {
-    if (!IsWindow(hToolbar)) {
+    if (!IsWindow(hToolbar) || IsVerticalTaskbar(hToolbar)) {
         return;
     }
 
@@ -501,9 +569,9 @@ void RelayoutTray(HWND hToolbar) {
         return;
     }
 
-    HWND hPager  = GetParent(hToolbar);
-    HWND hNotify = hPager ? GetParent(hPager) : nullptr;
-    if (!hPager || !hNotify) {
+    HWND hPager = nullptr;
+    HWND hNotify = nullptr;
+    if (!IsTrayPagerToolbar(hToolbar, hPager, hNotify)) {
         LayoutDepthLeave();
         return;
     }
@@ -526,7 +594,7 @@ void RelayoutTray(HWND hToolbar) {
     UpdateRowWrapping(hToolbar);
 
     // 3. Set bitmap size and padding (DPI-aware and centered)
-    SendMessage(hToolbar, 0x0420 /* TB_SETBITMAPSIZE */, 0, MAKELPARAM(iconW, iconH));
+    SendMessage(hToolbar, TB_SETBITMAPSIZE, 0, MAKELPARAM(iconW, iconH));
     SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(cxPad, cyPad));
 
     // 4. Apply button dimensions and force 2-row comctl32 metrics.
@@ -566,22 +634,9 @@ void RelayoutTray(HWND hToolbar) {
                      SWP_NOZORDER | SWP_NOACTIVATE);
 
         // 7. Recalculate pager scroll state (should produce no arrows now)
-        SendMessage(hPager, 0x1402 /* PGM_RECALCSIZE */, 0, 0);
+        SendMessage(hPager, PGM_RECALCSIZE, 0, 0);
 
-        // 8. Explicitly zero-size any scroll-arrow Button children of SysPager
-        HWND hScrollBtn = GetWindow(hPager, GW_CHILD);
-        while (hScrollBtn) {
-            WCHAR cls[32]{};
-            GetClassNameW(hScrollBtn, cls, ARRAYSIZE(cls));
-            if (_wcsicmp(cls, L"Button") == 0) {
-                SetWindowPos(hScrollBtn, nullptr,
-                             0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
-            }
-            hScrollBtn = GetWindow(hScrollBtn, GW_HWNDNEXT);
-        }
-
-        // 9. If an overflow chevron Button exists in TrayNotifyWnd, keep it flush to the left of the pager
+        // 8. If an overflow chevron Button exists in TrayNotifyWnd, keep it flush to the left of the pager
         HWND hChevron = FindWindowExW(hNotify, nullptr, L"Button", nullptr);
         if (hChevron && IsWindowVisible(hChevron)) {
             RECT rcChev{};
@@ -601,8 +656,8 @@ void RelayoutTray(HWND hToolbar) {
         RedrawWindow(hNotify, nullptr, nullptr,
                      RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
 
-        // 10. If TrayNotifyWnd is wider or narrower than needed for 2-row layout,
-        //     notify Shell_TrayWnd once to recalculate ReBarWindow32 & TrayNotifyWnd bounds.
+        // 9. If TrayNotifyWnd is wider or narrower than needed for 2-row layout,
+        //    notify Shell_TrayWnd once to recalculate ReBarWindow32 & TrayNotifyWnd bounds.
         int neededNotifyW = ComputeNeededTrayWidth(hNotify, 0);
         if (neededNotifyW > 0) {
             RECT rcNotify{};
@@ -632,6 +687,63 @@ void RelayoutTray(HWND hToolbar) {
     LayoutDepthLeave();
 }
 
+// Subclass for right-side controls (ControlCenterButton, TrayClockWClass, TrayButton,
+// TrayShowDesktopButtonWClass): blocks CTrayNotify from shifting them offscreen during
+// 0x0464 queries, and realigns if moved outside 0x0464 (e.g. Task Manager icon add/remove).
+LRESULT CALLBACK RightControlSubclassProc(HWND hWnd,
+                                          UINT uMsg,
+                                          WPARAM wParam,
+                                          LPARAM lParam,
+                                          UINT_PTR uIdSubclass,
+                                          DWORD_PTR /*dwRefData*/) {
+    if (g_unloading) {
+        return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
+
+    switch (uMsg) {
+        case WM_WINDOWPOSCHANGING: {
+            auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
+            if (InterlockedAdd(&g_in0464, 0) != 0) {
+                pos->flags |= SWP_NOMOVE | SWP_NOSIZE;
+                return 0;
+            }
+            if (InterlockedAdd(&g_inNotifySize, 0) == 0 && LayoutDepthIsZero() && !(pos->flags & SWP_NOMOVE)) {
+                pos->flags |= SWP_NOMOVE;
+                return 0;
+            }
+            break;
+        }
+
+        case WM_WINDOWPOSCHANGED: {
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (InterlockedAdd(&g_in0464, 0) == 0 && LayoutDepthIsZero()) {
+                HWND hNotify = GetParent(hWnd);
+                HWND hPager  = hNotify ? FindWindowExW(hNotify, nullptr, L"SysPager", nullptr) : nullptr;
+                HWND hToolbar = hPager ? FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr) : nullptr;
+                if (hToolbar) {
+                    RECT rcNotify{};
+                    RECT rcSelf{};
+                    GetClientRect(hNotify, &rcNotify);
+                    GetWindowRect(hWnd, &rcSelf);
+                    POINT ptRight = { rcSelf.right, rcSelf.top };
+                    ScreenToClient(hNotify, &ptRight);
+                    if (ptRight.x > rcNotify.right) {
+                        RelayoutTray(hToolbar);
+                    }
+                }
+            }
+            return res;
+        }
+
+        case WM_NCDESTROY: {
+            RemoveWindowSubclass(hWnd, RightControlSubclassProc, uIdSubclass);
+            break;
+        }
+    }
+
+    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
 // Subclass for TrayNotifyWnd.
 LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
                                         UINT uMsg,
@@ -645,22 +757,56 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
 
     switch (uMsg) {
         // 0x0464 (WM_USER + 100): Explorer / ExplorerPatcher queries TrayNotifyWnd ideal size ──
+        // Suppress child window moves during DefSubclassProc(0x0464) so CTrayNotify never
+        // pushes right-side controls offscreen or causes flicker on NIM_MODIFY.
         case 0x0464: {
+            InterlockedIncrement(&g_in0464);
             LRESULT origRes = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            InterlockedDecrement(&g_in0464);
             WORD origW = LOWORD(origRes);
             WORD origH = HIWORD(origRes);
             int neededW = ComputeNeededTrayWidth(hWnd, origW);
+            if (neededW > 0 && LayoutDepthIsZero()) {
+                HWND hPager   = FindWindowExW(hWnd, nullptr, L"SysPager", nullptr);
+                HWND hToolbar = hPager ? FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr) : nullptr;
+                if (hToolbar) {
+                    RECT rcNotify{};
+                    GetClientRect(hWnd, &rcNotify);
+                    int diff = (rcNotify.right - rcNotify.left) - neededW;
+                    if (diff < 0) diff = -diff;
+                    if (diff > 2) {
+                        SetTimer(hWnd, TIMER_ID_NOTIFY_RELAYOUT, 15, nullptr);
+                    }
+                }
+            }
             if (neededW > 0 && neededW != static_cast<int>(origW)) {
                 return MAKELRESULT(neededW, origH);
             }
             return origRes;
         }
 
+        case WM_TIMER: {
+            if (wParam == TIMER_ID_NOTIFY_RELAYOUT) {
+                KillTimer(hWnd, TIMER_ID_NOTIFY_RELAYOUT);
+                if (LayoutDepthIsZero()) {
+                    HWND hPager = FindWindowExW(hWnd, nullptr, L"SysPager", nullptr);
+                    if (hPager) {
+                        HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
+                        if (hToolbar) {
+                            RelayoutTray(hToolbar);
+                        }
+                    }
+                }
+                return 0;
+            }
+            break;
+        }
+
         // PGN_CALCSIZE: tell pager the exact child dimensions ─────────────────
         case WM_NOTIFY: {
             if (lParam != 0) {
                 auto* hdr = reinterpret_cast<NMHDR*>(lParam);
-                if (hdr->code == PGN_CALCSIZE) {
+                if (hdr->code == PGN_CALCSIZE && !IsVerticalTaskbar(hWnd)) {
                     HWND hPager   = hdr->hwndFrom;
                     HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
                     if (hToolbar) {
@@ -688,7 +834,9 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
 
         // WM_SIZE: ep_taskbar lays out SysPager here; we correct it after ─────
         case WM_SIZE: {
+            InterlockedIncrement(&g_inNotifySize);
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            InterlockedDecrement(&g_inNotifySize);
             if (LayoutDepthIsZero()) {
                 HWND hPager = FindWindowExW(hWnd, nullptr, L"SysPager", nullptr);
                 if (hPager) {
@@ -704,7 +852,8 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
         // WM_WINDOWPOSCHANGED: catch DPI / monitor topology changes ───────────
         case WM_WINDOWPOSCHANGED: {
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            if (LayoutDepthIsZero()) {
+            auto* pos = reinterpret_cast<const WINDOWPOS*>(lParam);
+            if (LayoutDepthIsZero() && (!pos || (pos->flags & (SWP_NOSIZE | SWP_NOMOVE)) != (SWP_NOSIZE | SWP_NOMOVE))) {
                 HWND hPager = FindWindowExW(hWnd, nullptr, L"SysPager", nullptr);
                 if (hPager) {
                     HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
@@ -732,6 +881,7 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
         }
 
         case WM_NCDESTROY: {
+            KillTimer(hWnd, TIMER_ID_NOTIFY_RELAYOUT);
             RemoveWindowSubclass(hWnd, TrayNotifySubclassProc, uIdSubclass);
             break;
         }
@@ -782,9 +932,16 @@ LRESULT CALLBACK ShellTrayWndSubclassProc(HWND hWnd,
             return res;
         }
 
-        case WM_DPICHANGED:
-        case WM_SIZE:
         case WM_WINDOWPOSCHANGED: {
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            auto* pos = reinterpret_cast<const WINDOWPOS*>(lParam);
+            if (!pos || (pos->flags & (SWP_NOSIZE | SWP_NOMOVE)) != (SWP_NOSIZE | SWP_NOMOVE)) {
+                SetTimer(hWnd, TIMER_ID_RESIZE_RELAYOUT, 40, nullptr);
+            }
+            return res;
+        }
+        case WM_DPICHANGED:
+        case WM_SIZE: {
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             SetTimer(hWnd, TIMER_ID_RESIZE_RELAYOUT, 40, nullptr);
             return res;
@@ -807,18 +964,18 @@ LRESULT CALLBACK SysPagerSubclassProc(HWND hWnd,
                                       LPARAM lParam,
                                       UINT_PTR uIdSubclass,
                                       DWORD_PTR /*dwRefData*/) {
-    if (g_unloading) {
+    if (g_unloading || IsVerticalTaskbar(hWnd)) {
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
     switch (uMsg) {
-        // Suppress scroll arrows at pager-control level ──────────────────────
-        case 0x140c /* PGM_GETBUTTONSTATE */: {
-            return 4 /* PGF_INVISIBLE */;
-        }
-
         // Clamp incoming resize to our computed 2-row geometry ────────────────
         case WM_WINDOWPOSCHANGING: {
+            if (InterlockedAdd(&g_in0464, 0) != 0) {
+                auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
+                pos->flags |= SWP_NOMOVE | SWP_NOSIZE;
+                return 0;
+            }
             if (LayoutDepthIsZero()) {
                 HWND hToolbar = FindWindowExW(hWnd, nullptr, L"ToolbarWindow32", nullptr);
                 HWND hNotify  = GetParent(hWnd);
@@ -838,27 +995,9 @@ LRESULT CALLBACK SysPagerSubclassProc(HWND hWnd,
             break;
         }
 
-        // After position commit, zero-size scroll-arrow Button children ──────
+        // After position commit, redraw notify window ─────────────────────────
         case WM_WINDOWPOSCHANGED: {
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            HWND hBtn = GetWindow(hWnd, GW_CHILD);
-            while (hBtn) {
-                WCHAR cls[32]{};
-                GetClassNameW(hBtn, cls, ARRAYSIZE(cls));
-                if (_wcsicmp(cls, L"Button") == 0) {
-                    RECT rcBtn{};
-                    GetWindowRect(hBtn, &rcBtn);
-                    int w = rcBtn.right  - rcBtn.left;
-                    int h = rcBtn.bottom - rcBtn.top;
-                    if (w > 0 || h > 0) {
-                        SetWindowPos(hBtn, nullptr,
-                                     0, 0, 0, 0,
-                                     SWP_NOMOVE | SWP_NOZORDER |
-                                     SWP_NOACTIVATE | SWP_NOSENDCHANGING);
-                    }
-                }
-                hBtn = GetWindow(hBtn, GW_HWNDNEXT);
-            }
             HWND hNotify = GetParent(hWnd);
             if (hNotify) {
                 RedrawWindow(hNotify, nullptr, nullptr,
@@ -885,13 +1024,13 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
                                          DWORD_PTR dwRefData) {
     bool isOverflow = (dwRefData != 0);
 
-    if (g_unloading) {
+    if (g_unloading || (!isOverflow && IsVerticalTaskbar(hWnd))) {
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
     switch (uMsg) {
-        case 0x0453 /* TB_GETMAXSIZE */:
-        case 0x0463 /* TB_GETIDEALSIZE */: {
+        case TB_GETMAXSIZE:
+        case TB_GETIDEALSIZE: {
             if (!isOverflow && lParam != 0) {
                 auto* pSize = reinterpret_cast<SIZE*>(lParam);
                 int visibleCount = GetVisibleButtonCount(hWnd);
@@ -908,7 +1047,7 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             break;
         }
 
-        case 0x0427 /* TB_SETROWS */: {
+        case TB_SETROWS: {
             if (!isOverflow) {
                 wParam = MAKEWPARAM(2, FALSE);
                 LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -935,7 +1074,7 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             return DefSubclassProc(hWnd, uMsg, wParam, lParam);
         }
 
-        case 0x0420 /* TB_SETBITMAPSIZE */: {
+        case TB_SETBITMAPSIZE: {
             if (!isOverflow) {
                 int iconW, iconH;
                 GetToolbarIconSize(hWnd, iconW, iconH);
@@ -954,7 +1093,7 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
                 int cyPad = (!isOverflow)
                     ? ((btnH >= iconH) ? ((btnH - iconH) / 2) : 0)
                     : 2;
-                DefSubclassProc(hWnd, 0x0420 /* TB_SETBITMAPSIZE */, 0, MAKELPARAM(iconW, iconH));
+                DefSubclassProc(hWnd, TB_SETBITMAPSIZE, 0, MAKELPARAM(iconW, iconH));
                 DefSubclassProc(hWnd, TB_SETPADDING, 0, MAKELPARAM(cxPad, cyPad));
                 DefSubclassProc(hWnd, TB_SETBUTTONSIZE, 0, 0);
                 lParam = MAKELPARAM(btnW, btnH);
@@ -1066,7 +1205,7 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             if (!isOverflow && LayoutDepthIsZero()) {
                 // Debounce rapid icon mutations into a single clean layout pass
-                SetTimer(hWnd, TIMER_ID_TOOLBAR_RELAYOUT, 30, nullptr);
+                SetTimer(hWnd, TIMER_ID_TOOLBAR_RELAYOUT, 10, nullptr);
             }
             return res;
         }
@@ -1102,26 +1241,49 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
 }
 
 void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
-    if (!IsWindow(hToolbar)) {
+    if (!IsWindow(hToolbar) || !IsCurrentProcessWindow(hToolbar)) {
         return;
     }
-
-    Wh_Log(L"ApplyToolbarSettings: toolbar=0x%p, isOverflow=%d",
-           hToolbar, isOverflow);
-
-    SetWindowSubclass(hToolbar, TrayToolbarSubclassProc, SUBCLASS_ID_TOOLBAR,
-                      isOverflow ? 1 : 0);
 
     if (isOverflow && !g_settings.applyToOverflow.load(std::memory_order_relaxed)) {
         return;
     }
 
-    HWND hPager  = GetParent(hToolbar);
-    HWND hNotify = hPager ? GetParent(hPager) : nullptr;
+    HWND hPager  = nullptr;
+    HWND hNotify = nullptr;
+    if (!isOverflow) {
+        if (IsVerticalTaskbar(hToolbar) || !IsTrayPagerToolbar(hToolbar, hPager, hNotify)) {
+            return;
+        }
+    }
+
+    Wh_Log(L"ApplyToolbarSettings: toolbar=0x%p, isOverflow=%d",
+           hToolbar, isOverflow);
+
+    if (g_origToolbarStates.find(hToolbar) == g_origToolbarStates.end()) {
+        OriginalToolbarState state{};
+        state.style      = static_cast<DWORD>(SendMessage(hToolbar, TB_GETSTYLE, 0, 0));
+        state.padding    = static_cast<DWORD>(SendMessage(hToolbar, TB_GETPADDING, 0, 0));
+        state.buttonSize = static_cast<DWORD>(SendMessage(hToolbar, TB_GETBUTTONSIZE, 0, 0));
+        state.valid      = true;
+        g_origToolbarStates[hToolbar] = state;
+    }
+
+    SetWindowSubclass(hToolbar, TrayToolbarSubclassProc, SUBCLASS_ID_TOOLBAR,
+                      isOverflow ? 1 : 0);
 
     if (!isOverflow) {
         if (hPager)  SetWindowSubclass(hPager,  SysPagerSubclassProc,   SUBCLASS_ID_PAGER,  0);
-        if (hNotify) SetWindowSubclass(hNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY, 0);
+        if (hNotify) {
+            SetWindowSubclass(hNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY, 0);
+            HWND hChild = FindWindowExW(hNotify, nullptr, nullptr, nullptr);
+            while (hChild) {
+                if (IsRightTrayControl(hChild, hPager)) {
+                    SetWindowSubclass(hChild, RightControlSubclassProc, SUBCLASS_ID_RIGHTCTRL, 0);
+                }
+                hChild = FindWindowExW(hNotify, hChild, nullptr, nullptr);
+            }
+        }
         HWND hTrayWnd = GetAncestor(hToolbar, GA_ROOT);
         if (hTrayWnd) SetWindowSubclass(hTrayWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND, 0);
     }
@@ -1145,7 +1307,7 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
         ? ((btnHeight >= iconH) ? ((btnHeight - iconH) / 2) : 0)
         : 2;
     SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(cxPad, cyPad));
-    SendMessage(hToolbar, 0x0420 /* TB_SETBITMAPSIZE */, 0, MAKELPARAM(iconW, iconH));
+    SendMessage(hToolbar, TB_SETBITMAPSIZE, 0, MAKELPARAM(iconW, iconH));
 
     SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, 0);
     SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, MAKELPARAM(btnWidth, btnHeight));
@@ -1163,6 +1325,13 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
 
     // 3. Layout (2-row pager positioning)
     if (!isOverflow) {
+        if (hNotify) {
+            RECT rcNotify{};
+            if (GetClientRect(hNotify, &rcNotify) && rcNotify.right > rcNotify.left) {
+                SendMessage(hNotify, WM_SIZE, SIZE_RESTORED,
+                            MAKELPARAM(rcNotify.right - rcNotify.left, rcNotify.bottom - rcNotify.top));
+            }
+        }
         RelayoutTray(hToolbar);
     }
 
@@ -1172,9 +1341,11 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
 
 void UnsubclassToolbar(HWND hToolbar) {
     if (!IsWindow(hToolbar)) {
+        g_origToolbarStates.erase(hToolbar);
         return;
     }
 
+    KillTimer(hToolbar, TIMER_ID_TOOLBAR_RELAYOUT);
     RemoveWindowSubclass(hToolbar, TrayToolbarSubclassProc, SUBCLASS_ID_TOOLBAR);
 
     HWND hPager = GetParent(hToolbar);
@@ -1183,16 +1354,20 @@ void UnsubclassToolbar(HWND hToolbar) {
         RemoveWindowSubclass(hPager, SysPagerSubclassProc, SUBCLASS_ID_PAGER);
     }
     if (hNotify) {
+        KillTimer(hNotify, TIMER_ID_NOTIFY_RELAYOUT);
         RemoveWindowSubclass(hNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY);
-    }
-
-    DWORD curStyle = static_cast<DWORD>(SendMessage(hToolbar, TB_GETSTYLE, 0, 0));
-    if (curStyle & TBSTYLE_WRAPABLE) {
-        SendMessage(hToolbar, TB_SETSTYLE, 0, curStyle & ~TBSTYLE_WRAPABLE);
+        HWND hChild = FindWindowExW(hNotify, nullptr, nullptr, nullptr);
+        while (hChild) {
+            RemoveWindowSubclass(hChild, RightControlSubclassProc, SUBCLASS_ID_RIGHTCTRL);
+            hChild = FindWindowExW(hNotify, hChild, nullptr, nullptr);
+        }
     }
 
     HWND hTrayWnd = GetAncestor(hToolbar, GA_ROOT);
-    if (hTrayWnd) RemoveWindowSubclass(hTrayWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND);
+    if (hTrayWnd) {
+        KillTimer(hTrayWnd, TIMER_ID_RESIZE_RELAYOUT);
+        RemoveWindowSubclass(hTrayWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND);
+    }
 
     // Clear all wrap states
     int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
@@ -1206,14 +1381,23 @@ void UnsubclassToolbar(HWND hToolbar) {
         }
     }
 
-    // Restore standard Explorer metrics & position
-    int iconW = 16, iconH = 16;
-    GetToolbarIconSize(hToolbar, iconW, iconH);
-    SetWindowPos(hToolbar, nullptr, 0, 0, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    SendMessage(hToolbar, 0x0420 /* TB_SETBITMAPSIZE */, 0, MAKELPARAM(iconW, iconH));
-    SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(0, 0));
-    SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, 0);
+    // Restore original Explorer style, padding, and button size
+    auto it = g_origToolbarStates.find(hToolbar);
+    if (it != g_origToolbarStates.end() && it->second.valid) {
+        const OriginalToolbarState& orig = it->second;
+        SendMessage(hToolbar, TB_SETSTYLE, 0, orig.style);
+        SendMessage(hToolbar, TB_SETPADDING, 0, orig.padding);
+        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, orig.buttonSize);
+        g_origToolbarStates.erase(it);
+    } else {
+        DWORD curStyle = static_cast<DWORD>(SendMessage(hToolbar, TB_GETSTYLE, 0, 0));
+        if (curStyle & TBSTYLE_WRAPABLE) {
+            SendMessage(hToolbar, TB_SETSTYLE, 0, curStyle & ~TBSTYLE_WRAPABLE);
+        }
+        SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(0, 0));
+        SendMessage(hToolbar, TB_SETBUTTONSIZE, 0, 0);
+    }
+
     SendMessage(hToolbar, TB_SETROWS, MAKEWPARAM(1, FALSE), 0);
     SendMessage(hToolbar, TB_AUTOSIZE, 0, 0);
     InvalidateRect(hToolbar, nullptr, TRUE);
@@ -1225,49 +1409,55 @@ void UnsubclassToolbar(HWND hToolbar) {
 }
 
 void ConfigureTrayInTaskbar(HWND hTaskbar) {
-    if (!hTaskbar) {
+    if (!hTaskbar || !IsCurrentProcessWindow(hTaskbar)) {
         return;
     }
 
     SetWindowSubclass(hTaskbar, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND, 0);
+    WCHAR cls[64]{};
+    if (GetClassNameW(hTaskbar, cls, ARRAYSIZE(cls)) &&
+        _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+        bool tracked = false;
+        for (HWND h : g_subclassedSecondaryTrays) {
+            if (h == hTaskbar) { tracked = true; break; }
+        }
+        if (!tracked) {
+            g_subclassedSecondaryTrays.push_back(hTaskbar);
+        }
+    }
 
-    HWND hTrayNotify = FindWindowEx(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
+    HWND hTrayNotify = FindWindowExW(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
     if (!hTrayNotify) {
         return;
     }
 
     SetWindowSubclass(hTrayNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY, 0);
 
-    HWND hPager = FindWindowEx(hTrayNotify, nullptr, L"SysPager", nullptr);
+    HWND hPager = FindWindowExW(hTrayNotify, nullptr, L"SysPager", nullptr);
     if (hPager) {
         SetWindowSubclass(hPager, SysPagerSubclassProc, SUBCLASS_ID_PAGER, 0);
-        HWND hToolbar = FindWindowEx(hPager, nullptr, L"ToolbarWindow32", nullptr);
+        HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
         while (hToolbar) {
             ApplyToolbarSettings(hToolbar, false);
-            hToolbar = FindWindowEx(hPager, hToolbar, L"ToolbarWindow32", nullptr);
+            hToolbar = FindWindowExW(hPager, hToolbar, L"ToolbarWindow32", nullptr);
         }
-    }
-
-    HWND hDirectToolbar = FindWindowEx(hTrayNotify, nullptr, L"ToolbarWindow32", nullptr);
-    while (hDirectToolbar) {
-        int count = static_cast<int>(SendMessage(hDirectToolbar, TB_BUTTONCOUNT, 0, 0));
-        if (count > 0) {
-            ApplyToolbarSettings(hDirectToolbar, false);
-        }
-        hDirectToolbar = FindWindowEx(hTrayNotify, hDirectToolbar, L"ToolbarWindow32", nullptr);
     }
 }
 
 void ConfigureOverflowWindow() {
-    HWND hOverflow = FindWindow(L"NotifyIconOverflowWindow", nullptr);
-    if (hOverflow) {
-        HWND hPager = FindWindowEx(hOverflow, nullptr, L"SysPager", nullptr);
+    if (!g_settings.applyToOverflow.load(std::memory_order_relaxed)) {
+        return;
+    }
+    HWND hOverflow = nullptr;
+    while ((hOverflow = FindWindowExW(nullptr, hOverflow, L"NotifyIconOverflowWindow", nullptr)) != nullptr) {
+        if (!IsCurrentProcessWindow(hOverflow)) continue;
+        HWND hPager = FindWindowExW(hOverflow, nullptr, L"SysPager", nullptr);
         HWND hParent = hPager ? hPager : hOverflow;
 
-        HWND hToolbar = FindWindowEx(hParent, nullptr, L"ToolbarWindow32", nullptr);
+        HWND hToolbar = FindWindowExW(hParent, nullptr, L"ToolbarWindow32", nullptr);
         while (hToolbar) {
             ApplyToolbarSettings(hToolbar, true);
-            hToolbar = FindWindowEx(hParent, hToolbar, L"ToolbarWindow32", nullptr);
+            hToolbar = FindWindowExW(hParent, hToolbar, L"ToolbarWindow32", nullptr);
         }
     }
 }
@@ -1275,15 +1465,16 @@ void ConfigureOverflowWindow() {
 void FindAndConfigureAllTrayToolbars() {
     Wh_Log(L"FindAndConfigureAllTrayToolbars running on UI thread");
 
-    HWND hPrimaryTaskbar = FindWindow(L"Shell_TrayWnd", nullptr);
+    HWND hPrimaryTaskbar = FindCurrentProcessTaskbarWnd();
     if (hPrimaryTaskbar) {
         ConfigureTrayInTaskbar(hPrimaryTaskbar);
     }
 
     EnumWindows([](HWND hWnd, LPARAM) -> BOOL {
-        WCHAR className[64];
-        if (GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-            wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) {
+        if (!IsCurrentProcessWindow(hWnd)) return TRUE;
+        WCHAR className[64]{};
+        if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+            _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0) {
             ConfigureTrayInTaskbar(hWnd);
         }
         return TRUE;
@@ -1296,53 +1487,67 @@ void RestoreAllTrayToolbars() {
     Wh_Log(L"Restoring all tray toolbars");
 
     auto RestoreTrayInTaskbar = [](HWND hTaskbar) {
-        HWND hTrayNotify = FindWindowEx(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
+        if (!IsWindow(hTaskbar) || !IsCurrentProcessWindow(hTaskbar)) return;
+        KillTimer(hTaskbar, TIMER_ID_RESIZE_RELAYOUT);
+        RemoveWindowSubclass(hTaskbar, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND);
+
+        HWND hTrayNotify = FindWindowExW(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
         if (!hTrayNotify) return;
 
+        KillTimer(hTrayNotify, TIMER_ID_NOTIFY_RELAYOUT);
         RemoveWindowSubclass(hTrayNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY);
 
-        HWND hPager = FindWindowEx(hTrayNotify, nullptr, L"SysPager", nullptr);
+        HWND hPager = FindWindowExW(hTrayNotify, nullptr, L"SysPager", nullptr);
+        HWND hChild = FindWindowExW(hTrayNotify, nullptr, nullptr, nullptr);
+        while (hChild) {
+            RemoveWindowSubclass(hChild, RightControlSubclassProc, SUBCLASS_ID_RIGHTCTRL);
+            hChild = FindWindowExW(hTrayNotify, hChild, nullptr, nullptr);
+        }
+
         if (hPager) {
-            HWND hToolbar = FindWindowEx(hPager, nullptr, L"ToolbarWindow32", nullptr);
+            RemoveWindowSubclass(hPager, SysPagerSubclassProc, SUBCLASS_ID_PAGER);
+            HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
             while (hToolbar) {
                 UnsubclassToolbar(hToolbar);
-                hToolbar = FindWindowEx(hPager, hToolbar, L"ToolbarWindow32", nullptr);
+                hToolbar = FindWindowExW(hPager, hToolbar, L"ToolbarWindow32", nullptr);
             }
         }
     };
 
-    HWND hPrimaryTaskbar = FindWindow(L"Shell_TrayWnd", nullptr);
+    HWND hPrimaryTaskbar = FindCurrentProcessTaskbarWnd();
     if (hPrimaryTaskbar) {
         RestoreTrayInTaskbar(hPrimaryTaskbar);
     }
 
+    for (HWND hSec : g_subclassedSecondaryTrays) {
+        RestoreTrayInTaskbar(hSec);
+    }
+    g_subclassedSecondaryTrays.clear();
+
     EnumWindows([](HWND hWnd, LPARAM) -> BOOL {
-        WCHAR className[64];
-        if (GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-            wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) {
-            HWND hTrayNotify = FindWindowEx(hWnd, nullptr, L"TrayNotifyWnd", nullptr);
-            if (hTrayNotify) {
-                RemoveWindowSubclass(hTrayNotify, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY);
-                HWND hPager = FindWindowEx(hTrayNotify, nullptr, L"SysPager", nullptr);
-                if (hPager) {
-                    HWND hToolbar = FindWindowEx(hPager, nullptr, L"ToolbarWindow32", nullptr);
-                    while (hToolbar) {
-                        UnsubclassToolbar(hToolbar);
-                        hToolbar = FindWindowEx(hPager, hToolbar, L"ToolbarWindow32", nullptr);
-                    }
-                }
-            }
+        if (!IsCurrentProcessWindow(hWnd)) return TRUE;
+        WCHAR className[64]{};
+        if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+            _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0) {
+            KillTimer(hWnd, TIMER_ID_RESIZE_RELAYOUT);
+            RemoveWindowSubclass(hWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND);
         }
         return TRUE;
     }, 0);
 
-    HWND hOverflow = FindWindow(L"NotifyIconOverflowWindow", nullptr);
-    if (hOverflow) {
-        HWND hToolbar = FindWindowEx(hOverflow, nullptr, L"ToolbarWindow32", nullptr);
-        while (hToolbar) {
-            UnsubclassToolbar(hToolbar);
-            hToolbar = FindWindowEx(hOverflow, hToolbar, L"ToolbarWindow32", nullptr);
-        }
+    // Restore any overflow toolbars that were actually modified
+    std::vector<HWND> remaining;
+    for (const auto& kv : g_origToolbarStates) {
+        remaining.push_back(kv.first);
+    }
+    for (HWND hToolbar : remaining) {
+        UnsubclassToolbar(hToolbar);
+    }
+    g_origToolbarStates.clear();
+
+    if (hPrimaryTaskbar) {
+        SendNotifyMessageW(hPrimaryTaskbar, WM_SETTINGCHANGE, 0,
+                           reinterpret_cast<LPARAM>(L"TraySettings"));
     }
 }
 
@@ -1391,14 +1596,6 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
                                 ApplyToolbarSettings(hWnd, true);
                             }
                         }
-                    } else if (_wcsicmp(parentClass, L"TrayNotifyWnd") == 0) {
-                        Wh_Log(L"New tray toolbar created directly under TrayNotifyWnd: 0x%p", hWnd);
-                        HWND hTrayWnd = GetParent(hWndParent);
-                        if (hTrayWnd) {
-                            SetWindowSubclass(hTrayWnd, ShellTrayWndSubclassProc, SUBCLASS_ID_TRAYWND, 0);
-                        }
-                        SetWindowSubclass(hWndParent, TrayNotifySubclassProc, SUBCLASS_ID_NOTIFY, 0);
-                        ApplyToolbarSettings(hWnd, false);
                     } else if (_wcsicmp(parentClass, L"NotifyIconOverflowWindow") == 0) {
                         Wh_Log(L"New overflow toolbar created directly under NotifyIconOverflowWindow: 0x%p", hWnd);
                         ApplyToolbarSettings(hWnd, true);
@@ -1445,7 +1642,7 @@ void LoadSettings() {
 }
 
 void ApplySettingsToAllTaskbars() {
-    HWND hPrimaryTaskbar = FindWindow(L"Shell_TrayWnd", nullptr);
+    HWND hPrimaryTaskbar = FindCurrentProcessTaskbarWnd();
     if (hPrimaryTaskbar) {
         RunFromWindowThread(
             hPrimaryTaskbar,
@@ -1457,24 +1654,11 @@ void ApplySettingsToAllTaskbars() {
 }
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Taskbar Tray 2-Row Mod (Windows 10 / ExplorerPatcher) v1.15");
+    Wh_Log(L"Initializing Taskbar Tray 2-Row Mod (Windows 10 / ExplorerPatcher) " WH_MOD_VERSION);
 
     LoadSettings();
 
-    HMODULE user32 = GetModuleHandle(L"user32.dll");
-    if (!user32) {
-        Wh_Log(L"Failed to get user32.dll handle");
-        return FALSE;
-    }
-
-    auto pCreateWindowExW = reinterpret_cast<CreateWindowExW_t>(
-        GetProcAddress(user32, "CreateWindowExW"));
-    if (!pCreateWindowExW) {
-        Wh_Log(L"Failed to resolve CreateWindowExW");
-        return FALSE;
-    }
-
-    if (!WindhawkUtils::SetFunctionHook(pCreateWindowExW,
+    if (!WindhawkUtils::SetFunctionHook(CreateWindowExW,
                                         CreateWindowExW_Hook,
                                         &CreateWindowExW_Original)) {
         Wh_Log(L"Failed to hook CreateWindowExW");
@@ -1489,23 +1673,50 @@ void Wh_ModAfterInit() {
     ApplySettingsToAllTaskbars();
 
     // Multi-stage progressive retry to catch Explorer settling across slow/cold boots
-    CreateThread(nullptr, 0,
-        [](LPVOID) -> DWORD {
-            const DWORD delays[] = { 300, 700, 1500, 2500 };
-            for (DWORD d : delays) {
-                Sleep(d);
-                if (g_unloading) break;
-                ApplySettingsToAllTaskbars();
-            }
-            return 0;
-        },
-        nullptr, 0, nullptr);
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_stopEvent) {
+        g_retryThread = CreateThread(nullptr, 0,
+            [](LPVOID) -> DWORD {
+                const DWORD delays[] = { 300, 700, 1500, 2500 };
+                for (DWORD d : delays) {
+                    if (WaitForSingleObject(g_stopEvent, d) != WAIT_TIMEOUT) {
+                        break;
+                    }
+                    if (g_unloading) break;
+                    ApplySettingsToAllTaskbars();
+                }
+                return 0;
+            },
+            nullptr, 0, nullptr);
+    }
 }
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L"Wh_ModBeforeUninit");
     g_unloading = true;
-    RestoreAllTrayToolbars();
+
+    if (g_retryThread) {
+        if (g_stopEvent) {
+            SetEvent(g_stopEvent);
+        }
+        WaitForSingleObject(g_retryThread, INFINITE);
+        CloseHandle(g_retryThread);
+        g_retryThread = nullptr;
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
+
+    HWND hPrimaryTaskbar = FindCurrentProcessTaskbarWnd();
+    if (hPrimaryTaskbar) {
+        RunFromWindowThread(
+            hPrimaryTaskbar,
+            [](void*) {
+                RestoreAllTrayToolbars();
+            },
+            nullptr);
+    }
 }
 
 void Wh_ModUninit() {
