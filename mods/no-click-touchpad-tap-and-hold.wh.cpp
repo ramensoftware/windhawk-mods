@@ -664,7 +664,30 @@ bool g_moveInFlight, g_movePending;
 DWORD g_moveSentTick;
 WORD g_moveSeq;  // the number of the last move sent, which is the only one waited for
 POINT g_moveTarget;
-DWORD g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag;
+POINT g_moveSent;  // where the last move sent put the pointer
+// When the hook saw the last move, in performance-counter ticks. Windows moves
+// the pointer just after the hook returns, so until a moment later it can
+// still read as where it was.
+LONGLONG g_moveArrivedQpc;
+
+static LONGLONG QpcNow() {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
+static bool MoveSettled() {
+    if (g_movePending)
+        return false;
+    if (g_moveInFlight)  // lost, or swallowed by another hook
+        return GetTickCount() - g_moveSentTick >= kMoveWaitMs;
+    if (!g_moveArrivedQpc)  // not sent through the hook, so it's already there
+        return true;
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return QpcNow() - g_moveArrivedQpc >= f.QuadPart / 1000;  // 1 ms
+}
+DWORD g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag, g_dragRebases;
 static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam);
 
 static HMODULE ThisModule() {
@@ -862,6 +885,8 @@ static void SendDragMove() {
     g_moveSentTick = GetTickCount();
     g_moveSeq++;
     g_dragMoves++;
+    g_moveSent = g_moveTarget;
+    g_moveArrivedQpc = 0;
     // A move that wasn't injected never reaches the hook, so it isn't waited for.
     if (!SendCursorPos(g_moveTarget.x, g_moveTarget.y, kMoveMarker | g_moveSeq))
         g_moveInFlight = false;
@@ -1004,8 +1029,9 @@ static void EndDrag() {
             g_selB = {(LONG)std::lround(g_curX), (LONG)std::lround(g_curY)};
             g_selWnd = GetForegroundWindow();
         }
-        Wh_Log(L"Two-finger drag end: %u frames, %u moves, %u timed out, slowest %u ms",
-               g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag);
+        Wh_Log(L"Two-finger drag end: %u frames, %u moves, %u timed out, slowest %u ms, "
+               L"%u moved by something else",
+               g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag, g_dragRebases);
     }
     SetCopyKey(false);  // after the release, so the drop still copies
     ResumeScroll();  // after the release, so it doesn't wait behind the write
@@ -1070,7 +1096,7 @@ static void TryStartDrag() {
     g_scaleY = g_scaleX * g_aspect;
 
     g_movePending = g_moveInFlight = false;
-    g_dragFrames = g_dragMoves = g_dragMoveTimeouts = g_dragMaxLag = 0;
+    g_dragFrames = g_dragMoves = g_dragMoveTimeouts = g_dragMaxLag = g_dragRebases = 0;
 
     SetTwoMode(2);
     ArmStaleTimer();
@@ -1156,6 +1182,19 @@ static void UpdateTwoFinger() {
             g_refY = cy;
             g_lastCount = count;
             return;
+        }
+        // Something else moved the pointer since the last move got there: carry
+        // on from where it is. Mouse without Borders, for one, puts the pointer
+        // back after passing each move to the other PC, so adding up from where
+        // the mod last put it would send the whole drag again on every report.
+        // Only once the last move has settled, or one still on its way would look
+        // like the pointer being moved back. Whatever was under a pixel is kept.
+        POINT now;
+        if (g_dragMoves && MoveSettled() && GetCursorPos(&now) && (now.x != g_moveSent.x || now.y != g_moveSent.y)) {
+            g_curX = now.x + (g_curX - g_moveSent.x);
+            g_curY = now.y + (g_curY - g_moveSent.y);
+            g_moveSent = now;
+            g_dragRebases++;
         }
         g_curX += (cx - g_refX) * g_scaleX;
         g_curY += (cy - g_refY) * g_scaleY;
@@ -1548,6 +1587,7 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         // The last drag move got here, so the next may go. It's sent from the
         // message loop, since sending input from inside the hook would stall it.
         g_moveInFlight = false;
+        g_moveArrivedQpc = QpcNow();
         g_dragMaxLag = std::max<DWORD>(g_dragMaxLag, GetTickCount() - g_moveSentTick);
         if (g_movePending)
             PostMessageW(g_hwnd, kMsgFlushMove, 0, 0);
