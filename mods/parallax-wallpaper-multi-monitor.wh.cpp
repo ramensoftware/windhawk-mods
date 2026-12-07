@@ -33,11 +33,21 @@ Set up the same way as Lock Screen All Monitors:
 - **Windows desktop wallpaper**: your wallpaper, cut across the monitors the
   way Windows shows it when it's set to Span, so it lines up at the edges.
 - **One media across all monitors**: one image or video, cut the same way.
-- **One media per monitor**: each monitor's own. The installer lists every
-  monitor by name (such as "Dell AW2725DM (main)"), so only the media path
-  is left to fill in. A monitor can also be named by its model, main,
-  DISPLAY2, or left empty for the next one; text in brackets is a note.
-  Monitors without media use the Windows wallpaper.
+- **One media per monitor**: each monitor's own. Monitors without media
+  use the Windows wallpaper.
+
+## Monitors
+
+Per-monitor media and per-monitor motion come with Display 1, Display 2
+and Display 3 filled in: Display 1 is the main monitor, then the others
+from left to right. Add entries for more. Text in brackets after the
+number is a note for you, such as "Display 2 (HP M27h, HDMI 1)"; the
+mod's log lists every monitor that way, with the port it's plugged into.
+
+A monitor can also be named by its model ("AW2725DM", with or without its
+maker), "main", or the device name or hardware path from the log, which
+finds it wherever it sits. An empty name or one of your own takes the
+next monitor without an entry.
 
 Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
 fills like an image, loops without sound, and moves, tilts and takes the mouse
@@ -77,14 +87,23 @@ work as they do there.
   $name: Media across all monitors
   $description: Full path to an image or a video
 - images:
-  - - monitor: ""
+  - - monitor: Display 1
       $name: Monitor
-      $description: "A model such as AW2725DM, main, DISPLAY2, or empty for the next one. Text in brackets is a note"
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 2
+      $name: Monitor
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 3
+      $name: Monitor
     - image: ""
       $name: Media
       $description: Full path to an image or a video
   $name: Per-monitor media
-  $description: For "One media per monitor". Monitors without media use the Windows wallpaper
+  $description: For "One media per monitor". Display 1 is the main monitor, then left to right; text in brackets is a note. Monitors without media use the Windows wallpaper
 - motion: elegance
   $name: Mouse motion
   $description: "Elegance: subtle and restrained. Silk: soft and floating. Depth: noticeable and composed. Cinema: broad and slow"
@@ -170,9 +189,100 @@ work as they do there.
   $name: Pause for fullscreen applications
   $description: Pauses monitors completely covered by the foreground application.
 - monitors:
-  - - monitor: ""
+  - - monitor: Display 1
       $name: Monitor
-      $description: A model such as AW2725DM, main, DISPLAY2, or the hardware path from the log. An empty entry ends the list.
+    - enabled: true
+      $name: Enable the effect on this monitor
+    - preset: inherit
+      $name: Mouse motion
+      $options:
+      - inherit: Use global settings
+      - off: Off
+      - elegance: Elegance
+      - silk: Silk
+      - depth: Depth
+      - cinema: Cinema
+    - manualMotion: false
+      $name: Customize travel and settling time for this monitor
+      $description: Enable to use the next three fields instead of the preset.
+    - strengthX: 25
+      $name: Horizontal travel (pixels)
+    - strengthY: 25
+      $name: Vertical travel (pixels)
+    - responseMs: 750
+      $name: Approximate settling time (ms)
+    - direction: inherit
+      $name: Direction
+      $options:
+      - inherit: Use the global setting
+      - opposite: Move opposite to the pointer
+      - follow: Move with the pointer
+    - perspectiveMode: inherit
+      $name: Perspective
+      $options:
+      - inherit: Use global perspective settings
+      - off: Disable perspective
+      - custom: Use the following perspective settings
+    - perspectiveX: 4
+      $name: Horizontal perspective tilt (degrees)
+      $description: Range 0 to 8. Used in custom perspective mode.
+    - perspectiveY: 4
+      $name: Vertical perspective tilt (degrees)
+      $description: Range 0 to 8. Used in custom perspective mode.
+    - perspectiveDepth: 100
+      $name: Perspective intensity (%)
+      $description: Range 0 to 200. Used in custom perspective mode.
+    - perspectiveAutoZoom: true
+      $name: Automatically compensate perspective edges
+      $description: Used in custom perspective mode. Turning this off can reveal black edges.
+  - - monitor: Display 2
+      $name: Monitor
+    - enabled: true
+      $name: Enable the effect on this monitor
+    - preset: inherit
+      $name: Mouse motion
+      $options:
+      - inherit: Use global settings
+      - off: Off
+      - elegance: Elegance
+      - silk: Silk
+      - depth: Depth
+      - cinema: Cinema
+    - manualMotion: false
+      $name: Customize travel and settling time for this monitor
+      $description: Enable to use the next three fields instead of the preset.
+    - strengthX: 25
+      $name: Horizontal travel (pixels)
+    - strengthY: 25
+      $name: Vertical travel (pixels)
+    - responseMs: 750
+      $name: Approximate settling time (ms)
+    - direction: inherit
+      $name: Direction
+      $options:
+      - inherit: Use the global setting
+      - opposite: Move opposite to the pointer
+      - follow: Move with the pointer
+    - perspectiveMode: inherit
+      $name: Perspective
+      $options:
+      - inherit: Use global perspective settings
+      - off: Disable perspective
+      - custom: Use the following perspective settings
+    - perspectiveX: 4
+      $name: Horizontal perspective tilt (degrees)
+      $description: Range 0 to 8. Used in custom perspective mode.
+    - perspectiveY: 4
+      $name: Vertical perspective tilt (degrees)
+      $description: Range 0 to 8. Used in custom perspective mode.
+    - perspectiveDepth: 100
+      $name: Perspective intensity (%)
+      $description: Range 0 to 200. Used in custom perspective mode.
+    - perspectiveAutoZoom: true
+      $name: Automatically compensate perspective edges
+      $description: Used in custom perspective mode. Turning this off can reveal black edges.
+  - - monitor: Display 3
+      $name: Monitor
     - enabled: true
       $name: Enable the effect on this monitor
     - preset: inherit
@@ -218,6 +328,7 @@ work as they do there.
       $name: Automatically compensate perspective edges
       $description: Used in custom perspective mode. Turning this off can reveal black edges.
   $name: Per-monitor motion
+  $description: Display 1 is the main monitor, then left to right; text in brackets is a note
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -393,6 +504,8 @@ struct Display {
     // The screens showing it, as "maker model" pairs ("Dell", "AW2725DM");
     // more than one when Windows duplicates the display.
     std::vector<std::pair<std::wstring, std::wstring>> screens;
+    // The port each screen is plugged into ("HDMI", "DisplayPort 2").
+    std::vector<std::wstring> ports;
     bool hdr = false;            // Windows HDR is currently turned on.
     ULONG sdrWhiteLevel = 1000;  // SDR content brightness; 1000 = 80 nits.
 };
@@ -2330,86 +2443,9 @@ bool WantsEffects(const Pane& pane) {
 bool IsMain(const Display& d) {
     return d.rect.left == 0 && d.rect.top == 0;  // Where Windows puts it.
 }
-// "DISPLAY2" from "\\.\DISPLAY2".
-std::wstring ShortName(const Display& d) {
-    std::wstring shortName = d.name;
-    if (shortName.rfind(L"\\\\.\\", 0) == 0)
-        shortName.erase(0, 4);
-    return shortName;
-}
-// The monitor as a person knows it, such as "Dell AW2725DM (main)" or
-// "HP M27h (left)", as the installer lists it in Per-monitor media.
-std::wstring Label(const Display& d, const std::vector<Display>& layout) {
-    std::wstring label = ShortName(d);
-    if (!d.screens.empty()) {
-        const auto& [maker, model] = d.screens.front();
-        label = maker.empty() || !_wcsnicmp(model.c_str(), maker.c_str(), maker.size())
-                    ? model
-                    : maker + L" " + model;
-    }
-    const wchar_t* where = nullptr;
-    if (IsMain(d)) {
-        where = L"main";
-    } else {
-        for (const Display& m : layout)
-            if (IsMain(m)) {
-                // Which side of the main monitor it mostly sits on.
-                LONG dx = (d.rect.left + d.rect.right - m.rect.left - m.rect.right) / 2;
-                LONG dy = (d.rect.top + d.rect.bottom - m.rect.top - m.rect.bottom) / 2;
-                where = std::abs(dx) >= std::abs(dy) ? (dx < 0 ? L"left" : L"right")
-                                                     : (dy < 0 ? L"above" : L"below");
-            }
-    }
-    return where ? label + L" (" + where + L")" : label;
-}
-// Per-monitor media and motion name a monitor by its model ("AW2725DM",
-// or with its maker), "main", its display name ("DISPLAY2") or its hardware
-// path. A note in brackets at the end, such as "(left)", is ignored.
-bool Matches(const std::wstring& selector, const Display& d) {
-    std::wstring s = selector;
-    if (size_t open = s.rfind(L" ("); open != std::wstring::npos && s.back() == L')')
-        s.erase(open);
-    while (!s.empty() && s.back() == L' ')
-        s.pop_back();
-    if (s.empty())
-        return false;
-    if ((!_wcsicmp(s.c_str(), L"main") && IsMain(d)) || !_wcsicmp(s.c_str(), d.name.c_str()) ||
-        !_wcsicmp(s.c_str(), ShortName(d).c_str()) ||
-        (!d.id.empty() && !_wcsicmp(s.c_str(), d.id.c_str())))
-        return true;
-    for (const auto& screen : d.screens) {
-        const std::wstring& model = screen.second;
-        if (model.empty() || s.size() < model.size())
-            continue;
-        // The model, alone or after a maker ("Alienware AW2725DM").
-        size_t at = s.size() - model.size();
-        if (!_wcsicmp(s.c_str() + at, model.c_str()) && (at == 0 || s[at - 1] == L' '))
-            return true;
-    }
-    return false;
-}
-Options OptionsFor(const Display& d) {
-    for (const auto& rule : g_rules)
-        if (Matches(rule.selector, d))
-            return rule.options;
-    return g_defaults;
-}
-
-// One media across all monitors: every monitor shows its cut of it.
-bool SpansMedia() {
-    return g_wallpaperMode == Wallpaper::Span && !g_spanMedia.empty();
-}
-// Each monitor's media path (empty: the Windows wallpaper). Per monitor, as
-// Lock Screen All Monitors assigns it: "main", a monitor's name, or empty for
-// the next monitor without one (main first, then left to right).
-std::vector<std::wstring> AssignMedia(const std::vector<Display>& layout) {
-    std::vector<std::wstring> out(layout.size());
-    if (SpansMedia()) {
-        std::fill(out.begin(), out.end(), g_spanMedia);
-        return out;
-    }
-    if (g_wallpaperMode != Wallpaper::Each)
-        return out;
+// The order Display 1, 2, 3... count in: the main monitor first, then the
+// others left to right (top to bottom where they line up).
+std::vector<size_t> DisplayOrder(const std::vector<Display>& layout) {
     std::vector<size_t> order;
     for (size_t k = 0; k < layout.size(); ++k)
         order.push_back(k);
@@ -2421,19 +2457,158 @@ std::vector<std::wstring> AssignMedia(const std::vector<Display>& layout) {
             return da.rect.left < db.rect.left;
         return da.rect.top < db.rect.top;
     });
+    return order;
+}
+// "Display 2 (HP M27h, HDMI 1)": its number, then the screens showing it
+// and the ports they're plugged into.
+std::wstring Label(size_t number, const Display& d) {
+    std::wstring note;
+    for (size_t i = 0; i < d.screens.size(); ++i) {
+        const auto& [maker, model] = d.screens[i];
+        std::wstring screen =
+            maker.empty() || !_wcsnicmp(model.c_str(), maker.c_str(), maker.size())
+                ? model
+                : maker + L" " + model;
+        if (i < d.ports.size() && !d.ports[i].empty())
+            screen += L", " + d.ports[i];
+        note += (i ? L" + " : L"") + screen;
+    }
+    std::wstring label = L"Display " + std::to_wstring(number);
+    return note.empty() ? label : label + L" (" + note + L")";
+}
+// A Monitor field without its note: "Display 2 (HP M27h)" is "Display 2".
+std::wstring WithoutNote(std::wstring s) {
+    if (!s.empty() && s.back() == L')')
+        if (size_t open = s.rfind(L'('); open != std::wstring::npos)
+            s.erase(open);
+    size_t first = s.find_first_not_of(L' ');
+    if (first == std::wstring::npos)
+        return L"";
+    return s.substr(first, s.find_last_not_of(L' ') - first + 1);
+}
+// "Display 2", "Display2" or "Monitor 2": 2. Zero when it isn't one.
+int Ordinal(const std::wstring& s) {
+    for (const wchar_t* word : {L"display", L"monitor"}) {
+        size_t at = wcslen(word);
+        if (s.size() <= at || _wcsnicmp(s.c_str(), word, at))
+            continue;
+        while (at < s.size() && s[at] == L' ')
+            ++at;
+        int number = 0;
+        for (; at < s.size(); ++at) {
+            if (s[at] < L'0' || s[at] > L'9' || number > 999)
+                return 0;
+            number = number * 10 + (s[at] - L'0');
+        }
+        return number;
+    }
+    return 0;
+}
+// Takes the next monitor without an entry (see NamedMonitor).
+constexpr int kNextFree = -2;
+// The monitor a Monitor field names: "Display 2" counts as DisplayOrder
+// does; "main", a model ("AW2725DM", with or without its maker), the device
+// name ("\\.\DISPLAY2") or the hardware path name one wherever it sits.
+// -1: none connected (or already taken). kNextFree: empty, or a name of
+// your own. Of two identical monitors, a model takes the first not taken.
+int NamedMonitor(const std::wstring& field, const std::vector<Display>& layout,
+                 const std::vector<size_t>& order, const std::vector<bool>& taken) {
+    std::wstring s = WithoutNote(field);
+    if (s.empty())
+        return kNextFree;
+    if (int number = Ordinal(s)) {
+        if (size_t(number) > order.size())
+            return -1;
+        size_t k = order[size_t(number) - 1];
+        return taken[k] ? -1 : int(k);
+    }
+    bool named = false;
+    for (size_t k : order) {
+        const Display& d = layout[k];
+        bool match = (!_wcsicmp(s.c_str(), L"main") && IsMain(d)) ||
+                     !_wcsicmp(s.c_str(), d.name.c_str()) ||
+                     (!d.id.empty() && !_wcsicmp(s.c_str(), d.id.c_str()));
+        for (const auto& screen : d.screens) {
+            const std::wstring& model = screen.second;
+            if (match || model.empty() || s.size() < model.size())
+                continue;
+            // The model, alone or after a maker ("Alienware AW2725DM").
+            size_t at = s.size() - model.size();
+            match = !_wcsicmp(s.c_str() + at, model.c_str()) && (at == 0 || s[at - 1] == L' ');
+        }
+        if (match && !taken[k])
+            return int(k);
+        named = named || match;
+    }
+    // A device name or hardware path that isn't connected names nothing.
+    if (named || !_wcsicmp(s.c_str(), L"main") || s.rfind(L"\\\\", 0) == 0)
+        return -1;
+    return kNextFree;
+}
+// Which monitor each entry of a per-monitor list goes to (-1: none). Entries
+// that name a monitor go first, so a name of your own can't take it; within
+// each kind the first entry wins.
+std::vector<int> AssignMonitors(const std::vector<std::wstring>& fields,
+                                const std::vector<Display>& layout) {
+    const std::vector<size_t> order = DisplayOrder(layout);
+    std::vector<int> at(fields.size(), -1);
     std::vector<bool> taken(layout.size());
-    for (const auto& [selector, media] : g_media) {
-        int index = -1;
+    for (size_t i = 0; i < fields.size(); ++i) {
+        int k = NamedMonitor(fields[i], layout, order, taken);
+        if (k >= 0) {
+            taken[size_t(k)] = true;
+            at[i] = k;
+        } else if (k == kNextFree) {
+            at[i] = kNextFree;
+        }
+    }
+    for (size_t i = 0; i < fields.size(); ++i) {
+        if (at[i] != kNextFree)
+            continue;
+        at[i] = -1;
         for (size_t k : order)
-            if (selector.empty() ? !taken[k] : Matches(selector, layout[k])) {
-                index = int(k);
+            if (!taken[k]) {
+                taken[k] = true;
+                at[i] = int(k);
                 break;
             }
-        if (index < 0 || taken[size_t(index)])
-            continue;
-        taken[size_t(index)] = true;
-        out[size_t(index)] = media;
     }
+    return at;
+}
+// Each monitor's motion: its Per-monitor motion entry, or the global settings.
+std::vector<Options> MotionFor(const std::vector<Display>& layout) {
+    std::vector<std::wstring> fields;
+    for (const auto& rule : g_rules)
+        fields.push_back(rule.selector);
+    const std::vector<int> at = AssignMonitors(fields, layout);
+    std::vector<Options> out(layout.size(), g_defaults);
+    for (size_t i = 0; i < at.size(); ++i)
+        if (at[i] >= 0)
+            out[size_t(at[i])] = g_rules[i].options;
+    return out;
+}
+
+// One media across all monitors: every monitor shows its cut of it.
+bool SpansMedia() {
+    return g_wallpaperMode == Wallpaper::Span && !g_spanMedia.empty();
+}
+// Each monitor's media path (empty: the Windows wallpaper), from Per-monitor
+// media as AssignMonitors places its entries.
+std::vector<std::wstring> AssignMedia(const std::vector<Display>& layout) {
+    std::vector<std::wstring> out(layout.size());
+    if (SpansMedia()) {
+        std::fill(out.begin(), out.end(), g_spanMedia);
+        return out;
+    }
+    if (g_wallpaperMode != Wallpaper::Each)
+        return out;
+    std::vector<std::wstring> fields;
+    for (const auto& entry : g_media)
+        fields.push_back(entry.first);
+    const std::vector<int> at = AssignMonitors(fields, layout);
+    for (size_t i = 0; i < at.size(); ++i)
+        if (at[i] >= 0)
+            out[size_t(at[i])] = g_media[i].second;
     return out;
 }
 
@@ -2463,6 +2638,51 @@ std::wstring Maker(const wchar_t* devicePath) {
         if (!_wcsicmp(id.c_str(), pnp))
             return maker;
     return L"";
+}
+
+// The port a screen is plugged into: "HDMI", "DisplayPort 2" (the GPU's
+// second DisplayPort; no number when it has one) or "built-in". Empty when
+// Windows doesn't say.
+std::wstring PortName(const DISPLAYCONFIG_TARGET_DEVICE_NAME& target) {
+    const wchar_t* kind = nullptr;
+    bool numbered = true;
+    switch (target.outputTechnology) {
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI:
+            kind = L"HDMI";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL:
+            kind = L"DisplayPort";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_USB_TUNNEL:
+            kind = L"USB-C";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI:
+            kind = L"DVI";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15:
+            kind = L"VGA";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED:
+            kind = L"USB";
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST:
+            kind = L"wireless";
+            numbered = false;
+            break;
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL:
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED:
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS:
+        case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED:
+            kind = L"built-in";
+            numbered = false;
+            break;
+        default:
+            return L"";
+    }
+    std::wstring port = kind;
+    if (numbered && target.connectorInstance)
+        port += L" " + std::to_wstring(target.connectorInstance);
+    return port;
 }
 
 // Reads the screens showing the monitor identified by its GDI device name
@@ -2503,6 +2723,7 @@ void ReadDisplayConfig(Display& display) {
             if (maker == L"Dell" && model.rfind(L"AW", 0) == 0)
                 maker = L"Alienware";
             display.screens.emplace_back(std::move(maker), std::move(model));
+            display.ports.push_back(PortName(target));
         }
         // A duplicated display: the first screen gives its color.
         if (display.screens.size() > 1)
@@ -4178,19 +4399,24 @@ void Rebuild(const std::vector<Display>& layout,
         // Settings per monitor first: spanned media needs the largest
         // travel to size the shared canvas.
         const std::vector<std::wstring> media = AssignMedia(layout);
+        const std::vector<Options> motion = MotionFor(layout);
+        const std::vector<size_t> order = DisplayOrder(layout);
+        std::vector<size_t> number(layout.size());
+        for (size_t n = 0; n < order.size(); ++n)
+            number[order[n]] = n + 1;
         std::vector<std::pair<const Display*, Options>> planned;
         int marginX = 0, marginY = 0;
         for (size_t i = 0; i < layout.size(); ++i) {
             const Display& d = layout[i];
             Wh_Log(
-                L"Monitor %s \"%s\", rect=(%ld,%ld,%ld,%ld), id=%s, hdr=%d, "
+                L"%s: %s, rect=(%ld,%ld,%ld,%ld), id=%s, hdr=%d, "
                 L"sdrWhite=%lu nits, media=%s",
-                d.name.c_str(), Label(d, layout).c_str(), d.rect.left,
+                Label(number[i], d).c_str(), d.name.c_str(), d.rect.left,
                 d.rect.top, d.rect.right, d.rect.bottom, d.id.c_str(),
                 d.hdr ? 1 : 0,
                 static_cast<unsigned long>(d.sdrWhiteLevel * 80 / 1000),
                 media[i].empty() ? L"(Windows wallpaper)" : media[i].c_str());
-            Options options = OptionsFor(d);
+            Options options = motion[i];
             if (!options.enabled)
                 continue;
             if (g_canvas)
