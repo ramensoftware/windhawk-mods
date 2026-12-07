@@ -2,7 +2,7 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.4.1
+// @version         0.5.0
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -25,16 +25,23 @@ Changes the system cursors with the Windows app theme:
 
 Any cursor scheme that is installed in Windows can be used, for dark and for light. Install the cursor set the
 usual way (right click on its `.inf` > Install, or add it in Mouse settings > Pointers),
-then type the scheme name exactly as it is shown in the "Scheme" list of the Mouse
-settings (Control Panel > Mouse > Pointers) into the "Dark cursor scheme" or "Light cursor
-scheme" setting, for example `Windows 11 Fluent Cursors v3 Dark`. The mod reads the file paths of that scheme
+then type the scheme name into the "Dark cursor scheme" or "Light cursor
+scheme" setting, for example `Windows 11 Fluent Cursors v3 Dark`. Installed schemes go by
+the name shown in the "Scheme" list of the Mouse settings (Control Panel > Mouse > Pointers).
+Built-in schemes go by their registry names, not by the names the list shows: type
+`Windows Black`, not `Windows Black (system scheme)`, and `Windows Aero` for the Windows
+default scheme (shown as "Windows Default (system scheme)"). The registry names are the
+value names under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes`;
+a trailing ` (system scheme)` is ignored. The mod reads the file paths of that scheme
 from the registry (`HKCU` first, then `HKLM`, under
 `...\Control Panel\Cursors\Schemes`), so the files do not have to be renamed. You do not
 have to select the scheme in Mouse settings; the mod loads the files itself.
 
-If the scheme is not found, or a cursor file of it is missing, that cursor is left as it
-is and the reason is written to the mod log. A scheme entry that is empty (for example
-the hand cursor of "Windows Black") is not changed. The pin (location select) and person
+The mod first reloads the scheme selected in Mouse settings and puts the named scheme on
+top of it. If the scheme is not found, or a cursor file of it is missing, that cursor shows
+the one of the scheme selected in Mouse settings and the reason is written to the mod log.
+The same holds for a scheme entry that is empty (for example the hand cursor of
+"Windows Black"). The pin (location select) and person
 (person select) cursors are changed too.
 
 ## How it works
@@ -59,16 +66,17 @@ disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 /*
 - darkScheme: Windows Black
   $name: Dark cursor scheme
-  $description: Name of an installed cursor scheme, exactly as in Mouse settings > Pointers > Scheme (for example "Windows Black (large)" or "Windows 11 Fluent Cursors v3 Dark")
+  $description: Name of an installed cursor scheme (for example "Windows 11 Fluent Cursors v3 Dark"). Built-in schemes go by their registry names, without "(system scheme)" (for example "Windows Black (large)" or "Windows Aero")
 - lightScheme: ""
   $name: Light cursor scheme
-  $description: Name of an installed cursor scheme for light mode. Empty (default) reloads the scheme selected in Mouse settings
+  $description: Name of an installed cursor scheme for light mode. Built-in schemes go by their registry names, without "(system scheme)" (for example "Windows Aero" for the Windows default). Empty (default) reloads the scheme selected in Mouse settings
 - delayMs: 400
   $name: Delay after a theme change (ms)
   $description: Waits before applying, so the change made by the theme itself does not override the cursors
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <shellapi.h>
 
@@ -123,13 +131,8 @@ HANDLE g_watchThread = nullptr;
 
 // Caller must hold g_mutex.
 void ReadSettings() {
-    PCWSTR scheme = Wh_GetStringSetting(L"darkScheme");
-    g_settings.darkScheme = scheme;
-    Wh_FreeStringSetting(scheme);
-
-    scheme = Wh_GetStringSetting(L"lightScheme");
-    g_settings.lightScheme = scheme;
-    Wh_FreeStringSetting(scheme);
+    g_settings.darkScheme = WindhawkUtils::StringSetting::make(L"darkScheme").get();
+    g_settings.lightScheme = WindhawkUtils::StringSetting::make(L"lightScheme").get();
 
     g_settings.delayMs = static_cast<DWORD>(std::max(0, Wh_GetIntSetting(L"delayMs")));
 }
@@ -147,8 +150,15 @@ bool IsLightTheme() {
 
 // Reads the paths of a cursor scheme: the comma separated value named after the scheme,
 // in HKCU first (user installed schemes), then in HKLM (built-in schemes). Environment
-// variables in the value are expanded. Returns false if the scheme is not found.
-bool ReadSchemePaths(const std::wstring& name, std::vector<std::wstring>& paths) {
+// variables in each path are expanded. A trailing " (system scheme)", which Mouse
+// settings adds to built-in schemes, is ignored. Returns false if the scheme is not found.
+bool ReadSchemePaths(std::wstring name, std::vector<std::wstring>& paths) {
+    constexpr wchar_t kSystemSuffix[] = L" (system scheme)";
+    const size_t suffixLength = ARRAYSIZE(kSystemSuffix) - 1;
+    if (name.size() > suffixLength && name.compare(name.size() - suffixLength, suffixLength, kSystemSuffix) == 0) {
+        name.resize(name.size() - suffixLength);
+    }
+
     struct Source {
         HKEY root;
         PCWSTR subKey;
@@ -176,7 +186,13 @@ bool ReadSchemePaths(const std::wstring& name, std::vector<std::wstring>& paths)
             if (comma == std::wstring::npos) {
                 comma = data.size();
             }
-            paths.push_back(data.substr(start, comma - start));
+            std::wstring path = data.substr(start, comma - start);
+            wchar_t expanded[MAX_PATH * 2];
+            DWORD length = ExpandEnvironmentStringsW(path.c_str(), expanded, ARRAYSIZE(expanded));
+            if (length > 0 && length <= ARRAYSIZE(expanded)) {
+                path = expanded;
+            }
+            paths.push_back(path);
             start = comma + 1;
         }
         return true;
@@ -184,10 +200,13 @@ bool ReadSchemePaths(const std::wstring& name, std::vector<std::wstring>& paths)
     return false;
 }
 
-// Loads each cursor of the scheme and puts it on the system cursor. A cursor whose
-// path is empty or whose file cannot be loaded keeps its current look. Caller must
-// hold g_mutex.
+// Loads each cursor of the scheme and puts it on the system cursor. The scheme selected
+// in Mouse settings is reloaded first, so a cursor whose path is empty or whose file
+// cannot be loaded, and a scheme that is not found, show that scheme and not the cursors
+// of the previous pass. Caller must hold g_mutex.
 void ApplyScheme(const std::wstring& schemeName) {
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+
     std::vector<std::wstring> paths;
     if (!ReadSchemePaths(schemeName, paths)) {
         Wh_Log(L"Cursor scheme \"%s\" not found", schemeName.c_str());
