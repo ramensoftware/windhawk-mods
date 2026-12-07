@@ -252,7 +252,9 @@ work as they do there.
 #include <algorithm>
 #include <atomic>
 #include <bit>
-#include <xmmintrin.h>
+#if defined(__x86_64__) || defined(__i386__)
+#include <xmmintrin.h>  // The engine's DenormalsOff.
+#endif
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -765,16 +767,24 @@ inline uint32_t Pack(double r, double g, double b, double a) {
 }
 
 // While a step runs, the CPU takes denormal floats as zero (see
-// Sim::Flush): the thread's own setting, put back after.
+// Sim::Flush): the thread's own setting, put back after. x86 and x64 only
+// (MXCSR); ARM64 takes denormals at full speed, and Flush keeps the fields
+// out of their range anyway.
 class DenormalsOff {
    public:
+#if defined(__x86_64__) || defined(__i386__)
     DenormalsOff() : old_(_mm_getcsr()) { _mm_setcsr(old_ | 0x8040); }
     ~DenormalsOff() { _mm_setcsr(old_); }
+#else
+    DenormalsOff() {}
+#endif
     DenormalsOff(const DenormalsOff&) = delete;
     DenormalsOff& operator=(const DenormalsOff&) = delete;
+#if defined(__x86_64__) || defined(__i386__)
 
    private:
     unsigned old_;
+#endif
 };
 
 class Sim {
