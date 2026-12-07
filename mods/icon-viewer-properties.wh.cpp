@@ -61,6 +61,7 @@ static SRWLOCK g_settingsLock = SRWLOCK_INIT;
 static WCHAR g_tabTitle[128] = L"Icons";
 
 static std::atomic<int> g_hookCallsInFlight{0};
+static std::atomic<bool> g_unloading{false};
 static SRWLOCK g_openSheetsLock = SRWLOCK_INIT;
 static std::vector<HWND>* g_openSheets = nullptr;
 
@@ -1043,6 +1044,9 @@ static int CALLBACK TrackedPropSheetCallback(HWND hwndDlg, UINT uMsg, LPARAM lPa
     if (uMsg == PSCB_INITIALIZED && hwndDlg) {
         tls_currentSheetHwnd = hwndDlg;
         RegisterOpenSheet(hwndDlg);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            PostMessageW(hwndDlg, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+        }
     }
     if (tls_origPropSheetCallback) {
         return tls_origPropSheetCallback(hwndDlg, uMsg, lParam);
@@ -1072,7 +1076,9 @@ static INT_PTR WINAPI PropertySheetW_Hook(LPCPROPSHEETHEADERW ppsh) {
     std::wstring targetPath = std::move(tls_pendingFilePath);
     tls_pendingFilePath.clear();
 
-    if (!ppsh) {
+    if (!ppsh || (ppsh->dwFlags & PSH_MODELESS)) {
+        // A modeless sheet outlives this call, so nothing from the mod may stay
+        // attached to it.
         return g_origPropertySheetW(ppsh);
     }
 
@@ -1180,6 +1186,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModBeforeUninit() {
+    g_unloading.store(true, std::memory_order_release);
     AcquireSRWLockShared(&g_openSheetsLock);
     if (g_openSheets) {
         for (HWND hwnd : *g_openSheets) {
