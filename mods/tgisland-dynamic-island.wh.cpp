@@ -692,7 +692,7 @@ void LoadSettings() {
     const int localW11Style = Wh_GetIntValue(L"W11StyleOverride", -1);
     next.w11Style = localW11Style >= 0 ? (localW11Style != 0) : (Wh_GetIntSetting(L"Appearance.W11Style") != 0);
 
-    // Color settings Ã¢â‚¬â€ check local theme override first, then settings YAML.
+    // Color settings - check local theme override first, then settings YAML.
     struct ThemeColors { const wchar_t* bg; const wchar_t* fg; const wchar_t* sec; };
     static constexpr ThemeColors kThemes[] = {
         {L"#050507", L"#F5F5F7", L"#8E8E93"},  // 0: Black
@@ -2690,7 +2690,7 @@ void CaptureClipboard(HWND hwnd) {
     if (owner && !IsIgnorableForegroundWindow(owner, ownerTitle)) {
         DWORD pid = 0;
         GetWindowThreadProcessId(owner, &pid);
-        // Fetch at 64px for crisp rendering Ã¢â‚¬â€ 18px/32px is often too small for icon APIs and returns empty.
+        // Fetch at 64px for crisp rendering - 18px/32px is often too small for icon APIs and returns empty.
         clip.appIcon = GetWindowIconPixels(owner, 64);
 
         clip.appName = ownerTitle;
@@ -3880,7 +3880,7 @@ class Renderer {
                 break;
         }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Apple-style privacy indicator dots Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+        // Apple-style privacy indicator dots
         // Green dot = camera in use, Orange dot = mic in use.
         // Drawn in top-right corner of pill, outside content area.
         DrawPrivacyDots(state, contentRect, now);
@@ -3918,7 +3918,7 @@ class Renderer {
     }
 
     // Apple Dynamic Island privacy dots.
-    // Placed inside the pill near the top-right edge Ã¢â‚¬â€ pulsing glow like iPhone.
+    // Placed inside the pill near the top-right edge - pulsing glow like iPhone.
     void DrawPrivacyDots(const SharedState& state, D2D1_RECT_F rect, double now) {
         const bool mic = state.system.micActive;
         const bool cam = state.system.cameraActive;
@@ -4051,14 +4051,14 @@ class Renderer {
 
     static void GetWeatherIconAndText(int code, std::wstring& icon, std::wstring& text) {
         switch (code) {
-            case 113: icon = L"Ã¢Ëœâ‚¬Ã¯Â¸Â"; break;
-            case 116: icon = L"Ã¢â€ºâ€¦"; break;
-            case 119: case 122: icon = L"Ã¢ËœÂÃ¯Â¸Â"; break;
-            case 143: case 248: case 260: icon = L"Ã°Å¸Å’Â«Ã¯Â¸Â"; break;
-            case 200: case 386: case 389: case 392: case 395: icon = L"Ã¢â€ºË†Ã¯Â¸Â"; break;
-            case 176: case 263: case 266: case 281: case 284: case 293: case 296: case 299: case 302: case 305: case 308: case 311: case 314: case 353: case 356: case 359: icon = L"Ã°Å¸Å’Â§Ã¯Â¸Â"; break;
-            case 179: case 182: case 185: case 227: case 230: case 317: case 320: case 323: case 326: case 329: case 332: case 335: case 338: case 350: case 362: case 365: case 368: case 371: icon = L"Ã¢Ââ€žÃ¯Â¸Â"; break;
-            default: icon = L"Ã°Å¸Å’Â¡Ã¯Â¸Â"; break;
+            case 113: icon = L"\u2600\uFE0F"; break;
+            case 116: icon = L"\u26C5"; break;
+            case 119: case 122: icon = L"\u2601\uFE0F"; break;
+            case 143: case 248: case 260: icon = L"\U0001F32B\uFE0F"; break;
+            case 200: case 386: case 389: case 392: case 395: icon = L"\u26C8\uFE0F"; break;
+            case 176: case 263: case 266: case 281: case 284: case 293: case 296: case 299: case 302: case 305: case 308: case 311: case 314: case 353: case 356: case 359: icon = L"\U0001F327\uFE0F"; break;
+            case 179: case 182: case 185: case 227: case 230: case 317: case 320: case 323: case 326: case 329: case 332: case 335: case 338: case 350: case 362: case 365: case 368: case 371: icon = L"\u2744\uFE0F"; break;
+            default: icon = L"\U0001F321\uFE0F"; break;
         }
     }
 
@@ -4788,12 +4788,12 @@ class Renderer {
                                    smallTextFormat_.Get(), headerRect, mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
                 mutedBrush_->SetOpacity(0.50f);
                 
-                // Title Ã¢â‚¬â€ bold, prominent.
+                // Title - bold, prominent.
                 D2D1_RECT_F titleRect = D2D1::RectF(textLeft, rect.top + 34.0f, textRight, rect.top + 54.0f);
                 DrawMarqueeText(state.media.title.empty() ? L"Unknown" : state.media.title,
                                 titleRect, textFormat_.Get(), textBrush_.Get(), now, 42.0f);
 
-                // Artist Ã¢â‚¬â€ muted below title.
+                // Artist - muted below title.
                 D2D1_RECT_F artistRect = D2D1::RectF(textLeft, rect.top + 54.0f, textRight, rect.top + 74.0f);
                 mutedBrush_->SetOpacity(0.55f);
                 DrawMarqueeText(state.media.artist.empty() ? L"" : state.media.artist,
@@ -5879,7 +5879,7 @@ class Renderer {
     void DrawProgress(const SharedState& state, D2D1_RECT_F rect) {
         const float cy = (rect.top + rect.bottom) * 0.5f;
         wchar_t buffer[64] = {};
-        swprintf_s(buffer, L"Transfer  •  %d%%", state.progress.percent);
+        swprintf_s(buffer, L"Transfer  \u2022  %d%%", state.progress.percent);
         target_->DrawTextW(buffer, static_cast<UINT32>(wcslen(buffer)), smallTextFormat_.Get(),
                            D2D1::RectF(rect.left + 18.0f, cy - 15.0f, rect.right - 18.0f, cy),
                            textBrush_.Get(),
@@ -6277,7 +6277,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (item->checked) {
                     SetTextColor(dis->hDC, RGB(120, 210, 255));
                     RECT chkRc = {rc.left + 8, rc.top, rc.left + 26, rc.bottom};
-                    DrawTextW(dis->hDC, L"✓", 1, &chkRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                    DrawTextW(dis->hDC, L"\u2713", 1, &chkRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 }
 
                 SetTextColor(dis->hDC, selected ? RGB(255, 255, 255) : RGB(232, 232, 238));
