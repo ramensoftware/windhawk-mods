@@ -2,7 +2,7 @@
 // @id              virtual-desktop-wallpaper-switch
 // @name            Virtual Desktop Wallpaper Switch
 // @description     Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.
-// @version         1.1.1
+// @version         1.1.2
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/FluxDesk
@@ -218,7 +218,7 @@ std::vector<std::wstring> g_effectiveFolderWallpapers;
 std::vector<std::wstring> g_seenDesktopGuids;
 std::vector<std::wstring> g_warmedThumbnails;
 std::vector<std::wstring> g_prewarmQueue;
-UINT g_prewarmReqSize = 1920;
+std::vector<UINT> g_prewarmReqWidths;
 
 CRITICAL_SECTION g_prewarmCs{};
 bool g_prewarmCsInit = false;
@@ -287,6 +287,7 @@ void ClearPrewarmState() {
     EnterCriticalSection(&g_prewarmCs);
     g_warmedThumbnails.clear();
     g_prewarmQueue.clear();
+    g_prewarmReqWidths.clear();
     LeaveCriticalSection(&g_prewarmCs);
 }
 
@@ -450,28 +451,28 @@ std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
     return L"";
 }
 
-BOOL CALLBACK CollectMonitorMaxDimProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lParam) {
-    auto* maxDim = reinterpret_cast<UINT*>(lParam);
+BOOL CALLBACK CollectMonitorWidthProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lParam) {
+    auto* widths = reinterpret_cast<std::vector<UINT>*>(lParam);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(hMonitor, &mi)) {
         UINT w = static_cast<UINT>(mi.rcMonitor.right - mi.rcMonitor.left);
-        UINT h = static_cast<UINT>(mi.rcMonitor.bottom - mi.rcMonitor.top);
-        UINT dim = (w > h) ? w : h;
-        if (dim > *maxDim) {
-            *maxDim = dim;
+        if (w < 1024) w = 1024;
+        if (w > 2560) w = 2560;
+        if (std::find(widths->begin(), widths->end(), w) == widths->end()) {
+            widths->push_back(w);
         }
     }
     return TRUE;
 }
 
-UINT GetPhysicalMonitorMaxDimension() {
-    UINT maxDim = 0;
-    EnumDisplayMonitors(nullptr, nullptr, CollectMonitorMaxDimProc, reinterpret_cast<LPARAM>(&maxDim));
-    if (maxDim == 0) maxDim = 1920;
-    if (maxDim < 1024) maxDim = 1024;
-    if (maxDim > 2560) maxDim = 2560;
-    return maxDim;
+std::vector<UINT> GetMonitorPrewarmWidths() {
+    std::vector<UINT> widths;
+    EnumDisplayMonitors(nullptr, nullptr, CollectMonitorWidthProc, reinterpret_cast<LPARAM>(&widths));
+    if (widths.empty()) {
+        widths.push_back(1920);
+    }
+    return widths;
 }
 
 void ScheduleAdjacentPrewarm(HWND hWnd) {
@@ -480,8 +481,12 @@ void ScheduleAdjacentPrewarm(HWND hWnd) {
     }
 }
 
-void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path, UINT reqSize) {
+void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path, const std::vector<UINT>& reqWidths) {
     if (!pCache || path.empty()) {
+        return;
+    }
+    if (!FileExists(path)) {
+        MarkThumbnailWarmed(path);
         return;
     }
 
@@ -493,30 +498,36 @@ void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path
         return;
     }
 
-    Microsoft::WRL::ComPtr<ISharedBitmap> pBmp;
-    WTS_CACHEFLAGS outFlags = WTS_DEFAULT;
-    hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_INCACHEONLY, &pBmp, &outFlags, nullptr);
-    const bool cachedFullQuality = (hr == S_OK && pBmp && !(outFlags & WTS_LOWQUALITY));
-    if (!cachedFullQuality) {
-        pBmp.Reset();
-        outFlags = WTS_DEFAULT;
-        hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_EXTRACT, &pBmp, &outFlags, nullptr);
-    }
+    for (UINT reqSize : reqWidths) {
+        if (g_stopPrewarm.load()) {
+            return;
+        }
 
-    SIZE sz{};
-    if (pBmp) {
-        pBmp->GetSize(&sz);
-        pBmp.Reset();
-    }
+        Microsoft::WRL::ComPtr<ISharedBitmap> pBmp;
+        WTS_CACHEFLAGS outFlags = WTS_DEFAULT;
+        hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_INCACHEONLY, &pBmp, &outFlags, nullptr);
+        const bool cachedFullQuality = (hr == S_OK && pBmp && !(outFlags & WTS_LOWQUALITY));
+        if (!cachedFullQuality) {
+            pBmp.Reset();
+            outFlags = WTS_DEFAULT;
+            hr = pCache->GetThumbnail(pItem.Get(), reqSize, WTS_EXTRACT, &pBmp, &outFlags, nullptr);
+        }
 
-    Wh_Log(L"Prewarm %s (%s): req=%u hr=0x%08X flags=0x%X size=%ldx%ld",
-           path.c_str(),
-           cachedFullQuality ? L"cached" : L"extracted",
-           reqSize,
-           hr,
-           static_cast<unsigned>(outFlags),
-           sz.cx,
-           sz.cy);
+        SIZE sz{};
+        if (pBmp) {
+            pBmp->GetSize(&sz);
+            pBmp.Reset();
+        }
+
+        Wh_Log(L"Prewarm %s (%s): req=%u hr=0x%08X flags=0x%X size=%ldx%ld",
+               path.c_str(),
+               cachedFullQuality ? L"cached" : L"extracted",
+               reqSize,
+               hr,
+               static_cast<unsigned>(outFlags),
+               sz.cx,
+               sz.cy);
+    }
 
     // Record both succeeded and failed paths so unreadable files are not retried on every switch.
     MarkThumbnailWarmed(path);
@@ -531,19 +542,20 @@ DWORD WINAPI PrewarmThreadProc(LPVOID) {
 
     while (!g_stopPrewarm.load()) {
         std::wstring nextPath;
-        UINT reqSize = 1920;
+        std::vector<UINT> reqWidths;
 
         EnterCriticalSection(&g_prewarmCs);
         if (!g_prewarmQueue.empty()) {
             nextPath = std::move(g_prewarmQueue.back());
             g_prewarmQueue.pop_back();
-            reqSize = g_prewarmReqSize;
+            reqWidths = g_prewarmReqWidths;
         }
         LeaveCriticalSection(&g_prewarmCs);
 
         if (nextPath.empty()) {
             if (g_hPrewarmEvent) {
-                WaitForSingleObject(g_hPrewarmEvent, INFINITE);
+                DWORD waitIdx = 0;
+                CoWaitForMultipleHandles(0, INFINITE, 1, &g_hPrewarmEvent, &waitIdx);
             } else {
                 break;
             }
@@ -559,7 +571,7 @@ DWORD WINAPI PrewarmThreadProc(LPVOID) {
                 CLSID_LocalThumbnailCacheVal, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pCache));
         }
         if (pCache) {
-            PrewarmWallpaperThumbnail(pCache.Get(), nextPath, reqSize);
+            PrewarmWallpaperThumbnail(pCache.Get(), nextPath, reqWidths);
         }
     }
 
@@ -622,7 +634,7 @@ void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
         Microsoft::WRL::ComPtr<IVirtualDesktop> pNeighbor;
         if (SUCCEEDED(pDesktops->GetAt(idx, IID_IVirtualDesktop, &pNeighbor)) && pNeighbor) {
             std::wstring path = GetDesktopWallpaperPath(pNeighbor.Get());
-            if (!path.empty() && FileExists(path) &&
+            if (!path.empty() &&
                 !IsThumbnailWarmed(path) &&
                 !ContainsNoCase(adjacentPaths, path)) {
                 adjacentPaths.push_back(std::move(path));
@@ -640,10 +652,10 @@ void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
         return;
     }
 
-    const UINT reqSize = GetPhysicalMonitorMaxDimension();
+    std::vector<UINT> reqWidths = GetMonitorPrewarmWidths();
     EnterCriticalSection(&g_prewarmCs);
     g_prewarmQueue = std::move(adjacentPaths);
-    g_prewarmReqSize = reqSize;
+    g_prewarmReqWidths = std::move(reqWidths);
     LeaveCriticalSection(&g_prewarmCs);
     SetEvent(g_hPrewarmEvent);
 }
@@ -1150,11 +1162,6 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     Wh_Log(L"Uninitializing Virtual Desktop Wallpaper Switch");
-
-    g_stopPrewarm.store(true);
-    if (g_hPrewarmEvent) {
-        SetEvent(g_hPrewarmEvent);
-    }
 
     if (g_hWorkerThread) {
         if (g_hWndMsg) {
