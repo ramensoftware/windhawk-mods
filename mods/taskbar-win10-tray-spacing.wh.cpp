@@ -178,7 +178,7 @@ bool RunFromWindowThread(HWND hWnd,
 
     HHOOK hook = SetWindowsHookEx(
         WH_CALLWNDPROC,
-        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+        [](int nCode, WPARAM wParam, LPARAM lParam) WINAPI -> LRESULT {
             if (nCode == HC_ACTION) {
                 const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
                 if (cwp->message == runFromWindowThreadRegisteredMsg) {
@@ -1470,7 +1470,7 @@ void FindAndConfigureAllTrayToolbars() {
         ConfigureTrayInTaskbar(hPrimaryTaskbar);
     }
 
-    EnumWindows([](HWND hWnd, LPARAM) -> BOOL {
+    EnumWindows([](HWND hWnd, LPARAM) WINAPI -> BOOL {
         if (!IsCurrentProcessWindow(hWnd)) return TRUE;
         WCHAR className[64]{};
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
@@ -1524,7 +1524,7 @@ void RestoreAllTrayToolbars() {
     }
     g_subclassedSecondaryTrays.clear();
 
-    EnumWindows([](HWND hWnd, LPARAM) -> BOOL {
+    EnumWindows([](HWND hWnd, LPARAM) WINAPI -> BOOL {
         if (!IsCurrentProcessWindow(hWnd)) return TRUE;
         WCHAR className[64]{};
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
@@ -1646,7 +1646,7 @@ void ApplySettingsToAllTaskbars() {
     if (hPrimaryTaskbar) {
         RunFromWindowThread(
             hPrimaryTaskbar,
-            [](void*) {
+            [](void*) WINAPI {
                 FindAndConfigureAllTrayToolbars();
             },
             nullptr);
@@ -1676,7 +1676,7 @@ void Wh_ModAfterInit() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_stopEvent) {
         g_retryThread = CreateThread(nullptr, 0,
-            [](LPVOID) -> DWORD {
+            [](LPVOID) WINAPI -> DWORD {
                 const DWORD delays[] = { 300, 700, 1500, 2500 };
                 for (DWORD d : delays) {
                     if (WaitForSingleObject(g_stopEvent, d) != WAIT_TIMEOUT) {
@@ -1712,7 +1712,7 @@ void Wh_ModBeforeUninit() {
     if (hPrimaryTaskbar) {
         RunFromWindowThread(
             hPrimaryTaskbar,
-            [](void*) {
+            [](void*) WINAPI {
                 RestoreAllTrayToolbars();
             },
             nullptr);
