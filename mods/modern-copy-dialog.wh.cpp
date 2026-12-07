@@ -505,6 +505,7 @@ std::map<HWND, std::shared_ptr<SessionRecord>> g_sessions;
 std::map<HWND, std::shared_ptr<SessionRecord>> g_activeOverlays;
 std::vector<HWND> g_activeToasts;
 std::map<HWND, LONG_PTR> g_preSavedExStyles;
+std::map<HWND, POINT> g_preSavedPositions;
 std::vector<HANDLE> g_overlayThreads;
 std::vector<HANDLE> g_workerThreads;
 std::map<HWND, std::shared_ptr<ActiveNativeSource>> g_nativeSources;
@@ -651,16 +652,40 @@ BOOL ApplyDisplayCaptureAffinity(HWND hwnd, bool excludeFromCapture) {
 
 void ApplyNativeVisualSuppression(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
+    const bool sameThread = (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId());
+    RECT curRc = {};
+    bool haveRc = (GetWindowRect(hwnd, &curRc) != FALSE);
+    if (haveRc && curRc.left > -20000 && curRc.top > -20000) {
+        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+        if (g_preSavedPositions.find(hwnd) == g_preSavedPositions.end()) {
+            g_preSavedPositions[hwnd] = POINT{curRc.left, curRc.top};
+        }
+    }
+
     LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     LONG_PTR masked = (ex & ~WS_EX_APPWINDOW) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW;
-    if (masked != ex) {
+    const bool styleChanged = (masked != ex);
+    if (styleChanged) {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, masked);
+    }
+    const bool needPark = !haveRc || (curRc.left > -20000 || curRc.top > -20000);
+    if (styleChanged || needPark) {
+        UINT swpFlags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                        (styleChanged ? SWP_FRAMECHANGED : 0u) |
+                        (sameThread ? 0u : SWP_ASYNCWINDOWPOS);
+        if (needPark) {
+            SetWindowPos(hwnd, nullptr, -32000, -32000, 0, 0, swpFlags);
+        } else {
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | swpFlags);
+        }
     }
     SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
 
-    // Disable DWM non-client frame and border without cloaking or setting an empty HRGN,
-    // keeping Explorer's DirectUI layout and UIA child elements readable.
+    // Disable DWM backdrop/frame without cloaking (`DWMWA_CLOAK`), so DirectUI + UIA stay live
+    // while off-screen parking prevents Win11 26300 DWM blank-box composition.
     if (auto pDwmSet = ResolveDwmSetWindowAttribute()) {
+        DWORD noBackdrop = 1u; /* DWMSBT_NONE */
+        pDwmSet(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &noBackdrop, sizeof(noBackdrop));
         DWORD ncrpDisabled = 1u; /* DWMNCRP_DISABLED */
         pDwmSet(hwnd, 2 /* DWMWA_NCRENDERING_POLICY */, &ncrpDisabled, sizeof(ncrpDisabled));
         BOOL disableTrans = TRUE;
@@ -679,7 +704,21 @@ void RemoveNativeVisualSuppression(HWND hwnd, LONG_PTR origExStyle, bool hasOrig
         SetWindowRgn(hwnd, nullptr, TRUE);
     }
 
+    POINT origPos = {};
+    bool hasOrigPos = false;
+    {
+        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+        auto itPos = g_preSavedPositions.find(hwnd);
+        if (itPos != g_preSavedPositions.end()) {
+            origPos = itPos->second;
+            hasOrigPos = true;
+            g_preSavedPositions.erase(itPos);
+        }
+    }
+
     if (auto pDwmSet = ResolveDwmSetWindowAttribute()) {
+        DWORD autoBackdrop = 0u; /* DWMSBT_AUTO */
+        pDwmSet(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &autoBackdrop, sizeof(autoBackdrop));
         DWORD ncrpDefault = 0u; /* DWMNCRP_USEWINDOWSTYLE */
         pDwmSet(hwnd, 2 /* DWMWA_NCRENDERING_POLICY */, &ncrpDefault, sizeof(ncrpDefault));
         DWORD defRound = 0u; /* DWMWCP_DEFAULT */
@@ -697,9 +736,34 @@ void RemoveNativeVisualSuppression(HWND hwnd, LONG_PTR origExStyle, bool hasOrig
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, cur & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW));
     }
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
-                     (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
+
+    RECT curRc = {};
+    bool offScreen = (GetWindowRect(hwnd, &curRc) && (curRc.left <= -20000 || curRc.top <= -20000));
+    if (offScreen) {
+        int restoreX = origPos.x;
+        int restoreY = origPos.y;
+        if (!hasOrigPos) {
+            HMONITOR hMon = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof(mi);
+            int w = (max)(0L, curRc.right - curRc.left);
+            int h = (max)(0L, curRc.bottom - curRc.top);
+            if (GetMonitorInfoW(hMon, &mi)) {
+                restoreX = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2;
+                restoreY = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - h) / 2;
+            } else {
+                restoreX = 120;
+                restoreY = 120;
+            }
+        }
+        SetWindowPos(hwnd, nullptr, restoreX, restoreY, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                         (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
+    } else {
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                         (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
+    }
 }
 
 void RestoreNativeWindowState(const std::shared_ptr<SessionRecord>& rec) {
@@ -723,6 +787,7 @@ void DetachNativeSession(const std::shared_ptr<SessionRecord>& rec) {
     RestoreNativeWindowState(rec);
     std::lock_guard<std::mutex> lk(g_sessionsMutex);
     g_preSavedExStyles.erase(rec->nativeHwnd);
+    g_preSavedPositions.erase(rec->nativeHwnd);
     auto it = g_sessions.find(rec->nativeHwnd);
     if (it != g_sessions.end() && it->second == rec) {
         g_sessions.erase(it);
@@ -1832,7 +1897,7 @@ ParsedTileControls ParseTileSubtree(IUIAutomationElement* scopeEl, IUIAutomation
             out.job.isInterrupted = true;
             out.job.hasDecideBtn = true;
             out.btnDecide = std::move(el);
-        } else if (aid == L"eltInterruptElevateBtn" || aid == L"commandTurnOff" || aid == L"eltCustomCmds") {
+        } else if (aid == L"eltInterruptElevateBtn" || aid == L"commandTurnOff") {
             if (!IsElementVisibleOnScreen(el.Get())) continue;
             out.hasAnyContent = true;
             hasComplexInterrupt = true;
@@ -2190,7 +2255,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     uint64_t pollSeq = 0;
     float maxSeenProgress = 0.0f;
     int hiddenPolls = 0;
-    int unmappedInterruptTitlePolls = 0;
+    int unmappedConflictPolls = 0;
     bool lastWasInterrupted = false;
     HWND suppressedModalHwnd = nullptr;
     LONG_PTR origModalEx = 0;
@@ -2275,6 +2340,10 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                 }
             }
             break;
+        }
+
+        if (ctx->rec && !ctx->rec->revealedForConflict.load()) {
+            ApplyNativeVisualSuppression(ctx->nativeHwnd);
         }
 
         NativeTelemetry nt;
@@ -2471,7 +2540,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
         // Preserve per-job cached metadata and emit per-job 100% completion signals.
         bool anyTileInterrupted = nt.modal.active;
         if (nt.modal.active) nt.isInterrupted = true;
-        bool needNativeReveal = false;
+        bool anyComplexTile = false;
         const uint64_t hwndMix = reinterpret_cast<uintptr_t>(ctx->nativeHwnd) * 11400714819323198485ULL;
         nt.jobs.reserve(tiles.size());
         for (size_t idx = 0; idx < tiles.size(); ++idx) {
@@ -2556,7 +2625,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
             if (j.isInterrupted) {
                 anyTileInterrupted = true;
                 if (j.conflictKind == ConflictKind::NativeComplexFallback) {
-                    needNativeReveal = true;
+                    anyComplexTile = true;
                 }
             }
             j.jobId = rawId ^ hwndMix;
@@ -2574,21 +2643,22 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
             }
         }
 
-        // Prevent stuck "1 Interrupted Action" prompts when Explorer renders an interrupt pane without standard button IDs.
-        if (titleInterrupt && !anyTileInterrupted) {
-            ++unmappedInterruptTitlePolls;
-            if (unmappedInterruptTitlePolls >= 2) {
+        // Debounce unmapped/complex interrupts (~450ms) so DirectUI conflict buttons finish populating before revealing native UI.
+        bool needNativeReveal = false;
+        if ((anyComplexTile || (titleInterrupt && !anyTileInterrupted)) && !nt.modal.active) {
+            ++unmappedConflictPolls;
+            if (unmappedConflictPolls >= 6) {
                 anyTileInterrupted = true;
                 needNativeReveal = true;
                 nt.isInterrupted = true;
                 nt.conflictKind = ConflictKind::NativeComplexFallback;
-                if (!nt.jobs.empty()) {
+                if (!nt.jobs.empty() && !anyComplexTile) {
                     nt.jobs[0].isInterrupted = true;
                     nt.jobs[0].conflictKind = ConflictKind::NativeComplexFallback;
                 }
             }
         } else {
-            unmappedInterruptTitlePolls = 0;
+            unmappedConflictPolls = 0;
         }
         lastWasInterrupted = nt.isInterrupted || anyTileInterrupted;
 
@@ -4193,11 +4263,27 @@ private:
 
     void ComputeMonitorAndScale() {
         POINT pt = {0, 0};
+        bool havePt = false;
         if (m_rec->nativeHwnd && IsWindow(m_rec->nativeHwnd)) {
-            RECT nr;
-            GetWindowRect(m_rec->nativeHwnd, &nr);
-            pt.x = (nr.left + nr.right) / 2;
-            pt.y = (nr.top + nr.bottom) / 2;
+            {
+                std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                auto it = g_preSavedPositions.find(m_rec->nativeHwnd);
+                if (it != g_preSavedPositions.end()) {
+                    pt = it->second;
+                    havePt = true;
+                }
+            }
+            if (!havePt) {
+                RECT nr = {};
+                if (GetWindowRect(m_rec->nativeHwnd, &nr) && nr.left > -20000 && nr.top > -20000) {
+                    pt.x = (nr.left + nr.right) / 2;
+                    pt.y = (nr.top + nr.bottom) / 2;
+                    havePt = true;
+                }
+            }
+        }
+        if (!havePt) {
+            GetCursorPos(&pt);
         }
         HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
         MONITORINFO mi = {};
@@ -7484,6 +7570,8 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
 }
 
 BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
+    bool reassertOpSuppress = false;
+    bool isConflictModal = false;
     if (!g_unloading.load() && nCmdShow != SW_HIDE && hwnd && IsWindow(hwnd)) {
         wchar_t cls[64] = {};
         if (GetClassNameW(hwnd, cls, 64) > 0) {
@@ -7497,6 +7585,7 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
                     }
                 }
                 if (!revealed) {
+                    reassertOpSuppress = true;
                     LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
                     {
                         std::lock_guard<std::mutex> lk(g_sessionsMutex);
@@ -7510,11 +7599,18 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
                     }
                 }
             } else if (wcscmp(cls, L"#32770") == 0) {
+                isConflictModal = true;
                 SuppressConflictModalImmediately(hwnd, false);
             }
         }
     }
-    return g_origShowWindow(hwnd, nCmdShow);
+    BOOL ok = g_origShowWindow(hwnd, nCmdShow);
+    if (reassertOpSuppress && !g_unloading.load() && IsWindow(hwnd)) {
+        ApplyNativeVisualSuppression(hwnd);
+    } else if (isConflictModal && !g_unloading.load() && IsWindow(hwnd)) {
+        SuppressConflictModalImmediately(hwnd, false);
+    }
+    return ok;
 }
 
 bool HandleEnthusiastModeRead(LPCWSTR lpValueName, LPDWORD lpType, PVOID pvData, LPDWORD pcbData, LSTATUS& outStatus) {
@@ -7728,6 +7824,7 @@ void Wh_ModUninit() {
         g_activeOverlays.clear();
         g_activeToasts.clear();
         g_preSavedExStyles.clear();
+        g_preSavedPositions.clear();
     }
 
     HMODULE hMod = nullptr;
