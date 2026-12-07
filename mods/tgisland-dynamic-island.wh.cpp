@@ -16,6 +16,8 @@
 
 **TGIsland** is an interactive floating HUD overlay built natively with hardware-accelerated Direct2D for Windows 10 and Windows 11. It brings reactive media controls, a live 4-band audio equalizer, quick hardware controls, and clean system alerts into a single fluid pill at the top (or bottom) of your screen.
 
+![TGIsland](https://raw.githubusercontent.com/Tejash2649/tgisland-assets/main/tgisland-preview.png)
+
 ---
 
 ## Key Features
@@ -27,6 +29,16 @@
 - **Color Emoji Support & Redesigned Alerts:** Full color emoji rendering across track titles, notifications, and clipboard previews, alongside redesigned Volume, Notification, Clipboard, Caps/Num Lock, Battery, and Device alerts.
 - **Pure Black Right-Click Menu & Themes:** Right-click TGIsland anytime to open a sleek black context menu with instant transparency presets, pin/hover options, and 5 curated themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, and **Forest Obsidian**).
 - **Privacy Indicators & Multi-Monitor Support:** Live pulsing microphone (orange) and camera (green) dots, plus target monitor selection and Follow Mouse mode.
+
+---
+
+## How TGIsland Differs from *Dynamic Island for Windows*
+
+While TGIsland started from Himanshu's MIT codebase, it differs substantially in visuals, controls, and UX:
+- **Direct2D Win10/11-Compatible Visuals:** Redesigned all alert cards (volume, notification, clipboard, Caps/Num Lock, battery, device) with crisp Direct2D vector geometry (removing Windows 11 Segoe Fluent font dependencies), color emoji support, and a custom owner-drawn black menu with 5 curated themes.
+- **4-Band Crossover Visualizer & Interactive Bars:** Splits playback audio across 3 frequency crossovers into 4 distinct EQ bars with peak purple bloom, 30 Hz bass lightning, muted grey dots when paused, and click-to-play/pause on the bars.
+- **Scroll-Wheel Volume & WMI Brightness:** Dedicated scroll-wheel controls directly on the closed pill (master volume) and on the eye icon (hardware display brightness via WMI).
+- **Standalone Built-in Stopwatch + Hitbox Fixes:** Adds a clickable `00:00` clock stopwatch (with optional TG Timer pipe sync), visible-pill-only hover hitboxes, reliable outside-click dismissal, and Bluetooth endpoint switching.
 
 ---
 
@@ -201,6 +213,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -298,6 +311,17 @@ struct BitmapPixels {
     D2D1_COLOR_F sampledAccent = D2D1::ColorF(0x4cc9f0);
 };
 
+using BitmapPixelsPtr = std::shared_ptr<const BitmapPixels>;
+
+inline bool HasBitmapPixels(const BitmapPixelsPtr& ptr) {
+    return ptr && !ptr->bgra.empty();
+}
+
+inline BitmapPixelsPtr MakeBitmapPixelsPtr(BitmapPixels&& pixels) {
+    if (pixels.bgra.empty()) return nullptr;
+    return std::make_shared<const BitmapPixels>(std::move(pixels));
+}
+
 struct MediaSnapshot {
     bool available = false;
     bool playing = false;
@@ -306,8 +330,8 @@ struct MediaSnapshot {
     std::wstring sourceAppUserModelId;
     std::wstring sourceName;
     std::wstring sourceBadge;
-    BitmapPixels art;
-    BitmapPixels sourceIcon;
+    BitmapPixelsPtr art;
+    BitmapPixelsPtr sourceIcon;
     uint64_t artGeneration = 0;
     uint64_t sourceIconGeneration = 0;
     double artChangedAt = 0.0;
@@ -321,7 +345,7 @@ struct ClipboardSnapshot {
     bool image = false;
     std::wstring text;
     std::wstring appName;
-    BitmapPixels appIcon;
+    BitmapPixelsPtr appIcon;
     double expiresAt = 0.0;
 };
 
@@ -339,7 +363,7 @@ struct NotificationSnapshot {
     std::wstring app;
     std::wstring title;
     std::wstring body;
-    BitmapPixels icon;
+    BitmapPixelsPtr icon;
     double expiresAt = 0.0;
 };
 
@@ -404,7 +428,6 @@ struct SharedState {
     std::array<float, 48> waveform{};
     size_t waveformWrite = 0;
     double lastAudioActiveTime = 0.0;
-    bool muted = false;
 };
 
 struct SpringValue {
@@ -472,13 +495,12 @@ std::atomic<float> g_currentPillNudge = 0.0f;
 std::atomic<bool> g_isHovered = false;
 std::atomic<bool> g_suppressHoverUntilLeave{false};
 std::atomic<bool> g_marqueeActive{false};
+std::atomic<bool> g_pendingNudgeEvent{false};
 // Cached mod-storage overrides (avoid reading registry/INI every 16ms frame)
 std::atomic<bool> g_pinnedExpanded{false};
 std::atomic<bool> g_gameOverlayPinned{false};
 std::atomic<int> g_eyeAlwaysOnTopOverride{-1};
 std::atomic<int> g_themeOverride{-1};
-std::atomic<int> g_w11StyleOverride{-1};
-std::atomic<int> g_expandOnHoverOverride{-1};
 std::atomic<int> g_opacityOverride{-1};
 float g_baseUserScale = 1.0f;
 float g_currentDpiScale = 1.0f;
@@ -695,14 +717,12 @@ void LoadSettings(bool clearOverrides = false) {
     next.alwaysOnTop = Wh_GetIntSetting(L"Appearance.AlwaysOnTop") != 0;
 
     const int localExpandOnHover = clearOverrides ? -1 : Wh_GetIntValue(L"ExpandOnHoverOverride", -1);
-    g_expandOnHoverOverride = localExpandOnHover;
     next.expandOnHover = localExpandOnHover >= 0 ? (localExpandOnHover != 0) : (Wh_GetIntSetting(L"Appearance.ExpandOnHover") != 0);
 
     next.offsetX = Wh_GetIntSetting(L"Appearance.OffsetX");
     next.offsetY = Wh_GetIntSetting(L"Appearance.OffsetY");
 
     const int localW11Style = clearOverrides ? -1 : Wh_GetIntValue(L"W11StyleOverride", -1);
-    g_w11StyleOverride = localW11Style;
     next.w11Style = localW11Style >= 0 ? (localW11Style != 0) : (Wh_GetIntSetting(L"Appearance.W11Style") != 0);
 
     g_pinnedExpanded = (Wh_GetIntValue(L"TGIslandPinnedExpanded", 0) != 0);
@@ -1558,13 +1578,13 @@ DWORD WINAPI MediaThreadProc(void*) {
                     
                     std::wstring prevSourceAppUserModelId;
                     bool hasPrevIcon = false;
-                    BitmapPixels prevIcon;
+                    BitmapPixelsPtr prevIcon;
                     uint64_t prevIconGeneration = 0;
                     std::wstring prevBadge;
                     {
                         std::lock_guard lock(g_stateMutex);
                         prevSourceAppUserModelId = g_state.media.sourceAppUserModelId;
-                        hasPrevIcon = !g_state.media.sourceIcon.bgra.empty();
+                        hasPrevIcon = HasBitmapPixels(g_state.media.sourceIcon);
                         prevIcon = g_state.media.sourceIcon;
                         prevIconGeneration = g_state.media.sourceIconGeneration;
                         prevBadge = g_state.media.sourceBadge;
@@ -1576,22 +1596,22 @@ DWORD WINAPI MediaThreadProc(void*) {
                         next.sourceIconGeneration = prevIconGeneration;
                         
                         if (!hasPrevIcon) {
-                            next.sourceIcon = FindMediaSourceIcon(next.sourceAppUserModelId);
-                            next.sourceIconGeneration = next.sourceIcon.generation;
+                            next.sourceIcon = MakeBitmapPixelsPtr(FindMediaSourceIcon(next.sourceAppUserModelId));
+                            next.sourceIconGeneration = next.sourceIcon ? next.sourceIcon->generation : 0;
                         }
                     } else {
                         next.sourceBadge = MediaSourceBadge(next.sourceName);
                         if (IsBrowserMediaSource(next.sourceAppUserModelId)) {
                             next.sourceBadge = FindBrowserMediaSiteBadge(next.sourceAppUserModelId);
                         }
-                        next.sourceIcon = FindMediaSourceIcon(next.sourceAppUserModelId);
-                        next.sourceIconGeneration = next.sourceIcon.generation;
+                        next.sourceIcon = MakeBitmapPixelsPtr(FindMediaSourceIcon(next.sourceAppUserModelId));
+                        next.sourceIconGeneration = next.sourceIcon ? next.sourceIcon->generation : 0;
                     }
 
                     bool needArtDecode = true;
                     {
                         std::lock_guard lock(g_stateMutex);
-                        if (!g_state.media.art.bgra.empty() &&
+                        if (HasBitmapPixels(g_state.media.art) &&
                             next.title == g_state.media.title &&
                             next.artist == g_state.media.artist &&
                             next.sourceAppUserModelId == g_state.media.sourceAppUserModelId) {
@@ -1604,8 +1624,8 @@ DWORD WINAPI MediaThreadProc(void*) {
                             if (!bytes.empty()) {
                                 BitmapPixels decoded;
                                 if (DecodeImageBytesToPixels(bytes, &decoded)) {
-                                    next.art = std::move(decoded);
-                                    next.artGeneration = next.art.generation;
+                                    next.art = MakeBitmapPixelsPtr(std::move(decoded));
+                                    next.artGeneration = next.art ? next.art->generation : 0;
                                     next.artChangedAt = NowSeconds();
                                 }
                             }
@@ -1627,13 +1647,13 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.title != g_state.media.title ||
                 next.artist != g_state.media.artist;
 
-            if (!g_state.media.art.bgra.empty() &&
+            if (HasBitmapPixels(g_state.media.art) &&
                 next.title == g_state.media.title && next.artist == g_state.media.artist) {
                 next.art = g_state.media.art;
                 next.artGeneration = g_state.media.artGeneration;
                 next.artChangedAt = g_state.media.artChangedAt;
             }
-            if (next.sourceIcon.bgra.empty() &&
+            if (!HasBitmapPixels(next.sourceIcon) &&
                 next.sourceAppUserModelId == g_state.media.sourceAppUserModelId) {
                 next.sourceIcon = g_state.media.sourceIcon;
                 next.sourceIconGeneration = g_state.media.sourceIconGeneration;
@@ -1693,13 +1713,16 @@ DWORD WINAPI NotificationThreadProc(void*) {
                         auto logo = displayInfo.GetLogo({32.0f, 32.0f});
                         std::vector<uint8_t> logoBytes = ReadWinRtStreamBytes(logo);
                         if (!logoBytes.empty()) {
-                            DecodeImageBytesToPixels(logoBytes, &snapshot.icon);
+                            BitmapPixels decodedLogo;
+                            if (DecodeImageBytesToPixels(logoBytes, &decodedLogo)) {
+                                snapshot.icon = MakeBitmapPixelsPtr(std::move(decodedLogo));
+                            }
                         }
                     } catch (...) {
                     }
 
-                    if (snapshot.icon.bgra.empty() && !snapshot.app.empty()) {
-                        snapshot.icon = FindAppIconByName(snapshot.app, 64);
+                    if (!HasBitmapPixels(snapshot.icon) && !snapshot.app.empty()) {
+                        snapshot.icon = MakeBitmapPixelsPtr(FindAppIconByName(snapshot.app, 64));
                     }
 
                     auto notification = userNotification.Notification();
@@ -2306,7 +2329,6 @@ void UpdateSystemSnapshot(ComPtr<IAudioEndpointVolume>& cachedVolume, std::wstri
         (std::abs(next.volumePercent - g_state.system.volumePercent) >= 2 ||
          next.volumeMuted != g_state.system.volumeMuted);
     g_state.system = next;
-    g_state.muted = next.volumeMuted;
     if (volumeChanged) {
         g_state.volume.active = true;
         g_state.volume.percent = next.volumePercent;
@@ -2526,7 +2548,7 @@ void CaptureShellNotification(HWND hwnd) {
     notification.title = title;
     notification.expiresAt = NowSeconds() + 4.0;
     // Fetch a 64px icon to ensure crisp rendering inside the pill
-    notification.icon = GetWindowIconPixels(hwnd, 64);
+    notification.icon = MakeBitmapPixelsPtr(GetWindowIconPixels(hwnd, 64));
 
     if (notification.title.size() > 96) {
         notification.body = notification.title.substr(64);
@@ -2594,15 +2616,16 @@ void CaptureShellNotification(HWND hwnd) {
                         }
                         
                         if (!fullText.empty()) {
+                            BitmapPixelsPtr resolvedIcon;
+                            if (!appName.empty() && appName != L"Notification") {
+                                resolvedIcon = MakeBitmapPixelsPtr(FindAppIconByName(appName, 64));
+                            }
                             std::lock_guard lock(g_stateMutex);
                             if (g_state.notification.active) {
                                 if (!appName.empty()) {
                                     g_state.notification.app = appName;
-                                    if (appName != L"Notification") {
-                                        BitmapPixels resolvedIcon = FindAppIconByName(appName, 64);
-                                        if (!resolvedIcon.bgra.empty()) {
-                                            g_state.notification.icon = std::move(resolvedIcon);
-                                        }
+                                    if (HasBitmapPixels(resolvedIcon)) {
+                                        g_state.notification.icon = std::move(resolvedIcon);
                                     }
                                 }
                                 g_state.notification.title = fullText;
@@ -2639,7 +2662,7 @@ void CaptureClipboard(HWND hwnd) {
     if (owner && !IsIgnorableForegroundWindow(owner, ownerTitle)) {
         DWORD pid = 0;
         GetWindowThreadProcessId(owner, &pid);
-        clip.appIcon = GetWindowIconPixels(owner, 64);
+        clip.appIcon = MakeBitmapPixelsPtr(GetWindowIconPixels(owner, 64));
 
         clip.appName = ownerTitle;
         if (clip.appName.empty()) {
@@ -2722,8 +2745,6 @@ void ToggleEndpointMute() {
         BOOL muted = FALSE;
         volume->GetMute(&muted);
         volume->SetMute(!muted, nullptr);
-        std::lock_guard lock(g_stateMutex);
-        g_state.muted = !muted;
     }
 }
 
@@ -2756,7 +2777,6 @@ void AdjustEndpointVolume(float deltaScalar) {
         std::lock_guard lock(g_stateMutex);
         g_state.system.volumePercent = newPercent;
         g_state.system.volumeMuted = newMuted;
-        g_state.muted = newMuted;
         g_state.volume.active = true;
         g_state.volume.percent = newPercent;
         g_state.volume.muted = newMuted;
@@ -3763,8 +3783,8 @@ class Renderer {
         D2D1_COLOR_F accent = settings.customAccent;
         if (settings.accentMode == AccentMode::System) {
             accent = GetSystemAccentColor();
-        } else if (settings.accentMode == AccentMode::Auto && !state.media.art.bgra.empty()) {
-            accent = state.media.art.sampledAccent;
+        } else if (settings.accentMode == AccentMode::Auto && HasBitmapPixels(state.media.art)) {
+            accent = state.media.art->sampledAccent;
         }
 
         if (!accentBrush_) target_->CreateSolidColorBrush(accent, &accentBrush_);
@@ -4165,7 +4185,7 @@ class Renderer {
         const float scale = 1.0f;
 
         if (rect.bottom - rect.top < 100.0f) {
-            // Collapsed Mode - Show Time cleanly (temperature removed)
+            // Collapsed Mode - Show Time cleanly
             float shiftX = 0.0f;
             if (state.system.micActive && state.system.cameraActive) {
                 shiftX = 30.0f * scale;
@@ -4185,7 +4205,7 @@ class Renderer {
             return;
         }
 
-        // Expanded Mode: Show Calendar Dashboard (weather removed)
+        // Expanded Mode: Show Calendar Dashboard
         DrawCalendarDashboard(state, rect, settings, now, scale, local);
 
         target_->PopAxisAlignedClip();
@@ -4568,7 +4588,7 @@ class Renderer {
                 target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(barLeft, scrubberY - 2.5f, barRight, scrubberY + 2.5f), 2.5f, 2.5f), scrubBg.Get());
 
                 ComPtr<ID2D1SolidColorBrush> scrubFg;
-                target_->CreateSolidColorBrush(state.media.art.bgra.empty() ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.9f) : state.media.art.sampledAccent, &scrubFg);
+                target_->CreateSolidColorBrush(HasBitmapPixels(state.media.art) ? state.media.art->sampledAccent : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.9f), &scrubFg);
                 const float scrubW = (barRight - barLeft) * progress;
                 target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(barLeft, scrubberY - 2.5f, barLeft + scrubW, scrubberY + 2.5f), 2.5f, 2.5f), scrubFg.Get());
 
@@ -4773,14 +4793,14 @@ class Renderer {
             target_->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         }
 
-        if (!media.art.bgra.empty()) {
-            if (artGeneration_ != media.art.generation || !artBitmap_) {
+        if (HasBitmapPixels(media.art)) {
+            if (artGeneration_ != media.art->generation || !artBitmap_) {
                 D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(
                     D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-                target_->CreateBitmap(D2D1::SizeU(media.art.width, media.art.height),
-                                      media.art.bgra.data(), media.art.width * 4,
+                target_->CreateBitmap(D2D1::SizeU(media.art->width, media.art->height),
+                                      media.art->bgra.data(), media.art->width * 4,
                                       &props, &artBitmap_);
-                artGeneration_ = media.art.generation;
+                artGeneration_ = media.art->generation;
             }
 
             D2D1_RECT_F dst = D2D1::RectF(rect.left, rect.top, rect.right, rect.bottom);
@@ -4790,7 +4810,7 @@ class Renderer {
             accentBrush_->SetOpacity(0.24f);
             target_->FillRoundedRectangle(D2D1::RoundedRect(rect, radius, radius), accentBrush_.Get());
             accentBrush_->SetOpacity(1.0f);
-            if (!media.sourceIcon.bgra.empty()) {
+            if (HasBitmapPixels(media.sourceIcon)) {
                 D2D1_RECT_F iconRect = D2D1::RectF(rect.left + 11, rect.top + 11,
                                                   rect.right - 11, rect.bottom - 11);
                 DrawBitmapPixels(media.sourceIcon, iconRect, mediaSourceIconBitmap_,
@@ -4802,7 +4822,7 @@ class Renderer {
             }
         }
 
-        if (drawBadge && !media.sourceIcon.bgra.empty()) {
+        if (drawBadge && HasBitmapPixels(media.sourceIcon)) {
             D2D1_RECT_F badge = D2D1::RectF(rect.right - 24, rect.bottom - 22,
                                            rect.right - 3, rect.bottom - 3);
             DrawCircularBitmapPixels(media.sourceIcon,
@@ -4819,20 +4839,20 @@ class Renderer {
         }
     }
 
-    void DrawBitmapPixels(const BitmapPixels& pixels, D2D1_RECT_F rect,
+    void DrawBitmapPixels(const BitmapPixelsPtr& pixels, D2D1_RECT_F rect,
                           ComPtr<ID2D1Bitmap>& cache, uint64_t& cachedGeneration,
                           float opacity = 1.0f) {
-        if (pixels.bgra.empty()) {
+        if (!HasBitmapPixels(pixels)) {
             return;
         }
 
-        if (cachedGeneration != pixels.generation || !cache) {
+        if (cachedGeneration != pixels->generation || !cache) {
             D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-            target_->CreateBitmap(D2D1::SizeU(pixels.width, pixels.height),
-                                  pixels.bgra.data(), pixels.width * 4,
+            target_->CreateBitmap(D2D1::SizeU(pixels->width, pixels->height),
+                                  pixels->bgra.data(), pixels->width * 4,
                                   &props, &cache);
-            cachedGeneration = pixels.generation;
+            cachedGeneration = pixels->generation;
         }
 
         if (cache) {
@@ -4840,10 +4860,10 @@ class Renderer {
         }
     }
 
-    void DrawCircularBitmapPixels(const BitmapPixels& pixels, D2D1_POINT_2F center, float radius,
+    void DrawCircularBitmapPixels(const BitmapPixelsPtr& pixels, D2D1_POINT_2F center, float radius,
                                   ComPtr<ID2D1Bitmap>& cache, uint64_t& cachedGeneration,
                                   float opacity = 1.0f) {
-        if (pixels.bgra.empty()) {
+        if (!HasBitmapPixels(pixels)) {
             return;
         }
 
@@ -5114,7 +5134,7 @@ class Renderer {
         target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.08f), &badgeBg);
         target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F((badge.left + badge.right) * 0.5f, cy), iconSz * 0.5f, iconSz * 0.5f), badgeBg.Get());
 
-        if (!state.clipboard.appIcon.bgra.empty()) {
+        if (HasBitmapPixels(state.clipboard.appIcon)) {
             DrawCircularBitmapPixels(state.clipboard.appIcon,
                                      D2D1::Point2F((badge.left + badge.right) * 0.5f, cy), iconSz * 0.48f,
                                      clipboardIconBitmap_, clipboardIconGeneration_, 0.96f);
@@ -5193,7 +5213,7 @@ class Renderer {
         D2D1_RECT_F badge = D2D1::RectF(iconCx - iconSz * 0.5f, cy - iconSz * 0.5f,
                                         iconCx + iconSz * 0.5f, cy + iconSz * 0.5f);
 
-        if (!state.notification.icon.bgra.empty()) {
+        if (HasBitmapPixels(state.notification.icon)) {
             DrawCircularBitmapPixels(state.notification.icon, D2D1::Point2F(iconCx, cy), iconSz * 0.48f,
                                      notificationIconBitmap_, notificationIconGeneration_, 1.0f);
 
@@ -6276,6 +6296,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
         }
 
+        case WM_APP_NEW_EVENT:
+            g_pendingNudgeEvent.store(true);
+            return 0;
+
+        case WM_APP_RELOAD_SETTINGS:
+            LoadSettings(wParam != 0);
+            return 0;
+
         case WM_RBUTTONUP: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ClientToScreen(hwnd, &pt);
@@ -6352,18 +6380,13 @@ DWORD WINAPI RenderThreadProc(void*) {
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         MSG message = {};
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            if (message.message == WM_APP_NEW_EVENT) {
-                nudgeSpring.value = -6.0f;
-                nudgeSpring.velocity = 0.0f;
-                nudgeSpring.target = 0.0f;
-                continue;
-            }
-            if (message.message == WM_APP_RELOAD_SETTINGS) {
-                LoadSettings(message.wParam != 0);
-                continue;
-            }
             TranslateMessage(&message);
             DispatchMessageW(&message);
+        }
+        if (g_pendingNudgeEvent.exchange(false)) {
+            nudgeSpring.value = -6.0f;
+            nudgeSpring.velocity = 0.0f;
+            nudgeSpring.target = 0.0f;
         }
 
         RefreshTgTimerSnapshot();
@@ -6681,17 +6704,22 @@ DWORD WINAPI RenderThreadProc(void*) {
         static std::wstring prevMediaTitle;
         static std::wstring prevMediaArtist;
         
+        const uint64_t notifIconGen = snapshot.notification.icon ? snapshot.notification.icon->generation : 0;
+        const uint64_t clipIconGen = snapshot.clipboard.appIcon ? snapshot.clipboard.appIcon->generation : 0;
+        const bool showMetrics = (primary.kind == IslandKind::Idle) &&
+                                 (g_settings.gameOverlay || g_gameOverlayPinned.load());
+
         if (snapshot.media.artGeneration != prevArtGen ||
             snapshot.media.sourceIconGeneration != prevSrcIconGen ||
             snapshot.media.title != prevMediaTitle ||
             snapshot.media.artist != prevMediaArtist ||
             snapshot.media.playing != prevMediaPlaying ||
             snapshot.media.available != prevMediaAvailable ||
-            snapshot.notification.icon.generation != prevNotifIconGen ||
-            snapshot.clipboard.appIcon.generation != prevClipIconGen ||
-            snapshot.system.cpuPercent != prevCpu ||
-            snapshot.system.memoryPercent != prevRam ||
-            snapshot.system.diskFreePercent != prevDisk ||
+            notifIconGen != prevNotifIconGen ||
+            clipIconGen != prevClipIconGen ||
+            (showMetrics && (snapshot.system.cpuPercent != prevCpu ||
+                             snapshot.system.memoryPercent != prevRam ||
+                             snapshot.system.diskFreePercent != prevDisk)) ||
             snapshot.system.volumePercent != prevVol ||
             snapshot.system.volumeMuted != prevMuted ||
             snapshot.battery.percent != prevBat ||
@@ -6703,11 +6731,13 @@ DWORD WINAPI RenderThreadProc(void*) {
             prevMediaArtist = snapshot.media.artist;
             prevMediaPlaying = snapshot.media.playing;
             prevMediaAvailable = snapshot.media.available;
-            prevNotifIconGen = snapshot.notification.icon.generation;
-            prevClipIconGen = snapshot.clipboard.appIcon.generation;
-            prevCpu = snapshot.system.cpuPercent;
-            prevRam = snapshot.system.memoryPercent;
-            prevDisk = snapshot.system.diskFreePercent;
+            prevNotifIconGen = notifIconGen;
+            prevClipIconGen = clipIconGen;
+            if (showMetrics) {
+                prevCpu = snapshot.system.cpuPercent;
+                prevRam = snapshot.system.memoryPercent;
+                prevDisk = snapshot.system.diskFreePercent;
+            }
             prevVol = snapshot.system.volumePercent;
             prevMuted = snapshot.system.volumeMuted;
             prevBat = snapshot.battery.percent;
@@ -6836,7 +6866,7 @@ void WhTool_ModUninit() {
     Wh_Log(L"TGIsland unloaded.");
 }
 
-//////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
