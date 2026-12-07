@@ -705,7 +705,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796486984658,
+        "updated": 1796627259595,
         "users": 0
       },
       "metadata": {
@@ -719,12 +719,12 @@
         ],
         "license": "MIT",
         "name": "Dynamic Island Persian",
-        "version": "1.0.0"
+        "version": "1.2.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8320",
       "source": {
-        "sha256": "65e992636ccb958b1bcd0f77e64a700c9dc5b82a114604b59e4d32b56d382b97",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0c80d1f2aa742ac9ce45d747c86d89f457b46dc0/mods/dynamic-island-persian.wh.cpp"
+        "sha256": "3ad16cc1d70802c1a01ef03e07ccf20a24dca37d8f17d6a0ad6dbbad5c008f1e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c36d055af74252f063cca5bab4645b33b171094a/mods/dynamic-island-persian.wh.cpp"
       }
     },
     "dynamic-island-xshelt": {
