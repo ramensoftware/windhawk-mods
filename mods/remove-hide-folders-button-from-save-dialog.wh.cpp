@@ -25,6 +25,9 @@ This mod removes the "Hide Folders" button from the Save dialog footer.
 | After |
 | :---- |
 | ![](https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_after.png) |
+
+**Note:** If the folder view was previously hidden, the "Browse Folders" button
+is also removed. Resize the dialog window to expand it again.
 */
 // ==/WindhawkModReadme==
 
