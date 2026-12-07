@@ -2,7 +2,7 @@
 // @id              bluetooth-device-actions
 // @name            Bluetooth Device Actions
 // @name:pl-PL      Akcje urządzeń Bluetooth
-// @description     Connect, disconnect and remove Bluetooth devices directly from Quick Settings, including game controllers.
+// @description     Connect supported Bluetooth devices, and disconnect or remove paired devices directly from Quick Settings.
 // @description:pl-PL Łączenie, rozłączanie i usuwanie urządzeń Bluetooth, w tym kontrolerów, bezpośrednio w szybkich ustawieniach.
 // @version         1.0.0
 // @author          juliazero
@@ -17,17 +17,19 @@
 /*
 # Bluetooth Device Actions
 
-Adds Connect, Disconnect and Remove buttons to Bluetooth devices in Windows 11
-Quick Settings, including game controllers.
+Adds native Connect actions for supported Bluetooth devices, and Disconnect and
+Remove actions for paired devices in Windows 11 Quick Settings, including game
+controllers.
 
 Click a device to expand its actions, or right-click it to open the context
-menu. Connect and Disconnect preserve pairing. Remove immediately removes the
-pairing, without a confirmation step.
+menu. Connect is shown only when Windows reports a native connection action;
+Disconnect is shown for connected devices. Both preserve pairing. Remove
+immediately removes the pairing, without a confirmation step.
 
 The buttons use native Windows controls and localized system labels.
 
-In Settings > Bluetooth & devices, the mod also exposes Connect / Disconnect
-for supported paired non-audio Bluetooth devices.
+In Settings > Bluetooth & devices, the mod also exposes Disconnect
+for connected paired non-audio Bluetooth devices. Native actions are unchanged.
 
 ![Expanded Bluetooth device actions and context menu (English-translated
 preview)](https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp)
@@ -39,7 +41,8 @@ _English-language preview adapted from a screenshot._
 This mod uses symbol-resolved private Windows interfaces with runtime layout
 checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
 builds may work if the required symbols and layouts are recognized. Some
-Bluetooth profiles do not support host-initiated connections. LE disconnect
+Bluetooth devices initiate their own connections; no synthetic SDP or GATT
+connection requests are made. LE disconnect
 uses a private Bluetooth driver request and is enabled when the installed
 bthport.sys matches a recognized request layout. Driver implementations from
 Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
@@ -57,7 +60,6 @@ Source and issues:
 #include <shlwapi.h>
 #include <windhawk_api.h>
 #include <windhawk_utils.h>
-#include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -88,7 +90,6 @@ using namespace Windows::Foundation;
 using namespace Windows::Foundation::Collections;
 using namespace Windows::Devices::Enumeration;
 using namespace Windows::Devices::Bluetooth;
-using namespace Windows::Devices::Bluetooth::GenericAttributeProfile;
 using namespace Windows::UI::Core;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
@@ -142,7 +143,6 @@ struct Identity {
 };
 struct Work {
     Identity identity;
-    bool connect;
     bool unpair = false;
     std::shared_ptr<std::atomic_bool> completed;
 };
@@ -151,13 +151,12 @@ static std::condition_variable workCv;
 static std::deque<Work> queue;
 static HANDLE worker = nullptr;
 static bool Enqueue(Identity const& i,
-                    bool connect,
                     bool unpair = false,
                     std::shared_ptr<std::atomic_bool> completed = {}) {
     std::lock_guard lock(workMutex);
     if (stopping)
         return false;
-    queue.push_back({i, connect, unpair, std::move(completed)});
+    queue.push_back({i, unpair, std::move(completed)});
     workCv.notify_one();
     return true;
 }
@@ -250,7 +249,7 @@ static int Score(Identity const& i, Device const& d) {
             score = std::max(score, 20);
     return score;
 }
-// The SDP and Classic disconnect IOCTLs are documented by the WDK.
+// The Classic disconnect IOCTL is documented by the WDK.
 // The private extended disconnect request uses a transport flag at offset 0
 // and BTH_ADDR at offset 8. Check the installed driver implementation rather
 // than rejecting every Windows update with a different version number.
@@ -382,17 +381,8 @@ static bool VerifiedLeDisconnectDriver() {
     CloseHandle(handle);
     return ok && HasLeDisconnectLayout(data);
 }
-#pragma pack(push, 1)
-struct SdpConnect {
-    unsigned long long address;
-    ULONG flags;
-    ULONG_PTR handle;
-    UCHAR timeout;
-};
-#pragma pack(pop)
-static_assert(sizeof(SdpConnect) == 21);
-static bool RadioAction(unsigned long long address, bool connect, bool le) {
-    if (!connect && le && !VerifiedLeDisconnectDriver()) {
+static bool RadioDisconnect(unsigned long long address, bool le) {
+    if (le && !VerifiedLeDisconnectDriver()) {
         Wh_Log(L"LE disconnect skipped: driver layout is not verified");
         return false;
     }
@@ -404,17 +394,7 @@ static bool RadioAction(unsigned long long address, bool connect, bool le) {
     bool ok = false;
     do {
         DWORD n = 0;
-        if (connect) {
-            SdpConnect s{address, 0, 0, 10};  // no PIN / cached SDP
-            ok = DeviceIoControl(radio, 0x00410200, &s, sizeof(s), &s,
-                                 sizeof(s), &n, nullptr) != FALSE;
-            if (ok && s.handle) {
-                for (int i = 0; i < 10 && !stopping; ++i)
-                    Sleep(100);
-                DeviceIoControl(radio, 0x00410204, &s.handle, sizeof(s.handle),
-                                nullptr, 0, &n, nullptr);
-            }
-        } else if (le) {
+        if (le) {
             // Undocumented extended BthPort disconnect: LE transport flag and
             // an aligned BTH_ADDR, from the verified driver implementation.
             struct LeDisconnect {
@@ -439,14 +419,14 @@ static bool RadioAction(unsigned long long address, bool connect, bool le) {
     BluetoothFindRadioClose(f);
     return ok;
 }
-static bool WaitState(hstring const& id, bool state) {
+static bool WaitDisconnected(hstring const& id) {
     auto props =
         single_threaded_vector<hstring>({L"System.Devices.Aep.IsConnected"});
     for (int i = 0; i < 6 && !stopping; ++i) {
         try {
             auto d = Await(DeviceInformation::CreateFromIdAsync(
                 id, props, DeviceInformationKind::AssociationEndpoint));
-            if (d && State(d) == static_cast<int>(state))
+            if (d && State(d) == 0)
                 return true;
         } catch (...) {
         }
@@ -495,66 +475,31 @@ static void Execute(Work const& w) {
             MessageBeep(MB_ICONWARNING);
         return;
     }
-    if (State(target->info) == static_cast<int>(w.connect))
+    if (State(target->info) == 0)
         return;
     auto id = target->info.Id();
-    bool requested = false;
-    if (target->le && w.connect) {
+    unsigned long long address = 0;
+    if (!target->address.empty())
+        address = std::stoull(target->address, nullptr, 16);
+    else if (target->le) {
         auto d = Await(BluetoothLEDevice::FromIdAsync(id));
-        if (!d)
-            throw hresult_error(E_FAIL);
-        auto s = Await(GattSession::FromDeviceIdAsync(d.BluetoothDeviceId()));
-        if (!s)
-            throw hresult_error(E_FAIL);
-        if (s.CanMaintainConnection()) {
-            s.MaintainConnection(true);
-            for (int i = 0; i < 120 && !stopping; ++i) {
-                if (d.ConnectionStatus() ==
-                    BluetoothConnectionStatus::Connected) {
-                    requested = true;
-                    break;
-                }
-                Sleep(100);
-            }
-            if (requested)
-                for (int i = 0; i < 15 && !stopping; ++i)
-                    Sleep(100);
-            // Give the native profile a chance to take over; don't keep an
-            // automatic reconnect session fighting another host.
-            s.MaintainConnection(false);
-        } else {
-            auto r =
-                Await(d.GetGattServicesAsync(BluetoothCacheMode::Uncached));
-            requested = r.Status() == GattCommunicationStatus::Success;
-            for (auto const& service : r.Services())
-                service.Close();
+        if (d) {
+            address = d.BluetoothAddress();
+            d.Close();
         }
-        s.Close();
-        d.Close();
     } else {
-        unsigned long long a = 0;
-        if (!target->address.empty())
-            a = std::stoull(target->address, nullptr, 16);
-        else if (target->le) {
-            auto d = Await(BluetoothLEDevice::FromIdAsync(id));
-            if (d) {
-                a = d.BluetoothAddress();
-                d.Close();
-            }
-        } else {
-            auto d = Await(BluetoothDevice::FromIdAsync(id));
-            if (d) {
-                a = d.BluetoothAddress();
-                d.Close();
-            }
+        auto d = Await(BluetoothDevice::FromIdAsync(id));
+        if (d) {
+            address = d.BluetoothAddress();
+            d.Close();
         }
-        if (a && !stopping)
-            requested = RadioAction(a, w.connect, target->le);
     }
-    bool verified = !stopping && WaitState(id, w.connect);
+    bool requested =
+        address && !stopping && RadioDisconnect(address, target->le);
+    bool verified = !stopping && WaitDisconnected(id);
     if (!stopping)
-        Wh_Log(L"Bluetooth %s: request=%d, observed=%d",
-               w.connect ? L"connect" : L"disconnect", requested, verified);
+        Wh_Log(L"Bluetooth disconnect: request=%d, observed=%d", requested,
+               verified);
     if (!verified && !stopping)
         MessageBeep(MB_ICONWARNING);
 }
@@ -777,6 +722,8 @@ static constexpr GUID privateIID{
     0x064a,
     0x3273,
     {0xbf, 0xc9, 0x5c, 0xed, 0x7c, 0x5b, 0x75, 0x34}};
+static void* nativeBusyAddress = nullptr;
+static void* nativeInteractionAddress = nullptr;
 static void *pairedAddress = nullptr, *stateAddress = nullptr,
             *nameAddress = nullptr, *idAddress = nullptr,
             *deviceTypeAddress = nullptr;
@@ -865,6 +812,18 @@ static bool GetIdentity(void* item, Identity& i, bool* connected = nullptr) {
     }
     return !i.ids.empty() || !i.names.empty();
 }
+static bool NativeBusy(IInspectable const& v) {
+    if (!v || !nativeBusyAddress)
+        return false;
+    com_ptr<::IUnknown> q;
+    auto u = reinterpret_cast<::IUnknown*>(get_abi(v));
+    bool busy = false;
+    return SUCCEEDED(u->QueryInterface(vmIID, q.put_void())) &&
+           Slot(q, 15) == nativeBusyAddress &&
+           SUCCEEDED(reinterpret_cast<BoolGetter>(nativeBusyAddress)(q.get(),
+                                                                     &busy)) &&
+           busy;
+}
 static bool IsDeviceModel(IInspectable const& v) {
     if (!v)
         return false;
@@ -891,8 +850,7 @@ static bool IsBluetoothModel(IInspectable const& v) {
 // UI.
 struct SystemLabels {
     hstring connect, disconnect, pair, remove;
-    hstring connecting, disconnecting, removing, connected, disconnected,
-        paired;
+    hstring disconnecting, removing, connected, disconnected, paired;
 };
 static hstring ShellString(wchar_t const* key,
                            wchar_t const* fallback,
@@ -930,7 +888,6 @@ static SystemLabels const& Labels() {
         ShellString(L"SystemSettings_Devices_Bluetooth_PairButton_Text",
                     L"Pair", true),
         ShellString(L"RemoveDevice/Content", L"Remove"),
-        ShellString(L"Connecting", L"Connecting..."),
         ShellString(L"Disconnecting", L"Disconnecting"),
         ShellString(L"Removing", L"Removing device"),
         ShellString(L"Connected", L"Connected"),
@@ -941,6 +898,54 @@ static SystemLabels const& Labels() {
 
 using ItemClickFn = void(WINAPI*)(void*, void*);
 static ItemClickFn origItemClick = nullptr;
+using GetNativeCommandFn = void*(WINAPI*)(void*);
+static GetNativeCommandFn getNativeCommand = nullptr;
+using ExecuteItemFn = void(WINAPI*)(void*, void*);
+static ExecuteItemFn executeNativeItem = nullptr;
+
+// The native Bluetooth data model reports interaction 1 for a disconnected
+// device with native connection capability; 2 is not a native connect action.
+// CanExecute alone is insufficient (e.g. Input.Gaming devices).
+static Input::ICommand NativeConnectCommand(ListViewBase const& list,
+                                            IInspectable const& model) {
+    if (!getNativeCommand || !executeNativeItem || !nativeInteractionAddress ||
+        !list || !model || NativeBusy(model))
+        return nullptr;
+    com_ptr<::IUnknown> vm;
+    auto raw = reinterpret_cast<::IUnknown*>(get_abi(model));
+    int interaction = 0;
+    using InteractionGetter = HRESULT(WINAPI*)(void*, int*);
+    if (FAILED(raw->QueryInterface(vmIID, vm.put_void())) ||
+        Slot(vm, 11) != nativeInteractionAddress ||
+        FAILED(reinterpret_cast<InteractionGetter>(nativeInteractionAddress)(
+            vm.get(), &interaction)) ||
+        interaction != 1)
+        return nullptr;
+    auto dependency = list.as<DependencyObject>();
+    Input::ICommand command{nullptr};
+    attach_abi(command, getNativeCommand(get_abi(dependency)));
+    if (!command || !command.CanExecute(model))
+        return nullptr;
+    return command;
+}
+
+static bool CanNativeConnect(ListViewBase const& list,
+                             IInspectable const& model) {
+    try {
+        return !!NativeConnectCommand(list, model);
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool TryNativeConnect(ListViewBase const& list,
+                             IInspectable const& model) {
+    if (!NativeConnectCommand(list, model))
+        return false;
+    Wh_Log(L"Using native Bluetooth connection command");
+    executeNativeItem(get_abi(list), get_abi(model));
+    return true;
+}
 struct InlineRow {
     weak_ref<ListViewItem> row;
     weak_ref<IInspectable> model;
@@ -970,14 +975,14 @@ static void RememberDispatcher(CoreDispatcher const& dispatcher) {
         uiDispatchers->push_back(dispatcher);
 }
 
-enum class Operation { Connect, Disconnect, Remove };
+enum class Operation { Disconnect, Remove };
 struct ProgressRow {
     weak_ref<ListViewItem> row;
     weak_ref<IInspectable> model;
     CoreDispatcher dispatcher{nullptr};
     std::shared_ptr<std::atomic_bool> completed =
         std::make_shared<std::atomic_bool>(false);
-    Operation operation = Operation::Connect;
+    Operation operation = Operation::Disconnect;
     TextBlock nativeStatus{nullptr}, status{nullptr};
     Controls::Panel parent{nullptr};
     IInspectable oldVisibility{nullptr};
@@ -992,14 +997,8 @@ static std::mutex progressMutex;
 
 static hstring ProgressLabel(Operation operation) {
     auto const& labels = Labels();
-    switch (operation) {
-        case Operation::Remove:
-            return labels.removing;
-        case Operation::Disconnect:
-            return labels.disconnecting;
-        default:
-            return labels.connecting;
-    }
+    return operation == Operation::Remove ? labels.removing
+                                          : labels.disconnecting;
 }
 
 static std::shared_ptr<ProgressRow> FindProgress(ListViewItem const& row,
@@ -1185,8 +1184,7 @@ static bool StartProgress(ListViewItem const& row,
             }
         });
         p->timer.Start();
-        if (!Enqueue(identity, operation == Operation::Connect,
-                     operation == Operation::Remove, p->completed)) {
+        if (!Enqueue(identity, operation == Operation::Remove, p->completed)) {
             RemoveProgress(p);
             return false;
         }
@@ -1319,13 +1317,13 @@ static void UpdateInline(std::shared_ptr<InlineRow> const& p) {
     }
     auto const& labels = Labels();
     auto progress = FindProgress(p->row.get(), model);
-    if (progress) {
+    if (progress || NativeBusy(model)) {
         p->previousState = -1;
         p->link.IsEnabled(false);
         p->pair.IsEnabled(false);
         // If a template has no usable native status element, still show
         // progress on the action that initiated the operation.
-        if (!progress->nativeHidden) {
+        if (progress && !progress->nativeHidden) {
             auto button =
                 progress->operation == Operation::Remove ? p->pair : p->link;
             button.Content(box_value(ProgressLabel(progress->operation)));
@@ -1334,11 +1332,14 @@ static void UpdateInline(std::shared_ptr<InlineRow> const& p) {
     }
     p->link.IsEnabled(true);
     p->pair.IsEnabled(true);
-    int state = (paired ? 1 : 0) | (active ? 2 : 0);
+    bool showLink =
+        paired &&
+        (active || CanNativeConnect(p->sender.try_as<ListViewBase>(), model));
+    int state = (paired ? 1 : 0) | (active ? 2 : 0) | (showLink ? 4 : 0);
     if (state == p->previousState)
         return;
     p->previousState = state;
-    p->link.Visibility(paired ? Visibility::Visible : Visibility::Collapsed);
+    p->link.Visibility(showLink ? Visibility::Visible : Visibility::Collapsed);
     p->link.Content(box_value(active ? labels.disconnect : labels.connect));
     p->pair.Content(box_value(paired ? labels.remove : labels.pair));
 }
@@ -1376,7 +1377,7 @@ static bool ToggleInline(IInspectable const& sender,
     auto row = list.ContainerFromItem(model).try_as<ListViewItem>();
     if (!row || row.Content() != model)
         return false;
-    if (FindProgress(row, model))
+    if (FindProgress(row, model) || NativeBusy(model))
         return true;
     // Non-audio Bluetooth rows use a different template and need not pass
     // through BluetoothDeviceTileSelector. Validate the actual device class.
@@ -1438,14 +1439,19 @@ static bool ToggleInline(IInspectable const& sender,
                     IInspectable m{nullptr};
                     Identity i;
                     bool active = false;
-                    if (SameInlineModel(q, m) &&
-                        GetIdentity(get_abi(m), i, &active)) {
+                    bool paired = false;
+                    if (!SameInlineModel(q, m) ||
+                        !IsPairedState(m, paired, active) || !paired ||
+                        NativeBusy(m))
+                        return;
+                    if (!active) {
+                        TryNativeConnect(q->sender.try_as<ListViewBase>(), m);
+                    } else if (GetIdentity(get_abi(m), i, &active) && active) {
                         if (auto row = q->row.get())
-                            StartProgress(row, m, i,
-                                          active ? Operation::Disconnect
-                                                 : Operation::Connect);
-                        UpdateInline(q);
+                            StartProgress(row, m, i, Operation::Disconnect);
                     }
+                    if (!q->removed)
+                        UpdateInline(q);
                 }
             } catch (...) {
                 Wh_Log(L"Inline connect action failed");
@@ -1643,9 +1649,7 @@ static void RetryInline(IInspectable const& sender,
 }
 // Native list items consume RightTapped before bubbling. Hook the verified
 // override and create a private flyout on demand, without template changes.
-using ExecuteItemFn = void(WINAPI*)(void*, void*);
 using RightTapFn = HRESULT(WINAPI*)(void*, void*);
-static ExecuteItemFn executeNativeItem = nullptr;
 static RightTapFn originalRowTap = nullptr, originalListTap = nullptr;
 static void *launcherAddress = nullptr, *launcherCanAddress = nullptr,
             *launcherCommandAddress = nullptr,
@@ -1861,7 +1865,7 @@ static bool ShowDeviceContext(
     auto model = row.Content();
     if (!IsBluetoothModel(model) || list.ContainerFromItem(model) != row)
         return false;
-    if (FindProgress(row, model)) {
+    if (FindProgress(row, model) || NativeBusy(model)) {
         args.Handled(true);
         return true;
     }
@@ -1876,41 +1880,48 @@ static bool ShowDeviceContext(
     auto weakModel = make_weak(model);
     auto weakRow = make_weak(row);
     p->menu = MenuFlyout();
-    p->link = MenuFlyoutItem();
-    p->link.Text(paired ? (active ? Labels().disconnect : Labels().connect)
-                        : Labels().pair);
-    if (paired)
-        SetLinkMenuIcon(p->link, active);
-    else
-        SetMenuIcon(p->link, L"\uE702");
-    p->linkClick =
-        p->link.Click([weak, weakModel, weakRow](auto const&, auto const&) {
-            try {
-                auto q = weak.lock();
-                auto m = weakModel.get();
-                auto row = weakRow.get();
-                if (stopping || !q || q->removed || !m || !row ||
-                    row.Content() != m)
-                    return;
-                auto list = q->list.get();
-                if (!list || list.ContainerFromItem(m) != row)
-                    return;
-                bool paired = false, active = false;
-                if (!IsPairedState(m, paired, active))
-                    return;
-                if (paired) {
-                    Identity i;
-                    if (GetIdentity(get_abi(m), i, &active))
-                        StartProgress(row, m, i,
-                                      active ? Operation::Disconnect
-                                             : Operation::Connect);
-                } else if (executeNativeItem)
-                    executeNativeItem(get_abi(list), get_abi(m));
-            } catch (...) {
-                Wh_Log(L"Bluetooth context action failed");
-            }
-        });
-    p->menu.Items().Append(p->link);
+    if (!paired || active || CanNativeConnect(list, model)) {
+        p->link = MenuFlyoutItem();
+        p->link.Text(paired ? (active ? Labels().disconnect : Labels().connect)
+                            : Labels().pair);
+        if (paired)
+            SetLinkMenuIcon(p->link, active);
+        else
+            SetMenuIcon(p->link, L"\uE702");
+        p->linkClick =
+            p->link.Click([weak, weakModel, weakRow, wasPaired = paired,
+                           wasActive = active](auto const&, auto const&) {
+                try {
+                    auto q = weak.lock();
+                    auto m = weakModel.get();
+                    auto row = weakRow.get();
+                    if (stopping || !q || q->removed || !m || !row ||
+                        row.Content() != m)
+                        return;
+                    auto list = q->list.get();
+                    if (!list || list.ContainerFromItem(m) != row)
+                        return;
+                    bool paired = false, active = false;
+                    if (!IsPairedState(m, paired, active) ||
+                        paired != wasPaired || active != wasActive ||
+                        NativeBusy(m) || FindProgress(row, m))
+                        return;
+                    if (paired) {
+                        if (!active) {
+                            TryNativeConnect(list, m);
+                        } else {
+                            Identity i;
+                            if (GetIdentity(get_abi(m), i, &active) && active)
+                                StartProgress(row, m, i, Operation::Disconnect);
+                        }
+                    } else if (executeNativeItem)
+                        executeNativeItem(get_abi(list), get_abi(m));
+                } catch (...) {
+                    Wh_Log(L"Bluetooth context action failed");
+                }
+            });
+        p->menu.Items().Append(p->link);
+    }
     if (paired) {
         p->remove = MenuFlyoutItem();
         p->remove.Text(Labels().remove);
@@ -2028,6 +2039,29 @@ static void WINAPI ItemClickHook(void* sender, void* args) {
 
 static bool Hook(HMODULE module) {
     const WindhawkUtils::SYMBOL_HOOK devicesFlowUIDllHooks[] = {
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"DeviceObjectInteraction`adjustor{16}' (enum "
+          L"DeviceFlows::DataModel::DeviceInteraction *)"},
+         &nativeInteractionAddress,
+         nullptr,
+         true},
+        {{L"public: static struct Windows::UI::Xaml::Input::ICommand ^ __cdecl "
+          L"DevicesFlowUI::View::ListViewItemClickCommand::GetCommand(class "
+          L"Windows::UI::Xaml::DependencyObject ^)"},
+         &getNativeCommand,
+         nullptr,
+         true},
+        {{L"[thunk]:public: virtual long __cdecl "
+          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
+          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
+          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
+          L"IsActionInProgress`adjustor{16}' (bool *)"},
+         &nativeBusyAddress,
+         nullptr,
+         true},
         {{L"private: static void __cdecl "
           L"DevicesFlowUI::View::ListViewItemClickCommand::OnItemClick(class "
           L"Platform::Object ^,class "
@@ -2200,7 +2234,8 @@ static bool WINAPI ApplicableHook(void* self) {
     if (stopping)
         return false;
     try {
-        bool ok = SettingsInfo(self, nullptr, nullptr, nullptr);
+        bool active = false;
+        bool ok = SettingsInfo(self, nullptr, &active, nullptr) && active;
         if (ok)
             Wh_Log(L"Native Bluetooth action enabled for paired device");
         return ok;
@@ -2212,9 +2247,9 @@ static bool WINAPI EnabledHook(void* self) {
     if (stopping || origApplicable(self))
         return origEnabled(self);
     try {
-        bool busy = false;
-        if (SettingsInfo(self, nullptr, nullptr, &busy))
-            return !busy;
+        bool active = false, busy = false;
+        if (SettingsInfo(self, nullptr, &active, &busy))
+            return active && !busy;
     } catch (...) {
     }
     return origEnabled(self);
@@ -2228,8 +2263,8 @@ static void WINAPI InvokeHook(void* self, void* window, void* rect) {
         Identity i;
         bool active = false, busy = false;
         if (SettingsInfo(self, &i, &active, &busy)) {
-            if (!busy)
-                Enqueue(i, !active);
+            if (active && !busy)
+                Enqueue(i);
             return;
         }
     } catch (...) {
