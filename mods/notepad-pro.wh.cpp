@@ -226,7 +226,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
 #include <shobjidl.h>
-#include <sddl.h>  // ConvertSidToStringSidW (per-user WebView2 profile)
+#include <sddl.h>  // [keep] ConvertSidToStringSidW for the per-user WebView2 profile
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
 #include <d2d1.h>
@@ -12160,8 +12160,7 @@ struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>
     }
 };
 
-// [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order from WebView2.h)
-// [keep] fixed ICoreWebView2_4 IID (download blocker was never registered)
+// [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order and IIDs from WebView2.h)
 static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4b, 0x13, 0x02}};
 static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
 struct Wv2Web4 : ICoreWebView2 {
