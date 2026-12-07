@@ -19,6 +19,15 @@ Gives the whole Task Manager window an acrylic backdrop, including the pages dra
 ![Processes, light](https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/light-processes.png)
 ![Performance, dark](https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/dark-performance.png)
 
+Requires Windows 11 22H2 or later, with transparency effects on. Like every acrylic window, it turns
+opaque while inactive.
+
+Notes:
+- If the mod is enabled while Task Manager is open, the header of the page shown becomes transparent
+  after the next page switch, or restart Task Manager.
+- Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
+  the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).
+
 How it works:
 - Those pages live in a layered child window (NativeHWNDHost) that Task Manager only fades in. It is
   kept at opacity 1: invisible, but still the composition layer that gets mouse input over the XAML
@@ -26,21 +35,31 @@ How it works:
   a 32-bit buffer instead, its alpha rebuilt (list background -> translucent tint), and copied into
   the main window, whose extended DWM frame keeps per-pixel alpha.
 - Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
-  positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. The rows of Processes
-  and Details use Segoe UI Variable 17 px, weight 500.
-
-The XAML parts (page backgrounds, header strip, Settings) are made transparent by the mod itself:
-it registers as XAML diagnostics and clears those backgrounds (a null brush, so clicks still reach
-the GDI pages). Like every acrylic window, it turns opaque while inactive.
+  positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the rows of
+  Processes, Details and Services use Segoe UI Variable 17 px, weight 500 (a setting).
+- The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
+  content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).
+- Everything is undone when the mod is disabled.
 */
 // ==/WindhawkModReadme==
 
+// ==WindhawkModSettings==
+/*
+- tintOpacity: 50
+  $name: List background opacity
+  $description: Opacity of the tint behind the lists and charts, 0 (none) to 255 (opaque)
+- rowFont: true
+  $name: XAML row font
+  $description: Rows of Processes, Details and Services in Segoe UI Variable, as in the XAML parts
+*/
+// ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <d2d1.h>
 #include <dwrite_3.h>
-#include <xamlom.h>
 #undef GetCurrentTime  // Clashes with a member of the XAML animation headers.
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
@@ -48,7 +67,9 @@ the GDI pages). Like every acrylic window, it turns opaque while inactive.
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Navigation.h>
 
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -56,6 +77,11 @@ the GDI pages). Like every acrylic window, it turns opaque while inactive.
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+namespace xaml {
+void ClearPageBackgroundBrush();
+void Restore();
+}  // namespace xaml
 
 namespace {
 
@@ -73,7 +99,8 @@ constexpr UINT_PTR kSubclassId = 0x7467;  // 'tg'
 // each is sent kUnsubclassMessage; a callback left behind would run in the unloaded module.
 std::unordered_set<HWND> g_subclassed;  // Guarded by g_mutex (declared below).
 const UINT kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
-constexpr BYTE kTintAlpha = 50;  // Opacity of the list background tint.
+int g_tintAlpha = 50;   // Setting: opacity of the list background tint.
+bool g_rowFont = true;  // Setting: replace the row font.
 
 // Premultiplied image of one list window, drawn into the main window under its invisible host.
 struct ListSurface {
@@ -85,6 +112,7 @@ struct ListSurface {
     int height = 0;
     DWORD background = 0;
     bool hasBackground = false;
+    bool inheritsBackground = false;  // A chart: background taken from its page (see PageBackground).
     RECT pending{};          // Drawn but not yet copied to the main window.
     int depth = 0;           // Nesting of BeginPaint/GetDC redirections.
     bool wholeDirty = false;  // GetDC drew outside the paint rect.
@@ -93,6 +121,14 @@ struct ListSurface {
 
 // Recursive: Direct2D, drawing text under the lock, calls the hooked GetDC/ReleaseDC.
 std::recursive_mutex g_mutex;
+
+// Set at the start of Wh_ModUninit: the hooks stop changing anything while the changes are undone.
+std::atomic<bool> g_unloading;
+
+// What Task Manager itself asked for on the main window, put back on unload. UI thread.
+MARGINS g_requestedMargins{};
+int g_requestedBackdrop = DWMSBT_MAINWINDOW;  // Task Manager uses Mica.
+bool g_addedClipChildren = false;
 
 // Cleared together with the next presentation, so the old page stays until the new one is drawn.
 std::unordered_map<HWND, std::vector<RECT>> g_pendingClears;
@@ -169,20 +205,32 @@ DWORD DominantColor(const ListSurface& s, const RECT& rc) {
 
 int Channel(DWORD c, int shift) { return (c >> shift) & 0xFF; }
 
+// Per-background lookup tables for RebuildAlpha, so the per-pixel loop has no divisions.
+struct AlphaTables {
+    BYTE coverage[3][256];  // Per channel: how far a value is from the background, 0..255.
+    BYTE alpha[256];        // By coverage: tint alpha .. opaque.
+    BYTE removed[3][256];   // By coverage: the background share the backdrop replaces.
+};
+
 // How far a pixel has moved from the background towards black or white, 0..255, relative to the
 // most it could move that way. Text of any colour (black headings, grey captions, coloured links)
 // gets its own coverage, so anti-aliased edges are unblended consistently over any backdrop.
 // Averaged over the channels: one alpha cannot carry per-channel (subpixel) coverage, and taking
 // the strongest channel turns any colour fringe into a saturated outline.
-int Coverage(DWORD c, DWORD bg) {
-    int sum = 0;
-    for (int sh = 0; sh <= 16; sh += 8) {
-        int v = Channel(c, sh), b = Channel(bg, sh);
-        int range = v < b ? b : 255 - b;
-        sum += range > 0 ? abs(v - b) * 255 / range : 0;
+void BuildAlphaTables(DWORD bg, AlphaTables& t) {
+    for (int ch = 0; ch < 3; ch++) {
+        int b = Channel(bg, ch * 8);
+        for (int v = 0; v < 256; v++) {
+            int range = v < b ? b : 255 - b;
+            t.coverage[ch][v] = BYTE(range > 0 ? abs(v - b) * 255 / range : 0);
+        }
+        for (int c = 0; c < 256; c++) {
+            t.removed[ch][c] = BYTE((255 - c) * (255 - g_tintAlpha) * b / 65025);
+        }
     }
-    int coverage = sum / 3;
-    return coverage > 255 ? 255 : coverage;
+    for (int c = 0; c < 256; c++) {
+        t.alpha[c] = BYTE(g_tintAlpha + (255 - g_tintAlpha) * c / 255);
+    }
 }
 
 // Rebuilds premultiplied alpha: background -> tint alpha, far from background -> opaque.
@@ -190,27 +238,34 @@ void RebuildAlpha(ListSurface& s, const RECT& rc) {
     // A small repainted rect can be mostly text, so the background is taken from large repaints only
     // (the rest of the buffer already holds rebuilt pixels).
     LONG area = (rc.right - rc.left) * (rc.bottom - rc.top);
-    if (!s.hasBackground || area * 2 >= s.width * s.height) {
+    if (s.inheritsBackground) {
+        // Set by the caller from the page underneath.
+    } else if (!s.hasBackground || area * 2 >= s.width * s.height) {
         s.background = DominantColor(s, rc);
         s.hasBackground = true;
     }
-    DWORD bg = s.background;
+    static thread_local AlphaTables tables;
+    static thread_local DWORD tablesFor = 0xFFFFFFFF;
+    if (tablesFor != s.background) {
+        BuildAlphaTables(s.background, tables);
+        tablesFor = s.background;
+    }
+    const AlphaTables& t = tables;
     for (int y = rc.top; y < rc.bottom; y++) {
         DWORD* row = s.bits + y * s.width;
         for (int x = rc.left; x < rc.right; x++) {
             DWORD c = row[x];
-            int coverage = Coverage(c, bg);
-            int a = kTintAlpha + (255 - kTintAlpha) * coverage / 255;
+            int b = c & 0xFF, g = (c >> 8) & 0xFF, r = (c >> 16) & 0xFF;
+            int coverage = (t.coverage[0][b] + t.coverage[1][g] + t.coverage[2][r]) / 3;
+            int a = t.alpha[coverage];
             // The pixel is coverage*text + (1-coverage)*background. Shown over the backdrop it should be
             // coverage*text + (1-coverage)*(tint*background + (1-tint)*backdrop), so the premultiplied
             // colour is the pixel minus the background share that the backdrop replaces.
-            int removed = (255 - coverage) * (255 - kTintAlpha);
-            DWORD out = DWORD(a) << 24;
-            for (int sh = 0; sh <= 16; sh += 8) {
-                int v = Channel(c, sh) - removed * Channel(bg, sh) / 65025;
-                out |= DWORD(v < 0 ? 0 : v > a ? a : v) << sh;
-            }
-            row[x] = out;
+            int ob = b - t.removed[0][coverage], og = g - t.removed[1][coverage], orr = r - t.removed[2][coverage];
+            ob = ob < 0 ? 0 : ob > a ? a : ob;
+            og = og < 0 ? 0 : og > a ? a : og;
+            orr = orr < 0 ? 0 : orr > a ? a : orr;
+            row[x] = DWORD(a) << 24 | DWORD(orr) << 16 | DWORD(og) << 8 | DWORD(ob);
         }
     }
 }
@@ -231,7 +286,7 @@ using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
 SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Original;
 
 BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags) {
-    if (IsHostWindow(hwnd)) {
+    if (!g_unloading && IsHostWindow(hwnd)) {
         return SetLayeredWindowAttributes_Original(hwnd, 0, kHostAlpha, LWA_ALPHA);
     }
     return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
@@ -264,11 +319,16 @@ void ClearMain(HWND main, HDC dc, const RECT& rc) {
     FillClear(dc, rc);
 }
 
-void RepaintMain(HWND main, const PAINTSTRUCT* ps) {
+void EnsureClipChildren(HWND main) {
     LONG_PTR style = GetWindowLongPtrW(main, GWL_STYLE);
     if (!(style & WS_CLIPCHILDREN)) {
         SetWindowLongPtrW(main, GWL_STYLE, style | WS_CLIPCHILDREN);
+        g_addedClipChildren = true;
     }
+}
+
+void RepaintMain(HWND main, const PAINTSTRUCT* ps) {
+    EnsureClipChildren(main);
     ClearMain(main, ps->hdc, ps->rcPaint);
 }
 
@@ -276,10 +336,7 @@ void RepaintMain(HWND main, const PAINTSTRUCT* ps) {
 // title bar), so they would keep Task Manager's first white fill. The whole client area is cleared
 // through an unclipped DC instead.
 void ClearWholeMain(HWND main) {
-    LONG_PTR style = GetWindowLongPtrW(main, GWL_STYLE);
-    if (!(style & WS_CLIPCHILDREN)) {
-        SetWindowLongPtrW(main, GWL_STYLE, style | WS_CLIPCHILDREN);
-    }
+    EnsureClipChildren(main);
     RECT client;
     HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
     if (!dc) {
@@ -308,6 +365,11 @@ void ExcludeChildren(HDC dc, HWND list, HWND main) {
 
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR);
 
+using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
+DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
+using DwmExtendFrameIntoClientArea_t = decltype(&DwmExtendFrameIntoClientArea);
+DwmExtendFrameIntoClientArea_t DwmExtendFrameIntoClientArea_Original = DwmExtendFrameIntoClientArea;
+
 // Copies the drawn part of a list image into the main window.
 void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc) {
     // Hidden windows still draw: the Performance charts keep updating through GetDC on other pages.
@@ -315,14 +377,6 @@ void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc) {
         return;
     }
     HWND main = GetAncestor(hwnd, GA_ROOT);
-    static HWND backdropApplied;
-    if (backdropApplied != main) {
-        backdropApplied = main;
-        ApplyBackdrop(main);
-        if (SetWindowSubclass(main, MainSubclass, kSubclassId, 0)) {
-            g_subclassed.insert(main);
-        }
-    }
     HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
     if (!dc) {
         Wh_Log(L"GetDCEx failed: %u", GetLastError());
@@ -445,6 +499,41 @@ void StopRefresh() {
     }
 }
 
+void SetHostsAlpha(HWND main, BYTE alpha) {
+    EnumChildWindows(main, [](HWND child, LPARAM alpha) -> BOOL {
+        if (IsHostWindow(child)) {
+            SetLayeredWindowAttributes_Original(child, 0, BYTE(alpha), LWA_ALPHA);
+        }
+        return TRUE;
+    }, alpha);
+}
+
+// The hosts are layered, so the main window's invalidation does not reach them.
+void RedrawEverything(HWND main) {
+    constexpr UINT kFlags = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;
+    RedrawWindow(main, nullptr, nullptr, kFlags | RDW_FRAME);
+    EnumChildWindows(main, [](HWND child, LPARAM) -> BOOL {
+        if (IsHostWindow(child)) {
+            RedrawWindow(child, nullptr, nullptr, kFlags);
+        }
+        return TRUE;
+    }, 0);
+}
+
+// Undoes every change to the main window. UI thread, after its subclass is removed.
+void RestoreMain(HWND main) {
+    xaml::Restore();
+    SetHostsAlpha(main, 255);
+    DwmSetWindowAttribute_Original(main, DWMWA_SYSTEMBACKDROP_TYPE, &g_requestedBackdrop, sizeof(int));
+    DwmExtendFrameIntoClientArea_Original(main, &g_requestedMargins);
+    if (g_addedClipChildren) {
+        SetWindowLongPtrW(main, GWL_STYLE, GetWindowLongPtrW(main, GWL_STYLE) & ~WS_CLIPCHILDREN);
+        g_addedClipChildren = false;
+    }
+    // Painted now, while the paint hooks already pass everything through (g_unloading).
+    RedrawEverything(main);
+}
+
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     if (msg == WM_ERASEBKGND) {
         return 1;  // Painted in RepaintMain; erasing would wipe the list images (see there).
@@ -452,6 +541,7 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
     if (msg == kUnsubclassMessage) {
         KillTimer(hwnd, kPresentTimer);
         RemoveWindowSubclass(hwnd, MainSubclass, kSubclassId);
+        RestoreMain(hwnd);
         return 0;
     }
     switch (msg) {
@@ -484,6 +574,8 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
         case WM_SYSCOLORCHANGE:
         case WM_DWMCOLORIZATIONCOLORCHANGED:
         case WM_DWMCOMPOSITIONCHANGED: {
+            // Before Task Manager handles it: its frame change is dropped only during a refresh.
+            g_refreshUntil = GetTickCount() + kRefreshDuration;
             LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
             ScheduleRefresh(hwnd);
             return result;
@@ -536,7 +628,6 @@ int WINAPI ScrollWindowEx_Hook(HWND hwnd, int dx, int dy, const RECT* scroll, co
 // The list image lives in the main window, so when a list (or its host) is hidden, moved or resized
 // - switching pages, resizing the window - its old area must be cleared there and the lists that
 // remain visible redrawn.
-void SchedulePresent(HWND main);
 
 void ClearInMain(HWND hwnd, const RECT& screenRect) {
     HWND main = GetAncestor(hwnd, GA_ROOT);
@@ -569,11 +660,22 @@ struct TrackedPosition {
     bool visible;
 };
 
+// On the window's own thread, when the window goes away or the mod unloads.
+void FreeWindowSurface(HWND hwnd) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    auto it = g_surfaces.find(hwnd);
+    if (it != g_surfaces.end() && it->second.depth == 0) {
+        FreeSurface(it->second);
+        g_surfaces.erase(it);
+    }
+}
+
 LRESULT CALLBACK TrackSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto* old = reinterpret_cast<TrackedPosition*>(data);
     if (msg == kUnsubclassMessage) {
         RemoveWindowSubclass(hwnd, TrackSubclass, kSubclassId);
         delete old;
+        FreeWindowSurface(hwnd);
         return 0;
     }
     switch (msg) {
@@ -592,6 +694,7 @@ LRESULT CALLBACK TrackSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_P
         case WM_NCDESTROY:
             RemoveWindowSubclass(hwnd, TrackSubclass, kSubclassId);
             delete old;
+            FreeWindowSurface(hwnd);
             {
                 std::lock_guard<std::recursive_mutex> lock(g_mutex);
                 g_subclassed.erase(hwnd);
@@ -752,18 +855,18 @@ IDWriteFontFace* WithWeight(IDWriteFontFace* face, FLOAT weight) {
     return weighted;
 }
 
+// Keyed by the logical font, not the HFONT: handles are deleted and reused, logical fonts are few.
+// Guarded by g_mutex; released in Wh_ModUninit.
+std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>> g_faces;
+
 std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
-    struct CachedFace {
-        LOGFONTW font;
-        std::shared_ptr<IDWriteFontFace> face;
-    };
-    thread_local std::unordered_map<HFONT, CachedFace> cache;
-    HFONT font = (HFONT)GetCurrentObject(dc, OBJ_FONT);
     LOGFONTW logFont{};
-    GetObjectW(font, sizeof(logFont), &logFont);
-    auto it = cache.find(font);
-    if (it != cache.end() && memcmp(&it->second.font, &logFont, sizeof(logFont)) == 0) {
-        return it->second.face;
+    GetObjectW(GetCurrentObject(dc, OBJ_FONT), sizeof(logFont), &logFont);
+    std::wstring key(reinterpret_cast<const wchar_t*>(&logFont), sizeof(logFont) / sizeof(wchar_t));
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    auto it = g_faces.find(key);
+    if (it != g_faces.end()) {
+        return it->second;
     }
     IDWriteFontFace* face = nullptr;
     if (FAILED(g_gdiInterop->CreateFontFaceFromHdc(dc, &face))) {
@@ -773,7 +876,7 @@ std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
         face = WithWeight(face, kRowWeight);
     }
     std::shared_ptr<IDWriteFontFace> shared(face, FaceRelease());
-    cache[font] = {logFont, shared};
+    g_faces[key] = shared;
     return shared;
 }
 
@@ -832,18 +935,25 @@ std::shared_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const REC
 // uxtheme draws composited text (DTT_COMPOSITED, used e.g. by win32-ui-modernizer in dark mode) as
 // a black mask in a scratch bitmap and turns it into coloured alpha itself. Taking the text out of
 // that mask leaves nothing to show, so such calls are left to GDI.
+// Its address range is compared with the stack: no loader lock per frame.
 bool CalledFromUxTheme() {
-    static HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
-    if (!uxtheme) {
-        return false;
+    static const char* begin;
+    static const char* end;
+    if (!begin) {
+        auto* base = reinterpret_cast<const char*>(GetModuleHandleW(L"uxtheme.dll"));
+        if (!base) {
+            return false;
+        }
+        auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        end = base + nt->OptionalHeader.SizeOfImage;
+        begin = base;
     }
     void* frames[24];
     USHORT count = RtlCaptureStackBackTrace(1, ARRAYSIZE(frames), frames, nullptr);
     for (USHORT i = 0; i < count; i++) {
-        HMODULE module;
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               (LPCWSTR)frames[i], &module) &&
-            module == uxtheme) {
+        auto* frame = static_cast<const char*>(frames[i]);
+        if (frame >= begin && frame < end) {
             return true;
         }
     }
@@ -954,13 +1064,40 @@ BOOL WINAPI GdiTransparentBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC sr
     return ok;
 }
 
+// Shared by every surface; used under g_mutex (CompositeText runs inside EndRedirect's lock).
+ID2D1DCRenderTarget* g_target;
+ID2D1SolidColorBrush* g_brush;
+
+void ReleaseTextTarget() {
+    if (g_brush) {
+        g_brush->Release();
+        g_brush = nullptr;
+    }
+    if (g_target) {
+        g_target->Release();
+        g_target = nullptr;
+    }
+}
+
+void ReleaseText() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    ReleaseTextTarget();
+    g_faces.clear();
+    if (g_gdiInterop) g_gdiInterop->Release();
+    if (g_dwrite) g_dwrite->Release();
+    if (g_d2d) g_d2d->Release();
+    g_gdiInterop = nullptr;
+    g_dwrite = nullptr;
+    g_d2d = nullptr;
+}
+
 // Draws the runs that reached a surface with Direct2D, bound to the surface's premultiplied DIB.
 void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
     if (ops.empty()) {
         return;
     }
-    thread_local ID2D1DCRenderTarget* target;
-    thread_local ID2D1SolidColorBrush* brush;
+    ID2D1DCRenderTarget*& target = g_target;
+    ID2D1SolidColorBrush*& brush = g_brush;
     if (!target) {
         D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
             D2D1_RENDER_TARGET_TYPE_SOFTWARE,
@@ -971,6 +1108,7 @@ void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
         }
         if (FAILED(hr)) {
             Wh_Log(L"Direct2D target failed: %08X", hr);
+            ReleaseTextTarget();
             return;
         }
         // Exactly what XAML does in this process (observed on its DrawGlyphRun calls): default
@@ -1007,10 +1145,7 @@ void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
     if (FAILED(hr)) {
         Wh_Log(L"Direct2D draw failed: %08X", hr);
         if (hr == D2DERR_RECREATE_TARGET) {
-            brush->Release();
-            target->Release();
-            brush = nullptr;
-            target = nullptr;
+            ReleaseTextTarget();
         }
     }
 }
@@ -1043,6 +1178,20 @@ HDC BeginRedirect(HWND hwnd, HDC realDc) {
     return s.dc;
 }
 
+// A chart's own most common colour is its fill once usage passes half (memory, GPU memory), which
+// would turn the empty part opaque. Its background is the one of the DirectUI page it sits on.
+// Called under g_mutex.
+bool PageBackground(HWND chart, DWORD* background) {
+    for (HWND parent = GetParent(chart); parent; parent = GetParent(parent)) {
+        auto it = g_surfaces.find(parent);
+        if (it != g_surfaces.end() && it->second.hasBackground && !it->second.inheritsBackground) {
+            *background = it->second.background;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Ends a redirection: rebuilds alpha of the drawn rect and presents it. Returns the real DC to
 // release, or nullptr if the window was not redirected or the redirection is still nested.
 HDC EndRedirect(HWND hwnd, HDC dc, RECT rc, bool* redirected) {
@@ -1062,6 +1211,14 @@ HDC EndRedirect(HWND hwnd, HDC dc, RECT rc, bool* redirected) {
         rc = bounds;
     }
     IntersectRect(&rc, &rc, &bounds);
+    if (HasClass(hwnd, L"CvChartWindow")) {
+        DWORD background;
+        s.inheritsBackground = PageBackground(hwnd, &background);
+        if (s.inheritsBackground) {
+            s.background = background;
+            s.hasBackground = true;
+        }
+    }
     if (!IsRectEmpty(&rc)) {
         RebuildAlpha(s, rc);
         CompositeText(s, rc, t_text[s.dc]);
@@ -1081,7 +1238,7 @@ BeginPaint_t BeginPaint_Original;
 
 HDC WINAPI BeginPaint_Hook(HWND hwnd, LPPAINTSTRUCT ps) {
     HDC dc = BeginPaint_Original(hwnd, ps);
-    if (!dc || !IsListWindow(hwnd)) {
+    if (!dc || g_unloading || !IsListWindow(hwnd)) {
         return dc;
     }
     HDC surface = BeginRedirect(hwnd, dc);
@@ -1096,7 +1253,7 @@ using EndPaint_t = decltype(&EndPaint);
 EndPaint_t EndPaint_Original;
 
 BOOL WINAPI EndPaint_Hook(HWND hwnd, const PAINTSTRUCT* ps) {
-    if (IsMainWindow(hwnd)) {
+    if (!g_unloading && IsMainWindow(hwnd)) {
         RepaintMain(hwnd, ps);
         return EndPaint_Original(hwnd, ps);
     }
@@ -1116,7 +1273,7 @@ GetDC_t GetDC_Original;
 
 HDC WINAPI GetDC_Hook(HWND hwnd) {
     HDC dc = GetDC_Original(hwnd);
-    if (!dc || !hwnd || !HasClass(hwnd, L"CvChartWindow")) {
+    if (!dc || !hwnd || g_unloading || !HasClass(hwnd, L"CvChartWindow")) {
         return dc;
     }
     HDC surface = BeginRedirect(hwnd, dc);
@@ -1149,13 +1306,12 @@ int WINAPI ReleaseDC_Hook(HWND hwnd, HDC dc) {
 }
 
 // System acrylic behind the whole client area.
-using DwmExtendFrameIntoClientArea_t = decltype(&DwmExtendFrameIntoClientArea);
-DwmExtendFrameIntoClientArea_t DwmExtendFrameIntoClientArea_Original = DwmExtendFrameIntoClientArea;
 
 // Task Manager resets the frame margins on every theme change; the pages drawn into the main window
 // vanish until it is extended again, so the main window keeps the whole client area as frame.
 HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hwnd, const MARGINS* margins) {
-    if (IsMainWindow(hwnd)) {
+    if (!g_unloading && margins && IsMainWindow(hwnd)) {
+        g_requestedMargins = *margins;
         MARGINS whole{-1, -1, -1, -1};
         return DwmExtendFrameIntoClientArea_Original(hwnd, &whole);
     }
@@ -1168,23 +1324,24 @@ SetWindowPos_t SetWindowPos_Original;
 // On theme changes Task Manager re-applies its frame with SWP_FRAMECHANGED. That wipes the pages
 // copied into the main window, and they cannot be shown again until its UI thread, busy restyling
 // XAML for about half a second, commits the next frame. The frame is extended over the whole window
-// and DWM redraws the caption on its own, so a pure frame change is dropped.
+// and DWM redraws the caption on its own, so a pure frame change is dropped while a theme-change
+// refresh runs.
 BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags) {
     constexpr UINT kPureFrameChange = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
-    if ((flags & SWP_FRAMECHANGED) && (flags & kPureFrameChange) == kPureFrameChange &&
-        !(flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) && IsMainWindow(hwnd)) {
+    if (!g_unloading && (flags & SWP_FRAMECHANGED) && (flags & kPureFrameChange) == kPureFrameChange &&
+        !(flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) && int(g_refreshUntil - GetTickCount()) > 0 &&
+        IsMainWindow(hwnd)) {
         return TRUE;
     }
     return SetWindowPos_Original(hwnd, after, x, y, cx, cy, flags);
 }
 
-using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
-DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
-
 // Task Manager sets Mica on the main window right before showing it, which is opaque until the mod
 // would re-apply Acrylic on the first list paint: the open animation showed a solid dark window.
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
-    if (attribute == DWMWA_SYSTEMBACKDROP_TYPE && IsMainWindow(hwnd)) {
+    if (!g_unloading && attribute == DWMWA_SYSTEMBACKDROP_TYPE && value && size == sizeof(int) &&
+        IsMainWindow(hwnd)) {
+        g_requestedBackdrop = *static_cast<const int*>(value);
         int backdrop = DWMSBT_TRANSIENTWINDOW;
         return DwmSetWindowAttribute_Original(hwnd, attribute, &backdrop, sizeof(backdrop));
     }
@@ -1202,9 +1359,7 @@ void ApplyBackdrop(HWND hwnd) {
 }
 
 bool IsMainWindow(HWND hwnd) {
-    if (!hwnd) return false;
-    WCHAR name[32];
-    return GetClassNameW(hwnd, name, ARRAYSIZE(name)) && wcscmp(name, L"TaskManagerWindow") == 0;
+    return hwnd && HasClass(hwnd, L"TaskManagerWindow");
 }
 
 
@@ -1212,7 +1367,7 @@ using CreateFontIndirectW_t = decltype(&CreateFontIndirectW);
 CreateFontIndirectW_t CreateFontIndirectW_Original;
 
 HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* font) {
-    if (!font || font->lfHeight != kRowFontHeight || _wcsicmp(font->lfFaceName, L"Segoe UI") != 0) {
+    if (g_unloading || !g_rowFont || !font || font->lfHeight != kRowFontHeight || _wcsicmp(font->lfFaceName, L"Segoe UI") != 0) {
         return CreateFontIndirectW_Original(font);
     }
     LOGFONTW copy = *font;
@@ -1221,11 +1376,6 @@ HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* font) {
     return CreateFontIndirectW_Original(&copy);
 }
 
-}  // namespace
-namespace xaml {
-void TryInject();
-}
-namespace {
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
@@ -1249,12 +1399,11 @@ void OnWindowCreated(HWND hwnd) {
         ApplyBackdrop(hwnd);
         SubclassMain(hwnd);
     }
-    // Each attempt before the XAML core exists walks thousands of connection names (~200 ms on the
-    // UI thread), so it waits for the first island bridge, created once the core is up.
+    // The application resources exist once the first island bridge is created.
     WCHAR name[64];
     if (GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
         wcscmp(name, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0) {
-        xaml::TryInject();
+        xaml::ClearPageBackgroundBrush();
     }
 }
 
@@ -1297,386 +1446,396 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD exStyle, LPCWSTR className, LPCWSTR 
 
 // ---------------------------------------------------------------------------------------------
 // XAML part: the page backgrounds of the XAML shell are opaque theme brushes and would cover the
-// backdrop. The mod registers itself as XAML diagnostics (a TAP, like Windows 11 styler does) to be
-// told about every element added to the tree, and clears the backgrounds that matter. A null brush,
-// not Transparent: a transparent brush is still hit-testable and would take the clicks meant for
-// the GDI pages underneath.
+// backdrop. The theme brush they use is made transparent, and when a page of the shell's content
+// Frame is loaded, the layout containers near it get a null background. A null brush, not Transparent: a transparent brush is still hit-testable and would take
+// the clicks meant for the GDI pages underneath. Everything changed is recorded and put back when the
+// mod is unloaded.
 namespace xaml {
 
 namespace wux = winrt::Windows::UI::Xaml;
-
-std::atomic<DWORD> g_uiThread;
 
 std::wstring ClassOf(const winrt::Windows::Foundation::IInspectable& object) {
     return object ? std::wstring(winrt::get_class_name(object)) : std::wstring();
 }
 
 bool IsPageClass(const std::wstring& name) {
-    return name.rfind(L"TaskManagerApp.", 0) == 0 && name.size() > 4 && name.ends_with(L"Page");
+    return name.starts_with(L"TaskManagerApp.") && name.ends_with(L"Page");
+}
+
+// Original values, UI thread only.
+struct ClearedBackground {
+    winrt::weak_ref<wux::DependencyObject> element;
+    wux::DependencyProperty property{nullptr};
+    winrt::Windows::Foundation::IInspectable value;  // ReadLocalValue: UnsetValue if not set locally.
+};
+struct ClearedBrush {
+    winrt::weak_ref<wux::Media::SolidColorBrush> brush;
+    winrt::Windows::UI::Color color;
+};
+std::vector<ClearedBackground> g_backgrounds;
+std::vector<ClearedBrush> g_brushes;
+bool g_brushCleared = false;
+
+wux::DependencyProperty BackgroundProperty(const wux::DependencyObject& element) {
+    if (element.try_as<wux::Controls::Panel>()) return wux::Controls::Panel::BackgroundProperty();
+    if (element.try_as<wux::Controls::Border>()) return wux::Controls::Border::BackgroundProperty();
+    if (element.try_as<wux::Controls::Control>()) return wux::Controls::Control::BackgroundProperty();
+    return nullptr;
 }
 
 void ClearBackground(const wux::DependencyObject& element) {
-    if (auto panel = element.try_as<wux::Controls::Panel>()) {
-        panel.Background(nullptr);
-    } else if (auto border = element.try_as<wux::Controls::Border>()) {
-        border.Background(nullptr);
-    } else if (auto control = element.try_as<wux::Controls::Control>()) {
-        control.Background(nullptr);
+    auto property = BackgroundProperty(element);
+    if (!property) {
+        return;
     }
+    for (auto& cleared : g_backgrounds) {
+        if (cleared.element.get() == element) {
+            element.SetValue(property, nullptr);  // A page loaded again: keep the first original.
+            return;
+        }
+    }
+    g_backgrounds.push_back({winrt::make_weak(element), property, element.ReadLocalValue(property)});
+    element.SetValue(property, nullptr);
 }
 
 // The layout containers near the top of each page: its root grid, the header strip (a grid holding
 // the title and the CommandBar) and the Settings scroll viewer.
-bool IsNearPage(wux::DependencyObject element) {
-    for (int depth = 0; depth < 3 && element; depth++) {
-        element = wux::Media::VisualTreeHelper::GetParent(element);
-        if (element && IsPageClass(ClassOf(element))) {
-            return true;
+bool ShouldClearBelowPage(const std::wstring& type) {
+    return type == L"Windows.UI.Xaml.Controls.Grid" || type == L"Windows.UI.Xaml.Controls.CommandBar" ||
+           type == L"Windows.UI.Xaml.Controls.ScrollViewer";
+}
+
+void ClearBelow(const wux::DependencyObject& element, int depth) {
+    if (depth > 3) {
+        return;
+    }
+    if (depth > 0 && ShouldClearBelowPage(ClassOf(element))) {
+        ClearBackground(element);
+    }
+    int count = wux::Media::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < count; i++) {
+        ClearBelow(wux::Media::VisualTreeHelper::GetChild(element, i), depth + 1);
+    }
+}
+
+// The grid inside the shell's ScrollViewer that holds the pages (ScrollContentPresenter > Border >
+// Grid), found walking up from a page.
+void ClearShellAbove(wux::DependencyObject element) {
+    for (int depth = 0; depth < 12 && element; depth++) {
+        auto parent = wux::Media::VisualTreeHelper::GetParent(element);
+        auto grandparent = parent ? wux::Media::VisualTreeHelper::GetParent(parent) : nullptr;
+        if (ClassOf(element) == L"Windows.UI.Xaml.Controls.Grid" &&
+            ClassOf(parent) == L"Windows.UI.Xaml.Controls.Border" &&
+            ClassOf(grandparent) == L"Windows.UI.Xaml.Controls.ScrollContentPresenter") {
+            ClearBackground(element);
         }
+        element = parent;
     }
-    return false;
 }
 
-// The grid inside the shell's ScrollViewer (ScrollContentPresenter > Border > Grid).
-bool IsScrollContentGrid(const wux::DependencyObject& element) {
-    auto parent = wux::Media::VisualTreeHelper::GetParent(element);
-    if (ClassOf(parent) != L"Windows.UI.Xaml.Controls.Border") {
-        return false;
-    }
-    return ClassOf(wux::Media::VisualTreeHelper::GetParent(parent)) ==
-           L"Windows.UI.Xaml.Controls.ScrollContentPresenter";
-}
-
-bool ShouldClear(const wux::DependencyObject& element, const std::wstring& type) {
-    if (type == L"Windows.UI.Xaml.Controls.Grid") {
-        return IsNearPage(element) || IsScrollContentGrid(element);
-    }
-    return (type == L"Windows.UI.Xaml.Controls.CommandBar" || type == L"Windows.UI.Xaml.Controls.ScrollViewer") &&
-           IsNearPage(element);
-}
-
-// The pages take their opaque fill from this theme brush. Clearing elements as they are reported
-// comes a few frames late (they are reported after the first render), so the brush itself is made
-// transparent in every theme as soon as the application resources exist, before any page is built.
+// The pages take their opaque fill from this theme brush. It is made transparent in every theme as
+// soon as the application resources exist, before any page is built, so the first frames are not
+// opaque.
 constexpr wchar_t kPageBackgroundKey[] = L"AppBackgroundFillColorBrush";
 
-int ClearThemeBrush(const wux::ResourceDictionary& dictionary, const winrt::Windows::Foundation::IInspectable& key,
-                    int depth) {
+void ClearThemeBrush(const wux::ResourceDictionary& dictionary, const winrt::Windows::Foundation::IInspectable& key,
+                     int depth) {
     if (depth > 4) {
-        return 0;
+        return;
     }
-    int cleared = 0;
-    if (auto brush = dictionary.TryLookup(key).try_as<wux::Media::SolidColorBrush>()) {
-        if (dictionary.HasKey(key)) {
+    if (dictionary.HasKey(key)) {
+        if (auto brush = dictionary.Lookup(key).try_as<wux::Media::SolidColorBrush>()) {
+            g_brushes.push_back({winrt::make_weak(brush), brush.Color()});
             brush.Color(winrt::Windows::UI::Color{0, 0, 0, 0});
-            cleared++;
         }
     }
     for (auto theme : dictionary.ThemeDictionaries()) {
         if (auto inner = theme.Value().try_as<wux::ResourceDictionary>()) {
-            cleared += ClearThemeBrush(inner, key, depth + 1);
+            ClearThemeBrush(inner, key, depth + 1);
         }
     }
     for (auto merged : dictionary.MergedDictionaries()) {
-        cleared += ClearThemeBrush(merged, key, depth + 1);
+        ClearThemeBrush(merged, key, depth + 1);
     }
-    return cleared;
 }
 
-// Called on the UI thread for each reported element until the resources are found.
-bool ClearPageBackgroundBrush() {
-    auto app = wux::Application::Current();
-    if (!app) {
+// Called on the UI thread (window creation, page loads) until the resources exist.
+void ClearPageBackgroundBrush() {
+    if (g_brushCleared || !GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
+        return;
+    }
+    try {
+        auto app = wux::Application::Current();
+        if (!app) {
+            return;
+        }
+        ClearThemeBrush(app.Resources(), winrt::box_value(kPageBackgroundKey), 0);
+        g_brushCleared = !g_brushes.empty();
+    } catch (...) {
+        // No application on this thread yet: retried on the next window.
+    }
+}
+
+void OnPageLoaded(const winrt::Windows::Foundation::IInspectable& page) {
+    try {
+        ClearPageBackgroundBrush();
+        auto element = page.try_as<wux::DependencyObject>();
+        if (!element || !IsPageClass(ClassOf(element))) {
+            return;
+        }
+        ClearBelow(element, 0);
+        ClearShellAbove(element);
+    } catch (...) {
+        Wh_Log(L"Page loaded: %08X", winrt::to_hresult());
+    }
+}
+
+// Pages are shown in the shell's content Frame. Task Manager reads it through
+// NavigationControl::ContentFrame() on every navigation, so the getter is hooked to find the Frame,
+// which is then followed through its Navigated event. Each page is processed once it is loaded.
+struct WatchedFrame {
+    winrt::weak_ref<wux::Controls::Frame> frame;
+    winrt::event_token navigated;
+};
+std::vector<WatchedFrame> g_frames;  // UI thread only.
+
+struct PendingLoad {
+    winrt::weak_ref<wux::FrameworkElement> page;
+    winrt::event_token loaded;
+};
+std::vector<PendingLoad> g_pendingLoads;  // UI thread only; revoked on unload if still pending.
+
+void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) {
+    auto page = content.try_as<wux::FrameworkElement>();
+    if (!page) {
+        return;
+    }
+    if (page.IsLoaded()) {
+        OnPageLoaded(page);
+        return;
+    }
+    for (auto& pending : g_pendingLoads) {
+        if (pending.page.get() == page) {
+            return;
+        }
+    }
+    auto token = page.Loaded([](const winrt::Windows::Foundation::IInspectable& sender, const wux::RoutedEventArgs&) {
+        auto element = sender.as<wux::FrameworkElement>();
+        for (auto it = g_pendingLoads.begin(); it != g_pendingLoads.end(); ++it) {
+            if (it->page.get() == element) {
+                element.Loaded(it->loaded);
+                g_pendingLoads.erase(it);
+                break;
+            }
+        }
+        OnPageLoaded(element);
+    });
+    g_pendingLoads.push_back({winrt::make_weak(page), token});
+}
+
+void WatchFrame(const wux::Controls::Frame& frame) {
+    for (auto& watched : g_frames) {
+        if (watched.frame.get() == frame) {
+            return;
+        }
+    }
+    auto token = frame.Navigated([](const winrt::Windows::Foundation::IInspectable&,
+                                    const wux::Navigation::NavigationEventArgs& args) {
+        try {
+            ProcessWhenLoaded(args.Content());
+        } catch (...) {
+            Wh_Log(L"Navigated: %08X", winrt::to_hresult());
+        }
+    });
+    g_frames.push_back({winrt::make_weak(frame), token});
+    ProcessWhenLoaded(frame.Content());
+}
+
+// Frame ContentFrame(): the Frame is returned through a hidden result pointer.
+using ContentFrame_t = void**(WINAPI*)(void* self, void** result);
+ContentFrame_t ContentFrame_Original;
+
+void** WINAPI ContentFrame_Hook(void* self, void** result) {
+    void** returned = ContentFrame_Original(self, result);
+    if (g_unloading) {
+        return returned;
+    }
+    try {
+        wux::Controls::Frame frame{nullptr};
+        winrt::copy_from_abi(frame, *returned);
+        if (frame) {
+            ClearPageBackgroundBrush();
+            WatchFrame(frame);
+        }
+    } catch (...) {
+        Wh_Log(L"ContentFrame: %08X", winrt::to_hresult());
+    }
+    return returned;
+}
+
+bool HookPageLoaded() {
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {{LR"(public: struct winrt::Windows::UI::Xaml::Controls::Frame __cdecl winrt::TaskManagerApp::implementation::NavigationControl::ContentFrame(void))"},
+         &ContentFrame_Original, ContentFrame_Hook},
+    };
+    if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"Task Manager symbols not found");
         return false;
     }
-    int cleared = ClearThemeBrush(app.Resources(), winrt::box_value(kPageBackgroundKey), 0);
-    return cleared > 0;
+    return true;
 }
 
-class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback2, winrt::non_agile> {
-public:
-    explicit Watcher(winrt::com_ptr<IXamlDiagnostics> diagnostics) : diagnostics_(std::move(diagnostics)) {
-        // Advising from the thread that set the site can hang in Advising::RunOnUIThread.
-        AddRef();
-        HANDLE thread = CreateThread(nullptr, 0, [](LPVOID self) -> DWORD {
-            auto* watcher = static_cast<Watcher*>(self);
-            HRESULT hr = watcher->diagnostics_.as<IVisualTreeService3>()->AdviseVisualTreeChange(watcher);
-            if (FAILED(hr)) {
-                Wh_Log(L"AdviseVisualTreeChange failed: %08X", hr);
-            }
-            watcher->Release();
-            return 0;
-        }, this, 0, nullptr);
-        if (thread) {
-            CloseHandle(thread);
-        } else {
-            Wh_Log(L"Advise thread failed: %u", GetLastError());
-            Release();
-        }
-    }
-
-    void Unadvise() {
-        HRESULT hr = diagnostics_.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this);
-        if (FAILED(hr)) {
-            Wh_Log(L"UnadviseVisualTreeChange failed: %08X", hr);
-        }
-    }
-
-private:
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation, VisualElement element,
-                                                 VisualMutationType mutation) noexcept override {
-        if (mutation != Add || GetCurrentThreadId() != g_uiThread) {
-            return S_OK;
-        }
-        try {
-            if (!brushCleared_) {
-                brushCleared_ = ClearPageBackgroundBrush();
-            }
-            winrt::Windows::Foundation::IInspectable object;
-            winrt::check_hresult(diagnostics_->GetIInspectableFromHandle(
-                element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));
-            auto dependency = object.try_as<wux::DependencyObject>();
-            if (dependency) {
-                if (ShouldClear(dependency, element.Type)) {
-                    ClearBackground(dependency);
+// Puts back every changed value. UI thread (the main window's unsubclass message).
+void Restore() {
+    try {
+        for (auto& cleared : g_backgrounds) {
+            if (auto element = cleared.element.get()) {
+                if (cleared.value == wux::DependencyProperty::UnsetValue()) {
+                    element.ClearValue(cleared.property);
+                } else {
+                    element.SetValue(cleared.property, cleared.value);
                 }
             }
-        } catch (...) {
-            Wh_Log(L"Visual tree change failed: %08X", winrt::to_hresult());
         }
-        return S_OK;  // An error stops further notifications.
-    }
-
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override {
-        return S_OK;
-    }
-
-    winrt::com_ptr<IXamlDiagnostics> diagnostics_;
-    bool brushCleared_ = false;  // UI thread only.
-};
-
-winrt::com_ptr<Watcher> g_watcher;
-
-HMODULE CurrentModule() {
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&CurrentModule), &module);
-    return module;
-}
-
-// {5F3B0C51-8E0B-4E39-9C1D-6A4F2D7E9B21}
-constexpr CLSID kTapClsid = {0x5f3b0c51, 0x8e0b, 0x4e39, {0x9c, 0x1d, 0x6a, 0x4f, 0x2d, 0x7e, 0x9b, 0x21}};
-
-class Tap : public winrt::implements<Tap, IObjectWithSite, winrt::non_agile> {
-public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) noexcept override try {
-        if (g_watcher) {
-            g_watcher->Unadvise();
-            g_watcher = nullptr;
+        for (auto& cleared : g_brushes) {
+            if (auto brush = cleared.brush.get()) {
+                brush.Color(cleared.color);
+            }
         }
-        site_.copy_from(site);
-        if (site_) {
-            // InitializeXamlDiagnosticsEx loaded this module once more; Windhawk owns its lifetime.
-            FreeLibrary(CurrentModule());
-            g_watcher = winrt::make_self<Watcher>(site_.as<IXamlDiagnostics>());
-        }
-        return S_OK;
     } catch (...) {
-        return winrt::to_hresult();
+        Wh_Log(L"XAML restore: %08X", winrt::to_hresult());
     }
-
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** site) noexcept override {
-        return site_.as(riid, site);
-    }
-
-private:
-    winrt::com_ptr<IUnknown> site_;
-};
-
-struct TapFactory : winrt::implements<TapFactory, IClassFactory, winrt::non_agile> {
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** object) noexcept override try {
-        *object = nullptr;
-        if (outer) {
-            return CLASS_E_NOAGGREGATION;
+    for (auto& watched : g_frames) {
+        if (auto frame = watched.frame.get()) {
+            frame.Navigated(watched.navigated);
         }
-        return winrt::make<Tap>().as(riid, object);
-    } catch (...) {
-        return winrt::to_hresult();
     }
-
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
-};
-
-// The composition diagnostics rebuild a process-wide walker without locking whenever a visual is
-// added, which corrupts the heap with several UI threads. Only element mutations are needed, so
-// XAML is told DisableCompositionDiag=1 (read once, inside AdviseVisualTreeChange).
-using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
-RegOpenKeyExW_t RegOpenKeyExW_Original;
-using RegQueryValueExW_t = decltype(&RegQueryValueExW);
-RegQueryValueExW_t RegQueryValueExW_Original;
-
-LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY key, LPCWSTR subKey, DWORD options, REGSAM sam, PHKEY result) {
-    LSTATUS status = RegOpenKeyExW_Original(key, subKey, options, sam, result);
-    if (status != ERROR_SUCCESS && key == HKEY_LOCAL_MACHINE && subKey &&
-        _wcsicmp(subKey, L"Software\\Microsoft\\XAML\\Debug") == 0) {
-        return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft", options, sam, result);
+    g_frames.clear();
+    for (auto& pending : g_pendingLoads) {
+        if (auto page = pending.page.get()) {
+            page.Loaded(pending.loaded);
+        }
     }
-    return status;
+    g_pendingLoads.clear();
+    g_backgrounds.clear();
+    g_brushes.clear();
+    g_brushCleared = false;
 }
 
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY key, LPCWSTR name, LPDWORD reserved, LPDWORD type, LPBYTE data,
-                                     LPDWORD size) {
-    if (!name || _wcsicmp(name, L"DisableCompositionDiag") != 0) {
-        return RegQueryValueExW_Original(key, name, reserved, type, data, size);
-    }
-    if (type) *type = REG_DWORD;
-    if (data && (!size || *size < sizeof(DWORD))) {
-        if (size) *size = sizeof(DWORD);
-        return ERROR_MORE_DATA;
-    }
-    if (data) *reinterpret_cast<DWORD*>(data) = 1;
-    if (size) *size = sizeof(DWORD);
-    return ERROR_SUCCESS;
+}  // namespace xaml
+
+namespace {
+
+// The mod can be loaded into a running Task Manager (enabled or updated): the main window exists
+// already, so it is set up on its UI thread through a one-off WH_CALLWNDPROC hook. The pages shown
+// keep their opaque XAML backgrounds until the next page switch.
+void SetUpRunning(HWND main) {
+    ApplyBackdrop(main);
+    SubclassMain(main);
+    SetHostsAlpha(main, kHostAlpha);
+    xaml::ClearPageBackgroundBrush();
+    RedrawEverything(main);
 }
 
-// Called on window creation; connects once XAML is loaded on the creating thread.
-void TryInject() {
-    if (g_uiThread || !GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
-        return;
-    }
-    DWORD none = 0;
-    if (!g_uiThread.compare_exchange_strong(none, GetCurrentThreadId())) {
-        return;
-    }
-    using Initialize_t = decltype(&InitializeXamlDiagnosticsEx);
-    auto initialize = reinterpret_cast<Initialize_t>(
-        GetProcAddress(GetModuleHandleW(L"Windows.UI.Xaml.dll"), "InitializeXamlDiagnosticsEx"));
-    WCHAR location[MAX_PATH];
-    if (!initialize || !GetModuleFileNameW(CurrentModule(), location, ARRAYSIZE(location))) {
-        return;
-    }
-    HRESULT hr = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
-    // The connection name is per XAML core; the first one that exists is ours.
-    for (int i = 1; i <= 10000 && hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND); i++) {
-        WCHAR connection[64];
-        wsprintfW(connection, L"VisualDiagConnection%d", i);
-        hr = initialize(connection, GetCurrentProcessId(), L"", location, kTapClsid, nullptr);
-    }
-    if (FAILED(hr)) {
-        Wh_Log(L"InitializeXamlDiagnosticsEx failed: %08X", hr);
-        g_uiThread = 0;  // No XAML core on this thread yet; retry on the next window.
-    }
-}
-
-// The mod can be loaded into a running Task Manager (installed or updated): no window is created
-// then, so the connection is made on the main window's thread right away. The existing tree is
-// reported as added elements once advised.
-void InjectIntoRunning() {
+HWND FindMainWindow() {
     HWND main = nullptr;
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
         DWORD pid;
         GetWindowThreadProcessId(hwnd, &pid);
-        WCHAR name[32];
-        if (pid == GetCurrentProcessId() && GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
-            wcscmp(name, L"TaskManagerWindow") == 0) {
+        if (pid == GetCurrentProcessId() && IsMainWindow(hwnd)) {
             *reinterpret_cast<HWND*>(lp) = hwnd;
             return FALSE;
         }
         return TRUE;
     }, reinterpret_cast<LPARAM>(&main));
+    return main;
+}
+
+const UINT kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
+
+void SetUpRunningTaskManager() {
+    HWND main = FindMainWindow();
     if (!main) {
-        return;  // Not started yet; TryInject runs on window creation.
+        return;  // Not started yet: set up on window creation.
     }
-    static const UINT runMessage = RegisterWindowMessageW(L"translucent-taskmgr-inject");
-    DWORD thread = GetWindowThreadProcessId(main, nullptr);
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, [](int code, WPARAM wp, LPARAM lp) -> LRESULT {
         auto* message = reinterpret_cast<const CWPSTRUCT*>(lp);
-        if (code == HC_ACTION && message->message == runMessage) {
-            TryInject();
+        if (code == HC_ACTION && message->message == kSetUpMessage) {
+            SetUpRunning(message->hwnd);
         }
         return CallNextHookEx(nullptr, code, wp, lp);
-    }, nullptr, thread);
+    }, nullptr, GetWindowThreadProcessId(main, nullptr));
     if (!hook) {
-        Wh_Log(L"Inject hook failed: %u", GetLastError());
+        Wh_Log(L"Set-up hook failed: %u", GetLastError());
         return;
     }
-    SendMessageW(main, runMessage, 0, 0);
+    SendMessageW(main, kSetUpMessage, 0, 0);
     UnhookWindowsHookEx(hook);
 }
 
-void Uninit() {
-    if (g_watcher) {
-        g_watcher->Unadvise();
-        g_watcher = nullptr;
+void FreeAllSurfaces() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    for (auto& [hwnd, s] : g_surfaces) {
+        FreeSurface(s);
     }
+    g_surfaces.clear();
+    g_pendingClears.clear();
 }
 
-}  // namespace xaml
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, LPVOID* object) try {
-    *object = nullptr;
-    if (clsid != xaml::kTapClsid) {
-        return CLASS_E_CLASSNOTAVAILABLE;
+template <typename T>
+void HookExport(HMODULE module, const char* name, T hook, T* original) {
+    auto target = reinterpret_cast<T>(GetProcAddress(module, name));
+    if (!target) {
+        Wh_Log(L"%S not found", name);
+        return;
     }
-    return winrt::make<xaml::TapFactory>().as(riid, object);
-} catch (...) {
-    return winrt::to_hresult();
+    WindhawkUtils::SetFunctionHook(target, hook, original);
 }
 
-__declspec(dllexport) STDAPI DllCanUnloadNow() {
-    return winrt::get_module_lock() ? S_FALSE : S_OK;
-}
-#pragma clang diagnostic pop
+}  // namespace
 
 BOOL Wh_ModInit() {
-    if (InitDirectWrite()) {
-        HMODULE gdi = LoadLibraryW(L"gdi32full.dll");
-        Wh_SetFunctionHook((void*)GetProcAddress(gdi, "ExtTextOutW"), (void*)ExtTextOutW_Hook,
-                           (void**)&ExtTextOutW_Original);
-        Wh_SetFunctionHook((void*)GetProcAddress(gdi, "BitBlt"), (void*)BitBlt_Hook, (void**)&BitBlt_Original);
-        Wh_SetFunctionHook((void*)GetProcAddress(gdi, "StretchBlt"), (void*)StretchBlt_Hook,
-                           (void**)&StretchBlt_Original);
-        Wh_SetFunctionHook((void*)GetProcAddress(gdi, "GdiAlphaBlend"), (void*)GdiAlphaBlend_Hook,
-                           (void**)&GdiAlphaBlend_Original);
-        Wh_SetFunctionHook((void*)GetProcAddress(gdi, "GdiTransparentBlt"), (void*)GdiTransparentBlt_Hook,
-                           (void**)&GdiTransparentBlt_Original);
+    g_tintAlpha = std::clamp(Wh_GetIntSetting(L"tintOpacity"), 0, 255);
+    g_rowFont = Wh_GetIntSetting(L"rowFont") != 0;
+    // gdi32 forwards these to gdi32full, which every GUI process has loaded.
+    HMODULE gdi = GetModuleHandleW(L"gdi32full.dll");
+    if (gdi && InitDirectWrite()) {
+        HookExport(gdi, "ExtTextOutW", ExtTextOutW_Hook, &ExtTextOutW_Original);
+        HookExport(gdi, "BitBlt", BitBlt_Hook, &BitBlt_Original);
+        HookExport(gdi, "StretchBlt", StretchBlt_Hook, &StretchBlt_Original);
+        HookExport(gdi, "GdiAlphaBlend", GdiAlphaBlend_Hook, &GdiAlphaBlend_Original);
+        HookExport(gdi, "GdiTransparentBlt", GdiTransparentBlt_Hook, &GdiTransparentBlt_Original);
     }
-    Wh_SetFunctionHook((void*)SetLayeredWindowAttributes, (void*)SetLayeredWindowAttributes_Hook,
-                       (void**)&SetLayeredWindowAttributes_Original);
-    Wh_SetFunctionHook((void*)ScrollWindowEx, (void*)ScrollWindowEx_Hook, (void**)&ScrollWindowEx_Original);
-    Wh_SetFunctionHook((void*)CreateFontIndirectW, (void*)CreateFontIndirectW_Hook,
-                       (void**)&CreateFontIndirectW_Original);
-    Wh_SetFunctionHook((void*)CreateWindowExW, (void*)CreateWindowExW_Hook, (void**)&CreateWindowExW_Original);
+    WindhawkUtils::SetFunctionHook(SetLayeredWindowAttributes, SetLayeredWindowAttributes_Hook,
+                                   &SetLayeredWindowAttributes_Original);
+    WindhawkUtils::SetFunctionHook(ScrollWindowEx, ScrollWindowEx_Hook, &ScrollWindowEx_Original);
+    WindhawkUtils::SetFunctionHook(CreateFontIndirectW, CreateFontIndirectW_Hook, &CreateFontIndirectW_Original);
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (auto band = GetProcAddress(user32, "CreateWindowInBand")) {
-        Wh_SetFunctionHook((void*)band, (void*)CreateWindowInBand_Hook, (void**)&CreateWindowInBand_Original);
-    }
-    if (auto bandEx = GetProcAddress(user32, "CreateWindowInBandEx")) {
-        Wh_SetFunctionHook((void*)bandEx, (void*)CreateWindowInBandEx_Hook, (void**)&CreateWindowInBandEx_Original);
-    }
-    Wh_SetFunctionHook((void*)BeginPaint, (void*)BeginPaint_Hook, (void**)&BeginPaint_Original);
-    Wh_SetFunctionHook((void*)GetDC, (void*)GetDC_Hook, (void**)&GetDC_Original);
-    Wh_SetFunctionHook((void*)ReleaseDC, (void*)ReleaseDC_Hook, (void**)&ReleaseDC_Original);
-    Wh_SetFunctionHook((void*)EndPaint, (void*)EndPaint_Hook, (void**)&EndPaint_Original);
-    Wh_SetFunctionHook((void*)DwmSetWindowAttribute, (void*)DwmSetWindowAttribute_Hook,
-                       (void**)&DwmSetWindowAttribute_Original);
-    Wh_SetFunctionHook((void*)SetWindowPos, (void*)SetWindowPos_Hook, (void**)&SetWindowPos_Original);
-    Wh_SetFunctionHook((void*)DwmExtendFrameIntoClientArea, (void*)DwmExtendFrameIntoClientArea_Hook,
-                       (void**)&DwmExtendFrameIntoClientArea_Original);
-    Wh_SetFunctionHook((void*)RegOpenKeyExW, (void*)xaml::RegOpenKeyExW_Hook, (void**)&xaml::RegOpenKeyExW_Original);
-    Wh_SetFunctionHook((void*)RegQueryValueExW, (void*)xaml::RegQueryValueExW_Hook,
-                       (void**)&xaml::RegQueryValueExW_Original);
+    HookExport(user32, "CreateWindowInBand", CreateWindowInBand_Hook, &CreateWindowInBand_Original);
+    HookExport(user32, "CreateWindowInBandEx", CreateWindowInBandEx_Hook, &CreateWindowInBandEx_Original);
+    WindhawkUtils::SetFunctionHook(BeginPaint, BeginPaint_Hook, &BeginPaint_Original);
+    WindhawkUtils::SetFunctionHook(EndPaint, EndPaint_Hook, &EndPaint_Original);
+    WindhawkUtils::SetFunctionHook(GetDC, GetDC_Hook, &GetDC_Original);
+    WindhawkUtils::SetFunctionHook(ReleaseDC, ReleaseDC_Hook, &ReleaseDC_Original);
+    WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute, DwmSetWindowAttribute_Hook, &DwmSetWindowAttribute_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(DwmExtendFrameIntoClientArea, DwmExtendFrameIntoClientArea_Hook,
+                                   &DwmExtendFrameIntoClientArea_Original);
+    xaml::HookPageLoaded();
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    StopRefresh();
-    RemoveSubclasses();
-    xaml::Uninit();
+void Wh_ModAfterInit() {
+    SetUpRunningTaskManager();
 }
 
-void Wh_ModAfterInit() {
-    xaml::InjectIntoRunning();
+void Wh_ModUninit() {
+    g_unloading = true;
+    // Each window undoes its changes on its own thread; once this returns MainSubclass cannot run, so
+    // no new refresh can start.
+    RemoveSubclasses();
+    StopRefresh();
+    FreeAllSurfaces();
+    ReleaseText();
 }
