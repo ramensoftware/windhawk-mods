@@ -79,10 +79,10 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - customTarget: ""
     $name: Custom target
     $description: 'Enter an exact XAML name, class, or Class#Name. See "Finding a custom target" in Readme.'
-    $showIf: {placementTarget: custom}
+    #! $showIf: {placementTarget: custom}
   - displayMode: total
     $name: Display mode
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Choose what the badge shows.
     $options:
       - current: Current desktop
@@ -90,7 +90,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
       - currentAndTotal: Current / total
   - position: topLeft
     $name: Badge corner
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Corner of the selected control that the badge is anchored to.
     $options:
       - topLeft: Top left
@@ -99,15 +99,15 @@ Try setting the target if a Windows update causes the indicator to disappear.
       - bottomRight: Bottom right
   - offsetX: 1
     $name: Horizontal offset
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Positive moves the badge inward from the chosen corner, negative moves it outward.
   - offsetY: 1
     $name: Vertical offset
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Positive moves the badge inward from the chosen corner, negative moves it outward.
   - shape: rounded
     $name: Shape
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Shape of the badge.
     $options:
       - rounded: Rounded square
@@ -115,40 +115,40 @@ Try setting the target if a Windows update causes the indicator to disappear.
       - square: Square
   - size: 17
     $name: Badge size
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Badge height and minimum width in DIPs.
   - backgroundColor: ""
     $name: Background color
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: "Leave empty to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override."
   - borderThickness: 0
     $name: Border thickness
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: 0 hides the border.
   - borderColor: "#FFFFFF"
     $name: Border color
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: "Used when Border thickness is above 0. Use #RRGGBB or #AARRGGBB."
   - textColor: ""
     $name: Text color
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: "Leave empty to pick black or white for contrast with the background. Use #RRGGBB or #AARRGGBB to override."
   - fontFamily: "Segoe UI"
     $name: Font family
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
   - fontSize: 13
     $name: Font size
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
   - fontWeight: semiBold
     $name: Font weight
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $options:
       - normal: Normal
       - semiBold: Semibold
       - bold: Bold
   - maximumNumber: 99
     $name: Maximum displayed desktop number
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Each number above this limit uses a plus sign, for example 99+.
   $name: Taskbar badge
 - Markers:
@@ -173,17 +173,17 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - customTarget: ""
     $name: Custom target
     $description: 'Enter an exact XAML name, class, or Class#Name. See "Finding a custom target" in Readme.'
-    $showIf: {placementTarget: custom}
+    #! $showIf: {placementTarget: custom}
   - location: after
     $name: Location
     $description: Before and after mean above and below on a vertical taskbar.
     $options:
       - before: Before
       - after: After
-    $showIf: {placementTarget: [clock, clockSlot, start, search, taskView, widgets, apps, firstApp, quickSettings, showDesktop, custom]}
+    #! $showIf: {placementTarget: [clock, clockSlot, start, search, taskView, widgets, apps, firstApp, quickSettings, showDesktop, custom]}
   - indicatorMode: markers
     $name: Indicator mode
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Show either the current desktop number, one marker per desktop with the active desktop highlighted, or the current desktop name.
     $options:
       - number: Current desktop number
@@ -191,47 +191,47 @@ Try setting the target if a Windows update causes the indicator to disappear.
       - desktopName: Current desktop name
   - markerSymbol: "┃"
     $name: Marker symbol
-    $showIf: {indicatorMode: markers}
-    $hideIf: {placementTarget: "off"}
+    #! $showIf: {indicatorMode: markers}
+    #! $hideIf: {placementTarget: "off"}
     $description: Symbol or short text used for each workspace marker in workspace markers mode. E.g. ┃, ⬤, ●, •, ○, ◉, ⎕, ∎, ◆, ♦, ★
   - inactiveMarkerOpacity: 35
     $name: Inactive marker opacity
-    $showIf: {indicatorMode: markers}
-    $hideIf: {placementTarget: "off"}
+    #! $showIf: {indicatorMode: markers}
+    #! $hideIf: {placementTarget: "off"}
     $description: Opacity percentage for non-active markers in workspace markers mode. 100 matches the active marker, lower values make inactive markers dimmer. Not used with a custom inactive marker color.
-    $min: 0
-    $max: 100
+    #! $min: 0
+    #! $max: 100
   - activeIndicatorColor: ""
     $name: Indicator color
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for number mode and the active workspace marker. Use
       #RRGGBB or #AARRGGBB. Leave empty to inherit the taskbar text color.
   - inactiveMarkerColor: ""
     $name: Inactive marker color
-    $showIf: {indicatorMode: markers}
-    $hideIf: {placementTarget: "off"}
+    #! $showIf: {indicatorMode: markers}
+    #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for inactive workspace markers. Use #RRGGBB or
       #AARRGGBB. Leave empty to use the opacity above.
   - numberingFormat: roman
     $name: Numbering format
-    $showIf: {indicatorMode: [number, desktopName]}
-    $hideIf: {placementTarget: "off"}
+    #! $showIf: {indicatorMode: [number, desktopName]}
+    #! $hideIf: {placementTarget: "off"}
     $description: Choose Roman or Arabic numerals for desktop numbers, including unnamed desktops in name mode.
     $options:
       - roman: Roman numerals
       - arabic: Arabic numerals
   - indicatorWeight: bold
     $name: Indicator weight
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Font weight for the desktop indicator in all modes.
     $options:
       - normal: Normal
       - bold: Bold
   - indicatorSize: normal
     $name: Indicator size
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Relative font size for the desktop indicator in all modes.
     $options:
       - smaller: Smaller
@@ -239,27 +239,27 @@ Try setting the target if a Windows update causes the indicator to disappear.
       - larger: Larger
   - indicatorCharacterSpacing: 1
     $name: Indicator character spacing
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: >-
       Number of spaces between workspace markers or between the characters of a
       desktop number. Desktop names keep their original spacing.
   - nearPadding: 8
     $name: Near padding
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Space in DIPs on the side of the marker facing its target or taskbar edge. Negative values reduce the reserved space.
-    $min: -96
-    $max: 96
+    #! $min: -96
+    #! $max: 96
   - farPadding: -2
     $name: Far padding
-    $hideIf: {placementTarget: "off"}
+    #! $hideIf: {placementTarget: "off"}
     $description: Space in DIPs on the opposite side from the target or taskbar edge. Negative values reduce the reserved space.
-    $min: -96
-    $max: 96
+    #! $min: -96
+    #! $max: 96
   $name: Taskbar markers
 - minimumCount: 2
   $name: Minimum number of desktops
   $description: Hide the badge and markers while fewer virtual desktops exist. 1 always shows them.
-  $min: 1
+  #! $min: 1
 - Compatibility:
   - mode: registryNotification
     $name: Change detection
@@ -271,15 +271,15 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - desktopChangeDebounceMs: 75
     $name: Notification debounce (ms)
     $description: Wait for rapid changes to settle. 0 updates immediately.
-    $showIf: {mode: [com, registryNotification]}
-    $min: 0
-    $max: 1000
+    #! $showIf: {mode: [com, registryNotification]}
+    #! $min: 0
+    #! $max: 1000
   - pollIntervalMs: 0
     $name: Poll interval (ms)
     $description: 0 uses 100 ms. The shortest interval is 16 ms. Lower values read the registry more often.
-    $showIf: {mode: registryPolling}
-    $min: 0
-    $max: 2000
+    #! $showIf: {mode: registryPolling}
+    #! $min: 0
+    #! $max: 2000
   $name: Compatibility
 */
 // ==/WindhawkModSettings==
@@ -3055,7 +3055,7 @@ bool ResolveTaskbarPlacementSymbols() {
         g_loadedTaskbarModule = taskbar;
     }
 
-    WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &g_taskListSiteVtable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
@@ -3073,7 +3073,7 @@ bool ResolveTaskbarPlacementSymbols() {
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
          &g_taskbarFrameHeight},
     };
-    if (HookSymbols(taskbar, symbols, ARRAYSIZE(symbols))) {
+    if (HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         return true;
     }
     if (g_loadedTaskbarModule) {
