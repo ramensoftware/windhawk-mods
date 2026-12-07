@@ -4294,7 +4294,7 @@
         "ratingUsers": 16,
         "reviews": 0,
         "trendingSorting": 0.8710964041133814,
-        "updated": 1789046774000,
+        "updated": 1796648710000,
         "users": 526
       },
       "metadata": {
@@ -4302,15 +4302,15 @@
           "x86-64"
         ],
         "author": "AdmXP8",
-        "compilerOptions": "-lcomctl32",
-        "description": "Prevents Control Panel applets from redirecting to the modern Settings app on Windows 11 23H2+ by unhiding legacy elements safely",
+        "compilerOptions": "-lshlwapi -lntdll -ladvapi32",
+        "description": "Stops Windows 11 from redirecting Control Panel pages (System, Troubleshooting, Fonts, ...) to the Settings app",
         "github": "https://github.com/AdmXP8",
         "include": [
           "explorer.exe",
           "control.exe"
         ],
         "name": "Control Panel Revival",
-        "version": "1.0.0"
+        "version": "5.0.0"
       }
     },
     "copy-file-contents": {

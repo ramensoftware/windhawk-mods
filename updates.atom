@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-07T12:02:58.000Z</updated>
+    <updated>2026-12-07T13:05:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Control Panel Revival 5.0.0]]></title>
+        <id>https://windhawk.net/mods/control-panel-revival#991320e82b30d82f828e8db3d729036b2d5456a0</id>
+        <link href="https://windhawk.net/mods/control-panel-revival"/>
+        <updated>2026-12-07T13:05:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed task link issue</li>
+<li>Added Display and Advance sharing settings support</li>
+<li>Automatic restoring of classic applets that are installed again</li>
+<li>control.exe commands</li>
+</ul>
+]]></content>
+        <author>
+            <name>AdmXP8</name>
+            <uri>https://github.com/AdmXP8</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.0.2]]></title>
         <id>https://windhawk.net/mods/skyglass-live-weather#2dfcc1fe806a91cd4127ead5468a999f9de8091f</id>
@@ -853,30 +870,6 @@ choose, including Details, List and icon views.</p>
         <author>
             <name>Nerdworld</name>
             <uri>https://github.com/nerdworldDE</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Sound Icon Cycler 3.7]]></title>
-        <id>https://windhawk.net/mods/sound-icon-cycler#a3d43d53616fdf84e194c825e7b325aabfbe5729</id>
-        <link href="https://windhawk.net/mods/sound-icon-cycler"/>
-        <updated>2026-12-06T15:02:37.000Z</updated>
-        <content type="html"><![CDATA[<h1>Sound Icon Cycler</h1>
-<p>Fix wrong device icons in the Quick Settings sound output list (Win+Ctrl+V).</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sound-icon-cycler-assets/quick-settings.png" alt="Sound output list with changed icons"></p>
-<ul>
-<li><strong>Right-click</strong> a device (or press the Menu key on it): next icon</li>
-<li><strong>Shift + right-click</strong> (or Shift+F10): previous icon</li>
-<li><strong>Ctrl + right-click</strong>: back to the Windows icon</li>
-</ul>
-<p>Also keeps the spatial sound choice ticked after switching devices (a setting
-turns this off).</p>
-<p>Each device name keeps its own icon. Settings &gt; System &gt; Sound shows the
-closest match (speakers, headphones, headset or display) next time it opens.</p>
-<p>Needs Windows 11 24H2 or newer.</p>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>
