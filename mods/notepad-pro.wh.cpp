@@ -41,7 +41,7 @@ Shows a read-only preview beside the editor for common document and data files.
 - `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
 - `Data files`: Displays CSV/TSV as tables and JSON, XML, and INI as expandable trees.
 - `RTF`: Renders formatted documents instead of raw markup.
-- `HTML`: Renders read-only documents via Microsoft Edge WebView2, loading native page assets while blocking links, popups, and permission prompts.
+- `HTML`: Renders read-only documents via Microsoft Edge WebView2, with remote content and scripts opt-in.
 - `Saved files only`: Uses the file extension to pick the right renderer.
 
 ## Folder Tree
@@ -122,6 +122,12 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
     $description: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
   $name: Editor
   $description: Editor behavior settings.
+- PreviewSettings:
+  - HtmlRemoteContent: false
+    $name: HTML Preview Remote Content
+    $description: Lets the HTML preview load http/https resources and run page scripts. This contacts the servers the file references (they see your IP and when it was opened) and sends cookies.
+  $name: Preview Settings
+  $description: Preview behavior settings.
 - Shortcuts:
   - Enabled: true
     $name: Shortcuts
@@ -1987,6 +1993,21 @@ struct PvData {
     std::vector<PvToggle> toggles;
 };
 
+// [keep] issue 1/4: remote opt-in flag, live COM object count, loader DLLs freed only after the wait
+static std::atomic<bool> g_wv2Remote{false};
+static std::atomic<LONG> g_wv2Live{0};
+static std::vector<HMODULE> g_wv2Loaders;
+static std::mutex g_wv2LoaderMu;
+static void Wv2FreeLoader(HMODULE m) {
+    if (!m) return;
+    if (g_unloading.load()) {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        g_wv2Loaders.push_back(m);
+    } else {
+        FreeLibrary(m);
+    }
+}
+
 struct Wv2State {
     std::atomic<bool> dead{false};
     HWND host = nullptr;
@@ -2001,7 +2022,7 @@ struct Wv2State {
     ICoreWebView2Environment* env = nullptr;
     ICoreWebView2Controller* ctrl = nullptr;
     ICoreWebView2* web = nullptr;
-    EventRegistrationToken tokNav{}, tokFrame{}, tokNew{}, tokPerm{}, tokRes{};
+    EventRegistrationToken tokNav{}, tokFrame{}, tokNew{}, tokPerm{}, tokRes{}, tokDl{};
     ~Wv2State() {
         if (web) web->Release();
         if (ctrl) {
@@ -2009,7 +2030,7 @@ struct Wv2State {
             ctrl->Release();
         }
         if (env) env->Release();
-        if (loader) FreeLibrary(loader);
+        Wv2FreeLoader(loader);
     }
 };
 
@@ -11756,15 +11777,14 @@ static bool Wv2NetAllowed(const std::wstring& uri) {
     if (colon == std::wstring::npos || colon < 2) return false;
     std::wstring scheme = uri.substr(0, colon);
     for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
-    return scheme == L"http" || scheme == L"https";
+    return g_wv2Remote.load() && (scheme == L"http" || scheme == L"https");  // [keep] issue 1: blocked unless opted in
 }
 
 static std::wstring Wv2UserDataFolder() {
+    // [keep] issue 2: profile lives in the mod storage folder (removed with the mod)
     WCHAR path[MAX_PATH]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
-    std::wstring dir = (n > 0 && n < MAX_PATH) ? std::wstring(path, n) : std::wstring();
-    if (dir.empty()) return std::wstring();
-    dir += L"\\NotepadPro-WebView2";
+    if (!Wh_GetModStoragePath(path, ARRAYSIZE(path))) return std::wstring();
+    std::wstring dir = std::wstring(path) + L"\\WebView2";
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir;
 }
@@ -11920,8 +11940,8 @@ class Wv2MemStream : public IStream {
     ULONGLONG pos = 0;
 
 public:
-    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) {}
-    virtual ~Wv2MemStream() = default;
+    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) { g_wv2Live++; }  // [keep] issue 4: live object count
+    virtual ~Wv2MemStream() { g_wv2Live--; }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
         if (!p) return E_POINTER;
         if (IsEqualIID(r, kWv2IidUnknown) || IsEqualIID(r, kWv2IidStream)) {
@@ -11987,10 +12007,10 @@ static IStream* Wv2MakeStream(const std::vector<uint8_t>& bytes) {
 
 template <class I>
 struct Wv2Handler : I {
-    virtual ~Wv2Handler() = default;
+    virtual ~Wv2Handler() { g_wv2Live--; }  // [keep] issue 4: live object count
     LONG ref = 1;
     GUID iid{};
-    explicit Wv2Handler(const GUID& id) : iid(id) {}
+    explicit Wv2Handler(const GUID& id) : iid(id) { g_wv2Live++; }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
         if (!p) return E_POINTER;
         if (IsEqualIID(r, iid) || IsEqualIID(r, kWv2IidUnknown)) {
@@ -12122,10 +12142,48 @@ struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>
     }
 };
 
+// [keep] issue 1: minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order from WebView2.h)
+static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4a, 0x1b, 0x02}};
+static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
+struct Wv2Web4 : ICoreWebView2 {
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_NavigateWithRequest(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_CookieManager(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Environment(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_TrySuspend(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Resume() = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_IsSuspended(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_SetVHost(LPCWSTR, LPCWSTR, int) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ClearVHost(LPCWSTR) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedAdd(void*, EventRegistrationToken*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedRemove(EventRegistrationToken) = 0;
+    virtual HRESULT STDMETHODCALLTYPE add_DownloadStarting(IUnknown* h, EventRegistrationToken* t) = 0;
+    virtual HRESULT STDMETHODCALLTYPE remove_DownloadStarting(EventRegistrationToken t) = 0;
+};
+struct Wv2DlArgs : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE get_DownloadOperation(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Cancel(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Cancel(BOOL) = 0;
+};
+struct Wv2DlIface : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs*) = 0;
+};
+struct Wv2DlHandler : Wv2Handler<Wv2DlIface> {
+    using Base = Wv2Handler<Wv2DlIface>;
+    Wv2DlHandler() : Base(kWv2IidDl) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs* a) override {
+        if (a) a->put_Cancel(TRUE);
+        return S_OK;
+    }
+};
+
 static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
     ICoreWebView2Settings* settings = nullptr;
     if (SUCCEEDED(st->web->get_Settings(&settings)) && settings) {
-        settings->put_IsScriptEnabled(TRUE);
+        settings->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);  // [keep] issue 1: scripts opt-in
         settings->put_IsWebMessageEnabled(FALSE);
         settings->put_AreDefaultScriptDialogsEnabled(FALSE);
         settings->put_AreDevToolsEnabled(FALSE);
@@ -12156,6 +12214,13 @@ static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
     auto* res = new Wv2ResHandler(st);
     st->web->add_WebResourceRequested(res, &st->tokRes);
     res->Release();
+    Wv2Web4* w4 = nullptr;
+    if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+        auto* dl = new Wv2DlHandler();
+        w4->add_DownloadStarting(dl, &st->tokDl);
+        dl->Release();
+        w4->Release();
+    }
     st->web->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
 }
 
@@ -12198,51 +12263,29 @@ static HMODULE Wv2TryLoader(const std::wstring& path) {
 }
 
 static HMODULE Wv2LoadLoader() {
-    HMODULE m = LoadLibraryW(L"WebView2Loader.dll");
-    if (m) return m;
-    std::wstring pf = Wv2EnvVar(L"ProgramFiles");
-    std::wstring pf86 = Wv2EnvVar(L"ProgramFiles(x86)");
-    std::wstring lad = Wv2EnvVar(L"LOCALAPPDATA");
-    std::wstring app = Wv2EnvVar(L"APPDATA");
-    const std::wstring fixed[] = {
-        app + L"\\Zoom\\bin\\WebView2Loader.dll",
-        lad + L"\\Microsoft\\Teams\\current\\WebView2Loader.dll",
-        pf + L"\\Microsoft\\EdgeWebView\\Application\\WebView2Loader.dll",
-        pf86 + L"\\Microsoft\\EdgeWebView\\Application\\WebView2Loader.dll",
-    };
-    for (auto& p : fixed) {
-        m = Wv2TryLoader(p);
-        if (m) return m;
-    }
-    const std::wstring roots[] = {
-        pf + L"\\Microsoft OneDrive",
-        lad + L"\\Microsoft\\OneDrive",
-        pf86 + L"\\Microsoft\\EdgeWebView\\Application",
-        lad + L"\\Microsoft\\EdgeWebView\\Application",
-        pf + L"\\Microsoft\\Edge\\Application",
-        pf86 + L"\\Microsoft\\Edge\\Application",
-    };
-    for (auto& root : roots) {
-        if (root.empty()) continue;
-        std::wstring pat = root + L"\\*";
-        WIN32_FIND_DATAW fd{};
-        HANDLE h = FindFirstFileW(pat.c_str(), &fd);
-        if (h == INVALID_HANDLE_VALUE) continue;
-        do {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
-            std::wstring base = root + L"\\" + fd.cFileName;
-            m = Wv2TryLoader(base + L"\\WebView2Loader.dll");
-            if (m) {
-                FindClose(h);
-                return m;
-            }
-            m = Wv2TryLoader(base + L"\\EBWebView\\x64\\WebView2Loader.dll");
-            if (m) {
-                FindClose(h);
-                return m;
-            }
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
+    // [keep] issue 3: reuse a loader Notepad already has, else absolute paths under Program Files only
+    HMODULE m = nullptr;
+    if (GetModuleHandleExW(0, L"WebView2Loader.dll", &m) && m) return m;
+    const std::wstring pfs[] = {Wv2EnvVar(L"ProgramFiles"), Wv2EnvVar(L"ProgramFiles(x86)")};
+    for (auto& pf : pfs) {
+        if (pf.empty()) continue;
+        const std::wstring roots[] = {pf + L"\\Microsoft OneDrive", pf + L"\\Microsoft\\EdgeWebView\\Application"};
+        for (auto& root : roots) {
+            WIN32_FIND_DATAW fd{};
+            HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+                std::wstring base = root + L"\\" + fd.cFileName;
+                m = Wv2TryLoader(base + L"\\EBWebView\\x64\\WebView2Loader.dll");
+                if (!m) m = Wv2TryLoader(base + L"\\WebView2Loader.dll");
+                if (m) {
+                    FindClose(h);
+                    return m;
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
     }
     return nullptr;
 }
@@ -12361,6 +12404,11 @@ static void Wv2Destroy(EditorCtx* c) {
         st->web->remove_NewWindowRequested(st->tokNew);
         st->web->remove_PermissionRequested(st->tokPerm);
         st->web->remove_WebResourceRequested(st->tokRes);
+        Wv2Web4* w4 = nullptr;
+        if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+            w4->remove_DownloadStarting(st->tokDl);
+            w4->Release();
+        }
         st->web->Release();
         st->web = nullptr;
     }
@@ -12373,10 +12421,8 @@ static void Wv2Destroy(EditorCtx* c) {
         st->env->Release();
         st->env = nullptr;
     }
-    if (st->loader) {
-        FreeLibrary(st->loader);
-        st->loader = nullptr;
-    }
+    Wv2FreeLoader(st->loader);  // [keep] issue 4: freed after the live-object wait in Wh_ModUninit
+    st->loader = nullptr;
     st->bytes.clear();
     c->wv2.reset();
 }
@@ -17530,6 +17576,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
     g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
+    g_wv2Remote = SettingOn(L"PreviewSettings.HtmlRemoteContent");  // [keep] issue 1: remote content and scripts are opt-in
     g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
@@ -17706,6 +17753,13 @@ void Wh_ModUninit() {
                     if (auto* t = (TopCtx*)GetPropW((HWND)p, kPropTop)) DetachTop(t);
                 },
                 h);
+    }
+    // [keep] issue 4: wait (bounded) for WebView2 to release our COM objects, then free the loaders
+    for (int i = 0; i < 500 && g_wv2Live.load() > 0; i++) Sleep(10);
+    {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        for (HMODULE m : g_wv2Loaders) FreeLibrary(m);
+        g_wv2Loaders.clear();
     }
     xu::Shutdown();
     // [keep] unregister only the classes this instance registered, with the same module handle
