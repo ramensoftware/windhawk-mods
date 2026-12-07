@@ -389,7 +389,6 @@ BOOL Wh_ModInit() {
             {
                 {
                     L"void __cdecl _BuildLinkName(unsigned short *,unsigned int,unsigned short const *,unsigned short const *,int)",
-                    L"?_BuildLinkName@@YAXPEAGIPEBG1H@Z",
                 },
                 &g_pOriginalBuildLinkName,
                 BuildLinkName_Hook,
@@ -397,7 +396,6 @@ BOOL Wh_ModInit() {
             {
                 {
                     L"void __cdecl LoadNameTemplate(enum TEMPLATE_TYPE,unsigned short *,unsigned long)",
-                    L"?LoadNameTemplate@@YAXW4TEMPLATE_TYPE@@PEAGK@Z",
                 },
                 &g_pOriginalLoadNameTemplate,
                 LoadNameTemplate_Hook,
@@ -405,7 +403,6 @@ BOOL Wh_ModInit() {
             {
                 {
                     L"int __cdecl _GetNewLinkInfo(unsigned short const *,unsigned short const *,unsigned short const *,unsigned short *,unsigned int,int *,unsigned int)",
-                    L"?_GetNewLinkInfo@@YAHPEBG00PEAGIPEAHI@Z",
                 },
                 &g_pOriginalGetNewLinkInfo,
                 GetNewLinkInfo_Hook,
