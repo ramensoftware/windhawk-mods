@@ -1,3 +1,10 @@
+## 3.3.0 ([Dec 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/867f1c70a7771aa18f745fa0bf29f85b08839469/mods/macos-minimize-animation.wh.cpp))
+
+* Added WinMac Dock support: the genie targets the window's Dock icon and bends sideways for left/right docks in the Modern style (contributed by Asteski).
+* "Unhide taskbar" also reveals WinMac Dock during the animation.
+* Fixed the close genie looping on startup for apps that briefly hide their window while opening (e.g. ZapFast) when "Animate apps that hide to the tray on close" is on.
+* Fixed a conflict with Lively Wallpaper: windows that start minimized or are parked off-screen are no longer animated, so the wallpaper lands behind the desktop icons again.
+
 ## 3.2.2 ([Nov 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/69655c3819623b5b6f1dd6e4a98566d3a7c2b8d1/mods/macos-minimize-animation.wh.cpp))
 
 * Added a donate link.

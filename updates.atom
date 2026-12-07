@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-07T16:00:47.000Z</updated>
+    <updated>2026-12-07T18:05:08.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[MacOS Minimize Animation 3.3.0]]></title>
+        <id>https://windhawk.net/mods/macos-minimize-animation#867f1c70a7771aa18f745fa0bf29f85b08839469</id>
+        <link href="https://windhawk.net/mods/macos-minimize-animation"/>
+        <updated>2026-12-07T18:05:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added WinMac Dock support: the genie targets the window's Dock icon and bends sideways for left/right docks in the Modern style (contributed by Asteski).</li>
+<li>&quot;Unhide taskbar&quot; also reveals WinMac Dock during the animation.</li>
+<li>Fixed the close genie looping on startup for apps that briefly hide their window while opening (e.g. ZapFast) when &quot;Animate apps that hide to the tray on close&quot; is on.</li>
+<li>Fixed a conflict with Lively Wallpaper: windows that start minimized or are parked off-screen are no longer animated, so the wallpaper lands behind the desktop icons again.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Abdullah Masood</name>
+            <uri>https://github.com/Abdullah-Masood-05</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Fluent Media Player 1.7.1]]></title>
         <id>https://windhawk.net/mods/taskbar-fluent-media-player#592c36f9a0fe209a6819185ee5a0c180de71d117</id>
@@ -864,41 +881,6 @@ native OSD on the primary monitor.</li>
         <author>
             <name>stoilms</name>
             <uri>https://github.com/stoilms</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Sharp & Flush 0.6]]></title>
-        <id>https://windhawk.net/mods/sharp-and-flush#f1b7308c00ea33749e221b5ef1887c1350c894c6</id>
-        <link href="https://windhawk.net/mods/sharp-and-flush"/>
-        <updated>2026-12-06T16:05:08.000Z</updated>
-        <content type="html"><![CDATA[<h1>Sharp &amp; Flush</h1>
-<p>Everything that opens from the taskbar gets 90° corners and sits right on
-the taskbar (and on the screen edge, for the panels in the corner). Same
-open animations as Windows.</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sharp-and-flush-assets/before-after.png" alt="Start, Quick Settings and a thumbnail: Windows on the left, Sharp &amp; Flush on the right"></p>
-<ul>
-<li>Start and Search</li>
-<li>Taskbar button menus (right-click) and thumbnails (hover)</li>
-<li>Quick Settings, notifications, calendar and toasts</li>
-<li>Tray overflow and taskbar context menus</li>
-<li>Desktop and File Explorer menus (square only)</li>
-</ul>
-<p>Turn either part off in the settings for the Windows 11 look.</p>
-<h2>Notes</h2>
-<ul>
-<li>&quot;No gaps&quot; needs the taskbar at the bottom, not auto-hiding.</li>
-<li>Tested on Windows 11 builds 26100 and 26300. Popups are found by their
-element names, which can change in other builds.</li>
-<li>Styler mods that set corner radius or margins on the same popups
-(Windows 11 Taskbar, Start Menu or Notification Center Styler) fight
-with this one: set those in one mod only.</li>
-<li>&quot;Desktop and File Explorer menus&quot; squares all WinUI 3 menus and flyouts
-in File Explorer and on the desktop.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>

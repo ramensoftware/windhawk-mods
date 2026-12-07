@@ -12418,7 +12418,7 @@
         "ratingUsers": 1675,
         "reviews": 0,
         "trendingSorting": 1.7758875347071201,
-        "updated": 1795136609000,
+        "updated": 1796666708000,
         "users": 108331
       },
       "metadata": {
@@ -12432,7 +12432,7 @@
         ],
         "license": "MIT",
         "name": "MacOS Minimize Animation",
-        "version": "3.2.2"
+        "version": "3.3.0"
       }
     },
     "macos-style-dock": {
