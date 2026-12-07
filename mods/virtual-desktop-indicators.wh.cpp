@@ -21,14 +21,14 @@ markers, or both.
 Virtual Desktop Indicators is a maintained continuation of [Taskbar Desktop Indicator](https://windhawk.net/mods/taskbar-desktop-indicator)
 by [Simon Benedict](https://github.com/simon-ami).
 
-## Features
+## What's new in this fork
 
-* A badge on Task View or Start showing the current desktop number, total count, or both
-* Markers beside clock, at the taskbar edges, or in the system tray
-* Markers can show one symbol per desktop, the desktop number (Roman or Arabic), or the desktop name
-* Automatic adjustment for vertical taskbars.
-* Customizable symbols, colors, sizes, and badge position
-* Hidden while you only use one desktop, adjustable
+* A badge on Task View, Start, or a custom target that shows the current desktop number, total count, or both.
+* Markers beside taskbar buttons, in the system tray, or at either taskbar edge, with support for custom XAML targets.
+* Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.
+* Registry notifications detect desktop changes by default, including desktop renames and deletions.
+
+Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.
 
 ## Screenshot
 
@@ -308,7 +308,6 @@ Try setting the target if a Windows update causes the indicator to disappear.
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.h>
-#include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -981,10 +980,8 @@ VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject() {
         return nullptr;
     }
 
-    // This mod is x64-only. As with the previous no-op slots, the callback
-    // ignores the additional integer/pointer arguments under the x64 ABI.
-    // Every notification invalidates state, including create/destroy/move/name
-    // and switch-completion events; no callback reads potentially stale data.
+    // The callbacks ignore extra integer and pointer arguments on x64 and ARM64.
+    // Every notification marks desktop state dirty for the worker to read.
     for (int i = 3; i < config.methodCount; ++i) {
         object->vtable[i] = reinterpret_cast<void*>(
             &VirtualDesktopNotification_StateChanged);
@@ -1455,9 +1452,6 @@ WinVersion GetExplorerVersion() {
         return WinVersion::Unsupported;
     }
 
-    if (!fixedFileInfo) {
-        return WinVersion::Unsupported;
-    }
     WORD major = HIWORD(fixedFileInfo->dwFileVersionMS);
     WORD build = HIWORD(fixedFileInfo->dwFileVersionLS);
     WORD revision = LOWORD(fixedFileInfo->dwFileVersionLS);
@@ -1551,14 +1545,6 @@ void UnregisterVirtualDesktopNotificationsOnCurrentThread() {
     if (FAILED(hr)) {
         Wh_Log(L"Virtual desktop notification unregister failed: 0x%08X", hr);
         CoDisconnectObject(reinterpret_cast<IUnknown*>(notification), 0);
-        // A direct in-process reference can't be disconnected by COM.
-        if (InterlockedCompareExchange(&notification->refCount, 0, 0) > 1) {
-            HMODULE module;
-            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                   GET_MODULE_HANDLE_EX_FLAG_PIN,
-                               reinterpret_cast<LPCWSTR>(&VirtualDesktopNotification_Release),
-                               &module);
-        }
     }
     g_virtualDesktopNotificationService->Release();
     g_virtualDesktopNotificationService = nullptr;
@@ -2664,6 +2650,7 @@ void RestoreClockEntriesOnCurrentThread() {
     std::erase_if(g_clockEntries, [&](const ClockEntryPtr& entry) {
         return entry->threadId == currentThread;
     });
+    if (g_clockEntries.empty()) std::vector<ClockEntryPtr>().swap(g_clockEntries);
 }
 
 void ProcessDateTimeIconContentElement(FrameworkElement root) {
@@ -2864,8 +2851,7 @@ void RefreshClockButtonWindow(HWND hWnd) {
 }
 
 void TriggerWin11ClockUpdateWatcher() {
-    constexpr WCHAR kTempValueName[] =
-        L"_temp_windhawk_taskbar-desktop-indicator";
+    constexpr WCHAR kTempValueName[] = L"_temp_windhawk_" WH_MOD_ID;
 
     HKEY hSubKey;
     LONG result = RegOpenKeyExW(HKEY_CURRENT_USER,
@@ -3099,11 +3085,25 @@ FrameworkElement GetTaskbarRoot(HWND window, bool secondary) {
         return nullptr;
     }
 
-    // The x64 implementation adjusts this to the hosted XAML interface.
-    auto bytes = static_cast<const unsigned char*>(g_taskbarFrameHeight);
-    if (!bytes || bytes[0] != 0x48 || bytes[1] != 0x83 || bytes[2] != 0xEC ||
-        bytes[4] != 0x48 || bytes[5] != 0x83 || bytes[6] != 0xC1 ||
-        bytes[7] < sizeof(void*) || bytes[7] > 0x7F || bytes[7] % sizeof(void*) != 0) {
+    // Decode the hosted XAML interface offset from TaskbarHost::FrameHeight.
+    size_t elementOffset = 0;
+#if defined(_M_X64)
+    const auto bytes = static_cast<const uint8_t*>(g_taskbarFrameHeight);
+    // sub rsp, imm8; add rcx, imm8
+    if (bytes && bytes[0] == 0x48 && bytes[1] == 0x83 && bytes[2] == 0xEC &&
+        bytes[4] == 0x48 && bytes[5] == 0x83 && bytes[6] == 0xC1 && bytes[7] <= 0x7F) {
+        elementOffset = bytes[7];
+    }
+#elif defined(_M_ARM64)
+    const auto instructions = static_cast<const uint32_t*>(g_taskbarFrameHeight);
+    // pacibsp; stp fp, lr, [sp, #-imm]!; mov fp, sp; ldr x8, [x0, #imm]!
+    if (instructions && instructions[0] == 0xD503237F &&
+        (instructions[1] & 0xFFC07FFF) == 0xA9807BFD && instructions[2] == 0x910003FD &&
+        (instructions[3] & 0xFFF00FFF) == 0xF8400C08) {
+        elementOffset = (instructions[3] >> 12) & 0xFF;
+    }
+#endif
+    if (elementOffset < sizeof(void*) || elementOffset % alignof(void*) != 0) {
         Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
         return nullptr;
     }
@@ -3125,7 +3125,7 @@ FrameworkElement GetTaskbarRoot(HWND window, bool secondary) {
         FrameworkElement element{nullptr};
         if (host[0]) {
             auto unknown = *reinterpret_cast<IUnknown**>(
-                static_cast<unsigned char*>(host[0]) + bytes[7]);
+                static_cast<unsigned char*>(host[0]) + elementOffset);
             if (unknown) {
                 unknown->QueryInterface(winrt::guid_of<FrameworkElement>(),
                                         winrt::put_abi(element));
@@ -4681,7 +4681,7 @@ void Wh_ModBeforeUninit() {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskbarPlacementProc);
     }
     std::lock_guard lock(g_taskbarPlacementsMutex);
-    g_taskbarPlacements.clear();
+    decltype(g_taskbarPlacements){}.swap(g_taskbarPlacements);
 }
 
 void Wh_ModUninit() {
