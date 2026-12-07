@@ -2,12 +2,12 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.2
+// @version         1.4
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -luuid -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldcomp -lshell32
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldcomp -lshell32 -lmfplat -lmfuuid
 // ==/WindhawkMod==
 
 // clang-format off
@@ -18,38 +18,85 @@
 Moves the wallpaper with the mouse, using where Windows places each monitor,
 and can add a mouse effect: **water ripples**, **smoke** or **fire** that
 follow the pointer across every monitor as one surface. They settle and stop
-drawing when the mouse rests.
+drawing when the mouse rests. Effect quality trades detail for speed: low is
+lighter on the CPU, high draws finer ripples, smoke and flames, and very high
+finer still, for large sharp screens. Smoke and fire can take your own
+colors: a palette of hex or rgb() colors (fire burns from the first to the
+last).
 
 ![Water ripples, smoke and fire](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/parallax-wallpaper-multi-monitor-assets/parallax-effects.gif)
 
-- A wallpaper set to **Span** is cut across the monitors the way Windows shows
-  it, so it lines up at the edges.
-- With **One canvas**, the mouse anywhere on the desktop moves every monitor
-  by the same amount, so the edges stay lined up while it moves.
+## Wallpaper
+
+Set up the same way as Lock Screen All Monitors:
+
+- **Windows desktop wallpaper**: your wallpaper, cut across the monitors the
+  way Windows shows it when it's set to Span, so it lines up at the edges.
+- **One media across all monitors**: one image or video, cut the same way.
+- **One media per monitor**: each monitor's own. The installer lists every
+  monitor by name (such as "Dell AW2725DM (main)"), so only the media path
+  is left to fill in. A monitor can also be named by its model, main,
+  DISPLAY2, or left empty for the next one; text in brackets is a note.
+  Monitors without media use the Windows wallpaper.
+
+Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
+fills like an image, loops without sound, and moves, tilts and takes the mouse
+effect the same way. A video across all monitors plays once, so every monitor
+shows the same frame. It pauses while a fullscreen app covers its monitor and
+while the PC is locked.
 
 ## Monitor layout
 
-- **Auto**: one canvas when the Windows wallpaper is set to Span.
+- **Auto**: one canvas when the wallpaper spans (one media across all
+  monitors, or the Windows wallpaper set to Span).
 - **One canvas**: always.
 - **Separate**: each monitor on its own (see Independent monitors).
 
-One canvas uses the global motion settings on every monitor, and perspective
-tilts the whole canvas as one panel, so the edges still line up. Per-monitor
-rules can still turn a monitor off or give it its own image.
+With one canvas the mouse anywhere on the desktop moves every monitor by the
+same amount, and perspective tilts the whole canvas as one panel, so the edges
+stay lined up. Per-monitor motion can still turn a monitor off or change how
+it moves.
 
 Turn off the original Parallax Wallpaper mod before using this one.
 
 Based on [Parallax Wallpaper](https://windhawk.net/mods/parallax-wallpaper) by
-HaVeN80 (MIT). Presets, dead zone, perspective, HDR and per-monitor rules work
-as they do there.
+HaVeN80 (MIT). Presets, dead zone, perspective, HDR and per-monitor motion
+work as they do there.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- effect: off
+- wallpaper: windows
+  $name: Wallpaper
+  $options:
+  - windows: Windows desktop wallpaper
+  - span: One media across all monitors
+  - each: One media per monitor
+- spanImage: ""
+  $name: Media across all monitors
+  $description: Full path to an image or a video
+- images:
+  - - monitor: ""
+      $name: Monitor
+      $description: "A model such as AW2725DM, main, DISPLAY2, or empty for the next one. Text in brackets is a note"
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  $name: Per-monitor media
+  $description: For "One media per monitor". Monitors without media use the Windows wallpaper
+- motion: elegance
+  $name: Mouse motion
+  $description: "Elegance: subtle and restrained. Silk: soft and floating. Depth: noticeable and composed. Cinema: broad and slow"
+  $options:
+  - off: Off
+  - elegance: Elegance
+  - silk: Silk
+  - depth: Depth
+  - cinema: Cinema
+- mouseEffect: off
   $name: Mouse effect
-  $description: Drawn on the wallpaper under the pointer, across every monitor
+  $description: Water, smoke or fire under the pointer, on every monitor
   $options:
   - off: Off
   - ripple: Water ripples
@@ -58,13 +105,17 @@ as they do there.
 - effectStrength: 50
   $name: Effect strength (%)
   $description: 10 to 100
-- motionPreset: elegance
-  $name: Motion preset
+- effectQuality: default
+  $name: Effect quality
+  $description: "Low: lighter on the CPU. High: finer ripples, smoke and flames, at two to four times the work. Very high: water three times as fine as default, smoke and fire color twice as fine as high (for large sharp screens)"
   $options:
-  - elegance: Elegance - subtle and restrained
-  - silk: Silk - soft and floating
-  - depth: Depth - noticeable and composed
-  - cinema: Cinema - broad and slow
+  - low: Low (faster)
+  - default: Default
+  - high: High
+  - veryhigh: Very high (finest detail)
+- effectColors: [""]
+  $name: Smoke and fire colors
+  $description: "Your own palette, one color per entry (or several in one): #RRGGBB, #RGB or rgb(r, g, b). Fire burns from the first color (its edges) to the last (its core); one color burns from a deeper shade of it to a pale one. Smoke drifts from each color to the next. Empty: the built-in colors (rainbow smoke, orange fire)"
 - thresholdPercent: -1
   $name: Floating dead zone (%)
   $description: -1 uses the preset. Range 0 to 20. Zero follows every pointer movement; 3 ignores approximately 3% of the screen.
@@ -100,7 +151,7 @@ as they do there.
 - monitorLayout: auto
   $name: Monitor layout
   $options:
-  - auto: Auto - one canvas when the Windows wallpaper is set to Span
+  - auto: Auto - one canvas when the wallpaper spans
   - canvas: One canvas - all monitors move together
   - separate: Separate - each monitor on its own
 - independent: true
@@ -111,7 +162,7 @@ as they do there.
   $description: 0 follows the highest detected refresh rate, up to 240. Otherwise choose 30 to 240; 60 reduces resource usage.
 - smoothRendering: true
   $name: Subpixel motion
-  $description: Recommended. When off, the image moves in whole-pixel steps, and perspective and HDR color management are disabled.
+  $description: Recommended. When off, the media moves in whole-pixel steps, and perspective and HDR color management are disabled.
 - hdrColorManagement: true
   $name: HDR color management
   $description: On monitors with Windows HDR turned on, renders through a native scRGB pipeline that follows Windows' SDR content brightness. No effect on other monitors or if Subpixel motion is off.
@@ -121,13 +172,14 @@ as they do there.
 - monitors:
   - - monitor: ""
       $name: Monitor
-      $description: DISPLAY1, DISPLAY2, or the full hardware path from the log. An empty entry ends the list.
+      $description: A model such as AW2725DM, main, DISPLAY2, or the hardware path from the log. An empty entry ends the list.
     - enabled: true
       $name: Enable the effect on this monitor
     - preset: inherit
-      $name: Motion preset
+      $name: Mouse motion
       $options:
       - inherit: Use global settings
+      - off: Off
       - elegance: Elegance
       - silk: Silk
       - depth: Depth
@@ -165,10 +217,7 @@ as they do there.
     - perspectiveAutoZoom: true
       $name: Automatically compensate perspective edges
       $description: Used in custom perspective mode. Turning this off can reveal black edges.
-    - image: ""
-      $name: Custom image
-      $description: Full path to a local image. Environment variables are expanded. Leave empty to use the Windows wallpaper.
-  $name: Per-monitor rules
+  $name: Per-monitor motion
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -186,11 +235,14 @@ as they do there.
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
+#include <d3d10.h>
 #include <d3d11.h>
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <dxgi1_6.h>
 #include <gdiplus.h>
+#include <mfapi.h>
+#include <mfmediaengine.h>
 #include <objbase.h>
 #include <objidl.h>
 #include <shellapi.h>
@@ -198,6 +250,9 @@ as they do there.
 #include <windows.h>
 #include <windhawk_utils.h>
 #include <algorithm>
+#include <atomic>
+#include <bit>
+#include <xmmintrin.h>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -252,6 +307,11 @@ IDXGIDevice* g_dxgiDevice = nullptr;
 ID2D1Device* g_d2dDevice = nullptr;
 IDXGIFactory2* g_dxgiFactory = nullptr;
 IDCompositionDevice* g_dcomp = nullptr;
+// Video media: Media Foundation (started with the render thread) decodes on
+// the same device, through this manager.
+bool g_mf = false;
+IMFDXGIDeviceManager* g_videoManager = nullptr;
+UINT g_videoToken = 0;
 double g_deviceRetryAt = 0;
 int g_deviceFailures = 0, g_deviceLosses = 0;
 bool g_rebuild = true, g_rebuilding = false, g_retryWindows = false;
@@ -293,6 +353,13 @@ struct Rule {
 };
 Options g_defaults;
 std::vector<Rule> g_rules;
+// Where the media comes from, set up as in Lock Screen All Monitors: the
+// Windows wallpaper, one media across all monitors, or one per monitor
+// (monitor selector, path; monitors without one use the Windows wallpaper).
+enum class Wallpaper { Windows, Span, Each };
+Wallpaper g_wallpaperMode = Wallpaper::Windows;
+std::wstring g_spanMedia;
+std::vector<std::pair<std::wstring, std::wstring>> g_media;
 bool g_independent = true, g_pauseFullscreen = true;
 bool g_smoothRendering = true;
 bool g_hdrColorManagement = true;
@@ -321,6 +388,9 @@ Motion g_canvasMotion;
 struct Display {
     RECT rect{};
     std::wstring name, id;
+    // The screens showing it, as "maker model" pairs ("Dell", "AW2725DM");
+    // more than one when Windows duplicates the display.
+    std::vector<std::pair<std::wstring, std::wstring>> screens;
     bool hdr = false;            // Windows HDR is currently turned on.
     ULONG sdrWhiteLevel = 1000;  // SDR content brightness; 1000 = 80 nits.
 };
@@ -538,11 +608,15 @@ void StopLoader() {
 // the pointer across every monitor as one surface.
 //
 // The simulation runs on the CPU on a coarse grid over the whole desktop
-// (fixed 60 steps a second, nothing at all once it has settled); each monitor
-// samples its part into two small bitmaps that Direct2D scales up on the GPU:
+// (fixed 60 steps a second, nothing at all once it has settled; water only
+// where it moves); each monitor samples its part (once a step, however fast
+// it draws) into two small bitmaps that Direct2D scales up on the GPU:
 //   water: a displacement map (refraction) and highlights,
 //   smoke: colored density, drawn over the wallpaper,
 //   fire:  heat mapped to flame colors, drawn over the wallpaper.
+// Smoke and fire at very high quality carry their color (or heat) on a grid
+// twice as fine as the air that moves it: fine filaments for little more
+// work (the pressure solve, most of the work, stays on the coarser grid).
 namespace fx {
 
 template <class T>
@@ -581,6 +655,88 @@ inline Kind KindFromName(const std::wstring& name) {
     return Kind::None;
 }
 
+// Grid detail: low uses bigger cells (faster), high smaller ones (finer),
+// very high finer still (water's cells a third of default's; smoke and fire
+// color at twice high's detail).
+enum class Quality { Low, Default, High, VeryHigh };
+
+inline Quality QualityFromName(const std::wstring& name) {
+    if (name == L"low")
+        return Quality::Low;
+    if (name == L"high")
+        return Quality::High;
+    if (name == L"veryhigh")
+        return Quality::VeryHigh;
+    return Quality::Default;
+}
+
+// Colors as settings give them: #RRGGBB or #RGB (the # optional) or
+// rgb(r, g, b), any number of them in one text, apart by spaces, commas or
+// semicolons. Appends 0xRRGGBB for each; false when any part didn't read
+// (the rest still count).
+inline bool ParseColors(const std::wstring& text, std::vector<uint32_t>& out) {
+    auto hex = [](wchar_t c) {
+        return c >= L'0' && c <= L'9'   ? c - L'0'
+               : c >= L'a' && c <= L'f' ? c - L'a' + 10
+               : c >= L'A' && c <= L'F' ? c - L'A' + 10
+                                        : -1;
+    };
+    auto gap = [](wchar_t c) { return c == L' ' || c == L',' || c == L';' || c == L'\t'; };
+    bool ok = true;
+    size_t i = 0, n = text.size();
+    while (i < n) {
+        if (gap(text[i])) {
+            ++i;
+            continue;
+        }
+        if (n - i >= 3 && _wcsnicmp(text.c_str() + i, L"rgb", 3) == 0) {
+            size_t open = text.find(L'(', i), close = text.find(L')', i);
+            if (open == std::wstring::npos || close == std::wstring::npos || close < open) {
+                ok = false;
+                break;
+            }
+            int v[3] = {}, count = 0;
+            for (size_t j = open + 1; j < close && count < 3;) {
+                if (text[j] < L'0' || text[j] > L'9') {
+                    ++j;
+                    continue;
+                }
+                int x = 0;
+                for (; j < close && text[j] >= L'0' && text[j] <= L'9'; ++j)
+                    x = std::min(255, x * 10 + (text[j] - L'0'));
+                v[count++] = x;
+            }
+            if (count == 3)
+                out.push_back(uint32_t(v[0] << 16 | v[1] << 8 | v[2]));
+            else
+                ok = false;
+            i = close + 1;
+            continue;
+        }
+        if (text[i] == L'#')
+            ++i;
+        else if (n - i >= 2 && text[i] == L'0' && (text[i + 1] == L'x' || text[i + 1] == L'X'))
+            i += 2;
+        size_t start = i;
+        while (i < n && hex(text[i]) >= 0)
+            ++i;
+        uint32_t c = 0;
+        for (size_t j = start; j < i; ++j)
+            c = c << 4 | uint32_t(hex(text[j]));
+        if (i - start == 6 && (i == n || gap(text[i]))) {
+            out.push_back(c);
+        } else if (i - start == 3 && (i == n || gap(text[i]))) {
+            uint32_t r = c >> 8 & 15, g = c >> 4 & 15, b = c & 15;
+            out.push_back((r * 17) << 16 | (g * 17) << 8 | b * 17);
+        } else {
+            ok = false;
+            while (i < n && !gap(text[i]))  // Skips what didn't read.
+                ++i;
+        }
+    }
+    return ok;
+}
+
 inline const wchar_t* KindName(Kind kind) {
     switch (kind) {
         case Kind::Ripple:
@@ -608,35 +764,97 @@ inline uint32_t Pack(double r, double g, double b, double a) {
     return (c(a) << 24) | (c(r) << 16) | (c(g) << 8) | c(b);
 }
 
+// While a step runs, the CPU takes denormal floats as zero (see
+// Sim::Flush): the thread's own setting, put back after.
+class DenormalsOff {
+   public:
+    DenormalsOff() : old_(_mm_getcsr()) { _mm_setcsr(old_ | 0x8040); }
+    ~DenormalsOff() { _mm_setcsr(old_); }
+    DenormalsOff(const DenormalsOff&) = delete;
+    DenormalsOff& operator=(const DenormalsOff&) = delete;
+
+   private:
+    unsigned old_;
+};
+
 class Sim {
    public:
     // canvas: the desktop box the effect covers (desktop px).
     // strength: 0..1, how strong it looks and how much the pointer stirs it.
-    void Configure(Kind kind, const RECT& canvas, double strength) {
+    void Configure(Kind kind, const RECT& canvas, double strength,
+                   Quality quality = Quality::Default) {
         strength = std::clamp(strength, 0.05, 1.0);
-        if (kind == kind_ && EqualRect(&canvas, &canvas_) && strength == strength_)
+        if (kind == kind_ && EqualRect(&canvas, &canvas_) && strength == strength_ &&
+            quality == quality_)
             return;
         kind_ = kind;
         canvas_ = canvas;
         strength_ = strength;
+        quality_ = quality;
         double cw = std::max<LONG>(1, canvas.right - canvas.left);
         double ch = std::max<LONG>(1, canvas.bottom - canvas.top);
         // Water needs a fine grid for crisp rings; smoke and fire look soft
         // and need far fewer cells (the GPU smooths them when scaling up).
-        cell_ = kind == Kind::Ripple ? std::max(6.0, std::sqrt(cw * ch / 62000.0))
-                                     : std::max(8.0, std::sqrt(cw * ch / 46000.0));
+        // Quality scales the cells; water then takes as many wave steps as
+        // keep its rings travelling (and fading) at the same speed in px.
+        const bool water = kind == Kind::Ripple;
+        grid_ = quality == Quality::Low        ? (water ? 2.0 : 1.5)
+                : quality == Quality::High     ? 2.0 / 3
+                : quality == Quality::VeryHigh ? (water ? 1.0 / 3 : 2.0 / 3)
+                                               : 1.0;
+        waveSteps_ = quality == Quality::Low        ? 1
+                     : quality == Quality::High     ? 3
+                     : quality == Quality::VeryHigh ? 6
+                                                    : 2;
+        dyeScale_ = quality == Quality::VeryHigh && !water ? 2 : 1;
+        damping_ = float(std::pow(0.986, 2.0 / waveSteps_));
+        cell_ = grid_ * (water ? std::max(6.0, std::sqrt(cw * ch / 62000.0))
+                               : std::max(8.0, std::sqrt(cw * ch / 46000.0)));
         w_ = int(std::ceil(cw / cell_)) + 2;
         h_ = int(std::ceil(ch / cell_)) + 2;
-        size_t n = size_t(w_) * h_;
-        auto zero = [this, n](std::vector<float>& v) { v.assign(kind_ != Kind::None ? n : 0, 0.0f); };
-        for (auto* v : {&a_, &b_, &u_, &v_, &u2_, &v2_, &p_, &div_, &curl_, &r_, &g_, &bl_,
-                        &r2_, &g2_, &b2_})
-            zero(*v);
+        // The color grid: the same interior, dyeScale_ times as fine.
+        dw_ = (w_ - 3) * dyeScale_ + 3;
+        dh_ = (h_ - 3) * dyeScale_ + 3;
+        Allocate();
+        if (water)
+            BuildLightTable();
+        else
+            std::vector<uint32_t>().swap(lightTable_);
         active_ = false;
         advanced_ = false;
         havePointer_ = false;
         acc_ = 0;
         time_ = 0;
+        ++version_;
+    }
+
+    // Smoke and fire in these colors (0xRRGGBB each; none: the built-in
+    // ones). Fire burns from the first (its edges) to the last (its core),
+    // one color from a deeper shade of it to a pale one; smoke drifts from
+    // each to the next.
+    void SetColors(const std::vector<uint32_t>& colors) {
+        if (colors == colors_)
+            return;
+        bool hadOwn = !colors_.empty();
+        colors_ = colors;
+        stops_.clear();
+        for (uint32_t c : colors_)
+            stops_.push_back({(c >> 16 & 255) / 255.0, (c >> 8 & 255) / 255.0, (c & 255) / 255.0});
+        if (stops_.size() == 1) {
+            Rgb c = stops_[0], deep, pale;
+            for (int i = 0; i < 3; ++i) {
+                deep.v[i] = c.v[i] * 0.55;
+                pale.v[i] = c.v[i] + (1 - c.v[i]) * 0.65;
+            }
+            stops_ = {deep, c, pale};
+        }
+        // Own colors keep smoke's amount apart from its color (so dark
+        // smoke shows dark): its fields change, so the smoke starts over.
+        if (kind_ == Kind::Smoke && hadOwn != !colors_.empty()) {
+            Allocate();
+            active_ = false;
+        }
+        ++version_;
     }
 
     Kind kind() const { return kind_; }
@@ -645,12 +863,15 @@ class Sim {
     // Whether the last Step ran a fixed step, so the picture changed (it
     // steps at 60 Hz; frames can come faster).
     bool Advanced() const { return advanced_; }
+    // Changes whenever the field does: a sample stays good until it changes.
+    uint64_t Version() const { return version_; }
     const RECT& canvas() const { return canvas_; }
 
     // Feeds the pointer (desktop px; valid false when it can't be read or
     // shouldn't stir) and moves the effect on by dt seconds. True while
     // anything shows.
     bool Step(double px, double py, bool valid, double dt) {
+        DenormalsOff flush;
         advanced_ = false;
         if (kind_ == Kind::None)
             return false;
@@ -688,59 +909,88 @@ class Sim {
 
     // The part of the effect under `rect` (desktop px).
     void Sample(const RECT& rect, Patch& out) const {
-        out.cell = cell_;
         if (kind_ == Kind::None) {
+            out.cell = cell_;
             out.w = out.h = 0;
             return;
         }
+        // Water on its grid; smoke and fire on their color grid.
+        const bool water = kind_ == Kind::Ripple;
+        const int fw = water ? w_ : dw_, fh = water ? h_ : dh_;
+        const double cell = water ? cell_ : cell_ / dyeScale_;
+        out.cell = cell;
         // One cell more all round, for the smooth scaling.
-        int x0 = std::max(0, int(std::floor((rect.left - canvas_.left) / cell_)) - 1);
-        int y0 = std::max(0, int(std::floor((rect.top - canvas_.top) / cell_)) - 1);
-        int x1 = std::min(w_ - 2, int(std::ceil((rect.right - canvas_.left) / cell_)) + 1);
-        int y1 = std::min(h_ - 2, int(std::ceil((rect.bottom - canvas_.top) / cell_)) + 1);
+        int x0 = std::max(0, int(std::floor((rect.left - canvas_.left) / cell)) - 1);
+        int y0 = std::max(0, int(std::floor((rect.top - canvas_.top) / cell)) - 1);
+        int x1 = std::min(fw - 2, int(std::ceil((rect.right - canvas_.left) / cell)) + 1);
+        int y1 = std::min(fh - 2, int(std::ceil((rect.bottom - canvas_.top) / cell)) + 1);
         out.w = std::max(1, x1 - x0 + 1);
         out.h = std::max(1, y1 - y0 + 1);
         // Field index x sits at desktop canvas.left + (x - 1) * cell; patch
         // pixel i is index x0 + 1 + i, its center half a cell into it.
-        out.x = canvas_.left + x0 * cell_ - cell_ / 2;
-        out.y = canvas_.top + y0 * cell_ - cell_ / 2;
+        out.x = canvas_.left + x0 * cell - cell / 2;
+        out.y = canvas_.top + y0 * cell - cell / 2;
         size_t n = size_t(out.w) * out.h;
         out.light.assign(n, 0);
-        if (kind_ == Kind::Ripple)
-            out.shift.assign(n, 0xFF808000u);
+        if (water)
+            out.shift.assign(n, 0xFF808000u);  // Flat water: no shift, no light.
         else
             out.shift.clear();
-        double s = strength_;
+        if (water) {
+            // Slope of the water: refraction one way, light the other. Both
+            // go out as 8-bit levels, so the slope is taken straight to its
+            // levels and the light read from the table of every pair. Only
+            // where the water moves (its box, grown by one for the slope);
+            // the rest is flat and keeps the defaults.
+            const int bx0 = boxA_.x0 - 1, bx1 = boxA_.x1 + 1;
+            const int by0 = boxA_.y0 - 1, by1 = boxA_.y1 + 1;
+            const float k6 = float(6.0 / grid_);
+            const uint32_t* table = lightTable_.data();
+            for (int j = 0; j < out.h; ++j) {
+                int y = std::clamp(y0 + 1 + j, 1, h_ - 2);
+                if (y < by0 || y > by1)
+                    continue;
+                for (int i = 0; i < out.w; ++i) {
+                    int x = std::clamp(x0 + 1 + i, 1, w_ - 2);
+                    if (x < bx0 || x > bx1)
+                        continue;
+                    size_t k = size_t(y) * w_ + x, o = size_t(j) * out.w + i;
+                    uint32_t qx = Level(0.5f + (a_[k + 1] - a_[k - 1]) * k6);
+                    uint32_t qy = Level(0.5f + (a_[k + w_] - a_[k - w_]) * k6);
+                    out.shift[o] = 0xFF000000u | (qx << 16) | (qy << 8);
+                    out.light[o] = table[qy * 256 + qx];
+                }
+            }
+            return;
+        }
+        const double s = strength_;
+        const bool own = !colors_.empty();
         for (int j = 0; j < out.h; ++j) {
-            int y = std::clamp(y0 + 1 + j, 1, h_ - 2);
+            int y = std::clamp(y0 + 1 + j, 1, dh_ - 2);
             for (int i = 0; i < out.w; ++i) {
-                int x = std::clamp(x0 + 1 + i, 1, w_ - 2);
-                size_t k = size_t(y) * w_ + x, o = size_t(j) * out.w + i;
-                if (kind_ == Kind::Ripple) {
-                    // Slope of the water: refraction one way, light the other.
-                    double dx = a_[k + 1] - a_[k - 1], dy = a_[k + w_] - a_[k - w_];
-                    double sx = std::clamp(dx * 6.0, -0.5, 0.5), sy = std::clamp(dy * 6.0, -0.5, 0.5);
-                    out.shift[o] = Pack(0.5 + sx, 0.5 + sy, 0, 1);
-                    // A soft light from the upper left on the ripples' faces.
-                    double nx = -sx * 1.6, ny = -sy * 1.6, nz = 1;
-                    double len = std::sqrt(nx * nx + ny * ny + nz * nz);
-                    double lit = (nx * -0.45 + ny * -0.55 + nz * 0.70) / len;
-                    double spec = std::pow(std::max(0.0, lit - 0.70) / 0.30, 1.6) * (0.5 + 0.9 * s);
-                    double shade = std::max(0.0, 0.70 - lit) * (0.4 + 0.9 * s);
-                    // Highlights add light; the far sides darken a touch.
-                    double a = std::clamp(spec + shade, 0.0, 0.8);
-                    double c = a > 0 ? spec / a : 0;
-                    out.light[o] = Pack(c * a, c * a, c * a, a);
-                } else if (kind_ == Kind::Smoke) {
+                int x = std::clamp(x0 + 1 + i, 1, dw_ - 2);
+                size_t k = size_t(y) * dw_ + x, o = size_t(j) * out.w + i;
+                if (kind_ == Kind::Smoke) {
                     double r = r_[k], g = g_[k], b = bl_[k];
-                    double d = std::max({r, g, b});
+                    // Built-in colors are all at full brightness, so the
+                    // brightest channel is the amount; own colors carry it
+                    // apart (dark smoke stays dark).
+                    double d = own ? amt_[k] : std::max({r, g, b});
+                    if (d < 1e-4)
+                        continue;
                     double a = std::min(0.82, 1 - std::exp(-d * (1.6 + 1.6 * s)));
-                    double m = std::max({r, g, b, 1e-6});
-                    out.light[o] = Pack(r / m * a, g / m * a, b / m * a, a);
+                    double m = own ? std::max(d, 1e-6) : std::max({r, g, b, 1e-6});
+                    out.light[o] = Pack(std::min(1.0, r / m) * a, std::min(1.0, g / m) * a,
+                                        std::min(1.0, b / m) * a, a);
                 } else {
                     double t = r_[k] * (0.6 + 0.6 * s);
+                    if (t <= 0)
+                        continue;
                     double cr, cg, cb, a;
-                    FlameColor(t, cr, cg, cb, a);
+                    if (own)
+                        OwnFlame(t, cr, cg, cb, a);
+                    else
+                        FlameColor(t, cr, cg, cb, a);
                     out.light[o] = Pack(cr * a, cg * a, cb * a, a);
                 }
             }
@@ -750,16 +1000,115 @@ class Sim {
    private:
     static constexpr double kStep = 1.0 / 60;
 
+    // Cells where the water isn't flat, inclusive; empty when x0 > x1 (the
+    // empty box stays empty when grown, joined or clipped).
+    struct Box {
+        int x0 = 1 << 20, y0 = 1 << 20, x1 = -(1 << 20), y1 = -(1 << 20);
+        void Add(int x, int y) {
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+        Box Grown(int n) const { return {x0 - n, y0 - n, x1 + n, y1 + n}; }
+        Box Joined(const Box& o) const {
+            return {std::min(x0, o.x0), std::min(y0, o.y0), std::max(x1, o.x1), std::max(y1, o.y1)};
+        }
+        Box Clipped(int lx, int ly, int hx, int hy) const {
+            return {std::max(x0, lx), std::max(y0, ly), std::min(x1, hx), std::min(y1, hy)};
+        }
+    };
+
+    // Fading values sink toward zero for ever and, below ~1e-38, into
+    // denormal floats, which the CPU runs many times slower (a minute after
+    // a stir, smoke and fire took 5-8 times as long a step). Long before
+    // that, far below anything that shows, they're zero.
+    static float Flush(float v) { return std::abs(v) < 1e-6f ? 0.0f : v; }
+
+    // 0..1 to its 8-bit level, as Pack rounds it.
+    static uint32_t Level(float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
+
+    // Water's light hangs only on the slope, which goes out in 8-bit levels
+    // each way: all 65536 lights, worked out once for this strength (each
+    // at its level's middle).
+    void BuildLightTable() {
+        lightTable_.resize(256 * 256);
+        const double s = strength_;
+        for (int qy = 0; qy < 256; ++qy)
+            for (int qx = 0; qx < 256; ++qx) {
+                double sx = qx / 255.0 - 0.5, sy = qy / 255.0 - 0.5;
+                // A soft light from the upper left on the ripples' faces.
+                double nx = -sx * 1.6, ny = -sy * 1.6, nz = 1;
+                double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+                double lit = (nx * -0.45 + ny * -0.55 + nz * 0.70) / len;
+                double spec = std::pow(std::max(0.0, lit - 0.70) / 0.30, 1.6) * (0.5 + 0.9 * s);
+                double shade = std::max(0.0, 0.70 - lit) * (0.4 + 0.9 * s);
+                // Highlights add light; the far sides darken a touch.
+                double a = std::clamp(spec + shade, 0.0, 0.8);
+                double c = a > 0 ? spec / a : 0;
+                lightTable_[size_t(qy) * 256 + qx] = Pack(c * a, c * a, c * a, a);
+            }
+    }
+
     size_t At(int x, int y) const { return size_t(y) * w_ + x; }
 
-    float Bilinear(const std::vector<float>& f, double x, double y) const {
-        x = std::clamp(x, 0.5, w_ - 1.5);
-        y = std::clamp(y, 0.5, h_ - 1.5);
+    // Only the fields this effect uses, zeroed; the rest let go (water uses
+    // two of the fifteen).
+    void Allocate() {
+        const size_t n = size_t(w_) * h_, dn = size_t(dw_) * dh_;
+        const bool water = kind_ == Kind::Ripple, smoke = kind_ == Kind::Smoke;
+        const bool air = smoke || kind_ == Kind::Fire, own = smoke && !colors_.empty();
+        auto set = [](std::vector<float>& v, bool use, size_t size) {
+            std::vector<float>(use ? size : 0, 0.0f).swap(v);
+        };
+        set(a_, water, n);
+        set(b_, water, n);
+        for (auto* v : {&u_, &v_, &u2_, &v2_, &p_, &div_, &curl_})
+            set(*v, air, n);
+        for (auto* v : {&r_, &r2_})
+            set(*v, air, dn);
+        for (auto* v : {&g_, &bl_, &g2_, &b2_})
+            set(*v, smoke, dn);
+        for (auto* v : {&amt_, &amt2_})
+            set(*v, own, dn);
+        // Each dye column's (and, after them, row's) place on the air grid:
+        // the air point before it and how far past it.
+        std::vector<int>(dyeScale_ != 1 && air ? dw_ + dh_ : 0).swap(dyeX_);
+        std::vector<float>(dyeX_.size()).swap(dyeFx_);
+        for (size_t i = 0; i < dyeX_.size(); ++i) {
+            int at = i < size_t(dw_) ? int(i) : int(i) - dw_, size = i < size_t(dw_) ? w_ : h_;
+            double place = std::clamp((at - 1) / double(dyeScale_) + 1, 0.5, size - 1.5);
+            dyeX_[i] = int(place);
+            dyeFx_[i] = float(place - int(place));
+        }
+        // Fire's wobble along each column (see StepAir).
+        std::vector<double>(kind_ == Kind::Fire ? size_t(w_) * 4 : 0).swap(wobble_);
+        for (int x = 0; x < w_ && kind_ == Kind::Fire; ++x) {
+            double a = x * 0.45 * grid_, b = x * 0.9 * grid_;
+            wobble_[x * 4 + 0] = std::sin(a);
+            wobble_[x * 4 + 1] = std::cos(a);
+            wobble_[x * 4 + 2] = std::sin(b);
+            wobble_[x * 4 + 3] = std::cos(b);
+        }
+        boxA_ = boxB_ = dyeBox_ = dyeOld_ = Box{};
+    }
+
+    // A point between grid points (of a field w wide, h high): its four
+    // neighbours and their weights, worked out once for all the fields read
+    // there.
+    struct Tap {
+        size_t k;
+        double fx, fy;
+    };
+    static Tap TapAt(double x, double y, int w, int h) {
+        x = std::clamp(x, 0.5, w - 1.5);
+        y = std::clamp(y, 0.5, h - 1.5);
         int x0 = int(x), y0 = int(y);
-        double fx = x - x0, fy = y - y0;
-        size_t k = At(x0, y0);
-        return float((f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) +
-                     (f[k + w_] * (1 - fx) + f[k + w_ + 1] * fx) * fy);
+        return {size_t(y0) * w + x0, x - x0, y - y0};
+    }
+    static float Read(const std::vector<float>& f, const Tap& t, int w) {
+        return float((f[t.k] * (1 - t.fx) + f[t.k + 1] * t.fx) * (1 - t.fy) +
+                     (f[t.k + w] * (1 - t.fx) + f[t.k + w + 1] * t.fx) * t.fy);
     }
 
     static void FlameColor(double t, double& r, double& g, double& b, double& a) {
@@ -774,6 +1123,19 @@ class Sim {
         a = a * a * (3 - 2 * a) * 0.92;
     }
 
+    // Own colors: the built-in flame's opacity, its color from the stops
+    // (edges to core).
+    void OwnFlame(double t, double& r, double& g, double& b, double& a) const {
+        FlameColor(t, r, g, b, a);
+        double u = std::clamp(t / 1.05, 0.0, 1.0) * double(stops_.size() - 1);
+        size_t i = std::min(size_t(u), stops_.size() - 2);
+        double f = u - double(i);
+        const Rgb &p = stops_[i], &q = stops_[i + 1];
+        r = p.v[0] + (q.v[0] - p.v[0]) * f;
+        g = p.v[1] + (q.v[1] - p.v[1]) * f;
+        b = p.v[2] + (q.v[2] - p.v[2]) * f;
+    }
+
     static void Hue(double h, double& r, double& g, double& b) {
         h = (h - std::floor(h)) * 6;
         double x = 1 - std::abs(std::fmod(h, 2.0) - 1);
@@ -783,8 +1145,21 @@ class Sim {
         b = i == 3 || i == 4 ? 1 : i == 2 || i == 5 ? x : 0;
     }
 
+    // Own colors in turn, as Hue goes round the color wheel.
+    void OwnHue(double h, double& r, double& g, double& b) const {
+        size_t n = colors_.size();
+        double u = (h - std::floor(h)) * double(n);
+        size_t i = std::min(size_t(u), n - 1), j = (i + 1) % n;
+        double f = u - double(i);
+        auto at = [&](size_t k, int shift) { return (colors_[k] >> shift & 255) / 255.0; };
+        r = at(i, 16) + (at(j, 16) - at(i, 16)) * f;
+        g = at(i, 8) + (at(j, 8) - at(i, 8)) * f;
+        b = at(i, 0) + (at(j, 0) - at(i, 0)) * f;
+    }
+
     // The pointer moved from (x0, y0) to (x1, y1) (grid cells) in dt.
     void Stir(double x0, double y0, double x1, double y1, double dt) {
+        ++version_;
         double dx = x1 - x0, dy = y1 - y0, dist = std::hypot(dx, dy);
         double speedPx = dist * cell_ / dt;  // Desktop px a second.
         double s = strength_;
@@ -806,10 +1181,16 @@ class Sim {
         double vx = dx / dt, vy = dy / dt;  // Cells a second.
         double push = kind_ == Kind::Smoke ? 1.1 : 0.45;
         double amount = std::min(1.0, speedPx / 900.0);
-        double cr = 0, cg = 0, cb = 0;
+        // A finer grid smears the dye less: less of it, for the same look at
+        // every quality (the dye's grid: finer than the air's at very high).
+        const double dyeGrid = grid_ / dyeScale_;
+        double cr = 0, cg = 0, cb = 0, k = 0;
         if (kind_ == Kind::Smoke) {
-            Hue(time_ * 0.22 + hueOffset_, cr, cg, cb);
-            double k = (0.05 + 0.10 * amount) * (0.6 + 0.8 * s);
+            if (colors_.empty())
+                Hue(time_ * 0.22 + hueOffset_, cr, cg, cb);
+            else
+                OwnHue(time_ * 0.22 + hueOffset_, cr, cg, cb);
+            k = (0.05 + 0.10 * amount) * (0.6 + 0.8 * s) * dyeGrid;
             cr *= k;
             cg *= k;
             cb *= k;
@@ -823,8 +1204,10 @@ class Sim {
             double wobble = std::sin(time_ * 7.3 + (lastStir_ += 0.9)) * 0.55;
             double kx = vx * push + sideX * wobble * std::hypot(vx, vy) * push;
             double ky = vy * push + sideY * wobble * std::hypot(vx, vy) * push;
-            Splat(cx, cy, radius, kx, ky, cr / n * 2, cg / n * 2, cb / n * 2,
-                  kind_ == Kind::Fire ? (0.24 + 0.55 * amount) * (0.6 + 0.8 * s) / n * 2 : 0);
+            Splat(cx, cy, radius, kx, ky, cr / n * 2, cg / n * 2, cb / n * 2, k / n * 2,
+                  kind_ == Kind::Fire
+                      ? (0.24 + 0.55 * amount) * (0.6 + 0.8 * s) * std::pow(dyeGrid, 0.4) / n * 2
+                      : 0);
         }
         active_ = true;
     }
@@ -836,13 +1219,17 @@ class Sim {
                 if (x < 1 || y < 1 || x >= w_ - 1 || y >= h_ - 1)
                     continue;
                 double d = std::hypot(x - cx, y - cy) / radius;
-                if (d < 1)
+                if (d < 1) {
                     a_[At(x, y)] -= float(strength * 0.5 * (1 + std::cos(d * 3.14159265)));
+                    boxA_.Add(x, y);
+                }
             }
     }
 
+    // A soft push of the air (on its grid) and of dye or heat (on theirs),
+    // around (cx, cy) in air cells.
     void Splat(double cx, double cy, double radius, double vx, double vy, double cr,
-               double cg, double cb, double heat) {
+               double cg, double cb, double amount, double heat) {
         int r = int(std::ceil(radius * 2.2));
         double inv = 1.0 / (radius * radius);
         for (int y = int(cy) - r; y <= int(cy) + r; ++y)
@@ -856,10 +1243,35 @@ class Sim {
                 size_t k = At(x, y);
                 u_[k] += float(vx) * f * 0.6f + (u_[k] * -0.4f) * f;
                 v_[k] += float(vy) * f * 0.6f + (v_[k] * -0.4f) * f;
+            }
+        // The same in the dye's cells (the same cells but at very high).
+        const int ds = dyeScale_;
+        if (ds != 1) {
+            cx = (cx - 1) * ds + 1;
+            cy = (cy - 1) * ds + 1;
+            radius *= ds;
+            r = int(std::ceil(radius * 2.2));
+            inv = 1.0 / (radius * radius);
+        }
+        const bool own = !amt_.empty();
+        Box reach = Box{int(cx) - r, int(cy) - r, int(cx) + r, int(cy) + r}.Clipped(1, 1, dw_ - 2, dh_ - 2);
+        if (reach.x0 <= reach.x1 && reach.y0 <= reach.y1)
+            dyeBox_ = dyeBox_.Joined(reach);
+        for (int y = int(cy) - r; y <= int(cy) + r; ++y)
+            for (int x = int(cx) - r; x <= int(cx) + r; ++x) {
+                if (x < 1 || y < 1 || x >= dw_ - 1 || y >= dh_ - 1)
+                    continue;
+                double d2 = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) * inv;
+                if (d2 > 4.8)
+                    continue;
+                float f = float(std::exp(-d2));
+                size_t k = size_t(y) * dw_ + x;
                 if (kind_ == Kind::Smoke) {
                     r_[k] += float(cr) * f;
                     g_[k] += float(cg) * f;
                     bl_[k] += float(cb) * f;
+                    if (own)
+                        amt_[k] += float(amount) * f;
                 } else {
                     r_[k] = std::min(2.0f, r_[k] + float(heat) * f);
                 }
@@ -867,36 +1279,68 @@ class Sim {
     }
 
     void StepOnce(double dt) {
+        ++version_;
         time_ += dt;
         if (kind_ == Kind::Ripple) {
-            // Two wave steps a frame: rings travel about 1000 px a second,
-            // faster than a hand sweeps, so each drop shows as its own ring.
-            StepWater();
-            StepWater();
+            // Two wave steps a frame (at default quality): rings travel about
+            // 1000 px a second, faster than a hand sweeps, so each drop shows
+            // as its own ring.
+            for (int i = 0; i < waveSteps_; ++i)
+                StepWater();
         } else
             StepAir(dt);
     }
 
     // Water: the classic height-field wave (each cell pulled toward the
     // average of its neighbours), with a little loss so rings fade out.
+    // Only where it can change: the next height reads now's neighbours and
+    // the one before, so now's box grown by one cell (a wave moves one cell
+    // a step) and the box before. Everything else is exactly zero and stays
+    // so. Each row runs straight through (no branches: the compiler does it
+    // several cells at a time); where it moved is found after.
     void StepWater() {
-        const float damping = 0.986f;
-        float peak = 0;
-        for (int y = 1; y < h_ - 1; ++y) {
-            size_t k = At(1, y);
-            for (int x = 1; x < w_ - 1; ++x, ++k) {
-                float next = (a_[k - 1] + a_[k + 1] + a_[k - w_] + a_[k + w_]) * 0.5f - b_[k];
-                next = std::clamp(next * damping, -0.25f, 0.25f);
-                b_[k] = next;
-                peak = std::max(peak, std::abs(next));
+        const float damping = damping_;
+        const Box r = boxA_.Grown(1).Joined(boxB_).Clipped(1, 1, w_ - 2, h_ - 2);
+        Box moved;
+        uint32_t peakBits = 0;
+        for (int y = r.y0; y <= r.y1; ++y) {
+            const float* now = a_.data() + At(0, y);
+            const float* up = now - w_;
+            const float* down = now + w_;
+            float* next = b_.data() + At(0, y);
+            uint32_t rowBits = 0;
+            for (int x = r.x0; x <= r.x1; ++x) {
+                float v = (now[x - 1] + now[x + 1] + up[x] + down[x]) * 0.5f - next[x];
+                v = std::clamp(v * damping, -0.25f, 0.25f);
+                // Far below anything that shows (one 8-bit level is a slope
+                // of ~3e-4): zero, so the box can shrink and fading rings
+                // never reach denormal floats (which the CPU runs slowly).
+                v = std::abs(v) < 1e-5f ? 0.0f : v;
+                next[x] = v;
+                // |v| as bits: for floats of one sign, larger bits are
+                // larger numbers, and whole numbers' max runs in parallel.
+                rowBits = std::max(rowBits, std::bit_cast<uint32_t>(v) & 0x7FFFFFFFu);
+            }
+            if (rowBits) {
+                int lo = r.x0, hi = r.x1;
+                while (next[lo] == 0)
+                    ++lo;
+                while (next[hi] == 0)
+                    --hi;
+                moved.Add(lo, y);
+                moved.Add(hi, y);
+                peakBits = std::max(peakBits, rowBits);
             }
         }
         std::swap(a_, b_);
-        if (peak < 0.0015f) {
+        boxB_ = boxA_;
+        boxA_ = moved;
+        if (std::bit_cast<float>(peakBits) < 0.0015f) {
             if (active_) {
                 std::fill(a_.begin(), a_.end(), 0.0f);
                 std::fill(b_.begin(), b_.end(), 0.0f);
             }
+            boxA_ = boxB_ = Box{};
             active_ = false;
         } else {
             active_ = true;
@@ -907,6 +1351,7 @@ class Sim {
     // vorticity confinement for curls; fire also rises as it burns).
     void StepAir(double dt) {
         const bool fire = kind_ == Kind::Fire;
+        const int ds = dyeScale_;
         // Curls.
         for (int y = 1; y < h_ - 1; ++y)
             for (int x = 1; x < w_ - 1; ++x) {
@@ -926,18 +1371,30 @@ class Sim {
                 v_[k] -= float(dt) * confine * gx * curl_[k];
             }
         if (fire) {
-            // Heat rises; a little wobble keeps the flames alive.
-            for (int y = 1; y < h_ - 1; ++y)
+            // Heat rises; a little wobble keeps the flames alive. The wobble
+            // is two waves, sin(time + row + column) each: by the angle sum,
+            // sin(row part) cos(column part) + cos(row part) sin(column
+            // part), the column parts worked out once (Allocate) and the row
+            // parts once a row, not two sines a cell.
+            const double g = grid_;
+            const double* wob = wobble_.data();
+            for (int y = 1; y < h_ - 1; ++y) {
+                const double ra = time_ * 11.0 + y * 0.8 * g, rb = time_ * 23.0 - y * 1.7 * g;
+                const double sa = std::sin(ra), ca = std::cos(ra);
+                const double sb = std::sin(rb), cb = std::cos(rb);
+                // The heat under each air cell: the dye grid's point there.
+                const size_t row = size_t((y - 1) * ds + 1) * dw_;
                 for (int x = 1; x < w_ - 1; ++x) {
                     size_t k = At(x, y);
-                    float t = r_[k];
+                    float t = r_[row + size_t((x - 1) * ds + 1)];
                     if (t > 0.01f) {
-                        v_[k] -= float(dt) * 190.0f * t;
-                        u_[k] += float(dt) * 70.0f * t *
-                                 float(std::sin(time_ * 11.0 + y * 0.8 + x * 0.45) +
-                                       0.5 * std::sin(time_ * 23.0 - y * 1.7 + x * 0.9));
+                        const double* c = wob + x * 4;
+                        v_[k] -= float(dt * 190.0 / g) * t;
+                        u_[k] += float(dt * 70.0 / g) * t *
+                                 float(sa * c[1] + ca * c[0] + 0.5 * (sb * c[3] + cb * c[2]));
                     }
                 }
+            }
         }
         // Make it incompressible: pressure from the divergence, then subtract
         // its gradient.
@@ -945,7 +1402,7 @@ class Sim {
             for (int x = 1; x < w_ - 1; ++x) {
                 size_t k = At(x, y);
                 div_[k] = 0.5f * (u_[k + 1] - u_[k - 1] + v_[k + w_] - v_[k - w_]);
-                p_[k] *= 0.8f;
+                p_[k] = Flush(p_[k] * 0.8f);
             }
         // Red-black Gauss-Seidel.
         for (int it = 0; it < 14; ++it)
@@ -961,33 +1418,119 @@ class Sim {
                 u_[k] -= 0.5f * (p_[k + 1] - p_[k - 1]);
                 v_[k] -= 0.5f * (p_[k + w_] - p_[k - w_]);
             }
-        // Carry everything along (semi-Lagrangian), losing a little each step.
+        // Carry everything along (semi-Lagrangian), losing a little each
+        // step: each cell's source point found once, every field read there.
         const float keepVel = float(1.0 / (1.0 + (fire ? 1.2 : 0.25) * dt));
         const float keepDye = float(1.0 / (1.0 + (fire ? 2.8 : 1.1) * dt));
-        float peakDye = 0, peakVel = 0;
+        const bool own = !amt_.empty();
+        float peakDye = 0, peakVel = 0, airMax = 0;
+        auto carryDye = [&](size_t k, const Tap& t, int w) {
+            r2_[k] = Flush(Read(r_, t, w) * keepDye);
+            if (fire) {
+                peakDye = std::max(peakDye, r2_[k]);
+                return;
+            }
+            g2_[k] = Flush(Read(g_, t, w) * keepDye);
+            b2_[k] = Flush(Read(bl_, t, w) * keepDye);
+            if (own) {
+                amt2_[k] = Flush(Read(amt_, t, w) * keepDye);
+                peakDye = std::max(peakDye, amt2_[k]);
+            } else {
+                peakDye = std::max({peakDye, r2_[k], g2_[k], b2_[k]});
+            }
+        };
         for (int y = 1; y < h_ - 1; ++y)
             for (int x = 1; x < w_ - 1; ++x) {
                 size_t k = At(x, y);
-                double bx = x - u_[k] * dt, by = y - v_[k] * dt;
-                u2_[k] = Bilinear(u_, bx, by) * keepVel;
-                v2_[k] = Bilinear(v_, bx, by) * keepVel;
-                r2_[k] = Bilinear(r_, bx, by) * keepDye;
-                if (!fire) {
-                    g2_[k] = Bilinear(g_, bx, by) * keepDye;
-                    b2_[k] = Bilinear(bl_, bx, by) * keepDye;
-                    peakDye = std::max({peakDye, r2_[k], g2_[k], b2_[k]});
-                } else {
-                    peakDye = std::max(peakDye, r2_[k]);
-                }
+                airMax = std::max(airMax, std::abs(u_[k]) + std::abs(v_[k]));
+                Tap t = TapAt(x - u_[k] * dt, y - v_[k] * dt, w_, h_);
+                u2_[k] = Flush(Read(u_, t, w_) * keepVel);
+                v2_[k] = Flush(Read(v_, t, w_) * keepVel);
+                if (ds == 1)
+                    carryDye(k, t, w_);
                 peakVel = std::max(peakVel, std::abs(u2_[k]) + std::abs(v2_[k]));
             }
+        if (ds != 1) {
+            // The dye's finer grid: the air's velocity read between its
+            // points (each column's place among the air's worked out once,
+            // in Allocate), then the dye from upstream; in floats, as the
+            // fields are. Only where dye can be: where it was, as far as
+            // the air carries it in a step (and a read's reach of a cell
+            // more); everywhere else it's exactly zero (Flush) and stays so.
+            const float step = float(ds * dt), keep = keepDye;
+            const float hx = float(dw_) - 1.5f, hy = float(dh_) - 1.5f;
+            const int* ax = dyeX_.data();
+            const float* afx = dyeFx_.data();
+            const int reach = int(std::ceil(std::min(airMax * step, float(dw_ + dh_)))) + 2;
+            const Box region = dyeBox_.Grown(reach).Clipped(1, 1, dw_ - 2, dh_ - 2);
+            // The fields written into still hold the dye of the step before
+            // last: clear where it was.
+            const Box old = dyeOld_.Clipped(1, 1, dw_ - 2, dh_ - 2);
+            for (int y = old.y0; y <= old.y1; ++y)
+                for (auto* f : {&r2_, &g2_, &b2_, &amt2_})
+                    if (!f->empty())
+                        std::fill_n(f->data() + size_t(y) * dw_ + old.x0, old.x1 - old.x0 + 1, 0.0f);
+            Box moved;
+            for (int y = region.y0; y <= region.y1; ++y) {
+                const int ay = dyeX_[dw_ + y];
+                const float afy = dyeFx_[dw_ + y], bfy = 1 - afy;
+                const float *u0 = u_.data() + size_t(ay) * w_, *u1 = u0 + w_;
+                const float *v0 = v_.data() + size_t(ay) * w_, *v1 = v0 + w_;
+                bool any = false;
+                for (int x = region.x0; x <= region.x1; ++x) {
+                    const int i = ax[x];
+                    const float fx = afx[x], gx = 1 - fx;
+                    float ux = (u0[i] * gx + u0[i + 1] * fx) * bfy + (u1[i] * gx + u1[i + 1] * fx) * afy;
+                    float vy = (v0[i] * gx + v0[i + 1] * fx) * bfy + (v1[i] * gx + v1[i + 1] * fx) * afy;
+                    float bx = std::clamp(float(x) - ux * step, 0.5f, hx);
+                    float by = std::clamp(float(y) - vy * step, 0.5f, hy);
+                    int x0 = int(bx), y0 = int(by);
+                    float tx = bx - float(x0), ty = by - float(y0);
+                    float w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty);
+                    float w01 = (1 - tx) * ty, w11 = tx * ty;
+                    size_t j = size_t(y0) * dw_ + x0, k = size_t(y) * dw_ + x;
+                    auto at = [&](const std::vector<float>& f) {
+                        const float* q = f.data() + j;
+                        return Flush((q[0] * w00 + q[1] * w10 + q[dw_] * w01 + q[dw_ + 1] * w11) * keep);
+                    };
+                    float r = r2_[k] = at(r_);
+                    if (fire) {
+                        peakDye = std::max(peakDye, r);
+                        any = any || r != 0;
+                        continue;
+                    }
+                    float g = g2_[k] = at(g_), b = b2_[k] = at(bl_);
+                    if (own)
+                        peakDye = std::max(peakDye, amt2_[k] = at(amt_));
+                    else
+                        peakDye = std::max({peakDye, r, g, b});
+                    any = any || r != 0 || g != 0 || b != 0;
+                }
+                if (any) {
+                    // Dye is never negative: a cell has some when its
+                    // fields add to more than zero.
+                    auto has = [&](int x) {
+                        size_t k = size_t(y) * dw_ + x;
+                        return r2_[k] + (fire ? 0.0f : g2_[k] + b2_[k]) > 0;
+                    };
+                    int lo = region.x0, hi = region.x1;
+                    while (!has(lo))
+                        ++lo;
+                    while (!has(hi))
+                        --hi;
+                    moved.Add(lo, y);
+                    moved.Add(hi, y);
+                }
+            }
+            dyeOld_ = dyeBox_;  // Now r_'s, about to be r2_'s.
+            dyeBox_ = moved;
+        }
         std::swap(u_, u2_);
         std::swap(v_, v2_);
         std::swap(r_, r2_);
-        if (!fire) {
-            std::swap(g_, g2_);
-            std::swap(bl_, b2_);
-        }
+        std::swap(g_, g2_);
+        std::swap(bl_, b2_);
+        std::swap(amt_, amt2_);
         // Walls: nothing flows out of the desktop.
         for (int x = 0; x < w_; ++x)
             for (int y : {0, h_ - 1}) {
@@ -999,24 +1542,49 @@ class Sim {
                 size_t k = At(x, y);
                 u_[k] = v_[k] = 0;
             }
-        bool still = peakDye < 0.004f && peakVel < 0.05f;
+        // Settled once nothing shows: the air alone draws nothing, and its
+        // curls (kept up by the confinement) never quite stop, which kept
+        // every monitor drawing at 60 frames a second for good.
+        (void)peakVel;
+        bool still = peakDye < 0.004f;
         if (still && active_) {
-            for (auto* f : {&u_, &v_, &p_, &r_, &g_, &bl_})
+            for (auto* f : {&u_, &v_, &p_, &r_, &g_, &bl_, &amt_, &r2_, &g2_, &b2_, &amt2_})
                 std::fill(f->begin(), f->end(), 0.0f);
+            dyeBox_ = dyeOld_ = Box{};
             hueOffset_ += 0.37;
         }
         active_ = !still;
     }
 
+    struct Rgb {
+        double v[3] = {};
+    };
+
     Kind kind_ = Kind::None;
+    Quality quality_ = Quality::Default;
     RECT canvas_{};
     double strength_ = 0.5, cell_ = 8, acc_ = 0, time_ = 0, hueOffset_ = 0.55;
+    double grid_ = 1;  // Cell size against default quality's.
+    int waveSteps_ = 2;
+    float damping_ = 0.986f;
     int w_ = 0, h_ = 0;
+    int dyeScale_ = 1, dw_ = 0, dh_ = 0;  // The dye's grid: dyeScale_ times as fine.
     bool active_ = false, advanced_ = false, havePointer_ = false;
     double lastX_ = 0, lastY_ = 0, lastStir_ = 0;
+    uint64_t version_ = 0;
+    Box boxA_, boxB_;                   // Water that isn't flat, now and before.
+    Box dyeBox_, dyeOld_;               // Very high: where dye is (r_) and was (r2_).
+    std::vector<uint32_t> lightTable_;  // Water's light for each slope level pair.
+    std::vector<uint32_t> colors_;      // Own smoke and fire colors (none: built in).
+    std::vector<Rgb> stops_;            // Fire's, edges to core.
+    std::vector<double> wobble_;        // Fire's wobble, per column (see StepAir).
+    std::vector<int> dyeX_;             // The dye grid on the air's (see Allocate).
+    std::vector<float> dyeFx_;
     // Water: a_ (now) and b_ (before). Air: velocity u_, v_ (cells a
-    // second), pressure p_, dye r_, g_, bl_ (fire: heat in r_).
-    std::vector<float> a_, b_, u_, v_, u2_, v2_, p_, div_, curl_, r_, g_, bl_, r2_, g2_, b2_;
+    // second), pressure p_; on the dye's grid dye r_, g_, bl_ (fire: heat
+    // in r_) and, with own colors, its amount amt_.
+    std::vector<float> a_, b_, u_, v_, u2_, v2_, p_, div_, curl_;
+    std::vector<float> r_, g_, bl_, r2_, g2_, b2_, amt_, amt2_;
 };
 
 // Draws a Sim's patch over a monitor's wallpaper with Direct2D effects.
@@ -1039,19 +1607,29 @@ class Layer {
     // base: the wallpaper as it shows on this monitor, in its own pixels.
     // rect: the monitor in desktop px. Returns the picture to draw (base
     // itself when there's nothing to add), or nullptr after a failure.
+    // The field changes at most 60 times a second and frames can come much
+    // faster: it's sampled, and sent to the GPU, only when it changed.
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Sim& sim,
                       const RECT& rect) {
         if (sim.kind() == Kind::None || !sim.Active())
             return base;
-        sim.Sample(rect, patch_);
+        bool fresh = &sim != sampledSim_ || sim.Version() != sampledVersion_ ||
+                     !EqualRect(&rect, &sampledRect_);
+        if (fresh) {
+            sim.Sample(rect, patch_);
+            sampledSim_ = &sim;
+            sampledVersion_ = sim.Version();
+            sampledRect_ = rect;
+        }
         return Apply(dc, base, patch_, sim.kind(),
-                     D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)));
+                     D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)), fresh);
     }
 
     // The same with a patch sampled beforehand and any placement: toTarget
-    // maps desktop px to the pixels drawn into.
+    // maps desktop px to the pixels drawn into. upload false: the patch is
+    // the one already sent (only the placement may differ).
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Patch& patch, Kind kind,
-                      const D2D1_MATRIX_3X2_F& toTarget) {
+                      const D2D1_MATRIX_3X2_F& toTarget, bool upload = true) {
         if (kind == Kind::None || patch.w <= 0 || patch.h <= 0 ||
             (kind == Kind::Ripple && patch.shift.size() != patch.light.size()))
             return base;
@@ -1085,7 +1663,7 @@ class Layer {
             lightScale_->SetInput(0, lightBmp_.get());
             if (shiftScale_)
                 shiftScale_->SetInput(0, shiftBmp_.get());
-        } else {
+        } else if (upload) {
             lightBmp_->CopyFromMemory(nullptr, patch.light.data(), bw_ * 4);
             if (shiftBmp_)
                 shiftBmp_->CopyFromMemory(nullptr, patch.shift.data(), bw_ * 4);
@@ -1160,6 +1738,9 @@ class Layer {
     ID2D1DeviceContext* context_ = nullptr;
     Kind built_ = Kind::None;
     Patch patch_;
+    const Sim* sampledSim_ = nullptr;  // What patch_ holds.
+    uint64_t sampledVersion_ = 0;
+    RECT sampledRect_{};
     int bw_ = 0, bh_ = 0;
     Ptr<ID2D1Bitmap1> shiftBmp_, lightBmp_;
     Ptr<ID2D1Effect> shiftScale_, lightScale_, edge_, displace_, mix_;
@@ -1169,10 +1750,238 @@ class Layer {
 }  // namespace fx
 // ==== mousefx end ====
 
-// The mouse effect: one simulation over every monitor (render thread only).
+// The mouse effect: one simulation over every monitor.
 fx::Kind g_effect = fx::Kind::None;
 double g_effectStrength = 0.5;
+fx::Quality g_effectQuality = fx::Quality::Default;
+std::vector<uint32_t> g_effectColors;  // Own smoke and fire colors (none: built in).
+
+// It steps on its own thread: smoke and fire take a few ms a step, which on
+// the drawing thread made frames late (video with them). The drawing thread
+// hands it the pointer each frame and, once per step, takes each monitor's
+// newest piece. While the thread runs only it touches g_fx.
+struct FxPoint {
+    double x, y, dt;
+    bool valid;
+};
+struct FxConfig {
+    fx::Kind kind = fx::Kind::None;
+    RECT canvas{};
+    double strength = 0.5;
+    fx::Quality quality = fx::Quality::Default;
+    std::vector<uint32_t> colors;
+    bool Same(const FxConfig& o) const {
+        return kind == o.kind && EqualRect(&canvas, &o.canvas) && strength == o.strength &&
+               quality == o.quality && colors == o.colors;
+    }
+};
+bool SameRects(const std::vector<RECT>& a, const std::vector<RECT>& b) {
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](const RECT& x, const RECT& y) { return EqualRect(&x, &y) != FALSE; });
+}
 fx::Sim g_fx;
+HANDLE g_fxThread = nullptr, g_fxWake = nullptr;
+std::atomic<bool> g_fxStop{false}, g_fxFailed{false};
+SRWLOCK g_fxLock = SRWLOCK_INIT;  // Guards the seven below.
+std::vector<FxPoint> g_fxIn;      // The pointer, frame by frame, not stepped yet.
+FxConfig g_fxWant;                // The effect as the settings and layout have it.
+std::vector<RECT> g_fxRects;      // Each pane's monitor (see Pane::fxIndex).
+std::vector<fx::Patch> g_fxOut;   // The newest piece for each of g_fxRects.
+unsigned g_fxStep = 0;            // Counts the effect thread's new pieces.
+bool g_fxActive = false;          // Anything shows.
+fx::Kind g_fxKind = fx::Kind::None;  // What the pieces are of.
+unsigned g_fxSeen = 0;  // The drawing thread's: the last g_fxStep read...
+bool g_fxOn = false;    // ...and g_fxActive with it.
+
+DWORD WINAPI FxThread(void*) {
+    try {
+        std::vector<FxPoint> points;
+        std::vector<RECT> rects;
+        std::vector<fx::Patch> pieces;
+        FxConfig config;
+        bool wasActive = false;
+        while (!g_fxStop) {
+            // Set with each point and by StopFx: nothing to do otherwise.
+            WaitForSingleObject(g_fxWake, INFINITE);
+            bool changed = false;
+            AcquireSRWLockExclusive(&g_fxLock);
+            points.swap(g_fxIn);
+            if (!config.Same(g_fxWant)) {
+                config = g_fxWant;
+                changed = true;
+            }
+            if (!SameRects(rects, g_fxRects)) {
+                rects = g_fxRects;
+                changed = true;
+            }
+            ReleaseSRWLockExclusive(&g_fxLock);
+            if (g_fxStop)
+                break;
+            if (changed) {
+                g_fx.Configure(config.kind, config.canvas, config.strength, config.quality);
+                g_fx.SetColors(config.colors);
+            }
+            bool advanced = false, active = g_fx.Active();
+            for (const auto& p : points) {
+                active = g_fx.Step(p.x, p.y, p.valid, p.dt);
+                advanced = advanced || g_fx.Advanced();
+            }
+            points.clear();
+            if (!advanced && active == wasActive && !changed)
+                continue;
+            wasActive = active;
+            pieces.resize(rects.size());
+            if (active)
+                for (size_t i = 0; i < rects.size(); ++i)
+                    g_fx.Sample(rects[i], pieces[i]);
+            AcquireSRWLockExclusive(&g_fxLock);
+            if (active)
+                g_fxOut.swap(pieces);  // pieces keeps the old ones' memory for the next.
+            ++g_fxStep;
+            g_fxActive = active;
+            g_fxKind = g_fx.kind();
+            ReleaseSRWLockExclusive(&g_fxLock);
+        }
+    } catch (...) {
+        // Out of memory: the effect stops, the rest goes on.
+        AcquireSRWLockExclusive(&g_fxLock);
+        g_fxActive = false;
+        ++g_fxStep;
+        ReleaseSRWLockExclusive(&g_fxLock);
+        g_fxFailed = true;
+    }
+    return 0;
+}
+
+bool StartFx() {
+    if (g_fxThread)
+        return true;
+    if (g_fxFailed)
+        return false;
+    if (!g_fxWake)
+        g_fxWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_fxWake)
+        g_fxThread = CreateThread(nullptr, 0, FxThread, nullptr, 0, nullptr);
+    if (!g_fxThread) {
+        g_fxFailed = true;
+        Wh_Log(L"Mouse effect off: no thread for it");
+    }
+    return g_fxThread != nullptr;
+}
+
+// Ends the effect thread and lets go of all the effect's memory.
+void StopFx() {
+    if (g_fxThread) {
+        g_fxStop = true;
+        SetEvent(g_fxWake);
+        WaitForSingleObject(g_fxThread, INFINITE);  // Never waits on this thread.
+        CloseHandle(g_fxThread);
+        g_fxThread = nullptr;
+        g_fxStop = false;
+    }
+    if (g_fxWake)
+        CloseHandle(g_fxWake);
+    g_fxWake = nullptr;
+    g_fx.Configure(fx::Kind::None, RECT{}, 0.5);
+    std::vector<FxPoint>().swap(g_fxIn);
+    std::vector<RECT>().swap(g_fxRects);
+    std::vector<fx::Patch>().swap(g_fxOut);
+    g_fxWant = FxConfig{};
+    g_fxActive = g_fxOn = false;
+    g_fxKind = fx::Kind::None;
+    g_fxFailed = false;
+}
+
+// Media that is a video, by its extension; anything else loads as an image.
+bool IsVideoPath(const std::wstring& path) {
+    size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos)
+        return false;
+    for (const wchar_t* video : {L"mp4", L"m4v", L"mov", L"wmv", L"mkv", L"webm", L"avi"})
+        if (!_wcsicmp(path.c_str() + dot + 1, video))
+            return true;
+    return false;
+}
+
+// A video player's errors, reported on Media Foundation's own threads.
+class VideoEvents final : public IMFMediaEngineNotify {
+   public:
+    std::atomic<HRESULT> error{S_OK};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out)
+            return E_POINTER;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMFMediaEngineNotify)) {
+            *out = static_cast<IMFMediaEngineNotify*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG left = InterlockedDecrement(&refs_);
+        if (!left)
+            delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD param2) override {
+        if (event == MF_MEDIA_ENGINE_EVENT_ERROR)
+            error = param2 ? static_cast<HRESULT>(param2) : E_FAIL;
+        return S_OK;
+    }
+
+   private:
+    LONG refs_ = 1;
+};
+
+// One player per video file, shared by every pane that shows it, so a video
+// across all monitors shows the same frame on each. Render thread only.
+void CloseEngine(IMFMediaEngine*& engine, VideoEvents*& events) {
+    if (engine) {
+        engine->Shutdown();
+        engine->Release();
+    }
+    if (events)
+        events->Release();
+    engine = nullptr;
+    events = nullptr;
+}
+
+struct Video {
+    std::wstring path;
+    FILETIME stamp{};
+    IMFMediaEngine* engine = nullptr;
+    VideoEvents* events = nullptr;
+    // The loop's next play: a second player opened near the end, ready on
+    // the first frame, that takes over as this one ends (see LoopAhead).
+    IMFMediaEngine* next = nullptr;
+    VideoEvents* nextEvents = nullptr;
+    struct Opening* opening = nullptr;  // Making `next`, off this thread.
+    bool nextPlaying = false;
+    bool nextFailed = false;  // It loops the old way.
+    int users = 0;
+    bool playing = false;
+    bool frame = false;  // A frame has been presented...
+    LONGLONG time = 0;   // ...at this time.
+
+    Video() = default;
+    Video(const Video&) = delete;
+    Video& operator=(const Video&) = delete;
+    ~Video();
+};
+[[clang::no_destroy]] std::vector<std::unique_ptr<Video>> g_videos;
+
+// A pane lets go of its video; the last one closes the player.
+void ReleaseVideo(Video* video) {
+    if (!video || --video->users > 0)
+        return;
+    for (auto it = g_videos.begin(); it != g_videos.end(); ++it)
+        if (it->get() == video) {
+            g_videos.erase(it);
+            return;
+        }
+}
 
 struct Pane : Motion {
     uint64_t serial = g_nextPaneSerial++;
@@ -1200,6 +2009,14 @@ struct Pane : Motion {
     ID2D1DeviceContext* context = nullptr;
     ID2D1Bitmap1* swapTarget = nullptr;
     ID2D1Bitmap1* source = nullptr;
+    // Video media: the shared player's frames are copied on the GPU into a
+    // texture the size of the cache, which `source` reads like an image's
+    // pixels. Made with the renderer.
+    bool isVideo = false;
+    Video* video = nullptr;
+    ID3D11Texture2D* videoTexture = nullptr;
+    bool videoFrame = false;
+    LONGLONG videoTime = 0;  // The player's time of the frame copied.
     ID2D1Effect* perspectiveEffect = nullptr;
     ID2D1Effect* colorEffect = nullptr;
     ID2D1Effect* whiteEffect = nullptr;
@@ -1209,6 +2026,10 @@ struct Pane : Motion {
     ID2D1Effect* placeEffect = nullptr;
     ID2D1Effect* fxCropEffect = nullptr;
     fx::Layer fxLayer;
+    fx::Patch fxPatch;           // The effect thread's newest piece for this monitor...
+    unsigned fxStep = ~0u;       // ...as of g_fxSeen this,
+    fx::Kind fxKind = fx::Kind::None;  // of this effect,
+    size_t fxIndex = SIZE_MAX;   // from g_fxOut[this].
     bool fxWired = false;
     bool effectsDisabled = false;
     bool dirty = true;
@@ -1226,6 +2047,9 @@ struct Pane : Motion {
     Pane& operator=(const Pane&) = delete;
     void FreeRenderer() {
         bool composed = compositionTarget || visual;
+        ReleaseVideo(video);
+        video = nullptr;
+        videoFrame = false;
         fxLayer.Reset();
         fxWired = false;
         if (placeEffect)
@@ -1244,6 +2068,9 @@ struct Pane : Motion {
             perspectiveEffect->Release();
         if (source)
             source->Release();
+        if (videoTexture)
+            videoTexture->Release();
+        videoTexture = nullptr;
         if (context)
             context->SetTarget(nullptr);
         if (swapTarget)
@@ -1272,6 +2099,7 @@ struct Pane : Motion {
             DeleteObject(bitmap);
         bitmap = nullptr;
         pixels = nullptr;
+        isVideo = false;
     }
     ~Pane() {
         // Release the swap chain and composition target before the window.
@@ -1285,6 +2113,11 @@ struct Pane : Motion {
 // destructor at process shutdown.
 [[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<Pane>>> g_panes;
 std::vector<Display> g_layout;
+
+// The pane has media to draw: an image's pixels, or a video.
+bool HasMedia(const Pane& pane) {
+    return pane.pixels || pane.isVideo;
+}
 
 // Hides a pane so the regular Windows wallpaper shows through until the pane
 // renders again.
@@ -1331,7 +2164,9 @@ std::wstring NormalizePath(std::wstring path) {
 }
 Options Preset(const std::wstring& name) {
     Options options;
-    if (name == L"silk") {
+    if (name == L"off") {
+        options.x = options.y = 0;  // No travel; perspective is its own switch.
+    } else if (name == L"silk") {
         options.x = 22;
         options.y = 12;
         options.response = 1050;
@@ -1360,9 +2195,36 @@ void ReadPerspective(Options& options, const std::wstring& prefix) {
         Wh_GetIntSetting((prefix + L"perspectiveAutoZoom").c_str()) != 0;
 }
 void ReadSettings() {
-    g_effect = fx::KindFromName(StringSetting(L"effect"));
+    std::wstring wallpaper = StringSetting(L"wallpaper");
+    g_wallpaperMode = wallpaper == L"span"   ? Wallpaper::Span
+                      : wallpaper == L"each" ? Wallpaper::Each
+                                             : Wallpaper::Windows;
+    g_spanMedia = NormalizePath(StringSetting(L"spanImage"));
+    g_media.clear();
+    for (int i = 0; i < 32; ++i) {
+        std::wstring prefix = L"images[" + std::to_wstring(i) + L"].";
+        std::wstring media = NormalizePath(StringSetting((prefix + L"image").c_str()));
+        std::wstring monitor = NormalizePath(StringSetting((prefix + L"monitor").c_str()));
+        // A monitor listed without media keeps the Windows wallpaper; an
+        // entry with neither ends the list.
+        if (media.empty() && monitor.empty())
+            break;
+        g_media.emplace_back(std::move(monitor), std::move(media));
+    }
+    g_effect = fx::KindFromName(StringSetting(L"mouseEffect"));
     g_effectStrength = std::clamp(Wh_GetIntSetting(L"effectStrength"), 10, 100) / 100.0;
-    g_defaults = Preset(StringSetting(L"motionPreset"));
+    g_effectQuality = fx::QualityFromName(StringSetting(L"effectQuality"));
+    g_effectColors.clear();
+    for (int i = 0; i < 16; ++i) {
+        std::wstring text = StringSetting((L"effectColors[" + std::to_wstring(i) + L"]").c_str());
+        if (!fx::ParseColors(text, g_effectColors))
+            Wh_Log(L"Smoke and fire colors: couldn't read all of \"%s\" (#RRGGBB, #RGB or "
+                   L"rgb(r, g, b))",
+                   text.c_str());
+    }
+    if (g_effectColors.size() > 16)
+        g_effectColors.resize(16);
+    g_defaults = Preset(StringSetting(L"motion"));
     if (Wh_GetIntSetting(L"manualMotion")) {
         g_defaults.x = std::clamp(Wh_GetIntSetting(L"strength"), 0, 150);
         g_defaults.y = std::clamp(Wh_GetIntSetting(L"strengthY"), 0, 150);
@@ -1427,8 +2289,6 @@ void ReadSettings() {
             rule.options.perspective = true;
             ReadPerspective(rule.options, prefix);
         }
-        rule.options.image =
-            NormalizePath(StringSetting((prefix + L"image").c_str()));
         g_rules.push_back(std::move(rule));
     }
 }
@@ -1457,14 +2317,66 @@ bool WantsEffects(const Pane& pane) {
     return UsesHdr(pane) || UsesPerspective(pane);
 }
 
-bool Matches(const std::wstring& selector, const Display& d) {
+bool IsMain(const Display& d) {
+    return d.rect.left == 0 && d.rect.top == 0;  // Where Windows puts it.
+}
+// "DISPLAY2" from "\\.\DISPLAY2".
+std::wstring ShortName(const Display& d) {
     std::wstring shortName = d.name;
     if (shortName.rfind(L"\\\\.\\", 0) == 0)
         shortName.erase(0, 4);
-    return !selector.empty() &&
-           (!_wcsicmp(selector.c_str(), d.name.c_str()) ||
-            !_wcsicmp(selector.c_str(), shortName.c_str()) ||
-            (!d.id.empty() && !_wcsicmp(selector.c_str(), d.id.c_str())));
+    return shortName;
+}
+// The monitor as a person knows it, such as "Dell AW2725DM (main)" or
+// "HP M27h (left)", as the installer lists it in Per-monitor media.
+std::wstring Label(const Display& d, const std::vector<Display>& layout) {
+    std::wstring label = ShortName(d);
+    if (!d.screens.empty()) {
+        const auto& [maker, model] = d.screens.front();
+        label = maker.empty() || !_wcsnicmp(model.c_str(), maker.c_str(), maker.size())
+                    ? model
+                    : maker + L" " + model;
+    }
+    const wchar_t* where = nullptr;
+    if (IsMain(d)) {
+        where = L"main";
+    } else {
+        for (const Display& m : layout)
+            if (IsMain(m)) {
+                // Which side of the main monitor it mostly sits on.
+                LONG dx = (d.rect.left + d.rect.right - m.rect.left - m.rect.right) / 2;
+                LONG dy = (d.rect.top + d.rect.bottom - m.rect.top - m.rect.bottom) / 2;
+                where = std::abs(dx) >= std::abs(dy) ? (dx < 0 ? L"left" : L"right")
+                                                     : (dy < 0 ? L"above" : L"below");
+            }
+    }
+    return where ? label + L" (" + where + L")" : label;
+}
+// Per-monitor media and motion name a monitor by its model ("AW2725DM",
+// or with its maker), "main", its display name ("DISPLAY2") or its hardware
+// path. A note in brackets at the end, such as "(left)", is ignored.
+bool Matches(const std::wstring& selector, const Display& d) {
+    std::wstring s = selector;
+    if (size_t open = s.rfind(L" ("); open != std::wstring::npos && s.back() == L')')
+        s.erase(open);
+    while (!s.empty() && s.back() == L' ')
+        s.pop_back();
+    if (s.empty())
+        return false;
+    if ((!_wcsicmp(s.c_str(), L"main") && IsMain(d)) || !_wcsicmp(s.c_str(), d.name.c_str()) ||
+        !_wcsicmp(s.c_str(), ShortName(d).c_str()) ||
+        (!d.id.empty() && !_wcsicmp(s.c_str(), d.id.c_str())))
+        return true;
+    for (const auto& screen : d.screens) {
+        const std::wstring& model = screen.second;
+        if (model.empty() || s.size() < model.size())
+            continue;
+        // The model, alone or after a maker ("Alienware AW2725DM").
+        size_t at = s.size() - model.size();
+        if (!_wcsicmp(s.c_str() + at, model.c_str()) && (at == 0 || s[at - 1] == L' '))
+            return true;
+    }
+    return false;
 }
 Options OptionsFor(const Display& d) {
     for (const auto& rule : g_rules)
@@ -1473,14 +2385,81 @@ Options OptionsFor(const Display& d) {
     return g_defaults;
 }
 
+// One media across all monitors: every monitor shows its cut of it.
+bool SpansMedia() {
+    return g_wallpaperMode == Wallpaper::Span && !g_spanMedia.empty();
+}
+// Each monitor's media path (empty: the Windows wallpaper). Per monitor, as
+// Lock Screen All Monitors assigns it: "main", a monitor's name, or empty for
+// the next monitor without one (main first, then left to right).
+std::vector<std::wstring> AssignMedia(const std::vector<Display>& layout) {
+    std::vector<std::wstring> out(layout.size());
+    if (SpansMedia()) {
+        std::fill(out.begin(), out.end(), g_spanMedia);
+        return out;
+    }
+    if (g_wallpaperMode != Wallpaper::Each)
+        return out;
+    std::vector<size_t> order;
+    for (size_t k = 0; k < layout.size(); ++k)
+        order.push_back(k);
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const Display &da = layout[a], &db = layout[b];
+        if (IsMain(da) != IsMain(db))
+            return IsMain(da);
+        if (da.rect.left != db.rect.left)
+            return da.rect.left < db.rect.left;
+        return da.rect.top < db.rect.top;
+    });
+    std::vector<bool> taken(layout.size());
+    for (const auto& [selector, media] : g_media) {
+        int index = -1;
+        for (size_t k : order)
+            if (selector.empty() ? !taken[k] : Matches(selector, layout[k])) {
+                index = int(k);
+                break;
+            }
+        if (index < 0 || taken[size_t(index)])
+            continue;
+        taken[size_t(index)] = true;
+        out[size_t(index)] = media;
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------------------
 // Display enumeration.
 
-// Reads the HDR state and SDR content brightness of the monitor identified by
-// its GDI device name (e.g. "\\.\DISPLAY1"). Windows' automatic color
-// management on SDR monitors also reports advanced color as enabled; those
-// report wideColorEnforced and are treated as SDR.
-void ReadDisplayColor(Display& display) {
+// The maker of a monitor from the PnP id in its device path
+// ("\\?\DISPLAY#DELD19F#..." is Dell); empty when unknown.
+std::wstring Maker(const wchar_t* devicePath) {
+    const wchar_t* at = wcsstr(devicePath, L"DISPLAY#");
+    if (!at || wcslen(at) < 11)
+        return L"";
+    std::wstring id(at + 8, 3);
+    static const std::pair<const wchar_t*, const wchar_t*> kMakers[] = {
+        {L"ACR", L"Acer"},     {L"AOC", L"AOC"},     {L"APP", L"Apple"},
+        {L"AUS", L"ASUS"},     {L"BNQ", L"BenQ"},    {L"DEL", L"Dell"},
+        {L"ENC", L"EIZO"},     {L"GBT", L"Gigabyte"}, {L"GSM", L"LG"},
+        {L"HEC", L"Hisense"},  {L"HPN", L"HP"},      {L"HWP", L"HP"},
+        {L"IVM", L"iiyama"},   {L"LEN", L"Lenovo"},  {L"MSI", L"MSI"},
+        {L"NEC", L"NEC"},      {L"PHL", L"Philips"}, {L"SAM", L"Samsung"},
+        {L"SEC", L"Samsung"},  {L"SHP", L"Sharp"},   {L"SNY", L"Sony"},
+        {L"TCL", L"TCL"},      {L"VSC", L"ViewSonic"}, {L"VIZ", L"Vizio"},
+        {L"XMI", L"Xiaomi"},   {L"MEI", L"Panasonic"}, {L"HKC", L"HKC"},
+        {L"KTC", L"KTC"},      {L"RZR", L"Razer"},   {L"CMN", L"Chimei"},
+    };
+    for (const auto& [pnp, maker] : kMakers)
+        if (!_wcsicmp(id.c_str(), pnp))
+            return maker;
+    return L"";
+}
+
+// Reads the screens showing the monitor identified by its GDI device name
+// (e.g. "\\.\DISPLAY1"), with its HDR state and SDR content brightness.
+// Windows' automatic color management on SDR monitors also reports advanced
+// color as enabled; those report wideColorEnforced and are treated as SDR.
+void ReadDisplayConfig(Display& display) {
     UINT32 pathCount = 0, modeCount = 0;
     if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount,
                                     &modeCount) != ERROR_SUCCESS ||
@@ -1501,6 +2480,23 @@ void ReadDisplayColor(Display& display) {
         if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS ||
             _wcsicmp(source.viewGdiDeviceName, display.name.c_str()))
             continue;
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = path.targetInfo.adapterId;
+        target.header.id = path.targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS &&
+            target.monitorFriendlyDeviceName[0]) {
+            std::wstring maker = Maker(target.monitorDevicePath);
+            std::wstring model = target.monitorFriendlyDeviceName;
+            // Alienware monitors report Dell's id.
+            if (maker == L"Dell" && model.rfind(L"AW", 0) == 0)
+                maker = L"Alienware";
+            display.screens.emplace_back(std::move(maker), std::move(model));
+        }
+        // A duplicated display: the first screen gives its color.
+        if (display.screens.size() > 1)
+            continue;
         DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
         color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
         color.header.size = sizeof(color);
@@ -1520,7 +2516,6 @@ void ReadDisplayColor(Display& display) {
                 display.sdrWhiteLevel = std::min<ULONG>(
                     white.sdrWhiteLevel, 1000 * 10000 / 80);  // 10000 nits.
         }
-        return;
     }
 }
 
@@ -1537,7 +2532,7 @@ BOOL CALLBACK EnumerateDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
     if (EnumDisplayDevicesW(info.szDevice, 0, &device,
                             EDD_GET_DEVICE_INTERFACE_NAME))
         d.id = device.DeviceID;
-    ReadDisplayColor(d);
+    ReadDisplayConfig(d);
     reinterpret_cast<std::vector<Display>*>(data)->push_back(std::move(d));
     return TRUE;
 }
@@ -1557,7 +2552,8 @@ bool SameLayout(const std::vector<Display>& a, const std::vector<Display>& b) {
         return false;
     for (size_t i = 0; i < a.size(); ++i)
         if (a[i].name != b[i].name || a[i].id != b[i].id ||
-            a[i].hdr != b[i].hdr || !EqualRect(&a[i].rect, &b[i].rect))
+            a[i].screens != b[i].screens || a[i].hdr != b[i].hdr ||
+            !EqualRect(&a[i].rect, &b[i].rect))
             return false;
     return true;
 }
@@ -1723,7 +2719,7 @@ void RefreshImage(Pane& pane) {
         return;
     }
     FILETIME stamp = FileStamp(path);
-    if (pane.pixels && path == pane.path && SameStamp(stamp, pane.stamp))
+    if (HasMedia(pane) && path == pane.path && SameStamp(stamp, pane.stamp))
         return;
     if (pane.loading && path == pane.pendingPath &&
         SameStamp(stamp, pane.pendingStamp))
@@ -1731,6 +2727,32 @@ void RefreshImage(Pane& pane) {
     // A file that failed to load is retried only after it changes.
     if (path == pane.failedPath && SameStamp(stamp, pane.failedStamp))
         return;
+    if (IsVideoPath(path)) {
+        // Played, not loaded: the renderer opens it (CreateVideo), and the
+        // pane shows from its first frame.
+        HidePane(pane);
+        pane.FreeImage();
+        pane.loading = false;
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            pane.path.clear();
+            pane.stamp = {};
+            pane.failedPath = path;
+            pane.failedStamp = stamp;
+            Wh_Log(L"Unable to load the media for %s (not found): %s",
+                   pane.display.name.c_str(), path.c_str());
+            return;
+        }
+        pane.isVideo = true;
+        pane.path = path;
+        pane.stamp = stamp;
+        pane.failedPath.clear();
+        static_cast<Motion&>(pane) = Motion{};
+        pane.cropX = pane.options.x;
+        pane.cropY = pane.options.y;
+        pane.retryRender = 0;
+        pane.failures = 0;
+        return;
+    }
     pane.loading = true;
     pane.pendingPath = path;
     pane.pendingStamp = stamp;
@@ -1781,7 +2803,7 @@ void ProcessLoadResults() {
                 pane->failedPath = result.path;
                 pane->failedStamp = result.stamp;
                 Wh_Log(
-                    L"Unable to load the image for %s (unreadable or "
+                    L"Unable to load the media for %s (unreadable or "
                     L"unsupported format): %s",
                     pane->display.name.c_str(), result.path.c_str());
             }
@@ -1968,6 +2990,10 @@ void ReleaseDevice() {
     if (g_panes)
         for (auto& pane : *g_panes)
             pane->FreeRenderer();
+    g_videos.clear();
+    if (g_videoManager)
+        g_videoManager->Release();
+    g_videoManager = nullptr;
     if (g_dcomp)
         g_dcomp->Release();
     if (g_dxgiFactory)
@@ -2011,18 +3037,33 @@ bool EnsureDevice() {
     // WARP keeps the mod working without a usable GPU driver.
     for (D3D_DRIVER_TYPE type :
          {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
-        D3D_FEATURE_LEVEL level{};
-        hr = D3D11CreateDevice(
-            nullptr, type, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr,
-            0, D3D11_SDK_VERSION, &g_d3dDevice, &level, nullptr);
+        // Video support lets Media Foundation decode videos on this device;
+        // without it, images still draw.
+        for (UINT flags : {UINT(D3D11_CREATE_DEVICE_BGRA_SUPPORT |
+                               D3D11_CREATE_DEVICE_VIDEO_SUPPORT),
+                           UINT(D3D11_CREATE_DEVICE_BGRA_SUPPORT)}) {
+            D3D_FEATURE_LEVEL level{};
+            hr = D3D11CreateDevice(nullptr, type, nullptr, flags, nullptr, 0,
+                                   D3D11_SDK_VERSION, &g_d3dDevice, &level,
+                                   nullptr);
+            if (SUCCEEDED(hr))
+                break;
+        }
         if (SUCCEEDED(hr)) {
             if (type == D3D_DRIVER_TYPE_WARP)
                 Wh_Log(L"Hardware Direct3D unavailable; using WARP");
             break;
         }
     }
-    if (SUCCEEDED(hr))
+    if (SUCCEEDED(hr)) {
+        // Media Foundation's threads use the device too.
+        ID3D10Multithread* multithread = nullptr;
+        if (SUCCEEDED(g_d3dDevice->QueryInterface(IID_PPV_ARGS(&multithread)))) {
+            multithread->SetMultithreadProtected(TRUE);
+            multithread->Release();
+        }
         hr = g_d3dDevice->QueryInterface(IID_PPV_ARGS(&g_dxgiDevice));
+    }
     if (SUCCEEDED(hr))
         hr = g_d2d->CreateDevice(g_dxgiDevice, &g_d2dDevice);
     if (SUCCEEDED(hr)) {
@@ -2083,6 +3124,207 @@ HRESULT SetSwapChainColorSpace(IDXGISwapChain1* swap, bool hdr) {
     swap3->Release();
     return hr;
 }
+// Opens a muted, looping Media Foundation player for a video file, on
+// `manager`'s device.
+HRESULT OpenEngine(const std::wstring& path, IMFDXGIDeviceManager* manager,
+                   IMFMediaEngine** out, VideoEvents** events) {
+    HRESULT hr = S_OK;
+    IMFMediaEngineClassFactory* factory = nullptr;
+    IMFAttributes* attributes = nullptr;
+    if (SUCCEEDED(hr))
+        hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr,
+                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr))
+        hr = MFCreateAttributes(&attributes, 3);
+    if (SUCCEEDED(hr)) {
+        *events = new VideoEvents();
+        attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, manager);
+        attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, *events);
+        attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+                              DXGI_FORMAT_B8G8R8A8_UNORM);
+        hr = factory->CreateInstance(0, attributes, out);
+    }
+    if (attributes)
+        attributes->Release();
+    if (factory)
+        factory->Release();
+    IMFMediaEngineEx* engine = nullptr;
+    IMFByteStream* stream = nullptr;
+    if (SUCCEEDED(hr))
+        hr = (*out)->QueryInterface(IID_PPV_ARGS(&engine));
+    if (SUCCEEDED(hr))
+        hr = MFCreateFile(MF_ACCESSMODE_READ, MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                          MF_FILEFLAGS_NONE, path.c_str(), &stream);
+    if (SUCCEEDED(hr)) {
+        (*out)->SetMuted(TRUE);
+        // Its own loop only when the next play isn't ready (see LoopAhead).
+        (*out)->SetLoop(TRUE);
+        (*out)->SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
+        // The path tells Media Foundation the container by its extension.
+        BSTR url = SysAllocString(path.c_str());
+        hr = url ? engine->SetSourceFromByteStream(stream, url) : E_OUTOFMEMORY;
+        SysFreeString(url);
+    }
+    if (stream)
+        stream->Release();
+    if (engine)
+        engine->Release();
+    return hr;
+}
+HRESULT OpenVideo(Video& video) {
+    HRESULT hr = S_OK;
+    if (!g_videoManager) {
+        hr = MFCreateDXGIDeviceManager(&g_videoToken, &g_videoManager);
+        if (SUCCEEDED(hr))
+            hr = g_videoManager->ResetDevice(g_d3dDevice, g_videoToken);
+        if (FAILED(hr) && g_videoManager) {
+            g_videoManager->Release();
+            g_videoManager = nullptr;
+        }
+    }
+    if (SUCCEEDED(hr))
+        hr = OpenEngine(video.path, g_videoManager, &video.engine, &video.events);
+    return hr;
+}
+
+// Making a player takes 2-20 ms: the next play's is made on a thread of its
+// own, so frames keep coming meanwhile.
+struct Opening {
+    std::wstring path;
+    IMFDXGIDeviceManager* manager = nullptr;
+    IMFMediaEngine* engine = nullptr;
+    VideoEvents* events = nullptr;
+    HRESULT result = E_PENDING;
+    HANDLE thread = nullptr;
+};
+DWORD WINAPI OpeningThread(void* param) {
+    auto* job = static_cast<Opening*>(param);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    job->result = OpenEngine(job->path, job->manager, &job->engine, &job->events);
+    if (FAILED(job->result))
+        CloseEngine(job->engine, job->events);
+    if (SUCCEEDED(co))
+        CoUninitialize();
+    return 0;
+}
+bool StartOpening(Video& video) {
+    if (!g_videoManager)
+        return false;
+    auto* job = new Opening;
+    job->path = video.path;
+    job->manager = g_videoManager;
+    job->manager->AddRef();
+    job->thread = CreateThread(nullptr, 0, OpeningThread, job, 0, nullptr);
+    if (!job->thread) {
+        job->manager->Release();
+        delete job;
+        return false;
+    }
+    video.opening = job;
+    return true;
+}
+// Done (or, with `wait`, once done): its player, if it made one, becomes
+// the video's next.
+bool FinishOpening(Video& video, bool wait) {
+    Opening* job = video.opening;
+    if (!job)
+        return true;
+    if (WaitForSingleObject(job->thread, wait ? INFINITE : 0) != WAIT_OBJECT_0)
+        return false;
+    CloseHandle(job->thread);
+    job->manager->Release();
+    if (SUCCEEDED(job->result)) {
+        video.next = job->engine;
+        video.nextEvents = job->events;
+    } else {
+        video.nextFailed = true;
+    }
+    delete job;
+    video.opening = nullptr;
+    return true;
+}
+Video::~Video() {
+    FinishOpening(*this, true);  // Only ever a few ms.
+    CloseEngine(next, nextEvents);
+    CloseEngine(engine, events);
+}
+
+// Gapless loops: Media Foundation's own loop seeks back to the start and
+// restarts the decoder, a frozen frame of ~90 ms. Instead, two seconds
+// before the end a second player opens (and loads in the background); a
+// frame before the end it starts, and its first frame takes over (see
+// PumpVideos). Two players only for those last seconds. Should the next
+// not be ready in time, this one loops the old way and the next waits for
+// the following end.
+void LoopAhead(Video& video) {
+    double length = video.engine->GetDuration(), at = video.engine->GetCurrentTime();
+    if (video.nextFailed || !std::isfinite(length) || length < 3 || !std::isfinite(at))
+        return;
+    if (video.opening && !FinishOpening(video, false))
+        return;
+    if (!video.next) {
+        if (at > length - 2.0 && at < length - 0.5 && !video.nextFailed && !StartOpening(video))
+            video.nextFailed = true;
+        return;
+    }
+    if (FAILED(video.nextEvents->error)) {
+        CloseEngine(video.next, video.nextEvents);
+        video.nextFailed = true;
+        return;
+    }
+    if (!video.nextPlaying && at >= length - 0.025 &&
+        video.next->GetReadyState() >= MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA) {
+        video.next->Play();
+        video.nextPlaying = true;
+    }
+}
+
+// Video media: a texture the size of the cache for `source` to read, filled
+// from the file's shared player (PumpVideos), opened by its first pane.
+HRESULT CreateVideo(Pane& pane) {
+    if (!g_mf)
+        return E_NOTIMPL;  // Media Foundation didn't start.
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = static_cast<UINT>(pane.cacheWidth);
+    desc.Height = static_cast<UINT>(pane.cacheHeight);
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    HRESULT hr = g_d3dDevice->CreateTexture2D(&desc, nullptr, &pane.videoTexture);
+    if (SUCCEEDED(hr)) {
+        IDXGISurface* surface = nullptr;
+        hr = pane.videoTexture->QueryInterface(IID_PPV_ARGS(&surface));
+        if (SUCCEEDED(hr)) {
+            auto properties = D2D1::BitmapProperties1(
+                D2D1_BITMAP_OPTIONS_NONE,
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+            hr = pane.context->CreateBitmapFromDxgiSurface(surface, properties,
+                                                           &pane.source);
+            surface->Release();
+        }
+    }
+    if (FAILED(hr))
+        return hr;
+    for (auto& video : g_videos)
+        if (video->path == pane.path && SameStamp(video->stamp, pane.stamp)) {
+            ++video->users;
+            pane.video = video.get();
+            return S_OK;
+        }
+    auto video = std::make_unique<Video>();
+    video->path = pane.path;
+    video->stamp = pane.stamp;
+    hr = OpenVideo(*video);
+    if (FAILED(hr))
+        return hr;
+    video->users = 1;
+    pane.video = video.get();
+    g_videos.push_back(std::move(video));
+    return S_OK;
+}
+
 // Builds source -> [3D transform] -> [color management -> white level] ->
 // swap chain. The geometric transform works on 8-bit sRGB data; the
 // conversion to linear scRGB happens last, straight into the FP16 target.
@@ -2146,9 +3388,12 @@ HRESULT CreateRenderer(Pane& pane) {
             D2D1_BITMAP_OPTIONS_NONE,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
                               D2D1_ALPHA_MODE_IGNORE));
-        hr = pane.context->CreateBitmap(
-            D2D1::SizeU(pane.cacheWidth, pane.cacheHeight), pane.pixels,
-            pane.cacheWidth * 4, properties, &pane.source);
+        hr = pane.isVideo
+                 ? CreateVideo(pane)
+                 : pane.context->CreateBitmap(
+                       D2D1::SizeU(pane.cacheWidth, pane.cacheHeight),
+                       pane.pixels, pane.cacheWidth * 4, properties,
+                       &pane.source);
     }
     ID2D1Effect* last = nullptr;  // Not owned.
     if (SUCCEEDED(hr) && perspective) {
@@ -2262,7 +3507,7 @@ void RenderFailed(Pane& pane, HRESULT hr, const wchar_t* stage) {
 bool RenderWithEffect(Pane& pane);
 
 bool Render(Pane& pane) {
-    if (!pane.pixels || !pane.window || ClockMs() < pane.retryRender ||
+    if (!HasMedia(pane) || !pane.window || ClockMs() < pane.retryRender ||
         !EnsureDevice())
         return false;
     HRESULT hr = S_OK;
@@ -2273,7 +3518,12 @@ bool Render(Pane& pane) {
             return false;
         }
     }
-    if (g_effect != fx::Kind::None && g_fx.Active() && !pane.paused)
+    // A video shows from its first frame; PumpVideos asks again then.
+    if (pane.isVideo && !pane.videoFrame) {
+        pane.dirty = false;
+        return false;
+    }
+    if (g_effect != fx::Kind::None && g_fxOn && !pane.paused)
         return RenderWithEffect(pane);
     if (pane.fxWired) {
         // Back to the plain chain: color management reads the picture again.
@@ -2360,7 +3610,22 @@ bool RenderWithEffect(Pane& pane) {
     }
     ID2D1Image* picture = nullptr;  // Not owned.
     if (SUCCEEDED(hr) && placed) {
-        picture = pane.fxLayer.Apply(pane.context, placed, g_fx, pane.display.rect);
+        // The effect thread's newest piece for this monitor, taken (and
+        // sent to the GPU) once per step, however fast this draws.
+        bool fresh = pane.fxStep != g_fxSeen;
+        if (fresh) {
+            AcquireSRWLockShared(&g_fxLock);
+            if (pane.fxIndex < g_fxOut.size())
+                pane.fxPatch = g_fxOut[pane.fxIndex];
+            pane.fxKind = g_fxKind;
+            ReleaseSRWLockShared(&g_fxLock);
+            pane.fxStep = g_fxSeen;
+        }
+        picture = pane.fxLayer.Apply(
+            pane.context, placed, pane.fxPatch, pane.fxKind,
+            D2D1::Matrix3x2F::Translation(-float(pane.display.rect.left),
+                                          -float(pane.display.rect.top)),
+            fresh);
         if (!picture) {
             Wh_Log(L"Mouse effect unavailable on %s; drawing without it",
                    pane.display.name.c_str());
@@ -2401,6 +3666,128 @@ bool RenderWithEffect(Pane& pane) {
     if (!pane.shown)
         pane.shown = Position(pane, SWP_SHOWWINDOW);
     return true;
+}
+
+// Where a video lands in the pane's cache: filled like an image
+// (DecodeImage), over the canvas when spanned, else over the cache.
+void FitVideo(const Pane& pane,
+              DWORD videoWidth,
+              DWORD videoHeight,
+              MFVideoNormalizedRect& from,
+              RECT& to) {
+    const bool span = pane.spanned;
+    const double fitWidth = span ? pane.canvasWidth : pane.cacheWidth;
+    const double fitHeight = span ? pane.canvasHeight : pane.cacheHeight;
+    const double scale =
+        std::max(fitWidth / videoWidth, fitHeight / videoHeight);
+    const double w = videoWidth * scale, h = videoHeight * scale;
+    // The video's corner in the cache.
+    const double left = (fitWidth - w) / 2 - (span ? pane.canvasX : 0);
+    const double top =
+        (fitHeight - h) * (span ? 1.0 / 3 : 0.5) - (span ? pane.canvasY : 0);
+    const double x0 = std::max(0.0, left), y0 = std::max(0.0, top);
+    const double x1 = std::min<double>(pane.cacheWidth, left + w);
+    const double y1 = std::min<double>(pane.cacheHeight, top + h);
+    to = {LONG(std::lround(x0)), LONG(std::lround(y0)), LONG(std::lround(x1)),
+          LONG(std::lround(y1))};
+    from = {float((x0 - left) / w), float((y0 - top) / h),
+            float((x1 - left) / w), float((y1 - top) / h)};
+}
+
+// A player failed: its panes show the Windows wallpaper, and like an image
+// that fails to load, the file is retried once it changes.
+void FailVideo(Video* video) {
+    HRESULT error = video->events->error;
+    for (auto& pane : *g_panes) {
+        if (pane->video != video)
+            continue;
+        Wh_Log(L"Unable to play the media for %s (0x%08lX): %s",
+               pane->display.name.c_str(), static_cast<unsigned long>(error),
+               pane->path.c_str());
+        pane->failedPath = pane->path;
+        pane->failedStamp = pane->stamp;
+        HidePane(*pane);
+        pane->FreeImage();  // The last one closes the player.
+        pane->path.clear();
+        pane->stamp = {};
+    }
+}
+
+// Plays each video while a monitor shows it, and copies each new frame into
+// the caches of the panes that show it. Returns true while one plays.
+bool PumpVideos(bool haveCursor) {
+    if (g_videos.empty() || !g_panes)
+        return false;
+    bool anyPlaying = false;
+    std::vector<Video*> videos;
+    for (auto& video : g_videos)
+        videos.push_back(video.get());
+    for (Video* video : videos) {
+        if (FAILED(video->events->error)) {
+            FailVideo(video);  // Closes it.
+            continue;
+        }
+        // It holds while every monitor showing it is paused, and on the
+        // secure desktop (locked, or a UAC prompt), where there is no cursor.
+        bool play = false;
+        if (haveCursor)
+            for (auto& pane : *g_panes)
+                if (pane->video == video && pane->window && !pane->paused)
+                    play = true;
+        if (play != video->playing) {
+            for (IMFMediaEngine* engine : {video->engine, video->nextPlaying ? video->next : nullptr})
+                if (engine) {
+                    if (play)
+                        engine->Play();
+                    else
+                        engine->Pause();
+                }
+            video->playing = play;
+        }
+        anyPlaying = anyPlaying || play;
+        if (play)
+            LoopAhead(*video);
+        LONGLONG time = 0;
+        if (video->nextPlaying && video->next->OnVideoStreamTick(&time) == S_OK) {
+            // The next play's first frame: it takes over, the last one goes.
+            std::swap(video->engine, video->next);
+            std::swap(video->events, video->nextEvents);
+            CloseEngine(video->next, video->nextEvents);
+            video->nextPlaying = false;
+            video->frame = true;
+            video->time = time;
+        } else if (video->engine->OnVideoStreamTick(&time) == S_OK) {
+            video->frame = true;
+            video->time = time;
+        }
+        DWORD width = 0, height = 0;
+        if (!video->frame ||
+            FAILED(video->engine->GetNativeVideoSize(&width, &height)) ||
+            !width || !height)
+            continue;
+        for (auto& pane : *g_panes) {
+            if (pane->video != video || pane->paused ||
+                (pane->videoFrame && pane->videoTime == video->time))
+                continue;
+            MFVideoNormalizedRect from{};
+            RECT to{};
+            FitVideo(*pane, width, height, from, to);
+            MFARGB black{0, 0, 0, 255};
+            HRESULT hr = video->engine->TransferVideoFrame(pane->videoTexture,
+                                                           &from, &to, &black);
+            if (FAILED(hr)) {
+                if (IsDeviceLost(hr)) {
+                    HandleDeviceLoss(hr);  // Closes every player.
+                    return false;
+                }
+                continue;
+            }
+            pane->videoFrame = true;
+            pane->videoTime = video->time;
+            pane->dirty = true;
+        }
+    }
+    return anyPlaying;
 }
 
 bool Covers(const RECT& window, const RECT& monitor) {
@@ -2547,37 +3934,60 @@ Activity Tick() {
     // neither the effect nor the shared canvas moves.
     bool live = false;
     for (const auto& p : *g_panes)
-        if (p->pixels && p->window && !p->paused) {
+        if (HasMedia(*p) && p->window && !p->paused) {
             live = true;
             break;
         }
-    // The mouse effect: one surface over every monitor, stepped here and
-    // drawn by each pane while it shows.
-    if (g_effect != fx::Kind::None && !IsRectEmpty(&g_canvasRect)) {
-        g_fx.Configure(g_effect, g_canvasRect, g_effectStrength);
-        if (live) {
-            // A pointer over a paused monitor doesn't stir it.
-            bool pointerLive = haveCursor;
-            if (active)
-                for (const auto& p : *g_panes)
-                    if (p->paused && p->display.name == active->name) {
-                        pointerLive = false;
-                        break;
-                    }
-            bool was = g_fx.Active();
-            bool effectActive =
-                g_fx.Step(cursor.x, cursor.y, pointerLive, elapsed / 1000.0);
-            // Redraw when it moved on (60 steps a second) or just settled.
-            if (g_fx.Advanced() || (was && !effectActive))
-                for (auto& p : *g_panes)
-                    if (p->pixels && p->window && !p->paused)
-                        p->dirty = true;
-            moving = moving || effectActive;
-        } else {
-            // Paused: drop the pointer, so its next move doesn't stir a line
-            // from where it was.
-            g_fx.Step(0, 0, false, 0);
+    // The mouse effect: one surface over every monitor, stepped by the
+    // effect thread (see FxThread) and drawn by each pane while it shows.
+    if (g_effect != fx::Kind::None && !IsRectEmpty(&g_canvasRect) && StartFx()) {
+        // Paused: no time passes and the pointer is dropped, so its next
+        // move doesn't stir a line from where it was. A pointer over a
+        // paused monitor doesn't stir it.
+        FxPoint point{double(cursor.x), double(cursor.y), live ? elapsed / 1000.0 : 0,
+                      live && haveCursor};
+        if (active)
+            for (const auto& p : *g_panes)
+                if (p->paused && p->display.name == active->name) {
+                    point.valid = false;
+                    break;
+                }
+        static std::vector<RECT> rects;  // This thread's; kept for its memory.
+        rects.clear();
+        for (auto& p : *g_panes) {
+            p->fxIndex = rects.size();
+            rects.push_back(p->display.rect);
         }
+        FxConfig want{g_effect, g_canvasRect, g_effectStrength, g_effectQuality, g_effectColors};
+        AcquireSRWLockExclusive(&g_fxLock);
+        if (!g_fxWant.Same(want))
+            g_fxWant = want;
+        if (!SameRects(g_fxRects, rects))
+            g_fxRects = rects;
+        if (g_fxIn.size() < 64) {
+            g_fxIn.push_back(point);
+        } else {
+            point.dt += g_fxIn.back().dt;  // It's behind: the latest, all the time.
+            g_fxIn.back() = point;
+        }
+        unsigned step = g_fxStep;
+        bool effectActive = g_fxActive;
+        ReleaseSRWLockExclusive(&g_fxLock);
+        SetEvent(g_fxWake);
+        // Redraw when it moved on (60 steps a second) or just settled.
+        if (step != g_fxSeen || effectActive != g_fxOn) {
+            g_fxSeen = step;
+            g_fxOn = effectActive;
+            for (auto& p : *g_panes)
+                if (HasMedia(*p) && p->window && !p->paused)
+                    p->dirty = true;
+        }
+        // Frozen while every monitor is paused: nothing to draw, the loop rests.
+        moving = moving || (live && effectActive);
+    } else if (g_fxThread || g_fxOn) {
+        StopFx();  // Off: its thread and memory go.
+        for (auto& p : *g_panes)
+            p->dirty = true;
     }
     if (g_canvas && haveCursor && live) {
         if (active)
@@ -2586,8 +3996,9 @@ Activity Tick() {
         moving = moving || canvasChanged ||
                  StillMoving(g_canvasMotion, g_canvasOptions);
     }
+    const bool playing = PumpVideos(haveCursor);
     for (auto& p : *g_panes) {
-        if (!p->pixels || !p->window)
+        if (!HasMedia(*p) || !p->window)
             continue;
         if (!p->paused && haveCursor) {
             animatable = true;
@@ -2617,8 +4028,9 @@ Activity Tick() {
         if (p->dirty && now >= p->retryRender)
             Render(*p);
     }
-    return moving       ? Activity::Moving
-           : animatable ? Activity::Idle
+    // A playing video is looked at every frame for its next one.
+    return moving || playing ? Activity::Moving
+           : animatable      ? Activity::Idle
                         : Activity::Dormant;
 }
 
@@ -2711,7 +4123,7 @@ void Rebuild(const std::vector<Display>& layout,
     g_parent = parent;
     g_icons = icons;
     g_span = span;
-    g_canvas = WantsCanvas(span);
+    g_canvas = WantsCanvas(span || SpansMedia());
     // The bounding box of every monitor, as Windows uses for Span.
     g_canvasRect = {};
     for (size_t i = 0; i < layout.size(); ++i) {
@@ -2745,30 +4157,36 @@ void Rebuild(const std::vector<Display>& layout,
     if (g_parent) {
         Wh_Log(L"Desktop layout: %s",
                g_icons ? L"layered (Progman)" : L"classic (WorkerW)");
-        Wh_Log(L"Monitors: %s, wallpaper %s, bounds=(%ld,%ld,%ld,%ld)",
+        Wh_Log(L"Monitors: %s, wallpaper %s, Windows wallpaper %s, "
+               L"bounds=(%ld,%ld,%ld,%ld)",
                g_canvas ? L"one canvas" : L"separate",
+               SpansMedia() ? L"one media across all monitors"
+               : g_wallpaperMode == Wallpaper::Each ? L"one media per monitor"
+                                                    : L"Windows'",
                g_span ? L"spanned" : L"per monitor", g_canvasRect.left,
                g_canvasRect.top, g_canvasRect.right, g_canvasRect.bottom);
-        // Settings per monitor first: a spanned image needs the largest
+        // Settings per monitor first: spanned media needs the largest
         // travel to size the shared canvas.
+        const std::vector<std::wstring> media = AssignMedia(layout);
         std::vector<std::pair<const Display*, Options>> planned;
         int marginX = 0, marginY = 0;
-        for (const auto& d : layout) {
+        for (size_t i = 0; i < layout.size(); ++i) {
+            const Display& d = layout[i];
             Wh_Log(
-                L"Monitor %s, rect=(%ld,%ld,%ld,%ld), id=%s, hdr=%d, "
-                L"sdrWhite=%lu nits",
-                d.name.c_str(), d.rect.left, d.rect.top, d.rect.right,
-                d.rect.bottom, d.id.c_str(), d.hdr ? 1 : 0,
-                static_cast<unsigned long>(d.sdrWhiteLevel * 80 / 1000));
+                L"Monitor %s \"%s\", rect=(%ld,%ld,%ld,%ld), id=%s, hdr=%d, "
+                L"sdrWhite=%lu nits, media=%s",
+                d.name.c_str(), Label(d, layout).c_str(), d.rect.left,
+                d.rect.top, d.rect.right, d.rect.bottom, d.id.c_str(),
+                d.hdr ? 1 : 0,
+                static_cast<unsigned long>(d.sdrWhiteLevel * 80 / 1000),
+                media[i].empty() ? L"(Windows wallpaper)" : media[i].c_str());
             Options options = OptionsFor(d);
             if (!options.enabled)
                 continue;
-            if (g_canvas) {
-                std::wstring image = std::move(options.image);
+            if (g_canvas)
                 options = g_canvasOptions;
-                options.image = std::move(image);
-            }
-            if (g_span && options.image.empty()) {
+            options.image = media[i];
+            if (SpansMedia() || (g_span && options.image.empty())) {
                 marginX = std::max(marginX, options.x);
                 marginY = std::max(marginY, options.y);
             }
@@ -2797,8 +4215,8 @@ void Rebuild(const std::vector<Display>& layout,
             p->height = d.rect.bottom - d.rect.top;
             if (p->width <= 0 || p->height <= 0)
                 continue;
-            p->spanned = g_span && options.image.empty();
-            // A monitor with its own picture has no shared image to line up
+            p->spanned = SpansMedia() || (g_span && options.image.empty());
+            // A monitor with its own media has nothing shared to line up
             // with: it tilts about its own center (with the shared tilt).
             const bool shared = g_canvas && p->spanned;
             PlacePerspective(*p, shared ? &g_canvasRect : nullptr,
@@ -2908,6 +4326,9 @@ bool ArmFrameTimer(HANDLE timer, double deadline) {
 
 DWORD WINAPI RenderThread(void*) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    g_mf = SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
+    if (!g_mf)
+        Wh_Log(L"Media Foundation unavailable; videos are not played");
     using SetDpiProc = HANDLE(WINAPI*)(HANDLE);
     auto setDpi =
         reinterpret_cast<SetDpiProc>(reinterpret_cast<void*>(GetProcAddress(
@@ -2935,7 +4356,7 @@ DWORD WINAPI RenderThread(void*) {
         g_loaderThread =
             CreateThread(nullptr, 0, LoaderThread, nullptr, 0, nullptr);
         if (!g_loaderThread)
-            Wh_Log(L"Loader thread unavailable; images load synchronously");
+            Wh_Log(L"Loader thread unavailable; media loads synchronously");
         if (FAILED(
                 D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2d)))
             Wh_Log(L"Direct2D initialization failed; the mod stays idle");
@@ -3010,6 +4431,7 @@ DWORD WINAPI RenderThread(void*) {
         }
         g_rebuilding = true;
         StopLoader();
+        StopFx();
         if (frameTimer) {
             CancelWaitableTimer(frameTimer);
             CloseHandle(frameTimer);
@@ -3046,6 +4468,10 @@ DWORD WINAPI RenderThread(void*) {
     }
     g_loadLockReady = false;
     DeleteCriticalSection(&g_loadLock);
+    g_videos.clear();
+    if (g_mf)
+        MFShutdown();
+    g_mf = false;
     if (dpi && setDpi)
         setDpi(dpi);
     if (SUCCEEDED(com))
