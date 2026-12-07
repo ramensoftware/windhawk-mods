@@ -15,349 +15,77 @@
 
 ![WindowStack in action](https://i.imgur.com/CZREiUc.png)
 
-**Keep the windows you care about on top, in the order you like, without hunting
-for them.**
+Pin your important windows, keep them in order, and arrange them when you need a
+clean layout.
 
-WindowStack stays out of your way until you need it. Pin a window with one
-click, and a small glass pill appears at the edge of your screen to keep all
-your pinned windows together. Bring one forward, drag it up or down in the list,
-or scroll from one to the next. If you want, WindowStack can also remember where
-your windows were and put them back next time.
+## Quick start
 
-## Getting started
+1. **Pin a window**: click the pin button near a window's minimize/maximize/close
+   buttons (or press `Ctrl+Alt+Shift+P`).
+2. **Open the pill**: after 2+ windows are pinned, a small pill appears at the
+   screen edge. Use it to switch, reorder, or unpin windows.
+3. **Arrange windows (optional)**: press `Ctrl+Alt+Shift+C` to tile pinned
+   windows into a collage layout. Press again to restore them.
 
-1. Click the pin button in a window's title bar. The window stays on top.
-2. Pin a second window. The pill slides in at the edge of the screen.
-3. Use the small arrow above the dots to open the list. Hover or click it,
-depending on your settings. Click a row to bring that window forward, or scroll
-over the dots to cycle through them.
+## What it does
 
-That is all you need. The rest of this page explains the details.
+- **Always-on-top pinning**: pin/unpin windows from the title bar or a hotkey.
+- **Window pill**: a compact edge pill showing pinned windows. Click to focus,
+  drag rows to reorder, scroll dots to cycle, and use the gear menu for quick
+  options.
+- **Collage layouts**: tile only the pinned windows on the pill's monitor, with
+  layout presets, draggable dividers, swap-by-drag, and a layout panel.
+- **Remember windows (optional)**: can restore saved position/size, maximized
+  state, and pinned order when windows reopen (restore-on-open is off by default).
 
-## What you can do
+## Default shortcuts
 
-### Pin any window on top
-A small pin button appears next to the minimize, maximize and close buttons of
-your windows. Click it and the window stays above everything else. Click again
-to unpin. The same thing works from the keyboard (see Hotkeys).
-
-### The pill
-* It stays out of sight until you pin a **second** window, then slides in at the
-edge of your screen.
-* **Collapsed**, it is a tiny handle with one dot for each pinned window.
-* **Expanded**, it lists your pinned windows. Click a row to bring that window
-forward, click the pin icon on a row to unpin it, or drag a row up or down to
-change the order. The window at the top of the list is the one on top of the
-others.
-* Drag the handle or the header up and down to move the pill. Your position is
-remembered for each monitor.
-* Click the **gear** (or right-click the header) for quick options: display
-style, screen edge, theme, monitor, reset position, unpin everything, and clear
-saved window positions.
-
-### Choose how the list looks
-* **Icon + application name** for a compact list, or
-* **Application name + thumbnail** for a small live preview of each window.
-
-### Switch windows with the mouse wheel
-Put the cursor on the dots of the collapsed pill and scroll. Each notch brings
-the next (or previous) pinned window to the front and shows its name. The wheel
-is only captured while your cursor is on the pill, so scrolling anywhere else is
-never affected.
-
-### Open the pill on hover
-With "Open the pill by" set to Hover, a small chevron button sits above the
-dots. Rest the cursor on that button to expand the pill. Resting on the dots
-never expands it, so the mouse wheel stays free there.
-
-### Keep your windows where you put them
-WindowStack can save where each window is: its position, size, maximized state,
-monitor, and whether it was pinned. Turn on "Put windows back where they were"
-and windows reopen in that spot. If a monitor is unplugged, restored windows
-come back on a visible part of your main screen instead of off-screen. Restoring
-is off by default because moving a window right after it opens can look like a
-jump.
-
-### How it compares to similar mods
-- **Always On Top Windows** pins and unpins the active window with a hotkey,
-draws a highlight border and offers opacity shortcuts. WindowStack adds the
-title-bar pin button, the glass pill that lists, reorders and cycles pinned
-windows, and mouse-wheel cycling.
-- **Where I Left It** remembers position and size for an opt-in list of apps.
-WindowStack has one switch for every app and also restores the pinned state and
-order. If you use that mod, turn off "Remember where windows were" here so both
-mods do not save the same window.
-- **Window Rules** has a per-app "keep on top" rule, which overlaps with
-pinning.
-- **Tiling Helper** tiles the windows on the current monitor in a Master+Stack
-layout with adjustable ratios and hotkeys. WindowStack's collage is different:
-it arranges only the pinned windows, offers preset layouts per window count,
-and adds on-screen dividers and a layout panel. Collage is also temporary and
-can be turned off to put the windows back.
-
-WindowStack is a separate mod because the pill-based stack manager (the list,
-drag reordering, live previews and wheel cycling) is not available in those
-mods, and the pin button needs its own per-window overlay. The position memory
-belongs here because it also restores which windows were pinned and their order,
-which the other mods do not track. The collage is built around the pinned set
-and the pill, not as a general desktop tiler.
-
-### Made for Windows
-Real Windows glass (the same system blur Windows uses) with a tint, soft light
-along the edge, a gentle shadow, rounded corners, and spring animations that run
-at your monitor's refresh rate. Dark and light themes, optional extra blur and
-color boost, and it respects Windows' "reduce animations" and "transparency
-effects" settings.
-
-## Shortcuts at a glance
-
-### Keyboard
-Set or clear every hotkey in the mod settings. Each one needs at least one of
-Ctrl, Alt, Shift or Win, plus a key (letters, numbers, F1 to F24, arrows, Home,
-End, PageUp, PageDown, Space or Tab). Leave a box empty to turn that hotkey off.
-
-| Default | What it does |
+| Shortcut | Action |
 |---|---|
-| Ctrl+Alt+Shift+P | Pin or unpin the window you are using |
-| Ctrl+Alt+Shift+W | Show or hide the pill |
-| (not set) | Bring the next pinned window forward |
-| (not set) | Bring the previous pinned window forward |
-| Ctrl+Alt+Shift+C | Arrange the pinned windows in a collage, or go back to normal |
-| Ctrl+Alt+Shift+L | Open or close the collage panel |
-| (not set) | Switch to the next collage layout (and arrange if needed) |
+| `Ctrl+Alt+Shift+P` | Pin/unpin the active window |
+| `Ctrl+Alt+Shift+W` | Show/hide the pill |
+| `Ctrl+Alt+Shift+C` | Arrange pinned windows / return to normal |
+| `Ctrl+Alt+Shift+L` | Open/close collage panel |
+| (not set) | Next / previous pinned window, next collage layout |
 
-**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr types
-a character (for example AltGr+W types `|` on Czech and Hungarian keyboards), a
-Ctrl+Alt hotkey can block that character. Pick another combination if this
-affects you. If a hotkey does nothing, another program probably owns it.
+You can change or clear any hotkey in settings. Hotkeys need Ctrl/Alt/Shift/Win
+plus a key.
 
-### Mouse
-| Where | Action | Result |
-|---|---|---|
-| Pin button on a window | Click | Pin or unpin that window |
-| Collapsed pill, dots | Scroll the wheel | Bring the next or previous pinned window forward |
-| Collapsed pill, expand button | Rest the cursor on it (hover mode) | Open the pill |
-| Collapsed pill | Click | Open the pill |
-| Collapsed pill or header | Drag up or down | Move the pill along the edge |
-| Expanded pill, a row | Click | Bring that window forward |
-| Expanded pill, pin icon on a row | Click | Unpin that window |
-| Expanded pill, a row | Drag up or down | Change the order and the stacking |
-| Expanded pill | Scroll the wheel | Scroll a long list, or cycle windows if the list fits |
-| Header, arrow button | Click | Collapse the pill |
-| Header, layout button | Click | Open or close the collage panel |
-| Header, gear (or right-click the header) | Click | Open the quick menu |
-| Tiled window's title bar | Drag onto another tile | Swap the two windows |
-| Divider between tiles | Drag | Resize the windows on both sides |
-
-## The quick menu (the gear)
-The gear opens a compact menu next to the pill. It has two columns, so every
-option fits on screen. Click an option to apply it, click outside the menu to
-close it. Choices from this menu are applied immediately and take priority over
-the same setting in Windhawk until you change that setting in Windhawk again.
-
-* **Display** - list windows as icon and name, or as name and thumbnail.
-* **Dock to** - left edge or right edge of the screen.
-* **Theme** - Follow Windows, Glass (the dark look) or Light.
-* **Show on** - the main monitor, or the monitor of the window you are using.
-* **Open the pill by** - hovering the expand button, or clicking only.
-* **Window previews** - live previews, snapshots, or off.
-* **Collage** - Arrange windows (or Back to normal), Open collage panel,
-  Include minimized windows, Re-flow when a window is minimized.
-* **Reset pill position** - puts the pill back at its default height on the
-  monitor it is on.
-* **Unpin all windows** - unpins everything at once.
-* **Clear saved window positions** - forgets every saved window position. See
-  "Remember where windows were" below.
-
-## Collage layouts
-Press the collage hotkey (or click the layout button in the pill header) and
-your pinned windows tile themselves across the screen. Press it again and every
-window goes back exactly where it was.
-
-* **Layouts for every count.** Each number of pinned windows has its own set of
-  layouts, for example four columns, a 2x2 grid, or one big window with three
-  beside it. Counts from 2 to 8 have several presets, counts from 9 to 12 use an
-  automatic grid. Pick a layout in the collage panel, or step through them with
-  the "Next collage layout" hotkey. WindowStack remembers your choice for each
-  count.
-* **Magnetic dividers.** Thin handles sit between the tiled windows. Drag one to
-  resize the windows on both sides together. It snaps to halves, thirds and
-  quarters when you get close. Sizes are remembered for each layout, and "Reset
-  sizes" in the panel brings back the preset sizes.
-* **Swap windows.** Drag a tiled window by its title bar onto another tile, or
-  drag the tiles in the panel. Swapping also reorders the list in the pill. Drop
-  a window anywhere else and it snaps back to its tile.
-* **The panel.** Opens in its own glass window with a miniature of your screen,
-  the layouts for your window count, an Arrange button and a Reset sizes button.
-  Changes show up on your real windows as you make them. Click outside the panel
-  to close it.
-* **Keeps up with you.** Pin, unpin, minimize or close a window and the collage
-  re-flows to fit.
-* **Minimized windows.** "Include minimized windows" gives a minimized window
-  its own tile, shows it in the panel and brings it back when you arrange. If it
-  is off, a minimized window leaves the layout. "Re-flow when a window is
-  minimized" then decides what the others do: rearrange into the layout for the
-  smaller number of windows (on), or stay where they are and leave the tile
-  empty until the window returns (off).
-
-**Limits of the collage**
-* At most 12 windows are tiled. It needs at least two.
-* The collage fills the monitor the pill is on. Pinned windows on other monitors
-  are not moved.
-* A window with a minimum size larger than its tile is centered in the tile, so
-  it can overlap a neighbour a little. Windows that cannot be resized are
-  centered at their own size.
-* Windows running as administrator are skipped.
-* While a collage is arranged, saved positions are not updated, and clicking or
-  cycling to a window does not change its place in the list.
-
-## Settings reference
-Everything below is in the mod settings. Defaults are shown in brackets.
-
-### Pin button and pill
-* **Show a pin button on windows** [on] - Adds the small pin button next to the
-  minimize, maximize and close buttons. *Limits:* Windows has no way to add a
-  real title-bar button to another program, so this is a small overlay placed
-  where the standard buttons usually are. Apps with their own custom title bar
-  can put the overlay in the wrong spot. It hides for minimized, full-screen and
-  very narrow windows, and never appears on windows running as administrator.
-* **Windows without the pin button** [empty] - A list of exe names or window
-  classes (for example `chrome.exe;WindowsTerminal`), separated by commas or
-  semicolons, that should not get the pin button. Not case sensitive. *Limits:*
-  it only hides the button. You can still pin those windows with the hotkey or
-  from the pill.
-* **Show the pill automatically** [on] - The pill appears by itself when two or
-  more windows are pinned. If off, use the show or hide hotkey. *Limits:* the
-  pill never shows for fewer than two pinned windows.
-* **Screen edge** [right] - The left or right edge of the screen. The vertical
-  position is set by dragging.
-* **Show the pill on** [main monitor] - Always the main monitor, or the monitor
-  of the window you are using. *Limits:* when following your window the pill
-  waits about a third of a second before moving, so a quick Alt+Tab does not make
-  it hop. It hides while a full-screen app is active on its monitor.
-* **Open the pill by** [hovering the expand button] - Hover shows a small
-  expand button above the dots, and resting the cursor on it opens the pill. The
-  dots stay free for the mouse wheel. Click only opens it when you click.
-  *Limits:* in hover mode, scrolling on the button cancels the opening for a
-  moment so the wheel keeps cycling.
-* **Close the pill by itself** [on] - Collapses the pill after you stop using
-  it. If off, it stays open until you click the arrow. *Limits:* it never closes
-  while you are dragging or while the quick menu is open.
-* **Close delay for click mode** [4 seconds, 1 to 60] - How long to wait before
-  closing when you opened the pill by clicking. In hover mode the pill closes
-  shortly after the cursor leaves, whatever this says.
-* **Clicked windows move to the top of the list** [on] - Bringing a pinned
-  window forward also makes it first in the list. Turn it off to keep exactly the
-  order you set by dragging. *Limits:* ignored while a collage is arranged,
-  because the order decides each window's tile.
-* **How to list pinned windows** [icon and name] - A compact icon-and-name list,
-  or names with a small preview.
-* **Window previews** [live] - Used when the list shows previews. Live is
-  smooth but uses a little more power. Snapshots refresh about every four
-  seconds. Off shows icons only. *Limits:* minimized windows always show their
-  icon. Some windows (for example games or video players) can show blank
-  previews, and snapshots can be blank for windows that draw on the GPU.
-
-### Look and feel
-* **Color theme** [follow Windows] - Follow your Windows setting, Glass (dark)
-  or Light.
-* **Smooth animations** [on] - Slides, springs and fades. Turn off for instant
-  changes. Windows' own "reduce animations" setting is always respected.
-* **Glass blur effect** [on] - Blurs what is behind the pill like frosted glass.
-  *Limits:* it turns itself off, and a solid color is used instead, when Windows
-  has "Transparency effects" turned off or Energy saver is on. It needs a
-  recent Windows 10 or Windows 11.
-* **Glass tint strength** [60, 5 to 95] - How much color is laid over the glass.
-  Lower is clearer, higher is more solid and easier to read over busy
-  backgrounds.
-* **Extra blur** [0, 0 to 100] - Adds more blur on top of Windows' own. 0 keeps
-  the standard Windows blur. *Limits:* needs glass. If Windows refuses the
-  effect, the standard blur is used and the Windhawk log says so.
-* **Glass color boost** [100, 100 to 200] - Makes the colors showing through the
-  glass more vivid. 100 is natural.
-* **Soft shadow** [on] - A gentle shadow around the pill, menu and panel.
-  *Limits:* drawn with the glass, so it disappears when glass is off.
-
-### Remembering windows
-* **Remember where windows were** [on] - Saves each window's position, size,
-  maximized state, monitor and pinned state so they can be restored later.
-  *Limits:* windows are matched by program, window class and a hash of the
-  title. If two windows look the same and could be confused, WindowStack does not
-  guess. Positions are saved in pixels and are not rescaled if you move between
-  monitors with different scaling. Saving pauses for a few seconds after a
-  monitor or power change, so unplugging a screen does not overwrite your
-  layout. About the last 400 windows are kept. Windows running as administrator
-  are not saved. Only hashes of titles are stored, never the titles.
-* **Put windows back where they were** [off] - When an app opens, move it back
-  to its saved spot. *Limits:* off by default because moving a window right
-  after it opens can look like a jump. It only affects windows that open after
-  WindowStack started, and it only does this once per window. Windows that
-  cannot be resized are moved but not resized. If a saved monitor is gone, the
-  window is placed on a visible part of your main screen.
-* **Restore maximized windows** [on] - Reopen windows maximized if they were
-  maximized last time. The window is placed first and then maximized, so it
-  maximizes on the right monitor.
-* **Restore pinned windows** [on] - Pin windows again automatically, in the
-  same order, if they were pinned last time. *Limits:* when the mod is turned off
-  or reloaded, windows are unpinned, and pinned again when it starts.
-* **Clear saved window positions** (quick menu) - Forgets all saved positions,
-  writes the change straight away and shows a message. What is pinned right now
-  stays pinned. Windows that are open start being remembered again the next time
-  you move or resize them.
-
-### Collage
-* **Space between tiled windows** [8 pixels, 0 to 40] - The gap around and
-  between windows. The dividers sit in this gap. It scales with display scaling.
-* **Include minimized windows in the collage** [off] - Minimized pinned windows
-  keep a tile and show in the panel (dimmed, marked Minimized). They are brought
-  back when you arrange, and minimized again when you go back to normal if they
-  were minimized before.
-* **Re-flow the collage when a window is minimized** [on] - When a window in the
-  collage is minimized, the others rearrange into the layout for the smaller
-  number of windows. If off, the others stay put and its tile stays empty until
-  it returns. *Limits:* only applies when minimized windows are not included.
-
-### Hotkeys
-* **Hotkey - show or hide the pill** [Ctrl+Alt+Shift+W]
-* **Hotkey - pin or unpin the active window** [Ctrl+Alt+Shift+P] - *Limits:*
-  it does nothing on the taskbar, desktop and similar shell windows, and shows a
-  message for windows running as administrator.
-* **Hotkey - next pinned window** [empty] and **previous pinned window** [empty]
-  - Cycle with the keyboard. Repeated presses within about two seconds walk
-  through the list in order, even though each selected window moves to the top.
-* **Hotkey - arrange in a collage, or back to normal** [Ctrl+Alt+Shift+C]
-* **Hotkey - open the collage panel** [Ctrl+Alt+Shift+L]
-* **Hotkey - next collage layout** [empty] - Steps through the layouts for your
-  current number of pinned windows, and arranges them if they are not arranged
-  yet.
+**AltGr note:** Windows reports AltGr as Ctrl+Alt (and AltGr+Shift as
+Ctrl+Alt+Shift). On some keyboard layouts this can conflict with typed
+characters, so choose a different combo if needed.
 
 ## Good to know
-* Windows that run **as administrator** cannot be pinned, moved or tiled.
-  Windows blocks this on purpose, and you will see a short message if you try.
-* Some apps draw their own title bar. The pin button is placed where the
-  standard buttons usually are. If it covers the app's own buttons, add the
-  app's exe name to "Windows without the pin button", or use the hotkey or the
-  pill instead.
-* The pill hides itself while a full-screen app is active on its monitor.
-* Quick settings you change from the pill's gear menu win over the same setting
-  in Windhawk until you change that setting in Windhawk again.
-* Your saved positions and choices live in Windhawk's per-mod storage folder,
-  which Windhawk removes when you uninstall the mod. Only hashes of window
-  titles are stored there, never the titles themselves.
 
-## Troubleshooting
-* **No glass, just a flat color** - check Windows Settings > Personalization >
-  Colors > Transparency effects, and that "Glass blur effect" is on in the mod
-  settings. The Windhawk log says why glass could not start.
-* **A window will not pin** - it is probably running as administrator.
-* **A hotkey does nothing** - another program may already own it. Pick a
-  different combination.
-* **Tiled windows overlap a little** - the app has a minimum size larger than
-  its tile. Choose a layout with bigger tiles or pin fewer windows.
-* **Windows did not go back to their places** - turn on "Put windows back where
-  they were". It is off by default.
+- Windows running as **administrator** can't be controlled by a non-elevated tool
+  (pin/move/tile may be blocked by Windows).
+- Some apps use custom title bars; if the pin overlay overlaps their buttons,
+  add the app to **Windows without the pin button** and use the hotkey/pill.
+- Glass blur follows Windows transparency/energy-saver settings; if unavailable,
+  WindowStack falls back to a solid style.
+- Position restore is optional and conservative (off by default) to avoid moving
+  windows unexpectedly when they open.
+
+## Why a separate mod (overlap)
+
+This mod overlaps partly with existing mods, but combines a different workflow:
+
+- **Always On Top Windows**: provides pin/unpin hotkey/border/menu options.
+  WindowStack adds a title-bar pin overlay plus a pinned-window pill (list,
+  reorder, cycle, quick actions).
+- **Where I Left It**: remembers geometry for selected apps. WindowStack can
+  restore geometry for all apps (optional) and also restores pinned state/order.
+- **Tiling Helper**: tiles windows on a monitor with a tiling layout. WindowStack
+  collage tiles only the user-selected pinned set, with per-count presets,
+  dividers, swap, and undo back to original positions.
+- **Window Rules**: can set per-app always-on-top rules (partial overlap).
+
+Why separate: the core UX is the **pinned set** managed by one pill (pin button +
+ordered stack + cycling + collage for that same set). Splitting this across
+separate mods would lose that single workflow. If maintainers prefer, parts of
+this can still be consolidated upstream.
 */
-// ==/WindhawkModReadme==
+
 
 // ==WindhawkModSettings==
 /*
