@@ -2,12 +2,12 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.5.0
+// @version         0.5.1
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -ladvapi32 -luser32 -lshell32
+// @compilerOptions -ladvapi32 -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -51,6 +51,12 @@ for changes. The Windows color scheme is not changed and nothing is written to t
 registry. The cursors are replaced in memory only; in light mode, and when the mod is
 disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 
+Something else can replace the cursors after the mod set them. When you sign in, Windows
+loads the registry scheme at about the same moment the mod starts, and no theme change
+follows if the theme did not change. For about four minutes after every pass the mod
+checks that its cursors are still on the system and applies the theme again if they are
+not. The mod notes `lastStart`, `lastRepair` and `repairCount` in its own storage.
+
 ## Notes
 
 - With an empty "Light cursor scheme", keep a light scheme (for example "Windows Default")
@@ -81,8 +87,10 @@ disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 #include <shellapi.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -123,9 +131,27 @@ struct Settings {
     DWORD delayMs = 400;
 };
 
-// Guards g_settings and every cursor change.
+// The pixels of a cursor (color and mask bitmaps as 32-bit rows), used to compare what
+// the mod put on a system cursor with what the system shows later.
+using CursorImage = std::vector<BYTE>;
+
+struct ExpectedCursor {
+    DWORD systemId;
+    CursorImage image;
+};
+
+// After a pass the mod checks that its cursors are still there, because something else
+// can replace them: while signing in, Windows loads the registry scheme at about the
+// same moment the mod makes its first and only pass, since no theme change follows
+// when the theme did not change. The wait before each check doubles.
+constexpr DWORD kVerifyDelaysMs[] = {1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000};
+
+// Guards g_settings, g_expected, g_applyIncomplete and every cursor change.
 std::mutex g_mutex;
 Settings g_settings;
+// What the last pass put on the system cursors, and whether a cursor could not be set.
+std::vector<ExpectedCursor> g_expected;
+bool g_applyIncomplete = false;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_watchThread = nullptr;
 
@@ -200,19 +226,93 @@ bool ReadSchemePaths(std::wstring name, std::vector<std::wstring>& paths) {
     return false;
 }
 
+// Reads the pixels of a cursor. Returns false if they cannot be read.
+bool ReadCursorImage(HCURSOR cursor, CursorImage& image) {
+    ICONINFO info{};
+    if (!GetIconInfo(cursor, &info)) {
+        return false;
+    }
+
+    bool ok = true;
+    image.clear();
+    HDC dc = GetDC(nullptr);
+    for (HBITMAP bitmap : {info.hbmColor, info.hbmMask}) {
+        if (!bitmap) {
+            continue;
+        }
+
+        BITMAP header{};
+        GetObjectW(bitmap, sizeof(header), &header);
+
+        BITMAPINFO bitmapInfo{};
+        bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
+        bitmapInfo.bmiHeader.biWidth = header.bmWidth;
+        bitmapInfo.bmiHeader.biHeight = -header.bmHeight;  // Top-down rows.
+        bitmapInfo.bmiHeader.biPlanes = 1;
+        bitmapInfo.bmiHeader.biBitCount = 32;
+        bitmapInfo.bmiHeader.biCompression = BI_RGB;
+
+        const size_t offset = image.size();
+        image.resize(offset + static_cast<size_t>(header.bmWidth) * header.bmHeight * 4);
+        if (!GetDIBits(dc, bitmap, 0, header.bmHeight, image.data() + offset, &bitmapInfo,
+                       DIB_RGB_COLORS)) {
+            ok = false;
+        }
+    }
+    ReleaseDC(nullptr, dc);
+
+    if (info.hbmColor) {
+        DeleteObject(info.hbmColor);
+    }
+    if (info.hbmMask) {
+        DeleteObject(info.hbmMask);
+    }
+    return ok && !image.empty();
+}
+
+// Same size, and at most 1% of the bytes differ by more than a few levels.
+bool SameImage(const CursorImage& a, const CursorImage& b) {
+    if (a.empty() || a.size() != b.size()) {
+        return false;
+    }
+
+    size_t different = 0;
+    for (size_t i = 0; i < a.size(); i++) {
+        if (std::abs(static_cast<int>(a[i]) - static_cast<int>(b[i])) > 8) {
+            different++;
+        }
+    }
+    return different * 100 <= a.size();
+}
+
+// True if the system cursor with this id still shows the image. The system cursor is
+// shared by all processes, so this can be read from the tool process.
+bool SystemCursorMatches(DWORD systemId, const CursorImage& expected) {
+    HCURSOR current = LoadCursorW(nullptr, MAKEINTRESOURCEW(systemId));
+    CursorImage actual;
+    return current && ReadCursorImage(current, actual) && SameImage(expected, actual);
+}
+
+bool IsAnimated(const std::wstring& path) {
+    return path.size() >= 4 && _wcsicmp(path.c_str() + path.size() - 4, L".ani") == 0;
+}
+
 // Loads each cursor of the scheme and puts it on the system cursor. The scheme selected
 // in Mouse settings is reloaded first, so a cursor whose path is empty or whose file
 // cannot be loaded, and a scheme that is not found, show that scheme and not the cursors
-// of the previous pass. Caller must hold g_mutex.
-void ApplyScheme(const std::wstring& schemeName) {
+// of the previous pass. The cursors that were set are added to g_expected. Returns false
+// if a cursor failed in a way that a later retry can fix. A missing file or scheme is a
+// settings problem and does not count. Caller must hold g_mutex.
+bool ApplyScheme(const std::wstring& schemeName) {
     SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
 
     std::vector<std::wstring> paths;
     if (!ReadSchemePaths(schemeName, paths)) {
         Wh_Log(L"Cursor scheme \"%s\" not found", schemeName.c_str());
-        return;
+        return true;
     }
 
+    bool allSet = true;
     const int size = GetSystemMetrics(SM_CXCURSOR);
     for (size_t i = 0; i < ARRAYSIZE(kRoleIds) && i < paths.size(); i++) {
         const std::wstring& path = paths[i];
@@ -223,32 +323,110 @@ void ApplyScheme(const std::wstring& schemeName) {
         HCURSOR cursor = static_cast<HCURSOR>(
             LoadImageW(nullptr, path.c_str(), IMAGE_CURSOR, size, size, LR_LOADFROMFILE));
         if (!cursor) {
-            Wh_Log(L"Cannot load %s (error %lu)", path.c_str(), GetLastError());
+            const DWORD error = GetLastError();
+            Wh_Log(L"Cannot load %s (error %lu)", path.c_str(), error);
+            if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
+                allSet = false;
+            }
             continue;
         }
+
+        // An animated cursor shows another frame at every read, so it cannot be compared.
+        // The pixels are read before SetSystemCursor, which destroys the handle.
+        CursorImage image;
+        const bool comparable = !IsAnimated(path) && ReadCursorImage(cursor, image);
 
         // On success SetSystemCursor takes ownership of the handle. On failure we
         // still own it and must destroy it.
         if (!SetSystemCursor(cursor, kRoleIds[i])) {
             Wh_Log(L"SetSystemCursor failed for %s (error %lu)", path.c_str(), GetLastError());
             DestroyCursor(cursor);
+            allSet = false;
+            continue;
+        }
+
+        if (comparable) {
+            g_expected.push_back({kRoleIds[i], std::move(image)});
         }
     }
+    return allSet;
 }
 
-void ApplyCurrentTheme() {
-    std::lock_guard<std::mutex> lock(g_mutex);
+// Caller must hold g_mutex.
+void ApplyCurrentThemeLocked() {
+    g_expected.clear();
+    g_applyIncomplete = false;
 
     if (IsLightTheme()) {
         if (g_settings.lightScheme.empty()) {
             // The scheme the user selected in Mouse settings.
             SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
         } else {
-            ApplyScheme(g_settings.lightScheme);
+            g_applyIncomplete = !ApplyScheme(g_settings.lightScheme);
         }
     } else {
-        ApplyScheme(g_settings.darkScheme);
+        g_applyIncomplete = !ApplyScheme(g_settings.darkScheme);
     }
+
+    // Keep only the cursors the system shows as they were set. One that already looks
+    // different, for example because the system scaled it, would look like a reset at
+    // every check.
+    g_expected.erase(std::remove_if(g_expected.begin(), g_expected.end(),
+                                    [](const ExpectedCursor& expected) {
+                                        const bool matches =
+                                            SystemCursorMatches(expected.systemId, expected.image);
+                                        if (!matches) {
+                                            Wh_Log(L"Cursor %lu cannot be verified", expected.systemId);
+                                        }
+                                        return !matches;
+                                    }),
+                     g_expected.end());
+}
+
+void ApplyCurrentTheme() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ApplyCurrentThemeLocked();
+}
+
+// True if the last pass is complete and its cursors are still on the system. Caller
+// must hold g_mutex.
+bool CursorsStillApplied() {
+    if (g_applyIncomplete) {
+        return false;
+    }
+
+    for (const ExpectedCursor& expected : g_expected) {
+        if (!SystemCursorMatches(expected.systemId, expected.image)) {
+            Wh_Log(L"Cursor %lu was replaced", expected.systemId);
+            return false;
+        }
+    }
+    return true;
+}
+
+// Writes the local time to the mod storage (Wh_SetStringValue), so what happened at
+// sign-in can be read afterwards. Best effort. The values land under
+// HKLM\SOFTWARE\Windhawk\Engine\ModsWritable\local@cursor-theme-sync\LocalStorage.
+void RecordTime(PCWSTR name) {
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    wchar_t text[32];
+    swprintf_s(text, L"%04d-%02d-%02d %02d:%02d:%02d", now.wYear, now.wMonth, now.wDay,
+               now.wHour, now.wMinute, now.wSecond);
+    Wh_SetStringValue(name, text);
+}
+
+// Applies the theme again if something replaced the cursors of the last pass.
+void RepairIfReplaced() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (CursorsStillApplied()) {
+        return;
+    }
+
+    Wh_Log(L"The cursors were replaced after the last pass; applying again");
+    ApplyCurrentThemeLocked();
+    Wh_SetIntValue(L"repairCount", Wh_GetIntValue(L"repairCount", 0) + 1);
+    RecordTime(L"lastRepair");
 }
 
 DWORD CurrentDelayMs() {
@@ -294,9 +472,19 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
 
     // First pass, after arming: the initial theme and any change during it are covered.
     ApplyCurrentTheme();
+    size_t verifyStep = 0;
 
     while (armed) {
-        if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) != WAIT_OBJECT_0) {
+        // While checks are scheduled, a timeout is a check, not a change.
+        const DWORD timeout =
+            verifyStep < ARRAYSIZE(kVerifyDelaysMs) ? kVerifyDelaysMs[verifyStep] : INFINITE;
+        const DWORD result = WaitForMultipleObjects(2, handles, FALSE, timeout);
+        if (result == WAIT_TIMEOUT) {
+            verifyStep++;
+            RepairIfReplaced();
+            continue;
+        }
+        if (result != WAIT_OBJECT_0) {
             break;  // Stop requested or wait failed.
         }
 
@@ -311,6 +499,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
             break;
         }
         ApplyCurrentTheme();
+        verifyStep = 0;  // The checks start again after every pass of a theme change.
     }
 
     CloseHandle(changed);
@@ -331,6 +520,8 @@ BOOL WhTool_ModInit() {
         Wh_Log(L"CreateEventW failed (error %lu)", GetLastError());
         return FALSE;
     }
+
+    RecordTime(L"lastStart");
 
     // The initial theme is applied by the watcher thread, after the change
     // notification is armed, so a change during the first pass is not lost.
