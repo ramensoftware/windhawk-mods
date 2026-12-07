@@ -51,6 +51,16 @@ The selection stays when you lift your fingers: hold two fingers on it again to
 drag it somewhere.
 Start on anything else (a file, a window, a picture) and it drags as usual.
 
+The mod only knows about text it selected itself. A hold on text you selected
+another way (keyboard, mouse, a double-tap) starts a new word selection instead of
+picking it up. Turn off "Select whole words" if you'd rather drag those.
+
+If you use Mouse Without Borders or a similar tool, turn on "Stay off the screen
+edges", so a drag doesn't carry the pointer over to another PC. It's off by default
+because it gets in the way of snapping windows to the screen edges and of an
+auto-hidden taskbar. It doesn't cover the moment after you lift your fingers, when
+one finger moves the pointer.
+
 To copy instead of move, tap a third finger on the touchpad while dragging. The ring
 turns orange, and dropping the item copies it, like holding Ctrl. Tap again to go
 back to moving. If Windows' three-finger tap (Settings > Bluetooth & devices >
@@ -136,10 +146,13 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
   $description: 0 to 2000. How long a drag keeps going after you lift your fingers, so you can put them back down and carry on. 0 ends the drag as soon as they lift
 - dragWholeWords: true
   $name: Select whole words
-  $description: A drag that starts on text selects whole words, not parts of them
+  $description: A drag that starts on text selects whole words. Only text you selected this way can be picked up again; turn it off to drag text you selected another way
 - dragCopyTap: true
   $name: Third finger to copy
-  $description: While dragging, tap a third finger to copy instead of move. The ring turns orange
+  $description: While dragging, tap a third finger to copy instead of move. The ring, if it's on, turns orange
+- dragEdgeGap: false
+  $name: Stay off the screen edges
+  $description: For Mouse Without Borders and similar tools. A drag stops just short of the outer screen edges, so the pointer doesn't jump to another PC
 - dragIndicator: ring
   $name: Drag indicator
   $description: What shows that a two-finger drag has started
@@ -206,7 +219,7 @@ constexpr UINT_PTR kTapTimer = 2;    // only while a click is held back
 constexpr UINT_PTR kStaleTimer = 3;  // only while something touches the pad
 constexpr UINT_PTR kHookTimer = 4;   // removes the mouse hook once the pad is idle
 constexpr UINT_PTR kRingTimer = 5;   // only while the ring pulses or the fingers are lifted
-constexpr UINT_PTR kReleaseTimer = 6;  // only while a button-up still has to be delivered
+constexpr UINT_PTR kReleaseTimer = 6;  // only while a button-up or Ctrl release still has to be delivered
 constexpr UINT_PTR kGraceTimer = 7;  // only while a drag waits for the fingers to return
 constexpr UINT_PTR kLoneTimer = 8;   // only while a first corner tap waits for a second one
 constexpr UINT_PTR kMoveTimer = 9;   // only while a drag move waits for the one before it
@@ -235,10 +248,24 @@ constexpr DWORD kRingFrameMs = 15;
 // waits for it, at most this long, so moves can't pile up behind the pointer.
 constexpr DWORD kMoveWaitMs = 30;
 
-// A drag keeps the pointer this far off the screen's outer edges. A tool like
-// Mouse Without Borders hands the pointer to another PC when it touches one, and
-// the drag's held button with it.
+// With "Stay off the screen edges", a drag keeps the pointer this far off the
+// screen's outer edges. A tool like Mouse Without Borders hands the pointer to
+// another PC when it touches one, and the drag's held button with it.
 constexpr int kOuterGapPx = 2;
+
+// Ring colors. Copying shows in orange, or in blue if the ring is orange already.
+struct Rgb {
+    BYTE r, g, b;
+};
+constexpr Rgb kBlue = {0x3B, 0x82, 0xF6};
+constexpr Rgb kOrange = {0xF9, 0x73, 0x16};
+
+// An unassigned key, pressed between Ctrl's press and release so Windows' "show
+// the pointer when I press Ctrl" and similar tools don't count it as Ctrl alone.
+constexpr WORD kMaskKey = 0xE8;
+// A Ctrl the mod pressed and the key state still says is up, this long after
+// the press, was released by the user's own Ctrl key.
+constexpr DWORD kCopyKeySettleMs = 150;
 
 // ---------------------------------------------------------------------------
 // Settings. Written on the Windhawk thread only before the worker starts, then
@@ -257,8 +284,9 @@ struct Settings {
     DWORD dragLockMs = 0;
     bool wordSelect = true;
     bool copyTap = true;
+    bool edgeGap = false;
     bool ring = true;
-    BYTE ringR = 0x3B, ringG = 0x82, ringB = 0xF6;
+    Rgb ringColor = kBlue;
 };
 Settings g_s;
 
@@ -298,30 +326,29 @@ static void LoadSettings() {
     s.dragLockMs = Clamp(Wh_GetIntSetting(L"dragLockMs"), 0, 2000);
     s.wordSelect = Wh_GetIntSetting(L"dragWholeWords") != 0;
     s.copyTap = Wh_GetIntSetting(L"dragCopyTap") != 0;
+    s.edgeGap = Wh_GetIntSetting(L"dragEdgeGap") != 0;
 
     s.ring = wcscmp(WindhawkUtils::StringSetting::make(L"dragIndicator"), L"none") != 0;
     struct {
         PCWSTR name;
-        BYTE r, g, b;
+        Rgb rgb;
     } const colors[] = {
-        {L"blue", 0x3B, 0x82, 0xF6},   {L"green", 0x22, 0xC5, 0x5E},
-        {L"orange", 0xF9, 0x73, 0x16}, {L"red", 0xEF, 0x44, 0x44},
-        {L"white", 0xFF, 0xFF, 0xFF},
+        {L"blue", kBlue},     {L"green", {0x22, 0xC5, 0x5E}},
+        {L"orange", kOrange}, {L"red", {0xEF, 0x44, 0x44}},
+        {L"white", {0xFF, 0xFF, 0xFF}},
     };
     auto color = WindhawkUtils::StringSetting::make(L"ringColor");
     for (const auto& c : colors) {
-        if (wcscmp(color, c.name) == 0) {
-            s.ringR = c.r;
-            s.ringG = c.g;
-            s.ringB = c.b;
-        }
+        if (wcscmp(color, c.name) == 0)
+            s.ringColor = c.rgb;
     }
     g_s = s;
     Wh_Log(L"Settings: corner %s %.2fx%.2f, cornerTap %d, doubleTap %d, loneLeft %d, "
-           L"twoFingerDrag %d, hold %u ms, lift grace %u ms, words %d, copy tap %d, ring %d #%02X%02X%02X",
+           L"twoFingerDrag %d, hold %u ms, lift grace %u ms, words %d, copy tap %d, edge gap %d, "
+           L"ring %d #%02X%02X%02X",
            s.bottomLeft ? L"bottomLeft" : L"bottomRight", s.zoneW, s.zoneH, s.cornerTap,
-           s.doubleTap, s.loneLeft, s.twoFingerDrag, s.holdMs, s.dragLockMs, s.wordSelect, s.copyTap, s.ring,
-           s.ringR, s.ringG, s.ringB);
+           s.doubleTap, s.loneLeft, s.twoFingerDrag, s.holdMs, s.dragLockMs, s.wordSelect, s.copyTap,
+           s.edgeGap, s.ring, s.ringColor.r, s.ringColor.g, s.ringColor.b);
 }
 
 // ---------------------------------------------------------------------------
@@ -348,10 +375,21 @@ static DWORD SecondaryDown() {
     return GetSystemMetrics(SM_SWAPBUTTON) ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_RIGHTDOWN;
 }
 
+static bool SendKey(WORD vk, bool up) {
+    INPUT in = {};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = (WORD)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);  // for apps that read scan codes
+    in.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
+    in.ki.dwExtraInfo = kMarker;
+    return SendInput(1, &in, sizeof(in)) == 1;
+}
+
 // A button-up that may not have arrived: SendInput failed, or the input went to
 // the lock screen or a UAC prompt. It's sent again once the user's desktop is back,
-// so the button can't stay held down.
+// so the button can't stay held down. The same goes for the copy drag's Ctrl.
 DWORD g_owedUp;
+bool g_owedCtrlUp;
 
 static bool OnInputDesktop() {
     HDESK desk = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
@@ -368,15 +406,19 @@ static void OweUp(DWORD upFlags) {
 
 // force: the session was just unlocked, so send even if the desktop check fails.
 static void RetryOwedUp(bool force) {
-    if (g_owedUp && (force || OnInputDesktop())) {
+    if ((g_owedUp || g_owedCtrlUp) && (force || OnInputDesktop())) {
         for (DWORD up : {(DWORD)MOUSEEVENTF_LEFTUP, (DWORD)MOUSEEVENTF_RIGHTUP}) {
             if ((g_owedUp & up) && SendMouse(up)) {
                 g_owedUp &= ~up;
                 Wh_Log(L"Delivered a button-up that was owed");
             }
         }
+        if (g_owedCtrlUp && SendKey(VK_CONTROL, true)) {
+            g_owedCtrlUp = false;
+            Wh_Log(L"Delivered a Ctrl release that was owed");
+        }
     }
-    if (!g_owedUp)
+    if (!g_owedUp && !g_owedCtrlUp)
         KillTimer(g_hwnd, kReleaseTimer);
 }
 
@@ -409,15 +451,6 @@ static void SendClick(DWORD downFlag) {
         SendUp(downFlag << 1);
 }
 
-static bool SendKey(WORD vk, bool up) {
-    INPUT in = {};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
-    in.ki.dwExtraInfo = kMarker;
-    return SendInput(1, &in, sizeof(in)) == 1;
-}
-
 // Whether the pointer is the text cursor, which apps show over text they let you
 // select. Only reads the pointer's shape, so no app is asked anything.
 static bool PointerOverText() {
@@ -440,6 +473,8 @@ static bool InKeptSelection(POINT pt) {
     return pt.x >= std::min(g_selA.x, g_selB.x) - pad && pt.x <= std::max(g_selA.x, g_selB.x) + pad;
 }
 
+// An absolute move skips the pointer speed and acceleration settings. Returns
+// whether the move was injected, which is what makes it pass the mouse hook.
 static bool SendCursorPos(int x, int y, ULONG_PTR tag) {
     int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -618,6 +653,11 @@ bool g_buttonHeld;
 DWORD g_heldUp;  // the button-up flag for the press the drag made, fixed at the press
 bool g_graceTapDown;  // a tap's press swallowed during the lift grace
 bool g_copyKey;       // the drag holds Ctrl down, so dropping copies instead of moving
+DWORD g_copyKeyTick;  // when it was pressed
+// The last primary-button press Windows got, so a drag's double-click doesn't
+// land right after another click and make a triple-click.
+DWORD g_lastPressTick;
+POINT g_lastPressPt;
 
 // Drag moves. Every move goes through the mouse hook on this thread before the
 // pointer gets it, so one sent per touchpad report can queue up faster than it
@@ -707,14 +747,12 @@ static void DrawRing(POINT pt, double t) {
     double radius = kRingRadius * k * (1 + (kRingPulseFrom - 1) * ease);
     double half = kRingThick * k / 2, glow = kRingGlow * k;
     double opacity = 0.35 + 0.65 * t;
-    // Copying shows in orange, or blue if the ring is orange already.
-    BYTE R = g_s.ringR, G = g_s.ringG, B = g_s.ringB;
+    Rgb color = g_s.ringColor;
     if (g_copyKey) {
-        bool orange = R == 0xF9 && G == 0x73 && B == 0x16;
-        R = orange ? 0x3B : 0xF9;
-        G = orange ? 0x82 : 0x73;
-        B = orange ? 0xF6 : 0x16;
+        bool orange = color.r == kOrange.r && color.g == kOrange.g && color.b == kOrange.b;
+        color = orange ? kBlue : kOrange;
     }
+    BYTE R = color.r, G = color.g, B = color.b;
 
     int size = (int)std::ceil(2 * ((kRingRadius * kRingPulseFrom + kRingGlow * 2.5) * k)) + 2;
     BITMAPINFO bi = {};
@@ -925,13 +963,26 @@ static void ResumeScroll() {
 }
 
 // Ctrl held through the drop makes it a copy, in Explorer, browsers and editors.
+// Like a button-up, a Ctrl release that may not have arrived is sent again later,
+// or Ctrl would stay down and turn every click into a Ctrl+click.
 static void SetCopyKey(bool on) {
     if (on == g_copyKey)
         return;
-    if (!SendKey(VK_CONTROL, !on)) {
-        Wh_Log(L"Sending Ctrl failed: %u", GetLastError());
-        if (on)
+    if (on) {
+        if (!SendKey(VK_CONTROL, false)) {
+            Wh_Log(L"Sending Ctrl failed: %u", GetLastError());
             return;
+        }
+        g_owedCtrlUp = false;
+        g_copyKeyTick = GetTickCount();
+    } else {
+        SendKey(kMaskKey, false);
+        SendKey(kMaskKey, true);
+        if (!SendKey(VK_CONTROL, true) || !OnInputDesktop()) {
+            Wh_Log(L"Ctrl release may not have arrived, retrying later");
+            g_owedCtrlUp = true;
+            SetTimer(g_hwnd, kReleaseTimer, kReleaseRetryMs, nullptr);
+        }
     }
     g_copyKey = on;
     g_ringSteady = false;  // redrawn in the other color
@@ -985,6 +1036,14 @@ static void TryStartDrag() {
     // last drag selected, a plain press, which picks the selection up.
     bool grab = InKeptSelection(pt);
     bool words = g_s.wordSelect && !grab && PointerOverText();
+    // Right after another click there, Windows would count the double-click as
+    // its second and third clicks. The press alone then makes the double-click.
+    if (words && GetTickCount() - g_lastPressTick <= GetDoubleClickTime() &&
+        std::abs(pt.x - g_lastPressPt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
+        std::abs(pt.y - g_lastPressPt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2) {
+        Wh_Log(L"Two-finger drag: a click just before, so no extra double-click");
+        words = false;
+    }
     g_selKept = false;
     g_dragWords = words;
     g_dragStartPt = pt;
@@ -1078,6 +1137,14 @@ static void UpdateTwoFinger() {
     }
 
     if (g_twoMode == 2) {
+        // The user's own Ctrl key, pressed and let go, releases the mod's Ctrl too.
+        if (g_copyKey && GetTickCount() - g_copyKeyTick > kCopyKeySettleMs &&
+            !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
+            g_copyKey = false;
+            g_ringSteady = false;
+            RingFollowCursor();
+            Wh_Log(L"Ctrl was released by the keyboard, drag moves again");
+        }
         Centroid(&cx, &cy);
         if (count != g_lastCount) {  // a finger joined: the centroid jumps, so start over from here
             if (count == 3 && g_lastCount == 2 && g_s.copyTap)
@@ -1097,20 +1164,22 @@ static void UpdateTwoFinger() {
         MONITORINFO mi = {sizeof(mi)};
         if (GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
             const RECT& m = mi.rcMonitor;
-            // An outer edge has no monitor past it, so the pointer stays kOuterGapPx off it.
+            // An outer edge has no monitor past it. With the edge gap on, the
+            // pointer stays kOuterGapPx off it.
+            int gap = g_s.edgeGap ? kOuterGapPx : 0;
             LONG y = (LONG)std::lround(std::clamp(g_curY, (double)m.top, m.bottom - 1.0));
             double left = m.left, right = m.right - 1.0;
             if (!MonitorFromPoint({m.left - 1, y}, MONITOR_DEFAULTTONULL))
-                left += kOuterGapPx;
+                left += gap;
             if (!MonitorFromPoint({m.right, y}, MONITOR_DEFAULTTONULL))
-                right -= kOuterGapPx;
+                right -= gap;
             g_curX = std::clamp(g_curX, left, right);
             LONG x = (LONG)std::lround(g_curX);
             double top = m.top, bottom = m.bottom - 1.0;
             if (!MonitorFromPoint({x, m.top - 1}, MONITOR_DEFAULTTONULL))
-                top += kOuterGapPx;
+                top += gap;
             if (!MonitorFromPoint({x, m.bottom}, MONITOR_DEFAULTTONULL))
-                bottom -= kOuterGapPx;
+                bottom -= gap;
             g_curY = std::clamp(g_curY, top, bottom);
         }
         pt = {(LONG)std::lround(g_curX), (LONG)std::lround(g_curY)};
@@ -1505,8 +1574,11 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         // already let through before the drag still has its release delivered.
         bool dragging = g_twoMode == 2 || g_twoMode == 4 ||
                         (g_dragEndTick && now - g_dragEndTick < kAfterDragMs);
-        if (dragging && (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL))
-            return 1;
+        if (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL) {
+            if (dragging)
+                return 1;
+            g_selKept = false;  // the page scrolls, so the selection isn't where it was
+        }
         if (wParam == WM_RBUTTONDOWN) {
             g_rState = dragging ? kRDropped : kRPassed;
             if (dragging)
@@ -1560,6 +1632,11 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
             g_armed = false;
             KillTimer(g_hwnd, kLoneTimer);
         }
+    }
+    // Every press that goes on to Windows, the mod's own included.
+    if (nCode >= 0 && wParam == WM_LBUTTONDOWN) {
+        g_lastPressTick = GetTickCount();
+        g_lastPressPt = ms->pt;
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
@@ -1749,6 +1826,9 @@ static DWORD WINAPI WorkerThread(LPVOID) {
             SendMouse(up);
     }
     g_owedUp = 0;
+    if (g_owedCtrlUp)
+        SendKey(VK_CONTROL, true);
+    g_owedCtrlUp = false;
     if (sessionNotify)
         WTSUnRegisterSessionNotification(g_hwnd);
     KillTimer(g_hwnd, kHoldTimer);
