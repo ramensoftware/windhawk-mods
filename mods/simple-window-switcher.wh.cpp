@@ -1940,6 +1940,10 @@ static bool g_backdropEntranceFadeActive = false;
 static bool g_backdropExitFadeActive = false;
 static bool g_backdropPresentationResolved = false;
 static bool g_backdropSwitcherPresented = false;
+static bool g_backdropRevealWaiting = false;
+static ULONGLONG g_backdropRevealStartTick = 0;
+// Only a failed/stalled capture may fall back to the normal late-result path.
+static constexpr DWORD kBackdropRevealWatchdogMs = 2000;
 static bool g_backdropPresentationClosing = false;
 
 struct BackdropBuildOutput {
@@ -2153,17 +2157,13 @@ static void BackdropStopFade() {
     g_backdropExitFadeActive = false;
 }
 
+// Present the completed backdrop immediately. Switcher animations retain
+// their own timeline; there is no second fade delaying the background.
 static void BackdropStartEntranceFade(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return;
     g_backdropExitFadeActive = false;
-    if (!AreAnimationsGloballyEnabled() || !g_settings.enableEntranceAnimation) {
-        g_backdropEntranceFadeActive = false;
-        BackdropApplyAlpha(hWnd, 1.0f);
-        return;
-    }
-    BackdropApplyAlpha(hWnd, 0.0f);
-    g_backdropEntranceFadeActive = true;
-    StartAnimationTicker();
+    g_backdropEntranceFadeActive = false;
+    BackdropApplyAlpha(hWnd, 1.0f);
 }
 
 static void BackdropStartExitFade(HWND hWnd) {
@@ -2287,6 +2287,40 @@ static void BackdropBoxBlurLine(const float* base, float* out, int len,
     }
 }
 
+// Keep all columns' running sums in one row. Both input and output are
+// traversed contiguously, preserving the original per-pixel arithmetic order.
+static bool BackdropBoxBlurVertical(const float* src, float* dst,
+                                    int width, int height, int radius,
+                                    HANDLE cancel) {
+    const size_t rowSize = (size_t)width * 4;
+    std::vector<float> sums(rowSize, 0.0f);
+    const int seed = std::min(radius, height - 1);
+    for (int y = 0; y <= seed; ++y) {
+        const float* row = src + (size_t)y * rowSize;
+        for (size_t i = 0; i < rowSize; ++i) sums[i] += row[i];
+    }
+    int count = seed + 1;
+    for (int y = 0; y < height; ++y) {
+        if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0)
+            return false;
+        float* row = dst + (size_t)y * rowSize;
+        for (size_t i = 0; i < rowSize; ++i) row[i] = sums[i] / count;
+        const int add = y + radius + 1;
+        const int remove = y - radius;
+        if (add < height) {
+            const float* incoming = src + (size_t)add * rowSize;
+            for (size_t i = 0; i < rowSize; ++i) sums[i] += incoming[i];
+            ++count;
+        }
+        if (remove >= 0) {
+            const float* outgoing = src + (size_t)remove * rowSize;
+            for (size_t i = 0; i < rowSize; ++i) sums[i] -= outgoing[i];
+            --count;
+        }
+    }
+    return true;
+}
+
 // Blur the 32bpp canvas in place: SWS_BACKDROP_BLUR_PASSES separable box passes, which
 // approximate a gaussian without blocky plateaus. Float intermediates prevent each pass
 // from quantizing channels back to BYTE before the final write. The dim veil is baked in
@@ -2332,14 +2366,9 @@ static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
                                     dst.data() + (size_t)y * sw * 4,
                                     sw, 4, R);
             }
-            for (int x = 0; x < sw; x++) {
-                if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) {
-                    bmp->UnlockBits(&bd);
-                    return false;
-                }
-                BackdropBoxBlurLine(dst.data() + (size_t)x * 4,
-                                    src.data() + (size_t)x * 4,
-                                    sh, (size_t)sw * 4, R);
+            if (!BackdropBoxBlurVertical(dst.data(), src.data(), sw, sh, R, cancel)) {
+                bmp->UnlockBits(&bd);
+                return false;
             }
         }
         for (int y = 0; y < sh; ++y) {
@@ -2714,6 +2743,8 @@ static void HandleBackdropBuildResult(BackdropBuildResult* result) {
         return;
     }
 
+    Wh_Log(L"SWS: backdrop ready in %llu ms, pending=%d, presented=%d",
+           result->elapsedMs, g_isPendingShow, g_backdropSwitcherPresented);
     g_backdropBuildRequested = false;
     g_backdropBuildRetryPending = false;
     if (g_hSwitcher) KillTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID);
@@ -15058,6 +15089,8 @@ static void PollStickyKeyboardFocusHandoff() {
 }
 
 static void CancelPendingShow() {
+    g_backdropRevealWaiting = false;
+    g_backdropRevealStartTick = 0;
     StopStickyKeyboardFocusHandoff();
     if (g_hSwitcher) {
         KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
@@ -16154,6 +16187,25 @@ static void RevealPendingSwitcher(bool forceImmediate = false) {
     const ULONGLONG revealTick = GetTickCount64();
     if (FinishPendingTouchpadLift()) return;
     if (revealTick < showDelayDeadline) return;
+
+    // Repeated navigation (forceImmediate) must not reveal before the backdrop.
+    // Keep pumping messages so release/commit and cancellation still work.
+    if (BackdropBlurEnabled()) {
+        const bool ready = BackdropWaitForReadyUntil(GetTickCount64());
+        if (!ready) {
+            if (!g_backdropRevealStartTick) g_backdropRevealStartTick = revealTick;
+            const bool building = g_hBackdropWorker || g_backdropBuildRequested ||
+                                  g_backdropBuildRetryPending;
+            if (building && revealTick - g_backdropRevealStartTick < kBackdropRevealWatchdogMs) {
+                g_backdropRevealWaiting = true;
+                SetTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID, 15, nullptr);
+                return;
+            }
+            Wh_Log(L"SWS: backdrop reveal fallback after %llu ms, building=%d",
+                   revealTick - g_backdropRevealStartTick, building);
+        }
+    }
+    g_backdropRevealWaiting = false;
     const bool skipBackdropWait = forceImmediate || rapidPending ||
                                   g_touchpadInvocation || g_isTouchpadGestureActive;
     KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
@@ -16912,8 +16964,10 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     }
 
     const int effectiveDelay = EffectiveShowDelay(sticky, touchpadInvocation);
-    // Touchpad callers finish initial selection before even a zero-delay reveal.
-    if (effectiveDelay > 0 || touchpadInvocation) {
+    g_backdropRevealWaiting = false;
+    g_backdropRevealStartTick = 0;
+    // Blur-enabled sessions always use the hidden, cancellable reveal path.
+    if (effectiveDelay > 0 || touchpadInvocation || BackdropBlurEnabled()) {
         g_isPendingShow = true;
         g_isVisible = false;
         g_keyboardPendingForegroundHandoffSucceeded = false;
@@ -16925,13 +16979,11 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
         }
         RefreshTouchpadGestureKinds();
         g_showDelayDeadlineTick = invocationTick + effectiveDelay;
-        if (!g_isTouchpadGestureActive) {
-            // Let the backdrop worker use show-delay time without blocking the
-            // keyboard path. Rapid touchpad pending deliberately skips it.
-            PrepareBackdropBlur();
-        }
+        // Begin once per invocation, including touchpad sessions. Rechecking
+        // readiness must not reset retry state or start another capture.
+        PrepareBackdropBlur();
 
-        if (ThemeIs(L"none")) {
+        if (ThemeIs(L"none") && !BackdropBlurEnabled()) {
             LONG_PTR exStyle = GetWindowLongPtrW(g_hSwitcher, GWL_EXSTYLE);
             if (!(exStyle & WS_EX_LAYERED)) {
                 SetWindowLongPtrW(g_hSwitcher, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
@@ -16939,8 +16991,8 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
             SetLayeredWindowAttributes(g_hSwitcher, 0, 0, LWA_ALPHA);
             SetWindowPos(g_hSwitcher, HWND_TOPMOST, cx, cy, g_winW, g_winH, SWP_NOACTIVATE);
         } else {
-            // Non-layered (Mica / Acrylic): Keep window off-screen during grace period
-            // to avoid corrupting DWM hardware backdrop state with WS_EX_LAYERED.
+            // Keep every blur-enabled presentation off-screen, including its
+            // DWM thumbnails, until both the backdrop and previews are ready.
             s_stagingSwitcherOffscreen = true;
             SetWindowPos(g_hSwitcher, HWND_TOPMOST, -32000, -32000, g_winW, g_winH, SWP_NOACTIVATE);
             s_stagingSwitcherOffscreen = false;
@@ -20501,9 +20553,7 @@ static bool BeginHorizontalTouchpadInvocation(int initialStep, HWND invocationSo
     ShowSwitcher(false, invocationSource, physicalStartTick ? physicalStartTick : startTick);
     if (!g_isPendingShow) return false;
 
-    // Start blur during the hidden detection window. Presentation still waits
-    // for the bounded budget at reveal, so it never appears late afterward.
-    PrepareBackdropBlur();
+    // ShowSwitcher already started the backdrop during hidden staging.
     if (!g_windows.empty()) {
         SelectInitialTouchpadTarget(direction);
     }
@@ -21621,6 +21671,9 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
     if (uMsg == WM_SWS_BACKDROP_READY) {
         if (hWnd == g_hSwitcher) {
             HandleBackdropBuildResult(reinterpret_cast<BackdropBuildResult*>(lParam));
+            if (g_isPendingShow && g_backdropRevealWaiting) {
+                RevealPendingSwitcher();
+            }
         } else {
             auto* result = reinterpret_cast<BackdropBuildResult*>(lParam);
             if (result) {
@@ -21799,7 +21852,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         }
 
         if (wParam == SWS_SHOW_DELAY_TIMER_ID) {
-            if (s_touchpadPending) {
+            if (s_touchpadPending && !g_backdropRevealWaiting) {
                 return 0;
             }
             ULONGLONG now = GetTickCount64();
