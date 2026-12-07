@@ -75,6 +75,7 @@ flyout geometry. Disable them when investigating layout problems.
 #include <windhawk_utils.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cwctype>
 #include <functional>
@@ -99,6 +100,7 @@ std::atomic<bool> g_unloading;
 std::atomic<DWORD> g_overflowThreadId;
 // Extend the highlight to the native flyout's right edge.
 constexpr int kRightAdjust = 1;
+constexpr wf::TimeSpan kFastDismissInterval = std::chrono::milliseconds(1);
 int g_rowHeight = 33;
 using NameSuffixList = std::vector<std::wstring>;
 NameSuffixList g_nameSuffixes{L".Root", L".App", L".Runner"};
@@ -235,8 +237,9 @@ struct IconInfo {
 // Prefer the icon's own text for these generic names, retaining the host name
 // if neither alternative is available.
 std::wstring SelectTrayName(IconInfo const& info) {
-    bool useFallback = info.appName.empty() ||
-                       _wcsicmp(info.appName.c_str(), L"Windhawk mod") == 0 ||
+    if (info.appName.empty())
+        return info.name.empty() ? info.toolTip : info.name;
+    bool useFallback = _wcsicmp(info.appName.c_str(), L"Windhawk mod") == 0 ||
                        _wcsicmp(info.appName.c_str(), L"Windows Explorer") == 0;
     if (!useFallback)
         return info.appName;
@@ -550,7 +553,7 @@ void ConfigureDismissInterval(State& s,
         if (!outsideClick)
             return;
         auto interval = timer.Interval();
-        if (interval <= wf::TimeSpan{10000})
+        if (interval <= kFastDismissInterval)
             return;
         s.dismissTimer = winrt::make_weak(timer);
         s.dismissInterval = interval;
@@ -559,7 +562,7 @@ void ConfigureDismissInterval(State& s,
     if (s.dismissIntervalSaved) {
         // The shortened interval is persistent on the native timer. Restore
         // its original value for every chevron/menu/keyboard invocation.
-        timer.Interval(outsideClick ? wf::TimeSpan{10000} : s.dismissInterval);
+        timer.Interval(outsideClick ? kFastDismissInterval : s.dismissInterval);
     }
 }
 struct CallbackScope {
@@ -808,11 +811,14 @@ bool Restore(State& s) {
     auto live = GetLiveState(s);
     if (!RevokeCallbacks(s, live))
         return false;
+    bool intervalRestored = true;
     try {
         RestoreDismissInterval(s);
     } catch (...) {
         Wh_Log(L"Could not restore native tray dismiss interval");
-        return false;
+        // Restore the layout even if the native timer is temporarily unusable.
+        // Keep its saved interval so the next cleanup attempt can retry it.
+        intervalRestored = false;
     }
     while (!s.labels.empty())
         RemoveLabel(s, s.labels.begin()->first);
@@ -850,7 +856,7 @@ bool Restore(State& s) {
     s.rows.clear();
     s.saved.clear();
     s.savedKeys.clear();
-    return true;
+    return intervalRestored;
 }
 void EnsureRow(State& s,
                FrameworkElement const& row,
@@ -1367,8 +1373,10 @@ bool InspectDismissWindow(HWND window, HWND& taskbar) {
     return true;
 }
 bool IsExternalMouseClick() {
-    auto left = GetAsyncKeyState(VK_LBUTTON) & 0x8000;
-    if (!((left | GetAsyncKeyState(VK_RBUTTON) |
+    bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    auto left = GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON) & 0x8000;
+    auto right = GetAsyncKeyState(swapped ? VK_LBUTTON : VK_RBUTTON) & 0x8000;
+    if (!((left | right |
            GetAsyncKeyState(VK_MBUTTON)) & 0x8000))
         return false;
     POINT point;
