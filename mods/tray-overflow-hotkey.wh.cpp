@@ -24,6 +24,9 @@ Press a configurable global hotkey (default: **Alt + X**) anywhere to open or
 close the Windows 11 system tray **"Show hidden icons"** overflow popup
 (`TopLevelWindowForOverflowXamlIsland`).
 
+![System Tray Overflow Hotkey side-by-side
+preview](https://raw.githubusercontent.com/Fernweh2026/windhawk-mods/refs/heads/assets/tray-overflow-hotkey/preview.png)
+
 ## Features
 
 - **Global overflow toggle**: Opens or closes the hidden tray icons popup from
@@ -32,8 +35,9 @@ close the Windows 11 system tray **"Show hidden icons"** overflow popup
   11 **Quick Settings** alongside the hidden icons popup, placing the smaller
   hidden icons popup to the left of Quick Settings (bottom-aligned) so both
   panels remain visible without overlapping brightness, volume, or toggle
-  controls. Clicking inside either panel will not dismiss the other; click
-  outside both, press `Esc`, or press the hotkey again to close both.
+  controls. Clicking inside either panel (or right-clicking a tray icon to use
+  its context menu) will not dismiss the panels; click outside, press `Esc`, or
+  press the hotkey again to close both.
 - **Smart toggle**: If either Quick Settings or the hidden icons popup is
   already open, pressing the hotkey closes whichever panel is open.
 - **Auto-hidden taskbar support**: Keeps an auto-hidden taskbar visible while
@@ -111,6 +115,18 @@ close the Windows 11 system tray **"Show hidden icons"** overflow popup
 #ifndef EVENT_OBJECT_UNCLOAKED
 #define EVENT_OBJECT_UNCLOAKED 0x8018
 #endif
+#ifndef EVENT_SYSTEM_MENUSTART
+#define EVENT_SYSTEM_MENUSTART 0x0004
+#endif
+#ifndef EVENT_SYSTEM_MENUEND
+#define EVENT_SYSTEM_MENUEND 0x0005
+#endif
+#ifndef EVENT_SYSTEM_MENUPOPUPSTART
+#define EVENT_SYSTEM_MENUPOPUPSTART 0x0006
+#endif
+#ifndef EVENT_SYSTEM_MENUPOPUPEND
+#define EVENT_SYSTEM_MENUPOPUPEND 0x0007
+#endif
 #ifndef DWMWA_CLOAK
 #define DWMWA_CLOAK 13
 #endif
@@ -133,19 +149,19 @@ struct Settings {
     bool hotkeyEnabled = true;
     UINT modifiers = MOD_ALT;
     UINT virtualKey = 'X';
-    bool keepTaskbarShown = true;
-    bool openControlCenter = true;
-    bool sideBySideOverflow = true;
-    bool keepOverflowTopmost = true;
+    std::atomic<bool> keepTaskbarShown{true};
+    std::atomic<bool> openControlCenter{true};
+    std::atomic<bool> sideBySideOverflow{true};
+    std::atomic<bool> keepOverflowTopmost{true};
 };
 
 // Shared POD state mapped between explorer.exe and ShellHost.exe in the same
 // user session.
 struct SharedCoOpenState {
-    volatile LONG version;
     volatile LONG coOpenActive;
     volatile LONG allowSelfDismiss;
     volatile LONG sideBySideActive;
+    volatile LONG forceNeutralFg;
     volatile LONG64 controlCenterHwnd;
     volatile LONG64 overflowHwnd;
     volatile LONG64 lastOpenTick;
@@ -155,19 +171,19 @@ constexpr int kHotkeyId = 1;
 constexpr UINT kTrayUITimerHide = 2;
 constexpr int kReasonPointerOverTaskbar = 7;
 
-constexpr UINT WM_APP_RELOAD_HOTKEY = WM_APP + 1;
+constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 1;
 constexpr UINT WM_APP_QUIT = WM_APP + 2;
 constexpr UINT WM_APP_CLOSE_COOPEN = WM_APP + 3;
 constexpr UINT WM_APP_ENSURE_OVERFLOW_TOP = WM_APP + 4;
-constexpr UINT WM_APP_SYNC_SUBCLASS = WM_APP + 5;
 
-constexpr WPARAM kSyncRaiseOverflow = 1;
 constexpr WPARAM kSyncRefreshControlCenter = 2;
 constexpr WPARAM kSyncRepositionOverflow = 3;
 
-constexpr UINT_PTR kWatchdogTimerId = 1001;
+constexpr WPARAM kCloseOutsideInteraction = 0;
+constexpr WPARAM kCloseViaCommand = 1;
+
 constexpr wchar_t kSharedMemName[] =
-    L"Local\\Windhawk_TrayOverflowHotkey_CoOpen_v1";
+    L"Local\\Windhawk_TrayOverflowHotkey_CoOpen_v2";
 
 ProcessRole g_role = ProcessRole::None;
 Settings g_settings;
@@ -193,19 +209,31 @@ std::atomic<HWND> g_trackedControlCenterHwnd{nullptr};
 std::atomic<HHOOK> g_coMouseHook{nullptr};
 std::atomic<HHOOK> g_coKeyboardHook{nullptr};
 std::atomic<HWINEVENTHOOK> g_coForegroundHook{nullptr};
+std::atomic<HWINEVENTHOOK> g_coMenuHook{nullptr};
 std::atomic<ULONGLONG> g_lastRepositionPostTick{0};
+
+std::atomic<int> g_activeMenuDepth{0};
+std::atomic<ULONGLONG> g_lastOverflowInteractTick{0};
+std::atomic<ULONGLONG> g_lastMenuActivityTick{0};
+std::atomic<DWORD> g_trayContextPid{0};
+std::atomic<HWND> g_trayPopupHwnd{nullptr};
 
 std::atomic<bool> g_savedOverflowOrigValid{false};
 std::atomic<int> g_savedOverflowOrigX{0};
 std::atomic<int> g_savedOverflowOrigY{0};
 thread_local bool t_inInternalReposition = false;
 
+// Worker-thread-only state.
+UINT_PTR g_watchdogTimer = 0;
+RECT g_lastWatchdogCcRect{};
+RECT g_lastWatchdogOvRect{};
+
 struct SubclassEntry {
     HWND hwnd;
     WindhawkUtils::WH_SUBCLASSPROC proc;
 };
-[[clang::no_destroy]] std::mutex g_subclassMutex;
-[[clang::no_destroy]] std::vector<SubclassEntry> g_subclassedWindows;
+std::mutex g_subclassMutex;
+std::vector<SubclassEntry> g_subclassedWindows;
 
 static const UINT g_syncTaskbarMsg =
     RegisterWindowMessageW(L"Windhawk_SyncTaskbar_" WH_MOD_ID);
@@ -259,6 +287,18 @@ DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = nullptr;
 using GetForegroundWindow_t = decltype(&GetForegroundWindow);
 GetForegroundWindow_t GetForegroundWindow_Original = nullptr;
 
+void SubclassWindowIfNeeded(HWND hwnd, WindhawkUtils::WH_SUBCLASSPROC proc);
+LRESULT CALLBACK ShellHostSubclassProc(HWND hWnd,
+                                       UINT uMsg,
+                                       WPARAM wParam,
+                                       LPARAM lParam,
+                                       DWORD_PTR);
+LRESULT CALLBACK ExplorerOverflowSubclassProc(HWND hWnd,
+                                              UINT uMsg,
+                                              WPARAM wParam,
+                                              LPARAM lParam,
+                                              DWORD_PTR);
+
 // ---------------- Shared memory helpers ----------------
 
 bool InitSharedState() {
@@ -280,7 +320,6 @@ bool InitSharedState() {
         g_hSharedMap = nullptr;
         return false;
     }
-    InterlockedCompareExchange(&g_shared->version, 1, 0);
     return true;
 }
 
@@ -293,14 +332,6 @@ void UninitSharedState() {
         CloseHandle(g_hSharedMap);
         g_hSharedMap = nullptr;
     }
-}
-
-inline bool IsCoOpenGuardActive() {
-    if (!g_shared || g_unloading.load(std::memory_order_relaxed)) {
-        return false;
-    }
-    return InterlockedCompareExchange(&g_shared->coOpenActive, 0, 0) != 0 &&
-           InterlockedCompareExchange(&g_shared->allowSelfDismiss, 0, 0) == 0;
 }
 
 inline HWND ReadSharedHwnd(volatile LONG64* slot) {
@@ -319,6 +350,14 @@ inline void WriteSharedHwnd(volatile LONG64* slot, HWND hwnd) {
         slot, static_cast<LONG64>(reinterpret_cast<ULONG_PTR>(hwnd)));
 }
 
+inline HWND GetSharedControlCenterHwnd() {
+    return g_shared ? ReadSharedHwnd(&g_shared->controlCenterHwnd) : nullptr;
+}
+
+inline HWND GetSharedOverflowHwnd() {
+    return g_shared ? ReadSharedHwnd(&g_shared->overflowHwnd) : nullptr;
+}
+
 inline ULONGLONG ReadSharedTick() {
     if (!g_shared) {
         return 0;
@@ -335,17 +374,31 @@ inline void WriteSharedTickNow() {
                           static_cast<LONG64>(GetTickCount64()));
 }
 
-inline HWND GetSharedControlCenterHwnd() {
-    return g_shared ? ReadSharedHwnd(&g_shared->controlCenterHwnd) : nullptr;
+inline bool IsCoOpenGuardActive() {
+    if (!g_shared || g_unloading.load(std::memory_order_relaxed)) {
+        return false;
+    }
+    if (InterlockedCompareExchange(&g_shared->coOpenActive, 0, 0) == 0 ||
+        InterlockedCompareExchange(&g_shared->allowSelfDismiss, 0, 0) != 0) {
+        return false;
+    }
+    if (g_role == ProcessRole::ShellHost) {
+        HWND hOv = GetSharedOverflowHwnd();
+        if (!hOv || !IsWindow(hOv)) {
+            return false;
+        }
+    }
+    return true;
 }
 
-inline HWND GetSharedOverflowHwnd() {
-    return g_shared ? ReadSharedHwnd(&g_shared->overflowHwnd) : nullptr;
+inline bool IsForceNeutralFgActive() {
+    return g_shared && !g_unloading.load(std::memory_order_relaxed) &&
+           InterlockedCompareExchange(&g_shared->forceNeutralFg, 0, 0) != 0;
 }
 
 // ---------------- OS & window utilities ----------------
 
-bool IsWindows11OrNewer() {
+bool IsWindows11_24H2OrNewer() {
     using RtlGetNtVersionNumbers_t = void(WINAPI*)(DWORD*, DWORD*, DWORD*);
     HMODULE hNtDll = GetModuleHandleW(L"ntdll.dll");
     if (!hNtDll) {
@@ -359,7 +412,7 @@ bool IsWindows11OrNewer() {
     DWORD major = 0, minor = 0, build = 0;
     pRtlGetNtVersionNumbers(&major, &minor, &build);
     build &= 0xFFFF;
-    return major > 10 || (major == 10 && build >= 22000);
+    return major > 10 || (major == 10 && build >= 26100);
 }
 
 void* QueryViaVtableBounded(void* object, void* vtable, int maxSlots = 64) {
@@ -412,7 +465,17 @@ bool IsCurrentProcessWindow(HWND hwnd) {
            pid == GetCurrentProcessId();
 }
 
-bool IsPopupMenuWindow(HWND hwnd) {
+bool IsDesktopOrShellContainerClass(HWND hwnd) {
+    WCHAR cls[64]{};
+    if (!GetClassNameSafe(hwnd, cls, ARRAYSIZE(cls))) {
+        return false;
+    }
+    return _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+           _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
+           _wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0;
+}
+
+bool IsPopupClassBasic(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) {
         return false;
     }
@@ -420,7 +483,19 @@ bool IsPopupMenuWindow(HWND hwnd) {
         return true;
     }
     HWND root = GetAncestor(hwnd, GA_ROOT);
-    return root && GetClassWord(root, GCW_ATOM) == 32768;
+    if (root && GetClassWord(root, GCW_ATOM) == 32768) {
+        return true;
+    }
+    WCHAR cls[64]{};
+    if (GetClassNameSafe(root ? root : hwnd, cls, ARRAYSIZE(cls))) {
+        if (_wcsicmp(cls, L"SysShadow") == 0 ||
+            _wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 ||
+            _wcsicmp(cls, L"PopupHost") == 0 ||
+            _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool IsWindowOrDescendant(HWND root, HWND candidate) {
@@ -438,7 +513,7 @@ bool IsWindowOrDescendant(HWND root, HWND candidate) {
 
 bool IsVisibleNonEmptyWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd) ||
-        IsWindowCloaked(hwnd)) {
+        IsWindowCloaked(hwnd) || IsIconic(hwnd)) {
         return false;
     }
     RECT rc{};
@@ -454,6 +529,108 @@ bool PtInWindowRect(HWND hwnd, POINT pt) {
         return false;
     }
     return PtInRect(&rc, pt) != FALSE;
+}
+
+bool IsFloatingPopupStyleWindow(HWND hwnd) {
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (!root) {
+        root = hwnd;
+    }
+    if (!root || !IsWindow(root) || IsDesktopOrShellContainerClass(root)) {
+        return false;
+    }
+    LONG_PTR style = GetWindowLongPtrW(root, GWL_STYLE);
+    LONG_PTR exStyle = GetWindowLongPtrW(root, GWL_EXSTYLE);
+    bool hasPopupStyle =
+        (style & WS_POPUP) != 0 ||
+        (exStyle & (WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE)) != 0;
+    if (!hasPopupStyle) {
+        return false;
+    }
+    if ((style & WS_THICKFRAME) != 0 || (exStyle & WS_EX_APPWINDOW) != 0) {
+        return false;
+    }
+    RECT rc{};
+    if (GetWindowRect(root, &rc)) {
+        int w = rc.right - rc.left;
+        int h = rc.bottom - rc.top;
+        if (w > 640 && h > 760 &&
+            !(exStyle & (WS_EX_TOOLWINDOW | WS_EX_TOPMOST))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ResetTrayContextTracking() {
+    g_activeMenuDepth.store(0);
+    g_trayContextPid.store(0);
+    g_trayPopupHwnd.store(nullptr);
+}
+
+bool IsAnyTrayPopupMenuOpen() {
+    if (g_activeMenuDepth.load(std::memory_order_relaxed) > 0) {
+        return true;
+    }
+    GUITHREADINFO gti{};
+    gti.cbSize = sizeof(gti);
+    if (GetGUIThreadInfo(0, &gti) &&
+        (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE))) {
+        return true;
+    }
+    HWND hMenu = nullptr;
+    while ((hMenu = FindWindowExW(nullptr, hMenu, L"#32768", nullptr)) !=
+           nullptr) {
+        if (IsWindowVisible(hMenu)) {
+            return true;
+        }
+    }
+    HWND tracked = g_trayPopupHwnd.load();
+    if (tracked && IsVisibleNonEmptyWindow(tracked)) {
+        return true;
+    }
+    return false;
+}
+
+bool IsTrayPopupOrMenuTarget(HWND hwnd, HWND hOv, HWND hCC) {
+    if (!hwnd || !IsWindow(hwnd)) {
+        return false;
+    }
+    if (IsPopupClassBasic(hwnd)) {
+        return true;
+    }
+    if ((hOv && IsWindowOrDescendant(hOv, hwnd)) ||
+        (hCC && IsWindowOrDescendant(hCC, hwnd))) {
+        return true;
+    }
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (!root) {
+        root = hwnd;
+    }
+    if (IsDesktopOrShellContainerClass(root)) {
+        return false;
+    }
+
+    HWND tracked = g_trayPopupHwnd.load();
+    if (tracked && IsVisibleNonEmptyWindow(tracked) &&
+        (root == tracked || IsWindowOrDescendant(tracked, hwnd))) {
+        return true;
+    }
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(root, &pid);
+    DWORD trackedPid = g_trayContextPid.load();
+    ULONGLONG now = GetTickCount64();
+    bool recentOvClick = (now - g_lastOverflowInteractTick.load()) < 2500;
+    bool menuActive = IsAnyTrayPopupMenuOpen();
+
+    if (IsFloatingPopupStyleWindow(root) &&
+        (menuActive || recentOvClick ||
+         (trackedPid != 0 && pid == trackedPid))) {
+        return true;
+    }
+
+    return false;
 }
 
 HWND FindPrimaryTaskbarWindow() {
@@ -477,7 +654,8 @@ HWND FindVisibleOverflowWindow() {
     HWND result = nullptr;
     EnumWindows(
         [](HWND hwnd, LPARAM lParam) -> BOOL {
-            if (!IsOverflowClassName(hwnd) || !IsVisibleNonEmptyWindow(hwnd)) {
+            if (!IsCurrentProcessWindow(hwnd) || !IsOverflowClassName(hwnd) ||
+                !IsVisibleNonEmptyWindow(hwnd)) {
                 return TRUE;
             }
             *reinterpret_cast<HWND*>(lParam) = hwnd;
@@ -520,17 +698,15 @@ HWND FindCurrentProcessControlCenterWindow() {
 // ---------------- Side-by-side placement ----------------
 
 inline bool IsCoOpenSideBySideActive() {
-    return g_role == ProcessRole::Explorer && g_settings.sideBySideOverflow &&
+    return g_role == ProcessRole::Explorer &&
+           g_settings.sideBySideOverflow.load(std::memory_order_relaxed) &&
            IsCoOpenGuardActive() && g_shared &&
            InterlockedCompareExchange(&g_shared->sideBySideActive, 0, 0) != 0;
 }
 
 UINT GetWindowDpiSafe(HWND hwnd) {
-    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
-    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
-        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
-    if (pGetDpiForWindow && hwnd && IsWindow(hwnd)) {
-        UINT dpi = pGetDpiForWindow(hwnd);
+    if (hwnd && IsWindow(hwnd)) {
+        UINT dpi = GetDpiForWindow(hwnd);
         if (dpi >= 72 && dpi <= 480) {
             return dpi;
         }
@@ -713,14 +889,17 @@ void ApplySideBySidePositionIfNeeded(HWND hOv) {
     int dx = targetX - rcOv.left;
     int dy = targetY - rcOv.top;
     bool needPos = (dx < -2 || dx > 2 || dy < -2 || dy > 2);
-    bool needTop = g_settings.keepOverflowTopmost &&
-                   ((GetWindowLongPtrW(hOv, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+    bool menuOpen = IsAnyTrayPopupMenuOpen();
+    bool needTop =
+        !menuOpen &&
+        g_settings.keepOverflowTopmost.load(std::memory_order_relaxed) &&
+        ((GetWindowLongPtrW(hOv, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
     if (!needPos && !needTop) {
         return;
     }
 
     t_inInternalReposition = true;
-    HWND insertAfter = g_settings.keepOverflowTopmost ? HWND_TOPMOST : nullptr;
+    HWND insertAfter = needTop ? HWND_TOPMOST : nullptr;
     UINT flags = SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
                  (needPos ? 0 : SWP_NOMOVE) | (insertAfter ? 0 : SWP_NOZORDER);
     if (SetWindowPos_Original) {
@@ -732,7 +911,9 @@ void ApplySideBySidePositionIfNeeded(HWND hOv) {
 }
 
 void EnsureOverflowTopmost(HWND hOv) {
-    if (!hOv || !IsWindow(hOv) || !g_settings.keepOverflowTopmost) {
+    if (!hOv || !IsWindow(hOv) ||
+        !g_settings.keepOverflowTopmost.load(std::memory_order_relaxed) ||
+        IsAnyTrayPopupMenuOpen()) {
         return;
     }
     t_inInternalReposition = true;
@@ -808,6 +989,9 @@ void SubclassWindowIfNeeded(HWND hwnd, WindhawkUtils::WH_SUBCLASSPROC proc) {
     }
     if (WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, proc, 0)) {
         std::lock_guard<std::mutex> lock(g_subclassMutex);
+        if (g_unloading.load(std::memory_order_relaxed)) {
+            return;
+        }
         bool exists = false;
         for (const auto& entry : g_subclassedWindows) {
             if (entry.hwnd == hwnd && entry.proc == proc) {
@@ -835,10 +1019,29 @@ void RemoveAllTrackedSubclasses() {
     }
 }
 
+void TrackAndSubclassCurrentFlyoutSync(HWND hWnd) {
+    if (g_unloading.load(std::memory_order_relaxed) || !hWnd ||
+        !IsCurrentProcessWindow(hWnd)) {
+        return;
+    }
+    if (g_role == ProcessRole::ShellHost && IsControlCenterClassName(hWnd)) {
+        g_trackedControlCenterHwnd.store(hWnd);
+        WriteSharedHwnd(&g_shared->controlCenterHwnd, hWnd);
+        SubclassWindowIfNeeded(hWnd, ShellHostSubclassProc);
+    } else if (g_role == ProcessRole::Explorer && IsOverflowClassName(hWnd)) {
+        g_trackedOverflowHwnd.store(hWnd);
+        g_overflowThreadId.store(GetWindowThreadProcessId(hWnd, nullptr));
+        WriteSharedHwnd(&g_shared->overflowHwnd, hWnd);
+        SubclassWindowIfNeeded(hWnd, ExplorerOverflowSubclassProc);
+    }
+}
+
 // ---------------- Shared Win32 API hooks (process-scoped) ----------------
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (nCmdShow == SW_HIDE && IsCoOpenGuardActive()) {
+    if (nCmdShow != SW_HIDE) {
+        TrackAndSubclassCurrentFlyoutSync(hWnd);
+    } else if (IsCoOpenGuardActive()) {
         if (g_role == ProcessRole::ShellHost) {
             HWND hCC = g_trackedControlCenterHwnd.load();
             if ((hCC && hWnd == hCC) || IsControlCenterClassName(hWnd)) {
@@ -863,6 +1066,9 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
+    if (!t_inInternalReposition && !(uFlags & SWP_HIDEWINDOW)) {
+        TrackAndSubclassCurrentFlyoutSync(hWnd);
+    }
     if (IsCoOpenGuardActive()) {
         if (g_role == ProcessRole::ShellHost) {
             HWND hCC = g_trackedControlCenterHwnd.load();
@@ -912,7 +1118,9 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                                 uFlags &= ~SWP_NOMOVE;
                                 X = newX;
                                 Y = newY;
-                                if (g_settings.keepOverflowTopmost &&
+                                if (!IsAnyTrayPopupMenuOpen() &&
+                                    g_settings.keepOverflowTopmost.load(
+                                        std::memory_order_relaxed) &&
                                     !(uFlags & SWP_NOZORDER)) {
                                     hWndInsertAfter = HWND_TOPMOST;
                                 }
@@ -979,6 +1187,24 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
 
 HWND WINAPI GetForegroundWindow_Hook() {
     HWND realFg = GetForegroundWindow_Original();
+
+    if (IsForceNeutralFgActive()) {
+        if (g_role == ProcessRole::ShellHost) {
+            HWND hCC = g_trackedControlCenterHwnd.load();
+            if (hCC && (realFg == hCC || IsWindowOrDescendant(hCC, realFg))) {
+                return nullptr;
+            }
+        } else if (g_role == ProcessRole::Explorer) {
+            DWORD ovTid = g_overflowThreadId.load(std::memory_order_relaxed);
+            HWND hOv = g_trackedOverflowHwnd.load();
+            if (ovTid != 0 && GetCurrentThreadId() == ovTid && hOv &&
+                (realFg == hOv || IsWindowOrDescendant(hOv, realFg))) {
+                return nullptr;
+            }
+        }
+        return realFg;
+    }
+
     if (!IsCoOpenGuardActive()) {
         return realFg;
     }
@@ -988,8 +1214,8 @@ HWND WINAPI GetForegroundWindow_Hook() {
         if (hCC && IsWindow(hCC)) {
             HWND hOv = GetSharedOverflowHwnd();
             if ((hOv && IsWindowOrDescendant(hOv, realFg)) ||
-                IsPopupMenuWindow(realFg) ||
-                (GetTickCount64() - ReadSharedTick() < 1200 && realFg &&
+                IsPopupClassBasic(realFg) ||
+                (GetTickCount64() - ReadSharedTick() < 1400 && realFg &&
                  IsOverflowClassName(realFg))) {
                 return hCC;
             }
@@ -999,9 +1225,13 @@ HWND WINAPI GetForegroundWindow_Hook() {
         if (ovTid != 0 && GetCurrentThreadId() == ovTid) {
             HWND hOv = g_trackedOverflowHwnd.load();
             HWND hCC = GetSharedControlCenterHwnd();
-            if (hOv && IsWindow(hOv) && hCC &&
-                IsWindowOrDescendant(hCC, realFg)) {
-                return hOv;
+            if (hOv && IsWindow(hOv)) {
+                if ((hCC && IsWindowOrDescendant(hCC, realFg)) ||
+                    IsAnyTrayPopupMenuOpen() ||
+                    IsTrayPopupOrMenuTarget(realFg, hOv, hCC) ||
+                    (realFg && !IsVisibleNonEmptyWindow(realFg))) {
+                    return hOv;
+                }
             }
         }
     }
@@ -1056,6 +1286,8 @@ void InstallSharedWin32Hooks() {
 
 // ---------------- ShellHost.exe role ----------------
 
+void LoadSettings();
+
 LRESULT CALLBACK ShellHostSubclassProc(HWND hWnd,
                                        UINT uMsg,
                                        WPARAM wParam,
@@ -1090,12 +1322,6 @@ LRESULT CALLBACK ShellHostSubclassProc(HWND hWnd,
         }
         if (uMsg == WM_NCACTIVATE && wParam == FALSE) {
             return TRUE;
-        }
-        if (uMsg == WM_KILLFOCUS) {
-            HWND hFocusTarget = reinterpret_cast<HWND>(wParam);
-            if (!hFocusTarget || !IsCurrentProcessWindow(hFocusTarget)) {
-                return 0;
-            }
         }
         if (uMsg == WM_WINDOWPOSCHANGING && lParam) {
             HWND hCC = g_trackedControlCenterHwnd.load();
@@ -1144,14 +1370,19 @@ void CALLBACK ShellHostWinEventProc(HWINEVENTHOOK,
     }
     if (IsControlCenterClassName(hwnd)) {
         g_trackedControlCenterHwnd.store(hwnd);
-        WriteSharedHwnd(&g_shared->controlCenterHwnd, hwnd);
+        if (g_shared) {
+            WriteSharedHwnd(&g_shared->controlCenterHwnd, hwnd);
+        }
         SubclassWindowIfNeeded(hwnd, ShellHostSubclassProc);
     }
 }
 
-DWORD WINAPI ShellHostWorkerThreadProc(LPVOID) {
+DWORD WINAPI ShellHostWorkerThreadProc(LPVOID param) {
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    if (param) {
+        SetEvent(static_cast<HANDLE>(param));
+    }
 
     HWINEVENTHOOK hHook1 = SetWinEventHook(
         EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr, ShellHostWinEventProc,
@@ -1162,7 +1393,9 @@ DWORD WINAPI ShellHostWorkerThreadProc(LPVOID) {
 
     if (HWND hCC = FindCurrentProcessControlCenterWindow()) {
         g_trackedControlCenterHwnd.store(hCC);
-        WriteSharedHwnd(&g_shared->controlCenterHwnd, hCC);
+        if (g_shared) {
+            WriteSharedHwnd(&g_shared->controlCenterHwnd, hCC);
+        }
         SubclassWindowIfNeeded(hCC, ShellHostSubclassProc);
     }
 
@@ -1175,12 +1408,8 @@ DWORD WINAPI ShellHostWorkerThreadProc(LPVOID) {
             if (msg.message == WM_APP_QUIT) {
                 break;
             }
-            if (msg.message == WM_APP_SYNC_SUBCLASS) {
-                if (HWND hCC = FindCurrentProcessControlCenterWindow()) {
-                    g_trackedControlCenterHwnd.store(hCC);
-                    WriteSharedHwnd(&g_shared->controlCenterHwnd, hCC);
-                    SubclassWindowIfNeeded(hCC, ShellHostSubclassProc);
-                }
+            if (msg.message == WM_APP_RELOAD_SETTINGS) {
+                LoadSettings();
                 continue;
             }
         }
@@ -1216,18 +1445,6 @@ LRESULT CALLBACK ExplorerOverflowSubclassProc(HWND hWnd,
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
-    if (uMsg == g_coSyncMsg && wParam == kSyncRaiseOverflow) {
-        HWND hOv = g_trackedOverflowHwnd.load();
-        if (hOv && IsVisibleNonEmptyWindow(hOv) && IsCoOpenGuardActive()) {
-            if (g_settings.sideBySideOverflow) {
-                ApplySideBySidePositionIfNeeded(hOv);
-            } else {
-                EnsureOverflowTopmost(hOv);
-            }
-        }
-        return 0;
-    }
-
     if (uMsg == g_coSyncMsg && wParam == kSyncRepositionOverflow) {
         if (IsCoOpenSideBySideActive() && IsWindow(hWnd)) {
             ApplySideBySidePositionIfNeeded(hWnd);
@@ -1244,14 +1461,6 @@ LRESULT CALLBACK ExplorerOverflowSubclassProc(HWND hWnd,
         }
         if (uMsg == WM_NCACTIVATE && wParam == FALSE) {
             return TRUE;
-        }
-        if (uMsg == WM_KILLFOCUS) {
-            HWND hFocusTarget = reinterpret_cast<HWND>(wParam);
-            HWND hOv = g_trackedOverflowHwnd.load();
-            if (!hFocusTarget ||
-                (hOv && !IsWindowOrDescendant(hOv, hFocusTarget))) {
-                return 0;
-            }
         }
         if ((uMsg == WM_SYSKEYUP || uMsg == WM_KEYUP) && wParam == VK_MENU) {
             if (GetTickCount64() - ReadSharedTick() < 700) {
@@ -1387,6 +1596,19 @@ bool ContainsCaseInsensitive(std::wstring_view haystack,
     return false;
 }
 
+bool StartsWithCaseInsensitive(std::wstring_view str,
+                               std::wstring_view prefix) {
+    if (str.size() < prefix.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < prefix.size(); i++) {
+        if (towlower(str[i]) != towlower(prefix[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool TryInvokeOrToggleElement(IUIAutomationElement* elem) {
     if (!elem) {
         return false;
@@ -1518,7 +1740,11 @@ bool InvokeTrayChevronViaUia(IUIAutomation* uia, HWND hTaskbarWnd) {
 
     if (InvokeTaskbarElementByProperty(uia, hTaskbarWnd,
                                        UIA_ClassNamePropertyId,
-                                       L"SystemTray.ChevronIconView")) {
+                                       L"SystemTray.ChevronIconView") ||
+        InvokeTaskbarElementByProperty(
+            uia, hTaskbarWnd, UIA_AutomationIdPropertyId, L"Chevron") ||
+        InvokeTaskbarElementByProperty(
+            uia, hTaskbarWnd, UIA_AutomationIdPropertyId, L"OverflowButton")) {
         return true;
     }
 
@@ -1544,15 +1770,25 @@ bool InvokeTrayChevronViaUia(IUIAutomation* uia, HWND hTaskbarWnd) {
             for (int i = 0; i < len && !invoked; i++) {
                 IUIAutomationElement* btn = nullptr;
                 if (SUCCEEDED(buttons->GetElement(i, &btn)) && btn) {
-                    BSTR name = nullptr;
-                    if (SUCCEEDED(btn->get_CurrentName(&name)) && name) {
-                        std::wstring_view sv(name, SysStringLen(name));
-                        if (ContainsCaseInsensitive(sv, L"hidden icon") ||
-                            ContainsCaseInsensitive(sv, L"overflow") ||
-                            ContainsCaseInsensitive(sv, L"\u9690\u85cf")) {
-                            invoked = TryInvokeOrToggleElement(btn);
+                    BSTR cls = nullptr;
+                    bool isSystemTrayItem = false;
+                    if (SUCCEEDED(btn->get_CurrentClassName(&cls)) && cls) {
+                        std::wstring_view clsView(cls, SysStringLen(cls));
+                        isSystemTrayItem =
+                            StartsWithCaseInsensitive(clsView, L"SystemTray.");
+                        SysFreeString(cls);
+                    }
+                    if (isSystemTrayItem) {
+                        BSTR name = nullptr;
+                        if (SUCCEEDED(btn->get_CurrentName(&name)) && name) {
+                            std::wstring_view sv(name, SysStringLen(name));
+                            if (ContainsCaseInsensitive(sv, L"hidden icon") ||
+                                ContainsCaseInsensitive(sv, L"overflow") ||
+                                ContainsCaseInsensitive(sv, L"\u9690\u85cf")) {
+                                invoked = TryInvokeOrToggleElement(btn);
+                            }
+                            SysFreeString(name);
                         }
-                        SysFreeString(name);
                     }
                     btn->Release();
                 }
@@ -1636,6 +1872,22 @@ void SetKeepTaskbarShown(bool keep, HWND hTaskbarWnd) {
     }
 }
 
+void CALLBACK WatchdogTimerProc(HWND, UINT, UINT_PTR, DWORD);
+
+void StartWatchdog() {
+    g_watchdogTimer =
+        SetTimer(nullptr, g_watchdogTimer, 120, WatchdogTimerProc);
+}
+
+void StopWatchdog() {
+    if (g_watchdogTimer) {
+        KillTimer(nullptr, g_watchdogTimer);
+        g_watchdogTimer = 0;
+    }
+    g_lastWatchdogCcRect = RECT{};
+    g_lastWatchdogOvRect = RECT{};
+}
+
 // ---------------- Scoped co-open watcher hooks ----------------
 // Installed only during active co-open sessions and uninstalled immediately on
 // dismiss, so zero global hook overhead occurs while closed.
@@ -1643,11 +1895,15 @@ void SetKeepTaskbarShown(bool keep, HWND hTaskbarWnd) {
 LRESULT CALLBACK CoOpenLowLevelMouseProc(int nCode,
                                          WPARAM wParam,
                                          LPARAM lParam) {
-    if (nCode == HC_ACTION && IsCoOpenGuardActive() &&
-        (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
-         wParam == WM_MBUTTONDOWN || wParam == WM_NCLBUTTONDOWN ||
-         wParam == WM_NCRBUTTONDOWN)) {
-        if (GetTickCount64() - ReadSharedTick() > 300) {
+    if (nCode == HC_ACTION && IsCoOpenGuardActive()) {
+        bool isBtnDown =
+            (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
+             wParam == WM_MBUTTONDOWN || wParam == WM_NCLBUTTONDOWN ||
+             wParam == WM_NCRBUTTONDOWN);
+        bool isBtnUp = (wParam == WM_LBUTTONUP || wParam == WM_RBUTTONUP ||
+                        wParam == WM_MBUTTONUP || wParam == WM_NCLBUTTONUP ||
+                        wParam == WM_NCRBUTTONUP);
+        if (isBtnDown || isBtnUp) {
             const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
             POINT pt = ms->pt;
 
@@ -1661,28 +1917,43 @@ LRESULT CALLBACK CoOpenLowLevelMouseProc(int nCode,
             }
 
             if (PtInWindowRect(hOv, pt)) {
+                g_lastOverflowInteractTick.store(GetTickCount64());
+                if (isBtnDown) {
+                    ResetTrayContextTracking();
+                }
                 return CallNextHookEx(nullptr, nCode, wParam, lParam);
             }
+
             if (PtInWindowRect(hCC, pt)) {
-                if (g_settings.keepOverflowTopmost ||
-                    g_settings.sideBySideOverflow) {
-                    DWORD tid = g_workerThreadId.load();
-                    if (tid) {
-                        PostThreadMessageW(tid, WM_APP_ENSURE_OVERFLOW_TOP, 0,
-                                           0);
+                if (isBtnDown) {
+                    ResetTrayContextTracking();
+                    if (!g_settings.sideBySideOverflow.load(
+                            std::memory_order_relaxed) &&
+                        g_settings.keepOverflowTopmost.load(
+                            std::memory_order_relaxed)) {
+                        DWORD tid = g_workerThreadId.load();
+                        if (tid) {
+                            PostThreadMessageW(tid, WM_APP_ENSURE_OVERFLOW_TOP,
+                                               0, 0);
+                        }
                     }
                 }
                 return CallNextHookEx(nullptr, nCode, wParam, lParam);
             }
 
-            HWND hUnder = WindowFromPoint(pt);
-            if (IsPopupMenuWindow(hUnder)) {
-                return CallNextHookEx(nullptr, nCode, wParam, lParam);
-            }
+            if (isBtnDown && GetTickCount64() - ReadSharedTick() > 300) {
+                HWND hUnder = WindowFromPoint(pt);
+                if (IsTrayPopupOrMenuTarget(hUnder, hOv, hCC)) {
+                    g_lastMenuActivityTick.store(GetTickCount64());
+                    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+                }
 
-            DWORD tid = g_workerThreadId.load();
-            if (tid) {
-                PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN, 0, 0);
+                ResetTrayContextTracking();
+                DWORD tid = g_workerThreadId.load();
+                if (tid) {
+                    PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN,
+                                       kCloseOutsideInteraction, 0);
+                }
             }
         }
     }
@@ -1696,13 +1967,59 @@ LRESULT CALLBACK CoOpenLowLevelKeyboardProc(int nCode,
         (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
         const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
         if (kb->vkCode == VK_ESCAPE) {
+            if (IsAnyTrayPopupMenuOpen()) {
+                return CallNextHookEx(nullptr, nCode, wParam, lParam);
+            }
             DWORD tid = g_workerThreadId.load();
             if (tid) {
-                PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN, 0, 0);
+                PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN, kCloseViaCommand,
+                                   0);
             }
         }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+void CALLBACK CoOpenMenuEventProc(HWINEVENTHOOK,
+                                  DWORD event,
+                                  HWND hwnd,
+                                  LONG,
+                                  LONG,
+                                  DWORD,
+                                  DWORD) {
+    if (!IsCoOpenGuardActive()) {
+        return;
+    }
+    if (event == EVENT_SYSTEM_MENUSTART ||
+        event == EVENT_SYSTEM_MENUPOPUPSTART) {
+        g_activeMenuDepth.fetch_add(1);
+        g_lastMenuActivityTick.store(GetTickCount64());
+        if (hwnd && IsWindow(hwnd)) {
+            HWND root = GetAncestor(hwnd, GA_ROOT);
+            if (!root) {
+                root = hwnd;
+            }
+            HWND hCC = GetSharedControlCenterHwnd();
+            HWND hOv = g_trackedOverflowHwnd.load();
+            if ((!hOv || !IsWindowOrDescendant(hOv, root)) &&
+                (!hCC || !IsWindowOrDescendant(hCC, root)) &&
+                !IsDesktopOrShellContainerClass(root)) {
+                DWORD pid = 0;
+                GetWindowThreadProcessId(root, &pid);
+                if (pid) {
+                    g_trayContextPid.store(pid);
+                }
+                g_trayPopupHwnd.store(root);
+            }
+        }
+    } else if (event == EVENT_SYSTEM_MENUEND ||
+               event == EVENT_SYSTEM_MENUPOPUPEND) {
+        int cur = g_activeMenuDepth.load();
+        while (cur > 0 &&
+               !g_activeMenuDepth.compare_exchange_weak(cur, cur - 1)) {
+        }
+        g_lastMenuActivityTick.store(GetTickCount64());
+    }
 }
 
 void CALLBACK CoOpenForegroundEventProc(HWINEVENTHOOK,
@@ -1716,7 +2033,8 @@ void CALLBACK CoOpenForegroundEventProc(HWINEVENTHOOK,
         !IsCoOpenGuardActive()) {
         return;
     }
-    if (GetTickCount64() - ReadSharedTick() < 400) {
+    ULONGLONG now = GetTickCount64();
+    if (now - ReadSharedTick() < 450) {
         return;
     }
     if (!hwnd || !IsWindow(hwnd)) {
@@ -1734,7 +2052,9 @@ void CALLBACK CoOpenForegroundEventProc(HWINEVENTHOOK,
 
     if ((hCC && IsWindowOrDescendant(hCC, hwnd)) ||
         IsControlCenterClassName(hwnd)) {
-        if (g_settings.keepOverflowTopmost || g_settings.sideBySideOverflow) {
+        ResetTrayContextTracking();
+        if (!g_settings.sideBySideOverflow.load(std::memory_order_relaxed) &&
+            g_settings.keepOverflowTopmost.load(std::memory_order_relaxed)) {
             DWORD tid = g_workerThreadId.load();
             if (tid) {
                 PostThreadMessageW(tid, WM_APP_ENSURE_OVERFLOW_TOP, 0, 0);
@@ -1745,18 +2065,53 @@ void CALLBACK CoOpenForegroundEventProc(HWINEVENTHOOK,
     if ((hOv && IsWindowOrDescendant(hOv, hwnd)) || IsOverflowClassName(hwnd)) {
         return;
     }
-    if (IsPopupMenuWindow(hwnd)) {
-        return;
+
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (!root) {
+        root = hwnd;
     }
-    HWND hTaskbar = g_hTaskbarWnd.load();
-    if (hTaskbar && IsWindowOrDescendant(hTaskbar, hwnd) &&
-        GetTickCount64() - ReadSharedTick() < 800) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(root, &pid);
+
+    bool recentOvClick = (now - g_lastOverflowInteractTick.load()) < 2500;
+    bool recentMenuActivity = (now - g_lastMenuActivityTick.load()) < 1500;
+
+    // Many tray apps call SetForegroundWindow on an invisible/tiny helper
+    // window right before TrackPopupMenu. Never dismiss on invisible helpers.
+    RECT rcRoot{};
+    bool tinyOrHidden =
+        !IsVisibleNonEmptyWindow(root) || !GetWindowRect(root, &rcRoot) ||
+        (rcRoot.right - rcRoot.left) <= 8 || (rcRoot.bottom - rcRoot.top) <= 8;
+    if (tinyOrHidden) {
+        if ((recentOvClick || recentMenuActivity) && pid != 0) {
+            g_trayContextPid.store(pid);
+            g_lastMenuActivityTick.store(now);
+        }
         return;
     }
 
+    if (IsTrayPopupOrMenuTarget(hwnd, hOv, hCC)) {
+        if (!IsDesktopOrShellContainerClass(root)) {
+            if (pid != 0) {
+                g_trayContextPid.store(pid);
+            }
+            g_trayPopupHwnd.store(root);
+            g_lastMenuActivityTick.store(now);
+        }
+        return;
+    }
+
+    HWND hTaskbar = g_hTaskbarWnd.load();
+    if (hTaskbar && IsWindowOrDescendant(hTaskbar, hwnd) &&
+        now - ReadSharedTick() < 900) {
+        return;
+    }
+
+    ResetTrayContextTracking();
     DWORD tid = g_workerThreadId.load();
     if (tid) {
-        PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN, 0, 0);
+        PostThreadMessageW(tid, WM_APP_CLOSE_COOPEN, kCloseOutsideInteraction,
+                           0);
     }
 }
 
@@ -1778,6 +2133,12 @@ void InstallCoOpenWatchers() {
             CoOpenForegroundEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         g_coForegroundHook.store(hf);
     }
+    if (!g_coMenuHook.load()) {
+        HWINEVENTHOOK hmenu = SetWinEventHook(
+            EVENT_SYSTEM_MENUSTART, EVENT_SYSTEM_MENUPOPUPEND, nullptr,
+            CoOpenMenuEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+        g_coMenuHook.store(hmenu);
+    }
 }
 
 void UninstallCoOpenWatchers() {
@@ -1790,6 +2151,10 @@ void UninstallCoOpenWatchers() {
     if (HWINEVENTHOOK hf = g_coForegroundHook.exchange(nullptr)) {
         UnhookWinEvent(hf);
     }
+    if (HWINEVENTHOOK hmenu = g_coMenuHook.exchange(nullptr)) {
+        UnhookWinEvent(hmenu);
+    }
+    ResetTrayContextTracking();
 }
 
 void EndCoOpenState() {
@@ -1798,6 +2163,7 @@ void EndCoOpenState() {
         InterlockedExchange(&g_shared->coOpenActive, 0);
         InterlockedExchange(&g_shared->sideBySideActive, 0);
         InterlockedExchange(&g_shared->allowSelfDismiss, 0);
+        InterlockedExchange(&g_shared->forceNeutralFg, 0);
         WriteSharedHwnd(&g_shared->overflowHwnd, nullptr);
     }
     if (HWND hOv = g_trackedOverflowHwnd.load()) {
@@ -1805,89 +2171,92 @@ void EndCoOpenState() {
     }
 }
 
-void CloseAllFlyouts(IUIAutomation* uia, HWND hTaskbarWnd) {
+void SendDeactivateMessages(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) {
+        return;
+    }
+    SendMessageTimeoutW(hwnd, WM_ACTIVATEAPP, FALSE, 0, SMTO_ABORTIFHUNG, 80,
+                        nullptr);
+    SendMessageTimeoutW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 0), 0,
+                        SMTO_ABORTIFHUNG, 80, nullptr);
+}
+
+void CloseAllFlyouts(IUIAutomation* uia, HWND hTaskbarWnd, bool viaCommand) {
     UninstallCoOpenWatchers();
 
-    g_ignoreCloseBeforeTick.store(GetTickCount64() + 600);
+    g_ignoreCloseBeforeTick.store(GetTickCount64() + 700);
     g_openingGraceUntilTick.store(0);
 
     if (g_shared) {
         InterlockedExchange(&g_shared->allowSelfDismiss, 1);
+        InterlockedExchange(&g_shared->forceNeutralFg, 1);
         InterlockedExchange(&g_shared->coOpenActive, 0);
         InterlockedExchange(&g_shared->sideBySideActive, 0);
     }
 
-    HWND hRealFg = GetForegroundWindow_Original ? GetForegroundWindow_Original()
-                                                : GetForegroundWindow();
+    if (!viaCommand) {
+        // Give native taskbar button clicks a brief beat to initiate Hide()
+        // so we never double-toggle ControlCenterButton or Chevron.
+        Sleep(45);
+    }
+
     HWND hOverflow = FindVisibleOverflowWindow();
     HWND hOverflowToRestore =
         hOverflow ? hOverflow : g_trackedOverflowHwnd.load();
     HWND hCC = FindVisibleControlCenterWindow();
 
+    // Always dismiss cleanly through each flyout's own Hide() -> HideWindow()
+    // flow so ShellViewCoordinator stays synchronized with XAML visibility.
+    bool sentOvDismiss = false;
+
     if (hOverflow) {
-        bool closedOv = false;
-        if (InvokeTrayChevronViaUia(uia, hTaskbarWnd)) {
-            for (int i = 0; i < 6 && !g_unloading.load(); i++) {
-                Sleep(25);
-                if (!FindVisibleOverflowWindow()) {
-                    closedOv = true;
-                    break;
-                }
-            }
+        if (viaCommand) {
+            sentOvDismiss = InvokeTrayChevronViaUia(uia, hTaskbarWnd);
         }
-        if (!closedOv && FindVisibleOverflowWindow()) {
-            LPARAM fgParam = (hRealFg && hRealFg != hOverflow && hRealFg != hCC)
-                                 ? reinterpret_cast<LPARAM>(hRealFg)
-                                 : 0;
-            SendMessageTimeoutW(hOverflow, WM_ACTIVATE,
-                                MAKEWPARAM(WA_INACTIVE, 0), fgParam,
-                                SMTO_ABORTIFHUNG, 80, nullptr);
-            Sleep(40);
-        }
-        if (HWND stillOv = FindVisibleOverflowWindow()) {
-            if (ShowWindow_Original) {
-                ShowWindow_Original(stillOv, SW_HIDE);
-            } else {
-                ShowWindow(stillOv, SW_HIDE);
-            }
+        if (!sentOvDismiss) {
+            SendDeactivateMessages(hOverflow);
+            sentOvDismiss = true;
         }
     }
 
     if (hCC) {
-        bool closedCc = false;
-        if (InvokeControlCenterButtonViaUia(uia, hTaskbarWnd)) {
-            for (int i = 0; i < 6 && !g_unloading.load(); i++) {
-                Sleep(30);
-                if (!FindVisibleControlCenterWindow()) {
-                    closedCc = true;
-                    break;
-                }
+        SendDeactivateMessages(hCC);
+    }
+
+    bool triedOvUiaRetry = viaCommand && sentOvDismiss;
+    bool triedCcUiaRetry = false;
+
+    for (int i = 0; i < 24 && !g_unloading.load(); i++) {
+        HWND visOv = FindVisibleOverflowWindow();
+        HWND visCc = FindVisibleControlCenterWindow();
+        if (!visOv && !visCc) {
+            break;
+        }
+        if (i == 8) {
+            if (visOv && !triedOvUiaRetry) {
+                triedOvUiaRetry = true;
+                InvokeTrayChevronViaUia(uia, hTaskbarWnd);
+            }
+            if (visCc && !triedCcUiaRetry) {
+                triedCcUiaRetry = true;
+                InvokeControlCenterButtonViaUia(uia, hTaskbarWnd);
             }
         }
-        if (!closedCc && FindVisibleControlCenterWindow()) {
-            LPARAM fgParam = (hRealFg && hRealFg != hCC && hRealFg != hOverflow)
-                                 ? reinterpret_cast<LPARAM>(hRealFg)
-                                 : 0;
-            SendMessageTimeoutW(hCC, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 0),
-                                fgParam, SMTO_ABORTIFHUNG, 80, nullptr);
-            Sleep(50);
-        }
-        if (HWND stillCc = FindVisibleControlCenterWindow()) {
-            ShowWindowAsync(stillCc, SW_HIDE);
-        }
+        Sleep(25);
     }
 
     if (g_shared) {
+        InterlockedExchange(&g_shared->forceNeutralFg, 0);
         InterlockedExchange(&g_shared->allowSelfDismiss, 0);
         WriteSharedHwnd(&g_shared->overflowHwnd, nullptr);
     }
 
-    if (hOverflowToRestore) {
+    if (hOverflowToRestore && !FindVisibleOverflowWindow()) {
         RestoreOverflowOrigPosAfterHide(hOverflowToRestore);
     }
 
     SetKeepTaskbarShown(false, hTaskbarWnd);
-    KillTimer(nullptr, kWatchdogTimerId);
+    StopWatchdog();
 }
 
 void CALLBACK WatchdogTimerProc(HWND, UINT, UINT_PTR, DWORD) {
@@ -1904,23 +2273,31 @@ void CALLBACK WatchdogTimerProc(HWND, UINT, UINT_PTR, DWORD) {
                     hTaskbarWnd = FindPrimaryTaskbarWindow();
                 }
                 SetKeepTaskbarShown(false, hTaskbarWnd);
-                KillTimer(nullptr, kWatchdogTimerId);
+                StopWatchdog();
             }
             return;
         }
         if (hOverflow && hCC) {
             WriteSharedHwnd(&g_shared->overflowHwnd, hOverflow);
             WriteSharedHwnd(&g_shared->controlCenterHwnd, hCC);
-            if (g_settings.sideBySideOverflow) {
-                PostMessageW(hOverflow, g_coSyncMsg, kSyncRepositionOverflow,
-                             0);
+            if (g_settings.sideBySideOverflow.load(std::memory_order_relaxed)) {
+                RECT rcCC{}, rcOv{};
+                GetWindowRect(hCC, &rcCC);
+                GetWindowRect(hOverflow, &rcOv);
+                if (!EqualRect(&rcCC, &g_lastWatchdogCcRect) ||
+                    !EqualRect(&rcOv, &g_lastWatchdogOvRect)) {
+                    g_lastWatchdogCcRect = rcCC;
+                    g_lastWatchdogOvRect = rcOv;
+                    PostMessageW(hOverflow, g_coSyncMsg,
+                                 kSyncRepositionOverflow, 0);
+                }
             }
         }
         return;
     }
 
     if (!g_keepTaskbarShown.load()) {
-        KillTimer(nullptr, kWatchdogTimerId);
+        StopWatchdog();
         return;
     }
 
@@ -1940,7 +2317,7 @@ void CALLBACK WatchdogTimerProc(HWND, UINT, UINT_PTR, DWORD) {
         hTaskbarWnd = FindPrimaryTaskbarWindow();
     }
     SetKeepTaskbarShown(false, hTaskbarWnd);
-    KillTimer(nullptr, kWatchdogTimerId);
+    StopWatchdog();
 }
 
 void CALLBACK WinEventProc(HWINEVENTHOOK,
@@ -1986,9 +2363,11 @@ void CALLBACK WinEventProc(HWINEVENTHOOK,
         if (FindVisibleOverflowWindow()) {
             g_openingGraceUntilTick.store(0);
             if (IsCoOpenGuardActive()) {
-                if (g_settings.sideBySideOverflow) {
+                if (g_settings.sideBySideOverflow.load(
+                        std::memory_order_relaxed)) {
                     PostMessageW(hwnd, g_coSyncMsg, kSyncRepositionOverflow, 0);
-                } else if (g_settings.keepOverflowTopmost) {
+                } else if (g_settings.keepOverflowTopmost.load(
+                               std::memory_order_relaxed)) {
                     EnsureOverflowTopmost(hwnd);
                 }
             }
@@ -2010,7 +2389,7 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
 
     // Smart toggle: if either panel is already open, close what is open.
     if (hOverflow || hCC) {
-        CloseAllFlyouts(uia, hTaskbarWnd);
+        CloseAllFlyouts(uia, hTaskbarWnd, true /*viaCommand*/);
         return;
     }
 
@@ -2021,7 +2400,7 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
         EndCoOpenState();
         g_openingGraceUntilTick.store(0);
         SetKeepTaskbarShown(false, hTaskbarWnd);
-        KillTimer(nullptr, kWatchdogTimerId);
+        StopWatchdog();
         return;
     }
 
@@ -2031,27 +2410,33 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
     }
 
     g_openingGraceUntilTick.store(GetTickCount64() + 1800);
-    if (g_settings.keepTaskbarShown && hTaskbarWnd) {
+    if (g_settings.keepTaskbarShown.load(std::memory_order_relaxed) &&
+        hTaskbarWnd) {
         SetKeepTaskbarShown(true, hTaskbarWnd);
-        SetTimer(nullptr, kWatchdogTimerId, 120, WatchdogTimerProc);
+        StartWatchdog();
         Sleep(60);
     }
 
     g_savedOverflowOrigValid.store(false);
+    ResetTrayContextTracking();
 
     bool useCoOpen =
-        g_settings.openControlCenter && g_shared && IsWindows11OrNewer();
+        g_settings.openControlCenter.load(std::memory_order_relaxed) &&
+        g_shared && IsWindows11_24H2OrNewer();
     if (useCoOpen) {
+        InterlockedExchange(&g_shared->forceNeutralFg, 0);
         InterlockedExchange(&g_shared->allowSelfDismiss, 0);
-        InterlockedExchange(&g_shared->sideBySideActive,
-                            g_settings.sideBySideOverflow ? 1 : 0);
+        InterlockedExchange(
+            &g_shared->sideBySideActive,
+            g_settings.sideBySideOverflow.load(std::memory_order_relaxed) ? 1
+                                                                          : 0);
         InterlockedExchange(&g_shared->coOpenActive, 1);
         WriteSharedTickNow();
 
         // 1. Open Quick Settings (ControlCenterWindow) first.
         bool ccOpened = false;
         if (InvokeControlCenterButtonViaUia(uia, hTaskbarWnd)) {
-            for (int i = 0; i < 14 && !g_unloading.load(); i++) {
+            for (int i = 0; i < 22 && !g_unloading.load(); i++) {
                 Sleep(25);
                 hCC = FindVisibleControlCenterWindow();
                 if (hCC) {
@@ -2064,7 +2449,7 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
             !g_unloading.load()) {
             WaitForModifiersReleased(200);
             SendWinKeyCombo('A', true);
-            for (int i = 0; i < 14 && !g_unloading.load(); i++) {
+            for (int i = 0; i < 18 && !g_unloading.load(); i++) {
                 Sleep(30);
                 hCC = FindVisibleControlCenterWindow();
                 if (hCC) {
@@ -2083,28 +2468,24 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
     }
 
     // 2. Open Hidden Icons overflow popup.
-    bool ovOpened = false;
     if (InvokeTrayChevronViaUia(uia, hTaskbarWnd)) {
-        for (int i = 0; i < 12 && !g_unloading.load(); i++) {
+        for (int i = 0; i < 16 && !g_unloading.load(); i++) {
             Sleep(25);
             hOverflow = FindVisibleOverflowWindow();
             if (hOverflow) {
-                ovOpened = true;
                 break;
             }
         }
-    }
-
-    if (!ovOpened && !FindVisibleOverflowWindow() && !g_unloading.load()) {
+    } else if (!FindVisibleOverflowWindow() && !g_unloading.load()) {
+        // Legacy fallback when UIA couldn't locate the tray chevron element.
         WaitForModifiersReleased(250);
         SendWinKeyCombo('B', true);
         Sleep(90);
         SendWinKeyCombo(VK_SPACE, false);
-        for (int i = 0; i < 10 && !g_unloading.load(); i++) {
+        for (int i = 0; i < 12 && !g_unloading.load(); i++) {
             Sleep(30);
             hOverflow = FindVisibleOverflowWindow();
             if (hOverflow) {
-                ovOpened = true;
                 break;
             }
         }
@@ -2125,23 +2506,26 @@ void HandleHotkeyPressed(IUIAutomation* uia) {
     if (useCoOpen && hOverflow && hCC) {
         WriteSharedTickNow();
         g_openingGraceUntilTick.store(0);
-        if (g_settings.sideBySideOverflow) {
+        if (g_settings.sideBySideOverflow.load(std::memory_order_relaxed)) {
             SendMessageTimeoutW(hOverflow, g_coSyncMsg, kSyncRepositionOverflow,
                                 0, SMTO_ABORTIFHUNG, 80, nullptr);
-        } else if (g_settings.keepOverflowTopmost) {
+        } else if (g_settings.keepOverflowTopmost.load(
+                       std::memory_order_relaxed)) {
             EnsureOverflowTopmost(hOverflow);
         }
+        g_lastWatchdogCcRect = RECT{};
+        g_lastWatchdogOvRect = RECT{};
         InstallCoOpenWatchers();
-        SetTimer(nullptr, kWatchdogTimerId, 120, WatchdogTimerProc);
+        StartWatchdog();
     } else if (hOverflow || hCC) {
         EndCoOpenState();
         g_openingGraceUntilTick.store(0);
     } else {
         EndCoOpenState();
-        if (g_settings.keepTaskbarShown) {
+        if (g_settings.keepTaskbarShown.load(std::memory_order_relaxed)) {
             g_openingGraceUntilTick.store(0);
             SetKeepTaskbarShown(false, hTaskbarWnd);
-            KillTimer(nullptr, kWatchdogTimerId);
+            StopWatchdog();
         }
     }
 }
@@ -2162,7 +2546,13 @@ void RegisterConfiguredHotkey() {
     }
 }
 
-DWORD WINAPI ExplorerWorkerThreadProc(LPVOID) {
+DWORD WINAPI ExplorerWorkerThreadProc(LPVOID param) {
+    MSG msg{};
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    if (param) {
+        SetEvent(static_cast<HANDLE>(param));
+    }
+
     HRESULT coHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     IUIAutomation* uia = nullptr;
@@ -2170,9 +2560,6 @@ DWORD WINAPI ExplorerWorkerThreadProc(LPVOID) {
         CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER,
                          IID_PPV_ARGS(&uia));
     }
-
-    MSG msg{};
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
     RegisterConfiguredHotkey();
 
@@ -2198,7 +2585,8 @@ DWORD WINAPI ExplorerWorkerThreadProc(LPVOID) {
                 if (!hTaskbarWnd) {
                     hTaskbarWnd = FindPrimaryTaskbarWindow();
                 }
-                CloseAllFlyouts(uia, hTaskbarWnd);
+                bool viaCmd = (msg.wParam == kCloseViaCommand);
+                CloseAllFlyouts(uia, hTaskbarWnd, viaCmd);
                 continue;
             }
             if (msg.message == WM_APP_ENSURE_OVERFLOW_TOP) {
@@ -2207,16 +2595,19 @@ DWORD WINAPI ExplorerWorkerThreadProc(LPVOID) {
                     hOv = FindVisibleOverflowWindow();
                 }
                 if (hOv && IsCoOpenGuardActive()) {
-                    if (g_settings.sideBySideOverflow) {
+                    if (g_settings.sideBySideOverflow.load(
+                            std::memory_order_relaxed)) {
                         PostMessageW(hOv, g_coSyncMsg, kSyncRepositionOverflow,
                                      0);
-                    } else if (g_settings.keepOverflowTopmost) {
+                    } else if (g_settings.keepOverflowTopmost.load(
+                                   std::memory_order_relaxed)) {
                         EnsureOverflowTopmost(hOv);
                     }
                 }
                 continue;
             }
-            if (msg.message == WM_APP_RELOAD_HOTKEY) {
+            if (msg.message == WM_APP_RELOAD_SETTINGS) {
+                LoadSettings();
                 RegisterConfiguredHotkey();
                 continue;
             }
@@ -2228,7 +2619,7 @@ DWORD WINAPI ExplorerWorkerThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
-    KillTimer(nullptr, kWatchdogTimerId);
+    StopWatchdog();
     UninstallCoOpenWatchers();
     UnregisterHotKey(nullptr, kHotkeyId);
     if (hHook1) {
@@ -2444,36 +2835,38 @@ bool ParseHotkeyString(PCWSTR raw, UINT* outMods, UINT* outVk) {
 }
 
 void LoadSettings() {
-    PCWSTR hotkeyStr = Wh_GetStringSetting(L"hotkey");
+    auto hotkeyStr = WindhawkUtils::StringSetting::make(L"hotkey");
     UINT mods = MOD_ALT;
     UINT vk = 'X';
-    if (TrimWhitespace(hotkeyStr ? hotkeyStr : L"").empty()) {
+    if (TrimWhitespace(hotkeyStr.get()).empty()) {
         g_settings.hotkeyEnabled = false;
         g_settings.modifiers = 0;
         g_settings.virtualKey = 0;
-    } else if (ParseHotkeyString(hotkeyStr, &mods, &vk)) {
+    } else if (ParseHotkeyString(hotkeyStr.get(), &mods, &vk)) {
         g_settings.hotkeyEnabled = true;
         g_settings.modifiers = mods;
         g_settings.virtualKey = vk;
     } else {
-        Wh_Log(L"Invalid hotkey setting \"%s\", keeping disabled", hotkeyStr);
+        Wh_Log(L"Invalid hotkey setting \"%s\", keeping disabled",
+               hotkeyStr.get());
         g_settings.hotkeyEnabled = false;
         g_settings.modifiers = 0;
         g_settings.virtualKey = 0;
     }
-    Wh_FreeStringSetting(hotkeyStr);
 
-    g_settings.keepTaskbarShown = Wh_GetIntSetting(L"keepTaskbarShown") != 0;
-    g_settings.openControlCenter =
-        Wh_GetIntSetting(L"quickSettings.openTogether") != 0;
-    g_settings.sideBySideOverflow =
-        Wh_GetIntSetting(L"quickSettings.sideBySide") != 0;
-    g_settings.keepOverflowTopmost =
+    g_settings.keepTaskbarShown.store(
+        Wh_GetIntSetting(L"keepTaskbarShown") != 0, std::memory_order_relaxed);
+    bool openCc = Wh_GetIntSetting(L"quickSettings.openTogether") != 0;
+    bool sideBySide = Wh_GetIntSetting(L"quickSettings.sideBySide") != 0;
+    bool keepTopmost =
         Wh_GetIntSetting(L"quickSettings.keepOverflowTopmost") != 0;
+    g_settings.openControlCenter.store(openCc, std::memory_order_relaxed);
+    g_settings.sideBySideOverflow.store(sideBySide, std::memory_order_relaxed);
+    g_settings.keepOverflowTopmost.store(keepTopmost,
+                                         std::memory_order_relaxed);
 
     if (g_shared) {
-        InterlockedExchange(&g_shared->sideBySideActive,
-                            g_settings.sideBySideOverflow ? 1 : 0);
+        InterlockedExchange(&g_shared->sideBySideActive, sideBySide ? 1 : 0);
     }
 }
 
@@ -2486,7 +2879,7 @@ HMODULE GetTaskbarViewModuleHandle() {
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: bool __cdecl winrt::Taskbar::implementation::ViewCoordinator::ShouldTaskbarBeExpanded(unsigned __int64,bool))"},
@@ -2574,6 +2967,34 @@ ProcessRole DetectCurrentProcessRole() {
     return ProcessRole::None;
 }
 
+void StopWorkerThread() {
+    DWORD tid = g_workerThreadId.exchange(0);
+    HANDLE hThread = g_workerThread.exchange(nullptr);
+    if (hThread) {
+        if (tid) {
+            PostThreadMessageW(tid, WM_APP_QUIT, 0, 0);
+        }
+        WaitForSingleObject(hThread, INFINITE);
+        CloseHandle(hThread);
+    }
+}
+
+void StartWorkerThread(LPTHREAD_START_ROUTINE proc) {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    DWORD tid = 0;
+    HANDLE hThread = CreateThread(nullptr, 0, proc, ready, 0, &tid);
+    if (hThread) {
+        if (ready) {
+            WaitForSingleObject(ready, INFINITE);
+        }
+        g_workerThreadId.store(tid);
+        g_workerThread.store(hThread);
+    }
+    if (ready) {
+        CloseHandle(ready);
+    }
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
@@ -2597,8 +3018,27 @@ BOOL Wh_ModInit() {
         }
     }
 
-    InitSharedState();
     LoadSettings();
+
+    if (g_role == ProcessRole::ShellHost &&
+        (!IsWindows11_24H2OrNewer() ||
+         !g_settings.openControlCenter.load(std::memory_order_relaxed))) {
+        return FALSE;
+    }
+
+    InitSharedState();
+    if (g_role == ProcessRole::Explorer && g_shared) {
+        // Clear stale shared co-open state in case Explorer crashed earlier.
+        InterlockedExchange(&g_shared->coOpenActive, 0);
+        InterlockedExchange(&g_shared->allowSelfDismiss, 0);
+        InterlockedExchange(&g_shared->forceNeutralFg, 0);
+        InterlockedExchange(
+            &g_shared->sideBySideActive,
+            g_settings.sideBySideOverflow.load(std::memory_order_relaxed) ? 1
+                                                                          : 0);
+        WriteSharedHwnd(&g_shared->overflowHwnd, nullptr);
+    }
+
     InstallSharedWin32Hooks();
 
     if (g_role == ProcessRole::Explorer) {
@@ -2640,25 +3080,13 @@ void Wh_ModAfterInit() {
             g_hTaskbarWnd.store(hTaskbarWnd);
         }
 
-        DWORD tid = 0;
-        HANDLE hThread = CreateThread(nullptr, 0, ExplorerWorkerThreadProc,
-                                      nullptr, 0, &tid);
-        if (hThread) {
-            g_workerThreadId.store(tid);
-            g_workerThread.store(hThread);
-        }
+        StartWorkerThread(ExplorerWorkerThreadProc);
     } else if (g_role == ProcessRole::ShellHost) {
-        DWORD tid = 0;
-        HANDLE hThread = CreateThread(nullptr, 0, ShellHostWorkerThreadProc,
-                                      nullptr, 0, &tid);
-        if (hThread) {
-            g_workerThreadId.store(tid);
-            g_workerThread.store(hThread);
-        }
+        StartWorkerThread(ShellHostWorkerThreadProc);
     }
 }
 
-void Wh_ModUninit() {
+void Wh_ModBeforeUninit() {
     Wh_Log(L">");
     g_unloading.store(true);
 
@@ -2666,19 +3094,10 @@ void Wh_ModUninit() {
         InterlockedExchange(&g_shared->allowSelfDismiss, 1);
         InterlockedExchange(&g_shared->coOpenActive, 0);
         InterlockedExchange(&g_shared->sideBySideActive, 0);
+        InterlockedExchange(&g_shared->forceNeutralFg, 0);
     }
 
-    RemoveAllTrackedSubclasses();
-
-    DWORD tid = g_workerThreadId.exchange(0);
-    HANDLE hThread = g_workerThread.exchange(nullptr);
-    if (hThread) {
-        if (tid) {
-            PostThreadMessageW(tid, WM_APP_QUIT, 0, 0);
-        }
-        WaitForSingleObject(hThread, INFINITE);
-        CloseHandle(hThread);
-    }
+    StopWorkerThread();
 
     if (g_role == ProcessRole::Explorer) {
         HWND hTaskbarWnd = g_hTaskbarWnd.load();
@@ -2687,17 +3106,22 @@ void Wh_ModUninit() {
                                 SMTO_ABORTIFHUNG, 500, nullptr);
         }
     }
+}
 
+void Wh_ModUninit() {
+    Wh_Log(L">");
+    g_unloading.store(true);
+
+    StopWorkerThread();
+    RemoveAllTrackedSubclasses();
     UninitSharedState();
 }
 
-BOOL Wh_ModSettingsChanged(BOOL*) {
-    LoadSettings();
-    if (g_role == ProcessRole::Explorer) {
-        DWORD tid = g_workerThreadId.load();
-        if (tid) {
-            PostThreadMessageW(tid, WM_APP_RELOAD_HOTKEY, 0, 0);
-        }
+void Wh_ModSettingsChanged() {
+    DWORD tid = g_workerThreadId.load();
+    if (tid) {
+        PostThreadMessageW(tid, WM_APP_RELOAD_SETTINGS, 0, 0);
+    } else {
+        LoadSettings();
     }
-    return TRUE;
 }
