@@ -116,22 +116,18 @@ Do not enable it together with another dock mod or a Taskbar Styler theme that
 changes the taskbar background.
 
 ## Compared with other mods
-* **MacOS Style Dock / Taskbar Dock Animation**: those restyle or animate the
-  taskbar. Here the dock also gets squircle icon plates, a glass tint that
-  adapts to what's behind it, running dots, a trash can, launch bounce and a
-  dock that floats over full-screen apps.
-* **Mac OS 27 Finder Bar**: a menu bar on its own. Here the menu bar's menus
-  send commands to the app in use and open in-place Wi-Fi (with joining),
-  Bluetooth, battery and calendar panels.
-* **MacOS Widgets / Desktop Clock & Weather**: here the widgets, clock and
-  Control Center are live controls (volume, brightness, radios, dark mode).
-* **Mac Island & Dock / Dynamic Island for Windows**: here the notch adds
-  Spotify, Windows Update, keyboard language, screenshot, clipboard history,
-  a timer and microphone mute, all working in place.
-* **Spotlight Launcher**: here Spotlight is a panel on the desktop that finds
-  apps, files and web results, opening in place on the desktop.
-* All parts share one look and one settings page, and each can be switched
-  off.
+Several mods cover parts of this: MacOS Style Dock (dock with icon tiles,
+bounce, running dots, Recycle Bin, auto-hide), Mac OS 27 Finder Bar (menu bar,
+Wi-Fi / Bluetooth / battery menus, Control Center, quick actions), MacOS
+Widgets, Mac Island & Dock, Dynamic Island for Windows, Spotlight Launcher and
+Desktop Clock & Weather. What this mod adds:
+* a Liquid Glass dock tint that adapts to what's behind it;
+* joining a new Wi-Fi network with its password right in the menu;
+* Windows Update from the notch, with a restart prompt when one is needed;
+* a Spotlight panel that opens in place under the desktop clock;
+* the Mac startup screen;
+* all of it as one theme with one look and one settings page, each part
+  switchable off.
 
 ## Notes
 * Brightness control works on laptops with an internal display.
