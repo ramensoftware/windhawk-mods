@@ -9,6 +9,22 @@
 // @compilerOptions -lcomctl32 -lgdi32 -luser32
 // ==/WindhawkMod==
 
+// ==WindhawkModReadme==
+/*
+# Monochrome Tray Icons
+
+Converts app icons in the Windows notification area and its hidden-icons
+flyout to grayscale.
+
+In Settings, adjust the red, green, and blue contributions from 0% to 100%.
+Set a channel to 0% to remove it from the grayscale mix. Turn Grayscale off
+to use the apps' original icon colors.
+
+Settings apply when apps next update their tray icons. Restart Windows
+Explorer from Task Manager to refresh all tray icons at once.
+*/
+// ==/WindhawkModReadme==
+
 // ==WindhawkModSettings==
 /*
 - enabled: true
