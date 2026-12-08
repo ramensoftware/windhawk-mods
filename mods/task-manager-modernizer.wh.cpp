@@ -2,13 +2,15 @@
 // @id              task-manager-modernizer
 // @name            Task Manager Modernizer
 // @name:pt         Modernizador do Gerenciador de Tarefas
+// @name:es         Modernizador del Administrador de tareas
 // @description     Gives Task Manager WinUI rows, chevrons, focus, charts and lists
 // @description:pt  Moderniza as linhas, chevrons, foco, graficos e listas do Gerenciador de Tarefas
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @description:es  Moderniza las filas, flechas, foco, graficos y listas del Administrador de tareas
+// @version         1.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         Taskmgr.exe
-// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus
+// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus -ld3d11 -ldcomp
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -18,10 +20,14 @@
 
 Modernizes Task Manager's own surfaces in the style of WinUI 3:
 
-| ![Processes page, dark mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Escuro.png) | ![Performance page, dark mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Escuro.png) |
+| ![Processes page, dark mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Escuro.png) | ![Performance page, dark mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Escuro.png) |
 |:---:|:---:|
-| ![Processes page, light mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Claro.png) | ![Performance page, light mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Claro.png) |
+| ![Processes page, light mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Claro.png) | ![Performance page, light mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Claro.png) |
 | Processes | Performance |
+
+| ![Page transition](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Troca%20de%20P%C3%A1gina.gif) | ![Navigation pane animation](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Painel%20de%20Navega%C3%A7%C3%A3o.gif) | ![Device switch on the Performance page](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Troca%20de%20Se%C3%A7%C3%A3o.gif) |
+|:---:|:---:|:---:|
+| Page transition | Navigation pane | Device switch |
 
 - The sidebar and process rows: WinUI backplates and the selection indicator.
 - Animated expand chevrons and rounded focus outlines.
@@ -30,6 +36,17 @@ Modernizes Task Manager's own surfaces in the style of WinUI 3:
   more compact metrics.
 - Their scroll bars, in WinUI's thin style.
 - Optionally, DirectWrite text with tabular figures.
+- Experimental native transitions when expanding or collapsing the navigation pane.
+- WinUI entrance and page transitions over the still Mica pane, also when switching devices on the Performance page.
+- An adaptive navigation pane: expanded beside the content in wide windows,
+  unless it was collapsed when Task Manager closed, and opening over the
+  content and closing after a choice in narrower ones.
+- A translucent Mica content pane for DirectUI pages and Win32 lists,
+  following Task Manager's theme and Windows transparency/accessibility settings.
+  Text uses DirectWrite when enabled, or composited native text otherwise.
+  On the Performance page, the charts sit on a WinUI card. The summary
+  views float on bare Mica, or optionally on acrylic that stays while the
+  window is inactive.
 
 It follows Task Manager's own app theme, set in its settings, which can
 differ from Windows' mode. It does not require Win32 Modernizer; when both
@@ -44,21 +61,56 @@ Task Manager's symbols and is x64 only; elsewhere it stays native.
 ### Recommended mods
 For a complete modern, WinUI-style experience these mods are recommended,
 though none of them is required:
-- **[Win32 Modernizer](https://windhawk.net/mods/win32-ui-modernizer)** by crazyboyybs
-- **[Registry Editor Modernizer](https://windhawk.net/mods/registry-editor-modernizer)** by crazyboyybs
-- **[Smooth Scroll for Win32](https://windhawk.net/mods/smooth-scroll-win32)** by crazyboyybs
-- **[WinUI Context Menu Animation](https://windhawk.net/mods/winui-context-menu-animation)** by crazyboyybs
+- **[Win32 Modernizer](https://windhawk.net/mods/win32-ui-modernizer)** by DanIsOnGit
+- **[Registry Editor Modernizer](https://windhawk.net/mods/registry-editor-modernizer)** by DanIsOnGit
+- **[Smooth Scroll for Win32](https://windhawk.net/mods/smooth-scroll-win32)** by DanIsOnGit
+- **[WinUI Context Menu Animation](https://windhawk.net/mods/winui-context-menu-animation)** by DanIsOnGit
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- MicaPane: true
+  $name: Translucent Mica content pane
+  $name:pt: Painel de conteudo Mica semitransparente
+  $name:es: Panel de contenido Mica semitransparente
+  $description: Uses the same translucent layer as Win32 Modernizer's Mica pane, with the Performance charts on a WinUI card. Requires Windows 11 22H2 or newer and transparency effects enabled.
+  $description:pt: Usa a mesma camada semitransparente do painel Mica do Win32 Modernizer, com os graficos do Desempenho sobre um card WinUI. Requer Windows 11 22H2 ou superior e efeitos de transparencia ativados.
+  $description:es: Usa la misma capa semitransparente del panel Mica de Win32 Modernizer, con los graficos de Rendimiento sobre una tarjeta WinUI. Requiere Windows 11 22H2 o posterior y efectos de transparencia activados.
+- SummaryAcrylic: true
+  $name: Acrylic in the summary views
+  $name:pt: Acrilico nas exibicoes resumidas
+  $name:es: Acrilico en las vistas resumidas
+  $description: The summary views (only the device list, or only one chart) float on acrylic instead of Mica, also while the window is inactive. Needs the Mica content pane.
+  $description:pt: As exibicoes resumidas (so a lista de dispositivos, ou so um grafico) flutuam sobre acrilico em vez de Mica, mesmo com a janela inativa. Precisa do painel de conteudo Mica.
+  $description:es: Las vistas resumidas (solo la lista de dispositivos, o solo un grafico) flotan sobre acrilico en lugar de Mica, incluso con la ventana inactiva. Necesita el panel de contenido Mica.
 - RoundedVisuals: true
   $name: WinUI rows, lists, scroll bars and charts
   $name:pt: Linhas, listas, barras de rolagem e graficos WinUI
 - AnimatedChevrons: true
   $name: Animated expand chevrons
   $name:pt: Chevrons de expansao animados
+- NavigationPaneAnimation: true
+  $name: Native navigation pane animation (experimental)
+  $name:pt: Animacao nativa do painel de navegacao (experimental)
+  $name:es: Animacion nativa del panel de navegacion (experimental)
+  $description: Opens the menu immediately while animating the content. Keeps the native closing transition.
+  $description:pt: Abre o menu imediatamente e anima o conteudo. Mantem a transicao nativa ao recolher.
+  $description:es: Abre el menu inmediatamente y anima el contenido. Mantiene la transicion nativa al contraer.
+- NavigationPaneAdaptive: true
+  $name: Adaptive navigation pane
+  $name:pt: Painel de navegacao adaptavel
+  $name:es: Panel de navegacion adaptable
+  $description: Expands the menu in wide windows, unless it was collapsed when Task Manager closed. In narrower ones it opens over the content and closes after choosing a page.
+  $description:pt: Expande o menu em janelas largas, a menos que ele estivesse recolhido ao fechar o Gerenciador. Nas mais estreitas, abre sobre o conteudo e fecha ao escolher uma pagina.
+  $description:es: Expande el menu en ventanas anchas, salvo que estuviera contraido al cerrar el Administrador. En las mas estrechas, se abre sobre el contenido y se cierra al elegir una pagina.
+- PageTransitions: true
+  $name: Page transitions
+  $name:pt: Transicoes de pagina
+  $name:es: Transiciones de pagina
+  $description: Animates the content entering when the window opens and when switching pages, including Settings and the devices of the Performance page. Native pages need the Mica content pane.
+  $description:pt: Anima a entrada do conteudo ao abrir a janela e ao trocar de pagina, incluindo as Configuracoes e os dispositivos da pagina Desempenho. As paginas nativas precisam do painel de conteudo Mica.
+  $description:es: Anima la entrada del contenido al abrir la ventana y al cambiar de pagina, incluida la Configuracion y los dispositivos de la pagina Rendimiento. Las paginas nativas necesitan el panel de contenido Mica.
 - FocusIndicator: modern
   $name: Focus indicator
   $name:pt: Indicador de foco
@@ -81,6 +133,8 @@ though none of them is required:
 #include <vsstyle.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
+#include <d3d11.h>
+#include <dcomp.h>
 #include <wrl.h>
 #include <objidl.h>
 #include <gdiplus.h>
@@ -104,6 +158,21 @@ though none of them is required:
 #include <array>
 #include <new>
 #include <utility>
+#include <memory>
+#include <optional>
+#include <ocidl.h>
+#include <xamlOM.h>
+#include <weakreference.h>
+#undef GetCurrentTime
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.Foundation.Numerics.h>
 
 #ifdef _WIN64
 #define DUI_STDCALL __cdecl
@@ -117,6 +186,9 @@ struct Settings {
     bool AnimatedArrows = true;
     int ModernFocusRect = 0;  // 0 modern, 1 hidden, -1 native
     bool TaskManagerTextDirectWrite = false;
+    bool NavigationPaneAnimation = true;
+    bool NavigationPaneAdaptive = true;
+    bool PageTransitions = true;
 };
 static Settings g_settings;
 
@@ -146,19 +218,7 @@ static bool RoundedSelectionVisualsEnabled()
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
 }
 
-static UINT DpiForPaintHdc(HDC hdc)
-{
-    if (hdc) {
-        if (HWND hwnd = WindowFromDC(hdc)) {
-            if (const UINT dpi = GetDpiForWindow(hwnd))
-                return dpi;
-        }
-        const int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
-        if (dpi > 0)
-            return static_cast<UINT>(dpi);
-    }
-    return USER_DEFAULT_SCREEN_DPI;
-}
+static UINT DpiForPaintHdc(HDC hdc);
 
 // Task Manager has its own app theme and sets DWMWA_USE_IMMERSIVE_DARK_MODE
 // on its window to match; DwmSetWindowAttribute_hook bumps the generation.
@@ -264,6 +324,3332 @@ static decltype(&DrawThemeTextEx) DrawThemeTextEx_orig = nullptr;
 static decltype(&DrawThemeText) DrawThemeText_orig = nullptr;
 typedef HRESULT(WINAPI* GetThemeClass_t)(HTHEME, LPWSTR, INT);
 
+// The list/header scope also identifies their buffered background paints.
+static thread_local HWND t_listPaintHwnd = nullptr;
+static thread_local void* t_micaBackgroundElement = nullptr;
+static thread_local void* g_duiPaintElement = nullptr;
+
+// A memory DC's LOGPIXELSX is the system DPI, not its window's monitor's:
+// those take the DPI of the window being painted.
+static UINT DpiForPaintHdc(HDC hdc)
+{
+    HWND hwnd = hdc ? WindowFromDC(hdc) : nullptr;
+    if (!hwnd) hwnd = t_listPaintHwnd ? t_listPaintHwnd : g_tlsPaintHwnd;
+    if (!hwnd) hwnd = g_taskManagerWindow.load(std::memory_order_acquire);
+    if (hwnd) {
+        if (const UINT dpi = GetDpiForWindow(hwnd))
+            return dpi;
+    }
+    if (hdc) {
+        const int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
+        if (dpi > 0)
+            return static_cast<UINT>(dpi);
+    }
+    return USER_DEFAULT_SCREEN_DPI;
+}
+static std::atomic<bool> g_micaPaneRequested{true};
+static std::atomic<bool> g_summaryAcrylic{true};
+static std::atomic<bool> g_micaPaneActive{false};
+static std::atomic<bool> g_micaHooksReady{false};
+static UINT g_micaRefreshMsg = 0;
+static UINT g_cardLayoutMsg = 0;
+static UINT g_captionMsg = 0;
+static UINT g_micaFrameMsg = 0;
+static std::atomic<bool> g_micaFramePosted{false};
+static decltype(&DwmSetWindowAttribute) DwmSetWindowAttribute_orig = nullptr;
+static decltype(&DwmExtendFrameIntoClientArea) DwmExtendFrameIntoClientArea_orig = nullptr;
+static decltype(&SetLayeredWindowAttributes) SetLayeredWindowAttributes_orig = nullptr;
+static decltype(&AlphaBlend) AlphaBlend_orig = nullptr;
+static decltype(&SetWindowPos) SetWindowPos_orig = nullptr;
+static decltype(&DeferWindowPos) DeferWindowPos_orig = nullptr;
+static decltype(&MoveWindow) MoveWindow_orig = nullptr;
+static decltype(&SetWindowRgn) SetWindowRgn_orig = nullptr;
+static std::atomic<bool> g_navigationMotionHooksReady{false};
+
+namespace TaskManagerMicaSurface {
+void Refresh(HWND root, bool enabled);
+void Schedule(HWND painted = nullptr);
+void Follow();
+void Unregister();
+bool BeginPageTransition();
+bool EnterNextPresent();
+void CancelTransition();
+void SwitchContent(int left);
+}
+namespace TaskManagerPerformanceCard {
+DWORD CardPixel(bool dark);
+bool Covers();
+bool CoversPoint(LONG x, LONG y);
+void Repair(HWND content, DWORD* pixels, int width, int height, bool dark);
+bool InnerArea(HWND host, RECT* area, float* radius, DWORD* background, bool dark);
+}
+namespace TaskManagerMicaXaml {
+void Refresh(bool enabled);
+void Clear(bool closing = false);
+void Start();
+void Stop();
+bool NativePageActive();
+bool PerformancePageActive();
+bool NavigationMoving();
+bool AdjustNavigationWindow(HWND window,int& x,int& y,int& width,int& height,UINT& flags);
+bool AdjustNavigationRegion(HWND window,HRGN& region);
+void ReleaseNavigationRegion(HRGN region);
+void SummaryViewChanged(bool summary);
+}
+namespace TaskManagerCharts {
+void CompositeMasks(HWND content,DWORD* pixels,int width,int height,bool dark);
+}
+
+namespace TaskManagerMica {
+// Accessed on the main window's thread; refresh requests are marshalled by
+// its existing subclass. Remember subsequent native requests for restoration.
+static HWND window = nullptr;
+static MARGINS nativeMargins{};
+static DWORD nativeBackdrop = 0;
+static bool applied = false;
+static bool refreshing = false;
+
+// The summary views (device list only, or one chart) drop the caption.
+static bool SummaryView(HWND hwnd)
+{
+    return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) != WS_CAPTION;
+}
+
+// When a summary view drops the caption, DWM keeps showing the caption's
+// icon at the top left until the window's frame is rendered again; the
+// solid native content hides it, the Mica one does not. A print of the
+// window renders it.
+static void RefreshCaption(HWND hwnd)
+{
+    if (!applied || hwnd != window || !SummaryView(hwnd)) return;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    HBITMAP bitmap = CreateCompatibleBitmap(dc, 1, 1);
+    if (bitmap) {
+        HGDIOBJ old = SelectObject(dc, bitmap);
+        PrintWindow(hwnd, dc, 0);
+        SelectObject(dc, old);
+        DeleteObject(bitmap);
+    }
+    DeleteDC(dc);
+}
+
+// The summary views can float on acrylic. The accent acrylic of Win32
+// Modernizer's context menus is refused for a resizable frame, so this is
+// DWM's transient window acrylic.
+static bool acrylic = false;
+// Premultiplied #202020 / #F3F3F3 at 50%, the tint of the desktop acrylic.
+static constexpr DWORD AcrylicTintPixel(bool dark)
+{
+    return dark ? 0x80101010u : 0x807A7A7Au;
+}
+
+static void SyncBackdrop(HWND hwnd)
+{
+    const bool want = applied && hwnd == window && SummaryView(hwnd) &&
+        g_summaryAcrylic.load(std::memory_order_acquire);
+    if (want == acrylic) return;
+    acrylic = want;
+    // A restored window already has its native backdrop back.
+    if (applied) {
+        const DWORD type = want ? 3 : 2; // DWMSBT_TRANSIENTWINDOW, DWMSBT_MAINWINDOW
+        DwmSetWindowAttribute_orig(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &type, sizeof(type));
+    }
+    // The client takes the top border back or gives it up, and the frame
+    // shows its real activation again.
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
+        SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    SendMessageW(hwnd, WM_NCACTIVATE, GetForegroundWindow() == hwnd, 0);
+}
+static bool Enabled()
+{
+    return g_micaPaneActive.load(std::memory_order_acquire) &&
+        !g_directUiUnloading.load(std::memory_order_acquire) &&
+        !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
+}
+
+static bool TransparencyEnabled()
+{
+    DWORD enabled = 1, bytes = sizeof(enabled);
+    RegGetValueW(HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &enabled, &bytes);
+    return enabled != 0;
+}
+
+static void Refresh(HWND hwnd, bool restore = false)
+{
+    if (refreshing || !DwmSetWindowAttribute_orig || !DwmExtendFrameIntoClientArea_orig)
+        return;
+    refreshing = true;
+    struct RefreshGuard { ~RefreshGuard() { refreshing = false; } } guard;
+    if (window != hwnd) {
+        window = hwnd;
+        nativeMargins = {};
+        applied = false;
+        acrylic = false;
+    }
+    const bool want = !restore && g_micaHooksReady.load(std::memory_order_acquire) &&
+        g_micaPaneRequested.load(std::memory_order_acquire) &&
+        !g_directUiUnloading.load(std::memory_order_acquire) &&
+        !SysHighContrastEnabled() && TransparencyEnabled();
+    if (want && !applied) {
+        DWORD backdrop = 0;
+        // This attribute is supported on Windows 11 22H2 and later.
+        if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE,
+                &backdrop, sizeof(backdrop))))
+            return;
+        nativeBackdrop = backdrop;
+        const DWORD mica = 2; // DWMSBT_MAINWINDOW
+        const MARGINS full{-1, -1, -1, -1};
+        const HRESULT material = DwmSetWindowAttribute_orig(hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE, &mica, sizeof(mica));
+        if (FAILED(material)) {
+            Wh_Log(L"Mica pane: backdrop failed hr=0x%08lX", material);
+            return;
+        }
+        const HRESULT frame = DwmExtendFrameIntoClientArea_orig(hwnd, &full);
+        if (FAILED(frame)) {
+            const HRESULT rollback = DwmSetWindowAttribute_orig(hwnd,
+                DWMWA_SYSTEMBACKDROP_TYPE, &nativeBackdrop, sizeof(nativeBackdrop));
+            Wh_Log(L"Mica pane: frame failed hr=0x%08lX rollback=0x%08lX", frame, rollback);
+            return;
+        }
+        applied = true;
+        g_micaPaneActive.store(true, std::memory_order_release);
+    } else if (!want && applied) {
+        g_micaPaneActive.store(false, std::memory_order_release);
+        const HRESULT frame = DwmExtendFrameIntoClientArea_orig(hwnd, &nativeMargins);
+        const HRESULT material = DwmSetWindowAttribute_orig(hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE, &nativeBackdrop, sizeof(nativeBackdrop));
+        if (FAILED(frame) || FAILED(material))
+            Wh_Log(L"Mica pane: restore failed frame=0x%08lX backdrop=0x%08lX", frame, material);
+        applied = false;
+    }
+    SyncBackdrop(hwnd);
+    TaskManagerMicaXaml::Refresh(Enabled());
+    if (Enabled() || g_settings.NavigationPaneAnimation || g_settings.NavigationPaneAdaptive)
+        TaskManagerMicaXaml::Start();
+    TaskManagerMicaSurface::Refresh(hwnd, Enabled());
+    RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+static bool BaseColor(COLORREF color)
+{
+    return IsHwndDarkMode(nullptr) ? color == ExplorerDarkColor
+        : color == RGB(255, 255, 255);
+}
+
+static bool PaintScope(HDC dc)
+{
+    if (!Enabled() || !dc)
+        return false;
+    HWND owner = WindowFromDC(dc);
+    if (!owner)
+        owner = t_listPaintHwnd ? t_listPaintHwnd : g_tlsPaintHwnd;
+    if (!owner && (t_micaBackgroundElement || g_duiPaintElement) && TaskManagerPaintScope())
+        return true;
+    if (!InTaskManagerWindow(owner))
+        return false;
+    wchar_t cls[64]{};
+    if (!GetClassNameW(owner, cls, ARRAYSIZE(cls)))
+        return false;
+    return !wcscmp(cls, L"DirectUIHWND") || !wcscmp(cls, L"CtrlNotifySink") ||
+        !wcscmp(cls, WC_LISTVIEWW) || !wcscmp(cls, WC_HEADERW) ||
+        !wcscmp(cls, L"ScrollBar");
+}
+
+// DOCUMENTED EXCEPTION: an exact BGRA replacement is required here. A
+// source-over fill accumulates opacity, and ordinary GDI erases the alpha.
+// These are Win32 Modernizer's premultiplied LayerFillColorDefault pixels.
+static bool WritePixel(HDC dc, const RECT& rect, DWORD pixel)
+{
+    if (rect.right <= rect.left || rect.bottom <= rect.top)
+        return true;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = info.bmiHeader.biHeight = 1;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    const int result = StretchDIBits(dc, rect.left, rect.top,
+        rect.right - rect.left, rect.bottom - rect.top, 0, 0, 1, 1,
+        &pixel, &info, DIB_RGB_COLORS, SRCCOPY);
+    return result != 0 && result != GDI_ERROR;
+}
+
+static constexpr DWORD PanePixel(bool dark, bool secondary = false)
+{
+    return secondary ? (dark ? 0x731A1A1Au : 0xB3B3B3B3u)
+                     : (dark ? 0x4C111111u : 0x80808080u);
+}
+
+static bool WritePane(HDC dc, const RECT& rect, bool secondary = false)
+{
+    const bool dark = IsWindowDarkMode(dc);
+    // Inside the Performance charts card, the base is the card.
+    return WritePixel(dc, rect, !secondary && TaskManagerPerformanceCard::Covers()
+        ? TaskManagerPerformanceCard::CardPixel(dark) : PanePixel(dark,secondary));
+}
+
+static constexpr DWORD PremultipliedPixel(COLORREF color, BYTE alpha)
+{
+    const auto channel = [alpha](DWORD value) { return (value * alpha + 127) / 255; };
+    return (DWORD(alpha) << 24) | (channel(GetRValue(color)) << 16) |
+        (channel(GetGValue(color)) << 8) | channel(GetBValue(color));
+}
+static bool PaintFill(HDC dc, const RECT& rect, DWORD color, bool useAlpha);
+
+static bool PaintBase(HDC dc, LPCRECT rect, COLORREF color)
+{
+    return rect && PaintScope(dc) && BaseColor(color) && WritePane(dc, *rect);
+}
+
+static bool PaintTextBackground(HDC dc, LPCRECT rect, COLORREF color)
+{
+    return PaintBase(dc,rect,color) || (rect && color != CLR_INVALID && PaintScope(dc) &&
+        WritePixel(dc,*rect,PremultipliedPixel(color,255)));
+}
+}
+
+namespace TaskManagerMicaSurface {
+static constexpr wchar_t kClass[] = L"TaskManagerModernizer.MicaSurface";
+static UINT presentMessage = 0;
+static ATOM windowClass = 0;
+static HMODULE module = nullptr;
+static bool copying = false;
+
+struct OpaqueBlendBuffer {
+    HDC dc = nullptr;
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ previous = nullptr;
+    DWORD* pixels = nullptr;
+    int width = 0, height = 0;
+    ~OpaqueBlendBuffer() { Release(); }
+    void Release()
+    {
+        if (dc) GdiFlush();
+        if (previous) SelectObject(dc, previous);
+        if (bitmap) DeleteObject(bitmap);
+        if (dc) DeleteDC(dc);
+        dc = nullptr; bitmap = nullptr; previous = nullptr; pixels = nullptr;
+        width = height = 0;
+    }
+    bool Ensure(int w, int h)
+    {
+        if (w == width && h == height && dc) return true;
+        if (w <= 0 || h <= 0 || w > 16384 || h > 16384 ||
+            static_cast<size_t>(w)*h > 32u*1024u*1024u) return false;
+        Release();
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = w;
+        info.bmiHeader.biHeight = -h;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        bitmap = CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+        dc = bitmap ? CreateCompatibleDC(nullptr) : nullptr;
+        if (!dc || !bits) { Release(); return false; }
+        previous = SelectObject(dc,bitmap);
+        if (!previous || previous == HGDI_ERROR) { previous = nullptr; Release(); return false; }
+        pixels = static_cast<DWORD*>(bits);
+        width = w; height = h;
+        return true;
+    }
+    bool Blend(HDC target, int x, int y, int w, int h, HDC source,
+        int sx, int sy, int sw, int sh, BLENDFUNCTION function)
+    {
+        if (!AlphaBlend_orig || !Ensure(sw,sh)) return false;
+        if (!BitBlt(dc,0,0,sw,sh,source,sx,sy,SRCCOPY) || !GdiFlush()) return false;
+        // Captured theme frames already have meaningful alpha. Preserve
+        // their native RGBA interpolation; only color sources lack alpha.
+        for (size_t i=0,count=static_cast<size_t>(sw)*sh;i<count;++i)
+            if (pixels[i] >> 24) return false;
+        for (size_t i=0,count=static_cast<size_t>(sw)*sh;i<count;++i) pixels[i] |= 0xFF000000u;
+        function.AlphaFormat = AC_SRC_ALPHA;
+        return AlphaBlend_orig(target,x,y,w,h,dc,0,0,sw,sh,function) != FALSE;
+    }
+};
+
+// Signed distance from a point to a rounded rectangle's edge, negative inside.
+static float RoundedDistance(float x, float y, const RECT& rect, float radius)
+{
+    const float halfWidth = (rect.right - rect.left) * .5f, halfHeight = (rect.bottom - rect.top) * .5f;
+    const float r = (std::min)({radius, halfWidth, halfHeight});
+    const float qx = std::fabs(x - (rect.left + halfWidth)) - (halfWidth - r);
+    const float qy = std::fabs(y - (rect.top + halfHeight)) - (halfHeight - r);
+    const float ox = (std::max)(qx, 0.f), oy = (std::max)(qy, 0.f);
+    return std::sqrt(ox * ox + oy * oy) + (std::min)((std::max)(qx, qy), 0.f) - r;
+}
+
+// The renderer's content is a DirectComposition tree over its transparent
+// layered window: a base layer with the frame and, during a page transition,
+// the content layers above it. The base then shows only the pane, so the Mica
+// pane stays still and only the content moves. Every visible change is one
+// commit: the layered window and the tree reach the screen in separate frames.
+struct PageTransition {
+    Microsoft::WRL::ComPtr<ID3D11Device> d3d;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+    Microsoft::WRL::ComPtr<IDCompositionDevice> device;
+    Microsoft::WRL::ComPtr<IDCompositionTarget> target;
+    Microsoft::WRL::ComPtr<IDCompositionVisual> root, base, layers, oldVisual, newVisual;
+    Microsoft::WRL::ComPtr<IDCompositionEffectGroup> oldEffect, newEffect;
+    Microsoft::WRL::ComPtr<IDCompositionSurface> frameSurface, oldSurface, newSurface;
+    int frameWidth = 0, frameHeight = 0;
+    int width = 0, height = 0;
+    bool layersShown = false;
+    // The frame presented before the latest one: Task Manager can present
+    // the new page just before the page change is reported.
+    std::vector<DWORD> prior, scratch;
+    // The page fading out: Task Manager may repaint it after the switch.
+    std::vector<DWORD> old;
+    ULONGLONG lastAt = 0;
+    OpaqueBlendBuffer pane;
+    bool active = false, revealed = false;
+    ULONGLONG start = 0, revealAt = 0;
+    float distance = 0;
+    // Outside this area the frame stays native: a device switch on the
+    // Performance page moves only the inside of its charts card, over the
+    // card. Empty: the whole page moves over the pane.
+    RECT area{};
+    float radius = 0;
+    DWORD background = 0;
+};
+
+struct Surface {
+    HWND source = nullptr;
+    HWND renderer = nullptr;
+    HWND root = nullptr;
+    HDC dc = nullptr;
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ previousBitmap = nullptr;
+    DWORD* pixels = nullptr;
+    int width = 0, height = 0;
+    COLORREF nativeKey = 0;
+    BYTE nativeAlpha = 255;
+    DWORD nativeFlags = 0;
+    bool dimmed = false;
+    bool pending = false;
+    bool presented = false;
+    // Returning from a XAML page: the next frame enters like a new window.
+    bool enterNext = false;
+    // The content's left edge after a device switch seen while painting, or -1.
+    int switchLeft = -1;
+    std::unique_ptr<PageTransition> transition;
+    // The size the layered window was cleared at, while the tree shows the frame.
+    SIZE cleared{};
+    ULONGLONG composeRetryAt = 0;
+    // Taskmgr hides the host (alpha 0) while the navigation pane moves. Keep
+    // it at alpha 1 then, so its relayout can still be captured.
+    bool transitionHidden = false;
+    ULONGLONG transitionHiddenAt = 0;
+    RECT position{};
+    HDC fillDC = nullptr;
+    HBITMAP fillBitmap = nullptr;
+    HGDIOBJ previousFillBitmap = nullptr;
+    DWORD* fillPixel = nullptr;
+    OpaqueBlendBuffer opaqueBlend;
+
+    bool BlendFill(HDC target, const RECT& rect, DWORD pixel)
+    {
+        if (!fillDC) {
+            BITMAPINFO info{};
+            info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            info.bmiHeader.biWidth = info.bmiHeader.biHeight = 1;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            void* bits = nullptr;
+            fillBitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+            fillDC = fillBitmap ? CreateCompatibleDC(nullptr) : nullptr;
+            if (!fillDC || !bits) {
+                if (fillDC) DeleteDC(fillDC);
+                if (fillBitmap) DeleteObject(fillBitmap);
+                fillDC = nullptr;
+                fillBitmap = nullptr;
+                return false;
+            }
+            previousFillBitmap = SelectObject(fillDC, fillBitmap);
+            if (!previousFillBitmap || previousFillBitmap == HGDI_ERROR) {
+                previousFillBitmap = nullptr;
+                DeleteDC(fillDC);
+                DeleteObject(fillBitmap);
+                fillDC = nullptr;
+                fillBitmap = nullptr;
+                return false;
+            }
+            fillPixel = static_cast<DWORD*>(bits);
+            *fillPixel = 0;
+        }
+        if (*fillPixel != pixel) {
+            GdiFlush();
+            *fillPixel = pixel;
+        }
+        const BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        return AlphaBlend_orig && AlphaBlend_orig(target, rect.left, rect.top, rect.right - rect.left,
+            rect.bottom - rect.top, fillDC, 0, 0, 1, 1, blend) != FALSE;
+    }
+
+    void RestoreSource()
+    {
+        if (dimmed && IsWindow(source) && SetLayeredWindowAttributes_orig) {
+            if (!SetLayeredWindowAttributes_orig(source, nativeKey, nativeAlpha, nativeFlags))
+                Wh_Log(L"Mica pane: native host restore failed error=%lu", GetLastError());
+        }
+        dimmed = false;
+    }
+    void ReleaseBitmap()
+    {
+        if (previousBitmap) SelectObject(dc, previousBitmap);
+        if (bitmap) DeleteObject(bitmap);
+        if (dc) DeleteDC(dc);
+        dc = nullptr;
+        bitmap = nullptr;
+        previousBitmap = nullptr;
+        pixels = nullptr;
+        width = height = 0;
+    }
+    ~Surface()
+    {
+        transition.reset(); // Before its target window.
+        if (renderer) DestroyWindow(renderer);
+        RestoreSource();
+        ReleaseBitmap();
+        if (fillDC) GdiFlush();
+        if (previousFillBitmap) SelectObject(fillDC, previousFillBitmap);
+        if (fillBitmap) DeleteObject(fillBitmap);
+        if (fillDC) DeleteDC(fillDC);
+    }
+};
+static Surface* surface = nullptr; // Owned by the main window's UI thread.
+
+static DWORD RepairPixel(DWORD pixel)
+{
+    const DWORD alpha = pixel >> 24;
+    // Legacy GDI erases alpha. Preserve its opaque ink/heatmaps; the pane
+    // and composited text already carry valid premultiplied pixels.
+    return !alpha || (pixel & 255) > alpha || ((pixel >> 8) & 255) > alpha ||
+        ((pixel >> 16) & 255) > alpha ? pixel | 0xFF000000u : pixel;
+}
+
+static bool NativeHidden(Surface& state)
+{
+    if (!(state.nativeFlags & LWA_ALPHA) || state.nativeAlpha) return false;
+    if (state.transitionHidden && TaskManagerMicaXaml::NativePageActive() &&
+        GetTickCount64() - state.transitionHiddenAt < 2000)
+        return false;
+    // The transition hide outlived the pane motion: apply it natively.
+    if (state.transitionHidden && state.dimmed && SetLayeredWindowAttributes_orig &&
+        SetLayeredWindowAttributes_orig(state.source, state.nativeKey, 0, state.nativeFlags))
+        state.dimmed = false;
+    state.transitionHidden = false;
+    return true;
+}
+
+// The copy sits directly above the native host, so XAML islands above the
+// host (the navigation pane opening over the content) stay above it too.
+static void PlaceRenderer(Surface& state, const RECT& position, bool force)
+{
+    const HWND above = GetWindow(state.source, GW_HWNDPREV);
+    const bool ordered = above == state.renderer;
+    if (ordered && !force && EqualRect(&state.position, &position)) return;
+    SetWindowPos(state.renderer, ordered ? nullptr : above ? above : HWND_TOP,
+        position.left, position.top, 0, 0,
+        SWP_NOACTIVATE | SWP_NOSIZE | (ordered ? SWP_NOZORDER : 0));
+    state.position = position;
+}
+
+static bool Resize(Surface& state, int width, int height)
+{
+    if (state.width == width && state.height == height && state.dc)
+        return true;
+    state.ReleaseBitmap();
+    if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
+        static_cast<size_t>(width) * height > 32u * 1024u * 1024u)
+        return false;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    state.bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    state.dc = state.bitmap ? CreateCompatibleDC(nullptr) : nullptr;
+    if (!state.dc || !bits) { state.ReleaseBitmap(); return false; }
+    state.previousBitmap = SelectObject(state.dc, state.bitmap);
+    if (!state.previousBitmap || state.previousBitmap == HGDI_ERROR) {
+        state.previousBitmap = nullptr;
+        state.ReleaseBitmap();
+        return false;
+    }
+    state.pixels = static_cast<DWORD*>(bits);
+    state.width = width;
+    state.height = height;
+    return true;
+}
+
+static constexpr UINT_PTR kTransitionTimer = 1;
+// EntranceNavigationTransitionInfo (microsoft-ui-xaml ThemeTransitions.cpp):
+// the old page fades out in 150 ms, then the new one rises 140 px in 300 ms.
+static constexpr ULONGLONG kFadeMs = 150, kSlideMs = 300, kRevealTimeoutMs = 1000;
+// The old page fades to this, not to 0: a visual whose effect opacity
+// reaches ~0 is shown at full opacity for one frame before it is culled.
+static constexpr float kFaded = 0.01f;
+
+static bool TransitionsEnabled()
+{
+    return g_settings.PageTransitions && TaskManagerMica::Enabled() && SysAnimationsEnabled();
+}
+
+static bool UpdateRenderer(Surface& state, HDC dc)
+{
+    state.cleared = {};
+    SIZE size{state.width, state.height};
+    POINT origin{};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    return UpdateLayeredWindow(state.renderer, nullptr, nullptr, &size, dc,
+        &origin, 0, &blend, ULW_ALPHA) != FALSE;
+}
+
+// Sizes the layered window to the frame with transparent pixels: the
+// composition tree above it shows the frame.
+static bool ClearRenderer(Surface& state)
+{
+    if (state.cleared.cx == state.width && state.cleared.cy == state.height) return true;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = state.width;
+    info.bmiHeader.biHeight = -state.height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    const HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    const HDC dc = bitmap ? CreateCompatibleDC(nullptr) : nullptr;
+    HGDIOBJ previous = dc ? SelectObject(dc, bitmap) : nullptr;
+    if (previous == HGDI_ERROR) previous = nullptr;
+    const bool ok = previous && UpdateRenderer(state, dc);
+    if (previous) SelectObject(dc, previous);
+    if (dc) DeleteDC(dc);
+    if (bitmap) DeleteObject(bitmap);
+    if (ok) state.cleared = {state.width, state.height};
+    return ok;
+}
+
+// Premultiplied source-over.
+static DWORD OverPixel(DWORD top, DWORD bottom)
+{
+    const DWORD keep = 255 - (top >> 24);
+    DWORD out = 0;
+    for (int shift = 0; shift < 32; shift += 8)
+        out |= (std::min<DWORD>)(255, ((top >> shift) & 255) + (((bottom >> shift) & 255) * keep + 127) / 255) << shift;
+    return out;
+}
+
+// Recovers the content drawn over the uniform pane P: A = C + P(1 - Ca).
+static void Uncomposite(const DWORD* frame, DWORD* content, size_t count, DWORD pane)
+{
+    const int pa = pane >> 24;
+    const int pc[3] = {int(pane & 255), int((pane >> 8) & 255), int((pane >> 16) & 255)};
+    for (size_t i = 0; i < count; ++i) {
+        const DWORD pixel = frame[i];
+        const int alpha = pixel >> 24;
+        if (pixel == pane) { content[i] = 0; continue; }
+        if (alpha <= pa) { content[i] = pixel; continue; }
+        const int ca = std::min(255, ((alpha - pa) * 255 + (255 - pa) / 2) / (255 - pa));
+        DWORD out = DWORD(ca) << 24;
+        for (int c = 0; c < 3; ++c) {
+            const int value = int((pixel >> (8 * c)) & 255) - (pc[c] * (255 - ca) + 127) / 255;
+            out |= DWORD(std::clamp(value, 0, ca)) << (8 * c);
+        }
+        content[i] = out;
+    }
+}
+
+// The y value of a CSS-style cubic bezier easing at x.
+static double Ease(double x1, double y1, double x2, double y2, double x)
+{
+    const auto curve = [](double a, double b, double s) {
+        return 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
+    };
+    double low = 0, high = 1, s = x;
+    for (int i = 0; i < 40; ++i) {
+        s = (low + high) / 2;
+        if (curve(x1, x2, s) < x) low = s; else high = s;
+    }
+    return curve(y1, y2, s);
+}
+
+// Hermite segments of an eased ramp, in seconds.
+static void AddEase(IDCompositionAnimation* animation, double begin, double duration,
+    float from, float to, double x1, double y1, double x2, double y2)
+{
+    constexpr int kSegments = 16;
+    const double step = duration / kSegments, epsilon = 1e-4;
+    const auto value = [&](double t) {
+        return from + (to - from) * Ease(x1, y1, x2, y2, std::clamp(t / duration, 0.0, 1.0));
+    };
+    const auto slope = [&](double t) {
+        const double a = std::max(0.0, t - epsilon * duration), b = std::min(duration, t + epsilon * duration);
+        return (value(b) - value(a)) / (b - a);
+    };
+    for (int i = 0; i < kSegments; ++i) {
+        const double t0 = i * step, t1 = t0 + step;
+        const double v0 = value(t0), v1 = value(t1), m0 = slope(t0), m1 = slope(t1);
+        const double c = (3 * (v1 - v0) / step - 2 * m0 - m1) / step;
+        const double d = (2 * (v0 - v1) / step + m0 + m1) / (step * step);
+        animation->AddCubic(begin + t0, float(v0), float(m0), float(c), float(d));
+    }
+}
+
+static bool EnsureComposition(Surface& state, PageTransition& t)
+{
+    using Microsoft::WRL::ComPtr;
+    if (!t.device) {
+        if (GetTickCount64() < state.composeRetryAt) return false;
+        const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
+            D3D11_SDK_VERSION, &t.d3d, nullptr, &t.context);
+        if (FAILED(hr))
+            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0,
+                D3D11_SDK_VERSION, &t.d3d, nullptr, &t.context);
+        ComPtr<IDXGIDevice> dxgi;
+        if (SUCCEEDED(hr)) hr = t.d3d.As(&dxgi);
+        if (SUCCEEDED(hr)) hr = DCompositionCreateDevice(dxgi.Get(), __uuidof(IDCompositionDevice),
+            reinterpret_cast<void**>(t.device.GetAddressOf()));
+        if (SUCCEEDED(hr)) hr = t.device->CreateTargetForHwnd(state.renderer, TRUE, &t.target);
+        if (SUCCEEDED(hr)) hr = t.device->CreateVisual(&t.root);
+        if (SUCCEEDED(hr)) hr = t.device->CreateVisual(&t.base);
+        if (SUCCEEDED(hr)) hr = t.device->CreateVisual(&t.layers);
+        if (SUCCEEDED(hr)) hr = t.device->CreateVisual(&t.oldVisual);
+        if (SUCCEEDED(hr)) hr = t.device->CreateVisual(&t.newVisual);
+        if (SUCCEEDED(hr)) hr = t.device->CreateEffectGroup(&t.oldEffect);
+        if (SUCCEEDED(hr)) hr = t.device->CreateEffectGroup(&t.newEffect);
+        if (SUCCEEDED(hr)) hr = t.oldVisual->SetEffect(t.oldEffect.Get());
+        if (SUCCEEDED(hr)) hr = t.newVisual->SetEffect(t.newEffect.Get());
+        if (SUCCEEDED(hr)) hr = t.root->AddVisual(t.base.Get(), FALSE, nullptr);
+        if (SUCCEEDED(hr)) hr = t.layers->AddVisual(t.oldVisual.Get(), FALSE, nullptr);
+        if (SUCCEEDED(hr)) hr = t.layers->AddVisual(t.newVisual.Get(), TRUE, t.oldVisual.Get());
+        if (SUCCEEDED(hr)) hr = t.target->SetRoot(t.root.Get());
+        if (FAILED(hr)) {
+            Wh_Log(L"Page transition: composition hr=0x%08lX", hr);
+            t.target.Reset(); t.device.Reset(); t.context.Reset(); t.d3d.Reset();
+            t.root.Reset(); t.base.Reset(); t.layers.Reset(); t.oldVisual.Reset(); t.newVisual.Reset();
+            t.oldEffect.Reset(); t.newEffect.Reset();
+            state.composeRetryAt = GetTickCount64() + 5000;
+            return false;
+        }
+    }
+    if (t.frameWidth != state.width || t.frameHeight != state.height || !t.frameSurface) {
+        t.frameSurface.Reset();
+        t.frameWidth = t.frameHeight = 0;
+        HRESULT hr = t.device->CreateSurface(state.width, state.height, DXGI_FORMAT_B8G8R8A8_UNORM,
+            DXGI_ALPHA_MODE_PREMULTIPLIED, &t.frameSurface);
+        if (SUCCEEDED(hr)) hr = t.base->SetContent(t.frameSurface.Get());
+        if (FAILED(hr)) {
+            Wh_Log(L"Mica pane: frame surface hr=0x%08lX", hr);
+            t.frameSurface.Reset();
+            return false;
+        }
+        t.frameWidth = state.width;
+        t.frameHeight = state.height;
+    }
+    return true;
+}
+
+// The content layers' surfaces, kept at the frame's size once used.
+static bool EnsureLayers(Surface& state, PageTransition& t)
+{
+    if (!EnsureComposition(state, t)) return false;
+    if (t.width != state.width || t.height != state.height || !t.oldSurface) {
+        t.oldSurface.Reset(); t.newSurface.Reset();
+        t.width = t.height = 0;
+        HRESULT hr = t.device->CreateSurface(state.width, state.height, DXGI_FORMAT_B8G8R8A8_UNORM,
+            DXGI_ALPHA_MODE_PREMULTIPLIED, &t.oldSurface);
+        if (SUCCEEDED(hr)) hr = t.device->CreateSurface(state.width, state.height, DXGI_FORMAT_B8G8R8A8_UNORM,
+            DXGI_ALPHA_MODE_PREMULTIPLIED, &t.newSurface);
+        if (FAILED(hr)) {
+            Wh_Log(L"Page transition: surface hr=0x%08lX", hr);
+            t.oldSurface.Reset(); t.newSurface.Reset();
+            return false;
+        }
+        t.width = state.width;
+        t.height = state.height;
+    }
+    return true;
+}
+
+// Replaces a surface's pixels; they reach the screen with the next commit.
+static bool Draw(Surface& state, PageTransition& t, IDCompositionSurface* target, const DWORD* pixels)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    POINT offset{};
+    HRESULT hr = target->BeginDraw(nullptr, __uuidof(ID3D11Texture2D),
+        reinterpret_cast<void**>(texture.GetAddressOf()), &offset);
+    if (FAILED(hr)) { Wh_Log(L"Page transition: draw hr=0x%08lX", hr); return false; }
+    const D3D11_BOX box{UINT(offset.x), UINT(offset.y), 0,
+        UINT(offset.x + state.width), UINT(offset.y + state.height), 1};
+    t.context->UpdateSubresource(texture.Get(), 0, &box, pixels, state.width * 4, 0);
+    hr = target->EndDraw();
+    return SUCCEEDED(hr);
+}
+
+// A content layer: the frame without the pane under it.
+static bool Upload(Surface& state, PageTransition& t, IDCompositionSurface* target, const DWORD* frame)
+{
+    const size_t count = static_cast<size_t>(state.width) * state.height;
+    if (t.scratch.size() != count) t.scratch.assign(count, 0);
+    Uncomposite(frame, t.scratch.data(), count, t.background);
+    // Only the area's content moves: what surrounds it in the frame, such as
+    // the card's stroke, stays in the pane buffer.
+    if (!IsRectEmpty(&t.area)) {
+        const LONG r = static_cast<LONG>(std::ceil(t.radius));
+        for (LONG y = 0; y < state.height; ++y) {
+            DWORD* row = t.scratch.data() + static_cast<size_t>(y) * state.width;
+            if (y < t.area.top || y >= t.area.bottom) { std::fill_n(row, state.width, 0); continue; }
+            std::fill(row, row + t.area.left, 0);
+            std::fill(row + t.area.right, row + state.width, 0);
+            if (y >= t.area.top + r && y < t.area.bottom - r) continue;
+            for (LONG x = t.area.left; x < t.area.right; ++x)
+                if ((x < t.area.left + r || x >= t.area.right - r) &&
+                    RoundedDistance(x + .5f, y + .5f, t.area, t.radius) > -.5f)
+                    row[x] = 0;
+        }
+    }
+    return Draw(state, t, target, t.scratch.data());
+}
+
+// Remembers the frame about to be replaced, so a switch reported just after
+// the new page was presented still fades the old page out.
+static void SaveFrame(Surface& state, int width, int height)
+{
+    if (!TransitionsEnabled() || !state.presented || !state.pixels ||
+        width != state.width || height != state.height) {
+        if (state.transition && !state.transition->active) {
+            std::vector<DWORD>().swap(state.transition->prior);
+            std::vector<DWORD>().swap(state.transition->scratch);
+        }
+        return;
+    }
+    if (!state.transition) state.transition = std::make_unique<PageTransition>();
+    auto& prior = state.transition->prior;
+    prior.assign(state.pixels, state.pixels + static_cast<size_t>(width) * height);
+}
+
+static bool ShowLayers(PageTransition& t, bool show)
+{
+    if (t.layersShown == show) return true;
+    const HRESULT hr = show ? t.root->AddVisual(t.layers.Get(), TRUE, t.base.Get()) :
+        t.root->RemoveVisual(t.layers.Get());
+    if (SUCCEEDED(hr)) t.layersShown = show;
+    return SUCCEEDED(hr);
+}
+
+// The window takes the frame's size after the commit, so a larger frame is
+// already in place when the window grows.
+static bool Commit(Surface& state, PageTransition& t)
+{
+    return SUCCEEDED(t.device->Commit()) && ClearRenderer(state);
+}
+
+// Back to the layered window alone, after a composition failure. The device
+// may be lost: it is recreated with the next frame.
+static bool DropComposition(Surface& state)
+{
+    auto* t = state.transition.get();
+    if (!t) return false;
+    t->active = false;
+    KillTimer(state.renderer, kTransitionTimer);
+    const bool shown = state.dc && IsWindow(state.renderer) && UpdateRenderer(state, state.dc);
+    if (t->target) t->target->SetRoot(nullptr);
+    if (t->device) t->device->Commit();
+    state.composeRetryAt = GetTickCount64() + 5000;
+    auto prior = std::move(t->prior);
+    const ULONGLONG lastAt = t->lastAt;
+    state.transition = std::make_unique<PageTransition>();
+    state.transition->prior = std::move(prior);
+    state.transition->lastAt = lastAt;
+    return shown;
+}
+
+static PageTransition* Composition(Surface& state)
+{
+    if (!state.transition) state.transition = std::make_unique<PageTransition>();
+    auto& t = *state.transition;
+    if (EnsureComposition(state, t)) return &t;
+    if (t.device) DropComposition(state);
+    return nullptr;
+}
+
+// The latest frame alone, without content layers.
+static bool ShowFrame(Surface& state)
+{
+    auto* t = Composition(state);
+    if (!t) return UpdateRenderer(state, state.dc);
+    if (Draw(state, *t, t->frameSurface.Get(), state.pixels) && ShowLayers(*t, false) && Commit(state, *t))
+        return true;
+    return DropComposition(state);
+}
+
+// `show`: the latest frame replaces the transition in one commit. Otherwise
+// the caller presents next, and its commit removes the transition.
+static void FinishTransition(Surface& state, bool show)
+{
+    auto* t = state.transition.get();
+    if (!t || !t->active) return;
+    t->active = false;
+    KillTimer(state.renderer, kTransitionTimer);
+    std::vector<DWORD>().swap(t->old);
+    if (show && state.pixels && IsWindow(state.renderer)) ShowFrame(state);
+}
+
+void CancelTransition()
+{
+    if (surface) FinishTransition(*surface, true);
+}
+
+static bool Reveal(Surface& state, PageTransition& t, ULONGLONG delay, bool commit = true)
+{
+    using Microsoft::WRL::ComPtr;
+    const double begin = delay / 1000.0;
+    ComPtr<IDCompositionAnimation> opacity, offset;
+    if (FAILED(t.device->CreateAnimation(&offset))) return false;
+    if (delay) {
+        if (FAILED(t.device->CreateAnimation(&opacity))) return false;
+        opacity->AddCubic(0, 0, 0, 0, 0);
+        opacity->End(begin, 1);
+        offset->AddCubic(0, t.distance, 0, 0, 0);
+    }
+    AddEase(offset.Get(), begin, kSlideMs / 1000.0, t.distance, 0, 0.1, 0.9, 0.2, 1.0);
+    offset->End(begin + kSlideMs / 1000.0, 0);
+    const HRESULT hr = opacity ? t.newEffect->SetOpacity(opacity.Get()) : t.newEffect->SetOpacity(1.0f);
+    if (FAILED(hr) || FAILED(t.newVisual->SetOffsetY(offset.Get())) || (commit && !Commit(state, t)))
+        return false;
+    t.revealed = true;
+    t.revealAt = GetTickCount64() + delay;
+    return true;
+}
+
+// What the moving content shows over: its background in its area, and the
+// latest frame around it.
+static void FillPane(Surface& state, PageTransition& t)
+{
+    const size_t width = static_cast<size_t>(state.width);
+    if (IsRectEmpty(&t.area)) { std::fill_n(t.pane.pixels, width * state.height, t.background); return; }
+    std::copy_n(state.pixels, width * state.height, t.pane.pixels);
+    const LONG r = static_cast<LONG>(std::ceil(t.radius));
+    for (LONG y = t.area.top; y < t.area.bottom; ++y) {
+        DWORD* row = t.pane.pixels + y * width;
+        const bool band = y < t.area.top + r || y >= t.area.bottom - r;
+        for (LONG x = t.area.left; x < t.area.right; ++x) {
+            const bool corner = band && (x < t.area.left + r || x >= t.area.right - r);
+            if (!corner || RoundedDistance(x + .5f, y + .5f, t.area, t.radius) <= -.5f)
+                row[x] = t.background;
+        }
+    }
+}
+
+static PageTransition* StartTransition(Surface& state, const RECT* area = nullptr,
+    float radius = 0, DWORD background = 0)
+{
+    if (!state.transition) state.transition = std::make_unique<PageTransition>();
+    auto& t = *state.transition;
+    if (!EnsureLayers(state, t) || !t.pane.Ensure(state.width, state.height)) return nullptr;
+    const RECT frame{0, 0, state.width, state.height};
+    t.area = {};
+    t.radius = 0;
+    t.background = TaskManagerMica::PanePixel(IsHwndDarkMode(state.root));
+    if (area && IntersectRect(&t.area, area, &frame)) {
+        t.radius = radius;
+        t.background = background;
+    }
+    FillPane(state, t);
+    HRESULT clip = S_OK;
+    if (IsRectEmpty(&t.area)) {
+        clip = t.layers->SetClip(static_cast<IDCompositionClip*>(nullptr));
+    } else {
+        Microsoft::WRL::ComPtr<IDCompositionRectangleClip> rounded;
+        clip = t.device->CreateRectangleClip(&rounded);
+        if (SUCCEEDED(clip)) {
+            rounded->SetLeft(float(t.area.left));
+            rounded->SetTop(float(t.area.top));
+            rounded->SetRight(float(t.area.right));
+            rounded->SetBottom(float(t.area.bottom));
+            rounded->SetTopLeftRadiusX(t.radius); rounded->SetTopLeftRadiusY(t.radius);
+            rounded->SetTopRightRadiusX(t.radius); rounded->SetTopRightRadiusY(t.radius);
+            rounded->SetBottomLeftRadiusX(t.radius); rounded->SetBottomLeftRadiusY(t.radius);
+            rounded->SetBottomRightRadiusX(t.radius); rounded->SetBottomRightRadiusY(t.radius);
+            clip = t.layers->SetClip(rounded.Get());
+        }
+    }
+    if (FAILED(clip)) return nullptr;
+    const UINT dpi = GetDpiForWindow(state.root);
+    t.distance = 140.0f * (dpi ? dpi : 96) / 96.0f;
+    t.revealed = false;
+    t.start = GetTickCount64();
+    return &t;
+}
+
+static void FailTransition(Surface& state)
+{
+    DropComposition(state);
+}
+
+// Window opening, or returning from a XAML page: only the new page enters.
+static bool BeginEntrance(Surface& state)
+{
+    auto* t = StartTransition(state);
+    if (!t) return false;
+    t->active = true;
+    if (!Upload(state, *t, t->newSurface.Get(), state.pixels) ||
+        FAILED(t->oldVisual->SetContent(nullptr)) ||
+        FAILED(t->newVisual->SetContent(t->newSurface.Get())) ||
+        FAILED(t->newEffect->SetOpacity(0.0f)) ||
+        FAILED(t->newVisual->SetOffsetY(t->distance)) ||
+        !Draw(state, *t, t->frameSurface.Get(), t->pane.pixels) || !ShowLayers(*t, true) ||
+        !Reveal(state, *t, 0)) {
+        FailTransition(state);
+        return true;
+    }
+    SetTimer(state.renderer, kTransitionTimer, 16, nullptr);
+    return true;
+}
+
+// The old page fades out, then the new one enters. `early`: the new page
+// is already the latest frame, and the old one is the frame before it.
+static bool Crossfade(Surface& state, bool early, const RECT* area = nullptr,
+    float radius = 0, DWORD background = 0)
+{
+    auto* t = StartTransition(state, area, radius, background);
+    if (!t) return false;
+    t->active = true;
+    Microsoft::WRL::ComPtr<IDCompositionAnimation> fade;
+    bool ok = Upload(state, *t, t->oldSurface.Get(), early ? t->prior.data() : state.pixels) &&
+        (!early || Upload(state, *t, t->newSurface.Get(), state.pixels)) &&
+        SUCCEEDED(t->device->CreateAnimation(&fade));
+    if (ok) {
+        AddEase(fade.Get(), 0, kFadeMs / 1000.0, 1, kFaded, 0.7, 0, 1, 0.5);
+        fade->End(kFadeMs / 1000.0, kFaded);
+        ok = SUCCEEDED(t->oldVisual->SetContent(t->oldSurface.Get())) &&
+            SUCCEEDED(t->oldEffect->SetOpacity(fade.Get())) &&
+            SUCCEEDED(t->newVisual->SetContent(t->newSurface.Get())) &&
+            SUCCEEDED(t->newEffect->SetOpacity(0.0f)) &&
+            SUCCEEDED(t->newVisual->SetOffsetY(t->distance)) &&
+            Draw(state, *t, t->frameSurface.Get(), t->pane.pixels) && ShowLayers(*t, true) &&
+            // The new page was already presented: it enters once the fade ends.
+            (!early || Reveal(state, *t, kFadeMs, false)) && Commit(state, *t);
+    }
+    if (!ok) { FailTransition(state); return true; }
+    if (!early && IsRectEmpty(&t->area)) {
+        t->old.assign(state.pixels, state.pixels + static_cast<size_t>(state.width) * state.height);
+    } else {
+        std::vector<DWORD>().swap(t->old);
+    }
+    SetTimer(state.renderer, kTransitionTimer, 16, nullptr);
+    return true;
+}
+
+// Whether the latest frame shows other content than the one before it: a
+// repaint of the old page just before the switch is not the new page.
+static bool NewContent(Surface& state, const std::vector<DWORD>& prior)
+{
+    const DWORD pane = TaskManagerMica::PanePixel(IsHwndDarkMode(state.root));
+    size_t ink = 0, changed = 0;
+    for (size_t i = 0, count = prior.size(); i < count; i += 7) {
+        const DWORD before = prior[i], after = state.pixels[i];
+        if (before == pane && after == pane) continue;
+        ++ink;
+        if (before != after) ++changed;
+    }
+    return ink && changed * 4 > ink;
+}
+
+static bool CanCrossfade(Surface& state)
+{
+    return !copying && state.presented && state.dc && IsWindowVisible(state.renderer) &&
+        TransitionsEnabled() && !TaskManagerMicaXaml::NavigationMoving();
+}
+
+bool BeginPageTransition()
+{
+    // Returning from Settings: the next frame enters instead.
+    if (surface && surface->enterNext) return true;
+    if (!surface || !CanCrossfade(*surface)) return false;
+    auto& state = *surface;
+    FinishTransition(state, true);
+    state.switchLeft = -1;
+    const size_t count = static_cast<size_t>(state.width) * state.height;
+    const bool early = state.transition && state.transition->prior.size() == count &&
+        GetTickCount64() - state.transition->lastAt < 25 && NewContent(state, state.transition->prior);
+    return Crossfade(state, early);
+}
+
+// Called from a paint: the frame that shows the switch is captured next.
+void SwitchContent(int left)
+{
+    if (!surface || left <= 0 || surface->enterNext ||
+        GetWindowThreadProcessId(surface->root, nullptr) != GetCurrentThreadId()) return;
+    surface->switchLeft = left;
+    Schedule();
+}
+
+static bool BeginSwitch(Surface& state, int left)
+{
+    if (!CanCrossfade(state) || left >= state.width || !state.transition ||
+        state.transition->prior.size() != static_cast<size_t>(state.width) * state.height)
+        return false;
+    // Inside the charts card when it is shown, else beside the device list.
+    const bool dark = IsHwndDarkMode(state.root);
+    RECT area{left, 0, state.width, state.height};
+    float radius = 0;
+    DWORD background = TaskManagerMica::PanePixel(dark);
+    TaskManagerPerformanceCard::InnerArea(FindWindowExW(state.source, nullptr, L"DirectUIHWND", nullptr),
+        &area, &radius, &background, dark);
+    FinishTransition(state, false);
+    return Crossfade(state, true, &area, radius, background);
+}
+
+bool EnterNextPresent()
+{
+    if (!surface || !TransitionsEnabled()) return false;
+    surface->enterNext = true;
+    return true;
+}
+
+// Called with each captured frame. True when the frame went to the
+// content layer instead of the renderer.
+static bool PresentTransition(Surface& state, bool entrance)
+{
+    if (entrance) {
+        FinishTransition(state, false);
+        if (TransitionsEnabled() && BeginEntrance(state)) return true;
+        return false;
+    }
+    auto* t = state.transition.get();
+    if (!t || !t->active) return false;
+    // A repaint of the old page is not the new one: the new layer waits.
+    if (!t->revealed && t->old.size() == static_cast<size_t>(state.width) * state.height &&
+        !NewContent(state, t->old))
+        return true;
+    if (t->width != state.width || t->height != state.height ||
+        !Upload(state, *t, t->newSurface.Get(), state.pixels)) {
+        FailTransition(state);
+        return true;
+    }
+    if (!IsRectEmpty(&t->area)) {
+        FillPane(state, *t);
+        if (!Draw(state, *t, t->frameSurface.Get(), t->pane.pixels)) { FailTransition(state); return true; }
+    }
+    if (!t->revealed) {
+        const ULONGLONG now = GetTickCount64(), due = t->start + kFadeMs;
+        if (!Reveal(state, *t, due > now ? due - now : 0)) FailTransition(state);
+    } else if (!Commit(state, *t)) {
+        FailTransition(state);
+    }
+    return true;
+}
+
+static void TickTransition(Surface& state)
+{
+    auto* t = state.transition.get();
+    if (!t || !t->active) { KillTimer(state.renderer, kTransitionTimer); return; }
+    const ULONGLONG now = GetTickCount64();
+    if (t->revealed ? now >= t->revealAt + kSlideMs + 16 : now - t->start >= kRevealTimeoutMs)
+        FinishTransition(state, true);
+}
+
+static void Present(Surface& state)
+{
+    state.pending = false;
+    if (copying) return;
+    if (TaskManagerMica::Enabled() && TaskManagerMicaXaml::NativePageActive() &&
+        !IsIconic(state.root) && IsWindow(state.source) && TaskManagerMicaXaml::NavigationMoving() &&
+        (NativeHidden(state) || !IsWindowVisible(state.source))) {
+        FinishTransition(state, true);
+        Follow(); // Keep the last complete frame through Taskmgr's temporary hide/resize.
+        return;
+    }
+    if (!TaskManagerMica::Enabled() || !IsWindow(state.source) ||
+        NativeHidden(state) || !TaskManagerMicaXaml::NativePageActive() ||
+        IsIconic(state.root) || !IsWindowVisible(state.source)) {
+        FinishTransition(state, false);
+        ShowWindow(state.renderer, SW_HIDE);
+        return;
+    }
+    HWND content = FindWindowExW(state.source, nullptr, L"DirectUIHWND", nullptr);
+    RECT rect{};
+    const bool gotRect=GetClientRect(state.source,&rect)!=FALSE;
+    const bool resized=gotRect && (state.width!=rect.right || state.height!=rect.bottom);
+    if (resized || TaskManagerMicaXaml::NavigationMoving()) FinishTransition(state, true);
+    if (content && gotRect) SaveFrame(state, rect.right, rect.bottom);
+    if (!content || !gotRect ||
+        !Resize(state, rect.right, rect.bottom)) {
+        if (TaskManagerMicaXaml::NavigationMoving()) return;
+        ShowWindow(state.renderer, SW_HIDE);
+        return;
+    }
+    copying = true;
+    RedrawWindow(content, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN | (resized?RDW_INVALIDATE:0));
+    HDC sourceDC = GetDC(content);
+    const bool copied = sourceDC && BitBlt(state.dc, 0, 0, state.width, state.height,
+        sourceDC, 0, 0, SRCCOPY);
+    if (sourceDC) ReleaseDC(content, sourceDC);
+    const bool flushed = GdiFlush() != FALSE;
+    copying = false;
+    if (!TaskManagerMica::Enabled() || !TaskManagerMicaXaml::NativePageActive() ||
+        NativeHidden(state)) {
+        FinishTransition(state, false);
+        ShowWindow(state.renderer, SW_HIDE);
+        return;
+    }
+    if (!copied || !flushed) {
+        // Keep the last complete frame during a transient capture failure.
+        return;
+    }
+    for (size_t i = 0, count = static_cast<size_t>(state.width) * state.height; i < count; ++i)
+        state.pixels[i] = RepairPixel(state.pixels[i]);
+    TaskManagerCharts::CompositeMasks(content,state.pixels,state.width,state.height,IsHwndDarkMode(state.root));
+    TaskManagerPerformanceCard::Repair(content,state.pixels,state.width,state.height,IsHwndDarkMode(state.root));
+    // The summary views float on bare Mica, without the pane's layer, or on
+    // acrylic under its tint.
+    if (TaskManagerMica::SummaryView(state.root)) {
+        const bool dark = IsHwndDarkMode(state.root);
+        const size_t count = static_cast<size_t>(state.width) * state.height;
+        Uncomposite(state.pixels, state.pixels, count, TaskManagerMica::PanePixel(dark));
+        if (TaskManagerMica::acrylic) {
+            const DWORD tint = TaskManagerMica::AcrylicTintPixel(dark);
+            for (size_t i = 0; i < count; ++i) state.pixels[i] = OverPixel(state.pixels[i], tint);
+        }
+    }
+    if (state.transition) state.transition->lastAt = GetTickCount64();
+    RECT position{};
+    if (!GetWindowRect(state.source, &position)) return;
+    MapWindowPoints(nullptr, state.root, reinterpret_cast<POINT*>(&position), 2);
+    PlaceRenderer(state, position, !IsWindowVisible(state.renderer));
+    const bool entrance = !state.presented || std::exchange(state.enterNext, false);
+    const int switchLeft = std::exchange(state.switchLeft, -1);
+    if (!(!entrance && switchLeft > 0 && BeginSwitch(state, switchLeft)) &&
+        !PresentTransition(state, entrance) && !ShowFrame(state))
+        return;
+    state.presented = true;
+    if (!IsWindowVisible(state.renderer)) ShowWindow(state.renderer, SW_SHOWNOACTIVATE);
+    if (!state.dimmed && SetLayeredWindowAttributes_orig) {
+        // Like Task Manager's own GlassWindow proxies, alpha 1 keeps native
+        // painting active. Alpha 0 makes Windows stop producing those pixels.
+        state.dimmed = SetLayeredWindowAttributes_orig(state.source, 0, 1, LWA_ALPHA) != FALSE;
+        if (!state.dimmed) ShowWindow(state.renderer, SW_HIDE);
+    }
+}
+
+static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (presentMessage && msg == presentMessage) {
+        if (surface && surface->renderer == hwnd) Present(*surface);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == kTransitionTimer) {
+        if (surface && surface->renderer == hwnd) TickTransition(*surface);
+        else KillTimer(hwnd, kTransitionTimer);
+        return 0;
+    }
+    if (msg == WM_NCHITTEST) return HTTRANSPARENT;
+    if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (msg == WM_ERASEBKGND) return 1;
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void Schedule(HWND painted)
+{
+    const HWND root = g_taskManagerWindow.load(std::memory_order_acquire);
+    if (!root || !TaskManagerMica::Enabled()) return;
+    if (GetWindowThreadProcessId(root, nullptr) != GetCurrentThreadId()) {
+        if (g_micaFrameMsg && (!painted || InTaskManagerWindow(painted)) &&
+            !g_micaFramePosted.exchange(true,std::memory_order_acq_rel)) {
+            if (!PostMessageW(root,g_micaFrameMsg,0,0)) g_micaFramePosted.store(false,std::memory_order_release);
+        }
+        return;
+    }
+    if (copying || !surface || surface->pending)
+        return;
+    if (painted && painted != surface->source &&
+        !IsChild(surface->source, painted)) return;
+    surface->pending = PostMessageW(surface->renderer, presentMessage, 0, 0) != FALSE;
+}
+
+// While the navigation pane moves, Taskmgr hides the native host (alpha 0)
+// and Windows produces no new pixels. Slide the last frame with the host.
+void Follow()
+{
+    if (!surface || copying || !surface->presented || !TaskManagerMica::Enabled() ||
+        !TaskManagerMicaXaml::NativePageActive() || !TaskManagerMicaXaml::NavigationMoving() ||
+        !IsWindow(surface->source) || IsIconic(surface->root)) return;
+    RECT position{};
+    if (!GetWindowRect(surface->source, &position)) return;
+    MapWindowPoints(nullptr, surface->root, reinterpret_cast<POINT*>(&position), 2);
+    PlaceRenderer(*surface, position, false);
+    if (!IsWindowVisible(surface->renderer)) ShowWindow(surface->renderer, SW_SHOWNOACTIVATE);
+}
+
+void Refresh(HWND root, bool enabled)
+{
+    if (GetWindowThreadProcessId(root, nullptr) != GetCurrentThreadId()) return;
+    HWND host = enabled ? FindWindowExW(root, nullptr, L"NativeHWNDHost", nullptr) : nullptr;
+    if (surface && (!enabled || host != surface->source || !IsWindow(surface->renderer))) {
+        delete std::exchange(surface, nullptr);
+    }
+    if (!enabled || !host) return;
+    if (!surface) {
+        auto next = std::make_unique<Surface>();
+        next->root = root;
+        next->source = host;
+        if (!GetLayeredWindowAttributes(host, &next->nativeKey, &next->nativeAlpha, &next->nativeFlags))
+            return;
+        if (!windowClass) {
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCWSTR>(&WindowProc), &module);
+            WNDCLASSW cls{};
+            cls.lpfnWndProc = WindowProc;
+            cls.hInstance = module;
+            cls.lpszClassName = kClass;
+            windowClass = RegisterClassW(&cls);
+            presentMessage = RegisterWindowMessageW(L"TaskManagerModernizer.MicaPresent");
+        }
+        if (!windowClass || !presentMessage) return;
+        next->renderer = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
+            kClass, L"", WS_CHILD, 0, 0, 0, 0, root, nullptr, module, nullptr);
+        if (!next->renderer) return;
+        surface = next.release();
+        // Never expose an opaque native frame while awaiting the first copy.
+        if (SetLayeredWindowAttributes_orig)
+            surface->dimmed = SetLayeredWindowAttributes_orig(host, 0, 1, LWA_ALPHA) != FALSE;
+    }
+    Schedule();
+}
+
+void Unregister()
+{
+    if (windowClass) {
+        if (!UnregisterClassW(kClass, module))
+            Wh_Log(L"Mica pane: surface class cleanup failed error=%lu", GetLastError());
+        else windowClass = 0;
+    }
+}
+}
+
+bool TaskManagerMica::PaintFill(HDC dc, const RECT& rect, DWORD color, bool useAlpha)
+{
+    if (!PaintScope(dc)) return false;
+    if (rect.right <= rect.left || rect.bottom <= rect.top) return true;
+    const BYTE alpha = useAlpha ? static_cast<BYTE>(color >> 24) : 255;
+    const DWORD pixel = PremultipliedPixel(color & 0xFFFFFF, alpha);
+    if (!alpha) return true;
+    if (alpha == 255) return WritePixel(dc, rect, pixel);
+    // DirectUI's legacy fill can overwrite destination alpha even though it
+    // blends RGB. Compose both channels together before text is drawn.
+    return TaskManagerMicaSurface::surface &&
+        TaskManagerMicaSurface::surface->BlendFill(dc, rect, pixel);
+}
+
+
+namespace TaskManagerMicaXaml {
+namespace xaml = winrt::Windows::UI::Xaml;
+using Inspectable = winrt::Windows::Foundation::IInspectable;
+static std::atomic<bool> stopping{false};
+static std::atomic<bool> started{false};
+static HANDLE initializationThread = nullptr;
+static std::mutex initializationMutex;
+
+struct Entry {
+    winrt::weak_ref<xaml::Controls::Grid> grid;
+    Inspectable original{nullptr};
+    int64_t callback = 0;
+    bool applied = false;
+    bool changing = false;
+    bool filledPane = false;
+    winrt::event_token themeChanged{};
+};
+using Entries = std::unordered_map<InstanceHandle, std::unique_ptr<Entry>>;
+static Entries* entries = nullptr; // Used only on Task Manager's UI thread.
+struct SearchPart {
+    winrt::weak_ref<xaml::FrameworkElement> element;
+    xaml::DependencyProperty property{nullptr};
+    Inspectable original{nullptr};
+    int64_t callback = 0;
+    xaml::DependencyProperty strokeProperty{nullptr};
+    Inspectable originalStroke{nullptr};
+    int64_t strokeCallback = 0;
+    winrt::weak_ref<xaml::Controls::TextBox> focusOwner;
+    int64_t focusCallback = 0;
+    winrt::event_token resized{};
+    bool changing = false, applied = false;
+    bool focusUnderline = false;
+};
+using SearchParts = std::unordered_map<InstanceHandle,std::unique_ptr<SearchPart>>;
+static SearchParts* searchParts = nullptr;
+static HWINEVENTHOOK searchObjectFocus = nullptr, searchForeground = nullptr;
+struct NavigationPane {
+    InstanceHandle handle=0;
+    struct Window {
+        HWND hwnd=nullptr;
+        RECT requested{};
+        double inset=0;
+        // Native right edge and widest size at the motion's start: the host
+        // keeps one size while it moves, so its content is laid out once.
+        LONG motionRight=0,motionWidth=0;
+    };
+    winrt::weak_ref<xaml::Controls::SplitView> control;
+    xaml::Controls::SplitView reference{nullptr};
+    xaml::VisualStateGroup group{nullptr};
+    xaml::Media::Animation::Storyboard openingCompact{nullptr},openingFull{nullptr},openingActive{nullptr};
+    winrt::event_token openingCompleted{};
+    uint64_t openingGeneration=0;
+    std::vector<xaml::VisualTransition> added;
+    int64_t callback=0;
+    winrt::event_token layout{};
+    // Storyboard.SetTarget and the template name scope do not guarantee a
+    // strong lifetime for resource targets while visual states replace them.
+    // Retain every borrowed target until its transitions are removed.
+    xaml::Media::CompositeTransform contentTransform{nullptr};
+    xaml::FrameworkElement paneRoot{nullptr};
+    xaml::Media::RectangleGeometry originalPaneClip{nullptr};
+    xaml::Media::RectangleGeometry paneClip{nullptr};
+    std::vector<xaml::DependencyObject> animationTargets;
+    std::vector<Window> windows;
+    HWND island=nullptr;
+    // The island sits above the content hosts. While they move the hosts go
+    // above it, then back after hostsAbove. The island itself never moves in
+    // z-order: raising it again stops pointer input to the title island.
+    HWND hostsAbove=nullptr;
+    // The windows that went above it. Task Manager may stop tracking one as
+    // a host meanwhile (it hides the page host while Settings is shown), and
+    // it must still go back below the island.
+    std::vector<HWND> lowered;
+    bool islandLowered=false;
+    winrt::event_token changingState{},changedState{},rendering{};
+    ULONGLONG motionStart=0;
+    ULONGLONG presentationUntil=0;
+    bool moving=false,placing=false,storySeen=false;
+    // Task Manager limits the island to the pane with a window region, and
+    // only widens it once the overlay pane has opened. While the overlay
+    // transition runs the region stays at the open pane's width; the region
+    // Task Manager asks for meanwhile waits in pendingRegion.
+    bool overlayTransition=false;
+    HRGN pendingRegion=nullptr;
+    bool applied=false,changing=false,attempted=false;
+};
+using NavigationPanes=std::unordered_map<InstanceHandle,std::unique_ptr<NavigationPane>>;
+static NavigationPanes* navigationPanes=nullptr;
+// Pane state changes made while the adaptive layout is applied snap without
+// the borrowed transitions or the content motion.
+static bool navigationSnapping=false;
+bool NavigationMoving()
+{
+    if (stopping || !navigationPanes) return false;
+    const auto now=GetTickCount64();
+    for (const auto& [handle,state]:*navigationPanes)
+        if (state->moving || now<state->presentationUntil) return true;
+    return false;
+}
+enum class PageKind { Unknown, Native, Xaml };
+struct PageFrame {
+    winrt::weak_ref<xaml::Controls::Frame> frame;
+    int64_t callback = 0;
+    bool appFrame = false;
+    // Identity only, never dereferenced.
+    void* content = nullptr;
+    PageKind kind = PageKind::Unknown;
+};
+using PageFrames = std::unordered_map<InstanceHandle, std::unique_ptr<PageFrame>>;
+static PageFrames* pageFrames = nullptr;
+static bool xamlPageActive = false;
+static bool frameXamlPageActive = false;
+struct XamlContent {
+    winrt::weak_ref<xaml::FrameworkElement> element;
+    winrt::weak_ref<xaml::XamlRoot> root;
+    winrt::event_token layout{}, loaded{}, unloaded{}, rootChanged{};
+    int64_t visibility = 0, opacity = 0, content = 0;
+    bool visible = false;
+    bool settings = false;
+};
+using XamlContents = std::unordered_map<InstanceHandle, std::unique_ptr<XamlContent>>;
+static XamlContents* xamlContents = nullptr;
+
+static bool settingsShown = false;
+
+// Settings lives in the title's XAML island, a composition bridge whose
+// pixels never pass through GDI. It enters on its own Composition visual:
+// started while laid out, the animation commits with its first frame.
+struct SettingsEntrance {
+    winrt::weak_ref<xaml::UIElement> element;
+    winrt::Windows::UI::Composition::Visual visual{nullptr};
+    winrt::Windows::UI::Composition::CompositionScopedBatch batch{nullptr};
+    winrt::event_token completed{};
+};
+static SettingsEntrance* settingsEntrance = nullptr;
+
+static void StopSettingsEntrance(bool restore)
+{
+    std::unique_ptr<SettingsEntrance> state{std::exchange(settingsEntrance, nullptr)};
+    if (!state) return;
+    try {
+        // Always detached: the handler must not outlive the module.
+        if (state->batch && state->completed.value) state->batch.Completed(state->completed);
+        if (!restore) return;
+        if (state->visual) {
+            state->visual.StopAnimation(L"Translation");
+            state->visual.Properties().InsertVector3(L"Translation", {0, 0, 0});
+        }
+        if (auto element = state->element.get())
+            xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(element, false);
+    } catch (...) {
+        // RO_E_CLOSED: the window closed and took its compositor along.
+        if (const HRESULT hr = winrt::to_hresult(); hr != static_cast<HRESULT>(0x80000013))
+            Wh_Log(L"Page transition: Settings restore hr=0x%08lX", hr);
+    }
+}
+
+static void EnterSettings(const xaml::UIElement& element)
+{
+    namespace composition = winrt::Windows::UI::Composition;
+    StopSettingsEntrance(true);
+    if (stopping || !g_settings.PageTransitions || !SysAnimationsEnabled() || SysHighContrastEnabled())
+        return;
+    try {
+        // Registered first, so a failure below is restored.
+        settingsEntrance = new SettingsEntrance();
+        auto* state = settingsEntrance;
+        state->element = winrt::make_weak(element);
+        state->visual = xaml::Hosting::ElementCompositionPreview::GetElementVisual(element);
+        const auto compositor = state->visual.Compositor();
+        xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
+        // EntranceNavigationTransitionInfo's NavigatingTo, without the old
+        // page's fade: 140 DIPs, 300 ms, spline (0.1,0.9)-(0.2,1.0).
+        const auto easing = compositor.CreateCubicBezierEasingFunction({0.1f, 0.9f}, {0.2f, 1.0f});
+        auto slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.InsertKeyFrame(0.0f, {0, 140, 0});
+        slide.InsertKeyFrame(1.0f, {0, 0, 0}, easing);
+        slide.Duration(std::chrono::milliseconds(300));
+        state->batch = compositor.CreateScopedBatch(composition::CompositionBatchTypes::Animation);
+        state->visual.StartAnimation(L"Translation", slide);
+        state->batch.End();
+        state->completed = state->batch.Completed([state](auto&&, auto&&) {
+            if (!stopping && settingsEntrance == state) StopSettingsEntrance(true);
+        });
+    } catch (...) {
+        Wh_Log(L"Page transition: Settings hr=0x%08lX", winrt::to_hresult());
+        StopSettingsEntrance(true);
+    }
+}
+
+static void UpdatePresentationGate()
+{
+    bool xamlOnly = frameXamlPageActive, settings = false;
+    if (xamlContents && !xamlContents->empty()) {
+        // Settings can live in a cached, independent island: its frame may
+        // retain SettingsPage as Content even after that island is hidden.
+        xamlOnly = false;
+        for (const auto& [handle, page] : *xamlContents) {
+            xamlOnly |= page->visible;
+            settings |= page->settings && page->visible;
+        }
+    }
+    // Only the Settings page is a page switch; the empty-list island is not.
+    const bool settingsChanged = settings != std::exchange(settingsShown, settings);
+    if (xamlPageActive == xamlOnly) return;
+    xamlPageActive = xamlOnly;
+    if (xamlOnly) {
+        TaskManagerMicaSurface::CancelTransition();
+        if (auto* surface = TaskManagerMicaSurface::surface) ShowWindow(surface->renderer, SW_HIDE);
+        return;
+    }
+    // Back from Settings: the native page enters like a new window.
+    if (settingsChanged) TaskManagerMicaSurface::EnterNextPresent();
+    TaskManagerMicaSurface::Schedule();
+}
+
+static bool IsActuallyVisible(const xaml::FrameworkElement& element)
+{
+    if (!element || !element.IsLoaded() || element.ActualWidth() <= 0 || element.ActualHeight() <= 0)
+        return false;
+    const auto root = element.XamlRoot();
+    if (!root || !root.IsHostVisible()) return false;
+    xaml::DependencyObject current = element;
+    for (unsigned depth=0; current && depth<32; ++depth) {
+        if (auto ui = current.try_as<xaml::UIElement>(); ui &&
+            (ui.Visibility() != xaml::Visibility::Visible || ui.Opacity() <= 0)) return false;
+        current = xaml::Media::VisualTreeHelper::GetParent(current);
+    }
+    return true;
+}
+
+static void UpdateXamlContent(InstanceHandle handle, bool unloaded = false)
+{
+    if (stopping || !xamlContents) return;
+    const auto it = xamlContents->find(handle);
+    if (it == xamlContents->end()) return;
+    try {
+        auto& state = *it->second;
+        const auto element = state.element.get();
+        if (element && !state.rootChanged.value) {
+            const auto root = element.XamlRoot();
+            if (root && root.try_as<::IWeakReferenceSource>()) {
+                state.root = winrt::make_weak(root);
+                state.rootChanged = root.Changed([handle](auto&&, auto&&) { UpdateXamlContent(handle); });
+            }
+        }
+        const auto presenter=element.try_as<xaml::Controls::ContentPresenter>();
+        // The empty-list island renders a DataTemplate with Content == null.
+        // Its realized visual children, not Content alone, indicate that the
+        // XAML body is presenting something over the native page.
+        const bool wasVisible = state.visible;
+        state.visible = !unloaded && IsActuallyVisible(element) &&
+            (!presenter || presenter.Content() || xaml::Media::VisualTreeHelper::GetChildrenCount(presenter)>0);
+        UpdatePresentationGate();
+        if (state.settings && state.visible != wasVisible) {
+            if (state.visible) EnterSettings(element);
+            else StopSettingsEntrance(true);
+        }
+    } catch (...) { Wh_Log(L"Mica pane: XAML content visibility hr=0x%08lX", winrt::to_hresult()); }
+}
+
+static void ObserveXamlContent(InstanceHandle handle, const xaml::FrameworkElement& element, bool settings = false)
+{
+    if (!xamlContents) xamlContents = std::make_unique<XamlContents>().release();
+    if (xamlContents->contains(handle)) return;
+    auto state = std::make_unique<XamlContent>();
+    state->element = winrt::make_weak(element);
+    state->settings = settings;
+    auto* saved = state.get();
+    xamlContents->emplace(handle, std::move(state));
+    saved->layout = element.LayoutUpdated([handle](auto&&, auto&&) { UpdateXamlContent(handle); });
+    saved->loaded = element.Loaded([handle](auto&&, auto&&) { UpdateXamlContent(handle); });
+    saved->unloaded = element.Unloaded([handle](auto&&, auto&&) { UpdateXamlContent(handle, true); });
+    saved->visibility = element.RegisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(),
+        [handle](auto&&, auto&&) { UpdateXamlContent(handle); });
+    saved->opacity = element.RegisterPropertyChangedCallback(xaml::UIElement::OpacityProperty(),
+        [handle](auto&&, auto&&) { UpdateXamlContent(handle); });
+    if (element.try_as<xaml::Controls::ContentPresenter>())
+        saved->content=element.RegisterPropertyChangedCallback(xaml::Controls::ContentPresenter::ContentProperty(),
+            [handle](auto&&,auto&&) { UpdateXamlContent(handle); });
+    UpdateXamlContent(handle);
+}
+
+// The native pages' empty-list template is hosted in its own XAML island:
+// Border -> ContentPresenter -> template Grid. It has no app Page class.
+// Match that root chain, rather than every presenter inside the command bar,
+// navigation view, dialogs, or text controls.
+static bool IsStandaloneContent(const xaml::Controls::ContentPresenter& presenter)
+{
+    if (!presenter) return false;
+    const auto border=xaml::Media::VisualTreeHelper::GetParent(presenter).try_as<xaml::Controls::Border>();
+    if (!border || !border.Name().empty()) return false;
+    const auto scroll=xaml::Media::VisualTreeHelper::GetParent(border).try_as<xaml::Controls::ScrollContentPresenter>();
+    if (!scroll) return false;
+    const auto root=xaml::Media::VisualTreeHelper::GetParent(scroll);
+    // Diagnostics calls this Internal.RootScrollViewer, while the public
+    // runtime class name is Controls.ScrollViewer. Match the root interface
+    // and tree boundary instead of comparing those different names.
+    return root && root.try_as<xaml::Controls::ScrollViewer>() &&
+        !xaml::Media::VisualTreeHelper::GetParent(root);
+}
+
+static PageKind ClassifyPage(std::wstring_view type)
+{
+    if (!type.starts_with(L"TaskManagerApp.")) return PageKind::Unknown;
+    if (type.find(L"Settings") != type.npos) return PageKind::Xaml;
+    if (type.ends_with(L"Page") && type.find(L"Dialogs") == type.npos) return PageKind::Native;
+    return PageKind::Unknown;
+}
+
+bool NativePageActive() { return !xamlPageActive; }
+
+static bool performancePageActive = false;
+bool PerformancePageActive() { return performancePageActive && !xamlPageActive; }
+
+static bool OnUiThread();
+
+static void UpdatePage(PageFrame& state)
+{
+    const auto frame = state.frame.get();
+    if (!frame) return;
+    const auto content = frame.Content();
+    const auto kind = content ? ClassifyPage(std::wstring_view{winrt::get_class_name(content)}) : PageKind::Unknown;
+    if (kind == PageKind::Unknown && !state.appFrame) return;
+    if (kind != PageKind::Unknown) state.appFrame = true;
+    performancePageActive = content &&
+        std::wstring_view{winrt::get_class_name(content)}.find(L"Performance") != std::wstring_view::npos;
+    frameXamlPageActive = kind != PageKind::Native;
+    UpdatePresentationGate();
+    const auto previous = std::exchange(state.kind, kind);
+    void* const previousContent = std::exchange(state.content, winrt::get_abi(content));
+    if (kind != PageKind::Native || !previousContent || previousContent == state.content || !OnUiThread()) return;
+    if (previous == PageKind::Native) TaskManagerMicaSurface::BeginPageTransition();
+    else TaskManagerMicaSurface::EnterNextPresent();
+}
+
+static void ObserveFrame(InstanceHandle handle, const xaml::Controls::Frame& frame)
+{
+    if (!pageFrames) pageFrames = std::make_unique<PageFrames>().release();
+    if (pageFrames->contains(handle)) return;
+    auto state = std::make_unique<PageFrame>();
+    state->frame = winrt::make_weak(frame);
+    auto* saved = state.get();
+    pageFrames->emplace(handle, std::move(state));
+    saved->callback = frame.RegisterPropertyChangedCallback(xaml::Controls::ContentControl::ContentProperty(),
+        [handle](const xaml::DependencyObject&, const xaml::DependencyProperty&) {
+            if (stopping || !pageFrames) return;
+            const auto it = pageFrames->find(handle);
+            if (it == pageFrames->end()) return;
+            try { UpdatePage(*it->second); }
+            catch (...) { Wh_Log(L"Mica pane: page transition hr=0x%08lX", winrt::to_hresult()); }
+        });
+    UpdatePage(*saved);
+}
+
+static bool OnUiThread()
+{
+    const HWND root = g_taskManagerWindow.load(std::memory_order_acquire);
+    return root && GetWindowThreadProcessId(root, nullptr) == GetCurrentThreadId();
+}
+
+static bool IsPane(const xaml::Controls::Grid& grid)
+{
+    if (!grid.Name().empty()) return false;
+    const auto brush = grid.Background().try_as<xaml::Media::SolidColorBrush>();
+    if (!brush) return false;
+    const auto c = brush.Color();
+    if (c.A != 255 || c.R != c.G || c.G != c.B || (c.R != 0x19 && c.R != 255))
+        return false;
+    // The page background, command-bar page and settings root are unnamed
+    // grids near an island root. Dialogs/flyouts keep their own materials.
+    auto parent = xaml::Media::VisualTreeHelper::GetParent(grid);
+    for (unsigned depth = 0; parent && depth < 12; ++depth) {
+        const auto type = winrt::get_class_name(parent);
+        const std::wstring_view name{type};
+        if (name.find(L"ContentDialog") != name.npos || name.find(L"DialogsPage") != name.npos ||
+            name.find(L"Flyout") != name.npos || name.find(L"ToolTip") != name.npos)
+            return false;
+        parent = xaml::Media::VisualTreeHelper::GetParent(parent);
+    }
+    return !parent;
+}
+
+static void Apply(Entry& state)
+{
+    const auto grid = state.grid.get();
+    if (!grid) return;
+    const auto property = xaml::Controls::Panel::BackgroundProperty();
+    if (!state.applied) state.original = grid.ReadLocalValue(property);
+    state.changing = true;
+    struct Guard { Entry& state; ~Guard() { state.changing = false; } } guard{state};
+    if (state.filledPane) {
+        const DWORD pixel=TaskManagerMica::PanePixel(grid.ActualTheme()==xaml::ElementTheme::Dark);
+        const BYTE alpha=static_cast<BYTE>(pixel>>24);
+        const auto straight=[alpha](DWORD channel) { return static_cast<BYTE>((channel*255+alpha/2)/alpha); };
+        grid.Background(xaml::Media::SolidColorBrush(winrt::Windows::UI::Color{
+            alpha,straight((pixel>>16)&255),straight((pixel>>8)&255),straight(pixel&255)}));
+    } else grid.Background(nullptr);
+    state.applied = true;
+}
+
+static void Restore(Entry& state)
+{
+    if (!state.applied) return;
+    if (const auto grid = state.grid.get()) {
+        state.changing = true;
+        struct Guard { Entry& state; ~Guard() { state.changing = false; } } guard{state};
+        const auto property = xaml::Controls::Panel::BackgroundProperty();
+        if (state.original == xaml::DependencyProperty::UnsetValue()) grid.ClearValue(property);
+        else grid.SetValue(property, state.original);
+    }
+    state.applied = false;
+    state.original = nullptr;
+}
+
+static bool SearchIslandHasFocus()
+{
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    const HWND focus=GetFocus();
+    if (!root || !focus || GetAncestor(GetForegroundWindow(),GA_ROOT)!=root) return false;
+    const HWND proxy=FindWindowExW(root,nullptr,L"FilterControlGlassWindow",nullptr);
+    RECT search{};
+    if (!proxy || !GetWindowRect(proxy,&search) || search.right<=search.left || search.bottom<=search.top)
+        return false;
+    if (focus==proxy || IsChild(proxy,focus)) return true;
+    // XAML retains FocusState in an island after Win32 focuses a different
+    // island. The search's shared input bridge contains its glass proxy;
+    // command-bar/content bridges occupy different rows of the window.
+    for (HWND window=focus;window && window!=root;window=GetParent(window)) {
+        wchar_t cls[96]{};
+        RECT bounds{};
+        if (GetClassNameW(window,cls,ARRAYSIZE(cls)) &&
+            !wcscmp(cls,L"Windows.UI.Composition.DesktopWindowContentBridge") &&
+            GetWindowRect(window,&bounds) && bounds.left<=search.left && bounds.right>=search.right &&
+            std::abs(bounds.top-search.top)<=2 && std::abs(bounds.bottom-search.bottom)<=2)
+            return true;
+    }
+    return false;
+}
+
+static void ApplySearch(SearchPart& state,bool enabled)
+{
+    const auto element=state.element.get();
+    if (!element) return;
+    state.changing=true;
+    struct Guard { SearchPart& state; ~Guard() { state.changing=false; } } guard{state};
+    if (enabled) {
+        if (!state.applied) {
+            state.original=element.ReadLocalValue(state.property);
+            if (state.strokeProperty) state.originalStroke=element.ReadLocalValue(state.strokeProperty);
+        }
+        const double height=element.ActualHeight();
+        // BorderElement2 is the native focus underline inside BorderElement.
+        // Keep it straight; rounding it like the outer container turns that
+        // underline into a thick curved stroke around the lower half.
+        const double radius=state.focusUnderline?0.0:(height>0?height:32.0)*0.5;
+        element.SetValue(state.property,winrt::box_value(xaml::CornerRadius{radius,radius,radius,radius}));
+        if (const auto border=element.try_as<xaml::Controls::Border>(); state.strokeProperty && border) {
+            auto thickness=border.BorderThickness();
+            const auto owner=state.focusOwner.get();
+            // The main BorderElement also receives a neutral bottom stroke
+            // after native visual-state transitions. Only BorderElement2 owns
+            // our focus indicator; the outer border must not reintroduce it.
+            thickness.Bottom=state.focusUnderline && owner &&
+                owner.FocusState()!=xaml::FocusState::Unfocused && SearchIslandHasFocus()?2.0:0.0;
+            border.BorderThickness(thickness);
+        }
+        state.applied=true;
+    } else if (state.applied) {
+        if (state.original==xaml::DependencyProperty::UnsetValue()) element.ClearValue(state.property);
+        else element.SetValue(state.property,state.original);
+        if (state.strokeProperty) {
+            if (state.originalStroke==xaml::DependencyProperty::UnsetValue()) element.ClearValue(state.strokeProperty);
+            else element.SetValue(state.strokeProperty,state.originalStroke);
+            state.originalStroke=nullptr;
+        }
+        state.original=nullptr;
+        state.applied=false;
+    }
+}
+
+static void CALLBACK SearchFocusChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD)
+{
+    if (stopping || !OnUiThread() || !searchParts) return;
+    for (auto& [handle,state] : *searchParts) if (state->strokeProperty) {
+        try { ApplySearch(*state,g_settings.RoundedButtons); }
+        catch (...) { Wh_Log(L"Search pill: island focus hr=0x%08lX",winrt::to_hresult()); }
+    }
+}
+
+static void ObserveSearch(InstanceHandle handle,const Inspectable& object)
+{
+    const auto element=object.try_as<xaml::FrameworkElement>();
+    if (!element) return;
+    const auto name=element.Name();
+    const bool outer=name==L"FilterControl_AutoSuggestBox";
+    if (!outer && name!=L"TextBox" && name!=L"QueryButton" && name!=L"DeleteButton" &&
+        name!=L"BorderElement" && name!=L"BorderElement2") return;
+    bool search=outer;
+    auto parent=xaml::Media::VisualTreeHelper::GetParent(element);
+    for (unsigned depth=0;!search && parent && depth<16;++depth) {
+        if (auto box=parent.try_as<xaml::Controls::AutoSuggestBox>(); box &&
+            box.Name()==L"FilterControl_AutoSuggestBox") search=true;
+        parent=xaml::Media::VisualTreeHelper::GetParent(parent);
+    }
+    if (!search) return;
+    xaml::DependencyProperty property{nullptr};
+    if (element.try_as<xaml::Controls::Control>()) property=xaml::Controls::Control::CornerRadiusProperty();
+    else if (element.try_as<xaml::Controls::Border>()) property=xaml::Controls::Border::CornerRadiusProperty();
+    if (!property) return;
+    if (!searchParts) {
+        searchParts=std::make_unique<SearchParts>().release();
+        // Installed on the XAML UI thread, whose message loop dispatches
+        // out-of-context events after native focus/visual-state transitions.
+        searchObjectFocus=SetWinEventHook(EVENT_OBJECT_FOCUS,EVENT_OBJECT_FOCUS,nullptr,
+            SearchFocusChanged,GetCurrentProcessId(),0,WINEVENT_OUTOFCONTEXT);
+        searchForeground=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
+            SearchFocusChanged,0,0,WINEVENT_OUTOFCONTEXT);
+        if (!searchObjectFocus || !searchForeground)
+            Wh_Log(L"Search pill: focus event subscription failed error=%lu",GetLastError());
+    }
+    if (searchParts->contains(handle)) return;
+    auto state=std::make_unique<SearchPart>();
+    state->element=winrt::make_weak(element);
+    state->property=property;
+    if ((name==L"BorderElement" || name==L"BorderElement2") && element.try_as<xaml::Controls::Border>()) {
+        state->focusUnderline=name==L"BorderElement2";
+        state->strokeProperty=xaml::Controls::Border::BorderThicknessProperty();
+        auto ancestor=xaml::Media::VisualTreeHelper::GetParent(element);
+        for (unsigned depth=0;ancestor && depth<16;++depth) {
+            if (const auto box=ancestor.try_as<xaml::Controls::TextBox>()) {
+                state->focusOwner=winrt::make_weak(box);
+                break;
+            }
+            ancestor=xaml::Media::VisualTreeHelper::GetParent(ancestor);
+        }
+    }
+    auto* saved=state.get();
+    searchParts->emplace(handle,std::move(state));
+    saved->callback=element.RegisterPropertyChangedCallback(property,[handle](auto&&,auto&&) {
+        if (stopping || !searchParts) return;
+        const auto it=searchParts->find(handle);
+        if (it==searchParts->end() || it->second->changing || !it->second->applied) return;
+        try {
+            if (auto target=it->second->element.get()) {
+                it->second->original=target.ReadLocalValue(it->second->property);
+                ApplySearch(*it->second,g_settings.RoundedButtons);
+            }
+        } catch (...) { Wh_Log(L"Search pill: corner radius hr=0x%08lX",winrt::to_hresult()); }
+    });
+    saved->resized=element.SizeChanged([handle](auto&&,auto&&) {
+        if (stopping || !searchParts) return;
+        const auto it=searchParts->find(handle);
+        if (it==searchParts->end()) return;
+        try { ApplySearch(*it->second,g_settings.RoundedButtons); }
+        catch (...) { Wh_Log(L"Search pill: resize hr=0x%08lX",winrt::to_hresult()); }
+    });
+    if (saved->strokeProperty) saved->strokeCallback=element.RegisterPropertyChangedCallback(saved->strokeProperty,
+        [handle](auto&&,auto&&) {
+            if (stopping || !searchParts) return;
+            const auto it=searchParts->find(handle);
+            if (it==searchParts->end() || it->second->changing || !it->second->applied) return;
+            try {
+                if (const auto target=it->second->element.get()) {
+                    it->second->originalStroke=target.ReadLocalValue(it->second->strokeProperty);
+                    ApplySearch(*it->second,g_settings.RoundedButtons);
+                }
+            } catch (...) { Wh_Log(L"Search pill: focus stroke hr=0x%08lX",winrt::to_hresult()); }
+        });
+    if (const auto owner=saved->focusOwner.get()) saved->focusCallback=owner.RegisterPropertyChangedCallback(
+        xaml::Controls::Control::FocusStateProperty(),[handle](auto&&,auto&&) {
+            if (stopping || !searchParts) return;
+            const auto it=searchParts->find(handle);
+            if (it==searchParts->end()) return;
+            try { ApplySearch(*it->second,g_settings.RoundedButtons); }
+            catch (...) { Wh_Log(L"Search pill: focus state hr=0x%08lX",winrt::to_hresult()); }
+        });
+    ApplySearch(*saved,g_settings.RoundedButtons);
+}
+
+static xaml::VisualStateGroup FindPaneStates(const xaml::DependencyObject& node,
+    xaml::FrameworkElement* owner,unsigned depth=0)
+{
+    if (!node || depth>3) return nullptr;
+    if (const auto element=node.try_as<xaml::FrameworkElement>())
+        for (const auto group:xaml::VisualStateManager::GetVisualStateGroups(element))
+            if (group.Name()==L"DisplayModeStates") {*owner=element;return group;}
+    const int count=xaml::Media::VisualTreeHelper::GetChildrenCount(node);
+    for (int i=0;i<count;++i)
+        if (auto group=FindPaneStates(xaml::Media::VisualTreeHelper::GetChild(node,i),owner,depth+1)) return group;
+    return nullptr;
+}
+
+static bool RetargetNavigation(const xaml::Media::Animation::Storyboard& story,
+    const xaml::FrameworkElement& owner,std::vector<xaml::DependencyObject>& targets)
+{
+    using xaml::Media::Animation::Storyboard;
+    if (!story) return true;
+    for (const auto timeline:story.Children()) {
+        const auto name=Storyboard::GetTargetName(timeline);
+        if (!name.empty()) {
+            const auto target=owner.FindName(name).try_as<xaml::DependencyObject>();
+            if (!target) {
+                Wh_Log(L"Navigation pane: native animation target %s unavailable",name.c_str());
+                return false;
+            }
+            Storyboard::SetTarget(timeline,target);
+            targets.push_back(target);
+        }
+        if (const auto nested=timeline.try_as<Storyboard>(); nested && !RetargetNavigation(nested,owner,targets)) return false;
+    }
+    return true;
+}
+
+static void RefreshNavigationClip(NavigationPane& state)
+{
+    const auto control=state.control.get();
+    if (!control || !state.paneRoot || !state.paneClip) return;
+    const winrt::Windows::Foundation::Rect bounds{0,0,static_cast<float>(control.OpenPaneLength()),
+        static_cast<float>(state.paneRoot.ActualHeight())};
+    if (state.paneClip.Rect()!=bounds) state.paneClip.Rect(bounds);
+    if (state.paneRoot.Clip()!=state.paneClip) state.paneRoot.Clip(state.paneClip);
+}
+
+// Only direct child hosts below the title bar participate. The navigation
+// island itself stays fixed while its ContentTransform drives the other hosts.
+static bool NavigationWindowRect(HWND window,HWND root,RECT* rect)
+{
+    if (!window || GetParent(window)!=root || !GetWindowRect(window,rect)) return false;
+    SetLastError(0);
+    return MapWindowPoints(nullptr,root,reinterpret_cast<POINT*>(rect),2)!=0 || !GetLastError();
+}
+
+static HWND NavigationIsland(const xaml::Controls::SplitView& control)
+{
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    const auto xamlRoot=control.XamlRoot();
+    if (!root || !xamlRoot) return nullptr;
+    const auto size=xamlRoot.Size();
+    const double scale=xamlRoot.RasterizationScale();
+    HWND found=nullptr;
+    for (HWND window=GetWindow(root,GW_CHILD);window;window=GetWindow(window,GW_HWNDNEXT)) {
+        wchar_t cls[96]{};RECT rect{};
+        if (!IsWindowVisible(window) || !GetClassNameW(window,cls,ARRAYSIZE(cls)) ||
+            wcscmp(cls,L"Windows.UI.Composition.DesktopWindowContentBridge") || !GetWindowRect(window,&rect)) continue;
+        if (std::abs((rect.right-rect.left)-size.Width*scale)>4 ||
+            std::abs((rect.bottom-rect.top)-size.Height*scale)>4) continue;
+        if (found) return nullptr;
+        found=window;
+    }
+    return found;
+}
+
+static bool IsNavigationBodyWindow(const NavigationPane& state,HWND window,const RECT& rect)
+{
+    const auto control=state.control.get();
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    if (!control || !state.island || window==state.island || GetParent(window)!=root ||
+        rect.right<=rect.left || rect.bottom<=rect.top) return false;
+    wchar_t cls[96]{};RECT island{};
+    if (!GetClassNameW(window,cls,ARRAYSIZE(cls)) ||
+        (wcscmp(cls,L"NativeHWNDHost") && wcscmp(cls,L"Windows.UI.Composition.DesktopWindowContentBridge")) ||
+        !NavigationWindowRect(state.island,root,&island)) return false;
+    const double scale=control.XamlRoot().RasterizationScale();
+    return rect.top>=island.top-2 &&
+        rect.left>=island.left+control.CompactPaneLength()*scale*.5;
+}
+
+static NavigationPane::Window MakeNavigationWindow(const NavigationPane& state,HWND window,const RECT& rect)
+{
+    const auto control=state.control.get();
+    RECT island{};
+    NavigationWindowRect(state.island,g_taskManagerWindow.load(std::memory_order_acquire),&island);
+    const double scale=control.XamlRoot().RasterizationScale();
+    const auto mode=control.DisplayMode();
+    const bool compact=mode==xaml::Controls::SplitViewDisplayMode::CompactInline ||
+        mode==xaml::Controls::SplitViewDisplayMode::CompactOverlay;
+    const double pane=control.IsPaneOpen()?control.OpenPaneLength():(compact?control.CompactPaneLength():0);
+    return {window,rect,(rect.left-island.left)/scale-pane};
+}
+
+static void CaptureNavigationWindows(NavigationPane& state)
+{
+    const auto control=state.control.get();
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    if (!control || !root) return;
+    if (!state.island || !IsWindow(state.island)) state.island=NavigationIsland(control);
+    std::erase_if(state.windows,[root](const auto& window) {return !IsWindow(window.hwnd) || GetParent(window.hwnd)!=root;});
+    if (!state.island) return;
+    for (HWND window=GetWindow(root,GW_CHILD);window;window=GetWindow(window,GW_HWNDNEXT)) {
+        if (std::any_of(state.windows.begin(),state.windows.end(),[window](const auto& item){return item.hwnd==window;})) continue;
+        RECT rect{};
+        if (NavigationWindowRect(window,root,&rect) && IsNavigationBodyWindow(state,window,rect))
+            state.windows.push_back(MakeNavigationWindow(state,window,rect));
+    }
+}
+
+static bool NavigationInline(const xaml::Controls::SplitView& control)
+{
+    const auto mode=control.DisplayMode();
+    return control.FlowDirection()==xaml::FlowDirection::LeftToRight &&
+        (mode==xaml::Controls::SplitViewDisplayMode::Inline || mode==xaml::Controls::SplitViewDisplayMode::CompactInline);
+}
+
+// Native layout requests can arrive before or after IsPaneOpen changes, and
+// can contain an already animated rectangle. Keep the closed-state anchor
+// independent of those requests; anchorRight (when set) replaces their right
+// edge. The host moves at the wider of its final and motionWidth sizes, so
+// it is translated rather than resized; past the window, the parent clips it.
+static bool NavigationMotionRect(const RECT& requested,LONG closedLeft,bool open,
+    int paneDelta,int animationOffset,LONG anchorRight,LONG motionWidth,RECT* result)
+{
+    const LONGLONG right=anchorRight?anchorRight:requested.right;
+    if (right<=closedLeft || requested.bottom<=requested.top || motionWidth<0) return false;
+    const LONGLONG finalLeft=static_cast<LONGLONG>(closedLeft)+(open?paneDelta:0);
+    const LONGLONG left=finalLeft+animationOffset;
+    if (left<LONG_MIN || left>LONG_MAX || finalLeft>=right) return false;
+    const LONGLONG width=(std::max)(right-finalLeft,static_cast<LONGLONG>(motionWidth));
+    if (left+width>LONG_MAX) return false;
+    *result=requested;
+    result->left=static_cast<LONG>(left);
+    result->right=static_cast<LONG>(left+width);
+    return true;
+}
+
+static bool NavigationOffsets(const NavigationPane& state,int* delta,int* offset)
+{
+    const auto control=state.control.get();
+    const auto transform=state.contentTransform;
+    if (!control || !transform || !NavigationInline(control)) return false;
+    const double scale=control.XamlRoot().RasterizationScale();
+    const bool compact=control.DisplayMode()==xaml::Controls::SplitViewDisplayMode::CompactInline;
+    const double distance=(control.OpenPaneLength()-(compact?control.CompactPaneLength():0))*scale;
+    const double translation=transform.TranslateX()*scale;
+    if (!std::isfinite(distance) || !std::isfinite(translation) || distance<0 || distance>32768 ||
+        std::abs(translation)>32768) return false;
+    *delta=static_cast<int>(std::lround(distance));
+    *offset=static_cast<int>(std::lround(translation));
+    return true;
+}
+
+static bool NavigationHostRect(const NavigationPane& state,const NavigationPane::Window& window,
+    int delta,int offset,RECT* result,bool finish=false)
+{
+    const auto control=state.control.get();
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    RECT island{};
+    if (!control || !NavigationWindowRect(state.island,root,&island)) return false;
+    const double scale=control.XamlRoot().RasterizationScale();
+    const bool compact=control.DisplayMode()==xaml::Controls::SplitViewDisplayMode::CompactInline;
+    const double closedLeft=island.left+((compact?control.CompactPaneLength():0)+window.inset)*scale;
+    if (!std::isfinite(closedLeft) || closedLeft<LONG_MIN || closedLeft>LONG_MAX) return false;
+    // The finishing placement keeps the native right edge from the motion's
+    // start, since requests during the motion can echo an animated rectangle.
+    const bool moving=state.moving && !finish;
+    return NavigationMotionRect(window.requested,static_cast<LONG>(std::lround(closedLeft)),
+        control.IsPaneOpen(),delta,offset,window.motionRight,moving?window.motionWidth:0,result);
+}
+
+static xaml::Media::Animation::Storyboard ActiveNavigationStory(const NavigationPane& state)
+{
+    using xaml::Media::Animation::ClockState;
+    try {
+        if (state.openingActive && state.openingActive.GetCurrentState()==ClockState::Active) return state.openingActive;
+        for (const auto& transition:state.added)
+            if (const auto story=transition.Storyboard(); story && story.GetCurrentState()==ClockState::Active) return story;
+    } catch (...) {}
+    return nullptr;
+}
+
+static void PlaceNavigationWindows(NavigationPane& state,bool finish)
+{
+    const auto control=state.control.get();
+    if (!control || !SetWindowPos_orig) return;
+    int delta=0,offset=0;
+    if (!NavigationOffsets(state,&delta,&offset)) return;
+    if (finish) offset=0;
+    state.placing=true;
+    struct Guard {NavigationPane& state;~Guard(){state.placing=false;}} guard{state};
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    bool changed=false;
+    for (auto& window:state.windows) {
+        if (!IsWindow(window.hwnd) || GetParent(window.hwnd)!=root) continue;
+        RECT target{};
+        if (!NavigationHostRect(state,window,delta,offset,&target,finish)) continue;
+        RECT current{};
+        if (!NavigationWindowRect(window.hwnd,root,&current)) continue;
+        if (!EqualRect(&current,&target)) {
+            if (!SetWindowPos_orig(window.hwnd,nullptr,target.left,target.top,
+                    target.right-target.left,target.bottom-target.top,
+                    SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING))
+                continue;
+            changed=true;
+        }
+        if (finish) {window.requested=target;window.motionRight=window.motionWidth=0;}
+    }
+    if (changed || finish) TaskManagerMicaSurface::Schedule();
+}
+
+static void CancelNavigationOpening(NavigationPane& state)
+{
+    ++state.openingGeneration;
+    if (!state.openingActive) return;
+    if (state.openingCompleted.value) state.openingActive.Completed(state.openingCompleted);
+    state.openingCompleted={};
+    state.openingActive.Stop();state.openingActive=nullptr;
+}
+
+static bool NavigationEnabled();
+
+// The content hosts and the Mica renderer, which sits directly above the
+// native host and moves with it.
+static bool IsNavigationHost(const NavigationPane& state,HWND window)
+{
+    if (window==state.island) return false;
+    if (std::any_of(state.windows.begin(),state.windows.end(),[window](const auto& item){return item.hwnd==window;}))
+        return true;
+    wchar_t cls[64]{};
+    return GetClassNameW(window,cls,ARRAYSIZE(cls)) && !wcscmp(cls,TaskManagerMicaSurface::kClass);
+}
+
+static void LowerNavigationIsland(NavigationPane& state)
+{
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    if (state.islandLowered || !state.island || !IsWindow(state.island) || !SetWindowPos_orig) return;
+    std::vector<HWND> hosts;
+    for (HWND window=GetWindow(state.island,GW_HWNDNEXT);window;window=GetWindow(window,GW_HWNDNEXT))
+        if (IsNavigationHost(state,window) && GetParent(window)==root) hosts.push_back(window);
+    if (hosts.empty()) return;
+    const HWND hostsAbove=GetWindow(hosts.front(),GW_HWNDPREV);
+    HWND after=GetWindow(state.island,GW_HWNDPREV);
+    if (!after) after=HWND_TOP;
+    state.hostsAbove=hostsAbove;state.islandLowered=true;
+    state.lowered.clear();
+    for (const HWND window:hosts) {
+        if (!SetWindowPos_orig(window,after,0,0,0,0,
+                SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING)) break;
+        state.lowered.push_back(window);
+        after=window;
+    }
+}
+
+static void RaiseNavigationIsland(NavigationPane& state)
+{
+    if (!std::exchange(state.islandLowered,false)) return;
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    const HWND above=std::exchange(state.hostsAbove,nullptr);
+    const std::vector<HWND> lowered=std::exchange(state.lowered,{});
+    if (!state.island || !IsWindow(state.island) || !SetWindowPos_orig) return;
+    std::vector<HWND> hosts;
+    for (HWND window=GetWindow(root,GW_CHILD);window && window!=state.island;window=GetWindow(window,GW_HWNDNEXT))
+        if (IsNavigationHost(state,window) || std::find(lowered.begin(),lowered.end(),window)!=lowered.end())
+            hosts.push_back(window);
+    // Back after the window above them before, while it is still below the island.
+    HWND after=state.island;
+    if (above && above!=state.island && GetParent(above)==root && !IsNavigationHost(state,above))
+        for (HWND window=GetWindow(state.island,GW_HWNDNEXT);window;window=GetWindow(window,GW_HWNDNEXT))
+            if (window==above) {after=above;break;}
+    for (const HWND window:hosts) {
+        if (!SetWindowPos_orig(window,after,0,0,0,0,
+                SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING)) {
+            Wh_Log(L"Navigation pane: host z-order restore failed error=%lu",GetLastError());
+            break;
+        }
+        after=window;
+    }
+}
+
+static void StopNavigationMotion(NavigationPane& state,bool finish)
+{
+    CancelNavigationOpening(state);
+    if (state.rendering.value) {
+        xaml::Media::CompositionTarget::Rendering(state.rendering);
+        state.rendering={};
+    }
+    const bool moving=std::exchange(state.moving,false);
+    if (moving && finish) state.presentationUntil=GetTickCount64()+150;
+    if (moving && finish) PlaceNavigationWindows(state,true);
+    RaiseNavigationIsland(state);
+}
+
+static void StartNavigationMotion(InstanceHandle handle)
+{
+    if (stopping || !navigationPanes) return;
+    const auto it=navigationPanes->find(handle);
+    if (it==navigationPanes->end()) return;
+    auto& state=*it->second;
+    const auto control=state.control.get();
+    if (state.changing || !state.applied || !control || !NavigationInline(control)) return;
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    // Hosts are at their native place before a motion. A window that no
+    // longer qualifies, such as a reused handle, must not move with them.
+    if (!state.island || !IsWindow(state.island)) state.island=NavigationIsland(control);
+    std::erase_if(state.windows,[&state,root](const auto& window) {
+        RECT current{};
+        return !NavigationWindowRect(window.hwnd,root,&current) ||
+            !IsNavigationBodyWindow(state,window.hwnd,current);
+    });
+    CaptureNavigationWindows(state);
+    if (!state.island || state.windows.empty()) return;
+    for (auto& window:state.windows) {
+        RECT current{};
+        if (!NavigationWindowRect(window.hwnd,root,&current)) continue;
+        window.motionRight=window.requested.right;
+        window.motionWidth=current.right-current.left;
+    }
+    state.storySeen=false;
+    state.moving=true;state.motionStart=GetTickCount64();
+    LowerNavigationIsland(state);
+    if (state.rendering.value) return;
+    state.rendering=xaml::Media::CompositionTarget::Rendering([handle](auto&&,auto&&) {
+        if (stopping || !navigationPanes) return;
+        const auto it=navigationPanes->find(handle);
+        if (it==navigationPanes->end() || !it->second->moving) return;
+        auto& state=*it->second;
+        try {
+            const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+            if (!root || IsIconic(root) || GetTickCount64()-state.motionStart>2000) {
+                StopNavigationMotion(state,true);return;
+            }
+            // The native transition can report its state change long after
+            // the content timeline ends. Finish with the timeline instead.
+            const auto story=ActiveNavigationStory(state);
+            if (story) state.storySeen=true;
+            else if (state.storySeen) {StopNavigationMotion(state,true);return;}
+            CaptureNavigationWindows(state);
+            PlaceNavigationWindows(state,false);
+            TaskManagerMicaSurface::Follow();
+        } catch (...) {
+            const auto error=winrt::to_hresult();
+            try {StopNavigationMotion(state,true);} catch (...) {}
+            Wh_Log(L"Navigation pane: host animation hr=0x%08lX",error);
+        }
+    });
+}
+
+static void BeginNavigationOpening(InstanceHandle handle)
+{
+    if (stopping || !navigationPanes) return;
+    const auto it=navigationPanes->find(handle);
+    if (it==navigationPanes->end()) return;
+    auto& state=*it->second;
+    const auto control=state.control.get();
+    if (!control || !NavigationInline(control) || !control.IsPaneOpen() || state.changing) {
+        if (!state.moving) RaiseNavigationIsland(state);
+        return;
+    }
+    CancelNavigationOpening(state);
+    state.openingActive=control.DisplayMode()==xaml::Controls::SplitViewDisplayMode::CompactInline?
+        state.openingCompact:state.openingFull;
+    if (!state.openingActive) {StopNavigationMotion(state,true);return;}
+    const auto generation=state.openingGeneration;
+    state.openingCompleted=state.openingActive.Completed([handle,generation](auto&&,auto&&) {
+        if(stopping || !navigationPanes) return;
+        const auto it=navigationPanes->find(handle);
+        if(it==navigationPanes->end() || it->second->openingGeneration!=generation || !it->second->openingActive) return;
+        try {StopNavigationMotion(*it->second,true);}
+        catch (...) {Wh_Log(L"Navigation pane: content opening finish hr=0x%08lX",winrt::to_hresult());}
+    });
+    // The SplitView has already committed its expanded state without a pane
+    // transition. Only the original content timeline runs on this storyboard.
+    state.openingActive.Begin();
+    StartNavigationMotion(handle);
+    PlaceNavigationWindows(state,false);
+}
+
+static bool AdaptivePaneApplied();
+
+// In the compact display mode the pane opens over the content, but Task
+// Manager still lays its hosts out beside the open pane. Keep them beside
+// the compact strip instead.
+static bool AdjustOverlayWindow(HWND window,HWND root,int& x,int& y,int& width,int& height,UINT& flags)
+{
+    if ((flags&SWP_NOMOVE) || !AdaptivePaneApplied()) return false;
+    for (auto& [handle,owned]:*navigationPanes) {
+        auto& state=*owned;
+        const auto control=state.control.get();
+        if (!control || control.DisplayMode()!=xaml::Controls::SplitViewDisplayMode::CompactOverlay ||
+            control.FlowDirection()!=xaml::FlowDirection::LeftToRight) continue;
+        if (!state.island || !IsWindow(state.island)) state.island=NavigationIsland(control);
+        RECT island{},current{};
+        if (!NavigationWindowRect(state.island,root,&island) || !NavigationWindowRect(window,root,&current)) continue;
+        const RECT requested{x,y,x+((flags&SWP_NOSIZE)?current.right-current.left:width),
+            y+((flags&SWP_NOSIZE)?current.bottom-current.top:height)};
+        if (!IsNavigationBodyWindow(state,window,requested)) continue;
+        const double scale=control.XamlRoot().RasterizationScale();
+        const double open=control.OpenPaneLength()*scale,compact=control.CompactPaneLength()*scale;
+        if (!std::isfinite(open) || !std::isfinite(compact) || open<=compact || open>32768 ||
+            requested.left-island.left<open-2) continue;
+        const int shift=static_cast<int>(std::lround(open-compact));
+        x-=shift;
+        width=requested.right-requested.left+shift;
+        height=requested.bottom-requested.top;
+        flags&=~SWP_NOSIZE;
+        return true;
+    }
+    return false;
+}
+
+static HRGN OpenPaneRegion(const NavigationPane& state,HRGN like)
+{
+    const auto control=state.control.get();
+    RECT box{};
+    if (!control || !like || GetRgnBox(like,&box)==ERROR) return nullptr;
+    const double open=control.OpenPaneLength()*control.XamlRoot().RasterizationScale();
+    if (!std::isfinite(open) || open<=0 || open>32768) return nullptr;
+    const LONG right=box.left+static_cast<LONG>(std::lround(open));
+    return right>box.right?CreateRectRgn(box.left,box.top,right,box.bottom):nullptr;
+}
+
+static void ApplyPendingRegion(NavigationPane& state)
+{
+    state.overlayTransition=false;
+    const HRGN pending=std::exchange(state.pendingRegion,nullptr);
+    if (!pending) return;
+    if (!state.island || !IsWindow(state.island) || !SetWindowRgn_orig ||
+        !SetWindowRgn_orig(state.island,pending,TRUE))
+        DeleteObject(pending);
+}
+
+static void BeginOverlayRegion(NavigationPane& state)
+{
+    const auto control=state.control.get();
+    if (!control || !SetWindowRgn_orig) return;
+    if (!state.island || !IsWindow(state.island)) state.island=NavigationIsland(control);
+    if (!state.island) return;
+    state.overlayTransition=true;
+    if (state.pendingRegion) return;
+    HRGN current=CreateRectRgn(0,0,0,0);
+    if (!current) return;
+    if (GetWindowRgn(state.island,current)==ERROR) {DeleteObject(current);return;}
+    const HRGN open=OpenPaneRegion(state,current);
+    if (!open) {DeleteObject(current);return;}
+    if (!SetWindowRgn_orig(state.island,open,TRUE)) {DeleteObject(open);DeleteObject(current);return;}
+    state.pendingRegion=current;
+}
+
+bool AdjustNavigationRegion(HWND window,HRGN& region)
+{
+    if (stopping || !OnUiThread() || !navigationPanes) return false;
+    for (auto& [handle,owned]:*navigationPanes) {
+        auto& state=*owned;
+        if (!state.overlayTransition || window!=state.island) continue;
+        if (GetTickCount64()>=state.presentationUntil) {
+            // The transition never reported its end.
+            ApplyPendingRegion(state);
+            return false;
+        }
+        const HRGN open=region?OpenPaneRegion(state,region):nullptr;
+        if (!open) {
+            // Already as wide as the open pane: it supersedes the saved one.
+            if (state.pendingRegion) DeleteObject(std::exchange(state.pendingRegion,nullptr));
+            return false;
+        }
+        if (state.pendingRegion) DeleteObject(state.pendingRegion);
+        state.pendingRegion=region;
+        region=open;
+        return true;
+    }
+    return false;
+}
+
+// The caller keeps a region that SetWindowRgn did not take.
+void ReleaseNavigationRegion(HRGN region)
+{
+    if (!navigationPanes) return;
+    for (auto& [handle,owned]:*navigationPanes)
+        if (owned->pendingRegion==region) owned->pendingRegion=nullptr;
+}
+
+bool AdjustNavigationWindow(HWND window,int& x,int& y,int& width,int& height,UINT& flags)
+{
+    if (stopping || !OnUiThread() || !navigationPanes) return false;
+    const HWND root=g_taskManagerWindow.load(std::memory_order_acquire);
+    if (!window || GetParent(window)!=root) return false;
+    if (AdjustOverlayWindow(window,root,x,y,width,height,flags)) return true;
+    if (!g_settings.NavigationPaneAnimation) return false;
+    for (auto& [handle,owned]:*navigationPanes) {
+        auto& state=*owned;
+        const auto control=state.control.get();
+        if (!state.applied || state.placing || !control) continue;
+        auto it=std::find_if(state.windows.begin(),state.windows.end(),[window](const auto& item){return item.hwnd==window;});
+        RECT requested{};
+        if (it!=state.windows.end()) requested=it->requested;
+        else if (!NavigationWindowRect(window,root,&requested)) continue;
+        if (!(flags&SWP_NOMOVE)) {
+            const LONG oldWidth=requested.right-requested.left,oldHeight=requested.bottom-requested.top;
+            requested={x,y,x+oldWidth,y+oldHeight};
+        }
+        if (!(flags&SWP_NOSIZE)) {requested.right=requested.left+width;requested.bottom=requested.top+height;}
+        if (it==state.windows.end()) {
+            if (!IsNavigationBodyWindow(state,window,requested)) continue;
+            state.windows.push_back(MakeNavigationWindow(state,window,requested));it=std::prev(state.windows.end());
+        } else {
+            it->requested=requested;
+        }
+        if (!state.moving || (flags&(SWP_NOMOVE|SWP_NOSIZE))==(SWP_NOMOVE|SWP_NOSIZE)) return false;
+        int delta=0,offset=0;RECT target{};
+        if (!NavigationOffsets(state,&delta,&offset) ||
+            !NavigationHostRect(state,*it,delta,offset,&target)) return false;
+        x=target.left;y=target.top;width=target.right-target.left;height=target.bottom-target.top;
+        flags&=~(SWP_NOMOVE|SWP_NOSIZE);
+        return true;
+    }
+    return false;
+}
+static void RestoreNavigation(NavigationPane& state,bool settle)
+{
+    ApplyPendingRegion(state);
+    const auto control=state.control.get();
+    if (state.group) {
+        if (state.changingState.value) state.group.CurrentStateChanging(state.changingState);
+        if (state.changedState.value) state.group.CurrentStateChanged(state.changedState);
+    }
+    state.changingState={};state.changedState={};
+    StopNavigationMotion(state,settle || (control && control.IsLoaded()));
+    if (state.applied && settle && control && control.IsLoaded()) {
+        // Finish at the logical pane state before detaching a running transition.
+        const bool right=control.FlowDirection()==xaml::FlowDirection::RightToLeft;
+        const auto mode=control.DisplayMode();
+        const wchar_t* target=L"Closed";
+        if (control.IsPaneOpen()) {
+            if (mode==xaml::Controls::SplitViewDisplayMode::Overlay) target=right?L"OpenOverlayRight":L"OpenOverlayLeft";
+            else if (mode==xaml::Controls::SplitViewDisplayMode::CompactOverlay) target=right?L"OpenCompactOverlayRight":L"OpenCompactOverlayLeft";
+            else target=right?L"OpenInlineRight":L"OpenInlineLeft";
+        } else if (mode==xaml::Controls::SplitViewDisplayMode::CompactOverlay || mode==xaml::Controls::SplitViewDisplayMode::CompactInline)
+            target=right?L"ClosedCompactRight":L"ClosedCompactLeft";
+        // The state manager keeps tracking a removed transition it still runs
+        // and stops it on the next state change. A running one already leads
+        // to the target state, where a new request does not stop it, and one
+        // just begun still reports a stopped clock: always leave through
+        // another state first.
+        xaml::VisualStateManager::GoToState(control,wcscmp(target,L"Closed")?L"Closed":L"ClosedCompactLeft",false);
+        xaml::VisualStateManager::GoToState(control,target,false);
+    }
+    if (state.group) for (const auto transition:state.added) {
+        unsigned index=0;
+        if (state.group.Transitions().IndexOf(transition,index)) state.group.Transitions().RemoveAt(index);
+    }
+    state.added.clear();state.reference=nullptr;state.group=nullptr;
+    state.openingCompact=nullptr;state.openingFull=nullptr;
+    if (state.paneRoot && state.paneRoot.Clip()==state.paneClip) state.paneRoot.Clip(state.originalPaneClip);
+    state.paneRoot=nullptr;state.originalPaneClip=nullptr;state.paneClip=nullptr;
+    state.windows.clear();state.island=nullptr;state.contentTransform=nullptr;state.animationTargets.clear();
+    state.applied=false;state.attempted=false;
+}
+
+static void ApplyNavigation(NavigationPane& state,bool enabled)
+{
+    if (state.changing) return;
+    const auto control=state.control.get();
+    if (!control) return;
+    state.changing=true;
+    struct Guard { NavigationPane& state; ~Guard() {state.changing=false;} } guard{state};
+    if (!enabled) {RestoreNavigation(state,true);return;}
+    if (state.applied) {
+        state.reference.CompactPaneLength(control.CompactPaneLength());
+        state.reference.OpenPaneLength(control.OpenPaneLength());
+        return;
+    }
+    if (state.attempted) return;
+    xaml::FrameworkElement owner{nullptr};
+    const auto group=FindPaneStates(control,&owner);
+    if (!group) return; // The template can still be realizing its children.
+    if (group.Transitions().Size()) {state.attempted=true;return;}
+    const auto contentTransform=owner.FindName(L"ContentTransform").try_as<xaml::Media::CompositeTransform>();
+    if (!contentTransform) {
+        state.attempted=true;
+        Wh_Log(L"Navigation pane: content animation transform unavailable");
+        return;
+    }
+    const auto parent=xaml::Media::VisualTreeHelper::GetParent(control).try_as<xaml::Controls::Panel>();
+    if (!parent) return;
+    state.attempted=true;
+    xaml::Controls::SplitView reference;
+    reference.Name(L"ModernizerNavigationReference");
+    reference.RequestedTheme(control.ActualTheme());
+    reference.CompactPaneLength(control.CompactPaneLength());
+    reference.OpenPaneLength(control.OpenPaneLength());
+    reference.DisplayMode(control.DisplayMode());
+    reference.Width(0);reference.Height(0);reference.Opacity(0);
+    reference.IsHitTestVisible(false);reference.IsTabStop(false);
+    struct ReferenceHost {
+        xaml::Controls::Panel parent;
+        xaml::Controls::SplitView control;
+        ~ReferenceHost() {
+            try {unsigned index=0;if(parent.Children().IndexOf(control,index)) parent.Children().RemoveAt(index);}
+            catch (...) {Wh_Log(L"Navigation pane: reference cleanup hr=0x%08lX",winrt::to_hresult());}
+        }
+    } host{parent,reference};
+    parent.Children().Append(reference);
+    reference.ApplyTemplate();
+    xaml::FrameworkElement referenceOwner{nullptr};
+    const auto native=FindPaneStates(reference,&referenceOwner);
+    if (!native || !native.Transitions().Size()) {
+        Wh_Log(L"Navigation pane: native transitions unavailable; app states retained");
+        return;
+    }
+    // Keep the app's complete template and state setters. Borrow Windows'
+    // native timelines, resolving their named targets in the existing tree.
+    // The retained reference keeps TemplateSettings length bindings alive.
+    std::vector<xaml::DependencyObject> targets;
+    for (const auto transition:native.Transitions())
+        if (!RetargetNavigation(transition.Storyboard(),owner,targets)) return;
+    state.reference=reference;state.group=group;
+    state.animationTargets=std::move(targets);
+    try {
+        while (native.Transitions().Size()) {
+            const auto transition=native.Transitions().GetAt(0);
+            if (transition.To()==L"OpenInlineLeft" &&
+                (transition.From()==L"ClosedCompactLeft" || transition.From()==L"Closed")) {
+                const auto story=transition.Storyboard();
+                xaml::Media::Animation::Storyboard content;
+                if (story) for (unsigned index=story.Children().Size();index>0;--index) {
+                    const auto timeline=story.Children().GetAt(index-1);
+                    if (xaml::Media::Animation::Storyboard::GetTargetName(timeline)!=L"ContentTransform") continue;
+                    story.Children().RemoveAt(index-1);
+                    xaml::Media::Animation::Storyboard::SetTargetName(timeline,L"");
+                    xaml::Media::Animation::Storyboard::SetTarget(timeline,contentTransform);
+                    content.Children().Append(timeline);
+                }
+                if (!content.Children().Size()) winrt::throw_hresult(E_UNEXPECTED);
+                if (transition.From()==L"ClosedCompactLeft") state.openingCompact=content;
+                else state.openingFull=content;
+                native.Transitions().RemoveAt(0);
+                continue; // No opening pane transition: NavigationView expands immediately.
+            }
+            // The pane clip lives outside the native template here, so its
+            // slide counts as a dependent animation and would not run.
+            if (const auto story=transition.Storyboard()) for (const auto timeline:story.Children())
+                if (xaml::Media::Animation::Storyboard::GetTargetName(timeline)==L"PaneClipRectangleTransform")
+                    if (const auto clip=timeline.try_as<xaml::Media::Animation::DoubleAnimationUsingKeyFrames>())
+                        clip.EnableDependentAnimation(true);
+            state.added.push_back(transition);
+            native.Transitions().RemoveAt(0);
+            group.Transitions().Append(transition);
+        }
+        state.applied=true;
+        state.contentTransform=contentTransform;
+        state.paneRoot=owner.FindName(L"PaneRoot").try_as<xaml::FrameworkElement>();
+        const auto clipTransform=owner.FindName(L"PaneClipRectangleTransform").try_as<xaml::Media::CompositeTransform>();
+        if (state.paneRoot && clipTransform) {
+            state.originalPaneClip=state.paneRoot.Clip();
+            state.paneClip=xaml::Media::RectangleGeometry();
+            state.paneClip.Transform(clipTransform);
+            RefreshNavigationClip(state);
+        }
+        CaptureNavigationWindows(state);
+        const InstanceHandle handle=state.handle;
+        state.changingState=group.CurrentStateChanging([handle](auto&&,auto&&) {
+            try {
+                if (stopping || !navigationPanes || navigationSnapping) return;
+                const auto it=navigationPanes->find(handle);
+                if (it==navigationPanes->end()) return;
+                auto& state=*it->second;
+                CancelNavigationOpening(state);
+                const auto control=state.control.get();
+                // Task Manager hides the content hosts while the overlay pane
+                // changes, although they stay in place: keep their copy shown.
+                if (control && control.DisplayMode()==xaml::Controls::SplitViewDisplayMode::CompactOverlay) {
+                    state.presentationUntil=GetTickCount64()+1000;
+                    BeginOverlayRegion(state);
+                }
+                // Before the pane's new state is drawn: a slow first frame
+                // must not show the pane over content that has not moved yet.
+                if (control && NavigationInline(control) && NavigationEnabled()) {
+                    CaptureNavigationWindows(state);
+                    LowerNavigationIsland(state);
+                }
+                if (control && control.IsPaneOpen() && NavigationInline(control)) return;
+                StartNavigationMotion(handle);
+            }
+            catch (...) {
+                const auto error=winrt::to_hresult();
+                if (navigationPanes) {
+                    const auto it=navigationPanes->find(handle);
+                    if(it!=navigationPanes->end()) try {StopNavigationMotion(*it->second,true);} catch (...) {}
+                }
+                Wh_Log(L"Navigation pane: animation start hr=0x%08lX",error);
+            }
+        });
+        state.changedState=group.CurrentStateChanged([handle](auto&&,auto&&) {
+            if (stopping || !navigationPanes || navigationSnapping) return;
+            const auto it=navigationPanes->find(handle);
+            if (it==navigationPanes->end()) return;
+            try {
+                const auto control=it->second->control.get();
+                if (control && control.IsPaneOpen() && NavigationInline(control)) BeginNavigationOpening(handle);
+                else StopNavigationMotion(*it->second,true);
+                if (control && control.DisplayMode()==xaml::Controls::SplitViewDisplayMode::CompactOverlay)
+                    it->second->presentationUntil=GetTickCount64()+300;
+                ApplyPendingRegion(*it->second);
+            }
+            catch (...) {
+                const auto error=winrt::to_hresult();
+                try {StopNavigationMotion(*it->second,true);} catch (...) {}
+                Wh_Log(L"Navigation pane: animation finish hr=0x%08lX",error);
+            }
+        });
+    } catch (...) {
+        const auto error=winrt::to_hresult();
+        RestoreNavigation(state,false);state.attempted=true;
+        Wh_Log(L"Navigation pane: transition restore failed hr=0x%08lX",error);
+    }
+}
+
+static bool NavigationEnabled()
+{
+    return !stopping && g_settings.NavigationPaneAnimation && SysAnimationsEnabled() &&
+        g_navigationMotionHooksReady.load(std::memory_order_acquire) &&
+        !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
+}
+
+static void ObserveNavigation(InstanceHandle handle,const Inspectable& object)
+{
+    const auto control=object.try_as<xaml::Controls::SplitView>();
+    if (!control || control.Name()!=L"RootSplitView") return;
+    if (!navigationPanes) navigationPanes=std::make_unique<NavigationPanes>().release();
+    if (navigationPanes->contains(handle)) return;
+    auto state=std::make_unique<NavigationPane>();state->control=winrt::make_weak(control);state->handle=handle;
+    auto* saved=state.get();navigationPanes->emplace(handle,std::move(state));
+    saved->callback=control.RegisterPropertyChangedCallback(xaml::Controls::Control::TemplateProperty(),
+        [handle](auto&&,auto&&) {
+            if(stopping || !navigationPanes) return;
+            const auto it=navigationPanes->find(handle);
+            if(it==navigationPanes->end() || it->second->changing) return;
+            try {RestoreNavigation(*it->second,false);}
+            catch (...) {Wh_Log(L"Navigation pane: template change hr=0x%08lX",winrt::to_hresult());}
+        });
+    saved->layout=control.LayoutUpdated([handle](auto&&,auto&&) {
+        if(stopping || !navigationPanes) return;
+        const auto it=navigationPanes->find(handle);
+        if(it==navigationPanes->end() || it->second->changing) return;
+        try {
+            if (it->second->applied) RefreshNavigationClip(*it->second);
+            else if (!it->second->attempted) ApplyNavigation(*it->second,NavigationEnabled());
+        }
+        catch (...) {Wh_Log(L"Navigation pane: realization hr=0x%08lX",winrt::to_hresult());}
+    });
+    ApplyNavigation(*saved,NavigationEnabled());
+}
+// NavigationView's own adaptive layout. Auto keeps the pane expanded beside
+// the content in wide windows (a pane restored closed stays closed), and in narrower ones opens it over the content
+// and closes it after a choice. A zero compact threshold keeps the compact
+// strip instead of the minimal mode, which has no toggle in Task Manager.
+// The control is WinUI 2, compiled into Taskmgr and without a projection
+// here, so its properties go through the XAML diagnostics service.
+struct AdaptivePane {
+    InstanceHandle handle=0;
+    winrt::weak_ref<xaml::FrameworkElement> element;
+    winrt::event_token layout{},keepClosed{};
+    winrt::com_ptr<IVisualTreeService3> service;
+    struct Saved { unsigned index; bool local; std::wstring type,value; };
+    std::vector<Saved> saved;
+    bool applied=false,attempted=false;
+    // The summary views size the navigation island to nothing, which leaves
+    // the expanded mode and forgets a pane the app closed: Auto reopens it
+    // when the view ends. A pane closed at the start stays closed.
+    bool closedForSummary=false;
+    ULONGLONG keepClosedUntil=0;
+};
+static AdaptivePane* adaptivePane=nullptr;
+static winrt::com_ptr<IVisualTreeService3> TreeService();
+
+static constexpr struct { const wchar_t* name; const wchar_t* value; } kAdaptiveValues[]={
+    {L"PaneDisplayMode",L"Auto"},
+    {L"CompactModeThresholdWidth",L"0"},
+};
+
+class PropertyChain {
+public:
+    unsigned sourceCount=0,valueCount=0;
+    PropertyChainSource* sources=nullptr;
+    PropertyChainValue* values=nullptr;
+    PropertyChain()=default;
+    PropertyChain(const PropertyChain&)=delete;
+    PropertyChain& operator=(const PropertyChain&)=delete;
+    ~PropertyChain()
+    {
+        for (unsigned i=0;sources && i<sourceCount;++i) {
+            SysFreeString(sources[i].TargetType);SysFreeString(sources[i].Name);
+            SysFreeString(sources[i].SrcInfo.FileName);SysFreeString(sources[i].SrcInfo.Hash);
+        }
+        for (unsigned i=0;values && i<valueCount;++i) {
+            SysFreeString(values[i].Type);SysFreeString(values[i].DeclaringType);
+            SysFreeString(values[i].ValueType);SysFreeString(values[i].ItemType);
+            SysFreeString(values[i].Value);SysFreeString(values[i].PropertyName);
+        }
+        CoTaskMemFree(sources);CoTaskMemFree(values);
+    }
+};
+
+static const PropertyChainValue* FindChainValue(const PropertyChain& chain,const wchar_t* name)
+{
+    for (unsigned i=0;i<chain.valueCount;++i) {
+        const auto& value=chain.values[i];
+        if (value.PropertyName && !wcscmp(value.PropertyName,name) && !value.Overridden) return &value;
+    }
+    return nullptr;
+}
+
+static bool ChainValueTrue(const PropertyChainValue* value)
+{
+    return value && value->Value && (!wcscmp(value->Value,L"1") || !_wcsicmp(value->Value,L"True"));
+}
+
+static HRESULT SetAdaptiveProperty(AdaptivePane& state,unsigned index,const std::wstring& type,const wchar_t* value)
+{
+    InstanceHandle created=0;
+    BSTR typeText=SysAllocString(type.c_str()),valueText=SysAllocString(value);
+    HRESULT hr=typeText && valueText?state.service->CreateInstance(typeText,valueText,&created):E_OUTOFMEMORY;
+    SysFreeString(typeText);SysFreeString(valueText);
+    if (SUCCEEDED(hr)) hr=state.service->SetProperty(state.handle,created,index);
+    return hr;
+}
+
+class NavigationSnap {
+public:
+    NavigationSnap()
+    {
+        if (!navigationPanes) return;
+        for (const auto& [handle,owned]:*navigationPanes) {
+            const auto& state=*owned;
+            // A running transition must not be removed from its group.
+            if (state.moving || (state.group && ActiveNavigationStory(state))) return;
+        }
+        navigationSnapping=true;
+        for (const auto& [handle,owned]:*navigationPanes) {
+            const auto& state=*owned;
+            if (!state.group) continue;
+            for (const auto& transition:state.added) {
+                unsigned index=0;
+                if (!state.group.Transitions().IndexOf(transition,index)) continue;
+                state.group.Transitions().RemoveAt(index);
+                removed.push_back({state.group,transition});
+            }
+        }
+    }
+    ~NavigationSnap()
+    {
+        navigationSnapping=false;
+        for (const auto& [group,transition]:removed)
+            try {group.Transitions().Append(transition);}
+            catch (...) {Wh_Log(L"Adaptive pane: transition restore hr=0x%08lX",winrt::to_hresult());}
+    }
+    NavigationSnap(const NavigationSnap&)=delete;
+    NavigationSnap& operator=(const NavigationSnap&)=delete;
+private:
+    std::vector<std::pair<xaml::VisualStateGroup,xaml::VisualTransition>> removed;
+};
+
+static void ApplyAdaptivePane(AdaptivePane& state,bool enabled)
+{
+    if (enabled && !state.applied) {
+        if (!state.service) state.service=TreeService();
+        if (!state.service) return;
+        PropertyChain chain;
+        HRESULT hr=state.service->GetPropertyValuesChain(state.handle,&chain.sourceCount,&chain.sources,
+            &chain.valueCount,&chain.values);
+        if (FAILED(hr)) {Wh_Log(L"Adaptive pane: properties hr=0x%08lX",hr);return;}
+        state.saved.clear();
+        // Task Manager restores the pane state it saved at close; Auto would
+        // open the pane in a wide window regardless.
+        const auto paneOpen=FindChainValue(chain,L"IsPaneOpen");
+        const bool keepClosed=paneOpen && !ChainValueTrue(paneOpen);
+        std::optional<NavigationSnap> snap;
+        if (keepClosed) snap.emplace();
+        for (const auto& wanted:kAdaptiveValues) {
+            const auto found=FindChainValue(chain,wanted.name);
+            if (!found) {Wh_Log(L"Adaptive pane: %s unavailable",wanted.name);continue;}
+            const bool local=found->PropertyChainIndex<chain.sourceCount &&
+                chain.sources[found->PropertyChainIndex].Source==BaseValueSourceLocal;
+            const std::wstring type=found->ValueType && *found->ValueType?found->ValueType:
+                (found->Type?found->Type:L"");
+            const std::wstring original=found->Value?found->Value:L"";
+            Wh_Log(L"Adaptive pane: %s=%s (%s, %s)",wanted.name,original.c_str(),type.c_str(),local?L"local":L"default");
+            hr=SetAdaptiveProperty(state,found->Index,type,wanted.value);
+            if (FAILED(hr)) {Wh_Log(L"Adaptive pane: set %s hr=0x%08lX",wanted.name,hr);continue;}
+            state.saved.push_back({found->Index,local,type,original});
+        }
+        state.applied=!state.saved.empty();
+        // Closing an open pane through the property marks it closed by the
+        // app, so NavigationView keeps it closed while the window resizes.
+        PropertyChain after;
+        if (state.applied && keepClosed && SUCCEEDED(state.service->GetPropertyValuesChain(state.handle,
+                &after.sourceCount,&after.sources,&after.valueCount,&after.values))) {
+            const auto open=FindChainValue(after,L"IsPaneOpen");
+            if (ChainValueTrue(open)) {
+                const std::wstring type=open->ValueType && *open->ValueType?open->ValueType:(open->Type?open->Type:L"");
+                hr=SetAdaptiveProperty(state,open->Index,type,L"False");
+                if (FAILED(hr)) Wh_Log(L"Adaptive pane: keep closed hr=0x%08lX",hr);
+            }
+        }
+    } else if (!enabled && state.applied) {
+        state.applied=false;
+        if (!state.service) return;
+        for (const auto& saved:state.saved) {
+            const HRESULT hr=saved.local?SetAdaptiveProperty(state,saved.index,saved.type,saved.value.c_str()):
+                state.service->ClearProperty(state.handle,saved.index);
+            if (FAILED(hr)) Wh_Log(L"Adaptive pane: restore hr=0x%08lX",hr);
+        }
+        state.saved.clear();
+    }
+}
+
+static bool AdaptivePaneOpen(AdaptivePane& state,PropertyChain& chain,const PropertyChainValue** value)
+{
+    if (!state.service || FAILED(state.service->GetPropertyValuesChain(state.handle,&chain.sourceCount,
+            &chain.sources,&chain.valueCount,&chain.values)))
+        return false;
+    *value=FindChainValue(chain,L"IsPaneOpen");
+    return *value && ChainValueTrue(*value);
+}
+
+static void StopKeepingClosed(AdaptivePane& state)
+{
+    state.keepClosedUntil=0;
+    if (!state.keepClosed.value) return;
+    if (const auto element=state.element.get()) element.LayoutUpdated(state.keepClosed);
+    state.keepClosed={};
+}
+
+// Before the frame that would show it: closing through the property marks
+// the pane closed by the app again.
+static void KeepPaneClosed()
+{
+    if (!adaptivePane) return;
+    auto& state=*adaptivePane;
+    if (stopping || !state.applied || GetTickCount64()>=state.keepClosedUntil) {StopKeepingClosed(state);return;}
+    PropertyChain chain;
+    const PropertyChainValue* open=nullptr;
+    if (!AdaptivePaneOpen(state,chain,&open)) return;
+    StopKeepingClosed(state);
+    const std::wstring type=open->ValueType && *open->ValueType?open->ValueType:(open->Type?open->Type:L"");
+    NavigationSnap snap;
+    const HRESULT hr=SetAdaptiveProperty(state,open->Index,type,L"False");
+    if (FAILED(hr)) Wh_Log(L"Adaptive pane: summary close hr=0x%08lX",hr);
+}
+
+void SummaryViewChanged(bool summary)
+{
+    if (!OnUiThread() || !adaptivePane || !adaptivePane->applied) return;
+    auto& state=*adaptivePane;
+    try {
+        if (summary) {
+            StopKeepingClosed(state);
+            PropertyChain chain;
+            const PropertyChainValue* open=nullptr;
+            state.closedForSummary=!AdaptivePaneOpen(state,chain,&open) && open;
+            return;
+        }
+        if (!std::exchange(state.closedForSummary,false)) return;
+        const auto element=state.element.get();
+        if (!element) return;
+        state.keepClosedUntil=GetTickCount64()+2000;
+        if (!state.keepClosed.value) state.keepClosed=element.LayoutUpdated([](auto&&,auto&&) {
+            try {KeepPaneClosed();}
+            catch (...) {Wh_Log(L"Adaptive pane: summary close hr=0x%08lX",winrt::to_hresult());}
+        });
+    } catch (...) {Wh_Log(L"Adaptive pane: summary view hr=0x%08lX",winrt::to_hresult());}
+}
+
+static bool AdaptiveEnabled() {return !stopping && g_settings.NavigationPaneAdaptive;}
+static bool AdaptivePaneApplied() {return adaptivePane && adaptivePane->applied;}
+
+static void ObserveAdaptivePane(InstanceHandle handle,const Inspectable& object,LPCWSTR type)
+{
+    if (adaptivePane || !type || wcscmp(type,L"Microsoft.UI.Xaml.Controls.NavigationView")) return;
+    const auto element=object.try_as<xaml::FrameworkElement>();
+    if (!element) return;
+    adaptivePane=new AdaptivePane{};
+    adaptivePane->handle=handle;
+    adaptivePane->element=winrt::make_weak(element);
+    // Outside the tree-change callback, once Task Manager has set it up.
+    adaptivePane->layout=element.LayoutUpdated([](auto&&,auto&&) {
+        if (stopping || !adaptivePane || adaptivePane->attempted) return;
+        adaptivePane->attempted=true;
+        try {
+            if (const auto element=adaptivePane->element.get()) element.LayoutUpdated(std::exchange(adaptivePane->layout,{}));
+            ApplyAdaptivePane(*adaptivePane,AdaptiveEnabled());
+        } catch (...) {Wh_Log(L"Adaptive pane: apply hr=0x%08lX",winrt::to_hresult());}
+    });
+}
+
+// While Task Manager closes, its pane event handlers are released before the
+// XAML tree. A restored property or state now would raise pane events into
+// them, so a closing window only loses the mod's handlers.
+static void ForgetAdaptivePane(bool closing=false)
+{
+    if (!adaptivePane) return;
+    std::unique_ptr<AdaptivePane> state(std::exchange(adaptivePane,nullptr));
+    try {
+        if (const auto element=state->element.get(); element && state->layout.value) element.LayoutUpdated(state->layout);
+        StopKeepingClosed(*state);
+        if (!closing) ApplyAdaptivePane(*state,false);
+    } catch (...) {Wh_Log(L"Adaptive pane: restore hr=0x%08lX",winrt::to_hresult());}
+}
+
+static void AbandonNavigation(NavigationPane& state)
+{
+    ApplyPendingRegion(state);
+    if (state.group) {
+        if (state.changingState.value) state.group.CurrentStateChanging(state.changingState);
+        if (state.changedState.value) state.group.CurrentStateChanged(state.changedState);
+    }
+    state.changingState={};state.changedState={};
+    CancelNavigationOpening(state);
+    if (state.rendering.value) xaml::Media::CompositionTarget::Rendering(std::exchange(state.rendering,{}));
+    state.moving=false;
+}
+
+static void Forget(InstanceHandle handle,bool closing=false)
+{
+    if (adaptivePane && adaptivePane->handle==handle) ForgetAdaptivePane(closing);
+    if (navigationPanes) {
+        const auto it=navigationPanes->find(handle);
+        if (it!=navigationPanes->end()) {
+            try {
+                if (const auto control=it->second->control.get()) {
+                    control.UnregisterPropertyChangedCallback(xaml::Controls::Control::TemplateProperty(),it->second->callback);
+                    control.LayoutUpdated(it->second->layout);
+                    if (!closing) ApplyNavigation(*it->second,false);
+                }
+                if (closing) AbandonNavigation(*it->second);
+            } catch (...) {Wh_Log(L"Navigation pane: restore hr=0x%08lX",winrt::to_hresult());}
+            navigationPanes->erase(it);
+        }
+    }
+    if (searchParts) {
+        const auto it=searchParts->find(handle);
+        if (it!=searchParts->end()) {
+            try {
+                if (const auto owner=it->second->focusOwner.get(); owner && it->second->focusCallback)
+                    owner.UnregisterPropertyChangedCallback(xaml::Controls::Control::FocusStateProperty(),it->second->focusCallback);
+                if (const auto element=it->second->element.get()) {
+                    element.UnregisterPropertyChangedCallback(it->second->property,it->second->callback);
+                    if (it->second->strokeProperty)
+                        element.UnregisterPropertyChangedCallback(it->second->strokeProperty,it->second->strokeCallback);
+                    element.SizeChanged(it->second->resized);
+                    ApplySearch(*it->second,false);
+                }
+            } catch (...) { Wh_Log(L"Search pill: restore hr=0x%08lX",winrt::to_hresult()); }
+            searchParts->erase(it);
+        }
+    }
+    if (xamlContents) {
+        const auto it = xamlContents->find(handle);
+        if (it != xamlContents->end()) {
+            auto& state = *it->second;
+            try {
+                if (auto element = state.element.get()) {
+                    if (state.layout.value) element.LayoutUpdated(state.layout);
+                    if (state.loaded.value) element.Loaded(state.loaded);
+                    if (state.unloaded.value) element.Unloaded(state.unloaded);
+                    if (state.visibility) element.UnregisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), state.visibility);
+                    if (state.opacity) element.UnregisterPropertyChangedCallback(xaml::UIElement::OpacityProperty(), state.opacity);
+                    if (state.content) element.UnregisterPropertyChangedCallback(xaml::Controls::ContentPresenter::ContentProperty(),state.content);
+                }
+                if (auto root = state.root.get(); root && state.rootChanged.value) root.Changed(state.rootChanged);
+            } catch (...) { Wh_Log(L"Mica pane: XAML content subscription cleanup hr=0x%08lX", winrt::to_hresult()); }
+            xamlContents->erase(it);
+            UpdatePresentationGate();
+        }
+    }
+    if (pageFrames) {
+        const auto frame = pageFrames->find(handle);
+        if (frame != pageFrames->end()) {
+            try {
+                if (auto target = frame->second->frame.get(); target && frame->second->callback)
+                    target.UnregisterPropertyChangedCallback(xaml::Controls::ContentControl::ContentProperty(), frame->second->callback);
+            } catch (...) { Wh_Log(L"Mica pane: page subscription cleanup hr=0x%08lX", winrt::to_hresult()); }
+            pageFrames->erase(frame);
+        }
+    }
+    if (!entries) return;
+    const auto it = entries->find(handle);
+    if (it == entries->end()) return;
+    try {
+        if (auto grid = it->second->grid.get()) {
+            grid.UnregisterPropertyChangedCallback(xaml::Controls::Panel::BackgroundProperty(), it->second->callback);
+            if (it->second->themeChanged.value) grid.ActualThemeChanged(it->second->themeChanged);
+        }
+        Restore(*it->second);
+    } catch (...) { Wh_Log(L"Mica pane: XAML restore hr=0x%08lX", winrt::to_hresult()); }
+    entries->erase(it);
+}
+
+static void Observe(InstanceHandle handle, const Inspectable& object, LPCWSTR type)
+{
+    if (!OnUiThread() || stopping) return;
+    ObserveAdaptivePane(handle,object,type);
+    ObserveNavigation(handle,object);
+    ObserveSearch(handle,object);
+    if (const auto presenter=object.try_as<xaml::Controls::ContentPresenter>(); IsStandaloneContent(presenter))
+        ObserveXamlContent(handle,presenter);
+    if (type && !wcscmp(type,L"TaskManagerApp.SettingsPage")) {
+        if (const auto element = object.try_as<xaml::FrameworkElement>()) ObserveXamlContent(handle,element,true);
+    }
+    if (const auto frame = object.try_as<xaml::Controls::Frame>()) ObserveFrame(handle, frame);
+    const auto grid = object.try_as<xaml::Controls::Grid>();
+    if (!grid) return;
+    const auto parent=xaml::Media::VisualTreeHelper::GetParent(grid);
+    const bool standalone=IsStandaloneContent(parent.try_as<xaml::Controls::ContentPresenter>());
+    if (!standalone && !IsPane(grid)) return;
+    if (!entries) entries = std::make_unique<Entries>().release();
+    if (entries->contains(handle)) return;
+    auto state = std::make_unique<Entry>();
+    state->grid = winrt::make_weak(grid);
+    state->filledPane=standalone || (parent &&
+        ClassifyPage(std::wstring_view{winrt::get_class_name(parent)})==PageKind::Native);
+    auto* saved = state.get();
+    entries->emplace(handle, std::move(state));
+    if (saved->filledPane) saved->themeChanged=grid.ActualThemeChanged([handle](auto&&,auto&&) {
+        if (stopping || !entries) return;
+        const auto it=entries->find(handle);
+        if (it==entries->end() || !it->second->applied) return;
+        try { Apply(*it->second); }
+        catch (...) { Wh_Log(L"Mica pane: XAML theme hr=0x%08lX",winrt::to_hresult()); }
+    });
+    saved->callback = grid.RegisterPropertyChangedCallback(xaml::Controls::Panel::BackgroundProperty(),
+        [handle](const xaml::DependencyObject&, const xaml::DependencyProperty& property) {
+            if (stopping || !entries || !OnUiThread()) return;
+            const auto it = entries->find(handle);
+            if (it == entries->end() || it->second->changing || !it->second->applied) return;
+            try {
+                if (const auto grid = it->second->grid.get()) {
+                    // Keep the latest value Task Manager requests, including
+                    // app-theme changes, so disabling restores its own brush.
+                    it->second->original = grid.ReadLocalValue(property);
+                    if (TaskManagerMica::Enabled()) Apply(*it->second);
+                }
+            } catch (...) { Wh_Log(L"Mica pane: XAML background hr=0x%08lX", winrt::to_hresult()); }
+        });
+    if (TaskManagerMica::Enabled()) Apply(*saved);
+}
+
+void Clear(bool closing)
+{
+    if (!OnUiThread()) return;
+    ForgetAdaptivePane(closing);
+    if (navigationPanes) {
+        while (!navigationPanes->empty()) Forget(navigationPanes->begin()->first,closing);
+        delete std::exchange(navigationPanes,nullptr);
+    }
+    if (searchObjectFocus) UnhookWinEvent(std::exchange(searchObjectFocus,nullptr));
+    if (searchForeground) UnhookWinEvent(std::exchange(searchForeground,nullptr));
+    if (searchParts) {
+        while (!searchParts->empty()) Forget(searchParts->begin()->first);
+        delete std::exchange(searchParts,nullptr);
+    }
+    if (entries) {
+        while (!entries->empty()) Forget(entries->begin()->first);
+        delete std::exchange(entries, nullptr);
+    }
+    if (pageFrames) {
+        while (!pageFrames->empty()) Forget(pageFrames->begin()->first);
+        delete std::exchange(pageFrames, nullptr);
+    }
+    // A closing window keeps its tree as it is: detach only.
+    StopSettingsEntrance(!closing);
+    settingsShown = false;
+    if (xamlContents) {
+        while (!xamlContents->empty()) Forget(xamlContents->begin()->first);
+        delete std::exchange(xamlContents, nullptr);
+    }
+    xamlPageActive = frameXamlPageActive = false;
+}
+
+void Refresh(bool enabled)
+{
+    if (!OnUiThread()) return;
+    if (adaptivePane && adaptivePane->attempted) {
+        try {ApplyAdaptivePane(*adaptivePane,AdaptiveEnabled());}
+        catch (...) {Wh_Log(L"Adaptive pane: refresh hr=0x%08lX",winrt::to_hresult());}
+    }
+    if (navigationPanes) for (auto& [handle,state] : *navigationPanes) {
+        try {ApplyNavigation(*state,NavigationEnabled());}
+        catch (...) {Wh_Log(L"Navigation pane: refresh hr=0x%08lX",winrt::to_hresult());}
+    }
+    if (searchParts) for (auto& [handle,state] : *searchParts) {
+        try { ApplySearch(*state,!stopping && g_settings.RoundedButtons); }
+        catch (...) { Wh_Log(L"Search pill: refresh hr=0x%08lX",winrt::to_hresult()); }
+    }
+    if (entries) {
+        for (auto& [handle, state] : *entries) {
+            try { if (enabled) Apply(*state); else Restore(*state); }
+            catch (...) { Wh_Log(L"Mica pane: XAML refresh hr=0x%08lX", winrt::to_hresult()); }
+        }
+    }
+    if (stopping) Clear();
+}
+
+static HMODULE ThisModule()
+{
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&stopping), &module);
+    return module;
+}
+
+class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback2, winrt::non_agile> {
+    winrt::com_ptr<IXamlDiagnostics> diagnostics;
+    winrt::com_ptr<IVisualTreeService3> service;
+    enum class State { Pending, Active, Stopped };
+    std::atomic<State> state{State::Pending};
+    winrt::handle worker;
+public:
+    explicit Watcher(winrt::com_ptr<IUnknown> site) :
+        diagnostics(site.as<IXamlDiagnostics>()), service(site.as<IVisualTreeService3>()) {}
+    winrt::com_ptr<IVisualTreeService3> Service() const { return service; }
+    void Start()
+    {
+        HMODULE module = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                reinterpret_cast<LPCWSTR>(&stopping), &module)) winrt::throw_last_error();
+        struct WorkerData { Watcher* watcher; HMODULE module; };
+        auto data = std::make_unique<WorkerData>(this, module);
+        AddRef();
+        HANDLE thread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
+            std::unique_ptr<WorkerData> data(static_cast<WorkerData*>(param));
+            auto* self = data->watcher;
+            const HMODULE module = data->module;
+            if (self->state == State::Pending) {
+                // Advise can synchronously enter the UI thread; keeping it
+                // off that thread avoids the diagnostics subscription hang.
+                const HRESULT hr = self->service->AdviseVisualTreeChange(self);
+                if (SUCCEEDED(hr)) {
+                    auto expected = State::Pending;
+                    if (!self->state.compare_exchange_strong(expected, State::Active)) {
+                        const HRESULT unadvise = self->service->UnadviseVisualTreeChange(self);
+                        if (FAILED(unadvise)) Wh_Log(L"Mica pane: XAML unadvise hr=0x%08lX", unadvise);
+                    }
+                } else Wh_Log(L"Mica pane: XAML advise hr=0x%08lX", hr);
+            }
+            self->Release();
+            data.reset();
+            FreeLibraryAndExitThread(module, 0);
+        }, data.get(), 0, nullptr);
+        if (!thread) {
+            const DWORD error = GetLastError();
+            Release();
+            FreeLibrary(module);
+            winrt::throw_hresult(HRESULT_FROM_WIN32(error));
+        }
+        data.release();
+        worker.attach(thread);
+    }
+    void Stop()
+    {
+        if (state.exchange(State::Stopped) == State::Active) {
+            const HRESULT hr = service->UnadviseVisualTreeChange(this);
+            if (FAILED(hr)) Wh_Log(L"Mica pane: XAML unadvise hr=0x%08lX", hr);
+        }
+        if (worker) WaitForSingleObject(worker.get(), INFINITE);
+    }
+    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation,
+        VisualElement element, VisualMutationType mutation) noexcept override
+    {
+        if (stopping || !OnUiThread()) return S_OK;
+        try {
+            if (mutation == Remove) Forget(element.Handle);
+            else if (mutation == Add) {
+                Inspectable object{nullptr};
+                winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle,
+                    reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));
+                Observe(element.Handle, object, element.Type);
+            }
+        } catch (...) { Wh_Log(L"Mica pane: XAML element hr=0x%08lX", winrt::to_hresult()); }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override { return S_OK; }
+};
+[[clang::no_destroy]] static winrt::com_ptr<Watcher> watcher;
+static SRWLOCK watcherLock = SRWLOCK_INIT;
+
+static winrt::com_ptr<IVisualTreeService3> TreeService()
+{
+    AcquireSRWLockShared(&watcherLock);
+    winrt::com_ptr<IVisualTreeService3> service=watcher?watcher->Service():nullptr;
+    ReleaseSRWLockShared(&watcherLock);
+    return service;
+}
+static constexpr CLSID TapClsid{0x09b99c6c, 0x3859, 0x490a, {0x86,0xa9,0xbb,0x4a,0x2f,0xcc,0x1a,0x78}};
+
+class Tap : public winrt::implements<Tap, IObjectWithSite, winrt::non_agile> {
+    winrt::com_ptr<IUnknown> site;
+public:
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* value) noexcept override
+    {
+        try {
+            site.copy_from(value);
+            if (value) {
+                // Balance the reference taken by InitializeXamlDiagnosticsEx.
+                FreeLibrary(ThisModule());
+                if (!stopping) {
+                    auto next = winrt::make_self<Watcher>(site);
+                    next->Start();
+                    AcquireSRWLockExclusive(&watcherLock);
+                    if (!stopping) std::swap(watcher, next);
+                    ReleaseSRWLockExclusive(&watcherLock);
+                    if (next) next->Stop();
+                }
+            }
+            return S_OK;
+        } catch (...) { return winrt::to_hresult(); }
+    }
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID iid, void** value) noexcept override { return site.as(iid, value); }
+};
+
+class Factory : public winrt::implements<Factory, IClassFactory, winrt::non_agile> {
+public:
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID iid, void** value) noexcept override
+    {
+        *value = nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        try { return winrt::make<Tap>().as(iid, value); } catch (...) { return winrt::to_hresult(); }
+    }
+    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
+};
+
+void Start()
+{
+    // AfterInit and the first UI refresh can both reach Start. Serialize the
+    // thread handle with Stop, rather than relying on an atomic read/set pair.
+    std::lock_guard initializationLock(initializationMutex);
+    if (stopping || started ||
+        (!g_settings.NavigationPaneAnimation && !g_settings.NavigationPaneAdaptive &&
+        (!g_micaPaneRequested.load(std::memory_order_acquire) ||
+        !g_micaHooksReady.load(std::memory_order_acquire))) ||
+        !g_taskManagerWindow.load(std::memory_order_acquire) ||
+        !GetModuleHandleW(L"Windows.UI.Xaml.dll")) return;
+    if (initializationThread) {
+        if (WaitForSingleObject(initializationThread, 0) != WAIT_OBJECT_0) return;
+        CloseHandle(std::exchange(initializationThread, nullptr));
+    }
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCWSTR>(&stopping), &module)) return;
+    started = true;
+    initializationThread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
+        HMODULE module = static_cast<HMODULE>(param);
+        const HMODULE xamlModule = GetModuleHandleW(L"Windows.UI.Xaml.dll");
+        const auto initialize = xamlModule ? reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
+            GetProcAddress(xamlModule, "InitializeXamlDiagnosticsEx")) : nullptr;
+        HRESULT result = E_NOINTERFACE;
+        wchar_t path[MAX_PATH]{};
+        const DWORD chars = GetModuleFileNameW(module, path, ARRAYSIZE(path));
+        if (initialize && chars && chars < ARRAYSIZE(path)) {
+            for (unsigned i = 1; i <= 10000 && !stopping; ++i) {
+                wchar_t connection[80]{};
+                swprintf_s(connection, L"VisualDiagConnection%u", i);
+                result = initialize(connection, GetCurrentProcessId(), L"", path, TapClsid, nullptr);
+                if (result != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) break;
+            }
+        }
+        if (FAILED(result)) {
+            Wh_Log(L"Mica pane: XAML initialization hr=0x%08lX", result);
+            started = false;
+        }
+        FreeLibraryAndExitThread(module, 0);
+    }, module, 0, nullptr);
+    if (!initializationThread) {
+        started = false;
+        FreeLibrary(module);
+    }
+}
+
+void Stop()
+{
+    stopping = true;
+    HANDLE initialization=nullptr;
+    {
+        std::lock_guard initializationLock(initializationMutex);
+        initialization=std::exchange(initializationThread,nullptr);
+    }
+    if (initialization) {
+        WaitForSingleObject(initialization, INFINITE);
+        CloseHandle(initialization);
+    }
+    winrt::com_ptr<Watcher> previous;
+    AcquireSRWLockExclusive(&watcherLock);
+    std::swap(watcher, previous);
+    ReleaseSRWLockExclusive(&watcherLock);
+    if (previous) previous->Stop();
+}
+}
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
+__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** value)
+{
+    *value = nullptr;
+    if (clsid != TaskManagerMicaXaml::TapClsid) return CLASS_E_CLASSNOTAVAILABLE;
+    try { return winrt::make<TaskManagerMicaXaml::Factory>().as(iid, value); }
+    catch (...) { return winrt::to_hresult(); }
+}
+__declspec(dllexport) STDAPI DllCanUnloadNow() { return winrt::get_module_lock() ? S_FALSE : S_OK; }
+#pragma clang diagnostic pop
 
 // ── DirectUI types ──────────────────────────────────────────────────────
 
@@ -297,7 +3683,6 @@ static DUserDeleteHandle_t DUser_DeleteHandle_orig = nullptr;
 static DuiElement_PaintStringContent_t DuiElement_PaintStringContent_orig = nullptr;
 static std::atomic<bool> g_duiElementLifetimeLive{false};
 static std::atomic<bool> g_duserDeleteHandleLive{false};
-static thread_local void* g_duiPaintElement = nullptr;
 
 
 struct FPUGuard {
@@ -308,6 +3693,7 @@ struct FPUGuard {
 
 namespace WinUI {
 inline constexpr float ControlCornerRadius = 4.f;
+inline constexpr float OverlayCornerRadius = 8.f;
 }
 
 static ID2D1Factory1* g_d2dFactory = nullptr;
@@ -480,7 +3866,9 @@ struct Color {
     X(ControlStrokeColorDefault,                  RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0x00, 0x00, 0x00), 0x0F) \
     X(FocusStrokeColorOuter,                      RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0x00, 0x00, 0x00), 0xE4) \
     X(FocusStrokeColorInner,                      RGB(0x00, 0x00, 0x00), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF)
+    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF) \
+    X(CardBackgroundFillColorDefault,             RGB(0xFF, 0xFF, 0xFF), 0x0D,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
+    X(CardStrokeColorDefault,                     RGB(0x00, 0x00, 0x00), 0x19,  RGB(0x00, 0x00, 0x00), 0x0F)
 
 // A token carrying both theme variants: `WinUI::TextFillColorPrimary(dark)`.
 struct ThemeColor {
@@ -3225,7 +6613,7 @@ static void Bind(void* graphics, HWND hwnd) {
 }
 static GpPath* RoundedPath(const Rect& rect, UINT dpi) {
     if (rect.Width <= 1 || rect.Height <= 1) return nullptr;
-    const float radius = (std::min)({WinUI::ControlCornerRadius * dpi / 96.f,
+    const float radius = (std::min)({WinUI::OverlayCornerRadius * dpi / 96.f,
         rect.Width*.5f,rect.Height*.5f});
     GpPath* path = nullptr;
     if (GdipCreatePath(FillModeWinding,&path)!=Ok) return nullptr;
@@ -3239,22 +6627,96 @@ static GpPath* RoundedPath(const Rect& rect, UINT dpi) {
     }
     return path;
 }
-static bool ApplyMask(HDC dc,const MaskState& mask,LPCRECT dirty) {
-    if (!dc || !mask.ready || mask.plot.Width<8 || mask.plot.Height<8 ||
+static bool MaskGeometry(const MaskState& mask,RectF* visual,float* radius,float* pad) {
+    if (!mask.ready || mask.plot.Width<8 || mask.plot.Height<8 ||
         !std::isfinite(mask.stroke) || mask.stroke<=0 || mask.stroke>16.f ||
         mask.plot.X<0 || mask.plot.Y<0 ||
         static_cast<LONGLONG>(mask.plot.X)+mask.plot.Width>mask.client.right ||
-        static_cast<LONGLONG>(mask.plot.Y)+mask.plot.Height>mask.client.bottom)
-        return false;
+        static_cast<LONGLONG>(mask.plot.Y)+mask.plot.Height>mask.client.bottom) return false;
     const float inset=(std::max)(1.f,std::ceil(mask.stroke));
-    // GdipDrawRectangleI's far edge is inclusive; the mask uses pixel cells.
-    const RectF visual(mask.plot.X+inset,mask.plot.Y+inset,
+    *visual=RectF(mask.plot.X+inset,mask.plot.Y+inset,
         mask.plot.Width+1.f-inset*2,mask.plot.Height+1.f-inset*2);
+    if (visual->Width<=mask.stroke || visual->Height<=mask.stroke) return false;
+    *radius=(std::min)({WinUI::OverlayCornerRadius*mask.dpi/96.f,visual->Width*.5f,visual->Height*.5f});
+    *pad=std::ceil(mask.stroke*.5f)+1.f;
+    return true;
+}
+
+// chartv's native history and its opaque plot remain untouched. Only the
+// final captured frame replaces the old rectangular surround with the same
+// premultiplied pane pixels as DirectUI. Coverage also preserves smooth
+// corners when the native GDI+ mask was flattened against an opaque canvas.
+static void CompositePlot(DWORD* pixels,int width,int height,const MaskState& mask,POINT offset,DWORD pane) {
+    RectF visual;float radius=0,pad=0;
+    if (!pixels || width<=0 || height<=0 || !MaskGeometry(mask,&visual,&radius,&pad)) return;
+    const float left=visual.X,top=visual.Y,right=left+visual.Width,bottom=top+visual.Height;
+    const int ox=static_cast<int>(offset.x),oy=static_cast<int>(offset.y);
+    const int x0=(std::max)({0,static_cast<int>(mask.client.left),static_cast<int>(std::floor(mask.plot.X-pad)),-ox});
+    const int y0=(std::max)({0,static_cast<int>(mask.client.top),static_cast<int>(std::floor(mask.plot.Y-pad)),-oy});
+    const int x1=(std::min)({static_cast<int>(mask.client.right),static_cast<int>(std::ceil(mask.plot.X+mask.plot.Width+1.f+pad)),width-ox});
+    const int y1=(std::min)({static_cast<int>(mask.client.bottom),static_cast<int>(std::ceil(mask.plot.Y+mask.plot.Height+1.f+pad)),height-oy});
+    const auto paint=[&](int x,int y) {
+        unsigned coverage=0;
+        if (x+1>left && x<right && y+1>top && y<bottom) {
+            if (x>=left && x+1<=right && y>=top && y+1<=bottom &&
+                ((x>=left+radius && x+1<=right-radius) || (y>=top+radius && y+1<=bottom-radius)))
+                return;
+            for (int sy=0;sy<8;++sy) for (int sx=0;sx<8;++sx) {
+                const float px=x+(sx+.5f)/8.f,py=y+(sy+.5f)/8.f;
+                if (px<left || px>=right || py<top || py>=bottom) continue;
+                const float dx=px-std::clamp(px,left+radius,right-radius);
+                const float dy=py-std::clamp(py,top+radius,bottom-radius);
+                coverage+=dx*dx+dy*dy<=radius*radius;
+            }
+        }
+        DWORD& target=pixels[static_cast<size_t>(y+offset.y)*width+x+offset.x];
+        if (coverage==64) return;
+        if (!coverage) {target=pane;return;}
+        DWORD result=0;
+        for (int shift : {0,8,16,24}) {
+            const unsigned channel=(((target>>shift)&255)*coverage+((pane>>shift)&255)*(64-coverage)+32)/64;
+            result|=channel<<shift;
+        }
+        target=result;
+    };
+    for (int y=y0;y<y1;++y) {
+        if (y<top || y+1>bottom) {
+            for (int x=x0;x<x1;++x) paint(x,y);
+        } else {
+            // Skip the interior, including chart history, grid, and series.
+            const bool middle=y>=top+radius && y+1<=bottom-radius;
+            const int safeLeft=static_cast<int>(std::ceil(middle?left:left+radius));
+            const int safeRight=static_cast<int>(std::floor(middle?right:right-radius));
+            for (int x=x0;x<(std::min)(x1,safeLeft);++x) paint(x,y);
+            for (int x=(std::max)({x0,safeLeft,safeRight});x<x1;++x) paint(x,y);
+        }
+    }
+}
+
+void CompositeMasks(HWND content,DWORD* pixels,int width,int height,bool dark) {
+    if (!Enabled() || !TaskManagerMica::Enabled()) return;
+    std::array<MaskState,ARRAYSIZE(masks)> snapshot;
+    {
+        std::lock_guard lock(maskMutex);
+        std::copy(std::begin(masks),std::end(masks),snapshot.begin());
+    }
+    for (const auto& mask:snapshot) {
+        if (!mask.hwnd || !mask.ready || !IsChild(content,mask.hwnd) || !IsWindowVisible(mask.hwnd)) continue;
+        MaskState current;
+        if (!ReadMask(mask.hwnd,&current) || current.cookie!=mask.cookie) continue;
+        POINT offset{};
+        SetLastError(0);
+        if (!MapWindowPoints(mask.hwnd,content,&offset,1) && GetLastError()) continue;
+        CompositePlot(pixels,width,height,current,offset,TaskManagerPerformanceCard::CoversPoint(offset.x,offset.y)
+            ? TaskManagerPerformanceCard::CardPixel(dark) : TaskManagerMica::PanePixel(dark));
+    }
+}
+
+static bool ApplyMask(HDC dc,const MaskState& mask,LPCRECT dirty) {
+    RectF visual;float radius=0,pad=0;
+    if (!dc || !MaskGeometry(mask,&visual,&radius,&pad)) return false;
+    // GdipDrawRectangleI's far edge is inclusive; the mask uses pixel cells.
     const float half=mask.stroke*.5f;
-    if (visual.Width<=mask.stroke || visual.Height<=mask.stroke) return false;
-    const float radius=(std::min)({WinUI::ControlCornerRadius*mask.dpi/96.f,
-        visual.Width*.5f,visual.Height*.5f});
-    const float pad=std::ceil(half)+1.f;
     std::lock_guard<std::mutex> lock(g_focusRectGdipMutex);
     if (!FocusRectEnsureGdipLocked()) return false;
     GraphicsPath outside(FillModeAlternate),outline;
@@ -3347,6 +6809,16 @@ static bool FillRectangle(void* graphics,void* brush,int x,int y,int width,int h
     ARGB color=0;
     if (GdipGetBrushType(static_cast<GpBrush*>(brush),&type)!=Ok || type!=BrushTypeSolidColor ||
         GdipGetSolidFillColor(static_cast<GpSolidFill*>(brush),&color)!=Ok) return false;
+    // Task Manager gives dark plots #191919, not from its theme; they take
+    // WinUI's solid base, #202020, like the rest of the page.
+    GpSolidFill* solid=nullptr;
+    if (color==(0xFF000000u|ExplorerDarkColor)) {
+        const COLORREF base=WinUI::SolidBackgroundFillColorBase(true).rgb;
+        color=0xFF000000u|(GetRValue(base)<<16)|(GetGValue(base)<<8)|GetBValue(base);
+        if (GdipCreateSolidFill(color,&solid)!=Ok) return false;
+        brush=solid;
+    }
+    const struct SolidGuard {GpSolidFill* fill; ~SolidGuard(){if (fill) GdipDeleteBrush(fill);}} guard{solid};
     const Rect rect{x,y,width,height};
     GpPath* path=RoundedPath(rect,frame->dpi);
     if (!path) return false;
@@ -4219,6 +7691,303 @@ static DOUBLE DuiSelectionIndicatorOnRowPaint(LPCRECT row, UINT dpi, bool select
     return ShellCheckAnim::SelectionOnRowPaint(row, dpi, selected, maxHeightDip);
 }
 
+// The charts side of the Performance page sits on a WinUI card, the content
+// layer split into cards, with the device list beside it on the pane.
+namespace TaskManagerPerformanceCard {
+static DWORD Over(DWORD top, DWORD bottom)
+{
+    const DWORD keep = 255 - (top >> 24);
+    DWORD out = 0;
+    for (int shift = 0; shift < 32; shift += 8)
+        out |= std::min<DWORD>(255, ((top >> shift) & 255) + (((bottom >> shift) & 255) * keep + 127) / 255) << shift;
+    return out;
+}
+
+static DWORD Scale(DWORD pixel, float amount)
+{
+    if (amount >= 1.f) return pixel;
+    if (amount <= 0.f) return 0;
+    DWORD out = 0;
+    for (int shift = 0; shift < 32; shift += 8)
+        out |= static_cast<DWORD>(((pixel >> shift) & 255) * amount + .5f) << shift;
+    return out;
+}
+
+static DWORD Token(WinUI::Color color)
+{
+    return TaskManagerMica::PremultipliedPixel(color.rgb, color.alpha);
+}
+
+DWORD CardPixel(bool dark)
+{
+    return Over(Token(WinUI::CardBackgroundFillColorDefault(dark)), TaskManagerMica::PanePixel(dark));
+}
+
+static bool Enabled()
+{
+    return TaskManagerMica::Enabled() && !g_directUiUnloading.load(std::memory_order_acquire);
+}
+
+using GetRectFn = const RECT*(DUI_STDCALL*)(void*, void**);
+using SetRectFn = HRESULT(DUI_STDCALL*)(void*, int, int, int, int);
+static GetRectFn getPadding = nullptr;
+static SetRectFn setPadding = nullptr;
+
+static bool IsGraphsSide(void* element)
+{
+    const ATOM id = FindAtomW(L"performancetab_tables");
+    return id && element && DuiElement_GetID_orig && DuiElement_GetID_orig(element) == id;
+}
+
+// The charts side, its window, bounds and DPI from its latest paint. Owned by
+// the main window's UI thread, like the Mica surface.
+static void* graphsSide = nullptr;
+static HWND graphsWindow = nullptr;
+static RECT graphsBounds{};
+static UINT graphsDpi = USER_DEFAULT_SCREEN_DPI;
+
+// WinUI spacing: 12 epx between content areas, 16 epx between a surface and
+// its edge text. On the left, the native sizer already separates the card
+// from the device list. The side's padding moves its scroll viewer, with its
+// scroll bar and what scrolls, into the card. Task Manager's content already
+// keeps space of its own above its title and on the right, where its scroll
+// bar goes.
+static constexpr RECT kMarginDip{0, 0, 12, 12};
+static constexpr RECT kPaddingDip{kMarginDip.left + 16, 0, kMarginDip.right + 4, kMarginDip.bottom + 4};
+
+// The card's top lines up with the device buttons' backplates: the list's
+// own top space, then the backplate's inset (TaskManagerSidebar).
+static constexpr int kListTopDip = 8;
+static constexpr int kBackplateInsetDip = 2;
+
+static LONG TopMargin(UINT dpi)
+{
+    return MulDiv(kListTopDip, dpi, USER_DEFAULT_SCREEN_DPI) +
+        MulDiv(kBackplateInsetDip, dpi, USER_DEFAULT_SCREEN_DPI);
+}
+
+// The side whose padding is ours, with its own padding and the DPI it had.
+static void* paddedSide = nullptr;
+static RECT paddedOriginal{};
+static UINT paddedOriginalDpi = USER_DEFAULT_SCREEN_DPI;
+static RECT paddedApplied{};
+
+// Task Manager sizes the page content and its chart windows when their host
+// window changes size, not on a layout change. Outside the paint, the host
+// is narrowed by a pixel and given its size back.
+static void Relayout()
+{
+    const HWND window = g_taskManagerWindow.load(std::memory_order_acquire);
+    if (window && g_cardLayoutMsg) PostMessageW(window, g_cardLayoutMsg, 0, 0);
+}
+
+void ResizeHost()
+{
+    const HWND host = graphsWindow ? GetParent(graphsWindow) : nullptr;
+    RECT rect{};
+    if (!host || !IsClassName(host, L"NativeHWNDHost") || !GetWindowRect(host, &rect)) return;
+    const int width = rect.right - rect.left, height = rect.bottom - rect.top;
+    if (width < 2) return;
+    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    SetWindowPos(host, nullptr, 0, 0, width - 1, height, flags);
+    SetWindowPos(host, nullptr, 0, 0, width, height, flags);
+}
+
+static void ApplyPadding(void* element, UINT dpi)
+{
+    if (!getPadding || !setPadding || !element) return;
+    if (element != paddedSide) {
+        void* value = nullptr;
+        const RECT* padding = getPadding(element, &value);
+        paddedOriginal = padding ? *padding : RECT{};
+        if (value && DuiValue_Release_orig) DuiValue_Release_orig(value);
+        paddedSide = element;
+        paddedOriginalDpi = dpi;
+        paddedApplied = {-1, -1, -1, -1};
+    }
+    const auto scale = [dpi](LONG value) { return MulDiv(value, dpi, USER_DEFAULT_SCREEN_DPI); };
+    const RECT wanted{scale(kPaddingDip.left), TopMargin(dpi) + scale(kPaddingDip.top),
+        scale(kPaddingDip.right), scale(kPaddingDip.bottom)};
+    if (EqualRect(&wanted, &paddedApplied)) return;
+    if (SUCCEEDED(setPadding(element, wanted.left, wanted.top, wanted.right, wanted.bottom))) {
+        paddedApplied = wanted;
+        Relayout();
+    }
+}
+
+// From a paint or a present, the host is resized after it; at unload or a
+// settings change, on the window's thread now, as a posted request would not
+// outlive an unload.
+static void RestorePadding(bool post = false)
+{
+    if (!paddedSide) return;
+    if (setPadding) {
+        const UINT dpi = graphsSide == paddedSide && graphsDpi ? graphsDpi : paddedOriginalDpi;
+        const auto scale = [dpi](LONG value) {
+            return MulDiv(value, dpi, paddedOriginalDpi ? paddedOriginalDpi : USER_DEFAULT_SCREEN_DPI);
+        };
+        setPadding(paddedSide, scale(paddedOriginal.left), scale(paddedOriginal.top),
+            scale(paddedOriginal.right), scale(paddedOriginal.bottom));
+    }
+    paddedSide = nullptr;
+    if (post) Relayout();
+    else ResizeHost();
+}
+
+void Forget(void* element)
+{
+    if (element == graphsSide) graphsSide = nullptr;
+    if (element == paddedSide) paddedSide = nullptr;
+}
+
+// On the main window's thread, when settings change or the mod unloads.
+void Refresh(bool unloading)
+{
+    if (unloading || !TaskManagerMica::Enabled()) RestorePadding();
+}
+
+// Only while the Performance page shows it: other pages share its window.
+// Task Manager's summary views show the Performance page alone, without its
+// command bar: the host then starts at the top of the window. They keep the
+// native layout, without the card.
+static bool summaryView = false;
+
+static void UpdateSummaryView(HWND content)
+{
+    const HWND host = content ? GetParent(content) : nullptr;
+    const HWND root = g_taskManagerWindow.load(std::memory_order_acquire);
+    RECT rect{};
+    if (!host || !root || GetWindowThreadProcessId(content, nullptr) != GetCurrentThreadId() ||
+        !GetWindowRect(host, &rect))
+        return;
+    MapWindowPoints(nullptr, root, reinterpret_cast<POINT*>(&rect), 2);
+    const bool summary = rect.top <= 0;
+    if (summary == summaryView) return;
+    summaryView = summary;
+    if (summary) RestorePadding(true);
+}
+
+static bool Live()
+{
+    return graphsSide && !summaryView && Enabled() && TaskManagerMicaXaml::PerformancePageActive();
+}
+
+struct Shape {
+    RECT outer;
+    float radius;
+    float stroke;
+};
+
+static bool CardShape(Shape* shape)
+{
+    if (!Live()) return false;
+    const UINT dpi = graphsDpi ? graphsDpi : USER_DEFAULT_SCREEN_DPI;
+    const auto scale = [dpi](LONG value) { return MulDiv(value, dpi, USER_DEFAULT_SCREEN_DPI); };
+    shape->outer = graphsBounds;
+    shape->outer.left += scale(kMarginDip.left);
+    shape->outer.top += TopMargin(dpi);
+    shape->outer.right -= scale(kMarginDip.right);
+    shape->outer.bottom -= scale(kMarginDip.bottom);
+    shape->radius = WinUI::OverlayCornerRadius * dpi / USER_DEFAULT_SCREEN_DPI;
+    shape->stroke = static_cast<float>((std::max)(1, MulDiv(1, dpi, USER_DEFAULT_SCREEN_DPI)));
+    return shape->outer.right - shape->outer.left > 4 * shape->radius &&
+        shape->outer.bottom - shape->outer.top > 4 * shape->radius;
+}
+
+static bool Descends(void* element)
+{
+    if (!Live() || !DuiElement_GetParent_orig) return false;
+    for (int depth = 0; element && depth < 32; ++depth) {
+        void* parent = DuiElement_GetParent_orig(element);
+        if (parent == graphsSide) return true;
+        if (parent == element) break;
+        element = parent;
+    }
+    return false;
+}
+
+// Whether a DirectUI base fill lies on the card: the charts side's content.
+bool Covers()
+{
+    void* element = t_micaBackgroundElement ? t_micaBackgroundElement : g_duiPaintElement;
+    return element && Descends(element);
+}
+
+// A chart child window at this point of the Performance content.
+bool CoversPoint(LONG x, LONG y)
+{
+    Shape shape{};
+    const POINT point{x, y};
+    return CardShape(&shape) && PtInRect(&shape.outer, point);
+}
+
+// The card is drawn into the captured frame: bare pane and card base pixels
+// take the card's shape, with its stroke. Child windows such as the charts
+// fill outside any DirectUI paint, so a paint-time fill could not reach them.
+void Repair(HWND content, DWORD* pixels, int width, int height, bool dark)
+{
+    if (content != graphsWindow) return;
+    UpdateSummaryView(content);
+    Shape shape{};
+    if (!CardShape(&shape)) return;
+    const DWORD pane = TaskManagerMica::PanePixel(dark);
+    const DWORD cardToken = Token(WinUI::CardBackgroundFillColorDefault(dark));
+    const DWORD strokeToken = Token(WinUI::CardStrokeColorDefault(dark));
+    const DWORD card = Over(cardToken, pane);
+    RECT area{};
+    const RECT frame{0, 0, width, height};
+    if (!IntersectRect(&area, &graphsBounds, &frame)) return;
+    // Pixels inside this box are past the corners and the stroke.
+    const LONG inset = static_cast<LONG>(std::ceil((std::max)(shape.radius, shape.stroke + 1.f)));
+    RECT interior = shape.outer;
+    InflateRect(&interior, -inset, -inset);
+    for (LONG y = area.top; y < area.bottom; ++y) {
+        DWORD* row = pixels + static_cast<size_t>(y) * width;
+        const bool outsideRow = y < shape.outer.top || y >= shape.outer.bottom;
+        const bool interiorRow = y >= interior.top && y < interior.bottom;
+        for (LONG x = area.left; x < area.right; ++x) {
+            DWORD& pixel = row[x];
+            if (pixel != pane && pixel != card) continue;
+            if (outsideRow || x < shape.outer.left || x >= shape.outer.right) { pixel = pane; continue; }
+            if (interiorRow && x >= interior.left && x < interior.right) { pixel = card; continue; }
+            const float distance = TaskManagerMicaSurface::RoundedDistance(x + .5f, y + .5f, shape.outer, shape.radius);
+            const float outer = std::clamp(.5f - distance, 0.f, 1.f);
+            const float inner = std::clamp(.5f - (distance + shape.stroke), 0.f, 1.f);
+            pixel = Over(Scale(strokeToken, outer - inner), Over(Scale(cardToken, inner), pane));
+        }
+    }
+}
+
+// Where a device switch moves: inside the card's stroke, over the card.
+bool InnerArea(HWND host, RECT* area, float* radius, DWORD* background, bool dark)
+{
+    Shape shape{};
+    if (host != graphsWindow || !CardShape(&shape)) return false;
+    const LONG stroke = static_cast<LONG>(shape.stroke);
+    *area = shape.outer;
+    InflateRect(area, -stroke, -stroke);
+    *radius = (std::max)(0.f, shape.radius - shape.stroke);
+    *background = CardPixel(dark);
+    return true;
+}
+
+// Remembers the charts side after its own paint, and gives it the card's
+// padding.
+void Observe(void* element, HDC hdc, LPCRECT bounds)
+{
+    if (!bounds || bounds->right <= bounds->left || bounds->bottom <= bounds->top || !Enabled() ||
+        !IsGraphsSide(element) || !TaskManagerMica::PaintScope(hdc))
+        return;
+    graphsSide = element;
+    graphsBounds = *bounds;
+    graphsDpi = DpiForPaintHdc(hdc);
+    HWND window = WindowFromDC(hdc);
+    graphsWindow = window ? window : g_tlsPaintHwnd;
+    UpdateSummaryView(graphsWindow);
+    if (!summaryView) ApplyPadding(element, graphsDpi);
+}
+}
+
 namespace TaskManagerSidebar {
 static constexpr float kIndicatorMaxHeightDip = 32.f;
 using FindDescendentFn = void*(DUI_STDCALL*)(void*, unsigned short);
@@ -4339,6 +8108,120 @@ static bool LinkColor(void* element, HDC hdc, COLORREF* color)
         element = parent;
     }
     return false;
+}
+
+// Engine selector buttons of the GPU charts share the sidebar button class.
+// They are known from their chevron child and take the backplate over their
+// whole bounds, without the selection indicator.
+static thread_local void* t_engineSelectors[8]{};
+static thread_local unsigned t_nextEngineSelector = 0;
+
+static void RememberEngineSelector(void* button)
+{
+    if (!button) return;
+    for (void* known : t_engineSelectors) if (known == button) return;
+    t_engineSelectors[t_nextEngineSelector++ % ARRAYSIZE(t_engineSelectors)] = button;
+}
+
+static void ForgetEngineSelector(void* button)
+{
+    for (void*& known : t_engineSelectors) if (known == button) known = nullptr;
+}
+
+static bool IsEngineSelector(void* button)
+{
+    return button && std::find(std::begin(t_engineSelectors), std::end(t_engineSelectors), button) !=
+        std::end(t_engineSelectors);
+}
+
+// The selected device of the Performance page. A different sibling painting
+// selected is a device switch: its content transitions like a page.
+static thread_local void* t_selectedDevice = nullptr;
+
+static void ForgetDevice(void* button)
+{
+    if (t_selectedDevice == button) t_selectedDevice = nullptr;
+}
+
+// The right edge of an element in its window, from the realized layout.
+static bool WindowRight(void* element, LONG* right)
+{
+    if (!getExtent || !getLocation || !DuiValue_Release_orig || !DuiElement_GetParent_orig)
+        return false;
+    void* value = nullptr;
+    const SIZE* extent = getExtent(element, &value);
+    LONGLONG x = extent ? extent->cx : 0;
+    if (value) DuiValue_Release_orig(value);
+    if (x <= 0) return false;
+    for (int depth = 0; element; ++depth) {
+        if (depth == 64) return false;
+        value = nullptr;
+        const POINT* location = getLocation(element, &value);
+        const LONG offset = location ? location->x : LONG_MIN;
+        if (value) DuiValue_Release_orig(value);
+        if (offset == LONG_MIN) return false;
+        x += offset;
+        void* parent = DuiElement_GetParent_orig(element);
+        if (parent == element) break;
+        element = parent;
+    }
+    if (x <= 0 || x > LONG_MAX) return false;
+    *right = static_cast<LONG>(x);
+    return true;
+}
+
+static void* DeviceList(void* button)
+{
+    const ATOM id = FindAtomW(L"dashSidebarScrollViewer");
+    if (!id || !DuiElement_GetParent_orig || !DuiElement_GetID_orig) return nullptr;
+    void* element = button;
+    for (int depth = 0; element && depth < 16; ++depth) {
+        if (DuiElement_GetID_orig(element) == id) return element;
+        void* parent = DuiElement_GetParent_orig(element);
+        if (parent == element) break;
+        element = parent;
+    }
+    return nullptr;
+}
+
+static void SwitchFrom(void* list)
+{
+    // The content starts beyond the device list, its scroll bar and sizer.
+    const ATOM id = FindAtomW(L"performancetab_graphs");
+    void* column = id ? list : nullptr;
+    for (int depth = 0; column && DuiElement_GetID_orig(column) != id; ++depth) {
+        void* parent = DuiElement_GetParent_orig(column);
+        column = parent == column || depth == 16 ? nullptr : parent;
+    }
+    LONG right = 0;
+    if (WindowRight(column ? column : list, &right)) TaskManagerMicaSurface::SwitchContent(right);
+}
+
+// Either side of a switch may be scrolled out of view: the new device
+// painting selected or the old one painting deselected reports it. A
+// deselected button paints no background, so that side is seen in Paint.
+static void ObserveDevice(void* button, bool selected)
+{
+    void* const previous = t_selectedDevice;
+    if (!selected) {
+        if (button != previous) return;
+        t_selectedDevice = nullptr;
+        if (void* list = DeviceList(button)) SwitchFrom(list);
+        return;
+    }
+    if (previous == button) return;
+    void* const list = DeviceList(button);
+    if (!list) return;
+    t_selectedDevice = button;
+    if (previous && !DuiElement_GetSelected_orig(previous) && DeviceList(previous) == list)
+        SwitchFrom(list);
+}
+
+static void ObservePaint(void* element)
+{
+    if (element == t_selectedDevice && DuiElement_GetSelected_orig &&
+        !DuiElement_GetSelected_orig(element))
+        ObserveDevice(element, false);
 }
 
 static RECT BackplateRect(const RECT& row, UINT dpi, int insetDip = 2)
@@ -4534,7 +8417,10 @@ static bool Paint(void* element, HDC hdc, LPCRECT row, LPCRECT clip)
     if (kind == RowKind::List && !content)
         return false;
     const UINT dpi = DpiForPaintHdc(hdc);
-    const RECT visual = BackplateRect(bounds, dpi, kind == RowKind::List ? 1 : 2);
+    const bool selector = kind == RowKind::Sidebar && IsEngineSelector(element);
+    if (kind == RowKind::Sidebar && !selector && DuiElement_GetSelected_orig(element))
+        ObserveDevice(element, true);
+    const RECT visual = selector ? bounds : BackplateRect(bounds, dpi, kind == RowKind::List ? 1 : 2);
     const int saved = SaveDC(hdc);
     if (!saved)
         return false;
@@ -4564,7 +8450,7 @@ static bool Paint(void* element, HDC hdc, LPCRECT row, LPCRECT clip)
     }
     if (focusBackgroundClip) RestoreDC(hdc,focusBackgroundClip);
 
-    if (painted) {
+    if (painted && !selector) {
         // The shared row timeline and DirectUser frames, including dismissal
         // in SelectionEndPaint. No per-window timer.
         const DOUBLE elapsed = g_duiPaintElement == element
@@ -4621,7 +8507,7 @@ bool Border::Paint() {
     if (bounds.Width<=0 || bounds.Height<=0) return false;
     Graphics graphics(dc_);
     GraphicsPath path;
-    FocusRectAddRoundedPath(path,bounds,(std::max)(.5f,WinUI::ControlCornerRadius*dpi/96.f-half));
+    FocusRectAddRoundedPath(path,bounds,(std::max)(.5f,WinUI::OverlayCornerRadius*dpi/96.f-half));
     const COLORREF native=ink_[0].color&0xFFFFFF;
     Pen pen(Color(255,GetRValue(native),GetGValue(native),GetBValue(native)),stroke);
     return graphics.SetSmoothingMode(SmoothingModeAntiAlias8x8)==Ok &&
@@ -5138,7 +9024,7 @@ static void GlyphDetectFont() {
 
 static bool TaskManagerTextEnabled()
 {
-    return g_settings.TaskManagerTextDirectWrite &&
+    return (g_settings.TaskManagerTextDirectWrite || TaskManagerMica::Enabled()) &&
         !g_directUiUnloading.load(std::memory_order_acquire) &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
 }
@@ -5194,6 +9080,9 @@ static LegacyRebarTextKind TaskManagerTextForDc(HDC hdc)
         return LegacyRebarTextKind::None;
     if (hdc == g_taskManagerDuiTextDC)
         return LegacyRebarTextKind::TaskManagerDirectUi;
+    if (TaskManagerMica::Enabled() && g_duiPaintElement && TaskManagerPaintScope() &&
+        TaskManagerMica::PaintScope(hdc))
+        return LegacyRebarTextKind::TaskManagerDirectUi;
     const unsigned depth = g_legacyRebarTextPaintDepth;
     if (!depth || depth > ARRAYSIZE(g_legacyRebarTextPaints))
         return LegacyRebarTextKind::None;
@@ -5202,7 +9091,102 @@ static LegacyRebarTextKind TaskManagerTextForDc(HDC hdc)
     return !dcWindow || dcWindow == paint.hwnd ? paint.kind : LegacyRebarTextKind::None;
 }
 
-// placement: an ExtTextOutW origin, whose native advance the run keeps.
+// Render the selected native font as coverage. DTT_COMPOSITED with a
+// callback can give the entire layout rectangle foreground-colored alpha;
+// white-on-black coverage keeps its padding fully transparent instead.
+static bool TryDrawTaskManagerCompositedText(HDC dc, LPCWSTR text, int count,
+    LPCRECT rect, UINT flags, INT* result, COLORREF color,
+    const ShellTextExtPlacement* placement)
+{
+    if (!TaskManagerMica::Enabled() || !DrawTextW_orig || !ExtTextOutW_orig ||
+        GetGraphicsMode(dc) != GM_COMPATIBLE || GetLayout(dc) != 0 ||
+        (GetTextAlign(dc) & TA_UPDATECP))
+        return false;
+    RECT output = *rect;
+    if (flags & DT_NOCLIP) {
+        RECT measure = *rect;
+        if (!DrawTextW_orig(dc, text, count, &measure, flags | DT_CALCRECT))
+            return false;
+        const LONG width = std::max(rect->right - rect->left, measure.right - measure.left);
+        if (flags & DT_RIGHT)
+            output.left = output.right - width;
+        else if (flags & DT_CENTER) {
+            output.left = (rect->left + rect->right - width) / 2;
+            output.right = output.left + width;
+        } else
+            output.right = output.left + width;
+        output.bottom = std::max(output.bottom, measure.bottom);
+        InflateRect(&output, 3, 2);
+    }
+    const int width = output.right - output.left, height = output.bottom - output.top;
+    if (width <= 0 || height <= 0 || width > 4096 || height > 512)
+        return false;
+    const HFONT font = static_cast<HFONT>(GetCurrentObject(dc, OBJ_FONT));
+    if (!font || color==CLR_INVALID) return false;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    struct Surface {
+        HDC dc = nullptr;
+        HBITMAP bitmap = nullptr;
+        HGDIOBJ oldBitmap = nullptr;
+        HGDIOBJ oldFont = nullptr;
+        ~Surface() {
+            if (oldFont && oldFont != HGDI_ERROR) SelectObject(dc, oldFont);
+            if (oldBitmap && oldBitmap != HGDI_ERROR) SelectObject(dc, oldBitmap);
+            if (dc) DeleteDC(dc);
+            if (bitmap) DeleteObject(bitmap);
+        }
+    } surface;
+    void* bits = nullptr;
+    surface.bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    surface.dc = surface.bitmap ? CreateCompatibleDC(dc) : nullptr;
+    if (!surface.dc || !bits) return false;
+    surface.oldBitmap = SelectObject(surface.dc, surface.bitmap);
+    surface.oldFont = SelectObject(surface.dc, font);
+    if (!surface.oldBitmap || surface.oldBitmap == HGDI_ERROR ||
+        !surface.oldFont || surface.oldFont == HGDI_ERROR) return false;
+    std::fill_n(static_cast<DWORD*>(bits), static_cast<size_t>(width) * height, 0u);
+    SetTextAlign(surface.dc, placement ? placement->textAlign : GetTextAlign(dc));
+    SetTextCharacterExtra(surface.dc, GetTextCharacterExtra(dc));
+    SetBkMode(surface.dc, TRANSPARENT);
+    SetTextColor(surface.dc, RGB(255,255,255));
+    SetBkColor(surface.dc, RGB(0,0,0));
+    RECT local = *rect;
+    OffsetRect(&local, -output.left, -output.top);
+    const bool previousNative = g_legacyRebarTextNative;
+    const bool previousGlow = g_glowEntry;
+    g_legacyRebarTextNative = g_glowEntry = true;
+    BOOL drawn=FALSE;
+    INT nativeResult=0;
+    if (placement) {
+        drawn=ExtTextOutW_orig(surface.dc,placement->x-output.left,placement->y-output.top,
+            (flags & DT_RTLREADING)?ETO_RTLREADING:0,nullptr,text,count,nullptr);
+        nativeResult=rect->bottom-rect->top;
+    } else {
+        nativeResult=DrawTextW_orig(surface.dc,text,count,&local,flags);
+        drawn=nativeResult!=0;
+    }
+    g_legacyRebarTextNative = previousNative;
+    g_glowEntry = previousGlow;
+    if (!drawn || !GdiFlush()) return false;
+    auto* pixels=static_cast<DWORD*>(bits);
+    for (size_t i=0,n=static_cast<size_t>(width)*height;i<n;++i) {
+        const DWORD p=pixels[i];
+        const BYTE coverage=static_cast<BYTE>((((p>>16)&255)+((p>>8)&255)+(p&255)+1)/3);
+        pixels[i]=TaskManagerMica::PremultipliedPixel(color,coverage);
+    }
+    const BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+    if (!AlphaBlend_orig(dc,output.left,output.top,width,height,surface.dc,0,0,width,height,blend))
+        return false;
+    *result = nativeResult;
+    return true;
+}
+
 static bool TryDrawTaskManagerText(HDC hdc, LegacyRebarTextKind kind, LPCWSTR text, int count,
     LPCRECT rect, UINT flags, INT* result, COLORREF themedColor = CLR_INVALID,
     const ShellTextExtPlacement* placement = nullptr, bool nativeRectClip = false)
@@ -5214,9 +9198,31 @@ static bool TryDrawTaskManagerText(HDC hdc, LegacyRebarTextKind kind, LPCWSTR te
         (flags & (DT_CALCRECT | DT_MODIFYSTRING | DT_PREFIXONLY | DT_TABSTOP |
                   DT_INTERNAL | DT_PATH_ELLIPSIS)))
         return false;
+    // DirectUI draws its Fluent/MDL2 runs with GM_ADVANCED too. Normalize
+    // its integer translation before either native composition or DWrite;
+    // the former used to reject these runs before reaching this scope.
     LegacyDialogTextDcScope dcScope(hdc, kind);
     if (!dcScope.ready)
         return false;
+    if (!g_settings.TaskManagerTextDirectWrite)
+        return TryDrawTaskManagerCompositedText(hdc, text, count, rect, flags, result,
+            themedColor != CLR_INVALID ? themedColor : GetTextColor(hdc), placement);
+    if (TaskManagerMica::Enabled()) {
+        LOGFONTW nativeFont{};
+        bool nativeGlyph = GetObjectW(GetCurrentObject(hdc,OBJ_FONT),sizeof(nativeFont),&nativeFont) == sizeof(nativeFont) &&
+            (nativeFont.lfCharSet == SYMBOL_CHARSET || wcsstr(nativeFont.lfFaceName,L"MDL2") ||
+             wcsstr(nativeFont.lfFaceName,L"Fluent Icons") || !_wcsicmp(nativeFont.lfFaceName,L"Marlett") ||
+             !_wcsicmp(nativeFont.lfFaceName,L"Wingdings") || !_wcsicmp(nativeFont.lfFaceName,L"Webdings"));
+        const int length = count >= 0 ? count : static_cast<int>(wcslen(text));
+        for (int i=0; !nativeGlyph && i<length; ++i)
+            nativeGlyph = text[i] >= 0xE000 && text[i] <= 0xF8FF;
+        // Symbols retain their selected native font, even when prose uses
+        // DirectWrite. Composite their coverage instead of baking a solid
+        // background into the leaf/pause/theme-glyph antialiasing.
+        if (nativeGlyph)
+            return TryDrawTaskManagerCompositedText(hdc,text,count,rect,flags,result,
+                themedColor != CLR_INVALID ? themedColor : GetTextColor(hdc),placement);
+    }
     // DrawText expands caption tabs; native dialog layout keeps them native.
     if (flags & DT_EXPANDTABS)
         flags &= ~DT_EXPANDTABS;
@@ -5290,6 +9296,79 @@ static bool TryDrawTaskManagerText(HDC hdc, LegacyRebarTextKind kind, LPCWSTR te
     return drawn;
 }
 
+// Preserve native glyph indices, advances and alignment for symbol runs
+// which cannot be laid out by DrawText/DirectWrite. White-on-black coverage
+// becomes premultiplied text instead of carrying an assumed solid background.
+static bool TryDrawTaskManagerNativeExtText(HDC dc, int x, int y, UINT options,
+    LPCRECT clip, LPCWSTR text, UINT count, const INT* advances, COLORREF color)
+{
+    LegacyDialogTextDcScope dcScope(dc,LegacyRebarTextKind::TaskManagerDirectUi);
+    if (!dcScope.ready) return false;
+    if (!TaskManagerMica::Enabled() || !dc || !text || !count || count > 32768 ||
+        color == CLR_INVALID || GetMapMode(dc) != MM_TEXT || GetGraphicsMode(dc) != GM_COMPATIBLE ||
+        GetLayout(dc) != 0 || ((options & (ETO_CLIPPED | ETO_OPAQUE)) && !clip)) return false;
+    RECT bounds{};
+    if (!ExtTextOutTextBounds(dc,x,y,options,text,count,advances,&bounds) ||
+        ((options & ETO_CLIPPED) && !IntersectRect(&bounds,&bounds,clip))) return false;
+    const int width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
+    if (width<=0 || height<=0 || width>4096 || height>512) return false;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=width;
+    info.bmiHeader.biHeight=-height;
+    info.bmiHeader.biPlanes=1;
+    info.bmiHeader.biBitCount=32;
+    struct Mask {
+        HDC dc=nullptr;
+        HBITMAP bitmap=nullptr;
+        HGDIOBJ previousBitmap=nullptr,previousFont=nullptr;
+        ~Mask() {
+            if (previousFont && previousFont!=HGDI_ERROR) SelectObject(dc,previousFont);
+            if (previousBitmap && previousBitmap!=HGDI_ERROR) SelectObject(dc,previousBitmap);
+            if (dc) DeleteDC(dc);
+            if (bitmap) DeleteObject(bitmap);
+        }
+    } mask;
+    void* bits=nullptr;
+    mask.bitmap=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+    mask.dc=mask.bitmap?CreateCompatibleDC(dc):nullptr;
+    if (!mask.dc || !bits) return false;
+    mask.previousBitmap=SelectObject(mask.dc,mask.bitmap);
+    mask.previousFont=SelectObject(mask.dc,GetCurrentObject(dc,OBJ_FONT));
+    if (!mask.previousBitmap || mask.previousBitmap==HGDI_ERROR ||
+        !mask.previousFont || mask.previousFont==HGDI_ERROR) return false;
+    auto* pixels=static_cast<DWORD*>(bits);
+    std::fill_n(pixels,static_cast<size_t>(width)*height,0u);
+    SetViewportOrgEx(mask.dc,-bounds.left,-bounds.top,nullptr);
+    const UINT align=GetTextAlign(dc);
+    SetTextAlign(mask.dc,align);
+    SetTextCharacterExtra(mask.dc,GetTextCharacterExtra(dc));
+    SetBkMode(mask.dc,TRANSPARENT);
+    SetBkColor(mask.dc,RGB(0,0,0));
+    SetTextColor(mask.dc,RGB(255,255,255));
+    POINT current{};
+    if ((align & TA_UPDATECP) && GetCurrentPositionEx(dc,&current))
+        MoveToEx(mask.dc,current.x,current.y,nullptr);
+    if ((options & ETO_OPAQUE) && !TaskManagerMica::PaintTextBackground(dc,clip,GetBkColor(dc)))
+        return false;
+    const bool previousNative=g_legacyRebarTextNative,previousGlow=g_glowEntry;
+    g_legacyRebarTextNative=g_glowEntry=true;
+    const BOOL drawn=ExtTextOutW_orig(mask.dc,x,y,options & ~ETO_OPAQUE,clip,text,count,advances);
+    g_legacyRebarTextNative=previousNative;
+    g_glowEntry=previousGlow;
+    if (!drawn || !GdiFlush()) return false;
+    if ((align & TA_UPDATECP) && GetCurrentPositionEx(mask.dc,&current))
+        MoveToEx(dc,current.x,current.y,nullptr);
+    for (size_t i=0,n=static_cast<size_t>(width)*height;i<n;++i) {
+        const DWORD p=pixels[i];
+        const BYTE coverage=static_cast<BYTE>((((p>>16)&255)+((p>>8)&255)+(p&255)+1)/3);
+        pixels[i]=TaskManagerMica::PremultipliedPixel(color,coverage);
+    }
+    const BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+    return AlphaBlend_orig && AlphaBlend_orig(dc,bounds.left,bounds.top,width,height,mask.dc,
+        bounds.left,bounds.top,width,height,blend)!=FALSE;
+}
+
 // Text a DirectUI page draws straight with ExtTextOutW (Performance's
 // figures and their labels): laid out as DrawText would at its origin.
 static bool TryDrawTaskManagerExtText(HDC hdc, LegacyRebarTextKind kind, int x, int y,
@@ -5320,6 +9399,7 @@ static bool TryDrawTaskManagerExtText(HDC hdc, LegacyRebarTextKind kind, int x, 
     if (!clip)
         return false;
     if ((options & ETO_OPAQUE) && nativeRect &&
+        !TaskManagerMica::PaintTextBackground(hdc, nativeRect, GetBkColor(hdc)) &&
         !ExtTextOutW_orig(hdc, 0, 0, ETO_OPAQUE, nativeRect, nullptr, 0, nullptr))
         return false;
     if (opaque) {
@@ -5327,7 +9407,8 @@ static bool TryDrawTaskManagerExtText(HDC hdc, LegacyRebarTextKind kind, int x, 
         RECT background = {};
         if (!ExtTextOutTextBounds(hdc, x, y, options, text, count, nullptr, &background, false) ||
             ((options & ETO_CLIPPED) && !IntersectRect(&background, &background, clip)) ||
-            !ExtTextOutW_orig(hdc, 0, 0, ETO_OPAQUE, &background, nullptr, 0, nullptr))
+            (!TaskManagerMica::PaintTextBackground(hdc, &background, GetBkColor(hdc)) &&
+             !ExtTextOutW_orig(hdc, 0, 0, ETO_OPAQUE, &background, nullptr, 0, nullptr)))
             return false;
     }
     INT result = 0;
@@ -5423,8 +9504,6 @@ static thread_local HWND t_scrollbarOwner = nullptr;
 
 // The list or header painting on this thread (its WM_PAINT, or a WM_PRINT/
 // WM_PRINTCLIENT capture such as smooth scrolling's), for its memory DCs.
-static thread_local HWND t_listPaintHwnd = nullptr;
-
 class ScrollbarOwnerScope {
 public:
     explicit ScrollbarOwnerScope(HWND owner) : previous_(t_scrollbarOwner)
@@ -5508,7 +9587,8 @@ static bool PaintScrollbarPart(HWND owner, HDC hdc, int iPartId, int iStateId, L
     if (iPartId == SBP_SIZEBOX) {
         HBRUSH br = GetCachedSolidBrush(bg);
         if (!br) return false;
-        return FillRect_orig(hdc, pRect, br) != 0;
+        return (TaskManagerMica::Enabled() && TaskManagerMica::WritePane(hdc, *pRect)) ||
+            FillRect_orig(hdc, pRect, br) != 0;
     }
 
     const int w = pRect->right - pRect->left;
@@ -5525,7 +9605,8 @@ static bool PaintScrollbarPart(HWND owner, HDC hdc, int iPartId, int iStateId, L
         HDC paintDC = paintBuffer.GetDC();
         HBRUSH br = GetCachedSolidBrush(bg);
         if (!br) return false;
-        FillRect_orig(paintDC, pRect, br);
+        if (!TaskManagerMica::Enabled() || !TaskManagerMica::WritePane(paintDC, *pRect))
+            FillRect_orig(paintDC, pRect, br);
         if (isHot) {
             const bool isVert = iPartId == SBP_UPPERTRACKVERT || iPartId == SBP_LOWERTRACKVERT;
             RoundedHdcGdipDrawLock gdipLock;
@@ -5549,7 +9630,8 @@ static bool PaintScrollbarPart(HWND owner, HDC hdc, int iPartId, int iStateId, L
         HDC paintDC = paintBuffer.GetDC();
         HBRUSH br = GetCachedSolidBrush(bg);
         if (!br) return false;
-        FillRect_orig(paintDC, pRect, br);
+        if (!TaskManagerMica::Enabled() || !TaskManagerMica::WritePane(paintDC, *pRect))
+            FillRect_orig(paintDC, pRect, br);
         const bool isVert = iPartId == SBP_THUMBBTNVERT;
         const FLOAT thumbW = (isHot ? 6.f : 2.f) * scale;
         const COLORREF color = isDisabled ? scrollbarDisabled :
@@ -5596,7 +9678,8 @@ static bool PaintScrollbarPart(HWND owner, HDC hdc, int iPartId, int iStateId, L
         HDC paintDC = paintBuffer.GetDC();
         HBRUSH bgBr = GetCachedSolidBrush(bg);
         if (!bgBr) return false;
-        FillRect_orig(paintDC, pRect, bgBr);
+        if (!TaskManagerMica::Enabled() || !TaskManagerMica::WritePane(paintDC, *pRect))
+            FillRect_orig(paintDC, pRect, bgBr);
         if (isInactive) {
             paintBuffer.Commit();
             return true;
@@ -5711,6 +9794,19 @@ static bool IsScrollbarSizeBox(HWND owner, const RECT& rect)
 
 static int WINAPI FillRect_hook(HDC dc, LPCRECT rect, HBRUSH brush)
 {
+    if (rect && TaskManagerMica::PaintScope(dc)) {
+        COLORREF color = CLR_INVALID;
+        const ULONG_PTR value = reinterpret_cast<ULONG_PTR>(brush);
+        if (value && value <= COLOR_MENUBAR + 1)
+            color = GetSysColor(static_cast<int>(value - 1));
+        else {
+            LOGBRUSH info{};
+            if (GetObjectW(brush, sizeof(info), &info) == sizeof(info) && info.lbStyle == BS_SOLID)
+                color = brush == GetStockObject(DC_BRUSH) ? GetDCBrushColor(dc) : info.lbColor;
+        }
+        if (TaskManagerMica::PaintBase(dc, rect, color))
+            return TRUE;
+    }
     if (rect && t_scrollbarOwner) {
         const HWND owner = ScrollbarOwnerFromDC(dc);
         if (IsScrollbarOwner(owner) && IsScrollbarSizeBox(owner, *rect)) {
@@ -5720,6 +9816,47 @@ static int WINAPI FillRect_hook(HDC dc, LPCRECT rect, HBRUSH brush)
         }
     }
     return FillRect_orig(dc, rect, brush);
+}
+
+static decltype(&BitBlt) BitBlt_orig = nullptr;
+static BOOL WINAPI BitBlt_hook(HDC dc, int x, int y, int width, int height,
+    HDC source, int sourceX, int sourceY, DWORD operation)
+{
+    const BOOL result = BitBlt_orig(dc, x, y, width, height, source, sourceX, sourceY, operation);
+    if (result && TaskManagerMica::Enabled()) {
+        if (HWND window = WindowFromDC(dc); window && InTaskManagerWindow(window))
+            TaskManagerMicaSurface::Schedule(window);
+    }
+    return result;
+}
+
+static BOOL WINAPI AlphaBlend_hook(HDC dc, int x, int y, int w, int h,
+    HDC source, int sx, int sy, int sw, int sh, BLENDFUNCTION function)
+{
+    BOOL result = FALSE;
+    bool handled = false;
+    if (!function.AlphaFormat && function.SourceConstantAlpha < 255 &&
+        function.BlendOp == AC_SRC_OVER && !function.BlendFlags &&
+        TaskManagerMica::PaintScope(dc) && TaskManagerPaintScope() &&
+        GetMapMode(source) == MM_TEXT && GetGraphicsMode(source) == GM_COMPATIBLE &&
+        GetLayout(source) == 0 && w > 0 && h > 0 && sw > 0 && sh > 0) {
+        // Color-only sources often contain alpha 0. GDI blends their RGB but
+        // can attenuate destination alpha: heatmaps and strokes then disappear
+        // or get forced opaque by the later repair. Treat the source as opaque
+        // before applying its requested SourceConstantAlpha to both channels.
+        if (!function.SourceConstantAlpha) return TRUE;
+        auto* state = TaskManagerMicaSurface::surface;
+        handled = state && state->opaqueBlend.Blend(dc,x,y,w,h,source,sx,sy,sw,sh,function);
+        if (handled) result = TRUE;
+    }
+    if (!handled) result = AlphaBlend_orig(dc,x,y,w,h,source,sx,sy,sw,sh,function);
+    if (result && TaskManagerMica::Enabled()) {
+        if (HWND owner = WindowFromDC(dc); owner && InTaskManagerWindow(owner))
+            TaskManagerMicaSurface::Schedule(owner);
+        else if (TaskManagerPaintScope() && TaskManagerMica::PaintScope(dc))
+            TaskManagerMicaSurface::Schedule(g_tlsPaintHwnd);
+    }
+    return result;
 }
 
 // user32 paints a window's bars from these calls as well as from its
@@ -6032,6 +10169,38 @@ static LRESULT CALLBACK HeaderSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
         const HWND previous = t_listPaintHwnd;
         t_listPaintHwnd = hwnd;
         const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        if (TaskManagerMica::Enabled()) {
+            const bool ownsDC=msg==WM_PAINT;
+            const HDC dc=ownsDC?GetDC(hwnd):reinterpret_cast<HDC>(wp);
+            RECT client{};
+            if (dc && GetClientRect(hwnd,&client) && client.bottom>client.top) {
+                const LONG thickness=(std::max)(1,MulDiv(1,GetDpiForWindow(hwnd),96));
+                // Past the last column the header fills a solid color of its own.
+                LONG end=client.left;
+                for (int column=0,items=Header_GetItemCount(hwnd);column<items;++column) {
+                    RECT item{};
+                    if (Header_GetItemRect(hwnd,column,&item)) end=(std::max)(end,item.right);
+                }
+                if (end<client.right)
+                    TaskManagerMica::WritePane(dc,RECT{end,client.top,client.right,client.bottom-thickness});
+                const RECT stroke{client.left,client.bottom-thickness,client.right,client.bottom};
+                // Reset the strip first so repainting never accumulates alpha.
+                TaskManagerMica::WritePane(dc,stroke);
+                const auto color=WinUI::ControlStrokeColorDefault(IsHwndDarkMode(hwnd));
+                TaskManagerMica::PaintFill(dc,stroke,(DWORD(color.alpha)<<24)|color.rgb,true);
+                const int count=Header_GetItemCount(hwnd);
+                for (int column=0;column+1<count;++column) {
+                    RECT item{};
+                    if (!Header_GetItemRect(hwnd,column,&item) || item.right<=client.left || item.right>=client.right)
+                        continue;
+                    const RECT divider{item.right-thickness,client.top,item.right,client.bottom};
+                    TaskManagerMica::WritePane(dc,divider);
+                    TaskManagerMica::PaintFill(dc,divider,(DWORD(color.alpha)<<24)|color.rgb,true);
+                }
+                TaskManagerMicaSurface::Schedule(hwnd);
+            }
+            if (ownsDC && dc) ReleaseDC(hwnd,dc);
+        }
         t_listPaintHwnd = previous;
         return result;
     }
@@ -6509,12 +10678,15 @@ static VOID DUI_STDCALL DuiElement_Paint_hook(void* self, HDC hdc,
         ShellCheckAnim::SelectionForget(self);
     const LPCRECT previousBounds = ShellCheckAnim::SelectionBeginPaint(self, updateRect);
     g_duiPaintElement = self;
+    TaskManagerSidebar::ObservePaint(self);
     TaskManagerDeferredFocus focusPaint(self, hdc, true);
     TaskManagerMemoryChart::Clip memoryChartClip(self, hdc, updateRect);
     DuiElement_Paint_orig(self, hdc, updateRect, clipRect, contentRect, childrenRect);
+    TaskManagerPerformanceCard::Observe(self, hdc, updateRect);
     focusPaint.Finish();
     ShellCheckAnim::SelectionEndPaint(self, hdc, previousBounds);
     g_duiPaintElement = previous;
+    if (!previous) TaskManagerMicaSurface::Schedule(g_tlsPaintHwnd);
 }
 
 static VOID DUI_STDCALL DuiElement_PaintBg_hook(void* self, HDC hdc, void* value,
@@ -6529,7 +10701,10 @@ static VOID DUI_STDCALL DuiElement_PaintBg_hook(void* self, HDC hdc, void* value
     TaskManagerMemoryChart::Clip memoryChartClip(self, hdc, rect, true);
     TaskManagerFocus::ChildBackgroundClip focusClip(self, hdc, rect);
     TaskManagerSidebar::CellBackgroundClip cellClip(self, hdc, rect);
+    const auto previous = t_micaBackgroundElement;
+    t_micaBackgroundElement = self;
     DuiElement_PaintBg_orig(self, hdc, value, rect, clipRect, excludeRect, targetRect);
+    t_micaBackgroundElement = previous;
 }
 
 static VOID DUI_STDCALL DuiElement_PaintBorder_hook(
@@ -6558,12 +10733,24 @@ static VOID DUI_STDCALL DuiElement_Fill_hook(void* self, HDC hdc, unsigned long 
                 bottom, useAlpha, focus->hasThickness ? &focus->thickness : nullptr))
             return;
     }
+    if (t_micaBackgroundElement == self && (!useAlpha || (color >> 24) == 255)) {
+        const RECT rect{left, top, right, bottom};
+        if (TaskManagerMica::PaintBase(hdc, &rect, color & 0xFFFFFF))
+            return;
+    }
+    if (TaskManagerMica::Enabled() && TaskManagerPaintScope()) {
+        const RECT rect{left, top, right, bottom};
+        if (TaskManagerMica::PaintFill(hdc, rect, color, useAlpha)) return;
+    }
     DuiElement_Fill_orig(self, hdc, color, left, top, right, bottom, useAlpha);
 }
 
 static VOID DUI_STDCALL DuiElement_OnDestroy_hook(void* self)
 {
     TaskManagerSidebar::ForgetChevron(self);
+    TaskManagerSidebar::ForgetEngineSelector(self);
+    TaskManagerSidebar::ForgetDevice(self);
+    TaskManagerPerformanceCard::Forget(self);
     TaskManagerFocus::Forget(self);
     ShellCheckAnim::OnElementDestroyed(self);
     DuiElement_OnDestroy_orig(self);
@@ -6576,12 +10763,41 @@ static BOOL WINAPI DUser_DeleteHandle_hook(HANDLE handle)
     return result;
 }
 
+
 // ── Theme and text hooks ────────────────────────────────────────────────
 
-// The expand chevron of a row is the TreeView glyph its element paints.
-static bool PaintChevronForTheme(HDC hdc, int part, int state, LPCRECT rect, LPCRECT clip)
+static bool PaintNativeHeaderBackground(HTHEME theme,HDC dc,int part,int state,LPCRECT rect,LPCRECT clip)
 {
-    if (!g_duiPaintElement || !rect)
+    if (!rect || (part!=HP_HEADERITEM && part!=HP_HEADERITEMLEFT && part!=HP_HEADERITEMRIGHT) ||
+        !TaskManagerMica::PaintScope(dc)) return false;
+    const auto& cls=GetCachedThemeClass(theme);
+    const size_t colon=cls.rfind(L':');
+    if (std::wstring_view(cls).substr(colon==std::wstring::npos?0:colon+1)!=L"Header") return false;
+    HWND header=WindowFromDC(dc);
+    if (!header) header=t_listPaintHwnd;
+    if (!header || !GetPropW(header,kCustomDrawProp) || !IsClassName(header,WC_HEADERW)) return false;
+    const int saved=SaveDC(dc);
+    if (!saved) return false;
+    if (clip) IntersectClipRect(dc,clip->left,clip->top,clip->right,clip->bottom);
+    bool painted=TaskManagerMica::WritePane(dc,*rect);
+    const bool hot=state==HIS_HOT || state==HIS_SORTEDHOT || state==HIS_ICONHOT || state==HIS_ICONSORTEDHOT;
+    const bool pressed=state==HIS_PRESSED || state==HIS_SORTEDPRESSED || state==HIS_ICONPRESSED || state==HIS_ICONSORTEDPRESSED;
+    if (painted && (hot || pressed)) {
+        const bool dark=IsHwndDarkMode(header);
+        const auto color=pressed?WinUI::SubtleFillColorTertiary(dark):WinUI::SubtleFillColorSecondary(dark);
+        painted=TaskManagerMica::PaintFill(dc,*rect,(DWORD(color.alpha)<<24)|color.rgb,true);
+    }
+    RestoreDC(dc,saved);
+    return painted;
+}
+
+// The expand chevron of a row is the TreeView glyph its element paints.
+static bool PaintChevronForTheme(HTHEME theme, HDC hdc, int part, int state, LPCRECT rect, LPCRECT clip)
+{
+    const std::wstring& cls=GetCachedThemeClass(theme);
+    const size_t colon=cls.rfind(L':');
+    if (!g_duiPaintElement || !rect ||
+        std::wstring_view(cls).substr(colon==std::wstring::npos?0:colon+1)!=L"TreeView")
         return false;
     const int saved = clip ? SaveDC(hdc) : 0;
     if (saved)
@@ -6592,11 +10808,34 @@ static bool PaintChevronForTheme(HDC hdc, int part, int state, LPCRECT rect, LPC
     return painted;
 }
 
+// The GPU charts' engine selector chevron: a CommandModule button, drawn as a
+// selected ListView item while its menu is open. Its parent button paints the
+// backplate (TaskManagerSidebar), so the chevron's own native frame is skipped.
+static bool PaintEngineSelector(HTHEME theme, HDC hdc, int part, int state, LPCRECT rect, LPCRECT)
+{
+    void* const element = g_duiPaintElement;
+    if (!element || !hdc || !rect || !DuiElement_GetParent_orig || !TaskManagerSidebar::Enabled())
+        return false;
+    const std::wstring& cls = GetCachedThemeClass(theme);
+    const size_t colon = cls.rfind(L':');
+    const std::wstring_view name = std::wstring_view(cls).substr(colon == std::wstring::npos ? 0 : colon + 1);
+    void* const button = DuiElement_GetParent_orig(element);
+    if (name == L"CommandModule" && part == 3) {
+        if (TaskManagerSidebar::Classify(button) != TaskManagerSidebar::RowKind::Sidebar) return false;
+        TaskManagerSidebar::RememberEngineSelector(button);
+        return true;
+    }
+    return name == L"ListView" && part == LVP_LISTITEM && state == LISS_SELECTED &&
+        TaskManagerSidebar::IsEngineSelector(button);
+}
+
 static decltype(&DrawThemeBackground) DrawThemeBackground_orig = nullptr;
 static HRESULT WINAPI DrawThemeBackground_hook(HTHEME theme, HDC hdc, int part,
     int state, LPCRECT rect, LPCRECT clip)
 {
-    if (PaintChevronForTheme(hdc, part, state, rect, clip) ||
+    if (PaintNativeHeaderBackground(theme,hdc,part,state,rect,clip) ||
+        PaintChevronForTheme(theme, hdc, part, state, rect, clip) ||
+        PaintEngineSelector(theme, hdc, part, state, rect, clip) ||
         PaintListItemForTheme(theme, hdc, part, state, rect, clip) ||
         PaintScrollbarForTheme(theme, hdc, part, state, rect, clip))
         return S_OK;
@@ -6610,7 +10849,9 @@ static HRESULT WINAPI DrawThemeBackgroundEx_hook(HTHEME theme, HDC hdc, int part
     const LPCRECT clip = options && (options->dwFlags & DTBG_CLIPRECT)
         ? &options->rcClip : nullptr;
     if (!(options && (options->dwFlags & ~DTBG_CLIPRECT)) &&
-        (PaintChevronForTheme(hdc, part, state, rect, clip) ||
+        (PaintNativeHeaderBackground(theme,hdc,part,state,rect,clip) ||
+         PaintChevronForTheme(theme, hdc, part, state, rect, clip) ||
+         PaintEngineSelector(theme, hdc, part, state, rect, clip) ||
          PaintListItemForTheme(theme, hdc, part, state, rect, clip) ||
          PaintScrollbarForTheme(theme, hdc, part, state, rect, clip)))
         return S_OK;
@@ -6625,6 +10866,8 @@ static HRESULT DrawLinkThemeText(HTHEME theme, HDC dc, int part, int state,
     fixed.dwFlags |= DTT_TEXTCOLOR;
     fixed.crText = color;
     RECT bounds = *rect;
+    if (TryDrawTaskManagerThemeText(theme,dc,TaskManagerTextForDc(dc),part,state,
+            text,count,&bounds,flags,&fixed)) return S_OK;
     return DrawThemeTextEx_orig(theme, dc, part, state, text, count, flags, &bounds, &fixed);
 }
 
@@ -6664,8 +10907,9 @@ static int WINAPI DrawTextW_hook(HDC hdc, LPCWSTR text, int count, LPRECT rect, 
     if (const auto kind = TaskManagerTextForDc(hdc); kind != LegacyRebarTextKind::None) {
         INT drawn = 0;
         if (TryDrawTaskManagerText(hdc, kind, text, count, rect, format, &drawn,
-                link ? color : CLR_INVALID))
+                link ? color : CLR_INVALID)) {
             return drawn;
+        }
     }
     if (link) {
         const COLORREF previous = SetTextColor(hdc, color);
@@ -6681,12 +10925,21 @@ static int WINAPI DrawTextW_hook(HDC hdc, LPCWSTR text, int count, LPRECT rect, 
 static BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options, const RECT* rect,
     LPCWSTR text, UINT count, const INT* dx)
 {
+    if (!g_legacyRebarTextNative && (options & ETO_OPAQUE) &&
+        TaskManagerMica::PaintTextBackground(hdc, rect, GetBkColor(hdc))) {
+        options &= ~ETO_OPAQUE;
+        if (!count)
+            return TRUE;
+    }
     COLORREF color;
     const bool link = count && TaskManagerLinkTextColor(hdc, &color);
     if (const auto kind = TaskManagerTextForDc(hdc); kind != LegacyRebarTextKind::None) {
         if (TryDrawTaskManagerExtText(hdc, kind, x, y, options, rect, text, count, dx,
-                link ? color : CLR_INVALID))
+                link ? color : CLR_INVALID)) {
             return TRUE;
+        }
+        if (TryDrawTaskManagerNativeExtText(hdc,x,y,options,rect,text,count,dx,
+                link ? color : GetTextColor(hdc))) return TRUE;
     }
     if (link) {
         const COLORREF previous = SetTextColor(hdc, color);
@@ -6718,7 +10971,8 @@ static HRESULT WINAPI CloseThemeData_hook(HTHEME theme)
 // custom draw stages, which drive the row overlay and its pill motions.
 static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (msg != WM_NOTIFY || !lp || !g_settings.RoundedButtons)
+    if (msg != WM_NOTIFY || !lp ||
+        (!g_settings.RoundedButtons && !TaskManagerTextEnabled()))
         return SendMessageW_orig(hwnd, msg, wp, lp);
     NMHDR* nm = reinterpret_cast<NMHDR*>(lp);
     if (!IsListViewWindow(nm->hwndFrom))
@@ -6746,10 +11000,17 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 static void ObserveTaskManagerWindow(HWND window);
 
 // Task Manager switches its app theme by setting the attribute again.
-static decltype(&DwmSetWindowAttribute) DwmSetWindowAttribute_orig = nullptr;
 static HRESULT WINAPI DwmSetWindowAttribute_hook(HWND hwnd, DWORD attribute,
     LPCVOID value, DWORD size)
 {
+    if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
+        hwnd == TaskManagerMica::window && TaskManagerMica::applied &&
+        TaskManagerMica::Enabled() &&
+        attribute == DWMWA_SYSTEMBACKDROP_TYPE && value && size == sizeof(DWORD)) {
+        TaskManagerMica::nativeBackdrop = *static_cast<const DWORD*>(value);
+        const DWORD mica = 2;
+        return DwmSetWindowAttribute_orig(hwnd, attribute, &mica, sizeof(mica));
+    }
     const HRESULT result = DwmSetWindowAttribute_orig(hwnd, attribute, value, size);
     if (attribute == DWMWA_USE_IMMERSIVE_DARK_MODE || attribute == 19) {
         wchar_t name[32];
@@ -6761,6 +11022,88 @@ static HRESULT WINAPI DwmSetWindowAttribute_hook(HWND hwnd, DWORD attribute,
         g_roundedSelectionHighContrast.store(SysHighContrastEnabled(), std::memory_order_release);
     }
     return result;
+}
+
+static HRESULT WINAPI DwmExtendFrameIntoClientArea_hook(HWND hwnd, const MARGINS* margins)
+{
+    if (hwnd == g_taskManagerWindow.load(std::memory_order_acquire) && margins &&
+        GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
+        if (TaskManagerMica::window != hwnd) {
+            TaskManagerMica::window = hwnd;
+            TaskManagerMica::applied = false;
+        }
+        TaskManagerMica::nativeMargins = *margins;
+        if (TaskManagerMica::applied && TaskManagerMica::Enabled()) {
+            const MARGINS full{-1, -1, -1, -1};
+            return DwmExtendFrameIntoClientArea_orig(hwnd, &full);
+        }
+    }
+    return DwmExtendFrameIntoClientArea_orig(hwnd, margins);
+}
+
+static BOOL WINAPI SetLayeredWindowAttributes_hook(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags)
+{
+    HWND root = g_taskManagerWindow.load(std::memory_order_acquire);
+    if (!root && !g_directUiUnloading.load(std::memory_order_acquire)) {
+        const HWND candidate = GetAncestor(hwnd,GA_ROOT);
+        wchar_t name[64]{};
+        if (candidate && GetWindowThreadProcessId(candidate,nullptr)==GetCurrentThreadId() &&
+            GetClassNameW(candidate,name,ARRAYSIZE(name)) && !wcscmp(name,L"TaskManagerWindow")) {
+            ObserveTaskManagerWindow(candidate);
+            root = candidate;
+        }
+    }
+    auto* state = root && GetWindowThreadProcessId(root, nullptr) == GetCurrentThreadId()
+        ? TaskManagerMicaSurface::surface : nullptr;
+    if (!state && root && GetWindowThreadProcessId(root,nullptr)==GetCurrentThreadId() &&
+        g_micaPaneRequested.load(std::memory_order_acquire) &&
+        g_micaHooksReady.load(std::memory_order_acquire) &&
+        !g_directUiUnloading.load(std::memory_order_acquire)) {
+        wchar_t name[64]{};
+        if (GetClassNameW(hwnd,name,ARRAYSIZE(name)) && !wcscmp(name,L"NativeHWNDHost")) {
+            if (!TaskManagerMica::Enabled()) TaskManagerMica::Refresh(root);
+            if (TaskManagerMica::Enabled() && !((flags & LWA_ALPHA) && !alpha)) {
+                // Establish the proxy before the first native visible frame,
+                // rather than waiting for a later BeginPaint to discover it.
+                const BOOL result = SetLayeredWindowAttributes_orig(hwnd,0,1,LWA_ALPHA);
+                if (!result) return result;
+                TaskManagerMicaSurface::Refresh(root,true);
+                state = TaskManagerMicaSurface::surface;
+                if (!state || state->source!=hwnd)
+                    return SetLayeredWindowAttributes_orig(hwnd,key,alpha,flags);
+                state->dimmed = true;
+            }
+        }
+    }
+    if (TaskManagerMica::Enabled() && state && state->source == hwnd) {
+        if (flags & LWA_COLORKEY) state->nativeKey = key;
+        if (flags & LWA_ALPHA) state->nativeAlpha = alpha;
+        state->nativeFlags = flags;
+        if ((flags & LWA_ALPHA) && !alpha) {
+            if (TaskManagerMicaXaml::NavigationMoving() && TaskManagerMicaXaml::NativePageActive()) {
+                const BOOL result = SetLayeredWindowAttributes_orig(hwnd, 0, 1, LWA_ALPHA);
+                if (result) {
+                    state->dimmed = true;
+                    state->transitionHidden = true;
+                    state->transitionHiddenAt = GetTickCount64();
+                    TaskManagerMicaSurface::Schedule();
+                    return result;
+                }
+            }
+            state->dimmed = false;
+            state->transitionHidden = false;
+            ShowWindow(state->renderer, SW_HIDE);
+            return SetLayeredWindowAttributes_orig(hwnd, key, alpha, flags);
+        }
+        state->transitionHidden = false;
+        // A page can hide the host with alpha 0 and show it again with 255.
+        // Intercept that first visible frame too, before Present runs.
+        const BOOL result = SetLayeredWindowAttributes_orig(hwnd, 0, 1, LWA_ALPHA);
+        state->dimmed = result != FALSE;
+        if (result) TaskManagerMicaSurface::Schedule();
+        return result;
+    }
+    return SetLayeredWindowAttributes_orig(hwnd, key, alpha, flags);
 }
 
 // ── Charts ──────────────────────────────────────────────────────────────
@@ -6784,6 +11127,8 @@ static HDC WINAPI BeginPaint_hook(HWND hwnd, LPPAINTSTRUCT paint)
             !wcscmp(name, L"TaskManagerWindow"))
             ObserveTaskManagerWindow(root);
     }
+    if (TaskManagerMica::Enabled() && !TaskManagerMicaSurface::surface && InTaskManagerWindow(hwnd))
+        TaskManagerMicaSurface::Refresh(g_taskManagerWindow.load(std::memory_order_acquire), true);
     const HDC dc = BeginPaint_orig(hwnd, paint);
     if (dc) {
         if (t_paintDepth < ARRAYSIZE(t_paintStack))
@@ -6803,6 +11148,7 @@ static BOOL WINAPI EndPaint_hook(HWND hwnd, const PAINTSTRUCT* paint)
     if (t_taskManagerChartPaint == hwnd)
         t_taskManagerChartPaint = nullptr;
     const BOOL result = EndPaint_orig(hwnd, paint);
+    TaskManagerMicaSurface::Schedule(hwnd);
     if (t_paintDepth) {
         --t_paintDepth;
         g_tlsPaintHwnd = t_paintDepth && t_paintDepth <= ARRAYSIZE(t_paintStack)
@@ -6892,11 +11238,169 @@ static BOOL CALLBACK ChartMaskRemoveTop(HWND hwnd, LPARAM)
     return TRUE;
 }
 
+// Task Manager sizes its summary views without leaving the maximized state:
+// a maximized window that doesn't fill its monitor, square and without a
+// shadow. The window is restored in place, and maximized again on the way
+// back.
+namespace TaskManagerSummaryPlacement {
+
+static HWND window = nullptr;
+static bool unzoomed = false;
+static RECT normal{};
+
+// Placements are in workspace coordinates.
+static POINT WorkspaceOffset(HWND hwnd)
+{
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info)) return {};
+    return {info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top};
+}
+
+static bool FillsWorkArea(HWND hwnd)
+{
+    RECT frame{};
+    MONITORINFO info{sizeof(info)};
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame))) ||
+        !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info))
+        return true;
+    // An auto-hidden taskbar can leave a few pixels uncovered.
+    const int slack = MulDiv(4, GetDpiForWindow(hwnd), USER_DEFAULT_SCREEN_DPI);
+    return frame.left <= info.rcWork.left + slack && frame.top <= info.rcWork.top + slack &&
+        frame.right >= info.rcWork.right - slack && frame.bottom >= info.rcWork.bottom - slack;
+}
+
+// After a view switch.
+static void Sync(HWND hwnd)
+{
+    if (hwnd != window) {
+        window = hwnd;
+        unzoomed = false;
+    }
+    const bool summary = TaskManagerMica::SummaryView(hwnd);
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    if (IsIconic(hwnd) || !GetWindowPlacement(hwnd, &placement)) return;
+    if (IsZoomed(hwnd) && !FillsWorkArea(hwnd)) {
+        RECT rect;
+        if (!GetWindowRect(hwnd, &rect)) return;
+        if (summary && !unzoomed) {
+            normal = placement.rcNormalPosition;
+            unzoomed = true;
+        }
+        const POINT offset = WorkspaceOffset(hwnd);
+        OffsetRect(&rect, -offset.x, -offset.y);
+        placement.flags = 0;
+        placement.showCmd = SW_SHOWNOACTIVATE;
+        placement.rcNormalPosition = rect;
+        SetWindowPlacement(hwnd, &placement);
+        // The maximized position hides the resize borders off the monitor;
+        // the visible frame comes back onto the work area.
+        RECT frame{};
+        MONITORINFO info{sizeof(info)};
+        if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame))) &&
+            GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info) &&
+            GetWindowRect(hwnd, &rect)) {
+            const LONG dx = (std::max)(0L, info.rcWork.left - frame.left);
+            const LONG dy = (std::max)(0L, info.rcWork.top - frame.top);
+            if (dx || dy)
+                SetWindowPos(hwnd, nullptr, rect.left + dx, rect.top + dy, 0, 0, SWP_NOSIZE |
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+    } else if (!summary && unzoomed) {
+        unzoomed = false;
+        if (IsZoomed(hwnd)) return;
+        placement.flags = 0;
+        placement.showCmd = SW_SHOWMAXIMIZED;
+        placement.rcNormalPosition = normal;
+        SetWindowPlacement(hwnd, &placement);
+    }
+    if (!summary) unzoomed = false;
+}
+
+// At unload or close, the summary view goes back to Task Manager's own
+// state: maximized at its summary size.
+static void Restore(HWND hwnd)
+{
+    if (hwnd != window || !unzoomed) return;
+    unzoomed = false;
+    RECT rect;
+    WINDOWPLACEMENT placement{sizeof(placement)};
+    if (!GetWindowRect(hwnd, &rect) || !GetWindowPlacement(hwnd, &placement) || IsZoomed(hwnd))
+        return;
+    placement.rcNormalPosition = normal;
+    // A minimized window stays minimized, and restores maximized.
+    if (IsIconic(hwnd)) {
+        placement.flags = WPF_RESTORETOMAXIMIZED;
+        placement.showCmd = SW_SHOWMINNOACTIVE;
+        SetWindowPlacement(hwnd, &placement);
+        return;
+    }
+    placement.flags = 0;
+    placement.showCmd = SW_SHOWMAXIMIZED;
+    SetWindowPlacement(hwnd, &placement);
+    SetWindowPos(hwnd, nullptr, rect.left, rect.top, rect.right - rect.left,
+        rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+}
+
+} // namespace TaskManagerSummaryPlacement
+
 // Windows' accent and high contrast can change without Task Manager
 // changing its app theme: its window hears them and repaints.
 static LRESULT CALLBACK TaskManagerWindowSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
     LPARAM lp, DWORD_PTR)
 {
+    if (g_micaFrameMsg && msg == g_micaFrameMsg) {
+        g_micaFramePosted.store(false,std::memory_order_release);
+        TaskManagerMicaSurface::Schedule();
+        return 0;
+    }
+    if (TaskManagerMica::acrylic) {
+        // DWM shows the backdrop of active frames only: the window still
+        // deactivates, with its frame active. The frame is DWM's, and a
+        // painted one covers the client's top edge (-1: no repaint).
+        if (msg == WM_NCACTIVATE) {
+            DefSubclassProc(hwnd, msg, TRUE, -1);
+            return TRUE;
+        }
+        // The acrylic's tint covers the top resize border too: the client
+        // keeps it, as the window has no caption.
+        if (msg == WM_NCCALCSIZE && wp && !IsZoomed(hwnd)) {
+            auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
+            const LONG top = params->rgrc[0].top;
+            const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+            params->rgrc[0].top = top;
+            return result;
+        }
+        // A frame redraw paints over the top edge as well.
+        if (msg == WM_NCPAINT) return 0;
+    }
+    if (g_captionMsg && msg == g_captionMsg) {
+        TaskManagerSummaryPlacement::Sync(hwnd);
+        TaskManagerMica::RefreshCaption(hwnd);
+        return 0;
+    }
+    if (g_cardLayoutMsg && msg == g_cardLayoutMsg) {
+        TaskManagerPerformanceCard::ResizeHost();
+        return 0;
+    }
+    if (g_micaRefreshMsg && msg == g_micaRefreshMsg) {
+        if (wp) TaskManagerSummaryPlacement::Restore(hwnd);
+        TaskManagerPerformanceCard::Refresh(wp != 0);
+        TaskManagerMica::Refresh(hwnd, wp != 0);
+        return 0;
+    }
+    // Task Manager saves its placement as it closes.
+    if (msg == WM_CLOSE) TaskManagerSummaryPlacement::Restore(hwnd);
+    if (msg == WM_NCDESTROY) {
+        TaskManagerSummaryPlacement::window = nullptr;
+        TaskManagerMicaSurface::Refresh(hwnd, false);
+        TaskManagerMicaXaml::Refresh(false);
+        TaskManagerMicaXaml::Clear(true);
+        g_micaPaneActive.store(false, std::memory_order_release);
+        TaskManagerMica::applied = false;
+        TaskManagerMica::acrylic = false;
+        TaskManagerMica::window = nullptr;
+        g_taskManagerWindow.store(nullptr, std::memory_order_release);
+    }
     const bool accent = msg == WM_DWMCOLORIZATIONCOLORCHANGED || msg == WM_SYSCOLORCHANGE ||
         (msg == WM_SETTINGCHANGE && lp &&
          (!lstrcmpW(reinterpret_cast<LPCWSTR>(lp), L"ImmersiveColorSet") ||
@@ -6909,6 +11413,23 @@ static LRESULT CALLBACK TaskManagerWindowSubclassProc(HWND hwnd, UINT msg, WPARA
         RedrawWindow(hwnd, nullptr, nullptr,
             RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
     }
+    if (msg == WM_SETTINGCHANGE || msg == WM_THEMECHANGED || msg == WM_DWMCOMPOSITIONCHANGED)
+        TaskManagerMica::Refresh(hwnd);
+    if (msg == WM_STYLECHANGED && static_cast<int>(wp) == GWL_STYLE) {
+        const auto* change = reinterpret_cast<const STYLESTRUCT*>(lp);
+        const bool was = (change->styleOld & WS_CAPTION) != WS_CAPTION;
+        const bool summary = TaskManagerMica::SummaryView(hwnd);
+        if (was != summary) {
+            TaskManagerMicaXaml::SummaryViewChanged(summary);
+            TaskManagerMica::SyncBackdrop(hwnd);
+        }
+        // After the view switch is done: a print during it changes nothing,
+        // and Task Manager sizes the window after the style.
+        if (g_captionMsg && (was != summary || (summary && TaskManagerMica::applied)))
+            PostMessageW(hwnd, g_captionMsg, 0, 0);
+    }
+    if (msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW || msg == WM_DPICHANGED)
+        TaskManagerMicaSurface::Refresh(hwnd, TaskManagerMica::Enabled());
     return result;
 }
 
@@ -6923,8 +11444,11 @@ static void ObserveTaskManagerWindow(HWND window)
     if (g_directUiUnloading.load(std::memory_order_acquire) ||
         g_subclassedTaskManagerWindow.load(std::memory_order_acquire) == window)
         return;
-    if (WindhawkUtils::SetWindowSubclassFromAnyThread(window, TaskManagerWindowSubclassProc, 0))
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(window, TaskManagerWindowSubclassProc, 0)) {
         g_subclassedTaskManagerWindow.store(window, std::memory_order_release);
+        PostMessageW(window, g_micaRefreshMsg, 0, 0);
+        if (g_captionMsg) PostMessageW(window, g_captionMsg, 0, 0);
+    }
 }
 
 // DirectUI paints into memory DCs, whose window can't be told from the DC:
@@ -6989,6 +11513,10 @@ static bool DirectUiInit()
         "?GetExtent@Element@DirectUI@@QAEPBUtagSIZE@@PAPAVValue@2@@Z", &TaskManagerSidebar::getExtent);
     DuiGetter(dui70, "?GetLocation@Element@DirectUI@@QEAAPEBUtagPOINT@@PEAPEAVValue@2@@Z",
         "?GetLocation@Element@DirectUI@@QAEPBUtagPOINT@@PAPAVValue@2@@Z", &TaskManagerSidebar::getLocation);
+    DuiGetter(dui70, "?GetPadding@Element@DirectUI@@QEAAPEBUtagRECT@@PEAPEAVValue@2@@Z",
+        "?GetPadding@Element@DirectUI@@QAEPBUtagRECT@@PAPAVValue@2@@Z", &TaskManagerPerformanceCard::getPadding);
+    DuiGetter(dui70, "?SetPadding@Element@DirectUI@@QEAAJHHHH@Z",
+        "?SetPadding@Element@DirectUI@@QAEJHHHH@Z", &TaskManagerPerformanceCard::setPadding);
     DuiGetter(dui70, "?GetMouseWithin@Element@DirectUI@@QEAA_NXZ",
         "?GetMouseWithin@Element@DirectUI@@QAE_NXZ", &TaskManagerSidebar::mouseWithin);
     if (!DuiElement_GetID_orig || !DuiElement_GetParent_orig || !DuiElement_GetClass_orig) {
@@ -7042,26 +11570,83 @@ static bool DirectUiInit()
 
 static void LoadSettings()
 {
+    g_micaPaneRequested.store(Wh_GetIntSetting(L"MicaPane") != 0, std::memory_order_release);
+    g_summaryAcrylic.store(Wh_GetIntSetting(L"SummaryAcrylic") != 0, std::memory_order_release);
     g_settings.RoundedButtons = Wh_GetIntSetting(L"RoundedVisuals") != 0;
     g_settings.AnimatedArrows = Wh_GetIntSetting(L"AnimatedChevrons") != 0;
     const auto focus = WindhawkUtils::StringSetting::make(L"FocusIndicator");
     g_settings.ModernFocusRect = !wcscmp(focus, L"modern") ? 0
         : !wcscmp(focus, L"hidden") ? 1 : -1;
     g_settings.TaskManagerTextDirectWrite = Wh_GetIntSetting(L"DirectWriteText") != 0;
+    g_settings.NavigationPaneAnimation = Wh_GetIntSetting(L"NavigationPaneAnimation") != 0;
+    g_settings.NavigationPaneAdaptive = Wh_GetIntSetting(L"NavigationPaneAdaptive") != 0;
+    g_settings.PageTransitions = Wh_GetIntSetting(L"PageTransitions") != 0;
+}
+
+static thread_local bool g_navigationPositionCall=false;
+struct NavigationPositionCall {
+    bool nested=std::exchange(g_navigationPositionCall,true);
+    ~NavigationPositionCall(){g_navigationPositionCall=nested;}
+};
+static BOOL WINAPI SetWindowPos_hook(HWND window,HWND after,int x,int y,int width,int height,UINT flags)
+{
+    NavigationPositionCall call;
+    try {if (!call.nested) TaskManagerMicaXaml::AdjustNavigationWindow(window,x,y,width,height,flags);}
+    catch (...) {Wh_Log(L"Navigation pane: SetWindowPos adjustment failed");}
+    return SetWindowPos_orig(window,after,x,y,width,height,flags);
+}
+
+static HDWP WINAPI DeferWindowPos_hook(HDWP batch,HWND window,HWND after,int x,int y,int width,int height,UINT flags)
+{
+    NavigationPositionCall call;
+    try {if (!call.nested) TaskManagerMicaXaml::AdjustNavigationWindow(window,x,y,width,height,flags);}
+    catch (...) {Wh_Log(L"Navigation pane: DeferWindowPos adjustment failed");}
+    return DeferWindowPos_orig(batch,window,after,x,y,width,height,flags);
+}
+
+static int WINAPI SetWindowRgn_hook(HWND window,HRGN region,BOOL redraw)
+{
+    const HRGN requested=region;
+    try {
+        if (TaskManagerMicaXaml::AdjustNavigationRegion(window,region)) {
+            // The requested region now waits in the pane state.
+            const int result=SetWindowRgn_orig(window,region,redraw);
+            if (result) return result;
+            DeleteObject(region);
+            TaskManagerMicaXaml::ReleaseNavigationRegion(requested);
+        }
+    } catch (...) {Wh_Log(L"Navigation pane: SetWindowRgn adjustment failed");}
+    return SetWindowRgn_orig(window,requested,redraw);
+}
+
+static BOOL WINAPI MoveWindow_hook(HWND window,int x,int y,int width,int height,BOOL repaint)
+{
+    UINT flags=0;
+    NavigationPositionCall call;
+    try {if (!call.nested) TaskManagerMicaXaml::AdjustNavigationWindow(window,x,y,width,height,flags);}
+    catch (...) {Wh_Log(L"Navigation pane: MoveWindow adjustment failed");}
+    return MoveWindow_orig(window,x,y,width,height,repaint);
 }
 
 template <class T>
-static void HookExport(T target, T hook, T* original, const wchar_t* name)
+static bool HookExport(T target, T hook, T* original, const wchar_t* name)
 {
-    if (!WindhawkUtils::SetFunctionHook(target, hook, original))
+    const bool ok = WindhawkUtils::SetFunctionHook(target, hook, original);
+    if (!ok)
         Wh_Log(L"Failed to hook %s", name);
+    return ok;
 }
 
 BOOL Wh_ModInit()
 {
     LoadSettings();
+    g_micaRefreshMsg = RegisterWindowMessageW(L"TaskManagerModernizer.MicaRefresh");
+    g_cardLayoutMsg = RegisterWindowMessageW(L"TaskManagerModernizer.CardLayout");
+    g_captionMsg = RegisterWindowMessageW(L"TaskManagerModernizer.Caption");
+    g_micaFrameMsg = RegisterWindowMessageW(L"TaskManagerModernizer.MicaFrame");
     g_listPaddingMsg = RegisterWindowMessageW(L"TaskManagerModernizer.ListPadding");
     TimerInitialize();
+
     g_roundedSelectionHighContrast.store(SysHighContrastEnabled(), std::memory_order_release);
     EnsureD2DFactory();
     GlyphDetectFont();
@@ -7074,6 +11659,11 @@ BOOL Wh_ModInit()
             &DuiElement_PaintStringContent_orig))
         Wh_Log(L"DirectUI: string content hook unavailable; DirectUI text stays native");
     ChartHooksInit();
+    const bool positionHook=HookExport(SetWindowPos,SetWindowPos_hook,&SetWindowPos_orig,L"SetWindowPos");
+    const bool deferHook=HookExport(DeferWindowPos,DeferWindowPos_hook,&DeferWindowPos_orig,L"DeferWindowPos");
+    const bool moveHook=HookExport(MoveWindow,MoveWindow_hook,&MoveWindow_orig,L"MoveWindow");
+    HookExport(SetWindowRgn,SetWindowRgn_hook,&SetWindowRgn_orig,L"SetWindowRgn");
+    g_navigationMotionHooksReady.store(positionHook && deferHook && moveHook,std::memory_order_release);
     HookExport(DrawThemeBackground, DrawThemeBackground_hook, &DrawThemeBackground_orig,
         L"DrawThemeBackground");
     HookExport(DrawThemeBackgroundEx, DrawThemeBackgroundEx_hook, &DrawThemeBackgroundEx_orig,
@@ -7086,6 +11676,17 @@ BOOL Wh_ModInit()
     HookExport(EndPaint, EndPaint_hook, &EndPaint_orig, L"EndPaint");
     HookExport(DwmSetWindowAttribute, DwmSetWindowAttribute_hook, &DwmSetWindowAttribute_orig,
         L"DwmSetWindowAttribute");
+    const bool frameHook = HookExport(DwmExtendFrameIntoClientArea, DwmExtendFrameIntoClientArea_hook,
+        &DwmExtendFrameIntoClientArea_orig, L"DwmExtendFrameIntoClientArea");
+    const bool layeredHook = HookExport(SetLayeredWindowAttributes, SetLayeredWindowAttributes_hook,
+        &SetLayeredWindowAttributes_orig, L"SetLayeredWindowAttributes");
+    const bool blitHook = HookExport(BitBlt, BitBlt_hook, &BitBlt_orig, L"BitBlt");
+    // Taskmgr, dui70 and duser import GdiAlphaBlend directly. Hook its shared
+    // implementation so calls through msimg32's AlphaBlend wrapper also pass here.
+    const HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
+    const auto alphaBlend = gdi ? reinterpret_cast<decltype(AlphaBlend_orig)>(
+        GetProcAddress(gdi,"GdiAlphaBlend")) : nullptr;
+    const bool alphaHook = alphaBlend && HookExport(alphaBlend, AlphaBlend_hook, &AlphaBlend_orig, L"GdiAlphaBlend");
     HookExport(CloseThemeData, CloseThemeData_hook, &CloseThemeData_orig, L"CloseThemeData");
     HookExport(SendMessageW, SendMessageW_hook, &SendMessageW_orig, L"SendMessageW");
     HookExport(FillRect, FillRect_hook, &FillRect_orig, L"FillRect");
@@ -7097,6 +11698,8 @@ BOOL Wh_ModInit()
     HookScrollbarApi<SetScrollRange>(SetScrollRange);
     HookScrollbarApi<ShowScrollBar>(ShowScrollBar);
     HookScrollbarApi<EnableScrollBar>(EnableScrollBar);
+    g_micaHooksReady.store(frameHook && layeredHook && blitHook && alphaHook &&
+        DwmSetWindowAttribute_orig && FillRect_orig, std::memory_order_release);
     return TRUE;
 }
 
@@ -7113,11 +11716,14 @@ void Wh_ModAfterInit()
         g_duiElementLifetimeLive.store(true, std::memory_order_release);
     if (DUser_DeleteHandle_orig)
         g_duserDeleteHandleLive.store(true, std::memory_order_release);
+    TaskManagerMicaXaml::Start();
 }
 
 void Wh_ModSettingsChanged()
 {
     LoadSettings();
+    if (HWND window = g_subclassedTaskManagerWindow.load(std::memory_order_acquire))
+        SendMessageTimeoutW(window, g_micaRefreshMsg, 0, 0, SMTO_ABORTIFHUNG, 2000, nullptr);
     EnumWindows(ReapplyListsTop, 0);
     // Text drawn before the change is in the raster cache.
     ShellTextRasterConfigure();
@@ -7127,11 +11733,15 @@ void Wh_ModSettingsChanged()
 void Wh_ModBeforeUninit()
 {
     g_directUiUnloading.store(true, std::memory_order_release);
+    TaskManagerMicaXaml::Stop();
     g_lazyFeatureHooksUnloading.store(true, std::memory_order_release);
     g_shellTextRasterUnloading.store(true, std::memory_order_release);
     ShellCheckAnim::BeforeUninit();
-    if (HWND window = g_subclassedTaskManagerWindow.exchange(nullptr); window && IsWindow(window))
+    if (HWND window = g_subclassedTaskManagerWindow.exchange(nullptr); window && IsWindow(window)) {
+        // No timeout: the renderer window's procedure lives in this module.
+        SendMessageW(window, g_micaRefreshMsg, 1, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskManagerWindowSubclassProc);
+    }
     // The lists go back to their native paint, with Win32 Modernizer's
     // markers gone.
     EnumWindows(ReleaseListsTop, 0);
@@ -7139,6 +11749,7 @@ void Wh_ModBeforeUninit()
 
 void Wh_ModUninit()
 {
+    TaskManagerMicaSurface::Unregister();
     // GDI+ doesn't start again once the shutdowns below ran.
     g_gdipUnloading.store(true, std::memory_order_release);
     EnumWindows(ChartMaskRemoveTop, 0);
