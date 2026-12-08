@@ -28,7 +28,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 ## Features
 
 - **Mica sidebar** - replaces the navigation pane with Home, your Quick access **favorites** as a grid of tiles, your **drives**, a **shelf** and a Settings button. Collapse it to an icon rail with the button left of the tabs or **Ctrl+B**, or hide every section to keep only the panel.
-- **Your own Home page** - pin folders, files, apps, commands and websites, grouped by type, with custom names, icons, arguments and *Run as administrator*.
+- **Your own Home page** - pin folders, files, apps, commands and websites, optionally grouped by type, with custom names, icons, arguments and *Run as administrator*.
 - **Rounded content panel** - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it.
 - **Themes** - 20 accent and tint themes (Windows, Arke orange, Blue, Ocean, Midnight, Mocha, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.
 - **Shelf** - drop files on it from any window and drag them out again into another folder later.
@@ -969,9 +969,6 @@ void LoadSettings() {
     LoadCustomMenuItems();
     Settings s;
     s.sidebarWidth = std::clamp(Wh_GetIntSetting(L"sidebarWidth"), 120, 600);
-    // Left by the sidebar resizing, which was removed.
-    Wh_DeleteValue(L"widthOverride.value");
-    Wh_DeleteValue(L"widthOverride.over");
 
     PCWSTR backdrop = Wh_GetStringSetting(L"backdrop");
     if (wcscmp(backdrop, L"micaAlt") == 0)
@@ -1589,95 +1586,6 @@ int SelectionRadiusPx() {
     return MulDiv(g_settings.selectionRadius, t_dpi, 96);
 }
 
-// Set while DirectUI paints the drag-selection rectangle.
-thread_local bool t_paintingMarquee;
-
-// Diagnostics: how the file list draws, written to
-// %TEMP%\explorer-new-look-diag.txt. Used while developing.
-namespace Diag {
-constexpr bool kEnabled = true;
-std::mutex g_mutex;
-std::map<std::wstring, int> g_entries;
-ULONGLONG g_lastWrite;
-
-void Note(std::wstring const& key) {
-    if (!kEnabled)
-        return;
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_entries.size() < 400 || g_entries.count(key))
-        g_entries[key]++;
-}
-
-std::wstring WindowDescription(HWND hWnd) {
-    WCHAR name[64] = L"-";
-    WCHAR parent[64] = L"-";
-    if (hWnd) {
-        GetClassNameW(hWnd, name, ARRAYSIZE(name));
-        if (HWND p = GetParent(hWnd))
-            GetClassNameW(p, parent, ARRAYSIZE(parent));
-    }
-    return std::wstring(name) + L"<" + parent;
-}
-
-void Flush() {
-    if (!kEnabled)
-        return;
-    ULONGLONG now = GetTickCount64();
-    std::wstring text;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        if (now - g_lastWrite < 3000)
-            return;
-        g_lastWrite = now;
-        for (auto const& [key, count] : g_entries) {
-            text += key;
-            text += L"  x";
-            text += std::to_wstring(count);
-            text += L"\r\n";
-        }
-    }
-    WCHAR path[MAX_PATH];
-    DWORD length = GetTempPathW(ARRAYSIZE(path), path);
-    if (!length || length > MAX_PATH - 40)
-        return;
-    wcscat_s(path, L"explorer-new-look-diag.txt");
-    HANDLE file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                              CREATE_ALWAYS, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return;
-    int bytes = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
-                                    nullptr, 0, nullptr, nullptr);
-    std::string utf8(bytes, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
-                        utf8.data(), bytes, nullptr, nullptr);
-    DWORD written;
-    WriteFile(file, utf8.data(), (DWORD)utf8.size(), &written, nullptr);
-    CloseHandle(file);
-}
-}  // namespace Diag
-
-void NoteThemeDraw(HTHEME theme, HDC hdc, int partId, int stateId,
-                   const RECT* rect, PCWSTR api) {
-    if (!Diag::kEnabled || t_attachedWindows <= 0 || !hdc)
-        return;
-    WCHAR className[96] = L"?";
-    if (g_getThemeClass)
-        g_getThemeClass(theme, className, ARRAYSIZE(className));
-    WCHAR key[300];
-    swprintf_s(key, ARRAYSIZE(key), L"%s %s part=%d state=%d h=%d wnd=%s%s",
-               api, className, partId, stateId,
-               rect ? (int)(rect->bottom - rect->top) : -1,
-               Diag::WindowDescription(WindowFromDC(hdc)).c_str(),
-               t_paintingMarquee ? L" [marquee]" : L"");
-    Diag::Note(key);
-    if (partId == 1 && rect) {
-        swprintf_s(key, ARRAYSIZE(key), L"listitem rect l=%d w=%d padL=%d padR=%d",
-                   (int)rect->left, (int)(rect->right - rect->left),
-                   g_settings.itemPaddingLeft, g_settings.itemPaddingRight);
-        Diag::Note(key);
-    }
-}
-
 BYTE PanelDarkAlpha();
 COLORREF GlassTint();
 std::atomic<COLORREF> g_viewKey{RGB(0x19, 0x19, 0x19)};
@@ -1856,14 +1764,6 @@ bool TryDrawListItem(HTHEME theme,
                               alpha);
     }
 
-    // The drag-selection rectangle, when DirectUI draws it with a theme part.
-    if (t_paintingMarquee) {
-        if (!g_settings.roundedMarquee)
-            return false;
-        int radius = std::max(2, SelectionRadiusPx() - MulDiv(2, t_dpi, 96));
-        return NinePatch::Draw(hdc, *rect, NinePatch::kMarquee, radius, clip);
-    }
-
     if (!g_settings.roundedSelection)
         return false;
 
@@ -1910,7 +1810,6 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME theme,
                                         int stateId,
                                         const RECT* rect,
                                         const RECT* clip) {
-    NoteThemeDraw(theme, hdc, partId, stateId, rect, L"DTB");
     if (TryDrawListItem(theme, hdc, partId, stateId, rect, clip))
         return S_OK;
     return DrawThemeBackground_Original(theme, hdc, partId, stateId, rect,
@@ -1928,7 +1827,6 @@ HRESULT WINAPI DrawThemeBackgroundEx_Hook(HTHEME theme,
     const RECT* clip =
         options && (options->dwFlags & DTBG_CLIPRECT) ? &options->rcClip
                                                        : nullptr;
-    NoteThemeDraw(theme, hdc, partId, stateId, rect, L"DTBEx");
     if (TryDrawListItem(theme, hdc, partId, stateId, rect, clip))
         return S_OK;
     return DrawThemeBackgroundEx_Original(theme, hdc, partId, stateId, rect,
@@ -1992,7 +1890,6 @@ void WINAPI Element_Paint_Hook(void* element,
     // Drawn by the mod instead of DirectUI: a rounded fill and border. The
     // out rectangles, when requested, are left empty, as for an element
     // without a border or content.
-    Diag::Note(L"marquee paint");
     int radius = std::max(2, MulDiv(4, t_dpi, 96));
     if (skipBorder)
         SetRectEmpty(skipBorder);
@@ -2106,11 +2003,18 @@ void Apply(void* layout) {
             auto it = g_baseForPadded.find(current);
             RectKey base = it != g_baseForPadded.end() ? it->second : current;
             want = Padded(base);
-            if (!(want == base) && g_baseForPadded.size() < 256) {
+            if (!(want == base)) {
                 auto known = g_baseForPadded.find(want);
                 if (known == g_baseForPadded.end() || !(known->second == base)) {
-                    g_baseForPadded[want] = base;
-                    SaveShared();
+                    if (g_baseForPadded.size() < 256) {
+                        g_baseForPadded[want] = base;
+                        SaveShared();
+                    } else {
+                        // A padding that can't be recorded isn't applied:
+                        // the next measure would take it for the row's own
+                        // and pad the row again, making it taller each time.
+                        want = current;
+                    }
                 }
             }
             ReleaseSRWLockExclusive(&g_lock);
@@ -2172,20 +2076,9 @@ void WINAPI Layout_UpdateLayoutRect_Hook(void* container,
                                          int y,
                                          int cx,
                                          int cy) {
-    if (Diag::kEnabled && t_rowLayoutInDoLayout) {
-        WCHAR key[128];
-        swprintf_s(key, L"row ulr match=%d x=%d y0=%d", container == t_rowLayoutInDoLayout,
-                   x, y == 0);
-        Diag::Note(key);
-    }
     if (container && container == t_rowLayoutInDoLayout && x == 0) {
         int left = g_settings.itemPaddingLeft;
         int right = g_settings.itemPaddingRight;
-        if (Diag::kEnabled) {
-            WCHAR key[96];
-            swprintf_s(key, L"row rect container=%d row=%d", cxContainer, cx);
-            Diag::Note(key);
-        }
         // A row as wide as the list (no item width) doesn't include the
         // padding: it's widened by it.
         if (cx >= cxContainer) {
@@ -2214,16 +2107,6 @@ void WINAPI ItemRowLayout_SelfLayoutDoLayout_Hook(void* pThis, int cx, int cy) {
                  ItemLayout_GetVirtualDirection &&
                  (g_settings.itemPaddingLeft || g_settings.itemPaddingRight) &&
                  ItemLayout_GetVirtualDirection(pThis) != 1;
-    if (Diag::kEnabled) {
-        WCHAR key[128];
-        swprintf_s(key, L"row dolayout attached=%d ulr=%d dir=%d l=%d r=%d",
-                   t_attachedWindows, Layout_UpdateLayoutRect_Original != nullptr,
-                   ItemLayout_GetVirtualDirection && pThis
-                       ? ItemLayout_GetVirtualDirection(pThis)
-                       : -9,
-                   g_settings.itemPaddingLeft, g_settings.itemPaddingRight);
-        Diag::Note(key);
-    }
     void* previous = t_rowLayoutInDoLayout;
     t_rowLayoutInDoLayout = apply ? pThis : nullptr;
     ItemRowLayout_SelfLayoutDoLayout_Original(pThis, cx, cy);
@@ -2597,9 +2480,46 @@ void LoadDrives(std::vector<SideItem>& drives, bool userFolder) {
     }
 }
 
-// Sidebar data is loaded on worker threads, which can block on slow drives.
-// The count lets unloading wait for them.
-std::atomic<int> g_workerCount;
+// Worker threads (sidebar data, which can block on slow drives, downloads,
+// launches): every handle is kept, so that unloading waits for all of them
+// to leave the module's code (WaitForWorkerThreads).
+std::mutex g_workerThreadsMutex;
+std::vector<HANDLE> g_workerThreads;
+
+// Starts a tracked worker thread; returns false if it couldn't be started.
+bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, LPVOID param) {
+    std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
+    // Handles of finished threads are closed as new ones start.
+    std::erase_if(g_workerThreads, [](HANDLE thread) {
+        if (WaitForSingleObject(thread, 0) != WAIT_OBJECT_0)
+            return false;
+        CloseHandle(thread);
+        return true;
+    });
+    HANDLE thread = CreateThread(nullptr, 0, proc, param, 0, nullptr);
+    if (!thread)
+        return false;
+    g_workerThreads.push_back(thread);
+    return true;
+}
+
+// Called on unload, with g_unloading set: waits until every worker thread
+// has exited. Threads started meanwhile are waited for too.
+void WaitForWorkerThreads() {
+    for (;;) {
+        std::vector<HANDLE> threads;
+        {
+            std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
+            threads.swap(g_workerThreads);
+        }
+        if (threads.empty())
+            break;
+        for (HANDLE thread : threads) {
+            WaitForSingleObject(thread, INFINITE);
+            CloseHandle(thread);
+        }
+    }
+}
 
 // The shelf is shared by all windows of the process.
 std::mutex g_shelfMutex;
@@ -2776,25 +2696,9 @@ void LoadHomeItems() {
             }
         }
     } else {
-        // Before: just paths, one per line, in "homeItems".
-        std::wstring legacy = ReadStoredString(L"homeItems");
-        size_t start = 0;
-        for (size_t i = 0; i <= legacy.size(); i++) {
-            if (i == legacy.size() || legacy[i] == L'\n') {
-                std::wstring path = legacy.substr(start, i - start);
-                start = i + 1;
-                if (path.empty())
-                    continue;
-                HomeItem item;
-                item.kind = ClassifyHomeItem(path);
-                item.target = std::move(path);
-                items.push_back(std::move(item));
-            }
-        }
         // Nothing stored yet: start with a few examples, one of each kind.
         // They're saved right away, so removing them sticks.
-        if (legacy.empty())
-            items = DefaultHomeItems();
+        items = DefaultHomeItems();
     }
     for (auto& item : items)
         item.id = g_homeNextId++;
@@ -2816,7 +2720,6 @@ void SaveHomeItemsLocked() {
     Wh_SetIntValue(L"homeItemCount", count);
     for (int i = count; i < previous; i++)
         Wh_DeleteValue(HomeValueName(i).c_str());
-    Wh_DeleteValue(L"homeItems");
 }
 
 std::vector<HomeItem> GetHomeItems() {
@@ -2981,26 +2884,14 @@ struct WindowState {
     int navOffset = 0;
     int statusH = 0;
 
-    // The rectangle File Explorer wants for each tab window, and what the mod
-    // changed about the tab windows for a translucent panel.
+    // The rectangle File Explorer wants for each tab window.
     std::unordered_map<HWND, RECT> intended;
-    std::unordered_map<HWND, LONG> tabExStyle;
-    std::unordered_map<HWND, LONG> tabStyle;
-    std::unordered_map<HWND, RECT> tabRegion;
-    std::unordered_map<HWND, COLORREF> tabKey;
 
     // With a translucent panel: the file list background color, which is made
     // transparent in the tab window, and the window drawing the panel color
     // underneath it.
     COLORREF viewKey = 0;
     ULONGLONG lastKeyCheck = 0;
-    HWND backing = nullptr;
-    BYTE backingAlpha = 0;
-    IDropTarget* backingDrop = nullptr;
-    bool backingTracking = false;
-    // A WM_MOUSELEAVE of the file list held back while the mouse is over a
-    // transparent part of it (see SuppressViewLeave).
-    HWND suppressedLeave = nullptr;
     bool islandHover = false;
 
     // XAML elements of the mod over File Explorer's XAML island: the top of
@@ -3017,8 +2908,6 @@ struct WindowState {
     std::vector<std::pair<winrt::weak_ref<wf::IInspectable>,
                           winrt::event_token>>
         xamlClicks;
-    winrt::weak_ref<wf::IInspectable> xamlHome;
-    winrt::weak_ref<wf::IInspectable> xamlNav[4];
     std::wstring xamlKey;
     // Removes the XAML event handlers of the input catcher.
     std::vector<std::function<void()>> xamlRevokers;
@@ -3137,7 +3026,6 @@ struct WindowState {
     double cloneRightInset = 0;
     double cloneAddressLeft = 0;
     winrt::weak_ref<wf::IInspectable> clonePathBox;
-    winrt::weak_ref<wf::IInspectable> cloneSearch;
     winrt::weak_ref<wf::IInspectable> cloneUp;
     HWND clonePane = nullptr;
     // The folder shown, and the breadcrumb's folders, outermost first.
@@ -3293,8 +3181,8 @@ thread_local bool t_inRelayout;
 // Set while mouse input taken from the XAML island is handed to the sidebar.
 thread_local bool t_forwardingInput;
 
-// Whether the Home page shows folders, apps and files in their own sections
-// (the default) or all items together.
+// Whether the Home page shows folders, apps and files in their own sections,
+// or all items together (the default).
 // Read once and cached: it's checked on every paint.
 std::atomic<int> g_homeGrouped{-1};
 
@@ -3710,16 +3598,31 @@ void AddXamlSourceLocked(wf::IInspectable const& object) {
         return;
 
     DWORD threadId = GetCurrentThreadId();
-    std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
-    if (g_xamlSources.size() > 64) {
-        g_xamlSources.erase(
-            std::remove_if(g_xamlSources.begin(), g_xamlSources.end(),
-                           [](XamlSource const& source) {
-                               return !source.object.get();
-                           }),
-            g_xamlSources.end());
+    wf::IUnknown identity{nullptr};
+    try {
+        identity = object.as<wf::IUnknown>();
+    } catch (...) {
     }
-    g_xamlSources.push_back({threadId, std::move(weak)});
+    std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
+    // Only this thread's entries are resolved (the others are elements of
+    // other windows' threads): the ones gone are removed, and an element
+    // reported again (each DPI change) isn't added twice.
+    bool present = false;
+    std::erase_if(g_xamlSources, [&](XamlSource const& source) {
+        if (source.threadId != threadId)
+            return false;
+        auto existing = source.object.get();
+        if (!existing)
+            return true;
+        try {
+            if (identity && existing.as<wf::IUnknown>() == identity)
+                present = true;
+        } catch (...) {
+        }
+        return false;
+    });
+    if (!present)
+        g_xamlSources.push_back({threadId, std::move(weak)});
 }
 
 mux::XamlRoot GetXamlRootOf(wf::IInspectable const& object) {
@@ -4228,6 +4131,14 @@ void UpdateCaptionTint(WindowState* s) {
     POINT cursor{};
     HWND titleBar = nullptr;
     double buttonWidth = 0;
+    // Most ticks the cursor is elsewhere and no button is tinted: nothing to
+    // do, without asking DWM for the buttons or looking up the window under
+    // the cursor.
+    if (!IsSolidTheme(g_settings.theme) && s->captionHover == -1 &&
+        GetWindowRect(s->hWnd, &window) && GetCursorPos(&cursor) &&
+        !PtInRect(&window, cursor)) {
+        return;
+    }
     bool haveBounds =
         GetWindowRect(s->hWnd, &window) &&
         SUCCEEDED(DwmGetWindowAttribute(s->hWnd, DWMWA_CAPTION_BUTTON_BOUNDS,
@@ -4732,11 +4643,9 @@ void TryStyleCommandBar(WindowState* s) {
             if (current && CommandBarStillStyled(current))
                 return;
             if (current && muxm::VisualTreeHelper::GetParent(current)) {
-                Diag::Note(L"command bar restyled");
                 StyleCommandBar(s, current);
                 return;
             }
-            Diag::Note(L"command bar replaced");
         }
         auto object = s->navBar.get();
         auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
@@ -4811,10 +4720,6 @@ muxc::Grid TabLayoutRoot(muxc::TabViewItem const& item) {
     return FindByName(item, L"LayoutRoot").try_as<muxc::Grid>();
 }
 
-// The tab's rounded background: an element of the mod at the bottom of the
-// tab's layout root, which the tab's template never touches, so its own
-// visual states can't override it. Added again if the template is
-// re-applied.
 muxm::SolidColorBrush XamlBrush(COLORREF color, float alpha);
 
 constexpr WCHAR kTabPillName[] = L"ExplorerNewLookTabPill";
@@ -4834,15 +4739,9 @@ muxc::Border EnsureTabPill(WindowState* s, muxc::TabViewItem const& item) {
     auto children = root.Children();
     for (int i = (int)children.Size() - 1; i >= 0; i--) {
         auto border = children.GetAt(i).try_as<muxc::Border>();
-        if (!border)
+        if (!border || border.Name() != kTabPillName)
             continue;
-        bool ours = border.Name() == kTabPillName;
-        // Unnamed ones were added by an earlier build of the mod.
-        bool leftover = border.Name().empty() && !border.IsHitTestVisible() &&
-                        border.CornerRadius().TopLeft == 8;
-        if (!ours && !leftover)
-            continue;
-        if (ours && !pill) {
+        if (!pill) {
             pill = border;
             continue;
         }
@@ -4900,87 +4799,6 @@ void UpdateTabBackgrounds(WindowState* s) {
             InvalidateRect(s->overlay, nullptr, FALSE);
         }
     }
-}
-
-std::wstring DescribeBrush(muxm::Brush const& brush) {
-    if (!brush)
-        return L"null";
-    if (auto solid = brush.try_as<muxm::SolidColorBrush>()) {
-        auto c = solid.Color();
-        WCHAR text[32];
-        swprintf_s(text, ARRAYSIZE(text), L"#%02X%02X%02X%02X", c.A, c.R, c.G,
-                   c.B);
-        return text;
-    }
-    return std::wstring(winrt::get_class_name(brush));
-}
-
-void DumpBorders(mux::DependencyObject const& node,
-                 int depth,
-                 std::wstring& out) {
-    if (!node || depth > 14)
-        return;
-    auto element = node.try_as<mux::FrameworkElement>();
-    if (element) {
-        mux::Thickness border{};
-        muxm::Brush brush{nullptr};
-        if (auto b = node.try_as<muxc::Border>()) {
-            border = b.BorderThickness();
-            brush = b.BorderBrush();
-        } else if (auto g = node.try_as<muxc::Grid>()) {
-            border = g.BorderThickness();
-            brush = g.BorderBrush();
-        } else if (auto c = node.try_as<muxc::Control>()) {
-            border = c.BorderThickness();
-            brush = c.BorderBrush();
-        }
-        bool hasBorder = border.Left || border.Top || border.Right ||
-                         border.Bottom;
-        bool thin = element.ActualHeight() > 0 && element.ActualHeight() <= 2;
-        if (hasBorder || thin) {
-            WCHAR line[400];
-            swprintf_s(line, ARRAYSIZE(line),
-                       L"%d %s #%s %.0fx%.0f border=%.0f,%.0f,%.0f,%.0f "
-                       L"brush=%s vis=%d",
-                       depth, winrt::get_class_name(node).c_str(),
-                       element.Name().c_str(), element.ActualWidth(),
-                       element.ActualHeight(), border.Left, border.Top,
-                       border.Right, border.Bottom,
-                       DescribeBrush(brush).c_str(), (int)element.Visibility());
-            out += line;
-            out += L"\r\n";
-        }
-    }
-    int count = muxm::VisualTreeHelper::GetChildrenCount(node);
-    for (int i = 0; i < count; i++)
-        DumpBorders(muxm::VisualTreeHelper::GetChild(node, i), depth + 1, out);
-}
-
-void DumpTree(mux::DependencyObject const& node, int depth, std::wstring& out) {
-    if (!node || depth > 9)
-        return;
-    std::wstring line(depth * 2, L' ');
-    line += winrt::get_class_name(node);
-    if (auto element = node.try_as<mux::FrameworkElement>()) {
-        WCHAR size[120];
-        auto margin = element.Margin();
-        swprintf_s(size, ARRAYSIZE(size), L" #%s %.0fx%.0f m=%.0f,%.0f,%.0f,%.0f vis=%d",
-                   element.Name().c_str(), element.ActualWidth(),
-                   element.ActualHeight(), margin.Left, margin.Top,
-                   margin.Right, margin.Bottom,
-                   (int)element.Visibility());
-        line += size;
-    }
-    if (auto panel = node.try_as<muxc::Panel>())
-        line += L" bg=" + DescribeBrush(panel.Background());
-    else if (auto border = node.try_as<muxc::Border>())
-        line += L" bg=" + DescribeBrush(border.Background());
-    else if (auto control = node.try_as<muxc::Control>())
-        line += L" bg=" + DescribeBrush(control.Background());
-    out += line + L"\r\n";
-    int count = muxm::VisualTreeHelper::GetChildrenCount(node);
-    for (int i = 0; i < count && i < 12; i++)
-        DumpTree(muxm::VisualTreeHelper::GetChild(node, i), depth + 1, out);
 }
 
 bool MeasureXamlElement(WindowState* s,
@@ -5316,8 +5134,6 @@ void UpdateRoundedTabs(WindowState* s) {
         (void)added;
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult().value);
-        Diag::Note(L"rounded tabs: error " +
-                   std::to_wstring((unsigned)winrt::to_hresult().value));
     }
 }
 
@@ -5436,26 +5252,6 @@ bool MeasureXamlElement(WindowState* s,
     } catch (...) {
         return false;
     }
-}
-
-// The split button, left of the caption buttons in the tab row.
-RECT SplitButtonRect(WindowState* s, int centerY) {
-    int right = s->clientW - Scale(s, 46 * 3);
-    RECT bounds{};
-    RECT window;
-    POINT origin{0, 0};
-    if (SUCCEEDED(DwmGetWindowAttribute(s->hWnd, DWMWA_CAPTION_BUTTON_BOUNDS,
-                                        &bounds, sizeof(bounds))) &&
-        bounds.right > bounds.left && GetWindowRect(s->hWnd, &window) &&
-        ClientToScreen(s->hWnd, &origin)) {
-        // Window coordinates to client coordinates.
-        right = bounds.left + window.left - origin.x;
-    }
-    int size = Scale(s, kToggleSize);
-    int left = right - Scale(s, 4) - size;
-    if (left <= s->asideW)
-        return {};
-    return {left, centerY - size / 2, left + size, centerY - size / 2 + size};
 }
 
 void MeasureHeader(WindowState* s) {
@@ -5781,26 +5577,6 @@ void MoveTab(WindowState* s, HWND tab) {
     t_ownTabMove = false;
 }
 
-void RestoreTabStyle(WindowState* s, HWND tab) {
-    auto it = s->tabExStyle.find(tab);
-    if (it != s->tabExStyle.end()) {
-        if (IsWindow(tab)) {
-            SetWindowLongW(tab, GWL_EXSTYLE, it->second);
-            auto styleIt = s->tabStyle.find(tab);
-            if (styleIt != s->tabStyle.end())
-                SetWindowLongW(tab, GWL_STYLE, styleIt->second);
-            SetWindowRgn(tab, nullptr, TRUE);
-            RedrawWindow(tab, nullptr, nullptr,
-                         RDW_INVALIDATE | RDW_ERASE | RDW_FRAME |
-                             RDW_ALLCHILDREN);
-        }
-        s->tabExStyle.erase(it);
-    }
-    s->tabStyle.erase(tab);
-    s->tabRegion.erase(tab);
-    s->tabKey.erase(tab);
-}
-
 COLORREF DefaultViewKey() {
     return g_darkMode ? RGB(0x19, 0x19, 0x19) : RGB(0xFF, 0xFF, 0xFF);
 }
@@ -5854,90 +5630,6 @@ bool DetectViewKey(WindowState* s, HWND tab, COLORREF* key) {
     return false;
 }
 
-// With a translucent panel, the frame covers the whole window, and the active
-// tab window is a layered child whose background color is keyed out, so the
-// backing window's translucent panel color shows through it while text and
-// icons stay opaque. Its region leaves out the parts hidden under the sidebar
-// and the bottom bar. File Explorer keeps inactive tabs visible behind the
-// active one, so they get an empty region.
-// The tab windows are left as they are: with a translucent panel, the whole
-// window is glass, and the file list's background, drawn with GDI, shows the
-// backdrop through it (see PaintPanelOverGlass). Restores what older
-// versions of this function changed.
-void ApplyTabStyle(WindowState* s, HWND tab, HWND activeTab) {
-    RestoreTabStyle(s, tab);
-}
-
-winrt::com_ptr<IDropTarget> GetViewDropTarget(WindowState* s);
-
-// Drops on a transparent part of the file list arrive at the backing window,
-// and are handed to the file list's own drop target (the shell view).
-struct ViewDropForwarder : public IDropTarget {
-    LONG refCount = 1;
-    WindowState* s;
-    winrt::com_ptr<IDropTarget> inner;
-
-    explicit ViewDropForwarder(WindowState* state) : s(state) {}
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,
-                                             void** ppv) override {
-        if (riid == IID_IUnknown || riid == IID_IDropTarget) {
-            *ppv = static_cast<IDropTarget*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override {
-        return InterlockedIncrement(&refCount);
-    }
-    ULONG STDMETHODCALLTYPE Release() override {
-        LONG count = InterlockedDecrement(&refCount);
-        if (count == 0)
-            delete this;
-        return count;
-    }
-
-    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data,
-                                        DWORD keys,
-                                        POINTL pt,
-                                        DWORD* effect) override {
-        inner = s ? GetViewDropTarget(s) : nullptr;
-        if (!inner) {
-            *effect = DROPEFFECT_NONE;
-            return S_OK;
-        }
-        return inner->DragEnter(data, keys, pt, effect);
-    }
-    HRESULT STDMETHODCALLTYPE DragOver(DWORD keys,
-                                       POINTL pt,
-                                       DWORD* effect) override {
-        if (!inner) {
-            *effect = DROPEFFECT_NONE;
-            return S_OK;
-        }
-        return inner->DragOver(keys, pt, effect);
-    }
-    HRESULT STDMETHODCALLTYPE DragLeave() override {
-        HRESULT hr = inner ? inner->DragLeave() : S_OK;
-        inner = nullptr;
-        return hr;
-    }
-    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data,
-                                   DWORD keys,
-                                   POINTL pt,
-                                   DWORD* effect) override {
-        if (!inner) {
-            *effect = DROPEFFECT_NONE;
-            return S_OK;
-        }
-        HRESULT hr = inner->Drop(data, keys, pt, effect);
-        inner = nullptr;
-        return hr;
-    }
-};
-
 // The deepest window of the active tab at a screen point, ignoring that parts
 // of it are transparent.
 HWND FindViewTarget(WindowState* s, POINT screen) {
@@ -5956,172 +5648,6 @@ HWND FindViewTarget(WindowState* s, POINT screen) {
 
 // The window under the mouse without the WindowFromPoint hook's substitution.
 HWND WindowFromPointReal(POINT pt);
-
-// Sends the held back WM_MOUSELEAVE once the mouse has really left the file
-// list.
-void ReleaseSuppressedLeave(WindowState* s) {
-    HWND target = s->suppressedLeave;
-    if (!target)
-        return;
-    if (!IsWindow(target)) {
-        s->suppressedLeave = nullptr;
-        return;
-    }
-    POINT pt;
-    GetCursorPos(&pt);
-    HWND under = WindowFromPointReal(pt);
-    if (under == s->backing || under == target || IsChild(target, under))
-        return;
-    s->suppressedLeave = nullptr;
-    PostMessageW(target, WM_MOUSELEAVE, 0, 0);
-}
-
-// With a translucent panel, the backing window lies under the active tab
-// window and draws the panel color, as a layered window with a constant
-// opacity. The tab window's keyed-out background lets the mouse through too,
-// so the backing window gets the input there and hands it to the file list.
-LRESULT CALLBACK BackingWndProc(HWND hWnd,
-                                UINT uMsg,
-                                WPARAM wParam,
-                                LPARAM lParam) {
-    if (uMsg == WM_NCCREATE) {
-        auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
-        SetWindowLongPtrW(hWnd, GWLP_USERDATA,
-                          (LONG_PTR)create->lpCreateParams);
-    }
-    auto* s =
-        reinterpret_cast<WindowState*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
-    if (!s)
-        return DefWindowProcW(hWnd, uMsg, wParam, lParam);
-
-    switch (uMsg) {
-        case WM_ERASEBKGND:
-            return 1;
-
-        case WM_PAINT: {
-            PAINTSTRUCT ps;
-            HDC hdc = BeginPaint(hWnd, &ps);
-            // Nearly invisible: it's only there to take the input which falls
-            // through the keyed-out background.
-            if (hdc) {
-                RECT rect;
-                GetClientRect(hWnd, &rect);
-                FillRect(hdc, &rect,
-                         static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-            }
-            EndPaint(hWnd, &ps);
-            return 0;
-        }
-
-        case WM_SETCURSOR: {
-            POINT pt;
-            GetCursorPos(&pt);
-            HWND target = FindViewTarget(s, pt);
-            if (target && target != hWnd &&
-                SendMessageW(target, WM_SETCURSOR, (WPARAM)target, lParam)) {
-                return TRUE;
-            }
-            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-            return TRUE;
-        }
-
-        case WM_MOUSELEAVE:
-            s->backingTracking = false;
-            ReleaseSuppressedLeave(s);
-            return 0;
-
-        case WM_MOUSEMOVE:
-        case WM_LBUTTONDOWN:
-        case WM_LBUTTONUP:
-        case WM_LBUTTONDBLCLK:
-        case WM_RBUTTONDOWN:
-        case WM_RBUTTONUP:
-        case WM_RBUTTONDBLCLK:
-        case WM_MBUTTONDOWN:
-        case WM_MBUTTONUP:
-        case WM_MBUTTONDBLCLK:
-        case WM_XBUTTONDOWN:
-        case WM_XBUTTONUP:
-        case WM_XBUTTONDBLCLK:
-        case WM_MOUSEWHEEL:
-        case WM_MOUSEHWHEEL: {
-            if (uMsg == WM_MOUSEMOVE && !s->backingTracking) {
-                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hWnd, 0};
-                s->backingTracking = TrackMouseEvent(&track);
-            }
-            bool wheel = uMsg == WM_MOUSEWHEEL || uMsg == WM_MOUSEHWHEEL;
-            POINT screen{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            if (!wheel)
-                ClientToScreen(hWnd, &screen);
-            HWND target = FindViewTarget(s, screen);
-            if (!target || target == hWnd)
-                return 0;
-            if (wheel) {
-                SendMessageW(target, uMsg, wParam, lParam);
-            } else {
-                POINT client = screen;
-                ScreenToClient(target, &client);
-                SendMessageW(target, uMsg, wParam,
-                             MAKELPARAM(client.x, client.y));
-            }
-            return 0;
-        }
-
-        case WM_DESTROY:
-            if (s->backingDrop) {
-                RevokeDragDrop(hWnd);
-                static_cast<ViewDropForwarder*>(s->backingDrop)->s = nullptr;
-                s->backingDrop->Release();
-                s->backingDrop = nullptr;
-            }
-            return 0;
-
-        case WM_NCDESTROY:
-            SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
-            s->backing = nullptr;
-            break;
-    }
-    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
-}
-
-constexpr WCHAR kBackingClassName[] = L"ExplorerNewLookBacking_" WH_MOD_ID;
-
-void UpdateBacking(WindowState* s) {
-    // Not used any more: the file list isn't layered, and takes its input
-    // itself.
-    if (true) {
-        if (s->backing)
-            ShowWindow(s->backing, SW_HIDE);
-        return;
-    }
-    if (!s->backing) {
-        s->backing = CreateWindowExW(WS_EX_NOPARENTNOTIFY | WS_EX_LAYERED,
-                                     kBackingClassName, L"", WS_CHILD, 0, 0, 0,
-                                     0, s->hWnd, nullptr,
-                                     GetCurrentModuleHandle(), s);
-        if (!s->backing)
-            return;
-        s->backingAlpha = 0;
-        auto* forwarder = new ViewDropForwarder(s);
-        if (SUCCEEDED(RegisterDragDrop(s->backing, forwarder)))
-            s->backingDrop = forwarder;
-        else
-            forwarder->Release();
-    }
-    BYTE alpha = 1;
-    if (alpha != s->backingAlpha) {
-        SetLayeredWindowAttributes(s->backing, 0, alpha, LWA_ALPHA);
-        s->backingAlpha = alpha;
-        InvalidateRect(s->backing, nullptr, FALSE);
-    }
-    RECT want{s->asideW, s->tabTop, s->panelRight, s->contentBottom};
-    RECT current = GetChildRectInParent(s->backing);
-    if (!EqualRect(&want, &current) || !IsWindowVisible(s->backing)) {
-        SetWindowPos(s->backing, HWND_BOTTOM, want.left, want.top,
-                     want.right - want.left, want.bottom - want.top,
-                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-    }
-}
 
 // How long after a tab is added or comes in front the layout is checked
 // every few milliseconds.
@@ -6145,10 +5671,6 @@ void TrackTabs(WindowState* s) {
     }
     for (auto it = s->intended.begin(); it != s->intended.end();) {
         if (!IsWindow(it->first)) {
-            s->tabExStyle.erase(it->first);
-            s->tabStyle.erase(it->first);
-            s->tabRegion.erase(it->first);
-            s->tabKey.erase(it->first);
             it = s->intended.erase(it);
         } else {
             ++it;
@@ -6550,17 +6072,15 @@ void RelayoutNow(WindowState* s) {
         MoveTab(s, tab);
         FitPaneContents(s, tab);
         ApplyPaneRegion(s, tab);
-        ApplyTabStyle(s, tab, activeTab);
     }
     UpdateIslandRegion(s);
-    UpdateBacking(s);
 
     // Keep the overlay above File Explorer's windows. Its region only covers
     // the sidebar, the edges of the panel and the sidebar button.
     bool raise = false;
     for (HWND child = GetWindow(s->hWnd, GW_CHILD);
          child && child != s->overlay; child = GetWindow(child, GW_HWNDNEXT)) {
-        if (child != s->backing && IsWindowVisible(child)) {
+        if (IsWindowVisible(child)) {
             raise = true;
             break;
         }
@@ -6677,9 +6197,6 @@ LRESULT CALLBACK TabSubclassProc(HWND hWnd,
                 (hWnd == s->panes[0] || hWnd == s->panes[1])) {
                 PostMessageW(s->overlay, kMsgRelayout, 0, 0);
             }
-            s->tabExStyle.erase(hWnd);
-            s->tabRegion.erase(hWnd);
-            s->tabKey.erase(hWnd);
             RemoveWindowSubclass(hWnd, TabSubclassProc, uIdSubclass);
             break;
     }
@@ -6698,14 +6215,6 @@ winrt::com_ptr<IShellBrowser> GetShellBrowser(WindowState* s) {
     winrt::com_ptr<IShellBrowser> result;
     result.copy_from(browser);
     return result;
-}
-
-winrt::com_ptr<IDropTarget> GetViewDropTarget(WindowState* s) {
-    auto browser = GetShellBrowser(s);
-    winrt::com_ptr<IShellView> view;
-    if (!browser || FAILED(browser->QueryActiveShellView(view.put())) || !view)
-        return nullptr;
-    return view.try_as<IDropTarget>();
 }
 
 void Navigate(WindowState* s, PCIDLIST_ABSOLUTE pidl, bool newWindow) {
@@ -7349,26 +6858,47 @@ void SetViewMode(WindowState* s, int index) {
 // Whether Git is installed: git.exe on the PATH or in one of its usual
 // install folders. Checked again once a minute, so installing Git while
 // Explorer runs is picked up (Explorer's PATH isn't updated then).
-// The git.exe found by IsGitInstalled(), for running git commands. Only
-// used on window threads.
+// The git.exe found by IsGitInstalled(), for running git commands. Each File
+// Explorer window has its own thread, so it's guarded by g_gitExeMutex
+// (GetGitExe copies it).
+std::mutex g_gitExeMutex;
 std::wstring g_gitExe;
+bool g_gitInstalled = false;
+ULONGLONG g_gitChecked = 0;
 
 // Bumped after a git command changed the branch, so that the bottom bars
 // read it again right away.
 std::atomic<int> g_gitGeneration{0};
 
-bool IsGitInstalled() {
-    static bool installed = false;
-    static ULONGLONG checked = 0;
-    ULONGLONG now = GetTickCount64();
-    if (checked && now - checked < 60000)
-        return installed;
-    checked = now;
+std::wstring GetGitExe() {
+    std::lock_guard<std::mutex> lock(g_gitExeMutex);
+    return g_gitExe;
+}
 
-    WCHAR found[MAX_PATH];
-    installed = SearchPathW(nullptr, L"git.exe", nullptr, ARRAYSIZE(found),
-                            found, nullptr) != 0;
-    g_gitExe = installed ? found : L"";
+bool IsGitInstalled() {
+    std::lock_guard<std::mutex> lock(g_gitExeMutex);
+    ULONGLONG now = GetTickCount64();
+    if (g_gitChecked && now - g_gitChecked < 60000)
+        return g_gitInstalled;
+    g_gitChecked = now;
+
+    // Only the PATH entries: SearchPathW with no path would also look in the
+    // current directory of Explorer.
+    bool installed = false;
+    g_gitExe.clear();
+    DWORD pathSize = GetEnvironmentVariableW(L"PATH", nullptr, 0);
+    if (pathSize) {
+        std::wstring pathVar(pathSize, L'\0');
+        DWORD length =
+            GetEnvironmentVariableW(L"PATH", pathVar.data(), pathSize);
+        WCHAR found[MAX_PATH];
+        if (length && length < pathSize &&
+            SearchPathW(pathVar.c_str(), L"git.exe", nullptr,
+                        ARRAYSIZE(found), found, nullptr) != 0) {
+            installed = true;
+            g_gitExe = found;
+        }
+    }
     static PCWSTR const candidates[] = {
         L"%ProgramFiles%\\Git\\cmd\\git.exe",
         L"%ProgramFiles(x86)%\\Git\\cmd\\git.exe",
@@ -7388,6 +6918,7 @@ bool IsGitInstalled() {
                 g_gitExe = path;
         }
     }
+    g_gitInstalled = installed;
     return installed;
 }
 
@@ -7429,15 +6960,20 @@ std::wstring Utf8ToWide(std::string const& text) {
 // .git\HEAD without starting git.exe. A detached HEAD gives the short
 // commit hash. Empty if the folder isn't in a repository. Only local drives
 // are looked at: walking up a network path could block the window.
-std::wstring FindGitBranch(std::wstring const& folder) {
-    if (folder.size() < 3 || folder[1] != L':' || folder[2] != L'\\')
-        return {};
-    WCHAR root[] = {folder[0], L':', L'\\', 0};
+// True for a path on a local drive ("X:\..."): network drives, UNC and device
+// paths are rejected, as reading them can block or reach other hosts.
+bool IsLocalDrivePath(std::wstring const& path) {
+    if (path.size() < 3 || path[1] != L':' || path[2] != L'\\')
+        return false;
+    WCHAR root[] = {path[0], L':', L'\\', 0};
     UINT driveType = GetDriveTypeW(root);
-    if (driveType == DRIVE_REMOTE || driveType == DRIVE_NO_ROOT_DIR ||
-        driveType == DRIVE_UNKNOWN) {
+    return driveType != DRIVE_REMOTE && driveType != DRIVE_NO_ROOT_DIR &&
+           driveType != DRIVE_UNKNOWN;
+}
+
+std::wstring FindGitBranch(std::wstring const& folder) {
+    if (!IsLocalDrivePath(folder))
         return {};
-    }
 
     std::wstring dir = folder;
     while (dir.size() > 3 && dir.back() == L'\\')
@@ -7467,6 +7003,10 @@ std::wstring FindGitBranch(std::wstring const& folder) {
                             base += L'\\';
                         gitDir = base + gitDir;
                     }
+                    // A .git file can point anywhere, for example from an
+                    // extracted archive: only local drives are followed.
+                    if (!IsLocalDrivePath(gitDir))
+                        gitDir.clear();
                 }
             }
             if (!gitDir.empty()) {
@@ -7651,7 +7191,6 @@ DWORD WINAPI LoadThread(LPVOID param) {
     if (SUCCEEDED(hr))
         CoUninitialize();
     delete p;
-    g_workerCount--;
     return 0;
 }
 
@@ -7665,14 +7204,10 @@ void RequestLoad(WindowState* s, bool force) {
     auto* params = new LoadParams{s->overlay, g_settings.showFavorites,
                                   g_settings.showDrives || HomeShowDrives(),
                                   g_settings.showUserFolder};
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, LoadThread, params, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(LoadThread, params)) {
         delete params;
         return;
     }
-    CloseHandle(thread);
     s->loading = true;
     s->lastLoad = now;
 }
@@ -7726,6 +7261,25 @@ void CancelFavoriteDrag(WindowState* s) {
     if (GetCapture() == s->overlay)
         ReleaseCapture();
     InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+// Messages with a heap payload that are still queued for an overlay being
+// destroyed are taken off the queue and their payload freed.
+void FreePendingOverlayPayloads(HWND overlay) {
+    MSG msg;
+    while (PeekMessageW(&msg, overlay, kMsgSideData, kMsgSideData,
+                        PM_REMOVE)) {
+        auto* data = reinterpret_cast<SideData*>(msg.lParam);
+        if (data) {
+            FreeItems(data->favorites);
+            FreeItems(data->drives);
+            delete data;
+        }
+    }
+    while (PeekMessageW(&msg, overlay, kMsgOpenInTab, kMsgOpenInTab,
+                        PM_REMOVE)) {
+        ILFree(reinterpret_cast<PIDLIST_ABSOLUTE>(msg.lParam));
+    }
 }
 
 void OnSideData(WindowState* s, SideData* data) {
@@ -7984,7 +7538,6 @@ DWORD WINAPI PinThread(LPVOID param) {
     if (SUCCEEDED(hr))
         CoUninitialize();
     delete paths;
-    g_workerCount--;
     return 0;
 }
 
@@ -7994,14 +7547,10 @@ void PinFolders(std::vector<std::wstring> paths) {
     if (paths.empty() || g_unloading)
         return;
     auto* param = new std::vector<std::wstring>(std::move(paths));
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, PinThread, param, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(PinThread, param)) {
         delete param;
         return;
     }
-    CloseHandle(thread);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -8014,7 +7563,7 @@ constexpr CLSID kClsidDragDropHelper = {
     0x11d2,
     {0x83, 0x9a, 0x00, 0xc0, 0x4f, 0xd9, 0x18, 0xd0}};
 
-struct ShelfDropTarget : public IDropTarget {
+struct ShelfDropTarget final : public IDropTarget {
     LONG refCount = 1;
     WindowState* s;
     winrt::com_ptr<IDropTargetHelper> helper;
@@ -8563,16 +8112,56 @@ std::wstring FindIconLink(std::wstring const& html) {
     return best;
 }
 
+// Passed to urlmon's downloads: aborts them when the mod unloads, so that
+// the thread downloading returns and unloading can wait for it. A single
+// static object without reference counting.
+class AbortOnUnloadCallback : public IBindStatusCallback {
+   public:
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv)
+            return E_POINTER;
+        if (riid == IID_IUnknown || riid == IID_IBindStatusCallback) {
+            *ppv = static_cast<IBindStatusCallback*>(this);
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    IFACEMETHODIMP_(ULONG) AddRef() override { return 1; }
+    IFACEMETHODIMP_(ULONG) Release() override { return 1; }
+    IFACEMETHODIMP OnStartBinding(DWORD, IBinding*) override {
+        return g_unloading ? E_ABORT : S_OK;
+    }
+    IFACEMETHODIMP GetPriority(LONG*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP OnLowResource(DWORD) override { return S_OK; }
+    IFACEMETHODIMP OnProgress(ULONG, ULONG, ULONG, LPCWSTR) override {
+        return g_unloading ? E_ABORT : S_OK;
+    }
+    IFACEMETHODIMP OnStopBinding(HRESULT, LPCWSTR) override { return S_OK; }
+    IFACEMETHODIMP GetBindInfo(DWORD*, BINDINFO*) override {
+        return E_NOTIMPL;
+    }
+    IFACEMETHODIMP OnDataAvailable(DWORD, DWORD, FORMATETC*,
+                                   STGMEDIUM*) override {
+        return E_NOTIMPL;
+    }
+    IFACEMETHODIMP OnObjectAvailable(REFIID, IUnknown*) override {
+        return E_NOTIMPL;
+    }
+};
+AbortOnUnloadCallback g_abortOnUnload;
+
 std::wstring DownloadText(std::wstring const& url, size_t limit) {
     winrt::com_ptr<IStream> stream;
-    if (FAILED(URLOpenBlockingStreamW(nullptr, url.c_str(), stream.put(), 0,
-                                      nullptr))) {
+    if (g_unloading ||
+        FAILED(URLOpenBlockingStreamW(nullptr, url.c_str(), stream.put(), 0,
+                                      &g_abortOnUnload))) {
         return {};
     }
     std::string bytes;
     char buffer[16384];
     ULONG read = 0;
-    while (bytes.size() < limit &&
+    while (bytes.size() < limit && !g_unloading &&
            SUCCEEDED(stream->Read(buffer, sizeof(buffer), &read)) && read) {
         bytes.append(buffer, read);
     }
@@ -8628,9 +8217,11 @@ DWORD WINAPI FaviconThread(LPVOID param) {
     }
     bool found = false;
     for (auto const& url : candidates) {
+        if (g_unloading)
+            break;
         DeleteFileW(temp.c_str());
         if (SUCCEEDED(URLDownloadToFileW(nullptr, url.c_str(), temp.c_str(),
-                                         0, nullptr)) &&
+                                         0, &g_abortOnUnload)) &&
             IsDecodableImage(temp)) {
             found = MoveFileExW(temp.c_str(), target.c_str(),
                                 MOVEFILE_REPLACE_EXISTING);
@@ -8641,39 +8232,33 @@ DWORD WINAPI FaviconThread(LPVOID param) {
     DeleteFileW(temp.c_str());
     Wh_Log(L"Favicon for %s: %s", job->host.c_str(),
            found ? L"saved" : L"not found");
-    if (found)
+    if (found && !g_unloading)
         PostToAllOverlays(kMsgFaviconReady);
 
     if (SUCCEEDED(init))
         CoUninitialize();
     delete job;
-    g_workerCount--;
     return 0;
 }
 
 // The cached favicon of a website item; starts downloading it (once per
 // process) when there's none, and returns "" until it's there.
-std::wstring GetFaviconPath(HomeItem const& item, bool refresh = false) {
+std::wstring GetFaviconPath(HomeItem const& item) {
     std::wstring url = FaviconUrl(item);
     std::wstring host = WebsiteHost(url);
     std::wstring path = FaviconCachePath(host);
-    if (!refresh && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
         return path;
     {
         std::lock_guard<std::mutex> lock(g_faviconMutex);
-        if (!refresh && !g_faviconRequested.insert(host).second)
+        if (!g_faviconRequested.insert(host).second)
             return {};
-        g_faviconRequested.insert(host);
     }
     auto* job = new FaviconJob{url, host};
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, FaviconThread, job, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(FaviconThread, job)) {
         delete job;
         return {};
     }
-    CloseHandle(thread);
     return {};
 }
 
@@ -9683,10 +9268,6 @@ void PaintPanelOverGlass(WindowState* s, HPAINTBUFFER buffer,
     if (!addR && !addG && !addB && !addA)
         return;
 
-    float left = static_cast<float>(s->asideW);
-    float top = static_cast<float>(s->panelTop);
-    float right = static_cast<float>(s->panelRight);
-    float bottom = static_cast<float>(s->panelBottom);
     float radius = static_cast<float>(Scale(s, g_settings.panelRadius));
 
     struct Area {
@@ -10521,7 +10102,7 @@ std::vector<HWND> SystemDragImageWindows() {
 }
 
 // Wraps File Explorer's drop source to move the window with the pointer.
-class DragImageDropSource : public IDropSource {
+class DragImageDropSource final : public IDropSource {
    public:
     DragImageDropSource(IDropSource* inner, DragImage* image)
         : image(image) {
@@ -10573,6 +10154,18 @@ LRESULT CALLBACK DragImageWndProc(HWND hWnd,
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
+// Registered in Wh_ModInit, unregistered in Wh_ModUninit.
+void RegisterDragImageClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = DragImageWndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.lpszClassName = kDragImageClassName;
+    g_dragImageClassRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_dragImageClassRegistered)
+        Wh_Log(L"RegisterClassEx failed for the drag image: %u",
+               GetLastError());
+}
+
 // The File Explorer window a drag on this thread starts from, if any.
 HWND DragSourceExplorerWindow() {
     HWND hWnd = GetForegroundWindow();
@@ -10607,13 +10200,8 @@ bool BeginDragImage(DragImage* d, IDataObject* data) {
     UINT dpi = GetDpiForWindow(explorer);
     d->scale = (dpi ? dpi : 96) / 96.0f;
 
-    if (!g_dragImageClassRegistered.exchange(true)) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.lpfnWndProc = DragImageWndProc;
-        wc.hInstance = GetCurrentModuleHandle();
-        wc.lpszClassName = kDragImageClassName;
-        RegisterClassExW(&wc);
-    }
+    if (!g_dragImageClassRegistered)
+        return false;
     d->hWnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
             WS_EX_NOACTIVATE | WS_EX_TOPMOST,
@@ -10852,7 +10440,8 @@ constexpr WCHAR kModRegistryPath[] =
     L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID;
 constexpr WCHAR kModName[] = L"Explorer New Look";
 constexpr WCHAR kDonateUrl[] = L"https://buymeacoffee.com/widget/page/danrotaru";
-constexpr WCHAR kHomepageUrl[] = L"https://dan13.me/?utm_source=" WH_MOD_ID;
+constexpr WCHAR kHomepageUrl[] =
+    L"https://dan13.me/?utm_source=explorer-new-look";
 
 constexpr UINT kMsgSaved = WM_APP + 20;
 constexpr UINT kMsgClose = WM_APP + 21;
@@ -11646,7 +11235,10 @@ DWORD WriteModSettings(std::vector<RegEntry> const& entries, HWND owner) {
     if (!ShellExecuteExW(&info)) {
         result = GetLastError();
     } else if (info.hProcess) {
-        WaitForSingleObject(info.hProcess, INFINITE);
+        // Not waited for forever: unloading waits for this thread.
+        while (WaitForSingleObject(info.hProcess, 200) == WAIT_TIMEOUT &&
+               !g_unloading) {
+        }
         DWORD exitCode = 1;
         GetExitCodeProcess(info.hProcess, &exitCode);
         CloseHandle(info.hProcess);
@@ -11685,7 +11277,6 @@ DWORD WINAPI SaveThread(LPVOID param) {
     DWORD result = WriteModSettings(job->entries, job->hWnd);
     PostMessageW(job->hWnd, kMsgSaved, result, 0);
     delete job;
-    g_workerCount--;
     return 0;
 }
 
@@ -11694,20 +11285,13 @@ DWORD WINAPI OpenUrlThread(LPVOID param) {
     ShellExecuteW(nullptr, L"open", url->c_str(), nullptr, nullptr,
                   SW_SHOWNORMAL);
     delete url;
-    g_workerCount--;
     return 0;
 }
 
 void OpenUrl(std::wstring const& url) {
     auto* param = new std::wstring(url);
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, OpenUrlThread, param, 0, nullptr);
-    if (thread) {
-        CloseHandle(thread);
-    } else {
-        g_workerCount--;
+    if (!StartWorkerThread(OpenUrlThread, param))
         delete param;
-    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -12492,7 +12076,29 @@ class Window {
     HWND Hwnd() const { return m_hwnd; }
     LRESULT HandleMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
+    // Called when the window is gone (WM_NCDESTROY): false while a file,
+    // color or icon dialog of the window is still open, in which case the
+    // object is deleted when it returns (EndModal) instead of now.
+    bool CanDeleteNow() {
+        if (m_modalDepth > 0) {
+            m_deleteAfterModal = true;
+            return false;
+        }
+        return true;
+    }
+
    private:
+    // Ends a nested modal loop. False if the window was destroyed meanwhile:
+    // the object has been deleted and the caller must return right away.
+    bool EndModal() {
+        m_modalDepth--;
+        if (m_modalDepth == 0 && m_deleteAfterModal) {
+            delete this;
+            return false;
+        }
+        return true;
+    }
+
     void Shutdown();
     void CloseXaml();
     void LoadStyles();
@@ -12644,6 +12250,7 @@ class Window {
     bool m_saving = false;
     bool m_closeAfterSave = false;
     int m_modalDepth = 0;
+    bool m_deleteAfterModal = false;
 };
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -12664,10 +12271,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         result = DefWindowProcW(hWnd, uMsg, wParam, lParam);
     }
 
-    // The window object lives as long as its window.
+    // The window object lives as long as its window, or until the dialog
+    // open when the window was destroyed returns (CanDeleteNow).
     if (uMsg == WM_NCDESTROY) {
         SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
-        delete window;
+        if (window->CanDeleteNow())
+            delete window;
     }
     return result;
 }
@@ -14285,17 +13894,13 @@ void Window::Save(bool closeAfter) {
 
     auto* job =
         new SaveJob{m_hwnd, BuildRegEntries(m_values, m_items), m_items.size()};
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, SaveThread, job, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(SaveThread, job)) {
         delete job;
         ShowMessage(muxc::InfoBarSeverity::Error,
                     L"Couldn't save the settings",
                     L"The save thread couldn't be started.");
         return;
     }
-    CloseHandle(thread);
 
     m_saving = true;
     m_closeAfterSave = closeAfter;
@@ -14401,7 +14006,9 @@ void Window::ForceClose() {
     // its owner, cancel it first. The close message is posted again until
     // the window is gone.
     if (m_modalDepth > 0) {
-        if (HWND hPopupWnd = GetWindow(m_hwnd, GW_ENABLEDPOPUP))
+        // Without an enabled popup, GW_ENABLEDPOPUP gives the window itself.
+        HWND hPopupWnd = GetWindow(m_hwnd, GW_ENABLEDPOPUP);
+        if (hPopupWnd && hPopupWnd != m_hwnd)
             PostMessageW(hPopupWnd, WM_CLOSE, 0, 0);
         return;
     }
@@ -14424,7 +14031,8 @@ void Window::PickColor(int index) {
     cc.Flags = CC_FULLOPEN | CC_RGBINIT;
     m_modalDepth++;
     BOOL chosen = ChooseColorW(&cc);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (!chosen || g_unloading || g_instance != this)
         return;
     WCHAR text[8];
@@ -14442,7 +14050,8 @@ void Window::PickColor(int index) {
 void Window::ExportSettings() {
     m_modalDepth++;
     std::wstring path = BrowseForSaveFile(m_hwnd);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (path.empty() || g_unloading || g_instance != this)
         return;
 
@@ -14462,7 +14071,8 @@ void Window::ExportSettings() {
 void Window::ImportSettings() {
     m_modalDepth++;
     std::wstring path = BrowseForOpenFile(m_hwnd);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (path.empty() || g_unloading || g_instance != this)
         return;
 
@@ -15135,7 +14745,8 @@ void Window::BrowseMenuItemCommand(int index) {
         return;
     m_modalDepth++;
     std::wstring path = BrowseForProgram(m_hwnd);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (path.empty() || g_unloading || g_instance != this ||
         index != m_selectedItem || !m_itemCommand) {
         return;
@@ -15150,7 +14761,8 @@ void Window::BrowseFolderField(int index) {
     }
     m_modalDepth++;
     std::wstring path = BrowseForFolder(m_hwnd, m_values[index].text);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (path.empty() || g_unloading || g_instance != this)
         return;
     auto it = m_folderBoxes.find(index);
@@ -15179,7 +14791,8 @@ void Window::BrowseMenuItemIcon(int index) {
     }
     m_modalDepth++;
     int chosen = PickIconDlg(m_hwnd, path, ARRAYSIZE(path), &iconIndex);
-    m_modalDepth--;
+    if (!EndModal())
+        return;
     if (!chosen || g_unloading || g_instance != this ||
         index != m_selectedItem || !m_itemIcon) {
         return;
@@ -15642,12 +15255,21 @@ void ApplyDarkMode(HWND dialog) {
     }
 }
 
+// The open dialogs, ended on unload (Uninitialize): their dialog procedure
+// is code of this module.
+std::mutex g_dialogsMutex;
+std::set<HWND> g_dialogs;
+
 INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
                             LPARAM lParam) {
     auto* state =
         reinterpret_cast<DialogState*>(GetWindowLongPtrW(dialog, DWLP_USER));
     switch (msg) {
         case WM_INITDIALOG: {
+            {
+                std::lock_guard<std::mutex> lock(g_dialogsMutex);
+                g_dialogs.insert(dialog);
+            }
             state = reinterpret_cast<DialogState*>(lParam);
             SetWindowLongPtrW(dialog, DWLP_USER, lParam);
             HomeItem const& item = *state->item;
@@ -15690,6 +15312,10 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
         }
 
         case WM_DESTROY:
+            {
+                std::lock_guard<std::mutex> lock(g_dialogsMutex);
+                g_dialogs.erase(dialog);
+            }
             if (state) {
                 if (state->background)
                     DeleteObject(state->background);
@@ -15765,7 +15391,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
                     item.args = GetText(dialog, kIdArgs);
                     item.startIn = GetText(dialog, kIdStartIn);
                     item.label = GetText(dialog, kIdLabel);
-                                        item.icon = ExpandFaviconIcon(GetText(dialog, kIdIcon),
+                    item.icon = ExpandFaviconIcon(GetText(dialog, kIdIcon),
                                                   item.kind, target);
                     item.admin = IsDlgButtonChecked(dialog, kIdAdmin) != 0;
                     item.show = std::clamp(
@@ -15782,6 +15408,25 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
             break;
     }
     return FALSE;
+}
+
+// Ends the open dialogs, each on its own thread, as if canceled.
+void Uninitialize() {
+    std::vector<HWND> dialogs;
+    {
+        std::lock_guard<std::mutex> lock(g_dialogsMutex);
+        dialogs.assign(g_dialogs.begin(), g_dialogs.end());
+    }
+    for (HWND dialog : dialogs) {
+        RunFromWindowThread(
+            dialog,
+            [](PVOID param) {
+                HWND dialog = static_cast<HWND>(param);
+                if (IsWindow(dialog))
+                    EndDialog(dialog, IDCANCEL);
+            },
+            dialog);
+    }
 }
 
 // Shows the dialog for `item`; true when OK was chosen.
@@ -15846,7 +15491,7 @@ bool Edit(HWND owner, HomeItem& item, PCWSTR title) {
     INT_PTR result =
         DialogBoxIndirectParamW(GetCurrentModuleHandle(), t.Get(), owner,
                                 DialogProc, reinterpret_cast<LPARAM>(&state));
-    if (result != IDOK)
+    if (result != IDOK || g_unloading)
         return false;
     item = edited;
     return true;
@@ -16486,16 +16131,21 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-bool EnsureClass() {
-    if (g_classRegistered)
-        return true;
+// Registered in Wh_ModInit, so a class left by an earlier load is never
+// reused, and unregistered in Wh_ModUninit.
+void Register() {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = GetCurrentModuleHandle();
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kClassName;
-    g_classRegistered = RegisterClassExW(&wc) != 0 ||
-                        GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    g_classRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_classRegistered)
+        Wh_Log(L"RegisterClassEx failed for %s: %u", kClassName,
+               GetLastError());
+}
+
+bool EnsureClass() {
     return g_classRegistered;
 }
 
@@ -16616,7 +16266,6 @@ struct Branch {
 
 struct JobData {
     HWND hWnd = nullptr;
-    HMODULE module = nullptr;
     Job job = Job::List;
     std::wstring gitExe;
     std::wstring dir;
@@ -16746,11 +16395,23 @@ void RunGit(JobData* job) {
                                dir + L"\" " + job->args;
     std::vector<WCHAR> environment = GitEnvironment();
     PROCESS_INFORMATION pi{};
+    // Started suspended and put in a job object, so that a timeout ends git
+    // and every process it started (Git for Windows' cmd\git.exe is only a
+    // launcher for the real git).
     BOOL created = CreateProcessW(
         nullptr, commandLine.data(), nullptr, nullptr, TRUE,
-        CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT |
+        CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED |
             (haveAttributes ? EXTENDED_STARTUPINFO_PRESENT : 0),
         environment.data(), nullptr, &si.StartupInfo, &pi);
+    HANDLE processJob = nullptr;
+    if (created) {
+        processJob = CreateJobObjectW(nullptr, nullptr);
+        if (processJob && !AssignProcessToJobObject(processJob, pi.hProcess)) {
+            CloseHandle(processJob);
+            processJob = nullptr;
+        }
+        ResumeThread(pi.hThread);
+    }
     if (haveAttributes)
         DeleteProcThreadAttributeList(attributes);
     CloseHandle(writePipe);
@@ -16788,23 +16449,34 @@ void RunGit(JobData* job) {
             job->ran = true;
             break;
         }
-        if (g_unloading || GetTickCount64() - start > job->timeout) {
-            TerminateProcess(pi.hProcess, 1);
+        // A switch or a new branch has no timeout and is never interrupted:
+        // stopping it (a large checkout, Git LFS) could leave index.lock and
+        // a half switched working tree. On unload it's left to finish on its
+        // own.
+        bool changesTree = job->job == Job::Switch || job->job == Job::Create;
+        if (g_unloading && changesTree)
+            break;
+        if (g_unloading ||
+            (!changesTree && GetTickCount64() - start > job->timeout)) {
+            if (processJob)
+                TerminateJobObject(processJob, 1);
+            else
+                TerminateProcess(pi.hProcess, 1);
             WaitForSingleObject(pi.hProcess, 2000);
             job->output += "git didn't finish in time.";
             break;
         }
     }
+    if (processJob)
+        CloseHandle(processJob);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     CloseHandle(readPipe);
 }
 
-// Holds a reference to the module, so that the code stays loaded until the
-// thread is done even if the mod unloads meanwhile.
+// A tracked worker thread (StartWorkerThread), so unloading waits for it.
 DWORD WINAPI JobThread(LPVOID param) {
     auto* job = static_cast<JobData*>(param);
-    HMODULE module = job->module;
     RunGit(job);
     if (!job->args2.empty() && !g_unloading) {
         JobData second;
@@ -16820,7 +16492,7 @@ DWORD WINAPI JobThread(LPVOID param) {
                       reinterpret_cast<LPARAM>(job))) {
         delete job;
     }
-    FreeLibraryAndExitThread(module, 0);
+    return 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -16865,25 +16537,15 @@ bool StartJob(Popover* pop,
     auto* job = new JobData;
     job->hWnd = pop->hWnd;
     job->job = kind;
-    job->gitExe = g_gitExe;
+    job->gitExe = GetGitExe();
     job->dir = pop->dir;
     job->args = args;
     job->args2 = args2;
     job->timeout = timeout;
-    if (job->gitExe.empty() ||
-        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&JobThread),
-                            &job->module)) {
+    if (job->gitExe.empty() || !StartWorkerThread(JobThread, job)) {
         delete job;
         return false;
     }
-    HANDLE thread = CreateThread(nullptr, 0, JobThread, job, 0, nullptr);
-    if (!thread) {
-        FreeLibrary(job->module);
-        delete job;
-        return false;
-    }
-    CloseHandle(thread);
     SetBusy(pop, true);
     SetMessage(pop, busyText, false);
     return true;
@@ -17000,7 +16662,8 @@ void SwitchTo(Popover* pop, Branch const& branch) {
         return;
     }
     if (!branch.remote) {
-        StartJob(pop, Job::Switch, L"switch \"" + branch.name + L"\"",
+        StartJob(pop, Job::Switch,
+                 L"switch --end-of-options \"" + branch.name + L"\"",
                  L"Switching to " + branch.name + L"\u2026");
         return;
     }
@@ -17014,7 +16677,8 @@ void SwitchTo(Popover* pop, Branch const& branch) {
             return;
         }
     }
-    StartJob(pop, Job::Switch, L"switch --track \"" + branch.name + L"\"",
+    StartJob(pop, Job::Switch,
+             L"switch --track --end-of-options \"" + branch.name + L"\"",
              L"Switching to " + local + L"\u2026");
 }
 
@@ -17602,24 +17266,36 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 g_open.compare_exchange_strong(expected, nullptr);
             }
             return 0;
-        case WM_NCDESTROY:
+        case WM_NCDESTROY: {
+            // Results of git commands that are still queued.
+            MSG pending;
+            while (PeekMessageW(&pending, hWnd, kMsgJobDone, kMsgJobDone,
+                                PM_REMOVE)) {
+                delete reinterpret_cast<JobData*>(pending.lParam);
+            }
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
             delete pop;
             break;
+        }
     }
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-bool EnsureClass() {
-    if (g_classRegistered)
-        return true;
+// Registered in Wh_ModInit, so a class left by an earlier load is never
+// reused, and unregistered in Wh_ModUninit.
+void Register() {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = GetCurrentModuleHandle();
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kClassName;
-    g_classRegistered = RegisterClassExW(&wc) != 0 ||
-                        GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    g_classRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_classRegistered)
+        Wh_Log(L"RegisterClassEx failed for %s: %u", kClassName,
+               GetLastError());
+}
+
+bool EnsureClass() {
     return g_classRegistered;
 }
 
@@ -17865,11 +17541,19 @@ void ShowHomeBackgroundMenu(WindowState* s, POINT pt) {
         // icon, the only one in this menu.
         AppendMenuW(popup, MF_STRING, kSelectAll, L"Select all items");
     }
+    HWND hWnd = s->hWnd;
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
     DestroyMenu(popup);
+    // The menu's loop and the file pickers can outlive the window's state
+    // (detached on unload): it's looked up again after each.
+    s = FindWindowState(hWnd);
+    if (!s)
+        return;
     if (HandleAddCommand(s, command, kAdd)) {
-        // Done.
+        s = FindWindowState(hWnd);
+        if (!s)
+            return;
     } else if (command == kSelectAll) {
         s->homeSelection.clear();
         for (int i = 0; i < (int)s->home.size(); i++)
@@ -17884,10 +17568,13 @@ void ShowAddMenu(WindowState* s, POINT pt) {
     if (!popup)
         return;
     AppendAddItems(popup, 1);
+    HWND hWnd = s->hWnd;
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
     DestroyMenu(popup);
-    HandleAddCommand(s, command, 1);
+    // Looked up again: the window may have been detached during the menu.
+    if (WindowState* current = FindWindowState(hWnd))
+        HandleAddCommand(current, command, 1);
 }
 
 struct LaunchJob {
@@ -17915,7 +17602,6 @@ DWORD WINAPI LaunchThread(LPVOID param) {
     if (SUCCEEDED(init))
         CoUninitialize();
     delete job;
-    g_workerCount--;
     return 0;
 }
 
@@ -17942,14 +17628,10 @@ void LaunchHomeItem(WindowState* s, HomeItem const& item, bool forceAdmin) {
     static const int kShow[] = {SW_SHOWNORMAL, SW_SHOWMINNOACTIVE,
                                 SW_SHOWMAXIMIZED, SW_HIDE};
     job->show = program ? kShow[std::clamp(item.show, 0, 3)] : SW_SHOWNORMAL;
-    g_workerCount++;
-    HANDLE thread = CreateThread(nullptr, 0, LaunchThread, job, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(LaunchThread, job)) {
         delete job;
         return;
     }
-    CloseHandle(thread);
 }
 
 void ActivateHomeItem(WindowState* s, int index, bool newWindow) {
@@ -18525,18 +18207,19 @@ LRESULT CALLBACK MenuOwnerWndProc(HWND hWnd,
     return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-bool EnsureMenuOwnerClass() {
-    if (g_menuOwnerClassRegistered)
-        return true;
+// Registered in Wh_ModInit (RegisterMenuOwnerClass).
+void RegisterMenuOwnerClass() {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = MenuOwnerWndProc;
     wc.hInstance = GetCurrentModuleHandle();
     wc.lpszClassName = kMenuOwnerClassName;
-    g_menuOwnerClassRegistered = RegisterClassExW(&wc) != 0 ||
-                                 GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    g_menuOwnerClassRegistered = RegisterClassExW(&wc) != 0;
     if (!g_menuOwnerClassRegistered)
         Wh_Log(L"RegisterClassEx failed for the menu owner: %u",
                GetLastError());
+}
+
+bool EnsureMenuOwnerClass() {
     return g_menuOwnerClassRegistered;
 }
 
@@ -18588,16 +18271,24 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt) {
 
         s->menu2 = menu.try_as<IContextMenu2>();
         s->menu3 = menu.try_as<IContextMenu3>();
+        HWND hWnd = s->hWnd;
         UINT command =
             windowsMenu
                 ? TrackMenuWithAltHeld(popup, pt, s->overlay)
                 : TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                    pt.x, pt.y, owner ? owner : s->overlay,
                                    nullptr);
+        if (owner && IsWindow(owner))
+            DestroyWindow(owner);
+        // The window may have been detached (the mod unloading) during the
+        // menu's loop, which deletes its state.
+        s = FindWindowState(hWnd);
+        if (!s) {
+            DestroyMenu(popup);
+            return;
+        }
         s->menu2 = nullptr;
         s->menu3 = nullptr;
-        if (owner)
-            DestroyWindow(owner);
         if (command) {
             CMINVOKECOMMANDINFOEX info{sizeof(info)};
             info.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
@@ -18705,24 +18396,20 @@ void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
 }
 
 // Reloads the settings and redraws every window, like a settings change,
-// from a worker thread like Windhawk does.
+// from a worker thread like Windhawk does. Windhawk's callback isn't called
+// directly: ApplySettingsChange is the shared, serialized body.
+void ApplySettingsChange();
+
 void ReloadSettingsAsync() {
-    g_workerCount++;
-    HANDLE thread = CreateThread(
-        nullptr, 0,
+    bool started = StartWorkerThread(
         [](LPVOID) -> DWORD {
             if (!g_unloading)
-                Wh_ModSettingsChanged();
-            g_workerCount--;
+                ApplySettingsChange();
             return 0;
         },
-        nullptr, 0, nullptr);
-    if (thread) {
-        CloseHandle(thread);
-    } else {
-        g_workerCount--;
-        Wh_ModSettingsChanged();
-    }
+        nullptr);
+    if (!started)
+        Wh_Log(L"Couldn't start the settings reload: %u", GetLastError());
 }
 
 D2D1_RECT_F HomeMarqueeRect(WindowState* s) {
@@ -18948,12 +18635,8 @@ void CreateTooltip(WindowState* s) {
 ////////////////////////////////////////////////////////////////////////////////
 // XAML part of the sidebar
 
+// The commands of the mod's XAML buttons over File Explorer's header.
 enum XamlCommand {
-    kCmdHome,
-    kCmdBack,
-    kCmdForward,
-    kCmdUp,
-    kCmdRefresh,
     kCmdToggle,
     kCmdSplit,
 };
@@ -18965,9 +18648,6 @@ void RunXamlCommand(HWND hWnd, int command) {
     if (!s)
         return;
     switch (command) {
-        case kCmdHome:
-            OpenHome(s);
-            break;
         case kCmdToggle:
             ToggleSidebar(s);
             break;
@@ -18975,9 +18655,6 @@ void RunXamlCommand(HWND hWnd, int command) {
             // Not from within the click: it adds a tab to the tab row.
             if (s->overlay)
                 PostMessageW(s->overlay, kMsgSplitToggle, 0, 0);
-            break;
-        default:
-            RunNavCommand(s, command - kCmdBack);
             break;
     }
 }
@@ -19103,143 +18780,6 @@ PCWSTR ToggleTooltip(WindowState* s) {
                         : L"Collapse sidebar (Ctrl+B)";
 }
 
-mux::UIElement BuildZoneContent(WindowState* s,
-                                double width,
-                                double height,
-                                bool toggleInZone,
-                                bool favHeader,
-                                bool tint) {
-    auto text = XamlBrush(NeutralColor(), g_darkMode ? 0.92f : 0.9f);
-    auto secondary = XamlBrush(NeutralColor(), 0.6f);
-    auto separator = XamlBrush(NeutralColor(), g_darkMode ? 0.09f : 0.1f);
-    auto homeColor = XamlBrush(RGB(0xF7, 0x89, 0x4A), 1);
-
-    muxc::Grid root;
-    root.Width(width);
-    root.Height(height);
-    // A background makes the whole area take the input.
-    root.Background(tint ? TintBrush() : XamlBrush(RGB(0, 0, 0), 0));
-
-    muxc::StackPanel stack;
-    if (s->collapsed) {
-        stack.HorizontalAlignment(mux::HorizontalAlignment::Center);
-        stack.Margin(mux::Thickness{0, 6, 0, 0});
-        if (toggleInZone) {
-            auto toggle =
-                MakeXamlButton(s, kCmdToggle, 36, 36, ToggleTooltip(s));
-            toggle.Content(MakeToggleIcon(
-                XamlBrush(NeutralColor(), ToggleIconAlpha())));
-            toggle.Margin(mux::Thickness{0, 0, 0, 4});
-            stack.Children().Append(toggle);
-        }
-        auto home = MakeXamlButton(s, kCmdHome, 36, 36, L"Home");
-        home.Content(MakeGlyph(L"\uE80F", 16, homeColor));
-        stack.Children().Append(home);
-        s->xamlHome = TryMakeWeak(home);
-        muxc::Border line;
-        line.Height(1);
-        line.Width(24);
-        line.Margin(mux::Thickness{0, 6, 0, 6});
-        line.Background(separator);
-        stack.Children().Append(line);
-    } else {
-        stack.Margin(mux::Thickness{8, 6, 8, 0});
-
-        muxc::Grid row;
-        row.Height(34);
-        muxc::ColumnDefinition fill;
-        fill.Width(mux::GridLengthHelper::FromValueAndType(
-            1, mux::GridUnitType::Star));
-        muxc::ColumnDefinition nav;
-        nav.Width(mux::GridLengthHelper::Auto());
-        muxc::ColumnDefinition toggleColumn;
-        toggleColumn.Width(mux::GridLengthHelper::Auto());
-        row.ColumnDefinitions().Append(fill);
-        row.ColumnDefinitions().Append(nav);
-        row.ColumnDefinitions().Append(toggleColumn);
-
-        auto home = MakeXamlButton(s, kCmdHome, 0, 34, nullptr);
-        home.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
-        home.HorizontalContentAlignment(mux::HorizontalAlignment::Left);
-        home.Padding(mux::Thickness{4, 0, 8, 0});
-        muxc::StackPanel homeContent;
-        homeContent.Orientation(muxc::Orientation::Horizontal);
-        auto homeIcon = MakeGlyph(L"\uE80F", 16, homeColor);
-        homeIcon.Width(24);
-        homeContent.Children().Append(homeIcon);
-        muxc::TextBlock homeText;
-        homeText.Text(L"Home");
-        homeText.FontSize(13);
-        homeText.Margin(mux::Thickness{8, 0, 0, 0});
-        homeText.VerticalAlignment(mux::VerticalAlignment::Center);
-        homeText.TextTrimming(mux::TextTrimming::CharacterEllipsis);
-        homeText.Foreground(text);
-        homeContent.Children().Append(homeText);
-        home.Content(homeContent);
-        muxc::Grid::SetColumn(home, 0);
-        row.Children().Append(home);
-        s->xamlHome = TryMakeWeak(home);
-
-        if (NavButtonsInSidebar(s)) {
-            muxc::StackPanel navPanel;
-            navPanel.Orientation(muxc::Orientation::Horizontal);
-            navPanel.Margin(mux::Thickness{4, 0, 0, 0});
-            for (int i = 0; i < 4; i++) {
-                auto button = MakeXamlButton(s, kCmdBack + i, 28, 34,
-                                             kNavTooltips[i]);
-                // No explicit color, so that it dims when disabled.
-                button.Content(MakeGlyph(kNavGlyphs[i], 14, nullptr));
-                button.IsEnabled(s->navEnabled[i]);
-                s->xamlNav[i] = TryMakeWeak(button);
-                navPanel.Children().Append(button);
-            }
-            muxc::Grid::SetColumn(navPanel, 1);
-            row.Children().Append(navPanel);
-        }
-
-        if (toggleInZone) {
-            auto toggle =
-                MakeXamlButton(s, kCmdToggle, 34, 34, ToggleTooltip(s));
-            toggle.Content(MakeToggleIcon(
-                XamlBrush(NeutralColor(), ToggleIconAlpha())));
-            toggle.Margin(mux::Thickness{4, 0, 0, 0});
-            muxc::Grid::SetColumn(toggle, 2);
-            row.Children().Append(toggle);
-        }
-        stack.Children().Append(row);
-
-        muxc::Border line;
-        line.Height(1);
-        line.Margin(mux::Thickness{6, 6, 6, 6});
-        line.Background(separator);
-        stack.Children().Append(line);
-
-        // The label sits at the bottom of the area, right above the items.
-        if (favHeader) {
-            muxc::StackPanel header;
-            header.Orientation(muxc::Orientation::Horizontal);
-            header.Height(30);
-            header.VerticalAlignment(mux::VerticalAlignment::Bottom);
-            header.Margin(mux::Thickness{8, 0, 8, 0});
-            auto pin = MakeGlyph(L"\uE718", 14, secondary);
-            pin.Width(24);
-            pin.Margin(mux::Thickness{4, 0, 0, 0});
-            header.Children().Append(pin);
-            muxc::TextBlock title;
-            title.Text(L"Favorites");
-            title.FontSize(13);
-            title.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
-            title.Margin(mux::Thickness{8, 0, 0, 0});
-            title.VerticalAlignment(mux::VerticalAlignment::Center);
-            title.Foreground(text);
-            header.Children().Append(title);
-            root.Children().Append(header);
-        }
-    }
-    root.Children().Append(stack);
-    return root;
-}
-
 void RevokeXamlClicks(WindowState* s) {
     for (auto& [weak, token] : s->xamlClicks) {
         try {
@@ -19251,9 +18791,6 @@ void RevokeXamlClicks(WindowState* s) {
         }
     }
     s->xamlClicks.clear();
-    s->xamlHome = nullptr;
-    for (auto& button : s->xamlNav)
-        button = nullptr;
 }
 
 // The top of the sidebar lies over File Explorer's XAML island, which takes
@@ -19430,8 +18967,8 @@ muxc::Primitives::Popup EnsurePopup(muxc::Primitives::Popup& popup,
 //
 // File Explorer has one address bar and command bar per window, on the active
 // tab. The other pane gets an address row of the mod's own, built from WinUI
-// controls: back, forward, up, refresh, a breadcrumb (click its empty part to
-// type a path) and a search box. They work on that pane's tab directly.
+// controls: back, forward, up, refresh and a breadcrumb (click its empty part
+// to type a path). They work on that pane's tab directly.
 
 enum CloneCommand {
     kCloneBack,
@@ -19440,7 +18977,6 @@ enum CloneCommand {
     kCloneRefresh,
     kCloneCrumb,
     kCloneNavigate,
-    kCloneSearch,
 };
 
 void FreeClonePidls(WindowState* s) {
@@ -19456,7 +18992,6 @@ void TeardownCloneHeader(WindowState* s) {
     s->cloneCrumbs = nullptr;
     s->clonePathBorder = nullptr;
     s->clonePathBox = nullptr;
-    s->cloneSearch = nullptr;
     s->cloneUp = nullptr;
     s->clonePane = nullptr;
     s->cloneParsing.clear();
@@ -19479,7 +19014,7 @@ void PostCloneCommand(HWND hWnd, CloneCommand command, LPARAM lParam) {
     WindowState* s = FindWindowState(hWnd);
     if (!s || !s->overlay ||
         !PostMessageW(s->overlay, kMsgCloneCommand, command, lParam)) {
-        if (command == kCloneNavigate || command == kCloneSearch)
+        if (command == kCloneNavigate)
             delete reinterpret_cast<std::wstring*>(lParam);
     }
 }
@@ -19511,8 +19046,6 @@ void SetCloneFolder(WindowState* s, PIDLIST_ABSOLUTE pidl) {
     auto items = winrt::single_threaded_observable_vector<wf::IInspectable>();
     for (PIDLIST_ABSOLUTE item : chain)
         items.Append(winrt::box_value(PidlName(item, SIGDN_NORMALDISPLAY)));
-    std::wstring last =
-        chain.empty() ? L"" : PidlName(chain.back(), SIGDN_NORMALDISPLAY);
     bool canGoUp = !chain.empty();
     s->cloneCrumbPidls = std::move(chain);
 
@@ -19524,10 +19057,6 @@ void SetCloneFolder(WindowState* s, PIDLIST_ABSOLUTE pidl) {
         if (auto object = s->cloneUp.get()) {
             if (auto control = object.try_as<muxc::Control>())
                 control.IsEnabled(canGoUp);
-        }
-        if (auto object = s->cloneSearch.get()) {
-            if (auto box = object.try_as<muxc::TextBox>())
-                box.PlaceholderText(last.empty() ? L"Search" : L"Search " + last);
         }
     } catch (...) {
     }
@@ -19541,28 +19070,9 @@ void UpdateCloneFolder(WindowState* s) {
     SetCloneFolder(s, GetTabFolder(s->clonePane));
 }
 
-std::wstring PercentEncode(std::wstring const& text) {
-    std::wstring result;
-    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
-                                   nullptr, 0, nullptr, nullptr);
-    std::string utf8(size, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), utf8.data(),
-                        size, nullptr, nullptr);
-    for (unsigned char c : utf8) {
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
-            result += static_cast<WCHAR>(c);
-        } else {
-            WCHAR hex[4];
-            swprintf_s(hex, ARRAYSIZE(hex), L"%%%02X", c);
-            result += hex;
-        }
-    }
-    return result;
-}
-
 void RunCloneCommand(WindowState* s, int command, LPARAM lParam) {
     std::unique_ptr<std::wstring> text;
-    if (command == kCloneNavigate || command == kCloneSearch)
+    if (command == kCloneNavigate)
         text.reset(reinterpret_cast<std::wstring*>(lParam));
     if (g_unloading || !s->clonePane || !IsWindow(s->clonePane))
         return;
@@ -19604,21 +19114,6 @@ void RunCloneCommand(WindowState* s, int command, LPARAM lParam) {
                 browser->BrowseObject(target, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
             } else {
                 MessageBeep(MB_ICONWARNING);
-            }
-            break;
-        }
-        case kCloneSearch: {
-            std::wstring query = Trimmed(*text);
-            if (query.empty() || s->cloneParsing.empty())
-                break;
-            std::wstring url = L"search-ms:displayname=" +
-                               PercentEncode(L"Search Results") +
-                               L"&crumb=System.Generic.String%3A" +
-                               PercentEncode(query) + L"&crumb=location:" +
-                               PercentEncode(s->cloneParsing);
-            if (SUCCEEDED(SHParseDisplayName(url.c_str(), nullptr, &target, 0,
-                                             nullptr))) {
-                browser->BrowseObject(target, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
             }
             break;
         }
@@ -19727,18 +19222,6 @@ struct NavRowLayout {
     mux::CornerRadius addressRadius{6, 6, 6, 6};
     double width = 0, height = 0;
 };
-
-muxc::FontIcon FindFontIcon(mux::DependencyObject const& root) {
-    int count = muxm::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        auto child = muxm::VisualTreeHelper::GetChild(root, i);
-        if (auto icon = child.try_as<muxc::FontIcon>())
-            return icon;
-        if (auto icon = FindFontIcon(child))
-            return icon;
-    }
-    return nullptr;
-}
 
 NavRowLayout MeasureNavRow(WindowState* s) {
     NavRowLayout layout;
@@ -19899,16 +19382,12 @@ NavRowLayout MeasureNavRow(WindowState* s) {
         Wh_Log(L"Split view: measuring the address row failed: %08X",
                winrt::to_hresult().value);
     }
-    WCHAR note[256];
-    swprintf_s(note, ARRAYSIZE(note),
-               L"split row: buttons=%d x0=%.1f w=%.1f h=%.1f gap=%.1f "
-               L"glyph=%.1f address=%d x=%.1f h=%.1f inset=%.1f row=%.1fx%.1f",
-               layout.buttons, layout.buttonX[0], layout.buttonW[0],
-               layout.buttonH[0], layout.buttonX[1] - layout.buttonX[0],
-               layout.glyphSize, layout.address, layout.addressX,
-               layout.addressH, layout.rightInset, layout.width, layout.height);
-    Diag::Note(note);
-    Wh_Log(L"%s", note);
+    Wh_Log(L"split row: buttons=%d x0=%.1f w=%.1f h=%.1f gap=%.1f "
+           L"glyph=%.1f address=%d x=%.1f h=%.1f inset=%.1f row=%.1fx%.1f",
+           layout.buttons, layout.buttonX[0], layout.buttonW[0],
+           layout.buttonH[0], layout.buttonX[1] - layout.buttonX[0],
+           layout.glyphSize, layout.address, layout.addressX,
+           layout.addressH, layout.rightInset, layout.width, layout.height);
     return layout;
 }
 
@@ -20042,7 +19521,6 @@ mux::UIElement BuildCloneHeader(WindowState* s,
     s->clonePathBorder = TryMakeWeak(pathBorder);
     s->cloneCrumbs = TryMakeWeak(crumbs);
     s->clonePathBox = TryMakeWeak(pathBox);
-    s->cloneSearch = nullptr;
     s->cloneRightInset = layout.address ? layout.rightInset : 8;
     s->cloneAddressLeft = addressLeft;
     return root;
@@ -20138,10 +19616,8 @@ void UpdateXamlSidebar(WindowState* s) {
                          g_settings.showFavoritesLabel &&
                          zoneHeight >= needed + 30;
         bool toggle = !IsRectEmpty(&s->toggleRect);
-        // Where only the tab row has the tint, the parts of the sidebar and
-        // the gap right of the panel over the island get it from here.
+        // The elements are rebuilt when the tint changes.
         BackdropTintColor tintColor = BackdropTint();
-        bool tint = s->tabRowTinted && tintColor.alpha > 0;
 
         WCHAR key[160];
         swprintf_s(key, ARRAYSIZE(key), L"%d%d%d%d%d%d%d|%d|%d|%d|%d|%06X",
@@ -20200,25 +19676,7 @@ void UpdateXamlSidebar(WindowState* s) {
             s->homeHeaderSize = {};
         }
 
-        // The tint right of the panel, over the island.
-        double rightWidth = dip(s->clientW - s->panelRight);
-        if (false && zone && tint && rightWidth > 0) {
-            auto popup = EnsurePopup(s->rightPopup, xamlRoot);
-            if (rebuild || !popup.Child()) {
-                muxc::Border border;
-                border.Width(rightWidth);
-                border.Height(zoneHeight);
-                border.Background(TintBrush());
-                border.IsHitTestVisible(false);
-                popup.Child(border);
-            }
-            popup.HorizontalOffset(dip(s->panelRight - islandRect.left));
-            popup.VerticalOffset(dip(s->zoneTop - islandRect.top));
-            if (!popup.IsOpen())
-                popup.IsOpen(true);
-        } else {
-            ClosePopup(s->rightPopup);
-        }
+        ClosePopup(s->rightPopup);
 
         // The sidebar button in the tab row.
         if (toggle) {
@@ -20268,26 +19726,6 @@ void UpdateXamlSidebar(WindowState* s) {
         s->xamlZone = false;
         s->xamlFavHeader = false;
         s->xamlToggle = toggle;
-
-        // State.
-        if (auto home = s->xamlHome.get()) {
-            if (auto control = home.try_as<muxc::Control>()) {
-                if (s->homeOpen) {
-                    control.Background(
-                        XamlBrush(NeutralColor(), g_darkMode ? 0.075f : 0.06f));
-                } else {
-                    control.ClearValue(muxc::Control::BackgroundProperty());
-                }
-            }
-        }
-        for (int i = 0; i < 4; i++) {
-            if (auto nav = s->xamlNav[i].get()) {
-                if (auto control = nav.try_as<muxc::Control>()) {
-                    if (control.IsEnabled() != s->navEnabled[i])
-                        control.IsEnabled(s->navEnabled[i]);
-                }
-            }
-        }
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult().value);
         TeardownXamlSidebar(s);
@@ -20396,29 +19834,47 @@ std::wstring QuotePath(std::wstring const& path) {
     return result + L"\"";
 }
 
-std::wstring ExpandMenuText(std::wstring const& text, MenuContext const& c) {
-    std::wstring source = text;
-    if (source.find(L'%') != std::wstring::npos) {
-        // Environment variables first, so that a path from the placeholders
-        // isn't expanded again.
-        DWORD size = ExpandEnvironmentStringsW(text.c_str(), nullptr, 0);
-        if (size) {
-            std::wstring expanded(size, L'\0');
-            if (ExpandEnvironmentStringsW(text.c_str(), expanded.data(),
-                                          size)) {
-                expanded.resize(wcslen(expanded.c_str()));
-                source = std::move(expanded);
-            }
-        }
-    }
+// True for PowerShell, whose single-quoted strings need placeholder values
+// escaped (EscapeForPowerShellQuotes).
+bool IsPowerShell(std::wstring const& file) {
+    PCWSTR name = PathFindFileNameW(file.c_str());
+    return _wcsicmp(name, L"powershell.exe") == 0 ||
+           _wcsicmp(name, L"powershell") == 0 ||
+           _wcsicmp(name, L"pwsh.exe") == 0 || _wcsicmp(name, L"pwsh") == 0;
+}
 
+// Inside a PowerShell single-quoted string, a quote is written twice. The
+// typographic single quotes (U+2018 to U+201B) count as quotes too.
+std::wstring EscapeForPowerShellQuotes(std::wstring const& value) {
+    std::wstring result;
+    result.reserve(value.size());
+    for (WCHAR ch : value) {
+        result += ch;
+        if (ch == L'\'' || (ch >= 0x2018 && ch <= 0x201B))
+            result += ch;
+    }
+    return result;
+}
+
+// Placeholders are replaced and environment variables expanded in a single
+// pass, so a placeholder value is never expanded again and an environment
+// variable such as PATH can't take a placeholder's place. With powershell,
+// values inside single quotes are escaped for them.
+std::wstring ExpandMenuText(std::wstring const& source,
+                            MenuContext const& c,
+                            bool powershell = false) {
     std::wstring first = c.selected.empty() ? L"" : c.selected[0];
     std::wstring result;
+    bool inSingleQuotes = false;
     size_t i = 0;
     while (i < source.size()) {
         size_t end = source[i] == L'%' ? source.find(L'%', i + 1)
                                         : std::wstring::npos;
         if (end == std::wstring::npos) {
+            if (powershell && (source[i] == L'\'' ||
+                               (source[i] >= 0x2018 && source[i] <= 0x201B))) {
+                inSingleQuotes = !inSingleQuotes;
+            }
             result += source[i++];
             continue;
         }
@@ -20447,12 +19903,30 @@ std::wstring ExpandMenuText(std::wstring const& text, MenuContext const& c) {
             path = false;
         } else {
             known = false;
+            // An environment variable, expanded once.
+            if (!key.empty() &&
+                key.find_first_of(L" \t\"") == std::wstring::npos) {
+                DWORD size = GetEnvironmentVariableW(key.c_str(), nullptr, 0);
+                if (size) {
+                    std::wstring env(size, L'\0');
+                    DWORD length =
+                        GetEnvironmentVariableW(key.c_str(), env.data(), size);
+                    if (length && length < size) {
+                        env.resize(length);
+                        value = std::move(env);
+                        known = true;
+                        path = false;
+                    }
+                }
+            }
         }
         if (!known) {
             // Not a placeholder: keep the % and go on after it.
             result += source[i++];
             continue;
         }
+        if (powershell && inSingleQuotes)
+            value = EscapeForPowerShellQuotes(value);
         result += value;
         // "%folder%" in quotes: see QuotePath.
         if (path && !value.empty() && value.back() == L'\\' &&
@@ -20494,7 +19968,6 @@ DWORD WINAPI ShellExecuteThread(LPVOID param) {
     if (SUCCEEDED(hr))
         CoUninitialize();
     delete job;
-    g_workerCount--;
     return 0;
 }
 
@@ -20502,15 +19975,10 @@ void StartShellExecute(ShellExecuteJob job) {
     if (job.file.empty() || g_unloading)
         return;
     auto* param = new ShellExecuteJob(std::move(job));
-    g_workerCount++;
-    HANDLE thread =
-        CreateThread(nullptr, 0, ShellExecuteThread, param, 0, nullptr);
-    if (!thread) {
-        g_workerCount--;
+    if (!StartWorkerThread(ShellExecuteThread, param)) {
         delete param;
         return;
     }
-    CloseHandle(thread);
 }
 
 void CopyTextToClipboard(HWND owner, std::wstring const& text) {
@@ -20664,7 +20132,8 @@ void RunMenuItem(WindowState* s,
         case MenuAction::Run: {
             ShellExecuteJob job;
             job.file = ExpandMenuText(item.command, c);
-            job.parameters = ExpandMenuText(item.arguments, c);
+            job.parameters =
+                ExpandMenuText(item.arguments, c, IsPowerShell(job.file));
             job.directory = c.folder;
             job.verb = item.admin ? L"runas" : L"";
             job.owner = s->hWnd;
@@ -21115,6 +20584,7 @@ void ShowCustomMenu(WindowState* s, POINT pt) {
     }
 
     t_customMenuReclick = {};
+    HWND hWnd = s->hWnd;
     HHOOK filter = SetWindowsHookExW(WH_MSGFILTER, CustomMenuMsgFilterProc,
                                      nullptr, GetCurrentThreadId());
     UINT command = TrackPopupMenuEx(root, TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -21131,9 +20601,11 @@ void ShowCustomMenu(WindowState* s, POINT pt) {
         return;
     }
 
-    if (command >= 1 && command <= items.size() && !g_unloading &&
-        FindWindowState(s->hWnd) == s) {
-        RunMenuItem(s, items[command - 1], c);
+    // The state is looked up again: the window may have been detached
+    // during the menu's loop, which deletes it.
+    if (command >= 1 && command <= items.size() && !g_unloading) {
+        if (WindowState* current = FindWindowState(hWnd))
+            RunMenuItem(current, items[command - 1], c);
     }
 }
 
@@ -21168,10 +20640,16 @@ void ShowWindowsContextMenu(WindowState* s, POINT pt) {
     if (SUCCEEDED(menu->QueryContextMenu(popup, 0, 1, 0x7FFF, flags))) {
         s->menu2 = menu.try_as<IContextMenu2>();
         s->menu3 = menu.try_as<IContextMenu3>();
+        HWND hWnd = s->hWnd;
         UINT command = TrackMenuWithAltHeld(popup, pt, s->overlay);
-        s->menu2 = nullptr;
-        s->menu3 = nullptr;
-        if (command && !g_unloading) {
+        // The window may have been detached during the menu's loop, which
+        // deletes its state.
+        s = FindWindowState(hWnd);
+        if (s) {
+            s->menu2 = nullptr;
+            s->menu3 = nullptr;
+        }
+        if (s && command && !g_unloading) {
             CMINVOKECOMMANDINFOEX info{sizeof(info)};
             info.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
             if (GetKeyState(VK_CONTROL) & 0x8000)
@@ -21517,28 +20995,6 @@ void RedirectIslandInput(MSG* msg) {
     t_forwardingInput = false;
 }
 
-// The file list tracks the mouse to clear its hot item when the mouse leaves.
-// Over a transparent part of it, the mouse is over the backing window, which
-// hands the input on, so the leave is held back until the mouse really
-// leaves (ReleaseSuppressedLeave).
-void SuppressViewLeave(MSG* msg) {
-    if (!msg->hwnd)
-        return;
-    HWND root = GetAncestor(msg->hwnd, GA_ROOT);
-    WindowState* s = root ? FindWindowState(root) : nullptr;
-    if (!s || !s->backing || !s->translucent)
-        return;
-    POINT pt;
-    GetCursorPos(&pt);
-    if (WindowFromPointReal(pt) != s->backing)
-        return;
-    HWND tab = GetActiveTab(s->hWnd);
-    if (!tab || !IsChild(tab, msg->hwnd))
-        return;
-    msg->message = WM_NULL;
-    s->suppressedLeave = msg->hwnd;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // Double-click on empty space goes up
 
@@ -21616,6 +21072,11 @@ void HandleDoubleClickUp(const MSG* msg) {
         t_lastEmptyClick = {};
         return;
     }
+    // UI Automation can pump messages, during which the window may have been
+    // detached: its state is looked up again.
+    s = FindWindowState(root);
+    if (!s || !s->overlay)
+        return;
 
     EmptyClick& last = t_lastEmptyClick;
     bool isDouble =
@@ -21640,9 +21101,7 @@ LRESULT CALLBACK GetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
         HandleDoubleClickUp(msg);
         HandleOtherPaneInput(msg);
         HandlePaneFocusClick(msg);
-        if (msg->message == WM_MOUSELEAVE)
-            SuppressViewLeave(msg);
-        else
+        if (msg->message != WM_MOUSELEAVE)
             RedirectIslandInput(msg);
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -21738,6 +21197,8 @@ void Attach(HWND hWnd, bool fresh = false) {
     Wh_Log(L"Attached to window %08X", (DWORD)(ULONG_PTR)hWnd);
 }
 
+void FreeThreadGlassBuffer();
+
 void Detach(WindowState* s, bool destroying) {
     if (t_customMenuArm.root == s->hWnd)
         DisarmCustomMenu();
@@ -21754,9 +21215,6 @@ void Detach(WindowState* s, bool destroying) {
     }
     s->overlay = nullptr;
     s->tooltip = nullptr;
-    if (s->backing && IsWindow(s->backing))
-        DestroyWindow(s->backing);
-    s->backing = nullptr;
 
     // The panes of a split view stay open as ordinary tabs.
     s->split = false;
@@ -21776,16 +21234,7 @@ void Detach(WindowState* s, bool destroying) {
             t_ownTabMove = false;
         }
     }
-    if (!destroying) {
-        std::vector<HWND> styled;
-        for (auto const& [tab, style] : s->tabExStyle)
-            styled.push_back(tab);
-        for (HWND tab : styled)
-            RestoreTabStyle(s, tab);
-    }
     s->intended.clear();
-    s->tabExStyle.clear();
-    s->tabStyle.clear();
 
     RestoreHeader(s);
 
@@ -21833,6 +21282,7 @@ void Detach(WindowState* s, bool destroying) {
             t_messageHook = nullptr;
         }
         ReleaseThreadAutomation();
+        FreeThreadGlassBuffer();
     }
     Wh_Log(L"Detached from window %08X", (DWORD)(ULONG_PTR)s->hWnd);
     for (PIDLIST_ABSOLUTE pidl : s->tabQueue)
@@ -21851,9 +21301,7 @@ void Refresh(WindowState* s) {
         std::lock_guard<std::mutex> lock(g_windowsMutex);
         s->appliedMargins = {-2, -2, -2, -2};
     }
-    s->tabKey.clear();
     s->viewKey = 0;
-    s->backingAlpha = 0;
     s->xamlKey.clear();
     s->bitmaps.clear();
     s->homeBitmaps.clear();
@@ -22125,11 +21573,13 @@ void OnTick(WindowState* s) {
         }
     }
     if (s->splitHover) {
-        POINT cursor;
-        GetCursorPos(&cursor);
+        POINT screenCursor;
+        GetCursorPos(&screenCursor);
+        POINT cursor = screenCursor;
         ScreenToClient(s->hWnd, &cursor);
+        // WindowFromPoint takes screen coordinates.
         if (!PtInRect(&s->splitRect, cursor) ||
-            WindowFromPoint(cursor) == nullptr) {
+            WindowFromPoint(screenCursor) == nullptr) {
             SetSplitButtonHover(s, false);
         }
     }
@@ -22162,9 +21612,7 @@ void OnTick(WindowState* s) {
     if (!s->tabWaiting)
         ApplyDefaultFolder(s);
     UpdateNavEnabled(s);
-    ReleaseSuppressedLeave(s);
     UpdateRoundedTabs(s);
-    Diag::Flush();
 
     if (GetForegroundWindow() == s->hWnd &&
         GetTickCount64() - s->lastLoad > 20000) {
@@ -22297,6 +21745,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
         case WM_DESTROY:
             // Also reached when File Explorer's window is closed, before its
             // own WM_NCDESTROY.
+            FreePendingOverlayPayloads(hWnd);
             KillTimer(hWnd, kTimerTick);
             KillTimer(hWnd, kTimerUnnudge);
             KillTimer(hWnd, kTimerSettle);
@@ -22311,6 +21760,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             return 0;
 
         case WM_NCDESTROY:
+            FreePendingOverlayPayloads(hWnd);
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
             s->overlay = nullptr;
             return 0;
@@ -22345,8 +21795,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
         case WM_TIMER:
             if (wParam == kTimerTick)
                 OnTick(s);
-            else if (wParam == kTimerCaption)
-                UpdateCaptionTint(s);
+            else if (wParam == kTimerCaption) {
+                // Nothing of a minimized window is shown: it's updated on the
+                // next tick after it's restored.
+                if (!IsIconic(s->hWnd))
+                    UpdateCaptionTint(s);
+            }
             else if (wParam == kTimerUnnudge)
                 Unnudge(s);
             else if (wParam == kTimerEditNewItem)
@@ -22872,8 +22326,9 @@ struct GlassBuffer {
     int width;
     int height;
 };
+// Held by pointer, so a buffer stays put while another thread adds its own.
 std::mutex g_glassBuffersMutex;
-std::vector<GlassBuffer> g_glassBuffers;
+std::vector<std::unique_ptr<GlassBuffer>> g_glassBuffers;
 
 using BitBlt_t = decltype(&BitBlt);
 BitBlt_t BitBlt_Original;
@@ -22883,8 +22338,8 @@ GlassBuffer* GetGlassBuffer(int width, int height) {
     std::lock_guard<std::mutex> lock(g_glassBuffersMutex);
     GlassBuffer* buffer = nullptr;
     for (auto& candidate : g_glassBuffers) {
-        if (candidate.threadId == threadId) {
-            buffer = &candidate;
+        if (candidate->threadId == threadId) {
+            buffer = candidate.get();
             break;
         }
     }
@@ -22915,10 +22370,10 @@ GlassBuffer* GetGlassBuffer(int width, int height) {
             DeleteObject(bitmap);
             return nullptr;
         }
-        g_glassBuffers.push_back(
-            {threadId, dc, bitmap, SelectObject(dc, bitmap),
-             static_cast<DWORD*>(bits), newWidth, newHeight});
-        return &g_glassBuffers.back();
+        g_glassBuffers.push_back(std::make_unique<GlassBuffer>(GlassBuffer{
+            threadId, dc, bitmap, SelectObject(dc, bitmap),
+            static_cast<DWORD*>(bits), newWidth, newHeight}));
+        return g_glassBuffers.back().get();
     }
     SelectObject(buffer->dc, bitmap);
     DeleteObject(buffer->bitmap);
@@ -23032,13 +22487,30 @@ bool DrawGlassThumb(HDC hdc,
     return done;
 }
 
+void DeleteGlassBuffer(GlassBuffer const& buffer) {
+    SelectObject(buffer.dc, buffer.oldBitmap);
+    DeleteObject(buffer.bitmap);
+    DeleteDC(buffer.dc);
+}
+
+// Called on a window thread when its last window detaches: only that thread
+// draws through its buffer.
+void FreeThreadGlassBuffer() {
+    DWORD threadId = GetCurrentThreadId();
+    std::lock_guard<std::mutex> lock(g_glassBuffersMutex);
+    for (auto it = g_glassBuffers.begin(); it != g_glassBuffers.end(); ++it) {
+        if ((*it)->threadId == threadId) {
+            DeleteGlassBuffer(**it);
+            g_glassBuffers.erase(it);
+            return;
+        }
+    }
+}
+
 void FreeGlassBuffers() {
     std::lock_guard<std::mutex> lock(g_glassBuffersMutex);
-    for (auto& buffer : g_glassBuffers) {
-        SelectObject(buffer.dc, buffer.oldBitmap);
-        DeleteObject(buffer.bitmap);
-        DeleteDC(buffer.dc);
-    }
+    for (auto& buffer : g_glassBuffers)
+        DeleteGlassBuffer(*buffer);
     g_glassBuffers.clear();
 }
 
@@ -23114,13 +22586,9 @@ BOOL WINAPI BitBlt_Hook(HDC hdc,
     if (t_attachedWindows > 0 && !g_unloading && hdcSrc && rop == SRCCOPY) {
         HWND hWnd = WindowFromDC(hdc);
         if (hWnd && IsGlassPanelWindow(hWnd)) {
-            Diag::Note(L"BitBlt to " + Diag::WindowDescription(hWnd));
             if (BYTE alpha = PanelDarkAlpha()) {
-                if (DarkenedBlit(hdc, x, y, cx, cy, hdcSrc, x1, y1, alpha)) {
-                    Diag::Note(L"darken: ok");
+                if (DarkenedBlit(hdc, x, y, cx, cy, hdcSrc, x1, y1, alpha))
                     return TRUE;
-                }
-                Diag::Note(L"darken: failed");
             }
         }
     }
@@ -23277,11 +22745,8 @@ int WINAPI FillRect_Hook(HDC hdc, const RECT* rect, HBRUSH brush) {
                           corners[1].y},
                     color, alpha);
                 RestoreDC(hdc, saved);
-                if (done) {
-                    Diag::Note(L"fill with alpha: " +
-                               Diag::WindowDescription(hWnd));
+                if (done)
                     return 1;
-                }
             }
         }
     }
@@ -23291,9 +22756,9 @@ int WINAPI FillRect_Hook(HDC hdc, const RECT* rect, HBRUSH brush) {
 ////////////////////////////////////////////////////////////////////////////////
 // WindowFromPoint
 
-// Over a keyed-out part of the file list, the window under the mouse is the
-// backing window (or the sidebar window, where it draws the panel). The file
-// list checks which window is under the mouse for hot tracking, and OLE looks
+// Over the file list's part of the sidebar window (where it draws the
+// panel), the window under the mouse is the sidebar window. The file list
+// checks which window is under the mouse for hot tracking, and OLE looks
 // up drop targets the same way, so they're given the file list's window.
 using WindowFromPoint_t = decltype(&WindowFromPoint);
 WindowFromPoint_t WindowFromPoint_Original;
@@ -23308,7 +22773,7 @@ HWND WINAPI WindowFromPoint_Hook(POINT point) {
         return hWnd;
     WindowState* s = FindWindowState(GetAncestor(hWnd, GA_ROOT));
     if (!s || !s->translucent || s->homeOpen ||
-        (hWnd != s->backing && hWnd != s->overlay)) {
+        hWnd != s->overlay) {
         return hWnd;
     }
     POINT client = point;
@@ -23521,8 +22986,6 @@ thread_local int t_depth;
 
 std::mutex g_mutex;
 std::set<HWND> g_edits;
-// When each rename box was made, for the diagnostics.
-std::map<HWND, ULONGLONG> g_created;
 // The window each rename box's rounded region was given to (ApplyRegion),
 // and the size and radius it was made for.
 struct RegionState {
@@ -23824,13 +23287,6 @@ LRESULT CALLBACK ParentSubclassProc(HWND hWnd,
 void Forget(HWND hWnd) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_edits.erase(hWnd);
-    auto it = g_created.find(hWnd);
-    if (it != g_created.end()) {
-        ULONGLONG ms = GetTickCount64() - it->second;
-        g_created.erase(it);
-        Diag::Note(ms < 1000 ? L"rename box closed < 1s"
-                             : L"rename box closed >= 1s");
-    }
 }
 
 LRESULT CALLBACK EditSubclassProc(HWND hWnd,
@@ -23845,11 +23301,6 @@ LRESULT CALLBACK EditSubclassProc(HWND hWnd,
         RemoveWindowSubclass(hWnd, EditSubclassProc, uIdSubclass);
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
-
-    if (uMsg == WM_KEYDOWN)
-        Diag::Note(L"rename box key " + std::to_wstring(wParam));
-    else if (uMsg == WM_KILLFOCUS)
-        Diag::Note(L"rename box killfocus");
 
     t_depth++;
     LRESULT result;
@@ -23879,11 +23330,9 @@ void TryAttach(HWND hWnd, HWND parent) {
          !IsWindowClass(parent, L"DirectUIHWND"))) {
         return;
     }
-    Diag::Note(L"rename box attached");
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_edits.insert(hWnd);
-        g_created[hWnd] = GetTickCount64();
     }
     SetWindowSubclass(parent, ParentSubclassProc, 0, 0);
     if (!SetWindowSubclass(hWnd, EditSubclassProc, 0, 0))
@@ -23913,7 +23362,6 @@ void Uninitialize() {
     }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_edits.clear();
-    g_created.clear();
     g_regions.clear();
     if (g_brush) {
         DeleteObject(g_brush);
@@ -23938,7 +23386,6 @@ void WINAPI HWNDHost_Paint_Hook(void* element,
         t_attachedWindows > 0 && !g_unloading) {
         HWND control = HWNDHost_GetHWND(element);
         if (control && RenameBox::IsRenameBox(control)) {
-            Diag::Note(L"rename host paint");
             if (skipBorder)
                 SetRectEmpty(skipBorder);
             if (skipContent)
@@ -24283,17 +23730,18 @@ bool HookDirectUI() {
             dui,
             "?Paint@HWNDHost@DirectUI@@UEAAXPEAUHDC__@@PEBUtagRECT@@1PEAU4@2@Z"));
         hostPaint && HWNDHost_GetHWND) {
-        Wh_SetFunctionHook(hostPaint,
-                           reinterpret_cast<void*>(HWNDHost_Paint_Hook),
-                           reinterpret_cast<void**>(&HWNDHost_Paint_Original));
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<Element_Paint_t>(hostPaint), HWNDHost_Paint_Hook,
+            &HWNDHost_Paint_Original);
     }
 
     void* paint = reinterpret_cast<void*>(GetProcAddress(
         dui,
         "?Paint@Element@DirectUI@@UEAAXPEAUHDC__@@PEBUtagRECT@@1PEAU4@2@Z"));
     if (paint) {
-        Wh_SetFunctionHook(paint, reinterpret_cast<void*>(Element_Paint_Hook),
-                           reinterpret_cast<void**>(&Element_Paint_Original));
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<Element_Paint_t>(paint), Element_Paint_Hook,
+            &Element_Paint_Original);
     }
     return true;
 }
@@ -24330,14 +23778,11 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     g_overlayClassRegistered = true;
-    WNDCLASSEXW backingClass{sizeof(backingClass)};
-    backingClass.style = CS_DBLCLKS;
-    backingClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    backingClass.lpfnWndProc = BackingWndProc;
-    backingClass.hInstance = GetCurrentModuleHandle();
-    backingClass.lpszClassName = kBackingClassName;
-    RegisterClassExW(&backingClass);
     SettingsUi::Register();
+    XamlEditor::Register();
+    GitPopover::Register();
+    RegisterMenuOwnerClass();
+    RegisterDragImageClass();
 
     HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
     if (!uxtheme)
@@ -24414,6 +23859,7 @@ void Wh_ModUninit() {
     SettingsUi::Unregister();
     XamlEditor::Uninitialize();
     GitPopover::Uninitialize();
+    HomeEditor::Uninitialize();
     EndAllMerges();
     RenameBox::Uninitialize();
 
@@ -24433,9 +23879,10 @@ void Wh_ModUninit() {
             hWnd);
     }
 
-    // Worker threads run code of this module.
-    for (int i = 0; i < 200 && g_workerCount > 0; i++)
-        Sleep(50);
+    // Worker threads run code of this module: all of them have exited before
+    // anything is freed. Their blocking work stops early once g_unloading is
+    // set (downloads, git, the settings save).
+    WaitForWorkerThreads();
 
     {
         std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
@@ -24446,7 +23893,6 @@ void Wh_ModUninit() {
         UnregisterClassW(kMenuOwnerClassName, GetCurrentModuleHandle());
     if (g_overlayClassRegistered) {
         UnregisterClassW(kOverlayClassName, GetCurrentModuleHandle());
-        UnregisterClassW(kBackingClassName, GetCurrentModuleHandle());
     }
     if (g_dragImageClassRegistered)
         UnregisterClassW(kDragImageClassName, GetCurrentModuleHandle());
@@ -24455,10 +23901,6 @@ void Wh_ModUninit() {
     FreeGlassBuffers();
     UninitRendering();
 }
-
-// Set while windows refresh after a settings change in which the item
-// padding changed (see Wh_ModSettingsChanged).
-std::atomic<bool> g_rowPaddingChanged;
 
 // Rows only get their padding when they're measured, which a settings change
 // alone doesn't cause: each tab's file list is refreshed (like F5), which
@@ -24474,26 +23916,38 @@ void RelayoutRows(WindowState* s) {
     }
 }
 
-void Wh_ModSettingsChanged() {
-    Wh_Log(L">");
-    int oldPadding[4] = {g_settings.itemPaddingLeft, g_settings.itemPaddingTop,
-                         g_settings.itemPaddingRight,
-                         g_settings.itemPaddingBottom};
-    std::wstring oldFont = g_settings.itemFont;
-    int oldFontSize = g_settings.itemFontSize;
-    LoadSettings();
-    bool fontChanged = oldFont != g_settings.itemFont ||
-                       oldFontSize != g_settings.itemFontSize;
-    if (fontChanged)
-        ResetItemFonts();
-    // The rows are measured again for the new padding or font.
-    g_rowPaddingChanged =
-        fontChanged || oldPadding[0] != g_settings.itemPaddingLeft ||
-        oldPadding[1] != g_settings.itemPaddingTop ||
-        oldPadding[2] != g_settings.itemPaddingRight ||
-        oldPadding[3] != g_settings.itemPaddingBottom;
-    LoadThemeColors();
-    NinePatch::UpdateColors();
+// Serializes settings reloads: Windhawk's own Wh_ModSettingsChanged and the
+// reloads after a sidebar section is shown or hidden (ReloadSettingsAsync)
+// can otherwise run at the same time and both write g_settings.
+std::mutex g_settingsReloadMutex;
+
+// Reloads the settings and refreshes every window. The lock is only held
+// while the settings are loaded, not while the window threads refresh, so a
+// window thread waiting for it can't block the refresh.
+void ApplySettingsChange() {
+    bool rowsChanged;
+    {
+        std::lock_guard<std::mutex> lock(g_settingsReloadMutex);
+        int oldPadding[4] = {g_settings.itemPaddingLeft,
+                             g_settings.itemPaddingTop,
+                             g_settings.itemPaddingRight,
+                             g_settings.itemPaddingBottom};
+        std::wstring oldFont = g_settings.itemFont;
+        int oldFontSize = g_settings.itemFontSize;
+        LoadSettings();
+        bool fontChanged = oldFont != g_settings.itemFont ||
+                           oldFontSize != g_settings.itemFontSize;
+        if (fontChanged)
+            ResetItemFonts();
+        // The rows are measured again for the new padding or font.
+        rowsChanged = fontChanged ||
+                      oldPadding[0] != g_settings.itemPaddingLeft ||
+                      oldPadding[1] != g_settings.itemPaddingTop ||
+                      oldPadding[2] != g_settings.itemPaddingRight ||
+                      oldPadding[3] != g_settings.itemPaddingBottom;
+        LoadThemeColors();
+        NinePatch::UpdateColors();
+    }
 
     std::vector<HWND> windows;
     {
@@ -24501,17 +23955,27 @@ void Wh_ModSettingsChanged() {
         for (auto const& [hWnd, s] : g_windows)
             windows.push_back(hWnd);
     }
+    struct RefreshParam {
+        HWND hWnd;
+        bool rowsChanged;
+    };
     for (HWND hWnd : windows) {
+        RefreshParam param{hWnd, rowsChanged};
         RunFromWindowThread(
             hWnd,
-            [](PVOID param) {
-                if (WindowState* s =
-                        FindWindowState(static_cast<HWND>(param))) {
+            [](PVOID p) {
+                auto* param = static_cast<RefreshParam*>(p);
+                if (WindowState* s = FindWindowState(param->hWnd)) {
                     Refresh(s);
-                    if (g_rowPaddingChanged)
+                    if (param->rowsChanged)
                         RelayoutRows(s);
                 }
             },
-            hWnd);
+            &param);
     }
+}
+
+void Wh_ModSettingsChanged() {
+    Wh_Log(L">");
+    ApplySettingsChange();
 }
