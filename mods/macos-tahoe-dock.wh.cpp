@@ -158,7 +158,7 @@ changes the taskbar background.
 - standardIcons: false
   $name: Use standard Windows icons (instead of HD icons)
 - iconPlates: false
-  $name: Squircle plates behind the icons (off: just the app logos)
+  $name: Squircle plates behind the icons (off shows just the app logos)
 - flatGlass: false
   $name: Flat glass (no 3D depth and shadow)
 - desktopClock: true
@@ -174,7 +174,7 @@ changes the taskbar background.
   - liquid: Liquid Glass (tall glass digits like iPhone)
 - spotlight: true
   $name: Spotlight search on the desktop
-  $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel: type to find apps, then search files or the web.
+  $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel. Type to find apps, then search files or the web.
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
