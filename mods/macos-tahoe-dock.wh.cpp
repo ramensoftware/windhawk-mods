@@ -14,7 +14,7 @@
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop.png)
+![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v2.png)
 
 Turns the Windows 11 desktop into a **macOS 26 Tahoe** look: the taskbar
 becomes a floating Liquid Glass dock, and the desktop gets a large lock-screen
@@ -31,8 +31,12 @@ live and clickable.
 * **Running dots**, **app name labels** in a glass capsule, **click effect**
   and **pop-in** animation for new icons.
 * **HD icons on uniform squircle plates** (can be turned off).
-* Separator between the system buttons and the apps; the tray (clock, Wi-Fi
-  and so on) as a separate glass capsule, plain, or hidden.
+* **Always visible over full-screen apps**: maximized apps use the whole
+  screen and the dock floats on top of them, like on macOS (can be set to
+  slide away instead).
+* Separator between the system buttons and the apps. The tray (clock, Wi-Fi
+  and so on) is hidden by default since the menu bar shows the status; it
+  can be shown as a glass capsule or plain.
 * All animations run per frame at the display refresh rate and stop
   completely when idle.
 
@@ -40,7 +44,7 @@ live and clickable.
 * **Big clock** at the top center (classic or Liquid Glass digits) with the
   date above it.
 * **Menu bar** at the top: Apple (or Windows) logo opens the power menu,
-  "Desktop" opens Start, the status icons open Quick Settings and the date
+  the title next to it (customizable) opens Start, the status icons open Quick Settings and the date
   opens the notification center.
 * **Control Center** (top right): Wi-Fi and Bluetooth toggles, dark mode,
   battery saver, CPU / memory / disk / battery readouts, and **draggable
@@ -51,9 +55,8 @@ live and clickable.
 * Widget labels in English or Indonesian.
 
 ## Recommended setup (to look like the screenshots)
-1. Windows Settings > Personalization > Taskbar > Taskbar behaviors:
-   **Automatically hide the taskbar: On** (so maximized apps fill the screen)
-   and **Taskbar alignment: Center**. Search: **Hide**. Widgets: **Off**.
+1. Windows Settings > Personalization > Taskbar: Search **Hide**, Widgets
+   **Off**. The mod centers the dock and handles taskbar auto-hide itself.
 2. Windows Settings > Personalization > Colors: **Dark** mode.
 3. Optional, for translucent app windows: install the
    **Translucent Windows** mod from the Windhawk catalog and set
@@ -122,8 +125,11 @@ changes the taskbar background.
 - separator: true
   $name: Separator between system buttons and apps
 - autoHideTaskbar: true
-  $name: Auto-hide the taskbar
-  $description: Maximized apps fill the whole screen and the dock slides in when the pointer reaches the bottom edge. The previous setting comes back when the mod is turned off.
+  $name: Maximized apps fill the whole screen
+  $description: Turns on Windows taskbar auto-hide so apps use the full screen height. The previous setting comes back when the mod is turned off.
+- keepDockVisible: true
+  $name: Keep the dock visible
+  $description: The dock never slides away; it floats over full-screen apps like on macOS. Off = the dock hides and slides in when the pointer reaches the bottom edge.
 - keepSearch: false
   $name: Keep Search, Task View and Widgets buttons
   $description: Off = the dock only holds Start and apps.
@@ -158,6 +164,9 @@ changes the taskbar background.
   $options:
   - apple: Apple logo
   - windows: Windows logo
+- menuBarText: Desktop
+  $name: Menu bar title
+  $description: Bold text next to the logo (opens Start). Empty = no text.
 - indicator: dot
   $name: Running app indicator
   $options:
@@ -181,7 +190,7 @@ changes the taskbar background.
   $name: Click effect (icon shrinks briefly)
 - labels: true
   $name: App name labels above icons
-- trayStyle: pill
+- trayStyle: hidden
   $name: Tray style (clock, Wi-Fi and so on)
   $options:
   - pill: Separate glass capsule
@@ -280,8 +289,10 @@ struct ModSettings {
     bool desktopWidgets = true;
     bool iconPlates = true;
     bool autoHide = true;    // Turn on taskbar auto-hide while the mod runs.
+    bool keepVisible = true; // ...but never let the dock slide away.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
+    std::wstring menuText = L"Desktop";  // Menu bar title.
     bool dotIndicator = true;
     double dotSize = 4;
     bool hideHover = true;
@@ -292,7 +303,7 @@ struct ModSettings {
     bool popIn = true;
     bool clickEffect = true;
     bool labels = true;
-    TrayStyle tray = TrayStyle::Pill;
+    TrayStyle tray = TrayStyle::Hidden;
     double speed = 1.0;
 };
 
@@ -385,6 +396,7 @@ void LoadSettings() {
     s.desktopWidgets = Wh_GetIntSetting(L"hideDesktopWidgets") == 0;
     s.iconPlates = Wh_GetIntSetting(L"plainIcons") == 0;
     s.autoHide = Wh_GetIntSetting(L"autoHideTaskbar") != 0;
+    s.keepVisible = Wh_GetIntSetting(L"keepDockVisible") != 0;
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
         s.langId = wcscmp(lang, L"id") == 0;
@@ -392,6 +404,12 @@ void LoadSettings() {
         PCWSTR logo = Wh_GetStringSetting(L"menuBarLogo");
         s.appleLogo = wcscmp(logo, L"windows") != 0;
         Wh_FreeStringSetting(logo);
+        PCWSTR title = Wh_GetStringSetting(L"menuBarText");
+        s.menuText = title ? title : L"";
+        Wh_FreeStringSetting(title);
+        if (s.menuText.size() > 40) {
+            s.menuText.resize(40);
+        }
     }
     {
         int size = Wh_GetIntSetting(L"clockSize");
@@ -3292,6 +3310,33 @@ bool g_autoHideSet = false;
 LPARAM g_autoHidePrev = 0;
 ULONGLONG g_autoHideUntil = 0;
 constexpr ULONGLONG kAutoHideEnforceMs = 60000;
+// The dock may already be hidden when it should stay visible (mod loaded with
+// auto-hide on, or the setting just turned on): show it once.
+std::atomic<bool> g_dockUnhidePending{true};
+
+// With auto-hide on, apps use the full screen; these keep the dock itself on
+// screen anyway, floating over them like the macOS Dock.
+bool KeepDockShown() {
+    return g_s.autoHide && g_s.keepVisible && !g_unloading;
+}
+
+using TrayUI__Hide_t = void(WINAPI*)(void* pThis);
+TrayUI__Hide_t TrayUI__Hide_Original;
+void WINAPI TrayUI__Hide_Hook(void* pThis) {
+    if (KeepDockShown()) {
+        return;
+    }
+    TrayUI__Hide_Original(pThis);
+}
+
+using CSecondaryTray__AutoHide_t = void(WINAPI*)(void* pThis, bool param1);
+CSecondaryTray__AutoHide_t CSecondaryTray__AutoHide_Original;
+void WINAPI CSecondaryTray__AutoHide_Hook(void* pThis, bool param1) {
+    if (KeepDockShown()) {
+        return;
+    }
+    CSecondaryTray__AutoHide_Original(pThis, param1);
+}
 
 UINT_PTR AppBarState(HWND tray, UINT msg, LPARAM state) {
     APPBARDATA abd{sizeof(abd)};
@@ -3304,8 +3349,13 @@ void EnsureAutoHide() {
     if (!g_s.autoHide) {
         return;
     }
+    // Without the hide hook the dock couldn't stay visible: leave the
+    // taskbar alone rather than have the dock disappear.
+    if (g_s.keepVisible && !TrayUI__Hide_Original) {
+        return;
+    }
     const ULONGLONG now = GetTickCount64();
-    if (g_autoHideSet && now > g_autoHideUntil) {
+    if (g_autoHideSet && now > g_autoHideUntil && !g_dockUnhidePending) {
         return;
     }
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -3320,8 +3370,16 @@ void EnsureAutoHide() {
         g_autoHideUntil = now + kAutoHideEnforceMs;
     }
     if (!(state & ABS_AUTOHIDE)) {
+        // Hiding is blocked by the hooks when the dock should stay visible.
         AppBarState(tray, ABM_SETSTATE, state | ABS_AUTOHIDE);
         DiagLog(L"Auto-hide turned on");
+        g_dockUnhidePending = false;
+    } else if (g_dockUnhidePending.exchange(false) && g_s.keepVisible) {
+        // Already auto-hide, the dock may be slid away: turning auto-hide off
+        // shows it, and turning it back on can't hide it again.
+        AppBarState(tray, ABM_SETSTATE, state & ~(LPARAM)ABS_AUTOHIDE);
+        AppBarState(tray, ABM_SETSTATE, state);
+        DiagLog(L"Dock shown");
     }
 }
 
@@ -3397,6 +3455,15 @@ bool LoadTaskbarSymbols() {
          &TaskbarHost_FrameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
          &std__Ref_count_base__Decref},
+        // Optional: keeping the dock visible over full-screen apps.
+        {{LR"(public: void __cdecl TrayUI::_Hide(void))"},
+         &TrayUI__Hide_Original,
+         TrayUI__Hide_Hook,
+         true},
+        {{LR"(private: void __cdecl CSecondaryTray::_AutoHide(bool))"},
+         &CSecondaryTray__AutoHide_Original,
+         CSecondaryTray__AutoHide_Hook,
+         true},
     };
     if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         DiagLog(L"Symbols not found");
@@ -3991,6 +4058,10 @@ void LiveStatusWorker() {
     int round = 0;
     int wifiRadio = -1, btRadio = -1;
     bool radiosNow = false;
+    // Last good Wi-Fi reading: kept when a query fails (it can, for a while,
+    // right after Explorer starts) instead of showing Wi-Fi as off.
+    bool lastWifiConnected = false;
+    std::wstring lastSsid;
     for (;;) {
         // Requests first, so the readings below already show their result.
         std::deque<int> cmds;
@@ -4119,9 +4190,15 @@ void LiveStatusWorker() {
 
         // Wi-Fi connection and network name (the name may be withheld when
         // location access is off: then just "connected").
+        if (!wlan && round % 4 == 0 &&
+            WlanOpenHandle(2, nullptr, &wlanVer, &wlan) != ERROR_SUCCESS) {
+            wlan = nullptr;
+        }
+        bool wlanRead = false;
         if (wlan) {
             PWLAN_INTERFACE_INFO_LIST list = nullptr;
             if (WlanEnumInterfaces(wlan, nullptr, &list) == ERROR_SUCCESS && list) {
+                wlanRead = true;
                 for (DWORD i = 0; i < list->dwNumberOfItems; i++) {
                     auto& itf = list->InterfaceInfo[i];
                     if (itf.isState != wlan_interface_state_connected) {
@@ -4151,6 +4228,13 @@ void LiveStatusWorker() {
                 WlanFreeMemory(list);
             }
         }
+        if (wlanRead) {
+            lastWifiConnected = st.wifiConnected;
+            lastSsid = st.ssid;
+        } else {
+            st.wifiConnected = lastWifiConnected;
+            st.ssid = lastSsid;
+        }
 
         // Radio switches (Wi-Fi, Bluetooth): every few rounds, it's slower.
         if (round % 4 == 0 || radiosNow) {
@@ -4159,7 +4243,13 @@ void LiveStatusWorker() {
                 using namespace winrt::Windows::Devices::Radios;
                 int w = -1, b = -1;
                 for (auto const& r : Radio::GetRadiosAsync().get()) {
-                    bool on = r.State() == RadioState::On;
+                    // Only a clear On or Off counts; Unknown (seen while
+                    // the system starts) leaves the state unknown.
+                    RadioState rs = r.State();
+                    if (rs != RadioState::On && rs != RadioState::Off) {
+                        continue;
+                    }
+                    bool on = rs == RadioState::On;
                     if (r.Kind() == RadioKind::WiFi) {
                         w = std::max(w, on ? 1 : 0);
                     } else if (r.Kind() == RadioKind::Bluetooth) {
@@ -4864,14 +4954,15 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
         hot->push_back(h);
         WFill(w, ax - 7, 2, aw + 14, hDip - 4, 7, Color(1, 0, 0, 0));
     }
-    // "Desktop" right after the Apple mark (opens Start).
-    {
+    // The title right after the logo (opens Start).
+    if (!g_s.menuText.empty()) {
         const float tx = 40;
         Font f(w.text.get(), 10.5f * s, FontStyleBold, UnitPixel);
         RectF bb;
-        g.MeasureString(L"Desktop", -1, &f, PointF(0, 0), &bb);
-        addHot(tx - 6, bb.Width / s + 12, kActStart);
-        WText(w, L"Desktop", tx, 0, 120, hDip, 10.5f, FontStyleBold, kWWhite);
+        g.MeasureString(g_s.menuText.c_str(), -1, &f, PointF(0, 0), &bb);
+        const float tw = std::min(bb.Width / s, 300.0f);
+        addHot(tx - 6, tw + 12, kActStart);
+        WText(w, g_s.menuText.c_str(), tx, 0, tw + 4, hDip, 10.5f, FontStyleBold, kWWhite);
     }
 
     // Right side, from the right edge inwards.
@@ -5455,6 +5546,7 @@ void Wh_ModSettingsChanged() {
         if (!g_s.autoHide) {
             RestoreAutoHide();
         }
+        g_dockUnhidePending = true;
     }
     // Icons are made with the settings (plates): make them again.
     {
