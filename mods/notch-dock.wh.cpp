@@ -8,7 +8,7 @@
 // @homepage        https://github.com/humblestar507/notch-dock
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdiplus -lgdi32 -luser32 -ldwmapi -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -lpropsys -lwlanapi -liphlpapi -lversion -lruntimeobject -lshcore
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdiplus -lgdi32 -luser32 -ladvapi32 -ldwmapi -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -lpropsys -lwlanapi -liphlpapi -lversion -lruntimeobject -lshcore
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -56,7 +56,14 @@ Dock pins start automatically from your existing Windows taskbar pins.
 **Note on hiding the native taskbar:** When *Hide the system taskbar* is enabled,
 the mod enables Windows' taskbar auto-hide (`ABM_SETSTATE`) so maximized windows
 can use the full screen area, and restores your previous setting when unloaded
-(including automatic recovery on next load after an unclean Explorer exit).
+(including automatic per-user recovery on next load after an unclean Explorer exit).
+
+**How this differs from other dock/island mods:** Unlike *Mac Island & Dock*,
+*MacOS Style Dock*, or media-only Dynamic Island mods (which restyle the native
+taskbar or render floating translucent macOS pills), Notch Dock replaces the
+entire shell chrome with a custom pure-black GDI+/SDF renderer whose surfaces
+fuse directly into the screen edges with concave shoulders, SDF-melted live DWM
+window preview tabs, and an integrated multi-threaded Start menu launcher.
 */
 // ==/WindhawkModReadme==
 
@@ -108,6 +115,7 @@ using std::max;
 #include <gdiplus.h>
 #include <shcore.h>
 #include <shellscalingapi.h>
+#include <sddl.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Media.Control.h>
@@ -175,6 +183,34 @@ static HMODULE ModModule() {
                        (LPCWSTR)&ModModule, &hm);
     return hm;
 }
+
+// Prefix per-user storage keys with the current user's SID (mod storage in HKLM is machine-wide).
+static const std::wstring& UserSidPrefix() {
+    static std::wstring prefix = []() {
+        std::wstring out;
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            DWORD len = 0;
+            GetTokenInformation(tok, TokenUser, nullptr, 0, &len);
+            if (len > 0) {
+                std::vector<BYTE> buf(len);
+                if (GetTokenInformation(tok, TokenUser, buf.data(), len, &len)) {
+                    auto* tu = (TOKEN_USER*)buf.data();
+                    LPWSTR sidStr = nullptr;
+                    if (ConvertSidToStringSidW(tu->User.Sid, &sidStr) && sidStr) {
+                        out = std::wstring(sidStr) + L"_";
+                        LocalFree(sidStr);
+                    }
+                }
+            }
+            CloseHandle(tok);
+        }
+        return out;
+    }();
+    return prefix;
+}
+
+static std::wstring UserKey(const std::wstring& name) { return UserSidPrefix() + name; }
 
 static RECT PrimaryMon() {
     POINT o = {0, 0};
@@ -759,11 +795,11 @@ static void FreeIcons() {
     }
 }
 
-// ---- pins (kept in the mod's own storage as numbered keys for INI/portable compatibility) ----
+// ---- pins (kept in the mod's own storage as per-user numbered keys for INI/portable compatibility) ----
 static void SavePins() {
-    Wh_SetIntValue(L"pinCount", (int)g_pins.size());
+    Wh_SetIntValue(UserKey(L"pinCount").c_str(), (int)g_pins.size());
     for (size_t i = 0; i < g_pins.size(); i++) {
-        std::wstring k = L"pin" + std::to_wstring(i);
+        std::wstring k = UserKey(L"pin" + std::to_wstring(i));
         Wh_SetStringValue(k.c_str(), g_pins[i].c_str());
     }
 }
@@ -809,7 +845,7 @@ static void SeedPins() {
 }
 
 static void LoadPins() {
-    int cnt = Wh_GetIntValue(L"pinCount", -1);
+    int cnt = Wh_GetIntValue(UserKey(L"pinCount").c_str(), -1);
     if (cnt < 0) {
         SeedPins();
         SavePins();
@@ -817,8 +853,8 @@ static void LoadPins() {
     }
     g_pins.clear();
     wchar_t buf[MAX_PATH * 4];
-    for (int i = 0; i < cnt && i < 128; i++) {
-        std::wstring k = L"pin" + std::to_wstring(i);
+    for (int i = 0; i < cnt; i++) {
+        std::wstring k = UserKey(L"pin" + std::to_wstring(i));
         size_t n = Wh_GetStringValue(k.c_str(), buf, _countof(buf));
         if (n > 0) g_pins.emplace_back(buf, wcsnlen(buf, _countof(buf)));
     }
@@ -1171,9 +1207,9 @@ static void HideNative() {
     APPBARDATA abd = {sizeof(abd)};
     abd.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!abd.hWnd) return;
-    if (!g_abChanged && Wh_GetIntValue(L"abOwned", 0) != 0) {
+    if (!g_abChanged && Wh_GetIntValue(UserKey(L"abOwned").c_str(), 0) != 0) {
         g_abChanged = true;
-        g_prevAbState = (UINT)Wh_GetIntValue(L"abPrev", 0);
+        g_prevAbState = (UINT)Wh_GetIntValue(UserKey(L"abPrev").c_str(), 0);
     }
     UINT st = (UINT)SHAppBarMessage(ABM_GETSTATE, &abd);
     if (!(st & ABS_AUTOHIDE)) {
@@ -1181,8 +1217,8 @@ static void HideNative() {
         abd.lParam = st | ABS_AUTOHIDE;
         SHAppBarMessage(ABM_SETSTATE, &abd);
         g_abChanged = true;
-        Wh_SetIntValue(L"abPrev", (int)g_prevAbState);
-        Wh_SetIntValue(L"abOwned", 1);
+        Wh_SetIntValue(UserKey(L"abPrev").c_str(), (int)g_prevAbState);
+        Wh_SetIntValue(UserKey(L"abOwned").c_str(), 1);
     }
     g_nativeHidden = true;
     EnforceHidden();
@@ -1191,8 +1227,8 @@ static void HideNative() {
 static void ShowNative(bool restoreAutoHide) {
     RefreshTrays();
     for (HWND h : g_trays) ShowWindowAsync(h, SW_SHOWNOACTIVATE);
-    if (restoreAutoHide && (g_abChanged || Wh_GetIntValue(L"abOwned", 0) != 0)) {
-        UINT prev = g_abChanged ? g_prevAbState : (UINT)Wh_GetIntValue(L"abPrev", 0);
+    if (restoreAutoHide && (g_abChanged || Wh_GetIntValue(UserKey(L"abOwned").c_str(), 0) != 0)) {
+        UINT prev = g_abChanged ? g_prevAbState : (UINT)Wh_GetIntValue(UserKey(L"abPrev").c_str(), 0);
         APPBARDATA abd = {sizeof(abd)};
         abd.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
         if (abd.hWnd) {
@@ -1200,7 +1236,7 @@ static void ShowNative(bool restoreAutoHide) {
             SHAppBarMessage(ABM_SETSTATE, &abd);
         }
         g_abChanged = false;
-        Wh_SetIntValue(L"abOwned", 0);
+        Wh_SetIntValue(UserKey(L"abOwned").c_str(), 0);
     }
     g_nativeHidden = false;
 }
@@ -1422,20 +1458,28 @@ static void MediaKick(LONG bits) {
     if (g_mediaWake) SetEvent(g_mediaWake);
 }
 
+// Call wait_for exactly once per WinRT async operation (multiple calls throw
+// hresult_illegal_delegate_assignment). On timeout, Cancel() and wait briefly
+// for Status() to leave Started so the completion delegate does not outlive unload.
 template <class Op>
 static bool WaitWinRT(Op& op, int maxMs = 1500) {
-    int waited = 0;
-    while (waited < maxMs) {
-        if (g_mediaStop && WaitForSingleObject(g_mediaStop, 0) == WAIT_OBJECT_0) {
-            try { op.Cancel(); } catch (...) {}
-            return false;
-        }
-        auto st = op.wait_for(std::chrono::milliseconds(150));
-        if (st == winrt::Windows::Foundation::AsyncStatus::Completed) return true;
-        if (st != winrt::Windows::Foundation::AsyncStatus::Started) return false;
-        waited += 150;
+    if (g_mediaStop && WaitForSingleObject(g_mediaStop, 0) == WAIT_OBJECT_0) {
+        try { op.Cancel(); } catch (...) {}
+        return false;
     }
-    try { op.Cancel(); } catch (...) {}
+    auto st = op.wait_for(std::chrono::milliseconds(maxMs));
+    if (st == winrt::Windows::Foundation::AsyncStatus::Completed) return true;
+    if (st == winrt::Windows::Foundation::AsyncStatus::Started) {
+        try { op.Cancel(); } catch (...) {}
+        for (int i = 0; i < 25; i++) {
+            try {
+                if (op.Status() != winrt::Windows::Foundation::AsyncStatus::Started) break;
+            } catch (...) {
+                break;
+            }
+            Sleep(20);
+        }
+    }
     return false;
 }
 
@@ -2501,9 +2545,9 @@ static void StartLauncherScan() {
 }
 
 static void SaveLPins() {
-    Wh_SetIntValue(L"lpinCount", (int)g_lpins.size());
+    Wh_SetIntValue(UserKey(L"lpinCount").c_str(), (int)g_lpins.size());
     for (size_t i = 0; i < g_lpins.size(); i++) {
-        std::wstring k = L"lpin" + std::to_wstring(i);
+        std::wstring k = UserKey(L"lpin" + std::to_wstring(i));
         Wh_SetStringValue(k.c_str(), g_lpins[i].c_str());
     }
 }
@@ -2536,7 +2580,7 @@ static void SeedLPins() {
 static void LoadLPins() {
     if (g_lpinsLoaded || g_lapps.empty()) return;
     g_lpinsLoaded = true;
-    int cnt = Wh_GetIntValue(L"lpinCount", -1);
+    int cnt = Wh_GetIntValue(UserKey(L"lpinCount").c_str(), -1);
     if (cnt < 0) {
         SeedLPins();
         SaveLPins();
@@ -2544,8 +2588,8 @@ static void LoadLPins() {
     }
     g_lpins.clear();
     wchar_t buf[MAX_PATH * 4];
-    for (int i = 0; i < cnt && i < 128; i++) {
-        std::wstring k = L"lpin" + std::to_wstring(i);
+    for (int i = 0; i < cnt; i++) {
+        std::wstring k = UserKey(L"lpin" + std::to_wstring(i));
         size_t n = Wh_GetStringValue(k.c_str(), buf, _countof(buf));
         if (n > 0) g_lpins.emplace_back(buf, wcsnlen(buf, _countof(buf)));
     }
@@ -4617,9 +4661,9 @@ static DWORD WINAPI DockThread(LPVOID) {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"NotchDockWnd";
-    bool regDock = RegisterClassW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    bool regDock = RegisterClassW(&wc) != 0;
     wc.lpszClassName = L"NotchTopWnd";
-    bool regTop = RegisterClassW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    bool regTop = regDock && (RegisterClassW(&wc) != 0);
     if (regDock && regTop) {
         DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         g_dock.hwnd = CreateWindowExW(ex, L"NotchDockWnd", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);
@@ -4641,7 +4685,7 @@ static DWORD WINAPI DockThread(LPVOID) {
         LoadPins();
         if (g_replaceStart) StartLauncherScan();
         if (g_hideNative) HideNative();
-        else if (Wh_GetIntValue(L"abOwned", 0) != 0) ShowNative(true);
+        else if (Wh_GetIntValue(UserKey(L"abOwned").c_str(), 0) != 0) ShowNative(true);
         RebuildApps(true);
         UpdateActive();
         g_reveal.Snap(0);
