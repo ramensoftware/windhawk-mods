@@ -62,8 +62,8 @@ Prismatic RGB border progress wrapping counter-clockwise from top-center with a 
 ## Key Features & Native Preservations
 - **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` cleanly so stock Windows copy dialogs do not flash before the modern overlay appears, while keeping DirectUI + UI Automation active.
 - **Unified Multi-File Queue UI:** Automatically combines 2 or more active copy/move jobs into a single **Queue** window with per-row route labels, selected progress bar themes, Pause/Resume (`||`), and Cancel (`x`).
-- **Desktop & Windows Completion Notifications:** Optional super-minimalist **MCD Notification** desktop pill (`Operation is complete!`) with configurable screen position (6 slots) and hover-slide `x` close button, plus optional **Windows Default Notification** system alerts triggered per completed job.
-- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` progress and the custom MCD taskbar icon. **Cancel** opens an `"Are you sure want to cancel ?"` overlay (`Yes` / `No`) and displays `"Canceling..."` until Windows stops the job cleanly.
+- **Desktop & Windows Completion Notifications:** Optional super-minimalist **MCD Notification** desktop pill (`Operation is complete!`) with configurable screen position (6 slots) and hover-slide `x` close button, plus optional **Windows Default Notification** system alerts (uses a single fixed tray icon `uID 5001`) triggered per completed job.
+- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` progress and the custom MCD taskbar icon. **Cancel** opens an `"Are you sure you want to cancel?"` overlay (`Yes` / `No`) and displays `"Canceling..."` until Windows stops the job cleanly.
 - **Safe Completion & Auto-Close:** Waits until Windows finishes the operation, transitions cleanly to `Process Complete!`, drops `Always on Top`, and closes automatically after your configured delay (or waits for Exit `x` when Auto-Close is disabled).
 - **Live Conflict, Delete & Interrupted Action Bridge:** Intercepts simple Replace/Skip/Retry/Delete prompts inline and automatically reveals the native Windows dialog when an unmapped or multi-item interrupt appears so operations never stall.
 
@@ -161,6 +161,7 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -506,6 +507,8 @@ std::map<HWND, std::shared_ptr<SessionRecord>> g_activeOverlays;
 std::vector<HWND> g_activeToasts;
 std::map<HWND, LONG_PTR> g_preSavedExStyles;
 std::map<HWND, POINT> g_preSavedPositions;
+std::set<HWND> g_ignoredModalHwnds;
+std::mutex g_balloonMutex;
 std::vector<HANDLE> g_overlayThreads;
 std::vector<HANDLE> g_workerThreads;
 std::map<HWND, std::shared_ptr<ActiveNativeSource>> g_nativeSources;
@@ -517,11 +520,14 @@ std::atomic<int> g_globalCompletedNotifs{0};
 std::atomic<int> g_nextToastSlot{0};
 
 using ShowWindow_t = decltype(&ShowWindow);
+using SetWindowPos_t = decltype(&SetWindowPos);
 using RegQueryValueExW_t = decltype(&RegQueryValueExW);
 using RegGetValueW_t = decltype(&RegGetValueW);
 ShowWindow_t g_origShowWindow = nullptr;
+SetWindowPos_t g_origSetWindowPos = nullptr;
 RegQueryValueExW_t g_origRegQueryValueExW = nullptr;
 RegGetValueW_t g_origRegGetValueW = nullptr;
+thread_local bool t_inOurSwp = false;
 
 HANDLE g_watcherThread = nullptr;
 HANDLE g_stopEvent = nullptr;
@@ -573,17 +579,7 @@ void LoadSettings() {
         Wh_FreeStringSetting(barStr);
     }
 
-    PCWSTR trStr = Wh_GetStringSetting(L"transparentBackground");
-    if (trStr && trStr[0] != L'\0') {
-        int val = _wtoi(trStr);
-        next.transparentPercent = (max)(0, (min)(100, val));
-    } else {
-        int val = Wh_GetIntSetting(L"transparentBackground");
-        if (val > 0) {
-            next.transparentPercent = (max)(0, (min)(100, val));
-        }
-    }
-    if (trStr) Wh_FreeStringSetting(trStr);
+    next.transparentPercent = (max)(0, (min)(100, Wh_GetIntSetting(L"transparentBackground")));
 
     PCWSTR fontStr = Wh_GetStringSetting(L"customFont");
     if (fontStr) {
@@ -650,6 +646,17 @@ BOOL ApplyDisplayCaptureAffinity(HWND hwnd, bool excludeFromCapture) {
     return s_fn(hwnd, excludeFromCapture ? 0x00000011u : 0x00000000u);
 }
 
+BOOL CallOrigSetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags) {
+    struct SwpScope {
+        bool prev;
+        SwpScope() : prev(t_inOurSwp) { t_inOurSwp = true; }
+        ~SwpScope() { t_inOurSwp = prev; }
+    } scope;
+    return g_origSetWindowPos
+        ? g_origSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags)
+        : SetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+}
+
 void ApplyNativeVisualSuppression(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
     const bool sameThread = (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId());
@@ -674,9 +681,9 @@ void ApplyNativeVisualSuppression(HWND hwnd) {
                         (styleChanged ? SWP_FRAMECHANGED : 0u) |
                         (sameThread ? 0u : SWP_ASYNCWINDOWPOS);
         if (needPark) {
-            SetWindowPos(hwnd, nullptr, -32000, -32000, 0, 0, swpFlags);
+            CallOrigSetWindowPos(hwnd, nullptr, -32000, -32000, 0, 0, swpFlags);
         } else {
-            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | swpFlags);
+            CallOrigSetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | swpFlags);
         }
     }
     SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
@@ -756,13 +763,13 @@ void RemoveNativeVisualSuppression(HWND hwnd, LONG_PTR origExStyle, bool hasOrig
                 restoreY = 120;
             }
         }
-        SetWindowPos(hwnd, nullptr, restoreX, restoreY, 0, 0,
-                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
-                         (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
+        CallOrigSetWindowPos(hwnd, nullptr, restoreX, restoreY, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                                 (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
     } else {
-        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
-                         (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
+        CallOrigSetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                                 (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
     }
 }
 
@@ -1326,8 +1333,7 @@ struct SharedNativeBridge {
     std::atomic<uint64_t> reqCancelJobId{0};
     std::atomic<int> reqConflictAction{0}; // 1=Primary, 2=Skip/Secondary, 3=Retry, 4=DecideEach
     std::atomic<uint64_t> reqConflictJobId{0};
-    std::atomic<int> reqModalAction{0};    // 1=GlobalSrc, 2=GlobalDst, 3=SkipSame, 4=Continue, 5=Cancel, 6=RowSrc, 7=RowDst, 8=WheelDown, 9=WheelUp
-    std::atomic<int> reqModalRowIndex{0};
+    std::atomic<uint64_t> reqModalCmd{0}; // low 16=action (1..9), next 16=rowIndex
     std::atomic<bool> stopWorker{false};
     std::atomic<bool> revealNativeForComplexConflict{false};
     std::atomic<int> completedJobsPending{0};
@@ -1699,7 +1705,8 @@ std::wstring ResolveConflictButtonText(IUIAutomationElement* el, const std::wstr
 }
 
 ParsedTileControls ParseTileSubtree(IUIAutomationElement* scopeEl, IUIAutomationCondition* trueCond,
-                                    IUIAutomationCacheRequest* cacheReq, uint64_t fallbackId) {
+                                    IUIAutomationCacheRequest* cacheReq, uint64_t fallbackId,
+                                    bool windowTitleInterrupt = false) {
     ParsedTileControls out;
     out.job.jobId = ComputeElementRuntimeIdHash(scopeEl, fallbackId);
     if (!scopeEl || !trueCond) return out;
@@ -1907,14 +1914,22 @@ ParsedTileControls ParseTileSubtree(IUIAutomationElement* scopeEl, IUIAutomation
             out.hasAnyContent = true;
             out.job.isInterrupted = true;
         } else {
-            bool isButtonOrTile = (aid == L"idItemTile") || (ctype == UIA_ButtonControlTypeId) || (ctype == UIA_HyperlinkControlTypeId);
+            bool isButtonOrTile = (aid == L"idItemTile") ||
+                (ctype == UIA_ButtonControlTypeId) ||
+                (ctype == UIA_HyperlinkControlTypeId) ||
+                ((sawConflictContainer || windowTitleInterrupt) &&
+                 (ctype == UIA_ListItemControlTypeId || ctype == UIA_CustomControlTypeId || ctype == UIA_MenuItemControlTypeId));
             if (isButtonOrTile && aid != L"eltDisplayModeBtn" && aid != L"eltDisplayModeBtnFocusHolder" &&
-                aid != L"eltFirstLocation" && aid != L"eltSecondLocation") {
+                aid != L"eltFirstLocation" && aid != L"eltSecondLocation" &&
+                aid != L"eltSummary" && aid != L"eltInterruptDescription" &&
+                aid != L"eltConflictInterruptDescription") {
                 std::wstring cls = GetElementStringProp(el.Get(), kUiaClassNamePropId, false);
                 bool isConflictTileBtn = (aid == L"idItemTile") || (cls == L"ConflictItemTile");
-                if (isConflictTileBtn || sawConflictContainer) {
+                if (isConflictTileBtn || sawConflictContainer || windowTitleInterrupt) {
                     std::wstring rawTxt = ResolveConflictButtonText(el.Get(), name, trueCond);
-                    if (TrimW(rawTxt).empty() && !IsElementVisibleOnScreen(el.Get())) continue;
+                    std::wstring trimmedTxt = TrimW(rawTxt);
+                    if (trimmedTxt.empty() && !IsElementVisibleOnScreen(el.Get())) continue;
+                    if (trimmedTxt.size() > 96) continue;
                     std::wstring lowTxt = ToLowerW(rawTxt);
                     if (lowTxt.find(L"replace") != std::wstring::npos || lowTxt.find(L"overwrite") != std::wstring::npos ||
                         lowTxt.find(L"ganti") != std::wstring::npos || lowTxt.find(L"timpa") != std::wstring::npos) {
@@ -2034,6 +2049,7 @@ struct ModalRowControls {
 
 struct ParsedModalControls {
     ConflictModalTelemetry data;
+    int parsedElementCount = 0;
     ComPtr<IUIAutomationElement> globalSrcEl;
     ComPtr<IUIAutomationElement> globalDstEl;
     ComPtr<IUIAutomationElement> skipSameEl;
@@ -2042,21 +2058,38 @@ struct ParsedModalControls {
     std::vector<ModalRowControls> rowEls;
 };
 
+bool IsOwnedByTrackedOperationWindow(HWND hwnd, bool* outOwnerRevealed = nullptr) {
+    if (!hwnd || !IsWindow(hwnd)) return false;
+    wchar_t cls[64] = {};
+    if (GetClassNameW(hwnd, cls, 64) == 0 || wcscmp(cls, L"#32770") != 0) return false;
+
+    HWND owner = GetWindow(hwnd, GW_OWNER);
+    if (!owner || !IsWindow(owner)) return false;
+    wchar_t oCls[64] = {};
+    if (GetClassNameW(owner, oCls, 64) == 0 || wcscmp(oCls, L"OperationStatusWindow") != 0) return false;
+
+    std::lock_guard<std::mutex> lk(g_sessionsMutex);
+    if (g_ignoredModalHwnds.find(hwnd) != g_ignoredModalHwnds.end()) return false;
+    auto it = g_sessions.find(owner);
+    if (it == g_sessions.end() || !it->second) return false;
+    if (outOwnerRevealed) *outOwnerRevealed = it->second->revealedForConflict.load();
+    return true;
+}
+
 bool IsConflictModalCandidate(HWND hwnd, bool requireVisible = true) {
     if (!hwnd || !IsWindow(hwnd)) return false;
     if (requireVisible && !IsWindowVisible(hwnd)) return false;
-    wchar_t cls[64] = {};
-    if (GetClassNameW(hwnd, cls, 64) == 0 || wcscmp(cls, L"#32770") != 0) return false;
-    wchar_t title[256] = {};
-    InternalGetWindowText(hwnd, title, 256);
-    std::wstring low = ToLowerW(title);
-    return low.find(L"conflict") != std::wstring::npos || low.find(L"konflik") != std::wstring::npos;
+    bool ownerRevealed = false;
+    if (!IsOwnedByTrackedOperationWindow(hwnd, &ownerRevealed) || ownerRevealed) return false;
+    return FindWindowExW(hwnd, nullptr, L"DirectUIHWND", nullptr) != nullptr;
 }
 
 HWND FindOwnedConflictModal(HWND nativeHwnd) {
     if (!nativeHwnd || !IsWindow(nativeHwnd)) return nullptr;
     HWND pop = GetWindow(nativeHwnd, GW_ENABLEDPOPUP);
-    if (IsConflictModalCandidate(pop)) return pop;
+    if (pop && GetWindow(pop, GW_OWNER) == nativeHwnd && IsConflictModalCandidate(pop, true)) {
+        return pop;
+    }
 
     struct SearchState {
         HWND owner;
@@ -2067,11 +2100,8 @@ HWND FindOwnedConflictModal(HWND nativeHwnd) {
         tid,
         [](HWND w, LPARAM lp) -> BOOL {
             auto* s = reinterpret_cast<SearchState*>(lp);
-            if (!IsConflictModalCandidate(w)) return TRUE;
-            if (GetWindow(w, GW_OWNER) == s->owner || IsChild(s->owner, w)) {
-                s->found = w;
-                return FALSE;
-            }
+            if (GetWindow(w, GW_OWNER) != s->owner) return TRUE;
+            if (!IsConflictModalCandidate(w, true)) return TRUE;
             s->found = w;
             return FALSE;
         },
@@ -2094,6 +2124,7 @@ bool ReadElementToggleChecked(IUIAutomationElement* el) {
 void ParseOwnedConflictModal(IUIAutomation* uia, HWND modalHwnd, IUIAutomationCondition* trueCond,
                              ParsedModalControls& out) {
     out.data = ConflictModalTelemetry{};
+    out.parsedElementCount = 0;
     if (!uia || !modalHwnd || !IsWindow(modalHwnd) || !trueCond) return;
 
     ComPtr<IUIAutomationElement> root;
@@ -2103,12 +2134,12 @@ void ParseOwnedConflictModal(IUIAutomation* uia, HWND modalHwnd, IUIAutomationCo
     InternalGetWindowText(modalHwnd, titleBuf, 256);
     out.data.windowTitle = titleBuf;
     out.data.modalHwnd = modalHwnd;
-    out.data.active = true;
 
     ComPtr<IUIAutomationElementArray> arr;
     if (FAILED(root->FindAll(TreeScope_Descendants, trueCond, arr.Put())) || !arr) return;
     int len = 0;
     arr->get_Length(&len);
+    out.parsedElementCount = len;
 
     std::wstring srcLinkName, dstLinkName;
     int curRowIdx = -1;
@@ -2193,6 +2224,7 @@ void ParseOwnedConflictModal(IUIAutomation* uia, HWND modalHwnd, IUIAutomationCo
 
     if (!srcLinkName.empty()) out.data.srcLabel = L"From " + srcLinkName;
     if (!dstLinkName.empty()) out.data.dstLabel = L"In " + dstLinkName;
+    out.data.active = static_cast<bool>(out.globalSrcEl || out.globalDstEl || out.skipSameEl || !out.rowEls.empty());
 }
 
 bool InvokeModalButtonEl(HWND modalHwnd, IUIAutomationElement* el) {
@@ -2207,20 +2239,6 @@ bool InvokeModalButtonEl(HWND modalHwnd, IUIAutomationElement* el) {
     }
     if (TryInvokeElem(el, false)) return true;
     return TryClickElemCenter(modalHwnd, el);
-}
-
-void RegisterWorkerThreadHandle(HANDLE th) {
-    if (!th) return;
-    std::lock_guard<std::mutex> lk(g_sessionsMutex);
-    for (auto it = g_workerThreads.begin(); it != g_workerThreads.end();) {
-        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
-            CloseHandle(*it);
-            it = g_workerThreads.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    g_workerThreads.push_back(th);
 }
 
 DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
@@ -2256,6 +2274,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     float maxSeenProgress = 0.0f;
     int hiddenPolls = 0;
     int unmappedConflictPolls = 0;
+    int modalMismatchPolls = 0;
     bool lastWasInterrupted = false;
     HWND suppressedModalHwnd = nullptr;
     LONG_PTR origModalEx = 0;
@@ -2385,7 +2404,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                         ComPtr<IUIAutomationElement> tEl;
                         if (FAILED(tileArr->GetElement(ti, tEl.Put())) || !tEl) continue;
                         ParsedTileControls pt = ParseTileSubtree(tEl.Get(), trueCond.Get(), cacheReq.Get(),
-                                                                 static_cast<uint64_t>(ti) + 1ULL);
+                                                                 static_cast<uint64_t>(ti) + 1ULL, titleInterrupt);
                         if (pt.hasAnyContent) {
                             seenRids.push_back(pt.job.jobId);
                             tiles.push_back(std::move(pt));
@@ -2408,7 +2427,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                         uint64_t rid = ComputeElementRuntimeIdHash(dEl.Get(), static_cast<uint64_t>(di) + 100ULL);
                         if (std::find(seenRids.begin(), seenRids.end(), rid) != seenRids.end()) continue;
                         ParsedTileControls pt = ParseTileSubtree(dEl.Get(), trueCond.Get(), cacheReq.Get(),
-                                                                 static_cast<uint64_t>(tiles.size()) + 1ULL);
+                                                                 static_cast<uint64_t>(tiles.size()) + 1ULL, titleInterrupt);
                         if (pt.hasAnyContent) {
                             seenRids.push_back(pt.job.jobId);
                             tiles.push_back(std::move(pt));
@@ -2417,7 +2436,7 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                 }
             }
             if (tiles.empty()) {
-                ParsedTileControls single = ParseTileSubtree(container, trueCond.Get(), cacheReq.Get(), 1ULL);
+                ParsedTileControls single = ParseTileSubtree(container, trueCond.Get(), cacheReq.Get(), 1ULL, titleInterrupt);
                 if (single.hasAnyContent) {
                     tiles.push_back(std::move(single));
                 }
@@ -2488,52 +2507,104 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                 }
             }
 
-            // Capture any owned #32770 conflict resolution modal ("Which files do you want to keep?") into MCD UI.
-            HWND modalHwnd = FindOwnedConflictModal(ctx->nativeHwnd);
-            if (modalHwnd != suppressedModalHwnd) {
-                if (suppressedModalHwnd && IsWindow(suppressedModalHwnd) && g_unloading.load()) {
-                    RemoveNativeVisualSuppression(suppressedModalHwnd, origModalEx, hasOrigModalEx);
-                }
-                suppressedModalHwnd = modalHwnd;
-                hasOrigModalEx = false;
-                origModalEx = 0;
+            // Capture any owned #32770 conflict modal ("Which files do you want to keep?") into MCD UI,
+            // leaving unrelated owned dialogs and revealed-native modals completely visible.
+            bool ownerRevealed = (ctx->rec && ctx->rec->revealedForConflict.load());
+            if (ownerRevealed) {
+                ctx->bridge->reqModalCmd.exchange(0);
                 if (suppressedModalHwnd) {
-                    origModalEx = GetWindowLongPtrW(suppressedModalHwnd, GWL_EXSTYLE);
-                    hasOrigModalEx = true;
-                    ApplyNativeVisualSuppression(suppressedModalHwnd);
-                }
-            }
-            if (modalHwnd) {
-                ApplyNativeVisualSuppression(modalHwnd);
-                ParsedModalControls pmc;
-                ParseOwnedConflictModal(uia.Get(), modalHwnd, trueCond.Get(), pmc);
-                int mAct = ctx->bridge->reqModalAction.exchange(0);
-                int mRow = ctx->bridge->reqModalRowIndex.exchange(0);
-                if (mAct != 0) {
-                    if (mAct == 1 && pmc.globalSrcEl) TryInvokeElem(pmc.globalSrcEl.Get(), true);
-                    else if (mAct == 2 && pmc.globalDstEl) TryInvokeElem(pmc.globalDstEl.Get(), true);
-                    else if (mAct == 3 && pmc.skipSameEl) TryInvokeElem(pmc.skipSameEl.Get(), true);
-                    else if (mAct == 4 && pmc.continueEl) InvokeModalButtonEl(modalHwnd, pmc.continueEl.Get());
-                    else if (mAct == 5) {
-                        if (!InvokeModalButtonEl(modalHwnd, pmc.cancelEl.Get())) {
-                            PostMessageW(modalHwnd, WM_CLOSE, 0, 0);
-                        }
-                    } else if (mAct == 6 && mRow >= 0 && mRow < static_cast<int>(pmc.rowEls.size()) && pmc.rowEls[static_cast<size_t>(mRow)].srcCheckEl) {
-                        TryInvokeElem(pmc.rowEls[static_cast<size_t>(mRow)].srcCheckEl.Get(), true);
-                    } else if (mAct == 7 && mRow >= 0 && mRow < static_cast<int>(pmc.rowEls.size()) && pmc.rowEls[static_cast<size_t>(mRow)].dstCheckEl) {
-                        TryInvokeElem(pmc.rowEls[static_cast<size_t>(mRow)].dstCheckEl.Get(), true);
-                    } else if (mAct == 8 || mAct == 9) {
-                        HWND duiChild = FindWindowExW(modalHwnd, nullptr, L"DirectUIHWND", nullptr);
-                        HWND scrollTarget = duiChild ? duiChild : modalHwnd;
-                        RECT mrc = {};
-                        GetWindowRect(scrollTarget, &mrc);
-                        LPARAM lp = MAKELPARAM((mrc.left + mrc.right) / 2, (mrc.top + mrc.bottom) / 2);
-                        short zDelta = (mAct == 9) ? (WHEEL_DELTA * 2) : -(WHEEL_DELTA * 2);
-                        PostMessageW(scrollTarget, WM_MOUSEWHEEL, MAKEWPARAM(0, zDelta), lp);
+                    if (IsWindow(suppressedModalHwnd)) {
+                        RemoveNativeVisualSuppression(suppressedModalHwnd, origModalEx, hasOrigModalEx);
                     }
-                    ParseOwnedConflictModal(uia.Get(), modalHwnd, trueCond.Get(), pmc);
+                    {
+                        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                        g_preSavedExStyles.erase(suppressedModalHwnd);
+                    }
+                    suppressedModalHwnd = nullptr;
+                    origModalEx = 0;
+                    hasOrigModalEx = false;
+                    modalMismatchPolls = 0;
                 }
-                nt.modal = std::move(pmc.data);
+            } else {
+                HWND modalHwnd = FindOwnedConflictModal(ctx->nativeHwnd);
+                if (modalHwnd != suppressedModalHwnd) {
+                    if (suppressedModalHwnd && IsWindow(suppressedModalHwnd) && g_unloading.load()) {
+                        RemoveNativeVisualSuppression(suppressedModalHwnd, origModalEx, hasOrigModalEx);
+                        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                        g_preSavedExStyles.erase(suppressedModalHwnd);
+                    }
+                    suppressedModalHwnd = modalHwnd;
+                    hasOrigModalEx = false;
+                    origModalEx = 0;
+                    modalMismatchPolls = 0;
+                }
+                if (!modalHwnd) {
+                    ctx->bridge->reqModalCmd.exchange(0);
+                } else {
+                    if (!hasOrigModalEx) {
+                        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                        auto itEx = g_preSavedExStyles.find(modalHwnd);
+                        if (itEx != g_preSavedExStyles.end()) {
+                            origModalEx = itEx->second;
+                        } else {
+                            origModalEx = GetWindowLongPtrW(modalHwnd, GWL_EXSTYLE);
+                            g_preSavedExStyles[modalHwnd] = origModalEx;
+                        }
+                        hasOrigModalEx = true;
+                    }
+                    ParsedModalControls pmc;
+                    ParseOwnedConflictModal(uia.Get(), modalHwnd, trueCond.Get(), pmc);
+                    if (!pmc.data.active) {
+                        ctx->bridge->reqModalCmd.exchange(0);
+                        if (pmc.parsedElementCount > 0 || ++modalMismatchPolls >= 2) {
+                            {
+                                std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                                for (auto itIg = g_ignoredModalHwnds.begin(); itIg != g_ignoredModalHwnds.end();) {
+                                    if (!IsWindow(*itIg)) itIg = g_ignoredModalHwnds.erase(itIg);
+                                    else ++itIg;
+                                }
+                                g_ignoredModalHwnds.insert(modalHwnd);
+                                g_preSavedExStyles.erase(modalHwnd);
+                            }
+                            RemoveNativeVisualSuppression(modalHwnd, origModalEx, hasOrigModalEx);
+                            suppressedModalHwnd = nullptr;
+                            origModalEx = 0;
+                            hasOrigModalEx = false;
+                            modalMismatchPolls = 0;
+                        }
+                    } else {
+                        modalMismatchPolls = 0;
+                        ApplyNativeVisualSuppression(modalHwnd);
+                        uint64_t packedCmd = ctx->bridge->reqModalCmd.exchange(0);
+                        int mAct = static_cast<int>(packedCmd & 0xFFFFULL);
+                        int mRow = static_cast<int>((packedCmd >> 16) & 0xFFFFULL);
+                        if (mAct != 0) {
+                            if (mAct == 1 && pmc.globalSrcEl) TryInvokeElem(pmc.globalSrcEl.Get(), true);
+                            else if (mAct == 2 && pmc.globalDstEl) TryInvokeElem(pmc.globalDstEl.Get(), true);
+                            else if (mAct == 3 && pmc.skipSameEl) TryInvokeElem(pmc.skipSameEl.Get(), true);
+                            else if (mAct == 4 && pmc.continueEl) InvokeModalButtonEl(modalHwnd, pmc.continueEl.Get());
+                            else if (mAct == 5) {
+                                if (!InvokeModalButtonEl(modalHwnd, pmc.cancelEl.Get())) {
+                                    PostMessageW(modalHwnd, WM_CLOSE, 0, 0);
+                                }
+                            } else if (mAct == 6 && mRow >= 0 && mRow < static_cast<int>(pmc.rowEls.size()) && pmc.rowEls[static_cast<size_t>(mRow)].srcCheckEl) {
+                                TryInvokeElem(pmc.rowEls[static_cast<size_t>(mRow)].srcCheckEl.Get(), true);
+                            } else if (mAct == 7 && mRow >= 0 && mRow < static_cast<int>(pmc.rowEls.size()) && pmc.rowEls[static_cast<size_t>(mRow)].dstCheckEl) {
+                                TryInvokeElem(pmc.rowEls[static_cast<size_t>(mRow)].dstCheckEl.Get(), true);
+                            } else if (mAct == 8 || mAct == 9) {
+                                HWND duiChild = FindWindowExW(modalHwnd, nullptr, L"DirectUIHWND", nullptr);
+                                HWND scrollTarget = duiChild ? duiChild : modalHwnd;
+                                RECT mrc = {};
+                                GetWindowRect(scrollTarget, &mrc);
+                                LPARAM lp = MAKELPARAM((mrc.left + mrc.right) / 2, (mrc.top + mrc.bottom) / 2);
+                                short zDelta = (mAct == 9) ? (WHEEL_DELTA * 2) : -(WHEEL_DELTA * 2);
+                                PostMessageW(scrollTarget, WM_MOUSEWHEEL, MAKEWPARAM(0, zDelta), lp);
+                            }
+                            ParseOwnedConflictModal(uia.Get(), modalHwnd, trueCond.Get(), pmc);
+                        }
+                        nt.modal = std::move(pmc.data);
+                    }
+                }
             }
         }
 
@@ -2772,6 +2843,15 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     }
 
     if (suppressedModalHwnd && IsWindow(suppressedModalHwnd)) {
+        {
+            std::lock_guard<std::mutex> lk(g_sessionsMutex);
+            auto itEx = g_preSavedExStyles.find(suppressedModalHwnd);
+            if (itEx != g_preSavedExStyles.end()) {
+                origModalEx = itEx->second;
+                hasOrigModalEx = true;
+                g_preSavedExStyles.erase(itEx);
+            }
+        }
         RemoveNativeVisualSuppression(suppressedModalHwnd, origModalEx, hasOrigModalEx);
     }
     uia.Reset();
@@ -3351,6 +3431,9 @@ DWORD WINAPI ToastThreadProc(LPVOID param) {
 }
 
 DWORD WINAPI WindowsBalloonThreadProc(LPVOID) {
+    std::lock_guard<std::mutex> balloonLk(g_balloonMutex);
+    if (g_unloading.load()) return 0;
+
     HMODULE hMod = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&WindowsBalloonThreadProc), &hMod);
@@ -3358,13 +3441,12 @@ DWORD WINAPI WindowsBalloonThreadProc(LPVOID) {
                                 0, 0, 0, 0, nullptr, nullptr, hMod, nullptr);
     if (!hMsg) return 0;
 
-    static std::atomic<UINT> s_nidSeq{5001};
-    UINT nidId = s_nidSeq.fetch_add(1);
+    static constexpr UINT kFixedNotifUid = 5001u;
 
     NOTIFYICONDATAW nid = {};
     nid.cbSize = sizeof(nid);
     nid.hWnd = hMsg;
-    nid.uID = nidId;
+    nid.uID = kFixedNotifUid;
     nid.uFlags = NIF_ICON | NIF_TIP;
     nid.hIcon = g_hIconSmall ? g_hIconSmall : LoadIconW(nullptr, reinterpret_cast<LPCWSTR>(IDI_INFORMATION));
     wcsncpy_s(nid.szTip, L"MCD | Modern Copy Dialog", _TRUNCATE);
@@ -3376,7 +3458,7 @@ DWORD WINAPI WindowsBalloonThreadProc(LPVOID) {
         NOTIFYICONDATAW mod = {};
         mod.cbSize = sizeof(mod);
         mod.hWnd = hMsg;
-        mod.uID = nidId;
+        mod.uID = kFixedNotifUid;
         mod.uFlags = NIF_INFO;
         mod.dwInfoFlags = NIIF_INFO;
         wcsncpy_s(mod.szInfoTitle, L"MCD", _TRUNCATE);
@@ -3454,7 +3536,7 @@ void DispatchJobCompletionNotification(const ModSettings& settings, const RECT& 
 }
 
 bool AttachSecondaryNativeSource(HWND hwnd, HWND masterHwnd, const std::shared_ptr<SessionRecord>& rec) {
-    if (!hwnd || !IsWindow(hwnd) || !masterHwnd || !IsWindow(masterHwnd) || !rec) return false;
+    if (g_unloading.load() || !hwnd || !IsWindow(hwnd) || !masterHwnd || !IsWindow(masterHwnd) || !rec) return false;
     rec->overlayHwnd.store(masterHwnd);
     SuppressNativeWindowVisual(rec);
 
@@ -3464,23 +3546,29 @@ bool AttachSecondaryNativeSource(HWND hwnd, HWND masterHwnd, const std::shared_p
     src->bridge->wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     src->alive = true;
 
-    {
-        std::lock_guard<std::mutex> lk(g_sessionsMutex);
-        g_nativeSources[hwnd] = src;
-    }
+    std::lock_guard<std::mutex> lk(g_sessionsMutex);
+    if (g_unloading.load()) return false;
+    g_nativeSources[hwnd] = src;
 
     auto* wctx = new UiaWorkerCtx{hwnd, masterHwnd, rec, src->bridge, src};
     HANDLE wth = CreateThread(nullptr, 0, UiaWorkerThreadProc, wctx, 0, nullptr);
     if (!wth) {
         delete wctx;
-        std::lock_guard<std::mutex> lk(g_sessionsMutex);
         g_nativeSources.erase(hwnd);
         return false;
     }
     HANDLE dupWorker = nullptr;
     DuplicateHandle(GetCurrentProcess(), wth, GetCurrentProcess(), &dupWorker, 0, FALSE, DUPLICATE_SAME_ACCESS);
     src->workerThread = dupWorker;
-    RegisterWorkerThreadHandle(wth);
+    for (auto it = g_workerThreads.begin(); it != g_workerThreads.end();) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_workerThreads.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_workerThreads.push_back(wth);
     return true;
 }
 
@@ -3839,6 +3927,8 @@ public:
         m_lastTickNs = GetTickCount64();
         m_lastBgSig = ComputeBackgroundSignature();
         m_lastBgCheckAt = m_lastTickNs;
+        m_lastBackdropCaptureAt = m_lastTickNs;
+        SyncBackdropWinEventHooks(UsesBlurBackdrop());
         SetForegroundWindow(m_hwnd);
 
         HANDLE hiResTimer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -3910,11 +4000,9 @@ public:
             CloseHandle(m_uiaThread);
             m_uiaThread = nullptr;
         }
-        if (!g_unloading.load()) {
-            for (const auto& s : ownedSources) {
-                if (s && s->workerThread) {
-                    WaitThreadPumpSentMessages(s->workerThread);
-                }
+        for (const auto& s : ownedSources) {
+            if (s && s->workerThread) {
+                WaitThreadPumpSentMessages(s->workerThread);
             }
         }
         if (!g_unloading.load() && !m_nativeEnded) {
@@ -3926,6 +4014,7 @@ public:
             }
         }
 
+        SyncBackdropWinEventHooks(false);
         m_edgeGlow.Destroy();
         if (m_hwnd && IsWindow(m_hwnd)) {
             DestroyWindow(m_hwnd);
@@ -4000,8 +4089,11 @@ private:
     MonitorEdgeGlowOverlay m_edgeGlow;
     uint64_t m_lastBgSig = 0;
     ULONGLONG m_lastBgCheckAt = 0;
+    ULONGLONG m_lastBackdropCaptureAt = 0;
     ULONGLONG m_pendingSettleCaptureAt = 0;
+    bool m_backdropRecapturePending = false;
     bool m_forceEdgeGlowRedraw = false;
+    HWINEVENTHOOK m_bgHooks[4] = {};
     uint64_t m_selectedConflictJobId = 0;
     int m_interruptedJobCount = 0;
     Gdiplus::RectF m_modalGlobalSrcRect;
@@ -4176,24 +4268,63 @@ private:
         return ok;
     }
 
+    static void CALLBACK BackdropWinEventProc(HWINEVENTHOOK, DWORD, HWND hwnd, LONG, LONG, DWORD, DWORD) {
+        if (g_unloading.load()) return;
+        if (hwnd && IsWindow(hwnd)) {
+            wchar_t cls[64] = {};
+            if (GetClassNameW(hwnd, cls, 64) > 0 &&
+                (wcsncmp(cls, L"MCD_", 4) == 0 || wcscmp(cls, L"OperationStatusWindow") == 0)) {
+                return;
+            }
+        }
+        std::vector<HWND> overlays;
+        {
+            std::lock_guard<std::mutex> lk(g_sessionsMutex);
+            for (const auto& kv : g_activeOverlays) {
+                if (kv.first && IsWindow(kv.first)) overlays.push_back(kv.first);
+            }
+        }
+        for (HWND ov : overlays) {
+            PostMessageW(ov, kMsgBackdropDirty, 0, 0);
+        }
+    }
+
+    void SyncBackdropWinEventHooks(bool wantActive) {
+        static constexpr DWORD kBgEvents[4] = {
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_MINIMIZESTART,
+            EVENT_SYSTEM_MINIMIZEEND,
+            EVENT_SYSTEM_MOVESIZEEND,
+        };
+        if (wantActive) {
+            for (int i = 0; i < 4; ++i) {
+                if (!m_bgHooks[i]) {
+                    m_bgHooks[i] = SetWinEventHook(
+                        kBgEvents[i], kBgEvents[i], nullptr,
+                        &DialogOverlay::BackdropWinEventProc,
+                        0, 0, WINEVENT_OUTOFCONTEXT);
+                }
+            }
+        } else {
+            for (int i = 0; i < 4; ++i) {
+                if (m_bgHooks[i]) {
+                    UnhookWinEvent(m_bgHooks[i]);
+                    m_bgHooks[i] = nullptr;
+                }
+            }
+        }
+    }
+
     uint64_t ComputeBackgroundSignature() const {
         uint64_t h = 14695981039346656037ULL;
         auto mix64 = [&](uint64_t v) {
             h ^= v;
             h *= 1099511628211ULL;
         };
-        auto mixStr = [&](const wchar_t* s, size_t n) {
-            for (size_t i = 0; i < n; ++i) {
-                mix64(static_cast<uint64_t>(s[i]));
-            }
-        };
 
         HWND fg = GetForegroundWindow();
         mix64(reinterpret_cast<uintptr_t>(fg));
         if (fg && IsWindow(fg)) {
-            wchar_t fTitle[128] = {};
-            InternalGetWindowText(fg, fTitle, 128);
-            mixStr(fTitle, wcslen(fTitle));
             mix64(IsIconic(fg) ? 1ULL : 0ULL);
             mix64(IsZoomed(fg) ? 1ULL : 0ULL);
         }
@@ -4216,9 +4347,6 @@ private:
             mix64(static_cast<uint64_t>(rc.top));
             mix64(static_cast<uint64_t>(rc.right));
             mix64(static_cast<uint64_t>(rc.bottom));
-            wchar_t tbuf[64] = {};
-            InternalGetWindowText(w, tbuf, 64);
-            mixStr(tbuf, wcslen(tbuf));
             ++count;
         }
         return h;
@@ -4834,17 +4962,24 @@ private:
             m_forceEdgeGlowRedraw = false;
         }
 
-        if (UsesBlurBackdrop() && !m_isMinimized && !m_revealedNativeConflict && !m_dragging) {
-            if (m_pendingSettleCaptureAt != 0 && now >= m_pendingSettleCaptureAt) {
+        bool wantBgHooks = UsesBlurBackdrop() && !m_isMinimized && !m_isClosing && !m_revealedNativeConflict;
+        SyncBackdropWinEventHooks(wantBgHooks);
+
+        if (wantBgHooks && !m_canceling && !m_dragging) {
+            if (m_backdropRecapturePending && now >= m_pendingSettleCaptureAt &&
+                (m_lastBackdropCaptureAt == 0 || now - m_lastBackdropCaptureAt >= 1000ULL)) {
+                m_backdropRecapturePending = false;
                 m_pendingSettleCaptureAt = 0;
                 CaptureMonitorSnapshotLive();
-                m_lastBgCheckAt = now;
-            } else if (now - m_lastBgCheckAt >= 120ULL) {
+                m_lastBackdropCaptureAt = GetTickCount64();
+                m_lastBgCheckAt = m_lastBackdropCaptureAt;
+            } else if (now - m_lastBgCheckAt >= 350ULL) {
                 m_lastBgCheckAt = now;
                 uint64_t curSig = ComputeBackgroundSignature();
                 if (curSig != m_lastBgSig) {
-                    CaptureMonitorSnapshotLive();
-                    m_pendingSettleCaptureAt = now + 240ULL;
+                    m_lastBgSig = curSig;
+                    m_backdropRecapturePending = true;
+                    m_pendingSettleCaptureAt = (max)(m_lastBackdropCaptureAt + 1000ULL, now + 250ULL);
                 }
             }
         }
@@ -6654,7 +6789,7 @@ private:
                 m_d2dTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
                 D2D1_COLOR_F titleFg = light ? D2D1::ColorF(0.07f, 0.08f, 0.095f, cEase) : D2D1::ColorF(1.0f, 1.0f, 1.0f, cEase);
                 float askY = m_confirmYesRect.Y - 22.0f * m_scale - 26.0f * m_scale;
-                DrawD2DText(L"Are you sure want to cancel ?", m_fmtCancelAsk ? m_fmtCancelAsk : m_fmtModalTitle,
+                DrawD2DText(L"Are you sure you want to cancel?", m_fmtCancelAsk ? m_fmtCancelAsk : m_fmtModalTitle,
                             Gdiplus::RectF(m_cardRect.X + 18.0f * m_scale, askY, m_cardRect.Width - 36.0f * m_scale, 26.0f * m_scale),
                             titleFg, DWRITE_TEXT_ALIGNMENT_CENTER);
                 DrawD2DText(L"Yes", m_fmtBtn, m_confirmYesRect, yesFg, DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -6951,11 +7086,19 @@ private:
             case kMsgBackdropDirty: {
                 MSG peek;
                 while (PeekMessageW(&peek, hwnd, kMsgBackdropDirty, kMsgBackdropDirty, PM_REMOVE)) {}
-                if (UsesBlurBackdrop() && !m_isMinimized && !m_revealedNativeConflict && !m_dragging) {
-                    CaptureMonitorSnapshotLive();
-                    m_lastBgCheckAt = GetTickCount64();
-                    m_pendingSettleCaptureAt = m_lastBgCheckAt + 240ULL;
-                    RenderAndPresent();
+                if (UsesBlurBackdrop() && !m_isMinimized && !m_isClosing && !m_revealedNativeConflict && !m_dragging) {
+                    ULONGLONG now = GetTickCount64();
+                    if (m_lastBackdropCaptureAt == 0 || now - m_lastBackdropCaptureAt >= 1000ULL) {
+                        CaptureMonitorSnapshotLive();
+                        m_lastBackdropCaptureAt = GetTickCount64();
+                        m_lastBgCheckAt = m_lastBackdropCaptureAt;
+                        m_backdropRecapturePending = false;
+                        m_pendingSettleCaptureAt = 0;
+                        RenderAndPresent();
+                    } else {
+                        m_backdropRecapturePending = true;
+                        m_pendingSettleCaptureAt = (max)(m_lastBackdropCaptureAt + 1000ULL, now + 250ULL);
+                    }
                 }
                 return 0;
             }
@@ -7165,14 +7308,14 @@ private:
                         if (m_modalScrollOffset + 4 < static_cast<int>(m_telem.modal.rows.size())) {
                             ++m_modalScrollOffset;
                         } else if (auto br = ResolveBridgeForModal()) {
-                            br->reqModalAction.store(8);
+                            br->reqModalCmd.store(8ULL);
                             br->SignalWake();
                         }
                     } else if (delta > 0) {
                         if (m_modalScrollOffset > 0) {
                             --m_modalScrollOffset;
                         } else if (auto br = ResolveBridgeForModal()) {
-                            br->reqModalAction.store(9);
+                            br->reqModalCmd.store(9ULL);
                             br->SignalWake();
                         }
                     }
@@ -7254,8 +7397,9 @@ private:
                     else if (hz == HitZone::ModalRowDst) actCode = 7;
                     if (actCode != 0) {
                         if (auto br = ResolveBridgeForModal()) {
-                            br->reqModalRowIndex.store(rIdx >= 0 ? rIdx : 0);
-                            br->reqModalAction.store(actCode);
+                            uint64_t rVal = static_cast<uint64_t>(rIdx >= 0 ? rIdx : 0) & 0xFFFFULL;
+                            uint64_t cmd = (static_cast<uint64_t>(actCode) & 0xFFFFULL) | (rVal << 16);
+                            br->reqModalCmd.store(cmd);
                             br->SignalWake();
                         }
                     }
@@ -7319,7 +7463,7 @@ private:
                         m_cancelKeyFocus = true;
                         m_cancelFocusIdx = (m_cancelFocusIdx == 0) ? 1 : 0;
                     } else if ((wParam == VK_RETURN || wParam == VK_SPACE) && !m_canceling) {
-                        if (m_cancelKeyFocus && m_cancelFocusIdx == 1) {
+                        if (m_cancelFocusIdx == 1) {
                             m_pendingCancelJobId = 0;
                             m_cancelConfirmOpen = false;
                             m_cancelKeyFocus = false;
@@ -7498,26 +7642,6 @@ void CALLBACK WinEventCallback(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObj
     if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF && event == EVENT_OBJECT_SHOW) {
         TryAttachOperationWindow(hwnd);
         SuppressConflictModalImmediately(hwnd, true);
-        return;
-    }
-    if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZESTART ||
-        event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_SYSTEM_MOVESIZEEND) {
-        if (hwnd && IsWindow(hwnd)) {
-            wchar_t cls[64] = {};
-            if (GetClassNameW(hwnd, cls, 64) > 0 && wcsncmp(cls, L"MCD_", 4) == 0) {
-                return;
-            }
-        }
-        std::vector<HWND> overlays;
-        {
-            std::lock_guard<std::mutex> lk(g_sessionsMutex);
-            for (const auto& kv : g_activeOverlays) {
-                if (kv.first && IsWindow(kv.first)) overlays.push_back(kv.first);
-            }
-        }
-        for (HWND ov : overlays) {
-            PostMessageW(ov, kMsgBackdropDirty, 0, 0);
-        }
     }
 }
 
@@ -7531,12 +7655,6 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     HWINEVENTHOOK hookShow = SetWinEventHook(
         EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr,
         WinEventCallback, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
-    HWINEVENTHOOK hookFgMin = SetWinEventHook(
-        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, nullptr,
-        WinEventCallback, 0, 0, WINEVENT_OUTOFCONTEXT);
-    HWINEVENTHOOK hookMove = SetWinEventHook(
-        EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, nullptr,
-        WinEventCallback, 0, 0, WINEVENT_OUTOFCONTEXT);
 
     EnumWindows(EnumScanProc, 0);
 
@@ -7544,8 +7662,6 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     while (!g_unloading.load()) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) {
-                if (hookMove) UnhookWinEvent(hookMove);
-                if (hookFgMin) UnhookWinEvent(hookFgMin);
                 if (hookShow) UnhookWinEvent(hookShow);
                 return 0;
             }
@@ -7563,8 +7679,6 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
         if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED || g_unloading.load()) break;
     }
 
-    if (hookMove) UnhookWinEvent(hookMove);
-    if (hookFgMin) UnhookWinEvent(hookFgMin);
     if (hookShow) UnhookWinEvent(hookShow);
     return 0;
 }
@@ -7594,9 +7708,6 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
                         }
                     }
                     ApplyNativeVisualSuppression(hwnd);
-                    if (g_watcherTid != 0) {
-                        PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hwnd), 0);
-                    }
                 }
             } else if (wcscmp(cls, L"#32770") == 0) {
                 isConflictModal = true;
@@ -7607,10 +7718,86 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
     BOOL ok = g_origShowWindow(hwnd, nCmdShow);
     if (reassertOpSuppress && !g_unloading.load() && IsWindow(hwnd)) {
         ApplyNativeVisualSuppression(hwnd);
+        if (g_watcherTid != 0) {
+            PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hwnd), 0);
+        }
     } else if (isConflictModal && !g_unloading.load() && IsWindow(hwnd)) {
         SuppressConflictModalImmediately(hwnd, false);
     }
     return ok;
+}
+
+BOOL WINAPI Hook_SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags) {
+    if (t_inOurSwp || g_unloading.load() || !hWnd || !IsWindow(hWnd) || (uFlags & SWP_HIDEWINDOW)) {
+        return g_origSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+    }
+
+    wchar_t cls[64] = {};
+    if (GetClassNameW(hWnd, cls, 64) > 0) {
+        if (wcscmp(cls, L"OperationStatusWindow") == 0) {
+            bool revealed = false;
+            {
+                std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                auto it = g_sessions.find(hWnd);
+                if (it != g_sessions.end() && it->second && it->second->revealedForConflict.load()) {
+                    revealed = true;
+                }
+            }
+            if (!revealed) {
+                if (!(uFlags & SWP_NOMOVE) && X > -20000 && Y > -20000) {
+                    std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                    if (g_preSavedPositions.find(hWnd) == g_preSavedPositions.end()) {
+                        g_preSavedPositions[hWnd] = POINT{X, Y};
+                    }
+                }
+                X = -32000;
+                Y = -32000;
+                uFlags &= ~SWP_NOMOVE;
+
+                bool showOrVis = ((uFlags & SWP_SHOWWINDOW) != 0) || (IsWindowVisible(hWnd) != FALSE);
+                if (showOrVis) {
+                    LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+                    {
+                        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                        if (g_preSavedExStyles.find(hWnd) == g_preSavedExStyles.end()) {
+                            g_preSavedExStyles[hWnd] = ex;
+                        }
+                    }
+                    ApplyNativeVisualSuppression(hWnd);
+                    BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+                    if (!g_unloading.load() && IsWindow(hWnd)) {
+                        ApplyNativeVisualSuppression(hWnd);
+                        if ((uFlags & SWP_SHOWWINDOW) && g_watcherTid != 0) {
+                            PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hWnd), 0);
+                        }
+                    }
+                    return ok;
+                }
+                return CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+            }
+        } else if (wcscmp(cls, L"#32770") == 0 && IsConflictModalCandidate(hWnd, false)) {
+            if (!(uFlags & SWP_NOMOVE) && X > -20000 && Y > -20000) {
+                std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                if (g_preSavedPositions.find(hWnd) == g_preSavedPositions.end()) {
+                    g_preSavedPositions[hWnd] = POINT{X, Y};
+                }
+            }
+            X = -32000;
+            Y = -32000;
+            uFlags &= ~SWP_NOMOVE;
+
+            bool showing = ((uFlags & SWP_SHOWWINDOW) != 0);
+            if (showing) {
+                SuppressConflictModalImmediately(hWnd, false);
+            }
+            BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+            if (showing && !g_unloading.load() && IsWindow(hWnd)) {
+                SuppressConflictModalImmediately(hWnd, false);
+            }
+            return ok;
+        }
+    }
+    return g_origSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
 
 bool HandleEnthusiastModeRead(LPCWSTR lpValueName, LPDWORD lpType, PVOID pvData, LPDWORD pcbData, LSTATUS& outStatus) {
@@ -7662,6 +7849,7 @@ BOOL Wh_ModInit() {
     if (!WindhawkUtils::SetFunctionHook(ShowWindow, Hook_ShowWindow, &g_origShowWindow)) {
         return FALSE;
     }
+    WindhawkUtils::SetFunctionHook(SetWindowPos, Hook_SetWindowPos, &g_origSetWindowPos);
 
     HMODULE hRegDll = GetModuleHandleW(L"kernelbase.dll");
     if (!hRegDll) hRegDll = GetModuleHandleW(L"advapi32.dll");
@@ -7825,6 +8013,7 @@ void Wh_ModUninit() {
         g_activeToasts.clear();
         g_preSavedExStyles.clear();
         g_preSavedPositions.clear();
+        g_ignoredModalHwnds.clear();
     }
 
     HMODULE hMod = nullptr;
