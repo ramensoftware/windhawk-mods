@@ -423,35 +423,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d64b441522b0f92946783548b4bdd9b2dcd56a7d/mods/command-palette-logo.wh.cpp"
       }
     },
-    "cursor-theme-sync": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796501101024,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Anqarium",
-        "compilerOptions": "-ladvapi32 -lgdi32 -luser32 -lshell32",
-        "description": "Switches the system cursors to the dark or the original light set when the Windows app theme changes",
-        "github": "https://github.com/Anqarium",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Cursor Theme Sync",
-        "version": "0.5.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8339",
-      "source": {
-        "sha256": "760d08cf7e53a50643ea77340111fa033eb8b357714ae30b07d299ec614f0804",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34b50bd7417d3c2e095077d41352bc7ec80c4b93/mods/cursor-theme-sync.wh.cpp"
-      }
-    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,
@@ -2389,38 +2360,6 @@
       "source": {
         "sha256": "a5a40d6247c7de54a6daaaf7f7e4e084fb53f14ca29fb35dabe5db5b4ff5295f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
-      }
-    },
-    "virtual-desktop-indicators": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796722453827,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "meteoni",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lcomctl32",
-        "description": "Shows the active virtual desktop as a taskbar badge or markers on Windows 11",
-        "github": "https://github.com/Meteoni",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Virtual Desktop Indicators",
-        "version": "0.7"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8459",
-      "source": {
-        "sha256": "9f55ae123f09e013508a1f243f7b03bade9cb11fdf28071023a0d4175a33ee98",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bd93dfab3151bf7f8f8d65c8b5eaa408d5de756e/mods/virtual-desktop-indicators.wh.cpp"
       }
     },
     "voicemeeter-auto-output-select": {

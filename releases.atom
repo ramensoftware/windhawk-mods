@@ -2,12 +2,120 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-08T18:02:35.000Z</updated>
+    <updated>2026-12-08T21:04:01.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Indicators 0.7]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-indicators#d6f26aded07141abf547fedcfaa4184eb088144e</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
+        <updated>2026-12-08T21:04:01.000Z</updated>
+        <content type="html"><![CDATA[<h1>Virtual Desktop Indicators</h1>
+<p>Displays the current virtual desktop on the Windows 11 taskbar as a badge,
+markers, or both.</p>
+<p>Virtual Desktop Indicators is a maintained continuation of <a href="https://windhawk.net/mods/taskbar-desktop-indicator">Taskbar Desktop Indicator</a>
+by <a href="https://github.com/simon-ami">Simon Benedict</a>.</p>
+<h2>What's new in this fork</h2>
+<ul>
+<li>A badge on Task View, Start, or a custom target that shows the current desktop number, total count, or both.</li>
+<li>Markers beside taskbar buttons, in the system tray, or at either taskbar edge, with support for custom XAML targets.</li>
+<li>Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.</li>
+<li>Registry notifications detect desktop changes by default, including desktop renames and deletions.</li>
+</ul>
+<p>Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.</p>
+<h2>Screenshot</h2>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-total.png" alt="Workspace badge"> <br>
+<em>Workspace badge</em></p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-fraction.png" alt="Fraction mode"> <br>
+<em>Fraction mode</em></p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/marker-indicator.png" alt="Workspace markers"> <br>
+<em>Workspace markers</em></p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/roman-number.png" alt="Number mode"> <br>
+<em>Number mode</em></p>
+<h2>Notes</h2>
+<ul>
+<li>Windows 11 only</li>
+<li>Some marker presets can fall back to another position when the target is missing.</li>
+<li>The badge is hidden when its selected control is missing or hidden.</li>
+<li>If the indicator doesn't update when you switch desktops, set Change detection under
+Compatibility to COM notifications or Registry polling.</li>
+</ul>
+<h2>Finding a custom target</h2>
+<ol>
+<li>Open <a href="https://ramensoftware.com/uwpspy">UWPSpy</a>, select the <code>explorer.exe</code> process that owns the taskbar, and start a UWP inspection. With the inspector focused, hover over a taskbar control and press <code>Ctrl+D</code> to locate it in the visual tree.</li>
+<li>Choose the button or container that occupies the taskbar slot. If UWPSpy selects a text or icon inside it, go up to the enclosing control and read its XAML <code>Name</code> and class.</li>
+<li>Set <strong>Placement target</strong> to <strong>Custom</strong> under <strong>Taskbar badge</strong> or <strong>Taskbar markers</strong>. Start with <code>#Name</code>, for example <code>#ControlCenterButton</code> for Quick Settings. If several controls share that name, try the full <code>Class#Name</code>, for example <code>SystemTray.OmniButton#ControlCenterButton</code>. Choose a corner for the badge or <strong>Before</strong> or <strong>After</strong> for markers.</li>
+</ol>
+<p>A custom target must match exactly one visible taskbar element. Markers need room on
+the chosen side, and the badge must fit within the selected control.</p>
+<p>Try setting the target if a Windows update causes the indicator to disappear.</p>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Theme Sync 0.5.1]]></title>
+        <id>https://windhawk.net/mods/cursor-theme-sync#8ddee4de143743b244cfc5545e3d85bc7cb11042</id>
+        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
+        <updated>2026-12-08T21:03:50.000Z</updated>
+        <content type="html"><![CDATA[<h1>Cursor Theme Sync</h1>
+<p>Changes the system cursors with the Windows app theme:</p>
+<ul>
+<li>Dark: the cursors of the cursor scheme named in the &quot;Dark cursor scheme&quot; setting.
+The default is the built-in &quot;Windows Black&quot; scheme.</li>
+<li>Light: the cursor scheme named in the &quot;Light cursor scheme&quot; setting. If that setting is
+empty (the default), the cursor scheme selected in Windows Mouse settings.</li>
+</ul>
+<h2>Choosing your own cursors</h2>
+<p>Any cursor scheme that is installed in Windows can be used, for dark and for light. Install the cursor set the
+usual way (right click on its <code>.inf</code> &gt; Install, or add it in Mouse settings &gt; Pointers),
+then type the scheme name into the &quot;Dark cursor scheme&quot; or &quot;Light cursor
+scheme&quot; setting, for example <code>Windows 11 Fluent Cursors v3 Dark</code>. Installed schemes go by
+the name shown in the &quot;Scheme&quot; list of the Mouse settings (Control Panel &gt; Mouse &gt; Pointers).
+Built-in schemes go by their registry names, not by the names the list shows: type
+<code>Windows Black</code>, not <code>Windows Black (system scheme)</code>, and <code>Windows Aero</code> for the Windows
+default scheme (shown as &quot;Windows Default (system scheme)&quot;). The registry names are the
+value names under <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes</code>;
+a trailing <code> (system scheme)</code> is ignored. The mod reads the file paths of that scheme
+from the registry (<code>HKCU</code> first, then <code>HKLM</code>, under
+<code>...\Control Panel\Cursors\Schemes</code>), so the files do not have to be renamed. You do not
+have to select the scheme in Mouse settings; the mod loads the files itself.</p>
+<p>The mod first reloads the scheme selected in Mouse settings and puts the named scheme on
+top of it. If the scheme is not found, or a cursor file of it is missing, that cursor shows
+the one of the scheme selected in Mouse settings and the reason is written to the mod log.
+The same holds for a scheme entry that is empty (for example the hand cursor of
+&quot;Windows Black&quot;). The pin (location select) and person
+(person select) cursors are changed too.</p>
+<h2>How it works</h2>
+<p>The theme is read from <code>HKCU\...\Themes\Personalize\AppsUseLightTheme</code> and watched
+for changes. The Windows color scheme is not changed and nothing is written to the
+registry. The cursors are replaced in memory only; in light mode, and when the mod is
+disabled, they are reloaded from the registry scheme (<code>SPI_SETCURSORS</code>).</p>
+<p>Something else can replace the cursors after the mod set them. When you sign in, Windows
+loads the registry scheme at about the same moment the mod starts, and no theme change
+follows if the theme did not change. For about four minutes after every pass the mod
+checks that its cursors are still on the system and applies the theme again if they are
+not. The mod notes <code>lastStart</code>, <code>lastRepair</code> and <code>repairCount</code> in its own storage.</p>
+<h2>Notes</h2>
+<ul>
+<li>With an empty &quot;Light cursor scheme&quot;, keep a light scheme (for example &quot;Windows Default&quot;)
+selected in Mouse settings. That scheme is what the mod shows in light mode. If a dark
+scheme is selected there, light mode shows it too.</li>
+<li>Other mods that replace the system cursors (for example mouse-cursor-themes,
+language-cursor or cursor-auto-hide) override each other with this mod when they run
+at the same time.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Anqarium</name>
+            <uri>https://github.com/Anqarium</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Zone Snap 0.1.0]]></title>
         <id>https://windhawk.net/mods/zone-snap#6d1a59c29d90ae9321171fd9710cc426ab54dbf5</id>
@@ -916,61 +1024,6 @@ button then shows the overlay of the most recently active window. Set
         <author>
             <name>Yves Goergen</name>
             <uri>https://github.com/ygoe</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer View Memory 0.3.0]]></title>
-        <id>https://windhawk.net/mods/explorer-view-memory#e9ac001ec59f75ba0557495884ba33671e0be3e6</id>
-        <link href="https://windhawk.net/mods/explorer-view-memory"/>
-        <updated>2026-12-06T15:02:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer View Memory</h1>
-<p>Hold <strong>Ctrl</strong> and scroll down over the File Explorer file pane to reach
-<strong>Details</strong>. Further downward scrolling keeps Details selected. Scroll up or
-use the <strong>View</strong> menu to pick another layout. Small icons, List, Tiles and
-Content go directly to Details on the next downward step.</p>
-<p><img src="https://raw.githubusercontent.com/nerdworldDE/windhawk-mods/93e1cd2025a3c05234cbdf95cb99ffaaa63e1f61/explorer-view-memory.png" alt="Large icons and Details in the same folder"></p>
-<p>The mod saves file-system folders' views and icon sizes by path, separately
-from Explorer's folder view history. Enable <strong>Use one view for all folders</strong>
-to share the last chosen
-layout across open File Explorer windows and newly opened folders. The shared
-view starts at Details and follows your subsequent changes. Turn the option
-off to return to the saved folder views. While the option is on, Explorer's
-own view-state saving is paused for those folders. Changes to other view
-preferences, such as sorting or column widths, may only last until you
-leave the folder.</p>
-<p>The mod targets 64-bit Windows 11. Start, Gallery, the desktop and file dialogs
-keep their own behavior.</p>
-<p><a href="https://windhawk.net/mods/explorer-large-icons-view">Large Icons View for File Explorer</a>
-applies a preset icon layout. Explorer View Memory follows the layout you
-choose, including Details, List and icon views.</p>
-]]></content>
-        <author>
-            <name>Nerdworld</name>
-            <uri>https://github.com/nerdworldDE</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Sound Icon Cycler 3.7]]></title>
-        <id>https://windhawk.net/mods/sound-icon-cycler#a3d43d53616fdf84e194c825e7b325aabfbe5729</id>
-        <link href="https://windhawk.net/mods/sound-icon-cycler"/>
-        <updated>2026-12-06T15:02:37.000Z</updated>
-        <content type="html"><![CDATA[<h1>Sound Icon Cycler</h1>
-<p>Fix wrong device icons in the Quick Settings sound output list (Win+Ctrl+V).</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sound-icon-cycler-assets/quick-settings.png" alt="Sound output list with changed icons"></p>
-<ul>
-<li><strong>Right-click</strong> a device (or press the Menu key on it): next icon</li>
-<li><strong>Shift + right-click</strong> (or Shift+F10): previous icon</li>
-<li><strong>Ctrl + right-click</strong>: back to the Windows icon</li>
-</ul>
-<p>Also keeps the spatial sound choice ticked after switching devices (a setting
-turns this off).</p>
-<p>Each device name keeps its own icon. Settings &gt; System &gt; Sound shows the
-closest match (speakers, headphones, headset or display) next time it opens.</p>
-<p>Needs Windows 11 24H2 or newer.</p>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>

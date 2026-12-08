@@ -4692,6 +4692,31 @@
         "version": "1.2.15"
       }
     },
+    "cursor-theme-sync": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796763830000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796763830000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Anqarium",
+        "compilerOptions": "-ladvapi32 -lgdi32 -luser32 -lshell32",
+        "description": "Switches the system cursors to the dark or the original light set when the Windows app theme changes",
+        "github": "https://github.com/Anqarium",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Cursor Theme Sync",
+        "version": "0.5.1"
+      }
+    },
     "cursor-trail": {
       "details": {
         "defaultSorting": 4750,
@@ -24158,6 +24183,34 @@
         "version": "1.0.0"
       }
     },
+    "virtual-desktop-indicators": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796763841000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796763841000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "meteoni",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lcomctl32",
+        "description": "Shows the active virtual desktop as a taskbar badge or markers on Windows 11",
+        "github": "https://github.com/Meteoni",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Virtual Desktop Indicators",
+        "version": "0.7"
+      }
+    },
     "virtual-desktop-popups-disable": {
       "details": {
         "defaultSorting": 5660,
@@ -26770,7 +26823,7 @@
         "ratingUsers": 16,
         "reviews": 0,
         "trendingSorting": -0.053407955894429676,
-        "updated": 1793477009000,
+        "updated": 1796763835000,
         "users": 112
       },
       "metadata": {
@@ -26778,7 +26831,7 @@
           "x86-64"
         ],
         "author": "HHeitlager",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lgdiplus -lwinhttp",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lgdiplus -lwinhttp -lwindowsapp -ladvapi32 -luser32 -lcomctl32",
         "description": "Mawaqit prayer clock with live countdown, multi-monitor taskbar support, prayer schedule popup, and customizable themes.",
         "github": "https://github.com/hheitlager",
         "include": [
@@ -26786,7 +26839,7 @@
         ],
         "license": "MIT",
         "name": "Mawaqit Prayer Clock",
-        "version": "0.8.0"
+        "version": "0.9.0"
       }
     },
     "windhawk-topbar": {

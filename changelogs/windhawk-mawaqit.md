@@ -1,3 +1,17 @@
+## 0.9.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7ee15c7e1a0582bd507481991f94389174ef3485/mods/windhawk-mawaqit.wh.cpp))
+
+**What’s new**
+
+Mawaqit Prayer Clock 0.9.0 adds a dedicated Settings window, a three-day prayer schedule, and optional Windows prayer notifications.
+- Settings and languages: Open Settings or refresh prayer times from the taskbar clock’s context menu. Configure options by feature, preview changes, and save them locally. English, Arabic, Dutch, French, German, and Turkish are included. Request another language or suggest a translation from Settings.
+- Prayer schedule and tracker: Browse yesterday, today, and tomorrow with Gregorian and Hijri dates. Mark prayers as completed locally. The clock can show Now at adhan, followed by a configurable Time passed reminder for an unmarked prayer. The tracker can be turned off.
+- Prayer notifications: Enable Windows alerts at prayer times and mute individual prayers from the schedule. Prayer alerts are off by default.
+- Appearance and placement: Choose additional pill and schedule icons, customize the popup animation and footer countdown, and use the new After tray icons placement. Taskbar spacing is improved on primary and secondary monitors.
+
+**Upgrade notes**
+
+Version 0.9.0 retains the 0.8.0 settings keys and defaults. The v0.7.1 → v0.8.0 migration warning applies to that earlier settings redesign.
+
 ## 0.8.0 ([Oct 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/aa96df48d25cc044f44e1e0aaa6d8e61f18ac8de/mods/windhawk-mawaqit.wh.cpp))
 
 Adds 12- and 24-hour clock formats, with an optional AM/PM indicator.
