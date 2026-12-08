@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              modern-copy-dialog
 // @name            MCD | Modern Copy Dialog for Windows 11
-// @description     Replaces the stock Windows 11 File Copy Dialog UI at 90 FPS with Windows Glass and solid themes, a unified multi-job Queue view, 11 animated progress bars, and completion notifications without breaking native copy, move, delete, or conflict handling.
+// @description     Replaces the stock Windows 11 File Copy Dialog UI at 90 FPS with Liquid Glass themes, Monitor Edge RGB Glow, a unified multi-job Queue, full Replace/Skip/Conflict modal UI, 11 animated progress bars, and completion notifications.
 // @version         1.1.0
 // @author          darkostepbro
 // @github          https://github.com/darkostepbro
@@ -22,12 +22,12 @@ frosted glass optics while preserving **100% of Windows' native file operation f
 ## Themes & Visual Updates
 
 ### 1. Windows Glass (Dark)
-Refractive translucent dark glass (`#000000` at 20% fill with perimeter refraction, subtle dispersion, -45 deg specular angle, and frost blur).
+Liquid Glass translucent dark frost with sharp background texture, curved edge refraction and RGB dispersion, diagonal reflection sheen, Fresnel rim bevel, custom `0-100%` transparency, and live backdrop blur sync.
 
 ![Windows Glass Dark](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MCD/assets/smooth-glass-dark.png)
 
 ### 2. Windows Glass (Light)
-Translucent light frosted glass (`#FFFFFF` at 35% fill with an inside 1px light rim and live backdrop frost).
+Liquid Glass translucent light frost with curved perimeter lens refraction, Fresnel highlights, adaptive contrast over dark backgrounds, custom `0-100%` transparency, and live backdrop blur sync.
 
 ![Windows Glass Light](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MCD/assets/smooth-glass-light.png)
 
@@ -60,17 +60,19 @@ Prismatic RGB border progress wrapping counter-clockwise from top-center with a 
 11. **Fun - Eureka**: Deep electric ocean matrix with rising bubbles and effervescent crest.
 
 ## Key Features & Native Preservations
-- **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` cleanly so stock Windows copy dialogs do not flash before the modern overlay appears, while keeping DirectUI + UI Automation active.
-- **Unified Multi-File Queue UI:** Automatically combines 2 or more active copy/move jobs into a single **Queue** window with per-row route labels, selected progress bar themes, Pause/Resume (`||`), and Cancel (`x`).
-- **Desktop & Windows Completion Notifications:** Optional super-minimalist **MCD Notification** desktop pill (`Operation is complete!`) with configurable screen position (6 slots) and hover-slide `x` close button, plus optional **Windows Default Notification** system alerts (uses a single fixed tray icon `uID 5001`) triggered per completed job.
-- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` progress and the custom MCD taskbar icon. **Cancel** opens an `"Are you sure you want to cancel?"` overlay (`Yes` / `No`) and displays `"Canceling..."` until Windows stops the job cleanly.
+- **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` and `SetWindowPos` with off-screen parking so stock Windows copy and conflict dialogs do not flash on screen (including Windows 11 Build `26300`), while keeping DirectUI + UI Automation live.
+- **Unified Multi-Job Queue UI:** Automatically combines 2 or more concurrent copy/move jobs into a single **Queue** window with per-row route labels, selected progress bar themes, Pause/Resume (`||`), Cancel (`x`), and clickable per-job conflict switching.
+- **Full Conflict, Delete & Modal Resolution UI:** Handles single and multi-job `Replace` / `Skip` / `Retry` / `Let me decide` prompts inline AND intercepts the owned `#32770` `"Which files do you want to keep?"` dialog into the MCD UI (global checkboxes, scrollable file rows, skip same date and size, `Continue` / `Cancel`), identified strictly by window owner and UIA AutomationIds (language-independent) with safe native fallback for unmapped or elevated prompts.
+- **Monitor Edge RGB Glow:** Optional soft 30% transparent flowing RGB ambient glow along monitor edges while transfers are active (independent of transfer progress, toggleable in Settings).
+- **Live Backdrop Blur Sync:** Automatically refreshes Liquid Glass backdrops when switching applications or showing the Desktop using scoped single-event WinEvent hooks and throttled recapture.
+- **Desktop & Windows Completion Notifications:** Optional minimalist **MCD Notification** desktop pill (`Operation is complete!`) with configurable screen position (6 slots) and hover-slide `x` close button, plus optional mutually-exclusive **Windows Default Notification** system alerts (uses a single fixed tray icon `uID 5001`) triggered per completed job.
+- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` progress and the custom MCD taskbar icon. **Cancel** opens an `"Are you sure you want to cancel?"` overlay (`Yes` / `No`, defaulting safely to `No`) and displays `"Canceling..."` until Windows stops the job cleanly.
 - **Safe Completion & Auto-Close:** Waits until Windows finishes the operation, transitions cleanly to `Process Complete!`, drops `Always on Top`, and closes automatically after your configured delay (or waits for Exit `x` when Auto-Close is disabled).
-- **Live Conflict, Delete & Interrupted Action Bridge:** Intercepts simple Replace/Skip/Retry/Delete prompts inline and automatically reveals the native Windows dialog when an unmapped or multi-item interrupt appears so operations never stall.
 
 ## Comparison With Similar Mods
 - **file-operation-styler** restyles the stock `OperationStatusWindow` in place (circular progress indicator, glass/acrylic effects, and speed graph) while leaving prompts to the native dialog.
 - **copy-progress-styles** focuses on styling the stock progress bar itself.
-- **MCD** uses a standalone layered-overlay architecture (`GDI+` + `Direct2D` + `DirectWrite` via `UpdateLayeredWindow`) to provide a unified custom card, Queue manager for multiple active transfers, Windows Glass optics, inline cancel/conflict overlays, and custom desktop notifications.
+- **MCD** uses a standalone layered-overlay architecture (`GDI+` + `Direct2D` + `DirectWrite` via `UpdateLayeredWindow`) to provide a unified custom card, Queue manager for multiple active transfers, full conflict/modal UI replacement, Liquid Glass optics with live backdrop sync, Monitor Edge RGB Glow, inline cancel confirmation, and custom desktop notifications.
 
 ## Credits
 Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`github.com/darkostepbro`).
@@ -7732,69 +7734,95 @@ BOOL WINAPI Hook_SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int
         return g_origSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
     }
 
+    auto savePosIfOnScreen = [&](HWND target) {
+        POINT orig = {};
+        bool haveOrig = false;
+        if (!(uFlags & SWP_NOMOVE) && X > -20000 && Y > -20000) {
+            orig = POINT{X, Y};
+            haveOrig = true;
+        } else {
+            RECT curRc = {};
+            if (GetWindowRect(target, &curRc) && curRc.left > -20000 && curRc.top > -20000) {
+                orig = POINT{curRc.left, curRc.top};
+                haveOrig = true;
+            }
+        }
+        if (haveOrig) {
+            std::lock_guard<std::mutex> lk(g_sessionsMutex);
+            if (g_preSavedPositions.find(target) == g_preSavedPositions.end()) {
+                g_preSavedPositions[target] = orig;
+            }
+        }
+    };
+
     wchar_t cls[64] = {};
     if (GetClassNameW(hWnd, cls, 64) > 0) {
+        const bool showing = ((uFlags & SWP_SHOWWINDOW) != 0);
         if (wcscmp(cls, L"OperationStatusWindow") == 0) {
+            bool tracked = false;
             bool revealed = false;
+            bool preSuppressed = false;
             {
                 std::lock_guard<std::mutex> lk(g_sessionsMutex);
                 auto it = g_sessions.find(hWnd);
-                if (it != g_sessions.end() && it->second && it->second->revealedForConflict.load()) {
-                    revealed = true;
+                if (it != g_sessions.end() && it->second) {
+                    tracked = true;
+                    revealed = it->second->revealedForConflict.load();
                 }
+                preSuppressed = (g_preSavedExStyles.find(hWnd) != g_preSavedExStyles.end());
             }
-            if (!revealed) {
-                if (!(uFlags & SWP_NOMOVE) && X > -20000 && Y > -20000) {
+            if (!revealed && (tracked || preSuppressed || showing)) {
+                savePosIfOnScreen(hWnd);
+                if (!preSuppressed) {
+                    LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
                     std::lock_guard<std::mutex> lk(g_sessionsMutex);
-                    if (g_preSavedPositions.find(hWnd) == g_preSavedPositions.end()) {
-                        g_preSavedPositions[hWnd] = POINT{X, Y};
+                    if (g_preSavedExStyles.find(hWnd) == g_preSavedExStyles.end()) {
+                        g_preSavedExStyles[hWnd] = ex;
                     }
                 }
                 X = -32000;
                 Y = -32000;
                 uFlags &= ~SWP_NOMOVE;
 
-                bool showOrVis = ((uFlags & SWP_SHOWWINDOW) != 0) || (IsWindowVisible(hWnd) != FALSE);
-                if (showOrVis) {
-                    LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-                    {
-                        std::lock_guard<std::mutex> lk(g_sessionsMutex);
-                        if (g_preSavedExStyles.find(hWnd) == g_preSavedExStyles.end()) {
-                            g_preSavedExStyles[hWnd] = ex;
-                        }
-                    }
+                ApplyNativeVisualSuppression(hWnd);
+                BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+                if (!g_unloading.load() && IsWindow(hWnd)) {
                     ApplyNativeVisualSuppression(hWnd);
-                    BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-                    if (!g_unloading.load() && IsWindow(hWnd)) {
-                        ApplyNativeVisualSuppression(hWnd);
-                        if ((uFlags & SWP_SHOWWINDOW) && g_watcherTid != 0) {
-                            PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hWnd), 0);
-                        }
+                    if (showing && g_watcherTid != 0) {
+                        PostThreadMessageW(g_watcherTid, kMsgAttachNow, reinterpret_cast<WPARAM>(hWnd), 0);
                     }
-                    return ok;
                 }
-                return CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+                return ok;
             }
         } else if (wcscmp(cls, L"#32770") == 0 && IsConflictModalCandidate(hWnd, false)) {
-            if (!(uFlags & SWP_NOMOVE) && X > -20000 && Y > -20000) {
+            bool preSuppressed = false;
+            {
                 std::lock_guard<std::mutex> lk(g_sessionsMutex);
-                if (g_preSavedPositions.find(hWnd) == g_preSavedPositions.end()) {
-                    g_preSavedPositions[hWnd] = POINT{X, Y};
+                preSuppressed = (g_preSavedExStyles.find(hWnd) != g_preSavedExStyles.end());
+            }
+            const bool isVis = (IsWindowVisible(hWnd) != FALSE);
+            if (showing || isVis || preSuppressed) {
+                savePosIfOnScreen(hWnd);
+                if (!preSuppressed) {
+                    LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+                    std::lock_guard<std::mutex> lk(g_sessionsMutex);
+                    if (g_preSavedExStyles.find(hWnd) == g_preSavedExStyles.end()) {
+                        g_preSavedExStyles[hWnd] = ex;
+                    }
                 }
-            }
-            X = -32000;
-            Y = -32000;
-            uFlags &= ~SWP_NOMOVE;
+                X = -32000;
+                Y = -32000;
+                uFlags &= ~SWP_NOMOVE;
 
-            bool showing = ((uFlags & SWP_SHOWWINDOW) != 0);
-            if (showing) {
-                SuppressConflictModalImmediately(hWnd, false);
+                if (showing || isVis) {
+                    SuppressConflictModalImmediately(hWnd, false);
+                }
+                BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+                if ((showing || isVis) && !g_unloading.load() && IsWindow(hWnd)) {
+                    SuppressConflictModalImmediately(hWnd, false);
+                }
+                return ok;
             }
-            BOOL ok = CallOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-            if (showing && !g_unloading.load() && IsWindow(hWnd)) {
-                SuppressConflictModalImmediately(hWnd, false);
-            }
-            return ok;
         }
     }
     return g_origSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
@@ -7997,6 +8025,23 @@ void Wh_ModUninit() {
         HWND hwnd = kv.first;
         if (hwnd && IsWindow(hwnd)) {
             RemoveNativeVisualSuppression(hwnd, kv.second, true);
+        }
+    }
+    std::map<HWND, POINT> leftoverPrePositions;
+    {
+        std::lock_guard<std::mutex> lk(g_sessionsMutex);
+        leftoverPrePositions = std::move(g_preSavedPositions);
+        g_preSavedPositions.clear();
+    }
+    for (const auto& kv : leftoverPrePositions) {
+        HWND hwnd = kv.first;
+        if (!hwnd || !IsWindow(hwnd)) continue;
+        RECT curRc = {};
+        if (GetWindowRect(hwnd, &curRc) && (curRc.left <= -20000 || curRc.top <= -20000)) {
+            const bool sameThread = (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId());
+            CallOrigSetWindowPos(hwnd, nullptr, kv.second.x, kv.second.y, 0, 0,
+                                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                                     (sameThread ? 0u : SWP_ASYNCWINDOWPOS));
         }
     }
 
