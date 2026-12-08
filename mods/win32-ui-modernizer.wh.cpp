@@ -16,8 +16,6 @@
 // @exclude         windhawk.exe
 // @exclude         windhawk-ui.exe
 // @exclude         *\UI\VSCodium.exe
-// @architecture    x86
-// @architecture    x86-64
 // @compilerOptions   -ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -24609,8 +24607,14 @@ static LRESULT DefWorkerHandle(void* pwnd, UINT msg, WPARAM wp, LPARAM lp,
             t_prefillRestoringTick = now;
         } else if (msg == WM_NCPAINT && t_prefillRestoring == hwnd) {
             t_prefillRestoring = nullptr;
-            if (restoringFresh && !IsIconic(hwnd))
+            if (restoringFresh && !IsIconic(hwnd)) {
                 DarkPrefillShownWindow(hwnd);
+                // Shown and restored at once: the show must not fill again.
+                if (t_prefillPending == hwnd && IsWindowVisible(hwnd)) {
+                    t_prefillPending = nullptr;
+                    t_prefillDone = hwnd;
+                }
+            }
         } else if (msg == WM_NCPAINT && t_prefillPending == hwnd && pendingFresh &&
                    IsWindowVisible(hwnd)) {
             t_prefillPending = nullptr;
