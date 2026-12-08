@@ -4,8 +4,8 @@
 // @name:pt         Modernizador do Gerenciador de Tarefas
 // @name:es         Modernizador del Administrador de tareas
 // @description     Gives Task Manager WinUI rows, chevrons, focus, charts and lists
-// @description:pt  Moderniza as linhas, chevrons, foco, graficos e listas do Gerenciador de Tarefas
-// @description:es  Moderniza las filas, flechas, foco, graficos y listas del Administrador de tareas
+// @description:pt  Moderniza as linhas, chevrons, foco, gráficos e listas do Gerenciador de Tarefas
+// @description:es  Moderniza las filas, flechas, foco, gráficos y listas del Administrador de tareas
 // @version         1.1
 // @author          DanIsOnGit
 // @github          https://github.com/DanIsOnGit
@@ -58,6 +58,16 @@ themselves, so update it before using both.
 The focus outline of keyboard navigation between rows and columns needs
 Task Manager's symbols and is x64 only; elsewhere it stays native.
 
+### Compatibility
+- **[Task Manager Tab Slide Animation](https://windhawk.net/mods/taskmgr-tab-slide-animation)**
+  animates the same page and device switches. Enable only one of the two, or
+  turn off this mod's page transitions.
+- The navigation pane, page transition and Mica pane features watch Task
+  Manager's XAML through XAML Diagnostics. UWPSpy still works with them, but
+  it may reset some of their styles for that Task Manager session; reopen
+  Task Manager afterwards. A XAML styler mod for Task Manager could restyle
+  the same elements.
+
 ### Recommended mods
 For a complete modern, WinUI-style experience these mods are recommended,
 though none of them is required:
@@ -72,55 +82,67 @@ though none of them is required:
 /*
 - MicaPane: true
   $name: Translucent Mica content pane
-  $name:pt: Painel de conteudo Mica semitransparente
+  $name:pt: Painel de conteúdo Mica semitransparente
   $name:es: Panel de contenido Mica semitransparente
   $description: Uses the same translucent layer as Win32 Modernizer's Mica pane, with the Performance charts on a WinUI card. Requires Windows 11 22H2 or newer and transparency effects enabled.
-  $description:pt: Usa a mesma camada semitransparente do painel Mica do Win32 Modernizer, com os graficos do Desempenho sobre um card WinUI. Requer Windows 11 22H2 ou superior e efeitos de transparencia ativados.
-  $description:es: Usa la misma capa semitransparente del panel Mica de Win32 Modernizer, con los graficos de Rendimiento sobre una tarjeta WinUI. Requiere Windows 11 22H2 o posterior y efectos de transparencia activados.
+  $description:pt: Usa a mesma camada semitransparente do painel Mica do Win32 Modernizer, com os gráficos do Desempenho sobre um card WinUI. Requer Windows 11 22H2 ou superior e efeitos de transparência ativados.
+  $description:es: Usa la misma capa semitransparente del panel Mica de Win32 Modernizer, con los gráficos de Rendimiento sobre una tarjeta WinUI. Requiere Windows 11 22H2 o posterior y efectos de transparencia activados.
 - SummaryAcrylic: true
   $name: Acrylic in the summary views
-  $name:pt: Acrilico nas exibicoes resumidas
-  $name:es: Acrilico en las vistas resumidas
+  $name:pt: Acrílico nas exibições resumidas
+  $name:es: Acrílico en las vistas resumidas
   $description: The summary views (only the device list, or only one chart) float on acrylic instead of Mica, also while the window is inactive. Needs the Mica content pane.
-  $description:pt: As exibicoes resumidas (so a lista de dispositivos, ou so um grafico) flutuam sobre acrilico em vez de Mica, mesmo com a janela inativa. Precisa do painel de conteudo Mica.
-  $description:es: Las vistas resumidas (solo la lista de dispositivos, o solo un grafico) flotan sobre acrilico en lugar de Mica, incluso con la ventana inactiva. Necesita el panel de contenido Mica.
+  $description:pt: As exibições resumidas (só a lista de dispositivos, ou só um gráfico) flutuam sobre acrílico em vez de Mica, mesmo com a janela inativa. Precisa do painel de conteúdo Mica.
+  $description:es: Las vistas resumidas (solo la lista de dispositivos, o solo un gráfico) flotan sobre acrílico en lugar de Mica, incluso con la ventana inactiva. Necesita el panel de contenido Mica.
 - RoundedVisuals: true
   $name: WinUI rows, lists, scroll bars and charts
-  $name:pt: Linhas, listas, barras de rolagem e graficos WinUI
+  $name:pt: Linhas, listas, barras de rolagem e gráficos WinUI
+  $name:es: Filas, listas, barras de desplazamiento y gráficos WinUI
 - AnimatedChevrons: true
   $name: Animated expand chevrons
-  $name:pt: Chevrons de expansao animados
+  $name:pt: Chevrons de expansão animados
+  $name:es: Flechas de expansión animadas
 - NavigationPaneAnimation: true
   $name: Native navigation pane animation (experimental)
-  $name:pt: Animacao nativa do painel de navegacao (experimental)
-  $name:es: Animacion nativa del panel de navegacion (experimental)
+  $name:pt: Animação nativa do painel de navegação (experimental)
+  $name:es: Animación nativa del panel de navegación (experimental)
   $description: Opens the menu immediately while animating the content. Keeps the native closing transition.
-  $description:pt: Abre o menu imediatamente e anima o conteudo. Mantem a transicao nativa ao recolher.
-  $description:es: Abre el menu inmediatamente y anima el contenido. Mantiene la transicion nativa al contraer.
+  $description:pt: Abre o menu imediatamente e anima o conteúdo. Mantém a transição nativa ao recolher.
+  $description:es: Abre el menú inmediatamente y anima el contenido. Mantiene la transición nativa al contraer.
 - NavigationPaneAdaptive: true
   $name: Adaptive navigation pane
-  $name:pt: Painel de navegacao adaptavel
-  $name:es: Panel de navegacion adaptable
+  $name:pt: Painel de navegação adaptável
+  $name:es: Panel de navegación adaptable
   $description: Expands the menu in wide windows, unless it was collapsed when Task Manager closed. In narrower ones it opens over the content and closes after choosing a page.
-  $description:pt: Expande o menu em janelas largas, a menos que ele estivesse recolhido ao fechar o Gerenciador. Nas mais estreitas, abre sobre o conteudo e fecha ao escolher uma pagina.
-  $description:es: Expande el menu en ventanas anchas, salvo que estuviera contraido al cerrar el Administrador. En las mas estrechas, se abre sobre el contenido y se cierra al elegir una pagina.
+  $description:pt: Expande o menu em janelas largas, a menos que ele estivesse recolhido ao fechar o Gerenciador. Nas mais estreitas, abre sobre o conteúdo e fecha ao escolher uma página.
+  $description:es: Expande el menú en ventanas anchas, salvo que estuviera contraído al cerrar el Administrador. En las más estrechas, se abre sobre el contenido y se cierra al elegir una página.
 - PageTransitions: true
   $name: Page transitions
-  $name:pt: Transicoes de pagina
-  $name:es: Transiciones de pagina
-  $description: Animates the content entering when the window opens and when switching pages, including Settings and the devices of the Performance page. Native pages need the Mica content pane.
-  $description:pt: Anima a entrada do conteudo ao abrir a janela e ao trocar de pagina, incluindo as Configuracoes e os dispositivos da pagina Desempenho. As paginas nativas precisam do painel de conteudo Mica.
-  $description:es: Anima la entrada del contenido al abrir la ventana y al cambiar de pagina, incluida la Configuracion y los dispositivos de la pagina Rendimiento. Las paginas nativas necesitan el panel de contenido Mica.
+  $name:pt: Transições de página
+  $name:es: Transiciones de página
+  $description: Animates the content entering when the window opens and when switching pages, including Settings and the devices of the Performance page. Native pages need the Mica content pane. Don't enable together with Task Manager Tab Slide Animation, which animates the same switches.
+  $description:pt: Anima a entrada do conteúdo ao abrir a janela e ao trocar de página, incluindo as Configurações e os dispositivos da página Desempenho. As páginas nativas precisam do painel de conteúdo Mica. Não ative junto com o Task Manager Tab Slide Animation, que anima as mesmas trocas.
+  $description:es: Anima la entrada del contenido al abrir la ventana y al cambiar de página, incluida la Configuración y los dispositivos de la página Rendimiento. Las páginas nativas necesitan el panel de contenido Mica. No lo actives junto con Task Manager Tab Slide Animation, que anima los mismos cambios.
 - FocusIndicator: modern
   $name: Focus indicator
   $name:pt: Indicador de foco
+  $name:es: Indicador de foco
   $options:
   - modern: Rounded outline
   - hidden: Hidden
   - native: Native
+  $options:pt:
+  - modern: Contorno arredondado
+  - hidden: Oculto
+  - native: Nativo
+  $options:es:
+  - modern: Contorno redondeado
+  - hidden: Oculto
+  - native: Nativo
 - DirectWriteText: false
   $name: DirectWrite text (experimental)
   $name:pt: Texto DirectWrite (experimental)
+  $name:es: Texto DirectWrite (experimental)
 */
 // ==/WindhawkModSettings==
 
@@ -3464,16 +3486,10 @@ public:
     winrt::com_ptr<IVisualTreeService3> Service() const { return service; }
     void Start()
     {
-        HMODULE module = nullptr;
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                reinterpret_cast<LPCWSTR>(&stopping), &module)) winrt::throw_last_error();
-        struct WorkerData { Watcher* watcher; HMODULE module; };
-        auto data = std::make_unique<WorkerData>(this, module);
+        // Stop waits for the worker, so it needs no reference on the mod.
         AddRef();
         HANDLE thread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
-            std::unique_ptr<WorkerData> data(static_cast<WorkerData*>(param));
-            auto* self = data->watcher;
-            const HMODULE module = data->module;
+            auto* self = static_cast<Watcher*>(param);
             if (self->state == State::Pending) {
                 // Advise can synchronously enter the UI thread; keeping it
                 // off that thread avoids the diagnostics subscription hang.
@@ -3487,16 +3503,13 @@ public:
                 } else Wh_Log(L"Mica pane: XAML advise hr=0x%08lX", hr);
             }
             self->Release();
-            data.reset();
-            FreeLibraryAndExitThread(module, 0);
-        }, data.get(), 0, nullptr);
+            return 0;
+        }, this, 0, nullptr);
         if (!thread) {
             const DWORD error = GetLastError();
             Release();
-            FreeLibrary(module);
             winrt::throw_hresult(HRESULT_FROM_WIN32(error));
         }
-        data.release();
         worker.attach(thread);
     }
     void Stop()
@@ -3546,14 +3559,19 @@ public:
             if (value) {
                 // Balance the reference taken by InitializeXamlDiagnosticsEx.
                 FreeLibrary(ThisModule());
-                if (!stopping) {
-                    auto next = winrt::make_self<Watcher>(site);
-                    next->Start();
-                    AcquireSRWLockExclusive(&watcherLock);
-                    if (!stopping) std::swap(watcher, next);
-                    ReleaseSRWLockExclusive(&watcherLock);
-                    if (next) next->Stop();
-                }
+                // Checked and stored under the lock: Stop then always finds
+                // the started watcher and joins it on its own thread.
+                winrt::com_ptr<Watcher> previous;
+                AcquireSRWLockExclusive(&watcherLock);
+                try {
+                    if (!stopping) {
+                        auto next = winrt::make_self<Watcher>(site);
+                        next->Start();
+                        previous = std::exchange(watcher, next);
+                    }
+                } catch (...) { ReleaseSRWLockExclusive(&watcherLock); throw; }
+                ReleaseSRWLockExclusive(&watcherLock);
+                if (previous) previous->Stop();
             }
             return S_OK;
         } catch (...) { return winrt::to_hresult(); }
@@ -3587,12 +3605,12 @@ void Start()
         if (WaitForSingleObject(initializationThread, 0) != WAIT_OBJECT_0) return;
         CloseHandle(std::exchange(initializationThread, nullptr));
     }
-    HMODULE module = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-            reinterpret_cast<LPCWSTR>(&stopping), &module)) return;
+    // Stop waits for this thread, so it needs no reference on the mod.
+    const HMODULE module = ThisModule();
+    if (!module) return;
     started = true;
     initializationThread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
-        HMODULE module = static_cast<HMODULE>(param);
+        const HMODULE module = static_cast<HMODULE>(param);
         const HMODULE xamlModule = GetModuleHandleW(L"Windows.UI.Xaml.dll");
         const auto initialize = xamlModule ? reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
             GetProcAddress(xamlModule, "InitializeXamlDiagnosticsEx")) : nullptr;
@@ -3611,12 +3629,9 @@ void Start()
             Wh_Log(L"Mica pane: XAML initialization hr=0x%08lX", result);
             started = false;
         }
-        FreeLibraryAndExitThread(module, 0);
+        return 0;
     }, module, 0, nullptr);
-    if (!initializationThread) {
-        started = false;
-        FreeLibrary(module);
-    }
+    if (!initializationThread) started = false;
 }
 
 void Stop()
@@ -11008,8 +11023,9 @@ static HRESULT WINAPI DwmSetWindowAttribute_hook(HWND hwnd, DWORD attribute,
         TaskManagerMica::Enabled() &&
         attribute == DWMWA_SYSTEMBACKDROP_TYPE && value && size == sizeof(DWORD)) {
         TaskManagerMica::nativeBackdrop = *static_cast<const DWORD*>(value);
-        const DWORD mica = 2;
-        return DwmSetWindowAttribute_orig(hwnd, attribute, &mica, sizeof(mica));
+        // Mica, or the summary views' acrylic while it is applied.
+        const DWORD type = TaskManagerMica::acrylic ? 3 : 2;
+        return DwmSetWindowAttribute_orig(hwnd, attribute, &type, sizeof(type));
     }
     const HRESULT result = DwmSetWindowAttribute_orig(hwnd, attribute, value, size);
     if (attribute == DWMWA_USE_IMMERSIVE_DARK_MODE || attribute == 19) {
