@@ -2,12 +2,150 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T17:05:11.000Z</updated>
+    <updated>2026-12-08T18:02:35.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Zone Snap 0.1.0]]></title>
+        <id>https://windhawk.net/mods/zone-snap#6d1a59c29d90ae9321171fd9710cc426ab54dbf5</id>
+        <link href="https://windhawk.net/mods/zone-snap"/>
+        <updated>2026-12-08T18:02:35.000Z</updated>
+        <content type="html"><![CDATA[<h1>Zone Snap</h1>
+<p><img src="https://raw.githubusercontent.com/Haddy18/windhawk-zone-snap/main/docs/zone-snap.gif" alt="Dragging a window into a zone"></p>
+<p>A small replacement for the part of PowerToys' <strong>FancyZones</strong> that matters:
+windows snap into zones when you drop them there.</p>
+<h2>How it works</h2>
+<p>The mod runs in a process of its own, with no code inside Explorer and no
+hooks: it watches the system's global <code>EVENT_SYSTEM_MOVESIZESTART</code> /
+<code>EVENT_SYSTEM_MOVESIZEEND</code> events (the same ones FancyZones uses), paints a
+translucent overlay of the active layout with its own layered window, and on
+drop moves the window into the zone under the cursor. Windhawk starts one
+small process for it; there is no service, no tray icon and no extra install,
+and turning the mod off ends it.</p>
+<h2>Layouts</h2>
+<p>The <code>Layouts</code> setting is a list separated by <code>;</code> (the first one is the
+default), and every entry is an optional <code>[name]</code> plus a spec:</p>
+<table>
+<thead>
+<tr>
+<th>Spec</th>
+<th>Zones</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>grid:3x2</code></td>
+<td>3 columns × 2 rows, all equal</td>
+</tr>
+<tr>
+<td><code>cols:50,50</code></td>
+<td>two equal columns, full height</td>
+</tr>
+<tr>
+<td><code>cols:33,34,33</code></td>
+<td>three columns, custom widths (weights, normalized)</td>
+</tr>
+<tr>
+<td><code>cols:2</code></td>
+<td>two equal columns (a single number is a count)</td>
+</tr>
+<tr>
+<td><code>rows:70,30</code></td>
+<td>two rows, custom heights</td>
+</tr>
+<tr>
+<td><code>cols:60,40 rows</code></td>
+<td>not supported, use <code>grid:</code> or one axis</td>
+</tr>
+</tbody>
+</table>
+<p>Zones are numbered left to right, top to bottom; that order is the index the
+hotkeys use.</p>
+<p>Example:</p>
+<pre><code>[2x2] grid:2x2; [Editor] cols:70,30; [Three] cols:33,34,33
+</code></pre>
+<h2>Hotkeys (optional)</h2>
+<p>Registered by the mod's own process, so they work on the focused window of
+any app. The digits are the <strong>numpad</strong> ones, with NumLock on: a global
+<code>Ctrl+Alt+&lt;top-row digit&gt;</code> would take AltGr+digit away from every app on the
+layouts where AltGr arrives as Ctrl+Alt (German, French, Polish, …).</p>
+<ul>
+<li><code>Ctrl+Alt+Numpad 1</code> … <code>9</code>: move the focused window to zone 1…9 of the
+active layout.</li>
+<li><code>Ctrl+Alt+Left</code> / <code>Ctrl+Alt+Right</code>: previous / next layout. The choice is
+remembered.</li>
+</ul>
+<h2>Similar mods</h2>
+<ul>
+<li><strong>Tiling Helper</strong> tiles every window of a monitor with one Master+Stack
+layout, using hotkeys, and retiles them as they come and go. Zone Snap has
+no continuous management: its point is the drag, the overlay of the zones
+while the window moves and the drop deciding where it lands. Its hotkeys are
+a shortcut on top, not the way the mod is used.</li>
+<li><strong>Snap Commander</strong> moves the active window to halves and corners with
+hotkeys. That overlaps with Zone Snap's hotkeys only; it has no layouts and
+no overlay while dragging.</li>
+<li><strong>Slick Window Arrangement</strong> snaps a window to screen edges and to the edges
+of other windows; it has no layouts and no zone overlay.</li>
+<li><strong>MultiWM</strong> manages windows continuously and per virtual desktop; Zone Snap
+only acts on the window you are dropping.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Gap</strong> / <strong>Outer gap</strong>: pixels between zones and between zones and the
+monitor's work area.</li>
+<li><strong>Opacity</strong> / <strong>Color</strong> / <strong>Highlight color</strong>: the overlay.</li>
+<li><strong>When to snap</strong>: <code>always</code>, <code>only while Shift is held</code> (a normal drag moves the
+window freely) or <code>except while Shift is held</code>. Shift can be pressed or
+released in the middle of a drag and the zones follow.</li>
+<li><strong>Excluded apps</strong>: comma-separated process names (<code>Taskmgr.exe, devenv.exe</code>).</li>
+</ul>
+<h2>What it does not do (yet)</h2>
+<p>Compared to FancyZones: no visual layout editor (layouts are text), no custom
+canvas, no spanning a window across two zones, no per-monitor layout memory
+(one layout is active at a time, for every monitor), no &quot;restore the original
+size when dragged out&quot;, no zone numbers drawn on the overlay, and a window is
+never snapped while it is being <em>resized</em> (that gesture is ignored).</p>
+<p>A window of an app running as administrator is not moved: the mod has the
+rights of the current user, exactly like FancyZones.</p>
+<p>Windows Snap is left alone: dragging a window to the top edge still maximises
+it, and if that changes the window size mid-drag the mod cancels its overlay.</p>
+]]></content>
+        <author>
+            <name>Haddy18</name>
+            <uri>https://github.com/Haddy18</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Correct Improperly Maximized Windows 1.0]]></title>
+        <id>https://windhawk.net/mods/correct-improperly-maximized-windows#f81b5f0bfd94be08e41c278971d00ba5dd57cae9</id>
+        <link href="https://windhawk.net/mods/correct-improperly-maximized-windows"/>
+        <updated>2026-12-08T18:02:29.000Z</updated>
+        <content type="html"><![CDATA[<h1>Correct Improperly Maximized Windows</h1>
+<p>Listens to display resolution change events and detects and corrects any windows that have been improperly maximized.</p>
+<p>These windows usually manifest when some windows fail to restore their maximized
+size after a display change using an older API, usually older games and such.</p>
+<hr>
+<h3>Notes</h3>
+<ul>
+<li>This mod uses Windhawk in tool mode, it is the only way to catch display change events without interfering with Windhawk itself</li>
+<li>Will not correct windows created by elevated processes unless Windhawk is also elevated</li>
+<li>Only considers windows <strong>smaller</strong> than the desktop to be improperly maximized.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Only corrects windows on the primary monitor</li>
+<li>Caches resolution and desktop work area <strong>once</strong>, disable and re-enable the mod if changed externally</li>
+</ul>
+]]></content>
+        <author>
+            <name>grable</name>
+            <uri>https://github.com/grable0</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Sharp Taskbar Icons After Remote Desktop or Resolution Change 1.1.1]]></title>
         <id>https://windhawk.net/mods/rdp-icon-refresh#e0c25135c8292792bb09a812d95fd0f5286202cf</id>
@@ -619,50 +757,6 @@ geometry cannot be identified.</p>
         <author>
             <name>TheRealAlperN</name>
             <uri>https://github.com/TheRealAlperN</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Save BitLocker Recovery Key Anywhere 1.0]]></title>
-        <id>https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere#5b40f373d88710c97d3e78769e63e41aa41afc65</id>
-        <link href="https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere"/>
-        <updated>2026-12-07T15:03:33.000Z</updated>
-        <content type="html"><![CDATA[<h1>Save BitLocker Recovery Key Anywhere</h1>
-<p>By default, the BitLocker Drive Encryption wizard prevents saving a recovery key
-as a <code>.TXT</code> file to an encrypted drive, including cloud-synced folders located
-on that drive.</p>
-<p>This mod lifts that restriction, allowing you to save the recovery key file to
-any location.</p>
-<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png" alt=""></p>
-<h2>⚠️ Warning: Risk of data loss</h2>
-<p>Do not keep the only copy of the recovery key on the drive it protects. If
-BitLocker prompts for the recovery key (e.g., after a firmware update or TPM
-change), you will not be able to access the file.</p>
-<p>If you save a recovery key to a BitLocker-encrypted USB drive, the pre-boot
-recovery screen cannot read it. You will need to unlock that USB drive on
-another PC first.</p>
-<p>To avoid losing access to your data, save the key to a cloud-synced folder and
-make sure it finishes syncing, or keep another backup elsewhere.</p>
-]]></content>
-        <author>
-            <name>Kitsune</name>
-            <uri>https://github.com/AromaKitsune</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Control Panel Revival 5.0.0]]></title>
-        <id>https://windhawk.net/mods/control-panel-revival#991320e82b30d82f828e8db3d729036b2d5456a0</id>
-        <link href="https://windhawk.net/mods/control-panel-revival"/>
-        <updated>2026-12-07T13:05:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed task link issue</li>
-<li>Added Display and Advance sharing settings support</li>
-<li>Automatic restoring of classic applets that are installed again</li>
-<li>control.exe commands</li>
-</ul>
-]]></content>
-        <author>
-            <name>AdmXP8</name>
-            <uri>https://github.com/AdmXP8</uri>
         </author>
     </entry>
 </feed>

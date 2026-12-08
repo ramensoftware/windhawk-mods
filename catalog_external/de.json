@@ -423,33 +423,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d64b441522b0f92946783548b4bdd9b2dcd56a7d/mods/command-palette-logo.wh.cpp"
       }
     },
-    "correct-improperly-maximized-windows": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796722453827,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 0
-      },
-      "metadata": {
-        "author": "grable",
-        "description": "Detects and corrects windows that have been improperly maximized after a display change",
-        "github": "https://github.com/grable0",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Correct Improperly Maximized Windows",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8373",
-      "source": {
-        "sha256": "5102ffc6cd288720d5eca8deb4095e505cea8ee9b1dbb6ad8c181cf3a3fdfee0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/251fe28d84273cc03ae620efb3e7ffce5cb21e39/mods/correct-improperly-maximized-windows.wh.cpp"
-      }
-    },
     "cursor-theme-sync": {
       "details": {
         "defaultSorting": 0,
@@ -2633,35 +2606,6 @@
       "source": {
         "sha256": "5b9ce2e53315edf55f2a6d6b43b1de3c641ade508da00774039ea948208e2c80",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f6720532c7c01e22b87ca350940b06098dbc0eb3/mods/windows11-app-specific-taskbar-hider.wh.cpp"
-      }
-    },
-    "zone-snap": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796722453827,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Haddy18",
-        "compilerOptions": "-lgdi32 -luser32",
-        "description": "Drag a window onto a zone of a configurable layout and it snaps there, FancyZones style.",
-        "github": "https://github.com/Haddy18",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Zone Snap",
-        "version": "0.1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8417",
-      "source": {
-        "sha256": "ce9bbefba3012deeda90c48dc3cb183d3dbc1c3461135252ebd3bd0c90cabd68",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3081c17a883b935062f76c83ffbc9ab3a9b0d380/mods/zone-snap.wh.cpp"
       }
     }
   }
