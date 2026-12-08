@@ -2738,7 +2738,8 @@ static void HandleBackdropBuildResult(BackdropBuildResult* result) {
             g_hSwitcher && BackdropBlurEnabled() &&
             !g_backdropWorkerShutdown.load(std::memory_order_acquire)) {
             if (failed) ++g_backdropFailedBuildRetries;
-            SetTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID, 1, NULL);
+            g_backdropBuildRetryPending =
+                SetTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID, 1, NULL) != 0;
         }
         return;
     }
@@ -16157,7 +16158,7 @@ static bool FinishPendingTouchpadLift() {
     return !g_isPendingShow;
 }
 
-static void RevealPendingSwitcher(bool forceImmediate = false) {
+static void RevealPendingSwitcher() {
     if (!g_isPendingShow || !g_hSwitcher) {
         return;
     }
@@ -16188,26 +16189,27 @@ static void RevealPendingSwitcher(bool forceImmediate = false) {
     if (FinishPendingTouchpadLift()) return;
     if (revealTick < showDelayDeadline) return;
 
-    // Repeated navigation (forceImmediate) must not reveal before the backdrop.
+    // Repeated navigation must not reveal before the backdrop.
     // Keep pumping messages so release/commit and cancellation still work.
+    bool backdropReady = false;
     if (BackdropBlurEnabled()) {
-        const bool ready = BackdropWaitForReadyUntil(GetTickCount64());
-        if (!ready) {
+        backdropReady = BackdropWaitForReadyUntil(revealTick);
+        if (!backdropReady) {
             if (!g_backdropRevealStartTick) g_backdropRevealStartTick = revealTick;
             const bool building = g_hBackdropWorker || g_backdropBuildRequested ||
                                   g_backdropBuildRetryPending;
             if (building && revealTick - g_backdropRevealStartTick < kBackdropRevealWatchdogMs) {
-                g_backdropRevealWaiting = true;
-                SetTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID, 15, nullptr);
-                return;
+                if (g_backdropRevealWaiting ||
+                    SetTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID, 15, nullptr)) {
+                    g_backdropRevealWaiting = true;
+                    return;
+                }
             }
             Wh_Log(L"SWS: backdrop reveal fallback after %llu ms, building=%d",
                    revealTick - g_backdropRevealStartTick, building);
         }
     }
     g_backdropRevealWaiting = false;
-    const bool skipBackdropWait = forceImmediate || rapidPending ||
-                                  g_touchpadInvocation || g_isTouchpadGestureActive;
     KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
     g_showDelayDeadlineTick = 0;
     InvalidateRapidPendingTimer();
@@ -16270,15 +16272,7 @@ static void RevealPendingSwitcher(bool forceImmediate = false) {
     int w = g_pendingSwitcherRect.right - g_pendingSwitcherRect.left;
     int h = g_pendingSwitcherRect.bottom - g_pendingSwitcherRect.top;
 
-    // Build backdrop only after pending sessions have proved they need a visual
-    // reveal. Direct touchpad commits must not pay this cost before release.
-    PrepareBackdropBlur();
-    const ULONGLONG backdropDeadline =
-        skipBackdropWait ? revealTick : showDelayDeadline;
-    const bool backdropReady = BackdropWaitForReadyUntil(backdropDeadline);
-
-    // Backdrop waiting blocks this message pump, so check the reader-owned
-    // release state again before material and window presentation can proceed.
+    // Recheck finger lift after refreshing layout and before presentation.
     if (FinishPendingTouchpadLift()) {
         return;
     }
@@ -21829,6 +21823,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
         if (wParam == SWS_BACKDROP_RETRY_TIMER_ID) {
             KillTimer(hWnd, SWS_BACKDROP_RETRY_TIMER_ID);
+            g_backdropBuildRetryPending = false;
             if ((g_isVisible || g_isPendingShow) && BackdropBlurEnabled()) {
                 RequestBackdropBlurBuild();
             }
@@ -22380,7 +22375,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             CycleLinear(isBackward ? -1 : 1);
 
             if (g_isPendingShow) {
-                RevealPendingSwitcher(true);
+                RevealPendingSwitcher();
             }
         }
         return 0;
@@ -22535,7 +22530,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 SwitchToSelected();
                 return 0;
             }
-            RevealPendingSwitcher(true);
+            RevealPendingSwitcher();
         }
         if (g_isVisible || g_isPendingShow) {
             // Ctrl tap: drill into / out of the selected application's windows.
