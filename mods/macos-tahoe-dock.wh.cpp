@@ -66,14 +66,14 @@ live and clickable.
   apps (Store apps included), search the web or the files on this PC; arrow
   keys and Enter to open, Esc to close.
 * **Notch** at the top center: a small floating glass capsule that grows when pointed
-  at, with today's date, **Now Playing** controls and shortcuts
-  (screenshot, clipboard history, timer). While music plays, the pill shows
+  at, with today's date, **Now Playing** controls and system buttons. While music plays, the pill shows
   a note and moving level bars; with **Spotify** it shows the Spotify logo,
   and when nothing plays one tap opens Spotify.
-* **System status in the menu bar**: Windows Update (a red dot when updates
-  wait, one click checks, downloads and installs them), the keyboard
-  language (click to switch) and an orange or green dot while an app uses
-  the microphone or camera.
+  The notch also holds system buttons: **Windows Update** (a red dot when
+  updates wait; one click checks, downloads and installs them), the
+  **keyboard language** (click to switch), screenshot, clipboard history,
+  timer, and microphone and camera privacy; an orange or green dot on the
+  notch shows while an app uses the microphone or camera.
 * **Mac startup screen**: once each time Windows starts, the Apple logo and
   a filling progress bar on black, fading into the desktop.
 * **Notification Center**: click the date and time to slide in glass cards
@@ -208,7 +208,7 @@ changes the taskbar background.
   $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel. Type to find apps, then search files or the web.
 - notch: true
   $name: Notch at the top center
-  $description: A small floating glass capsule; point at it for today's date, Now Playing and shortcuts (screenshot, clipboard, timer).
+  $description: A small floating glass capsule; point at it for today's date, Now Playing (Spotify) and system buttons (Windows Update in one click, keyboard language, screenshot, clipboard, timer, microphone and camera). An orange or green dot shows while an app uses the microphone or camera.
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
@@ -230,9 +230,6 @@ changes the taskbar background.
 - menuBarMenus: true
   $name: Menu bar menus (File, Edit, View, Window, Help)
   $description: Each opens a menu whose commands go to the app in use, with the standard Windows shortcuts. The logo opens an Apple-style menu (settings, sleep, restart, shut down, lock).
-- menuBarStatus: true
-  $name: System status in the menu bar
-  $description: Windows Update (a red dot when updates wait; one click checks, downloads and installs them), the keyboard language (click to switch) and an orange or green dot while an app uses the microphone or camera.
 - bootScreen: true
   $name: Mac startup screen
   $description: Once each time Windows starts, a black screen with the Apple logo and a filling progress bar covers the desktop while it loads, then fades away. Click to skip.
@@ -377,7 +374,6 @@ struct ModSettings {
     std::wstring menuText;   // Menu bar title (empty: the app in use).
     bool menuMenus = true;   // File, Edit, View... menus.
     bool menuOnTop = false;  // Menu bar as a top app bar.
-    bool menuStatus = true;  // Update, language, mic/camera in the menu bar.
     bool bootScreen = true;  // Mac startup screen once per boot.
     bool dotIndicator = true;
     double dotSize = 4;
@@ -504,7 +500,6 @@ void LoadSettings() {
         }
         s.menuMenus = Wh_GetIntSetting(L"menuBarMenus") != 0;
         s.menuOnTop = Wh_GetIntSetting(L"menuBarOnTop") != 0;
-        s.menuStatus = Wh_GetIntSetting(L"menuBarStatus") != 0;
         s.bootScreen = Wh_GetIntSetting(L"bootScreen") != 0;
     }
     {
@@ -5921,35 +5916,6 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     if (st.battery >= 0) {
         WGlyph(w, BatteryGlyph(st.battery, st.charging), icon(kActBattery), cy, 13, kWWhite);
     }
-    if (g_s.menuStatus) {
-        // Keyboard language: click to switch (Win+Space).
-        if (!lv.lang.empty()) {
-            float cx = icon(kActLang);
-            GraphicsPath box;
-            WRounded(box, RectF((cx - 10) * s, (cy - 7) * s, 20 * s, 14 * s), 3.5f * s);
-            Pen pen(kWWhite, std::max(1.0f, 1.0f * s));
-            g.DrawPath(&pen, &box);
-            WText(w, lv.lang.c_str(), cx - 12, cy - 7, 24, 14, 8, FontStyleBold, kWWhite, 1);
-        }
-        // Windows Update: a dot while updates wait (orange: restart).
-        {
-            float cx = icon(kActUpdate);
-            WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 11.5f, kWWhite);
-            if (lv.reboot || lv.updates > 0) {
-                WCircle(w, cx + 6, cy - 5, 5.5f, lv.reboot ? Color(255, 255, 159, 10) : kWRed);
-            }
-        }
-        // Microphone (orange) or camera (green) in use, like on a Mac.
-        if (lv.mic || lv.cam) {
-            float cx = icon(kActPrivacy);
-            if (lv.mic && lv.cam) {
-                WCircle(w, cx - 4, cy, 6.5f, Color(255, 48, 209, 88));
-                WCircle(w, cx + 4, cy, 6.5f, Color(255, 255, 159, 10));
-            } else {
-                WCircle(w, cx, cy, 7, lv.cam ? Color(255, 48, 209, 88) : Color(255, 255, 159, 10));
-            }
-        }
-    }
     WHighlight(w, *hot, hover);
     return WidgetToImage(bmp.get(), out);
 }
@@ -8924,7 +8890,7 @@ LRESULT CALLBACK ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // grows into a panel with today's date, Now Playing and a few shortcuts;
 // while something plays, the pill shows a music note and level bars.
 
-const float kNotchW = 88, kNotchH = 18, kNotchOpenW = 320, kNotchOpenH = 90;
+const float kNotchW = 88, kNotchH = 18, kNotchOpenW = 350, kNotchOpenH = 90;
 const float kNotchGap = 6;  // Floats a little below the screen edge.
 const UINT_PTR kNotchAnimTimer = 1, kNotchMediaTimer = 2, kNotchBarsTimer = 3;
 
@@ -8938,6 +8904,9 @@ enum NotchAct {
     kNaCamera,
     kNaClipboard,
     kNaSpotify,
+    kNaUpdate,
+    kNaLang,
+    kNaPrivacy,
 };
 
 struct NotchState {
@@ -8989,6 +8958,22 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
         for (int i = 0; i < 3; i++) {
             float bh = 3 + 6 * kLv[g_notch.phase % 4][i];
             WFill(w, X + W - 20 + i * 5, 9 - bh / 2, 2.5f, bh, 1.25f, fade(accent, ca));
+        }
+    }
+    LiveStatus lv;
+    {
+        std::lock_guard<std::mutex> lock(g_liveLock);
+        lv = g_live;
+    }
+    const Color micColor(255, 255, 159, 10), camColor(255, 48, 209, 88);
+    // Microphone or camera in use: a dot on the capsule, like on an iPhone.
+    if (ca > 0 && (lv.mic || lv.cam)) {
+        float dx = m.has && m.playing ? X + W - 30 : X + W - 11;
+        if (lv.mic && lv.cam) {
+            WCircle(w, dx - 7, 9, 6, fade(camColor, ca));
+            WCircle(w, dx, 9, 6, fade(micColor, ca));
+        } else {
+            WCircle(w, dx, 9, 6, fade(lv.cam ? camColor : micColor, ca));
         }
     }
     float oa = (e - 0.55f) / 0.45f;
@@ -9059,17 +9044,46 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
                    fade(m.has || b.act == kNaToggle ? kWWhite : kWFaint, oa));
         }
     }
-    WFill(w, X + W - 44, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
-    // Shortcuts: three small round icons.
+    WFill(w, X + W - 68, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
+    // System buttons, two columns: Windows Update, keyboard language,
+    // screenshot, clipboard, timer, microphone and camera.
     {
-        const float d = 22, cx = X + W - 22;
-        const wchar_t gl[] = {0xE722, 0xE77F, 0xE916};
-        const int act[] = {kNaShot, kNaClipboard, kNaCamera};
-        for (int i = 0; i < 3; i++) {
-            float yy = 12 + i * (d + 4);
+        const float d = 22;
+        const float col[2] = {X + W - 50, X + W - 24};
+        const int act[6] = {kNaUpdate, kNaLang, kNaShot, kNaClipboard, kNaCamera, kNaPrivacy};
+        for (int i = 0; i < 6; i++) {
+            const float cx = col[i % 2], yy = 8 + (i / 2) * (d + 4), cy = yy + d / 2;
             WFill(w, cx - d / 2, yy, d, d, d / 2, fade(Color(28, 255, 255, 255), oa));
             add(cx - d / 2, yy, d, d, act[i], d / 2, 1);
-            WGlyph(w, gl[i], cx, yy + d / 2, 9.5f, fade(kWWhite, oa));
+            switch (act[i]) {
+                case kNaUpdate:
+                    WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 9.5f, fade(kWWhite, oa));
+                    if (lv.reboot || lv.updates > 0) {
+                        WCircle(w, cx + 7, yy + 3, 6, fade(lv.reboot ? micColor : kWRed, oa));
+                    }
+                    break;
+                case kNaLang:
+                    if (lv.lang.empty()) {
+                        WGlyph(w, 0xE774, cx, cy, 9.5f, fade(kWWhite, oa));
+                    } else {
+                        WText(w, lv.lang.c_str(), cx - d / 2, yy, d, d, 7.5f, FontStyleBold,
+                              fade(kWWhite, oa), 1);
+                    }
+                    break;
+                case kNaShot:
+                    WGlyph(w, 0xE722, cx, cy, 9.5f, fade(kWWhite, oa));
+                    break;
+                case kNaClipboard:
+                    WGlyph(w, 0xE77F, cx, cy, 9.5f, fade(kWWhite, oa));
+                    break;
+                case kNaCamera:
+                    WGlyph(w, 0xE916, cx, cy, 9.5f, fade(kWWhite, oa));
+                    break;
+                case kNaPrivacy:
+                    WGlyph(w, lv.cam && !lv.mic ? 0xE714 : 0xE720, cx, cy, 9.5f,
+                           fade(lv.mic ? micColor : lv.cam ? camColor : kWWhite, oa));
+                    break;
+            }
         }
     }
     if (oa >= 1) {
@@ -9248,6 +9262,28 @@ void NotchAction(int act) {
             NotchSetOpen(false);
             OpenSpotify();
             break;
+        case kNaUpdate:
+            NotchSetOpen(false);
+            RunWidgetAction(kActUpdate);
+            break;
+        case kNaLang: {
+            bool many;
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                many = !g_live.lang.empty();
+            }
+            NotchSetOpen(false);
+            if (many) {
+                RunWidgetAction(kActLang);
+            } else {
+                OpenTarget(L"ms-settings:regionlanguage");
+            }
+            break;
+        }
+        case kNaPrivacy:
+            NotchSetOpen(false);
+            RunWidgetAction(kActPrivacy);
+            break;
         case kNaShot:
             NotchSetOpen(false);
             PressKeys({VK_LWIN, VK_SHIFT, 'S'});
@@ -9364,6 +9400,9 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             } else if (wp == kNotchMediaTimer) {
                 NcMediaWork(hwnd, 0);
+                if (!g_notch.animating || g_notch.idleOpen) {
+                    NotchRender();  // Update and privacy state.
+                }
             } else if (wp == kNotchBarsTimer) {
                 bool playing;
                 {
