@@ -6,7 +6,7 @@
 // @github https://github.com/Double-Crunch
 // @version 1.0
 // @include explorer.exe
-// @compilerOptions -lcomctl32 -lgdi32 -luser32
+// @compilerOptions -lcomctl32 -lgdi32 -lshell32 -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,12 +16,21 @@
 Converts app icons in the Windows notification area and its hidden-icons
 flyout to grayscale.
 
-In Settings, adjust the red, green, and blue contributions from 0% to 100%.
-Set a channel to 0% to remove it from the grayscale mix. Turn Grayscale off
-to use the apps' original icon colors.
+![Notification area with grayscale app icons](https://i.imgur.com/bUkSRHe.png)
 
-Settings apply when apps next update their tray icons. Restart Windows
-Explorer from Task Manager to refresh all tray icons at once.
+After enabling the mod, restart Windows Explorer from Task Manager to refresh
+icons that were already in the tray. An app can also refresh its own icon.
+
+In Settings, adjust the red, green, and blue contributions from 0% to 100%.
+Set a channel to 0% to remove it from the grayscale mix. The weights add
+together. A total of 100% keeps neutral shades at their original brightness.
+Lower totals darken them, higher totals can clip bright areas to white, and
+three zeros make the icon artwork black.
+
+Settings changes refresh the icons the mod has seen. Turning Grayscale off
+or disabling the mod restores their original colors. If you're upgrading
+from an earlier version and see a leftover gray icon, restart Explorer once
+to reload the original.
 */
 // ==/WindhawkModReadme==
 
@@ -51,11 +60,17 @@ Explorer from Task Manager to refresh all tray icons at once.
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace {
 
 std::atomic<HWND> g_trayWindow{nullptr};
 std::atomic<bool> g_stopping{false};
+UINT g_refreshMessage;
 decltype(&CreateWindowExW) g_createWindowOriginal;
 
 struct GrayscaleSettings {
@@ -94,6 +109,100 @@ struct TrayMessage {
     DWORD icon;
 };
 static_assert(sizeof(TrayMessage) == 32);
+
+// Byte offset of guidItem in Shell_NotifyIcon's 32-bit Unicode payload,
+// including its eight-byte signature and operation header.
+constexpr DWORD kGuidOffset = 944;
+
+template <typename Handle>
+Handle FromHandle32(DWORD handle) {
+    return reinterpret_cast<Handle>(static_cast<LONG_PTR>(static_cast<LONG>(handle)));
+}
+
+struct TrayIdentity {
+    HWND window;
+    UINT id;
+    bool byGuid;
+    GUID guid{};
+};
+
+using OriginalIcon = std::shared_ptr<std::remove_pointer_t<HICON>>;
+
+struct TrayIcon {
+    TrayIdentity identity;
+    OriginalIcon original;
+};
+
+std::mutex g_iconsMutex;
+std::vector<TrayIcon> g_icons;
+thread_local HICON g_refreshIcon = nullptr;
+
+// Callers hold g_iconsMutex.
+auto FindTrackedIcon(const TrayIdentity& identity) {
+    return std::find_if(g_icons.begin(), g_icons.end(), [&](const TrayIcon& icon) {
+        const auto& tracked = icon.identity;
+        if (identity.byGuid != tracked.byGuid) return false;
+        if (identity.byGuid) return IsEqualGUID(identity.guid, tracked.guid) != FALSE;
+        return identity.window == tracked.window && identity.id == tracked.id;
+    });
+}
+
+void UpdateTrackedIcon(const TrayIdentity& identity, DWORD operation,
+                       bool hasImage, OriginalIcon original) {
+    std::lock_guard lock(g_iconsMutex);
+    auto tracked = FindTrackedIcon(identity);
+
+    if (operation == NIM_DELETE || (hasImage && !original)) {
+        if (tracked != g_icons.end()) g_icons.erase(tracked);
+    } else if (hasImage) {
+        if (tracked == g_icons.end()) {
+            g_icons.push_back({identity, std::move(original)});
+        } else {
+            *tracked = {identity, std::move(original)};
+        }
+    } else if (tracked != g_icons.end()) {
+        // An icon identified by GUID can move to a different owner window.
+        tracked->identity = identity;
+    }
+}
+
+// Run on the tray thread so replays are ordered with app updates and deletes.
+void RefreshTrackedIcons() {
+    std::vector<TrayIcon> snapshot;
+    {
+        std::lock_guard lock(g_iconsMutex);
+        snapshot = g_icons;
+    }
+
+    for (const auto& saved : snapshot) {
+        NOTIFYICONDATAW data{};
+        {
+            std::lock_guard lock(g_iconsMutex);
+            auto current = FindTrackedIcon(saved.identity);
+            if (current == g_icons.end() || current->original != saved.original) continue;
+
+            const auto& identity = current->identity;
+            data.cbSize = sizeof(data);
+            data.hWnd = identity.window;
+            data.uID = identity.id;
+            data.uFlags = NIF_ICON;
+            data.hIcon = saved.original.get();
+            if (identity.byGuid) {
+                data.uFlags |= NIF_GUID;
+                data.guidItem = identity.guid;
+            }
+        }
+
+        if (!IsWindow(data.hWnd)) continue;
+
+        // Shell_NotifyIconW reenters the subclass. The snapshot keeps the
+        // original alive, so the call can run without holding g_iconsMutex.
+        g_refreshIcon = data.hIcon;
+        const BOOL refreshed = Shell_NotifyIconW(NIM_MODIFY, &data);
+        g_refreshIcon = nullptr;
+        if (!refreshed) Wh_Log(L"Tray icon refresh failed for %p, ID %u", data.hWnd, data.uID);
+    }
+}
 
 struct IconBitmaps {
     ICONINFO info{};
@@ -177,43 +286,84 @@ LRESULT CALLBACK TraySubclass(HWND window, UINT message, WPARAM wParam,
                               LPARAM lParam, DWORD_PTR) {
     if (message == WM_NCDESTROY) {
         HWND expected = window;
-        g_trayWindow.compare_exchange_strong(expected, nullptr);
-    }
-
-    if (message == WM_COPYDATA && lParam && !g_stopping.load()) {
-        const auto settings = g_settings.load();
-        if (!settings.enabled) return DefSubclassProc(window, message, wParam, lParam);
-
-        const auto& data = *reinterpret_cast<const COPYDATASTRUCT*>(lParam);
-        std::array<BYTE, 4096> buffer;
-        if (data.dwData == 1 && data.lpData &&
-            data.cbData >= sizeof(TrayMessage) && data.cbData <= buffer.size()) {
-            TrayMessage header;
-            std::memcpy(&header, data.lpData, sizeof(header));
-
-            if (header.signature == 0x34753423 &&
-                (header.operation == NIM_ADD || header.operation == NIM_MODIFY) &&
-                (header.flags & NIF_ICON) && header.icon) {
-                const auto icon = reinterpret_cast<HICON>(
-                    static_cast<ULONG_PTR>(header.icon));
-
-                if (HICON gray = MakeGrayscale(icon, settings)) {
-                    std::memcpy(buffer.data(), data.lpData, data.cbData);
-                    header.icon = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(gray));
-                    std::memcpy(buffer.data(), &header, sizeof(header));
-
-                    COPYDATASTRUCT replacement = data;
-                    replacement.lpData = buffer.data();
-                    const LRESULT result = DefSubclassProc(
-                        window, message, wParam, reinterpret_cast<LPARAM>(&replacement));
-                    DestroyIcon(gray);
-                    return result;
-                }
-            }
+        if (g_trayWindow.compare_exchange_strong(expected, nullptr)) {
+            std::lock_guard lock(g_iconsMutex);
+            g_icons.clear();
         }
     }
 
-    return DefSubclassProc(window, message, wParam, lParam);
+    if (message == g_refreshMessage && wParam == reinterpret_cast<WPARAM>(&g_refreshMessage)) {
+        if (!g_refreshIcon) RefreshTrackedIcons();
+        return 0;
+    }
+
+    if (message != WM_COPYDATA || !lParam) {
+        return DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    const auto& data = *reinterpret_cast<const COPYDATASTRUCT*>(lParam);
+    std::array<BYTE, 4096> buffer;
+    if (data.dwData != 1 || !data.lpData ||
+        data.cbData < sizeof(TrayMessage) || data.cbData > buffer.size()) {
+        return DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    TrayMessage header;
+    std::memcpy(&header, data.lpData, sizeof(header));
+    if (header.signature != 0x34753423 ||
+        (header.operation != NIM_ADD && header.operation != NIM_MODIFY &&
+         header.operation != NIM_DELETE)) {
+        return DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    TrayIdentity identity{FromHandle32<HWND>(header.window), header.id,
+                          (header.flags & NIF_GUID) != 0};
+    if (identity.byGuid) {
+        constexpr DWORD kGuidEnd = kGuidOffset + sizeof(GUID);
+        if (data.cbData < kGuidEnd || header.size < kGuidEnd - 2 * sizeof(DWORD)) {
+            return DefSubclassProc(window, message, wParam, lParam);
+        }
+        std::memcpy(&identity.guid, static_cast<const BYTE*>(data.lpData) + kGuidOffset,
+                    sizeof(identity.guid));
+    }
+
+    const bool hasImage = header.operation != NIM_DELETE && (header.flags & NIF_ICON);
+    const HICON icon = hasImage ? FromHandle32<HICON>(header.icon) : nullptr;
+    const bool ownRefresh = icon && icon == g_refreshIcon && header.operation == NIM_MODIFY;
+    OriginalIcon original;
+    if (icon && !ownRefresh) {
+        if (HICON copy = CopyIcon(icon)) {
+            original = OriginalIcon(copy, DestroyIcon);
+        }
+    }
+
+    HICON gray = nullptr;
+    const auto settings = g_settings.load();
+    if (settings.enabled && !g_stopping.load() && (original || ownRefresh)) {
+        gray = MakeGrayscale(icon, settings);
+    }
+
+    COPYDATASTRUCT replacement = data;
+    if (gray) {
+        header.icon = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(gray));
+        std::memcpy(buffer.data(), data.lpData, data.cbData);
+        std::memcpy(buffer.data(), &header, sizeof(header));
+        replacement.lpData = buffer.data();
+        lParam = reinterpret_cast<LPARAM>(&replacement);
+    }
+
+    const LRESULT result = DefSubclassProc(window, message, wParam, lParam);
+    if (gray) DestroyIcon(gray);
+    if (result && !ownRefresh) {
+        UpdateTrackedIcon(identity, header.operation, hasImage, std::move(original));
+    }
+    return result;
+}
+
+void RefreshTray() {
+    if (HWND window = g_trayWindow.load()) {
+        SendMessageW(window, g_refreshMessage, reinterpret_cast<WPARAM>(&g_refreshMessage), 0);
+    }
 }
 
 void Attach(HWND window) {
@@ -243,6 +393,9 @@ HWND WINAPI CreateWindowHook(DWORD exStyle, LPCWSTR className, LPCWSTR title,
 
 BOOL Wh_ModInit() {
     LoadSettings();
+    g_refreshMessage = RegisterWindowMessageW(L"Windhawk.MonochromeTrayIcons.Refresh");
+    if (!g_refreshMessage) return FALSE;
+
     return WindhawkUtils::SetFunctionHook(
         CreateWindowExW, CreateWindowHook, &g_createWindowOriginal);
 }
@@ -253,11 +406,18 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    RefreshTray();
 }
 
 void Wh_ModBeforeUninit() {
     g_stopping.store(true);
+    RefreshTray();
     if (HWND window = g_trayWindow.exchange(nullptr)) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TraySubclass);
     }
+}
+
+void Wh_ModUninit() {
+    std::lock_guard lock(g_iconsMutex);
+    g_icons.clear();
 }
