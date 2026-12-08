@@ -30,6 +30,8 @@ live and clickable.
 * **Bounce** while an app is launching, and when an app asks for attention.
 * **Running dots**, **app name labels** in a glass capsule, **click effect**
   and **pop-in** animation for new icons.
+* **Clicking the app in front** leaves it there, like macOS, instead of
+  minimizing it (the Windows behavior can be turned back on).
 * **Drag icons left and right** to reorder them; the dock holds still while
   an icon is being dragged.
 * **Slides down while an app is in use** and comes back on the desktop (can
@@ -86,9 +88,9 @@ live and clickable.
    *Background effects* to **Acrylic blur**.
 4. Optional, for the macOS minimize animation: install
    **macOS minimize animation** from the Windhawk catalog and turn off its
-   *Unhide taskbar or Dock during animation* option. This mod shows the dock
-   itself; with that option on, a window can minimize again right after it
-   was brought back from the dock.
+   *Unhide taskbar or Dock during animation* and *Animate window restore (open)*
+   options. With either on, a window brought back from the dock can minimize
+   again right away. This mod shows the dock itself.
 5. Optional, for a Finder-like Explorer: install **Windows 11 File
    Explorer Styler** and pick the **OS26 Liquid Glass** theme.
 6. Optional: a macOS cursor theme, such as apple_cursor by ful1e5.
@@ -156,6 +158,9 @@ changes the taskbar background.
 - dockTrash: true
   $name: Trash at the end of the dock
   $description: Like macOS, past a separator. Click it to open the Recycle Bin; it looks full when there is something in it.
+- clickMinimizes: false
+  $name: Clicking the app in front minimizes it
+  $description: The Windows behavior. Off, like macOS, clicking the dock icon of the app already in front leaves it there.
 - autoHideTaskbar: true
   $name: Maximized apps fill the whole screen
   $description: Turns on Windows taskbar auto-hide so apps use the full screen height. The previous setting comes back when the mod is turned off.
@@ -329,6 +334,7 @@ struct ModSettings {
     double bottomMargin = 2;
     bool separator = true;
     bool trash = true;
+    bool clickMinimizes = false;
     bool appsOnly = true;
     bool centerDock = true;
     bool hdIcons = true;
@@ -445,6 +451,7 @@ void LoadSettings() {
     s.bottomMargin = ClampD(Wh_GetIntSetting(L"dockBottomMargin"), 0, 30);
     s.separator = Wh_GetIntSetting(L"separator") != 0;
     s.trash = Wh_GetIntSetting(L"dockTrash") != 0;
+    s.clickMinimizes = Wh_GetIntSetting(L"clickMinimizes") != 0;
     s.appsOnly = Wh_GetIntSetting(L"keepSearch") == 0;
     s.centerDock = Wh_GetIntSetting(L"keepAlignment") == 0;
     s.hdIcons = Wh_GetIntSetting(L"standardIcons") == 0;
@@ -2357,6 +2364,11 @@ void UpdateTrashIcon(DockCtx* c, bool force) {
 }
 
 // Mouse button, read from the system (see CursorInCanvas).
+// When an app icon in the dock was last pressed or released, for keeping the
+// app in front from being minimized by that click (see BlockDockMinimize).
+std::atomic<ULONGLONG> g_dockClickTick{0};
+std::atomic<bool> g_dockPressing{false};
+
 bool PollPress(DockCtx* c) {
     int vk = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
     bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -2366,6 +2378,8 @@ bool PollPress(DockCtx* c) {
         if (c->hovering) {
             if (ItemState* st = HitItem(c, c->mouseX, &key)) {
                 c->pressKey = key;
+                g_dockPressing = true;
+                g_dockClickTick = GetTickCount64();
                 if (g_s.clickEffect) {
                     st->pressTarget = 0.86;
                 }
@@ -2386,6 +2400,8 @@ bool PollPress(DockCtx* c) {
         }
         changed = true;
     } else if (!down && c->mouseDown && c->pressKey) {
+        g_dockPressing = false;
+        g_dockClickTick = GetTickCount64();
         auto it = c->items.find(c->pressKey);
         if (it != c->items.end()) {
             auto& st = it->second;
@@ -3781,6 +3797,108 @@ void DestroyAllDocks() {
 
 ////////////////////////////////////////////////////////////////////////////////
 // Mod entry points
+
+// Like macOS, clicking the dock icon of the app in front leaves it there: the
+// taskbar's minimize, sent right after a dock click, is dropped and the app is
+// brought back to the front (the click gave the focus to the taskbar).
+bool BlockDockMinimize(HWND hwnd) {
+#ifdef MACDOCK_FILE_LOG
+    DiagLog(L"Minimize request %p: %llu ms after dock click, pressing=%d, iconic=%d",
+            hwnd, GetTickCount64() - g_dockClickTick.load(), (int)g_dockPressing.load(),
+            (int)IsIconic(hwnd));
+#endif
+    if (g_s.clickMinimizes || g_unloading || !hwnd) {
+        return false;
+    }
+    if (!g_dockPressing && GetTickCount64() - g_dockClickTick > 1500) {
+        return false;
+    }
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == GetCurrentProcessId()) {
+        WCHAR cls[64] = L"";
+        GetClassNameW(hwnd, cls, ARRAYSIZE(cls));
+        if (wcscmp(cls, L"CabinetWClass") != 0) {
+            return false;  // Our own or shell windows, not an app.
+        }
+    }
+    DiagLog(L"Dock click: kept the app in front instead of minimizing it");
+    SetForegroundWindow(hwnd);
+    return true;
+}
+
+bool IsMinimizeCmd(UINT msg, WPARAM wp) {
+    return msg == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_MINIMIZE;
+}
+
+bool IsMinimizeShow(int cmd) {
+    return cmd == SW_MINIMIZE || cmd == SW_SHOWMINIMIZED || cmd == SW_SHOWMINNOACTIVE ||
+           cmd == SW_FORCEMINIMIZE;
+}
+
+using PostMessageW_t = decltype(&PostMessageW);
+PostMessageW_t PostMessageW_Original;
+BOOL WINAPI PostMessageW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
+        return TRUE;
+    }
+    return PostMessageW_Original(hwnd, msg, wp, lp);
+}
+
+using SendMessageW_t = decltype(&SendMessageW);
+SendMessageW_t SendMessageW_Original;
+LRESULT WINAPI SendMessageW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
+        return 0;
+    }
+    return SendMessageW_Original(hwnd, msg, wp, lp);
+}
+
+using SendMessageTimeoutW_t = decltype(&SendMessageTimeoutW);
+SendMessageTimeoutW_t SendMessageTimeoutW_Original;
+LRESULT WINAPI SendMessageTimeoutW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                        UINT flags, UINT timeout, PDWORD_PTR result) {
+    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
+        if (result) {
+            *result = 0;
+        }
+        return 1;
+    }
+    return SendMessageTimeoutW_Original(hwnd, msg, wp, lp, flags, timeout, result);
+}
+
+using ShowWindowAsync_t = decltype(&ShowWindowAsync);
+ShowWindowAsync_t ShowWindowAsync_Original;
+BOOL WINAPI ShowWindowAsync_Hook(HWND hwnd, int cmd) {
+    if (IsMinimizeShow(cmd) && BlockDockMinimize(hwnd)) {
+        return TRUE;
+    }
+    return ShowWindowAsync_Original(hwnd, cmd);
+}
+
+using ShowWindow_t = decltype(&ShowWindow);
+ShowWindow_t ShowWindow_Original;
+BOOL WINAPI ShowWindow_Hook(HWND hwnd, int cmd) {
+    if (IsMinimizeShow(cmd) && BlockDockMinimize(hwnd)) {
+        return TRUE;
+    }
+    return ShowWindow_Original(hwnd, cmd);
+}
+
+void HookMinimizeCalls() {
+    Wh_SetFunctionHook((void*)PostMessageW, (void*)PostMessageW_Hook,
+                       (void**)&PostMessageW_Original);
+    Wh_SetFunctionHook((void*)SendMessageW, (void*)SendMessageW_Hook,
+                       (void**)&SendMessageW_Original);
+    Wh_SetFunctionHook((void*)SendMessageTimeoutW, (void*)SendMessageTimeoutW_Hook,
+                       (void**)&SendMessageTimeoutW_Original);
+    Wh_SetFunctionHook((void*)ShowWindowAsync, (void*)ShowWindowAsync_Hook,
+                       (void**)&ShowWindowAsync_Original);
+    Wh_SetFunctionHook((void*)ShowWindow, (void*)ShowWindow_Hook, (void**)&ShowWindow_Original);
+}
 
 bool LoadTaskbarSymbols() {
     HMODULE module =
@@ -8623,6 +8741,7 @@ BOOL Wh_ModInit() {
     if (!LoadTaskbarSymbols()) {
         return FALSE;
     }
+    HookMinimizeCalls();
 
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
