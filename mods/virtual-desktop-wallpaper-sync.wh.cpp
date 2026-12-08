@@ -6,7 +6,6 @@
 // @author          Asteski
 // @github          https://github.com/Asteski
 // @include         windhawk.exe
-// @architecture    x86-64
 // @compilerOptions -lole32 -lruntimeobject -lshell32
 // @license         MIT
 // ==/WindhawkMod==
