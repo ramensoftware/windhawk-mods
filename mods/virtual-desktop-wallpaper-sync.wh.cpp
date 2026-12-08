@@ -29,7 +29,8 @@ slideshow/Spotlight engines and per-monitor wallpaper layouts aren't synchronize
 - **Always use Desktop 1's wallpaper:** off by default. When on, the first desktop
   in the current order supplies the wallpaper, overriding changes elsewhere.
 - **Restore original wallpapers on disable:** on by default. Original per-desktop
-  paths are saved in Windhawk storage before syncing and restored on normal unload.
+  paths are saved before syncing. Changes you make on a desktop update its saved
+  path, so unloading undoes the mod's copies without undoing your own choices.
   Turn it off to keep the synced wallpapers after disabling. If Explorer is
   unavailable or restoration fails, synced paths may remain; backups are retained
   for another attempt after re-enabling and disabling. Backups cannot recover
@@ -253,11 +254,27 @@ std::wstring BackupKey(REFGUID id) {
     return std::wstring(L"originalWallpaper:") + text;
 }
 
-std::wstring ReadBackup(REFGUID id) {
+std::wstring ReadStoredString(PCWSTR key) {
     std::wstring value(32770, L'\0');
-    size_t length = Wh_GetStringValue(BackupKey(id).c_str(), value.data(), value.size());
+    size_t length = Wh_GetStringValue(key, value.data(), value.size());
     value.resize(length);
     return value;
+}
+
+std::wstring ReadBackup(REFGUID id) {
+    return ReadStoredString(BackupKey(id).c_str());
+}
+
+bool UpdateBackup(REFGUID id, const std::wstring& path) {
+    if (path.size() > 32767) return false;
+    const std::wstring value = L"1" + path;
+    return Wh_SetStringValue(BackupKey(id).c_str(), value.c_str()) && ReadBackup(id) == value;
+}
+
+bool SaveSharedWallpaper(const std::wstring& path) {
+    if (ReadStoredString(L"sharedWallpaper") == path) return true;
+    return Wh_SetStringValue(L"sharedWallpaper", path.c_str()) &&
+           ReadStoredString(L"sharedWallpaper") == path;
 }
 
 bool EnsureBackup(REFGUID id, const std::wstring& path) {
@@ -303,6 +320,17 @@ void RestoreOriginalWallpapers(IVirtualDesktopManagerInternal* manager) {
         const std::wstring original = backup.substr(1);
         std::wstring current;
         if (FAILED(ReadWallpaper(desktop.Get(), current))) continue;
+        auto observed = std::find_if(g_observed.begin(), g_observed.end(),
+                                    [&](const auto& item) { return item.id == id; });
+        if (observed != g_observed.end() && current != observed->path &&
+            (observed->expected.empty() || current != observed->expected)) {
+            // A user may change the picture and disable before the debounce fires.
+            // Leave that choice in place rather than restoring over it.
+            if (UpdateBackup(id, current) &&
+                (current.empty() || SaveSharedWallpaper(current)))
+                Wh_DeleteValue(BackupKey(id).c_str());
+            continue;
+        }
         if (current != original) {
             HSTRING target = nullptr;
             if (FAILED(WindowsCreateString(original.c_str(), static_cast<UINT32>(original.size()), &target))) continue;
@@ -359,6 +387,12 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
                 pending = true; // Shell still exposes the pre-write value.
             } else {
                 external = path != old->path;
+                if (external && !UpdateBackup(id, path)) {
+                    // Keep the previous observation so the next scan retries;
+                    // never overwrite a user choice whose backup wasn't saved.
+                    Wh_Log(L"Could not preserve external wallpaper change; deferring sync");
+                    return;
+                }
                 old->path = path;
                 old->expected.clear();
             }
@@ -375,8 +409,10 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
         });
     }
 
-    // Only bootstrap from the active desktop. Later switches are not changes.
+    // Resume the shared picture across reloads only while it is still assigned.
+    // Desktop 1 mode remains authoritative; merely switching VDs is not a change.
     std::vector<size_t> choices = changed;
+    bool resumeShared = false;
     if (g_useDesktop1) {
         choices.clear();
         for (size_t i = 0; i < samples.size(); ++i)
@@ -388,8 +424,18 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
         }
     } else if (initial) {
         choices.clear();
-        for (size_t i = 0; i < samples.size(); ++i)
-            if (!samples[i].path.empty()) choices.push_back(i);
+        const std::wstring shared = ReadStoredString(L"sharedWallpaper");
+        for (size_t i = 0; i < samples.size(); ++i) {
+            if (!shared.empty() && samples[i].path == shared) {
+                choices.push_back(i);
+                resumeShared = true;
+                break;
+            }
+        }
+        if (!resumeShared) {
+            for (size_t i = 0; i < samples.size(); ++i)
+                if (!samples[i].path.empty()) choices.push_back(i);
+        }
     }
     if (!choices.empty()) {
         size_t selected = choices.front();
@@ -401,7 +447,7 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
                 if (match != choices.end()) { selected = *match; hinted = true; break; }
             }
         }
-        if (!g_useDesktop1 && !hinted && (initial || choices.size() > 1)) {
+        if (!g_useDesktop1 && !resumeShared && !hinted && (initial || choices.size() > 1)) {
             ComPtr<IVirtualDesktop> active;
             GUID activeId{};
             hr = manager->GetCurrentDesktop(active.GetAddressOf());
@@ -422,6 +468,10 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
     }
     g_wallpaperHints.clear();
     if (g_candidatePath.empty() || g_reconnect) return;
+    if (!SaveSharedWallpaper(g_candidatePath)) {
+        Wh_Log(L"Could not save shared wallpaper; deferring sync");
+        return;
+    }
     if (now - g_candidateSince < 750) {
         SetTimer(g_hWndMsg, TIMER_SYNC, 750, nullptr);
         return;
