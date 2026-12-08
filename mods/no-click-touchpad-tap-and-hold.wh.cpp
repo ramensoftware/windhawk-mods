@@ -1134,6 +1134,9 @@ static void UpdateTwoFinger() {
         } else if (GetCursorPos(&pt)) {
             g_curX = pt.x;
             g_curY = pt.y;
+            // The pointer is here now, so the next report doesn't add the
+            // grace's one-finger travel a second time.
+            g_moveSent = pt;
         }
         Centroid(&g_refX, &g_refY);
         g_lastCount = count;
