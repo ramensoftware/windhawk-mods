@@ -7,14 +7,14 @@
 // @github          https://github.com/imammuttaqin5213-debug
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -luuid -lwlanapi -lpowrprof
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -luuid -lwlanapi -lpowrprof -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v2.png)
+![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v3.jpg)
 
 Turns the Windows 11 desktop into a **macOS 26 Tahoe** look: the taskbar
 becomes a floating Liquid Glass dock, and the desktop gets a large lock-screen
@@ -43,9 +43,13 @@ live and clickable.
 ## Desktop
 * **Big clock** at the top center (classic or Liquid Glass digits) with the
   date above it.
-* **Menu bar** at the top: Apple (or Windows) logo opens the power menu,
-  the title next to it (customizable) opens Start, the status icons open Quick Settings and the date
-  opens the notification center.
+* **Menu bar** at the top, laid out like macOS Tahoe: the Apple (or Windows)
+  logo opens an Apple-style menu (About, System Settings, App Store, Force
+  Quit, Sleep, Restart, Shut Down, Lock Screen, Log Out), then the name of the
+  app in use in bold (Finder on the desktop) and working **File, Edit, View,
+  Go, Window and Help** menus whose commands go to that app. On the right:
+  battery, Wi-Fi, Search, Control Center, then the date and time. Apps fill
+  the whole screen; optionally the bar can stay above windows instead.
 * **Control Center** (top right): Wi-Fi and Bluetooth toggles, dark mode,
   battery saver, CPU / memory / disk / battery readouts, and **draggable
   brightness and volume sliders**.
@@ -100,7 +104,7 @@ changes the taskbar background.
   - frosted: Frosted glass (macOS Sonoma/Sequoia)
   - native: Native Windows taskbar material
   - solid: Solid color
-- glassColor: dark
+- glassColor: clear
   $name: Glass color
   $options:
   - adaptive: Adaptive, follows the wallpaper (Liquid Glass)
@@ -164,9 +168,15 @@ changes the taskbar background.
   $options:
   - apple: Apple logo
   - windows: Windows logo
-- menuBarText: Desktop
+- menuBarText: ""
   $name: Menu bar title
-  $description: Bold text next to the logo (opens Start). Empty = no text.
+  $description: Bold text next to the logo. Empty = the name of the app in use (Finder on the desktop), like macOS.
+- menuBarMenus: true
+  $name: Menu bar menus (File, Edit, View, Window, Help)
+  $description: Each opens a menu whose commands go to the app in use, with the standard Windows shortcuts. The logo opens an Apple-style menu (settings, sleep, restart, shut down, lock).
+- menuBarOnTop: false
+  $name: Menu bar stays above windows
+  $description: Reserves its height at the top of the screen, so maximized apps start below it. Off = apps fill the whole screen and cover the menu bar, which shows on the desktop.
 - indicator: dot
   $name: Running app indicator
   $options:
@@ -292,7 +302,9 @@ struct ModSettings {
     bool keepVisible = true; // ...but never let the dock slide away.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
-    std::wstring menuText = L"Desktop";  // Menu bar title.
+    std::wstring menuText;   // Menu bar title (empty: the app in use).
+    bool menuMenus = true;   // File, Edit, View... menus.
+    bool menuOnTop = false;  // Menu bar as a top app bar.
     bool dotIndicator = true;
     double dotSize = 4;
     bool hideHover = true;
@@ -410,6 +422,8 @@ void LoadSettings() {
         if (s.menuText.size() > 40) {
             s.menuText.resize(40);
         }
+        s.menuMenus = Wh_GetIntSetting(L"menuBarMenus") != 0;
+        s.menuOnTop = Wh_GetIntSetting(L"menuBarOnTop") != 0;
     }
     {
         int size = Wh_GetIntSetting(L"clockSize");
@@ -4037,6 +4051,16 @@ enum WidgetAction {
     kActWifiSettings,
     kActBtSettings,
     kActPowerMenu,
+    kActSearch,
+    // Menu bar menus.
+    kActMenuApple,
+    kActMenuApp,
+    kActMenuFile,
+    kActMenuEdit,
+    kActMenuView,
+    kActMenuGo,
+    kActMenuWindow,
+    kActMenuHelp,
 };
 
 const GUID kVideoSubgroup = {0x7516b95f, 0xf776, 0x4464,
@@ -4344,6 +4368,11 @@ struct WHot {
 
 struct WidgetsState {
     HWND left = nullptr, right = nullptr, top = nullptr;
+    // Menu bar as a top app bar: registered, its height and top, and whether
+    // a full-screen app is up (then it steps back).
+    bool appbar = false;
+    int barH = 0, barTop = 0;
+    bool fullscreen = false;
     std::vector<WHot> hot[3];  // left, right, top.
     int hover[3] = {-1, -1, -1};
     int pressed = -1, pressedWnd = -1;
@@ -4893,6 +4922,189 @@ bool RenderControlCenter(SysStats const& st, LiveStatus const& lv, float s,
 
 // Top: thin menu bar text over the wallpaper (no bar fill), like the
 // reference: Windows mark and "Desktop" left, status and date right.
+// Menu bar: the app in use, shown in bold like the macOS menu bar (clock
+// thread only).
+std::wstring g_menuApp = L"Finder";
+bool g_menuOnDesktop = true;
+HWND g_menuTarget = nullptr;
+std::unordered_map<std::wstring, std::wstring> g_appNameCache;
+
+std::wstring TrimName(std::wstring v) {
+    while (!v.empty() && iswspace(v.back())) {
+        v.pop_back();
+    }
+    size_t b = 0;
+    while (b < v.size() && iswspace(v[b])) {
+        b++;
+    }
+    v.erase(0, b);
+    if (v.size() > 32) {
+        v.resize(31);
+        v += L"\x2026";
+    }
+    return v;
+}
+
+std::wstring FileDescriptionOf(std::wstring const& path) {
+    DWORD handle = 0;
+    DWORD n = GetFileVersionInfoSizeW(path.c_str(), &handle);
+    if (!n) {
+        return L"";
+    }
+    std::vector<BYTE> buf(n);
+    if (!GetFileVersionInfoW(path.c_str(), 0, n, buf.data())) {
+        return L"";
+    }
+    struct LangCp {
+        WORD lang, cp;
+    }* tr = nullptr;
+    UINT trLen = 0;
+    if (!VerQueryValueW(buf.data(), L"\\VarFileInfo\\Translation", (void**)&tr, &trLen) ||
+        !tr || trLen < sizeof(LangCp)) {
+        return L"";
+    }
+    WCHAR key[80];
+    swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileDescription", tr[0].lang, tr[0].cp);
+    PWSTR v = nullptr;
+    UINT len = 0;
+    if (VerQueryValueW(buf.data(), key, (void**)&v, &len) && v && len > 1) {
+        return v;
+    }
+    return L"";
+}
+
+// Windows that don't change the app in use: our own, the taskbar, menus,
+// flyouts and switchers. *desktop is set for the desktop itself.
+bool IsShellSurface(HWND w, bool* desktop) {
+    *desktop = false;
+    WCHAR cls[96] = L"";
+    GetClassNameW(w, cls, ARRAYSIZE(cls));
+    if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) {
+        *desktop = true;
+        return true;
+    }
+    static PCWSTR const kIgnored[] = {
+        kClockClass, kWidgetClass, kLabelClass, L"#32768", L"Shell_TrayWnd",
+        L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow",
+        L"XamlExplorerHostIslandWindow", L"TopLevelWindowForOverflowXamlIsland",
+        L"NotifyIconOverflowWindow", L"ForegroundStaging", L"MultitaskingViewFrame",
+        L"TaskSwitcherWnd", L"XamlExplorerHostIslandWindow_WASDK",
+    };
+    for (PCWSTR c : kIgnored) {
+        if (wcscmp(cls, c) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::wstring AppNameFor(HWND w) {
+    WCHAR cls[64] = L"";
+    GetClassNameW(w, cls, ARRAYSIZE(cls));
+    if (wcscmp(cls, L"CabinetWClass") == 0) {
+        return L"File Explorer";
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    std::wstring path;
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        WCHAR buf[MAX_PATH * 2];
+        DWORD len = ARRAYSIZE(buf);
+        if (QueryFullProcessImageNameW(p, 0, buf, &len)) {
+            path.assign(buf, len);
+        }
+        CloseHandle(p);
+    }
+    size_t slash = path.find_last_of(L"\\/");
+    std::wstring exe = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    std::wstring lower = exe;
+    for (auto& c : lower) {
+        c = towlower(c);
+    }
+    // Store apps run in a frame host: their window title is the app's name.
+    if (lower == L"applicationframehost.exe" || path.empty()) {
+        WCHAR title[128] = L"";
+        GetWindowTextW(w, title, ARRAYSIZE(title));
+        std::wstring t = TrimName(title);
+        return t.empty() ? L"App" : t;
+    }
+    if (lower == L"explorer.exe") {
+        return L"File Explorer";
+    }
+    auto it = g_appNameCache.find(lower);
+    if (it != g_appNameCache.end()) {
+        return it->second;
+    }
+    std::wstring name = TrimName(FileDescriptionOf(path));
+    if (name.empty()) {
+        name = exe.substr(0, exe.find_last_of(L'.'));
+        if (!name.empty()) {
+            name[0] = towupper(name[0]);
+        }
+        name = TrimName(name);
+    }
+    if (g_appNameCache.size() > 200) {
+        g_appNameCache.clear();
+    }
+    g_appNameCache[lower] = name;
+    return name;
+}
+
+// Follows the foreground window; true when the shown app changed.
+bool UpdateActiveApp(HWND fg) {
+    if (!fg) {
+        return false;
+    }
+    bool desktop = false;
+    if (IsShellSurface(fg, &desktop) && !desktop) {
+        return false;
+    }
+    std::wstring name = L"Finder";
+    HWND target = nullptr;
+    if (!desktop) {
+        target = GetAncestor(fg, GA_ROOTOWNER);
+        if (!target) {
+            target = fg;
+        }
+        name = AppNameFor(target);
+    }
+    bool changed = name != g_menuApp || desktop != g_menuOnDesktop;
+    g_menuApp = name;
+    g_menuOnDesktop = desktop;
+    g_menuTarget = target;
+    return changed;
+}
+
+// The app's last window closed or was minimized: back to the desktop.
+void CheckActiveAppGone() {
+    // Foreground events can be missed (e.g. right after a restart): poll too.
+    UpdateActiveApp(GetForegroundWindow());
+    if (!g_menuOnDesktop && (!IsWindow(g_menuTarget) || IsIconic(g_menuTarget) ||
+                             !IsWindowVisible(g_menuTarget))) {
+        g_menuApp = L"Finder";
+        g_menuOnDesktop = true;
+        g_menuTarget = nullptr;
+    }
+}
+
+// The macOS Control Center icon: two small switches.
+void DrawControlCenterIcon(WPaint& w, float cx, float cy, Gdiplus::Color c) {
+    using namespace Gdiplus;
+    const float s = w.s;
+    Pen pen(c, 1.1f * s);
+    SolidBrush brush(c);
+    const float pw = 13, ph = 5.2f;
+    for (int i = 0; i < 2; i++) {
+        float y = cy + (i == 0 ? -3.4f : 3.4f) - ph / 2;
+        GraphicsPath p;
+        WRounded(p, RectF((cx - pw / 2) * s, y * s, pw * s, ph * s), ph / 2 * s);
+        w.g->DrawPath(&pen, &p);
+        float kx = i == 0 ? cx - pw / 2 + ph / 2 : cx + pw / 2 - ph / 2;
+        float d = ph - 1.4f;
+        w.g->FillEllipse(&brush, (kx - d / 2) * s, (y + ph / 2 - d / 2) * s, d * s, d * s);
+    }
+}
+
 bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& now,
                   int monW, float s, std::vector<WHot>* hot, int hover, ClockImage* out) {
     hot->clear();
@@ -4905,6 +5117,15 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     WPaint w = WBegin(&g, s);
     const float wDip = monW / s;
     const float cy = hDip / 2;
+    // With an app in use the bar gets a dark glass backing, so the strip above
+    // the app's window never looks like a gap. On the desktop it stays clear.
+    if (g_s.menuOnTop && !g_menuOnDesktop) {
+        SolidBrush back(Color(222, 26, 26, 30));
+        g.FillRectangle(&back, 0, 0, W, H);
+        SolidBrush line(Color(40, 255, 255, 255));
+        g.FillRectangle(&line, 0.0f, (float)H - std::max(1.0f, s * 0.6f), (float)W,
+                        std::max(1.0f, s * 0.6f));
+    }
     // Clickable spots get an invisible fill (alpha 1) so the window takes
     // clicks there; everywhere else clicks reach the desktop.
     auto addHot = [&](float hx, float hw, int act) {
@@ -4949,54 +5170,79 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
         }
         WHot h;
         h.r = RectF(ax - 7, 2, aw + 14, hDip - 4);
-        h.action = kActPowerMenu;
+        h.action = g_s.menuMenus ? kActMenuApple : kActPowerMenu;
         h.radius = 7;
         hot->push_back(h);
         WFill(w, ax - 7, 2, aw + 14, hDip - 4, 7, Color(1, 0, 0, 0));
     }
-    // The title right after the logo (opens Start).
-    if (!g_s.menuText.empty()) {
-        const float tx = 40;
+    // The app in use (or the chosen title) in bold, then the menus.
+    float mx = 40;
+    {
+        std::wstring title = g_s.menuText.empty() ? g_menuApp : g_s.menuText;
         Font f(w.text.get(), 10.5f * s, FontStyleBold, UnitPixel);
         RectF bb;
-        g.MeasureString(g_s.menuText.c_str(), -1, &f, PointF(0, 0), &bb);
+        g.MeasureString(title.c_str(), -1, &f, PointF(0, 0), &bb);
         const float tw = std::min(bb.Width / s, 300.0f);
-        addHot(tx - 6, tw + 12, kActStart);
-        WText(w, g_s.menuText.c_str(), tx, 0, tw + 4, hDip, 10.5f, FontStyleBold, kWWhite);
+        addHot(mx - 7, tw + 14, g_s.menuMenus ? kActMenuApp : kActStart);
+        WText(w, title.c_str(), mx, 0, tw + 4, hDip, 10.5f, FontStyleBold, kWWhite);
+        mx += tw + 17;
+    }
+    if (g_s.menuMenus) {
+        struct {
+            PCWSTR name;
+            int act;
+            bool desktopOnly;
+        } const menus[] = {
+            {L"File", kActMenuFile, false},     {L"Edit", kActMenuEdit, false},
+            {L"View", kActMenuView, false},     {L"Go", kActMenuGo, true},
+            {L"Window", kActMenuWindow, false}, {L"Help", kActMenuHelp, false},
+        };
+        Font f(w.text.get(), 10.5f * s, FontStyleRegular, UnitPixel);
+        for (auto const& m : menus) {
+            if (m.desktopOnly && !g_menuOnDesktop) {
+                continue;
+            }
+            RectF bb;
+            g.MeasureString(m.name, -1, &f, PointF(0, 0), &bb);
+            const float tw = bb.Width / s;
+            addHot(mx - 7, tw + 14, m.act);
+            WText(w, m.name, mx, 0, tw + 4, hDip, 10.5f, FontStyleRegular, kWWhite);
+            mx += tw + 17;
+        }
     }
 
-    // Right side, from the right edge inwards.
-    WCHAR date[64] = L"", time[16] = L"";
-    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd d MMM", date, ARRAYSIZE(date), nullptr);
-    swprintf_s(time, L"%02u.%02u", now.wHour, now.wMinute);
-    std::wstring dt = std::wstring(date) + L"   " + time;
-    float rx = wDip - 16;
+    // Right side, from the right edge inwards: date and time, then Control
+    // Center, Search, Wi-Fi and battery, like the macOS menu bar.
+    WCHAR date[64] = L"", time[32] = L"";
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd MMM d", date, ARRAYSIZE(date),
+                    nullptr);
+    if (!GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &now, nullptr, time,
+                         ARRAYSIZE(time))) {
+        swprintf_s(time, L"%02u:%02u", now.wHour, now.wMinute);
+    }
+    std::wstring dt = std::wstring(date) + L"  " + time;
+    float rx = wDip - 14;
     {
-        Font f(w.text.get(), 10.5f * s, FontStyleBold, UnitPixel);
+        Font f(w.text.get(), 10.5f * s, FontStyleRegular, UnitPixel);
         RectF bb;
         g.MeasureString(dt.c_str(), -1, &f, PointF(0, 0), &bb);
         float tw = bb.Width / s;
         addHot(rx - tw - 8, tw + 14, kActCalendar);
-        WText(w, dt.c_str(), rx - tw - 4, 0, tw + 8, hDip, 10.5f, FontStyleBold, kWWhite, 2);
-        rx -= tw + 14;
+        WText(w, dt.c_str(), rx - tw - 4, 0, tw + 8, hDip, 10.5f, FontStyleRegular, kWWhite, 2);
+        rx -= tw + 22;
     }
-    const float statusRight = rx + 4;
+    auto icon = [&](int act) {
+        addHot(rx - 11, 22, act);
+        float cx = rx;
+        rx -= 27;
+        return cx;
+    };
+    DrawControlCenterIcon(w, icon(kActQuick), cy, kWWhite);
+    WGlyph(w, 0xE721, icon(kActSearch), cy, 11.5f, kWWhite);
+    WGlyph(w, 0xE701, icon(kActQuick), cy, 11.5f, lv.wifi == 1 ? kWWhite : kWFaint);
     if (st.battery >= 0) {
-        WCHAR b[8];
-        swprintf_s(b, L"%d%%", st.battery);
-        WText(w, b, rx - 34, 0, 34, hDip, 10, FontStyleRegular, kWWhite, 2);
-        rx -= 38;
-        WGlyph(w, BatteryGlyph(st.battery, st.charging), rx - 9, cy, 12, kWWhite);
-        rx -= 26;
+        WGlyph(w, BatteryGlyph(st.battery, st.charging), icon(kActBattery), cy, 13, kWWhite);
     }
-    WGlyph(w, lv.muted || lv.volume == 0 ? 0xE74F : 0xE767, rx - 8, cy, 11, kWWhite);
-    rx -= 24;
-    WGlyph(w, 0xE701, rx - 8, cy, 11, lv.wifi == 1 ? kWWhite : kWFaint);
-    if (lv.bt == 1) {
-        rx -= 24;
-        WGlyph(w, 0xE702, rx - 8, cy, 11, kWWhite);
-    }
-    addHot(rx - 22, statusRight - (rx - 22), kActQuick);
     WHighlight(w, *hot, hover);
     return WidgetToImage(bmp.get(), out);
 }
@@ -5029,6 +5275,44 @@ void ShowWidgetImage(HWND hwnd, ClockImage const& img, POINT pos) {
     if (!IsWindowVisible(hwnd)) {
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
+}
+
+const UINT kWmAppBar = WM_APP + 43;  // App bar notifications (menu bar).
+
+// The menu bar as a top app bar: maximized windows start below it, like on
+// macOS. Registered once; the position is set again when its height changes.
+void MenuBarAppBar(WidgetsState* ws, RECT const& mon, int h) {
+    APPBARDATA abd{sizeof(abd)};
+    abd.hWnd = ws->top;
+    if (!ws->appbar) {
+        abd.uCallbackMessage = kWmAppBar;
+        if (!SHAppBarMessage(ABM_NEW, &abd)) {
+            ws->barTop = mon.top;
+            return;
+        }
+        ws->appbar = true;
+        ws->barH = 0;
+    }
+    if (ws->barH == h) {
+        return;
+    }
+    abd.uEdge = ABE_TOP;
+    abd.rc = {mon.left, mon.top, mon.right, mon.top + h};
+    SHAppBarMessage(ABM_QUERYPOS, &abd);
+    abd.rc.bottom = abd.rc.top + h;
+    SHAppBarMessage(ABM_SETPOS, &abd);
+    ws->barH = h;
+    ws->barTop = abd.rc.top;
+}
+
+void MenuBarRemoveAppBar(WidgetsState* ws) {
+    if (!ws->appbar) {
+        return;
+    }
+    APPBARDATA abd{sizeof(abd)};
+    abd.hWnd = ws->top;
+    SHAppBarMessage(ABM_REMOVE, &abd);
+    ws->appbar = false;
 }
 
 void UpdateWidgets(WidgetsState* ws, bool force) {
@@ -5099,21 +5383,37 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
     }
     // Top bar.
     {
-        WCHAR k[300];
-        swprintf_s(k, L"%s%u-%u-%u %u:%u|h%d", common, now.wYear, now.wMonth, now.wDay,
-                   now.wHour, now.wMinute, ws->hover[2]);
+        CheckActiveAppGone();
+        WCHAR k[400];
+        swprintf_s(k, L"%s%u-%u-%u %u:%u|h%d|%s|%d", common, now.wYear, now.wMonth, now.wDay,
+                   now.wHour, now.wMinute, ws->hover[2], g_menuApp.c_str(), g_menuOnDesktop);
         if (force || ws->topKey != k) {
             ClockImage img;
             if (RenderTopBar(st, lv, now, mon.right - mon.left, s, &ws->hot[2], ws->hover[2],
                              &img)) {
-                ShowWidgetImage(ws->top, img, {mon.left, mon.top});
+                POINT pos{mon.left, mon.top};
+                if (g_s.menuOnTop) {
+                    MenuBarAppBar(ws, mon, img.h);
+                    pos.y = ws->barTop;
+                } else if (ws->appbar) {
+                    // Turned off in the settings: give the space back.
+                    MenuBarRemoveAppBar(ws);
+                }
+                ShowWidgetImage(ws->top, img, pos);
                 ws->topKey = k;
             }
         }
     }
     PlaceClockZOrder(ws->left);
     PlaceClockZOrder(ws->right);
-    PlaceClockZOrder(ws->top);
+    if (ws->appbar && !ws->fullscreen) {
+        if (!(GetWindowLongPtrW(ws->top, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            SetWindowPos(ws->top, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    } else {
+        PlaceClockZOrder(ws->top);
+    }
 }
 
 
@@ -5121,10 +5421,21 @@ WidgetsState* g_widgets = nullptr;  // Owned by the clock thread.
 
 void PressKeys(std::initializer_list<WORD> keys) {
     std::vector<INPUT> in;
+    // Arrows and the like need the extended flag (else they're numpad keys).
+    auto ext = [](WORD k) -> DWORD {
+        switch (k) {
+            case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN:
+            case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
+            case VK_INSERT: case VK_DELETE: case VK_LWIN: case VK_RWIN:
+                return KEYEVENTF_EXTENDEDKEY;
+        }
+        return 0;
+    };
     for (WORD k : keys) {
         INPUT i{};
         i.type = INPUT_KEYBOARD;
         i.ki.wVk = k;
+        i.ki.dwFlags = ext(k);
         in.push_back(i);
     }
     for (auto it = keys.end(); it != keys.begin();) {
@@ -5132,7 +5443,7 @@ void PressKeys(std::initializer_list<WORD> keys) {
         INPUT i{};
         i.type = INPUT_KEYBOARD;
         i.ki.wVk = *it;
-        i.ki.dwFlags = KEYEVENTF_KEYUP;
+        i.ki.dwFlags = KEYEVENTF_KEYUP | ext(*it);
         in.push_back(i);
     }
     SendInput((UINT)in.size(), in.data(), sizeof(INPUT));
@@ -5178,12 +5489,367 @@ void RunWidgetAction(int act) {
         case kActPowerMenu:
             PressKeys({VK_LWIN, 'X'});
             break;
+        case kActSearch:
+            PressKeys({VK_LWIN, 'S'});
+            break;
         case kActWifiSettings:
             OpenTarget(L"ms-settings:network-wifi");
             break;
         case kActBtSettings:
             OpenTarget(L"ms-settings:bluetooth");
             break;
+    }
+}
+
+// Menu bar menus. Commands go to the app in use with the standard Windows
+// shortcuts, or open Windows features.
+enum MenuCmd : UINT {
+    kCmdNone = 0,
+    kCmdAbout,
+    kCmdSettings,
+    kCmdStore,
+    kCmdForceQuit,
+    kCmdSleep,
+    kCmdRestart,
+    kCmdShutDown,
+    kCmdLock,
+    kCmdLogOut,
+    kCmdExplorer,
+    kCmdHideApp,
+    kCmdQuitApp,
+    kCmdNewWindow,
+    kCmdNewTab,
+    kCmdOpen,
+    kCmdSave,
+    kCmdPrint,
+    kCmdClose,
+    kCmdRecycleBin,
+    kCmdUndo,
+    kCmdRedo,
+    kCmdCut,
+    kCmdCopy,
+    kCmdPaste,
+    kCmdSelectAll,
+    kCmdFind,
+    kCmdEmoji,
+    kCmdZoomIn,
+    kCmdZoomOut,
+    kCmdActualSize,
+    kCmdReload,
+    kCmdFullScreen,
+    kCmdGoDesktop,
+    kCmdGoDocuments,
+    kCmdGoDownloads,
+    kCmdGoHome,
+    kCmdGoThisPC,
+    kCmdMinimize,
+    kCmdZoom,
+    kCmdTileLeft,
+    kCmdTileRight,
+    kCmdShowAll,
+    kCmdShowDesktop,
+    kCmdAppHelp,
+    kCmdSearch,
+    kCmdWindowsHelp,
+};
+
+// Sleep needs the shutdown privilege switched on in this process.
+void EnableShutdownPrivilege() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+        return;
+    }
+    TOKEN_PRIVILEGES tp{};
+    tp.PrivilegeCount = 1;
+    tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    if (LookupPrivilegeValueW(nullptr, SE_SHUTDOWN_NAME, &tp.Privileges[0].Luid)) {
+        AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr);
+    }
+    CloseHandle(token);
+}
+
+bool ConfirmPower(PCWSTR text) {
+    return MessageBoxW(nullptr, text, L"macOS Tahoe Desktop",
+                       MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDOK;
+}
+
+void RunMenuCommand(UINT cmd, HWND target) {
+    switch (cmd) {
+        case kCmdAbout:
+            OpenTarget(L"ms-settings:about");
+            break;
+        case kCmdSettings:
+            OpenTarget(L"ms-settings:");
+            break;
+        case kCmdStore:
+            OpenTarget(L"ms-windows-store:");
+            break;
+        case kCmdForceQuit:
+            OpenTarget(L"taskmgr.exe");
+            break;
+        case kCmdSleep:
+            EnableShutdownPrivilege();
+            SetSuspendState(FALSE, FALSE, FALSE);
+            break;
+        case kCmdRestart:
+            if (ConfirmPower(L"Restart the computer now?")) {
+                ShellExecuteW(nullptr, L"open", L"shutdown.exe", L"/r /t 0", nullptr, SW_HIDE);
+            }
+            break;
+        case kCmdShutDown:
+            if (ConfirmPower(L"Shut down the computer now?")) {
+                ShellExecuteW(nullptr, L"open", L"shutdown.exe", L"/s /t 0", nullptr, SW_HIDE);
+            }
+            break;
+        case kCmdLock:
+            LockWorkStation();
+            break;
+        case kCmdLogOut:
+            if (ConfirmPower(L"Sign out now? Unsaved work in open apps may be lost.")) {
+                ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED);
+            }
+            break;
+        case kCmdExplorer:
+            OpenTarget(L"explorer.exe");
+            break;
+        case kCmdRecycleBin:
+            OpenTarget(L"shell:RecycleBinFolder");
+            break;
+        case kCmdHideApp:
+        case kCmdMinimize:
+            if (target) {
+                ShowWindowAsync(target, SW_MINIMIZE);
+            }
+            break;
+        case kCmdQuitApp:
+            if (target) {
+                PostMessageW(target, WM_CLOSE, 0, 0);
+            }
+            break;
+        case kCmdZoom:
+            if (target) {
+                ShowWindowAsync(target, IsZoomed(target) ? SW_RESTORE : SW_MAXIMIZE);
+            }
+            break;
+        case kCmdNewWindow:
+            PressKeys({VK_CONTROL, 'N'});
+            break;
+        case kCmdNewTab:
+            PressKeys({VK_CONTROL, 'T'});
+            break;
+        case kCmdOpen:
+            PressKeys({VK_CONTROL, 'O'});
+            break;
+        case kCmdSave:
+            PressKeys({VK_CONTROL, 'S'});
+            break;
+        case kCmdPrint:
+            PressKeys({VK_CONTROL, 'P'});
+            break;
+        case kCmdClose:
+            PressKeys({VK_CONTROL, 'W'});
+            break;
+        case kCmdUndo:
+            PressKeys({VK_CONTROL, 'Z'});
+            break;
+        case kCmdRedo:
+            PressKeys({VK_CONTROL, 'Y'});
+            break;
+        case kCmdCut:
+            PressKeys({VK_CONTROL, 'X'});
+            break;
+        case kCmdCopy:
+            PressKeys({VK_CONTROL, 'C'});
+            break;
+        case kCmdPaste:
+            PressKeys({VK_CONTROL, 'V'});
+            break;
+        case kCmdSelectAll:
+            PressKeys({VK_CONTROL, 'A'});
+            break;
+        case kCmdFind:
+            PressKeys({VK_CONTROL, 'F'});
+            break;
+        case kCmdEmoji:
+            PressKeys({VK_LWIN, VK_OEM_PERIOD});
+            break;
+        case kCmdZoomIn:
+            PressKeys({VK_CONTROL, VK_OEM_PLUS});
+            break;
+        case kCmdZoomOut:
+            PressKeys({VK_CONTROL, VK_OEM_MINUS});
+            break;
+        case kCmdActualSize:
+            PressKeys({VK_CONTROL, '0'});
+            break;
+        case kCmdReload:
+            PressKeys({VK_F5});
+            break;
+        case kCmdFullScreen:
+            PressKeys({VK_F11});
+            break;
+        case kCmdGoDesktop:
+            OpenTarget(L"shell:Desktop");
+            break;
+        case kCmdGoDocuments:
+            OpenTarget(L"shell:Personal");
+            break;
+        case kCmdGoDownloads:
+            OpenTarget(L"shell:Downloads");
+            break;
+        case kCmdGoHome:
+            OpenTarget(L"shell:Profile");
+            break;
+        case kCmdGoThisPC:
+            OpenTarget(L"shell:MyComputerFolder");
+            break;
+        case kCmdTileLeft:
+            PressKeys({VK_LWIN, VK_LEFT});
+            break;
+        case kCmdTileRight:
+            PressKeys({VK_LWIN, VK_RIGHT});
+            break;
+        case kCmdShowAll:
+            PressKeys({VK_LWIN, VK_TAB});
+            break;
+        case kCmdShowDesktop:
+            PressKeys({VK_LWIN, 'D'});
+            break;
+        case kCmdAppHelp:
+            PressKeys({VK_F1});
+            break;
+        case kCmdSearch:
+            PressKeys({VK_LWIN, 'S'});
+            break;
+        case kCmdWindowsHelp:
+            OpenTarget(L"https://support.microsoft.com/windows");
+            break;
+    }
+}
+
+// Opens a menu bar menu under its title (r: the title's spot, in DIPs).
+void ShowMenuBarMenu(WidgetsState* ws, HWND bar, int act, Gdiplus::RectF r) {
+    const bool desk = g_menuOnDesktop || !IsWindow(g_menuTarget);
+    HWND target = desk ? nullptr : g_menuTarget;
+    const std::wstring app = g_menuApp;
+    HMENU m = CreatePopupMenu();
+    if (!m) {
+        return;
+    }
+    auto add = [&](UINT id, std::wstring const& text, bool enabled = true) {
+        AppendMenuW(m, MF_STRING | (enabled ? 0 : MF_GRAYED), id, text.c_str());
+    };
+    auto sep = [&] { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); };
+    switch (act) {
+        case kActMenuApple:
+            add(kCmdAbout, L"About This PC");
+            sep();
+            add(kCmdSettings, L"System Settings...");
+            add(kCmdStore, L"App Store...");
+            sep();
+            add(kCmdForceQuit, L"Force Quit...\tCtrl+Shift+Esc");
+            sep();
+            add(kCmdSleep, L"Sleep");
+            add(kCmdRestart, L"Restart...");
+            add(kCmdShutDown, L"Shut Down...");
+            sep();
+            add(kCmdLock, L"Lock Screen\tWin+L");
+            add(kCmdLogOut, L"Log Out...");
+            break;
+        case kActMenuApp:
+            if (desk) {
+                add(kCmdExplorer, L"New File Explorer Window");
+                add(kCmdSettings, L"Settings...");
+            } else {
+                add(kCmdHideApp, L"Hide " + app);
+                sep();
+                add(kCmdQuitApp, L"Quit " + app + L"\tAlt+F4");
+            }
+            break;
+        case kActMenuFile:
+            if (desk) {
+                add(kCmdExplorer, L"New File Explorer Window");
+                add(kCmdRecycleBin, L"Open Recycle Bin");
+            } else {
+                add(kCmdNewWindow, L"New Window\tCtrl+N");
+                add(kCmdNewTab, L"New Tab\tCtrl+T");
+                add(kCmdOpen, L"Open...\tCtrl+O");
+                sep();
+                add(kCmdSave, L"Save\tCtrl+S");
+                add(kCmdPrint, L"Print...\tCtrl+P");
+                sep();
+                add(kCmdClose, L"Close\tCtrl+W");
+            }
+            break;
+        case kActMenuEdit:
+            add(kCmdUndo, L"Undo\tCtrl+Z");
+            add(kCmdRedo, L"Redo\tCtrl+Y");
+            sep();
+            add(kCmdCut, L"Cut\tCtrl+X");
+            add(kCmdCopy, L"Copy\tCtrl+C");
+            add(kCmdPaste, L"Paste\tCtrl+V");
+            add(kCmdSelectAll, L"Select All\tCtrl+A");
+            sep();
+            add(kCmdFind, L"Find...\tCtrl+F", !desk);
+            sep();
+            add(kCmdEmoji, L"Emoji & Symbols\tWin+.");
+            break;
+        case kActMenuView:
+            add(kCmdZoomIn, L"Zoom In\tCtrl++", !desk);
+            add(kCmdZoomOut, L"Zoom Out\tCtrl+-", !desk);
+            add(kCmdActualSize, L"Actual Size\tCtrl+0", !desk);
+            sep();
+            add(kCmdReload, L"Reload\tF5");
+            add(kCmdFullScreen, L"Enter Full Screen\tF11", !desk);
+            break;
+        case kActMenuGo:
+            add(kCmdGoDesktop, L"Desktop");
+            add(kCmdGoDocuments, L"Documents");
+            add(kCmdGoDownloads, L"Downloads");
+            add(kCmdGoHome, L"Home");
+            add(kCmdGoThisPC, L"This PC");
+            sep();
+            add(kCmdRecycleBin, L"Recycle Bin");
+            break;
+        case kActMenuWindow:
+            add(kCmdMinimize, L"Minimize", !desk);
+            add(kCmdZoom, L"Zoom", !desk);
+            sep();
+            add(kCmdTileLeft, L"Move Window to Left Side of Screen\tWin+Left", !desk);
+            add(kCmdTileRight, L"Move Window to Right Side of Screen\tWin+Right", !desk);
+            sep();
+            add(kCmdShowAll, L"Show All Windows\tWin+Tab");
+            add(kCmdShowDesktop, L"Show Desktop\tWin+D");
+            break;
+        case kActMenuHelp:
+            if (!desk) {
+                add(kCmdAppHelp, app + L" Help\tF1");
+            }
+            add(kCmdSearch, L"Search...\tWin+S");
+            add(kCmdWindowsHelp, L"Windows Help");
+            break;
+    }
+    POINT pt{(LONG)std::lround((r.X + 1) * ws->s), (LONG)std::lround((r.Y + r.Height + 3) * ws->s)};
+    ClientToScreen(bar, &pt);
+    // The owner must be in front for the menu to close on an outside click.
+    SetForegroundWindow(bar);
+    UINT cmd = (UINT)TrackPopupMenuEx(
+        m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN | TPM_NONOTIFY | TPM_LEFTBUTTON,
+        pt.x, pt.y, bar, nullptr);
+    PostMessageW(bar, WM_NULL, 0, 0);
+    DestroyMenu(m);
+    // The pointer left during the menu: drop the stale highlight.
+    ws->hover[2] = -1;
+    UpdateWidgets(ws, false);
+    // Back to the app in use: the command goes to it.
+    HWND back = target ? target : FindWindowW(L"Progman", nullptr);
+    if (back) {
+        SetForegroundWindow(back);
+        Sleep(40);
+    }
+    if (cmd != kCmdNone) {
+        DiagLog(L"Menu bar: command %u", cmd);
+        RunMenuCommand(cmd, target);
     }
 }
 
@@ -5300,7 +5966,9 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     int h = WidgetHitTest(ws, wi, lp);
                     int act = h == ws->pressed ? ws->hot[wi][h].action : kActNone;
                     ws->pressed = -1;
-                    if (act != kActNone) {
+                    if (act >= kActMenuApple && act <= kActMenuHelp) {
+                        ShowMenuBarMenu(ws, hwnd, act, ws->hot[wi][h].r);
+                    } else if (act != kActNone) {
                         RunWidgetAction(act);
                     }
                 }
@@ -5319,8 +5987,69 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case kWmWidgetFallback:
             RunWidgetAction((int)wp);
             return 0;
+        case kWmAppBar:
+            if (ws && hwnd == ws->top && ws->appbar) {
+                if (wp == ABN_FULLSCREENAPP) {
+                    // A full-screen app (video, game): step back behind it.
+                    ws->fullscreen = lp != 0;
+                    if (ws->fullscreen) {
+                        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                        PlaceClockZOrder(hwnd);
+                    } else {
+                        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    }
+                } else if (wp == ABN_POSCHANGED) {
+                    ws->barH = 0;
+                    UpdateWidgets(ws, true);
+                }
+            }
+            return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// Like macOS, no window goes under the menu bar: a normal window whose
+// title bar ends up beneath it is moved down to just below it.
+void KeepBelowMenuBar(WidgetsState* ws, HWND w) {
+    if (!ws->appbar || ws->fullscreen || !ws->barH || !w || !IsWindowVisible(w) ||
+        IsIconic(w) || IsZoomed(w) || GetAncestor(w, GA_ROOT) != w) {
+        return;
+    }
+    LONG_PTR st = GetWindowLongPtrW(w, GWL_STYLE);
+    LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+    if ((st & WS_CAPTION) != WS_CAPTION || (st & WS_CHILD) || (ex & WS_EX_TOOLWINDOW) ||
+        (ex & WS_EX_TOPMOST)) {
+        return;
+    }
+    bool desktop = false;
+    if (IsShellSurface(w, &desktop)) {
+        return;
+    }
+    RECT bar{}, r{};
+    if (!GetWindowRect(ws->top, &bar) || !GetWindowRect(w, &r)) {
+        return;
+    }
+    const LONG barBottom = ws->barTop + ws->barH;
+    // Only windows whose top sits under the bar on the same screen.
+    if (r.top >= barBottom || r.bottom <= barBottom + 40 || r.right <= bar.left ||
+        r.left >= bar.right || r.top < ws->barTop - 200) {
+        return;
+    }
+    SetWindowPos(w, nullptr, r.left, barBottom, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+}
+
+void CALLBACK MenuBarForegroundProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
+                                    LONG, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW || !g_widgets) {
+        return;
+    }
+    KeepBelowMenuBar(g_widgets, hwnd);
+    if (event == EVENT_SYSTEM_FOREGROUND && UpdateActiveApp(hwnd)) {
+        UpdateWidgets(g_widgets, false);
+    }
 }
 
 LRESULT CALLBACK ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -5422,7 +6151,13 @@ void ClockThreadProc() {
     if (g_s.desktopClock) {
         UpdateClockWindow(hwnd, &cs, true);
     }
+    HWINEVENTHOOK fgHook = nullptr, moveHook = nullptr;
     if (g_widgets) {
+        UpdateActiveApp(GetForegroundWindow());
+        fgHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+                                 MenuBarForegroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+        moveHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, nullptr,
+                                   MenuBarForegroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         UpdateWidgets(g_widgets, true);
     }
     SetTimer(hwnd, 1, 1000, nullptr);
@@ -5433,7 +6168,14 @@ void ClockThreadProc() {
         DispatchMessageW(&msg);
     }
     g_widgetMsgWnd = nullptr;
+    if (fgHook) {
+        UnhookWinEvent(fgHook);
+    }
+    if (moveHook) {
+        UnhookWinEvent(moveHook);
+    }
     StopLiveStatus();
+    MenuBarRemoveAppBar(&ws);
     g_widgets = nullptr;
     if (ws.left) {
         DestroyWindow(ws.left);
