@@ -9983,28 +9983,22 @@ void BootThreadProc() {
     UnregisterClassW(kBootClass, g_hInst);
 }
 
-// Once per Windows start: the first time the shell loads after boot, however
-// long the sign-in took (Explorer restarts don't show it again).
+// Once per Windows start: the first time the shell loads in a new sign-in
+// session. A volatile registry key marks it shown; Windows drops it when the
+// session ends (shut down, restart, sign out), also with Fast Startup, where
+// the system itself isn't restarted. Explorer restarts don't show it again.
 bool BootScreenDue() {
 #ifdef MACDOCK_BOOT_TEST
     return true;
 #endif
-    const ULONGLONG up = GetTickCount64();
-    FILETIME ft;
-    GetSystemTimeAsFileTime(&ft);
-    ULONGLONG nowMin = (((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime) / 600000000ULL;
-    DWORD bootMin = (DWORD)(nowMin - up / 60000);
-    const WCHAR kKey[] = L"Software\\WindhawkMacTahoe";
-    DWORD last = 0, size = sizeof(last);
-    RegGetValueW(HKEY_CURRENT_USER, kKey, L"BootScreenShown", RRF_RT_REG_DWORD, nullptr, &last,
-                 &size);
-    // Boot time read twice can differ by a minute.
-    if (last && (DWORD)std::labs((long)(last - bootMin)) <= 2) {
+    HKEY k = nullptr;
+    DWORD disp = 0;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WindhawkMacTahoeSession", 0, nullptr,
+                        REG_OPTION_VOLATILE, KEY_READ, nullptr, &k, &disp) != ERROR_SUCCESS) {
         return false;
     }
-    RegSetKeyValueW(HKEY_CURRENT_USER, kKey, L"BootScreenShown", REG_DWORD, &bootMin,
-                    sizeof(bootMin));
-    return true;
+    RegCloseKey(k);
+    return disp == REG_CREATED_NEW_KEY;
 }
 
 void StartBootScreen() {
