@@ -21,8 +21,8 @@ env:
 
 # The deployment is built in one job and pushed in another, since a job's token
 # is exposed to all of its steps, whichever ones it's passed to. The build runs
-# tools and packages, so only the push job's token can write, and only the
-# notify job gets the windhawk-reviewer app's key.
+# tools and packages, so only the push and deploy jobs' tokens can write, and
+# only the notify job gets the windhawk-reviewer app's key.
 jobs:
   # Builds the deployment as a commit on top of the pages branch, and hands it
   # over as a git bundle. The token reads the pull requests and their comments
@@ -195,6 +195,45 @@ jobs:
 
           echo Pushing to GitHub
           git push "https://x-access-token:$GITHUB_TOKEN@github.com/${{ github.repository }}.git" FETCH_HEAD:refs/heads/pages
+
+  # Deploys the pages branch to GitHub Pages, except for the images, which don't
+  # fit within the Pages size limit. Requests for them are redirected to
+  # raw.githubusercontent.com instead.
+  deploy:
+    needs:
+      - build
+      - push
+    # Also runs when there was nothing to push, in case a cancelled run pushed
+    # without deploying.
+    if: >-
+      !cancelled() &&
+      needs.build.result == 'success' &&
+      (needs.push.result == 'success' || needs.push.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout the pages branch without the images
+        uses: actions/checkout@v7
+        with:
+          ref: pages
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/images/
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5
 
   # Comments on each pull request that the external catalog lists at a commit it
   # has no notice of. It runs after the push, so that a notice doesn't come
