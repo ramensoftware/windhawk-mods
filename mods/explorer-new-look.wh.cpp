@@ -24042,11 +24042,11 @@ bool HookFileExplorerFrameSymbols() {
     if (!module)
         return false;
     // clang-format off
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // Windows.UI.FileExplorer.dll
+    WindhawkUtils::SYMBOL_HOOK fileExplorerUiHooks[] = {
         {
             {
                 LR"(public: virtual long __cdecl XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE *))",
-                LR"(public: virtual long __cdecl XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE * __ptr64) __ptr64)",
             },
             &XamlIslandViewAdapter_GetDesiredSize_Original,
             XamlIslandViewAdapter_GetDesiredSize_Hook,
@@ -24054,7 +24054,8 @@ bool HookFileExplorerFrameSymbols() {
         },
     };
     // clang-format on
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, fileExplorerUiHooks,
+                                    ARRAYSIZE(fileExplorerUiHooks))) {
         Wh_Log(L"HookSymbols failed for Windows.UI.FileExplorer.dll");
         return false;
     }
@@ -24071,11 +24072,10 @@ bool HookExplorerFrameSymbols() {
     }
 
     // clang-format off
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {
             {
                 LR"(public: virtual struct tagSIZE __cdecl ItemRowLayout::_SelfLayoutUpdateDesiredSize(int,int,class DirectUI::Surface *))",
-                LR"(public: virtual struct tagSIZE __cdecl ItemRowLayout::_SelfLayoutUpdateDesiredSize(int,int,class DirectUI::Surface * __ptr64) __ptr64)",
             },
             &ItemRowLayout_SelfLayoutUpdateDesiredSize_Original,
             ItemRowLayout_SelfLayoutUpdateDesiredSize_Hook,
@@ -24084,7 +24084,6 @@ bool HookExplorerFrameSymbols() {
         {
             {
                 LR"(public: virtual void __cdecl ItemRowLayout::_SelfLayoutDoLayout(int,int))",
-                LR"(public: virtual void __cdecl ItemRowLayout::_SelfLayoutDoLayout(int,int) __ptr64)",
             },
             &ItemRowLayout_SelfLayoutDoLayout_Original,
             ItemRowLayout_SelfLayoutDoLayout_Hook,
@@ -24093,7 +24092,6 @@ bool HookExplorerFrameSymbols() {
         {
             {
                 LR"(public: enum VIRTUALDIRECTION __cdecl ItemLayout::GetVirtualDirection(void))",
-                LR"(public: enum VIRTUALDIRECTION __cdecl ItemLayout::GetVirtualDirection(void) __ptr64)",
             },
             &ItemLayout_GetVirtualDirection,
             nullptr,
@@ -24127,7 +24125,6 @@ bool HookExplorerFrameSymbols() {
         {
             {
                 LR"(public: virtual long __cdecl CExplorerFrame::AddTabAtIndex(struct _ITEMIDLIST_ABSOLUTE const *,enum NewTabEntryPoint,int,struct _GUID *))",
-                LR"(public: virtual long __cdecl CExplorerFrame::AddTabAtIndex(struct _ITEMIDLIST_ABSOLUTE const * __ptr64,enum NewTabEntryPoint,int,struct _GUID * __ptr64) __ptr64)",
             },
             (void**)&g_addTabAtIndex,
             nullptr,
@@ -24136,7 +24133,6 @@ bool HookExplorerFrameSymbols() {
         {
             {
                 LR"(public: virtual long __cdecl CExplorerFrame::SelectTab(struct _GUID))",
-                LR"(public: virtual long __cdecl CExplorerFrame::SelectTab(struct _GUID) __ptr64)",
             },
             (void**)&g_selectTab,
             nullptr,
@@ -24145,7 +24141,6 @@ bool HookExplorerFrameSymbols() {
         {
             {
                 LR"(public: virtual long __cdecl CExplorerFrame::RemoveTab(struct _GUID))",
-                LR"(public: virtual long __cdecl CExplorerFrame::RemoveTab(struct _GUID) __ptr64)",
             },
             (void**)&g_removeTab,
             nullptr,
@@ -24154,7 +24149,8 @@ bool HookExplorerFrameSymbols() {
     };
     // clang-format on
 
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, explorerFrameDllHooks,
+                                    ARRAYSIZE(explorerFrameDllHooks))) {
         Wh_Log(L"HookSymbols failed for ExplorerFrame.dll");
         return false;
     }
@@ -24182,7 +24178,7 @@ bool HookFileExplorerExtensionsIfLoaded(bool applyHooks) {
         return true;
 
     // clang-format off
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK fileExplorerExtensionsDllHooks[] = {
         {
             {
                 LR"(public: void __cdecl winrt::FileExplorerExtensions::implementation::CommandBarManager::CommandBar(struct winrt::Microsoft::UI::Xaml::Controls::CommandBar const &))",
@@ -24194,7 +24190,6 @@ bool HookFileExplorerExtensionsIfLoaded(bool applyHooks) {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::NavigationBarControl,struct winrt::Microsoft::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))",
-                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::NavigationBarControl,struct winrt::Microsoft::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void) __ptr64)",
             },
             &NavigationBarControl_OnApplyTemplate_Original,
             NavigationBarControl_OnApplyTemplate_Hook,
@@ -24220,7 +24215,8 @@ bool HookFileExplorerExtensionsIfLoaded(bool applyHooks) {
     // clang-format on
 
     Wh_Log(L"Hooking FileExplorerExtensions.dll");
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks,
+                                    ARRAYSIZE(fileExplorerExtensionsDllHooks))) {
         Wh_Log(L"HookSymbols failed for FileExplorerExtensions.dll");
         g_fileExplorerExtensionsHooked = false;
         return false;
