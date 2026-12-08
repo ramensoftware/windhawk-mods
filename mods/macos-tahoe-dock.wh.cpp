@@ -68,7 +68,14 @@ live and clickable.
 * **Notch** at the top center: a small floating glass capsule that grows when pointed
   at, with today's date, **Now Playing** controls and shortcuts
   (screenshot, clipboard history, timer). While music plays, the pill shows
-  a note and moving level bars.
+  a note and moving level bars; with **Spotify** it shows the Spotify logo,
+  and when nothing plays one tap opens Spotify.
+* **System status in the menu bar**: Windows Update (a red dot when updates
+  wait, one click checks, downloads and installs them), the keyboard
+  language (click to switch) and an orange or green dot while an app uses
+  the microphone or camera.
+* **Mac startup screen**: once each time Windows starts, the Apple logo and
+  a filling progress bar on black, fading into the desktop.
 * **Notification Center**: click the date and time to slide in glass cards
   with today's date and month and **Now Playing** (title, artist, previous /
   play / next for any app that plays media).
@@ -223,6 +230,12 @@ changes the taskbar background.
 - menuBarMenus: true
   $name: Menu bar menus (File, Edit, View, Window, Help)
   $description: Each opens a menu whose commands go to the app in use, with the standard Windows shortcuts. The logo opens an Apple-style menu (settings, sleep, restart, shut down, lock).
+- menuBarStatus: true
+  $name: System status in the menu bar
+  $description: Windows Update (a red dot when updates wait; one click checks, downloads and installs them), the keyboard language (click to switch) and an orange or green dot while an app uses the microphone or camera.
+- bootScreen: true
+  $name: Mac startup screen
+  $description: Once each time Windows starts, a black screen with the Apple logo and a filling progress bar covers the desktop while it loads, then fades away. Click to skip.
 - menuBarOnTop: false
   $name: Menu bar stays above windows
   $description: Reserves its height at the top of the screen, so maximized apps start below it. Off = apps fill the whole screen and cover the menu bar, which shows on the desktop.
@@ -302,6 +315,7 @@ changes the taskbar background.
 #include <wlanapi.h>
 #include <bluetoothapis.h>
 #include <powrprof.h>
+#include <wuapi.h>
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Media.Control.h>
 
@@ -363,6 +377,8 @@ struct ModSettings {
     std::wstring menuText;   // Menu bar title (empty: the app in use).
     bool menuMenus = true;   // File, Edit, View... menus.
     bool menuOnTop = false;  // Menu bar as a top app bar.
+    bool menuStatus = true;  // Update, language, mic/camera in the menu bar.
+    bool bootScreen = true;  // Mac startup screen once per boot.
     bool dotIndicator = true;
     double dotSize = 4;
     bool hideHover = true;
@@ -488,6 +504,8 @@ void LoadSettings() {
         }
         s.menuMenus = Wh_GetIntSetting(L"menuBarMenus") != 0;
         s.menuOnTop = Wh_GetIntSetting(L"menuBarOnTop") != 0;
+        s.menuStatus = Wh_GetIntSetting(L"menuBarStatus") != 0;
+        s.bootScreen = Wh_GetIntSetting(L"bootScreen") != 0;
     }
     {
         int size = Wh_GetIntSetting(L"clockSize");
@@ -4508,9 +4526,14 @@ struct LiveStatus {
     std::wstring ssid;
     int bt = -1;  // -1 no radio, 0 off, 1 on.
     bool darkMode = true;
+    int updates = -1;     // Windows updates waiting; -1 not known yet.
+    bool reboot = false;  // An update waits for a restart.
+    bool mic = false, cam = false;  // In use by an app right now.
+    std::wstring lang;    // Keyboard language (EN, ID ...) when more than one.
 };
 
 std::mutex g_liveLock;
+std::atomic<ULONGLONG> g_updNextCheck{0};
 LiveStatus g_live;
 std::thread g_liveThread;
 std::mutex g_liveWaitLock;
@@ -4553,12 +4576,132 @@ enum WidgetAction {
     kActMenuGo,
     kActMenuWindow,
     kActMenuHelp,
+    // Menu bar status icons.
+    kActUpdate,
+    kActLang,
+    kActPrivacy,
 };
 
 const GUID kVideoSubgroup = {0x7516b95f, 0xf776, 0x4464,
                              {0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99}};
 const GUID kVideoBrightness = {0xaded5e82, 0xb909, 0x4619,
                                {0x99, 0x49, 0xf5, 0xd7, 0x1d, 0xac, 0x0b, 0xcb}};
+
+// Microphone or camera in use: Windows notes when each app started and
+// stopped using it; a start without a stop means right now.
+bool CapabilityInUse(PCWSTR cap) {
+    std::wstring base =
+        std::wstring(L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\") +
+        cap;
+    auto scan = [](HKEY parent, auto& self, int depth) -> bool {
+        WCHAR name[512];
+        for (DWORD i = 0;; i++) {
+            DWORD n = ARRAYSIZE(name);
+            if (RegEnumKeyExW(parent, i, name, &n, nullptr, nullptr, nullptr, nullptr) !=
+                ERROR_SUCCESS) {
+                return false;
+            }
+            HKEY k;
+            if (RegOpenKeyExW(parent, name, 0, KEY_READ, &k) != ERROR_SUCCESS) {
+                continue;
+            }
+            ULONGLONG start = 0, stop = 1;
+            DWORD sz = sizeof(start);
+            bool hasStart = RegGetValueW(k, nullptr, L"LastUsedTimeStart", RRF_RT_REG_QWORD,
+                                         nullptr, &start, &sz) == ERROR_SUCCESS;
+            sz = sizeof(stop);
+            bool hasStop = RegGetValueW(k, nullptr, L"LastUsedTimeStop", RRF_RT_REG_QWORD,
+                                        nullptr, &stop, &sz) == ERROR_SUCCESS;
+            bool on = hasStart && hasStop && start != 0 && stop == 0;
+            if (!on && depth == 0 && _wcsicmp(name, L"NonPackaged") == 0) {
+                on = self(k, self, 1);
+            }
+            RegCloseKey(k);
+            if (on) {
+                return true;
+            }
+        }
+    };
+    bool on = false;
+    for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+        HKEY k;
+        if (RegOpenKeyExW(root, base.c_str(), 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            on = scan(k, scan, 0);
+            RegCloseKey(k);
+        }
+        if (on) {
+            break;
+        }
+    }
+    return on;
+}
+
+// Keyboard language of the app in front, when more than one is installed.
+std::wstring KeyboardLang() {
+    if (GetKeyboardLayoutList(0, nullptr) < 2) {
+        return L"";
+    }
+    HWND fg = GetForegroundWindow();
+    HKL hkl = GetKeyboardLayout(fg ? GetWindowThreadProcessId(fg, nullptr) : 0);
+    WCHAR loc[LOCALE_NAME_MAX_LENGTH] = L"", iso[16] = L"";
+    if (!LCIDToLocaleName(MAKELCID(LOWORD((UINT_PTR)hkl), SORT_DEFAULT), loc,
+                          ARRAYSIZE(loc), 0) ||
+        !GetLocaleInfoEx(loc, LOCALE_SISO639LANGNAME, iso, ARRAYSIZE(iso))) {
+        return L"";
+    }
+    std::wstring r = iso;
+    for (auto& c : r) {
+        c = towupper(c);
+    }
+    return r;
+}
+
+// Updates waiting, from what Windows Update already found (no download, so
+// it's quick). -1 when it can't tell.
+int PendingUpdates() {
+    static const CLSID kClsid = {0x4cb43d7f, 0x7eee, 0x4906,
+                                 {0x86, 0x98, 0x60, 0xda, 0x1c, 0x38, 0xf2, 0xfe}};
+    static const IID kIid = {0x816858a4, 0x260d, 0x4260,
+                             {0x93, 0x3a, 0x25, 0x85, 0xf1, 0xab, 0xc7, 0x6b}};
+    int count = -1;
+    IUpdateSession* ses = nullptr;
+    if (FAILED(CoCreateInstance(kClsid, nullptr, CLSCTX_INPROC_SERVER, kIid, (void**)&ses)) ||
+        !ses) {
+        return -1;
+    }
+    IUpdateSearcher* srch = nullptr;
+    if (SUCCEEDED(ses->CreateUpdateSearcher(&srch)) && srch) {
+        srch->put_Online(VARIANT_FALSE);
+        BSTR q = SysAllocString(L"IsInstalled=0 and IsHidden=0 and Type='Software'");
+        ISearchResult* res = nullptr;
+        if (SUCCEEDED(srch->Search(q, &res)) && res) {
+            IUpdateCollection* coll = nullptr;
+            LONG n = 0;
+            if (SUCCEEDED(res->get_Updates(&coll)) && coll && SUCCEEDED(coll->get_Count(&n))) {
+                count = (int)n;
+            }
+            if (coll) {
+                coll->Release();
+            }
+            res->Release();
+        }
+        SysFreeString(q);
+        srch->Release();
+    }
+    ses->Release();
+    return count;
+}
+
+bool UpdateRebootPending() {
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                      L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired",
+                      0, KEY_READ, &k) == ERROR_SUCCESS) {
+        RegCloseKey(k);
+        return true;
+    }
+    return false;
+}
 
 void LiveStatusWorker() {
     try {
@@ -4578,6 +4721,9 @@ void LiveStatusWorker() {
     // right after Explorer starts) instead of showing Wi-Fi as off.
     bool lastWifiConnected = false;
     std::wstring lastSsid;
+    int updates = -1;
+    bool reboot = false;
+    g_updNextCheck = GetTickCount64() + 20000;  // Not while Explorer starts.
     for (;;) {
         // Requests first, so the readings below already show their result.
         std::deque<int> cmds;
@@ -4791,10 +4937,28 @@ void LiveStatusWorker() {
             st.darkMode = light == 0;
         }
 
+        st.mic = CapabilityInUse(L"microphone");
+        st.cam = CapabilityInUse(L"webcam");
+        st.lang = KeyboardLang();
+        if (GetTickCount64() >= g_updNextCheck) {
+            g_updNextCheck = GetTickCount64() + 20 * 60 * 1000;
+            int n = PendingUpdates();
+            if (n >= 0) {
+                updates = n;
+            }
+            reboot = UpdateRebootPending();
+        } else if (round % 20 == 0) {
+            reboot = UpdateRebootPending();
+        }
+        st.updates = updates;
+        st.reboot = reboot;
+
         bool changed;
         {
             std::lock_guard<std::mutex> lock(g_liveLock);
-            changed = g_live.volume != st.volume || g_live.muted != st.muted ||
+            changed = g_live.mic != st.mic || g_live.cam != st.cam || g_live.lang != st.lang ||
+                      g_live.updates != st.updates || g_live.reboot != st.reboot ||
+                      g_live.volume != st.volume || g_live.muted != st.muted ||
                       g_live.brightness != st.brightness || g_live.wifi != st.wifi ||
                       g_live.wifiConnected != st.wifiConnected || g_live.ssid != st.ssid ||
                       g_live.bt != st.bt || g_live.darkMode != st.darkMode;
@@ -5757,6 +5921,35 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     if (st.battery >= 0) {
         WGlyph(w, BatteryGlyph(st.battery, st.charging), icon(kActBattery), cy, 13, kWWhite);
     }
+    if (g_s.menuStatus) {
+        // Keyboard language: click to switch (Win+Space).
+        if (!lv.lang.empty()) {
+            float cx = icon(kActLang);
+            GraphicsPath box;
+            WRounded(box, RectF((cx - 10) * s, (cy - 7) * s, 20 * s, 14 * s), 3.5f * s);
+            Pen pen(kWWhite, std::max(1.0f, 1.0f * s));
+            g.DrawPath(&pen, &box);
+            WText(w, lv.lang.c_str(), cx - 12, cy - 7, 24, 14, 8, FontStyleBold, kWWhite, 1);
+        }
+        // Windows Update: a dot while updates wait (orange: restart).
+        {
+            float cx = icon(kActUpdate);
+            WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 11.5f, kWWhite);
+            if (lv.reboot || lv.updates > 0) {
+                WCircle(w, cx + 6, cy - 5, 5.5f, lv.reboot ? Color(255, 255, 159, 10) : kWRed);
+            }
+        }
+        // Microphone (orange) or camera (green) in use, like on a Mac.
+        if (lv.mic || lv.cam) {
+            float cx = icon(kActPrivacy);
+            if (lv.mic && lv.cam) {
+                WCircle(w, cx - 4, cy, 6.5f, Color(255, 48, 209, 88));
+                WCircle(w, cx + 4, cy, 6.5f, Color(255, 255, 159, 10));
+            } else {
+                WCircle(w, cx, cy, 7, lv.cam ? Color(255, 48, 209, 88) : Color(255, 255, 159, 10));
+            }
+        }
+    }
     WHighlight(w, *hot, hover);
     return WidgetToImage(bmp.get(), out);
 }
@@ -6087,8 +6280,10 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
     {
         CheckActiveAppGone();
         WCHAR k[400];
-        swprintf_s(k, L"%s%u-%u-%u %u:%u|h%d|%s|%d", common, now.wYear, now.wMonth, now.wDay,
-                   now.wHour, now.wMinute, ws->hover[2], g_menuApp.c_str(), g_menuOnDesktop);
+        swprintf_s(k, L"%s%u-%u-%u %u:%u|h%d|%s|%d|u%d%d|p%d%d|%s", common, now.wYear,
+                   now.wMonth, now.wDay, now.wHour, now.wMinute, ws->hover[2],
+                   g_menuApp.c_str(), g_menuOnDesktop, lv.updates, lv.reboot, lv.mic, lv.cam,
+                   lv.lang.c_str());
         if (force || ws->topKey != k) {
             ClockImage img;
             if (RenderTopBar(st, lv, now, mon.right - mon.left, s, &ws->hot[2], ws->hover[2],
@@ -7099,6 +7294,45 @@ std::wstring NcAppName(std::wstring id) {
     return id;
 }
 
+bool NcIsSpotify(NcMedia const& m) {
+    std::wstring a = m.app;
+    for (auto& c : a) {
+        c = towlower(c);
+    }
+    return a.find(L"spotify") != std::wstring::npos;
+}
+
+// The Spotify mark: a green disc with three curved bars.
+void DrawSpotifyLogo(WPaint& w, float cx, float cy, float d, Gdiplus::Color disc,
+                     Gdiplus::Color bars) {
+    using namespace Gdiplus;
+    const float s = w.s;
+    WCircle(w, cx, cy, d, disc);
+    for (int i = 0; i < 3; i++) {
+        float bw = d * (0.60f - i * 0.10f), y = cy - d * 0.15f + i * d * 0.165f,
+              h = d * 0.11f, th = d * (0.085f - i * 0.012f);
+        Pen p(bars, th * s);
+        p.SetStartCap(LineCapRound);
+        p.SetEndCap(LineCapRound);
+        float x0 = cx - bw / 2 + i * d * 0.01f, x1 = cx + bw / 2 + i * d * 0.02f;
+        w.g->DrawBezier(&p, PointF(x0 * s, (y + h * 0.35f) * s),
+                        PointF((x0 + bw * 0.3f) * s, (y - h * 0.75f) * s),
+                        PointF((x1 - bw * 0.3f) * s, (y - h * 0.6f) * s),
+                        PointF(x1 * s, (y + h * 0.75f) * s));
+    }
+}
+
+const Gdiplus::Color kSpotifyGreen(255, 30, 215, 96);
+
+// Opens Spotify, or its Store page when it isn't installed.
+void OpenSpotify() {
+    if ((INT_PTR)ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr,
+                               SW_SHOWNORMAL) <= 32) {
+        ShellExecuteW(nullptr, L"open", L"ms-windows-store://pdp/?ProductId=9NCBCSZSJRSB",
+                      nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+
 void NcMediaWork(HWND notify, int cmd) {  // cmd: 0 read, 1 previous, 2 play/pause, 3 next.
     if (g_ncBusy.exchange(true)) {
         return;
@@ -7471,10 +7705,16 @@ float PopLayout(WPaint* w, float W) {
                 m = g_ncMedia;
             }
             g_pop.cards.push_back(RectF(X, y, W, 92));
-            if (w) {
-                WFill(*w, X + 14, y + 20, 52, 52, 12, Color(44, 255, 255, 255));
+            if (w && (NcIsSpotify(m) || !m.has)) {
+                DrawSpotifyLogo(*w, X + 40, y + 46, 48,
+                                m.has ? kSpotifyGreen : Color(60, 255, 255, 255),
+                                Color(255, 18, 18, 18));
+            } else {
+                if (w) {
+                    WFill(*w, X + 14, y + 20, 52, 52, 12, Color(44, 255, 255, 255));
+                }
+                glyph(0xE8D6, X + 40, y + 46, 20, m.playing ? kWWhite : kWDim);
             }
-            glyph(0xE8D6, X + 40, y + 46, 20, m.playing ? kWWhite : kWDim);
             if (m.has) {
                 text(m.app.c_str(), X + 78, y + 14, W - 196, 16, 9.5f, FontStyleBold, kWDim);
                 text(m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), X + 78,
@@ -7998,6 +8238,31 @@ void RunWidgetAction(int act) {
         case kActBtSettings:
             OpenTarget(L"ms-settings:bluetooth");
             break;
+        case kActUpdate: {
+            LiveStatus lv;
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                lv = g_live;
+            }
+            // One click: check, download and install now (Settings shows
+            // the progress). With a restart waiting, open the page to restart.
+            OpenTarget(lv.reboot ? L"ms-settings:windowsupdate"
+                                 : L"ms-settings:windowsupdate-action");
+            g_updNextCheck = GetTickCount64() + 90 * 1000;
+            break;
+        }
+        case kActLang:
+            PressKeys({VK_LWIN, VK_SPACE});
+            break;
+        case kActPrivacy: {
+            bool cam;
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                cam = g_live.cam;
+            }
+            OpenTarget(cam ? L"ms-settings:privacy-webcam" : L"ms-settings:privacy-microphone");
+            break;
+        }
     }
 }
 
@@ -8672,6 +8937,7 @@ enum NotchAct {
     kNaShot,
     kNaCamera,
     kNaClipboard,
+    kNaSpotify,
 };
 
 struct NotchState {
@@ -8709,14 +8975,20 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     const Color pink(255, 252, 60, 98);
     // Closed: a tiny note and level bars while something plays.
     float ca = 1 - e * 2.5f;
+    const bool spotify = NcIsSpotify(m);
+    const Color accent = spotify ? kSpotifyGreen : pink;
     if (ca > 0 && m.has && m.playing) {
-        WFill(w, X + 5, 3, 12, 12, 6, fade(pink, ca));
-        WGlyph(w, 0xE8D6, X + 11, 9, 6.5f, fade(kWWhite, ca));
+        if (spotify) {
+            DrawSpotifyLogo(w, X + 11, 9, 12, fade(kSpotifyGreen, ca), fade(Color(255, 18, 18, 18), ca));
+        } else {
+            WFill(w, X + 5, 3, 12, 12, 6, fade(pink, ca));
+            WGlyph(w, 0xE8D6, X + 11, 9, 6.5f, fade(kWWhite, ca));
+        }
         static const float kLv[4][3] = {{0.5f, 1, 0.7f}, {1, 0.6f, 0.4f}, {0.7f, 0.4f, 1},
                                         {0.4f, 0.8f, 0.6f}};
         for (int i = 0; i < 3; i++) {
             float bh = 3 + 6 * kLv[g_notch.phase % 4][i];
-            WFill(w, X + W - 20 + i * 5, 9 - bh / 2, 2.5f, bh, 1.25f, fade(pink, ca));
+            WFill(w, X + W - 20 + i * 5, 9 - bh / 2, 2.5f, bh, 1.25f, fade(accent, ca));
         }
     }
     float oa = (e - 0.55f) / 0.45f;
@@ -8753,16 +9025,25 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     // Now Playing.
     {
         const float x = X + 86, y = 20, tx = x + 62, tw = 118;
-        WFill(w, x, y, 54, 54, 12, fade(pink, oa));
-        WFill(w, x, y + 27, 54, 27, 12, fade(Color(90, 120, 40, 200), oa));
-        WGlyph(w, 0xE8D6, x + 27, y + 27, 17, fade(kWWhite, oa));
+        if (spotify || !m.has) {
+            // Spotify: its mark, lit while connected; dim offers to open it.
+            DrawSpotifyLogo(w, x + 27, y + 27, 50,
+                            fade(m.has ? kSpotifyGreen : Color(70, 255, 255, 255), oa),
+                            fade(Color(255, 18, 18, 18), oa));
+            add(x - 2, y - 2, 58, 58, kNaSpotify, 29, 1);
+        } else {
+            WFill(w, x, y, 54, 54, 12, fade(pink, oa));
+            WFill(w, x, y + 27, 54, 27, 12, fade(Color(90, 120, 40, 200), oa));
+            WGlyph(w, 0xE8D6, x + 27, y + 27, 17, fade(kWWhite, oa));
+        }
         if (m.has) {
             WText(w, m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), tx,
                   y - 4, tw, 18, 10.5f, FontStyleBold, fade(kWWhite, oa));
             WText(w, (m.artist.empty() ? m.app : m.artist).c_str(), tx, y + 13, tw, 15, 9,
                   FontStyleRegular, fade(kWDim, oa));
         } else {
-            WText(w, Tr(L"Nothing playing", L"Tidak ada musik"), tx, y + 2, tw, 18, 9.5f,
+            WText(w, L"Spotify", tx, y - 4, tw, 18, 10.5f, FontStyleBold, fade(kWWhite, oa));
+            WText(w, Tr(L"Tap to open", L"Ketuk untuk membuka"), tx, y + 13, tw, 15, 9,
                   FontStyleRegular, fade(kWDim, oa));
         }
         struct {
@@ -8775,7 +9056,7 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
         for (auto const& b : btn) {
             add(b.cx - 14, y + 34, 28, 24, b.act, 12, 1);
             WGlyph(w, b.gl, b.cx, y + 46, b.act == kNaToggle ? 12 : 9.5f,
-                   fade(m.has ? kWWhite : kWFaint, oa));
+                   fade(m.has || b.act == kNaToggle ? kWWhite : kWFaint, oa));
         }
     }
     WFill(w, X + W - 44, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
@@ -8949,8 +9230,23 @@ void NotchAction(int act) {
             break;
         case kNaPrev:
         case kNaToggle:
-        case kNaNext:
-            NcMediaWork(g_notch.hwnd, act - kNaPrev + 1);
+        case kNaNext: {
+            bool has;
+            {
+                std::lock_guard<std::mutex> lock(g_ncLock);
+                has = g_ncMedia.has;
+            }
+            if (!has && act == kNaToggle) {
+                NotchSetOpen(false);
+                OpenSpotify();
+            } else if (has) {
+                NcMediaWork(g_notch.hwnd, act - kNaPrev + 1);
+            }
+            break;
+        }
+        case kNaSpotify:
+            NotchSetOpen(false);
+            OpenSpotify();
             break;
         case kNaShot:
             NotchSetOpen(false);
@@ -9248,6 +9544,241 @@ void StopDesktopClock() {
 // (dock, menu bar, widgets, auto-hide) belongs only in the one that owns the
 // taskbar. A second copy would draw a second menu bar and undo the taskbar
 // auto-hide when its folder window closes.
+////////////////////////////////////////////////////////////////////////////////
+// Boot screen: once per Windows start, when the shell first loads, a Mac
+// style startup screen covers the desktop: black, the white Apple logo and a
+// thin progress bar that fills, then it fades into the desktop. A click
+// skips it.
+
+const wchar_t kBootClass[] = L"WindhawkMacTahoeBoot";
+std::thread g_bootThread;
+std::atomic<HWND> g_bootWnd{nullptr};
+
+struct BootState {
+    ULONGLONG start = 0;
+    float progress = 0;  // 0..1
+    BYTE alpha = 255;
+    bool leaving = false;
+    ULONGLONG leaveAt = 0;
+};
+BootState g_boot;
+
+// The Apple logo, aw wide, its top-left at (ax, ay), in pixels.
+void ApplePaths(Gdiplus::GraphicsPath& body, Gdiplus::GraphicsPath& leaf, float ax, float ay,
+                float aw) {
+    using namespace Gdiplus;
+    auto P = [&](float u, float v) { return PointF(ax + u * aw, ay + v * aw); };
+    body.AddBezier(P(0.5f, 0.30f), P(0.62f, 0.22f), P(0.86f, 0.20f), P(0.95f, 0.38f));
+    body.AddBezier(P(0.95f, 0.38f), P(0.78f, 0.47f), P(0.76f, 0.73f), P(0.99f, 0.83f));
+    body.AddBezier(P(0.99f, 0.83f), P(0.93f, 0.99f), P(0.83f, 1.11f), P(0.72f, 1.11f));
+    body.AddBezier(P(0.72f, 1.11f), P(0.62f, 1.11f), P(0.58f, 1.05f), P(0.5f, 1.05f));
+    body.AddBezier(P(0.5f, 1.05f), P(0.42f, 1.05f), P(0.38f, 1.11f), P(0.28f, 1.11f));
+    body.AddBezier(P(0.28f, 1.11f), P(0.13f, 1.11f), P(0.0f, 0.87f), P(0.0f, 0.62f));
+    body.AddBezier(P(0.0f, 0.62f), P(0.0f, 0.33f), P(0.18f, 0.21f), P(0.32f, 0.22f));
+    body.AddBezier(P(0.32f, 0.22f), P(0.40f, 0.23f), P(0.45f, 0.27f), P(0.5f, 0.30f));
+    body.CloseFigure();
+    leaf.AddBezier(P(0.50f, 0.20f), P(0.50f, 0.09f), P(0.58f, 0.01f), P(0.71f, -0.01f));
+    leaf.AddBezier(P(0.71f, -0.01f), P(0.72f, 0.11f), P(0.63f, 0.20f), P(0.50f, 0.20f));
+    leaf.CloseFigure();
+}
+
+// Progress over time like a Mac starting up: quick at first, a pause or two,
+// then the rest (ms -> 0..1).
+float BootCurve(ULONGLONG ms) {
+    struct K {
+        float t, p;
+    } static const k[] = {{0, 0},      {350, 0},     {900, 0.18f}, {1300, 0.30f},
+                          {1700, 0.34f}, {2300, 0.58f}, {2700, 0.66f}, {3300, 0.92f},
+                          {3600, 1.0f}};
+    float t = (float)ms;
+    for (size_t i = 1; i < ARRAYSIZE(k); i++) {
+        if (t <= k[i].t) {
+            float u = (t - k[i - 1].t) / (k[i].t - k[i - 1].t);
+            u = u * u * (3 - 2 * u);
+            return k[i - 1].p + (k[i].p - k[i - 1].p) * u;
+        }
+    }
+    return 1;
+}
+
+void BootPaint(HWND hwnd, HDC dc) {
+    using namespace Gdiplus;
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    const int W = rc.right, H = rc.bottom;
+    Bitmap bmp(W, H, PixelFormat32bppPARGB);
+    {
+        Graphics g(&bmp);
+        g.Clear(Color(255, 0, 0, 0));
+        g.SetSmoothingMode(SmoothingModeAntiAlias8x8);
+        g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+        // On the primary monitor, sized from its height like on a MacBook.
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(PrimaryMonitor(), &mi);
+        POINT org{0, 0};
+        ClientToScreen(hwnd, &org);
+        const float mx = (float)(mi.rcMonitor.left - org.x), my = (float)(mi.rcMonitor.top - org.y);
+        const float mw = (float)(mi.rcMonitor.right - mi.rcMonitor.left),
+                    mh = (float)(mi.rcMonitor.bottom - mi.rcMonitor.top);
+        const float logoH = mh * 0.094f, aw = logoH / 1.12f;
+        const float cx = mx + mw / 2, logoTop = my + mh * 0.5f - logoH * 0.78f;
+        // Logo fades in during the first moment.
+        ULONGLONG ms = GetTickCount64() - g_boot.start;
+        BYTE la = (BYTE)std::clamp((int)(ms * 255 / 300), 0, 255);
+        GraphicsPath body, leaf;
+        ApplePaths(body, leaf, cx - aw / 2, logoTop + aw * 0.01f, aw);
+        SolidBrush white(Color(la, 255, 255, 255));
+        g.FillPath(&white, &body);
+        g.FillPath(&white, &leaf);
+        // Progress bar: thin, rounded, dark track and white fill.
+        const float bw = std::round(logoH * 1.8f), bh = std::max(4.0f, std::round(mh * 0.0042f));
+        const float bx = std::round(cx - bw / 2), by = std::round(logoTop + logoH * 1.8f);
+        if (ms > 250) {
+            BYTE ba = (BYTE)std::clamp((int)((ms - 250) * 255 / 250), 0, 255);
+            GraphicsPath track;
+            WRounded(track, RectF(bx, by, bw, bh), bh / 2);
+            SolidBrush tb(Color((BYTE)(ba * 0.55f), 92, 92, 92));
+            g.FillPath(&tb, &track);
+            float fw = std::max(bh, bw * g_boot.progress);
+            if (g_boot.progress > 0.002f) {
+                GraphicsPath fill;
+                WRounded(fill, RectF(bx, by, fw, bh), bh / 2);
+                SolidBrush fb(Color(ba, 255, 255, 255));
+                g.FillPath(&fb, &fill);
+            }
+        }
+    }
+    Graphics out(dc);
+    out.DrawImage(&bmp, 0, 0, W, H);
+}
+
+LRESULT CALLBACK BootWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd, &ps);
+            BootPaint(hwnd, dc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_SETCURSOR:
+            SetCursor(nullptr);  // No pointer on the startup screen.
+            return TRUE;
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN:
+        case WM_KEYDOWN:
+            if (!g_boot.leaving) {
+                g_boot.leaving = true;
+                g_boot.leaveAt = GetTickCount64();
+            }
+            return 0;
+        case WM_TIMER: {
+            ULONGLONG now = GetTickCount64(), ms = now - g_boot.start;
+            g_boot.progress = BootCurve(ms);
+            if (!g_boot.leaving && ms >= 3900) {
+                g_boot.leaving = true;
+                g_boot.leaveAt = now;
+            }
+            if (g_boot.leaving) {
+                ULONGLONG f = now - g_boot.leaveAt;
+                int a = 255 - (int)(f * 255 / 550);
+                if (a <= 0 || ms > 12000) {
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
+                SetLayeredWindowAttributes(hwnd, 0, (BYTE)a, LWA_ALPHA);
+            } else {
+                // Stay above everything while the shell comes up.
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            g_bootWnd = nullptr;
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void BootThreadProc() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = BootWndProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = kBootClass;
+    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    RegisterClassExW(&wc);
+    const int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    const int w = GetSystemMetrics(SM_CXVIRTUALSCREEN), h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    g_boot = BootState{};
+    g_boot.start = GetTickCount64();
+    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, kBootClass,
+                                L"", WS_POPUP, x, y, w, h, nullptr, nullptr, g_hInst, nullptr);
+    if (hwnd) {
+        g_bootWnd = hwnd;
+        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        UpdateWindow(hwnd);
+        SetTimer(hwnd, 1, 16, nullptr);
+        MSG msg;
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            DispatchMessageW(&msg);
+        }
+    }
+    UnregisterClassW(kBootClass, g_hInst);
+}
+
+// Once per Windows start: the shell loading within a few minutes of boot,
+// and not shown yet for this boot (Explorer restarts don't show it again).
+bool BootScreenDue() {
+#ifdef MACDOCK_BOOT_TEST
+    return true;
+#endif
+    const ULONGLONG up = GetTickCount64();
+    if (up > 4 * 60 * 1000) {
+        return false;
+    }
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULONGLONG nowMin = (((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime) / 600000000ULL;
+    DWORD bootMin = (DWORD)(nowMin - up / 60000);
+    const WCHAR kKey[] = L"Software\\WindhawkMacTahoe";
+    DWORD last = 0, size = sizeof(last);
+    RegGetValueW(HKEY_CURRENT_USER, kKey, L"BootScreenShown", RRF_RT_REG_DWORD, nullptr, &last,
+                 &size);
+    // Boot time read twice can differ by a minute.
+    if (last && (DWORD)std::labs((long)(last - bootMin)) <= 2) {
+        return false;
+    }
+    RegSetKeyValueW(HKEY_CURRENT_USER, kKey, L"BootScreenShown", REG_DWORD, &bootMin,
+                    sizeof(bootMin));
+    return true;
+}
+
+void StartBootScreen() {
+    if (!g_s.bootScreen || g_bootThread.joinable() || !BootScreenDue()) {
+        return;
+    }
+    g_bootThread = std::thread(BootThreadProc);
+}
+
+void StopBootScreen() {
+    if (!g_bootThread.joinable()) {
+        return;
+    }
+    if (HWND h = g_bootWnd) {
+        PostMessageW(h, WM_CLOSE, 0, 0);
+    }
+    g_bootThread.join();
+}
+
 bool IsShellProcess() {
     PCWSTR cmd = GetCommandLineW();
     if (wcsstr(cmd, L"/factory,") || wcsstr(cmd, L"-Embedding")) {
@@ -9289,6 +9820,7 @@ BOOL Wh_ModInit() {
 
     Gdiplus::GdiplusStartupInput gdipInput;
     Gdiplus::GdiplusStartup(&g_gdipToken, &gdipInput, nullptr);
+    StartBootScreen();
 
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = LabelWndProc;
@@ -9322,6 +9854,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
+    StopBootScreen();
     {
         std::lock_guard<std::mutex> lock(g_scanLock);
         DestroyAllDocks();
