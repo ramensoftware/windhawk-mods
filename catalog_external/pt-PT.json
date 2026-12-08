@@ -1376,7 +1376,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796583955080,
+        "updated": 1796749749362,
         "users": 3
       },
       "metadata": {
@@ -1384,20 +1384,20 @@
           "x86-64"
         ],
         "author": "darkostepbro",
-        "compilerOptions": "-lgdi32 -luser32 -lgdiplus -ld2d1 -ldwrite -lole32 -loleaut32",
-        "description": "Replaces the stock Windows 11 File Copy Dialog UI at 90 FPS without cutting native copy, move, delete, pause, minimize, cancel, or conflict functions, with 4 themes (Smooth Glass Light/Dark, Legacy, Bright) and 11 continuous animated progress bars.",
+        "compilerOptions": "-lgdi32 -luser32 -lgdiplus -ld2d1 -ldwrite -lole32 -loleaut32 -lshell32",
+        "description": "Replaces the stock Windows 11 File Copy Dialog UI at 90 FPS with Liquid Glass themes, Monitor Edge RGB Glow, a unified multi-job Queue, full Replace/Skip/Conflict modal UI, 11 animated progress bars, and completion notifications.",
         "github": "https://github.com/darkostepbro",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0",
         "name": "MCD | Modern Copy Dialog for Windows 11",
-        "version": "1.0.0"
+        "version": "1.1.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8336",
       "source": {
-        "sha256": "d75acefd26b6b56a86746453a8916fcf067a037ec0025270bdc23e1354ec33a5",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d125efa8e183328a7a5e23e2f3f961f693469906/mods/modern-copy-dialog.wh.cpp"
+        "sha256": "6194f956b823f44de5a0bb9e9390bf6bcb8fab23967c168a8a0b64148375d9d8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/383d47628769624abf1758674eee3d3bfb7389f4/mods/modern-copy-dialog.wh.cpp"
       }
     },
     "modern-pill-run-dialog": {

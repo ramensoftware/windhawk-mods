@@ -2,12 +2,81 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T16:02:32.000Z</updated>
+    <updated>2026-12-08T17:05:11.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Sharp Taskbar Icons After Remote Desktop or Resolution Change 1.1.1]]></title>
+        <id>https://windhawk.net/mods/rdp-icon-refresh#e0c25135c8292792bb09a812d95fd0f5286202cf</id>
+        <link href="https://windhawk.net/mods/rdp-icon-refresh"/>
+        <updated>2026-12-08T17:05:11.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a &quot;See also&quot; section to the description.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Solo_mag</name>
+            <uri>https://github.com/Solomag</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Tray Ghost Icon Cleaner 1.0.1]]></title>
+        <id>https://windhawk.net/mods/tray-ghost-cleaner#942160c488ef54f487194b6b60bebe4e25a986f2</id>
+        <link href="https://windhawk.net/mods/tray-ghost-cleaner"/>
+        <updated>2026-12-08T17:05:06.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a &quot;See also&quot; section to the description.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Solo_mag</name>
+            <uri>https://github.com/Solomag</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Clean Shortcut Names (No "- Shortcut" & No Extension) 1.3.7]]></title>
+        <id>https://windhawk.net/mods/no-shortcut-suffix#3448b2002c7c7d2bf696a6613a7a64e78c285129</id>
+        <link href="https://windhawk.net/mods/no-shortcut-suffix"/>
+        <updated>2026-12-08T17:05:00.000Z</updated>
+        <content type="html"><![CDATA[<h1>Clean Shortcut Names (No &quot;- Shortcut&quot; &amp; No Extension)</h1>
+<p>When you create a shortcut in File Explorer (via context menu &quot;Create shortcut&quot;, Alt+Drag, Send to Desktop, or Paste shortcut), Windows by default:</p>
+<ol>
+<li>Appends a localized suffix such as <code>&quot; - Shortcut&quot;</code> (or <code>&quot; — skrót&quot;</code> in Polish).</li>
+<li>Keeps the original file extension inside the shortcut name when extensions are visible (e.g. <code>mkvtoolnix-gui.exe — skrót.lnk</code> or <code>so2.pdf — skrót.lnk</code>).</li>
+</ol>
+<p>This Windhawk mod intercepts Windows Shell shortcut naming in memory inside <code>explorer.exe</code> and produces clean shortcut names:</p>
+<ul>
+<li><strong><code>mkvtoolnix-gui.exe</code></strong> ➔ <strong><code>mkvtoolnix-gui</code></strong></li>
+<li><strong><code>so2.pdf</code></strong> ➔ <strong><code>so2</code></strong></li>
+<li><strong><code>notepad.exe</code></strong> ➔ <strong><code>notepad</code></strong></li>
+<li><strong><code>My Document.docx</code></strong> ➔ <strong><code>My Document</code></strong></li>
+<li><strong><code>Documents</code> (folder)</strong> ➔ <strong><code>Documents</code></strong></li>
+</ul>
+<h3>Features:</h3>
+<ul>
+<li><strong>Pure In-Memory Interception:</strong> Hooks shortcut naming in <code>windows.storage.dll</code> and <code>shell32.dll</code> without modifying the Windows Registry or leaving persistent changes when disabled.</li>
+<li><strong>Works in Native Windows 11 &amp; ExplorerPatcher:</strong> Supports both Windows 11 modern context menus and Windows 10 classic context menus.</li>
+<li><strong>Language Independent:</strong> Replaces the shell's shortcut name template directly via <code>LoadNameTemplate</code>, so it works regardless of Windows display language and never truncates filenames that contain <code>-</code> (like <code>Artist - Song.mp3</code>).</li>
+<li><strong>Extension-Safe:</strong> Respects Windows' &quot;Hide extensions for known file types&quot; setting, skips folders with dots (<code>node.js</code>, <code>v1.2.3</code>), and strips each file extension at most once (<code>arke-0.11.0.exe</code> ➔ <code>arke-0.11.0</code>).</li>
+<li><strong>Collision Safe:</strong> If a shortcut with the clean name already exists (including from a different file extension, e.g. <code>report.pdf</code> and <code>report.docx</code>), Windows automatically numbers it (<code>report (2)</code>).</li>
+<li><strong>Supports File Explorer Shortcut Creation Methods:</strong>
+<ul>
+<li>Right-click ➔ &quot;Create shortcut&quot; (&quot;Utwórz skrót&quot;)</li>
+<li>Right-click ➔ &quot;Send to&quot; ➔ &quot;Desktop (create shortcut)&quot;</li>
+<li>Drag and drop with Alt (or right-drag ➔ &quot;Create shortcuts here&quot;)</li>
+<li>Copy and Paste Shortcut (<code>Ctrl+C</code> ➔ Right-click ➔ &quot;Paste shortcut&quot;)</li>
+</ul>
+</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.5.0]]></title>
         <id>https://windhawk.net/mods/alttabs#f163c4617761407055d43cda0e9df0b56c45e58b</id>
@@ -594,135 +663,6 @@ make sure it finishes syncing, or keep another backup elsewhere.</p>
         <author>
             <name>AdmXP8</name>
             <uri>https://github.com/AdmXP8</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.0.2]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#2dfcc1fe806a91cd4127ead5468a999f9de8091f</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-07T12:02:58.000Z</updated>
-        <content type="html"><![CDATA[<h1>Skyglass — Live Weather Taskbar</h1>
-<p>Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, with real rain, snow and thunderstorms. Click the weather on the left to see the forecast.</p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/timelapse.gif" alt="A day on the taskbar"></p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.gif" alt="Thunderstorm, snow, fog, rainbow, northern lights"></p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/panel.png" alt="Forecast panel"></p>
-<h2>How to install</h2>
-<ol>
-<li>Click <strong>Install</strong>.</li>
-<li>Let Skyglass know where you are: turn on Settings → Privacy &amp; security → Location → &quot;Let desktop apps access your location&quot;. Or type your city in the mod settings.</li>
-</ol>
-<p>Using a taskbar theme you want to keep? Turn off &quot;Sky behind icons&quot; in the settings: the weather stays, the sky goes.</p>
-<h2>Details</h2>
-<ul>
-<li>Windows 11, taskbar at the bottom. Tested on build 26300.</li>
-<li>Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.</li>
-<li>60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.</li>
-<li>English and Russian. Units follow your region.</li>
-<li>Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.</li>
-</ul>
-<h2>Privacy</h2>
-<p>No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.</p>
-<ul>
-<li><a href="https://open-meteo.com">Open-Meteo</a> forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.</li>
-<li><a href="https://www.swpc.noaa.gov">NOAA SWPC</a> aurora index: sends nothing. At most once an hour.</li>
-<li><a href="https://open-meteo.com">Open-Meteo</a> city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.</li>
-<li><a href="https://www.bigdatacloud.com">BigDataCloud</a> city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with &quot;Show city name&quot; on.</li>
-</ul>
-<p>The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.</p>
-<h2>Feedback</h2>
-<p>Bugs and ideas: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
-<hr>
-<h1>Skyglass: живая погода на панели задач</h1>
-<p>Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.</p>
-<h2>Как установить</h2>
-<ol>
-<li>Нажмите <strong>Установить</strong>.</li>
-<li>Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.</li>
-</ol>
-<p>Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.</p>
-<h2>Подробности</h2>
-<ul>
-<li>Windows 11, панель задач внизу. Проверено на сборке 26300.</li>
-<li>Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.</li>
-<li>60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.</li>
-<li>Английский и русский. Единицы измерения по региону.</li>
-<li>Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.</li>
-</ul>
-<h2>Приватность</h2>
-<p>Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.</p>
-<ul>
-<li>Прогноз <a href="https://open-meteo.com">Open-Meteo</a>: округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.</li>
-<li>Индекс северного сияния <a href="https://www.swpc.noaa.gov">NOAA SWPC</a>: ничего не отправляет. Не чаще раза в час.</li>
-<li>Поиск города <a href="https://open-meteo.com">Open-Meteo</a>, только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.</li>
-<li>Название города от <a href="https://www.bigdatacloud.com">BigDataCloud</a>: округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».</li>
-</ul>
-<p>Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.</p>
-<h2>Обратная связь</h2>
-<p>Ошибки и идеи: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fix Task Manager Startup App Names 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskmgr-startup-names#1964e45081d92b84e3917814435bca44f14b1133</id>
-        <link href="https://windhawk.net/mods/taskmgr-startup-names"/>
-        <updated>2026-12-07T11:01:17.000Z</updated>
-        <content type="html"><![CDATA[<h1>Fix Task Manager Startup App Names</h1>
-<p><img src="https://i.imgur.com/ussiZw7.png" alt="Before and After"></p>
-<p>Fixes a bug in Windows 11 (e.g., 26H2) Task Manager where non-Store (Win32) apps
-on the <strong>Startup apps</strong> page initially show raw <code>.exe</code> filenames (such as
-<code>OneDrive.exe</code>, <code>msedge.exe</code>, <code>steam.exe</code>) and an empty <strong>Publisher</strong> column on
-a cold launch, even though the files contain valid version metadata and
-<strong>Settings &gt; Apps &gt; Startup</strong> displays them properly.</p>
-<h2>Cause &amp; How This Mod Fixes It</h2>
-<p>Inside <code>WdcStartupMonitor::SetFileData</code>, <code>Taskmgr.exe</code> kicks off an asynchronous
-<code>FileInfoDataSource::LoadData</code> call and immediately invokes <code>GetData</code> without
-waiting for completion. On a cold cache, <code>GetData</code> returns <code>ERROR_NOT_FOUND</code>
-(<code>0x80070490</code>), falling back to the raw <code>.exe</code> filename, and
-<code>WdcStartupMonitor::DoEnumeration</code> never refreshes the name/publisher fields
-after the background read finishes.</p>
-<p>This mod hooks <code>WdcStartupMonitor::SetFileData</code> and
-<code>IAsyncDataProvider&lt;wstring, FileInfoDataUnit&gt;::GetData</code>. When <code>GetData</code> returns
-<code>ERROR_NOT_FOUND</code> while inside <code>SetFileData</code>, it briefly waits (in 5 ms steps,
-capped at 250 ms per item and 2000 ms per load) for the background read to
-complete so real app names and publishers appear immediately on the first load,
-without touching the registry or triggering a delayed UI refresh.</p>
-<p><em>Note: This mod requires symbols for <code>Taskmgr.exe</code>, which Windhawk downloads
-automatically on the first launch after installation.</em></p>
-<hr>
-<h1>修复任务管理器启动应用名称与发布者</h1>
-<p>修复 Windows 11（如 26H2）任务管理器首次打开**“启动应用”<strong>页时，非微软商店（Win32）程序全部显示为原始 <code>.exe</code> 文件名（如 <code>OneDrive.exe</code>、<code>msedge.exe</code>、<code>steam.exe</code>）且</strong>发布者**一栏空白的 Bug。</p>
-<p>本 Mod 在 <code>WdcStartupMonitor::SetFileData</code> 读取文件版本信息时短暂等待后台异步加载完成，使启动页首次打开即可直接显示正确的程序名称和发布者，无需延迟刷新，也不修改任何注册表。</p>
-]]></content>
-        <author>
-            <name>poohpiggy</name>
-            <uri>https://github.com/poohpiggy</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar auto-hide: stay up after closing Start 0.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-keep-visible-on-hover#aef04cf632375fa18ca4a9af08a221f2ffa7d48a</id>
-        <link href="https://windhawk.net/mods/taskbar-keep-visible-on-hover"/>
-        <updated>2026-12-07T11:01:11.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar auto-hide: stay up after closing Start</h1>
-<p>With <em>Automatically hide the taskbar</em> turned on, closing Start or Search while
-the pointer is over the taskbar makes the taskbar hide and then show again right
-away, because the pointer is still over it. This mod keeps the taskbar shown in
-that case. It hides as usual once the pointer leaves it.</p>
-<p>In the GIF, the first two times Search is closed, the taskbar hides and
-reappears because the pointer is still over it. With the mod enabled, it stays
-visible.</p>
-<p><img src="https://i.imgur.com/MvI2jXz.gif" alt="Demonstration"></p>
-<p><a href="https://files.catbox.moe/4c9dkq.mp4">Watch the full-quality video</a></p>
-<p>The mod works on the taskbars of all monitors. It requires Windows 11 with
-taskbar auto-hide turned on.</p>
-]]></content>
-        <author>
-            <name>MightyPotato22</name>
-            <uri>https://github.com/MightyPotato22</uri>
         </author>
     </entry>
 </feed>

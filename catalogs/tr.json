@@ -14250,6 +14250,34 @@
         "version": "1.0.0"
       }
     },
+    "no-shortcut-suffix": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796749500000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796749500000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jäkubix",
+        "compilerOptions": "-lshell32 -lshlwapi -ladvapi32",
+        "description": "Creates clean shortcut names without the annoying \"- Shortcut\" (\"— skrót\") suffix and strips the original file extension (e.g. \"mkvtoolnix-gui.exe\" -> \"mkvtoolnix-gui\").",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Clean Shortcut Names (No \"- Shortcut\" & No Extension)",
+        "version": "1.3.7"
+      }
+    },
     "no-sumatrapdf-drag-cursor": {
       "details": {
         "defaultSorting": 216,
@@ -16464,7 +16492,7 @@
         "ratingUsers": 2,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795943023000,
+        "updated": 1796749511000,
         "users": 85
       },
       "metadata": {
@@ -16476,7 +16504,7 @@
           "explorer.exe"
         ],
         "name": "Sharp Taskbar Icons After Remote Desktop or Resolution Change",
-        "version": "1.1"
+        "version": "1.1.1"
       }
     },
     "realtime-cast-shadow-wallpaper": {
@@ -23498,7 +23526,7 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0.6843947318042215,
-        "updated": 1795046498000,
+        "updated": 1796749506000,
         "users": 103
       },
       "metadata": {
@@ -23510,7 +23538,7 @@
           "explorer.exe"
         ],
         "name": "Tray Ghost Icon Cleaner",
-        "version": "1.0"
+        "version": "1.0.1"
       }
     },
     "tray-hover-expand": {
