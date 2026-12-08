@@ -182,7 +182,8 @@ struct CountdownActivityGuard {
 
     bool Begin() {
         AcquireSRWLockExclusive(&g_countdownLifecycleLock);
-        if (!g_unloading.load(std::memory_order_acquire)) {
+        if (!g_unloading.load(std::memory_order_acquire) &&
+            WaitForSingleObject(g_countdownIdleEvent, 0) == WAIT_OBJECT_0) {
             ResetEvent(g_countdownIdleEvent);
             ResetEvent(g_countdownStopEvent);
             active = true;
@@ -901,29 +902,33 @@ bool RunCountdownInExplorer(PowerAction action) {
 }
 
 bool RunCountdown(PowerAction action, int seconds, bool dispatchComCalls = true) {
-    HANDLE mutex = AcquireCountdownMutex();
-    if (mutex == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"A countdown is already active; blocking duplicate action");
+    CountdownActivityGuard activity;
+    if (!activity.Begin()) {
+        Wh_Log(L"Countdown already active in this process or unloading");
         return false;
     }
 
-    if (!mutex) {
-        Wh_Log(L"CreateMutexW failed: %lu; allowing power action",
-               GetLastError());
-        return true;
-    }
-
-    bool proceed = true;
-    {
-        CountdownActivityGuard activity;
-        if (activity.Begin()) {
-            proceed = g_isStartMenuHost
-                          ? RunCountdownInExplorer(action) &&
-                                !g_unloading.load(std::memory_order_acquire)
-                          : RunLocalCountdown(action, seconds, dispatchComCalls);
+    bool proceed;
+    if (g_isStartMenuHost) {
+        // Explorer takes the shared mutex when it displays the overlay.
+        // Holding it here would make Explorer reject this same request.
+        proceed = RunCountdownInExplorer(action) &&
+                  !g_unloading.load(std::memory_order_acquire);
+    } else {
+        HANDLE mutex = AcquireCountdownMutex();
+        if (mutex == INVALID_HANDLE_VALUE) {
+            Wh_Log(L"A countdown is already active; blocking duplicate action");
+            return false;
         }
+        if (!mutex) {
+            Wh_Log(L"CreateMutexW failed: %lu; allowing power action",
+                   GetLastError());
+            return true;
+        }
+
+        proceed = RunLocalCountdown(action, seconds, dispatchComCalls);
+        ReleaseCountdownMutex(mutex);
     }
-    ReleaseCountdownMutex(mutex);
     Wh_Log(L"Countdown result: %ls", proceed ? L"execute" : L"cancel");
     return proceed;
 }
