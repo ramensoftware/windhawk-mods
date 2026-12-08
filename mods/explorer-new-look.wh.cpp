@@ -11344,68 +11344,20 @@ std::wstring FindWindhawkCli() {
 }
 
 std::wstring BuildSettingsJson(std::vector<RegEntry> const& entries);
-std::wstring LowerText(std::wstring text);
-
-// windhawk-cli.exe replaces all the settings of a mod at once, and checks
-// that every declared one is there: the stored values the window doesn't
-// edit are passed on unchanged. Values to remove (menu items past the end)
-// are left out, which removes them.
-std::vector<RegEntry> CompleteForCli(std::vector<RegEntry> const& entries) {
-    std::vector<RegEntry> result;
-    std::set<std::wstring> names;
-    for (auto const& entry : entries) {
-        std::wstring lower = LowerText(entry.name);
-        names.insert(lower);
-        if (!entry.remove)
-            result.push_back(entry);
-    }
-    std::wstring settingsPath = std::wstring(kModRegistryPath) + L"\\Settings";
-    HKEY settingsKey;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, settingsPath.c_str(), 0, KEY_READ,
-                      &settingsKey) != ERROR_SUCCESS) {
-        return result;
-    }
-    for (DWORD index = 0;; index++) {
-        WCHAR name[256];
-        DWORD nameLength = ARRAYSIZE(name);
-        DWORD type = 0;
-        BYTE data[4096];
-        DWORD dataSize = sizeof(data) - sizeof(WCHAR);
-        LSTATUS status = RegEnumValueW(settingsKey, index, name, &nameLength,
-                                       nullptr, &type, data, &dataSize);
-        if (status == ERROR_MORE_DATA)
-            continue;
-        if (status != ERROR_SUCCESS)
-            break;
-        if (names.count(LowerText(name)))
-            continue;
-        RegEntry entry;
-        entry.name = name;
-        if (type == REG_SZ) {
-            data[dataSize] = 0;
-            data[dataSize + 1] = 0;
-            entry.isString = true;
-            entry.text = reinterpret_cast<WCHAR const*>(data);
-        } else if (type == REG_DWORD && dataSize == sizeof(DWORD)) {
-            memcpy(&entry.number, data, sizeof(DWORD));
-        } else {
-            continue;
-        }
-        result.push_back(std::move(entry));
-    }
-    RegCloseKey(settingsKey);
-    return result;
-}
 
 // Saves through windhawk-cli.exe: first as the user (enough when Windhawk is
 // portable or File Explorer is elevated), and elevated if that can't write
 // Windhawk's storage. Exit codes of the CLI: 11 file system, 12 registry.
+// The entries hold every declared setting (all the fields and the menu
+// items): the CLI replaces all the settings at once, so menu items that were
+// removed are deleted by not being there. Where Windhawk stores the settings
+// doesn't matter here.
 DWORD WriteWithCli(std::wstring const& cli,
                    std::vector<RegEntry> const& entries,
                    HWND owner) {
     LockedTempFile file;
     DWORD error = file.Create(
-        L"settings.json", ToUtf8(BuildSettingsJson(CompleteForCli(entries))));
+        L"settings.json", ToUtf8(BuildSettingsJson(entries)));
     if (error != ERROR_SUCCESS)
         return error;
     std::wstring parameters = L"mod settings write \"" WH_MOD_ID L"\" \"" +
@@ -11431,10 +11383,15 @@ DWORD WriteWithCli(std::wstring const& cli,
 // unless the process happens to be elevated, they're imported with an
 // elevated reg.exe. Bumping SettingsChangeTime makes the engine call
 // Wh_ModSettingsChanged, just like a change made in Windhawk.
-DWORD WriteModSettings(std::vector<RegEntry> const& entries, HWND owner) {
+DWORD WriteModSettings(std::vector<RegEntry> entries,
+                       size_t itemCount,
+                       HWND owner) {
     std::wstring cli = FindWindhawkCli();
     if (!cli.empty())
         return WriteWithCli(cli, entries, owner);
+
+    // Written one value at a time: menu items past the end are removed.
+    AddStaleMenuItemRemovals(itemCount, entries);
 
     HKEY modKey;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kModRegistryPath, 0, KEY_READ,
@@ -11517,8 +11474,8 @@ struct SaveJob {
 
 DWORD WINAPI SaveThread(LPVOID param) {
     auto* job = static_cast<SaveJob*>(param);
-    AddStaleMenuItemRemovals(job->itemCount, job->entries);
-    DWORD result = WriteModSettings(job->entries, job->hWnd);
+    DWORD result =
+        WriteModSettings(std::move(job->entries), job->itemCount, job->hWnd);
     PostMessageW(job->hWnd, kMsgSaved, result, 0);
     delete job;
     return 0;
