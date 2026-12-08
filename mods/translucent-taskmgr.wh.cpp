@@ -70,6 +70,7 @@ How it works:
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Data.h>
 #include <winrt/Windows.UI.Xaml.Navigation.h>
 
 #include <algorithm>
@@ -87,6 +88,7 @@ namespace xaml {
 void ClearPageBackgroundBrush();
 void Restore();
 void FindCurrentPage(HWND main);
+void Reset();
 void StopFindingPage(HWND main);
 }  // namespace xaml
 
@@ -291,19 +293,33 @@ bool IsHostWindow(HWND hwnd) {
 // main window, whose redirection surface keeps alpha under the extended DWM frame.
 constexpr BYTE kHostAlpha = 1;
 
+bool IsMainWindow(HWND hwnd);
+
+// The main window is only changed while subclassed: its unsubclass message undoes the changes.
+bool IsSubclassedMain(HWND hwnd) {
+    if (!IsMainWindow(hwnd)) {
+        return false;
+    }
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    return g_subclassed.count(hwnd) != 0;
+}
+
+// For the windows inside it: hosts, lists and charts.
+bool RootIsSubclassedMain(HWND hwnd) {
+    return IsSubclassedMain(GetAncestor(hwnd, GA_ROOT));
+}
+
 using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
 SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Original;
 
 BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags) {
-    if (!g_unloading && IsHostWindow(hwnd)) {
+    if (!g_unloading && IsHostWindow(hwnd) && RootIsSubclassedMain(hwnd)) {
         return SetLayeredWindowAttributes_Original(hwnd, 0, kHostAlpha, LWA_ALPHA);
     }
     return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
 }
 
 void ApplyBackdrop(HWND hwnd);
-
-bool IsMainWindow(HWND hwnd);
 
 // Transparent black: under the extended DWM frame it shows the backdrop.
 void FillClear(HDC dc, const RECT& rc) {
@@ -316,12 +332,12 @@ void FillClear(HDC dc, const RECT& rc) {
 void ClearMain(HWND main, HDC dc, const RECT& rc) {
     // Layered children are not clipped out of their parent, and the list images under the hosts are
     // not repainted until Task Manager's UI thread is free again, so those areas are left alone.
-    EnumChildWindows(main, [](HWND child, LPARAM dc) -> BOOL {
+    EnumChildWindows(main, [](HWND child, LPARAM param) -> BOOL {
         if (IsHostWindow(child) && IsWindowVisible(child)) {
-            RECT rc;
-            GetWindowRect(child, &rc);
-            MapWindowPoints(nullptr, GetAncestor(child, GA_ROOT), (POINT*)&rc, 2);
-            ExcludeClipRect(reinterpret_cast<HDC>(dc), rc.left, rc.top, rc.right, rc.bottom);
+            RECT host;
+            GetWindowRect(child, &host);
+            MapWindowPoints(nullptr, GetAncestor(child, GA_ROOT), (POINT*)&host, 2);
+            ExcludeClipRect(reinterpret_cast<HDC>(param), host.left, host.top, host.right, host.bottom);
         }
         return TRUE;
     }, reinterpret_cast<LPARAM>(dc));
@@ -483,6 +499,11 @@ void ScheduleRefresh(HWND main) {
     }
     if (!g_refreshStop) {
         g_refreshStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!g_refreshStop) {
+            Wh_Log(L"Refresh event failed: %u", GetLastError());
+            g_refreshThread = nullptr;
+            return;
+        }
     }
     g_refreshThread = CreateThread(nullptr, 0, RefreshThread, main, 0, nullptr);
     if (!g_refreshThread) {
@@ -522,9 +543,9 @@ void StopRefresh() {
 
 // Direct calls: during unload the hooks are already removed; while hooked, the hook forces alpha 1.
 void SetHostsAlpha(HWND main, BYTE alpha) {
-    EnumChildWindows(main, [](HWND child, LPARAM alpha) -> BOOL {
+    EnumChildWindows(main, [](HWND child, LPARAM param) -> BOOL {
         if (IsHostWindow(child)) {
-            SetLayeredWindowAttributes(child, 0, BYTE(alpha), LWA_ALPHA);
+            SetLayeredWindowAttributes(child, 0, BYTE(param), LWA_ALPHA);
         }
         return TRUE;
     }, alpha);
@@ -562,9 +583,6 @@ void RestoreMain(HWND main) {
 }
 
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
-    if (msg == WM_ERASEBKGND) {
-        return 1;  // Painted in RepaintMain; erasing would wipe the list images (see there).
-    }
     if (msg == kUnsubclassMessage) {
         KillTimer(hwnd, kPresentTimer);
         RemoveWindowSubclass(hwnd, MainSubclass, kSubclassId);
@@ -573,6 +591,9 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
     }
     if (g_unloading && msg != WM_NCDESTROY) {
         return DefSubclassProc(hwnd, msg, wp, lp);  // Until the unsubclass message arrives.
+    }
+    if (msg == WM_ERASEBKGND) {
+        return 1;  // Painted in RepaintMain; erasing would wipe the list images (see there).
     }
     switch (msg) {
         case WM_PAINT: {
@@ -616,16 +637,21 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
                 std::lock_guard<std::recursive_mutex> lock(g_mutex);
                 g_subclassed.erase(hwnd);
             }
+            xaml::StopFindingPage(hwnd);
+            xaml::Restore();  // Revokes the handlers: the frames may outlive this window.
+            xaml::Reset();    // A later main window in this process is set up afresh.
             break;
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 void SchedulePresent(HWND main) {
-    if (g_unloading) {
-        return;  // The main window may already be restored; nothing would kill the timer.
+    if (g_unloading || !IsSubclassedMain(main)) {
+        return;  // Only the unsubclass message kills the timer.
     }
-    SetTimer(main, kPresentTimer, 0, PresentPending);
+    if (!SetTimer(main, kPresentTimer, 0, PresentPending)) {
+        PresentPending(main, 0, 0, 0);  // A list on another thread: flushed now, not held back.
+    }
 }
 
 // Ordinary paints (scrolling, live updates) are shown at once: WM_TIMER comes after every other
@@ -652,7 +678,7 @@ ScrollWindowEx_t ScrollWindowEx_Original;
 int WINAPI ScrollWindowEx_Hook(HWND hwnd, int dx, int dy, const RECT* scroll, const RECT* clip, HRGN update,
                                LPRECT updateRect, UINT flags) {
     int result = ScrollWindowEx_Original(hwnd, dx, dy, scroll, clip, update, updateRect, flags);
-    if (IsListWindow(hwnd)) {
+    if (!g_unloading && IsListWindow(hwnd)) {
         InvalidateRect(hwnd, nullptr, FALSE);
     }
     return result;
@@ -730,7 +756,7 @@ LRESULT CALLBACK TrackSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_P
         case WM_NCDESTROY:
             RemoveWindowSubclass(hwnd, TrackSubclass, kSubclassId);
             delete old;
-            FreeWindowSurface(hwnd);
+            FreeWindowSurface(hwnd);  // Not mid-paint: WM_NCDESTROY does not come inside its own paint.
             {
                 std::lock_guard<std::recursive_mutex> lock(g_mutex);
                 g_subclassed.erase(hwnd);
@@ -902,7 +928,12 @@ std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>> g_faces;
 
 std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
     LOGFONTW logFont{};
-    GetObjectW(GetCurrentObject(dc, OBJ_FONT), sizeof(logFont), &logFont);
+    if (!GetObjectW(GetCurrentObject(dc, OBJ_FONT), sizeof(logFont), &logFont)) {
+        return nullptr;  // Drawn by GDI instead.
+    }
+    // Bytes after the name's terminator are not part of the font.
+    size_t nameLength = wcsnlen(logFont.lfFaceName, LF_FACESIZE);
+    std::fill(logFont.lfFaceName + nameLength, logFont.lfFaceName + LF_FACESIZE, L'\0');
     std::wstring key(reinterpret_cast<const wchar_t*>(&logFont), sizeof(logFont) / sizeof(wchar_t));
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     auto it = g_faces.find(key);
@@ -935,9 +966,8 @@ std::shared_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const REC
         return nullptr;
     }
     // Uniscribe draws runs from the current position, which the call then advances.
-    POINT current;
-    if (align & TA_UPDATECP) {
-        GetCurrentPositionEx(dc, &current);
+    POINT current{x, y};
+    if ((align & TA_UPDATECP) && GetCurrentPositionEx(dc, &current)) {
         x = current.x;
         y = current.y;
     }
@@ -1207,13 +1237,17 @@ HDC BeginRedirect(HWND hwnd, HDC realDc) {
     RECT client;
     GetClientRect(hwnd, &client);
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    ListSurface& s = g_surfaces[hwnd];
+    auto [it, inserted] = g_surfaces.try_emplace(hwnd);
+    ListSurface& s = it->second;
     if (s.depth > 0) {
         s.depth++;
         s.wholeDirty = true;
         return s.dc;
     }
     if (client.right <= 0 || client.bottom <= 0 || !EnsureSurface(s, realDc, client.right, client.bottom)) {
+        if (inserted) {
+            g_surfaces.erase(it);  // Nothing allocated; no entry for a window that may never be tracked.
+        }
         return nullptr;
     }
     s.windowDc = realDc;
@@ -1285,7 +1319,7 @@ BeginPaint_t BeginPaint_Original;
 
 HDC WINAPI BeginPaint_Hook(HWND hwnd, LPPAINTSTRUCT ps) {
     HDC dc = BeginPaint_Original(hwnd, ps);
-    if (!dc || g_unloading || !IsListWindow(hwnd)) {
+    if (!dc || g_unloading || !IsListWindow(hwnd) || !RootIsSubclassedMain(hwnd)) {
         return dc;
     }
     HDC surface = BeginRedirect(hwnd, dc);
@@ -1300,7 +1334,7 @@ using EndPaint_t = decltype(&EndPaint);
 EndPaint_t EndPaint_Original;
 
 BOOL WINAPI EndPaint_Hook(HWND hwnd, const PAINTSTRUCT* ps) {
-    if (!g_unloading && IsMainWindow(hwnd)) {
+    if (!g_unloading && IsSubclassedMain(hwnd)) {
         RepaintMain(hwnd, ps);
         return EndPaint_Original(hwnd, ps);
     }
@@ -1320,7 +1354,7 @@ GetDC_t GetDC_Original;
 
 HDC WINAPI GetDC_Hook(HWND hwnd) {
     HDC dc = GetDC_Original(hwnd);
-    if (!dc || !hwnd || g_unloading || !HasClass(hwnd, L"CvChartWindow")) {
+    if (!dc || !hwnd || g_unloading || !HasClass(hwnd, L"CvChartWindow") || !RootIsSubclassedMain(hwnd)) {
         return dc;
     }
     HDC surface = BeginRedirect(hwnd, dc);
@@ -1358,7 +1392,10 @@ int WINAPI ReleaseDC_Hook(HWND hwnd, HDC dc) {
 // vanish until it is extended again, so the main window keeps the whole client area as frame.
 HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hwnd, const MARGINS* margins) {
     if (!g_unloading && margins && IsMainWindow(hwnd)) {
-        g_requestedMargins = *margins;
+        g_requestedMargins = *margins;  // Recorded even before the subclass (set up at creation).
+        if (!IsSubclassedMain(hwnd)) {
+            return DwmExtendFrameIntoClientArea_Original(hwnd, margins);
+        }
         MARGINS whole{-1, -1, -1, -1};
         return DwmExtendFrameIntoClientArea_Original(hwnd, &whole);
     }
@@ -1389,6 +1426,9 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute, LPCVOID va
     if (!g_unloading && attribute == DWMWA_SYSTEMBACKDROP_TYPE && value && size == sizeof(int) &&
         IsMainWindow(hwnd)) {
         g_requestedBackdrop = *static_cast<const int*>(value);
+        if (!IsSubclassedMain(hwnd)) {
+            return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
+        }
         int backdrop = DWMSBT_TRANSIENTWINDOW;
         return DwmSetWindowAttribute_Original(hwnd, attribute, &backdrop, sizeof(backdrop));
     }
@@ -1429,15 +1469,34 @@ CreateWindowExW_t CreateWindowExW_Original;
 
 // Subclassed from creation: until then its background is erased with the opaque class brush, which
 // shows during the open animation.
-void SubclassMain(HWND hwnd) {
-    if (SetWindowSubclass(hwnd, MainSubclass, kSubclassId, 0)) {
-        std::lock_guard<std::recursive_mutex> lock(g_mutex);
-        g_subclassed.insert(hwnd);
+// Everything else done to the main window is undone from its unsubclass message, so nothing else is
+// done when this fails.
+bool SubclassMain(HWND hwnd) {
+    if (!SetWindowSubclass(hwnd, MainSubclass, kSubclassId, 0)) {
+        Wh_Log(L"Main window subclass failed");
+        return false;
     }
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    g_subclassed.insert(hwnd);
+    return true;
+}
+
+// The XAML handlers are revoked from the main window's unsubclass message, so they are only added
+// on a thread whose main window is subclassed: otherwise they could outlive the module.
+bool MainSubclassedOnThisThread() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    for (HWND hwnd : g_subclassed) {
+        if (IsMainWindow(hwnd) && GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Applied as soon as the main window exists, so it never shows its opaque first frames. Task
 // Manager creates it through CreateWindowInBand(Ex), other windows go through CreateWindowExW.
+// May run twice for one window (CreateWindowExW can reach CreateWindowInBandEx): harmless, the
+// subclass entry is replaced, the set ignores the duplicate and g_brushCleared stops a second clear.
 void OnWindowCreated(HWND hwnd) {
     if (g_unloading) {
         return;
@@ -1445,14 +1504,16 @@ void OnWindowCreated(HWND hwnd) {
     if (!hwnd) {
         return;
     }
-    if (IsMainWindow(hwnd)) {
+    if (IsMainWindow(hwnd) && SubclassMain(hwnd)) {
         ApplyBackdrop(hwnd);
-        SubclassMain(hwnd);
     }
-    // The application resources exist once the first island bridge is created.
+    // The application resources exist once the first island bridge is created. Only the main
+    // window's own islands: g_brushes belongs to its UI thread.
     WCHAR name[64];
+    HWND root = GetAncestor(hwnd, GA_ROOT);
     if (GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
-        wcscmp(name, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0) {
+        wcscmp(name, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0 && root &&
+        IsSubclassedMain(root) && GetWindowThreadProcessId(root, nullptr) == GetCurrentThreadId()) {
         xaml::ClearPageBackgroundBrush();
     }
 }
@@ -1673,15 +1734,19 @@ void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) 
         }
     }
     auto token = page.Loaded([](const winrt::Windows::Foundation::IInspectable& sender, const wux::RoutedEventArgs&) {
-        auto element = sender.as<wux::FrameworkElement>();
-        for (auto it = g_pendingLoads.begin(); it != g_pendingLoads.end(); ++it) {
-            if (it->page.get() == element) {
-                element.Loaded(it->loaded);
-                g_pendingLoads.erase(it);
-                break;
+        try {
+            auto element = sender.as<wux::FrameworkElement>();
+            for (auto it = g_pendingLoads.begin(); it != g_pendingLoads.end(); ++it) {
+                if (it->page.get() == element) {
+                    element.Loaded(it->loaded);
+                    g_pendingLoads.erase(it);
+                    break;
+                }
             }
+            OnPageLoaded(element);
+        } catch (...) {
+            Wh_Log(L"Loaded: %08X", winrt::to_hresult());
         }
-        OnPageLoaded(element);
     });
     g_pendingLoads.push_back({winrt::make_weak(page), token});
 }
@@ -1716,7 +1781,7 @@ void** WINAPI ContentFrame_Hook(void* self, void** result) {
     try {
         wux::Controls::Frame frame{nullptr};
         winrt::copy_from_abi(frame, *returned);
-        if (frame) {
+        if (frame && MainSubclassedOnThisThread()) {
             ClearPageBackgroundBrush();
             WatchFrame(frame);
         }
@@ -1831,10 +1896,12 @@ void CALLBACK FindPageNow(HWND main, UINT, UINT_PTR id, DWORD) {
     if (g_unloading || IsIconic(main) || IsZoomed(main) || IsSnapped(main) || g_resizedMain) {
         return;  // The header turns transparent at the next page switch.
     }
+    if (!SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, PutSizeBackNow)) {
+        return;  // Nothing would put the size back.
+    }
     GetWindowRect(main, &g_resizedFrom);
     g_resizedMain = main;
     g_findFrame = true;
-    SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, PutSizeBackNow);
     // Wider, not taller: the pages sit in a ScrollViewer, unbounded vertically.
     SetWindowPos(main, nullptr, 0, 0, g_resizedFrom.right - g_resizedFrom.left + 1,
                  g_resizedFrom.bottom - g_resizedFrom.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1851,40 +1918,63 @@ void FindCurrentPage(HWND main) {
     }
 }
 
+void Reset() {
+    if (!g_backgrounds) {
+        g_backgrounds.emplace();
+    }
+}
+
 // Puts back every changed value. UI thread (the main window's unsubclass message).
 void Restore() {
     if (!g_backgrounds) {
         return;  // Already restored.
     }
-    try {
-        for (auto& cleared : *g_backgrounds) {
+    // Item by item: one disconnected element must not leave the rest transparent.
+    for (auto& cleared : *g_backgrounds) {
+        try {
             if (auto element = cleared.element.get()) {
                 if (cleared.value == wux::DependencyProperty::UnsetValue()) {
                     element.ClearValue(cleared.property);
+                } else if (auto binding = cleared.value.try_as<wux::Data::BindingExpression>()) {
+                    if (auto target = element.try_as<wux::FrameworkElement>()) {
+                        target.SetBinding(cleared.property, binding.ParentBinding());
+                    }
                 } else {
                     element.SetValue(cleared.property, cleared.value);
                 }
             }
+        } catch (...) {
+            Wh_Log(L"Background restore: %08X", winrt::to_hresult());
         }
-        // Reversed: a retried clear records a brush again, after it was already made transparent.
-        for (auto it = g_brushes.rbegin(); it != g_brushes.rend(); ++it) {
-            auto& cleared = *it;
-            if (auto brush = cleared.brush.get()) {
-                brush.Color(cleared.color);
-            }
-        }
-    } catch (...) {
-        Wh_Log(L"XAML restore: %08X", winrt::to_hresult());
     }
+    // Reversed: a retried clear records a brush again, after it was already made transparent.
+    for (auto it = g_brushes.rbegin(); it != g_brushes.rend(); ++it) {
+        try {
+            if (auto brush = it->brush.get()) {
+                brush.Color(it->color);
+            }
+        } catch (...) {
+            Wh_Log(L"Brush restore: %08X", winrt::to_hresult());
+        }
+    }
+    // Each revocation on its own: XAML may be torn down, and nothing may escape the window procedure.
     for (auto& watched : g_frames) {
-        if (auto frame = watched.frame.get()) {
-            frame.Navigated(watched.navigated);
+        try {
+            if (auto frame = watched.frame.get()) {
+                frame.Navigated(watched.navigated);
+            }
+        } catch (...) {
+            Wh_Log(L"Navigated revoke: %08X", winrt::to_hresult());
         }
     }
     g_frames.clear();
     for (auto& pending : g_pendingLoads) {
-        if (auto page = pending.page.get()) {
-            page.Loaded(pending.loaded);
+        try {
+            if (auto page = pending.page.get()) {
+                page.Loaded(pending.loaded);
+            }
+        } catch (...) {
+            Wh_Log(L"Loaded revoke: %08X", winrt::to_hresult());
         }
     }
     g_pendingLoads.clear();
@@ -1902,8 +1992,10 @@ namespace {
 // already, so it is set up on its UI thread through a one-off WH_CALLWNDPROC hook. The pages shown
 // are found through FindCurrentPage.
 void SetUpRunning(HWND main) {
+    if (!SubclassMain(main)) {
+        return;
+    }
     ApplyBackdrop(main);
-    SubclassMain(main);
     SetHostsAlpha(main, kHostAlpha);
     xaml::ClearPageBackgroundBrush();
     xaml::FindCurrentPage(main);
@@ -2002,7 +2094,11 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    SetUpRunningTaskManager();
+    if (kUnsubclassMessage && kSetUpMessage) {
+        SetUpRunningTaskManager();
+    } else {
+        Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
+    }
 }
 
 void Wh_ModBeforeUninit() {
@@ -2010,11 +2106,9 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    g_unloading = true;
-    // Each window undoes its changes on its own thread; once this returns MainSubclass cannot run, so
-    // no new refresh can start.
+    // The refresh thread was stopped in Wh_ModBeforeUninit. Each window undoes its changes on its own
+    // thread.
     RemoveSubclasses();
-    StopRefresh();
     FreeAllSurfaces();
     ReleaseText();
 }
