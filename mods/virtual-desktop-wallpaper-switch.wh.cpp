@@ -2,7 +2,7 @@
 // @id              virtual-desktop-wallpaper-switch
 // @name            Virtual Desktop Wallpaper Switch
 // @description     Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.
-// @version         1.1.0
+// @version         1.2.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/FluxDesk
@@ -21,6 +21,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 
 ### Key Features
 * **Per-Desktop Wallpapers**: Assigns individual background images per virtual workspace from a folder or specific overrides.
+* **Cycle & Refresh Hotkeys**: Optional global shortcuts to cycle only the active desktop's wallpaper through the folder or immediately re-shuffle and re-apply wallpapers across all desktops.
 * **Touchpad Preloading**: Proactively pre-warms the Windows thumbnail cache for left and right adjacent virtual desktops after switches and assignments so 4-finger touchpad swipe transitions have adjacent wallpaper thumbnails ready without blank frames.
 * **Persistent Wallpaper Backup**: Safely saves original desktop wallpaper paths to Windhawk mod storage before any assignment is applied, ensuring your original backgrounds can be restored even across Explorer restarts or reboots.
 * **Isolated Tool Mod Design**: Runs as a dedicated background tool mod process (`windhawk.exe`) making COM calls to the Immersive Shell, guaranteeing Explorer stability with zero in-process hooks.
@@ -30,6 +31,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 * **Restoration on Exit**: When `restoreOriginalOnUnload` is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.
 * **Position Sync & Cloned Overrides**: Assignments follow desktop positions when desktops are created, removed, or reordered. If a newly created unassigned desktop inherits an override wallpaper from the active desktop, the mod reverts it to the pre-mod baseline wallpaper (without creating a per-desktop backup for that new desktop).
 * **Thumbnail Cache Pre-warming**: Calling `IThumbnailCache::GetThumbnail` (`WTS_EXTRACT`) stores thumbnails for adjacent desktop wallpapers in Windows' local thumbnail cache (`%LocalAppData%\Microsoft\Windows\Explorer\thumbcache_*.db`). Windows manages and evicts this cache automatically, and cached entries persist after the mod is unloaded.
+* **Optional Global Hotkeys**: When `cycleWallpaperHotkey` or `refreshWallpapersHotkey` is configured, the mod registers the shortcut via Win32 `RegisterHotKey` on its background window while active and unregisters it on unload or settings reload. Both hotkeys default to empty (disabled).
 
 ### Compatibility Note
 * Designed specifically for Windows 11 Version 24H2 and newer (Build 26100+).
@@ -62,6 +64,12 @@ Source code, issue tracker & roadmap: [GitHub Repository](https://github.com/Dev
 - restoreOriginalOnUnload: true
   $name: Restore Original Wallpapers on Exit
   $description: 'Restore original desktop wallpapers when the mod is disabled or unloaded.'
+- cycleWallpaperHotkey: ""
+  $name: Cycle Active Desktop Wallpaper Hotkey
+  $description: 'Optional global shortcut to switch the active virtual desktop to the next wallpaper in the folder (e.g. "Ctrl+Alt+N" or "Ctrl+Shift+Right"). Leave empty to disable.'
+- refreshWallpapersHotkey: ""
+  $name: Refresh All Wallpapers Hotkey
+  $description: 'Optional global shortcut to re-scan the folder, re-shuffle (if enabled), and re-apply wallpapers across all virtual desktops (e.g. "Ctrl+Alt+R"). Leave empty to disable.'
 */
 // ==/WindhawkModSettings==
 
@@ -77,8 +85,10 @@ Source code, issue tracker & roadmap: [GitHub Repository](https://github.com/Dev
 
 #include <algorithm>
 #include <atomic>
+#include <cwctype>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -115,6 +125,9 @@ constexpr UINT WM_APP_DESKTOP_SWITCHED = WM_APP + 104;
 constexpr UINT_PTR TIMER_CONNECT = 1001;
 constexpr UINT_PTR TIMER_APPLY_DEBOUNCE = 1002;
 constexpr UINT_PTR TIMER_PREWARM = 1003;
+
+constexpr int HOTKEY_ID_CYCLE_WALLPAPER = 1;
+constexpr int HOTKEY_ID_REFRESH_WALLPAPERS = 2;
 
 constexpr PCWSTR SYSTEM_DEFAULT_WALLPAPER_TAG = L"__SYSTEM_DEFAULT__";
 constexpr PCWSTR BASELINE_WALLPAPER_KEY = L"__BASELINE_WALLPAPER__";
@@ -209,12 +222,15 @@ inline bool IsDisconnectedHr(HRESULT hr) {
 struct Settings {
     std::wstring wallpaperFolder;
     std::wstring desktopOverrides[4];
+    std::wstring cycleWallpaperHotkey;
+    std::wstring refreshWallpapersHotkey;
     bool shuffle = true;
     bool restoreOriginalOnUnload = true;
 } g_settings;
 
 std::vector<std::wstring> g_folderWallpapers;
 std::vector<std::wstring> g_effectiveFolderWallpapers;
+std::vector<std::pair<UINT, std::wstring>> g_cycledWallpapers;
 std::vector<std::wstring> g_seenDesktopGuids;
 std::vector<std::wstring> g_warmedThumbnails;
 std::vector<std::wstring> g_prewarmQueue;
@@ -329,9 +345,12 @@ void LoadSettings() {
 
     g_settings.shuffle = Wh_GetIntSetting(L"shuffle") != 0;
     g_settings.restoreOriginalOnUnload = Wh_GetIntSetting(L"restoreOriginalOnUnload") != 0;
+    g_settings.cycleWallpaperHotkey = WindhawkUtils::StringSetting(Wh_GetStringSetting(L"cycleWallpaperHotkey")).get();
+    g_settings.refreshWallpapersHotkey = WindhawkUtils::StringSetting(Wh_GetStringSetting(L"refreshWallpapersHotkey")).get();
 
     g_folderWallpapers.clear();
     g_effectiveFolderWallpapers.clear();
+    g_cycledWallpapers.clear();
     ClearPrewarmState();
 
     if (!g_settings.wallpaperFolder.empty()) {
@@ -436,19 +455,201 @@ bool HasAnyConfiguredWallpaper() {
 }
 
 std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
+    std::wstring baseTarget;
     if (index < ARRAYSIZE(g_settings.desktopOverrides) &&
         !g_settings.desktopOverrides[index].empty()) {
-        return g_settings.desktopOverrides[index];
-    }
-
-    if (!g_effectiveFolderWallpapers.empty()) {
-        const std::wstring& picked =
-            g_effectiveFolderWallpapers[folderCursor % g_effectiveFolderWallpapers.size()];
+        baseTarget = g_settings.desktopOverrides[index];
+    } else if (!g_effectiveFolderWallpapers.empty()) {
+        baseTarget = g_effectiveFolderWallpapers[folderCursor % g_effectiveFolderWallpapers.size()];
         folderCursor++;
-        return picked;
     }
 
-    return L"";
+    for (const auto& cycled : g_cycledWallpapers) {
+        if (cycled.first == index && !cycled.second.empty()) {
+            return cycled.second;
+        }
+    }
+
+    return baseTarget;
+}
+
+std::wstring TrimUpperToken(std::wstring token) {
+    auto isSpace = [](wchar_t ch) {
+        return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n';
+    };
+    while (!token.empty() && isSpace(token.front())) token.erase(token.begin());
+    while (!token.empty() && isSpace(token.back())) token.pop_back();
+    for (wchar_t& ch : token) {
+        ch = static_cast<wchar_t>(std::towupper(ch));
+    }
+    return token;
+}
+
+UINT ParseHotkeyTokenKey(const std::wstring& upper) {
+    if (upper.size() == 1) {
+        wchar_t ch = upper[0];
+        if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
+            return static_cast<UINT>(ch);
+        }
+        switch (ch) {
+            case L'-': return VK_OEM_MINUS;
+            case L'=': return VK_OEM_PLUS;
+            case L'[': return VK_OEM_4;
+            case L']': return VK_OEM_6;
+            case L';': return VK_OEM_1;
+            case L'\'': return VK_OEM_7;
+            case L',': return VK_OEM_COMMA;
+            case L'.': return VK_OEM_PERIOD;
+            case L'/': return VK_OEM_2;
+            case L'\\': return VK_OEM_5;
+            case L'`': return VK_OEM_3;
+        }
+        return 0;
+    }
+
+    if (upper[0] == L'F' && upper.size() <= 3) {
+        bool allDigits = true;
+        int fNum = 0;
+        for (size_t i = 1; i < upper.size(); i++) {
+            if (upper[i] < L'0' || upper[i] > L'9') {
+                allDigits = false;
+                break;
+            }
+            fNum = fNum * 10 + (upper[i] - L'0');
+        }
+        if (allDigits && fNum >= 1 && fNum <= 24) {
+            return static_cast<UINT>(VK_F1 + (fNum - 1));
+        }
+    }
+
+    struct KeyEntry {
+        PCWSTR name;
+        UINT vk;
+    };
+    static constexpr KeyEntry KEY_MAP[] = {
+        {L"SPACE", VK_SPACE},
+        {L"TAB", VK_TAB},
+        {L"ENTER", VK_RETURN},
+        {L"RETURN", VK_RETURN},
+        {L"ESC", VK_ESCAPE},
+        {L"ESCAPE", VK_ESCAPE},
+        {L"BACKSPACE", VK_BACK},
+        {L"BACK", VK_BACK},
+        {L"DELETE", VK_DELETE},
+        {L"DEL", VK_DELETE},
+        {L"INSERT", VK_INSERT},
+        {L"INS", VK_INSERT},
+        {L"HOME", VK_HOME},
+        {L"END", VK_END},
+        {L"PAGEUP", VK_PRIOR},
+        {L"PGUP", VK_PRIOR},
+        {L"PAGEDOWN", VK_NEXT},
+        {L"PGDN", VK_NEXT},
+        {L"LEFT", VK_LEFT},
+        {L"RIGHT", VK_RIGHT},
+        {L"UP", VK_UP},
+        {L"DOWN", VK_DOWN},
+        {L"PAUSE", VK_PAUSE},
+        {L"PRINTSCREEN", VK_SNAPSHOT},
+        {L"PRTSC", VK_SNAPSHOT},
+        {L"SNAPSHOT", VK_SNAPSHOT},
+        {L"PLUS", VK_OEM_PLUS},
+        {L"MINUS", VK_OEM_MINUS},
+        {L"COMMA", VK_OEM_COMMA},
+        {L"PERIOD", VK_OEM_PERIOD},
+    };
+    for (const auto& entry : KEY_MAP) {
+        if (upper == entry.name) {
+            return entry.vk;
+        }
+    }
+    return 0;
+}
+
+bool ParseHotkeyString(const std::wstring& raw, UINT& outMods, UINT& outVk) {
+    outMods = 0;
+    outVk = 0;
+    std::wstring trimmed = TrimUpperToken(raw);
+    if (trimmed.empty()) {
+        return false;
+    }
+
+    size_t start = 0;
+    while (start <= trimmed.size()) {
+        size_t plusPos = trimmed.find(L'+', start);
+        std::wstring part = (plusPos == std::wstring::npos)
+                                ? trimmed.substr(start)
+                                : trimmed.substr(start, plusPos - start);
+        std::wstring tok = TrimUpperToken(part);
+        if (tok.empty()) {
+            return false;
+        }
+
+        if (tok == L"CTRL" || tok == L"CONTROL") {
+            outMods |= MOD_CONTROL;
+        } else if (tok == L"ALT") {
+            outMods |= MOD_ALT;
+        } else if (tok == L"SHIFT") {
+            outMods |= MOD_SHIFT;
+        } else if (tok == L"WIN" || tok == L"WINDOWS") {
+            outMods |= MOD_WIN;
+        } else {
+            if (outVk != 0) {
+                return false;
+            }
+            outVk = ParseHotkeyTokenKey(tok);
+            if (outVk == 0) {
+                return false;
+            }
+        }
+
+        if (plusPos == std::wstring::npos) {
+            break;
+        }
+        start = plusPos + 1;
+    }
+
+    return outVk != 0 && (outMods != 0 || (outVk >= VK_F1 && outVk <= VK_F24));
+}
+
+void UnregisterHotkeys(HWND hWnd) {
+    if (!hWnd) return;
+    UnregisterHotKey(hWnd, HOTKEY_ID_CYCLE_WALLPAPER);
+    UnregisterHotKey(hWnd, HOTKEY_ID_REFRESH_WALLPAPERS);
+}
+
+void UpdateRegisteredHotkeys(HWND hWnd) {
+    if (!hWnd) return;
+    UnregisterHotkeys(hWnd);
+
+    struct HotkeyConfig {
+        int id;
+        PCWSTR settingName;
+        const std::wstring& value;
+    };
+    const HotkeyConfig configs[] = {
+        {HOTKEY_ID_CYCLE_WALLPAPER, L"cycleWallpaperHotkey", g_settings.cycleWallpaperHotkey},
+        {HOTKEY_ID_REFRESH_WALLPAPERS, L"refreshWallpapersHotkey", g_settings.refreshWallpapersHotkey},
+    };
+
+    for (const auto& cfg : configs) {
+        std::wstring trimmed = TrimUpperToken(cfg.value);
+        if (trimmed.empty()) {
+            continue;
+        }
+        UINT mods = 0;
+        UINT vk = 0;
+        if (!ParseHotkeyString(cfg.value, mods, vk)) {
+            Wh_Log(L"Ignoring invalid hotkey for %s: %s", cfg.settingName, cfg.value.c_str());
+            continue;
+        }
+        if (!RegisterHotKey(hWnd, cfg.id, mods | MOD_NOREPEAT, vk)) {
+            Wh_Log(L"Failed to register hotkey %s='%s' (err=%lu)",
+                   cfg.settingName, cfg.value.c_str(), GetLastError());
+        } else {
+            Wh_Log(L"Registered hotkey %s='%s'", cfg.settingName, cfg.value.c_str());
+        }
+    }
 }
 
 BOOL CALLBACK CollectMonitorWidthProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lParam) {
@@ -752,6 +953,109 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     }
 }
 
+void CycleActiveDesktopWallpaper(IVirtualDesktopManagerInternal* pMgr) {
+    if (!pMgr) return;
+    if (g_effectiveFolderWallpapers.empty()) {
+        Wh_Log(L"Cycle hotkey ignored: no folder wallpapers available");
+        return;
+    }
+
+    Microsoft::WRL::ComPtr<IVirtualDesktop> pCurrent;
+    HRESULT hrCur = pMgr->GetCurrentDesktop(&pCurrent);
+    if (FAILED(hrCur) || !pCurrent) {
+        if (IsDisconnectedHr(hrCur) && g_hWndMsg) {
+            PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
+        }
+        return;
+    }
+
+    GUID currentId{};
+    if (FAILED(pCurrent->GetId(&currentId))) {
+        return;
+    }
+    WCHAR guidStr[40] = {0};
+    StringFromGUID2(currentId, guidStr, ARRAYSIZE(guidStr));
+
+    UINT currentIndex = UINT_MAX;
+    Microsoft::WRL::ComPtr<IObjectArray> pDesktops;
+    HRESULT hrDesktops = pMgr->GetDesktops(&pDesktops);
+    if (SUCCEEDED(hrDesktops) && pDesktops) {
+        UINT count = 0;
+        pDesktops->GetCount(&count);
+        for (UINT i = 0; i < count; i++) {
+            Microsoft::WRL::ComPtr<IVirtualDesktop> pDesktop;
+            if (SUCCEEDED(pDesktops->GetAt(i, IID_IVirtualDesktop, &pDesktop)) && pDesktop) {
+                GUID id{};
+                if (SUCCEEDED(pDesktop->GetId(&id)) && InlineIsEqualGUID(id, currentId)) {
+                    currentIndex = i;
+                    break;
+                }
+            }
+        }
+    } else if (IsDisconnectedHr(hrDesktops) && g_hWndMsg) {
+        PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
+        return;
+    }
+
+    std::wstring currentWallpaper = GetDesktopWallpaperPath(pCurrent.Get());
+    if (guidStr[0] != L'\0' && GetStoredOriginal(guidStr).empty()) {
+        Wh_SetStringValue(
+            guidStr,
+            currentWallpaper.empty() ? SYSTEM_DEFAULT_WALLPAPER_TAG : currentWallpaper.c_str());
+    }
+    if (GetStoredOriginal(BASELINE_WALLPAPER_KEY).empty()) {
+        Wh_SetStringValue(
+            BASELINE_WALLPAPER_KEY,
+            currentWallpaper.empty() ? SYSTEM_DEFAULT_WALLPAPER_TAG : currentWallpaper.c_str());
+    }
+
+    size_t nextIdx = 0;
+    for (size_t i = 0; i < g_effectiveFolderWallpapers.size(); i++) {
+        if (_wcsicmp(currentWallpaper.c_str(), g_effectiveFolderWallpapers[i].c_str()) == 0) {
+            nextIdx = (i + 1) % g_effectiveFolderWallpapers.size();
+            break;
+        }
+    }
+
+    const std::wstring& nextWallpaper = g_effectiveFolderWallpapers[nextIdx];
+    if (_wcsicmp(currentWallpaper.c_str(), nextWallpaper.c_str()) != 0) {
+        HRESULT hrSet = ApplyWallpaperPath(pMgr, pCurrent.Get(), nextWallpaper);
+        if (IsDisconnectedHr(hrSet)) {
+            if (g_hWndMsg) PostMessageW(g_hWndMsg, WM_APP_RECONNECT, 0, 0);
+            return;
+        }
+        if (FAILED(hrSet)) {
+            return;
+        }
+    }
+
+    if (currentIndex != UINT_MAX) {
+        bool updated = false;
+        for (auto& cycled : g_cycledWallpapers) {
+            if (cycled.first == currentIndex) {
+                cycled.second = nextWallpaper;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated) {
+            g_cycledWallpapers.emplace_back(currentIndex, nextWallpaper);
+        }
+    }
+
+    Wh_Log(L"Cycled desktop %u wallpaper -> %s",
+           currentIndex == UINT_MAX ? 0u : (currentIndex + 1),
+           nextWallpaper.c_str());
+}
+
+void RefreshAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
+    if (!pMgr) return;
+    LoadSettings();
+    ApplyAllWallpapers(pMgr);
+    Wh_Log(L"Refreshed all desktop wallpapers (%zu folder wallpapers loaded)",
+           g_effectiveFolderWallpapers.size());
+}
+
 void RestoreOriginalWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     if (!pMgr) return;
 
@@ -985,10 +1289,28 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             KillTimer(hWnd, TIMER_APPLY_DEBOUNCE);
             KillTimer(hWnd, TIMER_PREWARM);
             LoadSettings();
+            UpdateRegisteredHotkeys(hWnd);
             if (g_pDesktopManager) {
                 ApplyAllWallpapers(g_pDesktopManager);
             }
             return 0;
+
+        case WM_HOTKEY:
+            if (wParam == HOTKEY_ID_CYCLE_WALLPAPER) {
+                if (g_pDesktopManager) {
+                    CycleActiveDesktopWallpaper(g_pDesktopManager);
+                }
+                return 0;
+            } else if (wParam == HOTKEY_ID_REFRESH_WALLPAPERS) {
+                KillTimer(hWnd, TIMER_APPLY_DEBOUNCE);
+                KillTimer(hWnd, TIMER_PREWARM);
+                if (g_pDesktopManager) {
+                    RefreshAllWallpapers(g_pDesktopManager);
+                }
+                UpdateRegisteredHotkeys(hWnd);
+                return 0;
+            }
+            break;
 
         case WM_APP_DESKTOPS_CHANGED:
             // Debounce rapid create/destroy/reorder bursts so Task View animations settle first.
@@ -1010,6 +1332,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             return 0;
 
         case WM_DESTROY:
+            UnregisterHotkeys(hWnd);
             KillTimer(hWnd, TIMER_CONNECT);
             KillTimer(hWnd, TIMER_APPLY_DEBOUNCE);
             KillTimer(hWnd, TIMER_PREWARM);
@@ -1064,6 +1387,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     LoadSettings();
+    UpdateRegisteredHotkeys(g_hWndMsg);
 
     // Start event-driven connection attempt without blocking message processing
     SetTimer(g_hWndMsg, TIMER_CONNECT, 50, nullptr);
@@ -1095,6 +1419,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     if (g_hWndMsg) {
+        UnregisterHotkeys(g_hWndMsg);
         KillTimer(g_hWndMsg, TIMER_CONNECT);
         KillTimer(g_hWndMsg, TIMER_APPLY_DEBOUNCE);
         KillTimer(g_hWndMsg, TIMER_PREWARM);
