@@ -6,9 +6,9 @@
 // @description     Adds WinUI-style opening and closing animations to classic Win32 context menus and, optionally, ComboBox dropdowns in Windows 11
 // @description:pt  Adiciona animações de abertura e fechamento no estilo WinUI aos menus de contexto Win32 clássicos e, opcionalmente, às listas de ComboBox no Windows 11
 // @description:es  Agrega animaciones de apertura y cierre al estilo WinUI a los menús contextuales clásicos de Win32 y, opcionalmente, a las listas de ComboBox en Windows 11
-// @version         1.0.2
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.2.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         *
 // @compilerOptions -lgdi32 -lcomctl32 -ldwmapi -ldcomp -ld2d1
 // @license         MIT
@@ -105,8 +105,8 @@
 
 // ==WindhawkModReadme==
 /*
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20Menus.gif)
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20ComboBox.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20Menus.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20ComboBox.gif)
 # WinUI Context Menu Animation
 
 ## English
