@@ -36,9 +36,9 @@ Tired of Windows Settings and Control Panel forcing you to hunt through menus ju
   - **Filesystem locations scanned:** The app's `InstallLocation`, target `.exe`, and clicked `.lnk` shortcuts; `%AppData%` (`Roaming`), `%LocalAppData%`, `%LocalAppData%Low`, `%LocalAppData%\Programs`, `%ProgramData%`, `Program Files`, `Program Files (x86)`, User and All-Users Start Menu `Programs`, User and Public `Desktop`, User `Documents`, and `%LocalAppData%\Packages\<PackageFamilyName>` (when uninstalling MSIX / Store apps).
   - **Registry locations scanned:** Orphaned `Uninstall` entry (`HKCU` / `HKLM`), `HKCU\Software`, `HKLM\SOFTWARE`, `HKLM\SOFTWARE\WOW6432Node`, `HKLM\SYSTEM\CurrentControlSet\Services` (matched strictly by verified non-OS `ImagePath`), `HKLM` and `HKCU` `...\CurrentVersion\App Paths`, Startup `Run` / `RunOnce` (`HKCU`, `HKLM`, `WOW6432Node`), `RegisteredApplications` (`HKCU`, `HKLM`), and `HKCU\...\Shell\MuiCache`.
   - **Pre-checked vs unchecked defaults:** Only leftovers backed by hard path or identity evidence (`InstallLocation` remnants, app `.exe`, clicked `.lnk`, exact MSIX `Packages\<PFN>` folder, orphaned `Uninstall` key, path-verified `Services` `ImagePath`, path-verified `App Paths`, and `Run`/`RunOnce`/`RegisteredApplications`/`MuiCache` values pointing directly to the uninstalled binary or folder) are **pre-checked**. Pure name-token matches in `AppData`, `ProgramData`, `Program Files`, `Start Menu`, `Desktop`, `Documents`, `HKCU\Software`, `HKLM\SOFTWARE`, and non-path-verified `App Paths` / `Startup` entries stay **unchecked by default** so sibling versions (for example `2023.3` vs `2024.1`) or personal files require explicit opt-in.
-  - **Recycle Bin vs permanent removal:** Checked leftover **files and folders** in the checklist move to the **Windows Recycle Bin** (so you can still restore them), whereas checked **Registry keys and values** are removed **permanently**. **Skip Cleanup** is the default checklist button (`Enter` skips cleanup unless you explicitly focus or click **Clean Checked**).
+  - **Recycle Bin vs permanent removal:** Checked leftover **files and folders** in the checklist move to the **Windows Recycle Bin** (and Windows shows a confirmation warning if an item is too large or the Recycle Bin is disabled before deleting permanently), whereas checked **Registry keys and values** are removed **permanently**. **Skip Cleanup** is the default checklist button (`Enter` skips cleanup unless you explicitly focus or click **Clean Checked**).
 
-![Geek Mode Interactive Leftover Checklist](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-checklist-v2.png)
+![Geek Mode Interactive Leftover Checklist](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-checklist-v3.png)
 
 ## Ctrl/Shift Batch Multi-Select
 Select two or more shortcuts or apps with `Ctrl` or `Shift` and right-click to see **Uninstall all (N apps)**. Duplicates pointing to the same installed app are automatically merged, Windows Installer (`.msi`) tasks are queued sequentially so they never collide, and you can choose interactive or quiet batch mode right from the prompt.
@@ -54,7 +54,7 @@ Select two or more shortcuts or apps with `Ctrl` or `Shift` and right-click to s
 ![Clean Uninstallation Summary](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-summary-v2.png)
 
 ## Built-In Safety Protections & UAC Disclosure
-Core Windows executables, OS Store packages, protected system folders (`Windows`, `WindowsApps`, `Package Cache`, `$Recycle.Bin`, and `OneDrive` root folders), `Windows\System32` / `svchost.exe` services, and critical Windows Registry hives are strictly protected against modification or deletion. Removing leftovers under system-wide locations (`Program Files`, `ProgramData`, `HKLM`) triggers standard Windows UAC prompts (`IFileOperation` / `regedit.exe /s`), unless `explorer.exe` itself is already running as Administrator (in which case machine-wide cleanups run directly without an extra UAC prompt).
+Core Windows executables, OS Store packages, protected system folders (`Windows`, `WindowsApps`, `Package Cache`, `$Recycle.Bin`, and `OneDrive` root folders), `Windows\System32` / `svchost.exe` services, and critical Windows Registry hives are strictly protected against modification or deletion. Protected file deletions under `Program Files` or `ProgramData` use Explorer's elevated `IFileOperation` COM moniker (which Windows auto-approves for Administrators at default UAC settings, while prompting Standard users), whereas machine Registry edits (`HKLM` / `HKCR`) invoke `regedit.exe /s` with `"runas"` and show a UAC prompt unless `explorer.exe` is already running elevated.
 */
 // ==/WindhawkModReadme==
 
@@ -62,7 +62,7 @@ Core Windows executables, OS Store packages, protected system folders (`Windows`
 /*
 - clean_permanently: false
   $name: Default to Clean Permanently (Geek Mode)
-  $description: Deep-scan AppData, ProgramData, and Registry with an interactive checklist before cleanup (files go to Recycle Bin; Registry cleanup is permanent).
+  $description: Deep-scan AppData, ProgramData, and Registry with an interactive checklist before cleanup (files move to Recycle Bin unless Windows confirms permanent delete; Registry cleanup is permanent).
 - remember_preference: false
   $name: Remember my preference
   $description: Skip the mode dialog and apply the default mode above automatically (hold Shift while clicking Uninstall to show the dialog again).
@@ -1750,7 +1750,8 @@ void UnregisterActiveIocp(HANDLE hIocp) {
         g_activeIocps.end());
 }
 
-[[maybe_unused]] void WakeAllActiveIocps() {
+#ifndef NCU_WH_UNIT_TEST
+void WakeAllActiveIocps() {
     std::lock_guard<std::mutex> lock(g_activeIocpMutex);
     for (HANDLE hIocp : g_activeIocps) {
         if (hIocp) {
@@ -1758,6 +1759,7 @@ void UnregisterActiveIocp(HANDLE hIocp) {
         }
     }
 }
+#endif
 
 bool WaitProcessOrStop(HANDLE hProc, DWORD timeoutMs) {
     if (!hProc) return true;
@@ -1781,20 +1783,6 @@ void UnregisterActiveDialog(HWND hDlg) {
     g_activeDialogs.erase(
         std::remove(g_activeDialogs.begin(), g_activeDialogs.end(), hDlg),
         g_activeDialogs.end());
-}
-
-[[maybe_unused]] void CloseAllActiveDialogs() {
-    std::vector<HWND> snapshot;
-    {
-        std::lock_guard<std::mutex> lock(g_activeDialogsMutex);
-        snapshot = g_activeDialogs;
-    }
-    for (HWND hDlg : snapshot) {
-        if (IsWindow(hDlg)) {
-            PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
-            PostMessageW(hDlg, WM_CLOSE, 0, 0);
-        }
-    }
 }
 
 std::wstring ToLowerW(std::wstring s) {
@@ -2095,19 +2083,6 @@ bool RenderEmbeddedIconWithWic(UINT targetSize, HBITMAP* outArgbBmp, std::vector
     pScaled->Release();
     pFactory->Release();
     return anyOk;
-}
-
-[[maybe_unused]] void FreeAllIconResources() {
-    std::lock_guard<std::mutex> lock(g_iconMutex);
-    for (auto& kv : g_iconCache.classicBitmaps) {
-        if (kv.second) DeleteObject(kv.second);
-    }
-    g_iconCache.classicBitmaps.clear();
-    for (HBITMAP hBmp : g_iconCache.retiredBitmaps) {
-        if (hBmp) DeleteObject(hBmp);
-    }
-    g_iconCache.retiredBitmaps.clear();
-    g_iconCache.modernPngs.clear();
 }
 
 HBITMAP GetClassicMenuIconBitmap(UINT dpi, const ModSettings& settings) {
@@ -2754,6 +2729,69 @@ double token_jaccard_similarity(const std::vector<std::string>& a,
     return uni == 0 ? 0.0 : static_cast<double>(intersect) / static_cast<double>(uni);
 }
 
+bool has_alnum_boundary_match(const std::string& haystack_lower, const std::string& needle_lower) {
+    if (needle_lower.size() < 3 || haystack_lower.size() < needle_lower.size()) return false;
+    size_t pos = haystack_lower.find(needle_lower);
+    while (pos != std::string::npos) {
+        bool left_ok = (pos == 0) || !std::isalnum(static_cast<unsigned char>(haystack_lower[pos - 1]));
+        size_t end_pos = pos + needle_lower.size();
+        bool right_ok = (end_pos == haystack_lower.size()) || !std::isalnum(static_cast<unsigned char>(haystack_lower[end_pos]));
+        if (left_ok && right_ok) return true;
+        pos = haystack_lower.find(needle_lower, pos + 1);
+    }
+    return false;
+}
+
+bool is_app_named_directory(const std::string& dir_path,
+                            const std::string& display_name,
+                            const std::string& exe_stem) {
+    if (dir_path.empty() ||
+        ProtectedPaths::is_protected_filesystem_path(dir_path) ||
+        ProtectedPaths::is_shared_container_directory(dir_path)) {
+        return false;
+    }
+
+    std::string leaf_lower = to_lower_ascii(get_filename(dir_path));
+    if (leaf_lower.empty() || ProtectedPaths::is_generic_unsafe_token(leaf_lower)) {
+        return false;
+    }
+
+    std::string disp_lower = to_lower_ascii(display_name);
+    std::string stem_lower = to_lower_ascii(exe_stem);
+
+    if (!disp_lower.empty() && !ProtectedPaths::is_generic_unsafe_token(disp_lower) &&
+        (leaf_lower == disp_lower || has_alnum_boundary_match(leaf_lower, disp_lower))) {
+        return true;
+    }
+    if (!stem_lower.empty() && !ProtectedPaths::is_generic_unsafe_token(stem_lower) &&
+        (leaf_lower == stem_lower || has_alnum_boundary_match(leaf_lower, stem_lower))) {
+        return true;
+    }
+
+    std::vector<std::string> leaf_tokens = tokenize_identifier(leaf_lower);
+    std::vector<std::string> disp_tokens = tokenize_identifier(disp_lower);
+    std::vector<std::string> stem_tokens = tokenize_identifier(stem_lower);
+    if (token_jaccard_similarity(leaf_tokens, disp_tokens) >= 0.5 ||
+        token_jaccard_similarity(leaf_tokens, stem_tokens) >= 0.5) {
+        return true;
+    }
+
+    std::vector<std::string> combined_app_tokens = disp_tokens;
+    combined_app_tokens.insert(combined_app_tokens.end(), stem_tokens.begin(), stem_tokens.end());
+    if (token_jaccard_similarity(leaf_tokens, combined_app_tokens) >= 0.5) {
+        return true;
+    }
+
+    for (const auto& tok : combined_app_tokens) {
+        if (!ProtectedPaths::is_generic_unsafe_token(tok) &&
+            tok.size() >= 4 &&
+            leaf_lower.find(tok) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 class AppMatcher {
 public:
     static InstallerFramework detect_framework(const InstalledAppEntry& entry) {
@@ -3055,11 +3093,10 @@ public:
                                   ? item.pe_product_name
                                   : (!shortcut_stem.empty() ? shortcut_stem : exe_stem);
         target.publisher = item.pe_company_name;
-        target.install_dir = (target_is_msi_stub ||
-                              ProtectedPaths::is_protected_filesystem_path(target_dir) ||
-                              ProtectedPaths::is_shared_container_directory(target_dir))
-                                 ? ""
-                                 : target_dir;
+        target.install_dir = (!target_is_msi_stub &&
+                              is_app_named_directory(target_dir, target.display_name, exe_stem))
+                                 ? target_dir
+                                 : "";
         target.framework = InstallerFramework::Portable;
         target.match_confidence = 1.0;
         target.is_portable = true;
@@ -4797,26 +4834,22 @@ int UninstallMsixPackage(const std::string& packageFamilyName) {
                     winrt::hstring fullName = pkg.Id().FullName();
                     if (fullName.empty()) continue;
                     foundAny = true;
-                    auto ev = std::make_shared<ScopedHandle>(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-                    if (!ev || !ev->h) {
-                        lastErr = HRESULT_FROM_WIN32(GetLastError());
-                        break;
-                    }
                     auto op = pm.RemovePackageAsync(fullName);
-                    op.Completed([ev](auto&&, auto&&) {
-                        if (ev->h) SetEvent(ev->h);
-                    });
-
-                    HANDLE waitHandles[2] = { ev->h, g_stopEvent };
-                    DWORD waitCount = g_stopEvent ? 2u : 1u;
-                    DWORD waitRc = WaitForMultipleObjects(waitCount, waitHandles, FALSE, INFINITE);
-                    if (g_stopEvent && waitRc == WAIT_OBJECT_0 + 1) {
-                        op.Cancel();
-                        lastErr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
-                        break;
+                    while (op.Status() == winrt::Windows::Foundation::AsyncStatus::Started) {
+                        bool stopHit = false;
+                        if (g_stopEvent) {
+                            stopHit = (WaitForSingleObject(g_stopEvent, 100) == WAIT_OBJECT_0);
+                        } else {
+                            Sleep(100);
+                            stopHit = IsStopRequested();
+                        }
+                        if (stopHit || IsStopRequested()) {
+                            op.Cancel();
+                            lastErr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                            break;
+                        }
                     }
-                    if (waitRc != WAIT_OBJECT_0) {
-                        lastErr = E_FAIL;
+                    if (lastErr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
                         break;
                     }
 
@@ -4861,6 +4894,11 @@ int UninstallMsixPackage(const std::string& packageFamilyName) {
     return exitCode;
 }
 
+bool IsUserCancelledHresult(HRESULT hr) {
+    return hr == HRESULT_FROM_WIN32(ERROR_CANCELLED) ||
+           hr == static_cast<HRESULT>(0x80270000L);
+}
+
 bool ExecuteElevatedIFileOperationDelete(const std::vector<std::wstring>& wpaths, bool recycle, bool& outUacCancelled) {
     outUacCancelled = false;
     if (wpaths.empty()) return true;
@@ -4874,7 +4912,7 @@ bool ExecuteElevatedIFileOperationDelete(const std::vector<std::wstring>& wpaths
         L"Elevation:Administrator!new:{3ad05575-8857-4850-9277-11b85bdb8e09}",
         &bo, IID_PPV_ARGS(&pfo));
     if (FAILED(hr) || !pfo) {
-        if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+        if (IsUserCancelledHresult(hr)) {
             outUacCancelled = true;
         }
         return false;
@@ -4882,7 +4920,7 @@ bool ExecuteElevatedIFileOperationDelete(const std::vector<std::wstring>& wpaths
 
     DWORD flags = FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOFX_NOMINIMIZEBOX;
     if (recycle) {
-        flags |= (FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE);
+        flags |= (FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING);
     }
     pfo->SetOperationFlags(flags);
 
@@ -4900,7 +4938,7 @@ bool ExecuteElevatedIFileOperationDelete(const std::vector<std::wstring>& wpaths
 
     if (queuedAny) {
         hr = pfo->PerformOperations();
-        if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+        if (IsUserCancelledHresult(hr)) {
             outUacCancelled = true;
         }
     } else {
@@ -4923,7 +4961,7 @@ bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled, std::stri
     IFileOperation* pfo = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&pfo));
     if (SUCCEEDED(hr) && pfo) {
-        pfo->SetOperationFlags(FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI);
+        pfo->SetOperationFlags(FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING | FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI);
         IShellItem* psi = nullptr;
         hr = SHCreateItemFromParsingName(wpath.c_str(), nullptr, IID_PPV_ARGS(&psi));
         if (SUCCEEDED(hr) && psi) {
@@ -4934,6 +4972,11 @@ bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled, std::stri
         pfo->Release();
         if (SUCCEEDED(hr) && GetFileAttributesW(wpath.c_str()) == INVALID_FILE_ATTRIBUTES) {
             return true;
+        }
+        if (IsUserCancelledHresult(hr)) {
+            uacCancelled = true;
+            if (outErrorDetail) *outErrorDetail = "Operation or permanent delete warning cancelled by user";
+            return false;
         }
     }
 
@@ -4946,7 +4989,7 @@ bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled, std::stri
 
     if (outErrorDetail) {
         *outErrorDetail = uacCancelled
-            ? "Administrator UAC prompt cancelled"
+            ? "Operation or administrator UAC prompt cancelled"
             : "File in use, access denied, or cannot recycle \u2014 close app and retry";
     }
     return false;
@@ -5853,7 +5896,7 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
                                         pad, pad, initW, ScaleDpi(hDlg, 20), hDlg,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_HEADER)), hInst, nullptr);
             HWND hSub = CreateWindowExW(0, L"STATIC",
-                                        L"Checked files/folders move to the Recycle Bin; checked Registry items are removed permanently. Pure name matches are unchecked by default.",
+                                        L"Checked files/folders move to Recycle Bin (Windows warns before any permanent delete); Registry items delete permanently. Name matches stay unchecked.",
                                         WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL,
                                         pad, ScaleDpi(hDlg, 34), initW, ScaleDpi(hDlg, 34), hDlg,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_SUBTEXT)), hInst, nullptr);
@@ -6150,6 +6193,7 @@ struct DarkMsgDialogState {
     std::wstring content;
     std::wstring footer_text;
     bool is_warning = false;
+    bool dark_mode = false;
     HBRUSH bg_brush = nullptr;
     HFONT title_font = nullptr;
     HFONT body_font = nullptr;
@@ -6165,11 +6209,11 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
             st = reinterpret_cast<DarkMsgDialogState*>(lParam);
             SetWindowLongPtrW(hDlg, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
             SetWindowTextW(hDlg, st->title.c_str());
-            ApplyDarkTitlebar(hDlg, true);
-            EnableDarkModeForControlTree(hDlg, true);
+            ApplyDarkTitlebar(hDlg, st->dark_mode);
+            if (st->dark_mode) EnableDarkModeForControlTree(hDlg, true);
 
             HINSTANCE hInst = g_hSelfModule ? g_hSelfModule : GetModuleHandleW(nullptr);
-            st->bg_brush = CreateSolidBrush(RGB(32, 32, 32));
+            st->bg_brush = CreateSolidBrush(st->dark_mode ? RGB(32, 32, 32) : GetSysColor(COLOR_WINDOW));
 
             UINT dlgDpi = GetWindowDpiSafe(hDlg);
             int iconPx = ScaleDpi(hDlg, 32);
@@ -6222,7 +6266,8 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
                                                ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_BORDER,
                                            textX, y, textW, contentH,
                                            hDlg, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kLblModeContent)), hInst, nullptr);
-                EnableDarkModeForControlTree(hContent, true);
+                if (st->dark_mode) EnableDarkModeForControlTree(hContent, true);
+                else SetWindowTheme(hContent, L"Explorer", nullptr);
             } else {
                 hContent = CreateWindowExW(0, L"STATIC", st->content.c_str(),
                                            WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL,
@@ -6234,7 +6279,8 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
 
             int btnW = ScaleDpi(hDlg, 88);
             int btnH = ScaleDpi(hDlg, 28);
-            HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            DWORD okStyle = st->dark_mode ? BS_OWNERDRAW : BS_DEFPUSHBUTTON;
+            HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | okStyle,
                                        dlgW - pad - btnW, y, btnW, btnH,
                                        hDlg, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)), hInst, nullptr);
             SendMessageW(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(st->body_font), TRUE);
@@ -6266,7 +6312,7 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
 
         case WM_DRAWITEM: {
             auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
-            if (dis && st && dis->CtlID == IDOK) {
+            if (dis && st && st->dark_mode && dis->CtlID == IDOK) {
                 DrawDarkPushButton(dis, st->bg_brush, st->body_font, true);
                 return TRUE;
             }
@@ -6287,10 +6333,17 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
                 HDC hdc = reinterpret_cast<HDC>(wParam);
                 int id = GetDlgCtrlID(reinterpret_cast<HWND>(lParam));
                 SetBkMode(hdc, OPAQUE);
-                SetBkColor(hdc, RGB(32, 32, 32));
-                if (id == kLblModeTitle) SetTextColor(hdc, st->is_warning ? RGB(255, 196, 92) : RGB(118, 190, 255));
-                else if (id == kLblModeFooter) SetTextColor(hdc, RGB(158, 166, 178));
-                else SetTextColor(hdc, RGB(236, 240, 245));
+                if (st->dark_mode) {
+                    SetBkColor(hdc, RGB(32, 32, 32));
+                    if (id == kLblModeTitle) SetTextColor(hdc, st->is_warning ? RGB(255, 196, 92) : RGB(118, 190, 255));
+                    else if (id == kLblModeFooter) SetTextColor(hdc, RGB(158, 166, 178));
+                    else SetTextColor(hdc, RGB(236, 240, 245));
+                } else {
+                    SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
+                    if (id == kLblModeTitle) SetTextColor(hdc, st->is_warning ? RGB(153, 85, 0) : RGB(0, 51, 153));
+                    else if (id == kLblModeFooter) SetTextColor(hdc, GetSysColor(COLOR_GRAYTEXT));
+                    else SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
+                }
                 return reinterpret_cast<INT_PTR>(st->bg_brush);
             }
             break;
@@ -6326,49 +6379,48 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
 
 void ShowMessageDialog(const std::wstring& title, const std::wstring& mainInstruction,
                        const std::wstring& content, const std::wstring& footerText, bool isWarning) {
-    if (IsWindowsDarkModeEnabled()) {
-        DarkMsgDialogState st;
-        st.title = title;
-        st.main_instruction = mainInstruction;
-        st.content = content;
-        st.footer_text = footerText;
-        st.is_warning = isWarning;
-        struct alignas(4) { DLGTEMPLATE tmpl; WORD menu; WORD wndClass; WORD emptyTitle; } alignedTmpl = {};
-        alignedTmpl.tmpl.style = DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU;
-        alignedTmpl.tmpl.cx = 260;
-        alignedTmpl.tmpl.cy = 140;
-        DialogBoxIndirectParamW(g_hSelfModule ? g_hSelfModule : GetModuleHandleW(nullptr),
-                                &alignedTmpl.tmpl, nullptr, DarkMessageDialogProc, reinterpret_cast<LPARAM>(&st));
-        return;
+    bool darkMode = IsWindowsDarkModeEnabled();
+    if (!darkMode) {
+        auto tdFn = GetTaskDialogIndirectFn();
+        if (tdFn) {
+            HICON hAppIcon = isWarning ? nullptr : CreateEmbeddedAppHIcon(32);
+            TASKDIALOGCONFIG cfg = {};
+            cfg.cbSize = sizeof(cfg);
+            cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT;
+            if (hAppIcon) {
+                cfg.dwFlags |= TDF_USE_HICON_MAIN;
+                cfg.hMainIcon = hAppIcon;
+            } else {
+                cfg.pszMainIcon = isWarning ? TD_WARNING_ICON : TD_INFORMATION_ICON;
+            }
+            cfg.dwCommonButtons = TDCBF_OK_BUTTON;
+            cfg.pszWindowTitle = title.c_str();
+            cfg.pszMainInstruction = mainInstruction.c_str();
+            cfg.pszContent = content.c_str();
+            if (!footerText.empty()) {
+                cfg.pszFooter = footerText.c_str();
+                cfg.pszFooterIcon = isWarning ? TD_WARNING_ICON : TD_INFORMATION_ICON;
+            }
+            cfg.pfCallback = LightTaskDialogCallback;
+            HRESULT hr = tdFn(&cfg, nullptr, nullptr, nullptr);
+            if (hAppIcon) DestroyIcon(hAppIcon);
+            if (SUCCEEDED(hr)) return;
+        }
     }
 
-    auto tdFn = GetTaskDialogIndirectFn();
-    if (tdFn) {
-        HICON hAppIcon = isWarning ? nullptr : CreateEmbeddedAppHIcon(32);
-        TASKDIALOGCONFIG cfg = {};
-        cfg.cbSize = sizeof(cfg);
-        cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT;
-        if (hAppIcon) {
-            cfg.dwFlags |= TDF_USE_HICON_MAIN;
-            cfg.hMainIcon = hAppIcon;
-        } else {
-            cfg.pszMainIcon = isWarning ? TD_WARNING_ICON : TD_INFORMATION_ICON;
-        }
-        cfg.dwCommonButtons = TDCBF_OK_BUTTON;
-        cfg.pszWindowTitle = title.c_str();
-        cfg.pszMainInstruction = mainInstruction.c_str();
-        cfg.pszContent = content.c_str();
-        if (!footerText.empty()) {
-            cfg.pszFooter = footerText.c_str();
-            cfg.pszFooterIcon = isWarning ? TD_WARNING_ICON : TD_INFORMATION_ICON;
-        }
-        cfg.pfCallback = LightTaskDialogCallback;
-        HRESULT hr = tdFn(&cfg, nullptr, nullptr, nullptr);
-        if (hAppIcon) DestroyIcon(hAppIcon);
-        if (SUCCEEDED(hr)) return;
-    }
-    MessageBoxW(nullptr, (mainInstruction + L"\n\n" + content).c_str(), title.c_str(),
-                MB_OK | (isWarning ? MB_ICONWARNING : MB_ICONINFORMATION));
+    DarkMsgDialogState st;
+    st.title = title;
+    st.main_instruction = mainInstruction;
+    st.content = content;
+    st.footer_text = footerText;
+    st.is_warning = isWarning;
+    st.dark_mode = darkMode;
+    struct alignas(4) { DLGTEMPLATE tmpl; WORD menu; WORD wndClass; WORD emptyTitle; } alignedTmpl = {};
+    alignedTmpl.tmpl.style = DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU;
+    alignedTmpl.tmpl.cx = 260;
+    alignedTmpl.tmpl.cy = 140;
+    DialogBoxIndirectParamW(g_hSelfModule ? g_hSelfModule : GetModuleHandleW(nullptr),
+                            &alignedTmpl.tmpl, nullptr, DarkMessageDialogProc, reinterpret_cast<LPARAM>(&st));
 }
 
 ModeDialogResult ShowUninstallModeDialog(const BatchExecutionPlan& plan, const UserPreferences& currentPrefs) {
@@ -6653,22 +6705,6 @@ ModSettings GetSettingsSnapshot() {
     return g_settings;
 }
 
-[[maybe_unused]] void LoadSettings(bool syncOnChange = false, bool fromSettingsChanged = false) {
-    ModSettings updated;
-    updated.clean_permanently = Wh_GetIntSetting(L"clean_permanently") != 0;
-    updated.remember_preference = Wh_GetIntSetting(L"remember_preference") != 0;
-    updated.quiet_batch = Wh_GetIntSetting(L"quiet_batch") != 0;
-    updated.show_icon = Wh_GetIntSetting(L"show_icon") != 0;
-
-    {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        g_settings = updated;
-    }
-    if (syncOnChange) {
-        ncu::win::SyncWindhawkSettingsToModStore(updated, fromSettingsChanged);
-    }
-}
-
 struct WorkerThreadArgs {
     std::vector<std::wstring> targets;
     bool shiftHeld = false;
@@ -6679,9 +6715,9 @@ DWORD WINAPI UninstallerWorkerThreadProc(LPVOID lpParam) {
     std::unique_ptr<WorkerThreadArgs> args(reinterpret_cast<WorkerThreadArgs*>(lpParam));
 
     HRESULT roHr = RoInitialize(RO_INIT_SINGLETHREADED);
-    HRESULT comHr = E_FAIL;
-    if (roHr == RPC_E_CHANGED_MODE) {
-        comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(roHr)) {
+        Wh_Log(L"[Worker] RoInitialize(RO_INIT_SINGLETHREADED) failed (0x%08lX)", static_cast<unsigned long>(roHr));
+        return 1;
     }
 
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES };
@@ -6692,11 +6728,7 @@ DWORD WINAPI UninstallerWorkerThreadProc(LPVOID lpParam) {
     }
     args.reset();
 
-    if (SUCCEEDED(roHr)) {
-        RoUninitialize();
-    } else if (SUCCEEDED(comHr)) {
-        CoUninitialize();
-    }
+    RoUninitialize();
     return 0;
 }
 
@@ -7175,7 +7207,6 @@ struct ExpandedClassicTls {
 
 thread_local CreateMenuItemsTls t_createMenuTls;
 thread_local ExpandedClassicTls t_expandedClassicTls;
-thread_local bool t_inTrackPopupEx = false;
 
 using PrepareForContextMenu_t = HRESULT (__cdecl *)(
     void* pThis, uint32_t locationContextFlags, IUnknown* punkSite, POINT pt,
@@ -7670,6 +7701,8 @@ const WindhawkUtils::SYMBOL_HOOK g_symbolHooks[] = {
 
 std::mutex g_hookInitMutex;
 
+} // namespace
+
 void TryHookFileExplorerSymbols(bool applyOperations) {
     if (g_disabled.load() || IsStopRequested() || g_modernHooked.load()) return;
 
@@ -7710,10 +7743,11 @@ void TryHookFileExplorerSymbols(bool applyOperations) {
 #endif
 }
 
+#ifndef NCU_WH_UNIT_TEST
 using LoadLibraryExW_t = HMODULE (WINAPI *)(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
 LoadLibraryExW_t pOrig_LoadLibraryExW = nullptr;
 
-[[maybe_unused]] HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE hMod = pOrig_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
     if (hMod && lpLibFileName && !g_modernHooked.load() && !g_disabled.load() && !IsStopRequested() &&
         (dwFlags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) == 0) {
@@ -7724,15 +7758,20 @@ LoadLibraryExW_t pOrig_LoadLibraryExW = nullptr;
     }
     return hMod;
 }
+#endif
 
 // ============================================================================
 // Region 9: Classic Win32 Context Menu Hooks
 // ============================================================================
 
+thread_local bool t_inTrackPopupEx = false;
+
+#ifndef NCU_WH_UNIT_TEST
 using TrackPopupMenuEx_t = BOOL (WINAPI *)(HMENU, UINT, int, int, HWND, LPTPMPARAMS);
 using TrackPopupMenu_t   = BOOL (WINAPI *)(HMENU, UINT, int, int, int, HWND, const RECT*);
 TrackPopupMenuEx_t pOriginalTrackPopupMenuEx = nullptr;
 TrackPopupMenu_t   pOriginalTrackPopupMenu   = nullptr;
+#endif
 
 bool IsEligibleClassicShellWindow(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return false;
@@ -7844,7 +7883,8 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
     return ret;
 }
 
-[[maybe_unused]] BOOL WINAPI TrackPopupMenuEx_Hook(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd, LPTPMPARAMS lptpm) {
+#ifndef NCU_WH_UNIT_TEST
+BOOL WINAPI TrackPopupMenuEx_Hook(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd, LPTPMPARAMS lptpm) {
     return HandleTrackPopupCommon(
         hMenu, uFlags, x, y, hWnd, true,
         [](HMENU hm, UINT uf, int px, int py, HWND hw, LPTPMPARAMS lp) {
@@ -7853,7 +7893,7 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
         lptpm);
 }
 
-[[maybe_unused]] BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y, int nReserved, HWND hWnd, const RECT* prcRect) {
+BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y, int nReserved, HWND hWnd, const RECT* prcRect) {
     return HandleTrackPopupCommon(
         hMenu, uFlags, x, y, hWnd, false,
         [](HMENU hm, UINT uf, int px, int py, HWND hw, int res, const RECT* pr) {
@@ -7861,8 +7901,50 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
         },
         nReserved, prcRect);
 }
+#endif
 
-} // namespace
+void CloseAllActiveDialogs() {
+    std::vector<HWND> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(g_activeDialogsMutex);
+        snapshot = g_activeDialogs;
+    }
+    for (HWND hDlg : snapshot) {
+        if (IsWindow(hDlg)) {
+            PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
+            PostMessageW(hDlg, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+void FreeAllIconResources() {
+    std::lock_guard<std::mutex> lock(g_iconMutex);
+    for (auto& kv : g_iconCache.classicBitmaps) {
+        if (kv.second) DeleteObject(kv.second);
+    }
+    g_iconCache.classicBitmaps.clear();
+    for (HBITMAP hBmp : g_iconCache.retiredBitmaps) {
+        if (hBmp) DeleteObject(hBmp);
+    }
+    g_iconCache.retiredBitmaps.clear();
+    g_iconCache.modernPngs.clear();
+}
+
+void LoadSettings(bool syncOnChange = false, bool fromSettingsChanged = false) {
+    ModSettings updated;
+    updated.clean_permanently = Wh_GetIntSetting(L"clean_permanently") != 0;
+    updated.remember_preference = Wh_GetIntSetting(L"remember_preference") != 0;
+    updated.quiet_batch = Wh_GetIntSetting(L"quiet_batch") != 0;
+    updated.show_icon = Wh_GetIntSetting(L"show_icon") != 0;
+
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        g_settings = updated;
+    }
+    if (syncOnChange) {
+        ncu::win::SyncWindhawkSettingsToModStore(updated, fromSettingsChanged);
+    }
+}
 
 // ============================================================================
 // Region 10: Windhawk Lifecycle
