@@ -23657,7 +23657,7 @@
         "ratingUsers": 51,
         "reviews": 0,
         "trendingSorting": -0.010809251410588831,
-        "updated": 1792317744000,
+        "updated": 1796760106000,
         "users": 1165
       },
       "metadata": {
@@ -23674,7 +23674,7 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Tray Overflow List",
-        "version": "0.1.8.8"
+        "version": "0.2.0"
       }
     },
     "tray-utility-customizer": {

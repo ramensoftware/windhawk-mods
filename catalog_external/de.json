@@ -2432,7 +2432,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796133227062,
+        "updated": 1796760344174,
         "users": 0
       },
       "metadata": {
@@ -2449,8 +2449,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8174",
       "source": {
-        "sha256": "4a8795b68b056f69b4d6782ee8b9b08278bc805d0b17c48e5180e32f227094de",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0a0e6754c09750b5b07547ee768374aed06c0a3c/mods/voicemeeter-auto-output-select.wh.cpp"
+        "sha256": "f512395d3233845aaac4882e78151856cc13e966a04ade8e6087e848155ccec1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f212836e4084fb98bfce9bc144fc17518dd16159/mods/voicemeeter-auto-output-select.wh.cpp"
       }
     },
     "wallpaper-manager": {

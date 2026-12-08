@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T18:02:35.000Z</updated>
+    <updated>2026-12-08T20:01:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray Overflow List 0.2.0]]></title>
+        <id>https://windhawk.net/mods/tray-overflow-list#8f5dba0a6d0c95bc59a31690b578b3a2455b162f</id>
+        <link href="https://windhawk.net/mods/tray-overflow-list"/>
+        <updated>2026-12-08T20:01:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Use tooltip or automation text for shared host labels such as <code>Windhawk mod</code> and <code>Windows Explorer</code>, retaining a nonempty fallback.</li>
+<li>Shorten outside-click dismissal while preserving native foreground, menu, and cursor checks.</li>
+<li>Preserve native left-chevron timing using its actual bounds; allow faster right-chevron and other taskbar clicks.</li>
+<li>Restore saved native timer intervals on protected/unknown starts and unloading.</li>
+<li>Respect swapped primary/secondary mouse buttons and keep automation text ahead of tooltip status when the app name is empty.</li>
+<li>Continue layout restoration after a timer interval-set failure, retaining the interval for a cleanup retry.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Zone Snap 0.1.0]]></title>
         <id>https://windhawk.net/mods/zone-snap#6d1a59c29d90ae9321171fd9710cc426ab54dbf5</id>
@@ -737,26 +756,6 @@ geometry cannot be identified.</p>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Glass Widget Bar 0.6.1]]></title>
-        <id>https://windhawk.net/mods/glass-widget-bar#0917da1a6bc2fd05018c48f42ce728add99da067</id>
-        <link href="https://windhawk.net/mods/glass-widget-bar"/>
-        <updated>2026-12-07T15:03:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Widget stacks: scroll over any cell to switch its widget (Clock, Calendar, Music, Weather, Notes) with a card-stack animation. Page dots show the current page; each cell remembers its page.</li>
-<li>Right-click menu with an edit mode (pick a widget for each cell with the page dots, Done locks the pages) and a lock toggle, so no trip to the settings is needed.</li>
-<li>New Notes widget: a frosted-glass editor opens from the widget, with a send button. Click a note to expand it, double-click to edit; right-click to edit, copy, pin to top or delete (with undo). Notes are kept only on the PC in a readable <code>notes.txt</code> that can be opened in a text editor; outside edits are picked up.</li>
-<li>Optional weather widget (off by default), now a stack page. Data comes from Open-Meteo with the city typed in the settings; no API key, and no network use while it is off.</li>
-<li>Music: &quot;Media from web browsers&quot; gets a music-only mode; click or drag the progress bar to seek; faster play/pause/skip response.</li>
-<li>All texts, including menus, notes and weather messages, are translated into the 28 supported languages.</li>
-<li>New readme GIFs for stacks, edit mode and notes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>TheRealAlperN</name>
-            <uri>https://github.com/TheRealAlperN</uri>
         </author>
     </entry>
 </feed>
