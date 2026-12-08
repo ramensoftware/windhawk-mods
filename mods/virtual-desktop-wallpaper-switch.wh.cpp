@@ -454,59 +454,83 @@ bool HasAnyConfiguredWallpaper() {
     return false;
 }
 
-std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
-    std::wstring baseTarget;
-    if (index < ARRAYSIZE(g_settings.desktopOverrides) &&
-        !g_settings.desktopOverrides[index].empty()) {
-        baseTarget = g_settings.desktopOverrides[index];
-    } else if (!g_effectiveFolderWallpapers.empty()) {
-        baseTarget = g_effectiveFolderWallpapers[folderCursor % g_effectiveFolderWallpapers.size()];
-        folderCursor++;
+bool IsCycledWallpaperPath(const std::wstring& path) {
+    for (const auto& cycled : g_cycledWallpapers) {
+        if (!cycled.second.empty() && _wcsicmp(cycled.second.c_str(), path.c_str()) == 0) {
+            return true;
+        }
     }
+    return false;
+}
+
+std::wstring GetTargetWallpaperForDesktop(UINT index, size_t& folderCursor) {
+    const bool hasOverride = (index < ARRAYSIZE(g_settings.desktopOverrides) &&
+                              !g_settings.desktopOverrides[index].empty());
 
     for (const auto& cycled : g_cycledWallpapers) {
         if (cycled.first == index && !cycled.second.empty()) {
+            if (!hasOverride && !g_effectiveFolderWallpapers.empty()) {
+                folderCursor++;
+            }
             return cycled.second;
         }
     }
 
-    return baseTarget;
+    if (hasOverride) {
+        return g_settings.desktopOverrides[index];
+    }
+
+    if (!g_effectiveFolderWallpapers.empty()) {
+        const size_t n = g_effectiveFolderWallpapers.size();
+        size_t chosenOffset = 0;
+        for (size_t step = 0; step < n; step++) {
+            const std::wstring& candidate = g_effectiveFolderWallpapers[(folderCursor + step) % n];
+            if (!IsCycledWallpaperPath(candidate)) {
+                chosenOffset = step;
+                break;
+            }
+        }
+        const std::wstring& picked = g_effectiveFolderWallpapers[(folderCursor + chosenOffset) % n];
+        folderCursor += chosenOffset + 1;
+        return picked;
+    }
+
+    return L"";
 }
 
-std::wstring TrimUpperToken(std::wstring token) {
+std::wstring TrimToken(std::wstring token) {
     auto isSpace = [](wchar_t ch) {
         return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n';
     };
     while (!token.empty() && isSpace(token.front())) token.erase(token.begin());
     while (!token.empty() && isSpace(token.back())) token.pop_back();
+    return token;
+}
+
+std::wstring TrimUpperToken(std::wstring token) {
+    token = TrimToken(std::move(token));
     for (wchar_t& ch : token) {
         ch = static_cast<wchar_t>(std::towupper(ch));
     }
     return token;
 }
 
-UINT ParseHotkeyTokenKey(const std::wstring& upper) {
-    if (upper.size() == 1) {
-        wchar_t ch = upper[0];
-        if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
-            return static_cast<UINT>(ch);
+UINT ParseHotkeyTokenKey(const std::wstring& rawTok, const std::wstring& upper) {
+    if (rawTok.size() == 1 && upper.size() == 1) {
+        wchar_t rawCh = rawTok[0];
+        wchar_t upCh = upper[0];
+        if ((upCh >= L'A' && upCh <= L'Z') || (rawCh >= L'0' && rawCh <= L'9')) {
+            return static_cast<UINT>(upCh);
         }
-        SHORT vkScan = VkKeyScanW(ch);
+        // Lowercase non-ASCII letters (e.g. 'ö', 'é', 'ñ') before VkKeyScanW so Shift isn't inferred,
+        // and reject characters that require Shift/AltGr on the active layout instead of guessing US OEM keys.
+        wchar_t scanCh = static_cast<wchar_t>(std::towlower(rawCh));
+        SHORT vkScan = VkKeyScanW(scanCh);
+        if (vkScan == -1 || (HIBYTE(vkScan) & 7) != 0) {
+            vkScan = VkKeyScanW(rawCh);
+        }
         if (vkScan != -1 && (HIBYTE(vkScan) & 7) == 0) {
             return static_cast<UINT>(LOBYTE(vkScan));
-        }
-        switch (ch) {
-            case L'-': return VK_OEM_MINUS;
-            case L'=': return VK_OEM_PLUS;
-            case L'[': return VK_OEM_4;
-            case L']': return VK_OEM_6;
-            case L';': return VK_OEM_1;
-            case L'\'': return VK_OEM_7;
-            case L',': return VK_OEM_COMMA;
-            case L'.': return VK_OEM_PERIOD;
-            case L'/': return VK_OEM_2;
-            case L'\\': return VK_OEM_5;
-            case L'`': return VK_OEM_3;
         }
         return 0;
     }
@@ -573,7 +597,7 @@ UINT ParseHotkeyTokenKey(const std::wstring& upper) {
 bool ParseHotkeyString(const std::wstring& raw, UINT& outMods, UINT& outVk) {
     outMods = 0;
     outVk = 0;
-    std::wstring trimmed = TrimUpperToken(raw);
+    std::wstring trimmed = TrimToken(raw);
     if (trimmed.empty()) {
         return false;
     }
@@ -584,7 +608,8 @@ bool ParseHotkeyString(const std::wstring& raw, UINT& outMods, UINT& outVk) {
         std::wstring part = (plusPos == std::wstring::npos)
                                 ? trimmed.substr(start)
                                 : trimmed.substr(start, plusPos - start);
-        std::wstring tok = TrimUpperToken(part);
+        std::wstring tokRaw = TrimToken(part);
+        std::wstring tok = TrimUpperToken(tokRaw);
         if (tok.empty()) {
             return false;
         }
@@ -601,7 +626,7 @@ bool ParseHotkeyString(const std::wstring& raw, UINT& outMods, UINT& outVk) {
             if (outVk != 0) {
                 return false;
             }
-            outVk = ParseHotkeyTokenKey(tok);
+            outVk = ParseHotkeyTokenKey(tokRaw, tok);
             if (outVk == 0) {
                 return false;
             }
