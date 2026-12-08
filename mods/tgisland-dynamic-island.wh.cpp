@@ -27,7 +27,7 @@
 - **Scroll-Wheel Volume & Brightness:** Scroll directly on closed TGIsland to adjust system volume (with live volume HUD feedback). Scroll on the **Eye icon** to increase or decrease screen brightness on supported laptop displays.
 - **Built-in Stopwatch & Optional TG Timer Sync:** Click the inline `00:00` stopwatch next to the clock to start/pause, double-click to reset (continues past 59 minutes as `1:00:00`). Works standalone out of the box, with an optional `TG Timer Sync` module setting to link with the external TG Timer desktop app over its named pipe.
 - **Color Emoji Support & Redesigned Alerts:** Full color emoji rendering across track titles, notifications, and clipboard previews, alongside redesigned Volume, Notification, Clipboard, Caps/Num Lock, Battery, and Device alerts.
-- **Pure Black Right-Click Menu & Themes:** Right-click TGIsland anytime to open a sleek black context menu with instant transparency presets, pin/hover options, and 5 curated themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, and **Forest Obsidian**).
+- **Pure Black Right-Click Menu & Interactive Seasonal Themes:** Right-click TGIsland anytime for a sleek dark menu with **Change with Seasons** (pre-selected by default using your PC's country/region and local date), 5 dark themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, **Forest Obsidian**), and 4 interactive seasonal themes (**Winter Frost**, **Spring Bloom**, **Rainy Monsoon**, **Summer Sun**).
 - **Privacy Indicators & Multi-Monitor Support:** Live pulsing microphone (orange) and camera (green) dots, plus target monitor selection and Follow Mouse mode.
 
 ---
@@ -35,7 +35,7 @@
 ## How TGIsland Differs from *Dynamic Island for Windows*
 
 While TGIsland started from Himanshu's MIT codebase, it differs substantially in visuals, controls, and UX:
-- **Direct2D Win10/11-Compatible Visuals:** Redesigned all alert cards (volume, notification, clipboard, Caps/Num Lock, battery, device) with crisp Direct2D vector geometry (removing Windows 11 Segoe Fluent font dependencies), color emoji support, and a custom owner-drawn black menu with 5 curated themes.
+- **Direct2D Win10/11-Compatible Visuals:** Redesigned all alert cards (volume, notification, clipboard, Caps/Num Lock, battery, device) with crisp Direct2D vector geometry (removing Windows 11 Segoe Fluent font dependencies), color emoji support, interactive seasonal themes (**Winter Frost**, **Spring Bloom**, **Rainy Monsoon**, **Summer Sun**) with region-aware **Change with Seasons**, and a custom owner-drawn dark menu.
 - **4-Band Crossover Visualizer & Interactive Bars:** Splits playback audio across 3 frequency crossovers into 4 distinct EQ bars with peak purple bloom, 30 Hz bass lightning, muted grey dots when paused, and click-to-play/pause on the bars.
 - **Scroll-Wheel Volume & WMI Brightness:** Dedicated scroll-wheel controls directly on the closed pill (master volume) and on the eye icon (hardware display brightness via WMI).
 - **Standalone Built-in Stopwatch + Hitbox Fixes:** Adds a clickable `00:00` clock stopwatch (with optional TG Timer pipe sync), visible-pill-only hover hitboxes, reliable outside-click dismissal, and Bluetooth endpoint switching.
@@ -135,6 +135,12 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
       - fast: Fast
   $name: Appearance & Behavior
 - Themes:
+  - ThemeMode: auto-season
+    $name: Theme mode
+    $description: Change with Seasons automatically selects Winter, Spring, Summer, or Rainy based on your PC region and date.
+    $options:
+      - auto-season: Change with Seasons (Auto)
+      - custom: Custom hex colors below
   - AccentColorMode: auto
     $name: Accent color mode
     $description: How the accent color is chosen. Auto samples the active album artwork.
@@ -177,9 +183,15 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
   - ShowMetricText: false
     $name: Show labels in metric chips
     $description: Displays labels like CPU and RAM inside game overlay chips.
+  - ShowStopwatch: true
+    $name: Show inline stopwatch
+    $description: Displays the built-in 00:00 stopwatch inside the idle and compact media pills.
   - TgTimerSync: false
-    $name: Sync stopwatch with TG Timer
-    $description: Opt-in synchronization with the external TG Timer desktop app via named pipe.
+    $name: TG Timer (Stopwatch)
+    $description: Opt-in synchronization for the inline stopwatch with TG Timer via named pipe.
+  - TgTimerCountdown: false
+    $name: TG Timer (Timer)
+    $description: Opt-in multi-user timer/stopwatch sync with TG Timer (displays active users side by side).
   $name: Modules & Features
 */
 // ==/WindhawkModSettings==
@@ -290,7 +302,10 @@ struct Settings {
     float islandOpacity = 0.96f;
     bool gameOverlay = false;
     bool showMetricText = true;
+    bool showStopwatch = true;
     bool tgTimerSync = false;
+    bool tgTimerCountdown = false;
+    int activeThemeIndex = 0;
     int autoHideIdleSeconds = 0;
     bool unhideOnHover = true;
     bool alwaysOnTop = true;
@@ -469,6 +484,7 @@ HANDLE g_audioThread = nullptr;
 HANDLE g_notificationThread = nullptr;
 HANDLE g_tgTimerThread = nullptr;
 std::atomic<bool> g_tgTimerSyncEnabled{false};
+std::atomic<bool> g_tgTimerCountdownEnabled{false};
 DWORD WINAPI TgTimerThreadProc(void*);
 std::atomic<int> g_idleTab = 0;
 // Accessed only by the overlay thread, including rendering and input.
@@ -496,6 +512,23 @@ std::atomic<bool> g_isHovered = false;
 std::atomic<bool> g_suppressHoverUntilLeave{false};
 std::atomic<bool> g_marqueeActive{false};
 std::atomic<bool> g_pendingNudgeEvent{false};
+// Seasonal animation state (render thread owns physics; input/hover atomics drive impulses)
+std::atomic<bool> g_winterFrostDismissed{false};
+std::atomic<int> g_seasonalClickBurst{0};
+std::atomic<double> g_seasonalLastClickTime{0.0};
+float g_winterFrostAmount = 1.0f;
+struct SpringLeaf {
+    float nx = 0.5f;
+    float ny = 0.5f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float angle = 0.0f;
+    float angularVel = 0.0f;
+    float size = 6.0f;
+    bool isBlossom = false;
+};
+std::array<SpringLeaf, 8> g_springLeaves{};
+bool g_springLeavesInit = false;
 // Cached mod-storage overrides (avoid reading registry/INI every 16ms frame)
 std::atomic<bool> g_pinnedExpanded{false};
 std::atomic<bool> g_gameOverlayPinned{false};
@@ -639,11 +672,14 @@ D2D1_COLOR_F GetSystemAccentColor() {
 
 void LoadSettings(bool clearOverrides = false) {
     if (clearOverrides) {
-        Wh_SetIntValue(L"TGIslandTheme", -1);
+        Wh_SetIntValue(L"TGIslandTheme", -2);
         Wh_SetIntValue(L"W11StyleOverride", -1);
         Wh_SetIntValue(L"ExpandOnHoverOverride", -1);
         Wh_SetIntValue(L"IslandOpacityOverride", -1);
         Wh_SetIntValue(L"EyeAlwaysOnTop", -1);
+        Wh_SetIntValue(L"ShowStopwatchOverride", -1);
+        Wh_SetIntValue(L"TgTimerSyncOverride", -1);
+        Wh_SetIntValue(L"TgTimerCountdownOverride", -1);
     }
 
     Settings next;
@@ -702,7 +738,12 @@ void LoadSettings(bool clearOverrides = false) {
     next.battery = Wh_GetIntSetting(L"Modules.Battery") != 0;
     next.gameOverlay = Wh_GetIntSetting(L"Modules.GameOverlay") != 0;
     next.showMetricText = Wh_GetIntSetting(L"Modules.ShowMetricText") != 0;
-    next.tgTimerSync = Wh_GetIntSetting(L"Modules.TgTimerSync") != 0;
+    const int localShowStopwatch = clearOverrides ? -1 : Wh_GetIntValue(L"ShowStopwatchOverride", -1);
+    next.showStopwatch = localShowStopwatch >= 0 ? (localShowStopwatch != 0) : (Wh_GetIntSetting(L"Modules.ShowStopwatch") != 0);
+    const int localTgTimerSync = clearOverrides ? -1 : Wh_GetIntValue(L"TgTimerSyncOverride", -1);
+    next.tgTimerSync = localTgTimerSync >= 0 ? (localTgTimerSync != 0) : (Wh_GetIntSetting(L"Modules.TgTimerSync") != 0);
+    const int localTgCountdown = clearOverrides ? -1 : Wh_GetIntValue(L"TgTimerCountdownOverride", -1);
+    next.tgTimerCountdown = localTgCountdown >= 0 ? (localTgCountdown != 0) : (Wh_GetIntSetting(L"Modules.TgTimerCountdown") != 0);
 
     next.tintOpacity = Clamp(Wh_GetIntSetting(L"Themes.TintIntensity") / 100.0f, 0.0f, 1.0f);
     const int settingOpacity = Wh_GetIntSetting(L"Themes.IslandOpacity");
@@ -737,15 +778,81 @@ void LoadSettings(bool clearOverrides = false) {
         {L"#090D1A", L"#EBF2FF", L"#7B93C4"},  // 2: Abyssal Indigo
         {L"#160910", L"#FDECF3", L"#B57690"},  // 3: Crimson Velvet
         {L"#07130E", L"#E8F8F0", L"#6FA88C"},  // 4: Forest Obsidian
+        {L"#0B1622", L"#F4FAFF", L"#9CD1F0"},  // 5: Winter Frost
+        {L"#0B1A12", L"#F4FFF7", L"#9EE0B8"},  // 6: Spring Bloom
+        {L"#09111C", L"#EEF7FF", L"#8AB6DE"},  // 7: Rainy Monsoon
+        {L"#1B1106", L"#FFF9EE", L"#E6B77A"},  // 8: Summer Sun
     };
-    const int theme = clearOverrides ? -1 : Wh_GetIntValue(L"TGIslandTheme", -1);
-    g_themeOverride = theme;
-    if (theme >= 0 && theme < static_cast<int>(ARRAYSIZE(kThemes))) {
-        next.islandBgColor = ColorFromHex(kThemes[theme].bg,
+    // Determine user's seasonal theme automatically from PC region (GeoID) and local month (no network access).
+    auto ResolveSeasonalThemeForRegion = []() -> int {
+        SYSTEMTIME local = {};
+        GetLocalTime(&local);
+        const int month = local.wMonth;
+
+        wchar_t iso2[8] = {};
+        GEOID geo = GetUserGeoID(GEOCLASS_NATION);
+        if (geo != GEOID_NOT_AVAILABLE) {
+            GetGeoInfoW(geo, GEO_ISO2, iso2, ARRAYSIZE(iso2), 0);
+        }
+        auto isCountry = [&](const wchar_t* const* list, size_t count) {
+            for (size_t i = 0; i < count; ++i) {
+                if (_wcsicmp(iso2, list[i]) == 0) return true;
+            }
+            return false;
+        };
+
+        // Monsoon-dominant South & Southeast Asia (e.g. India: Jul-Oct Rainy, May-Jun Summer, Mar-Apr Spring, Dec-Feb Winter)
+        static constexpr const wchar_t* kMonsoonCountries[] = {
+            L"IN", L"PK", L"BD", L"LK", L"NP", L"BT", L"MM", L"TH",
+            L"VN", L"LA", L"KH", L"MY", L"SG", L"PH", L"ID"
+        };
+        // Southern Hemisphere (reversed seasons: Dec-Feb Summer, Jun-Aug Winter)
+        static constexpr const wchar_t* kSouthernCountries[] = {
+            L"AU", L"NZ", L"ZA", L"AR", L"CL", L"BR", L"PE", L"UY",
+            L"PY", L"BO", L"EC", L"ZW", L"NA", L"BW", L"MG"
+        };
+
+        if (isCountry(kMonsoonCountries, ARRAYSIZE(kMonsoonCountries))) {
+            if (month == 12 || month <= 2) return 5;       // Winter Frost
+            if (month >= 3 && month <= 4) return 6;        // Spring Bloom
+            if (month >= 5 && month <= 6) return 8;        // Summer Sun
+            if (month >= 7 && month <= 10) return 7;       // Rainy Monsoon
+            return 5;                                      // Nov cool/winter transition
+        }
+        if (isCountry(kSouthernCountries, ARRAYSIZE(kSouthernCountries))) {
+            if (month >= 6 && month <= 8) return 5;        // Winter Frost
+            if (month >= 9 && month <= 11) return 6;       // Spring Bloom
+            if (month == 12 || month <= 2) return 8;       // Summer Sun
+            return 7;                                      // Rainy Monsoon (Mar-May)
+        }
+        // Northern Hemisphere default
+        if (month == 12 || month <= 2) return 5;           // Winter Frost
+        if (month >= 3 && month <= 5) return 6;            // Spring Bloom
+        if (month >= 6 && month <= 8) return 8;            // Summer Sun
+        return 7;                                          // Rainy Monsoon (Sep-Nov)
+    };
+
+    const int rawTheme = clearOverrides ? -2 : Wh_GetIntValue(L"TGIslandTheme", -2);
+    const std::wstring themeModeSetting = GetStringSettingCopy(L"Themes.ThemeMode");
+    int storedMenuTheme = rawTheme;
+    int effectiveTheme = rawTheme;
+    if (rawTheme == -2) {
+        if (EqualsNoCase(themeModeSetting, L"custom")) {
+            storedMenuTheme = -1;
+            effectiveTheme = -1;
+        } else {
+            storedMenuTheme = -2;
+            effectiveTheme = ResolveSeasonalThemeForRegion();
+        }
+    }
+    g_themeOverride = storedMenuTheme;
+    next.activeThemeIndex = (effectiveTheme >= 0 && effectiveTheme < static_cast<int>(ARRAYSIZE(kThemes))) ? effectiveTheme : -1;
+    if (effectiveTheme >= 0 && effectiveTheme < static_cast<int>(ARRAYSIZE(kThemes))) {
+        next.islandBgColor = ColorFromHex(kThemes[effectiveTheme].bg,
                                           D2D1::ColorF(0.020f, 0.020f, 0.027f, 1.0f));
-        next.textPrimaryColor = ColorFromHex(kThemes[theme].fg,
+        next.textPrimaryColor = ColorFromHex(kThemes[effectiveTheme].fg,
                                              D2D1::ColorF(0.961f, 0.961f, 0.969f, 1.0f));
-        next.textSecondaryColor = ColorFromHex(kThemes[theme].sec,
+        next.textSecondaryColor = ColorFromHex(kThemes[effectiveTheme].sec,
                                                D2D1::ColorF(0.557f, 0.557f, 0.576f, 1.0f));
     } else {
         next.islandBgColor = ColorFromHex(GetStringSettingCopy(L"Themes.IslandBgColor"),
@@ -758,7 +865,8 @@ void LoadSettings(bool clearOverrides = false) {
 
     g_settings = next;
     g_tgTimerSyncEnabled.store(next.tgTimerSync);
-    if (next.tgTimerSync && !g_tgTimerThread && g_stopEvent) {
+    g_tgTimerCountdownEnabled.store(next.tgTimerCountdown);
+    if ((next.tgTimerSync || next.tgTimerCountdown) && !g_tgTimerThread && g_stopEvent) {
         g_tgTimerThread = CreateThread(nullptr, 0, TgTimerThreadProc, nullptr, 0, nullptr);
     }
     g_layoutDirty = true;
@@ -3121,6 +3229,14 @@ struct TgTimerSnapshot {
     unsigned long long generation = 0;
 };
 TgTimerSnapshot g_tgTimerSnapshot;
+struct TgTimerEntry {
+    std::wstring label;
+    double baseSeconds = 0.0;
+    double updatedAtWallMs = 0.0;
+    bool running = false;
+    bool isCountdown = false;
+};
+std::vector<TgTimerEntry> g_tgTimerRemoteEntries;
 struct TgTimerCommand { std::string request; ULONGLONG expires; };
 std::vector<TgTimerCommand> g_tgTimerCommands;
 
@@ -3175,45 +3291,138 @@ bool TgTimerRequest(const std::wstring& name, const std::string& command, TgTime
     return true;
 }
 
+bool TgTimerCountdownRequest(const std::wstring& name, std::vector<TgTimerEntry>* out) {
+    HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+    if (pipe == INVALID_HANDLE_VALUE) return false;
+    std::string request = "status\n";
+    DWORD count = 0;
+    bool ok = TgTimerPipeIo(pipe, request.data(), static_cast<DWORD>(request.size()), &count, true)
+              && count == request.size();
+    char response[1024] = {}; DWORD used = 0;
+    while (ok && used < sizeof(response) - 1) {
+        count = 0;
+        ok = TgTimerPipeIo(pipe, response + used, sizeof(response) - 1 - used, &count, false)
+             && count > 0;
+        used += count;
+        if (used >= 4 && memcmp(response + used - 4, "\nEND", 4) == 0) break;
+        if (memchr(response, '\n', used) && strstr(response, "END")) break;
+    }
+    CloseHandle(pipe);
+    if (!ok || used == 0) return false;
+    std::string body(response, used);
+    size_t pos = 0;
+    out->clear();
+    while (pos < body.size()) {
+        size_t nl = body.find('\n', pos);
+        if (nl == std::string::npos) nl = body.size();
+        std::string line = body.substr(pos, nl - pos);
+        pos = nl + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line == "END") continue;
+        // Format per line: USER|KIND|RUNNING|MS|UPDATED_AT_MS
+        size_t p1 = line.find('|');
+        size_t p2 = p1 == std::string::npos ? std::string::npos : line.find('|', p1 + 1);
+        size_t p3 = p2 == std::string::npos ? std::string::npos : line.find('|', p2 + 1);
+        size_t p4 = p3 == std::string::npos ? std::string::npos : line.find('|', p3 + 1);
+        if (p4 == std::string::npos) continue;
+        std::string userUtf8 = line.substr(0, p1);
+        std::string kind = line.substr(p1 + 1, p2 - p1 - 1);
+        int running = atoi(line.substr(p2 + 1, p3 - p2 - 1).c_str());
+        unsigned long long ms = strtoull(line.substr(p3 + 1, p4 - p3 - 1).c_str(), nullptr, 10);
+        unsigned long long updatedAt = strtoull(line.substr(p4 + 1).c_str(), nullptr, 10);
+        int wlen = MultiByteToWideChar(CP_UTF8, 0, userUtf8.data(), static_cast<int>(userUtf8.size()), nullptr, 0);
+        std::wstring wuser(wlen > 0 ? wlen : 0, L'\0');
+        if (wlen > 0) {
+            MultiByteToWideChar(CP_UTF8, 0, userUtf8.data(), static_cast<int>(userUtf8.size()), wuser.data(), wlen);
+        }
+        TgTimerEntry entry;
+        entry.label = std::move(wuser);
+        entry.isCountdown = (kind == "timer" || kind == "countdown");
+        entry.running = (running != 0);
+        entry.baseSeconds = static_cast<double>(ms) / 1000.0;
+        entry.updatedAtWallMs = static_cast<double>(updatedAt);
+        out->push_back(std::move(entry));
+        if (out->size() >= 4) break;
+    }
+    return true;
+}
+
 DWORD WINAPI TgTimerThreadProc(void*) {
     wchar_t username[256] = {};
     if (!GetEnvironmentVariableW(L"USERNAME", username, ARRAYSIZE(username))) return 0;
     std::wstring pipe = L"\\\\.\\pipe\\TGTimer.DynamicIsland."; pipe += username;
+    std::wstring pipeFallback = L"\\\\.\\pipe\\TGTimer.DynamicIsland.tejas";
+    std::wstring countdownPipe = L"\\\\.\\pipe\\TGTimer.Countdown."; countdownPipe += username;
+    std::wstring countdownFallback = L"\\\\.\\pipe\\TGTimer.Countdown.tejas";
     ULONGLONG lastLaunch = 0;
+    ULONGLONG lastCountdownMiss = 0;
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
-        if (!g_tgTimerSyncEnabled.load()) {
+        const bool syncSw = g_tgTimerSyncEnabled.load();
+        const bool syncCd = g_tgTimerCountdownEnabled.load();
+        if (!syncSw && !syncCd) {
             WaitForSingleObject(g_stopEvent, 1000);
             continue;
         }
-        std::string command = "status";
-        {
-            std::lock_guard lock(g_tgTimerMutex);
-            while (!g_tgTimerCommands.empty() && GetTickCount64() >= g_tgTimerCommands.front().expires)
-                g_tgTimerCommands.erase(g_tgTimerCommands.begin());
-            if (!g_tgTimerCommands.empty()) command = g_tgTimerCommands.front().request;
-        }
-        TgTimerSnapshot snapshot;
-        bool ok = TgTimerRequest(pipe, command, &snapshot);
-        {
-            std::lock_guard lock(g_tgTimerMutex);
-            if (ok) {
-                g_tgTimerSnapshot = snapshot;
-                if (command != "status" && !g_tgTimerCommands.empty() && g_tgTimerCommands.front().request == command)
+        bool anyOk = false;
+        if (syncSw) {
+            std::string command = "status";
+            {
+                std::lock_guard lock(g_tgTimerMutex);
+                while (!g_tgTimerCommands.empty() && GetTickCount64() >= g_tgTimerCommands.front().expires)
                     g_tgTimerCommands.erase(g_tgTimerCommands.begin());
-            } else g_tgTimerSnapshot.available = false;
+                if (!g_tgTimerCommands.empty()) command = g_tgTimerCommands.front().request;
+            }
+            TgTimerSnapshot snapshot;
+            bool ok = TgTimerRequest(pipe, command, &snapshot);
+            if (!ok && pipe != pipeFallback) {
+                ok = TgTimerRequest(pipeFallback, command, &snapshot);
+            }
+            anyOk = ok;
+            {
+                std::lock_guard lock(g_tgTimerMutex);
+                if (ok) {
+                    g_tgTimerSnapshot = snapshot;
+                    if (command != "status" && !g_tgTimerCommands.empty() && g_tgTimerCommands.front().request == command)
+                        g_tgTimerCommands.erase(g_tgTimerCommands.begin());
+                } else g_tgTimerSnapshot.available = false;
+            }
+            if (!ok && command != "status" && (!lastLaunch || GetTickCount64() - lastLaunch > 5000)) {
+                wchar_t appData[32768] = {};
+                if (GetEnvironmentVariableW(L"APPDATA", appData, ARRAYSIZE(appData))) {
+                    std::wstring shortcut = appData;
+                    shortcut += L"\\Microsoft\\Windows\\Start Menu\\Programs\\TG Timer.lnk";
+                    if (GetFileAttributesW(shortcut.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                        ShellExecuteW(nullptr, L"open", shortcut.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                    }
+                }
+                lastLaunch = GetTickCount64();
+            }
         }
-        if (!ok && command != "status" && (!lastLaunch || GetTickCount64() - lastLaunch > 5000)) {
-            wchar_t appData[32768] = {};
-            if (GetEnvironmentVariableW(L"APPDATA", appData, ARRAYSIZE(appData))) {
-                std::wstring shortcut = appData;
-                shortcut += L"\\Microsoft\\Windows\\Start Menu\\Programs\\TG Timer.lnk";
-                if (GetFileAttributesW(shortcut.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                    ShellExecuteW(nullptr, L"open", shortcut.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        if (syncCd) {
+            ULONGLONG nowTick = GetTickCount64();
+            if (!lastCountdownMiss || nowTick - lastCountdownMiss >= 1000) {
+                std::vector<TgTimerEntry> cdEntries;
+                bool cdOk = TgTimerCountdownRequest(countdownPipe, &cdEntries);
+                if (!cdOk && countdownPipe != countdownFallback) {
+                    cdOk = TgTimerCountdownRequest(countdownFallback, &cdEntries);
+                }
+                if (cdOk) {
+                    anyOk = true;
+                    lastCountdownMiss = 0;
+                    std::lock_guard lock(g_tgTimerMutex);
+                    g_tgTimerRemoteEntries = std::move(cdEntries);
+                } else {
+                    lastCountdownMiss = nowTick;
+                    std::lock_guard lock(g_tgTimerMutex);
+                    g_tgTimerRemoteEntries.clear();
                 }
             }
-            lastLaunch = GetTickCount64();
+        } else {
+            std::lock_guard lock(g_tgTimerMutex);
+            if (!g_tgTimerRemoteEntries.empty()) g_tgTimerRemoteEntries.clear();
         }
-        WaitForSingleObject(g_stopEvent, ok ? 150 : 400);
+        WaitForSingleObject(g_stopEvent, anyOk ? 150 : 400);
     }
     return 0;
 }
@@ -3261,6 +3470,47 @@ void ResetStopwatch() {
     if (g_settings.tgTimerSync) {
         QueueTgTimerCommand("reset");
     }
+}
+
+double ComputeTimerEntrySeconds(const TgTimerEntry& entry, double wallMs) {
+    const double delta = entry.running ? std::max(0.0, (wallMs - entry.updatedAtWallMs) / 1000.0) : 0.0;
+    return entry.isCountdown ? std::max(0.0, entry.baseSeconds - delta) : (entry.baseSeconds + delta);
+}
+
+struct VisibleTimerDisplay {
+    std::wstring label;
+    double seconds = 0.0;
+};
+
+std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& settings) {
+    std::vector<VisibleTimerDisplay> out;
+    if (settings.tgTimerCountdown) {
+        std::vector<TgTimerEntry> remote;
+        {
+            std::lock_guard lock(g_tgTimerMutex);
+            remote = g_tgTimerRemoteEntries;
+        }
+        const double wallMs = TgTimerWallMilliseconds();
+        for (const auto& entry : remote) {
+            if (entry.running || remote.size() == 1) {
+                out.push_back({entry.label, ComputeTimerEntrySeconds(entry, wallMs)});
+                if (out.size() >= 4) break;
+            }
+        }
+        if (out.empty()) {
+            // Standalone timer indicator until TG Timer's multi-user countdown pipe connects
+            out.push_back({L"Timer", 0.0});
+        }
+    }
+    if (settings.showStopwatch) {
+        if (out.empty()) {
+            out.push_back({L"", StopwatchElapsed()});
+        } else if (out.size() == 1) {
+            // Display stopwatch alongside active timer when both are enabled
+            out.push_back({L"SW", StopwatchElapsed()});
+        }
+    }
+    return out;
 }
 
 bool StopwatchHit(float x, float y) {
@@ -3335,11 +3585,18 @@ int MediaButtonHit(float x, float y) {
     return -1;
 }
 
+enum class MenuItemKind {
+    Action,
+    TickToggle,
+    Header,
+    Separator,
+};
+
 struct DarkMenuItem {
     UINT id = 0;
     std::wstring text;
     bool checked = false;
-    bool separator = false;
+    MenuItemKind kind = MenuItemKind::Action;
 };
 
 void ShowContextMenu(HWND hwnd, POINT screenPoint) {
@@ -3347,30 +3604,48 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     const bool isGameOverlay = g_gameOverlayPinned.load();
     const bool activeW11 = g_settings.w11Style;
     const bool activeExpandOnHover = g_settings.expandOnHover;
+    const bool activeAlwaysOnTop = IsAlwaysOnTopEnabled();
+    const bool activeTgTimer = g_settings.showStopwatch;
+    const bool activeTgCountdown = g_settings.tgTimerCountdown;
     const int activeOpacity = g_opacityOverride.load();
     const int activeTheme = g_themeOverride.load();
 
     std::vector<DarkMenuItem> items = {
-        {1,  L"Dismiss Active Alerts", false, false},
-        {2,  L"Pin TGIsland Expanded", isPinned, false},
-        {3,  isGameOverlay ? L"Hide Game Overlay" : L"Show Game Overlay", isGameOverlay, false},
-        {10, activeW11 ? L"Use Classic TGIsland Pill" : L"Use Windows 11 Card Style", false, false},
-        {11, activeExpandOnHover ? L"Switch to Click-to-Expand" : L"Switch to Hover-to-Expand", false, false},
-        {0,  L"", false, true},
-        {4,  L"Opacity 100%", activeOpacity == 100, false},
-        {5,  L"Opacity 85%",  activeOpacity == 85,  false},
-        {6,  L"Opacity 70%",  activeOpacity == 70,  false},
-        {7,  L"Opacity 55%",  activeOpacity == 55,  false},
-        {8,  L"Reset Opacity (Settings)", activeOpacity < 0, false},
-        {0,  L"", false, true},
-        {19, L"Theme: Custom (Settings)", activeTheme < 0, false},
-        {20, L"Theme: Black",            activeTheme == 0, false},
-        {21, L"Theme: Graphite",         activeTheme == 1, false},
-        {22, L"Theme: Abyssal Indigo",   activeTheme == 2, false},
-        {23, L"Theme: Crimson Velvet",   activeTheme == 3, false},
-        {24, L"Theme: Forest Obsidian",  activeTheme == 4, false},
-        {0,  L"", false, true},
-        {9,  L"Open Windhawk Settings", false, false},
+        {0,  L"THEMES",                   false,               MenuItemKind::Header},
+        {18, L"Change with Seasons",      activeTheme == -2,   MenuItemKind::TickToggle},
+        {19, L"Custom (Settings)",        activeTheme == -1,   MenuItemKind::TickToggle},
+        {20, L"Black",                    activeTheme == 0,    MenuItemKind::TickToggle},
+        {21, L"Graphite",                 activeTheme == 1,    MenuItemKind::TickToggle},
+        {22, L"Abyssal Indigo",           activeTheme == 2,    MenuItemKind::TickToggle},
+        {23, L"Crimson Velvet",           activeTheme == 3,    MenuItemKind::TickToggle},
+        {24, L"Forest Obsidian",          activeTheme == 4,    MenuItemKind::TickToggle},
+        {25, L"Winter Frost",             activeTheme == 5,    MenuItemKind::TickToggle},
+        {26, L"Spring Bloom",             activeTheme == 6,    MenuItemKind::TickToggle},
+        {27, L"Rainy Monsoon",            activeTheme == 7,    MenuItemKind::TickToggle},
+        {28, L"Summer Sun",               activeTheme == 8,    MenuItemKind::TickToggle},
+        {0,  L"",                         false,               MenuItemKind::Separator},
+        {0,  L"FEATURES",                 false,               MenuItemKind::Header},
+        {2,  L"Pin Expanded",             isPinned,            MenuItemKind::TickToggle},
+        {3,  L"Game Overlay",             isGameOverlay,       MenuItemKind::TickToggle},
+        {10, L"Windows 11 Card Style",    activeW11,           MenuItemKind::TickToggle},
+        {11, L"Expand on Hover",          activeExpandOnHover, MenuItemKind::TickToggle},
+        {13, L"Always on Top",            activeAlwaysOnTop,   MenuItemKind::TickToggle},
+        {0,  L"",                         false,               MenuItemKind::Separator},
+        {0,  L"TG TIMER",                 false,               MenuItemKind::Header},
+        {14, L"Download TG Timer",        false,               MenuItemKind::Action},
+        {12, L"TG Timer (Stopwatch)",     activeTgTimer,       MenuItemKind::TickToggle},
+        {15, L"TG Timer (Timer)",         activeTgCountdown,   MenuItemKind::TickToggle},
+        {0,  L"",                         false,               MenuItemKind::Separator},
+        {0,  L"TRANSPARENCY",             false,               MenuItemKind::Header},
+        {4,  L"Opacity 100%",             activeOpacity == 100, MenuItemKind::TickToggle},
+        {5,  L"Opacity 85%",              activeOpacity == 85,  MenuItemKind::TickToggle},
+        {6,  L"Opacity 70%",              activeOpacity == 70,  MenuItemKind::TickToggle},
+        {7,  L"Opacity 55%",              activeOpacity == 55,  MenuItemKind::TickToggle},
+        {8,  L"Custom (Settings)",        activeOpacity < 0,   MenuItemKind::TickToggle},
+        {0,  L"",                         false,               MenuItemKind::Separator},
+        {0,  L"ACTIONS",                  false,               MenuItemKind::Header},
+        {1,  L"Dismiss Active Alerts",    false,               MenuItemKind::Action},
+        {9,  L"Open Windhawk Settings",   false,               MenuItemKind::Action},
     };
 
     HMENU menu = CreatePopupMenu();
@@ -3386,7 +3661,11 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
 
     for (auto& item : items) {
         UINT flags = MF_OWNERDRAW;
-        if (item.separator) flags |= MF_SEPARATOR;
+        if (item.kind == MenuItemKind::Separator) {
+            flags |= MF_SEPARATOR;
+        } else if (item.kind == MenuItemKind::Header) {
+            flags |= MF_DISABLED | MF_GRAYED;
+        }
         AppendMenuW(menu, flags, item.id, reinterpret_cast<LPCWSTR>(&item));
     }
 
@@ -3460,8 +3739,37 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             LoadSettings();
             g_layoutDirty = true;
             break;
+        case 12: {
+            const int nextOn = activeTgTimer ? 0 : 1;
+            Wh_SetIntValue(L"ShowStopwatchOverride", nextOn);
+            Wh_SetIntValue(L"TgTimerSyncOverride", nextOn);
+            LoadSettings();
+            g_layoutDirty = true;
+            break;
+        }
+        case 13:
+            g_eyeAlwaysOnTopOverride = activeAlwaysOnTop ? 0 : 1;
+            Wh_SetIntValue(L"EyeAlwaysOnTop", activeAlwaysOnTop ? 0 : 1);
+            g_layoutDirty = true;
+            break;
+        case 14:
+            ShellExecuteW(nullptr, L"open", L"https://tgtimer.pages.dev/download", nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case 15:
+            Wh_SetIntValue(L"TgTimerCountdownOverride", activeTgCountdown ? 0 : 1);
+            LoadSettings();
+            g_layoutDirty = true;
+            break;
+        case 18:
+            Wh_SetIntValue(L"TGIslandTheme", -2);
+            g_winterFrostDismissed = false;
+            g_winterFrostAmount = 1.0f;
+            LoadSettings();
+            break;
         case 19:
             Wh_SetIntValue(L"TGIslandTheme", -1);
+            g_winterFrostDismissed = false;
+            g_winterFrostAmount = 1.0f;
             LoadSettings();
             break;
         case 20:
@@ -3469,7 +3777,13 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
         case 22:
         case 23:
         case 24:
+        case 25:
+        case 26:
+        case 27:
+        case 28:
             Wh_SetIntValue(L"TGIslandTheme", static_cast<int>(cmd - 20));
+            g_winterFrostDismissed = false;
+            g_winterFrostAmount = 1.0f;
             LoadSettings();
             break;
     }
@@ -3584,8 +3898,7 @@ class Renderer {
         EnsureBrushes(settings, state);
         settingsOpacity_ = settings.islandOpacity;
 
-        const float hoverScale = hover || pinned ? 1.025f : 1.0f;
-        const float scale = hoverScale;
+        const float scale = 1.0f;
 
         const float top = kRenderPadY + nudge;
         const float left = kRenderPadX;
@@ -3789,8 +4102,20 @@ class Renderer {
         D2D1_COLOR_F accent = settings.customAccent;
         if (settings.accentMode == AccentMode::System) {
             accent = GetSystemAccentColor();
-        } else if (settings.accentMode == AccentMode::Auto && HasBitmapPixels(state.media.art)) {
-            accent = state.media.art->sampledAccent;
+        } else if (settings.accentMode == AccentMode::Auto) {
+            if (HasBitmapPixels(state.media.art)) {
+                accent = state.media.art->sampledAccent;
+            } else {
+                static const D2D1_COLOR_F kSeasonAccents[] = {
+                    D2D1::ColorF(0.490f, 0.827f, 0.988f, 1.0f), // 5: Winter ice
+                    D2D1::ColorF(0.957f, 0.447f, 0.714f, 1.0f), // 6: Spring blossom
+                    D2D1::ColorF(0.220f, 0.741f, 0.973f, 1.0f), // 7: Rainy sky
+                    D2D1::ColorF(0.984f, 0.749f, 0.141f, 1.0f), // 8: Summer sun
+                };
+                if (settings.activeThemeIndex >= 5 && settings.activeThemeIndex <= 8) {
+                    accent = kSeasonAccents[settings.activeThemeIndex - 5];
+                }
+            }
         }
 
         if (!accentBrush_) target_->CreateSolidColorBrush(accent, &accentBrush_);
@@ -3834,6 +4159,7 @@ class Renderer {
         }
         D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(rect, radius, radius);
         DrawPillSurface(rect, radius, activity.kind, settings.w11Style);
+        DrawSeasonalEffects(rect, radius, settings, now);
 
         if (activity.kind == IslandKind::BatteryLow) {
             const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now * 2.0 * 3.14159265 * 2.1));
@@ -3866,8 +4192,11 @@ class Renderer {
         float unH = (rect.bottom - rect.top) * invScale;
         D2D1_RECT_F unscaledRect = D2D1::RectF(pillCenter.x - unW * 0.5f, pillCenter.y - unH * 0.5f, pillCenter.x + unW * 0.5f, pillCenter.y + unH * 0.5f);
 
+        const bool showEye = IsAlwaysOnTopEnabled();
         D2D1_RECT_F contentRect = unscaledRect;
-        contentRect.right = std::max(contentRect.left + 1.0f, contentRect.right - 30.0f);
+        if (showEye) {
+            contentRect.right = std::max(contentRect.left + 1.0f, contentRect.right - 30.0f);
+        }
         switch (activity.kind) {
             case IslandKind::Media:
                 DrawMedia(state, contentRect, now);
@@ -3900,7 +4229,11 @@ class Renderer {
         // Green dot = camera in use, Orange dot = mic in use.
         // Drawn in top-right corner of pill, outside content area.
         DrawPrivacyDots(state, contentRect, now);
-        if (unscaledRect.right - unscaledRect.left >= 40.0f) DrawEyeToggle(unscaledRect);
+        if (showEye && (unscaledRect.right - unscaledRect.left >= 40.0f)) {
+            DrawEyeToggle(unscaledRect);
+        } else {
+            g_eyeRect = {};
+        }
 
         target_->SetTransform(oldTransform);
     }
@@ -3988,6 +4321,165 @@ class Renderer {
         }
     }
 
+    void DrawSnowCrystal(D2D1_POINT_2F c, float arm, float alpha) {
+        ComPtr<ID2D1SolidColorBrush> ice;
+        target_->CreateSolidColorBrush(D2D1::ColorF(0.86f, 0.96f, 1.0f, alpha), &ice);
+        if (!ice) return;
+        for (int k = 0; k < 3; ++k) {
+            const float a = k * 3.14159265f / 3.0f;
+            const float dx = std::cos(a) * arm;
+            const float dy = std::sin(a) * arm;
+            target_->DrawLine(D2D1::Point2F(c.x - dx, c.y - dy),
+                              D2D1::Point2F(c.x + dx, c.y + dy), ice.Get(), 1.0f);
+        }
+    }
+
+    void DrawSeasonalEffects(D2D1_RECT_F rect, float radius, const Settings& settings, double now) {
+        const int theme = settings.activeThemeIndex;
+        if (theme < 5 || theme > 8) return;
+
+        ComPtr<ID2D1RoundedRectangleGeometry> mask;
+        ComPtr<ID2D1Layer> layer;
+        if (FAILED(d2dFactory_->CreateRoundedRectangleGeometry(D2D1::RoundedRect(rect, radius, radius), &mask)) ||
+            FAILED(target_->CreateLayer(&layer)) || !mask || !layer) {
+            return;
+        }
+
+        const float w = rect.right - rect.left;
+        const float h = rect.bottom - rect.top;
+        if (w < 8.0f || h < 8.0f) return;
+
+        target_->PushLayer(D2D1::LayerParameters(rect, mask.Get()), layer.Get());
+
+        if (theme == 5) {
+            // Winter Frost: icy frost clusters along left & right edges, leaving center legible.
+            const float frost = std::clamp(g_winterFrostAmount, 0.0f, 1.0f);
+            if (frost > 0.01f) {
+                const float sideW = std::min(w * 0.30f, 54.0f * settings.sizeScale) * frost;
+                const float retreat = (1.0f - frost) * 28.0f * settings.sizeScale;
+                const float cy = (rect.top + rect.bottom) * 0.5f;
+
+                ComPtr<ID2D1SolidColorBrush> frostRim, frostCore;
+                target_->CreateSolidColorBrush(D2D1::ColorF(0.75f, 0.92f, 1.0f, 0.16f * frost * settingsOpacity_), &frostRim);
+                target_->CreateSolidColorBrush(D2D1::ColorF(0.92f, 0.98f, 1.0f, 0.24f * frost * settingsOpacity_), &frostCore);
+                if (frostRim && frostCore) {
+                    // Left & right side frost banks (stay off middle text)
+                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + 4.0f - retreat, cy),
+                                                       sideW, h * 0.72f), frostRim.Get());
+                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.right - 4.0f + retreat, cy),
+                                                       sideW, h * 0.72f), frostRim.Get());
+                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left - retreat, rect.top + h * 0.25f),
+                                                       sideW * 0.65f, h * 0.38f), frostCore.Get());
+                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.right + retreat, rect.bottom - h * 0.25f),
+                                                       sideW * 0.65f, h * 0.38f), frostCore.Get());
+                }
+                const float crystalAlpha = 0.42f * frost * settingsOpacity_;
+                DrawSnowCrystal(D2D1::Point2F(rect.left + 14.0f * settings.sizeScale - retreat, cy - h * 0.18f),
+                                4.5f * settings.sizeScale, crystalAlpha);
+                DrawSnowCrystal(D2D1::Point2F(rect.right - 14.0f * settings.sizeScale + retreat, cy + h * 0.18f),
+                                4.5f * settings.sizeScale, crystalAlpha);
+                DrawSnowCrystal(D2D1::Point2F(rect.left + 26.0f * settings.sizeScale - retreat, cy + h * 0.22f),
+                                3.2f * settings.sizeScale, crystalAlpha * 0.8f);
+            }
+        } else if (theme == 6) {
+            // Spring Bloom: subtle interactive green leaves & pink cherry blossoms moved by hover & clicks.
+            for (size_t i = 0; i < g_springLeaves.size(); ++i) {
+                const auto& leaf = g_springLeaves[i];
+                const float lx = rect.left + leaf.nx * w;
+                const float ly = rect.top + leaf.ny * h;
+                const float sz = leaf.size * settings.sizeScale;
+
+                D2D1_MATRIX_3X2_F saved;
+                target_->GetTransform(&saved);
+                target_->SetTransform(
+                    D2D1::Matrix3x2F::Rotation(leaf.angle * 57.29578f, D2D1::Point2F(lx, ly)) * saved);
+
+                ComPtr<ID2D1SolidColorBrush> leafBrush;
+                D2D1_COLOR_F col = leaf.isBlossom
+                    ? D2D1::ColorF(0.98f, 0.58f, 0.78f, 0.34f * settingsOpacity_)
+                    : D2D1::ColorF(0.38f, 0.88f, 0.54f, 0.30f * settingsOpacity_);
+                target_->CreateSolidColorBrush(col, &leafBrush);
+                if (leafBrush) {
+                    ComPtr<ID2D1PathGeometry> geom;
+                    ComPtr<ID2D1GeometrySink> sink;
+                    if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geom)) && geom && SUCCEEDED(geom->Open(&sink))) {
+                        sink->BeginFigure(D2D1::Point2F(lx - sz, ly), D2D1_FIGURE_BEGIN_FILLED);
+                        sink->AddQuadraticBezier(D2D1::QuadraticBezierSegment(
+                            D2D1::Point2F(lx, ly - sz * 0.72f), D2D1::Point2F(lx + sz, ly)));
+                        sink->AddQuadraticBezier(D2D1::QuadraticBezierSegment(
+                            D2D1::Point2F(lx, ly + sz * 0.72f), D2D1::Point2F(lx - sz, ly)));
+                        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                        sink->Close();
+                        target_->FillGeometry(geom.Get(), leafBrush.Get());
+                    }
+                }
+                target_->SetTransform(saved);
+            }
+        } else if (theme == 7) {
+            // Rainy Monsoon: animated diagonal rain streaks & bottom surface splash ripples.
+            ComPtr<ID2D1SolidColorBrush> rainBrush, rippleBrush;
+            target_->CreateSolidColorBrush(D2D1::ColorF(0.55f, 0.84f, 1.0f, 0.24f * settingsOpacity_), &rainBrush);
+            target_->CreateSolidColorBrush(D2D1::ColorF(0.65f, 0.90f, 1.0f, 0.22f * settingsOpacity_), &rippleBrush);
+            if (rainBrush) {
+                for (int i = 0; i < 12; ++i) {
+                    const float rxNorm = std::fmod(0.06f + i * 0.083f + static_cast<float>(now) * (0.04f + (i % 3) * 0.015f), 1.06f) - 0.03f;
+                    const float dropPhase = std::fmod(static_cast<float>(now) * (1.25f + (i % 4) * 0.22f) + i * 0.37f, 1.0f);
+                    const float x0 = rect.left + rxNorm * w;
+                    const float y0 = rect.top - 10.0f + dropPhase * (h + 20.0f);
+                    const float len = (7.0f + (i % 3) * 3.0f) * settings.sizeScale;
+                    target_->DrawLine(D2D1::Point2F(x0, y0),
+                                      D2D1::Point2F(x0 - len * 0.28f, y0 + len),
+                                      rainBrush.Get(), 1.1f);
+                }
+            }
+            if (rippleBrush) {
+                for (int i = 0; i < 4; ++i) {
+                    const float phase = std::fmod(static_cast<float>(now) * 0.65f + i * 0.27f, 1.0f);
+                    const float cx = rect.left + w * (0.16f + i * 0.22f);
+                    const float cy = rect.bottom - 5.0f * settings.sizeScale;
+                    rippleBrush->SetOpacity((1.0f - phase) * 0.28f * settingsOpacity_);
+                    target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy),
+                                                       (3.0f + phase * 11.0f) * settings.sizeScale,
+                                                       (1.2f + phase * 3.0f) * settings.sizeScale),
+                                         rippleBrush.Get(), 1.0f);
+                }
+                const double clickAge = now - g_seasonalLastClickTime.load();
+                if (clickAge >= 0.0 && clickAge < 0.8) {
+                    const float p = static_cast<float>(clickAge / 0.8);
+                    rippleBrush->SetOpacity((1.0f - p) * 0.45f * settingsOpacity_);
+                    target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + w * 0.5f, rect.top + h * 0.5f),
+                                                       p * w * 0.35f, p * h * 0.45f),
+                                         rippleBrush.Get(), 1.4f);
+                }
+            }
+        } else if (theme == 8) {
+            // Summer Sun: warm upper-left golden glow & gently floating solar motes.
+            const double clickAge = now - g_seasonalLastClickTime.load();
+            const float flare = (clickAge >= 0.0 && clickAge < 0.7) ? (1.0f - static_cast<float>(clickAge / 0.7)) * 0.14f : 0.0f;
+            const float pulse = 0.85f + 0.15f * std::sin(static_cast<float>(now * 1.8));
+            ComPtr<ID2D1SolidColorBrush> sunGlow, moteBrush;
+            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 0.74f, 0.20f, (0.13f * pulse + flare) * settingsOpacity_), &sunGlow);
+            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 0.88f, 0.48f, (0.26f + flare) * settingsOpacity_), &moteBrush);
+            if (sunGlow) {
+                target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + w * 0.12f, rect.top + h * 0.20f),
+                                                   std::min(w * 0.28f, 64.0f * settings.sizeScale), h * 0.78f), sunGlow.Get());
+                target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.right - w * 0.08f, rect.bottom - h * 0.2f),
+                                                   std::min(w * 0.22f, 44.0f * settings.sizeScale), h * 0.55f), sunGlow.Get());
+            }
+            if (moteBrush) {
+                for (int i = 0; i < 8; ++i) {
+                    const float mx = rect.left + w * (0.08f + std::fmod(i * 0.115f + 0.03f * std::sin(static_cast<float>(now) * 0.9f + i), 0.86f));
+                    const float rise = std::fmod(static_cast<float>(now) * (0.18f + (i % 3) * 0.06f) + i * 0.31f, 1.0f);
+                    const float my = rect.bottom - rise * h;
+                    const float r = (1.5f + (i % 3) * 0.7f) * settings.sizeScale;
+                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(mx, my), r, r), moteBrush.Get());
+                }
+            }
+        }
+
+        target_->PopLayer();
+    }
+
     void DrawPillSurface(D2D1_RECT_F rect, float radius, IslandKind kind, bool w11Style) {
         UNREFERENCED_PARAMETER(kind);
 
@@ -4064,8 +4556,8 @@ class Renderer {
 
 
 
-    static void FormatStopwatchText(wchar_t* out, size_t count) {
-        const auto seconds = static_cast<unsigned long long>(StopwatchElapsed());
+    static void FormatSecondsText(double secondsValue, wchar_t* out, size_t count) {
+        const auto seconds = static_cast<unsigned long long>(std::max(0.0, secondsValue));
         const auto h = seconds / 3600;
         const auto m = (seconds % 3600) / 60;
         const auto s = seconds % 60;
@@ -4076,23 +4568,68 @@ class Renderer {
         }
     }
 
-    void DrawInlineStopwatch(D2D1_RECT_F rect, const wchar_t* preformatted = nullptr) {
-        wchar_t elapsed[64] = {};
-        if (preformatted) {
-            wcscpy_s(elapsed, ARRAYSIZE(elapsed), preformatted);
-        } else {
-            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
+    static void FormatStopwatchText(wchar_t* out, size_t count) {
+        FormatSecondsText(StopwatchElapsed(), out, count);
+    }
+
+    void DrawInlineTimersStrip(D2D1_RECT_F rect, const Settings& settings, const wchar_t* preformattedSingle = nullptr) {
+        const auto entries = CollectVisibleTimerDisplays(settings);
+        if (entries.empty()) {
+            g_stopwatchRect = {};
+            return;
         }
         const float cy = (rect.top + rect.bottom) * 0.5f;
         mutedBrush_->SetOpacity(0.4f);
         target_->DrawLine(D2D1::Point2F(rect.left, cy - 8), D2D1::Point2F(rect.left, cy + 8), mutedBrush_.Get(), 1.0f);
         mutedBrush_->SetOpacity(1.0f);
-        auto brush = textBrush_.Get();
-        brush->SetOpacity(0.96f);
-        target_->DrawTextW(elapsed, static_cast<UINT32>(wcslen(elapsed)), timeFormat_.Get(),
-            D2D1::RectF(rect.left + 6, rect.top, rect.right, rect.bottom), brush,
-            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
-        brush->SetOpacity(1.0f);
+
+        if (entries.size() <= 1 && entries[0].label.empty()) {
+            wchar_t elapsed[64] = {};
+            if (preformattedSingle) {
+                wcscpy_s(elapsed, ARRAYSIZE(elapsed), preformattedSingle);
+            } else {
+                FormatSecondsText(entries[0].seconds, elapsed, ARRAYSIZE(elapsed));
+            }
+            textBrush_->SetOpacity(0.96f);
+            target_->DrawTextW(elapsed, static_cast<UINT32>(wcslen(elapsed)), timeFormat_.Get(),
+                               D2D1::RectF(rect.left + 6, rect.top, rect.right, rect.bottom), textBrush_.Get(),
+                               D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            textBrush_->SetOpacity(1.0f);
+        } else {
+            // Multiple timers or named user timer: draw faded user label in front of crisp time
+            float curX = rect.left + 6.0f;
+            const float limitX = rect.right - 2.0f;
+            for (size_t i = 0; i < entries.size() && curX + 20.0f < limitX; ++i) {
+                if (i > 0) {
+                    const float sepW = 8.0f;
+                    if (curX + sepW >= limitX) break;
+                    mutedBrush_->SetOpacity(0.40f);
+                    target_->DrawLine(D2D1::Point2F(curX + 3.0f, cy - 5.0f),
+                                      D2D1::Point2F(curX + 3.0f, cy + 5.0f), mutedBrush_.Get(), 1.0f);
+                    curX += sepW;
+                }
+                wchar_t tbuf[64] = {};
+                FormatSecondsText(entries[i].seconds, tbuf, ARRAYSIZE(tbuf));
+                if (!entries[i].label.empty()) {
+                    const float labelW = std::min(72.0f, MeasureTextWidth(entries[i].label, smallTextFormat_.Get(), 36.0f) + 2.0f);
+                    if (curX + labelW < limitX) {
+                        textBrush_->SetOpacity(0.48f);
+                        DrawEllipsisText(entries[i].label, D2D1::RectF(curX, rect.top, curX + labelW, rect.bottom),
+                                         smallTextFormat_.Get(), textBrush_.Get());
+                        curX += labelW + 4.0f;
+                    }
+                }
+                const float timeW = MeasureTextWidth(tbuf, timeFormat_.Get(), 42.0f) + 2.0f;
+                const float drawW = std::min(timeW, std::max(1.0f, limitX - curX));
+                textBrush_->SetOpacity(0.96f);
+                DrawEllipsisText(tbuf, D2D1::RectF(curX, rect.top, curX + drawW, rect.bottom),
+                                 timeFormat_.Get(), textBrush_.Get());
+                curX += drawW + 4.0f;
+            }
+            textBrush_->SetOpacity(1.0f);
+            mutedBrush_->SetOpacity(0.72f);
+        }
+
         D2D1_MATRIX_3X2_F t;
         target_->GetTransform(&t);
         D2D1::Matrix3x2F matrix(t._11, t._12, t._21, t._22, t._31, t._32);
@@ -4180,9 +4717,15 @@ class Renderer {
         wchar_t clock[32] = {};
         GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, clock, ARRAYSIZE(clock));
         const float cx = (rect.left + rect.right) * 0.5f;
-        auto clockRect = D2D1::RectF(cx - 84, rect.bottom - 23, cx + 6, rect.bottom - 1);
-        target_->DrawTextW(clock, static_cast<UINT32>(wcslen(clock)), timeFormat_.Get(), clockRect, textBrush_.Get());
-        DrawInlineStopwatch(D2D1::RectF(cx + 10, clockRect.top, cx + 84, clockRect.bottom));
+        if (CollectVisibleTimerDisplays(settings).empty()) {
+            g_stopwatchRect = {};
+            auto clockRect = D2D1::RectF(cx - 70, rect.bottom - 23, cx + 70, rect.bottom - 1);
+            target_->DrawTextW(clock, static_cast<UINT32>(wcslen(clock)), timeFormat_.Get(), clockRect, textBrush_.Get());
+        } else {
+            auto clockRect = D2D1::RectF(cx - 84, rect.bottom - 23, cx + 6, rect.bottom - 1);
+            target_->DrawTextW(clock, static_cast<UINT32>(wcslen(clock)), timeFormat_.Get(), clockRect, textBrush_.Get());
+            DrawInlineTimersStrip(D2D1::RectF(cx + 10, clockRect.top, cx + 120, clockRect.bottom), settings);
+        }
     }
 
     void DrawIdleDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings,
@@ -4211,21 +4754,51 @@ class Renderer {
             }
 
             IDWriteTextFormat* clockFmt = timeFormat_ ? timeFormat_.Get() : clockFormat_.Get();
-            wchar_t elapsed[64] = {};
-            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
 
             const float rightLimit = rect.right - 10.0f * scale - shiftX;
             const float timeLeft = rect.left + 10.0f * scale;
-            const float swTextW = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f);
-            const float swBoxW = swTextW + 14.0f;
-            const float timeAvailMax = std::max(44.0f, rightLimit - swBoxW - 6.0f - timeLeft);
-            const float timeMeasured = MeasureTextWidth(timeBuf, clockFmt, 62.0f);
-            const float timeBoxW = std::min(timeAvailMax, std::max(44.0f, timeMeasured + 4.0f));
+            const auto timerEntries = CollectVisibleTimerDisplays(settings);
+            if (timerEntries.empty()) {
+                g_stopwatchRect = {};
+                D2D1_RECT_F timeRect = D2D1::RectF(timeLeft, rect.top, rightLimit, rect.bottom);
+                textBrush_->SetOpacity(0.96f);
+                DrawEllipsisText(timeBuf, timeRect, clockFmt, textBrush_.Get());
+            } else {
+                const float totalW = std::max(80.0f, rightLimit - timeLeft - 4.0f);
+                float neededTimerW = 42.0f;
+                wchar_t elapsed[64] = {};
+                if (timerEntries.size() <= 1 && timerEntries[0].label.empty()) {
+                    FormatSecondsText(timerEntries[0].seconds, elapsed, ARRAYSIZE(elapsed));
+                    neededTimerW = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f) + 14.0f;
+                } else {
+                    float wSum = 12.0f;
+                    for (size_t i = 0; i < timerEntries.size(); ++i) {
+                        if (i > 0) wSum += 8.0f;
+                        if (!timerEntries[i].label.empty()) {
+                            wSum += std::min(72.0f, MeasureTextWidth(timerEntries[i].label, smallTextFormat_.Get(), 36.0f) + 6.0f);
+                        }
+                        wchar_t tb[64] = {};
+                        FormatSecondsText(timerEntries[i].seconds, tb, ARRAYSIZE(tb));
+                        wSum += MeasureTextWidth(tb, timeFormat_.Get(), 42.0f) + 6.0f;
+                    }
+                    neededTimerW = wSum;
+                }
+                const float timeMeasured = MeasureTextWidth(timeBuf, clockFmt, 62.0f);
+                const float minTimeW = std::max(44.0f, timeMeasured + 10.0f);
+                const float minSwW = std::max(44.0f, neededTimerW);
+                float timeBoxW = totalW * 0.52f;
+                if (totalW >= minTimeW + minSwW) {
+                    timeBoxW = std::clamp(timeBoxW, minTimeW, totalW - minSwW);
+                } else {
+                    timeBoxW = std::max(44.0f, minTimeW * totalW / (minTimeW + minSwW));
+                }
 
-            D2D1_RECT_F timeRect = D2D1::RectF(timeLeft, rect.top, timeLeft + timeBoxW, rect.bottom);
-            textBrush_->SetOpacity(0.96f);
-            DrawEllipsisText(timeBuf, timeRect, clockFmt, textBrush_.Get());
-            DrawInlineStopwatch(D2D1::RectF(timeRect.right + 4.0f, rect.top, rightLimit, rect.bottom), elapsed);
+                D2D1_RECT_F timeRect = D2D1::RectF(timeLeft, rect.top, timeLeft + timeBoxW, rect.bottom);
+                textBrush_->SetOpacity(0.96f);
+                DrawEllipsisText(timeBuf, timeRect, clockFmt, textBrush_.Get());
+                DrawInlineTimersStrip(D2D1::RectF(timeRect.right + 4.0f, rect.top, rightLimit, rect.bottom),
+                                      settings, (timerEntries.size() <= 1 && timerEntries[0].label.empty()) ? elapsed : nullptr);
+            }
             textBrush_->SetOpacity(1.0f);
             target_->PopAxisAlignedClip();
             return;
@@ -4686,15 +5259,37 @@ class Renderer {
             DrawEllipsisText(timeBuf, timeRect, smallTextFormat_.Get(), textBrush_.Get());
             textBrush_->SetOpacity(1.0f);
 
-            // Stopwatch sits between the clock and media information.
-            wchar_t elapsed[64] = {};
-            FormatStopwatchText(elapsed, ARRAYSIZE(elapsed));
-            const float swMeasured = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f);
-            const float swBoxW = std::clamp(swMeasured + 14.0f, 54.0f, 96.0f);
-            const float swLeft = timeRect.right + 4.0f;
-            DrawInlineStopwatch(D2D1::RectF(swLeft, cy - 15, swLeft + swBoxW, cy + 15), elapsed);
+            // Stopwatch / multi-user timers between clock and media information.
+            const auto timerEntries = CollectVisibleTimerDisplays(g_settings);
+            float divX = timeRect.right + 8.0f;
+            if (timerEntries.empty()) {
+                g_stopwatchRect = {};
+            } else {
+                wchar_t elapsed[64] = {};
+                float swBoxW = 56.0f;
+                if (timerEntries.size() <= 1 && timerEntries[0].label.empty()) {
+                    FormatSecondsText(timerEntries[0].seconds, elapsed, ARRAYSIZE(elapsed));
+                    const float swMeasured = MeasureTextWidth(elapsed, timeFormat_.Get(), 42.0f);
+                    swBoxW = std::clamp(swMeasured + 14.0f, 54.0f, 96.0f);
+                } else {
+                    float wSum = 12.0f;
+                    for (size_t i = 0; i < timerEntries.size(); ++i) {
+                        if (i > 0) wSum += 8.0f;
+                        if (!timerEntries[i].label.empty()) {
+                            wSum += std::min(72.0f, MeasureTextWidth(timerEntries[i].label, smallTextFormat_.Get(), 36.0f) + 6.0f);
+                        }
+                        wchar_t tb[64] = {};
+                        FormatSecondsText(timerEntries[i].seconds, tb, ARRAYSIZE(tb));
+                        wSum += MeasureTextWidth(tb, timeFormat_.Get(), 42.0f) + 6.0f;
+                    }
+                    swBoxW = std::clamp(wSum, 64.0f, 220.0f);
+                }
+                const float swLeft = timeRect.right + 4.0f;
+                DrawInlineTimersStrip(D2D1::RectF(swLeft, cy - 15, swLeft + swBoxW, cy + 15),
+                                      g_settings, (timerEntries.size() <= 1 && timerEntries[0].label.empty()) ? elapsed : nullptr);
+                divX = swLeft + swBoxW + 4.0f;
+            }
             // Divider before the album art.
-            const float divX = swLeft + swBoxW + 4.0f;
             ComPtr<ID2D1SolidColorBrush> divider;
             target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.12f * settingsOpacity_), &divider);
             if (divider) {
@@ -5658,11 +6253,26 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
     Activity activity;
     activity.kind = kind;
 
-    const bool longStopwatch = StopwatchElapsed() >= 3600.0;
+    const auto visibleTimers = CollectVisibleTimerDisplays(settings);
+    const bool longStopwatch = settings.showStopwatch && StopwatchElapsed() >= 3600.0;
+    float extraTimerWidth = 0.0f;
+    if (visibleTimers.empty()) {
+        extraTimerWidth = -58.0f;
+    } else if (visibleTimers.size() > 1 || (visibleTimers.size() == 1 && !visibleTimers[0].label.empty())) {
+        float estW = 14.0f;
+        for (size_t i = 0; i < visibleTimers.size(); ++i) {
+            if (i > 0) estW += 10.0f;
+            if (!visibleTimers[i].label.empty()) {
+                estW += std::min(72.0f, static_cast<float>(visibleTimers[i].label.size()) * 7.2f + 6.0f);
+            }
+            estW += (visibleTimers[i].seconds >= 3600.0 ? 64.0f : 44.0f) + 6.0f;
+        }
+        extraTimerWidth = std::max(0.0f, estW - 64.0f);
+    }
 
     switch (kind) {
         case IslandKind::Media:
-            activity.width = 418.0f + (longStopwatch ? 20.0f : 0.0f);
+            activity.width = std::clamp(418.0f + (longStopwatch ? 20.0f : 0.0f) + extraTimerWidth, 340.0f, 600.0f);
             activity.height = 40.0f;
             break;
         case IslandKind::Clipboard: {
@@ -5708,18 +6318,22 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
         }
         case IslandKind::Idle:
         default:
-            if (settings.autoHideIdleSeconds == -1 && !g_stopwatchRunning && !state.system.micActive && !state.system.cameraActive) {
+            if (settings.autoHideIdleSeconds == -1 && !g_stopwatchRunning &&
+                !settings.tgTimerCountdown && !state.system.micActive && !state.system.cameraActive) {
                 activity.width = 0.0f;
                 activity.height = 0.0f;
             } else {
-                activity.width = ((state.system.micActive || state.system.cameraActive) ? 210.0f : 190.0f) +
-                                 (longStopwatch ? 20.0f : 0.0f);
+                const float baseW = visibleTimers.empty()
+                    ? ((state.system.micActive || state.system.cameraActive) ? 140.0f : 116.0f)
+                    : ((state.system.micActive || state.system.cameraActive) ? 210.0f : 190.0f);
+                const float addW = visibleTimers.empty() ? 0.0f : ((longStopwatch ? 20.0f : 0.0f) + extraTimerWidth);
+                activity.width = std::min(520.0f, baseW + addW);
                 activity.height = 36.0f;
             }
             break;
     }
 
-    if (activity.width > 0.0f) activity.width += 30.0f;
+    if (activity.width > 0.0f && IsAlwaysOnTopEnabled()) activity.width += 30.0f;
     activity.width *= settings.sizeScale;
     activity.height *= settings.sizeScale;
     return activity;
@@ -5809,7 +6423,7 @@ bool IsCursorInVisiblePill(POINT cursor, const RECT& windowRect, float width, fl
 
     const float top = kRenderPadY + nudge;
     const float left = kRenderPadX;
-    const float scale = (g_isHovered.load() || g_pinnedExpanded.load()) ? 1.025f : 1.0f;
+    const float scale = 1.0f;
 
     if (secondary) {
         const float gap = 12.0f * settings.sizeScale;
@@ -5918,24 +6532,26 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             auto* mis = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
             if (mis && mis->CtlType == ODT_MENU) {
                 auto* item = reinterpret_cast<const DarkMenuItem*>(mis->itemData);
-                if (item && item->separator) {
-                    mis->itemWidth = 180;
-                    mis->itemHeight = 9;
+                if (!item || item->kind == MenuItemKind::Separator) {
+                    mis->itemWidth = 200;
+                    mis->itemHeight = 8;
                 } else {
+                    const bool isHeader = (item->kind == MenuItemKind::Header);
                     HDC hdc = GetDC(hwnd);
-                    HFONT font = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                    HFONT font = CreateFontW(isHeader ? -11 : -13, 0, 0, 0,
+                                             isHeader ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
                                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                              CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
                     HFONT oldFont = font ? static_cast<HFONT>(SelectObject(hdc, font)) : nullptr;
                     SIZE sz = {150, 20};
-                    if (item && !item->text.empty()) {
+                    if (!item->text.empty()) {
                         GetTextExtentPoint32W(hdc, item->text.c_str(), static_cast<int>(item->text.size()), &sz);
                     }
                     if (oldFont) SelectObject(hdc, oldFont);
                     if (font) DeleteObject(font);
                     ReleaseDC(hwnd, hdc);
-                    mis->itemWidth = static_cast<UINT>(sz.cx + 46);
-                    mis->itemHeight = 28;
+                    mis->itemWidth = static_cast<UINT>(sz.cx + (isHeader ? 28 : 54));
+                    mis->itemHeight = isHeader ? 22 : 28;
                 }
                 return TRUE;
             }
@@ -5951,11 +6567,26 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 FillRect(dis->hDC, &rc, bg);
                 DeleteObject(bg);
 
-                if (!item || item->separator) {
+                if (!item || item->kind == MenuItemKind::Separator) {
                     RECT lineRc = {rc.left + 10, (rc.top + rc.bottom) / 2, rc.right - 10, (rc.top + rc.bottom) / 2 + 1};
                     HBRUSH sep = CreateSolidBrush(RGB(42, 42, 48));
                     FillRect(dis->hDC, &lineRc, sep);
                     DeleteObject(sep);
+                    return TRUE;
+                }
+
+                if (item->kind == MenuItemKind::Header) {
+                    SetBkMode(dis->hDC, TRANSPARENT);
+                    HFONT hdrFont = CreateFontW(-11, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+                    HFONT oldHdr = hdrFont ? static_cast<HFONT>(SelectObject(dis->hDC, hdrFont)) : nullptr;
+                    SetTextColor(dis->hDC, RGB(125, 165, 220));
+                    RECT hdrRc = {rc.left + 12, rc.top + 2, rc.right - 12, rc.bottom};
+                    DrawTextW(dis->hDC, item->text.c_str(), static_cast<int>(item->text.size()),
+                              &hdrRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                    if (oldHdr) SelectObject(dis->hDC, oldHdr);
+                    if (hdrFont) DeleteObject(hdrFont);
                     return TRUE;
                 }
 
@@ -5979,14 +6610,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                                          CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
                 HFONT oldFont = font ? static_cast<HFONT>(SelectObject(dis->hDC, font)) : nullptr;
 
-                if (item->checked) {
+                if (item->kind == MenuItemKind::TickToggle && item->checked) {
                     SetTextColor(dis->hDC, RGB(120, 210, 255));
                     RECT chkRc = {rc.left + 8, rc.top, rc.left + 26, rc.bottom};
                     DrawTextW(dis->hDC, L"\u2713", 1, &chkRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 }
 
                 SetTextColor(dis->hDC, selected ? RGB(255, 255, 255) : RGB(232, 232, 238));
-                RECT txtRc = {rc.left + 28, rc.top, rc.right - 12, rc.bottom};
+                const int textLeft = (item->kind == MenuItemKind::TickToggle) ? (rc.left + 28) : (rc.left + 14);
+                RECT txtRc = {textLeft, rc.top, rc.right - 12, rc.bottom};
                 DrawTextW(dis->hDC, item->text.c_str(), static_cast<int>(item->text.size()),
                           &txtRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
@@ -6069,7 +6701,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (w >= 4.0f && h >= 4.0f) {
                 float localX = static_cast<float>(pt.x - winRect.left);
                 float localY = static_cast<float>(pt.y - winRect.top);
-                const float scale = (g_isHovered.load() || g_pinnedExpanded.load()) ? 1.025f : 1.0f;
+                const float scale = 1.0f;
                 D2D1_RECT_F rect = D2D1::RectF(kRenderPadX, kRenderPadY + nudge, kRenderPadX + w, kRenderPadY + nudge + h);
                 const float cx = (rect.left + rect.right) * 0.5f;
                 const float cy = (rect.top + rect.bottom) * 0.5f;
@@ -6087,6 +6719,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_LBUTTONDOWN:
             {
+                if (g_settings.activeThemeIndex == 5) {
+                    g_winterFrostDismissed.store(true);
+                }
+                g_seasonalClickBurst.fetch_add(1);
+                g_seasonalLastClickTime.store(NowSeconds());
+                g_layoutDirty = true;
+
                 if (EyeHit(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))) {
                     g_eyePressed = true;
                     return 0;
@@ -6544,6 +7183,9 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         const bool hover = rawHover && !occluded && !g_suppressHoverUntilLeave.load();
+        if (!hover && g_winterFrostDismissed.load()) {
+            g_winterFrostDismissed.store(false);
+        }
         g_isHovered.store(hover);
         g_currentPillWidth.store(widthSpring.value);
         g_currentPillHeight.store(heightSpring.value);
@@ -6667,6 +7309,94 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         nudgeSpring.Step(dt * speed, 280.0f, 24.0f);
 
+        // Seasonal theme animation & cursor physics
+        bool seasonalAnimating = false;
+        if (g_settings.activeThemeIndex == 5) {
+            const float targetFrost = g_winterFrostDismissed.load() ? 0.0f : 1.0f;
+            const float step = dt * (g_winterFrostDismissed.load() ? 3.8f : 1.3f);
+            if (std::abs(g_winterFrostAmount - targetFrost) > 0.005f) {
+                g_winterFrostAmount = (g_winterFrostAmount < targetFrost)
+                    ? std::min(targetFrost, g_winterFrostAmount + step)
+                    : std::max(targetFrost, g_winterFrostAmount - step);
+                seasonalAnimating = true;
+            } else {
+                g_winterFrostAmount = targetFrost;
+            }
+        } else if (g_settings.activeThemeIndex == 6) {
+            if (!g_springLeavesInit) {
+                for (size_t i = 0; i < g_springLeaves.size(); ++i) {
+                    g_springLeaves[i].nx = 0.08f + static_cast<float>(i) * 0.115f;
+                    g_springLeaves[i].ny = (i % 2 == 0) ? 0.28f : 0.72f;
+                    g_springLeaves[i].angle = static_cast<float>(i) * 0.8f;
+                    g_springLeaves[i].angularVel = ((i % 2 == 0) ? 0.6f : -0.6f);
+                    g_springLeaves[i].size = 5.0f + static_cast<float>(i % 3) * 1.5f;
+                    g_springLeaves[i].isBlossom = (i % 2 == 1);
+                }
+                g_springLeavesInit = true;
+            }
+            static POINT s_prevCursor = {};
+            static bool s_hasPrevCursor = false;
+            float cursorDx = 0.0f;
+            float cursorDy = 0.0f;
+            float curNx = 0.5f;
+            float curNy = 0.5f;
+            if (hover && widthSpring.value > 4.0f && heightSpring.value > 4.0f) {
+                const float lx = static_cast<float>(cursor.x - windowRect.left) - kRenderPadX;
+                const float ly = static_cast<float>(cursor.y - windowRect.top) - (kRenderPadY + nudgeSpring.value);
+                curNx = std::clamp(lx / widthSpring.value, 0.0f, 1.0f);
+                curNy = std::clamp(ly / heightSpring.value, 0.0f, 1.0f);
+                if (s_hasPrevCursor) {
+                    cursorDx = std::clamp((cursor.x - s_prevCursor.x) / std::max(20.0f, widthSpring.value), -0.35f, 0.35f);
+                    cursorDy = std::clamp((cursor.y - s_prevCursor.y) / std::max(16.0f, heightSpring.value), -0.35f, 0.35f);
+                }
+                s_prevCursor = cursor;
+                s_hasPrevCursor = true;
+            } else {
+                s_hasPrevCursor = false;
+            }
+            const int clicks = g_seasonalClickBurst.exchange(0);
+            for (size_t i = 0; i < g_springLeaves.size(); ++i) {
+                auto& leaf = g_springLeaves[i];
+                // Subtle ambient spring breeze
+                leaf.vx += 0.04f * std::cos(static_cast<float>(now) * 1.1f + static_cast<float>(i)) * dt;
+                leaf.vy += 0.05f * std::sin(static_cast<float>(now) * 1.4f + static_cast<float>(i) * 1.7f) * dt;
+                if (hover) {
+                    const float dx = leaf.nx - curNx;
+                    const float dy = leaf.ny - curNy;
+                    const float dist2 = dx * dx + dy * dy;
+                    if (dist2 < 0.08f) {
+                        const float push = (0.08f - dist2) * 14.0f;
+                        const float dist = std::max(0.02f, std::sqrt(dist2));
+                        leaf.vx += ((dx / dist) * push * 0.25f + cursorDx * 9.0f) * dt * 6.0f;
+                        leaf.vy += ((dy / dist) * push * 0.45f + cursorDy * 9.0f) * dt * 6.0f;
+                        leaf.angularVel += (cursorDx - cursorDy) * 8.0f;
+                    }
+                }
+                if (clicks > 0) {
+                    const float angle = static_cast<float>(i) * 2.39996f + static_cast<float>(now);
+                    leaf.vx += std::cos(angle) * 0.95f;
+                    leaf.vy += std::sin(angle) * 1.35f;
+                    leaf.angularVel += ((i % 2 == 0) ? 7.5f : -7.5f);
+                }
+                leaf.vx *= std::exp(-2.4f * dt);
+                leaf.vy *= std::exp(-2.4f * dt);
+                leaf.angularVel *= std::exp(-1.8f * dt);
+                leaf.nx += leaf.vx * dt;
+                leaf.ny += leaf.vy * dt;
+                leaf.angle += leaf.angularVel * dt;
+                if (leaf.nx < 0.05f) { leaf.nx = 0.05f; leaf.vx = std::abs(leaf.vx) * 0.7f; }
+                if (leaf.nx > 0.95f) { leaf.nx = 0.95f; leaf.vx = -std::abs(leaf.vx) * 0.7f; }
+                if (leaf.ny < 0.16f) { leaf.ny = 0.16f; leaf.vy = std::abs(leaf.vy) * 0.7f; }
+                if (leaf.ny > 0.84f) { leaf.ny = 0.84f; leaf.vy = -std::abs(leaf.vy) * 0.7f; }
+            }
+            seasonalAnimating = true;
+        } else if (g_settings.activeThemeIndex == 7 || g_settings.activeThemeIndex == 8) {
+            g_seasonalClickBurst.exchange(0);
+            seasonalAnimating = true;
+        } else {
+            g_seasonalClickBurst.exchange(0);
+        }
+
         {
             std::lock_guard lock(g_stateMutex);
             g_state.system.renderFps = ClampInt(static_cast<int>(1.0f / std::max(dt, 0.001f) + 0.5f), 0, 240);
@@ -6728,10 +7458,17 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         static unsigned long long previousStopwatchSecond = 0;
-        const auto stopwatchSecond = static_cast<unsigned long long>(StopwatchElapsed());
-        if (stopwatchSecond != previousStopwatchSecond &&
-            (primary.kind == IslandKind::Idle || primary.kind == IslandKind::Media || secondary)) needsRender = true;
-        previousStopwatchSecond = stopwatchSecond;
+        unsigned long long timerHash = static_cast<unsigned long long>(StopwatchElapsed());
+        if (g_settings.tgTimerCountdown) {
+            const auto vTimers = CollectVisibleTimerDisplays(g_settings);
+            for (const auto& t : vTimers) {
+                timerHash = timerHash * 1315423911ULL + static_cast<unsigned long long>(t.seconds);
+            }
+        }
+        if ((timerHash != previousStopwatchSecond || seasonalAnimating) &&
+            (primary.kind == IslandKind::Idle || primary.kind == IslandKind::Media || secondary ||
+             (g_settings.activeThemeIndex >= 5 && widthSpring.value >= 2.0f))) needsRender = true;
+        previousStopwatchSecond = timerHash;
 
         // Privacy dots
         if (snapshot.system.micActive || snapshot.system.cameraActive) {
