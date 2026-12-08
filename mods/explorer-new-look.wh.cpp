@@ -47,14 +47,14 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 ## Home page
 
-**Home** in the sidebar opens the mod's own Home page in the panel. Use **Add** or right-click empty space to add folders, files, apps, commands or websites, or drop folders and files on the page or on the Home button in the sidebar. A new install starts with a few examples (C:\\Program Files, Notepad, a Command Prompt in C:\\ and two websites), which can be removed.
+**Home** in the sidebar opens the mod's own Home page in the panel. Use **Add** or right-click empty space to add folders, files, apps, commands or websites, or drop folders and files on the page or on the Home button in the sidebar. A new install starts with a few examples (C:\\Program Files, Notepad, a Command Prompt in C:\\ and two websites: example.com and the author's site, dan13.me), which can be removed.
 
 ![Home page](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/home.gif)
 
 - Items are grouped into Folders, Apps, Files, Commands and Websites, or shown all together (choose with the dropdown next to **Add**).
 - Double-click an item to open or start it. Select items with a click, Ctrl+click or by dragging a rectangle over them, and drag items to reorder them.
 - Right-click an item for *Run as administrator*, *Remove* and *Properties*: target, arguments, start folder, a custom label, a custom icon, *Run as administrator* and how the window starts (normal, minimized, maximized or hidden).
-- A custom icon can be an image, app or `.ico` file, `favicon:https://example.com` for a website's icon (on any item), or `glyph:E734` from Segoe Fluent Icons. Favicons are downloaded from the website itself and cached in `%LOCALAPPDATA%\ExplorerNewLook\Favicons`.
+- A custom icon can be an image, app or `.ico` file, `favicon:https://example.com` for a website's icon (on any item), or `glyph:E734` from Segoe Fluent Icons. Favicons are downloaded from the website itself: its page is fetched, then the icon it links to (only `http`/`https` links, possibly on another host) or `/favicon.ico`. Websites added with **Add a website** use their favicon by default. The icons are cached in the mod's storage folder, which Windhawk removes together with the mod.
 
 ---
 
@@ -155,7 +155,11 @@ The window edits the same settings as Windhawk, so both always show the same con
 ## Notes
 
 - If the address bar and command bar can't be found (for example on a different File Explorer version), the sidebar starts below them instead and the rest of the mod keeps working.
-- Extra row padding applies to rows laid out after the mod is enabled. Rows that were already shown return to their normal height when you navigate away after disabling the mod.
+- Extra row padding applies to rows laid out after the mod is enabled. When the mod is disabled, open folders are refreshed so their rows get their normal height back.
+- Some commands of the mod do the same as File Explorer's own commands, and like them, their effect stays after the mod is disabled or removed:
+  - **Show hidden items** and **Show file name extensions** in the custom context menu change File Explorer's own settings.
+  - The **view buttons** in the status bar change the folder's saved view (Details or Large icons).
+  - Folders dropped on the **favorites** are pinned to Quick access.
 - **Windows 11 File Explorer Styler**: themes or a translucent background effect on the *entire window* change the same parts of the window. Turn the Styler's translucent background effect off (or limit it to the File Explorer frame) while using this mod.
 
 ---
@@ -1916,51 +1920,11 @@ struct RectKey {
 };
 
 SRWLOCK g_lock = SRWLOCK_INIT;
+// The padding the mod set, and the row's own padding before it.
 std::map<RectKey, RectKey> g_baseForPadded;
-bool g_loaded;
-
-// The map is also kept in the process's environment, which outlives the mod:
-// rows padded by an earlier load (before the mod was updated or its settings
-// reloaded) keep their padding, and without the map it would be taken for
-// their own and padded again, making them taller each time.
-constexpr WCHAR kEnvName[] = L"EXPLORER_NEW_LOOK_ROW_PADDING";
-
-// Under g_lock.
-void LoadShared() {
-    if (g_loaded)
-        return;
-    g_loaded = true;
-    WCHAR text[8192];
-    DWORD length = GetEnvironmentVariableW(kEnvName, text, ARRAYSIZE(text));
-    if (!length || length >= ARRAYSIZE(text))
-        return;
-    PCWSTR p = text;
-    while (*p) {
-        RectKey padded, base;
-        int read = 0;
-        if (swscanf_s(p, L"%d,%d,%d,%d=%d,%d,%d,%d;%n", &padded.l, &padded.t,
-                      &padded.r, &padded.b, &base.l, &base.t, &base.r,
-                      &base.b, &read) != 8 ||
-            read <= 0) {
-            break;
-        }
-        g_baseForPadded[padded] = base;
-        p += read;
-    }
-}
-
-// Under g_lock.
-void SaveShared() {
-    std::wstring text;
-    for (auto const& [padded, base] : g_baseForPadded) {
-        WCHAR entry[128];
-        swprintf_s(entry, L"%d,%d,%d,%d=%d,%d,%d,%d;", padded.l, padded.t,
-                   padded.r, padded.b, base.l, base.t, base.r, base.b);
-        text += entry;
-    }
-    if (text.size() < 8000)
-        SetEnvironmentVariableW(kEnvName, text.c_str());
-}
+// Set when the mod is unloaded: the rows measured from then on get their own
+// padding back (see Wh_ModBeforeUninit).
+std::atomic<bool> g_restore;
 
 RectKey Padded(RectKey base) {
     return {base.l + g_settings.itemPaddingLeft,
@@ -1999,16 +1963,14 @@ void Apply(void* layout) {
 
             RectKey want;
             AcquireSRWLockExclusive(&g_lock);
-            LoadShared();
             auto it = g_baseForPadded.find(current);
             RectKey base = it != g_baseForPadded.end() ? it->second : current;
-            want = Padded(base);
-            if (!(want == base)) {
+            want = g_restore ? base : Padded(base);
+            if (!g_restore && !(want == base)) {
                 auto known = g_baseForPadded.find(want);
                 if (known == g_baseForPadded.end() || !(known->second == base)) {
                     if (g_baseForPadded.size() < 256) {
                         g_baseForPadded[want] = base;
-                        SaveShared();
                     } else {
                         // A padding that can't be recorded isn't applied:
                         // the next measure would take it for the row's own
@@ -2038,8 +2000,10 @@ SIZE* WINAPI ItemRowLayout_SelfLayoutUpdateDesiredSize_Hook(void* pThis,
                                                             int cx,
                                                             int cy,
                                                             void* surface) {
-    if (t_attachedWindows > 0 && !g_unloading && pThis)
+    if (pThis &&
+        (RowPadding::g_restore || (t_attachedWindows > 0 && !g_unloading))) {
         RowPadding::Apply(pThis);
+    }
     return ItemRowLayout_SelfLayoutUpdateDesiredSize_Original(pThis, result, cx,
                                                               cy, surface);
 }
@@ -2789,6 +2753,9 @@ constexpr UINT kMsgSplitActivate = WM_APP + 15;
 // A command of the other pane's address row (wParam: CloneCommand, lParam:
 // the breadcrumb index or a heap std::wstring*).
 constexpr UINT kMsgCloneCommand = WM_APP + 16;
+// The shell's notification of a drive added, removed or changed
+// (SHChangeNotifyRegister): the drives are loaded again.
+constexpr UINT kMsgDrivesChanged = WM_APP + 17;
 constexpr UINT_PTR kTimerTick = 1;
 constexpr UINT_PTR kTimerUnnudge = 2;
 constexpr UINT_PTR kTimerReloadFavorites = 3;
@@ -2952,6 +2919,10 @@ struct WindowState {
     // back under the cleared band below the caption buttons.
     winrt::weak_ref<wf::IInspectable> captionPatch;
     int captionHover = -1;
+    // The caption timer runs only for a while after the mouse moved over the
+    // window or the window changed (see StartCaptionTimer).
+    bool captionTimer = false;
+    ULONGLONG captionActive = 0;
     // Solid themes: where the tint was last kept off the caption buttons, in
     // the row's 0..1 range (left) and DIPs (top).
     double captionBand[2]{-1, -1};
@@ -3083,6 +3054,7 @@ struct WindowState {
     std::vector<SideItem> drives;
     bool loading = false;
     ULONGLONG lastLoad = 0;
+    ULONG drivesNotify = 0;
     std::wstring currentParsing;
     std::wstring statusText;
     // The git branch of the current folder (empty when not in a repository
@@ -4122,6 +4094,48 @@ bool MeasureCaptionButtons(WindowState* s,
 // buttons and their own hover show as they are.
 constexpr int kCaptionAll = 3;
 
+// The caption tint follows the mouse with a short timer, which only runs
+// while there's something to follow: it's started by the mouse moving over
+// the window and by the window changing, and stops itself once neither
+// happened for a while and no button is hovered (see OnCaptionTimer).
+void StartCaptionTimer(WindowState* s) {
+    s->captionActive = GetTickCount64();
+    if (!s->captionTimer && s->overlay && !g_unloading)
+        s->captionTimer = SetTimer(s->overlay, kTimerCaption, 40, nullptr);
+}
+
+void UpdateCaptionTint(WindowState* s);
+
+void OnCaptionTimer(WindowState* s) {
+    // Nothing of a minimized window is shown: it's updated once restored.
+    if (!IsIconic(s->hWnd))
+        UpdateCaptionTint(s);
+    // A hovered button is followed until the mouse leaves it, which may be
+    // to another window, sending this one nothing.
+    bool hovered = s->captionHover >= 0 && s->captionHover < kCaptionAll;
+    if (!hovered && GetTickCount64() - s->captionActive > 500) {
+        KillTimer(s->overlay, kTimerCaption);
+        s->captionTimer = false;
+    }
+}
+
+// Mouse input of the window's thread (GetMessageHookProc).
+void HandleCaptionMouse(MSG const* msg) {
+    switch (msg->message) {
+        case WM_MOUSEMOVE:
+        case WM_NCMOUSEMOVE:
+        case WM_POINTERUPDATE:
+        case WM_NCPOINTERUPDATE:
+            break;
+        default:
+            return;
+    }
+    HWND root = msg->hwnd ? GetAncestor(msg->hwnd, GA_ROOT) : nullptr;
+    WindowState* s = root ? FindWindowState(root) : nullptr;
+    if (s && s->tintGradient)
+        StartCaptionTimer(s);
+}
+
 void UpdateCaptionTint(WindowState* s) {
     if (!s->tintGradient)
         return;
@@ -4401,6 +4415,7 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
                 s->tintGradient = gradient;
                 s->tintRow = TryMakeWeak(tabRow);
                 s->captionHover = -1;
+                StartCaptionTimer(s);
             }
         }
         if (!s->tabRowTinted) {
@@ -6815,19 +6830,6 @@ bool IsThisPc(std::wstring const& parsing) {
                     L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}") == 0;
 }
 
-// Earlier builds could switch This PC to Details or Large icons with the view
-// buttons, and File Explorer remembers that. Put it back to its own Tiles
-// layout once.
-void RestoreThisPcView(IFolderView2* folderView, int viewMode) {
-    if (viewMode != 0 && viewMode != 1)
-        return;
-    if (Wh_GetIntValue(L"thisPcViewRestored", 0))
-        return;
-    Wh_SetIntValue(L"thisPcViewRestored", 1);
-    HRESULT hr = folderView->SetViewModeAndIconSize(FVM_TILE, 48);
-    Wh_Log(L"Restored the This PC view: %08X", (UINT)hr);
-}
-
 // The status bar's view buttons: 0 Details, 1 Large icons.
 void SetViewMode(WindowState* s, int index) {
     // This PC keeps File Explorer's own layout.
@@ -7096,10 +7098,8 @@ void UpdateViewInfo(WindowState* s) {
         if (SUCCEEDED(folderView->GetViewModeAndIconSize(&mode, &iconSize)))
             viewMode = ViewModeIndex(mode, iconSize);
         // No view buttons on This PC.
-        if (IsThisPc(parsing)) {
-            RestoreThisPcView(folderView.get(), viewMode);
+        if (IsThisPc(parsing))
             viewMode = -1;
-        }
 
         auto& key = s->statusKey;
         ULONGLONG now = GetTickCount64();
@@ -8036,8 +8036,15 @@ std::wstring SafeFileName(std::wstring const& host) {
 }
 
 std::wstring FaviconCachePath(std::wstring const& host) {
-    return ExpandEnv(L"%LOCALAPPDATA%\\ExplorerNewLook\\Favicons\\") +
-           SafeFileName(host) + L".img";
+    // In the mod's storage folder, which Windhawk removes with the mod.
+    WCHAR storage[MAX_PATH];
+    size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
+    if (!length || length >= ARRAYSIZE(storage))
+        return {};
+    std::wstring folder = storage;
+    if (folder.back() != L'\\')
+        folder += L'\\';
+    return folder + L"Favicons\\" + SafeFileName(host) + L".img";
 }
 
 // The value of attribute `name` in a lowercased HTML tag.
@@ -8197,13 +8204,22 @@ DWORD WINAPI FaviconThread(LPVOID param) {
     SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
     std::wstring temp = target + L".part";
 
+    // Only web addresses are fetched: other schemes urlmon supports, such as
+    // file://, could make Explorer connect to a host the page chose.
+    auto isWebUrl = [](std::wstring const& url) {
+        return _wcsnicmp(url.c_str(), L"http://", 7) == 0 ||
+               _wcsnicmp(url.c_str(), L"https://", 8) == 0;
+    };
     std::vector<std::wstring> candidates;
-    std::wstring link = FindIconLink(DownloadText(job->url, 512 * 1024));
+    std::wstring link = isWebUrl(job->url)
+                            ? FindIconLink(DownloadText(job->url, 512 * 1024))
+                            : std::wstring();
     if (!link.empty()) {
         WCHAR combined[2084];
         DWORD length = ARRAYSIZE(combined);
         if (SUCCEEDED(UrlCombineW(job->url.c_str(), link.c_str(), combined,
-                                  &length, 0))) {
+                                  &length, 0)) &&
+            isWebUrl(combined)) {
             candidates.push_back(combined);
         }
     }
@@ -8211,7 +8227,8 @@ DWORD WINAPI FaviconThread(LPVOID param) {
         WCHAR combined[2084];
         DWORD length = ARRAYSIZE(combined);
         if (SUCCEEDED(UrlCombineW(job->url.c_str(), L"/favicon.ico", combined,
-                                  &length, 0))) {
+                                  &length, 0)) &&
+            isWebUrl(combined)) {
             candidates.push_back(combined);
         }
     }
@@ -8247,6 +8264,8 @@ std::wstring GetFaviconPath(HomeItem const& item) {
     std::wstring url = FaviconUrl(item);
     std::wstring host = WebsiteHost(url);
     std::wstring path = FaviconCachePath(host);
+    if (path.empty())
+        return {};
     if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
         return path;
     {
@@ -11157,11 +11176,266 @@ LSTATUS WriteDirectly(std::vector<RegEntry> const& entries, DWORD changeTime) {
     return status;
 }
 
+// A file handed to a program started elevated (windhawk-cli.exe or reg.exe).
+// It's written to a new folder in %TEMP%, then kept open for reading only,
+// denying write and delete sharing to everyone else, and its content is
+// checked against what was written: from then on until the program exits,
+// no other process of the user can change, replace or rename the file or its
+// folder. The programs only read it, which that sharing allows.
+class LockedTempFile {
+   public:
+    LockedTempFile() = default;
+    LockedTempFile(LockedTempFile const&) = delete;
+    LockedTempFile& operator=(LockedTempFile const&) = delete;
+    ~LockedTempFile() {
+        if (m_file != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_file);
+            DeleteFileW(m_path.c_str());
+        }
+        if (m_folder != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_folder);
+            RemoveDirectoryW(m_folderPath.c_str());
+        }
+    }
+
+    std::wstring const& Path() const { return m_path; }
+
+    DWORD Create(PCWSTR fileName, std::string const& bytes) {
+        WCHAR tempDir[MAX_PATH];
+        DWORD length = GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+        if (!length || length >= ARRAYSIZE(tempDir))
+            return ERROR_PATH_NOT_FOUND;
+        m_folderPath = std::wstring(tempDir) + L"explorer-new-look-" +
+                       std::to_wstring(GetCurrentProcessId()) + L"-" +
+                       std::to_wstring(GetTickCount64());
+        // A new folder: fails if anything exists under that name already.
+        if (!CreateDirectoryW(m_folderPath.c_str(), nullptr))
+            return GetLastError();
+        m_folder = CreateFileW(
+            m_folderPath.c_str(), FILE_LIST_DIRECTORY,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            nullptr);
+        if (m_folder == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            RemoveDirectoryW(m_folderPath.c_str());
+            return error;
+        }
+        if (!IsPlain(m_folder))
+            return ERROR_ACCESS_DENIED;
+
+        std::wstring path = m_folderPath + L"\\" + fileName;
+        HANDLE writer = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                                    CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY,
+                                    nullptr);
+        if (writer == INVALID_HANDLE_VALUE)
+            return GetLastError();
+        DWORD written = 0;
+        bool ok = WriteFile(writer, bytes.data(), (DWORD)bytes.size(),
+                            &written, nullptr) &&
+                  written == bytes.size();
+        CloseHandle(writer);
+        if (!ok) {
+            DeleteFileW(path.c_str());
+            return ERROR_WRITE_FAULT;
+        }
+
+        // Fails if another process opened it for writing meanwhile.
+        m_file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                             nullptr, OPEN_EXISTING,
+                             FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (m_file == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            DeleteFileW(path.c_str());
+            return error;
+        }
+        m_path = path;
+        if (!IsPlain(m_file))
+            return ERROR_ACCESS_DENIED;
+        // Changed before it was locked: not used.
+        std::string check(bytes.size() + 1, '\0');
+        DWORD read = 0;
+        if (!ReadFile(m_file, check.data(), (DWORD)check.size(), &read,
+                      nullptr) ||
+            read != bytes.size() || check.compare(0, read, bytes) != 0) {
+            return ERROR_INVALID_DATA;
+        }
+        return ERROR_SUCCESS;
+    }
+
+   private:
+    // Not a link to somewhere else.
+    static bool IsPlain(HANDLE handle) {
+        BY_HANDLE_FILE_INFORMATION info;
+        return GetFileInformationByHandle(handle, &info) &&
+               !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    }
+
+    std::wstring m_folderPath;
+    std::wstring m_path;
+    HANDLE m_folder = INVALID_HANDLE_VALUE;
+    HANDLE m_file = INVALID_HANDLE_VALUE;
+};
+
+std::string ToUtf8(std::wstring const& text) {
+    if (text.empty())
+        return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                                   nullptr, 0, nullptr, nullptr);
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                        result.data(), size, nullptr, nullptr);
+    return result;
+}
+
+// Runs a program (hidden) and waits for it; elevated with runas. Returns the
+// error of starting it, or sets *exitCode.
+DWORD RunAndWait(std::wstring const& file,
+                 std::wstring const& parameters,
+                 bool elevated,
+                 HWND owner,
+                 DWORD* exitCode) {
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.hwnd = owner;
+    info.lpVerb = elevated ? L"runas" : L"open";
+    info.lpFile = file.c_str();
+    info.lpParameters = parameters.c_str();
+    info.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&info))
+        return GetLastError();
+    *exitCode = 1;
+    if (info.hProcess) {
+        // Not waited for forever: unloading waits for this thread.
+        while (WaitForSingleObject(info.hProcess, 200) == WAIT_TIMEOUT &&
+               !g_unloading) {
+        }
+        GetExitCodeProcess(info.hProcess, exitCode);
+        CloseHandle(info.hProcess);
+    }
+    return ERROR_SUCCESS;
+}
+
+// The windhawk-cli.exe of the Windhawk installation running the mod (next to
+// windhawk.ini, above Engine\<version>\<arch>\windhawk.dll), if it has one.
+std::wstring FindWindhawkCli() {
+    HMODULE engine = GetModuleHandleW(L"windhawk.dll");
+    WCHAR path[MAX_PATH];
+    DWORD length =
+        engine ? GetModuleFileNameW(engine, path, ARRAYSIZE(path)) : 0;
+    if (!length || length >= ARRAYSIZE(path))
+        return {};
+    std::wstring root = path;
+    for (int i = 0; i < 4; i++) {
+        size_t slash = root.find_last_of(L'\\');
+        if (slash == std::wstring::npos)
+            return {};
+        root.resize(slash);
+    }
+    std::wstring cli = root + L"\\windhawk-cli.exe";
+    std::wstring ini = root + L"\\windhawk.ini";
+    DWORD cliAttributes = GetFileAttributesW(cli.c_str());
+    if (cliAttributes == INVALID_FILE_ATTRIBUTES ||
+        (cliAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        return {};
+    }
+    return cli;
+}
+
+std::wstring BuildSettingsJson(std::vector<RegEntry> const& entries);
+std::wstring LowerText(std::wstring text);
+
+// windhawk-cli.exe replaces all the settings of a mod at once, and checks
+// that every declared one is there: the stored values the window doesn't
+// edit are passed on unchanged. Values to remove (menu items past the end)
+// are left out, which removes them.
+std::vector<RegEntry> CompleteForCli(std::vector<RegEntry> const& entries) {
+    std::vector<RegEntry> result;
+    std::set<std::wstring> names;
+    for (auto const& entry : entries) {
+        std::wstring lower = LowerText(entry.name);
+        names.insert(lower);
+        if (!entry.remove)
+            result.push_back(entry);
+    }
+    std::wstring settingsPath = std::wstring(kModRegistryPath) + L"\\Settings";
+    HKEY settingsKey;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, settingsPath.c_str(), 0, KEY_READ,
+                      &settingsKey) != ERROR_SUCCESS) {
+        return result;
+    }
+    for (DWORD index = 0;; index++) {
+        WCHAR name[256];
+        DWORD nameLength = ARRAYSIZE(name);
+        DWORD type = 0;
+        BYTE data[4096];
+        DWORD dataSize = sizeof(data) - sizeof(WCHAR);
+        LSTATUS status = RegEnumValueW(settingsKey, index, name, &nameLength,
+                                       nullptr, &type, data, &dataSize);
+        if (status == ERROR_MORE_DATA)
+            continue;
+        if (status != ERROR_SUCCESS)
+            break;
+        if (names.count(LowerText(name)))
+            continue;
+        RegEntry entry;
+        entry.name = name;
+        if (type == REG_SZ) {
+            data[dataSize] = 0;
+            data[dataSize + 1] = 0;
+            entry.isString = true;
+            entry.text = reinterpret_cast<WCHAR const*>(data);
+        } else if (type == REG_DWORD && dataSize == sizeof(DWORD)) {
+            memcpy(&entry.number, data, sizeof(DWORD));
+        } else {
+            continue;
+        }
+        result.push_back(std::move(entry));
+    }
+    RegCloseKey(settingsKey);
+    return result;
+}
+
+// Saves through windhawk-cli.exe: first as the user (enough when Windhawk is
+// portable or File Explorer is elevated), and elevated if that can't write
+// Windhawk's storage. Exit codes of the CLI: 11 file system, 12 registry.
+DWORD WriteWithCli(std::wstring const& cli,
+                   std::vector<RegEntry> const& entries,
+                   HWND owner) {
+    LockedTempFile file;
+    DWORD error = file.Create(
+        L"settings.json", ToUtf8(BuildSettingsJson(CompleteForCli(entries))));
+    if (error != ERROR_SUCCESS)
+        return error;
+    std::wstring parameters = L"mod settings write \"" WH_MOD_ID L"\" \"" +
+                              file.Path() + L"\"";
+    DWORD exitCode = 1;
+    error = RunAndWait(cli, parameters, false, owner, &exitCode);
+    if (error != ERROR_SUCCESS)
+        return error;
+    if (exitCode == 11 || exitCode == 12) {
+        error = RunAndWait(cli, parameters, true, owner, &exitCode);
+        if (error != ERROR_SUCCESS)
+            return error;
+    }
+    if (exitCode != 0) {
+        Wh_Log(L"windhawk-cli.exe failed: %u", exitCode);
+        return ERROR_GEN_FAILURE;
+    }
+    return ERROR_SUCCESS;
+}
+
 // Windhawk keeps mod settings in a registry key which File Explorer can only
-// read, so unless the process happens to be elevated, the settings are
-// imported with an elevated reg.exe. Bumping SettingsChangeTime makes the
-// engine call Wh_ModSettingsChanged, just like a change made in Windhawk.
+// read. They're saved with windhawk-cli.exe if Windhawk has it. Otherwise,
+// unless the process happens to be elevated, they're imported with an
+// elevated reg.exe. Bumping SettingsChangeTime makes the engine call
+// Wh_ModSettingsChanged, just like a change made in Windhawk.
 DWORD WriteModSettings(std::vector<RegEntry> const& entries, HWND owner) {
+    std::wstring cli = FindWindhawkCli();
+    if (!cli.empty())
+        return WriteWithCli(cli, entries, owner);
+
     HKEY modKey;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kModRegistryPath, 0, KEY_READ,
                       &modKey) != ERROR_SUCCESS) {
@@ -11200,53 +11474,23 @@ DWORD WriteModSettings(std::vector<RegEntry> const& entries, HWND owner) {
     text += L"\r\n[" + modKeyPath + L"]\r\n\"SettingsChangeTime\"=" +
             timeText + L"\r\n";
 
-    WCHAR tempDir[MAX_PATH];
-    if (!GetTempPathW(ARRAYSIZE(tempDir), tempDir))
-        return GetLastError();
-    std::wstring regPath = std::wstring(tempDir) +
-                           L"explorer-new-look-settings-" +
-                           std::to_wstring(GetTickCount64()) + L".reg";
-    HANDLE file = CreateFileW(regPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                              CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return GetLastError();
-    WCHAR bom = 0xFEFF;
-    DWORD written = 0;
-    bool ok = WriteFile(file, &bom, sizeof(bom), &written, nullptr) &&
-              WriteFile(file, text.data(),
-                        (DWORD)(text.size() * sizeof(WCHAR)), &written,
-                        nullptr);
-    CloseHandle(file);
-    if (!ok)
-        return ERROR_WRITE_FAULT;
+    std::string bytes = "\xFF\xFE";  // UTF-16 BOM
+    bytes.append(reinterpret_cast<char const*>(text.data()),
+                 text.size() * sizeof(WCHAR));
+    LockedTempFile file;
+    DWORD error = file.Create(L"settings.reg", bytes);
+    if (error != ERROR_SUCCESS)
+        return error;
 
     WCHAR systemDir[MAX_PATH];
     GetSystemDirectoryW(systemDir, ARRAYSIZE(systemDir));
     std::wstring regExe = std::wstring(systemDir) + L"\\reg.exe";
-    std::wstring parameters = L"import \"" + regPath + L"\"";
-    SHELLEXECUTEINFOW info{sizeof(info)};
-    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-    info.hwnd = owner;
-    info.lpVerb = L"runas";
-    info.lpFile = regExe.c_str();
-    info.lpParameters = parameters.c_str();
-    info.nShow = SW_HIDE;
-    DWORD result = ERROR_SUCCESS;
-    if (!ShellExecuteExW(&info)) {
-        result = GetLastError();
-    } else if (info.hProcess) {
-        // Not waited for forever: unloading waits for this thread.
-        while (WaitForSingleObject(info.hProcess, 200) == WAIT_TIMEOUT &&
-               !g_unloading) {
-        }
-        DWORD exitCode = 1;
-        GetExitCodeProcess(info.hProcess, &exitCode);
-        CloseHandle(info.hProcess);
-        if (exitCode != 0)
-            result = ERROR_GEN_FAILURE;
-    }
-    DeleteFileW(regPath.c_str());
-    return result;
+    DWORD exitCode = 1;
+    error = RunAndWait(regExe, L"import \"" + file.Path() + L"\"", true, owner,
+                       &exitCode);
+    if (error != ERROR_SUCCESS)
+        return error;
+    return exitCode == 0 ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
 }
 
 std::wstring DescribeSaveError(DWORD error) {
@@ -21101,6 +21345,7 @@ LRESULT CALLBACK GetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
         HandleDoubleClickUp(msg);
         HandleOtherPaneInput(msg);
         HandlePaneFocusClick(msg);
+        HandleCaptionMouse(msg);
         if (msg->message != WM_MOUSELEAVE)
             RedirectIslandInput(msg);
     }
@@ -21189,7 +21434,19 @@ void Attach(HWND hWnd, bool fresh = false) {
     TryApplyHeader(s);
     RequestLoad(s, true);
     SetTimer(s->overlay, kTimerTick, 300, nullptr);
-    SetTimer(s->overlay, kTimerCaption, 40, nullptr);
+    StartCaptionTimer(s);
+    {
+        // Drives added or removed, media inserted, and free space changed by
+        // the shell's own file operations.
+        SHChangeNotifyEntry entry{};
+        entry.fRecursive = FALSE;  // pidl nullptr: the whole namespace.
+        s->drivesNotify = SHChangeNotifyRegister(
+            s->overlay, SHCNRF_ShellLevel | SHCNRF_InterruptLevel |
+                            SHCNRF_NewDelivery,
+            SHCNE_DRIVEADD | SHCNE_DRIVEREMOVED | SHCNE_MEDIAINSERTED |
+                SHCNE_MEDIAREMOVED | SHCNE_FREESPACE,
+            kMsgDrivesChanged, 1, &entry);
+    }
     RefreshHeaderHeight(hWnd);
     RedrawWindow(hWnd, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
@@ -21614,8 +21871,11 @@ void OnTick(WindowState* s) {
     UpdateNavEnabled(s);
     UpdateRoundedTabs(s);
 
+    // Drives come with the shell's notifications (kMsgDrivesChanged). Free
+    // space changed by other programs isn't notified: the usage bars are
+    // updated once a minute while the window is in front.
     if (GetForegroundWindow() == s->hWnd &&
-        GetTickCount64() - s->lastLoad > 20000) {
+        GetTickCount64() - s->lastLoad > 60000) {
         RequestLoad(s, false);
     }
 }
@@ -21638,11 +21898,14 @@ LRESULT CALLBACK CabinetSubclassProc(HWND hWnd,
         case WM_WINDOWPOSCHANGED: {
             LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             Relayout(s);
+            // The caption buttons may have moved.
+            StartCaptionTimer(s);
             return result;
         }
 
         case WM_DPICHANGED: {
             LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            StartCaptionTimer(s);
             s->bitmaps.clear();
             s->homeBitmaps.clear();
             memset(s->regionKey, 0, sizeof(s->regionKey));
@@ -21655,6 +21918,7 @@ LRESULT CALLBACK CabinetSubclassProc(HWND hWnd,
             LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             if (LOWORD(wParam) != WA_INACTIVE)
                 RequestLoad(s, false);
+            StartCaptionTimer(s);
             return result;
         }
 
@@ -21746,7 +22010,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             // Also reached when File Explorer's window is closed, before its
             // own WM_NCDESTROY.
             FreePendingOverlayPayloads(hWnd);
+            if (s->drivesNotify) {
+                SHChangeNotifyDeregister(s->drivesNotify);
+                s->drivesNotify = 0;
+            }
             KillTimer(hWnd, kTimerTick);
+            KillTimer(hWnd, kTimerCaption);
+            s->captionTimer = false;
             KillTimer(hWnd, kTimerUnnudge);
             KillTimer(hWnd, kTimerSettle);
             KillTimer(hWnd, kTimerReloadFavorites);
@@ -21795,12 +22065,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
         case WM_TIMER:
             if (wParam == kTimerTick)
                 OnTick(s);
-            else if (wParam == kTimerCaption) {
-                // Nothing of a minimized window is shown: it's updated on the
-                // next tick after it's restored.
-                if (!IsIconic(s->hWnd))
-                    UpdateCaptionTint(s);
-            }
+            else if (wParam == kTimerCaption)
+                OnCaptionTimer(s);
             else if (wParam == kTimerUnnudge)
                 Unnudge(s);
             else if (wParam == kTimerEditNewItem)
@@ -21840,10 +22106,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             return 0;
 
         case kMsgRelayout:
-            if (wParam == 1)
+            if (wParam == 1) {
                 Refresh(s);
-            else
+                StartCaptionTimer(s);
+            } else {
                 Relayout(s);
+            }
             return 0;
 
         case kMsgTryHeader:
@@ -21882,6 +22150,21 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             RequestLoad(s, true);
             SetTimer(hWnd, kTimerReloadFavorites, 1500, nullptr);
             return 0;
+
+        case kMsgDrivesChanged: {
+            PIDLIST_ABSOLUTE* pidls = nullptr;
+            LONG event = 0;
+            HANDLE lock = SHChangeNotification_Lock(
+                reinterpret_cast<HANDLE>(wParam), static_cast<DWORD>(lParam),
+                &pidls, &event);
+            if (lock)
+                SHChangeNotification_Unlock(lock);
+            // Often several at once (and free space after each file
+            // operation): loaded once they stop.
+            if (!g_unloading)
+                SetTimer(hWnd, kTimerReloadFavorites, 1500, nullptr);
+            return 0;
+        }
 
         case kMsgFavoritesReordered:
             if (!s->favDragging) {
@@ -23847,8 +24130,40 @@ void Wh_ModAfterInit() {
     }
 }
 
+void RelayoutRows(WindowState* s);
+
 void Wh_ModBeforeUninit() {
     Wh_Log(L">");
+    // The rows the mod padded get their own padding back while the hooks are
+    // still there: each file list is refreshed and repainted, which measures
+    // its rows again (RowPadding::g_restore). Rows created later have their
+    // own padding anyway.
+    bool padded;
+    AcquireSRWLockShared(&RowPadding::g_lock);
+    padded = !RowPadding::g_baseForPadded.empty();
+    ReleaseSRWLockShared(&RowPadding::g_lock);
+    if (padded) {
+        RowPadding::g_restore = true;
+        std::vector<HWND> windows;
+        {
+            std::lock_guard<std::mutex> lock(g_windowsMutex);
+            for (auto const& [hWnd, s] : g_windows)
+                windows.push_back(hWnd);
+        }
+        for (HWND hWnd : windows) {
+            RunFromWindowThread(
+                hWnd,
+                [](PVOID param) {
+                    auto hWnd = static_cast<HWND>(param);
+                    if (WindowState* s = FindWindowState(hWnd)) {
+                        RelayoutRows(s);
+                        RedrawWindow(hWnd, nullptr, nullptr,
+                                     RDW_UPDATENOW | RDW_ALLCHILDREN);
+                    }
+                },
+                hWnd);
+        }
+    }
     g_unloading = true;
 }
 
