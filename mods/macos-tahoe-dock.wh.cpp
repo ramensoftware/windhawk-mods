@@ -4268,6 +4268,7 @@ bool RenderClockImage(std::wstring const& hours,
 const wchar_t kClockClass[] = L"WindhawkMacTahoeDesktopClock";
 const wchar_t kWidgetClass[] = L"WindhawkMacTahoeDesktopWidget";
 const wchar_t kNotchClass[] = L"WindhawkMacTahoeNotch";
+std::atomic<bool> g_shellReady{false};  // Desktop windows are up (startup screen).
 std::thread g_clockThread;
 std::atomic<HWND> g_clockWnd{nullptr};
 
@@ -9705,6 +9706,7 @@ void ClockThreadProc() {
                                    MenuBarForegroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         UpdateWidgets(g_widgets, true);
         CreateNotch();
+        g_shellReady = true;
     }
     SetTimer(hwnd, 1, 1000, nullptr);
     DiagLog(L"Clock: ready (clock=%d widgets=%d)", g_s.desktopClock, g_widgets != nullptr);
@@ -9787,6 +9789,8 @@ std::atomic<HWND> g_bootWnd{nullptr};
 struct BootState {
     ULONGLONG start = 0;
     float progress = 0;  // 0..1
+    ULONGLONG readyAt = 0;  // When the desktop was found ready.
+    float readyFrom = 0;    // Progress then.
     BYTE alpha = 255;
     bool leaving = false;
     ULONGLONG leaveAt = 0;
@@ -9817,9 +9821,9 @@ void ApplePaths(Gdiplus::GraphicsPath& body, Gdiplus::GraphicsPath& leaf, float 
 float BootCurve(ULONGLONG ms) {
     struct K {
         float t, p;
-    } static const k[] = {{0, 0},      {350, 0},     {900, 0.18f}, {1300, 0.30f},
-                          {1700, 0.34f}, {2300, 0.58f}, {2700, 0.66f}, {3300, 0.92f},
-                          {3600, 1.0f}};
+    } static const k[] = {{0, 0},         {700, 0},       {1100, 0.07f},  {1500, 0.12f},
+                          {2300, 0.15f},  {2700, 0.31f},  {3000, 0.36f},  {3600, 0.38f},
+                          {4100, 0.57f},  {4500, 0.63f},  {5200, 0.70f},  {5800, 0.86f}};
     float t = (float)ms;
     for (size_t i = 1; i < ARRAYSIZE(k); i++) {
         if (t <= k[i].t) {
@@ -9828,7 +9832,8 @@ float BootCurve(ULONGLONG ms) {
             return k[i - 1].p + (k[i].p - k[i - 1].p) * u;
         }
     }
-    return 1;
+    // Then creeps on slowly until the desktop is ready.
+    return std::min(0.93f, 0.86f + (t - 5800) / 60000.0f);
 }
 
 void BootPaint(HWND hwnd, HDC dc) {
@@ -9850,11 +9855,11 @@ void BootPaint(HWND hwnd, HDC dc) {
         const float mx = (float)(mi.rcMonitor.left - org.x), my = (float)(mi.rcMonitor.top - org.y);
         const float mw = (float)(mi.rcMonitor.right - mi.rcMonitor.left),
                     mh = (float)(mi.rcMonitor.bottom - mi.rcMonitor.top);
-        const float logoH = mh * 0.094f, aw = logoH / 1.12f;
+        const float logoH = mh * 0.088f, aw = logoH / 1.12f;
         const float cx = mx + mw / 2, logoTop = my + mh * 0.5f - logoH * 0.78f;
         // Logo fades in during the first moment.
         ULONGLONG ms = GetTickCount64() - g_boot.start;
-        BYTE la = (BYTE)std::clamp((int)(ms * 255 / 300), 0, 255);
+        const BYTE la = 255;  // Shown at once, like a Mac.
         GraphicsPath body, leaf;
         ApplePaths(body, leaf, cx - aw / 2, logoTop + aw * 0.01f, aw);
         SolidBrush white(Color(la, 255, 255, 255));
@@ -9863,11 +9868,11 @@ void BootPaint(HWND hwnd, HDC dc) {
         // Progress bar: thin, rounded, dark track and white fill.
         const float bw = std::round(logoH * 1.8f), bh = std::max(4.0f, std::round(mh * 0.0042f));
         const float bx = std::round(cx - bw / 2), by = std::round(logoTop + logoH * 1.8f);
-        if (ms > 250) {
-            BYTE ba = (BYTE)std::clamp((int)((ms - 250) * 255 / 250), 0, 255);
+        if (ms > 700) {
+            const BYTE ba = 255;
             GraphicsPath track;
             WRounded(track, RectF(bx, by, bw, bh), bh / 2);
-            SolidBrush tb(Color((BYTE)(ba * 0.55f), 92, 92, 92));
+            SolidBrush tb(Color(ba, 58, 58, 60));
             g.FillPath(&tb, &track);
             float fw = std::max(bh, bw * g_boot.progress);
             if (g_boot.progress > 0.002f) {
@@ -9906,15 +9911,28 @@ LRESULT CALLBACK BootWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_TIMER: {
             ULONGLONG now = GetTickCount64(), ms = now - g_boot.start;
-            g_boot.progress = BootCurve(ms);
-            if (!g_boot.leaving && ms >= 3900) {
-                g_boot.leaving = true;
-                g_boot.leaveAt = now;
+            // The bar follows the startup: it waits near the end until the
+            // desktop is up (or 12 s), then fills and the screen fades out.
+            if (!g_boot.readyAt && ms >= 3000 && (g_shellReady || ms >= 12000)) {
+                g_boot.readyAt = now;
+                g_boot.readyFrom = BootCurve(ms);
+            }
+            if (g_boot.readyAt) {
+                float u = std::min(1.0f, (now - g_boot.readyAt) / 900.0f);
+                u = 1 - (1 - u) * (1 - u);
+                g_boot.progress = std::max(g_boot.readyFrom, BootCurve(ms));
+                g_boot.progress += (1 - g_boot.progress) * u;
+                if (!g_boot.leaving && now - g_boot.readyAt >= 900 + 350) {
+                    g_boot.leaving = true;
+                    g_boot.leaveAt = now;
+                }
+            } else {
+                g_boot.progress = BootCurve(ms);
             }
             if (g_boot.leaving) {
                 ULONGLONG f = now - g_boot.leaveAt;
-                int a = 255 - (int)(f * 255 / 550);
-                if (a <= 0 || ms > 12000) {
+                int a = 255 - (int)(f * 255 / 600);
+                if (a <= 0 || ms > 20000) {
                     DestroyWindow(hwnd);
                     return 0;
                 }
@@ -9965,16 +9983,13 @@ void BootThreadProc() {
     UnregisterClassW(kBootClass, g_hInst);
 }
 
-// Once per Windows start: the shell loading within a few minutes of boot,
-// and not shown yet for this boot (Explorer restarts don't show it again).
+// Once per Windows start: the first time the shell loads after boot, however
+// long the sign-in took (Explorer restarts don't show it again).
 bool BootScreenDue() {
 #ifdef MACDOCK_BOOT_TEST
     return true;
 #endif
     const ULONGLONG up = GetTickCount64();
-    if (up > 4 * 60 * 1000) {
-        return false;
-    }
     FILETIME ft;
     GetSystemTimeAsFileTime(&ft);
     ULONGLONG nowMin = (((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime) / 600000000ULL;
