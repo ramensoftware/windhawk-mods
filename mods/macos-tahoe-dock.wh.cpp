@@ -3283,10 +3283,15 @@ void ScanTaskbars() {
 }
 
 // Taskbar auto-hide, so maximized apps use the whole screen (the dock floats
-// in when the pointer reaches the bottom). Set once per load; the state found
-// before is put back on unload.
+// in when the pointer reaches the bottom). Explorer may apply its own saved
+// taskbar state a while after starting and overwrite ours, so it's checked
+// every scan for a minute after the taskbar is found; after that the user's
+// own choice in Settings is left alone. The state found first is put back on
+// unload.
 bool g_autoHideSet = false;
 LPARAM g_autoHidePrev = 0;
+ULONGLONG g_autoHideUntil = 0;
+constexpr ULONGLONG kAutoHideEnforceMs = 60000;
 
 UINT_PTR AppBarState(HWND tray, UINT msg, LPARAM state) {
     APPBARDATA abd{sizeof(abd)};
@@ -3296,7 +3301,11 @@ UINT_PTR AppBarState(HWND tray, UINT msg, LPARAM state) {
 }
 
 void EnsureAutoHide() {
-    if (g_autoHideSet || !g_s.autoHide) {
+    if (!g_s.autoHide) {
+        return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (g_autoHideSet && now > g_autoHideUntil) {
         return;
     }
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -3304,10 +3313,14 @@ void EnsureAutoHide() {
     if (!tray || !GetWindowThreadProcessId(tray, &pid) || pid != GetCurrentProcessId()) {
         return;
     }
-    g_autoHidePrev = (LPARAM)AppBarState(tray, ABM_GETSTATE, 0);
-    g_autoHideSet = true;
-    if (!(g_autoHidePrev & ABS_AUTOHIDE)) {
-        AppBarState(tray, ABM_SETSTATE, g_autoHidePrev | ABS_AUTOHIDE);
+    LPARAM state = (LPARAM)AppBarState(tray, ABM_GETSTATE, 0);
+    if (!g_autoHideSet) {
+        g_autoHidePrev = state;
+        g_autoHideSet = true;
+        g_autoHideUntil = now + kAutoHideEnforceMs;
+    }
+    if (!(state & ABS_AUTOHIDE)) {
+        AppBarState(tray, ABM_SETSTATE, state | ABS_AUTOHIDE);
         DiagLog(L"Auto-hide turned on");
     }
 }
