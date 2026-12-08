@@ -7,14 +7,14 @@
 // @github          https://github.com/imammuttaqin5213-debug
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -luuid -lwlanapi -lpowrprof -lversion
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -luuid -lwlanapi -lpowrprof -lversion -lbluetoothapis
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v3.jpg)
+![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v4.jpg)
 
 Turns the Windows 11 desktop into a **macOS 26 Tahoe** look: the taskbar
 becomes a floating Liquid Glass dock, and the desktop gets a large lock-screen
@@ -30,10 +30,13 @@ live and clickable.
 * **Bounce** while an app is launching, and when an app asks for attention.
 * **Running dots**, **app name labels** in a glass capsule, **click effect**
   and **pop-in** animation for new icons.
-* **HD icons on uniform squircle plates** (can be turned off).
-* **Always visible over full-screen apps**: maximized apps use the whole
-  screen and the dock floats on top of them, like on macOS (can be set to
-  slide away instead).
+* **Drag icons left and right** to reorder them; the dock holds still while
+  an icon is being dragged.
+* **Slides down while an app is in use** and comes back on the desktop (can
+  be turned off).
+* **Sharp HD app icons**, just the app logos (optional squircle plates).
+* **Full-screen apps**: maximized apps use the whole screen; the dock
+  slides away under them, or floats on top if app hiding is turned off.
 * Separator between the system buttons and the apps. The tray (clock, Wi-Fi
   and so on) is hidden by default since the menu bar shows the status; it
   can be shown as a glass capsule or plain.
@@ -50,12 +53,22 @@ live and clickable.
   Go, Window and Help** menus whose commands go to that app. On the right:
   battery, Wi-Fi, Search, Control Center, then the date and time. Apps fill
   the whole screen; optionally the bar can stay above windows instead.
-* **Control Center** (top right): Wi-Fi and Bluetooth toggles, dark mode,
+* **Menus like macOS** drop from the menu bar, drawn by the mod instead of
+  Windows' panels: **Wi-Fi** (on/off, known and other networks, join with a
+  password right in the menu), **Bluetooth** (on/off, paired devices),
+  **Battery**, **Control Center** and a **calendar**.
+* **Spotlight**: a search field under the clock. Click it and type to find
+  apps (Store apps included), search the web or the files on this PC; arrow
+  keys and Enter to open, Esc to close.
+* **Springy boxes**: widgets, buttons and the Control Center wobble softly
+  when pointed at or pressed (can be turned off).
+* **Control Center** (top right): Wi-Fi and Bluetooth toggles (the name
+  opens its menu), dark mode,
   battery saver, CPU / memory / disk / battery readouts, and **draggable
   brightness and volume sliders**.
 * **Widget grid** (bottom left): volume and radios, battery, uptime, month
-  calendar, system usage and status. Clicks open the matching Windows
-  feature (Task Manager, settings pages, calendar).
+  calendar, system usage and status. Clicks open the matching menu or
+  Task Manager.
 * Widget labels in English or Indonesian.
 
 ## Recommended setup (to look like the screenshots)
@@ -134,6 +147,9 @@ changes the taskbar background.
 - keepDockVisible: true
   $name: Keep the dock visible
   $description: The dock never slides away; it floats over full-screen apps like on macOS. Off = the dock hides and slides in when the pointer reaches the bottom edge.
+- dockHideWithApps: true
+  $name: Hide the dock while an app is in use
+  $description: With the dock kept visible, it still slides down while an app is in use and comes back on the desktop or when the pointer reaches the bottom edge.
 - keepSearch: false
   $name: Keep Search, Task View and Widgets buttons
   $description: Off = the dock only holds Start and apps.
@@ -141,8 +157,8 @@ changes the taskbar background.
   $name: Do not center the dock
 - standardIcons: false
   $name: Use standard Windows icons (instead of HD icons)
-- plainIcons: false
-  $name: Original icon shapes (no uniform squircle plates)
+- iconPlates: false
+  $name: Squircle plates behind the icons (off: just the app logos)
 - flatGlass: false
   $name: Flat glass (no 3D depth and shadow)
 - desktopClock: true
@@ -156,6 +172,12 @@ changes the taskbar background.
   $options:
   - classic: Classic (clean white digits)
   - liquid: Liquid Glass (tall glass digits like iPhone)
+- spotlight: true
+  $name: Spotlight search on the desktop
+  $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel: type to find apps, then search files or the web.
+- jellyEffect: true
+  $name: Springy boxes
+  $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
 - hideDesktopWidgets: false
   $name: Hide the menu bar, Control Center and desktop widgets
 - widgetLanguage: en
@@ -240,6 +262,7 @@ changes the taskbar background.
 #include <vector>
 
 #include <shobjidl.h>
+#include <shlobj.h>
 #include <condition_variable>
 #include <deque>
 #include <thread>
@@ -250,6 +273,7 @@ changes the taskbar background.
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <wlanapi.h>
+#include <bluetoothapis.h>
 #include <powrprof.h>
 #include <winrt/Windows.Devices.Radios.h>
 
@@ -297,9 +321,12 @@ struct ModSettings {
     int clockTop = 34;
     bool clockClassic = true;
     bool desktopWidgets = true;
-    bool iconPlates = true;
+    bool iconPlates = false;
     bool autoHide = true;    // Turn on taskbar auto-hide while the mod runs.
     bool keepVisible = true; // ...but never let the dock slide away.
+    bool hideWithApps = true;  // ...except while an app is in use.
+    bool spotlight = true;     // Search field on the desktop.
+    bool jelly = true;         // Springy widget boxes.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
     std::wstring menuText;   // Menu bar title (empty: the app in use).
@@ -406,9 +433,12 @@ void LoadSettings() {
     s.depth3d = Wh_GetIntSetting(L"flatGlass") == 0;
     s.desktopClock = Wh_GetIntSetting(L"desktopClock") != 0;
     s.desktopWidgets = Wh_GetIntSetting(L"hideDesktopWidgets") == 0;
-    s.iconPlates = Wh_GetIntSetting(L"plainIcons") == 0;
+    s.iconPlates = Wh_GetIntSetting(L"iconPlates") != 0;
     s.autoHide = Wh_GetIntSetting(L"autoHideTaskbar") != 0;
     s.keepVisible = Wh_GetIntSetting(L"keepDockVisible") != 0;
+    s.hideWithApps = Wh_GetIntSetting(L"dockHideWithApps") != 0;
+    s.spotlight = Wh_GetIntSetting(L"spotlight") != 0;
+    s.jelly = Wh_GetIntSetting(L"jellyEffect") != 0;
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
         s.langId = wcscmp(lang, L"id") == 0;
@@ -778,7 +808,7 @@ struct HdIcon {
     bool failed = true;
 };
 
-constexpr int kHdIconPx = 96;
+constexpr int kHdIconPx = 128;  // Sharp even fully magnified.
 const GUID kIID_ShellItemImageFactory = {
     0xbcc18b79, 0xba16, 0x442f, {0x80, 0xc4, 0x8a, 0x59, 0xc3, 0x0c, 0x46, 0x3b}};
 const GUID kIID_BufferByteAccess = {
@@ -886,7 +916,7 @@ void PlateHdIcon(HdIcon& ic) {
     // Coverage and main color (hue histogram weighted by saturation).
     int opaque = 0, counted = 0;
     float hist[24] = {}, sr[24] = {}, sg[24] = {}, sb[24] = {};
-    float satSum = 0;
+    float satSum = 0, lumSum = 0;
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
             uint8_t* q = at(x, y);
@@ -901,6 +931,7 @@ void PlateHdIcon(HdIcon& ic) {
             float mx = std::max({r, g, b}), mn = std::min({r, g, b});
             float sat = mx > 0 ? (mx - mn) / mx : 0;
             satSum += sat;
+            lumSum += 0.3f * r + 0.59f * g + 0.11f * b;
             counted++;
             if (sat < 0.2f || mx < 0.15f) {
                 continue;
@@ -925,7 +956,8 @@ void PlateHdIcon(HdIcon& ic) {
     if (!counted) {
         return;
     }
-    const bool tile = opaque > n * n * 0.55;
+    // Only a real full-bleed tile keeps its own background.
+    const bool tile = opaque > n * n * 0.80;
     float pr = 0.36f, pg = 0.37f, pb = 0.42f;  // Gray plate for gray icons.
     if (satSum / counted > 0.12f) {
         int best = 0;
@@ -956,8 +988,10 @@ void PlateHdIcon(HdIcon& ic) {
 
     std::vector<uint8_t> out((size_t)n * n * 4, 0);
     const float c = n / 2.0f, rad = n / 2.0f - n * 0.045f;
-    // Glyph: the icon at 64%, centered, lightened toward white.
-    const float gs = 0.64f, g0 = c - n * gs / 2;
+    // Like macOS 26: an icon that isn't a tile sits, in full color, on a
+    // light squircle; an all-white logo gets a dark one so it stays visible.
+    const bool lightPlate = !(lumSum / counted > 0.8f && satSum / counted < 0.15f);
+    const float gs = 0.72f, g0 = c - n * gs / 2;
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
             float cov = SquircleCoverage((float)x, (float)y, c, rad);
@@ -979,8 +1013,8 @@ void PlateHdIcon(HdIcon& ic) {
             } else {
                 // Plate: lighter at the top.
                 float t = (float)y / n;
-                float shade = 1.14f - 0.28f * t;
-                r = pr * shade, g = pg * shade, b = pb * shade;
+                float v = lightPlate ? 0.985f - 0.075f * t : 0.25f - 0.07f * t;
+                r = g = b = v;
                 // Glyph sample (bilinear) from the shrunk icon.
                 float sx = (x + 0.5f - g0) / gs - 0.5f, sy = (y + 0.5f - g0) / gs - 0.5f;
                 if (sx > -1 && sy > -1 && sx < n && sy < n) {
@@ -1000,13 +1034,10 @@ void PlateHdIcon(HdIcon& ic) {
                     }
                     float a = acc[3];
                     if (a > 0) {
-                        // Premultiplied glyph, 75% toward white.
-                        float gb = acc[0] + (a - acc[0]) * 0.75f;
-                        float gg = acc[1] + (a - acc[1]) * 0.75f;
-                        float gr = acc[2] + (a - acc[2]) * 0.75f;
-                        r = gr + r * (1 - a);
-                        g = gg + g * (1 - a);
-                        b = gb + b * (1 - a);
+                        // Premultiplied glyph in its own colors.
+                        r = acc[2] + r * (1 - a);
+                        g = acc[1] + g * (1 - a);
+                        b = acc[0] + b * (1 - a);
                     }
                 }
             }
@@ -1191,6 +1222,9 @@ struct DockCtx {
 
     bool light = false;
     bool hovering = false;
+    // An icon being dragged to a new place: the dock holds still meanwhile.
+    bool btnDown = false, dragging = false;
+    POINT btnAt{};
     double intensity = 0;
     double mouseX = 0;
     double lastPointer = 0;
@@ -2458,7 +2492,10 @@ void Tick(DockCtx* c) {
         for (auto* s : list) {
             if (!cur.empty()) {
                 auto* prev = cur.back();
-                if (s->left - (prev->left + prev->width) > 24) {
+                // A slot left empty by an icon being dragged to a new place
+                // doesn't split the dock; real groups are much farther apart.
+                if (s->left - (prev->left + prev->width) >
+                    std::max(24.0, prev->width * 1.6)) {
                     finish();
                 }
             }
@@ -2553,7 +2590,9 @@ void Tick(DockCtx* c) {
             cc + ((first->center + last->center) / 2 - cc) * grow;
         shift = root.ActualWidth() / 2 - midC;
         double limitR = root.ActualWidth() - 8;
-        if (auto tray = c->tray.get(); tray && tray.ActualWidth() > 0) {
+        // A hidden tray still takes its space but shows nothing: ignore it.
+        auto tray = g_s.tray == TrayStyle::Hidden ? nullptr : c->tray.get();
+        if (tray && tray.ActualWidth() > 0) {
             limitR = tray.TransformToVisual(c->canvas).TransformPoint({0, 0}).X - 16;
         }
         shift = std::min(shift, limitR - c->restR);
@@ -2569,8 +2608,31 @@ void Tick(DockCtx* c) {
     c->restR += c->shift;
     c->dockValid = true;
 
+    // Dragging an icon (button held and moved): no magnification, so the
+    // icons stand where Windows places them and the drop lands right.
+    {
+        int vk = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+        bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+        POINT pt{};
+        GetCursorPos(&pt);
+        if (down && !c->btnDown) {
+            c->btnAt = pt;
+            c->dragging = false;
+        } else if (down && c->hovering && !c->dragging &&
+                   (std::abs(pt.x - c->btnAt.x) > GetSystemMetrics(SM_CXDRAG) * 2 ||
+                    std::abs(pt.y - c->btnAt.y) > GetSystemMetrics(SM_CYDRAG) * 2)) {
+            c->dragging = true;
+        } else if (!down && c->dragging) {
+            c->dragging = false;
+            animating = true;
+        }
+        c->btnDown = down;
+        if (c->dragging) {
+            animating = true;
+        }
+    }
     // Hover intensity.
-    double target = c->hovering && M > 1.001 ? 1.0 : 0.0;
+    double target = c->hovering && !c->dragging && M > 1.001 ? 1.0 : 0.0;
     double rate = (target > c->intensity ? 13.0 : 8.0) * speed;
     c->intensity += (target - c->intensity) * Smooth(rate, dt);
     if (std::fabs(target - c->intensity) < 0.0015) {
@@ -3330,8 +3392,33 @@ std::atomic<bool> g_dockUnhidePending{true};
 
 // With auto-hide on, apps use the full screen; these keep the dock itself on
 // screen anyway, floating over them like the macOS Dock.
+// An app window is in use (not the desktop, the taskbar or our own windows).
+bool AppInUse() {
+    HWND fg = GetForegroundWindow();
+    if (!fg || IsIconic(fg) || !IsWindowVisible(fg)) {
+        return false;
+    }
+    WCHAR cls[64] = L"";
+    GetClassNameW(fg, cls, ARRAYSIZE(cls));
+    static PCWSTR const kShell[] = {
+        L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",
+        L"WindhawkMacTahoeDesktopClock", L"WindhawkMacTahoeDesktopWidget",
+        L"WindhawkMacTahoeDockLabel", L"WindhawkMacTahoeSpotlight", L"WindhawkMacTahoePopover",
+        L"#32768",
+    };
+    for (PCWSTR c : kShell) {
+        if (wcscmp(cls, c) == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool KeepDockShown() {
-    return g_s.autoHide && g_s.keepVisible && !g_unloading;
+    if (!g_s.autoHide || !g_s.keepVisible || g_unloading) {
+        return false;
+    }
+    return !g_s.hideWithApps || !AppInUse();
 }
 
 using TrayUI__Hide_t = void(WINAPI*)(void* pThis);
@@ -3369,6 +3456,21 @@ void EnsureAutoHide() {
         return;
     }
     const ULONGLONG now = GetTickCount64();
+    // Back on the desktop after using an app: bring the dock back up.
+    static bool appWasInUse = false;
+    if (g_s.keepVisible && g_s.hideWithApps) {
+        bool inUse = AppInUse();
+        if (appWasInUse && !inUse) {
+            g_dockUnhidePending = true;
+        } else if (!appWasInUse && inUse) {
+            // An app came up: let the taskbar's own auto-hide check run now
+            // (it slides the dock down unless the pointer is on it).
+            if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+                PostMessageW(tray, WM_TIMER, 2, 0);
+            }
+        }
+        appWasInUse = inUse;
+    }
     if (g_autoHideSet && now > g_autoHideUntil && !g_dockUnhidePending) {
         return;
     }
@@ -3388,7 +3490,7 @@ void EnsureAutoHide() {
         AppBarState(tray, ABM_SETSTATE, state | ABS_AUTOHIDE);
         DiagLog(L"Auto-hide turned on");
         g_dockUnhidePending = false;
-    } else if (g_dockUnhidePending.exchange(false) && g_s.keepVisible) {
+    } else if (g_dockUnhidePending.exchange(false) && KeepDockShown()) {
         // Already auto-hide, the dock may be slid away: turning auto-hide off
         // shows it, and turning it back on can't hide it again.
         AppBarState(tray, ABM_SETSTATE, state & ~(LPARAM)ABS_AUTOHIDE);
@@ -4052,6 +4154,8 @@ enum WidgetAction {
     kActBtSettings,
     kActPowerMenu,
     kActSearch,
+    kActWifiMenu,  // Menus from the menu bar.
+    kActBtMenu,
     // Menu bar menus.
     kActMenuApple,
     kActMenuApp,
@@ -4373,8 +4477,23 @@ struct WidgetsState {
     bool appbar = false;
     int barH = 0, barTop = 0;
     bool fullscreen = false;
-    std::vector<WHot> hot[3];  // left, right, top.
-    int hover[3] = {-1, -1, -1};
+    std::vector<WHot> hot[4];  // left, right, top, Spotlight.
+    int hover[4] = {-1, -1, -1, -1};
+    HWND center = nullptr;  // Spotlight search field.
+    std::wstring centerKey;
+    // Springy boxes: one spring per clickable spot, and the last plain image
+    // of each widget window so frames can be redrawn without re-rendering.
+    struct Spring {
+        float x = 1, v = 0, target = 1;
+    };
+    std::vector<Spring> springs[4];  // Clickable spots, then outer boxes.
+    std::vector<Gdiplus::RectF> panels[4];  // Outer boxes that also spring.
+    int panelHover[4] = {-1, -1, -1, -1};
+    int panelDown[4] = {-1, -1, -1, -1};
+    ClockImage base[4];
+    POINT basePos[4] = {};
+    bool jellyTimer[4] = {};
+    ULONGLONG jellyTick[4] = {};
     int pressed = -1, pressedWnd = -1;
     int drag = -1, dragWnd = -1;
     float s = 1;
@@ -4820,12 +4939,12 @@ bool RenderLeftGrid(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& 
 
 // Right: Control Center panel.
 bool RenderControlCenter(SysStats const& st, LiveStatus const& lv, float s,
-                         std::vector<WHot>* hot, int hover, ClockImage* out) {
+                         std::vector<WHot>* hot, int hover, ClockImage* out, BYTE fillA = 132) {
     hot->clear();
     using namespace Gdiplus;
     const float P = kShadowPad;
     const int W = (int)std::ceil((kCcW + 2 * P) * s), H = (int)std::ceil((kCcH + 2 * P) * s);
-    auto bmp = WGlassCanvas(W, H, s, {RectF(P, P, kCcW, kCcH)}, 18, 132);
+    auto bmp = WGlassCanvas(W, H, s, {RectF(P, P, kCcW, kCcH)}, 18, fillA);
     Graphics g(bmp.get());
     WPaint w = WBegin(&g, s);
     const float x = P, y = P;
@@ -4839,11 +4958,17 @@ bool RenderControlCenter(SysStats const& st, LiveStatus const& lv, float s,
                         : lv.wifiConnected ? (lv.ssid.empty() ? Tr(L"Connected", L"Terhubung") : lv.ssid)
                                            : Tr(L"Not connected", L"Tidak terhubung");
     auto row = [&](float ry, wchar_t glyph, PCWSTR name, PCWSTR sub, bool on, int act) {
+        // Like macOS: the round button switches it, the name opens its menu.
         WHot h;
-        h.r = RectF(x + 11, ry - 15, 86, 30);
+        h.r = RectF(x + 13, ry - 13, 26, 26);
         h.action = act;
-        h.radius = 10;
+        h.shape = 1;
         hot->push_back(h);
+        WHot m;
+        m.r = RectF(x + 40, ry - 15, 58, 30);
+        m.action = act == kActWifi ? kActWifiMenu : kActBtMenu;
+        m.radius = 8;
+        hot->push_back(m);
         WCircle(w, x + 26, ry, 24, on ? kWBlue : offBtn);
         WGlyph(w, glyph, x + 26, ry, 11, kWWhite);
         WText(w, name, x + 43, ry - 12, 54, 12, 9, FontStyleBold, kWWhite);
@@ -4985,6 +5110,7 @@ bool IsShellSurface(HWND w, bool* desktop) {
     }
     static PCWSTR const kIgnored[] = {
         kClockClass, kWidgetClass, kLabelClass, L"#32768", L"Shell_TrayWnd",
+        L"WindhawkMacTahoeSpotlight", L"WindhawkMacTahoePopover",
         L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow",
         L"XamlExplorerHostIslandWindow", L"TopLevelWindowForOverflowXamlIsland",
         L"NotifyIconOverflowWindow", L"ForegroundStaging", L"MultitaskingViewFrame",
@@ -5239,7 +5365,7 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     };
     DrawControlCenterIcon(w, icon(kActQuick), cy, kWWhite);
     WGlyph(w, 0xE721, icon(kActSearch), cy, 11.5f, kWWhite);
-    WGlyph(w, 0xE701, icon(kActQuick), cy, 11.5f, lv.wifi == 1 ? kWWhite : kWFaint);
+    WGlyph(w, 0xE701, icon(kActWifiMenu), cy, 11.5f, lv.wifi == 1 ? kWWhite : kWFaint);
     if (st.battery >= 0) {
         WGlyph(w, BatteryGlyph(st.battery, st.charging), icon(kActBattery), cy, 13, kWWhite);
     }
@@ -5278,6 +5404,191 @@ void ShowWidgetImage(HWND hwnd, ClockImage const& img, POINT pos) {
 }
 
 const UINT kWmAppBar = WM_APP + 43;  // App bar notifications (menu bar).
+
+// Spotlight: a glass search field like the one macOS shows in the middle of
+// the screen.
+const float kSpotW = 360, kSpotH = 38;
+
+bool RenderSpotlight(float s, std::vector<WHot>* hot, int hover, ClockImage* out) {
+    hot->clear();
+    using namespace Gdiplus;
+    const float P = kShadowPad;
+    const int W = (int)std::ceil((kSpotW + 2 * P) * s), H = (int)std::ceil((kSpotH + 2 * P) * s);
+    auto bmp = WGlassCanvas(W, H, s, {RectF(P, P, kSpotW, kSpotH)}, kSpotH / 2, 120);
+    Graphics g(bmp.get());
+    WPaint w = WBegin(&g, s);
+    WHot h;
+    h.r = RectF(P, P, kSpotW, kSpotH);
+    h.action = kActSearch;
+    h.radius = kSpotH / 2;
+    hot->push_back(h);
+    WGlyph(w, 0xE721, P + 22, P + kSpotH / 2, 13, kWWhite);
+    WText(w, Tr(L"Spotlight Search", L"Pencarian Spotlight"), P + 40, P, kSpotW - 56, kSpotH,
+          12.5f, FontStyleRegular, kWDim);
+    WHighlight(w, *hot, hover);
+    return WidgetToImage(bmp.get(), out);
+}
+
+// Springy boxes: a pointed or pressed spot bulges out and wobbles back,
+// drawn as a slightly bigger copy of itself over the plain image.
+// Draws spot r a little bigger (k) over img, clearing the plain one first so
+// see-through glass doesn't show it twice.
+bool g_spotOpen = false;  // The Spotlight panel is up: the pill steps aside.
+
+void JellyBulge(ClockImage* img, Gdiplus::RectF r, float k, float s) {
+    using namespace Gdiplus;
+    ClockImage src = *img;
+    Bitmap from(src.w, src.h, src.w * 4, PixelFormat32bppPARGB, (BYTE*)src.px.data());
+    Bitmap to(img->w, img->h, img->w * 4, PixelFormat32bppPARGB, (BYTE*)img->px.data());
+    Graphics g(&to);
+    g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+    g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+    g.SetCompositingQuality(CompositingQualityHighQuality);
+    const float x = r.X * s, y = r.Y * s, wd = r.Width * s, ht = r.Height * s;
+    const float cx = x + wd / 2, cy = y + ht / 2;
+    g.SetCompositingMode(CompositingModeSourceCopy);
+    SolidBrush clear(Color(0, 0, 0, 0));
+    g.FillRectangle(&clear, x, y, wd, ht);
+    g.SetCompositingMode(CompositingModeSourceOver);
+    g.DrawImage(&from, RectF(cx - wd * k / 2, cy - ht * k / 2, wd * k, ht * k), x, y, wd, ht,
+                UnitPixel);
+}
+
+// Springy boxes: pointed or pressed spots bulge out and wobble back, then the
+// outer boxes around them do the same.
+void ComposeJelly(WidgetsState* ws, int wi, ClockImage* frame) {
+    *frame = ws->base[wi];
+    if (!g_s.jelly || frame->px.empty()) {
+        return;
+    }
+    auto const& hot = ws->hot[wi];
+    auto const& panels = ws->panels[wi];
+    auto const& sp = ws->springs[wi];
+    for (size_t i = 0; i < sp.size(); i++) {
+        if (sp[i].x <= 1.001f) {
+            continue;
+        }
+        if (i < hot.size()) {
+            Gdiplus::RectF r = hot[i].r;
+            r.Inflate(2, 2);
+            JellyBulge(frame, r, sp[i].x, ws->s);
+        }
+    }
+    for (size_t j = 0; j < panels.size() && hot.size() + j < sp.size(); j++) {
+        float k = sp[hot.size() + j].x;
+        if (k > 1.001f) {
+            Gdiplus::RectF r = panels[j];
+            r.Inflate(1, 1);
+            JellyBulge(frame, r, k, ws->s);
+        }
+    }
+}
+
+void ShowWidgetFrame(WidgetsState* ws, int wi, HWND hwnd, ClockImage&& img, POINT pos) {
+    ws->base[wi] = std::move(img);
+    ws->basePos[wi] = pos;
+    ws->springs[wi].resize(ws->hot[wi].size() + ws->panels[wi].size());
+    ClockImage frame;
+    ComposeJelly(ws, wi, &frame);
+    ShowWidgetImage(hwnd, frame, pos);
+}
+
+HWND WidgetHwnd(WidgetsState* ws, int wi) {
+    return wi == 0 ? ws->left : wi == 1 ? ws->right : wi == 2 ? ws->top : ws->center;
+}
+
+const UINT_PTR kJellyTimerId = 7;
+
+// New targets for the springs of a widget window: the pointed spot bulges a
+// little, a pressed one more.
+void JellyTargets(WidgetsState* ws, int wi, int pressed) {
+    if (!g_s.jelly || wi == 2) {
+        return;
+    }
+    auto& sp = ws->springs[wi];
+    auto const& hot = ws->hot[wi];
+    auto const& panels = ws->panels[wi];
+    sp.resize(hot.size() + panels.size());
+    bool moving = false;
+    for (size_t i = 0; i < sp.size(); i++) {
+        float t = 1;
+        if (i < hot.size()) {
+            int act = hot[i].action;
+            if (act != kActVolume && act != kActBrightness) {
+                if ((int)i == pressed) {
+                    t = 1.075f;
+                    sp[i].v += 1.2f;
+                } else if ((int)i == ws->hover[wi]) {
+                    t = 1.03f;
+                }
+            }
+        } else {
+            // Outer boxes: a smaller, slower-looking bulge (they're big).
+            int j = (int)(i - hot.size());
+            if (j == ws->panelDown[wi]) {
+                t = 1.022f;
+                if (sp[i].target < 1.02f) {
+                    sp[i].v += 0.45f;
+                }
+            } else if (j == ws->panelHover[wi]) {
+                t = 1.01f;
+            }
+        }
+        sp[i].target = t;
+        moving |= std::fabs(sp[i].x - t) > 0.001f || std::fabs(sp[i].v) > 0.01f;
+    }
+    if (moving && !ws->jellyTimer[wi]) {
+        ws->jellyTimer[wi] = true;
+        ws->jellyTick[wi] = GetTickCount64();
+        SetTimer(WidgetHwnd(ws, wi), kJellyTimerId, 15, nullptr);
+    }
+}
+
+// The outer box under a point (client pixels), or -1.
+int PanelHitTest(WidgetsState* ws, int wi, LPARAM lp) {
+    float x = GET_X_LPARAM(lp) / ws->s, y = GET_Y_LPARAM(lp) / ws->s;
+    auto const& panels = ws->panels[wi];
+    for (int i = 0; i < (int)panels.size(); i++) {
+        auto const& r = panels[i];
+        if (x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// One animation frame: an underdamped spring, so it wobbles before settling.
+void JellyStep(WidgetsState* ws, int wi) {
+    HWND hwnd = WidgetHwnd(ws, wi);
+    ULONGLONG now = GetTickCount64();
+    float dt = std::clamp((now - ws->jellyTick[wi]) / 1000.0f, 0.001f, 0.05f);
+    ws->jellyTick[wi] = now;
+    bool moving = false;
+    for (auto& sp : ws->springs[wi]) {
+        // Small sub-steps keep the spring stable.
+        for (int k = 0; k < 4; k++) {
+            float h = dt / 4;
+            float a = -560.0f * (sp.x - sp.target) - 15.0f * sp.v;
+            sp.v += a * h;
+            sp.x += sp.v * h;
+        }
+        if (std::fabs(sp.x - sp.target) < 0.0008f && std::fabs(sp.v) < 0.01f) {
+            sp.x = sp.target;
+            sp.v = 0;
+        } else {
+            moving = true;
+        }
+    }
+    ClockImage frame;
+    ComposeJelly(ws, wi, &frame);
+    if (!frame.px.empty() && !(wi == 3 && g_spotOpen)) {
+        ShowWidgetImage(hwnd, frame, ws->basePos[wi]);
+    }
+    if (!moving) {
+        KillTimer(hwnd, kJellyTimerId);
+        ws->jellyTimer[wi] = false;
+    }
+}
 
 // The menu bar as a top app bar: maximized windows start below it, like on
 // macOS. Registered once; the position is set again when its height changes.
@@ -5361,7 +5672,7 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                 const int pad = (int)std::lround(kShadowPad * s);
                 POINT pos{mon.left + (int)std::lround(56 * s) - pad,
                           mon.bottom - (int)std::lround(56 * s) + pad - img.h};
-                ShowWidgetImage(ws->left, img, pos);
+                ShowWidgetFrame(ws, 0, ws->left, std::move(img), pos);
                 ws->leftKey = k;
             }
         }
@@ -5376,7 +5687,8 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                 const int pad = (int)std::lround(kShadowPad * s);
                 POINT pos{mon.right - (int)std::lround(12 * s) + pad - img.w,
                           mon.top + (int)std::lround(32 * s) - pad};
-                ShowWidgetImage(ws->right, img, pos);
+                ws->panels[1] = {Gdiplus::RectF(kShadowPad, kShadowPad, kCcW, kCcH)};
+                ShowWidgetFrame(ws, 1, ws->right, std::move(img), pos);
                 ws->rightKey = k;
             }
         }
@@ -5402,6 +5714,31 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                 ShowWidgetImage(ws->top, img, pos);
                 ws->topKey = k;
             }
+        }
+    }
+    // Spotlight: centered, under the big clock (or high up without it).
+    if (ws->center) {
+        if (!g_s.spotlight || g_spotOpen) {
+            ShowWindow(ws->center, SW_HIDE);
+        } else {
+            int clockBottom = mon.top + (int)std::lround(240 * s);
+            RECT cr;
+            if (g_s.desktopClock && g_clockWnd && IsWindowVisible(g_clockWnd) &&
+                GetWindowRect(g_clockWnd, &cr)) {
+                clockBottom = cr.bottom;
+            }
+            WCHAR k[300];
+            swprintf_s(k, L"%s|%d|h%d", common, clockBottom, ws->hover[3]);
+            if (force || ws->centerKey != k) {
+                ClockImage img;
+                if (RenderSpotlight(s, &ws->hot[3], ws->hover[3], &img)) {
+                    POINT pos{(mon.left + mon.right - img.w) / 2,
+                              clockBottom + (int)std::lround(6 * s)};
+                    ShowWidgetFrame(ws, 3, ws->center, std::move(img), pos);
+                    ws->centerKey = k;
+                }
+            }
+            PlaceClockZOrder(ws->center);
         }
     }
     PlaceClockZOrder(ws->left);
@@ -5462,6 +5799,1558 @@ void QueueLiveCommand(int cmd) {
 }
 
 // Runs a click on the widgets (clock thread).
+// Spotlight: a search panel like on macOS and iPad. Type to find apps (all
+// of them, Store apps included, from the Apps folder), then search the web
+// or the files on this PC. Runs on the clock thread.
+const wchar_t kSpotClass[] = L"WindhawkMacTahoeSpotlight";
+const GUID kFOLDERID_AppsFolderX = {
+    0x1e87508d, 0x89c2, 0x42f0, {0x8a, 0x7e, 0x64, 0x5a, 0x0f, 0x50, 0xca, 0x58}};
+const GUID kBHID_EnumItemsX = {
+    0x94f60519, 0x2850, 0x4924, {0xaa, 0x5a, 0xd1, 0x5e, 0x84, 0x86, 0x80, 0x39}};
+const GUID kIID_IShellItemX = {
+    0x43826d1e, 0xe718, 0x42ee, {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
+const GUID kIID_IEnumShellItemsX = {
+    0x70629033, 0xe363, 0x4a28, {0xa5, 0x67, 0x0d, 0xb7, 0x80, 0x06, 0xe6, 0xd7}};
+// Same size as the search field on the desktop: it opens right in place.
+const float kSpotPanelW = kSpotW, kSpotFieldH = kSpotH, kSpotRowH = 40;
+const int kSpotMaxApps = 6;
+
+struct SpotApp {
+    std::wstring name, lower, target;
+};
+
+struct SpotRow {
+    int kind = 0;  // 0 app, 1 web, 2 files.
+    std::wstring title, sub, target;
+};
+
+struct SpotState {
+    HWND hwnd = nullptr;
+    std::wstring query;
+    std::vector<SpotRow> rows;
+    int sel = 0, hover = -1;
+    bool caret = true;
+    float s = 1;
+    POINT pos{};
+    std::vector<SpotApp> apps;
+    ULONGLONG appsTick = 0;
+    std::unordered_map<std::wstring, std::shared_ptr<HdIcon>> icons;
+};
+SpotState g_spot;
+
+std::wstring LowerStr(std::wstring v) {
+    for (auto& c : v) {
+        c = towlower(c);
+    }
+    return v;
+}
+
+void SpotLoadApps() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_spot.apps.empty() && now - g_spot.appsTick < 5 * 60 * 1000) {
+        return;
+    }
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    std::vector<SpotApp> apps;
+    IShellItem* folder = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderItem(kFOLDERID_AppsFolderX, KF_FLAG_DEFAULT, nullptr,
+                                       kIID_IShellItemX, (void**)&folder)) &&
+        folder) {
+        IEnumShellItems* en = nullptr;
+        if (SUCCEEDED(folder->BindToHandler(nullptr, kBHID_EnumItemsX, kIID_IEnumShellItemsX,
+                                            (void**)&en)) &&
+            en) {
+            IShellItem* item = nullptr;
+            while (apps.size() < 3000 && en->Next(1, &item, nullptr) == S_OK && item) {
+                PWSTR name = nullptr, parse = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
+                    SUCCEEDED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &parse)) &&
+                    name && parse && *name && *parse) {
+                    SpotApp a;
+                    a.name = name;
+                    a.lower = LowerStr(a.name);
+                    a.target = parse;
+                    // Uninstallers and readmes aren't what anyone looks for.
+                    if (a.lower.find(L"uninstall") == std::wstring::npos) {
+                        apps.push_back(std::move(a));
+                    }
+                }
+                CoTaskMemFree(name);
+                CoTaskMemFree(parse);
+                item->Release();
+                item = nullptr;
+            }
+            en->Release();
+        }
+        folder->Release();
+    }
+    if (SUCCEEDED(co)) {
+        CoUninitialize();
+    }
+    std::sort(apps.begin(), apps.end(),
+              [](SpotApp const& a, SpotApp const& b) { return a.lower < b.lower; });
+    g_spot.apps = std::move(apps);
+    g_spot.appsTick = now;
+}
+
+void SpotFindRows() {
+    g_spot.rows.clear();
+    g_spot.sel = 0;
+    std::wstring q = g_spot.query;
+    while (!q.empty() && iswspace(q.back())) {
+        q.pop_back();
+    }
+    while (!q.empty() && iswspace(q.front())) {
+        q.erase(0, 1);
+    }
+    if (q.empty()) {
+        return;
+    }
+    const std::wstring lq = LowerStr(q);
+    // Best first: the name starts with it, then a word does, then anywhere.
+    std::vector<std::pair<int, SpotApp const*>> found;
+    for (auto const& a : g_spot.apps) {
+        size_t at = a.lower.find(lq);
+        if (at == std::wstring::npos) {
+            continue;
+        }
+        int score = at == 0 ? 0 : (iswalnum(a.lower[at - 1]) ? 2 : 1);
+        found.push_back({score, &a});
+    }
+    std::stable_sort(found.begin(), found.end(), [](auto const& x, auto const& y) {
+        if (x.first != y.first) {
+            return x.first < y.first;
+        }
+        return x.second->name.size() < y.second->name.size();
+    });
+    std::unordered_set<std::wstring> seen;
+    for (auto const& f : found) {
+        if ((int)g_spot.rows.size() >= kSpotMaxApps) {
+            break;
+        }
+        if (!seen.insert(f.second->lower).second) {
+            continue;
+        }
+        SpotRow r;
+        r.kind = 0;
+        r.title = f.second->name;
+        r.sub = Tr(L"Application", L"Aplikasi");
+        r.target = f.second->target;
+        g_spot.rows.push_back(std::move(r));
+    }
+    SpotRow web;
+    web.kind = 1;
+    web.title = std::wstring(Tr(L"Search the web for “", L"Cari di web “")) + q + L"”";
+    web.sub = L"Web";
+    web.target = q;
+    g_spot.rows.push_back(web);
+    SpotRow files;
+    files.kind = 2;
+    files.title = std::wstring(Tr(L"Search files for “", L"Cari file “")) + q + L"”";
+    files.sub = Tr(L"This PC", L"PC ini");
+    files.target = q;
+    g_spot.rows.push_back(files);
+}
+
+std::wstring UrlEncode(std::wstring const& v) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, v.c_str(), (int)v.size(), nullptr, 0, nullptr,
+                                nullptr);
+    std::string u(n, 0);
+    WideCharToMultiByte(CP_UTF8, 0, v.c_str(), (int)v.size(), u.data(), n, nullptr, nullptr);
+    std::wstring out;
+    for (unsigned char c : u) {
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out += (wchar_t)c;
+        } else if (c == ' ') {
+            out += L'+';
+        } else {
+            WCHAR b[4];
+            swprintf_s(b, L"%%%02X", c);
+            out += b;
+        }
+    }
+    return out;
+}
+
+void CloseSpotlight() {
+    if (g_spot.hwnd) {
+        HWND h = g_spot.hwnd;
+        g_spot.hwnd = nullptr;
+        DestroyWindow(h);
+    }
+    if (g_spotOpen) {
+        g_spotOpen = false;
+        if (g_widgets) {
+            g_widgets->centerKey.clear();
+            UpdateWidgets(g_widgets, false);
+        }
+    }
+}
+
+void SpotLaunch(int i) {
+    if (i < 0 || i >= (int)g_spot.rows.size()) {
+        return;
+    }
+    SpotRow r = g_spot.rows[i];
+    CloseSpotlight();
+    if (r.kind == 0) {
+        std::wstring arg = L"shell:AppsFolder\\" + r.target;
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+    } else if (r.kind == 1) {
+        std::wstring url = L"https://www.google.com/search?q=" + UrlEncode(r.target);
+        ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    } else {
+        WCHAR home[MAX_PATH] = L"";
+        GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
+        std::wstring ms = L"search-ms:query=" + UrlEncode(r.target) +
+                          L"&crumb=location:" + UrlEncode(home);
+        ShellExecuteW(nullptr, L"open", ms.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+
+std::shared_ptr<HdIcon> SpotIcon(std::wstring const& target) {
+    auto it = g_spot.icons.find(target);
+    if (it != g_spot.icons.end()) {
+        return it->second;
+    }
+    if (g_spot.icons.size() > 300) {
+        g_spot.icons.clear();
+    }
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    std::shared_ptr<HdIcon> ic;
+    try {
+        ic = LoadHdIcon(target);
+    } catch (...) {
+    }
+    if (SUCCEEDED(co)) {
+        CoUninitialize();
+    }
+    g_spot.icons[target] = ic;
+    return ic;
+}
+
+float SpotPanelH() {
+    float h = kSpotFieldH;
+    if (!g_spot.rows.empty()) {
+        h += 8 + g_spot.rows.size() * kSpotRowH + 8;
+    }
+    return h;
+}
+
+void SpotRender() {
+    if (!g_spot.hwnd) {
+        return;
+    }
+    using namespace Gdiplus;
+    const float s = g_spot.s, P = kShadowPad;
+    const float ph = SpotPanelH();
+    const int W = (int)std::ceil((kSpotPanelW + 2 * P) * s), H = (int)std::ceil((ph + 2 * P) * s);
+    auto bmp = WGlassCanvas(W, H, s, {RectF(P, P, kSpotPanelW, ph)}, kSpotFieldH / 2, 255);
+    Graphics g(bmp.get());
+    WPaint w = WBegin(&g, s);
+    // Search field.
+    WGlyph(w, 0xE721, P + 22, P + kSpotFieldH / 2, 13, kWDim);
+    const float tx = P + 40, tw = kSpotPanelW - 56;
+    if (g_spot.query.empty()) {
+        WText(w, Tr(L"Spotlight Search", L"Pencarian Spotlight"), tx, P, tw, kSpotFieldH, 12.5f,
+              FontStyleRegular, kWFaint);
+    } else {
+        WText(w, g_spot.query.c_str(), tx, P, tw, kSpotFieldH, 12.5f, FontStyleRegular, kWWhite);
+    }
+    if (g_spot.caret) {
+        float cw = 0;
+        if (!g_spot.query.empty()) {
+            Font f(w.text.get(), 12.5f * s, FontStyleRegular, UnitPixel);
+            StringFormat fmt(StringFormat::GenericTypographic());
+            fmt.SetFormatFlags(fmt.GetFormatFlags() | StringFormatFlagsMeasureTrailingSpaces);
+            RectF bb;
+            g.MeasureString(g_spot.query.c_str(), -1, &f, PointF(0, 0), &fmt, &bb);
+            cw = std::min(bb.Width / s, tw - 4);
+        }
+        WFill(w, tx + cw + 1, P + 10, 1.5f, kSpotFieldH - 20, 0.75f, kWBlue);
+    }
+    // Results.
+    if (!g_spot.rows.empty()) {
+        WFill(w, P + 16, P + kSpotFieldH, kSpotPanelW - 32, 1, 0, Color(40, 255, 255, 255));
+        float y = P + kSpotFieldH + 8;
+        for (int i = 0; i < (int)g_spot.rows.size(); i++, y += kSpotRowH) {
+            auto const& r = g_spot.rows[i];
+            if (i == g_spot.sel) {
+                WFill(w, P + 6, y + 2, kSpotPanelW - 12, kSpotRowH - 4, 9, kWBlue);
+            } else if (i == g_spot.hover) {
+                WFill(w, P + 6, y + 2, kSpotPanelW - 12, kSpotRowH - 4, 9,
+                      Color(30, 255, 255, 255));
+            }
+            const float icx = P + 30, icy = y + kSpotRowH / 2;
+            bool drawn = false;
+            if (r.kind == 0) {
+                auto ic = SpotIcon(r.target);
+                if (ic && !ic->failed && ic->w > 0) {
+                    Bitmap ib(ic->w, ic->h, ic->w * 4, PixelFormat32bppPARGB,
+                              (BYTE*)ic->px.data());
+                    g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                    g.DrawImage(&ib, RectF((icx - 13) * s, (icy - 13) * s, 26 * s, 26 * s));
+                    drawn = true;
+                }
+            }
+            if (!drawn) {
+                wchar_t gl = r.kind == 1 ? 0xE774 : r.kind == 2 ? 0xE8B7 : 0xE71D;
+                WGlyph(w, gl, icx, icy, 14, kWWhite);
+            }
+            WText(w, r.title.c_str(), P + 52, y, kSpotPanelW - 52 - 104, kSpotRowH, 12,
+                  FontStyleRegular, kWWhite);
+            WText(w, r.sub.c_str(), P + kSpotPanelW - 110, y, 96, kSpotRowH, 10,
+                  FontStyleRegular, i == g_spot.sel ? kWWhite : kWDim, 2);
+        }
+    }
+    ClockImage img;
+    if (WidgetToImage(bmp.get(), &img)) {
+        ShowWidgetImage(g_spot.hwnd, img, g_spot.pos);
+    }
+}
+
+int SpotRowAt(LPARAM lp) {
+    const float s = g_spot.s, P = kShadowPad;
+    float x = GET_X_LPARAM(lp) / s, y = GET_Y_LPARAM(lp) / s;
+    if (x < P + 8 || x > P + kSpotPanelW - 8) {
+        return -1;
+    }
+    float top = P + kSpotFieldH + 8;
+    if (y < top) {
+        return -1;
+    }
+    int i = (int)((y - top) / kSpotRowH);
+    return i < (int)g_spot.rows.size() ? i : -1;
+}
+
+void SpotQueryChanged() {
+    SpotFindRows();
+    g_spot.hover = -1;
+    g_spot.caret = true;
+    SetTimer(g_spot.hwnd, 1, 530, nullptr);
+    SpotRender();
+}
+
+LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE && hwnd == g_spot.hwnd) {
+                // Clicked elsewhere: close, like macOS.
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            return 0;
+        case WM_CLOSE:
+            if (hwnd == g_spot.hwnd) {
+                CloseSpotlight();
+            } else {
+                DestroyWindow(hwnd);
+            }
+            return 0;
+        case WM_TIMER:
+            if (hwnd == g_spot.hwnd) {
+                g_spot.caret = !g_spot.caret;
+                SpotRender();
+            }
+            return 0;
+        case WM_KEYDOWN:
+            if (hwnd != g_spot.hwnd) {
+                break;
+            }
+            switch (wp) {
+                case VK_ESCAPE:
+                    if (g_spot.query.empty()) {
+                        CloseSpotlight();
+                    } else {
+                        g_spot.query.clear();
+                        SpotQueryChanged();
+                    }
+                    return 0;
+                case VK_DOWN:
+                    if (!g_spot.rows.empty()) {
+                        g_spot.sel = (g_spot.sel + 1) % (int)g_spot.rows.size();
+                        SpotRender();
+                    }
+                    return 0;
+                case VK_UP:
+                    if (!g_spot.rows.empty()) {
+                        g_spot.sel = (g_spot.sel + (int)g_spot.rows.size() - 1) %
+                                     (int)g_spot.rows.size();
+                        SpotRender();
+                    }
+                    return 0;
+                case VK_RETURN:
+                    SpotLaunch(g_spot.sel);
+                    return 0;
+            }
+            break;
+        case WM_CHAR:
+            if (hwnd != g_spot.hwnd) {
+                break;
+            }
+            if (wp == 8) {  // Backspace (Ctrl+Backspace: everything).
+                if (GetKeyState(VK_CONTROL) < 0) {
+                    g_spot.query.clear();
+                } else if (!g_spot.query.empty()) {
+                    g_spot.query.pop_back();
+                    if (!g_spot.query.empty() && IS_HIGH_SURROGATE(g_spot.query.back())) {
+                        g_spot.query.pop_back();
+                    }
+                }
+                SpotQueryChanged();
+            } else if (wp == 0x16) {  // Ctrl+V.
+                if (OpenClipboard(hwnd)) {
+                    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+                        if (auto* t = (PCWSTR)GlobalLock(h)) {
+                            for (const wchar_t* c = t; *c && g_spot.query.size() < 120; c++) {
+                                g_spot.query += (*c == L'\r' || *c == L'\n' || *c == L'\t')
+                                                    ? L' '
+                                                    : *c;
+                            }
+                            GlobalUnlock(h);
+                        }
+                    }
+                    CloseClipboard();
+                }
+                SpotQueryChanged();
+            } else if (wp >= 32 && wp != 127 && g_spot.query.size() < 120) {
+                g_spot.query += (wchar_t)wp;
+                SpotQueryChanged();
+            }
+            return 0;
+        case WM_MOUSEMOVE:
+            if (hwnd == g_spot.hwnd) {
+                int i = SpotRowAt(lp);
+                if (i != g_spot.hover) {
+                    g_spot.hover = i;
+                    SpotRender();
+                }
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (hwnd == g_spot.hwnd) {
+                int i = SpotRowAt(lp);
+                if (i >= 0) {
+                    SpotLaunch(i);
+                }
+            }
+            return 0;
+        case WM_SETCURSOR:
+            if (LOWORD(lp) == HTCLIENT) {
+                POINT pt;
+                GetCursorPos(&pt);
+                ScreenToClient(hwnd, &pt);
+                const float P = kShadowPad;
+                bool inField = pt.y / g_spot.s < P + kSpotFieldH;
+                SetCursor(LoadCursorW(nullptr, inField ? IDC_IBEAM : IDC_HAND));
+                return TRUE;
+            }
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void OpenSpotlight() {
+    if (g_spot.hwnd) {
+        SetForegroundWindow(g_spot.hwnd);
+        return;
+    }
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = SpotWndProc;
+        wc.hInstance = g_hInst;
+        wc.lpszClassName = kSpotClass;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        registered = RegisterClassExW(&wc) != 0;
+        if (!registered) {
+            return;
+        }
+    }
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+        return;
+    }
+    SpotLoadApps();
+    g_spot.query.clear();
+    g_spot.rows.clear();
+    g_spot.sel = 0;
+    g_spot.hover = -1;
+    g_spot.caret = true;
+    g_spot.s = PrimaryDpi() / 96.0f;
+    const RECT& m = mi.rcMonitor;
+    const int W = (int)std::ceil((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
+    g_spot.pos = {(m.left + m.right - W) / 2,
+                  m.top + (m.bottom - m.top) * 22 / 100 - (int)std::lround(kShadowPad * g_spot.s)};
+    // Open right over the desktop search field when it's there.
+    RECT pill;
+    if (g_widgets && g_widgets->center && IsWindowVisible(g_widgets->center) &&
+        GetWindowRect(g_widgets->center, &pill)) {
+        g_spot.pos = {pill.left, pill.top};
+    }
+    g_spot.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kSpotClass,
+                                  L"Spotlight", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_hInst,
+                                  nullptr);
+    if (!g_spot.hwnd) {
+        return;
+    }
+    SpotRender();
+    g_spotOpen = true;
+    if (g_widgets && g_widgets->center) {
+        ShowWindow(g_widgets->center, SW_HIDE);
+    }
+    SetForegroundWindow(g_spot.hwnd);
+    SetFocus(g_spot.hwnd);
+    SetTimer(g_spot.hwnd, 1, 530, nullptr);
+}
+
+// Menus like the ones that drop from the macOS menu bar: Wi-Fi, Bluetooth,
+// battery, Control Center and the calendar. Drawn by the mod instead of
+// opening Windows' own panels. Runs on the clock thread.
+const wchar_t kPopClass[] = L"WindhawkMacTahoePopover";
+enum PopKind { kPopNone = 0, kPopWifi, kPopBt, kPopBattery, kPopCc, kPopCal };
+enum PopCmd {
+    kPcNone = 0,
+    kPcWifiToggle,
+    kPcBtToggle,
+    kPcNet,
+    kPcJoin,
+    kPcCancel,
+    kPcWifiSettings,
+    kPcBtSettings,
+    kPcBatterySettings,
+    kPcCalPrev,
+    kPcCalNext,
+    kPcCalToday,
+};
+
+struct PopNet {
+    std::string raw;  // SSID bytes.
+    std::wstring ssid, profileName;
+    int signal = 0;
+    bool secure = false, connected = false, profile = false;
+    DOT11_AUTH_ALGORITHM auth = DOT11_AUTH_ALGO_80211_OPEN;
+    DOT11_CIPHER_ALGORITHM cipher = DOT11_CIPHER_ALGO_NONE;
+};
+
+struct PopDev {
+    std::wstring name;
+    bool connected = false;
+    ULONG cod = 0;
+};
+
+struct PopItem {
+    Gdiplus::RectF r;
+    int cmd = kPcNone, arg = 0;
+    float radius = 8;
+};
+
+struct PopState {
+    HWND hwnd = nullptr;
+    int kind = kPopNone;
+    float s = 1;
+    POINT anchor{};
+    bool underBar = true;
+    std::vector<PopItem> items;
+    std::vector<WHot> ccHot;
+    int hover = -1, pressed = -1, drag = -1;
+    // Wi-Fi.
+    HANDLE wlan = nullptr;
+    GUID itf{};
+    bool hasItf = false;
+    std::vector<PopNet> nets;
+    int ask = -1;  // Network asking for its password.
+    std::wstring pass, status, joining, madeProfile;
+    ULONGLONG joinTick = 0;
+    bool caret = true;
+    // Bluetooth.
+    std::vector<PopDev> devs;
+    // Calendar.
+    int calYear = 0, calMonth = 0;
+    // Closed by a click elsewhere: the same click must not open it again.
+    int closedKind = kPopNone;
+    ULONGLONG closedTick = 0;
+};
+PopState g_pop;
+
+void PopForgetPassword() {
+    if (!g_pop.pass.empty()) {
+        SecureZeroMemory(g_pop.pass.data(), g_pop.pass.size() * sizeof(wchar_t));
+        g_pop.pass.clear();
+    }
+}
+
+void ClosePopover() {
+    if (g_pop.hwnd) {
+        HWND h = g_pop.hwnd;
+        g_pop.hwnd = nullptr;
+        DestroyWindow(h);
+    }
+    PopForgetPassword();
+    g_pop.ask = -1;
+    g_pop.kind = kPopNone;
+    if (g_pop.wlan) {
+        WlanCloseHandle(g_pop.wlan, nullptr);
+        g_pop.wlan = nullptr;
+    }
+}
+
+std::wstring PopSsid(DOT11_SSID const& ssid) {
+    ULONG n = std::min<ULONG>(ssid.uSSIDLength, 32);
+    WCHAR name[40] = L"";
+    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (LPCCH)ssid.ucSSID, (int)n,
+                                  name, 39);
+    if (len <= 0) {
+        len = MultiByteToWideChar(CP_ACP, 0, (LPCCH)ssid.ucSSID, (int)n, name, 39);
+    }
+    return len > 0 ? std::wstring(name, len) : std::wstring();
+}
+
+void PopLoadNets(bool scan) {
+    if (!g_pop.wlan) {
+        DWORD ver = 0;
+        if (WlanOpenHandle(2, nullptr, &ver, &g_pop.wlan) != ERROR_SUCCESS) {
+            g_pop.wlan = nullptr;
+            return;
+        }
+    }
+    PWLAN_INTERFACE_INFO_LIST list = nullptr;
+    if (WlanEnumInterfaces(g_pop.wlan, nullptr, &list) != ERROR_SUCCESS || !list) {
+        return;
+    }
+    std::vector<PopNet> nets;
+    g_pop.hasItf = list->dwNumberOfItems > 0;
+    if (g_pop.hasItf) {
+        g_pop.itf = list->InterfaceInfo[0].InterfaceGuid;
+        if (scan) {
+            WlanScan(g_pop.wlan, &g_pop.itf, nullptr, nullptr, nullptr);
+        }
+        PWLAN_AVAILABLE_NETWORK_LIST nl = nullptr;
+        if (WlanGetAvailableNetworkList(g_pop.wlan, &g_pop.itf, 0, nullptr, &nl) ==
+                ERROR_SUCCESS &&
+            nl) {
+            for (DWORD i = 0; i < nl->dwNumberOfItems; i++) {
+                auto const& n = nl->Network[i];
+                if (!n.dot11Ssid.uSSIDLength || n.dot11BssType != dot11_BSS_type_infrastructure) {
+                    continue;  // Hidden or ad hoc.
+                }
+                std::wstring ssid = PopSsid(n.dot11Ssid);
+                if (ssid.empty()) {
+                    continue;
+                }
+                auto it = std::find_if(nets.begin(), nets.end(),
+                                       [&](PopNet const& x) { return x.ssid == ssid; });
+                if (it == nets.end()) {
+                    PopNet x;
+                    x.raw.assign((const char*)n.dot11Ssid.ucSSID,
+                                 std::min<ULONG>(n.dot11Ssid.uSSIDLength, 32));
+                    x.ssid = ssid;
+                    x.secure = n.bSecurityEnabled;
+                    x.auth = n.dot11DefaultAuthAlgorithm;
+                    x.cipher = n.dot11DefaultCipherAlgorithm;
+                    nets.push_back(std::move(x));
+                    it = nets.end() - 1;
+                }
+                it->signal = std::max<int>(it->signal, (int)n.wlanSignalQuality);
+                if (n.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) {
+                    it->connected = true;
+                }
+                if (n.strProfileName[0]) {
+                    it->profile = true;
+                    if (it->profileName.empty() ||
+                        (n.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED)) {
+                        it->profileName = n.strProfileName;
+                    }
+                }
+            }
+            WlanFreeMemory(nl);
+        }
+    }
+    WlanFreeMemory(list);
+    std::stable_sort(nets.begin(), nets.end(), [](PopNet const& a, PopNet const& b) {
+        if (a.connected != b.connected) {
+            return a.connected;
+        }
+        return a.signal > b.signal;
+    });
+    // Keep the network asking for a password where it is.
+    std::wstring asked = g_pop.ask >= 0 && g_pop.ask < (int)g_pop.nets.size()
+                             ? g_pop.nets[g_pop.ask].ssid
+                             : L"";
+    g_pop.nets = std::move(nets);
+    g_pop.ask = -1;
+    if (!asked.empty()) {
+        for (int i = 0; i < (int)g_pop.nets.size(); i++) {
+            if (g_pop.nets[i].ssid == asked) {
+                g_pop.ask = i;
+            }
+        }
+        if (g_pop.ask < 0) {
+            PopForgetPassword();
+        }
+    }
+    // A join in progress: done, or given up after a while.
+    if (!g_pop.joining.empty()) {
+        bool ok = std::any_of(g_pop.nets.begin(), g_pop.nets.end(), [](PopNet const& n) {
+            return n.connected && n.ssid == g_pop.joining;
+        });
+        if (ok) {
+            g_pop.joining.clear();
+            g_pop.madeProfile.clear();
+            g_pop.status.clear();
+        } else if (GetTickCount64() - g_pop.joinTick > 15000) {
+            if (!g_pop.madeProfile.empty() && g_pop.hasItf) {
+                // The password was wrong: don't keep a profile that can't work.
+                WlanDeleteProfile(g_pop.wlan, &g_pop.itf, g_pop.madeProfile.c_str(), nullptr);
+            }
+            g_pop.status = Tr(L"Couldn't join the network.", L"Tidak dapat bergabung ke jaringan.");
+            g_pop.joining.clear();
+            g_pop.madeProfile.clear();
+        }
+    }
+}
+
+std::wstring XmlEscape(std::wstring const& v) {
+    std::wstring o;
+    for (wchar_t c : v) {
+        switch (c) {
+            case L'&': o += L"&amp;"; break;
+            case L'<': o += L"&lt;"; break;
+            case L'>': o += L"&gt;"; break;
+            case L'"': o += L"&quot;"; break;
+            case L'\'': o += L"&apos;"; break;
+            default: o += c;
+        }
+    }
+    return o;
+}
+
+// Joins a network: with its saved profile, or with a new one made from the
+// password typed in the menu.
+void PopJoin(int i) {
+    if (i < 0 || i >= (int)g_pop.nets.size() || !g_pop.wlan || !g_pop.hasItf) {
+        return;
+    }
+    PopNet const n = g_pop.nets[i];
+    std::wstring profile = n.profileName;
+    if (!n.profile) {
+        PCWSTR auth = nullptr, enc = L"AES";
+        switch (n.auth) {
+            case DOT11_AUTH_ALGO_80211_OPEN:
+                if (n.secure) {
+                    auth = nullptr;  // WEP: too old to offer.
+                } else {
+                    auth = L"open";
+                    enc = L"none";
+                }
+                break;
+            case DOT11_AUTH_ALGO_RSNA_PSK:
+                auth = L"WPA2PSK";
+                break;
+            case DOT11_AUTH_ALGO_WPA_PSK:
+                auth = L"WPAPSK";
+                enc = n.cipher == DOT11_CIPHER_ALGO_TKIP ? L"TKIP" : L"AES";
+                break;
+            case DOT11_AUTH_ALGO_WPA3_SAE:
+                auth = L"WPA3SAE";
+                break;
+            default:
+                break;
+        }
+        if (!auth) {
+            // Enterprise sign-in and the like: Windows' own sign-in.
+            ClosePopover();
+            OpenTarget(L"ms-availablenetworks:");
+            return;
+        }
+        bool open = wcscmp(auth, L"open") == 0;
+        if (!open && g_pop.ask != i) {
+            g_pop.ask = i;  // Ask for the password first.
+            PopForgetPassword();
+            g_pop.status.clear();
+            return;
+        }
+        if (!open && (g_pop.pass.size() < 8 || g_pop.pass.size() > 63)) {
+            g_pop.status = Tr(L"The password needs 8 to 63 characters.",
+                              L"Kata sandi harus 8 sampai 63 karakter.");
+            return;
+        }
+        std::wstring hex;
+        for (unsigned char c : n.raw) {
+            WCHAR b[3];
+            swprintf_s(b, L"%02X", c);
+            hex += b;
+        }
+        std::wstring xml =
+            L"<?xml version=\"1.0\"?><WLANProfile "
+            L"xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>" +
+            XmlEscape(n.ssid) + L"</name><SSIDConfig><SSID><hex>" + hex + L"</hex><name>" +
+            XmlEscape(n.ssid) +
+            L"</name></SSID></SSIDConfig><connectionType>ESS</connectionType>"
+            L"<connectionMode>auto</connectionMode><MSM><security><authEncryption>"
+            L"<authentication>" +
+            auth + L"</authentication><encryption>" + enc +
+            L"</encryption><useOneX>false</useOneX></authEncryption>";
+        if (!open) {
+            xml += L"<sharedKey><keyType>passPhrase</keyType><protected>false</protected>"
+                   L"<keyMaterial>" +
+                   XmlEscape(g_pop.pass) + L"</keyMaterial></sharedKey>";
+        }
+        xml += L"</security></MSM></WLANProfile>";
+        DWORD reason = 0;
+        DWORD r = WlanSetProfile(g_pop.wlan, &g_pop.itf, 0, xml.c_str(), nullptr, TRUE,
+                                 nullptr, &reason);
+        SecureZeroMemory(xml.data(), xml.size() * sizeof(wchar_t));
+        PopForgetPassword();
+        if (r != ERROR_SUCCESS) {
+            g_pop.status = Tr(L"Couldn't join the network.", L"Tidak dapat bergabung ke jaringan.");
+            return;
+        }
+        profile = n.ssid;
+        g_pop.madeProfile = n.ssid;
+    }
+    WLAN_CONNECTION_PARAMETERS cp{};
+    cp.wlanConnectionMode = wlan_connection_mode_profile;
+    cp.strProfile = profile.c_str();
+    cp.dot11BssType = dot11_BSS_type_infrastructure;
+    if (WlanConnect(g_pop.wlan, &g_pop.itf, &cp, nullptr) == ERROR_SUCCESS) {
+        g_pop.joining = n.ssid;
+        g_pop.joinTick = GetTickCount64();
+        g_pop.status = Tr(L"Joining...", L"Menghubungkan...");
+    } else {
+        g_pop.status = Tr(L"Couldn't join the network.", L"Tidak dapat bergabung ke jaringan.");
+    }
+    g_pop.ask = -1;
+}
+
+void PopLoadDevices() {
+    g_pop.devs.clear();
+    BLUETOOTH_DEVICE_SEARCH_PARAMS sp{sizeof(sp)};
+    sp.fReturnAuthenticated = TRUE;
+    sp.fReturnRemembered = TRUE;
+    sp.fReturnConnected = TRUE;
+    sp.fIssueInquiry = FALSE;
+    BLUETOOTH_DEVICE_INFO di{sizeof(di)};
+    HBLUETOOTH_DEVICE_FIND f = BluetoothFindFirstDevice(&sp, &di);
+    if (!f) {
+        return;
+    }
+    do {
+        if (di.szName[0] && g_pop.devs.size() < 8) {
+            PopDev d;
+            d.name = di.szName;
+            d.connected = di.fConnected;
+            d.cod = di.ulClassofDevice;
+            g_pop.devs.push_back(std::move(d));
+        }
+        di = BLUETOOTH_DEVICE_INFO{sizeof(di)};
+    } while (BluetoothFindNextDevice(f, &di));
+    BluetoothFindDeviceClose(f);
+    std::stable_sort(g_pop.devs.begin(), g_pop.devs.end(),
+                     [](PopDev const& a, PopDev const& b) { return a.connected > b.connected; });
+}
+
+wchar_t PopDeviceGlyph(ULONG cod) {
+    switch ((cod >> 8) & 0x1F) {
+        case 1: return 0xE7F8;  // Computer.
+        case 2: return 0xE8EA;  // Phone.
+        case 4: return 0xE7F6;  // Audio.
+        case 5: return (cod & 0x40) ? 0xE765 : (cod & 0x80) ? 0xE962 : 0xE7FC;
+    }
+    return 0xE702;
+}
+
+int PopDaysIn(int y, int m) {
+    static const int d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return m == 2 && leap ? 29 : d[m - 1];
+}
+
+int PopWeekday(int y, int m, int day) {  // 0 Sunday.
+    SYSTEMTIME st{};
+    st.wYear = (WORD)y;
+    st.wMonth = (WORD)m;
+    st.wDay = (WORD)day;
+    FILETIME ft;
+    if (SystemTimeToFileTime(&st, &ft) && FileTimeToSystemTime(&ft, &st)) {
+        return st.wDayOfWeek;
+    }
+    return 0;
+}
+
+// Lays the menu out; draws it too when w is given. Returns the height.
+float PopLayout(WPaint* w, float W) {
+    using namespace Gdiplus;
+    const float P = kShadowPad, X = P;
+    auto& items = g_pop.items;
+    items.clear();
+    LiveStatus lv;
+    {
+        std::lock_guard<std::mutex> lock(g_liveLock);
+        lv = g_live;
+    }
+    float y = P + 6;
+    auto add = [&](float x, float yy, float wd, float ht, int cmd, int arg, float rad) {
+        items.push_back({RectF(x, yy, wd, ht), cmd, arg, rad});
+        int idx = (int)items.size() - 1;
+        if (w && idx == g_pop.hover) {
+            WFill(*w, x, yy, wd, ht, rad, Color(34, 255, 255, 255));
+        }
+        return idx;
+    };
+    auto text = [&](PCWSTR t, float x, float yy, float wd, float ht, float size, int style,
+                    Color c, int align = 0) {
+        if (w) {
+            WText(*w, t, x, yy, wd, ht, size, style, c, align);
+        }
+    };
+    auto glyph = [&](wchar_t gl, float cx, float cy, float size, Color c) {
+        if (w) {
+            WGlyph(*w, gl, cx, cy, size, c);
+        }
+    };
+    auto circle = [&](float cx, float cy, float d, Color c) {
+        if (w) {
+            WCircle(*w, cx, cy, d, c);
+        }
+    };
+    auto sep = [&]() {
+        y += 5;
+        if (w) {
+            WFill(*w, X + 12, y, W - 24, 1, 0, Color(38, 255, 255, 255));
+        }
+        y += 6;
+    };
+    auto toggle = [&](bool on, int cmd) {
+        const float tx = X + W - 14 - 34, ty = y + 7;
+        add(tx - 4, ty - 4, 42, 28, cmd, 0, 14);
+        if (w) {
+            WFill(*w, tx, ty, 34, 20, 10, on ? kWBlue : Color(70, 255, 255, 255));
+            WCircle(*w, on ? tx + 24 : tx + 10, ty + 10, 16, Color(255, 255, 255, 255));
+        }
+    };
+    auto header = [&](PCWSTR title) {
+        text(title, X + 14, y, W - 80, 34, 13, FontStyleBold, kWWhite);
+    };
+    auto section = [&](PCWSTR t) {
+        text(t, X + 14, y, W - 28, 22, 10.5f, FontStyleBold, kWDim);
+        y += 22;
+    };
+    auto link = [&](PCWSTR t, int cmd) {
+        add(X + 6, y, W - 12, 28, cmd, 0, 7);
+        text(t, X + 14, y, W - 28, 28, 12, FontStyleRegular, kWWhite);
+        y += 30;
+    };
+    const Color offDot(56, 255, 255, 255);
+
+    if (g_pop.kind == kPopWifi) {
+        header(L"Wi-Fi");
+        toggle(lv.wifi == 1, kPcWifiToggle);
+        y += 34;
+        if (lv.wifi == 1) {
+            sep();
+            auto netRow = [&](int i) {
+                PopNet const& n = g_pop.nets[i];
+                add(X + 6, y, W - 12, 34, kPcNet, i, 8);
+                circle(X + 28, y + 17, 26, n.connected ? kWBlue : offDot);
+                glyph(0xE701, X + 28, y + 17, 11, n.signal >= 35 ? kWWhite : kWDim);
+                text(n.ssid.c_str(), X + 50, y, W - 100, 34, 12,
+                     n.connected ? FontStyleBold : FontStyleRegular, kWWhite);
+                if (n.secure) {
+                    glyph(0xE72E, X + W - 26, y + 17, 10, kWDim);
+                }
+                y += 34;
+                if (g_pop.ask == i) {
+                    // Password field and buttons, inside the menu like macOS.
+                    if (w) {
+                        WFill(*w, X + 50, y + 2, W - 64, 28, 7, Color(46, 255, 255, 255));
+                        std::wstring dots(g_pop.pass.size(), L'\x2022');
+                        if (dots.empty()) {
+                            WText(*w, Tr(L"Password", L"Kata Sandi"), X + 58, y + 2, W - 80, 28,
+                                  12, FontStyleRegular, kWFaint);
+                        } else {
+                            WText(*w, dots.c_str(), X + 58, y + 2, W - 80, 28, 12,
+                                  FontStyleRegular, kWWhite);
+                        }
+                        if (g_pop.caret) {
+                            float cx = X + 58 + std::min<float>(dots.size() * 6.6f, W - 84);
+                            WFill(*w, cx, y + 8, 1.5f, 16, 0.5f, kWBlue);
+                        }
+                    }
+                    y += 36;
+                    add(X + W - 14 - 64, y, 64, 24, kPcJoin, i, 7);
+                    if (w) {
+                        WFill(*w, X + W - 14 - 64, y, 64, 24, 7, kWBlue);
+                    }
+                    text(Tr(L"Join", L"Gabung"), X + W - 14 - 64, y, 64, 24, 11.5f,
+                         FontStyleRegular, kWWhite, 1);
+                    add(X + W - 14 - 136, y, 64, 24, kPcCancel, i, 7);
+                    if (w) {
+                        WFill(*w, X + W - 14 - 136, y, 64, 24, 7, Color(46, 255, 255, 255));
+                    }
+                    text(Tr(L"Cancel", L"Batal"), X + W - 14 - 136, y, 64, 24, 11.5f,
+                         FontStyleRegular, kWWhite, 1);
+                    y += 32;
+                }
+            };
+            int known = 0, other = 0;
+            for (int i = 0; i < (int)g_pop.nets.size(); i++) {
+                if (g_pop.nets[i].connected || g_pop.nets[i].profile) {
+                    if (known++ == 0) {
+                        section(Tr(L"Known Networks", L"Jaringan Dikenal"));
+                    }
+                    if (known <= 5) {
+                        netRow(i);
+                    }
+                }
+            }
+            for (int i = 0; i < (int)g_pop.nets.size(); i++) {
+                if (!g_pop.nets[i].connected && !g_pop.nets[i].profile) {
+                    if (other++ == 0) {
+                        if (known) {
+                            y += 4;
+                        }
+                        section(Tr(L"Other Networks", L"Jaringan Lain"));
+                    }
+                    if (other <= 7) {
+                        netRow(i);
+                    }
+                }
+            }
+            if (g_pop.nets.empty()) {
+                text(Tr(L"Looking for networks...", L"Mencari jaringan..."), X + 14, y,
+                     W - 28, 28, 11.5f, FontStyleRegular, kWDim);
+                y += 28;
+            }
+            if (!g_pop.status.empty()) {
+                text(g_pop.status.c_str(), X + 14, y, W - 28, 22, 11, FontStyleRegular, kWDim);
+                y += 22;
+            }
+        }
+        sep();
+        link(Tr(L"Wi-Fi Settings...", L"Pengaturan Wi-Fi..."), kPcWifiSettings);
+    } else if (g_pop.kind == kPopBt) {
+        header(L"Bluetooth");
+        if (lv.bt >= 0) {
+            toggle(lv.bt == 1, kPcBtToggle);
+        }
+        y += 34;
+        sep();
+        if (lv.bt < 0) {
+            text(Tr(L"Bluetooth isn't available.", L"Bluetooth tidak tersedia."), X + 14, y,
+                 W - 28, 28, 11.5f, FontStyleRegular, kWDim);
+            y += 30;
+        } else if (lv.bt == 1) {
+            section(Tr(L"Devices", L"Perangkat"));
+            for (auto const& d : g_pop.devs) {
+                circle(X + 28, y + 17, 26, d.connected ? kWBlue : offDot);
+                glyph(PopDeviceGlyph(d.cod), X + 28, y + 17, 11, kWWhite);
+                text(d.name.c_str(), X + 50, y, W - 150, 34, 12, FontStyleRegular, kWWhite);
+                if (d.connected) {
+                    text(Tr(L"Connected", L"Terhubung"), X + W - 100, y, 86, 34, 10.5f,
+                         FontStyleRegular, kWDim, 2);
+                }
+                y += 34;
+            }
+            if (g_pop.devs.empty()) {
+                text(Tr(L"No devices", L"Tidak ada perangkat"), X + 14, y, W - 28, 28, 11.5f,
+                     FontStyleRegular, kWDim);
+                y += 28;
+            }
+            sep();
+        }
+        link(Tr(L"Bluetooth Settings...", L"Pengaturan Bluetooth..."), kPcBtSettings);
+    } else if (g_pop.kind == kPopBattery) {
+        SYSTEM_POWER_STATUS ps{};
+        GetSystemPowerStatus(&ps);
+        header(Tr(L"Battery", L"Baterai"));
+        WCHAR buf[96];
+        if (ps.BatteryLifePercent <= 100) {
+            swprintf_s(buf, L"%u%%", ps.BatteryLifePercent);
+            text(buf, X + W - 80, y, 66, 34, 13, FontStyleRegular, kWDim, 2);
+        }
+        y += 34;
+        sep();
+        bool ac = ps.ACLineStatus == 1;
+        swprintf_s(buf, L"%s: %s", Tr(L"Power Source", L"Sumber Daya"),
+                   ac ? Tr(L"Power Adapter", L"Adaptor Daya") : Tr(L"Battery", L"Baterai"));
+        text(buf, X + 14, y, W - 28, 24, 12, FontStyleRegular, kWWhite);
+        y += 24;
+        if (ac) {
+            text(ps.BatteryLifePercent >= 100 ? Tr(L"Fully charged", L"Terisi penuh")
+                                              : Tr(L"Charging", L"Mengisi daya"),
+                 X + 14, y, W - 28, 22, 11, FontStyleRegular, kWDim);
+            y += 22;
+        } else if (ps.BatteryLifeTime != (DWORD)-1) {
+            swprintf_s(buf, Tr(L"%lu:%02lu remaining", L"Sisa %lu:%02lu"),
+                       ps.BatteryLifeTime / 3600, (ps.BatteryLifeTime / 60) % 60);
+            text(buf, X + 14, y, W - 28, 22, 11, FontStyleRegular, kWDim);
+            y += 22;
+        }
+        swprintf_s(buf, L"%s: %s", Tr(L"Low Power Mode", L"Mode Daya Rendah"),
+                   ps.SystemStatusFlag ? Tr(L"On", L"Aktif") : Tr(L"Off", L"Mati"));
+        text(buf, X + 14, y, W - 28, 22, 11, FontStyleRegular, kWDim);
+        y += 22;
+        sep();
+        link(Tr(L"Battery Settings...", L"Pengaturan Baterai..."), kPcBatterySettings);
+    } else if (g_pop.kind == kPopCal) {
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        SYSTEMTIME first{};
+        first.wYear = (WORD)g_pop.calYear;
+        first.wMonth = (WORD)g_pop.calMonth;
+        first.wDay = 1;
+        WCHAR title[64] = L"";
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &first, L"MMMM yyyy", title,
+                        ARRAYSIZE(title), nullptr);
+        int t = add(X + 8, y + 3, W - 90, 28, kPcCalToday, 0, 7);
+        (void)t;
+        text(title, X + 14, y, W - 90, 34, 14, FontStyleBold, kWWhite);
+        add(X + W - 66, y + 5, 24, 24, kPcCalPrev, 0, 12);
+        glyph(0xE76B, X + W - 54, y + 17, 10, kWWhite);
+        add(X + W - 38, y + 5, 24, 24, kPcCalNext, 0, 12);
+        glyph(0xE76C, X + W - 26, y + 17, 10, kWWhite);
+        y += 38;
+        const float cw = (W - 24) / 7;
+        PCWSTR days = g_s.langId ? L"MSSRKJS" : L"SMTWTFS";
+        for (int c = 0; c < 7; c++) {
+            wchar_t d[2] = {days[c], 0};
+            text(d, X + 12 + c * cw, y, cw, 18, 10, FontStyleBold, kWDim, 1);
+        }
+        y += 22;
+        int start = PopWeekday(g_pop.calYear, g_pop.calMonth, 1);
+        int count = PopDaysIn(g_pop.calYear, g_pop.calMonth);
+        int rows = (start + count + 6) / 7;
+        for (int i = 0; i < rows * 7; i++) {
+            int day = i - start + 1;
+            if (day < 1 || day > count) {
+                continue;
+            }
+            float cx = X + 12 + (i % 7) * cw + cw / 2, cy = y + (i / 7) * 30 + 15;
+            bool today = day == now.wDay && g_pop.calMonth == now.wMonth &&
+                         g_pop.calYear == now.wYear;
+            if (today) {
+                circle(cx, cy, 26, kWRed);
+            }
+            WCHAR n[4];
+            swprintf_s(n, L"%d", day);
+            text(n, cx - cw / 2, cy - 15, cw, 30, 12, today ? FontStyleBold : FontStyleRegular,
+                 (i % 7 == 0 && !today) ? kWDim : kWWhite, 1);
+        }
+        y += rows * 30 + 2;
+        sep();
+        WCHAR longDate[96] = L"";
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &now, nullptr, longDate,
+                        ARRAYSIZE(longDate), nullptr);
+        text(longDate, X + 14, y, W - 28, 26, 11.5f, FontStyleRegular, kWDim);
+        y += 28;
+    }
+    return y + 4 - P;
+}
+
+POINT PopPlace(int wpx, int hpx) {
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(PrimaryMonitor(), &mi);
+    RECT const& m = mi.rcMonitor;
+    const float s = g_pop.s;
+    const int pad = (int)std::lround(kShadowPad * s);
+    POINT p;
+    p.x = g_pop.anchor.x - wpx / 2;
+    p.y = g_pop.underBar ? m.top + (int)std::lround(32 * s) - pad : g_pop.anchor.y - pad;
+    p.x = std::clamp<int>(p.x, m.left + (int)std::lround(6 * s) - pad,
+                          std::max<int>(m.left, m.right - (int)std::lround(6 * s) + pad - wpx));
+    p.y = std::clamp<int>(p.y, m.top, std::max<int>(m.top, m.bottom - hpx));
+    return p;
+}
+
+void PopRender() {
+    if (!g_pop.hwnd) {
+        return;
+    }
+    using namespace Gdiplus;
+    const float s = g_pop.s, P = kShadowPad;
+    ClockImage img;
+    if (g_pop.kind == kPopCc) {
+        SysStats st = g_widgets ? g_widgets->stats : SysStats{};
+        LiveStatus lv;
+        {
+            std::lock_guard<std::mutex> lock(g_liveLock);
+            lv = g_live;
+        }
+        if (!RenderControlCenter(st, lv, s, &g_pop.ccHot, g_pop.hover, &img, 255)) {
+            return;
+        }
+        // Right where the desktop Control Center sits, covering it.
+        MONITORINFO mi{sizeof(mi)};
+        if (GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+            const int pad = (int)std::lround(kShadowPad * s);
+            POINT pos{mi.rcMonitor.right - (int)std::lround(12 * s) + pad - img.w,
+                      mi.rcMonitor.top + (int)std::lround(32 * s) - pad};
+            ShowWidgetImage(g_pop.hwnd, img, pos);
+        }
+        return;
+    } else {
+        const float W = g_pop.kind == kPopCal ? 284 : 300;
+        const float H = PopLayout(nullptr, W);
+        const int pw = (int)std::ceil((W + 2 * P) * s), ph = (int)std::ceil((H + 2 * P) * s);
+        auto bmp = WGlassCanvas(pw, ph, s, {RectF(P, P, W, H)}, 14, 255);
+        Graphics g(bmp.get());
+        WPaint w = WBegin(&g, s);
+        PopLayout(&w, W);
+        if (!WidgetToImage(bmp.get(), &img)) {
+            return;
+        }
+    }
+    ShowWidgetImage(g_pop.hwnd, img, PopPlace(img.w, img.h));
+}
+
+int PopHit(LPARAM lp) {
+    float x = GET_X_LPARAM(lp) / g_pop.s, y = GET_Y_LPARAM(lp) / g_pop.s;
+    if (g_pop.kind == kPopCc) {
+        for (int i = (int)g_pop.ccHot.size() - 1; i >= 0; i--) {
+            auto const& r = g_pop.ccHot[i].r;
+            if (x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    for (int i = (int)g_pop.items.size() - 1; i >= 0; i--) {
+        auto const& r = g_pop.items[i].r;
+        if (x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void PopSlide(int idx, LPARAM lp) {
+    if (idx < 0 || idx >= (int)g_pop.ccHot.size()) {
+        return;
+    }
+    WHot const& h = g_pop.ccHot[idx];
+    float x = GET_X_LPARAM(lp) / g_pop.s, y = GET_Y_LPARAM(lp) / g_pop.s;
+    float f = h.vertical ? (h.track.Y + h.track.Height - y) / h.track.Height
+                         : (x - h.track.X) / h.track.Width;
+    int v = (int)std::lround(std::clamp(f, 0.0f, 1.0f) * 100);
+    {
+        std::lock_guard<std::mutex> lock(g_liveLock);
+        if (h.action == kActVolume) {
+            g_live.volume = v;
+            g_live.muted = v == 0;
+        } else {
+            g_live.brightness = v;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_liveWaitLock);
+        (h.action == kActVolume ? g_livePendingVolume : g_livePendingBrightness) = v;
+    }
+    g_liveWait.notify_all();
+    PopRender();
+    if (g_widgets) {
+        UpdateWidgets(g_widgets, false);
+    }
+}
+
+void OpenPopover(int kind);
+
+void PopSwitch(int kind) {
+    g_pop.kind = kind;
+    g_pop.hover = -1;
+    g_pop.items.clear();
+    g_pop.ccHot.clear();
+    g_pop.status.clear();
+    g_pop.ask = -1;
+    PopForgetPassword();
+    KillTimer(g_pop.hwnd, 2);
+    if (kind == kPopWifi) {
+        PopLoadNets(true);
+        SetTimer(g_pop.hwnd, 2, 3000, nullptr);
+    } else if (kind == kPopBt) {
+        PopLoadDevices();
+        SetTimer(g_pop.hwnd, 2, 4000, nullptr);
+    } else if (kind == kPopCal) {
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        g_pop.calYear = now.wYear;
+        g_pop.calMonth = now.wMonth;
+    }
+    PopRender();
+}
+
+void PopCommand(int cmd, int arg) {
+    switch (cmd) {
+        case kPcWifiToggle:
+            QueueLiveCommand(kActWifi);
+            g_pop.nets.clear();
+            g_pop.ask = -1;
+            PopForgetPassword();
+            break;
+        case kPcBtToggle:
+            QueueLiveCommand(kActBluetooth);
+            break;
+        case kPcNet:
+            if (arg >= 0 && arg < (int)g_pop.nets.size()) {
+                if (g_pop.nets[arg].connected) {
+                    break;  // Already on it.
+                }
+                if (g_pop.ask == arg) {
+                    break;  // Typing the password.
+                }
+                PopJoin(arg);
+            }
+            break;
+        case kPcJoin:
+            PopJoin(arg);
+            break;
+        case kPcCancel:
+            g_pop.ask = -1;
+            g_pop.status.clear();
+            PopForgetPassword();
+            break;
+        case kPcWifiSettings:
+            ClosePopover();
+            OpenTarget(L"ms-settings:network-wifi");
+            return;
+        case kPcBtSettings:
+            ClosePopover();
+            OpenTarget(L"ms-settings:bluetooth");
+            return;
+        case kPcBatterySettings:
+            ClosePopover();
+            OpenTarget(L"ms-settings:batterysaver");
+            return;
+        case kPcCalPrev:
+        case kPcCalNext: {
+            int m = g_pop.calYear * 12 + (g_pop.calMonth - 1) + (cmd == kPcCalNext ? 1 : -1);
+            g_pop.calYear = m / 12;
+            g_pop.calMonth = m % 12 + 1;
+            break;
+        }
+        case kPcCalToday: {
+            SYSTEMTIME now;
+            GetLocalTime(&now);
+            g_pop.calYear = now.wYear;
+            g_pop.calMonth = now.wMonth;
+            break;
+        }
+    }
+    PopRender();
+}
+
+void PopCcAction(int act) {
+    switch (act) {
+        case kActWifi:
+        case kActBluetooth:
+        case kActDarkMode:
+            QueueLiveCommand(act);  // Redrawn when the change lands.
+            break;
+        case kActBattery:
+        case kActSaver:
+            PopSwitch(kPopBattery);
+            break;
+        case kActTaskMgr:
+            ClosePopover();
+            OpenTarget(L"taskmgr.exe");
+            break;
+        case kActWifiMenu:
+            PopSwitch(kPopWifi);
+            break;
+        case kActBtMenu:
+            PopSwitch(kPopBt);
+            break;
+    }
+}
+
+LRESULT CALLBACK PopWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (hwnd != g_pop.hwnd) {
+        if (msg == WM_CLOSE) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    switch (msg) {
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE) {
+                // Clicked elsewhere: close, like macOS.
+                g_pop.closedKind = g_pop.kind;
+                g_pop.closedTick = GetTickCount64();
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            return 0;
+        case WM_CLOSE:
+            ClosePopover();
+            return 0;
+        case WM_TIMER:
+            if (wp == 1) {
+                g_pop.caret = !g_pop.caret;
+                if (g_pop.ask >= 0) {
+                    PopRender();
+                }
+            } else if (wp == 2) {
+                if (g_pop.kind == kPopWifi) {
+                    PopLoadNets(false);
+                } else if (g_pop.kind == kPopBt) {
+                    PopLoadDevices();
+                }
+                PopRender();
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            if (g_pop.drag >= 0) {
+                PopSlide(g_pop.drag, lp);
+                return 0;
+            }
+            int h = PopHit(lp);
+            if (h != g_pop.hover) {
+                g_pop.hover = h;
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+                PopRender();
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            if (g_pop.hover != -1) {
+                g_pop.hover = -1;
+                PopRender();
+            }
+            return 0;
+        case WM_LBUTTONDOWN: {
+            int h = PopHit(lp);
+            g_pop.pressed = h;
+            if (g_pop.kind == kPopCc && h >= 0) {
+                int act = g_pop.ccHot[h].action;
+                if (act == kActVolume || act == kActBrightness) {
+                    g_pop.drag = h;
+                    g_pop.pressed = -1;
+                    SetCapture(hwnd);
+                    PopSlide(h, lp);
+                }
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            if (g_pop.drag >= 0) {
+                PopSlide(g_pop.drag, lp);
+                g_pop.drag = -1;
+                ReleaseCapture();
+                return 0;
+            }
+            int h = PopHit(lp);
+            int pressed = g_pop.pressed;
+            g_pop.pressed = -1;
+            if (h < 0 || h != pressed) {
+                return 0;
+            }
+            if (g_pop.kind == kPopCc) {
+                PopCcAction(g_pop.ccHot[h].action);
+            } else if (h < (int)g_pop.items.size()) {
+                PopItem it = g_pop.items[h];
+                PopCommand(it.cmd, it.arg);
+            }
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            g_pop.drag = -1;
+            return 0;
+        case WM_KEYDOWN:
+            if (wp == VK_ESCAPE) {
+                if (g_pop.ask >= 0) {
+                    PopCommand(kPcCancel, 0);
+                } else {
+                    ClosePopover();
+                }
+                return 0;
+            }
+            if (wp == VK_RETURN && g_pop.ask >= 0) {
+                PopCommand(kPcJoin, g_pop.ask);
+                return 0;
+            }
+            break;
+        case WM_CHAR:
+            if (g_pop.ask < 0) {
+                return 0;
+            }
+            if (wp == 8) {
+                if (!g_pop.pass.empty()) {
+                    g_pop.pass.pop_back();
+                }
+            } else if (wp == 0x16) {  // Ctrl+V.
+                if (OpenClipboard(hwnd)) {
+                    if (HANDLE hc = GetClipboardData(CF_UNICODETEXT)) {
+                        if (auto* t = (PCWSTR)GlobalLock(hc)) {
+                            for (const wchar_t* c = t; *c >= 32 && g_pop.pass.size() < 63; c++) {
+                                g_pop.pass += *c;
+                            }
+                            GlobalUnlock(hc);
+                        }
+                    }
+                    CloseClipboard();
+                }
+            } else if (wp >= 32 && wp != 127 && g_pop.pass.size() < 63) {
+                g_pop.pass += (wchar_t)wp;
+            }
+            g_pop.caret = true;
+            g_pop.status.clear();
+            PopRender();
+            return 0;
+        case WM_SETCURSOR:
+            if (LOWORD(lp) == HTCLIENT) {
+                SetCursor(LoadCursorW(nullptr, g_pop.hover >= 0 ? IDC_HAND : IDC_ARROW));
+                return TRUE;
+            }
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void OpenPopover(int kind) {
+    if (g_pop.hwnd) {
+        int was = g_pop.kind;
+        ClosePopover();
+        if (was == kind) {
+            return;  // A second click on the same item closes it.
+        }
+    } else if (g_pop.closedKind == kind && GetTickCount64() - g_pop.closedTick < 400) {
+        g_pop.closedKind = kPopNone;  // This click just closed it.
+        return;
+    }
+    CloseSpotlight();
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = PopWndProc;
+        wc.hInstance = g_hInst;
+        wc.lpszClassName = kPopClass;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        registered = RegisterClassExW(&wc) != 0;
+        if (!registered) {
+            return;
+        }
+    }
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+        return;
+    }
+    g_pop.s = PrimaryDpi() / 96.0f;
+    GetCursorPos(&g_pop.anchor);
+    g_pop.underBar = g_pop.anchor.y < mi.rcMonitor.top + (int)std::lround(40 * g_pop.s);
+    g_pop.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kPopClass,
+                                 L"Menu", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_hInst,
+                                 nullptr);
+    if (!g_pop.hwnd) {
+        return;
+    }
+    g_pop.joining.clear();
+    g_pop.madeProfile.clear();
+    PopSwitch(kind);
+    SetForegroundWindow(g_pop.hwnd);
+    SetFocus(g_pop.hwnd);
+    SetTimer(g_pop.hwnd, 1, 530, nullptr);
+}
+
 void RunWidgetAction(int act) {
     DiagLog(L"Widgets: action %d", act);
     switch (act) {
@@ -5472,16 +7361,22 @@ void RunWidgetAction(int act) {
             break;
         case kActSaver:
         case kActBattery:
-            OpenTarget(L"ms-settings:batterysaver");
+            OpenPopover(kPopBattery);
+            break;
+        case kActWifiMenu:
+            OpenPopover(kPopWifi);
+            break;
+        case kActBtMenu:
+            OpenPopover(kPopBt);
             break;
         case kActTaskMgr:
             OpenTarget(L"taskmgr.exe");
             break;
         case kActCalendar:
-            PressKeys({VK_LWIN, 'N'});
+            OpenPopover(kPopCal);
             break;
         case kActQuick:
-            PressKeys({VK_LWIN, 'A'});
+            OpenPopover(kPopCc);
             break;
         case kActStart:
             PressKeys({VK_LWIN});
@@ -5490,7 +7385,7 @@ void RunWidgetAction(int act) {
             PressKeys({VK_LWIN, 'X'});
             break;
         case kActSearch:
-            PressKeys({VK_LWIN, 'S'});
+            OpenSpotlight();
             break;
         case kActWifiSettings:
             OpenTarget(L"ms-settings:network-wifi");
@@ -5719,7 +7614,7 @@ void RunMenuCommand(UINT cmd, HWND target) {
             PressKeys({VK_F1});
             break;
         case kCmdSearch:
-            PressKeys({VK_LWIN, 'S'});
+            OpenSpotlight();
             break;
         case kCmdWindowsHelp:
             OpenTarget(L"https://support.microsoft.com/windows");
@@ -5854,7 +7749,11 @@ void ShowMenuBarMenu(WidgetsState* ws, HWND bar, int act, Gdiplus::RectF r) {
 }
 
 int WidgetIndex(WidgetsState* ws, HWND hwnd) {
-    return hwnd == ws->left ? 0 : hwnd == ws->right ? 1 : hwnd == ws->top ? 2 : -1;
+    return hwnd == ws->left     ? 0
+           : hwnd == ws->right  ? 1
+           : hwnd == ws->top    ? 2
+           : hwnd == ws->center ? 3
+                                : -1;
 }
 
 int WidgetHitTest(WidgetsState* ws, int wi, LPARAM lp) {
@@ -5923,22 +7822,39 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     return 0;
                 }
                 int h = WidgetHitTest(ws, wi, lp);
-                if (h != ws->hover[wi]) {
+                int ph = PanelHitTest(ws, wi, lp);
+                if (h != ws->hover[wi] || ph != ws->panelHover[wi]) {
+                    bool redraw = h != ws->hover[wi];
                     ws->hover[wi] = h;
+                    ws->panelHover[wi] = ph;
                     TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
                     TrackMouseEvent(&tme);
-                    UpdateWidgets(ws, false);
+                    if (redraw) {
+                        UpdateWidgets(ws, false);
+                    }
+                    JellyTargets(ws, wi, -1);
                 }
             }
             return 0;
         case WM_MOUSELEAVE:
-            if (ws && wi >= 0 && ws->hover[wi] != -1) {
+            if (ws && wi >= 0 && (ws->hover[wi] != -1 || ws->panelHover[wi] != -1 ||
+                                  ws->panelDown[wi] != -1)) {
+                bool redraw = ws->hover[wi] != -1;
                 ws->hover[wi] = -1;
-                UpdateWidgets(ws, false);
+                ws->panelHover[wi] = -1;
+                ws->panelDown[wi] = -1;
+                if (redraw) {
+                    UpdateWidgets(ws, false);
+                }
+                JellyTargets(ws, wi, -1);
             }
             return 0;
         case WM_LBUTTONDOWN:
             if (ws && wi >= 0) {
+                ws->panelDown[wi] = PanelHitTest(ws, wi, lp);
+                if (ws->panelDown[wi] >= 0) {
+                    JellyTargets(ws, wi, -1);
+                }
                 int h = WidgetHitTest(ws, wi, lp);
                 if (h >= 0) {
                     int act = ws->hot[wi][h].action;
@@ -5950,11 +7866,16 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     } else {
                         ws->pressed = h;
                         ws->pressedWnd = wi;
+                        JellyTargets(ws, wi, h);
                     }
                 }
             }
             return 0;
         case WM_LBUTTONUP:
+            if (ws && wi >= 0 && ws->panelDown[wi] >= 0) {
+                ws->panelDown[wi] = -1;
+                JellyTargets(ws, wi, -1);
+            }
             if (ws && wi >= 0) {
                 if (ws->drag >= 0) {
                     if (ws->dragWnd == wi) {
@@ -5966,6 +7887,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     int h = WidgetHitTest(ws, wi, lp);
                     int act = h == ws->pressed ? ws->hot[wi][h].action : kActNone;
                     ws->pressed = -1;
+                    JellyTargets(ws, wi, -1);
                     if (act >= kActMenuApple && act <= kActMenuHelp) {
                         ShowMenuBarMenu(ws, hwnd, act, ws->hot[wi][h].r);
                     } else if (act != kActNone) {
@@ -5983,10 +7905,22 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ws) {
                 UpdateWidgets(ws, false);
             }
+            if (g_pop.hwnd) {
+                if (g_pop.kind == kPopBt) {
+                    PopLoadDevices();
+                }
+                PopRender();
+            }
             return 0;
         case kWmWidgetFallback:
             RunWidgetAction((int)wp);
             return 0;
+        case WM_TIMER:
+            if (ws && wi >= 0 && wp == kJellyTimerId) {
+                JellyStep(ws, wi);
+                return 0;
+            }
+            break;
         case kWmAppBar:
             if (ws && hwnd == ws->top && ws->appbar) {
                 if (wp == ABN_FULLSCREENAPP) {
@@ -6139,6 +8073,8 @@ void ClockThreadProc() {
                                    nullptr, nullptr, g_hInst, nullptr);
         ws.top = CreateWindowExW(ex, kWidgetClass, L"", WS_POPUP, 0, 0, 1, 1,
                                  nullptr, nullptr, g_hInst, nullptr);
+        ws.center = CreateWindowExW(ex, kWidgetClass, L"", WS_POPUP, 0, 0, 1, 1,
+                                    nullptr, nullptr, g_hInst, nullptr);
         if (ws.left && ws.right && ws.top) {
             g_widgets = &ws;
             g_widgetMsgWnd = ws.left;
@@ -6186,6 +8122,13 @@ void ClockThreadProc() {
     if (ws.top) {
         DestroyWindow(ws.top);
     }
+    if (ws.center) {
+        DestroyWindow(ws.center);
+    }
+    CloseSpotlight();
+    UnregisterClassW(kSpotClass, g_hInst);
+    ClosePopover();
+    UnregisterClassW(kPopClass, g_hInst);
     UnregisterClassW(kWidgetClass, g_hInst);
     UnregisterClassW(kClockClass, g_hInst);
 }
