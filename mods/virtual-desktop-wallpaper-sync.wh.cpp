@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              virtual-desktop-wallpaper-sync
 // @name            Virtual Desktop Wallpaper Sync
-// @description     Share wallpaper changes from any virtual desktop across all desktops.
+// @description     Synchronize wallpaper changes from any virtual desktop across all desktops.
 // @version         1.0.0
 // @author          Asteski
 // @github          https://github.com/Asteski
@@ -15,8 +15,10 @@
 /*
 # Virtual Desktop Wallpaper Sync
 
-Shares picture wallpaper changes, including those applied by themes, across all
-virtual desktops. Newly created desktops inherit the shared wallpaper.
+Synchronize wallpaper changes, including those applied by themes, across all virtual desktops. 
+By default, Windows assigns wallpaper only to currently focused virtual desktop, even with theme change. 
+This mod enforces wallpaper change across every existing virtual desktop. 
+Newly created desktops inherit the shared wallpaper.
 
 **Always use Desktop 1's wallpaper:** off by default, so changes on any desktop
 apply to all desktops. Turn it on to prioritise wallpaper from Desktop 1 instead.
