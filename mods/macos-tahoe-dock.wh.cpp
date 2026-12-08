@@ -35,6 +35,9 @@ live and clickable.
 * **Slides down while an app is in use** and comes back on the desktop (can
   be turned off).
 * **Sharp HD app icons**, just the app logos (optional squircle plates).
+* **Trash** at the right end of the dock, after a separator: it looks full
+  when the Recycle Bin has items and opens it on click. **Empty Trash...** is
+  in the Finder menu (can be turned off).
 * **Full-screen apps**: maximized apps use the whole screen; the dock
   slides away under them, or floats on top if app hiding is turned off.
 * Separator between the system buttons and the apps. The tray (clock, Wi-Fi
@@ -60,6 +63,9 @@ live and clickable.
 * **Spotlight**: a search field under the clock. Click it and type to find
   apps (Store apps included), search the web or the files on this PC; arrow
   keys and Enter to open, Esc to close.
+* **Notification Center**: click the date and time to slide in a panel with
+  today's date and month, **Now Playing** (title, artist, previous / play /
+  next for any app that plays media), battery and system usage.
 * **Springy boxes**: widgets, buttons and the Control Center wobble softly
   when pointed at or pressed (can be turned off).
 * **Control Center** (top right): Wi-Fi and Bluetooth toggles (the name
@@ -80,7 +86,10 @@ live and clickable.
    *Background effects* to **Acrylic blur**.
 4. Optional, for the macOS minimize animation: install
    **macOS minimize animation** from the Windhawk catalog.
-5. Use a dark wallpaper (for example a dark purple / indigo abstract one).
+5. Optional, for a Finder-like Explorer: install **Windows 11 File
+   Explorer Styler** and pick the **OS26 Liquid Glass** theme.
+6. Optional: a macOS cursor theme, such as apple_cursor by ful1e5.
+7. Use a dark wallpaper (for example a dark purple / indigo abstract one).
 
 Do not enable it together with another dock mod or a Taskbar Styler theme that
 changes the taskbar background.
@@ -141,6 +150,9 @@ changes the taskbar background.
   $name: Dock distance from the bottom (px)
 - separator: true
   $name: Separator between system buttons and apps
+- dockTrash: true
+  $name: Trash at the end of the dock
+  $description: Like macOS, past a separator. Click it to open the Recycle Bin; it looks full when there is something in it.
 - autoHideTaskbar: true
   $name: Maximized apps fill the whole screen
   $description: Turns on Windows taskbar auto-hide so apps use the full screen height. The previous setting comes back when the mod is turned off.
@@ -276,6 +288,7 @@ changes the taskbar background.
 #include <bluetoothapis.h>
 #include <powrprof.h>
 #include <winrt/Windows.Devices.Radios.h>
+#include <winrt/Windows.Media.Control.h>
 
 namespace Gdiplus {
 using std::max;
@@ -312,6 +325,7 @@ struct ModSettings {
     double padTop = 5;
     double bottomMargin = 2;
     bool separator = true;
+    bool trash = true;
     bool appsOnly = true;
     bool centerDock = true;
     bool hdIcons = true;
@@ -427,6 +441,7 @@ void LoadSettings() {
     s.padTop = ClampD(Wh_GetIntSetting(L"dockPaddingTop"), 0, 30);
     s.bottomMargin = ClampD(Wh_GetIntSetting(L"dockBottomMargin"), 0, 30);
     s.separator = Wh_GetIntSetting(L"separator") != 0;
+    s.trash = Wh_GetIntSetting(L"dockTrash") != 0;
     s.appsOnly = Wh_GetIntSetting(L"keepSearch") == 0;
     s.centerDock = Wh_GetIntSetting(L"keepAlignment") == 0;
     s.hdIcons = Wh_GetIntSetting(L"standardIcons") == 0;
@@ -1139,6 +1154,90 @@ Media::Imaging::WriteableBitmap MakeHdBitmap(HdIcon const& ic) {
     return wb;
 }
 
+// Trash can for the end of the dock: a see-through ribbed bin, with crumpled
+// paper in it when the Recycle Bin isn't empty.
+HdIcon MakeTrashIcon(bool full) {
+    using namespace Gdiplus;
+    const int n = kHdIconPx;
+    HdIcon ic;
+    Bitmap bmp(n, n, PixelFormat32bppPARGB);
+    {
+        Graphics g(&bmp);
+        g.SetSmoothingMode(SmoothingModeAntiAlias8x8);
+        g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+        g.Clear(Color(0, 0, 0, 0));
+        const float f = n / 128.0f;
+        auto P = [&](float x, float y) { return PointF(x * f, y * f); };
+        GraphicsPath body;
+        body.AddLine(P(22, 31), P(106, 31));
+        body.AddLine(P(106, 31), P(98, 112));
+        body.AddBezier(P(98, 112), P(97.5f, 118), P(94, 121), P(88, 121));
+        body.AddLine(P(88, 121), P(40, 121));
+        body.AddBezier(P(40, 121), P(34, 121), P(30.5f, 118), P(30, 112));
+        body.CloseFigure();
+        auto paper = [&](std::initializer_list<PointF> pts, BYTE a) {
+            std::vector<PointF> v(pts);
+            SolidBrush b(Color(a, 248, 248, 250));
+            g.FillPolygon(&b, v.data(), (INT)v.size());
+            Pen e(Color(a / 2, 150, 152, 160), 1.2f * f);
+            g.DrawPolygon(&e, v.data(), (INT)v.size());
+        };
+        Region clip(&body);
+        if (full) {
+            g.SetClip(&clip);
+            paper({P(30, 60), P(60, 46), P(78, 64), P(64, 96), P(36, 92)}, 255);
+            paper({P(62, 70), P(96, 52), P(102, 90), P(80, 112), P(58, 100)}, 255);
+            paper({P(34, 96), P(58, 88), P(70, 118), P(40, 121)}, 255);
+            g.ResetClip();
+        }
+        LinearGradientBrush glass(P(0, 31), P(0, 121), Color(full ? 120 : 150, 236, 239, 246),
+                                  Color(full ? 95 : 120, 188, 194, 208));
+        g.FillPath(&glass, &body);
+        g.SetClip(&clip);
+        for (int i = 0; i <= 8; i++) {
+            float t = i / 8.0f;
+            float xt = 28 + t * 72, xb = 35 + t * 58;
+            Pen light(Color(90, 255, 255, 255), 2.4f * f);
+            Pen dark(Color(46, 40, 44, 56), 1.0f * f);
+            g.DrawLine(&light, P(xt, 34), P(xb, 121));
+            g.DrawLine(&dark, P(xt + 1.8f, 34), P(xb + 1.5f, 121));
+        }
+        g.ResetClip();
+        Pen edge(Color(170, 255, 255, 255), 1.6f * f);
+        g.DrawPath(&edge, &body);
+        if (full) {
+            paper({P(38, 30), P(46, 10), P(66, 16), P(70, 30)}, 255);
+            paper({P(60, 30), P(74, 6), P(94, 14), P(90, 30)}, 255);
+        }
+        GraphicsPath rim;
+        RectF rr(16 * f, 23 * f, 96 * f, 12 * f);
+        float d = 12 * f;
+        rim.AddArc(rr.X, rr.Y, d, d, 180, 90);
+        rim.AddArc(rr.X + rr.Width - d, rr.Y, d, d, 270, 90);
+        rim.AddArc(rr.X + rr.Width - d, rr.Y + rr.Height - d, d, d, 0, 90);
+        rim.AddArc(rr.X, rr.Y + rr.Height - d, d, d, 90, 90);
+        rim.CloseFigure();
+        LinearGradientBrush rb(P(0, 23), P(0, 35), Color(250, 252, 252, 253),
+                               Color(240, 196, 201, 212));
+        g.FillPath(&rb, &rim);
+        Pen rimEdge(Color(130, 110, 116, 128), 1.0f * f);
+        g.DrawPath(&rimEdge, &rim);
+    }
+    Rect all(0, 0, n, n);
+    BitmapData bd;
+    if (bmp.LockBits(&all, ImageLockModeRead, PixelFormat32bppPARGB, &bd) == Ok) {
+        ic.px.resize((size_t)n * n * 4);
+        for (int y = 0; y < n; y++) {
+            memcpy(&ic.px[(size_t)y * n * 4], (uint8_t*)bd.Scan0 + (size_t)y * bd.Stride,
+                   (size_t)n * 4);
+        }
+        bmp.UnlockBits(&bd);
+        ic.w = ic.h = n;
+        ic.failed = false;
+    }
+    return ic;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Dock state
 
@@ -1195,6 +1294,14 @@ struct DockCtx {
     Controls::Border dockGlass{nullptr}, dockSheen{nullptr};
     Controls::Border trayGlass{nullptr}, traySheen{nullptr};
     Shapes::Rectangle separator{nullptr};
+    // Trash at the end of the dock.
+    Controls::Image trash{nullptr};
+    Shapes::Rectangle trashSep{nullptr};
+    Media::Imaging::WriteableBitmap trashBmp[2]{nullptr, nullptr};
+    int trashFull = -1;
+    ULONGLONG trashCheck = 0;
+    double trashX = 0, trashHalf = 0, trashPress = 1, trashPressTarget = 1;
+    bool trashShown = false, trashDown = false;
 
     std::unordered_map<void*, ItemState> items;
     std::vector<SavedProp> saved;
@@ -1495,6 +1602,11 @@ void ApplyMaterials(DockCtx* c) {
     }
     if (c->separator) {
         c->separator.Fill(Media::SolidColorBrush(
+            c->light ? wu::Color{0x38, 0x00, 0x00, 0x00}
+                     : wu::Color{0x50, 0xFF, 0xFF, 0xFF}));
+    }
+    if (c->trashSep) {
+        c->trashSep.Fill(Media::SolidColorBrush(
             c->light ? wu::Color{0x38, 0x00, 0x00, 0x00}
                      : wu::Color{0x50, 0xFF, 0xFF, 0xFF}));
     }
@@ -2204,6 +2316,43 @@ ItemState* HitItem(DockCtx* c, double x, void** keyOut = nullptr) {
     return best;
 }
 
+bool OverTrash(DockCtx* c) {
+    return c->trashShown && std::fabs(c->mouseX - c->trashX) <= c->trashHalf;
+}
+
+void OpenRecycleBin() {
+    std::thread([] {
+        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        ShellExecuteW(nullptr, L"open", L"shell:RecycleBinFolder", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+        if (SUCCEEDED(co)) {
+            CoUninitialize();
+        }
+    }).detach();
+}
+
+// Shows the empty or the full trash, checked every few seconds.
+void UpdateTrashIcon(DockCtx* c, bool force) {
+    if (!c->trash) {
+        return;
+    }
+    ULONGLONG now = GetTickCount64();
+    if (!force && now - c->trashCheck < 3000) {
+        return;
+    }
+    c->trashCheck = now;
+    SHQUERYRBINFO q{sizeof(q)};
+    int full = SUCCEEDED(SHQueryRecycleBinW(nullptr, &q)) && q.i64NumItems > 0 ? 1 : 0;
+    if (full == c->trashFull) {
+        return;
+    }
+    c->trashFull = full;
+    if (!c->trashBmp[full]) {
+        c->trashBmp[full] = MakeHdBitmap(MakeTrashIcon(full));
+    }
+    c->trash.Source(c->trashBmp[full]);
+}
+
 // Mouse button, read from the system (see CursorInCanvas).
 bool PollPress(DockCtx* c) {
     int vk = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
@@ -2218,8 +2367,21 @@ bool PollPress(DockCtx* c) {
                     st->pressTarget = 0.86;
                 }
                 changed = true;
+            } else if (OverTrash(c)) {
+                c->trashDown = true;
+                if (g_s.clickEffect) {
+                    c->trashPressTarget = 0.86;
+                }
+                changed = true;
             }
         }
+    } else if (!down && c->mouseDown && c->trashDown) {
+        c->trashDown = false;
+        c->trashPressTarget = 1;
+        if (c->hovering && !HitItem(c, c->mouseX) && OverTrash(c)) {
+            OpenRecycleBin();
+        }
+        changed = true;
     } else if (!down && c->mouseDown && c->pressKey) {
         auto it = c->items.find(c->pressKey);
         if (it != c->items.end()) {
@@ -2516,6 +2678,11 @@ void Tick(DockCtx* c) {
         c->hovering = false;
         c->dockGlass.Visibility(Visibility::Collapsed);
         c->separator.Visibility(Visibility::Collapsed);
+        if (c->trash) {
+            c->trash.Visibility(Visibility::Collapsed);
+            c->trashSep.Visibility(Visibility::Collapsed);
+        }
+        c->trashShown = false;
         for (auto& sh : c->shadows) {
             sh.Visibility(Visibility::Collapsed);
         }
@@ -2578,8 +2745,12 @@ void Tick(DockCtx* c) {
     auto* last = cluster.back();
     const double cc = (first->left + last->left + last->width) / 2;
 
+    // Trash at the far end past a separator, like macOS.
+    const bool trashOn = c->trash != nullptr;
+    const double trashC = last->center + S * 1.5;
+    const double endC = trashOn ? trashC : last->center;
     c->restL = cc + (first->center - cc) * grow - S2 / 2 - g_s.padX;
-    c->restR = cc + (last->center - cc) * grow + S2 / 2 + g_s.padX;
+    c->restR = cc + (endC - cc) * grow + S2 / 2 + g_s.padX;
 
     // Centered on the screen like the macOS Dock, clear of the tray.
     double shift = 0.0;
@@ -2587,7 +2758,7 @@ void Tick(DockCtx* c) {
         // The glass is drawn around the first and last icon centers, so
         // center those (button widths differ: Start is wider than apps).
         const double midC =
-            cc + ((first->center + last->center) / 2 - cc) * grow;
+            cc + ((first->center + endC) / 2 - cc) * grow;
         shift = root.ActualWidth() / 2 - midC;
         double limitR = root.ActualWidth() - 8;
         // A hidden tray still takes its space but shows nothing: ignore it.
@@ -2728,9 +2899,30 @@ void Tick(DockCtx* c) {
         }
     }
 
+    double trashVis = 0, trashMag = 1;
+    if (trashOn) {
+        const double base = cc + (trashC - cc) * grow + c->shift;
+        const double u = base - mx;
+        trashMag = 1 + a * (M - 1) * Bell(u, R);
+        trashVis = base + a * (M - 1) * k * BellIntegral(u, R);
+        c->trashPress += (c->trashPressTarget - c->trashPress) * Smooth(30.0 * speed, dt);
+        if (std::fabs(c->trashPress - c->trashPressTarget) < 0.002) {
+            c->trashPress = c->trashPressTarget;
+        } else {
+            animating = true;
+        }
+        const double sz = I * b * trashMag * c->trashPress;
+        c->trash.Visibility(Visibility::Visible);
+        SetCanvasRect(c->trash, trashVis - sz / 2, iconBottom - sz, sz, sz);
+        c->trashX = trashVis;
+        c->trashHalf = S2 / 2 + I * b * (trashMag - 1) / 2;
+        c->trashShown = true;
+    }
+
     // Dock body.
     c->dockL = first->center + first->dx - first->half - g_s.padX;
-    c->dockR = last->center + last->dx + last->half + g_s.padX;
+    c->dockR = trashOn ? trashVis + c->trashHalf + g_s.padX
+                       : last->center + last->dx + last->half + g_s.padX;
     c->dockT = std::max(1.0, iconBottom - iconH * b - g_s.padTop);
     c->dockB = itemBottomMax - g_s.bottomMargin;
     if (c->dockB - c->dockT < 8) {
@@ -2790,6 +2982,13 @@ void Tick(DockCtx* c) {
     } else {
         c->separator.Visibility(Visibility::Collapsed);
     }
+    if (trashOn && c->trashSep) {
+        double x1 = last->center + last->dx + last->iconW * b * last->scale / 2;
+        double x2 = trashVis - I * b * trashMag / 2;
+        double sh = dockH * 0.56;
+        c->trashSep.Visibility(Visibility::Visible);
+        SetCanvasRect(c->trashSep, std::round((x1 + x2) / 2), c->dockT + (dockH - sh) / 2, 1, sh);
+    }
 
     // Tray capsule.
     if (c->trayGlass) {
@@ -2833,6 +3032,19 @@ void Tick(DockCtx* c) {
                 c->labelY = origin.y + (rootPos.Y + topY - 2 + rise) * dpi;
                 labelTarget = 1;
             }
+        } else if (trashOn && OverTrash(c) && !c->trashDown) {
+            double dpi = DpiOf(c);
+            EnsureLabelWindow(c);
+            std::wstring name = Tr(L"Trash", L"Sampah");
+            if (name != c->labelText || !c->labelBmp) {
+                RenderLabel(c, name, dpi);
+            }
+            POINT origin = IslandOrigin(c);
+            double topY = iconBottom - iconH * b * trashMag;
+            double rise = (1 - c->labelAlpha) * 4;
+            c->labelX = origin.x + (rootPos.X + trashVis) * dpi;
+            c->labelY = origin.y + (rootPos.Y + topY - 2 + rise) * dpi;
+            labelTarget = 1;
         }
     }
     if (c->label) {
@@ -2946,6 +3158,12 @@ void DestroyCtx(DockCtx* c) {
     c->trayGlass = nullptr;
     c->traySheen = nullptr;
     c->separator = nullptr;
+    c->trash = nullptr;
+    c->trashSep = nullptr;
+    c->trashBmp[0] = nullptr;
+    c->trashBmp[1] = nullptr;
+    c->trashFull = -1;
+    c->trashShown = false;
     c->shadows.clear();
     c->tintBrush = nullptr;
     c->hdBitmaps.clear();
@@ -3058,6 +3276,19 @@ bool SetupCtx(DockCtx* c, XamlRoot const& xamlRoot) {
     c->separator.RadiusY(0.5);
     c->separator.Visibility(Visibility::Collapsed);
     c->canvas.Children().Append(c->separator);
+    if (g_s.trash) {
+        c->trashSep = Shapes::Rectangle();
+        c->trashSep.RadiusX(0.5);
+        c->trashSep.RadiusY(0.5);
+        c->trashSep.Visibility(Visibility::Collapsed);
+        c->canvas.Children().Append(c->trashSep);
+        c->trash = Controls::Image();
+        c->trash.Stretch(Media::Stretch::Uniform);
+        c->trash.IsHitTestVisible(false);
+        c->trash.Visibility(Visibility::Collapsed);
+        c->canvas.Children().Append(c->trash);
+        UpdateTrashIcon(c, true);
+    }
 
     uint32_t insertAt = 0;
     if (background) {
@@ -3160,6 +3391,7 @@ bool SetupCtx(DockCtx* c, XamlRoot const& xamlRoot) {
                     }
                 }
                 Maintain(c);
+                UpdateTrashIcon(c, false);
 
                 // Layout changed (app opened/closed, moved): follow it.
                 double sig = 0;
@@ -4156,6 +4388,7 @@ enum WidgetAction {
     kActSearch,
     kActWifiMenu,  // Menus from the menu bar.
     kActBtMenu,
+    kActNotif,  // Notification Center, from the date in the menu bar.
     // Menu bar menus.
     kActMenuApple,
     kActMenuApp,
@@ -5353,7 +5586,7 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
         RectF bb;
         g.MeasureString(dt.c_str(), -1, &f, PointF(0, 0), &bb);
         float tw = bb.Width / s;
-        addHot(rx - tw - 8, tw + 14, kActCalendar);
+        addHot(rx - tw - 8, tw + 14, kActNotif);
         WText(w, dt.c_str(), rx - tw - 4, 0, tw + 8, hDip, 10.5f, FontStyleRegular, kWWhite, 2);
         rx -= tw + 22;
     }
@@ -6307,7 +6540,7 @@ void OpenSpotlight() {
 // battery, Control Center and the calendar. Drawn by the mod instead of
 // opening Windows' own panels. Runs on the clock thread.
 const wchar_t kPopClass[] = L"WindhawkMacTahoePopover";
-enum PopKind { kPopNone = 0, kPopWifi, kPopBt, kPopBattery, kPopCc, kPopCal };
+enum PopKind { kPopNone = 0, kPopWifi, kPopBt, kPopBattery, kPopCc, kPopCal, kPopNotif };
 enum PopCmd {
     kPcNone = 0,
     kPcWifiToggle,
@@ -6321,6 +6554,12 @@ enum PopCmd {
     kPcCalPrev,
     kPcCalNext,
     kPcCalToday,
+    kPcMediaPrev,
+    kPcMediaToggle,
+    kPcMediaNext,
+    kPcOpenCal,
+    kPcOpenBattery,
+    kPcOpenTaskMgr,
 };
 
 struct PopNet {
@@ -6366,6 +6605,9 @@ struct PopState {
     std::vector<PopDev> devs;
     // Calendar.
     int calYear = 0, calMonth = 0;
+    // Notification Center: its widget cards, and how far it slid in.
+    std::vector<Gdiplus::RectF> cards;
+    float slide = 1;
     // Closed by a click elsewhere: the same click must not open it again.
     int closedKind = kPopNone;
     ULONGLONG closedTick = 0;
@@ -6677,6 +6919,73 @@ int PopWeekday(int y, int m, int day) {  // 0 Sunday.
     return 0;
 }
 
+// Now Playing for the Notification Center: read and controlled on a short
+// worker thread (the media session API mustn't block the clock thread).
+const UINT kWmPopMedia = WM_APP + 61;
+struct NcMedia {
+    bool has = false, playing = false;
+    std::wstring title, artist, app;
+};
+std::mutex g_ncLock;
+NcMedia g_ncMedia;
+std::atomic<bool> g_ncBusy{false};
+
+std::wstring NcAppName(std::wstring id) {
+    auto bang = id.rfind(L'!');
+    if (bang != std::wstring::npos) {
+        id = id.substr(bang + 1);
+    }
+    if (id.size() > 4 && _wcsicmp(id.c_str() + id.size() - 4, L".exe") == 0) {
+        id.resize(id.size() - 4);
+    }
+    return id;
+}
+
+void NcMediaWork(HWND notify, int cmd) {  // cmd: 0 read, 1 previous, 2 play/pause, 3 next.
+    if (g_ncBusy.exchange(true)) {
+        return;
+    }
+    std::thread([notify, cmd] {
+        HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        NcMedia m;
+        try {
+            using namespace winrt::Windows::Media::Control;
+            auto mgr = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+            if (auto ses = mgr.GetCurrentSession()) {
+                if (cmd == 1) {
+                    ses.TrySkipPreviousAsync().get();
+                } else if (cmd == 2) {
+                    ses.TryTogglePlayPauseAsync().get();
+                } else if (cmd == 3) {
+                    ses.TrySkipNextAsync().get();
+                }
+                if (cmd) {
+                    Sleep(300);  // Let the player catch up before reading.
+                }
+                auto props = ses.TryGetMediaPropertiesAsync().get();
+                m.has = true;
+                m.title = props.Title();
+                m.artist = props.Artist();
+                m.app = NcAppName(std::wstring(ses.SourceAppUserModelId()));
+                m.playing = ses.GetPlaybackInfo().PlaybackStatus() ==
+                            GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+            }
+        } catch (...) {
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_ncLock);
+            g_ncMedia = std::move(m);
+        }
+        if (SUCCEEDED(co)) {
+            CoUninitialize();
+        }
+        if (IsWindow(notify)) {
+            PostMessageW(notify, kWmPopMedia, 0, 0);
+        }
+        g_ncBusy = false;
+    }).detach();
+}
+
 // Lays the menu out; draws it too when w is given. Returns the height.
 float PopLayout(WPaint* w, float W) {
     using namespace Gdiplus;
@@ -6943,6 +7252,148 @@ float PopLayout(WPaint* w, float W) {
                         ARRAYSIZE(longDate), nullptr);
         text(longDate, X + 14, y, W - 28, 26, 11.5f, FontStyleRegular, kWDim);
         y += 28;
+    } else if (g_pop.kind == kPopNotif) {
+        // Widgets, each a glass card of its own, like macOS.
+        g_pop.cards.clear();
+        SYSTEMTIME now;
+        GetLocalTime(&now);
+        const float gap = 12;
+        y = P;
+        {  // Calendar.
+            g_pop.cards.push_back(RectF(X, y, W, 150));
+            add(X, y, W, 150, kPcOpenCal, 0, 20);
+            WCHAR wd[32] = L"", mo[48] = L"", buf[8];
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"dddd", wd, ARRAYSIZE(wd),
+                            nullptr);
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"MMMM yyyy", mo,
+                            ARRAYSIZE(mo), nullptr);
+            std::wstring up = wd;
+            for (auto& ch : up) {
+                ch = towupper(ch);
+            }
+            text(up.c_str(), X + 16, y + 14, 112, 16, 10.5f, FontStyleBold, kWRed);
+            swprintf_s(buf, L"%u", now.wDay);
+            if (w) {
+                WText(*w, buf, X + 13, y + 30, 112, 58, 46, FontStyleRegular, kWWhite, 0, true);
+            }
+            text(mo, X + 16, y + 90, 112, 16, 11, FontStyleRegular, kWDim);
+            text(Tr(L"No events today", L"Tidak ada acara"), X + 16, y + 116, 112, 18, 10,
+                 FontStyleRegular, kWFaint);
+            const float gx = X + 136, cw = (W - 136 - 14) / 7;
+            PCWSTR days = g_s.langId ? L"MSSRKJS" : L"SMTWTFS";
+            for (int c = 0; c < 7; c++) {
+                wchar_t d[2] = {days[c], 0};
+                text(d, gx + c * cw, y + 12, cw, 16, 9, FontStyleBold, kWDim, 1);
+            }
+            int start = PopWeekday(now.wYear, now.wMonth, 1);
+            int count = PopDaysIn(now.wYear, now.wMonth);
+            int rows = (start + count + 6) / 7;
+            float rh = std::min(19.0f, 112.0f / rows);
+            for (int i = 0; i < rows * 7; i++) {
+                int day = i - start + 1;
+                if (day < 1 || day > count) {
+                    continue;
+                }
+                float cx = gx + (i % 7) * cw + cw / 2, cy = y + 34 + (i / 7) * rh + rh / 2;
+                bool today = day == now.wDay;
+                if (today) {
+                    circle(cx, cy, 17, kWRed);
+                }
+                WCHAR n[4];
+                swprintf_s(n, L"%d", day);
+                text(n, cx - cw / 2, cy - rh / 2, cw, rh, 9.5f,
+                     today ? FontStyleBold : FontStyleRegular, kWWhite, 1);
+            }
+        }
+        y += 150 + gap;
+        {  // Now Playing.
+            NcMedia m;
+            {
+                std::lock_guard<std::mutex> lock(g_ncLock);
+                m = g_ncMedia;
+            }
+            g_pop.cards.push_back(RectF(X, y, W, 92));
+            if (w) {
+                WFill(*w, X + 14, y + 20, 52, 52, 12, Color(44, 255, 255, 255));
+            }
+            glyph(0xE8D6, X + 40, y + 46, 20, m.playing ? kWWhite : kWDim);
+            if (m.has) {
+                text(m.app.c_str(), X + 78, y + 14, W - 196, 16, 9.5f, FontStyleBold, kWDim);
+                text(m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), X + 78,
+                     y + 30, W - 196, 22, 13, FontStyleBold, kWWhite);
+                text(m.artist.c_str(), X + 78, y + 52, W - 196, 18, 11, FontStyleRegular, kWDim);
+                struct {
+                    int cmd;
+                    wchar_t gl;
+                    float cx;
+                } btn[] = {{kPcMediaPrev, 0xE892, X + W - 104},
+                           {kPcMediaToggle, m.playing ? (wchar_t)0xE769 : (wchar_t)0xE768,
+                            X + W - 68},
+                           {kPcMediaNext, 0xE893, X + W - 32}};
+                for (auto const& b2 : btn) {
+                    add(b2.cx - 16, y + 30, 32, 32, b2.cmd, 0, 16);
+                    glyph(b2.gl, b2.cx, y + 46, 13, kWWhite);
+                }
+            } else {
+                text(Tr(L"Nothing playing", L"Tidak ada yang diputar"), X + 78, y, W - 92, 92, 12,
+                     FontStyleRegular, kWDim);
+            }
+        }
+        y += 92 + gap;
+        {  // Battery and system.
+            const float hw = (W - gap) / 2, ch = 150, X2 = X + hw + gap;
+            g_pop.cards.push_back(RectF(X, y, hw, ch));
+            g_pop.cards.push_back(RectF(X2, y, hw, ch));
+            add(X, y, hw, ch, kPcOpenBattery, 0, 20);
+            add(X2, y, hw, ch, kPcOpenTaskMgr, 0, 20);
+            SYSTEM_POWER_STATUS ps{};
+            GetSystemPowerStatus(&ps);
+            int pct = ps.BatteryLifePercent <= 100 ? ps.BatteryLifePercent : -1;
+            const float s2 = g_pop.s, ccx = X + hw / 2, ccy = y + 62, r = 36;
+            if (w) {
+                Pen bg(Color(50, 255, 255, 255), 8 * s2);
+                w->g->DrawEllipse(&bg, (ccx - r) * s2, (ccy - r) * s2, 2 * r * s2, 2 * r * s2);
+                if (pct > 0) {
+                    Pen fg(pct <= 20 ? kWRed : Color(255, 52, 199, 89), 8 * s2);
+                    fg.SetStartCap(LineCapRound);
+                    fg.SetEndCap(LineCapRound);
+                    w->g->DrawArc(&fg, (ccx - r) * s2, (ccy - r) * s2, 2 * r * s2, 2 * r * s2,
+                                  -90, pct * 3.6f);
+                }
+            }
+            WCHAR b3[16];
+            if (pct >= 0) {
+                swprintf_s(b3, L"%d%%", pct);
+            } else {
+                wcscpy_s(b3, L"-");
+            }
+            text(b3, X, ccy - 14, hw, 24, 15, FontStyleBold, kWWhite, 1);
+            if (ps.ACLineStatus == 1) {
+                glyph(0xE945, ccx, ccy + 15, 8, kWDim);
+            }
+            text(Tr(L"Battery", L"Baterai"), X, y + 112, hw, 22, 11, FontStyleBold, kWDim, 1);
+            SysStats st = g_widgets ? g_widgets->stats : SysStats{};
+            struct {
+                PCWSTR name;
+                int pct;
+                Color c;
+            } rowsS[] = {{L"CPU", st.cpu, kWBlue},
+                         {Tr(L"Memory", L"Memori"), st.mem, Color(255, 191, 90, 242)},
+                         {L"Disk", st.disk, Color(255, 255, 159, 10)}};
+            for (int i = 0; i < 3; i++) {
+                float ry = y + 16 + i * 42;
+                text(rowsS[i].name, X2 + 14, ry, hw - 28, 16, 10.5f, FontStyleBold, kWDim);
+                if (rowsS[i].pct >= 0) {
+                    swprintf_s(b3, L"%d%%", rowsS[i].pct);
+                    text(b3, X2 + 14, ry, hw - 28, 16, 10.5f, FontStyleBold, kWWhite, 2);
+                }
+                if (w) {
+                    WBar(*w, X2 + 14, ry + 21, hw - 28, 6, rowsS[i].pct, rowsS[i].c);
+                }
+            }
+        }
+        y += 150;
+        return y - P;
     }
     return y + 4 - P;
 }
@@ -6954,6 +7405,15 @@ POINT PopPlace(int wpx, int hpx) {
     const float s = g_pop.s;
     const int pad = (int)std::lround(kShadowPad * s);
     POINT p;
+    if (g_pop.kind == kPopNotif) {
+        // Slides in from the right edge, under the menu bar.
+        float t = std::clamp(g_pop.slide, 0.0f, 1.0f);
+        float e = 1 - (1 - t) * (1 - t) * (1 - t);
+        p.x = m.right - (int)std::lround(10 * s) + pad - wpx +
+              (int)std::lround((1 - e) * (wpx * 0.6f + 20 * s));
+        p.y = m.top + (int)std::lround(32 * s) - pad;
+        return p;
+    }
     p.x = g_pop.anchor.x - wpx / 2;
     p.y = g_pop.underBar ? m.top + (int)std::lround(32 * s) - pad : g_pop.anchor.y - pad;
     p.x = std::clamp<int>(p.x, m.left + (int)std::lround(6 * s) - pad,
@@ -6989,10 +7449,12 @@ void PopRender() {
         }
         return;
     } else {
-        const float W = g_pop.kind == kPopCal ? 284 : 300;
+        const float W = g_pop.kind == kPopCal ? 284 : g_pop.kind == kPopNotif ? 340 : 300;
         const float H = PopLayout(nullptr, W);
         const int pw = (int)std::ceil((W + 2 * P) * s), ph = (int)std::ceil((H + 2 * P) * s);
-        auto bmp = WGlassCanvas(pw, ph, s, {RectF(P, P, W, H)}, 14, 255);
+        const bool nc = g_pop.kind == kPopNotif;
+        auto bmp = WGlassCanvas(pw, ph, s, nc ? g_pop.cards : std::vector<RectF>{RectF(P, P, W, H)},
+                                nc ? 20 : 14, nc ? 250 : 255);
         Graphics g(bmp.get());
         WPaint w = WBegin(&g, s);
         PopLayout(&w, W);
@@ -7063,6 +7525,14 @@ void PopSwitch(int kind) {
     g_pop.ask = -1;
     PopForgetPassword();
     KillTimer(g_pop.hwnd, 2);
+    KillTimer(g_pop.hwnd, 3);
+    g_pop.slide = 1;
+    if (kind == kPopNotif) {
+        g_pop.slide = 0;
+        SetTimer(g_pop.hwnd, 3, 15, nullptr);
+        NcMediaWork(g_pop.hwnd, 0);
+        SetTimer(g_pop.hwnd, 2, 2000, nullptr);
+    }
     if (kind == kPopWifi) {
         PopLoadNets(true);
         SetTimer(g_pop.hwnd, 2, 3000, nullptr);
@@ -7134,6 +7604,21 @@ void PopCommand(int cmd, int arg) {
             g_pop.calMonth = now.wMonth;
             break;
         }
+        case kPcMediaPrev:
+        case kPcMediaToggle:
+        case kPcMediaNext:
+            NcMediaWork(g_pop.hwnd, cmd - kPcMediaPrev + 1);
+            break;
+        case kPcOpenCal:
+            PopSwitch(kPopCal);
+            return;
+        case kPcOpenBattery:
+            PopSwitch(kPopBattery);
+            return;
+        case kPcOpenTaskMgr:
+            ClosePopover();
+            OpenTarget(L"taskmgr.exe");
+            return;
     }
     PopRender();
 }
@@ -7193,9 +7678,21 @@ LRESULT CALLBACK PopWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     PopLoadNets(false);
                 } else if (g_pop.kind == kPopBt) {
                     PopLoadDevices();
+                } else if (g_pop.kind == kPopNotif) {
+                    NcMediaWork(hwnd, 0);
+                }
+                PopRender();
+            } else if (wp == 3) {
+                g_pop.slide += 0.08f;
+                if (g_pop.slide >= 1) {
+                    g_pop.slide = 1;
+                    KillTimer(hwnd, 3);
                 }
                 PopRender();
             }
+            return 0;
+        case kWmPopMedia:
+            PopRender();
             return 0;
         case WM_MOUSEMOVE: {
             if (g_pop.drag >= 0) {
@@ -7366,6 +7863,9 @@ void RunWidgetAction(int act) {
         case kActWifiMenu:
             OpenPopover(kPopWifi);
             break;
+        case kActNotif:
+            OpenPopover(kPopNotif);
+            break;
         case kActBtMenu:
             OpenPopover(kPopBt);
             break;
@@ -7419,6 +7919,7 @@ enum MenuCmd : UINT {
     kCmdPrint,
     kCmdClose,
     kCmdRecycleBin,
+    kCmdEmptyTrash,
     kCmdUndo,
     kCmdRedo,
     kCmdCut,
@@ -7509,6 +8010,10 @@ void RunMenuCommand(UINT cmd, HWND target) {
             break;
         case kCmdRecycleBin:
             OpenTarget(L"shell:RecycleBinFolder");
+            break;
+        case kCmdEmptyTrash:
+            // Windows asks to confirm, like the Finder does.
+            SHEmptyRecycleBinW(nullptr, nullptr, 0);
             break;
         case kCmdHideApp:
         case kCmdMinimize:
@@ -7655,6 +8160,8 @@ void ShowMenuBarMenu(WidgetsState* ws, HWND bar, int act, Gdiplus::RectF r) {
             if (desk) {
                 add(kCmdExplorer, L"New File Explorer Window");
                 add(kCmdSettings, L"Settings...");
+                sep();
+                add(kCmdEmptyTrash, L"Empty Trash...");
             } else {
                 add(kCmdHideApp, L"Hide " + app);
                 sep();
@@ -8129,6 +8636,9 @@ void ClockThreadProc() {
     UnregisterClassW(kSpotClass, g_hInst);
     ClosePopover();
     UnregisterClassW(kPopClass, g_hInst);
+    for (int i = 0; i < 300 && g_ncBusy; i++) {
+        Sleep(10);  // The media worker runs our code: let it finish.
+    }
     UnregisterClassW(kWidgetClass, g_hInst);
     UnregisterClassW(kClockClass, g_hInst);
 }
