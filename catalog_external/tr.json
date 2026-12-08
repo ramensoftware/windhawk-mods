@@ -246,7 +246,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796641446427,
+        "updated": 1796729781875,
         "users": 0
       },
       "metadata": {
@@ -255,7 +255,7 @@
         ],
         "author": "juliazero",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32",
-        "description": "Connect, disconnect and remove Bluetooth devices directly from Quick Settings, including game controllers.",
+        "description": "Connect supported Bluetooth devices, and disconnect or remove paired devices directly from Quick Settings.",
         "github": "https://github.com/juliazero",
         "include": [
           "SystemSettings.exe",
@@ -266,8 +266,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8390",
       "source": {
-        "sha256": "903e0299c090df4660391b6f476be0b658c7b2f9811e9123ee8bea197354e024",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15f43d5a12d7d622d638c3ebaef9c8906f1a855b/mods/bluetooth-device-actions.wh.cpp"
+        "sha256": "5f55398f7e19b80b6d2194ce94a61b4f2b10e9f7ac5e4e7f5d9b189a57c6007a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b5bf46f8ec850b2f1493bf801744594dafcf5924/mods/bluetooth-device-actions.wh.cpp"
       }
     },
     "center-all-windows": {
@@ -844,6 +844,37 @@
       "source": {
         "sha256": "522a23f701de3c578444dfd10e0712fd2750c1e3f6bfb1ce1ddedfe136e5190a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7ac61b5f8d4662e7bde788e10116690407286c9b/mods/dynamic-taskbar.wh.cpp"
+      }
+    },
+    "enhanced-alt-f4": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796729781875,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796729781875,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Ashix",
+        "compilerOptions": "-lole32 -luuid -lshell32 -ldwmapi -ladvapi32 -lgdi32",
+        "description": "Hold Alt+F4 (or optionally multi-tap) to safely close all open apps and open the Shut Down Windows dialog.",
+        "donateUrl": "https://ko-fi.com/kashix",
+        "github": "https://github.com/k-ashix",
+        "include": [
+          "windhawk.exe",
+          "windhawk-mod.exe"
+        ],
+        "name": "Enhanced Alt+F4",
+        "twitter": "https://x.com/k_ashix",
+        "version": "1.2026.0812"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8021",
+      "source": {
+        "sha256": "27e80096483363c73777acb7e33753622d9b125a9540db5751b09b19b955725d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/85269d41e711540f09df013fa19339640ce124a6/mods/enhanced-alt-f4.wh.cpp"
       }
     },
     "everything-explorer-search": {
