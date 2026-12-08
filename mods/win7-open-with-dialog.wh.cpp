@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              win7-open-with-dialog
-// @name            Windows Vista/7, 8.1 and 10 "Open with" Dialog Restorer
+// @name            Windows Vista/7/8.1/10 "Open with" Dialog Restorer
 // @description     This mod restores the classic Windows Vista/7/8.1/10 "Open with" dialog on Windows 10 and 11
-// @version         1.2.0
+// @version         1.3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @license         MIT
@@ -14,7 +14,7 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Windows Vista/7, 8.1 and 10 "Open With" Dialog Recreation
+# Windows Vista/7/8.1/10 "Open with" Dialog Restorer
 
 ## About
 
@@ -80,14 +80,16 @@ Pick the look in the **Dialog style** setting. The behavior (which programs are 
   app for all files" checkbox and a *More options* link. Clicking an app opens the file
   right away (can be turned off), the default app is labeled "Keep using ...", the flyout
   fades and slides in when it opens. Tile colors can follow
-  each app (Windows 8.x colors) or the system accent color. Always light, like Windows 8.x.
+  each app (Windows 8.x colors), the system accent color or a custom color. Always light,
+  like Windows 8.x.
 - **Windows 10**: the "How do you want to open this file?" flyout with the *Keep using this
   app* and *Other options* headings, the selected app in the accent color, the *More apps*
   expander, *Look for another app on this PC*, the "Always use this app" checkbox and a
-  semibold OK button. The dialog follows the dark mode setting.
+  semibold OK button. The dialog follows the dark mode setting. Its tiles can use the
+  custom tile color as well.
 
-Both flyouts stay open when they lose focus, like the Windows Vista/7 dialog, and **Esc**
-closes them even then. Program icons without an alpha channel are drawn correctly, and
+Both flyouts close when you click outside them (when another window is activated), like
+the Windows 8.x and 10 flyouts; the Windows Vista/7 dialog stays open. Program icons without an alpha channel are drawn correctly, and
 the scrollbar arrows are drawn anti-aliased with GDI+.
 
 Both flyouts are drawn 1:1 from the Windows shell's own *Open with* flyout and app tile UI
@@ -165,11 +167,15 @@ The Shell's `IAssocHandler::MakeDefault` method is also used when an association
     - win8: Windows 8.x
     - win10: Windows 10
 - win8TileColors: win8
-  $name: Windows 8.x style - tile colors
-  $description: This setting applies only to the Windows 8.x style. "Windows 8.x colors" gives every app tile the color taken from its own icon, like Windows 8.x, while "Follow the system accent color" paints all tiles with the current Windows accent color.
+  $name: Windows 8.x and 10 styles - tile colors
+  $description: In the Windows 8.x style, "Windows 8.x colors" gives every app tile the color taken from its own icon, and "Follow the system accent color" paints all tiles with the current Windows accent color. "Custom color" paints all tiles with the color set below, in both the Windows 8.x and Windows 10 styles.
   $options:
     - win8: Windows 8.x colors
     - accent: Follow the system accent color
+    - custom: Custom color (set below)
+- win8CustomTileColor: "#0078D7"
+  $name: Windows 8.x and 10 styles - custom tile color
+  $description: Used when the tile colors setting is "Custom color". Enter the color as a hexadecimal RRGGBB value, for example #0078D7. It applies to the Windows 8.x and Windows 10 styles only, never to the Windows Vista/7 dialog.
 - win8Animation: true
   $name: Windows 8.x style - opening animation
   $description: This setting applies only to the Windows 8.x style. When it is on, the flyout fades in and its tiles slide up as it opens. This setting has no effect when Windows animations are turned off.
@@ -3127,9 +3133,10 @@ static std::atomic<bool> g_showWebLink{true};
 static std::atomic<bool> g_hideDescriptionField{false};
 
 enum class DialogStyle { Win7, Win8, Win10 };
-enum class Win8TileColors { Win8, Accent };
+enum class Win8TileColors { Win8, Accent, Custom };
 static std::atomic<DialogStyle> g_dialogStyle{DialogStyle::Win7};
 static std::atomic<Win8TileColors> g_win8TileColors{Win8TileColors::Win8};
+static std::atomic<COLORREF> g_win8CustomTileColor{RGB(0, 120, 215)};
 static std::atomic<bool> g_win8Animation{true};
 static std::atomic<bool> g_win8SingleClick{true};
 static std::atomic<bool> g_win8UseForAllChecked{false};
@@ -3442,10 +3449,30 @@ static void LoadSettings() {
         style = DialogStyle::Win10;
     WindhawkUtils::StringSetting tileColorsSetting =
         WindhawkUtils::StringSetting::make(L"win8TileColors");
-    const Win8TileColors tileColors =
-        tileColorsSetting.get() && !_wcsicmp(tileColorsSetting.get(), L"accent")
-            ? Win8TileColors::Accent
-            : Win8TileColors::Win8;
+    Win8TileColors tileColors = Win8TileColors::Win8;
+    if (tileColorsSetting.get() && !_wcsicmp(tileColorsSetting.get(), L"accent"))
+        tileColors = Win8TileColors::Accent;
+    else if (tileColorsSetting.get() &&
+             !_wcsicmp(tileColorsSetting.get(), L"custom"))
+        tileColors = Win8TileColors::Custom;
+    // Custom tile colour: "#RRGGBB" or "RRGGBB" (hex). Invalid text keeps
+    // the default blue.
+    {
+        WindhawkUtils::StringSetting customColor =
+            WindhawkUtils::StringSetting::make(L"win8CustomTileColor");
+        const wchar_t* text = customColor.get();
+        if (text) {
+            while (*text == L' ') ++text;
+            if (*text == L'#') ++text;
+            wchar_t* end = nullptr;
+            const unsigned long value = wcstoul(text, &end, 16);
+            if (end && end != text && wcslen(text) >= 6 && value <= 0xFFFFFF) {
+                g_win8CustomTileColor.store(
+                    RGB((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF),
+                    std::memory_order_release);
+            }
+        }
+    }
     WindhawkUtils::StringSetting labelSetting =
         WindhawkUtils::StringSetting::make(L"win8DefaultLabel");
     {
@@ -6133,6 +6160,18 @@ static bool GetTileFullRect(HWND list, int row, RECT& rc) {
         (tileInfo.dwFlags & LVTVIF_FIXEDSIZE) && tileInfo.sizeTile.cx > 0 &&
         tileInfo.sizeTile.cy > 0 &&
         ListView_GetItemPosition(list, row, &origin)) {
+        // LVM_GETITEMPOSITION is expressed in view coordinates, which in
+        // grouped tile view stop matching the client area once the list
+        // is scrolled (group headers and scroll offset are not folded in).
+        // LVM_GETITEMRECT is documented to return rectangles in the
+        // current view, so anchor the vertical position on the icon rect
+        // (the icon is vertically centred in a fixed-size tile).
+        RECT rcIconNow{};
+        if (ListView_GetItemRect(list, row, &rcIconNow, LVIR_ICON) &&
+            !IsRectEmpty(&rcIconNow)) {
+            const int centreY = (rcIconNow.top + rcIconNow.bottom) / 2;
+            origin.y = centreY - tileInfo.sizeTile.cy / 2;
+        }
         rc = {origin.x, origin.y, origin.x + tileInfo.sizeTile.cx,
               origin.y + tileInfo.sizeTile.cy};
         return true;
@@ -6162,6 +6201,25 @@ static void PaintWin7ListRow(PickerState& state,
     // and label rects instead, which comctl32 does report correctly.
     RECT rcBounds{};
     if (!GetTileFullRect(list, row, rcBounds)) return;
+
+    // Never paint outside the visible client area or outside this tile:
+    // while scrolling, a row partly scrolled out must not spill over the
+    // group header or leave frames in the empty area below the list.
+    struct DcStateGuard {
+        HDC dc;
+        int saved;
+        ~DcStateGuard() {
+            if (saved) RestoreDC(dc, saved);
+        }
+    } dcGuard{hdc, SaveDC(hdc)};
+    {
+        RECT clientArea{};
+        GetClientRect(list, &clientArea);
+        RECT clipRect{};
+        if (!IntersectRect(&clipRect, &rcBounds, &clientArea)) return;
+        IntersectClipRect(hdc, clipRect.left, clipRect.top, clipRect.right,
+                          clipRect.bottom);
+    }
     RECT rcIcon{};
     const bool hasIconRect =
         ListView_GetItemRect(list, row, &rcIcon, LVIR_ICON) != FALSE;
@@ -6185,8 +6243,12 @@ static void PaintWin7ListRow(PickerState& state,
         COLORREF background = ListView_GetBkColor(list);
         if (background == CLR_NONE || background == CLR_DEFAULT)
             background = GetSysColor(COLOR_WINDOW);
-        BrushOwner light(CreateSolidBrush(background));
-        if (light) FillRect(hdc, &rcBounds, light.Get());
+        // The DC brush needs no GDI object of our own (no per-row
+        // CreateSolidBrush, nothing to leak); the SaveDC/RestoreDC guard
+        // above restores the DC's brush colour afterwards.
+        SetDCBrushColor(hdc, background);
+        FillRect(hdc, &rcBounds,
+                 static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
     const bool listFocused = GetFocus() == list;
     RowHighlight highlight = RowHighlight::None;
@@ -6551,9 +6613,29 @@ static LRESULT CALLBACK PickerListSubclassProc(HWND window, UINT message,
         case WM_VSCROLL:
         case WM_KEYDOWN:
         case WM_SIZE: {
+            // Small cache: the last vertical scroll position. At the top or
+            // bottom limit (and when reversing direction there) many wheel
+            // messages do not move the list at all, and repainting for
+            // them is pure lag.
+            SCROLLINFO scrollBefore{sizeof(scrollBefore), SIF_POS | SIF_RANGE};
+            GetScrollInfo(window, SB_VERT, &scrollBefore);
             const LRESULT result =
                 DefSubclassProc(window, message, wParam, lParam);
+            SCROLLINFO scrollAfter{sizeof(scrollAfter), SIF_POS | SIF_RANGE};
+            GetScrollInfo(window, SB_VERT, &scrollAfter);
+            const bool scrolledNothing =
+                (message == WM_MOUSEWHEEL || message == WM_VSCROLL) &&
+                scrollBefore.nPos == scrollAfter.nPos;
+            if (scrolledNothing) return result;
             if (state) SyncListHoverToCursor(*state);
+            // comctl32 scrolls by blitting the old pixels; our owner-drawn
+            // rows must be erased and repainted in full or stale
+            // highlight fragments and half rows remain.
+            // No RDW_UPDATENOW: a synchronous paint on every wheel/scroll
+            // message made fast scrolling lag. The update region is
+            // coalesced and painted once by the message loop.
+            RedrawWindow(window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE);
             return result;
         }
         case WM_SETFOCUS:
@@ -8095,6 +8177,8 @@ struct ModernUi {
     bool dark = false;
     COLORREF accent = RGB(0, 120, 215);
     bool tilesFollowAccent = false;
+    bool tilesCustom = false;
+    COLORREF tileCustomColor = RGB(0, 120, 215);
     bool singleClick = true;
     bool animate = false;
 
@@ -8333,6 +8417,7 @@ static HICON ModernIcon(ModernUi& ui, int index) {
 }
 
 static COLORREF ModernTileColor(ModernUi& ui, int index) {
+    if (ui.tilesCustom) return ui.tileCustomColor;
     if (ui.tilesFollowAccent) return ui.accent;
     HICON icon = ModernIcon(ui, index);
     const size_t i = static_cast<size_t>(index);
@@ -8635,6 +8720,9 @@ static void ModernInitResources(ModernUi& ui) {
     ui.dark = ui.style == DialogStyle::Win10 && ResolveDarkMode();
     ui.tilesFollowAccent =
         g_win8TileColors.load(std::memory_order_acquire) == Win8TileColors::Accent;
+    ui.tilesCustom =
+        g_win8TileColors.load(std::memory_order_acquire) == Win8TileColors::Custom;
+    ui.tileCustomColor = g_win8CustomTileColor.load(std::memory_order_acquire);
     ui.singleClick = g_win8SingleClick.load(std::memory_order_acquire);
     BOOL clientAnimation = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &clientAnimation, 0);
@@ -8810,7 +8898,7 @@ static COLORREF ModernBlend(COLORREF a, COLORREF b, int bPercent) {
 
 static ModernPalette ModernColors(const ModernUi& ui) {
     ModernPalette p{};
-    p.tile = kModernDefaultTile;
+    p.tile = ui.tilesCustom ? ui.tileCustomColor : kModernDefaultTile;
     if (ui.dark) {
         // The UI file's stylesheet is the light one; the dark theme keeps the
         // colours measured on the dark flyout.
@@ -9238,6 +9326,7 @@ static void ModernPaintScrollBar(const ModernUi& ui, HDC dc,
                                  const ModernPalette& pal) {
     RECT bar, thumb, up, down;
     if (!ModernScrollBarRects(ui, bar, thumb, up, down)) return;
+
     ModernFill(dc, bar, pal.scrollTrack);
     ModernFill(dc, thumb,
                ui.sbHot || ui.sbDragging ? pal.scrollThumbHot : pal.scrollThumb);
@@ -9551,8 +9640,20 @@ static LRESULT ModernWndProcBody(HWND window, UINT message, WPARAM wParam, LPARA
             break;
         case WM_ACTIVATE:
             if (!ui) break;
-            // Like the Windows Vista/7 dialog, the flyouts stay open when
-            // they lose focus: a click outside does not close the prompt.
+            // Like the Windows 8.x and 10 flyouts, clicking outside (any
+            // other window taking the focus) dismisses the prompt. Not for
+            // windows this flyout owns (file browser, message boxes), and
+            // not before it has been active once (opening animation).
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                HWND other = reinterpret_cast<HWND>(lParam);
+                const bool ours =
+                    ui->browsing ||
+                    (other && (other == window || IsChild(window, other) ||
+                               GetWindow(other, GW_OWNER) == window ||
+                               GetAncestor(other, GA_ROOTOWNER) == window));
+                if (ui->seenActive && !ours)
+                    PostMessageW(window, WM_CLOSE, 0, 0);
+            }
             if (LOWORD(wParam) != WA_INACTIVE) {
                 ui->seenActive = true;
                 // The flyout stays open when it loses focus, so Esc has to
@@ -9733,6 +9834,11 @@ static LRESULT ModernWndProcBody(HWND window, UINT message, WPARAM wParam, LPARA
                 ui->tilesFollowAccent =
                     g_win8TileColors.load(std::memory_order_acquire) ==
                     Win8TileColors::Accent;
+                ui->tilesCustom =
+                    g_win8TileColors.load(std::memory_order_acquire) ==
+                    Win8TileColors::Custom;
+                ui->tileCustomColor =
+                    g_win8CustomTileColor.load(std::memory_order_acquire);
                 ui->singleClick = g_win8SingleClick.load(std::memory_order_acquire);
                 ui->tileColorReady.assign(ui->tileColorReady.size(), 0);
                 ModernClassify(*ui);

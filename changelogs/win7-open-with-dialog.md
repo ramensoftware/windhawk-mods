@@ -1,3 +1,11 @@
+## 1.3.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/63934369fb67072ab92bff5ec6365e819b521379/mods/win7-open-with-dialog.wh.cpp))
+
+- Fixed a graphical defect
+- Added an option to choose custom tile coloring for the Windows 8.1/10 skins
+- Applied minor improvements
+- Modified the behavior of the Windows 8.x and 10 flyouts so that they close when clicking outside of them
+- Improved the documentation
+
 ## 1.2.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ebe42c293a9f47ffb5b852a4babc7738d428ca74/mods/win7-open-with-dialog.wh.cpp))
 
 - Added a Windows 8.1 skin (credits to CrazyDude for the suggestion)

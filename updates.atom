@@ -2,12 +2,30 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T12:03:58.000Z</updated>
+    <updated>2026-12-08T13:00:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows Vista/7/8.1/10 "Open with" Dialog Restorer 1.3.0]]></title>
+        <id>https://windhawk.net/mods/win7-open-with-dialog#63934369fb67072ab92bff5ec6365e819b521379</id>
+        <link href="https://windhawk.net/mods/win7-open-with-dialog"/>
+        <updated>2026-12-08T13:00:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a graphical defect</li>
+<li>Added an option to choose custom tile coloring for the Windows 8.1/10 skins</li>
+<li>Applied minor improvements</li>
+<li>Modified the behavior of the Windows 8.x and 10 flyouts so that they close when clicking outside of them</li>
+<li>Improved the documentation</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Icon Lock 1.0.1]]></title>
         <id>https://windhawk.net/mods/taskbar-icon-lock#7a58008d05b17af885b42c6de7513d708a24e3d7</id>
@@ -786,40 +804,6 @@ though none of them is required:</p>
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick Accent 1.2]]></title>
-        <id>https://windhawk.net/mods/quick-accent#57b7e8a5b993950e444f3761cff8adb43cdc08fe</id>
-        <link href="https://windhawk.net/mods/quick-accent"/>
-        <updated>2026-12-06T16:05:19.000Z</updated>
-        <content type="html"><![CDATA[<h1>Quick Accent</h1>
-<p>Hold a letter for the input delay, then press <strong>Space</strong>. While holding the
-letter, use Space or the arrow keys to select a character, then release the
-letter to insert it.
-For example, hold <strong>G</strong>, press Space and release <strong>G</strong> to type <strong>ğ</strong>.
-In hold-only mode, press Space or an arrow after the picker appears to make a selection.
-For <strong>Custom hotkey</strong>, hold the base key for the input delay, then press your
-chosen key or combination. Press it again or use the arrows to change the selection.</p>
-<h2>Demo</h2>
-<p><img src="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.gif" alt="Quick Accent demo showing how to choose and insert î"></p>
-<p><a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.mp4">Watch the MP4</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/choose-character.png">Selection screenshot</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/insert-character.png">Insertion screenshot</a></p>
-<h2>Settings</h2>
-<p>Turkish is enabled by default. To enable more sets, open Settings, click
-<strong>Add new item</strong> under <strong>Character sets</strong>, and choose a set in the new row.
-Under <strong>Input languages</strong>, choose which Windows input languages can open the
-picker. To allow English only, select <strong>English</strong>. Add more rows to allow
-multiple languages, or choose <strong>Any language</strong> to allow all layouts.
-Choose <strong>All character sets</strong> to enable every set.</p>
-<p>The picker keeps focus in the active application.
-Typing in apps running as administrator requires Windhawk 2.0 with UIAccess.</p>
-<p>The built-in character mappings come from
-<a href="https://github.com/microsoft/PowerToys/tree/7060cd09a87bc9b9ace904987ab21771bb7d9d27/src/modules/poweraccent">Microsoft PowerToys Quick Accent</a>,
-which builds on Damien Leroy's PowerAccent. The picker is native Win32.</p>
-]]></content>
-        <author>
-            <name>RoccoZero</name>
-            <uri>https://github.com/RoccoZero</uri>
         </author>
     </entry>
 </feed>
