@@ -305,6 +305,40 @@ uint64_t MixSceneHash(uint64_t hash, int64_t value) {
     return hash;
 }
 
+HWND DesktopInsertAfter() {
+    HWND defView = g_defView.load();
+    if (!defView || !IsWindow(defView)) return HWND_TOP;
+
+    HWND desktopRoot = GetAncestor(defView, GA_ROOT);
+    if (!desktopRoot) return HWND_TOP;
+
+    HWND window = desktopRoot;
+    while ((window = GetWindow(window, GW_HWNDPREV)) != nullptr) {
+        if (window == g_overlay || !IsWindowVisible(window)) continue;
+
+        const LONG_PTR exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
+        if (exStyle & WS_EX_TOPMOST) return HWND_TOP;
+        return window;
+    }
+
+    return HWND_TOP;
+}
+
+bool SetOverlayWindowPos(int x, int y, int width, int height, UINT flags) {
+    if (!g_overlay || !IsWindow(g_overlay)) return false;
+
+    const HWND insertAfter = DesktopInsertAfter();
+    if (SetWindowPos(g_overlay, insertAfter, x, y, width, height, flags)) {
+        return true;
+    }
+
+    // A higher-integrity window can reject being used as the Z-order anchor.
+    if (insertAfter != HWND_TOP) {
+        return SetWindowPos(g_overlay, HWND_TOP, x, y, width, height, flags) != FALSE;
+    }
+    return false;
+}
+
 bool PositionGpuOverlay(POINT origin, int width, int height) {
     if (!g_overlay || !IsWindow(g_overlay)) return false;
     const bool visible = IsWindowVisible(g_overlay) != FALSE;
@@ -313,7 +347,7 @@ bool PositionGpuOverlay(POINT origin, int width, int height) {
         g_lastOverlayWidth == width && g_lastOverlayHeight == height) {
         return true;
     }
-    if (!SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y, width, height,
+    if (!SetOverlayWindowPos(origin.x, origin.y, width, height,
             SWP_NOACTIVATE)) return false;
     g_lastOverlayOrigin = origin;
     g_lastOverlayWidth = width;
@@ -324,11 +358,9 @@ bool PositionGpuOverlay(POINT origin, int width, int height) {
 
 bool ShowGpuOverlay() {
     if (!g_overlay || !IsWindow(g_overlay)) return false;
-    if (IsWindowVisible(g_overlay)) return true;
-    return SetWindowPos(g_overlay, HWND_BOTTOM,
-        g_lastOverlayOrigin.x, g_lastOverlayOrigin.y,
+    return SetOverlayWindowPos(g_lastOverlayOrigin.x, g_lastOverlayOrigin.y,
         g_lastOverlayWidth, g_lastOverlayHeight,
-        SWP_NOACTIVATE | SWP_SHOWWINDOW) != FALSE;
+        SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 bool PresentGpuFrame() {
@@ -438,14 +470,10 @@ bool CreateOverlay(bool gpuComposition) {
 
     const DWORD exStyle = WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
         WS_EX_LAYERED | (gpuComposition ? WS_EX_NOREDIRECTIONBITMAP : 0);
-    HWND desktopOwner = g_defView.load();
-    if (desktopOwner) {
-        desktopOwner = GetAncestor(desktopOwner, GA_ROOT);
-    }
-    // Keep the popup above its desktop owner but at the bottom behind app windows.
+    // Keep the overlay unowned: a cross-thread owner would attach input queues.
     g_overlay = CreateWindowExW(
         exStyle, kOverlayWindowClassName, L"", WS_POPUP,
-        0, 0, 1, 1, desktopOwner, nullptr, wc.hInstance, nullptr);
+        0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
     g_overlayPositionValid = false;
     if (g_overlay && gpuComposition &&
         !SetLayeredWindowAttributes(g_overlay, 0, 255, LWA_ALPHA)) {
@@ -1222,8 +1250,8 @@ void RenderWhiteboard() {
         presented = UpdateLayeredWindow(g_overlay, nullptr, &origin, &size,
             g_surface.dc, &source, 0, &blend, ULW_ALPHA) != FALSE;
         if (presented) {
-            SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y,
-                width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetOverlayWindowPos(origin.x, origin.y, width, height,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
     }
     if (!presented) {
@@ -1325,8 +1353,8 @@ bool RenderDropAnimation(ULONGLONG now) {
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!UpdateLayeredWindow(g_overlay, nullptr, &origin, &size,
             g_surface.dc, &source, 0, &blend, ULW_ALPHA)) return false;
-    SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y, width, height,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetOverlayWindowPos(origin.x, origin.y, width, height,
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW);
     return true;
 }
 
@@ -1752,7 +1780,7 @@ void RenderGrid() {
         g_lastSceneHash = sceneHash;
         g_hasLastScene = true;
         g_lastFrameWasAnimated = timedAnimationActive;
-        SetWindowPos(g_overlay, HWND_BOTTOM, surfaceOrigin.x, surfaceOrigin.y,
+        SetOverlayWindowPos(surfaceOrigin.x, surfaceOrigin.y,
             size.cx, size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         g_hasLastScene = false;
