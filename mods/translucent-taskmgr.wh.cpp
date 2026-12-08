@@ -23,8 +23,9 @@ Requires Windows 11 22H2 or later, with transparency effects on. Like every acry
 opaque while inactive.
 
 Notes:
-- If the mod is enabled while Task Manager is open and maximized, the header of the page shown
-  becomes transparent after the next page switch.
+- If the mod is enabled while Task Manager is open, the window is made one pixel wider for a moment
+  to find the page shown. When it is minimized, maximized or snapped, the header of that page
+  becomes transparent after the next page switch instead.
 - Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
   the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).
 
@@ -35,8 +36,9 @@ How it works:
   a 32-bit buffer instead, its alpha rebuilt (list background -> translucent tint), and copied into
   the main window, whose extended DWM frame keeps per-pixel alpha.
 - Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
-  positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the rows of
-  Processes, Details and Services use Segoe UI Variable 17 px, weight 500 (a setting).
+  positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the GDI text
+  Task Manager creates in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
+  Variable 17 px, weight 500 (a setting).
 - The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
   content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).
 - Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
@@ -103,7 +105,7 @@ constexpr UINT_PTR kSubclassId = 0x7467;  // 'tg'
 // Windows subclassed by the mod. A subclass can only be removed on its window's thread, so on unload
 // each is sent kUnsubclassMessage; a callback left behind would run in the unloaded module.
 std::unordered_set<HWND> g_subclassed;  // Guarded by g_mutex (declared below).
-const UINT kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
+UINT kUnsubclassMessage;  // Registered in Wh_ModInit, not under the loader lock.
 int g_tintAlpha = 50;   // Setting: opacity of the list background tint.
 bool g_rowFont = true;  // Setting: replace the row font.
 
@@ -127,8 +129,9 @@ struct ListSurface {
 // Recursive: Direct2D, drawing text under the lock, calls the hooked GetDC/ReleaseDC.
 std::recursive_mutex g_mutex;
 
-// Set at the start of Wh_ModUninit. Windhawk has already removed the function hooks by then; this
-// stops the subclass procedures and the present timer from changing anything during the undo.
+// Set in Wh_ModBeforeUninit, while the hooks are still installed: from then on the subclass
+// procedures, the present timer and the refresh thread stop, so nothing calls a trampoline after
+// Windhawk removes the hooks (before Wh_ModUninit).
 std::atomic<bool> g_unloading;
 
 // What Task Manager itself asked for on the main window, put back on unload. UI thread.
@@ -372,7 +375,7 @@ void ExcludeChildren(HDC dc, HWND list, HWND main) {
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR);
 
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
-DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
+DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = DwmSetWindowAttribute;
 using DwmExtendFrameIntoClientArea_t = decltype(&DwmExtendFrameIntoClientArea);
 DwmExtendFrameIntoClientArea_t DwmExtendFrameIntoClientArea_Original = DwmExtendFrameIntoClientArea;
 
@@ -422,6 +425,9 @@ void FlushClears(HWND main) {
 
 void CALLBACK PresentPending(HWND main, UINT, UINT_PTR id, DWORD) {
     KillTimer(main, id);
+    if (g_unloading) {
+        return;
+    }
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     FlushClears(main);
     for (auto& [list, s] : g_surfaces) {
@@ -435,9 +441,12 @@ void CALLBACK PresentPending(HWND main, UINT, UINT_PTR id, DWORD) {
 // On theme changes Task Manager rebuilds the window frame (SWP_FRAMECHANGED), which wipes the pages
 // copied into the main window, and then its UI thread is busy restyling XAML for about half a second:
 // nothing repaints, so the pages would stay empty. The finished images are copied again from a
-// worker thread meanwhile. Owned by the mod: stopped and joined in Wh_ModUninit.
+// worker thread meanwhile. Owned by the mod: stopped and joined in Wh_ModBeforeUninit, while the
+// hooks it calls through are still installed.
 constexpr DWORD kRefreshDuration = 1500;  // ms
 constexpr DWORD kRefreshInterval = 16;    // ms, one frame
+// Started on the UI thread, stopped on Windhawk's thread: both under g_refreshLock.
+std::mutex g_refreshLock;
 HANDLE g_refreshThread;
 HANDLE g_refreshStop;  // Manual-reset event: set on unload.
 std::atomic<DWORD> g_refreshUntil;
@@ -453,7 +462,7 @@ void RefreshAll(HWND main) {
 
 DWORD WINAPI RefreshThread(LPVOID param) {
     HWND main = static_cast<HWND>(param);
-    while (WaitForSingleObject(g_refreshStop, kRefreshInterval) == WAIT_TIMEOUT &&
+    while (WaitForSingleObject(g_refreshStop, kRefreshInterval) == WAIT_TIMEOUT && !g_unloading &&
            int(g_refreshUntil - GetTickCount()) > 0) {
         RefreshAll(main);
     }
@@ -461,6 +470,10 @@ DWORD WINAPI RefreshThread(LPVOID param) {
 }
 
 void ScheduleRefresh(HWND main) {
+    std::lock_guard<std::mutex> lock(g_refreshLock);
+    if (g_unloading) {
+        return;  // Checked under the lock: StopRefresh cannot have run in between.
+    }
     g_refreshUntil = GetTickCount() + kRefreshDuration;
     if (g_refreshThread && WaitForSingleObject(g_refreshThread, 0) == WAIT_TIMEOUT) {
         return;  // Still running; the deadline was extended.
@@ -493,6 +506,8 @@ void RemoveSubclasses() {
 }
 
 void StopRefresh() {
+    std::lock_guard<std::mutex> lock(g_refreshLock);
+    g_unloading = true;
     if (g_refreshThread) {
         SetEvent(g_refreshStop);
         WaitForSingleObject(g_refreshThread, INFINITE);
@@ -555,6 +570,9 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
         RemoveWindowSubclass(hwnd, MainSubclass, kSubclassId);
         RestoreMain(hwnd);
         return 0;
+    }
+    if (g_unloading && msg != WM_NCDESTROY) {
+        return DefSubclassProc(hwnd, msg, wp, lp);  // Until the unsubclass message arrives.
     }
     switch (msg) {
         case WM_PAINT: {
@@ -959,9 +977,13 @@ std::shared_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const REC
 // a black mask in a scratch bitmap and turns it into coloured alpha itself. Taking the text out of
 // that mask leaves nothing to show, so such calls are left to GDI.
 // Its address range is compared with the stack: no loader lock per frame.
+// uxtheme's image range, looked up until it is loaded. Atomics: any painting thread may set it.
+std::atomic<const char*> g_uxThemeBegin;
+std::atomic<const char*> g_uxThemeEnd;
+
 bool CalledFromUxTheme() {
-    static const char* begin;
-    static const char* end;
+    const char* begin = g_uxThemeBegin.load(std::memory_order_acquire);
+    const char* end = g_uxThemeEnd.load(std::memory_order_relaxed);
     if (!begin) {
         auto* base = reinterpret_cast<const char*>(GetModuleHandleW(L"uxtheme.dll"));
         if (!base) {
@@ -969,8 +991,10 @@ bool CalledFromUxTheme() {
         }
         auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
         auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-        end = base + nt->OptionalHeader.SizeOfImage;
         begin = base;
+        end = base + nt->OptionalHeader.SizeOfImage;
+        g_uxThemeEnd.store(end, std::memory_order_relaxed);
+        g_uxThemeBegin.store(begin, std::memory_order_release);
     }
     void* frames[24];
     USHORT count = RtlCaptureStackBackTrace(1, ARRAYSIZE(frames), frames, nullptr);
@@ -1415,6 +1439,9 @@ void SubclassMain(HWND hwnd) {
 // Applied as soon as the main window exists, so it never shows its opaque first frames. Task
 // Manager creates it through CreateWindowInBand(Ex), other windows go through CreateWindowExW.
 void OnWindowCreated(HWND hwnd) {
+    if (g_unloading) {
+        return;
+    }
     if (!hwnd) {
         return;
     }
@@ -1703,8 +1730,8 @@ void** WINAPI ContentFrame_Hook(void* self, void** result) {
 // ContentFrame() is not called again until the next one. The pages' MeasureOverride is (two folded
 // templates cover all of them), so the Frame is found as the ancestor of the page measured. UI thread.
 bool g_findFrame = false;
-constexpr UINT_PTR kFindPageTimer = 0x7467;
-constexpr UINT_PTR kRestoreSizeTimer = 0x7468;
+constexpr UINT_PTR kFindPageTimer = 0x7469;
+constexpr UINT_PTR kRestoreSizeTimer = 0x746A;
 constexpr UINT kFindPageTimeout = 250;
 HWND g_resizedMain;
 RECT g_resizedFrom;
@@ -1723,18 +1750,18 @@ void FindFrameAbove(wux::DependencyObject element) {
     }
 }
 
-// Size MeasureOverride(Size const&) const of C++/WinRT's IFrameworkElementOverridesT, returned
-// through a hidden result pointer. Like the original, the composed XAML object is read from this + 8.
-using MeasureOverride_t = void*(WINAPI*)(void* self, void* result, const void* availableSize);
+// int32_t MeasureOverride(Size, Size*) of C++/WinRT's produce<Page, IFrameworkElementOverrides>, the
+// ABI method XAML calls: self is the page's IFrameworkElementOverrides pointer.
+using MeasureOverride_t = int32_t(WINAPI*)(void* self, winrt::Windows::Foundation::Size available, void* result);
 
 void OnMeasure(void* self) {
     if (!g_findFrame || g_unloading) {
         return;
     }
     try {
-        winrt::Windows::Foundation::IInspectable inner{nullptr};
-        winrt::copy_from_abi(inner, *reinterpret_cast<void**>(static_cast<char*>(self) + 8));
-        if (auto element = inner.try_as<wux::DependencyObject>()) {
+        winrt::Windows::Foundation::IInspectable page{nullptr};
+        winrt::copy_from_abi(page, self);
+        if (auto element = page.try_as<wux::DependencyObject>()) {
             FindFrameAbove(element);
         }
     } catch (...) {
@@ -1743,27 +1770,27 @@ void OnMeasure(void* self) {
 }
 
 MeasureOverride_t MeasureProcesses_Original;
-void* WINAPI MeasureProcesses_Hook(void* self, void* result, const void* availableSize) {
-    void* returned = MeasureProcesses_Original(self, result, availableSize);
+int32_t WINAPI MeasureProcesses_Hook(void* self, winrt::Windows::Foundation::Size available, void* result) {
+    int32_t hr = MeasureProcesses_Original(self, available, result);
     OnMeasure(self);
-    return returned;
+    return hr;
 }
 
 MeasureOverride_t MeasurePerformance_Original;
-void* WINAPI MeasurePerformance_Hook(void* self, void* result, const void* availableSize) {
-    void* returned = MeasurePerformance_Original(self, result, availableSize);
+int32_t WINAPI MeasurePerformance_Hook(void* self, winrt::Windows::Foundation::Size available, void* result) {
+    int32_t hr = MeasurePerformance_Original(self, available, result);
     OnMeasure(self);
-    return returned;
+    return hr;
 }
 
 bool HookPageLoaded() {
     WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {{LR"(public: struct winrt::Windows::UI::Xaml::Controls::Frame __cdecl winrt::TaskManagerApp::implementation::NavigationControl::ContentFrame(void))"},
          &ContentFrame_Original, ContentFrame_Hook},
-        // Optional, for loading into a running Task Manager. The names Windhawk gives end with a space.
-        {{LR"(public: __cdecl winrt::Windows::UI::Xaml::IFrameworkElementOverridesT<struct winrt::TaskManagerApp::implementation::ProcessesPage>::MeasureOverride(struct winrt::Windows::Foundation::Size const &)const )"},
+        // Optional, for loading into a running Task Manager. Folded: together they cover every page.
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::ProcessesPage,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &MeasureProcesses_Original, MeasureProcesses_Hook, true},
-        {{LR"(public: __cdecl winrt::Windows::UI::Xaml::IFrameworkElementOverridesT<struct winrt::TaskManagerApp::implementation::PerformancePage>::MeasureOverride(struct winrt::Windows::Foundation::Size const &)const )"},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::PerformancePage,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &MeasurePerformance_Original, MeasurePerformance_Hook, true},
     };
     if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), taskmgrExeHooks, ARRAYSIZE(taskmgrExeHooks))) {
@@ -1791,9 +1818,17 @@ void CALLBACK PutSizeBackNow(HWND, UINT, UINT_PTR, DWORD) {
     PutSizeBack();
 }
 
+// Snapped: a programmatic resize may drop the snap state. user32 export, not in the SDK headers.
+bool IsSnapped(HWND hwnd) {
+    using IsWindowArranged_t = BOOL(WINAPI*)(HWND);
+    static auto isWindowArranged = reinterpret_cast<IsWindowArranged_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "IsWindowArranged"));
+    return isWindowArranged && isWindowArranged(hwnd);
+}
+
 void CALLBACK FindPageNow(HWND main, UINT, UINT_PTR id, DWORD) {
     KillTimer(main, id);
-    if (g_unloading || IsIconic(main) || IsZoomed(main) || g_resizedMain) {
+    if (g_unloading || IsIconic(main) || IsZoomed(main) || IsSnapped(main) || g_resizedMain) {
         return;  // The header turns transparent at the next page switch.
     }
     GetWindowRect(main, &g_resizedFrom);
@@ -1831,7 +1866,9 @@ void Restore() {
                 }
             }
         }
-        for (auto& cleared : g_brushes) {
+        // Reversed: a retried clear records a brush again, after it was already made transparent.
+        for (auto it = g_brushes.rbegin(); it != g_brushes.rend(); ++it) {
+            auto& cleared = *it;
             if (auto brush = cleared.brush.get()) {
                 brush.Color(cleared.color);
             }
@@ -1887,7 +1924,7 @@ HWND FindMainWindow() {
     return main;
 }
 
-const UINT kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
+UINT kSetUpMessage;  // Registered in Wh_ModInit.
 
 void SetUpRunningTaskManager() {
     HWND main = FindMainWindow();
@@ -1931,6 +1968,8 @@ void HookExport(HMODULE module, const char* name, T hook, T* original) {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
+    kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
     g_tintAlpha = std::clamp(Wh_GetIntSetting(L"tintOpacity"), 0, 255);
     g_rowFont = Wh_GetIntSetting(L"rowFont") != 0;
     // gdi32 forwards these to gdi32full, which every GUI process has loaded.
@@ -1964,6 +2003,10 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     SetUpRunningTaskManager();
+}
+
+void Wh_ModBeforeUninit() {
+    StopRefresh();  // Sets g_unloading under the refresh lock; the refresh presents call trampolines.
 }
 
 void Wh_ModUninit() {
