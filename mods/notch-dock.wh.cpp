@@ -2210,7 +2210,7 @@ static std::vector<LApp*> g_lapps;
 struct IconJob {
     std::vector<LApp*> items;
     volatile LONG next = 0;
-    int px = 38;
+    int px = 34;
 };
 static IconJob* g_iconJob = nullptr;
 static HANDLE g_iconThreads[3] = {};
@@ -2230,9 +2230,12 @@ static std::wstring g_query;
 static bool g_lnOpen = false;
 static Spring g_ln;
 static float g_lnScroll = 0, g_lnScrollT = 0;
-static int g_lnHover = -1, g_lnPress = -1;
-static const float LW = 520, LH = 500, LCELL_W = 80, LCELL_H = 86, LGRID_TOP = 66, LICON = 38, LHDR = 26;
-static const int LCOLS = 6;
+static int g_lnHover = -1, g_lnPress = -1, g_lnSel = -1;
+static int g_lnBtnHover = 0, g_lnBtnPress = 0;  // 0 = none, 1 = restart, 2 = shutdown, 3 = clear search
+static float g_lnBtnHz[2] = {};
+static bool g_lnScrollDrag = false, g_lnScrollHover = false;
+static const float LW = 520, LH = 500, LPAD = 25, LCELL_W = 94, LCELL_H = 82, LGRID_TOP = 66, LICON = 34, LHDR = 28, LSEC_GAP = 12;
+static const int LCOLS = 5;
 
 // apps pinned to the Start menu (ids from shell:AppsFolder), kept in the mod's own storage
 static std::vector<std::wstring> g_lpins;
@@ -2517,6 +2520,7 @@ static void FilterLauncher() {
     }
     g_lnScrollT = 0;
     g_lnHover = g_lnPress = -1;
+    g_lnSel = (!g_query.empty() && !g_lview.empty()) ? 0 : -1;
     g_dockDirty = true;
 }
 
@@ -2555,7 +2559,9 @@ static void CloseLauncher() {
     g_lnOpen = false;
     g_lnFocused = false;
     g_ln.t = 0;
-    g_lnHover = g_lnPress = -1;
+    g_lnHover = g_lnPress = g_lnSel = -1;
+    g_lnBtnHover = g_lnBtnPress = 0;
+    g_lnScrollDrag = g_lnScrollHover = false;
 }
 
 static void ToggleLauncher() {
@@ -2568,9 +2574,14 @@ static void LaunchLApp(LApp* a) {
     CloseLauncher();
 }
 
+static void PowerAction(bool restart) {
+    CloseLauncher();
+    ShellExecuteW(nullptr, nullptr, L"shutdown.exe", restart ? L"/r /t 0" : L"/s /t 0", nullptr, SW_HIDE);
+}
+
 struct LLayout {
     float left, top, s, gridTop, gridBottom;
-    Gdiplus::RectF search;
+    Gdiplus::RectF search, btnClear, btnRestart, btnPower, scrollTrack;
 };
 
 static LLayout GetLLayout() {
@@ -2578,16 +2589,31 @@ static LLayout GetLLayout() {
     float s = L.s = Scale();
     L.left = g_dock.w / 2.0f - LW * s / 2;
     L.top = g_dock.h - (SlabH() + LH) * s;
-    L.search = Gdiplus::RectF(L.left + 20 * s, L.top + 18 * s, (LW - 40) * s, 34 * s);
+    float barY = L.top + 18 * s, barH = 34 * s, btnSz = 34 * s, btnGap = 6 * s;
+    float rightEdge = L.left + (LW - LPAD) * s;
+    L.btnPower = Gdiplus::RectF(rightEdge - btnSz, barY, btnSz, btnSz);
+    L.btnRestart = Gdiplus::RectF(L.btnPower.X - btnGap - btnSz, barY, btnSz, btnSz);
+    L.search = Gdiplus::RectF(L.left + LPAD * s, barY, (L.btnRestart.X - 10 * s) - (L.left + LPAD * s), barH);
+    L.btnClear = Gdiplus::RectF(L.search.GetRight() - 28 * s, L.search.Y + 3 * s, 24 * s, L.search.Height - 6 * s);
     L.gridTop = L.top + LGRID_TOP * s;
-    L.gridBottom = g_dock.h - (SlabH() + 4) * s;
+    L.gridBottom = g_dock.h - (SlabH() + 6) * s;
+    L.scrollTrack = Gdiplus::RectF(L.left + (LW - 16) * s, L.gridTop + 4 * s, 14 * s, (L.gridBottom - L.gridTop) - 10 * s);
     return L;
 }
 
-// content height of the pinned block (header + rows), 0 when nothing is pinned or while searching
+static int HitLauncherBtn(int x, int y) {
+    if (!g_lnOpen || g_ln.x < 0.6f) return 0;
+    LLayout L = GetLLayout();
+    if (L.btnRestart.Contains((float)x, (float)y)) return 1;
+    if (L.btnPower.Contains((float)x, (float)y)) return 2;
+    if (!g_query.empty() && L.btnClear.Contains((float)x, (float)y)) return 3;
+    return 0;
+}
+
+// content height of the pinned block (header + rows + section gap), 0 when nothing is pinned or while searching
 static float LPinH() {
     if (!g_query.empty() || g_lnPin <= 0) return 0;
-    return LHDR + ((g_lnPin + LCOLS - 1) / LCOLS) * LCELL_H;
+    return LHDR + ((g_lnPin + LCOLS - 1) / LCOLS) * LCELL_H + LSEC_GAP;
 }
 
 // top of cell i inside the scrolling content, logical px
@@ -2647,8 +2673,8 @@ static void OnLauncherScanDone(std::vector<LApp*>* fresh) {
 
 static Gdiplus::RectF LCell(const LLayout& L, int i) {
     float s = L.s;
-    return Gdiplus::RectF(L.left + (20 + LCellCol(i) * LCELL_W) * s, L.gridTop + (LCellY(i) - g_lnScroll) * s,
-                          LCELL_W * s, (LCELL_H - 6) * s);
+    return Gdiplus::RectF(L.left + (LPAD + LCellCol(i) * LCELL_W) * s, L.gridTop + (LCellY(i) - g_lnScroll) * s,
+                          (LCELL_W - 4) * s, (LCELL_H - 4) * s);
 }
 
 static int HitLauncher(int x, int y) {
@@ -2665,6 +2691,87 @@ static void ScrollLauncher(int wheel) {
     g_lnScrollT = fminf(fmaxf(g_lnScrollT - wheel / 120.0f * LCELL_H, 0.0f), LMaxScroll(L));
 }
 
+static void ScrollFromY(int y) {
+    LLayout L = GetLLayout();
+    float maxS = LMaxScroll(L);
+    if (maxS <= 0.5f) return;
+    float frac = Clamp01(((float)y - L.scrollTrack.Y) / fmaxf(L.scrollTrack.Height, 1.0f));
+    g_lnScrollT = frac * maxS;
+    g_dockDirty = true;
+}
+
+static void EnsureSelVisible() {
+    if (g_lnSel < 0 || g_lnSel >= (int)g_lview.size()) return;
+    LLayout L = GetLLayout();
+    float viewH = (L.gridBottom - L.gridTop) / L.s;
+    float top = LCellY(g_lnSel) - 10;
+    float bot = LCellY(g_lnSel) + LCELL_H + 14;
+    if (top < g_lnScrollT) g_lnScrollT = fmaxf(0.0f, top);
+    else if (bot > g_lnScrollT + viewH) g_lnScrollT = fminf(LMaxScroll(L), bot - viewH);
+}
+
+static void MoveLauncherSel(WPARAM vk, bool shift) {
+    int n = (int)g_lview.size();
+    if (n <= 0) return;
+    if (g_lnSel < 0 || g_lnSel >= n) {
+        g_lnSel = (vk == VK_UP || vk == VK_END || (vk == VK_TAB && shift)) ? n - 1 : 0;
+        EnsureSelVisible();
+        g_dockDirty = true;
+        return;
+    }
+    int cur = g_lnSel;
+    if (vk == VK_RIGHT || (vk == VK_TAB && !shift)) {
+        cur = (cur + 1) % n;
+    } else if (vk == VK_LEFT || (vk == VK_TAB && shift)) {
+        cur = (cur - 1 + n) % n;
+    } else if (vk == VK_HOME) {
+        cur = 0;
+    } else if (vk == VK_END) {
+        cur = n - 1;
+    } else if (vk == VK_PRIOR) {
+        cur = max(0, cur - LCOLS * 4);
+    } else if (vk == VK_NEXT) {
+        cur = min(n - 1, cur + LCOLS * 4);
+    } else if (vk == VK_DOWN || vk == VK_UP) {
+        int dir = (vk == VK_DOWN) ? 1 : -1;
+        int col = LCellCol(cur);
+        bool inPin = g_query.empty() && cur < g_lnPin;
+        int secStart = inPin ? 0 : (g_query.empty() ? g_lnPin : 0);
+        int secEnd = inPin ? g_lnPin : n;
+        int next = cur + dir * LCOLS;
+        if (next >= secStart && next < secEnd) {
+            cur = next;
+        } else if (dir > 0 && inPin && g_lnPin < n) {
+            cur = min(n - 1, g_lnPin + col);
+        } else if (dir < 0 && !inPin && g_query.empty() && g_lnPin > 0) {
+            int lastRowStart = ((g_lnPin - 1) / LCOLS) * LCOLS;
+            cur = min(g_lnPin - 1, lastRowStart + col);
+        } else {
+            cur = dir > 0 ? secEnd - 1 : secStart;
+        }
+    }
+    g_lnSel = cur;
+    EnsureSelVisible();
+    g_dockDirty = true;
+}
+
+static void PasteIntoSearch() {
+    if (!OpenClipboard(g_dock.hwnd)) return;
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    if (h) {
+        PCWSTR t = (PCWSTR)GlobalLock(h);
+        if (t) {
+            for (; *t && g_query.size() < 80; ++t) {
+                if (*t == L'\r' || *t == L'\n') break;
+                if (*t >= 32) g_query.push_back(*t);
+            }
+            GlobalUnlock(h);
+            FilterLauncher();
+        }
+    }
+    CloseClipboard();
+}
+
 static void RenderLauncher(Gdiplus::Graphics& g, float open) {
     using namespace Gdiplus;
     float a = Clamp01((open - 0.5f) / 0.5f);
@@ -2677,7 +2784,7 @@ static void RenderLauncher(Gdiplus::Graphics& g, float open) {
     g.SetTransform(&m);
     Color white(255, 255, 255, 255);
 
-    // search line
+    // search line (clean original style)
     FillRound(g, Color(A8(0.075f * a), 255, 255, 255), L.search, 11 * s);
     {
         float mx = L.search.X + 17 * s, my = L.search.Y + L.search.Height / 2;
@@ -2687,22 +2794,73 @@ static void RenderLauncher(Gdiplus::Graphics& g, float open) {
         p.AddLine(2.4f, 2.0f, 5.2f, 4.8f);
         StrokeIn(g, p, mx, my, s, Fade(white, 0.55f * a));
     }
-    RectF tr(L.search.X + 32 * s, L.search.Y, L.search.Width - 44 * s, L.search.Height);
+    RectF tr(L.search.X + 34 * s, L.search.Y, L.search.Width - (g_query.empty() ? 46 : 64) * s, L.search.Height);
+    bool caretVis = ((GetTickCount64() / 530) % 2 == 0) && GetForegroundWindow() == g_dock.hwnd;
     if (g_query.empty()) {
-        Text(g, L"Search", g_ffText, 13 * s, tr, Fade(white, 0.35f * a));
-        if ((GetTickCount64() / 530) % 2 == 0 && GetForegroundWindow() == g_dock.hwnd)
-            Text(g, L"|", g_ffText, 13 * s, RectF(tr.X - 5 * s, tr.Y, 10 * s, tr.Height), Fade(white, 0.9f * a));
-    } else
-        Text(g, g_query + ((GetTickCount64() / 530) % 2 ? L"" : L"|"), g_ffText, 13 * s, tr, Fade(white, 0.92f * a));
+        if (caretVis) {
+            SolidBrush cb(Fade(white, 0.85f * a));
+            g.FillRectangle(&cb, RectF(tr.X - 2.0f * s, L.search.Y + 9 * s, 1.3f * s, L.search.Height - 18 * s));
+        }
+        Text(g, L"Search", g_ffText, 13 * s, RectF(tr.X + 2 * s, tr.Y, tr.Width - 2 * s, tr.Height),
+             Fade(white, 0.35f * a));
+    } else {
+        Text(g, g_query + (caretVis ? L"|" : L""), g_ffText, 13 * s, tr, Fade(white, 0.92f * a));
+        float cx = L.btnClear.X + L.btnClear.Width / 2, cy = L.btnClear.Y + L.btnClear.Height / 2;
+        if (g_lnBtnHover == 3) FillRound(g, Color(A8(0.12f * a), 255, 255, 255), L.btnClear, 7 * s);
+        GraphicsPath xp;
+        xp.AddLine(-3.5f, -3.5f, 3.5f, 3.5f);
+        xp.StartFigure();
+        xp.AddLine(3.5f, -3.5f, -3.5f, 3.5f);
+        StrokeIn(g, xp, cx, cy, s, Fade(white, (g_lnBtnHover == 3 ? 0.9f : 0.45f) * a));
+    }
+
+    // restart & power buttons next to search
+    {
+        float rh = g_lnBtnHz[0], ph = g_lnBtnHz[1];
+        if (rh > 0.005f) {
+            float al = (0.09f + (g_lnBtnPress == 1 ? 0.05f : 0.0f)) * rh * a;
+            FillRound(g, Color(A8(al), 255, 255, 255), L.btnRestart, 10 * s);
+        }
+        {
+            float cx = L.btnRestart.X + L.btnRestart.Width / 2, cy = L.btnRestart.Y + L.btnRestart.Height / 2;
+            GraphicsPath p;
+            p.AddArc(-5.2f, -5.2f, 10.4f, 10.4f, 25.0f, 290.0f);
+            p.StartFigure();
+            p.AddLine(3.7f, -6.3f, 4.1f, -3.3f);
+            p.AddLine(4.1f, -3.3f, 1.0f, -3.7f);
+            StrokeIn(g, p, cx, cy, s, Fade(white, (0.55f + 0.37f * rh) * a));
+        }
+        if (ph > 0.005f) {
+            float al = (0.15f + (g_lnBtnPress == 2 ? 0.06f : 0.0f)) * ph * a;
+            FillRound(g, Color(A8(al), 255, 78, 78), L.btnPower, 10 * s);
+        }
+        {
+            float cx = L.btnPower.X + L.btnPower.Width / 2, cy = L.btnPower.Y + L.btnPower.Height / 2;
+            GraphicsPath p;
+            p.AddArc(-5.2f, -5.2f, 10.4f, 10.4f, -55.0f, 290.0f);
+            p.StartFigure();
+            p.AddLine(0.0f, -6.4f, 0.0f, -1.1f);
+            Color pc(255, 255, (BYTE)lroundf(Lerp(255, 110, ph)), (BYTE)lroundf(Lerp(255, 110, ph)));
+            StrokeIn(g, p, cx, cy, s, Fade(pc, (0.55f + 0.40f * ph) * a));
+        }
+    }
 
     // grid
-    g.SetClip(RectF(L.left, L.gridTop - 2 * s, LW * s, L.gridBottom - L.gridTop + 2 * s), CombineModeIntersect);
+    float viewH = L.gridBottom - L.gridTop;
+    g.SetClip(RectF(L.left, L.gridTop, LW * s, viewH), CombineModeIntersect);
     if (g_query.empty()) {
-        // section titles scroll with the grid
-        RectF hp(L.left + 24 * s, L.gridTop + (0 - g_lnScroll) * s, 200 * s, LHDR * s);
-        RectF ha(L.left + 24 * s, L.gridTop + (LPinH() - g_lnScroll) * s, 200 * s, LHDR * s);
-        if (g_lnPin > 0) Text(g, L"Pinned", g_ffSemi, 12.5f * s, hp, Fade(white, 0.85f * a));
-        Text(g, L"All", g_ffSemi, 12.5f * s, ha, Fade(white, 0.85f * a));
+        // subtle section headers + divider between Pinned and All
+        float lx = L.left + (LPAD + 4) * s;
+        float rw = (LW - LPAD * 2 - 8) * s;
+        if (g_lnPin > 0) {
+            RectF hp(lx, L.gridTop + (2 - g_lnScroll) * s, 160 * s, (LHDR - 4) * s);
+            Text(g, L"Pinned", g_ffSemi, 11.0f * s, hp, Fade(white, 0.42f * a));
+            float sepY = L.gridTop + (LPinH() - LSEC_GAP * 0.55f - g_lnScroll) * s;
+            SolidBrush sb(Color(A8(0.08f * a), 255, 255, 255));
+            g.FillRectangle(&sb, RectF(lx, roundf(sepY), rw, 1.0f * s));
+        }
+        RectF ha(lx, L.gridTop + (LPinH() + 2 - g_lnScroll) * s, 160 * s, (LHDR - 4) * s);
+        Text(g, L"All apps", g_ffSemi, 11.0f * s, ha, Fade(white, 0.42f * a));
     }
     int n = g_lIconPx > 0 ? g_lIconPx : (int)lroundf(LICON * s);
     g.SetInterpolationMode(InterpolationModeBilinear);
@@ -2710,24 +2868,76 @@ static void RenderLauncher(Gdiplus::Graphics& g, float open) {
         RectF c = LCell(L, i);
         if (c.GetBottom() < L.gridTop - 4 * s || c.Y > L.gridBottom + 4 * s) continue;
         LApp* ap = g_lview[i];
-        if (i == g_lnHover) FillRound(g, Color(A8((g_lnPress == i ? 0.11f : 0.07f) * a), 255, 255, 255), c, 14 * s);
+        bool hov = (i == g_lnHover), sel = (i == g_lnSel);
+        if (hov || sel) {
+            float bgAl = (g_lnPress == i ? 0.13f : (sel ? 0.095f : 0.075f)) * a;
+            FillRound(g, Color(A8(bgAl), 255, 255, 255), c, 13 * s);
+            GraphicsPath hp;
+            RoundPath(hp, RectF(c.X + 0.5f, c.Y + 0.5f, c.Width - 1.0f, c.Height - 1.0f), 13 * s);
+            Pen hpen(Color(A8((sel ? 0.24f : 0.075f) * a), 255, 255, 255), (sel ? 1.25f : 1.0f) * s);
+            g.DrawPath(&hpen, &hp);
+        }
         bool ready = InterlockedCompareExchange(&ap->ready, 0, 0) != 0;
         RectF ir(roundf(c.X + (c.Width - n) / 2), roundf(c.Y + 10 * s), (float)n, (float)n);
         if (ready && ap->icon) {
             DrawBitmapAlpha(g, ap->icon, ir, a);
         } else {
-            FillRound(g, Color(A8(a), 38, 38, 40), ir, n * 0.26f);
+            FillRound(g, Color(A8(a), 34, 34, 38), ir, n * 0.28f);
             if (ready && !ap->name.empty()) {
-                Text(g, ap->name.substr(0, 1), g_ffSemi, n * 0.44f, ir, Fade(white, 0.82f * a), StringAlignmentCenter);
+                Text(g, ap->name.substr(0, 1), g_ffSemi, n * 0.42f, ir, Fade(white, 0.80f * a), StringAlignmentCenter);
             }
         }
-        Text(g, ap->name, g_ffText, 11 * s, RectF(c.X + 4 * s, c.Y + 54 * s, c.Width - 8 * s, 18 * s),
-             Fade(white, 0.78f * a), StringAlignmentCenter);
+        Text(g, ap->name, g_ffText, 10.5f * s, RectF(c.X + 4 * s, c.Y + 50 * s, c.Width - 8 * s, 18 * s),
+             Fade(white, ((hov || sel) ? 0.96f : 0.72f) * a), StringAlignmentCenter);
     }
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     if (g_lview.empty())
-        Text(g, g_lnScanning ? L"Loading apps..." : L"No results", g_ffText, 12.5f * s,
-             RectF(L.left, L.gridTop + 30 * s, LW * s, 24 * s), Fade(white, 0.4f * a), StringAlignmentCenter);
+        Text(g, g_lnScanning ? L"Loading apps..." : L"No results", g_ffText, 12.0f * s,
+             RectF(L.left, L.gridTop + 34 * s, LW * s, 24 * s), Fade(white, 0.38f * a), StringAlignmentCenter);
+
+    // soft top/bottom edge fades so scrolled rows melt cleanly into black
+    if (g_lnScroll > 1.0f) {
+        float fh = 14 * s;
+        RectF fr(L.left, L.gridTop - 1, LW * s, fh + 1);
+        LinearGradientBrush fb(PointF(0, L.gridTop), PointF(0, L.gridTop + fh), Color(255, 0, 0, 0), Color(0, 0, 0, 0));
+        g.FillRectangle(&fb, fr);
+    }
+    {
+        float fh = 18 * s;
+        RectF fr(L.left, L.gridBottom - fh, LW * s, fh + 2);
+        LinearGradientBrush fb(PointF(0, L.gridBottom - fh), PointF(0, L.gridBottom), Color(0, 0, 0, 0), Color(255, 0, 0, 0));
+        g.FillRectangle(&fb, fr);
+    }
+    // interactive overlay scrollbar
+    {
+        float maxS = LMaxScroll(L);
+        if (maxS > 1.0f) {
+            float totalH = LContentH();
+            float trackH = L.scrollTrack.Height;
+            float thumbH = fmaxf(28 * s, trackH * ((viewH / s) / fmaxf(totalH, 1.0f)));
+            float frac = Clamp01(g_lnScroll / maxS);
+            float ty = L.scrollTrack.Y + (trackH - thumbH) * frac;
+            bool activeSb = g_lnScrollDrag || g_lnScrollHover;
+            float sw = (activeSb ? 5.0f : 3.0f) * s;
+            float sx = L.left + (LW - (activeSb ? 11.0f : 10.0f)) * s;
+            FillRound(g, Color(A8((activeSb ? 0.36f : 0.18f) * a), 255, 255, 255), RectF(sx, ty, sw, thumbH), sw / 2);
+        }
+    }
+    // tooltip pill for Restart / Shut down
+    if (g_lnBtnHover == 1 || g_lnBtnHover == 2) {
+        g.ResetClip();
+        PCWSTR tip = g_lnBtnHover == 1 ? L"Restart" : L"Shut down";
+        RectF anchor = g_lnBtnHover == 1 ? L.btnRestart : L.btnPower;
+        float tw = (g_lnBtnHover == 1 ? 58 : 72) * s, th = 22 * s;
+        float tx = fminf(anchor.X + anchor.Width / 2 - tw / 2, L.left + (LW - 12) * s - tw);
+        RectF trTip(tx, anchor.GetBottom() + 4 * s, tw, th);
+        FillRound(g, Color(A8(0.92f * a), 24, 24, 28), trTip, 7 * s);
+        GraphicsPath tp;
+        RoundPath(tp, trTip, 7 * s);
+        Pen tpen(Color(A8(0.14f * a), 255, 255, 255), 1.0f * s);
+        g.DrawPath(&tpen, &tp);
+        Text(g, tip, g_ffText, 10.5f * s, trTip, Fade(white, 0.90f * a), StringAlignmentCenter);
+    }
     g.ResetTransform();
 }
 
@@ -3641,6 +3851,8 @@ static bool StepDock(float dt) {
     anim |= g_reveal.Step(dt, showing ? 130.0f : (g_startOpen ? 380.0f : 200.0f), 1.0f);
     anim |= g_ln.Step(dt, g_ln.t > 0.5f ? 130.0f : 200.0f, 1.0f);
     anim |= Follow(g_lnScroll, g_lnScrollT, dt, 18);
+    anim |= Follow(g_lnBtnHz[0], g_lnBtnHover == 1 ? 1.0f : 0.0f, dt, 14);
+    anim |= Follow(g_lnBtnHz[1], g_lnBtnHover == 2 ? 1.0f : 0.0f, dt, 14);
     if (g_lnOpen) {
         bool caret = ((GetTickCount64() / 530) % 2) == 0 && GetForegroundWindow() == g_dock.hwnd;
         if (caret != g_lastCaret) {
@@ -3896,10 +4108,26 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (isDock) {
             if (g_lnOpen) {
-                int h = HitLauncher(x, y);
-                if (h != g_lnHover) {
-                    g_lnHover = h;
-                    g_dockDirty = true;
+                if (g_lnScrollDrag) {
+                    ScrollFromY(y);
+                } else {
+                    LLayout L = GetLLayout();
+                    bool sbh = LMaxScroll(L) > 1.0f && L.scrollTrack.Contains((float)x, (float)y);
+                    if (sbh != g_lnScrollHover) {
+                        g_lnScrollHover = sbh;
+                        g_dockDirty = true;
+                    }
+                    int h = HitLauncher(x, y);
+                    if (h != g_lnHover) {
+                        g_lnHover = h;
+                        if (h >= 0) g_lnSel = -1;
+                        g_dockDirty = true;
+                    }
+                    int bh = HitLauncherBtn(x, y);
+                    if (bh != g_lnBtnHover) {
+                        g_lnBtnHover = bh;
+                        g_dockDirty = true;
+                    }
                 }
             }
             bool st;
@@ -3939,8 +4167,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSELEAVE:
         if (isDock) {
             g_trackDock = false;
-            if (g_lnHover >= 0 || g_lnPress >= 0 || g_pvHover >= 0 || g_pvCloseHover >= 0) g_dockDirty = true;
+            if (g_lnHover >= 0 || g_lnPress >= 0 || g_lnBtnHover > 0 || g_lnBtnPress > 0 || g_lnScrollHover || g_pvHover >= 0 || g_pvCloseHover >= 0) g_dockDirty = true;
             g_lnHover = g_lnPress = -1;
+            g_lnBtnHover = g_lnBtnPress = 0;
+            if (!g_lnScrollDrag) g_lnScrollHover = false;
             g_pvHover = g_pvPress = -1;
             g_pvCloseHover = g_pvClosePress = -1;
             g_hoverApp = nullptr;
@@ -3955,12 +4185,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (isDock) {
-            int pi = HitPreview(x, y), li = HitLauncher(x, y), ci = HitPreviewClose(x, y);
-            if (ci >= 0) {
+            int pi = HitPreview(x, y), li = HitLauncher(x, y), ci = HitPreviewClose(x, y), lb = HitLauncherBtn(x, y);
+            if (g_lnOpen && g_ln.x >= 0.6f && LMaxScroll(GetLLayout()) > 1.0f && GetLLayout().scrollTrack.Contains((float)x, (float)y)) {
+                g_lnScrollDrag = true;
+                SetCapture(hwnd);
+                ScrollFromY(y);
+            } else if (ci >= 0) {
                 g_pvClosePress = ci;
                 g_dockDirty = true;
             } else if (pi >= 0) {
                 g_pvPress = pi;
+                g_dockDirty = true;
+            } else if (lb > 0) {
+                g_lnBtnPress = lb;
                 g_dockDirty = true;
             } else if (li >= 0) {
                 g_lnPress = li;
@@ -3999,7 +4236,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (isDock && !g_dragOn) g_dragApp = nullptr;
-        if (isDock && g_dragOn) {
+        if (isDock && g_lnScrollDrag) {
+            g_lnScrollDrag = false;
+            ReleaseCapture();
+            g_dockDirty = true;
+        } else if (isDock && g_dragOn) {
             DragEnd();
             g_pressApp = nullptr;
             for (App* ap : g_apps) ap->press.t = 0;
@@ -4021,6 +4262,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_pvSuppress = g_pvApp;
                 ClosePreview();
                 ActivateWindow(w);
+            }
+        } else if (isDock && g_lnBtnPress > 0) {
+            int b = HitLauncherBtn(x, y), p = g_lnBtnPress;
+            g_lnBtnPress = 0;
+            g_dockDirty = true;
+            if (b == p) {
+                if (b == 3) {
+                    g_query.clear();
+                    FilterLauncher();
+                } else {
+                    PowerAction(b == 1);
+                }
             }
         } else if (isDock && g_lnPress >= 0) {
             int h = HitLauncher(x, y), p = g_lnPress;
@@ -4133,17 +4386,52 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CHAR:
         if (isDock && g_lnOpen) {
             if (wp == 8) {
-                if (!g_query.empty()) g_query.pop_back();
-            } else if (wp >= 32 && wp != 127) {
+                if (!g_query.empty()) {
+                    g_query.pop_back();
+                    FilterLauncher();
+                }
+            } else if (wp == 127) {  // Ctrl+Backspace: delete previous word
+                if (!g_query.empty()) {
+                    while (!g_query.empty() && g_query.back() == L' ') g_query.pop_back();
+                    while (!g_query.empty() && g_query.back() != L' ') g_query.pop_back();
+                    FilterLauncher();
+                }
+            } else if (wp == 21) {  // Ctrl+U: clear query
+                if (!g_query.empty()) {
+                    g_query.clear();
+                    FilterLauncher();
+                }
+            } else if (wp >= 32) {
                 g_query.push_back((wchar_t)wp);
+                FilterLauncher();
             }
-            FilterLauncher();
         }
         return 0;
     case WM_KEYDOWN:
         if (isDock && g_lnOpen) {
-            if (wp == VK_ESCAPE) CloseLauncher();
-            else if (wp == VK_RETURN && !g_lview.empty()) LaunchLApp(g_lview[0]);
+            bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            if (wp == VK_ESCAPE) {
+                if (!g_query.empty()) {
+                    g_query.clear();
+                    FilterLauncher();
+                } else {
+                    CloseLauncher();
+                }
+            } else if (wp == VK_RETURN && !g_lview.empty()) {
+                int idx = (g_lnSel >= 0 && g_lnSel < (int)g_lview.size()) ? g_lnSel : 0;
+                LaunchLApp(g_lview[idx]);
+            } else if (ctrl && wp == 'V') {
+                PasteIntoSearch();
+            } else if ((ctrl && wp == 'A') || wp == VK_DELETE) {
+                if (!g_query.empty()) {
+                    g_query.clear();
+                    FilterLauncher();
+                }
+            } else if (wp == VK_LEFT || wp == VK_RIGHT || wp == VK_UP || wp == VK_DOWN || wp == VK_TAB ||
+                       wp == VK_HOME || wp == VK_END || wp == VK_PRIOR || wp == VK_NEXT) {
+                MoveLauncherSel(wp, shift);
+            }
         }
         return 0;
     case WM_MOUSEWHEEL:
@@ -4159,7 +4447,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_CAPTURECHANGED:
         if (!isDock) g_volDrag = false;
-        else if (g_dragOn) {
+        else if (g_lnScrollDrag) {
+            g_lnScrollDrag = false;
+            g_dockDirty = true;
+        } else if (g_dragOn) {
             DragEnd();
             g_pressApp = nullptr;
             for (App* ap : g_apps) ap->press.t = 0;
