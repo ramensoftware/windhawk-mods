@@ -1,9 +1,11 @@
 // ==WindhawkMod==
-// @id              taskbar-hotkey-toggle
-// @name            Taskbar Hotkey Toggle
-// @description     Hotkey-controlled taskbar hide with previous-state startup and timed reveal
-// @version         4.1.0
-// @author          Nick
+// @id              taskbar-hide
+// @name            Taskbar Hide
+// @description     Hide the taskbar completely and bring it back whenever you need it.
+// @version         1.0.0
+// @author          Talos
+// @github          https://github.com/Talos-Sentries101
+// @license         MIT
 // @include         explorer.exe
 // @compilerOptions -luser32 -lshell32
 // ==/WindhawkMod==
