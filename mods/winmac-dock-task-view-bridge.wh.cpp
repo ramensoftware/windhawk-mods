@@ -14,27 +14,21 @@
 /*
 # WinMac Dock Task View Bridge
 
-Companion for WinMac Dock's to show dock in Task View. 
-Windows normally places Task View above desktop applications. 
-When the option is enabled, this bridge changes only the two explicitly 
-marked WinMac Dock rendering windows to the notification layer (4), 
-allowing the dock to remain visible. When it is disabled, the dock returns 
-to its normal desktop layer (1). The bridge does not alter Task View, 
-the Windows taskbar, or any other application's windows.
+Use [WinMac Dock](https://github.com/Asteski/WinMac-Dock) with **Settings → Behaviour → Show dock in Task View** to keep the Dock visible when you open Task View. The minimum Dock version for Task View support is 0.8.0.
 
-Band requests are applied on Explorer's authorized shell thread. A message-only
-window keeps later requests and dock restarts working automatically; shell band
-callbacks also provide a fallback. No privileges, certificates or security settings
-are changed. Disable this mod in Windhawk to stop the bridge; restarting the
-dock recreates its windows in the normal desktop layer.
+![Close-up of the Dock in Task View](https://raw.githubusercontent.com/Asteski/windhawk-mods-fork/winmac-dock-task-view-bridge/media/task-view-dynamic-band-visible.png)
 
-Fullscreen hiding and input remains controlled by the dock.
+- **Hide Windows taskbar** lets the bridge keep the primary and secondary taskbars hidden when Explorer tries to show them.
+- While the Dock is visible, the bridge also shows it inside Explorer's virtual desktop switch animation. This follows Dock visibility automatically and has no separate switch.
+
+Disabling the bridge removes its desktop-switch previews, returns the Dock to the desktop layer and releases any taskbars it suppressed. The Dock's own visibility settings still apply.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <cwchar>
 #include <atomic>
+#include <mutex>
 #include <dwmapi.h>
 #include <windhawk_utils.h>
 
@@ -49,7 +43,13 @@ GetWindowBand_t GetWindowBand_Original;
 thread_local bool g_syncing;
 std::atomic<HWND> g_dock, g_material;
 std::atomic<HWND> g_broker;
-std::atomic_flag g_creating = ATOMIC_FLAG_INIT;
+std::mutex g_brokerMutex;
+HMODULE g_module;
+bool g_classRegistered;
+void EnsureBroker();
+constexpr UINT kRestore = WM_APP + 1;
+constexpr UINT_PTR kRevertTimer = 2;
+constexpr WCHAR kSuppressed[] = L"WinMac.Dock.BridgeSuppressedTaskbar";
 std::atomic<bool> g_stopping;
 std::atomic<ULONGLONG> g_taskViewOpeningUntil;
 void SyncBands();
@@ -82,7 +82,8 @@ bool SuppressTaskbar(HWND window) {
     if (g_stopping || !dock || !GetPropW(dock, L"WinMac.Dock.HideWindowsTaskbar")) return false;
     WCHAR cls[64];
     if (!GetClassNameW(window, cls, ARRAYSIZE(cls))) return false;
-    return !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
+    if (wcscmp(cls, L"Shell_TrayWnd") && wcscmp(cls, L"Shell_SecondaryTrayWnd")) return false;
+    return SetPropW(window, kSuppressed, reinterpret_cast<HANDLE>(1));
 }
 BOOL WINAPI ShowWindow_Hook(HWND window, int command) {
     // Explorer owns the desktop transition preview. A live DWM thumbnail
@@ -90,11 +91,13 @@ BOOL WINAPI ShowWindow_Hook(HWND window, int command) {
     extern void AttachSwitchThumbnails(HWND);
     if (command != SW_HIDE) AttachSwitchThumbnails(window);
     TaskViewShowScope taskView(window, command != SW_HIDE);
-    return ShowWindow_Original(window, SuppressTaskbar(window) ? SW_HIDE : command);
+    if (!g_broker && !g_stopping) EnsureBroker();
+    return ShowWindow_Original(window, command != SW_HIDE && SuppressTaskbar(window) ? SW_HIDE : command);
 }
 BOOL WINAPI SetWindowPos_Hook(HWND window, HWND after, int x, int y, int width, int height, UINT flags) {
     TaskViewShowScope taskView(window, (flags & SWP_SHOWWINDOW) && !(flags & SWP_HIDEWINDOW));
-    if (SuppressTaskbar(window)) flags = (flags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
+    if (!g_broker && !g_stopping) EnsureBroker();
+    if (!(flags & SWP_HIDEWINDOW) && ((flags & SWP_SHOWWINDOW) || IsWindowVisible(window)) && SuppressTaskbar(window)) flags = (flags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
     BOOL result = SetWindowPos_Original(window, after, x, y, width, height, flags);
     DWORD error = GetLastError();
     extern void AttachSwitchThumbnails(HWND);
@@ -148,7 +151,8 @@ const UINT g_initialize = RegisterWindowMessageW(L"WinMac.Dock.TaskViewBridge.In
 void SyncBands();
 void SyncOnShellThread() {
     auto broker = g_broker.load();
-    if (broker && GetWindowThreadProcessId(broker, nullptr) != GetCurrentThreadId()) {
+    if (!broker || g_stopping) return;
+    if (GetWindowThreadProcessId(broker, nullptr) != GetCurrentThreadId()) {
         DWORD_PTR ignored;
         // Run before Explorer presents Task View, without leaving a cross-thread
         // shell call unbounded if Explorer is already shutting down.
@@ -156,25 +160,49 @@ void SyncOnShellThread() {
     } else SyncBands();
 }
 
+void RestoreAll();
 LRESULT CALLBACK BrokerProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     if (message == WM_TIMER && wp == 1) { SyncBands(); return 0; }
-    if (message == WM_DESTROY) { KillTimer(window, 1); return 0; }
+    if (message == WM_TIMER && wp == kRevertTimer) {
+        KillTimer(window, kRevertTimer);
+        SyncBands();
+        return 0;
+    }
+    if (message == kRestore) { RestoreAll(); return 1; }
+    if (message == WM_NCDESTROY) {
+        HWND expected = window;
+        g_broker.compare_exchange_strong(expected, nullptr);
+    }
     return DefWindowProcW(window, message, wp, lp);
 }
 
 void EnsureBroker() {
-    if (g_stopping || g_broker.load() || g_creating.test_and_set()) return;
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = BrokerProc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = kBrokerClass;
-    if (RegisterClassW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-        HWND window = CreateWindowExW(0, kBrokerClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
-        if (window) { g_broker = window; SetTimer(window, 1, 200, nullptr); }
+    if (g_stopping || g_broker) return;
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!taskbar || GetWindowThreadProcessId(taskbar, nullptr) != GetCurrentThreadId()) return;
+    static thread_local bool creating;
+    if (creating) return;
+    {
+        std::lock_guard lock(g_brokerMutex);
+        if (g_stopping || g_broker) return;
+        if (!g_classRegistered) {
+            WNDCLASSW wc{};
+            wc.lpfnWndProc = BrokerProc;
+            wc.hInstance = g_module;
+            wc.lpszClassName = kBrokerClass;
+            if (!RegisterClassW(&wc)) return;
+            g_classRegistered = true;
+        }
+        creating = true;
+        g_broker = CreateWindowExW(0, kBrokerClass, L"", 0, 0, 0, 0, 0,
+                                  HWND_MESSAGE, nullptr, g_module, nullptr);
+        creating = false;
     }
-    g_creating.clear();
+    if (g_broker) SyncBands();
 }
 
 LRESULT CALLBACK InitializeOnShellThread(HWND window, UINT message, WPARAM wp, LPARAM lp, DWORD_PTR) {
-    if (message == g_initialize) { SyncBands(); EnsureBroker(); return 0; }
+    if (message == g_initialize) { EnsureBroker(); return 0; }
     return DefSubclassProc(window, message, wp, lp);
 }
 
@@ -225,8 +253,10 @@ void ApplyBand(HWND window, DWORD request) {
             Wh_Log(L"Dock surface %p: band request failed (%lu)", window, error);
         }
     }
-    SetPropW(window, L"WinMac.Dock.TaskViewBridgeSeen", reinterpret_cast<HANDLE>(1));
-    SetPropW(window, L"WinMac.Dock.TaskViewBridgeVersion", reinterpret_cast<HANDLE>(151));
+    if (!GetPropW(window, L"WinMac.Dock.TaskViewBridgeSeen"))
+        SetPropW(window, L"WinMac.Dock.TaskViewBridgeSeen", reinterpret_cast<HANDLE>(1));
+    if (GetPropW(window, L"WinMac.Dock.TaskViewBridgeVersion") != reinterpret_cast<HANDLE>(151))
+        SetPropW(window, L"WinMac.Dock.TaskViewBridgeVersion", reinterpret_cast<HANDLE>(151));
 }
 
 void ApplyDockPair() {
@@ -237,7 +267,10 @@ void ApplyDockPair() {
     if (request != 1 && request != 4) return;
     bool preempt = request == 1 && GetPropW(dock, L"WinMac.Dock.TaskViewEnabled") &&
         IsWindowVisible(dock) && GetTickCount64() < g_taskViewOpeningUntil.load();
-    if (preempt) request = 4;
+    if (preempt) {
+        request = 4;
+        if (auto broker = g_broker.load()) SetTimer(broker, kRevertTimer, 200, nullptr);
+    }
     DWORD dockBand = 0, materialBand = 0;
     GetWindowBand_Original(dock, &dockBand); GetWindowBand_Original(material, &materialBand);
     bool changed = dockBand != request || materialBand != request;
@@ -259,11 +292,16 @@ void ApplyDockPair() {
 void SyncBands() {
     if (g_stopping || g_syncing) return;
     g_syncing = true;
-    EnumWindows(SyncDock, 0);
-    if (auto dock = FindWindowW(L"WinUIDesktopWin32WindowClass", L"WinMac Dock")) SyncDock(dock, 0);
-    if (auto material = FindWindowW(L"WinUIDesktopWin32WindowClass", L"WinMac Dock material surface")) SyncDock(material, 0);
-    if (auto dock = g_dock.load(); dock && IsWindow(dock)) SyncDock(dock, 0);
-    if (auto material = g_material.load(); material && IsWindow(material)) SyncDock(material, 0);
+    auto discover = [](std::atomic<HWND>& cached, LPCWSTR title) {
+        HWND window = cached.load();
+        if (window && GetPropW(window, L"WinMac.Dock.TaskViewBridgeSeen") &&
+            GetPropW(window, L"WinMac.Dock.TaskViewBand")) return;
+        cached = nullptr;
+        if (HWND candidate = FindWindowW(L"WinUIDesktopWin32WindowClass", title))
+            SyncDock(candidate, 0);
+    };
+    discover(g_dock, L"WinMac Dock");
+    discover(g_material, L"WinMac Dock material surface");
     ApplyDockPair();
     g_syncing = false;
 }
@@ -272,44 +310,54 @@ BOOL WINAPI SetWindowBand_Hook(HWND window, HWND after, DWORD band) {
     TaskViewShowScope taskView(window, band == 5 && IsWindowVisible(window), band);
     BOOL result = SetWindowBand_Original(window, after, band);
     DWORD error = GetLastError();
-    if (!g_syncing) {
-        g_syncing = true;
-        EnumWindows(SyncDock, 0);
-        if (auto dock = FindWindowW(L"WinUIDesktopWin32WindowClass", L"WinMac Dock")) SyncDock(dock, 0);
-        if (auto material = FindWindowW(L"WinUIDesktopWin32WindowClass", L"WinMac Dock material surface")) SyncDock(material, 0);
-        // Raised shell-band windows can disappear from desktop-only enumeration.
-        // Retain only these validated handles, checking their markers each time.
-        if (auto dock = g_dock.load(); dock && IsWindow(dock)) SyncDock(dock, 0);
-        if (auto material = g_material.load(); material && IsWindow(material)) SyncDock(material, 0);
-        ApplyDockPair();
-        // Stay on the shell thread that owns layer access. The timer belongs
-        // to a message-only window, so teardown cannot leave a timer callback
-        // pointing into an unloaded module.
-        EnsureBroker();
-        g_syncing = false;
-    }
+    if (!g_broker && !g_stopping) EnsureBroker();
     SetLastError(error);
     return result;
 }
 
-void Wh_ModBeforeUninit() {
-    g_stopping = true;
+void RestoreAll() {
+    for (HWND window : {g_material.load(), g_dock.load()}) {
+        if (!window || !GetPropW(window, L"WinMac.Dock.TaskViewBridgeSeen")) continue;
+        DWORD band;
+        if (GetWindowBand_Original(window, &band) && band != 1)
+            SetWindowBand_Original(window, nullptr, 1);
+        for (auto property : {L"WinMac.Dock.TaskViewBridgeSeen", L"WinMac.Dock.TaskViewBridgeVersion",
+                              L"WinMac.Dock.TaskViewBridgeError", L"WinMac.Dock.TaskViewPreemptions"})
+            RemovePropW(window, property);
+    }
     EnumWindows([](HWND window, LPARAM) -> BOOL {
         DWORD pid;
         GetWindowThreadProcessId(window, &pid);
         if (pid == GetCurrentProcessId()) {
+            if (RemovePropW(window, kSuppressed)) ShowWindowAsync(window, SW_SHOWNA);
             RemoveThumbnail(window, kIconsThumbnail);
             RemoveThumbnail(window, kMaterialThumbnail);
         }
         return TRUE;
     }, 0);
-    if (auto broker = g_broker.exchange(nullptr); broker && IsWindow(broker)) SendMessageW(broker, WM_CLOSE, 0, 0);
+}
+
+void Wh_ModBeforeUninit() {
+    HWND broker;
+    {
+        std::lock_guard lock(g_brokerMutex);
+        g_stopping = true;
+        broker = g_broker.load();
+    }
+    if (broker && SendMessageW(broker, kRestore, 0, 0) == 1) {
+        SendMessageW(broker, WM_CLOSE, 0, 0);
+    } else {
+        RestoreAll();
+    }
 }
 void Wh_ModUninit() {
-    UnregisterClassW(kBrokerClass, GetModuleHandleW(nullptr));
+    if (g_classRegistered) UnregisterClassW(kBrokerClass, g_module);
 }
 
 BOOL Wh_ModInit() {
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&BrokerProc), &g_module)) return FALSE;
     auto user32 = GetModuleHandleW(L"user32.dll");
     GetWindowBand_Original = reinterpret_cast<GetWindowBand_t>(GetProcAddress(user32, "GetWindowBand"));
     auto setBand = GetProcAddress(user32, "SetWindowBand");
