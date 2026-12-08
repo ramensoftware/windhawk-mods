@@ -65,6 +65,10 @@ live and clickable.
 * **Spotlight**: a search field under the clock. Click it and type to find
   apps (Store apps included), search the web or the files on this PC; arrow
   keys and Enter to open, Esc to close.
+* **Notch** at the top center: a small floating glass capsule that grows when pointed
+  at, with today's date, **Now Playing** controls and shortcuts
+  (screenshot, clipboard history, timer). While music plays, the pill shows
+  a note and moving level bars.
 * **Notification Center**: click the date and time to slide in glass cards
   with today's date and month and **Now Playing** (title, artist, previous /
   play / next for any app that plays media).
@@ -195,6 +199,9 @@ changes the taskbar background.
 - spotlight: true
   $name: Spotlight search on the desktop
   $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel. Type to find apps, then search files or the web.
+- notch: true
+  $name: Notch at the top center
+  $description: A small floating glass capsule; point at it for today's date, Now Playing and shortcuts (screenshot, clipboard, timer).
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
@@ -349,6 +356,7 @@ struct ModSettings {
     bool keepVisible = true; // ...but never let the dock slide away.
     bool hideWithApps = true;  // ...except while an app is in use.
     bool spotlight = true;     // Search field on the desktop.
+    bool notch = true;         // Glass notch at the top center.
     bool jelly = true;         // Springy widget boxes.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
@@ -463,6 +471,7 @@ void LoadSettings() {
     s.keepVisible = Wh_GetIntSetting(L"keepDockVisible") != 0;
     s.hideWithApps = Wh_GetIntSetting(L"dockHideWithApps") != 0;
     s.spotlight = Wh_GetIntSetting(L"spotlight") != 0;
+    s.notch = Wh_GetIntSetting(L"notch") != 0;
     s.jelly = Wh_GetIntSetting(L"jellyEffect") != 0;
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
@@ -3678,7 +3687,7 @@ bool AppInUse() {
         L"NotifyIconOverflowWindow",
         L"WindhawkMacTahoeDesktopClock", L"WindhawkMacTahoeDesktopWidget",
         L"WindhawkMacTahoeDockLabel", L"WindhawkMacTahoeSpotlight", L"WindhawkMacTahoePopover",
-        L"#32768",
+        L"WindhawkMacTahoeNotch", L"#32768",
     };
     for (PCWSTR c : kShell) {
         if (wcscmp(cls, c) == 0) {
@@ -4242,6 +4251,7 @@ bool RenderClockImage(std::wstring const& hours,
 
 const wchar_t kClockClass[] = L"WindhawkMacTahoeDesktopClock";
 const wchar_t kWidgetClass[] = L"WindhawkMacTahoeDesktopWidget";
+const wchar_t kNotchClass[] = L"WindhawkMacTahoeNotch";
 std::thread g_clockThread;
 std::atomic<HWND> g_clockWnd{nullptr};
 
@@ -4268,7 +4278,8 @@ void PlaceClockZOrder(HWND hwnd) {
     for (int guard = 0; above && guard < 8; guard++) {
         WCHAR cls[64] = L"";
         GetClassNameW(above, cls, ARRAYSIZE(cls));
-        if (wcscmp(cls, kClockClass) != 0 && wcscmp(cls, kWidgetClass) != 0) {
+        if (wcscmp(cls, kClockClass) != 0 && wcscmp(cls, kWidgetClass) != 0 &&
+            wcscmp(cls, kNotchClass) != 0) {
             break;
         }
         if (above == hwnd) {
@@ -5486,7 +5497,7 @@ bool IsShellSurface(HWND w, bool* desktop) {
         return true;
     }
     static PCWSTR const kIgnored[] = {
-        kClockClass, kWidgetClass, kLabelClass, L"#32768", L"Shell_TrayWnd",
+        kClockClass, kWidgetClass, kNotchClass, kLabelClass, L"#32768", L"Shell_TrayWnd",
         L"WindhawkMacTahoeSpotlight", L"WindhawkMacTahoePopover",
         L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow",
         L"XamlExplorerHostIslandWindow", L"TopLevelWindowForOverflowXamlIsland",
@@ -6003,6 +6014,8 @@ void MenuBarRemoveAppBar(WidgetsState* ws) {
     ws->appbar = false;
 }
 
+void NotchZOrder();
+
 void UpdateWidgets(WidgetsState* ws, bool force) {
     if (!ws->left || !ws->right || !ws->top) {
         return;
@@ -6128,6 +6141,7 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
     } else {
         PlaceClockZOrder(ws->top);
     }
+    NotchZOrder();
 }
 
 
@@ -8640,6 +8654,477 @@ LRESULT CALLBACK ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Notch: a small glass pill at the top center of the screen. Pointed at, it
+// grows into a panel with today's date, Now Playing and a few shortcuts;
+// while something plays, the pill shows a music note and level bars.
+
+const float kNotchW = 88, kNotchH = 18, kNotchOpenW = 320, kNotchOpenH = 90;
+const float kNotchGap = 6;  // Floats a little below the screen edge.
+const UINT_PTR kNotchAnimTimer = 1, kNotchMediaTimer = 2, kNotchBarsTimer = 3;
+
+enum NotchAct {
+    kNaNone = 0,
+    kNaCalendar,
+    kNaPrev,
+    kNaToggle,
+    kNaNext,
+    kNaShot,
+    kNaCamera,
+    kNaClipboard,
+};
+
+struct NotchState {
+    HWND hwnd = nullptr;
+    float t = 0, v = 0;  // 0 closed .. 1 open, with a spring.
+    bool open = false;
+    bool animating = false;
+    bool idleOpen = false;  // Open and still: slow pointer checks only.
+    ULONGLONG tick = 0, outSince = 0;
+    int hover = -1, pressed = -1;
+    std::vector<WHot> hot;
+    int phase = 0;  // Level bars.
+    float s = 1;
+    RECT box{};  // The glass on screen, for pointer checks.
+} g_notch;
+
+// The pill or panel at progress e (0..1): size in DIPs.
+void NotchSize(float e, float* w, float* h) {
+    *w = kNotchW + (kNotchOpenW - kNotchW) * e;
+    *h = kNotchH + (kNotchOpenH - kNotchH) * e;
+}
+
+void NotchDraw(WPaint& w, float X, float W, float H, float e) {
+    using namespace Gdiplus;
+    g_notch.hot.clear();
+    NcMedia m;
+    {
+        std::lock_guard<std::mutex> lock(g_ncLock);
+        m = g_ncMedia;
+    }
+    auto fade = [](Color c, float a) {
+        return Color((BYTE)std::lround(c.GetA() * std::clamp(a, 0.0f, 1.0f)), c.GetR(), c.GetG(),
+                     c.GetB());
+    };
+    const Color pink(255, 252, 60, 98);
+    // Closed: a tiny note and level bars while something plays.
+    float ca = 1 - e * 2.5f;
+    if (ca > 0 && m.has && m.playing) {
+        WFill(w, X + 5, 3, 12, 12, 6, fade(pink, ca));
+        WGlyph(w, 0xE8D6, X + 11, 9, 6.5f, fade(kWWhite, ca));
+        static const float kLv[4][3] = {{0.5f, 1, 0.7f}, {1, 0.6f, 0.4f}, {0.7f, 0.4f, 1},
+                                        {0.4f, 0.8f, 0.6f}};
+        for (int i = 0; i < 3; i++) {
+            float bh = 3 + 6 * kLv[g_notch.phase % 4][i];
+            WFill(w, X + W - 20 + i * 5, 9 - bh / 2, 2.5f, bh, 1.25f, fade(pink, ca));
+        }
+    }
+    float oa = (e - 0.55f) / 0.45f;
+    if (oa <= 0) {
+        return;
+    }
+    auto add = [&](float x, float y, float ww, float hh, int act, float r, int shape = 0) {
+        WHot h;
+        h.r = RectF(x, y, ww, hh);
+        h.action = act;
+        h.radius = r;
+        h.shape = shape;
+        g_notch.hot.push_back(h);
+    };
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    // Date.
+    {
+        const float x = X + 10, cw = 56;
+        add(x, 10, cw, H - 20, kNaCalendar, 12);
+        WCHAR wd[16] = L"", mo[16] = L"", buf[8];
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd", wd, ARRAYSIZE(wd), nullptr);
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"MMM", mo, ARRAYSIZE(mo), nullptr);
+        std::wstring up = wd;
+        for (auto& ch : up) {
+            ch = towupper(ch);
+        }
+        WText(w, up.c_str(), x, 16, cw, 14, 8.5f, FontStyleBold, fade(kWRed, oa), 1);
+        swprintf_s(buf, L"%u", now.wDay);
+        WText(w, buf, x, 28, cw, 38, 26, FontStyleRegular, fade(kWWhite, oa), 1, true);
+        WText(w, mo, x, 66, cw, 14, 8.5f, FontStyleRegular, fade(kWDim, oa), 1);
+    }
+    WFill(w, X + 74, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
+    // Now Playing.
+    {
+        const float x = X + 86, y = 20, tx = x + 62, tw = 118;
+        WFill(w, x, y, 54, 54, 12, fade(pink, oa));
+        WFill(w, x, y + 27, 54, 27, 12, fade(Color(90, 120, 40, 200), oa));
+        WGlyph(w, 0xE8D6, x + 27, y + 27, 17, fade(kWWhite, oa));
+        if (m.has) {
+            WText(w, m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), tx,
+                  y - 4, tw, 18, 10.5f, FontStyleBold, fade(kWWhite, oa));
+            WText(w, (m.artist.empty() ? m.app : m.artist).c_str(), tx, y + 13, tw, 15, 9,
+                  FontStyleRegular, fade(kWDim, oa));
+        } else {
+            WText(w, Tr(L"Nothing playing", L"Tidak ada musik"), tx, y + 2, tw, 18, 9.5f,
+                  FontStyleRegular, fade(kWDim, oa));
+        }
+        struct {
+            int act;
+            wchar_t gl;
+            float cx;
+        } btn[] = {{kNaPrev, 0xE892, tx + 14},
+                   {kNaToggle, m.playing ? (wchar_t)0xE769 : (wchar_t)0xE768, tx + 48},
+                   {kNaNext, 0xE893, tx + 82}};
+        for (auto const& b : btn) {
+            add(b.cx - 14, y + 34, 28, 24, b.act, 12, 1);
+            WGlyph(w, b.gl, b.cx, y + 46, b.act == kNaToggle ? 12 : 9.5f,
+                   fade(m.has ? kWWhite : kWFaint, oa));
+        }
+    }
+    WFill(w, X + W - 44, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
+    // Shortcuts: three small round icons.
+    {
+        const float d = 22, cx = X + W - 22;
+        const wchar_t gl[] = {0xE722, 0xE77F, 0xE916};
+        const int act[] = {kNaShot, kNaClipboard, kNaCamera};
+        for (int i = 0; i < 3; i++) {
+            float yy = 12 + i * (d + 4);
+            WFill(w, cx - d / 2, yy, d, d, d / 2, fade(Color(28, 255, 255, 255), oa));
+            add(cx - d / 2, yy, d, d, act[i], d / 2, 1);
+            WGlyph(w, gl[i], cx, yy + d / 2, 9.5f, fade(kWWhite, oa));
+        }
+    }
+    if (oa >= 1) {
+        WHighlight(w, g_notch.hot, g_notch.hover);
+    }
+}
+
+void NotchRender() {
+    if (!g_notch.hwnd) {
+        return;
+    }
+    using namespace Gdiplus;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+        return;
+    }
+    const float s = PrimaryDpi() / 96.0f, P = kShadowPad;
+    g_notch.s = s;
+    float e = std::clamp(g_notch.t, 0.0f, 1.08f);
+    float W, H;
+    NotchSize(e, &W, &H);
+    const float WW = kNotchOpenW + 2 * P + 20, HH = kNotchOpenH + kNotchGap + P + 10;  // Fixed: no resizing.
+    const int pw = (int)std::ceil(WW * s), ph = (int)std::ceil(HH * s);
+    const float X = (WW - W) / 2, G = kNotchGap;
+    // A capsule: fully round when closed, softly rounded when open.
+    const float R = std::min(H / 2, 9 + 13 * std::clamp(e, 0.0f, 1.0f));
+    Bitmap bmp(pw, ph, PixelFormat32bppPARGB);
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias8x8);
+    g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+    // Soft shadow, a little heavier below.
+    for (int i = 5; i >= 1; i--) {
+        GraphicsPath sp;
+        float gr = i * 1.8f;
+        WRounded(sp, RectF((X - gr) * s, (G - gr + 1.5f) * s, (W + 2 * gr) * s,
+                           (H + 2 * gr + 1) * s),
+                 (R + gr) * s);
+        SolidBrush sb(Color((BYTE)(16 - i * 3), 0, 0, 0));
+        g.FillPath(&sb, &sp);
+    }
+    // Dark glass in the widgets' tint, with a soft sheen and a fine rim.
+    GraphicsPath body;
+    WRounded(body, RectF(X * s, G * s, W * s, H * s), R * s);
+    SolidBrush fill(Color(236, 20, 20, 30));
+    g.FillPath(&fill, &body);
+    LinearGradientBrush sheen(PointF(0, G * s), PointF(0, (G + H) * s), Color(18, 255, 255, 255),
+                              Color(0, 255, 255, 255));
+    g.FillPath(&sheen, &body);
+    Pen rim(Color(30, 255, 255, 255), std::max(1.0f, 0.75f * s));
+    g.DrawPath(&rim, &body);
+    {
+        WPaint w = WBegin(&g, s);
+        g.SetClip(&body);
+        g.TranslateTransform(0, G * s);
+        NotchDraw(w, X, W, H, std::clamp(e, 0.0f, 1.0f));
+        g.ResetTransform();
+        g.ResetClip();
+    }
+    ClockImage img;
+    if (!WidgetToImage(&bmp, &img)) {
+        return;
+    }
+    POINT pos{(mi.rcMonitor.left + mi.rcMonitor.right - pw) / 2, mi.rcMonitor.top};
+    g_notch.box = {pos.x + (int)std::lround(X * s), pos.y,
+                   pos.x + (int)std::lround((X + W) * s), pos.y + (int)std::lround((G + H) * s)};
+    // The hot spots are kept in window DIPs: shift them by nothing (drawn so).
+    ShowWidgetImage(g_notch.hwnd, img, pos);
+}
+
+void NotchZOrder() {
+    HWND n = g_notch.hwnd;
+    WidgetsState* ws = g_widgets;
+    if (!n || !ws) {
+        return;
+    }
+    bool top = ws->appbar && !ws->fullscreen;
+    bool isTop = (GetWindowLongPtrW(n, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    if (top) {
+        if (!isTop || GetWindow(n, GW_HWNDNEXT) != ws->top) {
+            SetWindowPos(n, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        return;
+    }
+    if (isTop) {
+        SetWindowPos(n, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    // Over our other desktop windows (menu bar, clock), under every app.
+    HWND desktop = FindWindowW(L"Progman", nullptr);
+    if (!desktop) {
+        return;
+    }
+    HWND above = GetWindow(desktop, GW_HWNDPREV), last = desktop;
+    for (int guard = 0; above && guard < 12; guard++) {
+        WCHAR cls[64] = L"";
+        GetClassNameW(above, cls, ARRAYSIZE(cls));
+        if (wcscmp(cls, kClockClass) != 0 && wcscmp(cls, kWidgetClass) != 0 &&
+            wcscmp(cls, kNotchClass) != 0) {
+            break;
+        }
+        last = above;
+        above = GetWindow(above, GW_HWNDPREV);
+    }
+    if (last == n) {
+        return;  // Already on top of our stack.
+    }
+    SetWindowPos(n, above ? above : HWND_TOP, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+                     SWP_NOSENDCHANGING);
+}
+
+void NotchAnimate() {
+    if (!g_notch.animating || g_notch.idleOpen) {
+        g_notch.animating = true;
+        g_notch.idleOpen = false;
+        g_notch.tick = GetTickCount64();
+        SetTimer(g_notch.hwnd, kNotchAnimTimer, 15, nullptr);
+    }
+}
+
+void NotchSetOpen(bool open) {
+    if (g_notch.open == open) {
+        return;
+    }
+    g_notch.open = open;
+    g_notch.hover = -1;
+    g_notch.pressed = -1;
+    if (open) {
+        NcMediaWork(g_notch.hwnd, 0);
+    }
+    NotchAnimate();
+}
+
+bool NotchPointerInside() {
+    POINT pt;
+    GetCursorPos(&pt);
+    RECT r = g_notch.box;
+    InflateRect(&r, (int)(4 * g_notch.s), (int)(4 * g_notch.s));
+    return PtInRect(&r, pt) != 0;
+}
+
+int NotchHit(LPARAM lp) {
+    float x = GET_X_LPARAM(lp) / g_notch.s, y = GET_Y_LPARAM(lp) / g_notch.s - kNotchGap;
+    for (int i = (int)g_notch.hot.size() - 1; i >= 0; i--) {
+        auto const& r = g_notch.hot[i].r;
+        if (x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void NotchAction(int act) {
+    switch (act) {
+        case kNaCalendar:
+            NotchSetOpen(false);
+            OpenPopover(kPopCal);
+            break;
+        case kNaPrev:
+        case kNaToggle:
+        case kNaNext:
+            NcMediaWork(g_notch.hwnd, act - kNaPrev + 1);
+            break;
+        case kNaShot:
+            NotchSetOpen(false);
+            PressKeys({VK_LWIN, VK_SHIFT, 'S'});
+            break;
+        case kNaCamera:
+            NotchSetOpen(false);
+            OpenTarget(L"ms-clock:");
+            break;
+        case kNaClipboard:
+            NotchSetOpen(false);
+            PressKeys({VK_LWIN, 'V'});
+            break;
+    }
+}
+
+LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (hwnd != g_notch.hwnd) {
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    switch (msg) {
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_SETCURSOR:
+            if (LOWORD(lp) == HTCLIENT && g_notch.hover >= 0) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+            break;
+        case WM_MOUSEMOVE: {
+            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&tme);
+            if (!NotchPointerInside()) {
+                return 0;  // On the shadow, not the glass.
+            }
+            g_notch.outSince = 0;
+            if (!g_notch.open) {
+                NotchSetOpen(true);
+                return 0;
+            }
+            int h = g_notch.t > 0.95f ? NotchHit(lp) : -1;
+            if (h != g_notch.hover) {
+                g_notch.hover = h;
+                if (!g_notch.animating || g_notch.idleOpen) {
+                    NotchRender();
+                }
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            if (g_notch.hover != -1) {
+                g_notch.hover = -1;
+                if (!g_notch.animating || g_notch.idleOpen) {
+                    NotchRender();
+                }
+            }
+            return 0;
+        case WM_LBUTTONDOWN:
+            g_notch.pressed = g_notch.t > 0.95f ? NotchHit(lp) : -1;
+            return 0;
+        case WM_LBUTTONUP: {
+            int h = g_notch.t > 0.95f ? NotchHit(lp) : -1;
+            int p = g_notch.pressed;
+            g_notch.pressed = -1;
+            if (h >= 0 && h == p && h < (int)g_notch.hot.size()) {
+                NotchAction(g_notch.hot[h].action);
+            } else if (!g_notch.open && NotchPointerInside()) {
+                NotchSetOpen(true);
+            }
+            return 0;
+        }
+        case WM_TIMER:
+            if (wp == kNotchAnimTimer) {
+                ULONGLONG now = GetTickCount64();
+                // Close once the pointer has been away a moment.
+                if (g_notch.open && !NotchPointerInside()) {
+                    if (!g_notch.outSince) {
+                        g_notch.outSince = now;
+                    } else if (now - g_notch.outSince > 350) {
+                        g_notch.open = false;
+                        g_notch.hover = -1;
+                        NotchAnimate();
+                    }
+                } else {
+                    g_notch.outSince = 0;
+                }
+                float dt = std::clamp((now - g_notch.tick) / 1000.0f, 0.001f, 0.05f);
+                g_notch.tick = now;
+                float target = g_notch.open ? 1.0f : 0.0f;
+                for (int k = 0; k < 4; k++) {
+                    float h = dt / 4;
+                    float a = 260.0f * (target - g_notch.t) - 24.0f * g_notch.v;
+                    g_notch.v += a * h;
+                    g_notch.t += g_notch.v * h;
+                }
+                g_notch.t = std::max(g_notch.t, 0.0f);
+                bool settled = std::fabs(g_notch.t - target) < 0.002f &&
+                               std::fabs(g_notch.v) < 0.01f;
+                if (settled) {
+                    g_notch.t = target;
+                    g_notch.v = 0;
+                }
+                if (!g_notch.idleOpen) {
+                    NotchRender();
+                }
+                if (settled && !g_notch.open) {
+                    KillTimer(hwnd, kNotchAnimTimer);
+                    g_notch.animating = false;
+                    g_notch.idleOpen = false;
+                    NotchZOrder();
+                } else if (settled && !g_notch.idleOpen) {
+                    // Open and still: only watch for the pointer leaving.
+                    g_notch.idleOpen = true;
+                    SetTimer(hwnd, kNotchAnimTimer, 80, nullptr);
+                }
+            } else if (wp == kNotchMediaTimer) {
+                NcMediaWork(hwnd, 0);
+            } else if (wp == kNotchBarsTimer) {
+                bool playing;
+                {
+                    std::lock_guard<std::mutex> lock(g_ncLock);
+                    playing = g_ncMedia.has && g_ncMedia.playing;
+                }
+                if (playing && !g_notch.animating) {
+                    g_notch.phase++;
+                    NotchRender();
+                }
+            }
+            return 0;
+        case kWmPopMedia:
+            if (!g_notch.animating || g_notch.idleOpen) {
+                NotchRender();
+            }
+            return 0;
+        case WM_DISPLAYCHANGE:
+        case WM_DPICHANGED:
+            NotchRender();
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void CreateNotch() {
+    if (!g_s.notch || g_notch.hwnd) {
+        return;
+    }
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = NotchWndProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = kNotchClass;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassExW(&wc);
+    g_notch = NotchState{};
+    g_notch.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                   kNotchClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                   g_hInst, nullptr);
+    if (!g_notch.hwnd) {
+        return;
+    }
+    NotchRender();
+    NotchZOrder();
+    SetTimer(g_notch.hwnd, kNotchMediaTimer, 2500, nullptr);
+    SetTimer(g_notch.hwnd, kNotchBarsTimer, 160, nullptr);
+    NcMediaWork(g_notch.hwnd, 0);
+}
+
+void DestroyNotch() {
+    if (g_notch.hwnd) {
+        DestroyWindow(g_notch.hwnd);
+        g_notch.hwnd = nullptr;
+    }
+    UnregisterClassW(kNotchClass, g_hInst);
+}
+
 void ClockThreadProc() {
     ClockWndState cs;
     WNDCLASSEXW wc{sizeof(wc)};
@@ -8693,6 +9178,7 @@ void ClockThreadProc() {
         moveHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, nullptr,
                                    MenuBarForegroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         UpdateWidgets(g_widgets, true);
+        CreateNotch();
     }
     SetTimer(hwnd, 1, 1000, nullptr);
     DiagLog(L"Clock: ready (clock=%d widgets=%d)", g_s.desktopClock, g_widgets != nullptr);
@@ -8723,6 +9209,7 @@ void ClockThreadProc() {
     if (ws.center) {
         DestroyWindow(ws.center);
     }
+    DestroyNotch();
     CloseSpotlight();
     UnregisterClassW(kSpotClass, g_hInst);
     ClosePopover();
