@@ -14,10 +14,12 @@
 /*
 # WinMac Dock Task View Bridge
 
-Companion for [WinMac Dock](https://github.com/Asteski/WinMac-Dock) to show dock in Task View.
+Thanks to this mod, [WinMac Dock](https://github.com/Asteski/WinMac-Dock) can stay visible in Task View. 
 
-Go to **Visibility -> Desktop & Task View** in WinMac Dock
-settings, and enable **Show dock in Task View**.
+Enable **Show dock in Task View** under **Settings -> Visibility -> Desktop & Task View**.
+
+A visible Dock also appears in the virtual desktop switch animation automatically. 
+Disabling the mod removes those previews and returns the Dock to its normal desktop layer.
 */
 // ==/WindhawkModReadme==
 
@@ -45,7 +47,6 @@ bool g_classRegistered;
 void EnsureBroker();
 constexpr UINT kRestore = WM_APP + 1;
 constexpr UINT_PTR kRevertTimer = 2;
-constexpr WCHAR kSuppressed[] = L"WinMac.Dock.BridgeSuppressedTaskbar";
 std::atomic<bool> g_stopping;
 std::atomic<ULONGLONG> g_taskViewOpeningUntil;
 void SyncBands();
@@ -73,14 +74,6 @@ struct TaskViewShowScope {
         if (active) SyncOnShellThread();
     }
 };
-bool SuppressTaskbar(HWND window) {
-    HWND dock = g_dock.load();
-    if (g_stopping || !dock || !GetPropW(dock, L"WinMac.Dock.HideWindowsTaskbar")) return false;
-    WCHAR cls[64];
-    if (!GetClassNameW(window, cls, ARRAYSIZE(cls))) return false;
-    if (wcscmp(cls, L"Shell_TrayWnd") && wcscmp(cls, L"Shell_SecondaryTrayWnd")) return false;
-    return SetPropW(window, kSuppressed, reinterpret_cast<HANDLE>(1));
-}
 BOOL WINAPI ShowWindow_Hook(HWND window, int command) {
     // Explorer owns the desktop transition preview. A live DWM thumbnail
     // in that window participates in the preview's own composition.
@@ -88,12 +81,11 @@ BOOL WINAPI ShowWindow_Hook(HWND window, int command) {
     if (command != SW_HIDE) AttachSwitchThumbnails(window);
     TaskViewShowScope taskView(window, command != SW_HIDE);
     if (!g_broker && !g_stopping) EnsureBroker();
-    return ShowWindow_Original(window, command != SW_HIDE && SuppressTaskbar(window) ? SW_HIDE : command);
+    return ShowWindow_Original(window, command);
 }
 BOOL WINAPI SetWindowPos_Hook(HWND window, HWND after, int x, int y, int width, int height, UINT flags) {
     TaskViewShowScope taskView(window, (flags & SWP_SHOWWINDOW) && !(flags & SWP_HIDEWINDOW));
     if (!g_broker && !g_stopping) EnsureBroker();
-    if (!(flags & SWP_HIDEWINDOW) && ((flags & SWP_SHOWWINDOW) || IsWindowVisible(window)) && SuppressTaskbar(window)) flags = (flags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
     BOOL result = SetWindowPos_Original(window, after, x, y, width, height, flags);
     DWORD error = GetLastError();
     extern void AttachSwitchThumbnails(HWND);
@@ -270,13 +262,12 @@ void ApplyDockPair() {
     DWORD dockBand = 0, materialBand = 0;
     GetWindowBand_Original(dock, &dockBand); GetWindowBand_Original(material, &materialBand);
     bool changed = dockBand != request || materialBand != request;
-    // Backing surface first, icons last. Restore pair order in the same shell
-    // dispatch turn, before DWM can present a material-only frame.
+    // Queue the final order on the Dock UI thread so Explorer can continue.
     ApplyBand(material, request);
     ApplyBand(dock, request);
     static HWND orderedDock, orderedMaterial;
     if (changed || orderedDock != dock || orderedMaterial != material) {
-        SetWindowPos_Original(material, dock, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos_Original(material, dock, 0, 0, 0, 0, SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         orderedDock = dock; orderedMaterial = material;
         if (preempt && changed) {
             auto count = reinterpret_cast<ULONG_PTR>(GetPropW(dock, L"WinMac.Dock.TaskViewPreemptions"));
@@ -325,7 +316,6 @@ void RestoreAll() {
         DWORD pid;
         GetWindowThreadProcessId(window, &pid);
         if (pid == GetCurrentProcessId()) {
-            if (RemovePropW(window, kSuppressed)) ShowWindowAsync(window, SW_SHOWNA);
             RemoveThumbnail(window, kIconsThumbnail);
             RemoveThumbnail(window, kMaterialThumbnail);
         }
