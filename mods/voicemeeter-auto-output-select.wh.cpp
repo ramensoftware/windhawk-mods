@@ -19,6 +19,8 @@ outputs (`A1` through `A5`) disconnect and reconnect, and restores each
 returned device in its original output slot **without restarting the entire
 Voicemeeter audio engine**.
 
+![Before and after automatic reconnection in Voicemeeter](https://raw.githubusercontent.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select/main/preview.webp)
+
 ## Why this mod exists
 
 In Voicemeeter (Standard, Banana, and Potato), when a physical audio output
@@ -43,7 +45,8 @@ and virtual buses uninterrupted.
   specific hardware output bus whose device reconnected is cleared and
   re-selected.
 - **Event-Driven Detection:** Uses Windows Core Audio `IMMNotificationClient`
-  and `WM_DEVICECHANGE` device notifications so idle CPU usage stays at zero.
+  and `WM_DEVICECHANGE` device notifications so steady-state monitoring stays
+  idle, waking briefly every 3 s only while waiting for Voicemeeter to start.
 - **Supports All Voicemeeter Editions:** Automatically adapts to Voicemeeter
   Standard (`A1`), Banana (`A1`-`A3`), and Potato (`A1`-`A5`), including
   32-bit, 64-bit, and Chroma executables.
@@ -96,8 +99,8 @@ Source code, issue tracker, and documentation:
   $description: 'Milliseconds to wait after clearing the stale bus selection before re-assigning the device on that bus (minimum 50 ms).'
 
 - recoverDeadWdmOnStartup: true
-  $name: 'Recover Dead WDM Outputs on Startup'
-  $description: 'Automatically detect and reconnect WDM hardware outputs that are active in Windows yet stuck disconnected in Voicemeeter when the mod starts or reloads.'
+  $name: 'Recover Dead WDM Outputs'
+  $description: 'Automatically detect and reconnect WDM hardware outputs that are active in Windows yet stuck disconnected in Voicemeeter at startup or after missed notifications.'
 
 - excludedDevices:
   - ""
@@ -112,15 +115,12 @@ Source code, issue tracker, and documentation:
 #include <functiondiscoverykeys_devpkey.h>
 #include <mmdeviceapi.h>
 #include <tlhelp32.h>
-#include <windows.h>
 #include <windhawk_utils.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
-#include <cwctype>
 #include <string>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -134,6 +134,7 @@ constexpr long kVmrDevTypeKs = 4;
 constexpr long kVmrDevTypeAsio = 5;
 
 constexpr int kMaxPhysicalBuses = 5;
+constexpr int kMaxRetryAttempts = 3;
 constexpr ULONGLONG kStartupGraceMs = 1500;
 constexpr ULONGLONG kRetryCooldownMs = 5000;
 constexpr ULONGLONG kEventProbeWindowMs = 5000;
@@ -186,6 +187,7 @@ struct BusState {
     ULONGLONG readySinceTick = 0;
     ULONGLONG lastAttemptTick = 0;
     int failedAttemptsThisEpisode = 0;
+    bool preserveIfBlank = false;
     bool startupRecoveryDone = false;
 };
 
@@ -220,20 +222,12 @@ static BusState g_busStates[kMaxPhysicalBuses];
 // ---------------------------------------------------------------------------
 
 static std::wstring ToLower(const std::wstring& input) {
+    if (input.empty()) {
+        return {};
+    }
     std::wstring result = input;
-    std::transform(result.begin(), result.end(), result.begin(),
-                   [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    CharLowerBuffW(result.data(), static_cast<DWORD>(result.size()));
     return result;
-}
-
-static int ClampInt(int val, int minVal, int maxVal) {
-    if (val < minVal) {
-        return minVal;
-    }
-    if (val > maxVal) {
-        return maxVal;
-    }
-    return val;
 }
 
 static const char* DevTypeToParamSuffix(long devType) {
@@ -307,21 +301,19 @@ static void LoadSettings(bool triggerWork) {
     loaded.monitorBus[3] = Wh_GetIntSetting(L"monitorA4") != 0;
     loaded.monitorBus[4] = Wh_GetIntSetting(L"monitorA5") != 0;
     loaded.reconnectDelayMs =
-        ClampInt(Wh_GetIntSetting(L"reconnectDelayMs"), 100, 30000);
+        std::clamp(Wh_GetIntSetting(L"reconnectDelayMs"), 100, 30000);
     loaded.clearStepDelayMs =
-        ClampInt(Wh_GetIntSetting(L"clearStepDelayMs"), 50, 5000);
+        std::clamp(Wh_GetIntSetting(L"clearStepDelayMs"), 50, 5000);
     loaded.recoverDeadWdmOnStartup =
         Wh_GetIntSetting(L"recoverDeadWdmOnStartup") != 0;
 
+    // Scan all 100 slots so an empty leading entry does not hide later keywords.
     for (int i = 0; i < 100; i++) {
         WindhawkUtils::StringSetting entry =
             WindhawkUtils::StringSetting::make(L"excludedDevices[%d]", i);
         const WCHAR* raw = entry.get();
-        if (raw && *raw) {
-            std::wstring lower = ToLower(raw);
-            if (!lower.empty()) {
-                loaded.excludedKeywordsLower.push_back(std::move(lower));
-            }
+        if (*raw) {
+            loaded.excludedKeywordsLower.push_back(ToLower(raw));
         }
     }
 
@@ -369,47 +361,43 @@ static bool GetVoicemeeterInstallDir(std::wstring& outDir) {
         L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VB:"
         L"Voicemeeter {17359A74-1236-5467}";
 
-    const REGSAM accessModes[] = {KEY_READ, KEY_READ | KEY_WOW64_32KEY};
-    for (REGSAM sam : accessModes) {
-        HKEY hKey = nullptr;
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kUninstKey, 0, sam, &hKey) ==
-            ERROR_SUCCESS) {
-            WCHAR pathBuf[MAX_PATH * 2] = {};
-            DWORD type = 0;
-            DWORD sizeBytes = sizeof(pathBuf);
-            LONG qres = RegQueryValueExW(hKey, L"UninstallString", nullptr,
-                                         &type, reinterpret_cast<LPBYTE>(pathBuf),
-                                         &sizeBytes);
-            RegCloseKey(hKey);
-
-            if (qres == ERROR_SUCCESS && type == REG_SZ && pathBuf[0]) {
-                std::wstring path = pathBuf;
-                if (path.front() == L'"') {
-                    path.erase(path.begin());
-                    size_t quotePos = path.find(L'"');
-                    if (quotePos != std::wstring::npos) {
-                        path.resize(quotePos);
-                    }
+    const DWORD wowFlags[] = {RRF_RT_REG_SZ, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY};
+    for (DWORD flags : wowFlags) {
+        WCHAR pathBuf[MAX_PATH * 2] = {};
+        DWORD sizeBytes = sizeof(pathBuf);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, kUninstKey, L"UninstallString",
+                         flags, nullptr, pathBuf, &sizeBytes) == ERROR_SUCCESS &&
+            pathBuf[0]) {
+            std::wstring path = pathBuf;
+            if (path.front() == L'"') {
+                path.erase(path.begin());
+                size_t quotePos = path.find(L'"');
+                if (quotePos != std::wstring::npos) {
+                    path.resize(quotePos);
                 }
-                size_t slashPos = path.find_last_of(L"\\/");
-                if (slashPos != std::wstring::npos) {
-                    outDir = path.substr(0, slashPos);
-                    return true;
-                }
+            }
+            size_t slashPos = path.find_last_of(L"\\/");
+            if (slashPos != std::wstring::npos) {
+                outDir = path.substr(0, slashPos);
+                return true;
             }
         }
     }
 
-    const WCHAR* fallbackDirs[] = {
-        L"C:\\Program Files (x86)\\VB\\Voicemeeter",
-        L"C:\\Program Files\\VB\\Voicemeeter",
+    const WCHAR* fallbackEnvDirs[] = {
+        L"%ProgramFiles(x86)%\\VB\\Voicemeeter",
+        L"%ProgramFiles%\\VB\\Voicemeeter",
     };
-    for (const WCHAR* dir : fallbackDirs) {
-        DWORD attrs = GetFileAttributesW(dir);
-        if (attrs != INVALID_FILE_ATTRIBUTES &&
-            (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-            outDir = dir;
-            return true;
+    for (const WCHAR* pattern : fallbackEnvDirs) {
+        WCHAR expanded[MAX_PATH * 2] = {};
+        DWORD len = ExpandEnvironmentStringsW(pattern, expanded, MAX_PATH * 2);
+        if (len > 0 && len < MAX_PATH * 2) {
+            DWORD attrs = GetFileAttributesW(expanded);
+            if (attrs != INVALID_FILE_ATTRIBUTES &&
+                (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+                outDir = expanded;
+                return true;
+            }
         }
     }
 
@@ -837,17 +825,19 @@ static void ReconnectSingleBus(const VmrApi& api,
         return;
     }
 
-    // Re-verify Voicemeeter still holds the exact same assignment (user has not
-    // cleared or manually switched this bus during the settle delay).
+    // Re-verify Voicemeeter still holds the exact same assignment (unless we
+    // preserved a transiently blanked bus from our own failed retry).
     std::wstring currentName;
     long currentType = 0;
     if (api.IsParametersDirty() < 0 ||
         !ReadBusAssignment(api, busIdx, currentName, currentType) ||
-        _wcsicmp(currentName.c_str(), deviceName.c_str()) != 0) {
+        (_wcsicmp(currentName.c_str(), deviceName.c_str()) != 0 &&
+         !(currentName.empty() && g_busStates[busIdx].preserveIfBlank))) {
         Wh_Log(L"Bus A%d changed externally before reconnect; aborting.",
                busIdx + 1);
         g_busStates[busIdx].pendingReconnect = false;
         g_busStates[busIdx].sawDisconnected = false;
+        g_busStates[busIdx].preserveIfBlank = false;
         return;
     }
 
@@ -866,12 +856,12 @@ static void ReconnectSingleBus(const VmrApi& api,
         CoreAudioSnapshot audioSnap =
             InspectActiveCoreAudioEndpoints(pEnumerator);
         std::wstring lowerName = ToLower(deviceName);
-        if (audioSnap.anyActiveVmSession &&
-            audioSnap.activeVmSessionNamesLower.count(lowerName) > 0) {
+        if (audioSnap.activeVmSessionNamesLower.count(lowerName) > 0) {
             Wh_Log(L"Bus A%d \"%s\" already has an active WASAPI session.",
                    busIdx + 1, deviceName.c_str());
             g_busStates[busIdx].pendingReconnect = false;
             g_busStates[busIdx].sawDisconnected = false;
+            g_busStates[busIdx].preserveIfBlank = false;
             g_busStates[busIdx].failedAttemptsThisEpisode = 0;
             return;
         }
@@ -926,6 +916,8 @@ static void ReconnectSingleBus(const VmrApi& api,
         Wh_Log(L"Bus A%d re-select (%S) failed with rc=%ld.", busIdx + 1,
                setParam, setRc);
         g_busStates[busIdx].pendingReconnect = false;
+        g_busStates[busIdx].sawDisconnected = true;
+        g_busStates[busIdx].preserveIfBlank = true;
         g_busStates[busIdx].failedAttemptsThisEpisode++;
         return;
     }
@@ -966,14 +958,18 @@ static void ReconnectSingleBus(const VmrApi& api,
 
     if (assignedOk && sessionOk) {
         g_busStates[busIdx].sawDisconnected = false;
+        g_busStates[busIdx].preserveIfBlank = false;
         g_busStates[busIdx].failedAttemptsThisEpisode = 0;
         Wh_Log(L"Bus A%d reconnected to \"%s\" (%s) without engine restart.",
                busIdx + 1, deviceName.c_str(), DevTypeToLabel(devType));
     } else {
+        g_busStates[busIdx].preserveIfBlank = !assignedOk;
         g_busStates[busIdx].failedAttemptsThisEpisode++;
         Wh_Log(L"Bus A%d reconnect verification incomplete (assigned=%d, "
-               L"sessionOk=%d); waiting before further attempts.",
-               busIdx + 1, assignedOk ? 1 : 0, sessionOk ? 1 : 0);
+               L"sessionOk=%d, attempt %d/%d).",
+               busIdx + 1, assignedOk ? 1 : 0, sessionOk ? 1 : 0,
+               g_busStates[busIdx].failedAttemptsThisEpisode,
+               kMaxRetryAttempts);
     }
 }
 
@@ -1038,11 +1034,20 @@ static DWORD EvaluateBusesAndComputeWaitMs(VmrApi& api,
         }
 
         if (currName.empty()) {
-            if (!state.trackedName.empty()) {
-                Wh_Log(L"Bus A%d cleared by user.", i + 1);
-                state = BusState{};
+            if (state.preserveIfBlank &&
+                state.failedAttemptsThisEpisode < kMaxRetryAttempts &&
+                !state.trackedName.empty()) {
+                currName = state.trackedName;
+                currType = state.trackedType;
+            } else {
+                if (!state.trackedName.empty()) {
+                    Wh_Log(L"Bus A%d cleared by user.", i + 1);
+                    state = BusState{};
+                }
+                continue;
             }
-            continue;
+        } else {
+            state.preserveIfBlank = false;
         }
 
         if (currType == 0) {
@@ -1102,13 +1107,13 @@ static DWORD EvaluateBusesAndComputeWaitMs(VmrApi& api,
             (effectiveType == kVmrDevTypeWdm) &&
             (audioSnap.activeVmSessionNamesLower.count(ToLower(currName)) > 0);
 
-        if (effectiveType == kVmrDevTypeWdm && audioSnap.anyActiveVmSession &&
-            hasActiveSession) {
+        if (effectiveType == kVmrDevTypeWdm && hasActiveSession) {
             if (state.sawDisconnected || state.pendingReconnect) {
                 Wh_Log(L"Bus A%d \"%s\" is already streaming actively.", i + 1,
                        currName.c_str());
             }
             state.sawDisconnected = false;
+            state.preserveIfBlank = false;
             state.pendingReconnect = false;
             state.failedAttemptsThisEpisode = 0;
             state.startupRecoveryDone = true;
@@ -1126,11 +1131,8 @@ static DWORD EvaluateBusesAndComputeWaitMs(VmrApi& api,
             shouldRecover = true;
         }
 
-        if (!shouldRecover || state.failedAttemptsThisEpisode >= 1) {
-            if (effectiveType == kVmrDevTypeWdm &&
-                audioSnap.anyActiveVmSession && hasActiveSession) {
-                state.startupRecoveryDone = true;
-            }
+        if (!shouldRecover ||
+            state.failedAttemptsThisEpisode >= kMaxRetryAttempts) {
             continue;
         }
 
@@ -1222,8 +1224,9 @@ static DWORD WINAPI MonitorWorkerThread(LPVOID /*lpParam*/) {
     HDEVNOTIFY hDevNotify = nullptr;
 
     if (clsAtom) {
-        hDeviceWnd = CreateWindowExW(0, className, L"", 0, 0, 0, 0, 0, nullptr,
-                                     nullptr, wc.hInstance, nullptr);
+        hDeviceWnd = CreateWindowExW(0, className, L"", 0, 0, 0, 0, 0,
+                                     HWND_MESSAGE, nullptr, wc.hInstance,
+                                     nullptr);
         if (hDeviceWnd) {
             DEV_BROADCAST_DEVICEINTERFACE_W dbdi = {};
             dbdi.dbcc_size = sizeof(dbdi);
@@ -1267,8 +1270,7 @@ static DWORD WINAPI MonitorWorkerThread(LPVOID /*lpParam*/) {
         }
 
         DWORD waitRes = MsgWaitForMultipleObjectsEx(
-            2, waitHandles, waitMs, QS_ALLINPUT,
-            MWMO_ALERTABLE | MWMO_INPUTAVAILABLE);
+            2, waitHandles, waitMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 
         if (waitRes == WAIT_OBJECT_0) {
             break;
@@ -1280,7 +1282,6 @@ static DWORD WINAPI MonitorWorkerThread(LPVOID /*lpParam*/) {
         } else if (waitRes == WAIT_OBJECT_0 + 2) {
             MSG msg;
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }
