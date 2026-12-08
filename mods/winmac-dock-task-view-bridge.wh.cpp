@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              winmac-dock-task-view-bridge
 // @name            WinMac Dock Task View Bridge
-// @description     Lets WinMac Dock remain visible in Task View when enabled in dock settings
+// @description     Lets WinMac Dock remain visible in Task View when enabled in dock settings.
 // @version         1.0.0
 // @author          Asteski
 // @include         explorer.exe
@@ -51,9 +51,7 @@ std::atomic<HWND> g_dock, g_material;
 std::atomic<HWND> g_broker;
 std::atomic_flag g_creating = ATOMIC_FLAG_INIT;
 std::atomic<bool> g_stopping;
-std::atomic<HWND> g_taskView;
-std::atomic<unsigned> g_taskViewOpening;
-std::atomic<ULONGLONG> g_taskViewWarmUntil;
+std::atomic<ULONGLONG> g_taskViewOpeningUntil;
 void SyncBands();
 void SyncOnShellThread();
 bool IsTaskViewSurface(HWND window) {
@@ -64,16 +62,19 @@ bool IsTaskViewSurface(HWND window) {
 }
 struct TaskViewShowScope {
     bool active;
-    TaskViewShowScope(HWND window, bool showing) : active(showing && !g_syncing && IsTaskViewSurface(window)) {
-        if (!active) return;
-        g_taskView = window; ++g_taskViewOpening;
-        g_taskViewWarmUntil = GetTickCount64() + 100;
+    TaskViewShowScope(HWND window, bool showing, DWORD incomingBand = 0) : active(false) {
+        if (!showing || g_syncing || !IsTaskViewSurface(window)) return;
+        DWORD band = incomingBand;
+        if (!band && !GetWindowBand_Original(window, &band)) return;
+        if (band != 5) return;
+        active = true;
+        // Limit the early raise to Explorer's app-chrome band. Other shell
+        // overlays reuse this island class, including the volume flyout.
+        g_taskViewOpeningUntil = GetTickCount64() + 200;
         SyncOnShellThread();
     }
     ~TaskViewShowScope() {
-        if (!active) return;
-        --g_taskViewOpening;
-        SyncOnShellThread();
+        if (active) SyncOnShellThread();
     }
 };
 bool SuppressTaskbar(HWND window) {
@@ -84,13 +85,63 @@ bool SuppressTaskbar(HWND window) {
     return !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
 }
 BOOL WINAPI ShowWindow_Hook(HWND window, int command) {
+    // Explorer owns the desktop transition preview. A live DWM thumbnail
+    // in that window participates in the preview's own composition.
+    extern void AttachSwitchThumbnails(HWND);
+    if (command != SW_HIDE) AttachSwitchThumbnails(window);
     TaskViewShowScope taskView(window, command != SW_HIDE);
     return ShowWindow_Original(window, SuppressTaskbar(window) ? SW_HIDE : command);
 }
 BOOL WINAPI SetWindowPos_Hook(HWND window, HWND after, int x, int y, int width, int height, UINT flags) {
     TaskViewShowScope taskView(window, (flags & SWP_SHOWWINDOW) && !(flags & SWP_HIDEWINDOW));
     if (SuppressTaskbar(window)) flags = (flags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
-    return SetWindowPos_Original(window, after, x, y, width, height, flags);
+    BOOL result = SetWindowPos_Original(window, after, x, y, width, height, flags);
+    DWORD error = GetLastError();
+    extern void AttachSwitchThumbnails(HWND);
+    if (result && (flags & SWP_SHOWWINDOW)) AttachSwitchThumbnails(window);
+    SetLastError(error);
+    return result;
+}
+
+constexpr WCHAR kMaterialThumbnail[] = L"WinMac.Dock.SwitchThumbnail.Material";
+constexpr WCHAR kIconsThumbnail[] = L"WinMac.Dock.SwitchThumbnail.Icons";
+
+void RemoveThumbnail(HWND preview, LPCWSTR property) {
+    if (auto thumbnail = RemovePropW(preview, property)) DwmUnregisterThumbnail(thumbnail);
+}
+
+void AttachSwitchThumbnails(HWND preview) {
+    if (g_stopping || !preview || GetPropW(preview, kIconsThumbnail)) return;
+    DWORD pid;
+    if (GetWindowThreadProcessId(preview, &pid) != GetCurrentThreadId() || pid != GetCurrentProcessId()) return;
+    WCHAR cls[96], title[96];
+    if (!GetClassNameW(preview, cls, ARRAYSIZE(cls))) return;
+    if (wcscmp(cls, L"VirtualDesktopHotkeySwitcher") && wcscmp(cls, L"VirtualDesktopSlideAnimation") &&
+        (!GetWindowTextW(preview, title, ARRAYSIZE(title)) || wcscmp(title, L"Virtual desktop hotkey switching preview"))) return;
+    auto material = g_material.load(), dock = g_dock.load();
+    if (!IsWindowVisible(dock) || !IsWindowVisible(material)) return;
+    RECT client;
+    if (!GetClientRect(preview, &client)) return;
+    auto attach = [&](HWND source, LPCWSTR property) {
+        RECT rect, intersection;
+        if (!GetClientRect(source, &rect)) return false;
+        MapWindowPoints(source, preview, reinterpret_cast<POINT*>(&rect), 2);
+        if (!IntersectRect(&intersection, &rect, &client)) return false;
+        HTHUMBNAIL thumbnail = nullptr;
+        HRESULT hr = DwmRegisterThumbnail(preview, source, &thumbnail);
+        if (FAILED(hr)) { Wh_Log(L"Desktop preview thumbnail registration: %08X", static_cast<unsigned>(hr)); return false; }
+        DWM_THUMBNAIL_PROPERTIES props{};
+        props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_SOURCECLIENTAREAONLY;
+        props.rcDestination = rect;
+        props.fVisible = props.fSourceClientAreaOnly = TRUE;
+        if (FAILED(DwmUpdateThumbnailProperties(thumbnail, &props)) || !SetPropW(preview, property, thumbnail)) {
+            DwmUnregisterThumbnail(thumbnail); return false;
+        }
+        return true;
+    };
+    if (!attach(material, kMaterialThumbnail)) return;
+    if (!attach(dock, kIconsThumbnail)) RemoveThumbnail(preview, kMaterialThumbnail);
+    else Wh_Log(L"Attached both Dock thumbnails to desktop preview %p", preview);
 }
 constexpr WCHAR kBrokerClass[] = L"WinMac.Dock.TaskViewBroker.V1";
 const UINT g_initialize = RegisterWindowMessageW(L"WinMac.Dock.TaskViewBridge.Initialize.V1");
@@ -161,15 +212,6 @@ BOOL CALLBACK SyncDock(HWND window, LPARAM) {
     return TRUE;
 }
 
-bool TaskViewVisibleOrOpening() {
-    if (g_taskViewOpening.load()) return true;
-    auto window = g_taskView.load();
-    if (!window || !IsWindow(window) || !IsWindowVisible(window)) return false;
-    DWORD cloaked = 0;
-    return (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && !cloaked) ||
-        GetTickCount64() < g_taskViewWarmUntil.load();
-}
-
 void ApplyBand(HWND window, DWORD request) {
     DWORD current;
     if (GetWindowBand_Original(window, &current) && current != request) {
@@ -193,11 +235,9 @@ void ApplyDockPair() {
     DWORD request = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(dock, L"WinMac.Dock.TaskViewBand")));
     if (request == 5) request = 4;
     if (request != 1 && request != 4) return;
-    // Only the dock's explicit Task View state may request elevation. Explorer
-    // reuses shell island classes for overlays; seeing one being shown is not
-    // sufficient evidence that Task View is opening (e.g. media-key volume UI).
-    // Keep the early synchronization hooks, but never override desktop band 1.
-    bool preempt = request == 4 && GetPropW(dock, L"WinMac.Dock.TaskViewEnabled") && TaskViewVisibleOrOpening();
+    bool preempt = request == 1 && GetPropW(dock, L"WinMac.Dock.TaskViewEnabled") &&
+        IsWindowVisible(dock) && GetTickCount64() < g_taskViewOpeningUntil.load();
+    if (preempt) request = 4;
     DWORD dockBand = 0, materialBand = 0;
     GetWindowBand_Original(dock, &dockBand); GetWindowBand_Original(material, &materialBand);
     bool changed = dockBand != request || materialBand != request;
@@ -229,7 +269,7 @@ void SyncBands() {
 }
 
 BOOL WINAPI SetWindowBand_Hook(HWND window, HWND after, DWORD band) {
-    TaskViewShowScope taskView(window, band == 5 && IsWindowVisible(window));
+    TaskViewShowScope taskView(window, band == 5 && IsWindowVisible(window), band);
     BOOL result = SetWindowBand_Original(window, after, band);
     DWORD error = GetLastError();
     if (!g_syncing) {
@@ -254,6 +294,15 @@ BOOL WINAPI SetWindowBand_Hook(HWND window, HWND after, DWORD band) {
 
 void Wh_ModBeforeUninit() {
     g_stopping = true;
+    EnumWindows([](HWND window, LPARAM) -> BOOL {
+        DWORD pid;
+        GetWindowThreadProcessId(window, &pid);
+        if (pid == GetCurrentProcessId()) {
+            RemoveThumbnail(window, kIconsThumbnail);
+            RemoveThumbnail(window, kMaterialThumbnail);
+        }
+        return TRUE;
+    }, 0);
     if (auto broker = g_broker.exchange(nullptr); broker && IsWindow(broker)) SendMessageW(broker, WM_CLOSE, 0, 0);
 }
 void Wh_ModUninit() {
