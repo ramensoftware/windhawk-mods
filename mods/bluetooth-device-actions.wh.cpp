@@ -3,7 +3,7 @@
 // @name            Bluetooth Device Actions
 // @name:pl-PL      Akcje urządzeń Bluetooth
 // @description     Connect supported Bluetooth devices, and disconnect or remove paired devices directly from Quick Settings.
-// @description:pl-PL Łączenie, rozłączanie i usuwanie urządzeń Bluetooth, w tym kontrolerów, bezpośrednio w szybkich ustawieniach.
+// @description:pl-PL Łączenie obsługiwanych urządzeń Bluetooth oraz rozłączanie i usuwanie sparowanych urządzeń bezpośrednio w szybkich ustawieniach.
 // @version         1.0.0
 // @author          juliazero
 // @github          https://github.com/juliazero
@@ -351,7 +351,7 @@ static bool HasLeDisconnectLayout(const std::vector<unsigned char>& file) {
     return false;
 }
 
-static bool VerifiedLeDisconnectDriver() {
+static bool CheckLeDisconnectDriver() {
     wchar_t system[MAX_PATH]{};
     auto length = GetSystemDirectoryW(system, ARRAYSIZE(system));
     if (!length || length >= ARRAYSIZE(system))
@@ -381,6 +381,12 @@ static bool VerifiedLeDisconnectDriver() {
     CloseHandle(handle);
     return ok && HasLeDisconnectLayout(data);
 }
+// Cache the on-disk layout check once per loaded mod instance in each process.
+static bool VerifiedLeDisconnectDriver() {
+    static const bool verified = CheckLeDisconnectDriver();
+    return verified;
+}
+
 static bool RadioDisconnect(unsigned long long address, bool le) {
     if (le && !VerifiedLeDisconnectDriver()) {
         Wh_Log(L"LE disconnect skipped: driver layout is not verified");
@@ -723,7 +729,6 @@ static constexpr GUID privateIID{
     0x3273,
     {0xbf, 0xc9, 0x5c, 0xed, 0x7c, 0x5b, 0x75, 0x34}};
 static void* nativeBusyAddress = nullptr;
-static void* nativeInteractionAddress = nullptr;
 static void *pairedAddress = nullptr, *stateAddress = nullptr,
             *nameAddress = nullptr, *idAddress = nullptr,
             *deviceTypeAddress = nullptr;
@@ -759,18 +764,23 @@ static constexpr GUID modelDeviceBaseIID{
     0xf931,
     0x421a,
     {0x8d, 0x6f, 0x62, 0xab, 0xea, 0x43, 0x29, 0x3e}};
-static void ReadNativeDeviceId(com_ptr<::IUnknown> const& model,
-                               Identity& identity) {
+static com_ptr<::IUnknown> NativeDeviceBase(com_ptr<::IUnknown> const& model) {
     // Only read the private field if it was decoded from the verified getter.
     if (!model || !modelDeviceOffset || !deviceIdentifierImpl ||
         Slot(model, 11) != idAddress || Slot(model, 19) != deviceIdentifierImpl)
-        return;
+        return {};
     auto raw = *reinterpret_cast<::IUnknown**>(
         reinterpret_cast<unsigned char*>(model.get()) + modelDeviceOffset);
-    if (!raw)
-        return;
     com_ptr<::IUnknown> device;
-    if (FAILED(raw->QueryInterface(modelDeviceBaseIID, device.put_void())))
+    if (raw)
+        raw->QueryInterface(modelDeviceBaseIID, device.put_void());
+    return device;
+}
+
+static void ReadNativeDeviceId(com_ptr<::IUnknown> const& model,
+                               Identity& identity) {
+    auto device = NativeDeviceBase(model);
+    if (!device)
         return;
     using IntGetter = HRESULT(WINAPI*)(void*, int*);
     int type = 0;
@@ -903,23 +913,29 @@ static GetNativeCommandFn getNativeCommand = nullptr;
 using ExecuteItemFn = void(WINAPI*)(void*, void*);
 static ExecuteItemFn executeNativeItem = nullptr;
 
-// The native Bluetooth data model reports interaction 1 for a disconnected
-// device with native connection capability; 2 is not a native connect action.
-// CanExecute alone is insufficient (e.g. Input.Gaming devices).
+// Match the native Settings DeviceConnectAction applicability check.
+// DeviceCapability is a property of the device, not its current interaction
+// or UI state. IDeviceBase (fixed IID) exposes it at slot 22.
 static Input::ICommand NativeConnectCommand(ListViewBase const& list,
                                             IInspectable const& model) {
-    if (!getNativeCommand || !executeNativeItem || !nativeInteractionAddress ||
-        !list || !model || NativeBusy(model))
+    if (!getNativeCommand || !executeNativeItem || !list || !model ||
+        NativeBusy(model))
         return nullptr;
     com_ptr<::IUnknown> vm;
     auto raw = reinterpret_cast<::IUnknown*>(get_abi(model));
-    int interaction = 0;
-    using InteractionGetter = HRESULT(WINAPI*)(void*, int*);
-    if (FAILED(raw->QueryInterface(vmIID, vm.put_void())) ||
-        Slot(vm, 11) != nativeInteractionAddress ||
-        FAILED(reinterpret_cast<InteractionGetter>(nativeInteractionAddress)(
-            vm.get(), &interaction)) ||
-        interaction != 1)
+    if (FAILED(raw->QueryInterface(privateIID, vm.put_void())))
+        return nullptr;
+    auto device = NativeDeviceBase(vm);
+    if (!device)
+        return nullptr;
+    using IntGetter = HRESULT(WINAPI*)(void*, int*);
+    int type = 0, capability = 0;
+    if (FAILED(reinterpret_cast<IntGetter>(Slot(device, 8))(device.get(),
+                                                            &type)) ||
+        type != 3 ||
+        FAILED(reinterpret_cast<IntGetter>(Slot(device, 22))(device.get(),
+                                                             &capability)) ||
+        capability != 2)
         return nullptr;
     auto dependency = list.as<DependencyObject>();
     Input::ICommand command{nullptr};
@@ -1198,7 +1214,6 @@ static bool StartProgress(ListViewItem const& row,
 static std::mutex inlineMutex;
 [[clang::no_destroy]] static std::optional<
     std::vector<std::shared_ptr<InlineRow>>> inlineRowsStorage{std::in_place};
-static auto& inlineRows = *inlineRowsStorage;
 static bool IsPairedState(IInspectable const& model,
                           bool& paired,
                           bool& active) {
@@ -1305,8 +1320,9 @@ static void CollapseInline(std::shared_ptr<InlineRow> const& p) {
     p->row = {};
     p->model = {};
     std::lock_guard lock(inlineMutex);
-    inlineRows.erase(std::remove(inlineRows.begin(), inlineRows.end(), p),
-                     inlineRows.end());
+    inlineRowsStorage->erase(
+        std::remove(inlineRowsStorage->begin(), inlineRowsStorage->end(), p),
+        inlineRowsStorage->end());
 }
 static void UpdateInline(std::shared_ptr<InlineRow> const& p) {
     IInspectable model{nullptr};
@@ -1384,7 +1400,7 @@ static bool ToggleInline(IInspectable const& sender,
     std::vector<std::shared_ptr<InlineRow>> old;
     {
         std::lock_guard lock(inlineMutex);
-        for (auto const& p : inlineRows)
+        for (auto const& p : *inlineRowsStorage)
             if (p->dispatcher.HasThreadAccess())
                 old.push_back(p);
     }
@@ -1429,7 +1445,7 @@ static bool ToggleInline(IInspectable const& sender,
         std::lock_guard lock(inlineMutex);
         if (stopping)
             return false;
-        inlineRows.push_back(p);
+        inlineRowsStorage->push_back(p);
     }
     try {
         std::weak_ptr<InlineRow> weak = p;
@@ -1563,7 +1579,6 @@ static std::mutex pendingMutex;
 [[clang::no_destroy]] static std::optional<
     std::vector<std::shared_ptr<PendingInline>>> pendingInlineStorage{
     std::in_place};
-static auto& pendingInline = *pendingInlineStorage;
 static void StopPending(std::shared_ptr<PendingInline> const& p) {
     if (p->timer) {
         try {
@@ -1581,15 +1596,15 @@ static void StopPending(std::shared_ptr<PendingInline> const& p) {
     p->sender = nullptr;
     p->args = nullptr;
     std::lock_guard lock(pendingMutex);
-    pendingInline.erase(
-        std::remove(pendingInline.begin(), pendingInline.end(), p),
-        pendingInline.end());
+    pendingInlineStorage->erase(std::remove(pendingInlineStorage->begin(),
+                                            pendingInlineStorage->end(), p),
+                                pendingInlineStorage->end());
 }
 static void CancelPendingOnThread() {
     std::vector<std::shared_ptr<PendingInline>> pending;
     {
         std::lock_guard lock(pendingMutex);
-        for (auto const& p : pendingInline)
+        for (auto const& p : *pendingInlineStorage)
             if (p->dispatcher.HasThreadAccess())
                 pending.push_back(p);
     }
@@ -1614,7 +1629,7 @@ static void RetryInline(IInspectable const& sender,
         std::lock_guard lock(pendingMutex);
         if (stopping)
             return;
-        pendingInline.push_back(p);
+        pendingInlineStorage->push_back(p);
     }
     try {
         std::weak_ptr<PendingInline> weak = p;
@@ -1772,7 +1787,6 @@ static std::mutex contextMutex;
 [[clang::no_destroy]] static std::optional<
     std::vector<std::shared_ptr<ContextList>>> contextListsStorage{
     std::in_place};
-static auto& contextLists = *contextListsStorage;
 static void ClearContextMenu(std::shared_ptr<ContextList> const& p) {
     auto attempt = [](auto operation) {
         try {
@@ -1807,8 +1821,9 @@ static void RemoveContextList(std::shared_ptr<ContextList> const& p) {
         }
     p->list = {};
     std::lock_guard lock(contextMutex);
-    contextLists.erase(std::remove(contextLists.begin(), contextLists.end(), p),
-                       contextLists.end());
+    contextListsStorage->erase(std::remove(contextListsStorage->begin(),
+                                           contextListsStorage->end(), p),
+                               contextListsStorage->end());
 }
 static std::shared_ptr<ContextList> GetContextList(ListViewBase const& list) {
     if (stopping || !list)
@@ -1818,14 +1833,14 @@ static std::shared_ptr<ContextList> GetContextList(ListViewBase const& list) {
         std::lock_guard lock(contextMutex);
         if (stopping)
             return {};
-        for (auto const& q : contextLists)
+        for (auto const& q : *contextListsStorage)
             if (q->list.get() == list && !q->removed)
                 return q;
         p = std::make_shared<ContextList>();
         p->list = make_weak(list);
         p->dispatcher = list.Dispatcher();
         RememberDispatcher(p->dispatcher);
-        contextLists.push_back(p);
+        contextListsStorage->push_back(p);
     }
     try {
         std::weak_ptr<ContextList> weak = p;
@@ -2039,15 +2054,6 @@ static void WINAPI ItemClickHook(void* sender, void* args) {
 
 static bool Hook(HMODULE module) {
     const WindhawkUtils::SYMBOL_HOOK devicesFlowUIDllHooks[] = {
-        {{L"[thunk]:public: virtual long __cdecl "
-          L"DevicesFlowUI::ViewModel::ConnectableDeviceViewModel::["
-          L"DevicesFlowUI::ViewModel::IConnectableDeviceViewModel]::__abi_"
-          L"DevicesFlowUI_ViewModel_IConnectableDeviceViewModel____abi_get_"
-          L"DeviceObjectInteraction`adjustor{16}' (enum "
-          L"DeviceFlows::DataModel::DeviceInteraction *)"},
-         &nativeInteractionAddress,
-         nullptr,
-         true},
         {{L"public: static struct Windows::UI::Xaml::Input::ICommand ^ __cdecl "
           L"DevicesFlowUI::View::ListViewItemClickCommand::GetCommand(class "
           L"Windows::UI::Xaml::DependencyObject ^)"},
@@ -2483,17 +2489,18 @@ void Wh_ModUninit() {
         dispatchers = *uiDispatchers;
     }
     CollectDispatchers(progressMutex, *progressRows, dispatchers);
-    CollectDispatchers(pendingMutex, pendingInline, dispatchers);
-    CollectDispatchers(inlineMutex, inlineRows, dispatchers);
-    CollectDispatchers(contextMutex, contextLists, dispatchers);
+    CollectDispatchers(pendingMutex, *pendingInlineStorage, dispatchers);
+    CollectDispatchers(inlineMutex, *inlineRowsStorage, dispatchers);
+    CollectDispatchers(contextMutex, *contextListsStorage, dispatchers);
     for (auto const& dispatcher : dispatchers) {
         if (!CleanupOnDispatcher(dispatcher, [] {
                 CleanupOnCurrentThread(progressMutex, *progressRows,
                                        RemoveProgress);
-                CleanupOnCurrentThread(pendingMutex, pendingInline,
+                CleanupOnCurrentThread(pendingMutex, *pendingInlineStorage,
                                        StopPending);
-                CleanupOnCurrentThread(inlineMutex, inlineRows, CollapseInline);
-                CleanupOnCurrentThread(contextMutex, contextLists,
+                CleanupOnCurrentThread(inlineMutex, *inlineRowsStorage,
+                                       CollapseInline);
+                CleanupOnCurrentThread(contextMutex, *contextListsStorage,
                                        RemoveContextList);
             })) {
             Wh_Log(
@@ -2512,16 +2519,16 @@ void Wh_ModUninit() {
         std::lock_guard lock(workMutex);
         queue.clear();
     }
-    // Normally all three collections are empty following UI-thread teardown.
+    // Normally all four collections are empty following UI-thread teardown.
     // If a dispatcher has already shut down, avoid releasing its thread-affine
     // objects from the engine thread.
     if (progressRows->empty())
         progressRows.reset();
-    if (pendingInline.empty())
+    if (pendingInlineStorage->empty())
         pendingInlineStorage.reset();
-    if (inlineRows.empty())
+    if (inlineRowsStorage->empty())
         inlineRowsStorage.reset();
-    if (contextLists.empty())
+    if (contextListsStorage->empty())
         contextListsStorage.reset();
     uiDispatchers.reset();
 }
