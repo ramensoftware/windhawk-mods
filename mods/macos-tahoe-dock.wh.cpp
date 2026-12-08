@@ -9790,6 +9790,8 @@ struct BootState {
     ULONGLONG start = 0;
     float progress = 0;  // 0..1
     ULONGLONG readyAt = 0;  // When the desktop was found ready.
+    ULONGLONG created = 0;  // Window up; the animation starts once seen.
+    bool seen = false;
     float readyFrom = 0;    // Progress then.
     BYTE alpha = 255;
     bool leaving = false;
@@ -9887,6 +9889,21 @@ void BootPaint(HWND hwnd, HDC dc) {
     out.DrawImage(&bmp, 0, 0, W, H);
 }
 
+// True once the user's desktop is what's on screen: while Windows still
+// shows its sign-in "Welcome" screen, the input desktop is Winlogon's.
+bool UserDesktopShown() {
+    HDESK d = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!d) {
+        return false;
+    }
+    WCHAR name[64] = L"";
+    DWORD need = 0;
+    bool ok = GetUserObjectInformationW(d, UOI_NAME, name, sizeof(name), &need) &&
+              _wcsicmp(name, L"Default") == 0;
+    CloseDesktop(d);
+    return ok;
+}
+
 LRESULT CALLBACK BootWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_ERASEBKGND:
@@ -9910,7 +9927,22 @@ LRESULT CALLBACK BootWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_TIMER: {
-            ULONGLONG now = GetTickCount64(), ms = now - g_boot.start;
+            ULONGLONG now = GetTickCount64();
+            if (!g_boot.seen) {
+                // Hold the start until the sign-in screen is gone, so the
+                // whole animation is seen (give up after a minute).
+                if (UserDesktopShown()) {
+                    g_boot.seen = true;
+                    g_boot.start = now;
+                } else if (now - g_boot.created > 60000) {
+                    DestroyWindow(hwnd);
+                    return 0;
+                } else {
+                    g_boot.start = now;
+                    return 0;
+                }
+            }
+            ULONGLONG ms = now - g_boot.start;
             // The bar follows the startup: it waits near the end until the
             // desktop is up (or 12 s), then fills and the screen fades out.
             if (!g_boot.readyAt && ms >= 3000 && (g_shellReady || ms >= 12000)) {
@@ -9932,7 +9964,7 @@ LRESULT CALLBACK BootWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_boot.leaving) {
                 ULONGLONG f = now - g_boot.leaveAt;
                 int a = 255 - (int)(f * 255 / 600);
-                if (a <= 0 || ms > 20000) {
+                if (a <= 0 || ms > 25000) {
                     DestroyWindow(hwnd);
                     return 0;
                 }
@@ -9966,7 +9998,7 @@ void BootThreadProc() {
     const int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
     const int w = GetSystemMetrics(SM_CXVIRTUALSCREEN), h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     g_boot = BootState{};
-    g_boot.start = GetTickCount64();
+    g_boot.start = g_boot.created = GetTickCount64();
     HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, kBootClass,
                                 L"", WS_POPUP, x, y, w, h, nullptr, nullptr, g_hInst, nullptr);
     if (hwnd) {
