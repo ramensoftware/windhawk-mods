@@ -14,9 +14,8 @@
 /*
 # WinMac Dock Task View Bridge
 
-Companion for WinMac Dock's Show dock in Task View option. Windows normally
-places Task View above desktop applications. 
-
+Companion for WinMac Dock's to show dock in Task View option. 
+Windows normally places Task View above desktop applications. 
 When the option is enabled, this bridge changes only the two explicitly 
 marked WinMac Dock rendering windows to the notification layer (4), 
 allowing the dock to remain visible. When it is disabled, the dock returns 
