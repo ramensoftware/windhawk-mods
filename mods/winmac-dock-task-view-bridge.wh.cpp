@@ -14,14 +14,8 @@
 /*
 # WinMac Dock Task View Bridge
 
-Use [WinMac Dock](https://github.com/Asteski/WinMac-Dock) with **Settings → Behaviour → Show dock in Task View** to keep the Dock visible when you open Task View. The minimum Dock version for Task View support is 0.8.0.
-
-![Close-up of the Dock in Task View](https://raw.githubusercontent.com/Asteski/windhawk-mods-fork/winmac-dock-task-view-bridge/media/task-view-dynamic-band-visible.png)
-
-- **Hide Windows taskbar** lets the bridge keep the primary and secondary taskbars hidden when Explorer tries to show them.
-- While the Dock is visible, the bridge also shows it inside Explorer's virtual desktop switch animation. This follows Dock visibility automatically and has no separate switch.
-
-Disabling the bridge removes its desktop-switch previews, returns the Dock to the desktop layer and releases any taskbars it suppressed. The Dock's own visibility settings still apply.
+With this mod enabled, [WinMac Dock](https://github.com/Asteski/WinMac-Dock) can stay visible in Task View.
+In WinMac Dock, open **Settings → Behaviour** and enable **Show dock in Task View**.
 */
 // ==/WindhawkModReadme==
 
