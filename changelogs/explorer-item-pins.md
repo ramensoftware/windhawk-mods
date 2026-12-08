@@ -1,3 +1,9 @@
+## 1.3.25 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3057478b300497c55f69dadf1d6c2bedc1d97d80/mods/explorer-item-pins.wh.cpp))
+
+* Show the same pins and pin indicators in standard Open and Save dialogs and the modern folder picker. Each dialog type can be enabled separately. Disabling all three keeps the mod active only in File Explorer.
+* Add **Pin to top** and **Unpin from top** to the classic context menus of File Explorer and supported file dialogs. The modern and classic menus have separate switches.
+* Respect dialog settings when a dialog runs inside Explorer. The mod can unload while a dialog is open and leaves the dialog open.
+
 ## 1.1.7 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1f0a0c8c8a855d45889855ac6c329e9b5b5d5915/mods/explorer-item-pins.wh.cpp))
 
 * Reduce repeated folder scans and unnecessary refreshes for missing pins, and recover a renamed pin on the first refresh when its previously resolved name disappears.

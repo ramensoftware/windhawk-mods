@@ -2,12 +2,138 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T14:02:33.000Z</updated>
+    <updated>2026-12-08T15:05:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Desktop Calendar 1.1]]></title>
+        <id>https://windhawk.net/mods/desktop-calendar#312add9e6a9a7b95b6d7f1595cb43d24e5e03a7b</id>
+        <link href="https://windhawk.net/mods/desktop-calendar"/>
+        <updated>2026-12-08T15:05:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Support recurring calendar events such as every other week, the second Monday of a month and the last working day of a month. Preserve exceptions and cancellations.</li>
+<li>Remember the panel position after dragging or restarting, and keep it on screen when the monitor layout changes.</li>
+<li>Use the Windows regional settings for date headings and the first day of the week, with an option to choose any weekday.</li>
+<li>Keep the panel visible at a minimum of 10% opacity when transparency applies to the entire widget.</li>
+</ul>
+]]></content>
+        <author>
+            <name>SharkIT-sys</name>
+            <uri>https://github.com/SharkIT-sys</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[VLC Discord Rich Presence 2.0.0]]></title>
+        <id>https://windhawk.net/mods/vlc-discord-rpc#8a1375cdc0bc435305672a01d655a9f57910bc67</id>
+        <link href="https://windhawk.net/mods/vlc-discord-rpc"/>
+        <updated>2026-12-08T15:04:59.000Z</updated>
+        <content type="html"><![CDATA[<p>A major update bringing new customization options, a more convenient experience, and improvements to media detection and cover art handling.</p>
+<h3>✨ What's New</h3>
+<ul>
+<li>
+<p><strong>View Details Button:</strong> Added an optional second button to your Discord status that takes you directly to the matched movie or TV episode on the Media Site.</p>
+</li>
+<li>
+<p><strong>Personalized Easter Eggs:</strong> You can now customize the Media Site's Easter egg with your own Instagram handle and a custom message of up to 80 characters.</p>
+</li>
+<li>
+<p><strong>Windows System Tray Icon:</strong> Added a system tray icon that appears while VLC is running. It provides quick access to Display, Scraper, and Filter settings, along with a shortcut to Windhawk Settings.</p>
+</li>
+<li>
+<p><strong>Smarter Cover Art Sharing:</strong> Added additional image hosting options to make sharing local cover art more reliable. If one hosting service is unavailable, the mod automatically tries another or falls back to finding artwork online.</p>
+</li>
+</ul>
+<h3>🚀 Improvements</h3>
+<ul>
+<li>
+<p><strong>Faster Restarting:</strong> The mod now shuts down and restarts more efficiently, without unnecessarily waiting for ongoing network requests to time out.</p>
+</li>
+<li>
+<p><strong>Better Cached Results:</strong> Media information is now saved more completely, allowing Media Site links to work immediately when loading previously detected content from the local cache.</p>
+</li>
+<li>
+<p><strong>Improved Cover Art Support:</strong> Preserves the original image format when uploading cover art, including JPG, PNG, WebP, GIF, and BMP. Also reduces unnecessary file reads during the upload process.</p>
+</li>
+<li>
+<p><strong>Better Diagnostics:</strong> Improved logging to make it easier to identify issues with media detection, artwork uploads, and network connections.</p>
+</li>
+</ul>
+<h3>🛠️ Bug Fixes</h3>
+<ul>
+<li>
+<p><strong>Fixed Cover Art Upload Failures:</strong> Fixed an issue where local cover art uploads could fail when the primary image hosting service was unavailable or blocked by DNS.</p>
+</li>
+<li>
+<p><strong>More Accurate Connection Errors:</strong> Improved error reporting when connecting to VLC's Web Interface, making connection issues easier to diagnose.</p>
+</li>
+<li>
+<p><strong>Improved TMDB Connectivity:</strong> Added an alternative API address to help resolve connectivity issues with TMDB in certain regions.</p>
+</li>
+</ul>
+<h3>⚠️ Compatibility Notice</h3>
+<p><strong>Windhawk 2.0 or newer is required for the Windows System Tray Icon feature.</strong></p>
+<p>Users running older versions of Windhawk can continue using the mod, but this feature will not be available until Windhawk is updated to version 2.0 or newer.</p>
+]]></content>
+        <author>
+            <name>ciizerr</name>
+            <uri>https://github.com/ciizerr</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Lock Screen Clock Styler 3.1.0]]></title>
+        <id>https://windhawk.net/mods/lock-screen-clock-styler#30e7676f0de3341eca88d3eea0e8be0249ea5b4b</id>
+        <link href="https://windhawk.net/mods/lock-screen-clock-styler"/>
+        <updated>2026-12-08T15:04:52.000Z</updated>
+        <content type="html"><![CDATA[<h3>New Clock Styles</h3>
+<ul>
+<li><strong>macOS Liquid Glass Styles:</strong> Added 3 new macOS-style Liquid Glass clock styles:
+<ul>
+<li><strong>macOS Stencil (<code>macosStencil</code>)</strong></li>
+<li><strong>macOS Rails (<code>macosRails</code>)</strong></li>
+<li><strong>macOS Tall / Stretch (<code>macosTall</code>)</strong></li>
+</ul>
+</li>
+<li><strong>GPU-Accelerated Liquid Glass Engine:</strong> Implemented Composition backdrop blur and saturation effects (<code>GlassGaussianBlurEffect</code>, <code>GlassSaturationEffect</code>) alongside DirectWrite vector glyph rendering for Minimalist Sonoma, Vertical Clocks, and macOS Liquid Glass styles.</li>
+</ul>
+<h3>New Features &amp; Enhancements</h3>
+<ul>
+<li><strong>Seconds Support for Flip Clocks &amp; macOS Liquid Glass Styles:</strong> <code>showSeconds</code> (<code>Always Show</code>) is now supported on <strong>Modern Flip Clock</strong> (<code>flip</code>), <strong>Classic Flip Clock</strong> (<code>vintage</code>), and all <strong>macOS Liquid Glass</strong> styles (<code>auto</code> keeps seconds hidden by default for these themes).</li>
+<li><strong>Automatic System Time Format Detection:</strong> Added <code>DetectSystemIs12Hour()</code> so <code>timeFormat: auto</code> automatically follows the Windows regional 12-hour / 24-hour preference.</li>
+<li><strong>Top-Center Alignment (<code>topCenter</code>):</strong> Added <code>topCenter</code> to <code>clockAlignment</code> (also used as the <code>auto</code> default for macOS Liquid Glass styles).</li>
+</ul>
+<h3>Settings &amp; Improvements</h3>
+<ul>
+<li><strong>Unified Vertical Clocks:</strong> Consolidated <code>verticalBahnschrift</code>, <code>verticalSegoe</code>, and <code>verticalImpact</code> under a single <code>vertical</code> style with <code>verticalSettings.variant</code> (<code>bahnschrift</code>, <code>segoe</code>, <code>impact</code>), preserving seamless automatic migration for existing configurations.</li>
+<li><strong>New Per-Theme Controls:</strong> Added <code>minimalistSettings.liquidGlass</code>, <code>verticalSettings.liquidGlass</code>, and <code>minimalistSettings.verticalStretch</code> (<code>100–240%</code>, default <code>175</code>).</li>
+<li><strong>Sleep/Wake Stability Fix:</strong> Enforced a 1500 ms post-wake grace period (<code>kWakeGracePeriodMs</code>) directly in <code>OnUiThreadTick()</code> as well as <code>WorkerThreadProc()</code>, and ignored pre-sleep <code>DISPLAY_DIMMED</code> notifications to prevent premature UI rebuilds and black lock screen backgrounds after wake.</li>
+<li><strong>Refined Defaults &amp; Localizations:</strong> Tuned <code>auto</code> (<code>0</code>) font sizes per style, changed <code>hideDefaultWidgets</code> default to <code>true</code> for new installs, updated 14-locale <code>$name</code> and <code>$description</code> translations, and refreshed mod readme screenshots for macOS Liquid Glass and Flip Clock styles.</li>
+<li><strong>Upgrade Note (from v3.0.0):</strong> Windhawk preserves your previously saved <code>clockFontSize</code> (default <code>165</code> in v3.0.0). If the new macOS Liquid Glass styles appear too large after updating, set <strong>Clock Size</strong> to <code>0</code> (Auto) in mod settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>ali0zdas</name>
+            <uri>https://github.com/ali0zdas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Item Pins 1.3.25]]></title>
+        <id>https://windhawk.net/mods/explorer-item-pins#3057478b300497c55f69dadf1d6c2bedc1d97d80</id>
+        <link href="https://windhawk.net/mods/explorer-item-pins"/>
+        <updated>2026-12-08T15:04:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Show the same pins and pin indicators in standard Open and Save dialogs and the modern folder picker. Each dialog type can be enabled separately. Disabling all three keeps the mod active only in File Explorer.</li>
+<li>Add <strong>Pin to top</strong> and <strong>Unpin from top</strong> to the classic context menus of File Explorer and supported file dialogs. The modern and classic menus have separate switches.</li>
+<li>Respect dialog settings when a dialog runs inside Explorer. The mod can unload while a dialog is open and leaves the dialog open.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Fast Wallpaper Switcher 1.2.1]]></title>
         <id>https://windhawk.net/mods/fast-wallpaper-switcher#3d7c5c2b4f7650cbfc2ae167fef7a49db8f4262e</id>
@@ -617,141 +743,6 @@ was raised so the effect reads on dark wallpapers.</li>
         <author>
             <name>Dszae</name>
             <uri>https://github.com/Dszae</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Video Scrubber 0.2.9]]></title>
-        <id>https://windhawk.net/mods/explorer-video-scrubber#ba4dec914d930a06ad252778f0f26297ac4b376a</id>
-        <link href="https://windhawk.net/mods/explorer-video-scrubber"/>
-        <updated>2026-12-06T20:03:34.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add scrubbing inside standard Windows Open/Save file dialogs in explicitly included 64-bit applications.</li>
-<li>Configure additional applications through Advanced → Custom process inclusion list, preserving existing entries and documenting the restart requirement.</li>
-<li>Track native Shell-view lifetime and handle DPI coordinates; fall back to MSAA when UI Automation cannot initialize.</li>
-<li>Bind dialogs through tracked native views and preserve Explorer previews when optional view-tracking setup fails.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+V Panel Tweaks 1.3.0]]></title>
-        <id>https://windhawk.net/mods/winv-panel-tweaks#b67a6d7403b58bcaadf3bd2c613ac19d08953b80</id>
-        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
-        <updated>2026-12-06T20:03:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added custom preview labels for pinned text items, with actions to set, edit, clear, and show the original preview while keeping the original content for paste.</li>
-<li>Labels persist per history item and are cleared when the item is unpinned or deleted.</li>
-<li>Kept native clipboard actions and the &quot;...&quot; toggle accessible alongside the new preview actions across panel widths and item sizes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jayll1303</name>
-            <uri>https://github.com/jayll1303</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Registry Editor Modernizer 1.0]]></title>
-        <id>https://windhawk.net/mods/registry-editor-modernizer#d38d8c44c4b4dfb90e18b2ae46e10cc800407081</id>
-        <link href="https://windhawk.net/mods/registry-editor-modernizer"/>
-        <updated>2026-12-06T19:01:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Registry Editor Modernizer</h1>
-<p>Modernizes the main Registry Editor window in the style of WinUI 3: the key
-tree, values, scrollbars, address bar and menu bar. It follows Windows' light
-or dark mode and can use Mica and Fluent icons.</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Escuro.png" alt="Registry Editor with Mica, dark mode"></th>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Claro.png" alt="Registry Editor with Mica, light mode"></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center">Mica, dark mode</td>
-<td style="text-align:center">Mica, light mode</td>
-</tr>
-</tbody>
-</table>
-<p>It does not require Win32 Modernizer. When both are installed, Win32 Modernizer
-1.0.5 or newer leaves the main window to this mod and keeps styling the dialogs
-Registry Editor opens (Find, Export, the About dialog and the Open/Save
-dialogs). Older Win32 UI Modernizer versions have their own Registry Editor
-section, so update it before using both.</p>
-<p>Mica requires Windows 11 22H2 or newer. Reopen Registry Editor after changing
-the icon option to refresh icons it already loaded.</p>
-<h3>Recommended mods</h3>
-<p>For a complete modern, WinUI-style experience these mods are recommended,
-though none of them is required:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/task-manager-modernizer">Task Manager Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Task Manager Modernizer 1.0]]></title>
-        <id>https://windhawk.net/mods/task-manager-modernizer#3718b21d107d59545b99f82f8bb741fef13cae07</id>
-        <link href="https://windhawk.net/mods/task-manager-modernizer"/>
-        <updated>2026-12-06T19:01:26.000Z</updated>
-        <content type="html"><![CDATA[<h1>Task Manager Modernizer</h1>
-<p>Modernizes Task Manager's own surfaces in the style of WinUI 3:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Escuro.png" alt="Processes page, dark mode"></th>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Escuro.png" alt="Performance page, dark mode"></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Claro.png" alt="Processes page, light mode"></td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Claro.png" alt="Performance page, light mode"></td>
-</tr>
-<tr>
-<td style="text-align:center">Processes</td>
-<td style="text-align:center">Performance</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>The sidebar and process rows: WinUI backplates and the selection indicator.</li>
-<li>Animated expand chevrons and rounded focus outlines.</li>
-<li>Rounded performance charts and memory bar.</li>
-<li>The Details and Services lists: WinUI rows, the accent selection pill and
-more compact metrics.</li>
-<li>Their scroll bars, in WinUI's thin style.</li>
-<li>Optionally, DirectWrite text with tabular figures.</li>
-</ul>
-<p>It follows Task Manager's own app theme, set in its settings, which can
-differ from Windows' mode. It does not require Win32 Modernizer; when both
-are installed, Win32 Modernizer 1.0.5 or newer leaves these surfaces to this
-mod and keeps styling the dialogs Task Manager opens (Run new task,
-Properties, Open/Save). Older Win32 UI Modernizer versions paint Task Manager
-themselves, so update it before using both.</p>
-<p>The focus outline of keyboard navigation between rows and columns needs
-Task Manager's symbols and is x64 only; elsewhere it stays native.</p>
-<h3>Recommended mods</h3>
-<p>For a complete modern, WinUI-style experience these mods are recommended,
-though none of them is required:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/registry-editor-modernizer">Registry Editor Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
         </author>
     </entry>
 </feed>

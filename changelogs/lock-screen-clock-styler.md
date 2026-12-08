@@ -1,3 +1,24 @@
+## 3.1.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/30e7676f0de3341eca88d3eea0e8be0249ea5b4b/mods/lock-screen-clock-styler.wh.cpp))
+
+### New Clock Styles
+* **macOS Liquid Glass Styles:** Added 3 new macOS-style Liquid Glass clock styles:
+  * **macOS Stencil (`macosStencil`)**
+  * **macOS Rails (`macosRails`)**
+  * **macOS Tall / Stretch (`macosTall`)**
+* **GPU-Accelerated Liquid Glass Engine:** Implemented Composition backdrop blur and saturation effects (`GlassGaussianBlurEffect`, `GlassSaturationEffect`) alongside DirectWrite vector glyph rendering for Minimalist Sonoma, Vertical Clocks, and macOS Liquid Glass styles.
+
+### New Features & Enhancements
+* **Seconds Support for Flip Clocks & macOS Liquid Glass Styles:** `showSeconds` (`Always Show`) is now supported on **Modern Flip Clock** (`flip`), **Classic Flip Clock** (`vintage`), and all **macOS Liquid Glass** styles (`auto` keeps seconds hidden by default for these themes).
+* **Automatic System Time Format Detection:** Added `DetectSystemIs12Hour()` so `timeFormat: auto` automatically follows the Windows regional 12-hour / 24-hour preference.
+* **Top-Center Alignment (`topCenter`):** Added `topCenter` to `clockAlignment` (also used as the `auto` default for macOS Liquid Glass styles).
+
+### Settings & Improvements
+* **Unified Vertical Clocks:** Consolidated `verticalBahnschrift`, `verticalSegoe`, and `verticalImpact` under a single `vertical` style with `verticalSettings.variant` (`bahnschrift`, `segoe`, `impact`), preserving seamless automatic migration for existing configurations.
+* **New Per-Theme Controls:** Added `minimalistSettings.liquidGlass`, `verticalSettings.liquidGlass`, and `minimalistSettings.verticalStretch` (`100–240%`, default `175`).
+* **Sleep/Wake Stability Fix:** Enforced a 1500 ms post-wake grace period (`kWakeGracePeriodMs`) directly in `OnUiThreadTick()` as well as `WorkerThreadProc()`, and ignored pre-sleep `DISPLAY_DIMMED` notifications to prevent premature UI rebuilds and black lock screen backgrounds after wake.
+* **Refined Defaults & Localizations:** Tuned `auto` (`0`) font sizes per style, changed `hideDefaultWidgets` default to `true` for new installs, updated 14-locale `$name` and `$description` translations, and refreshed mod readme screenshots for macOS Liquid Glass and Flip Clock styles.
+* **Upgrade Note (from v3.0.0):** Windhawk preserves your previously saved `clockFontSize` (default `165` in v3.0.0). If the new macOS Liquid Glass styles appear too large after updating, set **Clock Size** to `0` (Auto) in mod settings.
+
 ## 3.0.0 ([Nov 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/01c358fdfa0df94fd9192933fa37190a144f9c08/mods/lock-screen-clock-styler.wh.cpp))
 
 ### New Clock Style

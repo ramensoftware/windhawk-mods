@@ -1,3 +1,41 @@
+## 2.0.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8a1375cdc0bc435305672a01d655a9f57910bc67/mods/vlc-discord-rpc.wh.cpp))
+
+A major update bringing new customization options, a more convenient experience, and improvements to media detection and cover art handling.
+
+### ✨ What's New
+
+- **View Details Button:** Added an optional second button to your Discord status that takes you directly to the matched movie or TV episode on the Media Site.
+
+- **Personalized Easter Eggs:** You can now customize the Media Site's Easter egg with your own Instagram handle and a custom message of up to 80 characters.
+
+- **Windows System Tray Icon:** Added a system tray icon that appears while VLC is running. It provides quick access to Display, Scraper, and Filter settings, along with a shortcut to Windhawk Settings.
+
+- **Smarter Cover Art Sharing:** Added additional image hosting options to make sharing local cover art more reliable. If one hosting service is unavailable, the mod automatically tries another or falls back to finding artwork online.
+
+### 🚀 Improvements
+
+- **Faster Restarting:** The mod now shuts down and restarts more efficiently, without unnecessarily waiting for ongoing network requests to time out.
+
+- **Better Cached Results:** Media information is now saved more completely, allowing Media Site links to work immediately when loading previously detected content from the local cache.
+
+- **Improved Cover Art Support:** Preserves the original image format when uploading cover art, including JPG, PNG, WebP, GIF, and BMP. Also reduces unnecessary file reads during the upload process.
+
+- **Better Diagnostics:** Improved logging to make it easier to identify issues with media detection, artwork uploads, and network connections.
+
+### 🛠️ Bug Fixes
+
+- **Fixed Cover Art Upload Failures:** Fixed an issue where local cover art uploads could fail when the primary image hosting service was unavailable or blocked by DNS.
+
+- **More Accurate Connection Errors:** Improved error reporting when connecting to VLC's Web Interface, making connection issues easier to diagnose.
+
+- **Improved TMDB Connectivity:** Added an alternative API address to help resolve connectivity issues with TMDB in certain regions.
+
+### ⚠️ Compatibility Notice
+
+**Windhawk 2.0 or newer is required for the Windows System Tray Icon feature.**
+
+Users running older versions of Windhawk can continue using the mod, but this feature will not be available until Windhawk is updated to version 2.0 or newer.
+
 ## 1.2.0 ([Jul 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/166d4f15809125b61e7e9f556c4d3b14ae78a52c/mods/vlc-discord-rpc.wh.cpp))
 
 ## ✨ Added
