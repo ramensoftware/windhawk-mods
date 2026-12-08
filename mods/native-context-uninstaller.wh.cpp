@@ -14,7 +14,7 @@
 /*
 # Native Context Menu Uninstaller (Windows 11 Modern + Classic, v3.0.0)
 
-Tired of Windows Settings and Control Panel forcing you to hunt through menus just to remove an app — and still leaving behind gigabytes of orphaned AppData and ProgramData folders, dead Start Menu shortcuts, Startup entries, and leftover Registry clutter?
+Tired of Windows Settings and Control Panel forcing you to hunt through menus just to remove an app — and still leaving behind gigabytes of orphaned AppData and ProgramData folders, dead Start Menu shortcuts, Startup entries, Services, and leftover Registry clutter?
 
 **Native Context Menu Uninstaller** is a fast, native, Geek-Uninstaller-grade replacement built right into your Windows 11 **modern right-click menu** and **classic context menu** across **File Explorer** and the **Desktop** — 100% self-contained in Windhawk with zero external `.exe` files, zero PowerShell, and zero Developer Mode required.
 
@@ -29,28 +29,32 @@ Tired of Windows Settings and Control Panel forcing you to hunt through menus ju
 - **Native Context Menu Uninstaller** works directly on shortcuts (`.lnk`) and executables (`.exe`) across **File Explorer** and the **Desktop**, supports **both** the Windows 11 modern right-click menu and the classic menu, adds **Ctrl/Shift batch uninstall**, native **Windows Store / MSIX** removal without PowerShell, a **Recycle Bin Safe Mode**, and a full **Geek Mode leftover checklist**.
 
 ## Two Uninstall Modes
-![Standard vs Clean Permanently Mode Prompt](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-prompt-v1.png)
+![Standard vs Clean Permanently Mode Prompt](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-prompt-v2.png)
 
-- **Standard Uninstall (Safe Mode, default):** Launches the app's official uninstaller (or natively uninstalls Windows Store / MSIX apps) and moves only the right-clicked shortcut or portable executable to the Windows **Recycle Bin**. Never deletes AppData, Documents, or Registry entries.
-- **Clean Permanently (Geek Mode):** Runs the official uninstaller, deep-scans leftover install folders, Start Menu shortcuts, AppData, ProgramData, Services, App Paths, Startup entries, RegisteredApplications, and MuiCache entries, and lets you inspect and confirm everything in an interactive **Dark/Light TreeView checklist** before permanent removal.
+- **Standard Uninstall (Safe Mode, default):** Launches the app's official uninstaller (or natively uninstalls Windows Store / MSIX apps) and moves only the right-clicked shortcut or portable executable to the Windows **Recycle Bin**. Never touches AppData, Documents, Services, or Registry entries.
+- **Clean Permanently (Geek Mode):** Runs the official uninstaller, deep-scans leftover folders and Registry remnants, and shows an interactive **Dark/Light TreeView checklist** before removing anything:
+  - **Filesystem locations scanned:** The app's `InstallLocation`, target `.exe`, and clicked `.lnk` shortcuts; `%AppData%` (`Roaming`), `%LocalAppData%`, `%LocalAppData%Low`, `%LocalAppData%\Programs`, `%ProgramData%`, `Program Files`, `Program Files (x86)`, User and All-Users Start Menu `Programs`, User and Public `Desktop`, User `Documents`, and `%LocalAppData%\Packages\<PackageFamilyName>` (when uninstalling MSIX / Store apps).
+  - **Registry locations scanned:** Orphaned `Uninstall` entry (`HKCU` / `HKLM`), `HKCU\Software`, `HKLM\SOFTWARE`, `HKLM\SOFTWARE\WOW6432Node`, `HKLM\SYSTEM\CurrentControlSet\Services` (matched strictly by verified non-OS `ImagePath`), `HKLM` and `HKCU` `...\CurrentVersion\App Paths`, Startup `Run` / `RunOnce` (`HKCU`, `HKLM`, `WOW6432Node`), `RegisteredApplications` (`HKCU`, `HKLM`), and `HKCU\...\Shell\MuiCache`.
+  - **Pre-checked vs unchecked defaults:** Only leftovers backed by hard path or identity evidence (`InstallLocation` remnants, app `.exe`, clicked `.lnk`, exact MSIX `Packages\<PFN>` folder, orphaned `Uninstall` key, path-verified `Services` `ImagePath`, path-verified `App Paths`, and `Run`/`RunOnce`/`RegisteredApplications`/`MuiCache` values pointing directly to the uninstalled binary or folder) are **pre-checked**. Pure name-token matches in `AppData`, `ProgramData`, `Program Files`, `Start Menu`, `Desktop`, `Documents`, `HKCU\Software`, `HKLM\SOFTWARE`, and non-path-verified `App Paths` / `Startup` entries stay **unchecked by default** so sibling versions (for example `2023.3` vs `2024.1`) or personal files require explicit opt-in.
+  - **Recycle Bin vs permanent removal:** Checked leftover **files and folders** in the checklist move to the **Windows Recycle Bin** (so you can still restore them), whereas checked **Registry keys and values** are removed **permanently**. **Skip Cleanup** is the default checklist button (`Enter` skips cleanup unless you explicitly focus or click **Clean Checked**).
 
-![Geek Mode Interactive Leftover Checklist](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-checklist-v1.png)
+![Geek Mode Interactive Leftover Checklist](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-checklist-v2.png)
 
 ## Ctrl/Shift Batch Multi-Select
 Select two or more shortcuts or apps with `Ctrl` or `Shift` and right-click to see **Uninstall all (N apps)**. Duplicates pointing to the same installed app are automatically merged, Windows Installer (`.msi`) tasks are queued sequentially so they never collide, and you can choose interactive or quiet batch mode right from the prompt.
 
-![Batch Multi-Select Uninstall Dialog](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-batch-v1.png)
+![Batch Multi-Select Uninstall Dialog](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-batch-v2.png)
 
 ## Settings & Shift Escape Hatch
-- **Default to Clean Permanently (Geek Mode):** Chooses Geek Mode by default in the uninstall prompt (and runs Geek Mode automatically when *Remember my preference* is enabled).
+- **Default to Clean Permanently (Geek Mode):** Chooses Geek Mode by default in the uninstall prompt (and runs Geek Mode automatically when *Remember my preference* is enabled; skipped automatically if any selection is an uncertain fuzzy match).
 - **Remember my preference:** Skips the mode prompt on future right-clicks and reuses your saved choice. **Escape hatch:** Hold the **Shift** key while clicking **Uninstall** at any time to reopen the mode dialog and change your choice.
 - **Silent batch mode where supported:** Passes quiet flags (`/S`, `/qn`, `/VERYSILENT`) when uninstalling multiple apps in one batch.
 - **Show uninstaller icon in context menus and dialogs:** Controls whether the uninstaller icon appears in right-click menus, prompts, and summaries.
 
-![Clean Uninstallation Summary](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-summary-v1.png)
+![Clean Uninstallation Summary](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-summary-v2.png)
 
-## Built-In Safety Protections
-Core Windows executables, OS Store packages, protected system folders (`Windows`, `WindowsApps`, `Package Cache`, `$Recycle.Bin`, and `OneDrive` root folders), and critical Windows Registry hives are strictly protected against modification or deletion. Locked single-file leftovers must be closed before non-elevated removal, while administrator cleanups support elevated file cleanup and verified Registry removal.
+## Built-In Safety Protections & UAC Disclosure
+Core Windows executables, OS Store packages, protected system folders (`Windows`, `WindowsApps`, `Package Cache`, `$Recycle.Bin`, and `OneDrive` root folders), `Windows\System32` / `svchost.exe` services, and critical Windows Registry hives are strictly protected against modification or deletion. Removing leftovers under system-wide locations (`Program Files`, `ProgramData`, `HKLM`) triggers standard Windows UAC prompts (`IFileOperation` / `regedit.exe /s`), unless `explorer.exe` itself is already running as Administrator (in which case machine-wide cleanups run directly without an extra UAC prompt).
 */
 // ==/WindhawkModReadme==
 
@@ -58,7 +62,7 @@ Core Windows executables, OS Store packages, protected system folders (`Windows`
 /*
 - clean_permanently: false
   $name: Default to Clean Permanently (Geek Mode)
-  $description: Deep-scan AppData, ProgramData, and Registry with an interactive checklist before permanent deletion.
+  $description: Deep-scan AppData, ProgramData, and Registry with an interactive checklist before cleanup (files go to Recycle Bin; Registry cleanup is permanent).
 - remember_preference: false
   $name: Remember my preference
   $description: Skip the mode dialog and apply the default mode above automatically (hold Shift while clicking Uninstall to show the dialog again).
@@ -126,6 +130,7 @@ Core Windows executables, OS Store packages, protected system folders (`Windows`
 #include <filesystem>
 #include <iomanip>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -1700,11 +1705,68 @@ ModSettings g_settings;
 std::atomic<bool> g_disabled{false};
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_modernHooked{false};
-std::atomic<LONG> g_activeWorkerCount{0};
+std::atomic<bool> g_modernPresenterReady{false};
+std::atomic<bool> g_oldPresenterReady{false};
 HMODULE g_hSelfModule = nullptr;
+HANDLE g_stopEvent = nullptr;
+
+std::mutex g_workersMutex;
+std::vector<HANDLE> g_workerThreads;
+
+std::mutex g_activeIocpMutex;
+std::vector<HANDLE> g_activeIocps;
 
 std::mutex g_activeDialogsMutex;
 std::vector<HWND> g_activeDialogs;
+
+struct ScopedHandle {
+    HANDLE h = nullptr;
+    explicit ScopedHandle(HANDLE handle = nullptr) : h(handle) {}
+    ~ScopedHandle() {
+        if (h && h != INVALID_HANDLE_VALUE) {
+            CloseHandle(h);
+            h = nullptr;
+        }
+    }
+    ScopedHandle(const ScopedHandle&) = delete;
+    ScopedHandle& operator=(const ScopedHandle&) = delete;
+};
+
+bool IsStopRequested() {
+    return g_unloading.load() || (g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0);
+}
+
+void RegisterActiveIocp(HANDLE hIocp) {
+    if (!hIocp) return;
+    std::lock_guard<std::mutex> lock(g_activeIocpMutex);
+    g_activeIocps.push_back(hIocp);
+}
+
+void UnregisterActiveIocp(HANDLE hIocp) {
+    if (!hIocp) return;
+    std::lock_guard<std::mutex> lock(g_activeIocpMutex);
+    g_activeIocps.erase(
+        std::remove(g_activeIocps.begin(), g_activeIocps.end(), hIocp),
+        g_activeIocps.end());
+}
+
+[[maybe_unused]] void WakeAllActiveIocps() {
+    std::lock_guard<std::mutex> lock(g_activeIocpMutex);
+    for (HANDLE hIocp : g_activeIocps) {
+        if (hIocp) {
+            PostQueuedCompletionStatus(hIocp, 0, static_cast<ULONG_PTR>(-1), nullptr);
+        }
+    }
+}
+
+bool WaitProcessOrStop(HANDLE hProc, DWORD timeoutMs) {
+    if (!hProc) return true;
+    if (IsStopRequested()) return false;
+    HANDLE handles[2] = { hProc, g_stopEvent };
+    DWORD count = g_stopEvent ? 2u : 1u;
+    DWORD rc = WaitForMultipleObjects(count, handles, FALSE, timeoutMs);
+    return (rc == WAIT_OBJECT_0);
+}
 
 void RegisterActiveDialog(HWND hDlg) {
     if (!hDlg) return;
@@ -1795,7 +1857,7 @@ const MsiApi& GetMsiApi() {
     static std::once_flag once;
     static MsiApi api;
     std::call_once(once, []() {
-        HMODULE hMsi = LoadLibraryW(L"msi.dll");
+        HMODULE hMsi = LoadLibraryExW(L"msi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (hMsi) {
             api.getShortcutTarget = reinterpret_cast<MsiApi::PfnMsiGetShortcutTargetW>(
                 GetProcAddress(hMsi, "MsiGetShortcutTargetW"));
@@ -2213,6 +2275,7 @@ struct LeftoverItem {
     std::string category;
     uint64_t size_bytes = 0;
     int confidence_score = 0;
+    bool has_hard_evidence = false;
     bool selected_for_deletion = false;
     std::string reason;
 };
@@ -2812,7 +2875,9 @@ public:
                 }
             }
 
-            if (!has_win32_exe) {
+            if (!has_win32_exe &&
+                item.app_user_model_id.find('!') != std::string::npos &&
+                pfn.find('_') != std::string::npos) {
                 InstalledAppEntry synthetic;
                 synthetic.hive = RegHive::HKCU;
                 synthetic.registry_key_path = "MSIX\\" + pfn_orig;
@@ -3242,8 +3307,8 @@ int score_token_match(const std::string& leaf_lower,
         if (pub_in_parent) {
             for (const auto& tok : safe_tokens) {
                 if (leaf_lower.find(tok) != std::string::npos) {
-                    out_reason = "Matches publisher + application token";
-                    return 88;
+                    out_reason = "Matches publisher + application token \u2014 review recommended";
+                    return 72;
                 }
             }
         }
@@ -3255,6 +3320,66 @@ int score_token_match(const std::string& leaf_lower,
         }
     }
     return 0;
+}
+
+std::string extract_binary_path_from_command(const std::string& raw) {
+    size_t start = 0;
+    while (start < raw.size() && std::isspace(static_cast<unsigned char>(raw[start]))) ++start;
+    if (start >= raw.size()) return "";
+
+    std::string s = raw.substr(start);
+    if (s.compare(0, 4, "\\??\\") == 0) {
+        s.erase(0, 4);
+    }
+
+    std::string pathPart;
+    if (s.front() == '"') {
+        size_t close = s.find('"', 1);
+        pathPart = (close != std::string::npos) ? s.substr(1, close - 1) : s.substr(1);
+    } else {
+        std::string low = to_lower_ascii(s);
+        size_t cut = std::string::npos;
+        for (const char* ext : { ".exe", ".sys", ".dll" }) {
+            size_t pos = 0;
+            while ((pos = low.find(ext, pos)) != std::string::npos) {
+                size_t endPos = pos + 4;
+                if (endPos == low.size() || std::isspace(static_cast<unsigned char>(low[endPos]))) {
+                    cut = endPos;
+                    break;
+                }
+                pos = endPos;
+            }
+            if (cut != std::string::npos) break;
+        }
+        if (cut != std::string::npos) {
+            pathPart = s.substr(0, cut);
+        } else {
+            size_t sp = s.find(' ');
+            pathPart = (sp != std::string::npos) ? s.substr(0, sp) : s;
+        }
+    }
+
+    while (!pathPart.empty() && std::isspace(static_cast<unsigned char>(pathPart.back()))) {
+        pathPart.pop_back();
+    }
+    return to_lower_ascii(normalize_win_path(pathPart));
+}
+
+bool is_system_service_binary(const std::string& bin_lower) {
+    if (bin_lower.empty()) return true;
+    if (bin_lower.find(":\\windows\\") != std::string::npos ||
+        bin_lower.rfind("\\windows\\", 0) == 0 ||
+        bin_lower.rfind("\\systemroot\\", 0) == 0 ||
+        bin_lower.rfind("system32\\", 0) == 0 ||
+        bin_lower.rfind("syswow64\\", 0) == 0 ||
+        bin_lower.find("svchost.exe") != std::string::npos) {
+        return true;
+    }
+    if (ProtectedPaths::is_protected_filesystem_path(bin_lower) ||
+        ProtectedPaths::is_protected_os_executable(bin_lower)) {
+        return true;
+    }
+    return false;
 }
 
 class LeftoverScanner {
@@ -3314,12 +3439,15 @@ public:
             if (!seen_paths.insert("fs:" + lower).second) continue;
 
             int score = 0;
+            bool has_hard_evidence = false;
             std::string reason;
             if (!install_dir_lower.empty() && path_equals_or_child(lower, install_dir_lower)) {
                 score = 98;
+                has_hard_evidence = true;
                 reason = "Remnant inside application InstallLocation";
             } else if (!exe_lower.empty() && lower == exe_lower) {
                 score = 98;
+                has_hard_evidence = true;
                 reason = "Application executable";
             } else {
                 bool is_source_shortcut = false;
@@ -3331,10 +3459,17 @@ public:
                 }
                 if (is_source_shortcut) {
                     score = 95;
+                    has_hard_evidence = true;
                     reason = "Selected application shortcut";
                 } else {
                     std::string leaf = to_lower_ascii(cand.is_directory ? get_filename(norm) : strip_extension(get_filename(norm)));
-                    score = score_token_match(leaf, lower, display_lower, publisher_lower, pfn_lower, safe_tokens, reason);
+                    if (cand.category == "MSIX Packages Data" && !pfn_lower.empty() && leaf == pfn_lower) {
+                        score = 94;
+                        has_hard_evidence = true;
+                        reason = "MSIX PackageFamilyName data directory";
+                    } else {
+                        score = score_token_match(leaf, lower, display_lower, publisher_lower, pfn_lower, safe_tokens, reason);
+                    }
                 }
             }
 
@@ -3349,7 +3484,8 @@ public:
                 item.category = cand.category.empty() ? "Files & Folders" : cand.category;
                 item.size_bytes = cand.size_bytes;
                 item.confidence_score = score;
-                item.selected_for_deletion = (score >= kPrecheckConfidenceThreshold);
+                item.has_hard_evidence = has_hard_evidence;
+                item.selected_for_deletion = (has_hard_evidence && score >= kPrecheckConfidenceThreshold);
                 item.reason = reason;
                 items.push_back(std::move(item));
             }
@@ -3371,9 +3507,11 @@ public:
             if (!seen_paths.insert(dedup_key).second) continue;
 
             int score = 0;
+            bool has_hard_evidence = false;
             std::string reason;
             if (!uninstall_reg_lower.empty() && key_lower == uninstall_reg_lower) {
                 score = 99;
+                has_hard_evidence = true;
                 reason = "Orphaned Uninstall registry entry";
             } else if (cand.is_value) {
                 std::string val_data_lower = to_lower_ascii(normalize_win_path(cand.value_data));
@@ -3385,6 +3523,7 @@ public:
                      (contains_path_at_boundary(val_data_lower, install_dir_lower, true) ||
                       contains_path_at_boundary(val_name_lower, install_dir_lower, true)))) {
                     score = 95;
+                    has_hard_evidence = true;
                     reason = "Registry value points directly to uninstalled binary";
                 } else if (cand.category == "Shell MuiCache" ||
                            val_name_lower.find(":\\") != std::string::npos) {
@@ -3392,11 +3531,29 @@ public:
                 } else {
                     score = score_token_match(val_name_lower, key_lower, display_lower, publisher_lower, pfn_lower, safe_tokens, reason);
                 }
+            } else if (cand.category == "Windows Services") {
+                std::string svc_bin = extract_binary_path_from_command(cand.value_data);
+                if (!is_system_service_binary(svc_bin) &&
+                    ((!exe_lower.empty() && svc_bin == exe_lower) ||
+                     (!install_dir_lower.empty() && path_equals_or_child(svc_bin, install_dir_lower)))) {
+                    score = 95;
+                    has_hard_evidence = true;
+                    reason = "Windows service ImagePath points directly to uninstalled application";
+                }
+            } else if (cand.category.rfind("App Paths", 0) == 0) {
+                std::string ap_path = extract_binary_path_from_command(cand.value_data);
+                if (!ap_path.empty() &&
+                    ((!exe_lower.empty() && ap_path == exe_lower) ||
+                     (!install_dir_lower.empty() && path_equals_or_child(ap_path, install_dir_lower)))) {
+                    score = 95;
+                    has_hard_evidence = true;
+                    reason = "App Paths entry points directly to uninstalled application";
+                } else {
+                    std::string leaf = to_lower_ascii(strip_extension(get_filename(norm_key)));
+                    score = score_token_match(leaf, key_lower, display_lower, publisher_lower, pfn_lower, safe_tokens, reason);
+                }
             } else {
                 std::string leaf = to_lower_ascii(get_filename(norm_key));
-                if (cand.category.rfind("App Paths", 0) == 0) {
-                    leaf = to_lower_ascii(strip_extension(get_filename(norm_key)));
-                }
                 score = score_token_match(leaf, key_lower, display_lower, publisher_lower, pfn_lower, safe_tokens, reason);
             }
 
@@ -3408,7 +3565,8 @@ public:
                 item.category = cand.category.empty() ? "Registry" : cand.category;
                 item.size_bytes = 0;
                 item.confidence_score = score;
-                item.selected_for_deletion = (score >= kPrecheckConfidenceThreshold);
+                item.has_hard_evidence = has_hard_evidence;
+                item.selected_for_deletion = (has_hard_evidence && score >= kPrecheckConfidenceThreshold);
                 item.reason = reason;
                 items.push_back(std::move(item));
             }
@@ -3433,6 +3591,7 @@ struct UninstallExecutionResult {
     bool recycled_items_only = false;
     size_t items_sent_to_recycle_bin = 0;
     size_t leftovers_found = 0;
+    size_t leftovers_sent_to_recycle_bin = 0;
     size_t leftovers_deleted_permanently = 0;
     size_t leftovers_scheduled_for_reboot = 0;
     bool user_cancelled_leftover_cleanup = false;
@@ -3445,7 +3604,6 @@ public:
     virtual int run_native_uninstaller(const ResolvedAppTarget& target, bool quiet_mode) = 0;
     virtual bool move_to_recycle_bin(const std::string& path) = 0;
     virtual bool show_leftover_checklist(const ResolvedAppTarget& target, std::vector<LeftoverItem>& items) = 0;
-    virtual bool delete_path_permanently(const std::string& path, bool is_directory, bool& scheduled_for_reboot) = 0;
     virtual bool delete_registry_key(const std::string& key_path) = 0;
     virtual bool delete_registry_value(const std::string& key_path, const std::string& value_name) = 0;
     virtual std::string last_error_detail() const { return ""; }
@@ -3515,13 +3673,11 @@ public:
                     res.errors.push_back("Blocked protected filesystem path: " + item.path);
                     continue;
                 }
-                bool reboot_deferred = false;
-                if (actions.delete_path_permanently(item.path, item.kind == LeftoverKind::Directory, reboot_deferred)) {
-                    if (reboot_deferred) ++res.leftovers_scheduled_for_reboot;
-                    else ++res.leftovers_deleted_permanently;
+                if (actions.move_to_recycle_bin(item.path)) {
+                    ++res.leftovers_sent_to_recycle_bin;
                 } else {
                     std::string detail = actions.last_error_detail();
-                    std::string errMsg = "Failed to delete path: " + item.path;
+                    std::string errMsg = "Failed to recycle path: " + item.path;
                     if (!detail.empty()) errMsg += " (" + detail + ")";
                     res.errors.push_back(std::move(errMsg));
                 }
@@ -3699,11 +3855,16 @@ UserPreferences LoadEffectivePreferences(const ModSettings& modSettings) {
 }
 
 void SaveDialogPreferences(UninstallMode chosenMode, bool rememberChecked, std::optional<bool> quietBatch) {
-    ModStoreSetInt(L"pref_default_permanent", (chosenMode == UninstallMode::CleanPermanently) ? 1 : 0);
     ModStoreSetInt(L"pref_remember", rememberChecked ? 1 : 0);
     ModStoreSetInt(L"pref_ui_remember_disabled", rememberChecked ? 0 : 1);
-    if (quietBatch.has_value()) {
-        ModStoreSetInt(L"pref_quiet_batch", (*quietBatch) ? 1 : 0);
+    if (rememberChecked) {
+        ModStoreSetInt(L"pref_default_permanent", (chosenMode == UninstallMode::CleanPermanently) ? 1 : 0);
+        if (quietBatch.has_value()) {
+            ModStoreSetInt(L"pref_quiet_batch", (*quietBatch) ? 1 : 0);
+        }
+    } else {
+        ModStoreSetInt(L"pref_default_permanent", -1);
+        ModStoreSetInt(L"pref_quiet_batch", -1);
     }
 }
 
@@ -4049,7 +4210,7 @@ uint64_t ComputeDirSizeBounded(const fs::path& dir, size_t maxEntries = 2000) {
     std::error_code ec;
     for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
          !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        if (++visited > maxEntries) break;
+        if (IsStopRequested() || ++visited > maxEntries) break;
         if (it->is_regular_file(ec)) {
             total += it->file_size(ec);
         }
@@ -4092,12 +4253,12 @@ bool MatchesPublisherFolder(const std::string& folderName, const std::string& pu
 void ScanShallowDirectory(const std::wstring& baseDir, const std::string& category,
                           const ResolvedAppTarget& target, std::vector<FsCandidate>& out,
                           bool scanPublisherDepth2 = true) {
-    if (baseDir.empty() || g_unloading.load()) return;
+    if (baseDir.empty() || IsStopRequested()) return;
     std::error_code ec;
     if (!fs::exists(baseDir, ec)) return;
 
     for (const auto& entry : fs::directory_iterator(baseDir, fs::directory_options::skip_permission_denied, ec)) {
-        if (g_unloading.load()) break;
+        if (IsStopRequested()) break;
         std::string fullUtf8 = WideToUtf8(entry.path().wstring());
         bool isDir = entry.is_directory(ec);
         FsCandidate c;
@@ -4107,11 +4268,12 @@ void ScanShallowDirectory(const std::wstring& baseDir, const std::string& catego
         c.size_bytes = isDir ? ComputeDirSizeBounded(entry.path(), 500) : entry.file_size(ec);
         out.push_back(std::move(c));
 
-        if (isDir && scanPublisherDepth2) {
+        if (isDir && scanPublisherDepth2 && !IsStopRequested()) {
             std::string leaf = WideToUtf8(entry.path().filename().wstring());
             if (MatchesPublisherFolder(leaf, target.publisher)) {
                 std::error_code ec2;
                 for (const auto& sub : fs::directory_iterator(entry.path(), fs::directory_options::skip_permission_denied, ec2)) {
+                    if (IsStopRequested()) break;
                     FsCandidate sc;
                     sc.full_path = WideToUtf8(sub.path().wstring());
                     sc.is_directory = sub.is_directory(ec2);
@@ -4124,10 +4286,44 @@ void ScanShallowDirectory(const std::wstring& baseDir, const std::string& catego
     }
 }
 
+enum class SubkeyValueHint {
+    None,
+    ServiceImagePath,
+    AppPathTarget
+};
+
+std::string ReadSubkeyTargetData(HKEY hParent, const wchar_t* subName, REGSAM sam, SubkeyValueHint hint) {
+    if (hint == SubkeyValueHint::None || !subName || subName[0] == L'\0') return "";
+    HKEY hSub = nullptr;
+    if (RegOpenKeyExW(hParent, subName, 0, KEY_READ | sam, &hSub) != ERROR_SUCCESS) return "";
+
+    std::string rawVal;
+    if (hint == SubkeyValueHint::ServiceImagePath) {
+        rawVal = QueryRegSz(hSub, L"ImagePath");
+    } else if (hint == SubkeyValueHint::AppPathTarget) {
+        rawVal = QueryRegSz(hSub, nullptr);
+        if (rawVal.empty()) {
+            rawVal = QueryRegSz(hSub, L"Path");
+        }
+    }
+    RegCloseKey(hSub);
+    if (rawVal.empty()) return "";
+
+    std::wstring wraw = Utf8ToWide(rawVal);
+    if (wraw.rfind(L"\\??\\", 0) == 0) {
+        wraw.erase(0, 4);
+    } else if (wraw.size() >= 12 && _wcsnicmp(wraw.c_str(), L"\\SystemRoot\\", 12) == 0) {
+        wraw = L"%SystemRoot%\\" + wraw.substr(12);
+    }
+    std::wstring expanded = ExpandEnvVarsW(wraw);
+    return extract_binary_path_from_command(WideToUtf8(expanded));
+}
+
 void ScanRegSubkeys(HKEY root, const wchar_t* parentSubkey, REGSAM sam,
                     const std::string& prefix, const std::string& category,
                     const ResolvedAppTarget& target, std::vector<RegCandidate>& out,
-                    bool scanPublisherDepth2 = true) {
+                    bool scanPublisherDepth2 = true,
+                    SubkeyValueHint valueHint = SubkeyValueHint::None) {
     HKEY hKey = nullptr;
     if (RegOpenKeyExW(root, parentSubkey, 0, KEY_READ | sam, &hKey) != ERROR_SUCCESS) return;
 
@@ -4135,12 +4331,16 @@ void ScanRegSubkeys(HKEY root, const wchar_t* parentSubkey, REGSAM sam,
     wchar_t nameBuf[512] = {};
     DWORD nameLen = 512;
     while (RegEnumKeyExW(hKey, idx++, nameBuf, &nameLen, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS) {
+        if (IsStopRequested()) break;
         std::string leaf = WideToUtf8(nameBuf);
         std::string fullKey = prefix + "\\" + leaf;
         RegCandidate c;
         c.full_key_path = fullKey;
         c.category = category;
         c.is_value = false;
+        if (valueHint != SubkeyValueHint::None) {
+            c.value_data = ReadSubkeyTargetData(hKey, nameBuf, sam, valueHint);
+        }
         out.push_back(std::move(c));
 
         if (scanPublisherDepth2 && MatchesPublisherFolder(leaf, target.publisher)) {
@@ -4283,11 +4483,14 @@ public:
         ScanRegSubkeys(HKEY_LOCAL_MACHINE, L"SOFTWARE", KEY_WOW64_64KEY, "HKLM\\SOFTWARE", "Registry (HKLM\\SOFTWARE)", target, out);
         ScanRegSubkeys(HKEY_LOCAL_MACHINE, L"SOFTWARE", KEY_WOW64_32KEY, "HKLM\\SOFTWARE\\WOW6432Node", "Registry (WOW6432Node)", target, out);
         ScanRegSubkeys(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", KEY_WOW64_64KEY,
-                       "HKLM\\SYSTEM\\CurrentControlSet\\Services", "Windows Services", target, out, false);
+                       "HKLM\\SYSTEM\\CurrentControlSet\\Services", "Windows Services", target, out, false,
+                       SubkeyValueHint::ServiceImagePath);
         ScanRegSubkeys(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", KEY_WOW64_64KEY,
-                       "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", "App Paths (HKLM)", target, out, false);
+                       "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", "App Paths (HKLM)", target, out, false,
+                       SubkeyValueHint::AppPathTarget);
         ScanRegSubkeys(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths", 0,
-                       "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths", "App Paths (HKCU)", target, out, false);
+                       "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths", "App Paths (HKCU)", target, out, false,
+                       SubkeyValueHint::AppPathTarget);
 
         ScanRegValues(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
                       "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Startup (HKCU Run)", out);
@@ -4389,7 +4592,7 @@ void WaitForDescendantPidTreeToolhelp(HANDLE hRootProcess, DWORD rootPid, DWORD*
     ULONGLONG startTick = GetTickCount64();
     bool rootAlive = (hRootProcess != nullptr);
 
-    while (!g_unloading.load() && (GetTickCount64() - startTick) < maxWaitMs) {
+    while (!IsStopRequested() && (GetTickCount64() - startTick) < maxWaitMs) {
         if (rootAlive && WaitForSingleObject(hRootProcess, 0) == WAIT_OBJECT_0) {
             if (outExitCode) GetExitCodeProcess(hRootProcess, outExitCode);
             rootAlive = false;
@@ -4398,10 +4601,13 @@ void WaitForDescendantPidTreeToolhelp(HANDLE hRootProcess, DWORD rootPid, DWORD*
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap == INVALID_HANDLE_VALUE) {
             if (rootAlive) {
-                WaitForSingleObject(hRootProcess, INFINITE);
-                if (outExitCode) GetExitCodeProcess(hRootProcess, outExitCode);
+                if (WaitProcessOrStop(hRootProcess, INFINITE)) {
+                    if (outExitCode) GetExitCodeProcess(hRootProcess, outExitCode);
+                } else if (outExitCode) {
+                    *outExitCode = ERROR_CANCELLED;
+                }
             }
-            break;
+            return;
         }
 
         std::vector<std::pair<DWORD, DWORD>> procs;
@@ -4428,22 +4634,54 @@ void WaitForDescendantPidTreeToolhelp(HANDLE hRootProcess, DWORD rootPid, DWORD*
         for (const auto& [pid, ppid] : procs) {
             if (tracked.count(pid) > 0) alive.insert(pid);
         }
-        if (!rootAlive && alive.empty()) break;
+        if (!rootAlive && alive.empty()) return;
         tracked = std::move(alive);
 
         if (rootAlive) {
-            if (WaitForSingleObject(hRootProcess, 150) == WAIT_OBJECT_0) {
+            if (WaitProcessOrStop(hRootProcess, 150)) {
                 if (outExitCode) GetExitCodeProcess(hRootProcess, outExitCode);
                 rootAlive = false;
             }
+        } else if (g_stopEvent) {
+            WaitForSingleObject(g_stopEvent, 150);
         } else {
             Sleep(150);
         }
     }
+
+    if (IsStopRequested() && outExitCode && (rootAlive || !tracked.empty())) {
+        *outExitCode = ERROR_CANCELLED;
+    }
+}
+
+void WaitJobZeroOrStop(HANDLE hJob, HANDLE hIocp) {
+    if (!hJob || !hIocp || IsStopRequested()) return;
+    RegisterActiveIocp(hIocp);
+    DWORD completionCode = 0;
+    ULONG_PTR completionKey = 0;
+    LPOVERLAPPED overlapped = nullptr;
+    for (int rounds = 0; rounds < 60 && !IsStopRequested(); ++rounds) {
+        if (GetQueuedCompletionStatus(hIocp, &completionCode, &completionKey, &overlapped, 30000)) {
+            if (completionKey == static_cast<ULONG_PTR>(-1)) {
+                break;
+            }
+            if (completionKey == reinterpret_cast<ULONG_PTR>(hJob) &&
+                completionCode == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) {
+                break;
+            }
+        } else {
+            JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {};
+            if (QueryInformationJobObject(hJob, JobObjectBasicAccountingInformation, &info, sizeof(info), nullptr) &&
+                info.ActiveProcesses == 0) {
+                break;
+            }
+        }
+    }
+    UnregisterActiveIocp(hIocp);
 }
 
 int ExecuteAndWaitProcessTree(const std::string& commandLine) {
-    if (commandLine.empty()) return -1;
+    if (commandLine.empty() || IsStopRequested()) return -1;
 
     std::wstring wcmd = ExpandEnvVarsW(Utf8ToWide(commandLine));
     std::vector<wchar_t> mutableCmd(wcmd.begin(), wcmd.end());
@@ -4484,31 +4722,18 @@ int ExecuteAndWaitProcessTree(const std::string& commandLine) {
                     if (sei.hProcess) {
                         if (hJob && AssignProcessToJobObject(hJob, sei.hProcess)) {
                             jobAssigned = true;
-                            WaitForSingleObject(sei.hProcess, INFINITE);
-                            GetExitCodeProcess(sei.hProcess, &seExit);
+                            if (WaitProcessOrStop(sei.hProcess, INFINITE)) {
+                                GetExitCodeProcess(sei.hProcess, &seExit);
+                            } else {
+                                seExit = ERROR_CANCELLED;
+                            }
                         } else {
                             WaitForDescendantPidTreeToolhelp(sei.hProcess, childPid, &seExit);
                         }
                         CloseHandle(sei.hProcess);
                     }
-                    if (jobAssigned && hIocp) {
-                        DWORD completionCode = 0;
-                        ULONG_PTR completionKey = 0;
-                        LPOVERLAPPED overlapped = nullptr;
-                        for (int rounds = 0; rounds < 60 && !g_unloading.load(); ++rounds) {
-                            if (GetQueuedCompletionStatus(hIocp, &completionCode, &completionKey, &overlapped, 30000)) {
-                                if (completionKey == reinterpret_cast<ULONG_PTR>(hJob) &&
-                                    completionCode == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) {
-                                    break;
-                                }
-                            } else {
-                                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {};
-                                if (QueryInformationJobObject(hJob, JobObjectBasicAccountingInformation, &info, sizeof(info), nullptr) &&
-                                    info.ActiveProcesses == 0) {
-                                    break;
-                                }
-                            }
-                        }
+                    if (jobAssigned && hIocp && !IsStopRequested()) {
+                        WaitJobZeroOrStop(hJob, hIocp);
                     }
                     if (hIocp) CloseHandle(hIocp);
                     if (hJob) CloseHandle(hJob);
@@ -4524,28 +4749,15 @@ int ExecuteAndWaitProcessTree(const std::string& commandLine) {
 
     bool inJob = (hJob && AssignProcessToJobObject(hJob, pi.hProcess));
     ResumeThread(pi.hThread);
-    WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD exitCode = 0;
-    GetExitCodeProcess(pi.hProcess, &exitCode);
+    if (WaitProcessOrStop(pi.hProcess, INFINITE)) {
+        GetExitCodeProcess(pi.hProcess, &exitCode);
+    } else {
+        exitCode = ERROR_CANCELLED;
+    }
 
-    if (inJob && hIocp) {
-        DWORD completionCode = 0;
-        ULONG_PTR completionKey = 0;
-        LPOVERLAPPED overlapped = nullptr;
-        for (int rounds = 0; rounds < 60 && !g_unloading.load(); ++rounds) {
-            if (GetQueuedCompletionStatus(hIocp, &completionCode, &completionKey, &overlapped, 30000)) {
-                if (completionKey == reinterpret_cast<ULONG_PTR>(hJob) &&
-                    completionCode == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) {
-                    break;
-                }
-            } else {
-                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info = {};
-                if (QueryInformationJobObject(hJob, JobObjectBasicAccountingInformation, &info, sizeof(info), nullptr) &&
-                    info.ActiveProcesses == 0) {
-                    break;
-                }
-            }
-        }
+    if (inJob && hIocp && !IsStopRequested()) {
+        WaitJobZeroOrStop(hJob, hIocp);
     }
 
     CloseHandle(pi.hThread);
@@ -4564,7 +4776,7 @@ bool IsSafePackageFamilyName(const std::string& pfn) {
 
 // 100% Native C++/WinRT MSIX Uninstall (zero PowerShell!) on a scoped MTA worker thread
 int UninstallMsixPackage(const std::string& packageFamilyName) {
-    if (!IsSafePackageFamilyName(packageFamilyName)) return -1;
+    if (!IsSafePackageFamilyName(packageFamilyName) || IsStopRequested()) return -1;
     std::wstring wPfn = Utf8ToWide(packageFamilyName);
     if (wPfn.empty()) return -1;
     int exitCode = 0;
@@ -4578,19 +4790,51 @@ int UninstallMsixPackage(const std::string& packageFamilyName) {
                 bool foundAny = false;
                 HRESULT lastErr = S_OK;
                 for (const auto& pkg : pkgs) {
+                    if (IsStopRequested()) {
+                        lastErr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                        break;
+                    }
                     winrt::hstring fullName = pkg.Id().FullName();
                     if (fullName.empty()) continue;
                     foundAny = true;
+                    auto ev = std::make_shared<ScopedHandle>(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+                    if (!ev || !ev->h) {
+                        lastErr = HRESULT_FROM_WIN32(GetLastError());
+                        break;
+                    }
                     auto op = pm.RemovePackageAsync(fullName);
-                    auto res = op.get();
-                    if (res && FAILED(res.ExtendedErrorCode().value)) {
-                        lastErr = res.ExtendedErrorCode().value;
-                    } else if (op.Status() != winrt::Windows::Foundation::AsyncStatus::Completed) {
+                    op.Completed([ev](auto&&, auto&&) {
+                        if (ev->h) SetEvent(ev->h);
+                    });
+
+                    HANDLE waitHandles[2] = { ev->h, g_stopEvent };
+                    DWORD waitCount = g_stopEvent ? 2u : 1u;
+                    DWORD waitRc = WaitForMultipleObjects(waitCount, waitHandles, FALSE, INFINITE);
+                    if (g_stopEvent && waitRc == WAIT_OBJECT_0 + 1) {
+                        op.Cancel();
+                        lastErr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                        break;
+                    }
+                    if (waitRc != WAIT_OBJECT_0) {
                         lastErr = E_FAIL;
+                        break;
+                    }
+
+                    auto status = op.Status();
+                    if (status == winrt::Windows::Foundation::AsyncStatus::Completed) {
+                        auto res = op.GetResults();
+                        if (res && FAILED(res.ExtendedErrorCode().value)) {
+                            lastErr = res.ExtendedErrorCode().value;
+                        }
+                    } else if (status == winrt::Windows::Foundation::AsyncStatus::Canceled) {
+                        lastErr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                    } else {
+                        HRESULT errHr = op.ErrorCode().value;
+                        lastErr = FAILED(errHr) ? errHr : E_FAIL;
                     }
                 }
                 if (!foundAny || SUCCEEDED(lastErr)) {
-                    exitCode = 0;
+                    exitCode = IsStopRequested() ? ERROR_CANCELLED : 0;
                 } else if (HRESULT_FACILITY(lastErr) == FACILITY_WIN32 &&
                            HRESULT_CODE(lastErr) == ERROR_CANCELLED) {
                     exitCode = ERROR_CANCELLED;
@@ -4666,7 +4910,13 @@ bool ExecuteElevatedIFileOperationDelete(const std::vector<std::wstring>& wpaths
     return SUCCEEDED(hr);
 }
 
-bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled) {
+bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled, std::string* outErrorDetail = nullptr) {
+    if (outErrorDetail) outErrorDetail->clear();
+    if (ProtectedPaths::is_protected_filesystem_path(path)) {
+        if (outErrorDetail) *outErrorDetail = "Protected filesystem path";
+        return false;
+    }
+
     std::wstring wpath = ExpandEnvVarsW(Utf8ToWide(normalize_win_path(path)));
     if (GetFileAttributesW(wpath.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
 
@@ -4689,123 +4939,17 @@ bool MovePathToRecycleBin(const std::string& path, bool& uacCancelled) {
 
     if (!IsProcessElevated() && !uacCancelled) {
         ExecuteElevatedIFileOperationDelete({ wpath }, true, uacCancelled);
-        return GetFileAttributesW(wpath.c_str()) == INVALID_FILE_ATTRIBUTES;
-    }
-    return false;
-}
-
-bool DeletePathPermanentlyWithRebootFallback(const std::string& path, bool isDirectory,
-                                             bool& outScheduledForReboot, std::string& outErrorDetail) {
-    outScheduledForReboot = false;
-    outErrorDetail.clear();
-    if (ProtectedPaths::is_protected_filesystem_path(path)) {
-        outErrorDetail = "Protected filesystem path";
-        return false;
-    }
-
-    std::wstring wpath = ExpandEnvVarsW(Utf8ToWide(normalize_win_path(path)));
-    std::error_code ec;
-    if (!fs::exists(wpath, ec)) return true;
-
-    const bool elevated = IsProcessElevated();
-    auto describeWin32 = [](DWORD err) -> std::string {
-        if (err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION) {
-            return "File in use \u2014 close app and retry";
-        }
-        if (err == ERROR_ACCESS_DENIED) {
-            return "Access denied or administrator elevation required";
-        }
-        return "Win32 error " + std::to_string(err);
-    };
-    auto clearRoIfNotReparse = [](const std::wstring& target) {
-        DWORD attrs = GetFileAttributesW(target.c_str());
-        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {
-            SetFileAttributesW(target.c_str(), FILE_ATTRIBUTE_NORMAL);
-        }
-    };
-    clearRoIfNotReparse(wpath);
-
-    if (!isDirectory) {
-        if (DeleteFileW(wpath.c_str())) return true;
-        DWORD err = GetLastError();
-        if (!elevated) {
-            outErrorDetail = describeWin32(err);
-            return false;
-        }
-        if (MoveFileExW(wpath.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
-            outScheduledForReboot = true;
+        if (GetFileAttributesW(wpath.c_str()) == INVALID_FILE_ATTRIBUTES) {
             return true;
         }
-        outErrorDetail = describeWin32(err);
-        return false;
     }
 
-    for (auto it = fs::recursive_directory_iterator(wpath, fs::directory_options::skip_permission_denied, ec);
-         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_symlink(ec)) clearRoIfNotReparse(it->path().wstring());
+    if (outErrorDetail) {
+        *outErrorDetail = uacCancelled
+            ? "Administrator UAC prompt cancelled"
+            : "File in use, access denied, or cannot recycle \u2014 close app and retry";
     }
-
-    ec.clear();
-    fs::remove_all(wpath, ec);
-    if (!fs::exists(wpath, ec)) return true;
-
-    std::vector<std::wstring> remainingFiles;
-    std::vector<std::wstring> remainingDirs;
-    ec.clear();
-    for (auto it = fs::recursive_directory_iterator(wpath, fs::directory_options::skip_permission_denied, ec);
-         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        if (it->is_directory(ec) && !it->is_symlink(ec)) remainingDirs.push_back(it->path().wstring());
-        else remainingFiles.push_back(it->path().wstring());
-    }
-
-    bool anyDeferred = false;
-    bool allOk = true;
-    for (const auto& f : remainingFiles) {
-        if (!DeleteFileW(f.c_str())) {
-            DWORD err = GetLastError();
-            if (!elevated) {
-                if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-                allOk = false;
-            } else if (MoveFileExW(f.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
-                anyDeferred = true;
-            } else {
-                if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-                allOk = false;
-            }
-        }
-    }
-    std::sort(remainingDirs.begin(), remainingDirs.end(), [](const std::wstring& a, const std::wstring& b) {
-        return a.size() > b.size();
-    });
-    for (const auto& d : remainingDirs) {
-        if (!RemoveDirectoryW(d.c_str())) {
-            DWORD err = GetLastError();
-            if (!elevated) {
-                if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-                allOk = false;
-            } else if (MoveFileExW(d.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
-                anyDeferred = true;
-            } else {
-                if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-                allOk = false;
-            }
-        }
-    }
-    if (!RemoveDirectoryW(wpath.c_str())) {
-        DWORD err = GetLastError();
-        if (!elevated) {
-            if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-            allOk = false;
-        } else if (MoveFileExW(wpath.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
-            anyDeferred = true;
-        } else {
-            if (outErrorDetail.empty()) outErrorDetail = describeWin32(err);
-            allOk = false;
-        }
-    }
-
-    outScheduledForReboot = anyDeferred;
-    return allOk && (!fs::exists(wpath, ec) || anyDeferred);
+    return false;
 }
 
 bool VerifyRegItemAbsent(const LeftoverItem& item) {
@@ -4871,6 +5015,7 @@ bool DeleteRegistryValueEntry(const std::string& fullKeyPath, const std::string&
 
 bool ExecuteRegeditDeleteBatch(const std::vector<LeftoverItem>& regItems, bool& outUacCancelled) {
     outUacCancelled = false;
+    if (IsStopRequested()) return false;
     std::vector<BYTE> scriptBytes = FormatRegDeleteScriptBytes(regItems);
     if (scriptBytes.empty()) return false;
 
@@ -4887,12 +5032,34 @@ bool ExecuteRegeditDeleteBatch(const std::vector<LeftoverItem>& regItems, bool& 
         ~TempRegGuard() { if (!path.empty()) DeleteFileW(path.c_str()); }
     } guard{regFile};
 
-    HANDLE hFile = CreateFileW(regFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) return false;
-    DWORD written = 0;
-    BOOL wOk = WriteFile(hFile, scriptBytes.data(), static_cast<DWORD>(scriptBytes.size()), &written, nullptr);
-    CloseHandle(hFile);
-    if (!wOk || written != static_cast<DWORD>(scriptBytes.size())) return false;
+    {
+        ScopedHandle hWrite(CreateFileW(regFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (hWrite.h == INVALID_HANDLE_VALUE) return false;
+        DWORD written = 0;
+        BOOL wOk = WriteFile(hWrite.h, scriptBytes.data(), static_cast<DWORD>(scriptBytes.size()), &written, nullptr);
+        BOOL fOk = wOk ? FlushFileBuffers(hWrite.h) : FALSE;
+        if (!wOk || !fOk || written != static_cast<DWORD>(scriptBytes.size())) return false;
+    }
+
+    // Hold a non-writable, non-deletable read handle (FILE_SHARE_READ only) until regedit finishes
+    // and verify the locked bytes match scriptBytes before spawning elevated regedit.exe.
+    ScopedHandle hReadLock(CreateFileW(regFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                       OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (hReadLock.h == INVALID_HANDLE_VALUE) return false;
+    BY_HANDLE_FILE_INFORMATION fi = {};
+    if (!GetFileInformationByHandle(hReadLock.h, &fi) || (fi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        return false;
+    }
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(hReadLock.h, &fileSize) || fileSize.QuadPart != static_cast<LONGLONG>(scriptBytes.size())) {
+        return false;
+    }
+    std::vector<BYTE> verifyBytes(scriptBytes.size());
+    DWORD bytesRead = 0;
+    if (!ReadFile(hReadLock.h, verifyBytes.data(), static_cast<DWORD>(verifyBytes.size()), &bytesRead, nullptr) ||
+        bytesRead != scriptBytes.size() || verifyBytes != scriptBytes) {
+        return false;
+    }
 
     wchar_t winDir[MAX_PATH] = {};
     std::wstring regeditExe = L"regedit.exe";
@@ -4914,7 +5081,7 @@ bool ExecuteRegeditDeleteBatch(const std::vector<LeftoverItem>& regItems, bool& 
         return false;
     }
     if (sei.hProcess) {
-        WaitForSingleObject(sei.hProcess, 120000);
+        WaitProcessOrStop(sei.hProcess, 120000);
         CloseHandle(sei.hProcess);
     }
     return true;
@@ -4942,11 +5109,25 @@ public:
     }
 
     bool move_to_recycle_bin(const std::string& path) override {
-        return MovePathToRecycleBin(path, uac_cancelled_);
+        last_error_detail_.clear();
+        for (LeftoverKind kind : { LeftoverKind::Directory, LeftoverKind::File }) {
+            std::string key = MakeOutcomeKey(kind, path);
+            auto it = batch_outcomes_.find(key);
+            if (it != batch_outcomes_.end()) {
+                if (it->second == CleanupOutcome::Failed) {
+                    auto detIt = batch_error_details_.find(key);
+                    if (detIt != batch_error_details_.end()) last_error_detail_ = detIt->second;
+                    return false;
+                }
+                return true;
+            }
+        }
+        return MovePathToRecycleBin(path, uac_cancelled_, &last_error_detail_);
     }
 
     bool show_leftover_checklist(const ResolvedAppTarget& target, std::vector<LeftoverItem>& items) override {
         batch_outcomes_.clear();
+        batch_error_details_.clear();
         if (!ShowLeftoverChecklistDialog(target, items)) return false;
 
         if (IsProcessElevated()) return true;
@@ -4975,7 +5156,7 @@ public:
                 wpaths.push_back(ExpandEnvVarsW(Utf8ToWide(normalize_win_path(it->path))));
             }
             if (!uac_cancelled_) {
-                ExecuteElevatedIFileOperationDelete(wpaths, false, uac_cancelled_);
+                ExecuteElevatedIFileOperationDelete(wpaths, true, uac_cancelled_);
             }
             for (size_t i = 0; i < machineFs.size(); ++i) {
                 const auto* it = machineFs[i];
@@ -4985,7 +5166,7 @@ public:
                 if (!gone) {
                     batch_error_details_[okKey] = uac_cancelled_
                         ? "Administrator UAC prompt cancelled"
-                        : "File in use or access denied \u2014 close app and retry";
+                        : "File in use, access denied, or cannot recycle \u2014 close app and retry";
                 }
             }
         }
@@ -5001,39 +5182,6 @@ public:
             }
         }
         return true;
-    }
-
-    bool delete_path_permanently(const std::string& path, bool isDirectory, bool& scheduledForReboot) override {
-        scheduledForReboot = false;
-        last_error_detail_.clear();
-        std::string key = MakeOutcomeKey(isDirectory ? LeftoverKind::Directory : LeftoverKind::File, path);
-        auto it = batch_outcomes_.find(key);
-        if (it != batch_outcomes_.end()) {
-            scheduledForReboot = (it->second == CleanupOutcome::ScheduledForReboot);
-            if (it->second == CleanupOutcome::Failed) {
-                auto detIt = batch_error_details_.find(key);
-                if (detIt != batch_error_details_.end()) last_error_detail_ = detIt->second;
-                return false;
-            }
-            return true;
-        }
-        if (DeletePathPermanentlyWithRebootFallback(path, isDirectory, scheduledForReboot, last_error_detail_)) {
-            return true;
-        }
-        if (!IsProcessElevated() && !uac_cancelled_) {
-            std::wstring wp = ExpandEnvVarsW(Utf8ToWide(normalize_win_path(path)));
-            ExecuteElevatedIFileOperationDelete({ wp }, false, uac_cancelled_);
-            if (GetFileAttributesW(wp.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                last_error_detail_.clear();
-                return true;
-            }
-            if (uac_cancelled_) {
-                last_error_detail_ = "Administrator UAC prompt cancelled";
-            } else if (last_error_detail_.empty()) {
-                last_error_detail_ = "File in use \u2014 close app and retry";
-            }
-        }
-        return false;
     }
 
     std::string last_error_detail() const override { return last_error_detail_; }
@@ -5072,7 +5220,7 @@ PfnTaskDialogIndirect GetTaskDialogIndirectFn() {
     static std::once_flag once;
     std::call_once(once, []() {
         HMODULE hMod = GetModuleHandleW(L"comctl32.dll");
-        if (!hMod) hMod = LoadLibraryW(L"comctl32.dll");
+        if (!hMod) hMod = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (hMod) {
             fn = reinterpret_cast<PfnTaskDialogIndirect>(GetProcAddress(hMod, "TaskDialogIndirect"));
         }
@@ -5083,7 +5231,7 @@ PfnTaskDialogIndirect GetTaskDialogIndirectFn() {
 HRESULT CALLBACK LightTaskDialogCallback(HWND hwnd, UINT msg, WPARAM, LPARAM, LONG_PTR) {
     if (msg == TDN_CREATED) {
         RegisterActiveDialog(hwnd);
-        if (g_unloading.load()) {
+        if (IsStopRequested()) {
             PostMessageW(hwnd, TDM_CLICK_BUTTON, IDCANCEL, 0);
         }
     } else if (msg == TDN_DESTROYED) {
@@ -5134,25 +5282,58 @@ void ApplyDarkTitlebar(HWND hWnd, bool dark) {
 }
 
 void EnableDarkModeForControlTree(HWND hWnd, bool dark) {
-    if (!hWnd) return;
-    HMODULE hUx = GetModuleHandleW(L"uxtheme.dll");
-    if (!hUx) hUx = LoadLibraryW(L"uxtheme.dll");
-    if (hUx) {
-        using PfnSetPreferredAppMode = int (WINAPI *)(int);
-        using PfnAllowDarkModeForWindow = BOOL (WINAPI *)(HWND, BOOL);
-        auto pSetMode = reinterpret_cast<PfnSetPreferredAppMode>(GetProcAddress(hUx, MAKEINTRESOURCEA(135)));
-        auto pAllowWnd = reinterpret_cast<PfnAllowDarkModeForWindow>(GetProcAddress(hUx, MAKEINTRESOURCEA(133)));
-        if (pSetMode && dark) pSetMode(1 /* AllowDark */);
-        if (pAllowWnd) pAllowWnd(hWnd, dark ? TRUE : FALSE);
-    }
-    if (dark) {
-        SetWindowTheme(hWnd, L"DarkMode_Explorer", nullptr);
-    }
+    if (!hWnd || !dark) return;
+    SetWindowTheme(hWnd, L"DarkMode_Explorer", nullptr);
 }
 
 int ScaleDpi(HWND hWnd, int px) {
     UINT dpi = GetWindowDpiSafe(hWnd);
     return MulDiv(px, static_cast<int>(dpi), 96);
+}
+
+void DrawDarkPushButton(const DRAWITEMSTRUCT* dis, HBRUSH bgBrush, HFONT font, bool isDefault) {
+    if (!dis) return;
+    HDC hdc = dis->hDC;
+    RECT rc = dis->rcItem;
+    bool disabled = (dis->itemState & ODS_DISABLED) != 0;
+    bool pressed = !disabled && ((dis->itemState & ODS_SELECTED) != 0);
+    bool focused = !disabled && ((dis->itemState & ODS_FOCUS) != 0);
+
+    COLORREF fill = disabled
+                        ? RGB(36, 38, 42)
+                        : (pressed ? RGB(66, 72, 82)
+                                   : (isDefault ? RGB(42, 68, 102) : RGB(45, 48, 54)));
+    COLORREF border = disabled
+                          ? RGB(55, 58, 64)
+                          : (focused ? RGB(96, 175, 255)
+                                     : (isDefault ? RGB(88, 148, 224) : RGB(78, 82, 92)));
+    COLORREF textCol = disabled ? RGB(125, 130, 140) : RGB(242, 245, 250);
+
+    if (bgBrush) FillRect(hdc, &rc, bgBrush);
+    HBRUSH hFill = CreateSolidBrush(fill);
+    HPEN hPen = CreatePen(PS_SOLID, focused ? 2 : 1, border);
+    HGDIOBJ oldBrush = SelectObject(hdc, hFill);
+    HGDIOBJ oldPen = SelectObject(hdc, hPen);
+    int rad = ScaleDpi(dis->hwndItem, 6);
+    RoundRect(hdc, rc.left + 1, rc.top + 1, rc.right - 1, rc.bottom - 1, rad, rad);
+    SelectObject(hdc, oldBrush);
+    SelectObject(hdc, oldPen);
+    DeleteObject(hFill);
+    DeleteObject(hPen);
+
+    wchar_t text[128] = {};
+    GetWindowTextW(dis->hwndItem, text, ARRAYSIZE(text));
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, textCol);
+    HGDIOBJ oldFont = font ? SelectObject(hdc, font) : nullptr;
+    DrawTextW(hdc, text, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    if (oldFont) SelectObject(hdc, oldFont);
+
+    if (focused && (dis->itemState & ODS_NOFOCUSRECT) == 0) {
+        RECT focusRc = rc;
+        InflateRect(&focusRc, -ScaleDpi(dis->hwndItem, 4), -ScaleDpi(dis->hwndItem, 4));
+        DrawFocusRect(hdc, &focusRc);
+    }
 }
 
 HFONT CreateScaledMessageFont(HWND hDlg, int pxAt96, int weight) {
@@ -5170,7 +5351,7 @@ constexpr wchar_t kSafeCardDesc[] =
     L"Runs the native Windows uninstaller and moves clicked shortcuts or portable files to the Recycle Bin. Zero AppData, Documents, or Registry changes.";
 constexpr wchar_t kPermCardTitle[] = L"Clean Permanently (Geek Mode deep scan)";
 constexpr wchar_t kPermCardDesc[] =
-    L"Runs the native uninstaller, scans leftover folders & registry keys, and shows an interactive checklist so you choose what to permanently delete.";
+    L"Runs the native uninstaller, scans leftover files & registry keys, and lets you review a checklist (files go to Recycle Bin; Registry cleanup is permanent).";
 constexpr wchar_t kRememberPrefLabel[] =
     L"Remember my preference (Hold Shift while clicking Uninstall to change)";
 
@@ -5403,10 +5584,9 @@ INT_PTR CALLBACK DarkModePromptProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             if (st->default_remember) CheckDlgButton(hDlg, kChkRememberPref, BST_CHECKED);
 
             HWND hCancel = CreateWindowExW(0, L"BUTTON", L"Cancel",
-                                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                                            dlgW - pad - cancelW, y + ScaleDpi(hDlg, 1), cancelW, cancelH,
                                            hDlg, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDCANCEL)), hInst, nullptr);
-            EnableDarkModeForControlTree(hCancel, true);
             SendMessageW(hCancel, WM_SETFONT, reinterpret_cast<WPARAM>(st->body_font), TRUE);
 
             y += std::max(chkH, cancelH) + ScaleDpi(hDlg, 10);
@@ -5429,7 +5609,7 @@ INT_PTR CALLBACK DarkModePromptProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 
             SetFocus(st->default_permanent ? hPerm : hSafe);
             RegisterActiveDialog(hDlg);
-            if (g_unloading.load()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
+            if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
             return FALSE;
         }
 
@@ -5442,6 +5622,10 @@ INT_PTR CALLBACK DarkModePromptProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             }
             if (dis->CtlID == kCmdCleanPermanent) {
                 DrawDarkCommandCard(dis, st, kPermCardTitle, kPermCardDesc, st->default_permanent);
+                return TRUE;
+            }
+            if (dis->CtlID == IDCANCEL) {
+                DrawDarkPushButton(dis, st->bg_brush, st->body_font, false);
                 return TRUE;
             }
             break;
@@ -5590,7 +5774,7 @@ void SetAllTreeChecks(HWND hDlg, ChecklistDialogState* st, BOOL checked) {
     UpdateChecklistStats(hDlg, st);
 }
 
-void LayoutLeftoverDialogControls(HWND hDlg) {
+void LayoutLeftoverDialogControls(HWND hDlg, ChecklistDialogState* st) {
     RECT rc;
     GetClientRect(hDlg, &rc);
     int w = rc.right - rc.left;
@@ -5602,26 +5786,35 @@ void LayoutLeftoverDialogControls(HWND hDlg) {
     int btnH = ScaleDpi(hDlg, 28);
     int labelH = ScaleDpi(hDlg, 18);
     int hdrH = ScaleDpi(hDlg, 20);
+    int innerW = std::max(ScaleDpi(hDlg, 120), w - 2 * pad);
+
+    int subH = labelH;
+    if (HWND hSub = GetDlgItem(hDlg, IDC_LEFTOVER_SUBTEXT)) {
+        wchar_t buf[512] = {};
+        GetWindowTextW(hSub, buf, ARRAYSIZE(buf));
+        HFONT subFont = st ? st->body_font : nullptr;
+        subH = MeasureWrappedTextHeight(hDlg, subFont, innerW, buf, labelH, ScaleDpi(hDlg, 4));
+    }
 
     int y = pad;
-    if (HWND hHdr = GetDlgItem(hDlg, IDC_LEFTOVER_HEADER)) MoveWindow(hHdr, pad, y, w - 2 * pad, hdrH, TRUE);
+    if (HWND hHdr = GetDlgItem(hDlg, IDC_LEFTOVER_HEADER)) MoveWindow(hHdr, pad, y, innerW, hdrH, TRUE);
     y += hdrH + ScaleDpi(hDlg, 3);
-    if (HWND hSub = GetDlgItem(hDlg, IDC_LEFTOVER_SUBTEXT)) MoveWindow(hSub, pad, y, w - 2 * pad, labelH, TRUE);
-    y += labelH + gap;
+    if (HWND hSub = GetDlgItem(hDlg, IDC_LEFTOVER_SUBTEXT)) MoveWindow(hSub, pad, y, innerW, subH, TRUE);
+    y += subH + gap;
 
     int btnY = h - pad - btnH;
     int statsY = btnY - gap - labelH;
     int detailY = statsY - ScaleDpi(hDlg, 4) - labelH;
     int treeH = std::max(ScaleDpi(hDlg, 100), detailY - gap - y);
 
-    if (HWND hTree = GetDlgItem(hDlg, IDC_LEFTOVER_TREE)) MoveWindow(hTree, pad, y, w - 2 * pad, treeH, TRUE);
-    if (HWND hDetail = GetDlgItem(hDlg, IDC_LEFTOVER_DETAIL)) MoveWindow(hDetail, pad, detailY, w - 2 * pad, labelH, TRUE);
-    if (HWND hStats = GetDlgItem(hDlg, IDC_LEFTOVER_STATS)) MoveWindow(hStats, pad, statsY, w - 2 * pad, labelH, TRUE);
+    if (HWND hTree = GetDlgItem(hDlg, IDC_LEFTOVER_TREE)) MoveWindow(hTree, pad, y, innerW, treeH, TRUE);
+    if (HWND hDetail = GetDlgItem(hDlg, IDC_LEFTOVER_DETAIL)) MoveWindow(hDetail, pad, detailY, innerW, labelH, TRUE);
+    if (HWND hStats = GetDlgItem(hDlg, IDC_LEFTOVER_STATS)) MoveWindow(hStats, pad, statsY, innerW, labelH, TRUE);
 
     int btnSelW = ScaleDpi(hDlg, 96);
     int btnDeselW = ScaleDpi(hDlg, 96);
-    int btnSkipW = ScaleDpi(hDlg, 106);
-    int btnDelW = ScaleDpi(hDlg, 184);
+    int btnSkipW = ScaleDpi(hDlg, 114);
+    int btnDelW = ScaleDpi(hDlg, 140);
 
     if (HWND hSel = GetDlgItem(hDlg, IDC_BTN_SELECT_ALL)) MoveWindow(hSel, pad, btnY, btnSelW, btnH, TRUE);
     if (HWND hDesel = GetDlgItem(hDlg, IDC_BTN_DESELECT_ALL)) MoveWindow(hDesel, pad + btnSelW + gap, btnY, btnDeselW, btnH, TRUE);
@@ -5636,7 +5829,7 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         case WM_INITDIALOG: {
             st = reinterpret_cast<ChecklistDialogState*>(lParam);
             SetWindowLongPtrW(hDlg, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
-            SetWindowTextW(hDlg, L"Leftover Files & Registry Entries \u2014 Review Before Permanent Deletion");
+            SetWindowTextW(hDlg, L"Leftover Files & Registry Entries \u2014 Review Before Cleanup");
             st->dark_mode = IsWindowsDarkModeEnabled();
             ApplyDarkTitlebar(hDlg, st->dark_mode);
             if (st->dark_mode) EnableDarkModeForControlTree(hDlg, true);
@@ -5653,15 +5846,20 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 
             int pad = ScaleDpi(hDlg, 14);
             int initW = ScaleDpi(hDlg, 500);
+            DWORD btnStyle = st->dark_mode ? BS_OWNERDRAW : BS_PUSHBUTTON;
+            DWORD skipStyle = st->dark_mode ? BS_OWNERDRAW : BS_DEFPUSHBUTTON;
+
             HWND hHdr = CreateWindowExW(0, L"STATIC", L"Deep Scan Results", WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
                                         pad, pad, initW, ScaleDpi(hDlg, 20), hDlg,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_HEADER)), hInst, nullptr);
-            HWND hSub = CreateWindowExW(0, L"STATIC", L"Checked items will be PERMANENTLY deleted (not sent to Recycle Bin). Uncheck anything you want to keep.",
-                                        WS_CHILD | WS_VISIBLE, pad, ScaleDpi(hDlg, 34), initW, ScaleDpi(hDlg, 18), hDlg,
+            HWND hSub = CreateWindowExW(0, L"STATIC",
+                                        L"Checked files/folders move to the Recycle Bin; checked Registry items are removed permanently. Pure name matches are unchecked by default.",
+                                        WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL,
+                                        pad, ScaleDpi(hDlg, 34), initW, ScaleDpi(hDlg, 34), hDlg,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_SUBTEXT)), hInst, nullptr);
             HWND hTree = CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
                                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_CHECKBOXES | TVS_SHOWSELALWAYS | TVS_INFOTIP,
-                                         pad, ScaleDpi(hDlg, 58), initW, ScaleDpi(hDlg, 260), hDlg,
+                                         pad, ScaleDpi(hDlg, 72), initW, ScaleDpi(hDlg, 246), hDlg,
                                          reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_TREE)), hInst, nullptr);
             HWND hDetail = CreateWindowExW(0, L"STATIC", L"Select an item above to inspect its full path and scan reason.",
                                            WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_ENDELLIPSIS,
@@ -5670,17 +5868,17 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             HWND hStats = CreateWindowExW(0, L"STATIC", L"0 items checked (0 B)", WS_CHILD | WS_VISIBLE,
                                           pad, ScaleDpi(hDlg, 346), initW, ScaleDpi(hDlg, 18), hDlg,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LEFTOVER_STATS)), hInst, nullptr);
-            HWND hSelAll = CreateWindowExW(0, L"BUTTON", L"Select All", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            HWND hSelAll = CreateWindowExW(0, L"BUTTON", L"Select All", WS_CHILD | WS_VISIBLE | WS_TABSTOP | btnStyle,
                                            pad, ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 96), ScaleDpi(hDlg, 28), hDlg,
                                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_SELECT_ALL)), hInst, nullptr);
-            HWND hDesel = CreateWindowExW(0, L"BUTTON", L"Unselect All", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+            HWND hDesel = CreateWindowExW(0, L"BUTTON", L"Unselect All", WS_CHILD | WS_VISIBLE | WS_TABSTOP | btnStyle,
                                           ScaleDpi(hDlg, 120), ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 96), ScaleDpi(hDlg, 28), hDlg,
                                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_DESELECT_ALL)), hInst, nullptr);
-            HWND hDel = CreateWindowExW(0, L"BUTTON", L"Delete Checked (Permanent)", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                                        ScaleDpi(hDlg, 240), ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 184), ScaleDpi(hDlg, 28), hDlg,
+            HWND hDel = CreateWindowExW(0, L"BUTTON", L"Clean Checked", WS_CHILD | WS_VISIBLE | WS_TABSTOP | btnStyle,
+                                        ScaleDpi(hDlg, 240), ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 140), ScaleDpi(hDlg, 28), hDlg,
                                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_DELETE_SELECTED)), hInst, nullptr);
-            HWND hSkip = CreateWindowExW(0, L"BUTTON", L"Skip Cleanup", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                         ScaleDpi(hDlg, 432), ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 106), ScaleDpi(hDlg, 28), hDlg,
+            HWND hSkip = CreateWindowExW(0, L"BUTTON", L"Skip Cleanup", WS_CHILD | WS_VISIBLE | WS_TABSTOP | skipStyle,
+                                         ScaleDpi(hDlg, 390), ScaleDpi(hDlg, 370), ScaleDpi(hDlg, 114), ScaleDpi(hDlg, 28), hDlg,
                                          reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_SKIP_CLEANUP)), hInst, nullptr);
 
             for (HWND hChild : {hHdr, hSub, hTree, hDetail, hStats, hSelAll, hDesel, hDel, hSkip}) {
@@ -5698,9 +5896,6 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
                 TreeView_SetBkColor(hTree, RGB(24, 24, 24));
                 TreeView_SetTextColor(hTree, RGB(240, 240, 240));
                 TreeView_SetLineColor(hTree, RGB(90, 90, 90));
-                for (int btnId : {IDC_BTN_SELECT_ALL, IDC_BTN_DESELECT_ALL, IDC_BTN_DELETE_SELECTED, IDC_BTN_SKIP_CLEANUP}) {
-                    if (HWND hBtn = GetDlgItem(hDlg, btnId)) EnableDarkModeForControlTree(hBtn, true);
-                }
             } else {
                 SetWindowTheme(hTree, L"Explorer", nullptr);
             }
@@ -5758,15 +5953,16 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             int posY = workArea.top + std::max(0, static_cast<int>((workArea.bottom - workArea.top - wH) / 2));
             MoveWindow(hDlg, posX, posY, wW, wH, FALSE);
 
-            LayoutLeftoverDialogControls(hDlg);
+            LayoutLeftoverDialogControls(hDlg, st);
             UpdateChecklistStats(hDlg, st);
             if (firstItem) {
                 TreeView_SelectItem(hTree, firstItem);
                 UpdateChecklistDetail(hDlg, st, firstItem);
             }
+            SetFocus(hTree);
             RegisterActiveDialog(hDlg);
-            if (g_unloading.load()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
-            return TRUE;
+            if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
+            return FALSE;
         }
 
         case WM_GETMINMAXINFO: {
@@ -5779,9 +5975,27 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
         }
 
         case WM_SIZE:
-            LayoutLeftoverDialogControls(hDlg);
+            LayoutLeftoverDialogControls(hDlg, st);
             InvalidateRect(hDlg, nullptr, TRUE);
             return 0;
+
+        case WM_DRAWITEM: {
+            auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+            if (!dis || !st || !st->dark_mode) break;
+            if (dis->CtlID == IDC_BTN_SELECT_ALL || dis->CtlID == IDC_BTN_DESELECT_ALL ||
+                dis->CtlID == IDC_BTN_DELETE_SELECTED || dis->CtlID == IDC_BTN_SKIP_CLEANUP) {
+                bool isDef = (dis->CtlID == IDC_BTN_SKIP_CLEANUP);
+                if (HWND hFocus = GetFocus()) {
+                    int fid = GetDlgCtrlID(hFocus);
+                    if (fid == IDC_BTN_DELETE_SELECTED || fid == IDC_BTN_SELECT_ALL || fid == IDC_BTN_DESELECT_ALL) {
+                        isDef = (static_cast<int>(dis->CtlID) == fid);
+                    }
+                }
+                DrawDarkPushButton(dis, st->dark_bg_brush, st->body_font, isDef);
+                return TRUE;
+            }
+            break;
+        }
 
         case WM_CTLCOLORDLG:
             if (st && st->dark_mode && st->dark_bg_brush) return reinterpret_cast<INT_PTR>(st->dark_bg_brush);
@@ -5873,8 +6087,27 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             if (st && !st->updating_checks) UpdateChecklistStats(hDlg, st);
             return TRUE;
 
+        case DM_GETDEFID: {
+            HWND hFocus = GetFocus();
+            int focusId = hFocus ? GetDlgCtrlID(hFocus) : 0;
+            int defId = (focusId == IDC_BTN_DELETE_SELECTED || focusId == IDC_BTN_SELECT_ALL ||
+                         focusId == IDC_BTN_DESELECT_ALL || focusId == IDC_BTN_SKIP_CLEANUP)
+                            ? focusId
+                            : IDC_BTN_SKIP_CLEANUP;
+            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, MAKELPARAM(defId, DC_HASDEFID));
+            return TRUE;
+        }
+
         case WM_COMMAND: {
             WORD id = LOWORD(wParam);
+            if (id == IDOK) {
+                HWND hFocus = GetFocus();
+                int focusId = hFocus ? GetDlgCtrlID(hFocus) : 0;
+                if (focusId == IDC_BTN_DELETE_SELECTED) id = IDC_BTN_DELETE_SELECTED;
+                else if (focusId == IDC_BTN_SELECT_ALL) id = IDC_BTN_SELECT_ALL;
+                else if (focusId == IDC_BTN_DESELECT_ALL) id = IDC_BTN_DESELECT_ALL;
+                else id = IDC_BTN_SKIP_CLEANUP;
+            }
             if (id == IDC_BTN_SELECT_ALL && st) { SetAllTreeChecks(hDlg, st, TRUE); return TRUE; }
             if (id == IDC_BTN_DESELECT_ALL && st) { SetAllTreeChecks(hDlg, st, FALSE); return TRUE; }
             if (id == IDC_BTN_DELETE_SELECTED && st) {
@@ -6001,10 +6234,9 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
 
             int btnW = ScaleDpi(hDlg, 88);
             int btnH = ScaleDpi(hDlg, 28);
-            HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+            HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                                        dlgW - pad - btnW, y, btnW, btnH,
                                        hDlg, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)), hInst, nullptr);
-            EnableDarkModeForControlTree(hOk, true);
             SendMessageW(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(st->body_font), TRUE);
             y += btnH + ScaleDpi(hDlg, 12);
 
@@ -6028,9 +6260,22 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
             MoveWindow(hDlg, posX, posY, winW, winH, FALSE);
             SetFocus(hOk);
             RegisterActiveDialog(hDlg);
-            if (g_unloading.load()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
+            if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
             return FALSE;
         }
+
+        case WM_DRAWITEM: {
+            auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+            if (dis && st && dis->CtlID == IDOK) {
+                DrawDarkPushButton(dis, st->bg_brush, st->body_font, true);
+                return TRUE;
+            }
+            break;
+        }
+
+        case DM_GETDEFID:
+            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, MAKELPARAM(IDOK, DC_HASDEFID));
+            return TRUE;
 
         case WM_CTLCOLORDLG:
             if (st && st->bg_brush) return reinterpret_cast<INT_PTR>(st->bg_brush);
@@ -6195,8 +6440,8 @@ ModeDialogResult ShowUninstallModeDialog(const BatchExecutionPlan& plan, const U
               L"Zero AppData, Documents, or Registry changes." },
             { kCmdCleanPermanent,
               L"Clean Permanently (Geek Mode deep scan)\n"
-              L"Runs the native uninstaller, scans leftover folders && registry keys, and shows an interactive "
-              L"checklist so you choose what to permanently delete." }
+              L"Runs the native uninstaller, scans leftover files && registry keys, and lets you review a "
+              L"checklist (files go to Recycle Bin; Registry cleanup is permanent)." }
         };
         const TASKDIALOG_BUTTON radioButtons[] = {
             { kRadioBatchInteractive, L"Interactive batch (show each app's native uninstaller window)" },
@@ -6286,7 +6531,7 @@ bool ShowLeftoverChecklistDialog(const ResolvedAppTarget& target, std::vector<Le
 }
 
 void ShowCompletionSummaryDialog(const std::vector<UninstallExecutionResult>& results) {
-    if (results.empty() || g_unloading.load()) return;
+    if (results.empty() || IsStopRequested()) return;
 
     size_t totalRecycled = 0;
     size_t totalPermDeleted = 0;
@@ -6295,7 +6540,7 @@ void ShowCompletionSummaryDialog(const std::vector<UninstallExecutionResult>& re
     std::wstring details;
 
     for (const auto& r : results) {
-        totalRecycled += r.items_sent_to_recycle_bin;
+        totalRecycled += r.items_sent_to_recycle_bin + r.leftovers_sent_to_recycle_bin;
         totalPermDeleted += r.leftovers_deleted_permanently;
         totalReboot += r.leftovers_scheduled_for_reboot;
         totalErrors += r.errors.size();
@@ -6310,7 +6555,8 @@ void ShowCompletionSummaryDialog(const std::vector<UninstallExecutionResult>& re
         } else if (r.leftovers_found == 0) {
             details += L"Uninstalled cleanly (0 leftovers found)\n";
         } else {
-            details += L"Deep cleaned (" + std::to_wstring(r.leftovers_deleted_permanently) + L" leftover(s) removed";
+            details += L"Deep cleaned (" + std::to_wstring(r.leftovers_sent_to_recycle_bin) + L" leftover(s) recycled, " +
+                       std::to_wstring(r.leftovers_deleted_permanently) + L" registry item(s) removed";
             if (r.leftovers_scheduled_for_reboot > 0) {
                 details += L", " + std::to_wstring(r.leftovers_scheduled_for_reboot) + L" scheduled on reboot";
             }
@@ -6321,8 +6567,8 @@ void ShowCompletionSummaryDialog(const std::vector<UninstallExecutionResult>& re
         }
     }
 
-    std::wstring footer = L"Summary: " + std::to_wstring(totalRecycled) + L" recycled, " +
-                          std::to_wstring(totalPermDeleted) + L" permanently deleted";
+    std::wstring footer = L"Summary: " + std::to_wstring(totalRecycled) + L" sent to Recycle Bin, " +
+                          std::to_wstring(totalPermDeleted) + L" registry item(s) permanently deleted";
     if (totalReboot > 0) footer += L", " + std::to_wstring(totalReboot) + L" scheduled for next reboot";
     if (totalErrors > 0) footer += L", " + std::to_wstring(totalErrors) + L" error(s)";
 
@@ -6333,7 +6579,7 @@ void ShowCompletionSummaryDialog(const std::vector<UninstallExecutionResult>& re
 }
 
 void ExecuteUninstallSession(const std::vector<std::wstring>& rawTargets, bool shiftHeld, const ModSettings& settings) {
-    if (rawTargets.empty() || g_unloading.load()) return;
+    if (rawTargets.empty() || IsStopRequested()) return;
 
     std::vector<ShellSelectionItem> selections;
     selections.reserve(rawTargets.size());
@@ -6359,9 +6605,21 @@ void ExecuteUninstallSession(const std::vector<std::wstring>& rawTargets, bool s
     UninstallMode activeMode = prefs.default_mode;
     bool quietBatch = prefs.use_quiet_mode_in_batch;
 
-    if (shiftHeld || !prefs.remember_preference) {
+    bool hasUncertainMatch = false;
+    auto checkUncertain = [&](const std::vector<ResolvedAppTarget>& queue) {
+        for (const auto& target : queue) {
+            if (!target.is_portable && !target.is_orphaned_shortcut && target.match_confidence < 0.80) {
+                hasUncertainMatch = true;
+                return;
+            }
+        }
+    };
+    checkUncertain(plan.msi_sequential_queue);
+    if (!hasUncertainMatch) checkUncertain(plan.parallel_queue);
+
+    if (shiftHeld || !prefs.remember_preference || hasUncertainMatch) {
         ModeDialogResult dlg = ShowUninstallModeDialog(plan, prefs);
-        if (dlg.cancelled || g_unloading.load()) return;
+        if (dlg.cancelled || IsStopRequested()) return;
         activeMode = dlg.chosen_mode;
         if (dlg.quiet_batch_choice.has_value()) quietBatch = *dlg.quiet_batch_choice;
         SaveDialogPreferences(dlg.chosen_mode, dlg.remember_checked, dlg.quiet_batch_choice);
@@ -6373,11 +6631,11 @@ void ExecuteUninstallSession(const std::vector<std::wstring>& rawTargets, bool s
     std::vector<UninstallExecutionResult> results;
 
     for (const auto& target : plan.msi_sequential_queue) {
-        if (g_unloading.load()) break;
+        if (IsStopRequested()) break;
         results.push_back(UninstallRouter::execute_target(target, activeMode, batchQuiet, scanEnv, actions));
     }
     for (const auto& target : plan.parallel_queue) {
-        if (g_unloading.load()) break;
+        if (IsStopRequested()) break;
         results.push_back(UninstallRouter::execute_target(target, activeMode, batchQuiet, scanEnv, actions));
     }
 
@@ -6412,68 +6670,65 @@ ModSettings GetSettingsSnapshot() {
 }
 
 struct WorkerThreadArgs {
-    HMODULE hSelfModule = nullptr;
     std::vector<std::wstring> targets;
     bool shiftHeld = false;
     ModSettings settings;
 };
 
 DWORD WINAPI UninstallerWorkerThreadProc(LPVOID lpParam) {
-    WorkerThreadArgs* args = reinterpret_cast<WorkerThreadArgs*>(lpParam);
-    HMODULE hMod = args ? args->hSelfModule : nullptr;
+    std::unique_ptr<WorkerThreadArgs> args(reinterpret_cast<WorkerThreadArgs*>(lpParam));
 
     HRESULT roHr = RoInitialize(RO_INIT_SINGLETHREADED);
+    HRESULT comHr = E_FAIL;
     if (roHr == RPC_E_CHANGED_MODE) {
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     }
 
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
 
-    if (args && !g_unloading.load()) {
+    if (args && !IsStopRequested()) {
         ncu::win::ExecuteUninstallSession(args->targets, args->shiftHeld, args->settings);
     }
-    delete args;
+    args.reset();
 
     if (SUCCEEDED(roHr)) {
         RoUninitialize();
-    } else if (roHr == RPC_E_CHANGED_MODE) {
+    } else if (SUCCEEDED(comHr)) {
         CoUninitialize();
-    }
-
-    g_activeWorkerCount.fetch_sub(1);
-    if (hMod) {
-        FreeLibraryAndExitThread(hMod, 0);
     }
     return 0;
 }
 
 void LaunchUninstaller(const std::vector<std::wstring>& targets, bool shiftHeld) {
-    if (targets.empty() || g_disabled.load() || g_unloading.load()) return;
+    if (targets.empty() || g_disabled.load() || IsStopRequested()) return;
 
-    HMODULE hPin = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&UninstallerWorkerThreadProc), &hPin) || !hPin) {
-        Wh_Log(L"[Launch] Failed to pin module handle (%lu)", GetLastError());
-        return;
-    }
-
-    auto* args = new WorkerThreadArgs();
-    args->hSelfModule = hPin;
+    auto args = std::make_unique<WorkerThreadArgs>();
     args->targets = targets;
     args->shiftHeld = shiftHeld;
     args->settings = GetSettingsSnapshot();
 
-    g_activeWorkerCount.fetch_add(1);
-    HANDLE hThread = CreateThread(nullptr, 0, UninstallerWorkerThreadProc, args, 0, nullptr);
+    std::lock_guard<std::mutex> lock(g_workersMutex);
+    g_workerThreads.erase(
+        std::remove_if(g_workerThreads.begin(), g_workerThreads.end(), [](HANDLE h) {
+            if (!h) return true;
+            if (WaitForSingleObject(h, 0) == WAIT_OBJECT_0) {
+                CloseHandle(h);
+                return true;
+            }
+            return false;
+        }),
+        g_workerThreads.end());
+
+    if (g_disabled.load() || IsStopRequested()) return;
+
+    HANDLE hThread = CreateThread(nullptr, 0, UninstallerWorkerThreadProc, args.get(), 0, nullptr);
     if (!hThread) {
         Wh_Log(L"[Launch] CreateThread failed (%lu)", GetLastError());
-        g_activeWorkerCount.fetch_sub(1);
-        delete args;
-        FreeLibrary(hPin);
         return;
     }
-    CloseHandle(hThread);
+    args.release();
+    g_workerThreads.push_back(hThread);
 }
 
 // ============================================================================
@@ -6486,7 +6741,7 @@ bool IsProtectedOsAumidW(const std::wstring& aumid) {
 
 bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupKey) {
     outDedupKey.clear();
-    if (IsExistingDirectoryW(lnkPath)) return false;
+    if (PathIsNetworkPathW(lnkPath.c_str()) || IsExistingDirectoryW(lnkPath)) return false;
 
     std::wstring msiCode;
     const MsiApi& msi = GetMsiApi();
@@ -6502,7 +6757,7 @@ bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupK
                 UINT state = msi.getComponentPath(productCode, componentCode, compPath, &cch);
                 if ((state == 3 || state == 4) && compPath[0] != L'\0') {
                     std::wstring expanded = ExpandEnvVarsW(compPath);
-                    if (IsExistingDirectoryW(expanded)) return false;
+                    if (PathIsNetworkPathW(expanded.c_str()) || IsExistingDirectoryW(expanded)) return false;
                     if (HasExtensionNoCaseW(expanded, L".exe")) {
                         std::string u8 = WideToUtf8(expanded);
                         bool msiStub = ncu::is_msi_installer_stub_path(u8);
@@ -6564,7 +6819,7 @@ bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupK
     if (!propAumid.empty() && IsProtectedOsAumidW(propAumid)) return false;
 
     if (!shellTarget.empty()) {
-        if (IsExistingDirectoryW(shellTarget)) return false;
+        if (PathIsNetworkPathW(shellTarget.c_str()) || IsExistingDirectoryW(shellTarget)) return false;
         std::string u8 = WideToUtf8(shellTarget);
         bool msiStub = ncu::is_msi_installer_stub_path(u8);
         if (!msiStub && ncu::ProtectedPaths::is_protected_os_executable(u8)) return false;
@@ -6612,7 +6867,8 @@ bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupK
                     pv.vt == VT_LPWSTR && pv.pwszVal && pv.pwszVal[0] != L'\0') {
                     std::wstring expanded = ExpandEnvVarsW(pv.pwszVal);
                     std::string u8 = WideToUtf8(expanded);
-                    if (!IsExistingDirectoryW(expanded) && HasExtensionNoCaseW(expanded, L".exe") &&
+                    if (!PathIsNetworkPathW(expanded.c_str()) && !IsExistingDirectoryW(expanded) &&
+                        HasExtensionNoCaseW(expanded, L".exe") &&
                         (ncu::is_msi_installer_stub_path(u8) || !ncu::ProtectedPaths::is_protected_os_executable(u8))) {
                         outDedupKey = L"exe:" + ToLowerW(expanded);
                         matched = true;
@@ -6630,14 +6886,18 @@ bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupK
 
 bool ClassifyAppTarget(const std::wstring& path, std::wstring& outDedupKey) {
     outDedupKey.clear();
-    if (path.empty() || IsExistingDirectoryW(path)) return false;
+    if (path.empty()) return false;
 
     if (HasExtensionNoCaseW(path, L".exe")) {
+        if (PathIsNetworkPathW(path.c_str())) return false;
+        if (IsExistingDirectoryW(path)) return false;
         if (ncu::ProtectedPaths::is_protected_os_executable(WideToUtf8(path))) return false;
         outDedupKey = L"exe:" + ToLowerW(path);
         return true;
     }
     if (HasExtensionNoCaseW(path, L".lnk")) {
+        if (PathIsNetworkPathW(path.c_str())) return false;
+        if (IsExistingDirectoryW(path)) return false;
         return ClassifyShortcutTarget(path, outDedupKey);
     }
     return false;
@@ -6956,12 +7216,12 @@ HRESULT Handle_PrepareForContextMenu(
     void* pThis, uint32_t locationContextFlags, IUnknown* punkSite, POINT pt,
     IContextMenu* pContextMenu, UINT idCmdFirst, UINT idCmdLast, int uFlags,
     const void* pVerbMap, GUID guid, IShellItem* psiTarget,
-    PrepareForContextMenu_t pOrig) {
+    PrepareForContextMenu_t pOrig, bool familyReady) {
 
     HRESULT hr = pOrig ? pOrig(pThis, locationContextFlags, punkSite, pt, pContextMenu,
                                idCmdFirst, idCmdLast, uFlags, pVerbMap, guid, psiTarget)
                        : S_OK;
-    if (FAILED(hr) || !pThis) return hr;
+    if (FAILED(hr) || !pThis || !familyReady || g_disabled.load() || IsStopRequested()) return hr;
 
     const uint32_t locFlags = locationContextFlags & 0x7FFu;
     bool isBgOrNonInject = (locFlags == 0x04u) || (locFlags == 0x200u) || (locFlags == 0x400u) ||
@@ -7001,7 +7261,8 @@ HRESULT __cdecl Hook_PrepareForContextMenu(
     const void* pVerbMap, GUID guid, IShellItem* psiTarget) {
     return Handle_PrepareForContextMenu(
         pThis, locationContextFlags, punkSite, pt, pContextMenu,
-        idCmdFirst, idCmdLast, uFlags, pVerbMap, guid, psiTarget, pOrig_PrepareForContextMenu);
+        idCmdFirst, idCmdLast, uFlags, pVerbMap, guid, psiTarget,
+        pOrig_PrepareForContextMenu, g_modernPresenterReady.load());
 }
 
 HRESULT __cdecl Hook_PrepareForContextMenu_Old(
@@ -7010,11 +7271,12 @@ HRESULT __cdecl Hook_PrepareForContextMenu_Old(
     const void* pVerbMap, GUID guid, IShellItem* psiTarget) {
     return Handle_PrepareForContextMenu(
         pThis, locationContextFlags, punkSite, pt, pContextMenu,
-        idCmdFirst, idCmdLast, uFlags, pVerbMap, guid, psiTarget, pOrig_PrepareForContextMenu_Old);
+        idCmdFirst, idCmdLast, uFlags, pVerbMap, guid, psiTarget,
+        pOrig_PrepareForContextMenu_Old, g_oldPresenterReady.load());
 }
 
-void Handle_AppendMenu(void* pThis, HMENU hMenu) {
-    if (!pThis || !hMenu || g_disabled.load()) return;
+void Handle_AppendMenu(void* pThis, HMENU hMenu, bool familyReady) {
+    if (!pThis || !hMenu || !familyReady || g_disabled.load() || IsStopRequested()) return;
 
     PresenterContext ctx;
     bool foundCtx = false;
@@ -7088,20 +7350,20 @@ void Handle_AppendMenu(void* pThis, HMENU hMenu) {
 }
 
 void __cdecl Hook_AppendShowMoreOptionsButton(void* pThis, HMENU hMenu) {
-    Handle_AppendMenu(pThis, hMenu);
+    Handle_AppendMenu(pThis, hMenu, g_modernPresenterReady.load());
     if (pOrig_AppendShowMoreOptionsButton) pOrig_AppendShowMoreOptionsButton(pThis, hMenu);
 }
 
 void __cdecl Hook_AppendShowMoreOptionsButton_Old(void* pThis, HMENU hMenu) {
-    Handle_AppendMenu(pThis, hMenu);
+    Handle_AppendMenu(pThis, hMenu, g_oldPresenterReady.load());
     if (pOrig_AppendShowMoreOptionsButton_Old) pOrig_AppendShowMoreOptionsButton_Old(pThis, hMenu);
 }
 
-void* Handle_CreateMenuItems(void* pThis, void* pRetIterable, HMENU hMenu, CreateMenuItems_t pOrig) {
+void* Handle_CreateMenuItems(void* pThis, void* pRetIterable, HMENU hMenu, CreateMenuItems_t pOrig, bool familyReady) {
     CreateMenuItemsTls prevTls = std::move(t_createMenuTls);
     t_createMenuTls = CreateMenuItemsTls{};
 
-    if (pThis && !g_disabled.load()) {
+    if (pThis && familyReady && !g_disabled.load() && !IsStopRequested()) {
         ModSettings settings = GetSettingsSnapshot();
         if (settings.show_icon) {
             std::lock_guard<std::mutex> lock(g_presenterMutex);
@@ -7123,11 +7385,11 @@ void* Handle_CreateMenuItems(void* pThis, void* pRetIterable, HMENU hMenu, Creat
 }
 
 void* __cdecl Hook_CreateMenuItems(void* pThis, void* pRetIterable, HMENU hMenu) {
-    return Handle_CreateMenuItems(pThis, pRetIterable, hMenu, pOrig_CreateMenuItems);
+    return Handle_CreateMenuItems(pThis, pRetIterable, hMenu, pOrig_CreateMenuItems, g_modernPresenterReady.load());
 }
 
 void* __cdecl Hook_CreateMenuItems_Old(void* pThis, void* pRetIterable, HMENU hMenu) {
-    return Handle_CreateMenuItems(pThis, pRetIterable, hMenu, pOrig_CreateMenuItems_Old);
+    return Handle_CreateMenuItems(pThis, pRetIterable, hMenu, pOrig_CreateMenuItems_Old, g_oldPresenterReady.load());
 }
 
 bool HStringEquals(const void* pHstringContainer, const std::wstring& expected) {
@@ -7194,12 +7456,12 @@ void* __cdecl Hook_CreateCommandMenuItem(
     return ret;
 }
 
-void Handle_InvokeInternal(void* pThis, unsigned int wID, bool deferToClose, InvokeInternal_t pOrig) {
+void Handle_InvokeInternal(void* pThis, unsigned int wID, bool deferToClose, InvokeInternal_t pOrig, bool familyReady) {
     bool isOurCmd = false;
     bool capturedShift = false;
     std::vector<std::wstring> launchTargets;
 
-    if (pThis && wID != 0) {
+    if (pThis && wID != 0 && familyReady) {
         std::lock_guard<std::mutex> lock(g_presenterMutex);
         auto it = g_presenterContexts.find(pThis);
         if (it != g_presenterContexts.end() && it->second.activeCmdId == wID) {
@@ -7224,7 +7486,9 @@ void Handle_InvokeInternal(void* pThis, unsigned int wID, bool deferToClose, Inv
             return;
         }
         if (pOrig) pOrig(pThis, 0, false);
-        if (!launchTargets.empty()) LaunchUninstaller(launchTargets, capturedShift);
+        if (!launchTargets.empty() && !g_disabled.load() && !IsStopRequested()) {
+            LaunchUninstaller(launchTargets, capturedShift);
+        }
         return;
     }
 
@@ -7232,11 +7496,11 @@ void Handle_InvokeInternal(void* pThis, unsigned int wID, bool deferToClose, Inv
 }
 
 void __cdecl Hook_InvokeInternal(void* pThis, unsigned int wID, bool deferToClose) {
-    Handle_InvokeInternal(pThis, wID, deferToClose, pOrig_InvokeInternal);
+    Handle_InvokeInternal(pThis, wID, deferToClose, pOrig_InvokeInternal, g_modernPresenterReady.load());
 }
 
 void __cdecl Hook_InvokeInternal_Old(void* pThis, unsigned int wID, bool deferToClose) {
-    Handle_InvokeInternal(pThis, wID, deferToClose, pOrig_InvokeInternal_Old);
+    Handle_InvokeInternal(pThis, wID, deferToClose, pOrig_InvokeInternal_Old, g_oldPresenterReady.load());
 }
 
 template <typename Fn, typename... Args>
@@ -7405,24 +7669,37 @@ const WindhawkUtils::SYMBOL_HOOK g_symbolHooks[] = {
 };
 
 std::mutex g_hookInitMutex;
-std::atomic<bool> g_hookThreadStarted{false};
 
 void TryHookFileExplorerSymbols(bool applyOperations) {
-    if (g_disabled.load() || g_unloading.load() || g_modernHooked.load()) return;
+    if (g_disabled.load() || IsStopRequested() || g_modernHooked.load()) return;
 
     std::lock_guard<std::mutex> lock(g_hookInitMutex);
-    if (g_disabled.load() || g_unloading.load() || g_modernHooked.load()) return;
+    if (g_disabled.load() || IsStopRequested() || g_modernHooked.load()) return;
 
     HMODULE hFileExplorer = GetModuleHandleW(L"Windows.UI.FileExplorer.dll");
     if (!hFileExplorer) return;
 
 #ifndef NCU_WH_UNIT_TEST
     if (WindhawkUtils::HookSymbols(hFileExplorer, g_symbolHooks, ARRAYSIZE(g_symbolHooks))) {
-        if (applyOperations && !g_disabled.load() && !g_unloading.load()) {
+        bool modernReady = (pOrig_PrepareForContextMenu != nullptr) &&
+                           (pOrig_AppendShowMoreOptionsButton != nullptr) &&
+                           (pOrig_InvokeInternal != nullptr);
+        bool oldReady = (pOrig_PrepareForContextMenu_Old != nullptr) &&
+                        (pOrig_AppendShowMoreOptionsButton_Old != nullptr) &&
+                        (pOrig_InvokeInternal_Old != nullptr);
+        g_modernPresenterReady.store(modernReady);
+        g_oldPresenterReady.store(oldReady);
+
+        if (!modernReady && !oldReady) {
+            Wh_Log(L"[Modern Menu] Windows.UI.FileExplorer.dll symbol set incomplete; falling back to Classic menu.");
+            return;
+        }
+        if (applyOperations && !g_disabled.load() && !IsStopRequested()) {
             Wh_ApplyHookOperations();
         }
         g_modernHooked.store(true);
-        Wh_Log(L"[Modern Menu] Hooked Windows.UI.FileExplorer.dll symbols successfully.");
+        Wh_Log(L"[Modern Menu] Hooked Windows.UI.FileExplorer.dll symbols successfully (modern=%d, old=%d).",
+               modernReady ? 1 : 0, oldReady ? 1 : 0);
     } else {
         Wh_Log(L"[Modern Menu] HookSymbols returned false; Classic menu hook remains active.");
     }
@@ -7433,46 +7710,16 @@ void TryHookFileExplorerSymbols(bool applyOperations) {
 #endif
 }
 
-[[maybe_unused]] DWORD WINAPI DelayedHookFileExplorerThreadProc(LPVOID lpParam) {
-    HMODULE hPin = reinterpret_cast<HMODULE>(lpParam);
-    if (!g_disabled.load() && !g_unloading.load() && !g_modernHooked.load()) {
-        TryHookFileExplorerSymbols(true);
-    }
-    g_activeWorkerCount.fetch_sub(1);
-    if (hPin) {
-        FreeLibraryAndExitThread(hPin, 0);
-    }
-    return 0;
-}
-
 using LoadLibraryExW_t = HMODULE (WINAPI *)(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
 LoadLibraryExW_t pOrig_LoadLibraryExW = nullptr;
 
 [[maybe_unused]] HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE hMod = pOrig_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
-    if (hMod && lpLibFileName && !g_modernHooked.load() && !g_disabled.load() && !g_unloading.load() &&
+    if (hMod && lpLibFileName && !g_modernHooked.load() && !g_disabled.load() && !IsStopRequested() &&
         (dwFlags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) == 0) {
         LPCWSTR baseName = PathFindFileNameW(lpLibFileName);
         if (baseName && _wcsicmp(baseName, L"Windows.UI.FileExplorer.dll") == 0) {
-            if (!g_hookThreadStarted.exchange(true)) {
-                HMODULE hPin = nullptr;
-                if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                       reinterpret_cast<LPCWSTR>(&DelayedHookFileExplorerThreadProc),
-                                       &hPin) && hPin) {
-                    g_activeWorkerCount.fetch_add(1);
-                    HANDLE hThread = CreateThread(nullptr, 0, DelayedHookFileExplorerThreadProc,
-                                                  reinterpret_cast<LPVOID>(hPin), 0, nullptr);
-                    if (hThread) {
-                        CloseHandle(hThread);
-                    } else {
-                        g_activeWorkerCount.fetch_sub(1);
-                        FreeLibrary(hPin);
-                        g_hookThreadStarted.store(false);
-                    }
-                } else {
-                    g_hookThreadStarted.store(false);
-                }
-            }
+            TryHookFileExplorerSymbols(true);
         }
     }
     return hMod;
@@ -7623,20 +7870,41 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
 
 #ifndef NCU_WH_UNIT_TEST
 
+const wchar_t* GetModVersionForLog() {
+#ifdef WH_MOD_VERSION
+    return WH_MOD_VERSION;
+#else
+    return L"dev";
+#endif
+}
+
 BOOL Wh_ModInit() {
     g_disabled.store(false);
     g_unloading.store(false);
     g_modernHooked.store(false);
-    g_hookThreadStarted.store(false);
+    g_modernPresenterReady.store(false);
+    g_oldPresenterReady.store(false);
+    if (!g_stopEvent) {
+        g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    } else {
+        ResetEvent(g_stopEvent);
+    }
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&Wh_ModInit), &g_hSelfModule);
 
     LoadSettings(true, false);
-    Wh_Log(L"Native Context Menu Uninstaller v3.0.0 initializing (100%% self-contained Modern WinUI 3 + Classic)...");
+    Wh_Log(L"Native Context Menu Uninstaller %ls initializing (100%% self-contained Modern WinUI 3 + Classic)...",
+           GetModVersionForLog());
 
     WindhawkUtils::SetFunctionHook(TrackPopupMenuEx, TrackPopupMenuEx_Hook, &pOriginalTrackPopupMenuEx);
     WindhawkUtils::SetFunctionHook(TrackPopupMenu, TrackPopupMenu_Hook, &pOriginalTrackPopupMenu);
-    WindhawkUtils::SetFunctionHook(LoadLibraryExW, LoadLibraryExW_Hook, &pOrig_LoadLibraryExW);
+    HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+    auto pLoadLibraryExWTarget = reinterpret_cast<LoadLibraryExW_t>(
+        hKernelBase ? GetProcAddress(hKernelBase, "LoadLibraryExW") : nullptr);
+    if (!pLoadLibraryExWTarget) {
+        pLoadLibraryExWTarget = reinterpret_cast<LoadLibraryExW_t>(&LoadLibraryExW);
+    }
+    WindhawkUtils::SetFunctionHook(pLoadLibraryExWTarget, LoadLibraryExW_Hook, &pOrig_LoadLibraryExW);
 
     if (GetModuleHandleW(L"Windows.UI.FileExplorer.dll")) {
         TryHookFileExplorerSymbols(false);
@@ -7647,17 +7915,34 @@ BOOL Wh_ModInit() {
 void Wh_ModBeforeUninit() {
     g_disabled.store(true);
     g_unloading.store(true);
+    if (g_stopEvent) SetEvent(g_stopEvent);
+    WakeAllActiveIocps();
     CloseAllActiveDialogs();
 }
 
 void Wh_ModUninit() {
     g_disabled.store(true);
     g_unloading.store(true);
+    if (g_stopEvent) SetEvent(g_stopEvent);
+    WakeAllActiveIocps();
     CloseAllActiveDialogs();
 
-    for (int i = 0; i < 200 && g_activeWorkerCount.load() > 0; ++i) {
-        CloseAllActiveDialogs();
-        Sleep(25);
+    std::vector<HANDLE> workers;
+    {
+        std::lock_guard<std::mutex> lock(g_workersMutex);
+        workers.swap(g_workerThreads);
+    }
+    for (HANDLE h : workers) {
+        if (!h) continue;
+        while (WaitForSingleObject(h, 50) == WAIT_TIMEOUT) {
+            CloseAllActiveDialogs();
+        }
+        CloseHandle(h);
+    }
+
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
     }
 
     {
@@ -7665,7 +7950,8 @@ void Wh_ModUninit() {
         g_presenterContexts.clear();
     }
     FreeAllIconResources();
-    Wh_Log(L"Native Context Menu Uninstaller v3.0.0 uninitialized.");
+    g_hSelfModule = nullptr;
+    Wh_Log(L"Native Context Menu Uninstaller %ls uninitialized.", GetModVersionForLog());
 }
 
 void Wh_ModSettingsChanged() {
