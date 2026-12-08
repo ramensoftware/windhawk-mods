@@ -217,6 +217,7 @@ right-click one and choose **Move left** or **Move right** to change it.
 #include <cmath>
 #include <cwctype>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1315,7 +1316,13 @@ bool HookTaskbarDll() {
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &g_decref},
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"}, &g_startTaskbarOriginal, StartTaskbarHook},
     };
-    return WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        return false;
+    }
+    if (!g_secondaryTaskBandSiteVftable || !g_getSecondaryTaskbarHost) {
+        Wh_Log(L"No symbols for the other displays' taskbars: the buttons stay on the main display's");
+    }
+    return true;
 }
 
 UINT RunOnWindowThreadMessage() {
@@ -1566,7 +1573,7 @@ std::map<std::wstring, std::wstring> MonitorNames(std::map<std::wstring, std::ws
         if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
             continue;
         }
-        std::wstring name = target.monitorFriendlyDeviceName;
+        std::wstring name = Trim(target.monitorFriendlyDeviceName);
         if (name.empty() && (target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
                              target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED ||
                              target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED ||
@@ -1668,7 +1675,8 @@ struct DisplayChoice {
 
 // The displays with a taskbar: the main display first, then the others by number, each with its
 // monitor's name and where it is from the main one. And the chosen display, if it has no taskbar
-// now (unplugged, say), to show why the widget isn't there.
+// now (unplugged, say), to show why the widget isn't there; not when the other displays' taskbars
+// can't be reached (their symbols weren't found), where only the main display is listed.
 std::vector<DisplayChoice> DisplayChoices(HWND main, int chosen) {
     std::vector<DisplayChoice> choices;
     if (!main) {
@@ -1688,7 +1696,8 @@ std::vector<DisplayChoice> DisplayChoices(HWND main, int chosen) {
     GetMonitorInfoW(mainMonitor, &mainInfo);
     int mainDisplay = DisplayNumber(mainMonitor);
     std::map<int, std::wstring> others;
-    if (g_secondaryTaskBandSiteVftable && g_getSecondaryTaskbarHost) {
+    bool reachable = g_secondaryTaskBandSiteVftable && g_getSecondaryTaskbarHost;
+    if (reachable) {
         DWORD thread = GetWindowThreadProcessId(main, nullptr);
         for (HWND taskbar : OtherTaskbars()) {
             HMONITOR monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
@@ -1708,7 +1717,7 @@ std::vector<DisplayChoice> DisplayChoices(HWND main, int chosen) {
     for (auto const& [display, label] : others) {
         choices.push_back({display, label});
     }
-    if (chosen > 0 && chosen != mainDisplay && !others.count(chosen)) {
+    if (reachable && chosen > 0 && chosen != mainDisplay && !others.count(chosen)) {
         choices.push_back({chosen, L"Display " + std::to_wstring(chosen) + L" (no taskbar there now)", false});
     }
     return choices;
