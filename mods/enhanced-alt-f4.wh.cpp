@@ -34,7 +34,7 @@ Keep single `Alt+F4` taps native; hold or multi-tap `Alt+F4` to close open user 
 | **Warning & Error Toasts** | ON | Shows a non-intrusive Fluent Depth toast on pauses, Admin blocks, or dialog errors. |
 | **Screen Capture Pause** | Ignore | Optionally pause during active capture overlays (`Snipping Tool` / `Game Bar`) or whenever capture apps run. |
 | **Protect Unsaved Work** | OFF | Spares windows with `*`, `●`, `[Modified]`, open "Save?" popups, or Windows shutdown blockers. |
-| **Wait & Finish When Busy** | OFF | Watches active updates, installs, or spared saves and opens **Shut Down Windows** once done. |
+| **Wait & Finish When Busy** | OFF | Watches active updates, installs, or spared saves and opens **Shut Down Windows** once done; press `Alt+F4` to cancel. |
 | **Safe Force-Kill** | OFF | Force-kills hung apps after the grace timeout (`250–15000 ms`) while still respecting unsaved work, protected lists, installers, and Windows Update. |
 | **Force Close Everything** | OFF | Overrides unsaved work, protected lists, and installers to force-close every user app; only respects active Windows Update and core OS processes. |
 
@@ -115,7 +115,6 @@ Keep single `Alt+F4` taps native; hold or multi-tap `Alt+F4` to close open user 
 #include <shldisp.h>
 #include <tlhelp32.h>
 #include <windhawk_utils.h>
-#include <winsvc.h>
 
 #include <algorithm>
 #include <atomic>
@@ -182,9 +181,11 @@ ULONGLONG g_cooldownUntilTick = 0;
 
 std::atomic<bool> g_stopping{false};
 std::atomic<bool> g_panicInProgress{false};
+std::atomic<bool> g_deferredWaitActive{false};
 HANDLE g_stopEvent = nullptr;
 HANDLE g_holdTimer = nullptr;
 HANDLE g_panicEvent = nullptr;
+HANDLE g_cancelWaitEvent = nullptr;
 HANDLE g_hookInitEvent = nullptr;
 std::atomic<bool> g_hookInitOk{false};
 HANDLE g_hookThread = nullptr;
@@ -314,9 +315,12 @@ struct ToastRequest {
 
 constexpr UINT WM_APP_SHOW_TOAST = WM_APP + 42;
 constexpr UINT_PTR kToastTimerId = 1;
+constexpr UINT_PTR kToastHoldTimerId = 2;
 constexpr DWORD kToastInMs = 220;
 constexpr DWORD kToastHoldMs = 3500;
 constexpr DWORD kToastOutMs = 240;
+
+std::atomic<HWND> g_toastHwnd{nullptr};
 
 struct ToastUiState {
     HWND hwnd = nullptr;
@@ -512,6 +516,15 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_ERASEBKGND:
             return 1;
         case WM_TIMER: {
+            if (wParam == kToastHoldTimerId) {
+                KillTimer(hwnd, kToastHoldTimerId);
+                if (g_toastUi.phase == ToastUiState::Phase::Holding) {
+                    QueryPerformanceCounter(&g_toastUi.animStart);
+                    g_toastUi.phase = ToastUiState::Phase::Exiting;
+                    SetTimer(hwnd, kToastTimerId, 16, nullptr);
+                }
+                return 0;
+            }
             if (wParam != kToastTimerId) {
                 break;
             }
@@ -526,13 +539,9 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 int dy = static_cast<int>((1.0 - eased) * g_toastUi.slideOffsetPx + 0.5);
                 ApplyToastFrame(eased, dy);
                 if (t >= 1.0) {
+                    KillTimer(hwnd, kToastTimerId);
                     g_toastUi.phase = ToastUiState::Phase::Holding;
-                    g_toastUi.animStart = now;
-                }
-            } else if (g_toastUi.phase == ToastUiState::Phase::Holding) {
-                if (elapsedMs >= static_cast<double>(kToastHoldMs)) {
-                    g_toastUi.phase = ToastUiState::Phase::Exiting;
-                    g_toastUi.animStart = now;
+                    SetTimer(hwnd, kToastHoldTimerId, kToastHoldMs, nullptr);
                 }
             } else if (g_toastUi.phase == ToastUiState::Phase::Exiting) {
                 double t = elapsedMs / static_cast<double>(kToastOutMs);
@@ -553,6 +562,8 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (!req) {
                 return 0;
             }
+            KillTimer(hwnd, kToastTimerId);
+            KillTimer(hwnd, kToastHoldTimerId);
             if (RenderToastBitmap(*req)) {
                 QueryPerformanceCounter(&g_toastUi.animStart);
                 g_toastUi.phase = ToastUiState::Phase::Entering;
@@ -565,6 +576,7 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         case WM_DESTROY:
             KillTimer(hwnd, kToastTimerId);
+            KillTimer(hwnd, kToastHoldTimerId);
             ReleaseToastDib();
             PostQuitMessage(0);
             return 0;
@@ -594,6 +606,7 @@ DWORD WINAPI ToastThreadProc(LPVOID) {
         DWORD pref = DWMWCP_ROUND;
         DwmSetWindowAttribute(g_toastUi.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, sizeof(pref));
         SetWindowDisplayAffinity(g_toastUi.hwnd, WDA_EXCLUDEFROMCAPTURE);
+        g_toastHwnd.store(g_toastUi.hwnd, std::memory_order_release);
     }
 
     MSG msg;
@@ -602,6 +615,7 @@ DWORD WINAPI ToastThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
+    g_toastHwnd.store(nullptr, std::memory_order_release);
     if (g_toastUi.hwnd) {
         DestroyWindow(g_toastUi.hwnd);
         g_toastUi.hwnd = nullptr;
@@ -611,7 +625,8 @@ DWORD WINAPI ToastThreadProc(LPVOID) {
 }
 
 void ShowToastNotification(ToastLevel level, const std::wstring& title, const std::wstring& message) {
-    if (g_stopping.load() || !g_toastUi.hwnd) {
+    HWND toastHwnd = g_toastHwnd.load(std::memory_order_acquire);
+    if (g_stopping.load() || !toastHwnd) {
         return;
     }
     {
@@ -627,7 +642,7 @@ void ShowToastNotification(ToastLevel level, const std::wstring& title, const st
         }
     }
     auto* req = new ToastRequest{level, title, message};
-    if (!PostMessageW(g_toastUi.hwnd, WM_APP_SHOW_TOAST, 0, reinterpret_cast<LPARAM>(req))) {
+    if (!PostMessageW(toastHwnd, WM_APP_SHOW_TOAST, 0, reinterpret_cast<LPARAM>(req))) {
         delete req;
     }
 }
@@ -743,6 +758,14 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                             g_f4Down = true;
                             g_suppressRepeatF4WhileHeld = false;
                             ULONGLONG now = GetTickCount64();
+                            if (g_deferredWaitActive.load() && altOnly) {
+                                g_tapTimestamps.clear();
+                                CancelHoldLocked();
+                                g_cooldownUntilTick = now + kCooldownMs;
+                                if (g_cancelWaitEvent) {
+                                    SetEvent(g_cancelWaitEvent);
+                                }
+                            } else {
                             bool busy = g_panicInProgress.load();
                             bool remoteBlocked = pauseRemoteVm && altOnly && IsRemoteOrVmForeground();
                             if (!busy && !remoteBlocked && now >= g_cooldownUntilTick && altOnly) {
@@ -776,6 +799,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                             } else {
                                 g_tapTimestamps.clear();
                                 CancelHoldLocked();
+                            }
                             }
                         } else {
                             // Auto-repeat VK_F4 while holding F4 down:
@@ -995,9 +1019,24 @@ bool RegKeyExists(HKEY root, const wchar_t* subKey) {
     return false;
 }
 
+bool IsMsiInstallActivelyRunning() {
+    // Windows Installer holds Global\_MSIExecute only while an install transaction is actively running,
+    // avoiding false positives from the lingering msiexec.exe /V service process.
+    SetLastError(0);
+    HANDLE hMutex = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\_MSIExecute");
+    if (hMutex) {
+        CloseHandle(hMutex);
+        return true;
+    }
+    return GetLastError() == ERROR_ACCESS_DENIED;
+}
+
 bool IsUpdateOrInstallInProgress(bool includeInstallers = true) {
     if (RegKeyExists(HKEY_LOCAL_MACHINE,
                      L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootInProgress")) {
+        return true;
+    }
+    if (includeInstallers && IsMsiInstallActivelyRunning()) {
         return true;
     }
 
@@ -1010,9 +1049,7 @@ bool IsUpdateOrInstallInProgress(bool includeInstallers = true) {
     bool found = false;
     if (Process32FirstW(snap, &pe)) {
         do {
-            std::wstring exe = ToLowerTrim(pe.szExeFile);
-            if (includeInstallers ? IsUpdateOrInstallerProcessName(exe)
-                                  : IsWindowsUpdateProcessName(exe)) {
+            if (IsWindowsUpdateProcessName(ToLowerTrim(pe.szExeFile))) {
                 found = true;
                 break;
             }
@@ -1135,6 +1172,7 @@ struct EnumContext {
     ModSettings settings;
     std::vector<TargetWindow> targets;
     std::unordered_set<DWORD> sparedPids;
+    std::vector<HWND> sparedHwnds;
 };
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
@@ -1247,6 +1285,7 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
         Wh_Log(L"[Enum] Skipping '%s' (hwnd=0x%p, pid=%lu, title=\"%s\", blockReason=\"%s\") due to unsaved/blocking work",
                effectiveExe.c_str(), hwnd, effectivePid, title.c_str(), blockReason.c_str());
         ctx->sparedPids.insert(effectivePid);
+        ctx->sparedHwnds.push_back(hwnd);
         return TRUE;
     }
 
@@ -1426,16 +1465,31 @@ void WaitForBusyInstallOrSaveAndFinish(const std::vector<HWND>& watchedHwnds,
     constexpr ULONGLONG kMaxWaitMs = 10ULL * 60ULL * 1000ULL; // 10-minute safety cap
     ULONGLONG startTick = GetTickCount64();
 
+    if (g_cancelWaitEvent) {
+        ResetEvent(g_cancelWaitEvent);
+    }
+    g_deferredWaitActive.store(true);
+
     Wh_Log(L"[Deferred] Watching %zu spared window(s) (watchUpdates=%d, includeInstallers=%d) before shutdown",
            watchedHwnds.size(), watchUpdates ? 1 : 0, includeInstallers ? 1 : 0);
     ShowToastNotification(
         ToastLevel::Warning,
         L"Enhanced Alt+F4: Waiting to Finish",
-        L"Waiting for active update, install, or unsaved work to finish before opening Shut Down Windows.");
+        L"Waiting for install or unsaved work to finish. Press Alt+F4 to cancel.");
 
+    HANDLE waitHandles[2] = {g_stopEvent, g_cancelWaitEvent};
     while (!g_stopping.load()) {
-        if (WaitForSingleObject(g_stopEvent, 1000) == WAIT_OBJECT_0) {
-            return;
+        DWORD waitRes = WaitForMultipleObjects(2, waitHandles, FALSE, 1000);
+        if (waitRes == WAIT_OBJECT_0 || g_stopping.load()) {
+            break;
+        }
+        if (waitRes == WAIT_OBJECT_0 + 1) {
+            Wh_Log(L"[Deferred] Pending wait cancelled by user Alt+F4");
+            ShowToastNotification(
+                ToastLevel::Warning,
+                L"Enhanced Alt+F4: Wait Cancelled",
+                L"Deferred shutdown wait was cancelled.");
+            break;
         }
         if ((GetTickCount64() - startTick) >= kMaxWaitMs) {
             Wh_Log(L"[Deferred] Watch timed out after 10 minutes");
@@ -1443,7 +1497,7 @@ void WaitForBusyInstallOrSaveAndFinish(const std::vector<HWND>& watchedHwnds,
                 ToastLevel::Warning,
                 L"Enhanced Alt+F4: Wait Timed Out",
                 L"Update, install, or save did not finish within 10 minutes.");
-            return;
+            break;
         }
 
         bool stillWaiting = false;
@@ -1458,12 +1512,14 @@ void WaitForBusyInstallOrSaveAndFinish(const std::vector<HWND>& watchedHwnds,
         }
         if (!stillWaiting) {
             Wh_Log(L"[Deferred] Active install/save finished; proceeding to Shut Down Windows");
+            g_deferredWaitActive.store(false);
             if (showShutdownDialog && !g_stopping.load()) {
                 ShowNativeShutdownDialog();
             }
             return;
         }
     }
+    g_deferredWaitActive.store(false);
 }
 
 void ExecutePanicClose(const wchar_t* sourceLabel) {
@@ -1557,7 +1613,18 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
     sparedPids.insert(wave2.sparedPids.begin(), wave2.sparedPids.end());
 
     std::vector<HWND> sparedHwnds;
+    auto addSparedHwnd = [&](HWND h) {
+        if (h && std::find(sparedHwnds.begin(), sparedHwnds.end(), h) == sparedHwnds.end()) {
+            sparedHwnds.push_back(h);
+        }
+    };
     if (!cfg.forceCloseAll && cfg.protectUnsavedWork) {
+        for (HWND h : wave1.sparedHwnds) {
+            addSparedHwnd(h);
+        }
+        for (HWND h : wave2.sparedHwnds) {
+            addSparedHwnd(h);
+        }
         for (const auto& t : combined) {
             if (!IsTargetWindowStillOpen(t.hwnd)) {
                 continue;
@@ -1565,7 +1632,7 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
             std::wstring postReason = QueryWindowShutdownBlockReason(t.hwnd);
             if (HasUnsavedOrBlockingWork(t.hwnd) || !postReason.empty()) {
                 sparedPids.insert(t.pid);
-                sparedHwnds.push_back(t.hwnd);
+                addSparedHwnd(t.hwnd);
             }
         }
     }
@@ -1758,6 +1825,7 @@ BOOL WhTool_ModInit() {
     ProcessIdToSessionId(g_selfPid, &g_currentSessionId);
     g_stopping.store(false);
     g_panicInProgress.store(false);
+    g_deferredWaitActive.store(false);
     g_hookInitOk.store(false);
 
     LoadSettings();
@@ -1765,8 +1833,9 @@ BOOL WhTool_ModInit() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_holdTimer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     g_panicEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_cancelWaitEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_hookInitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent || !g_holdTimer || !g_panicEvent || !g_hookInitEvent) {
+    if (!g_stopEvent || !g_holdTimer || !g_panicEvent || !g_cancelWaitEvent || !g_hookInitEvent) {
         Wh_Log(L"Event/Timer creation failed");
         WhTool_ModUninit();
         return FALSE;
@@ -1843,6 +1912,10 @@ void WhTool_ModUninit() {
         CloseHandle(g_panicEvent);
         g_panicEvent = nullptr;
     }
+    if (g_cancelWaitEvent) {
+        CloseHandle(g_cancelWaitEvent);
+        g_cancelWaitEvent = nullptr;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1869,7 +1942,8 @@ void WINAPI EntryPoint_Hook() {
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
@@ -1959,8 +2033,7 @@ void Wh_ModAfterInit() {
     }
 
     WCHAR commandLine[MAX_PATH + 2 +
-                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") /
-                       sizeof(WCHAR)) -
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
                       1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
