@@ -14,12 +14,9 @@
 /*
 # WinMac Dock Task View Bridge
 
-Thanks to this mod, [WinMac Dock](https://github.com/Asteski/WinMac-Dock) can stay visible in Task View. 
+With this mod enabled, [WinMac Dock](https://github.com/Asteski/WinMac-Dock) can stay visible in Task View. Enable **Show dock in Task View** under **Settings → Visibility → Desktop & Task View**.
 
-Enable **Show dock in Task View** under **Settings -> Visibility -> Desktop & Task View**.
-
-A visible Dock also appears in the virtual desktop switch animation automatically. 
-Disabling the mod removes those previews and returns the Dock to its normal desktop layer.
+A visible Dock also appears in the virtual desktop switch animation automatically. Disabling the mod removes those previews and returns the Dock to its normal desktop layer.
 */
 // ==/WindhawkModReadme==
 
