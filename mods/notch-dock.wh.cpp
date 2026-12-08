@@ -8,7 +8,7 @@
 // @homepage        https://github.com/humblestar507/notch-dock
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lgdiplus -lgdi32 -luser32 -ldwmapi -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -lpropsys -lwlanapi -liphlpapi -lws2_32 -lversion -lruntimeobject -lshcore
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdiplus -lgdi32 -luser32 -ldwmapi -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -lpropsys -lwlanapi -liphlpapi -lversion -lruntimeobject -lshcore
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -52,6 +52,11 @@ notifications, media playback, volume, settings, and system tray icons.
 - **Scroll wheel over top notch:** Adjust system volume.
 
 Dock pins start automatically from your existing Windows taskbar pins.
+
+**Note on hiding the native taskbar:** When *Hide the system taskbar* is enabled,
+the mod enables Windows' taskbar auto-hide (`ABM_SETSTATE`) so maximized windows
+can use the full screen area, and restores your previous setting when unloaded
+(including automatic recovery on next load after an unclean Explorer exit).
 */
 // ==/WindhawkModReadme==
 
@@ -76,8 +81,6 @@ Dock pins start automatically from your existing Windows taskbar pins.
 */
 // ==/WindhawkModSettings==
 
-// windows.h is already included through windhawk_api.h, so winsock2.h warns
-#pragma GCC diagnostic ignored "-W#warnings"
 #include <winsock2.h>
 #include <windows.h>
 #include <windowsx.h>
@@ -93,6 +96,8 @@ Dock pins start automatically from your existing Windows taskbar pins.
 #include <endpointvolume.h>
 #include <objidl.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -102,6 +107,7 @@ using std::min;
 using std::max;
 #include <gdiplus.h>
 #include <shcore.h>
+#include <shellscalingapi.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Media.Control.h>
@@ -151,7 +157,24 @@ static void LoadSettings() {
 static inline float Clamp01(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 static inline float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 static inline BYTE A8(float a) { return (BYTE)(Clamp01(a) * 255.0f + 0.5f); }
-static float Scale() { return GetDpiForSystem() / 96.0f; }
+static float g_scale = 1.0f;
+static void UpdateScale() {
+    POINT o = {0, 0};
+    HMONITOR m = MonitorFromPoint(o, MONITOR_DEFAULTTOPRIMARY);
+    UINT dx = 96, dy = 96;
+    if (m && SUCCEEDED(GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &dx, &dy)) && dx > 0)
+        g_scale = dx / 96.0f;
+    else
+        g_scale = GetDpiForSystem() / 96.0f;
+}
+static float Scale() { return g_scale; }
+
+static HMODULE ModModule() {
+    HMODULE hm = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&ModModule, &hm);
+    return hm;
+}
 
 static RECT PrimaryMon() {
     POINT o = {0, 0};
@@ -736,11 +759,13 @@ static void FreeIcons() {
     }
 }
 
-// ---- pins (kept in the mod's own storage; seeded from the taskbar pins) ----
+// ---- pins (kept in the mod's own storage as numbered keys for INI/portable compatibility) ----
 static void SavePins() {
-    std::wstring s = L"v1";
-    for (auto& p : g_pins) s += L"\n" + p;
-    Wh_SetStringValue(L"pins", s.c_str());
+    Wh_SetIntValue(L"pinCount", (int)g_pins.size());
+    for (size_t i = 0; i < g_pins.size(); i++) {
+        std::wstring k = L"pin" + std::to_wstring(i);
+        Wh_SetStringValue(k.c_str(), g_pins[i].c_str());
+    }
 }
 
 static void SeedPins() {
@@ -784,21 +809,18 @@ static void SeedPins() {
 }
 
 static void LoadPins() {
-    std::vector<wchar_t> buf(32768);
-    size_t n = Wh_GetStringValue(L"pins", buf.data(), buf.size());
-    std::wstring s(buf.data(), wcsnlen(buf.data(), buf.size()));
-    if (n == 0 || s.rfind(L"v1", 0) != 0) {
+    int cnt = Wh_GetIntValue(L"pinCount", -1);
+    if (cnt < 0) {
         SeedPins();
         SavePins();
         return;
     }
     g_pins.clear();
-    size_t i = s.find(L'\n');
-    while (i != std::wstring::npos) {
-        size_t j = s.find(L'\n', i + 1);
-        std::wstring line = s.substr(i + 1, j == std::wstring::npos ? std::wstring::npos : j - i - 1);
-        if (!line.empty()) g_pins.push_back(line);
-        i = j;
+    wchar_t buf[MAX_PATH * 4];
+    for (int i = 0; i < cnt && i < 128; i++) {
+        std::wstring k = L"pin" + std::to_wstring(i);
+        size_t n = Wh_GetStringValue(k.c_str(), buf, _countof(buf));
+        if (n > 0) g_pins.emplace_back(buf, wcsnlen(buf, _countof(buf)));
     }
 }
 
@@ -1148,12 +1170,19 @@ static void HideNative() {
     RefreshTrays();
     APPBARDATA abd = {sizeof(abd)};
     abd.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!abd.hWnd) return;
+    if (!g_abChanged && Wh_GetIntValue(L"abOwned", 0) != 0) {
+        g_abChanged = true;
+        g_prevAbState = (UINT)Wh_GetIntValue(L"abPrev", 0);
+    }
     UINT st = (UINT)SHAppBarMessage(ABM_GETSTATE, &abd);
     if (!(st & ABS_AUTOHIDE)) {
         g_prevAbState = st;
         abd.lParam = st | ABS_AUTOHIDE;
         SHAppBarMessage(ABM_SETSTATE, &abd);
         g_abChanged = true;
+        Wh_SetIntValue(L"abPrev", (int)g_prevAbState);
+        Wh_SetIntValue(L"abOwned", 1);
     }
     g_nativeHidden = true;
     EnforceHidden();
@@ -1162,12 +1191,16 @@ static void HideNative() {
 static void ShowNative(bool restoreAutoHide) {
     RefreshTrays();
     for (HWND h : g_trays) ShowWindowAsync(h, SW_SHOWNOACTIVATE);
-    if (restoreAutoHide && g_abChanged) {
+    if (restoreAutoHide && (g_abChanged || Wh_GetIntValue(L"abOwned", 0) != 0)) {
+        UINT prev = g_abChanged ? g_prevAbState : (UINT)Wh_GetIntValue(L"abPrev", 0);
         APPBARDATA abd = {sizeof(abd)};
         abd.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-        abd.lParam = g_prevAbState;
-        SHAppBarMessage(ABM_SETSTATE, &abd);
+        if (abd.hWnd) {
+            abd.lParam = prev;
+            SHAppBarMessage(ABM_SETSTATE, &abd);
+        }
         g_abChanged = false;
+        Wh_SetIntValue(L"abOwned", 0);
     }
     g_nativeHidden = false;
 }
@@ -1389,10 +1422,29 @@ static void MediaKick(LONG bits) {
     if (g_mediaWake) SetEvent(g_mediaWake);
 }
 
+template <class Op>
+static bool WaitWinRT(Op& op, int maxMs = 1500) {
+    int waited = 0;
+    while (waited < maxMs) {
+        if (g_mediaStop && WaitForSingleObject(g_mediaStop, 0) == WAIT_OBJECT_0) {
+            try { op.Cancel(); } catch (...) {}
+            return false;
+        }
+        auto st = op.wait_for(std::chrono::milliseconds(150));
+        if (st == winrt::Windows::Foundation::AsyncStatus::Completed) return true;
+        if (st != winrt::Windows::Foundation::AsyncStatus::Started) return false;
+        waited += 150;
+    }
+    try { op.Cancel(); } catch (...) {}
+    return false;
+}
+
 // cover: centred square crop, scaled down to 128 px
 static Gdiplus::Bitmap* LoadCover(const winrt::Windows::Storage::Streams::IRandomAccessStreamReference& ref) {
     if (!ref) return nullptr;
-    auto stream = ref.OpenReadAsync().get();
+    auto op = ref.OpenReadAsync();
+    if (!WaitWinRT(op, 1500)) return nullptr;
+    auto stream = op.GetResults();
     IStream* is = nullptr;
     if (FAILED(CreateStreamOverRandomAccessStream(winrt::get_unknown(stream), IID_PPV_ARGS(&is))) || !is)
         return nullptr;
@@ -1437,8 +1489,11 @@ static DWORD WINAPI MediaThread(LPVOID) {
         wmc::GlobalSystemMediaTransportControlsSession sess{nullptr};
         winrt::event_token tMgr{}, tProps{}, tPlay{};
         try {
-            mgr = wmc::GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
-            tMgr = mgr.CurrentSessionChanged([](auto&&, auto&&) { MediaKick(MEV_SESSION); });
+            auto reqOp = wmc::GlobalSystemMediaTransportControlsSessionManager::RequestAsync();
+            if (WaitWinRT(reqOp, 2000)) {
+                mgr = reqOp.GetResults();
+                tMgr = mgr.CurrentSessionChanged([](auto&&, auto&&) { MediaKick(MEV_SESSION); });
+            }
         } catch (...) {
             mgr = nullptr;
         }
@@ -1504,7 +1559,9 @@ static DWORD WINAPI MediaThread(LPVOID) {
             } else {
                 if (ev & (MEV_PROPS | MEV_ART)) {
                     try {
-                        auto p = sess.TryGetMediaPropertiesAsync().get();
+                        auto propOp = sess.TryGetMediaPropertiesAsync();
+                        if (!WaitWinRT(propOp, 1500)) continue;
+                        auto p = propOp.GetResults();
                         std::wstring t = p.Title().c_str(), a = p.Artist().c_str();
                         if (a.empty()) a = p.AlbumArtist().c_str();
                         std::wstring k = t + L"\x1f" + a;
@@ -1585,7 +1642,7 @@ static void StartMedia() {
 static void StopMedia() {
     if (g_mediaThread) {
         SetEvent(g_mediaStop);
-        WaitForSingleObject(g_mediaThread, 4000);
+        WaitForSingleObject(g_mediaThread, INFINITE);
         CloseHandle(g_mediaThread);
         g_mediaThread = nullptr;
     }
@@ -2278,7 +2335,7 @@ static void StopIconWorker() {
         }
     }
     if (n > 0) {
-        WaitForMultipleObjects(n, hs, TRUE, 5000);
+        WaitForMultipleObjects(n, hs, TRUE, INFINITE);
         for (int i = 0; i < n; i++) CloseHandle(hs[i]);
     }
     delete g_iconJob;
@@ -2289,7 +2346,7 @@ static void StopIconWorker() {
 static void StopLauncherScan() {
     InterlockedExchange(&g_scanStop, 1);
     if (g_scanThread) {
-        WaitForSingleObject(g_scanThread, 5000);
+        WaitForSingleObject(g_scanThread, INFINITE);
         CloseHandle(g_scanThread);
         g_scanThread = nullptr;
     }
@@ -2432,6 +2489,7 @@ static DWORD WINAPI LauncherScanThread(LPVOID p) {
 static void StartLauncherScan() {
     if (g_lnScanning || !g_dock.hwnd) return;
     if (g_scanThread) {
+        WaitForSingleObject(g_scanThread, INFINITE);
         CloseHandle(g_scanThread);
         g_scanThread = nullptr;
     }
@@ -2443,9 +2501,11 @@ static void StartLauncherScan() {
 }
 
 static void SaveLPins() {
-    std::wstring s = L"v1";
-    for (auto& p : g_lpins) s += L"\n" + p;
-    Wh_SetStringValue(L"lpins", s.c_str());
+    Wh_SetIntValue(L"lpinCount", (int)g_lpins.size());
+    for (size_t i = 0; i < g_lpins.size(); i++) {
+        std::wstring k = L"lpin" + std::to_wstring(i);
+        Wh_SetStringValue(k.c_str(), g_lpins[i].c_str());
+    }
 }
 
 // first run: universal default pins matched against installed apps
@@ -2476,21 +2536,18 @@ static void SeedLPins() {
 static void LoadLPins() {
     if (g_lpinsLoaded || g_lapps.empty()) return;
     g_lpinsLoaded = true;
-    std::vector<wchar_t> buf(32768);
-    size_t n = Wh_GetStringValue(L"lpins", buf.data(), buf.size());
-    std::wstring s(buf.data(), wcsnlen(buf.data(), buf.size()));
-    if (n == 0 || s.rfind(L"v1", 0) != 0) {
+    int cnt = Wh_GetIntValue(L"lpinCount", -1);
+    if (cnt < 0) {
         SeedLPins();
         SaveLPins();
         return;
     }
     g_lpins.clear();
-    size_t i = s.find(L'\n');
-    while (i != std::wstring::npos) {
-        size_t j = s.find(L'\n', i + 1);
-        std::wstring line = s.substr(i + 1, j == std::wstring::npos ? std::wstring::npos : j - i - 1);
-        if (!line.empty()) g_lpins.push_back(line);
-        i = j;
+    wchar_t buf[MAX_PATH * 4];
+    for (int i = 0; i < cnt && i < 128; i++) {
+        std::wstring k = L"lpin" + std::to_wstring(i);
+        size_t n = Wh_GetStringValue(k.c_str(), buf, _countof(buf));
+        if (n > 0) g_lpins.emplace_back(buf, wcsnlen(buf, _countof(buf)));
     }
 }
 
@@ -2528,13 +2585,11 @@ static void ClosePreview();
 static void OnLauncherScanDone(std::vector<LApp*>* fresh);
 
 static void ForceForeground(HWND hwnd) {
-    HWND fg = GetForegroundWindow();
-    if (fg == hwnd) return;
-    DWORD curTid = GetCurrentThreadId();
-    DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    bool attached = fgTid && fgTid != curTid && AttachThreadInput(fgTid, curTid, TRUE);
+    if (GetForegroundWindow() == hwnd) return;
+    // Standard safe foreground unlock without AttachThreadInput
+    INPUT input = {};
+    SendInput(1, &input, sizeof(INPUT));
     SetForegroundWindow(hwnd);
-    if (attached) AttachThreadInput(fgTid, curTid, FALSE);
 }
 
 static void OpenLauncher() {
@@ -2942,9 +2997,15 @@ static void RenderLauncher(Gdiplus::Graphics& g, float open) {
 }
 
 // ---- Win key: a lone press opens the launcher instead of Start ----
-static HHOOK g_kbHook = nullptr;
+// Runs on its own dedicated message-pump thread so keyboard input across the
+// system never waits on dock rendering, icon loading, or DwmFlush.
+static HANDLE g_kbThread = nullptr;
+static HANDLE g_kbReady = nullptr;
+static DWORD g_kbTid = 0;
 static bool g_winDown = false, g_winCombo = false;
-static bool g_replaceStart = false;
+static std::atomic<bool> g_replaceStart{false};
+static std::atomic<bool> g_kbFullscreen{false};
+static std::atomic<HWND> g_kbDockHwnd{nullptr};
 #define WM_APP_LAUNCHER (WM_APP + 11)
 
 static LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
@@ -2961,14 +3022,16 @@ static LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
                 } else {
                     bool alone = g_winDown && !g_winCombo;
                     g_winDown = false;
-                    if (alone && g_replaceStart && !g_fullscreen) {
+                    if (alone && g_replaceStart.load(std::memory_order_relaxed) &&
+                        !g_kbFullscreen.load(std::memory_order_relaxed)) {
                         // an unassigned key in between makes Windows treat it as a combo: Start stays shut
                         INPUT in[2] = {};
                         in[0].type = in[1].type = INPUT_KEYBOARD;
                         in[0].ki.wVk = in[1].ki.wVk = 0xE8;
                         in[1].ki.dwFlags = KEYEVENTF_KEYUP;
                         SendInput(2, in, sizeof(INPUT));
-                        if (g_dock.hwnd) PostMessageW(g_dock.hwnd, WM_APP_LAUNCHER, 0, 0);
+                        HWND dock = g_kbDockHwnd.load(std::memory_order_relaxed);
+                        if (dock) PostMessageW(dock, WM_APP_LAUNCHER, 0, 0);
                     }
                 }
             } else if (down && g_winDown) {
@@ -2976,14 +3039,41 @@ static LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
             }
         }
     }
-    return CallNextHookEx(g_kbHook, code, wp, lp);
+    return CallNextHookEx(nullptr, code, wp, lp);
+}
+
+static DWORD WINAPI KbThread(LPVOID) {
+    MSG m;
+    PeekMessageW(&m, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // force message queue creation
+    HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, KbProc, ModModule(), 0);
+    if (g_kbReady) SetEvent(g_kbReady);
+    if (hook) {
+        while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        UnhookWindowsHookEx(hook);
+    }
+    return 0;
 }
 
 static void UpdateKbHook() {
-    if (g_replaceStart && !g_kbHook) g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, KbProc, GetModuleHandleW(nullptr), 0);
-    if (!g_replaceStart && g_kbHook) {
-        UnhookWindowsHookEx(g_kbHook);
-        g_kbHook = nullptr;
+    bool want = g_replaceStart.load(std::memory_order_relaxed);
+    if (want && !g_kbThread) {
+        g_kbReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        g_kbThread = CreateThread(nullptr, 0, KbThread, nullptr, 0, &g_kbTid);
+        if (g_kbThread && g_kbReady) WaitForSingleObject(g_kbReady, INFINITE);
+        if (g_kbReady) {
+            CloseHandle(g_kbReady);
+            g_kbReady = nullptr;
+        }
+    }
+    if (!want && g_kbThread) {
+        PostThreadMessageW(g_kbTid, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_kbThread, INFINITE);
+        CloseHandle(g_kbThread);
+        g_kbThread = nullptr;
+        g_kbTid = 0;
     }
 }
 
@@ -3821,12 +3911,13 @@ static void Poll(ULONGLONG now) {
     GetCursorPos(&pt);
     if (now >= g_nextFs) {
         g_fullscreen = g_skipFullscreen && FullscreenBlocked();
+        g_kbFullscreen.store(g_fullscreen, std::memory_order_relaxed);
         g_nextFs = now + 400;
     }
     if (g_hideNative && !g_nativeTemp) EnforceHidden();
     if (now >= g_nextRebuild || (g_rebuildAt && now >= g_rebuildAt)) {
         RebuildApps();
-        g_nextRebuild = now + 1000;
+        g_nextRebuild = now + 3000;
         g_rebuildAt = 0;
         g_lastFg = nullptr;
     }
@@ -4092,7 +4183,23 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     switch (msg) {
     case WM_APP_SETTINGS:
+        LoadSettings();
         ApplySettings();
+        return 0;
+    case WM_DISPLAYCHANGE:
+    case WM_DPICHANGED:
+        if (isDock) {
+            float prev = g_scale;
+            UpdateScale();
+            if (fabsf(g_scale - prev) > 0.001f) {
+                FreeIcons();
+                for (App* a : g_apps) EnsureIcon(a);
+                if (g_replaceStart) StartLauncherScan();
+            }
+            LayoutDock(false);
+            SetTopTargets();
+            g_dockDirty = g_topDirty = true;
+        }
         return 0;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
@@ -4470,31 +4577,63 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // thread
 // ======================================================================
 static HANDLE g_thread = nullptr;
+static HANDLE g_stopEvent = nullptr;
 static ULONG_PTR g_gdipToken = 0;
 
+static void CALLBACK ShellWinEventProc(HWINEVENTHOOK, DWORD event, HWND, LONG idObject, LONG, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW) return;
+    if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_CLOAKED || event == EVENT_OBJECT_UNCLOAKED) {
+        g_rebuildAt = GetTickCount64() + 40;
+        if (g_dock.hwnd) PostMessageW(g_dock.hwnd, WM_NULL, 0, 0);
+    }
+}
+
 static DWORD WINAPI DockThread(LPVOID) {
+    // Wait until Shell_TrayWnd exists (at sign-in / Explorer restart), cancellable via g_stopEvent.
+    // Run only in the primary explorer.exe that owns Shell_TrayWnd (skip separate folder processes).
+    HWND trayWnd = nullptr;
+    while (WaitForSingleObject(g_stopEvent, 0) != WAIT_OBJECT_0) {
+        trayWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+        if (trayWnd) break;
+        WaitForSingleObject(g_stopEvent, 100);
+    }
+    if (!trayWnd || WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) return 0;
+    DWORD trayPid = 0;
+    GetWindowThreadProcessId(trayWnd, &trayPid);
+    wchar_t selfExe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, selfExe, MAX_PATH);
+    if (!_wcsicmp(PathFindFileNameW(selfExe), L"explorer.exe") && trayPid != GetCurrentProcessId()) return 0;
+
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     Gdiplus::GdiplusStartupInput gsi;
     Gdiplus::GdiplusStartup(&g_gdipToken, &gsi, nullptr);
+    UpdateScale();
     InitFonts();
     QueryPerformanceFrequency(&g_qpcFreq);
 
-    HINSTANCE inst = GetModuleHandleW(nullptr);
+    HINSTANCE inst = ModModule();
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"NotchDockWnd";
-    RegisterClassW(&wc);
+    bool regDock = RegisterClassW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
     wc.lpszClassName = L"NotchTopWnd";
-    RegisterClassW(&wc);
-    DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-    g_dock.hwnd = CreateWindowExW(ex, L"NotchDockWnd", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);
-    g_top.hwnd = CreateWindowExW(ex, L"NotchTopWnd", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);
+    bool regTop = RegisterClassW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    if (regDock && regTop) {
+        DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        g_dock.hwnd = CreateWindowExW(ex, L"NotchDockWnd", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);
+        g_top.hwnd = CreateWindowExW(ex, L"NotchTopWnd", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);
+    }
 
     if (g_dock.hwnd && g_top.hwnd) {
+        g_kbDockHwnd.store(g_dock.hwnd, std::memory_order_relaxed);
         g_shellMsg = RegisterWindowMessageW(L"SHELLHOOK");
         RegisterShellHookWindow(g_dock.hwnd);
+        HWINEVENTHOOK evFg = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+                                             ShellWinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        HWINEVENTHOOK evCloak = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr,
+                                                ShellWinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         StartMedia();
         StartTray(g_dock.hwnd);
         g_replaceStart = g_replaceStartSetting;
@@ -4502,6 +4641,7 @@ static DWORD WINAPI DockThread(LPVOID) {
         LoadPins();
         if (g_replaceStart) StartLauncherScan();
         if (g_hideNative) HideNative();
+        else if (Wh_GetIntValue(L"abOwned", 0) != 0) ShowNative(true);
         RebuildApps(true);
         UpdateActive();
         g_reveal.Snap(0);
@@ -4513,7 +4653,7 @@ static DWORD WINAPI DockThread(LPVOID) {
         LARGE_INTEGER last;
         QueryPerformanceCounter(&last);
         bool quit = false;
-        while (!quit) {
+        while (!quit && WaitForSingleObject(g_stopEvent, 0) != WAIT_OBJECT_0) {
             MSG m;
             while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
                 if (m.message == WM_QUIT) {
@@ -4523,7 +4663,7 @@ static DWORD WINAPI DockThread(LPVOID) {
                 TranslateMessage(&m);
                 DispatchMessageW(&m);
             }
-            if (quit) break;
+            if (quit || WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
             LARGE_INTEGER q;
             QueryPerformanceCounter(&q);
             float dt = (float)((double)(q.QuadPart - last.QuadPart) / (double)g_qpcFreq.QuadPart);
@@ -4543,11 +4683,16 @@ static DWORD WINAPI DockThread(LPVOID) {
                 UpdateTopSurface();
             }
             if (ad || at) {
-                if (FAILED(DwmFlush())) Sleep(7);
+                if (FAILED(DwmFlush())) WaitForSingleObject(g_stopEvent, 7);
             } else {
-                MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
+                bool activeUi = g_lnOpen || g_pvOpen || g_topState > 0 || g_dockWant;
+                DWORD waitMs = activeUi ? 50 : 150;
+                DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, waitMs, QS_ALLINPUT);
+                if (w == WAIT_OBJECT_0) break;
             }
         }
+        if (evFg) UnhookWinEvent(evFg);
+        if (evCloak) UnhookWinEvent(evCloak);
         DeregisterShellHookWindow(g_dock.hwnd);
         StopTray();
         StopMedia();
@@ -4555,6 +4700,7 @@ static DWORD WINAPI DockThread(LPVOID) {
     DropThumbs();
     FreeTrayView();
     g_replaceStart = false;
+    g_kbDockHwnd.store(nullptr, std::memory_order_relaxed);
     UpdateKbHook();
     FreeLauncherApps();
 
@@ -4576,8 +4722,8 @@ static DWORD WINAPI DockThread(LPVOID) {
         g_wlan = nullptr;
     }
     FreeFonts();
-    UnregisterClassW(L"NotchDockWnd", inst);
-    UnregisterClassW(L"NotchTopWnd", inst);
+    if (regDock) UnregisterClassW(L"NotchDockWnd", inst);
+    if (regTop) UnregisterClassW(L"NotchTopWnd", inst);
     Gdiplus::GdiplusShutdown(g_gdipToken);
     CoUninitialize();
     return 0;
@@ -4585,20 +4731,31 @@ static DWORD WINAPI DockThread(LPVOID) {
 
 BOOL Wh_ModInit() {
     LoadSettings();
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent) return FALSE;
     g_thread = CreateThread(nullptr, 0, DockThread, nullptr, 0, nullptr);
-    return g_thread != nullptr;
+    if (!g_thread) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+        return FALSE;
+    }
+    return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
     if (g_dock.hwnd) PostMessageW(g_dock.hwnd, WM_APP_SETTINGS, 0, 0);
 }
 
 void Wh_ModUninit() {
+    if (g_stopEvent) SetEvent(g_stopEvent);
     if (g_dock.hwnd) PostMessageW(g_dock.hwnd, WM_CLOSE, 0, 0);
     if (g_thread) {
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
     }
 }
