@@ -313,7 +313,7 @@ bool PositionGpuOverlay(POINT origin, int width, int height) {
         g_lastOverlayWidth == width && g_lastOverlayHeight == height) {
         return true;
     }
-    if (!SetWindowPos(g_overlay, HWND_TOPMOST, origin.x, origin.y, width, height,
+    if (!SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y, width, height,
             SWP_NOACTIVATE)) return false;
     g_lastOverlayOrigin = origin;
     g_lastOverlayWidth = width;
@@ -325,7 +325,7 @@ bool PositionGpuOverlay(POINT origin, int width, int height) {
 bool ShowGpuOverlay() {
     if (!g_overlay || !IsWindow(g_overlay)) return false;
     if (IsWindowVisible(g_overlay)) return true;
-    return SetWindowPos(g_overlay, HWND_TOPMOST,
+    return SetWindowPos(g_overlay, HWND_BOTTOM,
         g_lastOverlayOrigin.x, g_lastOverlayOrigin.y,
         g_lastOverlayWidth, g_lastOverlayHeight,
         SWP_NOACTIVATE | SWP_SHOWWINDOW) != FALSE;
@@ -438,9 +438,14 @@ bool CreateOverlay(bool gpuComposition) {
 
     const DWORD exStyle = WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
         WS_EX_LAYERED | (gpuComposition ? WS_EX_NOREDIRECTIONBITMAP : 0);
+    HWND desktopOwner = g_defView.load();
+    if (desktopOwner) {
+        desktopOwner = GetAncestor(desktopOwner, GA_ROOT);
+    }
+    // Keep the popup above its desktop owner but at the bottom behind app windows.
     g_overlay = CreateWindowExW(
         exStyle, kOverlayWindowClassName, L"", WS_POPUP,
-        0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
+        0, 0, 1, 1, desktopOwner, nullptr, wc.hInstance, nullptr);
     g_overlayPositionValid = false;
     if (g_overlay && gpuComposition &&
         !SetLayeredWindowAttributes(g_overlay, 0, 255, LWA_ALPHA)) {
@@ -1217,7 +1222,7 @@ void RenderWhiteboard() {
         presented = UpdateLayeredWindow(g_overlay, nullptr, &origin, &size,
             g_surface.dc, &source, 0, &blend, ULW_ALPHA) != FALSE;
         if (presented) {
-            SetWindowPos(g_overlay, HWND_TOPMOST, origin.x, origin.y,
+            SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y,
                 width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
     }
@@ -1320,7 +1325,7 @@ bool RenderDropAnimation(ULONGLONG now) {
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!UpdateLayeredWindow(g_overlay, nullptr, &origin, &size,
             g_surface.dc, &source, 0, &blend, ULW_ALPHA)) return false;
-    SetWindowPos(g_overlay, HWND_TOPMOST, origin.x, origin.y, width, height,
+    SetWindowPos(g_overlay, HWND_BOTTOM, origin.x, origin.y, width, height,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     return true;
 }
@@ -1747,7 +1752,7 @@ void RenderGrid() {
         g_lastSceneHash = sceneHash;
         g_hasLastScene = true;
         g_lastFrameWasAnimated = timedAnimationActive;
-        SetWindowPos(g_overlay, HWND_TOPMOST, surfaceOrigin.x, surfaceOrigin.y,
+        SetWindowPos(g_overlay, HWND_BOTTOM, surfaceOrigin.x, surfaceOrigin.y,
             size.cx, size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         g_hasLastScene = false;
