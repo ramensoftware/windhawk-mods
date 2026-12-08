@@ -31,14 +31,14 @@
     },
     "adaptive-taskbar-color": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 30,
         "published": 1796566010135,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 1
+        "users": 3
       },
       "metadata": {
         "author": "Eurycake",
@@ -302,14 +302,14 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 63,
+        "defaultSorting": 72,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795929209212,
-        "users": 7
+        "users": 8
       },
       "metadata": {
         "author": "mamt104",
@@ -397,14 +397,14 @@
     },
     "command-palette-logo": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 45,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796411308991,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -427,6 +427,33 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d64b441522b0f92946783548b4bdd9b2dcd56a7d/mods/command-palette-logo.wh.cpp"
       }
     },
+    "correct-improperly-maximized-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "author": "grable",
+        "description": "Detects and corrects windows that have been improperly maximized after a display change",
+        "github": "https://github.com/grable0",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Correct Improperly Maximized Windows",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8373",
+      "source": {
+        "sha256": "5102ffc6cd288720d5eca8deb4095e505cea8ee9b1dbb6ad8c181cf3a3fdfee0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/251fe28d84273cc03ae620efb3e7ffce5cb21e39/mods/correct-improperly-maximized-windows.wh.cpp"
+      }
+    },
     "cursor-theme-sync": {
       "details": {
         "defaultSorting": 0,
@@ -435,12 +462,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796501101024,
+        "updated": 1796722453827,
         "users": 0
       },
       "metadata": {
         "author": "Anqarium",
-        "compilerOptions": "-ladvapi32 -luser32 -lshell32",
+        "compilerOptions": "-ladvapi32 -lgdi32 -luser32 -lshell32",
         "description": "Switches the system cursors to the dark or the original light set when the Windows app theme changes",
         "github": "https://github.com/Anqarium",
         "include": [
@@ -448,12 +475,12 @@
         ],
         "license": "MIT",
         "name": "Cursor Theme Sync",
-        "version": "0.2.0"
+        "version": "0.5.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8339",
       "source": {
-        "sha256": "b780888d3cac5551f71e76aa7e3ab37e7b9fc5a0ecf1c655c89a8322449a8789",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf2040077729e403932a67c59f417e16bf256ad8/mods/cursor-theme-sync.wh.cpp"
+        "sha256": "760d08cf7e53a50643ea77340111fa033eb8b357714ae30b07d299ec614f0804",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34b50bd7417d3c2e095077d41352bc7ec80c4b93/mods/cursor-theme-sync.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -761,14 +788,14 @@
     },
     "dynamic-notch": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1796108696244,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796108696244,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "Zizie",
@@ -822,14 +849,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 90,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 8
+        "users": 10
       },
       "metadata": {
         "architecture": [
@@ -1008,16 +1035,49 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
-    "icon-viewer-properties": {
+    "icloud-reminders-notification-center": {
       "details": {
         "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Gabriel Gularte",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lgdi32",
+        "description": "Shows your Apple/iCloud Reminders, with tabs, between the notifications and the calendar",
+        "github": "https://github.com/gabrielfgularte",
+        "include": [
+          "ShellExperienceHost.exe",
+          "ShellHost.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "iCloud Reminders in Notification Center",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8216",
+      "source": {
+        "sha256": "adef220627c0be728af7cd78ce222f993980a4697036e943e5f6c799e6ad6e8d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7711f63429b58a6ef9adc87b9ba263c2a85f1858/mods/icloud-reminders-notification-center.wh.cpp"
+      }
+    },
+    "icon-viewer-properties": {
+      "details": {
+        "defaultSorting": 45,
         "published": 1796616290537,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796616290537,
-        "users": 0
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -1135,14 +1195,14 @@
     },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -1194,14 +1254,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 50,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "author": "Badalemo",
@@ -1223,14 +1283,14 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -1312,14 +1372,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 30,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796583955080,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -1344,14 +1404,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 70,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1433,14 +1493,14 @@
     },
     "pause-on-audio": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1796148474740,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796148474740,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "pochtaaaa",
@@ -1523,14 +1583,14 @@
     },
     "remember-apps-in-tray": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1796645247046,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796645247046,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "RoccoZero",
@@ -1551,16 +1611,43 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
       }
     },
-    "ryjs-launchpad": {
+    "remove-hide-folders-button-from-save-dialog": {
       "details": {
         "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Kitsune",
+        "description": "Removes the \"Hide Folders\" button from the Save dialog footer",
+        "github": "https://github.com/AromaKitsune",
+        "include": [
+          "*"
+        ],
+        "name": "Remove \"Hide Folders\" Button from Save Dialog",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8426",
+      "source": {
+        "sha256": "d63b9141e0da75bf42d4cc8036c803d6e73cb4d0604aec44d8c2500b14739b7c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/24d3260d885112cbe65b504ffe8968934f397ec1/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
+      }
+    },
+    "ryjs-launchpad": {
+      "details": {
+        "defaultSorting": 9,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1746,14 +1833,14 @@
     },
     "taskbar-app-volume-mixer": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 40,
         "published": 1795313337948,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795313337948,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "author": "Sanekx Arcs",
@@ -1772,35 +1859,6 @@
       "source": {
         "sha256": "3894d6569274948e7a82f4b0b7ccdf70a20cffee59ed40fe84430a798ee8d551",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
-      }
-    },
-    "taskbar-audio-media-suite": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795471852872,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795471852872,
-        "users": 0
-      },
-      "metadata": {
-        "author": "MrSpy00",
-        "compilerOptions": "-lole32 -loleaut32 -ldwmapi -lgdi32 -luser32 -lwtsapi32 -lwindowsapp -lruntimeobject -lshcore -lgdiplus -lshell32 -luuid -lkernel32",
-        "description": "Integrated taskbar audio spectrum visualizer, media info/controls, and media/volume flyouts with 8 styles and 6 color modes.",
-        "github": "https://github.com/MrSpy00",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Audio & Media Suite",
-        "version": "0.1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7833",
-      "source": {
-        "sha256": "86ccb4cdd5677c1c9efdcd09386e924efc3e9541c6c5f7744b040ebcee20b840",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/14cf534db315314c0f8954750c966049036530e3/mods/taskbar-audio-media-suite.wh.cpp"
       }
     },
     "taskbar-edge-color-match": {
@@ -2088,14 +2146,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 60,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 5
+        "users": 6
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -2145,6 +2203,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44ab63376ca3b20410133f510ae1a10d9b38b/mods/taskbar-wireless-battery.wh.cpp"
       }
     },
+    "this-pc-classic-folders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "laodaoOo",
+        "description": "Restores the Desktop, Documents, Downloads, Music, Pictures and Videos folders in This PC on Windows 11",
+        "github": "https://github.com/laodaoOo",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Classic This PC folders",
+        "version": "0.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8432",
+      "source": {
+        "sha256": "3cf543d16a7d87ed5a9018b4de7a967e3e61b68e540540e4d226509fb288d432",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9f05916e6faf8979f302b14707fd577daecc64aa/mods/this-pc-classic-folders.wh.cpp"
+      }
+    },
     "three-zones-taskbar": {
       "details": {
         "defaultSorting": 0,
@@ -2179,14 +2268,14 @@
     },
     "titlebar-opacity-button": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1794796718242,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "JeremyWayne93",
@@ -2241,16 +2330,48 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
+    "translucent-taskmgr": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Andrey Gritsay",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Acrylic Task Manager: translucent DirectUI/GDI pages with XAML-quality text",
+        "github": "https://github.com/Andreigr0",
+        "homepage": "https://github.com/Andreigr0/translucent-taskmgr",
+        "include": [
+          "taskmgr.exe"
+        ],
+        "name": "Translucent Task Manager",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8420",
+      "source": {
+        "sha256": "a81041c41ecd3fe6a921face17403e4987b37b129b3bb1ea043f02640fb13cbc",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d95d53a8bc222b9fed6b88ecc5d6f34f18ef6047/mods/translucent-taskmgr.wh.cpp"
+      }
+    },
     "ultimate-minimize-animation": {
       "details": {
-        "defaultSorting": 24,
+        "defaultSorting": 16,
         "published": 1795414058697,
         "rating": 8,
         "ratingBreakdown": [0, 1, 0, 0, 2],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795414058697,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "NairoDorian",
@@ -2268,6 +2389,38 @@
       "source": {
         "sha256": "a5a40d6247c7de54a6daaaf7f7e4e084fb53f14ca29fb35dabe5db5b4ff5295f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
+      }
+    },
+    "virtual-desktop-indicators": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "meteoni",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lcomctl32",
+        "description": "Shows the active virtual desktop as a taskbar badge or markers on Windows 11",
+        "github": "https://github.com/Meteoni",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Virtual Desktop Indicators",
+        "version": "0.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8459",
+      "source": {
+        "sha256": "9f55ae123f09e013508a1f243f7b03bade9cb11fdf28071023a0d4175a33ee98",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bd93dfab3151bf7f8f8d65c8b5eaa408d5de756e/mods/virtual-desktop-indicators.wh.cpp"
       }
     },
     "voicemeeter-auto-output-select": {
@@ -2301,14 +2454,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 20,
         "published": 1796449602806,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2335,14 +2488,14 @@
     },
     "win10vd-in-win11vd": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 50,
         "published": 1795990015705,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 6
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -2452,6 +2605,35 @@
       "source": {
         "sha256": "5b9ce2e53315edf55f2a6d6b43b1de3c641ade508da00774039ea948208e2c80",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f6720532c7c01e22b87ca350940b06098dbc0eb3/mods/windows11-app-specific-taskbar-hider.wh.cpp"
+      }
+    },
+    "zone-snap": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796722453827,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796722453827,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Haddy18",
+        "compilerOptions": "-lgdi32 -luser32",
+        "description": "Drag a window onto a zone of a configurable layout and it snaps there, FancyZones style.",
+        "github": "https://github.com/Haddy18",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Zone Snap",
+        "version": "0.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8417",
+      "source": {
+        "sha256": "ce9bbefba3012deeda90c48dc3cb183d3dbc1c3461135252ebd3bd0c90cabd68",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3081c17a883b935062f76c83ffbc9ab3a9b0d380/mods/zone-snap.wh.cpp"
       }
     }
   }
