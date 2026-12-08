@@ -63,9 +63,9 @@ live and clickable.
 * **Spotlight**: a search field under the clock. Click it and type to find
   apps (Store apps included), search the web or the files on this PC; arrow
   keys and Enter to open, Esc to close.
-* **Notification Center**: click the date and time to slide in a panel with
-  today's date and month, **Now Playing** (title, artist, previous / play /
-  next for any app that plays media), battery and system usage.
+* **Notification Center**: click the date and time to slide in glass cards
+  with today's date and month and **Now Playing** (title, artist, previous /
+  play / next for any app that plays media).
 * **Springy boxes**: widgets, buttons and the Control Center wobble softly
   when pointed at or pressed (can be turned off).
 * **Control Center** (top right): Wi-Fi and Bluetooth toggles (the name
@@ -7339,60 +7339,7 @@ float PopLayout(WPaint* w, float W) {
                      FontStyleRegular, kWDim);
             }
         }
-        y += 92 + gap;
-        {  // Battery and system.
-            const float hw = (W - gap) / 2, ch = 150, X2 = X + hw + gap;
-            g_pop.cards.push_back(RectF(X, y, hw, ch));
-            g_pop.cards.push_back(RectF(X2, y, hw, ch));
-            add(X, y, hw, ch, kPcOpenBattery, 0, 20);
-            add(X2, y, hw, ch, kPcOpenTaskMgr, 0, 20);
-            SYSTEM_POWER_STATUS ps{};
-            GetSystemPowerStatus(&ps);
-            int pct = ps.BatteryLifePercent <= 100 ? ps.BatteryLifePercent : -1;
-            const float s2 = g_pop.s, ccx = X + hw / 2, ccy = y + 62, r = 36;
-            if (w) {
-                Pen bg(Color(50, 255, 255, 255), 8 * s2);
-                w->g->DrawEllipse(&bg, (ccx - r) * s2, (ccy - r) * s2, 2 * r * s2, 2 * r * s2);
-                if (pct > 0) {
-                    Pen fg(pct <= 20 ? kWRed : Color(255, 52, 199, 89), 8 * s2);
-                    fg.SetStartCap(LineCapRound);
-                    fg.SetEndCap(LineCapRound);
-                    w->g->DrawArc(&fg, (ccx - r) * s2, (ccy - r) * s2, 2 * r * s2, 2 * r * s2,
-                                  -90, pct * 3.6f);
-                }
-            }
-            WCHAR b3[16];
-            if (pct >= 0) {
-                swprintf_s(b3, L"%d%%", pct);
-            } else {
-                wcscpy_s(b3, L"-");
-            }
-            text(b3, X, ccy - 14, hw, 24, 15, FontStyleBold, kWWhite, 1);
-            if (ps.ACLineStatus == 1) {
-                glyph(0xE945, ccx, ccy + 15, 8, kWDim);
-            }
-            text(Tr(L"Battery", L"Baterai"), X, y + 112, hw, 22, 11, FontStyleBold, kWDim, 1);
-            SysStats st = g_widgets ? g_widgets->stats : SysStats{};
-            struct {
-                PCWSTR name;
-                int pct;
-                Color c;
-            } rowsS[] = {{L"CPU", st.cpu, kWBlue},
-                         {Tr(L"Memory", L"Memori"), st.mem, Color(255, 191, 90, 242)},
-                         {L"Disk", st.disk, Color(255, 255, 159, 10)}};
-            for (int i = 0; i < 3; i++) {
-                float ry = y + 16 + i * 42;
-                text(rowsS[i].name, X2 + 14, ry, hw - 28, 16, 10.5f, FontStyleBold, kWDim);
-                if (rowsS[i].pct >= 0) {
-                    swprintf_s(b3, L"%d%%", rowsS[i].pct);
-                    text(b3, X2 + 14, ry, hw - 28, 16, 10.5f, FontStyleBold, kWWhite, 2);
-                }
-                if (w) {
-                    WBar(*w, X2 + 14, ry + 21, hw - 28, 6, rowsS[i].pct, rowsS[i].c);
-                }
-            }
-        }
-        y += 150;
+        y += 92;
         return y - P;
     }
     return y + 4 - P;
@@ -7454,7 +7401,7 @@ void PopRender() {
         const int pw = (int)std::ceil((W + 2 * P) * s), ph = (int)std::ceil((H + 2 * P) * s);
         const bool nc = g_pop.kind == kPopNotif;
         auto bmp = WGlassCanvas(pw, ph, s, nc ? g_pop.cards : std::vector<RectF>{RectF(P, P, W, H)},
-                                nc ? 20 : 14, nc ? 250 : 255);
+                                nc ? 20 : 14, nc ? 128 : 255);
         Graphics g(bmp.get());
         WPaint w = WBegin(&g, s);
         PopLayout(&w, W);
