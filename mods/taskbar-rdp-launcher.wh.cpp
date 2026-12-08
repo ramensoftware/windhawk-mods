@@ -2,7 +2,7 @@
 // @id              taskbar-rdp-launcher
 // @name            Taskbar RDP Launcher
 // @description     A taskbar widget that starts Remote Desktop full screen on the number of displays you pick
-// @version         1.5.1
+// @version         1.6.0
 // @author          Lucidic15
 // @github          https://github.com/Lucidic15
 // @include         explorer.exe
@@ -35,6 +35,14 @@ number.
   left of the notification area, of the Wi-Fi, volume and battery icons, or of the clock, where the
   taskbar makes room for it. It can also go at the left end of the taskbar, over it, right of the
   Widgets button: that's free when the taskbar's icons are centered.
+- **Show on**, in the menu or the mod's settings (**Show on display**, whichever you changed last),
+  puts the widget on another display's taskbar, when Windows shows the taskbar on all displays
+  (**Show my taskbar on all displays**, in Settings > Personalization > Taskbar > Taskbar
+  behaviors). The menu lists each display with its number and its monitor's name. The number is
+  Windows' own for the display, which may not be the one Settings > System > Display shows (nor
+  one of `mstsc /l`'s); a display chosen from the menu stays with its monitor if Windows numbers
+  the displays anew. While the chosen display has no taskbar (it isn't connected, say), the widget
+  is on the main display's, and it goes back once there is one.
 - **Change icons…**, at the end of the menu, picks other glyphs from the Windows icon font for the
   computer and the display buttons, and for the icons of Taskbar Snipper and Taskbar Audio Flipper
   when they're running.
@@ -72,15 +80,14 @@ sometimes docked keeps separate buttons for the desk and for the road.
 From the left: [Taskbar Snipper](https://windhawk.net/mods/taskbar-snipper),
 [Taskbar Audio Flipper](https://windhawk.net/mods/taskbar-audio-flipper) and
 [Taskbar RDP Launcher](https://windhawk.net/mods/taskbar-rdp-launcher). With their mods running
-too, widgets in the same position sit side by side, in that order; right-click one and choose
-**Move left** or **Move right** to change it.
+too, widgets in the same position, on the same display, sit side by side, in that order;
+right-click one and choose **Move left** or **Move right** to change it.
 
 ## Good to know
 
 - The mod needs Windows 11, whose taskbar the widget is part of. The first time it starts,
   Windhawk downloads Microsoft's symbols for the taskbar, to find its way in; that can take a
   moment.
-- The widget is on the main display's taskbar only.
 - On a taskbar made shorter (with Taskbar height and icon size, say), the widget shrinks to fit.
 
 ## Settings
@@ -96,12 +103,15 @@ doesn't change). Use the app or the mod, not both: each shows its own widget.
 /*
 - position: tray
   $name: Position
-  $description: Where on the taskbar the widget goes. At the left end, it's over the taskbar, right of the Widgets button, which is free when the taskbar's icons are centered. The widget's right-click menu can change this too; whichever you changed last is used. The Taskbar Snipper and Taskbar Audio Flipper widgets in the same position sit beside it.
+  $description: Where on the taskbar the widget goes. At the left end, it's over the taskbar, right of the Widgets button, which is free when the taskbar's icons are centered. The widget's right-click menu can change this too; whichever you changed last is used. The Taskbar Snipper and Taskbar Audio Flipper widgets in the same position, on the same display, sit beside it.
   $options:
   - tray: Left of the notification area
   - systemIcons: Left of the Wi-Fi, volume and battery icons
   - clock: Left of the clock
   - left: At the left end of the taskbar
+- display: 0
+  $name: Show on display
+  $description: Which display's taskbar the widget is on, when Windows shows the taskbar on all displays. 0 is the main display; another display goes by Windows' number for it (n of its device name, DISPLAYn), which may not be the one Settings > System > Display shows, nor one of Remote Desktop's (mstsc /l). The widget's right-click menu lists each display's number under Show on. While that display has no taskbar, the widget is on the main display's. The menu can change this too; whichever you changed last is used.
 */
 // ==/WindhawkModSettings==
 
@@ -1182,6 +1192,25 @@ HWND OwnTaskbar() {
     return nullptr;
 }
 
+// The taskbars of the displays other than the main one, when Windows shows the taskbar on all
+// displays.
+std::vector<HWND> OtherTaskbars() {
+    std::vector<HWND> taskbars;
+    for (HWND window = FindWindowExW(nullptr, nullptr, L"Shell_SecondaryTrayWnd", nullptr); window;
+         window = FindWindowExW(nullptr, window, L"Shell_SecondaryTrayWnd", nullptr)) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(window, &process);
+        if (process == GetCurrentProcessId()) {
+            taskbars.push_back(window);
+        }
+    }
+    return taskbars;
+}
+
+// The taskbar the widget is in, or going into (the main display's or another's), for the app's
+// thread to know; null while it's in none.
+std::atomic<HWND> g_widgetTaskbar{nullptr};
+
 // Whether the process is an Explorer.
 bool IsExplorerProcess(DWORD processId) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
@@ -1421,6 +1450,9 @@ public:
     std::function<void()> onDisplayChange;
     std::function<void()> onTaskbarCreated;  // Explorer made the taskbar (as it started, say).
     std::function<void()> onIconsChanged;    // The icon picker gave one of the widget's icons another glyph.
+    // A display, or another display's taskbar, came or went: the widget may belong elsewhere now.
+    // Called a few times over the next seconds, as the taskbars settle.
+    std::function<void()> onTaskbarsChanged;
 
     bool Create(const wchar_t* className) {
         if (const wchar_t* registered = RegisterForwardingClass<OwnerWindow>(className)) {
@@ -1428,11 +1460,23 @@ public:
         }
         if (hwnd_) {
             SetPropW(hwnd_, WidgetIcons::kWindowProperty, (HANDLE)1);  // For the other widgets to find.
+            // Windows made or destroyed in Explorer, to see other displays' taskbars come and go
+            // (with Show my taskbar on all displays, say), which no message tells. Heard on this
+            // thread, later.
+            watching_ = this;
+            winEventHook_ = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, nullptr, OnWinEvent, GetCurrentProcessId(), 0,
+                                            WINEVENT_OUTOFCONTEXT);
         }
         return hwnd_ != nullptr;
     }
 
     ~OwnerWindow() {
+        if (winEventHook_) {
+            UnhookWinEvent(winEventHook_);
+        }
+        if (watching_ == this) {
+            watching_ = nullptr;
+        }
         if (hwnd_) {
             RemovePropW(hwnd_, WidgetIcons::kWindowProperty);
             DestroyWindow(hwnd_);
@@ -1441,13 +1485,33 @@ public:
 
     HWND Handle() const { return hwnd_; }
 
+    // Calls onTaskbarsChanged a few times over the next seconds: a display's taskbar is made some
+    // time after the display comes, and set in place on it after that.
+    void TaskbarsChanged() {
+        taskbarChecks_ = 0;
+        SetTimer(hwnd_, kTaskbarsTimer, kTaskbarCheckDelays[0], nullptr);
+    }
+
     bool HandleMessage(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& result) {
         if (message == WM_SETTINGCHANGE && onSettingChange) {
             onSettingChange();
-        } else if (message == WM_DISPLAYCHANGE && onDisplayChange) {
-            onDisplayChange();
+        } else if (message == WM_DISPLAYCHANGE) {
+            if (onDisplayChange) {
+                onDisplayChange();
+            }
+            TaskbarsChanged();
         } else if (message == TaskbarCreatedMessage() && onTaskbarCreated) {
             onTaskbarCreated();
+        } else if (message == WM_TIMER && wParam == kTaskbarsTimer) {
+            if (++taskbarChecks_ < (int)std::size(kTaskbarCheckDelays)) {
+                SetTimer(hwnd_, kTaskbarsTimer, kTaskbarCheckDelays[taskbarChecks_], nullptr);
+            } else {
+                KillTimer(hwnd_, kTaskbarsTimer);
+            }
+            if (onTaskbarsChanged) {
+                onTaskbarsChanged();
+            }
+            return true;
         } else if (message == WM_COPYDATA && lParam) {
             bool changed = false;
             result = WidgetIcons::OnCopyData(hwnd_, (HWND)wParam, *(const COPYDATASTRUCT*)lParam, changed);
@@ -1460,6 +1524,31 @@ public:
     }
 
     HWND hwnd_ = nullptr;
+
+private:
+    static constexpr UINT_PTR kTaskbarsTimer = 0x7442;
+    static constexpr UINT kTaskbarCheckDelays[] = {500, 1500, 3000, 5000};  // Between the checks, in ms.
+
+    // Another display's taskbar was made, or the taskbar the widget is in was destroyed.
+    static void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
+        if (!watching_ || !window || object != OBJID_WINDOW || child != CHILDID_SELF) {
+            return;
+        }
+        if (event == EVENT_OBJECT_DESTROY) {
+            if (window == g_widgetTaskbar) {
+                watching_->TaskbarsChanged();
+            }
+            return;
+        }
+        wchar_t className[32];
+        if (GetClassNameW(window, className, (int)std::size(className)) && wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) {
+            watching_->TaskbarsChanged();
+        }
+    }
+
+    static inline OwnerWindow* watching_ = nullptr;
+    HWINEVENTHOOK winEventHook_ = nullptr;
+    int taskbarChecks_ = 0;
 };
 
 // Forgets what the versions that dragged the widget along the taskbar kept: where it was, and its
@@ -1567,6 +1656,10 @@ namespace TaskbarXaml {
 void* g_taskBandSiteVftable = nullptr;  // CTaskBand's vftable for its ITaskListWndSite part.
 using GetTaskbarHost_t = void*(WINAPI*)(void* self, void* result);
 GetTaskbarHost_t g_getTaskbarHost = nullptr;
+// The same for the other displays' taskbars (CSecondaryTaskBand); without them the widget stays on
+// the main display's.
+void* g_secondaryTaskBandSiteVftable = nullptr;
+GetTaskbarHost_t g_getSecondaryTaskbarHost = nullptr;
 using FrameHeight_t = int(WINAPI*)(void* self);
 FrameHeight_t g_frameHeight = nullptr;
 using Decref_t = void(WINAPI*)(void* self);
@@ -1595,6 +1688,11 @@ bool HookTaskbarDll() {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_taskBandSiteVftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, &g_getTaskbarHost},
+        {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_secondaryTaskBandSiteVftable, nullptr, true},
+        {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+         &g_getSecondaryTaskbarHost,
+         nullptr,
+         true},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &g_frameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &g_decref},
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"}, &g_startTaskbarOriginal, StartTaskbarHook},
@@ -1665,12 +1763,22 @@ size_t ElementOffset() {
     return 0;
 }
 
+// Whether the window is another display's taskbar, rather than the main display's.
+bool IsSecondaryTaskbar(HWND taskbar) {
+    wchar_t className[32];
+    return GetClassNameW(taskbar, className, (int)std::size(className)) && wcscmp(className, L"Shell_SecondaryTrayWnd") == 0;
+}
+
 // The taskbar's XAML (on its thread): the task band behind the taskbar window has the
-// TaskbarHost, which has the taskbar's XAML element.
+// TaskbarHost, which has the taskbar's XAML element. Another display's taskbar has a task band of
+// its own (a CSecondaryTaskBand), behind its WorkerW window.
 wux::XamlRoot GetXamlRoot(HWND taskbar) {
-    HWND taskSwitcher = (HWND)GetPropW(taskbar, L"TaskbandHWND");
+    bool secondary = IsSecondaryTaskbar(taskbar);
+    void* siteVftable = secondary ? g_secondaryTaskBandSiteVftable : g_taskBandSiteVftable;
+    GetTaskbarHost_t getTaskbarHost = secondary ? g_getSecondaryTaskbarHost : g_getTaskbarHost;
+    HWND taskSwitcher = secondary ? FindWindowExW(taskbar, nullptr, L"WorkerW", nullptr) : (HWND)GetPropW(taskbar, L"TaskbandHWND");
     void* taskBand = taskSwitcher ? (void*)GetWindowLongPtrW(taskSwitcher, 0) : nullptr;
-    if (!taskBand || !g_taskBandSiteVftable || !g_getTaskbarHost || !g_frameHeight || !g_decref) {
+    if (!taskBand || !siteVftable || !getTaskbarHost || !g_frameHeight || !g_decref) {
         return nullptr;
     }
     // Its ITaskListWndSite part: the first slot with that vftable.
@@ -1679,12 +1787,12 @@ wux::XamlRoot GetXamlRoot(HWND taskbar) {
         if (i > 20 || !IsReadable(site, sizeof(void*))) {
             return nullptr;
         }
-        if (*site == g_taskBandSiteVftable) {
+        if (*site == siteVftable) {
             break;
         }
     }
     void* host[2] = {};  // A std::shared_ptr<TaskbarHost>: the object, and its reference count.
-    g_getTaskbarHost(site, host);
+    getTaskbarHost(site, host);
     wux::XamlRoot root{nullptr};
     size_t offset = ElementOffset();
     if (host[0] && offset && IsReadable((BYTE*)host[0] + offset, sizeof(IUnknown*))) {
@@ -1778,6 +1886,216 @@ void ChooseSlot(Slot slot) {
     Storage::SetString(L"PositionSetting", WindhawkUtils::StringSetting::make(L"position").get());
 }
 
+// ---- Which display's taskbar the widget is on: the main display's, or another's when Windows shows
+// the taskbar on all displays. Displays go by their number, n of their device name \\.\DISPLAYn (0
+// is the main display, whichever that is).
+
+int DisplaySetting() {
+    return std::max(0, Wh_GetIntSetting(L"display"));
+}
+
+// The display's number, from its device name (\\.\DISPLAYn); 0 if it hasn't one.
+int DeviceNumber(std::wstring_view device) {
+    std::wstring_view prefix = L"\\\\.\\DISPLAY";
+    if (device.substr(0, prefix.size()) != prefix) {
+        return 0;
+    }
+    return std::max(0, _wtoi(std::wstring(device.substr(prefix.size())).c_str()));
+}
+
+int DisplayNumber(HMONITOR monitor) {
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    return monitor && GetMonitorInfoW(monitor, &info) ? DeviceNumber(info.szDevice) : 0;
+}
+
+int TaskbarDisplay(HWND taskbar) {
+    return DisplayNumber(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST));
+}
+
+// The monitors' names (like "DELL U2720Q"), by their displays' device names (\\.\DISPLAYn). And in
+// devices, if given, the displays' device names by their monitors' device paths, which stay the
+// same when Windows numbers the displays anew.
+std::map<std::wstring, std::wstring> MonitorNames(std::map<std::wstring, std::wstring>* devices = nullptr) {
+    std::map<std::wstring, std::wstring> names;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+    LONG result = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER; attempt++) {  // The displays can change in between.
+        UINT32 pathCount = 0, modeCount = 0;
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) {
+            return names;
+        }
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        paths.resize(pathCount);
+    }
+    if (result != ERROR_SUCCESS) {
+        return names;
+    }
+    for (const DISPLAYCONFIG_PATH_INFO& path : paths) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = path.sourceInfo.adapterId;
+        source.header.id = path.sourceInfo.id;
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = path.targetInfo.adapterId;
+        target.header.id = path.targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
+            continue;
+        }
+        std::wstring name = target.monitorFriendlyDeviceName;
+        if (name.empty() && (target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS)) {
+            name = L"Built-in display";
+        }
+        if (!name.empty()) {
+            names.emplace(source.viewGdiDeviceName, name);
+        }
+        if (devices && target.monitorDevicePath[0]) {
+            devices->emplace(target.monitorDevicePath, source.viewGdiDeviceName);
+        }
+    }
+    return names;
+}
+
+// The display chosen from the widget's menu, until the Show on display setting is changed; then the
+// setting's. One chosen from the menu goes with its monitor, as Windows can number the displays anew
+// (as one is plugged in again, say): while that monitor isn't there and another display has its
+// number, the main display.
+int ReadDisplay() {
+    int setting = DisplaySetting();
+    int chosen = Storage::GetInt(L"Display", -1);
+    if (chosen >= 0 && Storage::GetInt(L"DisplaySetting", -1) == setting) {
+        std::wstring monitor = chosen > 0 ? Storage::GetString(L"DisplayMonitor") : std::wstring();
+        if (monitor.empty()) {
+            return chosen;
+        }
+        std::map<std::wstring, std::wstring> devices;
+        MonitorNames(&devices);
+        if (auto found = devices.find(monitor); found != devices.end()) {
+            int now = DeviceNumber(found->second);
+            if (now > 0 && now != chosen) {
+                Storage::SetInt(L"Display", now);
+            }
+            return now > 0 ? now : chosen;
+        }
+        for (auto const& [path, device] : devices) {
+            if (DeviceNumber(device) == chosen) {
+                return 0;
+            }
+        }
+        return chosen;
+    }
+    if (chosen != -1) {
+        // The setting was changed after the display was chosen: the setting wins.
+        Storage::Delete(L"Display");
+        Storage::Delete(L"DisplaySetting");
+        Storage::Delete(L"DisplayMonitor");
+    }
+    return setting;
+}
+
+// Keeps the display chosen from the widget's menu, with its monitor and the setting it was chosen
+// over.
+void ChooseDisplay(int display) {
+    Storage::SetInt(L"Display", display);
+    Storage::SetInt(L"DisplaySetting", DisplaySetting());
+    std::wstring monitor;
+    if (display > 0) {
+        std::map<std::wstring, std::wstring> devices;
+        MonitorNames(&devices);
+        for (auto const& [path, device] : devices) {
+            if (DeviceNumber(device) == display) {
+                monitor = path;
+                break;
+            }
+        }
+    }
+    if (monitor.empty()) {
+        Storage::Delete(L"DisplayMonitor");
+    } else {
+        Storage::SetString(L"DisplayMonitor", monitor);
+    }
+}
+
+// The taskbar on the display (by its number; 0 for the main display): one of the other displays',
+// on the main taskbar's thread (where the widget's XAML lives), or else the main display's. Not
+// skip, a taskbar whose layout never came.
+HWND ChosenTaskbar(HWND main, int display, HWND skip) {
+    if (display <= 0 || !main || !g_secondaryTaskBandSiteVftable || !g_getSecondaryTaskbarHost || TaskbarDisplay(main) == display) {
+        return main;
+    }
+    DWORD thread = GetWindowThreadProcessId(main, nullptr);
+    for (HWND taskbar : OtherTaskbars()) {
+        if (taskbar != skip && GetWindowThreadProcessId(taskbar, nullptr) == thread && TaskbarDisplay(taskbar) == display) {
+            return taskbar;
+        }
+    }
+    return main;
+}
+
+// A display the widget can be on, for the widget's menu: one with a taskbar.
+struct DisplayChoice {
+    int display;  // Its number, 0 for the main display.
+    std::wstring label;
+    bool enabled = true;
+};
+
+// The displays with a taskbar: the main display first, then the others by number, each with its
+// monitor's name and where it is from the main one. And the chosen display, if it has no taskbar
+// now (unplugged, say), to show why the widget isn't there.
+std::vector<DisplayChoice> DisplayChoices(HWND main, int chosen) {
+    std::vector<DisplayChoice> choices;
+    if (!main) {
+        return choices;
+    }
+    std::map<std::wstring, std::wstring> names = MonitorNames();
+    auto nameOf = [&](HMONITOR monitor) {
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        auto found = GetMonitorInfoW(monitor, &info) ? names.find(info.szDevice) : names.end();
+        return found != names.end() ? found->second : std::wstring();
+    };
+    HMONITOR mainMonitor = MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST);
+    std::wstring mainName = nameOf(mainMonitor);
+    choices.push_back({0, mainName.empty() ? L"Main display" : L"Main display: " + mainName});
+    MONITORINFO mainInfo{sizeof(mainInfo)};
+    GetMonitorInfoW(mainMonitor, &mainInfo);
+    int mainDisplay = DisplayNumber(mainMonitor);
+    std::map<int, std::wstring> others;
+    if (g_secondaryTaskBandSiteVftable && g_getSecondaryTaskbarHost) {
+        DWORD thread = GetWindowThreadProcessId(main, nullptr);
+        for (HWND taskbar : OtherTaskbars()) {
+            HMONITOR monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
+            int display = DisplayNumber(monitor);
+            MONITORINFO info{sizeof(info)};
+            if (display <= 0 || display == mainDisplay || GetWindowThreadProcessId(taskbar, nullptr) != thread || !GetMonitorInfoW(monitor, &info)) {
+                continue;
+            }
+            // Which way it is from the main display, to tell apart two of the same monitor.
+            double dx = (info.rcMonitor.left + info.rcMonitor.right - mainInfo.rcMonitor.left - mainInfo.rcMonitor.right) / 2.0;
+            double dy = (info.rcMonitor.top + info.rcMonitor.bottom - mainInfo.rcMonitor.top - mainInfo.rcMonitor.bottom) / 2.0;
+            const wchar_t* side = std::abs(dx) >= std::abs(dy) ? (dx < 0 ? L"left" : L"right") : (dy < 0 ? L"above" : L"below");
+            std::wstring name = nameOf(monitor);
+            others[display] = L"Display " + std::to_wstring(display) + (name.empty() ? L"" : L": " + name) + L" (" + side + L")";
+        }
+    }
+    for (auto const& [display, label] : others) {
+        choices.push_back({display, label});
+    }
+    if (chosen > 0 && chosen != mainDisplay && !others.count(chosen)) {
+        choices.push_back({chosen, L"Display " + std::to_wstring(chosen) + L" (no taskbar there now)", false});
+    }
+    return choices;
+}
+
 std::wstring PanelName(Slot slot) {
     return L"TaskbarWidgets.Panel." + std::to_wstring((int)slot);
 }
@@ -1790,10 +2108,54 @@ wuxc::StackPanel NewPanel(Slot slot) {
     return panel;
 }
 
+// Where the notification area's element is: its column in a grid, or its place in the row.
+int TrayPosition(wuxc::Panel const& tray, wux::FrameworkElement const& child) {
+    if (tray.try_as<wuxc::Grid>()) {
+        return wuxc::Grid::GetColumn(child);
+    }
+    uint32_t index = 0;
+    return tray.Children().IndexOf(child, index) ? (int)index : -1;
+}
+
+// What the slot's panel goes before in the notification area: the element holding the system icons
+// or the clock (null for the notification area's start). On another display's taskbar, the system
+// icons are mostly hidden, and some builds draw the clock in SecondaryClockStack: both slots go left
+// of that, or the system icons slot left of the icons when they're shown before it. Once
+// another display's taskbar has had a while to make its layout (lenient), a slot whose element
+// never came goes left of the other's, or at the start.
+wux::FrameworkElement SlotAnchor(wuxc::Panel const& tray, Slot slot, bool secondary, bool lenient, bool& found) {
+    found = true;
+    if (slot == Slot::Tray) {
+        return nullptr;
+    }
+    if (secondary) {
+        auto clock = ChildHolding(tray, FindByName(tray, L"SecondaryClockStack"));
+        if (clock && clock.Visibility() == wux::Visibility::Visible) {
+            auto button = slot == Slot::SystemIcons ? FindByName(tray, L"ControlCenterButton") : nullptr;
+            auto icons = ChildHolding(tray, button);
+            if (icons && button.Visibility() == wux::Visibility::Visible && icons.Visibility() == wux::Visibility::Visible &&
+                TrayPosition(tray, icons) < TrayPosition(tray, clock)) {
+                return icons;
+            }
+            return clock;
+        }
+    }
+    const wchar_t* name = slot == Slot::Clock ? L"NotificationCenterButton" : L"ControlCenterButton";
+    if (auto anchor = ChildHolding(tray, FindByName(tray, name))) {
+        return anchor;
+    }
+    if (lenient) {
+        const wchar_t* other = slot == Slot::Clock ? L"ControlCenterButton" : L"NotificationCenterButton";
+        return ChildHolding(tray, FindByName(tray, other));  // Or the start.
+    }
+    found = false;
+    return nullptr;
+}
+
 // The slot's panel, made if it isn't there yet: among the notification area's elements, which
 // make room for it. They're in a row (a StackPanel) in recent builds of Windows 11, and in the
 // columns of a Grid in earlier ones. Null while the taskbar's layout isn't ready.
-wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot) {
+wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot, bool secondary, bool lenient) {
     std::wstring name = PanelName(slot);
     auto tray = FindByName(root, L"SystemTrayFrameGrid").try_as<wuxc::Panel>();
     if (slot == Slot::Left) {
@@ -1827,14 +2189,10 @@ wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot) {
     if (auto panel = FindByName(tray, name, 1).try_as<wuxc::StackPanel>()) {
         return panel;
     }
-    // What it goes before: the notification area's first element, or the one holding the
-    // system icons or the clock.
-    wux::FrameworkElement anchor{nullptr};
-    if (slot != Slot::Tray) {
-        anchor = ChildHolding(tray, FindByName(tray, slot == Slot::Clock ? L"NotificationCenterButton" : L"ControlCenterButton"));
-        if (!anchor) {
-            return nullptr;
-        }
+    bool found = false;
+    wux::FrameworkElement anchor = SlotAnchor(tray, slot, secondary, lenient, found);
+    if (!found) {
+        return nullptr;
     }
     wuxc::StackPanel panel = NewPanel(slot);
     auto grid = tray.try_as<wuxc::Grid>();
@@ -2030,11 +2388,19 @@ void ForgetIconPicker(bool hide);  // Below.
 
 class WidgetHost {
 public:
-    // Puts the view's elements into the slot (once the taskbar's layout is ready, trying again
-    // for a few seconds while it isn't), and tells the app.
-    void Attach(HWND taskbar, Slot slot, View* view) {
+    // Puts the view's elements into the slot, on the chosen display's taskbar, or on the main
+    // display's (main) while that has none (once the taskbar's layout is ready, trying again for a
+    // while while it isn't), and tells the app.
+    void Attach(HWND main, Slot slot, View* view) {
         Detach();
-        taskbar_ = taskbar;
+        wanted_ = true;
+        main_ = main;
+        display_ = ReadDisplay();
+        if (display_ != failedDisplay_) {
+            failed_ = nullptr;  // Another display is chosen now: the next time, that one gets another try.
+        }
+        taskbar_ = ChosenTaskbar(main, display_, failed_);
+        g_widgetTaskbar = taskbar_;
         slot_ = slot;
         view_ = view;
         attempts_ = 0;
@@ -2043,6 +2409,7 @@ public:
 
     // Takes the elements out (and the slot's panel, if they were the last in it).
     void Detach() {
+        wanted_ = false;
         StopRetrying();
         ForgetMenu(true);
         ForgetIconPicker(true);
@@ -2050,14 +2417,15 @@ public:
         Forget();
     }
 
-    // Lets go of the elements without taking them out: the taskbar they were in has gone, and
-    // Explorer has made it again.
+    // Lets go of the elements without taking them out: the taskbar they were in has gone (Explorer
+    // makes the main display's again, and the widget goes back in it).
     void Forget() {
         StopRetrying();
         ForgetMenu(false);
         ForgetIconPicker(false);
         StopFollowingWidgetsButton();
         g_menuTarget = nullptr;
+        g_widgetTaskbar = nullptr;
         element_ = nullptr;
         if (view_) {
             view_->Forget();
@@ -2068,11 +2436,56 @@ public:
 
     Slot CurrentSlot() const { return slot_; }
 
+    HWND MainTaskbar() const { return main_; }
+
+    // The taskbar the widget is in, or going into.
+    HWND Taskbar() const { return taskbar_; }
+
+    // Whether the widget is on the main display's taskbar as the chosen display's layout never came.
+    bool CouldntShowOn(int display) const {
+        return failed_ && display > 0 && display == failedDisplay_ && taskbar_ == main_ && IsWindow(failed_);
+    }
+
     // Moves the widget to another slot, chosen from its menu, to stay there.
     void MoveTo(Slot slot) {
-        if (slot != slot_ && taskbar_) {
+        if (slot != slot_ && main_) {
             ChooseSlot(slot);
-            Attach(taskbar_, slot, view_);
+            Attach(main_, slot, view_);
+        }
+    }
+
+    // Moves the widget to another display's taskbar (by the display's number; 0 for the main
+    // display), chosen from its menu, to stay there.
+    void MoveToDisplay(int display) {
+        if (!main_ || !view_) {
+            return;
+        }
+        ChooseDisplay(display);
+        if (element_ && ChosenTaskbar(main_, display, nullptr) == taskbar_) {
+            display_ = ReadDisplay();
+            return;  // It's there already.
+        }
+        failed_ = nullptr;  // Chosen again: another try.
+        Attach(main_, slot_, view_);
+    }
+
+    // As displays and their taskbars come and go: moves the widget onto the chosen display's
+    // taskbar once there is one, back onto the main display's when it has gone, and into a new
+    // one when the taskbar it was in has gone.
+    void FollowDisplays(HWND main) {
+        if (!wanted_ || !view_ || !main) {
+            return;
+        }
+        if (taskbar_ && !IsWindow(taskbar_)) {
+            Forget();  // The elements went with it.
+            taskbar_ = nullptr;
+        }
+        int display = ReadDisplay();
+        if (failed_ && (!IsWindow(failed_) || display != failedDisplay_)) {
+            failed_ = nullptr;
+        }
+        if (main != main_ || display != display_ || ChosenTaskbar(main, display, failed_) != taskbar_) {
+            Attach(main, slot_, view_);
         }
     }
 
@@ -2137,7 +2550,8 @@ private:
         try {
             auto root = GetXamlRoot(taskbar_);
             auto content = root ? root.Content().try_as<wux::FrameworkElement>() : nullptr;
-            auto panel = content ? PanelFor(content, slot_) : nullptr;
+            bool secondary = IsSecondaryTaskbar(taskbar_);
+            auto panel = content ? PanelFor(content, slot_, secondary, secondary && attempts_ >= kLenientAttempts) : nullptr;
             if (!panel) {
                 RetrySoon();
                 return;
@@ -2157,7 +2571,9 @@ private:
             if (slot_ == Slot::Left) {
                 FollowWidgetsButton();
             }
-            g_bridge->SetDispatcher(element_.Dispatcher(), taskbar_);
+            // With the main display's taskbar, which lasts as long as the thread (another display's
+            // can go first).
+            g_bridge->SetDispatcher(element_.Dispatcher(), main_);
             PostToApp(kAttachedMessage, 0, 0);
         } catch (...) {
             // The taskbar may still be setting up, as Explorer starts: try again.
@@ -2173,7 +2589,15 @@ private:
 
     // Tries again a moment later, for up to a minute: as Explorer starts, the taskbar's XAML comes
     // some time after its window. With a timer of the thread's, as XAML's own need XAML there.
+    // Another display's taskbar gets 20 seconds, and then the widget goes on the main display's.
     void RetrySoon() {
+        if (taskbar_ != main_ && attempts_ + 1 > kSecondaryAttempts) {
+            Wh_Log(L"Couldn't find the layout of the chosen display's taskbar: on the main display's instead");
+            failed_ = taskbar_;
+            failedDisplay_ = display_;
+            Attach(main_, slot_, view_);
+            return;
+        }
         if (++attempts_ > 240) {
             Wh_Log(L"Couldn't find the taskbar's layout");
             return;
@@ -2266,7 +2690,15 @@ private:
         return nullptr;
     }
 
-    HWND taskbar_ = nullptr;
+    static constexpr int kLenientAttempts = 20;    // 5 seconds: then a slot's missing element doesn't hold up another display's taskbar.
+    static constexpr int kSecondaryAttempts = 80;  // 20 seconds.
+
+    HWND main_ = nullptr;     // The main display's taskbar.
+    HWND taskbar_ = nullptr;  // The one the widget is in, or going into.
+    int display_ = 0;         // The display chosen, as Attach last read it.
+    HWND failed_ = nullptr;   // Another display's taskbar whose layout never came,
+    int failedDisplay_ = -1;  // while this display was chosen.
+    bool wanted_ = false;     // The widget belongs in a taskbar (until Detach).
     Slot slot_ = Slot::Tray;
     View* view_ = nullptr;
     wux::FrameworkElement element_{nullptr};
@@ -2278,6 +2710,14 @@ private:
 };
 
 [[clang::no_destroy]] std::optional<WidgetHost> g_host{std::in_place};  // Not destroyed: see g_bridge.
+
+// From the app's thread, as displays and their taskbars come and go: the widget follows its display
+// (WidgetHost::FollowDisplays).
+void FollowChosenDisplay() {
+    if (HWND main = OwnTaskbar()) {
+        RunOnWindowThread(main, [main]() { g_host->FollowDisplays(main); });
+    }
+}
 
 // The colors of the widget's highlights, as the taskbar's buttons have them. Its text and icons
 // follow the taskbar's light or dark theme by themselves.
@@ -2347,6 +2787,9 @@ public:
         // So the taskbar doesn't open its own menu too.
         rightTappedRevoker_ = border_.RightTapped(winrt::auto_revoke, [](auto const&, wux::Input::RightTappedRoutedEventArgs const& args) { args.Handled(true); });
         wheelRevoker_ = border_.PointerWheelChanged(winrt::auto_revoke, [this](auto const&, wux::Input::PointerRoutedEventArgs const& args) {
+            if (part_ < 0) {
+                return;  // Not one of the widget's parts (an app's icon in a list, say): what holds it gets the wheel.
+            }
             // Precision touchpads scroll by fractions of a notch; they're added up.
             wheelRemainder_ += args.GetCurrentPoint(border_).Properties().MouseWheelDelta();
             int notches = wheelRemainder_ / WHEEL_DELTA;
@@ -2569,16 +3012,34 @@ void AddMenuEntries(winrt::Windows::Foundation::Collections::IVector<wuxc::MenuF
     }
 }
 
-// Commands of the widget's own: moving it among the others in its slot, the widgets' icons, and
-// putting it in another slot (down from kFirstSlotCommand, one for each of kSlotChoices).
+// Commands of the widget's own: moving it among the others in its slot, the widgets' icons,
+// putting it in another slot (down from kFirstSlotCommand, one for each of kSlotChoices), and on
+// another display's taskbar (down from kFirstDisplayCommand, one for each of DisplayChoices).
 constexpr int kMoveLeftCommand = -1;
 constexpr int kMoveRightCommand = -2;
 constexpr int kChangeIconsCommand = -3;
 constexpr int kFirstSlotCommand = -10;
+constexpr int kFirstDisplayCommand = -100;
 
-// Opens the menu where the widget was last right-clicked, with Position, Move left and Move right
-// when other widgets share its slot, and Change icons…. The chosen item goes to the app once the
-// menu has closed, so what it does (a screenshot, say) doesn't have the menu in it.
+// A submenu item with a check if it's the one chosen; command goes in chosen when it's clicked.
+wuxc::MenuFlyoutItem ChoiceItem(const std::wstring& text, bool checked, int command, std::shared_ptr<int> const& chosen) {
+    wuxc::MenuFlyoutItem item{nullptr};
+    if (checked) {
+        wuxc::ToggleMenuFlyoutItem toggle;
+        toggle.IsChecked(true);
+        item = toggle;
+    } else {
+        item = wuxc::MenuFlyoutItem();
+    }
+    item.Text(text);
+    g_menuClicks->push_back(item.Click(winrt::auto_revoke, [chosen, command](auto const&, auto const&) { *chosen = command; }));
+    return item;
+}
+
+// Opens the menu where the widget was last right-clicked, with Position, Show on (with more than
+// one display's taskbar), Move left and Move right when other widgets share its slot, and Change
+// icons…. The chosen item goes to the app once the menu has closed, so what it does (a screenshot,
+// say) doesn't have the menu in it.
 void ShowMenu(const std::vector<MenuEntry>& entries) {
     auto target = g_menuTarget && g_menuTarget.XamlRoot() ? g_menuTarget : g_host->Element();
     if (!target || !target.XamlRoot()) {
@@ -2592,20 +3053,30 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
     wuxc::MenuFlyoutSubItem position;
     position.Text(L"Position");
     for (size_t i = 0; i < std::size(kSlotChoices); i++) {
-        wuxc::MenuFlyoutItem item{nullptr};
-        if (kSlotChoices[i].slot == g_host->CurrentSlot()) {
-            wuxc::ToggleMenuFlyoutItem toggle;
-            toggle.IsChecked(true);
-            item = toggle;
-        } else {
-            item = wuxc::MenuFlyoutItem();
-        }
-        item.Text(kSlotChoices[i].label);
-        int command = kFirstSlotCommand - (int)i;
-        g_menuClicks->push_back(item.Click(winrt::auto_revoke, [chosen, command](auto const&, auto const&) { *chosen = command; }));
-        position.Items().Append(item);
+        position.Items().Append(ChoiceItem(kSlotChoices[i].label, kSlotChoices[i].slot == g_host->CurrentSlot(), kFirstSlotCommand - (int)i, chosen));
     }
     menu.Items().Append(position);
+    int display = ReadDisplay();
+    auto displays = std::make_shared<std::vector<DisplayChoice>>(DisplayChoices(g_host->MainTaskbar(), display));
+    if (displays->size() > 1) {
+        // The main display is the one chosen by its number too.
+        if (display == TaskbarDisplay(g_host->MainTaskbar())) {
+            display = 0;
+        }
+        wuxc::MenuFlyoutSubItem showOn;
+        showOn.Text(L"Show on");
+        for (size_t i = 0; i < displays->size(); i++) {
+            bool checked = (*displays)[i].display == display;
+            std::wstring label = (*displays)[i].label;
+            if (checked && g_host->CouldntShowOn(display)) {
+                label += L" (couldn't show it there: click to try again)";
+            }
+            auto item = ChoiceItem(label, checked, kFirstDisplayCommand - (int)i, chosen);
+            item.IsEnabled((*displays)[i].enabled);
+            showOn.Items().Append(item);
+        }
+        menu.Items().Append(showOn);
+    }
     if (g_host->CanMove(-1) || g_host->CanMove(1)) {
         for (int command : {kMoveLeftCommand, kMoveRightCommand}) {
             wuxc::MenuFlyoutItem item;
@@ -2619,7 +3090,7 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
     icons.Text(L"Change icons…");
     g_menuClicks->push_back(icons.Click(winrt::auto_revoke, [chosen](auto const&, auto const&) { *chosen = kChangeIconsCommand; }));
     menu.Items().Append(icons);
-    g_menuClosed = menu.Closed([chosen](auto const& sender, auto const&) {
+    g_menuClosed = menu.Closed([chosen, displays](auto const& sender, auto const&) {
         if (g_menu == sender) {
             ForgetMenu(false);  // This handler too, which runs to its end.
         }
@@ -2629,6 +3100,8 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
             PostToApp(kChangeIconsMessage, 0, 0);
         } else if (*chosen <= kFirstSlotCommand && kFirstSlotCommand - *chosen < (int)std::size(kSlotChoices)) {
             g_host->MoveTo(kSlotChoices[kFirstSlotCommand - *chosen].slot);
+        } else if (*chosen <= kFirstDisplayCommand && kFirstDisplayCommand - *chosen < (int)displays->size()) {
+            g_host->MoveToDisplay((*displays)[kFirstDisplayCommand - *chosen].display);
         } else if (*chosen > 0) {
             PostToApp(kMenuCommandMessage, *chosen, 0);
         }
@@ -5072,6 +5545,8 @@ private:
             TaskbarXaml::g_bridge->Post([]() { ForgetAccentColors(); });
         };
         owner_.onTaskbarCreated = []() { AttachIfMissing(); };
+        owner_.onTaskbarsChanged = []() { TaskbarXaml::FollowChosenDisplay(); };
+        owner_.TaskbarsChanged();  // For another display's taskbar made before the owner was there to hear of it.
         owner_.onIconsChanged = [this]() { SendContent(); };
         owner_.onDisplayChange = [this]() {
             RefreshDisplays();
