@@ -14,7 +14,9 @@
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v4.jpg)
+![macOS Tahoe Desktop: Liquid Glass dock, notch, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v5.jpg)
+
+![Mac startup screen: the Apple logo and a progress bar on black](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-startup.jpg)
 
 Turns the Windows 11 desktop into a **macOS 26 Tahoe** look: the taskbar
 becomes a floating Liquid Glass dock, and the desktop gets a large lock-screen
@@ -77,8 +79,8 @@ live and clickable.
   clipboard history, a **5 minute timer** counting down in the notch, and
   **microphone mute**. An orange or green dot on the notch shows while an
   app uses the microphone or camera.
-* **Mac startup screen**: once each time Windows starts, the Apple logo and
-  a filling progress bar on black, fading into the desktop.
+* **Mac startup screen**: once each time you sign in (also after a restart),
+  the Apple logo and a filling progress bar on black, fading into the desktop.
 * **Notification Center**: click the date and time to slide in glass cards
   with today's date and month and **Now Playing** (title, artist, previous /
   play / next for any app that plays media).
@@ -113,14 +115,36 @@ live and clickable.
 Do not enable it together with another dock mod or a Taskbar Styler theme that
 changes the taskbar background.
 
+## Compared with other mods
+* **MacOS Style Dock / Taskbar Dock Animation**: those restyle or animate the
+  taskbar. Here the dock also gets squircle icon plates, a glass tint that
+  adapts to what's behind it, running dots, a trash can, launch bounce and a
+  dock that floats over full-screen apps.
+* **Mac OS 27 Finder Bar**: a menu bar on its own. Here the menu bar's menus
+  send commands to the app in use and open in-place Wi-Fi (with joining),
+  Bluetooth, battery and calendar panels.
+* **MacOS Widgets / Desktop Clock & Weather**: here the widgets, clock and
+  Control Center are live controls (volume, brightness, radios, dark mode).
+* **Mac Island & Dock / Dynamic Island for Windows**: here the notch adds
+  Spotify, Windows Update, keyboard language, screenshot, clipboard history,
+  a timer and microphone mute, all working in place.
+* **Spotlight Launcher**: here Spotlight is a panel on the desktop that finds
+  apps, files and web results, opening in place on the desktop.
+* All parts share one look and one settings page, and each can be switched
+  off.
+
 ## Notes
 * Brightness control works on laptops with an internal display.
 * Some controls change Windows settings that stay changed after the mod is
   turned off, as if you had changed them in Settings: the Dark mode switch
   (app and system theme), the brightness slider (the active power plan's
   brightness for the current power source), joining a Wi-Fi network (saves its
-  profile) and the Wi-Fi / Bluetooth switches. The taskbar's auto-hide state is
-  put back when the mod is turned off.
+  profile) and the Wi-Fi / Bluetooth switches.
+* *Auto-hide taskbar* turns on Windows' own taskbar auto-hide (that is what
+  lets maximized apps use the whole screen); your previous state is put back
+  when the mod is turned off. If the mod is turned off or removed while
+  Explorer isn't running, auto-hide stays on: turn it off in Settings >
+  Personalization > Taskbar.
 * Turning Wi-Fi / Bluetooth on or off may need the radio permission; if it is
   refused, the matching Settings page opens instead.
 * Apple and macOS are trademarks of Apple Inc. This mod is not affiliated with
@@ -241,7 +265,7 @@ changes the taskbar background.
   $description: Each opens a menu whose commands go to the app in use, with the standard Windows shortcuts. The logo opens an Apple-style menu (settings, sleep, restart, shut down, lock).
 - bootScreen: true
   $name: Mac startup screen
-  $description: Once each time Windows starts, a black screen with the Apple logo and a filling progress bar covers the desktop while it loads, then fades away. Click to skip.
+  $description: Once each time you sign in, a black screen with the Apple logo and a filling progress bar covers the desktop while it loads, then fades away. Click to skip.
 - menuBarOnTop: false
   $name: Menu bar stays above windows
   $description: Reserves its height at the top of the screen, so maximized apps start below it. Off = apps fill the whole screen and cover the menu bar, which shows on the desktop.
@@ -280,6 +304,8 @@ changes the taskbar background.
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+
+#include <sddl.h>
 
 #undef GetCurrentTime
 
@@ -2450,6 +2476,8 @@ void BgThreadProc(HANDLE ready) {
     RegisterClassExW(&wc);
     HWND hwnd = CreateWindowExW(0, kBgClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
                                 g_hInst, nullptr);
+    g_bg.hwnd = hwnd;
+    SetEvent(ready);  // Tasks can be posted from now on (they wait in the queue).
     PIDLIST_ABSOLUTE bin = nullptr;
     ULONG reg = 0;
     if (hwnd && SUCCEEDED(SHGetSpecialFolderLocation(nullptr, CSIDL_BITBUCKET, &bin)) && bin) {
@@ -2458,8 +2486,6 @@ void BgThreadProc(HANDLE ready) {
                                      SHCNE_ALLEVENTS, kWmBgTrash, 1, &e);
     }
     BgQueryTrash();
-    g_bg.hwnd = hwnd;
-    SetEvent(ready);
     if (hwnd) {
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -2486,8 +2512,9 @@ void StartBgWorker() {
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_bg.thread.start([ready] { BgThreadProc(ready); });
     if (ready) {
-        WaitForSingleObject(ready, 3000);
-        CloseHandle(ready);  // Set before the thread drops it: safe to close.
+        // Set right after the window is made, before any slow work.
+        WaitForSingleObject(ready, INFINITE);
+        CloseHandle(ready);
     }
 }
 
@@ -3796,8 +3823,30 @@ void ScanTaskbars() {
 // unload.
 bool g_autoHideSet = false;
 LPARAM g_autoHidePrev = 0;
-ULONGLONG g_autoHideUntil = 0;
-constexpr ULONGLONG kAutoHideEnforceMs = 60000;
+
+// Mod storage is shared by all users of the computer: values about the
+// user's own session or taskbar get the user's SID in their name.
+std::wstring UserValueName(PCWSTR base) {
+    static const std::wstring sid = [] {
+        std::wstring r;
+        HANDLE token = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            return r;
+        }
+        BYTE buf[256];
+        DWORD len = 0;
+        if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &len)) {
+            LPWSTR str = nullptr;
+            if (ConvertSidToStringSidW(((TOKEN_USER*)buf)->User.Sid, &str)) {
+                r = str;
+                LocalFree(str);
+            }
+        }
+        CloseHandle(token);
+        return r;
+    }();
+    return std::wstring(base) + L"_" + sid;
+}
 // The dock may already be hidden when it should stay visible (mod loaded with
 // auto-hide on, or the setting just turned on): show it once.
 std::atomic<bool> g_dockUnhidePending{true};
@@ -3944,7 +3993,6 @@ void EnsureAutoHide() {
     }
     // Kept on while the mod runs (Windows can turn it off by itself, for
     // example when displays change); the setting turns this off.
-    (void)g_autoHideUntil;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     DWORD pid = 0;
     if (!tray || !GetWindowThreadProcessId(tray, &pid) || pid != GetCurrentProcessId()) {
@@ -3954,13 +4002,13 @@ void EnsureAutoHide() {
     if (!g_autoHideSet) {
         // Saved, so the user's state is put back even after an unclean exit
         // (see LoadSavedAutoHide).
-        int saved = Wh_GetIntValue(L"autoHidePrev", -1);
+        const std::wstring name = UserValueName(L"autoHidePrev");
+        int saved = Wh_GetIntValue(name.c_str(), -1);
         g_autoHidePrev = saved >= 0 ? (LPARAM)saved : state;
         if (saved < 0) {
-            Wh_SetIntValue(L"autoHidePrev", (int)state);
+            Wh_SetIntValue(name.c_str(), (int)state);
         }
         g_autoHideSet = true;
-        g_autoHideUntil = now + kAutoHideEnforceMs;
     }
     if (!(state & ABS_AUTOHIDE)) {
         // Hiding is blocked by the hooks when the dock should stay visible.
@@ -3981,31 +4029,44 @@ void RestoreAutoHide() {
     if (!g_autoHideSet) {
         return;
     }
-    g_autoHideSet = false;
     if (!(g_autoHidePrev & ABS_AUTOHIDE)) {
-        if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-            AppBarState(tray, ABM_SETSTATE, g_autoHidePrev);
+        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+        DWORD pid = 0;
+        if (!tray || !GetWindowThreadProcessId(tray, &pid) || pid != GetCurrentProcessId()) {
+            return;  // No taskbar yet: the saved state is kept for later.
         }
+        AppBarState(tray, ABM_SETSTATE, g_autoHidePrev);
     }
-    Wh_DeleteValue(L"autoHidePrev");
+    g_autoHideSet = false;
+    Wh_DeleteValue(UserValueName(L"autoHidePrev").c_str());
 }
 
 // Left over from a run that ended without unloading (crash): with auto-hide
-// turned off in the settings, put the user's state back now.
-void LoadSavedAutoHide() {
-    if (g_s.autoHide || Wh_GetIntValue(L"autoHidePrev", -1) < 0) {
-        return;
+// turned off in the settings, put the user's state back. Called from the scan
+// thread until the taskbar exists; true when there's nothing left to do.
+bool LoadSavedAutoHide() {
+    if (g_s.autoHide) {
+        return true;
     }
-    g_autoHidePrev = (LPARAM)Wh_GetIntValue(L"autoHidePrev", 0);
+    int saved = Wh_GetIntValue(UserValueName(L"autoHidePrev").c_str(), -1);
+    if (saved < 0) {
+        return true;
+    }
+    g_autoHidePrev = (LPARAM)saved;
     g_autoHideSet = true;
     RestoreAutoHide();
+    return !g_autoHideSet;
 }
 
 DWORD WINAPI ScanThreadProc(LPVOID) {
+    bool savedDone = false;
     do {
         ScanTaskbars();
         {
             std::lock_guard<std::mutex> lock(g_scanLock);
+            if (!savedDone) {
+                savedDone = LoadSavedAutoHide();
+            }
             EnsureAutoHide();
         }
     } while (WaitForSingleObject(g_stopEvent, 1000) == WAIT_TIMEOUT);
@@ -9121,7 +9182,6 @@ struct NotchState {
     ULONGLONG timerEnd = 0;     // Countdown running until this tick.
     ULONGLONG doneUntil = 0;    // "Done" shown until this tick.
     ULONGLONG updBusyUntil = 0; // Update check started: busy until.
-    ULONGLONG restartArmed = 0; // Second click restarts until this tick.
     int shownSecond = -1;
     float s = 1;
     RECT box{};  // The glass on screen, for pointer checks.
@@ -9274,11 +9334,6 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
             add(cx - d / 2, yy, d, d, act[i], d / 2, 1);
             switch (act[i]) {
                 case kNaUpdate:
-                    if (g_notch.restartArmed > nowTick) {
-                        WCircle(w, cx, cy, d, fade(kWRed, oa));
-                        WGlyph(w, 0xE777, cx, cy, 9.5f, fade(kWWhite, oa));
-                        break;
-                    }
                     WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 9.5f,
                            fade(g_notch.updBusyUntil > nowTick ? kWBlue : kWWhite, oa));
                     if (g_notch.updBusyUntil > nowTick) {
@@ -9506,16 +9561,18 @@ void NotchAction(int act) {
                 reboot = g_live.reboot;
             }
             if (reboot) {
-                if (g_notch.restartArmed > now) {
-                    g_notch.restartArmed = 0;
+                NotchSetOpen(false);
+                if (ConfirmPower(L"Restart now to finish installing updates?")) {
                     RestartForUpdate();
-                } else {
-                    g_notch.restartArmed = now + 4000;  // Click again to restart.
                 }
             } else {
                 g_notch.updBusyUntil = now + 3 * 60 * 1000;
                 g_updNextCheck = now + 60 * 1000;
-                QueueLiveCommand(kActUpdateNow);
+                // On the background worker: the update steps take a while
+                // and would hold up the live-status readings.
+                if (!BgPost([] { StartWindowsUpdate(); })) {
+                    QueueLiveCommand(kActUpdateNow);
+                }
             }
             NotchRender();
             break;
@@ -9678,14 +9735,11 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     redraw = true;
                 }
                 int sec = (int)(now / 1000);
-                if ((g_notch.timerEnd || g_notch.doneUntil || g_notch.restartArmed) &&
+                if ((g_notch.timerEnd || g_notch.doneUntil) &&
                     sec != g_notch.shownSecond) {
                     g_notch.shownSecond = sec;
                     if (g_notch.doneUntil && now >= g_notch.doneUntil) {
                         g_notch.doneUntil = 0;
-                    }
-                    if (g_notch.restartArmed && now >= g_notch.restartArmed) {
-                        g_notch.restartArmed = 0;
                     }
                     redraw = true;
                 }
@@ -9825,9 +9879,13 @@ void ClockThreadProc() {
     SetTimer(hwnd, 1, 1000, nullptr);
     DiagLog(L"Clock: ready (clock=%d widgets=%d)", g_s.desktopClock, g_widgets != nullptr);
     MSG msg;
-    while (!g_clockStop && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    // Checked once: after this, a stop request arrives as WM_CLOSE / WM_QUIT,
+    // which the loop always handles.
+    if (!g_clockStop) {
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
     g_widgetMsgWnd = nullptr;
     if (fgHook) {
@@ -9857,6 +9915,10 @@ void ClockThreadProc() {
     ClosePopover();
     UnregisterClassW(kPopClass, g_hInst);
     UnregisterClassW(kWidgetClass, g_hInst);
+    g_clockWnd = nullptr;
+    if (IsWindow(hwnd)) {
+        DestroyWindow(hwnd);
+    }
     UnregisterClassW(kClockClass, g_hInst);
 }
 
@@ -10151,12 +10213,13 @@ bool BootScreenDue() {
         return false;
     }
     LUID last{};
-    if (Wh_GetBinaryValue(L"bootSession", &last, sizeof(last)) == sizeof(last) &&
+    const std::wstring name = UserValueName(L"bootSession");
+    if (Wh_GetBinaryValue(name.c_str(), &last, sizeof(last)) == sizeof(last) &&
         last.LowPart == ts.AuthenticationId.LowPart &&
         last.HighPart == ts.AuthenticationId.HighPart) {
         return false;
     }
-    Wh_SetBinaryValue(L"bootSession", &ts.AuthenticationId, sizeof(ts.AuthenticationId));
+    Wh_SetBinaryValue(name.c_str(), &ts.AuthenticationId, sizeof(ts.AuthenticationId));
     return true;
 }
 
@@ -10231,7 +10294,6 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    LoadSavedAutoHide();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_scanThread = CreateThread(nullptr, 0, ScanThreadProc, nullptr, 0, nullptr);
     StartDesktopClock();
