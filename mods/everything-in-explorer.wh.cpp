@@ -184,11 +184,6 @@ static std::atomic<LONG> g_liveFactoryCount{0};
 static std::atomic<bool> g_unloading{false};
 static std::mutex g_zeroObjectsMutex;
 static std::condition_variable g_zeroObjectsCv;
-static std::atomic<HMODULE> g_deferredUnloadModule{nullptr};
-
-static DWORD WINAPI DeferredUnloadProc(LPVOID param) {
-    ::FreeLibraryAndExitThread(static_cast<HMODULE>(param), 0);
-}
 
 inline void OnComObjectCreated(std::atomic<LONG>& typeCounter) {
     typeCounter.fetch_add(1, std::memory_order_relaxed);
@@ -202,13 +197,6 @@ inline void OnComObjectDestroyed(std::atomic<LONG>& typeCounter) {
             std::lock_guard<std::mutex> lock(g_zeroObjectsMutex);
         }
         g_zeroObjectsCv.notify_all();
-        HMODULE hMod = g_deferredUnloadModule.exchange(nullptr, std::memory_order_acq_rel);
-        if (hMod) {
-            HANDLE h = ::CreateThread(nullptr, 0, DeferredUnloadProc, hMod, 0, nullptr); // NOLINT(sentinel-thread-lifecycle)
-            if (h) {
-                ::CloseHandle(h);
-            }
-        }
     }
 }
 
@@ -255,7 +243,7 @@ inline void LoadSearchViewMode() {
 }
 
 inline void SaveSearchViewMode(FOLDERVIEWMODE mode, int iconSize) {
-    if (mode == FVM_AUTO) {
+    if (mode == FVM_AUTO || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
     bool changed = false;
@@ -2371,6 +2359,9 @@ HRESULT CFolder::Create(REFIID riid, void** ppv) {
     if (!ppv)
         return E_POINTER;
     *ppv = nullptr;
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return CO_E_SERVER_STOPPING;
+    }
     auto* folder = new (std::nothrow) CFolder();
     if (!folder)
         return E_OUTOFMEMORY;
@@ -3698,6 +3689,12 @@ class CFolderClassFactory final : public IClassFactory {
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* pUnkOuter, REFIID riid, void** ppv) override {
         if (pUnkOuter)
             return CLASS_E_NOAGGREGATION;
+        if (g_unloading.load(std::memory_order_acquire)) {
+            if (ppv) {
+                *ppv = nullptr;
+            }
+            return CO_E_SERVER_STOPPING;
+        }
         return CFolder::Create(riid, ppv);
     }
 
@@ -5291,6 +5288,7 @@ void Wh_ModBeforeUninit() {
             session->batchCv.notify_all();
         }
     }
+    std::vector<HWND> touchedTabs;
     for (const auto& folder : liveFolders) {
         HWND hTab = folder->GetTabHwnd();
         if (!hTab) {
@@ -5302,8 +5300,19 @@ void Wh_ModBeforeUninit() {
         if (!hTab || !::IsWindow(hTab)) {
             continue;
         }
+        if (std::find(touchedTabs.begin(), touchedTabs.end(), hTab) == touchedTabs.end()) {
+            touchedTabs.push_back(hTab);
+        }
         RunFromWindowThread(hTab, [&folder, hTab]() {
             ::EndMenu();
+            HWND hRoot = ::GetAncestor(hTab, GA_ROOT);
+            if (hRoot && ::IsWindow(hRoot)) {
+                HWND hPopup = ::GetLastActivePopup(hRoot);
+                if (hPopup && hPopup != hRoot && ::IsWindow(hPopup)) {
+                    ::SendMessageTimeoutW(hPopup, WM_CANCELMODE, 0, 0, SMTO_ABORTIFHUNG, 500, nullptr);
+                    ::PostMessageW(hPopup, WM_CLOSE, 0, 0);
+                }
+            }
             ComPtr<IShellBrowser> spBrowser;
             ComPtr<IServiceProvider> spSiteSp;
             if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
@@ -5312,39 +5321,46 @@ void Wh_ModBeforeUninit() {
             if (!spBrowser) {
                 folder->GetSite(IID_PPV_ARGS(&spBrowser));
             }
-            if (!spBrowser) {
-                return;
-            }
-            std::wstring baseFolderPath;
-            auto tabIdentity = folder->GetTabIdentity();
-            auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
-            if (tabCtx) {
-                std::wstring dummyDisplay;
-                tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
-            }
             HRESULT hrNav = E_FAIL;
-            if (!baseFolderPath.empty()) {
-                PIDLIST_ABSOLUTE pidlBase = nullptr;
-                if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr)) &&
-                    pidlBase) {
-                    hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                    ::CoTaskMemFree(pidlBase);
+            if (spBrowser) {
+                std::wstring baseFolderPath;
+                auto tabIdentity = folder->GetTabIdentity();
+                auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
+                if (tabCtx) {
+                    std::wstring dummyDisplay;
+                    tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
                 }
-            }
-            if (FAILED(hrNav)) {
-                PIDLIST_ABSOLUTE pidlComputer = nullptr;
-                if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlComputer)) &&
-                    pidlComputer) {
-                    hrNav = spBrowser->BrowseObject(pidlComputer, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                    ::CoTaskMemFree(pidlComputer);
+                if (!baseFolderPath.empty()) {
+                    PIDLIST_ABSOLUTE pidlBase = nullptr;
+                    if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr)) &&
+                        pidlBase) {
+                        hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                        ::CoTaskMemFree(pidlBase);
+                    }
+                }
+                if (FAILED(hrNav)) {
+                    PIDLIST_ABSOLUTE pidlComputer = nullptr;
+                    if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlComputer)) &&
+                        pidlComputer) {
+                        hrNav = spBrowser->BrowseObject(pidlComputer, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                        ::CoTaskMemFree(pidlComputer);
+                    }
                 }
             }
             if (FAILED(hrNav)) {
                 Wh_Log(L"[UNINIT] Failed to navigate tab %p away from results view (hr=0x%08X)", hTab, hrNav);
+                if (hRoot && ::IsWindow(hRoot)) {
+                    ::PostMessageW(hRoot, WM_CLOSE, 0, 0);
+                }
             }
         });
     }
     liveFolders.clear();
+    for (HWND hTab : touchedTabs) {
+        if (::IsWindow(hTab)) {
+            ::SendMessageTimeoutW(hTab, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 5000, nullptr);
+        }
+    }
 }
 
 void Wh_ModUninit() {
@@ -5380,7 +5396,7 @@ void Wh_ModUninit() {
     }
     TabContextManager::Instance().ClearAll();
 
-    // 3. Wait event-driven (up to 2.5 s) for all COM views/enumerators to release
+    // 3. Wait event-driven for all COM views/enumerators to release (returns immediately when already 0)
     {
         std::unique_lock<std::mutex> lock(g_zeroObjectsMutex);
         g_zeroObjectsCv.wait_for(lock, std::chrono::milliseconds(2500),
@@ -5388,21 +5404,9 @@ void Wh_ModUninit() {
     }
     const LONG remainingObjects = g_objectCount.load(std::memory_order_acquire);
     if (remainingObjects > 0) {
-        Wh_Log(L"[UNINIT] Deferring DLL unload while %ld COM object(s) remain (folders=%ld, enums=%ld, factories=%ld)",
+        Wh_Log(L"[UNINIT] %ld COM object(s) still alive after wait (folders=%ld, enums=%ld, factories=%ld)",
                remainingObjects, g_liveFolderCount.load(std::memory_order_relaxed),
                g_liveEnumCount.load(std::memory_order_relaxed), g_liveFactoryCount.load(std::memory_order_relaxed));
-        HMODULE hSelf = nullptr;
-        if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                 reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &hSelf) &&
-            hSelf) {
-            g_deferredUnloadModule.store(hSelf, std::memory_order_release);
-            if (g_objectCount.load(std::memory_order_acquire) == 0) {
-                HMODULE hUndo = g_deferredUnloadModule.exchange(nullptr, std::memory_order_acq_rel);
-                if (hUndo) {
-                    ::FreeLibrary(hUndo);
-                }
-            }
-        }
     }
     DirectoryInternTable::Instance().Clear();
 
