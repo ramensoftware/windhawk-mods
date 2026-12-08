@@ -85,7 +85,10 @@ live and clickable.
    **Translucent Windows** mod from the Windhawk catalog and set
    *Background effects* to **Acrylic blur**.
 4. Optional, for the macOS minimize animation: install
-   **macOS minimize animation** from the Windhawk catalog.
+   **macOS minimize animation** from the Windhawk catalog and turn off its
+   *Unhide taskbar or Dock during animation* option. This mod shows the dock
+   itself; with that option on, a window can minimize again right after it
+   was brought back from the dock.
 5. Optional, for a Finder-like Explorer: install **Windows 11 File
    Explorer Styler** and pick the **OS26 Liquid Glass** theme.
 6. Optional: a macOS cursor theme, such as apple_cursor by ful1e5.
