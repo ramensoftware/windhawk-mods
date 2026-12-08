@@ -1098,38 +1098,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7711f63429b58a6ef9adc87b9ba263c2a85f1858/mods/icloud-reminders-notification-center.wh.cpp"
       }
     },
-    "icon-viewer-properties": {
-      "details": {
-        "defaultSorting": 45,
-        "published": 1796616290537,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796616290537,
-        "users": 5
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Jäkubix",
-        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lcomdlg32 -lcomctl32 -lole32 -lgdiplus",
-        "description": "Adds an \"Icons\" tab to the Windows Properties dialog for EXE, DLL, ICO, MUN and other icon-containing files, allowing viewing, copying, and saving embedded icons.",
-        "github": "https://github.com/jakubix30",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Icon Viewer Properties Tab",
-        "version": "0.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8429",
-      "source": {
-        "sha256": "fe1b09442aab8523e9ae91c4f02c8d5d9674efc95bc6c307cc3d80b5a2c71523",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f42dbab74ce62f5473454f1c652e636c49a9d4f4/mods/icon-viewer-properties.wh.cpp"
-      }
-    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 18,
@@ -1997,6 +1965,38 @@
       "source": {
         "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
+      }
+    },
+    "taskbar-iphone-duo-status": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796746035543,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796746035543,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Song2770",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion",
+        "description": "Combines Wi-Fi, battery, and volume tray icons into an iPhone Duo circular status indicator on Windows 11",
+        "github": "https://github.com/Song2770",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "iPhone Duo Style Taskbar Status Icon",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8481",
+      "source": {
+        "sha256": "602901e344d06a998cc24fc8a17136cb3afc48a8108a2830ff4cf204ddf83ed2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/75c61d3cca1198ae761fbec00bfe66e0bf4bff09/mods/taskbar-iphone-duo-status.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {

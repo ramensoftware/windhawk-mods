@@ -2,12 +2,36 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-07T15:03:46.000Z</updated>
+    <updated>2026-12-08T16:02:20.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2]]></title>
+        <id>https://windhawk.net/mods/icon-viewer-properties#742152a3d5884b26d5b8ba25a3803c78cb7a197a</id>
+        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
+        <updated>2026-12-08T16:02:20.000Z</updated>
+        <content type="html"><![CDATA[<h1>Icon Viewer Properties Tab</h1>
+<p>Adds an <strong>Icons</strong> tab to the standard Windows file Properties dialog (similar to Bot Productions IconViewer), supporting Windows 10 and Windows 11 natively.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon_viewer.png" alt="Icon Viewer Properties Tab"></p>
+<h3>Features</h3>
+<ul>
+<li>Works with <code>.exe</code>, <code>.dll</code>, <code>.ico</code>, <code>.ocx</code>, <code>.cpl</code>, <code>.scr</code>, <code>.icl</code>, and Windows <code>.mun</code> resource files.</li>
+<li>Lists all embedded icon groups (<code>#1</code>, <code>#2</code>, or named resources) with thumbnails.</li>
+<li>Lists all device images per icon group (e.g., <code>256x256, 32-bit (PNG)</code>, <code>48x48, 32-bit</code>, <code>16x16, 4-bit</code>).</li>
+<li>Renders a live preview with alpha transparency.</li>
+<li><strong>Copy</strong>: Copies the selected icon image to the clipboard.</li>
+<li><strong>Save...</strong>: Saves the selected icon group (<code>.ico</code>), single device image (<code>.ico</code>), or PNG image (<code>.png</code>).</li>
+<li><strong>Export All...</strong>: Extracts all icon groups from the file into a chosen folder as <code>.ico</code> files.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Custom Border Width 0.4]]></title>
         <id>https://windhawk.net/mods/custom-border-width#c36661e35f57b0aebb6beb0b5e01edae8c0e99d6</id>
@@ -1296,60 +1320,6 @@ by liixini</li>
         <author>
             <name>sarthakaksh</name>
             <uri>https://github.com/sarthakaksh</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fences Smooth Page Swipe 1.0]]></title>
-        <id>https://windhawk.net/mods/fences-smooth-page-swipe#b80b147fdad74bcd7046522d0eb6e4cb0b518226</id>
-        <link href="https://windhawk.net/mods/fences-smooth-page-swipe"/>
-        <updated>2026-12-05T10:03:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Fences Smooth Page Swipe</h1>
-<p>Makes desktop page swipes in
-<a href="https://www.stardock.com/products/fences/">Stardock Fences 7</a> smooth,
-especially on high refresh rate monitors.</p>
-<p>Fences draws the swipe animation with GDI on the CPU, and a few details of how
-it does that make it stutter:</p>
-<ul>
-<li><strong>Dragging:</strong> on every frame Fences moves each fence window, makes it repaint
-right away and waits for it (about 13 ms per fence). With a few fences on the
-page, dragging runs at about 15 fps.</li>
-<li><strong>Slide after letting go:</strong> a separate thread animates the slide, but every
-step still repaints every fence, so the fences fall behind the sliding page.</li>
-<li><strong>Timing:</strong> the animation uses a 10 ms timer that is not in step with the
-monitor, so frames stay on screen for uneven times.</li>
-<li><strong>Frame clear:</strong> every frame copies the background pixel by pixel in a slow
-loop.</li>
-</ul>
-<p>What the mod changes:</p>
-<ul>
-<li>While the page moves, fences change position without repainting (their
-content stays the same) and repaint once when the page stops.</li>
-<li>Animation frames are timed to the monitor refresh. When frames are fast
-enough, the slide runs one step per refresh and still takes as long as it
-does without the mod (on a high refresh rate monitor that means more,
-smaller steps).</li>
-<li>Mouse moves are ignored while the page slides, so a flick does not hold up
-the fences.</li>
-<li>The frame clear is a single memory copy.</li>
-</ul>
-<p>On a 165 Hz monitor a drag frame went from about 60 ms to about 7 ms, and the
-slide runs at the full refresh rate.</p>
-<h2>Compatibility</h2>
-<ul>
-<li>Made for and tested with Fences 7.0.0.9 on Windows 11 (64-bit).</li>
-<li>The mod finds the code it changes with byte patterns and checks it before
-changing anything. If a Fences update changes that code, the affected part of
-the mod turns itself off and Fences works as it does without the mod. The
-mod's log shows what was found.</li>
-<li>With monitors of different refresh rates, the animation is timed to the main
-display.</li>
-<li>Fences 5 and 6 are not supported.</li>
-</ul>
-<p>This mod is not affiliated with Stardock.</p>
-]]></content>
-        <author>
-            <name>Helgi</name>
-            <uri>https://github.com/Veskomenas</uri>
         </author>
     </entry>
 </feed>

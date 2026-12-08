@@ -2,12 +2,84 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T15:05:05.000Z</updated>
+    <updated>2026-12-08T16:02:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.5.0]]></title>
+        <id>https://windhawk.net/mods/alttabs#f163c4617761407055d43cda0e9df0b56c45e58b</id>
+        <link href="https://windhawk.net/mods/alttabs"/>
+        <updated>2026-12-08T16:02:32.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New &quot;Hotkey modifier&quot; setting to use Ctrl instead of Alt.</li>
+<li>New &quot;Hotkey keys&quot; setting to pick which keys open the list. Letters, digits and <code>work. The default is still Q and</code>.</li>
+<li>New &quot;Switch on release&quot; setting. When it's on, letting go of the modifier switches to the selected tab, like Alt+Tab. It's off by default, since typing to filter doesn't work with it on.</li>
+<li>Releasing Alt after opening the list no longer highlights the browser's menu button.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dszae</name>
+            <uri>https://github.com/Dszae</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.1.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#ed33b147a7e2ce9ec7b0cf05ec45fa71b5e4d881</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
+        <updated>2026-12-08T16:02:26.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Pre-warm the Windows thumbnail cache (<code>IThumbnailCache</code>) on a dedicated below-normal background thread for adjacent left and right virtual desktops after switches and wallpaper assignments.</li>
+<li>Verify full-quality <code>WTS_INCACHEONLY</code> hits (<code>hr == S_OK &amp;&amp; pBmp &amp;&amp; !(outFlags &amp; WTS_LOWQUALITY)</code>) before calling <code>WTS_EXTRACT</code>, log prewarm outcomes via <code>Wh_Log</code>, and document thumbnail cache persistence in the README.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2]]></title>
+        <id>https://windhawk.net/mods/icon-viewer-properties#742152a3d5884b26d5b8ba25a3803c78cb7a197a</id>
+        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
+        <updated>2026-12-08T16:02:20.000Z</updated>
+        <content type="html"><![CDATA[<h1>Icon Viewer Properties Tab</h1>
+<p>Adds an <strong>Icons</strong> tab to the standard Windows file Properties dialog (similar to Bot Productions IconViewer), supporting Windows 10 and Windows 11 natively.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon_viewer.png" alt="Icon Viewer Properties Tab"></p>
+<h3>Features</h3>
+<ul>
+<li>Works with <code>.exe</code>, <code>.dll</code>, <code>.ico</code>, <code>.ocx</code>, <code>.cpl</code>, <code>.scr</code>, <code>.icl</code>, and Windows <code>.mun</code> resource files.</li>
+<li>Lists all embedded icon groups (<code>#1</code>, <code>#2</code>, or named resources) with thumbnails.</li>
+<li>Lists all device images per icon group (e.g., <code>256x256, 32-bit (PNG)</code>, <code>48x48, 32-bit</code>, <code>16x16, 4-bit</code>).</li>
+<li>Renders a live preview with alpha transparency.</li>
+<li><strong>Copy</strong>: Copies the selected icon image to the clipboard.</li>
+<li><strong>Save...</strong>: Saves the selected icon group (<code>.ico</code>), single device image (<code>.ico</code>), or PNG image (<code>.png</code>).</li>
+<li><strong>Export All...</strong>: Extracts all icon groups from the file into a chosen folder as <code>.ico</code> files.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Remove Shortcut Arrow Icons 2.1.0]]></title>
+        <id>https://windhawk.net/mods/remove-shortcut-arrows#6092f39d72b8ae5b20f48cbecbd3151b0267c9cd</id>
+        <link href="https://windhawk.net/mods/remove-shortcut-arrows"/>
+        <updated>2026-12-08T16:02:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix shortcut icons getting a bottom-left cutout in File Explorer Large icons view</li>
+<li>Fix shortcut arrows still appearing in File Explorer Large and Extra large icon views</li>
+<li>Add option to hide shortcut arrows only on the Desktop while keeping them visible in File Explorer</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Calendar 1.1]]></title>
         <id>https://windhawk.net/mods/desktop-calendar#312add9e6a9a7b95b6d7f1595cb43d24e5e03a7b</id>
@@ -651,98 +723,6 @@ taskbar auto-hide turned on.</p>
         <author>
             <name>MightyPotato22</name>
             <uri>https://github.com/MightyPotato22</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Lock Pinned Buttons 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-lock-pinned#7d4ae239767ba251c6c20c9699e7e91d4f83be88</id>
-        <link href="https://windhawk.net/mods/taskbar-lock-pinned"/>
-        <updated>2026-12-07T11:01:04.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Lock Pinned Buttons</h1>
-<p>Prevents pinned taskbar buttons from being rearranged, and keeps the other
-buttons from being moved in front of them.</p>
-<ul>
-<li>Pinned buttons can't be moved, by dragging or with Alt+Shift+arrow keys.</li>
-<li>Other buttons can be rearranged among themselves, and moved past a pinned
-button toward the end of the taskbar, but not in front of a pinned button.</li>
-<li>An app pinned by dragging it to the taskbar is placed where it's dropped.</li>
-</ul>
-<p>To rearrange the pinned buttons, disable the mod temporarily.</p>
-<p>An app pinned while other apps are running can get its button after theirs,
-for example when it's pinned from the Start menu or from its own taskbar
-button. Unpinning a running app leaves its button among the pinned ones. In
-both cases, drag the buttons of the apps that aren't pinned to the end of the
-taskbar to keep the pinned buttons together.</p>
-<p>A secondary taskbar that doesn't show the pinned apps (&quot;Show my taskbar apps
-on&quot; set to one of the &quot;taskbar where window is open&quot; options) has no pinned
-buttons to keep in place, so its buttons can be rearranged freely.</p>
-<p>Only the Windows 11 taskbar is supported.</p>
-<p>Co-authored by <strong>m417z</strong></p>
-]]></content>
-        <author>
-            <name>grable</name>
-            <uri>https://github.com/grable0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.0.1]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#b8049b68297b41bedc635ec46c6b7fb562502339</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
-        <updated>2026-12-07T07:04:53.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed per-desktop overrides duplicating wallpapers assigned from the folder</li>
-<li>Fixed wallpaper assignments falling out of sync when virtual desktops are reordered or newly created</li>
-<li>Supported quoted file paths copied from Explorer</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Spotlight Launcher 1.3.1]]></title>
-        <id>https://windhawk.net/mods/spotlight-launcher#0f819e9bd962e465b009b7990285d3307563bd2c</id>
-        <link href="https://windhawk.net/mods/spotlight-launcher"/>
-        <updated>2026-12-07T04:00:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Clipboard history catches text copies from Chrome, Notepad and Office.</strong> Windows posts
-<code>WM_CLIPBOARDUPDATE</code> several times per real copy, and the source app often still holds the
-clipboard for the first few milliseconds. The old capture opened the clipboard once per format
-(opt-out marker, file, text, image) and gave up on the first failure, so a copy that lost the
-race left nothing in <code>clip:</code>. A screenshot writes once and releases, which is why only pictures
-came through. The capture now opens the clipboard a single time per copy and reads every format
-in that one window, deduplicates the repeat notifications with <code>GetClipboardSequenceNumber</code>, and
-when the clipboard is busy reschedules the open with a Windows timer instead of sleeping, the
-message pump keeps running, which is exactly what the OLE handoff Chrome and Office use needs.</li>
-<li><strong>Diagnosable skips.</strong> When a copy cannot be stored, the Windhawk log now names the reason:
-the source app marked it as private, the text was over the 8,000-character limit, or the
-clipboard stayed busy past the retry budget. Previously the copy was dropped in silence.</li>
-<li><strong>Glass effect gets a liquid finish.</strong> The Glass background now layers a soft white veil,
-a top-to-bottom sheen and a touch of grain over the DWM blur, so the card looks like a
-real frosted panel with light catching the upper edge instead of a plain blurred colour.
-The tuning started from the Liquid Search mod (shared by its author with permission) and
-was raised so the effect reads on dark wallpapers.</li>
-</ul>
-]]></content>
-        <author>
-            <name>David Ravelo</name>
-            <uri>https://github.com/DavidRaveloU</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.4.0]]></title>
-        <id>https://windhawk.net/mods/alttabs#379c16e818d805b696a5af4ab69c3570ae0dd4ef</id>
-        <link href="https://windhawk.net/mods/alttabs"/>
-        <updated>2026-12-06T20:03:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New &quot;Font&quot; setting to use any installed font for the list. It falls back to Segoe UI when left empty.</li>
-<li>Tab titles are now regular weight by default. A new &quot;Bold tab titles&quot; setting brings back the semibold look.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dszae</name>
-            <uri>https://github.com/Dszae</uri>
         </author>
     </entry>
 </feed>

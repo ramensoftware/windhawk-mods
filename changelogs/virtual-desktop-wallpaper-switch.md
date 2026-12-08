@@ -1,3 +1,8 @@
+## 1.1.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ed33b147a7e2ce9ec7b0cf05ec45fa71b5e4d881/mods/virtual-desktop-wallpaper-switch.wh.cpp))
+
+* Pre-warm the Windows thumbnail cache (`IThumbnailCache`) on a dedicated below-normal background thread for adjacent left and right virtual desktops after switches and wallpaper assignments.
+* Verify full-quality `WTS_INCACHEONLY` hits (`hr == S_OK && pBmp && !(outFlags & WTS_LOWQUALITY)`) before calling `WTS_EXTRACT`, log prewarm outcomes via `Wh_Log`, and document thumbnail cache persistence in the README.
+
 ## 1.0.1 ([Dec 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b8049b68297b41bedc635ec46c6b7fb562502339/mods/virtual-desktop-wallpaper-switch.wh.cpp))
 
 * Fixed per-desktop overrides duplicating wallpapers assigned from the folder

@@ -1,3 +1,9 @@
+## 2.1.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6092f39d72b8ae5b20f48cbecbd3151b0267c9cd/mods/remove-shortcut-arrows.wh.cpp))
+
+* Fix shortcut icons getting a bottom-left cutout in File Explorer Large icons view
+* Fix shortcut arrows still appearing in File Explorer Large and Extra large icon views
+* Add option to hide shortcut arrows only on the Desktop while keeping them visible in File Explorer
+
 ## 2.0.2 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2392dba95d6cb842b7d3aff712994c0d3a1c9867/mods/remove-shortcut-arrows.wh.cpp))
 
 * Keep shortcut arrows hidden after installing software or creating new desktop shortcuts
