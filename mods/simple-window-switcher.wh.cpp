@@ -2,7 +2,7 @@
 // @id              simple-window-switcher
 // @name            WindowSwitcher++
 // @description     Customizable Alt+Tab replacement with live previews, application grouping, multiple layouts, animations, and precision touchpad controls
-// @version         3.0.1
+// @version         3.1
 // @author          Lone
 // @github          https://github.com/Louis047
 // @include         windhawk.exe
