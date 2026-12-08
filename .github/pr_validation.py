@@ -478,6 +478,20 @@ class ModMetadataValidator:
                     self.renamed_from_github = other_data['github']
                     break
 
+        # The existing mod refers to the account that the pull request author
+        # renamed, and the update refers to the new account.
+        self.github_renamed = bool(
+            self.existing_metadata
+            and self.is_renamed_from(self.existing_metadata.get('github', ''))
+            and self.github_url == f'https://github.com/{expected_author}'
+        )
+
+    def is_renamed_from(self, github_url: str) -> bool:
+        return (
+            self.renamed_from_github is not None
+            and github_url.lower() == self.renamed_from_github.lower()
+        )
+
     def renamed_account_note(self) -> str:
         if not self.renamed_from_github:
             return ''
@@ -539,8 +553,13 @@ class ModMetadataValidator:
         if not prop:
             return
 
-        # Check if mod already exists - github must not change
-        if self.existing_metadata and 'github' in self.existing_metadata:
+        # Check if mod already exists - github must not change, unless the
+        # account was renamed, which is left to the reviewer below
+        if (
+            self.existing_metadata
+            and 'github' in self.existing_metadata
+            and not self.github_renamed
+        ):
             if prop.value != self.existing_metadata['github']:
                 prop.add_error(
                     '@@ cannot be changed for existing mods. Expected'
@@ -573,6 +592,12 @@ class ModMetadataValidator:
                 ' submit the update instead.\n'
                 'For more information about submitting a mod update, refer to the'
                 ' "Submitting a Mod Update" section in the repository\'s README.md.'
+                + self.renamed_account_note()
+            )
+        elif self.github_renamed:
+            prop.add_review_item(
+                '@@ was changed for an existing mod. Expected'
+                f' "{self.renamed_from_github}", got "{prop.value}"'
                 + self.renamed_account_note()
             )
         elif self.renamed_from_github and not self.author_data:
@@ -693,10 +718,17 @@ class ModMetadataValidator:
                 ALLOWED_AUTHOR_NAME_CHANGES.get(self.existing_metadata['author'])
                 != prop.value
             ):
-                prop.add_error(
-                    '@@ cannot be changed for existing mods. Expected'
-                    f' "{self.existing_metadata["author"]}", got "{prop.value}"'
-                )
+                if self.github_renamed:
+                    prop.add_review_item(
+                        '@@ was changed for an existing mod along with the renamed'
+                        ' GitHub account. Expected'
+                        f' "{self.existing_metadata["author"]}", got "{prop.value}"'
+                    )
+                else:
+                    prop.add_error(
+                        '@@ cannot be changed for existing mods. Expected'
+                        f' "{self.existing_metadata["author"]}", got "{prop.value}"'
+                    )
 
         if self.author_data:
             # Existing author - must match exactly
@@ -707,7 +739,10 @@ class ModMetadataValidator:
                 )
         else:
             for other_github, other_data in self.mod_author_data.items():
-                if other_data['author'].lower() == prop.value.lower():
+                if (
+                    other_data['author'].lower() == prop.value.lower()
+                    and not self.is_renamed_from(other_github)
+                ):
                     prop.add_error(
                         f'Author name "{prop.value}" is already used by {other_github}.'
                     )
@@ -1483,6 +1518,17 @@ class SettingsSchemaChecker:
     SETTING_KEY_RE = re.compile(r'[0-9A-Za-z_-]+')
     TEXT_META_KEY_RE = re.compile(r'\$(?:name|description)(?::[a-z]{2}(?:-[A-Z]{2})?)?')
     OPTIONS_META_KEY_RE = re.compile(r'\$options(?::[a-z]{2}(?:-[A-Z]{2})?)?')
+    # Windhawk 2.0 annotations, which pass on Windhawk 1.x only behind a "#! "
+    # line marker, since 1.x reads the marked line as a YAML comment.
+    WINDHAWK_2_ANNOTATION_KEYS = {
+        '$format',
+        '$float',
+        '$dynamicSelect',
+        '$min',
+        '$max',
+        '$showIf',
+        '$hideIf',
+    }
 
     def __init__(self, loader: SettingsYamlLoader):
         self.loader = loader
@@ -1521,6 +1567,16 @@ class SettingsSchemaChecker:
                     )
             elif self.OPTIONS_META_KEY_RE.fullmatch(key):
                 self.check_options(key, value_node)
+            elif key in self.WINDHAWK_2_ANNOTATION_KEYS:
+                raise SettingsSchemaError(
+                    key_node,
+                    f'Settings property "{key}" requires Windhawk 2.0, and mods must'
+                    ' also install on Windhawk 1.x. Use the 1.x-compatible syntax:'
+                    f' prefix each line of the annotation with "#! " (e.g. "#! {key}:'
+                    ' ..."), and do the same for every other Windhawk 2.0 annotation'
+                    ' in the settings block. See'
+                    ' https://github.com/ramensoftware/windhawk/wiki/Creating-a-new-mod#settings-compatibility-with-windhawk-173',
+                )
             elif key.startswith('$'):
                 raise SettingsSchemaError(
                     key_node,
@@ -1880,6 +1936,7 @@ def validate_specific_keywords(path: Path, mod_source: str):
     # fmt: off
     keyword_patterns = [
         (r'\bInternalWh', 'InternalWh', 'Avoid using internal API unless absolutely necessary'),
+        (r'\bWindhawkUtils\s*::\s*detail\b', 'WindhawkUtils::detail', 'Internal implementation details of `windhawk_utils.h` may change without notice'),
         (r'\bWH_EDITING\b', 'WH_EDITING', 'Avoid using WH_EDITING unless absolutely necessary'),
         (r'\bWH_MOD\b', 'WH_MOD', 'Avoid using WH_MOD unless absolutely necessary'),
         (r'(^|,)\s*GWL_WNDPROC\b', 'GWL_WNDPROC', '`WindhawkUtils::SetWindowSubclassFromAnyThread` is usually preferred for subclassing'),
