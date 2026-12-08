@@ -2,9 +2,9 @@
 // @id              desktop-calendar
 // @name            Desktop Calendar
 // @name:es-ES      Calendario de escritorio
-// @description     Calendars and events on your desktop
-// @description:es-ES Calendarios y eventos en tu escritorio
-// @version         1.0
+// @description     Desktop calendars, weather and twelve visual themes
+// @description:es-ES Calendarios, tiempo y doce temas visuales en tu escritorio
+// @version         1.1
 // @author          SharkIT-sys
 // @github          https://github.com/SharkIT-sys
 // @license         MIT
@@ -51,7 +51,8 @@ public iCloud link can read its events. Keep private calendar links secret.
 
 Switch between Compact, Month, Week, Day and Year using the tabs. Select a
 date to see its agenda, use the wheel to scroll events, and drag the title
-to move the panel. Settings control the initial view, dimensions, opacity,
+to move the panel. Its position is saved after dragging and on shutdown, then
+restored within the available monitor work area. Settings control the initial view, dimensions, opacity,
 colors and the header. Today's weather, date and local time share one row,
 from left to right. Clock, date and weather sizes are independent and fitted to
 the available space, with extra panel height reserved for the calendar.
@@ -80,6 +81,15 @@ title, calendar grids and meeting cards with their own time column.
 Light/dark variants share their family's geometry. These are visual adaptations,
 not exact replicas or account integrations. The top weather/date/clock row
 and its independent sizes and colors remain available in every theme.
+The viewed-period title follows Windows regional date formatting. First day of
+the week follows Windows by default or can be set explicitly to any weekday;
+this rotates all calendar views without altering subscription WKST rules.
+Entire widget opacity has a 10% display minimum, including a saved value of 0%.
+Background-only opacity keeps its full range and does not fade the text.
+Recurrence supports DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL,
+BYDAY (including monthly/yearly ordinals), BYMONTHDAY, BYMONTH, BYSETPOS and
+WKST. Invalid dates and nonexistent source-zone times are skipped without
+consuming COUNT. Existing recurrence exceptions and cancellations are retained.
 Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
 control stays available and the state is remembered after restarting.
 
@@ -114,7 +124,7 @@ revealing the approximate location. Calendar requests include the URL path
 and query, including any private access token. Requests happen on load, after
 settings changes, on manual refresh and every 15 minutes by default (minimum 5).
 WinHTTP uses automatic proxy detection, disables cookies and authentication,
-and identifies itself as `desktop-calendar/1.0`. Each response is limited to
+and identifies itself as `desktop-calendar/1.1`. Each response is limited to
 8 MiB of iCalendar text, parsed for display and never executed.
 
 Enabled weather with two valid coordinates sends HTTPS GET requests to
@@ -182,7 +192,15 @@ Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
 las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
 su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
 con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
-Los meses y días siguen la configuración regional de Windows.
+La posición se guarda al terminar de arrastrar y al cerrar el mod; se restaura
+dentro del área útil de los monitores disponibles. Los meses, días y títulos
+de periodo siguen la región de Windows. Primer día de la semana permite usar
+la región o elegir cualquier día; no cambia el WKST de las suscripciones.
+En opacidad A todo el widget se muestra al menos un 10%, incluso si guardas 0%.
+Solo al fondo conserva su rango y mantiene visibles los textos.
+Las recurrencias admiten BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS y WKST además de
+FREQ, INTERVAL, COUNT y UNTIL, con fechas ordinales, límites y excepciones.
+Las fechas inválidas y las horas inexistentes de la zona de origen no consumen COUNT.
 Tema ofrece doce opciones: Original, Original claro, Google Calendar claro/oscuro,
 Apple Calendar claro/oscuro, Acrylic (cristal simulado), Dock flotante, Clásico XP,
 Rosé Pine y Outlook claro/oscuro. Original conserva su distribución y colores;
@@ -224,7 +242,7 @@ actualización: año anterior, actual y siguiente. El código y el año se enví
 a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
 guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
 Se usa detección automática de proxy, sin cookies ni autenticación, con el
-agente `desktop-calendar/1.0`. Cada respuesta admite hasta 8 MiB de texto
+agente `desktop-calendar/1.1`. Cada respuesta admite hasta 8 MiB de texto
 iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
 Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
 `api.open-meteo.com/v1/forecast`. Se envían las coordenadas redondeadas a tres
@@ -275,6 +293,8 @@ sus coordenadas para detener todas las consultas posteriores.
 - opacity: 94
   $name: Panel opacity (%)
   $name:es-ES: Opacidad del panel (%)
+  $description: In Entire widget mode, values below 10% display at 10% so the panel remains visible. Background-only mode retains its full 0–100% range.
+  $description:es-ES: A todo el widget muestra al menos un 10% para que el panel siga visible. Solo al fondo conserva el rango completo de 0–100%.
 - opacityMode: background
   $name: Apply transparency
   $name:es-ES: Aplicar transparencia
@@ -385,6 +405,29 @@ sus coordenadas para detener todas las consultas posteriores.
     - week: Semanal
     - day: Diaria
     - year: Anual
+- weekStart: locale
+  $name: First day of the week
+  $name:es-ES: Primer día de la semana
+  $description: Follow Windows regional settings or choose a day. Applies to every calendar view; subscription recurrence rules keep their own WKST.
+  $description:es-ES: Sigue la región de Windows o elige un día. Se aplica a todas las vistas; las reglas de las suscripciones conservan su propio WKST.
+  $options:
+    - locale: Windows regional setting
+    - monday: Monday
+    - tuesday: Tuesday
+    - wednesday: Wednesday
+    - thursday: Thursday
+    - friday: Friday
+    - saturday: Saturday
+    - sunday: Sunday
+  $options:es-ES:
+    - locale: Configuración regional de Windows
+    - monday: Lunes
+    - tuesday: Martes
+    - wednesday: Miércoles
+    - thursday: Jueves
+    - friday: Viernes
+    - saturday: Sábado
+    - sunday: Domingo
 - background: "#171D29"
   $name: Background color
   $name:es-ES: Color de fondo
@@ -472,7 +515,6 @@ struct Source {
     std::wstring name, url;
     COLORREF color;
     bool holiday = false;
-    int holidayYear = 0;
 };
 enum class Mode { Compact, Month, Week, Day, Year };
 enum class Theme { Original, OriginalLight, GoogleLight, GoogleDark, AppleLight, AppleDark,
@@ -511,6 +553,7 @@ struct Settings {
     std::wstring dateFormat = L"dddd, d MMMM yyyy";
     std::wstring clockColor = L"auto", dateColor = L"auto";
     WeatherSettings weather;
+    int weekStart = -1; // -1 follows Windows; 0 = Monday ... 6 = Sunday.
 };
 struct WeatherReading {
     std::wstring key;
@@ -534,9 +577,7 @@ enum ImportIssue : unsigned {
 struct Feed {
     std::wstring url;
     std::vector<Event> events;
-    bool failed = false;
     unsigned issues = 0;
-    std::wstring name;
 };
 
 constexpr UINT SettingsMessage = WM_APP + 1;
@@ -564,10 +605,11 @@ PCWSTR UiText(PCWSTR english, PCWSTR spanish) {
     return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH ? spanish : english;
 }
 
-std::wstring Setting(PCWSTR key) {
-    PCWSTR raw = Wh_GetStringSetting(key);
-    std::wstring result = raw ? raw : L"";
-    if (raw) Wh_FreeStringSetting(raw);
+template<typename... Args>
+std::wstring Setting(PCWSTR key, Args... args) {
+    PCWSTR raw = Wh_GetStringSetting(key, args...);
+    std::wstring result = raw;
+    Wh_FreeStringSetting(raw);
     return result;
 }
 
@@ -615,7 +657,7 @@ std::vector<Source> SourcesForYear(const Settings& config, int currentYear) {
             const int year = currentYear + offset;
             auto url = L"https://festivos.io/v1/" + std::to_wstring(year) +
                 L"/municipio/" + config.municipality + L".ics";
-            sources.push_back({UiText(L"Holiday", L"Festivo"), std::move(url), config.holidayColor, true, year});
+            sources.push_back({UiText(L"Holiday", L"Festivo"), std::move(url), config.holidayColor, true});
         }
     }
     return sources;
@@ -740,6 +782,26 @@ ThemePalette PaletteFor(const Settings& config) {
     return palette;
 }
 
+int ParseWeekStart(std::wstring_view value) {
+    constexpr PCWSTR names[] = {L"monday", L"tuesday", L"wednesday", L"thursday", L"friday", L"saturday", L"sunday"};
+    for (int index = 0; index < 7; ++index) if (value == names[index]) return index;
+    return -1;
+}
+
+int FirstWeekday(const Settings& config, PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+    if (config.weekStart >= 0 && config.weekStart < 7) return config.weekStart;
+    DWORD value = 0;
+    if (GetLocaleInfoEx(locale, LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER,
+                        reinterpret_cast<PWSTR>(&value), sizeof(value) / sizeof(wchar_t)) && value < 7)
+        return int(value);
+    return 0;
+}
+
+BYTE EffectiveOpacity(const Settings& config) {
+    const int percent = std::clamp(config.opacity, config.transparentBackground ? 0 : 10, 100);
+    return BYTE((percent * 255 + 50) / 100);
+}
+
 void LoadSettings() {
     const auto initial = Setting(L"initialView");
     Mode mode = Mode::Compact;
@@ -770,6 +832,7 @@ void LoadSettings() {
         const int value = Wh_GetIntSetting(key);
         return std::clamp(value ? value : fallback, minimum, maximum);
     };
+    next.weekStart = ParseWeekStart(Setting(L"weekStart"));
     next.clockSize = size(L"clockSize", 28, 12, 48);
     next.dateSize = size(L"dateSize", 16, 10, 28);
     next.clockColor = Trim(Setting(L"clockColor"));
@@ -790,13 +853,12 @@ void LoadSettings() {
     if (!font.empty()) weather.font = font.substr(0, LF_FACESIZE - 1);
     weather.color = Trim(Setting(L"weather.color"));
     for (int index = 0; index < 16; ++index) {
-        auto prefix = L"sources[" + std::to_wstring(index) + L"].";
-        auto url = Trim(Setting((prefix + L"url").c_str()));
+        auto url = Trim(Setting(L"sources[%d].url", index));
         if (url.empty()) continue;
-        auto name = Setting((prefix + L"name").c_str());
+        auto name = Setting(L"sources[%d].name", index);
         if (name.empty()) name = UiText(L"Calendar ", L"Calendario ") + std::to_wstring(index + 1);
         next.sources.push_back({std::move(name), std::move(url),
-            Color(Setting((prefix + L"color").c_str()), next.accent)});
+            Color(Setting(L"sources[%d].color", index), next.accent)});
     }
     std::lock_guard lock(dataMutex);
     pending = std::move(next);
@@ -1154,6 +1216,13 @@ Date ParseDate(std::string_view value, TimeZoneCache& timezones, std::string_vie
         const auto& timezone = cached->second;
         if (!timezone.TimeZoneKeyName[0] ||
             !TzSpecificLocalTimeToSystemTimeEx(&timezone, &input, &utc)) return {};
+        // Windows can normalize a nonexistent spring-forward wall time.
+        // RFC 5545 excludes that instance rather than consuming COUNT.
+        SYSTEMTIME roundTrip{};
+        if (!SystemTimeToTzSpecificLocalTimeEx(&timezone, &utc, &roundTrip) ||
+            roundTrip.wYear != input.wYear || roundTrip.wMonth != input.wMonth ||
+            roundTrip.wDay != input.wDay || roundTrip.wHour != input.wHour ||
+            roundTrip.wMinute != input.wMinute || roundTrip.wSecond != input.wSecond) return {};
     }
     if (!SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local)) return {};
     return {sys_days(year(local.wYear) / local.wMonth / local.wDay),
@@ -1182,77 +1251,201 @@ std::wstring EventTitle(std::string_view raw) {
     return result;
 }
 
-// Expand common rules in the source's time zone before converting each date.
+int WeekdayIndex(sys_days date) {
+    return int((weekday(date).c_encoding() + 6) % 7); // Monday = 0.
+}
+
+sys_days WeekBeginning(sys_days date, int firstDay) {
+    return date - days{(WeekdayIndex(date) - firstDay + 7) % 7};
+}
+
+struct RecurrenceRule {
+    std::string_view frequency;
+    int interval = 1, count = INT_MAX, weekStart = 0;
+    Date until;
+    struct Day { int ordinal, weekday; };
+    std::vector<Day> weekdays;
+    std::vector<int> monthDays, months, positions;
+};
+
+int RuleWeekday(std::string_view value) {
+    constexpr std::string_view names[] = {"MO", "TU", "WE", "TH", "FR", "SA", "SU"};
+    for (int index = 0; index < 7; ++index) if (value == names[index]) return index;
+    return -1;
+}
+
+bool ParseRecurrence(std::string_view text, TimeZoneCache& timezones,
+                     std::string_view zone, RecurrenceRule& rule) {
+    std::set<std::string_view> names;
+    const auto number = [](std::string_view value, int bound, int& result) {
+        bool negative = value.starts_with("-");
+        if (negative || value.starts_with("+")) value.remove_prefix(1);
+        result = Digits(value);
+        if (result < 1 || result > bound) return false;
+        if (negative) result = -result;
+        return true;
+    };
+    while (!text.empty()) {
+        if (StopRequested()) return false;
+        const auto separator = text.find(';');
+        const auto part = text.substr(0, separator);
+        const auto equals = part.find('=');
+        if (equals == part.npos) return false;
+        const auto name = part.substr(0, equals);
+        auto value = part.substr(equals + 1);
+        if (value.empty() || !names.insert(name).second) return false;
+        if (name == "FREQ") rule.frequency = value;
+        else if (name == "INTERVAL") rule.interval = Digits(value);
+        else if (name == "COUNT") rule.count = Digits(value);
+        else if (name == "UNTIL") {
+            rule.until = ParseDate(value, timezones, value.ends_with("Z") ? "" : zone);
+            if (!rule.until.valid) return false;
+        } else if (name == "WKST") {
+            rule.weekStart = RuleWeekday(value);
+            if (rule.weekStart < 0) return false;
+        } else if (name == "BYDAY" || name == "BYMONTHDAY" || name == "BYMONTH" || name == "BYSETPOS") {
+            int items = 0;
+            for (;;) {
+                if (++items > 366 || StopRequested()) return false;
+                const auto comma = value.find(',');
+                const auto item = value.substr(0, comma);
+                if (name == "BYDAY") {
+                    if (item.size() < 2) return false;
+                    const int day = RuleWeekday(item.substr(item.size() - 2));
+                    int ordinal = 0;
+                    if (day < 0 || (item.size() > 2 && !number(item.substr(0, item.size() - 2), 53, ordinal))) return false;
+                    rule.weekdays.push_back({ordinal, day});
+                } else {
+                    int parsed;
+                    if (!number(item, name == "BYMONTH" ? 12 : name == "BYMONTHDAY" ? 31 : 366, parsed) ||
+                        (name == "BYMONTH" && parsed < 0)) return false;
+                    auto& list = name == "BYMONTH" ? rule.months : name == "BYMONTHDAY" ? rule.monthDays : rule.positions;
+                    if (std::ranges::find(list, parsed) == list.end()) list.push_back(parsed);
+                }
+                if (comma == value.npos) break;
+                value.remove_prefix(comma + 1);
+                if (value.empty()) return false;
+            }
+        } else return false;
+        if (separator == text.npos) break;
+        text.remove_prefix(separator + 1);
+        if (text.empty()) return false;
+    }
+    if (rule.interval < 1 || rule.interval > 10000 || rule.count < 1) return false;
+    if (rule.frequency != "DAILY" && rule.frequency != "WEEKLY" &&
+        rule.frequency != "MONTHLY" && rule.frequency != "YEARLY") return false;
+    if (rule.frequency == "WEEKLY" && !rule.monthDays.empty()) return false;
+    if (rule.frequency != "MONTHLY" && rule.frequency != "YEARLY" &&
+        std::ranges::any_of(rule.weekdays, [](auto day) { return day.ordinal != 0; })) return false;
+    return rule.positions.empty() || !rule.weekdays.empty() || !rule.monthDays.empty() || !rule.months.empty();
+}
+
+// Expand date-based RFC 5545 rules in source wall time, then convert each
+// occurrence separately. COUNT precedes EXDATE/overrides in ParseCalendar.
 template<typename Emit>
-bool ExpandRule(std::string_view rule, std::string_view rawStart,
+bool ExpandRule(std::string_view text, std::string_view rawStart,
                 std::string_view zone, Date start, TimeZoneCache& timezones, Emit emit) {
     if (StopRequested()) return false;
-    std::string_view frequency;
-    int interval = 1, count = INT_MAX;
-    Date until;
-    while (!rule.empty()) {
-        if (StopRequested()) return false;
-        auto separator = rule.find(';');
-        auto field = rule.substr(0, separator);
-        auto equals = field.find('=');
-        if (equals == field.npos) return false;
-        auto name = field.substr(0, equals), value = field.substr(equals + 1);
-        if (name == "FREQ") frequency = value;
-        else if (name == "INTERVAL") interval = Digits(value);
-        else if (name == "COUNT") count = Digits(value);
-        else if (name == "UNTIL") {
-            until = ParseDate(value, timezones, value.ends_with("Z") ? "" : zone);
-            if (!until.valid) return false;
-        } else return false;
-        if (separator == rule.npos) break;
-        rule.remove_prefix(separator + 1);
-    }
-    if (interval < 1 || interval > 10000 || count < 1) return false;
-    if (frequency != "DAILY" && frequency != "WEEKLY" &&
-        frequency != "MONTHLY" && frequency != "YEARLY") return false;
-    auto origin = ParseDate(rawStart.substr(0, 8)).day;
-    year_month_day base(origin);
-    const auto today = Today();
-    auto first = today - days{366}, last = today + days{731};
-    int previous = 1;
-    if (frequency == "DAILY" || frequency == "WEEKLY") {
-        int stride = interval * (frequency == "DAILY" ? 1 : 7);
-        previous = int(std::max(days::rep{1}, (first - origin).count() / stride));
-    }
-    const int maxIndex = previous + 100000;
-    for (int index = previous; index <= maxIndex && previous < count; ++index) {
-        if (index % 256 == 0 && StopRequested()) return false;
-        int step = index * interval;
-        sys_days day;
-        if (frequency == "DAILY" || frequency == "WEEKLY") {
-            int stride = frequency == "DAILY" ? 1 : 7;
-            if (step > (last - origin).count() / stride || origin > last) return true;
-            day = origin + days(step * stride);
+    RecurrenceRule rule;
+    if (!ParseRecurrence(text, timezones, zone, rule)) return false;
+    const auto wallStart = ParseDate(rawStart.substr(0, 8));
+    if (!wallStart.valid) return false;
+    const auto origin = wallStart.day;
+    const year_month_day base(origin);
+    const auto first = Today() - days{366}, last = Today() + days{731};
+    const bool daily = rule.frequency == "DAILY", weekly = rule.frequency == "WEEKLY";
+    const bool monthly = rule.frequency == "MONTHLY";
+    const auto weekOrigin = WeekBeginning(origin, rule.weekStart);
+    const year_month baseMonth = base.year() / base.month();
+    int index = 0, seen = 1; // DTSTART is already emitted and counts once.
+    const bool simple = rule.weekdays.empty() && rule.monthDays.empty() && rule.months.empty() && rule.positions.empty();
+    const bool fixedWallTime = zone.empty() || rawStart.ends_with("Z") || rawStart.size() == 8;
+    if (rule.count == INT_MAX || ((daily || weekly) && simple && fixedWallTime)) {
+        // Unlimited rules need no counting of history. Simple daily/weekly
+        // rules without source-zone DST gaps have one instance per period.
+        if (daily || weekly) {
+            const auto distance = (first - days{2} - (weekly ? weekOrigin : origin)).count();
+            index = int(std::max(days::rep{0}, distance / (rule.interval * (weekly ? 7 : 1)) - 1));
         } else {
-            if (step > 120000 || (frequency == "YEARLY" && step > 10000)) return true;
-            auto candidate = frequency == "MONTHLY" ? base + months(step) : base + years(step);
-            if (int(candidate.year()) > 9999 || sys_days(candidate.year() / candidate.month() / 1) > last)
-                return true;
-            if (!candidate.ok()) continue;
-            day = sys_days(candidate);
+            const year_month_day window(first - days{2});
+            const int distance = monthly ? int((window.year() / window.month() - baseMonth).count())
+                                         : int(window.year()) - int(base.year());
+            index = std::max(0, distance / rule.interval - 1);
         }
-        ++previous;
-        if (until.valid && day > until.day + days{1}) return true;
-        if (day < first) continue;
-        year_month_day date(day);
-        char formatted[16];
-        std::snprintf(formatted, sizeof(formatted), "%04d%02u%02u", int(date.year()),
-                      unsigned(date.month()), unsigned(date.day()));
-        auto rawOccurrence = std::string(formatted) + std::string(rawStart.substr(8));
-        auto occurrence = ParseDate(rawOccurrence, timezones, zone);
-        if (!occurrence.valid) return false;
-        if (until.valid && (occurrence.day > until.day ||
-            (occurrence.day == until.day && occurrence.minute > until.minute && until.minute >= 0)))
-            return true;
-        if ((occurrence.day != start.day || occurrence.minute != start.minute) &&
-            !emit(occurrence, rawOccurrence)) return false;
+        if (rule.count != INT_MAX) seen = std::max(1, index);
     }
-    return previous >= count;
+    size_t work = 0;
+    for (; seen < rule.count; ++index) {
+        if (StopRequested()) return false;
+        const long long step = 1LL * index * rule.interval;
+        sys_days period, end;
+        if (daily || weekly) {
+            if (step > (last + days{2} - (weekly ? weekOrigin : origin)).count() / (weekly ? 7 : 1)) return true;
+            period = (weekly ? weekOrigin : origin) + days{step * (weekly ? 7 : 1)};
+            end = period + days{weekly ? 7 : 1};
+        } else {
+            const long long year = monthly ? int(base.year()) + (unsigned(base.month()) - 1 + step) / 12
+                                          : int(base.year()) + step;
+            if (year > 9999) return true;
+            const year_month month = monthly ? baseMonth + months{int(step)} : std::chrono::year{int(year)} / January;
+            period = sys_days(month / 1);
+            end = monthly ? sys_days((month + months{1}) / 1) : sys_days((month.year() + years{1}) / January / 1);
+            if (period > last + days{2}) return true;
+        }
+        if (rule.until.valid && period > rule.until.day + days{2}) return true;
+        std::vector<sys_days> candidates;
+        for (auto day = period; day < end; day += days{1}) {
+            if (++work > 1000000 || (work % 256 == 0 && StopRequested())) return false;
+            const year_month_day date(day);
+            const auto monthEnd = sys_days(date.year() / date.month() / std::chrono::last);
+            if (!rule.months.empty() && std::ranges::find(rule.months, int(unsigned(date.month()))) == rule.months.end()) continue;
+            if (!rule.monthDays.empty() && !std::ranges::any_of(rule.monthDays, [&](int value) {
+                return value > 0 ? unsigned(date.day()) == unsigned(value) : day == monthEnd + days{value + 1};
+            })) continue;
+            if (!rule.weekdays.empty()) {
+                if (!std::ranges::any_of(rule.weekdays, [&](auto value) {
+                    if (WeekdayIndex(day) != value.weekday) return false;
+                    if (!value.ordinal) return true;
+                    const bool yearlyOrdinal = rule.frequency == "YEARLY" && rule.months.empty();
+                    const auto begin = sys_days(date.year() / (yearlyOrdinal ? January : date.month()) / 1);
+                    const auto finish = yearlyOrdinal ? sys_days(date.year() / December / 31) : monthEnd;
+                    return value.ordinal > 0 ? (day - begin).count() / 7 + 1 == value.ordinal
+                                             : -((finish - day).count() / 7 + 1) == value.ordinal;
+                })) continue;
+            } else if (weekly && WeekdayIndex(day) != WeekdayIndex(origin)) continue;
+            if ((monthly || rule.frequency == "YEARLY") && rule.weekdays.empty() && rule.monthDays.empty() &&
+                date.day() != base.day()) continue;
+            if (rule.frequency == "YEARLY" && rule.months.empty() && rule.weekdays.empty() && rule.monthDays.empty() &&
+                date.month() != base.month()) continue;
+            candidates.push_back(day);
+        }
+        if (!rule.positions.empty()) {
+            std::set<sys_days> selected;
+            for (int value : rule.positions) {
+                const int position = value > 0 ? value - 1 : int(candidates.size()) + value;
+                if (position >= 0 && position < int(candidates.size())) selected.insert(candidates[position]);
+            }
+            candidates.assign(selected.begin(), selected.end());
+        }
+        for (auto day : candidates) {
+            if (StopRequested()) return false;
+            if (day <= origin) continue;
+            const year_month_day date(day);
+            char formatted[16]{};
+            std::snprintf(formatted, sizeof(formatted), "%04d%02u%02u", int(date.year()), unsigned(date.month()), unsigned(date.day()));
+            const auto raw = std::string(formatted) + std::string(rawStart.substr(8));
+            const auto occurrence = ParseDate(raw, timezones, zone);
+            if (!occurrence.valid) continue; // Invalid dates/times do not consume COUNT.
+            if (rule.until.valid && (occurrence.day > rule.until.day ||
+                (occurrence.day == rule.until.day && rule.until.minute >= 0 &&
+                 std::tie(occurrence.minute, occurrence.second) > std::tie(rule.until.minute, rule.until.second)))) return true;
+            if (seen >= rule.count) return true;
+            ++seen;
+            if (occurrence.day < first || occurrence.day > last) continue;
+            if ((occurrence.day != start.day || occurrence.minute != start.minute) && !emit(occurrence, raw)) return false;
+        }
+    }
+    return true;
 }
 
 bool ParseCalendar(std::string_view body, Feed& feed) {
@@ -1282,8 +1475,6 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
     bool inside = false, complete = false;
     int depth = 0;
     auto process = [&] {
-        constexpr std::string_view namePrefix = "X-WR-CALNAME:";
-        if (!inside && line.starts_with(namePrefix)) feed.name = EventTitle(std::string_view(line).substr(namePrefix.size()));
         if (line == "END:VCALENDAR" && !inside) complete = true;
         if (line == "BEGIN:VEVENT" && !inside) {
             current = {};
@@ -1546,9 +1737,7 @@ DWORD WINAPI FetchLoop(void*) {
                 if (previous == feeds.end()) feeds.push_back(std::move(result));
                 else *previous = std::move(result);
             } else if (previous == feeds.end()) {
-                feeds.push_back({source.url, {}, true});
-            } else {
-                previous->failed = true;
+                feeds.push_back({source.url, {}});
             }
             PostMessageW(widget.load(), RefreshMessage, 0, 0);
         }
@@ -1663,11 +1852,11 @@ constexpr PCWSTR EnglishMonths[] = {L"January", L"February", L"March", L"April",
     L"June", L"July", L"August", L"September", L"October", L"November", L"December"};
 constexpr PCWSTR EnglishWeekdays[] = {L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa", L"Su"};
 const auto MonthNames = LocaleNames(LOCALE_SMONTHNAME1, EnglishMonths);
-// Windows numbers these from Monday, matching the calendar's first column.
+// Windows numbers these from Monday; painting rotates them to the selected first day.
 const auto WeekdayNames = LocaleNames(LOCALE_SSHORTESTDAYNAME1, EnglishWeekdays);
 const PCWSTR ModeNames[] = {UiText(L"Compact", L"Compacta"), UiText(L"Month", L"Mes"),
     UiText(L"Week", L"Semana"), UiText(L"Day", L"Día"), UiText(L"Year", L"Año")};
-const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mon", L"Mes"), UiText(L"Wk", L"Sem"),
+const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mth", L"Mes"), UiText(L"Wk", L"Sem"),
     UiText(L"Day", L"Día"), UiText(L"Yr", L"Año")};
 
 struct ToolbarLayout {
@@ -1771,10 +1960,6 @@ CompactIndicatorLayout LayoutCompactIndicators(int width, int height, int count,
     const int badgeSlots = count > capacity ? std::min(columns, std::max(1, (badgeWidth + 9) / 7)) : 0;
     const int visible = std::min(count, capacity - badgeSlots);
     return {columns, rows, visible, count - visible, badgeSlots};
-}
-
-sys_days MondayOf(sys_days date) {
-    return date - days((weekday(date).c_encoding() + 6) % 7);
 }
 
 struct View {
@@ -1908,9 +2093,54 @@ EventCellLayout LayoutEventCell(int count, int stored, bool counterFitsHeader) {
     return {visible, count - visible, counterOnOwnRow};
 }
 
+std::wstring CalendarDateText(sys_days day, DWORD flags, PCWSTR locale = LOCALE_NAME_USER_DEFAULT,
+                              PCWSTR picture = nullptr) {
+    const year_month_day date(day);
+    SYSTEMTIME value{WORD(int(date.year())), WORD(unsigned(date.month())), 0, WORD(unsigned(date.day()))};
+    wchar_t buffer[256]{};
+    wchar_t monthDay[128]{};
+    if (flags == DATE_MONTHDAY && !picture && GetLocaleInfoEx(locale, LOCALE_SMONTHDAY, monthDay, int(std::size(monthDay)))) {
+        picture = monthDay;
+        flags = 0;
+    }
+    if (GetDateFormatEx(locale, flags, &value, picture, buffer, int(std::size(buffer)), nullptr) > 1) return buffer;
+    wchar_t fallback[32]{};
+    swprintf(fallback, std::size(fallback), L"%04d-%02u-%02u", int(date.year()), unsigned(date.month()), unsigned(date.day()));
+    return fallback;
+}
+
+std::wstring PeriodCaption(const View& view, PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+    if (view.mode == Mode::Year) return CalendarDateText(sys_days(view.month / 1), 0, locale, L"yyyy");
+    if (view.mode == Mode::Day) return CalendarDateText(view.selected, DATE_LONGDATE, locale);
+    if (view.mode == Mode::Week) {
+        const auto start = WeekBeginning(view.selected, FirstWeekday(view.config, locale));
+        const auto end = start + days{6};
+        const DWORD flags = year_month_day(start).year() == year_month_day(end).year() ? DATE_MONTHDAY : DATE_SHORTDATE;
+        return CalendarDateText(start, flags, locale) + L" – " + CalendarDateText(end, flags, locale);
+    }
+    return CalendarDateText(sys_days(view.month / 1), DATE_YEARMONTH, locale);
+}
+
+RECT ClampPanel(RECT work, POINT point, int width, int height) {
+    const int x = std::clamp(int(point.x), int(work.left), std::max(int(work.left), int(work.right) - width));
+    const int y = std::clamp(int(point.y), int(work.top), std::max(int(work.top), int(work.bottom) - height));
+    return {x, y, x + width, y + height};
+}
+
+void SavePosition(HWND window) {
+    RECT rect{};
+    if (!GetWindowRect(window, &rect) || IsIconic(window)) return;
+    if (Wh_SetIntValue(L"positionX", rect.left) && Wh_SetIntValue(L"positionY", rect.top))
+        Wh_SetIntValue(L"positionSaved", 1);
+}
+
 void ApplyAppearance(HWND window, View& view) {
+    POINT remembered{};
+    const bool restore = !view.positioned && Wh_GetIntValue(L"positionSaved", 0) != 0;
+    if (restore) remembered = {Wh_GetIntValue(L"positionX", 0), Wh_GetIntValue(L"positionY", 0)};
     HMONITOR monitor = view.positioned ? MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST)
-                                       : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+                                       : restore ? MonitorFromPoint(remembered, MONITOR_DEFAULTTONEAREST)
+                                                 : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO info{};
     info.cbSize = sizeof(info);
     if (!GetMonitorInfoW(monitor, &info)) return;
@@ -1920,15 +2150,16 @@ void ApplyAppearance(HWND window, View& view) {
     view.width = std::min(view.config.width, MulDiv(area.right - area.left, 96, view.dpi));
     view.height = std::min(PanelHeight(view.config, view.width, view.mode), MulDiv(area.bottom - area.top, 96, view.dpi));
     int width = view.Scale(view.width), height = view.Scale(view.height);
-    int x = view.positioned ? position.left : area.right - width - view.Scale(24);
-    int y = view.positioned ? position.top : area.top + view.Scale(24);
-    x = std::clamp(x, int(area.left), std::max(int(area.left), int(area.right) - width));
-    y = std::clamp(y, int(area.top), std::max(int(area.top), int(area.bottom) - height));
-    SetWindowPos(window, HWND_BOTTOM, x, y, width, height, SWP_NOACTIVATE);
+    const POINT desired{view.positioned ? position.left : restore ? remembered.x : area.right - width - view.Scale(24),
+                        view.positioned ? position.top : restore ? remembered.y : area.top + view.Scale(24)};
+    const auto fitted = ClampPanel(area, desired, width, height);
+    view.positioned = true; // Set before moving: a different monitor may send WM_DPICHANGED.
+    const int layoutDpi = view.dpi;
+    SetWindowPos(window, HWND_BOTTOM, fitted.left, fitted.top, width, height, SWP_NOACTIVATE);
+    if (view.dpi != layoutDpi) return; // WM_DPICHANGED already applied the new size and region.
     HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1,
                                     view.Scale(24), view.Scale(24));
     if (region && !SetWindowRgn(window, region, TRUE)) DeleteObject(region);
-    view.positioned = true;
     InvalidateRect(window, nullptr, FALSE);
 }
 
@@ -1988,7 +2219,7 @@ void Paint(HWND window, View& view) {
     RECT area{};
     GetClientRect(window, &area);
     if (area.right <= 0 || area.bottom <= 0) { EndPaint(window, &paint); return; }
-    const BYTE opacity = BYTE((view.config.opacity * 255 + 50) / 100);
+    const BYTE opacity = EffectiveOpacity(view.config);
     const bool backgroundOnly = view.config.transparentBackground && opacity < 255;
     Surface canvas(destination, area.right, area.bottom);
     Surface mask(destination, backgroundOnly ? area.right : 0, backgroundOnly ? area.bottom : 0);
@@ -2086,23 +2317,9 @@ void Paint(HWND window, View& view) {
     if (outlook) fill(Margin - 6, header.tabsTop - 3, width - 2*Margin + 12, header.tabsHeight + 6, palette.chrome, 6);
     const auto today = Today();
     const year_month_day selected(view.selected);
-    const auto weekStart = MondayOf(view.selected);
-    std::wstring caption = MonthNames[unsigned(view.month.month()) - 1];
-    caption += L" " + std::to_wstring(int(view.month.year()));
-    if (view.mode == Mode::Year) caption = std::to_wstring(int(view.month.year()));
-    if (view.mode == Mode::Day) {
-        caption = std::to_wstring(unsigned(selected.day())) + L" " +
-            MonthNames[unsigned(selected.month()) - 1] + L" " +
-            std::to_wstring(int(selected.year()));
-    }
-    if (view.mode == Mode::Week) {
-        year_month_day start(weekStart), end(weekStart + days{6});
-        caption = std::to_wstring(unsigned(start.day()));
-        if (start.month() != end.month())
-            caption += L" " + std::wstring(MonthNames[unsigned(start.month()) - 1]);
-        caption += L"–" + std::to_wstring(unsigned(end.day())) + L" " +
-            MonthNames[unsigned(end.month()) - 1];
-    }
+    const int firstWeekday = FirstWeekday(view.config);
+    const auto weekStart = WeekBeginning(view.selected, firstWeekday);
+    const auto caption = PeriodCaption(view);
     SYSTEMTIME local{};
     GetLocalTime(&local);
     view.clockStamp = ClockStamp(local);
@@ -2241,7 +2458,7 @@ void Paint(HWND window, View& view) {
         if (left.holiday != right.holiday) return left.holiday;
         return left.minute < right.minute;
     };
-    sys_days first = MondayOf(sys_days(view.month / 1));
+    sys_days first = WeekBeginning(sys_days(view.month / 1), firstWeekday);
     int dayCount = 42;
     const bool eventMonth = view.mode == Mode::Month;
     if (eventMonth) {
@@ -2357,7 +2574,7 @@ void Paint(HWND window, View& view) {
                 apple || rose ? accent : foreground, apple || rose ? 15 : 12, false, false, FW_SEMIBOLD);
             else label(title, left, top, cardWidth, titleHeight, foreground, small);
             if (!apple) fill(innerLeft, top + titleHeight, innerWidth, 1, styled ? palette.divider : muted);
-            auto firstCell = MondayOf(sys_days(month / 1));
+            auto firstCell = WeekBeginning(sys_days(month / 1), firstWeekday);
             const int gridY = top + titleHeight + 2;
             const int rowsHeight = cardHeight - titleHeight - 2;
             if (rowsHeight <= 0) continue;
@@ -2396,9 +2613,9 @@ void Paint(HWND window, View& view) {
         for (int col = 0; col < 7; ++col) {
             int x = Margin + col * gridWidth / 7;
             int right = Margin + (col + 1) * gridWidth / 7;
-            label(WeekdayNames[col], x, gridTop, right - x, 21,
-                  col == 6 && view.config.markSundays ? holidayColor : muted, small, true);
-            if ((apple || outlook) && col >= 5)
+            label(WeekdayNames[(col + firstWeekday) % 7], x, gridTop, right - x, 21,
+                  (col + firstWeekday) % 7 == 6 && view.config.markSundays ? holidayColor : muted, small, true);
+            if ((apple || outlook) && (col + firstWeekday) % 7 >= 5)
                 fill(x, gridTop + weekdayHeight, right - x, gridHeight, MixColor(background, foreground, 3));
         }
         const int rows = dayCount / 7;
@@ -2762,6 +2979,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             }
             return 0;
         }
+        case WM_EXITSIZEMOVE:
+            if (view->positioned) SavePosition(window);
+            return 0;
         case WM_TIMECHANGE:
             if (weatherWakeEvent) SetEvent(weatherWakeEvent);
             InvalidateRect(window, nullptr, FALSE);
@@ -2885,7 +3105,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 }
 
 DWORD WINAPI UiLoop(void*) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HINSTANCE module{};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -2929,6 +3148,7 @@ DWORD WINAPI UiLoop(void*) {
             }
         }
         widget = nullptr;
+        if (view.positioned) SavePosition(window);
         DestroyWindow(window);
     }
     if (registered) UnregisterClassW(WindowClass, module);
