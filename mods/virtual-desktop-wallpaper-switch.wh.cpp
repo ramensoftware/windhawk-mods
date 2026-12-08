@@ -524,7 +524,8 @@ UINT ParseHotkeyTokenKey(const std::wstring& rawTok, const std::wstring& upper) 
         }
         // Lowercase non-ASCII letters (e.g. 'ö', 'é', 'ñ') before VkKeyScanW so Shift isn't inferred,
         // and reject characters that require Shift/AltGr on the active layout instead of guessing US OEM keys.
-        wchar_t scanCh = static_cast<wchar_t>(std::towlower(rawCh));
+        wchar_t scanCh = rawCh;
+        CharLowerBuffW(&scanCh, 1);
         SHORT vkScan = VkKeyScanW(scanCh);
         if (vkScan == -1 || (HIBYTE(vkScan) & 7) != 0) {
             vkScan = VkKeyScanW(rawCh);
