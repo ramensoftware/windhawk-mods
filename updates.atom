@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-07T18:05:08.000Z</updated>
+    <updated>2026-12-08T12:03:58.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Lock 1.0.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-lock#7a58008d05b17af885b42c6de7513d708a24e3d7</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
+        <updated>2026-12-08T12:03:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a screenshot of the &quot;Lock taskbar icons&quot; menu item to the README.</li>
+<li>Added a link to the mod's GitHub repository.</li>
+<li>Capitalized the mod's name: Taskbar Icon Lock.</li>
+</ul>
+]]></content>
+        <author>
+            <name>doctorleonardchurch</name>
+            <uri>https://github.com/doctorleonardchurch</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[MacOS Minimize Animation 3.3.0]]></title>
         <id>https://windhawk.net/mods/macos-minimize-animation#867f1c70a7771aa18f745fa0bf29f85b08839469</id>
@@ -804,83 +820,6 @@ which builds on Damien Leroy's PowerAccent. The picker is native Win32.</p>
         <author>
             <name>RoccoZero</name>
             <uri>https://github.com/RoccoZero</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 11 Multi-Monitor OSD 1.0]]></title>
-        <id>https://windhawk.net/mods/win11-multi-monitor-osd#ed4decab2f51cbffcf936cbe2838b535ad8342d5</id>
-        <link href="https://windhawk.net/mods/win11-multi-monitor-osd"/>
-        <updated>2026-12-06T16:05:14.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 11 Multi-Monitor OSD</h1>
-<p>Mirrors Windows 11's native <strong>&quot;Indicators from keyboard actions&quot;</strong> On-Screen
-Display (volume, brightness, keyboard brightness, mute, airplane mode, camera
-privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.</p>
-<p><img src="https://raw.githubusercontent.com/stoilms/windhawk-multi-monitor-osd/main/docs/screenshot.jpg" alt="Windows 11 Multi-Monitor OSD"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>100% native Windows 11 look &amp; animations:</strong> Preserves Fluent visuals, Light
-and Dark themes, High Contrast mode, Lottie animated icons, and fade
-animations across all native indicator types.</li>
-<li><strong>Follows Windows Settings:</strong> Automatically respects <strong>Settings → System →
-Notifications → Indicators from keyboard actions → Position of on-screen
-indicators</strong> (<em>Bottom center</em>, <em>Top left</em>, <em>Top center</em>).</li>
-<li><strong>Per-monitor DPI &amp; taskbar aware:</strong> Scales size and edge margins for each
-monitor and anchors within each monitor's work area.</li>
-<li><strong>Shell Z-order band matched:</strong> Runs inside <code>explorer.exe</code> and matches the
-native OSD's window band (<code>CreateWindowInBand</code>), appearing above secondary
-taskbars, Start Menu, and borderless fullscreen apps without stealing focus
-or clicks.</li>
-<li><strong>No private PDB symbols required:</strong> Resilient across Windows 11 updates.</li>
-</ul>
-<h2>Settings</h2>
-<p><em>(Note: &quot;Primary&quot; below refers to the monitor where Windows displays the native OSD.)</em></p>
-<ul>
-<li><strong>Display mode (live reload):</strong>
-<ul>
-<li><strong>All monitors</strong> <em>(default)</em></li>
-<li><strong>Primary + monitor with mouse cursor</strong></li>
-<li><strong>Primary + monitor with active window</strong></li>
-<li><strong>Only monitor with mouse cursor</strong></li>
-<li><strong>Only monitor with active window</strong></li>
-</ul>
-</li>
-<li><strong>Hide on fullscreen monitors (optional):</strong> Automatically hides the OSD on
-any monitor currently running a borderless fullscreen video, game, or app.
-Also applies to the primary monitor regardless of the <strong>Display mode</strong>
-setting.</li>
-<li><strong>Per-monitor include/exclude filter (optional):</strong> Exclude or include
-specific monitors using comma-separated monitor numbers ordered left-to-right,
-then top-to-bottom (e.g., <code>1, 2</code> or <code>2,3</code>). Also applies to the primary
-monitor regardless of the <strong>Display mode</strong> setting.</li>
-</ul>
-<h2>Known Limitations</h2>
-<ul>
-<li><strong>Mirrored OSDs are non-interactive:</strong> Only the native OSD on the primary
-monitor is interactive (for example, clicking the volume icon with the mouse
-to mute/unmute). Mirrored OSDs on non-primary monitors are display-only and
-click-through.</li>
-<li><strong>Exclusive fullscreen apps:</strong> Hardware-flipped exclusive DirectX/Vulkan
-fullscreen surfaces bypass DWM composition on secondary monitors, just like the
-native OSD on the primary monitor.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Windows 11 (22H2, 23H2, 24H2, 25H2, 26H2+).</li>
-<li><strong>Tested environment:</strong> Only reliably tested by the author using Windhawk
-1.7.3 on Windows 11 26H2.</li>
-</ul>
-<h2>Related Mods</h2>
-<ul>
-<li><a href="https://windhawk.net/mods/volume-control-open-location">Volume control open location</a> moves the native OSD window itself to the mouse cursor monitor (or a chosen monitor), keeping it interactive and rendered at native DPI. If you only want a single interactive OSD on the cursor monitor, that mod is a better fit. This mod keeps the <strong>Only monitor with mouse cursor</strong> and <strong>Only monitor with active window</strong> modes so users who also want active-window targeting, <strong>Hide on fullscreen monitors</strong>, or <strong>Per-monitor include/exclude filtering</strong> can manage everything in one mod without running conflicting OSD mods.</li>
-</ul>
-<h2>Links</h2>
-<ul>
-<li>Source &amp; docs: https://github.com/stoilms/windhawk-multi-monitor-osd</li>
-</ul>
-]]></content>
-        <author>
-            <name>stoilms</name>
-            <uri>https://github.com/stoilms</uri>
         </author>
     </entry>
 </feed>

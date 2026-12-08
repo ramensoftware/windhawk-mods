@@ -20803,7 +20803,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796569372000,
+        "updated": 1796731438000,
         "users": 26
       },
       "metadata": {
@@ -20814,12 +20814,13 @@
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
         "description": "Locks taskbar icons in place so they can't be dragged into a new order by accident; toggle the lock from the taskbar's right-click menu",
         "github": "https://github.com/doctorleonardchurch",
+        "homepage": "https://github.com/doctorleonardchurch/taskbar-icon-lock",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0-only",
-        "name": "Taskbar icon lock",
-        "version": "1.0"
+        "name": "Taskbar Icon Lock",
+        "version": "1.0.1"
       }
     },
     "taskbar-icon-separators": {
