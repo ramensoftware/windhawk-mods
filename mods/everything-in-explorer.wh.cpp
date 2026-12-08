@@ -161,13 +161,46 @@ inline constexpr GUID IID_IShellFolderViewCB = {
 #define SFVM_VIEWRELEASE 12
 #endif
 
+#ifndef SFVM_GETEMPTYTEXT
+#define SFVM_GETEMPTYTEXT 105
+#endif
+
+#ifndef STR_FILE_SYS_BIND_DATA
+#define STR_FILE_SYS_BIND_DATA L"File System Bind Data"
+#endif
+
 constexpr GUID kPKEY_FMTID_Storage = {0xB725F130, 0x47EF, 0x101A, {0xA5, 0xF1, 0x02, 0x60, 0x8C, 0x9E, 0xEB, 0xAC}};
 constexpr GUID kPKEY_FMTID_ItemPath = {0xE3E0584C, 0xB788, 0x4A5A, {0xBB, 0x20, 0x7F, 0x5A, 0x44, 0xC9, 0xAC, 0xDD}};
+constexpr GUID kPKEY_FMTID_ItemFolderPathNarrow = {
+    0xDABD30ED, 0x0043, 0x4789, {0xA7, 0xF8, 0xD0, 0x13, 0xA4, 0x73, 0x66, 0x22}};
+constexpr GUID kPKEY_FMTID_PropList = {0xC9944A21, 0xA406, 0x48FE, {0x82, 0x25, 0xAE, 0xC7, 0xE2, 0x4C, 0x21, 0x1B}};
+constexpr GUID kPKEY_FMTID_StorageProvider = {
+    0xE77E90DF, 0x6271, 0x4F5B, {0x83, 0x4F, 0x2D, 0xD1, 0xF2, 0x45, 0xDD, 0xA4}};
 
+constexpr PROPERTYKEY kPKEY_ItemTypeText = {kPKEY_FMTID_Storage, 4};
 constexpr PROPERTYKEY kPKEY_ItemNameDisplay = {kPKEY_FMTID_Storage, 10};
 constexpr PROPERTYKEY kPKEY_Size = {kPKEY_FMTID_Storage, 12};
 constexpr PROPERTYKEY kPKEY_DateModified = {kPKEY_FMTID_Storage, 14};
+constexpr PROPERTYKEY kPKEY_DateCreated = {kPKEY_FMTID_Storage, 15};
+constexpr PROPERTYKEY kPKEY_ItemFolderPathDisplay = {kPKEY_FMTID_ItemPath, 6};
 constexpr PROPERTYKEY kPKEY_ItemPathDisplay = {kPKEY_FMTID_ItemPath, 7};
+constexpr PROPERTYKEY kPKEY_ItemFolderPathDisplayNarrow = {kPKEY_FMTID_ItemFolderPathNarrow, 100};
+constexpr PROPERTYKEY kPKEY_PropList_ContentViewModeForBrowse = {kPKEY_FMTID_PropList, 13};
+constexpr PROPERTYKEY kPKEY_PropList_ContentViewModeForSearch = {kPKEY_FMTID_PropList, 14};
+constexpr PROPERTYKEY kPKEY_LayoutPattern_ContentViewModeForBrowse = {kPKEY_FMTID_PropList, 500};
+constexpr PROPERTYKEY kPKEY_LayoutPattern_ContentViewModeForSearch = {kPKEY_FMTID_PropList, 501};
+constexpr PROPERTYKEY kPKEY_StorageProviderUIStatus = {kPKEY_FMTID_StorageProvider, 2};
+
+constexpr FOLDERTYPEID kFOLDERTYPEID_GenericSearchResults = {
+    0x7FDE1A1E, 0x8B31, 0x49A5, {0x93, 0xB8, 0x6B, 0xE1, 0x4C, 0xFA, 0x49, 0x43}};
+
+constexpr GUID kIID_IFolderType = {0x053B4A86, 0x0DC9, 0x40A3, {0xB7, 0xED, 0xBC, 0x6A, 0x2E, 0x95, 0x1F, 0x48}};
+
+MIDL_INTERFACE("053b4a86-0dc9-40a3-b7ed-bc6a2e951f48")
+IEverythingFolderType : public IUnknown {
+  public:
+    virtual HRESULT STDMETHODCALLTYPE GetFolderType(FOLDERTYPEID * pftid) = 0;
+};
 
 #define PKEY_ItemNameDisplay kPKEY_ItemNameDisplay
 #define PKEY_ItemPathDisplay kPKEY_ItemPathDisplay
@@ -1088,8 +1121,9 @@ class DirectoryInternTable {
         }
         m_dirs.push_back(std::move(utf8));
         const uint32_t rawId = static_cast<uint32_t>(m_dirs.size());
-        m_toId.emplace(std::string_view(m_dirs.back()), rawId);
-        return (static_cast<uint32_t>(m_generation) << 24) | rawId;
+        const uint32_t taggedId = (static_cast<uint32_t>(m_generation) << 24) | rawId;
+        m_toId.emplace(std::string_view(m_dirs.back()), taggedId);
+        return taggedId;
     }
 
     bool TryGetWide(uint32_t dirId, std::wstring& outDir) const {
@@ -1306,12 +1340,35 @@ bool GetPidlPath(PCUIDLIST_ABSOLUTE pidl, std::wstring& path) {
         }
         path.reserve(dir.size() + 1 + text.size());
         path = dir;
-        path.push_back(L'\\');
+        if (!path.empty() && path.back() != L'\\') {
+            path.push_back(L'\\');
+        }
         path += text;
     } else {
         path = std::move(text);
     }
     return esx::IsFileSystemPath(path);
+}
+
+bool GetPidlParentDir(PCUIDLIST_ABSOLUTE pidl, std::wstring& outDir) {
+    outDir.clear();
+    const auto* data = GetPidlItemData(pidl);
+    if (!data) {
+        return false;
+    }
+    if ((data->flags & kFlagInlinePath) == 0 && data->dirId != 0) {
+        return DirectoryInternTable::Instance().TryGetWide(data->dirId, outDir) && !outDir.empty();
+    }
+    std::wstring fullPath;
+    if (!GetPidlPath(pidl, fullPath)) {
+        return false;
+    }
+    const size_t slashPos = fullPath.find_last_of(L"\\/");
+    if (slashPos == std::wstring::npos || slashPos == 0) {
+        return false;
+    }
+    outDir = fullPath.substr(0, slashPos);
+    return !outDir.empty();
 }
 
 bool GetPidlIsFolder(PCUIDLIST_ABSOLUTE pidl, bool& isFolder) {
@@ -2141,6 +2198,7 @@ class CFolder final : public IShellFolder2,
                       public IObjectWithSite,
                       public IServiceProvider,
                       public IExplorerPaneVisibility,
+                      public IEverythingFolderType,
                       public IEverythingFolderInternal {
   public:
     static HRESULT Create(REFIID riid, void** ppv);
@@ -2304,6 +2362,7 @@ class CFolder final : public IShellFolder2,
 
     HRESULT STDMETHODCALLTYPE QueryService(REFGUID guidService, REFIID riid, void** ppv) override;
     HRESULT STDMETHODCALLTYPE GetPaneState(REFEXPLORERPANE ep, EXPLORERPANESTATE* peps) override;
+    HRESULT STDMETHODCALLTYPE GetFolderType(FOLDERTYPEID* pftid) override;
 
     enum class PidlFetchResult {
         Created,
@@ -2333,11 +2392,25 @@ class CFolder final : public IShellFolder2,
     std::wstring m_scopeDisplayName;
     std::shared_ptr<SearchSession> m_session;
 
+    static constexpr size_t kMaxParentFolderCache = 128;
+    mutable std::mutex m_parentCacheMutex;
+    std::deque<std::wstring> m_parentCacheOrder;
+    std::unordered_map<std::wstring, ComPtr<IShellFolder2>> m_parentCache;
+
     void EnsureSessionBinding();
     ComPtr<IFolderView2> GetActiveFolderView2() const;
+    ComPtr<IShellFolder2> GetOrCacheParentFolder(const std::wstring& dirPath);
+    HRESULT DelegateGetDetailsEx(PCUITEMID_CHILD pidl, const SHCOLUMNID* pscid, VARIANT* pv);
 };
 
 CFolder::~CFolder() {
+    {
+        std::unordered_map<std::wstring, ComPtr<IShellFolder2>> oldParentCache;
+        std::deque<std::wstring> oldOrder;
+        std::lock_guard<std::mutex> lock(m_parentCacheMutex);
+        oldParentCache.swap(m_parentCache);
+        oldOrder.swap(m_parentCacheOrder);
+    }
     bool becameEmpty = false;
     {
         std::lock_guard<std::mutex> lock(g_liveFoldersMutex);
@@ -2394,6 +2467,8 @@ HRESULT STDMETHODCALLTYPE CFolder::QueryInterface(REFIID riid, void** ppv) {
         *ppv = static_cast<IServiceProvider*>(this);
     } else if (IsEqualIID(riid, IID_IExplorerPaneVisibility)) {
         *ppv = static_cast<IExplorerPaneVisibility*>(this);
+    } else if (IsEqualIID(riid, kIID_IFolderType)) {
+        *ppv = static_cast<IEverythingFolderType*>(this);
     } else if (IsEqualIID(riid, IID_IEverythingFolderInternal)) {
         *ppv = static_cast<IEverythingFolderInternal*>(this);
     } else {
@@ -3086,76 +3161,343 @@ HRESULT STDMETHODCALLTYPE CFolder::GetAttributesOf(UINT cidl, PCUITEMID_CHILD_AR
         }
     }
 
-    bool hasFolder = false;
-    bool hasFile = false;
+    bool allFolders = true;
+    bool allFiles = true;
+    bool anyValid = false;
     for (UINT i = 0; i < cidl; ++i) {
         bool isFolder = false;
         if (GetPidlIsFolder(apidl[i], isFolder)) {
-            if (isFolder)
-                hasFolder = true;
-            else
-                hasFile = true;
+            anyValid = true;
+            if (isFolder) {
+                allFiles = false;
+            } else {
+                allFolders = false;
+            }
+        } else {
+            allFolders = false;
+            allFiles = false;
         }
     }
 
-    SFGAOF attrs = SFGAO_FILESYSTEM | SFGAO_CANCOPY | SFGAO_CANMOVE | SFGAO_CANLINK |
-                   SFGAO_CANDELETE | SFGAO_HASPROPSHEET | SFGAO_DROPTARGET;
-    if (hasFolder) {
-        attrs |= (SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER);
-    }
-    if (hasFile) {
-        attrs |= (SFGAO_STREAM | SFGAO_STORAGE);
+    SFGAOF attrs = SFGAO_FILESYSTEM | SFGAO_CANCOPY | SFGAO_CANMOVE | SFGAO_CANLINK | SFGAO_CANDELETE |
+                   SFGAO_HASPROPSHEET;
+    if (anyValid && allFolders) {
+        attrs |= (SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER | SFGAO_STORAGE | SFGAO_STORAGEANCESTOR |
+                  SFGAO_FILESYSANCESTOR | SFGAO_DROPTARGET);
+    } else if (anyValid && allFiles) {
+        attrs |= SFGAO_STREAM;
     }
     *rgfInOut &= attrs;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE CFolder::GetUIObjectOf(HWND /*hwndOwner*/, UINT cidl,
-                                                 PCUITEMID_CHILD_ARRAY apidl, REFIID riid,
-                                                 UINT*, void** ppv) {
+class CFileSystemBindData final : public IFileSystemBindData {
+  public:
+    explicit CFileSystemBindData(const WIN32_FIND_DATAW& fd) noexcept : m_fd(fd) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) {
+            return E_POINTER;
+        }
+        *ppv = nullptr;
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_IFileSystemBindData)) {
+            *ppv = static_cast<IFileSystemBindData*>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return static_cast<ULONG>(::InterlockedIncrement(&m_ref));
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG ref = static_cast<ULONG>(::InterlockedDecrement(&m_ref));
+        if (ref == 0) {
+            delete this;
+        }
+        return ref;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetFindData(const WIN32_FIND_DATAW* pfd) override {
+        if (!pfd) {
+            return E_POINTER;
+        }
+        m_fd = *pfd;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetFindData(WIN32_FIND_DATAW* pfd) override {
+        if (!pfd) {
+            return E_POINTER;
+        }
+        *pfd = m_fd;
+        return S_OK;
+    }
+
+  private:
+    LONG m_ref = 1;
+    WIN32_FIND_DATAW m_fd{};
+};
+
+static const wchar_t* GetUiObjectRiidTag(REFIID riid) noexcept {
+    if (IsEqualIID(riid, IID_IContextMenu) || IsEqualIID(riid, IID_IContextMenu2) ||
+        IsEqualIID(riid, IID_IContextMenu3)) {
+        return L"IContextMenu";
+    }
+    if (IsEqualIID(riid, IID_IDataObject)) {
+        return L"IDataObject";
+    }
+    if (IsEqualIID(riid, IID_IExtractIconW)) {
+        return L"IExtractIconW";
+    }
+    if (IsEqualIID(riid, IID_IExtractIconA)) {
+        return L"IExtractIconA";
+    }
+    if (IsEqualIID(riid, IID_IQueryInfo)) {
+        return L"IQueryInfo";
+    }
+    if (IsEqualIID(riid, IID_IDropTarget)) {
+        return L"IDropTarget";
+    }
+    if (IsEqualIID(riid, IID_IQueryAssociations)) {
+        return L"IQueryAssociations";
+    }
+    return L"Other";
+}
+
+static PIDLIST_ABSOLUTE ParsePathToPidl(const std::wstring& path, bool isFolder = false,
+                                        bool allowSimpleFallback = false, HRESULT* outHr = nullptr,
+                                        DWORD* outAttrErr = nullptr) {
+    if (outHr) {
+        *outHr = E_INVALIDARG;
+    }
+    if (outAttrErr) {
+        *outAttrErr = ERROR_SUCCESS;
+    }
+    if (path.empty()) {
+        return nullptr;
+    }
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    const HRESULT hrDirect = ::SHParseDisplayName(path.c_str(), nullptr, &pidl, 0, nullptr);
+    if (outHr) {
+        *outHr = hrDirect;
+    }
+    if (SUCCEEDED(hrDirect) && pidl) {
+        return pidl;
+    }
+
+    const bool isLocalDrivePath = (path.size() >= 3 && path[1] == L':' && path[2] == L'\\');
+    const std::wstring extPath = isLocalDrivePath ? (L"\\\\?\\" + path) : path;
+
+    // Fallback 1: resolve 8.3 short path via \\?\ prefix (long paths on 8.3-enabled volumes)
+    if (isLocalDrivePath) {
+        const DWORD needed = ::GetShortPathNameW(extPath.c_str(), nullptr, 0);
+        if (needed > 0 && needed < 32768) {
+            std::wstring shortPath(needed, L'\0');
+            const DWORD written = ::GetShortPathNameW(extPath.c_str(), shortPath.data(), needed);
+            if (written > 0 && written < needed) {
+                shortPath.resize(written);
+                if (shortPath.rfind(L"\\\\?\\", 0) == 0) {
+                    shortPath.erase(0, 4);
+                }
+                if (shortPath != path &&
+                    SUCCEEDED(::SHParseDisplayName(shortPath.c_str(), nullptr, &pidl, 0, nullptr)) && pidl) {
+                    if (outHr) {
+                        *outHr = S_OK;
+                    }
+                    return pidl;
+                }
+            }
+        }
+    }
+
+    // Fallback 2: IBindCtx + STR_FILE_SYS_BIND_DATA (handles long paths without 8.3,
+    // reparse points, and read-only icon/tooltip resolution for stale/offline entries)
+    WIN32_FIND_DATAW fd{};
+    bool hasFindData = false;
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    if (::GetFileAttributesExW(extPath.c_str(), GetFileExInfoStandard, &fad)) {
+        fd.dwFileAttributes = fad.dwFileAttributes;
+        fd.ftCreationTime = fad.ftCreationTime;
+        fd.ftLastAccessTime = fad.ftLastAccessTime;
+        fd.ftLastWriteTime = fad.ftLastWriteTime;
+        fd.nFileSizeHigh = fad.nFileSizeHigh;
+        fd.nFileSizeLow = fad.nFileSizeLow;
+        hasFindData = true;
+    } else {
+        const DWORD attrErr = ::GetLastError();
+        if (outAttrErr) {
+            *outAttrErr = attrErr;
+        }
+        if (allowSimpleFallback) {
+            fd.dwFileAttributes = isFolder ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+            hasFindData = true;
+        }
+    }
+
+    if (hasFindData) {
+        const size_t slashPos = path.find_last_of(L"\\/");
+        const std::wstring_view fileName =
+            (slashPos != std::wstring::npos && slashPos + 1 < path.size())
+                ? std::wstring_view(path).substr(slashPos + 1)
+                : std::wstring_view(path);
+        const size_t copyLen = std::min(fileName.size(), static_cast<size_t>(MAX_PATH - 1));
+        std::memcpy(fd.cFileName, fileName.data(), copyLen * sizeof(wchar_t));
+        fd.cFileName[copyLen] = L'\0';
+
+        ComPtr<IBindCtx> spBindCtx;
+        if (SUCCEEDED(::CreateBindCtx(0, &spBindCtx)) && spBindCtx) {
+            ComPtr<IFileSystemBindData> spBindData;
+            *spBindData.Put() = new CFileSystemBindData(fd);
+            if (SUCCEEDED(spBindCtx->RegisterObjectParam(const_cast<LPOLESTR>(STR_FILE_SYS_BIND_DATA),
+                                                         spBindData.Get()))) {
+                const HRESULT hrBind = ::SHParseDisplayName(path.c_str(), spBindCtx.Get(), &pidl, 0, nullptr);
+                if (SUCCEEDED(hrBind) && pidl) {
+                    if (outHr) {
+                        *outHr = S_OK;
+                    }
+                    return pidl;
+                }
+            }
+        }
+    }
+    return nullptr;
+}
+
+HRESULT STDMETHODCALLTYPE CFolder::GetUIObjectOf(HWND hwndOwner, UINT cidl, PCUITEMID_CHILD_ARRAY apidl, REFIID riid,
+                                                 UINT* rgfReserved, void** ppv) {
     if (!ppv)
         return E_POINTER;
     *ppv = nullptr;
     if (cidl == 0 || !apidl)
         return E_INVALIDARG;
 
-    std::vector<PIDLIST_ABSOLUTE> validPidls;
-    validPidls.reserve(cidl);
-    for (UINT i = 0; i < cidl; ++i) {
-        std::wstring path;
-        if (GetPidlPath(apidl[i], path)) {
-            PIDLIST_ABSOLUTE pidl = nullptr;
-            if (SUCCEEDED(::SHParseDisplayName(path.c_str(), nullptr, &pidl, 0, nullptr)) && pidl) {
-                validPidls.push_back(pidl);
+    {
+        std::wstring scopeLabel;
+        if (GetScopePidlLabel(apidl[0], scopeLabel)) {
+            return E_NOINTERFACE;
+        }
+    }
+
+    const bool isExtractIcon = IsEqualIID(riid, IID_IExtractIconW) || IsEqualIID(riid, IID_IExtractIconA);
+    const bool isIconOrInfo = isExtractIcon || IsEqualIID(riid, IID_IQueryInfo);
+
+    // Fast path for single-item UI objects: reuse cached parent IShellFolder2
+    if (cidl == 1) {
+        const auto* itemData = GetPidlItemData(apidl[0]);
+        std::wstring dir;
+        std::wstring name;
+        if (itemData && GetPidlParentDir(apidl[0], dir) && GetPidlName(itemData, name)) {
+            ComPtr<IShellFolder2> spParent = GetOrCacheParentFolder(dir);
+            if (spParent) {
+                PIDLIST_RELATIVE pidlChild = nullptr;
+                if (SUCCEEDED(spParent->ParseDisplayName(nullptr, nullptr, const_cast<LPWSTR>(name.c_str()), nullptr,
+                                                         &pidlChild, nullptr)) &&
+                    pidlChild) {
+                    PCUITEMID_CHILD childConst = pidlChild;
+                    const HRESULT hrDirect =
+                        spParent->GetUIObjectOf(hwndOwner, 1, &childConst, riid, rgfReserved, ppv);
+                    ::CoTaskMemFree(pidlChild);
+                    if (SUCCEEDED(hrDirect) && *ppv) {
+                        return hrDirect;
+                    }
+                }
             }
         }
     }
 
-    if (validPidls.empty())
-        return E_FAIL;
+    std::vector<PIDLIST_ABSOLUTE> validPidls;
+    validPidls.reserve(cidl);
+    std::wstring firstFailedPath;
+    bool firstFailedIsFolder = false;
+    HRESULT firstFailedHr = E_FAIL;
+    DWORD firstFailedAttrErr = ERROR_SUCCESS;
 
-    ComPtr<IShellItemArray> spItemArray;
-    HRESULT hr = ::SHCreateShellItemArrayFromIDLists(
-        static_cast<UINT>(validPidls.size()),
-        const_cast<LPCITEMIDLIST*>(validPidls.data()),
-        &spItemArray);
-
-    for (auto* p : validPidls) {
-        if (p)
-            ::CoTaskMemFree(p);
+    for (UINT i = 0; i < cidl; ++i) {
+        std::wstring path;
+        bool isFolder = false;
+        GetPidlIsFolder(apidl[i], isFolder);
+        if (GetPidlPath(apidl[i], path)) {
+            HRESULT parseHr = E_FAIL;
+            DWORD attrErr = ERROR_SUCCESS;
+            if (PIDLIST_ABSOLUTE pidl = ParsePathToPidl(path, isFolder, isIconOrInfo, &parseHr, &attrErr)) {
+                validPidls.push_back(pidl);
+            } else if (firstFailedPath.empty()) {
+                firstFailedPath = std::move(path);
+                firstFailedIsFolder = isFolder;
+                firstFailedHr = parseHr;
+                firstFailedAttrErr = attrErr;
+            }
+        }
     }
 
-    if (FAILED(hr) || !spItemArray)
+    auto freeValidPidls = [&validPidls]() {
+        for (auto* p : validPidls) {
+            if (p) {
+                ::CoTaskMemFree(p);
+            }
+        }
+        validPidls.clear();
+    };
+
+    if (validPidls.empty()) {
+        if (cidl == 1 && isExtractIcon && !firstFailedPath.empty()) {
+            const DWORD fileAttrs = firstFailedIsFolder ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+            const HRESULT hrIcon = ::SHCreateFileExtractIconW(firstFailedPath.c_str(), fileAttrs, riid, ppv);
+            if (SUCCEEDED(hrIcon) && *ppv) {
+                return hrIcon;
+            }
+        }
+        static std::atomic<ULONGLONG> s_lastUiObjFailTick{0};
+        static std::atomic<size_t> s_lastUiObjFailLen{0};
+        const ULONGLONG now = ::GetTickCount64();
+        const ULONGLONG prevTick = s_lastUiObjFailTick.load(std::memory_order_relaxed);
+        const size_t prevLen = s_lastUiObjFailLen.load(std::memory_order_relaxed);
+        if (firstFailedPath.size() != prevLen || (now - prevTick) >= 5000ULL) {
+            s_lastUiObjFailTick.store(now, std::memory_order_relaxed);
+            s_lastUiObjFailLen.store(firstFailedPath.size(), std::memory_order_relaxed);
+            Log(L"[UIOBJ] GetUIObjectOf failed to resolve PIDL (cidl=%u, pathLen=%zu, hr=0x%08X, attrErr=%lu, riid=%s)",
+                cidl, firstFailedPath.size(), firstFailedHr, firstFailedAttrErr, GetUiObjectRiidTag(riid));
+        }
+        return FAILED(firstFailedHr) ? firstFailedHr : E_FAIL;
+    }
+
+    if (validPidls.size() == 1) {
+        ComPtr<IShellFolder> spParent;
+        PCUITEMID_CHILD pidlChild = nullptr;
+        if (SUCCEEDED(::SHBindToParent(validPidls[0], IID_PPV_ARGS(&spParent), &pidlChild)) && spParent && pidlChild) {
+            const HRESULT hrDirect = spParent->GetUIObjectOf(hwndOwner, 1, &pidlChild, riid, rgfReserved, ppv);
+            if (SUCCEEDED(hrDirect) && *ppv) {
+                freeValidPidls();
+                return hrDirect;
+            }
+        }
+    }
+
+    ComPtr<IShellItemArray> spItemArray;
+    HRESULT hr = ::SHCreateShellItemArrayFromIDLists(static_cast<UINT>(validPidls.size()),
+                                                     const_cast<LPCITEMIDLIST*>(validPidls.data()), &spItemArray);
+    freeValidPidls();
+
+    if (FAILED(hr) || !spItemArray) {
+        Log(L"[UIOBJ] SHCreateShellItemArrayFromIDLists failed (cidl=%u, hr=0x%08X)", cidl, hr);
         return E_FAIL;
+    }
 
     if (IsEqualIID(riid, IID_IContextMenu) || IsEqualIID(riid, IID_IContextMenu2) ||
         IsEqualIID(riid, IID_IContextMenu3)) {
-        return spItemArray->BindToHandler(nullptr, BHID_SFUIObject, riid, ppv);
+        hr = spItemArray->BindToHandler(nullptr, BHID_SFUIObject, riid, ppv);
+    } else if (IsEqualIID(riid, IID_IDataObject)) {
+        hr = spItemArray->BindToHandler(nullptr, BHID_DataObject, riid, ppv);
+    } else {
+        hr = spItemArray->BindToHandler(nullptr, BHID_SFUIObject, riid, ppv);
     }
-    if (IsEqualIID(riid, IID_IDataObject)) {
-        return spItemArray->BindToHandler(nullptr, BHID_DataObject, riid, ppv);
+    if (FAILED(hr) && hr != E_NOTIMPL && hr != E_NOINTERFACE) {
+        Log(L"[UIOBJ] BindToHandler failed (cidl=%u, hr=0x%08X)", cidl, hr);
     }
-    return spItemArray->BindToHandler(nullptr, BHID_SFUIObject, riid, ppv);
+    return hr;
 }
 
 HRESULT STDMETHODCALLTYPE CFolder::GetDisplayNameOf(PCUITEMID_CHILD pidl, SHGDNF uFlags, STRRET* pName) {
@@ -3243,6 +3585,90 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDefaultColumnState(UINT, SHCOLSTATEF* pcsF
     return S_OK;
 }
 
+ComPtr<IShellFolder2> CFolder::GetOrCacheParentFolder(const std::wstring& dirPath) {
+    if (dirPath.empty() || g_unloading.load(std::memory_order_acquire)) {
+        return nullptr;
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_parentCacheMutex);
+        auto it = m_parentCache.find(dirPath);
+        if (it != m_parentCache.end()) {
+            return it->second;
+        }
+    }
+    PIDLIST_ABSOLUTE pidlDir = ParsePathToPidl(dirPath, true);
+    if (!pidlDir) {
+        return nullptr;
+    }
+    ComPtr<IShellFolder2> spParent;
+    const HRESULT hr = ::SHBindToObject(nullptr, pidlDir, nullptr, IID_PPV_ARGS(&spParent));
+    ::CoTaskMemFree(pidlDir);
+    if (FAILED(hr) || !spParent) {
+        return nullptr;
+    }
+    ComPtr<IShellFolder2> evicted;
+    {
+        std::lock_guard<std::mutex> lock(m_parentCacheMutex);
+        auto [it, inserted] = m_parentCache.try_emplace(dirPath, spParent);
+        if (inserted) {
+            m_parentCacheOrder.push_back(dirPath);
+            if (m_parentCacheOrder.size() > kMaxParentFolderCache) {
+                const std::wstring oldest = std::move(m_parentCacheOrder.front());
+                m_parentCacheOrder.pop_front();
+                auto oldIt = m_parentCache.find(oldest);
+                if (oldIt != m_parentCache.end()) {
+                    evicted = std::move(oldIt->second);
+                    m_parentCache.erase(oldIt);
+                }
+            }
+        }
+    }
+    return spParent;
+}
+
+HRESULT CFolder::DelegateGetDetailsEx(PCUITEMID_CHILD pidl, const SHCOLUMNID* pscid, VARIANT* pv) {
+    if (!pscid || !pv || g_unloading.load(std::memory_order_acquire)) {
+        return E_FAIL;
+    }
+    const auto* itemData = GetPidlItemData(pidl);
+    if (!itemData) {
+        return E_INVALIDARG;
+    }
+    std::wstring dir;
+    std::wstring name;
+    if (GetPidlParentDir(pidl, dir) && GetPidlName(itemData, name)) {
+        ComPtr<IShellFolder2> spParent = GetOrCacheParentFolder(dir);
+        if (spParent) {
+            PIDLIST_RELATIVE pidlChild = nullptr;
+            if (SUCCEEDED(spParent->ParseDisplayName(nullptr, nullptr, const_cast<LPWSTR>(name.c_str()), nullptr,
+                                                     &pidlChild, nullptr)) &&
+                pidlChild) {
+                const HRESULT hr = spParent->GetDetailsEx(pidlChild, pscid, pv);
+                ::CoTaskMemFree(pidlChild);
+                if (SUCCEEDED(hr)) {
+                    return hr;
+                }
+            }
+        }
+    }
+    std::wstring fullPath;
+    if (!GetPidlPath(pidl, fullPath)) {
+        return E_FAIL;
+    }
+    PIDLIST_ABSOLUTE pidlFull = ParsePathToPidl(fullPath);
+    if (!pidlFull) {
+        return E_FAIL;
+    }
+    ComPtr<IShellFolder2> spParent;
+    PCUITEMID_CHILD pidlChild = nullptr;
+    HRESULT hr = E_FAIL;
+    if (SUCCEEDED(::SHBindToParent(pidlFull, IID_PPV_ARGS(&spParent), &pidlChild)) && spParent && pidlChild) {
+        hr = spParent->GetDetailsEx(pidlChild, pscid, pv);
+    }
+    ::CoTaskMemFree(pidlFull);
+    return hr;
+}
+
 HRESULT STDMETHODCALLTYPE CFolder::GetDetailsEx(PCUITEMID_CHILD pidl, const SHCOLUMNID* pscid, VARIANT* pv) {
     if (!pscid || !pv)
         return E_POINTER;
@@ -3251,6 +3677,8 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDetailsEx(PCUITEMID_CHILD pidl, const SHCO
     const auto* itemData = GetPidlItemData(pidl);
     if (!itemData)
         return E_INVALIDARG;
+
+    const bool isFolder = (itemData->flags & kFlagIsFolder) != 0;
 
     if (IsEqualPropertyKey(*pscid, PKEY_ItemNameDisplay)) {
         std::wstring name;
@@ -3270,8 +3698,39 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDetailsEx(PCUITEMID_CHILD pidl, const SHCO
         V_BSTR(pv) = ::SysAllocString(path.c_str());
         return V_BSTR(pv) ? S_OK : E_OUTOFMEMORY;
     }
+    if (IsEqualPropertyKey(*pscid, kPKEY_PropList_ContentViewModeForBrowse) ||
+        IsEqualPropertyKey(*pscid, kPKEY_PropList_ContentViewModeForSearch)) {
+        const wchar_t* propList =
+            isFolder ? L"prop:~System.ItemNameDisplay;System.DateModified;~System.ItemFolderPathDisplay"
+                     : L"prop:~System.ItemNameDisplay;~System.ItemFolderPathDisplay;~System.LayoutPattern.PlaceHolder;"
+                       L"~System.LayoutPattern.PlaceHolder;System.ItemTypeText;System.DateModified;System.Size";
+        V_VT(pv) = VT_BSTR;
+        V_BSTR(pv) = ::SysAllocString(propList);
+        return V_BSTR(pv) ? S_OK : E_OUTOFMEMORY;
+    }
+    if (IsEqualPropertyKey(*pscid, kPKEY_LayoutPattern_ContentViewModeForBrowse) ||
+        IsEqualPropertyKey(*pscid, kPKEY_LayoutPattern_ContentViewModeForSearch)) {
+        const wchar_t* pattern = isFolder ? L"alpha" : L"delta";
+        V_VT(pv) = VT_BSTR;
+        V_BSTR(pv) = ::SysAllocString(pattern);
+        return V_BSTR(pv) ? S_OK : E_OUTOFMEMORY;
+    }
+    if (IsEqualPropertyKey(*pscid, kPKEY_ItemFolderPathDisplay) ||
+        IsEqualPropertyKey(*pscid, kPKEY_ItemFolderPathDisplayNarrow)) {
+        if (SUCCEEDED(DelegateGetDetailsEx(pidl, pscid, pv)) && V_VT(pv) != VT_EMPTY) {
+            return S_OK;
+        }
+        ::VariantClear(pv);
+        std::wstring dir;
+        if (!GetPidlParentDir(pidl, dir)) {
+            return E_FAIL;
+        }
+        V_VT(pv) = VT_BSTR;
+        V_BSTR(pv) = ::SysAllocString(dir.c_str());
+        return V_BSTR(pv) ? S_OK : E_OUTOFMEMORY;
+    }
     if (IsEqualPropertyKey(*pscid, kPKEY_Size)) {
-        if ((itemData->flags & kFlagIsFolder) != 0) {
+        if (isFolder) {
             return E_NOTIMPL;
         }
         V_VT(pv) = VT_UI8;
@@ -3290,6 +3749,11 @@ HRESULT STDMETHODCALLTYPE CFolder::GetDetailsEx(PCUITEMID_CHILD pidl, const SHCO
             return S_OK;
         }
         return E_FAIL;
+    }
+    if (IsEqualPropertyKey(*pscid, kPKEY_StorageProviderUIStatus) ||
+        IsEqualPropertyKey(*pscid, kPKEY_ItemTypeText) ||
+        IsEqualPropertyKey(*pscid, kPKEY_DateCreated)) {
+        return DelegateGetDetailsEx(pidl, pscid, pv);
     }
     return E_NOTIMPL;
 }
@@ -3489,6 +3953,14 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
         }
         break;
 
+    case SFVM_GETEMPTYTEXT:
+        if (lParam && wParam > 0) {
+            const std::wstring emptyText = LoadMuiString(L"@shell32.dll,-32811", L"No items match your search.");
+            ::StringCchCopyW(reinterpret_cast<PWSTR>(lParam), static_cast<size_t>(wParam), emptyText.c_str());
+            return S_OK;
+        }
+        break;
+
     default:
         break;
     }
@@ -3516,6 +3988,14 @@ HRESULT STDMETHODCALLTYPE CFolder::GetPaneState(REFEXPLORERPANE ep, EXPLORERPANE
         return S_OK;
     }
     *peps = EPS_DONTCARE;
+    return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE CFolder::GetFolderType(FOLDERTYPEID* pftid) {
+    if (!pftid) {
+        return E_POINTER;
+    }
+    *pftid = kFOLDERTYPEID_GenericSearchResults;
     return S_OK;
 }
 
@@ -4168,6 +4648,50 @@ HRESULT STDAPICALLTYPE Hook_SHCoCreateInstance(PCWSTR pszCLSID, const CLSID* pcl
         return hr;
     }
     return pOriginalSHCoCreateInstance(pszCLSID, pclsid, pUnkOuter, riid, ppv);
+}
+
+static bool IsEverythingRegItemPidl(PCIDLIST_ABSOLUTE pidl) {
+    if (!pidl || pidl->mkid.cb < 4 + sizeof(CLSID)) {
+        return false;
+    }
+    const auto* bytes = reinterpret_cast<const BYTE*>(pidl);
+    if (bytes[2] == 0x1F) {
+        CLSID clsid{};
+        memcpy(&clsid, bytes + 4, sizeof(CLSID));
+        return ::IsEqualCLSID(clsid, CLSID_EverythingSearchFolder) != FALSE;
+    }
+    return false;
+}
+
+using PFN_SHChangeNotifyRegister = ULONG(WINAPI*)(HWND, int, LONG, UINT, int, const SHChangeNotifyEntry*);
+PFN_SHChangeNotifyRegister pOriginalSHChangeNotifyRegister = nullptr;
+
+ULONG WINAPI Hook_SHChangeNotifyRegister(HWND hwnd, int fSources, LONG fEvents, UINT wMsg, int cEntries,
+                                         const SHChangeNotifyEntry* pshcne) {
+    if (cEntries > 0 && pshcne) {
+        bool hasOurPidl = false;
+        for (int i = 0; i < cEntries; ++i) {
+            if (IsEverythingRegItemPidl(pshcne[i].pidl)) {
+                hasOurPidl = true;
+                break;
+            }
+        }
+        if (hasOurPidl) {
+            std::vector<SHChangeNotifyEntry> filtered;
+            filtered.reserve(static_cast<size_t>(cEntries));
+            for (int i = 0; i < cEntries; ++i) {
+                if (!IsEverythingRegItemPidl(pshcne[i].pidl)) {
+                    filtered.push_back(pshcne[i]);
+                }
+            }
+            if (filtered.empty()) {
+                return 0;
+            }
+            return pOriginalSHChangeNotifyRegister(hwnd, fSources, fEvents, wMsg, static_cast<int>(filtered.size()),
+                                                   filtered.data());
+        }
+    }
+    return pOriginalSHChangeNotifyRegister(hwnd, fSources, fEvents, wMsg, cEntries, pshcne);
 }
 
 static ComPtr<IEverythingFolderInternal> GetEverythingFolderFromFolderView(IFolderView* pFolderView) {
@@ -5204,6 +5728,13 @@ BOOL Wh_ModInit() {
                                        reinterpret_cast<void**>(&pOriginalIUnknown_QueryService));
     }
 
+    void* pSHChangeNotifyRegister =
+        ResolveProcAddress(L"windows.storage.dll", L"shell32.dll", "SHChangeNotifyRegister");
+    if (pSHChangeNotifyRegister) {
+        WindhawkUtils::SetFunctionHook(pSHChangeNotifyRegister, reinterpret_cast<void*>(Hook_SHChangeNotifyRegister),
+                                       reinterpret_cast<void**>(&pOriginalSHChangeNotifyRegister));
+    }
+
     HMODULE hShell32 = ::GetModuleHandleW(L"shell32.dll");
     if (!hShell32) {
         Wh_Log(L"[INIT] Failed to get module handle for shell32.dll");
@@ -5305,14 +5836,6 @@ void Wh_ModBeforeUninit() {
         }
         RunFromWindowThread(hTab, [&folder, hTab]() {
             ::EndMenu();
-            HWND hRoot = ::GetAncestor(hTab, GA_ROOT);
-            if (hRoot && ::IsWindow(hRoot)) {
-                HWND hPopup = ::GetLastActivePopup(hRoot);
-                if (hPopup && hPopup != hRoot && ::IsWindow(hPopup)) {
-                    ::SendMessageTimeoutW(hPopup, WM_CANCELMODE, 0, 0, SMTO_ABORTIFHUNG, 500, nullptr);
-                    ::PostMessageW(hPopup, WM_CLOSE, 0, 0);
-                }
-            }
             ComPtr<IShellBrowser> spBrowser;
             ComPtr<IServiceProvider> spSiteSp;
             if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
@@ -5349,9 +5872,8 @@ void Wh_ModBeforeUninit() {
             }
             if (FAILED(hrNav)) {
                 Wh_Log(L"[UNINIT] Failed to navigate tab %p away from results view (hr=0x%08X)", hTab, hrNav);
-                if (hRoot && ::IsWindow(hRoot)) {
-                    ::PostMessageW(hRoot, WM_CLOSE, 0, 0);
-                }
+            } else {
+                Log(L"[UNINIT] Navigated tab %p away from results view (hr=0x%08X)", hTab, hrNav);
             }
         });
     }
@@ -5360,6 +5882,10 @@ void Wh_ModBeforeUninit() {
         if (::IsWindow(hTab)) {
             ::SendMessageTimeoutW(hTab, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 5000, nullptr);
         }
+    }
+    const HWND hIpcWnd = g_ipcSlot.hWnd;
+    if (hIpcWnd && ::IsWindow(hIpcWnd)) {
+        ::SendMessageTimeoutW(hIpcWnd, WM_EVERYTHING_UPDATE_SHCHANGE, 0, 0, SMTO_ABORTIFHUNG, 2000, nullptr);
     }
 }
 
@@ -5407,6 +5933,10 @@ void Wh_ModUninit() {
         Wh_Log(L"[UNINIT] %ld COM object(s) still alive after wait (folders=%ld, enums=%ld, factories=%ld)",
                remainingObjects, g_liveFolderCount.load(std::memory_order_relaxed),
                g_liveEnumCount.load(std::memory_order_relaxed), g_liveFactoryCount.load(std::memory_order_relaxed));
+    } else {
+        Log(L"[UNINIT] All COM objects released cleanly (folders=%ld, enums=%ld, factories=%ld)",
+            g_liveFolderCount.load(std::memory_order_relaxed), g_liveEnumCount.load(std::memory_order_relaxed),
+            g_liveFactoryCount.load(std::memory_order_relaxed));
     }
     DirectoryInternTable::Instance().Clear();
 
