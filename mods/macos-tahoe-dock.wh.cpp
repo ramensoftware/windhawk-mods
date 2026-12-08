@@ -115,6 +115,12 @@ changes the taskbar background.
 
 ## Notes
 * Brightness control works on laptops with an internal display.
+* Some controls change Windows settings that stay changed after the mod is
+  turned off, as if you had changed them in Settings: the Dark mode switch
+  (app and system theme), the brightness slider (the active power plan's
+  brightness for the current power source), joining a Wi-Fi network (saves its
+  profile) and the Wi-Fi / Bluetooth switches. The taskbar's auto-hide state is
+  put back when the mod is turned off.
 * Turning Wi-Fi / Bluetooth on or off may need the radio permission; if it is
   refused, the matching Settings page opens instead.
 * Apple and macOS are trademarks of Apple Inc. This mod is not affiliated with
@@ -307,6 +313,8 @@ changes the taskbar background.
 #include <deque>
 #include <thread>
 #include <unordered_set>
+#include <optional>
+#include <functional>
 #include <initializer_list>
 #include <chrono>
 #include <windowsx.h>
@@ -545,7 +553,7 @@ void LoadSettings() {
 ////////////////////////////////////////////////////////////////////////////////
 // Small helpers
 
-// Diagnostics, also written to %TEMP%\macos-tahoe-dock.log.
+// Diagnostics, to the Windhawk log.
 void DiagLog(PCWSTR fmt, ...) {
     WCHAR buf[1024];
     va_list args;
@@ -553,35 +561,6 @@ void DiagLog(PCWSTR fmt, ...) {
     _vsnwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE, fmt, args);
     va_end(args);
     Wh_Log(L"%s", buf);
-
-#ifdef MACDOCK_FILE_LOG  // Development builds only: also append to %TEMP%.
-    WCHAR path[MAX_PATH];
-    DWORD n = GetTempPathW(MAX_PATH, path);
-    if (!n || n > MAX_PATH - 32) {
-        return;
-    }
-    wcscat_s(path, L"macos-tahoe-dock.log");
-    HANDLE f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) {
-        return;
-    }
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-    WCHAR line[1200];
-    int len = _snwprintf_s(line, ARRAYSIZE(line), _TRUNCATE,
-                           L"%02d:%02d:%02d.%03d [%u] %s\r\n", st.wHour,
-                           st.wMinute, st.wSecond, st.wMilliseconds,
-                           GetCurrentThreadId(), buf);
-    if (len > 0) {
-        char utf8[3600];
-        int bytes = WideCharToMultiByte(CP_UTF8, 0, line, len, utf8,
-                                        sizeof(utf8), nullptr, nullptr);
-        DWORD written;
-        WriteFile(f, utf8, bytes, &written, nullptr);
-    }
-    CloseHandle(f);
-#endif
 }
 
 double NowSec() {
@@ -761,20 +740,33 @@ FrameHeight_t TaskbarHost_FrameHeight;
 using Decref_t = void(WINAPI*)(void* pThis);
 Decref_t std__Ref_count_base__Decref;
 
-size_t g_taskbarElementOffset = 0x48;
+size_t g_taskbarElementOffset = 0x10;
 
+// The offset of the taskbar element in TaskbarHost, read from the start of
+// TaskbarHost::FrameHeight (as in the Taskbar height and icon size mods).
 void DetectTaskbarElementOffset() {
-    // TaskbarHost::FrameHeight starts with:
-    //   48 83 EC xx   sub rsp, xx
-    //   48 83 C1 yy   add rcx, yy   <- offset of the taskbar element
+#if defined(_M_X64)
+    // 48:83EC 28 | sub rsp,28
+    // 48:83C1 48 | add rcx,48
     const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight;
-    if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
         b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
         g_taskbarElementOffset = b[7];
     } else {
-        Wh_Log(L"Unknown TaskbarHost::FrameHeight prologue, using 0x%zX",
-               g_taskbarElementOffset);
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
     }
+#elif defined(_M_ARM64)
+    // pacibsp / stp fp, lr, [sp, #-0x10]! / mov fp, sp / ldr x8, [x0, #0x10]!
+    const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+        g_taskbarElementOffset = (p[3] >> 12) & 0xFF;
+    } else {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+    }
+#else
+#error "Unsupported architecture"
+#endif
 }
 
 XamlRoot XamlRootFromHost(void* hostShared[2]) {
@@ -872,7 +864,26 @@ std::mutex g_iconLock;
 std::condition_variable g_iconCv;
 std::unordered_map<std::wstring, std::shared_ptr<HdIcon>> g_iconCache;
 std::deque<std::wstring> g_iconQueue;
-std::thread g_iconThread;
+// A worker thread kept in a global that is never destroyed: when Explorer
+// exits, Windhawk doesn't call Wh_ModUninit and the global destructors run
+// after the other threads are gone, where ~thread() on a joinable thread
+// would call std::terminate().
+struct ModThread {
+    std::optional<std::thread> t;
+    bool joinable() const { return t && t->joinable(); }
+    template <class F>
+    void start(F f) {
+        t.emplace(std::move(f));
+    }
+    void join() {
+        if (joinable()) {
+            t->join();
+        }
+        t.reset();
+    }
+};
+
+[[clang::no_destroy]] ModThread g_iconThread;
 bool g_iconStop = false;
 
 std::shared_ptr<HdIcon> LoadHdIcon(std::wstring const& aumid) {
@@ -1153,7 +1164,7 @@ std::shared_ptr<HdIcon> RequestHdIcon(std::wstring const& aumid) {
     g_iconCache.emplace(aumid, nullptr);
     g_iconQueue.push_back(aumid);
     if (!g_iconThread.joinable()) {
-        g_iconThread = std::thread(IconWorker);
+        g_iconThread.start(IconWorker);
     }
     g_iconCv.notify_one();
     return nullptr;
@@ -1395,7 +1406,9 @@ struct DockCtx {
 };
 
 std::mutex g_ctxLock;
-std::vector<std::unique_ptr<DockCtx>> g_ctxs;
+// Never destroyed: at Explorer's exit its XAML objects must not be released
+// off the UI thread. Wh_ModUninit empties it (DestroyAllDocks).
+[[clang::no_destroy]] std::vector<std::unique_ptr<DockCtx>> g_ctxs;
 
 HINSTANCE g_hInst;
 ULONG_PTR g_gdipToken;
@@ -2355,18 +2368,150 @@ bool OverTrash(DockCtx* c) {
     return c->trashShown && std::fabs(c->mouseX - c->trashX) <= c->trashHalf;
 }
 
-void OpenRecycleBin() {
-    std::thread([] {
-        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        ShellExecuteW(nullptr, L"open", L"shell:RecycleBinFolder", nullptr, nullptr,
-                      SW_SHOWNORMAL);
-        if (SUCCEEDED(co)) {
-            CoUninitialize();
-        }
-    }).detach();
+////////////////////////////////////////////////////////////////////////////////
+// Background worker: one thread for slow work off the UI threads (opening the
+// Recycle Bin, Now Playing), started in Wh_ModInit and joined in
+// Wh_ModUninit, so no mod code runs after unload. It also watches the Recycle
+// Bin for changes, so the dock's trash icon needs no polling.
+
+const wchar_t kBgClass[] = L"WindhawkMacTahoeBg";
+const UINT kWmBgTask = WM_APP + 70, kWmBgTrash = WM_APP + 71;
+
+struct BgWorker {
+    ModThread thread;
+    std::mutex lock;
+    std::deque<std::function<void()>> tasks;
+    std::atomic<HWND> hwnd{nullptr};
+};
+[[clang::no_destroy]] BgWorker g_bg;
+std::atomic<int> g_trashFull{-1};  // -1 unknown, 0 empty, 1 full.
+
+// Runs f on the worker. Returns false if the worker isn't running.
+bool BgPost(std::function<void()> f) {
+    HWND h = g_bg.hwnd;
+    if (!h) {
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_bg.lock);
+        g_bg.tasks.push_back(std::move(f));
+    }
+    PostMessageW(h, kWmBgTask, 0, 0);
+    return true;
 }
 
-// Shows the empty or the full trash, checked every few seconds.
+void BgQueryTrash() {
+    SHQUERYRBINFO q{sizeof(q)};
+    g_trashFull = SUCCEEDED(SHQueryRecycleBinW(nullptr, &q)) && q.i64NumItems > 0 ? 1 : 0;
+}
+
+LRESULT CALLBACK BgWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case kWmBgTask: {
+            std::deque<std::function<void()>> tasks;
+            {
+                std::lock_guard<std::mutex> lock(g_bg.lock);
+                tasks.swap(g_bg.tasks);
+            }
+            for (auto& t : tasks) {
+                try {
+                    t();
+                } catch (...) {
+                }
+            }
+            return 0;
+        }
+        case kWmBgTrash:
+            SetTimer(hwnd, 1, 700, nullptr);  // Changes come in bursts.
+            return 0;
+        case WM_TIMER:
+            KillTimer(hwnd, 1);
+            BgQueryTrash();
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void BgThreadProc(HANDLE ready) {
+    try {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    } catch (...) {
+    }
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = BgWndProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = kBgClass;
+    RegisterClassExW(&wc);
+    HWND hwnd = CreateWindowExW(0, kBgClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                g_hInst, nullptr);
+    PIDLIST_ABSOLUTE bin = nullptr;
+    ULONG reg = 0;
+    if (hwnd && SUCCEEDED(SHGetSpecialFolderLocation(nullptr, CSIDL_BITBUCKET, &bin)) && bin) {
+        SHChangeNotifyEntry e{bin, TRUE};
+        reg = SHChangeNotifyRegister(hwnd, SHCNRF_ShellLevel | SHCNRF_InterruptLevel,
+                                     SHCNE_ALLEVENTS, kWmBgTrash, 1, &e);
+    }
+    BgQueryTrash();
+    g_bg.hwnd = hwnd;
+    SetEvent(ready);
+    if (hwnd) {
+        MSG msg;
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            DispatchMessageW(&msg);
+        }
+    }
+    g_bg.hwnd = nullptr;
+    if (reg) {
+        SHChangeNotifyDeregister(reg);
+    }
+    CoTaskMemFree(bin);
+    {
+        std::lock_guard<std::mutex> lock(g_bg.lock);
+        g_bg.tasks.clear();
+    }
+    UnregisterClassW(kBgClass, g_hInst);
+    winrt::uninit_apartment();
+}
+
+void StartBgWorker() {
+    if (g_bg.thread.joinable()) {
+        return;
+    }
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_bg.thread.start([ready] { BgThreadProc(ready); });
+    if (ready) {
+        WaitForSingleObject(ready, 3000);
+        CloseHandle(ready);  // Set before the thread drops it: safe to close.
+    }
+}
+
+void StopBgWorker() {
+    if (!g_bg.thread.joinable()) {
+        return;
+    }
+    if (HWND h = g_bg.hwnd) {
+        PostMessageW(h, WM_CLOSE, 0, 0);
+    }
+    g_bg.thread.join();
+}
+
+void OpenRecycleBin() {
+    auto open = [] {
+        ShellExecuteW(nullptr, L"open", L"shell:RecycleBinFolder", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    };
+    if (!BgPost(open)) {
+        open();
+    }
+}
+
+// Shows the empty or the full trash.
 void UpdateTrashIcon(DockCtx* c, bool force) {
     if (!c->trash) {
         return;
@@ -2376,8 +2521,7 @@ void UpdateTrashIcon(DockCtx* c, bool force) {
         return;
     }
     c->trashCheck = now;
-    SHQUERYRBINFO q{sizeof(q)};
-    int full = SUCCEEDED(SHQueryRecycleBinW(nullptr, &q)) && q.i64NumItems > 0 ? 1 : 0;
+    int full = g_trashFull == 1 ? 1 : 0;  // Kept current by the worker.
     if (full == c->trashFull) {
         return;
     }
@@ -2389,10 +2533,6 @@ void UpdateTrashIcon(DockCtx* c, bool force) {
 }
 
 // Mouse button, read from the system (see CursorInCanvas).
-// When an app icon in the dock was last pressed or released, for keeping the
-// app in front from being minimized by that click (see BlockDockMinimize).
-std::atomic<ULONGLONG> g_dockClickTick{0};
-std::atomic<bool> g_dockPressing{false};
 
 bool PollPress(DockCtx* c) {
     int vk = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
@@ -2403,8 +2543,6 @@ bool PollPress(DockCtx* c) {
         if (c->hovering) {
             if (ItemState* st = HitItem(c, c->mouseX, &key)) {
                 c->pressKey = key;
-                g_dockPressing = true;
-                g_dockClickTick = GetTickCount64();
                 if (g_s.clickEffect) {
                     st->pressTarget = 0.86;
                 }
@@ -2425,8 +2563,6 @@ bool PollPress(DockCtx* c) {
         }
         changed = true;
     } else if (!down && c->mouseDown && c->pressKey) {
-        g_dockPressing = false;
-        g_dockClickTick = GetTickCount64();
         auto it = c->items.find(c->pressKey);
         if (it != c->items.end()) {
             auto& st = it->second;
@@ -3722,7 +3858,11 @@ bool KeepDockShown() {
 
 using TrayUI__Hide_t = void(WINAPI*)(void* pThis);
 TrayUI__Hide_t TrayUI__Hide_Original;
+// The primary taskbar's objects, seen as the taskbar hides and shows itself:
+// used to slide the dock in or out on the taskbar's own thread.
+std::atomic<void*> g_trayUI{nullptr}, g_trayUIHost{nullptr};
 void WINAPI TrayUI__Hide_Hook(void* pThis) {
+    g_trayUI = pThis;
     if (KeepDockShown()) {
         return;
     }
@@ -3736,6 +3876,35 @@ void WINAPI CSecondaryTray__AutoHide_Hook(void* pThis, bool param1) {
         return;
     }
     CSecondaryTray__AutoHide_Original(pThis, param1);
+}
+
+using TrayUI_Unhide_t = void(WINAPI*)(void* pThis, int trayUnhideFlags, int unhideRequest);
+TrayUI_Unhide_t TrayUI_Unhide_Original;
+void WINAPI TrayUI_Unhide_Hook(void* pThis, int trayUnhideFlags, int unhideRequest) {
+    g_trayUIHost = pThis;
+    TrayUI_Unhide_Original(pThis, trayUnhideFlags, unhideRequest);
+}
+
+// Slides the primary dock in (show) or out, on the taskbar's thread. False
+// when the taskbar's objects haven't been seen yet.
+bool SlideDock(HWND tray, bool show) {
+    void* obj = show ? g_trayUIHost.load() : g_trayUI.load();
+    if (!obj || (show ? !TrayUI_Unhide_Original : !TrayUI__Hide_Original)) {
+        return false;
+    }
+    return RunFromWindowThread(
+        tray,
+        show ? (RunProc)[](void*) {
+            if (void* p = g_trayUIHost.load()) {
+                TrayUI_Unhide_Original(p, 0, 0);
+            }
+        }
+             : (RunProc)[](void*) {
+                   if (void* p = g_trayUI.load()) {
+                       TrayUI__Hide_Original(p);
+                   }
+               },
+        nullptr);
 }
 
 UINT_PTR AppBarState(HWND tray, UINT msg, LPARAM state) {
@@ -3762,10 +3931,13 @@ void EnsureAutoHide() {
         if (appWasInUse && !inUse) {
             g_dockUnhidePending = true;
         } else if (!appWasInUse && inUse) {
-            // An app came up: let the taskbar's own auto-hide check run now
-            // (it slides the dock down unless the pointer is on it).
+            // An app came up: slide the dock down unless the pointer is on it.
             if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-                PostMessageW(tray, WM_TIMER, 2, 0);
+                RECT r;
+                POINT pt;
+                if (GetWindowRect(tray, &r) && GetCursorPos(&pt) && !PtInRect(&r, pt)) {
+                    SlideDock(tray, false);
+                }
             }
         }
         appWasInUse = inUse;
@@ -3780,7 +3952,13 @@ void EnsureAutoHide() {
     }
     LPARAM state = (LPARAM)AppBarState(tray, ABM_GETSTATE, 0);
     if (!g_autoHideSet) {
-        g_autoHidePrev = state;
+        // Saved, so the user's state is put back even after an unclean exit
+        // (see LoadSavedAutoHide).
+        int saved = Wh_GetIntValue(L"autoHidePrev", -1);
+        g_autoHidePrev = saved >= 0 ? (LPARAM)saved : state;
+        if (saved < 0) {
+            Wh_SetIntValue(L"autoHidePrev", (int)state);
+        }
         g_autoHideSet = true;
         g_autoHideUntil = now + kAutoHideEnforceMs;
     }
@@ -3790,11 +3968,12 @@ void EnsureAutoHide() {
         DiagLog(L"Auto-hide turned on");
         g_dockUnhidePending = false;
     } else if (g_dockUnhidePending.exchange(false) && KeepDockShown()) {
-        // Already auto-hide, the dock may be slid away: turning auto-hide off
-        // shows it, and turning it back on can't hide it again.
-        AppBarState(tray, ABM_SETSTATE, state & ~(LPARAM)ABS_AUTOHIDE);
-        AppBarState(tray, ABM_SETSTATE, state);
-        DiagLog(L"Dock shown");
+        // Already auto-hide, the dock may be slid away: bring it up.
+        if (SlideDock(tray, true)) {
+            DiagLog(L"Dock shown");
+        } else {
+            g_dockUnhidePending = true;  // Once the taskbar has shown itself.
+        }
     }
 }
 
@@ -3808,6 +3987,18 @@ void RestoreAutoHide() {
             AppBarState(tray, ABM_SETSTATE, g_autoHidePrev);
         }
     }
+    Wh_DeleteValue(L"autoHidePrev");
+}
+
+// Left over from a run that ended without unloading (crash): with auto-hide
+// turned off in the settings, put the user's state back now.
+void LoadSavedAutoHide() {
+    if (g_s.autoHide || Wh_GetIntValue(L"autoHidePrev", -1) < 0) {
+        return;
+    }
+    g_autoHidePrev = (LPARAM)Wh_GetIntValue(L"autoHidePrev", 0);
+    g_autoHideSet = true;
+    RestoreAutoHide();
 }
 
 DWORD WINAPI ScanThreadProc(LPVOID) {
@@ -3846,106 +4037,15 @@ void DestroyAllDocks() {
 ////////////////////////////////////////////////////////////////////////////////
 // Mod entry points
 
-// Like macOS, clicking the dock icon of the app in front leaves it there: the
-// taskbar's minimize, sent right after a dock click, is dropped and the app is
-// brought back to the front (the click gave the focus to the taskbar).
-bool BlockDockMinimize(HWND hwnd) {
-#ifdef MACDOCK_FILE_LOG
-    DiagLog(L"Minimize request %p: %llu ms after dock click, pressing=%d, iconic=%d",
-            hwnd, GetTickCount64() - g_dockClickTick.load(), (int)g_dockPressing.load(),
-            (int)IsIconic(hwnd));
-#endif
-    if (g_s.clickMinimizes || g_unloading || !hwnd) {
-        return false;
+// Like macOS, clicking the dock icon of the app in front leaves it there:
+// the taskbar switches to it without the minimize (setting clickMinimizes).
+using CTaskBand_SwitchTo_t = HRESULT(WINAPI*)(void* pThis, void* taskItem, BOOL noMinimize);
+CTaskBand_SwitchTo_t CTaskBand_SwitchTo_Original;
+HRESULT WINAPI CTaskBand_SwitchTo_Hook(void* pThis, void* taskItem, BOOL noMinimize) {
+    if (!g_s.clickMinimizes && !g_unloading) {
+        noMinimize = TRUE;
     }
-    if (!g_dockPressing && GetTickCount64() - g_dockClickTick > 1500) {
-        return false;
-    }
-    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
-        return false;
-    }
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId()) {
-        WCHAR cls[64] = L"";
-        GetClassNameW(hwnd, cls, ARRAYSIZE(cls));
-        if (wcscmp(cls, L"CabinetWClass") != 0) {
-            return false;  // Our own or shell windows, not an app.
-        }
-    }
-    DiagLog(L"Dock click: kept the app in front instead of minimizing it");
-    SetForegroundWindow(hwnd);
-    return true;
-}
-
-bool IsMinimizeCmd(UINT msg, WPARAM wp) {
-    return msg == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_MINIMIZE;
-}
-
-bool IsMinimizeShow(int cmd) {
-    return cmd == SW_MINIMIZE || cmd == SW_SHOWMINIMIZED || cmd == SW_SHOWMINNOACTIVE ||
-           cmd == SW_FORCEMINIMIZE;
-}
-
-using PostMessageW_t = decltype(&PostMessageW);
-PostMessageW_t PostMessageW_Original;
-BOOL WINAPI PostMessageW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
-        return TRUE;
-    }
-    return PostMessageW_Original(hwnd, msg, wp, lp);
-}
-
-using SendMessageW_t = decltype(&SendMessageW);
-SendMessageW_t SendMessageW_Original;
-LRESULT WINAPI SendMessageW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
-        return 0;
-    }
-    return SendMessageW_Original(hwnd, msg, wp, lp);
-}
-
-using SendMessageTimeoutW_t = decltype(&SendMessageTimeoutW);
-SendMessageTimeoutW_t SendMessageTimeoutW_Original;
-LRESULT WINAPI SendMessageTimeoutW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
-                                        UINT flags, UINT timeout, PDWORD_PTR result) {
-    if (IsMinimizeCmd(msg, wp) && BlockDockMinimize(hwnd)) {
-        if (result) {
-            *result = 0;
-        }
-        return 1;
-    }
-    return SendMessageTimeoutW_Original(hwnd, msg, wp, lp, flags, timeout, result);
-}
-
-using ShowWindowAsync_t = decltype(&ShowWindowAsync);
-ShowWindowAsync_t ShowWindowAsync_Original;
-BOOL WINAPI ShowWindowAsync_Hook(HWND hwnd, int cmd) {
-    if (IsMinimizeShow(cmd) && BlockDockMinimize(hwnd)) {
-        return TRUE;
-    }
-    return ShowWindowAsync_Original(hwnd, cmd);
-}
-
-using ShowWindow_t = decltype(&ShowWindow);
-ShowWindow_t ShowWindow_Original;
-BOOL WINAPI ShowWindow_Hook(HWND hwnd, int cmd) {
-    if (IsMinimizeShow(cmd) && BlockDockMinimize(hwnd)) {
-        return TRUE;
-    }
-    return ShowWindow_Original(hwnd, cmd);
-}
-
-void HookMinimizeCalls() {
-    Wh_SetFunctionHook((void*)PostMessageW, (void*)PostMessageW_Hook,
-                       (void**)&PostMessageW_Original);
-    Wh_SetFunctionHook((void*)SendMessageW, (void*)SendMessageW_Hook,
-                       (void**)&SendMessageW_Original);
-    Wh_SetFunctionHook((void*)SendMessageTimeoutW, (void*)SendMessageTimeoutW_Hook,
-                       (void**)&SendMessageTimeoutW_Original);
-    Wh_SetFunctionHook((void*)ShowWindowAsync, (void*)ShowWindowAsync_Hook,
-                       (void**)&ShowWindowAsync_Original);
-    Wh_SetFunctionHook((void*)ShowWindow, (void*)ShowWindow_Hook, (void**)&ShowWindow_Original);
+    return CTaskBand_SwitchTo_Original(pThis, taskItem, noMinimize);
 }
 
 bool LoadTaskbarSymbols() {
@@ -3980,6 +4080,15 @@ bool LoadTaskbarSymbols() {
         {{LR"(private: void __cdecl CSecondaryTray::_AutoHide(bool))"},
          &CSecondaryTray__AutoHide_Original,
          CSecondaryTray__AutoHide_Hook,
+         true},
+        {{LR"(public: virtual void __cdecl TrayUI::Unhide(enum TrayCommon::TrayUnhideFlags,enum TrayCommon::UnhideRequest))"},
+         &TrayUI_Unhide_Original,
+         TrayUI_Unhide_Hook,
+         true},
+        // Optional: a click on the app in front keeps it there.
+        {{LR"(public: virtual long __cdecl CTaskBand::SwitchTo(struct ITaskItem *,int))"},
+         &CTaskBand_SwitchTo_Original,
+         CTaskBand_SwitchTo_Hook,
          true},
     };
     if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
@@ -4269,7 +4378,7 @@ const wchar_t kClockClass[] = L"WindhawkMacTahoeDesktopClock";
 const wchar_t kWidgetClass[] = L"WindhawkMacTahoeDesktopWidget";
 const wchar_t kNotchClass[] = L"WindhawkMacTahoeNotch";
 std::atomic<bool> g_shellReady{false};  // Desktop windows are up (startup screen).
-std::thread g_clockThread;
+[[clang::no_destroy]] ModThread g_clockThread;
 std::atomic<HWND> g_clockWnd{nullptr};
 
 struct ClockWndState {
@@ -4535,7 +4644,7 @@ struct LiveStatus {
 std::mutex g_liveLock;
 std::atomic<ULONGLONG> g_updNextCheck{0};
 LiveStatus g_live;
-std::thread g_liveThread;
+[[clang::no_destroy]] ModThread g_liveThread;
 std::mutex g_liveWaitLock;
 std::condition_variable g_liveWait;
 bool g_liveStop = false;
@@ -4697,17 +4806,17 @@ void StartWindowsUpdate() {
     }
     WCHAR sys[MAX_PATH];
     GetSystemDirectoryW(sys, MAX_PATH);
-    std::wstring cmd = std::wstring(L"\"") + sys +
-                       L"\\cmd.exe\" /c UsoClient.exe StartScan & UsoClient.exe StartDownload & "
-                       L"UsoClient.exe StartInstall";
-    STARTUPINFOW si{sizeof(si)};
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
-                       nullptr, &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
+    for (PCWSTR step : {L"StartScan", L"StartDownload", L"StartInstall"}) {
+        std::wstring cmd = std::wstring(L"\"") + sys + L"\\UsoClient.exe\" " + step;
+        STARTUPINFOW si{sizeof(si)};
+        PROCESS_INFORMATION pi{};
+        if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                           nullptr, nullptr, &si, &pi)) {
+            // Each step only queues work for the update service.
+            WaitForSingleObject(pi.hProcess, 15000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
     }
 }
 
@@ -4825,8 +4934,14 @@ void LiveStatusWorker() {
             GUID* scheme = nullptr;
             if (PowerGetActiveScheme(nullptr, &scheme) == ERROR_SUCCESS && scheme) {
                 DWORD v = (DWORD)std::clamp(wantBrightness, 0, 100);
-                PowerWriteACValueIndex(nullptr, scheme, &kVideoSubgroup, &kVideoBrightness, v);
-                PowerWriteDCValueIndex(nullptr, scheme, &kVideoSubgroup, &kVideoBrightness, v);
+                // Only the setting for the current power source, like the
+                // brightness slider in Windows' quick settings.
+                SYSTEM_POWER_STATUS ps{};
+                if (GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0) {
+                    PowerWriteDCValueIndex(nullptr, scheme, &kVideoSubgroup, &kVideoBrightness, v);
+                } else {
+                    PowerWriteACValueIndex(nullptr, scheme, &kVideoSubgroup, &kVideoBrightness, v);
+                }
                 PowerSetActiveScheme(nullptr, scheme);  // Applies it now.
                 LocalFree(scheme);
             }
@@ -5096,7 +5211,7 @@ void StartLiveStatus() {
         g_liveCmds.clear();
         g_livePendingVolume = g_livePendingBrightness = -1;
     }
-    g_liveThread = std::thread(LiveStatusWorker);
+    g_liveThread.start(LiveStatusWorker);
 }
 
 void StopLiveStatus() {
@@ -6910,18 +7025,6 @@ void OpenSpotlight() {
         SetForegroundWindow(g_spot.hwnd);
         return;
     }
-    static bool registered = false;
-    if (!registered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.lpfnWndProc = SpotWndProc;
-        wc.hInstance = g_hInst;
-        wc.lpszClassName = kSpotClass;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        registered = RegisterClassExW(&wc) != 0;
-        if (!registered) {
-            return;
-        }
-    }
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
         return;
@@ -7407,7 +7510,7 @@ void NcMediaWork(HWND notify, int cmd) {  // cmd: 0 read, 1 previous, 2 play/pau
     if (g_ncBusy.exchange(true)) {
         return;
     }
-    std::thread([notify, cmd] {
+    bool posted = BgPost([notify, cmd] {
         HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         NcMedia m;
         try {
@@ -7445,7 +7548,10 @@ void NcMediaWork(HWND notify, int cmd) {  // cmd: 0 read, 1 previous, 2 play/pau
             PostMessageW(notify, kWmPopMedia, 0, 0);
         }
         g_ncBusy = false;
-    }).detach();
+    });
+    if (!posted) {
+        g_ncBusy = false;
+    }
 }
 
 // Lays the menu out; draws it too when w is given. Returns the height.
@@ -8230,18 +8336,6 @@ void OpenPopover(int kind) {
         return;
     }
     CloseSpotlight();
-    static bool registered = false;
-    if (!registered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.lpfnWndProc = PopWndProc;
-        wc.hInstance = g_hInst;
-        wc.lpszClassName = kPopClass;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        registered = RegisterClassExW(&wc) != 0;
-        if (!registered) {
-            return;
-        }
-    }
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
         return;
@@ -9652,19 +9746,39 @@ void DestroyNotch() {
     UnregisterClassW(kNotchClass, g_hInst);
 }
 
+std::atomic<bool> g_clockStop{false};
+std::atomic<DWORD> g_clockTid{0};
+
 void ClockThreadProc() {
+    // A message queue right away, so a stop request can always reach us.
+    MSG peek;
+    PeekMessageW(&peek, nullptr, 0, 0, PM_NOREMOVE);
+    g_clockTid = GetCurrentThreadId();
     ClockWndState cs;
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = ClockWndProc;
     wc.hInstance = g_hInst;
     wc.lpszClassName = kClockClass;
     RegisterClassExW(&wc);
+    // Spotlight and the menus: registered here, as the thread unregisters
+    // them when it ends (settings changes restart it).
+    for (auto const& [proc, cls] : {std::pair<WNDPROC, PCWSTR>{SpotWndProc, kSpotClass},
+                                    std::pair<WNDPROC, PCWSTR>{PopWndProc, kPopClass}}) {
+        WNDCLASSEXW pc{sizeof(pc)};
+        pc.lpfnWndProc = proc;
+        pc.hInstance = g_hInst;
+        pc.lpszClassName = cls;
+        pc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        RegisterClassExW(&pc);
+    }
     HWND hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kClockClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_hInst, &cs);
     if (!hwnd) {
         DiagLog(L"Clock: window failed %u", GetLastError());
         UnregisterClassW(kClockClass, g_hInst);
+        UnregisterClassW(kSpotClass, g_hInst);
+        UnregisterClassW(kPopClass, g_hInst);
         return;
     }
     WidgetsState ws;
@@ -9706,12 +9820,12 @@ void ClockThreadProc() {
                                    MenuBarForegroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         UpdateWidgets(g_widgets, true);
         CreateNotch();
-        g_shellReady = true;
     }
+    g_shellReady = true;
     SetTimer(hwnd, 1, 1000, nullptr);
     DiagLog(L"Clock: ready (clock=%d widgets=%d)", g_s.desktopClock, g_widgets != nullptr);
     MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    while (!g_clockStop && GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -9742,9 +9856,6 @@ void ClockThreadProc() {
     UnregisterClassW(kSpotClass, g_hInst);
     ClosePopover();
     UnregisterClassW(kPopClass, g_hInst);
-    for (int i = 0; i < 300 && g_ncBusy; i++) {
-        Sleep(10);  // The media worker runs our code: let it finish.
-    }
     UnregisterClassW(kWidgetClass, g_hInst);
     UnregisterClassW(kClockClass, g_hInst);
 }
@@ -9753,21 +9864,30 @@ void StartDesktopClock() {
     if ((!g_s.desktopClock && !g_s.desktopWidgets) || g_clockThread.joinable()) {
         return;
     }
-    g_clockThread = std::thread(ClockThreadProc);
+    g_clockThread.start(ClockThreadProc);
 }
 
 void StopDesktopClock() {
     if (!g_clockThread.joinable()) {
         return;
     }
-    // The window may not exist yet: wait for it briefly.
-    for (int i = 0; i < 100 && !g_clockWnd; i++) {
+    // Close the clock window if it's up; before that, a quit message to the
+    // thread itself (it checks g_clockStop before its message loop).
+    g_clockStop = true;
+    for (int i = 0; i < 500; i++) {
+        if (HWND w = g_clockWnd) {
+            PostMessageW(w, WM_CLOSE, 0, 0);
+            break;
+        }
+        DWORD tid = g_clockTid;
+        if (tid && PostThreadMessageW(tid, WM_QUIT, 0, 0)) {
+            break;
+        }
         Sleep(10);
     }
-    if (HWND w = g_clockWnd) {
-        PostMessageW(w, WM_CLOSE, 0, 0);
-    }
     g_clockThread.join();
+    g_clockTid = 0;
+    g_clockStop = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -9783,7 +9903,7 @@ void StopDesktopClock() {
 // skips it.
 
 const wchar_t kBootClass[] = L"WindhawkMacTahoeBoot";
-std::thread g_bootThread;
+[[clang::no_destroy]] ModThread g_bootThread;
 std::atomic<HWND> g_bootWnd{nullptr};
 
 struct BootState {
@@ -10015,29 +10135,36 @@ void BootThreadProc() {
     UnregisterClassW(kBootClass, g_hInst);
 }
 
-// Once per Windows start: the first time the shell loads in a new sign-in
-// session. A volatile registry key marks it shown; Windows drops it when the
-// session ends (shut down, restart, sign out), also with Fast Startup, where
-// the system itself isn't restarted. Explorer restarts don't show it again.
+// Once per sign-in: the first time the shell loads in a new logon session
+// (each start, also with Fast Startup, has its own id). The last session's id
+// is kept in the mod's storage, so Explorer restarts don't show it again.
 bool BootScreenDue() {
-#ifdef MACDOCK_BOOT_TEST
-    return true;
-#endif
-    HKEY k = nullptr;
-    DWORD disp = 0;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WindhawkMacTahoeSession", 0, nullptr,
-                        REG_OPTION_VOLATILE, KEY_READ, nullptr, &k, &disp) != ERROR_SUCCESS) {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
         return false;
     }
-    RegCloseKey(k);
-    return disp == REG_CREATED_NEW_KEY;
+    TOKEN_STATISTICS ts{};
+    DWORD len = 0;
+    bool ok = GetTokenInformation(token, TokenStatistics, &ts, sizeof(ts), &len);
+    CloseHandle(token);
+    if (!ok) {
+        return false;
+    }
+    LUID last{};
+    if (Wh_GetBinaryValue(L"bootSession", &last, sizeof(last)) == sizeof(last) &&
+        last.LowPart == ts.AuthenticationId.LowPart &&
+        last.HighPart == ts.AuthenticationId.HighPart) {
+        return false;
+    }
+    Wh_SetBinaryValue(L"bootSession", &ts.AuthenticationId, sizeof(ts.AuthenticationId));
+    return true;
 }
 
 void StartBootScreen() {
     if (!g_s.bootScreen || g_bootThread.joinable() || !BootScreenDue()) {
         return;
     }
-    g_bootThread = std::thread(BootThreadProc);
+    g_bootThread.start(BootThreadProc);
 }
 
 void StopBootScreen() {
@@ -10081,7 +10208,6 @@ BOOL Wh_ModInit() {
     if (!LoadTaskbarSymbols()) {
         return FALSE;
     }
-    HookMinimizeCalls();
 
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
@@ -10091,6 +10217,7 @@ BOOL Wh_ModInit() {
 
     Gdiplus::GdiplusStartupInput gdipInput;
     Gdiplus::GdiplusStartup(&g_gdipToken, &gdipInput, nullptr);
+    StartBgWorker();
     StartBootScreen();
 
     WNDCLASSEXW wc{sizeof(wc)};
@@ -10104,6 +10231,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+    LoadSavedAutoHide();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_scanThread = CreateThread(nullptr, 0, ScanThreadProc, nullptr, 0, nullptr);
     StartDesktopClock();
@@ -10131,6 +10259,7 @@ void Wh_ModUninit() {
         DestroyAllDocks();
     }
     StopIconWorker();
+    StopBgWorker();
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
