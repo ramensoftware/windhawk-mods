@@ -14,6 +14,8 @@
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
+![macOS Tahoe Desktop: Liquid Glass dock, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop.png)
+
 Turns the Windows 11 desktop into a **macOS 26 Tahoe** look: the taskbar
 becomes a floating Liquid Glass dock, and the desktop gets a large lock-screen
 style clock, a menu bar, a Control Center and a grid of widgets. Everything is
@@ -3365,7 +3367,7 @@ bool LoadTaskbarSymbols() {
         Wh_Log(L"taskbar.dll not loaded");
         return false;
     }
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &CTaskBand_ITaskListWndSite_vftable},
         {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
@@ -3383,7 +3385,7 @@ bool LoadTaskbarSymbols() {
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
          &std__Ref_count_base__Decref},
     };
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         DiagLog(L"Symbols not found");
         return false;
     }
