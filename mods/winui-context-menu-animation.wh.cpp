@@ -175,6 +175,10 @@ While the mod runs, it turns off the Windows menu animation for the current sess
 so that only this animation plays. Your own choices in Performance Options are
 kept: they are read when needed and restored when the mod is disabled.
 
+When updating from 1.0.1, which saved "menu animation off" to your profile,
+the first start turns menu animation back on in your profile once. If you had
+turned it off yourself, turn it off again in Performance Options.
+
 ### Credits
 
 This mod is based on the excellent work by **aubymori**:
@@ -264,6 +268,10 @@ Enquanto o mod roda, ele desliga a animação de menus do Windows na sessão
 atual, para que só esta animação apareça. As suas escolhas nas Opções de
 desempenho são mantidas: elas são lidas quando necessário e restauradas quando o
 mod é desativado.
+
+Ao atualizar da 1.0.1, que gravava "animação de menus desligada" no seu perfil,
+a primeira execução religa a animação de menus no seu perfil uma vez. Se você
+mesmo a tinha desligado, desligue de novo nas Opções de desempenho.
 
 ### Créditos
 
@@ -356,6 +364,11 @@ Mientras el mod se ejecuta, desactiva la animación de menús de Windows en la
 sesión actual, para que solo se vea esta animación. Tus propias opciones de
 Opciones de rendimiento se conservan: se leen cuando hace falta y se restauran
 cuando se desactiva el mod.
+
+Al actualizar desde la 1.0.1, que guardaba "animación de menús desactivada" en
+tu perfil, el primer inicio vuelve a activar la animación de menús en tu perfil
+una vez. Si la habías desactivado tú, vuelve a desactivarla en Opciones de
+rendimiento.
 
 ### Créditos
 
