@@ -19,6 +19,8 @@
 Type in File Explorer's normal search box and get instant results from
 [Everything](https://www.voidtools.com/) instead of waiting for Windows Search.
 
+![Everything in File Explorer demo](https://i.imgur.com/SYFKSR3.gif)
+
 ## How to install
 1. Download and install **Everything** (version 1.4 or 1.5a) from the official
    [voidtools download page](https://www.voidtools.com/downloads/).
