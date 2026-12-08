@@ -9282,13 +9282,13 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 14.2,
-        "updated": 1796468674000,
+        "updated": 1796738553000,
         "users": 142
       },
       "metadata": {
         "author": "sarthakaksh",
-        "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid",
-        "description": "Browse your wallpapers in an animated carousel and switch with 12 stunning transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
+        "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid -ladvapi32 -lwinhttp -ld3d11 -ldxgi",
+        "description": "Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker and switch with 12 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
         "github": "https://github.com/sarthakaksh",
         "homepage": "https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets",
         "include": [
@@ -9296,7 +9296,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Fast Wallpaper Switcher",
-        "version": "1.1.0"
+        "version": "1.2.1"
       }
     },
     "faster-virtual-desktop-switching": {

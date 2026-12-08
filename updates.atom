@@ -2,12 +2,32 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T13:00:54.000Z</updated>
+    <updated>2026-12-08T14:02:33.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.2.1]]></title>
+        <id>https://windhawk.net/mods/fast-wallpaper-switcher#3d7c5c2b4f7650cbfc2ae167fef7a49db8f4262e</id>
+        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
+        <updated>2026-12-08T14:02:33.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added video wallpapers (.mp4/.m4v/.mov/.wmv/.webm), played as a live wallpaper using Windows' own media engine</li>
+<li>Added Wallpaper Engine mode: browse and set Wallpaper Engine wallpapers, with a live reveal and custom thumbnails</li>
+<li>Added Wallhaven mode: browse and download wallpapers from wallhaven.cc (needs the user's own API key)</li>
+<li>Added a saved folders list (press Tab in the picker)</li>
+<li>Added a &quot;None&quot; (instant) transition, and a separate transition for each mode</li>
+<li>Added &quot;Flash fix&quot; settings and a setting to hide the key guide</li>
+<li>The default transition is now Ink instead of Circle</li>
+</ul>
+]]></content>
+        <author>
+            <name>sarthakaksh</name>
+            <uri>https://github.com/sarthakaksh</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows Vista/7/8.1/10 "Open with" Dialog Restorer 1.3.0]]></title>
         <id>https://windhawk.net/mods/win7-open-with-dialog#63934369fb67072ab92bff5ec6365e819b521379</id>
@@ -727,78 +747,6 @@ though none of them is required:</p>
 <li><strong><a href="https://windhawk.net/mods/registry-editor-modernizer">Registry Editor Modernizer</a></strong> by crazyboyybs</li>
 <li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
 <li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win32 Modernizer 1.0.5]]></title>
-        <id>https://windhawk.net/mods/win32-ui-modernizer#62b540a58279137870759cf2caad63fc5586a37b</id>
-        <link href="https://windhawk.net/mods/win32-ui-modernizer"/>
-        <updated>2026-12-06T19:01:21.000Z</updated>
-        <content type="html"><![CDATA[<h3>Added</h3>
-<ul>
-<li>Date pickers and their calendar styled like WinUI's CalendarDatePicker</li>
-<li>The shell's rating stars drawn like WinUI's RatingControl</li>
-<li>WinUI empty state for empty folders and searches, with a progress ring while loading</li>
-<li>Minimize, maximize and close button tooltips modernized; all tooltips get WinUI's padding</li>
-<li>File-operation dialog: modern speed chart, band and progress track, with confirmations laid out like a ContentDialog</li>
-<li>WinUI context menu icons for common shell commands in classic menus</li>
-<li>Scrollbars stay expanded when &quot;Always show scrollbars&quot; is on</li>
-<li>The file picker's view menu on the menus' acrylic, without the classic shadow</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li>Renamed to Win32 Modernizer</li>
-<li>Context menus follow WinUI's CommandBarFlyout: metrics, check and bullet glyphs, pressed state, submenu chevron, window menu glyphs and a fading hover</li>
-<li>Menus and popups use the native flyout acrylic material</li>
-<li>ComboBox dropdown items follow WinUI's ComboBoxItem (size, pressed state, DirectWrite labels), with acrylic in light mode too</li>
-<li>Selected rows of compact lists and trees outside File Explorer are filled with the accent; File Explorer rows get the selection indicator and fade out on deselection</li>
-<li>Hover and selection backgrounds rounded at WinUI's 4 DIP</li>
-<li>The focus outline follows WinUI's focus visual: a 2 DIP outer and 1 DIP inner stroke in its colors</li>
-<li>TaskDialog and MessageBox surfaces, expanders and buttons in WinUI colors</li>
-<li>The Windows XP-style Open/Save dialog gets a rounded content area with its own shade, and is recognized by its comdlg32 controls</li>
-<li>Fixed link blues in Windows' theme follow the accent color</li>
-<li>The mod no longer writes the system color table: dark mode and the accent color are applied inside each process, so programs the mod doesn't run in keep their own colors</li>
-<li>ListBox selection follows WinUI's ListBox: the accent at 60% in dark mode and 40% in light mode, with regular text color</li>
-<li>Dark mode in Task Manager follows its own app theme instead of Windows' mode</li>
-</ul>
-<h3>Removed</h3>
-<ul>
-<li>Registry Editor modernization, now the standalone Registry Editor Modernizer mod</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>White flashes while windows open, restore or close in dark mode, and while the classic Open/Save list loads</li>
-<li>Dark-mode text unreadable on app-painted panels, GDI+ surfaces, images and gradients (installers, .NET apps)</li>
-<li>Chromium page fields and buttons, WPF and Qt apps keep their own colors in dark mode</li>
-<li>WinForms trees, lists, combo boxes and PropertyGrid in dark mode</li>
-<li>AeroWizard pages, Previous Versions, Choose Font and Browse For Folder in dark mode</li>
-<li>File Explorer, file pickers, status bars, menus and tooltips follow the window's own dark mode when custom dark mode is off</li>
-<li>File pickers in dark-mode-excluded processes now fully styled, and menu text there readable</li>
-<li>Black menus in programs that paint their own menus (Photoshop, recent locations)</li>
-<li>Menus measured at the wrong DPI on a second monitor, and menu icon and text sizes at high DPI</li>
-<li>Keyboard-focused menu items showed a gray block over their icon; they now get WinUI's focus visual</li>
-<li>DirectWrite labels cut with an ellipsis or broken mid-word, including with a replaced Segoe UI</li>
-<li>DirectWrite text falling back to GDI with content-animation, smooth-scroll and menu-animation mods</li>
-<li>Drag label black with icon shadows off, and desktop labels losing DirectWrite after nested paints</li>
-<li>Mica surfaces and GDI text vanishing on HDR or auto color managed displays</li>
-<li>Black scrollbar backgrounds in File Explorer without Mica</li>
-<li>Generic folder icons in the navigation pane without glyph icons, and a jagged pin in unmanifested programs' pickers</li>
-<li>Explorer item check boxes not animating for some users</li>
-<li>Office dialogs wiping neighboring controls when repainting</li>
-<li>ComboBox interiors and stale fills in owner-drawn combos (VMware, the classic Open dialog)</li>
-<li>IrfanView CPU loop, desktop selection rectangle trails and tab labels cut off</li>
-<li>About dialog ghost OK button in solid mode</li>
-<li>Unloading hanging on programs with idle hidden windows (Apple Music)</li>
-<li>Unloading leaving the Fluent pin image list on file picker trees, and window markers behind</li>
-</ul>
-<h3>Performance</h3>
-<ul>
-<li>File pickers open faster: cached window lookups, Direct2D warmed up off the UI thread, shell icons rasterized on WARP</li>
 </ul>
 ]]></content>
         <author>
