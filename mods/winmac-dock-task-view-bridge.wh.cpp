@@ -4,6 +4,7 @@
 // @description     Lets WinMac Dock remain visible in Task View when enabled in dock settings.
 // @version         1.0.0
 // @author          Asteski
+// @github          https://github.com/Asteski
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -ldwmapi
