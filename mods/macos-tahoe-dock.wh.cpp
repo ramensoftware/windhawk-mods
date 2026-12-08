@@ -3644,15 +3644,38 @@ std::atomic<bool> g_dockUnhidePending{true};
 // With auto-hide on, apps use the full screen; these keep the dock itself on
 // screen anyway, floating over them like the macOS Dock.
 // An app window is in use (not the desktop, the taskbar or our own windows).
+// Cloaked windows are not on screen (hidden shell hosts such as the touch
+// keyboard's, or apps on another virtual desktop).
+bool IsCloaked(HWND w) {
+    using Fn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
+    static Fn fn = [] {
+        HMODULE m = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return m ? (Fn)GetProcAddress(m, "DwmGetWindowAttribute") : nullptr;
+    }();
+    DWORD cloaked = 0;
+    return fn && SUCCEEDED(fn(w, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked))) &&
+           cloaked;
+}
+
 bool AppInUse() {
     HWND fg = GetForegroundWindow();
-    if (!fg || IsIconic(fg) || !IsWindowVisible(fg)) {
+    if (!fg || IsIconic(fg) || !IsWindowVisible(fg) || IsCloaked(fg)) {
+        return false;
+    }
+    RECT r;
+    if (!GetWindowRect(fg, &r) || r.right - r.left < 8 || r.bottom - r.top < 8) {
         return false;
     }
     WCHAR cls[64] = L"";
     GetClassNameW(fg, cls, ARRAYSIZE(cls));
+    // Shell surfaces: the desktop, the taskbar and its flyouts, the touch
+    // keyboard and other shell hosts (CoreWindow; Store apps show up as
+    // ApplicationFrameWindow instead), and our own windows.
     static PCWSTR const kShell[] = {
         L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",
+        L"Windows.UI.Core.CoreWindow", L"XamlExplorerHostIslandWindow",
+        L"ApplicationManager_DesktopShellWindow", L"TopLevelWindowForOverflowXamlIsland",
+        L"NotifyIconOverflowWindow",
         L"WindhawkMacTahoeDesktopClock", L"WindhawkMacTahoeDesktopWidget",
         L"WindhawkMacTahoeDockLabel", L"WindhawkMacTahoeSpotlight", L"WindhawkMacTahoePopover",
         L"#32768",
@@ -3722,9 +3745,9 @@ void EnsureAutoHide() {
         }
         appWasInUse = inUse;
     }
-    if (g_autoHideSet && now > g_autoHideUntil && !g_dockUnhidePending) {
-        return;
-    }
+    // Kept on while the mod runs (Windows can turn it off by itself, for
+    // example when displays change); the setting turns this off.
+    (void)g_autoHideUntil;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     DWORD pid = 0;
     if (!tray || !GetWindowThreadProcessId(tray, &pid) || pid != GetCurrentProcessId()) {
@@ -8734,7 +8757,35 @@ void StopDesktopClock() {
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// Folder windows can run in explorer.exe processes of their own; the mod
+// (dock, menu bar, widgets, auto-hide) belongs only in the one that owns the
+// taskbar. A second copy would draw a second menu bar and undo the taskbar
+// auto-hide when its folder window closes.
+bool IsShellProcess() {
+    PCWSTR cmd = GetCommandLineW();
+    if (wcsstr(cmd, L"/factory,") || wcsstr(cmd, L"-Embedding")) {
+        return false;
+    }
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(tray, &pid);
+        return pid == GetCurrentProcessId();
+    }
+    // No taskbar yet: this process is starting the shell, unless it was
+    // started with a folder to open.
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(cmd, &argc);
+    if (argv) {
+        LocalFree(argv);
+    }
+    return argc <= 1;
+}
+
 BOOL Wh_ModInit() {
+    if (!IsShellProcess()) {
+        Wh_Log(L"Not the shell process, skipping");
+        return FALSE;
+    }
     LoadSettings();
     DiagLog(L"Init: mag=%.2f labels=%d", g_s.magnification, g_s.labels);
 
