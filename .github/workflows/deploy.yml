@@ -231,6 +231,11 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: .
+      # deploy-pages looks the artifact up by name, and the listing can lag
+      # behind the upload by up to about a minute.
+      # https://github.com/actions/deploy-pages/issues/451
+      - name: Wait for the artifact to be listed
+        run: sleep 60
       - name: Deploy
         id: deploy
         uses: actions/deploy-pages@v5
