@@ -42,7 +42,8 @@ How it works:
 - The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
   content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).
 - Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
-  created keep Segoe UI Variable until it recreates them or restarts.
+  created keep Segoe UI Variable until it recreates them or restarts. The page backgrounds are put
+  back as they were, but until Task Manager is restarted they no longer follow theme changes.
 */
 // ==/WindhawkModReadme==
 
@@ -2062,6 +2063,10 @@ void HookExport(HMODULE module, const char* name, T hook, T* original) {
 BOOL Wh_ModInit() {
     kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
     kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
+    if (!kUnsubclassMessage || !kSetUpMessage) {
+        Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
+        return FALSE;  // 0 would be taken for WM_NULL.
+    }
     g_tintAlpha = std::clamp(Wh_GetIntSetting(L"tintOpacity"), 0, 255);
     g_rowFont = Wh_GetIntSetting(L"rowFont") != 0;
     // gdi32 forwards these to gdi32full, which every GUI process has loaded.
@@ -2094,11 +2099,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    if (kUnsubclassMessage && kSetUpMessage) {
-        SetUpRunningTaskManager();
-    } else {
-        Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
-    }
+    SetUpRunningTaskManager();
 }
 
 void Wh_ModBeforeUninit() {
