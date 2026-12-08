@@ -6,6 +6,7 @@
 // @author          Asteski
 // @github          https://github.com/Asteski
 // @include         windhawk.exe
+// @architecture    x86-64
 // @compilerOptions -lole32 -lruntimeobject -lshell32
 // @license         MIT
 // ==/WindhawkMod==
@@ -14,19 +15,33 @@
 /*
 # Virtual Desktop Wallpaper Sync
 
-Synchronize wallpaper changes, including those applied by themes, across all virtual desktops. 
-By default, Windows assigns wallpaper only to currently focused virtual desktop, even with theme change. 
-This mod enforces wallpaper change across every existing virtual desktop. 
-Newly created desktops inherit the shared wallpaper.
+Synchronize picture wallpaper changes, including theme wallpapers, across all virtual
+desktops. Enabling the mod replaces other desktops' stored wallpapers with the
+active desktop's picture.
 
-**Always use Desktop 1's wallpaper:** off by default, so changes on any desktop
-apply to all desktops. Turn it on to prioritise wallpaper from Desktop 1 instead.
+By default, Windows assigns wallpaper only to currently focused virtual desktop, 
+even with theme change. This mod fixes that by enforcing wallpaper change across
+every existing virtual desktop. Newly created desktops inherit the shared wallpaper.
+
+Requires Windows 11 24H2 (build 26100) or newer, x64. Undocumented virtual desktop
+interfaces may break after Windows updates. Picture paths only; solid colors,
+slideshow/Spotlight engines and per-monitor wallpaper layouts aren't synchronized.
+
+- **Always use Desktop 1's wallpaper:** off by default. When on, the first desktop
+  in the current order supplies the wallpaper, overriding changes elsewhere.
+- **Restore original wallpapers on disable:** on by default. Original per-desktop
+  paths are saved in Windhawk storage before syncing and restored on normal unload.
+  Turn it off to keep the synced wallpapers after disabling. If Explorer is
+  unavailable or restoration fails, synced paths may remain; backups are retained
+  for another attempt after re-enabling and disabling. Backups cannot recover
+  wallpapers overwritten by older mod versions before backups existed.
 
 Derived from **Virtual Desktop Wallpaper Switch** by
-[Dev-StudioCode](https://github.com/Dev-StudioCode/FluxDesk).
-
-Disable other wallpaper-assignment mods, including **Virtual Desktop Wallpaper
-Switch** and **Wallpaper on All Virtual Desktops**, to avoid conflicts.
+[Dev-StudioCode](https://github.com/Dev-StudioCode/FluxDesk). Switch configures
+separate pictures per desktop; this mod follows your wallpaper changes to keep
+one shared picture without configuring folders or per-desktop overrides.
+Disable **Virtual Desktop Wallpaper Switch** and other wallpaper-assignment mods
+to avoid conflicts.
 */
 // ==/WindhawkModReadme==
 
@@ -34,11 +49,15 @@ Switch** and **Wallpaper on All Virtual Desktops**, to avoid conflicts.
 /*
 - useDesktop1: false
   $name: Always use Desktop 1's wallpaper
-  $description: 'Off (default): share picture changes from any desktop. On: keep every desktop synchronized to Desktop 1, overriding changes made elsewhere. Saving this setting resets the source selection.'
+  $description: 'Off (default): share picture changes from any desktop. On: use the first desktop in the current order, overriding changes elsewhere.'
+- restoreOriginalOnUnload: true
+  $name: Restore original wallpapers on disable
+  $description: 'Restore backed-up per-desktop picture paths when the mod unloads. Turn off to keep synced wallpapers and discard backups for this session. Failed restorations retain their backups.'
 */
 // ==/WindhawkModSettings==
 
-#include <windhawk_utils.h>
+#include <wrl/client.h>
+#include <shellapi.h>
 #include <windows.h>
 #include <servprov.h>
 #include <objectarray.h>
@@ -150,6 +169,8 @@ DWORD g_dwCookie = 0;
 bool g_registered = false;
 bool g_busy = false;
 bool g_useDesktop1 = false;
+bool g_restoreOriginalOnUnload = true;
+std::vector<GUID> g_backedUpDesktops;
 bool g_reloadSettings = false;
 bool g_stopping = false;
 bool g_reconnect = false;
@@ -190,7 +211,8 @@ void SetSyncMode(bool useDesktop1) {
 
 void LoadSettings() {
     SetSyncMode(Wh_GetIntSetting(L"useDesktop1") != 0);
-    Wh_Log(L"Wallpaper sync 1.0.0 mode: %s",
+    g_restoreOriginalOnUnload = Wh_GetIntSetting(L"restoreOriginalOnUnload") != 0;
+    Wh_Log(L"Wallpaper sync " WH_MOD_VERSION L" mode: %s",
            g_useDesktop1 ? L"Desktop 1" : L"changes from any desktop");
 }
 
@@ -211,14 +233,7 @@ void CheckResult(HRESULT hr) {
     if (IsDisconnectedHr(hr)) g_reconnect = true;
 }
 
-template<typename T> struct ComPtr {
-    T* p = nullptr;
-    ~ComPtr() { if (p) p->Release(); }
-    T* operator->() const { return p; }
-    ComPtr() = default;
-    ComPtr(const ComPtr&) = delete;
-    ComPtr& operator=(const ComPtr&) = delete;
-};
+using Microsoft::WRL::ComPtr;
 
 HRESULT ReadWallpaper(IVirtualDesktop* desktop, std::wstring& path) {
     HSTRING value = nullptr;
@@ -233,13 +248,83 @@ HRESULT ReadWallpaper(IVirtualDesktop* desktop, std::wstring& path) {
     return hr;
 }
 
+std::wstring BackupKey(REFGUID id) {
+    WCHAR text[40];
+    if (!StringFromGUID2(id, text, ARRAYSIZE(text))) return {};
+    return std::wstring(L"originalWallpaper:") + text;
+}
+
+std::wstring ReadBackup(REFGUID id) {
+    std::wstring value(32770, L'\0');
+    size_t length = Wh_GetStringValue(BackupKey(id).c_str(), value.data(), value.size());
+    value.resize(length);
+    return value;
+}
+
+bool EnsureBackup(REFGUID id, const std::wstring& path) {
+    if (std::find(g_backedUpDesktops.begin(), g_backedUpDesktops.end(), id) != g_backedUpDesktops.end())
+        return true;
+    if (path.size() > 32767) return false;
+    std::wstring value = ReadBackup(id);
+    if (value.empty()) {
+        // Prefix encodes a present backup even for an empty original path.
+        value = L"1" + path;
+        if (!Wh_SetStringValue(BackupKey(id).c_str(), value.c_str()) || ReadBackup(id) != value) {
+            Wh_Log(L"Wallpaper backup failed; leaving this desktop unchanged");
+            return false;
+        }
+    } else if (value[0] != L'1') {
+        Wh_Log(L"Unrecognized wallpaper backup; leaving this desktop unchanged");
+        return false;
+    }
+    g_backedUpDesktops.push_back(id);
+    return true;
+}
+
+void RestoreOriginalWallpapers(IVirtualDesktopManagerInternal* manager) {
+    if (!g_restoreOriginalOnUnload) {
+        for (const auto& id : g_backedUpDesktops) Wh_DeleteValue(BackupKey(id).c_str());
+        return;
+    }
+    if (!manager) {
+        Wh_Log(L"Shell unavailable during unload; retaining wallpaper backups");
+        return;
+    }
+    ComPtr<IObjectArray> desktops;
+    if (FAILED(manager->GetDesktops(desktops.GetAddressOf()))) return;
+    UINT count = 0;
+    if (!desktops || FAILED(desktops->GetCount(&count))) return;
+    for (UINT i = 0; i < count; ++i) {
+        ComPtr<IVirtualDesktop> desktop;
+        if (FAILED(desktops->GetAt(i, IID_IVirtualDesktop, (void**)desktop.GetAddressOf())) || !desktop) continue;
+        GUID id{};
+        if (FAILED(desktop->GetId(&id))) continue;
+        const std::wstring backup = ReadBackup(id);
+        if (backup.empty() || backup[0] != L'1') continue;
+        const std::wstring original = backup.substr(1);
+        std::wstring current;
+        if (FAILED(ReadWallpaper(desktop.Get(), current))) continue;
+        if (current != original) {
+            HSTRING target = nullptr;
+            if (FAILED(WindowsCreateString(original.c_str(), static_cast<UINT32>(original.size()), &target))) continue;
+            HRESULT hr = manager->SetDesktopWallpaper(desktop.Get(), target);
+            WindowsDeleteString(target);
+            if (FAILED(hr) || FAILED(ReadWallpaper(desktop.Get(), current)) || current != original) {
+                Wh_Log(L"Wallpaper restoration not confirmed; retaining backup for desktop %u", i + 1);
+                continue;
+            }
+        }
+        Wh_DeleteValue(BackupKey(id).c_str());
+    }
+}
+
 // Never called from a notification or broadcast handler. COM may pump messages;
 // g_busy prevents nested timer processing from entering another COM operation.
 void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
     ComPtr<IObjectArray> desktops;
-    HRESULT hr = manager->GetDesktops(&desktops.p);
+    HRESULT hr = manager->GetDesktops(desktops.GetAddressOf());
     CheckResult(hr);
-    if (FAILED(hr) || !desktops.p) return;
+    if (FAILED(hr) || !desktops.Get()) return;
     UINT count = 0;
     hr = desktops->GetCount(&count);
     CheckResult(hr);
@@ -252,15 +337,15 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
     const ULONGLONG now = GetTickCount64();
     for (UINT i = 0; i < count; ++i) {
         ComPtr<IVirtualDesktop> desktop;
-        hr = desktops->GetAt(i, IID_IVirtualDesktop, (void**)&desktop.p);
+        hr = desktops->GetAt(i, IID_IVirtualDesktop, (void**)desktop.GetAddressOf());
         CheckResult(hr);
-        if (FAILED(hr) || !desktop.p) continue;
+        if (FAILED(hr) || !desktop.Get()) continue;
         GUID id{};
         hr = desktop->GetId(&id);
         CheckResult(hr);
         if (FAILED(hr)) continue;
         std::wstring path;
-        if (FAILED(ReadWallpaper(desktop.p, path))) continue;
+        if (FAILED(ReadWallpaper(desktop.Get(), path)) || !EnsureBackup(id, path)) continue;
         auto old = std::find_if(g_observed.begin(), g_observed.end(),
                                [&](const auto& item) { return item.id == id; });
         bool external = false, pending = false;
@@ -320,9 +405,9 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
         if (!g_useDesktop1 && !hinted && (initial || choices.size() > 1)) {
             ComPtr<IVirtualDesktop> active;
             GUID activeId{};
-            hr = manager->GetCurrentDesktop(&active.p);
+            hr = manager->GetCurrentDesktop(active.GetAddressOf());
             CheckResult(hr);
-            if (SUCCEEDED(hr) && active.p) {
+            if (SUCCEEDED(hr) && active.Get()) {
                 hr = active->GetId(&activeId);
                 CheckResult(hr);
                 if (SUCCEEDED(hr)) {
@@ -345,42 +430,47 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
     if (now < g_nextWriteAttempt) return;
 
     const std::wstring path = g_candidatePath;
+    if (std::none_of(samples.begin(), samples.end(), [&](const auto& sample) {
+            return !(g_useDesktop1 && sample.index == 0) && !sample.pending && sample.path != path;
+        })) return;
     HSTRING target = nullptr;
     if (FAILED(WindowsCreateString(path.c_str(), static_cast<UINT32>(path.size()), &target))) return;
+    // One full preflight, then revalidate only the source and next destination.
+    // This is O(n) COM reads, while still preserving concurrent target changes.
+    auto validate = [&](const Sample& sample, ComPtr<IVirtualDesktop>& desktop) {
+        HRESULT result = desktops->GetAt(sample.index, IID_IVirtualDesktop, (void**)desktop.GetAddressOf());
+        CheckResult(result);
+        if (FAILED(result) || !desktop) return false;
+        GUID id{};
+        result = desktop->GetId(&id);
+        CheckResult(result);
+        if (FAILED(result) || id != sample.id) return false;
+        std::wstring latest;
+        if (FAILED(ReadWallpaper(desktop.Get(), latest))) return false;
+        auto old = std::find_if(g_observed.begin(), g_observed.end(),
+                               [&](const auto& item) { return item.id == sample.id; });
+        return old != g_observed.end() &&
+               (latest == old->path || (!old->expected.empty() && latest == old->expected));
+    };
+    bool ready = true;
     for (const auto& sample : samples) {
-        if (g_reconnect) break;
+        ComPtr<IVirtualDesktop> desktop;
+        if (!validate(sample, desktop)) { ready = false; break; }
+    }
+    auto source = std::find_if(samples.begin(), samples.end(),
+                             [&](const auto& item) { return item.path == path && !item.pending; });
+    if (!ready) SetTimer(g_hWndMsg, TIMER_SYNC, 750, nullptr);
+    for (const auto& sample : samples) {
+        if (!ready || g_reconnect) break;
         if ((g_useDesktop1 && sample.index == 0) || sample.pending || sample.path == path) continue;
-        // Re-read every readable desktop before writing. A concurrent external
-        // change invalidates this batch; leave it for the next scan to select.
-        bool stale = false;
-        for (const auto& check : samples) {
-            ComPtr<IVirtualDesktop> desktop;
-            hr = desktops->GetAt(check.index, IID_IVirtualDesktop, (void**)&desktop.p);
-            CheckResult(hr);
-            if (FAILED(hr) || !desktop.p) { stale = true; break; }
-            std::wstring latest;
-            if (FAILED(ReadWallpaper(desktop.p, latest))) { stale = true; break; }
-            auto old = std::find_if(g_observed.begin(), g_observed.end(),
-                                   [&](const auto& item) { return item.id == check.id; });
-            if (old == g_observed.end() ||
-                (latest != old->path && (old->expected.empty() || latest != old->expected))) {
-                stale = true;
-                break;
-            }
-        }
-        if (stale || g_reconnect) {
+        ComPtr<IVirtualDesktop> desktop;
+        ComPtr<IVirtualDesktop> sourceDesktop;
+        if (!validate(sample, desktop) ||
+            (source != samples.end() && !validate(*source, sourceDesktop))) {
             SetTimer(g_hWndMsg, TIMER_SYNC, 750, nullptr);
             break;
         }
-        ComPtr<IVirtualDesktop> desktop;
-        hr = desktops->GetAt(sample.index, IID_IVirtualDesktop, (void**)&desktop.p);
-        CheckResult(hr);
-        if (FAILED(hr) || !desktop.p) continue;
-        GUID id{};
-        hr = desktop->GetId(&id);
-        CheckResult(hr);
-        if (FAILED(hr) || id != sample.id) break;
-        hr = manager->SetDesktopWallpaper(desktop.p, target);
+        hr = manager->SetDesktopWallpaper(desktop.Get(), target);
         CheckResult(hr);
         if (FAILED(hr)) {
             Wh_Log(L"Desktop %u wallpaper write failed: 0x%08X", sample.index + 1, hr);
@@ -394,7 +484,7 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
         // Usually the setter is synchronous. Acknowledge now so an immediate
         // user revert to the pre-write picture is recognized as a new change.
         std::wstring confirmed;
-        if (SUCCEEDED(ReadWallpaper(desktop.p, confirmed)) && confirmed == path) {
+        if (SUCCEEDED(ReadWallpaper(desktop.Get(), confirmed)) && confirmed == path) {
             old->path = path;
             old->expected.clear();
         }
@@ -459,6 +549,7 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE VirtualDesktopWallpaperChanged(IVirtualDesktop*, HSTRING path) override {
+        if (g_stopping) return S_OK;
         RememberWallpaperNotification(path);
         if (m_hWndTarget) QueueChange(m_hWndTarget);
         return S_OK;
@@ -547,6 +638,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (g_stopping) return DefWindowProcW(hwnd, msg, wp, lp);
     if (msg == g_msgTaskbarCreated && g_msgTaskbarCreated) {
         g_reconnect = true;
+        g_connectAttempts = 0;
         if (!g_unsupported && g_connectAttempts < 6) SetTimer(hwnd, TIMER_CONNECT, 5000, nullptr);
         return 0;
     }
@@ -581,6 +673,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ++g_connectAttempts;
                 HRESULT hr = ConnectShell();
                 if (SUCCEEDED(hr)) {
+                    g_connectAttempts = 0;
                     SetTimer(hwnd, TIMER_SYNC, 750, nullptr);
                 } else {
                     DisconnectShell();
@@ -658,6 +751,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     g_stopping = true;
+    RestoreOriginalWallpapers(g_pDesktopManager);
     // Unregister callbacks and release proxies on their owning apartment.
     if (g_hWndMsg) {
         KillTimer(g_hWndMsg, TIMER_CONNECT);
