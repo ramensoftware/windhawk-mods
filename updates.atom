@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-08T21:04:01.000Z</updated>
+    <updated>2026-12-08T23:03:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Siri Plus Launchpad 2.0.1]]></title>
+        <id>https://windhawk.net/mods/siri-plus-launchpad#8026b3a18cd04cca3a455e32562671dc6bb261c5</id>
+        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
+        <updated>2026-12-08T23:03:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Turning on the Drop shelf in the launcher's own settings now works at once: dragging a file to the top of the screen or shaking it opens the shelf. Before, it only started after the setting was changed in Windhawk.</li>
+<li>Turning on the Phone category in the launcher's settings shows the phone's notifications at once.</li>
+<li>A new icon size set in the launcher's settings reloads the icons sharp at that size, without closing the launcher.</li>
+<li>The What's new card no longer opens again for a fix release.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Virtual Desktop Indicators 0.7]]></title>
         <id>https://windhawk.net/mods/virtual-desktop-indicators#d6f26aded07141abf547fedcfaa4184eb088144e</id>
@@ -597,22 +614,6 @@ size after a display change using an older API, usually older games and such.</p
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Lock 1.0.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-lock#7a58008d05b17af885b42c6de7513d708a24e3d7</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
-        <updated>2026-12-08T12:03:58.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a screenshot of the &quot;Lock taskbar icons&quot; menu item to the README.</li>
-<li>Added a link to the mod's GitHub repository.</li>
-<li>Capitalized the mod's name: Taskbar Icon Lock.</li>
-</ul>
-]]></content>
-        <author>
-            <name>doctorleonardchurch</name>
-            <uri>https://github.com/doctorleonardchurch</uri>
         </author>
     </entry>
 </feed>

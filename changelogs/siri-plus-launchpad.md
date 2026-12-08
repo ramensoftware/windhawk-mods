@@ -1,3 +1,10 @@
+## 2.0.1 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8026b3a18cd04cca3a455e32562671dc6bb261c5/mods/siri-plus-launchpad.wh.cpp))
+
+* Turning on the Drop shelf in the launcher's own settings now works at once: dragging a file to the top of the screen or shaking it opens the shelf. Before, it only started after the setting was changed in Windhawk.
+* Turning on the Phone category in the launcher's settings shows the phone's notifications at once.
+* A new icon size set in the launcher's settings reloads the icons sharp at that size, without closing the launcher.
+* The What's new card no longer opens again for a fix release.
+
 ## 2.0.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/52318df729c9adbf98d0be23be6ba7e172d6dc1b/mods/siri-plus-launchpad.wh.cpp))
 
 * Voice: the microphone in the bar, a voice shortcut (Alt+Space by default) or "Hey Siri" / "Oi Siri" (Windows' offline recognizer, off by default, with a sensitivity setting). An AI with the user's own key (Groq, Gemini, OpenAI, Mistral or another OpenAI-compatible service) or Windows voice typing writes what was said.

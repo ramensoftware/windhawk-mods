@@ -18157,7 +18157,7 @@
         "ratingUsers": 113,
         "reviews": 0,
         "trendingSorting": 7.105557005825669,
-        "updated": 1796461264000,
+        "updated": 1796770984000,
         "users": 2879
       },
       "metadata": {
@@ -18175,7 +18175,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Siri Plus Launchpad",
-        "version": "2.0.0"
+        "version": "2.0.1"
       }
     },
     "skyglass-live-weather": {
