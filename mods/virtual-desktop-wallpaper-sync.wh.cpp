@@ -6,7 +6,7 @@
 // @author          Asteski
 // @github          https://github.com/Asteski
 // @include         windhawk.exe
-// @compilerOptions -lole32 -lruntimeobject -lshell32
+// @compilerOptions -lole32 -lruntimeobject -lshell32 -ladvapi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -59,6 +59,7 @@ to avoid conflicts.
 #include <wrl/client.h>
 #include <shellapi.h>
 #include <windows.h>
+#include <sddl.h>
 #include <servprov.h>
 #include <objectarray.h>
 #include <winstring.h>
@@ -178,6 +179,7 @@ bool g_unsupported = false;
 unsigned g_connectAttempts = 0;
 std::atomic<bool> g_notificationPosted{false};
 std::wstring g_candidatePath;
+std::wstring g_sharedWallpaperKey;
 ULONGLONG g_candidateSince = 0;
 ULONGLONG g_nextWriteAttempt = 0;
 struct ObservedDesktop {
@@ -271,10 +273,31 @@ bool UpdateBackup(REFGUID id, const std::wstring& path) {
     return Wh_SetStringValue(BackupKey(id).c_str(), value.c_str()) && ReadBackup(id) == value;
 }
 
+bool InitializeSharedWallpaperKey() {
+    g_sharedWallpaperKey.clear();
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    if (!size) { CloseHandle(token); return false; }
+    std::vector<BYTE> buffer(size);
+    const BOOL obtained = GetTokenInformation(token, TokenUser, buffer.data(), size, &size);
+    CloseHandle(token);
+    if (!obtained) return false;
+    PWSTR sid = nullptr;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &sid))
+        return false;
+    g_sharedWallpaperKey = std::wstring(L"sharedWallpaper:") + sid;
+    LocalFree(sid);
+    // The old unscoped value has no known owner. Never migrate or delete it.
+    return true;
+}
+
 bool SaveSharedWallpaper(const std::wstring& path) {
-    if (ReadStoredString(L"sharedWallpaper") == path) return true;
-    return Wh_SetStringValue(L"sharedWallpaper", path.c_str()) &&
-           ReadStoredString(L"sharedWallpaper") == path;
+    if (g_sharedWallpaperKey.empty()) return false;
+    if (ReadStoredString(g_sharedWallpaperKey.c_str()) == path) return true;
+    return Wh_SetStringValue(g_sharedWallpaperKey.c_str(), path.c_str()) &&
+           ReadStoredString(g_sharedWallpaperKey.c_str()) == path;
 }
 
 bool EnsureBackup(REFGUID id, const std::wstring& path) {
@@ -424,7 +447,7 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
         }
     } else if (initial) {
         choices.clear();
-        const std::wstring shared = ReadStoredString(L"sharedWallpaper");
+        const std::wstring shared = ReadStoredString(g_sharedWallpaperKey.c_str());
         for (size_t i = 0; i < samples.size(); ++i) {
             if (!shared.empty() && samples[i].path == shared) {
                 choices.push_back(i);
@@ -828,6 +851,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L"Initializing Virtual Desktop Wallpaper Sync (Dedicated Tool Mod)");
+    if (!InitializeSharedWallpaperKey()) {
+        Wh_Log(L"Could not determine user SID; refusing to use shared wallpaper storage");
+        return FALSE;
+    }
 
     // RtlGetVersion is not affected by application compatibility manifests.
     using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
