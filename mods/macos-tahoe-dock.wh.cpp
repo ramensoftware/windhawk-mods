@@ -69,11 +69,14 @@ live and clickable.
   at, with today's date, **Now Playing** controls and system buttons. While music plays, the pill shows
   a note and moving level bars; with **Spotify** it shows the Spotify logo,
   and when nothing plays one tap opens Spotify.
-  The notch also holds system buttons: **Windows Update** (a red dot when
-  updates wait; one click checks, downloads and installs them), the
-  **keyboard language** (click to switch), screenshot, clipboard history,
-  timer, and microphone and camera privacy; an orange or green dot on the
-  notch shows while an app uses the microphone or camera.
+  The notch also holds one-click system buttons that work in place, with
+  no Settings page: **Windows Update** (checks, downloads and installs in
+  the background; a red dot when updates wait, and when a restart is
+  needed a second click restarts), the **keyboard language** (switches to
+  the next one), a full **screenshot** (saved to Pictures and copied),
+  clipboard history, a **5 minute timer** counting down in the notch, and
+  **microphone mute**. An orange or green dot on the notch shows while an
+  app uses the microphone or camera.
 * **Mac startup screen**: once each time Windows starts, the Apple logo and
   a filling progress bar on black, fading into the desktop.
 * **Notification Center**: click the date and time to slide in glass cards
@@ -208,7 +211,7 @@ changes the taskbar background.
   $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel. Type to find apps, then search files or the web.
 - notch: true
   $name: Notch at the top center
-  $description: A small floating glass capsule; point at it for today's date, Now Playing (Spotify) and system buttons (Windows Update in one click, keyboard language, screenshot, clipboard, timer, microphone and camera). An orange or green dot shows while an app uses the microphone or camera.
+  $description: A small floating glass capsule; point at it for today's date, Now Playing (Spotify) and one-click system buttons (Windows Update in the background, next keyboard language, full screenshot, clipboard history, a 5 minute timer in the notch, microphone mute). An orange or green dot shows while an app uses the microphone or camera.
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
@@ -4524,6 +4527,7 @@ struct LiveStatus {
     int updates = -1;     // Windows updates waiting; -1 not known yet.
     bool reboot = false;  // An update waits for a restart.
     bool mic = false, cam = false;  // In use by an app right now.
+    bool micMuted = false;          // Default microphone muted.
     std::wstring lang;    // Keyboard language (EN, ID ...) when more than one.
 };
 
@@ -4575,6 +4579,8 @@ enum WidgetAction {
     kActUpdate,
     kActLang,
     kActPrivacy,
+    kActMicMute,  // Worker commands.
+    kActUpdateNow,
 };
 
 const GUID kVideoSubgroup = {0x7516b95f, 0xf776, 0x4464,
@@ -4632,12 +4638,7 @@ bool CapabilityInUse(PCWSTR cap) {
 }
 
 // Keyboard language of the app in front, when more than one is installed.
-std::wstring KeyboardLang() {
-    if (GetKeyboardLayoutList(0, nullptr) < 2) {
-        return L"";
-    }
-    HWND fg = GetForegroundWindow();
-    HKL hkl = GetKeyboardLayout(fg ? GetWindowThreadProcessId(fg, nullptr) : 0);
+std::wstring LayoutLang(HKL hkl) {
     WCHAR loc[LOCALE_NAME_MAX_LENGTH] = L"", iso[16] = L"";
     if (!LCIDToLocaleName(MAKELCID(LOWORD((UINT_PTR)hkl), SORT_DEFAULT), loc,
                           ARRAYSIZE(loc), 0) ||
@@ -4649,6 +4650,78 @@ std::wstring KeyboardLang() {
         c = towupper(c);
     }
     return r;
+}
+
+std::wstring KeyboardLang() {
+    if (GetKeyboardLayoutList(0, nullptr) < 2) {
+        return L"";
+    }
+    HWND fg = GetForegroundWindow();
+    return LayoutLang(GetKeyboardLayout(fg ? GetWindowThreadProcessId(fg, nullptr) : 0));
+}
+
+// Switches the app in front to the next keyboard language, in place.
+std::wstring NextKeyboardLang() {
+    HKL list[32];
+    int n = GetKeyboardLayoutList(ARRAYSIZE(list), list);
+    if (n < 2) {
+        return L"";
+    }
+    HWND fg = GetForegroundWindow();
+    HKL cur = GetKeyboardLayout(fg ? GetWindowThreadProcessId(fg, nullptr) : 0);
+    int at = 0;
+    for (int i = 0; i < n; i++) {
+        if (list[i] == cur) {
+            at = i;
+        }
+    }
+    HKL next = list[(at + 1) % n];
+    if (fg) {
+        PostMessageW(fg, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)next);
+    }
+    return LayoutLang(next);
+}
+
+// Asks Windows Update to look for updates now, then download and install
+// them, all in the background (no window).
+void StartWindowsUpdate() {
+    static const CLSID kClsid = {0xbfe18e9c, 0x6d87, 0x4450,
+                                 {0xb3, 0x7c, 0xe0, 0x2f, 0x0b, 0x37, 0x38, 0x03}};
+    static const IID kIid = {0x673425bf, 0xc082, 0x4c7c,
+                             {0xbd, 0xfd, 0x56, 0x94, 0x64, 0xb8, 0xe0, 0xce}};
+    IAutomaticUpdates* au = nullptr;
+    if (SUCCEEDED(CoCreateInstance(kClsid, nullptr, CLSCTX_ALL, kIid, (void**)&au)) && au) {
+        au->DetectNow();
+        au->Release();
+    }
+    WCHAR sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring cmd = std::wstring(L"\"") + sys +
+                       L"\\cmd.exe\" /c UsoClient.exe StartScan & UsoClient.exe StartDownload & "
+                       L"UsoClient.exe StartInstall";
+    STARTUPINFOW si{sizeof(si)};
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                       nullptr, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+// Restart now (an update waits for it).
+void RestartForUpdate() {
+    WCHAR sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring cmd = std::wstring(L"\"") + sys + L"\\shutdown.exe\" /r /t 0";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                       nullptr, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
 }
 
 // Updates waiting, from what Windows Update already found (no download, so
@@ -4784,6 +4857,21 @@ void LiveStatusWorker() {
                     }
                 }
                 radiosNow = true;
+            } else if (cmd == kActUpdateNow) {
+                StartWindowsUpdate();
+            } else if (cmd == kActMicMute) {
+                winrt::com_ptr<IMMDeviceEnumerator> en;
+                winrt::com_ptr<IMMDevice> dev;
+                winrt::com_ptr<IAudioEndpointVolume> mv;
+                if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                               __uuidof(IMMDeviceEnumerator), en.put_void())) &&
+                    SUCCEEDED(en->GetDefaultAudioEndpoint(eCapture, eCommunications, dev.put())) &&
+                    SUCCEEDED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
+                                            mv.put_void()))) {
+                    BOOL m = FALSE;
+                    mv->GetMute(&m);
+                    mv->SetMute(!m, nullptr);
+                }
             } else if (cmd == kActDarkMode) {
                 const WCHAR kKey[] =
                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -4933,6 +5021,20 @@ void LiveStatusWorker() {
         }
 
         st.mic = CapabilityInUse(L"microphone");
+        {
+            winrt::com_ptr<IMMDeviceEnumerator> en;
+            winrt::com_ptr<IMMDevice> dev;
+            winrt::com_ptr<IAudioEndpointVolume> mv;
+            BOOL m = FALSE;
+            if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                           __uuidof(IMMDeviceEnumerator), en.put_void())) &&
+                SUCCEEDED(en->GetDefaultAudioEndpoint(eCapture, eCommunications, dev.put())) &&
+                SUCCEEDED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
+                                        mv.put_void())) &&
+                SUCCEEDED(mv->GetMute(&m))) {
+                st.micMuted = m != FALSE;
+            }
+        }
         st.cam = CapabilityInUse(L"webcam");
         st.lang = KeyboardLang();
         if (GetTickCount64() >= g_updNextCheck) {
@@ -4951,7 +5053,8 @@ void LiveStatusWorker() {
         bool changed;
         {
             std::lock_guard<std::mutex> lock(g_liveLock);
-            changed = g_live.mic != st.mic || g_live.cam != st.cam || g_live.lang != st.lang ||
+            changed = g_live.mic != st.mic || g_live.cam != st.cam ||
+                      g_live.micMuted != st.micMuted || g_live.lang != st.lang ||
                       g_live.updates != st.updates || g_live.reboot != st.reboot ||
                       g_live.volume != st.volume || g_live.muted != st.muted ||
                       g_live.brightness != st.brightness || g_live.wifi != st.wifi ||
@@ -8892,7 +8995,8 @@ LRESULT CALLBACK ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 const float kNotchW = 88, kNotchH = 18, kNotchOpenW = 350, kNotchOpenH = 90;
 const float kNotchGap = 6;  // Floats a little below the screen edge.
-const UINT_PTR kNotchAnimTimer = 1, kNotchMediaTimer = 2, kNotchBarsTimer = 3;
+const UINT_PTR kNotchAnimTimer = 1, kNotchMediaTimer = 2, kNotchBarsTimer = 3, kNotchShotTimer = 4;
+const ULONGLONG kNotchTimerMs = 5 * 60 * 1000;
 
 enum NotchAct {
     kNaNone = 0,
@@ -8919,6 +9023,11 @@ struct NotchState {
     int hover = -1, pressed = -1;
     std::vector<WHot> hot;
     int phase = 0;  // Level bars.
+    ULONGLONG timerEnd = 0;     // Countdown running until this tick.
+    ULONGLONG doneUntil = 0;    // "Done" shown until this tick.
+    ULONGLONG updBusyUntil = 0; // Update check started: busy until.
+    ULONGLONG restartArmed = 0; // Second click restarts until this tick.
+    int shownSecond = -1;
     float s = 1;
     RECT box{};  // The glass on screen, for pointer checks.
 } g_notch;
@@ -8946,7 +9055,20 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     float ca = 1 - e * 2.5f;
     const bool spotify = NcIsSpotify(m);
     const Color accent = spotify ? kSpotifyGreen : pink;
-    if (ca > 0 && m.has && m.playing) {
+    const ULONGLONG nowTick = GetTickCount64();
+    const bool timing = g_notch.timerEnd > nowTick, done = g_notch.doneUntil > nowTick;
+    if (ca > 0 && (timing || done)) {
+        const Color tc(255, 255, 159, 10);
+        WGlyph(w, done ? 0xE73E : 0xE916, X + 12, 9, 7.5f, fade(tc, ca));
+        WCHAR buf[16];
+        if (done) {
+            wcscpy_s(buf, Tr(L"Done", L"Selesai"));
+        } else {
+            unsigned secs = (unsigned)((g_notch.timerEnd - nowTick + 999) / 1000);
+            swprintf_s(buf, L"%u:%02u", secs / 60, secs % 60);
+        }
+        WText(w, buf, X + 20, 0, W - 26, 18, 9.5f, FontStyleBold, fade(tc, ca), 2);
+    } else if (ca > 0 && m.has && m.playing) {
         if (spotify) {
             DrawSpotifyLogo(w, X + 11, 9, 12, fade(kSpotifyGreen, ca), fade(Color(255, 18, 18, 18), ca));
         } else {
@@ -8967,7 +9089,7 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     }
     const Color micColor(255, 255, 159, 10), camColor(255, 48, 209, 88);
     // Microphone or camera in use: a dot on the capsule, like on an iPhone.
-    if (ca > 0 && (lv.mic || lv.cam)) {
+    if (ca > 0 && (lv.mic || lv.cam) && !timing && !done) {
         float dx = m.has && m.playing ? X + W - 30 : X + W - 11;
         if (lv.mic && lv.cam) {
             WCircle(w, dx - 7, 9, 6, fade(camColor, ca));
@@ -9057,8 +9179,16 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
             add(cx - d / 2, yy, d, d, act[i], d / 2, 1);
             switch (act[i]) {
                 case kNaUpdate:
-                    WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 9.5f, fade(kWWhite, oa));
-                    if (lv.reboot || lv.updates > 0) {
+                    if (g_notch.restartArmed > nowTick) {
+                        WCircle(w, cx, cy, d, fade(kWRed, oa));
+                        WGlyph(w, 0xE777, cx, cy, 9.5f, fade(kWWhite, oa));
+                        break;
+                    }
+                    WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 9.5f,
+                           fade(g_notch.updBusyUntil > nowTick ? kWBlue : kWWhite, oa));
+                    if (g_notch.updBusyUntil > nowTick) {
+                        WCircle(w, cx + 7, yy + 3, 6, fade(kWBlue, oa));
+                    } else if (lv.reboot || lv.updates > 0) {
                         WCircle(w, cx + 7, yy + 3, 6, fade(lv.reboot ? micColor : kWRed, oa));
                     }
                     break;
@@ -9077,11 +9207,21 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
                     WGlyph(w, 0xE77F, cx, cy, 9.5f, fade(kWWhite, oa));
                     break;
                 case kNaCamera:
-                    WGlyph(w, 0xE916, cx, cy, 9.5f, fade(kWWhite, oa));
+                    if (timing) {
+                        WCircle(w, cx, cy, d, fade(Color(255, 255, 159, 10), oa));
+                        WGlyph(w, 0xE71A, cx, cy, 8.5f, fade(kWInk, oa));
+                    } else {
+                        WGlyph(w, 0xE916, cx, cy, 9.5f, fade(kWWhite, oa));
+                    }
                     break;
                 case kNaPrivacy:
-                    WGlyph(w, lv.cam && !lv.mic ? 0xE714 : 0xE720, cx, cy, 9.5f,
-                           fade(lv.mic ? micColor : lv.cam ? camColor : kWWhite, oa));
+                    if (lv.micMuted) {
+                        WCircle(w, cx, cy, d, fade(kWRed, oa));
+                        WGlyph(w, 0xEC54, cx, cy, 9.5f, fade(kWWhite, oa));
+                    } else {
+                        WGlyph(w, 0xE720, cx, cy, 9.5f,
+                               fade(lv.mic ? micColor : kWWhite, oa));
+                    }
                     break;
             }
         }
@@ -9262,35 +9402,60 @@ void NotchAction(int act) {
             NotchSetOpen(false);
             OpenSpotify();
             break;
-        case kNaUpdate:
-            NotchSetOpen(false);
-            RunWidgetAction(kActUpdate);
-            break;
-        case kNaLang: {
-            bool many;
+        case kNaUpdate: {
+            // All in place: no Settings page.
+            const ULONGLONG now = GetTickCount64();
+            bool reboot;
             {
                 std::lock_guard<std::mutex> lock(g_liveLock);
-                many = !g_live.lang.empty();
+                reboot = g_live.reboot;
             }
-            NotchSetOpen(false);
-            if (many) {
-                RunWidgetAction(kActLang);
+            if (reboot) {
+                if (g_notch.restartArmed > now) {
+                    g_notch.restartArmed = 0;
+                    RestartForUpdate();
+                } else {
+                    g_notch.restartArmed = now + 4000;  // Click again to restart.
+                }
             } else {
-                OpenTarget(L"ms-settings:regionlanguage");
+                g_notch.updBusyUntil = now + 3 * 60 * 1000;
+                g_updNextCheck = now + 60 * 1000;
+                QueueLiveCommand(kActUpdateNow);
             }
+            NotchRender();
+            break;
+        }
+        case kNaLang: {
+            std::wstring next = NextKeyboardLang();
+            if (!next.empty()) {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                g_live.lang = next;
+            }
+            NotchRender();
             break;
         }
         case kNaPrivacy:
-            NotchSetOpen(false);
-            RunWidgetAction(kActPrivacy);
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                g_live.micMuted = !g_live.micMuted;  // Shown now; the worker confirms.
+            }
+            QueueLiveCommand(kActMicMute);
+            NotchRender();
             break;
         case kNaShot:
+            // A full screenshot (saved to Pictures\Screenshots and copied),
+            // once the notch is out of the way.
             NotchSetOpen(false);
-            PressKeys({VK_LWIN, VK_SHIFT, 'S'});
+            SetTimer(g_notch.hwnd, kNotchShotTimer, 450, nullptr);
             break;
         case kNaCamera:
-            NotchSetOpen(false);
-            OpenTarget(L"ms-clock:");
+            if (g_notch.timerEnd > GetTickCount64()) {
+                g_notch.timerEnd = 0;  // Stop.
+            } else {
+                g_notch.timerEnd = GetTickCount64() + kNotchTimerMs;
+                g_notch.doneUntil = 0;
+            }
+            NotchRender();
             break;
         case kNaClipboard:
             NotchSetOpen(false);
@@ -9409,10 +9574,36 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     std::lock_guard<std::mutex> lock(g_ncLock);
                     playing = g_ncMedia.has && g_ncMedia.playing;
                 }
-                if (playing && !g_notch.animating) {
+                const ULONGLONG now = GetTickCount64();
+                bool redraw = false;
+                if (g_notch.timerEnd && now >= g_notch.timerEnd) {
+                    g_notch.timerEnd = 0;
+                    g_notch.doneUntil = now + 6000;
+                    MessageBeep(MB_ICONASTERISK);
+                    redraw = true;
+                }
+                int sec = (int)(now / 1000);
+                if ((g_notch.timerEnd || g_notch.doneUntil || g_notch.restartArmed) &&
+                    sec != g_notch.shownSecond) {
+                    g_notch.shownSecond = sec;
+                    if (g_notch.doneUntil && now >= g_notch.doneUntil) {
+                        g_notch.doneUntil = 0;
+                    }
+                    if (g_notch.restartArmed && now >= g_notch.restartArmed) {
+                        g_notch.restartArmed = 0;
+                    }
+                    redraw = true;
+                }
+                if (playing && !g_notch.timerEnd && !g_notch.doneUntil) {
                     g_notch.phase++;
+                    redraw = true;
+                }
+                if (redraw && (!g_notch.animating || g_notch.idleOpen)) {
                     NotchRender();
                 }
+            } else if (wp == kNotchShotTimer) {
+                KillTimer(hwnd, kNotchShotTimer);
+                PressKeys({VK_LWIN, VK_SNAPSHOT});
             }
             return 0;
         case kWmPopMedia:
