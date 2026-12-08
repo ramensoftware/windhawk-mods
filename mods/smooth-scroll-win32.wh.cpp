@@ -6,9 +6,9 @@
 // @description     Adds smooth scrolling with spring physics to legacy Win32 apps
 // @description:pt  Adiciona rolagem suave com física de mola a aplicativos Win32 antigos
 // @description:es  Añade desplazamiento suave con física de resorte a aplicaciones Win32
-// @version         1.0.5
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.6
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @include         regedit.exe
 // @include         mmc.exe
@@ -24,7 +24,7 @@
 
 | Native | Smooth Scroll for Win32 |
 |---|---|
-| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-native-2.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-smooth.gif) |
+| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/DanIsOnGit/assets/main/smooth-scroll-win32-native-2.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/DanIsOnGit/assets/main/smooth-scroll-win32-smooth.gif) |
 
 ## English
 
@@ -1048,6 +1048,21 @@ static bool ViewerWheel(void* viewer, void* inputEvent) {
     if (from != current) g_svSetYOffset(viewer, from);
     g_svOnInputOrig(viewer, inputEvent);
     int dest = g_svGetYOffset(viewer);
+
+    // Classic viewers step about 10 px a line, under one row a notch in Task
+    // Manager. The native step is repeated, keeping its clamping, until a
+    // notch covers about a row (32 DIP) per configured line.
+    short delta = *(const short*)((const BYTE*)inputEvent + 0x30);
+    UINT dpi = GetDpiForWindow(host);
+    int minPx = (int)(std::abs(delta) / (double)WHEEL_DELTA * WheelLines() *
+                      MulDiv(32, dpi ? dpi : 96, 96));
+    for (int i = 0; i < 8 && dest != from && std::abs(dest - from) < minPx; i++) {
+        ((BYTE*)inputEvent)[8] = 0;
+        g_svOnInputOrig(viewer, inputEvent);
+        int next = g_svGetYOffset(viewer);
+        if (next == dest) break;  // at an edge
+        dest = next;
+    }
     if (dest != current) g_svSetYOffset(viewer, current);
     if (dest == from) return true;  // at an edge; the event is handled either way
 
