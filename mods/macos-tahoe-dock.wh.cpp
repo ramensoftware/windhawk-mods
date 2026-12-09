@@ -2997,6 +2997,19 @@ void Tick(DockCtx* c) {
     c->restL = cc + (first->center - cc) * grow - S2 / 2 - g_s.padX;
     c->restR = cc + (endC - cc) * grow + S2 / 2 + g_s.padX;
 
+    // A hidden tray stays hidden: Windows rebuilds or re-shows it (new tray
+    // icons, theme or DPI changes), so check it on every pass.
+    if (g_s.tray == TrayStyle::Hidden) {
+        auto tr = c->tray.get();
+        if (!tr) {
+            tr = FindByClass(root, L"SystemTray.SystemTrayFrame");
+            c->tray = winrt::make_weak(tr);
+        }
+        if (tr && (tr.Opacity() != 0.0 || tr.IsHitTestVisible())) {
+            tr.Opacity(0.0);
+            tr.IsHitTestVisible(false);
+        }
+    }
     // Centered on the screen like the macOS Dock, clear of the tray.
     double shift = 0.0;
     if (g_s.centerDock) {
