@@ -290,6 +290,7 @@ resuelto en builds recientes del canal Insider/Beta.
 #include <windows.h>
 #include <dcomp.h>
 #include <dxgi.h>
+#include <dxgi1_5.h>
 #include <d3d11.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -605,13 +606,14 @@ static void TrySubclassExplorerWindow(HWND hwnd) {
 
 static constexpr ULONGLONG BATCH_WINDOW_MS = 500;
 
-struct BatchInfo { ULONGLONG startAt, createdAt; };
+struct BatchInfo { ULONGLONG startAt, createdAt; bool first; };
 
 static std::unordered_set<HWND>            g_rootSeen;
 static std::unordered_map<HWND, BatchInfo> g_rootBatch;
 static std::mutex                          g_rootMtx;
 
-static ULONGLONG GetBatchStartAt(HWND root) {
+// first: a leva e a primeira da janela, aberta agora.
+static ULONGLONG GetBatchStartAt(HWND root, bool* first = nullptr) {
     // Snapshot dos delays sob lock antes de adquirir g_rootMtx para
     // evitar inversao de ordem de lock (g_sLock -> g_rootMtx).
     int navDelay, firstDelay;
@@ -635,13 +637,16 @@ static ULONGLONG GetBatchStartAt(HWND root) {
     }
     ULONGLONG now = GetTickCount64();
     auto it = g_rootBatch.find(root);
-    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS)
+    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS) {
+        if (first) *first = it->second.first;
         return it->second.startAt;
+    }
     bool      seen    = g_rootSeen.count(root) > 0;
     int       delay   = seen ? navDelay : firstDelay;
     g_rootSeen.insert(root);
     ULONGLONG startAt = now + (ULONGLONG)delay;
-    g_rootBatch[root] = {startAt, now};
+    g_rootBatch[root] = {startAt, now, !seen};
+    if (first) *first = !seen;
     return startAt;
 }
 
@@ -1027,9 +1032,114 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
     return anim.pMove != nullptr;
 }
 
+// Com HDR ou gerenciamento automatico de cores o DWM compoe em FP16, e a leitura GDI
+// do ecra devolve a versao SDR: semitransparente, a copia muda de matiz. O espaco de
+// cor do DXGI continua SDR com o gerenciamento automatico; quem diz e o DisplayConfig.
+static int AdvancedColorEnabled(const wchar_t* gdiName) {
+    UINT32 pathCount = 0, modeCount = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return -1;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr) != ERROR_SUCCESS)
+        return -1;
+    for (UINT32 i = 0; i < pathCount; ++i) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = paths[i].sourceInfo.adapterId;
+        source.header.id = paths[i].sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || wcscmp(source.viewGdiDeviceName, gdiName)) continue;
+        DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
+        color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+        color.header.size = sizeof(color);
+        color.header.adapterId = paths[i].targetInfo.adapterId;
+        color.header.id = paths[i].targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&color.header) != ERROR_SUCCESS) return -1;
+        return color.advancedColorEnabled ? 1 : 0;
+    }
+    return -1;
+}
+enum class ScreenCopy { Gdi, Duplicated, Unavailable };
+// Uma linha por mudanca de caminho, com o motivo da falha quando houver.
+static void LogScreenCopy(ScreenCopy copy, HRESULT hr) {
+    static std::atomic<int> last{-1};
+    int key = int(copy) * 2 + (FAILED(hr) ? 1 : 0);
+    if (last.exchange(key) == key) return;
+    if (copy == ScreenCopy::Gdi) Wh_Log(L"[DComp] monitor SDR: copia pelo GDI");
+    else if (copy == ScreenCopy::Duplicated) Wh_Log(L"[DComp] cor avancada: copia pela duplicacao da saida");
+    else Wh_Log(L"[DComp] cor avancada sem duplicacao (0x%08X)", (unsigned)hr);
+}
+// Monitor SDR: Gdi, o BitBlt e exato. Cor avancada: a duplicacao da saida entrega a
+// composicao no formato dela, copiada na GPU. A janela que atravessa monitores leva so
+// a parte do monitor que contem a maior parte dela (shown, em coordenadas do frame).
+static constexpr UINT kScreenDuplicationWaitMs = 50;
+static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
+                                      IDCompositionSurface** out, RECT& shown) {
+    using Microsoft::WRL::ComPtr;
+    RECT want{frame.ptScreen.x, frame.ptScreen.y, frame.ptScreen.x + frame.w, frame.ptScreen.y + frame.h};
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (!GetMonitorInfoW(MonitorFromRect(&want, MONITOR_DEFAULTTONEAREST), &monitor) ||
+        AdvancedColorEnabled(monitor.szDevice) != 1) {
+        LogScreenCopy(ScreenCopy::Gdi, S_OK);
+        return ScreenCopy::Gdi;
+    }
+    auto unavailable = [](HRESULT hr) { LogScreenCopy(ScreenCopy::Unavailable, hr); return ScreenCopy::Unavailable; };
+    RECT part{};
+    if (!IntersectRect(&part, &want, &monitor.rcMonitor)) return unavailable(E_INVALIDARG);
+    ComPtr<IDXGIAdapter> adapter;
+    if (!g_d3dDevice || !g_dxgiDevice || FAILED(g_dxgiDevice->GetAdapter(&adapter))) return unavailable(E_POINTER);
+    ComPtr<IDXGIOutput5> output;
+    DXGI_OUTPUT_DESC desc{};
+    for (UINT i = 0; !output; ++i) {
+        ComPtr<IDXGIOutput> candidate;
+        // A saida em outro adaptador nao copia para a superficie deste dispositivo.
+        if (FAILED(adapter->EnumOutputs(i, &candidate))) return unavailable(DXGI_ERROR_NOT_FOUND);
+        if (SUCCEEDED(candidate->GetDesc(&desc)) && !wcscmp(desc.DeviceName, monitor.szDevice) &&
+            FAILED(candidate.As(&output))) return unavailable(E_NOINTERFACE);
+    }
+    if (desc.Rotation != DXGI_MODE_ROTATION_IDENTITY && desc.Rotation != DXGI_MODE_ROTATION_UNSPECIFIED)
+        return unavailable(DXGI_ERROR_UNSUPPORTED);
+    const DXGI_FORMAT formats[] = {DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM};
+    ComPtr<IDXGIOutputDuplication> duplication;
+    HRESULT hr = output->DuplicateOutput1(g_d3dDevice, 0, ARRAYSIZE(formats), formats, &duplication);
+    DXGI_OUTDUPL_FRAME_INFO info{};
+    ComPtr<IDXGIResource> resource;
+    if (SUCCEEDED(hr)) hr = duplication->AcquireNextFrame(kScreenDuplicationWaitMs, &info, &resource);
+    if (FAILED(hr)) return unavailable(hr);
+    bool copied = false;
+    ComPtr<ID3D11Texture2D> desktop;
+    D3D11_TEXTURE2D_DESC texture{};
+    if (SUCCEEDED(resource.As(&desktop))) desktop->GetDesc(&texture);
+    const RECT& origin = desc.DesktopCoordinates;
+    D3D11_BOX box{UINT(part.left - origin.left), UINT(part.top - origin.top), 0,
+                  UINT(part.right - origin.left), UINT(part.bottom - origin.top), 1};
+    ComPtr<IDCompositionSurface> surface;
+    ComPtr<ID3D11Texture2D> target;
+    POINT offset{};
+    if (desktop && box.right <= texture.Width && box.bottom <= texture.Height &&
+        (texture.Format == DXGI_FORMAT_R16G16B16A16_FLOAT || texture.Format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+        SUCCEEDED(dev->CreateSurface((UINT)frame.w, (UINT)frame.h, texture.Format, DXGI_ALPHA_MODE_IGNORE, &surface)) &&
+        SUCCEEDED(surface->BeginDraw(nullptr, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(target.GetAddressOf()), &offset))) {
+        ComPtr<ID3D11DeviceContext> context;
+        g_d3dDevice->GetImmediateContext(&context);
+        context->CopySubresourceRegion(target.Get(), 0, offset.x + UINT(part.left - want.left), offset.y + UINT(part.top - want.top), 0,
+                                       desktop.Get(), 0, &box);
+        copied = SUCCEEDED(surface->EndDraw());
+    }
+    duplication->ReleaseFrame();
+    if (!copied) return unavailable(E_FAIL);
+    *out = surface.Detach();
+    shown = {part.left - want.left, part.top - want.top, part.right - want.left, part.bottom - want.top};
+    LogScreenCopy(ScreenCopy::Duplicated, S_OK);
+    return ScreenCopy::Duplicated;
+}
+
+// exactCopy: com cor avancada e sem duplicacao, nao mostra a copia do GDI (o Fade).
 static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                            int fadeMs, int startDelayMs,
-                           bool aboveChildWindows, const RECT* scrollArea = nullptr) {
+                           bool aboveChildWindows, const RECT* scrollArea = nullptr,
+                           bool exactCopy = false) {
     // Serializar TODAS as chamadas DComp no device e nos seus objectos.
     // DirectComposition nao e internamente thread-safe; sem este lock, o
     // cleanup worker pode chamar SetRoot/Release/Commit concorrentemente
@@ -1070,18 +1180,25 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         return false;
     }
 
-    hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
-                                   DXGI_FORMAT_B8G8R8A8_UNORM,
-                                   DXGI_ALPHA_MODE_IGNORE,
-                                   &anim.pSurface);
-    if (FAILED(hr)) {
+    RECT shown{0, 0, frame.w, frame.h};
+    ScreenCopy copy = CopyScreenToSurface(dcDev, frame, &anim.pSurface, shown);
+    if (copy == ScreenCopy::Unavailable && exactCopy) {
         anim.pTarget->Release(); return false;
+    }
+    bool drawn = copy == ScreenCopy::Duplicated;
+    if (!drawn) {
+        hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
+                                       DXGI_FORMAT_B8G8R8A8_UNORM,
+                                       DXGI_ALPHA_MODE_IGNORE,
+                                       &anim.pSurface);
+        if (FAILED(hr)) {
+            anim.pTarget->Release(); return false;
+        }
     }
 
     // BitBlt unico direto do ecra para a superficie DComp -- elimina o
     // HBITMAP intermediario que CaptureContentFrame usava antes.
-    bool drawn = false;
-    {
+    if (!drawn) {
         POINT offset{};
         IDXGISurface1* pGdi = nullptr;
         if (SUCCEEDED(anim.pSurface->BeginDraw(nullptr,
@@ -1117,6 +1234,14 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
     }
     anim.pVisual->SetOffsetX((float)frame.ptInRoot.x);
     anim.pVisual->SetOffsetY((float)frame.ptInRoot.y);
+    // So a parte copiada: fora dela a superficie nao tem conteudo definido.
+    if (shown.left > 0 || shown.top > 0 || shown.right < frame.w || shown.bottom < frame.h) {
+        D2D_RECT_F clip{(float)shown.left, (float)shown.top, (float)shown.right, (float)shown.bottom};
+        if (FAILED(anim.pVisual->SetClip(clip))) {
+            ReleaseFadeObjects(anim);
+            return false;
+        }
+    }
 
     IDCompositionEffectGroup* pEffect = nullptr;
     hr = dcDev->CreateEffectGroup(&pEffect);
@@ -4555,6 +4680,7 @@ struct SlideAnimation {
     bool started = false;
     bool moveStarted = false;
     bool staggerPending = false;
+    bool windowOpening = false;
     bool positioned = false;
     bool applying = false;
     bool finishing = false;
@@ -4736,14 +4862,16 @@ static void ApplySlideFrame(const std::shared_ptr<SlideAnimation>& s) {
             // O painel tem um target proprio; o target da pasta continua no
             // CabinetWClass. Nenhum deles substitui o overlay do outro.
             HWND root = navEntrance ? s->hwnd : GetAncestor(s->hwnd, GA_ROOT);
-            if (!HasDCompFade(root)) {
+            // Janela recem-aberta nao tem conteudo antigo: a copia pegaria o que esta
+            // atras dela ou a janela ainda sem pintura (preto).
+            if (!s->windowOpening && !HasDCompFade(root)) {
                 CapturedFrame frame;
                 if (CaptureContentFrame(s->hwnd, root, frame)) {
                     int hold = std::min(s->totalMs - 1,
                                         s->holdMs + ENTRANCE_DCOMP_HOLD_MS);
                     int fade = CalcFadeDuration(s->totalMs);
                     if (!StartDCompFade(root, frame, fade,
-                                        hold, true))
+                                        hold, true, nullptr, true))
                         Wh_Log(L"[DComp] fade de entrada falhou root=%p", root);
                 }
             }
@@ -4915,7 +5043,7 @@ static bool PrepareSlide(HWND hwnd, AnimInfo info) {
     s->holdMs = s->totalMs / 3;
     s->moveMs = std::max(1, s->totalMs - s->holdMs);
     s->startAt = info.isPropPage ? (ULONGLONG)s->timeline.Now() : GetBatchStartAt(
-        GetAncestor(hwnd, GA_ROOT));
+        GetAncestor(hwnd, GA_ROOT), &s->windowOpening);
     if (info.axis == AnimAxis::Horizontal &&
         info.transition == TransitionType::Entrance)
         s->startAt += 16;
@@ -5234,7 +5362,7 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
                 start > now ? start - now : 0, 5000) + snap.duration / 3 +
                 DCOMP_FADE_SYNC_MARGIN_MS;
             bool started = StartDCompFade(
-                root, frame, CalcFadeDuration(snap.duration), delay, false);
+                root, frame, CalcFadeDuration(snap.duration), delay, false, nullptr, true);
             if (started) {
                 std::lock_guard<std::mutex> lk(g_pendingMtx);
                 auto it = g_pendingNav.find(root);
