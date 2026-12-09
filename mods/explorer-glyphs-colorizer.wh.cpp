@@ -6,9 +6,9 @@
 // @description     Customize the blue details of File Explorer glyphs without changing the original files
 // @description:pt  Personalize os detalhes azuis dos glyphs do Explorador sem alterar os arquivos originais
 // @description:es  Personaliza los detalles azules de los glifos del Explorador sin modificar los archivos originales
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -ldwmapi -ladvapi32 -lole32 -loleaut32 -lruntimeobject
@@ -37,20 +37,20 @@ the color changes.
 
 ### Neutral / Neutro
 
-![Neutral 1](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%201.jpg)
-![Neutral 2](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%202.jpg)
-![Neutral 3](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%203.jpg)
-![Neutral 4](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%204.jpg)
+![Neutral 1](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%201.jpg)
+![Neutral 2](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%202.jpg)
+![Neutral 3](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%203.jpg)
+![Neutral 4](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Neutro%204.jpg)
 
 ### Purple / Roxo / Morado
 
-![Purple 1](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Roxo%201.jpg)
-![Purple 2](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Roxo%202.jpg)
+![Purple 1](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Roxo%201.jpg)
+![Purple 2](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Roxo%202.jpg)
 
 ### Green / Verde
 
-![Green 1](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Verde%201.jpg)
-![Green 2](https://raw.githubusercontent.com/crazyboyybs/assets/main/Explorer%20Glyphs%20Colorizer/Verde%202.jpg)
+![Green 1](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Verde%201.jpg)
+![Green 2](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Explorer%20Glyphs%20Colorizer/Verde%202.jpg)
 
 ## Inspiration
 
