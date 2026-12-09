@@ -102,6 +102,7 @@ live and clickable.
   drop out of the notch like on a Mac, with the app's icon or the sender's
   picture, the app name, title and text, instead of the Windows banner in the
   corner. Click one to open the app; they also stay in the notification center.
+  Optionally each one plays a sound file of your choice.
 * **Launchpad**: all apps on full-screen pages over the blurred desktop,
   with a search field; page dots, scrolling or swiping turn the pages, Esc
   closes. **Mission Control**: every open window side by side as live
@@ -272,6 +273,9 @@ Desktop Clock & Weather. What this mod adds:
 - notchNotifications: true
   $name: Notifications in the notch
   $description: App notifications drop out of the notch like on a Mac (the app's icon or the sender's picture, the app name, title and text) instead of the Windows banner in the corner. Click one to open its app. They still go to the notification center, and the apps' sounds and notification settings (banners off, Do not disturb) are kept.
+- notificationSound: ""
+  $name: Notification sound (file)
+  $description: A sound file (MP3 or WAV, full path) played for every notification shown in the notch. Empty = only the Windows sound. To hear only this one, set the Windows "Notification" sound to (None) in Settings > System > Sound > More sound settings > Sounds.
 - hotCorners: true
   $name: Hot corners (Launchpad, Mission Control)
   $description: Rest the pointer in the bottom-left corner of the screen for Launchpad (all apps on pages, with search) or in the bottom-right corner for Mission Control (all open windows side by side). Both also open from Spotlight ("launchpad", "mission control").
@@ -368,6 +372,7 @@ Desktop Clock & Weather. What this mod adds:
 
 #include <shobjidl.h>
 #include <shlobj.h>
+#include <mmsystem.h>
 #include <dwmapi.h>
 #include <condition_variable>
 #include <deque>
@@ -449,6 +454,7 @@ struct ModSettings {
     bool notch = true;         // Glass notch at the top center.
     bool hotCorners = true;    // Bottom corners: Launchpad, Mission Control.
     bool notchNotifs = true;   // App notifications drop out of the notch.
+    std::wstring notifSound;   // Played for each of them (empty: none).
     bool jelly = true;         // Springy widget boxes.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
@@ -568,6 +574,13 @@ void LoadSettings() {
     s.jelly = Wh_GetIntSetting(L"jellyEffect") != 0;
     s.hotCorners = Wh_GetIntSetting(L"hotCorners") != 0;
     s.notchNotifs = Wh_GetIntSetting(L"notchNotifications") != 0;
+    {
+        PCWSTR v = Wh_GetStringSetting(L"notificationSound");
+        s.notifSound = v ? v : L"";
+        Wh_FreeStringSetting(v);
+        // Quotes around a pasted path are fine.
+        std::erase(s.notifSound, L'"');
+    }
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
         s.langId = wcscmp(lang, L"id") == 0;
@@ -10898,6 +10911,7 @@ const size_t kShelfMax = 24;
 // screen while the notch shows them. Idea from the "Compact Notifications" mod.
 struct NotifItem {
     std::wstring aumid, title, body, pic;  // pic: the sender's picture (local file).
+    bool silent = false;                   // The toast asks for no sound.
 };
 std::mutex g_notifLock;
 std::deque<NotifItem> g_notifQ;
@@ -11181,6 +11195,27 @@ std::wstring NotifAppName(std::wstring const& aumid) {
 // Shows the next waiting notification in the (closed) notch.
 void NotchZOrder();
 
+// The chosen notification sound, through MCI (MP3 or WAV).
+void NotifPlaySound(NotifItem const& it) {
+    if (g_s.notifSound.empty() || it.silent ||
+        GetFileAttributesW(g_s.notifSound.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    using Fn = MCIERROR(WINAPI*)(LPCWSTR, LPWSTR, UINT, HWND);
+    static Fn mci = [] {
+        HMODULE m = LoadLibraryExW(L"winmm.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return m ? (Fn)GetProcAddress(m, "mciSendStringW") : nullptr;
+    }();
+    if (!mci) {
+        return;
+    }
+    mci(L"close whnotif", nullptr, 0, nullptr);
+    std::wstring open = L"open \"" + g_s.notifSound + L"\" type mpegvideo alias whnotif";
+    if (mci(open.c_str(), nullptr, 0, nullptr) == 0) {
+        mci(L"play whnotif from 0", nullptr, 0, nullptr);
+    }
+}
+
 bool NotchNextNotif() {
     NotifItem it;
     {
@@ -11202,6 +11237,7 @@ bool NotchNextNotif() {
         }
     }
     g_notch.nfUntil = GetTickCount64() + 6000;
+    NotifPlaySound(it);
     NotchZOrder();
     NotchAnimate();
     return true;
@@ -11325,6 +11361,7 @@ bool NfParse(std::wstring const& x, NotifItem& it) {
     if (texts.empty()) {
         return false;
     }
+    it.silent = x.find(L"silent=\"true\"") != std::wstring::npos;
     it.title = texts[0];
     for (size_t i = 1; i < texts.size(); i++) {
         it.body += (i > 1 ? L"  " : L"") + texts[i];
@@ -11535,6 +11572,12 @@ void NotifStart(HWND notch) {
 }
 
 void NotifStop() {
+    if (HMODULE m = GetModuleHandleW(L"winmm.dll")) {
+        if (auto mci = (MCIERROR(WINAPI*)(LPCWSTR, LPWSTR, UINT, HWND))GetProcAddress(
+                m, "mciSendStringW")) {
+            mci(L"close whnotif", nullptr, 0, nullptr);
+        }
+    }
     if (g_notifHook) {
         UnhookWinEvent(g_notifHook);
         g_notifHook = nullptr;
