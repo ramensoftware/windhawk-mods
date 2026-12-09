@@ -104,8 +104,8 @@ dentro de qualquer processo incluído são ignoradas automaticamente.
 - A rolagem em pixels do Explorador precisa dos símbolos do Explorer, que
   o Windhawk baixa uma vez; até lá a lista de arquivos usa UI Automation.
 - As páginas DirectUI clássicas (Gerenciador de Tarefas, Painel de
-  Controle) rolam cerca de uma linha por linha de roda configurada no
-  Windows, mais que o passo nativo delas.
+  Controle) rolam cerca de um item da lista ou seção por linha de roda
+  configurada no Windows, mais que o passo nativo delas.
 - Os caminhos em pixels do Explorador e do DirectUI são só de 64 bits;
   programas de 32 bits usam UI Automation no conteúdo `DirectUIHWND`.
 - Onde a UI Automation é usada, rolar uma janela em segundo plano a traz
