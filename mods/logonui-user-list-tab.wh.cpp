@@ -2,7 +2,7 @@
 // @id              logonui-user-list-tab
 // @name            Sign-in Screen: Tab Through Users
 // @description     Makes every user tile on the Windows 11 sign-in screen its own Tab stop, like in Windows 10
-// @version         1.0.0
+// @version         1.0.1
 // @author          ToxesFoxes
 // @github          https://github.com/ToxesFoxes
 // @homepage        https://github.com/ToxesFoxes/logonui-user-list-tab
