@@ -98,6 +98,10 @@ live and clickable.
   in the notch when one starts.
 * **Mac startup screen**: once each time you sign in (also after a restart),
   the Apple logo and a filling progress bar on black, fading into the desktop.
+* **Notifications in the notch**: app notifications (messages, mail, reminders)
+  drop out of the notch like on a Mac, with the app's icon or the sender's
+  picture, the app name, title and text, instead of the Windows banner in the
+  corner. Click one to open the app; they also stay in the notification center.
 * **Launchpad**: all apps on full-screen pages over the blurred desktop,
   with a search field; page dots, scrolling or swiping turn the pages, Esc
   closes. **Mission Control**: every open window side by side as live
@@ -265,6 +269,9 @@ Desktop Clock & Weather. What this mod adds:
 - notch: true
   $name: Notch at the top center
   $description: A black notch joined to the top edge with live activities; point at it for Now Playing, a calendar with today's events, a live camera Mirror, a file Tray with Share, and one-click system buttons (Windows Update, keyboard language, screenshot, clipboard history, timer, microphone mute). Scroll over it for volume.
+- notchNotifications: true
+  $name: Notifications in the notch
+  $description: App notifications drop out of the notch like on a Mac (the app's icon or the sender's picture, the app name, title and text) instead of the Windows banner in the corner. Click one to open its app. They still go to the notification center, and the apps' sounds and notification settings (banners off, Do not disturb) are kept.
 - hotCorners: true
   $name: Hot corners (Launchpad, Mission Control)
   $description: Rest the pointer in the bottom-left corner of the screen for Launchpad (all apps on pages, with search) or in the bottom-right corner for Mission Control (all open windows side by side). Both also open from Spotlight ("launchpad", "mission control").
@@ -441,6 +448,7 @@ struct ModSettings {
     bool spotlight = true;     // Search field on the desktop.
     bool notch = true;         // Glass notch at the top center.
     bool hotCorners = true;    // Bottom corners: Launchpad, Mission Control.
+    bool notchNotifs = true;   // App notifications drop out of the notch.
     bool jelly = true;         // Springy widget boxes.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
@@ -559,6 +567,7 @@ void LoadSettings() {
     s.notch = Wh_GetIntSetting(L"notch") != 0;
     s.jelly = Wh_GetIntSetting(L"jellyEffect") != 0;
     s.hotCorners = Wh_GetIntSetting(L"hotCorners") != 0;
+    s.notchNotifs = Wh_GetIntSetting(L"notchNotifications") != 0;
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
         s.langId = wcscmp(lang, L"id") == 0;
@@ -10882,10 +10891,33 @@ std::vector<ShelfItem> g_shelf;
 const float kShelfH = 66;
 const size_t kShelfMax = 24;
 
+// Notifications shown in the notch. Windows keeps every toast in its
+// notification database (wpndatabase.db, SQLite): a worker reads the new ones
+// with the system's winsqlite3.dll, and the Windows banner window (a core
+// window of ShellExperienceHost titled "New notification") is moved off the
+// screen while the notch shows them. Idea from the "Compact Notifications" mod.
+struct NotifItem {
+    std::wstring aumid, title, body, pic;  // pic: the sender's picture (local file).
+};
+std::mutex g_notifLock;
+std::deque<NotifItem> g_notifQ;
+std::atomic<HWND> g_notifWnd{nullptr};
+std::atomic<bool> g_notifDbOk{false};
+HANDLE g_notifStop = nullptr, g_notifThread = nullptr;
+HWINEVENTHOOK g_notifHook = nullptr;
+const float kNotifW = 380, kNotifH = 88;
+const UINT kWmNotif = WM_APP + 79;
+
 struct NotchState {
     HWND hwnd = nullptr;
     float t = 0, v = 0;  // 0 closed .. 1 open, with a spring.
     float wide = 0;      // Closed notch widened for a live activity (0..1).
+    float nf = 0;        // Closed notch grown into a notification (0..1).
+    ULONGLONG nfUntil = 0;
+    NotifItem nfItem;
+    std::wstring nfApp;
+    std::shared_ptr<HdIcon> nfIcon;
+    std::shared_ptr<Gdiplus::Bitmap> nfPic;
     bool open = false;
     bool animating = false;
     bool idleOpen = false;  // Open and still: slow pointer checks only.
@@ -11114,11 +11146,422 @@ bool NotchActivity(NcMedia const& m) {
            g_notch.chargeUntil > now || g_notch.hudUntil > now || g_notch.alertUntil > now;
 }
 
+float NotifTarget() {
+    return !g_notch.open && g_notch.nfUntil > GetTickCount64() ? 1.0f : 0.0f;
+}
+
+void NotchAnimate();
+
+// The app name for a notification: as the Start menu lists it, else from its id.
+std::wstring NotifAppName(std::wstring const& aumid) {
+    SpotLoadApps();
+    for (auto const& a : g_spot.apps) {
+        if (_wcsicmp(a.target.c_str(), aumid.c_str()) == 0) {
+            return a.name;
+        }
+    }
+    std::wstring n = aumid;
+    size_t k = n.find_last_of(L"!\\/");
+    if (k != std::wstring::npos) {
+        n = n.substr(k + 1);
+    }
+    if (n.size() > 4 && _wcsicmp(n.c_str() + n.size() - 4, L".exe") == 0) {
+        n.resize(n.size() - 4);
+    }
+    k = n.find_last_of(L'.');
+    if (k != std::wstring::npos && k + 1 < n.size()) {
+        n = n.substr(k + 1);
+    }
+    if (!n.empty()) {
+        n[0] = towupper(n[0]);
+    }
+    return n;
+}
+
+// Shows the next waiting notification in the (closed) notch.
+void NotchZOrder();
+
+bool NotchNextNotif() {
+    NotifItem it;
+    {
+        std::lock_guard<std::mutex> lock(g_notifLock);
+        if (g_notifQ.empty()) {
+            return false;
+        }
+        it = std::move(g_notifQ.front());
+        g_notifQ.pop_front();
+    }
+    g_notch.nfItem = it;
+    g_notch.nfApp = NotifAppName(it.aumid);
+    g_notch.nfIcon = SpotIcon(it.aumid);
+    g_notch.nfPic.reset();
+    if (!it.pic.empty() && GetFileAttributesW(it.pic.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        std::shared_ptr<Gdiplus::Bitmap> b(Gdiplus::Bitmap::FromFile(it.pic.c_str()));
+        if (b && b->GetLastStatus() == Gdiplus::Ok && b->GetWidth() > 0) {
+            g_notch.nfPic = b;
+        }
+    }
+    g_notch.nfUntil = GetTickCount64() + 6000;
+    NotchZOrder();
+    NotchAnimate();
+    return true;
+}
+
+// Click on a notification: opens its app.
+void NotifOpen() {
+    std::wstring arg = L"shell:AppsFolder\\" + g_notch.nfItem.aumid;
+    g_notch.nfUntil = 0;
+    NotchAnimate();
+    if (!g_notch.nfItem.aumid.empty()) {
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+    }
+}
+
+// The notification database through the system's SQLite.
+struct NfSql {
+    int (*open)(const char*, void**, int, const char*) = nullptr;
+    int (*prepare)(void*, const char*, int, void**, const char**) = nullptr;
+    int (*step)(void*) = nullptr;
+    const void* (*blob)(void*, int) = nullptr;
+    int (*bytes)(void*, int) = nullptr;
+    long long (*i64)(void*, int) = nullptr;
+    int (*finalize)(void*) = nullptr;
+    int (*close)(void*) = nullptr;
+};
+
+bool NfSqlLoad(NfSql& q) {
+    HMODULE m = LoadLibraryExW(L"winsqlite3.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!m) {
+        return false;
+    }
+    *(FARPROC*)&q.open = GetProcAddress(m, "sqlite3_open_v2");
+    *(FARPROC*)&q.prepare = GetProcAddress(m, "sqlite3_prepare_v2");
+    *(FARPROC*)&q.step = GetProcAddress(m, "sqlite3_step");
+    *(FARPROC*)&q.blob = GetProcAddress(m, "sqlite3_column_blob");
+    *(FARPROC*)&q.bytes = GetProcAddress(m, "sqlite3_column_bytes");
+    *(FARPROC*)&q.i64 = GetProcAddress(m, "sqlite3_column_int64");
+    *(FARPROC*)&q.finalize = GetProcAddress(m, "sqlite3_finalize");
+    *(FARPROC*)&q.close = GetProcAddress(m, "sqlite3_close");
+    return q.open && q.prepare && q.step && q.blob && q.bytes && q.i64 && q.finalize && q.close;
+}
+
+std::wstring NfWide(std::string const& u) {
+    if (u.empty()) {
+        return {};
+    }
+    int n = MultiByteToWideChar(CP_UTF8, 0, u.data(), (int)u.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, u.data(), (int)u.size(), w.data(), n);
+    return w;
+}
+
+std::wstring NfUnescape(std::wstring v) {
+    std::wstring o;
+    for (size_t i = 0; i < v.size(); i++) {
+        if (v[i] == L'&') {
+            size_t e = v.find(L';', i);
+            if (e != std::wstring::npos && e - i < 10) {
+                std::wstring ent = v.substr(i + 1, e - i - 1);
+                wchar_t c = 0;
+                if (ent == L"amp") c = L'&';
+                else if (ent == L"lt") c = L'<';
+                else if (ent == L"gt") c = L'>';
+                else if (ent == L"quot") c = L'"';
+                else if (ent == L"apos") c = L'\'';
+                else if (!ent.empty() && ent[0] == L'#') {
+                    c = (wchar_t)(ent.size() > 1 && (ent[1] == L'x' || ent[1] == L'X')
+                                      ? wcstoul(ent.c_str() + 2, nullptr, 16)
+                                      : wcstoul(ent.c_str() + 1, nullptr, 10));
+                }
+                if (c) {
+                    o += c;
+                    i = e;
+                    continue;
+                }
+            }
+        }
+        o += (v[i] == L'\r' || v[i] == L'\n' || v[i] == L'\t') ? L' ' : v[i];
+    }
+    return o;
+}
+
+// The value of attribute `name` inside one tag.
+std::wstring NfAttr(std::wstring const& tag, PCWSTR name) {
+    std::wstring key = std::wstring(name) + L"=\"";
+    size_t a = tag.find(key);
+    if (a == std::wstring::npos) {
+        return {};
+    }
+    a += key.size();
+    size_t b = tag.find(L'"', a);
+    return b == std::wstring::npos ? std::wstring() : NfUnescape(tag.substr(a, b - a));
+}
+
+// Title, text and the sender's picture from a toast's XML.
+bool NfParse(std::wstring const& x, NotifItem& it) {
+    size_t end = x.find(L"</binding>");
+    std::vector<std::wstring> texts;
+    size_t pos = 0;
+    while ((pos = x.find(L"<text", pos)) != std::wstring::npos && pos < end) {
+        size_t gt = x.find(L'>', pos);
+        if (gt == std::wstring::npos) {
+            break;
+        }
+        std::wstring tag = x.substr(pos, gt - pos);
+        if (x[gt - 1] == L'/') {
+            pos = gt;
+            continue;
+        }
+        size_t close = x.find(L"</text>", gt);
+        if (close == std::wstring::npos) {
+            break;
+        }
+        std::wstring v = NfUnescape(x.substr(gt + 1, close - gt - 1));
+        if (tag.find(L"attribution") == std::wstring::npos && !v.empty()) {
+            texts.push_back(v);
+        }
+        pos = close;
+    }
+    if (texts.empty()) {
+        return false;
+    }
+    it.title = texts[0];
+    for (size_t i = 1; i < texts.size(); i++) {
+        it.body += (i > 1 ? L"  " : L"") + texts[i];
+    }
+    pos = 0;
+    while ((pos = x.find(L"<image", pos)) != std::wstring::npos && pos < end) {
+        size_t gt = x.find(L'>', pos);
+        if (gt == std::wstring::npos) {
+            break;
+        }
+        std::wstring tag = x.substr(pos, gt - pos);
+        pos = gt;
+        if (NfAttr(tag, L"placement") != L"appLogoOverride") {
+            continue;
+        }
+        std::wstring src = NfAttr(tag, L"src");
+        if (src.rfind(L"file:///", 0) == 0) {
+            src = src.substr(8);
+        }
+        std::wstring path;
+        for (size_t i = 0; i < src.size(); i++) {
+            if (src[i] == L'%' && i + 2 < src.size()) {
+                path += (wchar_t)wcstoul(src.substr(i + 1, 2).c_str(), nullptr, 16);
+                i += 2;
+            } else {
+                path += src[i] == L'/' ? L'\\' : src[i];
+            }
+        }
+        if (path.size() > 2 && path[1] == L':') {
+            it.pic = path;
+        }
+        break;
+    }
+    return true;
+}
+
+// Whether Windows would show a banner for this app: notifications and the
+// app's banners on.
+bool NfBannerAllowed(std::wstring const& aumid) {
+    DWORD v = 1, n = sizeof(v);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+                     L"ToastEnabled", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS &&
+        !v) {
+        return false;
+    }
+    std::wstring key =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\" + aumid;
+    for (PCWSTR name : {L"Enabled", L"ShowBanner"}) {
+        v = 1;
+        n = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_DWORD, nullptr, &v,
+                         &n) == ERROR_SUCCESS &&
+            !v) {
+            return false;
+        }
+    }
+    // Do not disturb, presentations and full-screen games: no banner.
+    QUERY_USER_NOTIFICATION_STATE qs = QUNS_ACCEPTS_NOTIFICATIONS;
+    if (SUCCEEDED(SHQueryUserNotificationState(&qs)) && qs != QUNS_ACCEPTS_NOTIFICATIONS &&
+        qs != QUNS_APP) {
+        return false;
+    }
+    return true;
+}
+
+DWORD WINAPI NotifWorker(LPVOID) {
+    NfSql q;
+    if (!NfSqlLoad(q)) {
+        return 0;
+    }
+    WCHAR la[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", la, MAX_PATH)) {
+        return 0;
+    }
+    std::wstring wpath = std::wstring(la) + L"\\Microsoft\\Windows\\Notifications\\wpndatabase.db";
+    int n = WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string path(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, path.data(), n, nullptr, nullptr);
+    void* db = nullptr;
+    long long last = -1;  // ArrivalTime of the newest toast seen.
+    while (WaitForSingleObject(g_notifStop, 700) == WAIT_TIMEOUT) {
+        if (!db && q.open(path.c_str(), &db, 1 /* SQLITE_OPEN_READONLY */, nullptr) != 0) {
+            if (db) {
+                q.close(db);
+                db = nullptr;
+            }
+            continue;
+        }
+        std::string sql =
+            last < 0 ? "SELECT MAX(ArrivalTime) FROM Notification"
+                     : "SELECT n.ArrivalTime, n.Payload, h.PrimaryId FROM Notification n JOIN "
+                       "NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Type = 'toast' "
+                       "AND n.ArrivalTime > " + std::to_string(last) + " ORDER BY n.ArrivalTime";
+        void* st = nullptr;
+        if (q.prepare(db, sql.c_str(), -1, &st, nullptr) != 0 || !st) {
+            q.close(db);
+            db = nullptr;
+            continue;
+        }
+        const bool first = last < 0;
+        bool posted = false;
+        while (q.step(st) == 100 /* SQLITE_ROW */) {
+            long long t = q.i64(st, 0);
+            if (first) {
+                last = std::max(t, 0LL);
+                break;
+            }
+            last = std::max(last, t);
+            auto blob = [&](int c) {
+                auto d = (const char*)q.blob(st, c);
+                int b = q.bytes(st, c);
+                return d && b > 0 ? std::string(d, b) : std::string();
+            };
+            NotifItem it;
+            it.aumid = NfWide(blob(2));
+            if (it.aumid.empty() || !NfBannerAllowed(it.aumid) ||
+                !NfParse(NfWide(blob(1)), it)) {
+                continue;
+            }
+            std::lock_guard<std::mutex> lock(g_notifLock);
+            if (g_notifQ.size() < 6) {
+                g_notifQ.push_back(std::move(it));
+                posted = true;
+            }
+        }
+        if (first && last < 0) {
+            last = 0;
+        }
+        q.finalize(st);
+        g_notifDbOk = true;
+        if (posted) {
+            if (HWND h = g_notifWnd.load()) {
+                PostMessageW(h, kWmNotif, 0, 0);
+            }
+        }
+    }
+    if (db) {
+        q.close(db);
+    }
+    return 0;
+}
+
+// The Windows banner: moved off the screen while the notch shows notifications.
+bool NfIsBanner(HWND h) {
+    WCHAR cls[40], title[64];
+    if (!GetClassNameW(h, cls, ARRAYSIZE(cls)) || wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
+        !InternalGetWindowText(h, title, ARRAYSIZE(title))) {
+        return false;
+    }
+    static const PCWSTR kTitles[] = {L"New notification", L"Pemberitahuan baru",
+                                     L"Neue Benachrichtigung", L"Nouvelle notification",
+                                     L"Nueva notificación", L"Nuova notifica",
+                                     L"Nova notificação", L"Nieuwe melding"};
+    bool known = false;
+    for (PCWSTR t : kTitles) {
+        known = known || !wcscmp(title, t);
+    }
+    if (!known) {
+        return false;
+    }
+    static DWORD sehPid = 0;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid && pid == sehPid) {
+        return true;
+    }
+    bool seh = false;
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        WCHAR img[MAX_PATH];
+        DWORD n = MAX_PATH;
+        if (QueryFullProcessImageNameW(p, 0, img, &n)) {
+            PCWSTR b = wcsrchr(img, L'\\');
+            seh = !_wcsicmp(b ? b + 1 : img, L"ShellExperienceHost.exe");
+        }
+        CloseHandle(p);
+    }
+    if (seh) {
+        sehPid = pid;
+    }
+    return seh;
+}
+
+void NfHideBanner(HWND h) {
+    const int off = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) + 200;
+    RECT rc;
+    if (g_notifDbOk && GetWindowRect(h, &rc) && rc.left < off - 4) {
+        SetWindowPos(h, nullptr, off, rc.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+void CALLBACK NfBannerProc(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG child, DWORD, DWORD) {
+    if (obj == OBJID_WINDOW && child == CHILDID_SELF && h && NfIsBanner(h)) {
+        NfHideBanner(h);
+    }
+}
+
+void NotifStart(HWND notch) {
+    if (!g_s.notchNotifs || g_notifThread) {
+        return;
+    }
+    g_notifWnd = notch;
+    g_notifStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_notifThread = CreateThread(nullptr, 0, NotifWorker, nullptr, 0, nullptr);
+    g_notifHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+                                  NfBannerProc, 0, 0,
+                                  WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+}
+
+void NotifStop() {
+    if (g_notifHook) {
+        UnhookWinEvent(g_notifHook);
+        g_notifHook = nullptr;
+    }
+    g_notifWnd = nullptr;
+    if (g_notifThread) {
+        SetEvent(g_notifStop);
+        WaitForSingleObject(g_notifThread, 3000);
+        CloseHandle(g_notifThread);
+        g_notifThread = nullptr;
+    }
+    if (g_notifStop) {
+        CloseHandle(g_notifStop);
+        g_notifStop = nullptr;
+    }
+    g_notifDbOk = false;
+    std::lock_guard<std::mutex> lock(g_notifLock);
+    g_notifQ.clear();
+}
+
 // The notch at progress e (0..1): size in DIPs.
 void NotchSize(float e, float* w, float* h) {
-    const float cw = kNotchW + (kNotchWideW - kNotchW) * g_notch.wide;
+    const float cw0 = kNotchW + (kNotchWideW - kNotchW) * g_notch.wide;
+    const float cw = cw0 + (kNotifW - cw0) * g_notch.nf;
+    const float ch = kNotchH + (kNotifH - kNotchH) * g_notch.nf;
     *w = cw + (kNotchOpenW - cw) * e;
-    *h = kNotchH + (NotchOpenH() - kNotchH) * e;
+    *h = ch + (NotchOpenH() - ch) * e;
 }
 
 // The notch outline: square to the top edge, flared "shoulders" that melt into
@@ -11207,8 +11650,64 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     GetSystemPowerStatus(&ps);
     const int batt = ps.BatteryLifePercent <= 100 ? ps.BatteryLifePercent : -1;
 
+    // ---- Closed: a notification dropped out of the notch.
+    const float na = std::clamp((1 - e * 2.5f) * (g_notch.nf * 1.6f - 0.6f), 0.0f, 1.0f);
+    if (na > 0.02f && !g_notch.nfItem.aumid.empty()) {
+        auto const& it = g_notch.nfItem;
+        const float d = 42, ix = X + 18, iy = kNotchH + 6;
+        bool drawn = false;
+        if (g_notch.nfPic) {
+            GraphicsPath clip;
+            clip.AddEllipse(ix * w.s, iy * w.s, d * w.s, d * w.s);
+            GraphicsState gs = w.g->Save();
+            w.g->SetClip(&clip, CombineModeIntersect);
+            ImageAttributes ia;
+            ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
+                               {0, 0, 0, na, 0}, {0, 0, 0, 0, 1}}};
+            ia.SetColorMatrix(&cm);
+            w.g->SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            w.g->DrawImage(g_notch.nfPic.get(), RectF(ix * w.s, iy * w.s, d * w.s, d * w.s), 0, 0,
+                           (REAL)g_notch.nfPic->GetWidth(), (REAL)g_notch.nfPic->GetHeight(),
+                           UnitPixel, &ia);
+            w.g->Restore(gs);
+            drawn = true;
+            // The app's own icon as a small badge, like macOS.
+            auto ic = g_notch.nfIcon;
+            if (ic && !ic->failed && ic->w > 0) {
+                Bitmap ib(ic->w, ic->h, ic->w * 4, PixelFormat32bppPARGB, (BYTE*)ic->px.data());
+                w.g->DrawImage(&ib, RectF((ix + d - 15) * w.s, (iy + d - 15) * w.s, 18 * w.s,
+                                          18 * w.s), 0, 0, (REAL)ic->w, (REAL)ic->h, UnitPixel,
+                               &ia);
+            }
+        } else if (auto ic = g_notch.nfIcon; ic && !ic->failed && ic->w > 0) {
+            Bitmap ib(ic->w, ic->h, ic->w * 4, PixelFormat32bppPARGB, (BYTE*)ic->px.data());
+            ImageAttributes ia;
+            ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
+                               {0, 0, 0, na, 0}, {0, 0, 0, 0, 1}}};
+            ia.SetColorMatrix(&cm);
+            w.g->SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            w.g->DrawImage(&ib, RectF(ix * w.s, iy * w.s, d * w.s, d * w.s), 0, 0, (REAL)ic->w,
+                           (REAL)ic->h, UnitPixel, &ia);
+            drawn = true;
+        }
+        if (!drawn) {
+            WFill(w, ix, iy, d, d, 10, fade(Color(255, 10, 132, 255), na));
+            wchar_t ch[2] = {g_notch.nfApp.empty() ? L'?' : (wchar_t)towupper(g_notch.nfApp[0]), 0};
+            WText(w, ch, ix, iy, d, d, 16, FontStyleBold, fade(kWWhite, na), 1);
+        }
+        const float tx = ix + d + 12, tw = X + W - 16 - tx;
+        WText(w, g_notch.nfApp.c_str(), tx, kNotchH + 2, tw - 50, 16, 9, FontStyleRegular,
+              fade(Color(255, 160, 160, 168), na));
+        WText(w, Tr(L"now", L"sekarang"), tx, kNotchH + 2, tw, 16, 9, FontStyleRegular,
+              fade(Color(255, 160, 160, 168), na), 2);
+        std::wstring title = it.title.empty() ? g_notch.nfApp : it.title;
+        WText(w, title.c_str(), tx, kNotchH + 18, tw, 18, 11, FontStyleBold, fade(kWWhite, na));
+        WText(w, it.body.c_str(), tx, kNotchH + 37, tw, 18, 10, FontStyleRegular,
+              fade(Color(255, 220, 220, 226), na));
+    }
+
     // ---- Closed: a live activity on the two sides of the notch.
-    const float ca = (1 - e * 2.5f) * g_notch.wide;
+    const float ca = (1 - e * 2.5f) * g_notch.wide * (1 - g_notch.nf);
     const float cy = kNotchH / 2;
     const bool hud = g_notch.hudUntil > nowTick;
     if (ca > 0.01f) {
@@ -11672,7 +12171,8 @@ void NotchRender() {
     const int pw = (int)std::ceil(WW * s), ph = (int)std::ceil(HH * s);
     const float X = (WW - W) / 2;
     const float ec = std::clamp(e, 0.0f, 1.0f);
-    const float ear = 7 + 7 * ec, R = 9 + 21 * ec;
+    const float er = std::max(ec, g_notch.nf * 0.85f);
+    const float ear = 7 + 7 * er, R = 9 + 21 * er;
     Bitmap bmp(pw, ph, PixelFormat32bppPARGB);
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias8x8);
@@ -11726,7 +12226,8 @@ void NotchZOrder() {
         return;
     }
     // Open (or brought up at the top edge): over everything until it closes.
-    bool top = (ws->appbar && !ws->fullscreen) || g_notch.open || g_notch.raised;
+    bool top = (ws->appbar && !ws->fullscreen) || g_notch.open || g_notch.raised ||
+               g_notch.nfUntil > GetTickCount64() || g_notch.nf > 0.01f;
     bool isTop = (GetWindowLongPtrW(n, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
     if (top) {
         if (!isTop || GetWindow(n, GW_HWNDNEXT) != ws->top) {
@@ -12308,6 +12809,12 @@ void NotchAction(int act) {
 }
 
 LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == kWmNotif) {
+        if (!g_notch.open && g_notch.nfUntil <= GetTickCount64()) {
+            NotchNextNotif();
+        }
+        return 0;
+    }
     if (hwnd != g_notch.hwnd) {
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
@@ -12382,7 +12889,12 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             g_notch.outSince = 0;
             if (!g_notch.open) {
-                NotchSetOpen(true);
+                if (g_notch.nfUntil > GetTickCount64()) {
+                    // Pointed at: the notification stays a little longer.
+                    g_notch.nfUntil = std::max(g_notch.nfUntil, GetTickCount64() + 2500);
+                } else {
+                    NotchSetOpen(true);
+                }
                 return 0;
             }
             int h = g_notch.t > 0.95f ? NotchHit(lp) : -1;
@@ -12429,6 +12941,8 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (h >= 0 && h == p && h < (int)g_notch.hot.size()) {
                 NotchAction(g_notch.hot[h].action);
+            } else if (!g_notch.open && g_notch.nfUntil > GetTickCount64()) {
+                NotifOpen();
             } else if (!g_notch.open && NotchPointerInside()) {
                 NotchSetOpen(true);
             }
@@ -12473,6 +12987,11 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (std::fabs(g_notch.wide - wt) < 0.003f) {
                     g_notch.wide = wt;
                 }
+                const float nt = NotifTarget();
+                g_notch.nf += (nt - g_notch.nf) * std::min(1.0f, dt * 10);
+                if (std::fabs(g_notch.nf - nt) < 0.003f) {
+                    g_notch.nf = nt;
+                }
                 const float pt = (float)g_notch.page;
                 g_notch.pageT += (pt - g_notch.pageT) * std::min(1.0f, dt * 13);
                 if (std::fabs(g_notch.pageT - pt) < 0.004f) {
@@ -12480,6 +12999,7 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 bool settled = std::fabs(g_notch.t - target) < 0.002f &&
                                std::fabs(g_notch.v) < 0.01f && g_notch.wide == wt &&
+                               g_notch.nf == nt &&
                                g_notch.pageT == pt;
                 if (settled) {
                     g_notch.t = target;
@@ -12487,6 +13007,9 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 if (!g_notch.idleOpen) {
                     NotchRender();
+                }
+                if (settled && !g_notch.open && g_notch.nf == 0 && !g_notch.nfUntil) {
+                    NotchZOrder();
                 }
                 if (settled && !g_notch.open) {
                     MirrorSet(false);
@@ -12542,6 +13065,13 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     }
                     g_notch.lastAc = ps.ACLineStatus;
                 }
+                if (g_notch.nfUntil && now >= g_notch.nfUntil) {
+                    g_notch.nfUntil = 0;
+                    NotchAnimate();
+                }
+                if (!g_notch.open && !g_notch.nfUntil) {
+                    NotchNextNotif();
+                }
                 if (g_notch.chargeUntil && now >= g_notch.chargeUntil) {
                     g_notch.chargeUntil = 0;
                 }
@@ -12551,7 +13081,7 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         std::lock_guard<std::mutex> lock(g_ncLock);
                         act = NotchActivity(g_ncMedia);
                     }
-                    if ((act ? 1.0f : 0.0f) != g_notch.wide) {
+                    if ((act ? 1.0f : 0.0f) != g_notch.wide || NotifTarget() != g_notch.nf) {
                         NotchAnimate();
                     }
                 }
@@ -12698,9 +13228,11 @@ void CreateNotch() {
     SetTimer(g_notch.hwnd, kNotchMediaTimer, 2500, nullptr);
     SetTimer(g_notch.hwnd, kNotchBarsTimer, 160, nullptr);
     NcMediaWork(g_notch.hwnd, 0);
+    NotifStart(g_notch.hwnd);
 }
 
 void DestroyNotch() {
+    NotifStop();
     if (g_mirror.on) {
         g_mirror.on = false;
         // Closed right here: the worker may be gone already.
