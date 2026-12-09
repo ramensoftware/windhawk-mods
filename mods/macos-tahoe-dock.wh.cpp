@@ -14,7 +14,7 @@
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, notch, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v5.jpg)
+![macOS Tahoe Desktop: Liquid Glass dock, the open notch with Now Playing, calendar and Mirror, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v6.jpg)
 
 ![Mac startup screen: the Apple logo and a progress bar on black](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-startup.jpg)
 
@@ -64,21 +64,38 @@ live and clickable.
   Windows' panels: **Wi-Fi** (on/off, known and other networks, join with a
   password right in the menu), **Bluetooth** (on/off, paired devices),
   **Battery**, **Control Center** and a **calendar**.
-* **Spotlight**: a search field under the clock. Click it and type to find
-  apps (Store apps included), search the web or the files on this PC; arrow
-  keys and Enter to open, Esc to close.
-* **Notch** at the top center: a small floating glass capsule that grows when pointed
-  at, with today's date, **Now Playing** controls and system buttons. While music plays, the pill shows
-  a note and moving level bars; with **Spotify** it shows the Spotify logo,
-  and when nothing plays one tap opens Spotify.
-  The notch also holds one-click system buttons that work in place, with
-  no Settings page: **Windows Update** (checks, downloads and installs in
-  the background; a red dot when updates wait, and when a restart is
-  needed a second click restarts), the **keyboard language** (switches to
-  the next one), a full **screenshot** (saved to Pictures and copied),
-  clipboard history, a **5 minute timer** counting down in the notch, and
-  **microphone mute**. An orange or green dot on the notch shows while an
-  app uses the microphone or camera.
+* **Spotlight** with a built-in **assistant**: a search field under the
+  clock. Type to find apps (Store apps included), search the web or the files
+  on this PC; arrow keys and Enter to open, Esc to close. It also takes plain
+  commands in English or Indonesian, run right on the PC (no AI service, no
+  account): *open WhatsApp*, *open youtube* / *open downloads*, *play* a
+  song (Spotify), *play* a video *on youtube*, *search <words>*, *volume
+  50*, *brightness 70*, *Wi-Fi off*, *dark mode*, *timer 10 minutes*,
+  *event meeting at 3 pm*, *weather*, *battery*, *screenshot*, *lock*,
+  *sleep* / *restart* / *shut down* (these two ask first). The mic button
+  starts Windows voice typing.
+* **Notch** at the top center, joined to the top edge like a MacBook's camera
+  notch: black and small when closed, with live activities on its sides
+  (cover and level bars while music plays, the timer, charging, an event
+  starting, volume and brightness changes) and a dot while an app uses the
+  microphone or camera. Point at it and it springs open into a panel in the
+  widgets' glass, with two tabs:
+  * **Notch**: **Now Playing** (cover with the player's badge, title, album,
+    artist, previous / play / next), a **calendar** strip with today in blue
+    and today's events, and a round **Mirror** that shows the camera live.
+  * **Tray**: drop files on the notch to keep them at hand, drag them out
+    again to any folder or app (right-click removes one); drop them on
+    **Share** for the Windows share panel (nearby devices, mail, apps).
+  * The gear holds one-click system buttons that work in place: **Windows
+    Update** (in the background; a second click restarts when needed), the
+    **keyboard language**, a full **screenshot**, clipboard history, a
+    **timer** and **microphone mute**.
+  * Scroll over it to change the volume; swipe sideways (or drag) to switch
+    tabs; the lock keeps it open. With apps in front, move the pointer to
+    the very top edge (or drag a file there) to bring it up.
+  Events come from the Windows calendar when Windows lets the mod read it,
+  and from the assistant (*event dentist at 10*); you get a sound and a note
+  in the notch when one starts.
 * **Mac startup screen**: once each time you sign in (also after a restart),
   the Apple logo and a filling progress bar on black, fading into the desktop.
 * **Notification Center**: click the date and time to slide in glass cards
@@ -124,6 +141,8 @@ Desktop Clock & Weather. What this mod adds:
 * a Liquid Glass dock tint that adapts to what's behind it;
 * joining a new Wi-Fi network with its password right in the menu;
 * Windows Update from the notch, with a restart prompt when one is needed;
+* a notch with a file tray, Share, a live camera mirror and calendar events;
+* an assistant in Spotlight that runs plain commands without any AI service;
 * a Spotlight panel that opens in place under the desktop clock;
 * the Mac startup screen;
 * all of it as one theme with one look and one settings page, each part
@@ -141,6 +160,9 @@ Desktop Clock & Weather. What this mod adds:
   when the mod is turned off. If the mod is turned off or removed while
   Explorer isn't running, auto-hide stays on: turn it off in Settings >
   Personalization > Taskbar.
+* The Mirror uses the camera only while it shows (Windows' camera light comes
+  on); it stops when the notch closes. Events you add are kept in the mod's
+  own storage.
 * Turning Wi-Fi / Bluetooth on or off may need the radio permission; if it is
   refused, the matching Settings page opens instead.
 * Apple and macOS are trademarks of Apple Inc. This mod is not affiliated with
@@ -237,7 +259,7 @@ Desktop Clock & Weather. What this mod adds:
   $description: A macOS style search field in the middle of the desktop, below the clock. Click it (or the search icon in the menu bar) for a Spotlight panel. Type to find apps, then search files or the web.
 - notch: true
   $name: Notch at the top center
-  $description: A small floating glass capsule; point at it for today's date, Now Playing (Spotify) and one-click system buttons (Windows Update in the background, next keyboard language, full screenshot, clipboard history, a 5 minute timer in the notch, microphone mute). An orange or green dot shows while an app uses the microphone or camera.
+  $description: A black notch joined to the top edge with live activities; point at it for Now Playing, a calendar with today's events, a live camera Mirror, a file Tray with Share, and one-click system buttons (Windows Update, keyboard language, screenshot, clipboard history, timer, microphone mute). Scroll over it for volume.
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
@@ -348,6 +370,14 @@ Desktop Clock & Weather. What this mod adds:
 #include <wuapi.h>
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Media.Control.h>
+#include <winrt/Windows.Media.Capture.h>
+#include <winrt/Windows.Media.Capture.Frames.h>
+#include <winrt/Windows.Media.MediaProperties.h>
+#include <winrt/Windows.Graphics.Imaging.h>
+#include <winrt/Windows.ApplicationModel.Appointments.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Storage.h>
+#include <roapi.h>
 
 namespace Gdiplus {
 using std::max;
@@ -6232,6 +6262,8 @@ const UINT kWmAppBar = WM_APP + 43;  // App bar notifications (menu bar).
 // the screen.
 const float kSpotW = 360, kSpotH = 38;
 
+void SiriOrb(WPaint& w, float cx, float cy, float d, float phase);
+
 bool RenderSpotlight(float s, std::vector<WHot>* hot, int hover, ClockImage* out) {
     hot->clear();
     using namespace Gdiplus;
@@ -6245,9 +6277,11 @@ bool RenderSpotlight(float s, std::vector<WHot>* hot, int hover, ClockImage* out
     h.action = kActSearch;
     h.radius = kSpotH / 2;
     hot->push_back(h);
-    WGlyph(w, 0xE721, P + 22, P + kSpotH / 2, 13, kWWhite);
-    WText(w, Tr(L"Spotlight Search", L"Pencarian Spotlight"), P + 40, P, kSpotW - 56, kSpotH,
-          12.5f, FontStyleRegular, kWDim);
+    // The assistant lives in this field: its mark shows here all the time.
+    SiriOrb(w, P + 22, P + kSpotH / 2, 20, 0);
+    WText(w, Tr(L"Ask or search", L"Tanya atau cari"), P + 40, P, kSpotW - 56,
+          kSpotH, 12.5f, FontStyleRegular, kWDim);
+    WGlyph(w, 0xE720, P + kSpotW - 24, P + kSpotH / 2, 13, kWDim);
     WHighlight(w, *hot, hover);
     return WidgetToImage(bmp.get(), out);
 }
@@ -6652,9 +6686,40 @@ struct SpotRow {
     std::wstring title, sub, target;
 };
 
+// A Siri-style command understood in the Spotlight field (see SiriParse).
+enum SiriKind {
+    kSiriNone = 0,
+    kSiriApp,
+    kSiriSong,
+    kSiriMedia,
+    kSiriVolume,
+    kSiriWifi,
+    kSiriBt,
+    kSiriDark,
+    kSiriShot,
+    kSiriLock,
+    kSiriSettings,
+    kSiriInfo,
+    kSiriUrl,     // A web page, a search or a folder (target).
+    kSiriTimer,   // Countdown in the notch (arg seconds).
+    kSiriPower,   // 0 sleep, 1 restart, 2 shut down.
+    kSiriBright,  // Brightness 0..100, -2 up, -3 down.
+    kSiriEvent,   // Add an event (target title, when).
+    kSiriEventClear,
+};
+
+struct SiriCmd {
+    int kind = kSiriNone;
+    int arg = 0;
+    std::wstring text, target;
+    ULONGLONG when = 0;  // Events: the start (UTC file time).
+};
+
 struct SpotState {
     HWND hwnd = nullptr;
     std::wstring query;
+    SiriCmd siri;
+    ULONGLONG siriRun = 0;  // When Enter started the command (0: not yet).
     std::vector<SpotRow> rows;
     int sel = 0, hover = -1;
     bool caret = true;
@@ -6836,6 +6901,875 @@ void SpotLaunch(int i) {
     }
 }
 
+// Siri in the Spotlight field: plain commands, in Indonesian or English,
+// run right here without an AI service ("buka whatsapp", "putar lagu ...",
+// "volume 50", "matikan wifi", "mode gelap", "jam berapa" ...).
+std::wstring SiriTrim(std::wstring v) {
+    while (!v.empty() && iswspace(v.back())) {
+        v.pop_back();
+    }
+    while (!v.empty() && iswspace(v.front())) {
+        v.erase(0, 1);
+    }
+    return v;
+}
+
+// The words after one of the prefixes ("buka " ...), from the original text.
+bool SiriAfter(std::wstring const& lq, std::wstring const& q,
+               std::initializer_list<PCWSTR> prefixes, std::wstring* rest) {
+    for (PCWSTR pre : prefixes) {
+        size_t n = wcslen(pre);
+        if (lq.size() > n && lq.compare(0, n, pre) == 0) {
+            *rest = SiriTrim(q.substr(n));
+            if (!rest->empty()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool SiriIs(std::wstring const& lq, std::initializer_list<PCWSTR> words) {
+    for (PCWSTR w : words) {
+        if (lq == w) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SiriHas(std::wstring const& lq, PCWSTR word) {
+    return lq.find(word) != std::wstring::npos;
+}
+
+SpotApp const* SiriFindApp(std::wstring const& name) {
+    const std::wstring ln = LowerStr(name);
+    SpotApp const* best = nullptr;
+    int bestScore = 99;
+    for (auto const& a : g_spot.apps) {
+        size_t at = a.lower.find(ln);
+        if (at == std::wstring::npos) {
+            continue;
+        }
+        int score = a.lower == ln ? 0 : at == 0 ? 1 : (iswalnum(a.lower[at - 1]) ? 3 : 2);
+        if (!best || score < bestScore ||
+            (score == bestScore && a.name.size() < best->name.size())) {
+            best = &a;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+// Events for the notch calendar: read from the Windows calendar when it can
+// be, plus the ones added with the assistant ("acara rapat jam 15"), kept in
+// the mod's storage. Times are UTC file times.
+struct DayEvent {
+    ULONGLONG ft = 0;
+    std::wstring title;
+    bool allDay = false;
+};
+std::mutex g_evLock;
+std::vector<DayEvent> g_evStore, g_evLocal;
+bool g_evStoreOk = false;
+
+ULONGLONG NowFt() {
+    FILETIME f;
+    GetSystemTimeAsFileTime(&f);
+    return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime;
+}
+
+// Local time of day as a UTC file time, days from today.
+ULONGLONG LocalFt(int days, int hh, int mm) {
+    SYSTEMTIME lt;
+    GetLocalTime(&lt);
+    lt.wHour = (WORD)hh;
+    lt.wMinute = (WORD)mm;
+    lt.wSecond = 0;
+    lt.wMilliseconds = 0;
+    SYSTEMTIME ut;
+    TzSpecificLocalTimeToSystemTime(nullptr, &lt, &ut);
+    FILETIME f;
+    SystemTimeToFileTime(&ut, &f);
+    return ((((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime) +
+            (ULONGLONG)(LONGLONG)days * 864000000000ULL);
+}
+
+SYSTEMTIME FtToLocal(ULONGLONG v) {
+    FILETIME f{(DWORD)v, (DWORD)(v >> 32)};
+    SYSTEMTIME ut{}, lt{};
+    FileTimeToSystemTime(&f, &ut);
+    SystemTimeToTzSpecificLocalTime(nullptr, &ut, &lt);
+    return lt;
+}
+
+void SaveLocalEvents() {
+    std::wstring v;
+    for (auto const& e : g_evLocal) {
+        v += std::to_wstring(e.ft) + L"|" + e.title + L"\n";
+    }
+    Wh_SetStringValue(L"localEvents", v.c_str());
+}
+
+void LoadLocalEvents() {
+    static WCHAR buf[16384];
+    buf[0] = 0;
+    Wh_GetStringValue(L"localEvents", buf, ARRAYSIZE(buf));
+    std::vector<DayEvent> out;
+    const ULONGLONG old = NowFt() - 864000000000ULL;
+    for (PCWSTR line = buf; *line;) {
+        PCWSTR end = wcschr(line, L'\n');
+        std::wstring l(line, end ? end - line : wcslen(line));
+        size_t bar = l.find(L'|');
+        if (bar != std::wstring::npos) {
+            DayEvent e;
+            e.ft = wcstoull(l.c_str(), nullptr, 10);
+            e.title = l.substr(bar + 1);
+            if (e.ft > old && !e.title.empty()) {
+                out.push_back(std::move(e));
+            }
+        }
+        if (!end) {
+            break;
+        }
+        line = end + 1;
+    }
+    std::lock_guard<std::mutex> lock(g_evLock);
+    g_evLocal = std::move(out);
+}
+
+// All known events, sorted.
+std::vector<DayEvent> AllEvents() {
+    std::lock_guard<std::mutex> lock(g_evLock);
+    std::vector<DayEvent> v = g_evLocal;
+    v.insert(v.end(), g_evStore.begin(), g_evStore.end());
+    std::sort(v.begin(), v.end(), [](auto const& a, auto const& b) { return a.ft < b.ft; });
+    return v;
+}
+
+// On the background worker: today's and tomorrow's events from the Windows
+// calendar (when Windows lets this process read it).
+void EvReadStore() {
+    using namespace winrt::Windows::ApplicationModel::Appointments;
+    std::vector<DayEvent> v;
+    bool ok = false;
+    try {
+        auto store =
+            AppointmentManager::RequestStoreAsync(AppointmentStoreAccessType::AllCalendarsReadOnly)
+                .get();
+        if (store) {
+            FindAppointmentsOptions opt;
+            opt.FetchProperties().Append(AppointmentProperties::Subject());
+            opt.FetchProperties().Append(AppointmentProperties::AllDay());
+            opt.FetchProperties().Append(AppointmentProperties::StartTime());
+            opt.FetchProperties().Append(AppointmentProperties::Duration());
+            opt.MaxCount(40);
+            const ULONGLONG start = LocalFt(0, 0, 0);
+            FILETIME sf{(DWORD)start, (DWORD)(start >> 32)};
+            auto list = store.FindAppointmentsAsync(winrt::clock::from_file_time(sf),
+                                                    std::chrono::hours(48), opt)
+                            .get();
+            for (auto const& a : list) {
+                DayEvent e;
+                FILETIME f = winrt::clock::to_file_time(a.StartTime());
+                e.ft = ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime;
+                e.title = a.Subject();
+                e.allDay = a.AllDay();
+                v.push_back(std::move(e));
+            }
+            ok = true;
+        }
+    } catch (...) {
+    }
+    std::lock_guard<std::mutex> lock(g_evLock);
+    g_evStore = std::move(v);
+    g_evStoreOk = ok;
+}
+
+// Known web sites for "buka youtube" and the like.
+PCWSTR SiriSite(std::wstring const& ln) {
+    static const struct {
+        PCWSTR name, url;
+    } kSites[] = {
+        {L"youtube", L"https://www.youtube.com"},
+        {L"google", L"https://www.google.com"},
+        {L"gmail", L"https://mail.google.com"},
+        {L"google maps", L"https://maps.google.com"},
+        {L"maps", L"https://maps.google.com"},
+        {L"peta", L"https://maps.google.com"},
+        {L"google drive", L"https://drive.google.com"},
+        {L"drive", L"https://drive.google.com"},
+        {L"instagram", L"https://www.instagram.com"},
+        {L"ig", L"https://www.instagram.com"},
+        {L"facebook", L"https://www.facebook.com"},
+        {L"fb", L"https://www.facebook.com"},
+        {L"tiktok", L"https://www.tiktok.com"},
+        {L"twitter", L"https://x.com"},
+        {L"x", L"https://x.com"},
+        {L"github", L"https://github.com"},
+        {L"netflix", L"https://www.netflix.com"},
+        {L"shopee", L"https://shopee.co.id"},
+        {L"tokopedia", L"https://www.tokopedia.com"},
+        {L"claude", L"https://claude.ai"},
+        {L"chatgpt", L"https://chatgpt.com"},
+        {L"wikipedia", L"https://id.wikipedia.org"},
+        {L"whatsapp web", L"https://web.whatsapp.com"},
+        {L"spotify web", L"https://open.spotify.com"},
+    };
+    for (auto const& k : kSites) {
+        if (ln == k.name) {
+            return k.url;
+        }
+    }
+    return nullptr;
+}
+
+// Folders for "buka unduhan" and the like.
+PCWSTR SiriFolder(std::wstring ln) {
+    if (ln.rfind(L"folder ", 0) == 0) {
+        ln = ln.substr(7);
+    }
+    static const struct {
+        PCWSTR name, target;
+    } kFolders[] = {
+        {L"unduhan", L"shell:Downloads"},     {L"download", L"shell:Downloads"},
+        {L"downloads", L"shell:Downloads"},   {L"dokumen", L"shell:Personal"},
+        {L"documents", L"shell:Personal"},    {L"gambar", L"shell:My Pictures"},
+        {L"foto", L"shell:My Pictures"},      {L"pictures", L"shell:My Pictures"},
+        {L"musik", L"shell:My Music"},        {L"music", L"shell:My Music"},
+        {L"video", L"shell:My Video"},        {L"videos", L"shell:My Video"},
+        {L"desktop", L"shell:Desktop"},       {L"tempat sampah", L"shell:RecycleBinFolder"},
+        {L"sampah", L"shell:RecycleBinFolder"}, {L"recycle bin", L"shell:RecycleBinFolder"},
+        {L"screenshot", L"shell:My Pictures\\Screenshots"},
+    };
+    for (auto const& k : kFolders) {
+        if (ln == k.name) {
+            return k.target;
+        }
+    }
+    return nullptr;
+}
+
+// Strips a trailing " di youtube" / " on google" style suffix.
+bool SiriCutSuffix(std::wstring& v, std::initializer_list<PCWSTR> suffixes) {
+    std::wstring lv = LowerStr(v);
+    for (PCWSTR suf : suffixes) {
+        size_t n = wcslen(suf);
+        if (lv.size() > n && lv.compare(lv.size() - n, n, suf) == 0) {
+            v = SiriTrim(v.substr(0, v.size() - n));
+            return !v.empty();
+        }
+    }
+    return false;
+}
+
+SiriCmd SiriParse(std::wstring const& query) {
+    SiriCmd c;
+    const std::wstring q = SiriTrim(query);
+    const std::wstring lq = LowerStr(q);
+    std::wstring rest;
+    if (lq.empty()) {
+        return c;
+    }
+    // Music.
+    if (SiriIs(lq, {L"jeda", L"pause", L"stop", L"berhenti", L"jeda lagu", L"jeda musik",
+                    L"hentikan lagu", L"hentikan musik", L"stop music"})) {
+        c = {kSiriMedia, VK_MEDIA_PLAY_PAUSE, Tr(L"Pausing the music", L"Menjeda musik")};
+        return c;
+    }
+    if (SiriIs(lq, {L"putar", L"play", L"lanjutkan", L"lanjut", L"resume", L"putar musik",
+                    L"putar lagu", L"lanjutkan lagu", L"lanjutkan musik"})) {
+        c = {kSiriMedia, VK_MEDIA_PLAY_PAUSE, Tr(L"Playing the music", L"Memutar musik")};
+        return c;
+    }
+    if (SiriIs(lq, {L"lagu berikutnya", L"berikutnya", L"selanjutnya", L"lagu selanjutnya",
+                    L"next", L"next song", L"skip", L"lewati", L"ganti lagu"})) {
+        c = {kSiriMedia, VK_MEDIA_NEXT_TRACK, Tr(L"Next song", L"Lagu berikutnya")};
+        return c;
+    }
+    if (SiriIs(lq, {L"lagu sebelumnya", L"sebelumnya", L"previous", L"previous song",
+                    L"prev", L"lagu tadi"})) {
+        c = {kSiriMedia, VK_MEDIA_PREV_TRACK, Tr(L"Previous song", L"Lagu sebelumnya")};
+        return c;
+    }
+    // YouTube: "putar X di youtube", "cari X di youtube", "youtube X".
+    {
+        std::wstring v;
+        if ((SiriAfter(lq, q, {L"putar ", L"putarkan ", L"puterin ", L"cari ", L"tonton ",
+                               L"play ", L"search ", L"watch "},
+                       &v) &&
+             SiriCutSuffix(v, {L" di youtube", L" on youtube", L" youtube", L" di yt"})) ||
+            SiriAfter(lq, q, {L"youtube ", L"yt ", L"cari di youtube ", L"search youtube "},
+                      &v)) {
+            std::wstring enc = UrlEncode(v);
+            c.kind = kSiriUrl;
+            c.target = L"https://www.youtube.com/results?search_query=" + enc;
+            c.text = std::wstring(Tr(L"Searching YouTube for “", L"Mencari di YouTube “")) + v +
+                     L"”";
+            return c;
+        }
+    }
+    // Weather.
+    if (SiriIs(lq, {L"cuaca", L"cuaca hari ini", L"cuaca sekarang", L"weather",
+                    L"bagaimana cuaca", L"gimana cuaca", L"cuaca besok"})) {
+        c.kind = kSiriUrl;
+        c.target = L"https://www.google.com/search?q=" + UrlEncode(lq);
+        c.text = Tr(L"Checking the weather", L"Melihat cuaca");
+        return c;
+    }
+    if (SiriAfter(lq, q, {L"cuaca di ", L"cuaca ", L"weather in ", L"weather "}, &rest)) {
+        c.kind = kSiriUrl;
+        c.target = L"https://www.google.com/search?q=" + UrlEncode(L"cuaca " + rest);
+        c.text = std::wstring(Tr(L"Weather in ", L"Cuaca di ")) + rest;
+        return c;
+    }
+    // Events: "acara hari ini", "acara rapat jam 15", "hapus acara".
+    if (SiriIs(lq, {L"acara hari ini", L"jadwal hari ini", L"acara", L"jadwal",
+                    L"agenda", L"agenda hari ini", L"ada acara apa", L"today's events"})) {
+        std::wstring t;
+        const SYSTEMTIME today = FtToLocal(NowFt());
+        for (auto const& e : AllEvents()) {
+            SYSTEMTIME lt = FtToLocal(e.ft);
+            if (lt.wYear != today.wYear || lt.wMonth != today.wMonth || lt.wDay != today.wDay) {
+                continue;
+            }
+            WCHAR one[160];
+            if (e.allDay) {
+                swprintf_s(one, L"%s%s", t.empty() ? L"" : L" · ", e.title.c_str());
+            } else {
+                swprintf_s(one, L"%s%02d.%02d %s", t.empty() ? L"" : L" · ", lt.wHour,
+                           lt.wMinute, e.title.c_str());
+            }
+            t += one;
+        }
+        if (t.empty()) {
+            t = Tr(L"Nothing for today", L"Tidak ada acara hari ini");
+        }
+        c = {kSiriInfo, 0, t};
+        return c;
+    }
+    if (SiriIs(lq, {L"hapus acara", L"hapus semua acara", L"hapus jadwal", L"clear events"})) {
+        c = {kSiriEventClear, 0, Tr(L"Events cleared", L"Acara dihapus")};
+        return c;
+    }
+    {
+        std::wstring v;
+        if (SiriAfter(lq, q, {L"tambah acara ", L"catat acara ", L"acara ", L"jadwalkan ",
+                              L"jadwal ", L"ingatkan ", L"ingatkan aku ", L"agenda ",
+                              L"add event "},
+                      &v)) {
+            std::wstring lv = LowerStr(v);
+            size_t j = lv.rfind(L" jam ");
+            size_t jl = 5;
+            if (j == std::wstring::npos) {
+                j = lv.rfind(L" pukul ");
+                jl = 7;
+            }
+            if (j == std::wstring::npos) {
+                j = lv.rfind(L" at ");
+                jl = 4;
+            }
+            if (j != std::wstring::npos) {
+                std::wstring title = SiriTrim(v.substr(0, j));
+                std::wstring tp = lv.substr(j + jl);
+                const bool besok = SiriHas(lv, L"besok") || SiriHas(lv, L"tomorrow");
+                for (PCWSTR w2 : {L" besok", L"besok ", L" tomorrow", L"tomorrow "}) {
+                    std::wstring lt2 = LowerStr(title);
+                    size_t k = lt2.find(w2);
+                    if (k != std::wstring::npos) {
+                        title.erase(k, wcslen(w2));
+                    }
+                }
+                title = SiriTrim(title);
+                int hh = -1, mm = 0;
+                size_t i = 0;
+                while (i < tp.size() && !iswdigit(tp[i])) {
+                    i++;
+                }
+                if (i < tp.size()) {
+                    hh = _wtoi(tp.c_str() + i);
+                    while (i < tp.size() && iswdigit(tp[i])) {
+                        i++;
+                    }
+                    if (i + 1 < tp.size() && (tp[i] == L':' || tp[i] == L'.') &&
+                        iswdigit(tp[i + 1])) {
+                        mm = _wtoi(tp.c_str() + i + 1);
+                    }
+                }
+                if ((SiriHas(tp, L"sore") || SiriHas(tp, L"malam") || SiriHas(tp, L"pm")) &&
+                    hh >= 1 && hh < 12) {
+                    hh += 12;
+                }
+                if ((SiriHas(tp, L"pagi") || SiriHas(tp, L"am")) && hh == 12) {
+                    hh = 0;
+                }
+                if (!title.empty() && hh >= 0 && hh < 24 && mm >= 0 && mm < 60) {
+                    int day = besok ? 1 : 0;
+                    ULONGLONG when = LocalFt(day, hh, mm);
+                    if (!besok && when <= NowFt()) {
+                        day = 1;
+                        when = LocalFt(1, hh, mm);
+                    }
+                    WCHAR t[200];
+                    swprintf_s(t, Tr(L"Added: “%s” %s %02d.%02d", L"Dicatat: “%s” %s %02d.%02d"),
+                               title.c_str(),
+                               day ? Tr(L"tomorrow", L"besok") : Tr(L"today", L"hari ini"), hh,
+                               mm);
+                    c = {kSiriEvent, 0, t, title, when};
+                    return c;
+                }
+            }
+        }
+    }
+    // Timer: "timer 5 menit", "ingatkan 10 menit lagi", "timer 30 detik".
+    if (SiriIs(lq, {L"timer", L"set timer", L"pasang timer", L"mulai timer"})) {
+        c = {kSiriTimer, 300, Tr(L"5-minute timer started", L"Timer 5 menit dimulai")};
+        return c;
+    }
+    {
+        std::wstring t;
+        if (SiriAfter(lq, lq, {L"timer ", L"set timer ", L"pasang timer ", L"atur timer ",
+                               L"mulai timer ", L"ingatkan ", L"hitung mundur ",
+                               L"set a timer for ", L"set a timer ", L"remind me in "},
+                      &t)) {
+            size_t i = 0;
+            while (i < t.size() && !iswdigit(t[i])) {
+                i++;
+            }
+            int n = i < t.size() ? _wtoi(t.c_str() + i) : 0;
+            int unit = 60;
+            PCWSTR uid = L"menit", uen = L"minute";
+            if (SiriHas(t, L"detik") || SiriHas(t, L"sec")) {
+                unit = 1;
+                uid = L"detik";
+                uen = L"second";
+            } else if (SiriHas(t, L"jam") || SiriHas(t, L"hour")) {
+                unit = 3600;
+                uid = L"jam";
+                uen = L"hour";
+            }
+            if (n > 0 && n * unit <= 24 * 3600) {
+                WCHAR txt[96];
+                if (wcscmp(Tr(L"en", L"id"), L"id") == 0) {
+                    swprintf_s(txt, L"Timer %d %s dimulai \u00B7 lihat di notch", n, uid);
+                } else {
+                    swprintf_s(txt, L"%d-%s timer started \u00B7 see the notch", n, uen);
+                }
+                c = {kSiriTimer, n * unit, txt};
+                return c;
+            }
+        }
+    }
+    // Power.
+    if (SiriIs(lq, {L"tidur", L"sleep", L"mode tidur", L"tidurkan laptop", L"tidurkan",
+                    L"sleep mode"})) {
+        c = {kSiriPower, 0, Tr(L"Going to sleep", L"Laptop akan tidur")};
+        return c;
+    }
+    if (SiriIs(lq, {L"restart", L"restart laptop", L"mulai ulang", L"nyalakan ulang",
+                    L"restart komputer", L"reboot"})) {
+        c = {kSiriPower, 1, Tr(L"Restart the computer?", L"Mulai ulang laptop?")};
+        return c;
+    }
+    if (SiriIs(lq, {L"shutdown", L"shut down", L"matikan laptop", L"matikan komputer",
+                    L"matikan pc", L"turn off the computer", L"power off"})) {
+        c = {kSiriPower, 2, Tr(L"Shut down the computer?", L"Matikan laptop?")};
+        return c;
+    }
+    // Brightness.
+    {
+        std::wstring nb;
+        if (SiriAfter(lq, lq, {L"kecerahan ", L"brightness ", L"atur kecerahan ",
+                               L"kecerahan layar ", L"set brightness "},
+                      &nb)) {
+            if (nb.rfind(L"ke ", 0) == 0) {
+                nb = SiriTrim(nb.substr(3));
+            }
+            if (!nb.empty() && iswdigit(nb[0])) {
+                int v = std::clamp(_wtoi(nb.c_str()), 0, 100);
+                WCHAR t[64];
+                swprintf_s(t, Tr(L"Brightness set to %d%%", L"Kecerahan diatur ke %d%%"), v);
+                c = {kSiriBright, v, t};
+                return c;
+            }
+        }
+    }
+    if (SiriIs(lq, {L"terangkan layar", L"terangkan", L"layar lebih terang", L"brighter",
+                    L"naikkan kecerahan", L"tambah kecerahan"})) {
+        c = {kSiriBright, -2, Tr(L"Brighter", L"Layar diterangkan")};
+        return c;
+    }
+    if (SiriIs(lq, {L"redupkan layar", L"redupkan", L"layar lebih redup", L"dimmer",
+                    L"turunkan kecerahan", L"kurangi kecerahan", L"gelapkan layar"})) {
+        c = {kSiriBright, -3, Tr(L"Dimmer", L"Layar diredupkan")};
+        return c;
+    }
+    // Battery.
+    if (SiriIs(lq, {L"baterai", L"baterai berapa", L"sisa baterai", L"battery",
+                    L"berapa baterai", L"cek baterai", L"batre"})) {
+        SYSTEM_POWER_STATUS ps{};
+        GetSystemPowerStatus(&ps);
+        WCHAR t[96];
+        if (ps.BatteryLifePercent > 100) {
+            wcscpy_s(t, Tr(L"No battery found", L"Baterai tidak terbaca"));
+        } else if (ps.ACLineStatus == 1) {
+            swprintf_s(t, Tr(L"Battery %d%% \u00B7 charging", L"Baterai %d%% \u00B7 sedang diisi"),
+                       ps.BatteryLifePercent);
+        } else {
+            swprintf_s(t, Tr(L"Battery %d%%", L"Baterai %d%%"), ps.BatteryLifePercent);
+        }
+        c = {kSiriInfo, 0, t};
+        return c;
+    }
+    // Web search: "cari X", "google X", "cari X di google".
+    {
+        std::wstring v;
+        if (SiriAfter(lq, q, {L"cari di google ", L"googling ", L"google ", L"cari ",
+                              L"carikan ", L"search for ", L"search ", L"cari tahu "},
+                      &v)) {
+            SiriCutSuffix(v, {L" di google", L" on google", L" di internet"});
+            c.kind = kSiriUrl;
+            c.target = L"https://www.google.com/search?q=" + UrlEncode(v);
+            c.text = std::wstring(Tr(L"Searching Google for “", L"Mencari di Google “")) + v +
+                     L"”";
+            return c;
+        }
+    }
+    if (SiriAfter(lq, q, {L"putar lagu ", L"putarkan lagu ", L"puterin lagu ", L"putar ",
+                          L"putarkan ", L"puterin ", L"mainkan ", L"play "},
+                  &rest)) {
+        c.kind = kSiriSong;
+        c.target = rest;
+        c.text = std::wstring(Tr(L"Playing “", L"Memutar “")) + rest +
+                 Tr(L"” on Spotify", L"” di Spotify");
+        return c;
+    }
+    // Volume.
+    std::wstring num;
+    if (SiriAfter(lq, lq, {L"volume ", L"suara ", L"atur volume ", L"set volume ",
+                           L"volume ke ", L"atur suara "},
+                  &num)) {
+        if (num.rfind(L"ke ", 0) == 0) {
+            num = SiriTrim(num.substr(3));
+        }
+        if (!num.empty() && iswdigit(num[0])) {
+            int v = std::clamp(_wtoi(num.c_str()), 0, 100);
+            WCHAR t[64];
+            swprintf_s(t, Tr(L"Volume set to %d%%", L"Volume diatur ke %d%%"), v);
+            c = {kSiriVolume, v, t};
+            return c;
+        }
+    }
+    if (SiriIs(lq, {L"keraskan", L"keraskan suara", L"besarkan suara", L"naikkan volume",
+                    L"volume naik", L"louder", L"volume up", L"tambah volume"})) {
+        c = {kSiriVolume, -2, Tr(L"Turning it up", L"Suara dikeraskan")};
+        return c;
+    }
+    if (SiriIs(lq, {L"kecilkan", L"pelankan", L"kecilkan suara", L"pelankan suara",
+                    L"turunkan volume", L"volume turun", L"quieter", L"volume down",
+                    L"kurangi volume"})) {
+        c = {kSiriVolume, -3, Tr(L"Turning it down", L"Suara dipelankan")};
+        return c;
+    }
+    if (SiriIs(lq, {L"bisukan", L"mute", L"senyap", L"diam", L"matikan suara"})) {
+        c = {kSiriVolume, 0, Tr(L"Sound off", L"Suara dibisukan")};
+        return c;
+    }
+    // Radios.
+    const bool on = SiriHas(lq, L"nyala") || SiriHas(lq, L"hidup") || SiriHas(lq, L"aktifkan") ||
+                    SiriHas(lq, L" on") || lq.rfind(L"on ", 0) == 0 ||
+                    lq.rfind(L"turn on", 0) == 0;
+    const bool off = SiriHas(lq, L"mati") || SiriHas(lq, L"nonaktif") || SiriHas(lq, L" off") ||
+                     lq.rfind(L"turn off", 0) == 0;
+    if ((SiriHas(lq, L"wifi") || SiriHas(lq, L"wi-fi")) && on != off) {
+        c = {kSiriWifi, on ? 1 : 0,
+             on ? Tr(L"Turning Wi-Fi on", L"Menyalakan Wi-Fi")
+                : Tr(L"Turning Wi-Fi off", L"Mematikan Wi-Fi")};
+        return c;
+    }
+    if (SiriHas(lq, L"bluetooth") && on != off) {
+        c = {kSiriBt, on ? 1 : 0,
+             on ? Tr(L"Turning Bluetooth on", L"Menyalakan Bluetooth")
+                : Tr(L"Turning Bluetooth off", L"Mematikan Bluetooth")};
+        return c;
+    }
+    // Look, screen, lock.
+    if (SiriIs(lq, {L"mode gelap", L"dark mode", L"gelap", L"tema gelap"})) {
+        c = {kSiriDark, 1, Tr(L"Dark mode", L"Mode gelap")};
+        return c;
+    }
+    if (SiriIs(lq, {L"mode terang", L"light mode", L"terang", L"tema terang"})) {
+        c = {kSiriDark, 0, Tr(L"Light mode", L"Mode terang")};
+        return c;
+    }
+    if (SiriIs(lq, {L"screenshot", L"tangkapan layar", L"ss", L"foto layar",
+                    L"ambil screenshot", L"take a screenshot"})) {
+        c = {kSiriShot, 0, Tr(L"Taking a screenshot", L"Mengambil tangkapan layar")};
+        return c;
+    }
+    if (SiriIs(lq, {L"kunci layar", L"kunci", L"lock", L"lock screen", L"kunci laptop"})) {
+        c = {kSiriLock, 0, Tr(L"Locking the screen", L"Mengunci layar")};
+        return c;
+    }
+    if (SiriIs(lq, {L"pengaturan", L"settings", L"setelan", L"buka pengaturan",
+                    L"open settings"})) {
+        c = {kSiriSettings, 0, Tr(L"Opening Settings", L"Membuka Pengaturan")};
+        return c;
+    }
+    // Questions answered right here.
+    if (SiriIs(lq, {L"jam berapa", L"jam berapa sekarang", L"sekarang jam berapa", L"jam",
+                    L"what time is it", L"time"})) {
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        WCHAR t[64];
+        swprintf_s(t, Tr(L"It's %02d:%02d", L"Sekarang pukul %02d.%02d"), st.wHour, st.wMinute);
+        c = {kSiriInfo, 0, t};
+        return c;
+    }
+    if (SiriIs(lq, {L"tanggal berapa", L"hari apa", L"hari ini hari apa", L"tanggal",
+                    L"what day is it", L"date", L"hari ini tanggal berapa"})) {
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        static PCWSTR const kDayId[] = {L"Minggu", L"Senin", L"Selasa", L"Rabu",
+                                        L"Kamis",  L"Jumat", L"Sabtu"};
+        static PCWSTR const kDayEn[] = {L"Sunday",   L"Monday", L"Tuesday", L"Wednesday",
+                                        L"Thursday", L"Friday", L"Saturday"};
+        static PCWSTR const kMonId[] = {L"Januari", L"Februari", L"Maret",     L"April",
+                                        L"Mei",     L"Juni",     L"Juli",      L"Agustus",
+                                        L"September", L"Oktober", L"November", L"Desember"};
+        static PCWSTR const kMonEn[] = {L"January", L"February", L"March",     L"April",
+                                        L"May",     L"June",     L"July",      L"August",
+                                        L"September", L"October", L"November", L"December"};
+        WCHAR t[96];
+        if (wcscmp(Tr(L"en", L"id"), L"id") == 0) {
+            swprintf_s(t, L"%s, %d %s %d", kDayId[st.wDayOfWeek], st.wDay, kMonId[st.wMonth - 1],
+                       st.wYear);
+        } else {
+            swprintf_s(t, L"%s, %s %d, %d", kDayEn[st.wDayOfWeek], kMonEn[st.wMonth - 1],
+                       st.wDay, st.wYear);
+        }
+        c = {kSiriInfo, 0, t};
+        return c;
+    }
+    // Apps, folders and web sites.
+    if (SiriAfter(lq, q, {L"buka ", L"bukain ", L"bukakan ", L"open ", L"jalankan ",
+                          L"launch ", L"start "},
+                  &rest)) {
+        const std::wstring lr = LowerStr(rest);
+        if (PCWSTR folder = SiriFolder(lr)) {
+            c.kind = kSiriUrl;
+            c.target = folder;
+            c.text = std::wstring(Tr(L"Opening ", L"Membuka ")) + rest;
+            return c;
+        }
+        SpotApp const* a = SiriFindApp(rest);
+        // A close app match wins; otherwise a known site; then any app.
+        if (a && a->lower.rfind(lr, 0) == 0) {
+            c.kind = kSiriApp;
+            c.target = a->target;
+            c.text = std::wstring(Tr(L"Opening ", L"Membuka ")) + a->name;
+            return c;
+        }
+        std::wstring site = lr;
+        SiriCutSuffix(site, {L" di browser", L" di chrome", L" web"});
+        if (PCWSTR url = SiriSite(site)) {
+            c.kind = kSiriUrl;
+            c.target = url;
+            c.text = std::wstring(Tr(L"Opening ", L"Membuka ")) + rest;
+            return c;
+        }
+        if (site.find(L'.') != std::wstring::npos && site.find(L' ') == std::wstring::npos) {
+            c.kind = kSiriUrl;
+            c.target = site.rfind(L"http", 0) == 0 ? site : L"https://" + site;
+            c.text = std::wstring(Tr(L"Opening ", L"Membuka ")) + site;
+            return c;
+        }
+        if (a) {
+            c.kind = kSiriApp;
+            c.target = a->target;
+            c.text = std::wstring(Tr(L"Opening ", L"Membuka ")) + a->name;
+            return c;
+        }
+    }
+    return c;
+}
+
+void NotchStartTimer(ULONGLONG ms);
+void NotchRedraw();
+void EnableShutdownPrivilege();
+bool ConfirmPower(PCWSTR text);
+
+void SiriRun(SiriCmd const& c) {
+    switch (c.kind) {
+        case kSiriUrl:
+            ShellExecuteW(nullptr, L"open", c.target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case kSiriTimer:
+            NotchStartTimer((ULONGLONG)c.arg * 1000);
+            break;
+        case kSiriEvent: {
+            {
+                std::lock_guard<std::mutex> lock(g_evLock);
+                g_evLocal.push_back({c.when, c.target, false});
+                std::sort(g_evLocal.begin(), g_evLocal.end(),
+                          [](auto const& a, auto const& b) { return a.ft < b.ft; });
+            }
+            SaveLocalEvents();
+            NotchRedraw();
+            break;
+        }
+        case kSiriEventClear:
+            {
+                std::lock_guard<std::mutex> lock(g_evLock);
+                g_evLocal.clear();
+            }
+            SaveLocalEvents();
+            NotchRedraw();
+            break;
+        case kSiriPower:
+            if (c.arg == 0) {
+                EnableShutdownPrivilege();
+                SetSuspendState(FALSE, FALSE, FALSE);
+            } else if (ConfirmPower(c.arg == 1 ? Tr(L"Restart the computer now?",
+                                                    L"Mulai ulang laptop sekarang?")
+                                               : Tr(L"Shut down the computer now?",
+                                                    L"Matikan laptop sekarang?"))) {
+                ShellExecuteW(nullptr, L"open", L"shutdown.exe",
+                              c.arg == 1 ? L"/r /t 0" : L"/s /t 0", nullptr, SW_HIDE);
+            }
+            break;
+        case kSiriBright: {
+            int v = c.arg;
+            if (v < 0) {
+                int now;
+                {
+                    std::lock_guard<std::mutex> lock(g_liveLock);
+                    now = g_live.brightness < 0 ? 50 : g_live.brightness;
+                }
+                v = std::clamp(now + (v == -2 ? 15 : -15), 0, 100);
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                g_live.brightness = v;
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_liveWaitLock);
+                g_livePendingBrightness = v;
+            }
+            g_liveWait.notify_all();
+            break;
+        }
+        case kSiriApp: {
+            std::wstring arg = L"shell:AppsFolder\\" + c.target;
+            ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr,
+                          SW_SHOWNORMAL);
+            break;
+        }
+        case kSiriSong: {
+            std::wstring enc = UrlEncode(c.target);
+            for (size_t i = 0; (i = enc.find(L'+', i)) != std::wstring::npos;) {
+                enc.replace(i, 1, L"%20");
+            }
+            std::wstring uri = L"spotify:search:" + enc;
+            if ((INT_PTR)ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr,
+                                       SW_SHOWNORMAL) <= 32) {
+                std::wstring web = L"https://open.spotify.com/search/" + enc;
+                ShellExecuteW(nullptr, L"open", web.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            }
+            break;
+        }
+        case kSiriMedia:
+            PressKeys({(WORD)c.arg});
+            break;
+        case kSiriVolume: {
+            int v = c.arg;
+            if (v < 0) {
+                int now;
+                {
+                    std::lock_guard<std::mutex> lock(g_liveLock);
+                    now = g_live.volume < 0 ? 50 : g_live.volume;
+                }
+                v = std::clamp(now + (v == -2 ? 10 : -10), 0, 100);
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_liveWaitLock);
+                g_livePendingVolume = v;
+            }
+            g_liveWait.notify_all();
+            break;
+        }
+        case kSiriWifi:
+        case kSiriBt:
+        case kSiriDark: {
+            int cur;
+            {
+                std::lock_guard<std::mutex> lock(g_liveLock);
+                cur = c.kind == kSiriWifi ? g_live.wifi
+                      : c.kind == kSiriBt ? g_live.bt
+                                          : (g_live.darkMode ? 1 : 0);
+            }
+            if (cur != c.arg) {
+                QueueLiveCommand(c.kind == kSiriWifi ? kActWifi
+                                 : c.kind == kSiriBt ? kActBluetooth
+                                                     : kActDarkMode);
+            }
+            break;
+        }
+        case kSiriShot:
+            Sleep(350);  // The panel is gone from the screen first.
+            PressKeys({VK_LWIN, VK_SNAPSHOT});
+            break;
+        case kSiriLock:
+            LockWorkStation();
+            break;
+        case kSiriSettings:
+            OpenTarget(L"ms-settings:");
+            break;
+    }
+}
+
+// The assistant's mark: a soft orb of three colored lights circling slowly
+// (faster while a command runs).
+const Gdiplus::Color kSiriClay(255, 94, 92, 230), kSiriClayLight(255, 170, 150, 255);
+
+void SiriOrb(WPaint& w, float cx, float cy, float d, float phase) {
+    using namespace Gdiplus;
+    const float r = d / 2, rot = phase * 0.6f;
+    GraphicsPath clip;
+    clip.AddEllipse((cx - r) * w.s, (cy - r) * w.s, d * w.s, d * w.s);
+    GraphicsState gs = w.g->Save();
+    w.g->SetClip(&clip, CombineModeIntersect);
+    SolidBrush base(Color(255, 40, 30, 90));
+    w.g->FillEllipse(&base, (cx - r) * w.s, (cy - r) * w.s, d * w.s, d * w.s);
+    const Color lights[3] = {Color(220, 64, 156, 255), Color(220, 255, 80, 170),
+                             Color(220, 140, 90, 255)};
+    for (int i = 0; i < 3; i++) {
+        const float a = rot + i * 2.0944f;
+        const float lx = cx + std::cos(a) * r * 0.38f, ly = cy + std::sin(a) * r * 0.38f;
+        GraphicsPath lp;
+        lp.AddEllipse((lx - r * 0.75f) * w.s, (ly - r * 0.75f) * w.s, r * 1.5f * w.s,
+                      r * 1.5f * w.s);
+        PathGradientBrush pb(&lp);
+        pb.SetCenterColor(lights[i]);
+        Color edge(0, lights[i].GetR(), lights[i].GetG(), lights[i].GetB());
+        int n = 1;
+        pb.SetSurroundColors(&edge, &n);
+        w.g->FillPath(&pb, &lp);
+    }
+    GraphicsPath gp;
+    gp.AddEllipse((cx - r * 0.45f) * w.s, (cy - r * 0.45f) * w.s, r * 0.9f * w.s, r * 0.9f * w.s);
+    PathGradientBrush glow(&gp);
+    glow.SetCenterColor(Color(200, 255, 255, 255));
+    Color gedge(0, 255, 255, 255);
+    int gn = 1;
+    glow.SetSurroundColors(&gedge, &gn);
+    w.g->FillPath(&glow, &gp);
+    w.g->Restore(gs);
+    Pen ring(Color(90, 255, 255, 255), std::max(1.0f, 0.8f * w.s));
+    w.g->DrawEllipse(&ring, (cx - r + 0.4f) * w.s, (cy - r + 0.4f) * w.s, (d - 0.8f) * w.s,
+                     (d - 0.8f) * w.s);
+}
+
 std::shared_ptr<HdIcon> SpotIcon(std::wstring const& target) {
     auto it = g_spot.icons.find(target);
     if (it != g_spot.icons.end()) {
@@ -6857,8 +7791,13 @@ std::shared_ptr<HdIcon> SpotIcon(std::wstring const& target) {
     return ic;
 }
 
+const float kSiriReplyH = 74;
+
 float SpotPanelH() {
     float h = kSpotFieldH;
+    if (g_spot.siri.kind) {
+        return h + kSiriReplyH;
+    }
     if (!g_spot.rows.empty()) {
         h += 8 + g_spot.rows.size() * kSpotRowH + 8;
     }
@@ -6876,12 +7815,28 @@ void SpotRender() {
     auto bmp = WGlassCanvas(W, H, s, {RectF(P, P, kSpotPanelW, ph)}, kSpotFieldH / 2, 255);
     Graphics g(bmp.get());
     WPaint w = WBegin(&g, s);
-    // Search field.
-    WGlyph(w, 0xE721, P + 22, P + kSpotFieldH / 2, 13, kWDim);
-    const float tx = P + 40, tw = kSpotPanelW - 56;
+    // Search field; a command turns it into Siri (orb and colored rim).
+    const bool siri = g_spot.siri.kind != kSiriNone;
+    const float phase = (float)(GetTickCount64() % 100000) / 1000.0f * (g_spot.siriRun ? 6 : 1.6f);
+    if (siri) {
+        GraphicsPath rim;
+        WRounded(rim, RectF((P + 1) * s, (P + 1) * s, (kSpotPanelW - 2) * s, (kSpotFieldH - 2) * s),
+                 (kSpotFieldH - 2) / 2 * s);
+        LinearGradientBrush gb(PointF(P * s, 0), PointF((P + kSpotPanelW) * s, 0),
+                               kSiriClayLight, kSiriClay);
+        Pen pen(&gb, 2 * s);
+        g.DrawPath(&pen, &rim);
+        SiriOrb(w, P + 22, P + kSpotFieldH / 2, 20, phase);
+    } else {
+        SiriOrb(w, P + 22, P + kSpotFieldH / 2, 20, phase);
+    }
+    // Microphone: Windows voice typing into the field.
+    WGlyph(w, 0xE720, P + kSpotPanelW - 24, P + kSpotFieldH / 2, 13,
+           siri ? kSiriClayLight : kWDim);
+    const float tx = P + 40, tw = kSpotPanelW - 84;
     if (g_spot.query.empty()) {
-        WText(w, Tr(L"Spotlight Search", L"Pencarian Spotlight"), tx, P, tw, kSpotFieldH, 12.5f,
-              FontStyleRegular, kWFaint);
+        WText(w, Tr(L"Ask or search", L"Tanya atau cari"), tx, P, tw, kSpotFieldH,
+              12.5f, FontStyleRegular, kWFaint);
     } else {
         WText(w, g_spot.query.c_str(), tx, P, tw, kSpotFieldH, 12.5f, FontStyleRegular, kWWhite);
     }
@@ -6897,8 +7852,26 @@ void SpotRender() {
         }
         WFill(w, tx + cw + 1, P + 10, 1.5f, kSpotFieldH - 20, 0.75f, kWBlue);
     }
+    if (siri) {
+        const float y = P + kSpotFieldH;
+        WText(w, g_spot.siri.text.c_str(), P + 20, y + 8, kSpotPanelW - 40, 32, 15,
+              FontStyleRegular, kWWhite, 1);
+        const float bw = 120, bx = P + (kSpotPanelW - bw) / 2, by = y + 48;
+        if (g_spot.siriRun) {
+            float t = std::min(1.0f, (GetTickCount64() - g_spot.siriRun) / 550.0f);
+            WFill(w, bx, by, bw, 4, 2, Color(50, 255, 255, 255));
+            LinearGradientBrush gb(PointF(bx * s, 0), PointF((bx + bw) * s, 0),
+                                   kSiriClayLight, kSiriClay);
+            GraphicsPath bar;
+            WRounded(bar, RectF(bx * s, by * s, std::max(4.0f, bw * t) * s, 4 * s), 2 * s);
+            g.FillPath(&gb, &bar);
+        } else {
+            WText(w, Tr(L"Press Enter", L"Tekan Enter"), P + 20, by - 8, kSpotPanelW - 40, 20,
+                  10.5f, FontStyleRegular, kWDim, 1);
+        }
+    }
     // Results.
-    if (!g_spot.rows.empty()) {
+    if (!siri && !g_spot.rows.empty()) {
         WFill(w, P + 16, P + kSpotFieldH, kSpotPanelW - 32, 1, 0, Color(40, 255, 255, 255));
         float y = P + kSpotFieldH + 8;
         for (int i = 0; i < (int)g_spot.rows.size(); i++, y += kSpotRowH) {
@@ -6953,6 +7926,8 @@ int SpotRowAt(LPARAM lp) {
 
 void SpotQueryChanged() {
     SpotFindRows();
+    g_spot.siri = SiriParse(g_spot.query);
+    g_spot.siriRun = 0;
     g_spot.hover = -1;
     g_spot.caret = true;
     SetTimer(g_spot.hwnd, 1, 530, nullptr);
@@ -6975,7 +7950,19 @@ LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_TIMER:
-            if (hwnd == g_spot.hwnd) {
+            if (hwnd == g_spot.hwnd && wp == 2) {
+                // Siri running a command: animate, then do it.
+                const ULONGLONG ms = GetTickCount64() - g_spot.siriRun;
+                const bool info = g_spot.siri.kind == kSiriInfo;
+                if (ms >= (info ? 2600u : 560u)) {
+                    KillTimer(hwnd, 2);
+                    SiriCmd c = g_spot.siri;
+                    CloseSpotlight();
+                    SiriRun(c);
+                } else {
+                    SpotRender();
+                }
+            } else if (hwnd == g_spot.hwnd) {
                 g_spot.caret = !g_spot.caret;
                 SpotRender();
             }
@@ -7007,7 +7994,15 @@ LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     }
                     return 0;
                 case VK_RETURN:
-                    SpotLaunch(g_spot.sel);
+                    if (g_spot.siri.kind) {
+                        if (!g_spot.siriRun) {
+                            g_spot.siriRun = GetTickCount64();
+                            SetTimer(hwnd, 2, 16, nullptr);
+                            SpotRender();
+                        }
+                    } else {
+                        SpotLaunch(g_spot.sel);
+                    }
                     return 0;
             }
             break;
@@ -7056,6 +8051,18 @@ LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_LBUTTONUP:
             if (hwnd == g_spot.hwnd) {
+                const float x = GET_X_LPARAM(lp) / g_spot.s, y = GET_Y_LPARAM(lp) / g_spot.s;
+                const float P = kShadowPad;
+                if (y >= P && y < P + kSpotFieldH && x >= P + kSpotPanelW - 46 &&
+                    x <= P + kSpotPanelW) {
+                    // Windows voice typing (Win+H) writes into the field.
+                    PressKeys({VK_LWIN, 'H'});
+                    return 0;
+                }
+                if (g_spot.siri.kind && y >= P + kSpotFieldH) {
+                    SendMessageW(hwnd, WM_KEYDOWN, VK_RETURN, 0);
+                    return 0;
+                }
                 int i = SpotRowAt(lp);
                 if (i >= 0) {
                     SpotLaunch(i);
@@ -7068,7 +8075,8 @@ LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 GetCursorPos(&pt);
                 ScreenToClient(hwnd, &pt);
                 const float P = kShadowPad;
-                bool inField = pt.y / g_spot.s < P + kSpotFieldH;
+                bool inField = pt.y / g_spot.s < P + kSpotFieldH &&
+                               pt.x / g_spot.s < P + kSpotPanelW - 46;
                 SetCursor(LoadCursorW(nullptr, inField ? IDC_IBEAM : IDC_HAND));
                 return TRUE;
             }
@@ -7089,6 +8097,8 @@ void OpenSpotlight() {
     SpotLoadApps();
     g_spot.query.clear();
     g_spot.rows.clear();
+    g_spot.siri = SiriCmd{};
+    g_spot.siriRun = 0;
     g_spot.sel = 0;
     g_spot.hover = -1;
     g_spot.caret = true;
@@ -7507,8 +8517,59 @@ int PopWeekday(int y, int m, int day) {  // 0 Sunday.
 const UINT kWmPopMedia = WM_APP + 61;
 struct NcMedia {
     bool has = false, playing = false;
-    std::wstring title, artist, app;
+    std::wstring title, artist, app, album;
+    // Album art (cover from the player), kept while the song stays the same.
+    std::shared_ptr<Gdiplus::Bitmap> art;
+    // Song position in seconds, as of posTick (it runs on while playing).
+    double pos = 0, len = 0;
+    ULONGLONG posTick = 0;
 };
+
+// The cover from the media session, scaled to a small square bitmap.
+std::shared_ptr<Gdiplus::Bitmap> NcLoadArt(
+    winrt::Windows::Storage::Streams::IRandomAccessStreamReference const& ref) {
+    if (!ref) {
+        return nullptr;
+    }
+    using namespace winrt::Windows::Storage::Streams;
+    auto stream = ref.OpenReadAsync().get();
+    uint64_t size = stream.Size();
+    if (!size || size > 8u * 1024 * 1024) {
+        return nullptr;
+    }
+    DataReader rd(stream);
+    rd.LoadAsync((uint32_t)size).get();
+    std::vector<uint8_t> buf((size_t)size);
+    rd.ReadBytes(buf);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, buf.size());
+    if (!mem) {
+        return nullptr;
+    }
+    memcpy(GlobalLock(mem), buf.data(), buf.size());
+    GlobalUnlock(mem);
+    IStream* st = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(mem, TRUE, &st)) || !st) {
+        GlobalFree(mem);
+        return nullptr;
+    }
+    std::shared_ptr<Gdiplus::Bitmap> out;
+    {
+        Gdiplus::Bitmap src(st);
+        if (src.GetLastStatus() == Gdiplus::Ok && src.GetWidth() && src.GetHeight()) {
+            // Center square crop, 160 px.
+            const int n = 160;
+            out = std::make_shared<Gdiplus::Bitmap>(n, n, PixelFormat32bppPARGB);
+            Gdiplus::Graphics g(out.get());
+            g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+            UINT w = src.GetWidth(), h = src.GetHeight(), m = std::min(w, h);
+            g.DrawImage(&src, Gdiplus::Rect(0, 0, n, n), (INT)(w - m) / 2, (INT)(h - m) / 2,
+                        (INT)m, (INT)m, Gdiplus::UnitPixel);
+        }
+    }
+    st->Release();
+    return out;
+}
 std::mutex g_ncLock;
 NcMedia g_ncMedia;
 std::atomic<bool> g_ncBusy{false};
@@ -7588,9 +8649,41 @@ void NcMediaWork(HWND notify, int cmd) {  // cmd: 0 read, 1 previous, 2 play/pau
                 m.has = true;
                 m.title = props.Title();
                 m.artist = props.Artist();
+                m.album = props.AlbumTitle();
                 m.app = NcAppName(std::wstring(ses.SourceAppUserModelId()));
                 m.playing = ses.GetPlaybackInfo().PlaybackStatus() ==
                             GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                // Cover: only read again when the song changes.
+                {
+                    std::lock_guard<std::mutex> lock(g_ncLock);
+                    if (g_ncMedia.title == m.title && g_ncMedia.artist == m.artist) {
+                        m.art = g_ncMedia.art;
+                    }
+                }
+                if (!m.art) {
+                    try {
+                        m.art = NcLoadArt(props.Thumbnail());
+                    } catch (...) {
+                    }
+                }
+                try {
+                    auto tl = ses.GetTimelineProperties();
+                    using namespace std::chrono;
+                    double pos = duration<double>(tl.Position()).count();
+                    double end = duration<double>(tl.EndTime() - tl.StartTime()).count();
+                    if (m.playing) {
+                        // The position is as of LastUpdatedTime: catch up.
+                        double since = duration<double>(winrt::clock::now() -
+                                                        tl.LastUpdatedTime()).count();
+                        if (since > 0 && since < 3600) {
+                            pos += since;
+                        }
+                    }
+                    m.pos = std::clamp(pos, 0.0, std::max(end, 0.0));
+                    m.len = std::max(end, 0.0);
+                    m.posTick = GetTickCount64();
+                } catch (...) {
+                }
             }
         } catch (...) {
         }
@@ -9141,12 +10234,15 @@ LRESULT CALLBACK ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Notch: a small glass pill at the top center of the screen. Pointed at, it
-// grows into a panel with today's date, Now Playing and a few shortcuts;
-// while something plays, the pill shows a music note and level bars.
+// Notch: a black notch joined to the top edge of the screen, like the camera
+// notch on a MacBook and the notch apps for it. Small and quiet when closed
+// (it widens for a live activity: music, charging, the timer); pointed at, it
+// springs open into a panel with Now Playing (cover, progress, controls), the
+// date, the battery and one-click system buttons.
 
-const float kNotchW = 88, kNotchH = 18, kNotchOpenW = 350, kNotchOpenH = 90;
-const float kNotchGap = 6;  // Floats a little below the screen edge.
+const float kNotchW = 120, kNotchH = 28, kNotchWideW = 196;
+const float kNotchOpenW = 500, kNotchOpenH = 126;
+const float kNotchGap = 0;  // Joined to the top edge.
 const UINT_PTR kNotchAnimTimer = 1, kNotchMediaTimer = 2, kNotchBarsTimer = 3, kNotchShotTimer = 4;
 const ULONGLONG kNotchTimerMs = 5 * 60 * 1000;
 
@@ -9163,11 +10259,30 @@ enum NotchAct {
     kNaUpdate,
     kNaLang,
     kNaPrivacy,
+    kNaShelfClear,
+    kNaPage0,
+    kNaPage1,
+    kNaPage2,
+    kNaMirror,
+    kNaPin,
+    kNaShare,
+    kNaShelf = 100,  // + item index.
 };
+
+// The shelf: files dropped on the notch, kept (as links to where they are)
+// until dragged out again, like the shelf of the Mac notch apps.
+struct ShelfItem {
+    std::wstring path, name;
+    std::shared_ptr<Gdiplus::Bitmap> icon;
+};
+std::vector<ShelfItem> g_shelf;
+const float kShelfH = 66;
+const size_t kShelfMax = 24;
 
 struct NotchState {
     HWND hwnd = nullptr;
     float t = 0, v = 0;  // 0 closed .. 1 open, with a spring.
+    float wide = 0;      // Closed notch widened for a live activity (0..1).
     bool open = false;
     bool animating = false;
     bool idleOpen = false;  // Open and still: slow pointer checks only.
@@ -9178,15 +10293,288 @@ struct NotchState {
     ULONGLONG timerEnd = 0;     // Countdown running until this tick.
     ULONGLONG doneUntil = 0;    // "Done" shown until this tick.
     ULONGLONG updBusyUntil = 0; // Update check started: busy until.
+    ULONGLONG chargeUntil = 0;  // Charger just plugged in: shown until.
+    int lastAc = -1;            // Power source seen last (for the charging activity).
     int shownSecond = -1;
     float s = 1;
-    RECT box{};  // The glass on screen, for pointer checks.
+    RECT box{};  // The notch on screen, for pointer checks.
+    // HUD in the notch: 1 volume, 2 brightness, 3 next song, 4 previous song.
+    int hudKind = 0, hudVal = 0;
+    ULONGLONG hudUntil = 0;
+    int lastVol = -1, lastBright = -1;
+    bool lastMuted = false;
+    int wheelAcc = 0, hwheelAcc = 0;
+    ULONGLONG hwheelTick = 0, lastSkip = 0;
+    bool down = false;  // Left button held on the notch.
+    POINT downPt{};
+    bool dragOver = false;    // Files dragged over the notch.
+    bool draggingOut = false; // A shelf file being dragged out.
+    bool raised = false;      // Brought over the apps by the pointer at the top edge.
+    bool oleOk = false;
+    int page = 0;      // 0 music and buttons, 1 shelf.
+    float pageT = 0;   // Eases toward page.
+    bool pinned = false;        // Kept open (the lock).
+    ULONGLONG alertUntil = 0;   // An event starting now.
+    std::wstring alertText;
+    ULONGLONG evChecked = 0;    // Events up to this time were announced.
+    ULONGLONG evReadTick = 0;   // Windows calendar read last.
+    RECT shareScr{};            // The Share zone on screen.
+    winrt::event_token shareToken{};
 } g_notch;
 
-// The pill or panel at progress e (0..1): size in DIPs.
+const UINT kWmMirror = WM_APP + 77, kWmShare = WM_APP + 78;
+
+// Mirror: the camera, live in the round button.
+struct MirrorState {
+    std::mutex lock;
+    std::vector<uint32_t> px;
+    int n = 0;
+    std::atomic<bool> fresh{false};
+    std::atomic<bool> on{false}, failed{false};
+    winrt::Windows::Media::Capture::MediaCapture cap{nullptr};
+    winrt::Windows::Media::Capture::Frames::MediaFrameReader reader{nullptr};
+} g_mirror;
+
+void MirrorFrame(winrt::Windows::Media::Capture::Frames::MediaFrameReader const& r, HWND notify) {
+    using namespace winrt::Windows::Graphics::Imaging;
+    auto f = r.TryAcquireLatestFrame();
+    if (!f) {
+        return;
+    }
+    auto vf = f.VideoMediaFrame();
+    if (!vf) {
+        return;
+    }
+    auto sb = vf.SoftwareBitmap();
+    if (!sb) {
+        return;
+    }
+    if (sb.BitmapPixelFormat() != BitmapPixelFormat::Bgra8) {
+        sb = SoftwareBitmap::Convert(sb, BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore);
+    }
+    const int w = sb.PixelWidth(), h = sb.PixelHeight();
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+    winrt::Windows::Storage::Streams::Buffer buf((uint32_t)(w * h * 4));
+    sb.CopyToBuffer(buf);
+    if (buf.Length() < (uint32_t)(w * h * 4)) {
+        return;
+    }
+    const uint32_t* src = (const uint32_t*)buf.data();
+    const int n = 160, m = std::min(w, h), ox = (w - m) / 2, oy = (h - m) / 2;
+    std::vector<uint32_t> px((size_t)n * n);
+    for (int y = 0; y < n; y++) {
+        const int sy = oy + y * m / n;
+        for (int x = 0; x < n; x++) {
+            const int sx = ox + (n - 1 - x) * m / n;  // Mirrored, like a mirror.
+            px[(size_t)y * n + x] = src[(size_t)sy * w + sx] | 0xFF000000u;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_mirror.lock);
+        g_mirror.px.swap(px);
+        g_mirror.n = n;
+    }
+    if (!g_mirror.fresh.exchange(true)) {
+        PostMessageW(notify, kWmMirror, 0, 0);
+    }
+}
+
+void MirrorStopWork() {
+    winrt::Windows::Media::Capture::Frames::MediaFrameReader rd{nullptr};
+    winrt::Windows::Media::Capture::MediaCapture cap{nullptr};
+    {
+        std::lock_guard<std::mutex> lock(g_mirror.lock);
+        rd = std::move(g_mirror.reader);
+        cap = std::move(g_mirror.cap);
+        g_mirror.px.clear();
+        g_mirror.n = 0;
+    }
+    try {
+        if (rd) {
+            rd.StopAsync().get();
+            rd.Close();
+        }
+        if (cap) {
+            cap.Close();
+        }
+    } catch (...) {
+    }
+}
+
+void MirrorStartWork(HWND notify) {
+    using namespace winrt::Windows::Media::Capture;
+    using namespace winrt::Windows::Media::Capture::Frames;
+    try {
+        auto groups = MediaFrameSourceGroup::FindAllAsync().get();
+        MediaFrameSourceGroup grp{nullptr};
+        MediaFrameSourceInfo info{nullptr};
+        for (auto const& g : groups) {
+            for (auto const& si : g.SourceInfos()) {
+                if (si.SourceKind() == MediaFrameSourceKind::Color) {
+                    grp = g;
+                    info = si;
+                    break;
+                }
+            }
+            if (grp) {
+                break;
+            }
+        }
+        if (!grp) {
+            throw winrt::hresult_error(E_FAIL);
+        }
+        MediaCapture cap{nullptr};
+        for (auto mode : {MediaCaptureSharingMode::ExclusiveControl,
+                          MediaCaptureSharingMode::SharedReadOnly}) {
+            try {
+                MediaCapture c;
+                MediaCaptureInitializationSettings st;
+                st.SourceGroup(grp);
+                st.SharingMode(mode);
+                st.StreamingCaptureMode(StreamingCaptureMode::Video);
+                st.MemoryPreference(MediaCaptureMemoryPreference::Cpu);
+                c.InitializeAsync(st).get();
+                cap = c;
+                break;
+            } catch (...) {
+            }
+        }
+        if (!cap) {
+            throw winrt::hresult_error(E_FAIL);
+        }
+        auto srcFrames = cap.FrameSources().Lookup(info.Id());
+        auto reader = cap.CreateFrameReaderAsync(srcFrames).get();
+        reader.AcquisitionMode(MediaFrameReaderAcquisitionMode::Realtime);
+        reader.FrameArrived([notify](MediaFrameReader const& r, auto const&) {
+            try {
+                MirrorFrame(r, notify);
+            } catch (...) {
+            }
+        });
+        reader.StartAsync().get();
+        {
+            std::lock_guard<std::mutex> lock(g_mirror.lock);
+            g_mirror.cap = cap;
+            g_mirror.reader = reader;
+        }
+        if (!g_mirror.on) {
+            MirrorStopWork();  // Turned off meanwhile.
+        }
+    } catch (...) {
+        g_mirror.on = false;
+        g_mirror.failed = true;
+        PostMessageW(notify, kWmMirror, 0, 0);
+    }
+}
+
+void MirrorSet(bool on) {
+    if (g_mirror.on == on) {
+        return;
+    }
+    g_mirror.on = on;
+    if (on) {
+        g_mirror.failed = false;
+        HWND h = g_notch.hwnd;
+        if (!BgPost([h] { MirrorStartWork(h); })) {
+            g_mirror.on = false;
+        }
+    } else {
+        BgPost([] { MirrorStopWork(); });
+    }
+}
+
+bool ShelfVisible() {
+    return !g_shelf.empty() || g_notch.dragOver;
+}
+
+float NotchOpenH() {
+    return kNotchOpenH;
+}
+
+void NotchAnimate();
+
+void NotchSetPage(int page) {
+    page = std::clamp(page, 0, 2);
+    if (g_notch.page != page) {
+        g_notch.page = page;
+        g_notch.hover = -1;
+        NotchAnimate();
+    }
+}
+
+// A live activity is showing in the closed notch (it is wider then).
+bool NotchActivity(NcMedia const& m) {
+    const ULONGLONG now = GetTickCount64();
+    return (m.has && m.playing) || g_notch.timerEnd > now || g_notch.doneUntil > now ||
+           g_notch.chargeUntil > now || g_notch.hudUntil > now || g_notch.alertUntil > now;
+}
+
+// The notch at progress e (0..1): size in DIPs.
 void NotchSize(float e, float* w, float* h) {
-    *w = kNotchW + (kNotchOpenW - kNotchW) * e;
-    *h = kNotchH + (kNotchOpenH - kNotchH) * e;
+    const float cw = kNotchW + (kNotchWideW - kNotchW) * g_notch.wide;
+    *w = cw + (kNotchOpenW - cw) * e;
+    *h = kNotchH + (NotchOpenH() - kNotchH) * e;
+}
+
+// The notch outline: square to the top edge, flared "shoulders" that melt into
+// it, and rounded lower corners.
+void NotchPath(Gdiplus::GraphicsPath& p, float X, float W, float H, float ear, float r, float s) {
+    using namespace Gdiplus;
+    r = std::min(r, std::min(H - ear, W / 2) - 0.5f);
+    r = std::max(r, 1.0f);
+    const float L = X, R = X + W;
+    p.StartFigure();
+    p.AddBezier(PointF((L - ear) * s, 0), PointF((L - ear * 0.35f) * s, 0),
+                PointF(L * s, ear * 0.35f * s), PointF(L * s, ear * s));
+    p.AddLine(PointF(L * s, ear * s), PointF(L * s, (H - r) * s));
+    p.AddArc(L * s, (H - 2 * r) * s, 2 * r * s, 2 * r * s, 180, -90);
+    p.AddLine(PointF((L + r) * s, H * s), PointF((R - r) * s, H * s));
+    p.AddArc((R - 2 * r) * s, (H - 2 * r) * s, 2 * r * s, 2 * r * s, 90, -90);
+    p.AddLine(PointF(R * s, (H - r) * s), PointF(R * s, ear * s));
+    p.AddBezier(PointF(R * s, ear * s), PointF(R * s, ear * 0.35f * s),
+                PointF((R + ear * 0.35f) * s, 0), PointF((R + ear) * s, 0));
+    p.CloseFigure();
+}
+
+void FmtTime(WCHAR* buf, size_t n, double sec) {
+    int t = (int)std::max(0.0, sec);
+    swprintf_s(buf, n, L"%d:%02d", t / 60, t % 60);
+}
+
+// The cover (or the player's mark) in a rounded square.
+void NotchArt(WPaint& w, NcMedia const& m, float x, float y, float d, float r, float a,
+              Gdiplus::Color pink) {
+    using namespace Gdiplus;
+    auto fade = [a](Color c) {
+        return Color((BYTE)std::lround(c.GetA() * std::clamp(a, 0.0f, 1.0f)), c.GetR(), c.GetG(),
+                     c.GetB());
+    };
+    if (m.art) {
+        GraphicsPath clip;
+        WRounded(clip, RectF(x * w.s, y * w.s, d * w.s, d * w.s), r * w.s);
+        GraphicsState gs = w.g->Save();
+        w.g->SetClip(&clip, CombineModeIntersect);
+        ImageAttributes ia;
+        ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
+                           {0, 0, 0, std::clamp(a, 0.0f, 1.0f), 0}, {0, 0, 0, 0, 1}}};
+        ia.SetColorMatrix(&cm);
+        w.g->SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        w.g->DrawImage(m.art.get(), RectF(x * w.s, y * w.s, d * w.s, d * w.s), 0, 0,
+                       (REAL)m.art->GetWidth(), (REAL)m.art->GetHeight(), UnitPixel, &ia);
+        w.g->Restore(gs);
+        return;
+    }
+    if (NcIsSpotify(m) || !m.has) {
+        WFill(w, x, y, d, d, r, fade(Color(255, 24, 24, 24)));
+        DrawSpotifyLogo(w, x + d / 2, y + d / 2, d * 0.62f,
+                        fade(m.has ? kSpotifyGreen : Color(90, 255, 255, 255)),
+                        fade(Color(255, 18, 18, 18)));
+        return;
+    }
+    WFill(w, x, y, d, d, r, fade(pink));
+    WGlyph(w, 0xE8D6, x + d / 2, y + d / 2, d * 0.3f, fade(kWWhite));
 }
 
 void NotchDraw(WPaint& w, float X, float W, float H, float e) {
@@ -9201,59 +10589,106 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
         return Color((BYTE)std::lround(c.GetA() * std::clamp(a, 0.0f, 1.0f)), c.GetR(), c.GetG(),
                      c.GetB());
     };
-    const Color pink(255, 252, 60, 98);
-    // Closed: a tiny note and level bars while something plays.
-    float ca = 1 - e * 2.5f;
+    const Color pink(255, 252, 60, 98), orange(255, 255, 159, 10), green(255, 48, 209, 88);
     const bool spotify = NcIsSpotify(m);
     const Color accent = spotify ? kSpotifyGreen : pink;
     const ULONGLONG nowTick = GetTickCount64();
     const bool timing = g_notch.timerEnd > nowTick, done = g_notch.doneUntil > nowTick;
-    if (ca > 0 && (timing || done)) {
-        const Color tc(255, 255, 159, 10);
-        WGlyph(w, done ? 0xE73E : 0xE916, X + 12, 9, 7.5f, fade(tc, ca));
-        WCHAR buf[16];
-        if (done) {
-            wcscpy_s(buf, Tr(L"Done", L"Selesai"));
-        } else {
-            unsigned secs = (unsigned)((g_notch.timerEnd - nowTick + 999) / 1000);
-            swprintf_s(buf, L"%u:%02u", secs / 60, secs % 60);
-        }
-        WText(w, buf, X + 20, 0, W - 26, 18, 9.5f, FontStyleBold, fade(tc, ca), 2);
-    } else if (ca > 0 && m.has && m.playing) {
-        if (spotify) {
-            DrawSpotifyLogo(w, X + 11, 9, 12, fade(kSpotifyGreen, ca), fade(Color(255, 18, 18, 18), ca));
-        } else {
-            WFill(w, X + 5, 3, 12, 12, 6, fade(pink, ca));
-            WGlyph(w, 0xE8D6, X + 11, 9, 6.5f, fade(kWWhite, ca));
-        }
-        static const float kLv[4][3] = {{0.5f, 1, 0.7f}, {1, 0.6f, 0.4f}, {0.7f, 0.4f, 1},
-                                        {0.4f, 0.8f, 0.6f}};
-        for (int i = 0; i < 3; i++) {
-            float bh = 3 + 6 * kLv[g_notch.phase % 4][i];
-            WFill(w, X + W - 20 + i * 5, 9 - bh / 2, 2.5f, bh, 1.25f, fade(accent, ca));
-        }
-    }
+    const bool charging = g_notch.chargeUntil > nowTick;
     LiveStatus lv;
     {
         std::lock_guard<std::mutex> lock(g_liveLock);
         lv = g_live;
     }
-    const Color micColor(255, 255, 159, 10), camColor(255, 48, 209, 88);
-    // Microphone or camera in use: a dot on the capsule, like on an iPhone.
-    if (ca > 0 && (lv.mic || lv.cam) && !timing && !done) {
-        float dx = m.has && m.playing ? X + W - 30 : X + W - 11;
-        if (lv.mic && lv.cam) {
-            WCircle(w, dx - 7, 9, 6, fade(camColor, ca));
-            WCircle(w, dx, 9, 6, fade(micColor, ca));
-        } else {
-            WCircle(w, dx, 9, 6, fade(lv.cam ? camColor : micColor, ca));
+    SYSTEM_POWER_STATUS ps{};
+    GetSystemPowerStatus(&ps);
+    const int batt = ps.BatteryLifePercent <= 100 ? ps.BatteryLifePercent : -1;
+
+    // ---- Closed: a live activity on the two sides of the notch.
+    const float ca = (1 - e * 2.5f) * g_notch.wide;
+    const float cy = kNotchH / 2;
+    const bool hud = g_notch.hudUntil > nowTick;
+    if (ca > 0.01f) {
+        if (g_notch.alertUntil > nowTick) {
+            WGlyph(w, 0xE787, X + 18, cy, 10, fade(kWBlue, ca));
+            WText(w, g_notch.alertText.c_str(), X + 30, 0, W - 44, kNotchH, 9.5f, FontStyleBold,
+                  fade(kWWhite, ca), 2);
+        } else if (hud) {
+            const int k = g_notch.hudKind;
+            if (k == 1 || k == 2) {
+                const int v = g_notch.hudVal;
+                wchar_t gl = k == 2 ? (wchar_t)0xE706
+                             : v == 0 ? (wchar_t)0xE74F
+                             : v < 34 ? (wchar_t)0xE993
+                             : v < 67 ? (wchar_t)0xE994
+                                      : (wchar_t)0xE995;
+                WGlyph(w, gl, X + 18, cy, 10.5f, fade(kWWhite, ca));
+                const float bx = X + 34, bw = W - 34 - 16;
+                WFill(w, bx, cy - 2, bw, 4, 2, fade(Color(60, 255, 255, 255), ca));
+                if (v > 0) {
+                    WFill(w, bx, cy - 2, std::max(4.0f, bw * v / 100.0f), 4, 2,
+                          fade(kWWhite, ca));
+                }
+            } else {
+                const bool next = k == 3;
+                WGlyph(w, next ? 0xE893 : 0xE892, X + 18, cy, 10, fade(kSpotifyGreen, ca));
+                WText(w, next ? Tr(L"Next", L"Berikutnya") : Tr(L"Previous", L"Sebelumnya"),
+                      X + 30, 0, W - 44, kNotchH, 10, FontStyleBold, fade(kWWhite, ca), 2);
+            }
+        } else if (charging) {
+            WGlyph(w, 0xEBB5, X + 18, cy, 10, fade(green, ca));
+            WCHAR buf[16];
+            swprintf_s(buf, L"%d%%", std::max(batt, 0));
+            WText(w, buf, X + W - 60, 0, 46, kNotchH, 10, FontStyleBold, fade(green, ca), 2);
+        } else if (timing || done) {
+            WGlyph(w, done ? 0xE73E : 0xE916, X + 18, cy, 9.5f, fade(orange, ca));
+            WCHAR buf[16];
+            if (done) {
+                wcscpy_s(buf, Tr(L"Done", L"Selesai"));
+            } else {
+                unsigned secs = (unsigned)((g_notch.timerEnd - nowTick + 999) / 1000);
+                swprintf_s(buf, L"%u:%02u", secs / 60, secs % 60);
+            }
+            WText(w, buf, X + W - 70, 0, 56, kNotchH, 10, FontStyleBold, fade(orange, ca), 2);
+        } else if (m.has && m.playing) {
+            NotchArt(w, m, X + 9, 4, 18, 5, ca, pink);
+            static const float kLv[4][4] = {{0.5f, 1, 0.7f, 0.4f}, {1, 0.6f, 0.4f, 0.8f},
+                                            {0.7f, 0.4f, 1, 0.6f}, {0.4f, 0.8f, 0.6f, 1}};
+            for (int i = 0; i < 4; i++) {
+                float bh = 4 + 9 * kLv[g_notch.phase % 4][i];
+                WFill(w, X + W - 30 + i * 4.5f, cy - bh / 2, 2.6f, bh, 1.3f, fade(kSpotifyGreen, ca));
+            }
         }
     }
+    // Microphone or camera in use: a dot on the right side, like on an iPhone.
+    const Color micColor = orange, camColor = green;
+    const float da = 1 - e * 2.5f;
+    if (da > 0) {
+        WCircle(w, X + W / 2, cy, 7.5f, fade(Color(255, 24, 24, 28), da));
+        WCircle(w, X + W / 2, cy, 3.6f, fade(Color(255, 18, 26, 58), da));
+        WCircle(w, X + W / 2 - 0.8f, cy - 0.8f, 1.2f, fade(Color(120, 120, 140, 220), da));
+    }
+    if (da > 0 && (lv.mic || lv.cam)) {
+        float dx = X + W - (ca > 0.01f ? 40 : 14);
+        if (lv.mic && lv.cam) {
+            WCircle(w, dx - 8, cy, 6, fade(camColor, da));
+            WCircle(w, dx, cy, 6, fade(micColor, da));
+        } else {
+            WCircle(w, dx, cy, 6, fade(lv.cam ? camColor : micColor, da));
+        }
+    }
+
+    // ---- Open: tabs on top, then pages that slide sideways.
     float oa = (e - 0.55f) / 0.45f;
     if (oa <= 0) {
         return;
     }
+    int addPage = -1;  // -1: the header, always there.
+    const bool pageStill = std::fabs(g_notch.pageT - g_notch.page) < 0.01f;
     auto add = [&](float x, float y, float ww, float hh, int act, float r, int shape = 0) {
+        if (addPage >= 0 && (!pageStill || addPage != g_notch.page)) {
+            return;
+        }
         WHot h;
         h.r = RectF(x, y, ww, hh);
         h.action = act;
@@ -9263,114 +10698,352 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     };
     SYSTEMTIME now;
     GetLocalTime(&now);
-    // Date.
+    // Tabs: the notch, the tray.
     {
-        const float x = X + 10, cw = 56;
-        add(x, 10, cw, H - 20, kNaCalendar, 12);
-        WCHAR wd[16] = L"", mo[16] = L"", buf[8];
-        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd", wd, ARRAYSIZE(wd), nullptr);
-        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"MMM", mo, ARRAYSIZE(mo), nullptr);
-        std::wstring up = wd;
-        for (auto& ch : up) {
-            ch = towupper(ch);
-        }
-        WText(w, up.c_str(), x, 16, cw, 14, 8.5f, FontStyleBold, fade(kWRed, oa), 1);
-        swprintf_s(buf, L"%u", now.wDay);
-        WText(w, buf, x, 28, cw, 38, 26, FontStyleRegular, fade(kWWhite, oa), 1, true);
-        WText(w, mo, x, 66, cw, 14, 8.5f, FontStyleRegular, fade(kWDim, oa), 1);
-    }
-    WFill(w, X + 74, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
-    // Now Playing.
-    {
-        const float x = X + 86, y = 20, tx = x + 62, tw = 118;
-        if (spotify || !m.has) {
-            // Spotify: its mark, lit while connected; dim offers to open it.
-            DrawSpotifyLogo(w, x + 27, y + 27, 50,
-                            fade(m.has ? kSpotifyGreen : Color(70, 255, 255, 255), oa),
-                            fade(Color(255, 18, 18, 18), oa));
-            add(x - 2, y - 2, 58, 58, kNaSpotify, 29, 1);
-        } else {
-            WFill(w, x, y, 54, 54, 12, fade(pink, oa));
-            WFill(w, x, y + 27, 54, 27, 12, fade(Color(90, 120, 40, 200), oa));
-            WGlyph(w, 0xE8D6, x + 27, y + 27, 17, fade(kWWhite, oa));
-        }
-        if (m.has) {
-            WText(w, m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), tx,
-                  y - 4, tw, 18, 10.5f, FontStyleBold, fade(kWWhite, oa));
-            WText(w, (m.artist.empty() ? m.app : m.artist).c_str(), tx, y + 13, tw, 15, 9,
-                  FontStyleRegular, fade(kWDim, oa));
-        } else {
-            WText(w, L"Spotify", tx, y - 4, tw, 18, 10.5f, FontStyleBold, fade(kWWhite, oa));
-            WText(w, Tr(L"Tap to open", L"Ketuk untuk membuka"), tx, y + 13, tw, 15, 9,
-                  FontStyleRegular, fade(kWDim, oa));
-        }
-        struct {
-            int act;
+        float tx = X + 16;
+        const struct {
+            int page, act;
             wchar_t gl;
-            float cx;
-        } btn[] = {{kNaPrev, 0xE892, tx + 14},
-                   {kNaToggle, m.playing ? (wchar_t)0xE769 : (wchar_t)0xE768, tx + 48},
-                   {kNaNext, 0xE893, tx + 82}};
-        for (auto const& b : btn) {
-            add(b.cx - 14, y + 34, 28, 24, b.act, 12, 1);
-            WGlyph(w, b.gl, b.cx, y + 46, b.act == kNaToggle ? 12 : 9.5f,
-                   fade(m.has || b.act == kNaToggle ? kWWhite : kWFaint, oa));
+            PCWSTR label;
+            float wd;
+        } tabs[] = {{0, kNaPage0, 0xE80F, L"Notch", 62},
+                    {1, kNaPage1, 0xE7B8, Tr(L"Tray", L"Rak"), 50}};
+        for (auto const& t : tabs) {
+            const float on = 1 - std::clamp(std::fabs(g_notch.pageT - t.page), 0.0f, 1.0f);
+            if (on > 0.01f) {
+                WFill(w, tx, 6, t.wd, 20, 10,
+                      fade(Color((BYTE)(44 * on), 255, 255, 255), oa));
+            }
+            const Color c = on > 0.5f ? kWWhite : kWDim;
+            WGlyph(w, t.gl, tx + 12, 16, 9, fade(c, oa));
+            WText(w, t.label, tx + 21, 6, t.wd - 21, 20, 9.5f, FontStyleBold, fade(c, oa));
+            add(tx, 6, t.wd, 20, t.act, 10);
+            if (t.page == 1 && !g_shelf.empty()) {
+                WCHAR cnt[8];
+                swprintf_s(cnt, L"%d", (int)std::min<size_t>(g_shelf.size(), 99));
+                WCircle(w, tx + t.wd + 6, 11, 12, fade(kWBlue, oa));
+                WText(w, cnt, tx + t.wd, 5, 12, 12, 7, FontStyleBold, fade(kWWhite, oa), 1);
+            }
+            tx += t.wd + 6;
         }
-    }
-    WFill(w, X + W - 68, 20, 1, H - 40, 0, fade(Color(36, 255, 255, 255), oa));
-    // System buttons, two columns: Windows Update, keyboard language,
-    // screenshot, clipboard, timer, microphone and camera.
-    {
-        const float d = 22;
-        const float col[2] = {X + W - 50, X + W - 24};
-        const int act[6] = {kNaUpdate, kNaLang, kNaShot, kNaClipboard, kNaCamera, kNaPrivacy};
-        for (int i = 0; i < 6; i++) {
-            const float cx = col[i % 2], yy = 8 + (i / 2) * (d + 4), cy = yy + d / 2;
-            WFill(w, cx - d / 2, yy, d, d, d / 2, fade(Color(28, 255, 255, 255), oa));
-            add(cx - d / 2, yy, d, d, act[i], d / 2, 1);
-            switch (act[i]) {
-                case kNaUpdate:
-                    WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cy, 9.5f,
-                           fade(g_notch.updBusyUntil > nowTick ? kWBlue : kWWhite, oa));
-                    if (g_notch.updBusyUntil > nowTick) {
-                        WCircle(w, cx + 7, yy + 3, 6, fade(kWBlue, oa));
-                    } else if (lv.reboot || lv.updates > 0) {
-                        WCircle(w, cx + 7, yy + 3, 6, fade(lv.reboot ? micColor : kWRed, oa));
-                    }
-                    break;
-                case kNaLang:
-                    if (lv.lang.empty()) {
-                        WGlyph(w, 0xE774, cx, cy, 9.5f, fade(kWWhite, oa));
-                    } else {
-                        WText(w, lv.lang.c_str(), cx - d / 2, yy, d, d, 7.5f, FontStyleBold,
-                              fade(kWWhite, oa), 1);
-                    }
-                    break;
-                case kNaShot:
-                    WGlyph(w, 0xE722, cx, cy, 9.5f, fade(kWWhite, oa));
-                    break;
-                case kNaClipboard:
-                    WGlyph(w, 0xE77F, cx, cy, 9.5f, fade(kWWhite, oa));
-                    break;
-                case kNaCamera:
-                    if (timing) {
-                        WCircle(w, cx, cy, d, fade(Color(255, 255, 159, 10), oa));
-                        WGlyph(w, 0xE71A, cx, cy, 8.5f, fade(kWInk, oa));
-                    } else {
-                        WGlyph(w, 0xE916, cx, cy, 9.5f, fade(kWWhite, oa));
-                    }
-                    break;
-                case kNaPrivacy:
-                    if (lv.micMuted) {
-                        WCircle(w, cx, cy, d, fade(kWRed, oa));
-                        WGlyph(w, 0xEC54, cx, cy, 9.5f, fade(kWWhite, oa));
-                    } else {
-                        WGlyph(w, 0xE720, cx, cy, 9.5f,
-                               fade(lv.mic ? micColor : kWWhite, oa));
-                    }
-                    break;
+        // Settings: the quick buttons.
+        const float gx = X + W - 26;
+        const bool gOn = g_notch.page == 2;
+        if (gOn) {
+            WCircle(w, gx, 16, 22, fade(Color(44, 255, 255, 255), oa));
+        }
+        WGlyph(w, 0xE713, gx, 16, 10.5f, fade(gOn ? kWWhite : kWDim, oa));
+        add(gx - 11, 5, 22, 22, kNaPage2, 11, 1);
+        // Volume / brightness while changed.
+        if (hud && (g_notch.hudKind == 1 || g_notch.hudKind == 2)) {
+            const int v = g_notch.hudVal;
+            const float pw = 96, px = gx - 22 - pw;
+            WFill(w, px, 8, pw, 16, 8, fade(Color(40, 255, 255, 255), oa));
+            WGlyph(w, g_notch.hudKind == 2 ? 0xE706 : (v == 0 ? 0xE74F : 0xE995), px + 11, 16, 8,
+                   fade(kWWhite, oa));
+            WFill(w, px + 21, 14.5f, pw - 30, 3, 1.5f, fade(Color(60, 255, 255, 255), oa));
+            if (v > 0) {
+                WFill(w, px + 21, 14.5f, std::max(3.0f, (pw - 30) * v / 100.0f), 3, 1.5f,
+                      fade(kWWhite, oa));
             }
         }
+    }
+    const float y0 = 34;
+    for (int pg = 0; pg < 3; pg++) {
+        const float off = (pg - g_notch.pageT) * W;
+        if (std::fabs(off) >= W) {
+            continue;
+        }
+        addPage = pg;
+        const float Xp = X + off;
+        if (pg == 0) {
+            // Music.
+            const float ax = Xp + 16, ay = y0 + 2, ad = 76;
+            NotchArt(w, m, ax, ay, ad, 14, oa, pink);
+            add(ax, ay, ad, ad, kNaSpotify, 14);
+            if (m.has) {
+                const float bx = ax + ad - 17, by = ay + ad - 17;
+                if (spotify) {
+                    WCircle(w, bx + 8, by + 8, 21, fade(Color(255, 0, 0, 0), oa));
+                    DrawSpotifyLogo(w, bx + 8, by + 8, 17, fade(kSpotifyGreen, oa),
+                                    fade(Color(255, 0, 0, 0), oa));
+                } else {
+                    WFill(w, bx - 1, by - 1, 19, 19, 5, fade(pink, oa));
+                    WGlyph(w, 0xE8D6, bx + 8.5f, by + 8.5f, 8, fade(kWWhite, oa));
+                }
+            }
+            const float tx = ax + ad + 12, tw = 112;
+            if (m.has) {
+                WText(w, m.title.empty() ? Tr(L"Unknown", L"Tanpa judul") : m.title.c_str(), tx,
+                      ay + 4, tw, 16, 10.5f, FontStyleBold, fade(kWWhite, oa));
+                WText(w, (m.album.empty() ? m.app : m.album).c_str(), tx, ay + 20, tw, 14, 8.5f,
+                      FontStyleRegular, fade(kWWhite, oa));
+                WText(w, m.artist.c_str(), tx, ay + 33, tw, 14, 8.5f, FontStyleRegular,
+                      fade(kWDim, oa));
+            } else {
+                WText(w, L"Spotify", tx, ay + 4, tw, 16, 10.5f, FontStyleBold, fade(kWWhite, oa));
+                WText(w, Tr(L"Nothing playing", L"Tidak ada lagu"), tx, ay + 20, tw, 14, 8.5f,
+                      FontStyleRegular, fade(kWDim, oa));
+            }
+            const float by = ay + 60;
+            const struct {
+                int act;
+                wchar_t gl;
+                float cx, size;
+            } btn[] = {{kNaPrev, 0xE892, tx + 7, 9},
+                       {kNaToggle, m.playing ? (wchar_t)0xE769 : (wchar_t)0xE768, tx + 33, 11},
+                       {kNaNext, 0xE893, tx + 59, 9}};
+            for (auto const& bt : btn) {
+                add(bt.cx - 12, by - 11, 24, 22, bt.act, 11, 1);
+                WGlyph(w, bt.gl, bt.cx, by, bt.size,
+                       fade(m.has || bt.act == kNaToggle ? kWWhite : kWFaint, oa));
+            }
+            // Calendar: the month, a strip of days, today in blue.
+            const float cx0 = Xp + 228;
+            add(cx0 - 6, y0, 176, 84, kNaCalendar, 12);
+            WCHAR mon[16] = L"";
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"MMM", mon, ARRAYSIZE(mon),
+                            nullptr);
+            WText(w, mon, cx0, y0 + 2, 52, 28, 17, FontStyleBold, fade(kWWhite, oa));
+            FILETIME ft;
+            SystemTimeToFileTime(&now, &ft);
+            for (int d = -2; d <= 2; d++) {
+                ULARGE_INTEGER u{{ft.dwLowDateTime, ft.dwHighDateTime}};
+                u.QuadPart += (LONGLONG)d * 864000000000LL;
+                FILETIME f2{u.LowPart, u.HighPart};
+                SYSTEMTIME st;
+                FileTimeToSystemTime(&f2, &st);
+                WCHAR wd[16] = L"", num[8];
+                GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"ddd", wd, ARRAYSIZE(wd),
+                                nullptr);
+                for (auto* c = wd; *c; c++) {
+                    *c = towupper(*c);
+                }
+                if (d) {
+                    wd[1] = 0;
+                }
+                swprintf_s(num, L"%02d", st.wDay);
+                const float dx = cx0 + 54 + (d + 2) * 24;
+                const Color dc = d ? kWFaint : kWBlue;
+                WText(w, wd, dx - 4, y0 + 1, 30, 10, 6.5f, FontStyleBold, fade(dc, oa), 1);
+                WText(w, num, dx - 4, y0 + 10, 30, 20, d ? 9.5f : 13, d ? FontStyleRegular : FontStyleBold,
+                      fade(d ? kWDim : kWBlue, oa), 1);
+            }
+            {
+                const SYSTEMTIME today = FtToLocal(NowFt());
+                const ULONGLONG nowFt = NowFt();
+                std::vector<DayEvent> todays;
+                for (auto const& ev : AllEvents()) {
+                    SYSTEMTIME lt = FtToLocal(ev.ft);
+                    if (lt.wYear == today.wYear && lt.wMonth == today.wMonth &&
+                        lt.wDay == today.wDay &&
+                        (ev.allDay || ev.ft + 30ULL * 60 * 10000000 >= nowFt)) {
+                        todays.push_back(ev);
+                    }
+                }
+                if (todays.empty()) {
+                    WGlyph(w, 0xE787, cx0 + 82, y0 + 46, 10, fade(kWFaint, oa));
+                    WText(w, Tr(L"Nothing for today", L"Tidak ada acara hari ini"), cx0, y0 + 54,
+                          166, 16, 8.5f, FontStyleRegular, fade(kWDim, oa), 1);
+                } else {
+                    for (int k = 0; k < (int)std::min<size_t>(todays.size(), 2); k++) {
+                        auto const& ev = todays[k];
+                        const float ly = y0 + 40 + k * 17;
+                        WFill(w, cx0 + 4, ly + 3, 3, 11, 1.5f, fade(kWBlue, oa));
+                        WCHAR tm[16];
+                        if (ev.allDay) {
+                            wcscpy_s(tm, Tr(L"All day", L"Seharian"));
+                        } else {
+                            SYSTEMTIME lt = FtToLocal(ev.ft);
+                            swprintf_s(tm, L"%02d.%02d", lt.wHour, lt.wMinute);
+                        }
+                        WText(w, tm, cx0 + 12, ly, 44, 17, 8.5f, FontStyleBold,
+                              fade(kWDim, oa));
+                        WText(w, ev.title.c_str(), cx0 + 52, ly, 112, 17, 9, FontStyleBold,
+                              fade(kWWhite, oa));
+                    }
+                    if (todays.size() > 2) {
+                        WCHAR mr[32];
+                        swprintf_s(mr, Tr(L"+%d more", L"+%d lagi"), (int)todays.size() - 2);
+                        WText(w, mr, cx0 + 12, y0 + 74, 120, 14, 7.5f, FontStyleRegular,
+                              fade(kWFaint, oa));
+                    }
+                }
+            }
+            // Mirror: the camera, to check how you look.
+            const float md = 70, mx = Xp + W - 16 - md, my = y0 + 4;
+            WCircle(w, mx + md / 2, my + md / 2, md, fade(Color(255, 34, 34, 38), oa));
+            bool live = false;
+            if (g_mirror.on) {
+                std::vector<uint32_t> px;
+                int n;
+                {
+                    std::lock_guard<std::mutex> lock(g_mirror.lock);
+                    px = g_mirror.px;
+                    n = g_mirror.n;
+                }
+                if (n > 0 && px.size() == (size_t)n * n) {
+                    Bitmap cam(n, n, n * 4, PixelFormat32bppRGB, (BYTE*)px.data());
+                    GraphicsPath cp;
+                    cp.AddEllipse(mx * w.s, my * w.s, md * w.s, md * w.s);
+                    GraphicsState gs = w.g->Save();
+                    w.g->SetClip(&cp, CombineModeIntersect);
+                    w.g->SetInterpolationMode(InterpolationModeHighQualityBilinear);
+                    w.g->DrawImage(&cam, RectF(mx * w.s, my * w.s, md * w.s, md * w.s));
+                    w.g->Restore(gs);
+                    live = true;
+                } else {
+                    WText(w, Tr(L"Starting\u2026", L"Memuat\u2026"), mx, my + md / 2 - 7, md, 14, 8,
+                          FontStyleBold, fade(kWDim, oa), 1);
+                    live = true;
+                }
+            }
+            if (!live) {
+                WGlyph(w, 0xE722, mx + md / 2, my + md / 2 - 7, 13, fade(kWWhite, oa));
+                WText(w, Tr(L"Mirror", L"Cermin"), mx, my + md / 2 + 5, md, 14, 8,
+                      FontStyleBold, fade(kWWhite, oa), 1);
+            }
+            add(mx, my, md, md, kNaMirror, md / 2, 1);
+        } else if (pg == 1) {
+            // Tray: files dropped here, dragged out again later; Share on the right.
+            const float slot = 58, zw = 96, zx = Xp + W - 16 - zw, zy = y0 + 2, zh = 80;
+            {
+                WFill(w, zx, zy, zw, zh, 14, fade(Color(255, 14, 40, 78), oa));
+                WCircle(w, zx + zw / 2, zy + 28, 32, fade(kWBlue, oa));
+                WGlyph(w, 0xE72D, zx + zw / 2, zy + 28, 12, fade(kWWhite, oa));
+                WText(w, Tr(L"Share", L"Bagikan"), zx, zy + 48, zw, 14, 9, FontStyleBold,
+                      fade(kWWhite, oa), 1);
+                WText(w, Tr(L"Drop to share", L"Lepas untuk kirim"), zx, zy + 62, zw, 12, 7,
+                      FontStyleRegular, fade(kWDim, oa), 1);
+                add(zx, zy, zw, zh, kNaShare, 14);
+                const float sc = w.s;
+                g_notch.shareScr = {g_notch.box.left + (LONG)((zx - X) * sc),
+                                    g_notch.box.top + (LONG)(zy * sc),
+                                    g_notch.box.left + (LONG)((zx - X + zw) * sc),
+                                    g_notch.box.top + (LONG)((zy + zh) * sc)};
+            }
+            const float areaW = W - 32 - zw - 8;
+            const int cols = (int)((areaW - 38) / slot);
+            if (g_shelf.empty() || g_notch.dragOver) {
+                Pen dash(fade(Color(g_notch.dragOver ? 170 : 70, 255, 255, 255), oa), 1.2f * w.s);
+                dash.SetDashStyle(DashStyleDash);
+                GraphicsPath dp;
+                WRounded(dp, RectF((Xp + 16) * w.s, (y0 + 2) * w.s, areaW * w.s, 80 * w.s),
+                         14 * w.s);
+                w.g->DrawPath(&dash, &dp);
+            }
+            if (g_shelf.empty()) {
+                const Color tc = g_notch.dragOver ? kWWhite : kWDim;
+                WGlyph(w, 0xE896, Xp + 16 + areaW / 2, y0 + 24, 15, fade(tc, oa));
+                WText(w, Tr(L"Drop files here", L"Lepas file di sini"), Xp + 16, y0 + 36, areaW,
+                      18, 10.5f, FontStyleBold, fade(tc, oa), 1);
+                WText(w, Tr(L"Drag them out again to any folder or app",
+                            L"Seret keluar lagi ke folder atau aplikasi mana pun"),
+                      Xp + 16, y0 + 54, areaW, 16, 8, FontStyleRegular, fade(kWFaint, oa), 1);
+            } else {
+                const bool more = (int)g_shelf.size() > cols;
+                const int n = std::min((int)g_shelf.size(), more ? cols - 1 : cols);
+                for (int k = 0; k < n; k++) {
+                    auto const& it = g_shelf[k];
+                    const float sx = Xp + 16 + k * slot, sy = y0 + 6;
+                    add(sx, sy - 2, slot - 4, 66, kNaShelf + k, 10);
+                    const float icx = sx + (slot - 4) / 2;
+                    if (it.icon) {
+                        ImageAttributes ia;
+                        ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
+                                           {0, 0, 0, std::clamp(oa, 0.0f, 1.0f), 0},
+                                           {0, 0, 0, 0, 1}}};
+                        ia.SetColorMatrix(&cm);
+                        w.g->SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                        w.g->DrawImage(it.icon.get(),
+                                       RectF((icx - 20) * w.s, (sy + 2) * w.s, 40 * w.s, 40 * w.s),
+                                       0, 0, (REAL)it.icon->GetWidth(),
+                                       (REAL)it.icon->GetHeight(), UnitPixel, &ia);
+                    } else {
+                        WGlyph(w, 0xE8A5, icx, sy + 22, 18, fade(kWWhite, oa));
+                    }
+                    std::wstring nm = it.name;
+                    if (nm.size() > 10) {
+                        nm = nm.substr(0, 9) + L"…";
+                    }
+                    WText(w, nm.c_str(), sx - 2, sy + 46, slot, 13, 7.5f, FontStyleRegular,
+                          fade(kWWhite, oa), 1);
+                }
+                if (more) {
+                    WCHAR mr[16];
+                    swprintf_s(mr, L"+%d", (int)g_shelf.size() - n);
+                    WText(w, mr, Xp + 16 + n * slot, y0 + 8, slot - 4, 40, 11, FontStyleBold,
+                          fade(kWDim, oa), 1);
+                }
+                const float bx = zx - 8 - 30, by = y0 + 22;
+                WCircle(w, bx + 15, by + 15, 30, fade(Color(40, 255, 255, 255), oa));
+                WGlyph(w, 0xE74D, bx + 15, by + 15, 11, fade(kWWhite, oa));
+                add(bx, by, 30, 30, kNaShelfClear, 15, 1);
+            }
+        } else {
+            // Quick buttons.
+            const int act[6] = {kNaUpdate, kNaLang, kNaShot, kNaClipboard, kNaCamera, kNaPrivacy};
+            static PCWSTR const kLblEn[6] = {L"Update", L"Language", L"Screenshot", L"Clipboard",
+                                             L"Timer", L"Microphone"};
+            static PCWSTR const kLblId[6] = {L"Update", L"Bahasa", L"Foto layar", L"Klip",
+                                             L"Timer", L"Mikrofon"};
+            const float slot = (W - 32) / 6, d = 40;
+            for (int i = 0; i < 6; i++) {
+                const float cx = Xp + 16 + slot * (i + 0.5f), cyy = y0 + 8 + d / 2;
+                WCircle(w, cx, cyy, d, fade(Color(255, 34, 34, 38), oa));
+                add(cx - d / 2, cyy - d / 2, d, d, act[i], d / 2, 1);
+                switch (act[i]) {
+                    case kNaUpdate:
+                        WGlyph(w, lv.reboot ? 0xE777 : 0xE895, cx, cyy, 12,
+                               fade(g_notch.updBusyUntil > nowTick ? kWBlue : kWWhite, oa));
+                        if (g_notch.updBusyUntil > nowTick) {
+                            WCircle(w, cx + 14, cyy - 14, 8, fade(kWBlue, oa));
+                        } else if (lv.reboot || lv.updates > 0) {
+                            WCircle(w, cx + 14, cyy - 14, 8, fade(lv.reboot ? micColor : kWRed, oa));
+                        }
+                        break;
+                    case kNaLang:
+                        if (lv.lang.empty()) {
+                            WGlyph(w, 0xE774, cx, cyy, 12, fade(kWWhite, oa));
+                        } else {
+                            WText(w, lv.lang.c_str(), cx - d / 2, cyy - d / 2, d, d, 9.5f,
+                                  FontStyleBold, fade(kWWhite, oa), 1);
+                        }
+                        break;
+                    case kNaShot:
+                        WGlyph(w, 0xE722, cx, cyy, 12, fade(kWWhite, oa));
+                        break;
+                    case kNaClipboard:
+                        WGlyph(w, 0xE77F, cx, cyy, 12, fade(kWWhite, oa));
+                        break;
+                    case kNaCamera:
+                        if (timing) {
+                            WCircle(w, cx, cyy, d, fade(orange, oa));
+                            WGlyph(w, 0xE71A, cx, cyy, 11, fade(kWInk, oa));
+                        } else {
+                            WGlyph(w, 0xE916, cx, cyy, 12, fade(kWWhite, oa));
+                        }
+                        break;
+                    case kNaPrivacy:
+                        if (lv.micMuted) {
+                            WCircle(w, cx, cyy, d, fade(kWRed, oa));
+                            WGlyph(w, 0xEC54, cx, cyy, 12, fade(kWWhite, oa));
+                        } else {
+                            WGlyph(w, 0xE720, cx, cyy, 12, fade(lv.mic ? micColor : kWWhite, oa));
+                        }
+                        break;
+                }
+                WText(w, Tr(kLblEn[i], kLblId[i]), cx - slot / 2, cyy + d / 2 + 4, slot, 13, 8,
+                      FontStyleRegular, fade(kWDim, oa), 1);
+            }
+        }
+    }
+    addPage = -1;
+    {
+        const float lx = X + W - 16, ly = H - 11;
+        WGlyph(w, g_notch.pinned ? 0xE72E : 0xE785, lx, ly, 7.5f,
+               fade(g_notch.pinned ? kWWhite : kWFaint, oa));
+        add(lx - 10, ly - 9, 20, 18, kNaPin, 9, 1);
     }
     if (oa >= 1) {
         WHighlight(w, g_notch.hot, g_notch.hover);
@@ -9391,42 +11064,46 @@ void NotchRender() {
     float e = std::clamp(g_notch.t, 0.0f, 1.08f);
     float W, H;
     NotchSize(e, &W, &H);
-    const float WW = kNotchOpenW + 2 * P + 20, HH = kNotchOpenH + kNotchGap + P + 10;  // Fixed: no resizing.
+    const float WW = kNotchOpenW * 1.08f + 2 * P + 40,
+                HH = kNotchOpenH * 1.08f + P + 10;
     const int pw = (int)std::ceil(WW * s), ph = (int)std::ceil(HH * s);
-    const float X = (WW - W) / 2, G = kNotchGap;
-    // A capsule: fully round when closed, softly rounded when open.
-    const float R = std::min(H / 2, 9 + 13 * std::clamp(e, 0.0f, 1.0f));
+    const float X = (WW - W) / 2;
+    const float ec = std::clamp(e, 0.0f, 1.0f);
+    const float ear = 7 + 7 * ec, R = 9 + 21 * ec;
     Bitmap bmp(pw, ph, PixelFormat32bppPARGB);
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias8x8);
     g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
     g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
-    // Soft shadow, a little heavier below.
-    for (int i = 5; i >= 1; i--) {
-        GraphicsPath sp;
-        float gr = i * 1.8f;
-        WRounded(sp, RectF((X - gr) * s, (G - gr + 1.5f) * s, (W + 2 * gr) * s,
-                           (H + 2 * gr + 1) * s),
-                 (R + gr) * s);
-        SolidBrush sb(Color((BYTE)(16 - i * 3), 0, 0, 0));
-        g.FillPath(&sb, &sp);
+    // A soft shadow under the open panel.
+    if (ec > 0.05f) {
+        for (int i = 6; i >= 1; i--) {
+            GraphicsPath sp;
+            float gr = i * 2.2f;
+            NotchPath(sp, X - gr, W + 2 * gr, H + gr * 1.4f, ear, R + gr, s);
+            SolidBrush sb(Color((BYTE)((16 - i * 2.4f) * ec), 0, 0, 0));
+            g.FillPath(&sb, &sp);
+        }
     }
-    // Dark glass in the widgets' tint, with a soft sheen and a fine rim.
+    // The same dark glass as the widgets: tint, a soft top sheen and a thin rim.
     GraphicsPath body;
-    WRounded(body, RectF(X * s, G * s, W * s, H * s), R * s);
-    SolidBrush fill(Color(236, 20, 20, 30));
+    NotchPath(body, X, W, H, ear, R, s);
+    g.SetCompositingMode(CompositingModeSourceCopy);
+    SolidBrush fill(Color(255, (BYTE)(30 * ec), (BYTE)(31 * ec),
+                          (BYTE)(46 * ec)));
     g.FillPath(&fill, &body);
-    LinearGradientBrush sheen(PointF(0, G * s), PointF(0, (G + H) * s), Color(18, 255, 255, 255),
-                              Color(0, 255, 255, 255));
-    g.FillPath(&sheen, &body);
-    Pen rim(Color(30, 255, 255, 255), std::max(1.0f, 0.75f * s));
-    g.DrawPath(&rim, &body);
+    g.SetCompositingMode(CompositingModeSourceOver);
+    if (ec > 0.02f) {
+        LinearGradientBrush sheen(PointF(0, -1), PointF(0, H * s + 1),
+                                  Color((BYTE)(22 * ec), 255, 255, 255), Color(0, 255, 255, 255));
+        g.FillPath(&sheen, &body);
+        Pen rim(Color((BYTE)(34 * ec), 255, 255, 255), std::max(1.0f, 0.75f * s));
+        g.DrawPath(&rim, &body);
+    }
     {
         WPaint w = WBegin(&g, s);
         g.SetClip(&body);
-        g.TranslateTransform(0, G * s);
-        NotchDraw(w, X, W, H, std::clamp(e, 0.0f, 1.0f));
-        g.ResetTransform();
+        NotchDraw(w, X, W, H, ec);
         g.ResetClip();
     }
     ClockImage img;
@@ -9435,8 +11112,7 @@ void NotchRender() {
     }
     POINT pos{(mi.rcMonitor.left + mi.rcMonitor.right - pw) / 2, mi.rcMonitor.top};
     g_notch.box = {pos.x + (int)std::lround(X * s), pos.y,
-                   pos.x + (int)std::lround((X + W) * s), pos.y + (int)std::lround((G + H) * s)};
-    // The hot spots are kept in window DIPs: shift them by nothing (drawn so).
+                   pos.x + (int)std::lround((X + W) * s), pos.y + (int)std::lround(H * s)};
     ShowWidgetImage(g_notch.hwnd, img, pos);
 }
 
@@ -9446,7 +11122,8 @@ void NotchZOrder() {
     if (!n || !ws) {
         return;
     }
-    bool top = ws->appbar && !ws->fullscreen;
+    // Open (or brought up at the top edge): over everything until it closes.
+    bool top = (ws->appbar && !ws->fullscreen) || g_notch.open || g_notch.raised;
     bool isTop = (GetWindowLongPtrW(n, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
     if (top) {
         if (!isTop || GetWindow(n, GW_HWNDNEXT) != ws->top) {
@@ -9498,6 +11175,12 @@ void NotchSetOpen(bool open) {
     g_notch.hover = -1;
     g_notch.pressed = -1;
     if (open) {
+        // Open: over everything (the clock, apps); back down once closed.
+        if (!(GetWindowLongPtrW(g_notch.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            SetWindowPos(g_notch.hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            g_notch.raised = true;
+        }
         NcMediaWork(g_notch.hwnd, 0);
     }
     NotchAnimate();
@@ -9522,8 +11205,417 @@ int NotchHit(LPARAM lp) {
     return -1;
 }
 
+void NotchShowHud(int kind, int val, ULONGLONG ms = 1600) {
+    g_notch.hudKind = kind;
+    g_notch.hudVal = val;
+    g_notch.hudUntil = GetTickCount64() + ms;
+    if (!g_notch.open && g_notch.wide < 1) {
+        NotchAnimate();
+    } else if (!g_notch.animating || g_notch.idleOpen) {
+        NotchRender();
+    }
+}
+
+void NotchStartTimer(ULONGLONG ms) {
+    if (!g_notch.hwnd) {
+        return;
+    }
+    g_notch.timerEnd = GetTickCount64() + ms;
+    g_notch.doneUntil = 0;
+    NotchAnimate();
+    NotchRender();
+}
+
+// Scrolling over the notch: the volume, five steps a wheel notch.
+void NotchVolumeBy(int pct) {
+    int v;
+    {
+        std::lock_guard<std::mutex> lock(g_liveLock);
+        int now = g_live.volume < 0 ? 50 : (g_live.muted ? 0 : g_live.volume);
+        v = std::clamp(now + pct, 0, 100);
+        g_live.volume = v;
+        g_live.muted = v == 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_liveWaitLock);
+        g_livePendingVolume = v;
+    }
+    g_liveWait.notify_all();
+    g_notch.lastVol = v;
+    g_notch.lastMuted = v == 0;
+    NotchShowHud(1, v);
+}
+
+void NotchSkip(bool next) {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_notch.lastSkip < 700) {
+        return;
+    }
+    g_notch.lastSkip = now;
+    NcMediaWork(g_notch.hwnd, next ? kNaNext - kNaPrev + 1 : 1);
+    NotchShowHud(next ? 3 : 4, 0, 1200);
+}
+
+void NotchRedraw() {
+    if (g_notch.hwnd && (!g_notch.animating || g_notch.idleOpen)) {
+        NotchRender();
+    }
+}
+
+struct ShareBox {
+    winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Storage::IStorageItem> items;
+};
+
+// Share files with the Windows share panel (nearby devices, mail, apps).
+void NotchShare(std::vector<std::wstring> paths) {
+    HWND h = g_notch.hwnd;
+    if (paths.empty() || !h) {
+        return;
+    }
+    BgPost([paths, h] {
+        using namespace winrt::Windows::Storage;
+        try {
+            auto items = winrt::single_threaded_vector<IStorageItem>();
+            for (auto const& p : paths) {
+                try {
+                    DWORD a = GetFileAttributesW(p.c_str());
+                    if (a == INVALID_FILE_ATTRIBUTES) {
+                        continue;
+                    }
+                    if (a & FILE_ATTRIBUTE_DIRECTORY) {
+                        items.Append(StorageFolder::GetFolderFromPathAsync(p).get());
+                    } else {
+                        items.Append(StorageFile::GetFileFromPathAsync(p).get());
+                    }
+                } catch (...) {
+                }
+            }
+            if (!items.Size()) {
+                return;
+            }
+            auto* box = new ShareBox{items};
+            if (!PostMessageW(h, kWmShare, 0, (LPARAM)box)) {
+                delete box;
+            }
+        } catch (...) {
+        }
+    });
+}
+
+void NotchShowShare(HWND hwnd, LPARAM lp) {
+    using namespace winrt::Windows::ApplicationModel::DataTransfer;
+    using namespace winrt::Windows::Storage;
+    std::unique_ptr<ShareBox> items((ShareBox*)lp);
+    static const GUID kIID_DtmInterop = {
+        0x3a3dcd6c, 0x3eab, 0x43dc, {0xbc, 0xde, 0x45, 0x67, 0x1c, 0xe8, 0x00, 0xc8}};
+    IDataTransferManagerInterop* interop = nullptr;
+    try {
+        winrt::hstring cls = L"Windows.ApplicationModel.DataTransfer.DataTransferManager";
+        if (FAILED(RoGetActivationFactory((HSTRING)winrt::get_abi(cls), kIID_DtmInterop,
+                                          (void**)&interop)) ||
+            !interop) {
+            return;
+        }
+        DataTransferManager dtm{nullptr};
+        if (SUCCEEDED(interop->GetForWindow(hwnd, winrt::guid_of<DataTransferManager>(),
+                                            winrt::put_abi(dtm))) &&
+            dtm) {
+            if (g_notch.shareToken.value) {
+                dtm.DataRequested(g_notch.shareToken);
+            }
+            auto list = items->items;
+            g_notch.shareToken = dtm.DataRequested(
+                [list](DataTransferManager const&, DataRequestedEventArgs const& e) {
+                    auto d = e.Request().Data();
+                    d.Properties().Title(Tr(L"Share files", L"Bagikan file"));
+                    d.SetStorageItems(list);
+                });
+            NotchSetOpen(false);
+            interop->ShowShareUIForWindow(hwnd);
+        }
+    } catch (...) {
+    }
+    if (interop) {
+        interop->Release();
+    }
+}
+
+// ---- Shelf
+
+const GUID kIID_ImageFactoryX = {
+    0xbcc18b79, 0xba16, 0x442f, {0x80, 0xc4, 0x8a, 0x59, 0xc3, 0x0c, 0x46, 0x3b}};
+const GUID kBHID_DataObjectX = {
+    0xb8c0bd9f, 0xed24, 0x455c, {0x83, 0xe6, 0xd5, 0x39, 0x0c, 0x4f, 0xe8, 0xc4}};
+const GUID kCLSID_DragDropHelperX = {
+    0x4657278a, 0x411b, 0x11d2, {0x83, 0x9a, 0x00, 0xc0, 0x4f, 0xd9, 0x18, 0xd0}};
+const GUID kIID_IDropTargetHelperX = {
+    0x4657278b, 0x411b, 0x11d2, {0x83, 0x9a, 0x00, 0xc0, 0x4f, 0xd9, 0x18, 0xd0}};
+
+// The file's thumbnail or icon, as Explorer shows it.
+std::shared_ptr<Gdiplus::Bitmap> ShelfIcon(std::wstring const& path) {
+    IShellItemImageFactory* f = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, kIID_ImageFactoryX,
+                                           (void**)&f)) ||
+        !f) {
+        return nullptr;
+    }
+    HBITMAP hb = nullptr;
+    HRESULT hr = f->GetImage(SIZE{64, 64}, SIIGBF_RESIZETOFIT, &hb);
+    f->Release();
+    if (FAILED(hr) || !hb) {
+        return nullptr;
+    }
+    BITMAP bm{};
+    GetObjectW(hb, sizeof(bm), &bm);
+    const int w = bm.bmWidth, h = bm.bmHeight;
+    std::shared_ptr<Gdiplus::Bitmap> out;
+    if (w > 0 && h > 0 && w <= 512 && h <= 512) {
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        std::vector<uint32_t> px((size_t)w * h);
+        HDC dc = GetDC(nullptr);
+        int got = GetDIBits(dc, hb, 0, h, px.data(), &bi, DIB_RGB_COLORS);
+        ReleaseDC(nullptr, dc);
+        if (got) {
+            bool alpha = false;
+            for (uint32_t v : px) {
+                if (v >> 24) {
+                    alpha = true;
+                    break;
+                }
+            }
+            if (!alpha) {
+                for (auto& v : px) {
+                    v |= 0xFF000000u;
+                }
+            }
+            out = std::make_shared<Gdiplus::Bitmap>(w, h, PixelFormat32bppPARGB);
+            Gdiplus::Rect all(0, 0, w, h);
+            Gdiplus::BitmapData bd;
+            if (out->LockBits(&all, Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) ==
+                Gdiplus::Ok) {
+                for (int y = 0; y < h; y++) {
+                    memcpy((uint8_t*)bd.Scan0 + (size_t)y * bd.Stride, &px[(size_t)y * w],
+                           (size_t)w * 4);
+                }
+                out->UnlockBits(&bd);
+            } else {
+                out = nullptr;
+            }
+        }
+    }
+    DeleteObject(hb);
+    return out;
+}
+
+void ShelfAdd(std::wstring const& path) {
+    for (auto const& it : g_shelf) {
+        if (_wcsicmp(it.path.c_str(), path.c_str()) == 0) {
+            return;
+        }
+    }
+    if (g_shelf.size() >= kShelfMax) {
+        g_shelf.erase(g_shelf.begin());
+    }
+    ShelfItem it;
+    it.path = path;
+    PCWSTR slash = wcsrchr(path.c_str(), L'\\');
+    if (PCWSTR fs = wcsrchr(path.c_str(), L'/'); fs && (!slash || fs > slash)) {
+        slash = fs;
+    }
+    it.name = slash ? slash + 1 : path;
+    try {
+        it.icon = ShelfIcon(path);
+    } catch (...) {
+    }
+    g_shelf.push_back(std::move(it));
+}
+
+// Drag a shelf file out to a folder or an app. A file moved away leaves the
+// shelf; a copy or a link keeps it there.
+void ShelfDragOut(int i) {
+    if (i < 0 || i >= (int)g_shelf.size()) {
+        return;
+    }
+    const std::wstring path = g_shelf[i].path;
+    IShellItem* item = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, kIID_IShellItemX,
+                                           (void**)&item)) ||
+        !item) {
+        return;
+    }
+    IDataObject* obj = nullptr;
+    item->BindToHandler(nullptr, kBHID_DataObjectX, IID_IDataObject, (void**)&obj);
+    item->Release();
+    if (!obj) {
+        return;
+    }
+    DWORD eff = DROPEFFECT_NONE;
+    g_notch.draggingOut = true;
+    SHDoDragDrop(g_notch.hwnd, obj, nullptr, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK,
+                 &eff);
+    g_notch.draggingOut = false;
+    obj->Release();
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        std::erase_if(g_shelf, [&](ShelfItem const& it) { return it.path == path; });
+    }
+    NotchRender();
+}
+
+struct NotchDropTarget : IDropTarget {
+    LONG ref = 1;
+    bool ok = false;
+    IDropTargetHelper* helper = nullptr;
+
+    ~NotchDropTarget() {
+        if (helper) {
+            helper->Release();
+        }
+    }
+    STDMETHODIMP QueryInterface(REFIID riid, void** pp) override {
+        if (riid == IID_IUnknown || riid == IID_IDropTarget) {
+            *pp = static_cast<IDropTarget*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *pp = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&ref); }
+    STDMETHODIMP_(ULONG) Release() override {
+        LONG r = InterlockedDecrement(&ref);
+        if (!r) {
+            delete this;
+        }
+        return r;
+    }
+    DWORD Effect(DWORD allowed) const {
+        if (!ok) {
+            return DROPEFFECT_NONE;
+        }
+        if (allowed & DROPEFFECT_COPY) {
+            return DROPEFFECT_COPY;
+        }
+        return allowed & DROPEFFECT_LINK;
+    }
+    STDMETHODIMP DragEnter(IDataObject* obj, DWORD, POINTL pt, DWORD* eff) override {
+        FORMATETC fe{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        ok = !g_notch.draggingOut && obj && obj->QueryGetData(&fe) == S_OK;
+        *eff = Effect(*eff);
+        if (ok) {
+            g_notch.dragOver = true;
+            g_notch.outSince = 0;
+            NotchSetPage(1);
+            if (!g_notch.open) {
+                NotchSetOpen(true);
+            } else {
+                NotchRender();
+            }
+        }
+        if (helper) {
+            POINT p{pt.x, pt.y};
+            helper->DragEnter(g_notch.hwnd, obj, &p, *eff);
+        }
+        return S_OK;
+    }
+    STDMETHODIMP DragOver(DWORD, POINTL pt, DWORD* eff) override {
+        *eff = Effect(*eff);
+        if (helper) {
+            POINT p{pt.x, pt.y};
+            helper->DragOver(&p, *eff);
+        }
+        return S_OK;
+    }
+    STDMETHODIMP DragLeave() override {
+        if (helper) {
+            helper->DragLeave();
+        }
+        if (g_notch.dragOver) {
+            g_notch.dragOver = false;
+            NotchRender();
+        }
+        return S_OK;
+    }
+    STDMETHODIMP Drop(IDataObject* obj, DWORD, POINTL pt, DWORD* eff) override {
+        *eff = Effect(*eff);
+        if (helper) {
+            POINT p{pt.x, pt.y};
+            helper->Drop(obj, &p, *eff);
+        }
+        g_notch.dragOver = false;
+        if (ok && obj) {
+            FORMATETC fe{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+            STGMEDIUM med{};
+            if (SUCCEEDED(obj->GetData(&fe, &med))) {
+                HDROP drop = (HDROP)med.hGlobal;
+                UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+                POINT dp{pt.x, pt.y};
+                const bool share = g_notch.page == 1 && PtInRect(&g_notch.shareScr, dp);
+                std::vector<std::wstring> files;
+                for (UINT i = 0; i < n && i < kShelfMax; i++) {
+                    WCHAR file[MAX_PATH * 2] = L"";
+                    if (DragQueryFileW(drop, i, file, ARRAYSIZE(file))) {
+                        if (share) {
+                            files.push_back(file);
+                        } else {
+                            ShelfAdd(file);
+                        }
+                    }
+                }
+                ReleaseStgMedium(&med);
+                if (share) {
+                    NotchShare(files);
+                }
+            }
+        }
+        g_notch.outSince = 0;
+        NotchRender();
+        return S_OK;
+    }
+};
+
 void NotchAction(int act) {
+    if (act >= kNaShelf) {
+        int i = act - kNaShelf;
+        if (i < (int)g_shelf.size()) {
+            ShellExecuteW(nullptr, L"open", g_shelf[i].path.c_str(), nullptr, nullptr,
+                          SW_SHOWNORMAL);
+        }
+        return;
+    }
     switch (act) {
+        case kNaShelfClear:
+            g_shelf.clear();
+            NotchRender();
+            return;
+        case kNaPage0:
+        case kNaPage1:
+            NotchSetPage(act == kNaPage1 ? 1 : 0);
+            return;
+        case kNaPage2:
+            NotchSetPage(g_notch.page == 2 ? 0 : 2);
+            return;
+        case kNaMirror:
+            MirrorSet(!g_mirror.on);
+            NotchRender();
+            return;
+        case kNaPin:
+            g_notch.pinned = !g_notch.pinned;
+            NotchRender();
+            return;
+        case kNaShare: {
+            std::vector<std::wstring> paths;
+            for (auto const& it : g_shelf) {
+                paths.push_back(it.path);
+            }
+            NotchShare(paths);
+            return;
+        }
         case kNaCalendar:
             NotchSetOpen(false);
             OpenPopover(kPopCal);
@@ -9625,7 +11717,61 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return TRUE;
             }
             break;
+        case WM_MOUSEWHEEL: {
+            g_notch.wheelAcc += GET_WHEEL_DELTA_WPARAM(wp);
+            int pct = g_notch.wheelAcc * 5 / WHEEL_DELTA;
+            if (pct) {
+                g_notch.wheelAcc -= pct * WHEEL_DELTA / 5;
+                NotchVolumeBy(pct);
+            }
+            return 0;
+        }
+        case WM_MOUSEHWHEEL: {
+            // Two fingers sideways on the touchpad: next or previous song.
+            const ULONGLONG now = GetTickCount64();
+            if (now - g_notch.hwheelTick > 400) {
+                g_notch.hwheelAcc = 0;
+            }
+            g_notch.hwheelTick = now;
+            g_notch.hwheelAcc += GET_WHEEL_DELTA_WPARAM(wp);
+            if (g_notch.open) {
+                if (std::abs(g_notch.hwheelAcc) >= WHEEL_DELTA) {
+                    NotchSetPage(g_notch.page + (g_notch.hwheelAcc > 0 ? 1 : -1));
+                    g_notch.hwheelAcc = 0;
+                }
+            } else if (std::abs(g_notch.hwheelAcc) >= 2 * WHEEL_DELTA) {
+                NotchSkip(g_notch.hwheelAcc > 0);
+                g_notch.hwheelAcc = 0;
+            }
+            return 0;
+        }
+        case WM_RBUTTONUP: {
+            int h = g_notch.t > 0.95f ? NotchHit(lp) : -1;
+            if (h >= 0 && h < (int)g_notch.hot.size() && g_notch.hot[h].action >= kNaShelf) {
+                size_t i = g_notch.hot[h].action - kNaShelf;
+                if (i < g_shelf.size()) {
+                    g_shelf.erase(g_shelf.begin() + i);
+                    g_notch.hover = -1;
+                    NotchRender();
+                }
+            }
+            return 0;
+        }
         case WM_MOUSEMOVE: {
+            if (g_notch.down) {
+                const int dx = GET_X_LPARAM(lp) - g_notch.downPt.x;
+                const int dy = GET_Y_LPARAM(lp) - g_notch.downPt.y;
+                const int p = g_notch.pressed;
+                if (p >= 0 && p < (int)g_notch.hot.size() &&
+                    g_notch.hot[p].action >= kNaShelf &&
+                    std::abs(dx) + std::abs(dy) > (int)(6 * g_notch.s)) {
+                    g_notch.down = false;
+                    g_notch.pressed = -1;
+                    ReleaseCapture();
+                    ShelfDragOut(g_notch.hot[p].action - kNaShelf);
+                    return 0;
+                }
+            }
             TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
             TrackMouseEvent(&tme);
             if (!NotchPointerInside()) {
@@ -9655,11 +11801,29 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_LBUTTONDOWN:
             g_notch.pressed = g_notch.t > 0.95f ? NotchHit(lp) : -1;
+            g_notch.down = true;
+            g_notch.downPt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            SetCapture(hwnd);
             return 0;
         case WM_LBUTTONUP: {
+            const bool wasDown = g_notch.down;
+            g_notch.down = false;
+            if (GetCapture() == hwnd) {
+                ReleaseCapture();
+            }
             int h = g_notch.t > 0.95f ? NotchHit(lp) : -1;
             int p = g_notch.pressed;
             g_notch.pressed = -1;
+            // A sideways swipe with the button held: next / previous song.
+            if (wasDown) {
+                const int dx = GET_X_LPARAM(lp) - g_notch.downPt.x;
+                const int dy = GET_Y_LPARAM(lp) - g_notch.downPt.y;
+                if (std::abs(dx) > (int)(40 * g_notch.s) && std::abs(dx) > 2 * std::abs(dy)) {
+                    // The content follows the pointer: left shows the shelf.
+                    NotchSetPage(g_notch.page + (dx < 0 ? 1 : -1));
+                    return 0;
+                }
+            }
             if (h >= 0 && h == p && h < (int)g_notch.hot.size()) {
                 NotchAction(g_notch.hot[h].action);
             } else if (!g_notch.open && NotchPointerInside()) {
@@ -9671,7 +11835,8 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == kNotchAnimTimer) {
                 ULONGLONG now = GetTickCount64();
                 // Close once the pointer has been away a moment.
-                if (g_notch.open && !NotchPointerInside()) {
+                if (g_notch.open && !NotchPointerInside() && !g_notch.dragOver &&
+                    !g_notch.pinned && GetCapture() != hwnd) {
                     if (!g_notch.outSince) {
                         g_notch.outSince = now;
                     } else if (now - g_notch.outSince > 350) {
@@ -9687,13 +11852,32 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 float target = g_notch.open ? 1.0f : 0.0f;
                 for (int k = 0; k < 4; k++) {
                     float h = dt / 4;
-                    float a = 260.0f * (target - g_notch.t) - 24.0f * g_notch.v;
+                    // A little bouncier opening, a calm close.
+                    float damp = g_notch.open ? 19.0f : 26.0f;
+                    float a = 280.0f * (target - g_notch.t) - damp * g_notch.v;
                     g_notch.v += a * h;
                     g_notch.t += g_notch.v * h;
                 }
                 g_notch.t = std::max(g_notch.t, 0.0f);
+                // Live activity: the closed notch eases wider or back.
+                bool act;
+                {
+                    std::lock_guard<std::mutex> lock(g_ncLock);
+                    act = NotchActivity(g_ncMedia);
+                }
+                float wt = act ? 1.0f : 0.0f;
+                g_notch.wide += (wt - g_notch.wide) * std::min(1.0f, dt * 9);
+                if (std::fabs(g_notch.wide - wt) < 0.003f) {
+                    g_notch.wide = wt;
+                }
+                const float pt = (float)g_notch.page;
+                g_notch.pageT += (pt - g_notch.pageT) * std::min(1.0f, dt * 13);
+                if (std::fabs(g_notch.pageT - pt) < 0.004f) {
+                    g_notch.pageT = pt;
+                }
                 bool settled = std::fabs(g_notch.t - target) < 0.002f &&
-                               std::fabs(g_notch.v) < 0.01f;
+                               std::fabs(g_notch.v) < 0.01f && g_notch.wide == wt &&
+                               g_notch.pageT == pt;
                 if (settled) {
                     g_notch.t = target;
                     g_notch.v = 0;
@@ -9702,6 +11886,10 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     NotchRender();
                 }
                 if (settled && !g_notch.open) {
+                    MirrorSet(false);
+                    g_notch.raised = false;
+                    g_notch.page = 0;
+                    g_notch.pageT = 0;
                     KillTimer(hwnd, kNotchAnimTimer);
                     g_notch.animating = false;
                     g_notch.idleOpen = false;
@@ -9743,6 +11931,103 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     g_notch.phase++;
                     redraw = true;
                 }
+                // Charger plugged in: a short charging activity.
+                SYSTEM_POWER_STATUS ps{};
+                if (GetSystemPowerStatus(&ps) && ps.ACLineStatus <= 1) {
+                    if (g_notch.lastAc == 0 && ps.ACLineStatus == 1) {
+                        g_notch.chargeUntil = now + 3500;
+                    }
+                    g_notch.lastAc = ps.ACLineStatus;
+                }
+                if (g_notch.chargeUntil && now >= g_notch.chargeUntil) {
+                    g_notch.chargeUntil = 0;
+                }
+                {
+                    bool act;
+                    {
+                        std::lock_guard<std::mutex> lock(g_ncLock);
+                        act = NotchActivity(g_ncMedia);
+                    }
+                    if ((act ? 1.0f : 0.0f) != g_notch.wide) {
+                        NotchAnimate();
+                    }
+                }
+                if (g_notch.open && playing) {
+                    redraw = true;  // Song progress.
+                }
+                // Events: read the Windows calendar now and then; announce one
+                // that starts now.
+                if (!g_notch.evReadTick || now - g_notch.evReadTick > 5 * 60 * 1000) {
+                    g_notch.evReadTick = now;
+                    BgPost([] { EvReadStore(); });
+                }
+                {
+                    const ULONGLONG nf = NowFt();
+                    if (!g_notch.evChecked) {
+                        g_notch.evChecked = nf;
+                    }
+                    for (auto const& ev : AllEvents()) {
+                        if (!ev.allDay && ev.ft > g_notch.evChecked && ev.ft <= nf) {
+                            g_notch.alertText = ev.title;
+                            g_notch.alertUntil = now + 12000;
+                            MessageBeep(MB_ICONASTERISK);
+                            NotchAnimate();
+                        }
+                    }
+                    g_notch.evChecked = nf;
+                    if (g_notch.alertUntil && now >= g_notch.alertUntil) {
+                        g_notch.alertUntil = 0;
+                        redraw = true;
+                    }
+                }
+                // Volume or brightness changed (keys, Quick Settings ...): the HUD.
+                {
+                    int vol, br;
+                    bool mu;
+                    {
+                        std::lock_guard<std::mutex> lock(g_liveLock);
+                        vol = g_live.volume;
+                        mu = g_live.muted;
+                        br = g_live.brightness;
+                    }
+                    if (vol >= 0) {
+                        if (g_notch.lastVol >= 0 &&
+                            (vol != g_notch.lastVol || mu != g_notch.lastMuted)) {
+                            NotchShowHud(1, mu ? 0 : vol);
+                        }
+                        g_notch.lastVol = vol;
+                        g_notch.lastMuted = mu;
+                    }
+                    if (br >= 0) {
+                        if (g_notch.lastBright >= 0 && br != g_notch.lastBright) {
+                            NotchShowHud(2, br);
+                        }
+                        g_notch.lastBright = br;
+                    }
+                    if (g_notch.hudUntil && now >= g_notch.hudUntil) {
+                        g_notch.hudUntil = 0;
+                        redraw = true;
+                    }
+                }
+                // Pointer at the very top edge over the notch (dragging a file,
+                // say): bring the notch over the apps; back under once done.
+                {
+                    POINT cp;
+                    GetCursorPos(&cp);
+                    const RECT b = g_notch.box;
+                    const bool atEdge = cp.y <= b.top + 2 && cp.x >= b.left && cp.x < b.right;
+                    const bool isTop =
+                        (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+                    if (atEdge && !isTop) {
+                        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                        g_notch.raised = true;
+                    } else if (g_notch.raised && !g_notch.open && !g_notch.animating &&
+                               !g_notch.dragOver && !NotchPointerInside()) {
+                        g_notch.raised = false;
+                        NotchZOrder();
+                    }
+                }
                 if (redraw && (!g_notch.animating || g_notch.idleOpen)) {
                     NotchRender();
                 }
@@ -9755,6 +12040,20 @@ LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!g_notch.animating || g_notch.idleOpen) {
                 NotchRender();
             }
+            return 0;
+        case kWmMirror:
+            g_mirror.fresh = false;
+            if (g_mirror.failed) {
+                // No camera this way: the Camera app instead.
+                g_mirror.failed = false;
+                OpenTarget(L"microsoft.windows.camera:");
+            }
+            if (g_notch.open && (!g_notch.animating || g_notch.idleOpen)) {
+                NotchRender();
+            }
+            return 0;
+        case kWmShare:
+            NotchShowShare(hwnd, lp);
             return 0;
         case WM_DISPLAYCHANGE:
         case WM_DPICHANGED:
@@ -9783,15 +12082,54 @@ void CreateNotch() {
     }
     NotchRender();
     NotchZOrder();
+    LoadLocalEvents();
+    // Files can be dropped on the notch (OLE, on this thread).
+    g_notch.oleOk = SUCCEEDED(OleInitialize(nullptr));
+    if (g_notch.oleOk) {
+        auto* dt = new NotchDropTarget;
+        CoCreateInstance(kCLSID_DragDropHelperX, nullptr, CLSCTX_INPROC_SERVER,
+                         kIID_IDropTargetHelperX, (void**)&dt->helper);
+        RegisterDragDrop(g_notch.hwnd, dt);
+        dt->Release();
+    }
     SetTimer(g_notch.hwnd, kNotchMediaTimer, 2500, nullptr);
     SetTimer(g_notch.hwnd, kNotchBarsTimer, 160, nullptr);
     NcMediaWork(g_notch.hwnd, 0);
 }
 
 void DestroyNotch() {
+    if (g_mirror.on) {
+        g_mirror.on = false;
+        // Closed right here: the worker may be gone already.
+        try {
+            std::lock_guard<std::mutex> lock(g_mirror.lock);
+            if (g_mirror.reader) {
+                g_mirror.reader.Close();
+                g_mirror.reader = nullptr;
+            }
+            if (g_mirror.cap) {
+                g_mirror.cap.Close();
+                g_mirror.cap = nullptr;
+            }
+        } catch (...) {
+        }
+    }
     if (g_notch.hwnd) {
+        if (g_notch.oleOk) {
+            RevokeDragDrop(g_notch.hwnd);
+        }
         DestroyWindow(g_notch.hwnd);
         g_notch.hwnd = nullptr;
+    }
+    if (g_notch.oleOk) {
+        g_notch.oleOk = false;
+        OleUninitialize();
+    }
+    // Pictures go before GDI+ does.
+    g_shelf.clear();
+    {
+        std::lock_guard<std::mutex> lock(g_ncLock);
+        g_ncMedia.art = nullptr;
     }
     UnregisterClassW(kNotchClass, g_hInst);
 }
