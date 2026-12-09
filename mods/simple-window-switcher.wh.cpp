@@ -942,10 +942,10 @@ nothing failed.
       $description: Show one entry per application instead of one per window. Tap Ctrl on a selected application to expand its windows.
     - groupByVirtualDesktop: false
       $name: Group App Windows by Virtual Desktop
-      $description: Show a separate application group for each virtual desktop when app grouping is enabled.
+      $description: Split app groups by virtual desktop when windows from multiple desktops are listed. Use All Desktops or Win+Alt+Tab to include other desktops.
     - keyboardGroupDwell: 0
       $name: Keyboard Group Dwell (ms)
-      $description: Hold selection on a group to expand it or on Back to return. Use 0 to disable, or 100 to 10000 ms.
+      $description: With app grouping enabled, pause on a group in keyboard Alt+Tab to expand it. Pause on the Back entry in the expanded group to return. Use 0 to disable, or 100 to 10000 ms.
     - showTitles: windowTitle
       $name: Show Titles
       $description: Title text shown for each entry. Applies when grouping is on.
@@ -1262,6 +1262,7 @@ static int TabHotkeyId(UINT modifiers, UINT vk) {
 #define SWS_WINDOW_LIST_RECONCILE_TIMER_ID 120
 #define SWS_SHELL_INVOCATION_TIMER_ID 121
 #define SWS_STICKY_KEYBOARD_FOCUS_TIMER_ID 122
+#define SWS_GROUP_DWELL_TIMER_ID 123
 #define SWS_WINDOW_LIST_RECONCILE_TIMEOUT_MS 3000u
 #define SWS_BACKDROP_RETRY_TIMER_ID 117
 // Marker expiry never extends the invisible foreground shield's lifetime.
@@ -1956,9 +1957,7 @@ static HBITMAP g_backdropPaintBitmap = NULL;
 static HBITMAP g_backdropPaintOldBitmap = NULL;
 static SIZE g_backdropPaintSize = {};
 
-// The plate is presented with the switcher and follows its shared entrance and
-// exit timeline. It never appears later or remains after the switcher hides.
-static bool g_backdropEntranceFadeActive = false;
+// Present the plate at full opacity once ready and fade it with the switcher on exit.
 static bool g_backdropExitFadeActive = false;
 static bool g_backdropPresentationResolved = false;
 static bool g_backdropSwitcherPresented = false;
@@ -2175,33 +2174,12 @@ static void BackdropApplyAlpha(HWND hWnd, float alpha) {
 }
 
 static void BackdropStopFade() {
-    g_backdropEntranceFadeActive = false;
     g_backdropExitFadeActive = false;
-}
-
-// Present the completed backdrop immediately. Switcher animations retain
-// their own timeline; there is no second fade delaying the background.
-static void BackdropStartEntranceFade(HWND hWnd) {
-    if (!hWnd || !IsWindow(hWnd)) return;
-    g_backdropExitFadeActive = false;
-    g_backdropEntranceFadeActive = false;
-    BackdropApplyAlpha(hWnd, 1.0f);
 }
 
 static void BackdropStartExitFade(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return;
-    g_backdropEntranceFadeActive = false;
     g_backdropExitFadeActive = true;
-}
-
-static bool BackdropEntranceFadeTick(float alpha, bool animationActive) {
-    if (!g_backdropEntranceFadeActive || !g_hBackdropWnd ||
-        !IsWindowVisible(g_hBackdropWnd)) return false;
-    if (alpha < 0.0f) alpha = 0.0f;
-    if (alpha > 1.0f) alpha = 1.0f;
-    BackdropApplyAlpha(g_hBackdropWnd, alpha);
-    if (!animationActive) g_backdropEntranceFadeActive = false;
-    return g_backdropEntranceFadeActive;
 }
 
 static bool BackdropExitFadeTick(float alpha, bool animationActive) {
@@ -2521,11 +2499,9 @@ static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity, int blu
                                                HANDLE cancel = nullptr,
                                                HWND notifyWindow = nullptr,
                                                DWORD notifyGeneration = 0) {
-    // Runs on the backdrop worker. The build is started while the switcher is
-    // hidden, but the reveal doesn't wait for it, so the switcher windows stay
-    // excluded from capture until this read reports that it has finished
-    // (BeginBackdropCaptureExclusion). No DwmFlush here on purpose: it can block
-    // indefinitely, and nothing here may stall the switcher's presentation.
+    // The immediate keyboard path and the reveal watchdog can present before
+    // this read finishes. Keep the switcher excluded until the capture reports
+    // completion. DwmFlush could block the worker indefinitely.
     struct CaptureNotice {
         HWND window;
         DWORD generation;
@@ -2587,11 +2563,10 @@ static bool BackdropWaitForReadyUntil(ULONGLONG deadline);
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
 #endif
 
-// A desktop snapshot is read on the worker while the reveal goes ahead, so a
-// busy system can capture the switcher itself into its own blur. While that
-// read runs, the switcher windows are excluded from capture (a few frames of
-// the entrance fade). Windows 10 2004+ only: older builds treat the value as
-// WDA_MONITOR and would put a black box into the blur instead.
+// Exclude the switcher windows while the worker reads the desktop, in case
+// the immediate keyboard path or the watchdog reveals them during the read.
+// Windows 10 2004+ supports this mode. Older builds use WDA_MONITOR and would
+// put a black box into the blur.
 static DWORD s_backdropCaptureExclusionGeneration = 0;
 
 static bool BackdropCaptureExclusionSupported() {
@@ -2955,8 +2930,7 @@ static void ShowBackdropBlur() {
     int h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     if (g_backdropPaintSize.cx != w || g_backdropPaintSize.cy != h) return;
 
-    // Install surface below current switcher. Fade follows the shared
-    // presentation timeline after the first paint.
+    // Keep the plate transparent until the initial paint and z-order are ready.
     BackdropStopFade();
     BackdropApplyAlpha(g_hBackdropWnd, 0.0f);
     InvalidateRect(g_hBackdropWnd, NULL, FALSE);
@@ -2983,7 +2957,7 @@ static void ShowBackdropBlur() {
         SetWindowPos(g_hCloseBtnWnd, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
-    BackdropStartEntranceFade(g_hBackdropWnd);
+    BackdropApplyAlpha(g_hBackdropWnd, 1.0f);
 }
 
 static void HideBackdropBlur() {
@@ -3004,12 +2978,10 @@ static void HideBackdropBlur() {
     }
 }
 
-// Build or reuse the blurred backdrop before presentation. The build starts while SWS is
-// hidden and runs on the worker, so capture and blur stay off the reveal path. A snapshot
-// that is still reading the screen when the switcher appears can't contain it (see
-// BeginBackdropCaptureExclusion). A late result can attach to the current visible session;
-// if show is canceled, wallpaper output remains cached for the next show and snapshot
-// output is released.
+// Start the build while the switcher is hidden. Delayed and touchpad reveals
+// wait for readiness up to the watchdog limit. Capture exclusion protects an
+// immediate or fallback reveal, and a late result can join a visible session.
+// Canceled sessions can reuse cached wallpaper, while their snapshots are released.
 static void PrepareBackdropBlur() {
     g_backdropSwitcherPresented = false;
     g_backdropFailedBuildRetries = 0;
@@ -3881,6 +3853,8 @@ static bool RestoreWindowIfIconic(HWND hWnd);
 static void UpdateChevronAnimationTargets(bool immediate = false);
 static int HitTestChevron(HWND hWnd, int x, int y);
 static void EnterAppGroup();
+static void CancelKeyboardGroupDwell();
+static void UpdateKeyboardGroupDwell(bool timerElapsed = false);
 static void ActivateExitedWindow(HWND hTarget, const std::vector<HWND>& restoreWindows);
 static void TapUnassignedKeyForForeground();
 static void StopShellInvocationHandoff();
@@ -7080,6 +7054,7 @@ static void UpdateThumbnailAnimations() {
 
     // 1. Incoming items
     for (auto& w : g_windows) {
+        if (w.isGroupBackItem) continue;
         if (w.rcThumbActual.left == 0 && w.rcThumbActual.right == 0 &&
             w.rcThumbActual.top == 0 && w.rcThumbActual.bottom == 0) {
             for (const auto& kv : w.hThumbs) {
@@ -7260,13 +7235,8 @@ static void OnAnimationTick() {
 
     // 1. Shared entrance/exit timeline
     AdvancePresentationAnimation(dt);
-    const float backdropEntranceAlpha = ThemeIs(L"none")
-        ? CurrentPresentationAlpha() : g_animEntranceCurrentAlpha;
     const float backdropExitAlpha = ThemeIs(L"none")
         ? CurrentPresentationAlpha() : g_animExitCurrentAlpha;
-    if (BackdropEntranceFadeTick(backdropEntranceAlpha, g_animEntranceActive)) {
-        anyActive = true;
-    }
     if (BackdropExitFadeTick(backdropExitAlpha, g_animExitActive)) {
         anyActive = true;
     }
@@ -11152,7 +11122,7 @@ static void UpdateDockThumbnailDwm() {
     // 1. Show and configure the selected window's thumbnail FIRST
     auto& selWnd = g_windows[g_selectedIndex];
     RefreshEntrySourceSize(selWnd);
-    if (selWnd.rcThumbActual.right > selWnd.rcThumbActual.left &&
+    if (!selWnd.isGroupBackItem && selWnd.rcThumbActual.right > selWnd.rcThumbActual.left &&
         selWnd.rcThumbActual.bottom > selWnd.rcThumbActual.top) {
 
         if (!selWnd.hThumbs.count(g_hSwitcher)) {
@@ -12147,6 +12117,7 @@ static void RegisterThumbnails() {
         return;
     }
     for (auto& w : g_windows) {
+        if (w.isGroupBackItem) continue;
         if (!w.hThumbs.count(g_hSwitcher)) {
             w.thumbnailSourceReady = false;
             HTHUMBNAIL hT = NULL;
@@ -16391,6 +16362,7 @@ static void RevealPendingSwitcher() {
     if (backdropReady) ShowBackdropBlur();
     PresentSwitcherWindows();
     g_backdropSwitcherPresented = g_isVisible && IsWindowVisible(g_hSwitcher);
+    UpdateKeyboardGroupDwell();
 
     if (!g_isSticky && !g_isTouchpadGestureActive) {
         SetTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID, 50, NULL);
@@ -17001,11 +16973,7 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     const int effectiveDelay = EffectiveShowDelay(sticky, touchpadInvocation);
     g_backdropRevealWaiting = false;
     g_backdropRevealStartTick = 0;
-    const bool immediateKeyboard = !touchpadInvocation &&
-                                   !g_settings.rapidSwitching &&
-                                   g_settings.showDelay == 0;
-    if (effectiveDelay > 0 || touchpadInvocation ||
-        (BackdropBlurEnabled() && !immediateKeyboard)) {
+    if (effectiveDelay > 0 || touchpadInvocation) {
         g_isPendingShow = true;
         g_isVisible = false;
         g_keyboardPendingForegroundHandoffSucceeded = false;
@@ -17103,6 +17071,7 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     if (backdropReady) ShowBackdropBlur();
     PresentSwitcherWindows();
     g_backdropSwitcherPresented = g_isVisible && IsWindowVisible(g_hSwitcher);
+    UpdateKeyboardGroupDwell();
 
     if (!sticky && !g_isTouchpadGestureActive) {
         SetTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID, 50, NULL);
@@ -17230,7 +17199,7 @@ static void HideSwitcher() {
     g_drillInAfterReveal = false;
     g_groupDwellKeyboardSession = false;
     g_groupDwellBlockedGroup = nullptr;
-    g_groupDwellDeadline = 0;
+    CancelKeyboardGroupDwell();
     g_isPaginatedView = false;
     g_isTouchpadGestureActive = false;
     g_touchpadInvocation = false;
@@ -17830,7 +17799,7 @@ static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget) {
         g_windows[g_selectedIndex].isGroupBackItem) {
         activateSelectedWindow = false;
     }
-    g_groupDwellDeadline = 0;
+    CancelKeyboardGroupDwell();
     StopStickyKeyboardFocusHandoff();
     SWS_SetStickyEscapeHotkey(false);
     StopShellInvocationHandoff();
@@ -18339,7 +18308,6 @@ static void EnterAppGroup() {
             return;
         }
         AppendGroupBackItem();
-        g_groupDwellDeadline = 0;
         g_drilledIn             = true;
         g_selectedIndex         = 0;
         g_layoutStartIndex      = 0;
@@ -18395,7 +18363,6 @@ static void EnterAppGroup() {
             return;
         }
         AppendGroupBackItem();
-        g_groupDwellDeadline = 0;
         g_drilledIn = true;
         g_selectedIndex = 0;
         g_layoutStartIndex = 0;
@@ -18425,7 +18392,7 @@ static void EnterAppGroup() {
 // Leave the drilled-in window view and restore the grouped application list.
 static void ExitAppGroup() {
     if (!g_drilledIn) return;
-    g_groupDwellDeadline = 0;
+    CancelKeyboardGroupDwell();
     if (g_savedAppList.empty()) {
         HideSwitcher();
         return;
@@ -18530,43 +18497,51 @@ static void ExitAppGroup() {
     }
 }
 
-static void GroupDwellSelectionChanged() {
-    g_groupDwellDeadline = 0;
-    if (!g_drilledIn && g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size() &&
-        g_windows[g_selectedIndex].hWnd != g_groupDwellBlockedGroup) {
-        g_groupDwellBlockedGroup = nullptr;
+static void CancelKeyboardGroupDwell() {
+    if (g_groupDwellDeadline) {
+        KillTimer(g_hSwitcher, SWS_GROUP_DWELL_TIMER_ID);
+        g_groupDwellDeadline = 0;
     }
 }
 
-static void PollKeyboardGroupDwell() {
+static void UpdateKeyboardGroupDwell(bool timerElapsed) {
     if (!g_groupDwellKeyboardSession || !g_settings.keyboardGroupDwell ||
-        !g_isVisible || g_animExitActive || g_touchpadInvocation || g_isTouchpadGestureActive ||
+        !g_isVisible || g_isPendingShow || g_animExitActive ||
+        g_touchpadInvocation || g_isTouchpadGestureActive ||
         (!g_isSticky && !(GetAsyncKeyState(VK_MENU) & 0x8000)) ||
         g_selectedIndex < 0 || g_selectedIndex >= (int)g_windows.size()) {
-        g_groupDwellDeadline = 0;
+        CancelKeyboardGroupDwell();
         return;
     }
 
     const WindowEntry& selected = g_windows[g_selectedIndex];
     const bool back = g_drilledIn && selected.isGroupBackItem;
+    if (!g_drilledIn && selected.hWnd != g_groupDwellBlockedGroup) {
+        g_groupDwellBlockedGroup = nullptr;
+    }
     const bool group = !g_drilledIn && selected.hWnd &&
         selected.groupWindows.size() > 1 && selected.hWnd != g_groupDwellBlockedGroup;
     if (!back && !group) {
-        GroupDwellSelectionChanged();
+        CancelKeyboardGroupDwell();
         return;
     }
 
     const ULONGLONG now = GetTickCount64();
     if (!g_groupDwellDeadline || selected.hWnd != g_groupDwellWindow ||
         back != g_groupDwellBack) {
-        g_groupDwellWindow = selected.hWnd;
-        g_groupDwellBack = back;
-        g_groupDwellDeadline = now + g_settings.keyboardGroupDwell;
+        CancelKeyboardGroupDwell();
+        if (SetTimer(g_hSwitcher, SWS_GROUP_DWELL_TIMER_ID,
+                     g_settings.keyboardGroupDwell, nullptr)) {
+            g_groupDwellWindow = selected.hWnd;
+            g_groupDwellBack = back;
+            g_groupDwellDeadline = now + g_settings.keyboardGroupDwell;
+        }
         return;
     }
-    if (now < g_groupDwellDeadline) return;
+    // A queued timer message can outlive a canceled or replaced timer.
+    if (!timerElapsed || now < g_groupDwellDeadline) return;
 
-    g_groupDwellDeadline = 0;
+    CancelKeyboardGroupDwell();
     if (back) ExitAppGroup();
     else EnterAppGroup();
 }
@@ -18593,9 +18568,18 @@ static bool RefreshDesktopGroups() {
         });
     if (!membershipChanged) return false;
 
-    const HWND selected = g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size()
-        ? g_windows[g_selectedIndex].hWnd : nullptr;
+    const WindowEntry* selection = g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size()
+        ? &g_windows[g_selectedIndex] : nullptr;
+    const HWND selected = selection ? selection->hWnd : nullptr;
     const bool wasDrilledIn = g_drilledIn;
+    const bool keepBack = wasDrilledIn && selection && selection->isGroupBackItem;
+    WCHAR parentKey[MAX_PATH] = {};
+    GUID parentDesktop = {};
+    if (keepBack && g_savedSelectedIndex >= 0 && g_savedSelectedIndex < (int)groups.size()) {
+        const WindowEntry& parent = groups[g_savedSelectedIndex];
+        GetWindowGroupKey(parent.hWnd, parentKey, ARRAYSIZE(parentKey));
+        parentDesktop = parent.groupDesktopId;
+    }
     const int firstIndex = wasDrilledIn ? g_savedLayoutStartIndex : g_layoutStartIndex;
     const HWND firstVisible = firstIndex >= 0 && firstIndex < (int)groups.size()
         ? groups[firstIndex].hWnd : nullptr;
@@ -18608,7 +18592,15 @@ static bool RefreshDesktopGroups() {
         return true;
     }
 
-    g_selectedIndex = std::max(0, FindEntryContainingWindow(selected));
+    int parentIndex = selected ? FindEntryContainingWindow(selected) : -1;
+    if (keepBack && parentKey[0]) {
+        auto parent = std::find_if(g_windows.begin(), g_windows.end(),
+            [&](const WindowEntry& entry) { return MatchesAppGroup(entry, parentKey, parentDesktop); });
+        if (parent != g_windows.end()) {
+            parentIndex = static_cast<int>(parent - g_windows.begin());
+        }
+    }
+    g_selectedIndex = std::max(0, parentIndex);
     const int firstVisibleIndex = std::max(0, FindEntryContainingWindow(firstVisible));
     g_layoutStartIndex = std::min(firstVisibleIndex, g_selectedIndex);
     g_hoverIndex = -1;
@@ -18619,14 +18611,22 @@ static bool RefreshDesktopGroups() {
         g_layoutStartIndex = g_selectedIndex;
         RecomputeAndReposition();
     }
-    if (wasDrilledIn && selected && FindEntryContainingWindow(selected) >= 0) {
+    if (wasDrilledIn && parentIndex >= 0) {
         EnterAppGroup();
-        const int member = FindEntryContainingWindow(selected);
-        if (g_drilledIn && member >= 0) {
-            g_selectedIndex = member;
-            RecomputeAndReposition();
+        if (g_drilledIn) {
+            const int member = keepBack && g_windows.back().isGroupBackItem
+                ? static_cast<int>(g_windows.size()) - 1 : FindEntryContainingWindow(selected);
+            if (member >= 0) {
+                g_selectedIndex = member;
+                RecomputeAndReposition();
+                if (IsWindowTruncated(g_selectedIndex)) {
+                    g_layoutStartIndex = g_selectedIndex;
+                    RecomputeAndReposition();
+                }
+            }
         }
     }
+    UpdateKeyboardGroupDwell();
     PaintSwitcher();
     return true;
 }
@@ -18634,6 +18634,7 @@ static bool RefreshDesktopGroups() {
 static void ToggleAppDrill() {
     if (g_drilledIn) ExitAppGroup();
     else EnterAppGroup();
+    UpdateKeyboardGroupDwell();
 }
 
 static void ScrollDockWithDynamicResize(int targetStart, int targetSelected, int dir,
@@ -18707,7 +18708,7 @@ static void CycleLinear(int delta) {
     g_isPaginatedView = false;
     int n = (int)g_windows.size();
     g_selectedIndex = ((g_selectedIndex + delta) % n + n) % n;
-    GroupDwellSelectionChanged();
+    UpdateKeyboardGroupDwell();
 
     if (DockLayoutActive()) {
         int visibleCount = 0;
@@ -19011,7 +19012,7 @@ static void CyclePage(int dir) {
 
     // ── Step 6: Place selection on the first visible window of the new page ──
     g_selectedIndex = g_layoutStartIndex % n;
-    GroupDwellSelectionChanged();
+    UpdateKeyboardGroupDwell();
 
     // Direction logic:
     // If targetPage < currentPage (e.g. Page Last -> Page 0 wrap): animDir = -1 (scrolls back to the top).
@@ -19277,7 +19278,7 @@ static void CycleDirectional(int vertDelta, bool wrap = true) {
     }
 
     g_selectedIndex = bestIndex;
-    GroupDwellSelectionChanged();
+    UpdateKeyboardGroupDwell();
     RememberCrossLineGoal(goalOffset, 0.0);
     RetargetSelectionFromPresented(selectionFrom);
     PaintSwitcher();
@@ -22386,8 +22387,13 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             return 0;
         }
 
+        if (wParam == SWS_GROUP_DWELL_TIMER_ID) {
+            UpdateKeyboardGroupDwell(true);
+            return 0;
+        }
+
         if (wParam == SWS_DYNAMIC_RESIZE_TIMER_ID) {
-            PollKeyboardGroupDwell();
+            UpdateKeyboardGroupDwell();
             // Fail-safe: the backdrop must never cover the desktop without the switcher
             // on top of it. This timer only runs while a session exists; an exit keeps its
             // own fade-out, so that case is excluded.
@@ -22591,6 +22597,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 }
 
                 if (g_isVisible) {
+                    UpdateKeyboardGroupDwell();
                     PaintSwitcher();
                 }
             }
