@@ -26,13 +26,6 @@
 
 A smooth, WinUI-inspired page transition system for the File Explorer content area on Windows 11.
 
-### What's new in 1.0.3
-
-- **Text stays visible during animations** - In light mode, text could vanish or turn into faint white artifacts until the animation ended; a mod that replaces the text renderer could hide this. Text now stays visible in light and dark mode, with neutral smoothing close in weight to ClearType until the animation ends.
-- **The column header stays in place** - Only the scrollable area moves now, so the header no longer turns opaque or changes color during the animation with translucent backgrounds.
-- **Scrolling during an animation** - The content is handed back under a copy that follows the scroll, so it no longer flashes empty, also with smooth scrolling mods.
-- **New Styler text compatibility option** - Optional even with the Windows 11 File Explorer Styler active: only turn it on if you notice a difference in the text after the animation ends.
-
 ### Features
 
 - Smooth slide animation with refined easing
@@ -76,13 +69,6 @@ observed on stable Windows 11 builds; it appears to be resolved in recent Inside
 ## Portugues
 
 Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador de Arquivos no Windows 11.
-
-### Novidades na 1.0.3
-
-- **O texto continua visivel durante as animacoes** - No modo claro, o texto podia sumir ou virar artefatos brancos fracos ate o fim da animacao; um mod que troca o renderizador de texto podia esconder isso. Agora o texto continua visivel nos modos claro e escuro, com suavizacao neutra de peso proximo ao ClearType ate o fim da animacao.
-- **O cabecalho de colunas fica parado** - Agora so a area rolavel se move, entao o cabecalho nao fica mais opaco nem muda de cor durante a animacao com fundos translucidos.
-- **Rolagem durante a animacao** - O conteudo e devolvido sob uma copia que acompanha a rolagem, e nao pisca mais vazio, inclusive com mods de rolagem suave.
-- **Nova opcao de compatibilidade com o texto do Styler** - Opcional mesmo com o Windows 11 File Explorer Styler ativo: so precisa ser ativada se voce notar diferenca no texto apos o fim da animacao.
 
 ### Recursos
 
@@ -128,13 +114,6 @@ builds recentes do canal Insider/Beta.
 ## Espanol
 
 Una animacion suave de transicion de pagina inspirada en WinUI para el Explorador de Archivos en Windows 11.
-
-### Novedades en 1.0.3
-
-- **El texto sigue visible durante las animaciones** - En modo claro, el texto podia desaparecer o convertirse en artefactos blancos tenues hasta el final de la animacion; un mod que cambia el renderizador de texto podia ocultarlo. Ahora el texto sigue visible en modo claro y oscuro, con suavizado neutro de peso cercano a ClearType hasta el final de la animacion.
-- **El encabezado de columnas se queda quieto** - Ahora solo se mueve el area desplazable, asi que el encabezado ya no se vuelve opaco ni cambia de color durante la animacion con fondos translucidos.
-- **Desplazamiento durante la animacion** - El contenido se devuelve bajo una copia que sigue el desplazamiento, y ya no parpadea vacio, tambien con mods de desplazamiento suave.
-- **Nueva opcion de compatibilidad con el texto del Styler** - Opcional incluso con el Windows 11 File Explorer Styler activo: solo hace falta activarla si notas una diferencia en el texto despues de que termine la animacion.
 
 ### Caracteristicas
 
