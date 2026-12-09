@@ -1686,6 +1686,7 @@ struct Group {
     // Apenas o owner acessa estes campos; o scanner le so state/ownerHandle.
     HANDLE action = nullptr;
     HWND view = nullptr;
+    HWND list = nullptr; // DirectUIHWND da lista, onde a marca de pintura das camadas vai
     ULONGLONG reveal = 0, acceptUntil = 0;
     ULONGLONG firstBatch = 0, waitUntil = 0;
     ULONGLONG sequenceEnd = 0;
@@ -1804,6 +1805,7 @@ static void ReleaseLocked(Group& group) {
     group.handoffAt = 0;
     group.pageFallback = nullptr;
     group.view = nullptr;
+    group.list = nullptr;
     group.action = nullptr;
     group.owner.store(0, std::memory_order_relaxed);
     group.state.store(Free, std::memory_order_seq_cst);
@@ -2098,14 +2100,17 @@ static HRESULT WINAPI DrawTextWithGlowHook(HDC hdc, LPCWSTR text, UINT count, RE
 // Modernizer nao escreve ali o painel translucido do Mica: a camada fica sobre o painel
 // da janela, e o alfa dobraria. Em pinturas aninhadas, so a de fora marca e desmarca.
 static constexpr wchar_t kLayerPaintProp[] = L"FileExplorerContentAnimation.LayerPaint";
+// Registrado no init: cada pintura de camada evita tres buscas pelo nome na tabela de atoms.
+static ATOM g_layerPaintAtom = 0;
+static LPCWSTR LayerPaintKey() { return g_layerPaintAtom ? MAKEINTATOM(g_layerPaintAtom) : kLayerPaintProp; }
 struct LayerPaintMark {
     HWND hwnd = nullptr;
     explicit LayerPaintMark(HWND view) {
-        if (view && !GetPropW(view, kLayerPaintProp) &&
-            SetPropW(view, kLayerPaintProp, reinterpret_cast<HANDLE>(ULONG_PTR(GetCurrentThreadId()))))
+        if (view && !GetPropW(view, LayerPaintKey()) &&
+            SetPropW(view, LayerPaintKey(), reinterpret_cast<HANDLE>(ULONG_PTR(GetCurrentThreadId()))))
             hwnd = view;
     }
-    ~LayerPaintMark() { if (hwnd) RemovePropW(hwnd, kLayerPaintProp); }
+    ~LayerPaintMark() { if (hwnd) RemovePropW(hwnd, LayerPaintKey()); }
     LayerPaintMark(const LayerPaintMark&) = delete;
     LayerPaintMark& operator=(const LayerPaintMark&) = delete;
 };
@@ -2134,7 +2139,7 @@ static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
                     !member.composition->contentInBridge) continue;
                 // Contexto local preserva o caller e propaga alfa ao paint dos
                 // filhos. Nao alterar superficie/estilo nem invalidar no paint.
-                LayerPaintMark mark(group.view);
+                LayerPaintMark mark(group.list);
                 NativePaintInfo local = *info;
                 local.useAlpha = TRUE;
                 bool previous = inPaint;
@@ -4500,6 +4505,11 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
         group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
         group.action = nullptr;
         group.view = view;
+        {
+            wchar_t name[32]{};
+            group.list = GetClassNameW(view, name, ARRAYSIZE(name)) && !wcscmp(name, L"DirectUIHWND")
+                ? view : FindFolderChild(view, L"DirectUIHWND");
+        }
         if (timeline) group.timeline = *timeline;
         else group.timeline.Init();
         ULONGLONG now = (ULONGLONG)group.timeline.Now();
@@ -5602,6 +5612,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    // Depois da ultima saida com FALSE: sem Wh_ModUninit, o atom ficaria registrado.
+    ItemStagger::g_layerPaintAtom = GlobalAddAtomW(ItemStagger::kLayerPaintProp);
     return TRUE;
 }
 
@@ -5848,6 +5860,11 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     ItemStagger::Uninit();
+    // Os hooks ja sairam: nenhuma pintura de camada usa mais o atom.
+    if (ItemStagger::g_layerPaintAtom) {
+        GlobalDeleteAtom(ItemStagger::g_layerPaintAtom);
+        ItemStagger::g_layerPaintAtom = 0;
+    }
     // Limpar estado global. Neste ponto todas as threads ja terminaram
     // (garantido pelo Wh_ModBeforeUninit acima).
 
