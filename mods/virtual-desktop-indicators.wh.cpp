@@ -2,7 +2,7 @@
 // @id              virtual-desktop-indicators
 // @name            Virtual Desktop Indicators
 // @description     Shows the active virtual desktop as a taskbar badge or markers on Windows 11
-// @version         0.7
+// @version         0.8
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @include         explorer.exe
@@ -28,7 +28,7 @@ by [Simon Benedict](https://github.com/simon-ami).
 * Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.
 * Registry notifications detect desktop changes by default, including desktop renames and deletions.
 
-Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.
+Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, fonts, sizes, and the badge position. The active and inactive markers can use different symbols, including icon font glyphs such as Segoe Fluent Icons. By default, both indicators are hidden when only one desktop exists.
 
 ## Screenshot
 
@@ -193,7 +193,12 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $name: Marker symbol
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
-    $description: Symbol or short text used for each workspace marker in workspace markers mode. E.g. ┃, ⬤, ●, •, ○, ◉, ⎕, ∎, ◆, ♦, ★
+    $description: Symbol or short text used for each workspace marker in workspace markers mode, or only the active one when Separate inactive marker symbol is set. E.g. ┃, ⬤, ●, •, ○, ◉, ⎕, ∎
+  - inactiveMarkerSymbol: ""
+    $name: Separate inactive marker symbol
+    #! $showIf: {indicatorMode: markers}
+    #! $hideIf: {placementTarget: "off"}
+    $description: Symbol or short text used for non-active workspace markers. Leave empty to use Marker symbol for all markers.
   - inactiveMarkerOpacity: 35
     $name: Inactive marker opacity
     #! $showIf: {indicatorMode: markers}
@@ -222,6 +227,13 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $options:
       - roman: Roman numerals
       - arabic: Arabic numerals
+  - fontFamily: ""
+    $name: Font family
+    #! $hideIf: {placementTarget: "off"}
+    $description: >-
+      Font for the desktop indicator in all modes. Leave empty to use the taskbar
+      font. Icon fonts such as Segoe Fluent Icons or a Nerd Font let the marker
+      symbol use their icon glyphs.
   - indicatorWeight: bold
     $name: Indicator weight
     #! $hideIf: {placementTarget: "off"}
@@ -455,8 +467,10 @@ struct MarkerPadding {
 struct ModSettings {
     IndicatorMode indicatorMode = IndicatorMode::Markers;
     std::wstring markerSymbol = kDefaultMarkerSymbol;
+    std::wstring inactiveMarkerSymbol;
     std::wstring activeIndicatorColor;
     std::wstring inactiveMarkerColor;
+    std::wstring fontFamily;
     int minimumCount = 2;
     NumberingFormat numberingFormat = NumberingFormat::Roman;
     MarkerPadding padding;
@@ -810,6 +824,8 @@ MarkerContent BuildMarkerContent(ModSettings const& settings, int currentDesktop
         const auto gap = BuildPadding(settings.indicatorCharacterSpacing);
         const std::wstring_view symbol = settings.markerSymbol.empty()
             ? std::wstring_view(kDefaultMarkerSymbol) : std::wstring_view(settings.markerSymbol);
+        const std::wstring_view inactiveSymbol = settings.inactiveMarkerSymbol.empty()
+            ? symbol : std::wstring_view(settings.inactiveMarkerSymbol);
         desktopCount = std::max(desktopCount, 1);
         currentDesktopNumber = std::clamp(currentDesktopNumber, 1, desktopCount);
         for (int i = 1; i <= desktopCount; ++i) {
@@ -817,9 +833,11 @@ MarkerContent BuildMarkerContent(ModSettings const& settings, int currentDesktop
                 content.text += gap;
                 content.markerSegments.push_back({gap});
             }
-            content.text += symbol;
+            const bool active = i == currentDesktopNumber;
+            const auto markerSymbol = active ? symbol : inactiveSymbol;
+            content.text += markerSymbol;
             content.markerSegments.push_back({
-                std::wstring(symbol), i == currentDesktopNumber
+                std::wstring(markerSymbol), active
                     ? IndicatorSegmentStyle::Normal : IndicatorSegmentStyle::Dimmed});
         }
         return content;
@@ -859,6 +877,13 @@ double GetConfiguredIndicatorFontSize(double baseFontSize) {
         case IndicatorSize::Normal:
         default:
             return baseFontSize;
+    }
+}
+
+// An empty setting keeps the font inherited from the taskbar text.
+void ApplyConfiguredIndicatorFontFamily(Documents::Run const& run) {
+    if (!g_settings.fontFamily.empty()) {
+        run.FontFamily(Media::FontFamily(winrt::hstring(g_settings.fontFamily)));
     }
 }
 
@@ -1374,11 +1399,17 @@ void LoadSettings() {
         g_settings.markerSymbol = kDefaultMarkerSymbol;
     }
 
+    StringSetting inactiveMarkerSymbol = StringSetting::make(L"Markers.inactiveMarkerSymbol");
+    g_settings.inactiveMarkerSymbol = inactiveMarkerSymbol.get();
+
     StringSetting activeIndicatorColor = StringSetting::make(L"Markers.activeIndicatorColor");
     g_settings.activeIndicatorColor = activeIndicatorColor.get();
 
     StringSetting inactiveMarkerColor = StringSetting::make(L"Markers.inactiveMarkerColor");
     g_settings.inactiveMarkerColor = inactiveMarkerColor.get();
+
+    StringSetting fontFamily = StringSetting::make(L"Markers.fontFamily");
+    g_settings.fontFamily = fontFamily.get();
 
     g_settings.minimumCount = std::max(1, Wh_GetIntSetting(L"minimumCount"));
 
@@ -2011,6 +2042,7 @@ double MeasureSingleRunTextWidth(const Controls::TextBlock& source,
     run.Text(winrt::hstring(text));
     run.FontWeight(fontWeight);
     run.FontSize(GetConfiguredIndicatorFontSize(source.FontSize()));
+    ApplyConfiguredIndicatorFontFamily(run);
     if (UseTabularNumeralsForIndicator()) {
         Documents::Typography::SetNumeralAlignment(
             run, FontNumeralAlignment::Tabular);
@@ -2085,6 +2117,7 @@ void SetIndicatorTextBlockContent(Controls::TextBlock targetTextBlock,
         run.Text(winrt::hstring(segment.text));
         run.FontWeight(fontWeight);
         run.FontSize(fontSize);
+        ApplyConfiguredIndicatorFontFamily(run);
         if (useTabularNumerals) {
             Documents::Typography::SetNumeralAlignment(run, FontNumeralAlignment::Tabular);
         }
