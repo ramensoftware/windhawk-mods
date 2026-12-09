@@ -4,7 +4,7 @@
 // @description     An animated anime girl companion for your desktop: she floats gently, cycles through cute pictures, and is fully customizable - motion, effects, size and picture filters. https://kiraieee.github.io/
 // @version         1.2.0
 // @author          KiraiEEE
-// @github          github.com/KiraiEEE
+// @github          https://github.com/KiraiEEE
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
@@ -146,13 +146,6 @@ are embedded so the mod works out of the box.
   $description: Milliseconds between heart spawns (200-5000).
 */
 // ==/WindhawkModSettings==
-
-#ifndef WH_MOD_ID
-#define WH_MOD_ID L"kawaii-desk"
-#endif
-#ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"1.2.0"
-#endif
 
 #include <windhawk_api.h>
 
