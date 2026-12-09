@@ -160,7 +160,7 @@ BOOL Wh_ModInit() {
     } else {
         Wh_Log(L"WARNING: could not pin fontext.dll, error %lu", GetLastError());
     }
-        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        WindhawkUtils::SYMBOL_HOOK fontextDllhooks[] = {
         {
             {LR"(public: virtual long __cdecl CFontFolderBase::GetDescription(unsigned short * *))"},
             (void**)&GetDescription_orig,
@@ -173,7 +173,7 @@ BOOL Wh_ModInit() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, fontextDllhooks, ARRAYSIZE(fontextDllhooks))) {
         Wh_Log(L"Failed to hook fontext.dll symbols");
         return FALSE;
     }
