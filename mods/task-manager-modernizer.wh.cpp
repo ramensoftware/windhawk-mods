@@ -58,15 +58,13 @@ themselves, so update it before using both.
 The focus outline of keyboard navigation between rows and columns needs
 Task Manager's symbols and is x64 only; elsewhere it stays native.
 
+When the mod is enabled while Task Manager is open, reopen Task Manager for
+the translucent pane behind its lists.
+
 ### Compatibility
 - **[Task Manager Tab Slide Animation](https://windhawk.net/mods/taskmgr-tab-slide-animation)**
   animates the same page and device switches. Enable only one of the two, or
   turn off this mod's page transitions.
-- The navigation pane, page transition and Mica pane features watch Task
-  Manager's XAML through XAML Diagnostics. UWPSpy still works with them, but
-  it may reset some of their styles for that Task Manager session; reopen
-  Task Manager afterwards. A XAML styler mod for Task Manager could restyle
-  the same elements.
 
 ### Recommended mods
 For a complete modern, WinUI-style experience these mods are recommended,
@@ -183,7 +181,7 @@ though none of them is required:
 #include <memory>
 #include <optional>
 #include <ocidl.h>
-#include <xamlOM.h>
+#include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <weakreference.h>
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.h>
@@ -193,6 +191,7 @@ though none of them is required:
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 
@@ -1678,9 +1677,8 @@ namespace TaskManagerMicaXaml {
 namespace xaml = winrt::Windows::UI::Xaml;
 using Inspectable = winrt::Windows::Foundation::IInspectable;
 static std::atomic<bool> stopping{false};
-static std::atomic<bool> started{false};
-static HANDLE initializationThread = nullptr;
-static std::mutex initializationMutex;
+// Identity of an element in Task Manager's XAML trees, never dereferenced.
+using ElementHandle = uint64_t;
 
 struct Entry {
     winrt::weak_ref<xaml::Controls::Grid> grid;
@@ -1691,7 +1689,7 @@ struct Entry {
     bool filledPane = false;
     winrt::event_token themeChanged{};
 };
-using Entries = std::unordered_map<InstanceHandle, std::unique_ptr<Entry>>;
+using Entries = std::unordered_map<ElementHandle, std::unique_ptr<Entry>>;
 static Entries* entries = nullptr; // Used only on Task Manager's UI thread.
 struct SearchPart {
     winrt::weak_ref<xaml::FrameworkElement> element;
@@ -1707,11 +1705,11 @@ struct SearchPart {
     bool changing = false, applied = false;
     bool focusUnderline = false;
 };
-using SearchParts = std::unordered_map<InstanceHandle,std::unique_ptr<SearchPart>>;
+using SearchParts = std::unordered_map<ElementHandle,std::unique_ptr<SearchPart>>;
 static SearchParts* searchParts = nullptr;
 static HWINEVENTHOOK searchObjectFocus = nullptr, searchForeground = nullptr;
 struct NavigationPane {
-    InstanceHandle handle=0;
+    ElementHandle handle=0;
     struct Window {
         HWND hwnd=nullptr;
         RECT requested{};
@@ -1760,7 +1758,7 @@ struct NavigationPane {
     HRGN pendingRegion=nullptr;
     bool applied=false,changing=false,attempted=false;
 };
-using NavigationPanes=std::unordered_map<InstanceHandle,std::unique_ptr<NavigationPane>>;
+using NavigationPanes=std::unordered_map<ElementHandle,std::unique_ptr<NavigationPane>>;
 static NavigationPanes* navigationPanes=nullptr;
 // Pane state changes made while the adaptive layout is applied snap without
 // the borrowed transitions or the content motion.
@@ -1782,7 +1780,7 @@ struct PageFrame {
     void* content = nullptr;
     PageKind kind = PageKind::Unknown;
 };
-using PageFrames = std::unordered_map<InstanceHandle, std::unique_ptr<PageFrame>>;
+using PageFrames = std::unordered_map<ElementHandle, std::unique_ptr<PageFrame>>;
 static PageFrames* pageFrames = nullptr;
 static bool xamlPageActive = false;
 static bool frameXamlPageActive = false;
@@ -1794,7 +1792,7 @@ struct XamlContent {
     bool visible = false;
     bool settings = false;
 };
-using XamlContents = std::unordered_map<InstanceHandle, std::unique_ptr<XamlContent>>;
+using XamlContents = std::unordered_map<ElementHandle, std::unique_ptr<XamlContent>>;
 static XamlContents* xamlContents = nullptr;
 
 static bool settingsShown = false;
@@ -1905,7 +1903,7 @@ static bool IsActuallyVisible(const xaml::FrameworkElement& element)
     return true;
 }
 
-static void UpdateXamlContent(InstanceHandle handle, bool unloaded = false)
+static void UpdateXamlContent(ElementHandle handle, bool unloaded = false)
 {
     if (stopping || !xamlContents) return;
     const auto it = xamlContents->find(handle);
@@ -1935,7 +1933,7 @@ static void UpdateXamlContent(InstanceHandle handle, bool unloaded = false)
     } catch (...) { Wh_Log(L"Mica pane: XAML content visibility hr=0x%08lX", winrt::to_hresult()); }
 }
 
-static void ObserveXamlContent(InstanceHandle handle, const xaml::FrameworkElement& element, bool settings = false)
+static void ObserveXamlContent(ElementHandle handle, const xaml::FrameworkElement& element, bool settings = false)
 {
     if (!xamlContents) xamlContents = std::make_unique<XamlContents>().release();
     if (xamlContents->contains(handle)) return;
@@ -1969,9 +1967,8 @@ static bool IsStandaloneContent(const xaml::Controls::ContentPresenter& presente
     const auto scroll=xaml::Media::VisualTreeHelper::GetParent(border).try_as<xaml::Controls::ScrollContentPresenter>();
     if (!scroll) return false;
     const auto root=xaml::Media::VisualTreeHelper::GetParent(scroll);
-    // Diagnostics calls this Internal.RootScrollViewer, while the public
-    // runtime class name is Controls.ScrollViewer. Match the root interface
-    // and tree boundary instead of comparing those different names.
+    // The island's root scroll viewer has an internal class name. Match the
+    // ScrollViewer interface and the tree boundary instead.
     return root && root.try_as<xaml::Controls::ScrollViewer>() &&
         !xaml::Media::VisualTreeHelper::GetParent(root);
 }
@@ -2010,7 +2007,7 @@ static void UpdatePage(PageFrame& state)
     else TaskManagerMicaSurface::EnterNextPresent();
 }
 
-static void ObserveFrame(InstanceHandle handle, const xaml::Controls::Frame& frame)
+static void ObserveFrame(ElementHandle handle, const xaml::Controls::Frame& frame)
 {
     if (!pageFrames) pageFrames = std::make_unique<PageFrames>().release();
     if (pageFrames->contains(handle)) return;
@@ -2164,7 +2161,7 @@ static void CALLBACK SearchFocusChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD
     }
 }
 
-static void ObserveSearch(InstanceHandle handle,const Inspectable& object)
+static void ObserveSearch(ElementHandle handle,const Inspectable& object)
 {
     const auto element=object.try_as<xaml::FrameworkElement>();
     if (!element) return;
@@ -2555,7 +2552,7 @@ static void StopNavigationMotion(NavigationPane& state,bool finish)
     RaiseNavigationIsland(state);
 }
 
-static void StartNavigationMotion(InstanceHandle handle)
+static void StartNavigationMotion(ElementHandle handle)
 {
     if (stopping || !navigationPanes) return;
     const auto it=navigationPanes->find(handle);
@@ -2610,7 +2607,7 @@ static void StartNavigationMotion(InstanceHandle handle)
     });
 }
 
-static void BeginNavigationOpening(InstanceHandle handle)
+static void BeginNavigationOpening(ElementHandle handle)
 {
     if (stopping || !navigationPanes) return;
     const auto it=navigationPanes->find(handle);
@@ -2922,7 +2919,7 @@ static void ApplyNavigation(NavigationPane& state,bool enabled)
             RefreshNavigationClip(state);
         }
         CaptureNavigationWindows(state);
-        const InstanceHandle handle=state.handle;
+        const ElementHandle handle=state.handle;
         state.changingState=group.CurrentStateChanging([handle](auto&&,auto&&) {
             try {
                 if (stopping || !navigationPanes || navigationSnapping) return;
@@ -2987,7 +2984,7 @@ static bool NavigationEnabled()
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
 }
 
-static void ObserveNavigation(InstanceHandle handle,const Inspectable& object)
+static void ObserveNavigation(ElementHandle handle,const Inspectable& object)
 {
     const auto control=object.try_as<xaml::Controls::SplitView>();
     if (!control || control.Name()!=L"RootSplitView") return;
@@ -3020,13 +3017,13 @@ static void ObserveNavigation(InstanceHandle handle,const Inspectable& object)
 // and closes it after a choice. A zero compact threshold keeps the compact
 // strip instead of the minimal mode, which has no toggle in Task Manager.
 // The control is WinUI 2, compiled into Taskmgr and without a projection
-// here, so its properties go through the XAML diagnostics service.
+// here, so its properties go through the app's XAML type metadata.
 struct AdaptivePane {
-    InstanceHandle handle=0;
+    ElementHandle handle=0;
     winrt::weak_ref<xaml::FrameworkElement> element;
     winrt::event_token layout{},keepClosed{};
-    winrt::com_ptr<IVisualTreeService3> service;
-    struct Saved { unsigned index; bool local; std::wstring type,value; };
+    xaml::Markup::IXamlType type{nullptr};
+    struct Saved { const wchar_t* name; Inspectable value; };
     std::vector<Saved> saved;
     bool applied=false,attempted=false;
     // The summary views size the navigation island to nothing, which leaves
@@ -3036,58 +3033,40 @@ struct AdaptivePane {
     ULONGLONG keepClosedUntil=0;
 };
 static AdaptivePane* adaptivePane=nullptr;
-static winrt::com_ptr<IVisualTreeService3> TreeService();
 
-static constexpr struct { const wchar_t* name; const wchar_t* value; } kAdaptiveValues[]={
-    {L"PaneDisplayMode",L"Auto"},
-    {L"CompactModeThresholdWidth",L"0"},
-};
-
-class PropertyChain {
-public:
-    unsigned sourceCount=0,valueCount=0;
-    PropertyChainSource* sources=nullptr;
-    PropertyChainValue* values=nullptr;
-    PropertyChain()=default;
-    PropertyChain(const PropertyChain&)=delete;
-    PropertyChain& operator=(const PropertyChain&)=delete;
-    ~PropertyChain()
-    {
-        for (unsigned i=0;sources && i<sourceCount;++i) {
-            SysFreeString(sources[i].TargetType);SysFreeString(sources[i].Name);
-            SysFreeString(sources[i].SrcInfo.FileName);SysFreeString(sources[i].SrcInfo.Hash);
-        }
-        for (unsigned i=0;values && i<valueCount;++i) {
-            SysFreeString(values[i].Type);SysFreeString(values[i].DeclaringType);
-            SysFreeString(values[i].ValueType);SysFreeString(values[i].ItemType);
-            SysFreeString(values[i].Value);SysFreeString(values[i].PropertyName);
-        }
-        CoTaskMemFree(sources);CoTaskMemFree(values);
-    }
-};
-
-static const PropertyChainValue* FindChainValue(const PropertyChain& chain,const wchar_t* name)
+static xaml::Markup::IXamlMember AdaptiveMember(AdaptivePane& state,const wchar_t* name)
 {
-    for (unsigned i=0;i<chain.valueCount;++i) {
-        const auto& value=chain.values[i];
-        if (value.PropertyName && !wcscmp(value.PropertyName,name) && !value.Overridden) return &value;
+    static constexpr wchar_t kType[]=L"Microsoft.UI.Xaml.Controls.NavigationView";
+    if (!state.type) {
+        try {
+            if (const auto provider=xaml::Application::Current().try_as<xaml::Markup::IXamlMetadataProvider>())
+                state.type=provider.GetXamlType(kType);
+        } catch (...) {}
+        if (!state.type) {
+            // WinUI 2's own provider, when the app's does not forward to it.
+            const auto provider=winrt::get_activation_factory(winrt::hstring(
+                L"Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider")).
+                ActivateInstance<xaml::Markup::IXamlMetadataProvider>();
+            state.type=provider.GetXamlType(kType);
+        }
+        if (!state.type) return nullptr;
     }
-    return nullptr;
+    return state.type.GetMember(name);
 }
 
-static bool ChainValueTrue(const PropertyChainValue* value)
+static std::optional<bool> AdaptivePaneOpen(AdaptivePane& state)
 {
-    return value && value->Value && (!wcscmp(value->Value,L"1") || !_wcsicmp(value->Value,L"True"));
+    const auto element=state.element.get();
+    const auto member=element?AdaptiveMember(state,L"IsPaneOpen"):nullptr;
+    if (!member) return std::nullopt;
+    return winrt::unbox_value_or<bool>(member.GetValue(element),false);
 }
 
-static HRESULT SetAdaptiveProperty(AdaptivePane& state,unsigned index,const std::wstring& type,const wchar_t* value)
+static void CloseAdaptivePane(AdaptivePane& state)
 {
-    InstanceHandle created=0;
-    BSTR typeText=SysAllocString(type.c_str()),valueText=SysAllocString(value);
-    HRESULT hr=typeText && valueText?state.service->CreateInstance(typeText,valueText,&created):E_OUTOFMEMORY;
-    SysFreeString(typeText);SysFreeString(valueText);
-    if (SUCCEEDED(hr)) hr=state.service->SetProperty(state.handle,created,index);
-    return hr;
+    const auto element=state.element.get();
+    if (const auto member=element?AdaptiveMember(state,L"IsPaneOpen"):nullptr)
+        member.SetValue(element,winrt::box_value(false));
 }
 
 class NavigationSnap {
@@ -3127,65 +3106,41 @@ private:
 
 static void ApplyAdaptivePane(AdaptivePane& state,bool enabled)
 {
+    const auto element=state.element.get();
+    if (!element) return;
     if (enabled && !state.applied) {
-        if (!state.service) state.service=TreeService();
-        if (!state.service) return;
-        PropertyChain chain;
-        HRESULT hr=state.service->GetPropertyValuesChain(state.handle,&chain.sourceCount,&chain.sources,
-            &chain.valueCount,&chain.values);
-        if (FAILED(hr)) {Wh_Log(L"Adaptive pane: properties hr=0x%08lX",hr);return;}
         state.saved.clear();
         // Task Manager restores the pane state it saved at close; Auto would
         // open the pane in a wide window regardless.
-        const auto paneOpen=FindChainValue(chain,L"IsPaneOpen");
-        const bool keepClosed=paneOpen && !ChainValueTrue(paneOpen);
+        const auto open=AdaptivePaneOpen(state);
+        const bool keepClosed=open && !*open;
         std::optional<NavigationSnap> snap;
         if (keepClosed) snap.emplace();
-        for (const auto& wanted:kAdaptiveValues) {
-            const auto found=FindChainValue(chain,wanted.name);
-            if (!found) {Wh_Log(L"Adaptive pane: %s unavailable",wanted.name);continue;}
-            const bool local=found->PropertyChainIndex<chain.sourceCount &&
-                chain.sources[found->PropertyChainIndex].Source==BaseValueSourceLocal;
-            const std::wstring type=found->ValueType && *found->ValueType?found->ValueType:
-                (found->Type?found->Type:L"");
-            const std::wstring original=found->Value?found->Value:L"";
-            Wh_Log(L"Adaptive pane: %s=%s (%s, %s)",wanted.name,original.c_str(),type.c_str(),local?L"local":L"default");
-            hr=SetAdaptiveProperty(state,found->Index,type,wanted.value);
-            if (FAILED(hr)) {Wh_Log(L"Adaptive pane: set %s hr=0x%08lX",wanted.name,hr);continue;}
-            state.saved.push_back({found->Index,local,type,original});
+        for (const wchar_t* name:{L"PaneDisplayMode",L"CompactModeThresholdWidth"}) {
+            try {
+                const auto member=AdaptiveMember(state,name);
+                if (!member) {Wh_Log(L"Adaptive pane: %s unavailable",name);continue;}
+                const auto original=member.GetValue(element);
+                const auto value=!wcscmp(name,L"PaneDisplayMode")?member.Type().CreateFromString(L"Auto"):winrt::box_value(0.0);
+                member.SetValue(element,value);
+                state.saved.push_back({name,original});
+            } catch (...) {Wh_Log(L"Adaptive pane: set %s hr=0x%08lX",name,winrt::to_hresult());}
         }
         state.applied=!state.saved.empty();
         // Closing an open pane through the property marks it closed by the
         // app, so NavigationView keeps it closed while the window resizes.
-        PropertyChain after;
-        if (state.applied && keepClosed && SUCCEEDED(state.service->GetPropertyValuesChain(state.handle,
-                &after.sourceCount,&after.sources,&after.valueCount,&after.values))) {
-            const auto open=FindChainValue(after,L"IsPaneOpen");
-            if (ChainValueTrue(open)) {
-                const std::wstring type=open->ValueType && *open->ValueType?open->ValueType:(open->Type?open->Type:L"");
-                hr=SetAdaptiveProperty(state,open->Index,type,L"False");
-                if (FAILED(hr)) Wh_Log(L"Adaptive pane: keep closed hr=0x%08lX",hr);
-            }
+        if (state.applied && keepClosed && AdaptivePaneOpen(state).value_or(false)) {
+            try {CloseAdaptivePane(state);}
+            catch (...) {Wh_Log(L"Adaptive pane: keep closed hr=0x%08lX",winrt::to_hresult());}
         }
     } else if (!enabled && state.applied) {
         state.applied=false;
-        if (!state.service) return;
         for (const auto& saved:state.saved) {
-            const HRESULT hr=saved.local?SetAdaptiveProperty(state,saved.index,saved.type,saved.value.c_str()):
-                state.service->ClearProperty(state.handle,saved.index);
-            if (FAILED(hr)) Wh_Log(L"Adaptive pane: restore hr=0x%08lX",hr);
+            try {AdaptiveMember(state,saved.name).SetValue(element,saved.value);}
+            catch (...) {Wh_Log(L"Adaptive pane: restore hr=0x%08lX",winrt::to_hresult());}
         }
         state.saved.clear();
     }
-}
-
-static bool AdaptivePaneOpen(AdaptivePane& state,PropertyChain& chain,const PropertyChainValue** value)
-{
-    if (!state.service || FAILED(state.service->GetPropertyValuesChain(state.handle,&chain.sourceCount,
-            &chain.sources,&chain.valueCount,&chain.values)))
-        return false;
-    *value=FindChainValue(chain,L"IsPaneOpen");
-    return *value && ChainValueTrue(*value);
 }
 
 static void StopKeepingClosed(AdaptivePane& state)
@@ -3203,14 +3158,10 @@ static void KeepPaneClosed()
     if (!adaptivePane) return;
     auto& state=*adaptivePane;
     if (stopping || !state.applied || GetTickCount64()>=state.keepClosedUntil) {StopKeepingClosed(state);return;}
-    PropertyChain chain;
-    const PropertyChainValue* open=nullptr;
-    if (!AdaptivePaneOpen(state,chain,&open)) return;
+    if (!AdaptivePaneOpen(state).value_or(false)) return;
     StopKeepingClosed(state);
-    const std::wstring type=open->ValueType && *open->ValueType?open->ValueType:(open->Type?open->Type:L"");
     NavigationSnap snap;
-    const HRESULT hr=SetAdaptiveProperty(state,open->Index,type,L"False");
-    if (FAILED(hr)) Wh_Log(L"Adaptive pane: summary close hr=0x%08lX",hr);
+    CloseAdaptivePane(state);
 }
 
 void SummaryViewChanged(bool summary)
@@ -3220,9 +3171,8 @@ void SummaryViewChanged(bool summary)
     try {
         if (summary) {
             StopKeepingClosed(state);
-            PropertyChain chain;
-            const PropertyChainValue* open=nullptr;
-            state.closedForSummary=!AdaptivePaneOpen(state,chain,&open) && open;
+            const auto open=AdaptivePaneOpen(state);
+            state.closedForSummary=open && !*open;
             return;
         }
         if (!std::exchange(state.closedForSummary,false)) return;
@@ -3239,7 +3189,7 @@ void SummaryViewChanged(bool summary)
 static bool AdaptiveEnabled() {return !stopping && g_settings.NavigationPaneAdaptive;}
 static bool AdaptivePaneApplied() {return adaptivePane && adaptivePane->applied;}
 
-static void ObserveAdaptivePane(InstanceHandle handle,const Inspectable& object,LPCWSTR type)
+static void ObserveAdaptivePane(ElementHandle handle,const Inspectable& object,LPCWSTR type)
 {
     if (adaptivePane || !type || wcscmp(type,L"Microsoft.UI.Xaml.Controls.NavigationView")) return;
     const auto element=object.try_as<xaml::FrameworkElement>();
@@ -3285,7 +3235,7 @@ static void AbandonNavigation(NavigationPane& state)
     state.moving=false;
 }
 
-static void Forget(InstanceHandle handle,bool closing=false)
+static void Forget(ElementHandle handle,bool closing=false)
 {
     if (adaptivePane && adaptivePane->handle==handle) ForgetAdaptivePane(closing);
     if (navigationPanes) {
@@ -3361,7 +3311,7 @@ static void Forget(InstanceHandle handle,bool closing=false)
     entries->erase(it);
 }
 
-static void Observe(InstanceHandle handle, const Inspectable& object, LPCWSTR type)
+static void Observe(ElementHandle handle, const Inspectable& object, LPCWSTR type)
 {
     if (!OnUiThread() || stopping) return;
     ObserveAdaptivePane(handle,object,type);
@@ -3410,9 +3360,12 @@ static void Observe(InstanceHandle handle, const Inspectable& object, LPCWSTR ty
     if (TaskManagerMica::Enabled()) Apply(*saved);
 }
 
+static void DetachIslands();
+
 void Clear(bool closing)
 {
     if (!OnUiThread()) return;
+    DetachIslands();
     ForgetAdaptivePane(closing);
     if (navigationPanes) {
         while (!navigationPanes->empty()) Forget(navigationPanes->begin()->first,closing);
@@ -3466,205 +3419,248 @@ void Refresh(bool enabled)
     if (stopping) Clear();
 }
 
-static HMODULE ThisModule()
+// Task Manager's XAML islands are reached through the public hosting API:
+// its message loop passes every message to each island's
+// IDesktopWindowXamlSourceNative2::PreTranslateMessage, so a hook on that
+// method finds each island's root. The page background's island gets no
+// messages; it is created later, through the DesktopWindowXamlSource
+// factory, which a second hook watches. Each tree is then walked with
+// VisualTreeHelper, after the island appears and after each layout pass.
+struct Island {
+    winrt::weak_ref<xaml::Hosting::DesktopWindowXamlSource> source;
+    winrt::weak_ref<xaml::FrameworkElement> content;
+    winrt::event_token layout{};
+};
+struct Known {
+    winrt::weak_ref<xaml::DependencyObject> object;
+    void* island = nullptr;
+    uint64_t scan = 0;
+};
+using Islands = std::unordered_map<void*, Island>;
+using KnownElements = std::unordered_map<ElementHandle, Known>;
+// Used only on Task Manager's UI thread.
+static Islands* islands = nullptr;
+static KnownElements* known = nullptr;
+static uint64_t scanGeneration = 0;
+static bool scanning = false, rescan = false;
+
+// Created sources waiting for their content.
+using CreatedSources = std::vector<winrt::weak_ref<xaml::Hosting::DesktopWindowXamlSource>>;
+static CreatedSources* createdSources = nullptr;
+
+using PreTranslateMessage_t = HRESULT(STDMETHODCALLTYPE*)(void*, const MSG*, BOOL*);
+static PreTranslateMessage_t PreTranslateMessage_orig = nullptr;
+using CreateSource_t = HRESULT(STDMETHODCALLTYPE*)(void*, void*, void**, void**);
+static CreateSource_t CreateSource_orig = nullptr;
+// 0 not hooked, 1 hooked, 2 failed.
+static std::atomic<int> hookState{0};
+static std::atomic<bool> installPending{false};
+
+static ElementHandle HandleOf(const xaml::DependencyObject& object)
 {
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&stopping), &module);
-    return module;
+    return reinterpret_cast<ElementHandle>(winrt::get_abi(object.as<winrt::Windows::Foundation::IUnknown>()));
 }
 
-class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback2, winrt::non_agile> {
-    winrt::com_ptr<IXamlDiagnostics> diagnostics;
-    winrt::com_ptr<IVisualTreeService3> service;
-    enum class State { Pending, Active, Stopped };
-    std::atomic<State> state{State::Pending};
-    winrt::handle worker;
-public:
-    explicit Watcher(winrt::com_ptr<IUnknown> site) :
-        diagnostics(site.as<IXamlDiagnostics>()), service(site.as<IVisualTreeService3>()) {}
-    winrt::com_ptr<IVisualTreeService3> Service() const { return service; }
-    void Start()
-    {
-        // Stop waits for the worker, so it needs no reference on the mod.
-        AddRef();
-        HANDLE thread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
-            auto* self = static_cast<Watcher*>(param);
-            if (self->state == State::Pending) {
-                // Advise can synchronously enter the UI thread; keeping it
-                // off that thread avoids the diagnostics subscription hang.
-                const HRESULT hr = self->service->AdviseVisualTreeChange(self);
-                if (SUCCEEDED(hr)) {
-                    auto expected = State::Pending;
-                    if (!self->state.compare_exchange_strong(expected, State::Active)) {
-                        const HRESULT unadvise = self->service->UnadviseVisualTreeChange(self);
-                        if (FAILED(unadvise)) Wh_Log(L"Mica pane: XAML unadvise hr=0x%08lX", unadvise);
-                    }
-                } else Wh_Log(L"Mica pane: XAML advise hr=0x%08lX", hr);
-            }
-            self->Release();
-            return 0;
-        }, this, 0, nullptr);
-        if (!thread) {
-            const DWORD error = GetLastError();
-            Release();
-            winrt::throw_hresult(HRESULT_FROM_WIN32(error));
-        }
-        worker.attach(thread);
-    }
-    void Stop()
-    {
-        if (state.exchange(State::Stopped) == State::Active) {
-            const HRESULT hr = service->UnadviseVisualTreeChange(this);
-            if (FAILED(hr)) Wh_Log(L"Mica pane: XAML unadvise hr=0x%08lX", hr);
-        }
-        if (worker) WaitForSingleObject(worker.get(), INFINITE);
-    }
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation,
-        VisualElement element, VisualMutationType mutation) noexcept override
-    {
-        if (stopping || !OnUiThread()) return S_OK;
-        try {
-            if (mutation == Remove) Forget(element.Handle);
-            else if (mutation == Add) {
-                Inspectable object{nullptr};
-                winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle,
-                    reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));
-                Observe(element.Handle, object, element.Type);
-            }
-        } catch (...) { Wh_Log(L"Mica pane: XAML element hr=0x%08lX", winrt::to_hresult()); }
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override { return S_OK; }
-};
-[[clang::no_destroy]] static winrt::com_ptr<Watcher> watcher;
-static SRWLOCK watcherLock = SRWLOCK_INIT;
-
-static winrt::com_ptr<IVisualTreeService3> TreeService()
+static void ForgetIsland(void* key, Island& island)
 {
-    AcquireSRWLockShared(&watcherLock);
-    winrt::com_ptr<IVisualTreeService3> service=watcher?watcher->Service():nullptr;
-    ReleaseSRWLockShared(&watcherLock);
-    return service;
+    try {
+        if (const auto content = island.content.get(); content && island.layout.value)
+            content.LayoutUpdated(island.layout);
+    } catch (...) { Wh_Log(L"Mica pane: XAML island detach hr=0x%08lX", winrt::to_hresult()); }
+    island.layout = {};
+    if (!known) return;
+    std::vector<ElementHandle> gone;
+    for (const auto& [handle, element] : *known) if (element.island == key) gone.push_back(handle);
+    for (const auto handle : gone) { known->erase(handle); Forget(handle); }
 }
-static constexpr CLSID TapClsid{0x09b99c6c, 0x3859, 0x490a, {0x86,0xa9,0xbb,0x4a,0x2f,0xcc,0x1a,0x78}};
 
-class Tap : public winrt::implements<Tap, IObjectWithSite, winrt::non_agile> {
-    winrt::com_ptr<IUnknown> site;
-public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* value) noexcept override
-    {
+static void Scan(void* key)
+{
+    if (stopping || !islands || !OnUiThread()) return;
+    if (scanning) { rescan = true; return; }
+    scanning = true;
+    do {
+        rescan = false;
+        const auto it = islands->find(key);
+        if (it == islands->end()) break;
+        auto& island = it->second;
         try {
-            site.copy_from(value);
-            if (value) {
-                // Balance the reference taken by InitializeXamlDiagnosticsEx.
-                FreeLibrary(ThisModule());
-                // Checked and stored under the lock: Stop then always finds
-                // the started watcher and joins it on its own thread.
-                winrt::com_ptr<Watcher> previous;
-                AcquireSRWLockExclusive(&watcherLock);
-                try {
-                    if (!stopping) {
-                        auto next = winrt::make_self<Watcher>(site);
-                        next->Start();
-                        previous = std::exchange(watcher, next);
-                    }
-                } catch (...) { ReleaseSRWLockExclusive(&watcherLock); throw; }
-                ReleaseSRWLockExclusive(&watcherLock);
-                if (previous) previous->Stop();
+            const auto source = island.source.get();
+            const auto content = source ? source.Content().try_as<xaml::FrameworkElement>() : nullptr;
+            if (!content) { ForgetIsland(key, island); islands->erase(it); break; }
+            if (content != island.content.get()) {
+                ForgetIsland(key, island);
+                island.content = winrt::make_weak(content);
+                island.layout = content.LayoutUpdated([key](auto&&, auto&&) { Scan(key); });
             }
-            return S_OK;
-        } catch (...) { return winrt::to_hresult(); }
-    }
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID iid, void** value) noexcept override { return site.as(iid, value); }
-};
+            // Elements are judged by their place in the tree, which the
+            // content only has once loaded; its next layout scans again.
+            if (!content.IsLoaded()) break;
+            // From the island's own root, above its content.
+            xaml::DependencyObject root = content;
+            for (auto parent = xaml::Media::VisualTreeHelper::GetParent(root); parent;
+                 parent = xaml::Media::VisualTreeHelper::GetParent(parent)) root = parent;
+            if (!known) known = std::make_unique<KnownElements>().release();
+            const uint64_t scan = ++scanGeneration;
+            std::vector<std::pair<ElementHandle, xaml::DependencyObject>> added;
+            std::vector<xaml::DependencyObject> pending{root};
+            std::vector<ElementHandle> replaced;
+            while (!pending.empty()) {
+                auto object = std::move(pending.back());
+                pending.pop_back();
+                const auto handle = HandleOf(object);
+                auto [entry, inserted] = known->try_emplace(handle);
+                // A freed element's address can return as a new element.
+                if (!inserted && entry->second.object && !entry->second.object.get()) {
+                    replaced.push_back(handle);
+                    inserted = true;
+                }
+                if (inserted) {
+                    if (object.try_as<::IWeakReferenceSource>()) entry->second.object = winrt::make_weak(object);
+                    else entry->second.object = nullptr;
+                    added.emplace_back(handle, object);
+                }
+                entry->second.island = key;
+                entry->second.scan = scan;
+                const int count = xaml::Media::VisualTreeHelper::GetChildrenCount(object);
+                for (int i = count - 1; i >= 0; --i)
+                    pending.push_back(xaml::Media::VisualTreeHelper::GetChild(object, i));
+            }
+            for (const auto handle : replaced) Forget(handle);
+            std::vector<ElementHandle> gone;
+            for (const auto& [handle, element] : *known)
+                if (element.island == key && element.scan != scan) gone.push_back(handle);
+            for (const auto handle : gone) { known->erase(handle); Forget(handle); }
+            // Parents before children.
+            for (const auto& [handle, object] : added) {
+                if (stopping) break;
+                Observe(handle, object, winrt::get_class_name(object).c_str());
+            }
+        } catch (...) { Wh_Log(L"Mica pane: XAML scan hr=0x%08lX", winrt::to_hresult()); }
+    } while (rescan && !stopping);
+    scanning = false;
+}
 
-class Factory : public winrt::implements<Factory, IClassFactory, winrt::non_agile> {
-public:
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID iid, void** value) noexcept override
-    {
-        *value = nullptr;
-        if (outer) return CLASS_E_NOAGGREGATION;
-        try { return winrt::make<Tap>().as(iid, value); } catch (...) { return winrt::to_hresult(); }
-    }
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
-};
+// Keyed by the IDesktopWindowXamlSourceNative2 pointer PreTranslateMessage
+// receives. Until Task Manager sets its content, the island is seen again.
+static bool AddIsland(const xaml::Hosting::DesktopWindowXamlSource& source)
+{
+    if (!source.Content()) return false;
+    void* const key = winrt::get_abi(source.as<IDesktopWindowXamlSourceNative2>());
+    if (!islands) islands = std::make_unique<Islands>().release();
+    if (islands->contains(key)) return true;
+    (*islands)[key].source = winrt::make_weak(source);
+    Scan(key);
+    return true;
+}
 
+static void NoteIsland(void* native)
+{
+    static bool busy = false;
+    if (busy || stopping || !OnUiThread()) return;
+    const bool seen = islands && islands->contains(native);
+    if (seen && (!createdSources || createdSources->empty())) return;
+    busy = true;
+    try {
+        if (!seen) {
+            winrt::Windows::Foundation::IUnknown unknown;
+            winrt::copy_from_abi(unknown, native);
+            AddIsland(unknown.as<xaml::Hosting::DesktopWindowXamlSource>());
+        }
+        if (createdSources) {
+            auto& created = *createdSources;
+            for (size_t i = 0; i < created.size() && !stopping;) {
+                const auto source = created[i].get();
+                if (!source || AddIsland(source)) created.erase(created.begin() + i);
+                else ++i;
+            }
+        }
+    } catch (...) { Wh_Log(L"Mica pane: XAML island hr=0x%08lX", winrt::to_hresult()); }
+    busy = false;
+}
+
+static HRESULT STDMETHODCALLTYPE PreTranslateMessage_hook(void* self, const MSG* message, BOOL* handled)
+{
+    const HRESULT result = PreTranslateMessage_orig(self, message, handled);
+    NoteIsland(self);
+    return result;
+}
+
+// IDesktopWindowXamlSourceFactory::CreateInstance(outer, inner, value).
+static HRESULT STDMETHODCALLTYPE CreateSource_hook(void* self, void* outer, void** inner, void** value)
+{
+    const HRESULT result = CreateSource_orig(self, outer, inner, value);
+    if (SUCCEEDED(result) && value && *value && !stopping && OnUiThread()) {
+        try {
+            winrt::Windows::Foundation::IUnknown unknown;
+            winrt::copy_from_abi(unknown, *value);
+            if (const auto source = unknown.try_as<xaml::Hosting::DesktopWindowXamlSource>()) {
+                if (!createdSources) createdSources = std::make_unique<CreatedSources>().release();
+                createdSources->push_back(winrt::make_weak(source));
+            }
+        } catch (...) { Wh_Log(L"Mica pane: XAML source hr=0x%08lX", winrt::to_hresult()); }
+    }
+    return result;
+}
+
+static void DetachIslands()
+{
+    if (islands) {
+        for (auto& [key, island] : *islands) {
+            try {
+                if (const auto content = island.content.get(); content && island.layout.value)
+                    content.LayoutUpdated(island.layout);
+            } catch (...) { Wh_Log(L"Mica pane: XAML island detach hr=0x%08lX", winrt::to_hresult()); }
+        }
+        delete std::exchange(islands, nullptr);
+    }
+    delete std::exchange(known, nullptr);
+    delete std::exchange(createdSources, nullptr);
+}
+
+static bool Wanted()
+{
+    return !stopping && (g_settings.NavigationPaneAnimation || g_settings.NavigationPaneAdaptive ||
+        (g_micaPaneRequested.load(std::memory_order_acquire) &&
+        g_micaHooksReady.load(std::memory_order_acquire)));
+}
+
+// Called from any thread; the hook is set on the UI thread, where XAML runs.
 void Start()
 {
-    // AfterInit and the first UI refresh can both reach Start. Serialize the
-    // thread handle with Stop, rather than relying on an atomic read/set pair.
-    std::lock_guard initializationLock(initializationMutex);
-    if (stopping || started ||
-        (!g_settings.NavigationPaneAnimation && !g_settings.NavigationPaneAdaptive &&
-        (!g_micaPaneRequested.load(std::memory_order_acquire) ||
-        !g_micaHooksReady.load(std::memory_order_acquire))) ||
-        !g_taskManagerWindow.load(std::memory_order_acquire) ||
-        !GetModuleHandleW(L"Windows.UI.Xaml.dll")) return;
-    if (initializationThread) {
-        if (WaitForSingleObject(initializationThread, 0) != WAIT_OBJECT_0) return;
-        CloseHandle(std::exchange(initializationThread, nullptr));
-    }
-    // Stop waits for this thread, so it needs no reference on the mod.
-    const HMODULE module = ThisModule();
-    if (!module) return;
-    started = true;
-    initializationThread = CreateThread(nullptr, 0, [](void* param) WINAPI -> DWORD {
-        const HMODULE module = static_cast<HMODULE>(param);
-        const HMODULE xamlModule = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-        const auto initialize = xamlModule ? reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
-            GetProcAddress(xamlModule, "InitializeXamlDiagnosticsEx")) : nullptr;
-        HRESULT result = E_NOINTERFACE;
-        wchar_t path[MAX_PATH]{};
-        const DWORD chars = GetModuleFileNameW(module, path, ARRAYSIZE(path));
-        if (initialize && chars && chars < ARRAYSIZE(path)) {
-            for (unsigned i = 1; i <= 10000 && !stopping; ++i) {
-                wchar_t connection[80]{};
-                swprintf_s(connection, L"VisualDiagConnection%u", i);
-                result = initialize(connection, GetCurrentProcessId(), L"", path, TapClsid, nullptr);
-                if (result != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) break;
-            }
+    if (hookState || !Wanted()) return;
+    installPending.store(true, std::memory_order_release);
+    if (!OnUiThread() || !GetModuleHandleW(L"Windows.UI.Xaml.dll")) return;
+    installPending.store(false, std::memory_order_release);
+    hookState = 2;
+    try {
+        // A source of this thread's own, only to read the vtable.
+        xaml::Hosting::DesktopWindowXamlSource source;
+        const auto native = source.as<IDesktopWindowXamlSourceNative2>();
+        void* const target = (*reinterpret_cast<void***>(native.get()))[5];
+        source.Close();
+        // Slot 6, after IInspectable: CreateInstance.
+        const auto factory = winrt::get_activation_factory<xaml::Hosting::DesktopWindowXamlSource,
+            xaml::Hosting::IDesktopWindowXamlSourceFactory>();
+        void* const create = (*reinterpret_cast<void***>(winrt::get_abi(factory)))[6];
+        if (Wh_SetFunctionHook(target, reinterpret_cast<void*>(PreTranslateMessage_hook),
+                reinterpret_cast<void**>(&PreTranslateMessage_orig)) &&
+            Wh_SetFunctionHook(create, reinterpret_cast<void*>(CreateSource_hook),
+                reinterpret_cast<void**>(&CreateSource_orig))) {
+            Wh_ApplyHookOperations();
+            hookState = 1;
         }
-        if (FAILED(result)) {
-            Wh_Log(L"Mica pane: XAML initialization hr=0x%08lX", result);
-            started = false;
-        }
-        return 0;
-    }, module, 0, nullptr);
-    if (!initializationThread) started = false;
+    } catch (...) { Wh_Log(L"Mica pane: XAML island hook hr=0x%08lX", winrt::to_hresult()); }
+    if (hookState != 1) Wh_Log(L"Mica pane: XAML island hook unavailable");
 }
+
+bool StartPending() { return installPending.load(std::memory_order_acquire); }
 
 void Stop()
 {
     stopping = true;
-    HANDLE initialization=nullptr;
-    {
-        std::lock_guard initializationLock(initializationMutex);
-        initialization=std::exchange(initializationThread,nullptr);
-    }
-    if (initialization) {
-        WaitForSingleObject(initialization, INFINITE);
-        CloseHandle(initialization);
-    }
-    winrt::com_ptr<Watcher> previous;
-    AcquireSRWLockExclusive(&watcherLock);
-    std::swap(watcher, previous);
-    ReleaseSRWLockExclusive(&watcherLock);
-    if (previous) previous->Stop();
 }
 }
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** value)
-{
-    *value = nullptr;
-    if (clsid != TaskManagerMicaXaml::TapClsid) return CLASS_E_CLASSNOTAVAILABLE;
-    try { return winrt::make<TaskManagerMicaXaml::Factory>().as(iid, value); }
-    catch (...) { return winrt::to_hresult(); }
-}
-__declspec(dllexport) STDAPI DllCanUnloadNow() { return winrt::get_module_lock() ? S_FALSE : S_OK; }
-#pragma clang diagnostic pop
 
 // ── DirectUI types ──────────────────────────────────────────────────────
 
@@ -11369,6 +11365,8 @@ static LRESULT CALLBACK TaskManagerWindowSubclassProc(HWND hwnd, UINT msg, WPARA
         TaskManagerMicaSurface::Schedule();
         return 0;
     }
+    // XAML loads after the window: the island hook waits for it.
+    if (TaskManagerMicaXaml::StartPending()) TaskManagerMicaXaml::Start();
     if (TaskManagerMica::acrylic) {
         // DWM shows the backdrop of active frames only: the window still
         // deactivates, with its frame active. The frame is DWM's, and a
