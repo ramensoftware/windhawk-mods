@@ -1601,7 +1601,7 @@ static void ContextGone();
 static void Reclaim();
 static bool Active();
 static int Views(HWND* out, int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view = nullptr);
 static bool Stage();
 static void Enable(bool ready);
 static void Uninit();
@@ -2115,10 +2115,27 @@ static HRESULT WINAPI DrawTextWithGlowHook(HDC hdc, LPCWSTR text, UINT count, RE
     layerTextPass = previous;
     return result;
 }
+// Marca a janela enquanto uma camada com alfa forcado pinta, na thread dela. O Win32 UI
+// Modernizer nao escreve ali o painel translucido do Mica: a camada fica sobre o painel
+// da janela, e o alfa dobraria. Em pinturas aninhadas, so a de fora marca e desmarca.
+static constexpr wchar_t kLayerPaintProp[] = L"FileExplorerContentAnimation.LayerPaint";
+struct LayerPaintMark {
+    HWND hwnd = nullptr;
+    explicit LayerPaintMark(HWND view) {
+        if (view && !GetPropW(view, kLayerPaintProp) &&
+            SetPropW(view, kLayerPaintProp, reinterpret_cast<HANDLE>(ULONG_PTR(GetCurrentThreadId()))))
+            hwnd = view;
+    }
+    ~LayerPaintMark() { if (hwnd) RemovePropW(hwnd, kLayerPaintProp); }
+    LayerPaintMark(const LayerPaintMark&) = delete;
+    LayerPaintMark& operator=(const LayerPaintMark&) = delete;
+};
 static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
     if (!originalDrawFull) return;
+    HWND removalView = nullptr;
     if (info && !info->drawingLayer && alphaPaintLive.load(std::memory_order_acquire) &&
-        Removal::NeedsAlpha(node)) {
+        Removal::NeedsAlpha(node, &removalView)) {
+        LayerPaintMark mark(removalView);
         NativePaintInfo local = *info;
         local.useAlpha = TRUE;
         bool previous = inPaint;
@@ -2138,6 +2155,7 @@ static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
                     !member.composition->contentInBridge) continue;
                 // Contexto local preserva o caller e propaga alfa ao paint dos
                 // filhos. Nao alterar superficie/estilo nem invalidar no paint.
+                LayerPaintMark mark(group.view);
                 NativePaintInfo local = *info;
                 local.useAlpha = TRUE;
                 bool previous = inPaint;
@@ -3190,13 +3208,13 @@ struct Surface {
 namespace Scene {
 static bool Active();
 static int Views(HWND* out,int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view);
 static void CancelView(HWND view);
 static void Destroy(void* element);
 static void ContextGone();
 static void Reclaim();
 }
-static bool NeedsAlpha(HANDLE node) {return Scene::NeedsAlpha(node);}
+static bool NeedsAlpha(HANDLE node, HWND* view) {return Scene::NeedsAlpha(node, view);}
 static double DeleteEase(double t) {
     if (t <= 0.) return 0.;
     if (t >= 1.) return 1.;
@@ -3265,14 +3283,15 @@ static bool Active() {
     for(auto& s:slots)if(s.state.load(std::memory_order_seq_cst)!=Free)return true;
     return false;
 }
-static bool NeedsAlpha(HANDLE node) {
+static bool NeedsAlpha(HANDLE node, HWND* view) {
     if(!active.load(std::memory_order_acquire)||!node)return false;
     for(auto& s:slots)if(Owned(s)&&s.data){
         auto& d=*s.data;
-        if(d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200))return true;
-        if(!d.detached)for(int i=0;i<d.count;++i){auto& m=d.items[i].member;
-            if(m.element&&m.node==node&&m.composition&&m.composition->layerRef)return true;
+        bool layer=d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200);
+        if(!layer&&!d.detached)for(int i=0;i<d.count&&!layer;++i){auto& m=d.items[i].member;
+            layer=m.element&&m.node==node&&m.composition&&m.composition->layerRef;
         }
+        if(layer){if(view)*view=d.hwnd;return true;}
     }
     return false;
 }
@@ -3547,6 +3566,23 @@ static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key
     // common child containing all realized items/sections, not the HWND backing.
     void* container=okay?d.items[0].member.element:nullptr;
     for(int depth=0;container&&depth<64;++depth){void* p=getParent(container);if(!p||!getParent(p))break;container=p;}
+    // So a area rolavel, como na entrada da pagina: o cabecalho de colunas fica no
+    // caminho normal, fora da camada, onde o fundo dele nao se soma ao da janela.
+    // Sem LineScroller que contenha todos os itens, vale o filho da raiz.
+    {
+        auto under=[&](void* ancestor,void* element){
+            for(int depth=0;element&&element!=ancestor&&depth<64;++depth)element=getParent(element);
+            return element&&element==ancestor;
+        };
+        void* scroller=nullptr;
+        for(void* a=container?getParent(d.items[0].member.element):nullptr;a&&a!=container&&!scroller;a=getParent(a))
+            if(IsLineScrollerElement(a))scroller=a;
+        HANDLE node=scroller?getNode(scroller):nullptr;
+        bool usable=node&&getParent(scroller)&&getAlpha(scroller)==255&&NativeIdentity(node)&&
+            !(getGadgetStyle(node)&0x80000)&&!(getGadgetFlags(node)&0x200);
+        for(int i=0;usable&&i<d.count;++i)usable=under(scroller,d.items[i].member.element);
+        if(usable)container=scroller;
+    }
     d.root.element=container;d.root.node=container?getNode(container):nullptr;
     d.parent=container?getParent(container):nullptr;d.parentNode=d.parent?getNode(d.parent):nullptr;
     okay=okay&&d.parentNode&&d.root.node&&getAlpha(container)==255&&NativeIdentity(d.root.node)&&
