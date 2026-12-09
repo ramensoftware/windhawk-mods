@@ -59,6 +59,8 @@ inside any included process are automatically skipped.
 - Task Manager's WinUI frame, header and settings page are not affected.
 - File Explorer's pixel scrolling needs Explorer's symbols, which Windhawk
   downloads once; until then the folder view uses UI Automation.
+- Classic DirectUI pages (Task Manager, Control Panel) scroll about one
+  row per wheel line set in Windows, more than their native step.
 - The pixel paths for File Explorer and DirectUI are 64-bit only;
   32-bit programs use UI Automation for `DirectUIHWND` content.
 - Where UI Automation is used, scrolling a background window brings it to
@@ -101,6 +103,9 @@ dentro de qualquer processo incluído são ignoradas automaticamente.
   Tarefas, que são WinUI, não são afetados.
 - A rolagem em pixels do Explorador precisa dos símbolos do Explorer, que
   o Windhawk baixa uma vez; até lá a lista de arquivos usa UI Automation.
+- As páginas DirectUI clássicas (Gerenciador de Tarefas, Painel de
+  Controle) rolam cerca de uma linha por linha de roda configurada no
+  Windows, mais que o passo nativo delas.
 - Os caminhos em pixels do Explorador e do DirectUI são só de 64 bits;
   programas de 32 bits usam UI Automation no conteúdo `DirectUIHWND`.
 - Onde a UI Automation é usada, rolar uma janela em segundo plano a traz
@@ -144,6 +149,9 @@ WinUI dentro de cualquier proceso incluido se omiten automáticamente.
 - El desplazamiento en píxeles del Explorador necesita los símbolos del
   Explorador, que Windhawk descarga una vez; hasta entonces la vista de
   carpetas usa UI Automation.
+- Las páginas DirectUI clásicas (Administrador de tareas, Panel de
+  control) se desplazan cerca de una fila por línea de rueda configurada en
+  Windows, más que su paso nativo.
 - Las rutas en píxeles del Explorador y de DirectUI son solo de 64 bits;
   los programas de 32 bits usan UI Automation en el contenido `DirectUIHWND`.
 - Donde se usa UI Automation, desplazar una ventana en segundo plano la trae
@@ -1031,7 +1039,8 @@ static bool IsClassicScrollViewer(void* self) {
 
 // The native handler is the distance oracle: it steps from the animation's
 // target, the result is read back and the viewer restored before anything
-// paints, so notches keep native line size, page mode and clamping.
+// paints, so notches keep native clamping and page mode; the step itself is
+// repeated up to about a row per line (see below).
 static bool ViewerWheel(void* viewer, void* inputEvent) {
     HWND host;
     if (!DuiWheelHost(&host) || !IsClassicScrollViewer(viewer)) return false;
@@ -1051,12 +1060,18 @@ static bool ViewerWheel(void* viewer, void* inputEvent) {
 
     // Classic viewers step about 10 px a line, under one row a notch in Task
     // Manager. The native step is repeated, keeping its clamping, until a
-    // notch covers about a row (32 DIP) per configured line.
+    // notch covers about a row (32 DIP) per configured line. Page mode keeps
+    // the native step, which pages.
+    UINT setting = 3;
+    SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &setting, 0);
     short delta = *(const short*)((const BYTE*)inputEvent + 0x30);
     UINT dpi = GetDpiForWindow(host);
     int minPx = (int)(std::abs(delta) / (double)WHEEL_DELTA * WheelLines() *
                       MulDiv(32, dpi ? dpi : 96, 96));
-    for (int i = 0; i < 8 && dest != from && std::abs(dest - from) < minPx; i++) {
+    int step = std::abs(dest - from);
+    int repeats = setting != WHEEL_PAGESCROLL && step
+        ? std::clamp((int)std::lround((double)minPx / step) - 1, 0, 8) : 0;
+    for (int i = 0; i < repeats; i++) {
         ((BYTE*)inputEvent)[8] = 0;
         g_svOnInputOrig(viewer, inputEvent);
         int next = g_svGetYOffset(viewer);
