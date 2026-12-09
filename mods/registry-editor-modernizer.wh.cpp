@@ -3794,6 +3794,9 @@ static HMODULE rg_hUxtheme     = nullptr;
 // WM_APP range belongs to it.
 static std::atomic<UINT> g_rgRefreshColorsMessage{0};
 static std::atomic<UINT> g_rgResetDividerMessage{0};
+// Starts the menu theme flush timer on the main window's own thread: SetTimer
+// fails from Windhawk's thread when the mod loads into a running regedit.
+static std::atomic<UINT> g_rgFlushMenuMessage{0};
 
 // One BufferedPaintInit for the themed text composited on the main window's
 // thread (RgCompositeThemeText), instead of one per label: released there by
@@ -5239,6 +5242,11 @@ static LRESULT CALLBACK RgMainSubclassProc(
             SendMessageW(lv, g_rgListRowsMessage, TRUE, 0);
         RedrawWindow(hwnd, nullptr, nullptr,
             RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+        return 0;
+    }
+    if (const UINT flushMsg = g_rgFlushMenuMessage.load(std::memory_order_acquire);
+        flushMsg && msg == flushMsg) {
+        SetTimer(hwnd, kRgFlushMenuTimerId, 1, nullptr);
         return 0;
     }
     if (const UINT resetDividerMsg = g_rgResetDividerMessage.load(std::memory_order_acquire);
@@ -6794,7 +6802,8 @@ static void RgApplyMainStyle(HWND hwnd)
 
     if (dark && rg_SetPreferredAppMode) {
         RgSetAppMode(2);
-        SetTimer(hwnd, kRgFlushMenuTimerId, 1, nullptr);
+        if (const UINT flushMsg = g_rgFlushMenuMessage.load(std::memory_order_acquire))
+            PostMessageW(hwnd, flushMsg, 0, 0);
     }
 
     if (dark) SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr);
@@ -8665,6 +8674,7 @@ BOOL Wh_ModInit()
     }();
     g_rgRefreshColorsMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.RefreshColors");
     g_rgResetDividerMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.ResetDivider");
+    g_rgFlushMenuMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.FlushMenu");
     g_rgListRowsMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.ListRows");
     g_navHoverFadeResetMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.HoverReset");
     RgInitResources();
