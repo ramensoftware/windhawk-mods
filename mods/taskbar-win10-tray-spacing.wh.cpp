@@ -78,9 +78,9 @@ struct OriginalToolbarState {
 };
 
 std::atomic<bool> g_unloading{false};
-volatile LONG     g_wrapButtonId = -1;
-volatile LONG     g_in0464       = 0;
-volatile LONG     g_inNotifySize = 0;
+volatile LONG     g_wrapButtonId   = -1;
+volatile LONG     g_in0464         = 0;
+volatile LONG     g_inNotifySize   = 0;
 HANDLE            g_stopEvent    = nullptr;
 HANDLE            g_retryThread  = nullptr;
 
@@ -305,13 +305,31 @@ void GetButtonDimensions(HWND hToolbar, int& outWidth, int& outHeight) {
     if (outHeight < iconH) outHeight = iconH;
 }
 
+// Computes icon, button, and total comctl32 padding metrics for a tray toolbar.
+// TB_SETPADDING / TBMETRICS use total horizontal and vertical padding (btn - icon).
+void GetToolbarMetricsValues(HWND hToolbar,
+                             bool isOverflow,
+                             int& outIconW,
+                             int& outIconH,
+                             int& outBtnW,
+                             int& outBtnH,
+                             int& outCxPad,
+                             int& outCyPad) {
+    GetToolbarIconSize(hToolbar, outIconW, outIconH);
+    GetButtonDimensions(hToolbar, outBtnW, outBtnH);
+    outCxPad = (outBtnW >= outIconW) ? (outBtnW - outIconW) : 0;
+    outCyPad = (!isOverflow)
+        ? ((outBtnH >= outIconH) ? (outBtnH - outIconH) : 0)
+        : 2;
+}
+
 int GetVisibleButtonCount(HWND hToolbar) {
     int count = static_cast<int>(SendMessage(hToolbar, TB_BUTTONCOUNT, 0, 0));
     int visible = 0;
     for (int i = 0; i < count; i++) {
         TBBUTTON btn{};
         if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
-            if (!(btn.fsState & TBSTATE_HIDDEN)) {
+            if (!(btn.fsState & TBSTATE_HIDDEN) && !(btn.fsStyle & BTNS_SEP) && btn.iBitmap >= 0) {
                 visible++;
             }
         }
@@ -541,7 +559,7 @@ int UpdateRowWrapping(HWND hToolbar) {
     for (int i = 0; i < count && visibleCount < 64; i++) {
         TBBUTTON btn{};
         if (SendMessage(hToolbar, TB_GETBUTTON, i, reinterpret_cast<LPARAM>(&btn))) {
-            if (!(btn.fsState & TBSTATE_HIDDEN)) {
+            if (!(btn.fsState & TBSTATE_HIDDEN) && !(btn.fsStyle & BTNS_SEP) && btn.iBitmap >= 0) {
                 visibleIds[visibleCount] = btn.idCommand;
                 visibleCount++;
             }
@@ -607,13 +625,8 @@ void RelayoutTray(HWND hToolbar) {
         return;
     }
 
-    int iconW, iconH;
-    GetToolbarIconSize(hToolbar, iconW, iconH);
-
-    int btnW, btnH;
-    GetButtonDimensions(hToolbar, btnW, btnH);
-    int cxPad = (btnW >= iconW) ? ((btnW - iconW) / 2) : 0;
-    int cyPad = (btnH >= iconH) ? ((btnH - iconH) / 2) : 0;
+    int iconW, iconH, btnW, btnH, cxPad, cyPad;
+    GetToolbarMetricsValues(hToolbar, false, iconW, iconH, btnW, btnH, cxPad, cyPad);
 
     // 1. Ensure WRAPABLE style (always needed for 2-row layout)
     auto origIt = g_origToolbarStates.find(hToolbar);
@@ -688,32 +701,39 @@ void RelayoutTray(HWND hToolbar) {
             }
         }
 
-        RedrawWindow(hNotify, nullptr, nullptr,
-                     RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
-
-        // 9. If TrayNotifyWnd is wider or narrower than needed for 2-row layout,
-        //    notify Shell_TrayWnd once to recalculate ReBarWindow32 & TrayNotifyWnd bounds.
         int neededNotifyW = ComputeNeededTrayWidth(hNotify, 0);
+        bool notifyNeedsResize = false;
         if (neededNotifyW > 0) {
             RECT rcNotify{};
             GetClientRect(hNotify, &rcNotify);
             int currentNotifyW = rcNotify.right - rcNotify.left;
             int diff = currentNotifyW - neededNotifyW;
             if (diff < 0) diff = -diff;
-            if (diff > 2) {
-                HWND hTrayWnd = GetAncestor(hNotify, GA_ROOT);
-                if (hTrayWnd) {
-                    static LONG  s_lastRequestedNotifyW = -1;
-                    static DWORD s_lastRequestTick      = 0;
-                    DWORD now = GetTickCount();
-                    if (s_lastRequestedNotifyW != neededNotifyW || (now - s_lastRequestTick) > 500) {
-                        s_lastRequestedNotifyW = neededNotifyW;
-                        s_lastRequestTick      = now;
-                        RECT rcTray{};
-                        GetClientRect(hTrayWnd, &rcTray);
-                        PostMessage(hTrayWnd, WM_SIZE, SIZE_RESTORED,
-                                    MAKELPARAM(rcTray.right - rcTray.left, rcTray.bottom - rcTray.top));
-                    }
+            notifyNeedsResize = (diff > 2);
+        }
+
+        // Defer synchronous paint when TrayNotifyWnd is about to resize via Shell_TrayWnd
+        UINT redrawFlags = RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN;
+        if (!notifyNeedsResize) {
+            redrawFlags |= RDW_UPDATENOW;
+        }
+        RedrawWindow(hNotify, nullptr, nullptr, redrawFlags);
+
+        // 9. If TrayNotifyWnd is wider or narrower than needed for 2-row layout,
+        //     notify Shell_TrayWnd once to recalculate ReBarWindow32 & TrayNotifyWnd bounds.
+        if (notifyNeedsResize && neededNotifyW > 0) {
+            HWND hTrayWnd = GetAncestor(hNotify, GA_ROOT);
+            if (hTrayWnd) {
+                static LONG  s_lastRequestedNotifyW = -1;
+                static DWORD s_lastRequestTick      = 0;
+                DWORD now = GetTickCount();
+                if (s_lastRequestedNotifyW != neededNotifyW || (now - s_lastRequestTick) > 500) {
+                    s_lastRequestedNotifyW = neededNotifyW;
+                    s_lastRequestTick      = now;
+                    RECT rcTray{};
+                    GetClientRect(hTrayWnd, &rcTray);
+                    PostMessage(hTrayWnd, WM_SIZE, SIZE_RESTORED,
+                                MAKELPARAM(rcTray.right - rcTray.left, rcTray.bottom - rcTray.top));
                 }
             }
         }
@@ -841,7 +861,7 @@ LRESULT CALLBACK TrayNotifySubclassProc(HWND hWnd,
         case WM_NOTIFY: {
             if (lParam != 0) {
                 auto* hdr = reinterpret_cast<NMHDR*>(lParam);
-                if (hdr->code == PGN_CALCSIZE && !IsVerticalTaskbar(hWnd)) {
+                if (hdr->code == PGN_CALCSIZE) {
                     HWND hPager   = hdr->hwndFrom;
                     HWND hToolbar = FindWindowExW(hPager, nullptr, L"ToolbarWindow32", nullptr);
                     if (hToolbar) {
@@ -1089,6 +1109,14 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             break;
         }
 
+        case TB_SETIMAGELIST: {
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (!isOverflow && LayoutDepthIsZero()) {
+                SetTimer(hWnd, TIMER_ID_TOOLBAR_RELAYOUT, 15, nullptr);
+            }
+            return res;
+        }
+
         case TB_SETROWS: {
             if (!isOverflow) {
                 wParam = MAKEWPARAM(2, FALSE);
@@ -1102,16 +1130,10 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
         }
 
         case TB_SETPADDING: {
-            if (!isOverflow || g_settings.applyToOverflow.load(std::memory_order_relaxed)) {
-                int iconW, iconH;
-                GetToolbarIconSize(hWnd, iconW, iconH);
-                int btnW, btnH;
-                GetButtonDimensions(hWnd, btnW, btnH);
-                int cx = (btnW >= iconW) ? ((btnW - iconW) / 2) : 0;
-                int cy = (!isOverflow)
-                    ? ((btnH >= iconH) ? ((btnH - iconH) / 2) : 0)
-                    : 2;
-                lParam = MAKELPARAM(cx, cy);
+            if (!isOverflow || g_settings.applyToOverflow) {
+                int iconW, iconH, btnW, btnH, cxPad, cyPad;
+                GetToolbarMetricsValues(hWnd, isOverflow, iconW, iconH, btnW, btnH, cxPad, cyPad);
+                lParam = MAKELPARAM(cxPad, cyPad);
             }
             return DefSubclassProc(hWnd, uMsg, wParam, lParam);
         }
@@ -1126,15 +1148,9 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
         }
 
         case TB_SETBUTTONSIZE: {
-            if (!isOverflow || g_settings.applyToOverflow.load(std::memory_order_relaxed)) {
-                int iconW, iconH;
-                GetToolbarIconSize(hWnd, iconW, iconH);
-                int btnW, btnH;
-                GetButtonDimensions(hWnd, btnW, btnH);
-                int cxPad = (btnW >= iconW) ? ((btnW - iconW) / 2) : 0;
-                int cyPad = (!isOverflow)
-                    ? ((btnH >= iconH) ? ((btnH - iconH) / 2) : 0)
-                    : 2;
+            if (!isOverflow || g_settings.applyToOverflow) {
+                int iconW, iconH, btnW, btnH, cxPad, cyPad;
+                GetToolbarMetricsValues(hWnd, isOverflow, iconW, iconH, btnW, btnH, cxPad, cyPad);
                 DefSubclassProc(hWnd, TB_SETBITMAPSIZE, 0, MAKELPARAM(iconW, iconH));
                 DefSubclassProc(hWnd, TB_SETPADDING, 0, MAKELPARAM(cxPad, cyPad));
                 DefSubclassProc(hWnd, TB_SETBUTTONSIZE, 0, 0);
@@ -1144,19 +1160,13 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
         }
 
         case TB_SETMETRICS: {
-            if ((!isOverflow || g_settings.applyToOverflow.load(std::memory_order_relaxed)) && lParam != 0) {
+            if ((!isOverflow || g_settings.applyToOverflow) && lParam != 0) {
                 auto* pMetrics = reinterpret_cast<TBMETRICS*>(lParam);
-                int iconW, iconH;
-                GetToolbarIconSize(hWnd, iconW, iconH);
-                int btnW, btnH;
-                GetButtonDimensions(hWnd, btnW, btnH);
-                int cx = (btnW >= iconW) ? ((btnW - iconW) / 2) : 0;
-                int cy = (!isOverflow)
-                    ? ((btnH >= iconH) ? ((btnH - iconH) / 2) : 0)
-                    : 2;
+                int iconW, iconH, btnW, btnH, cxPad, cyPad;
+                GetToolbarMetricsValues(hWnd, isOverflow, iconW, iconH, btnW, btnH, cxPad, cyPad);
                 if (pMetrics->dwMask & TBMF_PAD) {
-                    pMetrics->cxPad = cx;
-                    pMetrics->cyPad = cy;
+                    pMetrics->cxPad = cxPad;
+                    pMetrics->cyPad = cyPad;
                 }
                 if (pMetrics->dwMask & TBMF_BARPAD) {
                     pMetrics->cxBarPad = 0;
@@ -1203,12 +1213,28 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             return res;
         }
 
+        case WM_SETREDRAW: {
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (wParam && !isOverflow && LayoutDepthIsZero()) {
+                int btnW, btnH;
+                GetButtonDimensions(hWnd, btnW, btnH);
+                LRESULT curSize = DefSubclassProc(hWnd, TB_GETBUTTONSIZE, 0, 0);
+                int prevWrap = static_cast<int>(g_wrapButtonId);
+                UpdateRowWrapping(hWnd);
+                if (LOWORD(curSize) != btnW || HIWORD(curSize) != btnH ||
+                    static_cast<int>(g_wrapButtonId) != prevWrap) {
+                    RelayoutTray(hWnd);
+                }
+            }
+            return res;
+        }
+
         case TB_SETSTATE: {
-            LRESULT oldState = DefSubclassProc(hWnd, TB_GETSTATE, wParam, 0);
+            int visBefore = (!isOverflow && LayoutDepthIsZero()) ? GetVisibleButtonCount(hWnd) : -1;
             if (!isOverflow) {
                 int btnId      = static_cast<int>(wParam);
                 int targetWrap = static_cast<int>(g_wrapButtonId);
-                if (targetWrap > 0) {
+                if (targetWrap >= 0) {
                     if (btnId == targetWrap) {
                         lParam = MAKELPARAM(LOWORD(lParam) | TBSTATE_WRAP, HIWORD(lParam));
                     } else {
@@ -1217,12 +1243,8 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
                 }
             }
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            if (!isOverflow && LayoutDepthIsZero()) {
-                BYTE newState = static_cast<BYTE>(LOWORD(lParam));
-                // If visibility state changed (hidden added or removed), schedule debounced relayout
-                if (oldState != -1 && ((oldState ^ newState) & TBSTATE_HIDDEN)) {
-                    SetTimer(hWnd, TIMER_ID_TOOLBAR_RELAYOUT, 30, nullptr);
-                }
+            if (!isOverflow && LayoutDepthIsZero() && GetVisibleButtonCount(hWnd) != visBefore) {
+                RelayoutTray(hWnd);
             }
             return res;
         }
@@ -1236,6 +1258,38 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
             return res;
         }
 
+        case TB_SETBUTTONINFOA:
+        case TB_SETBUTTONINFOW: {
+            int visBefore = (!isOverflow && LayoutDepthIsZero()) ? GetVisibleButtonCount(hWnd) : -1;
+            if (!isOverflow && lParam != 0) {
+                auto* pbi = reinterpret_cast<TBBUTTONINFOW*>(lParam);
+                if (pbi->dwMask & TBIF_STATE) {
+                    int btnId = static_cast<int>(wParam);
+                    if (pbi->dwMask & TBIF_BYINDEX) {
+                        TBBUTTON btn{};
+                        if (DefSubclassProc(hWnd, TB_GETBUTTON, wParam, reinterpret_cast<LPARAM>(&btn))) {
+                            btnId = btn.idCommand;
+                        } else {
+                            btnId = -1;
+                        }
+                    }
+                    int targetWrap = static_cast<int>(g_wrapButtonId);
+                    if (targetWrap >= 0 && btnId >= 0) {
+                        if (btnId == targetWrap) {
+                            pbi->fsState |= TBSTATE_WRAP;
+                        } else {
+                            pbi->fsState &= ~TBSTATE_WRAP;
+                        }
+                    }
+                }
+            }
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (!isOverflow && LayoutDepthIsZero() && GetVisibleButtonCount(hWnd) != visBefore) {
+                RelayoutTray(hWnd);
+            }
+            return res;
+        }
+
         case TB_AUTOSIZE:
         case TB_HIDEBUTTON:
         case TB_MOVEBUTTON:
@@ -1244,16 +1298,18 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
         case TB_DELETEBUTTON:
         case TB_ADDBUTTONSA:
         case TB_ADDBUTTONSW: {
+            int visBefore = (!isOverflow && LayoutDepthIsZero()) ? GetVisibleButtonCount(hWnd) : -1;
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            if (!isOverflow && LayoutDepthIsZero()) {
-                // Debounce rapid icon mutations into a single clean layout pass
-                SetTimer(hWnd, TIMER_ID_TOOLBAR_RELAYOUT, 10, nullptr);
+            if (!isOverflow && LayoutDepthIsZero() &&
+                (GetVisibleButtonCount(hWnd) != visBefore || uMsg == TB_MOVEBUTTON || uMsg == TB_AUTOSIZE)) {
+                RelayoutTray(hWnd);
             }
             return res;
         }
 
         case WM_WINDOWPOSCHANGING: {
             if (!isOverflow && LayoutDepthIsZero()) {
+                auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
                 int visibleCount = GetVisibleButtonCount(hWnd);
                 if (visibleCount > 1) {
                     int btnW, btnH;
@@ -1261,7 +1317,6 @@ LRESULT CALLBACK TrayToolbarSubclassProc(HWND hWnd,
                     int cols     = (visibleCount + 1) / 2;
                     int taskbarH = GetTaskbarHeight(hWnd);
 
-                    auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
                     pos->flags &= ~(SWP_NOSIZE | SWP_NOMOVE);
                     pos->x  = 0;
                     pos->y  = 0;
@@ -1342,15 +1397,8 @@ void ApplyToolbarSettings(HWND hToolbar, bool isOverflow) {
     }
 
     // 2. Padding & Bitmap size
-    int iconW, iconH;
-    GetToolbarIconSize(hToolbar, iconW, iconH);
-
-    int btnWidth, btnHeight;
-    GetButtonDimensions(hToolbar, btnWidth, btnHeight);
-    int cxPad = (btnWidth >= iconW) ? ((btnWidth - iconW) / 2) : 0;
-    int cyPad = (!isOverflow)
-        ? ((btnHeight >= iconH) ? ((btnHeight - iconH) / 2) : 0)
-        : 2;
+    int iconW, iconH, btnWidth, btnHeight, cxPad, cyPad;
+    GetToolbarMetricsValues(hToolbar, isOverflow, iconW, iconH, btnWidth, btnHeight, cxPad, cyPad);
     SendMessage(hToolbar, TB_SETPADDING, 0, MAKELPARAM(cxPad, cyPad));
     SendMessage(hToolbar, TB_SETBITMAPSIZE, 0, MAKELPARAM(iconW, iconH));
 
@@ -1560,8 +1608,8 @@ void RestoreAllTrayToolbars() {
     g_origToolbarStates.clear();
 
     if (hPrimaryTaskbar) {
-        SendNotifyMessageW(hPrimaryTaskbar, WM_SETTINGCHANGE, 0,
-                           reinterpret_cast<LPARAM>(L"TraySettings"));
+        SendMessageW(hPrimaryTaskbar, WM_SETTINGCHANGE, 0,
+                     reinterpret_cast<LPARAM>(L"TraySettings"));
     }
 }
 
