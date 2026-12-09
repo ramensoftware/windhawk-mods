@@ -17,7 +17,7 @@
 
 **Win Lock** lets you lock **apps, files, and folders** directly from Windows with a **Password**, **PIN**, or **Windows Hello (Fingerprint / Face / PIN)** — instantaneously, without encrypting or copying your files.
 
-![Win Lock Demo](https://raw.githubusercontent.com/deepak-raven/Windhawk-mod/main/20261209-1501-50.2487311.mp4)
+![Win Lock Demo](https://raw.githubusercontent.com/deepak-raven/Windhawk-mod/main/demo.gif)
 
 > **Compatibility:** Tested only on **Windows 11 (64-bit)**. If you have tested it on **Windows 10** and want to share feedback or report issues, please open an issue on the [GitHub Issues page](https://github.com/deepak-raven/Windhawk-mod/issues).
 
