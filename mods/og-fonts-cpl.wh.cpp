@@ -6,6 +6,7 @@
 // @author          AdmXP8
 // @github          https://github.com/AdmXP8
 // @include         explorer.exe
+// @architecture    x86-64
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -143,24 +144,19 @@ static HRESULT LoadUIFile_hook(HINSTANCE hModule, INT_PTR id, PWSTR* ppszOut) {
     return hr;
 }
 
+static HMODULE g_fontextModule;
+
 BOOL Wh_ModInit() {
-    Wh_Log(L"fonts-cpl-restore v1.0: init");
+    Wh_Log(L"og-fonts-cpl: init");
     LoadSettings();
 
-    /*fontext dll loaded*/
-    HMODULE module = LoadLibraryExW(L"fontext.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) {
+    g_fontextModule = LoadLibraryExW(L"fontext.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!g_fontextModule) {
         Wh_Log(L"LoadLibraryExW(fontext.dll) failed, error %lu", GetLastError());
-        return TRUE;
+        return FALSE;
     }
 
-    HMODULE pinned = nullptr;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"fontext.dll", &pinned)) {
-        Wh_Log(L"fontext.dll loaded at %p and pinned", module);
-    } else {
-        Wh_Log(L"WARNING: could not pin fontext.dll, error %lu", GetLastError());
-    }
-        WindhawkUtils::SYMBOL_HOOK fontextDllhooks[] = {
+    WindhawkUtils::SYMBOL_HOOK fontextDllHooks[] = {
         {
             {LR"(public: virtual long __cdecl CFontFolderBase::GetDescription(unsigned short * *))"},
             (void**)&GetDescription_orig,
@@ -173,12 +169,22 @@ BOOL Wh_ModInit() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(module, fontextDllhooks, ARRAYSIZE(fontextDllhooks))) {
+    if (!WindhawkUtils::HookSymbols(g_fontextModule, fontextDllHooks, ARRAYSIZE(fontextDllHooks))) {
         Wh_Log(L"Failed to hook fontext.dll symbols");
+        FreeLibrary(g_fontextModule);
+        g_fontextModule = nullptr;
         return FALSE;
     }
+
     Wh_Log(L"hooks set");
     return TRUE;
+}
+
+void Wh_ModUninit() {
+    if (g_fontextModule) {
+        FreeLibrary(g_fontextModule);
+        g_fontextModule = nullptr;
+    }
 }
 
 void Wh_ModSettingsChanged() {
