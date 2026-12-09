@@ -16960,8 +16960,11 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     const int effectiveDelay = EffectiveShowDelay(sticky, touchpadInvocation);
     g_backdropRevealWaiting = false;
     g_backdropRevealStartTick = 0;
-    // Blur-enabled sessions always use the hidden, cancellable reveal path.
-    if (effectiveDelay > 0 || touchpadInvocation || BackdropBlurEnabled()) {
+    const bool immediateKeyboard = !touchpadInvocation &&
+                                   !g_settings.rapidSwitching &&
+                                   g_settings.showDelay == 0;
+    if (effectiveDelay > 0 || touchpadInvocation ||
+        (BackdropBlurEnabled() && !immediateKeyboard)) {
         g_isPendingShow = true;
         g_isVisible = false;
         g_keyboardPendingForegroundHandoffSucceeded = false;
