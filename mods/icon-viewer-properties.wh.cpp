@@ -29,7 +29,7 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 - **Export All...**: Extracts all icon groups from the file into a chosen folder as `.ico` files.
 
 ### Third-Party File Managers
-By default, this mod only targets `explorer.exe`. To use the **Icons** tab in third-party file managers (such as Directory Opus, Total Commander, etc.), open the mod's **Advanced** tab in Windhawk and add the file manager's executable name (e.g. `dopus.exe`) to **Custom process inclusion list**.
+By default, this mod only targets `explorer.exe`. To use the **Icons** tab in 64-bit third-party file managers or other programs, open the mod's **Advanced** tab in Windhawk and add the executable name (e.g. `dopus.exe` for Directory Opus or `TOTALCMD64.EXE` for 64-bit Total Commander) to **Custom process inclusion list**.
 */
 // ==/WindhawkModReadme==
 
