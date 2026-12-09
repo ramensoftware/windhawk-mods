@@ -14166,6 +14166,7 @@ static HANDLE g_startMenuBootThread = nullptr;
 static void TryHookStartMenuModule(HMODULE hMod) {
   if (!hMod || g_unloading.load()) return;
   if (g_startMenuDllHooked.exchange(true)) return;
+  // StartMenu.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {{
       {
           LR"(ContextMenuSorter::Sort)",
@@ -14179,6 +14180,7 @@ static void TryHookStartMenuModule(HMODULE hMod) {
   }};
   bool ok = WindhawkUtils::HookSymbols(hMod, hooks, ARRAYSIZE(hooks));
   if (!ok || !Orig_StartMenu_ContextSorter_Sort) {
+    // StartMenu.dll
     WindhawkUtils::SYMBOL_HOOK mangledHooks[] = {{
         {
             LR"(?Sort@ContextMenuSorter@@QEBA?AU?$IVectorView@UMenuItem@UI@WindowsUdk@winrt@@@Collections@Foundation@Windows@winrt@@AEBUResourceResolver@StartMenu@6@AEBUCoreDispatcher@Core@UI@56@AEBULauncherTelemetryDataAggregation@86@AEBU23456@_NAEBUIInspectable@456@AEBV?$vector@UMenuItem@UI@WindowsUdk@winrt@@V?$allocator@UMenuItem@UI@WindowsUdk@winrt@@@std@@@std@@@Z)",
@@ -15841,6 +15843,7 @@ static void TryHookJumpViewUiModule(HMODULE hMod) {
     }
   }
 
+  // JumpViewUI.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {
       {
           {
@@ -16276,6 +16279,7 @@ static void InitExplorerTaskbarHooks() {
   HMODULE hTb = GetModuleHandleW(L"taskbar.dll");
   if (!hTb) return;
   if (g_taskbarDllHooked.exchange(true)) return;
+  // taskbar.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {
       {
           {
@@ -16736,6 +16740,7 @@ static void InitBrowseObjectHook() {
   HMODULE expFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (expFrame) {
+    // ExplorerFrame.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {
