@@ -10917,6 +10917,7 @@ std::mutex g_notifLock;
 std::deque<NotifItem> g_notifQ;
 std::atomic<HWND> g_notifWnd{nullptr};
 std::atomic<bool> g_notifDbOk{false};
+std::atomic<bool> g_notifRing{false};  // A new toast wants the sound.
 HANDLE g_notifStop = nullptr, g_notifThread = nullptr;
 HWINEVENTHOOK g_notifHook = nullptr;
 const float kNotifW = 380, kNotifH = 88;
@@ -11237,7 +11238,6 @@ bool NotchNextNotif() {
         }
     }
     g_notch.nfUntil = GetTickCount64() + 6000;
-    NotifPlaySound(it);
     NotchZOrder();
     NotchAnimate();
     return true;
@@ -11400,32 +11400,36 @@ bool NfParse(std::wstring const& x, NotifItem& it) {
 
 // Whether Windows would show a banner for this app: notifications and the
 // app's banners on.
-bool NfBannerAllowed(std::wstring const& aumid) {
+int NfBannerAllowed(std::wstring const& aumid) {
     DWORD v = 1, n = sizeof(v);
     if (RegGetValueW(HKEY_CURRENT_USER,
                      L"Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
                      L"ToastEnabled", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS &&
         !v) {
-        return false;
+        return 0;
     }
     std::wstring key =
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\" + aumid;
+    int result = 2;
     for (PCWSTR name : {L"Enabled", L"ShowBanner"}) {
         v = 1;
         n = sizeof(v);
         if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_DWORD, nullptr, &v,
                          &n) == ERROR_SUCCESS &&
             !v) {
-            return false;
+            if (name[0] == L'E') {
+                return 0;  // Notifications off for the app.
+            }
+            result = 1;  // Banners off: the notification center only, still with a sound.
         }
     }
     // Do not disturb, presentations and full-screen games: no banner.
     QUERY_USER_NOTIFICATION_STATE qs = QUNS_ACCEPTS_NOTIFICATIONS;
     if (SUCCEEDED(SHQueryUserNotificationState(&qs)) && qs != QUNS_ACCEPTS_NOTIFICATIONS &&
         qs != QUNS_APP) {
-        return false;
+        return 0;
     }
-    return true;
+    return result;
 }
 
 DWORD WINAPI NotifWorker(LPVOID) {
@@ -11478,8 +11482,16 @@ DWORD WINAPI NotifWorker(LPVOID) {
             };
             NotifItem it;
             it.aumid = NfWide(blob(2));
-            if (it.aumid.empty() || !NfBannerAllowed(it.aumid) ||
-                !NfParse(NfWide(blob(1)), it)) {
+            const int allow = it.aumid.empty() ? 0 : NfBannerAllowed(it.aumid);
+            if (!allow) {
+                continue;
+            }
+            const std::wstring payload = NfWide(blob(1));
+            if (payload.find(L"silent=\"true\"") == std::wstring::npos) {
+                g_notifRing = true;
+                posted = true;
+            }
+            if (allow < 2 || !NfParse(payload, it)) {
                 continue;
             }
             std::lock_guard<std::mutex> lock(g_notifLock);
@@ -12854,6 +12866,9 @@ void NotchAction(int act) {
 
 LRESULT CALLBACK NotchWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == kWmNotif) {
+        if (g_notifRing.exchange(false)) {
+            NotifPlaySound(NotifItem{});
+        }
         if (!g_notch.open && g_notch.nfUntil <= GetTickCount64()) {
             NotchNextNotif();
         }
