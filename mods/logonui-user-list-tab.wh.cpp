@@ -31,12 +31,10 @@ It works everywhere `LogonUI.exe` is shown: the first sign-in after boot,
 
 ## Required Windhawk setting
 
-`LogonUI.exe` is a critical system process, and Windhawk skips those by default.
-Open **Windhawk → Settings → Advanced settings** and turn off **Exclude critical
-system processes**, then save. Without it the mod is never loaded.
-
-Windhawk's engine is then loaded into all critical system processes, while this
-mod itself only runs in `LogonUI.exe`.
+`LogonUI.exe` is a critical system process, so Windhawk doesn't inject into it
+by default. Open **Windhawk → Settings → Advanced settings → More advanced
+settings**, add `LogonUI.exe` to the **Process inclusion list**, and save.
+Without it the mod is never loaded.
 
 ## How it works
 
@@ -44,10 +42,12 @@ The user list is `LogonUX.UsersListView`, a XAML `ListView` from
 `Windows.UI.Logon.dll`. `ListView` defaults to `TabNavigation="Once"`; the mod
 sets it to `Local` on every instance it finds.
 
-The mod waits for the `LogonUI Logon Window`, starts a 500 ms timer on its UI
-thread and walks the XAML tree from `Window.Current`, so it also catches lists
-that LogonUI recreates, and a `LogonUI.exe` that was already running before the
-Windhawk service started.
+Every 500 ms a thread of the mod finds the `LogonUI Logon Window` and runs a
+scan on its UI thread, walking the XAML tree from `Window.Current`. That also
+catches lists that LogonUI recreates, and a `LogonUI.exe` that was already
+running before the Windhawk service started. Nothing of the mod stays scheduled
+on LogonUI's thread, so disabling or updating the mod while the PC is locked is
+safe.
 
 ## Safety
 
@@ -57,8 +57,6 @@ Mode: Windhawk does not run there, and the mod can be disabled.
 Tested on Windows 11 25H2 (build 26200).
 */
 // ==/WindhawkModReadme==
-
-#include <windhawk_utils.h>
 
 #undef GetCurrentTime
 
@@ -73,21 +71,22 @@ Tested on Windows 11 25H2 (build 26200).
 
 namespace wux = winrt::Windows::UI::Xaml;
 
-constexpr UINT kScanIntervalMs = 500;
+constexpr DWORD kScanIntervalMs = 500;
+constexpr DWORD kFindIntervalMs = 200;
+constexpr UINT kSendTimeoutMs = 5000;
 constexpr PCWSTR kLogonWindowClass = L"LogonUI Logon Window";
 constexpr PCWSTR kUsersListClass = L"LogonUX.UsersListView";
 
 ////////////////////////////////////////////////////////////////////////////////
 // Tree walk (UI thread only)
 
-bool FixUsersList(wux::Controls::Control const& control) {
+void FixUsersList(wux::Controls::Control const& control) {
     auto mode = control.TabNavigation();
     if (mode == wux::Input::KeyboardNavigationMode::Local) {
-        return false;
+        return;
     }
     control.TabNavigation(wux::Input::KeyboardNavigationMode::Local);
     Wh_Log(L"UsersListView: TabNavigation %d -> Local", static_cast<int>(mode));
-    return true;
 }
 
 void Walk(wux::DependencyObject const& node, int depth) {
@@ -127,15 +126,11 @@ void ScanOnUiThread() try {
 ////////////////////////////////////////////////////////////////////////////////
 // Running code on the window's thread
 
-UINT_PTR g_timerId;
-HWND g_logonWnd;
-
-void CALLBACK TimerProc(HWND, UINT, UINT_PTR, DWORD) {
-    ScanOnUiThread();
-}
-
 using RunProc = void (*)();
 
+// Runs proc on hWnd's thread through a temporary thread-scoped hook. Nothing
+// stays installed on that thread once this returns: the hook is removed even
+// if the send times out, and a message processed after that finds no hook.
 bool RunFromWindowThread(HWND hWnd, RunProc proc) {
     static const UINT msg =
         RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
@@ -166,10 +161,12 @@ bool RunFromWindowThread(HWND hWnd, RunProc proc) {
         return false;
     }
 
-    SendMessageTimeout(hWnd, msg, 0, reinterpret_cast<LPARAM>(proc),
-                       SMTO_NORMAL, 10000, nullptr);
+    LRESULT sent = SendMessageTimeout(hWnd, msg, 0,
+                                      reinterpret_cast<LPARAM>(proc),
+                                      SMTO_NORMAL | SMTO_ABORTIFHUNG,
+                                      kSendTimeoutMs, nullptr);
     UnhookWindowsHookEx(hook);
-    return true;
+    return sent != 0;
 }
 
 HWND FindLogonWindow() {
@@ -194,30 +191,27 @@ HWND FindLogonWindow() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Startup: wait for the sign-in window, then start the timer on its thread
+// Scan thread: drives the interval and runs each scan on the UI thread, so
+// Wh_ModUninit only has to stop and join it.
 
 HANDLE g_stopEvent;
-HANDLE g_startThread;
+HANDLE g_scanThread;
 
-DWORD WINAPI StartThreadProc(LPVOID) {
-    // The window shows up a fraction of a second after LogonUI starts; if the
-    // mod was loaded into an already running LogonUI, it is there right away.
-    for (int attempt = 0; attempt < 3000; attempt++) {
-        HWND hWnd = FindLogonWindow();
-        if (hWnd) {
-            g_logonWnd = hWnd;
-            Wh_Log(L"Found the sign-in window %p", hWnd);
-            RunFromWindowThread(hWnd, [] {
-                g_timerId = SetTimer(nullptr, 0, kScanIntervalMs, TimerProc);
-                ScanOnUiThread();
-            });
-            return 0;
+DWORD WINAPI ScanThreadProc(LPVOID) {
+    HWND hWnd = nullptr;
+    DWORD waitMs = 0;
+    while (WaitForSingleObject(g_stopEvent, waitMs) == WAIT_TIMEOUT) {
+        if (!hWnd || !IsWindow(hWnd)) {
+            hWnd = FindLogonWindow();
+            if (hWnd) {
+                Wh_Log(L"Found the sign-in window %p", hWnd);
+            }
         }
-        if (WaitForSingleObject(g_stopEvent, 200) == WAIT_OBJECT_0) {
-            return 0;
+        if (hWnd && !RunFromWindowThread(hWnd, ScanOnUiThread)) {
+            Wh_Log(L"Scan wasn't run this tick");
         }
+        waitMs = hWnd ? kScanIntervalMs : kFindIntervalMs;
     }
-    Wh_Log(L"Gave up waiting for the sign-in window");
     return 0;
 }
 
@@ -228,30 +222,21 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-    g_startThread =
-        CreateThread(nullptr, 0, StartThreadProc, nullptr, 0, nullptr);
+    g_scanThread =
+        CreateThread(nullptr, 0, ScanThreadProc, nullptr, 0, nullptr);
 }
 
 void Wh_ModUninit() {
     Wh_Log(L">");
 
-    if (g_startThread) {
+    if (g_scanThread) {
         SetEvent(g_stopEvent);
-        WaitForSingleObject(g_startThread, INFINITE);
-        CloseHandle(g_startThread);
-        g_startThread = nullptr;
+        WaitForSingleObject(g_scanThread, INFINITE);
+        CloseHandle(g_scanThread);
+        g_scanThread = nullptr;
     }
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
-    }
-
-    // The timer belongs to the window's thread, so it is stopped there too;
-    // otherwise TimerProc could fire after the DLL is unloaded.
-    if (g_timerId && g_logonWnd && IsWindow(g_logonWnd)) {
-        RunFromWindowThread(g_logonWnd, [] {
-            KillTimer(nullptr, g_timerId);
-            g_timerId = 0;
-        });
     }
 }
