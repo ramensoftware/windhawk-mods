@@ -17,33 +17,31 @@
 A customizable Windows 11 desktop clock widget with layered topographic waves, Frosted Acrylic glass, wallpaper-adaptive colors, animated weather, and interactive cartoon scenes.
 
 ## Clock Faces & Peek Mode
-Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview any second face for `1–10s`):
-- **Analog (Minimalist Pills)** — Clean pill markers with Off, Ticking, or Smooth Sweep second hand.
-- **Digital (Stacked / Inline)** — Crisp `HH / MM` or `HH:MM` with 12h/24h support.
-- **Retro Flip Clock** — Split-flap cards with animated flip transitions.
-- **Orbital Ring (Bauhaus)**, **Dot-Matrix LED**, **Roman Numeral Analog**, **Minimalist Word Clock**, and **24h Horizon Sun/Moon Arc**.
+- **8 Clock Faces:** **Analog (Minimalist Pills)** (`Off` / `Ticking` / `Smooth Sweep` second hand), **Digital** (`Stacked` or `Inline`, `12h`/`24h`), **Retro Flip**, **Orbital Ring (Bauhaus)**, **Dot-Matrix LED**, **Roman Numeral**, **Minimalist Word Clock**, and **24h Horizon Sun/Moon Arc**.
+- **Per-Face Height Offset:** Independently adjust each clock face vertically (`-25%` to `+25%`).
+- **Double-Click Peek:** Preview any chosen second face for `2–8s` (or set to `Off`).
 
 ## Visual Styles, Colors & Typography
-- **3 Glass/Surface Styles:** Frosted Acrylic (Win11 blur + noise grain), Translucent Dial + Solid Waves, and Solid Matte.
-- **7 Color Palettes:** Wallpaper-Adaptive (Auto), Monochrome, Nordic Slate, Matcha Sage, Warm Terracotta, Obsidian Gold, or Custom Hex.
+- **3 Surface Styles:** Frosted Acrylic (Win11 blur + grain), Translucent Dial + Solid Waves, and Solid Matte.
+- **Color Palettes & Blue Waves:** Wallpaper-Adaptive (Auto), Monochrome, Nordic Slate, Matcha Sage, Warm Terracotta, Obsidian Gold, Custom Hex, plus **Blue Waves** (locks waves to day/night ocean blue shades).
 - **3 Lower Layouts:** Artistic Waves + Day & Date, Clean Frosted Day & Date, or Sculptural Waves Only.
 - **5 Wave Animations:** Static, Slow Parallax Drift, Audio-Reactive (WASAPI), Cursor Hover Ripple, and Time-Synced Second Tide.
-- **Full Text Styling:** Separate Weekday/Month/Year formats, uppercase/title/lowercase, 6 material effects (Classic, Gradient, Neon, Extruded, Engraved, Frosted), outline borders, and auto per-band high contrast.
+- **Typography:** Separate Weekday/Month/Year formats, casing, 6 text material effects (Classic, Gradient, Neon, Extruded, Engraved, Frosted), outline borders, and auto per-band high contrast.
 
 ## Interactive Scenes, Weather & Reflections
-- **Water Props:** Sailboat, Cruise Ship, Paper Boat, Surfer, Drift Message Bottle, Jumping Fish, Pirate Ship, Whale, Underwater Submarine (periscope scan on click/hover), Buoy, Rubber Duck, and Swimmer.
-- **Shoreline Props:** City Skyline (daytime traffic/turbine/crane vs. nighttime twinkling windows, beacons & fireworks), Animated Beach & People (with kite flyer), and Coastal Lighthouse (6 PM–6 AM beam).
-- **Sky Props & Atmosphere:** Drifting Clouds, Kite, Flock of Birds, Propeller Airplane, White & Blue Hot Air Balloon, Flying Seagull, plus **Auto Day / Night / Golden Hour** Sun, Crescent Moon & Stars.
-- **Atmospheric Weather:** **Sunny / Moonlit** (adapts to Day / Night Sky Atmosphere), **Rain** (with wave splashes), **Snow**, **Storm** (rain + lightning; Surfer & Swimmer take shelter on the shore), and **Random** (auto-cycles with `10–3600s` or randomized duration). Optional weather-prop interaction changes cloud shapes/colors and boat motion.
-- **Water Reflections & Layer Controls:** Optional Shoreline Reflections on Wave 1, Sun/Moon Reflection on Wave 2, independent layer opacities (`Sky`, `Sky Atmosphere`, `Shoreline`, `Water`, `Weather`), per-prop travel directions, and **Keep Clock Face Clear**.
-- **Visual Click/Hover Feedback:** Clicking Sky, Shoreline, or Water triggers zone-targeted prop animations with a visual tap ring (no sound).
+- **Shoreline Prop 1:** **Animated Beach & People** — unique daytime (umbrella, volleyball, sandcastle, crab, jogger, kite flyer) vs. nighttime (tiki torches, bonfire with marshmallow-toasting friends, bioluminescent foam) scenes that react to Rain, Storm, Snow, and Sunny/Moonlit weather.
+- **Shoreline Prop 2:** **City Skyline**, **Twin-Tower Bridge** (day traffic/cyclists vs. night headlights & fireworks), or **Coastal Forest** (daytime wood-chopping cabin man & forest animals vs. nighttime bonfire & perched owl; reacts to rain/storm/snow).
+- **Coastal Lighthouse:** Anchored behind Wave 1 (left or right cliff) with a 6 PM–6 AM rotating beam.
+- **Sky & Water Props:** Clouds, Kite, Flock of Birds, Propeller Airplane, Hot Air Balloon, Flying Seagull, Sailboat, Cruise Ship, Paper Boat, Surfer, Message Bottle, Jumping Fish, Pirate Ship, Whale, Underwater Submarine, Buoy, Rubber Duck, and Swimmer.
+- **Day / Night Sky Atmosphere:** Auto, Always Day, Always Night, or Off (Sun, Crescent Moon, Stars, Golden Hour). Props, shoreline scenes, waves, and reflections follow this setting.
+- **Atmospheric Weather:** **Sunny / Moonlit**, **Rain** (with wave splashes), **Snow**, **Storm** (rain + lightning), and **Random** (`10–3600s` or randomized duration), with optional weather-prop interaction.
+- **Reflections & Layer Controls:** Shoreline Reflections on Wave 1, Sun/Moon Reflection on Wave 2, independent layer opacities, per-prop directions, **Keep Clock Face Clear**, and visual tap feedback (no sound).
 
 ## Quick Controls
-- **Right-Click Menu:** Every setting is accessible directly from the widget's context menu.
-- **Drag:** Move the clock anywhere (unless **Lock Position** is enabled).
-- **Double-Click:** Trigger **Peek Clock**.
+- **Right-Click Menu:** Access every setting directly from the widget.
+- **Drag / Double-Click:** Move anywhere (unless **Lock Position** is on) or trigger **Peek Clock**.
 - **Mouse Wheel:** `Ctrl + Scroll` (Width), `Shift + Scroll` (Opacity), `Alt + Scroll` (Acrylic Blur).
-- **Multi-Monitor & Smart Pause:** Per-monitor DPI scaling, Click-Through Ghost Mode, Pin to Desktop, and Fullscreen Auto-Pause.
+- **Display & Utility:** Multi-monitor & per-DPI scaling, Click-Through Ghost Mode, Pin to Desktop, and Fullscreen Auto-Pause.
 */
 // ==/WindhawkModReadme==
 
@@ -91,50 +89,50 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - clockHeightAnalogPct: 0
   $name: "Clock Height Offset: Analog (%)"
   $description: Move the Analog clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightDigitalPct: 0
   $name: "Clock Height Offset: Digital (%)"
   $description: Move the Digital clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightFlipPct: 0
   $name: "Clock Height Offset: Retro Flip (%)"
   $description: Move the Retro Flip clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightOrbitalPct: 0
   $name: "Clock Height Offset: Orbital Ring (%)"
   $description: Move the Orbital Ring clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightDotMatrixPct: 0
   $name: "Clock Height Offset: Dot-Matrix LED (%)"
   $description: Move the Dot-Matrix LED clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightRomanPct: 0
   $name: "Clock Height Offset: Roman Numeral (%)"
   $description: Move the Roman Numeral clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightWordPct: 0
   $name: "Clock Height Offset: Word Clock (%)"
   $description: Move the Word Clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - clockHeightHorizonPct: 0
   $name: "Clock Height Offset: 24h Horizon (%)"
   $description: Move the 24h Horizon clock face upward (-) or downward (+) in % of widget height (-25 to 25).
-  $min: -25
-  $max: 25
+#!   $min: -25
+#!   $max: 25
 
 - bottomContent: wave_date
   $name: Lower Section Layout
@@ -189,26 +187,26 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - blurStrength: 65
   $name: Acrylic Blur & Frost (%)
   $description: Controls frosted glass blur and tint strength in Acrylic and Translucent Dial modes (0 to 100).
-  $min: 0
-  $max: 100
+#!   $min: 0
+#!   $max: 100
 
 - clockWidth: 250
   $name: Clock Width (DIPs)
   $description: Base width of the clock body in device-independent pixels (scaled automatically per monitor DPI).
-  $min: 140
-  $max: 600
+#!   $min: 140
+#!   $max: 600
 
 - opacity: 255
   $name: Overall Opacity
   $description: Transparency of the clock widget (50 to 255).
-  $min: 50
-  $max: 255
+#!   $min: 50
+#!   $max: 255
 
 - shadowIntensity: 100
   $name: Shadow Intensity (%)
   $description: Controls the strength of outer, wave, and hand shadows (0 to 150).
-  $min: 0
-  $max: 150
+#!   $min: 0
+#!   $max: 150
 
 - secondHandMode: sweep
   $name: Second Hand
@@ -229,8 +227,8 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - textScale: 100
   $name: Text Scale (%)
   $description: Scale Digital Clock and Day/Date typography independently (70 to 140).
-  $min: 70
-  $max: 140
+#!   $min: 70
+#!   $max: 140
 
 - textColorMode: auto
   $name: Text Color Mode
@@ -247,14 +245,14 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - textOpacity: 100
   $name: Text Fill Opacity (%)
   $description: Fill opacity for all texts (set to 0 for hollow outline-only text when Text Border Width > 0).
-  $min: 0
-  $max: 100
+#!   $min: 0
+#!   $max: 100
 
 - textBorderWidth: 0
   $name: Text Border Width (px)
   $description: Outline thickness around all texts (0 = no border, 1 to 6 = crisp outline).
-  $min: 0
-  $max: 6
+#!   $min: 0
+#!   $max: 6
 
 - textBorderColorMode: auto
   $name: Text Border Color Mode
@@ -360,44 +358,44 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - peekDurationMs: 3500
   $name: Double-Click Peek Duration (ms)
   $description: How long double-clicking shows the opposite clock mode (1000 to 10000 ms).
-  $min: 1000
-  $max: 10000
+#!   $min: 1000
+#!   $max: 10000
 
 - aspectRatioPct: 192
   $name: Card Aspect Ratio (% Height/Width)
   $description: Proportions of the clock card (100 = square, 192 = classic tall slab, 230 = extra tall).
-  $min: 100
-  $max: 240
+#!   $min: 100
+#!   $max: 240
 
 - cornerRadiusPct: 11
   $name: Corner Radius (% of Width)
   $description: Roundness of the clock card corners (0 = sharp, 11 = classic, 50 = pill/circle).
-  $min: 0
-  $max: 50
+#!   $min: 0
+#!   $max: 50
 
 - waveAmplitudePct: 100
   $name: Wave Amplitude (%)
   $description: Height of the wave crests (0 = flat horizon, 100 = classic, 200 = dramatic).
-  $min: 0
-  $max: 200
+#!   $min: 0
+#!   $max: 200
 
 - waveSpeedPct: 100
   $name: Wave Animation Speed (%)
   $description: Speed multiplier for animated wave modes (25 to 300).
-  $min: 25
-  $max: 300
+#!   $min: 25
+#!   $max: 300
 
 - propScalePct: 100
   $name: Props Size (%)
   $description: Overall size of cartoon wave and sky props (60 to 160).
-  $min: 60
-  $max: 160
+#!   $min: 60
+#!   $max: 160
 
 - propSpeedPct: 100
   $name: Props Speed (%)
   $description: Animation speed for boats, fish, birds, kite, and airplane (25 to 250).
-  $min: 25
-  $max: 250
+#!   $min: 25
+#!   $max: 250
 
 - interactiveProps: true
   $name: Interactive Props (Click & Hover)
@@ -430,23 +428,23 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - propWaterCount: 1
   $name: Water Props Repeat Count (1-3)
   $description: Spawn multiple staggered copies of moving water props.
-  $min: 1
-  $max: 3
+#!   $min: 1
+#!   $max: 3
 
 - propFishCount: 3
   $name: Jumping Fish School Count (1-4)
-  $min: 1
-  $max: 4
+#!   $min: 1
+#!   $max: 4
 
 - propBirdsCount: 3
   $name: Flock of Birds Count (1-6)
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propCloudsCount: 3
   $name: Drifting Clouds Count (1-4)
-  $min: 1
-  $max: 4
+#!   $min: 1
+#!   $max: 4
 
 - skyAtmosphere: auto
   $name: Day / Night Sky Atmosphere
@@ -461,57 +459,57 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
   $name: "Water Prop: Sailboat"
 - propSailboatWave: 2
   $name: "Sailboat Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propCruise: false
   $name: "Water Prop: Cruise Ship"
 - propCruiseWave: 2
   $name: "Cruise Ship Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propPaperBoat: false
   $name: "Water Prop: Paper Boat"
 - propPaperBoatWave: 1
   $name: "Paper Boat Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propSurfer: true
   $name: "Water Prop: Surfer"
 - propSurferWave: 1
   $name: "Surfer Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propBottle: false
   $name: "Water Prop: Drift Message Bottle"
 - propBottleWave: 2
   $name: "Bottle Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propFish: false
   $name: "Water Prop: Jumping Fish"
 - propFishWave: 1
   $name: "Jumping Fish Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propPirateShip: true
   $name: "Water Prop: Pirate Ship"
 - propPirateShipWave: 2
   $name: "Pirate Ship Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propWhale: true
   $name: "Water Prop: Whale"
 - propWhaleWave: 3
   $name: "Whale Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propLighthouse: false
   $name: "Shoreline Prop: Coastal Lighthouse"
@@ -541,71 +539,71 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
   $name: "Water Prop: Submarine"
 - propSubmarineWave: 3
   $name: "Submarine Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propBuoy: false
   $name: "Water Prop: Buoy"
 - propBuoyWave: 1
   $name: "Buoy Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propDuck: false
   $name: "Water Prop: Rubber Duck"
 - propDuckWave: 1
   $name: "Rubber Duck Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propSeagull: false
   $name: "Wave/Sky Prop: Flying Seagull"
 - propSeagullWave: 1
   $name: "Seagull Above Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propSwimmer: false
   $name: "Water Prop: Swimmer"
 - propSwimmerWave: 1
   $name: "Swimmer Wave Layer (1-6)"
-  $min: 1
-  $max: 6
+#!   $min: 1
+#!   $max: 6
 
 - propKite: false
   $name: "Sky Prop: Kite"
 - propKiteHeight: 22
   $name: "Kite Sky Height (%)"
-  $min: 8
-  $max: 52
+#!   $min: 8
+#!   $max: 52
 
 - propBirds: false
   $name: "Sky Prop: Flock of Birds"
 - propBirdsHeight: 16
   $name: "Birds Sky Height (%)"
-  $min: 8
-  $max: 52
+#!   $min: 8
+#!   $max: 52
 
 - propPlane: false
   $name: "Sky Prop: Propeller Airplane"
 - propPlaneHeight: 14
   $name: "Airplane Sky Height (%)"
-  $min: 8
-  $max: 52
+#!   $min: 8
+#!   $max: 52
 
 - propBalloon: true
   $name: "Sky Prop: Hot Air Balloon"
 - propBalloonHeight: 10
   $name: "Hot Air Balloon Sky Height (%)"
-  $min: 8
-  $max: 52
+#!   $min: 8
+#!   $max: 52
 
 - propClouds: true
   $name: "Sky Prop: Drifting Clouds"
 - propCloudsHeight: 15
   $name: "Clouds Sky Height (%)"
-  $min: 8
-  $max: 52
+#!   $min: 8
+#!   $max: 52
 
 - weatherMode: random
   $name: "Atmospheric Weather Layer"
@@ -621,8 +619,8 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - weatherDurationSec: 60
   $name: "Random Weather Duration (Seconds)"
   $description: Only applies when Atmospheric Weather Layer is set to Random — sets how many seconds each weather stays before changing (10-3600).
-  $min: 10
-  $max: 3600
+#!   $min: 10
+#!   $max: 3600
 
 - weatherRandomTime: true
   $name: "Randomize Weather Duration (10-3600s)"
@@ -643,32 +641,32 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - skyPropOpacityPct: 90
   $name: "Sky Props Opacity (%)"
   $description: Opacity for clouds, kite, birds, plane, and balloon (40-100).
-  $min: 40
-  $max: 100
+#!   $min: 40
+#!   $max: 100
 
 - skyAtmosOpacityPct: 100
   $name: "Day / Night Sky Atmosphere Opacity (%)"
   $description: Separate opacity for Sun, Moon, Stars, and Golden Hour sky glow (20-100).
-  $min: 20
-  $max: 100
+#!   $min: 20
+#!   $max: 100
 
 - shorePropOpacityPct: 90
   $name: "Shoreline Props Opacity (%)"
   $description: Opacity for city skyline, beach, and coastal lighthouse (40-100).
-  $min: 40
-  $max: 100
+#!   $min: 40
+#!   $max: 100
 
 - waterPropOpacityPct: 90
   $name: "Water Props Opacity (%)"
   $description: Opacity for boats, surfer, swimmer, fish, whale, submarine, buoy, duck, and seagull (40-100).
-  $min: 40
-  $max: 100
+#!   $min: 40
+#!   $max: 100
 
 - weatherOpacityPct: 100
   $name: "Weather Opacity (%)"
   $description: Opacity for rain, snow, and storm effects (40-100).
-  $min: 40
-  $max: 100
+#!   $min: 40
+#!   $max: 100
 
 - propSailboatDir: auto
   $name: "Sailboat Direction"
@@ -730,8 +728,8 @@ Choose from **8 clock faces** (plus **Double-Click Peek** to temporarily preview
 - monitorNumber: 1
   $name: Specific Monitor Number
   $description: 1-based monitor index when Monitor Placement is set to Specific Monitor.
-  $min: 1
-  $max: 16
+#!   $min: 1
+#!   $max: 16
 
 - posX: 120
   $name: Position Offset X (px)
@@ -10160,12 +10158,43 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
             g_settings.blueWaves = !g_settings.blueWaves;
             SaveIntOverride(L"ov_blueWaves", g_settings.blueWaves ? 1 : 0);
             RenderAllClocks(); break;
-        case IDM_WEATHER_OFF:    g_settings.weatherMode = WeatherMode::Off;    SaveIntOverride(L"ov_weatherMode", 0); UpdateTimerInterval(); RenderAllClocks(); break;
-        case IDM_WEATHER_RAIN:   g_settings.weatherMode = WeatherMode::Rain;   SaveIntOverride(L"ov_weatherMode", 1); UpdateTimerInterval(); RenderAllClocks(); break;
-        case IDM_WEATHER_SNOW:   g_settings.weatherMode = WeatherMode::Snow;   SaveIntOverride(L"ov_weatherMode", 2); UpdateTimerInterval(); RenderAllClocks(); break;
-        case IDM_WEATHER_STORM:  g_settings.weatherMode = WeatherMode::Storm;  SaveIntOverride(L"ov_weatherMode", 3); UpdateTimerInterval(); RenderAllClocks(); break;
-        case IDM_WEATHER_SUNNY:  g_settings.weatherMode = WeatherMode::Sunny;  SaveIntOverride(L"ov_weatherMode", 4); UpdateTimerInterval(); RenderAllClocks(); break;
-        case IDM_WEATHER_RANDOM: g_settings.weatherMode = WeatherMode::Random; g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherMode", 5); UpdateTimerInterval(); RenderAllClocks(); break;
+        case IDM_WEATHER_OFF:
+            g_settings.weatherMode = WeatherMode::Off;
+            SaveIntOverride(L"ov_weatherMode", 0);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
+        case IDM_WEATHER_RAIN:
+            g_settings.weatherMode = WeatherMode::Rain;
+            SaveIntOverride(L"ov_weatherMode", 1);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
+        case IDM_WEATHER_SNOW:
+            g_settings.weatherMode = WeatherMode::Snow;
+            SaveIntOverride(L"ov_weatherMode", 2);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
+        case IDM_WEATHER_STORM:
+            g_settings.weatherMode = WeatherMode::Storm;
+            SaveIntOverride(L"ov_weatherMode", 3);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
+        case IDM_WEATHER_SUNNY:
+            g_settings.weatherMode = WeatherMode::Sunny;
+            SaveIntOverride(L"ov_weatherMode", 4);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
+        case IDM_WEATHER_RANDOM:
+            g_settings.weatherMode = WeatherMode::Random;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherMode", 5);
+            UpdateTimerInterval();
+            RenderAllClocks();
+            break;
         case IDM_WEATHER_RND_TIME:
             g_settings.weatherRandomTime = !g_settings.weatherRandomTime;
             g_randWeatherNextTick = 0;
@@ -10175,14 +10204,51 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
             g_settings.weatherAffectsProps = !g_settings.weatherAffectsProps;
             SaveIntOverride(L"ov_weatherAffectsProps", g_settings.weatherAffectsProps ? 1 : 0);
             RenderAllClocks(); break;
-        case IDM_WDUR_10:   g_settings.weatherDurationSec = 10;   g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherDurationSec", 10);   RenderAllClocks(); break;
-        case IDM_WDUR_30:   g_settings.weatherDurationSec = 30;   g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherDurationSec", 30);   RenderAllClocks(); break;
-        case IDM_WDUR_60:   g_settings.weatherDurationSec = 60;   g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherDurationSec", 60);   RenderAllClocks(); break;
-        case IDM_WDUR_300:  g_settings.weatherDurationSec = 300;  g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherDurationSec", 300);  RenderAllClocks(); break;
-        case IDM_WDUR_1800: g_settings.weatherDurationSec = 1800; g_randWeatherNextTick = 0; SaveIntOverride(L"ov_weatherDurationSec", 1800); RenderAllClocks(); break;
-        case IDM_ATMOSOPAC_50:  g_settings.skyAtmosOpacityPct = 50;  SaveIntOverride(L"ov_skyAtmosOpacityPct", 50);  RenderAllClocks(); break;
-        case IDM_ATMOSOPAC_75:  g_settings.skyAtmosOpacityPct = 75;  SaveIntOverride(L"ov_skyAtmosOpacityPct", 75);  RenderAllClocks(); break;
-        case IDM_ATMOSOPAC_100: g_settings.skyAtmosOpacityPct = 100; SaveIntOverride(L"ov_skyAtmosOpacityPct", 100); RenderAllClocks(); break;
+        case IDM_WDUR_10:
+            g_settings.weatherDurationSec = 10;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherDurationSec", 10);
+            RenderAllClocks();
+            break;
+        case IDM_WDUR_30:
+            g_settings.weatherDurationSec = 30;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherDurationSec", 30);
+            RenderAllClocks();
+            break;
+        case IDM_WDUR_60:
+            g_settings.weatherDurationSec = 60;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherDurationSec", 60);
+            RenderAllClocks();
+            break;
+        case IDM_WDUR_300:
+            g_settings.weatherDurationSec = 300;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherDurationSec", 300);
+            RenderAllClocks();
+            break;
+        case IDM_WDUR_1800:
+            g_settings.weatherDurationSec = 1800;
+            g_randWeatherNextTick = 0;
+            SaveIntOverride(L"ov_weatherDurationSec", 1800);
+            RenderAllClocks();
+            break;
+        case IDM_ATMOSOPAC_50:
+            g_settings.skyAtmosOpacityPct = 50;
+            SaveIntOverride(L"ov_skyAtmosOpacityPct", 50);
+            RenderAllClocks();
+            break;
+        case IDM_ATMOSOPAC_75:
+            g_settings.skyAtmosOpacityPct = 75;
+            SaveIntOverride(L"ov_skyAtmosOpacityPct", 75);
+            RenderAllClocks();
+            break;
+        case IDM_ATMOSOPAC_100:
+            g_settings.skyAtmosOpacityPct = 100;
+            SaveIntOverride(L"ov_skyAtmosOpacityPct", 100);
+            RenderAllClocks();
+            break;
         case IDM_PROPS_AVOID_CLOCK:
             g_settings.propsAvoidClock = !g_settings.propsAvoidClock;
             SaveIntOverride(L"ov_propsAvoidClock", g_settings.propsAvoidClock ? 1 : 0);
@@ -10191,20 +10257,76 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
             g_settings.shorelineInCleanDate = !g_settings.shorelineInCleanDate;
             SaveIntOverride(L"ov_shorelineInCleanDate", g_settings.shorelineInCleanDate ? 1 : 0);
             RenderAllClocks(); break;
-        case IDM_SKYOPAC_50:    g_settings.skyPropOpacityPct = 50;    SaveIntOverride(L"ov_skyPropOpacityPct", 50);    RenderAllClocks(); break;
-        case IDM_SKYOPAC_75:    g_settings.skyPropOpacityPct = 75;    SaveIntOverride(L"ov_skyPropOpacityPct", 75);    RenderAllClocks(); break;
-        case IDM_SKYOPAC_100:   g_settings.skyPropOpacityPct = 100;   SaveIntOverride(L"ov_skyPropOpacityPct", 100);   RenderAllClocks(); break;
-        case IDM_SHOREOPAC_50:  g_settings.shorePropOpacityPct = 50;  SaveIntOverride(L"ov_shorePropOpacityPct", 50);  RenderAllClocks(); break;
-        case IDM_SHOREOPAC_75:  g_settings.shorePropOpacityPct = 75;  SaveIntOverride(L"ov_shorePropOpacityPct", 75);  RenderAllClocks(); break;
-        case IDM_SHOREOPAC_100: g_settings.shorePropOpacityPct = 100; SaveIntOverride(L"ov_shorePropOpacityPct", 100); RenderAllClocks(); break;
-        case IDM_WATEROPAC_50:  g_settings.waterPropOpacityPct = 50;  SaveIntOverride(L"ov_waterPropOpacityPct", 50);  RenderAllClocks(); break;
-        case IDM_WATEROPAC_75:  g_settings.waterPropOpacityPct = 75;  SaveIntOverride(L"ov_waterPropOpacityPct", 75);  RenderAllClocks(); break;
-        case IDM_WATEROPAC_100: g_settings.waterPropOpacityPct = 100; SaveIntOverride(L"ov_waterPropOpacityPct", 100); RenderAllClocks(); break;
-        case IDM_WTHOPAC_50:    g_settings.weatherOpacityPct = 50;    SaveIntOverride(L"ov_weatherOpacityPct", 50);    RenderAllClocks(); break;
-        case IDM_WTHOPAC_75:    g_settings.weatherOpacityPct = 75;    SaveIntOverride(L"ov_weatherOpacityPct", 75);    RenderAllClocks(); break;
-        case IDM_WTHOPAC_100:   g_settings.weatherOpacityPct = 100;   SaveIntOverride(L"ov_weatherOpacityPct", 100);   RenderAllClocks(); break;
-        case IDM_DLAYOUT_STACKED: g_settings.digitalLayout = DigitalLayout::Stacked; SaveIntOverride(L"ov_digitalLayout", 0); RenderAllClocks(); break;
-        case IDM_DLAYOUT_INLINE:  g_settings.digitalLayout = DigitalLayout::Inline;  SaveIntOverride(L"ov_digitalLayout", 1); RenderAllClocks(); break;
+        case IDM_SKYOPAC_50:
+            g_settings.skyPropOpacityPct = 50;
+            SaveIntOverride(L"ov_skyPropOpacityPct", 50);
+            RenderAllClocks();
+            break;
+        case IDM_SKYOPAC_75:
+            g_settings.skyPropOpacityPct = 75;
+            SaveIntOverride(L"ov_skyPropOpacityPct", 75);
+            RenderAllClocks();
+            break;
+        case IDM_SKYOPAC_100:
+            g_settings.skyPropOpacityPct = 100;
+            SaveIntOverride(L"ov_skyPropOpacityPct", 100);
+            RenderAllClocks();
+            break;
+        case IDM_SHOREOPAC_50:
+            g_settings.shorePropOpacityPct = 50;
+            SaveIntOverride(L"ov_shorePropOpacityPct", 50);
+            RenderAllClocks();
+            break;
+        case IDM_SHOREOPAC_75:
+            g_settings.shorePropOpacityPct = 75;
+            SaveIntOverride(L"ov_shorePropOpacityPct", 75);
+            RenderAllClocks();
+            break;
+        case IDM_SHOREOPAC_100:
+            g_settings.shorePropOpacityPct = 100;
+            SaveIntOverride(L"ov_shorePropOpacityPct", 100);
+            RenderAllClocks();
+            break;
+        case IDM_WATEROPAC_50:
+            g_settings.waterPropOpacityPct = 50;
+            SaveIntOverride(L"ov_waterPropOpacityPct", 50);
+            RenderAllClocks();
+            break;
+        case IDM_WATEROPAC_75:
+            g_settings.waterPropOpacityPct = 75;
+            SaveIntOverride(L"ov_waterPropOpacityPct", 75);
+            RenderAllClocks();
+            break;
+        case IDM_WATEROPAC_100:
+            g_settings.waterPropOpacityPct = 100;
+            SaveIntOverride(L"ov_waterPropOpacityPct", 100);
+            RenderAllClocks();
+            break;
+        case IDM_WTHOPAC_50:
+            g_settings.weatherOpacityPct = 50;
+            SaveIntOverride(L"ov_weatherOpacityPct", 50);
+            RenderAllClocks();
+            break;
+        case IDM_WTHOPAC_75:
+            g_settings.weatherOpacityPct = 75;
+            SaveIntOverride(L"ov_weatherOpacityPct", 75);
+            RenderAllClocks();
+            break;
+        case IDM_WTHOPAC_100:
+            g_settings.weatherOpacityPct = 100;
+            SaveIntOverride(L"ov_weatherOpacityPct", 100);
+            RenderAllClocks();
+            break;
+        case IDM_DLAYOUT_STACKED:
+            g_settings.digitalLayout = DigitalLayout::Stacked;
+            SaveIntOverride(L"ov_digitalLayout", 0);
+            RenderAllClocks();
+            break;
+        case IDM_DLAYOUT_INLINE:
+            g_settings.digitalLayout = DigitalLayout::Inline;
+            SaveIntOverride(L"ov_digitalLayout", 1);
+            RenderAllClocks();
+            break;
         case IDM_PEEK_2S:  g_settings.peekDurationMs = 2000; SaveIntOverride(L"ov_peekDurationMs", 2000); break;
         case IDM_PEEK_OFF:       g_settings.peekClockIdx = 0; SaveIntOverride(L"ov_peekClock", 0); break;
         case IDM_PEEK_ANALOG:    g_settings.peekClockIdx = 1; SaveIntOverride(L"ov_peekClock", 1); break;
@@ -10268,16 +10390,56 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
         case IDM_WSPD_100: g_settings.waveSpeedPct = 100; SaveIntOverride(L"ov_waveSpeedPct", 100); RenderAllClocks(); break;
         case IDM_WSPD_150: g_settings.waveSpeedPct = 150; SaveIntOverride(L"ov_waveSpeedPct", 150); RenderAllClocks(); break;
         case IDM_WSPD_250: g_settings.waveSpeedPct = 250; SaveIntOverride(L"ov_waveSpeedPct", 250); RenderAllClocks(); break;
-        case IDM_WD_FULL:   g_settings.weekdayFormat = WeekdayFormat::Full;   SaveIntOverride(L"ov_weekdayFormat", 0); RenderAllClocks(); break;
-        case IDM_WD_SHORT:  g_settings.weekdayFormat = WeekdayFormat::Short;  SaveIntOverride(L"ov_weekdayFormat", 1); RenderAllClocks(); break;
-        case IDM_WD_HIDDEN: g_settings.weekdayFormat = WeekdayFormat::Hidden; SaveIntOverride(L"ov_weekdayFormat", 2); RenderAllClocks(); break;
-        case IDM_MO_FULL:   g_settings.monthFormat = MonthFormat::Full;    SaveIntOverride(L"ov_monthFormat", 0); RenderAllClocks(); break;
-        case IDM_MO_SHORT:  g_settings.monthFormat = MonthFormat::Short;   SaveIntOverride(L"ov_monthFormat", 1); RenderAllClocks(); break;
-        case IDM_MO_NUM:    g_settings.monthFormat = MonthFormat::Numeric; SaveIntOverride(L"ov_monthFormat", 2); RenderAllClocks(); break;
-        case IDM_MO_HIDDEN: g_settings.monthFormat = MonthFormat::Hidden;  SaveIntOverride(L"ov_monthFormat", 3); RenderAllClocks(); break;
-        case IDM_YR_FULL:   g_settings.yearFormat = YearFormat::Full;   SaveIntOverride(L"ov_yearFormat", 0); RenderAllClocks(); break;
-        case IDM_YR_SHORT:  g_settings.yearFormat = YearFormat::Short;  SaveIntOverride(L"ov_yearFormat", 1); RenderAllClocks(); break;
-        case IDM_YR_HIDDEN: g_settings.yearFormat = YearFormat::Hidden; SaveIntOverride(L"ov_yearFormat", 2); RenderAllClocks(); break;
+        case IDM_WD_FULL:
+            g_settings.weekdayFormat = WeekdayFormat::Full;
+            SaveIntOverride(L"ov_weekdayFormat", 0);
+            RenderAllClocks();
+            break;
+        case IDM_WD_SHORT:
+            g_settings.weekdayFormat = WeekdayFormat::Short;
+            SaveIntOverride(L"ov_weekdayFormat", 1);
+            RenderAllClocks();
+            break;
+        case IDM_WD_HIDDEN:
+            g_settings.weekdayFormat = WeekdayFormat::Hidden;
+            SaveIntOverride(L"ov_weekdayFormat", 2);
+            RenderAllClocks();
+            break;
+        case IDM_MO_FULL:
+            g_settings.monthFormat = MonthFormat::Full;
+            SaveIntOverride(L"ov_monthFormat", 0);
+            RenderAllClocks();
+            break;
+        case IDM_MO_SHORT:
+            g_settings.monthFormat = MonthFormat::Short;
+            SaveIntOverride(L"ov_monthFormat", 1);
+            RenderAllClocks();
+            break;
+        case IDM_MO_NUM:
+            g_settings.monthFormat = MonthFormat::Numeric;
+            SaveIntOverride(L"ov_monthFormat", 2);
+            RenderAllClocks();
+            break;
+        case IDM_MO_HIDDEN:
+            g_settings.monthFormat = MonthFormat::Hidden;
+            SaveIntOverride(L"ov_monthFormat", 3);
+            RenderAllClocks();
+            break;
+        case IDM_YR_FULL:
+            g_settings.yearFormat = YearFormat::Full;
+            SaveIntOverride(L"ov_yearFormat", 0);
+            RenderAllClocks();
+            break;
+        case IDM_YR_SHORT:
+            g_settings.yearFormat = YearFormat::Short;
+            SaveIntOverride(L"ov_yearFormat", 1);
+            RenderAllClocks();
+            break;
+        case IDM_YR_HIDDEN:
+            g_settings.yearFormat = YearFormat::Hidden;
+            SaveIntOverride(L"ov_yearFormat", 2);
+            RenderAllClocks();
+            break;
         case IDM_TOPAC_0:   g_settings.textOpacity = 0;   SaveIntOverride(L"ov_textOpacity", 0);   RenderAllClocks(); break;
         case IDM_TOPAC_35:  g_settings.textOpacity = 35;  SaveIntOverride(L"ov_textOpacity", 35);  RenderAllClocks(); break;
         case IDM_TOPAC_70:  g_settings.textOpacity = 70;  SaveIntOverride(L"ov_textOpacity", 70);  RenderAllClocks(); break;
@@ -10287,11 +10449,31 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
         case IDM_TBRD_2: g_settings.textBorderWidth = 2; SaveIntOverride(L"ov_textBorderWidth", 2); RenderAllClocks(); break;
         case IDM_TBRD_3: g_settings.textBorderWidth = 3; SaveIntOverride(L"ov_textBorderWidth", 3); RenderAllClocks(); break;
         case IDM_TBRD_4: g_settings.textBorderWidth = 4; SaveIntOverride(L"ov_textBorderWidth", 4); RenderAllClocks(); break;
-        case IDM_TBRDC_AUTO: g_settings.textBorderColorMode = TextColorMode::Auto;    SaveIntOverride(L"ov_textBorderColorMode", 0); RenderAllClocks(); break;
-        case IDM_TBRDC_PAL:  g_settings.textBorderColorMode = TextColorMode::Palette; SaveIntOverride(L"ov_textBorderColorMode", 1); RenderAllClocks(); break;
-        case IDM_TBRDC_CUST: g_settings.textBorderColorMode = TextColorMode::Custom;  SaveIntOverride(L"ov_textBorderColorMode", 2); RenderAllClocks(); break;
-        case IDM_FWEIGHT_BOLD: g_settings.fontStyle = FontStyleBold | (g_settings.fontItalic ? FontStyleItalic : 0); SaveIntOverride(L"ov_fontWeight", 1); RenderAllClocks(); break;
-        case IDM_FWEIGHT_REG:  g_settings.fontStyle = FontStyleRegular | (g_settings.fontItalic ? FontStyleItalic : 0); SaveIntOverride(L"ov_fontWeight", 0); RenderAllClocks(); break;
+        case IDM_TBRDC_AUTO:
+            g_settings.textBorderColorMode = TextColorMode::Auto;
+            SaveIntOverride(L"ov_textBorderColorMode", 0);
+            RenderAllClocks();
+            break;
+        case IDM_TBRDC_PAL:
+            g_settings.textBorderColorMode = TextColorMode::Palette;
+            SaveIntOverride(L"ov_textBorderColorMode", 1);
+            RenderAllClocks();
+            break;
+        case IDM_TBRDC_CUST:
+            g_settings.textBorderColorMode = TextColorMode::Custom;
+            SaveIntOverride(L"ov_textBorderColorMode", 2);
+            RenderAllClocks();
+            break;
+        case IDM_FWEIGHT_BOLD:
+            g_settings.fontStyle = FontStyleBold | (g_settings.fontItalic ? FontStyleItalic : 0);
+            SaveIntOverride(L"ov_fontWeight", 1);
+            RenderAllClocks();
+            break;
+        case IDM_FWEIGHT_REG:
+            g_settings.fontStyle = FontStyleRegular | (g_settings.fontItalic ? FontStyleItalic : 0);
+            SaveIntOverride(L"ov_fontWeight", 0);
+            RenderAllClocks();
+            break;
         case IDM_TCASE_UPPER: g_settings.textCase = TextCaseMode::Upper; SaveIntOverride(L"ov_textCase", 0); RenderAllClocks(); break;
         case IDM_TCASE_TITLE: g_settings.textCase = TextCaseMode::Title; SaveIntOverride(L"ov_textCase", 1); RenderAllClocks(); break;
         case IDM_TCASE_LOWER: g_settings.textCase = TextCaseMode::Lower; SaveIntOverride(L"ov_textCase", 2); RenderAllClocks(); break;
@@ -10300,19 +10482,65 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
         case IDM_TSCALE_100: g_settings.textScale = 100; SaveIntOverride(L"ov_textScale", 100); RenderAllClocks(); break;
         case IDM_TSCALE_115: g_settings.textScale = 115; SaveIntOverride(L"ov_textScale", 115); RenderAllClocks(); break;
         case IDM_TSCALE_130: g_settings.textScale = 130; SaveIntOverride(L"ov_textScale", 130); RenderAllClocks(); break;
-        case IDM_FONT_SEGOE:    g_settings.fontFamily = L"Segoe UI"; SaveIntOverride(L"ov_fontFamilyIdx", 0); RenderAllClocks(); break;
-        case IDM_FONT_VAR:      g_settings.fontFamily = L"Segoe UI Variable Display"; SaveIntOverride(L"ov_fontFamilyIdx", 1); RenderAllClocks(); break;
+        case IDM_FONT_SEGOE:
+            g_settings.fontFamily = L"Segoe UI";
+            SaveIntOverride(L"ov_fontFamilyIdx", 0);
+            RenderAllClocks();
+            break;
+        case IDM_FONT_VAR:
+            g_settings.fontFamily = L"Segoe UI Variable Display";
+            SaveIntOverride(L"ov_fontFamilyIdx", 1);
+            RenderAllClocks();
+            break;
         case IDM_FONT_CALIBRI:  g_settings.fontFamily = L"Calibri"; SaveIntOverride(L"ov_fontFamilyIdx", 2); RenderAllClocks(); break;
-        case IDM_FONT_CONSOLAS: g_settings.fontFamily = L"Consolas"; SaveIntOverride(L"ov_fontFamilyIdx", 3); RenderAllClocks(); break;
+        case IDM_FONT_CONSOLAS:
+            g_settings.fontFamily = L"Consolas";
+            SaveIntOverride(L"ov_fontFamilyIdx", 3);
+            RenderAllClocks();
+            break;
         case IDM_FONT_GEORGIA:  g_settings.fontFamily = L"Georgia"; SaveIntOverride(L"ov_fontFamilyIdx", 4); RenderAllClocks(); break;
         case IDM_FONT_IMPACT:   g_settings.fontFamily = L"Impact"; SaveIntOverride(L"ov_fontFamilyIdx", 5); RenderAllClocks(); break;
-        case IDM_MON_PRIMARY: g_settings.monitorMode = MonitorMode::Primary; SaveIntOverride(L"ov_monitorMode", 0); PostMessageW(hwnd, kMsgRebuildWindows, 0, 0); break;
-        case IDM_MON_ALL:     g_settings.monitorMode = MonitorMode::All;     SaveIntOverride(L"ov_monitorMode", 1); PostMessageW(hwnd, kMsgRebuildWindows, 0, 0); break;
-        case IDM_MON_SPEC_1:  g_settings.monitorMode = MonitorMode::Specific; g_settings.monitorNumber = 1; SaveIntOverride(L"ov_monitorMode", 2); SaveIntOverride(L"ov_monitorNumber", 1); PostMessageW(hwnd, kMsgRebuildWindows, 0, 0); break;
-        case IDM_MON_SPEC_2:  g_settings.monitorMode = MonitorMode::Specific; g_settings.monitorNumber = 2; SaveIntOverride(L"ov_monitorMode", 2); SaveIntOverride(L"ov_monitorNumber", 2); PostMessageW(hwnd, kMsgRebuildWindows, 0, 0); break;
-        case IDM_MON_SPEC_3:  g_settings.monitorMode = MonitorMode::Specific; g_settings.monitorNumber = 3; SaveIntOverride(L"ov_monitorMode", 2); SaveIntOverride(L"ov_monitorNumber", 3); PostMessageW(hwnd, kMsgRebuildWindows, 0, 0); break;
-        case IDM_LH_RIGHT: g_settings.propLighthouseLeft = false; SaveIntOverride(L"ov_propLighthouseLeft", 0); RenderAllClocks(); break;
-        case IDM_LH_LEFT:  g_settings.propLighthouseLeft = true;  SaveIntOverride(L"ov_propLighthouseLeft", 1); RenderAllClocks(); break;
+        case IDM_MON_PRIMARY:
+            g_settings.monitorMode = MonitorMode::Primary;
+            SaveIntOverride(L"ov_monitorMode", 0);
+            PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+            break;
+        case IDM_MON_ALL:
+            g_settings.monitorMode = MonitorMode::All;
+            SaveIntOverride(L"ov_monitorMode", 1);
+            PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+            break;
+        case IDM_MON_SPEC_1:
+            g_settings.monitorMode = MonitorMode::Specific;
+            g_settings.monitorNumber = 1;
+            SaveIntOverride(L"ov_monitorMode", 2);
+            SaveIntOverride(L"ov_monitorNumber", 1);
+            PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+            break;
+        case IDM_MON_SPEC_2:
+            g_settings.monitorMode = MonitorMode::Specific;
+            g_settings.monitorNumber = 2;
+            SaveIntOverride(L"ov_monitorMode", 2);
+            SaveIntOverride(L"ov_monitorNumber", 2);
+            PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+            break;
+        case IDM_MON_SPEC_3:
+            g_settings.monitorMode = MonitorMode::Specific;
+            g_settings.monitorNumber = 3;
+            SaveIntOverride(L"ov_monitorMode", 2);
+            SaveIntOverride(L"ov_monitorNumber", 3);
+            PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+            break;
+        case IDM_LH_RIGHT:
+            g_settings.propLighthouseLeft = false;
+            SaveIntOverride(L"ov_propLighthouseLeft", 0);
+            RenderAllClocks();
+            break;
+        case IDM_LH_LEFT:
+            g_settings.propLighthouseLeft = true;
+            SaveIntOverride(L"ov_propLighthouseLeft", 1);
+            RenderAllClocks();
+            break;
         case IDM_PSCALE_70:  g_settings.propScalePct = 70;  SaveIntOverride(L"ov_propScalePct", 70);  RenderAllClocks(); break;
         case IDM_PSCALE_100: g_settings.propScalePct = 100; SaveIntOverride(L"ov_propScalePct", 100); RenderAllClocks(); break;
         case IDM_PSCALE_130: g_settings.propScalePct = 130; SaveIntOverride(L"ov_propScalePct", 130); RenderAllClocks(); break;
