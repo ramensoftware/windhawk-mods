@@ -54,7 +54,7 @@ Hooks work in the Claude Code CLI, the desktop app's Code tab, and the VS Code
 and JetBrains extensions.
 
 Each hook writes the first 2000 bytes of its event to
-`%LOCALAPPDATA%\claude-tray`. The mod creates that folder when it starts,
+`%LOCALAPPDATA%\windhawk-claude-code-usage`. The mod creates that folder when it starts,
 reads and deletes the events, and deletes the folder when it stops. The hooks
 never create the folder, so they write nothing while the mod is off.
 
@@ -536,8 +536,37 @@ static std::wstring EnvPath(PCWSTR var, PCWSTR suffix) {
     return std::wstring(buf) + suffix;
 }
 
+// The folder the hooks drop events into. Empty if LOCALAPPDATA is unavailable:
+// every caller must then skip the folder entirely, since an empty prefix
+// would turn paths into the root of the current drive.
 static std::wstring EventDir() {
-    return EnvPath(L"LOCALAPPDATA", L"\\claude-tray");
+    return EnvPath(L"LOCALAPPDATA", L"\\windhawk-claude-code-usage");
+}
+
+// Deletes the event files and the folder. Only *.json files are touched, so
+// anything else in the folder stays, and so does the folder then.
+static void RemoveEventDir(const std::wstring& dir) {
+    if (dir.empty()) {
+        return;
+    }
+    // A hook may drop a file between the delete and the remove: retry.
+    for (int attempt = 0; attempt < 5; attempt++) {
+        WIN32_FIND_DATAW fd;
+        HANDLE find = FindFirstFileW((dir + L"\\*.json").c_str(), &fd);
+        if (find != INVALID_HANDLE_VALUE) {
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                    DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+                }
+            } while (FindNextFileW(find, &fd));
+            FindClose(find);
+        }
+        if (RemoveDirectoryW(dir.c_str()) ||
+            GetLastError() == ERROR_FILE_NOT_FOUND) {
+            return;
+        }
+        Sleep(50);
+    }
 }
 
 static std::wstring CredentialsPath() {
@@ -626,8 +655,13 @@ static UsageError FetchUsage(Usage& u, DWORD& status, DWORD& retryAfter) {
     size_t b, e;
     std::string token;
     double expiresAt = 0;
-    bool found = JsonObject(creds, "claudeAiOauth", b, e) &&
-                 JsonString(creds, "accessToken", token, b, e);
+    bool found = JsonObject(creds, "claudeAiOauth", b, e);
+    if (found) {
+        // Room for the whole token up front: growing the string would free
+        // buffers holding part of it without zeroing them.
+        token.reserve(e - b);
+        found = JsonString(creds, "accessToken", token, b, e);
+    }
     if (found) {
         JsonNumber(creds, "expiresAt", expiresAt, b, e);
     }
@@ -1417,6 +1451,15 @@ static float LayoutUsage(ID2D1RenderTarget* rt, const Theme& t, float y) {
             }
             break;
     }
+    std::wstring backoff;
+    ULONGLONG tick = GetTickCount64();
+    if (tick < g_pollBlockedUntil) {
+        backoff = L"Rate limited. Retrying " +
+                  FormatLocalTime(NowUnix() +
+                                  (long long)(g_pollBlockedUntil - tick) / 1000) +
+                  L".";
+        note = backoff.c_str();
+    }
     if (note) {
         y += 10;
         Text(rt, note, kCaption,
@@ -1731,7 +1774,8 @@ static void ClearFinished() {
 
 static void ShowMenu() {
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, 1, L"Refresh usage");
+    AppendMenuW(menu, MF_STRING | (g_settings.usage ? 0 : MF_GRAYED), 1,
+                L"Refresh usage");
     AppendMenuW(menu, MF_STRING, 2, L"Clear finished sessions");
     POINT pt;
     GetCursorPos(&pt);
@@ -1753,6 +1797,9 @@ static void ShowMenu() {
 
 static void ScanEvents(bool startup) {
     std::wstring dir = EventDir();
+    if (dir.empty()) {
+        return;
+    }
     WIN32_FIND_DATAW fd;
     HANDLE find = FindFirstFileW((dir + L"\\*.json").c_str(), &fd);
     if (find == INVALID_HANDLE_VALUE) {
@@ -1989,6 +2036,12 @@ static LRESULT CALLBACK WidgetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetTimer(hwnd, 3, 200, nullptr);
             return 0;
 
+        case WM_ENDSESSION:
+            if (wp) {  // Sign-out or shutdown: no uninit follows.
+                RemoveEventDir(EventDir());
+            }
+            return 0;
+
         case WM_POWERBROADCAST:
             if (wp == PBT_APMRESUMEAUTOMATIC) {
                 StartPoll();
@@ -2062,13 +2115,18 @@ static DWORD WINAPI UiThread(LPVOID) {
                                 nullptr);
 
     std::wstring dir = EventDir();
-    CreateDirectoryW(dir.c_str(), nullptr);
-    HANDLE change = FindFirstChangeNotificationW(
-        dir.c_str(), FALSE,
-        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
-    if (change == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"Cannot watch %s: %u", dir.c_str(), GetLastError());
-        change = nullptr;
+    HANDLE change = nullptr;
+    if (dir.empty()) {
+        Wh_Log(L"LOCALAPPDATA unavailable, session status disabled");
+    } else {
+        CreateDirectoryW(dir.c_str(), nullptr);
+        change = FindFirstChangeNotificationW(
+            dir.c_str(), FALSE,
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
+        if (change == INVALID_HANDLE_VALUE) {
+            Wh_Log(L"Cannot watch %s: %u", dir.c_str(), GetLastError());
+            change = nullptr;
+        }
     }
 
     ApplyMenuTheme();
@@ -2107,17 +2165,7 @@ static DWORD WINAPI UiThread(LPVOID) {
     }
     // Remove the event folder, so hooks that are still installed write
     // nothing while the mod is off (they never create the folder).
-    WIN32_FIND_DATAW fd;
-    HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &fd);
-    if (find != INVALID_HANDLE_VALUE) {
-        do {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
-            }
-        } while (FindNextFileW(find, &fd));
-        FindClose(find);
-    }
-    RemoveDirectoryW(dir.c_str());
+    RemoveEventDir(dir);
     g_widget = nullptr;
     if (g_roundStroke) g_roundStroke->Release();
     g_dwrite->Release();
