@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1794241069,
       "votes": 0
+    },
+    {
+      "authorName": "guy",
+      "content": "Has an issue where it always opens ALL explorer windows to Desktop. \n\nStarted doing recently, was fine before.",
+      "id": 219,
+      "modVersion": "0.3",
+      "parentId": null,
+      "timestamp": 1796816206,
+      "votes": 0
     }
   ]
 }
