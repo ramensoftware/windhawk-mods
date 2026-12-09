@@ -28,9 +28,7 @@ Lower totals darken them, higher totals can clip bright areas to white, and
 three zeros make the icon artwork black.
 
 Settings changes refresh the icons the mod has seen. Turning Grayscale off
-or disabling the mod restores their original colors. If you're upgrading
-from an earlier version and see a leftover gray icon, restart Explorer once
-to reload the original.
+or disabling the mod restores their original colors.
 */
 // ==/WindhawkModReadme==
 
@@ -59,6 +57,7 @@ to reload the original.
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -98,6 +97,7 @@ constexpr BYTE GrayLevel(BYTE red, BYTE green, BYTE blue,
 }
 
 // Shell_NotifyIcon uses a 32-bit wire layout even for 64-bit senders.
+#pragma pack(push, 1)
 struct TrayMessage {
     DWORD signature;
     DWORD operation;
@@ -108,11 +108,26 @@ struct TrayMessage {
     DWORD callback;
     DWORD icon;
 };
+
+struct TrayMessageWithGuid {
+    TrayMessage header;
+    WCHAR tip[128];
+    DWORD state;
+    DWORD stateMask;
+    WCHAR info[256];
+    UINT versionOrTimeout;
+    WCHAR infoTitle[64];
+    DWORD infoFlags;
+    GUID guidItem;
+};
+#pragma pack(pop)
+
 static_assert(sizeof(TrayMessage) == 32);
 
-// Byte offset of guidItem in Shell_NotifyIcon's 32-bit Unicode payload,
-// including its eight-byte signature and operation header.
-constexpr DWORD kGuidOffset = 944;
+constexpr size_t kGuidOffset = offsetof(TrayMessageWithGuid, guidItem);
+constexpr size_t kGuidEnd = kGuidOffset + sizeof(GUID);
+// cbSize starts at the notification data rather than the signature.
+constexpr size_t kGuidDataSize = kGuidEnd - offsetof(TrayMessage, size);
 
 template <typename Handle>
 Handle FromHandle32(DWORD handle) {
@@ -137,6 +152,13 @@ std::mutex g_iconsMutex;
 std::vector<TrayIcon> g_icons;
 thread_local HICON g_refreshIcon = nullptr;
 
+// Callers hold g_iconsMutex. Apps that exit abruptly can skip NIM_DELETE.
+void PruneExitedIcons() {
+    std::erase_if(g_icons, [](const TrayIcon& icon) {
+        return !IsWindow(icon.identity.window);
+    });
+}
+
 // Callers hold g_iconsMutex.
 auto FindTrackedIcon(const TrayIdentity& identity) {
     return std::find_if(g_icons.begin(), g_icons.end(), [&](const TrayIcon& icon) {
@@ -150,9 +172,10 @@ auto FindTrackedIcon(const TrayIdentity& identity) {
 void UpdateTrackedIcon(const TrayIdentity& identity, DWORD operation,
                        bool hasImage, OriginalIcon original) {
     std::lock_guard lock(g_iconsMutex);
+    if (hasImage) PruneExitedIcons();
     auto tracked = FindTrackedIcon(identity);
 
-    if (operation == NIM_DELETE || (hasImage && !original)) {
+    if (operation == NIM_DELETE || (hasImage && (!original || !IsWindow(identity.window)))) {
         if (tracked != g_icons.end()) g_icons.erase(tracked);
     } else if (hasImage) {
         if (tracked == g_icons.end()) {
@@ -171,6 +194,7 @@ void RefreshTrackedIcons() {
     std::vector<TrayIcon> snapshot;
     {
         std::lock_guard lock(g_iconsMutex);
+        PruneExitedIcons();
         snapshot = g_icons;
     }
 
@@ -319,8 +343,7 @@ LRESULT CALLBACK TraySubclass(HWND window, UINT message, WPARAM wParam,
     TrayIdentity identity{FromHandle32<HWND>(header.window), header.id,
                           (header.flags & NIF_GUID) != 0};
     if (identity.byGuid) {
-        constexpr DWORD kGuidEnd = kGuidOffset + sizeof(GUID);
-        if (data.cbData < kGuidEnd || header.size < kGuidEnd - 2 * sizeof(DWORD)) {
+        if (data.cbData < kGuidEnd || header.size < kGuidDataSize) {
             return DefSubclassProc(window, message, wParam, lParam);
         }
         std::memcpy(&identity.guid, static_cast<const BYTE*>(data.lpData) + kGuidOffset,
