@@ -18,6 +18,8 @@
 Shows what your Claude Code sessions are doing, and how much of your 5-hour
 limit is left, in a small widget on the taskbar just left of the tray icons.
 
+![The panel open above the taskbar widget](https://raw.githubusercontent.com/rs4t/claude-code-usage/main/docs/images/panel.png)
+
 - **Badge**: blue dot = working, amber `!` = waiting for your answer or
   permission, green check = done. No badge = idle.
 - **Ring and number**: how much of your 5-hour limit is used. The ring turns
@@ -66,6 +68,11 @@ remove the mod.
   only: the widget then shows just the status, and the mod sends nothing over
   the network.
 - **Taskbar widget style**:
+
+  | Ring and percentage | Number inside the ring | Percentage only |
+  | --- | --- | --- |
+  | ![Ring and percentage](https://raw.githubusercontent.com/rs4t/claude-code-usage/main/docs/images/style-ring-and-percent.png) | ![Number inside the ring](https://raw.githubusercontent.com/rs4t/claude-code-usage/main/docs/images/style-number-in-ring.png) | ![Percentage only](https://raw.githubusercontent.com/rs4t/claude-code-usage/main/docs/images/style-percent-only.png) |
+
   - *Ring and percentage side by side* (default): `◔ 42%`
   - *Number inside the ring*: the number sits in a larger ring, without the
     `%` sign.
