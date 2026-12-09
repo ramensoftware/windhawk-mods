@@ -76,7 +76,7 @@ Choose a layout under **Appearance → Layout → Switcher Layout**.
 | Alt+Shift+Tab | Cycle backward by default. The **Backward Shortcut** setting also offers Alt+Shift. |
 | Alt+Ctrl+Tab | Open sticky mode, which stays open after releasing Alt. |
 | Alt+Backtick | Cycle backward or cycle the current application's windows, according to **Alt+Backtick Behavior**. The current application's group expands automatically in same-app mode. |
-| Win+Alt+Tab | Temporarily bypass the per-monitor window filter. |
+| Win+Alt+Tab | Temporarily bypass the per-monitor window filter. If that filter is off, switch between current-desktop and all-desktops scope for this invocation. |
 | Tab / Shift+Tab, arrow keys | Navigate entries while the switcher is open. Shift+Tab follows the configured backward shortcut. |
 | Page Up / Page Down | Navigate overflow pages. |
 | Enter / Space, left-click an entry | Activate the selected or clicked window, or toggle the desktop entry. |
@@ -939,6 +939,12 @@ nothing failed.
     - showApplications: false
       $name: Group Windows by Application
       $description: Show one entry per application instead of one per window. Tap Ctrl on a selected application to expand its windows.
+    - groupByVirtualDesktop: false
+      $name: Group App Windows by Virtual Desktop
+      $description: Show a separate application group for each virtual desktop when app grouping is enabled.
+    - keyboardGroupDwell: 0
+      $name: Keyboard Group Dwell (ms)
+      $description: Hold selection on a group to expand it or on Back to return. Use 0 to disable, or 100 to 10000 ms.
     - showTitles: windowTitle
       $name: Show Titles
       $description: Title text shown for each entry. Applies when grouping is on.
@@ -970,6 +976,9 @@ nothing failed.
     - rapidSwitching: true
       $name: Rapid Switching (Hide UI for Quick Actions)
       $description: Keep the switcher hidden during quick Alt+Tab and horizontal touchpad switches (125 ms minimum). Sticky launches use only Show Delay.
+    - rapidSwitchingIgnoreFilters: false
+      $name: Use All Desktops and Monitors for Quick Alt+Tab
+      $description: With Rapid Switching enabled, a quick Alt+Tab can select the most recent window across desktops and monitors. Holding Alt uses the configured filters.
     - showDelay: 0
       $name: Show Delay (ms)
       $description: Delay in milliseconds before the switcher appears, including sticky mode.
@@ -1518,7 +1527,8 @@ struct WindowEntry {
     unsigned int uwpInvalidSourceChecks = 0;
     RECT rcSourceCrop;         // Source crop rect for DWM_TNP_RECTSOURCE
     SIZE effectiveSourceSize;  // Source size after cropping invisible frame
-    std::vector<HWND> groupWindows;  // All app windows when grouping by application
+    std::vector<HWND> groupWindows;  // Members of the collapsed group
+    GUID groupDesktopId = {};
     int drawnIconX;            // X coordinate where the icon is drawn
     int drawnIconY;            // Y coordinate where the icon is drawn
     int drawnIconSz;           // Size of the drawn icon
@@ -1548,6 +1558,7 @@ struct WindowEntry {
     float hoverScaleDuration = 0.167f;
     MotionTrackClock hoverScaleClock;
     bool isDesktopItem = false;
+    bool isGroupBackItem = false;
 };
 // Clockwise from the top-left corner, matching the DWM corner-radius mod.
 struct CornerRadii {
@@ -1634,6 +1645,7 @@ struct Settings {
     bool autoFitTasks;
     int maxHeightPercent; int showDelay;
     bool rapidSwitching;
+    bool rapidSwitchingIgnoreFilters;
     int switcherPadding;
     int defaultSwitcherPadding;
     int badgeSwitcherPadding;
@@ -1649,6 +1661,8 @@ struct Settings {
     bool reverseScrollDirection;
     bool centerTaskContent;
     bool showApplications;
+    bool groupByVirtualDesktop;
+    int keyboardGroupDwell;
     WCHAR showTitles[32];
     bool restoreAllWindows;
     bool includeDesktopItem;
@@ -1832,6 +1846,8 @@ static bool IsNativeSwitcherWindow(HWND hWnd) {
 }
 static IVirtualDesktopManager* g_pVirtualDesktopManager = NULL;
 static bool g_showAllMonitors = false;
+static bool g_invertDesktopScope = false;
+static bool g_rapidKeyboardFilterOverride = false;
 // Installed, used and removed exclusively by MouseHookThread.
 static HHOOK g_hMouseHook = NULL;
 static HWINEVENTHOOK s_hWinEventHook = NULL;
@@ -1870,6 +1886,11 @@ static bool g_ctrlTapPending = false;
 // Deferred auto-drill for Alt+Backtick "sameApp" + grouping (issue #5532): set when
 // the switcher is in its show-delay pending phase, consumed by RevealPendingSwitcher.
 static bool g_drillInAfterReveal = false;
+static bool g_groupDwellKeyboardSession = false;
+static HWND g_groupDwellBlockedGroup = nullptr;
+static HWND g_groupDwellWindow = nullptr;
+static bool g_groupDwellBack = false;
+static ULONGLONG g_groupDwellDeadline = 0;
 static bool g_isVisible = false, g_isSticky = false, g_isDarkMode = false;
 static bool g_isHidingSwitcher = false;
 static ULONGLONG g_showDelayDeadlineTick = 0;
@@ -3849,7 +3870,7 @@ static void UpdateThumbnailAnimations();
 static void UpdateDockThumbnailDwm();
 static void UpdateDockPreviewForSelection();
 static void FinishAnimations();
-static void StartExitAnimation(bool activateSelectedWindow);
+static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget = nullptr);
 static void RunDeferredExitActivation();
 static void UpdateHoverFromCursor(bool allowAnimation = true);
 static void UpdateHoverAtPoint(HWND hWnd, int x, int y, bool allowAnimation = true);
@@ -9046,7 +9067,8 @@ static bool IsXboxModeOrForeground() {
     return false;
 }
 
-static bool IsEligibleWindow(HWND hWnd, WindowEntry* outEntry = nullptr) {
+static bool IsEligibleWindow(HWND hWnd, WindowEntry* outEntry = nullptr,
+                             bool ignoreDesktopAndMonitorFilters = false) {
     if (!hWnd || !IsWindow(hWnd) || IsSwitcherWindow(hWnd) || IsNativeSwitcherWindow(hWnd)) return false;
     if (IsDesktopSourceWindow(hWnd)) return false;
     if (!IsAltTabWindow(hWnd)) return false;
@@ -9054,6 +9076,8 @@ static bool IsEligibleWindow(HWND hWnd, WindowEntry* outEntry = nullptr) {
         return false;
     }
 
+    const bool allDesktops = ignoreDesktopAndMonitorFilters ||
+        ((wcscmp(g_settings.virtualDesktopBehavior, L"allDesktops") == 0) != g_invertDesktopScope);
     BOOL cloaked = FALSE;
     DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
     if (cloaked) {
@@ -9075,25 +9099,18 @@ static bool IsEligibleWindow(HWND hWnd, WindowEntry* outEntry = nullptr) {
             }
             BOOL onCurrent = FALSE;
             if (SUCCEEDED(g_pVirtualDesktopManager->IsWindowOnCurrentVirtualDesktop(hWnd, &onCurrent))) {
-                if (onCurrent) {
-                    // Valid window on current desktop cloaked by the shell -> keep it!
-                } else {
-                    if (wcscmp(g_settings.virtualDesktopBehavior, L"allDesktops") != 0) {
-                        return false;
-                    }
-                }
+                if (!onCurrent && !allDesktops) return false;
             } else {
                 return false;
             }
-        } else {
-            if (wcscmp(g_settings.virtualDesktopBehavior, L"allDesktops") != 0) {
-                return false;
-            }
+        } else if (!allDesktops) {
+            return false;
         }
     }
 
     bool isPrimaryOnly = (wcscmp(g_settings.switcherDisplayBehavior, L"primaryOnly") == 0);
-    if (g_settings.perMonitorWindows && !g_showAllMonitors && g_hCurrentMonitor && !isPrimaryOnly) {
+    if (!ignoreDesktopAndMonitorFilters && g_settings.perMonitorWindows &&
+        !g_showAllMonitors && g_hCurrentMonitor && !isPrimaryOnly) {
         if (MonitorFromWindow(hWnd, MONITOR_DEFAULTTONULL) != g_hCurrentMonitor) return false;
     }
 
@@ -10738,6 +10755,23 @@ static void GetAppName(HWND hWnd, WCHAR* out, size_t cch) {
     }
 }
 
+static GUID DesktopIdForGroup(HWND window) {
+    GUID desktop = {};
+    if (g_settings.groupByVirtualDesktop && g_pVirtualDesktopManager &&
+        FAILED(g_pVirtualDesktopManager->GetWindowDesktopId(window, &desktop))) {
+        return {};
+    }
+    return desktop;
+}
+
+static bool MatchesAppGroup(const WindowEntry& entry, const WCHAR* appKey,
+                            const GUID& desktop) {
+    if (!IsEqualGUID(entry.groupDesktopId, desktop)) return false;
+    WCHAR entryKey[MAX_PATH] = {};
+    GetWindowGroupKey(entry.hWnd, entryKey, ARRAYSIZE(entryKey));
+    return appKey[0] && wcscmp(entryKey, appKey) == 0;
+}
+
 static void BuildWindowList() {
     for (auto& w : g_windows) {
         for (const auto& kv : w.hThumbs) { if (kv.second) SafeDwmUnregisterThumbnail(kv.second); }
@@ -10778,9 +10812,14 @@ static void BuildWindowList() {
         for (auto& w : g_windows) {
             WCHAR key[MAX_PATH];
             GetWindowGroupKey(w.hWnd, key, ARRAYSIZE(key));
+            w.groupDesktopId = DesktopIdForGroup(w.hWnd);
             int found = -1;
             for (size_t i = 0; i < seenKeys.size(); i++) {
-                if (seenKeys[i] == key) { found = (int)i; break; }
+                if (seenKeys[i] == key &&
+                    IsEqualGUID(grouped[i].groupDesktopId, w.groupDesktopId)) {
+                    found = (int)i;
+                    break;
+                }
             }
             if (found >= 0) {
                 grouped[found].groupWindows.push_back(w.hWnd);
@@ -11050,6 +11089,7 @@ static bool RefreshEntrySourceSize(WindowEntry& w) {
 static void RegisterThumbnailsEarly() {
     if (!g_settings.showThumbnails || !g_hSwitcher) return;
     for (auto& w : g_windows) {
+        if (w.isGroupBackItem) continue;
         if (!w.hThumbs.count(g_hSwitcher)) {
             w.thumbnailSourceReady = false;
             HTHUMBNAIL hT = NULL;
@@ -17112,6 +17152,8 @@ static void HideSwitcher() {
     FreeCachedBuffers();
 
     g_showAllMonitors = false;
+    g_invertDesktopScope = false;
+    g_rapidKeyboardFilterOverride = false;
     CancelPendingShow();
 
     if (g_hCloseBtnWnd) {
@@ -17185,6 +17227,9 @@ static void HideSwitcher() {
     g_consumeEscUp = false;
     SWS_SetSessionEscHotkeys(false);
     g_drillInAfterReveal = false;
+    g_groupDwellKeyboardSession = false;
+    g_groupDwellBlockedGroup = nullptr;
+    g_groupDwellDeadline = 0;
     g_isPaginatedView = false;
     g_isTouchpadGestureActive = false;
     g_touchpadInvocation = false;
@@ -17778,8 +17823,13 @@ static void ShowDesktop() {
     s_touchpadCommitActivation = false;
 }
 
-static void StartExitAnimation(bool activateSelectedWindow) {
+static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget) {
     if ((!g_isVisible && !g_isPendingShow) || g_animExitActive) return;
+    if (g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size() &&
+        g_windows[g_selectedIndex].isGroupBackItem) {
+        activateSelectedWindow = false;
+    }
+    g_groupDwellDeadline = 0;
     StopStickyKeyboardFocusHandoff();
     SWS_SetStickyEscapeHotkey(false);
     StopShellInvocationHandoff();
@@ -17814,6 +17864,11 @@ static void StartExitAnimation(bool activateSelectedWindow) {
         }
     }
     s_exitActivationOverride = nullptr;
+    if (activateSelectedWindow && rapidTarget && IsWindow(rapidTarget)) {
+        hTarget = rapidTarget;
+        activateDesktop = false;
+        restoreWindows.clear();
+    }
 
     // Pending or accessibility-disabled sessions close immediately. Animated
     // sessions use the shared exit path below for both cancel and selection.
@@ -17958,7 +18013,29 @@ static void KeepAltReleasePolling() {
     }
 }
 
+static HWND RapidKeyboardTarget(ULONGLONG releaseTick) {
+    if (!g_rapidKeyboardFilterOverride || !g_settings.rapidSwitching ||
+        !g_settings.rapidSwitchingIgnoreFilters || !g_isPendingShow || g_isSticky ||
+        g_touchpadInvocation || g_isTouchpadGestureActive ||
+        !g_showDelayDeadlineTick || releaseTick >= g_showDelayDeadlineTick ||
+        !s_switchAnimationSource) {
+        return nullptr;
+    }
+
+    for (HWND candidate : g_mruWindows) {
+        if (candidate != s_switchAnimationSource &&
+            (!g_settings.hideMinimizedWindows || !IsIconic(candidate)) &&
+            IsEligibleWindow(candidate, nullptr, true)) {
+            return candidate;
+        }
+    }
+    return nullptr;
+}
+
+static ULONGLONG g_keyboardReleaseTick = 0;
+
 static void MarkKeyboardReleaseCandidate(KeyboardReleaseSource source) {
+    if (!g_keyboardPendingAltRelease) g_keyboardReleaseTick = GetTickCount64();
     if (source == KeyboardReleaseSource::ExplicitKeyUp ||
         !g_keyboardPendingAltRelease) {
         g_keyboardPendingReleaseSource = source;
@@ -17967,6 +18044,7 @@ static void MarkKeyboardReleaseCandidate(KeyboardReleaseSource source) {
 }
 
 static void ClearKeyboardReleaseCandidate() {
+    g_keyboardReleaseTick = 0;
     g_keyboardPendingAltRelease = false;
     g_keyboardPendingReleaseSource = KeyboardReleaseSource::None;
     g_keyboardReleaseProbeTick = 0;
@@ -18012,11 +18090,12 @@ static bool TryCommitProtectedRapidKeyboardRelease() {
         if (g_keyboardReleaseProbeSamples < 2) return true;
     }
 
+    HWND rapidTarget = RapidKeyboardTarget(g_keyboardReleaseTick);
     ClearKeyboardReleaseCandidate();
     s_altHeld = false;
     s_commitStarted = true;
     s_touchpadCommitActivation = true;
-    StartExitAnimation(true);
+    StartExitAnimation(true, rapidTarget);
     return true;
 }
 
@@ -18045,7 +18124,13 @@ static bool TryCommitAfterInputRelease() {
     if (DeferKeyboardHandoffCommit()) return false;
     s_commitStarted = true;
     s_touchpadCommitActivation = true;
-    SwitchToSelected();
+    const ULONGLONG releaseTick = g_keyboardPendingAltRelease
+        ? g_keyboardReleaseTick : GetTickCount64();
+    if (HWND rapidTarget = RapidKeyboardTarget(releaseTick)) {
+        StartExitAnimation(true, rapidTarget);
+    } else {
+        SwitchToSelected();
+    }
     return true;
 }
 
@@ -18176,6 +18261,17 @@ static void RecomputeAndReposition() {
     }
 }
 
+static void AppendGroupBackItem() {
+    if (!g_groupDwellKeyboardSession || !g_settings.keyboardGroupDwell) return;
+    WindowEntry back = {};
+    back.isDesktopItem = true;  // Synthetic entry without window actions.
+    back.isGroupBackItem = true;
+    back.hIcon = LoadIconW(nullptr, IDI_INFORMATION);
+    back.sourceSize = {320, 180};
+    wcscpy_s(back.title, L"Back");
+    g_windows.push_back(std::move(back));
+}
+
 // Drill into the selected application's windows: stash the grouped app list and
 // replace g_windows with one entry per window of that app.
 static void EnterAppGroup() {
@@ -18219,6 +18315,7 @@ static void EnterAppGroup() {
             if (!IsWindow(hw)) continue;
             WindowEntry e = {};
             e.hWnd = hw;
+            e.groupDesktopId = g_savedAppList[g_savedSelectedIndex].groupDesktopId;
             InitializeUwpFrameValidation(e);
             GetWindowTextW(hw, e.title, 256);
             if (!e.title[0]) InternalGetWindowText(hw, e.title, 256);
@@ -18240,6 +18337,8 @@ static void EnterAppGroup() {
             RecomputeAndReposition();
             return;
         }
+        AppendGroupBackItem();
+        g_groupDwellDeadline = 0;
         g_drilledIn             = true;
         g_selectedIndex         = 0;
         g_layoutStartIndex      = 0;
@@ -18282,6 +18381,7 @@ static void EnterAppGroup() {
             if (!IsWindow(hw)) continue;
             WindowEntry e = {};
             e.hWnd = hw;
+            e.groupDesktopId = g_savedAppList[g_savedSelectedIndex].groupDesktopId;
             InitializeUwpFrameValidation(e);
             GetWindowTextW(hw, e.title, 256);
             if (!e.title[0]) InternalGetWindowText(hw, e.title, 256);
@@ -18293,6 +18393,8 @@ static void EnterAppGroup() {
             RecomputeAndReposition();
             return;
         }
+        AppendGroupBackItem();
+        g_groupDwellDeadline = 0;
         g_drilledIn = true;
         g_selectedIndex = 0;
         g_layoutStartIndex = 0;
@@ -18322,6 +18424,14 @@ static void EnterAppGroup() {
 // Leave the drilled-in window view and restore the grouped application list.
 static void ExitAppGroup() {
     if (!g_drilledIn) return;
+    g_groupDwellDeadline = 0;
+    if (g_savedAppList.empty()) {
+        HideSwitcher();
+        return;
+    }
+    if (g_savedSelectedIndex >= 0 && g_savedSelectedIndex < (int)g_savedAppList.size()) {
+        g_groupDwellBlockedGroup = g_savedAppList[g_savedSelectedIndex].hWnd;
+    }
 
     CaptureGroupTransitionStart();
     if (LayoutAnimationsEnabled()) {
@@ -18419,6 +18529,107 @@ static void ExitAppGroup() {
     }
 }
 
+static void GroupDwellSelectionChanged() {
+    g_groupDwellDeadline = 0;
+    if (!g_drilledIn && g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size() &&
+        g_windows[g_selectedIndex].hWnd != g_groupDwellBlockedGroup) {
+        g_groupDwellBlockedGroup = nullptr;
+    }
+}
+
+static void PollKeyboardGroupDwell() {
+    if (!g_groupDwellKeyboardSession || !g_settings.keyboardGroupDwell ||
+        !g_isVisible || g_animExitActive || g_touchpadInvocation || g_isTouchpadGestureActive ||
+        (!g_isSticky && !(GetAsyncKeyState(VK_MENU) & 0x8000)) ||
+        g_selectedIndex < 0 || g_selectedIndex >= (int)g_windows.size()) {
+        g_groupDwellDeadline = 0;
+        return;
+    }
+
+    const WindowEntry& selected = g_windows[g_selectedIndex];
+    const bool back = g_drilledIn && selected.isGroupBackItem;
+    const bool group = !g_drilledIn && selected.hWnd &&
+        selected.groupWindows.size() > 1 && selected.hWnd != g_groupDwellBlockedGroup;
+    if (!back && !group) {
+        GroupDwellSelectionChanged();
+        return;
+    }
+
+    const ULONGLONG now = GetTickCount64();
+    if (!g_groupDwellDeadline || selected.hWnd != g_groupDwellWindow ||
+        back != g_groupDwellBack) {
+        g_groupDwellWindow = selected.hWnd;
+        g_groupDwellBack = back;
+        g_groupDwellDeadline = now + g_settings.keyboardGroupDwell;
+        return;
+    }
+    if (now < g_groupDwellDeadline) return;
+
+    g_groupDwellDeadline = 0;
+    if (back) ExitAppGroup();
+    else EnterAppGroup();
+}
+
+static bool RefreshDesktopGroups() {
+    if (!g_settings.showApplications || !g_settings.groupByVirtualDesktop ||
+        !g_pVirtualDesktopManager || g_isAltBacktickSameApp || g_animExitActive) {
+        return false;
+    }
+
+    static ULONGLONG nextCheck = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now < nextCheck) return false;
+    nextCheck = now + 500;
+
+    const auto& groups = g_drilledIn ? g_savedAppList : g_windows;
+    const bool membershipChanged = std::any_of(groups.begin(), groups.end(),
+        [](const WindowEntry& group) {
+            return std::any_of(group.groupWindows.begin(), group.groupWindows.end(),
+                [&group](HWND window) {
+                    return IsWindow(window) &&
+                           !IsEqualGUID(group.groupDesktopId, DesktopIdForGroup(window));
+                });
+        });
+    if (!membershipChanged) return false;
+
+    const HWND selected = g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size()
+        ? g_windows[g_selectedIndex].hWnd : nullptr;
+    const bool wasDrilledIn = g_drilledIn;
+    const int firstIndex = wasDrilledIn ? g_savedLayoutStartIndex : g_layoutStartIndex;
+    const HWND firstVisible = firstIndex >= 0 && firstIndex < (int)groups.size()
+        ? groups[firstIndex].hWnd : nullptr;
+    ReleaseSavedAppListThumbnails();
+    g_savedAppList.clear();
+    g_drilledIn = false;
+    BuildWindowList();
+    if (g_windows.empty()) {
+        HideSwitcher();
+        return true;
+    }
+
+    g_selectedIndex = std::max(0, FindEntryContainingWindow(selected));
+    const int firstVisibleIndex = std::max(0, FindEntryContainingWindow(firstVisible));
+    g_layoutStartIndex = std::min(firstVisibleIndex, g_selectedIndex);
+    g_hoverIndex = -1;
+    g_hoverThumbIndex = -1;
+    g_hoverWnd = nullptr;
+    RecomputeAndReposition();
+    if (IsWindowTruncated(g_selectedIndex)) {
+        g_layoutStartIndex = g_selectedIndex;
+        RecomputeAndReposition();
+    }
+    if (wasDrilledIn && selected && FindEntryContainingWindow(selected) >= 0) {
+        EnterAppGroup();
+        const int member = FindEntryContainingWindow(selected);
+        if (g_drilledIn && member >= 0) {
+            g_selectedIndex = member;
+            RecomputeAndReposition();
+        }
+    }
+    PaintSwitcher();
+    return true;
+}
+
 static void ToggleAppDrill() {
     if (g_drilledIn) ExitAppGroup();
     else EnterAppGroup();
@@ -18495,6 +18706,7 @@ static void CycleLinear(int delta) {
     g_isPaginatedView = false;
     int n = (int)g_windows.size();
     g_selectedIndex = ((g_selectedIndex + delta) % n + n) % n;
+    GroupDwellSelectionChanged();
 
     if (DockLayoutActive()) {
         int visibleCount = 0;
@@ -18798,6 +19010,7 @@ static void CyclePage(int dir) {
 
     // ── Step 6: Place selection on the first visible window of the new page ──
     g_selectedIndex = g_layoutStartIndex % n;
+    GroupDwellSelectionChanged();
 
     // Direction logic:
     // If targetPage < currentPage (e.g. Page Last -> Page 0 wrap): animDir = -1 (scrolls back to the top).
@@ -19063,6 +19276,7 @@ static void CycleDirectional(int vertDelta, bool wrap = true) {
     }
 
     g_selectedIndex = bestIndex;
+    GroupDwellSelectionChanged();
     RememberCrossLineGoal(goalOffset, 0.0);
     RetargetSelectionFromPresented(selectionFrom);
     PaintSwitcher();
@@ -19565,6 +19779,10 @@ static void RemoveWindowEntryByHwnd(HWND hDestroyed) {
                 }
 
                 g_windows.erase(g_windows.begin() + i);
+                if (g_drilledIn && g_windows.size() == 1 && g_windows.front().isGroupBackItem) {
+                    ExitAppGroup();
+                    return;
+                }
                 if (g_windows.empty()) {
                     HideSwitcher();
                     return;
@@ -19624,7 +19842,10 @@ static void RemoveWindowEntryByHwnd(HWND hDestroyed) {
                 g_windows[i].hThumbs.clear();
 
                 g_windows.erase(g_windows.begin() + i);
-
+                if (g_drilledIn && g_windows.size() == 1 && g_windows.front().isGroupBackItem) {
+                    ExitAppGroup();
+                    return;
+                }
                 if (g_windows.empty()) {
                     HideSwitcher();
                     return;
@@ -19741,7 +19962,8 @@ static void AddWindowEntry(HWND hWnd, bool removeIfIneligible) {
                 GetWindowGroupKey(hWnd, memberKey, ARRAYSIZE(memberKey));
                 // A restored member of the current drill must continue through
                 // insertion; saved membership alone does not make it visible.
-                if (!drilledKey[0] || wcscmp(drilledKey, memberKey) != 0) return;
+                if (!drilledKey[0] || wcscmp(drilledKey, memberKey) != 0 ||
+                    !IsEqualGUID(g_windows.front().groupDesktopId, DesktopIdForGroup(hWnd))) return;
                 break;
             }
         }
@@ -19779,20 +20001,21 @@ static void AddWindowEntry(HWND hWnd, bool removeIfIneligible) {
                               ? g_windows[g_selectedIndex].hWnd : NULL;
 
     if (g_drilledIn) {
-        WCHAR drilledKey[MAX_PATH] = {0};
-        if (!g_windows.empty()) {
-            GetWindowGroupKey(g_windows[0].hWnd, drilledKey, ARRAYSIZE(drilledKey));
-        }
-        WCHAR newKey[MAX_PATH] = {0};
+        WCHAR newKey[MAX_PATH] = {};
         GetWindowGroupKey(hWnd, newKey, ARRAYSIZE(newKey));
+        e.groupDesktopId = DesktopIdForGroup(hWnd);
 
-        if (drilledKey[0] && wcscmp(drilledKey, newKey) == 0) {
+        if (MatchesAppGroup(g_windows.front(), newKey, e.groupDesktopId)) {
             UpdateEntryForWindow(e);
-            g_windows.push_back(e);
+            auto end = g_windows.end();
+            if (!g_windows.empty() && g_windows.back().isGroupBackItem) --end;
+            if (end == g_windows.end()) g_windows.push_back(e);
+            else {
+                if (g_selectedIndex == (int)g_windows.size() - 1) ++g_selectedIndex;
+                g_windows.insert(end, e);
+            }
             for (auto& saved : g_savedAppList) {
-                WCHAR savedKey[MAX_PATH] = {0};
-                GetWindowGroupKey(saved.hWnd, savedKey, ARRAYSIZE(savedKey));
-                if (wcscmp(savedKey, newKey) == 0) {
+                if (MatchesAppGroup(saved, newKey, e.groupDesktopId)) {
                     if (std::find(saved.groupWindows.begin(), saved.groupWindows.end(), hWnd) == saved.groupWindows.end()) {
                         saved.groupWindows.push_back(hWnd);
                     }
@@ -19803,9 +20026,7 @@ static void AddWindowEntry(HWND hWnd, bool removeIfIneligible) {
         } else {
             bool foundInSaved = false;
             for (auto& saved : g_savedAppList) {
-                WCHAR savedKey[MAX_PATH] = {0};
-                GetWindowGroupKey(saved.hWnd, savedKey, ARRAYSIZE(savedKey));
-                if (wcscmp(savedKey, newKey) == 0) {
+                if (MatchesAppGroup(saved, newKey, e.groupDesktopId)) {
                     saved.groupWindows.push_back(hWnd);
                     RefreshGroupRepresentative(saved);
                     foundInSaved = true;
@@ -19822,10 +20043,9 @@ static void AddWindowEntry(HWND hWnd, bool removeIfIneligible) {
     } else if (g_settings.showApplications && !g_isAltBacktickSameApp) {
         WCHAR newKey[MAX_PATH] = {0};
         GetWindowGroupKey(hWnd, newKey, ARRAYSIZE(newKey));
+        e.groupDesktopId = DesktopIdForGroup(hWnd);
         for (size_t i = 0; i < g_windows.size(); i++) {
-            WCHAR existingKey[MAX_PATH] = {0};
-            GetWindowGroupKey(g_windows[i].hWnd, existingKey, ARRAYSIZE(existingKey));
-            if (newKey[0] && wcscmp(newKey, existingKey) == 0) {
+            if (MatchesAppGroup(g_windows[i], newKey, e.groupDesktopId)) {
                 g_windows[i].groupWindows.push_back(hWnd);
                 if (RefreshGroupRepresentative(g_windows[i])) RecomputeAndReposition();
                 InvalidateStaticCache();
@@ -22166,6 +22386,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         }
 
         if (wParam == SWS_DYNAMIC_RESIZE_TIMER_ID) {
+            PollKeyboardGroupDwell();
             // Fail-safe: the backdrop must never cover the desktop without the switcher
             // on top of it. This timer only runs while a session exists; an exit keeps its
             // own fade-out, so that case is excluded.
@@ -22181,6 +22402,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             // refreshed at show/reveal time, and the next tick after the
             // entrance completes applies any genuinely late DWM size in one step.
             if (g_isVisible && !g_windows.empty() && !g_scrollTransition.active && !g_layoutTransition.active && !g_animEntranceActive) {
+                if (RefreshDesktopGroups()) return 0;
                 bool anyChanged = false;
                 for (auto& w : g_windows) {
                     bool sourceReady = w.thumbnailSourceReady;
@@ -22328,6 +22550,13 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 UpdateMruWindow(hFg);
             }
             if (isAltBacktickTrigger) g_isAltBacktickSameApp = true;
+            g_invertDesktopScope = !g_settings.perMonitorWindows &&
+                                   (id == SWS_HOTKEY_WINALTTAB || id == SWS_HOTKEY_WINALTSHIFTTAB);
+            g_groupDwellKeyboardSession = g_settings.showApplications &&
+                g_settings.keyboardGroupDwell && !isAltBacktickTrigger;
+            g_rapidKeyboardFilterOverride = id == SWS_HOTKEY_ALTTAB &&
+                (g_settings.perMonitorWindows ||
+                 wcscmp(g_settings.virtualDesktopBehavior, L"currentOnly") == 0);
             ShowSwitcher(isCtrl, hFg, 0, forwardedAssistToken,
                          forwardedHotkey ? static_cast<DWORD>(lParam) : 0,
                          !isBackward && !isAltBacktickTrigger,
@@ -22365,6 +22594,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 }
             }
         } else {
+            g_rapidKeyboardFilterOverride = false;
             if (isCtrl) {
                 const bool becomingSticky = !g_isSticky;
                 g_isSticky = true;
@@ -23454,11 +23684,16 @@ static void LoadSettings() {
     if (g_settings.maxHeightPercent <= 0 || g_settings.maxHeightPercent > 100) g_settings.maxHeightPercent = 80;
 
     g_settings.rapidSwitching = LoadBoolSetting(L"Accessibility.rapidSwitching", true);
+    g_settings.rapidSwitchingIgnoreFilters =
+        Wh_GetIntSetting(L"Accessibility.rapidSwitchingIgnoreFilters") != 0;
     g_settings.showDelay = Wh_GetIntSetting(L"Accessibility.showDelay");
     if (g_settings.showDelay < 0) g_settings.showDelay = 0;
     g_settings.perMonitorWindows = Wh_GetIntSetting(L"Accessibility.perMonitorWindows");
     g_settings.reverseScrollDirection = Wh_GetIntSetting(L"Accessibility.reverseScrollDirection");
     g_settings.showApplications = Wh_GetIntSetting(L"Grouping.showApplications");
+    g_settings.groupByVirtualDesktop = Wh_GetIntSetting(L"Grouping.groupByVirtualDesktop") != 0;
+    const int groupDwell = Wh_GetIntSetting(L"Grouping.keyboardGroupDwell");
+    g_settings.keyboardGroupDwell = groupDwell > 0 ? std::clamp(groupDwell, 100, 10000) : 0;
     g_settings.restoreAllWindows = Wh_GetIntSetting(L"Grouping.restoreAllWindows");
     g_settings.hideMinimizedWindows = Wh_GetIntSetting(L"Accessibility.hideMinimizedWindows");
     g_settings.sortMinimizedWindowsToEnd = Wh_GetIntSetting(L"Accessibility.sortMinimizedWindowsToEnd");
