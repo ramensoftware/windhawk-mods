@@ -29,7 +29,6 @@
   - **Lock on closing the file/process (Default):** Unlocks and opens the item, then automatically re-locks it when you close it.
   - **Lock on idle and lock screen:** Automatically re-locks open items when you lock Windows (`Win+L`) or after an idle timeout.
   - **One time lock:** Unlocks permanently until you lock it again.
-- **Recovery options:** Supports Backup Recovery Keys, a Security Question, and Windows Hello / Windows account recovery.
 - **Customizable UI:** Choose between System Default, Light, Dark, Acrylic, and Liquid glass dialog themes under **Appearance**.
 
 > **Note:** Win Lock blocks access while Windows is running with Windhawk active without modifying or encrypting your original file bytes.
