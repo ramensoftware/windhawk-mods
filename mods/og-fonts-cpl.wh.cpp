@@ -2,7 +2,7 @@
 // @id              og-fonts-cpl
 // @name            Old fonts applet
 // @description     Removes the "decoupled" banner from the Fonts folder and puts back the left task links pane (Windows 11 24H2+)
-// @version         0.3.0
+// @version         1.0.0
 // @author          AdmXP8
 // @github          https://github.com/AdmXP8
 // @include         explorer.exe
