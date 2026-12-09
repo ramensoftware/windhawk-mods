@@ -1596,7 +1596,7 @@ void EnsureNamespaceHooks() {
     }
 
     // The custom draw callback identifies the window even with a buffered DC.
-    const WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    const WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {{L"?_OnCDNotify@CNscTree@@AEAA_JPEAUtagNMCUSTOMDRAWINFO@@@Z"},
          &g_namespaceCustomDraw, NamespaceCustomDrawHook, true},
         {{L"?DrawDivider@CNscTree@@AEAAXPEAUHDC__@@PEAU_TREEITEM@@@Z"},
@@ -1609,7 +1609,8 @@ void EnsureNamespaceHooks() {
     WH_HOOK_SYMBOLS_OPTIONS options{};
     options.optionsSize = sizeof(options);
     options.noUndecoratedSymbols = TRUE;
-    if (!WindhawkUtils::HookSymbols(g_explorerFrame, symbols, std::size(symbols),
+    if (!WindhawkUtils::HookSymbols(g_explorerFrame, explorerFrameDllHooks,
+                                   std::size(explorerFrameDllHooks),
                                    &options) ||
         !Wh_ApplyHookOperations()) {
         Wh_Log(L"Explorer namespace hooks are unavailable");
