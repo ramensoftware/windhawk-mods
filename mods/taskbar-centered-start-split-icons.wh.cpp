@@ -573,42 +573,6 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
     });
 }
 
-// Like FindChildByClassName, but searches descendants too. Needed because
-// the depth of SystemTray.SystemTrayFrame below the XamlRoot's content is
-// not stable across builds - see its use in RecomputeLayoutPlan.
-//
-// Shallowest match wins (the whole level is checked before descending), so
-// a deeper element of the same class can't shadow the taskbar's own. The
-// depth cap keeps a missing target from dragging the walk through every
-// TaskListButton's internals; the tray frame sits 1-2 levels below content
-// on the shapes seen so far, so 5 leaves room for another reshuffle.
-FrameworkElement FindDescendantByClassName(FrameworkElement element,
-                                            PCWSTR className,
-                                            int maxDepth = 5) {
-    if (!element || maxDepth <= 0) {
-        return nullptr;
-    }
-
-    if (FrameworkElement direct = FindChildByClassName(element, className)) {
-        return direct;
-    }
-
-    int childrenCount = Media::VisualTreeHelper::GetChildrenCount(element);
-    for (int i = 0; i < childrenCount; i++) {
-        auto child = Media::VisualTreeHelper::GetChild(element, i)
-                         .try_as<FrameworkElement>();
-        if (!child) {
-            continue;
-        }
-        if (FrameworkElement found =
-                FindDescendantByClassName(child, className, maxDepth - 1)) {
-            return found;
-        }
-    }
-
-    return nullptr;
-}
-
 // Returns the ItemsRepeater's realized (non-virtualized) children in order.
 std::vector<FrameworkElement> GetRepeaterChildElements(
     FrameworkElement repeaterElement) {
@@ -2683,14 +2647,42 @@ void RecomputeLayoutPlan() {
         // last portion of the taskbar's width). Falls back to the
         // taskbar's own width if it can't be resolved this pass.
         //
-        // Searched as a descendant rather than an immediate child: up to
-        // build 26200 the tray frame was a sibling of Taskbar.TaskbarFrame
-        // under the container Grid that was then the XamlRoot's content,
-        // so a child lookup found it; 26300 removed that container, which
-        // left the tray frame nested under RootGrid instead. Only reached
-        // on a plan recompute, not per Arrange pass.
+        // Two shapes, both looked up directly rather than by searching the
+        // tree. Up to build 26200 the tray frame was a sibling of
+        // Taskbar.TaskbarFrame under the container Grid that was then the
+        // XamlRoot's content, so it is an immediate child of content.
+        // 26300 removed that container and made the tray a repeater item,
+        // hosted by a Taskbar.TaskbarExtensionElement whose Content() is
+        // the tray frame itself (the ContentPresenter between them in the
+        // visual tree is skipped, since Content() is the logical child) -
+        // so it is found among this pass's own childInfos, which are
+        // already built by this point. Same approach as
+        // ResolveSystemTrayFrame in taskbar-multi-tray.wh.cpp, and the
+        // same ContentControl test the Search button uses in
+        // IdentifySystemButton.
+        //
+        // Deliberately NOT a recursive descendant search: on 26300 the
+        // tray sits five levels below content, the tray is the LAST
+        // repeater item, and this runs on every plan recompute - several
+        // times a second during a drag - so such a walk would grind
+        // through every preceding TaskListButton's entire subtree first,
+        // and any future build adding one more wrapper would silently
+        // push the tray out of reach and let the right-hand group run
+        // under it.
         FrameworkElement systemTrayFrame =
-            FindDescendantByClassName(content, L"SystemTray.SystemTrayFrame");
+            FindChildByClassName(content, L"SystemTray.SystemTrayFrame");
+        if (!systemTrayFrame) {
+            for (auto& info : childInfos) {
+                auto slot = info.element.try_as<Controls::ContentControl>();
+                auto hosted =
+                    slot ? slot.Content().try_as<FrameworkElement>() : nullptr;
+                if (hosted && winrt::get_class_name(hosted) ==
+                                  L"SystemTray.SystemTrayFrame") {
+                    systemTrayFrame = hosted;
+                    break;
+                }
+            }
+        }
         double rightBoundLocal =
             systemTrayFrame
                 ? (GetElementLeftXLocal(systemTrayFrame, content) -
@@ -2750,6 +2742,27 @@ HRESULT WINAPI TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Hook(
         return true;
     }();
 
+    // Arrange can be nested - confirmed by the same guard in
+    // taskbar-start-button-position.wh.cpp ("Arrange can be nested") and
+    // taskbar-split.wh.cpp. Build 26300 makes it reachable here in
+    // particular, since it moved the system tray inside the repeater, so a
+    // tray-side layout can now run inside this taskbar's own arrange pass.
+    //
+    // A nested call must leave the outer pass entirely alone. Everything
+    // below is per-pass work that is wrong to repeat mid-arrange: it would
+    // reset g_passStats, re-run EnsureTaskbarWnd, and - the dangerous one -
+    // let RecomputeLayoutPlan walk the repeater's realized children while
+    // the outer arrange of that very repeater is still in progress, which
+    // is the STATUS_STOWED_EXCEPTION this file warns about at
+    // g_inTaskbarArrangeOverride and ResolveAndCacheButtonHwnd. Returning
+    // early also keeps the flag set (the outer pass owns it), so the inner
+    // layout's own children still pass through IUIElement_Arrange_Hook,
+    // miss g_lastArrangedX and keep their native position.
+    if (g_inTaskbarArrangeOverride) {
+        return TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Original(
+            pThis, context, size, resultSize);
+    }
+
     static bool loggedFirstCall;
     if (!loggedFirstCall) {
         loggedFirstCall = true;
@@ -2779,7 +2792,10 @@ HRESULT WINAPI TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Hook(
     }
 
     // RAII: a non-local exit from the original call would otherwise leave
-    // this stuck true.
+    // this stuck true. Clearing outright (rather than restoring a saved
+    // previous value) is correct only because of the nested-call guard
+    // above - that makes this the outermost pass by construction, where the
+    // previous value is always false.
     struct ScopedArrangeOverrideFlag {
         ScopedArrangeOverrideFlag() { g_inTaskbarArrangeOverride = true; }
         ~ScopedArrangeOverrideFlag() { g_inTaskbarArrangeOverride = false; }
