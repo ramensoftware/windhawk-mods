@@ -11651,7 +11651,8 @@ void NotchDraw(WPaint& w, float X, float W, float H, float e) {
     const int batt = ps.BatteryLifePercent <= 100 ? ps.BatteryLifePercent : -1;
 
     // ---- Closed: a notification dropped out of the notch.
-    const float na = std::clamp((1 - e * 2.5f) * (g_notch.nf * 1.6f - 0.6f), 0.0f, 1.0f);
+    const float na = std::clamp(1 - e * 2.5f, 0.0f, 1.0f) *
+                     std::clamp(g_notch.nf * 1.6f - 0.6f, 0.0f, 1.0f);
     if (na > 0.02f && !g_notch.nfItem.aumid.empty()) {
         auto const& it = g_notch.nfItem;
         const float d = 42, ix = X + 18, iy = kNotchH + 6;
