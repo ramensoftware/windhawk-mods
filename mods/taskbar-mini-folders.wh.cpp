@@ -135,6 +135,10 @@ you no longer need it.
   between the taskbar icons. Use the position settings to choose where the
   group goes.
 * Pictures show the icon of their file type, not a preview of the picture.
+* If another mod or a Windows 11 Taskbar Styler theme already moves the
+  taskbar buttons (with a render transform), the mini folders don't move the
+  buttons aside, and they can cover the first buttons. Then use the position
+  "After a chosen number of taskbar icons".
 
 Tip: unpin the normal taskbar icons and keep everything in mini folders.
 */
@@ -225,6 +229,7 @@ Tip: unpin the normal taskbar icons and keep everything in mini folders.
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -822,9 +827,12 @@ struct GapState {
     Thickness originalMargin{};
     // Moving the gap to another icon makes the taskbar lay out again. If
     // that keeps happening, the layout never settles: give up instead.
+    // After giving up, the panel stays next to the icon that has the gap,
+    // and the mod tries again a while later.
     ULONGLONG windowStart = 0;
     int moves = 0;
     bool gaveUp = false;
+    ULONGLONG gaveUpAt = 0;
 };
 
 void RestoreGap(GapState& gap) {
@@ -1198,6 +1206,10 @@ bool InjectIntoFrame(FrameworkElement frame) {
                     QueueRebuildOnUiThread();
                     return;
                 }
+                if (mode == kPosEdge && !shift) {
+                    return;  // nothing to move (see InjectIntoFrame)
+                }
+
                 // The taskbar alignment can be changed at any time.
                 if (shift && mode != kPosEdge) {
                     double shiftBy = RepeaterShift(mode, length, vertical || IsTaskbarLeftAligned());
@@ -1249,9 +1261,6 @@ bool InjectIntoFrame(FrameworkElement frame) {
                 if (mode == kPosEdge) {
                     // The panel stays at the edge by itself. Move the
                     // buttons only as far as needed to clear it.
-                    if (!shift) {
-                        return;
-                    }
                     double current = vertical ? shift.Y() : shift.X();
                     double minPos = 1e9;
                     for (auto& it : items) {
@@ -1276,31 +1285,48 @@ bool InjectIntoFrame(FrameworkElement frame) {
                     std::sort(items.begin(), items.end(),
                               [](const Item& a, const Item& b) { return a.pos < b.pos; });
                     int n = std::clamp(afterIcons, 1, (int)items.size());
-                    const Item& anchor = items[n - 1];
-                    if (gap->item.get() != anchor.element) {
-                        if (gap->gaveUp) {
-                            return;
-                        }
+                    const Item* anchor = &items[n - 1];
+                    if (gap->item.get() != anchor->element) {
                         ULONGLONG now = GetTickCount64();
-                        if (now - gap->windowStart > 2000) {
+                        if (gap->gaveUp && now - gap->gaveUpAt > 10000) {
+                            // Try again: the taskbar may have settled by now.
+                            gap->gaveUp = false;
                             gap->windowStart = now;
                             gap->moves = 0;
                         }
-                        if (++gap->moves > 20) {
-                            // Keep the last gap and stop moving it.
-                            gap->gaveUp = true;
-                            Wh_Log(L"The taskbar layout doesn't settle, not moving the gap anymore");
-                            return;
+                        if (gap->gaveUp) {
+                            // Keep the panel next to the icon that has the
+                            // gap, so the mini folders don't stay hidden.
+                            auto gapItem = gap->item.get();
+                            auto it = std::find_if(items.begin(), items.end(),
+                                                   [&](const Item& i) { return i.element == gapItem; });
+                            if (!gapItem || it == items.end()) {
+                                return;
+                            }
+                            anchor = &*it;
+                        } else {
+                            if (now - gap->windowStart > 2000) {
+                                gap->windowStart = now;
+                                gap->moves = 0;
+                            }
+                            if (++gap->moves > 20) {
+                                // Keep the last gap and stop moving it for
+                                // a while.
+                                gap->gaveUp = true;
+                                gap->gaveUpAt = now;
+                                Wh_Log(L"The taskbar layout doesn't settle, not moving the gap for now");
+                                return;
+                            }
+                            RestoreGap(*gap);
+                            Thickness m = anchor->element.Margin();
+                            gap->originalMargin = m;
+                            gap->item = winrt::make_weak(anchor->element);
+                            (vertical ? m.Bottom : m.Right) += length;
+                            anchor->element.Margin(m);
+                            return;  // the taskbar lays out again
                         }
-                        RestoreGap(*gap);
-                        Thickness m = anchor.element.Margin();
-                        gap->originalMargin = m;
-                        gap->item = winrt::make_weak(anchor.element);
-                        (vertical ? m.Bottom : m.Right) += length;
-                        anchor.element.Margin(m);
-                        return;  // the taskbar lays out again
                     }
-                    target = anchor.pos + anchor.size + kPanelSideMargin;
+                    target = anchor->pos + anchor->size + kPanelSideMargin;
                 } else {
                     double minPos = 1e9, maxPos = -1e9;
                     for (auto& it : items) {
