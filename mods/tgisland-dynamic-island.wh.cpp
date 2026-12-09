@@ -25,7 +25,7 @@
 - **4-Band Audio Visualizer & Peak Lightning:** Splits playback audio (speakers & Bluetooth headphones) into **Treble**, **Upper-Mid**, **Low-Mid / Volume**, and **Bass** across 4 bars (left-to-right). Bars smoothly bloom into electric purple on heavy hits and trigger a crackling lightning animation on peak bass drops.
 - **Click-to-Toggle Bars & Timeline Scrubber:** Click the 4 visualizer bars (or paused grey dots) in either closed or expanded view to Play/Pause. Expand TGIsland to scrub or rewind directly along the track progress bar.
 - **Scroll-Wheel Volume & Brightness:** Scroll directly on closed TGIsland to adjust system volume (with live volume HUD feedback). Scroll on the **Eye icon** to increase or decrease screen brightness on supported laptop displays.
-- **Built-in Stopwatch & Optional TG Timer Sync:** Click the inline `00:00` stopwatch next to the clock to start/pause, double-click to reset (continues past 59 minutes as `1:00:00`). Works standalone out of the box, with an optional `TG Timer Sync` module setting to link with the external TG Timer desktop app over its named pipe.
+- **Built-in Stopwatch & Optional TG Timer Sync:** Click the inline `00:00` stopwatch next to the clock to start/pause, double-click to reset (continues past 59 minutes as `1:00:00`). Works standalone out of the box, with optional `TG Timer (Stopwatch)` and `TG Timer (Timer)` settings to sync with the external [TG Timer](https://tgtimer.pages.dev/download) desktop study timer/countdown app over local named pipes.
 - **Color Emoji Support & Redesigned Alerts:** Full color emoji rendering across track titles, notifications, and clipboard previews, alongside redesigned Volume, Notification, Clipboard, Caps/Num Lock, Battery, and Device alerts.
 - **Pure Black Right-Click Menu & Interactive Seasonal Themes:** Right-click TGIsland anytime for a sleek dark menu with **Change with Seasons** (pre-selected by default using your PC's country/region and local date), 5 dark themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, **Forest Obsidian**), and 4 interactive seasonal themes (**Winter Frost**, **Spring Bloom**, **Rainy Monsoon**, **Summer Sun**).
 - **Privacy Indicators & Multi-Monitor Support:** Live pulsing microphone (orange) and camera (green) dots, plus target monitor selection and Follow Mouse mode.
@@ -153,13 +153,13 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
     $description: Hex color used when Accent color mode is set to Custom.
   - IslandBgColor: "#050507"
     $name: TGIsland background color
-    $description: Hex color for TGIsland surface. Theme presets are also in the right-click menu.
+    $description: Hex color for TGIsland surface (applies when Theme mode is set to Custom hex colors below).
   - TextPrimaryColor: "#F5F5F7"
     $name: Primary text color
-    $description: Hex color for titles and main text.
+    $description: Hex color for titles and main text (applies when Theme mode is set to Custom hex colors below).
   - TextSecondaryColor: "#8E8E93"
     $name: Secondary text color
-    $description: Hex color for artists, timestamps, and secondary labels.
+    $description: Hex color for artists, timestamps, and secondary labels (applies when Theme mode is set to Custom hex colors below).
   - TintIntensity: 72
     $name: Background tint intensity
     $description: 0 to 100. Controls dark tint behind the TGIsland surface.
@@ -3265,10 +3265,22 @@ bool TgTimerPipeIo(HANDLE pipe, void* buffer, DWORD size, DWORD* transferred, bo
     return ok != FALSE;
 }
 
+bool IsPipeSameSession(HANDLE pipe) {
+    ULONG serverSession = 0;
+    DWORD currentSession = 0;
+    return GetNamedPipeServerSessionId(pipe, &serverSession) &&
+           ProcessIdToSessionId(GetCurrentProcessId(), &currentSession) &&
+           serverSession == currentSession;
+}
+
 bool TgTimerRequest(const std::wstring& name, const std::string& command, TgTimerSnapshot* out) {
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                              OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
     if (pipe == INVALID_HANDLE_VALUE) return false;
+    if (!IsPipeSameSession(pipe)) {
+        CloseHandle(pipe);
+        return false;
+    }
     std::string request = command + "\n";
     DWORD count = 0;
     bool ok = TgTimerPipeIo(pipe, request.data(), static_cast<DWORD>(request.size()), &count, true)
@@ -3295,6 +3307,10 @@ bool TgTimerCountdownRequest(const std::wstring& name, std::vector<TgTimerEntry>
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                              OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
     if (pipe == INVALID_HANDLE_VALUE) return false;
+    if (!IsPipeSameSession(pipe)) {
+        CloseHandle(pipe);
+        return false;
+    }
     std::string request = "status\n";
     DWORD count = 0;
     bool ok = TgTimerPipeIo(pipe, request.data(), static_cast<DWORD>(request.size()), &count, true)
@@ -3352,9 +3368,7 @@ DWORD WINAPI TgTimerThreadProc(void*) {
     wchar_t username[256] = {};
     if (!GetEnvironmentVariableW(L"USERNAME", username, ARRAYSIZE(username))) return 0;
     std::wstring pipe = L"\\\\.\\pipe\\TGTimer.DynamicIsland."; pipe += username;
-    std::wstring pipeFallback = L"\\\\.\\pipe\\TGTimer.DynamicIsland.tejas";
     std::wstring countdownPipe = L"\\\\.\\pipe\\TGTimer.Countdown."; countdownPipe += username;
-    std::wstring countdownFallback = L"\\\\.\\pipe\\TGTimer.Countdown.tejas";
     ULONGLONG lastLaunch = 0;
     ULONGLONG lastCountdownMiss = 0;
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
@@ -3375,9 +3389,6 @@ DWORD WINAPI TgTimerThreadProc(void*) {
             }
             TgTimerSnapshot snapshot;
             bool ok = TgTimerRequest(pipe, command, &snapshot);
-            if (!ok && pipe != pipeFallback) {
-                ok = TgTimerRequest(pipeFallback, command, &snapshot);
-            }
             anyOk = ok;
             {
                 std::lock_guard lock(g_tgTimerMutex);
@@ -3403,11 +3414,7 @@ DWORD WINAPI TgTimerThreadProc(void*) {
             ULONGLONG nowTick = GetTickCount64();
             if (!lastCountdownMiss || nowTick - lastCountdownMiss >= 1000) {
                 std::vector<TgTimerEntry> cdEntries;
-                bool cdOk = TgTimerCountdownRequest(countdownPipe, &cdEntries);
-                if (!cdOk && countdownPipe != countdownFallback) {
-                    cdOk = TgTimerCountdownRequest(countdownFallback, &cdEntries);
-                }
-                if (cdOk) {
+                if (TgTimerCountdownRequest(countdownPipe, &cdEntries)) {
                     anyOk = true;
                     lastCountdownMiss = 0;
                     std::lock_guard lock(g_tgTimerMutex);
@@ -3605,7 +3612,8 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     const bool activeW11 = g_settings.w11Style;
     const bool activeExpandOnHover = g_settings.expandOnHover;
     const bool activeAlwaysOnTop = IsAlwaysOnTopEnabled();
-    const bool activeTgTimer = g_settings.showStopwatch;
+    const bool activeShowStopwatch = g_settings.showStopwatch;
+    const bool activeTgTimer = g_settings.tgTimerSync;
     const bool activeTgCountdown = g_settings.tgTimerCountdown;
     const int activeOpacity = g_opacityOverride.load();
     const int activeTheme = g_themeOverride.load();
@@ -3633,7 +3641,8 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
         {0,  L"",                         false,               MenuItemKind::Separator},
         {0,  L"TG TIMER",                 false,               MenuItemKind::Header},
         {14, L"Download TG Timer",        false,               MenuItemKind::Action},
-        {12, L"TG Timer (Stopwatch)",     activeTgTimer,       MenuItemKind::TickToggle},
+        {16, L"Show Stopwatch",           activeShowStopwatch, MenuItemKind::TickToggle},
+        {12, L"Sync Stopwatch (TG Timer)",activeTgTimer,       MenuItemKind::TickToggle},
         {15, L"TG Timer (Timer)",         activeTgCountdown,   MenuItemKind::TickToggle},
         {0,  L"",                         false,               MenuItemKind::Separator},
         {0,  L"TRANSPARENCY",             false,               MenuItemKind::Header},
@@ -3739,14 +3748,16 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             LoadSettings();
             g_layoutDirty = true;
             break;
-        case 12: {
-            const int nextOn = activeTgTimer ? 0 : 1;
-            Wh_SetIntValue(L"ShowStopwatchOverride", nextOn);
-            Wh_SetIntValue(L"TgTimerSyncOverride", nextOn);
+        case 12:
+            Wh_SetIntValue(L"TgTimerSyncOverride", activeTgTimer ? 0 : 1);
             LoadSettings();
             g_layoutDirty = true;
             break;
-        }
+        case 16:
+            Wh_SetIntValue(L"ShowStopwatchOverride", activeShowStopwatch ? 0 : 1);
+            LoadSettings();
+            g_layoutDirty = true;
+            break;
         case 13:
             g_eyeAlwaysOnTopOverride = activeAlwaysOnTop ? 0 : 1;
             Wh_SetIntValue(L"EyeAlwaysOnTop", activeAlwaysOnTop ? 0 : 1);
@@ -7309,9 +7320,12 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         nudgeSpring.Step(dt * speed, 280.0f, 24.0f);
 
-        // Seasonal theme animation & cursor physics
+        // Seasonal theme animation & cursor physics (only animate when visible & interacting)
         bool seasonalAnimating = false;
-        if (g_settings.activeThemeIndex == 5) {
+        const bool seasonalVisible = (widthSpring.value >= 2.0f && heightSpring.value >= 2.0f && !isHidden);
+        if (!seasonalVisible) {
+            g_seasonalClickBurst.exchange(0);
+        } else if (g_settings.activeThemeIndex == 5) {
             const float targetFrost = g_winterFrostDismissed.load() ? 0.0f : 1.0f;
             const float step = dt * (g_winterFrostDismissed.load() ? 3.8f : 1.3f);
             if (std::abs(g_winterFrostAmount - targetFrost) > 0.005f) {
@@ -7355,12 +7369,12 @@ DWORD WINAPI RenderThreadProc(void*) {
                 s_hasPrevCursor = false;
             }
             const int clicks = g_seasonalClickBurst.exchange(0);
+            bool anyLeafMoving = false;
             for (size_t i = 0; i < g_springLeaves.size(); ++i) {
                 auto& leaf = g_springLeaves[i];
-                // Subtle ambient spring breeze
-                leaf.vx += 0.04f * std::cos(static_cast<float>(now) * 1.1f + static_cast<float>(i)) * dt;
-                leaf.vy += 0.05f * std::sin(static_cast<float>(now) * 1.4f + static_cast<float>(i) * 1.7f) * dt;
                 if (hover) {
+                    leaf.vx += 0.04f * std::cos(static_cast<float>(now) * 1.1f + static_cast<float>(i)) * dt;
+                    leaf.vy += 0.05f * std::sin(static_cast<float>(now) * 1.4f + static_cast<float>(i) * 1.7f) * dt;
                     const float dx = leaf.nx - curNx;
                     const float dy = leaf.ny - curNy;
                     const float dist2 = dx * dx + dy * dy;
@@ -7378,9 +7392,15 @@ DWORD WINAPI RenderThreadProc(void*) {
                     leaf.vy += std::sin(angle) * 1.35f;
                     leaf.angularVel += ((i % 2 == 0) ? 7.5f : -7.5f);
                 }
-                leaf.vx *= std::exp(-2.4f * dt);
-                leaf.vy *= std::exp(-2.4f * dt);
-                leaf.angularVel *= std::exp(-1.8f * dt);
+                leaf.vx *= std::exp(-2.8f * dt);
+                leaf.vy *= std::exp(-2.8f * dt);
+                leaf.angularVel *= std::exp(-2.2f * dt);
+                if (std::abs(leaf.vx) < 0.004f) leaf.vx = 0.0f;
+                if (std::abs(leaf.vy) < 0.004f) leaf.vy = 0.0f;
+                if (std::abs(leaf.angularVel) < 0.01f) leaf.angularVel = 0.0f;
+                if (leaf.vx != 0.0f || leaf.vy != 0.0f || leaf.angularVel != 0.0f) {
+                    anyLeafMoving = true;
+                }
                 leaf.nx += leaf.vx * dt;
                 leaf.ny += leaf.vy * dt;
                 leaf.angle += leaf.angularVel * dt;
@@ -7389,10 +7409,11 @@ DWORD WINAPI RenderThreadProc(void*) {
                 if (leaf.ny < 0.16f) { leaf.ny = 0.16f; leaf.vy = std::abs(leaf.vy) * 0.7f; }
                 if (leaf.ny > 0.84f) { leaf.ny = 0.84f; leaf.vy = -std::abs(leaf.vy) * 0.7f; }
             }
-            seasonalAnimating = true;
+            seasonalAnimating = (hover || isHoverExpanded || pinned || anyLeafMoving);
         } else if (g_settings.activeThemeIndex == 7 || g_settings.activeThemeIndex == 8) {
             g_seasonalClickBurst.exchange(0);
-            seasonalAnimating = true;
+            const bool recentClick = (now - g_seasonalLastClickTime.load()) < 1.0;
+            seasonalAnimating = (hover || isHoverExpanded || pinned || recentClick);
         } else {
             g_seasonalClickBurst.exchange(0);
         }
