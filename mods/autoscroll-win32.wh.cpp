@@ -6,9 +6,9 @@
 // @description     Enables browser-style middle-mouse autoscroll in Win32 applications. Compatible with Smooth Scroll Win32.
 // @description:pt  Ativa rolagem automatica com o botao do meio (estilo navegador) em aplicativos Win32. Compativel com Smooth Scroll Win32.
 // @description:es  Activa el desplazamiento automatico con el boton central del raton (estilo navegador) en aplicaciones Win32. Compatible con Smooth Scroll Win32.
-// @version         1.0.2
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.2.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @compilerOptions -luser32 -lgdi32 -ld2d1 -ladvapi32
 // ==/WindhawkMod==
@@ -16,7 +16,7 @@
 // ==WindhawkModReadme==
 /*
 
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/auto%20scroll%20preview.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/auto%20scroll%20preview.gif)
 
 ---
 
