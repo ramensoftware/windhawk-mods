@@ -14,7 +14,7 @@
 /*
 # macOS Tahoe Desktop (Liquid Glass)
 
-![macOS Tahoe Desktop: Liquid Glass dock, the open notch with Now Playing, calendar and Mirror, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v6.jpg)
+![macOS Tahoe Desktop: Liquid Glass dock, the open notch with Now Playing, calendar and Mirror, desktop clock, menu bar, Control Center and widgets](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-desktop-v7.jpg)
 
 ![Mac startup screen: the Apple logo and a progress bar on black](https://raw.githubusercontent.com/imammuttaqin5213-debug/windhawk-mods/screenshots/macos-tahoe-startup.jpg)
 
@@ -98,6 +98,11 @@ live and clickable.
   in the notch when one starts.
 * **Mac startup screen**: once each time you sign in (also after a restart),
   the Apple logo and a filling progress bar on black, fading into the desktop.
+* **Launchpad**: all apps on full-screen pages over the blurred desktop,
+  with a search field; page dots, scrolling or swiping turn the pages, Esc
+  closes. **Mission Control**: every open window side by side as live
+  previews; click one to go to it. Both open from the bottom-left and
+  bottom-right corners of the screen (hot corners) or from Spotlight.
 * **Notification Center**: click the date and time to slide in glass cards
   with today's date and month and **Now Playing** (title, artist, previous /
   play / next for any app that plays media).
@@ -260,6 +265,9 @@ Desktop Clock & Weather. What this mod adds:
 - notch: true
   $name: Notch at the top center
   $description: A black notch joined to the top edge with live activities; point at it for Now Playing, a calendar with today's events, a live camera Mirror, a file Tray with Share, and one-click system buttons (Windows Update, keyboard language, screenshot, clipboard history, timer, microphone mute). Scroll over it for volume.
+- hotCorners: true
+  $name: Hot corners (Launchpad, Mission Control)
+  $description: Rest the pointer in the bottom-left corner of the screen for Launchpad (all apps on pages, with search) or in the bottom-right corner for Mission Control (all open windows side by side). Both also open from Spotlight ("launchpad", "mission control").
 - jellyEffect: true
   $name: Springy boxes
   $description: Widget boxes and buttons bulge and wobble when you point at or press them, like Liquid Glass.
@@ -353,6 +361,7 @@ Desktop Clock & Weather. What this mod adds:
 
 #include <shobjidl.h>
 #include <shlobj.h>
+#include <dwmapi.h>
 #include <condition_variable>
 #include <deque>
 #include <thread>
@@ -431,6 +440,7 @@ struct ModSettings {
     bool hideWithApps = true;  // ...except while an app is in use.
     bool spotlight = true;     // Search field on the desktop.
     bool notch = true;         // Glass notch at the top center.
+    bool hotCorners = true;    // Bottom corners: Launchpad, Mission Control.
     bool jelly = true;         // Springy widget boxes.
     bool langId = false;     // Widget labels in Indonesian.
     bool appleLogo = true;   // Menu bar logo: Apple or Windows.
@@ -548,6 +558,7 @@ void LoadSettings() {
     s.spotlight = Wh_GetIntSetting(L"spotlight") != 0;
     s.notch = Wh_GetIntSetting(L"notch") != 0;
     s.jelly = Wh_GetIntSetting(L"jellyEffect") != 0;
+    s.hotCorners = Wh_GetIntSetting(L"hotCorners") != 0;
     {
         PCWSTR lang = Wh_GetStringSetting(L"widgetLanguage");
         s.langId = wcscmp(lang, L"id") == 0;
@@ -1563,14 +1574,15 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
         return c->tintBrush;
     }
     if (GlassIsClear() && !frosted) {
-        // Clear glass: barely tinted, the desktop shows through.
+        // Clear glass: a smoky dark tint, the desktop still shows through
+        // and the bright rim and sheen keep it glossy.
         Media::AcrylicBrush b;
         b.BackgroundSource(Media::AcrylicBackgroundSource::HostBackdrop);
-        b.TintColor({0xFF, 0xFF, 0xFF, 0xFF});
-        b.TintOpacity(std::min(g_s.glassTint, 0.5) * 0.3);
+        b.TintColor({0xFF, 0x08, 0x08, 0x0E});
+        b.TintOpacity(0.30 + std::min(g_s.glassTint, 0.6) * 0.5);
         b.TintLuminosityOpacity(
-            winrt::box_value(0.02).as<wf::IReference<double>>());
-        b.FallbackColor({0x26, 0xFF, 0xFF, 0xFF});
+            winrt::box_value(0.06).as<wf::IReference<double>>());
+        b.FallbackColor({0x80, 0x0C, 0x0C, 0x12});
         return b;
     }
     Media::AcrylicBrush b;
@@ -6705,6 +6717,8 @@ enum SiriKind {
     kSiriPower,   // 0 sleep, 1 restart, 2 shut down.
     kSiriBright,  // Brightness 0..100, -2 up, -3 down.
     kSiriEvent,   // Add an event (target title, when).
+    kSiriLaunchpad,
+    kSiriMission,
     kSiriEventClear,
 };
 
@@ -7223,6 +7237,16 @@ SiriCmd SiriParse(std::wstring const& query) {
         c.text = std::wstring(Tr(L"Weather in ", L"Cuaca di ")) + rest;
         return c;
     }
+    if (SiriIs(lq, {L"launchpad", L"buka launchpad", L"semua aplikasi", L"daftar aplikasi",
+                    L"all apps", L"show all apps", L"lihat semua aplikasi"})) {
+        c = {kSiriLaunchpad, 0, L"Launchpad"};
+        return c;
+    }
+    if (SiriIs(lq, {L"mission control", L"buka mission control", L"semua jendela",
+                    L"lihat semua jendela", L"all windows", L"show all windows"})) {
+        c = {kSiriMission, 0, L"Mission Control"};
+        return c;
+    }
     // Events: "acara hari ini", "acara rapat jam 15", "hapus acara".
     if (SiriIs(lq, {L"acara hari ini", L"jadwal hari ini", L"acara", L"jadwal",
                     L"agenda", L"agenda hari ini", L"ada acara apa", L"today's events"})) {
@@ -7596,6 +7620,8 @@ SiriCmd SiriParse(std::wstring const& query) {
 
 void NotchStartTimer(ULONGLONG ms);
 void NotchRedraw();
+void OpenLaunchpad();
+void OpenMission();
 void EnableShutdownPrivilege();
 bool ConfirmPower(PCWSTR text);
 
@@ -7603,6 +7629,12 @@ void SiriRun(SiriCmd const& c) {
     switch (c.kind) {
         case kSiriUrl:
             ShellExecuteW(nullptr, L"open", c.target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case kSiriLaunchpad:
+            OpenLaunchpad();
+            break;
+        case kSiriMission:
+            OpenMission();
             break;
         case kSiriTimer:
             NotchStartTimer((ULONGLONG)c.arg * 1000);
@@ -8127,6 +8159,564 @@ void OpenSpotlight() {
     SetForegroundWindow(g_spot.hwnd);
     SetFocus(g_spot.hwnd);
     SetTimer(g_spot.hwnd, 1, 530, nullptr);
+}
+
+// Launchpad and Mission Control: one full-screen window over a blurred,
+// darkened picture of the screen. Launchpad shows every app on pages (with a
+// search field); Mission Control shows the open windows side by side as live
+// previews (DWM thumbnails). Runs on the clock thread.
+const wchar_t kOverClass[] = L"WindhawkMacTahoeOverlay";
+enum { kOvLaunchpad = 1, kOvMission = 2 };
+const int kLpCols = 7, kLpRows = 5;
+
+struct OverWin {
+    HWND hwnd = nullptr;
+    std::wstring title;
+    Gdiplus::RectF dst;  // DIPs.
+    HTHUMBNAIL thumb = nullptr;
+};
+
+struct OverState {
+    HWND hwnd = nullptr;
+    int mode = 0;
+    float s = 1;
+    RECT mon{};
+    std::unique_ptr<Gdiplus::Bitmap> bg;  // Small copy of the screen, drawn big: blurred.
+    std::wstring query;
+    std::vector<int> shown;  // Indexes into g_spot.apps.
+    int page = 0, hover = -1, wheel = 0;
+    ULONGLONG openedAt = 0;
+    std::vector<Gdiplus::RectF> cells;  // Current page (DIPs).
+    std::vector<Gdiplus::RectF> dots;
+    std::vector<OverWin> wins;
+} g_over;
+
+struct DwmFns {
+    decltype(&DwmRegisterThumbnail) reg = nullptr;
+    decltype(&DwmUnregisterThumbnail) unreg = nullptr;
+    decltype(&DwmUpdateThumbnailProperties) update = nullptr;
+};
+DwmFns const& Dwm() {
+    static DwmFns f = [] {
+        DwmFns r;
+        HMODULE m = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (m) {
+            r.reg = (decltype(r.reg))GetProcAddress(m, "DwmRegisterThumbnail");
+            r.unreg = (decltype(r.unreg))GetProcAddress(m, "DwmUnregisterThumbnail");
+            r.update = (decltype(r.update))GetProcAddress(m, "DwmUpdateThumbnailProperties");
+        }
+        return r;
+    }();
+    return f;
+}
+
+void CloseOverlay() {
+    if (!g_over.hwnd) {
+        return;
+    }
+    for (auto& w : g_over.wins) {
+        if (w.thumb && Dwm().unreg) {
+            Dwm().unreg(w.thumb);
+        }
+    }
+    g_over.wins.clear();
+    HWND h = g_over.hwnd;
+    g_over.hwnd = nullptr;
+    DestroyWindow(h);
+    g_over.bg.reset();
+}
+
+void LpFilter() {
+    g_over.shown.clear();
+    const std::wstring lq = LowerStr(SiriTrim(g_over.query));
+    std::unordered_set<std::wstring> seen;
+    for (int i = 0; i < (int)g_spot.apps.size(); i++) {
+        auto const& a = g_spot.apps[i];
+        if ((!lq.empty() && a.lower.find(lq) == std::wstring::npos) ||
+            !seen.insert(a.lower).second) {
+            continue;
+        }
+        g_over.shown.push_back(i);
+    }
+    const int per = kLpCols * kLpRows;
+    const int pages = std::max(1, ((int)g_over.shown.size() + per - 1) / per);
+    g_over.page = std::clamp(g_over.page, 0, pages - 1);
+}
+
+int LpPages() {
+    const int per = kLpCols * kLpRows;
+    return std::max(1, ((int)g_over.shown.size() + per - 1) / per);
+}
+
+void LpLaunch(int i) {
+    if (i < 0 || i >= (int)g_over.shown.size()) {
+        return;
+    }
+    std::wstring arg = L"shell:AppsFolder\\" + g_spot.apps[g_over.shown[i]].target;
+    CloseOverlay();
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+// Mission Control: the windows an app shows (like the taskbar's), side by side.
+void McLayout() {
+    using namespace Gdiplus;
+    const float s = g_over.s;
+    const float Wd = (g_over.mon.right - g_over.mon.left) / s,
+                Hd = (g_over.mon.bottom - g_over.mon.top) / s;
+    const int n = (int)g_over.wins.size();
+    if (!n) {
+        return;
+    }
+    const float ax = 50, ay = 70, aw = Wd - 100, ah = Hd - 160;
+    int bestC = 1;
+    float best = 0;
+    for (int c = 1; c <= n; c++) {
+        int r = (n + c - 1) / c;
+        float cw = aw / c, ch = ah / r;
+        float sc = std::min(cw / 16.0f, ch / 10.0f);
+        if (sc > best) {
+            best = sc;
+            bestC = c;
+        }
+    }
+    const int cols = bestC, rows = (n + cols - 1) / cols;
+    const float cw = aw / cols, ch = ah / rows;
+    for (int i = 0; i < n; i++) {
+        auto& w = g_over.wins[i];
+        RECT wr{};
+        GetWindowRect(w.hwnd, &wr);
+        float ww = std::max(1.0f, (wr.right - wr.left) / s),
+              wh = std::max(1.0f, (wr.bottom - wr.top) / s);
+        const int r = i / cols, c = i % cols;
+        // The last row centered.
+        const int inRow = r == rows - 1 ? n - r * cols : cols;
+        const float rx = ax + (aw - inRow * cw) / 2 + c * cw, ry = ay + r * ch;
+        float sc = std::min({(cw - 40) / ww, (ch - 56) / wh, 0.8f});
+        float tw = ww * sc, th = wh * sc;
+        w.dst = RectF(rx + (cw - tw) / 2, ry + (ch - 30 - th) / 2, tw, th);
+        if (w.thumb && Dwm().update) {
+            DWM_THUMBNAIL_PROPERTIES tp{};
+            tp.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY |
+                         DWM_TNP_SOURCECLIENTAREAONLY;
+            tp.rcDestination = {(LONG)std::lround(w.dst.X * s), (LONG)std::lround(w.dst.Y * s),
+                                (LONG)std::lround((w.dst.X + w.dst.Width) * s),
+                                (LONG)std::lround((w.dst.Y + w.dst.Height) * s)};
+            tp.fVisible = TRUE;
+            tp.opacity = 255;
+            tp.fSourceClientAreaOnly = FALSE;
+            Dwm().update(w.thumb, &tp);
+        }
+    }
+}
+
+BOOL CALLBACK McEnum(HWND h, LPARAM) {
+    if (!IsWindowVisible(h) || IsIconic(h) || IsCloaked(h) || GetWindow(h, GW_OWNER)) {
+        return TRUE;
+    }
+    const LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE), st = GetWindowLongPtrW(h, GWL_STYLE);
+    if ((ex & WS_EX_TOOLWINDOW) || (st & WS_CAPTION) != WS_CAPTION) {
+        return TRUE;
+    }
+    WCHAR cls[64] = L"";
+    GetClassNameW(h, cls, ARRAYSIZE(cls));
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcsncmp(cls, L"WindhawkMac", 11)) {
+        return TRUE;
+    }
+    RECT r{};
+    GetWindowRect(h, &r);
+    if (r.right - r.left < 60 || r.bottom - r.top < 40) {
+        return TRUE;
+    }
+    OverWin w;
+    w.hwnd = h;
+    WCHAR t[256] = L"";
+    GetWindowTextW(h, t, ARRAYSIZE(t));
+    w.title = t;
+    g_over.wins.push_back(std::move(w));
+    return TRUE;
+}
+
+void OverPaint(HDC dc) {
+    using namespace Gdiplus;
+    const float s = g_over.s;
+    const int W = g_over.mon.right - g_over.mon.left, H = g_over.mon.bottom - g_over.mon.top;
+    const float Wd = W / s, Hd = H / s;
+    Bitmap buf(W, H, PixelFormat32bppPARGB);
+    Graphics g(&buf);
+    WPaint w = WBegin(&g, s);
+    if (g_over.bg) {
+        ImageAttributes ia;
+        ia.SetWrapMode(WrapModeTileFlipXY);
+        g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+        g.DrawImage(g_over.bg.get(), Rect(0, 0, W, H), 0, 0, (INT)g_over.bg->GetWidth(),
+                    (INT)g_over.bg->GetHeight(), UnitPixel, &ia);
+    }
+    SolidBrush dim(g_over.mode == kOvLaunchpad ? Color(120, 12, 12, 24) : Color(110, 0, 0, 0));
+    g.FillRectangle(&dim, 0, 0, W, H);
+    if (g_over.mode == kOvLaunchpad) {
+        // Search field.
+        const float fw = 240, fx = Wd / 2 - fw / 2, fy = 36;
+        WFill(w, fx, fy, fw, 30, 9, Color(60, 255, 255, 255));
+        WGlyph(w, 0xE721, fx + 16, fy + 15, 10, kWDim);
+        WText(w, g_over.query.empty() ? Tr(L"Search", L"Cari") : g_over.query.c_str(), fx + 30,
+              fy, fw - 40, 30, 11, FontStyleRegular, g_over.query.empty() ? kWDim : kWWhite);
+        // Icons.
+        const float cw = std::min(150.0f, (Wd - 160) / kLpCols),
+                    ch = std::min(140.0f, (Hd - 230) / kLpRows);
+        const float x0 = (Wd - cw * kLpCols) / 2, y0 = 100;
+        const int per = kLpCols * kLpRows, first = g_over.page * per;
+        g_over.cells.clear();
+        for (int k = 0; k < per && first + k < (int)g_over.shown.size(); k++) {
+            auto const& a = g_spot.apps[g_over.shown[first + k]];
+            const float cx = x0 + (k % kLpCols) * cw, cy = y0 + (k / kLpCols) * ch;
+            const float d = std::min(76.0f, ch - 40);
+            RectF cell(cx + (cw - d - 16) / 2, cy, d + 16, d + 34);
+            g_over.cells.push_back(cell);
+            if (k == g_over.hover) {
+                WFill(w, cell.X, cell.Y, cell.Width, cell.Height, 16, Color(40, 255, 255, 255));
+            }
+            auto ic = SpotIcon(a.target);
+            if (ic && !ic->failed && ic->w > 0) {
+                Bitmap ib(ic->w, ic->h, ic->w * 4, PixelFormat32bppPARGB, (BYTE*)ic->px.data());
+                g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                g.DrawImage(&ib, RectF((cx + (cw - d) / 2) * s, (cy + 6) * s, d * s, d * s));
+            } else {
+                WFill(w, cx + (cw - d) / 2, cy + 6, d, d, d * 0.22f, Color(60, 255, 255, 255));
+                WGlyph(w, 0xE71D, cx + cw / 2, cy + 6 + d / 2, d * 0.3f, kWWhite);
+            }
+            std::wstring nm = a.name;
+            if (nm.size() > 18) {
+                nm = nm.substr(0, 17) + L"…";
+            }
+            WText(w, nm.c_str(), cx + 4, cy + d + 10, cw - 8, 18, 10, FontStyleRegular, kWWhite,
+                  1);
+        }
+        if (g_over.shown.empty()) {
+            WText(w, Tr(L"No results", L"Tidak ditemukan"), 0, Hd / 2 - 20, Wd, 40, 16,
+                  FontStyleBold, kWDim, 1);
+        }
+        // Page dots.
+        g_over.dots.clear();
+        const int pages = LpPages();
+        if (pages > 1) {
+            const float dy = Hd - 64, dx0 = Wd / 2 - (pages - 1) * 9.0f;
+            for (int i = 0; i < pages; i++) {
+                const float dx = dx0 + i * 18;
+                WCircle(w, dx, dy, 8, i == g_over.page ? kWWhite : Color(100, 255, 255, 255));
+                g_over.dots.push_back(RectF(dx - 9, dy - 9, 18, 18));
+            }
+        }
+    } else {
+        if (g_over.wins.empty()) {
+            WText(w, Tr(L"No open windows", L"Tidak ada jendela terbuka"), 0, Hd / 2 - 20, Wd,
+                  40, 16, FontStyleBold, kWDim, 1);
+        }
+        for (int i = 0; i < (int)g_over.wins.size(); i++) {
+            auto const& ow = g_over.wins[i];
+            const RectF& r = ow.dst;
+            if (i == g_over.hover) {
+                Pen pen(Color(255, 10, 132, 255), 3 * s);
+                GraphicsPath hp;
+                WRounded(hp, RectF((r.X - 5) * s, (r.Y - 5) * s, (r.Width + 10) * s,
+                                   (r.Height + 10) * s),
+                         10 * s);
+                g.DrawPath(&pen, &hp);
+            }
+            std::wstring t = ow.title;
+            if (t.size() > 40) {
+                t = t.substr(0, 39) + L"…";
+            }
+            const float lw = std::min(r.Width + 40, 300.0f);
+            WFill(w, r.X + r.Width / 2 - lw / 2, r.Y + r.Height + 10, lw, 22, 11,
+                  Color(150, 30, 31, 46));
+            WText(w, t.c_str(), r.X + r.Width / 2 - lw / 2 + 8, r.Y + r.Height + 10, lw - 16, 22,
+                  9.5f, FontStyleBold, kWWhite, 1);
+        }
+    }
+    Graphics out(dc);
+    out.SetCompositingMode(CompositingModeSourceCopy);
+    out.DrawImage(&buf, 0, 0);
+}
+
+int OverHit(LPARAM lp) {
+    const float x = GET_X_LPARAM(lp) / g_over.s, y = GET_Y_LPARAM(lp) / g_over.s;
+    if (g_over.mode == kOvLaunchpad) {
+        for (int i = 0; i < (int)g_over.cells.size(); i++) {
+            if (g_over.cells[i].Contains(x, y)) {
+                return i;
+            }
+        }
+        for (int i = 0; i < (int)g_over.dots.size(); i++) {
+            if (g_over.dots[i].Contains(x, y)) {
+                return 1000 + i;
+            }
+        }
+    } else {
+        for (int i = 0; i < (int)g_over.wins.size(); i++) {
+            auto r = g_over.wins[i].dst;
+            r.Inflate(6, 6);
+            r.Height += 30;
+            if (r.Contains(x, y)) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+void LpTurn(int d) {
+    int p = std::clamp(g_over.page + d, 0, LpPages() - 1);
+    if (p != g_over.page) {
+        g_over.page = p;
+        g_over.hover = -1;
+        InvalidateRect(g_over.hwnd, nullptr, FALSE);
+    }
+}
+
+LRESULT CALLBACK OverWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd, &ps);
+            if (hwnd == g_over.hwnd) {
+                OverPaint(dc);
+            }
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_PRINTCLIENT:
+            if (hwnd == g_over.hwnd) {
+                OverPaint((HDC)wp);
+            }
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE && hwnd == g_over.hwnd &&
+                GetTickCount64() - g_over.openedAt > 800) {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            return 0;
+        case WM_CLOSE:
+            if (hwnd == g_over.hwnd) {
+                CloseOverlay();
+            } else {
+                DestroyWindow(hwnd);
+            }
+            return 0;
+        case WM_CHAR:
+            if (g_over.mode == kOvLaunchpad) {
+                if (wp == VK_BACK) {
+                    if (!g_over.query.empty()) {
+                        g_over.query.pop_back();
+                    }
+                } else if (wp >= 32 && g_over.query.size() < 60) {
+                    g_over.query += (wchar_t)wp;
+                } else {
+                    return 0;
+                }
+                g_over.page = 0;
+                g_over.hover = -1;
+                LpFilter();
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        case WM_KEYDOWN:
+            if (wp == VK_ESCAPE) {
+                if (g_over.mode == kOvLaunchpad && !g_over.query.empty()) {
+                    g_over.query.clear();
+                    LpFilter();
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                } else {
+                    CloseOverlay();
+                }
+            } else if (g_over.mode == kOvLaunchpad) {
+                if (wp == VK_RETURN) {
+                    LpLaunch(g_over.page * kLpCols * kLpRows);
+                } else if (wp == VK_RIGHT || wp == VK_NEXT) {
+                    LpTurn(1);
+                } else if (wp == VK_LEFT || wp == VK_PRIOR) {
+                    LpTurn(-1);
+                }
+            }
+            return 0;
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL:
+            if (g_over.mode == kOvLaunchpad) {
+                int d = GET_WHEEL_DELTA_WPARAM(wp);
+                g_over.wheel += msg == WM_MOUSEWHEEL ? -d : d;
+                if (std::abs(g_over.wheel) >= WHEEL_DELTA) {
+                    LpTurn(g_over.wheel > 0 ? 1 : -1);
+                    g_over.wheel = 0;
+                }
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            int h = OverHit(lp);
+            if (h >= 1000) {
+                h = -1;
+            }
+            if (h != g_over.hover) {
+                g_over.hover = h;
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            int h = OverHit(lp);
+            if (g_over.mode == kOvLaunchpad) {
+                if (h >= 1000) {
+                    LpTurn(h - 1000 - g_over.page);
+                } else if (h >= 0) {
+                    LpLaunch(g_over.page * kLpCols * kLpRows + h);
+                } else {
+                    const float y = GET_Y_LPARAM(lp) / g_over.s;
+                    if (y > 80) {  // Not on the search field.
+                        CloseOverlay();
+                    }
+                }
+            } else {
+                if (h >= 0 && h < (int)g_over.wins.size()) {
+                    HWND target = g_over.wins[h].hwnd;
+                    if (IsIconic(target)) {
+                        ShowWindow(target, SW_RESTORE);
+                    }
+                    SetForegroundWindow(target);
+                }
+                CloseOverlay();
+            }
+            return 0;
+        }
+        case WM_SETCURSOR:
+            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+            return TRUE;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void OpenOverlay(int mode) {
+    if (g_over.hwnd) {
+        int was = g_over.mode;
+        CloseOverlay();
+        if (was == mode) {
+            return;  // Same corner or command again: toggles off.
+        }
+    }
+    CloseSpotlight();
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+        return;
+    }
+    g_over = OverState{};
+    g_over.mode = mode;
+    g_over.mon = mi.rcMonitor;
+    g_over.s = PrimaryDpi() / 96.0f;
+    const int W = mi.rcMonitor.right - mi.rcMonitor.left, H = mi.rcMonitor.bottom - mi.rcMonitor.top;
+    // The screen as it is, small: drawn full size it's a soft blur.
+    {
+        HDC screen = GetDC(nullptr);
+        HDC mem = CreateCompatibleDC(screen);
+        const int sw = std::max(1, W / 14), sh = std::max(1, H / 14);
+        HBITMAP hb = CreateCompatibleBitmap(screen, sw, sh);
+        HGDIOBJ old = SelectObject(mem, hb);
+        SetStretchBltMode(mem, HALFTONE);
+        StretchBlt(mem, 0, 0, sw, sh, screen, mi.rcMonitor.left, mi.rcMonitor.top, W, H,
+                   SRCCOPY | CAPTUREBLT);
+        SelectObject(mem, old);
+        g_over.bg.reset(Gdiplus::Bitmap::FromHBITMAP(hb, nullptr));
+        DeleteObject(hb);
+        DeleteDC(mem);
+        ReleaseDC(nullptr, screen);
+    }
+    if (mode == kOvLaunchpad) {
+        SpotLoadApps();
+        LpFilter();
+    } else {
+        EnumWindows(McEnum, 0);
+    }
+    g_over.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kOverClass,
+                                  mode == kOvLaunchpad ? L"Launchpad" : L"Mission Control",
+                                  WS_POPUP, mi.rcMonitor.left, mi.rcMonitor.top, W, H, nullptr,
+                                  nullptr, g_hInst, nullptr);
+    if (!g_over.hwnd) {
+        g_over.bg.reset();
+        return;
+    }
+    if (mode == kOvMission && Dwm().reg) {
+        for (auto& w : g_over.wins) {
+            Dwm().reg(g_over.hwnd, w.hwnd, &w.thumb);
+        }
+        McLayout();
+    }
+    g_over.openedAt = GetTickCount64();
+    {
+        // A hot corner fires while another app is in front: join its input
+        // queue for a moment so Windows lets the overlay take the focus.
+        HWND fg = GetForegroundWindow();
+        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0, me = GetCurrentThreadId();
+        const bool att = fgTid && fgTid != me && AttachThreadInput(me, fgTid, TRUE);
+        ShowWindow(g_over.hwnd, SW_SHOW);
+        BringWindowToTop(g_over.hwnd);
+        SetForegroundWindow(g_over.hwnd);
+        if (att) {
+            AttachThreadInput(me, fgTid, FALSE);
+        }
+    }
+    SetFocus(g_over.hwnd);
+    InvalidateRect(g_over.hwnd, nullptr, FALSE);
+}
+
+void OpenLaunchpad() {
+    OpenOverlay(kOvLaunchpad);
+}
+
+void OpenMission() {
+    OpenOverlay(kOvMission);
+}
+
+// Hot corners: the pointer resting in the bottom-left corner opens Launchpad,
+// in the bottom-right corner Mission Control.
+void CALLBACK HotCornerProc(HWND, UINT, UINT_PTR, DWORD) {
+    static int corner = 0;
+    static ULONGLONG since = 0;
+    static bool fired = false;
+    QUERY_USER_NOTIFICATION_STATE qs = QUNS_ACCEPTS_NOTIFICATIONS;
+    SHQueryUserNotificationState(&qs);
+    if (!g_s.hotCorners || qs == QUNS_RUNNING_D3D_FULL_SCREEN || qs == QUNS_PRESENTATION_MODE) {
+        corner = 0;
+        return;
+    }
+    MONITORINFO mi{sizeof(mi)};
+    POINT p;
+    if (!GetCursorPos(&p) || !GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+        return;
+    }
+    const RECT& m = mi.rcMonitor;
+    int c = 0;
+    if (p.y >= m.bottom - 2 && p.x <= m.left + 1) {
+        c = 1;
+    } else if (p.y >= m.bottom - 2 && p.x >= m.right - 2) {
+        c = 2;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!c) {
+        corner = 0;
+        fired = false;
+        return;
+    }
+    if (GetAsyncKeyState(VK_LBUTTON) & 0x8000) {
+        return;
+    }
+    if (c != corner) {
+        corner = c;
+        since = now;
+        fired = false;
+        return;
+    }
+    if (!fired && now - since >= 250) {
+        fired = true;
+        OpenOverlay(c == 1 ? kOvLaunchpad : kOvMission);
+    }
 }
 
 // Menus like the ones that drop from the macOS menu bar: Wi-Fi, Bluetooth,
@@ -12151,7 +12741,8 @@ void ClockThreadProc() {
     // Spotlight and the menus: registered here, as the thread unregisters
     // them when it ends (settings changes restart it).
     for (auto const& [proc, cls] : {std::pair<WNDPROC, PCWSTR>{SpotWndProc, kSpotClass},
-                                    std::pair<WNDPROC, PCWSTR>{PopWndProc, kPopClass}}) {
+                                    std::pair<WNDPROC, PCWSTR>{PopWndProc, kPopClass},
+                                    std::pair<WNDPROC, PCWSTR>{OverWndProc, kOverClass}}) {
         WNDCLASSEXW pc{sizeof(pc)};
         pc.lpfnWndProc = proc;
         pc.hInstance = g_hInst;
@@ -12167,6 +12758,7 @@ void ClockThreadProc() {
         UnregisterClassW(kClockClass, g_hInst);
         UnregisterClassW(kSpotClass, g_hInst);
         UnregisterClassW(kPopClass, g_hInst);
+        UnregisterClassW(kOverClass, g_hInst);
         return;
     }
     WidgetsState ws;
@@ -12209,6 +12801,7 @@ void ClockThreadProc() {
         UpdateWidgets(g_widgets, true);
         CreateNotch();
     }
+    const UINT_PTR hotTimer = SetTimer(nullptr, 0, 120, HotCornerProc);
     g_shellReady = true;
     SetTimer(hwnd, 1, 1000, nullptr);
     DiagLog(L"Clock: ready (clock=%d widgets=%d)", g_s.desktopClock, g_widgets != nullptr);
@@ -12243,6 +12836,9 @@ void ClockThreadProc() {
     if (ws.center) {
         DestroyWindow(ws.center);
     }
+    KillTimer(nullptr, hotTimer);
+    CloseOverlay();
+    UnregisterClassW(kOverClass, g_hInst);
     DestroyNotch();
     CloseSpotlight();
     UnregisterClassW(kSpotClass, g_hInst);
