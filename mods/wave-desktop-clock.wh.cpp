@@ -16,6 +16,10 @@
 
 A customizable Windows 11 desktop clock widget with layered topographic waves, Frosted Acrylic glass, wallpaper-adaptive colors, animated weather, and interactive cartoon scenes.
 
+![Wave Desktop Clock](https://i.imgur.com/8ozG2iJ.jpeg)
+![Wave Desktop Clock](https://i.imgur.com/pab7A3L.jpeg)
+![Wave Desktop Clock](https://i.imgur.com/oZOOkEO.jpeg)
+
 ## Clock Faces & Peek Mode
 - **8 Clock Faces:** **Analog (Minimalist Pills)** (`Off` / `Ticking` / `Smooth Sweep` second hand), **Digital** (`Stacked` or `Inline`, `12h`/`24h`), **Retro Flip**, **Orbital Ring (Bauhaus)**, **Dot-Matrix LED**, **Roman Numeral**, **Minimalist Word Clock**, and **24h Horizon Sun/Moon Arc**.
 - **Per-Face Height Offset:** Independently adjust each clock face vertically (`-25%` to `+25%`).
@@ -6717,7 +6721,7 @@ void DrawCartoonSubmarine(Graphics& g, REAL ox, REAL oy, REAL W,
             riseU = 1.0f - (bu - 0.75f) / 0.25f;
         }
     }
-    REAL subY = LerpFloat(oy + baseY + 26.0f * s, oy + wy + 10.5f * s, riseU);
+    REAL subY = LerpFloat(oy + baseY + 20.0f * s, oy + wy + 10.5f * s, riseU);
 
     GraphicsState st = g.Save();
     g.TranslateTransform(ox + lx, subY);
@@ -8910,6 +8914,10 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
 
                 DrawWaveSpecularEdge(g, ox, oy, W, baseY, amp, w.phase, w.freqScale,
                                      Color(isDark ? 75 : 150, 255, 255, 255), 1.2f, static_cast<int>(i));
+                if (!g_settings.propsOverText) {
+                    DrawUnderwaterPropsForWave(g, ox, oy, W, baseY, amp, w.phase, w.freqScale,
+                                               static_cast<int>(i), static_cast<int>(activeWaves.size()), propTime, propScale);
+                }
             }
         }
 
