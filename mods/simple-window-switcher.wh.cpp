@@ -16,7 +16,8 @@
 
 A customizable Alt+Tab replacement for Windows, based on the
 [Simple Window Switcher](https://github.com/valinet/sws) project, with additional
-improvements by [Asteski](https://github.com/Asteski) and
+improvements by [Asteski](https://github.com/Asteski),
+[agsoto](https://github.com/agsoto), and
 [bropines](https://github.com/bropines).
 
 ## Preview
