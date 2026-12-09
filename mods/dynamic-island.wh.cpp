@@ -1686,6 +1686,27 @@ std::vector<int> g_chatMenuActions;          // parallel to g_chatMenuItems
 D2D1_RECT_F g_chatClearRect = {};            // "New chat" button in the tab header
 D2D1_RECT_F g_chatHistoryRect = {};          // "History" pill in the tab header
 D2D1_RECT_F g_chatJumpRect = {};             // "Latest" pill, shown when scrolled up
+
+// Chat bubble text selection: published per frame by the transcript
+// draw (card coords), driven by mouse handlers, copied with Ctrl+C.
+struct ChatBubbleHit {
+    size_t turn = 0;
+    D2D1_RECT_F box{};
+    float textX = 0.0f;
+    float textY = 0.0f;
+    IDWriteTextLayout* layout = nullptr;  // owned by the bubble cache
+    std::wstring plain;                   // layout text (assistant: markdown-stripped)
+};
+std::vector<ChatBubbleHit> g_chatBubbleHits;
+struct ChatTextSel {
+    bool active = false;
+    bool dragging = false;
+    size_t turn = static_cast<size_t>(-1);
+    UINT32 anchor = 0;
+    UINT32 head = 0;
+};
+ChatTextSel g_chatSel;
+bool ChatSelCopyToClipboard(HWND hwnd);
 D2D1_RECT_F g_chatConnectRect = {};     // "Connect a provider" button (empty state only)
 D2D1_RECT_F g_chatCardRect = {};             // card the chat painted into last frame
 float g_chatComposerH = 0.0f;    // measured tab composer height, published by the painter
@@ -15683,6 +15704,7 @@ bool HandleChatKeyDown(HWND hwnd, WPARAM vk) {
         case 'C':
             if (!ctrl) return false;
             if (g_chatMenu != 0) return true;
+            if (ChatSelCopyToClipboard(hwnd)) return true;
             CopyTextToClipboard(hwnd, ChatSelectedText());
             return true;
         case 'X':
@@ -15800,11 +15822,83 @@ D2D1_RECT_F ChatHitRect(const D2D1_RECT_F& r, const D2D1_RECT_F& card) {
 }
 
 // Returns true when the click belonged to the chat tab.
+bool ChatSelHitPos(float x, float y, const ChatBubbleHit** outHit, UINT32* outPos) {
+    for (const ChatBubbleHit& h : g_chatBubbleHits) {
+        if (x < h.box.left || x > h.box.right || y < h.box.top || y > h.box.bottom) continue;
+        if (!h.layout) continue;
+        BOOL trailing = FALSE;
+        BOOL inside = FALSE;
+        DWRITE_HIT_TEST_METRICS m = {};
+        if (FAILED(h.layout->HitTestPoint(x - h.textX, y - h.textY, &trailing, &inside, &m))) {
+            continue;
+        }
+        *outHit = &h;
+        *outPos = m.textPosition + (trailing ? 1u : 0u);
+        return true;
+    }
+    return false;
+}
+
+bool ChatSelBegin(float x, float y) {
+    const ChatBubbleHit* hit = nullptr;
+    UINT32 pos = 0;
+    if (!ChatSelHitPos(x, y, &hit, &pos)) return false;
+    g_chatSel.active = true;
+    g_chatSel.dragging = true;
+    g_chatSel.turn = hit->turn;
+    g_chatSel.anchor = pos;
+    g_chatSel.head = pos;
+    return true;
+}
+
+bool ChatSelUpdate(float x, float y) {
+    if (!g_chatSel.active || !g_chatSel.dragging) return false;
+    for (const ChatBubbleHit& h : g_chatBubbleHits) {
+        if (h.turn != g_chatSel.turn || !h.layout) continue;
+        BOOL trailing = FALSE;
+        BOOL inside = FALSE;
+        DWRITE_HIT_TEST_METRICS m = {};
+        if (SUCCEEDED(h.layout->HitTestPoint(x - h.textX, y - h.textY, &trailing, &inside, &m))) {
+            const UINT32 pos = m.textPosition + (trailing ? 1u : 0u);
+            if (pos != g_chatSel.head) {
+                g_chatSel.head = pos;
+                g_layoutDirty = true;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+bool ChatSelCopyToClipboard(HWND hwnd) {
+    if (!g_chatSel.active) return false;
+    for (const ChatBubbleHit& h : g_chatBubbleHits) {
+        if (h.turn != g_chatSel.turn) continue;
+        const UINT32 total = static_cast<UINT32>(h.plain.size());
+        const UINT32 lo = std::min(g_chatSel.anchor, g_chatSel.head);
+        const UINT32 hi = std::min(std::max(g_chatSel.anchor, g_chatSel.head), total);
+        if (hi <= lo) return false;
+        CopyTextToClipboard(hwnd, h.plain.substr(lo, hi - lo));
+        return true;
+    }
+    return false;
+}
+
 bool HandleChatClick(int x, int y) {
     if (ChatTabIsOpen()) ChatTouch();
     const MediaContentPoint pt = ChatPoint(x, y);
     if (!pt.valid) return false;
     ChatUiState& ui = g_chatUi;
+
+    // Clicking outside every bubble ends a text selection.
+    {
+        bool onBubble = false;
+        for (const ChatBubbleHit& h : g_chatBubbleHits) {
+            if (pt.x >= h.box.left && pt.x <= h.box.right &&
+                pt.y >= h.box.top && pt.y <= h.box.bottom) { onBubble = true; break; }
+        }
+        if (!onBubble) g_chatSel.active = false;
+    }
 
     const bool mini = ChatMiniMode();
     // A click on the full tab is the moment it becomes an input surface. It can
@@ -27961,6 +28055,7 @@ class Renderer {
             std::vector<MdRange> mdRanges;
             const std::wstring plainText =
                 styled ? ParseChatMarkdown(turn.text, mdRanges) : turn.text;
+            c.plainText = plainText;
             float naturalW = 0.0f;
             if (fmt && dwriteFactory_ &&
                 SUCCEEDED(dwriteFactory_->CreateTextLayout(plainText.c_str(),
@@ -28563,6 +28658,7 @@ class Renderer {
         const float maxBubbleW = areaW * (mini ? 0.94f : maxBubbleFrac);
 
         EnsureChatBubbles(maxBubbleW);
+        g_chatBubbleHits.clear();
 
         const size_t n = std::min(chatBubbles_.size(), g_chatUi.turns.size());
         std::vector<size_t> vis;
@@ -28699,6 +28795,11 @@ class Renderer {
             }
 
             if (b.layout) {
+                g_chatBubbleHits.push_back(ChatBubbleHit{
+                    vis[k], box, box.left + ChatBubble::kPadX,
+                    box.top + ChatBubble::kPadY, b.layout.Get(), b.plainText});
+            }
+            if (b.layout) {
                 const float textAlpha =
                     fade * Clamp((openP - 0.3f) / 0.7f, 0.0f, 1.0f) * 0.98f;
                 if (textAlpha > 0.01f) {
@@ -28708,6 +28809,32 @@ class Renderer {
                         D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                     const D2D1_COLOR_F ink =
                         turn.user ? kChatAccentInk : material_.textPrimary;
+                    if (g_chatSel.active && g_chatSel.turn == vis[k]) {
+                        const UINT32 total = static_cast<UINT32>(b.plainText.size());
+                        const UINT32 lo = std::min(g_chatSel.anchor, g_chatSel.head);
+                        const UINT32 hi = std::min(std::max(g_chatSel.anchor, g_chatSel.head), total);
+                        if (hi > lo) {
+                            DWRITE_HIT_TEST_METRICS metrics[64] = {};
+                            UINT32 actual = 0;
+                            if (SUCCEEDED(b.layout->HitTestTextRange(
+                                    lo, hi - lo, 0.0f, 0.0f, metrics, 64, &actual))) {
+                                if (ID2D1SolidColorBrush* sel = AcquireBrush(WithAlpha(
+                                        turn.user ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 1.0f)
+                                                  : D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f),
+                                        0.28f * settingsOpacity_ * fade))) {
+                                    for (UINT32 m = 0; m < actual && m < 64; ++m) {
+                                        if (metrics[m].length == 0) continue;
+                                        target_->FillRectangle(
+                                            D2D1::RectF(box.left + ChatBubble::kPadX + metrics[m].left,
+                                                        box.top + ChatBubble::kPadY + metrics[m].top,
+                                                        box.left + ChatBubble::kPadX + metrics[m].left + metrics[m].width,
+                                                        box.top + ChatBubble::kPadY + metrics[m].top + metrics[m].height),
+                                            sel);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     target_->DrawTextLayout(
                         D2D1::Point2F(box.left + ChatBubble::kPadX,
                                       box.top + ChatBubble::kPadY),
@@ -34307,6 +34434,7 @@ class Renderer {
         float bubbleW = 0.0f;
         float bubbleH = 0.0f;
         std::wstring cachedText;   // the text this layout was built from
+        std::wstring plainText;    // layout text (assistant: markdown-stripped)
         float cachedWrapW = 0.0f;  // 0 = never built
     };
     SpringValue dockTimerSpring_;        // 0..1 presence of the dock's timer chip
@@ -35751,6 +35879,16 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         return 0;
                     }
                 }
+
+                // Chat bubbles: pressing on one starts a text-selection drag.
+                if (ExpandedTabIdAt(g_settings, currentTab) == 6) {
+                    const MediaContentPoint pt = ChatPoint(xPos, yPos);
+                    if (pt.valid && ChatSelBegin(pt.x, pt.y)) {
+                        SetCapture(hwnd);
+                        g_layoutDirty = true;
+                        return 0;
+                    }
+                }
             }
             break;
 
@@ -35766,6 +35904,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             if (g_lookupUi.open) {
                 HandleLookupMouseMove(xPos, yPos);
+                return 0;
+            }
+
+            if (g_chatSel.dragging) {
+                const MediaContentPoint pt = ChatPoint(xPos, yPos);
+                if (pt.valid) ChatSelUpdate(pt.x, pt.y);
                 return 0;
             }
 
@@ -36014,6 +36158,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_LBUTTONUP:
             {
+                if (g_chatSel.dragging) {
+                    g_chatSel.dragging = false;
+                    ReleaseCapture();
+                    g_layoutDirty = true;
+                    return 0;
+                }
                 if (g_timerRulerDragging.exchange(false)) {
                     ReleaseCapture();
                     g_layoutDirty = true;
@@ -36401,6 +36551,30 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             const int dblY = GET_Y_LPARAM(lParam);
             const int dblTabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
             if (dblTabId == 2 && CalendarHitTest(dblX, dblY).action != 0) return 0;
+            if (dblTabId == 6) {
+                const MediaContentPoint pt = ChatPoint(dblX, dblY);
+                const ChatBubbleHit* hit = nullptr;
+                UINT32 pos = 0;
+                if (pt.valid && ChatSelHitPos(pt.x, pt.y, &hit, &pos)) {
+                    const std::wstring& t = hit->plain;
+                    UINT32 lo = pos, hi = pos;
+                    auto wordCh = [](wchar_t c) {
+                        return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+                               (c >= L'0' && c <= L'9') || c == L'_' || c >= 0x80;
+                    };
+                    while (lo > 0 && wordCh(t[lo - 1])) --lo;
+                    while (hi < t.size() && wordCh(t[hi])) ++hi;
+                    if (hi > lo) {
+                        g_chatSel.active = true;
+                        g_chatSel.dragging = false;
+                        g_chatSel.turn = hit->turn;
+                        g_chatSel.anchor = lo;
+                        g_chatSel.head = hi;
+                        g_layoutDirty = true;
+                        return 0;
+                    }
+                }
+            }
             if (dblTabId == 3 && ClipboardHitTest(dblX, dblY).action != 0) return 0;
 
             const bool nextVal = !g_pinnedExpanded.load();
@@ -37865,7 +38039,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 const bool specFresh = snapshot.specUpdatedAt >= 0.0 &&
                                        (now - snapshot.specUpdatedAt) < 0.25;
                 for (float b : snapshot.specBands) {
-                    mixv(static_cast<uint64_t>(Clamp((specFresh ? b : 0.0f) * 64.0f, 0.0f, 64.0f)));
+                    mixv(static_cast<uint64_t>(Clamp((specFresh ? b : 0.0f) * 255.0f, 0.0f, 255.0f)));
                 }
                 mixv(static_cast<uint64_t>(snapshot.media.positionTicks / 1000000));
                 mixv(renderer.AnimArtSeq());
@@ -38095,9 +38269,11 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_tabAnimating.load(std::memory_order_relaxed);
 
         if (continuousAnimation && !springsAnimating) {
-            // 30fps is enough for bars/scrubber/art that are already
-            // low-passed visually; springs keep the full rate above.
-            constexpr double kContinuousFrameMs = 1000.0 / 30.0;
+            // 60fps while content is playing: 30fps read as choppy
+            // in action (user report). The change-hash gate below
+            // still skips frames when nothing actually moved, so
+            // quiet passages stay cheap; springs keep full rate.
+            constexpr double kContinuousFrameMs = 1000.0 / 60.0;
             targetFrameMs = std::max(targetFrameMs, kContinuousFrameMs);
         }
 
