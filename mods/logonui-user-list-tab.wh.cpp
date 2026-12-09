@@ -128,9 +128,13 @@ void ScanOnUiThread() try {
 
 using RunProc = void (*)();
 
-// Runs proc on hWnd's thread through a temporary thread-scoped hook. Nothing
-// stays installed on that thread once this returns: the hook is removed even
-// if the send times out, and a message processed after that finds no hook.
+// Runs proc on hWnd's thread through a temporary thread-scoped hook. The hook
+// is removed even if the send times out, so a message the thread picks up
+// later finds no hook. One case is left open: if the thread starts handling
+// the message right before the timeout, proc can still be running when this
+// returns. That needs a UI thread busy for about kSendTimeoutMs and an unload
+// at that moment. A plain SendMessage would close it, but a hung LogonUI
+// would then block the mod's unload indefinitely.
 bool RunFromWindowThread(HWND hWnd, RunProc proc) {
     static const UINT msg =
         RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
