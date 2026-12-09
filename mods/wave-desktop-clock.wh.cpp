@@ -6,7 +6,7 @@
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -lgdi32 -luser32 -ldwmapi -lshlwapi -lole32 -lshell32
+// @compilerOptions -lgdiplus -lgdi32 -luser32 -lole32 -lshell32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -759,10 +759,10 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 
 #include <windows.h>
 #include <gdiplus.h>
-#include <dwmapi.h>
 #include <shellapi.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
+#include <atomic>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -794,6 +794,7 @@ constexpr UINT_PTR kTimerId = 1001;
 constexpr UINT kMsgReload = WM_USER + 1;
 constexpr UINT kMsgRebuildWindows = WM_USER + 2;
 constexpr UINT kMsgSettingsChanged = WM_USER + 3;
+constexpr UINT kMsgShutdown = WM_USER + 4;
 constexpr double kPi = 3.14159265358979323846;
 
 enum class MainClockMode {
@@ -2288,13 +2289,6 @@ void LoadSettings() {
             L"propSubmarineDir", L"propDuckDir", L"propSwimmerDir", L"propSeagullDir",
             L"propBirdsDir", L"propPlaneDir", L"propBalloonDir", L"propCloudsDir"
         };
-        for (int i = 0; i < 8; ++i) {
-        wchar_t ovk[32], lsk[32];
-        swprintf_s(ovk, L"ov_clockHeight%d", i);
-        swprintf_s(lsk, L"ls_clockHeight%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
-    }
     for (int i = 0; i < 16; ++i) {
             wchar_t ovk[32], lsk[32];
             swprintf_s(ovk, L"ov_propDir%d", i);
@@ -5549,14 +5543,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         g.FillPath(&fhB, &farHill);
 
         // 16 Dense misty background conifers & broadleaf crowns across the entire horizon
-        for (int i = 0; i < 8; ++i) {
-        wchar_t ovk[32], lsk[32];
-        swprintf_s(ovk, L"ov_clockHeight%d", i);
-        swprintf_s(lsk, L"ls_clockHeight%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
-    }
-    for (int i = 0; i < 16; ++i) {
+        for (int i = 0; i < 16; ++i) {
             float xf = 0.03f + i * 0.062f;
             REAL tx = ox + W * xf;
             REAL ty = baseY - 20.0f * s;
@@ -7240,8 +7227,8 @@ void DrawSkyAtmosphere(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, const SYST
         const REAL starX[7] = {0.14f, 0.28f, 0.42f, 0.64f, 0.75f, 0.22f, 0.86f};
         const REAL starY[7] = {0.07f, 0.13f, 0.06f, 0.08f, 0.16f, 0.21f, 0.24f};
         for (int i = 0; i < 7; ++i) {
-            REAL tw = 0.45f + 0.55f * std::sin(static_cast<REAL>(pTime * 2.6 + i * 1.7));
-            BYTE sa = static_cast<BYTE>(tw * starCol.GetA() * nightMix);
+            REAL tw = std::max(0.0f, 0.45f + 0.55f * std::sin(static_cast<REAL>(pTime * 2.6 + i * 1.7)));
+            BYTE sa = static_cast<BYTE>(ClampFloat(tw * starCol.GetA() * nightMix, 0.0f, 255.0f));
             REAL sr = (1.1f + (i % 2) * 0.6f) * s;
             SolidBrush starB(Color(sa, starCol.GetR(), starCol.GetG(), starCol.GetB()));
             g.FillEllipse(&starB, ox + W * starX[i] - sr, oy + H * starY[i] - sr, sr * 2.0f, sr * 2.0f);
@@ -7275,7 +7262,20 @@ void DrawSkyAtmosphere(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, const SYST
     }
 }
 
-void DrawCartoonKite(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, double pTime, REAL s) {
+bool IsBeachKiteFlyerPresent(const SYSTEMTIME& sysTime) {
+    if (g_settings.shorelineProp1 != ShorelineProp1::Beach) return false;
+    if (g_settings.bottomContent == BottomContent::DateClean && !g_settings.shorelineInCleanDate) return false;
+    if (IsEasterEggNight(sysTime)) return false;
+    if (g_settings.weatherAffectsProps) {
+        float wRain = 0.0f, wSnow = 0.0f, wStorm = 0.0f, wSunny = 0.0f;
+        GetWeatherBlendedWeights(wRain, wSnow, wStorm, wSunny);
+        if (wRain + wStorm > 0.45f) return false;
+    }
+    return true;
+}
+
+void DrawCartoonKite(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, const SYSTEMTIME& sysTime, double pTime, REAL s) {
+    bool hasKiteFlyer = IsBeachKiteFlyerPresent(sysTime);
     REAL ky = oy + H * (static_cast<REAL>(g_settings.propKiteHeight) / 100.0f);
     REAL kx = ox + W * 0.22f + std::sin(static_cast<REAL>(pTime * 1.1)) * (W * 0.06f);
     ky += std::cos(static_cast<REAL>(pTime * 1.6)) * 5.0f * s;
@@ -7290,7 +7290,7 @@ void DrawCartoonKite(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, double pTime
         tilt += std::sin(ang) * 32.0f * env;
     }
 
-    if (g_settings.shorelineProp1 == ShorelineProp1::Beach) {
+    if (hasKiteFlyer) {
         REAL handX = 0.0f, handY = 0.0f;
         GetBeachKiteFlyerHand(ox, oy, W, H, pTime, s, handX, handY);
         Pen stringPen(Color(175, 235, 238, 244), 1.05f * s);
@@ -7307,7 +7307,7 @@ void DrawCartoonKite(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, double pTime
     g.TranslateTransform(kx, ky);
     g.RotateTransform(tilt);
 
-    if (g_settings.shorelineProp1 != ShorelineProp1::Beach) {
+    if (!hasKiteFlyer) {
         Pen stringPen(Color(150, 220, 220, 220), 1.0f * s);
         g.DrawBezier(&stringPen,
                      PointF(0.0f, 10.0f * s),
@@ -7791,7 +7791,7 @@ void DrawSkyProps(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, const SYSTEMTIM
         DrawCartoonClouds(g, ox, oy, W, H, pTime, s, isDark);
     }
     if (g_settings.propKite) {
-        DrawCartoonKite(g, ox, oy, W, H, pTime, s);
+        DrawCartoonKite(g, ox, oy, W, H, st, pTime, s);
     }
     if (g_settings.propBalloon) {
         DrawCartoonBalloon(g, ox, oy, W, H, pTime, s);
@@ -9683,14 +9683,7 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
             L"Birds Flock", L"Airplane", L"Hot Air Balloon", L"Clouds"
         };
         const wchar_t* dirState[3] = { L"Auto", L"L -> R", L"R -> L" };
-        for (int i = 0; i < 8; ++i) {
-        wchar_t ovk[32], lsk[32];
-        swprintf_s(ovk, L"ov_clockHeight%d", i);
-        swprintf_s(lsk, L"ls_clockHeight%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
-    }
-    for (int i = 0; i < 16; ++i) {
+        for (int i = 0; i < 16; ++i) {
             wchar_t itemTxt[64];
             int d = ClampInt(g_settings.propDir[i], 0, 2);
             swprintf_s(itemTxt, L"%s: %s", dirLabels[i], dirState[d]);
@@ -10804,7 +10797,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 } else {
                     POINT pt;
                     GetCursorPos(&pt);
-                    float wF = static_cast<float>(std::max(1, g_settings.clockWidth));
+                    float dpiScale = GetWindowDpiScale(hwnd);
+                    float wF = std::max(1.0f, static_cast<float>(g_settings.clockWidth) * dpiScale);
                     float hF = std::max(1.0f, wF * (static_cast<float>(g_settings.aspectRatioPct) / 100.0f));
                     float nx = ClampFloat(static_cast<float>(pt.x - inst->posX) / wF, 0.0f, 1.0f);
                     float ny = ClampFloat(static_cast<float>(pt.y - inst->posY) / hF, 0.0f, 1.0f);
@@ -10954,6 +10948,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
 
+        case kMsgShutdown:
+            PostQuitMessage(0);
+            return 0;
+
         case WM_DESTROY:
             KillTimer(hwnd, kTimerId);
             return 0;
@@ -10961,11 +10959,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+std::atomic<HWND> g_controllerHwnd{nullptr};
+HANDLE g_readyEvent = nullptr;
+bool g_threadStartOk = false;
+
 DWORD WINAPI ClockThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     GdiplusStartupInput gdiplusStartupInput;
     if (GdiplusStartup(&g_gdiplusToken, &gdiplusStartupInput, nullptr) != Ok) {
+        g_threadStartOk = false;
+        if (g_readyEvent) SetEvent(g_readyEvent);
         CoUninitialize();
         return 1;
     }
@@ -10979,7 +10983,12 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     RegisterClassExW(&wc);
 
+    HWND ctrl = CreateWindowExW(0, kWndClassName, L"WaveClockCtrl", 0,
+                                0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    g_controllerHwnd.store(ctrl);
     CreateClockInstances();
+    g_threadStartOk = (ctrl != nullptr);
+    if (g_readyEvent) SetEvent(g_readyEvent);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -10988,6 +10997,8 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
+    g_controllerHwnd.store(nullptr);
+    if (ctrl) DestroyWindow(ctrl);
     DestroyAllInstances();
     g_noiseTile.reset();
     ReleaseAudioMeter();
@@ -11000,26 +11011,224 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     LoadSettings();
+    g_threadStartOk = false;
+    g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_readyEvent) return FALSE;
     g_thread = CreateThread(nullptr, 0, ClockThreadProc, nullptr, 0, &g_threadId);
-    return g_thread != nullptr;
+    if (!g_thread) {
+        CloseHandle(g_readyEvent);
+        g_readyEvent = nullptr;
+        return FALSE;
+    }
+    WaitForSingleObject(g_readyEvent, INFINITE);
+    CloseHandle(g_readyEvent);
+    g_readyEvent = nullptr;
+    if (!g_threadStartOk) {
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+        g_threadId = 0;
+        return FALSE;
+    }
+    return TRUE;
 }
 
-void Wh_ModUninit() {
-    if (g_threadId != 0) {
-        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-    }
+void WhTool_ModUninit() {
     if (g_thread) {
-        WaitForSingleObject(g_thread, 3000);
+        HWND ctrl = g_controllerHwnd.load();
+        if (!ctrl || !PostMessageW(ctrl, kMsgShutdown, 0, 0)) {
+            if (g_threadId != 0) PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+        }
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
     g_threadId = 0;
 }
 
-void Wh_ModSettingsChanged() {
-    if (!g_instances.empty() && g_instances[0]->hwnd) {
-        PostMessageW(g_instances[0]->hwnd, kMsgSettingsChanged, 0, 0);
+void WhTool_ModSettingsChanged() {
+    if (HWND ctrl = g_controllerHwnd.load()) {
+        PostMessageW(ctrl, kMsgSettingsChanged, 0, 0);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
