@@ -2,7 +2,7 @@
 // @id              taskbar-centered-start-split-icons
 // @name            Taskbar Start Button Centered Origin
 // @description     Pins the Start button to true screen-center and splits running-app taskbar buttons into two groups flanking it by which side of the screen each window is on (Windows 11 only; incompatible with "Start button always on the left")
-// @version         1.0.0
+// @version         1.0.1
 // @author          rick
 // @github          https://github.com/rycalvo
 // @include         explorer.exe
@@ -286,6 +286,7 @@ community.
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -570,6 +571,42 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
     return EnumChildElements(element, [className](FrameworkElement child) {
         return winrt::get_class_name(child) == className;
     });
+}
+
+// Like FindChildByClassName, but searches descendants too. Needed because
+// the depth of SystemTray.SystemTrayFrame below the XamlRoot's content is
+// not stable across builds - see its use in RecomputeLayoutPlan.
+//
+// Shallowest match wins (the whole level is checked before descending), so
+// a deeper element of the same class can't shadow the taskbar's own. The
+// depth cap keeps a missing target from dragging the walk through every
+// TaskListButton's internals; the tray frame sits 1-2 levels below content
+// on the shapes seen so far, so 5 leaves room for another reshuffle.
+FrameworkElement FindDescendantByClassName(FrameworkElement element,
+                                            PCWSTR className,
+                                            int maxDepth = 5) {
+    if (!element || maxDepth <= 0) {
+        return nullptr;
+    }
+
+    if (FrameworkElement direct = FindChildByClassName(element, className)) {
+        return direct;
+    }
+
+    int childrenCount = Media::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < childrenCount; i++) {
+        auto child = Media::VisualTreeHelper::GetChild(element, i)
+                         .try_as<FrameworkElement>();
+        if (!child) {
+            continue;
+        }
+        if (FrameworkElement found =
+                FindDescendantByClassName(child, className, maxDepth - 1)) {
+            return found;
+        }
+    }
+
+    return nullptr;
 }
 
 // Returns the ItemsRepeater's realized (non-virtualized) children in order.
@@ -1671,7 +1708,24 @@ SystemButton IdentifySystemButton(FrameworkElement element) {
             return SystemButton::Widgets;
         }
     } else if (className == L"Taskbar.TaskbarExtensionElement") {
-        return SystemButton::Search;
+        // The class alone is NOT enough: as of Windows 11 build 26300 the
+        // system tray is an extension element too, and it sits inside the
+        // repeater rather than beside the taskbar frame the way it used
+        // to. Treating it as Search moved the whole tray to the far left,
+        // counted its width into systemClusterWidth, and then fed its
+        // relocated left edge back in as the right-hand group's bound -
+        // which collapsed that group's available space and stacked the
+        // app buttons on top of each other. Checking the hosted content's
+        // own class keeps this to the real Search button; anything else
+        // falls through to None and so to native positioning, untouched.
+        // Matches taskbar-start-button-position.wh.cpp.
+        auto contentControl = element.try_as<Controls::ContentControl>();
+        auto hostedContent = contentControl ? contentControl.Content() : nullptr;
+        if (hostedContent &&
+            winrt::get_class_name(hostedContent) ==
+                L"SearchUx.SearchUI.SearchButtonControl") {
+            return SystemButton::Search;
+        }
     }
 
     return SystemButton::None;
@@ -2109,8 +2163,17 @@ HWND EnsureTaskbarWnd() {
 
 FrameworkElement FindTaskbarFrameRepeater(FrameworkElement anyDescendant) {
     FrameworkElement child = anyDescendant;
-    if (child && (child = FindChildByClassName(child, L"Taskbar.TaskbarFrame")) &&
-        (child = FindChildByName(child, L"RootGrid")) &&
+    // Taskbar.TaskbarFrame has to be accepted either as the passed-in
+    // element or as a child of it. Up to Windows 11 build 26200 the
+    // XamlRoot's content was a container Grid holding the frame; 26300
+    // removed that container, making the frame the content element
+    // itself, so an immediate-child-only lookup finds nothing and the
+    // whole walk dead-ends at step one. taskbar-start-button-position.wh.cpp
+    // carries the same two-shape check.
+    if (child && winrt::get_class_name(child) != L"Taskbar.TaskbarFrame") {
+        child = FindChildByClassName(child, L"Taskbar.TaskbarFrame");
+    }
+    if (child && (child = FindChildByName(child, L"RootGrid")) &&
         (child = FindChildByName(child, L"TaskbarFrameRepeater"))) {
         return child;
     }
@@ -2619,8 +2682,15 @@ void RecomputeLayoutPlan() {
         // unlike the taskbar's outer edge (the tray only occupies the
         // last portion of the taskbar's width). Falls back to the
         // taskbar's own width if it can't be resolved this pass.
+        //
+        // Searched as a descendant rather than an immediate child: up to
+        // build 26200 the tray frame was a sibling of Taskbar.TaskbarFrame
+        // under the container Grid that was then the XamlRoot's content,
+        // so a child lookup found it; 26300 removed that container, which
+        // left the tray frame nested under RootGrid instead. Only reached
+        // on a plan recompute, not per Arrange pass.
         FrameworkElement systemTrayFrame =
-            FindChildByClassName(content, L"SystemTray.SystemTrayFrame");
+            FindDescendantByClassName(content, L"SystemTray.SystemTrayFrame");
         double rightBoundLocal =
             systemTrayFrame
                 ? (GetElementLeftXLocal(systemTrayFrame, content) -
