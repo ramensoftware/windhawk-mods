@@ -180,7 +180,6 @@ though none of them is required:
 #include <utility>
 #include <memory>
 #include <optional>
-#include <ocidl.h>
 #include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <weakreference.h>
 #undef GetCurrentTime
@@ -3631,6 +3630,9 @@ void Start()
     if (hookState || !Wanted()) return;
     installPending.store(true, std::memory_order_release);
     if (!OnUiThread() || !GetModuleHandleW(L"Windows.UI.Xaml.dll")) return;
+    // The probe source below must not be the first XAML on this thread:
+    // Task Manager's own Application comes first.
+    try { if (!xaml::Application::Current()) return; } catch (...) { return; }
     installPending.store(false, std::memory_order_release);
     hookState = 2;
     try {
@@ -3643,10 +3645,10 @@ void Start()
         const auto factory = winrt::get_activation_factory<xaml::Hosting::DesktopWindowXamlSource,
             xaml::Hosting::IDesktopWindowXamlSourceFactory>();
         void* const create = (*reinterpret_cast<void***>(winrt::get_abi(factory)))[6];
-        if (Wh_SetFunctionHook(target, reinterpret_cast<void*>(PreTranslateMessage_hook),
-                reinterpret_cast<void**>(&PreTranslateMessage_orig)) &&
-            Wh_SetFunctionHook(create, reinterpret_cast<void*>(CreateSource_hook),
-                reinterpret_cast<void**>(&CreateSource_orig))) {
+        if (WindhawkUtils::SetFunctionHook(reinterpret_cast<PreTranslateMessage_t>(target),
+                PreTranslateMessage_hook, &PreTranslateMessage_orig) &&
+            WindhawkUtils::SetFunctionHook(reinterpret_cast<CreateSource_t>(create),
+                CreateSource_hook, &CreateSource_orig)) {
             Wh_ApplyHookOperations();
             hookState = 1;
         }
