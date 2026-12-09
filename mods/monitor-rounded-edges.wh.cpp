@@ -50,7 +50,7 @@ center (k=0.70). This produces:
 | Setting | Description |
 |---|---|
 | Corner Radius | Rounding radius in pixels (1-500). |
-| Corner Style | circle = standard arc; squircle = smooth superellipse. |
+| Squircle Style | Off = circular arc; On = smooth superellipse. |
 | Background Color | Hex fill color of the corners (#RRGGBB). |
 | Inner Border Thickness | Width of the inner accent line in pixels (0 = disabled). |
 | Inner Border Color | Hex color of the inner line, with alpha support (#AARRGGBB). |
@@ -60,8 +60,9 @@ center (k=0.70). This produces:
 ## Notes
 
 On Windhawk 2.0 and newer, the mod runs in a dedicated UIAccess process
-(`windhawk-mod-uiaccess.exe`), which places the corner overlays above the taskbar and other
-always-on-top windows. On Windhawk 1.x, the taskbar and Start menu may briefly appear above the
+(`windhawk-mod-uiaccess.exe`) when it is available, which places the corner overlays above the
+taskbar and other always-on-top windows. UIAccess isn't available in portable Windhawk running
+without elevation; in that case, and on Windhawk 1.x, the taskbar and Start menu may briefly appear above the
 corners when they receive focus (e.g. opening Start, the Action Center, or right-clicking the
 desktop); the corners return to the top of the Z-order as soon as those elements lose focus.
 
@@ -102,7 +103,7 @@ interno do arco (k=0,70). Isso produz:
 | Configuracao | Descricao |
 |---|---|
 | Raio do Arredondamento | Raio do arredondamento em pixels (1-500). |
-| Estilo do Canto | circle = arco padrao; squircle = superelipse suave. |
+| Estilo Squircle | Desligado = arco circular; Ligado = superelipse suave. |
 | Cor do Fundo | Cor de preenchimento dos cantos em hex (#RRGGBB). |
 | Espessura da Linha Interna | Espessura da borda interna em pixels (0 para desativar). |
 | Cor da Linha Interna | Cor da linha interna em hex, com suporte a alpha (#AARRGGBB). |
@@ -112,8 +113,9 @@ interno do arco (k=0,70). Isso produz:
 ## Observacoes
 
 No Windhawk 2.0 ou mais recente, o mod roda em um processo dedicado com UIAccess
-(`windhawk-mod-uiaccess.exe`), que coloca as bordas acima da barra de tarefas e de outras janelas
-sempre no topo. No Windhawk 1.x, a barra de tarefas e o menu Iniciar podem aparecer sobre as
+(`windhawk-mod-uiaccess.exe`) quando ele esta disponivel, o que coloca as bordas acima da barra de
+tarefas e de outras janelas sempre no topo. O UIAccess nao esta disponivel no Windhawk portatil
+sem elevacao; nesse caso, e no Windhawk 1.x, a barra de tarefas e o menu Iniciar podem aparecer sobre as
 bordas enquanto estao em foco (ex: ao abrir o Iniciar, a Central de Acoes ou ao clicar com o
 botao direito na area de trabalho); as bordas voltam ao topo da ordem Z assim que esses elementos
 perdem o foco.
@@ -156,7 +158,7 @@ interno del arco (k=0,70). Esto produce:
 | Configuracion | Descripcion |
 |---|---|
 | Radio de las Esquinas | Radio de redondeo en pixeles (1-500). |
-| Estilo de Esquina | circle = arco estandar; squircle = superelipse suave. |
+| Estilo Squircle | Desactivado = arco circular; Activado = superelipse suave. |
 | Color de Fondo | Color de relleno de las esquinas en hex (#RRGGBB). |
 | Grosor del Borde Interior | Grosor del borde interior en pixeles (0 para desactivar). |
 | Color del Borde Interior | Color del borde interior en hex, con soporte de alpha (#AARRGGBB). |
@@ -166,8 +168,9 @@ interno del arco (k=0,70). Esto produce:
 ## Notas
 
 En Windhawk 2.0 o posterior, el mod se ejecuta en un proceso dedicado con UIAccess
-(`windhawk-mod-uiaccess.exe`), que coloca las esquinas sobre la barra de tareas y otras ventanas
-siempre visibles. En Windhawk 1.x, la barra de tareas y el menu Inicio pueden aparecer sobre las
+(`windhawk-mod-uiaccess.exe`) cuando esta disponible, lo que coloca las esquinas sobre la barra de
+tareas y otras ventanas siempre visibles. UIAccess no esta disponible en Windhawk portable sin
+elevacion; en ese caso, y en Windhawk 1.x, la barra de tareas y el menu Inicio pueden aparecer sobre las
 esquinas mientras reciben foco (ej: al abrir Inicio, el Centro de Notificaciones o al hacer clic
 derecho en el escritorio); las esquinas vuelven al frente del orden Z en cuanto esos elementos
 pierden el foco.
@@ -294,7 +297,11 @@ struct EdgeWindow {
     std::unique_ptr<Gdiplus::GraphicsPath> fillGeoRight;  // canto direito  (side 0/1 apenas)
 };
 
-HWND                    g_hwndMain             = NULL;
+// Lido pelo thread do engine (WhTool_ModSettingsChanged/Uninit) e escrito pelo ModThread.
+std::atomic<HWND>       g_hwndMain             {NULL};
+// Setado por WhTool_ModUninit antes de ler g_hwndMain: se o descarregamento acontecer
+// antes da janela existir, o ModThread ve o flag e sai sem entrar no loop.
+std::atomic<bool>       g_stopping             {false};
 HANDLE                  g_hThread              = NULL;
 HWINEVENTHOOK           g_hHookFG              = NULL;
 std::atomic<bool>       g_pendingReassert      {false};
@@ -679,8 +686,9 @@ static void CALLBACK HookForeground(
 {
     // Coalescing: so uma mensagem pendente por vez. exchange(true) retorna o valor
     // anterior; se ja era true, ha uma mensagem na fila e nao precisamos postar outra.
-    if (g_hwndMain && !g_pendingReassert.exchange(true))
-        PostMessage(g_hwndMain, WM_FOREGROUND_CHANGED, 0, 0);
+    HWND hwndMain = g_hwndMain.load();
+    if (hwndMain && !g_pendingReassert.exchange(true))
+        PostMessage(hwndMain, WM_FOREGROUND_CHANGED, 0, 0);
 }
 
 /// @brief Instala o WinEvent hook e o timer de polling de acordo com as
@@ -777,7 +785,8 @@ static LRESULT CALLBACK MasterWndProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 static DWORD WINAPI ModThread(LPVOID) {
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // DPI: os manifestos do windhawk.exe e dos hosts windhawk-mod*.exe ja declaram
+    // PerMonitorV2 para o processo inteiro.
 
     // SHQueryUserNotificationState requer COM inicializado no thread chamador.
     // S_FALSE = ja inicializado neste thread, mas ainda incrementa refcount --
@@ -804,18 +813,28 @@ static DWORD WINAPI ModThread(LPVOID) {
 
     // Top-level oculta (nao message-only): necessario para receber WM_DISPLAYCHANGE,
     // que e enviado via broadcast e nao chega a janelas message-only (HWND_MESSAGE).
-    g_hwndMain = CreateWindowEx(
+    HWND hwndMain = CreateWindowEx(
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         L"WindhawkMaster", L"Master", WS_POPUP,
         0, 0, 0, 0,
         NULL, NULL, wc.hInstance, NULL
     );
+    g_hwndMain.store(hwndMain);
 
-    if (g_hwndMain) {
+    // Uninit seta g_stopping e depois le g_hwndMain; aqui a ordem e inversa. Com
+    // atomics seq_cst, ou o Uninit viu a janela (e postou WM_CLOSE), ou este
+    // thread ve o flag -- nunca os dois perdem o outro.
+    if (hwndMain && g_stopping.load()) {
+        g_hwndMain.store(NULL);
+        DestroyWindow(hwndMain);
+        hwndMain = NULL;
+    }
+
+    if (hwndMain) {
         LoadSettings();
         SyncEdges();
         ApplyFullscreenState();
-        UpdateHookAndTimer(g_hwndMain);
+        UpdateHookAndTimer(hwndMain);
 
         MSG m = {};
         while (GetMessage(&m, NULL, 0, 0)) DispatchMessage(&m);
@@ -825,8 +844,8 @@ static DWORD WINAPI ModThread(LPVOID) {
             UnhookWinEvent(g_hHookFG);
             g_hHookFG = NULL;
         }
-        KillTimer(g_hwndMain, TIMER_POLLING);
-        KillTimer(g_hwndMain, TIMER_TRANSITION);
+        KillTimer(hwndMain, TIMER_POLLING);
+        KillTimer(hwndMain, TIMER_TRANSITION);
         for (auto& ew : g_edgeWindows) DestroyEdge(ew);
         g_edgeWindows.clear();
     }
@@ -848,14 +867,14 @@ BOOL WhTool_ModInit() {
 }
 
 void WhTool_ModSettingsChanged() {
-    if (g_hwndMain) PostMessage(g_hwndMain, WM_SETTINGS_CHANGED, 0, 0);
+    HWND hwndMain = g_hwndMain.load();
+    if (hwndMain) PostMessage(hwndMain, WM_SETTINGS_CHANGED, 0, 0);
 }
 
 void WhTool_ModUninit() {
-    if (g_hwndMain) {
-        PostMessage(g_hwndMain, WM_CLOSE, 0, 0);
-        g_hwndMain = NULL;
-    }
+    g_stopping.store(true);
+    HWND hwndMain = g_hwndMain.exchange(NULL);
+    if (hwndMain) PostMessage(hwndMain, WM_CLOSE, 0, 0);
     if (g_hThread) {
         // TerminateThread removido: Wh_ModUninit chama ExitProcess(0) logo apos,
         // portanto um timeout aqui e inofensivo -- o processo sera encerrado de qualquer forma.
