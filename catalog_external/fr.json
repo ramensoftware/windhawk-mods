@@ -325,6 +325,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3b4f3934f28e586d4c28f0d7c4bad77330ffc2f9/mods/classic-charging-animation.wh.cpp"
       }
     },
+    "claude-code-usage": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796814528598,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796814528598,
+        "users": 0
+      },
+      "metadata": {
+        "author": "rs4t",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lwinhttp -lshell32 -luser32 -ladvapi32 -lgdi32",
+        "description": "Live Claude Code session status (working, waiting for you, done) and your 5-hour usage in a small taskbar widget, with a Fluent panel for details",
+        "github": "https://github.com/rs4t",
+        "homepage": "https://github.com/rs4t/claude-code-usage",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Claude Code Usage",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8530",
+      "source": {
+        "sha256": "fae88b78db1522728297a5182d6566079c819991aed8a881630b4c233e3dee9b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7aa1dc9b79a297545a87a61eeb71297d68d786ca/mods/claude-code-usage.wh.cpp"
+      }
+    },
     "claude-usage-monitor": {
       "details": {
         "defaultSorting": 0,
@@ -2232,35 +2262,33 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44ab63376ca3b20410133f510ae1a10d9b38b/mods/taskbar-wireless-battery.wh.cpp"
       }
     },
-    "this-pc-classic-folders": {
+    "tgisland-dynamic-island": {
       "details": {
-        "defaultSorting": 9,
-        "published": 1796722453827,
+        "defaultSorting": 0,
+        "published": 1796814528598,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 1
+        "updated": 1796814528598,
+        "users": 0
       },
       "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "laodaoOo",
-        "description": "Restores the Desktop, Documents, Downloads, Music, Pictures and Videos folders in This PC on Windows 11",
-        "github": "https://github.com/laodaoOo",
+        "author": "Tejash",
+        "compilerOptions": "-lole32 -loleaut32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lpdh",
+        "description": "TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.",
+        "github": "https://github.com/Tejash2649",
         "include": [
-          "explorer.exe"
+          "windhawk.exe"
         ],
         "license": "MIT",
-        "name": "Classic This PC folders",
-        "version": "0.3"
+        "name": "Dynamic Island for Windows 10 & 11 (TGIsland)",
+        "version": "1.0.0"
       },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8432",
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8448",
       "source": {
-        "sha256": "3cf543d16a7d87ed5a9018b4de7a967e3e61b68e540540e4d226509fb288d432",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9f05916e6faf8979f302b14707fd577daecc64aa/mods/this-pc-classic-folders.wh.cpp"
+        "sha256": "006c338411b8e1624a9fcc25889a4d5c3f2d40e2870351a26cb0eae91cd33335",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6345219b4647d1a4890d3a1f2bae4e82b0d070a/mods/tgisland-dynamic-island.wh.cpp"
       }
     },
     "three-zones-taskbar": {
@@ -2354,38 +2382,6 @@
       "source": {
         "sha256": "9bf18ccf62fd2b2711631f75ede1f2530a150b5b096d7e8f94c68fb0e2fc21b6",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
-      }
-    },
-    "translucent-taskmgr": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796722453827,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796722453827,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Andrey Gritsay",
-        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject",
-        "description": "Acrylic Task Manager: translucent DirectUI/GDI pages with XAML-quality text",
-        "github": "https://github.com/Andreigr0",
-        "homepage": "https://github.com/Andreigr0/translucent-taskmgr",
-        "include": [
-          "taskmgr.exe"
-        ],
-        "name": "Translucent Task Manager",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8420",
-      "source": {
-        "sha256": "a81041c41ecd3fe6a921face17403e4987b37b129b3bb1ea043f02640fb13cbc",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d95d53a8bc222b9fed6b88ecc5d6f34f18ef6047/mods/translucent-taskmgr.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {

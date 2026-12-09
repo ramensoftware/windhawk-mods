@@ -2082,16 +2082,13 @@
         "ratingUsers": 27,
         "reviews": 0,
         "trendingSorting": 10.733894512354206,
-        "updated": 1795669408000,
+        "updated": 1796814240000,
         "users": 1297
       },
       "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
         "author": "xh1le",
-        "compilerOptions": "-lgdi32 -luser32",
-        "description": "Use an installed font for Windows 11 text in Explorer, Start, Settings, and other shell surfaces.",
+        "compilerOptions": "-lgdi32",
+        "description": "Use an installed font for Windows 11 text in Explorer, Start, Settings, and other shell surfaces, plus apps and title bars you pick.",
         "github": "https://github.com/xh1le",
         "include": [
           "explorer.exe",
@@ -2100,11 +2097,19 @@
           "ShellExperienceHost.exe",
           "ShellHost.exe",
           "TextInputHost.exe",
-          "SystemSettings.exe"
+          "SystemSettings.exe",
+          "dwm.exe",
+          "Notepad.exe",
+          "mspaint.exe",
+          "Taskmgr.exe",
+          "regedit.exe",
+          "mmc.exe",
+          "charmap.exe",
+          "msinfo32.exe"
         ],
         "license": "MIT",
         "name": "Change More Fonts",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "change-qt-app-icon": {
@@ -14476,7 +14481,7 @@
         "ratingUsers": 43,
         "reviews": 0,
         "trendingSorting": 8.664676667181434,
-        "updated": 1796461269000,
+        "updated": 1796814259000,
         "users": 796
       },
       "metadata": {
@@ -14491,7 +14496,7 @@
           "notepad.exe"
         ],
         "name": "Notepad Pro",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "notepad-remove-launch-new-app-banner": {
@@ -23045,6 +23050,33 @@
         "version": "0.9.17"
       }
     },
+    "this-pc-classic-folders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796814253000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796814253000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "laodaoOo",
+        "description": "Restores the Desktop, Documents, Downloads, Music, Pictures and Videos folders in This PC on Windows 11",
+        "github": "https://github.com/laodaoOo",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Classic This PC folders",
+        "version": "0.3"
+      }
+    },
     "three-finger-drag": {
       "details": {
         "defaultSorting": 5157,
@@ -23382,6 +23414,34 @@
         ],
         "name": "Translucent Flyouts Controller",
         "version": "1.1.0"
+      }
+    },
+    "translucent-taskmgr": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796814247000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796814247000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Andrey Gritsay",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Acrylic Task Manager: translucent DirectUI/GDI pages with XAML-quality text",
+        "github": "https://github.com/Andreigr0",
+        "homepage": "https://github.com/Andreigr0/translucent-taskmgr",
+        "include": [
+          "taskmgr.exe"
+        ],
+        "name": "Translucent Task Manager",
+        "version": "1.0"
       }
     },
     "translucent-windows": {

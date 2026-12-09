@@ -1,3 +1,9 @@
+## 1.4.0 ([Dec 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/48d2d4ecaf31894eaf97f5d0f6098c9263c21634/mods/notepad-pro.wh.cpp))
+
+* Added Go, HTML, and Rust syntax highlighting support
+* Added HTML preview support (WebView2)
+* Added a collapsible Folder Tree sidebar with 2 new context menu items
+
 ## 1.3.0 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6c630e27b2d16b2c7e77e7753ecd30d129228461/mods/notepad-pro.wh.cpp))
 
 * Moved every option from the Windhawk settings page into Notepad's window menu (right-click the title bar or Alt+Space), previous 1.2.0 values reset to defaults and need to be set again

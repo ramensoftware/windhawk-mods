@@ -2,12 +2,111 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-08T21:04:01.000Z</updated>
+    <updated>2026-12-09T11:04:13.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Classic This PC folders 0.3]]></title>
+        <id>https://windhawk.net/mods/this-pc-classic-folders#1d1dfbde3d2d5ff6a81c6b66d393d80c9a080fd8</id>
+        <link href="https://windhawk.net/mods/this-pc-classic-folders"/>
+        <updated>2026-12-09T11:04:13.000Z</updated>
+        <content type="html"><![CDATA[<h1>Classic This PC folders</h1>
+<p>Before:</p>
+<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-before.png" alt="Before"></p>
+<p>After:</p>
+<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-after.png" alt="After"></p>
+<p>On Windows 11, the Desktop, Documents, Downloads, Music, Pictures and Videos
+folders are no longer listed in This PC. They were moved to Home, and This PC
+was reduced to a list of drives. This mod lists the folders in This PC again.</p>
+<h2>How it works</h2>
+<p>For every folder that can appear in This PC, the shell checks two values under
+<code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{GUID}</code>:</p>
+<ul>
+<li><code>HiddenByDefault</code></li>
+<li><code>HideIfEnabled</code></li>
+</ul>
+<p>The mod hooks <code>ntdll!NtQueryValueKey</code> inside <code>explorer.exe</code> and, only for those
+two values of the six user folder keys, reports <code>HiddenByDefault</code> as 0 and
+<code>HideIfEnabled</code> as missing.</p>
+<p>Nothing is written to the registry or to the file system. The change exists
+only in the memory of the Explorer process.</p>
+<h2>Supported versions</h2>
+<p>Windows 11, 64-bit. The folders are hidden since build 25136, so older builds
+have nothing to restore. Tested on Windows 11 24H2 (build 26100). Windows 10
+is not supported.</p>
+<h2>Restarting Explorer</h2>
+<p>Explorer caches the folder list, so restart it after enabling the mod, and
+again after disabling it. For example, use Task Manager, right-click &quot;Windows
+Explorer&quot; and choose &quot;Restart&quot;.</p>
+<h2>Notes</h2>
+<ul>
+<li>Only Explorer windows are affected. File dialogs of other applications are
+unchanged, because the mod is injected into <code>explorer.exe</code> only.</li>
+<li>The folders are listed in the shell's default order, which is alphabetical
+in most display languages, not the Windows 10 order.</li>
+<li>Only the six folders above are affected. Other namespace entries that are
+hidden through the same values are left alone.</li>
+</ul>
+<h2>Uninstalling</h2>
+<p>Disable or remove the mod in Windhawk, then restart Explorer. Nothing is left
+behind.</p>
+<h2>中文说明</h2>
+<p>Windows 11 把桌面、文档、下载、音乐、图片、视频这六个文件夹从「此电脑」挪到了
+「主页」，「此电脑」里只剩下驱动器。本 Mod 让这六个文件夹重新出现在「此电脑」里。</p>
+<p>实现方式是在 <code>explorer.exe</code> 内 hook <code>ntdll!NtQueryValueKey</code>，只对上述六个文件夹
+对应的两个注册表值做改写，<strong>不写注册表、不改任何文件</strong>。</p>
+<p>启用后需要重启一次资源管理器才能看到效果，停用后同样需要重启一次才会恢复原样。</p>
+]]></content>
+        <author>
+            <name>laodaoOo</name>
+            <uri>https://github.com/laodaoOo</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Translucent Task Manager 1.0]]></title>
+        <id>https://windhawk.net/mods/translucent-taskmgr#ef9295be3b61ace2829344ccf1e9e9e2fd2302ff</id>
+        <link href="https://windhawk.net/mods/translucent-taskmgr"/>
+        <updated>2026-12-09T11:04:07.000Z</updated>
+        <content type="html"><![CDATA[<p>Gives the whole Task Manager window an acrylic backdrop, including the pages drawn with GDI
+(Processes, Performance, App history, Startup apps, Users, Details, Services).</p>
+<p><img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/light-processes.png" alt="Processes, light">
+<img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/dark-performance.png" alt="Performance, dark"></p>
+<p>Requires Windows 11 22H2 or later, with transparency effects on. Like every acrylic window, it turns
+opaque while inactive.</p>
+<p>Notes:</p>
+<ul>
+<li>If the mod is enabled while Task Manager is open, the window is made one pixel wider for a moment
+to find the page shown. When it is minimized, maximized or snapped, the header of that page
+becomes transparent after the next page switch instead.</li>
+<li>Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
+the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).</li>
+</ul>
+<p>How it works:</p>
+<ul>
+<li>Those pages live in a layered child window (NativeHWNDHost) that Task Manager only fades in. It is
+kept at opacity 1: invisible, but still the composition layer that gets mouse input over the XAML
+islands. Every GDI window inside it (DirectUI grids, list views, Performance charts) is painted into
+a 32-bit buffer instead, its alpha rebuilt (list background -&gt; translucent tint), and copied into
+the main window, whose extended DWM frame keeps per-pixel alpha.</li>
+<li>Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
+positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the GDI text
+Task Manager creates in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
+Variable 17 px, weight 500 (a setting).</li>
+<li>The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
+content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).</li>
+<li>Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
+created keep Segoe UI Variable until it recreates them or restarts. The page backgrounds are put
+back as they were, but until Task Manager is restarted they no longer follow theme changes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Andrey Gritsay</name>
+            <uri>https://github.com/Andreigr0</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Virtual Desktop Indicators 0.7]]></title>
         <id>https://windhawk.net/mods/virtual-desktop-indicators#d6f26aded07141abf547fedcfaa4184eb088144e</id>
@@ -948,82 +1047,6 @@ biggest first, without leaving any out) and the Settings.</li>
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar icon lock 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-lock#3ef442d2bb520d6f528a67b679e280a3d9dedf99</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-lock"/>
-        <updated>2026-12-06T15:02:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar icon lock</h1>
-<p>Windows 11 lets you drag taskbar icons into a new order, and it's easy to do
-by accident. This mod locks them in place.</p>
-<p>While the lock is on, dragging a taskbar icon does nothing: the icon stays
-where it is. Clicking, right-clicking, hovering for previews and dropping files
-onto icons all work as usual.</p>
-<h2>Turning the lock on and off</h2>
-<p>Right-click an empty part of the taskbar and choose <strong>Lock taskbar icons</strong>. A
-check mark shows when the lock is on. The choice is remembered across restarts.
-The lock is on when the mod is first installed.</p>
-<p>If you'd rather never see the menu item, turn off <strong>Show the menu item</strong> in the
-mod's settings: the icons then stay locked all the time.</p>
-<p>To rearrange your icons, turn the lock off, drag them where you want, and turn
-it back on.</p>
-<h2>Notes</h2>
-<ul>
-<li>Windows 11 only. Written for build 26300 (26H2).</li>
-<li>The lock is shared by every account on the PC: turning it on or off in one
-account changes it for all of them (each account picks up the change the
-next time its taskbar starts).</li>
-<li>If a future Windows update moves the taskbar's menu code, the menu item won't
-appear and the icons stay locked. To unlock them until the mod is updated,
-turn the mod off.</li>
-<li>Only reordering is locked. To also stop apps from being pinned or unpinned,
-Windows has a built-in policy: set the DWORD <code>NoPinningToTaskbar</code> to <code>1</code>
-under <code>HKCU\Software\Policies\Microsoft\Windows\Explorer</code> and sign out.</li>
-</ul>
-]]></content>
-        <author>
-            <name>doctorleonardchurch</name>
-            <uri>https://github.com/doctorleonardchurch</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[VS Code Workspace Icon 1.0.0]]></title>
-        <id>https://windhawk.net/mods/vscode-workspace-icon#9cf247fbe2e546f8c55f06b35f6933df00431f29</id>
-        <link href="https://windhawk.net/mods/vscode-workspace-icon"/>
-        <updated>2026-12-06T15:02:47.000Z</updated>
-        <content type="html"><![CDATA[<h1>VS Code Workspace Icon</h1>
-<p>Adds an overlay icon to the taskbar button of each VS Code window, so you can
-tell windows apart by the folder or workspace they have open.</p>
-<p>If the file <code>.editoricon.ico</code> exists in the opened folder (or next to the
-opened <code>.code-workspace</code> file), it is used as the overlay icon. Otherwise a
-two-letter icon is generated from the folder name, with a color derived from
-the full path.</p>
-<p>Ported from the Visual Studio Solution Icon mod (lm-vs-solution-icon).</p>
-<p><img src="https://i.imgur.com/4emR4sn.png" alt="Example"></p>
-<h2>Required VS Code setting</h2>
-<p>VS Code doesn't tell other programs which folder a window has open. This mod
-reads it from the window title, so the title must contain the full path.
-Add this to your VS Code user <code>settings.json</code>:</p>
-<pre><code class="language-json">&quot;window.title&quot;: &quot;${dirty}${activeEditorShort}${separator}${rootPath}${separator}${appName}&quot;
-</code></pre>
-<p>Any title layout works as long as <code>${rootPath}</code> is one of the
-<code>${separator}</code>-delimited parts and no other full-path variable comes before it. If you
-changed <code>window.titleSeparator</code>, set the same separator in this mod's settings.</p>
-<p>Remote folders (WSL, SSH, containers) get a generated icon. <code>.editoricon.ico</code>
-is only looked up for local paths.</p>
-<h2>Notes</h2>
-<ul>
-<li>With combined taskbar buttons, all VS Code windows share one button. The
-button then shows the overlay of the most recently active window. Set
-&quot;Combine taskbar buttons&quot; to &quot;Never&quot; to see one icon per window.</li>
-<li>A folder path that itself contains the separator (<code>-</code>) can't be detected.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Yves Goergen</name>
-            <uri>https://github.com/ygoe</uri>
         </author>
     </entry>
 </feed>

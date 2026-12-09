@@ -180,6 +180,14 @@
     "homepages": [],
     "twitter": "https://twitter.com/amrsatrio"
   },
+  "https://github.com/andreigr0": {
+    "author": "Andrey Gritsay",
+    "github": "https://github.com/Andreigr0",
+    "githubId": 44437712,
+    "homepages": [
+      "https://github.com/Andreigr0/translucent-taskmgr"
+    ]
+  },
   "https://github.com/anixx": {
     "author": "Anixx",
     "github": "https://github.com/Anixx",
@@ -1612,6 +1620,12 @@
     "author": "Languster",
     "github": "https://github.com/Languster",
     "githubId": 273653708,
+    "homepages": []
+  },
+  "https://github.com/laodaooo": {
+    "author": "laodaoOo",
+    "github": "https://github.com/laodaoOo",
+    "githubId": 102310625,
     "homepages": []
   },
   "https://github.com/larsgudm": {

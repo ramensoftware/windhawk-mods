@@ -2,7 +2,7 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.3.0
+// @version         1.4.0
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
@@ -14,7 +14,7 @@
 /*
 # Notepad Pro
 
-![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP.png)
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP6.png)
 
 Upgrade the standard Windows Notepad with modern code-editor features while keeping it fast and lightweight.
 
@@ -30,7 +30,7 @@ Adds a clean line-number margin to the left side of the editor.
 Brings color and readability to code and data files based on file type.
 
 - `Rich color coding`: Highlights keywords, types, strings, numbers, and directives while keeping plain text clean.
-- `Supported languages`: C/C++, C#, CSS, Java, JavaScript/TypeScript, JSON, Python, XML, and more soon.
+- `Supported languages`: C/C++, C#, CSS, Go, HTML, Java, JavaScript/TypeScript, JSON, Python, Rust, XML, and more soon.
 - `Indent guides`: Draws faint vertical lines inside indentation based on each file's indent size.
 - `Saved files only`: Relies on the file extension to detect the language, so unsaved tabs remain plain text.
 
@@ -41,7 +41,16 @@ Shows a read-only preview beside the editor for common document and data files.
 - `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
 - `Data files`: Displays CSV/TSV as tables and JSON, XML, and INI as expandable trees.
 - `RTF`: Renders formatted documents instead of raw markup.
+- `HTML`: Renders read-only documents via Microsoft Edge WebView2, with remote content and scripts opt-in.
 - `Saved files only`: Uses the file extension to pick the right renderer.
+
+## Folder Tree
+
+Adds a collapsible folder sidebar beside the editor.
+
+- `Open Folder`: Picks any folder and loads it as the expandable root of the tree.
+- `File actions`: Double-click or press Enter to open a file, or right-click for Open and Reveal in File Explorer.
+- `Folder actions`: Expand or collapse folders on demand, or right-click for Refresh Folder and Unload Root Folder.
 
 ## Unsaved Changes
 
@@ -61,15 +70,6 @@ Adds a high-level visual overview of your file alongside the scrollbar.
 - `Smooth navigation`: Click to jump, drag the viewport slider, or scroll with the mouse wheel.
 - `Responsive layout`: Scales with the window and hides automatically when too narrow.
 - `Dual display`: Displays on both the editor and the Unsaved Changes pane when enabled.
-
-## Live Updates & Theme Sync
-
-Keeps side panes, visuals, and editor elements responsive without manual refreshes.
-
-- `Editor sync`: The gutter matches your font, size, zoom, and display scaling in real time while highlighting the active line.
-- `Dynamic sizing`: The gutter adjusts width automatically as your document grows.
-- `Debounced refreshes`: The Preview and Unsaved Changes update automatically shortly after you stop typing and follow your scroll position (only for Unsaved Changes).
-- `Real-time theming`: The gutter, minimap, syntax colors, and side panes adapt immediately to Windows light and dark modes.
 
 ![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP2.png)
 
@@ -101,6 +101,15 @@ Miscellaneous quality-of-life toggles.
 - `Auto-close Pairs`: Types the matching closing character for `(`, `[`, `{`, `"`, and `'`, or surrounds selected text.
 - `Maximize on Open`: Maximizes Notepad windows on first open.
 
+## Live Updates & Theme Sync
+
+Keeps side panes, visuals, and editor elements responsive without manual refreshes.
+
+- `Editor sync`: The gutter matches your font, size, zoom, and display scaling in real time while highlighting the active line.
+- `Dynamic sizing`: The gutter adjusts its width automatically as your document grows, and the folder sidebar remembers its width.
+- `Debounced refreshes`: The Preview and Unsaved Changes update automatically shortly after you stop typing and follow your scroll position (only for Unsaved Changes).
+- `Real-time theming`: The gutter, minimap, syntax colors, and side panes adapt immediately to Windows light and dark modes.
+
 Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
 */
 // ==/WindhawkModReadme==
@@ -111,8 +120,14 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
   - AutoClosePairs: false
     $name: Auto-close Pairs
     $description: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
-  $name: Editor
+  $name: Editor Settings
   $description: Editor behavior settings.
+- PreviewSettings:
+  - HtmlRemoteContent: false
+    $name: HTML Preview Remote Content
+    $description: Lets the HTML preview run page scripts and load http/https resources. While on, each preview build sends requests to the servers the file references, revealing your IP address, when the file was opened, and your WebView2 cookies.
+  $name: Preview Settings
+  $description: Preview behavior settings.
 - Shortcuts:
   - Enabled: true
     $name: Shortcuts
@@ -195,7 +210,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
       $description: Ctrl+Click adds a caret at the clicked position, or removes one that is already there.
     $name: Multi-cursor Editing
     $description: Extra carets that all receive the same typing and edits.
-  $name: Shortcuts
+  $name: Shortcuts Settings
   $description: >-
     Leave a shortcut empty to turn it off.
 
@@ -210,6 +225,8 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <richedit.h>
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
+#include <shobjidl.h>
+#include <sddl.h>  // [keep] ConvertSidToStringSidW for the per-user WebView2 profile
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
 #include <d2d1.h>
@@ -247,6 +264,735 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <winrt/Microsoft.UI.Xaml.Documents.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <objidl.h>
+#include <oaidl.h>
+#include <eventtoken.h>
+
+struct ICoreWebView2CapturePreviewCompletedHandler;
+struct ICoreWebView2ContainsFullScreenElementChangedEventHandler;
+struct ICoreWebView2WebMessageReceivedEventHandler;
+struct ICoreWebView2DocumentTitleChangedEventHandler;
+struct ICoreWebView2PermissionRequestedEventHandler;
+struct ICoreWebView2Frame;
+struct ICoreWebView2MoveFocusRequestedEventHandler;
+struct ICoreWebView2NavigationStartingEventHandler;
+struct ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler;
+struct ICoreWebView2ContentLoadingEventHandler;
+struct ICoreWebView2PermissionRequestedEventArgs;
+struct ICoreWebView2Deferral;
+struct ICoreWebView2ZoomFactorChangedEventHandler;
+struct ICoreWebView2NavigationStartingEventArgs;
+struct ICoreWebView2NavigationCompletedEventHandler;
+struct ICoreWebView2ScriptDialogOpeningEventHandler;
+struct ICoreWebView2Controller;
+struct ICoreWebView2AcceleratorKeyPressedEventHandler;
+struct ICoreWebView2Environment;
+struct ICoreWebView2FocusChangedEventHandler;
+struct ICoreWebView2DevToolsProtocolEventReceiver;
+struct ICoreWebView2CreateCoreWebView2ControllerCompletedHandler;
+struct ICoreWebView2CallDevToolsProtocolMethodCompletedHandler;
+struct ICoreWebView2ProcessFailedEventHandler;
+struct ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler;
+struct ICoreWebView2NewWindowRequestedEventHandler;
+struct ICoreWebView2NewWindowRequestedEventArgs;
+struct ICoreWebView2WindowFeatures;
+struct ICoreWebView2NewBrowserVersionAvailableEventHandler;
+struct ICoreWebView2WebResourceRequestedEventHandler;
+struct ICoreWebView2WindowCloseRequestedEventHandler;
+struct ICoreWebView2_4;
+struct ICoreWebView2;
+struct ICoreWebView2WebResourceResponse;
+struct ICoreWebView2Settings2;
+struct ICoreWebView2Settings3;
+struct ICoreWebView2Controller2;
+struct ICoreWebView2HttpRequestHeaders;
+struct ICoreWebView2Settings;
+struct ICoreWebView2EnvironmentOptions;
+struct ICoreWebView2FrameNavigationStartingEventHandler;
+struct ICoreWebView2HistoryChangedEventHandler;
+struct ICoreWebView2ExecuteScriptCompletedHandler;
+struct ICoreWebView2WebResourceRequest;
+struct ICoreWebView2SourceChangedEventHandler;
+struct ICoreWebView2WebResourceRequestedEventArgs;
+
+struct ICoreWebView2EnvironmentOptions : IUnknown {};
+struct ICoreWebView2WebResourceResponse : IUnknown {};
+struct ICoreWebView2Frame : IUnknown {};
+
+typedef
+enum COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT
+    {
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG	= 0,
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG	= ( COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG + 1 ) 
+    } 	COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT;
+
+typedef
+enum COREWEBVIEW2_MOVE_FOCUS_REASON
+    {
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC	= 0,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC + 1 ) ,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT + 1 ) 
+    } 	COREWEBVIEW2_MOVE_FOCUS_REASON;
+
+typedef
+enum COREWEBVIEW2_PERMISSION_KIND
+    {
+        COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION	= 0,
+        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE	= ( COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CAMERA	= ( COREWEBVIEW2_PERMISSION_KIND_MICROPHONE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION	= ( COREWEBVIEW2_PERMISSION_KIND_CAMERA + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS	= ( COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS	= ( COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ	= ( COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS	= ( COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE	= ( COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY	= ( COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS	= ( COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES	= ( COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT	= ( COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_PERSISTENT_STORAGE	= ( COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT + 1 ) 
+    } 	COREWEBVIEW2_PERMISSION_KIND;
+
+typedef
+enum COREWEBVIEW2_PERMISSION_STATE
+    {
+        COREWEBVIEW2_PERMISSION_STATE_DEFAULT	= 0,
+        COREWEBVIEW2_PERMISSION_STATE_ALLOW	= ( COREWEBVIEW2_PERMISSION_STATE_DEFAULT + 1 ) ,
+        COREWEBVIEW2_PERMISSION_STATE_DENY	= ( COREWEBVIEW2_PERMISSION_STATE_ALLOW + 1 ) 
+    } 	COREWEBVIEW2_PERMISSION_STATE;
+
+typedef
+enum COREWEBVIEW2_WEB_RESOURCE_CONTEXT
+    {
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL	= 0,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT + 1 ) 
+    } 	COREWEBVIEW2_WEB_RESOURCE_CONTEXT;
+
+typedef struct COREWEBVIEW2_COLOR
+    {
+    BYTE A;
+    BYTE R;
+    BYTE G;
+    BYTE B;
+    } 	COREWEBVIEW2_COLOR;
+
+    MIDL_INTERFACE("76eceacb-0462-4d94-ac83-423a6793775e")
+    ICoreWebView2 : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Settings( 
+            ICoreWebView2Settings **settings) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Source( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Navigate( 
+            LPCWSTR uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE NavigateToString( 
+            LPCWSTR htmlContent) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NavigationStarting( 
+            ICoreWebView2NavigationStartingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NavigationStarting( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ContentLoading( 
+            ICoreWebView2ContentLoadingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ContentLoading( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_SourceChanged( 
+            ICoreWebView2SourceChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_SourceChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_HistoryChanged( 
+            ICoreWebView2HistoryChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_HistoryChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NavigationCompleted( 
+            ICoreWebView2NavigationCompletedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NavigationCompleted( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_FrameNavigationStarting( 
+            ICoreWebView2NavigationStartingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_FrameNavigationStarting( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_FrameNavigationCompleted( 
+            ICoreWebView2NavigationCompletedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_FrameNavigationCompleted( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ScriptDialogOpening( 
+            ICoreWebView2ScriptDialogOpeningEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ScriptDialogOpening( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_PermissionRequested( 
+            ICoreWebView2PermissionRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_PermissionRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ProcessFailed( 
+            ICoreWebView2ProcessFailedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ProcessFailed( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddScriptToExecuteOnDocumentCreated( 
+            LPCWSTR javaScript,
+            ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveScriptToExecuteOnDocumentCreated( 
+            LPCWSTR id) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE ExecuteScript( 
+            LPCWSTR javaScript,
+            ICoreWebView2ExecuteScriptCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CapturePreview( 
+            COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT imageFormat,
+            IStream *imageStream,
+            ICoreWebView2CapturePreviewCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Reload( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE PostWebMessageAsJson( 
+            LPCWSTR webMessageAsJson) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE PostWebMessageAsString( 
+            LPCWSTR webMessageAsString) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WebMessageReceived( 
+            ICoreWebView2WebMessageReceivedEventHandler *handler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WebMessageReceived( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CallDevToolsProtocolMethod( 
+            LPCWSTR methodName,
+            LPCWSTR parametersAsJson,
+            ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_BrowserProcessId( 
+            UINT32 *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CanGoBack( 
+            BOOL *canGoBack) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CanGoForward( 
+            BOOL *canGoForward) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GoBack( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GoForward( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDevToolsProtocolEventReceiver( 
+            LPCWSTR eventName,
+            ICoreWebView2DevToolsProtocolEventReceiver **receiver) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Stop( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NewWindowRequested( 
+            ICoreWebView2NewWindowRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NewWindowRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_DocumentTitleChanged( 
+            ICoreWebView2DocumentTitleChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_DocumentTitleChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_DocumentTitle( 
+            LPWSTR *title) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddHostObjectToScript( 
+            LPCWSTR name,
+            VARIANT *object) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveHostObjectFromScript( 
+            LPCWSTR name) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE OpenDevToolsWindow( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ContainsFullScreenElementChanged( 
+            ICoreWebView2ContainsFullScreenElementChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ContainsFullScreenElementChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ContainsFullScreenElement( 
+            BOOL *containsFullScreenElement) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WebResourceRequested( 
+            ICoreWebView2WebResourceRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WebResourceRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddWebResourceRequestedFilter( 
+            const LPCWSTR uri,
+            const COREWEBVIEW2_WEB_RESOURCE_CONTEXT resourceContext) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveWebResourceRequestedFilter( 
+            const LPCWSTR uri,
+            const COREWEBVIEW2_WEB_RESOURCE_CONTEXT resourceContext) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WindowCloseRequested( 
+            ICoreWebView2WindowCloseRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WindowCloseRequested( 
+            EventRegistrationToken token) = 0;
+        
+    };
+
+    MIDL_INTERFACE("9adbe429-f36d-432b-9ddc-f8881fbd76e3")
+    ICoreWebView2NavigationStartingEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2NavigationStartingEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("d4c185fe-c81c-4989-97af-2d3fa7ab5651")
+    ICoreWebView2NewWindowRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2NewWindowRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("15e1c6a3-c72a-4df3-91d7-d097fbec6bfd")
+    ICoreWebView2PermissionRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2PermissionRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("ab00b74c-15f1-4646-80e8-e76341d25d71")
+    ICoreWebView2WebResourceRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2WebResourceRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("4d00c0d1-9434-4eb6-8078-8697a560334f")
+    ICoreWebView2Controller : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_IsVisible( 
+            BOOL *isVisible) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsVisible( 
+            BOOL isVisible) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Bounds( 
+            RECT *bounds) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Bounds( 
+            RECT bounds) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ZoomFactor( 
+            double *zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_ZoomFactor( 
+            double zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ZoomFactorChanged( 
+            ICoreWebView2ZoomFactorChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ZoomFactorChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE SetBoundsAndZoomFactor( 
+            RECT bounds,
+            double zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE MoveFocus( 
+            COREWEBVIEW2_MOVE_FOCUS_REASON reason) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_MoveFocusRequested( 
+            ICoreWebView2MoveFocusRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_MoveFocusRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_GotFocus( 
+            ICoreWebView2FocusChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_GotFocus( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_LostFocus( 
+            ICoreWebView2FocusChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_LostFocus( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_AcceleratorKeyPressed( 
+            ICoreWebView2AcceleratorKeyPressedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_AcceleratorKeyPressed( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ParentWindow( 
+            HWND *parentWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_ParentWindow( 
+            HWND parentWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE NotifyParentWindowPositionChanged( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Close( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CoreWebView2( 
+            ICoreWebView2 **coreWebView2) = 0;
+        
+    };
+
+    MIDL_INTERFACE("c979903e-d4ca-4228-92eb-47ee3fa96eab")
+    ICoreWebView2Controller2 : public ICoreWebView2Controller
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_DefaultBackgroundColor( 
+            COREWEBVIEW2_COLOR *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_DefaultBackgroundColor( 
+            COREWEBVIEW2_COLOR value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d")
+    ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            HRESULT errorCode,
+            ICoreWebView2Environment *result) = 0;
+        
+    };
+
+    MIDL_INTERFACE("b96d755e-0319-4e92-a296-23436f46a1fc")
+    ICoreWebView2Environment : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE CreateCoreWebView2Controller( 
+            HWND parentWindow,
+            ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CreateWebResourceResponse( 
+            IStream *content,
+            int statusCode,
+            LPCWSTR reasonPhrase,
+            LPCWSTR headers,
+            ICoreWebView2WebResourceResponse **response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_BrowserVersionString( 
+            LPWSTR *versionInfo) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NewBrowserVersionAvailable( 
+            ICoreWebView2NewBrowserVersionAvailableEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NewBrowserVersionAvailable( 
+            EventRegistrationToken token) = 0;
+        
+    };
+
+    MIDL_INTERFACE("6c4819f3-c9b7-4260-8127-c9f5bde7f68c")
+    ICoreWebView2CreateCoreWebView2ControllerCompletedHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            HRESULT errorCode,
+            ICoreWebView2Controller *result) = 0;
+        
+    };
+
+    MIDL_INTERFACE("e79908bf-2d5d-4968-83db-263fea2c1da3")
+    ICoreWebView2FrameNavigationStartingEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2Frame *sender,
+            ICoreWebView2NavigationStartingEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("5b495469-e119-438a-9b18-7604f25f2e49")
+    ICoreWebView2NavigationStartingEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsRedirected( 
+            BOOL *isRedirected) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_RequestHeaders( 
+            ICoreWebView2HttpRequestHeaders **requestHeaders) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Cancel( 
+            BOOL *cancel) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Cancel( 
+            BOOL cancel) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_NavigationId( 
+            UINT64 *navigationId) = 0;
+        
+    };
+
+    MIDL_INTERFACE("34acb11c-fc37-4418-9132-f9c21d1eafb9")
+    ICoreWebView2NewWindowRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_NewWindow( 
+            ICoreWebView2 *newWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_NewWindow( 
+            ICoreWebView2 **newWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Handled( 
+            BOOL handled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Handled( 
+            BOOL *handled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_WindowFeatures( 
+            ICoreWebView2WindowFeatures **value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("973ae2ef-ff18-4894-8fb2-3c758f046810")
+    ICoreWebView2PermissionRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_PermissionKind( 
+            COREWEBVIEW2_PERMISSION_KIND *permissionKind) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_State( 
+            COREWEBVIEW2_PERMISSION_STATE *state) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_State( 
+            COREWEBVIEW2_PERMISSION_STATE state) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+    };
+
+    MIDL_INTERFACE("e562e4f0-d7fa-43ac-8d71-c05150499f00")
+    ICoreWebView2Settings : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_IsScriptEnabled( 
+            BOOL *isScriptEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsScriptEnabled( 
+            BOOL isScriptEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsWebMessageEnabled( 
+            BOOL *isWebMessageEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsWebMessageEnabled( 
+            BOOL isWebMessageEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDefaultScriptDialogsEnabled( 
+            BOOL *areDefaultScriptDialogsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDefaultScriptDialogsEnabled( 
+            BOOL areDefaultScriptDialogsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsStatusBarEnabled( 
+            BOOL *isStatusBarEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsStatusBarEnabled( 
+            BOOL isStatusBarEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDevToolsEnabled( 
+            BOOL *areDevToolsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDevToolsEnabled( 
+            BOOL areDevToolsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDefaultContextMenusEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDefaultContextMenusEnabled( 
+            BOOL enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreHostObjectsAllowed( 
+            BOOL *allowed) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreHostObjectsAllowed( 
+            BOOL allowed) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsZoomControlEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsZoomControlEnabled( 
+            BOOL enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsBuiltInErrorPageEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsBuiltInErrorPageEnabled( 
+            BOOL enabled) = 0;
+        
+    };
+
+    MIDL_INTERFACE("ee9a0f68-f46c-4e32-ac23-ef8cac224d2a")
+    ICoreWebView2Settings2 : public ICoreWebView2Settings
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_UserAgent( 
+            LPWSTR *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_UserAgent( 
+            LPCWSTR value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("fdb5ab74-af33-4854-84f0-0a631deb5eba")
+    ICoreWebView2Settings3 : public ICoreWebView2Settings2
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_AreBrowserAcceleratorKeysEnabled( 
+            BOOL *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreBrowserAcceleratorKeysEnabled( 
+            BOOL value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("97055cd4-512c-4264-8b5f-e3f446cea6a5")
+    ICoreWebView2WebResourceRequest : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Uri( 
+            LPCWSTR uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Method( 
+            LPWSTR *method) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Method( 
+            LPCWSTR method) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Content( 
+            IStream **content) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Content( 
+            IStream *content) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Headers( 
+            ICoreWebView2HttpRequestHeaders **headers) = 0;
+        
+    };
+
+    MIDL_INTERFACE("453e667f-12c7-49d4-be6d-ddbe7956f57a")
+    ICoreWebView2WebResourceRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Request( 
+            ICoreWebView2WebResourceRequest **request) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Response( 
+            ICoreWebView2WebResourceResponse **response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Response( 
+            ICoreWebView2WebResourceResponse *response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ResourceContext( 
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT *context) = 0;
+        
+    };
+
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -259,7 +1005,8 @@ constexpr WCHAR kPropTop[] = L"WhNotepadPro.Top";
 constexpr WCHAR kPropNewTop[] = L"WhNotepadPro.NewTop";
 constexpr UINT_PTR kEditSubclassId = 0x4E505245;
 constexpr UINT_PTR kTopSubclassId = 0x4E505254;
-constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;  // [keep] preview rich edit subclass
+constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;
+constexpr UINT_PTR kFdTreeSubclassId = 0x4E505247;
 constexpr UINT kSysCmdId = 0xA1F0;
 constexpr UINT_PTR kTickTimer = 1;
 static constexpr UINT_PTR kMcTimer = 0x4D01;
@@ -295,6 +1042,13 @@ constexpr UINT kSysCmdDfOnlyId = 0xA2C0;
 constexpr UINT kSysCmdSbId = 0xA300;
 constexpr UINT kSysCmdHScrollId = 0xA400;
 constexpr UINT kSysCmdMaximizeId = 0xA410;
+constexpr UINT kSysCmdFolderOpenId = 0xA500;
+constexpr UINT kSysCmdFolderTreeId = 0xA510;
+constexpr WCHAR kMenuTextOpenFolder[] = L"Open Folder...";
+constexpr WCHAR kMenuTextFolderTree[] = L"Folder Tree";
+constexpr WCHAR kFolderClass[] = L"WhNotepadProFolder";
+constexpr COLORREF kFolderDarkBg = RGB(0x20, 0x20, 0x20);
+constexpr COLORREF kFolderLightBg = RGB(0xE8, 0xE8, 0xE8);
 
 constexpr ULONGLONG kDfSettleMs = 500;
 
@@ -343,6 +1097,13 @@ std::atomic<int> g_themeEpoch{0};
 std::atomic<int> g_highlightStyle{0};
 std::atomic<bool> g_indentEnabled{true};
 std::atomic<bool> g_markersEnabled{true};
+std::atomic<bool> g_folderEnabled{false};
+std::atomic<int> g_folderWidth{220};
+std::atomic<bool> g_folderClassOk{false};
+std::mutex g_folderMu;
+std::wstring g_folderRoot;
+std::unordered_set<std::wstring> g_folderOpen;
+std::atomic<int> g_folderOpenGen{1};
 constexpr int kSbLineColumn = 1;
 constexpr int kSbCharacters = 2;
 constexpr int kSbFormatting = 4;
@@ -493,6 +1254,49 @@ struct PvData {
     std::vector<PvToggle> toggles;
 };
 
+// [keep] remote opt-in flag, live COM object count, loader DLLs freed only after the wait
+static std::atomic<bool> g_wv2Remote{false};
+static std::atomic<int> g_wv2RemoteEpoch{0};
+static std::atomic<LONG> g_wv2Live{0};
+static std::vector<HMODULE> g_wv2Loaders;
+static std::mutex g_wv2LoaderMu;
+static void Wv2FreeLoader(HMODULE m) {
+    if (!m) return;
+    if (g_unloading.load()) {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        g_wv2Loaders.push_back(m);
+    } else {
+        FreeLibrary(m);
+    }
+}
+
+struct Wv2State {
+    std::atomic<bool> dead{false};
+    HWND host = nullptr;
+    bool envStarted = false;
+    bool ctrlStarted = false;
+    bool ready = false;
+    bool failed = false;
+    bool dark = false;
+    bool authored = false;
+    std::wstring error;
+    std::vector<uint8_t> bytes;
+    HMODULE loader = nullptr;
+    ICoreWebView2Environment* env = nullptr;
+    ICoreWebView2Controller* ctrl = nullptr;
+    ICoreWebView2* web = nullptr;
+    EventRegistrationToken tokNav{}, tokFrame{}, tokNew{}, tokPerm{}, tokRes{}, tokDl{};
+    ~Wv2State() {
+        if (web) web->Release();
+        if (ctrl) {
+            ctrl->Close();
+            ctrl->Release();
+        }
+        if (env) env->Release();
+        Wv2FreeLoader(loader);
+    }
+};
+
 struct EditorCtx {
     HWND edit = nullptr;
     HWND gutter = nullptr;
@@ -558,6 +1362,8 @@ struct EditorCtx {
     bool wrapGap = false;
     bool wrapOn = false;
     int sbSetW = 0;
+    int sbSetL = 0;
+    int sbLShift = 0;
 
     int hMaxX = -1;
     int hMaxW = 0;
@@ -644,6 +1450,7 @@ struct EditorCtx {
     bool pvKeep = false;
     int pvW = 0, pvKind = 0;
     unsigned pvRev = ~0u;
+    int wv2RemoteSeen = 0;
     ULONGLONG pvDue = 0;
     RECT pvPlacement = {};
     std::wstring pvName, pvText;
@@ -666,6 +1473,15 @@ struct EditorCtx {
     int pvFontPx = 0;
     WCHAR pvFace[LF_FACESIZE] = {};
     PvData pv;
+    std::shared_ptr<Wv2State> wv2;
+
+    HWND folder = nullptr;
+    void* fdData = nullptr;
+    int fdW = 0;
+    int fdHeal = 0;
+    ULONGLONG fdTopAt = 0;
+    RECT fdPlacement = {};
+    std::wstring fdRoot;
 
     std::wstring actText, indentText, langText, matchText;
     ULONGLONG actUntil = 0, undoAt = 0;
@@ -687,7 +1503,7 @@ struct EditorCtx {
 struct TopCtx {
     HWND hwnd = nullptr;
     bool iconic = false;
-    HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr;
+    HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr, more = nullptr;
     HMENU sc = nullptr;
 };
 
@@ -954,19 +1770,23 @@ static int RightInset(EditorCtx* c) {
            (c->pvActive && c->pvDiffMode && c->mmActive ? c->mmW : 0);
 }
 
+static int LeftInset(EditorCtx* c) {
+    return c->fdW + (c->active ? c->gutterW : 0);
+}
+
 static int EditorTextWidth(EditorCtx* c) {
     RECT er;
     if (!GetClientRect(c->edit, &er)) return 0;
     int origLeft = (int)LOWORD(c->origMargins);
     int origRight = (int)HIWORD(c->origMargins);
-    int left = c->active ? c->gutterW : 0;
+    int left = LeftInset(c);
     return (int)er.right - (origLeft + left) - (origRight + RightInset(c));
 }
 
 static void ApplyInset(EditorCtx* c) {
     int origLeft = (int)LOWORD(c->origMargins);
     int origRight = (int)HIWORD(c->origMargins);
-    int left = c->active ? c->gutterW : 0;
+    int left = LeftInset(c);
     int right = RightInset(c);
     if (c->rectFallback) {
         SendMessageW(c->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
@@ -986,7 +1806,7 @@ static void Reposition(EditorCtx* c) {
     GetClientRect(c->edit, &cr);
     POINT p{0, 0};
     MapWindowPoints(c->edit, parent, &p, 1);
-    RECT want = {p.x, p.y, p.x + c->gutterW, p.y + cr.bottom};
+    RECT want = {p.x + c->fdW, p.y, p.x + c->fdW + c->gutterW, p.y + cr.bottom};
     bool visible = IsWindowVisible(c->gutter);
     if (visible && EqualRect(&want, &c->lastPlacement)) return;
     c->lastPlacement = want;
@@ -1007,7 +1827,7 @@ static void CaptureOriginals(EditorCtx* c) {
 }
 
 static void ReleaseOrReapply(EditorCtx* c) {
-    if (c->active || c->mmActive || c->pvActive) {
+    if (c->active || c->mmActive || c->pvActive || c->fdW) {
         ApplyInset(c);
         return;
     }
@@ -1089,7 +1909,10 @@ enum LangFlags {
     fTs = 32,
     fPython = 64,
     fXml = 128,
-    fCss = 256
+    fCss = 256,
+    fHtml = 512,
+    fRust = 1024,
+    fGo = 2048
 };
 
 struct LangCfg {
@@ -1121,6 +1944,9 @@ static std::vector<LangCfg> BuildLangs() {
                  L"props targets resx nuspec config drawio",
                  fXml});
     v.push_back({L"css", fCss});
+    v.push_back({L"html htm xhtml", fHtml});
+    v.push_back({L"rs", fRust});
+    v.push_back({L"go", fGo});
     return v;
 }
 
@@ -1140,7 +1966,7 @@ static bool IsDigitCh(WCHAR c) {
     return c >= L'0' && c <= L'9';
 }
 
-// Java
+// Java Highlighting
 
 struct JavaWords {
     std::unordered_set<std::wstring_view> decl, control, modifiers, primitive, literal, other;
@@ -1781,7 +2607,7 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// C / C++
+// C / C++ Highlighting
 
 struct CppWords {
     std::unordered_set<std::wstring_view> control, decl, modifier, primitive, type, literal,
@@ -2207,7 +3033,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// C#
+// C# Highlighting
 
 struct CSharpWords {
     std::unordered_set<std::wstring_view> control, decl, accessor, modifier, primitive, type,
@@ -2866,7 +3692,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// JSON
+// JSON Highlighting
 
 static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
     const size_t n = t.size();
@@ -2983,7 +3809,7 @@ static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// JavaScript / TypeScript
+// JavaScript / TypeScript Highlighting
 
 struct JsWords {
     std::unordered_set<std::wstring_view> control, decl, modifier, accessor, literal, language,
@@ -3434,7 +4260,7 @@ static void TokenizeJs(const std::wstring& t, std::vector<uint8_t>& cls, bool ts
     }
 }
 
-// Python
+// Python Highlighting
 
 struct PyWords {
     std::unordered_set<std::wstring_view> keyword, operatorWord, builtinFunc, builtinType,
@@ -3809,7 +4635,7 @@ static void TokenizePython(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// XML
+// XML Highlighting
 
 static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
     const size_t n = t.size();
@@ -3997,7 +4823,515 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// CSS
+// HTML Highlighting
+
+static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls);
+static void TokenizeJs(const std::wstring& t, std::vector<uint8_t>& cls, bool ts);
+
+static void TokenizeHtml(const std::wstring& t, std::vector<uint8_t>& cls) {
+    TokenizeXml(t, cls);
+
+    const size_t n = t.size();
+    size_t i = 0;
+    while (i < n) {
+        if (t[i] != L'<') { i++; continue; }
+        size_t p = i + 1;
+        if (p < n && (t[p] == L'/' || t[p] == L'!')) { i++; continue; }
+        while (p < n && (t[p] == L' ' || t[p] == L'\t' || t[p] == L'\r' || t[p] == L'\n')) p++;
+        size_t nameStart = p;
+        while (p < n && IsIdPart(t[p])) p++;
+        if (p == nameStart) { i++; continue; }
+        std::wstring name(t.data() + nameStart, p - nameStart);
+        std::wstring low = name;
+        for (WCHAR& c : low) if (c >= L'A' && c <= L'Z') c = (WCHAR)(c + 32);
+        bool isStyle = (low == L"style");
+        bool isScript = (low == L"script");
+        if (!isStyle && !isScript) { i++; continue; }
+        size_t gt = t.find(L'>', p);
+        if (gt == std::wstring::npos) break;
+        size_t contentStart = gt + 1;
+        std::wstring closeTag = isStyle ? L"</style>" : L"</script>";
+        size_t closePos = std::wstring::npos;
+        for (size_t q = contentStart; q + closeTag.size() <= n; q++) {
+            size_t k = 0;
+            for (; k < closeTag.size(); k++) {
+                WCHAR ch = t[q + k];
+                if (ch >= L'A' && ch <= L'Z') ch = (WCHAR)(ch + 32);
+                if (ch != closeTag[k]) break;
+            }
+            if (k == closeTag.size()) {
+                closePos = q;
+                break;
+            }
+        }
+        size_t contentEnd = (closePos == std::wstring::npos) ? n : closePos;
+        if (contentEnd > contentStart) {
+            std::wstring sub = t.substr(contentStart, contentEnd - contentStart);
+            std::vector<uint8_t> subCls;
+            if (isStyle) TokenizeCss(sub, subCls);
+            else TokenizeJs(sub, subCls, false);
+            if (subCls.size() == sub.size()) {
+                for (size_t q = 0; q < sub.size(); q++) {
+                    if (contentStart + q < n) cls[contentStart + q] = subCls[q];
+                }
+            }
+        }
+        i = (closePos == std::wstring::npos) ? n : closePos + closeTag.size();
+    }
+}
+
+// Rust Highlighting
+
+struct RustWords {
+    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other;
+};
+
+static RustWords BuildRustWords() {
+    RustWords w;
+    BuildSet(w.control, L"if else match for while loop return break continue in await yield");
+    BuildSet(w.decl, L"fn struct enum trait impl type mod use let const static macro_rules");
+    BuildSet(w.modifier, L"pub mut unsafe async move ref extern dyn static const");
+    BuildSet(w.primitive, L"bool char str i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64");
+    BuildSet(w.literal, L"true false None Some Ok Err");
+    BuildSet(w.other, L"self Self super crate where as");
+    return w;
+}
+
+static const RustWords& RustWordList() {
+    static RustWords w = BuildRustWords();
+    return w;
+}
+
+static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+    const RustWords& W = RustWordList();
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto escapeEnd = [&](size_t q, size_t lim) {
+        size_t e = q + 1;
+        if (e >= lim) return e;
+        if (t[e] == L'u' || t[e] == L'U') {
+            e++;
+            if (e < lim && t[e] == L'{') {
+                e++;
+                while (e < lim && iswxdigit((wint_t)t[e])) e++;
+                if (e < lim && t[e] == L'}') e++;
+                return e;
+            }
+            for (int d = 0; d < 4 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        if (t[e] >= L'0' && t[e] <= L'7') {
+            for (int d = 0; d < 3 && e < lim && t[e] >= L'0' && t[e] <= L'7'; d++) e++;
+            return e;
+        }
+        return e + 1;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t') {
+            i++;
+            continue;
+        }
+
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'/') {
+            size_t e = i;
+            while (e < n && t[e] != L'\r' && t[e] != L'\n') e++;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t depth = 1;
+            size_t e = i + 2;
+            while (e < n && depth > 0) {
+                if (e + 1 < n && t[e] == L'/' && t[e + 1] == L'*') {
+                    depth++;
+                    e += 2;
+                } else if (e + 1 < n && t[e] == L'*' && t[e + 1] == L'/') {
+                    depth--;
+                    e += 2;
+                } else {
+                    e++;
+                }
+            }
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+
+        if (c == L'#') {
+            size_t e = i;
+            if (e + 1 < n && t[e + 1] == L'!') e++;
+            if (e + 1 < n && t[e + 1] == L'[') {
+                e += 2;
+                int depth = 1;
+                while (e < n && depth > 0) {
+                    if (t[e] == L'[') depth++;
+                    else if (t[e] == L']') depth--;
+                    e++;
+                }
+                fill(i, e, kcPreproc);
+                i = e;
+                continue;
+            }
+        }
+
+        if (c == L'r' && i + 1 < n && (t[i + 1] == L'"' || t[i + 1] == L'#')) {
+            size_t hashes = 0;
+            size_t p = i + 1;
+            while (p < n && t[p] == L'#') { hashes++; p++; }
+            if (p < n && t[p] == L'"') {
+                p++;
+                std::wstring needle;
+                needle.push_back(L'"');
+                for (size_t h = 0; h < hashes; h++) needle.push_back(L'#');
+                size_t close = t.find(needle, p);
+                size_t e = close == std::wstring::npos ? n : close + needle.size();
+                fill(i, e, kcString);
+                i = e;
+                continue;
+            }
+        }
+
+        if (c == L'b' && i + 1 < n && (t[i + 1] == L'"' || t[i + 1] == L'\'')) {
+            size_t e = i + 1;
+            const WCHAR quote = t[e];
+            e++;
+            if (quote == L'"') {
+                while (e < n) {
+                    if (t[e] == L'\\' && e + 1 < n) { e += 2; continue; }
+                    if (t[e] == L'"') { e++; break; }
+                    if (t[e] == L'\r' || t[e] == L'\n') break;
+                    e++;
+                }
+            } else {
+                while (e < n) {
+                    if (t[e] == L'\\' && e + 1 < n) { e += 2; continue; }
+                    if (t[e] == L'\'') { e++; break; }
+                    if (t[e] == L'\r' || t[e] == L'\n') break;
+                    e++;
+                }
+            }
+            fill(i, e, quote == L'"' ? kcString : kcCharLit);
+            fill(i, i + 1, kcPrimitive);
+            if (quote == L'"') {
+                for (size_t q = i + 2; q + 1 < e;) {
+                    if (t[q] == L'\\') {
+                        const size_t r = escapeEnd(q, e);
+                        fill(q, r, kcEscape);
+                        q = r;
+                    } else q++;
+                }
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'"') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'"') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcString);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'\'') {
+            if (i + 1 < n && IsIdStart(t[i + 1])) {
+                size_t e = i + 1;
+                while (e < n && IsIdPart(t[e])) e++;
+                if (e < n && t[e] != L'\'') {
+                    fill(i, e, kcType);
+                    i = e;
+                    continue;
+                }
+            }
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'\'') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcCharLit);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const bool hex = c == L'0' && i + 1 < n && (t[i + 1] == L'x' || t[i + 1] == L'X');
+            size_t e = i + 1;
+            while (e < n) {
+                const WCHAR d = t[e];
+                if ((d < 128 && iswalnum(d)) || d == L'_') {
+                    e++;
+                    continue;
+                }
+                if (d == L'.' && !(e + 1 < n && (t[e + 1] == L'.' || IsIdStart(t[e + 1])))) {
+                    e++;
+                    continue;
+                }
+                if ((d == L'+' || d == L'-') && !hex && (t[e - 1] == L'e' || t[e - 1] == L'E')) {
+                    e++;
+                    continue;
+                }
+                break;
+            }
+            while (e < n && IsIdPart(t[e])) e++;
+            fill(i, e, kcNumber);
+            i = e;
+            continue;
+        }
+
+        if (IsIdStart(c)) {
+            size_t e = i + 1;
+            while (e < n && IsIdPart(t[e])) e++;
+            std::wstring_view w(t.data() + i, e - i);
+            uint8_t k = kcDefault;
+            if (W.control.count(w)) k = kcControl;
+            else if (W.decl.count(w)) k = kcDeclKeyword;
+            else if (W.modifier.count(w)) k = kcModifier;
+            else if (W.primitive.count(w)) k = kcPrimitive;
+            else if (W.literal.count(w)) k = kcConst;
+            else if (W.other.count(w)) k = kcThisSuper;
+            else if (e < n && t[e] == L'!') k = kcMethodCall;
+            else if (e < n && e + 1 < n && t[e] == L':' && t[e + 1] == L':') k = kcType;
+            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
+            fill(i, e, k);
+            i = e;
+            continue;
+        }
+
+        i++;
+    }
+}
+
+// Go Highlighting
+
+struct GoWords {
+    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other;
+};
+
+static GoWords BuildGoWords() {
+    GoWords w;
+    BuildSet(w.control, L"if else for range return break continue goto fallthrough switch case default select defer");
+    BuildSet(w.decl, L"func type var const package import");
+    BuildSet(w.modifier, L"go");
+    BuildSet(w.primitive, L"bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr");
+    BuildSet(w.literal, L"true false nil iota");
+    BuildSet(w.other, L"make new append cap close complex copy delete imag len panic print println real recover");
+    return w;
+}
+
+static const GoWords& GoWordList() {
+    static GoWords w = BuildGoWords();
+    return w;
+}
+
+static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+    const GoWords& W = GoWordList();
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto escapeEnd = [&](size_t q, size_t lim) {
+        size_t e = q + 1;
+        if (e >= lim) return e;
+        if (t[e] == L'u' || t[e] == L'U') {
+            e++;
+            if (e < lim && t[e] == L'{') {
+                e++;
+                while (e < lim && iswxdigit((wint_t)t[e])) e++;
+                if (e < lim && t[e] == L'}') e++;
+                return e;
+            }
+            int digits = (t[q + 1] == L'u') ? 4 : 8;
+            for (int d = 0; d < digits && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        if (t[e] == L'x') {
+            e++;
+            for (int d = 0; d < 2 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        return e + 1;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t') {
+            i++;
+            continue;
+        }
+
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'/') {
+            size_t e = i;
+            while (e < n && t[e] != L'\r' && t[e] != L'\n') e++;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t e = i + 2;
+            while (e < n) {
+                if (e + 1 < n && t[e] == L'*' && t[e + 1] == L'/') { e += 2; break; }
+                e++;
+            }
+            if (e > n) e = n;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+
+        if (c == L'`') {
+            size_t e = i + 1;
+            while (e < n && t[e] != L'`') e++;
+            if (e < n) e++;
+            fill(i, e, kcString);
+            i = e;
+            continue;
+        }
+
+        if (c == L'"') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'"') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcString);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'\'') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'\'') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcCharLit);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const bool hex = c == L'0' && i + 1 < n && (t[i + 1] == L'x' || t[i + 1] == L'X');
+            size_t e = i + 1;
+            while (e < n) {
+                const WCHAR d = t[e];
+                if ((d < 128 && iswalnum(d)) || d == L'_') {
+                    e++;
+                    continue;
+                }
+                if (d == L'.' && !(e + 1 < n && t[e + 1] == L'.')) {
+                    e++;
+                    continue;
+                }
+                if (d == L'+' || d == L'-') {
+                    const WCHAR q = t[e - 1];
+                    if ((!hex && (q == L'e' || q == L'E')) || (hex && (q == L'p' || q == L'P'))) {
+                        e++;
+                        continue;
+                    }
+                }
+                break;
+            }
+            while (e < n && IsIdPart(t[e])) e++;
+            fill(i, e, kcNumber);
+            i = e;
+            continue;
+        }
+
+        if (IsIdStart(c)) {
+            size_t e = i + 1;
+            while (e < n && IsIdPart(t[e])) e++;
+            std::wstring_view w(t.data() + i, e - i);
+            uint8_t k = kcDefault;
+            if (W.control.count(w)) k = kcControl;
+            else if (W.decl.count(w)) k = kcDeclKeyword;
+            else if (W.modifier.count(w)) k = kcModifier;
+            else if (W.primitive.count(w)) k = kcType;
+            else if (W.literal.count(w)) k = kcConst;
+            else if (W.other.count(w)) k = kcMethodCall;
+            else if (e < n && t[e] == L'!') k = kcMethodCall;
+            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
+            fill(i, e, k);
+            i = e;
+            continue;
+        }
+
+        i++;
+    }
+}
+
+// CSS Highlighting
 
 static const std::unordered_set<std::wstring_view>& CssValueWords() {
     static std::unordered_set<std::wstring_view> s = [] {
@@ -4291,12 +5625,24 @@ static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_
         TokenizeCss(t, cls);
         return;
     }
+    if (L.flags & fHtml) {
+        TokenizeHtml(t, cls);
+        return;
+    }
     if (L.flags & (fJs | fTs)) {
         TokenizeJs(t, cls, (L.flags & fTs) != 0);
         return;
     }
     if (L.flags & fPython) {
         TokenizePython(t, cls);
+        return;
+    }
+    if (L.flags & fRust) {
+        TokenizeRust(t, cls);
+        return;
+    }
+    if (L.flags & fGo) {
+        TokenizeGo(t, cls);
         return;
     }
     if (L.flags & fJava) {
@@ -4777,7 +6123,7 @@ static void ScCommentTokens(HWND h, const WCHAR*& line, const WCHAR*& open, cons
         line = L"#";
         open = L"\"\"\"";
         close = L"\"\"\"";
-    } else if (f & fXml) {
+    } else if (f & fXml || f & fHtml) {
         line = nullptr;
         open = L"<!--";
         close = L"-->";
@@ -6345,9 +7691,10 @@ static void MinimapTick(EditorCtx* c) {
     int dpi = (int)GetDpiForWindow(c->edit);
     if (dpi <= 0) dpi = 96;
 
-    int mw = MinimapWidth(cr.right, dpi);
+    int avail = std::max(0, (int)cr.right - LeftInset(c));
+    int mw = MinimapWidth(avail, dpi);
     int need = MulDiv(kMmMinTextDip + (c->mmActive ? 0 : 20), dpi, 96);
-    bool show = cr.right - (c->active ? c->gutterW : 0) - mw >= need;
+    bool show = avail - mw >= need;
     if (show && g_mmOnlyScroll.load()) show = EditorScrollable(c);
 
     if (show && !c->mmActive) {
@@ -6643,6 +7990,8 @@ static bool WrapOn(EditorCtx* c) {
 
 static void MultiCaretRedraw(EditorCtx* c);
 
+static void FolderSync(EditorCtx* c);
+
 static void Tick(EditorCtx* c) {
     if (c->inTick || !IsWindow(c->edit)) return;
     c->inTick = true;
@@ -6668,6 +8017,7 @@ static void Tick(EditorCtx* c) {
         c->tickCount = 29;
     }
 
+    FolderSync(c);
     SyntaxTick(c);
 
     bool wantGutter = g_enabled.load() || (c->mkOn && g_markersEnabled.load());
@@ -6736,7 +8086,7 @@ static void Tick(EditorCtx* c) {
             c->mmSigValid = false;
             c->settle = std::max(c->settle, 40);
         }
-        if (!c->rectFallback && c->gutterW > 0 && !InsetHonored(c, c->gutterW)) {
+        if (!c->rectFallback && LeftInset(c) > 0 && !InsetHonored(c, LeftInset(c))) {
             if (++c->insetFailures >= 3) {
                 c->rectFallback = true;
                 ApplyInset(c);
@@ -7297,7 +8647,7 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
 
 // Preview
 
-enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni, pvDiff };
+enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni, pvDiff, pvHtml };
 
 struct PvPal {
     COLORREF bg, text, muted, link, code, codeBg;
@@ -7308,7 +8658,13 @@ constexpr PvPal kPvLight = {RGB(0xF9, 0xF9, 0xF9), RGB(0x20, 0x20, 0x20), RGB(0x
                             RGB(0x0B, 0x63, 0xCE), RGB(0xB0, 0x3A, 0x2E), RGB(0xEB, 0xEB, 0xEB)};
 constexpr int kPvMinDip = 640;
 constexpr ULONGLONG kPvDebounceMs = 300;
+constexpr ULONGLONG kWv2DebounceMs = 1500;
 constexpr size_t kPvMaxChars = 300000;
+constexpr size_t kWv2MaxChars = 16 * 1024 * 1024;
+constexpr size_t kWv2NavigateMax = 2000000;
+constexpr WCHAR kWv2VirtualUrl[] = L"https://notepadpro.invalid/preview.html";
+constexpr UINT kMsgWv2Env = WM_APP + 0x1D2;
+constexpr UINT kMsgWv2Ready = WM_APP + 0x1D3;
 constexpr size_t kNpos = std::wstring::npos;
 
 static std::wstring PvTrim(const std::wstring& s) {
@@ -8234,6 +9590,7 @@ static bool MdInterrupts(const std::wstring& raw) {
     return hk >= 1 && hk <= 6;
 }
 
+// Markdown Preview
 static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int tw, int fs) {
     auto fsz = [&](int pct) { return "\\fs" + std::to_string(std::max(8, fs * pct / 100)); };
     std::vector<std::wstring> Lines;
@@ -8927,6 +10284,7 @@ static WCHAR DetectDelim(const std::wstring& s) {
     return tb > cm && tb > sc ? L'\t' : (sc > cm ? L';' : L',');
 }
 
+// CSV/TSV Preview
 static void ParseCsv(const std::wstring& s, WCHAR delim, std::vector<std::vector<std::wstring>>& rows) {
     std::vector<std::wstring> row;
     std::wstring f;
@@ -9078,6 +10436,7 @@ static int JValue(JP& p, const std::wstring& label) {
     return me;
 }
 
+// JSON Preview
 static void ParseJson(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     JP p{s, n};
     int r = JValue(p, L"(root)");
@@ -9286,6 +10645,7 @@ static int XmlElement(const std::wstring& s, size_t& i, std::vector<PvNode>& n, 
     return me;
 }
 
+// XML Preview
 static void ParseXml(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     size_t i = 0;
     bool err = false;
@@ -9329,6 +10689,7 @@ static void ParseXml(const std::wstring& s, std::vector<PvNode>& n, std::vector<
     }
 }
 
+// INI Preview
 static void ParseIni(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     int cur = -1;
     auto node = [&](const std::wstring& t) {
@@ -9385,7 +10746,8 @@ static int PreviewKind(const std::wstring& nm) {
                  {L"tsv tab", pvTsv},
                  {L"json geojson webmanifest", pvJson},
                  {L"xml xsd xsl xslt csproj vcxproj props targets config plist", pvXml},
-                 {L"ini cfg inf desktop", pvIni}};
+                 {L"ini cfg inf desktop", pvIni},
+                 {L"html htm xhtml", pvHtml}};
     for (const auto& k : kinds)
         if (ExtIn(e, k.exts)) return k.kind;
     return pvNone;
@@ -9681,6 +11043,696 @@ static void PvLoadTree(PvData& d) {
     InvalidateRect(d.tree, nullptr, TRUE);
 }
 
+// HTML Preview
+
+static void Wv2Build(EditorCtx* c);
+
+static std::wstring PvHtmlSource(EditorCtx* c) {
+    LONG len = (LONG)SendMessageW(c->edit, WM_GETTEXTLENGTH, 0, 0);
+    if (len <= 0 || (size_t)len > kWv2MaxChars) return std::wstring();
+    std::wstring t((size_t)len + 1, L'\0');
+    GETTEXTEX gt{};
+    gt.cb = (DWORD)((len + 1) * sizeof(WCHAR));
+    gt.flags = GT_DEFAULT;
+    gt.codepage = 1200;
+    SendMessageW(c->edit, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&t[0]);
+    t.resize(wcsnlen(t.c_str(), (size_t)len + 1));
+    return t;
+}
+
+static bool Wv2UriAllowed(const std::wstring& uri) {
+    if (uri.empty()) return true;
+    if (uri.size() == wcslen(kWv2VirtualUrl) && _wcsicmp(uri.c_str(), kWv2VirtualUrl) == 0) return true;
+    size_t colon = uri.find(L':');
+    if (colon == std::wstring::npos) return false;
+    std::wstring scheme = uri.substr(0, colon);
+    for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
+    return scheme == L"about" || scheme == L"data" || scheme == L"blob";
+}
+
+static bool Wv2NetAllowed(const std::wstring& uri) {
+    size_t colon = uri.find(L':');
+    if (colon == std::wstring::npos || colon < 2) return false;
+    std::wstring scheme = uri.substr(0, colon);
+    for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
+    return g_wv2Remote.load() && (scheme == L"http" || scheme == L"https");  // [keep] blocked unless opted in
+}
+
+static std::wstring Wv2UserDataFolder() {
+    // [keep] mod storage is shared by all users, so keep one profile per user SID
+    WCHAR path[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(path, ARRAYSIZE(path))) return std::wstring();
+    std::wstring dir = std::wstring(path) + L"\\WebView2";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring sidDir;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        std::vector<BYTE> buf(size);
+        PWSTR sid = nullptr;
+        if (size && GetTokenInformation(token, TokenUser, buf.data(), size, &size) &&
+            ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid, &sid)) {
+            sidDir = dir + L"\\" + sid;
+            LocalFree(sid);
+        }
+        CloseHandle(token);
+    }
+    if (!sidDir.empty()) CreateDirectoryW(sidDir.c_str(), nullptr);
+    return sidDir;
+}
+
+
+static const GUID kWv2IidUnknown = {0x00000000, 0x0000, 0x0000,
+                                    {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kWv2IidStream = {0x0000000c, 0x0000, 0x0000,
+                                   {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kWv2IidEnv = {0x4e8a3389, 0xc9d8, 0x4bd2,
+                                {0xb6, 0xb5, 0x12, 0x4f, 0xee, 0x6c, 0xc1, 0x4d}};
+static const GUID kWv2IidCtrl = {0x6c4819f3, 0xc9b7, 0x4260,
+                                 {0x81, 0x27, 0xc9, 0xf5, 0xbd, 0xe7, 0xf6, 0x8c}};
+static const GUID kWv2IidCtrl2 = {0xc979903e, 0xd4ca, 0x4228,
+                                  {0x92, 0xeb, 0x47, 0xee, 0x3f, 0xa9, 0x6e, 0xab}};
+static const GUID kWv2IidSettings3 = {0xfdb5ab74, 0xaf33, 0x4854,
+                                       {0x84, 0xf0, 0x0a, 0x63, 0x1d, 0xeb, 0x5e, 0xba}};
+static const GUID kWv2IidNav = {0x9adbe429, 0xf36d, 0x432b,
+                                {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};
+static const GUID kWv2IidNewWin = {0xd4c185fe, 0xc81c, 0x4989,
+                                   {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};
+static const GUID kWv2IidPerm = {0x15e1c6a3, 0xc72a, 0x4df3,
+                                 {0x91, 0xd7, 0xd0, 0x97, 0xfb, 0xec, 0x6b, 0xfd}};
+static const GUID kWv2IidRes = {0xab00b74c, 0x15f1, 0x4646,
+                                {0x80, 0xe8, 0xe7, 0x63, 0x41, 0xd2, 0x5d, 0x71}};
+
+static COREWEBVIEW2_COLOR Wv2Color(bool dark) {
+    COLORREF bg = (dark ? kPvDark : kPvLight).bg;
+    COREWEBVIEW2_COLOR col{};
+    col.A = 255;
+    col.R = GetRValue(bg);
+    col.G = GetGValue(bg);
+    col.B = GetBValue(bg);
+    return col;
+}
+
+static std::wstring Wv2ThemeCss(bool dark) {
+    COLORREF bg = (dark ? kPvDark : kPvLight).bg;
+    COLORREF fg = (dark ? kPvDark : kPvLight).text;
+    WCHAR bgHex[16]{}, fgHex[16]{};
+    swprintf(bgHex, 16, L"#%02X%02X%02X", GetRValue(bg), GetGValue(bg), GetBValue(bg));
+    swprintf(fgHex, 16, L"#%02X%02X%02X", GetRValue(fg), GetGValue(fg), GetBValue(fg));
+    std::wstring css = L"<style>:root{color-scheme:";
+    css += dark ? L"dark" : L"light";
+    css += L"}body{background:";
+    css += bgHex;
+    css += L";color:";
+    css += fgHex;
+    css += L"}</style>";
+    return css;
+}
+
+static bool Wv2PageStylesColors(const std::wstring& html) {
+    for (size_t i = 0; i < html.size(); i++) {
+        const WCHAR ch = html[i] | 0x20;
+        if (ch == L'c' && _wcsnicmp(html.c_str() + i, L"color", 5) == 0) return true;
+        if (ch == L'b' && _wcsnicmp(html.c_str() + i, L"background", 10) == 0) return true;
+    }
+    return false;
+}
+
+static std::wstring Wv2ThemeDoc(const std::wstring& html, bool dark) {
+    std::wstring css = Wv2ThemeCss(dark);
+    size_t pos = 0;
+    if (!html.empty() && (WCHAR)html[0] == 0xFEFF) pos = 1;
+    for (size_t i = pos; i + 9 <= html.size(); i++) {
+        if (html[i] != L'<') continue;
+        if (_wcsnicmp(html.c_str() + i, L"<!doctype", 9) != 0) continue;
+        size_t gt = html.find(L'>', i);
+        if (gt == std::wstring::npos) break;
+        return html.substr(0, gt + 1) + css + html.substr(gt + 1);
+    }
+    return html.substr(0, pos) + css + html.substr(pos);
+}
+
+
+static void Wv2Fail(const std::shared_ptr<Wv2State>& st, const WCHAR* msg) {
+    if (!st || st->dead.load()) return;
+    st->error = msg ? msg : L"WebView2 is unavailable.";
+    st->failed = true;
+    if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Ready, 0, 0);
+}
+
+static void Wv2Message(EditorCtx* c, const std::wstring& text) {
+    PvData& d = c->pv;
+    if (!d.rich) return;
+    SetWindowTextW(d.rich, text.c_str());
+    CHARFORMAT2W cf{};
+    cf.cbSize = sizeof(cf);
+    cf.dwMask = CFM_COLOR;
+    cf.crTextColor = (c->pvDark ? kPvDark : kPvLight).text;
+    SendMessageW(d.rich, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf);
+    PvShow(d, d.rich);
+}
+
+static void Wv2Layout(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    if (!c->preview || !IsWindow(c->preview)) return;
+    RECT rc;
+    GetClientRect(c->preview, &rc);
+    int w = (int)rc.right, ht = (int)rc.bottom;
+    int gap = std::min(c->pvGap, std::max(0, ht));
+    RECT b{1, gap, std::max(1, w - 1), std::max(gap, ht)};
+    st->ctrl->put_Bounds(b);
+}
+
+static void Wv2Show(EditorCtx* c, bool show) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    st->ctrl->put_IsVisible(show ? TRUE : FALSE);
+}
+
+static void Wv2ApplyTheme(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    st->dark = c->pvDark;
+    ICoreWebView2Controller2* c2 = nullptr;
+    if (SUCCEEDED(st->ctrl->QueryInterface(kWv2IidCtrl2, (void**)&c2)) && c2) {
+        c2->put_DefaultBackgroundColor(Wv2Color(c->pvDark && !st->authored));
+        c2->Release();
+    }
+}
+
+static void Wv2ShowError(EditorCtx* c) {
+    Wv2Show(c, false);
+    auto st = c->wv2;
+    std::wstring msg = st && !st->error.empty() ? st->error
+                                                : std::wstring(L"The HTML preview could not be initialized.");
+    msg += L"\r\n\r\nHTML previews need the Microsoft Edge WebView2 runtime and WebView2Loader.dll. Install or repair them, then reopen the preview.";
+    Wv2Message(c, msg);
+}
+
+class Wv2MemStream : public IStream {
+    LONG ref = 1;
+    std::vector<uint8_t> data;
+    ULONGLONG pos = 0;
+
+public:
+    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) { g_wv2Live++; }  // [keep] live object count
+    virtual ~Wv2MemStream() { g_wv2Live--; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
+        if (!p) return E_POINTER;
+        if (IsEqualIID(r, kWv2IidUnknown) || IsEqualIID(r, kWv2IidStream)) {
+            *p = static_cast<IStream*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *p = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG n = InterlockedDecrement(&ref);
+        if (n == 0) delete this;
+        return (ULONG)n;
+    }
+    HRESULT STDMETHODCALLTYPE Read(void* pv, ULONG cb, ULONG* read) override {
+        ULONGLONG avail = pos < data.size() ? (ULONGLONG)data.size() - pos : 0;
+        ULONG n = (ULONG)std::min<ULONGLONG>(cb, avail);
+        if (n && pv) memcpy(pv, data.data() + (size_t)pos, n);
+        pos += n;
+        if (read) *read = n;
+        return n == cb ? S_OK : S_FALSE;
+    }
+    HRESULT STDMETHODCALLTYPE Write(const void*, ULONG, ULONG*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE Seek(LARGE_INTEGER move, DWORD origin, ULARGE_INTEGER* newPos) override {
+        LONGLONG base = origin == STREAM_SEEK_SET ? 0
+                        : origin == STREAM_SEEK_CUR ? (LONGLONG)pos
+                                                   : (LONGLONG)data.size();
+        LONGLONG np = base + move.QuadPart;
+        if (np < 0) return STG_E_INVALIDFUNCTION;
+        pos = (ULONGLONG)np;
+        if (newPos) newPos->QuadPart = pos;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE SetSize(ULARGE_INTEGER) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE Commit(DWORD) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE Revert() override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE Stat(STATSTG* st, DWORD) override {
+        if (!st) return E_POINTER;
+        memset(st, 0, sizeof(*st));
+        st->type = STGTY_STREAM;
+        st->cbSize.QuadPart = data.size();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Clone(IStream** out) override {
+        if (!out) return E_POINTER;
+        auto* s = new Wv2MemStream(data);
+        s->pos = pos;
+        *out = s;
+        return S_OK;
+    }
+};
+
+static IStream* Wv2MakeStream(const std::vector<uint8_t>& bytes) {
+    return new Wv2MemStream(bytes);
+}
+
+template <class I>
+struct Wv2Handler : I {
+    virtual ~Wv2Handler() { g_wv2Live--; }  // [keep] live object count
+    LONG ref = 1;
+    GUID iid{};
+    explicit Wv2Handler(const GUID& id) : iid(id) { g_wv2Live++; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
+        if (!p) return E_POINTER;
+        if (IsEqualIID(r, iid) || IsEqualIID(r, kWv2IidUnknown)) {
+            *p = static_cast<I*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *p = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG n = InterlockedDecrement(&ref);
+        if (n == 0) delete this;
+        return (ULONG)n;
+    }
+};
+
+struct Wv2EnvHandler : Wv2Handler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler> {
+    using Base = Wv2Handler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2EnvHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidEnv), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT hr, ICoreWebView2Environment* env) override {
+        if (!st || st->dead.load()) return S_OK;
+        if (FAILED(hr) || !env) {
+            Wv2Fail(st, L"The Microsoft Edge WebView2 runtime could not be started.");
+            return S_OK;
+        }
+        st->env = env;
+        st->env->AddRef();
+        if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Env, 0, 0);
+        return S_OK;
+    }
+};
+
+struct Wv2CtrlHandler : Wv2Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler> {
+    using Base = Wv2Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2CtrlHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidCtrl), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT hr, ICoreWebView2Controller* ctrl) override {
+        if (!st || st->dead.load()) return S_OK;
+        if (FAILED(hr) || !ctrl) {
+            Wv2Fail(st, L"The HTML preview browser could not be created.");
+            return S_OK;
+        }
+        st->ctrl = ctrl;
+        st->ctrl->AddRef();
+        if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Ready, 0, 0);
+        return S_OK;
+    }
+};
+
+struct Wv2NavHandler : Wv2Handler<ICoreWebView2NavigationStartingEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2NavigationStartingEventHandler>;
+    bool frames;
+    explicit Wv2NavHandler(bool f = false) : Base(kWv2IidNav), frames(f) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) override {
+        if (!args) return S_OK;
+        LPWSTR uri = nullptr;
+        args->get_Uri(&uri);
+        if (uri) {
+            std::wstring u(uri);
+            bool ok = Wv2UriAllowed(u) || (frames && Wv2NetAllowed(u));
+            if (!ok) args->put_Cancel(TRUE);
+            CoTaskMemFree(uri);
+        }
+        return S_OK;
+    }
+};
+
+struct Wv2NewWinHandler : Wv2Handler<ICoreWebView2NewWindowRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2NewWindowRequestedEventHandler>;
+    Wv2NewWinHandler() : Base(kWv2IidNewWin) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) override {
+        if (args) args->put_Handled(TRUE);
+        return S_OK;
+    }
+};
+
+struct Wv2PermHandler : Wv2Handler<ICoreWebView2PermissionRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2PermissionRequestedEventHandler>;
+    Wv2PermHandler() : Base(kWv2IidPerm) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) override {
+        if (args) args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+        return S_OK;
+    }
+};
+
+struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2ResHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidRes), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) override {
+        if (!args || !st || st->dead.load()) return S_OK;
+        ICoreWebView2WebResourceRequest* req = nullptr;
+        if (FAILED(args->get_Request(&req)) || !req) return S_OK;
+        LPWSTR uri = nullptr;
+        req->get_Uri(&uri);
+        if (uri) {
+            std::wstring u(uri);
+            if (u.size() == wcslen(kWv2VirtualUrl) && _wcsicmp(u.c_str(), kWv2VirtualUrl) == 0) {
+                IStream* stream = Wv2MakeStream(st->bytes);
+                ICoreWebView2WebResourceResponse* resp = nullptr;
+                if (st->env && SUCCEEDED(st->env->CreateWebResourceResponse(
+                                    stream, 200, L"OK",
+                                    L"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store", &resp)) &&
+                    resp) {
+                    args->put_Response(resp);
+                    resp->Release();
+                }
+                if (stream) stream->Release();
+            } else if (!Wv2NetAllowed(u) && !Wv2UriAllowed(u)) {
+                std::vector<uint8_t> empty;
+                IStream* stream = Wv2MakeStream(empty);
+                ICoreWebView2WebResourceResponse* resp = nullptr;
+                if (st->env && SUCCEEDED(st->env->CreateWebResourceResponse(
+                                    stream, 403, L"Forbidden",
+                                    L"Content-Type: text/plain; charset=utf-8", &resp)) &&
+                    resp) {
+                    args->put_Response(resp);
+                    resp->Release();
+                }
+                if (stream) stream->Release();
+            }
+            CoTaskMemFree(uri);
+        }
+        req->Release();
+        return S_OK;
+    }
+};
+
+// [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order and IIDs from WebView2.h)
+static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4b, 0x13, 0x02}};
+static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
+struct Wv2Web4 : ICoreWebView2 {
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_NavigateWithRequest(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_CookieManager(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Environment(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_TrySuspend(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Resume() = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_IsSuspended(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_SetVHost(LPCWSTR, LPCWSTR, int) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ClearVHost(LPCWSTR) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedAdd(void*, EventRegistrationToken*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedRemove(EventRegistrationToken) = 0;
+    virtual HRESULT STDMETHODCALLTYPE add_DownloadStarting(IUnknown* h, EventRegistrationToken* t) = 0;
+    virtual HRESULT STDMETHODCALLTYPE remove_DownloadStarting(EventRegistrationToken t) = 0;
+};
+struct Wv2DlArgs : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE get_DownloadOperation(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Cancel(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Cancel(BOOL) = 0;
+};
+struct Wv2DlIface : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs*) = 0;
+};
+struct Wv2DlHandler : Wv2Handler<Wv2DlIface> {
+    using Base = Wv2Handler<Wv2DlIface>;
+    Wv2DlHandler() : Base(kWv2IidDl) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs* a) override {
+        if (a) a->put_Cancel(TRUE);
+        return S_OK;
+    }
+};
+
+static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
+    ICoreWebView2Settings* settings = nullptr;
+    if (SUCCEEDED(st->web->get_Settings(&settings)) && settings) {
+        settings->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);  // [keep] scripts opt-in
+        settings->put_IsWebMessageEnabled(FALSE);
+        settings->put_AreDefaultScriptDialogsEnabled(FALSE);
+        settings->put_AreDevToolsEnabled(FALSE);
+        settings->put_AreHostObjectsAllowed(FALSE);
+        settings->put_AreDefaultContextMenusEnabled(FALSE);
+        settings->put_IsStatusBarEnabled(FALSE);
+        settings->put_IsBuiltInErrorPageEnabled(FALSE);
+        settings->put_IsZoomControlEnabled(FALSE);
+        ICoreWebView2Settings3* s3 = nullptr;
+        if (SUCCEEDED(settings->QueryInterface(kWv2IidSettings3, (void**)&s3)) && s3) {
+            s3->put_AreBrowserAcceleratorKeysEnabled(FALSE);
+            s3->Release();
+        }
+        settings->Release();
+    }
+    auto* nav = new Wv2NavHandler();
+    st->web->add_NavigationStarting(nav, &st->tokNav);
+    nav->Release();
+    auto* frame = new Wv2NavHandler(true);
+    st->web->add_FrameNavigationStarting(frame, &st->tokFrame);
+    frame->Release();
+    auto* nw = new Wv2NewWinHandler();
+    st->web->add_NewWindowRequested(nw, &st->tokNew);
+    nw->Release();
+    auto* perm = new Wv2PermHandler();
+    st->web->add_PermissionRequested(perm, &st->tokPerm);
+    perm->Release();
+    auto* res = new Wv2ResHandler(st);
+    st->web->add_WebResourceRequested(res, &st->tokRes);
+    res->Release();
+    Wv2Web4* w4 = nullptr;
+    if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+        auto* dl = new Wv2DlHandler();
+        w4->add_DownloadStarting(dl, &st->tokDl);
+        dl->Release();
+        w4->Release();
+    } else {
+        Wh_Log(L"WebView2: ICoreWebView2_4 unavailable, downloads are not blocked");  // [keep] make a failed QI visible
+    }
+    st->web->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+}
+
+static void Wv2Render(EditorCtx* c, const std::wstring& html) {
+    auto st = c->wv2;
+    if (!st || !st->web || st->dead.load()) return;
+    {
+        // [keep] re-apply the setting before each navigation so open previews follow it
+        ICoreWebView2Settings* se = nullptr;
+        if (SUCCEEDED(st->web->get_Settings(&se)) && se) {
+            se->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);
+            se->Release();
+        }
+    }
+    std::wstring doc = st->authored ? html : Wv2ThemeDoc(html, c->pvDark);
+    int len = (int)std::min<size_t>(doc.size(), 0x7FFFFFFF);
+    int need = WideCharToMultiByte(CP_UTF8, 0, doc.c_str(), len, nullptr, 0, nullptr, nullptr);
+    bool large = need > (int)kWv2NavigateMax;
+    if (!large) {
+        st->bytes.clear();
+        st->web->NavigateToString(doc.c_str());
+    } else {
+        bool hasBom = !doc.empty() && (WCHAR)doc[0] == 0xFEFF;
+        size_t off = hasBom ? 0 : 3;
+        st->bytes.resize((size_t)need + off);
+        if (off == 3) {
+            st->bytes[0] = 0xEF;
+            st->bytes[1] = 0xBB;
+            st->bytes[2] = 0xBF;
+        }
+        if (need > 0)
+            WideCharToMultiByte(CP_UTF8, 0, doc.c_str(), len, (char*)st->bytes.data() + off, need, nullptr,
+                                nullptr);
+        st->web->Navigate(kWv2VirtualUrl);
+    }
+    Wv2Layout(c);
+}
+
+static std::wstring Wv2EnvVar(const WCHAR* name) {
+    WCHAR path[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(name, path, MAX_PATH);
+    return (n > 0 && n < MAX_PATH) ? std::wstring(path, n) : std::wstring();
+}
+
+static HMODULE Wv2TryLoader(const std::wstring& path) {
+    if (path.empty()) return nullptr;
+    return LoadLibraryW(path.c_str());
+}
+
+static HMODULE Wv2LoadLoader() {
+    // [keep] reuse a loader Notepad already has, else absolute paths under Program Files only
+    HMODULE m = nullptr;
+    if (GetModuleHandleExW(0, L"WebView2Loader.dll", &m) && m) return m;
+    const std::wstring pfs[] = {Wv2EnvVar(L"ProgramFiles"), Wv2EnvVar(L"ProgramFiles(x86)")};
+    for (auto& pf : pfs) {
+        if (pf.empty()) continue;
+        const std::wstring roots[] = {pf + L"\\Microsoft OneDrive", pf + L"\\Microsoft\\EdgeWebView\\Application"};
+        for (auto& root : roots) {
+            WIN32_FIND_DATAW fd{};
+            HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+                std::wstring base = root + L"\\" + fd.cFileName;
+                m = Wv2TryLoader(base + L"\\EBWebView\\x64\\WebView2Loader.dll");
+                if (!m) m = Wv2TryLoader(base + L"\\WebView2Loader.dll");
+                if (m) {
+                    FindClose(h);
+                    return m;
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+    }
+    return nullptr;
+}
+
+static void Wv2Enable(EditorCtx* c) {
+    if (g_unloading.load() || !c->preview || !IsWindow(c->preview)) return;
+    if (!c->wv2) {
+        auto st = std::make_shared<Wv2State>();
+        st->host = c->preview;
+        st->dark = c->pvDark;
+        c->wv2 = st;
+    }
+    auto st = c->wv2;
+    if (st->ready || st->failed || st->envStarted) return;
+    st->envStarted = true;
+    st->loader = Wv2LoadLoader();
+    if (!st->loader) {
+        Wv2Fail(st, L"WebView2Loader.dll was not found.");
+        return;
+    }
+    typedef HRESULT(STDAPICALLTYPE * PFNCREATE)(
+        PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*,
+        ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*);
+    PFNCREATE fn = (PFNCREATE)GetProcAddress(st->loader, "CreateCoreWebView2EnvironmentWithOptions");
+    if (!fn) {
+        Wv2Fail(st, L"WebView2Loader.dll could not be used.");
+        return;
+    }
+    auto* handler = new Wv2EnvHandler(st);
+    HRESULT hr = fn(nullptr, Wv2UserDataFolder().c_str(), nullptr, handler);
+    handler->Release();
+    if (FAILED(hr)) Wv2Fail(st, L"The Microsoft Edge WebView2 runtime could not be started.");
+}
+
+static void Wv2StartController(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || st->dead.load() || st->ctrlStarted || st->failed) return;
+    if (!st->env || !c->preview || !IsWindow(c->preview)) return;
+    st->ctrlStarted = true;
+    auto* h = new Wv2CtrlHandler(st);
+    HRESULT hr = st->env->CreateCoreWebView2Controller(c->preview, h);
+    h->Release();
+    if (FAILED(hr)) Wv2Fail(st, L"The HTML preview browser could not be created.");
+}
+
+static void Wv2Ready(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || st->dead.load()) return;
+    if (st->failed) {
+        Wv2ShowError(c);
+        return;
+    }
+    if (!st->ctrl) {
+        Wv2StartController(c);
+        return;
+    }
+    if (st->ready) {
+        if (c->pvKind != pvHtml || !c->pvActive) {
+            Wv2Show(c, false);
+            return;
+        }
+        Wv2ApplyTheme(c);
+        Wv2Layout(c);
+        Wv2Show(c, true);
+        return;
+    }
+    if (!st->web) {
+        if (FAILED(st->ctrl->get_CoreWebView2(&st->web)) || !st->web) {
+            Wv2Fail(st, L"The HTML preview browser could not be initialized.");
+            Wv2ShowError(c);
+            return;
+        }
+    }
+    Wv2Configure(st);
+    st->ctrl->put_IsVisible(FALSE);
+    Wv2ApplyTheme(c);
+    st->ready = true;
+    Wv2Layout(c);
+    if (c->pvKind == pvHtml) Wv2Build(c);
+}
+
+static void Wv2Build(EditorCtx* c) {
+    if (!c->pvActive || c->pvKind != pvHtml) {
+        Wv2Show(c, false);
+        return;
+    }
+    Wv2Enable(c);
+    auto st = c->wv2;
+    if (!st) return;
+    if (st->failed) {
+        Wv2ShowError(c);
+        return;
+    }
+    if (!st->ready) {
+        Wv2Message(c, L"Loading HTML preview...");
+        Wv2Show(c, false);
+        return;
+    }
+    std::wstring html = PvHtmlSource(c);
+    st->authored = Wv2PageStylesColors(html);
+    PvShow(c->pv, nullptr);
+    Wv2Show(c, false);
+    Wv2ApplyTheme(c);
+    Wv2Render(c, html);
+    Wv2Show(c, true);
+    Wv2Layout(c);
+}
+
+static void Wv2Destroy(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st) return;
+    st->dead = true;
+    if (st->web) {
+        st->web->remove_NavigationStarting(st->tokNav);
+        st->web->remove_FrameNavigationStarting(st->tokFrame);
+        st->web->remove_NewWindowRequested(st->tokNew);
+        st->web->remove_PermissionRequested(st->tokPerm);
+        st->web->remove_WebResourceRequested(st->tokRes);
+        Wv2Web4* w4 = nullptr;
+        if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+            w4->remove_DownloadStarting(st->tokDl);
+            w4->Release();
+        }
+        st->web->Release();
+        st->web = nullptr;
+    }
+    if (st->ctrl) {
+        st->ctrl->Close();
+        st->ctrl->Release();
+        st->ctrl = nullptr;
+    }
+    if (st->env) {
+        st->env->Release();
+        st->env = nullptr;
+    }
+    Wv2FreeLoader(st->loader);  // [keep] freed after the live-object wait in Wh_ModUninit
+    st->loader = nullptr;
+    st->bytes.clear();
+    c->wv2.reset();
+}
 static const std::wstring& PvSource(EditorCtx* c) {
     if (c->docOk && c->docSynLen == c->synLen) return c->docText;
     LONG len = c->synLen;
@@ -10565,6 +12617,10 @@ struct BarMargin {
     mux::Thickness orig{};
 };
 
+struct BarPad {
+    int left = 0, right = 0;
+};
+
 struct Status {
     bool want = false, dark = false;
     int show = kSbAll;
@@ -10588,7 +12644,7 @@ struct Win {
     // [keep] requested by editor threads, under g_mu
     Status req;
     ULONGLONG reqAt = 0;
-    std::unordered_map<HWND, int> barDip;
+    std::unordered_map<HWND, BarPad> barDip;
     bool posted = false;
     // [keep] the window's thread only
     mux::Controls::TextBlock tb{nullptr};
@@ -10711,16 +12767,16 @@ void RequestStatus(HWND top, Status s, ULONGLONG now) {
     Post(top, w);
 }
 
-void RequestBarMargin(HWND island, int dip) {
+void RequestBarMargin(HWND island, int leftDip, int rightDip) {
     HWND top = GetAncestor(island, GA_ROOT);
     if (!top) return;
     std::lock_guard<std::mutex> lk(g_mu);
     auto it = g_wins->find(top);
     if (it == g_wins->end()) {
-        if (dip <= 0) return;
+        if (leftDip <= 0 && rightDip <= 0) return;
         it = g_wins->try_emplace(top).first;
     }
-    it->second.barDip[island] = dip;
+    it->second.barDip[island] = {leftDip, rightDip};
     Post(top, it->second);
 }
 
@@ -11207,10 +13263,10 @@ void ApplyStatus(Win& w, HWND top, const Status& s, ULONGLONG now) {
     SetShownLeft(w, true);
 }
 
-// [keep] right margin of the horizontal scrollbar in `island`; 0 restores the original. False while not reachable
-bool ApplyBarMargin(Win& w, HWND top, HWND island, int dip, ULONGLONG now) {
+// [keep] end margins of the horizontal scrollbar in `island`; both 0 restore the original. False while not reachable
+bool ApplyBarMargin(Win& w, HWND top, HWND island, BarPad pad, ULONGLONG now) {
     auto it = w.bars.find(island);
-    if (dip <= 0) {
+    if (pad.left <= 0 && pad.right <= 0) {
         if (it == w.bars.end()) return true;
         if (auto bar = it->second.bar.get()) bar.Margin(it->second.orig);
         w.bars.erase(it);
@@ -11233,7 +13289,7 @@ bool ApplyBarMargin(Win& w, HWND top, HWND island, int dip, ULONGLONG now) {
         else
             it->second.bar = winrt::make_weak(bar);
     }
-    bar.Margin({0, 0, (double)dip, 0});
+    bar.Margin({(double)pad.left, 0, (double)pad.right, 0});
     return true;
 }
 
@@ -11241,7 +13297,7 @@ bool ApplyBarMargin(Win& w, HWND top, HWND island, int dip, ULONGLONG now) {
 void Sync(HWND top) {
     Win* wp = nullptr;
     Status s;
-    std::unordered_map<HWND, int> dips;
+    std::unordered_map<HWND, BarPad> dips;
     {
         std::lock_guard<std::mutex> lk(g_mu);
         auto it = g_wins->find(top);
@@ -11576,41 +13632,53 @@ static void SbBarFit(EditorCtx* c, bool split, int bound) {
     int edW = GetWindowRect(c->edit, &er) ? (int)(er.right - er.left) : 0;
     ULONGLONG now = GetTickCount64();
     const bool barShown = IsWindowVisible(c->sbHorz) != 0;
-    if (edW > 0 && ((c->sbShrink == 0 && c->sbDip <= 0 && now >= c->sbSettleAt) || (barShown && curW != c->sbSetW))) {
+    int dpi = (int)GetDpiForWindow(c->edit);
+    if (dpi <= 0) dpi = 96;
+    int leftPx = c->fdW > 0 && c->folder && IsWindowVisible(c->folder) ? c->fdW : 0;
+    if (edW > 0 &&
+        (!c->sbOffOk ||
+         (leftPx == 0 && ((c->sbShrink == 0 && c->sbDip <= 0 && now >= c->sbSettleAt) ||
+                          (barShown && curW != c->sbSetW))))) {
         c->sbOff = curW - edW;
         c->sbOffOk = true;
     }
     int fullW = c->sbOffOk && edW > 0 ? std::max(40, edW + c->sbOff) : curW;
-    if (curW >= fullW) c->sbShrink = 0;
+    int natL = (int)r.left;
+    if (c->sbSetL != 0 && SbNear((int)r.left, c->sbSetL)) natL -= c->sbLShift;
+    int natR = natL + fullW;
     int want = 0;
     if (split) {
-        want = (int)r.left + fullW - (bound + 2);
+        want = natR - (bound + 2);
         if (want > fullW - 40 || want < 4) want = 0;
     }
-    int dpi = (int)GetDpiForWindow(c->edit);
-    if (dpi <= 0) dpi = 96;
-    int dip = want > 0 ? MulDiv(want, 96, dpi) : 0;
+    int left = natL + leftPx;
+    int width = natR - want - left;
+    if (width < 40) return;
+    if (width >= fullW) c->sbShrink = 0;
+    int dip = MulDiv(want + leftPx, 96, dpi);
     // [keep] SetWindowPos alone leaves half the scrollbar behind the pane, so the XAML Margin is needed
     bool needMargin = dip != c->sbDip || (dip > 0 && now >= c->sbAgain);
-    if (!needMargin && curW == fullW - want) {
+    if (!needMargin && curW == width && SbNear((int)r.left, left)) {
         c->sbShrink = want;
         return;
     }
     if (needMargin) {
-        xu::RequestBarMargin(c->sbHorz, dip);
+        xu::RequestBarMargin(c->sbHorz, 0, dip);
         c->sbDip = dip;
         c->sbAgain = now + 3000;
         c->sbSettleAt = now + 600;
     }
-    if (curW != fullW - want) {
+    if (curW != width || !SbNear((int)r.left, left)) {
         HWND parent = GetParent(c->sbHorz);
-        POINT pt = {r.left, r.top};
+        POINT pt = {left, r.top};
         if (parent) ScreenToClient(parent, &pt);
         c->sbSettleAt = now + 600;
-        c->sbSetW = fullW - want;
+        c->sbSetW = width;
+        c->sbSetL = left;
+        c->sbLShift = leftPx;
         UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
         if (GetWindowThreadProcessId(c->sbHorz, nullptr) != GetCurrentThreadId()) flags |= SWP_ASYNCWINDOWPOS;
-        SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, fullW - want, (int)(r.bottom - r.top), flags);
+        SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, width, (int)(r.bottom - r.top), flags);
     }
     c->sbShrink = want;
 }
@@ -11688,9 +13756,15 @@ static LRESULT CALLBACK DiffProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam)
 static void PreviewBuild(EditorCtx* c, int kind) {
     PvData& d = c->pv;
     PvCreateChildren(c);
+    if (kind == pvHtml) {
+        if (d.rich || d.list || d.tree) PvTheme(c);
+        Wv2Build(c);
+        return;
+    }
     if (!d.rich || !d.list || !d.tree) return;
     PvFontSync(c);
     PvTheme(c);
+    Wv2Show(c, false);
     const std::wstring& t = PvSource(c);
     const PvPal& pal = c->pvDark ? kPvDark : kPvLight;
     if (kind == pvMarkdown) {
@@ -11701,6 +13775,7 @@ static void PreviewBuild(EditorCtx* c, int kind) {
         PvLoadRtf(d, MarkdownToRtf(t, pal, tw, fs), pal.bg, c->pvKeep);
         g_mdOpen = nullptr;  // [keep] don't leave a pointer into this tab's state
         PvShow(d, d.rich);
+    // RTF Preview
     } else if (kind == pvRtf) {
         std::string r;
         for (WCHAR ch : t) {
@@ -11776,6 +13851,12 @@ static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
             PvLayoutChildren(c);
             return 0;
         }
+        case kMsgWv2Env:
+            if (c) Wv2StartController(c);
+            return 0;
+        case kMsgWv2Ready:
+            if (c) Wv2Ready(c);
+            return 0;
         case kPvToggle: {
             if (!c) break;
             if (!c->pv.flip.erase((int)wParam)) c->pv.flip.insert((int)wParam);
@@ -11842,6 +13923,7 @@ static void PreviewHide(EditorCtx* c) {
 }
 
 static void PreviewDeactivate(EditorCtx* c) {
+    Wv2Show(c, false);
     if (c->preview) ShowWindow(c->preview, SW_HIDE);
     bool was = c->pvActive;
     c->pvActive = false;
@@ -11892,6 +13974,846 @@ static void PvLayoutChildren(EditorCtx* c) {
     int w = rc.right, ht = rc.bottom, gap = std::min(c->pvGap, std::max(0, ht));
     for (HWND k : {c->pv.rich, c->pv.list, c->pv.tree, c->pv.df.view})
         if (k) MoveWindow(k, 1, gap, std::max(0, w - 1), std::max(0, ht - gap), TRUE);
+    Wv2Layout(c);
+}
+
+// Folder Tree
+struct FdNode {
+    std::wstring name;
+    std::wstring path;
+    bool dir = false;
+    bool loaded = false;
+    bool link = false;
+};
+
+struct FdEntry {
+    std::wstring name;
+    std::wstring path;
+    bool dir = false;
+    bool kids = false;
+    bool link = false;
+};
+
+struct FdData {
+    HWND tree = nullptr;
+    HIMAGELIST icons = nullptr;
+    HFONT font = nullptr;
+    std::vector<FdNode> nodes;
+    std::vector<int> freeNodes;
+    std::unordered_map<std::wstring, int> iconMap;
+    int folderIcon = -1;
+    std::wstring root;
+    bool darkKnown = false;
+    bool dark = false;
+    bool drag = false;
+    int dragX = 0;
+    int dragW = 0;
+    int busy = 0;
+    bool syncing = false;
+    int hwheel = 0;
+    int menu = 0;
+    ULONGLONG menuAt = 0;
+    int openGen = -1;
+};
+
+static std::wstring FolderRootGet() {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    return g_folderRoot;
+}
+
+static void FolderRootSet(const std::wstring& root) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    if (g_folderRoot == root) return;
+    g_folderRoot = root;
+    g_folderOpen.clear();
+    g_folderOpenGen.fetch_add(1);
+}
+
+static bool FolderOpenHas(const std::wstring& path) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    return g_folderOpen.count(path) != 0;
+}
+
+static void FolderOpenSet(const std::wstring& path, bool open) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    const bool changed = open ? g_folderOpen.insert(path).second : g_folderOpen.erase(path) != 0;
+    if (changed) g_folderOpenGen.fetch_add(1);
+}
+
+static int FolderOpenGen() {
+    return g_folderOpenGen.load();
+}
+
+static std::wstring FdJoin(const std::wstring& dir, const std::wstring& name) {
+    if (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) return dir + name;
+    return dir + L"\\" + name;
+}
+
+static std::wstring FdBaseName(const std::wstring& path) {
+    std::wstring s = path;
+    while (s.size() > 1 && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
+    size_t k = s.find_last_of(L"\\/");
+    if (k == std::wstring::npos) return s;
+    return s.substr(k + 1);
+}
+
+static int FdIconAdd(FdData& d, HICON icon) {
+    int idx = ImageList_AddIcon(d.icons, icon);
+    DestroyIcon(icon);
+    return idx;
+}
+
+static void FdIconsInit(FdData& d, int dpi) {
+    int size = MulDiv(16, dpi, 96);
+    d.icons = ImageList_Create(size, size, ILC_COLOR32 | ILC_MASK, 2, 8);
+    if (!d.icons) return;
+    SHFILEINFOW fi{};
+    if (SHGetFileInfoW(L"folder", FILE_ATTRIBUTE_DIRECTORY, &fi, sizeof(fi),
+                       SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) && fi.hIcon)
+        d.folderIcon = FdIconAdd(d, fi.hIcon);
+}
+
+static int FdIconFor(FdData& d, const std::wstring& name, bool dir) {
+    if (!d.icons) return -1;
+    if (dir) return d.folderIcon;
+    std::wstring ext;
+    size_t dot = name.find_last_of(L'.');
+    if (dot != std::wstring::npos && dot + 1 < name.size()) {
+        ext.assign(name, dot);
+        for (WCHAR& ch : ext) ch = (WCHAR)towlower(ch);
+    }
+    auto it = d.iconMap.find(ext);
+    if (it != d.iconMap.end()) return it->second;
+    int idx = -1;
+    SHFILEINFOW fi{};
+    std::wstring probe = L"file" + ext;
+    if (SHGetFileInfoW(probe.c_str(), FILE_ATTRIBUTE_NORMAL, &fi, sizeof(fi),
+                       SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) && fi.hIcon)
+        idx = FdIconAdd(d, fi.hIcon);
+    d.iconMap[ext] = idx;
+    return idx;
+}
+
+static HTREEITEM FdInsertItem(FdData& d, HTREEITEM parent, PCWSTR text, LPARAM data, int icon) {
+    TVINSERTSTRUCTW ti{};
+    ti.hParent = parent;
+    ti.hInsertAfter = TVI_LAST;
+    ti.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+    ti.item.pszText = const_cast<PWSTR>(text);
+    ti.item.lParam = data;
+    ti.item.iImage = icon;
+    ti.item.iSelectedImage = icon;
+    return TreeView_InsertItem(d.tree, &ti);
+}
+
+static void FdAddDummy(FdData& d, HTREEITEM parent) {
+    TVINSERTSTRUCTW ti{};
+    ti.hParent = parent;
+    ti.hInsertAfter = TVI_LAST;
+    ti.item.mask = TVIF_TEXT | TVIF_PARAM;
+    ti.item.pszText = const_cast<PWSTR>(L"");
+    ti.item.lParam = -1;
+    TreeView_InsertItem(d.tree, &ti);
+}
+
+static HTREEITEM FdAddNode(FdData& d, HTREEITEM parent, const std::wstring& path,
+                           const std::wstring& name, bool dir, bool kids, bool link = false) {
+    FdNode n;
+    n.name = name;
+    n.path = path;
+    n.dir = dir;
+    n.link = link;
+    int idx;
+    if (!d.freeNodes.empty()) {
+        idx = d.freeNodes.back();
+        d.freeNodes.pop_back();
+        d.nodes[(size_t)idx] = n;
+    } else {
+        d.nodes.push_back(n);
+        idx = (int)d.nodes.size() - 1;
+    }
+    int icon = FdIconFor(d, name, dir);
+    HTREEITEM item = FdInsertItem(d, parent, name.c_str(), idx, icon);
+    if (dir && kids) FdAddDummy(d, item);
+    return item;
+}
+
+static int FdItemIndex(FdData& d, HTREEITEM item);
+
+static void FdReleaseNodes(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx > 0 && (size_t)idx < d.nodes.size()) d.freeNodes.push_back(idx);
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch))
+        FdReleaseNodes(d, ch);
+}
+
+static void FdDeleteChildren(FdData& d, HTREEITEM item) {
+    HTREEITEM ch = nullptr;
+    while ((ch = TreeView_GetChild(d.tree, item)) != nullptr) {
+        FdReleaseNodes(d, ch);
+        TreeView_DeleteItem(d.tree, ch);
+    }
+}
+
+static void FdLoadChildren(FdData& d, HTREEITEM item, int index) {
+    if (index < 0 || (size_t)index >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)index].dir || d.nodes[(size_t)index].loaded) return;
+    d.nodes[(size_t)index].loaded = true;
+    std::wstring dir = d.nodes[(size_t)index].path;
+
+    FdDeleteChildren(d, item);
+
+    std::vector<FdEntry> list;
+    WIN32_FIND_DATAW fd{};
+    std::wstring pattern = FdJoin(dir, L"*");
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            FdEntry e;
+            e.name = fd.cFileName;
+            e.path = FdJoin(dir, e.name);
+            e.dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            e.kids = e.dir;
+            e.link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            list.push_back(std::move(e));
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(list.begin(), list.end(), [](const FdEntry& a, const FdEntry& b) {
+        if (a.dir != b.dir) return a.dir > b.dir;
+        return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
+    });
+    for (const FdEntry& e : list) FdAddNode(d, item, e.path, e.name, e.dir, e.kids, e.link);
+}
+
+static void FdSetRoot(FdData& d, const std::wstring& root) {
+    if (!d.tree) return;
+    TreeView_DeleteAllItems(d.tree);
+    d.nodes.clear();
+    d.freeNodes.clear();
+    d.iconMap.clear();
+    d.root = root;
+    if (root.empty()) return;
+    std::wstring name = FdBaseName(root);
+    if (name.empty()) name = root;
+    FdNode n;
+    n.name = name;
+    n.path = root;
+    n.dir = true;
+    d.nodes.push_back(n);
+    int icon = FdIconFor(d, name, true);
+    HTREEITEM item = FdInsertItem(d, TVI_ROOT, name.c_str(), 0, icon);
+    FdLoadChildren(d, item, 0);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+    TreeView_SelectItem(d.tree, item);
+}
+
+static int FdItemIndex(FdData& d, HTREEITEM item) {
+    if (!item || !d.tree) return -1;
+    TVITEMW ti{};
+    ti.mask = TVIF_PARAM;
+    ti.hItem = item;
+    if (!TreeView_GetItem(d.tree, &ti)) return -1;
+    return (int)ti.lParam;
+}
+
+static void FdRefresh(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)idx].dir) {
+        item = TreeView_GetParent(d.tree, item);
+        idx = FdItemIndex(d, item);
+        if (idx < 0) return;
+    }
+    d.nodes[(size_t)idx].loaded = false;
+    FdDeleteChildren(d, item);
+    FdLoadChildren(d, item, idx);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+}
+
+static void FdApplyOpen(FdData& d, HTREEITEM item, int depth) {
+    if (!item || depth > 64) return;
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size() || !d.nodes[(size_t)idx].dir) return;
+    const bool open = FolderOpenHas(d.nodes[(size_t)idx].path);
+    const bool shown = (TreeView_GetItemState(d.tree, item, TVIS_EXPANDED) & TVIS_EXPANDED) != 0;
+    if (open && !shown)
+        TreeView_Expand(d.tree, item, TVE_EXPAND);
+    else if (!open && shown)
+        TreeView_Expand(d.tree, item, TVE_COLLAPSE);
+    if (!open) return;
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch))
+        FdApplyOpen(d, ch, depth + 1);
+}
+
+static void FdOpenFile(const std::wstring& path) {
+    std::wstring args = L"\"" + path + L"\"";
+    ShellExecuteW(nullptr, L"open", L"notepad.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+static void FdReveal(const std::wstring& path) {
+    std::wstring args = L"/select,\"" + path + L"\"";
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+static void FdActivate(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)idx].dir)
+        FdOpenFile(d.nodes[(size_t)idx].path);
+    else
+        TreeView_Expand(d.tree, item, TVE_TOGGLE);
+}
+
+static void FolderSyncTop(HWND top);
+static void WakeTop(HWND top);
+
+static void FolderClose(EditorCtx* c) {
+    if (!c) return;
+    HWND parent = IsWindow(c->edit) ? GetParent(c->edit) : nullptr;
+    HWND focus = GetFocus();
+    bool hadFocus = focus && c->folder && (focus == c->folder || IsChild(c->folder, focus));
+    RECT gone = c->fdPlacement;
+    if (g_folderEnabled.load()) {
+        g_folderEnabled = false;
+        Wh_SetIntValue(L"FolderTreeVisible", 0);
+    }
+    c->fdRoot.clear();
+    c->fdPlacement = {};
+    if (c->folder) {
+        ShowWindow(c->folder, SW_HIDE);
+        auto* d = (FdData*)c->fdData;
+        if (!d || d->busy == 0) {
+            DestroyWindow(c->folder);
+            c->folder = nullptr;
+        }
+    }
+    if (c->fdW) {
+        c->fdW = 0;
+        if (IsWindow(c->edit)) ReleaseOrReapply(c);
+        c->sigValid = false;
+    }
+    if (hadFocus && IsWindow(c->edit)) SetFocus(c->edit);
+    if (parent && gone.right > gone.left) InvalidateRect(parent, &gone, TRUE);
+}
+
+static HTREEITEM FdFindItem(FdData& d, HTREEITEM parent, int want, int depth) {
+    if (depth > 64) return nullptr;
+    for (HTREEITEM it = TreeView_GetChild(d.tree, parent); it;
+         it = TreeView_GetNextSibling(d.tree, it)) {
+        if (FdItemIndex(d, it) == want) return it;
+        if (HTREEITEM hit = FdFindItem(d, it, want, depth + 1)) return hit;
+    }
+    return nullptr;
+}
+
+static HWND FdMenuOwner(EditorCtx* c) {
+    const DWORD tid = GetCurrentThreadId();
+    HWND best = nullptr;
+    for (HWND w = c->folder; w; w = GetParent(w)) {
+        if (GetWindowThreadProcessId(w, nullptr) != tid) break;
+        best = w;
+    }
+    if (!best && c->edit && GetWindowThreadProcessId(c->edit, nullptr) == tid) best = c->edit;
+    return best;
+}
+
+static void FdExpandRecursive(FdData& d, HTREEITEM item, int depth = 0, int* budget = nullptr) {
+    int local = 2000;
+    if (!budget) budget = &local;
+    if (!item || !d.tree || depth > 16 || *budget <= 0) return;
+    --*budget;
+    int idx = FdItemIndex(d, item);
+    if (idx >= 0 && (size_t)idx < d.nodes.size() && d.nodes[(size_t)idx].dir)
+        FolderOpenSet(d.nodes[(size_t)idx].path, true);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch)) {
+        int cidx = FdItemIndex(d, ch);
+        if (cidx >= 0 && (size_t)cidx < d.nodes.size() && d.nodes[(size_t)cidx].dir && !d.nodes[(size_t)cidx].link)
+            FdExpandRecursive(d, ch, depth + 1, budget);
+    }
+}
+
+static void FdCollapseChildren(FdData& d, HTREEITEM item) {
+    if (!item || !d.tree) return;
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch)) {
+        int idx = FdItemIndex(d, ch);
+        if (idx >= 0 && (size_t)idx < d.nodes.size() && d.nodes[(size_t)idx].dir) {
+            FdCollapseChildren(d, ch);
+            FolderOpenSet(d.nodes[(size_t)idx].path, false);
+            TreeView_Expand(d.tree, ch, TVE_COLLAPSE);
+        }
+    }
+}
+
+static void FdMenu(EditorCtx* c, FdData& d, HTREEITEM item, POINT pt) {
+    if (!item) return;
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    TreeView_SelectItem(d.tree, item);
+    const bool dir = d.nodes[(size_t)idx].dir;
+    const std::wstring path = d.nodes[(size_t)idx].path;
+    HMENU m = CreatePopupMenu();
+    if (!m) return;
+    if (dir) {
+        AppendMenuW(m, MF_STRING, 1, L"Expand recursively");
+        AppendMenuW(m, MF_STRING, 5, L"Collapse children");
+    } else {
+        AppendMenuW(m, MF_STRING, 1, L"Open");
+    }
+    AppendMenuW(m, MF_STRING, 2, L"Reveal in File Explorer");
+    AppendMenuW(m, MF_STRING, 3, L"Refresh Folder");
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 4, L"Unload Root Folder");
+    d.menu++;
+    HWND owner = FdMenuOwner(c);
+    if (!owner) owner = GetAncestor(c->edit, GA_ROOT);
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    if (top) SetForegroundWindow(top);
+    UINT cmd = (UINT)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN, pt.x, pt.y,
+                                    0, owner, nullptr);
+    if (top) PostMessageW(top, WM_NULL, 0, 0);
+    d.menu--;
+    d.menuAt = GetTickCount64();
+    DestroyMenu(m);
+    if (cmd == 0) return;
+    if ((size_t)idx >= d.nodes.size() || d.nodes[(size_t)idx].path != path) return;
+    if (FdItemIndex(d, item) != idx) {
+        HTREEITEM hit = FdFindItem(d, TVI_ROOT, idx, 0);
+        if (!hit) return;
+        item = hit;
+    }
+    if (cmd == 1) {
+        if (dir)
+            FdExpandRecursive(d, item);
+        else
+            FdOpenFile(path);
+    } else if (cmd == 5) {
+        if (dir) {
+            int idx = FdItemIndex(d, item);
+            if (idx >= 0 && (size_t)idx < d.nodes.size())
+                FolderOpenSet(d.nodes[(size_t)idx].path, true);
+            TreeView_Expand(d.tree, item, TVE_EXPAND);
+            FdCollapseChildren(d, item);
+        }
+    } else if (cmd == 2) {
+        FdReveal(path);
+    } else if (cmd == 3) {
+        FdRefresh(d, item);
+    } else if (cmd == 4) {
+        HWND top = GetAncestor(c->edit, GA_ROOT);
+        FolderClose(c);
+        FolderRootSet(L"");
+        Wh_SetStringValue(L"FolderTreeRoot", L"");
+        g_folderEnabled = false;
+        Wh_SetIntValue(L"FolderTreeVisible", 0);
+        FolderSyncTop(top);
+        WakeTop(top);
+    }
+}
+
+static void FolderReposition(EditorCtx* c) {
+    if (!c->folder) return;
+    HWND parent = GetParent(c->edit);
+    if (!parent) return;
+    RECT cr;
+    GetClientRect(c->edit, &cr);
+    POINT p{0, 0};
+    MapWindowPoints(c->edit, parent, &p, 1);
+    int bottom = (int)(p.y + cr.bottom);
+    RECT wr;
+    if (GetWindowRect(c->edit, &wr)) {
+        MapWindowPoints(nullptr, parent, (POINT*)&wr, 2);
+        bottom = std::max(bottom, (int)wr.bottom);
+    }
+    RECT want = {p.x, p.y, p.x + c->fdW, bottom};
+    bool visible = IsWindowVisible(c->folder);
+    if (visible && EqualRect(&want, &c->fdPlacement)) {
+        if (GetTickCount64() - c->fdTopAt < 500) return;
+        SetWindowPos(c->folder, HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        c->fdTopAt = GetTickCount64();
+        return;
+    }
+    c->fdPlacement = want;
+    SetWindowPos(c->folder, HWND_TOP, want.left, want.top, want.right - want.left,
+                 want.bottom - want.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    c->fdTopAt = GetTickCount64();
+}
+
+static void FdScrollHoriz(HWND tree, int steps) {
+    if (!tree || steps == 0) return;
+    SCROLLINFO si{};
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_ALL;
+    if (!GetScrollInfo(tree, SB_HORZ, &si)) return;
+    int amount = steps * 48;
+    int newPos = (int)si.nPos + amount;
+    int maxPos = (int)si.nMax - (int)si.nPage + 1;
+    if (maxPos < 0) maxPos = 0;
+    if (newPos < 0) newPos = 0;
+    if (newPos > maxPos) newPos = maxPos;
+    if (newPos == (int)si.nPos) return;
+    SendMessageW(tree, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, newPos), 0);
+}
+
+static LRESULT CALLBACK FdTreeSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR ref) {
+    auto* d = (FdData*)ref;
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, FdTreeSubclassProc, id);
+        return DefSubclassProc(h, msg, wParam, lParam);
+    }
+    if (msg == WM_MOUSEWHEEL && d && g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+        int delta = (int)GET_WHEEL_DELTA_WPARAM(wParam);
+        d->hwheel += -delta;
+        int steps = d->hwheel / WHEEL_DELTA;
+        d->hwheel -= steps * WHEEL_DELTA;
+        if (steps) FdScrollHoriz(h, steps);
+        return 0;
+    }
+    if (msg == WM_MOUSEHWHEEL && d && g_hScroll) {
+        int delta = (int)GET_WHEEL_DELTA_WPARAM(wParam);
+        d->hwheel += delta;
+        int steps = d->hwheel / WHEEL_DELTA;
+        d->hwheel -= steps * WHEEL_DELTA;
+        if (steps) FdScrollHoriz(h, steps);
+        return 0;
+    }
+    return DefSubclassProc(h, msg, wParam, lParam);
+}
+
+static LRESULT CALLBACK FolderProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    constexpr WCHAR kPropFd[] = L"WhNotepadPro.FdTree";
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    auto* d = c ? (FdData*)c->fdData : nullptr;
+    switch (msg) {
+        case WM_CREATE: {
+            if (!c) break;
+            auto* nd = new FdData();
+            c->fdData = nd;
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            nd->font = CreateFontW(-MulDiv(9, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+            FdIconsInit(*nd, dpi);
+            nd->tree = CreateWindowExW(0, WC_TREEVIEWW, L"",
+                                       WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS |
+                                           TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
+                                       0, 0, 0, 0, h, nullptr, g_hInst, nullptr);
+            
+            if (nd->tree) {
+                SetPropW(nd->tree, kPropFd, (HANDLE)nd);
+                if (nd->font) SendMessageW(nd->tree, WM_SETFONT, (WPARAM)nd->font, TRUE);
+                if (nd->icons)
+                    SendMessageW(nd->tree, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)nd->icons);
+                SendMessageW(nd->tree, TVM_SETITEMHEIGHT, (WPARAM)MulDiv(20, dpi, 96), 0);
+                SetWindowSubclass(nd->tree, FdTreeSubclassProc, kFdTreeSubclassId, (DWORD_PTR)nd);
+            }
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SIZE: {
+            if (!d || !d->tree) break;
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int pad = MulDiv(2, dpi, 96), edge = MulDiv(5, dpi, 96);
+            RECT rc;
+            GetClientRect(h, &rc);
+            MoveWindow(d->tree, pad, pad, std::max(0, (int)rc.right - pad - edge),
+                       std::max(0, (int)rc.bottom - pad * 2), TRUE);
+            return 0;
+        }
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(h, &ps);
+            RECT rc;
+            GetClientRect(h, &rc);
+            bool dark = c && c->dark;
+            HBRUSH bg = CreateSolidBrush(dark ? kFolderDarkBg : kFolderLightBg);
+            FillRect(dc, &rc, bg);
+            DeleteObject(bg);
+            RECT line = {(int)rc.right - 1, 0, (int)rc.right, (int)rc.bottom};
+            HBRUSH sep = CreateSolidBrush((dark ? kDark : kLight).separator);
+            FillRect(dc, &line, sep);
+            DeleteObject(sep);
+            EndPaint(h, &ps);
+            return 0;
+        }
+        case WM_SETCURSOR: {
+            if (LOWORD(lParam) == HTCLIENT && !g_unloading.load()) {
+                RECT rc;
+                GetClientRect(h, &rc);
+                POINT p{};
+                GetCursorPos(&p);
+                ScreenToClient(h, &p);
+                int dpi = (int)GetDpiForWindow(h);
+                if (dpi <= 0) dpi = 96;
+                int edge = MulDiv(5, dpi, 96);
+                if (p.x >= (int)rc.right - edge) {
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                    return TRUE;
+                }
+            }
+            break;
+        }
+        case WM_LBUTTONDOWN: {
+            if (!c || !d) break;
+            RECT rc;
+            GetClientRect(h, &rc);
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int edge = MulDiv(5, dpi, 96);
+            if (GET_X_LPARAM(lParam) >= (int)rc.right - edge) {
+                POINT p = {GET_X_LPARAM(lParam), 0};
+                ClientToScreen(h, &p);
+                d->drag = true;
+                d->dragX = p.x;
+                d->dragW = c->fdW;
+                SetCapture(h);
+                return 0;
+            }
+            break;
+        }
+        case WM_MOUSEMOVE: {
+            if (!c || !d || !d->drag || GetCapture() != h) break;
+            POINT p{};
+            GetCursorPos(&p);
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int w = d->dragW + (p.x - d->dragX);
+            w = std::clamp(w, MulDiv(140, dpi, 96), MulDiv(600, dpi, 96));
+            int dip = MulDiv(w, 96, dpi);
+            if (dip != g_folderWidth.load()) {
+                HWND top = GetAncestor(c->edit, GA_ROOT);
+                g_folderWidth = dip;
+                FolderSyncTop(top);
+                WakeTop(top);
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            if (!d || !d->drag) break;
+            d->drag = false;
+            if (GetCapture() == h) ReleaseCapture();
+            Wh_SetIntValue(L"FolderTreeWidth", g_folderWidth.load());
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            if (d) d->drag = false;
+            break;
+        case WM_NOTIFY: {
+            auto* nh = (NMHDR*)lParam;
+            if (!nh) break;
+            auto* own = (FdData*)GetPropW(nh->hwndFrom, kPropFd);
+            if (own && own->tree == nh->hwndFrom) d = own;
+            if (!c || !d || !d->tree) break;
+            if (nh->hwndFrom != d->tree) break;
+            if (nh->code == TVN_ITEMEXPANDINGW) {
+                auto* nt = (NMTREEVIEWW*)lParam;
+                if (nt->action == TVE_EXPAND) {
+                    int idx = FdItemIndex(*d, nt->itemNew.hItem);
+                    if (idx >= 0) FdLoadChildren(*d, nt->itemNew.hItem, idx);
+                }
+            } else if (nh->code == TVN_ITEMEXPANDEDW) {
+                auto* nt = (NMTREEVIEWW*)lParam;
+                if (!d->syncing) {
+                    int idx = FdItemIndex(*d, nt->itemNew.hItem);
+                    if (idx >= 0 && (size_t)idx < d->nodes.size() && d->nodes[(size_t)idx].dir)
+                        FolderOpenSet(d->nodes[(size_t)idx].path, nt->action == TVE_EXPAND);
+                }
+            } else if (nh->code == NM_DBLCLK) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                ScreenToClient(d->tree, &pt);
+                TVHITTESTINFO ht{};
+                ht.pt = pt;
+                HTREEITEM item = TreeView_HitTest(d->tree, &ht);
+                if (item && (ht.flags & (TVHT_ONITEMLABEL | TVHT_ONITEMICON))) FdActivate(*d, item);
+            } else if (nh->code == TVN_KEYDOWN) {
+                auto* nk = (NMTVKEYDOWN*)lParam;
+                if (nk->wVKey == VK_RETURN) FdActivate(*d, TreeView_GetSelection(d->tree));
+            } else if (nh->code == NM_RCLICK) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                POINT cp = pt;
+                ScreenToClient(d->tree, &cp);
+                TVHITTESTINFO ht{};
+                ht.pt = cp;
+                HTREEITEM item = TreeView_HitTest(d->tree, &ht);
+                if (item && (ht.flags & TVHT_ONITEM)) {
+                    d->busy++;
+                    FdMenu(c, *d, item, pt);
+                    if (auto* nd = (FdData*)c->fdData) nd->busy = std::max(0, nd->busy - 1);
+                }
+            }
+            return 0;
+        }
+        case WM_CONTEXTMENU: {
+            if (!c || !d || !d->tree || (HWND)wParam != d->tree) break;
+            POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            HTREEITEM item = nullptr;
+            if (pt.x == -1 && pt.y == -1) {
+                item = TreeView_GetSelection(d->tree);
+                RECT rc{};
+                if (item && TreeView_GetItemRect(d->tree, item, &rc, TRUE)) {
+                    POINT p = {rc.left, rc.bottom};
+                    ClientToScreen(d->tree, &p);
+                    pt = p;
+                } else {
+                    item = nullptr;
+                }
+            } else {
+                if (GetTickCount64() - d->menuAt < 150) return 0;
+                POINT cp = pt;
+                ScreenToClient(d->tree, &cp);
+                TVHITTESTINFO ht{};
+                ht.pt = cp;
+                item = TreeView_HitTest(d->tree, &ht);
+                if (item && !(ht.flags & TVHT_ONITEM)) item = nullptr;
+            }
+            if (item) {
+                d->busy++;
+                FdMenu(c, *d, item, pt);
+                if (auto* nd = (FdData*)c->fdData) nd->busy = std::max(0, nd->busy - 1);
+            }
+            return 0;
+        }
+        case WM_NCDESTROY: {
+            if (c) {
+                if (c->fdData == (void*)d) c->fdData = nullptr;
+                if (c->folder == h) c->folder = nullptr;
+            }
+            if (d) {
+                if (GetCapture() == h) ReleaseCapture();
+                if (d->font) DeleteObject(d->font);
+                if (d->icons) ImageList_Destroy(d->icons);
+                delete d;
+            }
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            break;
+        }
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
+}
+
+static void FolderSync(EditorCtx* c) {
+    if (!c || !IsWindow(c->edit)) return;
+    std::wstring root = FolderRootGet();
+    bool enabled = g_folderEnabled.load() && g_folderClassOk.load() && !root.empty();
+    if (!enabled) {
+        if (c->folder || c->fdW) FolderClose(c);
+        return;
+    }
+    if (!IsWindowVisible(c->edit)) {
+        if (c->folder && IsWindowVisible(c->folder)) {
+            ShowWindow(c->folder, SW_HIDE);
+        }
+        return;
+    }
+    if (!c->folder) {
+        HWND parent = GetParent(c->edit);
+        if (!parent) return;
+        c->folder = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kFolderClass, L"",
+                                    WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 0, 0,
+                                    parent, nullptr, g_hInst, c);
+        if (!c->folder) return;
+        c->fdPlacement = {};
+    }
+    auto* d = (FdData*)c->fdData;
+    if (!d || !d->tree || GetParent(d->tree) != c->folder) {
+        if (c->fdHeal < 4) {
+            c->fdHeal++;
+            c->fdRoot.clear();
+            c->fdPlacement = {};
+            if (c->folder) {
+                DestroyWindow(c->folder);
+                c->folder = nullptr;
+            }
+        }
+        return;
+    }
+    c->fdHeal = 0;
+    int dpi = (int)GetDpiForWindow(c->edit);
+    if (dpi <= 0) dpi = 96;
+    int wantW = MulDiv(g_folderWidth.load(), dpi, 96);
+    if (wantW != c->fdW) {
+        CaptureOriginals(c);
+        c->fdW = wantW;
+        c->fdPlacement = {};
+        ApplyInset(c);
+        c->sigValid = false;
+    }
+    if (c->fdRoot != root) {
+        c->fdRoot = root;
+        FdSetRoot(*d, root);
+    }
+    const int openGen = FolderOpenGen();
+    if (d->tree && d->openGen != openGen && d->menu == 0 && GetCapture() != d->tree &&
+        IsWindowVisible(d->tree)) {
+        d->openGen = openGen;
+        d->syncing = true;
+        for (HTREEITEM it = TreeView_GetChild(d->tree, TVI_ROOT); it;
+             it = TreeView_GetNextSibling(d->tree, it))
+            FdApplyOpen(*d, it, 0);
+        d->syncing = false;
+    }
+    if (!d->darkKnown || d->dark != c->dark) {
+        const PvPal& pal = c->dark ? kPvDark : kPvLight;
+        if (d->tree) {
+            TreeView_SetBkColor(d->tree, c->dark ? kFolderDarkBg : kFolderLightBg);
+            TreeView_SetTextColor(d->tree, pal.text);
+            SetWindowTheme(d->tree, c->dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+        }
+        d->darkKnown = true;
+        d->dark = c->dark;
+        InvalidateRect(c->folder, nullptr, TRUE);
+    }
+    FolderReposition(c);
+}
+
+static void FolderSyncTop(HWND top) {
+    if (!top) return;
+    std::vector<EditorCtx*> list;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        for (EditorCtx* e : g_editors)
+            if (e->edit && GetAncestor(e->edit, GA_ROOT) == top) list.push_back(e);
+    }
+    for (EditorCtx* e : list) FolderSync(e);
+}
+
+static bool PickFolder(HWND top, std::wstring& out) {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    bool uninit = SUCCEEDED(hr);
+    IFileOpenDialog* dlg = nullptr;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(&dlg))) &&
+        dlg) {
+        DWORD opts = 0;
+        if (SUCCEEDED(dlg->GetOptions(&opts)))
+            dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        dlg->SetTitle(L"Open Folder");
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dlg->Show(top)) && SUCCEEDED(dlg->GetResult(&item)) && item) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
+                out = path;
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+        dlg->Release();
+    }
+    if (uninit) CoUninitialize();
+    return !out.empty();
 }
 
 static void PreviewReposition(EditorCtx* c, const RECT& cr) {
@@ -11915,6 +14837,14 @@ static void PreviewReposition(EditorCtx* c, const RECT& cr) {
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now) {
+    int re = g_wv2RemoteEpoch.load();
+    if (re != c->wv2RemoteSeen) {
+        c->wv2RemoteSeen = re;
+        if (c->pvKind == pvHtml) {
+            c->pvRev = ~0u;
+            c->pvDue = 0;
+        }
+    }
     int mode = (DfDiffOnly() ? 1 : 0) | (g_enabled.load() ? 2 : 0);
     if (mode != c->dfModeSeen) {
         c->dfModeSeen = mode;
@@ -11930,20 +14860,24 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
         dpi = (int)GetDpiForWindow(c->edit);
         if (dpi <= 0) dpi = 96;
         const size_t maxChars = diff ? kMkMaxChars : kPvMaxChars;
-        if (cr.right >= MulDiv(kPvMinDip, dpi, 96) && (size_t)std::max<LONG>(c->synLen, 0) <= maxChars) {
+        if (cr.right - LeftInset(c) >= MulDiv(kPvMinDip, dpi, 96)) {
             nm = DocName(c->edit);
-            kind = diff ? (int)pvDiff : PreviewKind(nm);
+            int want = diff ? (int)pvDiff : PreviewKind(nm);
+            if (want == pvHtml || (size_t)std::max<LONG>(c->synLen, 0) <= maxChars) kind = want;
         }
     }
     if (kind == pvNone) {
         if (c->pvActive) {
             PreviewDeactivate(c);
         }
+        if (c->wv2) Wv2Destroy(c);
         return;
     }
     const bool dm = kind == pvDiff;
     int step = std::max(1, MulDiv(16, dpi, 96));
-    int w = (cr.right - (c->mmActive ? c->mmW * (dm ? 2 : 1) : 0)) / 2 / step * step;
+    int avail = std::max(0, (int)cr.right - LeftInset(c));
+    int w = (avail - (c->mmActive ? c->mmW * (dm ? 2 : 1) : 0)) / 2 / step * step;
+    w = std::max(0, w);
     bool moveMm = dm != c->pvDiffMode;
     const bool modeChanged = moveMm;
     c->pvDiffMode = dm;
@@ -11985,6 +14919,7 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
         c->pvKeep = false;
         c->pvRev = ~0u;
     }
+    if (c->wv2 && kind != pvHtml) Wv2Destroy(c);
     if (dark != c->pvDark) {
         c->pvDark = dark;
         c->pvRev = ~0u;
@@ -11995,7 +14930,7 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
         return;
     }
     if (c->pvDue == 0)
-        c->pvDue = c->pvRev == ~0u ? now : now + kPvDebounceMs + (ULONGLONG)std::max<LONG>(c->synLen, 0) / 500;
+        c->pvDue = c->pvRev == ~0u ? now : now + (kind == pvHtml ? kWv2DebounceMs : kPvDebounceMs) + (ULONGLONG)std::max<LONG>(c->synLen, 0) / 500;
     if (now < c->pvDue) return;
     PreviewBuild(c, kind);
     c->pvKeep = true;
@@ -12114,17 +15049,11 @@ static void BuildProMenu(HWND top, TopCtx* t) {
     t->click = CreatePopupMenu();
     t->panes = CreatePopupMenu();
     t->status = CreatePopupMenu();
+    t->more = CreatePopupMenu();
     AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING | (g_indentEnabled.load() ? MF_CHECKED : 0), kSysCmdIndentId,
-                L"Indent Guides");
-    AppendMenuW(sm, MF_STRING | (g_markersEnabled.load() ? MF_CHECKED : 0), kSysCmdMarkersId,
-                L"Markers");
-    AppendMenuW(sm, MF_STRING | (g_syntaxEnabled.load() ? MF_CHECKED : 0), kSysCmdSyntaxId,
-                kMenuTextSyntax);
-    AppendMenuW(sm, MF_STRING | (g_hScroll.load() ? MF_CHECKED : 0), kSysCmdHScrollId,
-                L"Horizontal Scrolling");
-    AppendMenuW(sm, MF_STRING | (g_maximizeOnOpen.load() ? MF_CHECKED : 0), kSysCmdMaximizeId,
-                L"Maximize on Open");
+    AppendMenuW(sm, MF_STRING, kSysCmdFolderOpenId, kMenuTextOpenFolder);
+    AppendMenuW(sm, MF_STRING | (g_folderEnabled.load() ? MF_CHECKED : 0), kSysCmdFolderTreeId,
+                kMenuTextFolderTree);
     AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId, kMenuText);
     ChoiceItem(t->hl, L"None", kSysCmdHlNoneId);
@@ -12153,6 +15082,17 @@ static void BuildProMenu(HWND top, TopCtx* t) {
     AppendMenuW(sm, MF_STRING | (g_dfDiffOnly.load() ? MF_CHECKED : 0), kSysCmdDfOnlyId,
                 L"Show only changed lines");
     AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(t->more, MF_STRING | (g_indentEnabled.load() ? MF_CHECKED : 0), kSysCmdIndentId,
+                L"Indent Guides");
+    AppendMenuW(t->more, MF_STRING | (g_markersEnabled.load() ? MF_CHECKED : 0), kSysCmdMarkersId,
+                L"Markers");
+    AppendMenuW(t->more, MF_STRING | (g_syntaxEnabled.load() ? MF_CHECKED : 0), kSysCmdSyntaxId,
+                kMenuTextSyntax);
+    AppendMenuW(t->more, MF_STRING | (g_hScroll.load() ? MF_CHECKED : 0), kSysCmdHScrollId,
+                L"Horizontal Scrolling");
+    AppendMenuW(t->more, MF_STRING | (g_maximizeOnOpen.load() ? MF_CHECKED : 0), kSysCmdMaximizeId,
+                L"Maximize on Open");
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->more, L"More");
     for (const SbMenuItem& m : kSbMenuItems)
         AppendMenuW(t->status,
                     MF_STRING | (((m.pro ? g_sbPro.load() : g_sbShown.load()) & m.bit) ? MF_CHECKED : 0),
@@ -12171,11 +15111,13 @@ static void SyncProMenu(HWND top) {
     const bool mm = g_minimapEnabled.load();
     const bool pv = g_previewEnabled.load();
     const bool df = g_diffEnabled.load();
-    CheckId(sm, kSysCmdIndentId, g_indentEnabled.load());
-    CheckId(sm, kSysCmdMarkersId, g_markersEnabled.load());
-    CheckId(sm, kSysCmdSyntaxId, g_syntaxEnabled.load());
-    CheckId(sm, kSysCmdHScrollId, g_hScroll.load());
-    CheckId(sm, kSysCmdMaximizeId, g_maximizeOnOpen.load());
+    CheckId(t->more, kSysCmdIndentId, g_indentEnabled.load());
+    CheckId(t->more, kSysCmdMarkersId, g_markersEnabled.load());
+    CheckId(t->more, kSysCmdSyntaxId, g_syntaxEnabled.load());
+    CheckId(t->more, kSysCmdHScrollId, g_hScroll.load());
+    CheckId(t->more, kSysCmdMaximizeId, g_maximizeOnOpen.load());
+    CheckId(sm, kSysCmdFolderTreeId, g_folderEnabled.load());
+    EnableId(sm, kSysCmdFolderTreeId, !FolderRootGet().empty());
     CheckId(sm, kSysCmdId, nums);
     const int hs = g_highlightStyle.load();
     CheckId(t->hl, kSysCmdHlNoneId, hs == 0);
@@ -12318,9 +15260,27 @@ static bool ProCmd(HWND top, UINT id) {
         case kSysCmdDiffId:
             ToggleDiff();
             break;
+        case kSysCmdFolderOpenId: {
+            std::wstring path;
+            if (PickFolder(top, path)) {
+                FolderRootSet(path);
+                g_folderEnabled = true;
+                Wh_SetStringValue(L"FolderTreeRoot", path.c_str());
+                Wh_SetIntValue(L"FolderTreeVisible", 1);
+            }
+            break;
+        }
+        case kSysCmdFolderTreeId: {
+            if (FolderRootGet().empty()) break;
+            bool n = !g_folderEnabled.load();
+            g_folderEnabled = n;
+            Wh_SetIntValue(L"FolderTreeVisible", n ? 1 : 0);
+            break;
+        }
         default:
             return false;
     }
+    FolderSyncTop(top);
     WakeTop(top);
     return true;
 }
@@ -12341,7 +15301,8 @@ static void RemoveSysItem(HMENU m, TopCtx* t) {
         t->hl = t->click = t->panes = t->status = t->sc = nullptr;
     }
     const UINT ids[] = {kSysCmdIndentId, kSysCmdMarkersId, kSysCmdSyntaxId, kSysCmdHScrollId, kSysCmdMaximizeId,
-                        kSysCmdId, kSysCmdMmBarId, kSysCmdPreviewId, kSysCmdDfFollowId, kSysCmdDfOnlyId};
+                        kSysCmdFolderOpenId, kSysCmdFolderTreeId, kSysCmdId, kSysCmdMmBarId,
+                        kSysCmdPreviewId, kSysCmdDfFollowId, kSysCmdDfOnlyId};
     for (UINT id : ids) DeleteMenu(m, id, MF_BYCOMMAND);
     int cnt = GetMenuItemCount(m);
     while (cnt > 0) {
@@ -12563,6 +15524,13 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         DestroyWindow(c->dfMm);
         c->dfMm = nullptr;
     }
+    if (c->folder) {
+        DestroyWindow(c->folder);
+        c->folder = nullptr;
+    }
+    c->fdW = 0;
+    c->fdPlacement = {};
+    Wv2Destroy(c);
     if (c->preview) {
         SetWindowLongPtrW(c->preview, GWLP_USERDATA, 0);
         DestroyWindow(c->preview);
@@ -12588,6 +15556,7 @@ static void TickNow(EditorCtx* c) {
     WakeTick(c);
     bool prev = c->inMsg;
     c->inMsg = true;
+    FolderSync(c);
     if (c->active || c->mmActive)
         Tick(c);
     else
@@ -13138,7 +16107,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         case WM_SHOWWINDOW: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if ((c->active || c->mmActive || c->pvActive) && c->rectFallback && msg == WM_SIZE)
-                ApplyRect(c, c->active ? c->gutterW : 0, RightInset(c));
+                ApplyRect(c, LeftInset(c), RightInset(c));
             TickNow(c);
             return r;
         }
@@ -13940,6 +16909,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
     g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
+    {
+        bool r = SettingOn(L"PreviewSettings.HtmlRemoteContent");
+        if (g_wv2Remote.exchange(r) != r) g_wv2RemoteEpoch++;  // [keep] open HTML previews rebuild on change
+    }  // [keep] remote content and scripts are opt-in
     g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
@@ -13954,6 +16927,13 @@ static void LoadSettings() {
     g_dfDiffOnly = Wh_GetIntValue(L"DiffOnly", 0) != 0;
     g_sbShown = Wh_GetIntValue(L"StatusShow", kSbAll) & kSbAll;
     g_sbPro = Wh_GetIntValue(L"StatusProShow", 0) & kSbProAll;
+    g_folderEnabled = Wh_GetIntValue(L"FolderTreeVisible", 0) != 0;
+    g_folderWidth = std::clamp(Wh_GetIntValue(L"FolderTreeWidth", 220), 140, 600);
+    std::vector<WCHAR> buf(32768);
+    size_t n = Wh_GetStringValue(L"FolderTreeRoot", buf.data(), buf.size());
+    std::wstring root(buf.data(), n);
+    if (root.empty()) g_folderEnabled = false;
+    FolderRootSet(root);
 }
 
 static EditorCtx* EditorForWindow(HWND w) {
@@ -14019,6 +16999,13 @@ BOOL Wh_ModInit() {
     pc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     pc.lpszClassName = kPreviewClass;
     g_previewClassOk = RegisterClassW(&pc) != 0;
+
+    WNDCLASSW fc{};
+    fc.lpfnWndProc = FolderProc;
+    fc.hInstance = g_hInst;
+    fc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    fc.lpszClassName = kFolderClass;
+    g_folderClassOk = RegisterClassW(&fc) != 0;
 
     WNDCLASSW dc{};
     dc.lpfnWndProc = DiffProc;
@@ -14099,11 +17086,19 @@ void Wh_ModUninit() {
                 },
                 h);
     }
+    // [keep] wait (bounded) for WebView2 to release our COM objects, then free the loaders
+    for (int i = 0; i < 12000 && g_wv2Live.load() > 0; i++) Sleep(10);
+    {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        for (HMODULE m : g_wv2Loaders) FreeLibrary(m);
+        g_wv2Loaders.clear();
+    }
     xu::Shutdown();
     // [keep] unregister only the classes this instance registered, with the same module handle
     if (g_gutterClassOk.load()) UnregisterClassW(kGutterClass, g_hInst);
     if (g_minimapClassOk.load()) UnregisterClassW(kMinimapClass, g_hInst);
     if (g_previewClassOk.load()) UnregisterClassW(kPreviewClass, g_hInst);
+    if (g_folderClassOk.load()) UnregisterClassW(kFolderClass, g_hInst);
     if (g_diffClassOk.load()) UnregisterClassW(kDiffClass, g_hInst);
     if (g_diffMmClassOk.load()) UnregisterClassW(kDiffMmClass, g_hInst);
 }
