@@ -2,9 +2,9 @@
 // @id              explorer-navigation-pane-filter
 // @name            File Explorer Navigation Pane Customizer
 // @name:ru-RU      Настройка панели навигации Проводника
-// @description     Hide or reorder entries and hide individual dividers in the Windows 11 File Explorer navigation pane.
-// @description:ru-RU Меняйте порядок пунктов и скрывайте ненужные пункты и разделители в панели навигации Проводника Windows 11.
-// @version         1.22
+// @description     Hide and reorder entries, hide individual dividers, and customize rows in the Windows 11 File Explorer navigation pane.
+// @description:ru-RU Скрывайте и перемещайте пункты, убирайте отдельные разделители и настраивайте оформление строк в панели навигации Проводника Windows 11.
+// @version         1.23
 // @compilerOptions -lole32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -34,6 +34,8 @@ Explorer. Enable the options you want in **Settings**.
   A number beyond the last entry means the last position. Other entries
   shift to make room. When rules share a position, the first matching rule
   takes it. **Order by list** applies to entries without an assigned position.
+* Use **Font size (points)** to change the navigation pane text size. Set it
+  to 0 to use Explorer's default.
 * Enable **Use custom row effects**, then choose alternating row shading,
   hover, and selection independently. **Hide pin icons on the right** also
   works with the native row appearance.
@@ -57,10 +59,24 @@ windows. Reopen the windows after disabling the mod entirely.
 
 ## Related mods
 
-[Hide Home, Gallery & OneDrive in Explorer](https://windhawk.net/mods/hide-home-gallery-explorer)
-also hides entries by name and rescans the pane periodically. This mod reacts
-to changes in the navigation tree and also lets you reorder entries within each
-group and hide individual dividers.
+This mod lets you arrange entries within each group by name or by exact
+position and choose which individual group dividers remain visible.
+
+* [Hide Home, Gallery & OneDrive in Explorer](https://windhawk.net/mods/hide-home-gallery-explorer)
+  also hides entries by name. It scans periodically. This mod responds to
+  changes in the tree and applies visibility and order together.
+* [Explorer TreeLine Killer](https://windhawk.net/mods/explorer-treeline-killer)
+  hides the separator lines together. This mod lets you keep the dividers
+  that matter to your layout and remove the others.
+* [Explorer TreeItem Tweaker](https://windhawk.net/mods/explorer-treeitem-tweaker)
+  also controls the font size, hover and selection backgrounds, and pin icons.
+  This mod can shade alternating rows in the resulting layout, even with hover
+  and selection effects turned off.
+* [File Explorer navigation pane: thin divider, even padding](https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes)
+  adjusts pane spacing and can fade or hide pin icons. The overlapping option
+  here hides the pins and frees their space in the row.
+
+If you use another mod for a shared option, leave that option off here.
 */
 // ==/WindhawkModReadme==
 
@@ -154,12 +170,18 @@ group and hide individual dividers.
     - stripes: true
       $name: Alternate row shading
       $name:ru-RU: Чередовать фон строк
+      $description: Requires Use custom row effects.
+      $description:ru-RU: Работает, когда включены эффекты строк.
     - hover: true
       $name: Highlight the hovered row
       $name:ru-RU: Подсвечивать строку при наведении
+      $description: Requires Use custom row effects.
+      $description:ru-RU: Работает, когда включены эффекты строк.
     - selection: true
       $name: Highlight the selected row
       $name:ru-RU: Выделять выбранную строку акцентным цветом
+      $description: Requires Use custom row effects.
+      $description:ru-RU: Работает, когда включены эффекты строк.
     - hidePins: false
       $name: Hide pin icons on the right
       $name:ru-RU: Скрывать значки закрепления справа
@@ -931,19 +953,10 @@ void UpdateTooltip(HWND tree, PaneState& state, bool hide) {
 }
 
 void ApplySettings(HWND tree, const Settings& settings);
-bool ApplyQueuedUpdate(HWND tree, bool refresh);
 bool ChangesEntries(UINT message);
 bool AffectsCustomizedEntries(HWND tree, UINT message, LPARAM data, LRESULT result);
 void QueueUpdate(HWND tree, bool refresh = false);
 std::shared_ptr<const Settings> CurrentSettings();
-
-// A synchronous paint can arrive from inside a tree mutation. Only change
-// the tree between mutations, once Explorer has received valid item handles.
-thread_local unsigned g_treeUpdateDepth;
-struct TreeUpdateScope {
-    TreeUpdateScope() { ++g_treeUpdateDepth; }
-    ~TreeUpdateScope() { --g_treeUpdateDepth; }
-};
 
 LRESULT DispatchTreeChange(HWND tree, PaneState& state, UINT message, WPARAM wParam, LPARAM lParam) {
     // Explorer can reapply its native divider metrics during interaction.
@@ -1052,11 +1065,6 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
         auto replaced = DefSubclassProc(tree, message, wParam, pins ? 0 : lParam);
         return previous ? reinterpret_cast<LRESULT>(previous) : replaced;
     }
-    if (!g_treeUpdateDepth &&
-        (message == WM_PAINT || (message == WM_SETREDRAW && wParam)) &&
-        GetPropW(tree, kPendingProperty)) {
-        ApplyQueuedUpdate(tree, false);
-    }
     if (state.rows.hover && (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE)) {
         TVHITTESTINFO hit{};
         if (message == WM_MOUSEMOVE) {
@@ -1099,7 +1107,6 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
         return 0;
     }
     if (ChangesEntries(message)) {
-        TreeUpdateScope updating;
         const bool nativeChange = !state.sorting && !g_layoutWrite;
         if (nativeChange && (message == TVM_SORTCHILDREN || message == TVM_SORTCHILDRENCB)) {
             auto parent = reinterpret_cast<HTREEITEM>(lParam);
@@ -1193,7 +1200,6 @@ PaneState* EnsureState(HWND tree) {
 }
 
 void ApplySettings(HWND tree, const Settings& settings) {
-    TreeUpdateScope updating;
     auto* state = settings.HasCustomization() ? EnsureState(tree) : State(tree);
     if (!state) {
         return;
@@ -1250,7 +1256,8 @@ void QueueUpdate(HWND tree, bool refresh) {
         return;
     }
 
-    // Process the update on the thread that owns the navigation tree.
+    // Let synchronous Explorer operations finish before applying entry rules
+    // on the thread that owns the tree.
     HANDLE marker = reinterpret_cast<HANDLE>(1);
     if (SetPropW(tree, property, marker) &&
         !PostMessageW(tree, g_applyMessage,
