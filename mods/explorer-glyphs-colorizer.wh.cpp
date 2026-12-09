@@ -234,7 +234,11 @@ static size_t g_sourceCount = 0;
 static std::atomic<bool> g_sourceOverflowLogged{false};
 
 static std::mutex g_uiThreadsMutex;
-static std::array<DWORD, 256> g_uiThreads{};
+struct UiThread {
+    DWORD id = 0;
+    HANDLE handle = nullptr;
+};
+static std::array<UiThread, 256> g_uiThreads{};
 static size_t g_uiThreadCount = 0;
 static HANDLE g_watcherStopEvent;
 static HANDLE g_watcherThread;
@@ -532,15 +536,44 @@ static COLORREF CurrentColor(SvgTheme theme) {
         : g_settings.lightAccent.load(std::memory_order_relaxed);
 }
 
-static void RegisterUiThread() {
-    if (g_unloading.load(std::memory_order_acquire)) return;
+// Both tracking mutexes must be held. A thread handle remains tied to the
+// original thread even when Windows reuses its numeric ID.
+static void PruneDeadUiThreadsLocked() {
+    for (size_t i = 0; i < g_uiThreadCount;) {
+        auto& thread = g_uiThreads[i];
+        if (WaitForSingleObject(thread.handle, 0) != WAIT_OBJECT_0) {
+            ++i;
+            continue;
+        }
+        for (size_t j = 0; j < g_sourceCount;) {
+            if (g_sources[j].threadId == thread.id) {
+                g_sources[j] = std::move(g_sources[g_sourceCount - 1]);
+                g_sources[--g_sourceCount] = {};
+            } else {
+                ++j;
+            }
+        }
+        CloseHandle(thread.handle);
+        thread = g_uiThreads[g_uiThreadCount - 1];
+        g_uiThreads[--g_uiThreadCount] = {};
+    }
+}
+
+static bool RegisterUiThread() {
+    if (g_unloading.load(std::memory_order_acquire)) return false;
     DWORD threadId = GetCurrentThreadId();
-    std::lock_guard lock(g_uiThreadsMutex);
-    if (g_unloading.load(std::memory_order_acquire)) return;
+    std::scoped_lock lock(g_uiThreadsMutex, g_sourcesMutex);
+    if (g_unloading.load(std::memory_order_acquire)) return false;
     for (size_t i = 0; i < g_uiThreadCount; ++i)
-        if (g_uiThreads[i] == threadId) return;
-    if (g_uiThreadCount == g_uiThreads.size()) return;
-    g_uiThreads[g_uiThreadCount++] = threadId;
+        if (g_uiThreads[i].id == threadId &&
+            WaitForSingleObject(g_uiThreads[i].handle, 0) == WAIT_TIMEOUT)
+            return true;
+    PruneDeadUiThreadsLocked();
+    if (g_uiThreadCount == g_uiThreads.size()) return false;
+    HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, threadId);
+    if (!thread) return false;
+    g_uiThreads[g_uiThreadCount++] = {threadId, thread};
+    return true;
 }
 
 static bool CaptureSource(muxim::SvgImageSource const& source,
@@ -549,6 +582,7 @@ static bool CaptureSource(muxim::SvgImageSource const& source,
         auto uri = source.UriSource();
         SvgTheme theme = ThemeFromUri(uri);
         if (theme == SvgTheme::None) return false;
+        if (!RegisterUiThread()) return false;
         DWORD threadId = GetCurrentThreadId();
         void* identity = winrt::get_abi(source);
         auto weak = winrt::make_weak(source);
@@ -574,6 +608,15 @@ static bool CaptureSource(muxim::SvgImageSource const& source,
             }
             if (g_sourceCount == g_sources.size()) {
                 lock.unlock();
+                {
+                    std::scoped_lock cleanupLock(g_uiThreadsMutex,
+                                                 g_sourcesMutex);
+                    PruneDeadUiThreadsLocked();
+                }
+                lock.lock();
+            }
+            if (g_sourceCount == g_sources.size()) {
+                lock.unlock();
                 if (!g_sourceOverflowLogged.exchange(true))
                     Wh_Log(L"Tracked glyph limit reached; live color updates may be incomplete");
                 return false;
@@ -586,7 +629,6 @@ static bool CaptureSource(muxim::SvgImageSource const& source,
             tracked.appliedColor = CurrentColor(theme);
             tracked.hasAppliedColor = !fromVisualTree;
         }
-        RegisterUiThread();
         return true;
     } catch (...) {
     }
@@ -711,9 +753,10 @@ static void RefreshOnCurrentThread() {
     if (!hasSources) {
         std::lock_guard lock(g_uiThreadsMutex);
         for (size_t i = 0; i < g_uiThreadCount; ++i) {
-            if (g_uiThreads[i] == threadId) {
+            if (g_uiThreads[i].id == threadId) {
+                CloseHandle(g_uiThreads[i].handle);
                 g_uiThreads[i] = g_uiThreads[g_uiThreadCount - 1];
-                g_uiThreads[--g_uiThreadCount] = 0;
+                g_uiThreads[--g_uiThreadCount] = {};
                 break;
             }
         }
@@ -807,9 +850,10 @@ static void ForEachUiThread(void (*callback)()) {
     std::array<DWORD, 256> threads{};
     size_t count = 0;
     {
-        std::lock_guard lock(g_uiThreadsMutex);
+        std::scoped_lock lock(g_uiThreadsMutex, g_sourcesMutex);
+        PruneDeadUiThreadsLocked();
         count = g_uiThreadCount;
-        for (size_t i = 0; i < count; ++i) threads[i] = g_uiThreads[i];
+        for (size_t i = 0; i < count; ++i) threads[i] = g_uiThreads[i].id;
     }
     for (size_t i = 0; i < count; ++i)
         RunOnUiThread(threads[i], callback);
@@ -847,25 +891,17 @@ static void Wave1PointerPressed_Hook(
 }
 
 static DWORD WINAPI AccentWatcherThread(void*) {
-    try {
-        winrt::init_apartment(winrt::apartment_type::multi_threaded);
-    } catch (...) {
-        return 0;
-    }
-
     HKEY key = nullptr;
     LONG status = RegOpenKeyExW(
         HKEY_CURRENT_USER,
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
         0, KEY_NOTIFY, &key);
     if (status != ERROR_SUCCESS) {
-        winrt::uninit_apartment();
         return 0;
     }
     HANDLE changedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!changedEvent) {
         RegCloseKey(key);
-        winrt::uninit_apartment();
         return 0;
     }
 
@@ -893,7 +929,6 @@ static DWORD WINAPI AccentWatcherThread(void*) {
     }
     CloseHandle(changedEvent);
     RegCloseKey(key);
-    winrt::uninit_apartment();
     return 0;
 }
 
@@ -936,18 +971,18 @@ static void RestoreNativeSources() {
 // On ARM64 the file-read hooks still recolor glyphs when Explorer loads them.
 struct ActiveSymbolSetup {
     ActiveSymbolSetup() {
-        g_symbolSetupActive.fetch_add(1, std::memory_order_acq_rel);
+        g_symbolSetupActive.fetch_add(1);
     }
     ~ActiveSymbolSetup() {
-        if (g_symbolSetupActive.fetch_sub(1, std::memory_order_acq_rel) == 1)
+        if (g_symbolSetupActive.fetch_sub(1) == 1)
             g_symbolSetupActive.notify_all();
     }
 };
 
 static void HookExplorerSymbols(HMODULE module, bool applyNow) {
     ActiveSymbolSetup active;
-    if (g_unloading.load(std::memory_order_acquire) || !module ||
-        g_explorerSymbolsAttempted.exchange(true, std::memory_order_acq_rel))
+    if (g_unloading.load() || !module ||
+        g_explorerSymbolsAttempted.exchange(true))
         return;
     WindhawkUtils::SYMBOL_HOOK fileExplorerExtensionsDllHooks[] = {
         {
@@ -1042,8 +1077,8 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
-    g_unloading.store(true, std::memory_order_release);
-    while (auto active = g_symbolSetupActive.load(std::memory_order_acquire))
+    g_unloading.store(true);
+    while (auto active = g_symbolSetupActive.load())
         g_symbolSetupActive.wait(active);
     if (g_watcherThread) {
         SetEvent(g_watcherStopEvent);
@@ -1068,6 +1103,10 @@ void Wh_ModUninit() {
     }
     {
         std::lock_guard lock(g_uiThreadsMutex);
+        for (size_t i = 0; i < g_uiThreadCount; ++i) {
+            CloseHandle(g_uiThreads[i].handle);
+            g_uiThreads[i] = {};
+        }
         g_uiThreadCount = 0;
     }
 }
