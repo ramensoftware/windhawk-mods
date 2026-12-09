@@ -235,38 +235,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
-    "bluetooth-device-actions": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1796641446427,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796729781875,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "juliazero",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32",
-        "description": "Connect supported Bluetooth devices, and disconnect or remove paired devices directly from Quick Settings.",
-        "github": "https://github.com/juliazero",
-        "include": [
-          "SystemSettings.exe",
-          "ShellHost.exe"
-        ],
-        "name": "Bluetooth Device Actions",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8390",
-      "source": {
-        "sha256": "5f55398f7e19b80b6d2194ce94a61b4f2b10e9f7ac5e4e7f5d9b189a57c6007a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b5bf46f8ec850b2f1493bf801744594dafcf5924/mods/bluetooth-device-actions.wh.cpp"
-      }
-    },
     "center-all-windows": {
       "details": {
         "defaultSorting": 18,

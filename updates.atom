@@ -2,12 +2,49 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-09T11:04:19.000Z</updated>
+    <updated>2026-12-09T12:00:50.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Bluetooth Device Actions 1.0.0]]></title>
+        <id>https://windhawk.net/mods/bluetooth-device-actions#fada07799d2ba3b91966e92080b8ed72ba15d4fb</id>
+        <link href="https://windhawk.net/mods/bluetooth-device-actions"/>
+        <updated>2026-12-09T12:00:50.000Z</updated>
+        <content type="html"><![CDATA[<h1>Bluetooth Device Actions</h1>
+<p>Adds native Connect actions for supported Bluetooth devices, and Disconnect and
+Remove actions for paired devices in Windows 11 Quick Settings, including game
+controllers.</p>
+<p>Click a device to expand its actions, or right-click it to open the context
+menu. Connect is shown only when Windows reports a native connection action;
+Disconnect is shown for connected devices. Both preserve pairing. Remove
+immediately removes the pairing, without a confirmation step.</p>
+<p>The buttons use native Windows controls and localized system labels.</p>
+<p>In Settings &gt; Bluetooth &amp; devices, the mod also exposes Disconnect
+for connected paired non-audio Bluetooth devices. Native actions are unchanged.</p>
+<p><img src="https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp" alt="Expanded Bluetooth device actions and context menu (English-translated
+preview)"></p>
+<p><em>English-language preview adapted from a screenshot.</em></p>
+<h2>Compatibility</h2>
+<p>This mod uses symbol-resolved private Windows interfaces with runtime layout
+checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
+builds may work if the required symbols and layouts are recognized. Some
+Bluetooth devices initiate their own connections; no synthetic SDP or GATT
+connection requests are made. LE disconnect
+uses a private Bluetooth driver request and is enabled when the installed
+bthport.sys matches a recognized request layout. Driver implementations from
+Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
+versions may also work. Unknown layouts are rejected.</p>
+<p>Source and issues:
+<a href="https://github.com/juliazero/Bluetooth-Device-Actions">GitHub</a>.</p>
+]]></content>
+        <author>
+            <name>juliazero</name>
+            <uri>https://github.com/juliazero</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notepad Pro 1.4.0]]></title>
         <id>https://windhawk.net/mods/notepad-pro#48d2d4ecaf31894eaf97f5d0f6098c9263c21634</id>
@@ -608,63 +645,6 @@ size after a display change using an older API, usually older games and such.</p
         <author>
             <name>SharkIT-sys</name>
             <uri>https://github.com/SharkIT-sys</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[VLC Discord Rich Presence 2.0.0]]></title>
-        <id>https://windhawk.net/mods/vlc-discord-rpc#8a1375cdc0bc435305672a01d655a9f57910bc67</id>
-        <link href="https://windhawk.net/mods/vlc-discord-rpc"/>
-        <updated>2026-12-08T15:04:59.000Z</updated>
-        <content type="html"><![CDATA[<p>A major update bringing new customization options, a more convenient experience, and improvements to media detection and cover art handling.</p>
-<h3>✨ What's New</h3>
-<ul>
-<li>
-<p><strong>View Details Button:</strong> Added an optional second button to your Discord status that takes you directly to the matched movie or TV episode on the Media Site.</p>
-</li>
-<li>
-<p><strong>Personalized Easter Eggs:</strong> You can now customize the Media Site's Easter egg with your own Instagram handle and a custom message of up to 80 characters.</p>
-</li>
-<li>
-<p><strong>Windows System Tray Icon:</strong> Added a system tray icon that appears while VLC is running. It provides quick access to Display, Scraper, and Filter settings, along with a shortcut to Windhawk Settings.</p>
-</li>
-<li>
-<p><strong>Smarter Cover Art Sharing:</strong> Added additional image hosting options to make sharing local cover art more reliable. If one hosting service is unavailable, the mod automatically tries another or falls back to finding artwork online.</p>
-</li>
-</ul>
-<h3>🚀 Improvements</h3>
-<ul>
-<li>
-<p><strong>Faster Restarting:</strong> The mod now shuts down and restarts more efficiently, without unnecessarily waiting for ongoing network requests to time out.</p>
-</li>
-<li>
-<p><strong>Better Cached Results:</strong> Media information is now saved more completely, allowing Media Site links to work immediately when loading previously detected content from the local cache.</p>
-</li>
-<li>
-<p><strong>Improved Cover Art Support:</strong> Preserves the original image format when uploading cover art, including JPG, PNG, WebP, GIF, and BMP. Also reduces unnecessary file reads during the upload process.</p>
-</li>
-<li>
-<p><strong>Better Diagnostics:</strong> Improved logging to make it easier to identify issues with media detection, artwork uploads, and network connections.</p>
-</li>
-</ul>
-<h3>🛠️ Bug Fixes</h3>
-<ul>
-<li>
-<p><strong>Fixed Cover Art Upload Failures:</strong> Fixed an issue where local cover art uploads could fail when the primary image hosting service was unavailable or blocked by DNS.</p>
-</li>
-<li>
-<p><strong>More Accurate Connection Errors:</strong> Improved error reporting when connecting to VLC's Web Interface, making connection issues easier to diagnose.</p>
-</li>
-<li>
-<p><strong>Improved TMDB Connectivity:</strong> Added an alternative API address to help resolve connectivity issues with TMDB in certain regions.</p>
-</li>
-</ul>
-<h3>⚠️ Compatibility Notice</h3>
-<p><strong>Windhawk 2.0 or newer is required for the Windows System Tray Icon feature.</strong></p>
-<p>Users running older versions of Windhawk can continue using the mod, but this feature will not be available until Windhawk is updated to version 2.0 or newer.</p>
-]]></content>
-        <author>
-            <name>ciizerr</name>
-            <uri>https://github.com/ciizerr</uri>
         </author>
     </entry>
 </feed>

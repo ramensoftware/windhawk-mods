@@ -1688,6 +1688,34 @@
         "version": "1.4.0"
       }
     },
+    "bluetooth-device-actions": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796817650000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796817650000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "juliazero",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lbthprops -luser32 -lshlwapi -lshell32",
+        "description": "Connect supported Bluetooth devices, and disconnect or remove paired devices directly from Quick Settings.",
+        "github": "https://github.com/juliazero",
+        "include": [
+          "SystemSettings.exe",
+          "ShellHost.exe"
+        ],
+        "name": "Bluetooth Device Actions",
+        "version": "1.0.0"
+      }
+    },
     "bluetooth-no-sleep": {
       "details": {
         "defaultSorting": 936,

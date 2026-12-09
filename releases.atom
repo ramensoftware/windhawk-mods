@@ -2,12 +2,49 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-09T11:04:13.000Z</updated>
+    <updated>2026-12-09T12:00:50.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Bluetooth Device Actions 1.0.0]]></title>
+        <id>https://windhawk.net/mods/bluetooth-device-actions#fada07799d2ba3b91966e92080b8ed72ba15d4fb</id>
+        <link href="https://windhawk.net/mods/bluetooth-device-actions"/>
+        <updated>2026-12-09T12:00:50.000Z</updated>
+        <content type="html"><![CDATA[<h1>Bluetooth Device Actions</h1>
+<p>Adds native Connect actions for supported Bluetooth devices, and Disconnect and
+Remove actions for paired devices in Windows 11 Quick Settings, including game
+controllers.</p>
+<p>Click a device to expand its actions, or right-click it to open the context
+menu. Connect is shown only when Windows reports a native connection action;
+Disconnect is shown for connected devices. Both preserve pairing. Remove
+immediately removes the pairing, without a confirmation step.</p>
+<p>The buttons use native Windows controls and localized system labels.</p>
+<p>In Settings &gt; Bluetooth &amp; devices, the mod also exposes Disconnect
+for connected paired non-audio Bluetooth devices. Native actions are unchanged.</p>
+<p><img src="https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp" alt="Expanded Bluetooth device actions and context menu (English-translated
+preview)"></p>
+<p><em>English-language preview adapted from a screenshot.</em></p>
+<h2>Compatibility</h2>
+<p>This mod uses symbol-resolved private Windows interfaces with runtime layout
+checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
+builds may work if the required symbols and layouts are recognized. Some
+Bluetooth devices initiate their own connections; no synthetic SDP or GATT
+connection requests are made. LE disconnect
+uses a private Bluetooth driver request and is enabled when the installed
+bthport.sys matches a recognized request layout. Driver implementations from
+Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
+versions may also work. Unknown layouts are rejected.</p>
+<p>Source and issues:
+<a href="https://github.com/juliazero/Bluetooth-Device-Actions">GitHub</a>.</p>
+]]></content>
+        <author>
+            <name>juliazero</name>
+            <uri>https://github.com/juliazero</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Classic This PC folders 0.3]]></title>
         <id>https://windhawk.net/mods/this-pc-classic-folders#1d1dfbde3d2d5ff6a81c6b66d393d80c9a080fd8</id>
@@ -881,172 +918,6 @@ in File Explorer and on the desktop.</li>
         <author>
             <name>akilluminati47</name>
             <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MacOS Widgets 1.0.0]]></title>
-        <id>https://windhawk.net/mods/macos-widgets#0126ea8df450c50da9fa40dd1e12d91c7606af2b</id>
-        <link href="https://windhawk.net/mods/macos-widgets"/>
-        <updated>2026-12-06T16:05:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>MacOS Widgets</h1>
-<p>macOS 27-style desktop widgets for Windows 11, with the same themes and the same Liquid Glass as Siri Plus Launchpad.</p>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/preview.webp" alt="MacOS Widgets: the themes"></p>
-<p><a href="https://github.com/brideinflame-rgb/Mac-OS-Widgets/blob/main/screenshots/demo.mp4">Watch the full demo video</a></p>
-<p>The widgets run in their own Windhawk process, not inside Explorer: a problem in them can never take the taskbar or the
-desktop down.</p>
-<h2>Widgets</h2>
-<p>In up to four sizes (small, medium, large and extra large, a portrait size as in macOS 27):</p>
-<ul>
-<li><strong>Clock</strong>: time and date, with hands, digital or both (right-click the Clock).</li>
-<li><strong>Weather</strong>: temperature now, the next hours and the next days (Open-Meteo, no API key). The moon at night. A click on
-it the first time asks for your city.</li>
-<li><strong>Music</strong>: what's playing, with the cover, previous / play-pause / next. A click opens the player.</li>
-<li><strong>System</strong>: CPU, GPU, memory and drive C:; the large size adds memory and disk in GB, processors and processes.</li>
-<li><strong>Calendar</strong>: today, the month and the next events from iCal links or .ics files (right-click &gt; Import Calendar).</li>
-<li><strong>World Clock</strong>: up to 4 cities.</li>
-<li><strong>Sunrise</strong>: sunrise and sunset in the Weather city.</li>
-<li><strong>Batteries</strong>: the PC's battery and those of Bluetooth devices that report it to Windows.</li>
-<li><strong>Network</strong>: download and upload right now, and the last minute.</li>
-<li><strong>Photos</strong>: a photo from the OneDrive Pictures folder, changed every 20 minutes.</li>
-<li><strong>Notifications</strong>: the notifications that reach Windows (WhatsApp, Instagram, Outlook...).</li>
-<li><strong>Notes</strong>: write right in the widget (+ creates one, a click opens a note to edit; the first line is the title). They're
-saved by themselves as .txt files in Documents\MacOS Widgets\Notes.</li>
-<li><strong>Reminders</strong>: + writes a new one (Enter starts the next), a click on the text edits it, the circle checks it off. They're
-kept one per line in Documents\MacOS Widgets\Reminders.txt.</li>
-<li><strong>Shortcuts</strong>: apps (Store apps too), folders and sites one click away, chosen from a list.</li>
-<li><strong>Stocks</strong>: stocks, indexes, currencies and crypto (Yahoo Finance's public data).</li>
-<li><strong>News</strong>: headlines with their covers from any site or RSS feed, newest first. The mouse wheel goes through them.</li>
-<li><strong>Screen Time</strong>: how long you spent in each app today, counted while the widget is on (Store apps that run in a frame
-window count together as &quot;Application Frame Host&quot;).</li>
-<li><strong>Sensors</strong>: CPU and GPU temperatures, usage, clock, memory, fan, power, disk and network, live; you choose what goes in
-each slot. CPU temperature and power need LibreHardwareMonitor running.</li>
-<li><strong>Home</strong>: lights, plugs, scenes and sensors from Home Assistant (which brings together SmartThings, Matter and the device
-brands); a tap turns them on and off. Favorites are chosen from a list.</li>
-</ul>
-<p>Clock, Weather, Music and System start on; the others are turned on by right-clicking any widget or in Settings &gt; Widgets.</p>
-<p>The notes and reminders folder (Documents\MacOS Widgets, or the one chosen in the settings) is only created when the first
-note or reminder is saved. It's yours: it stays when the mod is disabled or removed.</p>
-<h2>Themes (the ones of Siri Plus)</h2>
-<table>
-<thead>
-<tr>
-<th style="text-align:center"></th>
-<th style="text-align:center"></th>
-<th style="text-align:center"></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro.jpg" alt="Glass"> Glass</td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-liquido.jpg" alt="Liquid glass"> Liquid glass</td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-vidro-personalizado.jpg" alt="Custom glass"> Custom glass</td>
-</tr>
-<tr>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-claro.jpg" alt="Light"> Light</td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-degrade-siri.jpg" alt="Siri gradient"> Siri gradient</td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-escuro.jpg" alt="Dark"> Dark</td>
-</tr>
-<tr>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-Widgets/main/screenshots/theme-oled.jpg" alt="OLED"> OLED</td>
-<td style="text-align:center"></td>
-<td style="text-align:center"></td>
-</tr>
-</tbody>
-</table>
-<p>Each theme keeps its own values (transparency, blur, refraction, effects and colors); &quot;Restore default theme&quot; brings the
-chosen one back to how it comes.</p>
-<h2>Settings</h2>
-<p>Right-click any widget &gt; MacOS Widgets Settings…: a window in the style of Siri Plus, with sections on the side (one for
-each widget that has settings), search and cards. Everything is also in Windhawk's Settings tab.</p>
-<h2>Languages</h2>
-<p>Português, English, Español, Français, Deutsch, Italiano and 中文（简体）. &quot;Automatic&quot; follows the language of Windows;
-another one can be chosen in Settings &gt; Language. Dates and weekdays change with it.</p>
-<h2>Backup</h2>
-<p>Settings &gt; Backup and defaults: &quot;Back up…&quot; saves to a file all the settings (of every theme), the widgets that are on,
-their sizes and places; &quot;Restore backup…&quot; brings everything back, on this PC or another.</p>
-<h2>Live glass</h2>
-<p>The glass is made by the mod from a picture of what is behind the widget, as in Siri Plus. With &quot;Live glass&quot; on, the glass
-follows what changes behind it, up to 20 times a second and only where something changed (Windows' Desktop Duplication),
-and follows the widget while you drag it: videos and animated wallpapers show in the glass. Off, the glass uses a still
-picture of the wallpaper and the icons, taken again when the wallpaper changes (animated-wallpaper apps such as Wallpaper
-Engine included), and is lighter; the widgets then also show in screenshots. With an animated-wallpaper app running,
-the glass is read from the screen when the active window changes and every 2 seconds: at those instants the widgets
-are left out of screen captures and recordings for a fraction of a second.</p>
-<h2>Network access</h2>
-<p>Nothing is sent anywhere unless a widget that needs it is on. No API keys, no accounts, no telemetry; TLS certificate checks
-are never turned off.</p>
-<table>
-<thead>
-<tr>
-<th>Host</th>
-<th>What is sent</th>
-<th>When</th>
-<th>Turned off by</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>api.open-meteo.com</td>
-<td>The latitude and longitude of your city</td>
-<td>Every 15 minutes, on every settings change, and after a failed try again in 30 seconds, then 1, 2, 4… up to 15 minutes</td>
-<td>Weather and Sunrise both off (and nothing is asked before a city is chosen)</td>
-</tr>
-<tr>
-<td>geocoding-api.open-meteo.com</td>
-<td>The city name you type</td>
-<td>Only when you search for a city in the settings window</td>
-<td>—</td>
-</tr>
-<tr>
-<td>query1.finance.yahoo.com</td>
-<td>The stock symbols, one request each</td>
-<td>Every 5 minutes</td>
-<td>Stocks widget off (off by default)</td>
-</tr>
-<tr>
-<td>The news sites you add</td>
-<td>Nothing beyond the request</td>
-<td>Every 15 minutes. When an address is a page and not a feed, finding its feed takes up to 10 more requests: the feeds the page announces, links on the page that look like feeds (these can be on other hosts) and the usual places on the site (/feed, /rss, /rss.xml, /feed.xml, /index.xml, /atom.xml, /rss/&lt;site&gt;/). That happens the first time, again an hour after no feed was found, and again if the feed found goes 30 days without a story. A site that doesn't answer is left alone for 1, 2, 4… up to 60 minutes, and no other addresses are tried on it</td>
-<td>News widget off (off by default; no sites until you add them)</td>
-</tr>
-<tr>
-<td>The hosts the feeds name for their cover images</td>
-<td>Nothing beyond the request</td>
-<td>Up to 30 images after each news update</td>
-<td>News widget off</td>
-</tr>
-<tr>
-<td>Your calendar links</td>
-<td>The link itself, which for a private iCal address includes its secret token</td>
-<td>Every 15 minutes</td>
-<td>Calendar widget off (off by default)</td>
-</tr>
-<tr>
-<td>Your Home Assistant</td>
-<td>Your access token (<code>Authorization: Bearer</code>)</td>
-<td>The entities on the widget every 5 seconds, one small request each, and the whole list every 5 minutes or when the favorites picker opens (every minute while it doesn't answer); a request on each tap</td>
-<td>Home widget off (off by default) or no token</td>
-</tr>
-</tbody>
-</table>
-<p>The default Home Assistant address is <code>http://homeassistant.local:8123</code>: on plain http the token travels unencrypted over your
-network. Use an <code>https://</code> address if your Home Assistant has one.</p>
-<p>A click on a news story opens it in the browser; only <code>http://</code> and <code>https://</code> links are opened.</p>
-<h2>Use</h2>
-<ul>
-<li>Drag a widget: a glass outline shows the grid cell where it will go, and it snaps into it when released.</li>
-<li>Right-click: size, Edit Location, Remove Widget, show/hide each widget, Arrange Widgets (puts all of them in order, the
-biggest first, without leaving any out) and the Settings.</li>
-<li>The widgets stay right above the desktop: Win+D doesn't hide them.</li>
-</ul>
-<hr>
-<h2>Support the project</h2>
-<p>If you enjoy MacOS Widgets, you can support its development with a Pix donation:</p>
-<p><strong><a href="https://livepix.gg/kurokobr">Donate with LivePix (Pix)</a></strong></p>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
         </author>
     </entry>
 </feed>
