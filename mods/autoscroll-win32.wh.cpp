@@ -6,7 +6,7 @@
 // @description     Enables browser-style middle-mouse autoscroll in Win32 applications. Compatible with Smooth Scroll Win32.
 // @description:pt  Ativa rolagem automatica com o botao do meio (estilo navegador) em aplicativos Win32. Compativel com Smooth Scroll Win32.
 // @description:es  Activa el desplazamiento automatico con el boton central del raton (estilo navegador) en aplicaciones Win32. Compatible con Smooth Scroll Win32.
-// @version         1.0.2.1
+// @version         1.0.3
 // @author          DanIsOnGit
 // @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
@@ -24,10 +24,6 @@
 
 Simulates browser-style autoscroll (middle mouse button) in Win32 applications
 such as File Explorer, with a WinUI-style visual indicator at the scroll origin.
-
-## Changelog - 1.0.2
-1. Fixed possible explorer.exe crash on startup.
-2. Fixed inverted horizontal scrolling.
 
 ### How to use
 
@@ -146,9 +142,9 @@ de la configuracion del mod en Windhawk bajo "Include processes".
   $name: Toggle Mode
   $name:pt: Modo Alternado
   $name:es: Modo Alternado
-  $description: Click to start scrolling, click again to stop. Default is hold mode (release to stop).
-  $description:pt: Clique para iniciar a rolagem, clique novamente para parar. Padrao e modo de segurar (soltar para parar).
-  $description:es: Clic para iniciar el desplazamiento, clic de nuevo para detener. Predeterminado es modo de mantener presionado.
+  $description: Click to start scrolling, click again to stop. Default is hold mode (release to stop). In toggle mode the middle click is always consumed, so middle-click actions (e.g. open folder in new tab) stop working.
+  $description:pt: Clique para iniciar a rolagem, clique novamente para parar. Padrao e modo de segurar (soltar para parar). No modo alternado o clique do meio e sempre consumido, entao acoes do clique do meio (ex. abrir pasta em nova aba) deixam de funcionar.
+  $description:es: Clic para iniciar el desplazamiento, clic de nuevo para detener. Predeterminado es modo de mantener presionado. En modo alternado el clic central siempre se consume, por lo que las acciones del clic central (ej. abrir carpeta en nueva pestana) dejan de funcionar.
 - blockMiddleRelease: false
   $name: Block Middle Button Release
   $name:pt: Bloquear Soltura do Botao do Meio
@@ -162,10 +158,12 @@ de la configuracion del mod en Windhawk bajo "Include processes".
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <cstring>
 #include <thread>
 
 // ===========================================================================
@@ -245,12 +243,33 @@ static void ScrollThreadProc() {
             HWND hwnd = g_targetHwnd.load(std::memory_order_acquire);
             if (!hwnd) break;  // gesture ended
 
-            if (!IsWindow(hwnd)) {
+            // End the gesture from this thread when:
+            //  - the target window is gone (closed, or the view was recreated);
+            //  - another process took the foreground (Alt+Tab etc.). The
+            //    message hooks can't see this: WM_ACTIVATEAPP is a sent
+            //    message and never passes through Peek/DispatchMessage;
+            //  - hold mode, but the middle button is no longer down (a missed
+            //    WM_MBUTTONUP, e.g. released over another process's window).
+            bool endGesture = !IsWindow(hwnd);
+            if (!endGesture) {
+                HWND fg = GetForegroundWindow();
+                DWORD fgPid = 0;
+                if (fg) GetWindowThreadProcessId(fg, &fgPid);
+                endGesture = fg && fgPid != GetCurrentProcessId();
+            }
+            if (!endGesture && !g_toggleMode.load(std::memory_order_relaxed))
+                endGesture = !(GetAsyncKeyState(VK_MBUTTON) & 0x8000);
+            if (endGesture) {
                 HWND expected = hwnd;
-                g_targetHwnd.compare_exchange_strong(
-                    expected, nullptr,
-                    std::memory_order_release,
-                    std::memory_order_relaxed);
+                // Only hide if the gesture we are ending is still the current
+                // one (a new gesture may have started meanwhile).
+                if (g_targetHwnd.compare_exchange_strong(
+                        expected, nullptr,
+                        std::memory_order_release,
+                        std::memory_order_relaxed)) {
+                    HWND ind = g_indicatorHwnd.load(std::memory_order_acquire);
+                    if (ind) PostMessageW(ind, WM_IND_HIDE, 0, 0);
+                }
                 break;
             }
 
@@ -358,10 +377,10 @@ static void StopAutoscroll() {
 }
 
 // ===========================================================================
-// Message handler -- shared across all four Get/Peek/Dispatch hooks.
+// Message handler -- shared across the Peek/Dispatch hooks.
 //
 // Returns true if the message was consumed and must be suppressed.
-// When called from a GetMessage/PeekMessage hook the caller nullifies the
+// When called from a PeekMessage hook the caller nullifies the
 // message; when called from a DispatchMessage hook the caller returns 0.
 // The WM_NULL produced by the former prevents double-processing in the latter.
 // ===========================================================================
@@ -451,10 +470,8 @@ static bool HandleMsg(const MSG* pMsg) {
         }
         break;
 
-    // App deactivation: cancel.
-    case WM_ACTIVATEAPP:
-        if (isActive && !pMsg->wParam) StopAutoscroll();
-        break;
+    // App deactivation is handled by the scroll thread (foreground check):
+    // WM_ACTIVATEAPP is a sent message and never reaches these hooks.
 
     default:
         break;
@@ -462,14 +479,6 @@ static bool HandleMsg(const MSG* pMsg) {
     return false;
 }
 
-// ===========================================================================
-// GetMessageW / GetMessageA hooks
-//
-// First point of access for any message in a standard Win32 message loop.
-// Covering these catches apps that handle messages inline without calling
-// DispatchMessage (rare but valid Win32 pattern).
-// We nullify consumed messages so the paired DispatchMessage hook is a no-op.
-// ===========================================================================
 // ===========================================================================
 // PeekMessageW / PeekMessageA hooks
 //
@@ -483,7 +492,7 @@ static bool HandleMsg(const MSG* pMsg) {
 // Only act when PM_REMOVE is set -- PM_NOREMOVE is a non-destructive peek
 // and the message will be seen again.
 // ===========================================================================
-using PeekMessageW_t = BOOL(WINAPI*)(LPMSG, HWND, UINT, UINT, UINT);
+using PeekMessageW_t = decltype(&PeekMessageW);
 static PeekMessageW_t g_origPeekMessageW = nullptr;
 
 BOOL WINAPI PeekMessageW_Hook(
@@ -495,7 +504,7 @@ BOOL WINAPI PeekMessageW_Hook(
     return ret;
 }
 
-using PeekMessageA_t = BOOL(WINAPI*)(LPMSG, HWND, UINT, UINT, UINT);
+using PeekMessageA_t = decltype(&PeekMessageA);
 static PeekMessageA_t g_origPeekMessageA = nullptr;
 
 BOOL WINAPI PeekMessageA_Hook(
@@ -517,7 +526,7 @@ BOOL WINAPI PeekMessageA_Hook(
 // PeekMessage hook has already nullified the message to WM_NULL, in which
 // case HandleMsg returns false immediately -- no double-processing.
 // ===========================================================================
-using DispatchMessageW_t = LRESULT(WINAPI*)(const MSG*);
+using DispatchMessageW_t = decltype(&DispatchMessageW);
 static DispatchMessageW_t g_origDispatchMessageW = nullptr;
 
 LRESULT WINAPI DispatchMessageW_Hook(const MSG* pMsg) {
@@ -526,7 +535,7 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* pMsg) {
     return g_origDispatchMessageW(pMsg);
 }
 
-using DispatchMessageA_t = LRESULT(WINAPI*)(const MSG*);
+using DispatchMessageA_t = decltype(&DispatchMessageA);
 static DispatchMessageA_t g_origDispatchMessageA = nullptr;
 
 LRESULT WINAPI DispatchMessageA_Hook(const MSG* pMsg) {
@@ -1080,30 +1089,28 @@ static void LoadSettings() {
 // Windhawk lifecycle
 // ===========================================================================
 
-// Helper: hook a function, log on failure, optionally treat as non-fatal.
-static bool HookFn(void* target, void* hook, void** orig,
-                   const wchar_t* name, bool fatal = false) {
-    if (Wh_SetFunctionHook(target, hook, orig)) return true;
+// Helper: type-safe hook (signature checked at compile time), logs failure.
+template <typename Fn>
+static bool HookFn(Fn* target, Fn* hook, Fn** orig, const wchar_t* name) {
+    if (WindhawkUtils::SetFunctionHook(target, hook, orig)) return true;
     Wh_Log(L"autoscroll: failed to hook %s", name);
-    if (!fatal) *orig = nullptr;
-    return !fatal;
+    return false;
 }
 
 BOOL Wh_ModInit() {
     LoadSettings();
 
-    // PeekMessage hooks (PeekMessage-driven loops)
-    HookFn((void*)PeekMessageW, (void*)PeekMessageW_Hook,
-           (void**)&g_origPeekMessageW, L"PeekMessageW");
-    HookFn((void*)PeekMessageA, (void*)PeekMessageA_Hook,
-           (void**)&g_origPeekMessageA, L"PeekMessageA");
+    // PeekMessage hooks (PeekMessage-driven loops). Optional: on failure the
+    // call is simply not hooked.
+    HookFn(PeekMessageW, PeekMessageW_Hook, &g_origPeekMessageW, L"PeekMessageW");
+    HookFn(PeekMessageA, PeekMessageA_Hook, &g_origPeekMessageA, L"PeekMessageA");
 
     // DispatchMessage hooks (primary interception point -- fatal if unavailable)
-    if (!HookFn((void*)DispatchMessageW, (void*)DispatchMessageW_Hook,
-                (void**)&g_origDispatchMessageW, L"DispatchMessageW", true))
+    if (!HookFn(DispatchMessageW, DispatchMessageW_Hook,
+                &g_origDispatchMessageW, L"DispatchMessageW"))
         return FALSE;
-    HookFn((void*)DispatchMessageA, (void*)DispatchMessageA_Hook,
-           (void**)&g_origDispatchMessageA, L"DispatchMessageA");
+    HookFn(DispatchMessageA, DispatchMessageA_Hook,
+           &g_origDispatchMessageA, L"DispatchMessageA");
 
     return TRUE;
 }
@@ -1131,23 +1138,34 @@ static void JoinAndDeleteThread(std::thread*& p) {
     p = nullptr;
 }
 
+// Stops the indicator thread and waits for it to exit. The thread publishes
+// g_indicatorHwnd only after its window exists, so a single WM_CLOSE could be
+// missed if the thread is still starting; keep posting WM_CLOSE until the
+// thread is gone (also covers a window created after this call starts, and a
+// thread that already exited after a failed init).
+static void StopIndicatorThread() {
+    if (!g_indicatorThread) return;
+    HANDLE thread = g_indicatorThread->native_handle();
+    while (WaitForSingleObject(thread, 50) == WAIT_TIMEOUT) {
+        HWND ind = g_indicatorHwnd.load(std::memory_order_acquire);
+        if (ind) PostMessageW(ind, WM_CLOSE, 0, 0);
+    }
+    JoinAndDeleteThread(g_indicatorThread);
+}
+
 void Wh_ModSettingsChanged() {
     StopAutoscroll();
     LoadSettings();
 
-    bool show = g_showIndicator.load(std::memory_order_relaxed);
-    HWND ind  = g_indicatorHwnd.load(std::memory_order_acquire);
-
-    if (!show && ind) {
-        // Indicator is running but should be off: close and join the thread.
-        // WM_CLOSE → DestroyWindow → PostQuitMessage exits GetMessage quickly.
-        PostMessageW(ind, WM_CLOSE, 0, 0);
-        JoinAndDeleteThread(g_indicatorThread);
-    } else if (show && !ind) {
-        // Indicator should be on but thread is not running: start it.
-        // Join the previous (already-exited) thread handle before replacing.
-        JoinAndDeleteThread(g_indicatorThread);
-        g_indicatorThread = new std::thread(IndicatorThreadProc);
+    if (!g_showIndicator.load(std::memory_order_relaxed)) {
+        StopIndicatorThread();
+    } else if (!g_indicatorHwnd.load(std::memory_order_acquire)) {
+        // Indicator should be on but has no window: the thread is either
+        // not running, failed init, or still starting. Stop whatever is
+        // there, then start a fresh one.
+        StopIndicatorThread();
+        if (g_scrollEvent)  // same precondition as Wh_ModAfterInit
+            g_indicatorThread = new std::thread(IndicatorThreadProc);
     }
 }
 
@@ -1155,7 +1173,6 @@ void Wh_ModBeforeUninit() {
     StopAutoscroll();
     HWND ind = g_indicatorHwnd.load(std::memory_order_acquire);
     if (ind) PostMessageW(ind, WM_CLOSE, 0, 0);
-
 }
 
 void Wh_ModUninit() {
@@ -1163,10 +1180,5 @@ void Wh_ModUninit() {
     if (g_scrollEvent) SetEvent(g_scrollEvent);  // unblock idle scroll thread
     JoinAndDeleteThread(g_scrollThread);
     if (g_scrollEvent) { CloseHandle(g_scrollEvent); g_scrollEvent = nullptr; }
-    JoinAndDeleteThread(g_indicatorThread);
-
-    g_origPeekMessageW     = nullptr;
-    g_origPeekMessageA     = nullptr;
-    g_origDispatchMessageW = nullptr;
-    g_origDispatchMessageA = nullptr;
+    StopIndicatorThread();
 }
