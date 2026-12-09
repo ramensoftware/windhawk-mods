@@ -15,16 +15,14 @@
 /*
 # Win Lock
 
-**Win Lock** lets you lock **apps, files, and folders** directly from Windows with a **Password**, **PIN**, or **Windows Hello (Fingerprint / Face / PIN)** — instantaneously, without encrypting or copying your files.
-
+**Win Lock** lets you lock **apps, files, and folders** with a **Password** / **PIN** / **Windows Hello (Fingerprint / Face / PIN)** instantly.
 ![Win Lock Demo](https://raw.githubusercontent.com/deepak-raven/Windhawk-mod/main/demo.gif)
 
 > **Compatibility:** Tested only on **Windows 11 (64-bit)**. If you have tested it on **Windows 10** and want to share feedback or report issues, please open an issue on the [GitHub Issues page](https://github.com/deepak-raven/Windhawk-mod/issues).
 
 ## Features
-- **Lock anything in one click:** Right-click any item and choose **Lock App**, **Lock Folder**, **Lock Image**, **Lock Video**, **Lock Audio**, **Lock Document**, or **Lock File** (or press **`Ctrl+Alt+L`** in File Explorer / Desktop).
+- **Lock anything in one click:** Right-click any item and choose **Lock**(or press **`Ctrl+Alt+L`** in File Explorer / Desktop).
 - **Works where you open apps:** Protects apps across **File Explorer**, **Desktop**, **Taskbar**, **Start Menu**, and optionally **Windows Search** (enable in settings and restart your PC).
-- **Instant lock & unlock:** No waiting or disk copying — even huge folders or videos lock and unlock immediately.
 - **Smart auto re-lock (`Lock behaviour`):**
   - **Lock on closing the file/process (Default):** Unlocks and opens the item, then automatically re-locks it when you close it.
   - **Lock on idle and lock screen:** Automatically re-locks open items when you lock Windows (`Win+L`) or after an idle timeout.
