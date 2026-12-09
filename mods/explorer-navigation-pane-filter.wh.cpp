@@ -1604,21 +1604,21 @@ void EnsureNamespaceHooks() {
 
     // The custom draw callback identifies the window even with a buffered DC.
     const WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
-        {{L"?_OnCDNotify@CNscTree@@AEAA_JPEAUtagNMCUSTOMDRAWINFO@@@Z"},
+        {{L"private: __int64 __cdecl CNscTree::_OnCDNotify("
+          L"struct tagNMCUSTOMDRAWINFO *)"},
          &g_namespaceCustomDraw, NamespaceCustomDrawHook, true},
-        {{L"?DrawDivider@CNscTree@@AEAAXPEAUHDC__@@PEAU_TREEITEM@@@Z"},
+        {{L"private: void __cdecl CNscTree::DrawDivider("
+          L"struct HDC__ *,struct _TREEITEM *)"},
          &g_namespaceDrawDivider, NamespaceDrawDividerHook, true},
-        {{L"?_GetFullIDList@CNscTree@@AEAAPEAU_ITEMIDLIST_ABSOLUTE@@PEAUHWND__@@PEAU_TREEITEM@@@Z"},
+        {{L"private: struct _ITEMIDLIST_ABSOLUTE * __cdecl "
+          L"CNscTree::_GetFullIDList(struct HWND__ *,struct _TREEITEM *)"},
          &g_fullIdList, nullptr, true},
-        {{L"?v_WndProc@CNscTree@@EEAA_JPEAUHWND__@@I_K_J@Z"},
+        {{L"private: virtual __int64 __cdecl CNscTree::v_WndProc("
+          L"struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
          &g_namespaceWndProc, NamespaceWndProcHook, true},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
     if (!WindhawkUtils::HookSymbols(g_explorerFrame, explorerFrameDllHooks,
-                                   std::size(explorerFrameDllHooks),
-                                   &options) ||
+                                   std::size(explorerFrameDllHooks)) ||
         !Wh_ApplyHookOperations()) {
         Wh_Log(L"Explorer namespace hooks are unavailable");
     }
