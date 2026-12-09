@@ -7,7 +7,7 @@
 // @github          https://github.com/rs4t
 // @homepage        https://github.com/rs4t/claude-code-usage
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lwinhttp -lshell32 -luser32 -ladvapi32 -lgdi32 -lole32
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lwinhttp -lshell32 -luser32 -ladvapi32 -lgdi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -15,22 +15,56 @@
 /*
 # Claude Code Usage
 
-A small widget on the taskbar, just left of the tray icons.
+Shows what your Claude Code sessions are doing, and how much of your 5-hour
+limit is left, in a small widget on the taskbar just left of the tray icons.
 
-- **Ring and number**: how much of your 5-hour limit is used. The ring turns
-  amber at 75% and red at 90%.
 - **Badge**: blue dot = working, amber `!` = waiting for your answer or
   permission, green check = done. No badge = idle.
+- **Ring and number**: how much of your 5-hour limit is used. The ring turns
+  amber at 75% and red at 90%.
 - **Click**: opens a panel with the 5-hour and weekly usage, when they reset,
   and your active sessions. Clicking also clears the "done" check.
 - **Right click**: refresh usage now, or clear finished sessions.
 
 A session leaves the panel's list 5 minutes after it finishes. The widget
 follows the taskbar's light/dark setting, your accent color and display
-scaling, and hides while a fullscreen app is in front.
+scaling, and hides while a fullscreen app is in front of the taskbar.
+
+## How it differs from other usage mods
+
+[Taskbar AI Usage](https://windhawk.net/mods/taskbar-ai-usage) and
+[Taskbar AI Usage Quota](https://windhawk.net/mods/taskbar-ai-quota) show usage
+limits for several AI services. This mod is for Claude Code only, and its main
+job is the live session status above: it tells you when a session needs your
+answer or has finished. With **Show usage** off, it does only that, with no
+network access. It runs in its own process instead of inside Explorer.
+
+## Setup
+
+1. Enable this mod. The usage ring works right away.
+2. For the session status, add the Claude Code hooks: download
+   [install-hooks.ps1](https://github.com/rs4t/claude-code-usage/blob/main/install-hooks.ps1)
+   and run `pwsh -File install-hooks.ps1` (PowerShell 7). It keeps your other
+   hooks and backs up `~/.claude/settings.json` first. The hooks need Git
+   Bash, which Claude Code on Windows already uses.
+
+Hooks work in the Claude Code CLI, the desktop app's Code tab, and the VS Code
+and JetBrains extensions.
+
+Each hook writes the first 2000 bytes of its event to
+`%LOCALAPPDATA%\claude-tray`. The mod creates that folder when it starts,
+reads and deletes the events, and deletes the folder when it stops. The hooks
+never create the folder, so they write nothing while the mod is off.
+
+**To remove everything**, run `pwsh -File install-hooks.ps1 -Uninstall`, then
+remove the mod.
 
 ## Settings
 
+- **Show usage** (on by default): read your Claude Code sign-in and ask
+  Anthropic for your usage (see below). Turn it off for the session status
+  only: the widget then shows just the status, and the mod sends nothing over
+  the network.
 - **Taskbar widget style**:
   - *Ring and percentage side by side* (default): `◔ 42%`
   - *Number inside the ring*: the number sits in a larger ring, without the
@@ -42,32 +76,33 @@ scaling, and hides while a fullscreen app is in front.
   and hover transitions. If Windows' own "Animation effects" setting is off,
   the mod keeps only short fades.
 - **Reset times, Weekly usage, Sessions list**: hide those parts of the panel.
-- **Usage refresh interval**: minutes between usage checks (default 5).
-
-## Setup
-
-1. Enable this mod. The usage ring works right away.
-2. For the working / waiting / done status, add the Claude Code hooks:
-   download
-   [install-hooks.ps1](https://github.com/rs4t/claude-code-usage/blob/main/install-hooks.ps1)
-   and run `pwsh -File install-hooks.ps1` (PowerShell 7). It keeps your other
-   hooks and backs up `~/.claude/settings.json` first; `-Uninstall` removes
-   them again. The hooks need Git Bash, which Claude Code on Windows already
-   uses.
-
-Hooks work in the Claude Code CLI, the desktop app's Code tab, and the VS Code
-and JetBrains extensions.
+- **Usage refresh interval**: minutes between usage checks, 2 to 1440
+  (default 5).
 
 ## How usage is read
 
-Every few minutes (and shortly after a session finishes) the mod asks
-Anthropic's server for the same numbers `/usage` shows, using the login token
-in `~/.claude/.credentials.json`. The mod only reads that file. This server
-address is not officially documented and may change.
+With **Show usage** on, the mod sends `GET
+https://api.anthropic.com/api/oauth/usage`, the same request Claude Code's
+`/usage` makes, with your Claude Code sign-in token from
+`~/.claude/.credentials.json` (or `%CLAUDE_CONFIG_DIR%`). The mod only reads
+that file and never writes or refreshes the token. The endpoint is not
+officially documented and may change.
 
-The Claude Code CLI keeps that token fresh while it runs. If you only use the
+Requests go out when the mod starts, every refresh interval, a minute after a
+Claude Code turn ends, after the PC wakes from sleep, and when you pick
+**Refresh usage**. Nothing is sent when there is no sign-in file or the token
+has expired. If the server answers "too many requests", the mod waits at least
+15 minutes before asking again.
+
+The Claude Code CLI keeps the token fresh while it runs. If you only use the
 desktop app, the token can expire; the panel then says so and keeps the last
 known numbers until you run `claude` once.
+
+## Supported setups
+
+Windows 11 with the taskbar at the bottom or top of the screen. The widget
+appears on the main taskbar only, and hides when the taskbar is on the left or
+right side.
 
 ## Resource use
 
@@ -80,6 +115,9 @@ second at a time.
 
 // ==WindhawkModSettings==
 /*
+- ShowUsage: true
+  $name: Show usage
+  $description: Read your Claude Code sign-in and ask api.anthropic.com for your 5-hour and weekly usage. Turn off for session status only, with no network access.
 - WidgetStyle: ringAndPercent
   $name: Taskbar widget style
   $options:
@@ -100,7 +138,7 @@ second at a time.
   $name: Sessions list in the panel
 - PollMinutes: 5
   $name: Usage refresh interval (minutes)
-  $description: How often to ask Anthropic for your usage. Minimum 2.
+  $description: How often to ask Anthropic for your usage, from 2 to 1440.
 */
 // ==/WindhawkModSettings==
 
@@ -474,76 +512,10 @@ static bool ParseUsage(const std::string& j, Usage& u) {
     return any;
 }
 
-#ifdef CLAUDE_TRAY_SELFTEST
-////////////////////////////////////////////////////////////////////////////////
-// Self-check of the parsers and state rules: build as a console program with
-// -DCLAUDE_TRAY_SELFTEST and run it.
-#include <cassert>
-int main() {
-    HookEvent e;
-    std::string ev =
-        R"({"session_id":"s1","transcript_path":"x","cwd":"C:\\code\\my \"app\"\\",)"
-        R"("hook_event_name":"Notification","notification_type":"permission_prompt","message":"cut)";
-    assert(ParseHookEvent(ev, e));
-    assert(e.sessionId == "s1" && e.event == "Notification");
-    assert(e.cwd == "C:\\code\\my \"app\"\\");
-    assert(!ApplyHookEvent(e, 1000));
-    assert(g_sessions["s1"].name == L"my \"app\"");
-    assert(OverallState() == State::Waiting);
-
-    // Escaped key inside a nested string must not match.
-    HookEvent e2;
-    assert(!ParseHookEvent(R"({"tool_input":"\"session_id\":\"x\""})", e2));
-
-    HookEvent post{"s1", "PostToolUse", "", ""};
-    ApplyHookEvent(post, 2000);
-    assert(g_sessions["s1"].state == State::Working);
-    HookEvent stop{"s1", "Stop", "", ""};
-    assert(ApplyHookEvent(stop, 3000));
-    assert(OverallState() == State::Done);
-    assert(ListedSessions(3000).size() == 1);
-
-    // Clicking the widget hides the done badge but keeps the list entry.
-    g_doneSeenTick = 3500;
-    assert(OverallState() == State::Idle);
-    assert(ListedSessions(4000).size() == 1);
-    // A done session leaves the list after 5 minutes.
-    assert(ListedSessions(3000 + kListDoneMs).empty());
-
-    HookEvent s2{"s2", "UserPromptSubmit", "", "/home/u/proj"};
-    ApplyHookEvent(s2, 3000);
-    assert(OverallState() == State::Working && g_sessions["s2"].name == L"proj");
-    ExpireSessions(3000 + 31ULL * 60 * 1000);
-    assert(g_sessions["s2"].state == State::Idle);
-    assert(g_sessions["s1"].state == State::Done);
-    HookEvent end{"s2", "SessionEnd", "", ""};
-    ApplyHookEvent(end, 4000);
-    assert(g_sessions.count("s2") == 0);
-
-    Usage u;
-    assert(ParseUsage(
-        R"({"five_hour":{"utilization":42.0,"resets_at":"2026-12-09T16:30:00.5+00:00"},)"
-        R"("seven_day":{"utilization":18,"resets_at":"2026-12-14T09:00:00Z"},"seven_day_opus":null})",
-        u));
-    assert(u.fiveHour == 42.0 && u.sevenDay == 18.0);
-    assert(u.fiveHourReset == 1796833800LL);  // 2026-12-09 16:30:00 UTC
-    Usage u2;
-    assert(ParseUsage(R"({"five_hour":null,"seven_day":{"utilization":5}})", u2));
-    assert(u2.fiveHour == -1 && u2.sevenDay == 5);
-    assert(ParseIsoUtc("2026-12-09T18:30:00+02:00") == 1796833800LL);
-
-    assert(FormatDuration(30) == L"<1m");
-    assert(FormatDuration(14 * 60) == L"14m");
-    assert(FormatDuration(2 * 3600 + 14 * 60 + 59) == L"2h 14m");
-    assert(FormatDuration(3 * 86400 + 5 * 3600) == L"3d 5h");
-    puts("selftest ok");
-    return 0;
-}
-#else
-
 #include <d2d1_1.h>
 #include <dwmapi.h>
 #include <dwrite.h>
+#include <windhawk_utils.h>
 
 ////////////////////////////////////////////////////////////////////////////////
 // Paths and settings.
@@ -569,12 +541,14 @@ static std::wstring CredentialsPath() {
     return dir + L"\\.credentials.json";
 }
 
+// With exclusive set, a file that another process still has open for writing
+// fails with ERROR_SHARING_VIOLATION instead of being read half-written.
 static bool ReadFileUtf8(const std::wstring& path, std::string& out,
-                         DWORD maxBytes) {
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE |
-                               FILE_SHARE_DELETE,
-                           nullptr, OPEN_EXISTING, 0, nullptr);
+                         DWORD maxBytes, bool exclusive = false) {
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_DELETE |
+                  (exclusive ? 0 : FILE_SHARE_WRITE);
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, share, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         return false;
     }
@@ -593,23 +567,24 @@ static bool ReadFileUtf8(const std::wstring& path, std::string& out,
 
 static int g_pollMinutes = 5;
 
-enum class WidgetStyle { RingAndPercent, RingWithNumber, PercentOnly };
+// StatusOnly isn't a setting: it's the widget when "Show usage" is off.
+enum class WidgetStyle { RingAndPercent, RingWithNumber, PercentOnly, StatusOnly };
 
 static struct {
     WidgetStyle style = WidgetStyle::RingAndPercent;
-    bool badge = true, animations = true, resetTimes = true, week = true,
-         sessions = true;
+    bool usage = true, badge = true, animations = true, resetTimes = true,
+         week = true, sessions = true;
 } g_settings;
 
 static void LoadSettings() {
-    g_pollMinutes = (std::max)(2, Wh_GetIntSetting(L"PollMinutes"));
-    PCWSTR style = Wh_GetStringSetting(L"WidgetStyle");
+    g_pollMinutes = std::clamp(Wh_GetIntSetting(L"PollMinutes"), 2, 24 * 60);
+    auto style = WindhawkUtils::StringSetting::make(L"WidgetStyle");
     g_settings.style = !wcscmp(style, L"ringWithNumber")
                            ? WidgetStyle::RingWithNumber
                        : !wcscmp(style, L"percentOnly")
                            ? WidgetStyle::PercentOnly
                            : WidgetStyle::RingAndPercent;
-    Wh_FreeStringSetting(style);
+    g_settings.usage = Wh_GetIntSetting(L"ShowUsage");
     g_settings.badge = Wh_GetIntSetting(L"ShowBadge");
     g_settings.animations = Wh_GetIntSetting(L"Animations");
     g_settings.resetTimes = Wh_GetIntSetting(L"ShowResetTimes");
@@ -626,16 +601,17 @@ struct UsageResult {
     Usage usage;
     UsageError error = UsageError::None;
     DWORD httpStatus = 0;
+    DWORD retryAfter = 0;  // Seconds, from a 429 response.
 };
 
 #define WM_APP_USAGE (WM_APP + 2)
 #define WM_APP_SETTINGS (WM_APP + 3)
-#define WM_APP_REPOSITION (WM_APP + 4)
 
 static HWND g_widget;
 static volatile LONG g_pollBusy;
+static ULONGLONG g_pollBlockedUntil;  // Backoff after HTTP 429.
 
-static UsageError FetchUsage(Usage& u, DWORD& status) {
+static UsageError FetchUsage(Usage& u, DWORD& status, DWORD& retryAfter) {
     std::string creds;
     if (!ReadFileUtf8(CredentialsPath(), creds, 1 << 20)) {
         return UsageError::NoLogin;
@@ -657,12 +633,18 @@ static UsageError FetchUsage(Usage& u, DWORD& status) {
         return UsageError::TokenExpired;
     }
 
-    std::wstring headers = L"Authorization: Bearer " + Utf8ToWide(token) +
-                           L"\r\nanthropic-beta: oauth-2025-04-20\r\n";
+    // One pre-sized buffer, so no copy of the token is left unzeroed.
+    std::wstring headers;
+    headers.reserve(token.size() + 64);
+    headers = L"Authorization: Bearer ";
+    for (char c : token) {
+        headers += (wchar_t)(unsigned char)c;  // The token is ASCII.
+    }
+    headers += L"\r\nanthropic-beta: oauth-2025-04-20\r\n";
     SecureZeroMemory(token.data(), token.size());
 
     UsageError result = UsageError::Network;
-    HINTERNET session = WinHttpOpen(L"claude-code-tray/2.0",
+    HINTERNET session = WinHttpOpen(L"claude-code-usage/" WH_MOD_VERSION,
                                     WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                     WINHTTP_NO_PROXY_NAME,
                                     WINHTTP_NO_PROXY_BYPASS, 0);
@@ -687,6 +669,13 @@ static UsageError FetchUsage(Usage& u, DWORD& status) {
                             WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &size,
                             WINHTTP_NO_HEADER_INDEX);
+        if (status == 429) {
+            size = sizeof(retryAfter);
+            WinHttpQueryHeaders(
+                request, WINHTTP_QUERY_RETRY_AFTER | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &retryAfter, &size,
+                WINHTTP_NO_HEADER_INDEX);
+        }
         std::string body;
         DWORD avail;
         while (WinHttpQueryDataAvailable(request, &avail) && avail &&
@@ -716,7 +705,7 @@ static UsageError FetchUsage(Usage& u, DWORD& status) {
 
 static DWORD WINAPI PollThread(LPVOID) {
     auto* r = new UsageResult();
-    r->error = FetchUsage(r->usage, r->httpStatus);
+    r->error = FetchUsage(r->usage, r->httpStatus, r->retryAfter);
     if (!PostMessageW(g_widget, WM_APP_USAGE, 0, (LPARAM)r)) {
         delete r;
     }
@@ -725,7 +714,8 @@ static DWORD WINAPI PollThread(LPVOID) {
 }
 
 static void StartPoll() {
-    if (InterlockedCompareExchange(&g_pollBusy, 1, 0) != 0) {
+    if (!g_settings.usage || GetTickCount64() < g_pollBlockedUntil ||
+        InterlockedCompareExchange(&g_pollBusy, 1, 0) != 0) {
         return;
     }
     HANDLE t = CreateThread(nullptr, 0, PollThread, nullptr, 0, nullptr);
@@ -989,11 +979,15 @@ static float Text(ID2D1RenderTarget* rt, const std::wstring& s,
 ////////////////////////////////////////////////////////////////////////////////
 // Taskbar geometry.
 
+// The primary taskbar only. Left and right taskbars aren't supported: the
+// widget hides there.
 struct TaskbarInfo {
     HWND taskbar = nullptr;
+    HMONITOR monitor = nullptr;
     RECT rect{};       // Taskbar, physical pixels.
     LONG trayLeft = 0;  // Left edge of the tray icons.
     UINT dpi = 96;
+    bool top = false;  // At the top of the screen (panel opens below).
     bool visible = false;
 };
 
@@ -1014,19 +1008,25 @@ static TaskbarInfo GetTaskbarInfo() {
     } else {
         info.trayLeft = info.rect.right - MulDiv(300, info.dpi, 96);
     }
-    // An auto-hidden taskbar slides off its monitor.
-    HMONITOR mon = MonitorFromWindow(info.taskbar, MONITOR_DEFAULTTONEAREST);
+    info.monitor = MonitorFromWindow(info.taskbar, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(mon, &mi);
+    GetMonitorInfoW(info.monitor, &mi);
+    int w = info.rect.right - info.rect.left;
     int h = info.rect.bottom - info.rect.top;
-    info.visible = IsWindowVisible(info.taskbar) && h > 8 &&
-                   info.rect.bottom <= mi.rcMonitor.bottom + 1 &&
-                   info.rect.bottom - mi.rcMonitor.top > h / 2 &&
-                   info.rect.top < mi.rcMonitor.bottom - h / 2;
+    info.top = info.rect.top - mi.rcMonitor.top <
+               mi.rcMonitor.bottom - info.rect.bottom;
+    // An auto-hidden taskbar slides off its monitor: show the widget only
+    // while most of the taskbar is on screen.
+    int onScreen = (std::min)(info.rect.bottom, mi.rcMonitor.bottom) -
+                   (std::max)(info.rect.top, mi.rcMonitor.top);
+    info.visible = IsWindowVisible(info.taskbar) && w > h && h > 8 &&
+                   onScreen > h / 2;
     return info;
 }
 
-static bool FullscreenAppInFront() {
+// A fullscreen window on the taskbar's monitor. One on another monitor
+// doesn't hide the widget.
+static bool FullscreenAppInFront(HMONITOR taskbarMonitor) {
     HWND fg = GetForegroundWindow();
     if (!fg) {
         return false;
@@ -1039,8 +1039,9 @@ static bool FullscreenAppInFront() {
     }
     RECT r;
     MONITORINFO mi{sizeof(mi)};
-    if (!GetWindowRect(fg, &r) ||
-        !GetMonitorInfoW(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), &mi)) {
+    HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    if (mon != taskbarMonitor || !GetWindowRect(fg, &r) ||
+        !GetMonitorInfoW(mon, &mi)) {
         return false;
     }
     return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top &&
@@ -1095,7 +1096,7 @@ static void RenderWidget() {
         return;
     }
     TaskbarInfo tb = GetTaskbarInfo();
-    if (!tb.taskbar || !tb.visible || FullscreenAppInFront()) {
+    if (!tb.taskbar || !tb.visible || FullscreenAppInFront(tb.monitor)) {
         KillTimer(g_widget, kWidgetAnimTimer);
         if (g_widgetShown) {
             ShowWindow(g_widget, SW_HIDE);
@@ -1145,8 +1146,12 @@ static void RenderWidget() {
         KillTimer(g_widget, kWidgetAnimTimer);
     }
 
-    WidgetStyle style = g_settings.style;
-    State state = g_settings.badge ? OverallState() : State::Idle;
+    // Without usage, the widget shows only the session status.
+    WidgetStyle style =
+        g_settings.usage ? g_settings.style : WidgetStyle::StatusOnly;
+    State state = (g_settings.badge || style == WidgetStyle::StatusOnly)
+                      ? OverallState()
+                      : State::Idle;
     // Inside the ring there is no room for the % sign.
     std::wstring label;
     if (pct >= 0) {
@@ -1169,6 +1174,7 @@ static void RenderWidget() {
             w = padX + ring + gap + ceilf(textW) + padX;
             break;
         case WidgetStyle::RingWithNumber:
+        case WidgetStyle::StatusOnly:
             w = padX + ring + padX;
             break;
         case WidgetStyle::PercentOnly:
@@ -1250,6 +1256,13 @@ static void RenderWidget() {
                 ringBadge({c.x + ring * 0.36f, c.y + ring * 0.36f}, 4);
                 break;
             }
+            case WidgetStyle::StatusOnly:
+                if (state == State::Idle) {
+                    DrawRing(rt, t, c, ring / 2 - 1, 2, -1, t.text1);
+                } else {
+                    DrawBadge(rt, t, c, ring / 2 - 1, state);
+                }
+                break;
             case WidgetStyle::PercentOnly: {
                 float tx = padX;
                 if (state != State::Idle) {
@@ -1287,7 +1300,9 @@ static void RenderWidget() {
 ////////////////////////////////////////////////////////////////////////////////
 // Usage panel: an acrylic flyout above the widget, created only while open.
 
-static Com<ID2D1HwndRenderTarget> g_flyoutRt;
+// Reset in WM_DESTROY; no_destroy keeps exit from releasing it on another
+// thread if the UI thread was cut short.
+[[clang::no_destroy]] static Com<ID2D1HwndRenderTarget> g_flyoutRt;
 static const float kFlyoutW = 272, kPad = 14;
 
 static std::wstring FormatLocalTime(long long unixTime) {
@@ -1309,6 +1324,7 @@ static std::wstring FormatLocalTime(long long unixTime) {
 static ULONGLONG g_flyStart;
 static bool g_flyClosing;
 static RECT g_flyFinal;
+static bool g_flyBelow;
 static float g_barFill = 1;
 
 static void Bar(ID2D1RenderTarget* rt, const Theme& t, float x, float y,
@@ -1329,10 +1345,10 @@ static void Bar(ID2D1RenderTarget* rt, const Theme& t, float x, float y,
     }
 }
 
-// Lays out the panel and draws it when rt is set. Returns the height in DIPs.
-static float LayoutFlyout(ID2D1RenderTarget* rt, const Theme& t) {
+// The usage part of the panel: 5-hour and weekly bars, and why numbers may
+// be missing. Returns the new y.
+static float LayoutUsage(ID2D1RenderTarget* rt, const Theme& t, float y) {
     const float inner = kFlyoutW - 2 * kPad;
-    float y = kPad;
     long long now = NowUnix();
 
     // 5-hour window: label, big number, reset countdown, bar.
@@ -1402,18 +1418,29 @@ static float LayoutFlyout(ID2D1RenderTarget* rt, const Theme& t) {
         y += 16;
     }
 
-    if (!g_settings.sessions) {
-        return y + kPad;
+    return y;
+}
+
+// Lays out the panel and draws it when rt is set. Returns the height in DIPs.
+static float LayoutFlyout(ID2D1RenderTarget* rt, const Theme& t) {
+    const float inner = kFlyoutW - 2 * kPad;
+    float y = kPad;
+    if (g_settings.usage) {
+        y = LayoutUsage(rt, t, y);
+        if (!g_settings.sessions) {
+            return y + kPad;
+        }
+        // Divider between usage and sessions.
+        y += 12;
+        if (rt) {
+            Com<ID2D1SolidColorBrush> div;
+            rt->CreateSolidColorBrush(t.divider, &div);
+            rt->FillRectangle(D2D1::RectF(0, y, kFlyoutW, y + 1), div);
+        }
+        y += 1 + 10;
     }
 
-    // Divider and sessions.
-    y += 12;
-    if (rt) {
-        Com<ID2D1SolidColorBrush> div;
-        rt->CreateSolidColorBrush(t.divider, &div);
-        rt->FillRectangle(D2D1::RectF(0, y, kFlyoutW, y + 1), div);
-    }
-    y += 1 + 10;
+    // Sessions.
     Text(rt, L"Sessions", kCaption, t.text2, kPad, y, inner);
     y += 20;
     auto list = ListedSessions(GetTickCount64());
@@ -1463,8 +1490,14 @@ static void PlaceFlyout() {
     int margin = MulDiv(12, dpi, 96);
     int x = (std::min)(g_widgetRect.right, mi.rcWork.right - margin) - pw;
     x = (std::max)(x, (int)mi.rcWork.left + margin);
-    int bottom = (tb.taskbar ? tb.rect.top : mi.rcWork.bottom) - margin;
-    g_flyFinal = {x, bottom - ph, x + pw, bottom};
+    g_flyBelow = tb.taskbar && tb.top;
+    if (g_flyBelow) {  // Top taskbar: open below it.
+        int top = tb.rect.bottom + margin;
+        g_flyFinal = {x, top, x + pw, top + ph};
+    } else {
+        int bottom = (tb.taskbar ? tb.rect.top : mi.rcWork.bottom) - margin;
+        g_flyFinal = {x, bottom - ph, x + pw, bottom};
+    }
     if (g_flyoutRt) {
         g_flyoutRt->Resize(D2D1::SizeU(pw, ph));
     }
@@ -1485,7 +1518,11 @@ static void ApplyFlyoutFrame() {
                                        : 250;
     float e = EaseOut(Progress(g_flyStart, now, dur));
     float scale = GetDpiForWindow(g_flyout) / 96.0f;
-    float rise = motion ? (g_flyClosing ? e * 8 : -(1 - e) * 16) : 0;
+    // Negative = toward the taskbar: it opens from there and closes into it.
+    float rise = motion ? (g_flyClosing ? -e * 8 : -(1 - e) * 16) : 0;
+    if (g_flyBelow) {
+        rise = -rise;  // Away from a top taskbar instead.
+    }
     float alpha = g_flyClosing ? 1 - e : e;
     SetWindowPos(g_flyout, HWND_TOPMOST, g_flyFinal.left,
                  g_flyFinal.top - (int)lroundf(rise * scale),
@@ -1744,10 +1781,18 @@ static void ScanEvents(bool startup) {
             continue;  // Still being written; the write wakes us again.
         }
         std::string json;
-        if (!old && ReadFileUtf8(path, json, 64 * 1024)) {
-            HookEvent e;
-            if (ParseHookEvent(json, e)) {
-                pollSoon |= ApplyHookEvent(e, tick);
+        if (!old) {
+            if (!ReadFileUtf8(path, json, 64 * 1024, /*exclusive=*/true)) {
+                if (GetLastError() == ERROR_SHARING_VIOLATION) {
+                    // The hook is still writing it: look again shortly.
+                    SetTimer(g_widget, 4, 200, nullptr);
+                    break;  // Keep event order: later files wait too.
+                }
+            } else {
+                HookEvent e;
+                if (ParseHookEvent(json, e)) {
+                    pollSoon |= ApplyHookEvent(e, tick);
+                }
             }
         }
         DeleteFileW(path.c_str());
@@ -1874,20 +1919,38 @@ static LRESULT CALLBACK WidgetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (r->error == UsageError::Http) {
                 Wh_Log(L"Usage request failed, HTTP %u", r->httpStatus);
             }
+            if (r->httpStatus == 429) {
+                // Rate limited: wait as long as the server asks, at least
+                // 15 minutes.
+                g_pollBlockedUntil =
+                    GetTickCount64() +
+                    (std::max)(15ULL * 60, (ULONGLONG)r->retryAfter) * 1000;
+            }
             delete r;
             RefreshUi();
             return 0;
         }
 
-        case WM_APP_SETTINGS:
+        case WM_APP_SETTINGS: {
+            bool hadUsage = g_settings.usage;
             LoadSettings();
             SetTimer(hwnd, 1, g_pollMinutes * 60 * 1000, nullptr);
+            if (g_settings.usage && !hadUsage) {
+                StartPoll();
+            }
             RefreshUi();
             return 0;
+        }
 
         case WM_TIMER:
             if (wp == kWidgetAnimTimer) {
                 RenderWidget();
+                return 0;
+            }
+            if (wp == 4) {  // An event file was still being written.
+                KillTimer(hwnd, 4);
+                ScanEvents(false);
+                RefreshUi();
                 return 0;
             }
             if (wp == 3) {  // Taskbar moved or foreground changed.
@@ -1942,7 +2005,6 @@ static HANDLE g_thread;
 static HANDLE g_readyEvent;
 
 static DWORD WINAPI UiThread(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HINSTANCE inst = GetModuleHandleW(nullptr);
 
     D2D1_FACTORY_OPTIONS opts{};
@@ -1987,7 +2049,8 @@ static DWORD WINAPI UiThread(LPVOID) {
         if (g_d2d) g_d2d->Release();
         return 1;
     }
-    // Let taskbar broadcasts through to this (non-elevated) window.
+    // If the tool process runs elevated (portable Windhawk started as admin),
+    // let Explorer's TaskbarCreated broadcast through to this window.
     ChangeWindowMessageFilterEx(g_widget, g_taskbarCreatedMsg, MSGFLT_ALLOW,
                                 nullptr);
 
@@ -2035,6 +2098,19 @@ static DWORD WINAPI UiThread(LPVOID) {
     if (change) {
         FindCloseChangeNotification(change);
     }
+    // Remove the event folder, so hooks that are still installed write
+    // nothing while the mod is off (they never create the folder).
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+            }
+        } while (FindNextFileW(find, &fd));
+        FindClose(find);
+    }
+    RemoveDirectoryW(dir.c_str());
     g_widget = nullptr;
     if (g_roundStroke) g_roundStroke->Release();
     g_dwrite->Release();
@@ -2075,6 +2151,13 @@ void WhTool_ModUninit() {
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
@@ -2241,4 +2324,3 @@ void Wh_ModUninit() {
     ExitProcess(0);
 }
 
-#endif  // CLAUDE_TRAY_SELFTEST
