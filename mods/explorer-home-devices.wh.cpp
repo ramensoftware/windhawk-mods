@@ -6,9 +6,9 @@
 // @description     Adds a native WinUI section for devices and drives after Quick access on the Windows 11 File Explorer Home page.
 // @description:pt  Adiciona uma seção WinUI nativa de dispositivos e unidades depois de Acesso rápido na Página Inicial do Explorador do Windows 11.
 // @description:es  Agrega una sección WinUI nativa de dispositivos y unidades después de Acceso rápido en la página Inicio del Explorador de Windows 11.
-// @version         1.0.1
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -lcomctl32 -lwindowscodecs -luuid -lgdi32 -ladvapi32
@@ -19,7 +19,7 @@
 /*
 # Devices and drives in the File Explorer Home folder
 
-![Devices and drives in Explorer Home](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Dispositivos%20e%20unidades.png)
+![Devices and drives in Explorer Home](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Dispositivos%20e%20unidades.png)
 
 The This PC folder in Windows File Explorer shows your drives, this mod
 brings that to the Home folder. It adds a native **Devices and drives**
