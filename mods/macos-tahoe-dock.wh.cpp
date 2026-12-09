@@ -6,6 +6,7 @@
 // @author          imammuttaqin5213-debug
 // @github          https://github.com/imammuttaqin5213-debug
 // @include         explorer.exe
+// @license         GPL-3.0
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdiplus -lgdi32 -luser32 -ladvapi32 -lshell32 -luuid -lwlanapi -lpowrprof -lversion -lbluetoothapis
 // ==/WindhawkMod==
@@ -175,6 +176,11 @@ Desktop Clock & Weather. What this mod adds:
   own storage.
 * Turning Wi-Fi / Bluetooth on or off may need the radio permission; if it is
   refused, the matching Settings page opens instead.
+* Notifications in the notch reuse parts of
+  [Compact Notifications](https://windhawk.net/mods/compact-notifications) by
+  Wheatlay (GPL-3.0): how the Windows banner window is found and moved off the
+  screen, and how new toasts are read from the notification database. This mod
+  is GPL-3.0 as well.
 * Apple and macOS are trademarks of Apple Inc. This mod is not affiliated with
   Apple. The logo in the menu bar can be switched to a Windows logo.
 */
@@ -7052,36 +7058,92 @@ SYSTEMTIME FtToLocal(ULONGLONG v) {
     return lt;
 }
 
+// Kept per user, one value per event ("ft|title") plus a count, so that
+// every storage (registry or portable INI) holds them.
+const int kEvMax = 200;
+
 void SaveLocalEvents() {
-    std::wstring v;
-    for (auto const& e : g_evLocal) {
-        v += std::to_wstring(e.ft) + L"|" + e.title + L"\n";
+    const ULONGLONG old = NowFt() - 864000000000ULL;  // Older than a day: dropped.
+    std::vector<DayEvent> keep;
+    {
+        std::lock_guard<std::mutex> lock(g_evLock);
+        for (auto const& e : g_evLocal) {
+            if (e.ft > old && (int)keep.size() < kEvMax) {
+                keep.push_back(e);
+            }
+        }
+        g_evLocal = keep;
     }
-    Wh_SetStringValue(L"localEvents", v.c_str());
+    const std::wstring countName = UserValueName(L"evCount");
+    const int before = std::max(0, Wh_GetIntValue(countName.c_str(), 0));
+    for (int i = 0; i < (int)keep.size(); i++) {
+        std::wstring t = keep[i].title;
+        std::replace(t.begin(), t.end(), L'\n', L' ');
+        std::replace(t.begin(), t.end(), L'\r', L' ');
+        if (t.size() > 200) {
+            t.resize(200);
+        }
+        std::wstring v = std::to_wstring(keep[i].ft) + L"|" + t;
+        Wh_SetStringValue(UserValueName((L"ev" + std::to_wstring(i)).c_str()).c_str(), v.c_str());
+    }
+    for (int i = (int)keep.size(); i < before; i++) {
+        Wh_DeleteValue(UserValueName((L"ev" + std::to_wstring(i)).c_str()).c_str());
+    }
+    Wh_SetIntValue(countName.c_str(), (int)keep.size());
 }
 
 void LoadLocalEvents() {
-    static WCHAR buf[16384];
-    buf[0] = 0;
-    Wh_GetStringValue(L"localEvents", buf, ARRAYSIZE(buf));
-    std::vector<DayEvent> out;
     const ULONGLONG old = NowFt() - 864000000000ULL;
-    for (PCWSTR line = buf; *line;) {
-        PCWSTR end = wcschr(line, L'\n');
-        std::wstring l(line, end ? end - line : wcslen(line));
+    std::vector<DayEvent> out;
+    const int n = std::clamp(Wh_GetIntValue(UserValueName(L"evCount").c_str(), 0), 0, kEvMax);
+    for (int i = 0; i < n; i++) {
+        WCHAR buf[512] = L"";
+        Wh_GetStringValue(UserValueName((L"ev" + std::to_wstring(i)).c_str()).c_str(), buf,
+                          ARRAYSIZE(buf));
+        std::wstring l = buf;
         size_t bar = l.find(L'|');
-        if (bar != std::wstring::npos) {
-            DayEvent e;
-            e.ft = wcstoull(l.c_str(), nullptr, 10);
-            e.title = l.substr(bar + 1);
-            if (e.ft > old && !e.title.empty()) {
-                out.push_back(std::move(e));
+        if (bar == std::wstring::npos) {
+            continue;
+        }
+        DayEvent e;
+        e.ft = wcstoull(l.c_str(), nullptr, 10);
+        e.title = l.substr(bar + 1);
+        if (e.ft > old && !e.title.empty()) {
+            out.push_back(std::move(e));
+        }
+    }
+    // The single-value format of earlier versions: read once, then dropped.
+    {
+        static WCHAR buf[16384];
+        buf[0] = 0;
+        if (Wh_GetStringValue(L"localEvents", buf, ARRAYSIZE(buf)) && buf[0]) {
+            for (PCWSTR line = buf; *line;) {
+                PCWSTR end = wcschr(line, L'\n');
+                std::wstring l(line, end ? end - line : wcslen(line));
+                size_t bar = l.find(L'|');
+                if (bar != std::wstring::npos) {
+                    DayEvent e;
+                    e.ft = wcstoull(l.c_str(), nullptr, 10);
+                    e.title = l.substr(bar + 1);
+                    if (e.ft > old && !e.title.empty()) {
+                        out.push_back(std::move(e));
+                    }
+                }
+                if (!end) {
+                    break;
+                }
+                line = end + 1;
             }
+            Wh_DeleteValue(L"localEvents");
+            std::sort(out.begin(), out.end(),
+                      [](DayEvent const& x, DayEvent const& y) { return x.ft < y.ft; });
+            {
+                std::lock_guard<std::mutex> lock(g_evLock);
+                g_evLocal = out;
+            }
+            SaveLocalEvents();
+            return;
         }
-        if (!end) {
-            break;
-        }
-        line = end + 1;
     }
     std::lock_guard<std::mutex> lock(g_evLock);
     g_evLocal = std::move(out);
@@ -8224,7 +8286,8 @@ struct OverState {
     std::vector<Gdiplus::RectF> cells;  // Current page (DIPs).
     std::vector<Gdiplus::RectF> dots;
     std::vector<OverWin> wins;
-} g_over;
+};
+[[clang::no_destroy]] OverState g_over;
 
 struct DwmFns {
     decltype(&DwmRegisterThumbnail) reg = nullptr;
@@ -8685,17 +8748,13 @@ void OpenOverlay(int mode) {
     }
     g_over.openedAt = GetTickCount64();
     {
-        // A hot corner fires while another app is in front: join its input
-        // queue for a moment so Windows lets the overlay take the focus.
-        HWND fg = GetForegroundWindow();
-        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0, me = GetCurrentThreadId();
-        const bool att = fgTid && fgTid != me && AttachThreadInput(me, fgTid, TRUE);
+        // A hot corner fires while another app is in front: an empty input
+        // lets Windows hand the overlay the focus.
         ShowWindow(g_over.hwnd, SW_SHOW);
         BringWindowToTop(g_over.hwnd);
+        INPUT input{};
+        SendInput(1, &input, sizeof(INPUT));
         SetForegroundWindow(g_over.hwnd);
-        if (att) {
-            AttachThreadInput(me, fgTid, FALSE);
-        }
     }
     SetFocus(g_over.hwnd);
     InvalidateRect(g_over.hwnd, nullptr, FALSE);
@@ -9196,7 +9255,7 @@ std::shared_ptr<Gdiplus::Bitmap> NcLoadArt(
     return out;
 }
 std::mutex g_ncLock;
-NcMedia g_ncMedia;
+[[clang::no_destroy]] NcMedia g_ncMedia;
 std::atomic<bool> g_ncBusy{false};
 
 std::wstring NcAppName(std::wstring id) {
@@ -10900,7 +10959,7 @@ struct ShelfItem {
     std::wstring path, name;
     std::shared_ptr<Gdiplus::Bitmap> icon;
 };
-std::vector<ShelfItem> g_shelf;
+[[clang::no_destroy]] std::vector<ShelfItem> g_shelf;
 const float kShelfH = 66;
 const size_t kShelfMax = 24;
 
@@ -10908,7 +10967,9 @@ const size_t kShelfMax = 24;
 // notification database (wpndatabase.db, SQLite): a worker reads the new ones
 // with the system's winsqlite3.dll, and the Windows banner window (a core
 // window of ShellExperienceHost titled "New notification") is moved off the
-// screen while the notch shows them. Idea from the "Compact Notifications" mod.
+// screen while the notch shows them. Parts of this (the banner window titles
+// and process check, the off-screen position, the database queries) come from
+// the "Compact Notifications" mod by Wheatlay (GPL-3.0).
 struct NotifItem {
     std::wstring aumid, title, body, pic;  // pic: the sender's picture (local file).
     bool silent = false;                   // The toast asks for no sound.
@@ -10970,7 +11031,8 @@ struct NotchState {
     ULONGLONG evReadTick = 0;   // Windows calendar read last.
     RECT shareScr{};            // The Share zone on screen.
     winrt::event_token shareToken{};
-} g_notch;
+};
+[[clang::no_destroy]] NotchState g_notch;
 
 const UINT kWmMirror = WM_APP + 77, kWmShare = WM_APP + 78;
 
@@ -10983,7 +11045,8 @@ struct MirrorState {
     std::atomic<bool> on{false}, failed{false};
     winrt::Windows::Media::Capture::MediaCapture cap{nullptr};
     winrt::Windows::Media::Capture::Frames::MediaFrameReader reader{nullptr};
-} g_mirror;
+};
+[[clang::no_destroy]] MirrorState g_mirror;
 
 void MirrorFrame(winrt::Windows::Media::Capture::Frames::MediaFrameReader const& r, HWND notify) {
     using namespace winrt::Windows::Graphics::Imaging;
@@ -11597,7 +11660,7 @@ void NotifStop() {
     g_notifWnd = nullptr;
     if (g_notifThread) {
         SetEvent(g_notifStop);
-        WaitForSingleObject(g_notifThread, 3000);
+        WaitForSingleObject(g_notifThread, INFINITE);
         CloseHandle(g_notifThread);
         g_notifThread = nullptr;
     }
@@ -13847,6 +13910,25 @@ void Wh_ModBeforeUninit() {
     RestoreAutoHide();
 }
 
+// Every thread that uses them has ended: free what the desktop globals hold
+// (GDI+ bitmaps, the camera) while GDI+ and COM are still up. The globals
+// themselves have no destructors (they would run at Explorer exit).
+void ReleaseDesktopGlobals() {
+    g_notch = NotchState{};
+    {
+        std::lock_guard<std::mutex> lock(g_ncLock);
+        g_ncMedia = NcMedia{};
+    }
+    std::vector<ShelfItem>().swap(g_shelf);
+    g_over = OverState{};
+    {
+        std::lock_guard<std::mutex> lock(g_mirror.lock);
+        g_mirror.reader = nullptr;
+        g_mirror.cap = nullptr;
+        std::vector<uint32_t>().swap(g_mirror.px);
+    }
+}
+
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
     StopBootScreen();
@@ -13856,6 +13938,7 @@ void Wh_ModUninit() {
     }
     StopIconWorker();
     StopBgWorker();
+    ReleaseDesktopGlobals();
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
