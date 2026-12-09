@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              separate-system-tray-icons
 // @name            Separate System Tray Icons
-// @description     Replaces the grouped Windows 11 system tray button with separate sound, Bluetooth, network, Control Center, and battery buttons.
-// @version         1.1.0
+// @description     Separates Windows 11 tray controls and adds optional Project and Cast buttons.
+// @version         1.3.0
 // @author          Asteski
 // @license         GPL-3.0
 // @github          https://github.com/Asteski
@@ -10,7 +10,7 @@
 // @include         ShellHost.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -31,24 +31,67 @@ Buttons:
 - Bluetooth -> Bluetooth flyout
 - Network -> Network flyout
 - Sound -> Sound output picker by default, or Control Center/volume mixer
-- Control Center -> Control Center, Project, or a custom action
-- Battery -> Power settings by default, or Control Center/custom action
+- Control Center -> Control Center or a custom action
+- Battery -> Power settings by default, Control Center, its context menu, or a custom action
+- Project -> Windows projection panel
+- Cast -> Windows wireless display panel
+
+Project and Cast are disabled by default. Enable Project
+separately if Control Center previously used the Open Project action.
+Project's tooltip shows the current Windows projection mode below its title,
+separated by a blank line.
+
+Bluetooth and Sound output choose a supported flyout URI in the background
+when the mod initializes, then cache it for direct activation on each click.
+Older Windows versions use the `ms-actioncenter:controlcenter/bluetooth` and
+`ms-actioncenter:controlcenter/volume` routes when available. On older Windows
+versions without `ms-controlcenter:`, select Custom action for Control Center
+and enter `key:Win+A` to open it through the Windows shortcut. Built-in Control
+Center actions skip activation when Windows reports no URI support.
 
 Use **Toggle buttons visibility** to choose which buttons appear. Drag items in
 **Button order** to arrange the buttons, including Battery. Removing an entry
 hides that button; adding it back shows it when its visibility toggle is
 enabled. Battery appears only on devices where Windows reports a battery.
+New optional buttons are appended when enabled if an older saved order omits
+them. Add their entries to the order list to position them between other buttons.
+
+**Show legacy sound menu items** controls Sounds and Open volume mixer.
+**Show legacy Bluetooth menu items** controls Send a File and Receive a File.
+When the Bluetooth option is off, Connect a new device opens Bluetooth settings
+and attempts to invoke its Add device button through UI Automation. This
+currently matches English button labels. If the control is unavailable,
+Bluetooth settings stays open.
+
+In the Sound context menu, **Volume percentage**, below **Open volume mixer**,
+toggles a label such as **50%** beside the glyph. A checkmark appears while it
+is enabled. This preference is saved and controlled through the menu, using
+the same caption styling and spacing as Battery. On vertical taskbars, the
+percentage appears below the glyph.
+
+Under Sound, **Constant width with volume percentage** is off by default.
+Enable it to reserve space for every volume value and right-align the text,
+keeping the button width and the percent sign's position steady. With it off,
+the button fits the current percentage text.
+
+Sound defaults to **Toggle mute** for middle-click. Bluetooth, Network, and
+Battery default to **Custom action**, preserving existing custom commands;
+an empty command does nothing. Their optional built-in actions are **Toggle
+Bluetooth**, **Toggle Wi-Fi**, and **Toggle Energy saver**, respectively.
+Toggle Wi-Fi leaves Ethernet connections unchanged.
+
+**Increase chevron size**, at the bottom of settings, sets the arrow to 16 px
+to match the tray icons. It is off by default.
 
 **Icon padding** adds horizontal or vertical space around each tray button.
 Both values default to 0 and apply to all five buttons. This changes spacing
 between buttons without resizing their glyphs or hover highlights. Values are
 in XAML pixels (DIPs), scaled by the monitor's display scale.
 
-Sound supports mouse-wheel volume adjustment (unmuting first) and middle-click
-muting. **Volume scroll step** selects Windows' default step or 1, 5, or 10
-percentage points per wheel notch. Middle-click can instead run a custom
-action; the other buttons also have independent custom middle-click actions.
-Leave an action empty to do nothing.
+Sound supports mouse-wheel volume adjustment (unmuting first).
+**Volume scroll step** selects Windows' default step or 1, 5, or 10 percentage
+points per wheel notch. Control Center has its own custom middle-click action.
+Leave a custom middle-click action empty to do nothing.
 
 **Show master volume in Sound output**, enabled by default, adds a master
 slider and mute button above the application mixer in Windows 11's Sound
@@ -94,6 +137,41 @@ taskbar keyboard navigation, then use Enter or Space to activate, or Shift+F10
 or the Menu key to open a context menu. Buttons expose their current tooltip
 information as accessible names and use system keyboard-focus visuals.
 
+## Changes in 1.3.0
+
+- Added Open context menu as a Battery click action.
+- Added toggles for legacy Sound and Bluetooth context-menu entries.
+- Added a Settings-based Add device action when legacy Bluetooth items are hidden.
+- Separated Project from Control Center and added an optional Cast button.
+- Cache supported Bluetooth and Sound output URI routes at initialization,
+  including the older Windows routes.
+- Cache the native network glyph source until Windows replaces it, revoking
+  old subscriptions when the source changes.
+- Start flyout focus tracking before shell activation returns, including
+  Bluetooth device discovery, and cancel tracking from superseded clicks.
+- Track the network CoreWindow host and dismiss a visible popup even when
+  the taskbar is already focused and its initial focus-handoff timer expired.
+
+## Changes in 1.2.2
+
+- Refresh native network glyph sources when Windows replaces their models,
+  including Ethernet/Wi-Fi transitions. The manual fallback now prefers
+  connected physical Ethernet over Wi-Fi.
+- Wait for a confirmed XAML taskbar before loading taskbar components,
+  avoiding changes to legacy Win32 taskbars during Explorer startup.
+
+## Changes in 1.2.0
+
+- Added the Sound output master-volume slider and mute button.
+- Added Volume percentage to the Sound menu and optional constant button width.
+- Added optional middle-click toggles for Bluetooth, Wi-Fi, and Energy saver.
+  These default to Custom action, preserving existing commands and leaving
+  empty commands inactive; Sound continues to default to Toggle mute.
+- Added the optional 16 px chevron size setting.
+- Open Project replaces Taskbar settings with Display settings in its menu;
+  recommended glyphs are E7F4 and EBC6.
+- Made menu-triggered button rebuilding use the unload-safe refresh window.
+
 ## Action formats
 
 The custom-action prefix scheme and action-format documentation are adapted from
@@ -102,7 +180,9 @@ by [Salyts](https://github.com/Salyts), licensed under MIT.
 
 Select **Custom action** for **Control Center action** or **Battery click
 action**, then enter an action in that group's **Custom action** field. The
-same formats work in **Custom middle-click action** fields.
+same formats work in **Custom middle-click action** fields. For Sound,
+Bluetooth, Network, and Battery, select **Custom action** under **Middle-click
+action** to use that field.
 
 | Prefix | Example | Description |
 |--------|---------|-------------|
@@ -142,8 +222,12 @@ needed, the mod logs the actual control class; the button names stay the same.
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlSound` | Sound button, including wheel and middle-click handling. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlControlCenter` | Separate Control Center button; the original grouped button is always hidden. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlBattery` | Separate battery button, including its highlight and click handling. |
+| `SystemTray.OmniButton#SeparateQuickSettingsXamlProject` | Optional Project button. |
+| `SystemTray.OmniButton#SeparateQuickSettingsXamlCast` | Optional Cast button. |
 | `StackPanel#SeparateTrayBatteryContent` | Battery glyph and percentage layout; horizontal or vertical to match the taskbar. |
 | `TextBlock#SeparateTrayBatteryPercentage` | Battery percentage text. |
+| `StackPanel#SeparateTraySoundContent` | Sound glyph and volume percentage layout. |
+| `TextBlock#SeparateTraySoundPercentage` | Volume percentage text, including the percent sign. |
 | `Grid#SeparateTrayIconLayers` | Layered glyph host; battery has its own measured dimensions, other buttons use a 16-by-16 host. |
 | `FontIcon#SeparateTrayIconPrimary` | Main status or output-device glyph. |
 | `FontIcon#SeparateTrayIconUnderlay` | Theme-aware grey underlying glyph, where applicable. |
@@ -230,7 +314,7 @@ SOFTWARE.
       - "10": 10%
     - soundClickAction: sound_output
       $name: Sound click action
-      $description: "What happens when the separated sound icon is clicked. Open sound output picker simulates Ctrl+Win+V, which can also be received by the focused app."
+      $description: "What happens when the separated sound icon is clicked. Open sound output picker opens the native flyout directly through its Windows URI."
       $options:
       - quick_settings: Open Control Center
       - sound_output: Open sound output picker
@@ -243,6 +327,12 @@ SOFTWARE.
     - showMasterVolumeInOutputPicker: true
       $name: Show master volume in Sound output
       $description: "Add a master volume slider and mute button above the application sliders in the Windows 11 Sound output flyout. Close and reopen the flyout after changing this option. Do not combine with another mod that inserts a master-volume row into the same flyout."
+    - constantVolumeWidth: false
+      $name: Constant width with volume percentage
+      $description: "Keep the Sound button width constant when Volume percentage is enabled in its context menu. Right-align the percentage so spare space stays between the glyph and the number."
+    - showLegacyMenuItems: true
+      $name: Show legacy sound menu items
+      $description: Show Sounds and Open volume mixer in the Sound context menu.
     - middleClickAction: toggle_mute
       $name: Middle-click action
       $options:
@@ -260,9 +350,17 @@ SOFTWARE.
     - changeGlyphWhenDisabled: true
       $name: Show unavailable Bluetooth indicator
       $description: Change the Bluetooth icon appearance while Bluetooth is off.
+    - showLegacyMenuItems: true
+      $name: Show legacy Bluetooth menu items
+      $description: "Show Send a File and Receive a File. When disabled, Connect a new device opens Bluetooth settings and tries to invoke its Add device button."
+    - middleClickAction: custom
+      $name: Middle-click action
+      $options:
+      - toggle_bluetooth: Toggle Bluetooth
+      - custom: Custom action
     - middleClickCustomAction: ""
       $name: Custom middle-click action
-      $description: "Leave empty to do nothing. Supports the same action formats as Control Center custom actions."
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
   $name: Bluetooth
 - network:
     - showSignalStrengthInTooltip: true
@@ -270,18 +368,24 @@ SOFTWARE.
     - speedTestUrl: "https://www.speedtest.net/run"
       $name: Speed test custom URL
       $description: Website opened by Perform speed test. Enter a full http:// or https:// address.
+    - middleClickAction: custom
+      $name: Middle-click action
+      $description: Toggle Wi-Fi turns wireless networking on or off; Ethernet connections are unaffected.
+      $options:
+      - toggle_wifi: Toggle Wi-Fi
+      - custom: Custom action
     - middleClickCustomAction: ""
       $name: Custom middle-click action
-      $description: "Leave empty to do nothing. Supports the same action formats as Control Center custom actions."
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
   $name: Network
 - controlCenter:
     - controlCenterGlyph: F4C3
       $name: Control Center glyph
     - actionMode: default
       $name: Control Center action
+      $description: "Open Control Center requires a Windows version with the ms-controlcenter URI. On older Windows versions, select Custom action and enter key:Win+A."
       $options:
       - default: Open Control Center
-      - project: Open Project
       - custom: Custom action
     - controlCenterAction: "ms-controlcenter:"
       $name: Custom action
@@ -309,16 +413,33 @@ SOFTWARE.
       $description: "Use the same button and highlight dimensions as the other tray icons when battery percentage is hidden. When disabled, keep the wider horizontal battery button. Percentage-enabled layout is unchanged."
     - actionMode: custom
       $name: Battery click action
+      $description: "Open Control Center requires ms-controlcenter URI support. On older Windows versions, use Custom action with key:Win+A."
       $options:
       - default: Open Control Center
+      - context_menu: Open context menu
       - custom: Custom action
     - customAction: "ms-settings:powersleep"
       $name: Custom action
       $description: "Used when Custom action is selected. Supports file paths, ~ folders, cmd:, ps:, powershell:, key:, hotkey:, web:, and ms-settings: actions."
+    - middleClickAction: custom
+      $name: Middle-click action
+      $options:
+      - toggle_energy_saver: Toggle Energy saver
+      - custom: Custom action
     - middleClickCustomAction: ""
       $name: Custom middle-click action
-      $description: "Leave empty to do nothing. Supports the same action formats as Control Center custom actions."
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
   $name: Battery
+- project:
+    - glyph: EBC6
+      $name: Project glyph
+      $description: "Segoe Fluent Icons hexadecimal code point, for example E7F4 or EBC6."
+  $name: Project
+- cast:
+    - glyph: E703
+      $name: Cast glyph
+      $description: Segoe Fluent Icons hexadecimal code point.
+  $name: Cast
 - visibility:
     - showSoundButton: true
       $name: Sound
@@ -330,16 +451,22 @@ SOFTWARE.
       $name: Control Center
     - showBatteryButton: true
       $name: Battery
+    - showProjectButton: false
+      $name: Project
+    - showCastButton: false
+      $name: Cast
   $name: Toggle buttons visibility
-- buttonOrder: [sound, bluetooth, network, controlcenter, battery]
+- buttonOrder: [sound, bluetooth, network, controlcenter, battery, project, cast]
   $name: Button order
-  $description: "Drag to reorder buttons. Remove an entry to hide its button; add it back to show it. The visibility toggles above must also be enabled."
+  $description: "Drag to reorder buttons. Visibility toggles must also be enabled. Enabled Project and Cast buttons are appended if omitted from an older saved order."
   $options:
   - sound: Sound
   - bluetooth: Bluetooth
   - network: Network
   - controlcenter: Control Center
   - battery: Battery
+  - project: Project
+  - cast: Cast
 - iconPadding:
     - horizontal: 0
       $name: Horizontal padding
@@ -352,6 +479,9 @@ SOFTWARE.
 - swapTroubleshootingWithBottom: false
   $name: Swap troubleshooting position
   $description: "Move troubleshooting to the bottom of Bluetooth, network, and sound menus, swapping it with the bottom action(s)."
+- increaseChevronSize: false
+  $name: Increase chevron size
+  $description: Increase the chevron glyph to 16 px to match the tray icons' size.
 */
 // ==/WindhawkModSettings==
 
@@ -368,7 +498,10 @@ SOFTWARE.
 #include <windows.h>
 #include <inspectable.h>
 #include <shellapi.h>
+#include <dwmapi.h>
 #include <shlobj.h>
+#include <uiautomationclient.h>
+#include <tlhelp32.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -436,13 +569,23 @@ namespace wuxm = winrt::Windows::UI::Xaml::Media;
 struct Settings {
     bool soundMiddleClickToggleMute = true;
     std::wstring soundMiddleClickAction;
+    bool bluetoothMiddleClickToggle = false;
     std::wstring bluetoothMiddleClickAction;
+    bool networkMiddleClickToggle = false;
     std::wstring networkMiddleClickAction;
     std::wstring controlCenterMiddleClickAction;
+    bool batteryMiddleClickToggle = false;
     std::wstring batteryMiddleClickAction;
     std::wstring soundClickAction = L"sound_output";
     int volumeWheelStep = 0;
+    bool showLegacySoundMenuItems = true;
+    bool showLegacyBluetoothMenuItems = true;
+    bool batteryOpensContextMenu = false;
+    bool showProjectButton = false;
+    bool showCastButton = false;
     std::wstring controlCenterGlyph = L"F4C3";
+    std::wstring projectGlyph = L"EBC6";
+    std::wstring castGlyph = L"E703";
     std::wstring controlCenterAction = L"ms-controlcenter:";
     std::wstring batteryAction = L"ms-settings:powersleep";
     bool batteryCustomAction = true;
@@ -461,8 +604,11 @@ struct Settings {
     bool energySaverLeafGlyph = true;
     bool showCurrentlyPlayingInSoundTooltip = true;
     bool soundIconFollowsOutputDevice = false;
+    bool showVolumePercentage = false;
+    bool constantVolumeWidth = false;
     std::wstring buttonOrder = L"sound,bluetooth,network,controlcenter,battery";
     bool swapTroubleshootingWithBottom = false;
+    bool increaseChevronSize = false;
     int iconPaddingHorizontal = 0;
     int iconPaddingVertical = 0;
 };
@@ -514,7 +660,9 @@ enum TrayRefreshReason : unsigned {
     RefreshPower = 1u << 4,
     RefreshMedia = 1u << 5,
     RefreshAudioWork = 1u << 6,
-    RefreshAll = (1u << 6) - 1,
+    RefreshDisplay = 1u << 7,
+    RefreshAll = RefreshAudio | RefreshAudioDevices | RefreshNetwork |
+                 RefreshRadios | RefreshPower | RefreshMedia | RefreshDisplay,
 };
 static void RequestTrayRefresh(unsigned reasons);
 static void EnsureTrayRefreshWindow();
@@ -537,6 +685,7 @@ struct StatusSnapshot {
     NetworkState network;
     SoundState sound;
     std::vector<AudioOutputEndpoint> audioOutputs;
+    std::optional<DISPLAYCONFIG_TOPOLOGY_ID> projectTopology;
     bool ready = false;
 };
 static SRWLOCK g_statusSnapshotLock = SRWLOCK_INIT;
@@ -554,6 +703,8 @@ static HWND g_taskbarWnd = nullptr;
 [[clang::no_destroy]] static wux::FrameworkElement g_soundButton{nullptr};
 [[clang::no_destroy]] static wux::FrameworkElement g_batteryButton{nullptr};
 [[clang::no_destroy]] static wux::FrameworkElement g_compactGroupedButton{nullptr};
+[[clang::no_destroy]] static wux::FrameworkElement g_extraButtons[2]{nullptr, nullptr};
+static std::wstring g_projectTooltipCache;
 struct IconLayers {
     wuc::Grid host{nullptr};
     wuc::FontIcon underlay{nullptr};
@@ -564,6 +715,7 @@ struct IconLayers {
 [[clang::no_destroy]] static IconLayers g_bluetoothIcon;
 [[clang::no_destroy]] static IconLayers g_networkIcon;
 [[clang::no_destroy]] static wf::IInspectable g_nativeNetworkViewModel{nullptr};
+static std::atomic<bool> g_nativeNetworkSourceDirty{true};
 [[clang::no_destroy]] static wf::IInspectable g_nativeSoundViewModel{nullptr};
 [[clang::no_destroy]] static wf::IInspectable g_nativeBatteryViewModel{nullptr};
 [[clang::no_destroy]] static wuxm::FontFamily g_nativeBatteryFont{nullptr};
@@ -575,15 +727,18 @@ static bool g_usingNativeBatteryGlyphs = false;
 static ULONGLONG g_nextNativeBatterySearch = 0;
 [[clang::no_destroy]] static wuxmk::IXamlMetadataProvider g_trayMetadataProvider{nullptr};
 static bool g_usingNativeNetworkGlyphs = false;
-static ULONGLONG g_nextNativeNetworkSearch = 0;
 static bool g_usingNativeSoundGlyphs = false;
 static ULONGLONG g_nextNativeSoundSearch = 0;
 [[clang::no_destroy]] static IconLayers g_soundIcon;
 [[clang::no_destroy]] static IconLayers g_compactGroupedIcon;
+[[clang::no_destroy]] static IconLayers g_extraIcons[2];
 [[clang::no_destroy]] static IconLayers g_batteryIcon;
 [[clang::no_destroy]] static wux::FrameworkElement g_batteryLeafIcon{nullptr};
 [[clang::no_destroy]] static wuc::TextBlock g_batteryPercentageText{nullptr};
 [[clang::no_destroy]] static wuc::StackPanel g_batteryContent{nullptr};
+[[clang::no_destroy]] static wuc::StackPanel g_soundContent{nullptr};
+[[clang::no_destroy]] static wuc::TextBlock g_soundPercentageText{nullptr};
+static double g_soundPercentageReservedWidth = 0;
 static std::atomic<int> g_batteryPercentageEnabled{-1};
 static std::wstring g_batteryTooltipCache;
 
@@ -685,6 +840,7 @@ static void WaitForOwnedWorkers() {
 }
 
 static std::vector<std::function<void()>> g_uiEventRevokers;
+static std::vector<std::function<void()>> g_nativeNetworkEventRevokers;
 static std::vector<std::function<void()>> g_contextMenuEventRevokers;
 static std::vector<std::function<void()>> g_timerEventRevokers;
 static void RevokeEvents(std::vector<std::function<void()>>& revokers) {
@@ -723,7 +879,7 @@ static std::wstring GetStringSettingWithDefault(PCWSTR name,
 
 static std::wstring LoadButtonOrderSetting() {
     std::wstring order;
-    for (int index = 0; index < 5; ++index) {
+    for (int index = 0; index < 8; ++index) {
         PCWSTR value = Wh_GetStringSetting(L"buttonOrder[%d]", index);
         if (!*value) {
             Wh_FreeStringSetting(value);
@@ -737,14 +893,22 @@ static std::wstring LoadButtonOrderSetting() {
 }
 
 static void LoadSettings() {
+    g_settings.increaseChevronSize = Wh_GetIntSetting(L"increaseChevronSize") != 0;
     g_settings.soundMiddleClickToggleMute =
         GetStringSettingWithDefault(L"sound.middleClickAction", L"toggle_mute") != L"custom";
     g_settings.soundMiddleClickAction = GetStringSettingWithDefault(L"sound.middleClickCustomAction", L"");
+    g_settings.bluetoothMiddleClickToggle = GetStringSettingWithDefault(L"bluetooth.middleClickAction", L"custom") != L"custom";
     g_settings.bluetoothMiddleClickAction = GetStringSettingWithDefault(L"bluetooth.middleClickCustomAction", L"");
+    g_settings.networkMiddleClickToggle = GetStringSettingWithDefault(L"network.middleClickAction", L"custom") != L"custom";
     g_settings.networkMiddleClickAction = GetStringSettingWithDefault(L"network.middleClickCustomAction", L"");
     g_settings.controlCenterMiddleClickAction = GetStringSettingWithDefault(L"controlCenter.middleClickCustomAction", L"");
+    g_settings.batteryMiddleClickToggle = GetStringSettingWithDefault(L"battery.middleClickAction", L"custom") != L"custom";
     g_settings.batteryMiddleClickAction = GetStringSettingWithDefault(L"battery.middleClickCustomAction", L"");
-    g_settings.batteryCustomAction = GetStringSettingWithDefault(L"battery.actionMode", L"custom") == L"custom";
+    const auto batteryActionMode = GetStringSettingWithDefault(L"battery.actionMode", L"custom");
+    g_settings.batteryCustomAction = batteryActionMode == L"custom";
+    g_settings.batteryOpensContextMenu = batteryActionMode == L"context_menu";
+    g_settings.showLegacySoundMenuItems = Wh_GetIntSetting(L"sound.showLegacyMenuItems") != 0;
+    g_settings.showLegacyBluetoothMenuItems = Wh_GetIntSetting(L"bluetooth.showLegacyMenuItems") != 0;
     g_settings.batteryAction = g_settings.batteryCustomAction
         ? GetStringSettingWithDefault(L"battery.customAction", L"ms-settings:powersleep")
         : L"ms-controlcenter:";
@@ -755,14 +919,16 @@ static void LoadSettings() {
         volumeStep == L"5" ? 5 : volumeStep == L"10" ? 10 : 0;
     g_settings.controlCenterGlyph =
         GetStringSettingWithDefault(L"controlCenter.controlCenterGlyph", L"F4C3");
+    g_settings.projectGlyph = GetStringSettingWithDefault(L"project.glyph", L"EBC6");
+    g_settings.castGlyph = GetStringSettingWithDefault(L"cast.glyph", L"E703");
     g_settings.controlCenterAction =
         GetStringSettingWithDefault(L"controlCenter.controlCenterAction",
                                     L"ms-controlcenter:");
     const auto controlCenterActionMode =
         GetStringSettingWithDefault(L"controlCenter.actionMode", L"default");
-    if (controlCenterActionMode == L"project")
-        g_settings.controlCenterAction = L"key:Win+P";
-    else if (controlCenterActionMode != L"custom")
+    g_settings.showProjectButton = Wh_GetIntSetting(L"visibility.showProjectButton") != 0;
+    g_settings.showCastButton = Wh_GetIntSetting(L"visibility.showCastButton") != 0;
+    if (controlCenterActionMode != L"custom")
         g_settings.controlCenterAction = L"ms-controlcenter:";
     g_settings.showConnectedDevicesInTooltip = Wh_GetIntSetting(L"bluetooth.showConnectedDevicesInTooltip") != 0;
     g_settings.changeBluetoothGlyphWhenDisabled = Wh_GetIntSetting(L"bluetooth.changeGlyphWhenDisabled") != 0;
@@ -785,6 +951,8 @@ static void LoadSettings() {
     g_settings.energySaverLeafGlyph = Wh_GetIntSetting(L"battery.energySaverLeafGlyph") != 0;
     g_settings.showCurrentlyPlayingInSoundTooltip =
         Wh_GetIntSetting(L"sound.showCurrentlyPlayingInSoundTooltip") != 0;
+    g_settings.constantVolumeWidth = Wh_GetIntSetting(L"sound.constantVolumeWidth") != 0;
+    g_settings.showVolumePercentage = Wh_GetIntValue(L"volumePercentageMenuOverride", 0) != 0;
     g_settings.soundIconFollowsOutputDevice =
         Wh_GetIntSetting(L"sound.soundIconFollowsOutputDevice") != 0;
     g_settings.buttonOrder = LoadButtonOrderSetting();
@@ -1145,8 +1313,21 @@ static void ExecuteActionWorker(std::wstring const& action) {
         StartsWithCI(action, L"ms-controlcenter:") ||
         StartsWithCI(action, L"ms-availablenetworks:") ||
         StartsWithCI(action, L"ms-actioncenter:")) {
-        ShellExecuteW(nullptr, L"open", action.c_str(), nullptr, nullptr,
-                      SW_SHOWNORMAL);
+        const bool flyout = !StartsWithCI(action, L"ms-settings:");
+        if (flyout) {
+            // A missing protocol handler must not open the app-selection UI.
+            SHELLEXECUTEINFOW info{sizeof(info)};
+            info.fMask = SEE_MASK_FLAG_NO_UI;
+            info.lpVerb = L"open";
+            info.lpFile = action.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            const BOOL result = ShellExecuteExW(&info);
+            Wh_Log(L"Shell flyout URI dispatch: success=%d error=%lu",
+                   result, result ? ERROR_SUCCESS : GetLastError());
+        } else {
+            ShellExecuteW(nullptr, L"open", action.c_str(), nullptr,
+                          nullptr, SW_SHOWNORMAL);
+        }
         return;
     }
     if (StartsWithCI(action, L"cmd:")) {
@@ -1211,9 +1392,16 @@ static void ExecuteActionWorker(std::wstring const& action) {
 static void ExecuteAction(std::wstring const& action,
                           std::function<void()> launched = {}) {
     if (action.empty()) return;
-    QueueShellWork([action, launched = std::move(launched)] {
-        ExecuteActionWorker(action);
+    const auto queuedAt = GetTickCount64();
+    QueueShellWork([action, launched = std::move(launched), queuedAt] {
+        Wh_Log(L"Shell action worker ready after %llu ms.", GetTickCount64() - queuedAt);
+        // Arm focus/dismiss tracking before activation can block on shell
+        // initialization or device discovery.
         if (launched && !g_unloading) launched();
+        const auto started = GetTickCount64();
+        ExecuteActionWorker(action);
+        Wh_Log(L"Shell action dispatch completed in %llu ms.",
+               GetTickCount64() - started);
     });
 }
 
@@ -1221,11 +1409,196 @@ static void LaunchUri(PCWSTR uri, std::function<void()> launched = {}) {
     ExecuteAction(uri, std::move(launched));
 }
 
+// Safe initial routes also cover a click while the startup probe is pending.
+// The probe never launches a URI and never runs on Explorer's UI thread.
+static std::atomic<PCWSTR> g_bluetoothFlyoutUri{L"ms-actioncenter:controlcenter/bluetooth"};
+static std::atomic<PCWSTR> g_soundOutputFlyoutUri{L"ms-actioncenter:controlcenter/volume"};
+static std::atomic<PCWSTR> g_castFlyoutUri{L"ms-actioncenter:controlcenter/cast"};
+// Pending/Unknown means try the URI without error UI. Only confirmed absence
+// disables it, so an early click or transient probe failure isn't lost.
+static std::atomic<PCWSTR> g_controlCenterFlyoutUri{L"ms-controlcenter:"};
+
+static winrt::Windows::System::LaunchQuerySupportStatus QueryFlyoutUriSupport(PCWSTR uri) {
+    using namespace winrt::Windows::System;
+    try {
+        return Launcher::QueryUriSupportAsync(wf::Uri(uri),
+                                              LaunchQuerySupportType::Uri).get();
+    } catch (...) {
+        Wh_Log(L"Flyout URI support query failed for %s: 0x%08X",
+               uri, winrt::to_hresult());
+        return LaunchQuerySupportStatus::Unknown;
+    }
+}
+
+static void ResolveFlyoutUri(std::atomic<PCWSTR>& cache,
+                              PCWSTR preferred, PCWSTR fallback) {
+    using Status = winrt::Windows::System::LaunchQuerySupportStatus;
+    const auto preferredSupport = QueryFlyoutUriSupport(preferred);
+    if (g_unloading) return;
+    if (preferredSupport == Status::Available) {
+        cache = preferred;
+    } else {
+        const auto fallbackSupport = QueryFlyoutUriSupport(fallback);
+        if (g_unloading) return;
+        if (fallbackSupport == Status::Available) {
+            cache = fallback;
+        } else {
+            const auto absent = [](Status status) {
+                return status == Status::NotSupported || status == Status::AppNotInstalled;
+            };
+            // Only suppress activation when Windows confirms both handlers
+            // are absent. Transient errors retain the initial legacy route.
+            if (absent(preferredSupport) && absent(fallbackSupport)) cache = nullptr;
+        }
+    }
+    PCWSTR selected = cache.load();
+    Wh_Log(L"Cached flyout URI for %s: %s", preferred,
+           selected ? selected : L"no supported handler");
+}
+
+static void ResolveFlyoutUrisAsync() {
+    HANDLE worker = StartOwnedWorker([] {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        struct ApartmentCleanup { ~ApartmentCleanup() { winrt::uninit_apartment(); } } cleanup;
+        // Control Center has no confirmed older-Windows URI. A negative probe
+        // suppresses it; inconclusive results retain the no-UI launch attempt.
+        const auto controlCenterSupport = QueryFlyoutUriSupport(L"ms-controlcenter:");
+        if (g_unloading) return;
+        using Status = winrt::Windows::System::LaunchQuerySupportStatus;
+        if (controlCenterSupport == Status::NotSupported ||
+            controlCenterSupport == Status::AppNotInstalled)
+            g_controlCenterFlyoutUri = nullptr;
+        Wh_Log(L"Control Center URI support: %d", static_cast<int>(controlCenterSupport));
+        ResolveFlyoutUri(g_bluetoothFlyoutUri, L"ms-controlcenter:bluetooth",
+                         L"ms-actioncenter:controlcenter/bluetooth");
+        if (!g_unloading)
+            ResolveFlyoutUri(g_soundOutputFlyoutUri,
+                             L"ms-actioncenter:controlcenter/volume",
+                             L"ms-controlcenter:volume");
+        if (!g_unloading)
+            ResolveFlyoutUri(g_castFlyoutUri, L"ms-controlcenter:cast",
+                             L"ms-actioncenter:controlcenter/cast");
+    });
+    if (worker) CloseHandle(worker);
+}
+
+static void LaunchCachedFlyoutUri(std::atomic<PCWSTR> const& cache,
+                                  std::function<void()> launched) {
+    PCWSTR uri = cache.load();
+    if (uri) LaunchUri(uri, std::move(launched));
+    else Wh_Log(L"Flyout activation skipped: Windows reports no supported URI handler.");
+}
+
 static void OpenBluetooth(std::function<void()> launched = {}) {
-    LaunchUri(L"ms-controlcenter:bluetooth", std::move(launched));
+    LaunchCachedFlyoutUri(g_bluetoothFlyoutUri, std::move(launched));
+}
+
+static void OpenControlCenter(std::function<void()> launched = {}) {
+    if (PCWSTR uri = g_controlCenterFlyoutUri.load()) {
+        LaunchUri(uri, std::move(launched));
+    } else {
+        Wh_Log(L"Control Center URI unavailable. "
+               L"On older Windows, assign the custom action key:Win+A.");
+    }
+}
+
+static bool InvokeNamedButton(IUIAutomation* automation,
+                              IUIAutomationElement* root, PCWSTR label) {
+    VARIANT nameValue{};
+    nameValue.vt = VT_BSTR;
+    nameValue.bstrVal = SysAllocString(label);
+    winrt::com_ptr<IUIAutomationCondition> nameCondition;
+    automation->CreatePropertyCondition(UIA_NamePropertyId,
+        nameValue, nameCondition.put());
+    VariantClear(&nameValue);
+    winrt::com_ptr<IUIAutomationElementArray> matches;
+    if (nameCondition)
+        root->FindAll(TreeScope_Subtree, nameCondition.get(), matches.put());
+    int count = 0;
+    if (matches) matches->get_Length(&count);
+    for (int i = 0; i < count && !g_unloading; ++i) {
+        winrt::com_ptr<IUIAutomationElement> button;
+        matches->GetElement(i, button.put());
+        BOOL enabled = FALSE, offscreen = TRUE;
+        CONTROLTYPEID type = 0;
+        if (!button) continue;
+        button->get_CurrentIsEnabled(&enabled);
+        button->get_CurrentIsOffscreen(&offscreen);
+        button->get_CurrentControlType(&type);
+        if (!enabled || offscreen || type != UIA_ButtonControlTypeId) continue;
+        winrt::com_ptr<IUIAutomationInvokePattern> invoke;
+        button->GetCurrentPatternAs(UIA_InvokePatternId,
+            __uuidof(IUIAutomationInvokePattern), invoke.put_void());
+        if (invoke && !g_unloading && SUCCEEDED(invoke->Invoke())) return true;
+    }
+    return false;
+}
+
+static void InvokeSettingsAddDevice() {
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    struct ApartmentCleanup { ~ApartmentCleanup() { winrt::uninit_apartment(); } } cleanup;
+    winrt::com_ptr<IUIAutomation> automation;
+    winrt::check_hresult(CoCreateInstance(__uuidof(CUIAutomation), nullptr,
+        CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation), automation.put_void()));
+    if (auto timeouts = automation.try_as<IUIAutomation2>()) {
+        timeouts->put_ConnectionTimeout(1000);
+        timeouts->put_TransactionTimeout(1500);
+    }
+    winrt::com_ptr<IUIAutomationElement> desktop;
+    winrt::check_hresult(automation->GetRootElement(desktop.put()));
+    const auto deadline = GetTickCount64() + 5000;
+    while (!g_unloading && GetTickCount64() < deadline) {
+        DWORD settingsPid = 0;
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot != INVALID_HANDLE_VALUE) {
+            PROCESSENTRY32W entry{sizeof(entry)};
+            if (Process32FirstW(snapshot, &entry)) {
+                do {
+                    if (_wcsicmp(entry.szExeFile, L"SystemSettings.exe") == 0) {
+                        settingsPid = entry.th32ProcessID;
+                        break;
+                    }
+                } while (Process32NextW(snapshot, &entry));
+            }
+            CloseHandle(snapshot);
+        }
+        if (settingsPid) {
+            VARIANT pidValue{};
+            pidValue.vt = VT_I4;
+            pidValue.lVal = settingsPid;
+            winrt::com_ptr<IUIAutomationCondition> processCondition;
+            winrt::com_ptr<IUIAutomationElement> settings;
+            automation->CreatePropertyCondition(UIA_ProcessIdPropertyId,
+                pidValue, processCondition.put());
+            if (processCondition)
+                desktop->FindFirst(TreeScope_Subtree, processCondition.get(), settings.put());
+            if (settings) {
+                // Invoke a real Settings control, never screen coordinates or
+                // keyboard tab counts. Labels are a best-effort English fallback.
+                for (auto label : {L"Add device", L"Add a device"}) {
+                    if (InvokeNamedButton(automation.get(), settings.get(), label)) return;
+                }
+            }
+        }
+        Sleep(100);
+    }
+    Wh_Log(L"Settings Add device control unavailable; Bluetooth settings remain open.");
 }
 
 static void OpenAddBluetoothDevice() {
+    if (!g_settings.showLegacyBluetoothMenuItems) {
+        QueueShellWork([] {
+            auto result = ShellExecuteW(nullptr, L"open", L"ms-settings:bluetooth",
+                                         nullptr, nullptr, SW_SHOWNORMAL);
+            if (reinterpret_cast<INT_PTR>(result) <= 32 || g_unloading) return;
+            HANDLE worker = StartOwnedWorker([] {
+                try { InvokeSettingsAddDevice(); }
+                catch (...) { Wh_Log(L"Settings Add device automation failed: 0x%08X", winrt::to_hresult()); }
+            });
+            if (worker) CloseHandle(worker);
+        });
+        return;
+    }
     QueueShellWork([] {
         HINSTANCE result = ShellExecuteW(nullptr, L"open", L"DevicePairingWizard.exe",
                                          L"/bluetooth", nullptr, SW_SHOWNORMAL);
@@ -1237,10 +1610,10 @@ static void OpenNetwork(std::function<void()> launched = {}) {
     LaunchUri(L"ms-availablenetworks:", std::move(launched));
 }
 
-static void OpenSoundOutput() {
-    // Ctrl+Win+V is Windows' native sound-output picker command.
-    if (!SendShortcut(MOD_CONTROL | MOD_WIN, 'V'))
-        Wh_Log(L"Failed to invoke the native sound output picker shortcut.");
+static void OpenSoundOutput(std::function<void()> launched = {}) {
+    // Activate the native Sound output page without injecting keyboard input.
+    // Use the shell worker, just like the Bluetooth and network flyouts.
+    LaunchCachedFlyoutUri(g_soundOutputFlyoutUri, std::move(launched));
 }
 
 static std::atomic<int> g_airplaneModeState{-1};
@@ -1348,6 +1721,45 @@ static void SetAirplaneModeLikelyEnabled(bool enabled) {
     } else {
         delete value;
     }
+}
+
+// Radio state changes run outside the XAML thread and use live device state.
+static std::atomic<bool> g_radioToggleBusy{false};
+static void ToggleTrayRadio(wdr::RadioKind kind) {
+    if (g_unloading || g_radioToggleBusy.exchange(true)) return;
+    HANDLE thread = StartOwnedWorker([kind] {
+        bool initialized = false;
+        try {
+            winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            initialized = true;
+            {
+                const auto access = wdr::Radio::RequestAccessAsync().get();
+                if (access == wdr::RadioAccessStatus::Allowed) {
+                    auto radios = wdr::Radio::GetRadiosAsync().get();
+                    bool anyOn = false;
+                    for (auto const& radio : radios)
+                        if (radio.Kind() == kind && radio.State() == wdr::RadioState::On) anyOn = true;
+                    const auto target = anyOn ? wdr::RadioState::Off : wdr::RadioState::On;
+                    for (auto const& radio : radios) {
+                        if (g_unloading) break;
+                        if (radio.Kind() != kind) continue;
+                        const auto result = radio.SetStateAsync(target).get();
+                        if (result != wdr::RadioAccessStatus::Allowed)
+                            Wh_Log(L"Radio toggle denied: kind=%d status=%d", static_cast<int>(kind), static_cast<int>(result));
+                    }
+                } else {
+                    Wh_Log(L"Radio toggle access denied: kind=%d status=%d", static_cast<int>(kind), static_cast<int>(access));
+                }
+            }
+        } catch (...) {
+            Wh_Log(L"Radio toggle failed: %08X", winrt::to_hresult());
+        }
+        if (initialized) winrt::uninit_apartment();
+        g_radioToggleBusy.store(false);
+        RequestTrayRefresh(RefreshRadios | RefreshNetwork);
+    });
+    if (thread) CloseHandle(thread);
+    else g_radioToggleBusy.store(false);
 }
 
 struct WindowSearchByPid {
@@ -1608,8 +2020,7 @@ static void OpenBluetoothFileTransfer(bool send) {
 
 static void OpenSound(std::function<void()> launched = {}) {
     if (_wcsicmp(g_settings.soundClickAction.c_str(), L"sound_output") == 0) {
-        OpenSoundOutput();
-        if (launched) launched();
+        OpenSoundOutput(std::move(launched));
         return;
     }
 
@@ -1618,7 +2029,7 @@ static void OpenSound(std::function<void()> launched = {}) {
         return;
     }
 
-    LaunchUri(L"ms-controlcenter:", std::move(launched));
+    OpenControlCenter(std::move(launched));
 }
 
 static std::wstring GetAudioEndpointFriendlyName(IMMDevice* device) {
@@ -2185,10 +2596,8 @@ static NetworkState GetNetworkState() {
         WlanCloseHandle(wlan, nullptr);
     }
 
-    if (state.kind == NetworkKind::Wifi) {
-        return state;
-    }
-
+    // The native tray prefers a connected physical Ethernet interface over
+    // associated Wi-Fi. Keep this precedence when native mirroring is absent.
     PMIB_IF_TABLE2 table = nullptr;
     if (GetIfTable2(&table) == NO_ERROR && table) {
         for (ULONG i = 0; i < table->NumEntries; ++i) {
@@ -2200,6 +2609,7 @@ static NetworkState GetNetworkState() {
         FreeMibTable(table);
     }
     if (state.kind == NetworkKind::Ethernet ||
+        state.kind == NetworkKind::Wifi ||
         state.kind == NetworkKind::WifiConnecting) {
         return state;
     }
@@ -2211,6 +2621,37 @@ static NetworkState GetNetworkState() {
     }
 
     return state;
+}
+
+static std::optional<DISPLAYCONFIG_TOPOLOGY_ID> GetProjectTopology() {
+    // Display paths can change between sizing and querying. Retry a bounded
+    // number of times, on the status worker rather than the taskbar UI thread.
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        UINT32 pathCount = 0, modeCount = 0;
+        if (GetDisplayConfigBufferSizes(QDC_DATABASE_CURRENT, &pathCount,
+                                        &modeCount) != ERROR_SUCCESS)
+            return std::nullopt;
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths((std::max)(pathCount, 1u));
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes((std::max)(modeCount, 1u));
+        DISPLAYCONFIG_TOPOLOGY_ID topology{};
+        LONG result = QueryDisplayConfig(QDC_DATABASE_CURRENT, &pathCount,
+            paths.data(), &modeCount, modes.data(), &topology);
+        if (result == ERROR_INSUFFICIENT_BUFFER) continue;
+        if (result == ERROR_SUCCESS) return topology;
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+static PCWSTR ProjectModeName(std::optional<DISPLAYCONFIG_TOPOLOGY_ID> topology) {
+    if (!topology) return L"Unknown display mode";
+    switch (*topology) {
+        case DISPLAYCONFIG_TOPOLOGY_INTERNAL: return L"PC screen only";
+        case DISPLAYCONFIG_TOPOLOGY_CLONE: return L"Duplicate";
+        case DISPLAYCONFIG_TOPOLOGY_EXTEND: return L"Extend";
+        case DISPLAYCONFIG_TOPOLOGY_EXTERNAL: return L"Second screen only";
+        default: return L"Unknown display mode";
+    }
 }
 
 static StatusSnapshot GetStatusSnapshot() {
@@ -2236,6 +2677,7 @@ static void RefreshStatusSnapshot(unsigned reasons) {
     refresh(RefreshNetwork, [&] { snapshot.network = GetNetworkState(); });
     refresh(RefreshAudio, [&] { snapshot.sound = GetSoundState(); });
     refresh(RefreshAudioDevices, [&] { snapshot.audioOutputs = GetActiveAudioOutputEndpoints(); });
+    refresh(RefreshDisplay, [&] { snapshot.projectTopology = GetProjectTopology(); });
     refresh(RefreshMedia, [&] { RefreshMediaTooltipInfoFromStatusWorker(); });
     snapshot.ready = true;
     AcquireSRWLockExclusive(&g_statusSnapshotLock);
@@ -2266,8 +2708,35 @@ static HWND FindCurrentProcessTaskbarWnd() {
     return hwnd;
 }
 
+enum class TaskbarKind { Unknown, Legacy, Xaml };
+
+static TaskbarKind DetectTaskbarKind(HWND taskbarWnd) {
+    if (!taskbarWnd) return TaskbarKind::Unknown;
+
+    TaskbarKind kind = TaskbarKind::Unknown;
+    EnumChildWindows(
+        taskbarWnd,
+        [](HWND hwnd, LPARAM param) -> BOOL {
+            auto& kind = *reinterpret_cast<TaskbarKind*>(param);
+            wchar_t className[64]{};
+            if (!GetClassNameW(hwnd, className, ARRAYSIZE(className)))
+                return TRUE;
+            if (_wcsicmp(className, L"SysPager") == 0) {
+                kind = TaskbarKind::Legacy;
+                return FALSE;
+            }
+            if (_wcsicmp(className,
+                         L"Windows.UI.Composition.DesktopWindowContentBridge") == 0)
+                kind = TaskbarKind::Xaml;
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&kind));
+    return kind;
+}
+
 static wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
-    if (!taskbarWnd || !CTaskBand_ITaskListWndSite_vftable ||
+    if (DetectTaskbarKind(taskbarWnd) != TaskbarKind::Xaml ||
+        !CTaskBand_ITaskListWndSite_vftable ||
         !CTaskBand_GetTaskbarHost_Original || !TaskbarHost_FrameHeight_Original) {
         return nullptr;
     }
@@ -2459,10 +2928,12 @@ static void ApplyHoverBackgroundMetrics(wux::FrameworkElement const& button) {
             if (scale > 0) right -= 1.0 / scale;
         }
 
-        if (button == g_batteryButton && g_batteryPercentageText &&
-            g_batteryPercentageText.Visibility() == wux::Visibility::Visible) {
-            const bool vertical = g_batteryContent &&
-                g_batteryContent.Orientation() == wuc::Orientation::Vertical;
+        if ((button == g_batteryButton && g_batteryPercentageText &&
+             g_batteryPercentageText.Visibility() == wux::Visibility::Visible) ||
+            (button == g_soundButton && g_settings.showVolumePercentage && g_soundContent)) {
+            const auto percentageContent = button == g_soundButton ? g_soundContent : g_batteryContent;
+            const bool vertical = percentageContent &&
+                percentageContent.Orientation() == wuc::Orientation::Vertical;
             // Battery is wider/taller than a normal tray item. Preserve the
             // native highlight's exact cross-axis size, rather than letting
             // a difference in outer battery size stretch or shrink it.
@@ -2609,7 +3080,7 @@ static bool GetTaskbarGeometry(RECT* taskbarRect, RECT* hostRect,
     return true;
 }
 
-static bool IsBatteryLayoutHorizontal() {
+static bool IsTrayLayoutHorizontal() {
     RECT bar{}, host{};
     bool horizontal = true, first = true;
     GetTaskbarGeometry(&bar, &host, &horizontal, &first);
@@ -2635,7 +3106,7 @@ static double GetBatteryLeafOffsetX() {
     const double base = g_settings.smallBatteryGlyph ? -4 : -5;
     const bool shiftRight = !g_settings.smallBatteryGlyph &&
         g_settings.energySaverLeafGlyph && g_settings.batteryMatchOtherButtonSize &&
-        IsBatteryLayoutHorizontal();
+        IsTrayLayoutHorizontal();
     return base + (shiftRight ? 2 : 0);
 }
 
@@ -2821,6 +3292,8 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     }
 
     RevokeEvents(g_uiEventRevokers);
+    RevokeEvents(g_nativeNetworkEventRevokers);
+    g_nativeNetworkSourceDirty = true;
     g_nativeNetworkViewModel = nullptr;
     g_nativeSoundViewModel = nullptr;
     g_nativeBatteryViewModel = nullptr;
@@ -2832,7 +3305,6 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     g_nextNativeBatterySearch = 0;
     g_trayMetadataProvider = nullptr;
     g_usingNativeNetworkGlyphs = false;
-    g_nextNativeNetworkSearch = 0;
     g_usingNativeSoundGlyphs = false;
     g_nextNativeSoundSearch = 0;
     try { if (g_activeTrayContextFlyout) g_activeTrayContextFlyout.Hide(); } catch (...) {}
@@ -2860,10 +3332,15 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     g_bluetoothIcon = {};
     g_networkIcon = {};
     g_soundIcon = {};
+    g_soundContent = nullptr;
+    g_soundPercentageText = nullptr;
     g_compactGroupedIcon = {};
+    for (auto& button : g_extraButtons) button = nullptr;
+    for (auto& icon : g_extraIcons) icon = {};
     g_bluetoothTooltipCache.clear();
     g_networkTooltipCache.clear();
     g_soundTooltipCache.clear();
+    g_projectTooltipCache.clear();
 }
 
 struct GridTrayMutation {
@@ -3102,8 +3579,21 @@ static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
     element.Height(g_trayButtonHeight);
     element.MinWidth(0);
     element.MaxWidth(g_trayButtonWidth);
+    if (element.Name() == L"SeparateQuickSettingsXamlSound" && g_settings.showVolumePercentage) {
+        const bool horizontal = IsTrayLayoutHorizontal();
+        element.Width(horizontal ? NAN : g_trayButtonWidth);
+        element.MaxWidth(horizontal ? INFINITY : g_trayButtonWidth);
+        if (!horizontal) {
+            element.Height(NAN);
+            element.MinHeight(g_trayButtonHeight);
+            element.MaxHeight(INFINITY);
+            element.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            element.VerticalAlignment(wux::VerticalAlignment::Center);
+            return;
+        }
+    }
     if (element.Name() == L"SeparateQuickSettingsXamlBattery") {
-        const bool horizontal = IsBatteryLayoutHorizontal();
+        const bool horizontal = IsTrayLayoutHorizontal();
         const bool percentage = ShouldShowBatteryPercentage();
         // Icon-only layout must not depend on repeated glyph measurements.
         const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
@@ -3195,6 +3685,10 @@ static void RefreshInjectedButtonMetrics() {
     ApplyHoverBackgroundMetrics(g_soundButton);
     ApplyHoverBackgroundMetrics(g_compactGroupedButton);
     ApplyHoverBackgroundMetrics(g_batteryButton);
+    for (auto const& button : g_extraButtons) {
+        ApplyTrayButtonMetrics(button);
+        ApplyHoverBackgroundMetrics(button);
+    }
     if (g_trayPanel) {
         g_trayPanel.InvalidateMeasure();
         g_trayPanel.InvalidateArrange();
@@ -3205,7 +3699,7 @@ static void RefreshInjectedButtonMetrics() {
 static void AttachTaskbarSizeRefreshHandlers(
     wux::FrameworkElement const& trayElement,
     wux::FrameworkElement const& controlCenterButton) {
-    auto lastHorizontal = std::make_shared<bool>(IsBatteryLayoutHorizontal());
+    auto lastHorizontal = std::make_shared<bool>(IsTrayLayoutHorizontal());
     auto handler = [lastHorizontal](wf::IInspectable const& sender,
                       wux::SizeChangedEventArgs const& args) {
         const auto oldSize = args.PreviousSize();
@@ -3219,7 +3713,7 @@ static void AttachTaskbarSizeRefreshHandlers(
         // leave the battery horizontal until the next power-status update.
         PostTrayRefresh(false);
 
-        const bool horizontal = IsBatteryLayoutHorizontal();
+        const bool horizontal = IsTrayLayoutHorizontal();
         const bool sameOrientation = horizontal == *lastHorizontal;
         *lastHorizontal = horizontal;
         if (sameOrientation) {
@@ -3842,6 +4336,92 @@ static wuxm::Brush BatteryStatusBrush(PCWSTR resource, wu::Color fallback) {
     return wuxm::SolidColorBrush(fallback);
 }
 
+static void UpdateTrayPercentageLayout(
+    wux::FrameworkElement const& button, wuc::StackPanel const& contentPanel,
+    wuc::TextBlock const& percentageText, wux::FrameworkElement const& iconHost,
+    bool showPercent, bool horizontal, double iconWidth) {
+    if (auto content = contentPanel) {
+        auto orientation = horizontal ? wuc::Orientation::Horizontal : wuc::Orientation::Vertical;
+        double spacing = horizontal ? 4 : 0;
+        // Glyph-layer panels are not the glyph/percentage layout panel.
+        // Do not copy their zero inter-layer spacing into the visible row.
+        if (content.Orientation() != orientation) content.Orientation(orientation);
+        if (content.Spacing() != spacing) content.Spacing(spacing);
+        // The fixed icon-only button already gets its inset from the native
+        // OmniButton template. Extra content margins consume the glyph's space
+        // and clip it inside that fixed width.
+        const double inset = showPercent && horizontal ? 8 : 0;
+        const auto margin = content.Margin();
+        if (margin.Left != inset || margin.Right != inset)
+            content.Margin({inset, 0, inset, 0});
+    }
+    const double buttonWidth = showPercent && horizontal ? NAN : iconWidth;
+    const double buttonMaxWidth = showPercent ? INFINITY : iconWidth;
+    if (button.MaxWidth() != buttonMaxWidth)
+        button.MaxWidth(buttonMaxWidth);
+    const double currentWidth = button.Width();
+    if (std::isnan(buttonWidth) ? !std::isnan(currentWidth) : currentWidth != buttonWidth)
+        button.Width(buttonWidth);
+    // Two vertical rows must measure naturally instead of being clipped to
+    // the height captured from a single-glyph notification button.
+    const bool stackedPercentage = showPercent && !horizontal;
+    // Measure only our own stack. Do not change native template ancestors:
+    // those participate in the tray's shared layout and visual states.
+    double buttonHeight = g_trayButtonHeight;
+    if (stackedPercentage && contentPanel) {
+        contentPanel.Measure({static_cast<float>(buttonWidth), INFINITY});
+        double padding = 0;
+        if (auto control = button.try_as<wuc::Control>()) {
+            const auto p = control.Padding();
+            padding = p.Top + p.Bottom;
+        }
+        // Keep the normal row's surrounding space, then add the percentage
+        // row. Merely max(normal row, glyph + text) often keeps the old height
+        // unchanged, squeezing both rows into one notification hit target.
+        const double extraRow = std::max(0.0,
+            static_cast<double>(contentPanel.DesiredSize().Height) -
+            static_cast<double>(iconHost.DesiredSize().Height));
+        buttonHeight = std::max(g_trayButtonHeight,
+            std::max(g_trayButtonHeight + extraRow,
+                static_cast<double>(contentPanel.DesiredSize().Height) + padding));
+    }
+    if (button.MinHeight() != 0) button.MinHeight(0);
+    if (button.MaxHeight() != INFINITY) button.MaxHeight(INFINITY);
+    if (button.Height() != buttonHeight) {
+        button.Height(buttonHeight);
+        button.InvalidateMeasure();
+        if (g_trayPanel) g_trayPanel.InvalidateMeasure();
+        Wh_Log(L"Percentage measured layout: horizontal=%d percentage=%d height=%.1f.",
+               horizontal, showPercent, buttonHeight);
+    }
+    if (auto offset = percentageText.RenderTransform().try_as<wuxm::TranslateTransform>()) {
+        const double y = horizontal ? -1 : 0;
+        if (offset.Y() != y) offset.Y(y);
+    }
+}
+
+static void UpdateSoundPercentage(SoundState const& state) {
+    if (!g_soundPercentageText || !g_soundContent || !g_soundButton) return;
+    const bool showPercent = g_settings.showVolumePercentage;
+    const int percent = (std::clamp)(static_cast<int>(state.volume * 100.0f + 0.5f), 0, 100);
+    const std::wstring label = state.available ? std::to_wstring(percent) + L"%" : L"";
+    if (g_soundPercentageText.Text() != label) g_soundPercentageText.Text(label);
+    SetTrayForeground(g_soundPercentageText, MakeIconBrush());
+    const bool horizontal = IsTrayLayoutHorizontal();
+    // Right-align inside the reserved width so the percent sign stays in place.
+    const double textWidth = horizontal && g_settings.constantVolumeWidth
+        ? g_soundPercentageReservedWidth : NAN;
+    const double currentTextWidth = g_soundPercentageText.Width();
+    if (std::isnan(textWidth) ? !std::isnan(currentTextWidth) : currentTextWidth != textWidth)
+        g_soundPercentageText.Width(textWidth);
+    g_soundPercentageText.TextAlignment(horizontal && g_settings.constantVolumeWidth
+        ? wux::TextAlignment::Right : wux::TextAlignment::Center);
+
+    UpdateTrayPercentageLayout(g_soundButton, g_soundContent,
+        g_soundPercentageText, g_soundIcon.host, showPercent, horizontal, g_trayButtonWidth);
+    ApplyHoverBackgroundMetrics(g_soundButton);
+}
+
 static void UpdateSeparateBatteryButton() {
     if (!g_batteryButton || !g_batteryIcon.primary) return;
     // Verified against the Windows Settings handler on this build. Read the
@@ -3931,67 +4511,11 @@ static void UpdateSeparateBatteryButton() {
     const std::wstring label = percentKnown ? std::to_wstring(percent) + L"%" : L"";
     if (g_batteryPercentageText.Text() != label) g_batteryPercentageText.Text(label);
     SetTrayVisibility(g_batteryPercentageText, showPercent ? wux::Visibility::Visible : wux::Visibility::Collapsed);
-    const bool horizontal = IsBatteryLayoutHorizontal();
-    if (auto content = g_batteryContent) {
-        auto orientation = horizontal ? wuc::Orientation::Horizontal : wuc::Orientation::Vertical;
-        double spacing = horizontal ? 4 : 0;
-        // Glyph-layer panels are not the glyph/percentage layout panel.
-        // Do not copy their zero inter-layer spacing into the visible row.
-        if (content.Orientation() != orientation) content.Orientation(orientation);
-        if (content.Spacing() != spacing) content.Spacing(spacing);
-        // The fixed icon-only button already gets its inset from the native
-        // OmniButton template. Extra content margins consume the glyph's space
-        // and clip it inside that fixed width.
-        const double inset = showPercent && horizontal ? 8 : 0;
-        const auto margin = content.Margin();
-        if (margin.Left != inset || margin.Right != inset)
-            content.Margin({inset, 0, inset, 0});
-    }
+    const bool horizontal = IsTrayLayoutHorizontal();
     const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
         ? (g_settings.smallBatteryGlyph ? 31.0 : 36.0) : g_trayButtonWidth;
-    const double batteryWidth = showPercent && horizontal ? NAN : iconWidth;
-    const double batteryMaxWidth = showPercent ? INFINITY : iconWidth;
-    if (g_batteryButton.MaxWidth() != batteryMaxWidth)
-        g_batteryButton.MaxWidth(batteryMaxWidth);
-    const double currentWidth = g_batteryButton.Width();
-    if (std::isnan(batteryWidth) ? !std::isnan(currentWidth) : currentWidth != batteryWidth)
-        g_batteryButton.Width(batteryWidth);
-    // Two vertical rows must measure naturally instead of being clipped to
-    // the height captured from a single-glyph notification button.
-    const bool stackedPercentage = showPercent && !horizontal;
-    // Measure only our own stack. Do not change native template ancestors:
-    // those participate in the tray's shared layout and visual states.
-    double batteryHeight = g_trayButtonHeight;
-    if (stackedPercentage && g_batteryContent) {
-        g_batteryContent.Measure({static_cast<float>(batteryWidth), INFINITY});
-        double padding = 0;
-        if (auto control = g_batteryButton.try_as<wuc::Control>()) {
-            const auto p = control.Padding();
-            padding = p.Top + p.Bottom;
-        }
-        // Keep the normal row's surrounding space, then add the percentage
-        // row. Merely max(normal row, glyph + text) often keeps the old height
-        // unchanged, squeezing both rows into one notification hit target.
-        const double extraRow = std::max(0.0,
-            static_cast<double>(g_batteryContent.DesiredSize().Height) -
-            static_cast<double>(g_batteryIcon.host.DesiredSize().Height));
-        batteryHeight = std::max(g_trayButtonHeight,
-            std::max(g_trayButtonHeight + extraRow,
-                static_cast<double>(g_batteryContent.DesiredSize().Height) + padding));
-    }
-    if (g_batteryButton.MinHeight() != 0) g_batteryButton.MinHeight(0);
-    if (g_batteryButton.MaxHeight() != INFINITY) g_batteryButton.MaxHeight(INFINITY);
-    if (g_batteryButton.Height() != batteryHeight) {
-        g_batteryButton.Height(batteryHeight);
-        g_batteryButton.InvalidateMeasure();
-        if (g_trayPanel) g_trayPanel.InvalidateMeasure();
-        Wh_Log(L"Battery measured layout: horizontal=%d percentage=%d height=%.1f.",
-               horizontal, showPercent, batteryHeight);
-    }
-    if (auto offset = g_batteryPercentageText.RenderTransform().try_as<wuxm::TranslateTransform>()) {
-        const double y = horizontal ? -1 : 0;
-        if (offset.Y() != y) offset.Y(y);
-    }
+    UpdateTrayPercentageLayout(g_batteryButton, g_batteryContent,
+        g_batteryPercentageText, g_batteryIcon.host, showPercent, horizontal, iconWidth);
     // Center the visible SysBatt outline, whose ink is offset in its font box.
     if (auto offset = g_batteryIcon.host.RenderTransform().try_as<wuxm::TranslateTransform>()) {
         // SysBatt's advance box is asymmetric even when copied from the
@@ -4064,10 +4588,10 @@ static bool IsNativeNetworkModel(wf::IInspectable const& object, int depth = 0) 
 }
 
 static bool ResolveNativeNetworkGlyphs() {
-    if (g_nativeNetworkViewModel) return true;
-    const auto now = GetTickCount64();
-    if (!g_trayControlCenterButton || now < g_nextNativeNetworkSearch) return false;
-    g_nextNativeNetworkSearch = now + 5000;
+    if (!g_trayControlCenterButton) return false;
+    const bool dirty = g_nativeNetworkSourceDirty.exchange(false);
+    if (g_nativeNetworkViewModel && !dirty) return true;
+    // Re-walk only when Windows replaces the source model or its context.
     struct Candidate { wux::DependencyObject element; bool network; };
     std::vector<Candidate> stack{{g_trayControlCenterButton, false}};
     static int diagnosticCount = 0;
@@ -4076,11 +4600,20 @@ static bool ResolveNativeNetworkGlyphs() {
         stack.pop_back();
         if (auto element = candidate.element.try_as<wux::FrameworkElement>()) {
             if (IsInjectedElement(element)) continue;
+            // The grouped root is deliberately hidden by this mod. Descendant
+            // visibility still distinguishes inactive icon templates.
+            if (element != g_trayControlCenterButton &&
+                element.Visibility() == wux::Visibility::Collapsed) continue;
             const auto klass = winrt::get_class_name(element);
-            candidate.network = candidate.network || klass == L"SystemTray.NetworkButton";
+            candidate.network = candidate.network ||
+                klass == L"SystemTray.NetworkButton" ||
+                klass == L"SystemTray.NetworkIconContent";
             auto viewModel = ReadTrayProperty(element, L"ViewModel");
             auto context = element.DataContext();
             if (!viewModel) viewModel = context;
+            candidate.network = candidate.network || IsNativeNetworkModel(viewModel) ||
+                                IsNativeNetworkModel(context);
+            const auto ownerViewModel = viewModel;
             if (viewModel && winrt::get_class_name(viewModel) != L"SystemTray.TextIconContentViewModel") {
                 auto content = ReadTrayProperty(viewModel, L"ContentVM");
                 if (content) viewModel = content;
@@ -4097,19 +4630,38 @@ static bool ResolveNativeNetworkGlyphs() {
                 if (network) {
                     auto base = ReadTrayProperty(viewModel, L"BaseText");
                     if (!base || winrt::unbox_value_or<winrt::hstring>(base, L"").empty()) continue;
-                    if (auto changes = viewModel.try_as<wux::Data::INotifyPropertyChanged>()) {
-                        auto token = changes.PropertyChanged([](auto const&, auto const&) {
-                            // Post only a UI refresh. Do not enumerate adapters
-                            // or touch XAML from the model's notification thread.
+                    {
+                        RevokeEvents(g_nativeNetworkEventRevokers);
+                        // Watch the owner as well: its ContentVM can change
+                        // without notifying the previous text model.
+                        std::vector<wf::IInspectable> models{viewModel};
+                        if (ownerViewModel != viewModel) models.push_back(ownerViewModel);
+                        for (auto const& model : models) {
+                            if (auto changes = model.try_as<wux::Data::INotifyPropertyChanged>()) {
+                                const bool owner = model == ownerViewModel && model != viewModel;
+                                auto token = changes.PropertyChanged([owner](auto const&, auto const& args) {
+                                    auto name = args.PropertyName();
+                                    if (owner && (name.empty() || name == L"ContentVM" ||
+                                                  name == L"ViewModel" || name == L"DataModel"))
+                                        g_nativeNetworkSourceDirty = true;
+                                    if (!g_unloading) PostTrayRefresh(false);
+                                });
+                                g_nativeNetworkEventRevokers.push_back([weak = winrt::make_weak(changes), token] {
+                                    if (auto source = weak.get()) source.PropertyChanged(token);
+                                });
+                            }
+                        }
+                        auto contextToken = element.DataContextChanged([](auto const&, auto const&) {
+                            g_nativeNetworkSourceDirty = true;
                             if (!g_unloading) PostTrayRefresh(false);
                         });
-                        g_uiEventRevokers.push_back([weak = winrt::make_weak(changes), token] {
-                            if (auto source = weak.get()) source.PropertyChanged(token);
+                        g_nativeNetworkEventRevokers.push_back([weak = winrt::make_weak(element), contextToken] {
+                            if (auto source = weak.get()) source.DataContextChanged(contextToken);
                         });
+                        g_nativeNetworkViewModel = viewModel;
+                        Wh_Log(L"Native network glyph source selected: %s#%s.",
+                               klass.c_str(), element.Name().c_str());
                     }
-                    g_nativeNetworkViewModel = viewModel;
-                    Wh_Log(L"Native network glyph source selected: %s#%s.",
-                           klass.c_str(), element.Name().c_str());
                     return true;
                 }
             }
@@ -4117,6 +4669,8 @@ static bool ResolveNativeNetworkGlyphs() {
         for (int i = wuxm::VisualTreeHelper::GetChildrenCount(candidate.element) - 1; i >= 0; --i)
             stack.push_back({wuxm::VisualTreeHelper::GetChild(candidate.element, i), candidate.network});
     }
+    RevokeEvents(g_nativeNetworkEventRevokers);
+    g_nativeNetworkViewModel = nullptr;
     if (diagnosticCount < 16) {
         ++diagnosticCount;
         Wh_Log(L"Native network model not available; using manual network glyphs.");
@@ -4151,6 +4705,7 @@ static bool TryApplyNativeNetworkGlyphs() {
         return true;
     } catch (...) {
         Wh_Log(L"Native network glyph read failed: 0x%08X; using manual fallback.", winrt::to_hresult());
+        g_nativeNetworkSourceDirty = true;
     }
     return false;
 }
@@ -4451,7 +5006,12 @@ static void UpdateDynamicXamlIcons() {
             SetTrayForeground(g_compactGroupedIcon.underlay, underlayBrush);
         if (g_compactGroupedIcon.overlay)
             SetTrayForeground(g_compactGroupedIcon.overlay, primaryBrush);
+        for (auto const& icon : g_extraIcons)
+            SetTrayForeground(icon.primary, primaryBrush);
         const StatusSnapshot snapshot = GetStatusSnapshot();
+        if (g_extraButtons[0])
+            SetCachedTrayToolTip(g_extraButtons[0], g_projectTooltipCache,
+                std::wstring(L"Project\n\n") + ProjectModeName(snapshot.projectTopology));
 
         if (g_bluetoothIcon.primary) {
             const bool bluetoothAvailable = snapshot.bluetoothAvailable;
@@ -4517,6 +5077,7 @@ static void UpdateDynamicXamlIcons() {
 
         if (g_soundIcon.primary) {
             SoundState const& state = snapshot.sound;
+            UpdateSoundPercentage(state);
             const bool useOutputDeviceGlyph =
                 g_settings.soundIconFollowsOutputDevice && state.available && !state.muted;
             SetCachedTrayToolTip(g_soundButton, g_soundTooltipCache,
@@ -4560,6 +5121,7 @@ static std::atomic<HANDLE> g_statusRefreshEvent{nullptr};
 static std::atomic<unsigned> g_statusRefreshReasons{0};
 static constexpr UINT kRefreshMessage = WM_APP + 164;
 static constexpr UINT kDestroyRefreshWindowMessage = kRefreshMessage + 2;
+static constexpr UINT kRebuildButtonsMessage = kRefreshMessage + 3;
 static constexpr PCWSTR kRefreshWindowClass = L"SeparateSystemTrayIcons.Refresh";
 
 static void PostTrayRefresh(bool radiosChanged) {
@@ -4604,6 +5166,10 @@ static void RequestBluetoothTooltipRefresh() {
 
 static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
                                              WPARAM wp, LPARAM lp) {
+    if (message == kRebuildButtonsMessage) {
+        if (!g_unloading) ApplyXamlButtons();
+        return 0;
+    }
     if (message == WM_NCDESTROY) {
         // Runs on the window/hook owner thread, including thread shutdown.
         AcquireSRWLockExclusive(&g_refreshLock);
@@ -4655,8 +5221,12 @@ static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
         return TRUE;
     }
     if (message == WM_DEVICECHANGE) {
-        RequestTrayRefresh(RefreshRadios | RefreshNetwork | RefreshAudio | RefreshAudioDevices);
+        RequestTrayRefresh(RefreshRadios | RefreshNetwork | RefreshAudio | RefreshAudioDevices | RefreshDisplay);
         return TRUE;
+    }
+    if (message == WM_DISPLAYCHANGE) {
+        RequestTrayRefresh(RefreshDisplay);
+        return 0;
     }
     if (message == WM_TIMER && wp == 2) {
         if (g_unloading || GetTickCount64() - g_btQueryTick >= 10000) {
@@ -4733,8 +5303,10 @@ static void EnsureTrayRefreshWindow() {
         }
         g_refreshClassRegistered = true;
     }
+    // A hidden top-level window receives display-change broadcasts; a
+    // message-only window would miss projection-mode changes.
     HWND hwnd = CreateWindowExW(0, kRefreshWindowClass, L"", 0, 0, 0, 0, 0,
-                                HWND_MESSAGE, nullptr, owner, nullptr);
+                                nullptr, nullptr, owner, nullptr);
     if (!hwnd) {
         Wh_Log(L"Refresh window creation failed: %lu", GetLastError());
         if (UnregisterClassW(kRefreshWindowClass, owner))
@@ -5108,8 +5680,13 @@ enum class ButtonKind {
     Sound,
     ControlCenter,
     Battery,
+    Project,
+    Cast,
+    Count,
     QuickSettings = ControlCenter, // source compatibility for existing paths
 };
+static wux::FrameworkElement ButtonElementForKind(ButtonKind kind);
+static constexpr size_t kButtonKindCount = static_cast<size_t>(ButtonKind::Count);
 
 static PCWSTR ButtonKindName(ButtonKind kind) {
     switch (kind) {
@@ -5123,6 +5700,10 @@ static PCWSTR ButtonKindName(ButtonKind kind) {
             return L"controlcenter";
         case ButtonKind::Battery:
             return L"battery";
+        case ButtonKind::Project:
+            return L"project";
+        case ButtonKind::Cast:
+            return L"cast";
         default:
             return L"unknown";
     }
@@ -5145,6 +5726,7 @@ enum class TrayContextCommand : UINT {
     SoundTroubleshoot,
     QuickSettingsTaskManager,
     QuickSettingsTaskbarSettings,
+    QuickSettingsDisplaySettings,
     QuickSettingsSystemSettings,
     BatteryPowerSettings,
 };
@@ -5203,6 +5785,9 @@ static void ExecuteTrayContextCommand(TrayContextCommand command) {
             break;
         case TrayContextCommand::QuickSettingsTaskbarSettings:
             ExecuteAction(L"ms-settings:taskbar");
+            break;
+        case TrayContextCommand::QuickSettingsDisplaySettings:
+            ExecuteAction(L"ms-settings:display");
             break;
         case TrayContextCommand::QuickSettingsSystemSettings:
             ExecuteAction(L"ms-settings:");
@@ -5279,13 +5864,13 @@ static void MoveWinUiTroubleshootToBottom(
 
 static void AppendWinUiBluetoothContextMenu(wuc::MenuFlyout const& flyout) {
     auto items = flyout.Items();
-    if (g_settings.swapTroubleshootingWithBottom) {
+    if (g_settings.swapTroubleshootingWithBottom && g_settings.showLegacyBluetoothMenuItems) {
         AppendWinUiContextItem(items, L"Send a File",
                                TrayContextCommand::BluetoothSendFile, L"\xE724");
         AppendWinUiContextItem(items, L"Receive a File",
                                TrayContextCommand::BluetoothReceiveFile, L"\xE896");
         AppendWinUiSeparator(items);
-    } else {
+    } else if (!g_settings.swapTroubleshootingWithBottom) {
         AppendWinUiContextItem(items, L"Troubleshoot bluetooth problems",
                                TrayContextCommand::BluetoothTroubleshoot,
                                L"\xE90F");
@@ -5300,7 +5885,7 @@ static void AppendWinUiBluetoothContextMenu(wuc::MenuFlyout const& flyout) {
         AppendWinUiContextItem(items, L"Troubleshoot bluetooth problems",
                                TrayContextCommand::BluetoothTroubleshoot,
                                L"\xE90F");
-    } else {
+    } else if (g_settings.showLegacyBluetoothMenuItems) {
         AppendWinUiContextItem(items, L"Send a File",
                                TrayContextCommand::BluetoothSendFile, L"\xE724");
         AppendWinUiContextItem(items, L"Receive a File",
@@ -5311,21 +5896,56 @@ static void AppendWinUiBluetoothContextMenu(wuc::MenuFlyout const& flyout) {
     }
 }
 
+static void SetPercentageMenuCheck(wuc::MenuFlyoutItem const& item, bool enabled);
+
+static void AppendSoundPercentageMenuItem(wuc::MenuFlyout const& flyout) {
+    auto pending = std::make_shared<bool>(false);
+    const auto closed = flyout.Closed([pending](auto const&, auto const&) {
+        if (g_unloading || !std::exchange(*pending, false)) return;
+        const bool enabled = !g_settings.showVolumePercentage;
+        Wh_SetIntValue(L"volumePercentageMenuOverride", enabled ? 1 : 0);
+        g_settings.showVolumePercentage = enabled;
+        // The taskbar-owned refresh window is destroyed before unload.
+        // A posted message cannot retain an untracked mod delegate.
+        AcquireSRWLockShared(&g_refreshLock);
+        if (!g_unloading && g_refreshWindow)
+            PostMessageW(g_refreshWindow, kRebuildButtonsMessage, 0, 0);
+        ReleaseSRWLockShared(&g_refreshLock);
+    });
+    g_contextMenuEventRevokers.push_back([weak = winrt::make_weak(flyout), closed] {
+        if (auto source = weak.get()) source.Closed(closed);
+    });
+    wuc::MenuFlyoutItem item;
+    item.Text(L"Volume percentage");
+    SetPercentageMenuCheck(item, g_settings.showVolumePercentage);
+    const auto clicked = item.Click([pending, weak = winrt::make_weak(flyout)](auto const&, auto const&) {
+        if (g_unloading) return;
+        *pending = true;
+        if (auto menu = weak.get()) menu.Hide();
+    });
+    g_contextMenuEventRevokers.push_back([weak = winrt::make_weak(item), clicked] {
+        if (auto source = weak.get()) source.Click(clicked);
+    });
+    flyout.Items().Append(item);
+}
+
 static void AppendWinUiSoundContextMenu(wuc::MenuFlyout const& flyout) {
     auto items = flyout.Items();
-    if (g_settings.swapTroubleshootingWithBottom) {
+    if (g_settings.swapTroubleshootingWithBottom && g_settings.showLegacySoundMenuItems) {
         AppendWinUiContextItem(items, L"Sounds", TrayContextCommand::SoundSounds,
                                L"\xE8D6");
         AppendWinUiSeparator(items);
-    } else {
+    } else if (!g_settings.swapTroubleshootingWithBottom) {
         AppendWinUiContextItem(items, L"Troubleshoot sound problems",
                                TrayContextCommand::SoundTroubleshoot, L"\xE90F");
         AppendWinUiSeparator(items);
     }
     AppendWinUiContextItem(items, L"Sound settings",
                            TrayContextCommand::SoundSettings, L"\xE713");
-    AppendWinUiContextItem(items, L"Open volume mixer",
-                           TrayContextCommand::SoundMixer, L"\xE9E9");
+    if (g_settings.showLegacySoundMenuItems)
+        AppendWinUiContextItem(items, L"Open volume mixer",
+                               TrayContextCommand::SoundMixer, L"\xE9E9");
+    AppendSoundPercentageMenuItem(flyout);
     AppendWinUiSeparator(items);
 
     wuc::MenuFlyoutSubItem outputSubmenu;
@@ -5366,7 +5986,7 @@ static void AppendWinUiSoundContextMenu(wuc::MenuFlyout const& flyout) {
             outputSubmenu.Items().Append(outputItem);
         }
     }
-    if (!g_settings.swapTroubleshootingWithBottom) {
+    if (!g_settings.swapTroubleshootingWithBottom && g_settings.showLegacySoundMenuItems) {
         AppendWinUiContextItem(items, L"Sounds", TrayContextCommand::SoundSounds,
                                L"\xE8D6");
     }
@@ -5632,7 +6252,7 @@ static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
     flyout.Items().Append(item);
 }
 
-static void SetBatteryPercentageCheck(wuc::MenuFlyoutItem const& item, bool enabled) {
+static void SetPercentageMenuCheck(wuc::MenuFlyoutItem const& item, bool enabled) {
     // Use the shared icon column; ToggleMenuFlyoutItem reserves a separate one.
     wuc::FontIcon icon;
     icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
@@ -5656,7 +6276,7 @@ static void RefreshBatteryMenuItems() {
         if (item.IsEnabled() != (state >= 0)) item.IsEnabled(state >= 0);
         const winrt::hstring status = state == 1 ? L"Checked" : L"Unchecked";
         if (wuxa::AutomationProperties::GetItemStatus(item) != status)
-            SetBatteryPercentageCheck(item, state == 1);
+            SetPercentageMenuCheck(item, state == 1);
     }
 }
 
@@ -5674,7 +6294,7 @@ static void AppendWinUiBatteryPercentageItem(wuc::MenuFlyout const& flyout) {
     wuc::MenuFlyoutItem item;
     item.Text(L"Battery percentage");
     const int state = g_batteryPercentageEnabled.load();
-    SetBatteryPercentageCheck(item, state == 1);
+    SetPercentageMenuCheck(item, state == 1);
     item.IsEnabled(state >= 0);
     g_batteryPercentageMenuItem = winrt::make_weak(item);
     {
@@ -5870,6 +6490,8 @@ static bool ShowWinUiTrayContextMenu(wux::FrameworkElement const& target,
     if (!target) {
         return false;
     }
+    if (kind == ButtonKind::Cast)
+        return false;
 
     try {
         // Menu event handlers belong to the current flyout. Revoke the old
@@ -5889,8 +6511,24 @@ static bool ShowWinUiTrayContextMenu(wux::FrameworkElement const& target,
             AppendWinUiQuickSettingsContextMenu(flyout);
         } else if (kind == ButtonKind::Battery) {
             AppendWinUiBatteryContextMenu(flyout);
+        } else if (kind == ButtonKind::Project) {
+            AppendWinUiContextItem(flyout.Items(), L"Display settings",
+                                   TrayContextCommand::QuickSettingsDisplaySettings,
+                                   L"\xE713");
         }
 
+        // Optional groups must not leave leading, trailing or doubled dividers.
+        auto items = flyout.Items();
+        bool previousSeparator = true;
+        for (uint32_t i = 0; i < items.Size();) {
+            bool separator = !!items.GetAt(i).try_as<wuc::MenuFlyoutSeparator>();
+            if (separator && (previousSeparator || i + 1 == items.Size())) {
+                items.RemoveAt(i);
+                continue;
+            }
+            previousSeparator = separator;
+            ++i;
+        }
         g_activeTrayContextFlyout = flyout;
         ShowWinUiFlyoutNearTaskbar(flyout, target);
         return true;
@@ -5909,6 +6547,8 @@ static void ShowTrayContextMenu(wux::FrameworkElement const& target,
 static bool TryParseButtonKind(std::wstring const& rawToken,
                                ButtonKind* kind) {
     std::wstring token = ToLower(Trim(rawToken));
+    if (token == L"project") { *kind = ButtonKind::Project; return true; }
+    if (token == L"cast") { *kind = ButtonKind::Cast; return true; }
     if (token == L"battery") {
         *kind = ButtonKind::Battery;
         return true;
@@ -5946,6 +6586,10 @@ static bool IsButtonKindVisible(ButtonKind kind) {
             return g_settings.showControlCenterButton;
         case ButtonKind::Battery:
             return g_settings.showBatteryButton;
+        case ButtonKind::Project:
+            return g_settings.showProjectButton;
+        case ButtonKind::Cast:
+            return g_settings.showCastButton;
         default:
             return false;
     }
@@ -5955,7 +6599,7 @@ static void AppendOrderedButtonKind(std::vector<ButtonKind>& order,
                                     bool used[],
                                     ButtonKind kind) {
     const size_t index = static_cast<size_t>(kind);
-    if (index >= 5 || used[index] || !IsButtonKindVisible(kind)) {
+    if (index >= kButtonKindCount || used[index] || !IsButtonKindVisible(kind)) {
         return;
     }
 
@@ -5965,7 +6609,7 @@ static void AppendOrderedButtonKind(std::vector<ButtonKind>& order,
 
 static std::vector<ButtonKind> GetVisibleButtonOrder() {
     std::vector<ButtonKind> order;
-    bool used[5]{};
+    bool used[kButtonKindCount]{};
 
     size_t start = 0;
     while (start <= g_settings.buttonOrder.size()) {
@@ -5988,6 +6632,9 @@ static std::vector<ButtonKind> GetVisibleButtonOrder() {
         start = comma + 1;
     }
 
+    // Older saved order lists predate the optional buttons.
+    for (auto kind : {ButtonKind::Project, ButtonKind::Cast})
+        AppendOrderedButtonKind(order, used, kind);
     std::wstring orderLog;
     for (auto kind : order) {
         if (!orderLog.empty()) {
@@ -6002,15 +6649,21 @@ static std::vector<ButtonKind> GetVisibleButtonOrder() {
 
 static bool SoundUsesQuickSettings() {
     // The native output picker needs the same tracked close path as Quick
-    // Settings. Ctrl+Win+V itself only opens the picker on recent Windows
-    // builds; it doesn't reliably toggle it closed on a second invocation.
+    // Settings; URI activation doesn't reliably toggle it closed.
     return _wcsicmp(g_settings.soundClickAction.c_str(), L"quick_settings") == 0 ||
            _wcsicmp(g_settings.soundClickAction.c_str(), L"sound_output") == 0;
 }
 
-static std::atomic<HWND> g_openedTrayFlyout[5]{};
-static std::atomic<ULONGLONG> g_openedTrayFlyoutTick[5]{};
-static std::atomic<ULONGLONG> g_trayFlyoutFocusHandoffUntil[5]{};
+static std::atomic<HWND> g_openedTrayFlyout[kButtonKindCount]{};
+static std::atomic<ULONGLONG> g_openedTrayFlyoutTick[kButtonKindCount]{};
+static std::atomic<ULONGLONG> g_trayFlyoutFocusHandoffUntil[kButtonKindCount]{};
+static std::atomic<ULONGLONG> g_trayFlyoutGeneration{0};
+static SRWLOCK g_trayFlyoutStateLock = SRWLOCK_INIT;
+// Immersive shell windows aren't always returned by EnumWindows. Retain the
+// identity learned from activation separately from the current toggle state.
+// Access is protected by g_trayFlyoutStateLock; PID guards against HWND reuse.
+static HWND g_knownTrayFlyout[kButtonKindCount]{};
+static DWORD g_knownTrayFlyoutProcess[kButtonKindCount]{};
 
 static bool IsTaskbarForeground(HWND hwnd) {
     wchar_t className[64]{};
@@ -6022,15 +6675,31 @@ static bool IsTaskbarForeground(HWND hwnd) {
             _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0);
 }
 
+static bool IsTrayFlyoutActivationHelper(HWND hwnd) {
+    wchar_t className[128]{};
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    // Network URI activation briefly focuses Explorer's activation broker.
+    // It isn't an application switch or a flyout we should activate/dismiss.
+    return pid == GetCurrentProcessId() &&
+           GetClassNameW(hwnd, className, ARRAYSIZE(className)) &&
+           _wcsicmp(className, L"ApplicationManager_DesktopShellWindow") == 0;
+}
+
 static void CALLBACK TrayFlyoutForegroundChanged(HWINEVENTHOOK, DWORD event,
                                                  HWND hwnd, LONG, LONG,
                                                  DWORD, DWORD) {
     if (event != EVENT_SYSTEM_FOREGROUND || g_unloading) return;
     // Out-of-context events can be delivered after a newer focus transition.
     if (hwnd != GetForegroundWindow()) return;
+    if (IsTrayFlyoutActivationHelper(hwnd)) return;
     for (size_t i = 0; i < ARRAYSIZE(g_openedTrayFlyout); ++i) {
         const HWND recorded = g_openedTrayFlyout[i].load();
         if (recorded && recorded != hwnd) {
+            wchar_t focusClass[128]{};
+            GetClassNameW(hwnd, focusClass, ARRAYSIZE(focusClass));
+            Wh_Log(L"Flyout focus transition: kind=%zu popup=%p foreground=%p class=%s taskbar=%d",
+                   i, recorded, hwnd, focusClass, IsTaskbarForeground(hwnd));
             if (IsTaskbarForeground(hwnd)) {
                 // Pointer activation precedes Tapped. Preserve this one click
                 // even if Shell auto-dismisses its flyout while focusing tray.
@@ -6081,29 +6750,175 @@ static bool IsRecordedTrayFlyout(HWND hwnd) {
            _wcsicmp(className, L"WorkerW") != 0;
 }
 
-static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind) {
-    const size_t index = static_cast<size_t>(kind);
-    g_openedTrayFlyout[index] = nullptr;
-    g_trayFlyoutFocusHandoffUntil[index] = 0;
-    HANDLE thread = StartOwnedWorker([kind, index] {
-        // The URI action creates the flyout asynchronously. Record only the
-        // foreground shell window created by this click; never scan arbitrary
-        // windows later when toggling it closed. Some builds create the sound
-        // output picker noticeably later than Control Center.
-        for (int i = 0; i < 40 && !g_unloading; ++i) {
-            Sleep(25);
-            HWND hwnd = GetForegroundWindow();
-            if (IsRecordedTrayFlyout(hwnd)) {
-                g_openedTrayFlyout[index] = hwnd;
-                g_openedTrayFlyoutTick[index] = GetTickCount64();
+static bool IsTrayFlyoutVisible(HWND hwnd) {
+    if (!IsWindowVisible(hwnd)) return false;
+    DWORD cloaked = 0;
+    // CoreWindow hosts can retain WS_VISIBLE while the compositor hides them.
+    return FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) || !cloaked;
+}
+
+static void DismissTrayFlyoutAsync(size_t index, HWND opened,
+                                   ULONGLONG generation) {
+    HANDLE worker = StartOwnedWorker([index, opened, generation] {
+        HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+        Wh_Log(L"Flyout dismiss worker: kind=%zu popup=%p foreground=%p visible=%d generation=%llu current=%llu valid=%d",
+               index, opened, GetForegroundWindow(), IsTrayFlyoutVisible(opened),
+               generation, g_trayFlyoutGeneration.load(), IsRecordedTrayFlyout(opened));
+        if (!taskbar || g_unloading || generation != g_trayFlyoutGeneration.load() ||
+            !IsRecordedTrayFlyout(opened))
+            return;
+        if (IsTrayFlyoutVisible(opened)) {
+            HWND foreground = GetForegroundWindow();
+            if (foreground != opened) {
+                if (!IsTaskbarForeground(foreground) &&
+                    !IsTrayFlyoutActivationHelper(foreground)) return;
+                // Focusing an already-foreground taskbar produces no
+                // deactivation. Activate this exact popup first, then wait
+                // off the UI thread for the cross-thread activation to finish.
+                if (!SetForegroundWindow(opened)) {
+                    Wh_Log(L"Cannot activate tracked flyout for dismissal: %p", opened);
+                    return;
+                }
+                const auto deadline = GetTickCount64() + 500;
+                while (!g_unloading && generation == g_trayFlyoutGeneration.load() &&
+                       IsTrayFlyoutVisible(opened) &&
+                       GetForegroundWindow() != opened &&
+                       GetTickCount64() < deadline) {
+                    const HWND foreground = GetForegroundWindow();
+                    if (!IsTaskbarForeground(foreground) &&
+                        !IsTrayFlyoutActivationHelper(foreground)) return;
+                    Sleep(5);
+                }
+            }
+            if (g_unloading || generation != g_trayFlyoutGeneration.load()) return;
+            if (IsTrayFlyoutVisible(opened) &&
+                (GetForegroundWindow() != opened || !SetForegroundWindow(taskbar))) {
+                Wh_Log(L"Tracked flyout dismissal could not change focus: %p", opened);
                 return;
             }
+            const auto deadline = GetTickCount64() + 500;
+            while (!g_unloading && generation == g_trayFlyoutGeneration.load() &&
+                   IsTrayFlyoutVisible(opened) && GetTickCount64() < deadline)
+                Sleep(10);
+        }
+        if (g_unloading || generation != g_trayFlyoutGeneration.load()) return;
+        if (IsTrayFlyoutVisible(opened)) {
+            Wh_Log(L"Tracked flyout is still visible after deactivation: %p", opened);
+            return;
+        }
+        AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
+        if (generation == g_trayFlyoutGeneration.load()) {
+            g_openedTrayFlyout[index] = nullptr;
+            g_openedTrayFlyoutTick[index] = 0;
+            g_trayFlyoutFocusHandoffUntil[index] = 0;
+        }
+        ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+        Wh_Log(L"Dismissed tracked tray flyout: %p", opened);
+    });
+    if (worker) CloseHandle(worker);
+}
+
+static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
+                                         ULONGLONG requestedAt) {
+    AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
+    if (g_unloading || generation != g_trayFlyoutGeneration.load()) {
+        ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+        return;
+    }
+    const size_t index = static_cast<size_t>(kind);
+    g_openedTrayFlyout[index] = nullptr;
+    g_openedTrayFlyoutTick[index] = 0;
+    g_trayFlyoutFocusHandoffUntil[index] = 0;
+    ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+    HANDLE thread = StartOwnedWorker([kind, index, generation, requestedAt] {
+        const HWND initialForeground = GetForegroundWindow();
+        // Activation and device discovery can overlap. Give every shell flyout
+        // the focus needed for native dismiss-on-deactivate as soon as its
+        // window appears, rather than waiting for its contents to finish.
+        const auto deadline = GetTickCount64() + 6000;
+        while (!g_unloading && generation == g_trayFlyoutGeneration.load() &&
+               GetTickCount64() < deadline) {
+            HWND hwnd = GetForegroundWindow();
+            if (!IsRecordedTrayFlyout(hwnd) || !IsTrayFlyoutVisible(hwnd)) {
+                // URI activation can show Control Center without activating
+                // it. Foreground-only capture then misses it altogether, and
+                // Windows never starts its normal dismiss-on-deactivate path.
+                // Stop if the user has already switched to another window.
+                if (hwnd != initialForeground && !IsTaskbarForeground(hwnd) &&
+                    !IsTrayFlyoutActivationHelper(hwnd)) return;
+                struct Search {
+                    HWND window{};
+                    unsigned count{};
+                    bool network = false;
+                } search;
+                search.network = kind == ButtonKind::Network;
+                AcquireSRWLockShared(&g_trayFlyoutStateLock);
+                const HWND known = g_knownTrayFlyout[index];
+                const DWORD knownProcess = g_knownTrayFlyoutProcess[index];
+                ReleaseSRWLockShared(&g_trayFlyoutStateLock);
+                DWORD process = 0;
+                GetWindowThreadProcessId(known, &process);
+                if (known && process == knownProcess &&
+                    IsTrayFlyoutVisible(known) && IsRecordedTrayFlyout(known)) {
+                    search.window = known;
+                    search.count = 1;
+                }
+                if (!search.count) {
+                    EnumWindows([](HWND window, LPARAM param) -> BOOL {
+                        auto& result = *reinterpret_cast<Search*>(param);
+                        wchar_t name[128]{};
+                        if (IsTrayFlyoutVisible(window) &&
+                            GetClassNameW(window, name, ARRAYSIZE(name)) &&
+                            (_wcsicmp(name, L"ControlCenterWindow") == 0 ||
+                             (result.network && _wcsicmp(name, L"Windows.UI.Core.CoreWindow") == 0)) &&
+                            IsRecordedTrayFlyout(window)) {
+                            result.window = window;
+                            ++result.count;
+                        }
+                        return TRUE;
+                    }, reinterpret_cast<LPARAM>(&search));
+                }
+                // Never activate an ambiguous or unrelated shell window.
+                if (search.count == 1 && GetForegroundWindow() == hwnd &&
+                    generation == g_trayFlyoutGeneration.load()) {
+                    if (SetForegroundWindow(search.window))
+                        hwnd = GetForegroundWindow();
+                    // Track the identified popup even if Windows hasn't
+                    // completed activation yet. A repeated tray click can
+                    // then dismiss it while the taskbar retains focus.
+                    if (!IsRecordedTrayFlyout(hwnd)) hwnd = search.window;
+                }
+            }
+            if (generation != g_trayFlyoutGeneration.load()) return;
+            if (IsTrayFlyoutVisible(hwnd) && IsRecordedTrayFlyout(hwnd)) {
+                AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
+                const bool current = generation == g_trayFlyoutGeneration.load();
+                if (current) {
+                    g_openedTrayFlyout[index] = hwnd;
+                    g_openedTrayFlyoutTick[index] = GetTickCount64();
+                    g_knownTrayFlyout[index] = hwnd;
+                    GetWindowThreadProcessId(hwnd, &g_knownTrayFlyoutProcess[index]);
+                }
+                ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+                if (!current) return;
+                Wh_Log(L"Tracked %s flyout after %llu ms: %p",
+                       ButtonKindName(kind), GetTickCount64() - requestedAt, hwnd);
+                return;
+            }
+            Sleep(25);
         }
     });
     if (thread) CloseHandle(thread);
 }
 
 static bool HandleTrayButtonClick(ButtonKind kind) {
+    const auto requestedAt = GetTickCount64();
+    Wh_Log(L"Tray button activated: %ls", ButtonKindName(kind));
+    if (kind == ButtonKind::Battery && g_settings.batteryOpensContextMenu) {
+        ShowTrayContextMenu(g_batteryButton, kind);
+        return true;
+    }
     if (kind == ButtonKind::Battery && g_settings.batteryCustomAction) {
         ExecuteAction(g_settings.batteryAction);
         return true;
@@ -6112,17 +6927,21 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
     const size_t index = static_cast<size_t>(kind);
     const bool canToggle = kind != ButtonKind::Sound || SoundUsesQuickSettings();
     const HWND opened = g_openedTrayFlyout[index].load();
+    Wh_Log(L"Flyout click state: kind=%zu popup=%p tick=%llu foreground=%p taskbar=%d visible=%d",
+           index, opened, g_openedTrayFlyoutTick[index].load(), GetForegroundWindow(),
+           IsTaskbarForeground(GetForegroundWindow()), IsTrayFlyoutVisible(opened));
     if (canToggle && g_openedTrayFlyoutTick[index].load()) {
         const HWND foreground = GetForegroundWindow();
         const ULONGLONG handoffUntil = g_trayFlyoutFocusHandoffUntil[index].load();
         // Tapped can also precede delivery of the foreground notification.
         const bool trayHandoff = IsTaskbarForeground(foreground) &&
-            (!handoffUntil || GetTickCount64() <= handoffUntil);
+            (IsTrayFlyoutVisible(opened) || !handoffUntil ||
+             GetTickCount64() <= handoffUntil);
         if ((foreground == opened || trayHandoff) && IsRecordedTrayFlyout(opened)) {
-            PostMessageW(opened, WM_CLOSE, 0, 0);
-            g_openedTrayFlyout[index] = nullptr;
-            g_openedTrayFlyoutTick[index] = 0;
-            g_trayFlyoutFocusHandoffUntil[index] = 0;
+            AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
+            const auto generation = ++g_trayFlyoutGeneration;
+            ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+            DismissTrayFlyoutAsync(index, opened, generation);
             return true;
         }
         // A hidden/destroyed recorded flyout means it was dismissed outside
@@ -6131,18 +6950,35 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
         g_openedTrayFlyoutTick[index] = 0;
     }
 
-    // Start capture after shell activation returns, so a slow cold launch
-    // doesn't consume the flyout detection window before anything appears.
+    // Only the most recently activated button owns the shared shell flyout.
+    // A previous capture must not associate a newer page with an older button.
+    AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
+    const auto generation = ++g_trayFlyoutGeneration;
+    for (size_t i = 0; i < kButtonKindCount; ++i) {
+        g_openedTrayFlyout[i] = nullptr;
+        g_openedTrayFlyoutTick[i] = 0;
+        g_trayFlyoutFocusHandoffUntil[i] = 0;
+    }
+    ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
     std::function<void()> launched;
-    if (canToggle) launched = [kind] { CaptureOpenedTrayFlyoutAsync(kind); };
+    if (canToggle) launched = [kind, generation, requestedAt] {
+        CaptureOpenedTrayFlyoutAsync(kind, generation, requestedAt);
+    };
     if (kind == ButtonKind::Bluetooth) {
         OpenBluetooth(std::move(launched));
     } else if (kind == ButtonKind::Network) {
         OpenNetwork(std::move(launched));
+    } else if (kind == ButtonKind::Project) {
+        ExecuteAction(L"key:Win+P", std::move(launched));
+    } else if (kind == ButtonKind::Cast) {
+        LaunchCachedFlyoutUri(g_castFlyoutUri, std::move(launched));
     } else if (kind == ButtonKind::QuickSettings) {
-        ExecuteAction(g_settings.controlCenterAction, std::move(launched));
+        if (_wcsicmp(g_settings.controlCenterAction.c_str(), L"ms-controlcenter:") == 0)
+            OpenControlCenter(std::move(launched));
+        else
+            ExecuteAction(g_settings.controlCenterAction, std::move(launched));
     } else if (kind == ButtonKind::Battery) {
-        ExecuteAction(g_settings.batteryAction, std::move(launched));
+        OpenControlCenter(std::move(launched));
     } else {
         OpenSound(std::move(launched));
     }
@@ -6153,7 +6989,7 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
 // PointerPressed is handled for a middle click, but the private tray control
 // can still raise Tapped afterwards. Keep a short per-button suppression
 // window so middle-click never falls through to the normal click action.
-static ULONGLONG g_suppressTapUntil[5]{};
+static ULONGLONG g_suppressTapUntil[kButtonKindCount]{};
 
 static size_t ButtonKindIndex(ButtonKind kind) {
     return static_cast<size_t>(kind);
@@ -6425,9 +7261,11 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
     }
     auto uiElement = element.as<wux::UIElement>();
     {
-        auto token = uiElement.PointerEntered([](wf::IInspectable const& sender,
+        auto token = uiElement.PointerEntered([kind](wf::IInspectable const& sender,
                                                  wuxi::PointerRoutedEventArgs const&) {
             if (!g_unloading) ApplyHoverBackgroundMetrics(sender.as<wux::FrameworkElement>());
+            if (!g_unloading && kind == ButtonKind::Project)
+                RequestTrayRefresh(RefreshDisplay);
         });
         g_uiEventRevokers.push_back([weak = winrt::make_weak(uiElement), token] {
             if (auto source = weak.get()) source.PointerEntered(token);
@@ -6439,7 +7277,9 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
         control.UseSystemFocusVisuals(true);
     }
     wuxa::AutomationProperties::SetHelpText(element,
-        L"Press Enter or Space to activate. Press Shift+F10 or the Menu key for options.");
+        kind == ButtonKind::Cast
+            ? L"Press Enter or Space to activate."
+            : L"Press Enter or Space to activate. Press Shift+F10 or the Menu key for options.");
 
     {
         auto eventSource = uiElement;
@@ -6548,6 +7388,12 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
             SuppressMiddleClickTap(kind);
             if (kind == ButtonKind::Sound && g_settings.soundMiddleClickToggleMute) {
                 ToggleDefaultEndpointMute();
+            } else if (kind == ButtonKind::Bluetooth && g_settings.bluetoothMiddleClickToggle) {
+                ToggleTrayRadio(wdr::RadioKind::Bluetooth);
+            } else if (kind == ButtonKind::Network && g_settings.networkMiddleClickToggle) {
+                ToggleTrayRadio(wdr::RadioKind::WiFi);
+            } else if (kind == ButtonKind::Battery && g_settings.batteryMiddleClickToggle) {
+                QueueEnergySaverWork(1);
             } else {
                 std::wstring action;
                 switch (kind) {
@@ -6556,6 +7402,7 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
                     case ButtonKind::Network: action = g_settings.networkMiddleClickAction; break;
                     case ButtonKind::ControlCenter: action = g_settings.controlCenterMiddleClickAction; break;
                     case ButtonKind::Battery: action = g_settings.batteryMiddleClickAction; break;
+                    default: break;
                 }
                 if (!action.empty()) ExecuteAction(action);
             }
@@ -6629,6 +7476,8 @@ static wux::FrameworkElement CreateTrayButton(ButtonKind kind,
         g_compactGroupedIcon = icon;
     } else if (kind == ButtonKind::Battery) {
         g_batteryIcon = icon;
+    } else if (kind >= ButtonKind::Project && kind <= ButtonKind::Cast) {
+        g_extraIcons[static_cast<size_t>(kind) - static_cast<size_t>(ButtonKind::Project)] = icon;
     }
 
     AttachTrayButtonHandlers(element, kind);
@@ -6667,6 +7516,8 @@ static wux::FrameworkElement ButtonElementForKind(ButtonKind kind);
 
 
 static wux::FrameworkElement ButtonElementForKind(ButtonKind kind) {
+    if (kind >= ButtonKind::Project && kind <= ButtonKind::Cast)
+        return g_extraButtons[static_cast<size_t>(kind) - static_cast<size_t>(ButtonKind::Project)];
     switch (kind) {
         case ButtonKind::Bluetooth:
             return g_bluetoothButton;
@@ -6681,6 +7532,49 @@ static wux::FrameworkElement ButtonElementForKind(ButtonKind kind) {
         default:
             return nullptr;
     }
+}
+
+static void SetTrayPercentageContent(
+    wux::FrameworkElement const& button, wux::FrameworkElement const& iconHost,
+    wuc::StackPanel& contentPanel, wuc::TextBlock& percentageText,
+    PCWSTR contentName, PCWSTR textName, wux::Visibility visibility) {
+    // Detach the glyph host from the original icon content before reparenting.
+    if (auto items = button.try_as<wuc::ItemsControl>()) items.Items().Clear();
+    else if (auto control = button.try_as<wuc::ContentControl>()) control.Content(nullptr);
+    wuc::StackPanel content;
+    contentPanel = content;
+    content.Name(contentName);
+    content.Orientation(wuc::Orientation::Horizontal);
+    content.VerticalAlignment(wux::VerticalAlignment::Center);
+    content.Spacing(4);
+    // Percentage content has breathing room inside its hover surface.
+    content.Margin({8, 0, 8, 0});
+    content.Children().Append(iconHost);
+    percentageText = wuc::TextBlock();
+    percentageText.Name(textName);
+    // Percentage is caption text, not a 16-DIP icon glyph. Let the tray's
+    // caption style supply typography; retain a 12-DIP fallback if absent.
+    percentageText.FontSize(12);
+    try {
+        auto style = wux::Application::Current().Resources().TryLookup(
+            winrt::box_value(L"CaptionTextBlockStyle")).try_as<wux::Style>();
+        if (style) {
+            percentageText.Style(style);
+            percentageText.ClearValue(wuc::TextBlock::FontSizeProperty());
+        }
+    } catch (...) {
+        // The taskbar can be created before application resources exist.
+    }
+    percentageText.VerticalAlignment(wux::VerticalAlignment::Center);
+    percentageText.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    wuxm::TranslateTransform percentageOffset;
+    // Keep the full inter-item gap; only a small baseline correction is
+    // needed. These are XAML DIPs, scaled by the monitor's DPI.
+    percentageOffset.Y(-1);
+    percentageText.RenderTransform(percentageOffset);
+    percentageText.Visibility(visibility);
+    content.Children().Append(percentageText);
+    SetElementIcon(button, content);
 }
 
 static OrderedTrayButtons CreateTrayButtons() {
@@ -6731,42 +7625,9 @@ static OrderedTrayButtons CreateTrayButtons() {
         g_batteryLeafIcon.IsHitTestVisible(false);
         g_batteryLeafIcon.Visibility(wux::Visibility::Collapsed);
         host.Children().Append(g_batteryLeafIcon);
-        if (auto items = g_batteryButton.try_as<wuc::ItemsControl>()) items.Items().Clear();
-        else if (auto control = g_batteryButton.try_as<wuc::ContentControl>()) control.Content(nullptr);
-        wuc::StackPanel content;
-        g_batteryContent = content;
-        content.Name(L"SeparateTrayBatteryContent");
-        content.Orientation(wuc::Orientation::Horizontal);
-        content.VerticalAlignment(wux::VerticalAlignment::Center);
-        content.Spacing(4);
-        // Native battery content has breathing room inside its hover surface.
-        content.Margin({8, 0, 8, 0});
-        content.Children().Append(host);
-        g_batteryPercentageText = wuc::TextBlock();
-        g_batteryPercentageText.Name(L"SeparateTrayBatteryPercentage");
-        // Percentage is caption text, not a 16-DIP icon glyph. Let the tray's
-        // caption style supply typography; retain a 12-DIP fallback if absent.
-        g_batteryPercentageText.FontSize(12);
-        try {
-            auto style = wux::Application::Current().Resources().TryLookup(
-                winrt::box_value(L"CaptionTextBlockStyle")).try_as<wux::Style>();
-            if (style) {
-                g_batteryPercentageText.Style(style);
-                g_batteryPercentageText.ClearValue(wuc::TextBlock::FontSizeProperty());
-            }
-        } catch (...) {
-            // The taskbar can be created before application resources exist.
-        }
-        g_batteryPercentageText.VerticalAlignment(wux::VerticalAlignment::Center);
-        g_batteryPercentageText.HorizontalAlignment(wux::HorizontalAlignment::Center);
-        wuxm::TranslateTransform percentageOffset;
-        // Keep the full inter-item gap; only a small baseline correction is
-        // needed. These are XAML DIPs, scaled by the monitor's DPI.
-        percentageOffset.Y(-1);
-        g_batteryPercentageText.RenderTransform(percentageOffset);
-        g_batteryPercentageText.Visibility(wux::Visibility::Collapsed);
-        content.Children().Append(g_batteryPercentageText);
-        SetElementIcon(g_batteryButton, content);
+        SetTrayPercentageContent(g_batteryButton, host, g_batteryContent,
+            g_batteryPercentageText, L"SeparateTrayBatteryContent",
+            L"SeparateTrayBatteryPercentage", wux::Visibility::Collapsed);
         ApplyTrayButtonMetrics(g_batteryButton);
         UpdateSeparateBatteryButton();
     }
@@ -6796,6 +7657,33 @@ static OrderedTrayButtons CreateTrayButtons() {
         g_soundButton = CreateTrayButton(ButtonKind::Sound, L"\xE767",
                                          L"SeparateQuickSettingsXamlSound",
                                          L"Sound");
+        if (g_settings.showVolumePercentage) {
+            SetTrayPercentageContent(g_soundButton, g_soundIcon.host, g_soundContent,
+                g_soundPercentageText, L"SeparateTraySoundContent",
+                L"SeparateTraySoundPercentage", wux::Visibility::Visible);
+            if (g_settings.constantVolumeWidth) {
+                // Measure every valid label with the actual caption typography,
+                // including proportional digits, rather than assuming 100% is widest.
+                wuc::TextBlock probe;
+                probe.FontFamily(g_soundPercentageText.FontFamily());
+                probe.FontSize(g_soundPercentageText.FontSize());
+                probe.FontWeight(g_soundPercentageText.FontWeight());
+                probe.FontStyle(g_soundPercentageText.FontStyle());
+                probe.FontStretch(g_soundPercentageText.FontStretch());
+                probe.CharacterSpacing(g_soundPercentageText.CharacterSpacing());
+                g_soundPercentageReservedWidth = 0;
+                for (int percent = 0; percent <= 100; ++percent) {
+                    probe.Text(std::to_wstring(percent) + L"%");
+                    probe.Measure({INFINITY, INFINITY});
+                    g_soundPercentageReservedWidth = (std::max)(g_soundPercentageReservedWidth,
+                        static_cast<double>(probe.DesiredSize().Width));
+                }
+                g_soundPercentageReservedWidth = std::ceil(g_soundPercentageReservedWidth);
+                g_soundPercentageText.Width(g_soundPercentageReservedWidth);
+                g_soundPercentageText.TextAlignment(wux::TextAlignment::Right);
+            }
+            ApplyTrayButtonMetrics(g_soundButton);
+        }
     } else {
         g_soundButton = nullptr;
     }
@@ -6811,12 +7699,131 @@ static OrderedTrayButtons CreateTrayButtons() {
         g_compactGroupedButton = nullptr;
     }
 
+    struct ExtraButton {
+        ButtonKind kind;
+        bool visible;
+        PCWSTR glyph;
+        PCWSTR name;
+        PCWSTR tooltip;
+    };
+    const auto projectGlyph = GlyphFromHexSetting(g_settings.projectGlyph, L'\xEBC6');
+    const auto castGlyph = GlyphFromHexSetting(g_settings.castGlyph, L'\xE703');
+    const ExtraButton extras[] = {
+        {ButtonKind::Project, g_settings.showProjectButton, projectGlyph.c_str(),
+         L"SeparateQuickSettingsXamlProject", L"Project"},
+        {ButtonKind::Cast, g_settings.showCastButton, castGlyph.c_str(),
+         L"SeparateQuickSettingsXamlCast", L"Cast"},
+    };
+    for (size_t i = 0; i < ARRAYSIZE(extras); ++i) {
+        auto const& extra = extras[i];
+        g_extraButtons[i] = extra.visible
+            ? CreateTrayButton(extra.kind, extra.glyph, extra.name, extra.tooltip)
+            : nullptr;
+    }
+
     for (auto kind : GetVisibleButtonOrder()) {
         auto element = ButtonElementForKind(kind);
         if (element) buttons.all.push_back(element);
     }
 
     return buttons;
+}
+
+// Optional 16-DIP chevron glyph; preserve the native button and interaction.
+struct ChevronStyle : std::enable_shared_from_this<ChevronStyle> {
+    struct SavedProperty {
+        wux::FrameworkElement owner{nullptr};
+        wux::DependencyProperty property{nullptr};
+        wf::IInspectable local{nullptr};
+        wux::Data::BindingBase binding{nullptr};
+        void Capture(wux::FrameworkElement const& element, wux::DependencyProperty const& prop) {
+            owner = element; property = prop;
+            local = owner.ReadLocalValue(property);
+            if (auto expression = owner.GetBindingExpression(property)) binding = expression.ParentBinding();
+        }
+        void Restore() {
+            if (!owner) return;
+            if (binding) owner.SetBinding(property, binding);
+            else if (local == wux::DependencyProperty::UnsetValue()) owner.ClearValue(property);
+            else owner.SetValue(property, local);
+            owner = nullptr; property = nullptr; local = nullptr; binding = nullptr;
+        }
+    };
+    wux::FrameworkElement button{nullptr};
+    SavedProperty glyphFontSize;
+    winrt::event_token layoutUpdated{};
+    bool applying = false;
+
+    static wuc::TextBlock FindSizeTarget(wux::DependencyObject const& root, int depth = 0) {
+        if (!root || depth > 12) return nullptr;
+        if (auto text = root.try_as<wuc::TextBlock>(); text && text.Name() == L"InnerTextBlock") {
+            auto parent = wuxm::VisualTreeHelper::GetParent(text).try_as<wux::FrameworkElement>();
+            if (parent && parent.Name() == L"Base" &&
+                winrt::get_class_name(parent) == L"SystemTray.AdaptiveTextBlock") return text;
+        }
+        for (int i = 0, count = wuxm::VisualTreeHelper::GetChildrenCount(root); i < count; ++i)
+            if (auto found = FindSizeTarget(wuxm::VisualTreeHelper::GetChild(root, i), depth + 1)) return found;
+        return nullptr;
+    }
+
+    void Apply() {
+        if (applying || g_unloading) return;
+        applying = true;
+        try {
+            if (glyphFontSize.owner && !glyphFontSize.owner.XamlRoot()) glyphFontSize.Restore();
+            if (!glyphFontSize.owner) {
+                if (auto text = FindSizeTarget(button)) {
+                    glyphFontSize.Capture(text, wuc::TextBlock::FontSizeProperty());
+                    text.FontSize(16);
+                }
+            }
+            // Apply once per template instance, rather than fighting Styler
+            // whenever another style changes the same property.
+        } catch (...) { Wh_Log(L"Chevron size failed: %08X", winrt::to_hresult()); }
+        applying = false;
+    }
+
+    void Attach(wux::FrameworkElement const& element) {
+        button = element;
+        auto weak = weak_from_this();
+        layoutUpdated = button.LayoutUpdated([weak](auto const&, auto const&) {
+            if (auto self = weak.lock()) self->Apply();
+        });
+        Apply();
+    }
+
+    void Remove() noexcept {
+        applying = true;
+        try {
+            if (button && layoutUpdated.value) button.LayoutUpdated(layoutUpdated);
+            // Preserve a later style applied by another mod.
+            if (auto text = glyphFontSize.owner.try_as<wuc::TextBlock>(); text && text.FontSize() == 16)
+                glyphFontSize.Restore();
+        } catch (...) { Wh_Log(L"Chevron size restore failed: %08X", winrt::to_hresult()); }
+        button = nullptr;
+    }
+};
+[[clang::no_destroy]] static std::optional<std::vector<std::shared_ptr<ChevronStyle>>> g_chevronStyles;
+
+static void RestoreChevronStyles() {
+    if (!g_chevronStyles) return;
+    for (auto const& style : *g_chevronStyles) style->Remove();
+    g_chevronStyles.reset();
+}
+
+static void ApplyChevronStyles(wux::DependencyObject const& root, int depth = 0) {
+    if (!root || depth > 48 || !g_settings.increaseChevronSize) return;
+    if (auto element = root.try_as<wux::FrameworkElement>(); element &&
+        winrt::get_class_name(element) == L"SystemTray.ChevronIconView") {
+        if (!g_chevronStyles) g_chevronStyles.emplace();
+        for (auto const& style : *g_chevronStyles) if (style->button == element) return;
+        auto style = std::make_shared<ChevronStyle>();
+        g_chevronStyles->push_back(style);
+        style->Attach(element);
+        return;
+    }
+    for (int i = 0, count = wuxm::VisualTreeHelper::GetChildrenCount(root); i < count; ++i)
+        ApplyChevronStyles(wuxm::VisualTreeHelper::GetChild(root, i), depth + 1);
 }
 
 static bool TryInjectBesideControlCenterButton(wux::FrameworkElement const& root) {
@@ -6951,6 +7958,8 @@ static bool ApplyXamlButtons() {
     Wh_Log(L"ApplyXamlButtons: root=%s#%s",
            winrt::get_class_name(root).c_str(), root.Name().c_str());
 
+    ApplyChevronStyles(root);
+
     auto trayFrame = FindChildByName(root, L"SystemTrayFrameGrid");
     auto trayGrid = trayFrame.try_as<wuc::Grid>();
     if (!trayGrid) {
@@ -7012,7 +8021,8 @@ static void ApplyXamlButtonsWithRetry() {
         return;
     }
 
-    if (ApplyXamlButtons()) {
+    if (DetectTaskbarKind(g_taskbarWnd) == TaskbarKind::Legacy ||
+        ApplyXamlButtons()) {
         g_retryCount = 0;
         if (g_retryTimer) {
             g_retryTimer.Stop();
@@ -7051,6 +8061,7 @@ static void ApplyXamlButtonsWithRetry() {
 }
 
 static void RemoveXamlButtons() {
+    RestoreChevronStyles();
     // Settings reapplication rebuilds XAML only. Its status subscriptions are
     // independent of the settings and must stay alive rather than making the
     // taskbar thread wait for an in-flight RPC snapshot.
@@ -7062,6 +8073,8 @@ static void RemoveXamlButtons() {
         RevokeEvents(g_timerEventRevokers);
         RevokeEvents(g_contextMenuEventRevokers);
         RevokeEvents(g_uiEventRevokers);
+        RevokeEvents(g_nativeNetworkEventRevokers);
+        g_nativeNetworkSourceDirty = true;
     }
     catch (...) { Wh_Log(L"Event revocation error: 0x%08X", winrt::to_hresult()); }
     try { if (g_activeTrayContextFlyout) g_activeTrayContextFlyout.Hide(); } catch (...) {}
@@ -7131,6 +8144,8 @@ static void RemoveXamlButtons() {
         g_bluetoothIcon = {};
         g_networkIcon = {};
         g_soundIcon = {};
+        g_soundContent = nullptr;
+        g_soundPercentageText = nullptr;
         g_originalGroupedButton = nullptr;
     } catch (...) {
         Wh_Log(L"RemoveXamlButtons error: 0x%08X", winrt::to_hresult());
@@ -7141,7 +8156,11 @@ static void RemoveXamlButtons() {
     g_bluetoothButton = g_networkButton = g_soundButton = g_batteryButton = nullptr;
     g_compactGroupedButton = g_trayControlCenterButton = g_originalGroupedButton = nullptr;
     g_bluetoothIcon = {}; g_networkIcon = {}; g_soundIcon = {};
+    g_soundContent = nullptr;
+    g_soundPercentageText = nullptr;
     g_batteryIcon = {}; g_compactGroupedIcon = {};
+    for (auto& button : g_extraButtons) button = nullptr;
+    for (auto& icon : g_extraIcons) icon = {};
     g_batteryLeafIcon = nullptr;
     g_batteryPercentageText = nullptr;
     g_batteryContent = nullptr;
@@ -7240,6 +8259,7 @@ static void ApplyFromTaskbarThread() {
         return;
     }
 
+    if (DetectTaskbarKind(g_taskbarWnd) == TaskbarKind::Legacy) return;
     RunFromWindowThread(g_taskbarWnd, ApplyXamlButtonsProc, nullptr);
 }
 
@@ -8030,6 +9050,93 @@ static bool HookModuleLoading() {
     return target && WindhawkUtils::SetFunctionHook(target, ModuleLoadHook, &g_moduleLoadOriginal);
 }
 
+static std::atomic<bool> g_explorerInitialized{false};
+static HANDLE g_taskbarStartupStop = nullptr;
+static HANDLE g_taskbarStartupThread = nullptr;
+static constexpr UINT kTaskbarCreatedMessage = WM_APP + 1;
+
+static bool InitializeXamlTaskbar(bool applyHooks) {
+    if (g_unloading ||
+        DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) != TaskbarKind::Xaml)
+        return false;
+    // Loading taskbar.dll can change a legacy taskbar's appearance by itself.
+    // No taskbar module loads or symbol resolution precede positive detection.
+    if (!HookTaskbarDllSymbols() || !HookModuleLoading()) return false;
+    if (applyHooks && !Wh_ApplyHookOperations()) return false;
+    ResolveNativeTooltipPlacement(GetTaskbarViewModuleHandle());
+    g_explorerInitialized = true;
+    ResolveFlyoutUrisAsync();
+    Wh_Log(L"Confirmed XAML taskbar; Explorer hooks initialized.");
+    return true;
+}
+
+static void CALLBACK TaskbarCreatedEvent(HWINEVENTHOOK, DWORD, HWND hwnd,
+                                         LONG objectId, LONG childId,
+                                         DWORD, DWORD) {
+    if (g_unloading || objectId != OBJID_WINDOW || childId != CHILDID_SELF)
+        return;
+    wchar_t className[64]{};
+    if (!GetClassNameW(hwnd, className, ARRAYSIZE(className))) return;
+    if (_wcsicmp(className, L"Shell_TrayWnd") == 0 ||
+        _wcsicmp(className,
+                 L"Windows.UI.Composition.DesktopWindowContentBridge") == 0)
+        PostThreadMessageW(GetCurrentThreadId(), kTaskbarCreatedMessage, 0, 0);
+}
+
+static DWORD WINAPI WaitForXamlTaskbar(void*) {
+    // OUTOFCONTEXT notifications run on this thread and are removed here
+    // before it exits. The stop event also wakes an otherwise idle message loop.
+    MSG message{};
+    PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+    auto hook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW,
+        nullptr, TaskbarCreatedEvent, GetCurrentProcessId(), 0,
+        WINEVENT_OUTOFCONTEXT);
+    if (!hook) {
+        Wh_Log(L"Taskbar startup notification registration failed: %lu",
+               GetLastError());
+        return 0;
+    }
+
+    // Probe after subscribing to cover creation during notification setup.
+    bool probe = true;
+    while (!g_unloading) {
+        if (probe &&
+            DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Xaml) {
+            try {
+                if (InitializeXamlTaskbar(true)) ApplyFromTaskbarThread();
+            } catch (...) {
+                Wh_Log(L"Deferred taskbar initialization failed: 0x%08X",
+                       winrt::to_hresult());
+            }
+            break;
+        }
+        probe = false;
+        DWORD wait = MsgWaitForMultipleObjects(1, &g_taskbarStartupStop,
+                                               FALSE, INFINITE, QS_ALLINPUT);
+        if (wait != WAIT_OBJECT_0 + 1) break;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            if (message.message == kTaskbarCreatedMessage) probe = true;
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    UnhookWinEvent(hook);
+    return 0;
+}
+
+static void StopTaskbarStartupWatcher() {
+    if (g_taskbarStartupStop) SetEvent(g_taskbarStartupStop);
+    if (g_taskbarStartupThread) {
+        WaitForSingleObject(g_taskbarStartupThread, INFINITE);
+        CloseHandle(g_taskbarStartupThread);
+        g_taskbarStartupThread = nullptr;
+    }
+    if (g_taskbarStartupStop) {
+        CloseHandle(g_taskbarStartupStop);
+        g_taskbarStartupStop = nullptr;
+    }
+}
+
 BOOL Wh_ModInit() {
     wchar_t processPath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
@@ -8040,13 +9147,19 @@ BOOL Wh_ModInit() {
         if (!SoundOutputMasterVolume::Init()) return FALSE;
         return HookModuleLoading();
     }
-    LoadSettings();
-
-    if (!HookTaskbarDllSymbols()) {
+    if (DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Legacy) {
+        Wh_Log(L"Legacy Win32 taskbar detected; skipping Explorer initialization.");
         return FALSE;
     }
-    if (!HookModuleLoading()) return FALSE;
-    ResolveNativeTooltipPlacement(GetTaskbarViewModuleHandle());
+    LoadSettings();
+
+    if (DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Xaml) {
+        if (!InitializeXamlTaskbar(false)) return FALSE;
+    } else {
+        g_taskbarStartupStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!g_taskbarStartupStop) return FALSE;
+        Wh_Log(L"Waiting for a confirmed XAML taskbar before initialization.");
+    }
 
     Wh_Log(L"Separate Quick Settings Tray Icons XAML loaded.");
     return TRUE;
@@ -8054,6 +9167,15 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     if (g_isSoundOutputHost) { SoundOutputMasterVolume::AfterInit(); return; }
+    if (!g_explorerInitialized) {
+        g_taskbarStartupThread =
+            CreateThread(nullptr, 0, WaitForXamlTaskbar, nullptr, 0, nullptr);
+        if (!g_taskbarStartupThread) {
+            Wh_Log(L"Taskbar startup watcher creation failed: %lu", GetLastError());
+            StopTaskbarStartupWatcher();
+        }
+        return;
+    }
     // Also handle a module loaded during initialization, before hooks applied.
     HandleRelevantModuleLoaded(GetTaskbarViewModuleHandle());
     ApplyFromTaskbarThread();
@@ -8062,9 +9184,14 @@ void Wh_ModAfterInit() {
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
     *reload = FALSE;
     if (g_isSoundOutputHost) { *reload = TRUE; return TRUE; }
+    if (!g_explorerInitialized) {
+        LoadSettings();
+        return TRUE;
+    }
     if (HWND currentTaskbar = FindCurrentProcessTaskbarWnd())
         g_taskbarWnd = currentTaskbar;
     if (g_taskbarWnd &&
+        DetectTaskbarKind(g_taskbarWnd) != TaskbarKind::Legacy &&
         RunFromWindowThread(g_taskbarWnd, ReloadSettingsAndReapplyProc, nullptr))
         return TRUE;
 
@@ -8077,6 +9204,8 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
 void Wh_ModUninit() {
     if (g_isSoundOutputHost) { SoundOutputMasterVolume::Uninit(); return; }
     g_unloading = true;
+    StopTaskbarStartupWatcher();
+    if (!g_explorerInitialized) return;
     // This can wait for network/audio RPC, so do it on Windhawk's unload
     // thread before any XAML cleanup is marshalled to Explorer's UI thread.
     StopStatusEvents();
