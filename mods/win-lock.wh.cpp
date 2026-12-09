@@ -12437,6 +12437,7 @@ static void InitModernContextMenuHooks() {
     Wh_Log(L"Windows.UI.FileExplorer.dll not available for modern menu hook");
     return;
   }
+  // Windows.UI.FileExplorer.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {
       {
           {
@@ -14167,6 +14168,7 @@ static void TryHookStartMenuModule(HMODULE hMod) {
   if (!hMod || g_unloading.load()) return;
   if (g_startMenuDllHooked.exchange(true)) return;
   // StartMenu.dll
+  // Windows.UI.FileExplorer.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {{
       {
           LR"(ContextMenuSorter::Sort)",
@@ -15844,6 +15846,7 @@ static void TryHookJumpViewUiModule(HMODULE hMod) {
   }
 
   // JumpViewUI.dll
+  // Windows.UI.FileExplorer.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {
       {
           {
@@ -16280,6 +16283,7 @@ static void InitExplorerTaskbarHooks() {
   if (!hTb) return;
   if (g_taskbarDllHooked.exchange(true)) return;
   // taskbar.dll
+  // Windows.UI.FileExplorer.dll
   WindhawkUtils::SYMBOL_HOOK hooks[] = {
       {
           {
@@ -16741,7 +16745,8 @@ static void InitBrowseObjectHook() {
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (expFrame) {
     // ExplorerFrame.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // Windows.UI.FileExplorer.dll
+  WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {
                 LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
