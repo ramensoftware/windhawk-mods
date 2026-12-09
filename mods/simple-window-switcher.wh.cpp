@@ -2,7 +2,7 @@
 // @id              simple-window-switcher
 // @name            WindowSwitcher++
 // @description     Customizable Alt+Tab replacement with live previews, application grouping, multiple layouts, animations, and precision touchpad controls
-// @version         3.0
+// @version         3.1
 // @author          Lone
 // @github          https://github.com/Louis047
 // @include         windhawk.exe
@@ -334,6 +334,9 @@ nothing failed.
       - off: Off
       - acrylic: Acrylic
       - acrylicWallpaper: Wallpaper
+    - backdropBlurStrength: 100
+      $name: Backdrop Blur Strength (%)
+      $description: Blur strength (0-200). 0 is minimal blur, 100 is the default, and 200 doubles the blur radius. Applies to Acrylic and Wallpaper. Dimming is controlled separately.
     - backdropBlurOpacity: 18
       $name: Backdrop Dim Opacity (%)
       $description: How much the blurred backdrop is darkened (0-100). Applies when Backdrop Blur is on.
@@ -744,6 +747,8 @@ nothing failed.
           - medium: Medium (32x32 - Default)
           - large: Large (40x40)
           - xlarge: Extra Large (48x48)
+          - xxlarge: XX Large (64x64)
+          - xxxlarge: XXX Large (80x80)
         - showBadgeIconBackground: auto
           $name: Show Badge Icon Background
           $description: Draw a background shape behind the badge icon.
@@ -1594,6 +1599,7 @@ struct Settings {
     WCHAR virtualDesktopBehavior[32];
     WCHAR backdropBlurEffect[32];
     int backdropBlurOpacity;
+    int backdropBlurStrength;
     // Global theme settings (apply to both light and dark)
     WCHAR highlightStyle[32]; int opacity; bool showSwitcherBorder;
     // Dark Mode color settings
@@ -1934,6 +1940,10 @@ static bool g_backdropEntranceFadeActive = false;
 static bool g_backdropExitFadeActive = false;
 static bool g_backdropPresentationResolved = false;
 static bool g_backdropSwitcherPresented = false;
+static bool g_backdropRevealWaiting = false;
+static ULONGLONG g_backdropRevealStartTick = 0;
+// Only a failed/stalled capture may fall back to the normal late-result path.
+static constexpr DWORD kBackdropRevealWatchdogMs = 2000;
 static bool g_backdropPresentationClosing = false;
 
 struct BackdropBuildOutput {
@@ -1958,6 +1968,7 @@ struct BackdropWallpaperInfo {
     int height = 0;
     int monitorCount = 0;
     int opacity = 0;
+    int blurStrength = 100;
     bool valid = false;
 };
 
@@ -1977,6 +1988,7 @@ struct BackdropBuildJob {
     int width = 0;
     int height = 0;
     int opacity = 0;
+    int blurStrength = 100;
     bool wallpaper = false;
     BackdropWallpaperInfo wallpaperInfo;
 };
@@ -2012,7 +2024,8 @@ static bool BackdropWallpaperInfoEqual(const BackdropWallpaperInfo& a,
            a.fileSize == b.fileSize && a.writeTime == b.writeTime &&
            a.style == b.style && a.tile == b.tile && a.originX == b.originX &&
            a.originY == b.originY && a.width == b.width && a.height == b.height &&
-           a.monitorCount == b.monitorCount && a.opacity == b.opacity;
+           a.monitorCount == b.monitorCount && a.opacity == b.opacity &&
+           a.blurStrength == b.blurStrength;
 }
 
 static bool ReadBackdropWallpaperInfo(int width, int height, int opacity,
@@ -2025,6 +2038,7 @@ static bool ReadBackdropWallpaperInfo(int width, int height, int opacity,
     info->height = height;
     info->monitorCount = GetSystemMetrics(SM_CMONITORS);
     info->opacity = opacity;
+    info->blurStrength = g_settings.backdropBlurStrength;
     if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, info->path, 0) ||
         !info->path[0]) {
         return false;
@@ -2143,17 +2157,13 @@ static void BackdropStopFade() {
     g_backdropExitFadeActive = false;
 }
 
+// Present the completed backdrop immediately. Switcher animations retain
+// their own timeline; there is no second fade delaying the background.
 static void BackdropStartEntranceFade(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return;
     g_backdropExitFadeActive = false;
-    if (!AreAnimationsGloballyEnabled() || !g_settings.enableEntranceAnimation) {
-        g_backdropEntranceFadeActive = false;
-        BackdropApplyAlpha(hWnd, 1.0f);
-        return;
-    }
-    BackdropApplyAlpha(hWnd, 0.0f);
-    g_backdropEntranceFadeActive = true;
-    StartAnimationTicker();
+    g_backdropEntranceFadeActive = false;
+    BackdropApplyAlpha(hWnd, 1.0f);
 }
 
 static void BackdropStartExitFade(HWND hWnd) {
@@ -2238,7 +2248,7 @@ static void EnsureBackdropWindow() {
 // blur, and detailed enough that the box passes below read as a smooth gaussian
 // instead of as blocks.
 #define SWS_BACKDROP_DOWNSCALE 2
-#define SWS_BACKDROP_BLUR_RADIUS 24 // px at downscaled res (~48 px on screen)
+#define SWS_BACKDROP_BLUR_RADIUS 24 // Original radius at 100% strength, in downscaled pixels.
 #define SWS_BACKDROP_BLUR_PASSES 3  // three box passes approximate a gaussian
 
 static Gdiplus::Bitmap* BackdropAllocCanvas(int w, int h, int& sw, int& sh) {
@@ -2277,13 +2287,49 @@ static void BackdropBoxBlurLine(const float* base, float* out, int len,
     }
 }
 
+// Keep all columns' running sums in one row. Both input and output are
+// traversed contiguously, preserving the original per-pixel arithmetic order.
+static bool BackdropBoxBlurVertical(const float* src, float* dst,
+                                    int width, int height, int radius,
+                                    HANDLE cancel) {
+    const size_t rowSize = (size_t)width * 4;
+    std::vector<float> sums(rowSize, 0.0f);
+    const int seed = std::min(radius, height - 1);
+    for (int y = 0; y <= seed; ++y) {
+        const float* row = src + (size_t)y * rowSize;
+        for (size_t i = 0; i < rowSize; ++i) sums[i] += row[i];
+    }
+    int count = seed + 1;
+    for (int y = 0; y < height; ++y) {
+        if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0)
+            return false;
+        float* row = dst + (size_t)y * rowSize;
+        for (size_t i = 0; i < rowSize; ++i) row[i] = sums[i] / count;
+        const int add = y + radius + 1;
+        const int remove = y - radius;
+        if (add < height) {
+            const float* incoming = src + (size_t)add * rowSize;
+            for (size_t i = 0; i < rowSize; ++i) sums[i] += incoming[i];
+            ++count;
+        }
+        if (remove >= 0) {
+            const float* outgoing = src + (size_t)remove * rowSize;
+            for (size_t i = 0; i < rowSize; ++i) sums[i] -= outgoing[i];
+            --count;
+        }
+    }
+    return true;
+}
+
 // Blur the 32bpp canvas in place: SWS_BACKDROP_BLUR_PASSES separable box passes, which
 // approximate a gaussian without blocky plateaus. Float intermediates prevent each pass
 // from quantizing channels back to BYTE before the final write. The dim veil is baked in
 // afterwards so backdrop is one opaque bitmap. Runs once per show, never per frame.
 static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
-                                int opacity, HANDLE cancel = nullptr) {
-    const int R = SWS_BACKDROP_BLUR_RADIUS;
+                                int opacity, int blurStrength, HANDLE cancel = nullptr) {
+    // Round to the nearest pixel at the downscaled resolution.
+    const int R = (SWS_BACKDROP_BLUR_RADIUS *
+                   std::clamp(blurStrength, 0, 200) + 50) / 100;
     Gdiplus::Rect full(0, 0, sw, sh);
     Gdiplus::BitmapData bd = {};
     const Gdiplus::Status lockStatus = bmp->LockBits(
@@ -2310,7 +2356,7 @@ static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
                 out += 4;
             }
         }
-        for (int pass = 0; pass < SWS_BACKDROP_BLUR_PASSES; pass++) {
+        for (int pass = 0; R > 0 && pass < SWS_BACKDROP_BLUR_PASSES; pass++) {
             for (int y = 0; y < sh; y++) {
                 if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) {
                     bmp->UnlockBits(&bd);
@@ -2320,14 +2366,9 @@ static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
                                     dst.data() + (size_t)y * sw * 4,
                                     sw, 4, R);
             }
-            for (int x = 0; x < sw; x++) {
-                if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) {
-                    bmp->UnlockBits(&bd);
-                    return false;
-                }
-                BackdropBoxBlurLine(dst.data() + (size_t)x * 4,
-                                    src.data() + (size_t)x * 4,
-                                    sh, (size_t)sw * 4, R);
+            if (!BackdropBoxBlurVertical(dst.data(), src.data(), sw, sh, R, cancel)) {
+                bmp->UnlockBits(&bd);
+                return false;
             }
         }
         for (int y = 0; y < sh; ++y) {
@@ -2415,7 +2456,7 @@ static BOOL CALLBACK BackdropMonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM)
     return TRUE;
 }
 
-// Build the blurred wallpaper bitmap once per wallpaper/layout/opacity state.
+// Build the blurred wallpaper bitmap once per wallpaper/layout/opacity/strength state.
 static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info,
                                                 HANDLE cancel = nullptr) {
     if (!info.valid || info.width <= 0 || info.height <= 0) return nullptr;
@@ -2444,7 +2485,7 @@ static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info
             EnumDisplayMonitors(NULL, NULL, BackdropMonitorEnumProc, 0);
         }
     }
-    if (!BackdropBlurAndVeil(small, sw, sh, info.opacity, cancel)) {
+    if (!BackdropBlurAndVeil(small, sw, sh, info.opacity, info.blurStrength, cancel)) {
         delete small;
         return nullptr;
     }
@@ -2454,7 +2495,7 @@ static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info
 // Acrylic mode: blur a one-shot snapshot of the real desktop. The capture happens
 // while the switcher's own windows are still hidden, so the switcher never ends up
 // in its own backdrop.
-static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity,
+static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity, int blurStrength,
                                                HANDLE cancel = nullptr,
                                                HWND notifyWindow = nullptr,
                                                DWORD notifyGeneration = 0) {
@@ -2508,7 +2549,7 @@ static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity,
     if (hMem) DeleteDC(hMem);
     ReleaseDC(NULL, hScreen);
     if (!small) return nullptr;
-    if (!BackdropBlurAndVeil(small, sw, sh, opacity, cancel)) {
+    if (!BackdropBlurAndVeil(small, sw, sh, opacity, blurStrength, cancel)) {
         delete small;
         return nullptr;
     }
@@ -2629,7 +2670,8 @@ static DWORD WINAPI BackdropWorkerProc(LPVOID parameter) {
     if (!cancelled) {
         Gdiplus::Bitmap* bitmap = job->wallpaper
             ? BuildBackdropWallpaper(job->wallpaperInfo, job->cancel)
-            : BuildBackdropSnapshot(job->width, job->height, job->opacity, job->cancel,
+            : BuildBackdropSnapshot(job->width, job->height, job->opacity,
+                                    job->blurStrength, job->cancel,
                                     job->target, job->generation);
         cancelled = WaitForSingleObject(job->cancel, 0) == WAIT_OBJECT_0;
         if (bitmap && !cancelled &&
@@ -2696,11 +2738,14 @@ static void HandleBackdropBuildResult(BackdropBuildResult* result) {
             g_hSwitcher && BackdropBlurEnabled() &&
             !g_backdropWorkerShutdown.load(std::memory_order_acquire)) {
             if (failed) ++g_backdropFailedBuildRetries;
-            SetTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID, 1, NULL);
+            g_backdropBuildRetryPending =
+                SetTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID, 1, NULL) != 0;
         }
         return;
     }
 
+    Wh_Log(L"SWS: backdrop ready in %llu ms, pending=%d, presented=%d",
+           result->elapsedMs, g_isPendingShow, g_backdropSwitcherPresented);
     g_backdropBuildRequested = false;
     g_backdropBuildRetryPending = false;
     if (g_hSwitcher) KillTimer(g_hSwitcher, SWS_BACKDROP_RETRY_TIMER_ID);
@@ -2792,6 +2837,7 @@ static void RequestBackdropBlurBuild() {
     job->width = width;
     job->height = height;
     job->opacity = g_settings.backdropBlurOpacity;
+    job->blurStrength = g_settings.backdropBlurStrength;
     job->wallpaper = wallpaper;
     job->wallpaperInfo = wallpaperInfo;
 
@@ -4049,6 +4095,8 @@ static int GetHeaderIconSizeBase() {
         if (wcscmp(g_settings.badgeIconSize, L"small") == 0) return 16;
         if (wcscmp(g_settings.badgeIconSize, L"large") == 0) return 40;
         if (wcscmp(g_settings.badgeIconSize, L"xlarge") == 0) return 48;
+        if (wcscmp(g_settings.badgeIconSize, L"xxlarge") == 0) return 64;
+        if (wcscmp(g_settings.badgeIconSize, L"xxxlarge") == 0) return 80;
         return 32; // Default to Medium (32px) for Badge Layout
     }
     if (IconSizeIs(L"xlarge")) return 64;
@@ -15042,6 +15090,8 @@ static void PollStickyKeyboardFocusHandoff() {
 }
 
 static void CancelPendingShow() {
+    g_backdropRevealWaiting = false;
+    g_backdropRevealStartTick = 0;
     StopStickyKeyboardFocusHandoff();
     if (g_hSwitcher) {
         KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
@@ -16108,7 +16158,7 @@ static bool FinishPendingTouchpadLift() {
     return !g_isPendingShow;
 }
 
-static void RevealPendingSwitcher(bool forceImmediate = false) {
+static void RevealPendingSwitcher() {
     if (!g_isPendingShow || !g_hSwitcher) {
         return;
     }
@@ -16138,8 +16188,28 @@ static void RevealPendingSwitcher(bool forceImmediate = false) {
     const ULONGLONG revealTick = GetTickCount64();
     if (FinishPendingTouchpadLift()) return;
     if (revealTick < showDelayDeadline) return;
-    const bool skipBackdropWait = forceImmediate || rapidPending ||
-                                  g_touchpadInvocation || g_isTouchpadGestureActive;
+
+    // Repeated navigation must not reveal before the backdrop.
+    // Keep pumping messages so release/commit and cancellation still work.
+    bool backdropReady = false;
+    if (BackdropBlurEnabled()) {
+        backdropReady = BackdropWaitForReadyUntil(revealTick);
+        if (!backdropReady) {
+            if (!g_backdropRevealStartTick) g_backdropRevealStartTick = revealTick;
+            const bool building = g_hBackdropWorker || g_backdropBuildRequested ||
+                                  g_backdropBuildRetryPending;
+            if (building && revealTick - g_backdropRevealStartTick < kBackdropRevealWatchdogMs) {
+                if (g_backdropRevealWaiting ||
+                    SetTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID, 15, nullptr)) {
+                    g_backdropRevealWaiting = true;
+                    return;
+                }
+            }
+            Wh_Log(L"SWS: backdrop reveal fallback after %llu ms, building=%d",
+                   revealTick - g_backdropRevealStartTick, building);
+        }
+    }
+    g_backdropRevealWaiting = false;
     KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
     g_showDelayDeadlineTick = 0;
     InvalidateRapidPendingTimer();
@@ -16202,15 +16272,7 @@ static void RevealPendingSwitcher(bool forceImmediate = false) {
     int w = g_pendingSwitcherRect.right - g_pendingSwitcherRect.left;
     int h = g_pendingSwitcherRect.bottom - g_pendingSwitcherRect.top;
 
-    // Build backdrop only after pending sessions have proved they need a visual
-    // reveal. Direct touchpad commits must not pay this cost before release.
-    PrepareBackdropBlur();
-    const ULONGLONG backdropDeadline =
-        skipBackdropWait ? revealTick : showDelayDeadline;
-    const bool backdropReady = BackdropWaitForReadyUntil(backdropDeadline);
-
-    // Backdrop waiting blocks this message pump, so check the reader-owned
-    // release state again before material and window presentation can proceed.
+    // Recheck finger lift after refreshing layout and before presentation.
     if (FinishPendingTouchpadLift()) {
         return;
     }
@@ -16896,8 +16958,13 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     }
 
     const int effectiveDelay = EffectiveShowDelay(sticky, touchpadInvocation);
-    // Touchpad callers finish initial selection before even a zero-delay reveal.
-    if (effectiveDelay > 0 || touchpadInvocation) {
+    g_backdropRevealWaiting = false;
+    g_backdropRevealStartTick = 0;
+    const bool immediateKeyboard = !touchpadInvocation &&
+                                   !g_settings.rapidSwitching &&
+                                   g_settings.showDelay == 0;
+    if (effectiveDelay > 0 || touchpadInvocation ||
+        (BackdropBlurEnabled() && !immediateKeyboard)) {
         g_isPendingShow = true;
         g_isVisible = false;
         g_keyboardPendingForegroundHandoffSucceeded = false;
@@ -16909,13 +16976,11 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
         }
         RefreshTouchpadGestureKinds();
         g_showDelayDeadlineTick = invocationTick + effectiveDelay;
-        if (!g_isTouchpadGestureActive) {
-            // Let the backdrop worker use show-delay time without blocking the
-            // keyboard path. Rapid touchpad pending deliberately skips it.
-            PrepareBackdropBlur();
-        }
+        // Begin once per invocation, including touchpad sessions. Rechecking
+        // readiness must not reset retry state or start another capture.
+        PrepareBackdropBlur();
 
-        if (ThemeIs(L"none")) {
+        if (ThemeIs(L"none") && !BackdropBlurEnabled()) {
             LONG_PTR exStyle = GetWindowLongPtrW(g_hSwitcher, GWL_EXSTYLE);
             if (!(exStyle & WS_EX_LAYERED)) {
                 SetWindowLongPtrW(g_hSwitcher, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
@@ -16923,8 +16988,8 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
             SetLayeredWindowAttributes(g_hSwitcher, 0, 0, LWA_ALPHA);
             SetWindowPos(g_hSwitcher, HWND_TOPMOST, cx, cy, g_winW, g_winH, SWP_NOACTIVATE);
         } else {
-            // Non-layered (Mica / Acrylic): Keep window off-screen during grace period
-            // to avoid corrupting DWM hardware backdrop state with WS_EX_LAYERED.
+            // Keep every blur-enabled presentation off-screen, including its
+            // DWM thumbnails, until both the backdrop and previews are ready.
             s_stagingSwitcherOffscreen = true;
             SetWindowPos(g_hSwitcher, HWND_TOPMOST, -32000, -32000, g_winW, g_winH, SWP_NOACTIVATE);
             s_stagingSwitcherOffscreen = false;
@@ -20485,9 +20550,7 @@ static bool BeginHorizontalTouchpadInvocation(int initialStep, HWND invocationSo
     ShowSwitcher(false, invocationSource, physicalStartTick ? physicalStartTick : startTick);
     if (!g_isPendingShow) return false;
 
-    // Start blur during the hidden detection window. Presentation still waits
-    // for the bounded budget at reveal, so it never appears late afterward.
-    PrepareBackdropBlur();
+    // ShowSwitcher already started the backdrop during hidden staging.
     if (!g_windows.empty()) {
         SelectInitialTouchpadTarget(direction);
     }
@@ -21605,6 +21668,9 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
     if (uMsg == WM_SWS_BACKDROP_READY) {
         if (hWnd == g_hSwitcher) {
             HandleBackdropBuildResult(reinterpret_cast<BackdropBuildResult*>(lParam));
+            if (g_isPendingShow && g_backdropRevealWaiting) {
+                RevealPendingSwitcher();
+            }
         } else {
             auto* result = reinterpret_cast<BackdropBuildResult*>(lParam);
             if (result) {
@@ -21760,6 +21826,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
         if (wParam == SWS_BACKDROP_RETRY_TIMER_ID) {
             KillTimer(hWnd, SWS_BACKDROP_RETRY_TIMER_ID);
+            g_backdropBuildRetryPending = false;
             if ((g_isVisible || g_isPendingShow) && BackdropBlurEnabled()) {
                 RequestBackdropBlurBuild();
             }
@@ -21783,7 +21850,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         }
 
         if (wParam == SWS_SHOW_DELAY_TIMER_ID) {
-            if (s_touchpadPending) {
+            if (s_touchpadPending && !g_backdropRevealWaiting) {
                 return 0;
             }
             ULONGLONG now = GetTickCount64();
@@ -22311,7 +22378,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             CycleLinear(isBackward ? -1 : 1);
 
             if (g_isPendingShow) {
-                RevealPendingSwitcher(true);
+                RevealPendingSwitcher();
             }
         }
         return 0;
@@ -22466,7 +22533,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 SwitchToSelected();
                 return 0;
             }
-            RevealPendingSwitcher(true);
+            RevealPendingSwitcher();
         }
         if (g_isVisible || g_isPendingShow) {
             // Ctrl tap: drill into / out of the selected application's windows.
@@ -23243,6 +23310,8 @@ static void LoadSettings() {
         wcscmp(g_settings.backdropBlurEffect, L"acrylicWallpaper") != 0) {
         wcsncpy_s(g_settings.backdropBlurEffect, L"off", _TRUNCATE);
     }
+    g_settings.backdropBlurStrength =
+        std::clamp(LoadIntSetting(L"Style.backdropBlurStrength", 100), 0, 200);
     g_settings.backdropBlurOpacity = Wh_GetIntSetting(L"Style.backdropBlurOpacity");
     if (g_settings.backdropBlurOpacity < 0) g_settings.backdropBlurOpacity = 0;
     if (g_settings.backdropBlurOpacity > 100) g_settings.backdropBlurOpacity = 100;
@@ -23453,7 +23522,9 @@ static void LoadSettings() {
     if (wcscmp(g_settings.badgeIconSize, L"small") != 0 &&
         wcscmp(g_settings.badgeIconSize, L"medium") != 0 &&
         wcscmp(g_settings.badgeIconSize, L"large") != 0 &&
-        wcscmp(g_settings.badgeIconSize, L"xlarge") != 0) {
+        wcscmp(g_settings.badgeIconSize, L"xlarge") != 0 &&
+        wcscmp(g_settings.badgeIconSize, L"xxlarge") != 0 &&
+        wcscmp(g_settings.badgeIconSize, L"xxxlarge") != 0) {
         wcsncpy_s(g_settings.badgeIconSize, L"medium", _TRUNCATE);
     }
     g_settings.showBadgeIconBackground = LoadAutoBoolSetting(L"Appearance.BadgeLayout.showBadgeIconBackground", !IsWin11OrGreater());
