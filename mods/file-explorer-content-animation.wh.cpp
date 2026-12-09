@@ -6,9 +6,9 @@
 // @description     Smooth WinUI-like page transition animations for the File Explorer content area.
 // @description:pt  Animações suaves de transição de página inspiradas no WinUI para a área de conteúdo do Explorador de Arquivos.
 // @description:es  Animaciones suaves de transición de página inspiradas en WinUI para el área de contenido del Explorador de Archivos.
-// @version         1.0.3
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.4
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -lcomctl32 -ld3d11 -ldxgi
@@ -18,7 +18,7 @@
 // ==WindhawkModReadme==
 /*
 
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
 
 ---
 
