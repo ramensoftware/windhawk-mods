@@ -6,9 +6,9 @@
 // @description     Opens all new windows centered on the screen, including UWP and WinUI apps
 // @description:pt-BR Abre todas as novas janelas centralizadas na tela, incluindo apps UWP e WinUI
 // @description:es  Abre todas las ventanas nuevas centradas en la pantalla, incluyendo apps UWP y WinUI
-// @version         1.0.1
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         *
 // @compilerOptions -luser32 -ldwmapi
 // @license         MIT
