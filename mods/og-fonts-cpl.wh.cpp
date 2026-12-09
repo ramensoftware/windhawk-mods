@@ -48,7 +48,7 @@ Windows 11 24H2,25H2
 // ==/WindhawkModSettings==
 
 #include <string>
-
+#include <windhawk_utils.h>
 struct {
     bool hideBanner;
     bool restoreNavPane;
@@ -61,10 +61,10 @@ static void LoadSettings() {
     g_settings.restoreFolderBand = Wh_GetIntSetting(L"restoreFolderBand") != 0;
 }
 
-typedef HRESULT (*GetDescription_t)(void* pThis, PWSTR* ppsz, void* a3, void* a4);
+typedef HRESULT (*GetDescription_t)(void* pThis, PWSTR* ppsz);
 static GetDescription_t GetDescription_orig;
 
-static HRESULT GetDescription_hook(void* pThis, PWSTR* ppsz, void* a3, void* a4) {
+static HRESULT GetDescription_hook(void* pThis, PWSTR* ppsz) {
     if (g_settings.hideBanner) {
         if (ppsz) {
             *ppsz = nullptr;
@@ -72,10 +72,10 @@ static HRESULT GetDescription_hook(void* pThis, PWSTR* ppsz, void* a3, void* a4)
         Wh_Log(L"GetDescription: banner suppressed");
         return S_OK;
     }
-    return GetDescription_orig(pThis, ppsz, a3, a4);
+    return GetDescription_orig(pThis, ppsz);
 }
 
-typedef HRESULT (*LoadUIFile_t)(HINSTANCE hModule, INT_PTR id, PWSTR* ppszOut);
+typedef HRESULT (*LoadUIFile_t)(HINSTANCE hModule, UINT id, PWSTR* ppszOut);
 static LoadUIFile_t LoadUIFile_orig;
 
 static const wchar_t kNavPane[] =
@@ -143,32 +143,6 @@ static HRESULT LoadUIFile_hook(HINSTANCE hModule, INT_PTR id, PWSTR* ppszOut) {
     return hr;
 }
 
-/*symbol*/
-static void* FindSymbol(HMODULE module, PCWSTR needle) {
-    WH_FIND_SYMBOL fs;
-    HANDLE h = Wh_FindFirstSymbol(module, nullptr, &fs);
-    if (!h) {
-        Wh_Log(L"Wh_FindFirstSymbol failed (symbols not available?)");
-        return nullptr;
-    }
-
-    void* result = nullptr;
-    do {
-        if (wcsstr(fs.symbol, needle) && !wcsstr(fs.symbol, L"thunk") &&
-            !wcsstr(fs.symbol, L"`")) {
-            Wh_Log(L"found symbol: %s -> %p", fs.symbol, fs.address);
-            result = fs.address;
-            break;
-        }
-    } while (Wh_FindNextSymbol(h, &fs));
-
-    Wh_FindCloseSymbol(h);
-    if (!result) {
-        Wh_Log(L"symbol not found: %s", needle);
-    }
-    return result;
-}
-
 BOOL Wh_ModInit() {
     Wh_Log(L"fonts-cpl-restore v1.0: init");
     LoadSettings();
@@ -186,17 +160,24 @@ BOOL Wh_ModInit() {
     } else {
         Wh_Log(L"WARNING: could not pin fontext.dll, error %lu", GetLastError());
     }
+        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: virtual long __cdecl CFontFolderBase::GetDescription(unsigned short * *))"},
+            (void**)&GetDescription_orig,
+            (void*)GetDescription_hook,
+        },
+        {
+            {LR"(long __cdecl DUI_LoadUIFileFromResources(struct HINSTANCE__ *,unsigned int,unsigned short * *))"},
+            (void**)&LoadUIFile_orig,
+            (void*)LoadUIFile_hook,
+        },
+    };
 
-    void* pDesc = FindSymbol(module, L"CFontFolderBase::GetDescription");
-    void* pLoad = FindSymbol(module, L"DUI_LoadUIFileFromResources");
-
-    if (pDesc) {
-        Wh_SetFunctionHook(pDesc, (void*)GetDescription_hook, (void**)&GetDescription_orig);
+    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"Failed to hook fontext.dll symbols");
+        return FALSE;
     }
-    if (pLoad) {
-        Wh_SetFunctionHook(pLoad, (void*)LoadUIFile_hook, (void**)&LoadUIFile_orig);
-    }
-    Wh_Log(L"hooks set (description=%d, layout=%d)", pDesc != nullptr, pLoad != nullptr);
+    Wh_Log(L"hooks set");
     return TRUE;
 }
 
