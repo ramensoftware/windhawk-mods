@@ -9,8 +9,6 @@
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @architecture    x86
-// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -ldwmapi -lversion -lgdi32 -ladvapi32
 // ==/WindhawkMod==
 
@@ -28467,7 +28465,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/multiwm.cpp",
-//       "hash": "be196e0d504da093334c6122c831091354b902c36301a68d4eb89a1c07f4f40f",
+//       "hash": "dc023a42db81123aaf553d2e91cae9b6b07dd4619e070218f4b9ba7dfcfab27e",
 //       "bom": false
 //     },
 //     {
