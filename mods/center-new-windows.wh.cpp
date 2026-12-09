@@ -478,6 +478,7 @@ configuración.
 #include <algorithm>
 #include <atomic>
 #include <cwctype>
+#include <mutex>
 #include <new>
 #include <string>
 #include <vector>
@@ -486,36 +487,83 @@ configuración.
 // UWP frame tracking
 // ════════════════════════════════════════════════════════════════════════════
 
+// The hooks run on any thread of explorer.exe and ApplicationFrameHost.exe,
+// so the table is only touched under g_uwpLock and values are copied out.
 struct UwpTrackedFrame {
     HWND      frameWnd;
     int       centeredX;
     int       centeredY;
+    bool      positioned;
     ULONGLONG tick;
 };
 
 #define UWP_MAX_TRACKED 16
 static UwpTrackedFrame g_uwpTracked[UWP_MAX_TRACKED] = {};
+static SRWLOCK g_uwpLock = SRWLOCK_INIT;
 static constexpr ULONGLONG UWP_GRACE_MS = 3000;
 
-static UwpTrackedFrame* UwpFindFrame(HWND frame) {
-    for (int i = 0; i < UWP_MAX_TRACKED; i++)
-        if (g_uwpTracked[i].frameWnd == frame) return &g_uwpTracked[i];
-    return nullptr;
+static bool UwpIsTracked(HWND frame) {
+    AcquireSRWLockShared(&g_uwpLock);
+    bool found = false;
+    for (int i = 0; i < UWP_MAX_TRACKED && !found; i++)
+        found = g_uwpTracked[i].frameWnd == frame;
+    ReleaseSRWLockShared(&g_uwpLock);
+    return found;
 }
 
-static UwpTrackedFrame* UwpAllocFrame(HWND frame) {
+// Claims a slot for the frame; false if it is already tracked or the table
+// is full.
+static bool UwpClaimFrame(HWND frame) {
     ULONGLONG now = GetTickCount64();
+    AcquireSRWLockExclusive(&g_uwpLock);
+    int freeSlot = -1;
+    bool tracked = false;
     for (int i = 0; i < UWP_MAX_TRACKED; i++) {
-        if (g_uwpTracked[i].frameWnd == nullptr ||
-            !IsWindow(g_uwpTracked[i].frameWnd) ||
-            now - g_uwpTracked[i].tick > UWP_GRACE_MS * 2)
-        {
-            g_uwpTracked[i] = {};
-            g_uwpTracked[i].frameWnd = frame;
-            return &g_uwpTracked[i];
+        UwpTrackedFrame& t = g_uwpTracked[i];
+        if (t.frameWnd == frame) {
+            tracked = true;
+            break;
+        }
+        if (freeSlot < 0 && (t.frameWnd == nullptr || !IsWindow(t.frameWnd) ||
+                             now - t.tick > UWP_GRACE_MS * 2))
+            freeSlot = i;
+    }
+    if (!tracked && freeSlot >= 0)
+        g_uwpTracked[freeSlot] = {frame, 0, 0, false, now};
+    ReleaseSRWLockExclusive(&g_uwpLock);
+    return !tracked && freeSlot >= 0;
+}
+
+static void UwpSetCentered(HWND frame, int x, int y) {
+    AcquireSRWLockExclusive(&g_uwpLock);
+    for (int i = 0; i < UWP_MAX_TRACKED; i++) {
+        UwpTrackedFrame& t = g_uwpTracked[i];
+        if (t.frameWnd == frame) {
+            t.centeredX = x;
+            t.centeredY = y;
+            t.positioned = true;
+            t.tick = GetTickCount64();
+            break;
         }
     }
-    return nullptr;
+    ReleaseSRWLockExclusive(&g_uwpLock);
+}
+
+// The centered position of a tracked frame still in its grace period.
+static bool UwpGraceTarget(HWND frame, int* x, int* y) {
+    AcquireSRWLockShared(&g_uwpLock);
+    bool ok = false;
+    for (int i = 0; i < UWP_MAX_TRACKED; i++) {
+        const UwpTrackedFrame& t = g_uwpTracked[i];
+        if (t.frameWnd == frame) {
+            ok = t.positioned && GetTickCount64() - t.tick < UWP_GRACE_MS;
+            *x = t.centeredX;
+            *y = t.centeredY;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_uwpLock);
+    return ok;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -864,7 +912,7 @@ static void CenterWindowWithGrace(HWND hwnd) {
     }
 }
 
-static void CenterFrameUWP(HWND frame, UwpTrackedFrame* tf) {
+static void CenterFrameUWP(HWND frame) {
     RECT rc = {};
     GetWindowRect(frame, &rc);
     int w = rc.right - rc.left;
@@ -877,13 +925,12 @@ static void CenterFrameUWP(HWND frame, UwpTrackedFrame* tf) {
     // UWP frames are always Per-Monitor-aware, so GetWindowRect and
     // SetWindowPos use physical pixels. No DPI virtualisation fix needed here.
     const RECT& wa = mi.rcWork;
-    tf->centeredX = wa.left + (wa.right - wa.left - w) / 2;
-    tf->centeredY = wa.top + (wa.bottom - wa.top - h) / 2;
-    tf->tick = GetTickCount64();
+    const int x = wa.left + (wa.right - wa.left - w) / 2;
+    const int y = wa.top + (wa.bottom - wa.top - h) / 2 +
+                  g_centerOffsetY.load(std::memory_order_relaxed);
+    UwpSetCentered(frame, x, y);
 
-    tf->centeredY += g_centerOffsetY.load(std::memory_order_relaxed);
-
-    CallRealSetWindowPos(frame, nullptr, tf->centeredX, tf->centeredY, 0, 0,
+    CallRealSetWindowPos(frame, nullptr, x, y, 0, 0,
         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
@@ -900,9 +947,27 @@ struct FadeRestoreData {
     HWND hwnd; DWORD originalExStyle; BYTE originalAlpha; DWORD delayMs;
 };
 
+// Set on unload: pending restores run at once, and Wh_ModUninit joins them.
+static HANDLE g_fadeStopEvent = nullptr;
+static std::mutex g_fadeThreadsMutex;
+static std::vector<HANDLE> g_fadeThreads;
+
+static void TrackFadeThread(HANDLE thread) {
+    std::lock_guard<std::mutex> lock(g_fadeThreadsMutex);
+    for (size_t i = 0; i < g_fadeThreads.size();) {
+        if (WaitForSingleObject(g_fadeThreads[i], 0) == WAIT_OBJECT_0) {
+            CloseHandle(g_fadeThreads[i]);
+            g_fadeThreads.erase(g_fadeThreads.begin() + i);
+        } else {
+            i++;
+        }
+    }
+    g_fadeThreads.push_back(thread);
+}
+
 static DWORD WINAPI FadeRestoreThread(LPVOID param) {
     auto* d = reinterpret_cast<FadeRestoreData*>(param);
-    Sleep(d->delayMs);
+    WaitForSingleObject(g_fadeStopEvent, d->delayMs);
     if (IsWindow(d->hwnd)) {
         if (d->originalExStyle & WS_EX_LAYERED)
             SetLayeredWindowAttributes(d->hwnd, 0, d->originalAlpha, LWA_ALPHA);
@@ -939,45 +1004,39 @@ BOOL WINAPI HookedSetWindowPos(HWND hWnd, HWND hWndInsertAfter,
 
                 if (w >= 200 && h >= 200) {
                     HWND frame = FindParentFrame(hWnd);
-                    if (frame && !UwpFindFrame(frame) && !IsFrameMaximized(frame)) {
-                        UwpTrackedFrame* tf = UwpAllocFrame(frame);
-                        if (tf) CenterFrameUWP(frame, tf);
-                    }
+                    if (frame && !IsFrameMaximized(frame) && UwpClaimFrame(frame))
+                        CenterFrameUWP(frame);
                 }
                 return pOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
             }
 
             if (IsAppFrame(hWnd)) {
-                UwpTrackedFrame* tf = UwpFindFrame(hWnd);
-                if (!tf) {
+                if (!UwpIsTracked(hWnd)) {
                     RECT rc = {};
                     GetWindowRect(hWnd, &rc);
                     int w = (uFlags & SWP_NOSIZE) ? (rc.right - rc.left) : cx;
                     int h = (uFlags & SWP_NOSIZE) ? (rc.bottom - rc.top) : cy;
 
-                    if (w >= 200 && h >= 200 && !IsFrameMaximized(hWnd)) {
-                        UwpTrackedFrame* newTf = UwpAllocFrame(hWnd);
-                        if (newTf) {
-                            HMONITOR hMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
-                            MONITORINFO mi = { sizeof(mi) };
-                            if (GetMonitorInfo(hMon, &mi)) {
-                                const RECT& wa = mi.rcWork;
-                                newTf->centeredX = wa.left + (wa.right - wa.left - w) / 2;
-                                newTf->centeredY = wa.top + (wa.bottom - wa.top - h) / 2;
-                                newTf->centeredY += g_centerOffsetY.load(std::memory_order_relaxed);
-                                newTf->tick = GetTickCount64();
-                                uFlags &= ~SWP_NOMOVE;
-                                return pOrigSetWindowPos(hWnd, hWndInsertAfter,
-                                    newTf->centeredX, newTf->centeredY, cx, cy, uFlags);
-                            }
+                    if (w >= 200 && h >= 200 && !IsFrameMaximized(hWnd) &&
+                        UwpClaimFrame(hWnd)) {
+                        HMONITOR hMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                        MONITORINFO mi = { sizeof(mi) };
+                        if (GetMonitorInfo(hMon, &mi)) {
+                            const RECT& wa = mi.rcWork;
+                            const int x = wa.left + (wa.right - wa.left - w) / 2;
+                            const int y = wa.top + (wa.bottom - wa.top - h) / 2 +
+                                          g_centerOffsetY.load(std::memory_order_relaxed);
+                            UwpSetCentered(hWnd, x, y);
+                            uFlags &= ~SWP_NOMOVE;
+                            return pOrigSetWindowPos(hWnd, hWndInsertAfter,
+                                x, y, cx, cy, uFlags);
                         }
                     }
                 } else if (!(uFlags & SWP_NOMOVE)) {
-                    ULONGLONG now = GetTickCount64();
-                    if (now - tf->tick < UWP_GRACE_MS) {
+                    int x, y;
+                    if (UwpGraceTarget(hWnd, &x, &y))
                         return pOrigSetWindowPos(hWnd, hWndInsertAfter,
-                            tf->centeredX, tf->centeredY, cx, cy, uFlags);
-                    }
+                            x, y, cx, cy, uFlags);
                 }
             }
         }
@@ -1021,22 +1080,106 @@ BOOL WINAPI HookedSetWindowPos(HWND hWnd, HWND hWndInsertAfter,
 // UWP timer callback
 // ════════════════════════════════════════════════════════════════════════════
 
+// A frame too small at ShowWindow gets retry timers whose callback is mod
+// code, so frames with timers left are recorded and Wh_ModUninit kills them.
+static constexpr UINT_PTR kUwpTimerIds[] = {0xCF01, 0xCF02, 0xCF03, 0xCF04};
+static constexpr UINT kUwpTimerDelays[] = {50, 150, 300, 500};
+
+struct UwpPendingFrame {
+    HWND frame;
+    int timersLeft;
+};
+static std::vector<UwpPendingFrame> g_uwpPending;  // guarded by g_uwpLock
+
+static void UwpTimerDone(HWND frame) {
+    AcquireSRWLockExclusive(&g_uwpLock);
+    for (size_t i = 0; i < g_uwpPending.size(); i++) {
+        if (g_uwpPending[i].frame == frame) {
+            if (--g_uwpPending[i].timersLeft <= 0)
+                g_uwpPending.erase(g_uwpPending.begin() + i);
+            break;
+        }
+    }
+    ReleaseSRWLockExclusive(&g_uwpLock);
+}
+
 static VOID CALLBACK UwpCenterTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     KillTimer(hwnd, id);
+    UwpTimerDone(hwnd);
     if (!IsWindow(hwnd) || !IsAppFrame(hwnd)) return;
-    if (UwpFindFrame(hwnd)) return;
+    if (UwpIsTracked(hwnd)) return;
 
     RECT rc = {};
     GetWindowRect(hwnd, &rc);
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
 
-    if (w >= 200 && h >= 200) {
-        if (IsFrameMaximized(hwnd)) return;
-        UwpTrackedFrame* tf = UwpAllocFrame(hwnd);
-        if (!tf) return;
-        CenterFrameUWP(hwnd, tf);
+    if (w >= 200 && h >= 200 && !IsFrameMaximized(hwnd) && UwpClaimFrame(hwnd))
+        CenterFrameUWP(hwnd);
+}
+
+static void UwpStartTimers(HWND frame) {
+    int started = 0;
+    for (size_t i = 0; i < ARRAYSIZE(kUwpTimerIds); i++)
+        if (SetTimer(frame, kUwpTimerIds[i], kUwpTimerDelays[i], UwpCenterTimerProc))
+            started++;
+    if (!started) return;
+    AcquireSRWLockExclusive(&g_uwpLock);
+    bool found = false;
+    for (auto& p : g_uwpPending) {
+        if (p.frame == frame) {
+            // Restarted timers replace the old ones, so the count resets.
+            p.timersLeft = started;
+            found = true;
+            break;
+        }
     }
+    if (!found)
+        g_uwpPending.push_back({frame, started});
+    ReleaseSRWLockExclusive(&g_uwpLock);
+}
+
+// Runs proc on the window's thread and waits for it (as in taskbar-labels).
+static UINT g_runFromWindowThreadMsg = 0;
+
+struct RunFromWindowThreadParam {
+    void (*proc)(HWND);
+    HWND hwnd;
+};
+
+static LRESULT CALLBACK RunFromWindowThreadHook(int nCode, WPARAM wParam,
+                                                LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp->message == g_runFromWindowThreadMsg) {
+            auto* p = reinterpret_cast<RunFromWindowThreadParam*>(cwp->lParam);
+            p->proc(p->hwnd);
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool RunFromWindowThread(HWND hwnd, void (*proc)(HWND)) {
+    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
+    if (!tid) return false;
+    if (tid == GetCurrentThreadId()) {
+        proc(hwnd);
+        return true;
+    }
+    if (!g_runFromWindowThreadMsg) return false;
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromWindowThreadHook,
+                                   nullptr, tid);
+    if (!hook) return false;
+    RunFromWindowThreadParam param{proc, hwnd};
+    SendMessageW(hwnd, g_runFromWindowThreadMsg, 0,
+                 reinterpret_cast<LPARAM>(&param));
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+static void UwpKillTimers(HWND frame) {
+    for (UINT_PTR id : kUwpTimerIds)
+        KillTimer(frame, id);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1061,26 +1204,21 @@ BOOL WINAPI HookedShowWindow(HWND hwnd, int nCmdShow) {
             ReleaseSRWLockShared(&g_srw);
         }
 
-        if (uwpEnabled && !UwpFindFrame(hwnd)) {
+        if (uwpEnabled && !UwpIsTracked(hwnd)) {
             g_inHook = true;
             BOOL ret = pOrigShowWindow(hwnd, nCmdShow);
 
-            if (!UwpFindFrame(hwnd)) {
+            if (!UwpIsTracked(hwnd)) {
                 RECT rc = {};
                 GetWindowRect(hwnd, &rc);
                 int w = rc.right - rc.left;
                 int h = rc.bottom - rc.top;
 
                 if (w >= 200 && h >= 200) {
-                    if (!IsFrameMaximized(hwnd)) {
-                        UwpTrackedFrame* tf = UwpAllocFrame(hwnd);
-                        if (tf) CenterFrameUWP(hwnd, tf);
-                    }
+                    if (!IsFrameMaximized(hwnd) && UwpClaimFrame(hwnd))
+                        CenterFrameUWP(hwnd);
                 } else {
-                    SetTimer(hwnd, 0xCF01, 50,  UwpCenterTimerProc);
-                    SetTimer(hwnd, 0xCF02, 150, UwpCenterTimerProc);
-                    SetTimer(hwnd, 0xCF03, 300, UwpCenterTimerProc);
-                    SetTimer(hwnd, 0xCF04, 500, UwpCenterTimerProc);
+                    UwpStartTimers(hwnd);
                 }
             }
 
@@ -1170,7 +1308,7 @@ BOOL WINAPI HookedShowWindow(HWND hwnd, int nCmdShow) {
                     if (d) {
                         HANDLE thread = CreateThread(nullptr, 0,
                             FadeRestoreThread, d, 0, nullptr);
-                        if (thread) CloseHandle(thread);
+                        if (thread) TrackFadeThread(thread);
                         else {
                             if (wasLayered) SetLayeredWindowAttributes(hwnd, 0, origAlpha, LWA_ALPHA);
                             else SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle);
@@ -1241,6 +1379,10 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
+    g_fadeStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_runFromWindowThreadMsg =
+        RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
     if (!Wh_SetFunctionHook(
             reinterpret_cast<void*>(ShowWindow),
             reinterpret_cast<void*>(HookedShowWindow),
@@ -1263,7 +1405,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    Wh_Log(L"Center New Windows v1.0.0: ready (process: %s)",
+    Wh_Log(L"Center New Windows v" WH_MOD_VERSION L": ready (process: %s)",
            g_thisExeName.c_str());
     return TRUE;
 }
@@ -1274,7 +1416,32 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
+    // Pending fades restore their windows right away.
+    if (g_fadeStopEvent) SetEvent(g_fadeStopEvent);
+    std::vector<HANDLE> fadeThreads;
+    {
+        std::lock_guard<std::mutex> lock(g_fadeThreadsMutex);
+        fadeThreads.swap(g_fadeThreads);
+    }
+    for (HANDLE h : fadeThreads) {
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
+    }
+    if (g_fadeStopEvent) {
+        CloseHandle(g_fadeStopEvent);
+        g_fadeStopEvent = nullptr;
+    }
+
+    // Killed on each frame's own thread, so a callback already running
+    // finishes first.
+    std::vector<UwpPendingFrame> pending;
+    AcquireSRWLockExclusive(&g_uwpLock);
+    pending.swap(g_uwpPending);
     memset(g_uwpTracked, 0, sizeof(g_uwpTracked));
+    ReleaseSRWLockExclusive(&g_uwpLock);
+    for (const auto& p : pending)
+        if (IsWindow(p.frame))
+            RunFromWindowThread(p.frame, UwpKillTimers);
 
     if (g_graceAtom) {
         GlobalDeleteAtom(g_graceAtom);
