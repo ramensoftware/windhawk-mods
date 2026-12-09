@@ -4242,7 +4242,7 @@ class AnswerWatch {
   // `hwnd` answered, or can't be awaited after all: no longer awaited.
   // `retrying`: the answer retries what waited on it, which counts.
   void Answered(HWND hwnd, bool retrying);
-  // A placement of `hwnd` went through: its answers count afresh.
+  // A placement MultiWM sent `hwnd` went through: its answers count afresh.
   void Placed(HWND hwnd);
   // `hwnd` was destroyed: a window given its HWND value starts afresh.
   void Forget(HWND hwnd);
@@ -10194,8 +10194,12 @@ static LeasedPlacementOutcome PlaceUnderLease(
   const PlacementResult result = outcome.observation.result;
   if (result == PlacementResult::Unresponsive) {
     WatchForAnswer(hwnd);
-  } else if (result == PlacementResult::Success || result == PlacementResult::AdjustedByWindow) {
-    g_wm.lifecycle.answers.Placed(hwnd);  // It answers placements again.
+  } else if ((result == PlacementResult::Success || result == PlacementResult::AdjustedByWindow) &&
+             outcome.observation.placementIssued) {
+    // It answers placements again. One that found it in place sent it nothing,
+    // which proves nothing: counting afresh then, a window whose size limits
+    // never come in time would be asked again after every answer.
+    g_wm.lifecycle.answers.Placed(hwnd);
   }
 
   unsigned attemptNumber = 0;
@@ -28410,7 +28414,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/core/runtime_state.h",
-//       "hash": "6f45c27258bec016bd755c6ce49a44f62e4a9040352e73045cd44119846b8102",
+//       "hash": "386607f2b7761aad5c54b3fad1a0441efec018becfe9e127b1e64790c456c826",
 //       "bom": false
 //     },
 //     {
@@ -28490,7 +28494,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/placement/leased_placement.h",
-//       "hash": "3a7d4db425fa371d42a5268cd18695849e737a14beb2b1786dee9db8bcb41109",
+//       "hash": "9a9fdb65f2233425caaa2eedd190a7261a3bf670738a56a6b9c669b37d8da0e7",
 //       "bom": false
 //     },
 //     {
