@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              dynamic-island
-// @name            Dynamic Island for Windows
+// @name            Dynamic Island
 // @description     A Dynamic-Island-style pill for Windows with media, timer, calendar and system status.
 // @version         1.0.0
 // @author          Smit Pandya
