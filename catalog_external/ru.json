@@ -173,6 +173,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
+    "app-groups": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Luis Carvalho",
+        "compilerOptions": "-lcomctl32 -luser32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -ldwmapi -ladvapi32 -lversion -lpropsys -lmsimg32",
+        "description": "Groups windows snapped side by side into one taskbar button, with previews, Alt+Tab and saved groups",
+        "github": "https://github.com/luisdocla",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "AppGroups",
+        "version": "1.1.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8554",
+      "source": {
+        "sha256": "35c3721a7e0e233ebafecc524fc9ad43b48d711d9756422b24ea84acb1ebc53e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/daa72c41a37abef749653ad49ca74da49751b96a/mods/app-groups.wh.cpp"
+      }
+    },
     "attack-shark-x11-battery": {
       "details": {
         "defaultSorting": 0,
@@ -452,6 +484,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1592549b28b76996613fc4f467970a88597dd1af/mods/desktop-column-anchor.wh.cpp"
       }
     },
+    "desktop-icon-accent-tint": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "author": "emocry",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lmsimg32 -ladvapi32 -lshell32",
+        "description": "Tints desktop icons with the Windows accent or a custom color",
+        "github": "https://github.com/despoyledporcelain",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Desktop Icon Accent Tint",
+        "version": "0.3.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8563",
+      "source": {
+        "sha256": "99fc7b9911f7c84979d947eca2cb0c9d652681d97e280077312dbc1ab0d35ba5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f0487f24b76e878514bd0543313b50be97dca14e/mods/desktop-icon-accent-tint.wh.cpp"
+      }
+    },
     "desktop-media-glass-mod": {
       "details": {
         "defaultSorting": 0,
@@ -606,14 +666,14 @@
     },
     "double-tap-drag": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796288845166,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796288845166,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Abriham",
@@ -634,14 +694,14 @@
     },
     "dwm-center-titlebar-text": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 63,
         "published": 1796202726426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796202726426,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -787,14 +847,14 @@
     },
     "enhanced-alt-f4": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 27,
         "published": 1796729781875,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796729781875,
-        "users": 1
+        "users": 3
       },
       "metadata": {
         "author": "Ashix",
@@ -818,14 +878,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 90,
+        "defaultSorting": 108,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 10
+        "users": 12
       },
       "metadata": {
         "architecture": [
@@ -953,7 +1013,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796825530862,
+        "updated": 1796900175407,
         "users": 0
       },
       "metadata": {
@@ -969,7 +1029,7 @@
         ],
         "license": "MIT",
         "name": "Настройка панели навигации Проводника",
-        "version": "1.23"
+        "version": "1.24"
       },
       "metadataEnglish": {
         "description": "Hide and reorder entries, hide individual dividers, and customize rows in the Windows 11 File Explorer navigation pane.",
@@ -977,20 +1037,20 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7702",
       "source": {
-        "sha256": "b8a92addde5f56f54ce21949061d9c1c90e1dbe38e224f111dcd88f481f2ac1b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6396bae2954be7afe6c2c11e271565ec1368a2a7/mods/explorer-navigation-pane-filter.wh.cpp"
+        "sha256": "d1f51c777a32014299f8bc9f807fd58e457f52fb470de80e70f50ff089cc4202",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2caa418ceecbf652c943388efcfd6e5123779221/mods/explorer-navigation-pane-filter.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 80,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 6
+        "users": 8
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -1167,6 +1227,39 @@
       "source": {
         "sha256": "bb4c6638764e7f2b49bc822e1b4ed547667ed746e26c4e416e584b02c4fd8d42",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/760b91ecf9f50687cd4b2ed315b32d32ad8372ea/mods/lockscreen-background.wh.cpp"
+      }
+    },
+    "logonui-user-list-tab": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "ToxesFoxes",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Makes every user tile on the Windows 11 sign-in screen its own Tab stop, like in Windows 10",
+        "github": "https://github.com/ToxesFoxes",
+        "homepage": "https://github.com/ToxesFoxes/logonui-user-list-tab",
+        "include": [
+          "LogonUI.exe"
+        ],
+        "license": "MIT",
+        "name": "Sign-in Screen: Tab Through Users",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8545",
+      "source": {
+        "sha256": "d26a2ed45c9e61bebb1f3f082b8bc30aae2419e6e11c2c179bbfeb602c35ee5f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8f3c1fd0deaa6c253d4c403fc7b07bc0e386d43c/mods/logonui-user-list-tab.wh.cpp"
       }
     },
     "macos-tahoe-dock": {
@@ -1352,14 +1445,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 70,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796749749362,
-        "users": 3
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1384,14 +1477,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 80,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 6
+        "users": 8
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1529,6 +1622,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/95b9d792c5c37f54bb133d2f16e05c872c009ec5/mods/og-fonts-cpl.wh.cpp"
       }
     },
+    "overhaulded-desktop-grid": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "author": "IMiloDev",
+        "compilerOptions": "-lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32",
+        "description": "Shows a proximity-based drop grid while dragging desktop icons, with icon settling and tilt animations.",
+        "github": "https://github.com/IMiloDev",
+        "homepage": "https://github.com/IMiloDev/Overhaulded-Desktop-Grid",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Overhaulded Desktop Grid",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8483",
+      "source": {
+        "sha256": "101f038ab2cb5b96d16faf8abedf04306a38a5680bd911c18bcf0b1f77acfc0f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/94df1947bbeaf3abf83b4fe5789043bc3e7d479a/mods/overhaulded-desktop-grid.wh.cpp"
+      }
+    },
     "pause-on-audio": {
       "details": {
         "defaultSorting": 18,
@@ -1556,6 +1678,37 @@
       "source": {
         "sha256": "acc259b95ebe99bccc9e28de1a8438c1c4b51357286116d72f89b569ed49433c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
+      }
+    },
+    "pinyin-default-chinese-on-switch": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "author": "thd2020",
+        "compilerOptions": "-luser32 -limm32 -lshell32",
+        "description": "Resets Microsoft Pinyin to Chinese mode whenever switching into it from another keyboard layout, while preserving Shift to toggle Chinese/English.",
+        "github": "https://github.com/thd2020",
+        "include": [
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
+        ],
+        "license": "MIT",
+        "name": "Pinyin Default Chinese on Switch",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8557",
+      "source": {
+        "sha256": "3f9f154139f77f5ea2365c18918c1eda6a728b1bc0210130e815609e366bb438",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c4ecee2a9253effa9b72fc22e9b141fb2c22c2c9/mods/pinyin-default-chinese-on-switch.wh.cpp"
       }
     },
     "power-plans-tray": {
@@ -1621,14 +1774,14 @@
     },
     "remember-apps-in-tray": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796645247046,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796645247046,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "RoccoZero",
@@ -1740,14 +1893,14 @@
     },
     "start-orb": {
       "details": {
-        "defaultSorting": 90,
+        "defaultSorting": 80,
         "published": 1795820832381,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 9
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -1966,14 +2119,14 @@
     },
     "taskbar-folders-xaml": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796129287413,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796307087463,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2091,14 +2244,14 @@
     },
     "taskbar-notification-bell-badge": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795198139947,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795198139947,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "caotu2005",
@@ -2119,14 +2272,14 @@
     },
     "taskbar-quick-snip": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1796458111654,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796458111654,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Ali Al-Ojeely",
@@ -2332,14 +2485,14 @@
     },
     "titlebar-opacity-button": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1794796718242,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "JeremyWayne93",
@@ -2481,6 +2634,35 @@
       "source": {
         "sha256": "fa8a117084eea4ee4be03e66630908b5f990a1c7f00e83887cc9a55192bea3f9",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/41237eba2ce16ed80694281b88905823f37de953/mods/wallpaper-manager.wh.cpp"
+      }
+    },
+    "wave-desktop-clock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796900175407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796900175407,
+        "users": 0
+      },
+      "metadata": {
+        "author": "rockinggreninja-bot",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lole32 -lshell32",
+        "description": "Minimalist layered wave analog desktop clock for Windows 11 with Frosted Acrylic, Wallpaper-Adaptive Colors, Animations, Multi-Monitor/DPI, and 3D shadows.",
+        "github": "https://github.com/rockinggreninja-bot",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Wave Desktop Clock",
+        "version": "3.4.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8540",
+      "source": {
+        "sha256": "195dbba1474a3bfc23dcc01b2c98b2656987ec1a0119d90c4762253e15c4ca8b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f98072f17856a7719260358bd6a3d49c8a32d0a/mods/wave-desktop-clock.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {
