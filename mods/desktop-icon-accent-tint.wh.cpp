@@ -1,10 +1,10 @@
 // ==WindhawkMod==
-// @github https://github.com/despoyledporcelain
 // @id              desktop-icon-accent-tint
 // @name            Desktop Icon Accent Tint
 // @description     Tints desktop icons with the Windows accent or a custom color
-// @version         0.3.0
+// @version         0.3.1
 // @author          emocry
+// @github          https://github.com/despoyledporcelain
 // @include         explorer.exe
 // @compilerOptions -lcomctl32 -lgdi32 -lmsimg32 -ladvapi32 -lshell32
 // ==/WindhawkMod==
@@ -24,6 +24,13 @@ The tint preserves the icons' shading and transparency.
 - **Hide icon labels** hides the text beneath icons. The names remain available when renaming items.
 
 This mod applies to the icons on the desktop.
+
+[Desktop Icons Transparency](https://windhawk.net/mods/desktop-icons-transparency)
+provides opacity control. [Hide Desktop Icon Text and Shortcut Arrows](https://windhawk.net/mods/hide-desktop-icon-text)
+provides label and arrow controls. [Flashlight Desktop Icons](https://windhawk.net/mods/flashlight-desktop-icons)
+provides a spotlight effect and optional label hiding. This mod focuses on a
+consistent accent tint. Its opacity and label options let you adjust the same
+desktop appearance without stacking multiple mods that affect icon painting.
 */
 // ==/WindhawkModReadme==
 
@@ -59,6 +66,9 @@ using DrawImageList = decltype(&ImageList_DrawIndirect);
 DrawImageList originalDraw;
 using DrawComImageList = HRESULT (STDMETHODCALLTYPE*)(IImageList*, IMAGELISTDRAWPARAMS*);
 DrawComImageList originalComDraw;
+decltype(&CreateWindowExW) originalCreateWindowEx;
+UINT timerMessage;
+
 thread_local bool renderingTint;
 std::atomic<bool> reportedDraw{};
 std::atomic<COLORREF> fixedTint{RGB(169, 127, 211)};
@@ -268,6 +278,20 @@ LRESULT CALLBACK DesktopSubclass(HWND hwnd, UINT message, WPARAM wParam,
         desktopPaint = previousPaint;
         return result;
     }
+    if (message == timerMessage) {
+        const UINT_PTR timerId = reinterpret_cast<UINT_PTR>(&DesktopSubclass);
+        if (wParam) {
+            SetPropW(hwnd, L"DesktopIconAccentTint.Color", reinterpret_cast<HANDLE>(
+                static_cast<UINT_PTR>(CurrentTint())));
+            if (!SetTimer(hwnd, timerId, 900, nullptr)) {
+                Wh_Log(L"Could not start accent timer");
+            }
+        } else {
+            KillTimer(hwnd, timerId);
+            RemovePropW(hwnd, L"DesktopIconAccentTint.Color");
+        }
+        return 0;
+    }
     if (message == WM_NCDESTROY) {
         KillTimer(hwnd, reinterpret_cast<UINT_PTR>(&DesktopSubclass));
         RemovePropW(hwnd, L"DesktopIconAccentTint.Color");
@@ -302,6 +326,45 @@ HWND FindDesktopList() {
     return nullptr;
 }
 
+bool HasClass(HWND window, PCWSTR expected) {
+    wchar_t name[64];
+    return window && GetClassNameW(window, name, ARRAYSIZE(name)) &&
+           wcscmp(name, expected) == 0;
+}
+
+void AttachToDesktopList(HWND list) {
+    if (!list) return;
+    DWORD process = 0;
+    GetWindowThreadProcessId(list, &process);
+    if (process != GetCurrentProcessId()) return;
+
+    HWND expected = nullptr;
+    if (!desktopList.compare_exchange_strong(expected, list)) return;
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(list, DesktopSubclass, 0)) {
+        desktopList.compare_exchange_strong(list, nullptr);
+        Wh_Log(L"Could not attach to the desktop list view");
+        return;
+    }
+    SendMessageW(list, timerMessage, TRUE, 0);
+    InvalidateRect(list, nullptr, TRUE);
+    Wh_Log(L"Attached to the desktop list view");
+}
+
+HWND WINAPI CreateWindowExHook(DWORD exStyle, LPCWSTR className, LPCWSTR title,
+                              DWORD style, int x, int y, int width, int height,
+                              HWND parent, HMENU menu, HINSTANCE instance, LPVOID param) {
+    HWND window = originalCreateWindowEx(exStyle, className, title, style, x, y,
+                                        width, height, parent, menu, instance, param);
+    if (window && !desktopList && HasClass(window, L"SysListView32") &&
+        HasClass(parent, L"SHELLDLL_DefView")) {
+        HWND root = GetParent(parent);
+        if (HasClass(root, L"Progman") || HasClass(root, L"WorkerW")) {
+            AttachToDesktopList(window);
+        }
+    }
+    return window;
+}
+
 void ReadSettings() {
     followAccent = Wh_GetIntSetting(L"followAccent") != 0;
     strength = std::clamp(Wh_GetIntSetting(L"strength"), 0, 100);
@@ -321,6 +384,10 @@ void ReadSettings() {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    timerMessage = RegisterWindowMessageW(L"Windhawk_" WH_MOD_ID L"_AccentTimer");
+    if (!timerMessage) return FALSE;
+    if (!WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExHook,
+                                        &originalCreateWindowEx)) return FALSE;
     ReadSettings();
     const bool exportedHook =
         WindhawkUtils::SetFunctionHook(ImageList_DrawIndirect, DrawHook, &originalDraw);
@@ -344,34 +411,16 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    HWND list = FindDesktopList();
-    DWORD process = 0;
-    if (!list || !GetWindowThreadProcessId(list, &process) ||
-        process != GetCurrentProcessId()) {
-        Wh_Log(L"Desktop list view not found in this Explorer process");
-        return;
-    }
-
-    desktopList = list;
-    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(list, DesktopSubclass, 0)) {
-        Wh_Log(L"Could not attach to the desktop list view");
-        desktopList = nullptr;
-        return;
-    }
-    Wh_Log(L"Attached to the desktop list view");
-    SetTimer(list, reinterpret_cast<UINT_PTR>(&DesktopSubclass), 900, nullptr);
-    InvalidateRect(list, nullptr, TRUE);
+    AttachToDesktopList(FindDesktopList());
 }
 
 void Wh_ModUninit() {
     if (HWND list = desktopList.exchange(nullptr)) {
-        KillTimer(list, reinterpret_cast<UINT_PTR>(&DesktopSubclass));
-        RemovePropW(list, L"DesktopIconAccentTint.Color");
+        SendMessageW(list, timerMessage, FALSE, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, DesktopSubclass);
         InvalidateRect(list, nullptr, TRUE);
     }
 }
-
 void Wh_ModSettingsChanged() {
     ReadSettings();
     if (HWND list = desktopList) InvalidateRect(list, nullptr, TRUE);
