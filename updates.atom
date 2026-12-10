@@ -2,12 +2,69 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-10T14:04:56.000Z</updated>
+    <updated>2026-12-10T15:02:06.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2.1]]></title>
+        <id>https://windhawk.net/mods/icon-viewer-properties#e97b830c4fdfa4a90f54ea69ed0d0a7ef5c358b7</id>
+        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
+        <updated>2026-12-10T15:02:06.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Documented in the README how to enable the mod for third-party file managers (such as Directory Opus) using the <strong>Custom process inclusion list</strong> setting in the <strong>Advanced</strong> tab.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Snipper 1.5.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-snipper#46b591ae4e9609079f672d36a913d7ba5bba4139</id>
+        <link href="https://windhawk.net/mods/taskbar-snipper"/>
+        <updated>2026-12-10T15:02:00.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the buttons on another display's taskbar, when Windows shows the taskbar on all displays.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lucidic15</name>
+            <uri>https://github.com/Lucidic15</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar RDP Launcher 1.6.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-rdp-launcher#e4f373cfc433fb8ade7ee8528bc6c44244a4f6fe</id>
+        <link href="https://windhawk.net/mods/taskbar-rdp-launcher"/>
+        <updated>2026-12-10T15:01:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lucidic15</name>
+            <uri>https://github.com/Lucidic15</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Audio Flipper 1.7.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-audio-flipper#8604b100f1ebb3cbfbc0b71857e90ea0f2698ab1</id>
+        <link href="https://windhawk.net/mods/taskbar-audio-flipper"/>
+        <updated>2026-12-10T15:01:47.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.</li>
+<li>In the volume flyout's mixer, scrolling over an app's volume turns it up or down, and scrolling over the apps' icons scrolls a long list.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lucidic15</name>
+            <uri>https://github.com/Lucidic15</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Multirow taskbar for Windows 11 1.3]]></title>
         <id>https://windhawk.net/mods/taskbar-multirow#58f32ccd162b3c7378d6049c0300fb27ba990a35</id>
@@ -665,92 +722,6 @@ size after a display change using an older API, usually older games and such.</p
         <author>
             <name>grable</name>
             <uri>https://github.com/grable0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Sharp Taskbar Icons After Remote Desktop or Resolution Change 1.1.1]]></title>
-        <id>https://windhawk.net/mods/rdp-icon-refresh#e0c25135c8292792bb09a812d95fd0f5286202cf</id>
-        <link href="https://windhawk.net/mods/rdp-icon-refresh"/>
-        <updated>2026-12-08T17:05:11.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a &quot;See also&quot; section to the description.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Solo_mag</name>
-            <uri>https://github.com/Solomag</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Ghost Icon Cleaner 1.0.1]]></title>
-        <id>https://windhawk.net/mods/tray-ghost-cleaner#942160c488ef54f487194b6b60bebe4e25a986f2</id>
-        <link href="https://windhawk.net/mods/tray-ghost-cleaner"/>
-        <updated>2026-12-08T17:05:06.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a &quot;See also&quot; section to the description.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Solo_mag</name>
-            <uri>https://github.com/Solomag</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Clean Shortcut Names (No "- Shortcut" & No Extension) 1.3.7]]></title>
-        <id>https://windhawk.net/mods/no-shortcut-suffix#3448b2002c7c7d2bf696a6613a7a64e78c285129</id>
-        <link href="https://windhawk.net/mods/no-shortcut-suffix"/>
-        <updated>2026-12-08T17:05:00.000Z</updated>
-        <content type="html"><![CDATA[<h1>Clean Shortcut Names (No &quot;- Shortcut&quot; &amp; No Extension)</h1>
-<p>When you create a shortcut in File Explorer (via context menu &quot;Create shortcut&quot;, Alt+Drag, Send to Desktop, or Paste shortcut), Windows by default:</p>
-<ol>
-<li>Appends a localized suffix such as <code>&quot; - Shortcut&quot;</code> (or <code>&quot; — skrót&quot;</code> in Polish).</li>
-<li>Keeps the original file extension inside the shortcut name when extensions are visible (e.g. <code>mkvtoolnix-gui.exe — skrót.lnk</code> or <code>so2.pdf — skrót.lnk</code>).</li>
-</ol>
-<p>This Windhawk mod intercepts Windows Shell shortcut naming in memory inside <code>explorer.exe</code> and produces clean shortcut names:</p>
-<ul>
-<li><strong><code>mkvtoolnix-gui.exe</code></strong> ➔ <strong><code>mkvtoolnix-gui</code></strong></li>
-<li><strong><code>so2.pdf</code></strong> ➔ <strong><code>so2</code></strong></li>
-<li><strong><code>notepad.exe</code></strong> ➔ <strong><code>notepad</code></strong></li>
-<li><strong><code>My Document.docx</code></strong> ➔ <strong><code>My Document</code></strong></li>
-<li><strong><code>Documents</code> (folder)</strong> ➔ <strong><code>Documents</code></strong></li>
-</ul>
-<h3>Features:</h3>
-<ul>
-<li><strong>Pure In-Memory Interception:</strong> Hooks shortcut naming in <code>windows.storage.dll</code> and <code>shell32.dll</code> without modifying the Windows Registry or leaving persistent changes when disabled.</li>
-<li><strong>Works in Native Windows 11 &amp; ExplorerPatcher:</strong> Supports both Windows 11 modern context menus and Windows 10 classic context menus.</li>
-<li><strong>Language Independent:</strong> Replaces the shell's shortcut name template directly via <code>LoadNameTemplate</code>, so it works regardless of Windows display language and never truncates filenames that contain <code>-</code> (like <code>Artist - Song.mp3</code>).</li>
-<li><strong>Extension-Safe:</strong> Respects Windows' &quot;Hide extensions for known file types&quot; setting, skips folders with dots (<code>node.js</code>, <code>v1.2.3</code>), and strips each file extension at most once (<code>arke-0.11.0.exe</code> ➔ <code>arke-0.11.0</code>).</li>
-<li><strong>Collision Safe:</strong> If a shortcut with the clean name already exists (including from a different file extension, e.g. <code>report.pdf</code> and <code>report.docx</code>), Windows automatically numbers it (<code>report (2)</code>).</li>
-<li><strong>Supports File Explorer Shortcut Creation Methods:</strong>
-<ul>
-<li>Right-click ➔ &quot;Create shortcut&quot; (&quot;Utwórz skrót&quot;)</li>
-<li>Right-click ➔ &quot;Send to&quot; ➔ &quot;Desktop (create shortcut)&quot;</li>
-<li>Drag and drop with Alt (or right-drag ➔ &quot;Create shortcuts here&quot;)</li>
-<li>Copy and Paste Shortcut (<code>Ctrl+C</code> ➔ Right-click ➔ &quot;Paste shortcut&quot;)</li>
-</ul>
-</li>
-</ul>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.5.0]]></title>
-        <id>https://windhawk.net/mods/alttabs#f163c4617761407055d43cda0e9df0b56c45e58b</id>
-        <link href="https://windhawk.net/mods/alttabs"/>
-        <updated>2026-12-08T16:02:32.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New &quot;Hotkey modifier&quot; setting to use Ctrl instead of Alt.</li>
-<li>New &quot;Hotkey keys&quot; setting to pick which keys open the list. Letters, digits and <code>work. The default is still Q and</code>.</li>
-<li>New &quot;Switch on release&quot; setting. When it's on, letting go of the modifier switches to the selected tab, like Alt+Tab. It's off by default, since typing to filter doesn't work with it on.</li>
-<li>Releasing Alt after opening the list no longer highlights the browser's menu button.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dszae</name>
-            <uri>https://github.com/Dszae</uri>
         </author>
     </entry>
 </feed>

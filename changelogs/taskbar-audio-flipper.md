@@ -1,3 +1,8 @@
+## 1.7.0 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8604b100f1ebb3cbfbc0b71857e90ea0f2698ab1/mods/taskbar-audio-flipper.wh.cpp))
+
+* **Show on** in the right-click menu, and the **Show on display** setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.
+* In the volume flyout's mixer, scrolling over an app's volume turns it up or down, and scrolling over the apps' icons scrolls a long list.
+
 ## 1.6.0 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ac512658e0f99cc41c6da2b66c61ec8c125b2f6f/mods/taskbar-audio-flipper.wh.cpp))
 
 * On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.

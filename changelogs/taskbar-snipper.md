@@ -1,3 +1,7 @@
+## 1.5.0 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/46b591ae4e9609079f672d36a913d7ba5bba4139/mods/taskbar-snipper.wh.cpp))
+
+* **Show on** in the right-click menu, and the **Show on display** setting, put the buttons on another display's taskbar, when Windows shows the taskbar on all displays.
+
 ## 1.4.0 ([Nov 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/66b700c6645c8bcbc1b793d74a78d5d206ce2782/mods/taskbar-snipper.wh.cpp))
 
 * **Position** in the right-click menu moves the buttons, like the **Position** setting; whichever you changed last is used.

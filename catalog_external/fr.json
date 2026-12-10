@@ -1678,36 +1678,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
       }
     },
-    "og-fonts-cpl": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796807568242,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796807568242,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "AdmXP8",
-        "description": "Removes the \"decoupled\" banner from the Fonts folder and puts back the left task links pane (Windows 11 24H2+)",
-        "github": "https://github.com/AdmXP8",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Old fonts applet",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8524",
-      "source": {
-        "sha256": "1f48bb97c8ae7bcba6d9cbab62d40d0c026b2bbb0b189661a4864b0785b1b4cd",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/95b9d792c5c37f54bb133d2f16e05c872c009ec5/mods/og-fonts-cpl.wh.cpp"
-      }
-    },
     "overhaulded-desktop-grid": {
       "details": {
         "defaultSorting": 0,
@@ -2480,6 +2450,40 @@
       "source": {
         "sha256": "a6261be725e3d571dd0c1a1d519bf1d45d339129ddcdb9ecc05d2b1361d6a56c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a9d4224d78aa87614ea85fa9230408efd52bc7ba/mods/taskbar-system-monitor.wh.cpp"
+      }
+    },
+    "taskbar-tray-side": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796917297700,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796917297700,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "sev",
+        "compilerOptions": "-lcomctl32 -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion",
+        "description": "Move the whole Windows 11 notification area to the left, with optional mirroring, while keeping centered taskbar apps in place.",
+        "github": "https://github.com/espensev",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Tray Side",
+        "version": "1.3.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8257",
+      "source": {
+        "sha256": "86e3b18d82358219002b8ce3ff8123a074efde390336e39f379a87b32c4ed048",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b8bbf25ea24d121d391a5a44ed837ed28e42df57/mods/taskbar-tray-side.wh.cpp"
       }
     },
     "taskbar-weather-open-meteo": {

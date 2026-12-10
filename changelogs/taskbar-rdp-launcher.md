@@ -1,3 +1,7 @@
+## 1.6.0 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e4f373cfc433fb8ade7ee8528bc6c44244a4f6fe/mods/taskbar-rdp-launcher.wh.cpp))
+
+* **Show on** in the right-click menu, and the **Show on display** setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.
+
 ## 1.5.1 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d90b99749839629f45865ce2159c0fdb05dc9ef7/mods/taskbar-rdp-launcher.wh.cpp))
 
 * On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.

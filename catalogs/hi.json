@@ -11255,7 +11255,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 12.1,
-        "updated": 1796745740000,
+        "updated": 1796914926000,
         "users": 121
       },
       "metadata": {
@@ -11271,7 +11271,7 @@
         ],
         "license": "MIT",
         "name": "Icon Viewer Properties Tab",
-        "version": "0.2"
+        "version": "0.2.1"
       }
     },
     "icon16bitfix": {
@@ -19649,7 +19649,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.6020933069561903,
-        "updated": 1796148039000,
+        "updated": 1796914907000,
         "users": 205
       },
       "metadata": {
@@ -19665,7 +19665,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Audio Flipper",
-        "version": "1.6.0"
+        "version": "1.7.0"
       }
     },
     "taskbar-auto-hide-custom-activation-area": {
@@ -21796,7 +21796,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796148047000,
+        "updated": 1796914914000,
         "users": 21
       },
       "metadata": {
@@ -21812,7 +21812,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar RDP Launcher",
-        "version": "1.5.1"
+        "version": "1.6.0"
       }
     },
     "taskbar-recent-focus-highlight": {
@@ -22041,7 +22041,7 @@
         "ratingUsers": 17,
         "reviews": 0,
         "trendingSorting": -0.1378685330930086,
-        "updated": 1794589216000,
+        "updated": 1796914920000,
         "users": 163
       },
       "metadata": {
@@ -22057,7 +22057,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Snipper",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "taskbar-spatial-order": {
