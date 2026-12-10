@@ -47,10 +47,13 @@ layer without external apps.
 #include <string>
 #include <thread>
 #include <atomic>
+#include <optional>
 
-HWND g_hWnd = NULL;
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
+
+std::atomic<HWND> g_hWnd;
 std::atomic<bool> g_running{false};
-std::thread g_uiThread;
+[[clang::no_destroy]] std::optional<std::thread> g_uiThread;
 
 const wchar_t* GUNLER_TR[] = {
     L"Pazar", L"Pazartesi", L"Salı", L"Çarşamba",
@@ -241,6 +244,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             InvalidateRect(hwnd, NULL, TRUE);
             return 0;
         case WM_DESTROY:
+            g_hWnd = nullptr;
             KillTimer(hwnd, 1);
             PostQuitMessage(0);
             return 0;
@@ -251,54 +255,66 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 void WindowLoop() {
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hInstance = (HINSTANCE)&__ImageBase;
     wc.lpszClassName = L"WindhawkDesktopTurkishClockClass";
-    RegisterClassW(&wc);
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"RegisterClassW failed: %u", GetLastError());
+        return;
+    }
 
-    g_hWnd = CreateWindowExW(
+    HWND hWnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         wc.lpszClassName, L"DesktopTurkishClock",
         WS_POPUP | WS_VISIBLE,
         0, 0, 540, 140,
         NULL, NULL, wc.hInstance, NULL
     );
+    if (hWnd) {
+        g_hWnd = hWnd;
 
-    SetLayeredWindowAttributes(g_hWnd, RGB(1, 1, 1), 0, LWA_COLORKEY);
+        SetLayeredWindowAttributes(hWnd, RGB(1, 1, 1), 0, LWA_COLORKEY);
 
-    HWND hProgman = FindWindowW(L"Progman", NULL);
-    if (hProgman) {
-        SetWindowLongPtrW(g_hWnd, GWLP_HWNDPARENT, (LONG_PTR)hProgman);
+        HWND hProgman = FindWindowW(L"Progman", NULL);
+        if (hProgman) {
+            SetWindowLongPtrW(hWnd, GWLP_HWNDPARENT, (LONG_PTR)hProgman);
+        }
+
+        UpdatePosition(hWnd);
+        SetTimer(hWnd, 1, 1000, NULL);
+
+        MSG msg;
+        while (g_running && GetMessageW(&msg, NULL, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+
+        if (g_hWnd) {
+            DestroyWindow(hWnd);
+        }
     }
 
-    UpdatePosition(g_hWnd);
-    SetTimer(g_hWnd, 1, 1000, NULL);
-
-    MSG msg;
-    while (g_running && GetMessageW(&msg, NULL, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
 }
 
 BOOL Wh_ModInit() {
     g_running = true;
-    g_uiThread = std::thread(WindowLoop);
+    g_uiThread.emplace(WindowLoop);
     return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_hWnd) {
-        PostMessageW(g_hWnd, WM_APP + 1, 0, 0);
+    if (HWND hwnd = g_hWnd) {
+        PostMessageW(hwnd, WM_APP + 1, 0, 0);
     }
 }
 
 void Wh_ModUninit() {
     g_running = false;
-    if (g_hWnd) {
-        PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
+    if (HWND hWnd = g_hWnd) {
+        PostMessageW(hWnd, WM_CLOSE, 0, 0);
     }
-    if (g_uiThread.joinable()) {
-        g_uiThread.join();
+    if (g_uiThread.has_value() && g_uiThread->joinable()) {
+        g_uiThread->join();
     }
+    g_uiThread.reset();
 }
