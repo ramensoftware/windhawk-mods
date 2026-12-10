@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.4.0
+// @version         0.4.1
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -47,8 +47,9 @@ the cursor it has.
 
 ## Both modes
 
-The mouse buttons are read with a low-level mouse hook, which does nothing but pass the
-event on to the mod's own thread. While a button is held, the mod also checks the button
+The mouse buttons are read with a low-level mouse hook that runs on a thread of its own and
+does nothing but pass the event on to a second thread, which does the cursor work, so the
+hook is always answered in time. While a button is held, the mod also checks the button
 state every 50 ms, so the cursors do not stay swapped if a release is missed (for example
 over a window that runs as administrator).
 
@@ -100,6 +101,8 @@ over a window that runs as administrator).
 
 #include <algorithm>
 #include <atomic>
+#include <cstring>
+#include <cwchar>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -154,13 +157,16 @@ constexpr wchar_t kMachineSchemesKey[] =
 
 constexpr UINT kMsgButton = WM_APP + 1;  // wParam: the mouse message of the event.
 constexpr UINT kMsgRefresh = WM_APP + 2;  // Settings changed: evaluate again.
-constexpr UINT_PTR kFailsafeTimer = 1;
 constexpr UINT kFailsafeMs = 50;
 constexpr int kGrayTolerance = 48;  // Pixels with a larger spread of R, G, B keep their color.
 
-HANDLE g_thread = nullptr;
-DWORD g_threadId = 0;
-HANDLE g_readyEvent = nullptr;
+// Two threads: the hook thread only installs the low-level hook and pumps messages, so it
+// can always answer the hook in time. The worker thread does the cursor work.
+HANDLE g_workerThread = nullptr;
+DWORD g_workerThreadId = 0;
+HANDLE g_workerReady = nullptr;
+HANDLE g_hookThread = nullptr;
+HANDLE g_hookReady = nullptr;
 HHOOK g_hook = nullptr;
 
 // Settings, written by the settings thread and read by the hook thread.
@@ -191,7 +197,8 @@ unsigned EnabledMask() {
     return (g_leftEnabled ? 1u : 0u) | (g_rightEnabled ? 2u : 0u) | (g_middleEnabled ? 4u : 0u);
 }
 
-// Only used on the hook thread.
+// Only used on the worker thread.
+UINT_PTR g_failsafeTimer = 0;  // 0 when no timer runs; else the id SetTimer returned.
 unsigned g_down = 0;  // Bit 0: left button, bit 1: right button, bit 2: middle button.
 bool g_swapped = false;
 
@@ -465,22 +472,30 @@ bool AnyButtonDown() {
            ((mask & 4) && (GetAsyncKeyState(VK_MBUTTON) & 0x8000));
 }
 
+void KillFailsafeTimer() {
+    if (g_failsafeTimer) {
+        KillTimer(nullptr, g_failsafeTimer);
+        g_failsafeTimer = 0;
+    }
+}
+
 void UpdateSwap() {
     const unsigned active = g_down & EnabledMask();
     if (active && !g_swapped) {
         // Nothing to restore (and no timer needed) if no cursor was changed.
         if (SwapCursors() > 0) {
             g_swapped = true;
-            SetTimer(nullptr, kFailsafeTimer, kFailsafeMs, nullptr);
+            g_failsafeTimer = SetTimer(nullptr, 0, kFailsafeMs, nullptr);
         }
     } else if (!active && g_swapped) {
         g_swapped = false;
-        KillTimer(nullptr, kFailsafeTimer);
+        KillFailsafeTimer();
         RestoreCursors();
     }
 }
 
-// Runs in the hook thread inside the input path, so it only passes the event on.
+// Runs in the hook thread inside the input path, so it only passes the event on to the
+// worker thread, which is a different thread.
 LRESULT CALLBACK MouseProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION) {
         switch (wParam) {
@@ -490,13 +505,14 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wParam, LPARAM lParam) {
             case WM_RBUTTONUP:
             case WM_MBUTTONDOWN:
             case WM_MBUTTONUP:
-                PostThreadMessageW(g_threadId, kMsgButton, wParam, 0);
+                PostThreadMessageW(g_workerThreadId, kMsgButton, wParam, 0);
                 break;
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+// Owns only the hook, so that it can always answer it in time.
 DWORD WINAPI HookThreadProc(LPVOID) {
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // Creates the message queue.
@@ -505,10 +521,24 @@ DWORD WINAPI HookThreadProc(LPVOID) {
     if (!g_hook) {
         Wh_Log(L"SetWindowsHookExW failed (error %lu)", GetLastError());
     }
-    SetEvent(g_readyEvent);
+    SetEvent(g_hookReady);
     if (!g_hook) {
         return 1;
     }
+
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    }
+
+    UnhookWindowsHookEx(g_hook);
+    g_hook = nullptr;
+    return 0;
+}
+
+// Does the cursor work: button state, swap, restore and the failsafe timer.
+DWORD WINAPI WorkerThreadProc(LPVOID) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // Creates the message queue.
+    SetEvent(g_workerReady);
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == kMsgButton) {
@@ -523,7 +553,7 @@ DWORD WINAPI HookThreadProc(LPVOID) {
             UpdateSwap();
         } else if (msg.message == kMsgRefresh) {
             UpdateSwap();
-        } else if (msg.message == WM_TIMER && msg.wParam == kFailsafeTimer) {
+        } else if (msg.message == WM_TIMER && g_failsafeTimer && msg.wParam == g_failsafeTimer) {
             // A release the hook did not see: the button is not down any more.
             if (g_swapped && !AnyButtonDown()) {
                 g_down = 0;
@@ -532,11 +562,9 @@ DWORD WINAPI HookThreadProc(LPVOID) {
         }
     }
 
-    UnhookWindowsHookEx(g_hook);
-    g_hook = nullptr;
+    KillFailsafeTimer();
     if (g_swapped) {
         g_swapped = false;
-        KillTimer(nullptr, kFailsafeTimer);
         RestoreCursors();
     }
     return 0;
@@ -546,48 +574,74 @@ DWORD WINAPI HookThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     LoadSettings();
-    g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_readyEvent) {
+    g_workerReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_hookReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_workerReady || !g_hookReady) {
         Wh_Log(L"CreateEventW failed (error %lu)", GetLastError());
+        if (g_workerReady) CloseHandle(g_workerReady);
+        if (g_hookReady) CloseHandle(g_hookReady);
+        g_workerReady = g_hookReady = nullptr;
         return FALSE;
     }
 
-    g_thread = CreateThread(nullptr, 0, HookThreadProc, nullptr, 0, &g_threadId);
-    if (!g_thread) {
+    // The worker starts first and must have its message queue before the hook can post to it.
+    g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, &g_workerThreadId);
+    if (!g_workerThread) {
         Wh_Log(L"CreateThread failed (error %lu)", GetLastError());
-        CloseHandle(g_readyEvent);
-        g_readyEvent = nullptr;
-        return FALSE;
+    } else {
+        WaitForSingleObject(g_workerReady, 5000);
+        g_hookThread = CreateThread(nullptr, 0, HookThreadProc, nullptr, 0, nullptr);
+        if (!g_hookThread) {
+            Wh_Log(L"CreateThread failed (error %lu)", GetLastError());
+        } else {
+            WaitForSingleObject(g_hookReady, 5000);
+        }
+    }
+    CloseHandle(g_workerReady);
+    CloseHandle(g_hookReady);
+    g_workerReady = g_hookReady = nullptr;
+
+    if (g_hookThread && g_hook) {
+        return TRUE;
     }
 
-    // The thread must have its message queue and hook before the mod reports success.
-    WaitForSingleObject(g_readyEvent, 5000);
-    CloseHandle(g_readyEvent);
-    g_readyEvent = nullptr;
-
-    if (!g_hook) {
-        WaitForSingleObject(g_thread, 1000);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-        return FALSE;
+    // Failed: stop whatever was started.
+    if (g_hookThread) {
+        WaitForSingleObject(g_hookThread, 1000);
+        CloseHandle(g_hookThread);
+        g_hookThread = nullptr;
     }
-    return TRUE;
+    if (g_workerThread) {
+        PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+    }
+    return FALSE;
 }
 
 void WhTool_ModSettingsChanged() {
     LoadSettings();
-    if (g_threadId) {
-        PostThreadMessageW(g_threadId, kMsgRefresh, 0, 0);
+    if (g_workerThread) {
+        PostThreadMessageW(g_workerThreadId, kMsgRefresh, 0, 0);
     }
 }
 
 void WhTool_ModUninit() {
-    // The thread must end before the DLL unloads, otherwise the tool process crashes.
-    if (g_thread) {
-        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, INFINITE);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
+    // The threads must end before the DLL unloads, otherwise the tool process crashes. The
+    // hook goes first, so that nothing posts to the worker any more when it ends.
+    if (g_hookThread) {
+        DWORD hookThreadId = GetThreadId(g_hookThread);
+        PostThreadMessageW(hookThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_hookThread, INFINITE);
+        CloseHandle(g_hookThread);
+        g_hookThread = nullptr;
+    }
+    if (g_workerThread) {
+        PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
     }
 }
 
