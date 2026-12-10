@@ -8,7 +8,7 @@
 // @include         windhawk.exe
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
-// @compilerOptions -ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi -lole32 -lcomctl32 -loleaut32 -lruntimeobject -lpowrprof -lwbemuuid -lwlanapi -lrasapi32 -lshlwapi -lcfgmgr32
+// @compilerOptions -ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi -lole32 -lcomctl32 -loleaut32 -lruntimeobject -lpowrprof -lwbemuuid -lwlanapi -lshlwapi -lcfgmgr32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -748,6 +748,12 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 ////////////////////////////////////////////////////////////////////////////////
 // Part 1: split layouts, the radial Alt+Tab and scrolling together. Runs in a
 // Windhawk tool process.
+
+// The callbacks of a tool mod, which Windhawk looks up by these names. They
+// are defined after the part, and used by it.
+BOOL WhTool_ModInit();
+void WhTool_ModSettingsChanged();
+void WhTool_ModUninit();
 
 namespace layouts {
 
@@ -4062,7 +4068,7 @@ void LoadSettings() {
     }
 }
 
-BOOL WhTool_ModInit() {
+BOOL ToolInit() {
     split::RecoverDocking();
     LoadSettings();
     Wh_Log(L"Started: split layouts %d, radial Alt+Tab %d, sync scroll %d", g_splitRunning,
@@ -4070,7 +4076,7 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-void WhTool_ModUninit() {
+void ToolUninit() {
     split::SetDocking(false);
     if (g_scrollRunning)
         scroll::Stop();
@@ -4081,7 +4087,7 @@ void WhTool_ModUninit() {
     Wh_Log(L"Stopped");
 }
 
-void WhTool_ModSettingsChanged() {
+void ToolSettingsChanged() {
     LoadSettings();
 }
 
@@ -4265,6 +4271,18 @@ void ModUninit() {
 }
 
 }  // namespace layouts
+
+BOOL WhTool_ModInit() {
+    return layouts::ToolInit();
+}
+
+void WhTool_ModSettingsChanged() {
+    layouts::ToolSettingsChanged();
+}
+
+void WhTool_ModUninit() {
+    layouts::ToolUninit();
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
@@ -6901,10 +6919,20 @@ void RestoreEnergySaverLevels() {
 int VpnConnected(WCHAR* names, int len, bool hangUp) {
     if (names)
         names[0] = 0;
+    // Loaded here: the library to link it isn't there for every kind of
+    // processor the mod is built for.
+    using Enum_t = DWORD(WINAPI*)(RASCONNW*, DWORD*, DWORD*);
+    using HangUp_t = DWORD(WINAPI*)(HRASCONN);
+    static HMODULE ras = LoadLibrary(L"rasapi32.dll");
+    static auto enumConnections =
+        ras ? (Enum_t)GetProcAddress(ras, "RasEnumConnectionsW") : nullptr;
+    static auto hangUpConnection = ras ? (HangUp_t)GetProcAddress(ras, "RasHangUpW") : nullptr;
+    if (!enumConnections)
+        return 0;
     RASCONN connections[8]{};
     connections[0].dwSize = sizeof(RASCONN);
     DWORD size = sizeof(connections), count = 0;
-    if (RasEnumConnections(connections, &size, &count) != ERROR_SUCCESS)
+    if (enumConnections(connections, &size, &count) != ERROR_SUCCESS)
         return 0;
     int found = 0;
     for (DWORD i = 0; i < count && i < 8; i++) {
@@ -6918,8 +6946,8 @@ int VpnConnected(WCHAR* names, int len, bool hangUp) {
             _snwprintf_s(names + used, len - used, _TRUNCATE, used ? L", %s" : L"%s",
                          connections[i].szEntryName);
         }
-        if (hangUp)
-            RasHangUp(connections[i].hrasconn);
+        if (hangUp && hangUpConnection)
+            hangUpConnection(connections[i].hrasconn);
     }
     return found > 0;
 }
