@@ -2091,7 +2091,7 @@ bool Focus(HWND h) {
     }
     return !Stopping() && GetForegroundWindow() == h;
 }
-bool IsSnapAssistHost(HWND h) {
+bool IsShellMultitaskingFrame(HWND h) {
     if (!h || !IsWindowVisible(h))
         return false;
     DWORD pid = 0;
@@ -2100,7 +2100,7 @@ bool IsSnapAssistHost(HWND h) {
         return false;
     wchar_t name[96]{};
     return GetClassNameW(h, name, ARRAYSIZE(name)) &&
-           wcscmp(name, L"SnapAssistFlyout") == 0;
+           wcscmp(name, L"MultitaskingViewFrame") == 0;
 }
 bool WinArrow(HWND h, WORD arrow) {
     INPUT sequence[4]{};
@@ -2127,21 +2127,10 @@ bool WinArrow(HWND h, WORD arrow) {
     }
     for (int k = 0; k < 18 && !Stopping(); ++k) {
         Pump(50);
-        if (IsSnapAssistHost(GetForegroundWindow()))
+        if (IsShellMultitaskingFrame(GetForegroundWindow()))
             break;
     }
     return !Stopping();
-}
-void DismissSnapAssist() {
-    const HWND host = GetForegroundWindow();
-    INPUT keys[2]{};
-    for (auto& key : keys) {
-        key.type = INPUT_KEYBOARD;
-        key.ki.wVk = VK_ESCAPE;
-    }
-    keys[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    if (!Stopping() && IsSnapAssistHost(host) && GetForegroundWindow() == host)
-        SendInput(ARRAYSIZE(keys), keys, sizeof(INPUT));
 }
 bool PlacedInZone(HWND target, const RECT& zone) {
     const RECT placed = VisibleRect(target);
@@ -2156,7 +2145,7 @@ struct AssistSearch {
 };
 BOOL CALLBACK FindAssistRoots(HWND h, LPARAM data) {
     auto& search = *reinterpret_cast<AssistSearch*>(data);
-    if (h == search.target || !IsSnapAssistHost(h))
+    if (h == search.target || !IsShellMultitaskingFrame(h))
         return TRUE;
     RECT r{};
     if (!GetWindowRect(h, &r))
@@ -2195,109 +2184,132 @@ bool PickFromSnapAssist(IUIAutomation* uia, HWND target, const RECT& zone) {
     wchar_t text[512]{};
     GetWindowTextW(target, text, ARRAYSIZE(text));
     const std::wstring title = text, app = AppName(target);
+    if (!uia)
+        return false;
+    // Explorer shares this frame with other views. Verify the actual
+    // Snap Assist view before reading or clicking a thumbnail.
+    VARIANT name{};
+    name.vt = VT_BSTR;
+    name.bstrVal = SysAllocString(L"SnapAssistView");
+    if (!name.bstrVal)
+        return false;
+    ComPtr<IUIAutomationCondition> viewClass, viewId, viewCondition;
+    const HRESULT classResult =
+        uia->CreatePropertyCondition(UIA_ClassNamePropertyId, name, &viewClass);
+    const HRESULT idResult =
+        uia->CreatePropertyCondition(UIA_AutomationIdPropertyId, name, &viewId);
+    SysFreeString(name.bstrVal);
+    if (FAILED(classResult) || FAILED(idResult) ||
+        FAILED(uia->CreateOrCondition(viewClass.Get(), viewId.Get(),
+                                      &viewCondition)))
+        return false;
     const ULONGLONG deadline = GetTickCount64() + 2000;
     while (GetTickCount64() < deadline &&
            WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) {
         AssistSearch search{zone, target, {}};
         EnumWindows(FindAssistRoots, reinterpret_cast<LPARAM>(&search));
-        if (uia)
-            for (HWND rootWindow : search.roots) {
-                ComPtr<IUIAutomationElement> root;
-                if (FAILED(uia->ElementFromHandle(rootWindow, &root)) || !root)
+        for (HWND rootWindow : search.roots) {
+            ComPtr<IUIAutomationElement> root;
+            if (FAILED(uia->ElementFromHandle(rootWindow, &root)) || !root)
+                continue;
+            ComPtr<IUIAutomationElement> view;
+            if (FAILED(root->FindFirst(TreeScope_Subtree, viewCondition.Get(),
+                                       &view)) ||
+                !view)
+                continue;
+            ComPtr<IUIAutomationCondition> all;
+            ComPtr<IUIAutomationElementArray> elements;
+            if (FAILED(uia->CreateTrueCondition(&all)) || !all ||
+                FAILED(view->FindAll(TreeScope_Descendants, all.Get(),
+                                     &elements)) ||
+                !elements)
+                continue;
+            int total = 0;
+            elements->get_Length(&total);
+            RECT best{};
+            int nextScore = 0;
+            int bestScore = 0;
+            long bestArea = 0;
+            for (int k = 0; k < total; k++) {
+                ComPtr<IUIAutomationElement> element;
+                if (FAILED(elements->GetElement(k, &element)) || !element)
                     continue;
-                ComPtr<IUIAutomationCondition> all;
-                ComPtr<IUIAutomationElementArray> elements;
-                if (FAILED(uia->CreateTrueCondition(&all)) || !all ||
-                    FAILED(root->FindAll(TreeScope_Descendants, all.Get(),
-                                         &elements)) ||
-                    !elements)
+                RECT r{};
+                if (FAILED(element->get_CurrentBoundingRectangle(&r)))
                     continue;
-                int total = 0;
-                elements->get_Length(&total);
-                RECT best{};
-                int nextScore = 0;
-                int bestScore = 0;
-                long bestArea = 0;
-                for (int k = 0; k < total; k++) {
-                    ComPtr<IUIAutomationElement> element;
-                    if (FAILED(elements->GetElement(k, &element)) || !element)
-                        continue;
-                    RECT r{};
-                    if (FAILED(element->get_CurrentBoundingRectangle(&r)))
-                        continue;
-                    const long w = r.right - r.left, h = r.bottom - r.top;
-                    const int cx = int(r.left + w / 2), cy = int(r.top + h / 2);
-                    if (w < 70 || h < 40)
-                        continue;
-                    if (cx < zone.left - 40 || cx > zone.right + 40 ||
-                        cy < zone.top - 40 || cy > zone.bottom + 40)
-                        continue;
-                    BSTR name = nullptr;
-                    std::wstring nameText;
-                    if (SUCCEEDED(element->get_CurrentName(&name)) && name)
-                        nameText = name;
-                    if (name)
-                        SysFreeString(name);
-                    const int score = AssistNameScore(nameText, title, app);
-                    if (score > bestScore) {
-                        nextScore = bestScore;
-                        bestScore = score;
+                const long w = r.right - r.left, h = r.bottom - r.top;
+                const int cx = int(r.left + w / 2), cy = int(r.top + h / 2);
+                if (w < 70 || h < 40)
+                    continue;
+                if (cx < zone.left - 40 || cx > zone.right + 40 ||
+                    cy < zone.top - 40 || cy > zone.bottom + 40)
+                    continue;
+                BSTR name = nullptr;
+                std::wstring nameText;
+                if (SUCCEEDED(element->get_CurrentName(&name)) && name)
+                    nameText = name;
+                if (name)
+                    SysFreeString(name);
+                const int score = AssistNameScore(nameText, title, app);
+                if (score > bestScore) {
+                    nextScore = bestScore;
+                    bestScore = score;
+                    bestArea = w * h;
+                    best = r;
+                } else if (score == bestScore && score > 0 &&
+                           (EqualRect(&best, &r) ||
+                            PtInRect(&best, POINT{cx, cy}))) {
+                    if (w * h > bestArea) {
                         bestArea = w * h;
                         best = r;
-                    } else if (score == bestScore && score > 0 &&
-                               (EqualRect(&best, &r) ||
-                                PtInRect(&best, POINT{cx, cy}))) {
-                        if (w * h > bestArea) {
-                            bestArea = w * h;
-                            best = r;
-                        }
-                    } else {
-                        nextScore = std::max(nextScore, score);
                     }
-                }
-                if (bestScore >= 60 && bestScore > nextScore && !Stopping() &&
-                    IsSnapAssistHost(rootWindow)) {
-                    const POINT hit{(best.left + best.right) / 2,
-                                    (best.top + best.bottom) / 2};
-                    if (GetAncestor(WindowFromPoint(hit), GA_ROOT) !=
-                        rootWindow)
-                        continue;
-                    POINT cursor{};
-                    if (!GetCursorPos(&cursor) || !SetCursorPos(hit.x, hit.y))
-                        continue;
-                    POINT actual{};
-                    if (!GetCursorPos(&actual) || actual.x != hit.x ||
-                        actual.y != hit.y)
-                        continue;
-                    if (Stopping() || GetAncestor(WindowFromPoint(actual),
-                                                  GA_ROOT) != rootWindow) {
-                        SetCursorPos(cursor.x, cursor.y);
-                        continue;
-                    }
-                    INPUT click[2]{};
-                    click[0].type = click[1].type = INPUT_MOUSE;
-                    click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-                    click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-                    const UINT sent =
-                        SendInput(ARRAYSIZE(click), click, sizeof(INPUT));
-                    if (sent == 1)
-                        SendInput(1, &click[1], sizeof(INPUT));
-                    Pump(60);
-                    if (GetCursorPos(&actual) && actual.x == hit.x &&
-                        actual.y == hit.y)
-                        SetCursorPos(cursor.x, cursor.y);
-                    if (sent != ARRAYSIZE(click))
-                        return false;
-                    for (int k = 0; k < 16; k++) {
-                        Pump(50);
-                        if (PlacedInZone(target, zone))
-                            return true;
-                    }
-                    Wh_Log(L"phase=restore assist-pick-missed title=%ls",
-                           title.c_str());
-                    return false;
+                } else {
+                    nextScore = std::max(nextScore, score);
                 }
             }
+            if (bestScore >= 60 && bestScore > nextScore && !Stopping() &&
+                IsShellMultitaskingFrame(rootWindow)) {
+                const POINT hit{(best.left + best.right) / 2,
+                                (best.top + best.bottom) / 2};
+                if (GetAncestor(WindowFromPoint(hit), GA_ROOT) !=
+                    rootWindow)
+                    continue;
+                POINT cursor{};
+                if (!GetCursorPos(&cursor) || !SetCursorPos(hit.x, hit.y))
+                    continue;
+                POINT actual{};
+                if (!GetCursorPos(&actual) || actual.x != hit.x ||
+                    actual.y != hit.y)
+                    continue;
+                if (Stopping() || GetAncestor(WindowFromPoint(actual),
+                                              GA_ROOT) != rootWindow) {
+                    SetCursorPos(cursor.x, cursor.y);
+                    continue;
+                }
+                INPUT click[2]{};
+                click[0].type = click[1].type = INPUT_MOUSE;
+                click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+                click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+                const UINT sent =
+                    SendInput(ARRAYSIZE(click), click, sizeof(INPUT));
+                if (sent == 1)
+                    SendInput(1, &click[1], sizeof(INPUT));
+                Pump(60);
+                if (GetCursorPos(&actual) && actual.x == hit.x &&
+                    actual.y == hit.y)
+                    SetCursorPos(cursor.x, cursor.y);
+                if (sent != ARRAYSIZE(click))
+                    return false;
+                for (int k = 0; k < 16; k++) {
+                    Pump(50);
+                    if (PlacedInZone(target, zone))
+                        return true;
+                }
+                Wh_Log(L"phase=restore assist-pick-missed title=%ls",
+                       title.c_str());
+                return false;
+            }
+        }
         Pump(150);
     }
     Wh_Log(L"phase=restore no verified Snap Assist thumbnail");
@@ -2389,8 +2401,6 @@ bool Arrange(const SavedGroup& g,
             Pump(150);
         }
     if (positionOnly || !snappable || !SnapAssistEnabled()) {
-        if (!positionOnly)
-            DismissSnapAssist();
         for (unsigned j = 0; j < g.count && !Stopping(); j++)
             if (IsWindow(windows[j]))
                 MoveVisible(windows[j], zoneOf(j));
@@ -2436,10 +2446,8 @@ bool Arrange(const SavedGroup& g,
         return false;
     for (size_t k = 1; k < order.size() && !Stopping(); k++) {
         const unsigned j = order[k];
-        if (!PickFromSnapAssist(uia.Get(), windows[j], zoneOf(j, true))) {
-            DismissSnapAssist();
+        if (!PickFromSnapAssist(uia.Get(), windows[j], zoneOf(j, true)))
             return false;
-        }
     }
     return !Stopping();
 }
@@ -3779,10 +3787,8 @@ DWORD WINAPI Worker(void*) {
                                 grouped = isGrouped();
                             }
                         }
-                        if (!grouped && !Stopping()) {
-                            DismissSnapAssist();
+                        if (!grouped && !Stopping())
                             Arrange(group, find.found, true);
-                        }
                     }
                     Wh_Log(
                         L"phase=restore snapped=%d grouped=%d arrange-ms=%llu name=%ls",
