@@ -2,7 +2,7 @@
 // @id              icon-viewer-properties
 // @name            Icon Viewer Properties Tab
 // @description     Adds an "Icons" tab to the Windows Properties dialog for EXE, DLL, ICO, MUN and other icon-containing files, allowing viewing, copying, and saving embedded icons.
-// @version         0.2
+// @version         0.2.1
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
@@ -27,6 +27,9 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 - **Copy**: Copies the selected icon image to the clipboard.
 - **Save...**: Saves the selected icon group (`.ico`), single device image (`.ico`), or PNG image (`.png`).
 - **Export All...**: Extracts all icon groups from the file into a chosen folder as `.ico` files.
+
+### Third-Party File Managers
+By default, this mod only targets `explorer.exe`. To use the **Icons** tab in 64-bit third-party file managers or other programs, open the mod's **Advanced** tab in Windhawk and add the executable name (e.g. `dopus.exe` for Directory Opus or `TOTALCMD64.EXE` for 64-bit Total Commander) to **Custom process inclusion list**.
 */
 // ==/WindhawkModReadme==
 
@@ -1219,3 +1222,4 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     LoadSettings();
 }
+
