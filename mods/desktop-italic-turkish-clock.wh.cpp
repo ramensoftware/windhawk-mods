@@ -3,7 +3,7 @@
 // @name            Desktop Italic Turkish Clock
 // @description     Displays a transparent, italic desktop clock with Turkish/English date and corner alignment
 // @version         1.6
-// @author          Yusufipiromex + Gemini
+// @author          Yusufipiromex + Gemini 
 // @include         explorer.exe
 // @compilerOptions -lgdi32 -luser32
 // @github          https://github.com/ysfmutlu
