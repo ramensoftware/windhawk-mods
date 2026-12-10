@@ -4,7 +4,7 @@
 // @name:ru-RU      Настройка панели навигации Проводника
 // @description     Customize the Windows 11 File Explorer navigation pane: layout, row appearance, scrolling and clicks. Hide or reorder entries such as Home, Gallery and OneDrive.
 // @description:ru-RU Настраивайте порядок, оформление, прокрутку и действия в панели навигации Проводника Windows 11. Управляйте видимостью пунктов, включая «Главную» (Home), «Галерею» (Gallery) и OneDrive.
-// @version         1.32
+// @version         1.33
 // @compilerOptions -lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -32,6 +32,8 @@ the pane.
 
 * Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
   Recycle Bin individually. The presets use shell identities across display languages.
+  For work or school accounts, **Hide OneDrive** can also match unpinned
+  entries named `OneDrive - <organization>`.
 * Use **Also hide entries named** for pinned folders and other entries you
   want to match by their displayed name. Separate names with semicolons.
 * In **Order by list**, enter the names in the order you want, separated by
@@ -274,6 +276,7 @@ restore the normal order.
 #include <windhawk_utils.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -394,8 +397,7 @@ NamespaceCustomDraw g_namespaceCustomDraw;
 NamespaceDrawDivider g_namespaceDrawDivider;
 thread_local HWND g_customDrawTree;
 HMODULE g_explorerFrame;
-bool g_triedDrawingHooks;
-bool g_triedItemIdHooks;
+bool g_triedNamespaceHooks;
 bool g_repaintOnUnload;
 
 bool EqualText(Text first, Text second) {
@@ -705,14 +707,22 @@ struct HiddenEntry {
     unsigned preset;
 };
 
-unsigned MatchPreset(HWND tree, HTREEITEM item, const Settings& settings) {
-    if (settings.presetIdentities.empty() ||
+unsigned MatchPreset(HWND tree, HTREEITEM item, Text label, const Settings& settings) {
+    if (!settings.presetMask ||
         (TreeView_GetItemState(tree, item, TVIS_STATEIMAGEMASK) & TVIS_STATEIMAGEMASK) ==
-            INDEXTOSTATEIMAGEMASK(1)) return 0;
-    auto id = AbsoluteItemId(tree, item);
-    if (!id) return 0;
-    for (const auto& candidate : settings.presetIdentities) {
-        if (ILIsEqual(id.get(), candidate.pidl.get())) return candidate.preset;
+            INDEXTOSTATEIMAGEMASK(1)) {
+        return 0;
+    }
+    if (auto id = AbsoluteItemId(tree, item)) {
+        for (const auto& candidate : settings.presetIdentities) {
+            if (ILIsEqual(id.get(), candidate.pidl.get())) return candidate.preset;
+        }
+    }
+    // A work or school account's namespace ID can differ from its sync folder ID.
+    constexpr Text oneDrivePrefix = L"OneDrive - ";
+    if ((settings.presetMask & kOneDrivePreset) && label.size() > oneDrivePrefix.size() &&
+        EqualText(label.substr(0, oneDrivePrefix.size()), oneDrivePrefix)) {
+        return kOneDrivePreset;
     }
     return 0;
 }
@@ -734,7 +744,7 @@ void FindHiddenEntries(HWND tree,
                 continue;
             }
         }
-        const unsigned preset = MatchPreset(tree, item, settings);
+        const unsigned preset = MatchPreset(tree, item, label, settings);
         if (preset || (!label.empty() && std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
                 return Matches(label, rule);
             }))) {
@@ -1956,8 +1966,8 @@ int ForegroundCoverage(DWORD pixel, DWORD background, DWORD foreground) {
     }
     if (!scale || projection <= 0 || projection >= scale) return 255;
     // Account for ClearType channel offsets while rejecting a different hue.
-    if (static_cast<int64_t>(projection) * projection * 5 <
-        static_cast<int64_t>(scale) * distance * 4) return 255;
+    if (static_cast<std::int64_t>(projection) * projection * 5 <
+        static_cast<std::int64_t>(scale) * distance * 4) return 255;
     return (projection * 255 + scale / 2) / scale;
 }
 
@@ -2264,35 +2274,27 @@ void WINAPI NamespaceDrawDividerHook(void* control, HDC dc, HTREEITEM item) {
 }
 
 void EnsureNamespaceHooks(const Settings& settings) {
-    const bool needDrawing = !g_triedDrawingHooks &&
-        (settings.rows.Any() || settings.hidePins || settings.HasDividerRules() ||
-         settings.HasHideRules());
-    const bool needItemId = !g_triedItemIdHooks &&
-        (settings.interaction.reuseIcons || settings.HasEntryRules() || settings.HasDividerRules());
-    if (!needDrawing && !needItemId) return;
-    g_triedDrawingHooks |= needDrawing;
-    g_triedItemIdHooks |= needItemId;
-    if (!g_explorerFrame) {
-        g_explorerFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
-                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (g_triedNamespaceHooks ||
+        !(settings.rows.Any() || settings.hidePins || settings.HasDividerRules() ||
+          settings.HasEntryRules() || settings.interaction.reuseIcons)) {
+        return;
     }
+    g_triedNamespaceHooks = true;
+    g_explorerFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!g_explorerFrame) {
         Wh_Log(L"ExplorerFrame.dll is unavailable for navigation pane customization");
         return;
     }
 
-    // The custom draw callback identifies the window even with a buffered DC.
-    // ExplorerFrame.dll
-    const WindhawkUtils::SYMBOL_HOOK drawingHooks[] = {
+    // Windhawk caches the symbol set for the module as a whole.
+    const WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {{L"private: __int64 __cdecl CNscTree::_OnCDNotify("
           L"struct tagNMCUSTOMDRAWINFO *)"},
          &g_namespaceCustomDraw, NamespaceCustomDrawHook, true},
         {{L"private: void __cdecl CNscTree::DrawDivider("
           L"struct HDC__ *,struct _TREEITEM *)"},
          &g_namespaceDrawDivider, NamespaceDrawDividerHook, true},
-    };
-    // ExplorerFrame.dll
-    const WindhawkUtils::SYMBOL_HOOK itemIdHooks[] = {
         {{L"private: struct _ITEMIDLIST_ABSOLUTE * __cdecl "
           L"CNscTree::_GetFullIDList(struct HWND__ *,struct _TREEITEM *)"},
          &g_fullIdList, nullptr, true},
@@ -2302,11 +2304,9 @@ void EnsureNamespaceHooks(const Settings& settings) {
         {{L"private: long __cdecl CNscTree::_Refresh(void)"},
          &g_namespaceRefresh, nullptr, true},
     };
-    const bool drawingReady = !needDrawing ||
-        WindhawkUtils::HookSymbols(g_explorerFrame, drawingHooks, std::size(drawingHooks));
-    const bool itemIdReady = !needItemId ||
-        WindhawkUtils::HookSymbols(g_explorerFrame, itemIdHooks, std::size(itemIdHooks));
-    if (!Wh_ApplyHookOperations() || !drawingReady || !itemIdReady) {
+    const bool hooksReady = WindhawkUtils::HookSymbols(
+        g_explorerFrame, explorerFrameDllHooks, std::size(explorerFrameDllHooks));
+    if (!Wh_ApplyHookOperations() || !hooksReady) {
         Wh_Log(L"Explorer namespace hooks are unavailable");
     }
 }
