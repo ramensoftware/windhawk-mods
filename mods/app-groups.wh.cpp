@@ -7,7 +7,7 @@
 // @author          Luis Carvalho
 // @github          https://github.com/luisdocla
 // @include         explorer.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -lcomctl32 -luser32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -ldwmapi -ladvapi32 -lversion -lpropsys -lmsimg32
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -44,8 +44,9 @@ later, even after closing them.
 
 ## What to expect
 
-- For Windows 11 on x64 (Intel or AMD). Native ARM64 is not supported. Windows
-  updates can change the taskbar interfaces the mod uses.
+- For Windows 11. Runtime behavior on ARM64 has not been verified. If Windows
+  changes an internal taskbar interface the mod relies on, individual buttons
+  stay visible instead of being hidden on an unrecognized layout.
 - You can save up to 32 setups, with up to 6 windows each. AppGroups saves app
   identities and positions, not open tabs, documents, or Windows virtual desktops.
 - With Snap Assist suggestions enabled, the mod can try to re-form standard
@@ -87,8 +88,10 @@ mesmo depois de fechar os dois.
 
 ### O que esperar
 
-- Para Windows 11 x64 (Intel ou AMD). Windows em ARM64 nativo não é compatível.
-  Uma atualização do Windows pode afetar a integração com a barra.
+- Para Windows 11. O comportamento em execução no ARM64 ainda não foi
+  verificado. Se uma atualização mudar a interface interna da barra de
+  tarefas, os botões individuais continuam visíveis até o mod reconhecer a
+  nova estrutura.
 - Dá para salvar até 32 conjuntos, com até 6 janelas cada. O mod guarda os
   aplicativos e as posições, não abas, documentos ou áreas de trabalho virtuais.
 - Com as sugestões de encaixe do Windows ligadas, o mod tenta refazer grupos
@@ -113,7 +116,9 @@ tarefas e o Alt+Tab.
 Created by Luis Carvalho. Parts are adapted from
 [hide-snapped](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-snapped.wh.cpp)
 by coldfeudal (MIT); taskbar discovery is based on Mac Island & Dock by
-caliberda (GPL-3.0).
+caliberda (GPL-3.0). The ARM64 accessor check is based on
+[taskbar-multirow](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-multirow.wh.cpp)
+by m417z (GPL-3.0).
 */
 // ==/WindhawkModReadme==
 
@@ -2604,16 +2609,33 @@ bool Resolve() {
     if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks,
                                     ARRAYSIZE(taskbarDllHooks)))
         return false;
-    auto bytes = static_cast<const BYTE*>(frameHeight);
-    if (!bytes || memcmp(bytes, "\x48\x83\xec", 3) ||
-        memcmp(bytes + 4, "\x48\x83\xc1", 3) || !bytes[7] || bytes[7] > 0x78 ||
-        bytes[7] % 8)
+    if (!frameHeight)
         return false;
-    frameOffset = bytes[7];
+    unsigned offset = 0;
+#if defined(_M_X64) || defined(__x86_64__)
+    const auto* bytes = static_cast<const BYTE*>(frameHeight);
+    if (memcmp(bytes, "\x48\x83\xec", 3) ||
+        memcmp(bytes + 4, "\x48\x83\xc1", 3))
+        return false;
+    offset = bytes[7];
+#elif defined(_M_ARM64) || defined(__aarch64__)
+    // Instruction pattern based on taskbar-multirow by m417z (GPL-3.0).
+    DWORD op[4]{};
+    memcpy(op, frameHeight, sizeof(op));
+    if (op[0] != 0xD503237F || (op[1] & 0xFFC07FFF) != 0xA9807BFD ||
+        op[2] != 0x910003FD || (op[3] & 0xFFF00FE0) != 0xF8400C00)
+        return false;
+    offset = (op[3] >> 12) & 0x1FF;
+#else
+    return false;
+#endif
+    if (!offset || offset > 0x78 || (offset % sizeof(void*)))
+        return false;
+    frameOffset = static_cast<int>(offset);
     return true;
 }
 // TaskbarHost discovery based on Mac Island & Dock by caliberda, GPL-3.0.
-// Only a recognized x64 accessor layout is accepted.
+// Unknown accessor layouts leave the native taskbar buttons untouched.
 XamlRoot Root(HWND bar, bool secondary) {
     HWND band = secondary
                     ? FindWindowExW(bar, nullptr, L"WorkerW", nullptr)
