@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              peek-desktop
 // @name            Peek Desktop
-// @description     Click empty desktop wallpaper (or empty taskbar area) to reveal your desktop — just like macOS Sonoma. Click again, or click any app, and everything comes back. A Windhawk port of Scott Hanselman's PeekDesktop (github.com/shanselman/PeekDesktop, MIT).
+// @description     Click empty desktop wallpaper to reveal your desktop, macOS Sonoma style. Icon clicks and drags don't trigger peek. A Windhawk port of Scott Hanselman's PeekDesktop.
 // @version         1.1
 // @author          Daboor
 // @github          https://github.com/Daboor-14
