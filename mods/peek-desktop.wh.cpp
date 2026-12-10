@@ -33,8 +33,6 @@ mod, which has a "Show desktop" action.
 
 ## Settings
 
-- **Peek on desktop click** — click empty wallpaper to peek (default
-  on). Turning this off disables the mod.
 - **Require double-click** — require a double-click on the desktop
   instead of a single click to peek. A single click still ends an
   active peek.
@@ -55,9 +53,6 @@ mod, which has a "Show desktop" action.
 
 // ==WindhawkModSettings==
 /*
-- PeekOnDesktopClick: true
-  $name: Peek on desktop click
-  $description: Click empty wallpaper to reveal the desktop. Turn off to disable the mod
 - RequireDoubleClick: false
   $name: Require double-click
   $description: Require a double-click instead of a single click to peek. A single click still ends an active peek
@@ -88,7 +83,6 @@ namespace {
 // ---------------------------------------------------------------- settings
 
 struct Settings {
-    std::atomic<bool> peekOnDesktopClick{true};
     std::atomic<bool> requireDoubleClick{false};
     std::atomic<bool> pauseWhileFullscreen{true};
     std::atomic<bool> restoreAllOnAppSwitch{true};
@@ -97,8 +91,6 @@ struct Settings {
 Settings g_settings;
 
 void LoadSettings() {
-    g_settings.peekOnDesktopClick =
-        Wh_GetIntSetting(L"PeekOnDesktopClick") != 0;
     g_settings.requireDoubleClick =
         Wh_GetIntSetting(L"RequireDoubleClick") != 0;
     g_settings.pauseWhileFullscreen =
@@ -113,7 +105,6 @@ constexpr ULONGLONG kPostPeekGraceMs = 300;
 
 // Read from the desktop thread (subclass proc), written by the worker.
 std::atomic<bool> g_peeking{false};
-std::atomic<bool> g_unloading{false};
 
 // Touched only from the worker thread.
 ULONGLONG g_ignoreRestoreUntil = 0;
@@ -127,12 +118,9 @@ DWORD g_workerThreadId = 0;  // written once by CreateThread
 constexpr UINT WM_PEEK_STOP = WM_APP + 1;
 constexpr UINT WM_PEEK_TOGGLE = WM_APP + 2;
 
-// Click tracking for the subclass proc. The desktop windows live on
-// Explorer's desktop thread, but guard the shared state anyway; the
-// lock is never held across DefSubclassProc.
-CRITICAL_SECTION g_clickLock;
-bool g_clickLockInitialized = false;
-
+// Click tracking for the subclass proc. Only the desktop windows are
+// subclassed, and they live on Explorer's desktop thread, so this
+// state is only ever touched from that one thread.
 struct PendingDown {
     bool active = false;
     POINT screenPoint{};
@@ -143,6 +131,15 @@ struct PendingDown {
 };
 
 PendingDown g_pendingDown;
+
+// Captured in WM_MOUSEACTIVATE, which arrives before the click
+// activates the desktop: at WM_LBUTTONDOWN the desktop is already the
+// foreground window, so a full-screen app that was in front would no
+// longer be visible to GetForegroundWindow/SHQueryUserNotificationState.
+HWND g_foregroundAtActivate = nullptr;
+QUERY_USER_NOTIFICATION_STATE g_qunsAtActivate =
+    QUNS_ACCEPTS_NOTIFICATIONS;
+ULONGLONG g_activateTime = 0;
 bool g_hasLastClick = false;
 POINT g_lastClickPoint{};
 ULONGLONG g_lastClickTime = 0;
@@ -227,8 +224,9 @@ bool ToggleDesktop() {
 }
 
 // Was a full-screen app in front when the mouse went down? The state
-// is captured in the subclass proc at button-down, before the click
-// activates the desktop and the full-screen app loses the foreground.
+// is captured in the subclass proc at WM_MOUSEACTIVATE, before the
+// click activates the desktop and the full-screen app loses the
+// foreground.
 bool IsFullscreenAtDown(HWND foreground,
                         QUERY_USER_NOTIFICATION_STATE quns) {
     if (quns == QUNS_RUNNING_D3D_FULL_SCREEN ||
@@ -392,7 +390,6 @@ void FinishPendingClick() {
     PendingDown pending;
     bool fire = false;
     {
-        EnterCriticalSection(&g_clickLock);
         pending = g_pendingDown;
         g_pendingDown.active = false;
         if (pending.active) {
@@ -423,7 +420,6 @@ void FinishPendingClick() {
                 fire = !isSecondClick;
             }
         }
-        LeaveCriticalSection(&g_clickLock);
     }
     if (!pending.active || !fire) {
         return;
@@ -440,7 +436,15 @@ void FinishPendingClick() {
 
 LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR) {
-    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+    if (msg == WM_MOUSEACTIVATE &&
+        (HIWORD(lParam) == WM_LBUTTONDOWN ||
+         HIWORD(lParam) == WM_LBUTTONDBLCLK)) {
+        g_foregroundAtActivate = GetForegroundWindow();
+        if (FAILED(SHQueryUserNotificationState(&g_qunsAtActivate))) {
+            g_qunsAtActivate = QUNS_ACCEPTS_NOTIFICATIONS;
+        }
+        g_activateTime = GetTickCount64();
+    } else if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         // Modifier+click is a selection gesture; leave it alone.
         bool modifierHeld = GetKeyState(VK_CONTROL) < 0 ||
                             GetKeyState(VK_SHIFT) < 0 ||
@@ -464,14 +468,22 @@ LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                 pending.screenPoint = clientPoint;
                 ClientToScreen(hwnd, &pending.screenPoint);
                 pending.downTime = GetTickCount64();
-                pending.foregroundAtDown = GetForegroundWindow();
-                if (FAILED(SHQueryUserNotificationState(&pending.quns))) {
-                    pending.quns = QUNS_ACCEPTS_NOTIFICATIONS;
+                if (g_activateTime &&
+                    pending.downTime - g_activateTime <= 1000) {
+                    // The window that was in front before this click
+                    // activated the desktop.
+                    pending.foregroundAtDown = g_foregroundAtActivate;
+                    pending.quns = g_qunsAtActivate;
+                } else {
+                    pending.foregroundAtDown = GetForegroundWindow();
+                    if (FAILED(
+                            SHQueryUserNotificationState(&pending.quns))) {
+                        pending.quns = QUNS_ACCEPTS_NOTIFICATIONS;
+                    }
                 }
+                g_activateTime = 0;
                 pending.isDoubleClickEvent = msg == WM_LBUTTONDBLCLK;
-                EnterCriticalSection(&g_clickLock);
                 g_pendingDown = pending;
-                LeaveCriticalSection(&g_clickLock);
 
                 LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
                 // The list view runs its marquee loop while handling
@@ -480,7 +492,10 @@ LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                 // matching WM_LBUTTONUP may never reach us. If the
                 // button is still down (DefView), WM_LBUTTONUP below
                 // finishes the click instead.
-                if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+                // GetKeyState, not GetAsyncKeyState: the logical
+                // button state, correct with swapped mouse buttons
+                // and in sync with this thread's input queue.
+                if (GetKeyState(VK_LBUTTON) >= 0) {
                     FinishPendingClick();
                 }
                 return result;
@@ -542,8 +557,16 @@ void UnsubclassWindows() {
     }
 }
 
+bool IsDesktopParent(HWND hwnd) {
+    return hwnd && (ClassIs(hwnd, L"Progman") || ClassIs(hwnd, L"WorkerW"));
+}
+
 // The desktop windows can be re-created (e.g. wallpaper/display
-// changes); subclass the new ones as they appear.
+// changes); subclass the new ones as they appear. Only the desktop's
+// own windows: every folder view also has a SHELLDLL_DefView (and
+// sometimes a SysListView32), and subclassing those would both peek
+// from folder windows and leave a dangling subclass proc behind on
+// unload, since UnsubclassWindows only looks under Progman/WorkerW.
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t g_realCreateWindowExW = nullptr;
 
@@ -555,13 +578,16 @@ HWND WINAPI Hook_CreateWindowExW(DWORD dwExStyle, LPCWSTR lpClassName,
     HWND hwnd = g_realCreateWindowExW(dwExStyle, lpClassName, lpWindowName,
                                       dwStyle, x, y, width, height,
                                       hWndParent, hMenu, hInstance, lpParam);
-    if (hwnd && !g_unloading && lpClassName &&
+    if (hwnd && lpClassName &&
         !IS_INTRESOURCE(lpClassName)) {
         if (wcscmp(lpClassName, L"SHELLDLL_DefView") == 0) {
-            WindhawkUtils::SetWindowSubclassFromAnyThread(
-                hwnd, DesktopSubclassProc, 0);
+            if (IsDesktopParent(hWndParent)) {
+                WindhawkUtils::SetWindowSubclassFromAnyThread(
+                    hwnd, DesktopSubclassProc, 0);
+            }
         } else if (wcscmp(lpClassName, L"SysListView32") == 0 &&
-                   hWndParent && ClassIs(hWndParent, L"SHELLDLL_DefView")) {
+                   hWndParent && ClassIs(hWndParent, L"SHELLDLL_DefView") &&
+                   IsDesktopParent(GetAncestor(hWndParent, GA_PARENT))) {
             WindhawkUtils::SetWindowSubclassFromAnyThread(
                 hwnd, DesktopSubclassProc, 0);
         }
@@ -626,13 +652,6 @@ void StopWorker() {
 BOOL Wh_ModInit() {
     Wh_Log(L"Initializing");
     LoadSettings();
-    if (!g_settings.peekOnDesktopClick) {
-        Wh_Log(L"Peek on desktop click is off; mod inactive");
-        return FALSE;
-    }
-
-    InitializeCriticalSection(&g_clickLock);
-    g_clickLockInitialized = true;
 
     g_workerReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_workerReady) {
@@ -649,33 +668,32 @@ BOOL Wh_ModInit() {
     }
     WaitForSingleObject(g_workerReady, INFINITE);
 
-    if (!Wh_SetFunctionHook((void*)CreateWindowExW,
-                            (void*)Hook_CreateWindowExW,
-                            (void**)&g_realCreateWindowExW)) {
+    if (!WindhawkUtils::SetFunctionHook(CreateWindowExW,
+                                        Hook_CreateWindowExW,
+                                        &g_realCreateWindowExW)) {
         Wh_Log(L"Failed to hook CreateWindowExW");
         StopWorker();
         return FALSE;
     }
 
-    SubclassExistingWindows();
     Wh_Log(L"Active — click empty wallpaper to peek");
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    // After the CreateWindowExW hook is live, so a desktop window
+    // created in between can't be missed.
+    SubclassExistingWindows();
+}
+
 void Wh_ModUninit() {
-    g_unloading = true;
     UnsubclassWindows();
     StopWorker();
-    if (g_clickLockInitialized) {
-        DeleteCriticalSection(&g_clickLock);
-        g_clickLockInitialized = false;
-    }
     Wh_Log(L"Unloaded");
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    Wh_Log(L"Settings reloaded (desktop=%d doubleClick=%d)",
-           g_settings.peekOnDesktopClick.load() ? 1 : 0,
+    Wh_Log(L"Settings reloaded (doubleClick=%d)",
            g_settings.requireDoubleClick.load() ? 1 : 0);
 }
