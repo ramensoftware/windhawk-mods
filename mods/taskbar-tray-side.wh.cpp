@@ -10,7 +10,7 @@
 // @include         ShellExperienceHost.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion
+// @compilerOptions -lcomctl32 -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -1066,7 +1066,8 @@ namespace {
         int width,
         int height,
         int* outDesiredX,
-        FlyoutPlacementChange& change) {
+        FlyoutPlacementChange& change,
+        std::optional<bool> revealPolicy = std::nullopt) {
         if (width <= 0 || height <= 0) {
             return false;
         }
@@ -1092,8 +1093,8 @@ namespace {
 
         // ManagedWindowKind::ShellFlyout
         auto previousMonitor = GetPropW(hWnd, kFlyoutMonitor);
-        bool followTray = g_moveShellFlyouts.load(std::memory_order_relaxed) &&
-            ShouldPlaceOnLeft();
+        bool followTray = revealPolicy ? *revealPolicy && !g_unloading.load()
+            : g_moveShellFlyouts.load(std::memory_order_relaxed) && ShouldPlaceOnLeft();
         if (!followTray && !previousMonitor) {
             return false;
         }
@@ -1129,7 +1130,8 @@ namespace {
         return true;
     }
 
-    void RepositionManagedWindowIfNeeded(HWND hWnd, UINT extraSwpFlags = 0) {
+    void RepositionManagedWindowIfNeeded(HWND hWnd, UINT extraSwpFlags = 0,
+        std::optional<bool> revealPolicy = std::nullopt) {
         if (!hWnd || (GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) != 0) {
             return;
         }
@@ -1142,7 +1144,7 @@ namespace {
         int desiredX = rc.left;
         FlyoutPlacementChange change;
         if (!TryComputeManagedWindowX(hWnd, rc.left, rc.top, width, height,
-            &desiredX, change)) {
+            &desiredX, change, revealPolicy)) {
             change.Commit(hWnd);
             return;
         }
@@ -1169,6 +1171,185 @@ namespace {
                 // change or unload can observe and restore that position.
                 UINT flags = g_targetProcess == TargetProcess::Explorer ? SWP_ASYNCWINDOWPOS : 0;
                 RepositionManagedWindowIfNeeded(wnd, flags);
+            }
+        }
+    }
+
+    // Explorer reveals Notification Center; its own host receives the queued
+    // native moves. Ask the host to measure the panel at both of those points.
+    UINT NotificationCenterRevealMessage() {
+        static const UINT message = RegisterWindowMessageW(
+            L"Windhawk.taskbar-tray-side.NotificationCenterReveal");
+        return message;
+    }
+
+    // The shell host can resume before its settings-change callback runs.
+    // Explorer publishes the active preference on its own taskbar. Queued
+    // requests always read the latest value, including a later disable.
+    constexpr PCWSTR kFollowNotificationCenter = L"Windhawk.taskbar-tray-side.FollowNotificationCenter";
+
+    void PublishNotificationCenterPolicy() {
+        if (HWND taskbar = FindCurrentProcessTaskbarWnd()) {
+            if (g_moveShellFlyouts.load() && ShouldPlaceOnLeft()) {
+                SetPropW(taskbar, kFollowNotificationCenter, LongToHandle(1));
+            } else {
+                RemovePropW(taskbar, kFollowNotificationCenter);
+            }
+        }
+    }
+
+    bool IsActionCenterWindow(HWND wnd, DWORD* pid) {
+        WCHAR name[64]{};
+        DWORD tid = GetWindowThreadProcessId(wnd, pid);
+        return tid && !(GetWindowLongPtrW(wnd, GWL_STYLE) & WS_CHILD) &&
+            GetClassNameW(wnd, name, ARRAYSIZE(name)) &&
+            wcscmp(name, L"Windows.UI.Core.CoreWindow") == 0 &&
+            GetCoreWindowThreadRole(tid) == CoreWindowRole::ActionCenter;
+    }
+
+    bool IsNotificationCenterHost(HWND wnd, PCWSTR hostImage) {
+        DWORD pid = 0;
+        if (!IsActionCenterWindow(wnd, &pid)) return false;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return false;
+        WCHAR path[MAX_PATH];
+        DWORD length = ARRAYSIZE(path);
+        bool read = QueryFullProcessImageNameW(process, 0, path, &length);
+        CloseHandle(process);
+        PCWSTR slash = read ? wcsrchr(path, L'\\') : nullptr;
+        return slash && _wcsicmp(slash + 1, hostImage) == 0;
+    }
+
+    // The shell omits WM_WINDOWPOSCHANGING for queued moves, including moves
+    // posted while the cold panel is still 1 px. Let its host see delivery
+    // before Windows publishes the new full-size rectangle.
+    UINT NotificationCenterMoveFlags(HWND wnd, UINT flags, PCWSTR hostImage) {
+        constexpr UINT queuedMove = SWP_ASYNCWINDOWPOS | SWP_NOSENDCHANGING | SWP_NOSIZE;
+        if ((flags & (queuedMove | SWP_NOMOVE)) == queuedMove &&
+            g_moveShellFlyouts.load() && g_side.load() == TraySide::Left &&
+            !g_unloading.load() && IsNotificationCenterHost(wnd, hostImage)) {
+            flags &= ~SWP_NOSENDCHANGING;
+        }
+        return flags;
+    }
+
+    LRESULT CALLBACK NotificationCenterProc(HWND wnd, UINT message, WPARAM wParam,
+        LPARAM lParam, DWORD_PTR) {
+        HookScope scope;
+        if (message && message == NotificationCenterRevealMessage()) {
+            HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+            bool follow = taskbar && GetPropW(taskbar, kFollowNotificationCenter);
+            RepositionManagedWindowIfNeeded(wnd, 0, follow);
+            return 1;
+        }
+        bool external = !g_inWindowPos && !g_unloading.load();
+        LRESULT result = DefSubclassProc(wnd, message, wParam, lParam);
+        if (external && message == WM_WINDOWPOSCHANGING) {
+            auto* pos = reinterpret_cast<WINDOWPOS*>(lParam);
+            RECT current{};
+            if ((pos->flags & (SWP_NOMOVE | SWP_NOSIZE)) == SWP_NOSIZE &&
+                GetWindowRect(wnd, &current) && current.top == pos->y) {
+                int desired = pos->x;
+                FlyoutPlacementChange change;
+                if (TryComputeManagedWindowX(wnd, pos->x, pos->y,
+                        current.right - current.left, current.bottom - current.top, &desired, change) &&
+                    current.left == desired) {
+                    // The host already placed the sized panel. Keep it there
+                    // and remember the final native target for restoration.
+                    pos->x = desired;
+                    change.Commit(wnd);
+                }
+            }
+        } else if (external && message == WM_WINDOWPOSCHANGED &&
+                   !(reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOMOVE)) {
+            RepositionManagedWindowIfNeeded(wnd);
+        }
+        return result;
+    }
+
+    void ObserveNotificationCenter(HWND wnd, bool fromEngineThread = false) {
+        if (g_targetProcess != TargetProcess::ShellExperienceHost || g_unloading.load()) return;
+        DWORD pid = 0;
+        auto tid = GetWindowThreadProcessId(wnd, &pid);
+        if (pid != GetCurrentProcessId() || (!fromEngineThread && tid != GetCurrentThreadId())) return;
+        if (IsActionCenterWindow(wnd, &pid)) {
+            WindhawkUtils::SetWindowSubclassFromAnyThread(wnd, NotificationCenterProc, 0);
+        }
+    }
+
+    void UpdateNotificationCenterWindows(bool install) {
+        if (g_targetProcess != TargetProcess::ShellExperienceHost) return;
+        HWND wnd = nullptr;
+        while ((wnd = FindWindowExW(nullptr, wnd, L"Windows.UI.Core.CoreWindow", nullptr))) {
+            if (!IsTopLevelWindowOfCurrentProcess(wnd)) continue;
+            if (install) ObserveNotificationCenter(wnd, true);
+            else WindhawkUtils::RemoveWindowSubclassFromAnyThread(wnd, NotificationCenterProc);
+        }
+    }
+
+    // At cold start the host sizes a 1 px or zero-width placeholder. Its
+    // size-only call carries Explorer's destination even if the posted move
+    // hasn't reached the window. Use it only for a full-height panel whose
+    // proposed top and right edge match an actual monitor's work area.
+    bool IsColdNotificationCenterSize(HWND wnd, UINT flags, RECT const& old,
+        int x, int y, int width, int height) {
+        if (g_targetProcess != TargetProcess::ShellExperienceHost ||
+            (flags & (SWP_NOMOVE | SWP_NOSIZE)) != SWP_NOMOVE ||
+            (old.right - old.left > 1 && old.bottom - old.top > 1) ||
+            width <= 1 || height <= 1) return false;
+        MONITORINFO mi{sizeof(mi)};
+        HMONITOR monitor = MonitorFromPoint({x, y}, MONITOR_DEFAULTTONULL);
+        DWORD pid = 0;
+        return monitor && GetMonitorInfoW(monitor, &mi) && y == mi.rcWork.top &&
+            static_cast<int64_t>(x) + width == mi.rcWork.right &&
+            IsNotificationCenterHeight(height, mi) && IsActionCenterWindow(wnd, &pid) &&
+            pid == GetCurrentProcessId();
+    }
+
+    void RequestNotificationCenterPlacement(HWND wnd, PCWSTR hostImage = L"ShellExperienceHost.exe") {
+        RECT rc{};
+        MONITORINFO mi{};
+        if (!IsNotificationCenterHost(wnd, hostImage) || !GetWindowRect(wnd, &rc) ||
+            !GetMonitorInfoForRect(rc, &mi) || !IsNotificationCenterHeight(rc.bottom - rc.top, mi)) return;
+        PublishNotificationCenterPolicy();
+        auto monitor = MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST);
+        auto owner = GetPropW(wnd, kFlyoutMonitor);
+        bool left = g_moveShellFlyouts.load() && ShouldPlaceOnLeft() &&
+            GetTraySideForMonitor(monitor) == TraySide::Left;
+        if (left ? (rc.left == mi.rcWork.left && (!owner || owner == monitor)) : !owner) {
+            return;
+        }
+        // Only the host running this mod handles this pointer-free request.
+        // A suspended host must never hold up Explorer waiting for a reply.
+        UINT message = NotificationCenterRevealMessage();
+        DWORD_PTR result = 0;
+        if (!message) return;
+        if (!SendMessageTimeoutW(wnd, message, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &result)) {
+            PostMessageW(wnd, message, 0, 0);
+        } else if (!result && left) {
+            // After re-enabling, a suspended host can accept window messages
+            // before Windhawk has loaded this DLL. Its AfterInit places the
+            // existing panel. Give that first placement one bounded interval.
+            static std::atomic<HWND> lastUnobserved{nullptr};
+            if (lastUnobserved.exchange(wnd) != wnd) {
+                ULONGLONG until = GetTickCount64() + 275;
+                RECT current;
+                while (GetTickCount64() < until && !g_unloading.load() &&
+                       GetWindowRect(wnd, &current) && current.left == rc.left) {
+                    Sleep(8);
+                }
+            }
+        }
+    }
+
+    void NotifyExistingNotificationCenters() {
+        PublishNotificationCenterPolicy();
+        UINT message = NotificationCenterRevealMessage();
+        if (!message) return;
+        HWND wnd = nullptr;
+        while ((wnd = FindWindowExW(nullptr, wnd, L"Windows.UI.Core.CoreWindow", nullptr))) {
+            if (IsNotificationCenterHost(wnd, L"ShellExperienceHost.exe")) {
+                PostMessageW(wnd, message, 0, 0);
             }
         }
     }
@@ -1242,6 +1423,12 @@ namespace {
         int cy,
         UINT uFlags) {
         HookScope scope;
+        if (g_targetProcess == TargetProcess::Explorer && !g_inWindowPos) {
+            uFlags = NotificationCenterMoveFlags(hWnd, uFlags, L"ShellExperienceHost.exe");
+        }
+        if (!g_inWindowPos && (uFlags & SWP_NOMOVE) && !(uFlags & SWP_NOSIZE)) {
+            ObserveNotificationCenter(hWnd);
+        }
         // A cross-thread asynchronous request can take effect after settings
         // change or unload. Leave its coordinates and delivery to the caller.
         bool asynchronousShellMove = g_targetProcess != TargetProcess::Explorer &&
@@ -1268,6 +1455,10 @@ namespace {
                             (uFlags & SWP_NOSIZE) ? (rc.right - rc.left) : cx;
                         int targetH =
                             (uFlags & SWP_NOSIZE) ? (rc.bottom - rc.top) : cy;
+                        if (IsColdNotificationCenterSize(hWnd, uFlags, rc, X, Y, cx, cy)) {
+                            targetX = X;
+                            targetY = Y;
+                        }
                         int desiredX = targetX;
                         if (TryComputeManagedWindowX(hWnd, targetX, targetY,
                             targetW, targetH, &desiredX, change)) {
@@ -1333,6 +1524,7 @@ namespace {
     BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         HookScope scope;
         if (!g_inWindowPos && hWnd && nCmdShow != SW_HIDE) {
+            ObserveNotificationCenter(hWnd);
             RepositionManagedWindowIfNeeded(hWnd);
         }
         return ShowWindow_Original(hWnd, nCmdShow);
@@ -1346,6 +1538,9 @@ namespace {
         if (!g_inWindowPos && dwAttribute == DWMWA_CLOAK &&
             cbAttribute == sizeof(BOOL) && pvAttribute &&
             !(*static_cast<const BOOL*>(pvAttribute)) && hwnd) {
+            if (g_targetProcess == TargetProcess::Explorer) {
+                RequestNotificationCenterPlacement(hwnd);
+            }
             RepositionManagedWindowIfNeeded(hwnd);
         }
         return DwmSetWindowAttribute_Original(hwnd, dwAttribute, pvAttribute,
@@ -4233,8 +4428,10 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     Wh_Log(L">");
+    UpdateNotificationCenterWindows(true);
     if (g_targetProcess == TargetProcess::Explorer) {
         TryHookLoadedModules();
+        NotifyExistingNotificationCenters();
         KickTaskbars();
     }
     SyncExistingManagedWindows();
@@ -4251,6 +4448,7 @@ void Wh_ModSettingsChanged() {
             }
             RearmSettleTimerLocked();
         }
+        NotifyExistingNotificationCenters();
         KickTaskbars();
     }
     SyncExistingManagedWindows();
@@ -4270,6 +4468,7 @@ void Wh_ModBeforeUninit() {
         WaitForThreadpoolTimerCallbacks(g_settleTimer, TRUE);
     }
     if (g_targetProcess == TargetProcess::Explorer) {
+        NotifyExistingNotificationCenters();
         ClearNotifyRedirect();
         RestoreNotifyWindow();
     }
@@ -4288,6 +4487,12 @@ void Wh_ModUninit() {
     // bounded wait with callbacks still pointing into this DLL.
     UiDispatch::Stop();
     // A synchronous layout or symbol lookup can still be returning on another thread.
+    while (g_hookCalls.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
+    }
+    UpdateNotificationCenterWindows(false);
+    // A nested message pump can receive the removal request while a callback
+    // is returning through DefSubclassProc on that thread.
     while (g_hookCalls.load(std::memory_order_acquire) > 0) {
         Sleep(10);
     }
