@@ -4,7 +4,7 @@
 // @name:ru-RU      Настройка панели навигации Проводника
 // @description     Hide Home, Gallery, OneDrive and other entries, reorder items, hide individual dividers, and style the Windows 11 File Explorer navigation pane.
 // @description:ru-RU Скрывайте «Главная» (Home), «Галерея» (Gallery), OneDrive и другие пункты, меняйте их порядок, убирайте отдельные разделители и оформляйте панель навигации Проводника Windows 11.
-// @version         1.30
+// @version         1.31
 // @compilerOptions -lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -42,8 +42,15 @@ Explorer. Enable the options you want in **Settings**.
 * Enable **Hide item name tooltips** to suppress hover popups in the navigation pane.
 * Enable **Hide vertical scroll bar** to hide the bar in the navigation pane.
   You can still scroll with the mouse wheel or navigate with the keyboard.
-* **Start new tabs at the top of the navigation pane** is enabled by default.
-  It also applies to new windows. Switching tabs preserves their scroll positions.
+ * **Start new tabs at the top of the navigation pane** also applies to new
+   windows. Switching tabs preserves their scroll positions.
+ * **Remember manual scroll position** keeps the viewport steady during
+   background updates and lets Explorer reveal the folder you navigate to.
+ * **Reuse folder icons between tabs** reduces placeholder icon flicker.
+ * **Suppress provisional arrows on pinned folders** briefly skips drawing
+   arrows while Explorer checks for subfolders.
+ * **Open a new tab with middle-click anywhere on a row** extends Explorer's
+   middle-click behavior to the blank area of a navigation row.
 * Use **Hide first divider from the top** and **Hide second divider from the top** to control the first
   two lines from the top of the navigation pane. Scrolling and hiding a line
   with the mod do not change the numbering. For additional lines, enter the
@@ -208,11 +215,31 @@ windows. Reopen the windows after disabling the mod entirely.
   $name: Appearance
   $name:ru-RU: Оформление
 - interaction:
-    - startAtTop: true
+    - startAtTop: false
       $name: Start new tabs at the top of the navigation pane
       $name:ru-RU: Прокручивать панель вверх при открытии вкладки
       $description: Applies to new tabs and windows. You can scroll normally after opening them.
       $description:ru-RU: В новых вкладках и окнах список начинается с первого пункта. Затем его можно прокручивать как обычно.
+    - rememberScroll: false
+      $name: Remember manual scroll position
+      $name:ru-RU: Запоминать положение при ручной прокрутке
+      $description: Keeps the pane steady during background updates and lets Explorer reveal the folder you open.
+      $description:ru-RU: Сохраняет положение панели при фоновых обновлениях и позволяет Проводнику показать открытую папку.
+    - reuseIcons: false
+      $name: Reuse folder icons between tabs
+      $name:ru-RU: Использовать значки папок из других вкладок
+      $description: Reduces placeholder icon flicker when opening tabs.
+      $description:ru-RU: Уменьшает мигание временных значков при открытии вкладок.
+    - suppressProvisionalArrows: false
+      $name: Suppress provisional arrows on pinned folders
+      $name:ru-RU: Скрывать временные стрелки у закреплённых папок
+      $description: Briefly skips drawing arrows while Explorer checks for subfolders.
+      $description:ru-RU: Ненадолго скрывает стрелки, пока Проводник проверяет наличие подпапок.
+    - fullRowMiddleClick: false
+      $name: Open a new tab with middle-click anywhere on a row
+      $name:ru-RU: Открывать вкладку средним кликом по всей строке
+      $description: Also accepts clicks in the blank area of a folder row.
+      $description:ru-RU: Средний клик по свободному месту в строке папки тоже открывает вкладку.
     - hideScrollBar: false
       $name: Hide vertical scroll bar
       $name:ru-RU: Скрыть вертикальную полосу прокрутки
@@ -223,8 +250,8 @@ windows. Reopen the windows after disabling the mod entirely.
       $name:ru-RU: Скрыть подсказки с полными названиями пунктов
       $description: Hides the popup that shows a clipped name in full when you hover over it.
       $description:ru-RU: При наведении на обрезанное название подсказка с полным текстом не появится.
-  $name: Scrolling and tooltips
-  $name:ru-RU: Прокрутка и подсказки
+  $name: Navigation pane behavior
+  $name:ru-RU: Поведение панели навигации
 */
 // ==/WindhawkModSettings==
 
@@ -275,6 +302,20 @@ struct RowEffects {
     bool operator==(const RowEffects&) const = default;
 };
 
+struct PaneInteraction {
+    bool startAtTop = false;
+    bool rememberScroll = false;
+    bool reuseIcons = false;
+    bool suppressProvisionalArrows = false;
+    bool fullRowMiddleClick = false;
+
+    bool Any() const {
+        return startAtTop || rememberScroll || reuseIcons ||
+               suppressProvisionalArrows || fullRowMiddleClick;
+    }
+    bool operator==(const PaneInteraction&) const = default;
+};
+
 struct Settings {
     Rules hidden;
     std::vector<std::wstring> order;
@@ -283,14 +324,15 @@ struct Settings {
     bool hideItemTooltips = false;
     bool hideFirstDivider = false;
     bool hideSecondDivider = false;
-    bool startAtTop = false;
+    PaneInteraction interaction;
     int fontSize = 0;
     RowEffects rows;
     bool hidePins = false;
     bool hideScrollBar = false;
 
     bool HasCustomization() const {
-        return startAtTop || fontSize || rows.Any() || hidePins || hideScrollBar || hideItemTooltips || HasEntryRules() || HasDividerRules();
+        return interaction.Any() || fontSize || rows.Any() || hidePins ||
+               hideScrollBar || hideItemTooltips || HasEntryRules() || HasDividerRules();
     }
 
     bool HasEntryRules() const {
@@ -330,7 +372,8 @@ NamespaceCustomDraw g_namespaceCustomDraw;
 NamespaceDrawDivider g_namespaceDrawDivider;
 thread_local HWND g_customDrawTree;
 HMODULE g_explorerFrame;
-bool g_triedNamespaceHooks;
+bool g_triedDrawingHooks;
+bool g_triedItemIdHooks;
 bool g_repaintOnUnload;
 
 bool EqualText(Text first, Text second) {
@@ -469,7 +512,13 @@ std::shared_ptr<const Settings> ReadSettings() {
     }
     settings->hidePins = Wh_GetIntSetting(L"appearance.hidePins") != 0;
     settings->hideScrollBar = Wh_GetIntSetting(L"interaction.hideScrollBar") != 0;
-    settings->startAtTop = Wh_GetIntSetting(L"interaction.startAtTop") != 0;
+    settings->interaction = {
+        .startAtTop = Wh_GetIntSetting(L"interaction.startAtTop") != 0,
+        .rememberScroll = Wh_GetIntSetting(L"interaction.rememberScroll") != 0,
+        .reuseIcons = Wh_GetIntSetting(L"interaction.reuseIcons") != 0,
+        .suppressProvisionalArrows = Wh_GetIntSetting(L"interaction.suppressProvisionalArrows") != 0,
+        .fullRowMiddleClick = Wh_GetIntSetting(L"interaction.fullRowMiddleClick") != 0,
+    };
     return settings->HasCustomization() ? settings : nullptr;
 }
 
@@ -692,10 +741,14 @@ struct PaneState {
     unsigned updateDepth = 0;
     bool repaintDeferred = false;
     bool customizeLayout = false;
+    PaneInteraction interaction;
+    bool painting = false;
+    ULONGLONG provisionalArrowsUntil = 0;
     ULONGLONG keepTopUntil = 0;
     int manualScroll = -1;
     bool restoreManualScroll = false;
     bool redrawSuspended = false;
+    bool revealCaretOnRedraw = false;
 };
 
 std::mutex g_trackingMutex;
@@ -1153,6 +1206,27 @@ void ReuseIcons(HWND tree, TVITEMW& item) {
     }
 }
 
+constexpr UINT kProvisionalArrowDelayMs = 250;
+constexpr ULONGLONG kProvisionalArrowDelayFinished = 1;
+const UINT_PTR kProvisionalArrowTimer = reinterpret_cast<UINT_PTR>(&kProvisionalArrowDelayMs);
+
+void EndProvisionalArrowDelay(HWND tree, PaneState& state) {
+    if (state.provisionalArrowsUntil > kProvisionalArrowDelayFinished) {
+        KillTimer(tree, kProvisionalArrowTimer);
+        InvalidateRect(tree, nullptr, FALSE);
+    }
+    state.provisionalArrowsUntil = kProvisionalArrowDelayFinished;
+}
+
+bool DelayProvisionalArrow(HWND tree, PaneState& state) {
+    const auto now = GetTickCount64();
+    if (!state.provisionalArrowsUntil &&
+        SetTimer(tree, kProvisionalArrowTimer, kProvisionalArrowDelayMs, nullptr)) {
+        state.provisionalArrowsUntil = now + kProvisionalArrowDelayMs;
+    }
+    return now < state.provisionalArrowsUntil;
+}
+
 LRESULT CALLBACK TrackNamespace(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
                                 UINT_PTR id, DWORD_PTR) {
     if (message == WM_NCDESTROY) {
@@ -1169,18 +1243,20 @@ LRESULT CALLBACK TrackNamespace(HWND window, UINT message, WPARAM wParam, LPARAM
     const bool queryingChildren = (item.mask & TVIF_CHILDREN) != 0;
     auto result = DefSubclassProc(window, message, wParam, lParam);
     HWND tree = reinterpret_cast<HWND>(id);
-    if (queryingIcons) ReuseIcons(tree, item);
+    auto* state = State(tree);
+    if (!state) return result;
+    if (queryingIcons && state->interaction.reuseIcons) ReuseIcons(tree, item);
 
-    // Explorer optimistically reports children while it looks up the folder
-    // asynchronously. A pinned shortcut with no actual children should have
-    // no button until the shell supplies the real child count via TVM_SETITEM.
-    if (queryingChildren && item.cChildren == 1 && (item.mask & TVIF_DI_SETITEM) &&
+    // Hide the provisional button only for painting and only briefly. The
+    // shell may never send TVM_SETITEM for a folder it confirms has children.
+    if (state->interaction.suppressProvisionalArrows && state->painting &&
+        queryingChildren && item.cChildren == 1 && (item.mask & TVIF_DI_SETITEM) &&
         !(GetWindowLongPtrW(tree, GWL_STYLE) & TVS_CHECKBOXES) &&
         (TreeView_GetItemState(tree, item.hItem, TVIS_STATEIMAGEMASK) &
          TVIS_STATEIMAGEMASK) == INDEXTOSTATEIMAGEMASK(1) &&
-        !RelatedItem(tree, TVGN_CHILD, item.hItem)) {
-        // I_CHILDRENAUTO is nonzero on the first callback and can itself
-        // produce a one-frame button before the control caches the result.
+        !RelatedItem(tree, TVGN_CHILD, item.hItem) && DelayProvisionalArrow(tree, *state)) {
+        // Keep the callback active so the next native query can restore the button.
+        item.mask &= ~TVIF_DI_SETITEM;
         item.cChildren = 0;
     }
     return result;
@@ -1269,12 +1345,24 @@ void RestorePaneScroll(HWND tree, PaneState& state) {
 LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam,
                            UINT_PTR id, DWORD_PTR data) {
     auto& state = *reinterpret_cast<PaneState*>(data);
+    if (message == WM_TIMER && wParam == kProvisionalArrowTimer) {
+        if (state.provisionalArrowsUntil > kProvisionalArrowDelayFinished &&
+            GetTickCount64() >= state.provisionalArrowsUntil) {
+            EndProvisionalArrowDelay(tree, state);
+        }
+        return 0;
+    }
     const bool scrolling = ScrollInput(message);
+    if (state.provisionalArrowsUntil > kProvisionalArrowDelayFinished &&
+        (scrolling || PaneInput(message) || message == TVM_EXPAND)) {
+        EndProvisionalArrowDelay(tree, state);
+    }
     if (scrolling || PaneInput(message)) {
         state.keepTopUntil = 0;
         state.manualScroll = -1;
         state.restoreManualScroll = false;
-        if (scrolling) {
+        state.revealCaretOnRedraw = false;
+        if (scrolling && state.interaction.rememberScroll) {
             // Native scrolling may paint synchronously. Let it finish before
             // remembering the new position, even during the startup period.
             auto result = DefSubclassProc(tree, message, wParam, lParam);
@@ -1282,7 +1370,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             return result;
         }
     }
-    if (message == WM_MBUTTONDOWN) {
+    if (state.interaction.fullRowMiddleClick && message == WM_MBUTTONDOWN) {
         return DefSubclassProc(tree, message, wParam, MiddleClickPosition(tree, lParam));
     }
     if (state.keepTopUntil && GetTickCount64() >= state.keepTopUntil) {
@@ -1291,12 +1379,13 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
     if (message == WM_SETREDRAW) state.redrawSuspended = !wParam;
     const bool sort = message == TVM_SORTCHILDREN || message == TVM_SORTCHILDRENCB;
     if (state.manualScroll >= 0 && message == TVM_SELECTITEM &&
-        (wParam & 0xff) == TVGN_CARET && lParam && !state.redrawSuspended &&
-        !state.updateDepth && !state.restoreManualScroll && !UpdatePending(tree) &&
+        (wParam & 0xff) == TVGN_CARET && lParam && !state.updateDepth &&
         reinterpret_cast<HTREEITEM>(lParam) != TreeView_GetSelection(tree)) {
-        // Explicit navigation to another folder can reveal its new selection.
+        // Explorer can expand the parent before selecting the opened folder.
+        // That pending restoration must not undo the new caret's scroll.
         state.manualScroll = -1;
         state.restoreManualScroll = false;
+        state.revealCaretOnRedraw = state.redrawSuspended;
     }
     if (state.keepTopUntil || state.manualScroll >= 0) {
         if (sort || message == TVM_EXPAND || message == TVM_SELECTITEM ||
@@ -1318,6 +1407,16 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
         // WM_PAINT. Mark them invalid before it can copy the old rows to the
         // new positions. Leave Explorer's redraw enable/disable pair intact.
         InvalidateRect(tree, nullptr, FALSE);
+    }
+    if (message == WM_SETREDRAW && wParam && std::exchange(state.revealCaretOnRedraw, false)) {
+        // Selecting a folder with redraw off may leave the caret offscreen.
+        const auto result = DefSubclassProc(tree, message, wParam, lParam);
+        if (State(tree) == &state) {
+            if (auto caret = TreeView_GetSelection(tree)) {
+                DefSubclassProc(tree, TVM_ENSUREVISIBLE, 0, reinterpret_cast<LPARAM>(caret));
+            }
+        }
+        return result;
     }
     // A message loop that bypasses DispatchMessageW must still finish the batch.
     if (message == g_applyMessage && (wParam == 0 || wParam == kRefreshBeforeUpdate)) {
@@ -1423,6 +1522,13 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             InvalidateRect(tree, &dirty, FALSE);
         }
     }
+    if (state.interaction.suppressProvisionalArrows &&
+        (message == WM_PAINT || message == WM_PRINTCLIENT)) {
+        const bool previous = std::exchange(state.painting, true);
+        const auto result = DefSubclassProc(tree, message, wParam, lParam);
+        if (State(tree) == &state) state.painting = previous;
+        return result;
+    }
     if (message == WM_NCCALCSIZE && state.hideScrollBar &&
         (GetWindowLongPtrW(tree, GWL_STYLE) & WS_VSCROLL)) {
         // Both forms of WM_NCCALCSIZE start with the proposed window rect.
@@ -1453,7 +1559,8 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             }
         }
         const auto result = DispatchTreeChange(tree, state, message, wParam, lParam);
-        if (result && message == TVM_SETITEMW && lParam && !g_layoutWrite) {
+        if (state.interaction.reuseIcons && result && message == TVM_SETITEMW &&
+            lParam && !g_layoutWrite) {
             RememberIcons(tree, *reinterpret_cast<const TVITEMW*>(lParam));
         }
         // A delayed sort can scroll the caret into view without WM_PAINT.
@@ -1480,6 +1587,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             g_trackedTrees.erase(tree);
         }
         RemovePropW(tree, kPaneState);
+        EndProvisionalArrowDelay(tree, state);
         RemoveWindowSubclass(GetParent(tree), TrackNamespace, reinterpret_cast<UINT_PTR>(tree));
         RemoveWindowSubclass(tree, TrackTree, id);
         if (state.originalPins) {
@@ -1539,22 +1647,43 @@ PaneState* EnsureState(HWND tree) {
         RemovePropW(tree, kPaneState);
         return nullptr;
     }
-    SetWindowSubclass(GetParent(tree), TrackNamespace, reinterpret_cast<UINT_PTR>(tree), 0);
     g_trackedTrees.insert(tree);
     return state.release();
+}
+
+void ApplyInteraction(HWND tree, PaneState& state, const PaneInteraction& interaction) {
+    const auto previous = std::exchange(state.interaction, interaction);
+    if (!interaction.startAtTop) state.keepTopUntil = 0;
+    if (!interaction.rememberScroll) {
+        state.manualScroll = -1;
+        state.restoreManualScroll = false;
+        state.revealCaretOnRedraw = false;
+    }
+    if (previous.suppressProvisionalArrows != interaction.suppressProvisionalArrows) {
+        EndProvisionalArrowDelay(tree, state);
+        state.provisionalArrowsUntil = 0;
+        InvalidateRect(tree, nullptr, FALSE);
+    }
+    HWND parent = GetParent(tree);
+    const auto id = reinterpret_cast<UINT_PTR>(tree);
+    if (interaction.reuseIcons || interaction.suppressProvisionalArrows) {
+        SetWindowSubclass(parent, TrackNamespace, id, 0);
+    } else if (previous.reuseIcons || previous.suppressProvisionalArrows) {
+        RemoveWindowSubclass(parent, TrackNamespace, id);
+    }
+    if (interaction.reuseIcons && !previous.reuseIcons) RememberVisibleIcons(tree);
 }
 
 void ApplySettings(HWND tree, const Settings& settings) {
     auto* state = State(tree);
     if (!state && settings.HasCustomization()) {
         state = EnsureState(tree);
-        if (state) RememberVisibleIcons(tree);
     }
     if (!state) {
         return;
     }
     TreePaintGuard guard(tree, *state);
-    if (!settings.startAtTop) state->keepTopUntil = 0;
+    ApplyInteraction(tree, *state, settings.interaction);
     state->customizeLayout = settings.HasEntryRules() || settings.HasDividerRules();
     std::erase_if(state->movedDividers, [&](auto& entry) {
         if (std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
@@ -1942,26 +2071,34 @@ void WINAPI NamespaceDrawDividerHook(void* control, HDC dc, HTREEITEM item) {
     g_namespaceDrawDivider(control, dc, item);
 }
 
-void EnsureNamespaceHooks() {
-    if (g_triedNamespaceHooks) {
-        return;
+void EnsureNamespaceHooks(const Settings& settings) {
+    const bool needDrawing = !g_triedDrawingHooks &&
+        (settings.rows.Any() || settings.hidePins || settings.HasDividerRules() ||
+         !settings.hidden.empty());
+    const bool needItemId = !g_triedItemIdHooks &&
+        (settings.interaction.reuseIcons || settings.HasEntryRules() || settings.HasDividerRules());
+    if (!needDrawing && !needItemId) return;
+    g_triedDrawingHooks |= needDrawing;
+    g_triedItemIdHooks |= needItemId;
+    if (!g_explorerFrame) {
+        g_explorerFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
-    g_triedNamespaceHooks = true;
-    g_explorerFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
-                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!g_explorerFrame) {
         Wh_Log(L"ExplorerFrame.dll is unavailable for navigation pane customization");
         return;
     }
 
     // The custom draw callback identifies the window even with a buffered DC.
-    const WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
+    const WindhawkUtils::SYMBOL_HOOK drawingHooks[] = {
         {{L"private: __int64 __cdecl CNscTree::_OnCDNotify("
           L"struct tagNMCUSTOMDRAWINFO *)"},
          &g_namespaceCustomDraw, NamespaceCustomDrawHook, true},
         {{L"private: void __cdecl CNscTree::DrawDivider("
           L"struct HDC__ *,struct _TREEITEM *)"},
          &g_namespaceDrawDivider, NamespaceDrawDividerHook, true},
+    };
+    const WindhawkUtils::SYMBOL_HOOK itemIdHooks[] = {
         {{L"private: struct _ITEMIDLIST_ABSOLUTE * __cdecl "
           L"CNscTree::_GetFullIDList(struct HWND__ *,struct _TREEITEM *)"},
          &g_fullIdList, nullptr, true},
@@ -1969,9 +2106,11 @@ void EnsureNamespaceHooks() {
           L"struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
          &g_namespaceWndProc, NamespaceWndProcHook, true},
     };
-    if (!WindhawkUtils::HookSymbols(g_explorerFrame, explorerFrameDllHooks,
-                                   std::size(explorerFrameDllHooks)) ||
-        !Wh_ApplyHookOperations()) {
+    const bool drawingReady = !needDrawing ||
+        WindhawkUtils::HookSymbols(g_explorerFrame, drawingHooks, std::size(drawingHooks));
+    const bool itemIdReady = !needItemId ||
+        WindhawkUtils::HookSymbols(g_explorerFrame, itemIdHooks, std::size(itemIdHooks));
+    if (!Wh_ApplyHookOperations() || !drawingReady || !itemIdReady) {
         Wh_Log(L"Explorer namespace hooks are unavailable");
     }
 }
@@ -1984,18 +2123,21 @@ LRESULT WINAPI SendMessageHook(HWND hwnd,
     if (result && ChangesEntries(message)) {
         DWORD lastError = GetLastError();
         const auto settings = CurrentSettings();
-        if (!State(hwnd) && (settings || message == TVM_INSERTITEMW) &&
+        if (settings && !State(hwnd) &&
             AffectsCustomizedEntries(hwnd, message, lParam, result)) {
             // Only arm a newly created tree. Reapplying settings, refreshing
             // an existing tab or switching back to it must retain its position.
-            if (message == TVM_INSERTITEMW &&
+            const auto& interaction = settings->interaction;
+            if ((interaction.startAtTop || interaction.reuseIcons ||
+                 interaction.suppressProvisionalArrows) && message == TVM_INSERTITEMW &&
                 GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
                 TreeView_GetCount(hwnd) == 1) {
-                if (auto* state = EnsureState(hwnd); state && settings && settings->startAtTop) {
-                    state->keepTopUntil = kAwaitingFirstRow;
+                if (auto* state = EnsureState(hwnd)) {
+                    if (interaction.startAtTop) state->keepTopUntil = kAwaitingFirstRow;
+                    ApplyInteraction(hwnd, *state, interaction);
                 }
             }
-            if (settings) QueueUpdate(hwnd);
+            QueueUpdate(hwnd);
         }
         SetLastError(lastError);
     }
@@ -2015,9 +2157,7 @@ bool ApplyQueuedUpdate(HWND tree, bool refresh) {
         if (const auto settings = CurrentSettings()) {
             ApplySettings(tree, *settings);
         } else if (State(tree)) {
-            ApplySettings(tree, Settings{});
-        } else {
-            EnsureState(tree);
+            SendMessageW(tree, g_applyMessage, kDetachTree, 0);
         }
     }
     return true;
@@ -2081,8 +2221,7 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     auto settings = ReadSettings();
-    // Icon reuse also needs the namespace ID hooks with default settings.
-    EnsureNamespaceHooks();
+    if (settings) EnsureNamespaceHooks(*settings);
     std::shared_ptr<const Settings> previous;
     {
         std::lock_guard lock(g_settingsMutex);
@@ -2091,9 +2230,7 @@ void Wh_ModAfterInit() {
     const Settings empty{};
     const Settings& before = previous ? *previous : empty;
     const Settings& after = settings ? *settings : empty;
-    if (!previous && !settings) {
-        UpdateOpenWindows(WindowUpdate::Apply);
-    } else if (HideRulesRemoved(before, settings.get())) {
+    if (HideRulesRemoved(before, settings.get())) {
         UpdateOpenWindows(WindowUpdate::Refresh);
     } else if ((after.HasEntryRules() || before.HasOrderRules()) &&
                (before.hidden != after.hidden || before.order != after.order ||
@@ -2101,7 +2238,7 @@ void Wh_ModAfterInit() {
         UpdateOpenWindows(WindowUpdate::Apply);
     }
     if (before.fontSize != after.fontSize || before.rows != after.rows || before.hidePins != after.hidePins || before.hideItemTooltips != after.hideItemTooltips ||
-        before.hideScrollBar != after.hideScrollBar || before.startAtTop != after.startAtTop) {
+        before.hideScrollBar != after.hideScrollBar || before.interaction != after.interaction) {
         UpdateOpenWindows(WindowUpdate::Apply);
     }
     if (before.hideFirstDivider != after.hideFirstDivider ||
