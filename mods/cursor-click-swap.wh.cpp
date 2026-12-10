@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.4.1
+// @version         0.4.2
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -72,13 +72,14 @@ over a window that runs as administrator).
     While a selected mouse button is held, show the cursors with light and dark colors
     swapped. While this is on, Scheme A and Scheme B are ignored. Turn it off to use the
     scheme pair instead.
-- schemeA: Moga-White-Free
+- schemeA: ""
   $name: Scheme A
   $description: >-
     One scheme of the pair (used when Invert is off). Name of an installed cursor scheme,
     as in Mouse settings (built-in ones without "(system scheme)"). While the active
-    scheme is B, holding the button shows A.
-- schemeB: Moga-Dark-Free
+    scheme is B, holding the button shows A. Empty by default: enter both names to use
+    the scheme pair.
+- schemeB: ""
   $name: Scheme B
   $description: >-
     The other scheme of the pair (used when Invert is off). While the active scheme is A,
