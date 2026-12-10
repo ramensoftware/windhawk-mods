@@ -2,12 +2,199 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-10T15:02:06.000Z</updated>
+    <updated>2026-12-10T16:04:43.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[MultiWM Companion 0.5.1]]></title>
+        <id>https://windhawk.net/mods/multiwm-companion#c52fab26f8cbd62f50e7996de9fe385b5ec2edcb</id>
+        <link href="https://windhawk.net/mods/multiwm-companion"/>
+        <updated>2026-12-10T16:04:43.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Requires MultiWM 1.18.1.</strong> Update both mods together; Companion 0.4.0
+works only with MultiWM 1.17.0. See the version chart in the mod's readme.</li>
+</ul>
+<p><strong>New</strong></p>
+<ul>
+<li><strong>Disable Minimum Size for Windows</strong> lets chosen windows shrink below their
+app's minimum.</li>
+<li>Apps can't replace MultiWM's border colors.</li>
+</ul>
+<p><strong>Changes</strong></p>
+<ul>
+<li>New windows stay where MultiWM puts them, also when the app restores its
+saved position late.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Minor bug fixes and improvements.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MultiWM 1.18.1]]></title>
+        <id>https://windhawk.net/mods/multiwm#76072a38ecd798633866c3d6fc1e99898af751e8</id>
+        <link href="https://windhawk.net/mods/multiwm"/>
+        <updated>2026-12-10T16:04:37.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Update MultiWM Companion to 0.5.1 together with this version.</strong> The two mods
+share data in a new format; an older companion gives no placement hints.</li>
+<li><strong>Window rules moved to a new Window Rules section.</strong> Old rules still work
+until 1.19; the tray menu's Convert Old Window Rules saves them in the new
+format.</li>
+</ul>
+<p><strong>New</strong></p>
+<ul>
+<li><strong>Window Rules</strong> match by app, class or title (regex too), and can float,
+tile, move, maximize, minimize or close windows, or keep them on top.</li>
+<li><strong>Border colors</strong> for the focused window and pinned windows.</li>
+<li><strong>Pause tiling</strong> per workspace with Alt+U.</li>
+<li><strong>Arrow key shortcuts</strong> (off by default) and <strong>Close Focused Window</strong>.</li>
+<li>Pinned windows float, and stay on top.</li>
+<li>The tray icon can be hidden.</li>
+</ul>
+<p><strong>Changes</strong></p>
+<ul>
+<li>Floating windows are held in place and retried when the app is busy, as
+tiled windows are.</li>
+<li>A window floated at its own size keeps the size the app gives it.</li>
+<li>Switching to Floating leaves windows without a saved spot where they are.</li>
+</ul>
+<p><strong>Fixes and improvements</strong></p>
+<ul>
+<li>Rule actions on a minimized window take effect when it is restored.</li>
+<li>Minor bug fixes and improvements.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.0]]></title>
+        <id>https://windhawk.net/mods/overhaulded-desktop-grid#8b882f0182cdc334148fd569e15e6c4548bfd121</id>
+        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
+        <updated>2026-12-10T16:04:31.000Z</updated>
+        <content type="html"><![CDATA[<h1>Overhaulded Desktop Grid</h1>
+<p>A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.</p>
+<p>Overhaulded Desktop Grid introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.</p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png" alt="Overhaulded Desktop Grid"></p>
+<p><strong>Designed to make the Windows desktop feel more responsive, organized, and alive.</strong></p>
+<hr>
+<h2>Features</h2>
+<h3>Desktop Grid</h3>
+<p>An interactive grid that enhances the desktop icon arrangement experience.</p>
+<ul>
+<li>Fixed grid that remains independent of the dragged icon.</li>
+<li>Dynamic cell highlighting based on cursor proximity.</li>
+<li>Visual feedback for folder and occupied cells.</li>
+<li>Support for dragging multiple selected icons while preserving their relative positions.</li>
+</ul>
+<h3>Icon Settling</h3>
+<p>Smooth animations that help desktop icons settle into their new positions.</p>
+<ul>
+<li>Animated icon repositioning.</li>
+<li>Approximately 60 FPS animation target.</li>
+<li>Configurable animation duration and frame rate.</li>
+<li>Designed to preserve the native Windows desktop interaction model.</li>
+</ul>
+<h3>Visual Effects</h3>
+<p>Subtle visual details that give the desktop a more refined appearance.</p>
+<ul>
+<li>Translucent grid cells.</li>
+<li>Folder and occupied-cell highlighting.</li>
+<li>Subtle icon tilt during dragging.</li>
+<li>Smooth visual transitions.</li>
+</ul>
+<hr>
+<h2>Preview</h2>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Icon_Drag.webp" alt="Desktop Grid preview"></p>
+<p><strong>Icon Dragging</strong></p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Colorsheme.png" alt="Color Scheme preview"></p>
+<p><strong>Color Scheme</strong></p>
+<ul>
+<li>🟥 <strong>Red:</strong> Recycle Bin</li>
+<li>🟨 <strong>Yellow:</strong> Cell occupied by a folder</li>
+<li>🟦 <strong>Blue:</strong> Cell occupied by another item</li>
+</ul>
+<hr>
+<h2>License</h2>
+<p>See the <a href="https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main/LICENSE">LICENSE</a> file for the complete license text.</p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Anothershit.gif" alt="TheFirstLastLarp"></p>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Voicemeeter Auto Output Select 1.0.0]]></title>
+        <id>https://windhawk.net/mods/voicemeeter-auto-output-select#a70b7945c8b5b7306de3c2a43fba3cae53ddc694</id>
+        <link href="https://windhawk.net/mods/voicemeeter-auto-output-select"/>
+        <updated>2026-12-10T16:04:25.000Z</updated>
+        <content type="html"><![CDATA[<h1>Voicemeeter Auto Output Select</h1>
+<p>Automatically detects when audio devices assigned to Voicemeeter hardware
+outputs (<code>A1</code> through <code>A5</code>) disconnect and reconnect, and restores each
+returned device in its original output slot <strong>without restarting the entire
+Voicemeeter audio engine</strong>.</p>
+<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select/main/preview.webp" alt="Before and after automatic reconnection in Voicemeeter"></p>
+<h2>Why this mod exists</h2>
+<p>In Voicemeeter (Standard, Banana, and Potato), when a physical audio output
+such as 3.5mm headphones, a USB DAC, or a Bluetooth headset disconnects and
+reconnects, the output label turns red and stops outputting audio even after
+Windows restores the device.</p>
+<p>Without this mod, you must either:</p>
+<ul>
+<li>Manually click the bus (<code>A1</code>-<code>A5</code>), wait for the device to appear, confirm
+<code>&quot;This device is already selected. Do You want to Remove this selection ?&quot;</code>,
+and re-select the device again, or</li>
+<li>Enable Voicemeeter's built-in <strong>Auto Restart Audio Engine</strong>, which tears down
+and restarts every bus, virtual input, and VBAN stream at once.</li>
+</ul>
+<p>This mod automates only the per-bus clear-and-reselect workflow for the specific
+bus whose device returned, leaving all other active hardware outputs, inputs,
+and virtual buses uninterrupted.</p>
+<h2>Key Features</h2>
+<ul>
+<li><strong>Zero Full Engine Restarts:</strong> Never invokes <code>Command.Restart</code>. Only the
+specific hardware output bus whose device reconnected is cleared and
+re-selected.</li>
+<li><strong>Event-Driven Detection:</strong> Uses Windows Core Audio <code>IMMNotificationClient</code>
+and <code>WM_DEVICECHANGE</code> device notifications so steady-state monitoring stays
+idle, waking briefly every 3 s only while waiting for Voicemeeter to start.</li>
+<li><strong>Supports All Voicemeeter Editions:</strong> Automatically adapts to Voicemeeter
+Standard (<code>A1</code>), Banana (<code>A1</code>-<code>A3</code>), and Potato (<code>A1</code>-<code>A5</code>), including
+32-bit, 64-bit, and Chroma executables.</li>
+<li><strong>All Driver Types Supported:</strong> Works with <code>WDM (WASAPI)</code>, <code>KS</code>, <code>MME</code>, and
+<code>ASIO</code> output selections using Voicemeeter Remote API (<code>VoicemeeterRemote</code>).</li>
+<li><strong>Smart WDM Health Recovery:</strong> For WDM outputs, checks whether Voicemeeter
+holds an active WASAPI session on the device. If a device was already plugged
+back in while stuck dead/red in Voicemeeter, it is detected and reconnected
+without touching healthy buses.</li>
+<li><strong>Settle Delay &amp; User Override Respect:</strong> Waits for Bluetooth/USB drivers to
+stabilize before re-selecting, and aborts recovery if you manually cleared or
+changed that bus to a different device.</li>
+</ul>
+<hr>
+<h3>Source Code &amp; Support</h3>
+<p>Source code, issue tracker, and documentation:
+<a href="https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select">GitHub Repository</a></p>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2.1]]></title>
         <id>https://windhawk.net/mods/icon-viewer-properties#e97b830c4fdfa4a90f54ea69ed0d0a7ef5c358b7</id>
@@ -507,221 +694,6 @@ the chosen side, and the badge must fit within the selected control.</p>
         <author>
             <name>HHeitlager</name>
             <uri>https://github.com/hheitlager</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Theme Sync 0.5.1]]></title>
-        <id>https://windhawk.net/mods/cursor-theme-sync#8ddee4de143743b244cfc5545e3d85bc7cb11042</id>
-        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
-        <updated>2026-12-08T21:03:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Cursor Theme Sync</h1>
-<p>Changes the system cursors with the Windows app theme:</p>
-<ul>
-<li>Dark: the cursors of the cursor scheme named in the &quot;Dark cursor scheme&quot; setting.
-The default is the built-in &quot;Windows Black&quot; scheme.</li>
-<li>Light: the cursor scheme named in the &quot;Light cursor scheme&quot; setting. If that setting is
-empty (the default), the cursor scheme selected in Windows Mouse settings.</li>
-</ul>
-<h2>Choosing your own cursors</h2>
-<p>Any cursor scheme that is installed in Windows can be used, for dark and for light. Install the cursor set the
-usual way (right click on its <code>.inf</code> &gt; Install, or add it in Mouse settings &gt; Pointers),
-then type the scheme name into the &quot;Dark cursor scheme&quot; or &quot;Light cursor
-scheme&quot; setting, for example <code>Windows 11 Fluent Cursors v3 Dark</code>. Installed schemes go by
-the name shown in the &quot;Scheme&quot; list of the Mouse settings (Control Panel &gt; Mouse &gt; Pointers).
-Built-in schemes go by their registry names, not by the names the list shows: type
-<code>Windows Black</code>, not <code>Windows Black (system scheme)</code>, and <code>Windows Aero</code> for the Windows
-default scheme (shown as &quot;Windows Default (system scheme)&quot;). The registry names are the
-value names under <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes</code>;
-a trailing <code> (system scheme)</code> is ignored. The mod reads the file paths of that scheme
-from the registry (<code>HKCU</code> first, then <code>HKLM</code>, under
-<code>...\Control Panel\Cursors\Schemes</code>), so the files do not have to be renamed. You do not
-have to select the scheme in Mouse settings; the mod loads the files itself.</p>
-<p>The mod first reloads the scheme selected in Mouse settings and puts the named scheme on
-top of it. If the scheme is not found, or a cursor file of it is missing, that cursor shows
-the one of the scheme selected in Mouse settings and the reason is written to the mod log.
-The same holds for a scheme entry that is empty (for example the hand cursor of
-&quot;Windows Black&quot;). The pin (location select) and person
-(person select) cursors are changed too.</p>
-<h2>How it works</h2>
-<p>The theme is read from <code>HKCU\...\Themes\Personalize\AppsUseLightTheme</code> and watched
-for changes. The Windows color scheme is not changed and nothing is written to the
-registry. The cursors are replaced in memory only; in light mode, and when the mod is
-disabled, they are reloaded from the registry scheme (<code>SPI_SETCURSORS</code>).</p>
-<p>Something else can replace the cursors after the mod set them. When you sign in, Windows
-loads the registry scheme at about the same moment the mod starts, and no theme change
-follows if the theme did not change. For about four minutes after every pass the mod
-checks that its cursors are still on the system and applies the theme again if they are
-not. The mod notes <code>lastStart</code>, <code>lastRepair</code> and <code>repairCount</code> in its own storage.</p>
-<h2>Notes</h2>
-<ul>
-<li>With an empty &quot;Light cursor scheme&quot;, keep a light scheme (for example &quot;Windows Default&quot;)
-selected in Mouse settings. That scheme is what the mod shows in light mode. If a dark
-scheme is selected there, light mode shows it too.</li>
-<li>Other mods that replace the system cursors (for example mouse-cursor-themes,
-language-cursor or cursor-auto-hide) override each other with this mod when they run
-at the same time.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anqarium</name>
-            <uri>https://github.com/Anqarium</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Overflow List 0.2.0]]></title>
-        <id>https://windhawk.net/mods/tray-overflow-list#8f5dba0a6d0c95bc59a31690b578b3a2455b162f</id>
-        <link href="https://windhawk.net/mods/tray-overflow-list"/>
-        <updated>2026-12-08T20:01:46.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Use tooltip or automation text for shared host labels such as <code>Windhawk mod</code> and <code>Windows Explorer</code>, retaining a nonempty fallback.</li>
-<li>Shorten outside-click dismissal while preserving native foreground, menu, and cursor checks.</li>
-<li>Preserve native left-chevron timing using its actual bounds; allow faster right-chevron and other taskbar clicks.</li>
-<li>Restore saved native timer intervals on protected/unknown starts and unloading.</li>
-<li>Respect swapped primary/secondary mouse buttons and keep automation text ahead of tooltip status when the app name is empty.</li>
-<li>Continue layout restoration after a timer interval-set failure, retaining the interval for a cleanup retry.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Zone Snap 0.1.0]]></title>
-        <id>https://windhawk.net/mods/zone-snap#6d1a59c29d90ae9321171fd9710cc426ab54dbf5</id>
-        <link href="https://windhawk.net/mods/zone-snap"/>
-        <updated>2026-12-08T18:02:35.000Z</updated>
-        <content type="html"><![CDATA[<h1>Zone Snap</h1>
-<p><img src="https://raw.githubusercontent.com/Haddy18/windhawk-zone-snap/main/docs/zone-snap.gif" alt="Dragging a window into a zone"></p>
-<p>A small replacement for the part of PowerToys' <strong>FancyZones</strong> that matters:
-windows snap into zones when you drop them there.</p>
-<h2>How it works</h2>
-<p>The mod runs in a process of its own, with no code inside Explorer and no
-hooks: it watches the system's global <code>EVENT_SYSTEM_MOVESIZESTART</code> /
-<code>EVENT_SYSTEM_MOVESIZEEND</code> events (the same ones FancyZones uses), paints a
-translucent overlay of the active layout with its own layered window, and on
-drop moves the window into the zone under the cursor. Windhawk starts one
-small process for it; there is no service, no tray icon and no extra install,
-and turning the mod off ends it.</p>
-<h2>Layouts</h2>
-<p>The <code>Layouts</code> setting is a list separated by <code>;</code> (the first one is the
-default), and every entry is an optional <code>[name]</code> plus a spec:</p>
-<table>
-<thead>
-<tr>
-<th>Spec</th>
-<th>Zones</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>grid:3x2</code></td>
-<td>3 columns × 2 rows, all equal</td>
-</tr>
-<tr>
-<td><code>cols:50,50</code></td>
-<td>two equal columns, full height</td>
-</tr>
-<tr>
-<td><code>cols:33,34,33</code></td>
-<td>three columns, custom widths (weights, normalized)</td>
-</tr>
-<tr>
-<td><code>cols:2</code></td>
-<td>two equal columns (a single number is a count)</td>
-</tr>
-<tr>
-<td><code>rows:70,30</code></td>
-<td>two rows, custom heights</td>
-</tr>
-<tr>
-<td><code>cols:60,40 rows</code></td>
-<td>not supported, use <code>grid:</code> or one axis</td>
-</tr>
-</tbody>
-</table>
-<p>Zones are numbered left to right, top to bottom; that order is the index the
-hotkeys use.</p>
-<p>Example:</p>
-<pre><code>[2x2] grid:2x2; [Editor] cols:70,30; [Three] cols:33,34,33
-</code></pre>
-<h2>Hotkeys (optional)</h2>
-<p>Registered by the mod's own process, so they work on the focused window of
-any app. The digits are the <strong>numpad</strong> ones, with NumLock on: a global
-<code>Ctrl+Alt+&lt;top-row digit&gt;</code> would take AltGr+digit away from every app on the
-layouts where AltGr arrives as Ctrl+Alt (German, French, Polish, …).</p>
-<ul>
-<li><code>Ctrl+Alt+Numpad 1</code> … <code>9</code>: move the focused window to zone 1…9 of the
-active layout.</li>
-<li><code>Ctrl+Alt+Left</code> / <code>Ctrl+Alt+Right</code>: previous / next layout. The choice is
-remembered.</li>
-</ul>
-<h2>Similar mods</h2>
-<ul>
-<li><strong>Tiling Helper</strong> tiles every window of a monitor with one Master+Stack
-layout, using hotkeys, and retiles them as they come and go. Zone Snap has
-no continuous management: its point is the drag, the overlay of the zones
-while the window moves and the drop deciding where it lands. Its hotkeys are
-a shortcut on top, not the way the mod is used.</li>
-<li><strong>Snap Commander</strong> moves the active window to halves and corners with
-hotkeys. That overlaps with Zone Snap's hotkeys only; it has no layouts and
-no overlay while dragging.</li>
-<li><strong>Slick Window Arrangement</strong> snaps a window to screen edges and to the edges
-of other windows; it has no layouts and no zone overlay.</li>
-<li><strong>MultiWM</strong> manages windows continuously and per virtual desktop; Zone Snap
-only acts on the window you are dropping.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Gap</strong> / <strong>Outer gap</strong>: pixels between zones and between zones and the
-monitor's work area.</li>
-<li><strong>Opacity</strong> / <strong>Color</strong> / <strong>Highlight color</strong>: the overlay.</li>
-<li><strong>When to snap</strong>: <code>always</code>, <code>only while Shift is held</code> (a normal drag moves the
-window freely) or <code>except while Shift is held</code>. Shift can be pressed or
-released in the middle of a drag and the zones follow.</li>
-<li><strong>Excluded apps</strong>: comma-separated process names (<code>Taskmgr.exe, devenv.exe</code>).</li>
-</ul>
-<h2>What it does not do (yet)</h2>
-<p>Compared to FancyZones: no visual layout editor (layouts are text), no custom
-canvas, no spanning a window across two zones, no per-monitor layout memory
-(one layout is active at a time, for every monitor), no &quot;restore the original
-size when dragged out&quot;, no zone numbers drawn on the overlay, and a window is
-never snapped while it is being <em>resized</em> (that gesture is ignored).</p>
-<p>A window of an app running as administrator is not moved: the mod has the
-rights of the current user, exactly like FancyZones.</p>
-<p>Windows Snap is left alone: dragging a window to the top edge still maximises
-it, and if that changes the window size mid-drag the mod cancels its overlay.</p>
-]]></content>
-        <author>
-            <name>Haddy18</name>
-            <uri>https://github.com/Haddy18</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Correct Improperly Maximized Windows 1.0]]></title>
-        <id>https://windhawk.net/mods/correct-improperly-maximized-windows#f81b5f0bfd94be08e41c278971d00ba5dd57cae9</id>
-        <link href="https://windhawk.net/mods/correct-improperly-maximized-windows"/>
-        <updated>2026-12-08T18:02:29.000Z</updated>
-        <content type="html"><![CDATA[<h1>Correct Improperly Maximized Windows</h1>
-<p>Listens to display resolution change events and detects and corrects any windows that have been improperly maximized.</p>
-<p>These windows usually manifest when some windows fail to restore their maximized
-size after a display change using an older API, usually older games and such.</p>
-<hr>
-<h3>Notes</h3>
-<ul>
-<li>This mod uses Windhawk in tool mode, it is the only way to catch display change events without interfering with Windhawk itself</li>
-<li>Will not correct windows created by elevated processes unless Windhawk is also elevated</li>
-<li>Only considers windows <strong>smaller</strong> than the desktop to be improperly maximized.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Only corrects windows on the primary monitor</li>
-<li>Caches resolution and desktop work area <strong>once</strong>, disable and re-enable the mod if changed externally</li>
-</ul>
-]]></content>
-        <author>
-            <name>grable</name>
-            <uri>https://github.com/grable0</uri>
         </author>
     </entry>
 </feed>

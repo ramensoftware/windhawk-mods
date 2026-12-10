@@ -1,3 +1,31 @@
+## 1.18.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/76072a38ecd798633866c3d6fc1e99898af751e8/mods/multiwm.wh.cpp))
+
+**Compatibility note**
+- **Update MultiWM Companion to 0.5.1 together with this version.** The two mods
+  share data in a new format; an older companion gives no placement hints.
+- **Window rules moved to a new Window Rules section.** Old rules still work
+  until 1.19; the tray menu's Convert Old Window Rules saves them in the new
+  format.
+
+**New**
+- **Window Rules** match by app, class or title (regex too), and can float,
+  tile, move, maximize, minimize or close windows, or keep them on top.
+- **Border colors** for the focused window and pinned windows.
+- **Pause tiling** per workspace with Alt+U.
+- **Arrow key shortcuts** (off by default) and **Close Focused Window**.
+- Pinned windows float, and stay on top.
+- The tray icon can be hidden.
+
+**Changes**
+- Floating windows are held in place and retried when the app is busy, as
+  tiled windows are.
+- A window floated at its own size keeps the size the app gives it.
+- Switching to Floating leaves windows without a saved spot where they are.
+
+**Fixes and improvements**
+- Rule actions on a minimized window take effect when it is restored.
+- Minor bug fixes and improvements.
+
 ## 1.17.0 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7eeec825a6a705f2e9a24f52a4bf6e8fc10d6dea/mods/multiwm.wh.cpp))
 
 **Compatibility note**

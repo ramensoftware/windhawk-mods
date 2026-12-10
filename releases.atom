@@ -2,12 +2,127 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-09T15:00:45.000Z</updated>
+    <updated>2026-12-10T16:04:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.0]]></title>
+        <id>https://windhawk.net/mods/overhaulded-desktop-grid#8b882f0182cdc334148fd569e15e6c4548bfd121</id>
+        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
+        <updated>2026-12-10T16:04:31.000Z</updated>
+        <content type="html"><![CDATA[<h1>Overhaulded Desktop Grid</h1>
+<p>A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.</p>
+<p>Overhaulded Desktop Grid introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.</p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png" alt="Overhaulded Desktop Grid"></p>
+<p><strong>Designed to make the Windows desktop feel more responsive, organized, and alive.</strong></p>
+<hr>
+<h2>Features</h2>
+<h3>Desktop Grid</h3>
+<p>An interactive grid that enhances the desktop icon arrangement experience.</p>
+<ul>
+<li>Fixed grid that remains independent of the dragged icon.</li>
+<li>Dynamic cell highlighting based on cursor proximity.</li>
+<li>Visual feedback for folder and occupied cells.</li>
+<li>Support for dragging multiple selected icons while preserving their relative positions.</li>
+</ul>
+<h3>Icon Settling</h3>
+<p>Smooth animations that help desktop icons settle into their new positions.</p>
+<ul>
+<li>Animated icon repositioning.</li>
+<li>Approximately 60 FPS animation target.</li>
+<li>Configurable animation duration and frame rate.</li>
+<li>Designed to preserve the native Windows desktop interaction model.</li>
+</ul>
+<h3>Visual Effects</h3>
+<p>Subtle visual details that give the desktop a more refined appearance.</p>
+<ul>
+<li>Translucent grid cells.</li>
+<li>Folder and occupied-cell highlighting.</li>
+<li>Subtle icon tilt during dragging.</li>
+<li>Smooth visual transitions.</li>
+</ul>
+<hr>
+<h2>Preview</h2>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Icon_Drag.webp" alt="Desktop Grid preview"></p>
+<p><strong>Icon Dragging</strong></p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Colorsheme.png" alt="Color Scheme preview"></p>
+<p><strong>Color Scheme</strong></p>
+<ul>
+<li>🟥 <strong>Red:</strong> Recycle Bin</li>
+<li>🟨 <strong>Yellow:</strong> Cell occupied by a folder</li>
+<li>🟦 <strong>Blue:</strong> Cell occupied by another item</li>
+</ul>
+<hr>
+<h2>License</h2>
+<p>See the <a href="https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main/LICENSE">LICENSE</a> file for the complete license text.</p>
+<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Anothershit.gif" alt="TheFirstLastLarp"></p>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Voicemeeter Auto Output Select 1.0.0]]></title>
+        <id>https://windhawk.net/mods/voicemeeter-auto-output-select#a70b7945c8b5b7306de3c2a43fba3cae53ddc694</id>
+        <link href="https://windhawk.net/mods/voicemeeter-auto-output-select"/>
+        <updated>2026-12-10T16:04:25.000Z</updated>
+        <content type="html"><![CDATA[<h1>Voicemeeter Auto Output Select</h1>
+<p>Automatically detects when audio devices assigned to Voicemeeter hardware
+outputs (<code>A1</code> through <code>A5</code>) disconnect and reconnect, and restores each
+returned device in its original output slot <strong>without restarting the entire
+Voicemeeter audio engine</strong>.</p>
+<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select/main/preview.webp" alt="Before and after automatic reconnection in Voicemeeter"></p>
+<h2>Why this mod exists</h2>
+<p>In Voicemeeter (Standard, Banana, and Potato), when a physical audio output
+such as 3.5mm headphones, a USB DAC, or a Bluetooth headset disconnects and
+reconnects, the output label turns red and stops outputting audio even after
+Windows restores the device.</p>
+<p>Without this mod, you must either:</p>
+<ul>
+<li>Manually click the bus (<code>A1</code>-<code>A5</code>), wait for the device to appear, confirm
+<code>&quot;This device is already selected. Do You want to Remove this selection ?&quot;</code>,
+and re-select the device again, or</li>
+<li>Enable Voicemeeter's built-in <strong>Auto Restart Audio Engine</strong>, which tears down
+and restarts every bus, virtual input, and VBAN stream at once.</li>
+</ul>
+<p>This mod automates only the per-bus clear-and-reselect workflow for the specific
+bus whose device returned, leaving all other active hardware outputs, inputs,
+and virtual buses uninterrupted.</p>
+<h2>Key Features</h2>
+<ul>
+<li><strong>Zero Full Engine Restarts:</strong> Never invokes <code>Command.Restart</code>. Only the
+specific hardware output bus whose device reconnected is cleared and
+re-selected.</li>
+<li><strong>Event-Driven Detection:</strong> Uses Windows Core Audio <code>IMMNotificationClient</code>
+and <code>WM_DEVICECHANGE</code> device notifications so steady-state monitoring stays
+idle, waking briefly every 3 s only while waiting for Voicemeeter to start.</li>
+<li><strong>Supports All Voicemeeter Editions:</strong> Automatically adapts to Voicemeeter
+Standard (<code>A1</code>), Banana (<code>A1</code>-<code>A3</code>), and Potato (<code>A1</code>-<code>A5</code>), including
+32-bit, 64-bit, and Chroma executables.</li>
+<li><strong>All Driver Types Supported:</strong> Works with <code>WDM (WASAPI)</code>, <code>KS</code>, <code>MME</code>, and
+<code>ASIO</code> output selections using Voicemeeter Remote API (<code>VoicemeeterRemote</code>).</li>
+<li><strong>Smart WDM Health Recovery:</strong> For WDM outputs, checks whether Voicemeeter
+holds an active WASAPI session on the device. If a device was already plugged
+back in while stuck dead/red in Voicemeeter, it is detected and reconnected
+without touching healthy buses.</li>
+<li><strong>Settle Delay &amp; User Override Respect:</strong> Waits for Bluetooth/USB drivers to
+stabilize before re-selecting, and aborts recovery if you manually cleared or
+changed that bus to a different device.</li>
+</ul>
+<hr>
+<h3>Source Code &amp; Support</h3>
+<p>Source code, issue tracker, and documentation:
+<a href="https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select">GitHub Repository</a></p>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer New Look 1.0.0]]></title>
         <id>https://windhawk.net/mods/explorer-new-look#a13a4fe2d56b770ddc71168aff9cdd29208092e0</id>
@@ -899,117 +1014,6 @@ though none of them is required:</p>
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick Accent 1.2]]></title>
-        <id>https://windhawk.net/mods/quick-accent#57b7e8a5b993950e444f3761cff8adb43cdc08fe</id>
-        <link href="https://windhawk.net/mods/quick-accent"/>
-        <updated>2026-12-06T16:05:19.000Z</updated>
-        <content type="html"><![CDATA[<h1>Quick Accent</h1>
-<p>Hold a letter for the input delay, then press <strong>Space</strong>. While holding the
-letter, use Space or the arrow keys to select a character, then release the
-letter to insert it.
-For example, hold <strong>G</strong>, press Space and release <strong>G</strong> to type <strong>ğ</strong>.
-In hold-only mode, press Space or an arrow after the picker appears to make a selection.
-For <strong>Custom hotkey</strong>, hold the base key for the input delay, then press your
-chosen key or combination. Press it again or use the arrows to change the selection.</p>
-<h2>Demo</h2>
-<p><img src="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.gif" alt="Quick Accent demo showing how to choose and insert î"></p>
-<p><a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/quick-accent-demo.mp4">Watch the MP4</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/choose-character.png">Selection screenshot</a> · <a href="https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/quick-accent/insert-character.png">Insertion screenshot</a></p>
-<h2>Settings</h2>
-<p>Turkish is enabled by default. To enable more sets, open Settings, click
-<strong>Add new item</strong> under <strong>Character sets</strong>, and choose a set in the new row.
-Under <strong>Input languages</strong>, choose which Windows input languages can open the
-picker. To allow English only, select <strong>English</strong>. Add more rows to allow
-multiple languages, or choose <strong>Any language</strong> to allow all layouts.
-Choose <strong>All character sets</strong> to enable every set.</p>
-<p>The picker keeps focus in the active application.
-Typing in apps running as administrator requires Windhawk 2.0 with UIAccess.</p>
-<p>The built-in character mappings come from
-<a href="https://github.com/microsoft/PowerToys/tree/7060cd09a87bc9b9ace904987ab21771bb7d9d27/src/modules/poweraccent">Microsoft PowerToys Quick Accent</a>,
-which builds on Damien Leroy's PowerAccent. The picker is native Win32.</p>
-]]></content>
-        <author>
-            <name>RoccoZero</name>
-            <uri>https://github.com/RoccoZero</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 11 Multi-Monitor OSD 1.0]]></title>
-        <id>https://windhawk.net/mods/win11-multi-monitor-osd#ed4decab2f51cbffcf936cbe2838b535ad8342d5</id>
-        <link href="https://windhawk.net/mods/win11-multi-monitor-osd"/>
-        <updated>2026-12-06T16:05:14.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 11 Multi-Monitor OSD</h1>
-<p>Mirrors Windows 11's native <strong>&quot;Indicators from keyboard actions&quot;</strong> On-Screen
-Display (volume, brightness, keyboard brightness, mute, airplane mode, camera
-privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.</p>
-<p><img src="https://raw.githubusercontent.com/stoilms/windhawk-multi-monitor-osd/main/docs/screenshot.jpg" alt="Windows 11 Multi-Monitor OSD"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>100% native Windows 11 look &amp; animations:</strong> Preserves Fluent visuals, Light
-and Dark themes, High Contrast mode, Lottie animated icons, and fade
-animations across all native indicator types.</li>
-<li><strong>Follows Windows Settings:</strong> Automatically respects <strong>Settings → System →
-Notifications → Indicators from keyboard actions → Position of on-screen
-indicators</strong> (<em>Bottom center</em>, <em>Top left</em>, <em>Top center</em>).</li>
-<li><strong>Per-monitor DPI &amp; taskbar aware:</strong> Scales size and edge margins for each
-monitor and anchors within each monitor's work area.</li>
-<li><strong>Shell Z-order band matched:</strong> Runs inside <code>explorer.exe</code> and matches the
-native OSD's window band (<code>CreateWindowInBand</code>), appearing above secondary
-taskbars, Start Menu, and borderless fullscreen apps without stealing focus
-or clicks.</li>
-<li><strong>No private PDB symbols required:</strong> Resilient across Windows 11 updates.</li>
-</ul>
-<h2>Settings</h2>
-<p><em>(Note: &quot;Primary&quot; below refers to the monitor where Windows displays the native OSD.)</em></p>
-<ul>
-<li><strong>Display mode (live reload):</strong>
-<ul>
-<li><strong>All monitors</strong> <em>(default)</em></li>
-<li><strong>Primary + monitor with mouse cursor</strong></li>
-<li><strong>Primary + monitor with active window</strong></li>
-<li><strong>Only monitor with mouse cursor</strong></li>
-<li><strong>Only monitor with active window</strong></li>
-</ul>
-</li>
-<li><strong>Hide on fullscreen monitors (optional):</strong> Automatically hides the OSD on
-any monitor currently running a borderless fullscreen video, game, or app.
-Also applies to the primary monitor regardless of the <strong>Display mode</strong>
-setting.</li>
-<li><strong>Per-monitor include/exclude filter (optional):</strong> Exclude or include
-specific monitors using comma-separated monitor numbers ordered left-to-right,
-then top-to-bottom (e.g., <code>1, 2</code> or <code>2,3</code>). Also applies to the primary
-monitor regardless of the <strong>Display mode</strong> setting.</li>
-</ul>
-<h2>Known Limitations</h2>
-<ul>
-<li><strong>Mirrored OSDs are non-interactive:</strong> Only the native OSD on the primary
-monitor is interactive (for example, clicking the volume icon with the mouse
-to mute/unmute). Mirrored OSDs on non-primary monitors are display-only and
-click-through.</li>
-<li><strong>Exclusive fullscreen apps:</strong> Hardware-flipped exclusive DirectX/Vulkan
-fullscreen surfaces bypass DWM composition on secondary monitors, just like the
-native OSD on the primary monitor.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Windows 11 (22H2, 23H2, 24H2, 25H2, 26H2+).</li>
-<li><strong>Tested environment:</strong> Only reliably tested by the author using Windhawk
-1.7.3 on Windows 11 26H2.</li>
-</ul>
-<h2>Related Mods</h2>
-<ul>
-<li><a href="https://windhawk.net/mods/volume-control-open-location">Volume control open location</a> moves the native OSD window itself to the mouse cursor monitor (or a chosen monitor), keeping it interactive and rendered at native DPI. If you only want a single interactive OSD on the cursor monitor, that mod is a better fit. This mod keeps the <strong>Only monitor with mouse cursor</strong> and <strong>Only monitor with active window</strong> modes so users who also want active-window targeting, <strong>Hide on fullscreen monitors</strong>, or <strong>Per-monitor include/exclude filtering</strong> can manage everything in one mod without running conflicting OSD mods.</li>
-</ul>
-<h2>Links</h2>
-<ul>
-<li>Source &amp; docs: https://github.com/stoilms/windhawk-multi-monitor-osd</li>
-</ul>
-]]></content>
-        <author>
-            <name>stoilms</name>
-            <uri>https://github.com/stoilms</uri>
         </author>
     </entry>
 </feed>

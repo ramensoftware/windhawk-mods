@@ -1678,35 +1678,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
       }
     },
-    "overhaulded-desktop-grid": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796900175407,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796900175407,
-        "users": 0
-      },
-      "metadata": {
-        "author": "IMiloDev",
-        "compilerOptions": "-lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32",
-        "description": "Shows a proximity-based drop grid while dragging desktop icons, with icon settling and tilt animations.",
-        "github": "https://github.com/IMiloDev",
-        "homepage": "https://github.com/IMiloDev/Overhaulded-Desktop-Grid",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Overhaulded Desktop Grid",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8483",
-      "source": {
-        "sha256": "101f038ab2cb5b96d16faf8abedf04306a38a5680bd911c18bcf0b1f77acfc0f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/94df1947bbeaf3abf83b4fe5789043bc3e7d479a/mods/overhaulded-desktop-grid.wh.cpp"
-      }
-    },
     "pause-on-audio": {
       "details": {
         "defaultSorting": 18,
@@ -2726,35 +2697,6 @@
       "source": {
         "sha256": "b20851b7f6ae4de5134ae557a2f454908539b35f94409e2350b1b73270ce5abd",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b83c0e4906754b30f2c727a311ebfdfbc02d575f/mods/usagi-taskbar-island.wh.cpp"
-      }
-    },
-    "voicemeeter-auto-output-select": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796133227062,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796760344174,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Dev-StudioCode",
-        "compilerOptions": "-ladvapi32 -lole32 -lshell32 -luser32 -luuid",
-        "description": "Automatically reconnects disconnected Voicemeeter hardware outputs when devices return without restarting the audio engine",
-        "github": "https://github.com/Dev-StudioCode",
-        "homepage": "https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Voicemeeter Auto Output Select",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8174",
-      "source": {
-        "sha256": "f512395d3233845aaac4882e78151856cc13e966a04ade8e6087e848155ccec1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f212836e4084fb98bfce9bc144fc17518dd16159/mods/voicemeeter-auto-output-select.wh.cpp"
       }
     },
     "wallpaper-manager": {

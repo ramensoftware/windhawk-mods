@@ -1,3 +1,21 @@
+## 0.5.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c52fab26f8cbd62f50e7996de9fe385b5ec2edcb/mods/multiwm-companion.wh.cpp))
+
+**Compatibility note**
+- **Requires MultiWM 1.18.1.** Update both mods together; Companion 0.4.0
+  works only with MultiWM 1.17.0. See the version chart in the mod's readme.
+
+**New**
+- **Disable Minimum Size for Windows** lets chosen windows shrink below their
+  app's minimum.
+- Apps can't replace MultiWM's border colors.
+
+**Changes**
+- New windows stay where MultiWM puts them, also when the app restores its
+  saved position late.
+
+**Fixes**
+- Minor bug fixes and improvements.
+
 ## 0.4.0 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a5a8fc93846c9f3049104f839ec9bc0bf7825568/mods/multiwm-companion.wh.cpp))
 
 **Compatibility note**
