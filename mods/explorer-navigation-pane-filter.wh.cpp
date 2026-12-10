@@ -2090,6 +2090,7 @@ void EnsureNamespaceHooks(const Settings& settings) {
     }
 
     // The custom draw callback identifies the window even with a buffered DC.
+    // ExplorerFrame.dll
     const WindhawkUtils::SYMBOL_HOOK drawingHooks[] = {
         {{L"private: __int64 __cdecl CNscTree::_OnCDNotify("
           L"struct tagNMCUSTOMDRAWINFO *)"},
@@ -2098,6 +2099,7 @@ void EnsureNamespaceHooks(const Settings& settings) {
           L"struct HDC__ *,struct _TREEITEM *)"},
          &g_namespaceDrawDivider, NamespaceDrawDividerHook, true},
     };
+    // ExplorerFrame.dll
     const WindhawkUtils::SYMBOL_HOOK itemIdHooks[] = {
         {{L"private: struct _ITEMIDLIST_ABSOLUTE * __cdecl "
           L"CNscTree::_GetFullIDList(struct HWND__ *,struct _TREEITEM *)"},
