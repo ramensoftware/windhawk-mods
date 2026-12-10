@@ -7,7 +7,7 @@
 // @author          Luis Carvalho
 // @github          https://github.com/luisdocla
 // @include         explorer.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions -lcomctl32 -luser32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -ldwmapi -ladvapi32 -lversion -lpropsys -lmsimg32
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -16,84 +16,104 @@
 /*
 # AppGroups
 
-**Janelas lado a lado viram um só grupo na barra de tarefas.**
+**Turn side-by-side windows into a group you can come back to.**
 
-## Demonstrações
+Give a Windows Snap group one taskbar button, with its app icons, a preview, and
+an optional single Alt+Tab entry. Save the arrangement for a task, such as
+planning with Notion and Todoist, and reopen the apps in their saved positions
+later, even after closing them.
 
-**Apps no mesmo grupo**
+## Demonstrations
 
-![Dois apps encaixados e um único botão na barra de tarefas](https://raw.githubusercontent.com/luisdocla/windhawk/main/mods/app-groups/assets/apps-em-grupo.gif)
+**Apps sharing one group button**
 
-**Reabrir um grupo salvo**
+![Two snapped apps sharing a taskbar button](https://raw.githubusercontent.com/luisdocla/windhawk/main/mods/app-groups/assets/apps-em-grupo.gif)
 
-![Reabertura de um grupo salvo pelo menu do AppGroups](https://raw.githubusercontent.com/luisdocla/windhawk/main/mods/app-groups/assets/restaurar-grupo-salvo.gif)
+**Reopening a saved setup**
 
-Você encaixa duas ou mais janelas lado a lado e o AppGroups passa a tratá-las
-como uma coisa só: um botão com os ícones dos apps, um nome, uma prévia e um
-clique para minimizar ou trazer tudo de volta.
+![Opening a saved setup from the AppGroups tray menu](https://raw.githubusercontent.com/luisdocla/windhawk/main/mods/app-groups/assets/restaurar-grupo-salvo.gif)
 
-## O que ele faz
+## How to use it
 
-- **Um botão por grupo.** Os botões separados dos apps dão lugar a um único
-  botão com os ícones sobrepostos.
-- **Um clique no grupo todo.** Minimiza ou restaura todas as janelas juntas.
-  Minimizar uma delas minimiza as demais.
-- **Nome automático.** "Notion & Todoist" ou "App1, App2 & App3", na ordem em
-  que as janelas aparecem na tela.
-- **Prévia composta.** A miniatura mostra o grupo com o layout real, sem borda
-  amarela de captura.
-- **Alt+Tab limpo.** O grupo aparece como um item só (pode ser desligado).
-- **Grupos salvos.** Salve um grupo e reabra os apps já encaixados com um clique.
+1. Snap two or more windows using the window edges, **Win + arrow keys**, or
+   **Win + Z**. Click their shared taskbar button to bring them back or minimize
+   them together.
+2. To save a setup, open the **AppGroups** tray menu and choose a group that's
+   open. A check mark means it is saved. Reopen it from the saved list whenever
+   you want. Saved apps do not start automatically with Windows.
 
-## Como usar
+## What to expect
 
-1. Encaixe as janelas como você já faz (arrastando, **Win + setas** ou **Win + Z**).
-2. O botão do grupo aparece sozinho na barra de tarefas.
-3. Para salvar, clique no ícone do AppGroups perto do relógio (pode estar na
-   seta **^**) e escolha um grupo aberto. A marca indica que ele está salvo.
-4. Para reabrir, escolha o grupo na lista de salvos. Nada abre sozinho quando o
-   PC liga.
+- For Windows 11 on x64 (Intel or AMD). Native ARM64 is not supported. Windows
+  updates can change the taskbar interfaces the mod uses.
+- You can save up to 32 setups, with up to 6 windows each. AppGroups saves app
+  identities and positions, not open tabs, documents, or Windows virtual desktops.
+- With Snap Assist suggestions enabled, the mod can try to re-form standard
+  halves and quarters. If it can't verify Snap Assist or match a thumbnail
+  unambiguously, it positions the windows without selecting anything in another
+  app. Use **Win + Z** to group the windows when needed.
+- Closing the group window asks each member app to close. Minimize the group
+  instead if you want to keep those windows open.
+- Preview images stay in memory. Protected content may show an app icon
+  instead. Saved setups and temporary icons are kept in Windhawk's local mod
+  storage; the mod does not access the network.
 
-## Bom saber
+## How it differs from hide-snapped
 
-- Feito para o **Windows 11** (x64). Ele usa interfaces internas do Windows,
-  então uma atualização do sistema pode exigir uma atualização do mod.
-- Para reabrir grupos já encaixados, ligue **Configurações > Sistema >
-  Multitarefa > Quando encaixar uma janela, mostrar o que posso encaixar ao
-  lado**.
-- O reencaixe automático cobre **metades e quartos** da tela. Em terços, 2/3 ou
-  tela em pé, as janelas são posicionadas e você agrupa com **Win + Z**.
-- Durante a reabertura o mod move o mouse e usa o teclado por alguns segundos.
-  Não mexa até terminar.
-- Cada grupo salvo guarda até 6 janelas, e você pode salvar até 32 grupos.
-- Janelas minimizadas mostram a última imagem capturada. Vídeo protegido e
-  jogos podem mostrar apenas o ícone.
-
-## Privacidade
-
-Nada sai do seu computador. O mod não acessa a internet. Os grupos salvos ficam
-em `%LOCALAPPDATA%\AppGroups`.
+[Snap Groups: Alt+Tab and taskbar](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-snapped.wh.cpp)
+organizes groups that are already open. AppGroups also gives you a reusable
+setup for each task: it remembers which apps belong together and where they go,
+then reopens them on demand. Don't enable both mods at the same time, since both
+change how the taskbar and Alt+Tab display groups.
 
 ---
 
-## English
+## Português
 
-AppGroups turns windows you snap side by side into a **single taskbar button** with
-stacked app icons, an automatic name, a composite preview and a single Alt+Tab
-entry. One click minimizes or restores the whole group. Open groups can be saved
-from the AppGroups tray icon and reopened, already snapped, with one click.
+**Janelas lado a lado viram um grupo que você pode reabrir depois.**
 
-Made for Windows 11 x64. Automatic re-snapping covers halves and quarters and
-needs snap suggestions enabled in Settings > System > Multitasking; other
-layouts are positioned and can be grouped with Win+Z. Don't use the mouse or
-keyboard while a group is being reopened. The mod does not access the network.
+Cada grupo tem um só botão na barra de tarefas, com ícones dos aplicativos,
+prévia e uma entrada opcional no Alt+Tab. Salve um conjunto de trabalho, como
+Notion e Todoist para planejar o dia, e reabra os apps nas posições salvas,
+mesmo depois de fechar os dois.
 
-## Créditos / Credits
+### Como usar
 
-Criado por **Luis Carvalho**. Contém trechos adaptados de
-[hide-snapped](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-snapped.wh.cpp),
-de coldfeudal (MIT), e a localização da barra de tarefas se baseia no mod
-Mac Island & Dock, de caliberda (GPL-3.0).
+1. Encaixe duas ou mais janelas pelas bordas, com **Win + setas** ou **Win + Z**.
+   O botão do grupo traz todas de volta ou minimiza o conjunto.
+2. No ícone do **AppGroups** perto do relógio, escolha um grupo aberto para
+   salvar. A marca indica que ele está salvo. Para reabrir, escolha o grupo na
+   lista de salvos. Nada abre sozinho quando o Windows inicia.
+
+### O que esperar
+
+- Para Windows 11 x64 (Intel ou AMD). Windows em ARM64 nativo não é compatível.
+  Uma atualização do Windows pode afetar a integração com a barra.
+- Dá para salvar até 32 conjuntos, com até 6 janelas cada. O mod guarda os
+  aplicativos e as posições, não abas, documentos ou áreas de trabalho virtuais.
+- Com as sugestões de encaixe do Windows ligadas, o mod tenta refazer grupos
+  em metades e quartos. Se não conseguir confirmar a tela de encaixe ou a
+  miniatura certa, ele só posiciona as janelas. Use **Win + Z** para agrupá-las
+  se precisar.
+- Fechar o grupo pede que todos os aplicativos dele fechem. Se quiser manter
+  as janelas abertas, minimize em vez de fechar.
+- As prévias ficam na memória. Conteúdo protegido pode mostrar o ícone do
+  aplicativo no lugar da imagem. Grupos salvos e ícones temporários ficam no
+  armazenamento local do mod no Windhawk. O AppGroups não acessa a internet.
+
+### Diferença para o hide-snapped
+
+O **hide-snapped** organiza os grupos que já estão abertos. O AppGroups também
+salva quais apps fazem parte de um conjunto e onde ficam, para você voltar
+àquele trabalho depois. Não use os dois mods juntos: ambos alteram a barra de
+tarefas e o Alt+Tab.
+
+## Credits / Créditos
+
+Created by Luis Carvalho. Parts are adapted from
+[hide-snapped](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/hide-snapped.wh.cpp)
+by coldfeudal (MIT); taskbar discovery is based on Mac Island & Dock by
+caliberda (GPL-3.0).
 */
 // ==/WindhawkModReadme==
 
@@ -209,13 +229,12 @@ bool LightTaskbar() {
     return value != 0;
 }
 void SetupPaths() {
-    wchar_t local[2048]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, ARRAYSIZE(local));
-    if (n && n < ARRAYSIZE(local)) {
-        std::wstring dir = std::wstring(local) + L"\\AppGroups";
-        if (CreateDirectoryW(dir.c_str(), nullptr) ||
-            GetLastError() == ERROR_ALREADY_EXISTS)
-            g_dataDir = dir;
+    wchar_t path[2048]{};
+    const size_t length = Wh_GetModStoragePath(path, ARRAYSIZE(path));
+    if (length && length < ARRAYSIZE(path) &&
+        (CreateDirectoryW(path, nullptr) ||
+         GetLastError() == ERROR_ALREADY_EXISTS)) {
+        g_dataDir = path;
     }
 }
 // Group icons are temporary files; remove the ones a crashed session left behind.
@@ -299,7 +318,7 @@ template <class F>
 F Abi(IUnknown* p, size_t slot) {
     return reinterpret_cast<F>((*reinterpret_cast<void***>(p))[slot]);
 }
-ComPtr<IUnknown> g_modelCache;  // worker thread only
+[[clang::no_destroy]] ComPtr<IUnknown> g_modelCache;  // worker STA
 HRESULT GetModelUncached(ComPtr<IUnknown>& model) {
     constexpr wchar_t name[] =
         L"Windows.Internal.Shell.TaskGroups.TaskGroupDataModel";
@@ -922,7 +941,7 @@ struct Button {
     bool queuedOverTaskbar = false, closeQueued = false;
     HWND pokeWindow{};
     bool dockPoked = false;
-    std::wstring appId, iconPath, title = L"Grupo";
+    std::wstring appId, iconPath, title = Tr(L"Grupo", L"Group");
     ULONGLONG lastAction{}, refreshedAt{}, namedAt{}, queuedAt{},
         partialSince{};
     ULONGLONG createdAt{}, pokeAt{};
@@ -1658,7 +1677,16 @@ struct PendingPoke {
     std::wstring iconPath;
 };
 std::vector<PendingPoke> g_pendingPokes;  // worker thread only
-void Retire(Button& b, ITaskbarList* list) {
+void DestroyPendingPoke(PendingPoke& poke, ITaskbarList* list) {
+    if (list)
+        list->DeleteTab(poke.window);
+    DestroyWindow(poke.window);
+    if (poke.icon)
+        DestroyIcon(poke.icon);
+    if (!poke.iconPath.empty())
+        DeleteFileW(poke.iconPath.c_str());
+}
+void Retire(Button& b, ITaskbarList* list, bool stopping = false) {
     b.frames.clear();
     const bool wasAdded = b.added;
     b.added = false;
@@ -1680,7 +1708,8 @@ void Retire(Button& b, ITaskbarList* list) {
     // Poke once more after the removal; keep the icon file until the poke
     // is gone so the dock never resolves a deleted .ico.
     bool keepIconFile = false;
-    if (wasAdded && list && g_macDock.load(std::memory_order_relaxed)) {
+    if (!stopping && wasAdded && list &&
+        g_macDock.load(std::memory_order_relaxed)) {
         HINSTANCE instance = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1808,7 +1837,7 @@ void UpdateButton(Button& b, const Snapshot& s, bool overTray, ULONGLONG now) {
     b.iconic = std::move(iconic);
     const RECT previousBounds = b.bounds;
     RefreshPositions(b);
-    if (b.window && iconic.empty() &&
+    if (b.window && b.iconic.empty() &&
         (std::abs(b.bounds.left - previousBounds.left) > 4 ||
          std::abs(b.bounds.top - previousBounds.top) > 4 ||
          std::abs(b.bounds.right - previousBounds.right) > 4 ||
@@ -1837,10 +1866,12 @@ struct SavedGroup {
 std::wstring StorePath() {
     return g_dataDir.empty() ? L"" : g_dataDir + L"\\grupos.dat";
 }
-std::vector<SavedGroup> LoadGroups() {
+std::vector<SavedGroup> LoadGroupsFrom(const std::wstring& path) {
     std::vector<SavedGroup> out;
-    HANDLE f = CreateFileW(StorePath().c_str(), GENERIC_READ, FILE_SHARE_READ,
-                           nullptr, OPEN_EXISTING, 0, nullptr);
+    if (path.empty())
+        return out;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE)
         return out;
     DWORD header[2]{}, n = 0;
@@ -1866,6 +1897,9 @@ std::vector<SavedGroup> LoadGroups() {
     CloseHandle(f);
     return out;
 }
+std::vector<SavedGroup> LoadGroups() {
+    return LoadGroupsFrom(StorePath());
+}
 bool StoreGroups(const std::vector<SavedGroup>& groups) {
     const auto path = StorePath();
     if (path.empty())
@@ -1888,6 +1922,23 @@ bool StoreGroups(const std::vector<SavedGroup>& groups) {
     if (!ok)
         DeleteFileW(temp.c_str());
     return ok;
+}
+// Import only usable legacy profiles, once, without modifying the original file.
+void ImportLegacyGroups() {
+    const auto path = StorePath();
+    if (path.empty() ||
+        GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES ||
+        GetLastError() != ERROR_FILE_NOT_FOUND)
+        return;
+    wchar_t local[2048]{};
+    const DWORD length =
+        GetEnvironmentVariableW(L"LOCALAPPDATA", local, ARRAYSIZE(local));
+    if (!length || length >= ARRAYSIZE(local))
+        return;
+    auto groups =
+        LoadGroupsFrom(std::wstring(local) + L"\\AppGroups\\grupos.dat");
+    if (!groups.empty())
+        StoreGroups(groups);
 }
 // Same set of apps = same saved group, regardless of order or window position.
 template <class It>
@@ -2017,304 +2068,162 @@ void Pump(DWORD ms) {
         }
     }
 }
-void SendKey(WORD vk, bool up) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    const bool extended = vk == VK_LWIN || vk == VK_LEFT || vk == VK_RIGHT ||
-                          vk == VK_UP || vk == VK_DOWN;
-    in.ki.dwFlags =
-        (up ? KEYEVENTF_KEYUP : 0) | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
-    SendInput(1, &in, sizeof(in));
+bool Stopping() {
+    return !g_stop || WaitForSingleObject(g_stop, 0) != WAIT_TIMEOUT;
 }
 bool Focus(HWND h) {
-    for (int attempt = 0; attempt < 3 && GetForegroundWindow() != h;
-         attempt++) {
-        const DWORD other = GetWindowThreadProcessId(GetForegroundWindow(),
-                                                     nullptr),
-                    me = GetCurrentThreadId();
-        const bool attached =
-            other && other != me && AttachThreadInput(me, other, TRUE);
-        if (attempt) {
-            SendKey(VK_MENU, false);
-            SendKey(VK_MENU, true);
-        }  // lifts the foreground lock
-        BringWindowToTop(h);
+    if (Stopping() || !IsWindow(h))
+        return false;
+    if (GetForegroundWindow() != h && !SetForegroundWindow(h)) {
+        INPUT input{};
+        input.type = INPUT_MOUSE;
+        SendInput(1, &input, sizeof(input));
         SetForegroundWindow(h);
-        if (attached)
-            AttachThreadInput(me, other, FALSE);
-        for (int k = 0; k < 20 && GetForegroundWindow() != h; k++)
-            Pump(30);
     }
-    return GetForegroundWindow() == h;
+    for (int k = 0; k < 6 && !Stopping() && GetForegroundWindow() != h; ++k)
+        Pump(25);
+    return !Stopping() && GetForegroundWindow() == h;
 }
-bool WinArrow(HWND h, WORD arrow, bool dismissAssist = true) {
-    if (WaitForSingleObject(g_stop, 0) != WAIT_TIMEOUT || !Focus(h))
-        return false;  // never snap whatever else happens to be focused
-    SendKey(VK_LWIN, false);
-    SendKey(arrow, false);
-    SendKey(arrow, true);
-    SendKey(VK_LWIN, true);
-    // Wait for the snap (or Snap Assist) instead of a fixed 650 ms.
-    for (int k = 0; k < 18; k++) {
-        Pump(50);
-        HWND front = GetForegroundWindow();
-        DWORD pid = 0;
-        GetWindowThreadProcessId(front, &pid);
-        if (front != h && pid == GetCurrentProcessId())
-            break;  // Snap Assist is up
-    }
-    if (dismissAssist) {
-        HWND front = GetForegroundWindow();
-        DWORD pid = 0;
-        GetWindowThreadProcessId(front, &pid);
-        if (front != h && pid == GetCurrentProcessId()) {
-            SendKey(VK_ESCAPE, false);
-            SendKey(VK_ESCAPE, true);
-            Pump(200);
-        }
-    }
-    return true;
-}
-void ClickAt(int x, int y) {
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    SetCursorPos(x, y);
-    INPUT in[2]{};
-    in[0].type = INPUT_MOUSE;
-    in[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-    in[1].type = INPUT_MOUSE;
-    in[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-    SendInput(2, in, sizeof(INPUT));
-    Pump(60);
-    SetCursorPos(cursor.x, cursor.y);
-}
-bool PlacedInZone(HWND target, const RECT& zone) {
-    const RECT placed = VisibleRect(target);
-    return std::abs(int(placed.left - zone.left)) < 48 &&
-           std::abs(int((placed.right - placed.left) -
-                        (zone.right - zone.left))) < 64;
-}
-struct AssistSearch {
-    RECT zone{};
-    HWND target{};
-    std::vector<HWND> roots;
-};
-BOOL CALLBACK FindAssistRoots(HWND h, LPARAM data) {
-    auto& search = *reinterpret_cast<AssistSearch*>(data);
-    if (h == search.target || !IsWindowVisible(h))
-        return TRUE;
+bool IsSnapAssistHost(HWND h) {
+    if (!h || !IsWindowVisible(h))
+        return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
-    wchar_t cls[96]{};
-    GetClassNameW(h, cls, ARRAYSIZE(cls));
-    // Snap Assist may be hosted by explorer or a shell experience process;
-    // accept shell-like windows, never a regular app window.
-    const LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-    const bool shellLike = pid == GetCurrentProcessId() ||
-                           wcsstr(cls, L"Xaml") || wcsstr(cls, L"CoreWindow") ||
-                           wcsstr(cls, L"Shell") ||
-                           (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
-    if (!shellLike)
-        return TRUE;
-    if (!wcscmp(cls, L"Shell_TrayWnd") ||
-        !wcscmp(cls, L"Shell_SecondaryTrayWnd") || !wcscmp(cls, L"Progman") ||
-        !wcscmp(cls, L"WorkerW") || !wcscmp(cls, kClass))
-        return TRUE;
-    RECT r{};
-    if (!GetWindowRect(h, &r))
-        return TRUE;
-    RECT overlap{};
-    if (!IntersectRect(&overlap, &r, &search.zone))
-        return TRUE;
-    const long zoneArea = (search.zone.right - search.zone.left) *
-                          (search.zone.bottom - search.zone.top);
-    const long overlapArea =
-        (overlap.right - overlap.left) * (overlap.bottom - overlap.top);
-    if (zoneArea > 0 && overlapArea * 4 >= zoneArea)
-        search.roots.push_back(h);
-    return TRUE;
+    if (pid != GetCurrentProcessId())
+        return false;
+    wchar_t name[96]{};
+    return GetClassNameW(h, name, ARRAYSIZE(name)) &&
+           wcscmp(name, L"SnapAssistFlyout") == 0;
 }
-int AssistNameScore(const std::wstring& name,
-                    const std::wstring& title,
-                    const std::wstring& app) {
-    if (name.empty())
-        return 0;
-    const std::wstring n = Lower(name), t = Lower(title), a = Lower(app);
-    if (n == t)
-        return 100;
-    if (n.find(t) != std::wstring::npos)
-        return 85;
-    if (t.find(n) != std::wstring::npos && n.size() >= 4)
-        return 65;
-    if (!a.empty() && n == a)
-        return 75;
-    if (!a.empty() && n.find(a) != std::wstring::npos)
-        return 70;
-    return 0;
+bool WinArrow(HWND h, WORD arrow) {
+    INPUT sequence[4]{};
+    constexpr DWORD extended = KEYEVENTF_EXTENDEDKEY;
+    for (auto& input : sequence) {
+        input.type = INPUT_KEYBOARD;
+        input.ki.dwFlags = extended;
+    }
+    sequence[0].ki.wVk = sequence[3].ki.wVk = VK_LWIN;
+    sequence[1].ki.wVk = sequence[2].ki.wVk = arrow;
+    sequence[2].ki.dwFlags |= KEYEVENTF_KEYUP;
+    sequence[3].ki.dwFlags |= KEYEVENTF_KEYUP;
+    if (!Focus(h) || Stopping() || GetForegroundWindow() != h ||
+        GetAsyncKeyState(VK_MENU) < 0 || GetAsyncKeyState(VK_CONTROL) < 0 ||
+        GetAsyncKeyState(VK_SHIFT) < 0 || GetAsyncKeyState(VK_LWIN) < 0 ||
+        GetAsyncKeyState(VK_RWIN) < 0)
+        return false;
+    const UINT sent = SendInput(ARRAYSIZE(sequence), sequence, sizeof(INPUT));
+    if (sent != ARRAYSIZE(sequence)) {
+        if (sent > 0)
+            SendInput(sent == 2 ? 2 : 1, &sequence[sent == 2 ? 2 : 3],
+                      sizeof(INPUT));
+        return false;
+    }
+    for (int k = 0; k < 8 && !Stopping(); ++k) {
+        Pump(35);
+        if (IsSnapAssistHost(GetForegroundWindow()))
+            break;
+    }
+    return !Stopping();
 }
-// Pick `target` from the Snap Assist thumbnails. This pick is the step that
-// makes Windows create the Snap Group; snapping each window alone does not.
-// Strategy: find the assist window wherever it is (it is not always the
-// foreground window), click the thumbnail whose UIA name matches the window
-// title or app name, and fall back to keyboard navigation reading the
-// focused thumbnail's name before pressing Enter.
-bool PickFromSnapAssist(HWND target, const RECT& zone, HWND snappedFirst) {
-    wchar_t text[512]{};
-    GetWindowTextW(target, text, ARRAYSIZE(text));
-    const std::wstring title = text, app = AppName(target);
-    static ComPtr<IUIAutomation> uia;  // worker thread only
-    if (!uia)
-        CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
-                         IID_PPV_ARGS(&uia));
-    bool assistSeen = false;
-    const ULONGLONG deadline = GetTickCount64() + 2000;
-    while (GetTickCount64() < deadline &&
-           WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) {
-        AssistSearch search{zone, target, {}};
-        EnumWindows(FindAssistRoots, reinterpret_cast<LPARAM>(&search));
-        HWND front = GetForegroundWindow();
-        if (front && front != target && front != snappedFirst &&
-            std::find(search.roots.begin(), search.roots.end(), front) ==
-                search.roots.end())
-            search.roots.insert(search.roots.begin(), front);
-        if (!search.roots.empty())
-            assistSeen = true;
-        if (uia)
-            for (HWND rootWindow : search.roots) {
-                ComPtr<IUIAutomationElement> root;
-                if (FAILED(uia->ElementFromHandle(rootWindow, &root)) || !root)
-                    continue;
-                ComPtr<IUIAutomationCondition> all;
-                ComPtr<IUIAutomationElementArray> elements;
-                if (FAILED(uia->CreateTrueCondition(&all)) || !all ||
-                    FAILED(root->FindAll(TreeScope_Descendants, all.Get(),
-                                         &elements)) ||
-                    !elements)
-                    continue;
-                int total = 0;
-                elements->get_Length(&total);
-                RECT best{};
-                int bestScore = 0;
-                long bestArea = 0;
-                for (int k = 0; k < total; k++) {
-                    ComPtr<IUIAutomationElement> element;
-                    if (FAILED(elements->GetElement(k, &element)) || !element)
-                        continue;
-                    RECT r{};
-                    if (FAILED(element->get_CurrentBoundingRectangle(&r)))
-                        continue;
-                    const long w = r.right - r.left, h = r.bottom - r.top;
-                    const int cx = int(r.left + w / 2), cy = int(r.top + h / 2);
-                    if (w < 70 || h < 40)
-                        continue;
-                    if (cx < zone.left - 40 || cx > zone.right + 40 ||
-                        cy < zone.top - 40 || cy > zone.bottom + 40)
-                        continue;
-                    BSTR name = nullptr;
-                    std::wstring nameText;
-                    if (SUCCEEDED(element->get_CurrentName(&name)) && name)
-                        nameText = name;
-                    if (name)
-                        SysFreeString(name);
-                    const int score = AssistNameScore(nameText, title, app);
-                    if (score > bestScore ||
-                        (score == bestScore && score > 0 && w * h > bestArea)) {
-                        bestScore = score;
-                        bestArea = w * h;
-                        best = r;
-                    }
-                }
-                if (bestScore >= 60) {
-                    Wh_Log(L"phase=restore assist-pick score=%d title=%ls",
-                           bestScore, title.c_str());
-                    ClickAt(int((best.left + best.right) / 2),
-                            int((best.top + best.bottom) / 2));
-                    for (int k = 0; k < 16; k++) {
-                        Pump(50);
-                        if (PlacedInZone(target, zone))
-                            return true;
-                    }
-                    Wh_Log(L"phase=restore assist-pick-missed title=%ls",
-                           title.c_str());
-                    return false;
-                }
-            }
-        Pump(150);
+void DismissSnapAssist() {
+    const HWND host = GetForegroundWindow();
+    INPUT keys[2]{};
+    for (auto& key : keys) {
+        key.type = INPUT_KEYBOARD;
+        key.ki.wVk = VK_ESCAPE;
     }
-    if (!assistSeen) {
-        HWND front = GetForegroundWindow();
-        DWORD pid = 0;
-        GetWindowThreadProcessId(front, &pid);
-        wchar_t cls[96]{};
-        if (front)
-            GetClassNameW(front, cls, ARRAYSIZE(cls));
-        Wh_Log(
-            L"phase=restore assist-not-seen front-class=%ls front-pid=%lu title=%ls",
-            cls, pid, title.c_str());
-        // Still try the keyboard below: the assist may be up without a
-        // window we recognise, and MRU priming put the target first.
+    keys[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    if (!Stopping() && IsSnapAssistHost(host) && GetForegroundWindow() == host)
+        SendInput(ARRAYSIZE(keys), keys, sizeof(INPUT));
+}
+bool PlacedInZone(HWND target, const RECT& zone) {
+    if (!IsWindow(target))
+        return false;
+    const RECT placed = VisibleRect(target);
+    return std::abs(int(placed.left - zone.left)) < 48 &&
+           std::abs(int(placed.top - zone.top)) < 48 &&
+           std::abs(int((placed.right - placed.left) -
+                        (zone.right - zone.left))) < 64 &&
+           std::abs(int((placed.bottom - placed.top) -
+                        (zone.bottom - zone.top))) < 64;
+}
+// Invoke a uniquely identified thumbnail only in a recognized shell host.
+// When the host or selection can't be verified, the caller positions windows.
+bool PickFromSnapAssist(IUIAutomation* uia, HWND target, const RECT& zone) {
+    if (!uia || Stopping() || !IsWindow(target))
+        return false;
+    wchar_t titleBuffer[512]{};
+    GetWindowTextW(target, titleBuffer, ARRAYSIZE(titleBuffer));
+    const auto title = Lower(titleBuffer);
+    const auto app = Lower(AppName(target));
+    if (title.empty() && app.empty())
+        return false;
+    HWND host = GetForegroundWindow();
+    for (int k = 0; k < 12 && !Stopping() && !IsSnapAssistHost(host); ++k) {
+        Pump(35);
+        host = GetForegroundWindow();
     }
-    // Keyboard fallback: walk the thumbnails, reading the focused name.
-    // Arrange primed the MRU order (target focused just before the first
-    // window), so the first thumbnail should already be the target.
-    if (uia)
-        for (int step = 0; step < 16; step++) {
-            ComPtr<IUIAutomationElement> focused;
-            if (FAILED(uia->GetFocusedElement(&focused)) || !focused)
-                break;
-            RECT r{};
-            BSTR name = nullptr;
-            std::wstring nameText;
-            if (SUCCEEDED(focused->get_CurrentBoundingRectangle(&r)) &&
-                SUCCEEDED(focused->get_CurrentName(&name)) && name)
-                nameText = name;
-            if (name)
-                SysFreeString(name);
-            const int cx = int((r.left + r.right) / 2),
-                      cy = int((r.top + r.bottom) / 2);
-            const bool inZone = r.right - r.left >= 70 &&
-                                r.bottom - r.top >= 40 &&
-                                cx >= zone.left - 40 && cx <= zone.right + 40 &&
-                                cy >= zone.top - 40 && cy <= zone.bottom + 40;
-            Wh_Log(L"phase=restore assist-focus step=%d name=%ls in-zone=%d",
-                   step, nameText.c_str(), inZone);
-            if (!inZone) {
-                // Blind Enter only when focus is clearly not on a group window:
-                // then it can only be the assist's selected thumbnail.
-                HWND front = GetForegroundWindow();
-                if (step == 0 && SnapAssistEnabled() && front &&
-                    front != target && front != snappedFirst) {
-                    Wh_Log(L"phase=restore assist-blind-enter title=%ls",
-                           title.c_str());
-                    SendKey(VK_RETURN, false);
-                    SendKey(VK_RETURN, true);
-                    for (int k = 0; k < 16; k++) {
-                        Pump(50);
-                        if (PlacedInZone(target, zone))
-                            return true;
-                    }
-                }
-                break;
-            }
-            if (AssistNameScore(nameText, title, app) >= 60 ||
-                (step == 0 && nameText.empty())) {
-                SendKey(VK_RETURN, false);
-                SendKey(VK_RETURN, true);
-                for (int k = 0; k < 16; k++) {
-                    Pump(50);
-                    if (PlacedInZone(target, zone))
-                        return true;
-                }
-                Wh_Log(L"phase=restore assist-enter-missed title=%ls",
-                       title.c_str());
-                return false;
-            }
-            SendKey(VK_RIGHT, false);
-            SendKey(VK_RIGHT, true);
-            Pump(180);
+    if (Stopping() || !IsSnapAssistHost(host))
+        return false;
+    ComPtr<IUIAutomationElement> root;
+    ComPtr<IUIAutomationCondition> condition;
+    ComPtr<IUIAutomationElementArray> elements;
+    if (FAILED(uia->ElementFromHandle(host, &root)) || !root ||
+        FAILED(uia->CreateTrueCondition(&condition)) || !condition ||
+        FAILED(
+            root->FindAll(TreeScope_Descendants, condition.Get(), &elements)) ||
+        !elements)
+        return false;
+    int count = 0, bestScore = 0;
+    if (FAILED(elements->get_Length(&count)) || count > 250)
+        return false;
+    ComPtr<IUIAutomationInvokePattern> selected;
+    bool ambiguous = false;
+    for (int i = 0; i < count && !Stopping(); ++i) {
+        ComPtr<IUIAutomationElement> item;
+        int pid = 0;
+        RECT rect{};
+        if (FAILED(elements->GetElement(i, &item)) || !item ||
+            FAILED(item->get_CurrentProcessId(&pid)) ||
+            static_cast<DWORD>(pid) != GetCurrentProcessId() ||
+            FAILED(item->get_CurrentBoundingRectangle(&rect)) ||
+            rect.right - rect.left < 70 || rect.bottom - rect.top < 40)
+            continue;
+        const POINT center{(rect.left + rect.right) / 2,
+                           (rect.top + rect.bottom) / 2};
+        if (!PtInRect(&zone, center))
+            continue;
+        BSTR rawName = nullptr;
+        const HRESULT nameResult = item->get_CurrentName(&rawName);
+        const auto name =
+            SUCCEEDED(nameResult) && rawName ? Lower(rawName) : std::wstring{};
+        SysFreeString(rawName);
+        const int score = !title.empty() && name == title ? 2
+                          : !app.empty() && name == app   ? 1
+                                                          : 0;
+        if (!score || score < bestScore)
+            continue;
+        ComPtr<IUIAutomationInvokePattern> invoke;
+        if (FAILED(item->GetCurrentPatternAs(UIA_InvokePatternId,
+                                             IID_PPV_ARGS(&invoke))) ||
+            !invoke)
+            continue;
+        if (score == bestScore) {
+            ambiguous = true;
+            continue;
         }
-    Wh_Log(L"phase=restore assist-pick-failed title=%ls", title.c_str());
+        bestScore = score;
+        ambiguous = false;
+        selected = std::move(invoke);
+    }
+    if (!selected || ambiguous || Stopping() || !IsSnapAssistHost(host) ||
+        GetForegroundWindow() != host || FAILED(selected->Invoke()))
+        return false;
+    for (int k = 0; k < 14 && !Stopping(); ++k) {
+        if (PlacedInZone(target, zone))
+            return true;
+        Pump(40);
+    }
     return false;
 }
 struct Display {
@@ -2333,7 +2242,8 @@ BOOL CALLBACK FindDisplay(HMONITOR h, HDC, LPRECT, LPARAM data) {
 }
 void MoveVisible(HWND h, const RECT& r) {
     RECT outer{};
-    GetWindowRect(h, &outer);
+    if (!GetWindowRect(h, &outer))
+        return;
     const RECT inner = VisibleRect(h);
     SetWindowPos(h, nullptr, r.left - (inner.left - outer.left),
                  r.top - (inner.top - outer.top),
@@ -2341,172 +2251,97 @@ void MoveVisible(HWND h, const RECT& r) {
                      (inner.right - inner.left),
                  r.bottom - r.top + (outer.bottom - outer.top) -
                      (inner.bottom - inner.top),
-                 SWP_NOACTIVATE | SWP_NOZORDER);
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
 }
-// Returns true when every window was snapped with Win+arrows (which is what makes
-// Windows create the group). Other layouts are only positioned.
+// Try native snapping for regular halves and quarters. If anything is
+// uncertain, keep the windows in their exact saved positions without input.
 bool Arrange(const SavedGroup& g, const HWND* windows) {
+    if (Stopping())
+        return false;
     Display display{g.device, {}};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &display.work, 0);
     EnumDisplayMonitors(nullptr, nullptr, FindDisplay,
                         reinterpret_cast<LPARAM>(&display));
-    const RECT a = g.work, t = display.work;
-    const double aw = a.right - a.left, ah = a.bottom - a.top;
-    const int tw = t.right - t.left, th = t.bottom - t.top;
-    if (aw <= 0 || ah <= 0)
+    const RECT saved = g.work, work = display.work;
+    const double width = saved.right - saved.left;
+    const double height = saved.bottom - saved.top;
+    const int tw = work.right - work.left, th = work.bottom - work.top;
+    if (width <= 0 || height <= 0 || tw <= 0 || th <= 0)
         return false;
-    bool snappable = tw > th;
-    for (unsigned j = 0; j < g.count; j++) {
-        const RECT& p = g.slots[j].box;
-        const double wf = (p.right - p.left) / aw, hf = (p.bottom - p.top) / ah;
-        Wh_Log(L"phase=restore layout slot=%u wf=%.3f hf=%.3f", j, wf, hf);
-        snappable &=
-            wf > 0.42 && wf < 0.58 && (hf > 0.9 || (hf > 0.42 && hf < 0.58));
-    }
-    bool twoColumns = false;
-    unsigned leftSlot = 0;
-    if (g.count == 2 && tw > th) {
-        const RECT& p0 = g.slots[0].box;
-        const RECT& p1 = g.slots[1].box;
-        leftSlot = (p0.left + p0.right) < (p1.left + p1.right) ? 0 : 1;
-        const RECT& leftBox = g.slots[leftSlot].box;
-        const RECT& rightBox = g.slots[1 - leftSlot].box;
-        twoColumns = (leftBox.bottom - leftBox.top) / ah > 0.75 &&
-                     (rightBox.bottom - rightBox.top) / ah > 0.75 &&
-                     std::abs(int(leftBox.right - rightBox.left)) < 64 &&
-                     (leftBox.right - leftBox.left) / aw > 0.2 &&
-                     (rightBox.right - rightBox.left) / aw > 0.2;
-    }
-    if (twoColumns)
-        snappable = true;
-    Wh_Log(L"phase=restore layout snappable=%d two-columns=%d", snappable,
-           twoColumns);
     auto zoneOf = [&](unsigned j) {
-        if (twoColumns) {
-            const bool left = j == leftSlot;
-            return RECT{left ? t.left : t.left + tw / 2, t.top,
-                        left ? t.left + tw / 2 : t.right, t.bottom};
-        }
         const RECT& p = g.slots[j].box;
-        return RECT{t.left + int((p.left - a.left) * tw / aw),
-                    t.top + int((p.top - a.top) * th / ah),
-                    t.left + int((p.right - a.left) * tw / aw),
-                    t.top + int((p.bottom - a.top) * th / ah)};
+        return RECT{work.left + int((p.left - saved.left) * tw / width),
+                    work.top + int((p.top - saved.top) * th / height),
+                    work.left + int((p.right - saved.left) * tw / width),
+                    work.top + int((p.bottom - saved.top) * th / height)};
     };
-    for (unsigned j = 0; j < g.count; j++)
-        if (IsIconic(windows[j]) || IsZoomed(windows[j])) {
-            ShowWindow(windows[j], SW_RESTORE);
-            Pump(150);
+    auto position = [&] {
+        DismissSnapAssist();
+        for (unsigned j = 0; j < g.count && !Stopping(); ++j) {
+            HWND h = windows[j];
+            if (!IsWindow(h))
+                continue;
+            if (IsIconic(h) || IsZoomed(h))
+                ShowWindowAsync(h, SW_RESTORE);
+            MoveVisible(h, zoneOf(j));
         }
-    if (!snappable) {
-        for (unsigned j = 0; j < g.count; j++)
-            MoveVisible(windows[j], zoneOf(j));
         return false;
-    }
-    // Screen order, so Snap Assist zones are filled in the order it offers.
-    std::vector<unsigned> order(g.count);
-    for (unsigned j = 0; j < g.count; j++)
-        order[j] = j;
-    std::sort(order.begin(), order.end(), [&](unsigned x, unsigned y) {
-        const RECT& px = g.slots[x].box;
-        const RECT& py = g.slots[y].box;
-        if (std::abs(int(px.left - py.left)) > 40)
-            return px.left < py.left;
-        return px.top < py.top;
-    });
-    auto snapAlone = [&](unsigned j) {
-        HWND h = windows[j];
-        const RECT& p = g.slots[j].box;
-        // Start floating in the middle of the saved monitor, so the arrows are predictable.
-        SetWindowPos(h, HWND_TOP, t.left + tw / 5, t.top + th / 5, tw * 3 / 5,
-                     th * 3 / 5, SWP_NOACTIVATE);
-        Pump(120);
-        const bool left = (p.left + p.right) / 2.0 - a.left < aw / 2;
-        bool ok = WinArrow(h, left ? VK_LEFT : VK_RIGHT, false);
-        if ((p.bottom - p.top) / ah < 0.75) {
-            const bool top = (p.top + p.bottom) / 2.0 - a.top < ah / 2;
-            ok &= WinArrow(h, top ? VK_UP : VK_DOWN, false);
-        }
-        return ok;
     };
-    for (size_t k = order.size(); k-- > 1;) {
-        Focus(windows[order[k]]);
-        Pump(80);
+    bool snappable = tw > th && g.count <= 4 && SnapAssistEnabled();
+    for (unsigned j = 0; j < g.count && snappable; ++j) {
+        const RECT& p = g.slots[j].box;
+        const double w = (p.right - p.left) / width;
+        const double h = (p.bottom - p.top) / height;
+        snappable = IsWindow(windows[j]) && w > 0.45 && w < 0.55 &&
+                    (h > 0.9 || (h > 0.45 && h < 0.55));
     }
-    bool ok = snapAlone(order[0]);
-    bool picked = false;
-    for (size_t k = 1; k < order.size(); k++) {
-        const unsigned j = order[k];
-        if (PickFromSnapAssist(windows[j], zoneOf(j), windows[order[0]])) {
-            picked = true;
-            continue;
-        }
-        // No assist pick (setting off, title mismatch...): dismiss whatever
-        // is up and snap it alone. Positioned right, but maybe not grouped;
-        // the caller verifies and retries once.
-        SendKey(VK_ESCAPE, false);
-        SendKey(VK_ESCAPE, true);
-        Pump(150);
-        ok &= snapAlone(j);
-        if (k + 1 < order.size()) {  // leave assist up for the next pick
-            HWND front = GetForegroundWindow();
-            DWORD pid = 0;
-            GetWindowThreadProcessId(front, &pid);
-            if (front == windows[j] || pid != GetCurrentProcessId())
-                ok = false;
-        }
+    if (!snappable)
+        return position();
+
+    ComPtr<IUIAutomation> uia;  // local to the worker's COM apartment
+    if (FAILED(CoCreateInstance(CLSID_CUIAutomation, nullptr,
+                                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia))) ||
+        !uia)
+        return position();
+
+    std::vector<unsigned> order(g.count);
+    for (unsigned j = 0; j < g.count; ++j)
+        order[j] = j;
+    auto side = [&](unsigned j) {
+        const auto& p = g.slots[j].box;
+        return (p.left + p.right) / 2.0 >= saved.left + width / 2;
+    };
+    std::sort(order.begin(), order.end(), [&](unsigned x, unsigned y) {
+        if (side(x) != side(y))
+            return side(x) < side(y);
+        return g.slots[x].box.top < g.slots[y].box.top;
+    });
+    if (Stopping())
+        return false;
+    const unsigned first = order.front();
+    HWND h = windows[first];
+    if (IsIconic(h) || IsZoomed(h)) {
+        ShowWindowAsync(h, SW_RESTORE);
+        Pump(100);
     }
-    const bool inHalves =
-        twoColumns &&
-        std::abs(int(VisibleRect(windows[leftSlot]).right) -
-                 (t.left + tw / 2)) < 64 &&
-        std::abs(int(VisibleRect(windows[1 - leftSlot]).left) -
-                 (t.left + tw / 2)) < 64;
-    if (twoColumns && (picked || inHalves)) {
-        // Group formed at halves; drag the shared divider to the saved
-        // split, which keeps the native group (unlike resizing a window).
-        // The grab zone is a few pixels wide, so try offsets around the
-        // boundary and verify the left window actually reached the split.
-        const RECT& leftBox = g.slots[leftSlot].box;
-        const int to = t.left + int((leftBox.right - a.left) * tw / aw);
-        HWND leftWindow = windows[leftSlot];
-        if (std::abs(to - int(VisibleRect(leftWindow).right)) > 24) {
-            POINT cursor{};
-            GetCursorPos(&cursor);
-            const int y = t.top + th / 2;
-            for (int attempt = 0; attempt < 4; attempt++) {
-                const int from = int(VisibleRect(leftWindow).right);
-                if (std::abs(to - from) <= 24)
-                    break;
-                const int grab = from + (attempt == 1   ? -3
-                                         : attempt == 2 ? 3
-                                         : attempt == 3 ? -6
-                                                        : 0);
-                Wh_Log(
-                    L"phase=restore divider-drag attempt=%d from=%d grab=%d to=%d",
-                    attempt, from, grab, to);
-                SetCursorPos(grab, y);
-                Pump(120);
-                INPUT in{};
-                in.type = INPUT_MOUSE;
-                in.mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-                SendInput(1, &in, sizeof(in));
-                Pump(120);
-                for (int step = 1; step <= 12; step++) {
-                    SetCursorPos(grab + (to - grab) * step / 12, y);
-                    Pump(50);
-                }
-                Pump(80);
-                in.mi.dwFlags = MOUSEEVENTF_LEFTUP;
-                SendInput(1, &in, sizeof(in));
-                Pump(250);
-                Wh_Log(L"phase=restore divider-drag result right=%ld",
-                       VisibleRect(leftWindow).right);
-            }
-            SetCursorPos(cursor.x, cursor.y);
-        }
+    if (Stopping())
+        return false;
+    SetWindowPos(h, nullptr, work.left + tw / 5, work.top + th / 5, tw * 3 / 5,
+                 th * 3 / 5, SWP_NOACTIVATE | SWP_NOZORDER);
+    if (!WinArrow(h, side(first) ? VK_RIGHT : VK_LEFT))
+        return position();
+    const RECT& p = g.slots[first].box;
+    if ((p.bottom - p.top) / height < 0.75) {
+        const bool top = (p.top + p.bottom) / 2.0 < saved.top + height / 2;
+        if (!WinArrow(h, top ? VK_UP : VK_DOWN))
+            return position();
     }
-    return ok;
+    for (size_t k = 1; k < order.size(); ++k) {
+        const auto j = order[k];
+        if (!PickFromSnapAssist(uia.Get(), windows[j], zoneOf(j)))
+            return position();
+    }
+    return !Stopping();
 }
 
 // ---- Tray icon ---------------------------------------------------------------
@@ -2830,7 +2665,7 @@ bool SeenProxy(const std::wstring& lowerAppId) {
 constexpr UINT_PTR kTimer = 0xA67A;
 struct Saved {
     winrt::weak_ref<FrameworkElement> item;
-    winrt::Windows::Foundation::IInspectable previous;
+    bool previouslyUnset;
 };
 struct BarState {
     std::vector<Saved> hidden;
@@ -2842,8 +2677,9 @@ struct BarState {
     std::atomic<unsigned> hiddenCount{0};
     ULONGLONG lastRun{};
     bool timer = false;
+    bool stopping = false;
 };
-std::map<HWND, std::unique_ptr<BarState>> bars;
+[[clang::no_destroy]] std::map<HWND, std::unique_ptr<BarState>> bars;
 UINT updateMsg{};
 
 // ---- Application identity (worker thread only) -------------------------------
@@ -3276,10 +3112,10 @@ void Refresh(HWND bar, BarState& state) {
                 return false;
         if (e.Visibility() == x::Visibility::Collapsed) {
             auto property = x::UIElement::VisibilityProperty();
-            if (s.previous == x::DependencyProperty::UnsetValue())
+            if (s.previouslyUnset)
                 e.ClearValue(property);
             else
-                e.SetValue(property, s.previous);
+                e.Visibility(x::Visibility::Visible);
         }
         return true;
     });
@@ -3290,7 +3126,9 @@ void Refresh(HWND bar, BarState& state) {
         if (previous != x::DependencyProperty::UnsetValue() &&
             !previous.try_as<winrt::Windows::Foundation::IPropertyValue>())
             continue;
-        state.hidden.push_back({winrt::make_weak(e), previous});
+        state.hidden.push_back(
+            {winrt::make_weak(e),
+             previous == x::DependencyProperty::UnsetValue()});
         e.Visibility(x::Visibility::Collapsed);
         Wh_Log(L"phase=visual collapsed id=%ls", id.c_str());
     }
@@ -3303,8 +3141,13 @@ LRESULT CALLBACK Sub(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR data) {
     if (msg == updateMsg) {
         try {
             if (w == 2) {
+                state.stopping = true;
+                KillTimer(h, kTimer);
+                state.timer = false;
                 Detach(state);
                 Refresh(h, state);
+            } else if (state.stopping) {
+                return 0;
             } else if (w == 1) {
                 state.pending->store(false);
                 if (!state.timer) {
@@ -3323,6 +3166,8 @@ LRESULT CALLBACK Sub(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR data) {
     if (msg == WM_TIMER && w == kTimer) {
         KillTimer(h, kTimer);
         state.timer = false;
+        if (state.stopping)
+            return 0;
         try {
             Refresh(h, state);
         } catch (...) {
@@ -3464,7 +3309,7 @@ void Stop() {
     }
     for (auto& [h, state] : bars)
         if (IsWindow(h)) {
-            Poke(h, 2, 1500);
+            SendMessageW(h, updateMsg, 2, 0);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, Sub);
         }
     bars.clear();
@@ -3577,10 +3422,11 @@ DWORD WINAPI Worker(void*) {
     tc.hInstance = instance;
     tc.lpfnWndProc = TrayProc;
     tc.lpszClassName = kTrayClass;
-    RegisterClassW(&tc);
-    tray.window =
-        CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, L"", WS_POPUP, 0, 0, 0, 0,
-                        nullptr, nullptr, instance, &tray);
+    const ATOM trayAtom = RegisterClassW(&tc);
+    if (trayAtom)
+        tray.window =
+            CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, L"", WS_POPUP, 0, 0,
+                            0, 0, nullptr, nullptr, instance, &tray);
     if (tray.window) {
         g_trayWindow = tray.window;
         AddTray(tray.window, tray.icon);
@@ -3595,6 +3441,7 @@ DWORD WINAPI Worker(void*) {
                         nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT),
         SetWinEventHook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND,
                         nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT)};
+    ImportLegacyGroups();
     RemoveStaleIcons();
     ULONGLONG next = 0, fastUntil = 0, nextVisualTry = 0;
     int visualTries = 0;
@@ -3619,8 +3466,12 @@ DWORD WINAPI Worker(void*) {
             // taskbar.dll may not be loaded yet when the worker starts: try a few times.
             if (!visualReady && visuals::updateMsg && visualTries < 3 &&
                 now >= nextVisualTry) {
-                visualReady = visuals::Resolve();
-                ++visualTries;
+                if (GetModuleHandleW(L"taskbar.dll")) {
+                    visualReady = visuals::Resolve();
+                    visualTries = 3;
+                } else {
+                    ++visualTries;
+                }
                 nextVisualTry = now + 3000;
                 Wh_Log(L"phase=visual ready=%d attempt=%d", visualReady,
                        visualTries);
@@ -3683,13 +3534,7 @@ DWORD WINAPI Worker(void*) {
                         ++it;
                         continue;
                     }
-                    list->DeleteTab(it->window);
-                    ShowWindow(it->window, SW_HIDE);
-                    DestroyWindow(it->window);
-                    if (it->icon)
-                        DestroyIcon(it->icon);
-                    if (!it->iconPath.empty())
-                        DeleteFileW(it->iconPath.c_str());
+                    DestroyPendingPoke(*it, list.Get());
                     it = g_pendingPokes.erase(it);
                 }
             std::erase_if(retryAfter, [&](const auto& entry) {
@@ -3827,13 +3672,12 @@ DWORD WINAPI Worker(void*) {
                                 L"Ligue a opção de mostrar o que encaixar ao lado em Configurações > Sistema > Multitarefa para o grupo se formar.",
                                 L"To form the group, turn on snap suggestions in Settings > System > Multitasking."));
                         }
-                        for (int attempt = 0; attempt < 2 && !grouped;
-                             attempt++) {
-                            snapped = Arrange(group, find.found);
-                            for (int k = 0; k < 10 && !grouped; k++) {
-                                Pump(150);
-                                grouped = isGrouped();
-                            }
+                        snapped = Arrange(group, find.found);
+                        for (int k = 0;
+                             snapped && k < 10 && !grouped && !Stopping();
+                             ++k) {
+                            Pump(125);
+                            grouped = isGrouped();
                         }
                     }
                     Wh_Log(
@@ -3842,7 +3686,7 @@ DWORD WINAPI Worker(void*) {
                         static_cast<unsigned long long>(GetTickCount64() -
                                                         arrangeStart),
                         group.name);
-                    if (!grouped)
+                    if (!grouped && !Stopping())
                         Notify(
                             std::wstring(group.name) +
                             Tr(L": janelas abertas. Use Win+Z para reagrupar.",
@@ -3875,14 +3719,18 @@ DWORD WINAPI Worker(void*) {
         visuals::Stop();
     if (list)
         for (auto& [key, b] : buttons)
-            Retire(*b, list.Get());
+            Retire(*b, list.Get(), true);
+    for (auto& poke : g_pendingPokes)
+        DestroyPendingPoke(poke, list.Get());
+    g_pendingPokes.clear();
     if (tray.window) {
         g_trayWindow = nullptr;
         auto d = TrayData(tray.window);
         Shell_NotifyIconW(NIM_DELETE, &d);
         DestroyWindow(tray.window);
     }
-    UnregisterClassW(kTrayClass, instance);
+    if (trayAtom)
+        UnregisterClassW(kTrayClass, instance);
     if (tray.icon)
         DestroyIcon(tray.icon);
     buttons.clear();
