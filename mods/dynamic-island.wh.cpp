@@ -20,6 +20,7 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar.
 
 | View | Screenshot | Description |
 | --- | --- | --- |
+| Animated artwork | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/animated-art.gif) | Motion album art playing behind the expanded player. |
 | Home dashboard | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/dashboard.jpg) | Clock and status chips at rest. |
 | Media player | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/media-active.jpg) | Animated artwork and live spectrum bars in the expanded player. |
 | Collapsed pill | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/media-collapsed.jpg) | Track name and mini spectrum bars while collapsed. |
@@ -327,9 +328,9 @@ License: MIT. Full documentation: README.md in the source repository.
   - LookupApiKey: ""
     $name: AI API key
     $description: 'Optional. Sent as an Authorization Bearer header. Leave empty for local servers that need no key. NVIDIA keys start with nvapi- and are created at build.nvidia.com/settings. Windhawk stores mod settings in plain text.'
-  - LookupModel: "gpt-4o-mini"
+  - LookupModel: ""
     $name: AI model
-    $description: 'Model name exactly as the provider expects it, for example gpt-4o-mini, nvidia/nemotron-3.5-bolt-e4b, llama3.2, or mistral-small-latest. The card says "Model not found" when this does not match the server.'
+    $description: 'Model name exactly as the provider expects it, for example nvidia/nemotron-3.5-bolt-e4b, llama3.2, or mistral-small-latest. The card says "Model not found" when this does not match the server.'
   - LookupHeaders: ""
     $name: Extra AI headers
     $description: 'Optional. Custom request headers, one "Name: Value" per line, for example: HTTP-Referer: https://example.com then a new line with X-Title: Dynamic Island. Semicolons also work.'
@@ -1194,7 +1195,7 @@ struct Settings {
     // so a half-filled settings page still produces a valid request.
     std::wstring lookupBaseUrl = L"https://api.openai.com/v1";
     std::wstring lookupApiKey;
-    std::wstring lookupModel = L"gpt-4o-mini";
+    std::wstring lookupModel;  // empty = no model set (never a fake placeholder)
     std::wstring lookupHeaders;      // "Name: Value" items separated by ; or newlines
     std::wstring lookupSystemPrompt; // empty -> built-in concise answer prompt
     bool bluetoothIndicator = true;
@@ -1387,6 +1388,7 @@ struct DeviceSnapshot {
 struct BluetoothDeviceSnapshot {
     bool active = false;
     bool connected = true;   // true = just connected, false = just disconnected
+    std::wstring deviceId;   // watcher id of the displayed device (disconnect guard)
     std::wstring deviceName;
     int batteryPercent = -1; // -1 = unknown/unavailable
     BluetoothDeviceCategory category = BluetoothDeviceCategory::Generic;
@@ -1730,7 +1732,7 @@ double g_clipCopiedUntil = 0.0;
 // Deadline (GetTickCount64) before which clipboard notifications are our own
 // write echoing back. Without it every copy made from the island re-entered the
 // history at the head, reshuffling the carousel under the user's cursor.
-std::atomic<uint64_t> g_selfClipboardWriteTick{0};
+std::atomic<DWORD> g_selfClipboardWriteSeq{0};  // clipboard sequence of our own last write
 std::atomic<uint64_t> g_clipIdCounter{1};
 std::atomic<uint64_t> g_clipRevision{1};  // bumped on every clipboard-history change
 int g_todoScroll = 0;                  // first visible to-do row for the selected date
@@ -1873,6 +1875,28 @@ Settings g_settings;
 // because no path can ever take the two in the opposite order.
 std::mutex g_settingsMutex;
 
+// Immutable snapshots for unlocked readers. g_settings stays the mutable
+// master: only LoadSettings() and the DPI correction write it, always under
+// g_settingsMutex, and every write republishes the snapshot below via
+// PublishSettingsSnapshotLocked(). Threads NOT holding the mutex must read
+// SettingsSnap() -- an immutable shared_ptr copy taken under the mutex --
+// never g_settings directly: the whole-struct assignment can free a
+// string/vector buffer a lock-free reader is still walking (use-after-free).
+// SettingsSnap() must never be called while holding g_settingsMutex (plain
+// std::mutex, not recursive): locked sections read the master directly.
+std::shared_ptr<const Settings> g_settingsSnap =
+    std::make_shared<const Settings>(g_settings);
+
+// Caller must hold g_settingsMutex.
+void PublishSettingsSnapshotLocked() {
+    g_settingsSnap = std::make_shared<const Settings>(g_settings);
+}
+
+std::shared_ptr<const Settings> SettingsSnap() {
+    std::lock_guard lock(g_settingsMutex);
+    return g_settingsSnap;
+}
+
 // Returns a private copy of the current settings. Callers then read from the
 // copy for the rest of the frame, which also means a settings change landing
 // mid-frame can't tear a single render across two configurations.
@@ -1980,6 +2004,12 @@ std::atomic<bool> g_manuallyHidden = false;      // user-toggled hide, via menu 
 UINT g_registeredHotkeyModifiers = 0;            // modifiers currently registered with the OS
 UINT g_registeredHotkeyVk = 0;                   // vk currently registered with the OS
 bool g_hotkeyRegistered = false;
+bool g_clipboardHotkeyRegistered = false;
+bool g_clipboardHotkeyDupLogged = false;
+bool g_hideShowHotkeyDupLogged = false;
+UINT g_registeredLookupModifiers = 0;   // combo currently owned by Quick Lookup
+UINT g_registeredLookupVk = 0;
+bool g_lookupHotkeyRegistered = false;  // defined here: Apply* above need it
 
 // --- Zero-CPU parking for idle/fullscreen auto-hide (mirrors g_manuallyHidden) ---
 std::atomic<bool> g_autoHiddenParked = false;          // true while OS-hidden due to idle/fullscreen auto-hide
@@ -2468,7 +2498,7 @@ void ExpandedTabContentSize(const Settings& settings, int tabId, bool lyricsPane
             const std::wstring& raw = settings.mediaLaunchCommand;
             int rows = 0;
             size_t start = 0;
-            while (start < raw.size() && rows < 8) {
+            while (start < raw.size() && rows < 5) {  // matches kSetApplistMax (painter/hit cap)
                 const size_t end = raw.find_first_of(L";\n", start);
                 const size_t stop = end == std::wstring::npos ? raw.size() : end;
                 if (raw.find_first_not_of(L" \t\r", start) < stop) ++rows;
@@ -4024,7 +4054,7 @@ inline HMONITOR GetAnchorMonitorFor(int targetMonitor) {
 }
 
 inline HMONITOR GetAnchorMonitor() {
-    return GetAnchorMonitorFor(g_settings.targetMonitor);
+    return GetAnchorMonitorFor(SettingsSnap()->targetMonitor);
 }
 
 // Returns the DPI scale factor for a given monitor (1.0 = 96 DPI = 100%)
@@ -4118,7 +4148,8 @@ void LoadSettings() {
 
     // Auto DPI scaling: multiply sizeScale by monitor DPI factor for the target display.
     // On mixed-DPI setups or a 4K 200% display this scales the island to the right physical size.
-    next.autoDpiScale = (Wh_GetIntSetting(L"Appearance.AutoDpiScale") != 0);
+    next.autoDpiScale = (SetEffectiveInt(L"Set.Appearance.AutoDpiScale",
+                                         Wh_GetIntSetting(L"Appearance.AutoDpiScale")) != 0);
     HMONITOR anchorMon = GetAnchorMonitorFor(next.targetMonitor);
     const float dpi = next.autoDpiScale ? GetMonitorDpiScale(anchorMon) : 1.0f;
     next.sizeScale = next.baseSizeScale * dpi;
@@ -4254,12 +4285,21 @@ void LoadSettings() {
     const std::wstring hotkeyKeyStr = SetEffectiveString(L"Set.Shortcuts.HideShowKey",
                        GetStringSettingCopy(L"Shortcuts.HideShowKey"));
     next.hideShowVk = 'D';
-    if (hotkeyKeyStr == L"Space") {
-        next.hideShowVk = VK_SPACE;
-    } else if (hotkeyKeyStr.size() == 1) {
-        const wchar_t ch = towupper(hotkeyKeyStr[0]);
-        if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
-            next.hideShowVk = static_cast<UINT>(ch);
+    {
+        std::wstring keyStr = hotkeyKeyStr;
+        const size_t kf = keyStr.find_first_not_of(L" \t\r\n\"'");
+        if (kf != std::wstring::npos) {
+            keyStr = keyStr.substr(kf, keyStr.find_last_not_of(L" \t\r\n\"'") - kf + 1);
+        } else {
+            keyStr.clear();
+        }
+        if (EqualsNoCase(keyStr, L"space")) {
+            next.hideShowVk = VK_SPACE;
+        } else if (keyStr.size() == 1) {
+            const wchar_t ch = towupper(keyStr[0]);
+            if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
+                next.hideShowVk = static_cast<UINT>(ch);
+            }
         }
     }
 
@@ -4307,9 +4347,6 @@ void LoadSettings() {
         if (next.lookupBaseUrl.empty()) {
             next.lookupBaseUrl = L"https://api.openai.com/v1";
         }
-        if (next.lookupModel.empty()) {
-            next.lookupModel = L"gpt-4o-mini";
-        }
     }
 
     // "Space", or a single A-Z / 0-9 key; anything else falls back to Space.
@@ -4323,7 +4360,9 @@ void LoadSettings() {
         } else {
             keyStr.clear();
         }
-        if (keyStr.size() == 1) {
+        if (EqualsNoCase(keyStr, L"space")) {
+            next.lookupVk = VK_SPACE;
+        } else if (keyStr.size() == 1) {
             const wchar_t ch = towupper(keyStr[0]);
             if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
                 next.lookupVk = static_cast<UINT>(ch);
@@ -4358,7 +4397,7 @@ void LoadSettings() {
         } else {
             clipKey.clear();
         }
-        if (clipKey == L"Space") {
+        if (EqualsNoCase(clipKey, L"space")) {
             next.clipboardVk = VK_SPACE;
         } else if (clipKey.size() == 1) {
             const wchar_t ch = towupper(clipKey[0]);
@@ -4591,21 +4630,15 @@ void LoadSettings() {
         next.contourBorderMode = next.contourBorderEnabled ? ContourBorderMode::Default : ContourBorderMode::Borderless;
     }
 
-    bool settingsChangedWhileHidden = (g_autoHiddenParked.load() || g_manuallyHidden.load());
-    bool unhideRequested = (next.autoHideIdleSeconds == 0) ||
-                           (next.unhideOnHover && !g_settings.unhideOnHover);
-    if (unhideRequested || (settingsChangedWhileHidden && next.autoHideIdleSeconds == 0)) {
+    // A settings change wakes an AUTO-PARKED island (idle/fullscreen
+    // parking may no longer apply under the new values), but it must never
+    // override an explicit user hide: g_manuallyHidden survives reloads
+    // until the user unhides. Was: autoHideIdleSeconds==0 (the default)
+    // counted as an unhide request on every load, resurrecting
+    // manually-hidden islands on any settings tweak.
+    if (g_autoHiddenParked.load() && !g_manuallyHidden.load() &&
+        (next.autoHideIdleSeconds == 0 || next.unhideOnHover)) {
         g_autoHiddenParked = false;
-        g_manuallyHidden = false;
-        Wh_SetIntValue(L"ManuallyHidden", 0);
-        g_hotkeyUnhideUntil.store(NowSeconds() + (next.autoHideIdleSeconds > 0 ? next.autoHideIdleSeconds : 6.0));
-        if (g_hwnd) {
-            ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
-            PostMessageW(g_hwnd, WM_APP_NEW_EVENT, 0, 0);
-        }
-    } else if (settingsChangedWhileHidden && next.unhideOnHover) {
-        g_autoHiddenParked = false;
-        g_manuallyHidden = false;
         Wh_SetIntValue(L"ManuallyHidden", 0);
         g_hotkeyUnhideUntil.store(NowSeconds() + (next.autoHideIdleSeconds > 0 ? next.autoHideIdleSeconds : 6.0));
         if (g_hwnd) {
@@ -4629,8 +4662,10 @@ void LoadSettings() {
         next.timerTab = TabInLayout(next.tabIds, 7);
     }
 
-    g_pinnedExpanded.store(false);
-    Wh_SetIntValue(L"PinnedExpanded", 0);
+    // Pin state is NOT cleared here: g_pinnedExpanded was restored from the
+    // stored PinnedExpanded value above and must survive reloads (popup
+    // tweaks, Windhawk edits, restarts). Unpin events (chat lifecycle)
+    // persist 0 themselves at their clear sites.
 
     // Compare-then-publish under one lock so the change flags describe exactly
     // the transition we are about to commit. Two LoadSettings() calls can run
@@ -4655,6 +4690,7 @@ void LoadSettings() {
             next.clipboardVk != g_settings.clipboardVk;
         alwaysOnTopChanged = next.alwaysOnTop != g_settings.alwaysOnTop;
         g_settings = std::move(next);
+        PublishSettingsSnapshotLocked();
     }
     SnapshotBaseValues();
     g_layoutDirty = true;
@@ -4737,11 +4773,27 @@ void ApplyClipboardHotkey() {
         return;
     }
     UnregisterHotKey(g_hwnd, ID_CLIPBOARD_HOTKEY);
-    if (!g_settings.clipboardHotkeyEnabled || !g_settings.clipboard) {
+    g_clipboardHotkeyRegistered = false;
+    if (!SettingsSnap()->clipboardHotkeyEnabled || !SettingsSnap()->clipboard) {
         return;  // no Clipboard tab in the layout: no Alt+V either
     }
-    if (!RegisterHotKey(g_hwnd, ID_CLIPBOARD_HOTKEY, g_settings.clipboardModifiers,
-                        g_settings.clipboardVk)) {
+    const UINT mods = SettingsSnap()->clipboardModifiers;
+    const UINT vk = SettingsSnap()->clipboardVk;
+    // Same combo as Quick Lookup (registered first): one combo can only own
+    // one action. Skip and log once until the combo changes.
+    if (g_lookupHotkeyRegistered &&
+        (mods & ~MOD_NOREPEAT) == (g_registeredLookupModifiers & ~MOD_NOREPEAT) &&
+        vk == g_registeredLookupVk) {
+        if (!g_clipboardHotkeyDupLogged) {
+            Wh_Log(L"Clipboard hotkey skipped: same combination as Quick Lookup.");
+            g_clipboardHotkeyDupLogged = true;
+        }
+        return;
+    }
+    g_clipboardHotkeyDupLogged = false;
+    if (RegisterHotKey(g_hwnd, ID_CLIPBOARD_HOTKEY, mods, vk)) {
+        g_clipboardHotkeyRegistered = true;
+    } else {
         Wh_Log(L"Failed to register clipboard hotkey (error %lu).", GetLastError());
     }
 }
@@ -4761,11 +4813,27 @@ void ApplyHideShowHotkey() {
         g_hotkeyRegistered = false;
     }
 
-    if (g_settings.hideShowHotkeyEnabled) {
-        if (RegisterHotKey(g_hwnd, ID_HIDE_SHOW_HOTKEY, g_settings.hideShowModifiers,
-                           g_settings.hideShowVk)) {
-            g_registeredHotkeyModifiers = g_settings.hideShowModifiers;
-            g_registeredHotkeyVk = g_settings.hideShowVk;
+    if (SettingsSnap()->hideShowHotkeyEnabled) {
+        const UINT mods = SettingsSnap()->hideShowModifiers;
+        const UINT vk = SettingsSnap()->hideShowVk;
+        const bool dupOfLookup = g_lookupHotkeyRegistered &&
+            (mods & ~MOD_NOREPEAT) == (g_registeredLookupModifiers & ~MOD_NOREPEAT) &&
+            vk == g_registeredLookupVk;
+        const bool dupOfClip = g_clipboardHotkeyRegistered &&
+            (mods & ~MOD_NOREPEAT) == (SettingsSnap()->clipboardModifiers & ~MOD_NOREPEAT) &&
+            vk == SettingsSnap()->clipboardVk;
+        if (dupOfLookup || dupOfClip) {
+            if (!g_hideShowHotkeyDupLogged) {
+                Wh_Log(L"Hide/show hotkey skipped: same combination as %s.",
+                       dupOfLookup ? L"Quick Lookup" : L"Clipboard");
+                g_hideShowHotkeyDupLogged = true;
+            }
+            return;
+        }
+        g_hideShowHotkeyDupLogged = false;
+        if (RegisterHotKey(g_hwnd, ID_HIDE_SHOW_HOTKEY, mods, vk)) {
+            g_registeredHotkeyModifiers = mods;
+            g_registeredHotkeyVk = vk;
             g_hotkeyRegistered = true;
         } else {
             Wh_Log(L"Failed to register hide/show hotkey (error %lu).", GetLastError());
@@ -4797,11 +4865,11 @@ RECT GetAnchorWorkRect(HMONITOR* outMonitor = nullptr) {
 // edges, so the pill's own height is recovered before measuring how expanded it
 // is.
 int ResolveOffsetY(float windowHeight) {
-    if (!g_settings.separateExpandedOffsetY) {
-        return g_settings.offsetY;
+    if (!SettingsSnap()->separateExpandedOffsetY) {
+        return SettingsSnap()->offsetY;
     }
 
-    const float scale = std::max(0.05f, g_settings.sizeScale);
+    const float scale = std::max(0.05f, SettingsSnap()->sizeScale);
     const float pillHeight = std::max(0.0f, windowHeight - kRenderPadY * 2.0f) / scale;
 
     // Collapsed alert pills are ~44px tall in content space; the expanded
@@ -4811,8 +4879,8 @@ int ResolveOffsetY(float windowHeight) {
     const float t = (span <= 1.0f) ? 0.0f
                                    : Clamp((pillHeight - kCollapsedHeight) / span, 0.0f, 1.0f);
 
-    const float collapsed = static_cast<float>(g_settings.offsetY);
-    const float expanded = static_cast<float>(g_settings.offsetYExpanded);
+    const float collapsed = static_cast<float>(SettingsSnap()->offsetY);
+    const float expanded = static_cast<float>(SettingsSnap()->offsetYExpanded);
     return static_cast<int>(std::lround(collapsed + (expanded - collapsed) * t));
 }
 
@@ -4822,13 +4890,13 @@ int ResolveOffsetY(float windowHeight) {
 // wobble ~1px while its width animated.
 POINT ComputeOverlayOrigin(int height, float pillWidth, float* subX) {
     RECT work = GetAnchorWorkRect();
-    const bool flushTop = g_settings.notchStyle || g_settings.borderMergedMode;
+    const bool flushTop = SettingsSnap()->notchStyle || SettingsSnap()->borderMergedMode;
     const float workW = static_cast<float>(work.right - work.left);
 
     float pillLeft = work.left + (workW - pillWidth) * 0.5f;
     int y = flushTop ? work.top : (work.top + 8);
 
-    switch (g_settings.position) {
+    switch (SettingsSnap()->position) {
         case Position::TopLeft:
             pillLeft = work.left + 16.0f;
             break;
@@ -4851,7 +4919,7 @@ POINT ComputeOverlayOrigin(int height, float pillWidth, float* subX) {
             break;
     }
 
-    pillLeft += static_cast<float>(g_settings.offsetX);
+    pillLeft += static_cast<float>(SettingsSnap()->offsetX);
     const float windowLeft = pillLeft - kRenderPadX;
     const float windowLeftFloor = std::floor(windowLeft);
     if (subX) {
@@ -5012,7 +5080,7 @@ bool IsShellOwnedWindow(HWND hwnd) {
 // keeps this from turning into a z-order tug-of-war or from stealing focus
 // surfaces away from Windows.
 void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
-    if (!g_settings.alwaysOnTop || !IsWindow(hwnd) || !IsWindowVisible(hwnd)) {
+    if (!SettingsSnap()->alwaysOnTop || !IsWindow(hwnd) || !IsWindowVisible(hwnd)) {
         return;
     }
     if (Backdrop::ClipUiActiveCached()) {
@@ -5073,15 +5141,15 @@ void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
 
 RECT GetIslandDockRect() {
     RECT work = GetAnchorWorkRect();
-    const float scale = g_settings.sizeScale;
+    const float scale = SettingsSnap()->sizeScale;
     const int dockWidth = static_cast<int>(std::max(280.0f, 340.0f * scale));
     const int dockHeight = static_cast<int>(std::max(48.0f, 56.0f * scale));
-    const bool flushTop = g_settings.notchStyle || g_settings.borderMergedMode;
+    const bool flushTop = SettingsSnap()->notchStyle || SettingsSnap()->borderMergedMode;
 
     int x = work.left + (work.right - work.left - dockWidth) / 2;
     int y = flushTop ? work.top : (work.top + 8);
 
-    switch (g_settings.position) {
+    switch (SettingsSnap()->position) {
         case Position::TopLeft:
             x = work.left + 16;
             y = flushTop ? work.top : (work.top + 8);
@@ -5107,15 +5175,15 @@ RECT GetIslandDockRect() {
             break;
     }
 
-    x += g_settings.offsetX;
+    x += SettingsSnap()->offsetX;
     // The dock rect is the hover target for a hidden island, which is always in
     // its collapsed state, so it follows the collapsed offset.
-    y += g_settings.offsetY;
+    y += SettingsSnap()->offsetY;
 
     RECT r;
     r.left = x;
     r.right = x + dockWidth;
-    if (IsBottomPosition(g_settings.position)) {
+    if (IsBottomPosition(SettingsSnap()->position)) {
         r.top = y;
         r.bottom = std::max(static_cast<int>(work.bottom), y + dockHeight + 20);
     } else {
@@ -5935,13 +6003,22 @@ winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession Select
     } catch (...) {
     }
 
-    // The user picked a source (dock / menu): follow it, playing or not.
+    // The user picked a source (dock / menu): follow it. Several sessions
+    // can share one AUMID (browser tabs): prefer its PLAYING session so
+    // display, transport and seek all drive the tab actually audible.
     if (!preferredAumid.empty()) {
         try {
+            winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession firstMatch = nullptr;
             for (auto const& candidate : manager.GetSessions()) {
                 if (preferredAumid == candidate.SourceAppUserModelId().c_str()) {
-                    return candidate;
+                    if (sessionIsPlaying(candidate)) {
+                        return candidate;
+                    }
+                    if (!firstMatch) firstMatch = candidate;
                 }
+            }
+            if (firstMatch) {
+                return firstMatch;
             }
         } catch (...) {
         }
@@ -6931,7 +7008,12 @@ struct DetachedTask {
 template <typename F>
 DWORD WINAPI DetachedTrampoline(void* raw) {
     DetachedTask<F>* task = static_cast<DetachedTask<F>*>(raw);
-    task->fn();
+    try {
+        task->fn();
+    } catch (...) {
+        // An escaping exception here used to terminate the host process.
+        Wh_Log(L"Detached worker threw; caught at trampoline.");
+    }
     delete task;
     return 0;
 }
@@ -6982,9 +7064,28 @@ void StopDetachedThreads() {
         g_detachedShutdown = true;
         handles.swap(g_detachedThreads);
     }
+    // Same abandon-after-budget policy as the joined workers in StopThreads,
+    // but waits run in parallel batches under one total budget instead of
+    // stacking 10s per stuck worker.
+    for (size_t base = 0; base < handles.size(); base += 64) {
+        const size_t batchCount = std::min<size_t>(64, handles.size() - base);
+        std::vector<HANDLE> pending(handles.begin() + base,
+                                      handles.begin() + base + batchCount);
+        const ULONGLONG deadline = GetTickCount64() + 10000;
+        while (!pending.empty()) {
+            const ULONGLONG nowTick = GetTickCount64();
+            if (nowTick >= deadline) break;
+            const DWORD wr = WaitForMultipleObjects(
+                static_cast<DWORD>(pending.size()), pending.data(), FALSE,
+                static_cast<DWORD>(deadline - nowTick));
+            if (wr < WAIT_OBJECT_0 ||
+                wr >= WAIT_OBJECT_0 + static_cast<DWORD>(pending.size())) {
+                break;  // timeout or failure: abandon the rest as before
+            }
+            pending.erase(pending.begin() + (wr - WAIT_OBJECT_0));
+        }
+    }
     for (HANDLE h : handles) {
-        // Same abandon-after-budget policy as the joined workers in StopThreads.
-        WaitForSingleObject(h, 10000);
         CloseHandle(h);
     }
 }
@@ -7267,6 +7368,7 @@ void HandleBluetoothConnected(
     BluetoothDeviceSnapshot snapshot;
     snapshot.active = true;
     snapshot.connected = true;
+    snapshot.deviceId = deviceId;
     snapshot.deviceName = name;
     snapshot.category = category;
     snapshot.expiresAt = NowSeconds() + 4.0;
@@ -7315,6 +7417,15 @@ void HandleBluetoothDisconnected(
     winrt::hstring const& id,
     std::unordered_map<std::wstring, BluetoothTrackedDevice>& cache,
     std::mutex& cacheMutex) {
+    // A disconnect for a device that is not the one on display must not
+    // overwrite its pill or cancel its pending battery retry.
+    {
+        std::lock_guard lock(g_stateMutex);
+        if (g_state.bluetoothDevice.deviceId.empty() ||
+            g_state.bluetoothDevice.deviceId != std::wstring(id.c_str())) {
+            return;
+        }
+    }
     ++g_bluetoothConnectGeneration;  // cancel any pending battery retry for the old connection
 
     // Re-read the default output once (event-driven, no polling).
@@ -7352,6 +7463,7 @@ void HandleBluetoothDisconnected(
     BluetoothDeviceSnapshot snapshot;
     snapshot.active = true;
     snapshot.connected = false;
+    snapshot.deviceId = std::wstring(id.c_str());
     snapshot.deviceName = name;
     snapshot.category = category;
     snapshot.batteryPercent = GetLastKnownBluetoothBatteryPercent(std::wstring(id.c_str()));
@@ -7374,8 +7486,14 @@ DWORD WINAPI BluetoothThreadProc(void*) {
     using winrt::Windows::Devices::Bluetooth::BluetoothLEDevice;
     using winrt::Windows::Devices::Bluetooth::BluetoothConnectionStatus;
 
-    std::unordered_map<std::wstring, BluetoothTrackedDevice> deviceCache;
-    std::mutex cacheMutex;
+    // Heap watcher state: WinRT callbacks can still be in flight when this
+    // thread exits at shutdown, so lambdas own a shared_ptr to the cache
+    // instead of referencing this frame's locals.
+    struct BtWatcherState {
+        std::mutex mutex;
+        std::unordered_map<std::wstring, BluetoothTrackedDevice> cache;
+    };
+    auto btState = std::make_shared<BtWatcherState>();
     std::vector<DeviceWatcher> watchers;
 
     // Watching the "Connected" selector directly means a device APPEARING
@@ -7391,7 +7509,7 @@ DWORD WINAPI BluetoothThreadProc(void*) {
                     *enumDone = true;
                 });
 
-            watcher.Added([&deviceCache, &cacheMutex, enumDone](
+            watcher.Added([btState, enumDone](
                               DeviceWatcher const&, DeviceInformation const& info) {
                 // Devices reported before EnumerationCompleted are the
                 // watcher's initial snapshot (already connected when the mod
@@ -7401,18 +7519,18 @@ DWORD WINAPI BluetoothThreadProc(void*) {
                 if (!*enumDone) {
                     std::wstring name = info.Name().c_str();
                     if (!name.empty()) {
-                        std::lock_guard lock(cacheMutex);
-                        deviceCache[std::wstring(info.Id().c_str())] =
+                        std::lock_guard lock(btState->mutex);
+                        btState->cache[std::wstring(info.Id().c_str())] =
                             BluetoothTrackedDevice{name, ClassifyBluetoothDevice(info)};
                     }
                     return;
                 }
-                HandleBluetoothConnected(info, deviceCache, cacheMutex);
+                HandleBluetoothConnected(info, btState->cache, btState->mutex);
             });
 
-            watcher.Removed([&deviceCache, &cacheMutex](
+            watcher.Removed([btState](
                                 DeviceWatcher const&, DeviceInformationUpdate const& update) {
-                HandleBluetoothDisconnected(update.Id(), deviceCache, cacheMutex);
+                HandleBluetoothDisconnected(update.Id(), btState->cache, btState->mutex);
             });
 
             watcher.Start();
@@ -7719,6 +7837,8 @@ std::wstring JsonStringUnescape(const std::string& raw) {
         if (c == '\\' && i + 1 < raw.size()) {
             char next = raw[i + 1];
             switch (next) {
+                case 'b': out.push_back('\b'); ++i; break;
+                case 'f': out.push_back('\f'); ++i; break;
                 case 'n': out.push_back('\n'); ++i; break;
                 case 'r': out.push_back('\r'); ++i; break;
                 case 't': out.push_back('\t'); ++i; break;
@@ -7761,11 +7881,13 @@ std::wstring JsonStringUnescape(const std::string& raw) {
         }
     }
 
-    int wlen = MultiByteToWideChar(CP_UTF8, 0, out.c_str(), -1, nullptr, 0);
+    // Explicit length, not -1: an embedded \u0000 must not truncate the rest.
+    const int inLen = static_cast<int>(out.size());
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, out.c_str(), inLen, nullptr, 0);
     std::wstring wout;
     if (wlen > 0) {
-        wout.resize(wlen - 1);
-        MultiByteToWideChar(CP_UTF8, 0, out.c_str(), -1, wout.data(), wlen);
+        wout.resize(wlen);
+        MultiByteToWideChar(CP_UTF8, 0, out.c_str(), inLen, wout.data(), wlen);
     }
     return wout;
 }
@@ -8657,6 +8779,10 @@ bool AnimUrlIsTrustedApple(const std::wstring& url) {
            endsWith(L".cdn-apple.com");
 }
 
+bool AnimStopSignaled() {
+    return g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0;
+}
+
 bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
                           const std::wstring& title, std::wstring& outUrl,
                           const std::atomic<bool>* cancel = nullptr,
@@ -8666,12 +8792,11 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
     // to match the playing track.
     auto tryQuery = [&](const std::wstring& qArtist, const std::wstring& qAlbum,
                         const std::wstring& vArtist, const std::wstring& vAlbum) -> bool {
-        if (cancel && cancel->load(std::memory_order_relaxed)) return false;
-        while (paused && paused->load(std::memory_order_relaxed) &&
-               !(cancel && cancel->load(std::memory_order_relaxed))) {
+        while (paused && paused->load(std::memory_order_relaxed)) {
+            if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return false;
             Sleep(100);  // island closed: hold the query, spend nothing
         }
-        if (cancel && cancel->load(std::memory_order_relaxed)) return false;
+        if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return false;
         const std::string pathNarrow =
             "/api/v1/artwork/search?artist=" + UrlEncodeComponent(qArtist) +
             "&album=" + UrlEncodeComponent(qAlbum);
@@ -8762,6 +8887,11 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
         // passes the artist/title guards.
         std::vector<std::pair<std::wstring, std::wstring>> oracleHits;
         {
+            while (paused && paused->load(std::memory_order_relaxed)) {
+                if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return false;
+                Sleep(100);  // island closed: hold the oracle queries too
+            }
+            if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return false;
             const std::string songPath =
                 "/search?term=" + UrlEncodeComponent(primaryArtist + L" " + cleanTitle) +
                 "&entity=song&attribute=songTerm&limit=8";
@@ -8804,6 +8934,11 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
             // ranking buries specific editions (verified live:
             // "Animals (2018 Remix)" never surfaces in top-25 album
             // searches); the lookup returns the full album list.
+            while (paused && paused->load(std::memory_order_relaxed)) {
+                if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return out;
+                Sleep(100);  // island closed: hold the oracle queries too
+            }
+            if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return out;
             const std::string artistPath =
                 "/search?term=" + UrlEncodeComponent(primaryArtist) +
                 "&entity=musicArtist&limit=3";
@@ -8828,6 +8963,11 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
                 }
             }
             if (artistId <= 0) return out;
+            while (paused && paused->load(std::memory_order_relaxed)) {
+                if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return out;
+                Sleep(100);  // island closed: hold the oracle queries too
+            }
+            if ((cancel && cancel->load(std::memory_order_relaxed)) || AnimStopSignaled()) return out;
             const std::string albumPath =
                 "/lookup?id=" + std::to_string(artistId) + "&entity=album&limit=200";
             HttpResult ir = HttpGetEx(L"itunes.apple.com", AnimUtf8ToWide(albumPath).c_str(),
@@ -8927,8 +9067,13 @@ std::wstring AnimFnvHex(const std::string& text) {
 // reused as-is; writes go to a .tmp sibling and are renamed on completion so
 // a killed download never leaves a half clip behind.
 bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
-                      const std::atomic<bool>& cancel, std::wstring& outFile, int quality) {
+                      const std::atomic<bool>& cancel, const std::atomic<bool>* paused,
+                      std::wstring& outFile, int quality) {
     if (!AnimUrlIsTrustedApple(masterUrl)) return false;
+    if (cancel.load() || (paused && paused->load(std::memory_order_relaxed)) ||
+        AnimStopSignaled()) {
+        return false;  // closed/cancelled: spend no network (retry waits paused)
+    }
     std::string masterText;
     if (!AnimFetchText(masterUrl, masterText)) return false;
     std::wstring mediaUrl = masterUrl;
@@ -8940,6 +9085,10 @@ bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
         mediaUrl = variantUrl;
     }
 
+    if (cancel.load() || (paused && paused->load(std::memory_order_relaxed)) ||
+        AnimStopSignaled()) {
+        return false;
+    }
     std::string mediaText;
     if (!AnimFetchText(mediaUrl, mediaText)) return false;
     std::string initRef;
@@ -8969,10 +9118,20 @@ bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
     const std::wstring fileName = L"animv2_" + AnimFnvHex(cacheKey) +
                                   (hasInit ? L".mp4" : L".ts");
     outFile = dir + L"\\" + fileName;
-    if (GetFileAttributesW(outFile.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    {
+        WIN32_FILE_ATTRIBUTE_DATA attr = {};
+        if (GetFileAttributesExW(outFile.c_str(), GetFileExInfoStandard, &attr) &&
+            (attr.nFileSizeHigh != 0 || attr.nFileSizeLow != 0)) {
+            return true;  // existing non-empty clip: reuse (decode failure deletes it)
+        }
+    }
 
     std::vector<uint8_t> all;
     const auto appendUrl = [&](const std::wstring& u) {
+        if (cancel.load() || (paused && paused->load(std::memory_order_relaxed)) ||
+            AnimStopSignaled()) {
+            return false;
+        }
         if (!AnimUrlIsTrustedApple(u)) return false;
         std::vector<uint8_t> bytes;
         if (!AnimFetchBytes(u, bytes, 64u * 1024u * 1024u)) return false;
@@ -9332,10 +9491,11 @@ bool AnimDecodeLoop(const std::wstring& filePath, const AnimatedArtSharedPtr& sh
         LONGLONG basePts = 0;
 
         while (!cancel.load()) {
-            while (shared->paused.load(std::memory_order_relaxed) && !cancel.load()) {
+            while (shared->paused.load(std::memory_order_relaxed) && !cancel.load() &&
+                   !AnimStopSignaled()) {
                 Sleep(200);  // island closed: hold the clip, decode nothing
             }
-            if (cancel.load()) break;
+            if (cancel.load() || AnimStopSignaled()) break;
             DWORD flags = 0;
             DWORD actualIndex = 0;
             LONGLONG pts = 0;
@@ -9602,10 +9762,10 @@ void AnimArtWorkerMain(std::wstring artist, std::wstring album, std::wstring tit
         shared->failed = true;
     };
     while (shared->paused.load(std::memory_order_relaxed) &&
-           !shared->cancel->load(std::memory_order_relaxed)) {
+           !shared->cancel->load(std::memory_order_relaxed) && !AnimStopSignaled()) {
         Sleep(200);  // island closed: do not resolve or download yet
     }
-    if (shared->cancel->load()) return;
+    if (shared->cancel->load() || AnimStopSignaled()) return;
     std::wstring masterUrl;
     if (!AnimResolveMasterUrl(artist, album, title, masterUrl, shared->cancel.get(), &shared->paused)) { markFailed(); return; }
     const std::wstring cacheBase = LyricsCache::CacheDir(true);
@@ -9614,14 +9774,19 @@ void AnimArtWorkerMain(std::wstring artist, std::wstring album, std::wstring tit
     CreateDirectoryW(dir.c_str(), nullptr);
     std::wstring filePath;
     if (shared->cancel->load() ||
-        !AnimDownloadClip(masterUrl, dir, *shared->cancel, filePath, quality)) {
+        !AnimDownloadClip(masterUrl, dir, *shared->cancel, &shared->paused, filePath, quality)) {
         markFailed();
         return;
     }
     LyricsCache::TouchFile(filePath);  // LRU: last played = most recent
     AnimSweepCache(dir, filePath);
     Wh_Log(L"Animated backdrop: playing %s", filePath.c_str());
-    if (!AnimDecodeLoop(filePath, shared)) markFailed();
+    if (!AnimDecodeLoop(filePath, shared)) {
+        if (!shared->cancel->load()) {
+            DeleteFileW(filePath.c_str());  // heal: never reuse a clip that would not decode
+        }
+        markFailed();
+    }
 }
 
 namespace LyricsCache {
@@ -9769,10 +9934,19 @@ std::wstring UnescapeField(const std::string& s) {
     return out;
 }
 
-bool ReadFileToString(const std::wstring& path, std::string& out) {
+bool ReadFileToString(const std::wstring& path, std::string& out,
+                      size_t maxBytes = 64u * 1024u * 1024u) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
+    {
+        LARGE_INTEGER size = {};
+        if (!GetFileSizeEx(h, &size) || size.QuadPart < 0 ||
+            static_cast<unsigned long long>(size.QuadPart) > maxBytes) {
+            CloseHandle(h);  // too large (or unsizeable): refuse, never slurp unbounded
+            return false;
+        }
+    }
     char buf[4096];
     DWORD rd = 0;
     bool ok = true;
@@ -9883,6 +10057,10 @@ std::wstring MakeClipThumbName(int64_t ts, const BitmapPixels& px) {
 
 bool SaveClipThumb(const std::wstring& name, const BitmapPixels& px) {
     if (name.empty() || px.bgra.empty() || !px.width || !px.height) return false;
+    if (name.find(L'\\') != std::wstring::npos || name.find(L'/') != std::wstring::npos ||
+        name.find(L"..") != std::wstring::npos) {
+        return false;
+    }
     const std::wstring dir = ClipImageDir(true);
     if (dir.empty()) return false;
     std::string data;
@@ -9897,10 +10075,14 @@ bool SaveClipThumb(const std::wstring& name, const BitmapPixels& px) {
 
 bool LoadClipThumb(const std::wstring& name, BitmapPixels* out) {
     if (name.empty() || !out) return false;
+    if (name.find(L'\\') != std::wstring::npos || name.find(L'/') != std::wstring::npos ||
+        name.find(L"..") != std::wstring::npos) {
+        return false;  // stored names are plain file names, never paths
+    }
     const std::wstring dir = ClipImageDir(false);
     if (dir.empty()) return false;
     std::string data;
-    if (!ReadFileToString(dir + L"\\" + name, data)) return false;
+    if (!ReadFileToString(dir + L"\\" + name, data, 8u * 1024u * 1024u)) return false;
     if (data.size() < 12 || data.compare(0, 4, "BGR1") != 0) return false;
     uint32_t w = 0, h = 0;
     memcpy(&w, data.data() + 4, sizeof(w));
@@ -10060,7 +10242,7 @@ void LoadClipHistory() {
     const std::wstring dir = PanelDataDir(false);
     if (dir.empty()) return;
     std::string data;
-    if (!ReadFileToString(dir + L"\\clipboard.txt", data)) return;
+    if (!ReadFileToString(dir + L"\\clipboard.txt", data, 32u * 1024u * 1024u)) return;
     std::lock_guard<std::mutex> lock(g_panelDataMutex);
     g_clipHistory.clear();
     bool v3 = false;
@@ -10123,6 +10305,16 @@ void LoadClipHistory() {
         // full image history, before any window even existed.
         g_clipHistory.push_back(std::move(it));
     }
+    // File order is newest-first, but ids were assigned ascending while
+    // parsing, which reverses same-second entries under the id-descending
+    // tie-break in SortClipHistory after a reload. Reassign ids in
+    // descending file order (gaps from skipped lines are fine).
+    {
+        const uint64_t top = g_clipIdCounter.load(std::memory_order_relaxed);
+        for (size_t i = 0; i < g_clipHistory.size(); ++i) {
+            g_clipHistory[i].id = top - 1 - static_cast<uint64_t>(i);
+        }
+    }
     SortClipHistory();
     while (g_clipHistory.size() > 50) g_clipHistory.pop_back();
     g_clipRevision.fetch_add(1, std::memory_order_relaxed);
@@ -10151,10 +10343,21 @@ void AddClipHistory(std::wstring text, bool image, PixelsRef thumb = PixelsRef()
         auto same = [&](const ClipItem& other) {
             if (other.image != image || other.files != files) return false;
             if (image) {
-                if (!thumb || !other.thumb) return false;
-                if (thumb->width != other.thumb->width ||
-                    thumb->height != other.thumb->height) return false;
-                return thumb->bgra == other.thumb->bgra;
+                if (!thumb) return false;
+                // Disk-loaded entries decode their thumbnail lazily (first
+                // draw); decode here so re-copying a screenshot after a
+                // restart dedups instead of duplicating and dropping
+                // pin/fav. Small file read under the lock, image copies only.
+                const BitmapPixels* otherPx = other.thumb ? &*other.thumb : nullptr;
+                BitmapPixels decoded;
+                if (!otherPx && !other.thumbFile.empty() &&
+                    LyricsCache::LoadClipThumb(other.thumbFile, &decoded)) {
+                    otherPx = &decoded;
+                }
+                if (!otherPx) return false;
+                if (thumb->width != otherPx->width ||
+                    thumb->height != otherPx->height) return false;
+                return thumb->bgra == otherPx->bgra;
             }
             return other.text == text;
         };
@@ -10884,19 +11087,6 @@ bool FetchLyricsFromLrclib(const std::wstring& title, const std::wstring& artist
 // Every provider below fills a LyricsPick the same way LRCLIB does. A missing
 // result is only "definitive" when the server actually answered; transport
 // failures are reported back so the caller can retry instead of caching a lie.
-bool ExtractFirstJsonNumber(const std::string& json, const char* key, long long* out) {
-    const std::string k = std::string("\"") + key + "\":";
-    const size_t pos = json.find(k);
-    if (pos == std::string::npos) return false;
-    size_t at = pos + k.size();
-    while (at < json.size() && (json[at] == ' ' || json[at] == '\t')) ++at;
-    char* end = nullptr;
-    const long long v = strtoll(json.c_str() + at, &end, 10);
-    if (end == json.c_str() + at) return false;
-    *out = v;
-    return true;
-}
-
 std::string DecodeBase64(const std::string& in) {
     static const char* table =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -10954,8 +11144,39 @@ bool FetchLyricsFromNetEase(const std::wstring& title, const std::wstring& artis
     }
     const size_t songs = search.body.find("\"songs\":[");
     if (songs == std::string::npos) return false;
+    // Verify candidates instead of trusting the first hit: pick the song
+    // whose name/artist/duration best match the playing track.
     long long id = 0;
-    if (!ExtractFirstJsonNumber(search.body.substr(songs), "id", &id) || id <= 0) return false;
+    int bestScore = -1;
+    for (const std::string& cand : SplitJsonObjectArray(search.body.substr(songs))) {
+        std::string nameRaw, artistRaw;
+        ExtractJsonStringField(cand, "name", &nameRaw);
+        const std::wstring candName = JsonStringUnescape(nameRaw);
+        const int titleMatch = LyricsTextMatch(candName, title);
+        if (titleMatch == 0) continue;
+        const size_t artistsPos = cand.find("\"artists\"");
+        if (artistsPos != std::string::npos) {
+            ExtractJsonStringField(cand.substr(artistsPos), "name", &artistRaw);
+        }
+        const std::wstring candArtist = JsonStringUnescape(artistRaw);
+        double candDur = 0.0;
+        int durDiff = -1;
+        if (durationSec > 0 && ExtractJsonNumberField(cand, "duration", &candDur) && candDur > 0.0) {
+            const int candSec = candDur >= 10000.0 ? static_cast<int>(candDur / 1000.0 + 0.5)
+                                                   : static_cast<int>(candDur + 0.5);
+            durDiff = std::abs(candSec - durationSec);
+        }
+        if (durDiff > 10 && titleMatch == 1) continue;
+        const int artistMatch = (candArtist.empty() || artist.empty())
+                                    ? 1 : LyricsTextMatch(candArtist, artist);
+        if (artistMatch == 0 && !(durDiff >= 0 && durDiff <= 3)) continue;
+        double idNum = 0.0;
+        if (!ExtractJsonNumberField(cand, "id", &idNum) || idNum <= 0) continue;
+        int score = titleMatch * 30 + artistMatch * 20;
+        if (durDiff >= 0) score += durDiff <= 2 ? 40 : (durDiff <= 5 ? 25 : 5);
+        if (score > bestScore) { bestScore = score; id = static_cast<long long>(idNum); }
+    }
+    if (id <= 0) return false;
     const std::wstring lyricPath =
         L"/api/song/lyric?id=" + std::to_wstring(id) + L"&lv=1&kv=1&tv=-1";
     HttpResult r = HttpGetEx(L"music.163.com", lyricPath.c_str(), true, kLyricsUserAgent);
@@ -10989,8 +11210,40 @@ bool FetchLyricsFromKugou(const std::wstring& title, const std::wstring& artist,
     }
     long long id = 0;
     std::string accessRaw;
-    if (!ExtractFirstJsonNumber(search.body, "id", &id) || id <= 0 ||
-        !ExtractJsonStringField(search.body, "accesskey", &accessRaw)) return false;
+    {
+        const size_t songsPos = search.body.find("\"songs\":[");
+        const std::vector<std::string> cands = songsPos != std::string::npos
+            ? SplitJsonObjectArray(search.body.substr(songsPos))
+            : SplitJsonObjectArray(search.body);
+        int bestScore = -1;
+        for (const std::string& cand : cands) {
+            std::string nameRaw, singerRaw, candAccess;
+            ExtractJsonStringField(cand, "songname", &nameRaw);
+            ExtractJsonStringField(cand, "singername", &singerRaw);
+            const std::wstring candName = JsonStringUnescape(nameRaw);
+            const int titleMatch = LyricsTextMatch(candName, title);
+            if (titleMatch == 0) continue;
+            const std::wstring candArtist = JsonStringUnescape(singerRaw);
+            double candDur = 0.0;
+            int durDiff = -1;
+            if (durationSec > 0 && ExtractJsonNumberField(cand, "duration", &candDur) && candDur > 0.0) {
+                const int candSec = candDur >= 10000.0 ? static_cast<int>(candDur / 1000.0 + 0.5)
+                                                       : static_cast<int>(candDur + 0.5);
+                durDiff = std::abs(candSec - durationSec);
+            }
+            if (durDiff > 10 && titleMatch == 1) continue;
+            const int artistMatch = (candArtist.empty() || artist.empty())
+                                        ? 1 : LyricsTextMatch(candArtist, artist);
+            if (artistMatch == 0 && !(durDiff >= 0 && durDiff <= 3)) continue;
+            double idNum = 0.0;
+            if (!ExtractJsonNumberField(cand, "id", &idNum) || idNum <= 0) continue;
+            if (!ExtractJsonStringField(cand, "accesskey", &candAccess)) continue;
+            int score = titleMatch * 30 + artistMatch * 20;
+            if (durDiff >= 0) score += durDiff <= 2 ? 40 : (durDiff <= 5 ? 25 : 5);
+            if (score > bestScore) { bestScore = score; id = static_cast<long long>(idNum); accessRaw = candAccess; }
+        }
+    }
+    if (id <= 0 || accessRaw.empty()) return false;
     const std::wstring access = JsonStringUnescape(accessRaw);
     const std::wstring dl = L"/download?ver=1&client=pc&id=" + std::to_wstring(id) +
                             L"&accesskey=" + AsciiToWide(UrlEncodeComponent(access)) +
@@ -11022,9 +11275,50 @@ bool FetchLyricsFromGenius(const std::wstring& title, const std::wstring& artist
         *definitive = search.IsDefinitive();
         return false;
     }
-    std::string urlRaw;
-    if (!ExtractJsonStringField(search.body, "url", &urlRaw)) return false;
-    const std::wstring url = JsonStringUnescape(urlRaw);
+    // Verify hits instead of taking the first "url" anywhere (that could be
+    // an artist page): song pages carry "-lyrics" in the slug; score the
+    // result title/artist found just before each candidate URL.
+    std::wstring url;
+    {
+        const std::string urlNeedle = "\"url\":\"https://genius.com/";
+        int bestScore = -1;
+        size_t pos = 0;
+        for (;;) {
+            const size_t at = search.body.find(urlNeedle, pos);
+            if (at == std::string::npos) break;
+            pos = at + urlNeedle.size();
+            const size_t contentBegin = at + 7;
+            const size_t urlEnd = search.body.find('"', contentBegin);
+            if (urlEnd == std::string::npos) continue;
+            const std::wstring candUrl = L"https://genius.com/" +
+                JsonStringUnescape(search.body.substr(contentBegin, urlEnd - contentBegin));
+            if (candUrl.find(L"-lyrics") == std::wstring::npos) continue;
+            const size_t winBegin = at > 900 ? at - 900 : 0;
+            const std::string window = search.body.substr(winBegin, at - winBegin);
+            std::string titleRaw;
+            ExtractJsonStringField(window, "title", &titleRaw);
+            const std::wstring candTitle = JsonStringUnescape(titleRaw);
+            int titleMatch = 1;  // unknown in window: allowed, scores below a verified 2
+            if (!candTitle.empty()) {
+                titleMatch = LyricsTextMatch(candTitle, title);
+                if (titleMatch == 0) continue;
+            }
+            int artistMatch = 1;
+            const size_t pa = window.rfind("\"primary_artist\"");
+            if (pa != std::string::npos) {
+                std::string artistRaw;
+                if (ExtractJsonStringField(window.substr(pa), "name", &artistRaw)) {
+                    const std::wstring candArtist = JsonStringUnescape(artistRaw);
+                    if (!candArtist.empty() && !artist.empty()) {
+                        artistMatch = LyricsTextMatch(candArtist, artist);
+                    }
+                }
+            }
+            if (artistMatch == 0) continue;
+            const int score = titleMatch * 30 + artistMatch * 20;
+            if (score > bestScore) { bestScore = score; url = candUrl; }
+        }
+    }
     const std::wstring marker = L"https://genius.com";
     if (url.rfind(marker, 0) != 0) return false;
     HttpResult page = HttpGetEx(L"genius.com", url.substr(marker.size()).c_str(),
@@ -11095,14 +11389,11 @@ bool FetchLyricsFromLrclib(const std::wstring& title, const std::wstring& artist
 
     auto enc = [](const std::wstring& s) { return AsciiToWide(UrlEncodeComponent(s)); };
 
-    // One quick retry on a transport failure before giving up on this request.
+    // Single attempt per step: the lyrics thread retries the whole
+    // chain with backoff on non-definitive failures, so an in-step
+    // retry would only double the wait on a struggling endpoint.
     auto request = [&](const std::wstring& path) -> HttpResult {
-        HttpResult r = HttpGetEx(L"lrclib.net", path.c_str(), true, kLyricsUserAgent);
-        if (!r.IsDefinitive()) {
-            if (WaitForSingleObject(g_stopEvent, 400) != WAIT_TIMEOUT) return r;
-            r = HttpGetEx(L"lrclib.net", path.c_str(), true, kLyricsUserAgent);
-        }
-        return r;
+        return HttpGetEx(L"lrclib.net", path.c_str(), true, kLyricsUserAgent);
     };
     auto handle = [&](const HttpResult& r, bool trusted, const wchar_t* step) -> bool {
         // One line per request: a 404 (lrclib really has nothing) and a 200 that is
@@ -11130,20 +11421,20 @@ bool FetchLyricsFromLrclib(const std::wstring& title, const std::wstring& artist
     };
     auto haveSynced = [&]() { return pick->found && pick->synced; };
 
-    // 1) exact lookup with the album as reported. NO `duration`: lrclib matches it
-    // only within ~2 s and answers 404 otherwise, and a media session's duration is
-    // routinely a second or two off (or absent) -- that 404 was the whole bug.
+    // 1) plain exact lookup: cleaned title + main artist, no album, no
+    // duration. NO duration: lrclib matches it only within ~2 s and
+    // answers 404 otherwise, and a media session's duration is routinely
+    // a second or two off (or absent) -- that 404 was the whole bug.
     {
+        std::wstring path = L"/api/get?track_name=" + enc(searchTitle) + L"&artist_name=" + enc(searchArtist);
+        if (!handle(request(path), true, L"get-clean")) return pick->found;
+    }
+
+    // 2) exact lookup with the album as reported (if step 1 missed).
+    if (!haveSynced()) {
         std::wstring path = L"/api/get?track_name=" + enc(title) + L"&artist_name=" + enc(artist);
         if (!album.empty()) path += L"&album_name=" + enc(album);
         if (!handle(request(path), true, L"get")) return pick->found;
-    }
-
-    // 2) plain exact lookup: cleaned title + main artist, no album, no duration.
-    // ALWAYS run: the album (or the raw metadata) is what usually 404s step 1.
-    if (!haveSynced()) {
-        std::wstring path = L"/api/get?track_name=" + enc(searchTitle) + L"&artist_name=" + enc(searchArtist);
-        if (!handle(request(path), true, L"get-clean")) return pick->found;
     }
 
     // 3) tolerant free-text search, results scored and filtered
@@ -11166,6 +11457,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
 
     std::wstring lastTitle;
     std::wstring lastArtist;
+    std::wstring lastAlbum;
+    int64_t lastEndTicks = 0;
     double retryAtSec = 0.0;
     int failCount = 0;
     bool prevFetchEnabled = true;
@@ -11188,6 +11481,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
             // current one goes through settle + lookup + fetch now.
             lastTitle.clear();
             lastArtist.clear();
+            lastAlbum.clear();
+            lastEndTicks = 0;
             retryAtSec = 0.0;
         }
         prevFetchEnabled = fetchEnabled;
@@ -11216,6 +11511,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
             if (!lastTitle.empty()) {
                 lastTitle.clear();
                 lastArtist.clear();
+                lastAlbum.clear();
+                lastEndTicks = 0;
                 retryAtSec = 0.0;
                 failCount = 0;
                 std::lock_guard lock(g_stateMutex);
@@ -11225,7 +11522,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
             continue;
         }
 
-        const bool sameTrack = (title == lastTitle && artist == lastArtist);
+        const bool sameTrack = (title == lastTitle && artist == lastArtist &&
+                                album == lastAlbum && endTicks == lastEndTicks);
         if (sameTrack) {
             // Already handled. Only continue if a failed fetch is due for a retry.
             if (retryAtSec <= 0.0 || NowSeconds() < retryAtSec) {
@@ -11242,6 +11540,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
         retryAtSec = 0.0;
         lastTitle = title;
         lastArtist = artist;
+        lastAlbum = album;
+        lastEndTicks = endTicks;
 
         if (!fetchEnabled) {
             // Fetching is off: publish the disabled state once for this
@@ -11249,7 +11549,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
             // The handled-track logic above idles later iterations.
             {
                 std::lock_guard lock(g_stateMutex);
-                if (g_state.media.title == title && g_state.media.artist == artist) {
+                if (g_state.media.title == title && g_state.media.artist == artist &&
+                    g_state.media.albumTitle == album && g_state.media.endTicks == endTicks) {
                     LyricsSnapshot snap;
                     snap.fetchDisabled = true;
                     snap.matchedTitle = title;
@@ -11267,7 +11568,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
             if (LyricsCache::Lookup(cacheKeys, diskCacheOn, title, artist, &cached)) {
                 Wh_Log(L"Lyrics: cache hit for %s - %s", artist.c_str(), title.c_str());
                 std::lock_guard lock(g_stateMutex);
-                if (g_state.media.title == title && g_state.media.artist == artist) {
+                if (g_state.media.title == title && g_state.media.artist == artist &&
+                    g_state.media.albumTitle == album && g_state.media.endTicks == endTicks) {
                     g_state.lyrics = std::move(cached);
                 }
                 continue;
@@ -11316,7 +11618,8 @@ DWORD WINAPI LyricsThreadProc(void*) {
 
         {
             std::lock_guard lock(g_stateMutex);
-            if (g_state.media.title == title && g_state.media.artist == artist) {
+            if (g_state.media.title == title && g_state.media.artist == artist &&
+                g_state.media.albumTitle == album && g_state.media.endTicks == endTicks) {
                 g_state.lyrics = std::move(snap);
             }
         }
@@ -11449,7 +11752,7 @@ void UpdateBatterySnapshot() {
     }
 
     bool newCharging = (status.ACLineStatus == 1);
-    int newPercent = status.BatteryLifePercent == 255 ? 100 : status.BatteryLifePercent;
+    int newPercent = status.BatteryLifePercent == 255 ? -1 : status.BatteryLifePercent;  // 255 = unknown
 
     bool triggerAlert = false;
 
@@ -11466,14 +11769,18 @@ void UpdateBatterySnapshot() {
             triggerAlert = true;
         }
 
-        if (!newCharging && newPercent < g_state.battery.percent && (newPercent == 20 || newPercent == 10)) {
+        // Crossing alerts, not exact landings: a 21->19 jump between polls
+        // must alert too, and unknown (-1) never alerts.
+        if (!newCharging && newPercent >= 0 &&
+            ((g_state.battery.percent > 20 && newPercent <= 20) ||
+             (g_state.battery.percent > 10 && newPercent <= 10))) {
             triggerAlert = true;
         }
 
         g_state.battery.charging = newCharging;
         g_state.battery.percent = newPercent;
         g_state.battery.secondsRemaining = status.BatteryLifeTime;
-        g_state.battery.low = (!newCharging && newPercent <= 20);
+        g_state.battery.low = (!newCharging && newPercent >= 0 && newPercent <= 20);
         // 128 = BATTERY_FLAG_NO_BATTERY: desktops without one keep the chip hidden.
         g_state.battery.present = (status.BatteryFlag != 128);
 
@@ -11747,8 +12054,15 @@ int ReadPanelBrightness(bool onAc) {
 
 void UpdateBrightnessSnapshot() {
     SYSTEM_POWER_STATUS power = {};
-    GetSystemPowerStatus(&power);
-    const int level = ReadPanelBrightness(power.ACLineStatus != 0);
+    if (!GetSystemPowerStatus(&power)) {
+        return;
+    }
+    // ACLineStatus 255 = unknown: keep the last known source instead of
+    // silently sampling the AC level.
+    const BYTE acSource = power.ACLineStatus == 255
+        ? (g_brightnessPowerSource == 255 ? BYTE{0} : g_brightnessPowerSource)
+        : power.ACLineStatus;
+    const int level = ReadPanelBrightness(acSource != 0);
     if (level < 0) {
         return;
     }
@@ -11757,15 +12071,15 @@ void UpdateBrightnessSnapshot() {
     // Plugging in or unplugging swaps between the AC and battery levels, which is
     // not the user moving the slider, so that sample only resets the baseline.
     const bool changed = g_brightnessInitialized && level != g_lastBrightness &&
-                         power.ACLineStatus == g_brightnessPowerSource;
-    if (changed && g_settings.brightness) {
+                         acSource == g_brightnessPowerSource;
+    if (changed && SettingsSnap()->brightness) {
         g_state.brightness.active = true;
         g_state.brightness.percent = level;
         g_state.brightness.expiresAt = NowSeconds() + 1.8;
         TriggerNudge();
     }
     g_lastBrightness = level;
-    g_brightnessPowerSource = power.ACLineStatus;
+    g_brightnessPowerSource = acSource;
     g_brightnessInitialized = true;
 }
 
@@ -12156,15 +12470,35 @@ void CaptureClipboard(HWND hwnd) {
             // notification. Re-capturing it re-adds the entry at the head of the
             // list, so the carousel reshuffled under the user's cursor and a
             // double-click copied two different cards. Ignore the echo entirely.
-            if (GetTickCount64() < g_selfClipboardWriteTick.load(std::memory_order_relaxed)) {
+            // The sequence number recorded right after our write identifies
+            // the echo exactly (the old 700ms window dropped real copies made
+            // right after a restore click and recaptured slow echoes).
+            const DWORD selfSeq = g_selfClipboardWriteSeq.load(std::memory_order_relaxed);
+            if (selfSeq != 0 && GetClipboardSequenceNumber() == selfSeq) {
                 if (!s_pending.load()) break;
                 continue;
             }
             // Password managers ask not to be recorded. Honour it before reading.
+            // The sequence number pins the checked content: the reads below
+            // reopen the clipboard (owner-icon fetch and format retries in
+            // between), so a copy landing mid-capture must not be saved
+            // unchecked. seqBefore/seqAfterCheck bracket the exclusion check
+            // (a change during it restarts the loop); each save branch
+            // re-verifies both at commit time via captureStillChecked.
+            const DWORD seqBefore = GetClipboardSequenceNumber();
             if (ClipboardContentIsExcluded()) {
                 if (!s_pending.load()) break;
                 continue;
             }
+            const DWORD seqAfterCheck = GetClipboardSequenceNumber();
+            if (seqBefore != seqAfterCheck) {
+                if (!s_pending.load()) break;
+                continue;
+            }
+            const auto captureStillChecked = [&]() {
+                return GetClipboardSequenceNumber() == seqAfterCheck &&
+                       !ClipboardContentIsExcluded();
+            };
 
             ClipboardSnapshot clip;
             clip.expiresAt = NowSeconds() + 2.5;
@@ -12201,6 +12535,10 @@ void CaptureClipboard(HWND hwnd) {
                 if (text.empty()) Sleep(20);
             }
             if (!text.empty()) {
+                if (!captureStillChecked()) {
+                    if (!s_pending.load()) break;
+                    continue;
+                }
                 AddClipHistory(text, false, PixelsRef());
                 constexpr size_t maxChars = 96;
                 std::replace(text.begin(), text.end(), L'\r', L' ');
@@ -12222,6 +12560,10 @@ void CaptureClipboard(HWND hwnd) {
                 }
                 if (haveImage) {
                     PixelsRef thumb(std::move(imagePixels));
+                    if (!captureStillChecked()) {
+                        if (!s_pending.load()) break;
+                        continue;
+                    }
                     AddClipHistory(std::wstring(), true, thumb);
                     clip.text = Loc(L"Image copied");
                     clip.image = true;
@@ -12231,6 +12573,10 @@ void CaptureClipboard(HWND hwnd) {
                     // Explorer file copy: CF_HDROP with no text and no bitmap.
                     std::wstring files;
                     if (ReadClipboardFileList(&files)) {
+                        if (!captureStillChecked()) {
+                            if (!s_pending.load()) break;
+                            continue;
+                        }
                         AddClipHistory(files, false, PixelsRef(), true);
                         std::wstring preview = files;
                         const size_t nl = preview.find(L'\n');
@@ -12394,7 +12740,7 @@ constexpr wchar_t kLookupUserAgent[] =
 // publishes if its id is still current, so a slow reply can never resurrect a card
 // the user already closed. Only changed or compared while holding g_stateMutex.
 std::atomic<uint64_t> g_lookupRequestSeq{0};
-bool g_lookupHotkeyRegistered = false;
+// g_lookupHotkeyRegistered is defined with the other hotkey state above.
 
 // ── HTTP POST (JSON) for the AI Quick Lookup ─────────────────────────────────
 // Same transport as HttpGetEx, but with a method, body and caller-supplied
@@ -13396,6 +13742,7 @@ bool ChatOpenQuickPanel(HWND hwnd) {
         g_chatOpen.store(true);
         g_clickExpanded = true;
         g_pinnedExpanded = false;
+        Wh_SetIntValue(L"PinnedExpanded", 0);
         g_chatHistoryOpen = false;
     }
     ChatTouch();
@@ -13620,10 +13967,10 @@ std::atomic<bool> g_chatFallback{false};   // the last answer was retried on the
 std::wstring g_chatFallbackModel;          // guarded by g_chatStreamMutex
 
 bool ChatTabIsOpen() {
-    if (!g_settings.aiTab) return false;
+    if (!SettingsSnap()->aiTab) return false;
     if (g_lookupUi.open) return false;   // the quick panel owns the keyboard then
     const bool chatTabSelected =
-        ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings)) == 6;
+        ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap())) == 6;
     // Compact card: nothing on screen can move the selection (it draws no dock), so
     // the latch is the truth and the render loop re-selects tab 6 if the tab list
     // shifted. Full tab: the selection is the user's, so it has the final say.
@@ -13639,8 +13986,8 @@ bool ChatTabIsOpen() {
 // The dock is only painted while the island is expanded, so g_dockHitLive is
 // the honest "the card is up" signal here.
 bool ChatTabOnScreen() {
-    if (!g_settings.aiTab || g_lookupUi.open || g_chatMini.load()) return false;
-    if (ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings)) != 6) return false;
+    if (!SettingsSnap()->aiTab || g_lookupUi.open || g_chatMini.load()) return false;
+    if (ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap())) != 6) return false;
     return g_chatOpen.load() || g_pinnedExpanded.load() || g_clickExpanded.load() ||
            g_dockHitLive.load(std::memory_order_relaxed) != 0;
 }
@@ -13654,8 +14001,8 @@ void ChatMenuClose();
 // require the panel to be expanded yet: the render loop asks this one frame
 // earlier, while it is working out how big the pill has to be.
 bool ChatMiniMode() {
-    if (!g_settings.aiTab || !g_chatMini.load()) return false;
-    return ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings)) == 6;
+    if (!SettingsSnap()->aiTab || !g_chatMini.load()) return false;
+    return ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap())) == 6;
 }
 
 double g_chatMiniOpenedAt = 0.0;
@@ -13688,6 +14035,7 @@ void ChatCloseSurface() {
     ChatMenuClose();
     g_clickExpanded = false;
     g_pinnedExpanded = false;
+    Wh_SetIntValue(L"PinnedExpanded", 0);
     g_layoutDirty = true;
 }
 
@@ -13908,7 +14256,14 @@ std::wstring g_chatModelsForUrl;            // endpoint the catalog belongs to
 
 std::wstring ChatModelName(const Settings& settings) {
     if (!g_chatUi.modelId.empty()) return g_chatUi.modelId;
-    return settings.lookupModel.empty() ? std::wstring(L"gpt-4o-mini") : settings.lookupModel;
+    return settings.lookupModel;
+}
+
+// Display form of the chosen/configured model: a neutral placeholder
+// when neither is set, never a fake model name.
+std::wstring ChatModelLabel(const Settings& settings) {
+    const std::wstring name = ChatModelName(settings);
+    return name.empty() ? std::wstring(Loc(L"No model")) : name;
 }
 
 int ChatThinkingLevel(const Settings& settings);  // defined just below
@@ -13918,9 +14273,8 @@ int ChatThinkingLevel(const Settings& settings);  // defined just below
 std::vector<ChatModelEntry> ChatModelsSnapshot(const Settings& settings) {
     std::vector<ChatModelEntry> out;
     ChatModelEntry configured;
-    configured.id = settings.lookupModel.empty() ? std::wstring(L"gpt-4o-mini")
-                                                 : settings.lookupModel;
-    configured.label = configured.id;
+    configured.id = settings.lookupModel;
+    configured.label = configured.id.empty() ? std::wstring(Loc(L"No model set")) : configured.id;
     configured.configured = true;
     out.push_back(configured);
     std::lock_guard<std::mutex> lock(g_chatMutex);
@@ -14934,7 +15288,7 @@ MediaContentPoint ChatPoint(int clientX, int clientY) {
     // boxes -- the "I have to click below and to the left" report. (An earlier
     // attempt divided the card-relative coordinate instead, which pivots on the
     // card's top-left corner and pushed every control the wrong way.)
-    float scale = g_settings.sizeScale;
+    float scale = SettingsSnap()->sizeScale;
     if (!(scale > 0.05f)) scale = 1.0f;
     const float cx = (r.left + r.right) * 0.5f;
     const float cy = (r.top + r.bottom) * 0.5f;
@@ -15387,18 +15741,23 @@ bool ExtractJsonStringAfterKey(const std::string& json, const char* key, size_t 
 }
 
 void ChatPublishText(uint64_t id, const std::wstring& add) {
-    if (id == 0 || g_chatStreamId.load(std::memory_order_relaxed) != id) return;
+    if (id == 0) return;
     {
         std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+        // Re-check inside the lock: Stop/New bumps the id without it while
+        // the pump clears under it, so an outside-only check lets a stale
+        // chunk land in the next stream.
+        if (g_chatStreamId.load(std::memory_order_relaxed) != id) return;
         g_chatStreamText += add;
     }
     g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
 }
 
 void ChatPublishReplace(uint64_t id, const std::wstring& text) {
-    if (id == 0 || g_chatStreamId.load(std::memory_order_relaxed) != id) return;
+    if (id == 0) return;
     {
         std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+        if (g_chatStreamId.load(std::memory_order_relaxed) != id) return;
         g_chatStreamText = text;
     }
     g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
@@ -15507,7 +15866,9 @@ bool ChatStreamRequest(const ChatJob& job) {
     HINTERNET hSession = WinHttpOpen(kLookupUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return false;
-    WinHttpSetTimeouts(hSession, 10000, 10000, 30000, 120000);
+    // Receive timeout is the poll slice for stop checks (see the retry loops
+    // in ChatStreamRequest), not the give-up bound: caps live there.
+    WinHttpSetTimeouts(hSession, 10000, 10000, 30000, 1000);
     HINTERNET hConnect = WinHttpConnect(hSession, ep.host.c_str(), ep.port, 0);
     if (hConnect) {
         HINTERNET hRequest =
@@ -15515,9 +15876,22 @@ bool ChatStreamRequest(const ChatJob& job) {
                                WINHTTP_DEFAULT_ACCEPT_TYPES, ep.https ? WINHTTP_FLAG_SECURE : 0);
         if (hRequest) {
             const DWORD bodyLen = static_cast<DWORD>(body.size());
-            if (WinHttpSendRequest(hRequest, headers.c_str(), static_cast<DWORD>(-1),
-                                   const_cast<char*>(body.data()), bodyLen, bodyLen, 0) &&
-                WinHttpReceiveResponse(hRequest, nullptr)) {
+            const bool sent = WinHttpSendRequest(hRequest, headers.c_str(), static_cast<DWORD>(-1),
+                                   const_cast<char*>(body.data()), bodyLen, bodyLen, 0);
+            bool received = false;
+            if (sent) {
+                const ULONGLONG headerStart = GetTickCount64();
+                for (;;) {
+                    if (g_chatWorkerStop || g_chatJobPending.load(std::memory_order_relaxed) ||
+                        g_chatStreamId.load(std::memory_order_relaxed) != job.id) {
+                        break;
+                    }
+                    if (WinHttpReceiveResponse(hRequest, nullptr)) { received = true; break; }
+                    if (GetLastError() != ERROR_WINHTTP_TIMEOUT) break;
+                    if (GetTickCount64() - headerStart > 120000) break;
+                }
+            }
+            if (sent && received) {
                 DWORD status = 0;
                 DWORD statusSize = sizeof(status);
                 if (WinHttpQueryHeaders(hRequest,
@@ -15528,6 +15902,8 @@ bool ChatStreamRequest(const ChatJob& job) {
                     std::string pending;        // unterminated SSE event
                     std::string rawAll;         // whole body, for the non-SSE fallback
                     bool sawDelta = false;
+                    std::string reasoningAll;  // thinking deltas, only used if no content arrives
+                    ULONGLONG lastDataTick = GetTickCount64();
                     for (;;) {
                         // Abandoned by a newer request, a Stop, or mod shutdown.
                         if (g_chatWorkerStop || g_chatJobPending.load(std::memory_order_relaxed) ||
@@ -15535,12 +15911,25 @@ bool ChatStreamRequest(const ChatJob& job) {
                             break;
                         }
                         DWORD avail = 0;
-                        if (!WinHttpQueryDataAvailable(hRequest, &avail)) break;
+                        if (!WinHttpQueryDataAvailable(hRequest, &avail)) {
+                            if (GetLastError() == ERROR_WINHTTP_TIMEOUT &&
+                                GetTickCount64() - lastDataTick <= 120000) {
+                                continue;
+                            }
+                            break;
+                        }
                         if (avail == 0) break;
                         std::vector<char> buffer(avail);
                         DWORD read = 0;
-                        if (!WinHttpReadData(hRequest, buffer.data(), avail, &read)) break;
+                        if (!WinHttpReadData(hRequest, buffer.data(), avail, &read)) {
+                            if (GetLastError() == ERROR_WINHTTP_TIMEOUT &&
+                                GetTickCount64() - lastDataTick <= 120000) {
+                                continue;
+                            }
+                            break;
+                        }
                         if (read == 0) break;
+                        lastDataTick = GetTickCount64();
                         pending.append(buffer.data(), read);
                         // Normalise CRLF so both "\n\n" and "\r\n\r\n" frame events.
                         for (size_t cr = pending.find("\r\n"); cr != std::string::npos;
@@ -15566,13 +15955,40 @@ bool ChatStreamRequest(const ChatJob& job) {
                                 break;
                             }
                             std::string raw;
-                            if (ExtractJsonStringAfterKey(payload, "\"content\"", 0, &raw) && !raw.empty()) {
+                            bool gotContent = ExtractJsonStringAfterKey(payload, "\"content\"", 0, &raw) && !raw.empty();
+                            if (!gotContent) {
+                                // Array-form content: parts carry their own "text".
+                                const size_t cpos = payload.find("\"content\"");
+                                if (cpos != std::string::npos &&
+                                    ExtractJsonStringAfterKey(payload, "\"text\"", cpos, &raw) && !raw.empty()) {
+                                    gotContent = true;
+                                }
+                            }
+                            if (gotContent) {
                                 ChatPublishText(job.id, JsonStringUnescape(raw));
                                 sawDelta = true;
+                            } else {
+                                std::string thinking;
+                                if (ExtractJsonStringAfterKey(payload, "\"reasoning_content\"", 0, &thinking) && !thinking.empty() &&
+                                    reasoningAll.size() < 256u * 1024u) {
+                                    reasoningAll += thinking;
+                                }
                             }
                             const size_t finish = payload.find("\"finish_reason\"");
-                            if (finish != std::string::npos && payload.find("null", finish) == std::string::npos) {
-                                ok = true;
+                            if (finish != std::string::npos) {
+                                // Finished only when the value is a string
+                                // ("stop"/"length"/...): a "null" after the key
+                                // can belong to a later field (e.g. logprobs).
+                                const size_t colon = payload.find(':', finish);
+                                if (colon != std::string::npos) {
+                                    size_t v = colon + 1;
+                                    while (v < payload.size() &&
+                                           (payload[v] == ' ' || payload[v] == '\t' ||
+                                            payload[v] == '\r' || payload[v] == '\n')) {
+                                        ++v;
+                                    }
+                                    if (v < payload.size() && payload[v] == '"') ok = true;
+                                }
                             }
                         }
                         if (ok && sawDelta) break;
@@ -15582,6 +15998,14 @@ bool ChatStreamRequest(const ChatJob& job) {
                         std::string raw;
                         if (ExtractJsonStringAfterKey(rawAll, "\"content\"", rawAll.find("\"choices\""),
                                                      &raw) && !raw.empty()) {
+                            ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(raw)));
+                            ok = true;
+                        } else if (!reasoningAll.empty()) {
+                            // Reasoning-only stream: show the thinking rather
+                            // than a blank "couldn't reach" failure.
+                            ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(reasoningAll)));
+                            ok = true;
+                        } else if (QuickLookup::ExtractChoiceContent(rawAll, &raw) && !raw.empty()) {
                             ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(raw)));
                             ok = true;
                         }
@@ -15775,16 +16199,29 @@ void ChatPump() {
         if (ChatProviderProbeDue(probeSettings)) ChatFetchModelsAsync();
     }
     ChatSyncKeyboard(false);
-    // Self-healing hotkey: if another app owned the combination when the window was
-    // created, RegisterHotKey failed once and was never retried, leaving the chat
-    // hotkey permanently dead. Retry quietly every few seconds while it is missing.
+    // Self-healing hotkeys: if another app owned a combination when the window
+    // was created, RegisterHotKey failed once and was never retried, leaving
+    // that hotkey permanently dead. Retry quietly every few seconds while any
+    // enabled hotkey is missing. A duplicate-combo skip is not retried (the
+    // winning hotkey owns the combination until settings change).
     {
         static double nextHotkeyRetry = 0.0;
         const double nowSec = NowSeconds();
-        if (!g_lookupHotkeyRegistered && nowSec >= nextHotkeyRetry) {
+        if (nowSec >= nextHotkeyRetry &&
+            (!g_lookupHotkeyRegistered || !g_clipboardHotkeyRegistered ||
+             (!g_hotkeyRegistered && !g_hideShowHotkeyDupLogged))) {
             nextHotkeyRetry = nowSec + 5.0;
             const Settings s = GetSettingsCopy();
-            if (s.quickLookup || s.aiTab) ApplyLookupHotkey();
+            if (!g_lookupHotkeyRegistered && (s.quickLookup || s.aiTab)) {
+                ApplyLookupHotkey();
+            }
+            if (!g_clipboardHotkeyRegistered && s.clipboardHotkeyEnabled && s.clipboard) {
+                ApplyClipboardHotkey();
+            }
+            if (!g_hotkeyRegistered && !g_hideShowHotkeyDupLogged &&
+                s.hideShowHotkeyEnabled) {
+                ApplyHideShowHotkey();
+            }
         }
     }
     if (ui.turns.empty()) return;
@@ -15877,9 +16314,9 @@ void ChatPump() {
         SaveChatLiveToDisk();
         if (g_chatFallback.load(std::memory_order_relaxed)) {
             const Settings settings = GetSettingsCopy();
-            tail.note = (settings.lookupModel.empty() ? std::wstring(L"gpt-4o-mini")
-                                                      : settings.lookupModel) +
-                        L"  \u00b7  fallback";
+            tail.note = settings.lookupModel.empty()
+                            ? std::wstring(Loc(L"Fallback model"))
+                            : settings.lookupModel + L"  \u00b7  fallback";
         }
 
         ui.requestId = 0;
@@ -15918,6 +16355,8 @@ void ApplyLookupHotkey() {
     if (g_lookupHotkeyRegistered) {
         UnregisterHotKey(hwnd, ID_LOOKUP_HOTKEY);
         g_lookupHotkeyRegistered = false;
+        g_registeredLookupModifiers = 0;
+        g_registeredLookupVk = 0;
     }
 
     const Settings settings = GetSettingsCopy();
@@ -15927,6 +16366,8 @@ void ApplyLookupHotkey() {
     }
     if (RegisterHotKey(hwnd, ID_LOOKUP_HOTKEY, settings.lookupModifiers, settings.lookupVk)) {
         g_lookupHotkeyRegistered = true;
+        g_registeredLookupModifiers = settings.lookupModifiers;
+        g_registeredLookupVk = settings.lookupVk;
     } else {
         Wh_Log(L"Failed to register Quick Lookup hotkey (error %lu).", GetLastError());
     }
@@ -16399,7 +16840,7 @@ enum SetDd {
     SET_DD_HIDESHOWMODS, SET_DD_HIDESHOWKEY,
     SET_DD_LOOKUPMODS, SET_DD_LOOKUPKEY, SET_DD_CLIPMODS, SET_DD_CLIPKEY,
     SET_DD_MODEL, SET_DD_ANIMSPEED, SET_DD_ANIMSTYLE,
-    SET_DD_CHATTHINK, SET_DD_ANIMQUALITY,
+    SET_DD_CHATTHINK, SET_DD_ANIMQUALITY, SET_DD_ISLANDSIZE,
 };
 
 struct SetRowDef {
@@ -16428,7 +16869,7 @@ const SetRowDef kSetRows[] = {
     {L"Offset Y", SET_NUMBER, L"Set.Appearance.OffsetY", 0, nullptr, &Settings::offsetY, nullptr, nullptr, false, -200.0f, 200.0f, 1.0f, 1, L""},
     {L"Separate expanded offset", SET_TOGGLE, L"Set.Appearance.SeparateExpandedOffsetY", 0, &Settings::separateExpandedOffsetY, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Expanded offset Y", SET_NUMBER, L"Set.Appearance.OffsetYExpanded", 0, nullptr, &Settings::offsetYExpanded, nullptr, nullptr, false, -200.0f, 200.0f, 1.0f, 1, L""},
-    {L"Island size", SET_SLIDER, L"Set.Appearance.SizeScale", 0, nullptr, nullptr, &Settings::sizeScale, nullptr, false, 0.5f, 2.0f, 0, 0, L"x"},
+    {L"Island size", SET_SEGMENTED, L"Set.Appearance.SizeScale", SET_DD_ISLANDSIZE, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     // ── Theme ───────────────────────────────────────────────────────────
     {L"Calendar accent", SET_SEGMENTED, L"Set.Themes.CalendarAccent", SET_DD_CALENDARACCENT, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Text size", SET_SLIDER, L"Set.Themes.TextScale", 0, nullptr, nullptr, &Settings::textScale, nullptr, false, 0.7f, 1.6f, 0, 100, L"%"},
@@ -16637,6 +17078,10 @@ const SetChoice kChoicesChatThink[] = {
 const SetChoice kChoicesAnimQuality[] = {
     {L"360p", L"360p"}, {L"480p", L"480p"}, {L"720p", L"720p"},
 };
+const SetChoice kChoicesIslandSize[] = {
+    {L"0.85x", L"0.85"}, {L"1.0x", L"1.0"}, {L"1.25x", L"1.25"},
+    {L"1.5x", L"1.5"}, {L"2.0x", L"2.0"},
+};
 
 struct SetDdSpec { const SetChoice* items; int count; };
 const SetDdSpec kSetDds[] = {
@@ -16651,11 +17096,12 @@ const SetDdSpec kSetDds[] = {
     {kChoicesAnimStyle, 4},    // SET_DD_ANIMSTYLE
     {kChoicesChatThink, 4},    // SET_DD_CHATTHINK
     {kChoicesAnimQuality, 3},  // SET_DD_ANIMQUALITY
+    {kChoicesIslandSize, 5},   // SET_DD_ISLANDSIZE
 };
 
 // The selected item of a dropdown, in kChoices index units.
 int SetDdCurrent(int dd) {
-    const Settings& st = g_settings;
+    const Settings st = GetSettingsCopy();
     switch (dd) {
         case SET_DD_TARGETMONITOR:
             if (st.targetMonitor == 0) return 0;
@@ -16681,6 +17127,14 @@ int SetDdCurrent(int dd) {
             const bool ctrl = (m & MOD_CONTROL) != 0;
             const bool alt = (m & MOD_ALT) != 0;
             const bool shift = (m & MOD_SHIFT) != 0;
+            if (dd == SET_DD_CLIPMODS) {
+                // kChoicesClipMods order: Alt, Ctrl+Alt, Ctrl+Shift, Alt+Shift, Win+Alt.
+                if (win && alt) return 4;
+                if (ctrl && shift) return 2;
+                if (alt && shift) return 3;
+                if (ctrl && alt) return 1;
+                return 0;  // plain Alt
+            }
             if (win && alt) return 3;
             if (ctrl && alt && shift) return 4;
             if (ctrl && shift) return 1;
@@ -16718,6 +17172,14 @@ int SetDdCurrent(int dd) {
             return ClampInt(st.chatThinkingLevel, 0, 3);
         case SET_DD_ANIMQUALITY:
             return ClampInt(st.animatedBackdropQuality, 0, 2);
+        case SET_DD_ISLANDSIZE:
+            // Preset nearest the stored base size (sizeScale carries the
+            // DPI multiplier on top and must never be written back).
+            if (st.baseSizeScale <= 0.925f) return 0;
+            if (st.baseSizeScale <= 1.125f) return 1;
+            if (st.baseSizeScale <= 1.375f) return 2;
+            if (st.baseSizeScale <= 1.75f) return 3;
+            return 4;
         default: return 0;
     }
 }
@@ -16741,6 +17203,7 @@ void SetDdApply(int dd, int idx) {
         case SET_DD_ANIMSTYLE: Wh_SetStringValue(L"Set.Animations.AnimationStyle", kChoicesAnimStyle[idx].tag); break;
         case SET_DD_CHATTHINK: Wh_SetStringValue(L"Set.Modules.ChatThinking", kChoicesChatThink[idx].tag); break;
         case SET_DD_ANIMQUALITY: Wh_SetStringValue(L"Set.Themes.AnimatedBackdropQuality", kChoicesAnimQuality[idx].tag); break;
+        case SET_DD_ISLANDSIZE: Wh_SetStringValue(L"Set.Appearance.SizeScale", kChoicesIslandSize[idx].tag); break;
         case SET_DD_MODEL:
             if (idx >= 0 && idx < static_cast<int>(g_setMenuModelIds.size())) {
                 Wh_SetStringValue(L"Set.Modules.LookupModel", g_setMenuModelIds[idx].c_str());
@@ -17130,9 +17593,10 @@ void CommitAppListEntry(HWND hwnd, bool restoreFocus) {
     }
     EndSettingsEdit(hwnd, restoreFocus);
     if (joined.empty()) {
-        // Deleting every app must stick: an empty override is ignored by the
-        // loader, so remove it and let the YAML/default list apply instead.
-        if (!Wh_DeleteValue(L"Set.Modules.LaunchCommand")) {
+        // Deleting every app must stick: an empty override is ignored by
+        // Windhawk and deleting it resurrects the YAML default, so store a
+        // single-space sentinel -- the loader trims it to an empty list.
+        if (!Wh_SetStringValue(L"Set.Modules.LaunchCommand", L" ")) {
             Wh_Log(L"Settings: failed to clear music apps");
         }
     } else if (!Wh_SetStringValue(L"Set.Modules.LaunchCommand", joined.c_str())) {
@@ -17837,7 +18301,7 @@ bool HandleSettingsClick(HWND hwnd, int clientX, int clientY) {
                             joined += apps[ai];
                         }
                         if (joined.empty()) {
-                            if (!Wh_DeleteValue(L"Set.Modules.LaunchCommand")) {
+                            if (!Wh_SetStringValue(L"Set.Modules.LaunchCommand", L" ")) {
                                 Wh_Log(L"Settings: failed to clear music apps");
                             }
                         } else if (!Wh_SetStringValue(L"Set.Modules.LaunchCommand", joined.c_str())) {
@@ -18645,7 +19109,7 @@ class SettingsWindow {
         if (dd == SET_DD_MODEL) {
             // Live catalog: whatever the endpoint serves, with the configured
             // model guaranteed first so the chip can never offer an empty list.
-            modelCatalog = ChatModelsSnapshot(g_settings);
+            modelCatalog = ChatModelsSnapshot(*SettingsSnap());
             count = static_cast<int>(modelCatalog.size());
             g_setMenuModelIds.clear();
             for (const ChatModelEntry& e : modelCatalog) {
@@ -19623,7 +20087,7 @@ class SettingsWindow {
                 const int cur = SetDdCurrent(def.dd);
                 const wchar_t* val =
                     def.dd == SET_DD_MODEL
-                        ? settings.lookupModel.c_str()
+                        ? (settings.lookupModel.empty() ? Loc(L"No model") : settings.lookupModel.c_str())
                         : kSetDds[def.dd].items[ClampInt(cur, 0, kSetDds[def.dd].count - 1)].label;
                 float chipW = 146.0f;
                 if (labelTf) {
@@ -20355,24 +20819,40 @@ void ToggleEndpointMute() {
 // Shared by the scrubber's live drag updates and its on-release commit.
 void SeekMediaToTicks(int64_t targetTicks) {
     const int64_t generation = g_seekGeneration.fetch_add(1, std::memory_order_relaxed) + 1;
-    RunDetached([targetTicks, generation]() {
+    // Capture the target source NOW (drag time): the worker may run after
+    // the source switched, and seeking the new app to the old position is
+    // wrong. Generation does not change on a source switch.
+    std::wstring currentAumid;
+    {
+        std::lock_guard lock(g_stateMutex);
+        currentAumid = g_state.media.sourceAppUserModelId;
+    }
+    RunDetached([targetTicks, generation, currentAumid]() {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        if (g_seekGeneration.load(std::memory_order_relaxed) != generation) {
+            winrt::uninit_apartment();  // superseded by a newer seek: bail cheap
+            return;
+        }
         try {
             using Manager = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+            using Session = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession;
+            using PlaybackStatus = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus;
             auto manager = Manager::RequestAsync().get();
             if (manager) {
-                auto sessions = manager.GetSessions();
-                std::wstring currentAumid;
-                {
-                    std::lock_guard lock(g_stateMutex);
-                    currentAumid = g_state.media.sourceAppUserModelId;
-                }
-                winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession session = nullptr;
-                for (auto const& s : sessions) {
-                    if (s.SourceAppUserModelId().c_str() == currentAumid) {
-                        session = s;
-                        break;
+                Session session = nullptr;
+                if (!currentAumid.empty()) {
+                    Session firstMatch = nullptr;
+                    for (auto const& s : manager.GetSessions()) {
+                        if (s.SourceAppUserModelId().c_str() != currentAumid) continue;
+                        bool playing = false;
+                        try {
+                            playing = s.GetPlaybackInfo().PlaybackStatus() == PlaybackStatus::Playing;
+                        } catch (...) {
+                        }
+                        if (playing) { session = s; break; }
+                        if (!firstMatch) firstMatch = s;
                     }
+                    if (!session) session = firstMatch;
                 }
                 if (!session) session = manager.GetCurrentSession();
 
@@ -20386,6 +20866,7 @@ void SeekMediaToTicks(int64_t targetTicks) {
         } catch (...) {
             Wh_Log(L"SeekMediaToTicks: SMTC threw.");
         }
+        winrt::uninit_apartment();
     });
 }
 
@@ -20436,11 +20917,20 @@ winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession Resolv
     }
 
     if (!currentAumid.empty()) {
+        using Session = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession;
+        using PlaybackStatus = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus;
+        Session firstMatch = nullptr;
         for (auto const& s : manager.GetSessions()) {
-            if (s.SourceAppUserModelId().c_str() == currentAumid) {
-                return s;
+            if (s.SourceAppUserModelId().c_str() != currentAumid) continue;
+            bool playing = false;
+            try {
+                playing = s.GetPlaybackInfo().PlaybackStatus() == PlaybackStatus::Playing;
+            } catch (...) {
             }
+            if (playing) return s;
+            if (!firstMatch) firstMatch = s;
         }
+        if (firstMatch) return firstMatch;
     }
     return manager.GetCurrentSession();
 }
@@ -20474,7 +20964,10 @@ void SendMediaTransportCommand(int cmd) {
                 }
             }
         } catch (...) {
-            sessionAttempted = false;
+            // Keep sessionAttempted as set before the throw: if a session was
+            // found, its command may have landed before the failure threw.
+            // Falling through to media keys would then drive it twice.
+            Wh_Log(L"Media transport command %d threw.", cmd);
         }
 
         if (sessionAttempted) {
@@ -20484,6 +20977,7 @@ void SendMediaTransportCommand(int cmd) {
                 // diagnosable from the mod log.
                 Wh_Log(L"Media transport command %d was refused by the session.", cmd);
             }
+            winrt::uninit_apartment();
             return;
         }
 
@@ -20499,6 +20993,7 @@ void SendMediaTransportCommand(int cmd) {
             keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY, 0);
             keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
         }
+        winrt::uninit_apartment();
     });
 }
 
@@ -20987,6 +21482,15 @@ struct CollapsedLyricLine {
     float width = 0.0f;
     float height = 0.0f;
     bool isTitle = false;  // true when this is the media-title fallback, not a lyric line
+    // Per-sub-line layouts for a wrapped line, built once when the
+    // wrapped layout is built. Empty for single-line lyrics.
+    struct SubLine {
+        ComPtr<IDWriteTextLayout> layout;
+        float width = 0.0f;
+        float height = 0.0f;
+        UINT32 length = 0;  // chars in the original text (excl. newline)
+    };
+    std::vector<SubLine> subLines;
 };
 
 // ── Chat bubble material ────────────────────────────────────────────────────
@@ -21066,9 +21570,25 @@ class Renderer {
 
     bool Render(const SharedState& state, const Settings& settings, const Activity& primary,
                 const std::optional<Activity>& secondary, float width, float height,
-                float nudge, bool hover, bool pinned, double now) {
+                float nudge, bool hoverExpanded, bool pinned, double now) {
         EnsureTextFormats(settings.sizeScale, settings.fontFamily, settings.textScale);
-        frameExpanded_ = hover || pinned ||
+        // Shared formats carry whatever alignment the last pass left behind,
+        // across frames and surfaces. Re-pin creation alignments every frame
+        // so no surface inherits another's corruption (idle/bold are CENTER,
+        // small is LEADING; paragraph home is NEAR for all three).
+        if (idleTextFormat_) {
+            idleTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            idleTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+        }
+        if (boldTextFormat_) {
+            boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            boldTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+        }
+        if (smallTextFormat_) {
+            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+        }
+        frameExpanded_ = hoverExpanded || pinned ||
             height > MediaLayout::kExpandedMinHeight * settings.sizeScale;
 
         width = std::max(width, 0.0f);
@@ -21430,6 +21950,10 @@ class Renderer {
             swprintf_s(raw, L"%d:%02d", total / 60, total % 60);
             digitsW = MeasureTextWidthCached(WidestDigitForm(raw), timerPillFormat_.Get(),
                                              timerPillWidthCache_);
+            if (state.timer.justFinished) {
+                digitsW = std::max(digitsW, MeasureTextWidthCached(
+                    std::wstring(Loc(L"Done")), timerPillFormat_.Get(), timerPillWidthCache_));
+            }
         }
         return clockSection + MediaPillLayout::kArtPad + MediaPillLayout::kArtSize +
                MediaPillLayout::kTimerGap + MediaPillLayout::kDividerWidth +
@@ -22835,6 +23359,7 @@ class Renderer {
                    animSrcArtist_.c_str(), animSrcAlbum_.c_str());
             if (animSrcArtist_.empty() || animSrcAlbum_.empty()) return;
             auto shared = std::make_shared<AnimatedArtShared>();
+            shared->paused.store(!animWanted, std::memory_order_relaxed);  // before spawn: no race window
             animArt_ = shared;
             const std::wstring artist = animSrcArtist_;
             const std::wstring album = animSrcAlbum_;
@@ -23404,6 +23929,8 @@ class Renderer {
         const float wkY = T + (CalendarLayout::kPadY + CalendarLayout::kHeaderH + CalendarLayout::kDatesTopExtra) * scale;
         const float wkH = 16.0f * scale;
         if (IDWriteTextFormat* wkFmt = boldTextFormat_ ? boldTextFormat_.Get() : smallTextFormat_.Get()) {
+            const DWRITE_TEXT_ALIGNMENT wkOldAlign = wkFmt->GetTextAlignment();
+            const DWRITE_PARAGRAPH_ALIGNMENT wkOldPara = wkFmt->GetParagraphAlignment();
             wkFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             wkFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             ID2D1SolidColorBrush* wkB =
@@ -23416,8 +23943,8 @@ class Renderer {
                                    wkB,
                                    D2D1_DRAW_TEXT_OPTIONS_NONE);
             }
-            wkFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            wkFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            wkFmt->SetTextAlignment(wkOldAlign);
+            wkFmt->SetParagraphAlignment(wkOldPara);
         }
 
         const float datesTop = T + (CalendarLayout::kPadY + CalendarLayout::kHeaderH + CalendarLayout::kDatesTopExtra + 18.0f) * scale;
@@ -23429,6 +23956,10 @@ class Renderer {
         IDWriteTextFormat* gridFmt = calGridFormat_ ? calGridFormat_.Get() : boldTextFormat_.Get();
         // Weekend numbers get one more weight step (bold) than weekdays.
         IDWriteTextFormat* weekendFmt = calHeaderFormat_ ? calHeaderFormat_.Get() : gridFmt;
+        const DWRITE_TEXT_ALIGNMENT gridOldAlign =
+            gridFmt ? gridFmt->GetTextAlignment() : DWRITE_TEXT_ALIGNMENT_LEADING;
+        const DWRITE_PARAGRAPH_ALIGNMENT gridOldPara =
+            gridFmt ? gridFmt->GetParagraphAlignment() : DWRITE_PARAGRAPH_ALIGNMENT_NEAR;
         if (gridFmt) {
             gridFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             gridFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -23504,8 +24035,8 @@ class Renderer {
             if (++col > 6) { col = 0; ++row; }
         }
         if (gridFmt) {
-            gridFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            gridFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            gridFmt->SetTextAlignment(gridOldAlign);
+            gridFmt->SetParagraphAlignment(gridOldPara);
         }
         if (weekendFmt && weekendFmt != gridFmt) {
             weekendFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -23547,7 +24078,9 @@ class Renderer {
 
         // Fit-width pill labels: measured once per frame, published for the hit
         // test (g_homeChip*W), then laid out through HomeChromeBuild.
-        const std::wstring pct = std::to_wstring(state.battery.percent) + L"%";
+        const std::wstring pct = state.battery.percent >= 0
+                                     ? std::to_wstring(state.battery.percent) + L"%"
+                                     : std::wstring(L"--%");
         const std::wstring todosLabel = std::to_wstring(todosLeft) + L" left";
         const std::wstring btLabel =
             std::to_wstring(std::max(0, state.bluetoothDevice.batteryPercent)) + L"%";
@@ -23822,11 +24355,11 @@ class Renderer {
         // follow the surface's curved shoulders instead of clipping square --
         // a square mask is what left the straight wash edge showing on both
         // sides whenever album art was live.
-        const float dashFlare = (g_settings.notchStyle && settings.notchFlare)
+        const float dashFlare = (SettingsSnap()->notchStyle && settings.notchFlare)
             ? notchFlare_ / std::max(0.05f, settings.sizeScale) : 0.0f;
         const D2D1_RECT_F dashMaskRect = D2D1::RectF(rect.left - dashFlare, rect.top,
                                                      rect.right + dashFlare, rect.bottom);
-        ComPtr<ID2D1Geometry> dashMask = CreateIslandMaskGeometry(dashMaskRect, dashRadius, g_settings.notchStyle, dashFlare);
+        ComPtr<ID2D1Geometry> dashMask = CreateIslandMaskGeometry(dashMaskRect, dashRadius, SettingsSnap()->notchStyle, dashFlare);
         ID2D1Layer* dashLayer = AcquireLayer();
         const bool haveDashMask = dashMask && dashLayer;
         if (haveDashMask) {
@@ -24659,7 +25192,7 @@ class Renderer {
         g_dockHitTop.store(rect.top, std::memory_order_relaxed);
         g_dockHitRight.store(rect.right, std::memory_order_relaxed);
         g_dockHitBottom.store(rect.bottom, std::memory_order_relaxed);
-        g_dockHitScale.store(g_settings.sizeScale, std::memory_order_relaxed);
+        g_dockHitScale.store(SettingsSnap()->sizeScale, std::memory_order_relaxed);
         g_dockHitStamp.store(GetTickCount64(), std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_release);
         g_dockHitSeq.store(seq + 2, std::memory_order_relaxed);
@@ -24887,7 +25420,7 @@ class Renderer {
                     1.0f - static_cast<float>(nowTick - pressedAt) / 140.0f, 0.0f, 1.0f));
                 dockAnimating = true;
             }
-            DrawDockTimerChip(pill, startX + rowW, btnCy, timer, nowSec, dockAlpha * timerMix,
+            DrawDockTimerChip(pill, rowX + rowW, btnCy, timer, nowSec, dockAlpha * timerMix,
                               timerMix, dockChipMix_.value, chipPress);
             if (dockAnimating) paintAnimUntil_ = nowSec + 0.05;
         }
@@ -25318,8 +25851,9 @@ class Renderer {
                                        D2D1::RectF(left + mmW + colW - 8.0f, labY,
                                                    left + totalW + 8.0f, labY + 11.0f),
                                        AcquireBrush(WithAlpha(
-                                           editMin ? material_.textTertiary : timerInk_,
+                                           (editMin ? material_.textTertiary : timerInk_),
                                            (editMin ? 0.45f : 0.95f) * opacity)));
+                    lf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                 }
                 paintAnimUntil_ = nowSec + 0.05;   // keep the blink ticking
             }
@@ -25428,6 +25962,15 @@ class Renderer {
             const float presetTotal =
                 kPresetCount * kPresetW + (kPresetCount - 1) * kPresetGap;
             const float presetX = L + RowX(W, presetTotal);
+            IDWriteTextFormat* const presetFmt = idleTextFormat_.Get();
+            DWRITE_TEXT_ALIGNMENT presetOldAlign = DWRITE_TEXT_ALIGNMENT_LEADING;
+            DWRITE_PARAGRAPH_ALIGNMENT presetOldPara = DWRITE_PARAGRAPH_ALIGNMENT_NEAR;
+            if (presetFmt) {
+                presetOldAlign = presetFmt->GetTextAlignment();
+                presetOldPara = presetFmt->GetParagraphAlignment();
+                presetFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                presetFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            }
             for (int i = 0; i < kPresetCount; ++i) {
                 const float x = presetX + i * (kPresetW + kPresetGap);
                 const D2D1_RECT_F chip =
@@ -25441,7 +25984,7 @@ class Renderer {
                 }
                 wchar_t label[16] = {};
                 swprintf_s(label, L"%dm", kPresets[i]);
-                if (IDWriteTextFormat* tf = idleTextFormat_.Get()) {
+                if (IDWriteTextFormat* tf = presetFmt) {
                     target_->DrawTextW(
                         label, static_cast<UINT32>(wcslen(label)), tf, chip,
                         AcquireBrush(WithAlpha(sel ? timerInk_ : material_.textSecondary,
@@ -25449,6 +25992,10 @@ class Renderer {
                                                    settingsOpacity_)),
                         D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 }
+            }
+            if (presetFmt) {
+                presetFmt->SetTextAlignment(presetOldAlign);
+                presetFmt->SetParagraphAlignment(presetOldPara);
             }
             if (pickerDimmed) target_->SetTransform(pickerOld);
             if (pickerLayer) target_->PopLayer();
@@ -25478,6 +26025,8 @@ class Renderer {
                 D2D1::RoundedRect(clearBox, kBtnH * 0.5f, kBtnH * 0.5f),
                 AcquireBrush(WithAlpha(timerInk_, 0.95f * settingsOpacity_)));
             if (IDWriteTextFormat* tf = idleTextFormat_.Get()) {
+                tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 const wchar_t* clear = Loc(L"Clear");
                 target_->DrawTextW(clear, static_cast<UINT32>(wcslen(clear)), tf, clearBox,
                                    AcquireBrush(WithAlpha(btnWhite,
@@ -25511,6 +26060,8 @@ class Renderer {
                 D2D1::RectF(btnX + half + kBtnGap, T + kBtnY, btnX + btnW,
                             T + kBtnY + kBtnH);
             if (IDWriteTextFormat* tf = idleTextFormat_.Get()) {
+                tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 const float idleA = 1.0f - eased;
                 if (idleA > 0.01f) {
                     const wchar_t* start = Loc(L"Start");
@@ -25538,6 +26089,8 @@ class Renderer {
                         AcquireBrush(WithAlpha(material_.textTertiary,
                                                0.11f * eased * settingsOpacity_)));
                     if (IDWriteTextFormat* tf = idleTextFormat_.Get()) {
+                        tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                        tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                         const wchar_t* stop = Loc(L"Stop");
                         target_->DrawTextW(
                             stop, static_cast<UINT32>(wcslen(stop)), tf,
@@ -25564,7 +26117,7 @@ class Renderer {
         g_mediaHitTop.store(rect.top, std::memory_order_relaxed);
         g_mediaHitRight.store(rect.right, std::memory_order_relaxed);
         g_mediaHitBottom.store(rect.bottom, std::memory_order_relaxed);
-        g_mediaHitScale.store(g_settings.sizeScale, std::memory_order_relaxed);
+        g_mediaHitScale.store(SettingsSnap()->sizeScale, std::memory_order_relaxed);
         g_mediaHitTrim.store(rightTrim, std::memory_order_relaxed);
         g_mediaHitStamp.store(GetTickCount64(), std::memory_order_relaxed);
 
@@ -25582,7 +26135,7 @@ class Renderer {
         g_panelHitTop.store(rect.top, std::memory_order_relaxed);
         g_panelHitRight.store(rect.right, std::memory_order_relaxed);
         g_panelHitBottom.store(rect.bottom, std::memory_order_relaxed);
-        g_panelHitScale.store(g_settings.sizeScale, std::memory_order_relaxed);
+        g_panelHitScale.store(SettingsSnap()->sizeScale, std::memory_order_relaxed);
         g_panelHitKind.store(kind, std::memory_order_relaxed);
         g_panelHitStamp.store(GetTickCount64(), std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_release);
@@ -25596,10 +26149,10 @@ class Renderer {
     // stadium corner arc grew with the size scale until it cut across the album
     // art's top-left corner (visible from roughly 2x upwards).
     float ContentIslandRadius(float contentHeight) const {
-        if (g_settings.notchStyle) {
+        if (SettingsSnap()->notchStyle) {
             return 16.0f;
         }
-        if (g_settings.w11Style) {
+        if (SettingsSnap()->w11Style) {
             return 8.0f;
         }
         // Collapsed pill is a stadium; expanded card uses a large, rounded corner.
@@ -26810,6 +27363,8 @@ class Renderer {
             DrawDockIcon(D2D1::Point2F(midX, cy - 56.0f), 34.0f, 6, glyph);
         }
         if (IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get()) {
+            const DWRITE_TEXT_ALIGNMENT oldAlign = tf->GetTextAlignment();
+            const DWRITE_PARAGRAPH_ALIGNMENT oldPara = tf->GetParagraphAlignment();
             tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             const std::wstring title = Loc(L"Connect a provider");
@@ -26818,7 +27373,8 @@ class Renderer {
                                AcquireBrush(WithAlpha(material_.textPrimary,
                                                       0.94f * settingsOpacity_)),
                                D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            tf->SetTextAlignment(oldAlign);
+            tf->SetParagraphAlignment(oldPara);
         }
         if (!detail.empty()) {
             if (IDWriteTextFormat* df = textFormat_ ? textFormat_.Get() : smallTextFormat_.Get()) {
@@ -26899,7 +27455,7 @@ class Renderer {
         // a strip of cut-off glyphs.
         if (IDWriteTextFormat* tf = chatMetaFormat_.Get()) {
             const float hintTop = T + f.hintTop;
-            const std::wstring model = ChatModelName(settings);
+            const std::wstring model = ChatModelLabel(settings);
             const float cardW = rect.right - rect.left;
             const float modelW = std::min(cardW * 0.42f, MeasureAdvance(model, tf) + 2.0f);
             const float keysX = L + padX;
@@ -27244,6 +27800,8 @@ class Renderer {
                     DrawDockIcon(D2D1::Point2F(midX, cy - 34.0f), 22.0f, 6, glyph);
                 }
                 if (IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get()) {
+                    const DWRITE_TEXT_ALIGNMENT oldAlign = tf->GetTextAlignment();
+                    const DWRITE_PARAGRAPH_ALIGNMENT oldPara = tf->GetParagraphAlignment();
                     tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     const std::wstring title = Loc(L"Connect a provider");
@@ -27252,7 +27810,8 @@ class Renderer {
                                        AcquireBrush(WithAlpha(material_.textPrimary,
                                                               0.94f * settingsOpacity_)),
                                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                    tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    tf->SetTextAlignment(oldAlign);
+                    tf->SetParagraphAlignment(oldPara);
                 }
                 if (IDWriteTextFormat* tf = smallTextFormat_.Get()) {
                     tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -27273,6 +27832,8 @@ class Renderer {
                     D2D1::RoundedRect(btnRect, 18.0f, 18.0f),
                     AcquireBrush(WithAlpha(kChatAccent, 0.95f * settingsOpacity_)));
                 if (IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get()) {
+                    const DWRITE_TEXT_ALIGNMENT oldAlign = tf->GetTextAlignment();
+                    const DWRITE_PARAGRAPH_ALIGNMENT oldPara = tf->GetParagraphAlignment();
                     tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     const std::wstring label = Loc(L"Connect");
@@ -27280,8 +27841,8 @@ class Renderer {
                                        AcquireBrush(WithAlpha(kChatAccentInk,
                                                               0.96f * settingsOpacity_)),
                                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                    tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                    tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    tf->SetTextAlignment(oldAlign);
+                    tf->SetParagraphAlignment(oldPara);
                 }
             } else {
             if (ID2D1SolidColorBrush* glyph = AcquireBrush(
@@ -27289,6 +27850,8 @@ class Renderer {
                 DrawDockIcon(D2D1::Point2F(midX, cy - 12.0f), 22.0f, 6, glyph);
             }
             if (IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get()) {
+                const DWRITE_TEXT_ALIGNMENT oldAlign = tf->GetTextAlignment();
+                const DWRITE_PARAGRAPH_ALIGNMENT oldPara = tf->GetParagraphAlignment();
                 tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 const std::wstring title = Loc(L"Ask anything");
@@ -27297,7 +27860,8 @@ class Renderer {
                                    AcquireBrush(WithAlpha(material_.textPrimary,
                                                           0.94f * settingsOpacity_)),
                                    D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                tf->SetTextAlignment(oldAlign);
+                tf->SetParagraphAlignment(oldPara);
             }
 
             }
@@ -27343,7 +27907,7 @@ class Renderer {
         if (IDWriteTextFormat* tf = chatMetaFormat_.Get()) {
             const std::wstring hint = Loc(L"Enter sends  \u00b7  Esc closes");
             const float hintTop = T + f.hintTop;
-            const std::wstring model = ChatModelName(settings);
+            const std::wstring model = ChatModelLabel(settings);
             const bool local = ChatEndpointIsLocal(settings.lookupBaseUrl);
             const std::wstring thinking = ChatThinkingLabel(settings);
             // Chips, not bare text: a fixed 20 px band centred on the hint row, each
@@ -27551,6 +28115,8 @@ class Renderer {
                 }
             }
             if (boldTextFormat_) {
+                const DWRITE_TEXT_ALIGNMENT oldAlign = boldTextFormat_->GetTextAlignment();
+                const DWRITE_PARAGRAPH_ALIGNMENT oldPara = boldTextFormat_->GetParagraphAlignment();
                 boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
                 boldTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 wchar_t countBuf[64] = {};
@@ -27563,8 +28129,8 @@ class Renderer {
                                    D2D1::RectF(countRight - 160.0f, hy, countRight, hy + hh),
                                    AcquireBrush(WithAlpha(material_.textTertiary, 0.8f * settingsOpacity_)),
                                    D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                boldTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                boldTextFormat_->SetTextAlignment(oldAlign);
+                boldTextFormat_->SetParagraphAlignment(oldPara);
             }
             // "Clear" pill: removes every unpinned, unfavourited entry. Always
             // drawn -- it dims when there is nothing to clear instead of vanishing
@@ -27917,6 +28483,8 @@ class Renderer {
                 target_->FillRoundedRectangle(D2D1::RoundedRect(flash, 11.0f, 11.0f),
                     AcquireBrush(WithAlpha(D2D1::ColorF(1.0f, 1.0f, 1.0f), 0.92f * settingsOpacity_)));
                 if (IDWriteTextFormat* copiedFmt = idleTextFormat_ ? idleTextFormat_.Get() : smallTextFormat_.Get()) {
+                    const DWRITE_TEXT_ALIGNMENT oldAlign = copiedFmt->GetTextAlignment();
+                    const DWRITE_PARAGRAPH_ALIGNMENT oldPara = copiedFmt->GetParagraphAlignment();
                     copiedFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                     copiedFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                     const std::wstring copied = Loc(L"Copied");
@@ -27924,8 +28492,8 @@ class Renderer {
                                        copiedFmt, flash,
                                        AcquireBrush(WithAlpha(D2D1::ColorF(0.08f, 0.08f, 0.09f), 0.98f * settingsOpacity_)),
                                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                    copiedFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                    copiedFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    copiedFmt->SetTextAlignment(oldAlign);
+                    copiedFmt->SetParagraphAlignment(oldPara);
                 }
             }
 
@@ -28113,7 +28681,7 @@ class Renderer {
             artMorphLin_ = artMorphRaw;
         } else {
             artMorphLin_ = std::min(artMorphRaw, artMorphLin_ + dtMorph / kArtExpandSec);
-            g_layoutDirty = true;  // keep frames coming until the morph catches up
+            paintAnimUntil_ = NowSeconds() + 0.05;  // keep frames coming until the morph catches up
         }
         const float artMorph = SmoothStep01(artMorphLin_);
 
@@ -28124,7 +28692,7 @@ class Renderer {
                 artBadgeAlpha_ = 1.0f;
             } else if (artBadgeAlpha_ < 1.0f) {
                 artBadgeAlpha_ = std::min(1.0f, artBadgeAlpha_ + dtMorph / 0.20f);
-                g_layoutDirty = true;
+                paintAnimUntil_ = NowSeconds() + 0.05;
             }
         } else {
             artBadgeAlpha_ = 0.0f;
@@ -28327,7 +28895,7 @@ class Renderer {
                     scrubAnimLast_ = now;
                     const float st = isDraggingThisBar ? 1.0f : 0.0f;
                     scrubDragAnim_ += (st - scrubDragAnim_) * (1.0f - std::exp(-dtS / 0.09f));
-                    if (std::fabs(scrubDragAnim_ - st) < 0.003f) scrubDragAnim_ = st; else g_layoutDirty = true;
+                    if (std::fabs(scrubDragAnim_ - st) < 0.003f) scrubDragAnim_ = st; else paintAnimUntil_ = NowSeconds() + 0.05;
                 }
                 const float barHalf = 2.8f + 1.0f * scrubDragAnim_;
                 const D2D1_RECT_F trackRect =
@@ -28493,6 +29061,10 @@ class Renderer {
                                                                 settings.use24HourClock,
                                                                 settings.showSeconds);
                 const float clockLeft = rect.left + MediaPillLayout::kClockPadLeft;
+                if (idleTextFormat_) {
+                    idleTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                    idleTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                }
                 textBrush_->SetOpacity(0.96f);
                 target_->DrawTextW(clockText.c_str(), static_cast<UINT32>(clockText.size()),
                                    idleTextFormat_.Get(),
@@ -28547,6 +29119,10 @@ class Renderer {
                     digitsW = MeasureTextWidthCached(WidestDigitForm(raw),
                                                      timerPillFormat_.Get(),
                                                      timerPillWidthCache_);
+                    if (timer.justFinished) {
+                        digitsW = std::max(digitsW, MeasureTextWidthCached(
+                            std::wstring(Loc(L"Done")), timerPillFormat_.Get(), timerPillWidthCache_));
+                    }
                 }
                 const float digitsRight = rect.right - MediaPillLayout::kTimerRightPad;
                 const float digitsLeft = digitsRight - digitsW;
@@ -28741,7 +29317,7 @@ class Renderer {
                 immersiveMixLin_ = std::max(target, immersiveMixLin_ - step);
             }
             if (immersiveMixLin_ != target) {
-                g_layoutDirty = true;  // keep frames coming until it settles
+                paintAnimUntil_ = NowSeconds() + 0.05;  // keep frames coming until it settles
             }
         }
         immersiveMixLast_ = now;
@@ -28777,7 +29353,7 @@ class Renderer {
             lyricsHoverLast_ = nowMs;
             const float ht = hovered ? 1.0f : 0.0f;
             lyricsHover_ += (ht - lyricsHover_) * (1.0f - std::exp(-dtL / 0.11f));
-            if (std::fabs(lyricsHover_ - ht) < 0.003f) lyricsHover_ = ht; else g_layoutDirty = true;
+            if (std::fabs(lyricsHover_ - ht) < 0.003f) lyricsHover_ = ht; else paintAnimUntil_ = NowSeconds() + 0.05;
         }
         D2D1_MATRIX_3X2_F lyOld;
         target_->GetTransform(&lyOld);
@@ -28816,7 +29392,7 @@ class Renderer {
         plainLyricsPos_ += (target - plainLyricsPos_) *
                            (1.0f - std::exp(-static_cast<float>(uiStateDt_) / 0.10f));
         if (std::fabs(target - plainLyricsPos_) < 0.01f) plainLyricsPos_ = target;
-        else g_layoutDirty = true;
+        else paintAnimUntil_ = NowSeconds() + 0.05;
         const size_t first = static_cast<size_t>(
             Clamp(static_cast<int>(std::floor(plainLyricsPos_)), 0, maxScroll));
         const size_t last = std::min(state.lyrics.lines.size(), first + visible + 1);
@@ -28944,16 +29520,70 @@ class Renderer {
                 remaining -= h;
             }
             if (std::fabs(immScroll_ - target) < 0.0015f && std::fabs(immVel_) < 0.01f) { immScroll_ = target; immVel_ = 0.0f; }
-            if (immScroll_ != target || immVel_ != 0.0f) g_layoutDirty = true;
+            if (immScroll_ != target || immVel_ != 0.0f) paintAnimUntil_ = NowSeconds() + 0.05;
             auto lineFor = [&](int i) -> CollapsedLyricLine& {
+                const float availBucket = std::floor(availW / 25.0f) * 25.0f;
+                if (std::fabs(availBucket - immCacheAvailW_) > 0.5f) {
+                    immCache_.clear();
+                    immCacheAvailW_ = availBucket;
+                }
                 auto it = immCache_.find(i);
                 if (it == immCache_.end()) {
-                    if (immCache_.size() > 16) immCache_.clear();
+                    if (immCache_.size() > 64) immCache_.erase(immCache_.begin());
                     CollapsedLyricLine built;
                     const std::wstring text =
                         (i >= 0 && i < static_cast<int>(lines.size()) && !lines[i].text.empty())
                             ? lines[i].text : std::wstring(L"\u266A");
                     BuildCollapsedLyricLine(built, text, immFormat_.Get());
+                    if (built.layout && built.width > availW) {
+                        // Long line: wrap at word boundaries (centered) at
+                        // full size instead of shrinking it onto one line.
+                        ComPtr<IDWriteTextLayout> wrapped;
+                        if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
+                                text.c_str(), static_cast<UINT32>(text.size()),
+                                immFormat_.Get(), availW, 200.0f, &wrapped)) && wrapped) {
+                            wrapped->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                            wrapped->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                            wrapped->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                            DWRITE_TEXT_METRICS tm{};
+                            wrapped->GetMetrics(&tm);
+                            built.layout = wrapped;
+                            built.width = availW;
+                            built.height = tm.height;
+                            // Per-sub-line layouts so the karaoke shine
+                            // can sweep each wrapped sub-line on its own.
+                            if (tm.lineCount > 1) {
+                                std::vector<DWRITE_LINE_METRICS> lms(tm.lineCount);
+                                UINT32 actualLines = 0;
+                                if (SUCCEEDED(wrapped->GetLineMetrics(lms.data(), tm.lineCount, &actualLines))) {
+                                    UINT32 cum = 0;
+                                    for (UINT32 li = 0; li < actualLines; ++li) {
+                                        const DWRITE_LINE_METRICS& lm = lms[li];
+                                        CollapsedLyricLine::SubLine sub;
+                                        sub.length = lm.length;
+                                        sub.height = lm.height;
+                                        if (lm.length > 0 && cum + lm.length <= text.size()) {
+                                            const std::wstring seg = text.substr(cum, lm.length);
+                                            ComPtr<IDWriteTextLayout> segLayout;
+                                            if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
+                                                    seg.c_str(), static_cast<UINT32>(seg.size()),
+                                                    immFormat_.Get(), 4096.0f, 40.0f, &segLayout)) && segLayout) {
+                                                segLayout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                                                segLayout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                                                segLayout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                                                DWRITE_TEXT_METRICS stm{};
+                                                segLayout->GetMetrics(&stm);
+                                                sub.width = stm.width > 0.0f ? stm.width : stm.widthIncludingTrailingWhitespace;
+                                                sub.layout = segLayout;
+                                            }
+                                        }
+                                        built.subLines.push_back(std::move(sub));
+                                        cum += lm.length + lm.newlineLength;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     it = immCache_.emplace(i, std::move(built)).first;
                 }
                 return it->second;
@@ -28964,12 +29594,6 @@ class Renderer {
                 if (ad <= 2.0f) return neighbour;
                 return neighbour * (1.0f - SmoothStep01((ad - 2.0f) / 0.6f));
             };
-            auto offsetFor = [&](float d) {
-                const float ad = std::fabs(d);
-                const float y = ad <= 1.0f ? ImmersiveLayout::kLinePitch * ad
-                    : ImmersiveLayout::kLinePitch + ImmersiveLayout::kOuterPitch * (ad - 1.0f);
-                return d < 0.0f ? -y : y;
-            };
             const D2D1_COLOR_F tc = textBrush_->GetColor();
             const D2D1_GRADIENT_STOP wipeStops[2] = {
                 {0.0f, D2D1::ColorF(tc.r, tc.g, tc.b, 1.0f)},
@@ -28978,6 +29602,11 @@ class Renderer {
             D2D1_MATRIX_3X2_F oldTransform;
             target_->GetTransform(&oldTransform);
             const int first = static_cast<int>(std::floor(immScroll_)) - 4;
+            // Height-based stacking: wrapped lines are taller than one
+            // line, so fixed pitch overlaps them into neighbours. Place
+            // lines by cumulative scaled heights from the anchor line.
+            struct VisLine { int i; float d, ad, alpha, sc, effH; };
+            std::vector<VisLine> vis;
             for (int i = first; i <= first + 9; ++i) {
                 if (i < -1 || i >= static_cast<int>(lines.size())) continue;
                 const float d = static_cast<float>(i) - immScroll_;
@@ -28995,11 +29624,50 @@ class Renderer {
                     sc = 0.80f - 0.18f * SmoothStep01(Clamp(ad - 1.0f, 0.0f, 1.0f));
                 }
                 if (L.width * sc > availW) sc = std::max(availW / L.width, sc * 0.62f);
-                const float yc = cy + offsetFor(d);
+                // CONSTANT stack height: using the distance-dependent
+                // draw scale here made steps grow/shrink mid-scroll, so
+                // the line below the active one visibly pushed down.
+                vis.push_back({i, d, ad, alpha, sc, L.height * 0.90f});
+            }
+            const float refH = 18.0f * Clamp(settings.textScale, 0.7f, 1.6f);
+            // ONE gap for every pair: switching gap by distance from
+            // the centre made steps jump while scrolling.
+            const float gapStack = std::max(2.0f, (ImmersiveLayout::kLinePitch + ImmersiveLayout::kOuterPitch) * 0.5f - refH);
+            auto effHAt = [&](int idx) -> float {
+                for (const VisLine& v : vis) if (v.i == idx) return v.effH;
+                return refH * 0.8f;
+            };
+            auto stepBetween = [&](int a, int b) -> float {
+                return (effHAt(a) + effHAt(b)) * 0.5f + gapStack;
+            };
+            const int anchorIdx = static_cast<int>(std::floor(immScroll_));
+            const float frac = immScroll_ - static_cast<float>(anchorIdx);
+            const float anchorStep = stepBetween(anchorIdx, anchorIdx + 1);
+            auto offsetForIdx = [&](int idx) -> float {
+                float off = 0.0f;
+                if (idx > anchorIdx) {
+                    for (int k = anchorIdx; k < idx; ++k) off += stepBetween(k, k + 1);
+                } else if (idx < anchorIdx) {
+                    for (int k = anchorIdx; k > idx; --k) off -= stepBetween(k - 1, k);
+                }
+                return off - frac * anchorStep;
+            };
+            for (const VisLine& v : vis) {
+                const int i = v.i;
+                const float ad = v.ad;
+                const float alpha = v.alpha;
+                const float sc = v.sc;
+                CollapsedLyricLine& L = lineFor(i);
+                const float focus = 1.0f - SmoothStep01(Clamp(ad, 0.0f, 1.0f));
+                const float yc = cy + offsetForIdx(i);
                 const D2D1_POINT_2F origin = D2D1::Point2F(cx - L.width * 0.5f, yc - L.height * 0.5f);
                 target_->SetTransform(D2D1::Matrix3x2F::Scale(sc, sc, D2D1::Point2F(cx, yc)) * oldTransform);
                 if (settings.karaokeLyrics && i == idx && idx >= 0) {
-                    mutedBrush_->SetOpacity(alpha * (0.62f + 0.38f * (1.0f - focus)));
+                    const bool wrappedMulti = L.subLines.size() > 1;
+                    // Wrapped lines: dim base at neighbour level so only
+                    // the sweeping sub-line brightens (wipe below).
+                    const float baseK = wrappedMulti ? 0.40f : 0.62f;
+                    mutedBrush_->SetOpacity(alpha * (baseK + (1.0f - baseK) * (1.0f - focus)));
                     target_->DrawTextLayout(origin, L.layout.Get(), mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
                     int64_t startMs = lines[i].timeMs;
                     int64_t endMs = startMs + 4000;
@@ -29008,13 +29676,41 @@ class Renderer {
                     const int64_t span = endMs - startMs;
                     const float p = span > 0
                         ? Clamp(static_cast<float>(posMs - startMs) / static_cast<float>(span), 0.0f, 1.0f) : 1.0f;
-                    const float wipeX = origin.x - 8.0f + (L.width + 16.0f) * p;
                     if (focus > 0.01f) {
-                        if (ID2D1LinearGradientBrush* wipe = UseLinearGradient(
-                                immKaraokeGrad_, wipeStops, 2,
-                                D2D1::Point2F(wipeX - 8.0f, yc), D2D1::Point2F(wipeX + 8.0f, yc))) {
-                            wipe->SetOpacity(alpha * focus);
-                            target_->DrawTextLayout(origin, L.layout.Get(), wipe, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                        if (wrappedMulti) {
+                            // Independent shine per wrapped sub-line: each
+                            // sub-line has its own layout, so its sweep
+                            // can never bleed into the other sub-line.
+                            float totalLen = 0.0f;
+                            for (const auto& sub : L.subLines) totalLen += static_cast<float>(sub.length);
+                            float cumChars = 0.0f;
+                            float cumY = 0.0f;
+                            for (const auto& sub : L.subLines) {
+                                const float segStart = totalLen > 0.0f ? cumChars / totalLen : 0.0f;
+                                const float segEnd = totalLen > 0.0f ? (cumChars + static_cast<float>(sub.length)) / totalLen : 1.0f;
+                                const float pj = Clamp((p - segStart) / std::max(segEnd - segStart, 0.0001f), 0.0f, 1.0f);
+                                const D2D1_POINT_2F subOrigin = D2D1::Point2F(cx - sub.width * 0.5f, origin.y + cumY);
+                                if (sub.layout && sub.width > 0.0f) {
+                                    const float wipeEndX = subOrigin.x + sub.width * pj;
+                                    const float subCy = subOrigin.y + sub.height * 0.5f;
+                                    if (ID2D1LinearGradientBrush* wipe = UseLinearGradient(
+                                            immKaraokeGrad_, wipeStops, 2,
+                                            D2D1::Point2F(wipeEndX - 16.0f, subCy), D2D1::Point2F(wipeEndX, subCy))) {
+                                        wipe->SetOpacity(alpha * focus);
+                                        target_->DrawTextLayout(subOrigin, sub.layout.Get(), wipe, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                                    }
+                                }
+                                cumChars += static_cast<float>(sub.length);
+                                cumY += sub.height;
+                            }
+                        } else {
+                            const float wipeX = origin.x - 8.0f + (L.width + 16.0f) * p;
+                            if (ID2D1LinearGradientBrush* wipe = UseLinearGradient(
+                                    immKaraokeGrad_, wipeStops, 2,
+                                    D2D1::Point2F(wipeX - 8.0f, yc), D2D1::Point2F(wipeX + 8.0f, yc))) {
+                                wipe->SetOpacity(alpha * focus);
+                                target_->DrawTextLayout(origin, L.layout.Get(), wipe, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                            }
                         }
                     }
                 } else {
@@ -29221,7 +29917,7 @@ class Renderer {
             // Ease-out-cubic transition.
             const float t = Clamp(static_cast<float>((now - sideLyricAnimStart_) / kAnimSec), 0.0f, 1.0f);
             if (t < 1.0f) {
-                g_layoutDirty = true;  // keep frames coming until it settles
+                paintAnimUntil_ = NowSeconds() + 0.05;  // keep frames coming until it settles
             }
             const float inv = 1.0f - t;
             const float e = 1.0f - inv * inv * inv;
@@ -29535,7 +30231,7 @@ class Renderer {
             default:
                 break;
         }
-        if (swapPhase_ != kSwapNone) g_layoutDirty = true;
+        if (swapPhase_ != kSwapNone) paintAnimUntil_ = NowSeconds() + 0.05;
     }
 
     // The title smoke, art flip and artist/album swap all key off "was
@@ -29627,7 +30323,7 @@ class Renderer {
                 dockIndPos_ = dockIndTarget_;
                 dockIndStart_ = -1.0;
             }
-            g_layoutDirty = true;
+            paintAnimUntil_ = NowSeconds() + 0.05;
         }
 
         const int hovered = g_hoveredSourceSlot.load(std::memory_order_relaxed);
@@ -29643,7 +30339,7 @@ class Renderer {
             dockPress_[i] += (pressTarget - dockPress_[i]) * (1.0f - std::exp(-dt / tau));
             if (std::fabs(pressTarget - dockPress_[i]) < 0.004f) dockPress_[i] = pressTarget; else moving = true;
         }
-        if (moving) g_layoutDirty = true;
+        if (moving) paintAnimUntil_ = NowSeconds() + 0.05;
 
         // ── Drawing ──────────────────────────────────────────────────────────
         const float cy = rect.top + MediaLayout::kControlsY;
@@ -29820,7 +30516,7 @@ class Renderer {
         }
 
         if (isStillAnimating) {
-            g_layoutDirty = true;
+            paintAnimUntil_ = NowSeconds() + 0.05;
         }
     }
 
@@ -30210,7 +30906,7 @@ class Renderer {
                 if (std::fabs(target - progressAmp_) < 0.004f) {
                     progressAmp_ = target;
                 } else {
-                    g_layoutDirty = true;
+                    paintAnimUntil_ = NowSeconds() + 0.05;
                 }
             }
             progressLastTime_ = now;
@@ -30397,7 +31093,7 @@ class Renderer {
             return;
         }
 
-        g_layoutDirty = true;
+        paintAnimUntil_ = NowSeconds() + 0.05;
         const float q = SkipEaseInOut(p);
         const float c = std::fabs(std::cos(3.14159265f * q));  // 1 = facing us, 0 = edge-on
         if (c < 0.02f) return;
@@ -30619,7 +31315,7 @@ class Renderer {
                     pillArtPulse_ = true;
                     pillArtDir_ = dir;
                 } else {
-                    g_layoutDirty = true;  // keep frames coming while we wait
+                    paintAnimUntil_ = NowSeconds() + 0.05;  // keep frames coming while we wait
                 }
             }
         }
@@ -30640,7 +31336,7 @@ class Renderer {
         if (p < 0.0f) {
             DrawAlbumArt(media, rect, now, radius, false);
         } else {
-            g_layoutDirty = true;
+            paintAnimUntil_ = NowSeconds() + 0.05;
             const float dir = pillArtDir_;
 
             if (!pillArtPulse_) {
@@ -31173,7 +31869,7 @@ class Renderer {
 
 
     void DrawCountdownProgress(float left, float right, float bottom, float progress) {
-        if (!g_settings.statusCountdownProgress) return;
+        if (!SettingsSnap()->statusCountdownProgress) return;
         const float h = 2.5f;
         D2D1_RECT_F track = D2D1::RectF(left, bottom - h, right, bottom);
         if (ID2D1SolidColorBrush* trackBrush =
@@ -31434,14 +32130,14 @@ class Renderer {
 
         const bool connected = state.bluetoothDevice.connected;
         const int battery = state.bluetoothDevice.batteryPercent;
-        const bool hasBattery = g_settings.bluetoothShowBattery && battery >= 0;
+        const bool hasBattery = SettingsSnap()->bluetoothShowBattery && battery >= 0;
 
         const float cy = (rect.top + rect.bottom) * 0.5f;
         const StatusBadge statusBadge = MakeStatusBadge(rect);
         DrawAlertIconInBadge(statusBadge, 9);
 
         const float tx = statusBadge.textX;
-        const bool showBar = g_settings.statusCountdownProgress;
+        const bool showBar = SettingsSnap()->statusCountdownProgress;
         const float rightEdge = hasBattery ? rect.right - Ios::kBadgeInset - 46.0f : rect.right - Ios::kBadgeInset;
 
         textBrush_->SetOpacity(0.95f);
@@ -32212,7 +32908,9 @@ class Renderer {
 
         const float tx = statusBadge.textX;
         wchar_t value[128] = {};
-        if (state.battery.secondsRemaining != BATTERY_LIFE_UNKNOWN && !state.battery.charging) {
+        if (state.battery.percent < 0) {
+            swprintf_s(value, ARRAYSIZE(value), L"--%%");
+        } else if (state.battery.secondsRemaining != BATTERY_LIFE_UNKNOWN && !state.battery.charging) {
             const DWORD minutes = state.battery.secondsRemaining / 60;
             swprintf_s(value, ARRAYSIZE(value), L"%d%% \u2022 %luh %02lum left",
                        state.battery.percent, minutes / 60, minutes % 60);
@@ -32455,6 +33153,7 @@ class Renderer {
     float immVel_ = 0.0f;
     std::wstring immTrackKey_;
     std::unordered_map<int, CollapsedLyricLine> immCache_;
+    float immCacheAvailW_ = -1.0f;  // width the cached wrap decisions were built for
     ComPtr<IDWriteTextFormat> immFormat_;
     float immFmtScale_ = -1.0f;
     std::wstring immFmtFamily_;
@@ -32782,7 +33481,7 @@ std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
-        g_settings.unhideOnHover &&
+        SettingsSnap()->unhideOnHover &&
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
         const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
         const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
@@ -32809,7 +33508,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 // the hook from startup -- the exact case the gate was added to avoid. Tying it
 // to the parked state means it exists only while the island is actually hidden.
 static bool MouseWakeHookWanted() {
-    return g_settings.unhideOnHover &&
+    return SettingsSnap()->unhideOnHover &&
            g_autoHiddenParked.load(std::memory_order_relaxed);
 }
 
@@ -32881,7 +33580,7 @@ void CopyTextToClipboard(HWND hwnd, const std::wstring& text) {
     }
     CloseClipboard();
     // Mark this write as ours so the capture worker ignores the echo.
-    if (ok) g_selfClipboardWriteTick.store(GetTickCount64() + 700, std::memory_order_relaxed);
+    if (ok) g_selfClipboardWriteSeq.store(GetClipboardSequenceNumber(), std::memory_order_relaxed);
 }
 
 // Puts an image entry back on the clipboard as CF_DIB. History keeps only the
@@ -32923,7 +33622,46 @@ void CopyBitmapToClipboard(HWND hwnd, const BitmapPixels& px) {
         GlobalFree(mem);
     }
     CloseClipboard();
-    if (ok) g_selfClipboardWriteTick.store(GetTickCount64() + 700, std::memory_order_relaxed);
+    if (ok) g_selfClipboardWriteSeq.store(GetClipboardSequenceNumber(), std::memory_order_relaxed);
+}
+
+// Puts a file-list entry back on the clipboard as a real CF_HDROP file copy
+// (paths stored one per line). Restoring as text pasted path lines into
+// documents instead of copying the files.
+void CopyFilesToClipboard(HWND hwnd, const std::wstring& joinedPaths) {
+    if (joinedPaths.empty() || !OpenClipboard(hwnd)) {
+        return;
+    }
+    EmptyClipboard();
+    std::wstring paths = joinedPaths;
+    std::replace(paths.begin(), paths.end(), L'\n', L'\0');
+    std::replace(paths.begin(), paths.end(), L'\r', L'\0');
+    if (!paths.empty() && paths.back() != L'\0') paths.push_back(L'\0');
+    paths.push_back(L'\0');
+    const size_t bytes = sizeof(DROPFILES) + paths.size() * sizeof(wchar_t);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    bool ok = false;
+    if (mem) {
+        void* dst = GlobalLock(mem);
+        if (dst) {
+            auto* df = static_cast<DROPFILES*>(dst);
+            *df = {};
+            df->pFiles = sizeof(DROPFILES);
+            df->fWide = TRUE;
+            memcpy(static_cast<uint8_t*>(dst) + sizeof(DROPFILES), paths.data(),
+                   paths.size() * sizeof(wchar_t));
+            GlobalUnlock(mem);
+            if (SetClipboardData(CF_HDROP, mem)) {
+                ok = true;
+            } else {
+                GlobalFree(mem);
+            }
+        } else {
+            GlobalFree(mem);
+        }
+    }
+    CloseClipboard();
+    if (ok) g_selfClipboardWriteSeq.store(GetClipboardSequenceNumber(), std::memory_order_relaxed);
 }
 
 // Copy action shared by the card body, the menu and right-click. Resolves the
@@ -32933,6 +33671,7 @@ void CopyClipItemToClipboard(HWND hwnd, uint64_t id) {
     std::wstring text;
     PixelsRef thumb;
     bool image = false;
+    bool files = false;
     {
         std::lock_guard<std::mutex> lock(g_panelDataMutex);
         const int index = FindClipIndexById(id);
@@ -32941,10 +33680,14 @@ void CopyClipItemToClipboard(HWND hwnd, uint64_t id) {
         text = it.text;
         thumb = it.thumb;
         image = it.image;
+        files = it.files;
     }
     if (image) {
         if (!thumb) return;
         CopyBitmapToClipboard(hwnd, *thumb);
+    } else if (files) {
+        if (text.empty()) return;
+        CopyFilesToClipboard(hwnd, text);
     } else {
         if (text.empty()) return;
         CopyTextToClipboard(hwnd, text);
@@ -33463,7 +34206,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
 
         case WM_CLIPBOARDUPDATE:
-            if (g_settings.clipboard) {
+            if (SettingsSnap()->clipboard) {
                 CaptureClipboard(hwnd);
             }
             return 0;
@@ -33489,7 +34232,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             const int minX = static_cast<int>(kRenderPadX);
             const int maxX = clientRect.right - static_cast<int>(kRenderPadX);
-            const int minY = (g_settings.notchStyle || g_settings.borderMergedMode) ? 0 : static_cast<int>(kRenderPadY);
+            const int minY = (SettingsSnap()->notchStyle || SettingsSnap()->borderMergedMode) ? 0 : static_cast<int>(kRenderPadY);
             const int maxY = clientRect.bottom - static_cast<int>(kRenderPadY);
 
             if (maxX > minX && maxY > minY) {
@@ -33569,12 +34312,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 bool mediaActive = false;
                 {
                     std::lock_guard lock(g_stateMutex);
-                    mediaActive = g_settings.media && g_state.media.available;
+                    mediaActive = SettingsSnap()->media && g_state.media.available;
                 }
 
-                const int currentTab = NormalizedTabIndex(g_settings);
+                const int currentTab = NormalizedTabIndex(*SettingsSnap());
                 {
-                    const int dockHit = DockHitTest(pt.x, pt.y, g_settings);
+                    const int dockHit = DockHitTest(pt.x, pt.y, *SettingsSnap());
                     if (dockHit >= 0 || dockHit == kDockTimerHit ||
                         dockHit == kDockSettingsHit) {
                         SetCursor(LoadCursorW(nullptr, IDC_HAND));
@@ -33582,7 +34325,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     }
                 }
                 {
-                    const int panelTabId = ExpandedTabIdAt(g_settings, currentTab);
+                    const int panelTabId = ExpandedTabIdAt(*SettingsSnap(), currentTab);
                     if (panelTabId == 2) {
                         const CalHit ch = CalendarHitTest(pt.x, pt.y);
                         if (ch.action != 0) {
@@ -33682,13 +34425,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         }
                     }
                 }
-                if (mediaActive && currentTab == MediaTabIndex(g_settings)) {
+                if (mediaActive && currentTab == MediaTabIndex(*SettingsSnap())) {
                     const MediaContentPoint cp = MediaContentFromClient(pt.x, pt.y);
                     const bool hoverClickable = MediaArtHitTest(cp) ||
                                                MediaTransportHitTest(cp) != -1 ||
                                                MediaScrubFractionFromContent(cp) >= 0.0f ||
                                                g_hoveredSourceSlot.load(std::memory_order_relaxed) >= 0 ||
-                                               (g_settings.mediaTabLyrics && MediaLyricsButtonHitTest(cp));
+                                               (SettingsSnap()->mediaTabLyrics && MediaLyricsButtonHitTest(cp));
                     if (hoverClickable) {
                         SetCursor(LoadCursorW(nullptr, IDC_HAND));
                         return TRUE;
@@ -33701,6 +34444,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             {
                 int xPos = GET_X_LPARAM(lParam);
                 int yPos = GET_Y_LPARAM(lParam);
+
+                // During a tab transition (~0.3s) surfaces paint under
+                // slide/scale transforms while hit geometry is published
+                // untransformed -- a click can land ~80px from its painted
+                // control. Swallow clicks until the transition settles.
+                if (g_tabAnimating.load(std::memory_order_relaxed) &&
+                    NowSeconds() - g_tabLastPaintAt.load(std::memory_order_relaxed) < 0.25) {
+                    return 0;
+                }
 
                 // A click anywhere but the hero ends a number being typed. This
                 // runs before the dock/tab handling so switching tabs mid-edit
@@ -33718,11 +34470,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 bool mediaActive = false;
                 {
                     std::lock_guard lock(g_stateMutex);
-                    mediaActive = g_settings.media && g_state.media.available;
+                    mediaActive = SettingsSnap()->media && g_state.media.available;
                 }
 
-                const int currentTab = NormalizedTabIndex(g_settings);
-                if (mediaActive && currentTab == MediaTabIndex(g_settings)) {
+                const int currentTab = NormalizedTabIndex(*SettingsSnap());
+                if (mediaActive && currentTab == MediaTabIndex(*SettingsSnap())) {
                     const MediaContentPoint cp = MediaContentFromClient(xPos, yPos);
 
                     // Source dock: remember the held slot for its press animation.
@@ -33757,7 +34509,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // Timer tab: the tick strip is a slider, so a press on it starts
                 // dragging at once. The tab's click path runs on button-up,
                 // which is why the first press used to feel like a dead tap.
-                if (currentTab == TimerTabIndex(g_settings)) {
+                if (currentTab == TimerTabIndex(*SettingsSnap())) {
                     const TimerHit hit = TimerTabHitTest(xPos, yPos);
                     if (hit.action == 13) {
                         g_timerTabMinutes =
@@ -33772,7 +34524,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 }
 
                 // Chat bubbles: pressing on one starts a text-selection drag.
-                if (ExpandedTabIdAt(g_settings, currentTab) == 6) {
+                if (ExpandedTabIdAt(*SettingsSnap(), currentTab) == 6) {
                     const MediaContentPoint pt = ChatPoint(xPos, yPos);
                     if (pt.valid && ChatSelBegin(pt.x, pt.y)) {
                         SetCapture(hwnd);
@@ -33874,14 +34626,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             bool mediaActive = false;
             {
                 std::lock_guard lock(g_stateMutex);
-                mediaActive = g_settings.media && g_state.media.available;
+                mediaActive = SettingsSnap()->media && g_state.media.available;
             }
-            const int currentTab = NormalizedTabIndex(g_settings);
+            const int currentTab = NormalizedTabIndex(*SettingsSnap());
 
             // Clipboard card hover highlight (kept by card id: the list re-sorts
             // under the cursor when a capture lands or a card is pinned).
             {
-                const int panelTabId = ExpandedTabIdAt(g_settings, currentTab);
+                const int panelTabId = ExpandedTabIdAt(*SettingsSnap(), currentTab);
                 uint64_t newClipHover = 0;
                 if (panelTabId == 3) {
                     const ClipHit ch = ClipboardHitTest(xPos, yPos);
@@ -33898,7 +34650,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             // the click path, so hover and hit can never disagree.
             {
                 int calNav = -1;
-                if (ExpandedTabIdAt(g_settings, currentTab) == 2) {
+                if (ExpandedTabIdAt(*SettingsSnap(), currentTab) == 2) {
                     const CalHit ch = CalendarHitTest(xPos, yPos);
                     if (ch.action >= 1 && ch.action <= 3) calNav = ch.action;
                 }
@@ -33908,7 +34660,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
 
             int hoveredSlot = -1;
-            if (mediaActive && currentTab == MediaTabIndex(g_settings)) {
+            if (mediaActive && currentTab == MediaTabIndex(*SettingsSnap())) {
                 const MediaContentPoint mediaPt = MediaContentFromClient(xPos, yPos);
                 hoveredSlot = ResolveSourceDockHit(mediaPt).slot;
                 // The dock's right edge overlaps the prev button's slop; the dock wins.
@@ -33926,7 +34678,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // buttons: only a change costs a frame.
                 int dockHover = -1;
                 if (!ChatMiniMode()) {
-                    const int hit = DockHitTest(xPos, yPos, g_settings);
+                    const int hit = DockHitTest(xPos, yPos, *SettingsSnap());
                     if (hit >= 0 || hit == kDockTimerHit || hit == kDockSettingsHit) {
                         dockHover = hit;
                     }
@@ -33938,8 +34690,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             {
                 // Home-tab gear hover. Same exchange-then-repaint pattern.
                 bool onGear = false;
-                if (ExpandedTabIdAt(g_settings, currentTab) == 0) {
-                    const HomeHit home = HomeTabHitTest(xPos, yPos, g_settings);
+                if (ExpandedTabIdAt(*SettingsSnap(), currentTab) == 0) {
+                    const HomeHit home = HomeTabHitTest(xPos, yPos, *SettingsSnap());
                     onGear = home.action == kDockSettingsHit;
                 }
                 if (g_hoveredHomeGear.exchange(onGear) != onGear) {
@@ -33949,8 +34701,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // playing).
                 bool onPlay = false;
                 int onChip = -1;
-                if (!mediaActive && ExpandedTabIdAt(g_settings, currentTab) == 1 &&
-                    !g_settings.mediaLaunchCommand.empty()) {
+                if (!mediaActive && ExpandedTabIdAt(*SettingsSnap(), currentTab) == 1 &&
+                    !SettingsSnap()->mediaLaunchCommand.empty()) {
                     const EmptyPlayerHit hit = EmptyPlayerHitTest(xPos, yPos);
                     onPlay = hit.button;
                     onChip = g_homeAppMenuOpen.load(std::memory_order_relaxed) ? hit.chip : -1;
@@ -33964,8 +34716,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             {
                 bool onLyricsBtn = false;
-                if (g_settings.mediaTabLyrics && mediaActive &&
-                    currentTab == MediaTabIndex(g_settings)) {
+                if (SettingsSnap()->mediaTabLyrics && mediaActive &&
+                    currentTab == MediaTabIndex(*SettingsSnap())) {
                     onLyricsBtn = MediaLyricsButtonHitTest(MediaContentFromClient(xPos, yPos));
                 }
                 if (g_hoveredLyricsBtn.exchange(onLyricsBtn) != onLyricsBtn) {
@@ -34129,7 +34881,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // A click outside the calendar ends an inline to-do edit. Clicks
                 // on the calendar itself are committed by HandleCalendarClick.
                 if (g_todoInput.active) {
-                    const int tabNow = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+                    const int tabNow = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
                     if (tabNow != 2 || CalendarHitTest(xPos, yPos).action == 0) {
                         CommitTodoEdit(hwnd);
                     }
@@ -34137,8 +34889,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 std::vector<IslandKind> kinds;
                 {
                     std::lock_guard lock(g_stateMutex);
-                    mediaActive = g_settings.media && g_state.media.available;
-                    kinds = ChooseActivities(g_state, g_settings, NowSeconds());
+                    mediaActive = SettingsSnap()->media && g_state.media.available;
+                    kinds = ChooseActivities(g_state, *SettingsSnap(), NowSeconds());
                 }
 
                 // Clicking an active transient notification or clipboard card immediately dismisses it cleanly.
@@ -34157,6 +34909,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         SwitchToTabId(6);
                         g_clickExpanded = true;
                         g_pinnedExpanded = false;
+                        Wh_SetIntValue(L"PinnedExpanded", 0);
                         {
                             std::lock_guard lock(g_stateMutex);
                             g_state.lookup.active = false;
@@ -34173,7 +34926,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // the first click on a card if a copy arrived just before it.
                 bool clickOnPanel = false;
                 {
-                    const int tabIdNow = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+                    const int tabIdNow = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
                     if (tabIdNow == 2) {
                         clickOnPanel = CalendarHitTest(xPos, yPos).action != 0;
                     } else if (tabIdNow == 3) {
@@ -34203,11 +34956,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     return 0;
                 }
                 bool expanded = g_pinnedExpanded.load() || g_clickExpanded.load();
-                if (!g_settings.expandOnHover && !expanded) {
+                if (!SettingsSnap()->expandOnHover && !expanded) {
                     // With hover-expansion off this click is the only way in. If a
                     // timer owns the pill, land on its tab so Pause/Stop are there.
                     if (!kinds.empty() && kinds[0] == IslandKind::Timer &&
-                        TabIndexOfId(g_settings, 7) >= 0) {
+                        TabIndexOfId(*SettingsSnap(), 7) >= 0) {
                         SwitchToTabId(7);
                     }
                     g_clickExpanded = true;
@@ -34219,7 +34972,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 GetClientRect(hwnd, &clientRect);
                 const float height = static_cast<float>(clientRect.bottom - clientRect.top);
 
-                const int currentTab = NormalizedTabIndex(g_settings);
+                const int currentTab = NormalizedTabIndex(*SettingsSnap());
 
                 const MediaContentPoint cp = MediaContentFromClient(xPos, yPos);
 
@@ -34229,7 +34982,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // geometry is left over from the last full-size frame and used to
                 // swallow clicks near the bottom of the small card.
                 if (!ChatMiniMode()) {
-                    const int dockTab = DockHitTest(xPos, yPos, g_settings);
+                    const int dockTab = DockHitTest(xPos, yPos, *SettingsSnap());
                     if (dockTab == kDockSettingsHit) {
                         // The gear opens the settings popup window.
                         g_pressedDockTab.store(kDockSettingsHit, std::memory_order_relaxed);
@@ -34283,13 +35036,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // Calendar / Clipboard panels own their content clicks (to-do rows,
                 // grid days, clip cards). Only the active tab's panel is live.
                 {
-                    const int currentTabId = ExpandedTabIdAt(g_settings, currentTab);
+                    const int currentTabId = ExpandedTabIdAt(*SettingsSnap(), currentTab);
                     if (currentTabId == 0) {
                         // Home tab chrome: gear opens the settings popup, the
                         // to-dos chip jumps to the Calendar tab, and the media
                         // pill -- which reads "Play" while nothing is loaded --
                         // launches the configured app and kicks playback.
-                        const HomeHit home = HomeTabHitTest(xPos, yPos, g_settings);
+                        const HomeHit home = HomeTabHitTest(xPos, yPos, *SettingsSnap());
                         if (home.action == kDockSettingsHit) {
                             g_settingsWindow.Toggle();
                             return 0;
@@ -34330,7 +35083,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         // button launches it and kicks playback (only while no
                         // session is active — once one appears the full player
                         // owns this tab and the media gate below handles it).
-                        if (!mediaActive && g_settings.media) {
+                        if (!mediaActive && SettingsSnap()->media) {
                             const EmptyPlayerHit hit = EmptyPlayerHitTest(xPos, yPos);
                             if (hit.chip >= 0) {
                                 g_homeSelectedApp.store(hit.chip, std::memory_order_relaxed);
@@ -34345,7 +35098,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                                 g_layoutDirty = true;
                                 return 0;
                             }
-                            if (hit.button && !g_settings.mediaLaunchCommand.empty()) {
+                            if (hit.button && !SettingsSnap()->mediaLaunchCommand.empty()) {
                                 g_homeAppMenuOpen.store(false, std::memory_order_relaxed);
                                 LaunchMusicApp(
                                     g_homeSelectedApp.load(std::memory_order_relaxed));
@@ -34368,7 +35121,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     }
                 }
 
-                if (mediaActive && currentTab == MediaTabIndex(g_settings)) {
+                if (mediaActive && currentTab == MediaTabIndex(*SettingsSnap())) {
                     // Source dock: "+N" opens the list, another slot switches to it.
                     {
                         const DockHit dock = ResolveSourceDockHit(cp);
@@ -34385,7 +35138,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         }
                     }
 
-                    if (g_settings.mediaTabLyrics && MediaLyricsButtonHitTest(cp)) {
+                    if (SettingsSnap()->mediaTabLyrics && MediaLyricsButtonHitTest(cp)) {
                         g_immersiveLyrics.store(!g_immersiveLyrics.load(std::memory_order_relaxed));
                         g_layoutDirty = true;
                         return 0;
@@ -34414,7 +35167,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
                 if (height > 50.0f) {
                     if (mediaActive) {
-                        if (currentTab == MediaTabIndex(g_settings)) {
+                        if (currentTab == MediaTabIndex(*SettingsSnap())) {
                             OpenRelevantApp();
                         }
                     } else if (kinds.empty() || kinds[0] != IslandKind::Idle) {
@@ -34440,7 +35193,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             // "keep the island expanded".
             const int dblX = GET_X_LPARAM(lParam);
             const int dblY = GET_Y_LPARAM(lParam);
-            const int dblTabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+            const int dblTabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
             if (dblTabId == 2 && CalendarHitTest(dblX, dblY).action != 0) return 0;
             if (dblTabId == 6) {
                 const MediaContentPoint pt = ChatPoint(dblX, dblY);
@@ -34505,7 +35258,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             {
                 POINT wpt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
                 ScreenToClient(hwnd, &wpt);
-                const int tabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+                const int tabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
                 int notches = delta / WHEEL_DELTA;
                 if (notches == 0) notches = (delta > 0) ? 1 : -1;
                 if (tabId == 6) {
@@ -34513,7 +35266,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     if (HandleChatWheel(wpt.x, wpt.y, delta)) return 0;
                 } else if (tabId == 1) {
                     const bool lyricsView = g_immersiveMixPub.load(std::memory_order_relaxed) > 0.5f ||
-                                            g_settings.mediaTabLyrics;
+                                            SettingsSnap()->mediaTabLyrics;
                     SharedState ls;
                     {
                         std::lock_guard<std::mutex> lock(g_stateMutex);
@@ -34606,7 +35359,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             // sideways.
             POINT hpt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ScreenToClient(hwnd, &hpt);
-            const int hTab = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+            const int hTab = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
             if (hTab == 3) {
                 const int hDelta = GET_WHEEL_DELTA_WPARAM(wParam);
                 const int hCount = ClipVisibleCount();
@@ -34626,7 +35379,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_RBUTTONUP: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            const int tabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+            const int tabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
             if (tabId == 3) {
                 const ClipHit hit = ClipboardHitTest(pt.x, pt.y);
                 if (hit.action >= 1 && hit.action <= 4 && hit.id != 0) {
@@ -34683,8 +35436,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 Wh_SetIntValue(L"ManuallyHidden", 0);
                 g_autoHiddenParked = false;
                 g_fullscreenOverrideVisible = true;
-                g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0
-                                                              ? g_settings.autoHideIdleSeconds
+                g_hotkeyUnhideUntil.store(NowSeconds() + (SettingsSnap()->autoHideIdleSeconds > 0
+                                                              ? SettingsSnap()->autoHideIdleSeconds
                                                               : 6.0));
                 // Temporary reveal, NOT the permanent pin: the pin latch would
                 // keep the island expanded forever. The reveal holds it open
@@ -34711,7 +35464,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     if (g_fullscreenOverrideVisible.load()) {
                         g_manuallyHidden = false;
                         Wh_SetIntValue(L"ManuallyHidden", 0);
-                        g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
+                        g_hotkeyUnhideUntil.store(NowSeconds() + (SettingsSnap()->autoHideIdleSeconds > 0 ? SettingsSnap()->autoHideIdleSeconds : 6.0));
                         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                         PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
                     }
@@ -34726,7 +35479,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         Wh_SetIntValue(L"ManuallyHidden", 0);
                         g_autoHiddenParked = false;
                         g_fullscreenOverrideVisible = true;
-                        g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
+                        g_hotkeyUnhideUntil.store(NowSeconds() + (SettingsSnap()->autoHideIdleSeconds > 0 ? SettingsSnap()->autoHideIdleSeconds : 6.0));
                         g_layoutDirty = true;
                         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                         PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
@@ -34809,7 +35562,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
     ApplyHideShowHotkey();
 
-    if (g_settings.autoHideIdleSeconds == 0) {
+    if (SettingsSnap()->autoHideIdleSeconds == 0) {
         g_manuallyHidden = false;
         Wh_SetIntValue(L"ManuallyHidden", 0);
     } else {
@@ -34876,8 +35629,8 @@ DWORD WINAPI RenderThreadProc(void*) {
     SpringValue heightSpring;
     SpringValue nudgeSpring;
     SpringValue volumeBarSpring;
-    widthSpring.Reset((g_settings.autoHideIdleSeconds == -1 ? 0.0f : 120.0f) * g_settings.sizeScale);
-    heightSpring.Reset((g_settings.autoHideIdleSeconds == -1 ? 0.0f : 36.0f) * g_settings.sizeScale);
+    widthSpring.Reset((SettingsSnap()->autoHideIdleSeconds == -1 ? 0.0f : 120.0f) * SettingsSnap()->sizeScale);
+    heightSpring.Reset((SettingsSnap()->autoHideIdleSeconds == -1 ? 0.0f : 36.0f) * SettingsSnap()->sizeScale);
     nudgeSpring.Reset(0.0f);
 
     IslandKind previousPrimary = IslandKind::Idle;
@@ -34955,7 +35708,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         if (g_autoHiddenParked.load()) {
-            if (g_settings.autoHideIdleSeconds == 0 && !parkedForFullscreen) {
+            if (SettingsSnap()->autoHideIdleSeconds == 0 && !parkedForFullscreen) {
                 g_autoHiddenParked = false;
             } else {
                 previousFrame = std::chrono::steady_clock::now();
@@ -34964,7 +35717,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 if (parkedForFullscreen) {
                     MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1500, QS_ALLINPUT);
                     const bool stillFullscreen =
-                        g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
+                        SettingsSnap()->autoHideFullscreen && IsForegroundFullscreen(hwnd);
                     g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
                     if (!stillFullscreen) {
                         g_fullscreenOverrideVisible = false;
@@ -35103,11 +35856,11 @@ DWORD WINAPI RenderThreadProc(void*) {
         // Quick Lookup: hand keyboard focus back once the panel has timed out or the
         // module was switched off in settings.
         if (g_lookupUi.open &&
-            (!g_settings.quickLookup || !snapshot.lookup.active || now >= snapshot.lookup.expiresAt)) {
+            (!SettingsSnap()->quickLookup || !snapshot.lookup.active || now >= snapshot.lookup.expiresAt)) {
             CloseLookupPanel(hwnd);
         }
 
-        std::vector<IslandKind> kinds = ChooseActivities(snapshot, g_settings, now);
+        std::vector<IslandKind> kinds = ChooseActivities(snapshot, *SettingsSnap(), now);
         // Media and a live timer together: one combined collapsed pill
         // (cover, spectrum, divider, ring, countdown) instead of the timer
         // swallowing the media pill. Media stays the primary activity so
@@ -35127,10 +35880,10 @@ DWORD WINAPI RenderThreadProc(void*) {
             }
         }
         g_timerMediaCombined.store(timerMediaCombined, std::memory_order_relaxed);
-        Activity primary = ActivityForKind(kinds[0], g_settings, snapshot);
+        Activity primary = ActivityForKind(kinds[0], *SettingsSnap(), snapshot);
         std::optional<Activity> secondary;
         if (kinds.size() >= 2) {
-            secondary = ActivityForKind(kinds[1], g_settings, snapshot);
+            secondary = ActivityForKind(kinds[1], *SettingsSnap(), snapshot);
         }
         // A transient alert (volume / brightness / notification / copied / device /
         // …) must morph the island that is already on screen, not sit next to it as a
@@ -35154,9 +35907,9 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         // Pill rectangle in screen space, from the same layout Render() uses. The window
         // is a big fixed stage now, so its own rect says nothing about where the pill is.
-        const bool flushTopNow = g_settings.notchStyle || g_settings.borderMergedMode;
+        const bool flushTopNow = SettingsSnap()->notchStyle || SettingsSnap()->borderMergedMode;
         const StageLayout hoverStage =
-            ComputeStageLayout(g_settings, widthSpring.value, heightSpring.value);
+            ComputeStageLayout(*SettingsSnap(), widthSpring.value, heightSpring.value);
         const float hoverTop = hoverStage.pillTop +
             (flushTopNow ? std::max(0.0f, nudgeSpring.value) : nudgeSpring.value);
         RECT pillRect = {
@@ -35169,7 +35922,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         bool hover = false;
         if (widthSpring.value > 1.0f && heightSpring.value > 1.0f) {
             hover = PtInRect(&pillRect, cursor) != FALSE;
-        } else if (g_settings.unhideOnHover) {
+        } else if (SettingsSnap()->unhideOnHover) {
             RECT dockRect = GetIslandDockRect();
             hover = PtInRect(&dockRect, cursor) != FALSE;
         }
@@ -35237,7 +35990,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // rect is smaller than where the cursor already stopped, which killed
         // the ghost intermittently. Padding covers edge jitter.
         const StageLayout ghostStage =
-            ComputeStageLayout(g_settings, widthSpring.target, heightSpring.target);
+            ComputeStageLayout(*SettingsSnap(), widthSpring.target, heightSpring.target);
         const float ghostTop = ghostStage.pillTop +
             (flushTopNow ? std::max(0.0f, nudgeSpring.value) : nudgeSpring.value);
         RECT ghostRect = {
@@ -35303,7 +36056,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // run costs one settings write instead of one per notch.
         if (g_tabPersistPending && now - g_tabPersistAt > 0.5) {
             g_tabPersistPending = false;
-            const int tabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+            const int tabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
             if (tabId >= 0) Wh_SetIntValue(L"LastTabId", tabId);
         }
 
@@ -35323,6 +36076,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_chatQuietUntil.store(now + 3.0);
             g_clickExpanded = true;
             g_pinnedExpanded = false;
+            Wh_SetIntValue(L"PinnedExpanded", 0);
             g_chatHistoryOpen = false;
             g_hotkeyUnhideUntil.store(now + 8.0);
             g_autoHiddenParked = false;
@@ -35335,7 +36089,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // the selected index no longer maps to Ask and the card would be drawn
         // nowhere. Re-select it instead of silently dropping the open card.
         if (g_chatMini.load() && g_chatOpen.load() &&
-            ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings)) != 6) {
+            ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap())) != 6) {
             SwitchToTabId(6);
             g_layoutDirty = true;
             needsRender = true;
@@ -35372,7 +36126,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // *title* change is transient now, so the pill behaves like the clipboard
         // and battery alerts -- it surfaces, then hides again while playback
         // continues in the background.
-        const bool recentTrackChange = g_settings.mediaAutoExpand &&
+        const bool recentTrackChange = SettingsSnap()->mediaAutoExpand &&
                                        !MediaExpandBlocked(snapshot.media) &&
                                        primary.kind == IslandKind::Media &&
                                        snapshot.media.playing &&
@@ -35391,14 +36145,14 @@ DWORD WINAPI RenderThreadProc(void*) {
                                  recentTrackChange);
 
         const bool unhideGraceActive = (now < g_hotkeyUnhideUntil.load());
-        const bool hoverUnhides = g_settings.unhideOnHover && hover;
+        const bool hoverUnhides = SettingsSnap()->unhideOnHover && hover;
 
         bool currentlyHidden = false;
         if (!unhideGraceActive) {
-            if (g_settings.autoHideIdleSeconds == -1 && !isTransientAlert && !pinned) {
+            if (SettingsSnap()->autoHideIdleSeconds == -1 && !isTransientAlert && !pinned) {
                 currentlyHidden = true;
-            } else if (g_settings.autoHideIdleSeconds > 0) {
-                currentlyHidden = (now - lastInteractionTime > g_settings.autoHideIdleSeconds);
+            } else if (SettingsSnap()->autoHideIdleSeconds > 0) {
+                currentlyHidden = (now - lastInteractionTime > SettingsSnap()->autoHideIdleSeconds);
             }
         }
 
@@ -35411,11 +36165,11 @@ DWORD WINAPI RenderThreadProc(void*) {
         // alone when ExpandOnHover was set, which meant the hotkey opened a card
         // that was never given room to draw itself.
         bool isHoverExpanded = chatOpen ||
-                               (g_settings.expandOnHover ? hoverHeld
+                               (SettingsSnap()->expandOnHover ? hoverHeld
                                                          : (hoverHeld && g_clickExpanded.load()));
 
         if (ghostSuppressExpand) isHoverExpanded = false;
-        if (currentlyHidden && !g_settings.unhideOnHover) {
+        if (currentlyHidden && !SettingsSnap()->unhideOnHover) {
             isHoverExpanded = false;
         } else if (isHoverExpanded || hoverUnhides || pinned || isTransientAlert || unhideGraceActive ||
                    chatOpen) {
@@ -35488,13 +36242,13 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         bool isHidden = false;
         if (!unhideGraceActive) {
-            if (g_settings.autoHideIdleSeconds == -1 && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
+            if (SettingsSnap()->autoHideIdleSeconds == -1 && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
                 isHidden = true;
-            } else if (g_settings.autoHideIdleSeconds > 0) {
+            } else if (SettingsSnap()->autoHideIdleSeconds > 0) {
                 if (hoverUnhides) {
                     isHidden = false;
                 } else {
-                    isHidden = (now - lastInteractionTime > g_settings.autoHideIdleSeconds);
+                    isHidden = (now - lastInteractionTime > SettingsSnap()->autoHideIdleSeconds);
                 }
             }
         }
@@ -35534,6 +36288,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                     g_chatOpen.store(false);
                     g_clickExpanded = false;
                     g_pinnedExpanded = false;
+                    Wh_SetIntValue(L"PinnedExpanded", 0);
                     g_chatHistoryOpen = false;
                     g_layoutDirty = true;
                 }
@@ -35544,7 +36299,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         static bool isFullscreen = false;
         static double lastFullscreenCheck = -1.0;  // -1.0 guarantees the very first iteration checks
         if (now - lastFullscreenCheck > 0.5) {
-            const bool newFullscreen = g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
+            const bool newFullscreen = SettingsSnap()->autoHideFullscreen && IsForegroundFullscreen(hwnd);
             if (isFullscreen && !newFullscreen) {
                 // Fullscreen ended — re-arm so the next fullscreen session
                 // hides again even if the hotkey was used to reveal the
@@ -35569,7 +36324,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             lastTopmostCheck = now;
         }
 
-        if (g_settings.brightness && !pollBusy && now >= nextBrightnessPoll) {
+        if (SettingsSnap()->brightness && !pollBusy && now >= nextBrightnessPoll) {
             UpdateBrightnessSnapshot();
             nextBrightnessPoll = now + 0.25;
         }
@@ -35585,20 +36340,20 @@ DWORD WINAPI RenderThreadProc(void*) {
         // island shut: the pill is a live activity, and hovering it promotes the
         // island to the normal expanded surface (dock included) so the Timer tab
         // and its Pause/Stop stay reachable. Collapsed, it is still the ring pill.
-        if (primary.kind == IslandKind::Timer && !isFullscreen &&
-            (pinned || isHoverExpanded)) {
+        if (primary.kind == IslandKind::Timer &&
+            (pinned || (!isFullscreen && isHoverExpanded))) {
             primary.kind = IslandKind::Idle;
         }
 
         if (primary.kind == IslandKind::Idle) {
-            if (!isFullscreen && (pinned || isHoverExpanded)) {
-                const int tabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+            if (pinned || (!isFullscreen && isHoverExpanded)) {
+                const int tabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
                 float cw, ch;
-                ExpandedTabContentSize(g_settings, tabId, false,
+                ExpandedTabContentSize(*SettingsSnap(), tabId, false,
                                        !snapshot.media.available, cw, ch);
                 const float dockReserve = ChatMiniMode() ? 0.0f : DockLayout::kDockReserve;
-                primary.width = cw * g_settings.sizeScale;
-                primary.height = (ch + dockReserve) * g_settings.sizeScale;
+                primary.width = cw * SettingsSnap()->sizeScale;
+                primary.height = (ch + dockReserve) * SettingsSnap()->sizeScale;
             } else if (primary.width > 0.0f) {
                 // Collapsed: size the strip to the text it will actually render
                 // (windhawk-mods#5086). ActivityForKind's 96/170px was wrong both
@@ -35606,39 +36361,39 @@ DWORD WINAPI RenderThreadProc(void*) {
                 // "10:41:32 PM" at larger Text size.
                 // The > 0 guard preserves ActivityForKind's fully-hidden case.
                 primary.width =
-                    renderer.MeasureIdleStrip(snapshot, g_settings).totalWidth *
-                    g_settings.sizeScale;
+                    renderer.MeasureIdleStrip(snapshot, *SettingsSnap()).totalWidth *
+                    SettingsSnap()->sizeScale;
             }
         }
         if (primary.kind == IslandKind::Media) {
             if (!isFullscreen && (isHoverExpanded || pinned || recentTrackChange)) {
-                const int tabId = ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings));
+                const int tabId = ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap()));
                 // Grow by the lyric strip while the panel is open on the Music tab.
                 const bool lyricsPanelOn =
-                    g_settings.mediaTabLyrics &&
+                    SettingsSnap()->mediaTabLyrics &&
                     g_immersiveLyrics.load(std::memory_order_relaxed) &&
                     tabId == 1;
                 float cw, ch;
-                ExpandedTabContentSize(g_settings, tabId, lyricsPanelOn,
+                ExpandedTabContentSize(*SettingsSnap(), tabId, lyricsPanelOn,
                                        !snapshot.media.available, cw, ch);
                 const float dockReserve = ChatMiniMode() ? 0.0f : DockLayout::kDockReserve;
-                primary.width = cw * g_settings.sizeScale;
-                primary.height = (ch + dockReserve) * g_settings.sizeScale;
+                primary.width = cw * SettingsSnap()->sizeScale;
+                primary.height = (ch + dockReserve) * SettingsSnap()->sizeScale;
             } else {
                 // Optional clock section on the left of the collapsed pill.
-                const float clockSection = g_settings.mediaPillClock
-                    ? renderer.MeasureMediaPill(snapshot, g_settings).sectionWidth
+                const float clockSection = SettingsSnap()->mediaPillClock
+                    ? renderer.MeasureMediaPill(snapshot, *SettingsSnap()).sectionWidth
                     : 0.0f;
                 if (g_timerMediaCombined.load(std::memory_order_relaxed)) {
                     // Media + timer in one pill: measured from the widest digits
                     // so it never resizes between seconds.
                     primary.width =
-                        renderer.MeasureCombinedPill(snapshot, g_settings) * g_settings.sizeScale;
-                } else if (CollapsedLyricsActive(snapshot, g_settings)) {
+                        renderer.MeasureCombinedPill(snapshot, *SettingsSnap()) * SettingsSnap()->sizeScale;
+                } else if (CollapsedLyricsActive(snapshot, *SettingsSnap())) {
                     // Collapsed but carrying lyrics: wider pill, same height.
-                    primary.width = (kCollapsedLyricsWidth + clockSection) * g_settings.sizeScale;
-                } else if (g_settings.mediaPillClock) {
-                    primary.width = (MediaPillLayout::kBaseWidth + clockSection) * g_settings.sizeScale;
+                    primary.width = (kCollapsedLyricsWidth + clockSection) * SettingsSnap()->sizeScale;
+                } else if (SettingsSnap()->mediaPillClock) {
+                    primary.width = (MediaPillLayout::kBaseWidth + clockSection) * SettingsSnap()->sizeScale;
                 }
             }
         }
@@ -35647,7 +36402,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             // Same measured-width idea as the idle strip: the pill hugs the
             // countdown at any Text size setting instead of clipping at 148 px.
             primary.width =
-                renderer.MeasureTimerPill(snapshot) * g_settings.sizeScale;
+                renderer.MeasureTimerPill(snapshot) * SettingsSnap()->sizeScale;
         }
 
         if (primary.kind == IslandKind::Lookup) {
@@ -35669,7 +36424,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         const bool mediaWaveformVisible =
-            g_settings.media && snapshot.media.playing &&
+            SettingsSnap()->media && snapshot.media.playing &&
             ((primary.kind == IslandKind::Media && primary.width > 1.0f && primary.height > 1.0f) ||
              (secondary && secondary->kind == IslandKind::Media && secondary->width > 1.0f && secondary->height > 1.0f));
         g_audioCaptureNeeded.store(mediaWaveformVisible, std::memory_order_relaxed);
@@ -35677,7 +36432,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         float targetWidth = primary.width;
         float targetHeight = primary.height;
         if (secondary) {
-            targetWidth = primary.width + secondary->width + 12.0f * g_settings.sizeScale;
+            targetWidth = primary.width + secondary->width + 12.0f * SettingsSnap()->sizeScale;
             targetHeight = std::max(primary.height, secondary->height);
         }
 
@@ -35697,18 +36452,18 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         float styleStiffnessMult = 1.0f;
         float styleDampingMult = 1.0f;
-        if (g_settings.animationStyle == AnimationStyle::Smooth) {
+        if (SettingsSnap()->animationStyle == AnimationStyle::Smooth) {
             styleStiffnessMult = 1.0f;
             styleDampingMult = 1.35f; // Critically damped, no bounciness
-        } else if (g_settings.animationStyle == AnimationStyle::Bouncy) {
+        } else if (SettingsSnap()->animationStyle == AnimationStyle::Bouncy) {
             styleStiffnessMult = 1.1f;
             styleDampingMult = 0.70f; // Underdamped, lively elasticity
-        } else if (g_settings.animationStyle == AnimationStyle::Snappy) {
+        } else if (SettingsSnap()->animationStyle == AnimationStyle::Snappy) {
             styleStiffnessMult = 1.5f;
             styleDampingMult = 1.25f; // High stiffness and quick settle
         }
 
-        const float speed = g_settings.animationSpeed;
+        const float speed = SettingsSnap()->animationSpeed;
         float widthStiffness = 280.0f * styleStiffnessMult;
         float widthDamping = 24.0f * styleDampingMult;
         if (targetWidth > widthSpring.value) {
@@ -35798,6 +36553,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 } else {
                     g_settings.sizeScale = g_settings.baseSizeScale;
                 }
+                PublishSettingsSnapshotLocked();
                 g_layoutDirty = true;
             }
         }
@@ -35888,7 +36644,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             return kind == IslandKind::Device || kind == IslandKind::Bluetooth ||
                    kind == IslandKind::DoNotDisturb;
         };
-        const bool countdownBarsOn = g_settings.statusCountdownProgress;
+        const bool countdownBarsOn = SettingsSnap()->statusCountdownProgress;
 
         const bool continuousAnimation =
             mediaAnimating || isTransientPill(primary.kind) ||
@@ -35955,7 +36711,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         static SYSTEMTIME prevTime = {};
         const bool clockOnScreen =
             primary.kind == IslandKind::Idle ||
-            (primary.kind == IslandKind::Media && g_settings.mediaPillClock);
+            (primary.kind == IslandKind::Media && SettingsSnap()->mediaPillClock);
         if (clockOnScreen && !isHidden) {
             SYSTEMTIME local = {};
             GetLocalTime(&local);
@@ -35990,7 +36746,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // (mouse motion) while a session ran.
         const bool timerTabShown =
             g_timerTabOwnsSurface && snapshot.timer.active &&
-            ExpandedTabIdAt(g_settings, NormalizedTabIndex(g_settings)) == 7;
+            ExpandedTabIdAt(*SettingsSnap(), NormalizedTabIndex(*SettingsSnap())) == 7;
         // The dock's timer chip ticks the same clock while the idle dashboard is
         // expanded, so its m:ss updates once a second without continuous rendering.
         const bool timerChipShown = primary.kind == IslandKind::Idle &&
@@ -36002,7 +36758,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                                       g_timerMediaCombined.load(std::memory_order_relaxed);
         if ((timerShown || timerChipShown || timerInlineShown || timerTabShown) && snapshot.timer.running) {
             shownSecond = static_cast<int>(std::ceil(snapshot.timer.endsAt - now));
-        } else if (clockOnScreen && g_settings.showSeconds && !isHidden) {
+        } else if (clockOnScreen && SettingsSnap()->showSeconds && !isHidden) {
             SYSTEMTIME st = {};
             GetLocalTime(&st);
             shownSecond = st.wSecond;
@@ -36068,7 +36824,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             // removing the material was supposed to stop.
             renderer.Render(snapshot, renderSettings, primary, secondary,
                             widthSpring.value, heightSpring.value, nudgeSpring.value,
-                            hover, pinned, now);
+                            isHoverExpanded, pinned, now);
         }
         // The settings popup presents every frame while open (hover, caret
         // blink, slider drag); the island renderer's tokens ride along so the
@@ -36102,7 +36858,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             continue;
         }
 
-        int targetFps = g_settings.targetFps;
+        int targetFps = SettingsSnap()->targetFps;
         if (targetFps <= 0) {
             static int s_cachedRate = 60;
             static double s_rateCheckedAt = -1e9;
@@ -36133,7 +36889,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             std::fabs(volumeBarSpring.velocity) > 0.5f ||
             g_tabAnimating.load(std::memory_order_relaxed);
 
-        if (continuousAnimation && !springsAnimating && g_settings.targetFps > 0) {
+        if (continuousAnimation && !springsAnimating && SettingsSnap()->targetFps > 0) {
             // Explicit Target FPS: 60fps while content is playing
             // (30fps read as choppy in action, user report). The
             // change-hash gate still skips frames when nothing
@@ -36180,7 +36936,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             WaitForSingleObject(g_stopEvent, static_cast<DWORD>(waitMs));
             if (idlePollMs < 50) idlePollMs = std::min(50, idlePollMs + 16);
             nextFrameTarget = std::chrono::steady_clock::now();
-        } else if ((springsAnimating || continuousAnimation) && g_settings.targetFps <= 0 &&
+        } else if ((springsAnimating || continuousAnimation) && SettingsSnap()->targetFps <= 0 &&
                    !(targetFps >= 120 && g_tabAnimating.load(std::memory_order_relaxed)) &&
                    SUCCEEDED(DwmFlush())) {
             // Auto FPS while animating (springs or continuous content):
@@ -36206,7 +36962,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             // Tab transitions at high refresh pace at refresh/2
             // (see the flush-branch comment above).
             double effectiveFrameMs = targetFrameMs;
-            if (g_settings.targetFps <= 0 && targetFps >= 120 &&
+            if (SettingsSnap()->targetFps <= 0 && targetFps >= 120 &&
                 g_tabAnimating.load(std::memory_order_relaxed)) {
                 effectiveFrameMs = 2000.0 / static_cast<double>(targetFps);
             }
@@ -36310,10 +37066,26 @@ void StopThreads() {
     }
 
     HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_lyricsThread, g_notificationThread, g_mouseThread, g_bluetoothThread};
-    for (HANDLE handle : handles) {
-        if (handle) {
-            WaitForSingleObject(handle, 3000);
-            CloseHandle(handle);
+    {
+        std::vector<HANDLE> pending;
+        for (HANDLE handle : handles) {
+            if (handle) pending.push_back(handle);
+        }
+        const ULONGLONG deadline = GetTickCount64() + 3000;
+        while (!pending.empty()) {
+            const ULONGLONG nowTick = GetTickCount64();
+            if (nowTick >= deadline) break;
+            const DWORD wr = WaitForMultipleObjects(
+                static_cast<DWORD>(pending.size()), pending.data(), FALSE,
+                static_cast<DWORD>(deadline - nowTick));
+            if (wr < WAIT_OBJECT_0 ||
+                wr >= WAIT_OBJECT_0 + static_cast<DWORD>(pending.size())) {
+                break;
+            }
+            pending.erase(pending.begin() + (wr - WAIT_OBJECT_0));
+        }
+        for (HANDLE handle : handles) {
+            if (handle) CloseHandle(handle);
         }
     }
 
