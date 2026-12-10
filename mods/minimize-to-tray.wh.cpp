@@ -28,17 +28,28 @@ Right-click a window's minimize button to hide the window in the system tray.
 
 The application continues running while its window is hidden.
 
-Enable **Show icons in the notification area** to ask Windows to show icons
-next to the clock instead of in the overflow (^) menu. Explorer may not apply
-the change on every Windows build. If an icon stays in overflow, you can drag
-it next to the clock. The same executable gets the same tray icon identity
-after a restart. If you hide several of its windows, each gets a separate
-slot; slots are reused when windows are restored. Icons from older versions
-may need to be moved once because their IDs didn't identify an application.
+Windows remembers where you put each app's tray icon, since the same
+executable gets the same icon identity after a restart. If you hide several of
+its windows, each gets a separate slot, and slots are reused when windows are
+restored. Icons from older versions, or from before the Windhawk folder moved,
+may need to be moved once.
 
-Turning the option off removes automatic pins the mod can still identify as
-its own. If Windows has rewritten an icon's settings since it was pinned, the
-mod leaves its current placement alone so it doesn't undo a manual pin.
+## Showing icons next to the clock
+
+Enable **Show icons in the notification area** (Windows 11 only) to show the
+mod's icons next to the clock instead of in the overflow (^) menu. The mod
+does this by setting `IsPromoted` under
+`HKCU\Control Panel\NotifyIconSettings` for its own icons, the same value the
+per-app toggles in Settings use. Icons you've already placed keep their
+position. If an icon stays in the overflow menu on your Windows build, drag it
+next to the clock.
+
+Turning the option off, or disabling the mod while it's on, unpins the mod's
+icons again, including ones you pinned yourself while the option was on. Icons
+you moved to the overflow menu stay there. If the mod's process is killed and
+the mod is then removed before it runs again, its pins stay behind. You can
+turn those icons off in Settings > Personalization > Taskbar > Other system
+tray icons.
 
 ## Custom title bars
 
@@ -118,13 +129,16 @@ the affected application may need to be restarted manually.
 - showIconsInNotificationArea: false
   $name: Show icons in the notification area
   $description: >-
-    Ask Windows to show new icons next to the clock instead of in the
-    overflow (^) menu. Existing Windows tray preferences take priority.
+    Windows 11 only. Shows this mod's tray icons next to the clock instead of
+    in the overflow (^) menu by setting IsPromoted under HKCU\Control
+    Panel\NotifyIconSettings. Icons you've already placed keep their position.
+    Turning this off unpins them again.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <bcrypt.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <shlobj.h>
@@ -168,34 +182,8 @@ constexpr wchar_t HIDDEN_WINDOW_PROPERTY[] =
 constexpr wchar_t CONTROLLER_CLASS[] = L"WindhawkMinimizeToTrayController";
 constexpr wchar_t NOTIFY_ICON_SETTINGS_KEY[] =
     L"Control Panel\\NotifyIconSettings";
-// Outside Explorer's keys: saving a receipt must not change the revision it
-// describes. Each value is named after the exact NotifyIconSettings subkey.
-constexpr wchar_t PROMOTION_RECEIPTS[] = L"Software\\Windhawk.MinimizeToTray\\Promotions";
-
-struct PromotionReceipt {
-    GUID guid;
-    FILETIME revision;
-};
-
-struct PendingPromotion {
-    std::wstring name;
-    PromotionReceipt receipt;
-    HKEY entry = nullptr;
-    HKEY ledger = nullptr;
-    HANDLE changed = nullptr;
-
-    PendingPromotion(PCWSTR name, GUID guid) : name(name), receipt{guid, {}} {}
-    PendingPromotion(PendingPromotion&& other) noexcept :
-        name(std::move(other.name)), receipt(other.receipt),
-        entry(std::exchange(other.entry, nullptr)),
-        ledger(std::exchange(other.ledger, nullptr)),
-        changed(std::exchange(other.changed, nullptr)) {}
-    ~PendingPromotion() {
-        if (entry) RegCloseKey(entry); // Cancel the watch before closing its event.
-        if (changed) CloseHandle(changed);
-        if (ledger) RegCloseKey(ledger);
-    }
-};
+// Bounded by the number of (app, slot) pairs ever pinned.
+constexpr size_t MAX_PROMOTED_ICONS = 1024;
 
 struct TrayItem {
     HWND hwnd = nullptr;
@@ -258,7 +246,6 @@ UINT g_nextTrayId = 1;
 // Tray placement, like g_trayItems, belongs to the controller thread.
 bool g_showIconsInNotificationArea = false;
 bool g_placementTimerRunning = false;
-std::vector<PendingPromotion> g_pendingPromotions;
 
 HWND g_rightClickWindow = nullptr;
 DWORD g_rightClickProcessId = 0;
@@ -1172,12 +1159,30 @@ std::wstring NormalizeTrayPath(const std::wstring& imagePath) {
     return path;
 }
 
+std::wstring GetHostPath() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD length = GetModuleFileNameW(nullptr, path.data(), path.size());
+        if (length < path.size()) {
+            path.resize(length);
+            return path;
+        }
+        path.resize(path.size() * 2);
+    }
+}
+
 bool SelectTrayGuid(const std::wstring& imagePath, UINT& slot, GUID& guid) {
+    // Explorer ties an icon GUID to the exe that registered it, so a new host
+    // path (e.g. a moved portable Windhawk) must start with fresh GUIDs.
+    static const std::wstring host = NormalizeTrayPath(GetHostPath());
     std::wstring path = NormalizeTrayPath(imagePath);
+    if (path.empty()) {
+        path = L"?"; // Unreadable apps share one identity per slot.
+    }
     // This encoding is part of the persisted identity. Never include a PID,
     // title or HWND. Slot zero is the usual, single-window case.
-    for (; !path.empty(); ++slot) {
-        std::wstring name = L"Windhawk.MinimizeToTray/v1:" +
+    for (;; ++slot) {
+        std::wstring name = L"Windhawk.MinimizeToTray/v1:" + host + L":" +
                             std::to_wstring(slot) + L":" + path;
         UCHAR digest[32];
         if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
@@ -1195,8 +1200,7 @@ bool SelectTrayGuid(const std::wstring& imagePath, UINT& slot, GUID& guid) {
             return true;
         }
     }
-    // Unknown executable: keep the window restorable, but never borrow
-    // another application's saved placement.
+    // Hashing failed: keep the window restorable with a one-off identity.
     return SUCCEEDED(CoCreateGuid(&guid));
 }
 
@@ -1210,18 +1214,6 @@ void FillNotificationIconData(const TrayItem& item, NOTIFYICONDATAW* nid) {
     nid->uCallbackMessage = WM_TRAY_ICON;
     nid->hIcon = item.icon;
     wcsncpy_s(nid->szTip, ARRAYSIZE(nid->szTip), item.title.c_str(), _TRUNCATE);
-}
-
-std::wstring GetHostPath() {
-    std::wstring path(MAX_PATH, L'\0');
-    for (;;) {
-        DWORD length = GetModuleFileNameW(nullptr, path.data(), path.size());
-        if (length < path.size()) {
-            path.resize(length);
-            return path;
-        }
-        path.resize(path.size() * 2);
-    }
 }
 
 std::wstring ReadRegistryPath(HKEY key, PCWSTR subKey, PCWSTR name,
@@ -1308,9 +1300,8 @@ void ForEachTrayEntry(Callback visit) {
             break;
         }
         HKEY entry;
-        if (RegOpenKeyExW(root, name, 0, KEY_QUERY_VALUE | KEY_SET_VALUE,
-                          &entry) == ERROR_SUCCESS) {
-            visit(entry, name);
+        if (RegOpenKeyExW(root, name, 0, KEY_QUERY_VALUE, &entry) == ERROR_SUCCESS) {
+            visit(entry);
             RegCloseKey(entry);
         }
     }
@@ -1329,112 +1320,99 @@ LSTATUS ReadIconGuid(HKEY entry, GUID* guid) {
            SUCCEEDED(IIDFromString(text, guid)) ? ERROR_SUCCESS : ERROR_INVALID_DATA;
 }
 
-LSTATUS ReadRevision(HKEY key, FILETIME* revision) {
-    return RegQueryInfoKeyW(key, nullptr, nullptr, nullptr, nullptr, nullptr,
-                            nullptr, nullptr, nullptr, nullptr, nullptr, revision);
-}
-
-LSTATUS UndoPromotion(HKEY entry, const PromotionReceipt& receipt) {
-    GUID icon;
-    DWORD value;
-    FILETIME revision;
-    LSTATUS status = ReadIconGuid(entry, &icon);
-    if (status != ERROR_SUCCESS) {
-        return status;
-    }
-    if (!IsEqualGUID(icon, receipt.guid)) {
-        return ERROR_SUCCESS; // Different icon now owns this key.
-    }
-    status = ReadDword(entry, L"IsPromoted", &value);
-    if (status == ERROR_SUCCESS && value == 1) {
-        status = ReadRevision(entry, &revision);
-        if (status == ERROR_SUCCESS && CompareFileTime(&revision, &receipt.revision) == 0) {
-            status = RegDeleteValueW(entry, L"IsPromoted");
+// Windhawk storage is shared by every user of the machine, but pins live in
+// each user's HKCU, so the list of pinned icons is kept per user SID.
+const std::wstring& PromotedIconsValueName() {
+    static const std::wstring name = [] {
+        std::wstring result;
+        HANDLE token;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            return result;
         }
-    }
-    return status;
+        alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+        DWORD size;
+        PWSTR sid = nullptr;
+        if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) &&
+            ConvertSidToStringSidW(
+                reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid)) {
+            result = std::wstring(L"promotedIcons-") + sid;
+            LocalFree(sid);
+        }
+        CloseHandle(token);
+        return result;
+    }();
+    return name;
 }
 
-bool SealPromotion(const PendingPromotion& p) {
-    // Sample the *registry* clock on a different key. Two writes can share a
-    // timestamp, so a revision alone is not proof until that tick has passed.
-    FILETIME watermark;
-    // Must differ from the empty reservation: Windows can elide an identical
-    // write without updating the key's last-write time.
-    constexpr BYTE sampling = 1;
-    if (RegSetKeyValueW(p.ledger, nullptr, p.name.c_str(), REG_NONE,
-                        &sampling, sizeof(sampling)) != ERROR_SUCCESS ||
-        ReadRevision(p.ledger, &watermark) != ERROR_SUCCESS ||
-        CompareFileTime(&watermark, &p.receipt.revision) <= 0 ||
-        WaitForSingleObject(p.changed, 0) != WAIT_TIMEOUT) {
+std::vector<GUID> LoadPromotedIcons() {
+    const std::wstring& name = PromotedIconsValueName();
+    std::vector<GUID> icons(MAX_PROMOTED_ICONS);
+    size_t bytes = name.empty() ? 0 : Wh_GetBinaryValue(name.c_str(), icons.data(),
+                                                        icons.size() * sizeof(GUID));
+    icons.resize(bytes / sizeof(GUID));
+    return icons;
+}
+
+bool SavePromotedIcons(const std::vector<GUID>& icons) {
+    const std::wstring& name = PromotedIconsValueName();
+    if (name.empty()) {
         return false;
     }
-    return RegSetKeyValueW(p.ledger, nullptr, p.name.c_str(), REG_BINARY,
-                           &p.receipt, sizeof(p.receipt)) == ERROR_SUCCESS;
-}
-
-// The watch covers the first registry tick; the sealed revision covers later
-// changes, including while the tool is stopped. No idle polling or permanent
-// per-icon handles. A crash before sealing cannot authorize a future deletion.
-void FinishPendingPromotions(bool undo) {
-    for (auto& p : g_pendingPromotions) {
-        if (undo || !SealPromotion(p)) {
-            // A signaled watch may mean a manual 1 -> 0 -> 1. Never undo it.
-            if (WaitForSingleObject(p.changed, 0) == WAIT_TIMEOUT) {
-                UndoPromotion(p.entry, p.receipt);
-            }
-            RegDeleteValueW(p.ledger, p.name.c_str());
-        }
+    if (icons.empty()) {
+        Wh_DeleteValue(name.c_str());
+        return true;
     }
-    g_pendingPromotions.clear();
+    return Wh_SetBinaryValue(name.c_str(), icons.data(), icons.size() * sizeof(GUID));
 }
 
+bool RecordPromotedIcon(const GUID& guid) {
+    std::vector<GUID> icons = LoadPromotedIcons();
+    if (std::find(icons.begin(), icons.end(), guid) != icons.end()) {
+        return true;
+    }
+    if (icons.size() >= MAX_PROMOTED_ICONS) {
+        return false;
+    }
+    icons.push_back(guid);
+    return SavePromotedIcons(icons);
+}
+
+// Unpins every icon of this mod that is still pinned, including icons the user
+// pinned by hand while the option was on. IsPromoted = 0 (moved to overflow)
+// is the user's choice and stays.
 void RemoveOwnedPromotions() {
-    FinishPendingPromotions(true);
-    HKEY ledger;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, PROMOTION_RECEIPTS, 0,
-                      KEY_QUERY_VALUE | KEY_SET_VALUE, &ledger) != ERROR_SUCCESS) {
+    std::vector<GUID> icons = LoadPromotedIcons();
+    if (icons.empty()) {
         return;
     }
-    // Enumerate our receipts, including ones whose icon was restored or whose
-    // Explorer key no longer exists. Older UID/GUID-only markers don't prove
-    // the current pin is ours, so they cannot authorize a deletion.
-    for (DWORD i = 0;;) {
-        wchar_t name[256];
-        DWORD chars = ARRAYSIZE(name), type = 0, bytes = sizeof(PromotionReceipt);
-        PromotionReceipt receipt{};
-        LSTATUS status = RegEnumValueW(ledger, i, name, &chars, nullptr, &type,
-                                       reinterpret_cast<BYTE*>(&receipt), &bytes);
-        if (status == ERROR_MORE_DATA) {
-            ++i;
-            continue;
+    bool complete = true;
+    ForEachTrayEntry([&](HKEY entry) {
+        GUID guid;
+        DWORD promoted;
+        if (ReadIconGuid(entry, &guid) != ERROR_SUCCESS ||
+            std::find(icons.begin(), icons.end(), guid) == icons.end() ||
+            ReadDword(entry, L"IsPromoted", &promoted) != ERROR_SUCCESS ||
+            promoted != 1) {
+            return;
         }
-        if (status != ERROR_SUCCESS) {
-            break;
+        HKEY writable;
+        if (RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE, &writable) !=
+            ERROR_SUCCESS) {
+            complete = false;
+            return;
         }
-        if (type == REG_BINARY && bytes == sizeof(receipt) && chars &&
-            !wcschr(name, L'\\')) {
-            std::wstring path = std::wstring(NOTIFY_ICON_SETTINGS_KEY) + L"\\" + name;
-            HKEY entry;
-            status = RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0,
-                                   KEY_QUERY_VALUE | KEY_SET_VALUE, &entry);
-            if (status == ERROR_SUCCESS) {
-                status = UndoPromotion(entry, receipt);
-                RegCloseKey(entry);
-            }
+        if (RegDeleteValueW(writable, L"IsPromoted") != ERROR_SUCCESS) {
+            complete = false;
         }
-        if ((status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND ||
-             status == ERROR_PATH_NOT_FOUND || status == ERROR_KEY_DELETED ||
-             status == ERROR_UNSUPPORTED_TYPE || status == ERROR_INVALID_DATA) &&
-            RegDeleteValueW(ledger, name) == ERROR_SUCCESS) {
-            continue; // Deleting the value shifts the next one into this index.
-        }
-        ++i; // Keep a receipt after an access error for the next cleanup.
+        RegCloseKey(writable);
+    });
+    // Keep the list after a failure so the next cleanup can try again.
+    if (complete) {
+        SavePromotedIcons({});
     }
-    RegCloseKey(ledger);
 }
 
-void TryApplyNotificationAreaVisibility(HKEY entry, PCWSTR name, TrayItem& item) {
+void TryApplyNotificationAreaVisibility(HKEY entry, TrayItem& item) {
     LSTATUS status = RegQueryValueExW(entry, L"IsPromoted", nullptr, nullptr, nullptr, nullptr);
     if (status == ERROR_SUCCESS) {
         item.placementAttemptsLeft = 0; // Existing preference (of any type) wins.
@@ -1443,38 +1421,19 @@ void TryApplyNotificationAreaVisibility(HKEY entry, PCWSTR name, TrayItem& item)
     if (status != ERROR_FILE_NOT_FOUND) {
         return; // On failure keep the remaining, bounded retries.
     }
-    PendingPromotion p(name, item.guid);
-    if (RegOpenKeyExW(entry, nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE | KEY_NOTIFY,
-                      &p.entry) != ERROR_SUCCESS) {
-        return;
-    }
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, PROMOTION_RECEIPTS, 0, nullptr, 0,
-                        KEY_SET_VALUE | KEY_QUERY_VALUE, nullptr, &p.ledger,
-                        nullptr) != ERROR_SUCCESS) {
-        return;
-    }
-    p.changed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    // Reserve the receipt before the write. An incomplete receipt can never
-    // authorize cleanup, including if the tool dies between these operations.
-    if (!p.changed ||
-        RegSetKeyValueW(p.ledger, nullptr, name, REG_NONE, nullptr, 0) != ERROR_SUCCESS) {
+    // Record the icon before pinning it, so cleanup always knows about a pin.
+    HKEY writable;
+    if (!RecordPromotedIcon(item.guid) ||
+        RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE, &writable) != ERROR_SUCCESS) {
         return;
     }
     const DWORD promoted = 1;
-    status = RegQueryValueExW(entry, L"IsPromoted", nullptr, nullptr, nullptr, nullptr);
-    if (status != ERROR_FILE_NOT_FOUND ||
-        RegSetKeyValueW(entry, nullptr, L"IsPromoted", REG_DWORD, &promoted,
-                        sizeof(promoted)) != ERROR_SUCCESS) {
-        RegDeleteValueW(p.ledger, name);
-        return;
+    if (RegSetValueExW(writable, L"IsPromoted", 0, REG_DWORD,
+                       reinterpret_cast<const BYTE*>(&promoted),
+                       sizeof(promoted)) == ERROR_SUCCESS) {
+        item.placementAttemptsLeft = 0;
     }
-    if (RegNotifyChangeKeyValue(p.entry, FALSE, REG_NOTIFY_CHANGE_LAST_SET,
-                                p.changed, TRUE) != ERROR_SUCCESS ||
-        ReadRevision(entry, &p.receipt.revision) != ERROR_SUCCESS) {
-        Wh_Log(L"Cannot prove ownership of placement for tray ID %u", item.id);
-        return;
-    }
-    g_pendingPromotions.push_back(std::move(p));
+    RegCloseKey(writable);
 }
 
 void QueueTrayPlacement(TrayItem& item) {
@@ -1500,9 +1459,8 @@ void ProcessTrayPlacement() {
         return;  // A WM_TIMER can already be queued when the timer is killed.
     }
     static const std::wstring host = GetHostPath();
-    FinishPendingPromotions(false);
     // One scan per tick, even if Explorer recreated every icon together.
-    ForEachTrayEntry([](HKEY entry, PCWSTR name) {
+    ForEachTrayEntry([](HKEY entry) {
         GUID guid;
         if (ReadIconGuid(entry, &guid) != ERROR_SUCCESS) {
             return;
@@ -1510,7 +1468,7 @@ void ProcessTrayPlacement() {
         TrayItem* item = FindTrayItemByGuid(guid);
         if (item && item->placementAttemptsLeft &&
             MatchesHostPath(ReadRegistryPath(entry, nullptr, L"ExecutablePath"), host)) {
-            TryApplyNotificationAreaVisibility(entry, name, *item);
+            TryApplyNotificationAreaVisibility(entry, *item);
         }
     });
     bool pending = false;
@@ -1523,7 +1481,7 @@ void ProcessTrayPlacement() {
             }
         }
     }
-    if (!pending && g_pendingPromotions.empty()) {
+    if (!pending) {
         StopPlacementTimer();
     }
 }
