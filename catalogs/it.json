@@ -7094,6 +7094,35 @@
         "version": "1.1.0"
       }
     },
+    "everything-in-explorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796922094000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796922094000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "gilnett",
+        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid",
+        "description": "Replaces File Explorer search with instant Everything results directly in your folder.",
+        "donateUrl": "https://buymeacoffee.com/gilnett",
+        "github": "https://github.com/gilnett",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Everything in File Explorer",
+        "version": "1.0.0"
+      }
+    },
     "excel-wheel-scroll-sheets": {
       "details": {
         "defaultSorting": 460,
@@ -20228,7 +20257,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0.8530933716114686,
-        "updated": 1789047045000,
+        "updated": 1796922101000,
         "users": 102
       },
       "metadata": {
@@ -20244,7 +20273,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Start Button Centered Origin",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "taskbar-classic-menu": {

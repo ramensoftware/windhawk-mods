@@ -2,12 +2,83 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-10T16:04:43.000Z</updated>
+    <updated>2026-12-10T17:01:41.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Start Button Centered Origin 1.0.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-centered-start-split-icons#faede64670dd348c0c1ff75882b0cd52dab8dbcc</id>
+        <link href="https://windhawk.net/mods/taskbar-centered-start-split-icons"/>
+        <updated>2026-12-10T17:01:41.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the mod having no effect on Windows 11 build 26300, which made <code>Taskbar.TaskbarFrame</code> the taskbar XamlRoot's content element instead of placing it below a container element. The taskbar button repeater could no longer be found, so no icon was ever repositioned.</li>
+<li>Fixed the system tray being moved to the far-left system-button slot on build 26300, where the tray is now hosted by the same element class as the Search button.</li>
+<li>Fixed right-side app icons stacking on top of one another and overlapping pinned apps on build 26300, a consequence of the relocated tray's edge being used as the right-hand group's boundary.</li>
+<li>Fixed the right-hand group's boundary not being found on build 26300, where the system tray frame sits deeper in the taskbar's visual tree than before.</li>
+</ul>
+]]></content>
+        <author>
+            <name>rick</name>
+            <uri>https://github.com/rycalvo</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Everything in File Explorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/everything-in-explorer#a0abfec81a1cc1cd408ce0fd036d89a01ba27e74</id>
+        <link href="https://windhawk.net/mods/everything-in-explorer"/>
+        <updated>2026-12-10T17:01:34.000Z</updated>
+        <content type="html"><![CDATA[<h1>Everything in File Explorer</h1>
+<p>Type in File Explorer's normal search box and get instant results from
+<a href="https://www.voidtools.com/">Everything</a> instead of waiting for Windows Search.</p>
+<p><img src="https://i.imgur.com/SYFKSR3.gif" alt="Everything in File Explorer demo"></p>
+<h2>How to install</h2>
+<ol>
+<li>Download and install <strong>Everything</strong> (version 1.4 or 1.5a) from the official
+<a href="https://www.voidtools.com/downloads/">voidtools download page</a>.</li>
+<li>Make sure Everything is running in the background (system tray or service).</li>
+<li>Enable this mod in Windhawk.</li>
+</ol>
+<h2>Features</h2>
+<ul>
+<li><strong>Instant search in any folder</strong>: Search inside the current folder, only its direct files, or across all indexed drives.</li>
+<li><strong>Works just like normal files</strong>: Icons, right-click menu, properties, and drag-and-drop work as expected.</li>
+<li><strong>Automatic fallback</strong>: Unsupported or virtual folders automatically fall back to normal Windows Search.</li>
+<li><strong>Multiple tabs</strong>: Simultaneous searches across multiple tabs are supported independently.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Windows 11 (22H2, 23H2, 24H2 and newer)</li>
+<li>Works on 64-bit (x64) and ARM64 systems</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Search scope</strong>: Search the current folder and subfolders, the current folder only, or all indexed drives.</li>
+<li><strong>Maximum results</strong>: Maximum number of results to show (<code>0</code> for unlimited, or a custom limit).</li>
+<li><strong>Include folders</strong>: Show matching folders alongside files.</li>
+<li><strong>Include hidden &amp; system files</strong>: Show hidden and system files in results.</li>
+<li><strong>Enable debug logging</strong>: Record diagnostic details in Windhawk logs for troubleshooting.</li>
+</ul>
+<h2>Support</h2>
+<p>If you find this mod useful, you can support its development and maintenance:</p>
+<ul>
+<li><a href="https://buymeacoffee.com/gilnett">Support on Buy Me a Coffee</a></li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Built with the official Windhawk API.</li>
+<li>Search engine powered by <a href="https://www.voidtools.com/">Voidtools Everything</a>.</li>
+<li>Inspired by the original <a href="https://github.com/Alessandro-Vecchio/everything-search-explorer">everything-search-explorer</a> project by Alessandro Vecchio.</li>
+<li>Thanks to Alpha VectorOP for testing and fixing hidden/system file filtering under Everything 1.5.</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[MultiWM Companion 0.5.1]]></title>
         <id>https://windhawk.net/mods/multiwm-companion#c52fab26f8cbd62f50e7996de9fe385b5ec2edcb</id>
@@ -623,77 +694,6 @@ back as they were, but until Task Manager is restarted they no longer follow the
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Indicators 0.7]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-indicators#d6f26aded07141abf547fedcfaa4184eb088144e</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
-        <updated>2026-12-08T21:04:01.000Z</updated>
-        <content type="html"><![CDATA[<h1>Virtual Desktop Indicators</h1>
-<p>Displays the current virtual desktop on the Windows 11 taskbar as a badge,
-markers, or both.</p>
-<p>Virtual Desktop Indicators is a maintained continuation of <a href="https://windhawk.net/mods/taskbar-desktop-indicator">Taskbar Desktop Indicator</a>
-by <a href="https://github.com/simon-ami">Simon Benedict</a>.</p>
-<h2>What's new in this fork</h2>
-<ul>
-<li>A badge on Task View, Start, or a custom target that shows the current desktop number, total count, or both.</li>
-<li>Markers beside taskbar buttons, in the system tray, or at either taskbar edge, with support for custom XAML targets.</li>
-<li>Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.</li>
-<li>Registry notifications detect desktop changes by default, including desktop renames and deletions.</li>
-</ul>
-<p>Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-total.png" alt="Workspace badge"> <br>
-<em>Workspace badge</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-fraction.png" alt="Fraction mode"> <br>
-<em>Fraction mode</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/marker-indicator.png" alt="Workspace markers"> <br>
-<em>Workspace markers</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/roman-number.png" alt="Number mode"> <br>
-<em>Number mode</em></p>
-<h2>Notes</h2>
-<ul>
-<li>Windows 11 only</li>
-<li>Some marker presets can fall back to another position when the target is missing.</li>
-<li>The badge is hidden when its selected control is missing or hidden.</li>
-<li>If the indicator doesn't update when you switch desktops, set Change detection under
-Compatibility to COM notifications or Registry polling.</li>
-</ul>
-<h2>Finding a custom target</h2>
-<ol>
-<li>Open <a href="https://ramensoftware.com/uwpspy">UWPSpy</a>, select the <code>explorer.exe</code> process that owns the taskbar, and start a UWP inspection. With the inspector focused, hover over a taskbar control and press <code>Ctrl+D</code> to locate it in the visual tree.</li>
-<li>Choose the button or container that occupies the taskbar slot. If UWPSpy selects a text or icon inside it, go up to the enclosing control and read its XAML <code>Name</code> and class.</li>
-<li>Set <strong>Placement target</strong> to <strong>Custom</strong> under <strong>Taskbar badge</strong> or <strong>Taskbar markers</strong>. Start with <code>#Name</code>, for example <code>#ControlCenterButton</code> for Quick Settings. If several controls share that name, try the full <code>Class#Name</code>, for example <code>SystemTray.OmniButton#ControlCenterButton</code>. Choose a corner for the badge or <strong>Before</strong> or <strong>After</strong> for markers.</li>
-</ol>
-<p>A custom target must match exactly one visible taskbar element. Markers need room on
-the chosen side, and the badge must fit within the selected control.</p>
-<p>Try setting the target if a Windows update causes the indicator to disappear.</p>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mawaqit Prayer Clock 0.9.0]]></title>
-        <id>https://windhawk.net/mods/windhawk-mawaqit#7ee15c7e1a0582bd507481991f94389174ef3485</id>
-        <link href="https://windhawk.net/mods/windhawk-mawaqit"/>
-        <updated>2026-12-08T21:03:55.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>What’s new</strong></p>
-<p>Mawaqit Prayer Clock 0.9.0 adds a dedicated Settings window, a three-day prayer schedule, and optional Windows prayer notifications.</p>
-<ul>
-<li>Settings and languages: Open Settings or refresh prayer times from the taskbar clock’s context menu. Configure options by feature, preview changes, and save them locally. English, Arabic, Dutch, French, German, and Turkish are included. Request another language or suggest a translation from Settings.</li>
-<li>Prayer schedule and tracker: Browse yesterday, today, and tomorrow with Gregorian and Hijri dates. Mark prayers as completed locally. The clock can show Now at adhan, followed by a configurable Time passed reminder for an unmarked prayer. The tracker can be turned off.</li>
-<li>Prayer notifications: Enable Windows alerts at prayer times and mute individual prayers from the schedule. Prayer alerts are off by default.</li>
-<li>Appearance and placement: Choose additional pill and schedule icons, customize the popup animation and footer countdown, and use the new After tray icons placement. Taskbar spacing is improved on primary and secondary monitors.</li>
-</ul>
-<p><strong>Upgrade notes</strong></p>
-<p>Version 0.9.0 retains the 0.8.0 settings keys and defaults. The v0.7.1 → v0.8.0 migration warning applies to that earlier settings redesign.</p>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
         </author>
     </entry>
 </feed>

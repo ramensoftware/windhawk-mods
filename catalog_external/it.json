@@ -910,39 +910,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
       }
     },
-    "everything-in-explorer": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796906544627,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796906544627,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "gilnett",
-        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid",
-        "description": "Replaces File Explorer search with instant Everything results directly in your folder.",
-        "donateUrl": "https://buymeacoffee.com/gilnett",
-        "github": "https://github.com/gilnett",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Everything in File Explorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8295",
-      "source": {
-        "sha256": "95fbbcb009da66855a4e98b2bde6fad9c4446cd3b95f6045ce32af839709ed0a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bee72e481141ceb34b5bd969e8d59581df37cebb/mods/everything-in-explorer.wh.cpp"
-      }
-    },
     "explorer-dim-chrome": {
       "details": {
         "defaultSorting": 9,
@@ -1683,6 +1650,36 @@
       "source": {
         "sha256": "dac36e53e693c65b49432cefc0d597f2fb93cc0b4c465e0add4adb6c65cbe260",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
+      }
+    },
+    "og-fonts-cpl": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796922391840,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796922391840,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "AdmXP8",
+        "description": "Removes the \"decoupled\" banner from the Fonts folder and puts back the left task links pane (Windows 11 24H2+)",
+        "github": "https://github.com/AdmXP8",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Old fonts applet",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8576",
+      "source": {
+        "sha256": "1f48bb97c8ae7bcba6d9cbab62d40d0c026b2bbb0b189661a4864b0785b1b4cd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62065c2743f6d7defecaba7012e15c4114526112/mods/og-fonts-cpl.wh.cpp"
       }
     },
     "pause-on-audio": {
@@ -2704,6 +2701,35 @@
       "source": {
         "sha256": "b20851b7f6ae4de5134ae557a2f454908539b35f94409e2350b1b73270ce5abd",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b83c0e4906754b30f2c727a311ebfdfbc02d575f/mods/usagi-taskbar-island.wh.cpp"
+      }
+    },
+    "virtual-desktop-wallpaper-sync": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796922391840,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796922391840,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Asteski",
+        "compilerOptions": "-lole32 -lruntimeobject -lshell32 -ladvapi32",
+        "description": "Synchronize wallpaper changes from any virtual desktop across all desktops.",
+        "github": "https://github.com/Asteski",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Virtual Desktop Wallpaper Sync",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8502",
+      "source": {
+        "sha256": "f702d8470ab305cbdf1b05b12d5028e1cbbd935ab272858b138bd4d2c372aa98",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f9bb634a0a69bfcbc2a8ff84c6c5d238a1f0446c/mods/virtual-desktop-wallpaper-sync.wh.cpp"
       }
     },
     "wallpaper-manager": {

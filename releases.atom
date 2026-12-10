@@ -2,12 +2,66 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-10T16:04:31.000Z</updated>
+    <updated>2026-12-10T17:01:34.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Everything in File Explorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/everything-in-explorer#a0abfec81a1cc1cd408ce0fd036d89a01ba27e74</id>
+        <link href="https://windhawk.net/mods/everything-in-explorer"/>
+        <updated>2026-12-10T17:01:34.000Z</updated>
+        <content type="html"><![CDATA[<h1>Everything in File Explorer</h1>
+<p>Type in File Explorer's normal search box and get instant results from
+<a href="https://www.voidtools.com/">Everything</a> instead of waiting for Windows Search.</p>
+<p><img src="https://i.imgur.com/SYFKSR3.gif" alt="Everything in File Explorer demo"></p>
+<h2>How to install</h2>
+<ol>
+<li>Download and install <strong>Everything</strong> (version 1.4 or 1.5a) from the official
+<a href="https://www.voidtools.com/downloads/">voidtools download page</a>.</li>
+<li>Make sure Everything is running in the background (system tray or service).</li>
+<li>Enable this mod in Windhawk.</li>
+</ol>
+<h2>Features</h2>
+<ul>
+<li><strong>Instant search in any folder</strong>: Search inside the current folder, only its direct files, or across all indexed drives.</li>
+<li><strong>Works just like normal files</strong>: Icons, right-click menu, properties, and drag-and-drop work as expected.</li>
+<li><strong>Automatic fallback</strong>: Unsupported or virtual folders automatically fall back to normal Windows Search.</li>
+<li><strong>Multiple tabs</strong>: Simultaneous searches across multiple tabs are supported independently.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Windows 11 (22H2, 23H2, 24H2 and newer)</li>
+<li>Works on 64-bit (x64) and ARM64 systems</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Search scope</strong>: Search the current folder and subfolders, the current folder only, or all indexed drives.</li>
+<li><strong>Maximum results</strong>: Maximum number of results to show (<code>0</code> for unlimited, or a custom limit).</li>
+<li><strong>Include folders</strong>: Show matching folders alongside files.</li>
+<li><strong>Include hidden &amp; system files</strong>: Show hidden and system files in results.</li>
+<li><strong>Enable debug logging</strong>: Record diagnostic details in Windhawk logs for troubleshooting.</li>
+</ul>
+<h2>Support</h2>
+<p>If you find this mod useful, you can support its development and maintenance:</p>
+<ul>
+<li><a href="https://buymeacoffee.com/gilnett">Support on Buy Me a Coffee</a></li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Built with the official Windhawk API.</li>
+<li>Search engine powered by <a href="https://www.voidtools.com/">Voidtools Everything</a>.</li>
+<li>Inspired by the original <a href="https://github.com/Alessandro-Vecchio/everything-search-explorer">everything-search-explorer</a> project by Alessandro Vecchio.</li>
+<li>Thanks to Alpha VectorOP for testing and fixing hidden/system file filtering under Everything 1.5.</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.0]]></title>
         <id>https://windhawk.net/mods/overhaulded-desktop-grid#8b882f0182cdc334148fd569e15e6c4548bfd121</id>
@@ -950,63 +1004,6 @@ though none of them is required:</p>
 <ul>
 <li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
 <li><strong><a href="https://windhawk.net/mods/task-manager-modernizer">Task Manager Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Task Manager Modernizer 1.0]]></title>
-        <id>https://windhawk.net/mods/task-manager-modernizer#3718b21d107d59545b99f82f8bb741fef13cae07</id>
-        <link href="https://windhawk.net/mods/task-manager-modernizer"/>
-        <updated>2026-12-06T19:01:26.000Z</updated>
-        <content type="html"><![CDATA[<h1>Task Manager Modernizer</h1>
-<p>Modernizes Task Manager's own surfaces in the style of WinUI 3:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Escuro.png" alt="Processes page, dark mode"></th>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Escuro.png" alt="Performance page, dark mode"></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Processos%20Modo%20Claro.png" alt="Processes page, light mode"></td>
-<td style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Gerenciador%20de%20Tarefas%20Desempenho%20Modo%20Claro.png" alt="Performance page, light mode"></td>
-</tr>
-<tr>
-<td style="text-align:center">Processes</td>
-<td style="text-align:center">Performance</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>The sidebar and process rows: WinUI backplates and the selection indicator.</li>
-<li>Animated expand chevrons and rounded focus outlines.</li>
-<li>Rounded performance charts and memory bar.</li>
-<li>The Details and Services lists: WinUI rows, the accent selection pill and
-more compact metrics.</li>
-<li>Their scroll bars, in WinUI's thin style.</li>
-<li>Optionally, DirectWrite text with tabular figures.</li>
-</ul>
-<p>It follows Task Manager's own app theme, set in its settings, which can
-differ from Windows' mode. It does not require Win32 Modernizer; when both
-are installed, Win32 Modernizer 1.0.5 or newer leaves these surfaces to this
-mod and keeps styling the dialogs Task Manager opens (Run new task,
-Properties, Open/Save). Older Win32 UI Modernizer versions paint Task Manager
-themselves, so update it before using both.</p>
-<p>The focus outline of keyboard navigation between rows and columns needs
-Task Manager's symbols and is x64 only; elsewhere it stays native.</p>
-<h3>Recommended mods</h3>
-<p>For a complete modern, WinUI-style experience these mods are recommended,
-though none of them is required:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/registry-editor-modernizer">Registry Editor Modernizer</a></strong> by crazyboyybs</li>
 <li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
 <li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
 </ul>
