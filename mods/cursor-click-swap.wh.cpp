@@ -1,0 +1,771 @@
+// ==WindhawkMod==
+// @id              cursor-click-swap
+// @name            Cursor Click Swap
+// @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
+// @version         0.4.0
+// @author          Anqarium
+// @github          https://github.com/Anqarium
+// @license         MIT
+// @include         windhawk.exe
+// @compilerOptions -lgdi32 -luser32
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Cursor Click Swap
+
+While you hold the left, the right or the middle mouse button (wheel click) (each can be turned off in the settings),
+the system cursors change, and when you release the button, the cursors you had return.
+There are two modes:
+
+- **Invert** (`Invert cursor colors` on, the default): the cursors show their colors
+  inverted. A light cursor turns dark and a dark cursor turns light. `Scheme A` and
+  `Scheme B` are ignored.
+- **Scheme pair** (`Invert cursor colors` off): you name two installed cursor schemes
+  (for example a light and a dark one). While the button is held, the one of the two that
+  is *not* the active scheme is shown. If the active scheme is neither of them (or one
+  name is wrong), nothing changes and the log says why.
+
+## How the invert mode works
+
+The mod makes an inverted copy of each system cursor that is on screen and puts it on the
+system cursor (`SetSystemCursor`). On release it reloads the cursors from the registry
+scheme (`SPI_SETCURSORS`). Only pixels that are close to gray are inverted, so colored
+parts (for example the red of the "not allowed" cursor) keep their color. The cursor
+keeps its shape, size and hotspot. The text and crosshair cursors are not changed, and
+neither are the busy cursors, because they already invert themselves or are animated.
+
+## How the scheme pair mode works
+
+The active scheme is the name in `HKCU\Control Panel\Cursors` (the default value; Cursor
+Theme Sync 0.6.0 or later and Mouse settings both write it). The other scheme is read
+from `Control Panel\Cursors\Schemes` (user schemes first, then the built-in ones; a
+trailing ` (system scheme)` is ignored, names are not case sensitive) and its cursor files
+are put on the system cursors in memory only. Nothing is written to the registry.
+Animated (`.ani`) cursors work too. A role whose file is empty or cannot be loaded keeps
+the cursor it has.
+
+## Both modes
+
+The mouse buttons are read with a low-level mouse hook, which does nothing but pass the
+event on to the mod's own thread. While a button is held, the mod also checks the button
+state every 50 ms, so the cursors do not stay swapped if a release is missed (for example
+over a window that runs as administrator).
+
+## Notes
+
+- The cursors come back from the registry scheme. A mod that only puts cursors on the
+  system in memory (and does not write the scheme) is overridden after every release.
+  Cursor Theme Sync 0.6.0 or later writes the scheme and works together with this mod.
+- Programs that draw their own cursor (many games) are not affected.
+- Windows does not redraw the cursor under a motionless pointer in every program. If the
+  cursor changes only after you move the mouse, that is why.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- invert: true
+  $name: Invert cursor colors
+  $description: >-
+    While a selected mouse button is held, show the cursors with light and dark colors
+    swapped. While this is on, Scheme A and Scheme B are ignored. Turn it off to use the
+    scheme pair instead.
+- schemeA: Moga-White-Free
+  $name: Scheme A
+  $description: >-
+    One scheme of the pair (used when Invert is off). Name of an installed cursor scheme,
+    as in Mouse settings (built-in ones without "(system scheme)"). While the active
+    scheme is B, holding the button shows A.
+- schemeB: Moga-Dark-Free
+  $name: Scheme B
+  $description: >-
+    The other scheme of the pair (used when Invert is off). While the active scheme is A,
+    holding the button shows B.
+- leftButton: true
+  $name: Left button triggers
+  $description: Hold the left mouse button to swap the cursors.
+- rightButton: true
+  $name: Right button triggers
+  $description: Hold the right mouse button to swap the cursors.
+- middleButton: true
+  $name: Middle button triggers
+  $description: Hold the middle mouse button (wheel click) to swap the cursors.
+*/
+// ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
+#include <windows.h>
+#include <shellapi.h>
+
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace {
+
+// System cursor ids (OCR_* values, as numbers because windows.h is included before this
+// file and OEMRESOURCE cannot be defined). Wait and AppStarting are animated and left out;
+// IBeam and Crosshair are monochrome and invert themselves.
+constexpr DWORD kRoleIds[] = {
+    32512,  // OCR_NORMAL
+    32651,  // IDC_HELP
+    32648,  // OCR_NO
+    32645,  // OCR_SIZENS
+    32644,  // OCR_SIZEWE
+    32642,  // OCR_SIZENWSE
+    32643,  // OCR_SIZENESW
+    32646,  // OCR_SIZEALL
+    32516,  // OCR_UP
+    32649,  // OCR_HAND
+    32631,  // NWPen
+    32671,  // IDC_PIN
+    32672,  // IDC_PERSON
+};
+
+// The 17 roles of a cursor scheme value (the order of the comma separated paths) with the
+// system cursor each one replaces (OCR_* values).
+constexpr DWORD kSchemeRoleIds[] = {
+    32512,  // Arrow
+    32651,  // Help
+    32650,  // AppStarting
+    32514,  // Wait
+    32515,  // Crosshair
+    32513,  // IBeam
+    32631,  // NWPen
+    32648,  // No
+    32645,  // SizeNS
+    32644,  // SizeWE
+    32642,  // SizeNWSE
+    32643,  // SizeNESW
+    32646,  // SizeAll
+    32516,  // UpArrow
+    32649,  // Hand
+    32671,  // Pin
+    32672,  // Person
+};
+
+constexpr wchar_t kCursorsKey[] = L"Control Panel\\Cursors";
+constexpr wchar_t kUserSchemesKey[] = L"Control Panel\\Cursors\\Schemes";
+constexpr wchar_t kMachineSchemesKey[] =
+    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Control Panel\\Cursors\\Schemes";
+
+constexpr UINT kMsgButton = WM_APP + 1;  // wParam: the mouse message of the event.
+constexpr UINT kMsgRefresh = WM_APP + 2;  // Settings changed: evaluate again.
+constexpr UINT_PTR kFailsafeTimer = 1;
+constexpr UINT kFailsafeMs = 50;
+constexpr int kGrayTolerance = 48;  // Pixels with a larger spread of R, G, B keep their color.
+
+HANDLE g_thread = nullptr;
+DWORD g_threadId = 0;
+HANDLE g_readyEvent = nullptr;
+HHOOK g_hook = nullptr;
+
+// Settings, written by the settings thread and read by the hook thread.
+std::atomic<bool> g_invert{true};
+std::atomic<bool> g_leftEnabled{true};
+std::atomic<bool> g_rightEnabled{true};
+std::atomic<bool> g_middleEnabled{true};
+std::mutex g_schemeMutex;  // Guards the two scheme names.
+std::wstring g_schemeA;
+std::wstring g_schemeB;
+
+void LoadSettings() {
+    g_invert = Wh_GetIntSetting(L"invert") != 0;
+    {
+        std::wstring a = WindhawkUtils::StringSetting::make(L"schemeA").get();
+        std::wstring b = WindhawkUtils::StringSetting::make(L"schemeB").get();
+        std::lock_guard<std::mutex> lock(g_schemeMutex);
+        g_schemeA = std::move(a);
+        g_schemeB = std::move(b);
+    }
+    g_leftEnabled = Wh_GetIntSetting(L"leftButton") != 0;
+    g_rightEnabled = Wh_GetIntSetting(L"rightButton") != 0;
+    g_middleEnabled = Wh_GetIntSetting(L"middleButton") != 0;
+}
+
+// The buttons that count right now: bit 0 left, bit 1 right, bit 2 middle.
+unsigned EnabledMask() {
+    return (g_leftEnabled ? 1u : 0u) | (g_rightEnabled ? 2u : 0u) | (g_middleEnabled ? 4u : 0u);
+}
+
+// Only used on the hook thread.
+unsigned g_down = 0;  // Bit 0: left button, bit 1: right button, bit 2: middle button.
+bool g_swapped = false;
+
+// Makes an inverted copy of a system cursor. Returns nullptr if the cursor has no alpha
+// channel (monochrome cursor) or cannot be read.
+HCURSOR MakeInvertedCursor(DWORD systemId) {
+    HCURSOR source = LoadCursorW(nullptr, MAKEINTRESOURCEW(systemId));
+    if (!source) {
+        return nullptr;
+    }
+
+    ICONINFO info{};
+    if (!GetIconInfo(source, &info)) {
+        return nullptr;
+    }
+
+    HCURSOR result = nullptr;
+    if (info.hbmColor) {
+        BITMAP header{};
+        GetObjectW(info.hbmColor, sizeof(header), &header);
+
+        BITMAPINFO bitmapInfo{};
+        bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
+        bitmapInfo.bmiHeader.biWidth = header.bmWidth;
+        bitmapInfo.bmiHeader.biHeight = -header.bmHeight;  // Top-down rows.
+        bitmapInfo.bmiHeader.biPlanes = 1;
+        bitmapInfo.bmiHeader.biBitCount = 32;
+        bitmapInfo.bmiHeader.biCompression = BI_RGB;
+
+        std::vector<DWORD> pixels(static_cast<size_t>(header.bmWidth) * header.bmHeight);
+        HDC dc = GetDC(nullptr);
+        const int rows = GetDIBits(dc, info.hbmColor, 0, header.bmHeight, pixels.data(),
+                                   &bitmapInfo, DIB_RGB_COLORS);
+
+        bool hasAlpha = false;
+        if (rows) {
+            for (DWORD& pixel : pixels) {
+                const DWORD alpha = pixel >> 24;
+                if (!alpha) {
+                    continue;
+                }
+                hasAlpha = true;
+                const int r = (pixel >> 16) & 0xFF;
+                const int g = (pixel >> 8) & 0xFF;
+                const int b = pixel & 0xFF;
+                const int spread = std::max({r, g, b}) - std::min({r, g, b});
+                if (spread <= kGrayTolerance) {
+                    pixel = (alpha << 24) | (~pixel & 0x00FFFFFF);
+                }
+            }
+        }
+
+        void* bits = nullptr;
+        HBITMAP color = hasAlpha ? CreateDIBSection(dc, &bitmapInfo, DIB_RGB_COLORS, &bits, nullptr, 0)
+                                 : nullptr;
+        ReleaseDC(nullptr, dc);
+
+        if (color) {
+            memcpy(bits, pixels.data(), pixels.size() * sizeof(DWORD));
+            ICONINFO inverted{};
+            inverted.fIcon = FALSE;
+            inverted.xHotspot = info.xHotspot;
+            inverted.yHotspot = info.yHotspot;
+            inverted.hbmMask = info.hbmMask;
+            inverted.hbmColor = color;
+            result = CreateIconIndirect(&inverted);  // Copies the bitmaps.
+            DeleteObject(color);
+        }
+    }
+
+    if (info.hbmColor) {
+        DeleteObject(info.hbmColor);
+    }
+    if (info.hbmMask) {
+        DeleteObject(info.hbmMask);
+    }
+    return result;
+}
+
+// Removes a trailing " (system scheme)", which Mouse settings adds to built-in schemes.
+std::wstring StripSystemSuffix(std::wstring name) {
+    constexpr wchar_t kSuffix[] = L" (system scheme)";
+    const size_t length = ARRAYSIZE(kSuffix) - 1;
+    if (name.size() >= length &&
+        _wcsicmp(name.c_str() + name.size() - length, kSuffix) == 0) {
+        name.resize(name.size() - length);
+    }
+    return name;
+}
+
+// The name of the scheme that is active now: the default value of HKCU\Control Panel\Cursors.
+bool ReadActiveSchemeName(std::wstring& name) {
+    wchar_t buffer[256];
+    DWORD bytes = sizeof(buffer);
+    if (RegGetValueW(HKEY_CURRENT_USER, kCursorsKey, nullptr, RRF_RT_REG_SZ, nullptr, buffer,
+                     &bytes) != ERROR_SUCCESS) {
+        return false;
+    }
+    name = StripSystemSuffix(buffer);
+    return true;
+}
+
+// Reads the paths of a scheme (user schemes first, then built-in ones). Returns false if
+// the scheme is not found. A scheme with fewer than 17 paths leaves the last roles alone.
+bool ReadSchemePaths(const std::wstring& rawName, std::vector<std::wstring>& paths) {
+    const std::wstring name = StripSystemSuffix(rawName);
+    const struct {
+        HKEY root;
+        PCWSTR subKey;
+    } sources[] = {{HKEY_CURRENT_USER, kUserSchemesKey}, {HKEY_LOCAL_MACHINE, kMachineSchemesKey}};
+
+    constexpr DWORD kFlags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+    for (const auto& source : sources) {
+        DWORD bytes = 0;
+        if (RegGetValueW(source.root, source.subKey, name.c_str(), kFlags, nullptr, nullptr,
+                         &bytes) != ERROR_SUCCESS) {
+            continue;
+        }
+        std::wstring data(bytes / sizeof(wchar_t) + 1, L'\0');
+        if (RegGetValueW(source.root, source.subKey, name.c_str(), kFlags, nullptr, data.data(),
+                         &bytes) != ERROR_SUCCESS) {
+            continue;
+        }
+        data.resize(wcslen(data.c_str()));
+
+        paths.clear();
+        size_t start = 0;
+        while (start <= data.size()) {
+            size_t comma = data.find(L',', start);
+            if (comma == std::wstring::npos) {
+                comma = data.size();
+            }
+            paths.push_back(data.substr(start, comma - start));
+            start = comma + 1;
+        }
+        return true;
+    }
+    return false;
+}
+
+// The edge length of the cursors in use now (it follows the cursor size setting), taken
+// from the current arrow cursor.
+int CurrentCursorSize() {
+    int size = GetSystemMetrics(SM_CXCURSOR);
+    ICONINFO info{};
+    if (GetIconInfo(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)), &info)) {
+        BITMAP header{};
+        if (info.hbmColor && GetObjectW(info.hbmColor, sizeof(header), &header) && header.bmWidth > 0) {
+            size = header.bmWidth;
+        }
+        if (info.hbmColor) {
+            DeleteObject(info.hbmColor);
+        }
+        if (info.hbmMask) {
+            DeleteObject(info.hbmMask);
+        }
+    }
+    return size;
+}
+
+// Puts the cursors of a scheme on the system cursors, in memory only. Returns how many
+// roles were replaced.
+int ApplyScheme(const std::wstring& schemeName) {
+    std::vector<std::wstring> paths;
+    if (!ReadSchemePaths(schemeName, paths)) {
+        Wh_Log(L"Scheme \"%s\" not found", schemeName.c_str());
+        return 0;
+    }
+
+    const int size = CurrentCursorSize();
+    int applied = 0;
+    for (size_t i = 0; i < ARRAYSIZE(kSchemeRoleIds) && i < paths.size(); i++) {
+        if (paths[i].empty()) {
+            continue;
+        }
+        wchar_t expanded[MAX_PATH];
+        const DWORD length = ExpandEnvironmentStringsW(paths[i].c_str(), expanded, ARRAYSIZE(expanded));
+        if (!length || length > ARRAYSIZE(expanded)) {
+            continue;
+        }
+        HCURSOR cursor = static_cast<HCURSOR>(
+            LoadImageW(nullptr, expanded, IMAGE_CURSOR, size, size, LR_LOADFROMFILE));
+        if (!cursor) {
+            Wh_Log(L"Cannot load \"%s\" (error %lu)", expanded, GetLastError());
+            continue;
+        }
+        // On success SetSystemCursor owns the handle; on failure we must destroy it.
+        if (SetSystemCursor(cursor, kSchemeRoleIds[i])) {
+            applied++;
+        } else {
+            DestroyCursor(cursor);
+        }
+    }
+    return applied;
+}
+
+// The scheme to show while a button is held: the one of the pair that is not active.
+// Returns false (and logs why) if there is none.
+bool PickCounterpartScheme(std::wstring& target) {
+    std::wstring a, b;
+    {
+        std::lock_guard<std::mutex> lock(g_schemeMutex);
+        a = StripSystemSuffix(g_schemeA);
+        b = StripSystemSuffix(g_schemeB);
+    }
+    std::wstring active;
+    if (a.empty() || b.empty() || _wcsicmp(a.c_str(), b.c_str()) == 0) {
+        Wh_Log(L"Scheme pair mode needs two different scheme names (A and B)");
+        return false;
+    }
+    if (!ReadActiveSchemeName(active)) {
+        Wh_Log(L"Cannot read the active scheme");
+        return false;
+    }
+    if (_wcsicmp(active.c_str(), a.c_str()) == 0) {
+        target = b;
+    } else if (_wcsicmp(active.c_str(), b.c_str()) == 0) {
+        target = a;
+    } else {
+        Wh_Log(L"Active scheme \"%s\" is neither A nor B, nothing changes", active.c_str());
+        return false;
+    }
+    return true;
+}
+
+// Returns how many cursors were changed.
+int SwapCursors() {
+    LARGE_INTEGER start, end, frequency;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&start);
+
+    int swapped = 0;
+    if (!g_invert) {
+        std::wstring target;
+        if (PickCounterpartScheme(target)) {
+            swapped = ApplyScheme(target);
+        }
+        QueryPerformanceCounter(&end);
+        Wh_Log(L"Scheme swap: %d cursors in %lld us", swapped,
+               (end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart);
+        return swapped;
+    }
+
+    for (DWORD id : kRoleIds) {
+        HCURSOR inverted = MakeInvertedCursor(id);
+        if (!inverted) {
+            continue;
+        }
+        // On success SetSystemCursor owns the handle; on failure we must destroy it.
+        if (SetSystemCursor(inverted, id)) {
+            swapped++;
+        } else {
+            DestroyCursor(inverted);
+        }
+    }
+
+    QueryPerformanceCounter(&end);
+    Wh_Log(L"Swapped %d cursors in %lld us", swapped,
+           (end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart);
+    return swapped;
+}
+
+void RestoreCursors() {
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+}
+
+bool AnyButtonDown() {
+    const unsigned mask = EnabledMask();
+    return ((mask & 1) && (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) ||
+           ((mask & 2) && (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) ||
+           ((mask & 4) && (GetAsyncKeyState(VK_MBUTTON) & 0x8000));
+}
+
+void UpdateSwap() {
+    const unsigned active = g_down & EnabledMask();
+    if (active && !g_swapped) {
+        // Nothing to restore (and no timer needed) if no cursor was changed.
+        if (SwapCursors() > 0) {
+            g_swapped = true;
+            SetTimer(nullptr, kFailsafeTimer, kFailsafeMs, nullptr);
+        }
+    } else if (!active && g_swapped) {
+        g_swapped = false;
+        KillTimer(nullptr, kFailsafeTimer);
+        RestoreCursors();
+    }
+}
+
+// Runs in the hook thread inside the input path, so it only passes the event on.
+LRESULT CALLBACK MouseProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION) {
+        switch (wParam) {
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONUP:
+            case WM_RBUTTONDOWN:
+            case WM_RBUTTONUP:
+            case WM_MBUTTONDOWN:
+            case WM_MBUTTONUP:
+                PostThreadMessageW(g_threadId, kMsgButton, wParam, 0);
+                break;
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+DWORD WINAPI HookThreadProc(LPVOID) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // Creates the message queue.
+
+    g_hook = SetWindowsHookExW(WH_MOUSE_LL, MouseProc, GetModuleHandleW(nullptr), 0);
+    if (!g_hook) {
+        Wh_Log(L"SetWindowsHookExW failed (error %lu)", GetLastError());
+    }
+    SetEvent(g_readyEvent);
+    if (!g_hook) {
+        return 1;
+    }
+
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kMsgButton) {
+            switch (msg.wParam) {
+                case WM_LBUTTONDOWN: g_down |= 1; break;
+                case WM_LBUTTONUP:   g_down &= ~1u; break;
+                case WM_RBUTTONDOWN: g_down |= 2; break;
+                case WM_RBUTTONUP:   g_down &= ~2u; break;
+                case WM_MBUTTONDOWN: g_down |= 4; break;
+                case WM_MBUTTONUP:   g_down &= ~4u; break;
+            }
+            UpdateSwap();
+        } else if (msg.message == kMsgRefresh) {
+            UpdateSwap();
+        } else if (msg.message == WM_TIMER && msg.wParam == kFailsafeTimer) {
+            // A release the hook did not see: the button is not down any more.
+            if (g_swapped && !AnyButtonDown()) {
+                g_down = 0;
+                UpdateSwap();
+            }
+        }
+    }
+
+    UnhookWindowsHookEx(g_hook);
+    g_hook = nullptr;
+    if (g_swapped) {
+        g_swapped = false;
+        KillTimer(nullptr, kFailsafeTimer);
+        RestoreCursors();
+    }
+    return 0;
+}
+
+}  // namespace
+
+BOOL WhTool_ModInit() {
+    LoadSettings();
+    g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_readyEvent) {
+        Wh_Log(L"CreateEventW failed (error %lu)", GetLastError());
+        return FALSE;
+    }
+
+    g_thread = CreateThread(nullptr, 0, HookThreadProc, nullptr, 0, &g_threadId);
+    if (!g_thread) {
+        Wh_Log(L"CreateThread failed (error %lu)", GetLastError());
+        CloseHandle(g_readyEvent);
+        g_readyEvent = nullptr;
+        return FALSE;
+    }
+
+    // The thread must have its message queue and hook before the mod reports success.
+    WaitForSingleObject(g_readyEvent, 5000);
+    CloseHandle(g_readyEvent);
+    g_readyEvent = nullptr;
+
+    if (!g_hook) {
+        WaitForSingleObject(g_thread, 1000);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void WhTool_ModSettingsChanged() {
+    LoadSettings();
+    if (g_threadId) {
+        PostThreadMessageW(g_threadId, kMsgRefresh, 0, 0);
+    }
+}
+
+void WhTool_ModUninit() {
+    // The thread must end before the DLL unloads, otherwise the tool process crashes.
+    if (g_thread) {
+        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
