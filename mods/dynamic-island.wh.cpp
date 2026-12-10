@@ -1,12 +1,12 @@
 // ==WindhawkMod==
 // @id              dynamic-island
 // @name            Dynamic Island
-// @description     A Dynamic-Island-style pill for Windows with media, timer, calendar and system status.
+// @description     A Dynamic-Island-style pill for Windows with media, timer, calendar.
 // @version         1.0.0
 // @author          Smit Pandya
 // @github          https://github.com/smitpandya01
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm
+// @compilerOptions -lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lwinmm
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -14,7 +14,7 @@
 /*
 # Dynamic Island for Windows
 
-A Dynamic-Island-style pill for Windows with media, timer, calendar and system status.
+A Dynamic-Island-style pill for Windows with media, timer, calendar.
 
 ## Screenshots
 
@@ -24,7 +24,7 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar and system s
 | Media player | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/media-active.jpg) | Animated artwork and live spectrum bars in the expanded player. |
 | Collapsed pill | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/media-collapsed.jpg) | Track name and mini spectrum bars while collapsed. |
 | Media + timer pill | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/media-timer-collapsed.jpg) | Music and countdown in one pill. |
-| Lyrics | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/lyrics.jpg) | Synced lyrics in the Lyrics tab. |
+| Lyrics | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/lyrics.jpg) | Synced lyrics under the player. |
 | Lyrics pill | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/lyrics-collapsed.jpg) | The current lyric line on the collapsed pill. |
 | Calendar & to-dos | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/calendar-todos.jpg) | Month view with persistent to-do lists. |
 | Clipboard history | ![](https://raw.githubusercontent.com/smitpandya01/dynamic-island-mod/main/screenshots/clipboard.jpg) | Text and image entries, click to copy back. |
@@ -46,12 +46,11 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar and system s
 - **Animated artwork** — Apple's motion album art behind the expanded player, matched via a third-party artwork search validated against Apple's iTunes catalog (exact edition included), downloaded HTTPS-only from Apple CDNs, cached locally (360p / 480p / 720p by bandwidth), with a static blurred-cover fallback.
 - **Lyrics** — synced lyrics from LRCLIB, NetEase, KuGou and Genius with on-disk caching, a Fetch-lyrics-online off switch, and graceful fallback when unavailable.
 - **Focus timer** — ruler picker, presets and custom durations, pause/resume/stop, live countdown on the tab, collapsed pill and dock chip, started-at line and finish alert.
-- **Dashboard** — idle clock with optional seconds, plus CPU / RAM / disk, battery, Bluetooth and to-do chips.
+- **Dashboard** — idle clock with optional seconds, plus battery, Bluetooth and to-do chips.
 - **Calendar & to-dos** — month view with persistent to-do lists (add, edit, complete, delete).
 - **Clipboard** — history carousel with text and image entries, Alt+V instant reveal, and one-click restore.
 - **Chat & Quick Lookup** — built-in chat (compact card and full tab) using any OpenAI-compatible provider or a local model, with model/thinking controls and persistent history, plus a Quick Lookup hotkey.
 - **Status pills** — transient pills for volume, brightness, notifications, low battery, Bluetooth devices, Do Not Disturb and progress, with optional countdown bars.
-- **Privacy** — microphone and camera active indicators.
 - **Behavior** — expand on hover, pin mode, auto-hide when idle or fullscreen, Ctrl ghost mode, right-click menu, configurable hotkeys, multi-monitor and DPI aware.
 - **Appearance** — accent color sampled from album art, notch or pill shapes, text colors, font and scale options, and reduced-motion support.
 
@@ -89,8 +88,7 @@ Some features talk to the internet (all HTTPS-only):
 
 - **Animated artwork** — artist + album go to artwork.m8tec.top and artist + title to itunes.apple.com for matching when a new album plays; clips download only from HTTPS Apple CDN hosts. Off switch: Settings - Animated backdrop (on by default).
 - **Lyrics** — title, artist, album and duration go to lrclib.net, music.163.com, lyrics.kugou.com or genius.com for each uncached track. Off switch: Settings - Fetch lyrics online.
-- **Chat & AI lookup** - your message, chat history and API key go to the provider base URL you configure (api.openai.com by default), only when you submit. Chat requests also include a short context digest: now-playing title/artist, timer state, Do Not Disturb state and today's open to-do count.
-- **Dictionary lookup** - the word you look up goes to api.dictionaryapi.dev, en.wikipedia.org and en.wiktionary.org, only when you press Enter.
+- **Chat & AI lookup** - your message, chat history and API key go to the provider base URL you configure (api.openai.com by default), only when you submit or open Ask (the model-list check sends the key too).
 - **Clipboard history** is saved unencrypted in the mod storage folder (up to 50 entries: text, file lists, image thumbnails). Copies marked excluded by password managers are never saved.
 
 ## Limitations
@@ -204,7 +202,7 @@ License: MIT. Full documentation: README.md in the source repository.
       - fast: Fast (1.35x)
       - very-fast: Very Fast (1.65x)
       - ultra-fast: Ultra Fast (2.0x)
-  - ExpandedMediaTransitions: false
+  - ExpandedMediaTransitions: true
     $name: Expanded player transitions
     $description: Animate the hover player when the song changes or you press a control - title, artist and album text, the cover flip, and the previous / next / play-pause buttons. Turn off to make them change instantly.
   - PillCoverSpin: true
@@ -273,30 +271,10 @@ License: MIT. Full documentation: README.md in the source repository.
     $name: Secondary text colour
     $description: 'Accessible hex colour for artist names and muted labels. Changing it from the default overrides the selected theme; restore the default to go back to the preset.'
   $name: Colors & Theming
-- Indicators:
-  - PrivacyDots: true
-    $name: Show privacy indicators (Mic & Camera)
-    $description: Master toggle to display the iOS-style privacy dots when microphone or camera is in use.
-  - PrivacyDotsMic: true
-    $name: Show microphone indicator (Orange dot)
-    $description: Show the orange dot when microphone is in use. Turn off if background apps (like Discord/OBS) keep it permanently active.
-  - PrivacyDotsMicHex: "#FF9F0A"
-    $name: Microphone dot colour
-    $description: Custom hex colour for the microphone privacy indicator.
-  - PrivacyDotsCam: true
-    $name: Show camera indicator (green dot)
-    $description: Show the green dot when the webcam is in use.
-  - PrivacyDotsCamHex: "#30D158"
-    $name: Camera dot colour
-    $description: Custom hex colour for the camera privacy indicator.
-  - PrivacyDotsPulse: false
-    $name: Pulse the privacy dots
-    $description: Gently fades the dots in and out while a device is in use. Off by default; iOS shows a steady dot.
-  $name: Privacy Indicators
 - Modules:
-  - TabLayout: "home;music;calendar;clipboard;stats;timer;ask"
+  - TabLayout: "home;music;calendar;clipboard;timer;ask"
     $name: Tabs (add, remove, reorder)
-    $description: 'Semicolon-separated tab list: home, music, calendar, clipboard, stats, ask, timer. Home is always first and cannot be removed. Removing a tab also turns off that feature, including its hotkey. Editable here or in the island Settings page under Modules.'
+    $description: 'Semicolon-separated tab list: home, music, calendar, clipboard, ask, timer. Home is always first and cannot be removed. Removing a tab also turns off that feature, including its hotkey. Editable here or in the island Settings page under Modules.'
   - MediaAutoExpand: false
     $name: Auto-expand on track change
     $description: Automatically expand the island when a new song or video starts playing. If disabled, album art updates smoothly in the collapsed pill without unprompted expansion.
@@ -343,12 +321,6 @@ License: MIT. Full documentation: README.md in the source repository.
   - QuickLookup: true
     $name: Quick Lookup (hotkey)
     $description: "Press the Quick Lookup hotkey (Shortcuts tab) to open a search box on the island. Type a question, word or short phrase and press Enter. Recent lookups are kept in memory only and cleared when the mod restarts."
-  - LookupSource: ai
-    $name: Quick Lookup source
-    $description: 'AI sends the query to an OpenAI-compatible chat endpoint and shows only the answer. Dictionary uses the built-in Wiktionary and Wikipedia lookups and needs no account.'
-    $options:
-      - ai: AI (OpenAI-compatible)
-      - dictionary: Dictionary & Wikipedia
   - LookupBaseUrl: "https://api.openai.com/v1"
     $name: AI base URL
     $description: 'Base URL of the OpenAI-compatible API, without /chat/completions. Examples: https://api.openai.com/v1, https://integrate.api.nvidia.com/v1 (NVIDIA NIM), https://openrouter.ai/api/v1, http://localhost:11434/v1 (Ollama), http://localhost:1234/v1 (LM Studio).'
@@ -454,8 +426,6 @@ License: MIT. Full documentation: README.md in the source repository.
 #include <mfreadwrite.h>
 #include <mferror.h>
 #include <mftransform.h>
-#include <pdh.h>
-#include <pdhmsg.h>
 
 #include <algorithm>
 #include <array>
@@ -626,10 +596,9 @@ namespace DockLayout {
     constexpr float kPillHeight = 42.0f;            // pill height (shorter = rounder ends)
     constexpr float kPillPadX = 10.0f;              // pill horizontal padding around the row
     constexpr float kDockReserve = kDockGap + kPillHeight;  // bottom band the dock owns
-    // Tab IDs shown in the dock, in order. Lyrics (5) is reached by wheel/pin only.
     // The gear (pseudo-slot -3, kDockSettingsHit) rides after the tabs and opens
     // the settings POPUP window; DrawDock and DockHitTest append it.
-    [[maybe_unused]] constexpr int kDockTabs[] = {0, 1, 2, 3, 4, 7, 6};
+    [[maybe_unused]] constexpr int kDockTabs[] = {0, 1, 2, 3, 7, 6};
     constexpr float RowWidth(int count) {
         return count <= 0 ? 0.0f : count * kBtnSize + (count - 1) * kBtnGap;
     }
@@ -910,20 +879,6 @@ std::atomic<float> g_immersiveMixPub{0.0f};   // eased 0..1 mix, published by Dr
 namespace IdleStripLayout {
     constexpr float kPadX = 16.0f;         // inner padding at each end
 
-    // Privacy dots. Both can be visible at once, so the reserve is computed
-    // from the count instead of assuming a single dot. The margin is measured
-    // from the pill's right edge to the rightmost dot.
-    constexpr float kDotRadius = 3.5f;
-    constexpr float kDotGap = 5.0f;
-    constexpr float kDotMargin = 14.0f;
-
-    constexpr float PrivacyWidth(int count) {
-        return count <= 0
-                   ? 0.0f
-                   : kDotMargin + count * (kDotRadius * 2.0f) +
-                         (count - 1) * kDotGap + 4.0f;
-    }
-
     constexpr float kHeight = 36.0f;
 
     // The stadium cap is kHeight/2 at each end, so anything below ~2x the height
@@ -1104,19 +1059,13 @@ enum class CalendarAccentMode {
 // fields in Mod Settings still override them.
 namespace Ios {
     constexpr unsigned kBlue = 0x0A84FF;    // systemBlue, dark
-    constexpr unsigned kGreen = 0x30D158;   // systemGreen, dark
-    constexpr unsigned kOrange = 0xFF9F0A;  // systemOrange, dark
     constexpr unsigned kRed = 0xFF453A;     // systemRed, dark
     constexpr unsigned kLabel = 0xFFFFFF;
     constexpr unsigned kSecondaryLabel = 0x8E8E93;
     constexpr unsigned kSeparator = 0x2C2C2E;
 
-    constexpr float kSpace1 = 4.0f;
-    constexpr float kSpace2 = 8.0f;
     constexpr float kSpace3 = 12.0f;
     constexpr float kSpace4 = 16.0f;
-    constexpr float kSpace5 = 20.0f;
-    constexpr float kSpace6 = 24.0f;
 
     constexpr float kRadiusControl = 10.0f;
 
@@ -1141,20 +1090,7 @@ namespace Ios {
     }
 }
 
-// Hardware monitor grid. The icon column and the text column are one token
 // apart across every card; the old 15/30/9 numbers produced uneven gutters.
-namespace HardwareLayout {
-    constexpr float kPadX = Ios::kSpace6;
-    constexpr float kColumnGap = Ios::kSpace2;
-    constexpr float kRowHeight = Ios::kSpace5 * 2.0f;
-    constexpr float kRowGap = Ios::kSpace1;
-    constexpr float kGridTop = Ios::kSpace5 * 2.0f;
-    constexpr float kCardRadius = Ios::kRadiusControl;
-    constexpr float kCardPad = Ios::kSpace2;
-    constexpr float kIconPad = Ios::kSpace3;
-    constexpr float kIconGap = Ios::kSpace2;
-    constexpr float kIconSize = Ios::Icon::kSmall;
-}
 
 // Curated palettes. These replace the original four (OLED Black, Fluent,
 // Midnight Blue, Deep Purple), which were built for a material that painted a
@@ -1223,11 +1159,11 @@ struct Settings {
     int targetFps = 0; // 0 = Auto
     AnimationStyle animationStyle = AnimationStyle::Default;
     ProgressStyle progressStyle = ProgressStyle::Slim;
-    bool expandedMediaAnim = false;   // hover player: text/cover flip/controls transitions
+    bool expandedMediaAnim = true;    // hover player: text/cover flip/controls transitions
     bool pillCoverAnim = true;      // collapsed pill: cover spin/drop
     float animationSpeed = 0.85f;
     bool media = true;
-    std::wstring tabLayout = L"home;music;calendar;clipboard;stats;timer;ask";
+    std::wstring tabLayout = L"home;music;calendar;clipboard;timer;ask";
     std::vector<int> tabIds = {0, 1, 2, 3, 4, 7, 6};
     bool mediaAutoExpand = false;
     std::wstring mediaLaunchCommand = L"spotify:";
@@ -1241,16 +1177,12 @@ struct Settings {
     bool volume = true;
     bool brightness = true;
     CalendarAccentMode calendarAccent = CalendarAccentMode::Accent;
-    bool privacyDots = true;
-    bool privacyDotsMic = true;
-    bool privacyDotsCam = true;
-    bool privacyDotsPulse = false;  // iOS draws a steady dot
     bool timerEnabled = true;
     bool hideShowHotkeyEnabled = true;
     UINT hideShowModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT hideShowVk = 'D';
 
-    // Quick Lookup: hotkey-triggered AI answer or dictionary card.
+    // Quick Lookup: hotkey-triggered AI answer card.
     bool quickLookup = true;
     UINT lookupModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT lookupVk = VK_SPACE;
@@ -1260,7 +1192,6 @@ struct Settings {
     UINT clipboardVk = 'V';
     // OpenAI-compatible provider. Empty strings fall back to the defaults below,
     // so a half-filled settings page still produces a valid request.
-    bool lookupUseAi = true;
     std::wstring lookupBaseUrl = L"https://api.openai.com/v1";
     std::wstring lookupApiKey;
     std::wstring lookupModel = L"gpt-4o-mini";
@@ -1268,11 +1199,8 @@ struct Settings {
     std::wstring lookupSystemPrompt; // empty -> built-in concise answer prompt
     bool bluetoothIndicator = true;
     bool bluetoothShowBattery = true;
-    D2D1_COLOR_F privacyDotsMicHex = Ios::Color(Ios::kOrange);  // #FF9F0A
-    D2D1_COLOR_F privacyDotsCamHex = Ios::Color(Ios::kGreen);   // #30D158
     float pillOpacity = 0.96f;
     bool karaokeLyrics = true;
-    bool karaokeLetterGlow = false;  // steady karaoke wipe by default
     bool lyricsNeighborLinesVisible = false;
     bool collapsedLyrics = false;  // lyrics inside the collapsed media pill (right-click toggle)
     bool lyricsCache = true;       // Modules.LyricsCache
@@ -1297,11 +1225,6 @@ struct Settings {
     ContourBorderMode contourBorderMode = ContourBorderMode::Borderless;
     bool contourBorderEnabled = false;
     D2D1_COLOR_F contourBorderColor = Ios::Color(Ios::kSeparator);
-    bool privacyDotsEnabled = true;
-    bool privacyDotPulsing = false;
-    D2D1_COLOR_F micDotColor = Ios::Color(Ios::kOrange);
-    D2D1_COLOR_F camDotColor = Ios::Color(Ios::kGreen);
-    bool hardwareMonitorModule = true;
     bool doNotDisturbIndicator = true;
     bool notificationRespectDnD = true;
 
@@ -1474,21 +1397,6 @@ struct SystemSnapshot {
     int volumePercent = 0;
     bool volumeMuted = false;
     float volumeScalar = 1.0f;   // precise endpoint scalar (spectrum comp)
-    int cpuPercent = 0;
-    int memoryPercent = 0;
-    float memoryUsedGB = 0.0f;
-    float memoryTotalGB = 0.0f;
-    int diskFreePercent = 0;
-    int renderFps = 0;
-    int gpuPercent = -1;
-    float netUpMbps = 0.0f;
-    float netDownMbps = 0.0f;
-    bool charging = false;
-    bool micActive = false;      // orange dot: microphone in use
-    bool cameraActive = false;   // green dot: camera in use
-    std::wstring foregroundTitle;
-    std::wstring micApp;
-    std::wstring cameraApp;
 };
 
 struct Activity {
@@ -1533,6 +1441,7 @@ struct LyricsSnapshot {
     bool synced = false;
     bool notFound = false;
     bool fetching = false;
+    bool fetchDisabled = false;  // fetching off in settings: show the hint
     std::wstring matchedTitle;
     std::wstring matchedArtist;
     LyricsLines lines;
@@ -1542,7 +1451,7 @@ struct LyricsSnapshot {
 enum class LookupStatus {
     Search,    // panel open: search box + recent list
     Loading,   // request running
-    Found,     // title / subtitle / body (/ example) are filled in
+    Found,     // title / subtitle / body are filled in
     NoResult,  // nothing found, or the network failed
     NoText,    // legacy, no longer produced
 };
@@ -1552,10 +1461,9 @@ struct LookupSnapshot {
     LookupStatus status = LookupStatus::Loading;
     std::wstring query;      // the normalised text being looked up
     std::wstring title;      // headword / article title
-    std::wstring subtitle;   // "phonetic · part of speech", or the Wikipedia short description
-    std::wstring body;       // definition / first sentences of the extract
-    std::wstring example;    // dictionary example sentence, if any
-    std::wstring source;     // "Dictionary" / "Wikipedia" / "AI"
+    std::wstring subtitle;   // short descriptive line under the title (unused by AI answers)
+    std::wstring body;       // answer text
+    std::wstring source;     // "AI"
     bool chatReady = false;  // "Answer ready" toast: clicking jumps to the Ask tab
     // Why a lookup produced nothing, phrased so the user can act on it
     // ("AI key rejected — check the key"). Shown instead of the flat
@@ -1583,11 +1491,9 @@ namespace LookupLayout {
     constexpr float kSubtitleH = 15.0f;
     constexpr float kCardGap = 6.0f;
     constexpr float kCardPad = 9.0f;
-    constexpr float kExampleGap = 5.0f;
     constexpr float kSimpleHeight = 54.0f;
     constexpr float kMaxHeight = 300.0f;
     constexpr int kMaxBodyLines = 4;
-    constexpr int kMaxExampleLines = 2;
 
     // Search panel
     constexpr float kFieldTop = kPadTop;
@@ -1988,7 +1894,6 @@ HANDLE g_audioThread = nullptr;
 HANDLE g_lyricsThread = nullptr;
 HANDLE g_notificationThread = nullptr;
 HANDLE g_bluetoothThread = nullptr;
-HANDLE g_privacyThread = nullptr;
 std::atomic<bool> g_running = false;
 std::atomic<int> g_idleTab = 0;
 int g_plainLyricsScroll = 0;
@@ -2081,16 +1986,12 @@ std::atomic<bool> g_autoHiddenParked = false;          // true while OS-hidden d
 std::atomic<bool> g_fullscreenOverrideVisible = false; // user forced the island visible via hotkey while fullscreen
 std::atomic<bool> g_isFullscreen = false;              // cached fullscreen state, shared with the hotkey handler
 std::atomic<double> g_hotkeyUnhideUntil = 0.0;         // grace deadline to keep island visible after hotkey / settings unhide
-FILETIME g_prevIdleTime = {};
-FILETIME g_prevKernelTime = {};
-FILETIME g_prevUserTime = {};
 UINT g_shellHookMessage = 0;
 UINT g_taskbarCreatedMessage = 0;
 bool g_brightnessInitialized = false;
 int g_lastBrightness = -1;
 BYTE g_brightnessPowerSource = 255;  // ACLineStatus of the previous sample
 std::atomic<double> g_lastNudgeTime = 0.0;
-std::atomic<double> g_lastLyricsViewTime = 0.0;
 
 std::mutex g_bluetoothBatteryCacheMutex;
 std::unordered_map<std::wstring, int> g_bluetoothBatteryCache;  // Bluetooth device Id -> last known battery percent (-1 = never learned)
@@ -2327,11 +2228,10 @@ constexpr TabSpec kTabSpecs[] = {
     {L"music", 1, L"Music"},
     {L"calendar", 2, L"Calendar"},
     {L"clipboard", 3, L"Clipboard"},
-    {L"stats", 4, L"Stats"},
     {L"ask", 6, L"Ask"},
     {L"timer", 7, L"Timer"},
 };
-constexpr int kTabSpecCount = 7;
+constexpr int kTabSpecCount = 6;
 
 int TabIdFromToken(const std::wstring& token) {
     for (const TabSpec& t : kTabSpecs) {
@@ -2436,7 +2336,6 @@ int ExpandedTabIdAt(const Settings& settings, int index) {
 int MediaTabIndex(const Settings& settings) { return TabIndexOfId(settings, 1); }
 [[maybe_unused]] int CalendarTabIndex(const Settings& settings) { return TabIndexOfId(settings, 2); }
 [[maybe_unused]] int ClipboardTabIndex(const Settings& settings) { return TabIndexOfId(settings, 3); }
-int HardwareMonitorTabIndex(const Settings& settings) { return TabIndexOfId(settings, 4); }
 [[maybe_unused]] int AiTabIndex(const Settings& settings) { return TabIndexOfId(settings, 6); }
 [[maybe_unused]] int TimerTabIndex(const Settings& settings) { return TabIndexOfId(settings, 7); }
 
@@ -4192,6 +4091,8 @@ void ApplyHideShowHotkey();                 // forward declaration; defined afte
 
 void ApplyLookupHotkey();  // forward declaration; defined with Quick Lookup
 
+void SnapshotBaseValues();  // defined with WhTool_ModSettingsChanged below
+
 void LoadSettings() {
     Settings next;
 
@@ -4391,9 +4292,6 @@ void LoadSettings() {
             }
             return s.substr(first, s.find_last_not_of(L" \t\r\n") - first + 1);
         };
-        next.lookupUseAi =
-            !EqualsNoCase(trimCopy(SetEffectiveString(L"Set.Modules.LookupSource",
-                           GetStringSettingCopy(L"Modules.LookupSource"))), L"dictionary");
         next.lookupBaseUrl = trimCopy(SetEffectiveString(L"Set.Modules.LookupBaseUrl",
                            GetStringSettingCopy(L"Modules.LookupBaseUrl")));
         next.lookupApiKey = trimCopy(SetEffectiveString(L"Set.Modules.LookupApiKey",
@@ -4556,7 +4454,6 @@ void LoadSettings() {
     next.pillOpacity = 1.0f;
     // Every lyrics surface is always on now; the toggles were removed.
     next.karaokeLyrics = true;
-    next.karaokeLetterGlow = true;
     next.lyricsNeighborLinesVisible = true;
     next.lyricsCache = true;
     next.lyricsCacheMaxMB = 25;
@@ -4578,8 +4475,14 @@ void LoadSettings() {
     {
         next.mediaTabLyrics = true;  // always on: the toggle was removed
     }
-    next.lyricsFetchEnabled = SetEffectiveInt(L"Set.Modules.LyricsFetchEnabled",
-                        Wh_GetIntSetting(L"Modules.LyricsFetchEnabled")) != 0;
+    {
+        // Default ON: Wh_GetIntSetting returns 0 for a never-saved key, which
+        // silently disabled fetching. Absent (empty string) means ON; an
+        // explicitly stored 0 still turns it off.
+        const std::wstring fetchStr = GetStringSettingCopy(L"Modules.LyricsFetchEnabled");
+        const int fetchYaml = !fetchStr.empty() ? (_wtoi(fetchStr.c_str()) != 0 ? 1 : 0) : 1;
+        next.lyricsFetchEnabled = SetEffectiveInt(L"Set.Modules.LyricsFetchEnabled", fetchYaml) != 0;
+    }
     next.autoDpiScale = SetEffectiveInt(L"Set.Appearance.AutoDpiScale",
                        Wh_GetIntSetting(L"Appearance.AutoDpiScale")) != 0;
     next.offsetX = SetEffectiveInt(L"Set.Appearance.OffsetX",
@@ -4672,8 +4575,6 @@ void LoadSettings() {
     next.borderMergedMode = true;  // always fused to the top edge
     next.autoHideFullscreen = SetEffectiveInt(L"Set.Behavior.AutoHideFullscreen",
                         Wh_GetIntSetting(L"Behavior.AutoHideFullscreen")) != 0;
-    next.hardwareMonitorModule = SetEffectiveInt(L"Set.Modules.HardwareMonitorModule",
-                        Wh_GetIntSetting(L"Modules.HardwareMonitorModule")) != 0;
     const std::wstring borderModeStr = SetEffectiveString(L"Set.Themes.ContourBorderMode",
                                 GetStringSettingCopy(L"Themes.ContourBorderMode"));
     if (EqualsNoCase(borderModeStr, L"borderless")) {
@@ -4713,45 +4614,20 @@ void LoadSettings() {
         }
     }
 
-    // Privacy Indicators: unified reading with complete fallback to legacy keys
-    next.privacyDots = SetEffectiveInt(L"Set.Indicators.PrivacyDots",
-                        Wh_GetIntSetting(L"Indicators.PrivacyDots")) != 0;
-    next.privacyDotsMic = SetEffectiveInt(L"Set.Indicators.PrivacyDotsMic",
-                        Wh_GetIntSetting(L"Indicators.PrivacyDotsMic")) != 0;
-    next.privacyDotsCam = SetEffectiveInt(L"Set.Indicators.PrivacyDotsCam",
-                        Wh_GetIntSetting(L"Indicators.PrivacyDotsCam")) != 0;
-    // Steady by default. The dot is a live status, not a decoration; a pulse is
-    // opt-in for people who want the older behaviour.
-    next.privacyDotsPulse = SetEffectiveInt(L"Set.Indicators.PrivacyDotsPulse",
-                        Wh_GetIntSetting(L"Indicators.PrivacyDotsPulse")) != 0;
-
-    std::wstring micHexStr = GetStringSettingWithFallback(L"Indicators.PrivacyDotsMicHex", L"Indicators.MicDotHex", L"Modules.PrivacyDotsMicHex");
-    next.privacyDotsMicHex = ColorFromHex(micHexStr, D2D1::ColorF(1.0f, 0.584f, 0.0f, 1.0f));
-
-    std::wstring camHexStr = GetStringSettingWithFallback(L"Indicators.PrivacyDotsCamHex", L"Indicators.CamDotHex", L"Modules.PrivacyDotsCamHex");
-    next.privacyDotsCamHex = ColorFromHex(camHexStr, D2D1::ColorF(0.204f, 0.780f, 0.349f, 1.0f));
-
     // Tab layout is canonical: membership decides which features exist, so
     // removing a tab also kills its hotkey and menu entries in one place.
     {
         const std::wstring raw =
             SetEffectiveString(L"Set.Modules.TabLayout",
                                GetStringSettingCopy(L"Modules.TabLayout"));
-        next.tabIds = ParseTabLayout(raw.empty() ? L"home;music;calendar;clipboard;stats;timer;ask"
+        next.tabIds = ParseTabLayout(raw.empty() ? L"home;music;calendar;clipboard;timer;ask"
                                                  : raw);
         next.tabLayout = JoinTabLayout(next.tabIds);
         next.media = TabInLayout(next.tabIds, 1);
         next.clipboard = TabInLayout(next.tabIds, 3);
-        next.hardwareMonitorModule = TabInLayout(next.tabIds, 4);
         next.aiTab = TabInLayout(next.tabIds, 6);
         next.timerTab = TabInLayout(next.tabIds, 7);
     }
-
-    // Compatibility aliases: always keep in sync
-    next.privacyDotsEnabled = next.privacyDots;
-    next.privacyDotPulsing = next.privacyDotsPulse;
-    next.micDotColor = next.privacyDotsMicHex;
-    next.camDotColor = next.privacyDotsCamHex;
 
     g_pinnedExpanded.store(false);
     Wh_SetIntValue(L"PinnedExpanded", 0);
@@ -4780,6 +4656,7 @@ void LoadSettings() {
         alwaysOnTopChanged = next.alwaysOnTop != g_settings.alwaysOnTop;
         g_settings = std::move(next);
     }
+    SnapshotBaseValues();
     g_layoutDirty = true;
     // g_hwnd only exists once RenderThreadProc has created the overlay window;
     // the very first LoadSettings() call (at mod init, before StartThreads())
@@ -6298,17 +6175,30 @@ std::wstring ChooseMediaSourceAumid(MediaSourceTracker& tracker, const std::wstr
 
 DWORD WINAPI MediaThreadProc(void*) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    // Media queries must never starve the UI thread (see cycle notes).
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
     using Manager = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
     using PlaybackStatus = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus;
+    using Session = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession;
 
     Manager manager{nullptr};
     bool loggedUnavailable = false;
     int64_t pendingSeekBaseline = -1;  // guards against bogus "went backwards" readings
+    int mediaPollWaitMs = 1500;  // adaptive: grows when SMTC queries run slow
+    // Cached session: enumeration + selection are cross-process RPCs that
+    // can take ~1s/cycle on slow providers. Reuse the session object
+    // across cycles; re-enumerate only when forced (first cycle,
+    // failure, timeout, dock pick) or every 8th cycle.
+    Session cachedSession{nullptr};
+    int cyclesSinceEnumerate = 8;
+    bool forceEnumerate = true;
+    unsigned lastDockRevSeen = g_dockOverrideRev.load(std::memory_order_relaxed);
     MediaSourceTracker sourceTracker;
     ULONGLONG pendingSeekBaselineTickCount = 0;
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+        const auto cycleStart = std::chrono::steady_clock::now();
         MediaSnapshot next;
         std::vector<MediaSourceInfo> newSources;
         bool gotSources = false;
@@ -6319,13 +6209,47 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
 
             if (manager) {
-                gotSources = CollectMediaSources(manager, sourceTracker, &newSources);
-                const std::wstring chosenAumid = gotSources
-                    ? ChooseMediaSourceAumid(sourceTracker, GetPreferredMediaSource())
-                    : GetPreferredMediaSource();
-                auto session = SelectActiveMediaSession(manager, chosenAumid);
+                const unsigned dockRev = g_dockOverrideRev.load(std::memory_order_relaxed);
+                const bool doEnumerate = forceEnumerate || !cachedSession ||
+                                         cyclesSinceEnumerate >= 8 ||
+                                         dockRev != lastDockRevSeen;
+                if (doEnumerate) {
+                    gotSources = CollectMediaSources(manager, sourceTracker, &newSources);
+                    const std::wstring chosenAumid = gotSources
+                        ? ChooseMediaSourceAumid(sourceTracker, GetPreferredMediaSource())
+                        : GetPreferredMediaSource();
+                    cachedSession = SelectActiveMediaSession(manager, chosenAumid);
+                    cyclesSinceEnumerate = 0;
+                    forceEnumerate = false;
+                    lastDockRevSeen = dockRev;
+                }
+                auto& session = cachedSession;
                 if (session) {
-                    auto properties = session.TryGetMediaPropertiesAsync().get();
+                    auto propertiesOp = session.TryGetMediaPropertiesAsync();
+                    const bool propertiesReady =
+                        propertiesOp.wait_for(std::chrono::milliseconds(250)) ==
+                        winrt::Windows::Foundation::AsyncStatus::Completed;
+                    if (!propertiesReady) {
+                        // Provider too slow this cycle (some apps take ~1s to
+                        // answer): keep the previous snapshot, back off, retry.
+                        const int queryMs = static_cast<int>(
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - cycleStart).count());
+                        (void)queryMs;
+                        mediaPollWaitMs = 30000;  // slow provider: long cool-down
+                        cachedSession = nullptr;  // force re-select next cycle
+                        forceEnumerate = true;
+                        HANDLE slowWaits[2] = {g_stopEvent, g_mediaRefreshEvent};
+                        WaitForMultipleObjects(g_mediaRefreshEvent ? 2 : 1, slowWaits, FALSE, mediaPollWaitMs);
+                        continue;
+                    }
+                    auto properties = propertiesOp.get();
+                    {
+                        const int queryMs = static_cast<int>(
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - cycleStart).count());
+                        mediaPollWaitMs = std::clamp(queryMs * 4, 1500, 8000);
+                    }
                     auto playback = session.GetPlaybackInfo();
                     auto timeline = session.GetTimelineProperties();
 
@@ -6581,6 +6505,8 @@ DWORD WINAPI MediaThreadProc(void*) {
                 Wh_Log(L"WinRT media session unavailable; media module will fall back to idle.");
                 loggedUnavailable = true;
             }
+            cachedSession = nullptr;
+            forceEnumerate = true;
         }
 
         bool trackJustChanged = false;
@@ -6642,8 +6568,9 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
         }
 
+        ++cyclesSinceEnumerate;
         HANDLE mediaWaits[2] = {g_stopEvent, g_mediaRefreshEvent};
-        WaitForMultipleObjects(g_mediaRefreshEvent ? 2 : 1, mediaWaits, FALSE, 1500);
+        WaitForMultipleObjects(g_mediaRefreshEvent ? 2 : 1, mediaWaits, FALSE, mediaPollWaitMs);
     }
 
     winrt::uninit_apartment();
@@ -8313,6 +8240,7 @@ struct AnimatedArtShared {
     std::atomic<UINT> targetW{380};  // render thread publishes; worker processes to this size
     std::atomic<UINT> targetH{184};
     std::atomic<int> blurR{3};       // box-blur radius at target size (0 = sharp)
+    std::atomic<bool> paused{false};  // render thread: island closed -> worker waits idle
     uint64_t seq = 0;                // increments per published frame
     bool ready = false;              // at least one frame published
     bool failed = false;             // resolve/download/decode failed
@@ -8731,12 +8659,18 @@ bool AnimUrlIsTrustedApple(const std::wstring& url) {
 
 bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
                           const std::wstring& title, std::wstring& outUrl,
-                          const std::atomic<bool>* cancel = nullptr) {
+                          const std::atomic<bool>* cancel = nullptr,
+                          const std::atomic<bool>* paused = nullptr) {
     // One catalog query. Validation always runs against the track's real
     // artist/album (never the query variant), so a fallback hit still has
     // to match the playing track.
     auto tryQuery = [&](const std::wstring& qArtist, const std::wstring& qAlbum,
                         const std::wstring& vArtist, const std::wstring& vAlbum) -> bool {
+        if (cancel && cancel->load(std::memory_order_relaxed)) return false;
+        while (paused && paused->load(std::memory_order_relaxed) &&
+               !(cancel && cancel->load(std::memory_order_relaxed))) {
+            Sleep(100);  // island closed: hold the query, spend nothing
+        }
         if (cancel && cancel->load(std::memory_order_relaxed)) return false;
         const std::string pathNarrow =
             "/api/v1/artwork/search?artist=" + UrlEncodeComponent(qArtist) +
@@ -9398,6 +9332,10 @@ bool AnimDecodeLoop(const std::wstring& filePath, const AnimatedArtSharedPtr& sh
         LONGLONG basePts = 0;
 
         while (!cancel.load()) {
+            while (shared->paused.load(std::memory_order_relaxed) && !cancel.load()) {
+                Sleep(200);  // island closed: hold the clip, decode nothing
+            }
+            if (cancel.load()) break;
             DWORD flags = 0;
             DWORD actualIndex = 0;
             LONGLONG pts = 0;
@@ -9663,9 +9601,13 @@ void AnimArtWorkerMain(std::wstring artist, std::wstring album, std::wstring tit
         std::lock_guard lock(shared->mutex);
         shared->failed = true;
     };
+    while (shared->paused.load(std::memory_order_relaxed) &&
+           !shared->cancel->load(std::memory_order_relaxed)) {
+        Sleep(200);  // island closed: do not resolve or download yet
+    }
     if (shared->cancel->load()) return;
     std::wstring masterUrl;
-    if (!AnimResolveMasterUrl(artist, album, title, masterUrl, shared->cancel.get())) { markFailed(); return; }
+    if (!AnimResolveMasterUrl(artist, album, title, masterUrl, shared->cancel.get(), &shared->paused)) { markFailed(); return; }
     const std::wstring cacheBase = LyricsCache::CacheDir(true);
     if (cacheBase.empty()) { markFailed(); return; }  // never write at a drive root
     const std::wstring dir = cacheBase + L"\\animated";
@@ -11226,6 +11168,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
     std::wstring lastArtist;
     double retryAtSec = 0.0;
     int failCount = 0;
+    bool prevFetchEnabled = true;
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool lyricsEnabled = true;
@@ -11240,6 +11183,14 @@ DWORD WINAPI LyricsThreadProc(void*) {
             diskCacheOn = g_settings.lyricsCache && g_settings.lyricsCacheMaxMB > 0;
             diskCapBytes = static_cast<uint64_t>(std::max(0, g_settings.lyricsCacheMaxMB)) * 1024ull * 1024ull;
         }
+        if (fetchEnabled && !prevFetchEnabled) {
+            // Fetching just re-enabled: forget the handled track so the
+            // current one goes through settle + lookup + fetch now.
+            lastTitle.clear();
+            lastArtist.clear();
+            retryAtSec = 0.0;
+        }
+        prevFetchEnabled = fetchEnabled;
         LyricsCache::IterationGuard cacheGuard(diskCacheOn, diskCapBytes);
         // Prefetch: fetch as soon as a track is playing instead of waiting for the
         // lyrics view to be opened, so the tab is already populated when it is.
@@ -11292,6 +11243,24 @@ DWORD WINAPI LyricsThreadProc(void*) {
         lastTitle = title;
         lastArtist = artist;
 
+        if (!fetchEnabled) {
+            // Fetching is off: publish the disabled state once for this
+            // track (the lyrics view turns it into a settings hint).
+            // The handled-track logic above idles later iterations.
+            {
+                std::lock_guard lock(g_stateMutex);
+                if (g_state.media.title == title && g_state.media.artist == artist) {
+                    LyricsSnapshot snap;
+                    snap.fetchDisabled = true;
+                    snap.matchedTitle = title;
+                    snap.matchedArtist = artist;
+                    g_state.lyrics = std::move(snap);
+                }
+            }
+            WaitForSingleObject(g_stopEvent, 1000);
+            continue;
+        }
+
         const LyricsCache::Keys cacheKeys = LyricsCache::BuildKeys(title, artist, album, endTicks);
         {
             LyricsSnapshot cached;
@@ -11313,16 +11282,6 @@ DWORD WINAPI LyricsThreadProc(void*) {
             g_state.lyrics.matchedArtist = artist;
         }
 
-        if (!fetchEnabled) {
-            // Online fetching off in settings: a cache miss stays empty
-            // and no provider is contacted for this track.
-            std::lock_guard lock(g_stateMutex);
-            if (g_state.media.title == title && g_state.media.artist == artist) {
-                g_state.lyrics = LyricsSnapshot{};
-            }
-            WaitForSingleObject(g_stopEvent, 1000);
-            continue;
-        }
         const int durationSec = endTicks > 0 ? static_cast<int>(endTicks / 10000000.0 + 0.5) : 0;
         Wh_Log(L"Lyrics: requesting %s - %s (attempt %d)", artist.c_str(), title.c_str(), failCount + 1);
 
@@ -11529,104 +11488,6 @@ void UpdateBatterySnapshot() {
     }
 }
 
-ULONGLONG FileTimeToUInt64(FILETIME ft) {
-    ULARGE_INTEGER value = {};
-    value.LowPart = ft.dwLowDateTime;
-    value.HighPart = ft.dwHighDateTime;
-    return value.QuadPart;
-}
-
-static PDH_HQUERY g_gpuQuery = NULL;
-static PDH_HCOUNTER g_gpuCounter = NULL;
-
-static void InitGpuQuery() {
-    if (g_gpuQuery == NULL) {
-        if (PdhOpenQueryW(NULL, 0, &g_gpuQuery) == ERROR_SUCCESS) {
-            PdhAddEnglishCounterW(g_gpuQuery, L"\\GPU Engine(*)\\Utilization Percentage", 0, &g_gpuCounter);
-            PdhCollectQueryData(g_gpuQuery);
-        }
-    }
-}
-
-static int GetGpuUsage() {
-    InitGpuQuery();
-    if (!g_gpuQuery || !g_gpuCounter) return 0;
-
-    PdhCollectQueryData(g_gpuQuery);
-
-    DWORD bufferSize = 0;
-    DWORD itemCount = 0;
-    PdhGetFormattedCounterArrayW(g_gpuCounter, PDH_FMT_DOUBLE, &bufferSize, &itemCount, NULL);
-
-    if (bufferSize > 0) {
-        std::vector<BYTE> buffer(bufferSize);
-        PDH_FMT_COUNTERVALUE_ITEM_W* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
-
-        if (PdhGetFormattedCounterArrayW(g_gpuCounter, PDH_FMT_DOUBLE, &bufferSize, &itemCount, items) == ERROR_SUCCESS) {
-            double total = 0;
-            for (DWORD i = 0; i < itemCount; i++) {
-                if (items[i].szName && wcsstr(items[i].szName, L"engtype_3D")) {
-                    total += items[i].FmtValue.doubleValue;
-                }
-            }
-            return ClampInt(static_cast<int>(total), 0, 100);
-        }
-    }
-    return 0;
-}
-
-static PDH_HQUERY g_netQuery = NULL;
-static PDH_HCOUNTER g_netUpCounter = NULL;
-static PDH_HCOUNTER g_netDownCounter = NULL;
-
-static void InitNetQuery() {
-    if (g_netQuery == NULL) {
-        if (PdhOpenQueryW(NULL, 0, &g_netQuery) == ERROR_SUCCESS) {
-            PdhAddEnglishCounterW(g_netQuery, L"\\Network Interface(*)\\Bytes Sent/sec", 0, &g_netUpCounter);
-            PdhAddEnglishCounterW(g_netQuery, L"\\Network Interface(*)\\Bytes Received/sec", 0, &g_netDownCounter);
-            PdhCollectQueryData(g_netQuery);
-        }
-    }
-}
-
-static void GetNetworkUsage(float& outUpMbps, float& outDownMbps) {
-    outUpMbps = 0.0f;
-    outDownMbps = 0.0f;
-    InitNetQuery();
-    if (!g_netQuery || !g_netUpCounter || !g_netDownCounter) return;
-
-    PdhCollectQueryData(g_netQuery);
-
-    auto getSum = [](PDH_HCOUNTER counter) -> double {
-        DWORD bufferSize = 0;
-        DWORD itemCount = 0;
-        PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &bufferSize, &itemCount, NULL);
-        if (bufferSize > 0) {
-            std::vector<BYTE> buffer(bufferSize);
-            PDH_FMT_COUNTERVALUE_ITEM_W* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
-            if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &bufferSize, &itemCount, items) == ERROR_SUCCESS) {
-                double total = 0;
-                for (DWORD i = 0; i < itemCount; i++) {
-                    if (items[i].szName) {
-                        if (wcsstr(items[i].szName, L"Loopback") == nullptr) {
-                            total += items[i].FmtValue.doubleValue;
-                        }
-                    }
-                }
-                return total;
-            }
-        }
-        return 0.0;
-    };
-
-    // Bytes to Mbps
-    outUpMbps = static_cast<float>(getSum(g_netUpCounter) * 8.0 / 1000000.0);
-    outDownMbps = static_cast<float>(getSum(g_netDownCounter) * 8.0 / 1000000.0);
-}
-
-// ---- Endpoint volume notifications ----
-// Event-driven rather than polled: a 1s poll turned a held volume key into
-// one visible step per second.
 void ApplyVolumeReading(float level, bool muted, bool canSurface) {
     const int percent = ClampInt(static_cast<int>(level * 100.0f + 0.5f), 0, 100);
 
@@ -11830,95 +11691,6 @@ void UnbindVolumeEndpoint() {
     g_volumeEndpointStale = true;
 }
 
-void UpdateSystemSnapshot(bool includeGpuStats, bool includeNetStats,
-                          bool includeDiskAndForeground) {
-    SystemSnapshot next;
-    {
-        std::lock_guard lock(g_stateMutex);
-        next = g_state.system;
-        next.charging = g_state.system.charging;
-    }
-
-    // GPU/network sampling is comparatively expensive (the GPU counter in
-    // particular enumerates every GPU engine instance across every process
-    // using the GPU), so only sample them when something on screen is
-    // actually displaying them. Otherwise just carry the last sampled
-    // value forward (already done via `next = g_state.system` above).
-    if (includeGpuStats) {
-        next.gpuPercent = GetGpuUsage();
-    }
-    if (includeNetStats) {
-        GetNetworkUsage(next.netUpMbps, next.netDownMbps);
-    }
-
-    MEMORYSTATUSEX memory = {};
-    memory.dwLength = sizeof(memory);
-    if (GlobalMemoryStatusEx(&memory)) {
-        next.memoryPercent = static_cast<int>(memory.dwMemoryLoad);
-        next.memoryTotalGB = static_cast<float>(memory.ullTotalPhys) / (1024.0f * 1024.0f * 1024.0f);
-        next.memoryUsedGB = next.memoryTotalGB - static_cast<float>(memory.ullAvailPhys) / (1024.0f * 1024.0f * 1024.0f);
-    }
-
-    // The disk query and the foreground-window walk are only consumed by the
-    // Hardware tab, so they follow the same visibility gate as GPU/net.
-    if (includeDiskAndForeground) {
-        ULARGE_INTEGER freeBytesAvailable = {};
-        ULARGE_INTEGER totalBytes = {};
-        ULARGE_INTEGER totalFreeBytes = {};
-        if (GetDiskFreeSpaceExW(L"C:\\", &freeBytesAvailable, &totalBytes, &totalFreeBytes) &&
-            totalBytes.QuadPart > 0) {
-            next.diskFreePercent = ClampInt(
-                static_cast<int>(totalFreeBytes.QuadPart * 100 / totalBytes.QuadPart), 0, 100);
-        }
-
-        HWND foreground = GetForegroundWindow();
-        if (foreground && foreground != g_hwnd) {
-            wchar_t title[96] = {};
-            GetWindowTextW(foreground, title, ARRAYSIZE(title));
-            if (!IsIgnorableForegroundWindow(foreground, title)) {
-                next.foregroundTitle = title;
-                if (next.foregroundTitle.size() > 42) {
-                    next.foregroundTitle.resize(42);
-                    next.foregroundTitle += L"...";
-                }
-
-            } else {
-                next.foregroundTitle.clear();
-            }
-        }
-    }
-
-    FILETIME idle = {};
-    FILETIME kernel = {};
-    FILETIME user = {};
-    if (GetSystemTimes(&idle, &kernel, &user)) {
-        const ULONGLONG idleNow = FileTimeToUInt64(idle);
-        const ULONGLONG kernelNow = FileTimeToUInt64(kernel);
-        const ULONGLONG userNow = FileTimeToUInt64(user);
-        const ULONGLONG idlePrev = FileTimeToUInt64(g_prevIdleTime);
-        const ULONGLONG kernelPrev = FileTimeToUInt64(g_prevKernelTime);
-        const ULONGLONG userPrev = FileTimeToUInt64(g_prevUserTime);
-
-        const ULONGLONG total = (kernelNow - kernelPrev) + (userNow - userPrev);
-        const ULONGLONG idleDelta = idleNow - idlePrev;
-        if (total > 0 && kernelPrev != 0) {
-            next.cpuPercent = ClampInt(static_cast<int>((total - idleDelta) * 100 / total), 0, 100);
-        }
-
-        g_prevIdleTime = idle;
-        g_prevKernelTime = kernel;
-        g_prevUserTime = user;
-    }
-
-    std::lock_guard lock(g_stateMutex);
-    // Volume is owned by ApplyVolumeReading and may have moved since `next` was copied.
-    next.volumePercent = g_state.system.volumePercent;
-    next.volumeMuted = g_state.system.volumeMuted;
-    next.volumeScalar = g_state.system.volumeScalar;
-    g_state.system = next;
-    g_state.muted = next.volumeMuted;
-}
-
 // Built-in panel brightness (0-100), or -1 when there is no such panel (desktops)
 // or the query fails. Same IOCTL the Windows brightness slider uses, so no WMI.
 int ReadPanelBrightness(bool onAc) {
@@ -11997,195 +11769,11 @@ void UpdateBrightnessSnapshot() {
     g_brightnessInitialized = true;
 }
 
-// ---- Privacy indicator helpers ----
-std::wstring CleanActiveAppName(const std::wstring& raw) {
-    std::wstring name;
-    size_t hashPos = raw.rfind(L'#');
-    if (hashPos != std::wstring::npos) {
-        name = raw.substr(hashPos + 1);
-        if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".exe") == 0) {
-            name.resize(name.size() - 4);
-        }
-    } else {
-        size_t underPos = raw.find(L'_');
-        name = (underPos != std::wstring::npos) ? raw.substr(0, underPos) : raw;
-        if (name.rfind(L"Microsoft.", 0) == 0) name = name.substr(10);
-        if (name.rfind(L"Windows.", 0) == 0) name = name.substr(8);
-        else if (name.rfind(L"Windows", 0) == 0 && name.size() > 7) name = name.substr(7);
-    }
-    std::wstring lower = ToLowerCopy(name);
-    if (lower == L"msedge") return L"Microsoft Edge";
-    if (lower == L"chrome") return L"Google Chrome";
-    if (lower == L"brave") return L"Brave";
-    if (lower == L"firefox") return L"Firefox";
-    if (lower == L"discord") return L"Discord";
-    if (lower == L"zoom") return L"Zoom";
-    if (lower == L"obs64" || lower == L"obs32" || lower == L"obs") return L"OBS Studio";
-    if (lower == L"teams") return L"Microsoft Teams";
-    if (lower == L"skype") return L"Skype";
-    if (lower == L"audacity") return L"Audacity";
-    if (lower == L"fl64" || lower == L"fl") return L"FL Studio";
-    if (lower == L"ciscocollabhost") return L"Webex";
-    return name;
-}
-
-// Reads a REG_QWORD, returning false when the value is absent or is not a
-// well-formed 64-bit quantity. The previous code read straight into a uint64_t
-// without checking the type or size, so a shorter value could leave the high
-// bytes untouched and fake a zero timestamp.
-bool ReadRegQword(HKEY key, const wchar_t* name, uint64_t* out) {
-    DWORD type = 0;
-    uint64_t value = 0;
-    DWORD dataSize = sizeof(value);
-    if (RegQueryValueExW(key, name, nullptr, &type,
-                         reinterpret_cast<LPBYTE>(&value), &dataSize) != ERROR_SUCCESS) {
-        return false;
-    }
-    if (type != REG_QWORD || dataSize != sizeof(value)) {
-        return false;
-    }
-    *out = value;
-    return true;
-}
-
-// A ConsentStore entry counts as in-use only when Windows has recorded a start
-// and has not yet recorded a stop. Testing LastUsedTimeStop == 0 on its own
-// also matched entries that had never been used at all (both timestamps zero),
-// which is what left the microphone dot lit permanently for some users even
-// though Windows' own privacy indicator showed nothing in use.
-bool ConsentStoreEntryInUse(HKEY key) {
-    uint64_t stopTime = 0;
-    if (!ReadRegQword(key, L"LastUsedTimeStop", &stopTime) || stopTime != 0) {
-        return false;
-    }
-
-    uint64_t startTime = 0;
-    if (ReadRegQword(key, L"LastUsedTimeStart", &startTime)) {
-        return startTime != 0;
-    }
-
-    // Stop says "not stopped" but there is no readable start timestamp. This is
-    // the shape of a never-used entry, so it is reported as not in use, but log
-    // it once: if some Windows build stores these differently it would otherwise
-    // be an indicator that silently stops working with nothing to explain it.
-    static std::atomic<bool> loggedMissingStart{false};
-    if (!loggedMissingStart.exchange(true)) {
-        Wh_Log(L"Privacy indicator: a ConsentStore entry has LastUsedTimeStop=0 but no "
-               L"readable REG_QWORD LastUsedTimeStart; treating it as not in use.");
-    }
-    return false;
-}
-
-bool IsDeviceActiveViaRegistry(const wchar_t* capability, std::wstring* outAppName = nullptr) {
-    bool isActive = false;
-    std::wstring basePath = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\";
-    basePath += capability;
-
-    auto CheckSubkeys = [&](HKEY hKeyParent) -> bool {
-        constexpr REGSAM kSam = KEY_READ | KEY_WOW64_64KEY;
-        DWORD index = 0;
-        wchar_t subKeyName[256];
-        DWORD nameLen = ARRAYSIZE(subKeyName);
-        while (RegEnumKeyExW(hKeyParent, index, subKeyName, &nameLen, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS) {
-            HKEY hSub;
-            if (RegOpenKeyExW(hKeyParent, subKeyName, 0, kSam, &hSub) == ERROR_SUCCESS) {
-                if (_wcsicmp(subKeyName, L"NonPackaged") == 0) {
-                    DWORD npIndex = 0;
-                    wchar_t npSubKeyName[256];
-                    DWORD npNameLen = ARRAYSIZE(npSubKeyName);
-                    while (RegEnumKeyExW(hSub, npIndex, npSubKeyName, &npNameLen, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS) {
-                        HKEY hNpSub;
-                        if (RegOpenKeyExW(hSub, npSubKeyName, 0, kSam, &hNpSub) == ERROR_SUCCESS) {
-                            if (ConsentStoreEntryInUse(hNpSub)) {
-                                if (outAppName && outAppName->empty()) {
-                                    *outAppName = CleanActiveAppName(npSubKeyName);
-                                }
-                                RegCloseKey(hNpSub);
-                                RegCloseKey(hSub);
-                                return true;
-                            }
-                            RegCloseKey(hNpSub);
-                        }
-                        npIndex++;
-                        npNameLen = ARRAYSIZE(npSubKeyName);
-                    }
-                } else {
-                    if (ConsentStoreEntryInUse(hSub)) {
-                        if (outAppName && outAppName->empty()) {
-                            *outAppName = CleanActiveAppName(subKeyName);
-                        }
-                        RegCloseKey(hSub);
-                        return true;
-                    }
-                }
-                RegCloseKey(hSub);
-            }
-            index++;
-            nameLen = ARRAYSIZE(subKeyName);
-        }
-        return false;
-    };
-
-    HKEY hKey;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, basePath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS) {
-        isActive = CheckSubkeys(hKey);
-        RegCloseKey(hKey);
-    }
-
-    if (!isActive) {
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, basePath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS) {
-            isActive = CheckSubkeys(hKey);
-            RegCloseKey(hKey);
-        }
-    }
-
-    return isActive;
-}
-
-bool IsMicrophoneActive(std::wstring* outAppName = nullptr) {
-    return IsDeviceActiveViaRegistry(L"microphone", outAppName);
-}
-
-bool IsCameraActive(std::wstring* outAppName = nullptr) {
-    return IsDeviceActiveViaRegistry(L"webcam", outAppName);
-}
-
 void UpdateProgressSnapshot() {
     const int progress = Wh_GetIntValue(L"ProgressPercent", -1);
     std::lock_guard lock(g_stateMutex);
     g_state.progress.active = progress >= 0 && progress <= 100;
     g_state.progress.percent = ClampInt(progress, 0, 100);
-}
-
-void UpdatePrivacyIndicators() {
-    const Settings settings = GetSettingsCopy();
-    std::wstring micApp;
-    std::wstring camApp;
-    const bool mic = (settings.privacyDots && settings.privacyDotsMic) ? IsMicrophoneActive(&micApp) : false;
-    const bool cam = (settings.privacyDots && settings.privacyDotsCam) ? IsCameraActive(&camApp) : false;
-    std::lock_guard lock(g_stateMutex);
-    g_state.system.micActive = mic;
-    g_state.system.cameraActive = cam;
-    g_state.system.micApp = micApp;
-    g_state.system.cameraApp = camApp;
-}
-
-// The ConsentStore registry walk in the mic/cam checks can take several ms and
-// used to run on the render thread every 2 s, where it showed up as a hitch
-// mid-animation. This thread publishes the same g_state fields on the same
-// cadence instead. While the island is parked or hidden the dots cannot be
-// seen, so the scan is skipped entirely (settings toggles still take effect
-// within one interval after the island returns).
-DWORD WINAPI PrivacyThreadProc(void*) {
-    UpdatePrivacyIndicators();
-    while (WaitForSingleObject(g_stopEvent, 2000) == WAIT_TIMEOUT) {
-        if (g_autoHiddenParked.load(std::memory_order_relaxed) ||
-            g_manuallyHidden.load(std::memory_order_relaxed)) {
-            continue;
-        }
-        UpdatePrivacyIndicators();
-    }
-    return 0;
 }
 
 std::wstring ReadClipboardText(HWND hwnd, size_t maxChars = std::wstring::npos) {
@@ -12796,9 +12384,7 @@ int LookupRowAtContentPoint(const MediaContentPoint& pt, int rowCount, bool head
 // the network when the hotkey is pressed, only if it is a short word or phrase, and
 // it is never written to the log or to disk.
 //
-// Adding a source later = write one function with the signature
-//     Outcome LookupXxx(const std::wstring& query, Result* out)
-// and add one line to LookupText().
+// Quick Lookup is AI-only (LookupAi); LookupText() is the single entry point.
 
 // Wikimedia asks API clients to send a descriptive User-Agent with contact info.
 constexpr wchar_t kLookupUserAgent[] =
@@ -12882,8 +12468,8 @@ HttpResult HttpPostJson(const HttpEndpoint& ep, const std::wstring& path,
     if (!hSession) {
         return result;
     }
-    // AI answers can take a few seconds, so the receive timeout is longer than
-    // the dictionary calls; connect/send timeouts stay short.
+    // AI answers can take a few seconds, so the receive timeout is long;
+    // connect/send timeouts stay short.
     WinHttpSetTimeouts(hSession, 10000, 10000, 30000, 60000);
     HINTERNET hConnect = WinHttpConnect(hSession, ep.host.c_str(), ep.port, 0);
     if (hConnect) {
@@ -12946,21 +12532,16 @@ constexpr double kPanelIdleSeconds = 25.0;       // panel closes this long after
 constexpr double kResultSeconds = kPanelIdleSeconds;
 constexpr double kMessageSeconds = kPanelIdleSeconds;
 constexpr size_t kRecentCapacity = 12;
-constexpr double kLoadingTimeoutSeconds = 30.0;  // upper bound for "Looking up..."
 // AI endpoints (especially reasoning models) routinely take longer than half a
 // minute; the panel has to stay on "Looking up..." until the answer is in.
 constexpr double kAiLoadingTimeoutSeconds = 90.0;
 constexpr size_t kMaxQueryChars = 240;           // longer text is never sent anywhere
-constexpr size_t kMaxBodyChars = 360;            // pre-cap on a definition
-constexpr size_t kMaxExtractSentences = 3;
-constexpr size_t kMaxExtractChars = 320;
 constexpr size_t kCacheCapacity = 40;
 
 struct Result {
     std::wstring title;
     std::wstring subtitle;
     std::wstring body;
-    std::wstring example;
     std::wstring source;
     // Why the lookup failed, in words the user can do something about. Only
     // filled in when the outcome is Failed, and never cached.
@@ -13036,136 +12617,6 @@ std::wstring ClipToChars(std::wstring text, size_t maxChars) {
     return text;
 }
 
-std::wstring TitleCase(std::wstring text) {
-    bool wordStart = true;
-    for (wchar_t& c : text) {
-        if (c == L' ') {
-            wordStart = true;
-        } else {
-            if (wordStart) {
-                c = static_cast<wchar_t>(towupper(c));
-            }
-            wordStart = false;
-        }
-    }
-    return text;
-}
-
-bool IsSentenceCloser(wchar_t c) {
-    return c == L'"' || c == L'\'' || c == L')' || c == L'\u201d' || c == L'\u2019';
-}
-
-// A '.', '!' or '?' ends a sentence only when whitespace and then a capital, digit
-// or opening quote follow, and (for '.') the word before it isn't an initial or a
-// common abbreviation. Good enough for encyclopedia text, not a full tokenizer.
-bool IsSentenceEnd(const std::wstring& t, size_t i) {
-    const wchar_t c = t[i];
-    if (c != L'.' && c != L'!' && c != L'?') {
-        return false;
-    }
-    size_t j = i + 1;
-    while (j < t.size() && IsSentenceCloser(t[j])) {
-        ++j;
-    }
-    if (j >= t.size()) {
-        return true;
-    }
-    if (!iswspace(t[j])) {
-        return false;
-    }
-    while (j < t.size() && iswspace(t[j])) {
-        ++j;
-    }
-    if (j >= t.size()) {
-        return true;
-    }
-    if (!(iswupper(t[j]) || iswdigit(t[j]) || t[j] == L'"' || t[j] == L'\u201c' || t[j] == L'(')) {
-        return false;
-    }
-    if (c != L'.') {
-        return true;
-    }
-
-    size_t s = i;
-    while (s > 0 && iswalpha(t[s - 1])) {
-        --s;
-    }
-    const std::wstring word = ToLowerCopy(t.substr(s, i - s));
-    if (word.size() == 1) {
-        return false;  // initials: "J. R. R. Tolkien"
-    }
-    static const wchar_t* const kAbbrev[] = {
-        L"mr", L"mrs", L"ms", L"dr", L"prof", L"st", L"jr", L"sr", L"vs", L"inc", L"ltd",
-        L"co", L"no", L"ca", L"approx", L"mt", L"gen", L"col", L"lt", L"sgt", L"rev", L"fig", L"vol"};
-    for (const wchar_t* abbrev : kAbbrev) {
-        if (word == abbrev) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// First `maxSentences` sentences, but stops early rather than exceed maxChars
-// (the first sentence is always kept, clipped if it alone is too long).
-std::wstring FirstSentences(const std::wstring& text, size_t maxSentences, size_t maxChars) {
-    size_t sentences = 0;
-    size_t acceptedEnd = 0;
-    for (size_t i = 0; i < text.size() && sentences < maxSentences; ++i) {
-        if (!IsSentenceEnd(text, i)) {
-            continue;
-        }
-        size_t end = i + 1;
-        while (end < text.size() && IsSentenceCloser(text[end])) {
-            ++end;
-        }
-        if (sentences > 0 && end > maxChars) {
-            break;
-        }
-        acceptedEnd = end;
-        ++sentences;
-        i = end - 1;
-    }
-    if (acceptedEnd == 0) {
-        acceptedEnd = text.size();  // no sentence boundary found: use it all, clipped
-    }
-    std::wstring out = text.substr(0, acceptedEnd);
-    while (!out.empty() && iswspace(out.back())) {
-        out.pop_back();
-    }
-    return ClipToChars(out, maxChars);
-}
-
-// ---- JSON helper (same string-find style as the lyrics code) --------------------
-// Returns the balanced {...} object that starts at `open`, string- and escape-aware.
-std::string BalancedObjectAt(const std::string& json, size_t open) {
-    int depth = 0;
-    bool inString = false;
-    bool escaped = false;
-    for (size_t i = open; i < json.size(); ++i) {
-        const char c = json[i];
-        if (inString) {
-            if (escaped) {
-                escaped = false;
-            } else if (c == '\\') {
-                escaped = true;
-            } else if (c == '"') {
-                inString = false;
-            }
-            continue;
-        }
-        if (c == '"') {
-            inString = true;
-        } else if (c == '{') {
-            ++depth;
-        } else if (c == '}') {
-            if (--depth == 0) {
-                return json.substr(open, i - open + 1);
-            }
-        }
-    }
-    return std::string();
-}
-
 // ---- in-memory cache (session only, MRU at the back) ----------------------------
 struct CacheEntry {
     std::wstring key;
@@ -13209,336 +12660,6 @@ void CacheStore(const std::wstring& key, bool found, const Result& result) {
     while (cache.size() > kCacheCapacity) {
         cache.erase(cache.begin());
     }
-}
-
-// ---- source 1: dictionary (single words) ----------------------------------------
-// https://api.dictionaryapi.dev/api/v2/entries/en/<word>
-// Shape: [{"word":..,"phonetic":..,"phonetics":[{"text":..}],
-//          "meanings":[{"partOfSpeech":..,"definitions":[{"definition":..,"example":..}]}]}]
-Outcome LookupDictionary(const std::wstring& word, Result* out) {
-    const std::wstring path =
-        L"/api/v2/entries/en/" + AsciiToWide(UrlEncodeComponent(ToLowerCopy(word)));
-    const HttpResult res = HttpGetEx(L"api.dictionaryapi.dev", path.c_str(), true, kLookupUserAgent);
-    if (!res.IsDefinitive()) {
-        return Outcome::Failed;
-    }
-    if (res.status != 200) {
-        return Outcome::NotFound;
-    }
-
-    const std::vector<std::string> entries = SplitJsonObjectArray(res.body);
-    if (entries.empty()) {
-        return Outcome::NotFound;
-    }
-    const std::string& entry = entries.front();
-
-    std::string wordRaw, phoneticRaw;
-    ExtractJsonStringField(entry, "word", &wordRaw);
-    if (!ExtractJsonStringField(entry, "phonetic", &phoneticRaw) || phoneticRaw.empty()) {
-        phoneticRaw.clear();
-        ExtractJsonStringField(entry, "text", &phoneticRaw);  // first phonetics[].text
-    }
-
-    // First meaning's part of speech, then the first definition object after it.
-    const size_t meaningsPos = entry.find("\"meanings\":[");
-    if (meaningsPos == std::string::npos) {
-        return Outcome::NotFound;
-    }
-    std::string posRaw;
-    const size_t posKey = entry.find("\"partOfSpeech\":\"", meaningsPos);
-    if (posKey != std::string::npos) {
-        ExtractJsonStringField(entry.substr(posKey), "partOfSpeech", &posRaw);
-    }
-    const size_t defKey =
-        entry.find("\"definition\":\"", posKey != std::string::npos ? posKey : meaningsPos);
-    if (defKey == std::string::npos) {
-        return Outcome::NotFound;
-    }
-
-    // Bound the search to this one definition object so a later definition's
-    // "example" is never attributed to the first one.
-    const size_t defOpen = entry.rfind('{', defKey);
-    const std::string defObject = defOpen != std::string::npos ? BalancedObjectAt(entry, defOpen)
-                                                               : entry.substr(defKey);
-    std::string defRaw, exampleRaw;
-    ExtractJsonStringField(defObject, "definition", &defRaw);
-    ExtractJsonStringField(defObject, "example", &exampleRaw);
-
-    const std::wstring definition = CollapseWhitespace(JsonStringUnescape(defRaw));
-    if (definition.empty()) {
-        return Outcome::NotFound;
-    }
-
-    Result r;
-    r.title = CollapseWhitespace(JsonStringUnescape(wordRaw));
-    if (r.title.empty()) {
-        r.title = word;
-    }
-    r.subtitle = CollapseWhitespace(JsonStringUnescape(phoneticRaw));
-    const std::wstring pos = CollapseWhitespace(JsonStringUnescape(posRaw));
-    if (!pos.empty()) {
-        if (!r.subtitle.empty()) {
-            r.subtitle += L"  \u00b7  ";
-        }
-        r.subtitle += pos;
-    }
-    r.body = ClipToChars(definition, kMaxBodyChars);
-    const std::wstring example = CollapseWhitespace(JsonStringUnescape(exampleRaw));
-    if (!example.empty()) {
-        r.example = L"\u201c" + ClipToChars(example, 200) + L"\u201d";
-    }
-    r.source = L"Dictionary";
-    *out = std::move(r);
-    return Outcome::Found;
-}
-
-// ---- source 2: Wikipedia summary (phrases, or words the dictionary lacks) ---------
-// https://en.wikipedia.org/api/rest_v1/page/summary/<title>
-// Titles are case-sensitive after the first letter, so a miss is retried once in
-// Title Case ("machine learning" -> "Machine Learning").
-Outcome LookupWikipedia(const std::wstring& query, Result* out) {
-    const std::wstring candidates[2] = {query, TitleCase(query)};
-    Outcome outcome = Outcome::NotFound;
-
-    for (int i = 0; i < 2; ++i) {
-        if (i == 1 && candidates[1] == candidates[0]) {
-            break;
-        }
-        std::wstring title = candidates[i];
-        std::replace(title.begin(), title.end(), L' ', L'_');
-        const std::wstring path =
-            L"/api/rest_v1/page/summary/" + AsciiToWide(UrlEncodeComponent(title));
-
-        const HttpResult res = HttpGetEx(L"en.wikipedia.org", path.c_str(), true, kLookupUserAgent);
-        if (!res.IsDefinitive()) {
-            return Outcome::Failed;
-        }
-        if (res.status != 200) {
-            continue;  // 404: try the next spelling
-        }
-
-        std::string extractRaw, titleRaw, descRaw;
-        if (!ExtractJsonStringField(res.body, "extract", &extractRaw) || extractRaw.empty()) {
-            continue;
-        }
-        ExtractJsonStringField(res.body, "title", &titleRaw);
-        ExtractJsonStringField(res.body, "description", &descRaw);
-
-        const std::wstring extract = CollapseWhitespace(JsonStringUnescape(extractRaw));
-        if (extract.empty()) {
-            continue;
-        }
-
-        Result r;
-        r.title = CollapseWhitespace(JsonStringUnescape(titleRaw));
-        if (r.title.empty()) {
-            r.title = query;
-        }
-        r.subtitle = CollapseWhitespace(JsonStringUnescape(descRaw));
-        r.body = FirstSentences(extract, kMaxExtractSentences, kMaxExtractChars);
-        r.source = L"Wikipedia";
-        *out = std::move(r);
-        return Outcome::Found;
-    }
-    return outcome;
-}
-
-// ---- source 3: Wiktionary (primary dictionary) --------------------------------------
-// https://en.wiktionary.org/api/rest_v1/page/definition/<word>
-// Shape: {"en":[{"partOfSpeech":"Noun","language":"English","definitions":[
-//          {"definition":"<html>","parsedExamples":[{"example":"<html>"}]}, ...]}, ...],
-//         "fr":[...], ...}
-// Definitions come back as HTML, so tags are stripped and entities decoded.
-
-// Removes <tags>, decodes common HTML entities, collapses whitespace.
-std::wstring StripHtml(const std::wstring& in) {
-    std::wstring noTags;
-    noTags.reserve(in.size());
-    bool inTag = false;
-    for (wchar_t c : in) {
-        if (c == L'<') {
-            inTag = true;
-            continue;
-        }
-        if (c == L'>' && inTag) {
-            inTag = false;
-            continue;
-        }
-        if (!inTag) {
-            noTags.push_back(c);
-        }
-    }
-
-    std::wstring decoded;
-    decoded.reserve(noTags.size());
-    for (size_t i = 0; i < noTags.size(); ++i) {
-        if (noTags[i] == L'&') {
-            const size_t semi = noTags.find(L';', i);
-            if (semi != std::wstring::npos && semi - i <= 9) {
-                const std::wstring ent = noTags.substr(i + 1, semi - i - 1);
-                wchar_t rep = 0;
-                if (ent == L"amp") rep = L'&';
-                else if (ent == L"lt") rep = L'<';
-                else if (ent == L"gt") rep = L'>';
-                else if (ent == L"quot") rep = L'"';
-                else if (ent == L"apos") rep = L'\'';
-                else if (ent == L"nbsp") rep = L' ';
-                else if (ent.size() > 1 && ent[0] == L'#') {
-                    const unsigned long code =
-                        (ent[1] == L'x' || ent[1] == L'X')
-                            ? wcstoul(ent.c_str() + 2, nullptr, 16)
-                            : wcstoul(ent.c_str() + 1, nullptr, 10);
-                    if (code > 0 && code < 0x10000 && !(code >= 0xD800 && code <= 0xDFFF)) {
-                        rep = static_cast<wchar_t>(code);
-                    }
-                }
-                if (rep) {
-                    decoded.push_back(rep);
-                    i = semi;
-                    continue;
-                }
-            }
-        }
-        decoded.push_back(noTags[i]);
-    }
-    return CollapseWhitespace(decoded);
-}
-
-// Reads the "en" section of a Wiktionary definition response.
-bool ParseWiktionaryEnglish(const std::string& body, const std::wstring& title, Result* out) {
-    const size_t enKey = body.find("\"en\":[");
-    if (enKey == std::string::npos) {
-        return false;  // the word exists, but only in other languages
-    }
-
-    auto skipSeparators = [](const std::string& s, size_t p) {
-        while (p < s.size() && (s[p] == ' ' || s[p] == ',' || s[p] == '\n' ||
-                                s[p] == '\r' || s[p] == '\t')) {
-            ++p;
-        }
-        return p;
-    };
-
-    std::vector<std::wstring> partsOfSpeech;
-    std::vector<std::wstring> definitions;
-    std::wstring example;
-
-    size_t p = enKey + 6;  // just past  "en":[
-    while (p < body.size()) {
-        p = skipSeparators(body, p);
-        if (p >= body.size() || body[p] != '{') {
-            break;
-        }
-        const std::string block = BalancedObjectAt(body, p);
-        if (block.empty()) {
-            break;
-        }
-        p += block.size();
-
-        std::string posRaw;
-        ExtractJsonStringField(block, "partOfSpeech", &posRaw);
-        const std::wstring pos = ToLowerCopy(CollapseWhitespace(JsonStringUnescape(posRaw)));
-        if (!pos.empty() && partsOfSpeech.size() < 3 &&
-            std::find(partsOfSpeech.begin(), partsOfSpeech.end(), pos) == partsOfSpeech.end()) {
-            partsOfSpeech.push_back(pos);
-        }
-
-        // Definitions are taken from the first part of speech only.
-        if (!definitions.empty()) {
-            continue;
-        }
-        const size_t defsKey = block.find("\"definitions\":[");
-        if (defsKey == std::string::npos) {
-            continue;
-        }
-        size_t q = defsKey + 15;  // just past  "definitions":[
-        while (q < block.size() && definitions.size() < 3) {
-            q = skipSeparators(block, q);
-            if (q >= block.size() || block[q] != '{') {
-                break;
-            }
-            const std::string defObj = BalancedObjectAt(block, q);
-            if (defObj.empty()) {
-                break;
-            }
-            q += defObj.size();
-
-            std::string defRaw;
-            if (!ExtractJsonStringField(defObj, "definition", &defRaw)) {
-                continue;
-            }
-            const std::wstring text = StripHtml(JsonStringUnescape(defRaw));
-            if (text.empty()) {
-                continue;
-            }
-            definitions.push_back(text);
-
-            // Only the first definition's example is shown.
-            if (definitions.size() == 1) {
-                std::string exRaw;
-                if (ExtractJsonStringField(defObj, "example", &exRaw)) {
-                    example = StripHtml(JsonStringUnescape(exRaw));
-                }
-            }
-        }
-    }
-
-    if (definitions.empty()) {
-        return false;
-    }
-
-    Result r;
-    r.title = title;
-    for (size_t i = 0; i < partsOfSpeech.size(); ++i) {
-        if (i > 0) {
-            r.subtitle += L"  \u00b7  ";
-        }
-        r.subtitle += partsOfSpeech[i];
-    }
-
-    std::wstring bodyText;
-    for (size_t i = 0; i < definitions.size(); ++i) {
-        if (i > 0) {
-            bodyText += L"\n";
-        }
-        if (definitions.size() > 1) {
-            bodyText += std::to_wstring(i + 1) + L". ";
-        }
-        bodyText += ClipToChars(definitions[i], 170);
-    }
-    r.body = ClipToChars(bodyText, kMaxBodyChars);
-
-    if (!example.empty()) {
-        r.example = L"\u201c" + ClipToChars(example, 200) + L"\u201d";
-    }
-    r.source = L"Wiktionary";
-    *out = std::move(r);
-    return true;
-}
-
-// Titles are case-sensitive, so lowercase is tried first, then the text as typed.
-Outcome LookupWiktionary(const std::wstring& word, Result* out) {
-    const std::wstring lower = ToLowerCopy(word);
-    const std::wstring candidates[2] = {lower, word};
-
-    for (int i = 0; i < 2; ++i) {
-        if (i == 1 && candidates[1] == candidates[0]) {
-            break;
-        }
-        const std::wstring path = L"/api/rest_v1/page/definition/" +
-                                  AsciiToWide(UrlEncodeComponent(candidates[i]));
-        const HttpResult res = HttpGetEx(L"en.wiktionary.org", path.c_str(), true, kLookupUserAgent);
-        if (!res.IsDefinitive()) {
-            return Outcome::Failed;  // timeout / 429 / 5xx: never cached as "not found"
-        }
-        if (res.status != 200) {
-            continue;  // 404: try the next spelling
-        }
-        if (ParseWiktionaryEnglish(res.body, candidates[i], out)) {
-            return Outcome::Found;
-        }
-    }
-    return Outcome::NotFound;
 }
 
 // ---- AI source: OpenAI-compatible /chat/completions -------------------------------
@@ -13761,7 +12882,7 @@ Outcome LookupAi(const std::wstring& query, const Settings& settings, Result* ou
 
     const std::wstring system =
         settings.lookupSystemPrompt.empty()
-            ? L"You are a concise dictionary and answer engine. Answer in one to three short, "
+            ? L"You are a concise answer engine. Answer in one to three short, "
               L"plain sentences. Reply with plain text only: no markdown, no bullet points, no "
               L"URLs, no citations."
             : settings.lookupSystemPrompt;
@@ -13829,35 +12950,9 @@ Outcome LookupAi(const std::wstring& query, const Settings& settings, Result* ou
 }
 
 // ---- router -----------------------------------------------------------------------
-// AI mode: the configured OpenAI-compatible endpoint, nothing else.
-// Dictionary mode: single words Wiktionary -> dictionaryapi.dev -> Wikipedia;
-// phrases Wikipedia -> Wiktionary (idioms like "kick the bucket").
-// To add a source: write LookupXxx() above and add one attempt() line below.
+// Quick Lookup is AI-only: the configured OpenAI-compatible endpoint.
 Outcome LookupText(const std::wstring& query, const Settings& settings, Result* out) {
-    if (settings.lookupUseAi) {
-        return LookupAi(query, settings, out);
-    }
-
-    const bool singleWord = query.find(L' ') == std::wstring::npos;
-
-    bool anyFailed = false;
-    auto attempt = [&](Outcome outcome) -> bool {
-        if (outcome == Outcome::Found) return true;
-        if (outcome == Outcome::Failed) anyFailed = true;
-        return false;
-    };
-
-    if (singleWord) {
-        if (attempt(LookupWiktionary(query, out))) return Outcome::Found;
-        if (attempt(LookupDictionary(query, out))) return Outcome::Found;
-        if (attempt(LookupWikipedia(query, out))) return Outcome::Found;
-    } else {
-        if (attempt(LookupWikipedia(query, out))) return Outcome::Found;
-        if (attempt(LookupWiktionary(query, out))) return Outcome::Found;
-    }
-
-    // "Nothing there" is only cacheable if every source gave a definite answer.
-    return anyFailed ? Outcome::Failed : Outcome::NotFound;
+    return LookupAi(query, settings, out);
 }
 
 // ---- publishing ---------------------------------------------------------------------
@@ -13871,13 +12966,12 @@ void FillSnapshot(LookupSnapshot& lk, const std::wstring& query, bool found, con
         lk.title = r->title;
         lk.subtitle = r->subtitle;
         lk.body = r->body;
-        lk.example = r->example;
         lk.source = r->source;
         lk.expiresAt = now + kResultSeconds;
     } else {
         lk.status = LookupStatus::NoResult;
-        // Only the configured-source errors carry a reason; a dictionary miss
-        // stays the plain "No result found".
+        // Only failures with a reason carry one; a plain miss stays the
+        // flat "No result found".
         if (r) {
             lk.message = r->error;
         }
@@ -14051,7 +13145,7 @@ void SubmitLookup(const std::wstring& rawText) {
 
     // A remote endpoint with no key set is a configuration mistake, not a lookup:
     // say so straight away instead of spending a request on a guaranteed 401.
-    if (lookupSettings.lookupUseAi && lookupSettings.lookupApiKey.empty()) {
+    if (lookupSettings.lookupApiKey.empty()) {
         HttpEndpoint ep;
         if (ParseHttpEndpoint(lookupSettings.lookupBaseUrl, &ep)) {
             const std::wstring host = ToLowerCopy(ep.host);
@@ -14088,11 +13182,10 @@ void SubmitLookup(const std::wstring& rawText) {
     }
 
     snap.status = LookupStatus::Loading;
-    // An AI answer can take far longer than a dictionary hit. When the panel gave
-    // up after 30 s the reply arrived later and was thrown away, which is why a
-    // working endpoint looked dead.
-    snap.expiresAt = now + (lookupSettings.lookupUseAi ? QuickLookup::kAiLoadingTimeoutSeconds
-                                                       : QuickLookup::kLoadingTimeoutSeconds);
+    // An AI answer can take far longer than 30 s; when the panel gave up early
+    // the reply arrived later and was thrown away, which is why a working
+    // endpoint looked dead.
+    snap.expiresAt = now + QuickLookup::kAiLoadingTimeoutSeconds;
     const uint64_t id = PublishNewLookup(snap, false);
 
     // The query text is deliberately not logged.
@@ -16649,64 +15742,6 @@ void ChatSyncKeyboard(bool reassert) {
 // Called once per frame on the render thread: grabs or releases the keyboard,
 // starts the request for a pending bubble, and drains whatever the worker has
 // published since the last frame.
-// A compact snapshot of what the island currently knows, so "what is left on my
-// timer?" and "what am I listening to?" can be answered without guessing.
-std::wstring ChatStateDigest() {
-    std::wstring out;
-    SharedState st;
-    {
-        std::lock_guard<std::mutex> lock(g_stateMutex);
-        st = g_state;
-    }
-    const double now = NowSeconds();
-    if (st.timer.active || st.timer.justFinished) {
-        if (st.timer.justFinished) {
-            out += L"the timer has just finished";
-        } else {
-            const double left = st.timer.running ? std::max(0.0, st.timer.endsAt - now)
-                                                 : st.timer.remainingAtPause;
-            wchar_t buf[96] = {};
-            const int secs = static_cast<int>(std::ceil(left));
-            swprintf_s(buf, L"a timer is %ls with %d:%02d left",
-                       st.timer.running ? L"running" : L"paused", secs / 60, secs % 60);
-            out += buf;
-        }
-    }
-    if (st.media.available && !st.media.title.empty()) {
-        if (!out.empty()) out += L"; ";
-        out += st.media.playing ? L"playing " : L"paused on ";
-        out += L"\"" + st.media.title + L"\"";
-        if (!st.media.artist.empty()) out += L" by " + st.media.artist;
-    }
-    if (st.doNotDisturb.enabled) {
-        if (!out.empty()) out += L"; ";
-        out += L"Do Not Disturb is on";
-    }
-    {
-        SYSTEMTIME st2{};
-        GetLocalTime(&st2);
-        const std::wstring key = CalDateKey(st2.wYear, st2.wMonth, st2.wDay);
-        int open = 0;
-        {
-            std::lock_guard<std::mutex> lock(g_panelDataMutex);
-            auto it = g_todos.find(key);
-            if (it != g_todos.end()) {
-                for (const auto& t : it->second) {
-                    if (!t.done) ++open;
-                }
-            }
-        }
-        if (open > 0) {
-            if (!out.empty()) out += L"; ";
-            wchar_t buf[64] = {};
-            swprintf_s(buf, L"%d open to-do%ls today", open, open == 1 ? L"" : L"s");
-            out += buf;
-        }
-    }
-    if (out.empty()) return L"";
-    return L"\n\nCurrent island state: " + out + L".";
-}
-
 void ChatPump() {
     ChatUiState& ui = g_chatUi;
     // Five minutes away ends the conversation. Entering the Ask tab (or the
@@ -16765,11 +15800,7 @@ void ChatPump() {
             job.baseUrl = settings.lookupBaseUrl;
             job.apiKey = settings.lookupApiKey;
             job.customHeaders = settings.lookupHeaders;
-            // A snapshot of the island rides along with whatever system prompt
-            // the user configured, so "how long is left on my timer?" works with
-            // any model.
             job.system = settings.lookupSystemPrompt;
-            job.system += ChatStateDigest();
             job.thinking = ChatThinkingLevel(settings);
             job.effort = ChatEffortFor(settings);
             g_chatFallback.store(false, std::memory_order_relaxed);
@@ -17367,7 +16398,7 @@ enum SetDd {
     SET_DD_CALENDARACCENT, SET_DD_CONTOUR, SET_DD_CLOCKFORMAT, SET_DD_FIRSTDAY,
     SET_DD_HIDESHOWMODS, SET_DD_HIDESHOWKEY,
     SET_DD_LOOKUPMODS, SET_DD_LOOKUPKEY, SET_DD_CLIPMODS, SET_DD_CLIPKEY,
-    SET_DD_MODEL, SET_DD_LOOKUPSOURCE, SET_DD_ANIMSPEED, SET_DD_ANIMSTYLE,
+    SET_DD_MODEL, SET_DD_ANIMSPEED, SET_DD_ANIMSTYLE,
     SET_DD_CHATTHINK, SET_DD_ANIMQUALITY,
 };
 
@@ -17406,11 +16437,6 @@ const SetRowDef kSetRows[] = {
     // ── Modules ─────────────────────────────────────────────────────────
     {L"STATUS INDICATORS", SET_SECTION, nullptr, 0, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Quick Lookup", SET_TOGGLE, L"Set.Modules.QuickLookup", 0, &Settings::quickLookup, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
-    {L"PRIVACY", SET_SECTION, nullptr, 0, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
-    {L"Privacy indicators", SET_TOGGLE, L"Set.Indicators.PrivacyDots", 0, &Settings::privacyDots, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
-    {L"Microphone dot", SET_TOGGLE, L"Set.Indicators.PrivacyDotsMic", 0, &Settings::privacyDotsMic, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
-    {L"Camera dot", SET_TOGGLE, L"Set.Indicators.PrivacyDotsCam", 0, &Settings::privacyDotsCam, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
-    {L"Pulse dots", SET_TOGGLE, L"Set.Indicators.PrivacyDotsPulse", 0, &Settings::privacyDotsPulse, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     // ── Media & Lyrics ──────────────────────────────────────────────────
     {L"Album art backdrop", SET_TOGGLE, L"Set.Themes.AlbumArtBackdrop", 0, &Settings::artBackdrop, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Animated backdrop", SET_TOGGLE, L"Set.Themes.AnimatedBackdrop", 0, &Settings::animatedBackdrop, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
@@ -17422,6 +16448,7 @@ const SetRowDef kSetRows[] = {
     {L"Auto-expand on track change", SET_TOGGLE, L"Set.Modules.MediaAutoExpand", 0, &Settings::mediaAutoExpand, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Music app (play button)", SET_APPLIST, L"Set.Modules.LaunchCommand", 0, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Lyrics in the collapsed pill", SET_TOGGLE, L"CollapsedLyrics", 0, &Settings::collapsedLyrics, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
+    {L"Fetch lyrics online", SET_TOGGLE, L"Set.Modules.LyricsFetchEnabled", 0, &Settings::lyricsFetchEnabled, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Expanded media transitions", SET_TOGGLE, L"Set.Animations.ExpandedMediaTransitions", 0, &Settings::expandedMediaAnim, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Collapsed pill cover spin", SET_TOGGLE, L"Set.Animations.PillCoverSpin", 0, &Settings::pillCoverAnim, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     // ── Clock & Date ────────────────────────────────────────────────────
@@ -17431,7 +16458,6 @@ const SetRowDef kSetRows[] = {
     {L"Day before month", SET_TOGGLE, L"Set.Modules.DateFirst", 0, &Settings::dateFirst, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"First day of week", SET_SEGMENTED, L"Set.Modules.FirstDayOfWeek", SET_DD_FIRSTDAY, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     // ── Assistant ───────────────────────────────────────────────────────
-    {L"Answer source", SET_SEGMENTED, L"Set.Modules.LookupSource", SET_DD_LOOKUPSOURCE, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Base URL", SET_FIELD, L"Set.Modules.LookupBaseUrl", 0, nullptr, nullptr, nullptr, &Settings::lookupBaseUrl, false, 0, 0, 0, 0, L""},
     {L"API key", SET_FIELD, L"Set.Modules.LookupApiKey", 0, nullptr, nullptr, nullptr, &Settings::lookupApiKey, true, 0, 0, 0, 0, L""},
     {L"Model", SET_CHOICE, L"Set.Modules.LookupModel", SET_DD_MODEL, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
@@ -17464,15 +16490,15 @@ const SetRowDef kSetRows[] = {
 struct SetCategorySpec { int firstRow; int rowCount; };
 const SetCategorySpec kSetCategories[SettingsUiLayout::kCategoryCount] = {
     {0, 7},              // Appearance
-    {7, 5},              // Theme
-    {12, 7},             // Modules
-    {19, 12},            // Media & Lyrics
-    {31, 5},             // Clock & Date
-    {36, 7},             // Assistant
-    {43, 8},             // Hotkeys
-    {51, 5},             // Behavior
-    {56, 2},             // Animations
-    {58, 1},             // Tabs
+    {7, 4},              // Theme
+    {11, 2},             // Modules
+    {13, 13},            // Media & Lyrics
+    {26, 5},             // Clock & Date
+    {31, 6},             // Assistant
+    {37, 8},             // Hotkeys
+    {45, 5},             // Behavior
+    {50, 2},             // Animations
+    {52, 1},             // Tabs
 };
 
 // Dropdown options. `tag` is the stored token for string overrides; int-only
@@ -17489,9 +16515,6 @@ bool SetRowEnabled(const SetRowDef& def, const Settings& st) {
     if (wcscmp(def.setKey, L"Set.Appearance.OffsetYExpanded") == 0) {
         return st.separateExpandedOffsetY;
     }
-    if (wcscmp(def.setKey, L"Set.Indicators.PrivacyDotsMic") == 0 ||
-        wcscmp(def.setKey, L"Set.Indicators.PrivacyDotsCam") == 0 ||
-        wcscmp(def.setKey, L"Set.Indicators.PrivacyDotsPulse") == 0) return st.privacyDots;
     return true;
 }
 
@@ -17597,9 +16620,6 @@ const SetChoice kChoicesKeys[] = {
 
 std::vector<std::wstring> g_setMenuModelIds;   // model dd: label->id at draw time
 
-const SetChoice kChoicesLookupSource[] = {
-    {L"AI (OpenAI-compatible)", L"ai"}, {L"Dictionary", L"dictionary"},
-};
 const SetChoice kChoicesAnimSpeed[] = {
     {L"Very slow (0.5x)", L"very-slow"}, {L"Slow (0.75x)", L"slow"},
     {L"0.85x (default)", L"0.85"}, {L"Normal (1.0x)", L"normal"},
@@ -17627,7 +16647,6 @@ const SetDdSpec kSetDds[] = {
     {kChoicesHotkeyMods, 5}, {kChoicesKeys, 37},
     {kChoicesClipMods, 5}, {kChoicesKeys, 37},
     {nullptr, 0},              // SET_DD_MODEL: built from the live catalog
-    {kChoicesLookupSource, 2}, // SET_DD_LOOKUPSOURCE
     {kChoicesAnimSpeed, 7},    // SET_DD_ANIMSPEED
     {kChoicesAnimStyle, 4},    // SET_DD_ANIMSTYLE
     {kChoicesChatThink, 4},    // SET_DD_CHATTHINK
@@ -17683,7 +16702,6 @@ int SetDdCurrent(int dd) {
             if (vk == VK_SPACE) return 36;
             return 21;   // V default
         }
-        case SET_DD_LOOKUPSOURCE: return st.lookupUseAi ? 0 : 1;
         case SET_DD_ANIMSPEED:
             if (st.animationSpeed <= 0.51f) return 0;
             if (st.animationSpeed <= 0.76f) return 1;
@@ -17719,7 +16737,6 @@ void SetDdApply(int dd, int idx) {
         case SET_DD_HIDESHOWKEY: Wh_SetStringValue(L"Set.Shortcuts.HideShowKey", kChoicesKeys[idx].tag); break;
         case SET_DD_LOOKUPKEY: Wh_SetStringValue(L"Set.Shortcuts.LookupKey", kChoicesKeys[idx].tag); break;
         case SET_DD_CLIPKEY: Wh_SetStringValue(L"Set.Shortcuts.ClipboardKey", kChoicesKeys[idx].tag); break;
-        case SET_DD_LOOKUPSOURCE: Wh_SetStringValue(L"Set.Modules.LookupSource", kChoicesLookupSource[idx].tag); break;
         case SET_DD_ANIMSPEED: Wh_SetStringValue(L"Set.Animations.AnimationSpeed", kChoicesAnimSpeed[idx].tag); break;
         case SET_DD_ANIMSTYLE: Wh_SetStringValue(L"Set.Animations.AnimationStyle", kChoicesAnimStyle[idx].tag); break;
         case SET_DD_CHATTHINK: Wh_SetStringValue(L"Set.Modules.ChatThinking", kChoicesChatThink[idx].tag); break;
@@ -21909,27 +20926,6 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     }
 }
 
-// Cache for DrawKaraokeLetterPop: the layout and per-cluster hit rects only
-// depend on the active lyric line's text/format/box size, never on time, so
-// they are rebuilt only when the line changes. Rects are stored relative to a
-// (0,0) layout origin.
-struct KaraokeLayoutCache {
-    struct ClusterInfo {
-        UINT32 textStart = 0;
-        UINT32 textLength = 0;
-        bool isWhitespace = true;
-        D2D1_RECT_F rect{};
-    };
-
-    std::wstring text;
-    IDWriteTextFormat* format = nullptr;
-    float layoutWidth = 0.0f;
-    float layoutHeight = 0.0f;
-    ComPtr<IDWriteTextLayout> layout;
-    std::vector<ClusterInfo> clusters;
-    bool valid = false;
-};
-
 struct MarqueeLayoutCache {
     std::wstring text;
     IDWriteTextFormat* format = nullptr;
@@ -21945,8 +20941,6 @@ struct MarqueeLayoutCache {
 // inside it.
 struct IdleStripMetrics {
     float clockWidth = 0.0f;
-    bool hasPrivacy = false;
-    int privacyCount = 0;
     float totalWidth = IdleStripLayout::kMinWidth;
 };
 
@@ -22074,6 +21068,8 @@ class Renderer {
                 const std::optional<Activity>& secondary, float width, float height,
                 float nudge, bool hover, bool pinned, double now) {
         EnsureTextFormats(settings.sizeScale, settings.fontFamily, settings.textScale);
+        frameExpanded_ = hover || pinned ||
+            height > MediaLayout::kExpandedMinHeight * settings.sizeScale;
 
         width = std::max(width, 0.0f);
         if (UsesFixedStage(settings)) {
@@ -22278,9 +21274,6 @@ class Renderer {
         marqueeAlbumCache_.layout.Reset();
         marqueeClipboardCache_.layout.Reset();
         marqueeNotificationCache_.layout.Reset();
-        lyricsActiveTextFormat_.Reset();
-        lyricsActiveFitTextFormat_.Reset();
-        karaokeCache_.layout.Reset();
 
         artBitmap_.Reset();
         artBackdropBitmap_.Reset();
@@ -22300,12 +21293,6 @@ class Renderer {
         mutedBrush_.Reset();
         tintBrush_.Reset();
         shadowBrush_.Reset();
-        micDotBrush_.Reset();
-        micGlowBrush_.Reset();
-        camDotBrush_.Reset();
-        camGlowBrush_.Reset();
-        privacyBadgeBgBrush_.Reset();
-        privacyBadgeDotBrush_.Reset();
         target_.Reset();
         textFormat_.Reset();
         smallTextFormat_.Reset();
@@ -22371,15 +21358,8 @@ class Renderer {
         metrics.clockWidth =
             MeasureTextWidthCached(WidestDigitForm(clock), fmt, idleClockWidthCache_);
 
-        const bool mic = state.system.micActive && settings.privacyDots && settings.privacyDotsMic;
-        const bool cam = state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam;
-        metrics.privacyCount = (mic ? 1 : 0) + (cam ? 1 : 0);
-        metrics.hasPrivacy = metrics.privacyCount > 0;
-
+        (void)state;
         float total = IdleStripLayout::kPadX * 2.0f + metrics.clockWidth;
-        if (metrics.hasPrivacy) {
-            total += IdleStripLayout::PrivacyWidth(metrics.privacyCount);
-        }
 
         total = std::ceil(total / IdleStripLayout::kWidthQuantum) * IdleStripLayout::kWidthQuantum;
         metrics.totalWidth = Clamp(total, IdleStripLayout::kMinWidth, IdleStripLayout::kMaxWidth);
@@ -22861,14 +21841,6 @@ class Renderer {
             marqueeNotificationCache_.layout.Reset();
         }
 
-        // The lyrics formats are built lazily in DrawLyricsDashboard; throw them
-        // away so they pick up a new font / text size.
-        lyricsActiveTextFormat_.Reset();
-        lyricsActiveTextFormatSize_ = -1.0f;
-        lyricsActiveFitTextFormat_.Reset();
-        lyricsActiveFitTextFormatSize_ = -1.0f;
-        karaokeCache_.layout.Reset();
-        karaokeCache_.valid = false;
 
         // Collapsed lyric layouts were built from the old font; rebuild them.
         collapsedLyricCur_ = CollapsedLyricLine{};
@@ -22966,10 +21938,9 @@ class Renderer {
         animSrcAlbum_ = artLive ? state.media.albumTitle : std::wstring{};
         animSrcTitle_ = artLive ? state.media.title : std::wstring{};
 
-        // Start the animated-art fetch on track change even while
-        // collapsed: the backdrop draw only runs expanded, so gating
-        // the download on hover made the art appear seconds late.
-        KickAnimatedArt(settings);
+        // Animated-art fetch/decode runs only while the island is
+        // open on a backdrop surface (see KickAnimatedArt).
+        KickAnimatedArt(settings, state);
 
 
         D2D1_COLOR_F tintColor = D2D1::ColorF(0.010f, 0.010f, 0.012f, 0.72f);
@@ -23236,12 +22207,6 @@ class Renderer {
         mutedBrush_.Reset();
         tintBrush_.Reset();
         shadowBrush_.Reset();
-        micDotBrush_.Reset();
-        micGlowBrush_.Reset();
-        camDotBrush_.Reset();
-        camGlowBrush_.Reset();
-        privacyBadgeBgBrush_.Reset();
-        privacyBadgeDotBrush_.Reset();
         morphLayer_.Reset();
         tabLayer_.Reset();
         immKaraokeGrad_ = LinearGradientSlot{};
@@ -23471,10 +22436,6 @@ class Renderer {
             target_->PopLayer();
         }
 
-        // ── Apple-style privacy indicator dots ───────────────────────────────
-        // Green dot = camera in use, Orange dot = mic in use.
-        // Drawn in top-right corner of pill, outside content area.
-        DrawPrivacyDots(state, settings, unscaledRect, now);
 
         target_->SetTransform(oldTransform);
     }
@@ -23533,52 +22494,6 @@ class Renderer {
 
     // Accent-filled progress track shared by the scrubber, volume, battery and
     // timer, so "progress" looks the same everywhere.
-    void DrawPrivacyDots(const SharedState& state, const Settings& settings, D2D1_RECT_F rect,
-                         double now) {
-        const float height = rect.bottom - rect.top;
-        if (height > 55.0f) return;
-
-        const bool mic = state.system.micActive && settings.privacyDots && settings.privacyDotsMic;
-        const bool cam = state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam;
-        if (!mic && !cam) return;
-
-        const float r = IdleStripLayout::kDotRadius;
-        const float gap = IdleStripLayout::kDotGap;
-        const float y = (rect.top + rect.bottom) * 0.5f;
-        float x = rect.right - IdleStripLayout::kDotMargin - r;
-
-        // Steady by default. When the user opts into the pulse, keep it slow and
-        // shallow: a status light should not flash for attention.
-        float alpha = settingsOpacity_;
-        if (settings.privacyDotsPulse) {
-            const float pulse = 0.5f + 0.5f * std::sin(
-                static_cast<float>(now * 2.0 * 3.14159265 * 0.8));
-            alpha *= 0.65f + 0.35f * pulse;
-        }
-
-        auto drawDot = [&](ComPtr<ID2D1SolidColorBrush>& brush, D2D1_COLOR_F color) {
-            color.a = alpha;
-            if (!brush) {
-                target_->CreateSolidColorBrush(color, &brush);
-            } else {
-                brush->SetColor(color);
-            }
-            if (brush) {
-                target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x, y), r, r), brush.Get());
-            }
-        };
-
-        // Camera sits on the right, microphone to its left, the same order iOS
-        // uses. Both are drawn; the old code used else-if, so a camera in use
-        // hid the microphone dot entirely.
-        if (cam) {
-            drawDot(camDotBrush_, settings.privacyDotsCamHex);
-            x -= r * 2.0f + gap;
-        }
-        if (mic) {
-            drawDot(micDotBrush_, settings.privacyDotsMicHex);
-        }
-    }
 
     // macOS notch silhouette. The bottom corners are always round; with flare > 0
     // the two top corners are scooped instead of square: the side wall drops in by
@@ -23875,11 +22790,24 @@ class Renderer {
     // EnsureBrushes on every rendered frame so the fetch begins on
     // track change even while collapsed and the clip is already
     // playing when the island expands.
-    void KickAnimatedArt(const Settings& settings) {
+    void KickAnimatedArt(const Settings& settings, const SharedState& state) {
         if (!settings.animatedBackdrop || !frameArt_) {
             StopAnimatedArt();
             return;
         }
+        // Load/decode only while the island is open on a backdrop
+        // surface with music playing. Otherwise the worker waits
+        // paused (no resolve, no download, no decode) instead of
+        // churning through a clip nobody can see.
+        const bool onBackdropTab = settings.artBackdropOtherTabs ||
+            (MediaTabIndex(settings) >= 0 &&
+             NormalizedTabIndex(settings) == MediaTabIndex(settings));
+        const bool animWanted = frameExpanded_ && state.media.playing && frameArt_ &&
+                                settings.artBackdrop &&
+                                settings.artBackdropOpacity > 0.0f && onBackdropTab;
+        const auto applyPaused = [&]() {
+            if (animArt_) animArt_->paused.store(!animWanted, std::memory_order_relaxed);
+        };
         const std::string key = AnimNormalizeKey(AnimWideToUtf8(animSrcArtist_)) + "|" +
                                 AnimNormalizeKey(AnimWideToUtf8(animSrcAlbum_)) + "|" +
                                 std::to_string(settings.animatedBackdropQuality);
@@ -23917,6 +22845,7 @@ class Renderer {
             });
         }
         if (!animArt_) return;
+        applyPaused();
 
         bool failed = false, ready = false;
         {
@@ -24002,8 +22931,7 @@ class Renderer {
     void DrawArtBackdrop(D2D1_RECT_F rect, float radius, const Settings& settings) {
         if (!settings.artBackdrop || settings.artBackdropOpacity <= 0.0f || !frameArt_) {
             artBackdropShown_ = false;
-            StopAnimatedArt();
-            return;
+            return;  // KickAnimatedArt pauses the worker; no stop/start churn
         }
         // The blurred album-art backdrop fills every expanded surface (the
         // media tab and all others) whenever artwork is playing. The height
@@ -24585,897 +23513,7 @@ class Renderer {
         }
     }
 
-    // Small vector glyphs shared by the hardware cards.
-    //   0 wind   1 thermometer   2 droplet
-    //   3 cpu    4 memory        5 gpu       6 upload   7 download   8 disk
-    //   9 gauge (frame rate)
-    void DrawMetricGlyph(D2D1_POINT_2F c, float s, int kind, ID2D1Brush* brush) {
-        const float stroke = std::max(1.1f, 0.11f * s);
-
-        if (kind == 9) {  // gauge: dial arc, ticks and a needle
-            const float r = 0.40f * s;
-            target_->DrawEllipse(D2D1::Ellipse(c, r, r), brush, stroke);
-            for (int i = 0; i < 5; ++i) {
-                const float a = -3.14159265f * 0.8f + static_cast<float>(i) * 3.14159265f * 0.4f;
-                const float ca = std::cos(a);
-                const float sa = std::sin(a);
-                target_->DrawLine(D2D1::Point2F(c.x + ca * r, c.y + sa * r),
-                                  D2D1::Point2F(c.x + ca * (r - 0.10f * s), c.y + sa * (r - 0.10f * s)),
-                                  brush, stroke * 0.7f);
-            }
-            target_->FillEllipse(D2D1::Ellipse(c, 0.075f * s, 0.075f * s), brush);
-            const float na = -3.14159265f * 0.25f;
-            target_->DrawLine(c, D2D1::Point2F(c.x + std::cos(na) * r * 0.82f,
-                                               c.y + std::sin(na) * r * 0.82f),
-                              brush, stroke);
-            return;
-        }
-
-        // Arrow used by the upload/download glyphs; `dir` is -1 up, +1 down.
-        auto drawArrow = [&](float dir) {
-            target_->DrawLine(D2D1::Point2F(c.x, c.y - 0.38f * s * dir),
-                              D2D1::Point2F(c.x, c.y + 0.34f * s * dir), brush, stroke);
-            target_->DrawLine(D2D1::Point2F(c.x - 0.24f * s, c.y + 0.10f * s * dir),
-                              D2D1::Point2F(c.x, c.y + 0.36f * s * dir), brush, stroke);
-            target_->DrawLine(D2D1::Point2F(c.x + 0.24f * s, c.y + 0.10f * s * dir),
-                              D2D1::Point2F(c.x, c.y + 0.36f * s * dir), brush, stroke);
-        };
-
-        switch (kind) {
-            case 3: {  // cpu: chip body with pins on all four sides
-                const D2D1_RECT_F body = D2D1::RectF(c.x - 0.28f * s, c.y - 0.28f * s,
-                                                     c.x + 0.28f * s, c.y + 0.28f * s);
-                target_->DrawRoundedRectangle(D2D1::RoundedRect(body, 0.07f * s, 0.07f * s), brush, stroke);
-                const D2D1_RECT_F core = D2D1::RectF(c.x - 0.11f * s, c.y - 0.11f * s,
-                                                     c.x + 0.11f * s, c.y + 0.11f * s);
-                target_->FillRoundedRectangle(D2D1::RoundedRect(core, 0.03f * s, 0.03f * s), brush);
-                for (int i = -1; i <= 1; ++i) {
-                    const float o = static_cast<float>(i) * 0.15f * s;
-                    target_->DrawLine(D2D1::Point2F(c.x + o, c.y - 0.28f * s), D2D1::Point2F(c.x + o, c.y - 0.42f * s), brush, stroke * 0.8f);
-                    target_->DrawLine(D2D1::Point2F(c.x + o, c.y + 0.28f * s), D2D1::Point2F(c.x + o, c.y + 0.42f * s), brush, stroke * 0.8f);
-                    target_->DrawLine(D2D1::Point2F(c.x - 0.28f * s, c.y + o), D2D1::Point2F(c.x - 0.42f * s, c.y + o), brush, stroke * 0.8f);
-                    target_->DrawLine(D2D1::Point2F(c.x + 0.28f * s, c.y + o), D2D1::Point2F(c.x + 0.42f * s, c.y + o), brush, stroke * 0.8f);
-                }
-                break;
-            }
-            case 4: {  // memory: module with contact notches along the bottom
-                const D2D1_RECT_F body = D2D1::RectF(c.x - 0.42f * s, c.y - 0.26f * s,
-                                                     c.x + 0.42f * s, c.y + 0.22f * s);
-                target_->DrawRoundedRectangle(D2D1::RoundedRect(body, 0.06f * s, 0.06f * s), brush, stroke);
-                for (int i = -2; i <= 2; ++i) {
-                    const float x = c.x + static_cast<float>(i) * 0.16f * s;
-                    target_->DrawLine(D2D1::Point2F(x, c.y - 0.10f * s), D2D1::Point2F(x, c.y + 0.06f * s), brush, stroke * 0.85f);
-                }
-                target_->DrawLine(D2D1::Point2F(c.x - 0.20f * s, c.y + 0.34f * s),
-                                  D2D1::Point2F(c.x + 0.20f * s, c.y + 0.34f * s), brush, stroke);
-                break;
-            }
-            case 5: {  // gpu: board with a fan
-                const D2D1_RECT_F body = D2D1::RectF(c.x - 0.44f * s, c.y - 0.24f * s,
-                                                     c.x + 0.44f * s, c.y + 0.26f * s);
-                target_->DrawRoundedRectangle(D2D1::RoundedRect(body, 0.06f * s, 0.06f * s), brush, stroke);
-                target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x - 0.14f * s, c.y + 0.01f * s), 0.15f * s, 0.15f * s), brush, stroke * 0.9f);
-                target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x - 0.14f * s, c.y + 0.01f * s), 0.045f * s, 0.045f * s), brush);
-                target_->DrawLine(D2D1::Point2F(c.x + 0.16f * s, c.y - 0.10f * s), D2D1::Point2F(c.x + 0.32f * s, c.y - 0.10f * s), brush, stroke * 0.8f);
-                target_->DrawLine(D2D1::Point2F(c.x + 0.16f * s, c.y + 0.04f * s), D2D1::Point2F(c.x + 0.32f * s, c.y + 0.04f * s), brush, stroke * 0.8f);
-                break;
-            }
-            case 6:  // upload
-                drawArrow(-1.0f);
-                break;
-            case 7:  // download
-                drawArrow(1.0f);
-                break;
-            case 8: {  // disk: stacked platters
-                for (int i = 0; i < 3; ++i) {
-                    const float y = c.y - 0.22f * s + static_cast<float>(i) * 0.22f * s;
-                    target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, y), 0.36f * s, 0.12f * s), brush, stroke * 0.9f);
-                }
-                break;
-            }
-            default:
-                break;
-        }
-        if (kind >= 3) {
-            return;
-        }
-
-        switch (kind) {
-            case 0: {  // wind: three streaming lines
-                const float lens[3] = {0.46f, 0.30f, 0.38f};
-                for (int i = 0; i < 3; ++i) {
-                    const float y = c.y + (-0.22f + 0.22f * static_cast<float>(i)) * s;
-                    target_->DrawLine(D2D1::Point2F(c.x - 0.44f * s, y),
-                                      D2D1::Point2F(c.x - 0.44f * s + lens[i] * s * 1.9f, y),
-                                      brush, stroke);
-                }
-                break;
-            }
-            case 1: {  // thermometer
-                const float w = 0.13f * s;
-                const D2D1_RECT_F stem = D2D1::RectF(c.x - w, c.y - 0.42f * s, c.x + w, c.y + 0.12f * s);
-                target_->FillRoundedRectangle(D2D1::RoundedRect(stem, w, w), brush);
-                target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y + 0.24f * s), 0.22f * s, 0.22f * s), brush);
-                break;
-            }
-            case 2:
-            default: {  // droplet: circle body with a tapered tip
-                ComPtr<ID2D1PathGeometry> drop;
-                if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&drop)) && drop) {
-                    ComPtr<ID2D1GeometrySink> sink;
-                    if (SUCCEEDED(drop->Open(&sink)) && sink) {
-                        sink->BeginFigure(D2D1::Point2F(c.x, c.y - 0.44f * s), D2D1_FIGURE_BEGIN_FILLED);
-                        sink->AddBezier(D2D1::BezierSegment(
-                            D2D1::Point2F(c.x + 0.34f * s, c.y - 0.02f * s),
-                            D2D1::Point2F(c.x + 0.30f * s, c.y + 0.36f * s),
-                            D2D1::Point2F(c.x, c.y + 0.38f * s)));
-                        sink->AddBezier(D2D1::BezierSegment(
-                            D2D1::Point2F(c.x - 0.30f * s, c.y + 0.36f * s),
-                            D2D1::Point2F(c.x - 0.34f * s, c.y - 0.02f * s),
-                            D2D1::Point2F(c.x, c.y - 0.44f * s)));
-                        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-                        sink->Close();
-                        target_->FillGeometry(drop.Get(), brush);
-                    }
-                }
-                break;
-            }
-        }
-    }
-
-    // Load colour is *semantic*, not decorative: the accent while a component is
-    // comfortable, amber under pressure, red when saturated. The previous design
-    // assigned a fixed rainbow colour per metric, which carried no information
-    // (CPU and NET UP were both green, GPU and NET DOWN both cyan) and fought the
-    // album-art accent.
-    D2D1_COLOR_F LoadStateColor(float fraction) const {
-        if (fraction >= 0.90f) {
-            return D2D1::ColorF(1.0f, 0.35f, 0.32f, 1.0f);
-        }
-        if (fraction >= 0.75f) {
-            return D2D1::ColorF(1.0f, 0.69f, 0.13f, 1.0f);
-        }
-        return material_.accent;
-    }
-
-    void DrawHardwareMonitorDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings, float scale) {
-        (void)settings;
-
-        const float padX = HardwareLayout::kPadX * scale;
-
-        // Header, left aligned to match the other dashboards.
-        textBrush_->SetOpacity(0.96f);
-        const wchar_t* hwTitle = Loc(L"Hardware Monitor");
-        if (boldTextFormat_) {
-            boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            target_->DrawTextW(hwTitle, static_cast<UINT32>(wcslen(hwTitle)), boldTextFormat_.Get(),
-                               D2D1::RectF(rect.left + padX, rect.top + 16.0f * scale,
-                                           rect.right - padX, rect.top + 32.0f * scale),
-                               textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
-            boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
-
-        wchar_t cpuBuf[32], ramBuf[40], gpuBuf[32], upBuf[32], downBuf[32], diskBuf[32];
-        swprintf_s(cpuBuf, L"%d%%", state.system.cpuPercent);
-        swprintf_s(ramBuf, L"%.1f / %.1f GB", state.system.memoryUsedGB, state.system.memoryTotalGB);
-        if (state.system.gpuPercent >= 0) {
-            swprintf_s(gpuBuf, L"%d%%", state.system.gpuPercent);
-        } else {
-            wcscpy_s(gpuBuf, L"--");
-        }
-        swprintf_s(upBuf, L"%.1f Mbps", state.system.netUpMbps);
-        swprintf_s(downBuf, L"%.1f Mbps", state.system.netDownMbps);
-        const int diskUsed = 100 - state.system.diskFreePercent;
-        swprintf_s(diskBuf, L"%d%%", diskUsed);
-
-        const float ramFraction = (state.system.memoryTotalGB > 0.01f)
-            ? Clamp(state.system.memoryUsedGB / state.system.memoryTotalGB, 0.0f, 1.0f)
-            : -1.0f;
-
-        struct HwMetric {
-            int glyph;
-            const wchar_t* label;
-            const wchar_t* value;
-            float fraction;  // negative means "no meaningful 0-100 scale"
-        };
-
-        // Network throughput has no natural ceiling, so those two cards get no
-        // load bar rather than a bar against an invented maximum.
-        const HwMetric metrics[6] = {
-            {3, L"CPU",      cpuBuf,  Clamp(state.system.cpuPercent / 100.0f, 0.0f, 1.0f)},
-            {6, L"NET UP",   upBuf,   -1.0f},
-            {4, L"RAM",      ramBuf,  ramFraction},
-            {7, L"NET DOWN", downBuf, -1.0f},
-            {5, L"GPU",      gpuBuf,  state.system.gpuPercent >= 0
-                                          ? Clamp(state.system.gpuPercent / 100.0f, 0.0f, 1.0f)
-                                          : -1.0f},
-            {8, L"DISK",     diskBuf, Clamp(diskUsed / 100.0f, 0.0f, 1.0f)},
-        };
-
-        // 2 x 3 grid of cards. Cards give the grid its structure, so the old
-        // full-height centre divider is gone.
-        const float colGap = HardwareLayout::kColumnGap * scale;
-        const float colW = (rect.right - rect.left - padX * 2.0f - colGap) * 0.5f;
-        const float rowH = HardwareLayout::kRowHeight * scale;
-        const float rowGap = HardwareLayout::kRowGap * scale;
-        const float gridTop = rect.top + HardwareLayout::kGridTop * scale;
-
-        for (int i = 0; i < 6; ++i) {
-            const HwMetric& m = metrics[i];
-            const int col = i % 2;
-            const int row = i / 2;
-
-            const float cardLeft = rect.left + padX + static_cast<float>(col) * (colW + colGap);
-            const float cardTop = gridTop + static_cast<float>(row) * (rowH + rowGap);
-            const D2D1_RECT_F card = D2D1::RectF(cardLeft, cardTop, cardLeft + colW, cardTop + rowH);
-
-            DrawCard(card, HardwareLayout::kCardRadius * scale);
-
-            const bool hasBar = m.fraction >= 0.0f;
-            const D2D1_COLOR_F tint = hasBar ? LoadStateColor(m.fraction) : material_.accent;
-
-            if (ID2D1SolidColorBrush* glyphBrush = AcquireBrush(WithAlpha(D2D1::ColorF(1.0f, 1.0f, 1.0f), 0.85f * settingsOpacity_))) {
-                const float iconCx = card.left +
-                    (HardwareLayout::kIconPad + HardwareLayout::kIconSize * 0.5f) * scale;
-                const float iconCy = card.top + (rowH - HardwareLayout::kIconSize) * 0.5f;
-                DrawMetricGlyph(D2D1::Point2F(iconCx, iconCy),
-                                HardwareLayout::kIconSize * scale, m.glyph, glyphBrush);
-            }
-
-            const float textLeft = card.left + (HardwareLayout::kIconPad +
-                                                HardwareLayout::kIconSize +
-                                                HardwareLayout::kIconGap) * scale;
-            const float textRight = card.right - HardwareLayout::kCardPad * scale;
-
-            // Label sits above the value rather than sharing a line with it.
-            // A single "Label: value" line collides once localized -- German
-            // "Luftfeuchte" or Russian "Влажность" leave no room for the number.
-            // The three bands (label / value / bar) are kept adjacent but
-            // non-overlapping so nothing clips into its neighbour.
-            if (smallTextFormat_) {
-                smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                mutedBrush_->SetOpacity(0.60f);
-                target_->DrawTextW(m.label, static_cast<UINT32>(wcslen(m.label)), smallTextFormat_.Get(),
-                                   D2D1::RectF(textLeft, card.top + 2.0f * scale,
-                                               textRight, card.top + 15.0f * scale),
-                                   mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-            }
-
-            if (textFormat_) {
-                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                textFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                textBrush_->SetOpacity(0.95f);
-                // Without a bar the value takes the band the bar would have
-                // used, so the two card shapes stay optically balanced.
-                const float valueBottom = hasBar ? card.top + 30.0f * scale : card.bottom - 4.0f * scale;
-                target_->DrawTextW(m.value, static_cast<UINT32>(wcslen(m.value)), textFormat_.Get(),
-                                   D2D1::RectF(textLeft, card.top + 15.0f * scale, textRight, valueBottom),
-                                   textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                textFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-            }
-
-            if (hasBar) {
-                const D2D1_RECT_F track = D2D1::RectF(textLeft, card.bottom - 6.0f * scale,
-                                                      textRight, card.bottom - 3.5f * scale);
-                ComPtr<ID2D1SolidColorBrush> trackBrush;
-                if (SUCCEEDED(target_->CreateSolidColorBrush(material_.raisedStrong, &trackBrush)) && trackBrush) {
-                    target_->FillRoundedRectangle(D2D1::RoundedRect(track, 1.25f * scale, 1.25f * scale), trackBrush.Get());
-                }
-
-                const float span = (track.right - track.left) * m.fraction;
-                if (span > 0.5f) {
-                    if (ID2D1SolidColorBrush* fillBrush = AcquireBrush(WithAlpha(tint, 0.95f))) {
-                        target_->FillRoundedRectangle(
-                            D2D1::RoundedRect(D2D1::RectF(track.left, track.top, track.left + span, track.bottom),
-                                              1.25f * scale, 1.25f * scale),
-                            fillBrush);
-                    }
-                }
-            }
-        }
-
-        textBrush_->SetOpacity(0.96f);
-        mutedBrush_->SetOpacity(0.75f);
-    }
-
-        // Karaoke effect: a soft wave rides the wipe boundary across the active line.
-    // The layout and per-cluster rects are cached (karaokeCache_) and only rebuilt
-    // when the line changes.
-    void DrawKaraokeLetterPop(const wchar_t* text, UINT32 textLength, IDWriteTextFormat* format,
-                              D2D1_RECT_F lineRect, float wipeX, float baseOpacity,
-                              float unsungOpacity, bool glowEnabled, float glowStrength = 1.0f) {
-        if (!text || textLength == 0 || !format || baseOpacity <= 0.01f) {
-            return;
-        }
-
-        const float layoutWidth = lineRect.right - lineRect.left;
-        const float layoutHeight = lineRect.bottom - lineRect.top;
-        if (layoutWidth <= 0.0f || layoutHeight <= 0.0f) {
-            return;
-        }
-
-        const std::wstring textView(text, textLength);
-        if (karaokeCache_.text != textView || karaokeCache_.format != format ||
-            std::fabs(karaokeCache_.layoutWidth - layoutWidth) > 0.5f ||
-            std::fabs(karaokeCache_.layoutHeight - layoutHeight) > 0.5f ||
-            !karaokeCache_.layout) {
-            karaokeCache_.layout.Reset();
-            karaokeCache_.clusters.clear();
-            karaokeCache_.valid = false;
-            karaokeCache_.text = textView;
-            karaokeCache_.format = format;
-            karaokeCache_.layoutWidth = layoutWidth;
-            karaokeCache_.layoutHeight = layoutHeight;
-
-            dwriteFactory_->CreateTextLayout(text, textLength, format, layoutWidth, layoutHeight,
-                                             &karaokeCache_.layout);
-            if (karaokeCache_.layout) {
-                // Walk shaped glyph clusters (not raw UTF-16 units) so scripts like
-                // Devanagari, where one letter is several code units, stay intact.
-                UINT32 clusterCount = 0;
-                karaokeCache_.layout->GetClusterMetrics(nullptr, 0, &clusterCount);
-                if (clusterCount > 0) {
-                    std::vector<DWRITE_CLUSTER_METRICS> rawClusters(clusterCount);
-                    if (SUCCEEDED(karaokeCache_.layout->GetClusterMetrics(rawClusters.data(), clusterCount,
-                                                                          &clusterCount))) {
-                        karaokeCache_.clusters.reserve(clusterCount);
-                        UINT32 clusterStart = 0;
-                        for (UINT32 c = 0; c < clusterCount; ++c) {
-                            const UINT32 clusterLength = rawClusters[c].length;
-                            const UINT32 i = clusterStart;
-                            clusterStart += clusterLength;
-
-                            KaraokeLayoutCache::ClusterInfo info;
-                            info.textStart = i;
-                            info.textLength = clusterLength;
-                            info.isWhitespace = rawClusters[c].isWhitespace || clusterLength == 0;
-
-                            if (!info.isWhitespace) {
-                                DWRITE_HIT_TEST_METRICS hit{};
-                                UINT32 hitCount = 0;
-                                if (SUCCEEDED(karaokeCache_.layout->HitTestTextRange(
-                                        i, clusterLength, 0.0f, 0.0f, &hit, 1, &hitCount)) &&
-                                    hitCount > 0 && hit.width > 0.0f) {
-                                    info.rect = D2D1::RectF(hit.left, hit.top, hit.left + hit.width,
-                                                            hit.top + hit.height);
-                                } else {
-                                    info.isWhitespace = true;
-                                }
-                            }
-
-                            karaokeCache_.clusters.push_back(info);
-                        }
-                        karaokeCache_.valid = true;
-                    }
-                }
-            }
-        }
-
-        if (!karaokeCache_.valid) {
-            // Plain two-pass wipe if the layout could not be built.
-            mutedBrush_->SetOpacity(baseOpacity * unsungOpacity);
-            target_->DrawTextW(text, textLength, format, lineRect, mutedBrush_.Get(),
-                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            if (wipeX > lineRect.left) {
-                D2D1_RECT_F sungClip = D2D1::RectF(lineRect.left, lineRect.top,
-                                                   std::min(wipeX, lineRect.right), lineRect.bottom);
-                target_->PushAxisAlignedClip(sungClip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                textBrush_->SetOpacity(baseOpacity);
-                target_->DrawTextW(text, textLength, format, lineRect, textBrush_.Get(),
-                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                target_->PopAxisAlignedClip();
-            }
-            return;
-        }
-
-        constexpr float kWaveTrailWidth = 150.0f;
-        constexpr float kWaveLeadWidth = 46.0f;
-        constexpr int kGlowStampCount = 4;
-        constexpr float kGlowRadius = 0.85f;
-        constexpr float kGlowAlpha = 0.075f;
-
-        for (const auto& cluster : karaokeCache_.clusters) {
-            if (cluster.isWhitespace) {
-                continue;
-            }
-
-            const D2D1_RECT_F hitRect = D2D1::RectF(
-                cluster.rect.left + lineRect.left, cluster.rect.top + lineRect.top,
-                cluster.rect.right + lineRect.left, cluster.rect.bottom + lineRect.top);
-
-            const float charCenterX = (hitRect.left + hitRect.right) * 0.5f;
-            const float distFromWipe = charCenterX - wipeX;  // <= 0 means already sung
-
-            float pop;
-            if (distFromWipe <= 0.0f) {
-                const float t = Clamp(-distFromWipe / kWaveTrailWidth, 0.0f, 1.0f);
-                pop = 0.5f * (1.0f + std::cos(t * 3.14159265f));
-            } else {
-                const float t = Clamp(distFromWipe / kWaveLeadWidth, 0.0f, 1.0f);
-                pop = 0.5f * (1.0f + std::cos(t * 3.14159265f));
-            }
-
-            const bool sung = distFromWipe <= 0.0f;
-            D2D1_RECT_F charRect = D2D1::RectF(hitRect.left, lineRect.top, lineRect.right, lineRect.bottom);
-            const wchar_t* clusterText = text + cluster.textStart;
-
-            if (glowEnabled && glowStrength > 0.01f && pop > 0.02f) {
-                const float alpha = kGlowAlpha * pop * baseOpacity * glowStrength;
-                if (alpha > 0.003f) {
-                    textBrush_->SetOpacity(alpha);
-                    for (int s = 0; s < kGlowStampCount; ++s) {
-                        const float a = (2.0f * 3.14159265f * s) / kGlowStampCount;
-                        const float ox = std::cos(a) * kGlowRadius;
-                        const float oy = std::sin(a) * kGlowRadius;
-                        D2D1_RECT_F stampRect = D2D1::RectF(
-                            charRect.left + ox, charRect.top + oy,
-                            charRect.right + ox, charRect.bottom + oy);
-                        target_->DrawTextW(clusterText, cluster.textLength, format, stampRect,
-                                           textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                    }
-                    textBrush_->SetOpacity(baseOpacity);
-                }
-            }
-
-            if (sung) {
-                textBrush_->SetOpacity(baseOpacity);
-                target_->DrawTextW(clusterText, cluster.textLength, format, charRect, textBrush_.Get(),
-                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            } else {
-                mutedBrush_->SetOpacity(baseOpacity * unsungOpacity);
-                target_->DrawTextW(clusterText, cluster.textLength, format, charRect, mutedBrush_.Get(),
-                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            }
-        }
-    }
-
-    void DrawLyricsDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings,
-                             float scale) {
-        const double now = NowSeconds();
-
-        // If the tab wasn't on screen a moment ago (island was collapsed), its scroll
-        // position, highlight and visualizer fade are stale. Snap them to the current
-        // state instead of animating them while the island is still expanding.
-        {
-            const bool lyricsFresh = lyricsLastDrawn_ >= 0.0 && (now - lyricsLastDrawn_) < 0.25;
-            lyricsLastDrawn_ = now;
-            g_lastLyricsViewTime.store(now, std::memory_order_relaxed);
-            if (!lyricsFresh) {
-                lyricsScrollAnimStartTime_ = -1.0;  // triggers the snap branch below
-            }
-        }
-
-        // Lyric effects ramp: 0 while the island is still resizing, then eases to 1 over 0.3s.
-        // A fresh open of the tab on an already-settled island goes straight to 1 (old behaviour).
-        {
-            const bool fxRecent = lyricsFxLast_ >= 0.0 && (now - lyricsFxLast_) < 0.25;
-            const float fxDt = fxRecent ? Clamp(static_cast<float>(now - lyricsFxLast_), 0.001f, 0.05f) : 0.0f;
-            lyricsFxLast_ = now;
-            if (!islandSettled_) {
-                lyricsFxMix_ = 0.0f;
-            } else if (!fxRecent) {
-                lyricsFxMix_ = 1.0f;
-            } else {
-                lyricsFxMix_ = std::min(1.0f, lyricsFxMix_ + fxDt / 0.30f);
-            }
-            if (!islandSettled_ || lyricsFxMix_ < 1.0f) {
-                g_layoutDirty = true;  // keep frames coming until the effects are fully in
-            }
-        }
-
-        // ── Header: title on the left, tiny live visualizer on the right ─────
-        textBrush_->SetOpacity(0.96f);
-        if (boldTextFormat_) {
-            boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            const wchar_t* title = Loc(L"Lyrics");
-            target_->DrawTextW(title, static_cast<UINT32>(wcslen(title)), boldTextFormat_.Get(),
-                               D2D1::RectF(rect.left + 26.0f * scale, rect.top + 14.0f * scale,
-                                           rect.right - 96.0f * scale, rect.top + 36.0f * scale),
-                               textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
-
-        const D2D1_RECT_F bodyRect = D2D1::RectF(rect.left + 24.0f * scale, rect.top + 44.0f * scale,
-                                                 rect.right - 24.0f * scale, rect.bottom - 14.0f * scale);
-
-        if (textFormat_) {
-            textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            textFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
-
-        if (state.lyrics.fetching) {
-            const float pulse = 0.55f + 0.25f * std::sin(static_cast<float>(now * 2.0 * 3.14159265 * 0.6));
-            mutedBrush_->SetOpacity(pulse);
-            const wchar_t* msg = Loc(L"Fetching lyrics...");
-            target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(), bodyRect,
-                               mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
-            mutedBrush_->SetOpacity(0.75f);
-            return;
-        }
-
-        if (!state.lyrics.hasData || state.lyrics.lines.empty()) {
-            mutedBrush_->SetOpacity(0.55f);
-            const wchar_t* msg = Loc(L"No lyrics found for this track.");
-            target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(), bodyRect,
-                               mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
-            mutedBrush_->SetOpacity(0.75f);
-            return;
-        }
-
-        if (state.lyrics.synced) {
-            double currentPositionSec = state.media.positionTicks / 10000000.0;
-            if (state.media.playing && state.media.lastUpdatedTicks > 0) {
-                currentPositionSec += (GetTickCount64() - state.media.lastUpdatedTicks) / 1000.0;
-            }
-
-            // The reported position lags what you hear by a bit; nudge it forward.
-            // Raise this if lyrics feel late, lower it if they feel early.
-            const double kLyricsLookaheadSec = LyricsLookaheadSec();  // 0.49 baseline + speaker/Bluetooth offset
-            if (state.media.playing) {
-                currentPositionSec += kLyricsLookaheadSec;
-            }
-            const int64_t posMs = std::max<int64_t>(0, static_cast<int64_t>(currentPositionSec * 1000.0));
-
-            int currentIndex = 0;
-            for (size_t i = 0; i < state.lyrics.lines.size(); ++i) {
-                if (state.lyrics.lines[i].timeMs <= posMs) {
-                    currentIndex = static_cast<int>(i);
-                } else {
-                    break;
-                }
-            }
-
-            // Fixed-duration ease-in-out scroll toward the active line.
-            constexpr float kScrollAnimDurationSec = 0.55f;
-            constexpr float kHighlightFadeDurationSec = 0.65f;
-            const std::wstring trackKey = state.lyrics.matchedArtist + L"|" + state.lyrics.matchedTitle;
-            // While the island is resizing, keep scroll/highlight snapped to the current line
-            // (same snap as a fresh open). Animations resume once it settles, and the glow
-            // decay starts from that moment.
-            if (trackKey != lyricsScrollTrackKey_ || lyricsScrollAnimStartTime_ < 0.0 ||
-                lyricsFxMix_ <= 0.0f) {
-                lyricsScrollPos_ = static_cast<float>(currentIndex);
-                lyricsScrollAnimStartPos_ = lyricsScrollPos_;
-                lyricsScrollAnimTargetPos_ = lyricsScrollPos_;
-                lyricsScrollAnimStartTime_ = now;
-                lyricsScrollTrackKey_ = trackKey;
-                lyricsHighlightIndex_ = currentIndex;
-                lyricsHighlightPrevIndex_ = currentIndex;
-                lyricsHighlightFadeStartTime_ = now - kHighlightFadeDurationSec;
-            } else {
-                if (static_cast<float>(currentIndex) != lyricsScrollAnimTargetPos_) {
-                    lyricsScrollAnimStartPos_ = lyricsScrollPos_;
-                    lyricsScrollAnimTargetPos_ = static_cast<float>(currentIndex);
-                    lyricsScrollAnimStartTime_ = now;
-
-                    lyricsHighlightPrevIndex_ = lyricsHighlightIndex_;
-                    lyricsHighlightIndex_ = currentIndex;
-                    lyricsHighlightFadeStartTime_ = now;
-                }
-
-                const float elapsed = static_cast<float>(now - lyricsScrollAnimStartTime_);
-                const float t = Clamp(elapsed / kScrollAnimDurationSec, 0.0f, 1.0f);
-                lyricsScrollPos_ = lyricsScrollAnimStartPos_ +
-                    (lyricsScrollAnimTargetPos_ - lyricsScrollAnimStartPos_) * SmoothStep01(t);
-            }
-
-            constexpr int kContextLines = 2;
-            const float lineHeight = 42.0f * scale;
-            const float centerY = (bodyRect.top + bodyRect.bottom) * 0.5f;
-            const int baseIndex = static_cast<int>(std::floor(lyricsScrollPos_));
-
-            // Larger, heavier type for the focused line. Honors the Font family
-            // and Text size settings.
-            constexpr float kLyricsActiveFontSize = 22.0f;
-            const float activeFontSize = kLyricsActiveFontSize * scale * settings.textScale;
-            const wchar_t* activeFamily =
-                settings.fontFamily.empty() ? L"Segoe UI Variable Display" : settings.fontFamily.c_str();
-
-            auto makeActiveFormat = [&](float size, ComPtr<IDWriteTextFormat>& out) {
-                out.Reset();
-                if (!dwriteFactory_) {
-                    return;
-                }
-                HRESULT hr = dwriteFactory_->CreateTextFormat(
-                    activeFamily, nullptr, DWRITE_FONT_WEIGHT_BLACK, DWRITE_FONT_STYLE_NORMAL,
-                    DWRITE_FONT_STRETCH_NORMAL, size, L"", &out);
-                if (FAILED(hr) || !out) {
-                    out.Reset();
-                    dwriteFactory_->CreateTextFormat(
-                        L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BLACK, DWRITE_FONT_STYLE_NORMAL,
-                        DWRITE_FONT_STRETCH_NORMAL, size, L"", &out);
-                }
-                if (out) {
-                    out->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                    out->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                }
-                karaokeCache_.layout.Reset();  // cache is keyed by format pointer
-            };
-
-            if (std::fabs(lyricsActiveTextFormatSize_ - activeFontSize) > 0.01f || !lyricsActiveTextFormat_) {
-                makeActiveFormat(activeFontSize, lyricsActiveTextFormat_);
-                lyricsActiveTextFormatSize_ = activeFontSize;
-            }
-            IDWriteTextFormat* activeFormat =
-                lyricsActiveTextFormat_ ? lyricsActiveTextFormat_.Get() : boldTextFormat_.Get();
-
-            const float kMaxNeighborOpacity = settings.lyricsNeighborLinesVisible ? 0.55f : 0.22f;
-            const bool instantHighlightSwitch = settings.lyricsNeighborLinesVisible;
-            constexpr float kKaraokeUnsungOpacity = 0.6f;
-            constexpr float kKaraokeGlowTrailWidth = 46.0f;
-            constexpr float kKaraokeGlowLeadWidth = 6.0f;
-            constexpr float kKaraokeGlowPeakAlpha = 0.30f;
-
-            constexpr float kFocusFalloffLines = 2.2f;
-            auto EdgeFade = [&](float distanceFromCenter) -> float {
-                const float t = 1.0f - Clamp(std::fabs(distanceFromCenter) / kFocusFalloffLines, 0.0f, 1.0f);
-                return SmoothStep01(t);
-            };
-
-            for (int offset = -kContextLines; offset <= kContextLines; ++offset) {
-                const int idx = baseIndex + offset;
-                if (idx < 0 || idx >= static_cast<int>(state.lyrics.lines.size())) continue;
-
-                const float distance = static_cast<float>(idx) - lyricsScrollPos_;
-                const float y = centerY + distance * lineHeight;
-
-                const float edgeFade = EdgeFade(distance);
-                if (edgeFade <= 0.01f) continue;
-
-                D2D1_RECT_F lineRect = D2D1::RectF(
-                    bodyRect.left, y - lineHeight * 0.5f,
-                    bodyRect.right, y + lineHeight * 0.5f);
-
-                const std::wstring& line = state.lyrics.lines[idx].text;
-                const wchar_t* toDraw = line.empty() ? L"\u266A" : line.c_str();
-                const UINT32 toDrawLen = static_cast<UINT32>(line.empty() ? 1 : line.size());
-
-                float activeBlend = 0.0f;
-                float glowPulse = 0.0f;
-                float karaokeProgress = -1.0f;  // -1 = not the karaoke-wiped line right now
-                if (idx == lyricsHighlightIndex_) {
-                    const double sinceBecameActive = now - lyricsHighlightFadeStartTime_;
-                    const float fadeT = Clamp(static_cast<float>(sinceBecameActive) / kHighlightFadeDurationSec, 0.0f, 1.0f);
-                    activeBlend = instantHighlightSwitch ? 1.0f : SmoothStep01(fadeT);
-
-                    constexpr float kGlowHoldSec = 0.15f;
-                    constexpr float kGlowDecaySec = 0.85f;
-                    if (sinceBecameActive < kHighlightFadeDurationSec) {
-                        glowPulse = fadeT;
-                    } else {
-                        const double afterHold = sinceBecameActive - kHighlightFadeDurationSec - kGlowHoldSec;
-                        if (afterHold < 0.0) {
-                            glowPulse = 1.0f;
-                        } else {
-                            glowPulse = 1.0f - SmoothStep01(Clamp(static_cast<float>(afterHold / kGlowDecaySec), 0.0f, 1.0f));
-                        }
-                    }
-
-                    if (settings.karaokeLyrics) {
-                        const int64_t lineStartMs = state.lyrics.lines[idx].timeMs;
-                        int64_t lineEndMs = lineStartMs + 4000;  // fallback for the last line
-                        if (idx + 1 < static_cast<int>(state.lyrics.lines.size())) {
-                            lineEndMs = state.lyrics.lines[idx + 1].timeMs;
-                        } else if (state.media.endTicks > 0) {
-                            lineEndMs = state.media.endTicks / 10000;
-                        }
-                        const int64_t span = lineEndMs - lineStartMs;
-                        karaokeProgress = span > 0
-                            ? Clamp(static_cast<float>(posMs - lineStartMs) / static_cast<float>(span), 0.0f, 1.0f)
-                            : 1.0f;
-                    }
-                } else if (idx == lyricsHighlightPrevIndex_) {
-                    if (instantHighlightSwitch) {
-                        activeBlend = 0.0f;
-                        glowPulse = 0.0f;
-                    } else {
-                        const float fadeT = Clamp(static_cast<float>(now - lyricsHighlightFadeStartTime_) / kHighlightFadeDurationSec, 0.0f, 1.0f);
-                        activeBlend = std::pow(1.0f - SmoothStep01(fadeT), 1.4f);
-                        glowPulse = 1.0f - SmoothStep01(fadeT);
-                    }
-                }
-
-                // ── Bright / active pass ─────────────────────────────────────
-                if (activeBlend > 0.01f) {
-                    D2D1_RECT_F activeLineRect = D2D1::RectF(
-                        lineRect.left, y - lineHeight * 0.66f,
-                        lineRect.right, y + lineHeight * 0.66f);
-
-                    const float availableWidth = activeLineRect.right - activeLineRect.left;
-                    IDWriteTextFormat* drawFormat = activeFormat;
-
-                    ComPtr<IDWriteTextLayout> measureLayout;
-                    dwriteFactory_->CreateTextLayout(toDraw, toDrawLen, activeFormat,
-                                                     availableWidth, lineHeight, &measureLayout);
-                    float textWidth = availableWidth;
-                    if (measureLayout) {
-                        DWRITE_TEXT_METRICS metrics{};
-                        measureLayout->GetMetrics(&metrics);
-                        textWidth = metrics.widthIncludingTrailingWhitespace;
-                    }
-
-                    // Too wide for the active size: shrink just enough to fit.
-                    if (textWidth > availableWidth && textWidth > 0.0f) {
-                        const float fitFontSize = std::max(
-                            9.0f, kLyricsActiveFontSize * scale * settings.textScale *
-                                      (availableWidth / textWidth) * 0.96f);
-                        if (std::fabs(lyricsActiveFitTextFormatSize_ - fitFontSize) > 0.1f ||
-                            !lyricsActiveFitTextFormat_) {
-                            makeActiveFormat(fitFontSize, lyricsActiveFitTextFormat_);
-                            lyricsActiveFitTextFormatSize_ = fitFontSize;
-                        }
-                        if (lyricsActiveFitTextFormat_) {
-                            drawFormat = lyricsActiveFitTextFormat_.Get();
-                        }
-                    }
-
-                    const float centeredW = std::max(1.0f, std::min(textWidth, availableWidth));
-                    activeLineRect.left = (lineRect.left + lineRect.right - centeredW) * 0.5f;
-                    activeLineRect.right = activeLineRect.left + centeredW;
-
-                    if (karaokeProgress >= 0.0f) {
-                        const float renderedTextWidth =
-                            (drawFormat == lyricsActiveFitTextFormat_.Get())
-                                ? availableWidth * 0.96f
-                                : std::min(textWidth, availableWidth);
-                        const float wipeX = activeLineRect.left + karaokeProgress * renderedTextWidth;
-
-                        if (settings.karaokeLetterGlow) {
-                            DrawKaraokeLetterPop(toDraw, toDrawLen, drawFormat, activeLineRect,
-                                                 wipeX, activeBlend * edgeFade, kKaraokeUnsungOpacity,
-                                                 settings.karaokeLetterGlow, lyricsFxMix_);
-                        } else {
-                            mutedBrush_->SetOpacity(activeBlend * edgeFade * kKaraokeUnsungOpacity);
-                            target_->DrawTextW(toDraw, toDrawLen, drawFormat, activeLineRect,
-                                               mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-
-                            if (wipeX > activeLineRect.left) {
-                                D2D1_RECT_F sungClip = D2D1::RectF(
-                                    activeLineRect.left, activeLineRect.top,
-                                    std::min(wipeX, activeLineRect.right), activeLineRect.bottom);
-                                target_->PushAxisAlignedClip(sungClip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                                textBrush_->SetOpacity(activeBlend * edgeFade);
-                                target_->DrawTextW(toDraw, toDrawLen, drawFormat, activeLineRect,
-                                                   textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                                target_->PopAxisAlignedClip();
-                            }
-                        }
-
-                        // Moving glow riding the wipe edge, drawn as text so it
-                        // only lights actual glyph pixels.
-                        if (karaokeProgress < 1.0f && lyricsFxMix_ > 0.01f) {
-                            const float trailWidth = kKaraokeGlowTrailWidth * scale;
-                            const float leadWidth = kKaraokeGlowLeadWidth * scale;
-                            const float peakAlpha = kKaraokeGlowPeakAlpha * activeBlend * edgeFade * lyricsFxMix_;
-                            const float peakOffset = trailWidth / (trailWidth + leadWidth);
-                            D2D1_GRADIENT_STOP glowStops[3] = {
-                                {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
-                                {peakOffset, D2D1::ColorF(1.0f, 1.0f, 1.0f, peakAlpha)},
-                                {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
-                            };
-                            ComPtr<ID2D1GradientStopCollection> glowStopCollection;
-                            target_->CreateGradientStopCollection(glowStops, 3, &glowStopCollection);
-                            if (glowStopCollection) {
-                                ComPtr<ID2D1LinearGradientBrush> glowBrush;
-                                target_->CreateLinearGradientBrush(
-                                    D2D1::LinearGradientBrushProperties(
-                                        D2D1::Point2F(wipeX - trailWidth, y),
-                                        D2D1::Point2F(wipeX + leadWidth, y)),
-                                    glowStopCollection.Get(), &glowBrush);
-                                if (glowBrush) {
-                                    target_->DrawTextW(toDraw, toDrawLen, drawFormat, activeLineRect,
-                                                       glowBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                                }
-                            }
-                        }
-                    } else {
-                        // Whole-line highlight (karaoke off, or the line fading out).
-                        const float glowStrength = glowPulse * edgeFade * lyricsFxMix_;
-                        if (glowStrength > 0.02f) {
-                            constexpr int kGlowStampCount = 8;
-                            constexpr float kGlowRadiusInner = 0.9f;
-                            constexpr float kGlowRadiusOuter = 2.0f;
-                            constexpr float kGlowRadiusBloom = 4.2f;
-                            const float innerAlpha = 0.05f * glowStrength;
-                            const float outerAlpha = 0.028f * glowStrength;
-                            const float bloomAlpha = 0.016f * glowStrength;
-
-                            for (int ring = 0; ring < 3; ++ring) {
-                                const float radius = (ring == 0 ? kGlowRadiusInner
-                                                       : ring == 1 ? kGlowRadiusOuter
-                                                                   : kGlowRadiusBloom) * scale;
-                                const float alpha = (ring == 0 ? innerAlpha
-                                                      : ring == 1 ? outerAlpha
-                                                                  : bloomAlpha);
-                                if (alpha <= 0.002f) continue;
-
-                                textBrush_->SetOpacity(alpha);
-                                for (int i = 0; i < kGlowStampCount; ++i) {
-                                    const float a = (2.0f * 3.14159265f * i) / kGlowStampCount;
-                                    const float ox = std::cos(a) * radius;
-                                    const float oy = std::sin(a) * radius;
-                                    D2D1_RECT_F stampRect = D2D1::RectF(
-                                        activeLineRect.left + ox, activeLineRect.top + oy,
-                                        activeLineRect.right + ox, activeLineRect.bottom + oy);
-                                    target_->DrawTextW(toDraw, toDrawLen, drawFormat, stampRect,
-                                                       textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                                }
-                            }
-                        }
-
-                        textBrush_->SetOpacity(activeBlend * edgeFade);
-                        target_->DrawTextW(toDraw, toDrawLen, drawFormat, activeLineRect,
-                                           textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                    }
-                }
-
-                // ── Dim / neighbor pass ──────────────────────────────────────
-                const float dimOpacity = kMaxNeighborOpacity * (1.0f - activeBlend) * edgeFade;
-                if (dimOpacity > 0.01f) {
-                    mutedBrush_->SetOpacity(dimOpacity);
-                    const float dw = std::min(std::max(1.0f, MeasureAdvance(toDraw, textFormat_.Get())),
-                                              bodyRect.right - bodyRect.left);
-                    const float dx = (bodyRect.left + bodyRect.right - dw) * 0.5f;
-                    target_->DrawTextW(toDraw, toDrawLen, textFormat_.Get(),
-                                       D2D1::RectF(dx, lineRect.top, dx + dw, lineRect.bottom),
-                                       mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                }
-            }
-
-            textBrush_->SetOpacity(0.96f);
-            mutedBrush_->SetOpacity(0.75f);
-        } else {
-            // Plain lyrics: a wheel-scrollable list with a soft focus fade.
-            const float lineHeight = 19.0f * scale;
-            const std::wstring trackKey =
-                state.lyrics.matchedArtist + L"|" + state.lyrics.matchedTitle;
-            if (trackKey != plainLyricsTrack_) {
-                plainLyricsTrack_ = trackKey;
-                plainLyricsPos_ = 0.0f;
-                g_plainLyricsScroll = 0;
-            }
-            const size_t visible = std::max<size_t>(1, static_cast<size_t>(
-                (bodyRect.bottom - bodyRect.top) / std::max(1.0f, lineHeight)));
-            g_plainLyricsVisible = static_cast<int>(visible);
-            const int maxScroll = std::max(0,
-                static_cast<int>(state.lyrics.lines.size()) - static_cast<int>(visible));
-            g_plainLyricsScroll = Clamp(g_plainLyricsScroll, 0, maxScroll);
-            const float targetPos = static_cast<float>(g_plainLyricsScroll);
-            plainLyricsPos_ += (targetPos - plainLyricsPos_) *
-                               (1.0f - std::exp(-static_cast<float>(uiStateDt_) / 0.10f));
-            if (std::fabs(targetPos - plainLyricsPos_) < 0.01f) plainLyricsPos_ = targetPos;
-            else g_layoutDirty = true;
-            const size_t first = static_cast<size_t>(
-                Clamp(static_cast<int>(std::floor(plainLyricsPos_)), 0, maxScroll));
-            const size_t last = std::min(state.lyrics.lines.size(), first + visible + 1);
-            for (size_t i = first; i < last; ++i) {
-                const float y = bodyRect.top +
-                    (static_cast<float>(i) - plainLyricsPos_) * lineHeight;
-                if (y + lineHeight < bodyRect.top || y > bodyRect.bottom) continue;
-                const float fade = SmoothStep01(Clamp(
-                    (y + lineHeight - bodyRect.top) / std::max(1.0f, lineHeight * 1.5f),
-                    0.0f, 1.0f)) *
-                    SmoothStep01(Clamp(
-                        (bodyRect.bottom - y) / std::max(1.0f, lineHeight * 1.5f),
-                        0.0f, 1.0f));
-                const std::wstring& line = state.lyrics.lines[i].text;
-                const float lw = std::min(std::max(1.0f, MeasureAdvance(line, textFormat_.Get())),
-                                          bodyRect.right - bodyRect.left);
-                const float lx = (bodyRect.left + bodyRect.right - lw) * 0.5f;
-                const D2D1_RECT_F lineRect = D2D1::RectF(lx, y, lx + lw, y + lineHeight);
-                textBrush_->SetOpacity(0.82f * fade);
-                target_->DrawTextW(line.c_str(), static_cast<UINT32>(line.size()),
-                                   textFormat_.Get(), lineRect, textBrush_.Get(),
-                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            }
-            textBrush_->SetOpacity(0.96f);
-        }
-    }
-
     void DrawTimeDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings, double now, float scale, SYSTEMTIME& local) {
-        const float cx = (rect.left + rect.right) * 0.5f;
         const float cy = (rect.top + rect.bottom) * 0.5f;
 
         // ── Home-tab chrome: now-playing line (left); moon / battery / to-dos /
@@ -25760,86 +23798,6 @@ class Renderer {
         }
         textBrush_->SetOpacity(0.98f);
 
-        const bool micActive = state.system.micActive && settings.privacyDots && settings.privacyDotsMic;
-        const bool camActive = state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam;
-
-        if (camActive || micActive) {
-            std::wstring label;
-            D2D1_COLOR_F dotColor;
-
-            if (camActive && micActive) {
-                dotColor = settings.privacyDotsCamHex;
-                if (!state.system.cameraApp.empty() && !state.system.micApp.empty() && state.system.cameraApp == state.system.micApp) {
-                    label = state.system.cameraApp + L" is using camera & microphone";
-                } else if (!state.system.cameraApp.empty() && !state.system.micApp.empty()) {
-                    label = state.system.cameraApp + L" & " + state.system.micApp + L" using camera & mic";
-                } else if (!state.system.cameraApp.empty()) {
-                    label = state.system.cameraApp + L" is using camera & microphone";
-                } else if (!state.system.micApp.empty()) {
-                    label = state.system.micApp + L" is using camera & microphone";
-                } else {
-                    label = L"Camera & microphone in use";
-                }
-            } else if (camActive) {
-                dotColor = settings.privacyDotsCamHex;
-                if (!state.system.cameraApp.empty()) {
-                    label = state.system.cameraApp + L" is using your camera";
-                } else {
-                    label = L"Camera in use";
-                }
-            } else {
-                dotColor = settings.privacyDotsMicHex;
-                if (!state.system.micApp.empty()) {
-                    label = state.system.micApp + L" is using your microphone";
-                } else {
-                    label = L"Microphone in use";
-                }
-            }
-
-            IDWriteTextFormat* fmt = smallTextFormat_ ? smallTextFormat_.Get() : textFormat_.Get();
-            if (fmt && dwriteFactory_) {
-                ComPtr<IDWriteTextLayout> textLayout;
-                HRESULT hr = dwriteFactory_->CreateTextLayout(
-                    label.c_str(), static_cast<UINT32>(label.size()),
-                    fmt, 500.0f, 30.0f, &textLayout);
-
-                if (SUCCEEDED(hr) && textLayout) {
-                    DWRITE_TEXT_METRICS tm = {};
-                    textLayout->GetMetrics(&tm);
-
-                    const float pillH = 22.0f * scale;
-                    const float pillW = tm.width + 28.0f * scale;
-                    const float pillX = cx - pillW * 0.5f;
-                    const float pillY = rect.bottom - 18.0f * scale - pillH;
-
-                    // Persistent brushes: both were re-created every frame the
-                    // privacy pill was shown. SetPersistentBrush builds them once
-                    // and recolours in place, matching accentBrush_/micDotBrush_.
-                    SetPersistentBrush(privacyBadgeBgBrush_,
-                                       WithAlpha(material_.raised, material_.raised.a * settingsOpacity_));
-                    if (privacyBadgeBgBrush_) {
-                        target_->FillRoundedRectangle(
-                            D2D1::RoundedRect(D2D1::RectF(pillX, pillY, pillX + pillW, pillY + pillH), pillH * 0.5f, pillH * 0.5f),
-                            privacyBadgeBgBrush_.Get());
-                    }
-
-                    dotColor.a = settingsOpacity_;
-                    SetPersistentBrush(privacyBadgeDotBrush_, dotColor);
-                    if (privacyBadgeDotBrush_) {
-                        const float badgeDotR = 3.5f * scale;
-                        target_->FillEllipse(
-                            D2D1::Ellipse(D2D1::Point2F(pillX + 10.0f * scale, pillY + pillH * 0.5f), badgeDotR, badgeDotR),
-                            privacyBadgeDotBrush_.Get());
-                    }
-
-                    mutedBrush_->SetOpacity(0.90f);
-                    target_->DrawTextLayout(
-                        D2D1::Point2F(pillX + 18.0f * scale, pillY + (pillH - tm.height) * 0.5f),
-                        textLayout.Get(), mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
-                    mutedBrush_->SetOpacity(0.75f);
-                }
-            }
-        }
 
         textBrush_->SetOpacity(0.96f);
         mutedBrush_->SetOpacity(0.75f);
@@ -25932,13 +23890,8 @@ class Renderer {
             IDWriteTextFormat* idleFmt =
                 idleTextFormat_ ? idleTextFormat_.Get() : smallTextFormat_.Get();
 
-            // The dots are anchored to the right edge by DrawPrivacyDots, so
-            // reserve their lane instead of shrinking the text box under them.
-            const float privacyReserve =
-                IdleStripLayout::PrivacyWidth(idleMetrics.privacyCount) * scale;
             const float innerLeft = rect.left + IdleStripLayout::kPadX * scale;
-            const float innerRight =
-                rect.right - IdleStripLayout::kPadX * scale - privacyReserve;
+            const float innerRight = rect.right - IdleStripLayout::kPadX * scale;
 
             float blockWidth = idleMetrics.clockWidth;
 
@@ -26070,7 +24023,6 @@ class Renderer {
                 else if (activeTabId == 1) DrawEmptyPlayer(contentRect, settings);
                 else if (activeTabId == 2) DrawCalendarDashboard(state, fullRect, settings, now, scale, local);
                 else if (activeTabId == 3) DrawClipboardDashboard(state, fullRect, settings, now);
-                else if (activeTabId == 4) DrawHardwareMonitorDashboard(state, fullRect, settings, scale);
                 else if (activeTabId == 6) DrawAiDashboard(state, chatRect, settings, now);
                 else if (activeTabId == 7) DrawTimerDashboard(state, timerRect, settings, now);
             });
@@ -26275,8 +24227,8 @@ class Renderer {
             "M 201.47 -113.1Q 141.2 -113.1 110.6 -143.23Q 80 -173.36 80 -233.32L 80 -726.68Q 80 -786.64 110.6 -816.77Q 141.2 -846.9 201.47 -846.9L 758.22 -846.9Q 818.8 -846.9 849.4 -816.61Q 880 -786.32 880 -726.68L 880 -233.32Q 880 -173.68 849.4 -143.39Q 818.8 -113.1 758.22 -113.1ZM 197.1 -168.37L 762.28 -168.37Q 791.94 -168.37 808.18 -184.14Q 824.42 -199.91 824.42 -230.83L 824.42 -603.34Q 824.42 -634.25 808.18 -650.02Q 791.94 -665.79 762.28 -665.79L 197.1 -665.79Q 167.12 -665.79 151.19 -650.02Q 135.28 -634.25 135.28 -603.34L 135.28 -230.83Q 135.28 -199.91 151.19 -184.14Q 167.12 -168.37 197.1 -168.37ZM 400.38 -522.15Q 390.38 -522.15 386.79 -525.58Q 383.2 -529.02 383.2 -538.7L 383.2 -562.43Q 383.2 -572.11 386.79 -575.55Q 390.38 -578.98 400.38 -578.98L 424.11 -578.98Q 434.1 -578.98 437.69 -575.55Q 441.28 -572.11 441.28 -562.43L 441.28 -538.7Q 441.28 -529.02 437.69 -525.58Q 434.1 -522.15 424.11 -522.15ZM 535.89 -522.15Q 526.21 -522.15 522.63 -525.58Q 519.03 -529.02 519.03 -538.7L 519.03 -562.43Q 519.03 -572.11 522.63 -575.55Q 526.21 -578.98 535.89 -578.98L 559.62 -578.98Q 569.62 -578.98 573.21 -575.55Q 576.8 -572.11 576.8 -562.43L 576.8 -538.7Q 576.8 -529.02 573.21 -525.58Q 569.62 -522.15 559.62 -522.15ZM 671.72 -522.15Q 661.74 -522.15 658.14 -525.58Q 654.55 -529.02 654.55 -538.7L 654.55 -562.43Q 654.55 -572.11 658.14 -575.55Q 661.74 -578.98 671.72 -578.98L 695.45 -578.98Q 705.14 -578.98 708.73 -575.55Q 712.31 -572.11 712.31 -562.43L 712.31 -538.7Q 712.31 -529.02 708.73 -525.58Q 705.14 -522.15 695.45 -522.15ZM 264.85 -388.51Q 254.86 -388.51 251.27 -391.95Q 247.69 -395.38 247.69 -405.06L 247.69 -428.8Q 247.69 -438.78 251.27 -442.06Q 254.86 -445.34 264.85 -445.34L 288.58 -445.34Q 298.26 -445.34 301.86 -442.06Q 305.45 -438.78 305.45 -428.8L 305.45 -405.06Q 305.45 -395.38 301.86 -391.95Q 298.26 -388.51 288.58 -388.51ZM 400.38 -388.51Q 390.38 -388.51 386.79 -391.95Q 383.2 -395.38 383.2 -405.06L 383.2 -428.8Q 383.2 -438.78 386.79 -442.06Q 390.38 -445.34 400.38 -445.34L 424.11 -445.34Q 434.1 -445.34 437.69 -442.06Q 441.28 -438.78 441.28 -428.8L 441.28 -405.06Q 441.28 -395.38 437.69 -391.95Q 434.1 -388.51 424.11 -388.51ZM 535.89 -388.51Q 526.21 -388.51 522.63 -391.95Q 519.03 -395.38 519.03 -405.06L 519.03 -428.8Q 519.03 -438.78 522.63 -442.06Q 526.21 -445.34 535.89 -445.34L 559.62 -445.34Q 569.62 -445.34 573.21 -442.06Q 576.8 -438.78 576.8 -428.8L 576.8 -405.06Q 576.8 -395.38 573.21 -391.95Q 569.62 -388.51 559.62 -388.51ZM 671.72 -388.51Q 661.74 -388.51 658.14 -391.95Q 654.55 -395.38 654.55 -405.06L 654.55 -428.8Q 654.55 -438.78 658.14 -442.06Q 661.74 -445.34 671.72 -445.34L 695.45 -445.34Q 705.14 -445.34 708.73 -442.06Q 712.31 -438.78 712.31 -428.8L 712.31 -405.06Q 712.31 -395.38 708.73 -391.95Q 705.14 -388.51 695.45 -388.51ZM 264.85 -255.18Q 254.86 -255.18 251.27 -258.46Q 247.69 -261.74 247.69 -271.72L 247.69 -295.15Q 247.69 -305.14 251.27 -308.57Q 254.86 -312.01 264.85 -312.01L 288.58 -312.01Q 298.26 -312.01 301.86 -308.57Q 305.45 -305.14 305.45 -295.15L 305.45 -271.72Q 305.45 -261.74 301.86 -258.46Q 298.26 -255.18 288.58 -255.18ZM 400.38 -255.18Q 390.38 -255.18 386.79 -258.46Q 383.2 -261.74 383.2 -271.72L 383.2 -295.15Q 383.2 -305.14 386.79 -308.57Q 390.38 -312.01 400.38 -312.01L 424.11 -312.01Q 434.1 -312.01 437.69 -308.57Q 441.28 -305.14 441.28 -295.15L 441.28 -271.72Q 441.28 -261.74 437.69 -258.46Q 434.1 -255.18 424.11 -255.18ZM 535.89 -255.18Q 526.21 -255.18 522.63 -258.46Q 519.03 -261.74 519.03 -271.72L 519.03 -295.15Q 519.03 -305.14 522.63 -308.57Q 526.21 -312.01 535.89 -312.01L 559.62 -312.01Q 569.62 -312.01 573.21 -308.57Q 576.8 -305.14 576.8 -295.15L 576.8 -271.72Q 576.8 -261.74 573.21 -258.46Q 569.62 -255.18 559.62 -255.18Z",
             // clipboard
             "M 326.73 -515.12L 633.27 -515.12Q 641.01 -515.12 646.56 -520.67Q 652.11 -526.22 652.11 -533.72Q 652.11 -541.72 646.56 -547.27Q 641.01 -552.82 633.27 -552.82L 326.73 -552.82Q 318.99 -552.82 313.44 -547.27Q 307.89 -541.72 307.89 -533.72Q 307.89 -526.22 313.44 -520.67Q 318.99 -515.12 326.73 -515.12ZM 326.73 -392.97L 633.27 -392.97Q 641.26 -392.97 646.68 -398.4Q 652.11 -403.82 652.11 -411.56Q 652.11 -419.32 646.68 -424.73Q 641.26 -430.16 633.27 -430.16L 326.73 -430.16Q 318.99 -430.16 313.44 -424.73Q 307.89 -419.32 307.89 -411.56Q 307.89 -403.82 313.44 -398.4Q 318.99 -392.97 326.73 -392.97ZM 326.73 -263.6L 485.81 -263.6Q 493.3 -263.6 498.85 -269.28Q 504.4 -274.97 504.4 -282.45Q 504.4 -290.2 498.98 -295.62Q 493.55 -301.04 485.81 -301.04L 326.73 -301.04Q 318.99 -301.04 313.44 -295.62Q 307.89 -290.2 307.89 -282.45Q 307.89 -274.97 313.44 -269.28Q 318.99 -263.6 326.73 -263.6ZM 302.21 -80Q 252.63 -80 227.71 -105.18Q 202.78 -130.35 202.78 -180.46L 202.78 -691.24Q 202.78 -741.33 227.44 -766.64Q 252.11 -791.94 299.63 -791.94L 313.06 -791.94Q 313.06 -790.91 313.06 -789.75Q 313.06 -788.58 313.06 -787.55L 313.06 -749.86Q 313.06 -720.93 331 -702.33Q 348.95 -683.74 377.87 -683.74L 582.13 -683.74Q 611.05 -683.74 629 -702.33Q 646.94 -720.93 646.94 -749.86L 646.94 -787.55Q 646.94 -788.58 646.94 -789.75Q 646.94 -790.91 646.94 -791.94L 660.37 -791.94Q 707.89 -791.94 732.56 -766.64Q 757.22 -741.33 757.22 -691.24L 757.22 -180.46Q 757.22 -130.35 732.29 -105.18Q 707.37 -80 657.79 -80ZM 377.87 -719.9Q 364.18 -719.9 356.43 -727.78Q 348.69 -735.65 348.69 -749.86L 348.69 -784.46Q 348.69 -798.4 356.43 -806.4Q 364.18 -814.41 377.87 -814.41L 411.18 -814.41Q 412.21 -832.49 421.64 -847.33Q 431.06 -862.18 446.3 -871.09Q 461.53 -880 480.12 -880Q 498.47 -880 513.7 -871.09Q 528.94 -862.18 538.36 -847.33Q 547.79 -832.49 548.82 -814.41L 582.13 -814.41Q 595.82 -814.41 603.57 -806.4Q 611.31 -798.4 611.31 -784.46L 611.31 -749.86Q 611.31 -735.65 603.57 -727.78Q 595.82 -719.9 582.13 -719.9ZM 480.12 -782.91Q 492.26 -782.91 500.91 -791.68Q 509.56 -800.47 509.56 -812.35Q 509.56 -824.73 500.91 -833.38Q 492.26 -842.03 480.12 -842.03Q 467.74 -842.03 459.09 -833.38Q 450.44 -824.73 450.44 -812.35Q 450.44 -800.47 459.09 -791.68Q 467.74 -782.91 480.12 -782.91Z",
-            // stats
-            "M 80 -343.2Q 80 -355.8 87.72 -363.53Q 95.45 -371.25 108.06 -371.25L 151.87 -371.25L 151.87 -452.58L 108.06 -452.58Q 95.45 -452.58 87.72 -460.3Q 80 -468.03 80 -480.31Q 80 -492.93 87.72 -500.64Q 95.45 -508.37 108.06 -508.37L 151.87 -508.37L 151.87 -589.69L 108.06 -589.69Q 95.45 -589.69 87.72 -597.42Q 80 -605.14 80 -617.44Q 80 -630.04 87.72 -637.77Q 95.45 -645.48 108.06 -645.48L 151.87 -645.48L 151.87 -778.82Q 151.87 -792.06 159.9 -800.1Q 167.94 -808.13 181.18 -808.13L 315.14 -808.13L 315.14 -851.94Q 315.14 -864.55 322.87 -872.28Q 330.59 -880 342.89 -880Q 355.49 -880 363.22 -872.28Q 370.94 -864.55 370.94 -851.94L 370.94 -808.13L 451.94 -808.13L 451.94 -851.94Q 451.94 -864.55 459.82 -872.28Q 467.7 -880 480 -880Q 492.3 -880 500.18 -872.28Q 508.06 -864.55 508.06 -851.94L 508.06 -808.13L 589.06 -808.13L 589.06 -851.94Q 589.06 -864.55 596.78 -872.28Q 604.51 -880 617.11 -880Q 629.41 -880 637.13 -872.28Q 644.86 -864.55 644.86 -851.94L 644.86 -808.13L 778.82 -808.13Q 792.06 -808.13 800.1 -800.1Q 808.13 -792.06 808.13 -778.82L 808.13 -645.8L 851.94 -645.8Q 864.55 -645.8 872.28 -638.08Q 880 -630.35 880 -617.75Q 880 -605.45 872.28 -597.73Q 864.55 -590.01 851.94 -590.01L 808.13 -590.01L 808.13 -508.69L 851.94 -508.69Q 864.55 -508.69 872.28 -500.96Q 880 -493.24 880 -480.63Q 880 -468.34 872.28 -460.61Q 864.55 -452.89 851.94 -452.89L 808.13 -452.89L 808.13 -371.56L 851.94 -371.56Q 864.55 -371.56 872.28 -363.85Q 880 -356.13 880 -343.52Q 880 -331.22 872.28 -323.5Q 864.55 -315.77 851.94 -315.77L 808.13 -315.77L 808.13 -181.18Q 808.13 -167.94 800.1 -159.9Q 792.06 -151.87 778.82 -151.87L 644.86 -151.87L 644.86 -108.06Q 644.86 -95.45 637.13 -87.72Q 629.41 -80 617.11 -80Q 604.51 -80 596.78 -87.72Q 589.06 -95.45 589.06 -108.06L 589.06 -151.87L 508.06 -151.87L 508.06 -108.06Q 508.06 -95.45 500.18 -87.72Q 492.3 -80 480 -80Q 467.7 -80 459.82 -87.72Q 451.94 -95.45 451.94 -108.06L 451.94 -151.87L 370.94 -151.87L 370.94 -108.06Q 370.94 -95.45 363.22 -87.72Q 355.49 -80 342.89 -80Q 330.59 -80 322.87 -87.72Q 315.14 -95.45 315.14 -108.06L 315.14 -151.87L 181.18 -151.87Q 167.94 -151.87 159.9 -159.9Q 151.87 -167.94 151.87 -181.18L 151.87 -315.46L 108.06 -315.46Q 95.45 -315.46 87.72 -323.19Q 80 -330.91 80 -343.2ZM 318.62 -289.62L 641.71 -289.62Q 656.2 -289.62 663.45 -296.86Q 670.71 -304.11 670.71 -318.93L 670.71 -641.07Q 670.71 -655.89 663.45 -663.14Q 656.2 -670.38 641.71 -670.38L 318.62 -670.38Q 304.11 -670.38 296.86 -663.14Q 289.62 -655.89 289.62 -641.07L 289.62 -318.93Q 289.62 -304.11 296.86 -296.86Q 304.11 -289.62 318.62 -289.62ZM 337.53 -346.98L 337.53 -613.02Q 337.53 -622.78 347.29 -622.78L 613.02 -622.78Q 622.78 -622.78 622.78 -613.02L 622.78 -346.98Q 622.78 -337.53 613.02 -337.53L 347.29 -337.53Q 337.53 -337.53 337.53 -346.98Z",
+            // stats (tab removed; slot kept so later icons stay aligned)
+            "",
             // lyrics
             "M 289.87 -105.55Q 276.24 -105.55 268.71 -114.5Q 261.18 -123.44 261.18 -138.5L 261.18 -244.99L 240.17 -244.99Q 188.77 -244.99 152.98 -263.73Q 117.19 -282.48 98.6 -318.13Q 80 -353.76 80 -404.59L 80 -694.28Q 80 -745.11 98.6 -780.89Q 117.19 -816.67 152.98 -835.57Q 188.77 -854.45 240.17 -854.45L 719.83 -854.45Q 771.23 -854.45 807.02 -835.57Q 842.81 -816.67 861.4 -780.89Q 880 -745.11 880 -694.28L 880 -404.59Q 880 -354.04 861.4 -318.27Q 842.81 -282.48 807.02 -263.73Q 771.23 -244.99 719.83 -244.99L 458.85 -244.99L 326.22 -125.44Q 315.15 -115.49 307.19 -110.52Q 299.24 -105.55 289.87 -105.55ZM 298.38 -588.34Q 298.38 -556.54 317.13 -534.95Q 335.87 -513.37 367.68 -513.37Q 379.89 -513.37 390.97 -516.78Q 402.04 -520.19 409.72 -529.56L 412.84 -529.56Q 406.01 -513.09 394.37 -500.87Q 382.73 -488.66 369.53 -480.85Q 356.32 -473.04 344.96 -469.92Q 334.74 -467.37 331.19 -462.96Q 327.64 -458.56 327.64 -452.31Q 327.64 -445.49 332.61 -440.66Q 337.58 -435.84 345.24 -435.84Q 358.59 -435.84 377.62 -444.07Q 396.64 -452.31 415.11 -469.49Q 433.57 -486.67 445.92 -512.8Q 458.28 -538.93 458.28 -574.43Q 458.28 -600.28 447.76 -620.58Q 437.26 -640.88 418.94 -652.53Q 400.62 -664.17 376.77 -664.17Q 354.61 -664.17 336.87 -654.38Q 319.12 -644.57 308.75 -627.39Q 298.38 -610.21 298.38 -588.34ZM 502.29 -588.34Q 502.29 -556.54 521.04 -534.95Q 539.78 -513.37 571.3 -513.37Q 583.51 -513.37 594.73 -516.78Q 605.96 -520.19 613.62 -529.56L 616.74 -529.56Q 609.93 -513.09 598.28 -500.87Q 586.64 -488.66 573.43 -480.85Q 560.23 -473.04 548.58 -469.92Q 538.64 -467.37 535.09 -462.96Q 531.54 -458.56 531.54 -452.31Q 531.54 -445.49 536.51 -440.66Q 541.48 -435.84 549.15 -435.84Q 562.5 -435.84 581.53 -444.07Q 600.56 -452.31 619.02 -469.49Q 637.47 -486.67 649.69 -512.8Q 661.9 -538.93 661.9 -574.43Q 661.9 -600.28 651.39 -620.58Q 640.88 -640.88 622.42 -652.53Q 603.97 -664.17 580.39 -664.17Q 558.24 -664.17 540.49 -654.38Q 522.74 -644.57 512.52 -627.39Q 502.29 -610.21 502.29 -588.34Z",
             // ask
@@ -30426,8 +28378,6 @@ class Renderer {
                 DrawCalendarDashboard(state, rect, settings, now, 1.0f, local);
             } else if (activeTabId == 3) {
                 DrawClipboardDashboard(state, rect, settings, now);
-            } else if (activeTabId == 4) {
-                DrawHardwareMonitorDashboard(state, rect, settings, 1.0f);
             } else if (activeTabId == 6) {
                 DrawAiDashboard(state, rect, settings, now);
             } else if (activeTabId == 7) {
@@ -30503,20 +28453,13 @@ class Renderer {
             // DrawMedia; this rect is only used to place the lyrics next to it.
             const D2D1_RECT_F artRect = collapsedArtRect;
 
-            const int privacyCount =
-                ((state.system.micActive && settings.privacyDots && settings.privacyDotsMic) ? 1 : 0) +
-                ((state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam) ? 1 : 0);
-            const float shiftX = privacyCount > 0
-                                     ? IdleStripLayout::PrivacyWidth(privacyCount)
-                                     : 0.0f;
-
             // Combined media + timer pill (see the render loop): the timer
             // section is anchored to the right edge, so the spectrum hugs the
             // cover instead of the pill's right edge and the two halves read as
             // one compact live activity.
             const bool combinedTimer = g_timerMediaCombined.load(std::memory_order_relaxed);
-            const D2D1_RECT_F waveRect = D2D1::RectF(rect.right - 42.0f - shiftX, cy - 10.0f,
-                                                     rect.right - 14.0f - shiftX, cy + 10.0f);
+            const D2D1_RECT_F waveRect = D2D1::RectF(rect.right - 42.0f, cy - 10.0f,
+                                                     rect.right - 14.0f, cy + 10.0f);
             // Combined pill: the spectrum is painted OVER the cover in the art
             // pass below (the cover drops to 85% for it), so it is not drawn
             // beside the art here.
@@ -30933,7 +28876,6 @@ class Renderer {
                                           MediaLayout::kLyricsZoneHeight);
         const float alpha0 = Clamp(mix, 0.0f, 1.0f) * reveal;
         if (alpha0 <= 0.01f) return;
-        g_lastLyricsViewTime.store(now, std::memory_order_relaxed);
         const float zoneTop = rect.top + MediaLayout::kLyricsZoneTop;
         const float zoneBottom = zoneTop + MediaLayout::kLyricsZoneHeight;
         const float cy = (zoneTop + zoneBottom) * 0.5f;
@@ -30959,7 +28901,8 @@ class Renderer {
         if (!hasAny) {
             immCache_.clear();
             immTrackKey_.clear();
-            const wchar_t* msg = state.lyrics.fetching ? Loc(L"Fetching lyrics...")
+            const wchar_t* msg = state.lyrics.fetchDisabled ? Loc(L"Turn on Fetch lyrics in settings")
+                                 : state.lyrics.fetching ? Loc(L"Fetching lyrics...")
                                  : (state.lyrics.hasData ? Loc(L"No synced lyrics")
                                                          : Loc(L"No lyrics found"));
             const float opacity = state.lyrics.fetching
@@ -31203,7 +29146,9 @@ class Renderer {
             sideLyricPrev_ = CollapsedLyricLine{};
 
             const wchar_t* msg =
-                state.lyrics.fetching ? Loc(L"Fetching lyrics...") : Loc(L"No lyrics found");
+                state.lyrics.fetchDisabled ? Loc(L"Turn on Fetch lyrics in settings")
+                                           : state.lyrics.fetching ? Loc(L"Fetching lyrics...")
+                                                                  : Loc(L"No lyrics found");
             float opacity = 0.60f;
             if (state.lyrics.fetching) {
                 opacity = 0.50f + 0.25f * std::sin(static_cast<float>(now * 2.0 * 3.14159265 * 0.6));
@@ -31357,7 +29302,6 @@ class Renderer {
     // Draws the current synced lyric line inside `area`. When the line changes,
     // the old one slides up and fades out while the new one rises in from below.
     void DrawCollapsedLyrics(const SharedState& state, D2D1_RECT_F area, double now, float alpha) {
-        g_lastLyricsViewTime.store(now, std::memory_order_relaxed);
         IDWriteTextFormat* fmt = textFormat_.Get();
         if (!fmt || !dwriteFactory_ || alpha <= 0.01f) {
             return;
@@ -33204,8 +31148,8 @@ class Renderer {
                 const bool fresh = state.specUpdatedAt >= 0.0 &&
                                    (now - state.specUpdatedAt) < 0.25;
                 const float band = fresh ? Clamp(state.specBands[i], 0.0f, 1.0f) : 0.0f;
-                static constexpr float kBandExp[5] = {1.50f, 0.85f, 0.45f, 0.70f, 1.10f};
-                static constexpr float kBandGain[5] = {0.70f, 1.00f, 1.40f, 1.05f, 0.90f};
+                static constexpr float kBandExp[5] = {1.50f, 0.85f, 0.45f, 0.55f, 0.65f};
+                static constexpr float kBandGain[5] = {0.70f, 1.00f, 1.40f, 1.55f, 1.90f};
                 target = 0.15f + 0.80f * Clamp(kBandGain[i] * std::pow(band, kBandExp[i]), 0.0f, 1.0f);
             }
             if (!recent) {
@@ -33618,9 +31562,7 @@ class Renderer {
     struct LookupFit {
         std::wstring key;
         std::wstring body;
-        std::wstring example;
         float bodyH = 0.0f;
-        float exampleH = 0.0f;
         bool valid = false;
     };
 
@@ -33631,9 +31573,6 @@ class Renderer {
 
     float LookupCardHeight(const LookupSnapshot& lk, const LookupFit& fit, float grow) const {
         float inner = fit.bodyH;
-        if (!fit.example.empty()) {
-            inner += LookupLayout::kExampleGap + fit.exampleH;
-        }
         const float h = LookupLayout::kPadTop + LookupLayout::kTitleH * grow +
                         (lk.subtitle.empty() ? 2.0f : LookupLayout::kSubtitleH * grow) +
                         LookupLayout::kCardGap + inner + LookupLayout::kCardPad * 2.0f +
@@ -33643,12 +31582,11 @@ class Renderer {
 
     void EnsureLookupFormats(const Settings& settings) {
         const float ts = Clamp(settings.textScale, 0.7f, 1.6f);
-        if (lookupBodyFormat_ && lookupExampleFormat_ &&
+        if (lookupBodyFormat_ &&
             std::fabs(lookupFormatScale_ - ts) < 0.001f && lookupFormatFamily_ == settings.fontFamily) {
             return;
         }
         lookupBodyFormat_.Reset();
-        lookupExampleFormat_.Reset();
         lookupFit_.valid = false;
 
         const wchar_t* family =
@@ -33669,7 +31607,6 @@ class Renderer {
             }
         };
         make(DWRITE_FONT_STYLE_NORMAL, 12.0f * ts, lookupBodyFormat_);
-        make(DWRITE_FONT_STYLE_ITALIC, 11.5f * ts, lookupExampleFormat_);
         lookupFormatScale_ = ts;
         lookupFormatFamily_ = settings.fontFamily;
     }
@@ -33756,7 +31693,7 @@ class Renderer {
     // built once per result instead of once per frame.
     const LookupFit& EnsureLookupFit(const LookupSnapshot& lk, const Settings& settings) {
         EnsureLookupFormats(settings);
-        const std::wstring key = lk.body + L"\x1F" + lk.example;
+        const std::wstring key = lk.body;
         if (lookupFit_.valid && lookupFit_.key == key) {
             return lookupFit_;
         }
@@ -33766,8 +31703,6 @@ class Renderer {
         fit.key = key;
         fit.body = FitTextToLines(lk.body, lookupBodyFormat_.Get(), textW,
                                   LookupLayout::kMaxBodyLines, &fit.bodyH);
-        fit.example = FitTextToLines(lk.example, lookupExampleFormat_.Get(), textW,
-                                     LookupLayout::kMaxExampleLines, &fit.exampleH);
         fit.valid = true;
         lookupFit_ = std::move(fit);
         return lookupFit_;
@@ -34133,9 +32068,6 @@ class Renderer {
         y += LookupLayout::kCardGap;
 
         float inner = fit.bodyH;
-        if (!fit.example.empty()) {
-            inner += LookupLayout::kExampleGap + fit.exampleH;
-        }
         const float pad = LookupLayout::kCardPad;
         const D2D1_RECT_F card = D2D1::RectF(left, y, right, y + inner + pad * 2.0f);
         DrawCard(card, 10.0f);
@@ -34148,14 +32080,6 @@ class Renderer {
                            textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         ty += fit.bodyH;
 
-        if (!fit.example.empty()) {
-            ty += LookupLayout::kExampleGap;
-            mutedBrush_->SetOpacity(0.70f);
-            target_->DrawTextW(fit.example.c_str(), static_cast<UINT32>(fit.example.size()),
-                               lookupExampleFormat_.Get(),
-                               D2D1::RectF(card.left + pad, ty, card.right - pad, ty + fit.exampleH + 2.0f),
-                               mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-        }
     }
 
     // "Answer ready": the reply arrived while the chat was closed. Sparkle badge,
@@ -34276,7 +32200,6 @@ class Renderer {
 
     ComPtr<ID2D1StrokeStyle> roundStroke_;
     ComPtr<IDWriteTextFormat> lookupBodyFormat_;
-    ComPtr<IDWriteTextFormat> lookupExampleFormat_;
     float lookupFormatScale_ = -1.0f;
     std::wstring lookupFormatFamily_;
     LookupFit lookupFit_;
@@ -34402,12 +32325,6 @@ class Renderer {
     ComPtr<ID2D1SolidColorBrush> mutedBrush_;
     ComPtr<ID2D1SolidColorBrush> tintBrush_;
     ComPtr<ID2D1SolidColorBrush> shadowBrush_;
-    ComPtr<ID2D1SolidColorBrush> privacyBadgeBgBrush_;
-    ComPtr<ID2D1SolidColorBrush> privacyBadgeDotBrush_;
-    ComPtr<ID2D1SolidColorBrush> micDotBrush_;
-    ComPtr<ID2D1SolidColorBrush> micGlowBrush_;
-    ComPtr<ID2D1SolidColorBrush> camDotBrush_;
-    ComPtr<ID2D1SolidColorBrush> camGlowBrush_;
     MarqueeLayoutCache marqueeTitleCache_;
     MarqueeLayoutCache marqueeArtistCache_;
     MarqueeLayoutCache marqueeAlbumCache_;
@@ -34475,6 +32392,7 @@ class Renderer {
     // frames where the backdrop is actually painted (i.e. the island is expanded).
     float artLumRaw_ = -1.0f;
     D2D1_COLOR_F artAvgColor_ = D2D1::ColorF(0.0f, 0.0f, 0.0f, 1.0f);
+    bool frameExpanded_ = false;  // island is on an expanded surface this frame
     bool artBackdropShown_ = false;
     float artBackdropAlpha_ = 0.0f;
     ComPtr<ID2D1Bitmap> notificationIconBitmap_;
@@ -34509,7 +32427,6 @@ class Renderer {
     uint64_t clipboardImageGeneration_ = 0;
 
     // ── Lyrics view state ────────────────────────────────────────────────────
-    KaraokeLayoutCache karaokeCache_;
 
     // ── Collapsed lyrics state ───────────────────────────────────────────────
     CollapsedLyricLine collapsedLyricCur_;
@@ -34550,26 +32467,11 @@ class Renderer {
     LinearGradientSlot immKaraokeGrad_;
     float plainLyricsPos_ = 0.0f;
     std::wstring plainLyricsTrack_;
-    float lyricsScrollPos_ = 0.0f;
-    float lyricsScrollAnimStartPos_ = 0.0f;
-    float lyricsScrollAnimTargetPos_ = 0.0f;
-    double lyricsScrollAnimStartTime_ = -1.0;
-    std::wstring lyricsScrollTrackKey_;
-    int lyricsHighlightIndex_ = -1;
-    int lyricsHighlightPrevIndex_ = -1;
-    double lyricsHighlightFadeStartTime_ = -1.0;
-    ComPtr<IDWriteTextFormat> lyricsActiveTextFormat_;
-    float lyricsActiveTextFormatSize_ = -1.0f;
-    ComPtr<IDWriteTextFormat> lyricsActiveFitTextFormat_;
-    float lyricsActiveFitTextFormatSize_ = -1.0f;
-    double lyricsLastDrawn_ = -1.0;  // last frame the lyrics view was painted
     float  hoverScale_ = 1.0f;       // pill scale set by Render(); gives the resting expanded size
     float  islandSizeLastW_ = 0.0f;  // island resize tracking (see DrawMedia)
     float  islandSizeLastH_ = 0.0f;
     double islandSizeMovedAt_ = -1e9;
     bool   islandSettled_ = true;    // false while the island is still springing to a new size
-    float  lyricsFxMix_ = 1.0f;      // 0 while resizing, eases to 1 after; scales lyric effects
-    double lyricsFxLast_ = -1.0;
     float settingsOpacity_ = 0.96f;
     bool ghostMode_ = false;   // Ctrl ghost target (true = ghosted)
     float ghostMix_ = 0.0f;    // eased 0..1 toward the target
@@ -34780,7 +32682,7 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
             break;
         case IslandKind::Idle:
         default:
-            if (settings.autoHideIdleSeconds == -1 && !state.system.micActive && !state.system.cameraActive) {
+            if (settings.autoHideIdleSeconds == -1) {
                 activity.width = 0.0f;
                 activity.height = 0.0f;
             } else {
@@ -36585,13 +34487,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             // Trackpads send many tiny precise deltas (plus inertia after
             // lift-off), so one tab step needs about 2.5 notches of finger
             // travel from them. A physical wheel notch still steps at once.
-            constexpr int kTrackpadStepDelta = 300;
+            constexpr int kTrackpadStepDelta = 600;
             // Holding a trackpad scroll down: later steps in the same gesture
             // need double travel so tabs advance calmly, not at full stream rate.
-            constexpr int kTrackpadStepDeltaSustained = 600;
+            constexpr int kTrackpadStepDeltaSustained = 1200;
             // Third step onwards in one held scroll: much more reluctant, so a
             // long scroll cannot run all the way to the end of the tab list.
-            constexpr int kTrackpadStepDeltaDeep = 1200;
+            constexpr int kTrackpadStepDeltaDeep = 2400;
 
             const ULONGLONG wheelNow = GetTickCount64();
             const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
@@ -36682,7 +34584,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             // race through every tab. At most one step is held pending while
             // cooling down: the accumulator is clamped, never force-armed,
             // so inertia tail-off alone cannot keep stepping tabs.
-            const ULONGLONG cooldown = precise ? 450 : 85;
+            const ULONGLONG cooldown = precise ? 600 : 220;
             if (wheelNow - s_lastWheelStep < cooldown) {
                 s_wheelAccum = Clamp(s_wheelAccum, -stepDelta, stepDelta);
                 return 0;
@@ -37110,8 +35012,6 @@ DWORD WINAPI RenderThreadProc(void*) {
         // True while a tab transition is genuinely being painted. The device
         // polls below run on this thread and can take several ms, which shows
         // up as a hitch mid-animation, so they wait for the spring to settle.
-        // (The privacy registry walk moved to PrivacyThreadProc — same reason,
-        // permanently off this thread.)
         const bool tabBusy = g_tabAnimating.load(std::memory_order_relaxed) &&
                              (now - g_tabLastPaintAt.load(std::memory_order_relaxed)) < 0.25;
         // The island itself is resizing (spring state from the previous frame).
@@ -37132,8 +35032,19 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         bool timerJustCompleted = false;
         SharedState snapshot;
-        {
-            std::lock_guard lock(g_stateMutex);
+        static SharedState s_lastSnapshot;
+        static bool s_haveSnapshot = false;
+        std::unique_lock<std::mutex> stateLock(g_stateMutex, std::defer_lock);
+        bool locked = stateLock.try_lock();
+        for (int attempt = 0; attempt < 3 && !locked && s_haveSnapshot; ++attempt) {
+            Sleep(1);
+            locked = stateLock.try_lock();
+        }
+        if (!locked && !s_haveSnapshot) {
+            stateLock.lock();  // first snapshot: original blocking behaviour
+            locked = true;
+        }
+        if (locked) {
             snapshot = g_state;
             if (g_state.timer.active && g_state.timer.running && now >= g_state.timer.endsAt) {
                 g_state.timer.active = false;
@@ -37170,6 +35081,20 @@ DWORD WINAPI RenderThreadProc(void*) {
                 g_state.device.active = false;
                 snapshot.device.active = false;
             }
+        } else {
+            // State mutex busy (media-cycle thread holds it ~1s): render
+            // with last frame's state instead of freezing the UI thread.
+            snapshot = s_lastSnapshot;
+            static double s_lastBusyLog = 0.0;
+            if (now - s_lastBusyLog > 5.0) {
+                s_lastBusyLog = now;
+                Wh_Log(L"Snapshot lock busy: reusing previous frame state");
+            }
+        }
+        if (locked) {
+            stateLock.unlock();
+            s_lastSnapshot = snapshot;
+            s_haveSnapshot = true;
         }
             if (timerJustCompleted) {
                 TriggerNudge();
@@ -37644,34 +35569,12 @@ DWORD WINAPI RenderThreadProc(void*) {
             lastTopmostCheck = now;
         }
 
-        const bool micIndicatorActive = snapshot.system.micActive && g_settings.privacyDots && g_settings.privacyDotsMic;
-        const bool camIndicatorActive = snapshot.system.cameraActive && g_settings.privacyDots && g_settings.privacyDotsCam;
-        const bool privacyActive = micIndicatorActive || camIndicatorActive;
-
-        // Whether any surface that actually draws CPU / RAM / disk / GPU / network
-        // figures is on screen: the idle dashboard's Hardware Monitor tab while
-        // expanded (hovered or pinned) and scrolled into view.
-        //
-        // Hoisted out of the poll block below because two decisions need it: whether
-        // to sample the expensive GPU and network counters at all, and whether a
-        // change in those numbers is worth repainting for.
-        const int metricTabIdx = NormalizedTabIndex(g_settings);
-        const bool onHardwareMonitorTab = (metricTabIdx == HardwareMonitorTabIndex(g_settings));
-        const bool hwMonitorVisible = (primary.kind == IslandKind::Idle || primary.kind == IslandKind::Media) &&
-            !isFullscreen && (pinned || isHoverExpanded) && onHardwareMonitorTab;
-        const bool systemMetricsVisible = hwMonitorVisible;
-
         if (g_settings.brightness && !pollBusy && now >= nextBrightnessPoll) {
             UpdateBrightnessSnapshot();
             nextBrightnessPoll = now + 0.25;
         }
 
         if (!pollBusy && now >= nextSystemPoll) {
-            const bool needGpuStats = hwMonitorVisible;
-            const bool needNetStats = hwMonitorVisible;  // net is only ever drawn in the HW dashboard
-            const bool needDiskAndForeground = hwMonitorVisible;
-
-            UpdateSystemSnapshot(needGpuStats, needNetStats, needDiskAndForeground);
             if (!g_endpointVolume) {
                 g_volumeEndpointStale = true;  // no audio device yet, or binding failed
             }
@@ -37759,7 +35662,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         const bool fullscreenSuppressed =
             isFullscreen && !g_fullscreenOverrideVisible.load(std::memory_order_relaxed);
-        if ((isHidden || fullscreenSuppressed) && !privacyActive && !pinned && !isHoverExpanded && !isTransientAlert) {
+        if ((isHidden || fullscreenSuppressed) && !pinned && !isHoverExpanded && !isTransientAlert) {
             primary.width = 0.0f;
             primary.height = 0.0f;
             secondary.reset();
@@ -37849,11 +35752,6 @@ DWORD WINAPI RenderThreadProc(void*) {
         // Fixed, overdamped constants: the animation style must not make the bar overshoot.
         volumeBarSpring.Step(dt * speed, 520.0f, 46.0f);
         snapshot.volume.displayPercent = volumeBarSpring.value;
-
-        {
-            std::lock_guard lock(g_stateMutex);
-            g_state.system.renderFps = ClampInt(static_cast<int>(1.0f / std::max(dt, 0.001f) + 0.5f), 0, 1000);
-        }
 
         const bool draggingOrHover = hover || ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 && PtInRect(&pillRect, cursor));
 
@@ -38053,11 +35951,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             needsRender = true;
         }
 
-        // Privacy dots
-        if (snapshot.system.micActive || snapshot.system.cameraActive) {
-            needsRender = true;
-        }
-
         // Idle dashboard clock changes once a minute
         static SYSTEMTIME prevTime = {};
         const bool clockOnScreen =
@@ -38125,9 +36018,6 @@ DWORD WINAPI RenderThreadProc(void*) {
         static uint64_t prevSrcIconGen = 0;
         static uint64_t prevNotifIconGen = 0;
         static uint64_t prevClipIconGen = 0;
-        static int prevCpu = -1;
-        static int prevRam = -1;
-        static int prevDisk = -1;
         static int prevVol = -1;
         static int prevBright = -1;
         static bool prevMuted = false;
@@ -38136,16 +36026,6 @@ DWORD WINAPI RenderThreadProc(void*) {
         static int prevProg = -1;
         static std::wstring prevMediaTitle;
         static bool prevPlaying = false;
-
-        // CPU / RAM / disk are compared only while a surface that draws them is on
-        // screen. UpdateSystemSnapshot refreshes them every second and CPU load
-        // essentially always differs between samples, so comparing them
-        // unconditionally repainted the whole island once a second for numbers that
-        // appear nowhere on the collapsed pill.
-        const bool systemMetricsChanged =
-            systemMetricsVisible && (snapshot.system.cpuPercent != prevCpu ||
-                                     snapshot.system.memoryPercent != prevRam ||
-                                     snapshot.system.diskFreePercent != prevDisk);
 
         if (snapshot.media.artGeneration != prevArtGen ||
             snapshot.media.sourceIconGeneration != prevSrcIconGen ||
@@ -38157,7 +36037,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             snapshot.media.playing != prevPlaying ||
             snapshot.notification.icon->generation != prevNotifIconGen ||
             snapshot.clipboard.appIcon->generation != prevClipIconGen ||
-            systemMetricsChanged ||
             snapshot.system.volumePercent != prevVol ||
             snapshot.system.volumeMuted != prevMuted ||
             snapshot.brightness.percent != prevBright ||
@@ -38171,9 +36050,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             prevPlaying = snapshot.media.playing;
             prevNotifIconGen = snapshot.notification.icon->generation;
             prevClipIconGen = snapshot.clipboard.appIcon->generation;
-            prevCpu = snapshot.system.cpuPercent;
-            prevRam = snapshot.system.memoryPercent;
-            prevDisk = snapshot.system.diskFreePercent;
             prevVol = snapshot.system.volumePercent;
             prevMuted = snapshot.system.volumeMuted;
             prevBright = snapshot.brightness.percent;
@@ -38211,7 +36087,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // so the shrink still animates before we cut over to OS-hidden.
         const bool wantsAutoHiddenPark =
             !g_manuallyHidden.load() && !pinned && !isHoverExpanded && !isTransientAlert &&
-            !privacyActive && !chatOpen && !g_setPopupVisible.load(std::memory_order_relaxed) &&
+            !chatOpen && !g_setPopupVisible.load(std::memory_order_relaxed) &&
             (isHidden || fullscreenSuppressed) &&
             widthSpring.value < 0.5f && heightSpring.value < 0.5f &&
             std::fabs(widthSpring.velocity) < 0.5f && std::fabs(heightSpring.velocity) < 0.5f;
@@ -38408,7 +36284,6 @@ bool StartThreads() {
     g_notificationThread = CreateThread(nullptr, 0, NotificationThreadProc, nullptr, 0, nullptr);
 #endif
     g_bluetoothThread = CreateThread(nullptr, 0, BluetoothThreadProc, nullptr, 0, nullptr);
-    g_privacyThread = CreateThread(nullptr, 0, PrivacyThreadProc, nullptr, 0, nullptr);
     SubscribeDndNotification();
     ChatStartWorker();
 
@@ -38434,7 +36309,7 @@ void StopThreads() {
         PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
     }
 
-    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_lyricsThread, g_notificationThread, g_mouseThread, g_bluetoothThread, g_privacyThread};
+    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_lyricsThread, g_notificationThread, g_mouseThread, g_bluetoothThread};
     for (HANDLE handle : handles) {
         if (handle) {
             WaitForSingleObject(handle, 3000);
@@ -38450,7 +36325,6 @@ void StopThreads() {
     g_mouseThread = nullptr;
     g_mouseThreadId = 0;
     g_bluetoothThread = nullptr;
-    g_privacyThread = nullptr;
 
     // Every clip-history producer (render thread, capture worker) has joined
     // above, so the writer's drain-and-flush below can never race a save — and
@@ -38474,6 +36348,28 @@ void StopThreads() {
 }
 
 
+
+std::map<std::wstring, std::wstring> g_baseSnap;  // Set.* key -> editor value fingerprint
+bool g_baseSnapReady = false;
+
+std::wstring BaseFingerprint(const wchar_t* setKey) {
+    // Set.<Section>.<Name> overrides shadow <Section>.<Name> editor values.
+    std::wstring base = setKey;
+    if (base.rfind(L"Set.", 0) == 0) base = base.substr(4);
+    return std::to_wstring(Wh_GetIntSetting(base.c_str())) + L"|" +
+           GetStringSettingCopy(base.c_str());
+}
+
+void SnapshotBaseValues() {
+    const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
+    g_baseSnap.clear();
+    for (int i = 0; i < count; ++i) {
+        const wchar_t* key = kSetRows[i].setKey;
+        if (!key || std::wcsncmp(key, L"Set.", 4) != 0) continue;
+        g_baseSnap[key] = BaseFingerprint(key);
+    }
+    g_baseSnapReady = true;
+}
 
 }  // namespace
 
@@ -38512,23 +36408,35 @@ BOOL WhTool_ModInit() {
 }
 
 // Drop every in-island Set.* override (see WhTool_ModSettingsChanged).
-void ClearSetOverrides() {
+// Drop only the overrides whose editor (base) value changed since the
+// last snapshot. Island-panel edits leave bases untouched, so their
+// overrides survive even when Windhawk fires this callback for the
+// panel's own writes.
+void ClearChangedOverrides() {
+    if (!g_baseSnapReady) return;
     const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
     for (int i = 0; i < count; ++i) {
         const wchar_t* key = kSetRows[i].setKey;
-        if (!key) continue;
-        Wh_SetIntValue(key, kSetUnset);   // SetEffectiveInt reads this as unset
-        Wh_SetStringValue(key, L"");      // SetEffectiveString reads this as unset
+        if (!key || std::wcsncmp(key, L"Set.", 4) != 0) continue;
+        const auto it = g_baseSnap.find(key);
+        if (it != g_baseSnap.end() && it->second != BaseFingerprint(key)) {
+            Wh_DeleteValue(key);
+        }
     }
 }
 
 void WhTool_ModSettingsChanged() {
-    // The Windhawk editor is the latest edit: clear in-island overrides
-    // first so editor values win instead of being silently shadowed by
-    // a stale in-island choice forever. In-island edits call LoadSettings
-    // directly (not this callback), so their overrides are kept.
-    ClearSetOverrides();
+    // Re-entry guard: our own value writes/deletes can fire this
+    // callback again; without the guard that loops forever
+    // (callback -> clear -> writes -> callback), pegging the CPU.
+    static std::atomic<bool> s_inSettingsChanged{false};
+    if (s_inSettingsChanged.exchange(true)) return;
+    // Per-key latest-edit-wins: only overrides whose Windhawk-editor
+    // value changed since the last snapshot are dropped (below);
+    // everything else keeps its in-island choice.
+    ClearChangedOverrides();
     LoadSettings();
+    s_inSettingsChanged.store(false);
 }
 
 void WhTool_ModUninit() {
