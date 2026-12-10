@@ -38,8 +38,9 @@ minimize or bring everything back.
   button with the icons stacked.
 - **One click for the whole group.** Minimizes or restores every window
   together. Minimizing one of them minimizes the rest right away.
-- **Close one, close all.** Closing one app of the group closes the others,
-  including apps that close to the tray.
+- **Close one, close all (off by default).** Turn it on in the mod settings
+  to close the rest of the group when one app closes. A crash, restart, or
+  an app hiding its window (for example, to the tray) can also count as a close.
 - **Automatic name.** "Notion & Todoist" or "App1, App2 & App3", in the order
   the windows appear on screen.
 - **Composite preview.** The thumbnail shows the group with its real layout,
@@ -59,9 +60,9 @@ minimize or bring everything back.
 
 Closing the group button (the **X** on its preview, or **Close window** on
 its taskbar menu) closes every app in the group, the same way closing a
-normal app button closes that app. Closing one app of the group (its own X,
-Alt+F4...) closes the rest too. Each app still shows its own save dialog
-if it has unsaved work.
+normal app button closes that app. Closing one app (its own X or Alt+F4)
+closes the rest only if **Close one, close all** is enabled. Each app still
+shows its own save dialog if it has unsaved work.
 
 ## Good to know
 
@@ -116,8 +117,10 @@ clique para minimizar ou trazer tudo de volta.
   botão com os ícones sobrepostos.
 - **Um clique no grupo todo.** Minimiza ou restaura todas as janelas juntas.
   Minimizar uma delas minimiza as demais na hora.
-- **Fechou um, fechou todos.** Fechar um app do grupo fecha os outros, mesmo
-  os que fecham para a bandeja.
+- **Fechou um, fechou todos (desligado por padrão).** Ative nas configurações
+  do mod para fechar o resto do grupo quando um app for fechado. Se um app
+  travar, reiniciar ou ocultar a janela (por exemplo, na bandeja), isso também
+  pode contar como fechamento.
 - **Nome automático.** "Notion & Todoist" ou "App1, App2 & App3", na ordem em
   que as janelas aparecem na tela.
 - **Prévia composta.** A miniatura mostra o grupo com o layout real, sem borda
@@ -137,9 +140,9 @@ clique para minimizar ou trazer tudo de volta.
 
 Fechar o botão do grupo (o **X** da prévia, ou **Fechar janela** no menu da
 barra de tarefas) fecha todos os apps do grupo, do mesmo jeito que fechar o
-botão de um app fecha aquele app. Fechar um app do grupo (pelo X dele,
-Alt+F4...) fecha os demais também. Cada app ainda mostra seu próprio diálogo
-de salvar se tiver trabalho não salvo.
+botão de um app fecha aquele app. Fechar um app (pelo X dele ou Alt+F4)
+só fecha os demais se **Fechou um, fechou todos** estiver ativado. Cada app
+ainda mostra seu próprio diálogo de salvar se tiver trabalho não salvo.
 
 ## Bom saber
 
@@ -225,6 +228,11 @@ SOFTWARE.
   $name:pt-BR: Ocultar o botão do app mesmo que ele tenha outra janela fora do grupo
   $description: The outside window remains reachable with Alt+Tab.
   $description:pt-BR: A janela de fora continua acessível pelo Alt+Tab.
+- closeGroupWithMember: false
+  $name: Close one, close all
+  $name:pt-BR: Fechou um, fechou todos
+  $description: Closes the rest of the group when one app closes. A crash, restart, or an app hiding its window can also trigger this.
+  $description:pt-BR: Fecha os demais apps do grupo quando um é fechado. Se um app travar, reiniciar ou ocultar a janela, isso também pode fechar o grupo.
 */
 // ==/WindhawkModSettings==
 
@@ -286,6 +294,7 @@ constexpr GUID kGroup = {0xd1faa115,
                          {0xa8, 0xee, 0x15, 0x8c, 0xee, 0x48, 0xdd, 0x8b}};
 
 std::atomic<bool> g_altTab{true}, g_hideAll{false};
+std::atomic<bool> g_closeGroupWithMember{false};
 std::atomic<bool> g_wake{false};
 constexpr DWORD kInterval = 750, kIdleInterval = 1500;
 // A reopened group is arranged once the same windows have been found for this
@@ -2088,6 +2097,16 @@ CloseState CheckMemberClosed(Button& b,
     return now - b.closedSince >= kHideConfirmMs ? CloseState::Fire
                                                  : CloseState::Pending;
 }
+CloseState CheckMemberClosedIfEnabled(Button& b,
+                                      ULONGLONG now,
+                                      Identity* cause,
+                                      const wchar_t** how) {
+    if (!g_closeGroupWithMember.load(std::memory_order_relaxed)) {
+        b.closedSince = 0;
+        return CloseState::None;
+    }
+    return CheckMemberClosed(b, now, cause, how);
+}
 // One member is gone: ask the others to close, same as the group button does.
 void CascadeClose(Button& b, const Identity& cause, const wchar_t* how) {
     const ULONGLONG now = GetTickCount64();
@@ -2147,7 +2166,7 @@ void ProcessMemberEvents(ButtonMap& buttons) {
         Identity cause{};
         const wchar_t* how = L"";
         const CloseState state =
-            CheckMemberClosed(*owner, GetTickCount64(), &cause, &how);
+            CheckMemberClosedIfEnabled(*owner, GetTickCount64(), &cause, &how);
         if (state == CloseState::Fire)
             CascadeClose(*owner, cause, how);
         else if (state == CloseState::None)
@@ -2174,7 +2193,7 @@ void UpdateButton(Button& b, const Snapshot& s, bool overTray, ULONGLONG now) {
         // found here, on the regular scan.
         Identity cause{};
         const wchar_t* how = L"";
-        if (CheckMemberClosed(b, now, &cause, &how) == CloseState::Fire) {
+        if (CheckMemberClosedIfEnabled(b, now, &cause, &how) == CloseState::Fire) {
             CascadeClose(b, cause, how);
             return;
         }
@@ -4226,7 +4245,7 @@ DWORD WINAPI Worker(void*) {
                         // window hidden to the tray is confirmed first.
                         Identity cause{};
                         const wchar_t* how = L"";
-                        const CloseState closed = CheckMemberClosed(
+                        const CloseState closed = CheckMemberClosedIfEnabled(
                             *it->second, GetTickCount64(), &cause, &how);
                         if (closed == CloseState::Pending) {
                             ++it;
@@ -4560,6 +4579,7 @@ DWORD WINAPI Worker(void*) {
 void Settings() {
     g_altTab = Wh_GetIntSetting(L"altTabEnabled") != 0;
     g_hideAll = Wh_GetIntSetting(L"hideWithOtherWindows") != 0;
+    g_closeGroupWithMember = Wh_GetIntSetting(L"closeGroupWithMember") != 0;
     g_wake = true;
 }
 }  // namespace
