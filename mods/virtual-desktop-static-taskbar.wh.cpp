@@ -3,7 +3,7 @@
 // @name            Static Taskbar on Virtual Desktop Switch
 // @description     Keeps the taskbar static instead of sliding when switching virtual desktops.
 // @version         1.0.0
-// @author          Noe
+// @author          nonobourdio
 // @include         explorer.exe
 // @architecture    x86-64
 // ==/WindhawkMod==
@@ -183,7 +183,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {
             {
                 L"public: __cdecl VirtualDesktopGestureWindow::VirtualDesktopGestureWindow(struct IVirtualDesktopManagerInternal *,struct ISwitchThumbnailDeviceManager *,struct IApplicationViewCollection *,struct IImmersiveSettingsCache *,struct tagRECT const &,struct HMONITOR__ *)",
@@ -202,7 +203,7 @@ BOOL Wh_ModInit() {
         },
     };
 
-    WindhawkUtils::SYMBOL_HOOK twinuiHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK twinuiDllHooks[] = {
         {
             {
                 L"public: virtual long __cdecl CImmersiveSettingsCache::GetBOOL(enum SETTING_IDENTIFIER,int *)",
@@ -212,10 +213,10 @@ BOOL Wh_ModInit() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(twinuiPcshell, twinuiPcshellHooks,
-                                    ARRAYSIZE(twinuiPcshellHooks)) ||
-        !WindhawkUtils::HookSymbols(twinui, twinuiHooks,
-                                    ARRAYSIZE(twinuiHooks))) {
+    if (!WindhawkUtils::HookSymbols(twinuiPcshell, twinuiPcshellDllHooks,
+                                    ARRAYSIZE(twinuiPcshellDllHooks)) ||
+        !WindhawkUtils::HookSymbols(twinui, twinuiDllHooks,
+                                    ARRAYSIZE(twinuiDllHooks))) {
         Wh_Log(L"Failed to hook required symbols");
         return FALSE;
     }
