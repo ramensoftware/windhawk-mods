@@ -4,7 +4,7 @@
 // @name:ru-RU      Настройка панели навигации Проводника
 // @description     Hide and reorder entries, hide individual dividers, and customize rows in the Windows 11 File Explorer navigation pane.
 // @description:ru-RU Скрывайте и перемещайте пункты, убирайте отдельные разделители и настраивайте оформление строк в панели навигации Проводника Windows 11.
-// @version         1.23
+// @version         1.24
 // @compilerOptions -lole32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -661,6 +661,9 @@ struct PaneState {
     COLORREF accent = 0;
     COLORREF rowBackground = CLR_INVALID;
     bool sorting = false;
+    unsigned updateDepth = 0;
+    bool repaintDeferred = false;
+    bool customizeLayout = false;
 };
 
 std::mutex g_trackingMutex;
@@ -671,6 +674,29 @@ constexpr WPARAM kDetachTree = 2;
 PaneState* State(HWND tree) {
     return static_cast<PaneState*>(GetPropW(tree, kPaneState));
 }
+
+bool UpdatePending(HWND tree) {
+    return GetPropW(tree, kPendingProperty) || GetPropW(tree, kPendingRefreshProperty);
+}
+
+// A synchronous redraw can arrive inside a native change, before QueueUpdate,
+// or partway through applying the rules. Keep the previous frame in both cases.
+struct TreePaintGuard {
+    HWND tree;
+    PaneState& state;
+
+    TreePaintGuard(HWND tree, PaneState& state) : tree(tree), state(state) {
+        ++state.updateDepth;
+    }
+
+    ~TreePaintGuard() {
+        if (State(tree) == &state && --state.updateDepth == 0 &&
+            state.repaintDeferred && !UpdatePending(tree)) {
+            state.repaintDeferred = false;
+            InvalidateRect(tree, nullptr, TRUE);
+        }
+    }
+};
 
 bool ReadLayout(HWND tree, HTREEITEM item, TVITEMEXW& layout) {
     layout.mask = TVIF_INTEGRAL | kItemPadding;
@@ -953,6 +979,7 @@ void UpdateTooltip(HWND tree, PaneState& state, bool hide) {
 }
 
 void ApplySettings(HWND tree, const Settings& settings);
+bool ApplyQueuedUpdate(HWND tree, bool refresh);
 bool ChangesEntries(UINT message);
 bool AffectsCustomizedEntries(HWND tree, UINT message, LPARAM data, LRESULT result);
 void QueueUpdate(HWND tree, bool refresh = false);
@@ -1008,6 +1035,28 @@ void SetPaneFontSize(HWND tree, PaneState& state, int points) {
 LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam,
                            UINT_PTR id, DWORD_PTR data) {
     auto& state = *reinterpret_cast<PaneState*>(data);
+    if ((message == WM_SETREDRAW && wParam && UpdatePending(tree)) ||
+        ((message == TVM_INSERTITEMW || message == TVM_INSERTITEMA) && state.customizeLayout)) {
+        // TreeView can scroll existing pixels synchronously, even without
+        // WM_PAINT. Mark them invalid before it can copy the old rows to the
+        // new positions. Leave Explorer's redraw enable/disable pair intact.
+        InvalidateRect(tree, nullptr, FALSE);
+    }
+    // A message loop that bypasses DispatchMessageW must still finish the batch.
+    if (message == g_applyMessage && (wParam == 0 || wParam == kRefreshBeforeUpdate)) {
+        ApplyQueuedUpdate(tree, wParam == kRefreshBeforeUpdate);
+        return 0;
+    }
+    if ((message == WM_PAINT || message == WM_ERASEBKGND) &&
+        (state.updateDepth || UpdatePending(tree))) {
+        // Explorer can still be using a just-inserted item. Never filter or
+        // sort here, even after WM_SETREDRAW(TRUE). The posted update will
+        // invalidate the finished layout once, including any skipped erase.
+        state.repaintDeferred = true;
+        if (message == WM_ERASEBKGND) return TRUE;
+        ValidateRect(tree, nullptr);
+        return 0;
+    }
     if (state.fontSize && message == WM_SETFONT) {
         auto font = reinterpret_cast<HFONT>(wParam);
         if (font && font == state.sizedFont) return DefSubclassProc(tree, message, wParam, lParam);
@@ -1107,6 +1156,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
         return 0;
     }
     if (ChangesEntries(message)) {
+        TreePaintGuard guard(tree, state);
         const bool nativeChange = !state.sorting && !g_layoutWrite;
         if (nativeChange && (message == TVM_SORTCHILDREN || message == TVM_SORTCHILDRENCB)) {
             auto parent = reinterpret_cast<HTREEITEM>(lParam);
@@ -1131,6 +1181,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
     if (message == WM_NCDESTROY || detach) {
         if (detach) {
             ApplySettings(tree, Settings{});
+            if (state.repaintDeferred) InvalidateRect(tree, nullptr, TRUE);
         }
         {
             std::lock_guard lock(g_trackingMutex);
@@ -1204,6 +1255,8 @@ void ApplySettings(HWND tree, const Settings& settings) {
     if (!state) {
         return;
     }
+    TreePaintGuard guard(tree, *state);
+    state->customizeLayout = settings.HasEntryRules() || settings.HasDividerRules();
     std::erase_if(state->movedDividers, [&](auto& entry) {
         if (std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
                 return Matches(entry.second.source, rule);
