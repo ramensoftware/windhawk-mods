@@ -7,7 +7,7 @@
 // @github          https://github.com/Daboor-14
 // @include         explorer.exe
 // @license         MIT
-// @compilerOptions -lole32 -loleaut32 -luuid -lshell32 -ldwmapi
+// @compilerOptions -lcomctl32 -lshell32 -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,28 +16,30 @@
 
 Click empty desktop wallpaper to reveal your desktop — just like macOS
 Sonoma. Click or drag desktop icons normally without triggering peek.
-When you're done, click any window, the taskbar, or the wallpaper again
-and everything comes right back where it was.
+When you're done, click any window or the wallpaper again and
+everything comes right back where it was.
 
 This is a Windhawk port of [PeekDesktop](https://github.com/shanselman/PeekDesktop)
 by Scott Hanselman (MIT). It implements the default "Show Desktop
-(Explorer)" mode: it detects clicks on empty wallpaper (and optionally
-empty taskbar space) with a low-level mouse hook, then triggers
-Explorer's native Show Desktop by clicking the taskbar's Show Desktop
-button (Win+D as a fallback). The experimental "Fly Away" style, the
-tray icon, and the auto-updater from the original app are not included —
-Windhawk itself is the on/off switch.
+(Explorer)" mode: the mod runs inside `explorer.exe`, subclasses the
+desktop windows to detect clicks on empty wallpaper, and triggers
+Explorer's native Show Desktop toggle. The experimental "Fly Away"
+style, the tray icon, and the auto-updater from the original app are
+not included — Windhawk itself is the on/off switch.
+
+For peeking from empty taskbar space, see the
+[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks)
+mod, which has a "Show desktop" action.
 
 ## Settings
 
-- **Enabled** — master switch.
-- **Peek on desktop click** — click empty wallpaper to peek (default on).
-- **Peek on taskbar click** — also peek from empty taskbar space
-  (default off, same as the original).
+- **Peek on desktop click** — click empty wallpaper to peek (default
+  on). Turning this off disables the mod.
 - **Require double-click** — require a double-click on the desktop
-  instead of a single click.
+  instead of a single click to peek. A single click still ends an
+  active peek.
 - **Pause while full-screen app is active** — don't peek while a
-  full-screen game or presentation is running.
+  full-screen game, video or presentation is in front.
 - **Restore all windows on app switch** — when you click an app while
   peeking, restore the other hidden windows behind it too.
 
@@ -45,28 +47,23 @@ Windhawk itself is the on/off switch.
 
 - Runs inside `explorer.exe`. If Explorer restarts, Windhawk reinjects
   the mod automatically.
-- Compiled by Windhawk on your PC — if you get a compile error, the
-  error text is enough to fix it.
+- Ctrl/Shift/Alt+click on the desktop is left alone, so selection
+  gestures keep working.
+- Works whether desktop icons are shown or hidden.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- Enabled: true
-  $name: Enabled
-  $description: Master switch for the peek feature
 - PeekOnDesktopClick: true
   $name: Peek on desktop click
-  $description: Click empty wallpaper to reveal the desktop
-- PeekOnTaskbarClick: false
-  $name: Peek on taskbar click
-  $description: Also reveal the desktop when clicking empty taskbar space
+  $description: Click empty wallpaper to reveal the desktop. Turn off to disable the mod
 - RequireDoubleClick: false
   $name: Require double-click
-  $description: Require a double-click instead of a single click to peek
+  $description: Require a double-click instead of a single click to peek. A single click still ends an active peek
 - PauseWhileFullscreen: true
   $name: Pause while full-screen app is active
-  $description: Don't peek while a full-screen game or presentation is running
+  $description: Don't peek while a full-screen game, video or presentation is in front
 - RestoreAllOnAppSwitch: true
   $name: Restore all windows on app switch
   $description: When you click an app while peeking, restore the other hidden windows behind it
@@ -74,25 +71,24 @@ Windhawk itself is the on/off switch.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <windowsx.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <shellapi.h>
-#include <UIAutomation.h>
 
 #include <atomic>
 #include <string>
 #include <vector>
 
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 namespace {
 
 // ---------------------------------------------------------------- settings
 
 struct Settings {
-    std::atomic<bool> enabled{true};
     std::atomic<bool> peekOnDesktopClick{true};
-    std::atomic<bool> peekOnTaskbarClick{false};
     std::atomic<bool> requireDoubleClick{false};
     std::atomic<bool> pauseWhileFullscreen{true};
     std::atomic<bool> restoreAllOnAppSwitch{true};
@@ -101,11 +97,8 @@ struct Settings {
 Settings g_settings;
 
 void LoadSettings() {
-    g_settings.enabled = Wh_GetIntSetting(L"Enabled") != 0;
     g_settings.peekOnDesktopClick =
         Wh_GetIntSetting(L"PeekOnDesktopClick") != 0;
-    g_settings.peekOnTaskbarClick =
-        Wh_GetIntSetting(L"PeekOnTaskbarClick") != 0;
     g_settings.requireDoubleClick =
         Wh_GetIntSetting(L"RequireDoubleClick") != 0;
     g_settings.pauseWhileFullscreen =
@@ -115,33 +108,44 @@ void LoadSettings() {
 }
 
 // ------------------------------------------------------------------- state
-// All state below is touched only from the worker thread (the mouse hook
-// and the WinEvent hook both deliver on that thread's message loop).
 
 constexpr ULONGLONG kPostPeekGraceMs = 300;
 
-bool g_peeking = false;
+// Read from the desktop thread (subclass proc), written by the worker.
+std::atomic<bool> g_peeking{false};
+std::atomic<bool> g_unloading{false};
+
+// Touched only from the worker thread.
 ULONGLONG g_ignoreRestoreUntil = 0;
 std::vector<HWND> g_trackedWindows;
-
-// A click that landed on a peek surface and is waiting for button-up.
-// Cancelled if the mouse moves past the drag threshold (selection drag).
-bool g_hasPendingClick = false;
-POINT g_pendingPoint{};
-
-// Previous surface click, for double-click detection.
-bool g_hasPreviousClick = false;
-POINT g_previousPoint{};
-ULONGLONG g_previousClickTime = 0;
-
-HHOOK g_mouseHook = nullptr;
 HWINEVENTHOOK g_foregroundHook = nullptr;
+
 HANDLE g_workerThread = nullptr;
-DWORD g_workerThreadId = 0;
-IUIAutomation* g_uia = nullptr;
+HANDLE g_workerReady = nullptr;
+DWORD g_workerThreadId = 0;  // written once by CreateThread
 
 constexpr UINT WM_PEEK_STOP = WM_APP + 1;
 constexpr UINT WM_PEEK_TOGGLE = WM_APP + 2;
+
+// Click tracking for the subclass proc. The desktop windows live on
+// Explorer's desktop thread, but guard the shared state anyway; the
+// lock is never held across DefSubclassProc.
+CRITICAL_SECTION g_clickLock;
+bool g_clickLockInitialized = false;
+
+struct PendingDown {
+    bool active = false;
+    POINT screenPoint{};
+    ULONGLONG downTime = 0;
+    HWND foregroundAtDown = nullptr;
+    QUERY_USER_NOTIFICATION_STATE quns = QUNS_ACCEPTS_NOTIFICATIONS;
+    bool isDoubleClickEvent = false;
+};
+
+PendingDown g_pendingDown;
+bool g_hasLastClick = false;
+POINT g_lastClickPoint{};
+ULONGLONG g_lastClickTime = 0;
 
 // ------------------------------------------------------------- class names
 
@@ -158,59 +162,33 @@ bool ClassIs(HWND hwnd, const wchar_t* name) {
     return _wcsicmp(GetClassNameStr(hwnd).c_str(), name) == 0;
 }
 
-// ------------------------------------------------------- desktop detection
-
-// True if hwnd is the desktop or a child of it: an ancestor is Progman,
-// or a WorkerW that hosts SHELLDLL_DefView (other WorkerW windows are
-// unrelated shell helpers).
-bool IsDesktopRelatedWindow(HWND hwnd) {
-    HWND current = hwnd;
-    while (current) {
-        if (ClassIs(current, L"Progman")) {
-            return true;
-        }
-        if (ClassIs(current, L"WorkerW")) {
-            if (FindWindowExW(current, nullptr, L"SHELLDLL_DefView",
-                              nullptr)) {
-                return true;
-            }
-        }
-        current = GetParent(current);
-    }
-    return false;
-}
-
-HWND FindAncestorByClass(HWND hwnd, const wchar_t* name) {
-    HWND current = hwnd;
-    while (current) {
-        if (ClassIs(current, name)) {
-            return current;
-        }
-        current = GetParent(current);
-    }
-    return nullptr;
-}
-
-// True if the point is on a desktop icon. We run inside explorer.exe, so
-// LVM_HITTEST can be sent directly (the original app needed cross-process
-// memory tricks for this).
-bool IsOnDesktopIcon(HWND hwnd, POINT screenPoint) {
-    HWND listView = FindAncestorByClass(hwnd, L"SysListView32");
-    if (!listView) {
+// Start, Search, Task View and friends are hosted by shell experience
+// processes in CoreWindow/XAML island windows. They shouldn't end a
+// peek — the user hasn't picked an app yet.
+bool IsShellHostProcess(HWND hwnd) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid) {
         return false;
     }
-    POINT clientPoint = screenPoint;
-    if (!ScreenToClient(listView, &clientPoint)) {
+    HANDLE process =
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) {
         return false;
     }
-    LVHITTESTINFO hitTest{};
-    hitTest.pt = clientPoint;
-    hitTest.iItem = -1;
-    hitTest.iSubItem = -1;
-    hitTest.iGroup = -1;
-    LRESULT result =
-        SendMessageW(listView, LVM_HITTEST, 0, (LPARAM)&hitTest);
-    return result != -1;
+    wchar_t path[MAX_PATH];
+    DWORD size = ARRAYSIZE(path);
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &size) != FALSE;
+    CloseHandle(process);
+    if (!ok) {
+        return false;
+    }
+    const wchar_t* base = wcsrchr(path, L'\\');
+    base = base ? base + 1 : path;
+    return _wcsicmp(base, L"StartMenuExperienceHost.exe") == 0 ||
+           _wcsicmp(base, L"SearchHost.exe") == 0 ||
+           _wcsicmp(base, L"SearchUI.exe") == 0 ||
+           _wcsicmp(base, L"ShellExperienceHost.exe") == 0;
 }
 
 bool IsShellWindow(HWND hwnd) {
@@ -218,6 +196,9 @@ bool IsShellWindow(HWND hwnd) {
         return true;
     }
     std::wstring cls = GetClassNameStr(hwnd);
+    if (_wcsicmp(cls.c_str(), L"Windows.UI.Core.CoreWindow") == 0) {
+        return IsShellHostProcess(hwnd);
+    }
     return _wcsicmp(cls.c_str(), L"Progman") == 0 ||
            _wcsicmp(cls.c_str(), L"WorkerW") == 0 ||
            _wcsicmp(cls.c_str(), L"SHELLDLL_DefView") == 0 ||
@@ -227,145 +208,52 @@ bool IsShellWindow(HWND hwnd) {
            _wcsicmp(cls.c_str(), L"#32768") == 0 ||  // menus
            _wcsicmp(cls.c_str(), L"tooltips_class32") == 0 ||
            _wcsicmp(cls.c_str(),
-                    L"TopLevelWindowForOverflowXamlIsland") == 0;
-}
-
-// ------------------------------------------------------- taskbar detection
-
-bool IsTaskbarWindow(HWND hwnd) {
-    return ClassIs(hwnd, L"Shell_TrayWnd") ||
-           ClassIs(hwnd, L"Shell_SecondaryTrayWnd");
-}
-
-// Ask UI Automation what is under the point. Blank taskbar space reports
-// the taskbar frame itself; Start, task buttons, tray icons and the clock
-// report interactive elements. Returns true if the point is blank space.
-bool UiaIsTaskbarBlank(POINT screenPoint) {
-    if (!g_uia) {
-        return false;
-    }
-    IUIAutomationElement* element = nullptr;
-    HRESULT hr = g_uia->ElementFromPoint(screenPoint, &element);
-    if (FAILED(hr) || !element) {
-        return false;
-    }
-    bool blank = false;
-    BSTR className = nullptr;
-    if (SUCCEEDED(element->get_CurrentClassName(&className)) && className) {
-        // e.g. "Taskbar.TaskbarFrameAutomationPeer" for empty space.
-        blank = wcsstr(className, L"TaskbarFrame") != nullptr;
-        SysFreeString(className);
-    }
-    if (!blank) {
-        CONTROLTYPEID controlType = 0;
-        if (SUCCEEDED(element->get_CurrentControlType(&controlType))) {
-            // A pane/window with no interactive role counts as blank;
-            // buttons, menu items, list items etc. do not.
-            blank = controlType == UIA_PaneControlTypeId ||
-                    controlType == UIA_WindowControlTypeId;
-        }
-    }
-    element->Release();
-    return blank;
-}
-
-bool IsTaskbarBlankArea(HWND hwnd, POINT screenPoint) {
-    if (!IsTaskbarWindow(hwnd)) {
-        return false;
-    }
-    // WindowFromPoint returned the tray window itself. On Windows 11 a
-    // XAML island covers the whole taskbar, so defer to UI Automation.
-    // On Windows 10, a real child window under the point means the click
-    // hit a button/tray/clock area.
-    POINT clientPoint = screenPoint;
-    ScreenToClient(hwnd, &clientPoint);
-    HWND child = ChildWindowFromPointEx(
-        hwnd, clientPoint, CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT);
-    if (child && child != hwnd) {
-        std::wstring childClass = GetClassNameStr(child);
-        bool isOverlay =
-            _wcsicmp(childClass.c_str(),
-                     L"Windows.UI.Composition.DesktopWindowContentBridge") ==
-                0 ||
-            _wcsicmp(childClass.c_str(), L"XamlExplorerHostIslandWindow") ==
-                0;
-        if (!isOverlay) {
-            return false;
-        }
-    }
-    return UiaIsTaskbarBlank(screenPoint);
-}
-
-// ------------------------------------------------------------- click kinds
-
-enum class Surface { None, Desktop, Taskbar };
-
-Surface ClassifyClick(POINT screenPoint) {
-    HWND hwnd = WindowFromPoint(screenPoint);
-    if (!hwnd) {
-        return Surface::None;
-    }
-
-    if (g_settings.peekOnTaskbarClick && IsTaskbarBlankArea(hwnd, screenPoint)) {
-        return Surface::Taskbar;
-    }
-
-    if (!g_settings.peekOnDesktopClick) {
-        return Surface::None;
-    }
-    if (!IsDesktopRelatedWindow(hwnd)) {
-        return Surface::None;
-    }
-    if (IsOnDesktopIcon(hwnd, screenPoint)) {
-        return Surface::None;  // icon click/drag — leave it alone
-    }
-    return Surface::Desktop;
+                    L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+           _wcsicmp(cls.c_str(), L"XamlExplorerHostIslandWindow") == 0 ||
+           _wcsicmp(cls.c_str(), L"MultitaskingViewFrame") == 0;
 }
 
 // ------------------------------------------------------------ toggle logic
 
-bool ToggleDesktopViaTaskbarButton() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!tray) {
-        return false;
-    }
-    HWND button =
-        FindWindowExW(tray, nullptr, L"TrayShowDesktopButtonWClass", nullptr);
-    if (!button) {
-        return false;
-    }
-    SendMessageW(button, BM_CLICK, 0, 0);
-    return true;
-}
-
-bool ToggleDesktopViaWinD() {
-    INPUT inputs[4]{};
-    inputs[0].type = INPUT_KEYBOARD;
-    inputs[0].ki.wVk = VK_LWIN;
-    inputs[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
-    inputs[1].type = INPUT_KEYBOARD;
-    inputs[1].ki.wVk = 'D';
-    inputs[2].type = INPUT_KEYBOARD;
-    inputs[2].ki.wVk = 'D';
-    inputs[2].ki.dwFlags = KEYEVENTF_KEYUP;
-    inputs[3].type = INPUT_KEYBOARD;
-    inputs[3].ki.wVk = VK_LWIN;
-    inputs[3].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
-    return SendInput(ARRAYSIZE(inputs), inputs, sizeof(INPUT)) ==
-           ARRAYSIZE(inputs);
-}
-
+// Post the tray's own Show Desktop toggle command. We run inside
+// Explorer, so no synthesized Win+D (which would combine with held
+// modifiers — Ctrl+Win+D creates a virtual desktop) and no clicking
+// the Show Desktop button (a custom class that doesn't handle
+// BM_CLICK). PostMessage keeps the worker from blocking on the
+// taskbar thread.
 bool ToggleDesktop() {
-    return ToggleDesktopViaTaskbarButton() || ToggleDesktopViaWinD();
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    return tray && PostMessageW(tray, WM_COMMAND, MAKEWPARAM(407, 0), 0);
 }
 
-bool IsFullscreenAppActive() {
-    QUERY_USER_NOTIFICATION_STATE state;
-    if (FAILED(SHQueryUserNotificationState(&state))) {
+// Was a full-screen app in front when the mouse went down? The state
+// is captured in the subclass proc at button-down, before the click
+// activates the desktop and the full-screen app loses the foreground.
+bool IsFullscreenAtDown(HWND foreground,
+                        QUERY_USER_NOTIFICATION_STATE quns) {
+    if (quns == QUNS_RUNNING_D3D_FULL_SCREEN ||
+        quns == QUNS_PRESENTATION_MODE || quns == QUNS_BUSY) {
+        return true;
+    }
+    if (!foreground || !IsWindow(foreground) || IsShellWindow(foreground)) {
         return false;
     }
-    return state == QUNS_RUNNING_D3D_FULL_SCREEN ||
-           state == QUNS_PRESENTATION_MODE;
+    RECT rect;
+    if (!GetWindowRect(foreground, &rect)) {
+        return false;
+    }
+    HMONITOR monitor =
+        MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(monitor, &info)) {
+        return false;
+    }
+    // Covers the whole monitor (borderless full-screen), as opposed to
+    // a maximized window, which stops at the work area.
+    return rect.left <= info.rcMonitor.left + 2 &&
+           rect.top <= info.rcMonitor.top + 2 &&
+           rect.right >= info.rcMonitor.right - 2 &&
+           rect.bottom >= info.rcMonitor.bottom - 2;
 }
 
 // ---------------------------------------------------------- window tracking
@@ -400,61 +288,64 @@ void SnapshotWindows() {
     EnumWindows(SnapshotEnumProc, 0);
 }
 
-void RestoreTrackedWindows() {
-    for (HWND hwnd : g_trackedWindows) {
-        if (IsWindow(hwnd) && IsIconic(hwnd)) {
-            // SW_RESTORE returns the window to its previous placement,
-            // so maximized windows come back maximized.
-            ShowWindowAsync(hwnd, SW_RESTORE);
+// Restore without activating, bottom-most first (EnumWindows returns
+// top-to-bottom), so the original z-order is preserved and the app
+// the user just switched to stays in front.
+void RestoreTrackedWindows(HWND skip) {
+    for (auto it = g_trackedWindows.rbegin(); it != g_trackedWindows.rend();
+         ++it) {
+        HWND hwnd = *it;
+        if (hwnd != skip && IsWindow(hwnd) && IsIconic(hwnd)) {
+            ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
         }
     }
     g_trackedWindows.clear();
 }
 
 // ------------------------------------------------------------- state machine
+// All of these run on the worker thread.
 
 void StartPeek() {
     SnapshotWindows();
     if (!ToggleDesktop()) {
-        Wh_Log(L"peek-desktop: failed to toggle desktop");
+        Wh_Log(L"Failed to toggle desktop");
         g_trackedWindows.clear();
         return;
     }
     g_peeking = true;
     g_ignoreRestoreUntil = GetTickCount64() + kPostPeekGraceMs;
-    Wh_Log(L"peek-desktop: peeking (%zu windows tracked)",
-           g_trackedWindows.size());
+    Wh_Log(L"Peeking (%zu windows tracked)", g_trackedWindows.size());
 }
 
-// Restore because the user clicked empty wallpaper/taskbar again:
-// toggling Show Desktop again brings everything back natively.
+// Restore because the user clicked empty wallpaper again: toggling
+// Show Desktop again brings everything back natively.
 void RestoreViaToggle() {
     ToggleDesktop();
     g_trackedWindows.clear();
     g_peeking = false;
     g_ignoreRestoreUntil = 0;
-    Wh_Log(L"peek-desktop: restored via toggle");
+    Wh_Log(L"Restored via toggle");
 }
 
-// Restore because the user switched to an app: Explorer already restored
-// that app; bring the rest back behind it if the setting says so.
-void RestoreViaAppSwitch() {
+// Restore because the user switched to an app: Explorer already
+// restored that app; bring the rest back behind it if the setting
+// says so.
+void RestoreViaAppSwitch(HWND trigger) {
     if (g_settings.restoreAllOnAppSwitch) {
-        RestoreTrackedWindows();
+        RestoreTrackedWindows(trigger);
     } else {
         g_trackedWindows.clear();
     }
     g_peeking = false;
     g_ignoreRestoreUntil = 0;
-    Wh_Log(L"peek-desktop: restored via app switch");
+    Wh_Log(L"Restored via app switch");
 }
 
-void OnSurfaceClick() {
-    if (!g_settings.enabled) {
-        return;
-    }
+void OnDesktopClick(HWND foregroundAtDown,
+                    QUERY_USER_NOTIFICATION_STATE quns) {
     if (!g_peeking) {
-        if (g_settings.pauseWhileFullscreen && IsFullscreenAppActive()) {
+        if (g_settings.pauseWhileFullscreen &&
+            IsFullscreenAtDown(foregroundAtDown, quns)) {
             return;
         }
         StartPeek();
@@ -466,60 +357,6 @@ void OnSurfaceClick() {
     }
 }
 
-// ------------------------------------------------------------------- hooks
-
-bool BeyondDragThreshold(POINT a, POINT b) {
-    return abs(a.x - b.x) > GetSystemMetrics(SM_CXDRAG) ||
-           abs(a.y - b.y) > GetSystemMetrics(SM_CYDRAG);
-}
-
-LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION) {
-        const auto* info = (const MSLLHOOKSTRUCT*)lParam;
-        if (wParam == WM_LBUTTONDOWN) {
-            g_hasPendingClick = false;
-            if (g_settings.enabled &&
-                ClassifyClick(info->pt) != Surface::None) {
-                bool fire = true;
-                if (g_settings.requireDoubleClick && !g_peeking) {
-                    ULONGLONG now = GetTickCount64();
-                    bool isDouble =
-                        g_hasPreviousClick &&
-                        now - g_previousClickTime <= GetDoubleClickTime() &&
-                        abs(info->pt.x - g_previousPoint.x) <=
-                            GetSystemMetrics(SM_CXDOUBLECLK) &&
-                        abs(info->pt.y - g_previousPoint.y) <=
-                            GetSystemMetrics(SM_CYDOUBLECLK);
-                    g_hasPreviousClick = !isDouble;
-                    g_previousPoint = info->pt;
-                    g_previousClickTime = now;
-                    fire = isDouble;
-                }
-                if (fire) {
-                    g_hasPendingClick = true;
-                    g_pendingPoint = info->pt;
-                }
-            }
-        } else if (wParam == WM_MOUSEMOVE && g_hasPendingClick) {
-            if (BeyondDragThreshold(info->pt, g_pendingPoint)) {
-                g_hasPendingClick = false;  // it's a drag, not a click
-            }
-        } else if (wParam == WM_LBUTTONUP && g_hasPendingClick) {
-            bool stillClick =
-                !BeyondDragThreshold(info->pt, g_pendingPoint);
-            g_hasPendingClick = false;
-            if (stillClick) {
-                // Don't toggle inside the low-level hook: enumerating
-                // windows and sending BM_CLICK can take long enough for
-                // Windows to silently drop a slow WH_MOUSE_LL hook.
-                // Hand it to the worker thread's message loop instead.
-                PostThreadMessageW(g_workerThreadId, WM_PEEK_TOGGLE, 0, 0);
-            }
-        }
-    }
-    return CallNextHookEx(g_mouseHook, code, wParam, lParam);
-}
-
 void CALLBACK ForegroundHookProc(HWINEVENTHOOK, DWORD, HWND hwnd, LONG,
                                  LONG, DWORD, DWORD) {
     if (!g_peeking || !hwnd) {
@@ -528,48 +365,230 @@ void CALLBACK ForegroundHookProc(HWINEVENTHOOK, DWORD, HWND hwnd, LONG,
     if (GetTickCount64() < g_ignoreRestoreUntil) {
         return;
     }
-    if (IsShellWindow(hwnd) || IsDesktopRelatedWindow(hwnd)) {
+    if (IsShellWindow(hwnd)) {
         return;
     }
     if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
         return;
     }
-    RestoreViaAppSwitch();
+    RestoreViaAppSwitch(hwnd);
+}
+
+// ------------------------------------------------------- desktop subclassing
+// The mod runs in explorer.exe, so instead of a system-wide low-level
+// mouse hook it subclasses the desktop windows: SysListView32 (hit
+// target when icons are shown) and SHELLDLL_DefView (hit target when
+// icons are hidden). Clicks are classified on the desktop's own
+// thread; nothing system-wide waits on the mod.
+
+bool BeyondDragThreshold(POINT a, POINT b) {
+    return abs(a.x - b.x) > GetSystemMetrics(SM_CXDRAG) ||
+           abs(a.y - b.y) > GetSystemMetrics(SM_CYDRAG);
+}
+
+// A button-down on empty space has completed. Decide whether it was a
+// click (not a marquee drag) and whether it should toggle the peek.
+void FinishPendingClick() {
+    PendingDown pending;
+    bool fire = false;
+    {
+        EnterCriticalSection(&g_clickLock);
+        pending = g_pendingDown;
+        g_pendingDown.active = false;
+        if (pending.active) {
+            bool isSecondClick = pending.isDoubleClickEvent;
+            if (!isSecondClick && g_hasLastClick &&
+                pending.downTime - g_lastClickTime <=
+                    (ULONGLONG)GetDoubleClickTime() &&
+                abs(pending.screenPoint.x - g_lastClickPoint.x) <=
+                    GetSystemMetrics(SM_CXDOUBLECLK) &&
+                abs(pending.screenPoint.y - g_lastClickPoint.y) <=
+                    GetSystemMetrics(SM_CYDOUBLECLK)) {
+                isSecondClick = true;
+            }
+            if (isSecondClick) {
+                g_hasLastClick = false;
+            } else {
+                g_hasLastClick = true;
+                g_lastClickPoint = pending.screenPoint;
+                g_lastClickTime = pending.downTime;
+            }
+            if (g_peeking) {
+                fire = true;  // any empty-space click ends the peek
+            } else if (g_settings.requireDoubleClick) {
+                fire = isSecondClick;
+            } else {
+                // Suppress the second half of a double-click so it
+                // doesn't immediately undo the peek.
+                fire = !isSecondClick;
+            }
+        }
+        LeaveCriticalSection(&g_clickLock);
+    }
+    if (!pending.active || !fire) {
+        return;
+    }
+    POINT cursor;
+    if (!GetCursorPos(&cursor) ||
+        BeyondDragThreshold(cursor, pending.screenPoint)) {
+        return;  // marquee drag, not a click
+    }
+    PostThreadMessageW(g_workerThreadId, WM_PEEK_TOGGLE,
+                       (WPARAM)pending.quns,
+                       (LPARAM)pending.foregroundAtDown);
+}
+
+LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                     LPARAM lParam, DWORD_PTR) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+        // Modifier+click is a selection gesture; leave it alone.
+        bool modifierHeld = GetKeyState(VK_CONTROL) < 0 ||
+                            GetKeyState(VK_SHIFT) < 0 ||
+                            GetKeyState(VK_MENU) < 0;
+        if (!modifierHeld) {
+            POINT clientPoint{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            bool onIcon = false;
+            if (ClassIs(hwnd, L"SysListView32")) {
+                LVHITTESTINFO hitTest{};
+                hitTest.pt = clientPoint;
+                hitTest.iItem = -1;
+                hitTest.iSubItem = -1;
+                hitTest.iGroup = -1;
+                // Same thread as the list view: a direct, fast call.
+                onIcon = SendMessageW(hwnd, LVM_HITTEST, 0,
+                                      (LPARAM)&hitTest) != -1;
+            }
+            if (!onIcon) {
+                PendingDown pending;
+                pending.active = true;
+                pending.screenPoint = clientPoint;
+                ClientToScreen(hwnd, &pending.screenPoint);
+                pending.downTime = GetTickCount64();
+                pending.foregroundAtDown = GetForegroundWindow();
+                if (FAILED(SHQueryUserNotificationState(&pending.quns))) {
+                    pending.quns = QUNS_ACCEPTS_NOTIFICATIONS;
+                }
+                pending.isDoubleClickEvent = msg == WM_LBUTTONDBLCLK;
+                EnterCriticalSection(&g_clickLock);
+                g_pendingDown = pending;
+                LeaveCriticalSection(&g_clickLock);
+
+                LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+                // The list view runs its marquee loop while handling
+                // the button-down, so by the time DefSubclassProc
+                // returns the button may already be up and the
+                // matching WM_LBUTTONUP may never reach us. If the
+                // button is still down (DefView), WM_LBUTTONUP below
+                // finishes the click instead.
+                if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+                    FinishPendingClick();
+                }
+                return result;
+            }
+        }
+    } else if (msg == WM_LBUTTONUP) {
+        FinishPendingClick();
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
+BOOL CALLBACK SubclassEnumProc(HWND hwnd, LPARAM) {
+    if (ClassIs(hwnd, L"Progman") || ClassIs(hwnd, L"WorkerW")) {
+        HWND shellView =
+            FindWindowExW(hwnd, nullptr, L"SHELLDLL_DefView", nullptr);
+        if (shellView) {
+            WindhawkUtils::SetWindowSubclassFromAnyThread(
+                shellView, DesktopSubclassProc, 0);
+            HWND listView = FindWindowExW(shellView, nullptr,
+                                          L"SysListView32", nullptr);
+            if (listView) {
+                WindhawkUtils::SetWindowSubclassFromAnyThread(
+                    listView, DesktopSubclassProc, 0);
+            }
+        }
+    }
+    return TRUE;
+}
+
+void SubclassExistingWindows() {
+    EnumWindows(SubclassEnumProc, 0);
+}
+
+void UnsubclassWindows() {
+    auto cleanup = [](HWND parent) {
+        if (!parent) {
+            return;
+        }
+        HWND shellView =
+            FindWindowExW(parent, nullptr, L"SHELLDLL_DefView", nullptr);
+        if (!shellView) {
+            return;
+        }
+        HWND listView =
+            FindWindowExW(shellView, nullptr, L"SysListView32", nullptr);
+        if (listView) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                listView, DesktopSubclassProc);
+        }
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            shellView, DesktopSubclassProc);
+    };
+
+    cleanup(FindWindowW(L"Progman", nullptr));
+    HWND workerW = nullptr;
+    while ((workerW = FindWindowExW(nullptr, workerW, L"WorkerW",
+                                    nullptr)) != nullptr) {
+        cleanup(workerW);
+    }
+}
+
+// The desktop windows can be re-created (e.g. wallpaper/display
+// changes); subclass the new ones as they appear.
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t g_realCreateWindowExW = nullptr;
+
+HWND WINAPI Hook_CreateWindowExW(DWORD dwExStyle, LPCWSTR lpClassName,
+                                 LPCWSTR lpWindowName, DWORD dwStyle, int x,
+                                 int y, int width, int height,
+                                 HWND hWndParent, HMENU hMenu,
+                                 HINSTANCE hInstance, LPVOID lpParam) {
+    HWND hwnd = g_realCreateWindowExW(dwExStyle, lpClassName, lpWindowName,
+                                      dwStyle, x, y, width, height,
+                                      hWndParent, hMenu, hInstance, lpParam);
+    if (hwnd && !g_unloading && lpClassName &&
+        !IS_INTRESOURCE(lpClassName)) {
+        if (wcscmp(lpClassName, L"SHELLDLL_DefView") == 0) {
+            WindhawkUtils::SetWindowSubclassFromAnyThread(
+                hwnd, DesktopSubclassProc, 0);
+        } else if (wcscmp(lpClassName, L"SysListView32") == 0 &&
+                   hWndParent && ClassIs(hWndParent, L"SHELLDLL_DefView")) {
+            WindhawkUtils::SetWindowSubclassFromAnyThread(
+                hwnd, DesktopSubclassProc, 0);
+        }
+    }
+    return hwnd;
 }
 
 // ------------------------------------------------------------ worker thread
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
-    g_workerThreadId = GetCurrentThreadId();
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-    HRESULT hr = CoCreateInstance(CLSID_CUIAutomation, nullptr,
-                                  CLSCTX_INPROC_SERVER, IID_IUIAutomation,
-                                  (void**)&g_uia);
-    if (FAILED(hr)) {
-        g_uia = nullptr;
-        Wh_Log(L"peek-desktop: UI Automation unavailable (taskbar blank "
-               L"detection will be limited)");
-    }
-
-    g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc,
-                                    GetModuleHandleW(nullptr), 0);
-    if (!g_mouseHook) {
-        Wh_Log(L"peek-desktop: failed to install mouse hook (%lu)",
-               GetLastError());
-    }
+    // Create the message queue before anyone can post to it, so the
+    // stop message in Wh_ModUninit can never be lost.
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent(g_workerReady);
 
     g_foregroundHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
         ForegroundHookProc, 0, 0, WINEVENT_OUTOFCONTEXT);
 
-    MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == WM_PEEK_STOP) {
             break;
         }
         if (msg.message == WM_PEEK_TOGGLE) {
-            OnSurfaceClick();
+            OnDesktopClick((HWND)msg.lParam,
+                           (QUERY_USER_NOTIFICATION_STATE)msg.wParam);
             continue;
         }
         TranslateMessage(&msg);
@@ -579,65 +598,84 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     if (g_peeking) {
         RestoreViaToggle();
     }
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = nullptr;
-    }
     if (g_foregroundHook) {
         UnhookWinEvent(g_foregroundHook);
         g_foregroundHook = nullptr;
     }
-    if (g_uia) {
-        g_uia->Release();
-        g_uia = nullptr;
-    }
-    CoUninitialize();
     return 0;
+}
+
+void StopWorker() {
+    if (g_workerThread) {
+        PostThreadMessageW(g_workerThreadId, WM_PEEK_STOP, 0, 0);
+        // Nothing in the worker blocks for long (the toggle is a
+        // posted message), so wait without a timeout: returning early
+        // would unload the mod under a running thread.
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+    }
+    if (g_workerReady) {
+        CloseHandle(g_workerReady);
+        g_workerReady = nullptr;
+    }
 }
 
 }  // namespace
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"peek-desktop: initializing");
+    Wh_Log(L"Initializing");
     LoadSettings();
+    if (!g_settings.peekOnDesktopClick) {
+        Wh_Log(L"Peek on desktop click is off; mod inactive");
+        return FALSE;
+    }
+
+    InitializeCriticalSection(&g_clickLock);
+    g_clickLockInitialized = true;
+
+    g_workerReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_workerReady) {
+        Wh_Log(L"Failed to create ready event (%lu)", GetLastError());
+        return FALSE;
+    }
     g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0,
                                   &g_workerThreadId);
     if (!g_workerThread) {
-        Wh_Log(L"peek-desktop: failed to create worker thread (%lu)",
-               GetLastError());
+        Wh_Log(L"Failed to create worker thread (%lu)", GetLastError());
+        CloseHandle(g_workerReady);
+        g_workerReady = nullptr;
         return FALSE;
     }
+    WaitForSingleObject(g_workerReady, INFINITE);
+
+    if (!Wh_SetFunctionHook((void*)CreateWindowExW,
+                            (void*)Hook_CreateWindowExW,
+                            (void**)&g_realCreateWindowExW)) {
+        Wh_Log(L"Failed to hook CreateWindowExW");
+        StopWorker();
+        return FALSE;
+    }
+
+    SubclassExistingWindows();
+    Wh_Log(L"Active — click empty wallpaper to peek");
     return TRUE;
 }
 
-void Wh_ModAfterInit() {
-    Wh_Log(L"peek-desktop: active — click empty wallpaper to peek");
-}
-
-void Wh_ModBeforeUninit() {
-    // Don't leave the user staring at a minimized desktop.
-    if (g_peeking) {
-        ToggleDesktop();
-        g_peeking = false;
-    }
-}
-
 void Wh_ModUninit() {
-    if (g_workerThread) {
-        PostThreadMessageW(g_workerThreadId, WM_PEEK_STOP, 0, 0);
-        WaitForSingleObject(g_workerThread, 5000);
-        CloseHandle(g_workerThread);
-        g_workerThread = nullptr;
+    g_unloading = true;
+    UnsubclassWindows();
+    StopWorker();
+    if (g_clickLockInitialized) {
+        DeleteCriticalSection(&g_clickLock);
+        g_clickLockInitialized = false;
     }
-    Wh_Log(L"peek-desktop: unloaded");
+    Wh_Log(L"Unloaded");
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    Wh_Log(L"peek-desktop: settings reloaded (enabled=%d desktop=%d "
-           L"taskbar=%d doubleClick=%d)",
-           g_settings.enabled.load() ? 1 : 0,
+    Wh_Log(L"Settings reloaded (desktop=%d doubleClick=%d)",
            g_settings.peekOnDesktopClick.load() ? 1 : 0,
-           g_settings.peekOnTaskbarClick.load() ? 1 : 0,
            g_settings.requireDoubleClick.load() ? 1 : 0);
 }
