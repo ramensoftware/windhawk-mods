@@ -52,7 +52,8 @@ later, even after closing them.
 - With Snap Assist suggestions enabled, the mod can try to re-form standard
   halves and quarters. If it can't verify Snap Assist or match a thumbnail
   unambiguously, it positions the windows without selecting anything in another
-  app. Use **Win + Z** to group the windows when needed.
+  app. When they reach their saved positions, AppGroups gives them a shared
+  taskbar button. Individual Alt+Tab entries stay available for these workspaces.
 - Closing the group window asks each member app to close. Minimize the group
   instead if you want to keep those windows open.
 - Preview images stay in memory. Protected content may show an app icon
@@ -96,8 +97,8 @@ mesmo depois de fechar os dois.
   aplicativos e as posições, não abas, documentos ou áreas de trabalho virtuais.
 - Com as sugestões de encaixe do Windows ligadas, o mod tenta refazer grupos
   em metades e quartos. Se não conseguir confirmar a tela de encaixe ou a
-  miniatura certa, ele só posiciona as janelas. Use **Win + Z** para agrupá-las
-  se precisar.
+  miniatura certa, ele posiciona as janelas e cria um botão próprio de
+  grupo na barra. Nesse caso, os atalhos individuais continuam no Alt+Tab.
 - Fechar o grupo pede que todos os aplicativos dele fechem. Se quiser manter
   as janelas abertas, minimize em vez de fechar.
 - As prévias ficam na memória. Conteúdo protegido pode mostrar o ícone do
@@ -392,6 +393,7 @@ struct Snapshot {
     Key key;
     Key members;
     HMONITOR monitor{};
+    bool restoredWorkspace = false;
 };
 struct Scan {
     std::vector<Snapshot> groups;
@@ -946,6 +948,7 @@ struct Button {
     bool queuedOverTaskbar = false, closeQueued = false;
     HWND pokeWindow{};
     bool dockPoked = false;
+    bool restoredWorkspace = false;
     std::wstring appId, iconPath, title = Tr(L"Grupo", L"Group");
     ULONGLONG lastAction{}, refreshedAt{}, namedAt{}, queuedAt{},
         partialSince{};
@@ -1288,7 +1291,33 @@ HRESULT RunNative(Button& b, bool minimize) {
         CaptureMembers(b);  // last picture before the windows disappear
     b.lastAction = GetTickCount64();
     g_lastNativeAction.store(b.lastAction, std::memory_order_relaxed);
-    HRESULT hr = InvokeNativeGroup(b.members, minimize);
+    HRESULT hr = S_OK;
+    if (!b.restoredWorkspace) {
+        hr = InvokeNativeGroup(b.members, minimize);
+    } else if (!std::all_of(b.members.begin(), b.members.end(), Alive)) {
+        hr = E_HANDLE;
+    } else {
+        // This is an explicitly reopened workspace, not a native Snap Group.
+        // Never pass its windows to the native group API.
+        for (const auto& member : b.members) {
+            HWND h = member.hwnd;
+            if (!Alive(member)) {
+                hr = E_HANDLE;
+                break;
+            }
+            if (minimize) {
+                if (!IsIconic(h) && !ShowWindowAsync(h, SW_MINIMIZE))
+                    hr = E_FAIL;
+            } else if (IsIconic(h)) {
+                if (!ShowWindowAsync(h, SW_RESTORE))
+                    hr = E_FAIL;
+            } else if (!SetWindowPos(h, HWND_TOP, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                                         SWP_ASYNCWINDOWPOS)) {
+                hr = E_FAIL;
+            }
+        }
+    }
     b.commandFailed = FAILED(hr);
     if (FAILED(hr))
         ClearModelCache();
@@ -1743,6 +1772,7 @@ bool MakeButton(Button& b,
                 HINSTANCE instance) {
     b.members = snap.members;
     b.monitor = snap.monitor;
+    b.restoredWorkspace = snap.restoredWorkspace;
     b.title = GroupName(b.members);
     b.namedAt = GetTickCount64();
     b.icon = Composite(b.members);
@@ -1790,7 +1820,8 @@ bool MakeButton(Button& b,
         // Read-only probe of the native group: if it resolves, the proxy can drive
         // it, so the member buttons can be hidden right away (no priming click).
         ComPtr<IUnknown> probe;
-        HRESULT resolved = ResolveGroup(b.members, probe);
+        HRESULT resolved =
+            b.restoredWorkspace ? S_OK : ResolveGroup(b.members, probe);
         b.verified = SUCCEEDED(resolved);
         Wh_Log(L"phase=taskbar create members=%u hr=%08X group-resolved=%08X",
                unsigned(b.members.size()), unsigned(hr), unsigned(resolved));
@@ -1801,6 +1832,13 @@ bool MakeButton(Button& b,
 }
 // Per-tick maintenance of one button: monitor, minimized state and preview cache.
 void UpdateButton(Button& b, const Snapshot& s, bool overTray, ULONGLONG now) {
+    if (b.restoredWorkspace != s.restoredWorkspace) {
+        b.restoredWorkspace = s.restoredWorkspace;
+        b.commandFailed = false;
+        ComPtr<IUnknown> probe;
+        b.verified =
+            b.restoredWorkspace || SUCCEEDED(ResolveGroup(b.members, probe));
+    }
     if (b.monitor != s.monitor) {
         b.monitor = s.monitor;
         MoveProxy(b);
@@ -1982,8 +2020,7 @@ bool CaptureLayout(Button& b, SavedGroup& g) {
 
 struct Restore {
     SavedGroup group;
-    ULONGLONG start = 0, deadline = 0, stableSince = 0, lastLaunch = 0;
-    int launchTries = 0;
+    ULONGLONG start = 0, deadline = 0, stableSince = 0;
     HWND stable[kMaxSlots]{};
     bool launched = false;
 };
@@ -1996,7 +2033,7 @@ struct Find {
 };
 BOOL CALLBACK FindMembers(HWND h, LPARAM data) {
     auto& r = *reinterpret_cast<Find*>(data);
-    if (!IsWindowVisible(h) || r.claimed->contains(h))
+    if (!IsAppWindow(h) || r.claimed->contains(h))
         return TRUE;
     BOOL current = TRUE;
     if (r.desktops &&
@@ -2006,55 +2043,40 @@ BOOL CALLBACK FindMembers(HWND h, LPARAM data) {
     Slot s{};
     if (!Identify(h, s))
         return TRUE;
-    const auto key = AppKey(s);
-    for (unsigned j = 0; j < r.group->count; j++) {
-        if (r.found[j] || AppKey(r.group->slots[j]) != key)
+    for (unsigned j = 0; j < r.group->count; ++j) {
+        const auto& expected = r.group->slots[j];
+        if (r.found[j])
             continue;
-        // Accept a matching window even if it is still settling (cloaked
-        // splash, no title yet) as long as it is a real sized window.
-        RECT rect{};
-        GetWindowRect(h, &rect);
-        if (IsAppWindow(h) ||
-            (rect.right - rect.left >= 80 && rect.bottom - rect.top >= 60))
+        // Do not substitute a browser window for one of its installed web apps.
+        const bool matches =
+            expected.app[0]
+                ? s.app[0] && !_wcsicmp(expected.app, s.app)
+                : expected.exe[0] && s.exe[0] && !_wcsicmp(expected.exe, s.exe);
+        if (matches) {
             r.found[j] = h;
-        break;
+            break;
+        }
     }
     return TRUE;
 }
-void Launch(const Slot& s, int attempt = 0) {
-    // Rotate launch routes on retries: some packaged apps (ChatGPT) ignore
-    // one route when another app from the group is already running.
-    INT_PTR result = 0;
-    const wchar_t* route = L"none";
-    const std::wstring target = std::wstring(L"shell:AppsFolder\\") + s.app;
-    if (attempt % 3 == 0 && s.app[0] && !StartMenuName(s.app).empty()) {
-        route = L"appsfolder";
-        result = reinterpret_cast<INT_PTR>(ShellExecuteW(
-            nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (result > 32) {
-            Wh_Log(L"phase=restore launch route=%ls result=%lld app=%ls", route,
-                   static_cast<long long>(result), s.app);
-            return;
-        }
-    }
-    if (attempt % 3 != 2 && s.exe[0]) {
-        route = L"exe";
-        result = reinterpret_cast<INT_PTR>(ShellExecuteW(
-            nullptr, L"open", s.exe, nullptr, nullptr, SW_SHOWNORMAL));
-        if (result > 32) {
-            Wh_Log(L"phase=restore launch route=%ls result=%lld exe=%ls", route,
-                   static_cast<long long>(result), s.exe);
-            return;
-        }
-    }
-    if (s.app[0]) {
-        route = L"explorer-appsfolder";
-        result = reinterpret_cast<INT_PTR>(
-            ShellExecuteW(nullptr, L"open", L"explorer.exe", target.c_str(),
-                          nullptr, SW_SHOWNORMAL));
-    }
-    Wh_Log(L"phase=restore launch route=%ls result=%lld app=%ls exe=%ls", route,
-           static_cast<long long>(result), s.app, s.exe);
+void Launch(const Slot& s) {
+    const auto exeName = Lower(FileName(s.exe));
+    const bool sharedHost =
+        exeName == L"chrome.exe" || exeName == L"msedge.exe" ||
+        exeName == L"brave.exe" || exeName == L"chrome_proxy.exe" ||
+        exeName == L"msedge_proxy.exe" || exeName == L"brave_proxy.exe" ||
+        exeName == L"applicationframehost.exe";
+    const bool registered = s.app[0] && !StartMenuName(s.app).empty();
+    std::wstring target;
+    if (registered || (s.app[0] && (sharedHost || !s.exe[0])))
+        target = std::wstring(L"shell:AppsFolder\\") + s.app;
+    else
+        target = s.exe;
+    if (target.empty())
+        return;
+    const auto result = reinterpret_cast<INT_PTR>(ShellExecuteW(
+        nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    Wh_Log(L"phase=restore launch-request accepted=%d", result > 32);
 }
 // Keeps proxies and hooks responsive while the snap animation runs.
 void Pump(DWORD ms) {
@@ -2260,7 +2282,11 @@ void MoveVisible(HWND h, const RECT& r) {
 }
 // Try native snapping for regular halves and quarters. If anything is
 // uncertain, keep the windows in their exact saved positions without input.
-bool Arrange(const SavedGroup& g, const HWND* windows) {
+bool Arrange(const SavedGroup& g,
+             const HWND* windows,
+             std::vector<RECT>& placed,
+             bool tryNative = true) {
+    placed.clear();
     if (Stopping())
         return false;
     Display display{g.device, {}};
@@ -2282,17 +2308,21 @@ bool Arrange(const SavedGroup& g, const HWND* windows) {
     };
     auto position = [&] {
         DismissSnapAssist();
+        placed.reserve(g.count);
         for (unsigned j = 0; j < g.count && !Stopping(); ++j) {
             HWND h = windows[j];
             if (!IsWindow(h))
                 continue;
             if (IsIconic(h) || IsZoomed(h))
                 ShowWindowAsync(h, SW_RESTORE);
-            MoveVisible(h, zoneOf(j));
+            const RECT desired = zoneOf(j);
+            MoveVisible(h, desired);
+            placed.push_back(desired);
         }
         return false;
     };
-    bool snappable = tw > th && g.count <= 4 && SnapAssistEnabled();
+    bool snappable =
+        tryNative && tw > th && g.count <= 4 && SnapAssistEnabled();
     for (unsigned j = 0; j < g.count && snappable; ++j) {
         const RECT& p = g.slots[j].box;
         const double w = (p.right - p.left) / width;
@@ -2347,6 +2377,86 @@ bool Arrange(const SavedGroup& g, const HWND* windows) {
             return position();
     }
     return !Stopping();
+}
+
+// A saved workspace has its own taskbar group even where Windows does not
+// form a native Snap Group. Only exact member HWND identities are tracked.
+struct RestoredWorkspace {
+    Snapshot snapshot;
+    std::vector<RECT> bounds;
+};
+bool RectNear(const RECT& a, const RECT& b) {
+    constexpr long margin = 64;
+    return std::abs(a.left - b.left) <= margin &&
+           std::abs(a.top - b.top) <= margin &&
+           std::abs(a.right - b.right) <= margin &&
+           std::abs(a.bottom - b.bottom) <= margin;
+}
+bool WorkspaceIntact(const RestoredWorkspace& workspace,
+                     IVirtualDesktopManager* desktops) {
+    const auto& snap = workspace.snapshot;
+    for (size_t i = 0; i < snap.members.size(); ++i) {
+        const auto& member = snap.members[i];
+        HWND h = member.hwnd;
+        if (!Alive(member) || !IsWindowVisible(h) ||
+            (!IsIconic(h) && IsCloaked(h)) ||
+            MonitorFromWindow(h, MONITOR_DEFAULTTONULL) != snap.monitor)
+            return false;
+        BOOL current = FALSE;
+        if (!desktops ||
+            FAILED(desktops->IsWindowOnCurrentVirtualDesktop(h, &current)) ||
+            !current)
+            return false;
+        if (!IsIconic(h) && !RectNear(VisibleRect(h), workspace.bounds[i]))
+            return false;
+    }
+    return true;
+}
+bool AddWorkspace(std::vector<RestoredWorkspace>& workspaces,
+                  const Key& members,
+                  const std::vector<RECT>& bounds,
+                  IVirtualDesktopManager* desktops) {
+    if (members.size() < 2 || members.size() != bounds.size())
+        return false;
+    const HMONITOR monitor =
+        MonitorFromWindow(members.front().hwnd, MONITOR_DEFAULTTONULL);
+    if (!monitor)
+        return false;
+    RestoredWorkspace workspace{{members, members, monitor, true}, bounds};
+    std::sort(workspace.snapshot.key.begin(), workspace.snapshot.key.end());
+    for (int attempt = 0; attempt < 12 && !Stopping(); ++attempt) {
+        if (WorkspaceIntact(workspace, desktops)) {
+            std::erase_if(workspaces, [&](const auto& other) {
+                return other.snapshot.key == workspace.snapshot.key;
+            });
+            if (workspaces.size() >= kMaxSaved)
+                return false;
+            workspaces.push_back(std::move(workspace));
+            return true;
+        }
+        Pump(50);
+    }
+    return false;
+}
+void MergeWorkspaces(Scan& native,
+                     std::vector<RestoredWorkspace>& workspaces,
+                     IVirtualDesktopManager* desktops) {
+    if (FAILED(native.hr))
+        return;
+    std::set<Identity> assigned;
+    for (const auto& group : native.groups)
+        assigned.insert(group.key.begin(), group.key.end());
+    std::erase_if(workspaces, [&](const auto& workspace) {
+        if (!WorkspaceIntact(workspace, desktops) ||
+            std::any_of(
+                workspace.snapshot.key.begin(), workspace.snapshot.key.end(),
+                [&](const auto& member) { return assigned.contains(member); }))
+            return true;
+        native.groups.push_back(workspace.snapshot);
+        assigned.insert(workspace.snapshot.key.begin(),
+                        workspace.snapshot.key.end());
+        return false;
+    });
 }
 
 // ---- Tray icon ---------------------------------------------------------------
@@ -2534,6 +2644,11 @@ void ShowMenu(Tray& tray,
     PostMessageW(tray.window, WM_NULL, 0, 0);
     DestroyMenu(menu);
     auto add = [&](const SavedGroup& g) {
+        const auto signature = Signature(g);
+        if (std::any_of(queue.begin(), queue.end(), [&](const auto& pending) {
+                return Signature(pending.group) == signature;
+            }))
+            return;
         Restore r;
         r.group = g;
         queue.push_back(r);
@@ -3455,7 +3570,8 @@ DWORD WINAPI Worker(void*) {
     }
     std::vector<Restore> restores;
     std::set<HWND> claimed;
-    bool launchedAll = false;  // saved groups only open from the tray menu
+    std::vector<RestoredWorkspace>
+        workspaces;  // worker-owned explicit restores
     HWINEVENTHOOK eventHooks[3]{
         SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
                         nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT),
@@ -3499,6 +3615,7 @@ DWORD WINAPI Worker(void*) {
                        visualTries);
             }
             Scan scan = ScanGroups(desktops.Get());
+            MergeWorkspaces(scan, workspaces, desktops.Get());
             bool enabled = list && atom;
             std::set<Key> live;
             if (enabled && SUCCEEDED(scan.hr))
@@ -3566,7 +3683,7 @@ DWORD WINAPI Worker(void*) {
             // represent them; other groups keep the native Windows behaviour.
             std::vector<Key> proxyGroups;
             for (auto& [key, b] : buttons)
-                if (b->added && b->confirmed())
+                if (b->added && b->confirmed() && !b->restoredWorkspace)
                     proxyGroups.push_back(key);
             Publish(std::move(proxyGroups));
             next = GetTickCount64() + (buttons.empty() && restores.empty()
@@ -3605,31 +3722,6 @@ DWORD WINAPI Worker(void*) {
             ShowMenu(tray, buttons, restores);
             next = 0;
         }
-        // Apps of every saved group launch in parallel; arranging (which
-        // steals focus) still happens one group at a time.
-        if (!restores.empty() && list && !launchedAll &&
-            GetTickCount64() >= restores.front().start) {
-            launchedAll = true;
-            std::set<HWND> taken = claimed;
-            for (auto& item : restores) {
-                if (item.launched)
-                    continue;
-                Find find{&item.group, desktops.Get(), &taken};
-                EnumWindows(FindMembers, reinterpret_cast<LPARAM>(&find));
-                item.launched = true;
-                item.deadline = GetTickCount64() + 60000;
-                item.lastLaunch = GetTickCount64();
-                item.launchTries = 1;
-                for (unsigned j = 0; j < item.group.count; j++) {
-                    if (find.found[j])
-                        taken.insert(find.found[j]);
-                    else
-                        Launch(item.group.slots[j]);
-                }
-            }
-            Wh_Log(L"phase=restore launched-all groups=%u",
-                   unsigned(restores.size()));
-        }
         if (!restores.empty() && list) {
             Restore& r = restores.front();
             now = GetTickCount64();
@@ -3638,26 +3730,14 @@ DWORD WINAPI Worker(void*) {
                 EnumWindows(FindMembers, reinterpret_cast<LPARAM>(&find));
                 if (!r.launched) {
                     r.launched = true;
-                    r.deadline = now + 60000;
-                    r.lastLaunch = now;
-                    r.launchTries = 1;
-                    for (unsigned j = 0; j < r.group.count; j++)
+                    r.deadline = now + 22000;
+                    for (unsigned j = 0; j < r.group.count && !Stopping(); ++j)
                         if (!find.found[j])
                             Launch(r.group.slots[j]);
                 }
                 bool complete = true;
                 for (unsigned j = 0; j < r.group.count; j++)
                     complete &= find.found[j] != nullptr;
-                if (!complete && r.launchTries < 4 &&
-                    now - r.lastLaunch >= 15000) {
-                    r.lastLaunch = now;
-                    Wh_Log(L"phase=restore relaunch attempt=%d name=%ls",
-                           r.launchTries, r.group.name);
-                    for (unsigned j = 0; j < r.group.count; j++)
-                        if (!find.found[j])
-                            Launch(r.group.slots[j], r.launchTries);
-                    r.launchTries++;
-                }
                 // Ready when the same windows have been found for 900 ms:
                 // a splash screen being replaced by the main window resets it.
                 if (!complete)
@@ -3669,11 +3749,12 @@ DWORD WINAPI Worker(void*) {
                 }
                 if (complete && r.stableSince && now - r.stableSince >= 900) {
                     const SavedGroup group = r.group;
-                    Key wanted;
+                    Key windows;
                     for (unsigned j = 0; j < group.count; j++) {
-                        wanted.push_back(Id(find.found[j]));
+                        windows.push_back(Id(find.found[j]));
                         claimed.insert(find.found[j]);
                     }
+                    Key wanted = windows;
                     std::sort(wanted.begin(), wanted.end());
                     auto isGrouped = [&] {
                         for (const auto& s : ScanGroups(desktops.Get()).groups)
@@ -3682,6 +3763,7 @@ DWORD WINAPI Worker(void*) {
                         return false;
                     };
                     const ULONGLONG arrangeStart = GetTickCount64();
+                    std::vector<RECT> positions;
                     bool snapped = false, grouped = isGrouped();
                     if (grouped)
                         InvokeNativeGroup(
@@ -3694,7 +3776,7 @@ DWORD WINAPI Worker(void*) {
                                 L"Ligue a opção de mostrar o que encaixar ao lado em Configurações > Sistema > Multitarefa para o grupo se formar.",
                                 L"To form the group, turn on snap suggestions in Settings > System > Multitasking."));
                         }
-                        snapped = Arrange(group, find.found);
+                        snapped = Arrange(group, find.found, positions);
                         for (int k = 0;
                              snapped && k < 10 && !grouped && !Stopping();
                              ++k) {
@@ -3708,11 +3790,17 @@ DWORD WINAPI Worker(void*) {
                         static_cast<unsigned long long>(GetTickCount64() -
                                                         arrangeStart),
                         group.name);
-                    if (!grouped && !Stopping())
-                        Notify(
-                            std::wstring(group.name) +
-                            Tr(L": janelas abertas. Use Win+Z para reagrupar.",
-                               L": windows opened. Use Win+Z to group them again."));
+                    if (!grouped && !Stopping()) {
+                        if (positions.empty())
+                            Arrange(group, find.found, positions, false);
+                        if (!AddWorkspace(workspaces, windows, positions,
+                                          desktops.Get())) {
+                            Notify(
+                                std::wstring(group.name) +
+                                Tr(L": as janelas abriram, mas não foi possível agrupá-las.",
+                                   L": windows opened, but could not be grouped."));
+                        }
+                    }
                     restores.erase(restores.begin());
                     next = 0;
                 } else if (now >= r.deadline) {
@@ -3729,7 +3817,6 @@ DWORD WINAPI Worker(void*) {
             }
             if (restores.empty()) {
                 claimed.clear();
-                launchedAll = false;
             } else
                 next = std::min<ULONGLONG>(next, GetTickCount64() + 300);
         }
