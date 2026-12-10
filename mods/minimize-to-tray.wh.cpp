@@ -182,8 +182,9 @@ constexpr wchar_t HIDDEN_WINDOW_PROPERTY[] =
 constexpr wchar_t CONTROLLER_CLASS[] = L"WindhawkMinimizeToTrayController";
 constexpr wchar_t NOTIFY_ICON_SETTINGS_KEY[] =
     L"Control Panel\\NotifyIconSettings";
-// Bounded by the number of (app, slot) pairs ever pinned.
-constexpr size_t MAX_PROMOTED_ICONS = 1024;
+// Bounded by the number of (app, slot) pairs ever pinned. Portable Windhawk
+// reads back binary values only up to 16383 bytes.
+constexpr size_t MAX_PROMOTED_ICONS = 512;
 
 struct TrayItem {
     HWND hwnd = nullptr;
@@ -1385,7 +1386,8 @@ void RemoveOwnedPromotions() {
     if (icons.empty()) {
         return;
     }
-    bool complete = true;
+    // Only icons that couldn't be unpinned stay listed for the next cleanup.
+    std::vector<GUID> failed;
     ForEachTrayEntry([&](HKEY entry) {
         GUID guid;
         DWORD promoted;
@@ -1396,20 +1398,18 @@ void RemoveOwnedPromotions() {
             return;
         }
         HKEY writable;
-        if (RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE, &writable) !=
-            ERROR_SUCCESS) {
-            complete = false;
-            return;
+        bool removed = RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE,
+                                     &writable) == ERROR_SUCCESS;
+        if (removed) {
+            removed = RegDeleteValueW(writable, L"IsPromoted") == ERROR_SUCCESS;
+            RegCloseKey(writable);
         }
-        if (RegDeleteValueW(writable, L"IsPromoted") != ERROR_SUCCESS) {
-            complete = false;
+        if (!removed &&
+            std::find(failed.begin(), failed.end(), guid) == failed.end()) {
+            failed.push_back(guid);
         }
-        RegCloseKey(writable);
     });
-    // Keep the list after a failure so the next cleanup can try again.
-    if (complete) {
-        SavePromotedIcons({});
-    }
+    SavePromotedIcons(failed);
 }
 
 void TryApplyNotificationAreaVisibility(HKEY entry, TrayItem& item) {
