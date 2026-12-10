@@ -72,10 +72,13 @@ whole, and anything too wide for the page is scaled down to fit.
 
 **Display languages.** Outlook's parts, folders, messages and events are read
 from Outlook's own data, so the mod works in any display language and with a
-24-hour clock. Two things still read English words: the compact blocked-content
-bar knows only Outlook's English notice, and print's quoted-reply handling knows
-only reply headers written in English ("From:", "Sent:"), which follow the
-sender's language. The mod's own menus and labels are in English.
+24-hour clock. A few things still read English words: the compact
+blocked-content bar knows only Outlook's English notice; print knows only reply
+headers written in English ("From:", "Sent:"), which follow the sender's
+language, and only the English "+2 others" recipient chip; "Hide 'Add account'"
+on its own finds that row by its English name; and the agenda hides only the
+English "Microsoft Teams meeting" location. The mod's own menus and labels are
+in English.
 */
 // ==/WindhawkModReadme==
 
@@ -658,9 +661,6 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   function rowAccount(el) {
     return drawnProp(el, 'mailboxInfo', 2, b => lower(b.mailboxSmtpAddress));
   }
-  // A prop from the row's React fiber or the `depth - 1` components above it, read through
-  // `pick`, which returns '' for a value it cannot use. Only the fiber drawn with the row's
-  // current name counts.
   // The fiber React last committed for a DOM node. The node keeps a pointer to the fiber it
   // was created with, which after an update can be the stale half of the pair; the committed
   // half is the one whose props are the node's current props.
@@ -678,6 +678,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (!drawn(f)) f = f && f.alternate;
     return drawn(f) ? f : null;
   }
+  // A prop from the row's React fiber or the `depth - 1` components above it, read through
+  // `pick`, which returns '' for a value it cannot use. Only the fiber drawn with the row's
+  // current name counts.
   function drawnProp(el, prop, depth, pick) {
     try {
       for (let f = drawnFiber(el), i = 0; f && i < depth; f = f.return, i++) {
@@ -805,7 +808,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     out.push(`.olkt-resize:hover,.olkt-resize.dragging{background:var(--colorBrandStroke1,#4aa3f0);opacity:.6}`);
 
     if (cfg.hideAccountTrees) {
-      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"])){display:none!important}`);
+      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"], [id="favoritesRoot"])){display:none!important}`);
       out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
     }
     for (const [acct, name] of Object.entries(cfg.accounts || {})) {
@@ -818,7 +821,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       }
     }
     if (cfg.accountsHeading && folds[ACCOUNTS]) {
-      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"])){display:none!important}`);
+      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"], [id="favoritesRoot"])){display:none!important}`);
       out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
     }
     if (cfg.hideAddAccount) out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
@@ -981,7 +984,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Only through Outlook's own Favorites item: guessing from a folder name can
   // land in an account tree, which has folders with the same names.
   function favoritesList() {
-    const fav = document.querySelector('[role="treeitem"][aria-level="1"][data-folder-name="favorites"]');
+    // By its English name or its id: the name is translated in other display languages.
+    const fav = document.querySelector('[role="treeitem"][aria-level="1"]:is([data-folder-name="favorites"], #favoritesRoot)');
     const list = fav && fav.nextElementSibling && fav.nextElementSibling.firstElementChild;
     return list && list.querySelector(':scope > div > [role="treeitem"]') ? list : null;
   }
@@ -2437,13 +2441,38 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const gutterHour = t => { const d = upProp(t, 'time', 2, v => v instanceof Date); return d ? d.getHours() : null; };
   // Outlook's dates keep its own time zone (getHours and the rest answer in it), so a time is
   // put from those fields on a plain local date: formatting the instant would use Windows' zone.
-  let hhmm = null;
-  const fmt = () => hhmm || (hhmm = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }));
+  // Outlook's clock (12 or 24-hour) shows in its own day-view gutter: a label drawn for 1 PM to
+  // 9 PM starts with one digit on a 12-hour clock and two on a 24-hour one, in any script's
+  // digits. Until a gutter has been seen (month view), the locale's own clock is used and the
+  // gutter looked for again.
+  let hhmm = null, clockLooked = 0;
+  const outlookClock = () => {
+    for (const t of document.querySelectorAll('time')) {
+      const h = gutterHour(t);
+      if (h === null || h < 13 || h > 21 || t.parentElement.querySelectorAll(':scope > time').length < 12) continue;
+      const run = (/\p{Nd}+/u.exec(t.textContent) || [''])[0].length;
+      if (run === 1) return 'h12';
+      if (run === 2) return 'h23';
+    }
+    return null;
+  };
+  const fmt = () => {
+    if (hhmm && (hhmm.known || Date.now() - clockLooked < 2000)) return hhmm.f;
+    clockLooked = Date.now();
+    const cycle = outlookClock();
+    hhmm = { known: !!cycle, f: new Intl.DateTimeFormat([], cycle ? { hour: 'numeric', minute: '2-digit', hourCycle: cycle } : { hour: 'numeric', minute: '2-digit' }) };
+    return hhmm.f;
+  };
   const wall = d => new Date(2000, 0, 1, d.getHours(), d.getMinutes());
-  const timeRange = (a, b) => fmt().formatRange(wall(a), wall(b));
+  // An event ending at midnight ends before it starts on the plain local date; a range across
+  // two dates would print them, so its two times are put side by side instead.
+  const timeRange = (a, b) => { const s = wall(a), e = wall(b); return e < s ? `${fmt().format(s)} \u2013 ${fmt().format(e)}` : fmt().formatRange(s, e); };
   const timeOf = d => fmt().format(wall(d));
   // A timed event within one day: the only kind whose time fits a tile line.
-  const sameDay = it => !it.IsAllDayEvent && it.Start.toDateString() === it.End.toDateString();
+  // Read through the date's own fields, which answer in Outlook's zone; an end at midnight the
+  // next day still counts as the same day.
+  const sameDay = it => !it.IsAllDayEvent && (ymd(it.Start) === ymd(it.End)
+    || (it.End.getHours() === 0 && it.End.getMinutes() === 0 && ymd(it.End) === ymd(new Date(it.Start.getFullYear(), it.Start.getMonth(), it.Start.getDate() + 1))));
   function calendarCss(out) {
     const w = CAL.paneWidth;
     if (w) {
@@ -2872,8 +2901,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const wd = d.toLocaleDateString([], { weekday: 'short' });
     if (dayKey(d) === dayKey(now)) return fmtTime(d);
     if (days < 6) return `${wd} ${fmtTime(d)}`;
-    if (d.getFullYear() === now.getFullYear()) return `${wd} ${d.getMonth() + 1}/${d.getDate()}`;
-    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+    if (d.getFullYear() === now.getFullYear()) return `${wd} ${d.toLocaleDateString([], { month: 'numeric', day: 'numeric' })}`;
+    return d.toLocaleDateString([], { year: 'numeric', month: 'numeric', day: 'numeric' });
   }
   // Avatar coins in the dark persona colors, picked from the sender's name.
   const COINS = [['#750b1c', '#f1bbbc'], ['#8e562e', '#f6d1b8'], ['#5c2e91', '#d8c7ed'], ['#0b556a', '#a6e9ed'], ['#2c3c85', '#c5cbfa'], ['#3b6d2c', '#c9e7b9'],
@@ -3316,7 +3345,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const navResize = new ResizeObserver(() => { if (navWatched && navWatched.isConnected) setNavHidden(navHidden(navWatched)); });
   function ensureNavHidden() {
     // Calendar (only with a narrowed pane, the one rule there that reads it), else Mail.
-    const calNav = CAL.paneWidth ? document.querySelector(CALNAV) : null;
+    const calNav = CAL.paneWidth ? [document.querySelector(CALNAV)].find(n => n && n.checkVisibility()) : null;
     const view = calNav ? calNav.closest('#leftPaneContainer')?.parentElement?.nextElementSibling
       : document.querySelector('[data-olkt-pane]')?.nextElementSibling;
     if ((view || null) === navWatched) return;
