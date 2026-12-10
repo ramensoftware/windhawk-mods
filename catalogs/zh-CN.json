@@ -21566,7 +21566,7 @@
         "ratingUsers": 15,
         "reviews": 1,
         "trendingSorting": 0,
-        "updated": 1795964462000,
+        "updated": 1796911490000,
         "users": 85
       },
       "metadata": {
@@ -21581,7 +21581,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Mini Folders",
-        "version": "1.2.0"
+        "version": "1.2.1"
       }
     },
     "taskbar-multi-tray": {
@@ -21625,7 +21625,7 @@
         "ratingUsers": 101,
         "reviews": 0,
         "trendingSorting": -0.27096764799120965,
-        "updated": 1794891656000,
+        "updated": 1796911496000,
         "users": 7103
       },
       "metadata": {
@@ -21642,7 +21642,7 @@
         ],
         "name": "Multirow taskbar for Windows 11",
         "twitter": "https://twitter.com/m417z",
-        "version": "1.2.1"
+        "version": "1.3"
       }
     },
     "taskbar-music-lounge": {
@@ -28293,7 +28293,7 @@
         "ratingUsers": 54,
         "reviews": 0,
         "trendingSorting": 0.0455956244468221,
-        "updated": 1795061111000,
+        "updated": 1796911484000,
         "users": 783
       },
       "metadata": {
@@ -28307,7 +28307,7 @@
         ],
         "license": "GPL-3.0-or-later",
         "name": "WinTips 键盘状态提示",
-        "version": "1.6.2"
+        "version": "1.7.0"
       },
       "metadataEnglish": {
         "description": "Shows a Win11-style floating OSD for Caps/Num/Scroll Lock, Insert and copy/paste/cut",

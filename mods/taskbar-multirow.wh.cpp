@@ -2,7 +2,7 @@
 // @id              taskbar-multirow
 // @name            Multirow taskbar for Windows 11
 // @description     Span taskbar items across multiple rows, just like it was possible before Windows 11
-// @version         1.2.1
+// @version         1.3
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -49,9 +49,15 @@ Windows 11. On a vertical taskbar, items span across multiple columns instead.
 - rows: 2
   $name: Rows
   $description: On a vertical taskbar, this is the number of columns.
-- fullHeightStartButton: true
-  $name: Full-height start button
-  $description: On a vertical taskbar, the start button spans the full width.
+- fullHeightStartButton: "1"
+  $name: Full-height buttons
+  $description: >-
+    Buttons that span all rows. The other system buttons are the search and
+    task view buttons. On a vertical taskbar, the buttons span the full width.
+  $options:
+  - 0: None
+  - 1: Start button
+  - withOtherSystemButtons: Start button and other system buttons
 */
 // ==/WindhawkModSettings==
 
@@ -71,11 +77,16 @@ Windows 11. On a vertical taskbar, items span across multiple columns instead.
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/base.h>
+
+// The taskbar items are hosted in a WinUI 2 ItemsRepeater.
+#define WH_WINRT_WINUI2
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
 
 using namespace winrt::Windows::UI::Xaml;
 
@@ -84,9 +95,15 @@ using namespace winrt::Windows::UI::Xaml;
 // rows here. The length of an element is its size along a row, and its
 // thickness is its size across rows.
 
+enum class FullHeightButtons {
+    none,
+    start,
+    startAndOtherSystemButtons,
+};
+
 struct {
     int rows;
-    bool fullHeightStartButton;
+    FullHeightButtons fullHeightButtons;
 } g_settings;
 
 std::atomic<bool> g_taskbarViewDllLoaded;
@@ -142,9 +159,23 @@ struct TaskbarState {
     // Sized by GetTaskbarState from the row count setting, which can change on
     // another thread in the meantime. Index it within its own size.
     std::vector<float> rowOffsetAdjustment;
+    // The number of layout passes in a row which changed the repeater margin.
+    int marginChangesInARow;
 };
 
 std::unordered_map<void*, TaskbarState> g_taskbarState;
+
+// The taskbar whose items the current layout pass arranges, and whether the
+// pass changed the margin of its repeater.
+thread_local TaskbarState* g_layoutPassTaskbarState;
+thread_local bool g_layoutPassChangedMargin;
+
+// Calculated once per layout pass, as each takes a walk over all items. What
+// they depend on stays the same for the pass, except for the slots of the
+// full-height items, which the layout arranges first. Their length is
+// calculated again after each of them.
+thread_local std::optional<double> g_layoutPassLengthWithoutExtent;
+thread_local std::optional<double> g_layoutPassFullHeightItemsLength;
 
 // Only one taskbar item can be dragged at a time.
 struct {
@@ -283,15 +314,32 @@ FrameworkElement FindTaskbarFrameRepeater(FrameworkElement xamlRootContent) {
     return nullptr;
 }
 
-// On newer builds, the system tray is hosted in an item of the taskbar frame
-// repeater.
-bool IsSystemTrayItem(FrameworkElement item) {
+// The repeater keeps the elements of hidden items, such as the widgets button
+// when it's turned off, for reuse. They have no item index, and keep their last
+// desired size and, until the repeater moves them out of view, their last slot.
+bool IsShownItem(FrameworkElement taskbarFrameRepeater, FrameworkElement item) {
+    auto repeater =
+        taskbarFrameRepeater
+            .try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+    return !repeater || repeater.GetElementIndex(item) >= 0;
+}
+
+// The content of an item which hosts a component of another module, such as the
+// system tray or the search box.
+FrameworkElement GetExtensionElementContent(FrameworkElement item) {
     if (winrt::get_class_name(item) != L"Taskbar.TaskbarExtensionElement") {
-        return false;
+        return nullptr;
     }
 
     auto contentControl = item.try_as<Controls::ContentControl>();
-    auto content = contentControl ? contentControl.Content() : nullptr;
+    return contentControl ? contentControl.Content().try_as<FrameworkElement>()
+                          : nullptr;
+}
+
+// On newer builds, the system tray is hosted in an item of the taskbar frame
+// repeater.
+bool IsSystemTrayItem(FrameworkElement item) {
+    auto content = GetExtensionElementContent(item);
     return content &&
            winrt::get_class_name(content) == L"SystemTray.SystemTrayFrame";
 }
@@ -307,13 +355,37 @@ double GetSystemTrayItemLength(FrameworkElement systemTrayItem, bool vertical) {
     return vertical ? size.Height : size.Width;
 }
 
+// The widgets button shows a card which is taller than a row, so it spans all
+// rows. It's the last item before the system tray, and the part of each row
+// that it occupies is kept clear of other items.
+bool IsWidgetItem(FrameworkElement item) {
+    return winrt::get_class_name(item) == L"Taskbar.AugmentedEntryPointButton";
+}
+
+double GetWidgetItemLength(FrameworkElement taskbarFrameRepeater,
+                           bool vertical) {
+    auto widgetItem = EnumChildElements(
+        taskbarFrameRepeater, [taskbarFrameRepeater](FrameworkElement child) {
+            return IsWidgetItem(child) &&
+                   IsShownItem(taskbarFrameRepeater, child);
+        });
+    if (!widgetItem) {
+        return 0;
+    }
+
+    auto size = widgetItem.DesiredSize();
+    return vertical ? size.Height : size.Width;
+}
+
 // The length a single row of items can span, i.e. the taskbar frame length
-// without the part which is occupied by the system tray.
+// without the part at its end which is occupied by the system tray and the
+// widgets button.
 bool GetLengthWithoutExtent(FrameworkElement xamlRootContent,
                             bool vertical,
                             double* result) {
     auto taskbarFrameElement = FindTaskbarFrame(xamlRootContent);
-    if (!taskbarFrameElement) {
+    auto taskbarFrameRepeater = FindTaskbarFrameRepeater(xamlRootContent);
+    if (!taskbarFrameElement || !taskbarFrameRepeater) {
         return false;
     }
 
@@ -322,16 +394,15 @@ bool GetLengthWithoutExtent(FrameworkElement xamlRootContent,
             xamlRootContent, L"SystemTray.SystemTrayFrame")) {
         extent = GetElementLength(systemTrayFrame, vertical);
     } else {
-        auto taskbarFrameRepeater = FindTaskbarFrameRepeater(xamlRootContent);
-        auto systemTrayItem = taskbarFrameRepeater
-                                  ? FindSystemTrayItem(taskbarFrameRepeater)
-                                  : nullptr;
+        auto systemTrayItem = FindSystemTrayItem(taskbarFrameRepeater);
         if (!systemTrayItem) {
             return false;
         }
 
         extent = GetSystemTrayItemLength(systemTrayItem, vertical);
     }
+
+    extent += GetWidgetItemLength(taskbarFrameRepeater, vertical);
 
     *result = GetTaskbarFrameLength(taskbarFrameElement, vertical) - extent;
     return true;
@@ -403,6 +474,114 @@ void ClearItemContentWidthLimits(FrameworkElement taskbarFrameRepeater) {
     });
 }
 
+// The root panel of the search box, unless search is shown as an icon.
+Controls::Grid FindSearchBoxRootPanel(FrameworkElement item) {
+    auto content = GetExtensionElementContent(item);
+    if (!content || winrt::get_class_name(content) !=
+                        L"SearchUx.SearchUI.SearchButtonControl") {
+        return nullptr;
+    }
+
+    FrameworkElement child = content;
+    if ((child = FindChildByClassName(child, L"Windows.UI.Xaml.Controls.Grid")) &&
+        (child = FindChildByClassName(child,
+                                      L"SearchUx.SearchUI.SearchBoxButton")) &&
+        (child = FindChildByName(child, L"SearchBoxButtonRootPanel"))) {
+        return child.try_as<Controls::Grid>();
+    }
+
+    return nullptr;
+}
+
+// The search box pads its content vertically for the stock taskbar height,
+// which doesn't always fit in a row. A search box that doesn't fit is shrunk:
+// the vertical padding is dropped and the content is limited to the row
+// thickness. The padding of the search box is kept to restore it.
+struct ShrunkSearchBox {
+    winrt::weak_ref<Controls::Grid> rootPanel;
+    Thickness padding;
+};
+std::unordered_map<void*, ShrunkSearchBox> g_shrunkSearchBoxes;
+
+void RestoreSearchBox(Controls::Grid rootPanel, Thickness searchBoxPadding) {
+    auto padding = rootPanel.Padding();
+    padding.Top = searchBoxPadding.Top;
+    padding.Bottom = searchBoxPadding.Bottom;
+    rootPanel.Padding(padding);
+    rootPanel.ClearValue(FrameworkElement::MaxHeightProperty());
+}
+
+void RestoreSearchBoxes() {
+    for (const auto& [rootPanelAbi, searchBox] : g_shrunkSearchBoxes) {
+        if (auto rootPanel = searchBox.rootPanel.get()) {
+            RestoreSearchBox(rootPanel, searchBox.padding);
+        }
+    }
+
+    g_shrunkSearchBoxes.clear();
+}
+
+void RestoreSearchBoxIfShrunk(Controls::Grid rootPanel) {
+    auto it = g_shrunkSearchBoxes.find(winrt::get_abi(rootPanel));
+    if (it != g_shrunkSearchBoxes.end()) {
+        RestoreSearchBox(rootPanel, it->second.padding);
+        g_shrunkSearchBoxes.erase(it);
+    }
+}
+
+void FitSearchBoxToRow(Controls::Grid rootPanel,
+                       double itemHeight,
+                       double rowThickness) {
+    void* rootPanelAbi = winrt::get_abi(rootPanel);
+    auto it = g_shrunkSearchBoxes.find(rootPanelAbi);
+    bool shrunk = it != g_shrunkSearchBoxes.end();
+
+    auto padding = rootPanel.Padding();
+
+    // The search box applies its padding again on some changes, such as of the
+    // taskbar height.
+    if (shrunk && (padding.Top != 0 || padding.Bottom != 0)) {
+        it->second.padding = padding;
+    }
+
+    auto searchBoxPadding = shrunk ? it->second.padding : padding;
+    double searchBoxHeight = itemHeight - padding.Top - padding.Bottom +
+                             searchBoxPadding.Top + searchBoxPadding.Bottom;
+
+    // While shrunk, the height is capped at the row thickness, so a capped
+    // height means that the content alone fills the row. The margin of error
+    // covers layout rounding.
+    bool shrink = searchBoxHeight > rowThickness ||
+                  (shrunk && itemHeight + 1 > rowThickness);
+
+    if (!shrink) {
+        if (shrunk) {
+            RestoreSearchBox(rootPanel, searchBoxPadding);
+            g_shrunkSearchBoxes.erase(it);
+        }
+
+        return;
+    }
+
+    if (!shrunk) {
+        g_shrunkSearchBoxes[rootPanelAbi] = {winrt::make_weak(rootPanel),
+                                             padding};
+    }
+
+    auto margin = rootPanel.Margin();
+    double maxHeight =
+        std::max(rowThickness - margin.Top - margin.Bottom, 0.0);
+    if (rootPanel.MaxHeight() != maxHeight) {
+        rootPanel.MaxHeight(maxHeight);
+    }
+
+    if (padding.Top != 0 || padding.Bottom != 0) {
+        padding.Top = 0;
+        padding.Bottom = 0;
+        rootPanel.Padding(padding);
+    }
+}
+
 TaskbarState* GetTaskbarState(XamlRoot xamlRoot) {
     void* xamlRootAbi = winrt::get_abi(xamlRoot);
 
@@ -437,6 +616,8 @@ TaskbarState* GetTaskbarState(XamlRoot xamlRoot) {
 
             ClearItemContentWidthLimits(repeater);
         }
+
+        RestoreSearchBoxes();
     }
 
     // Update size in case it was just created as an empty vector or in case the
@@ -492,22 +673,62 @@ void ExpandBoundsToAllRows(winrt::Windows::Foundation::Rect* bounds,
     *bounds = SwapAxesIfVertical(rect, vertical);
 }
 
-FrameworkElement FindFullHeightStartButton(
-    FrameworkElement taskbarFrameRepeater) {
-    if (!g_settings.fullHeightStartButton) {
-        return nullptr;
+bool IsFullHeightItem(FrameworkElement item) {
+    if (g_settings.fullHeightButtons == FullHeightButtons::none) {
+        return false;
     }
 
-    return EnumChildElements(taskbarFrameRepeater, [](FrameworkElement child) {
-        auto childClassName = winrt::get_class_name(child);
-        if (childClassName != L"Taskbar.ExperienceToggleButton") {
-            return false;
+    bool withOtherSystemButtons = g_settings.fullHeightButtons ==
+                                  FullHeightButtons::startAndOtherSystemButtons;
+
+    auto className = winrt::get_class_name(item);
+    if (className == L"Taskbar.ExperienceToggleButton") {
+        auto automationId =
+            Automation::AutomationProperties::GetAutomationId(item);
+        return automationId == L"StartButton" ||
+               (withOtherSystemButtons && automationId == L"TaskViewButton");
+    }
+
+    if (!withOtherSystemButtons) {
+        return false;
+    }
+
+    // Older builds have their own search button. On newer builds, it's hosted
+    // in an extension element, and the second class is the search button of
+    // the WinUI 3 search app.
+    if (className == L"Taskbar.SearchBoxButton") {
+        return true;
+    }
+
+    auto content = GetExtensionElementContent(item);
+    if (!content) {
+        return false;
+    }
+
+    auto contentClassName = winrt::get_class_name(content);
+    return contentClassName == L"SearchUx.SearchUI.SearchButtonControl" ||
+           contentClassName == L"ComposerTaskbarUX.SystemComposerEntryButton";
+}
+
+// The length at the start of each row which the full-height items occupy. The
+// layout slot includes the margins.
+double GetFullHeightItemsLength(FrameworkElement taskbarFrameRepeater,
+                                bool vertical) {
+    double length = 0;
+
+    EnumChildElements(taskbarFrameRepeater, [&](FrameworkElement child) {
+        if (IsFullHeightItem(child) &&
+            IsShownItem(taskbarFrameRepeater, child)) {
+            auto slot = SwapAxesIfVertical(
+                Controls::Primitives::LayoutInformation::GetLayoutSlot(child),
+                vertical);
+            length = std::max(length, static_cast<double>(slot.X + slot.Width));
         }
 
-        auto automationId =
-            Automation::AutomationProperties::GetAutomationId(child);
-        return automationId == L"StartButton";
+        return false;
     });
+
+    return length;
 }
 
 // Moves the rect of a task list item, with the axes of a horizontal taskbar,
@@ -519,7 +740,7 @@ winrt::Windows::Foundation::Rect MoveToDisplayedRow(
     winrt::Windows::Foundation::Rect rect,
     TaskbarState* taskbarState,
     double lengthWithoutExtent,
-    double startButtonLength,
+    double fullHeightItemsLength,
     bool updateRowOffsets) {
     int rows = static_cast<int>(taskbarState->rowOffsetAdjustment.size());
     rect.Height /= rows;
@@ -529,10 +750,10 @@ winrt::Windows::Foundation::Rect MoveToDisplayedRow(
         if (rect.X <= 0) {
             if (updateRowOffsets) {
                 taskbarState->rowOffsetAdjustment[i] =
-                    -rect.X + startButtonLength;
+                    -rect.X + fullHeightItemsLength;
             }
 
-            rect.X = startButtonLength;
+            rect.X = fullHeightItemsLength;
         } else {
             rect.X += taskbarState->rowOffsetAdjustment[i];
         }
@@ -557,6 +778,15 @@ winrt::Windows::Foundation::Rect KeepWithinTaskbarFrame(
     rect.X = std::min(rect.X, static_cast<float>(visibleLength - rect.Width));
     return rect;
 }
+
+// Changing the margin lays the items out again, and if the taskbar shrinks them
+// to fit, they wrap elsewhere and can call for another margin, back and forth
+// until XAML fails with a layout cycle. Right after a pass that changed it, the
+// margin may only shorten the repeater, by a minimum step and a limited number
+// of times. This leaves room at the end of the last row rather than items past
+// it.
+constexpr int kMaxMarginChangesInARow = 10;
+constexpr double kMinMarginChangeInARow = 0.5;
 
 void UpdateTaskbarFrameRepeaterMargin(FrameworkElement taskbarFrameRepeater,
                                       TaskbarState* taskbarState,
@@ -591,11 +821,28 @@ void UpdateTaskbarFrameRepeaterMargin(FrameworkElement taskbarFrameRepeater,
         taskbarFrameRepeater.Margin(margin);
         marginEnd = desiredMargin;
         taskbarFrameRepeater.Margin(margin);
+        taskbarState->marginChangesInARow = 0;
     } else if (marginEnd != desiredMargin) {
+        bool inLayoutPass =
+            g_inTaskbarCollapsibleLayoutXamlTraits_ArrangeOverride;
+        int changesInARow =
+            inLayoutPass ? taskbarState->marginChangesInARow : 0;
+        if (changesInARow > 0 &&
+            (changesInARow >= kMaxMarginChangesInARow ||
+             desiredMargin - marginEnd < kMinMarginChangeInARow)) {
+            Wh_Log(L"Keeping margin end=%f over %f (%d changes in a row)",
+                   marginEnd, desiredMargin, changesInARow);
+            return;
+        }
+
         Wh_Log(L"Setting margin end=%f (lengthWithoutExtent=%f)", desiredMargin,
                lengthWithoutExtent);
         marginEnd = desiredMargin;
         taskbarFrameRepeater.Margin(margin);
+
+        if (inLayoutPass) {
+            g_layoutPassChangedMargin = true;
+        }
     }
 }
 
@@ -831,6 +1078,10 @@ void ApplySettingsFromTaskbarThread() {
             return TRUE;
         },
         0);
+
+    if (g_unloading) {
+        RestoreSearchBoxes();
+    }
 
     // Touch a registry value to trigger a watcher for the settings.
     constexpr WCHAR kTempValueName[] = L"_temp_windhawk_" WH_MOD_ID;
@@ -1069,9 +1320,8 @@ void MoveGroupBoundsToDisplayedRow(HWND hWnd,
         return;
     }
 
-    auto startButton = FindFullHeightStartButton(taskbarFrameRepeater);
-    double startButtonLength =
-        startButton ? GetElementLength(startButton, vertical) : 0;
+    double fullHeightItemsLength =
+        GetFullHeightItemsLength(taskbarFrameRepeater, vertical);
 
     auto layoutRect = SwapAxesIfVertical(*bounds, vertical);
     float frameStart = vertical ? taskbarFrameBounds.Y : taskbarFrameBounds.X;
@@ -1079,7 +1329,7 @@ void MoveGroupBoundsToDisplayedRow(HWND hWnd,
 
     auto displayedRect =
         MoveToDisplayedRow(layoutRect, taskbarState, lengthWithoutExtent,
-                           startButtonLength, /*updateRowOffsets=*/false);
+                           fullHeightItemsLength, /*updateRowOffsets=*/false);
 
     layoutRect.X = displayedRect.X + frameStart;
     *bounds = SwapAxesIfVertical(layoutRect, vertical);
@@ -1279,6 +1529,7 @@ HRESULT WINAPI IUIElement_Arrange_Hook(void* pThis,
     }
 
     TaskbarState* taskbarState = GetTaskbarState(xamlRoot);
+    g_layoutPassTaskbarState = taskbarState;
     bool vertical = taskbarState->vertical;
 
     float layoutThickness = vertical ? g_taskbarCollapsibleLayoutSize.Width
@@ -1291,19 +1542,32 @@ HRESULT WINAPI IUIElement_Arrange_Hook(void* pThis,
         return original();
     }
 
-    auto startButton = FindFullHeightStartButton(taskbarFrameRepeater);
-    if (element == startButton) {
+    if (IsFullHeightItem(element)) {
+        if (auto searchBoxRootPanel = FindSearchBoxRootPanel(element)) {
+            RestoreSearchBoxIfShrunk(searchBoxRootPanel);
+        }
+
+        g_layoutPassFullHeightItemsLength.reset();
         return original();
     }
 
-    double startButtonLength =
-        startButton ? GetElementLength(startButton, vertical) : 0;
+    if (!g_layoutPassLengthWithoutExtent) {
+        double length;
+        if (!GetLengthWithoutExtent(xamlRootContent, vertical, &length)) {
+            return original();
+        }
 
-    double lengthWithoutExtent;
-    if (!GetLengthWithoutExtent(xamlRootContent, vertical,
-                                &lengthWithoutExtent)) {
-        return original();
+        g_layoutPassLengthWithoutExtent = length;
     }
+
+    double lengthWithoutExtent = *g_layoutPassLengthWithoutExtent;
+
+    if (!g_layoutPassFullHeightItemsLength) {
+        g_layoutPassFullHeightItemsLength =
+            GetFullHeightItemsLength(taskbarFrameRepeater, vertical);
+    }
+
+    double fullHeightItemsLength = *g_layoutPassFullHeightItemsLength;
 
     if (!(lengthWithoutExtent > 0)) {
         Wh_Log(L"Skipping, lengthWithoutExtent=%f", lengthWithoutExtent);
@@ -1311,9 +1575,11 @@ HRESULT WINAPI IUIElement_Arrange_Hook(void* pThis,
     }
 
     bool isSystemTrayItem = IsSystemTrayItem(element);
+    bool isWidgetItem = !isSystemTrayItem && IsWidgetItem(element);
 
     int rows = static_cast<int>(taskbarState->rowOffsetAdjustment.size());
-    if (vertical && rows > 1 && layoutThickness > 0 && !isSystemTrayItem) {
+    if (vertical && rows > 1 && layoutThickness > 0 && !isSystemTrayItem &&
+        !isWidgetItem) {
         LimitItemContentWidth(element, layoutThickness / rows);
     }
 
@@ -1329,14 +1595,31 @@ HRESULT WINAPI IUIElement_Arrange_Hook(void* pThis,
         // pass are up to date.
         UpdateTaskbarFrameRepeaterMargin(taskbarFrameRepeater, taskbarState,
                                          lengthWithoutExtent);
+    } else if (isWidgetItem) {
+        displayedRect = SwapAxesIfVertical(rect, vertical);
+        displayedRect.X = lengthWithoutExtent;
+
+        // The margin depends on the widgets button length, which changes with
+        // its content.
+        UpdateTaskbarFrameRepeaterMargin(taskbarFrameRepeater, taskbarState,
+                                         lengthWithoutExtent);
     } else {
-        displayedRect = MoveToDisplayedRow(
-            SwapAxesIfVertical(rect, vertical), taskbarState,
-            lengthWithoutExtent, startButtonLength, /*updateRowOffsets=*/true);
+        displayedRect =
+            MoveToDisplayedRow(SwapAxesIfVertical(rect, vertical), taskbarState,
+                               lengthWithoutExtent, fullHeightItemsLength,
+                               /*updateRowOffsets=*/true);
 
         if (displayedRect.X + displayedRect.Width > lengthWithoutExtent) {
             UpdateTaskbarFrameRepeaterMargin(taskbarFrameRepeater, taskbarState,
                                              lengthWithoutExtent);
+        }
+
+        if (!vertical) {
+            if (auto searchBoxRootPanel = FindSearchBoxRootPanel(element)) {
+                FitSearchBoxToRow(searchBoxRootPanel,
+                                  element.DesiredSize().Height,
+                                  displayedRect.Height);
+            }
         }
     }
 
@@ -1390,12 +1673,26 @@ HRESULT WINAPI TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Hook(
         &g_inTaskbarCollapsibleLayoutXamlTraits_ArrangeOverride);
 
     g_taskbarCollapsibleLayoutSize = size;
+    g_layoutPassTaskbarState = nullptr;
+    g_layoutPassChangedMargin = false;
+    g_layoutPassLengthWithoutExtent.reset();
+    g_layoutPassFullHeightItemsLength.reset();
 
     std::erase_if(g_arrangedItems,
                   [](const auto& item) { return !item.second.element.get(); });
+    std::erase_if(g_shrunkSearchBoxes, [](const auto& searchBox) {
+        return !searchBox.second.rootPanel.get();
+    });
 
-    return TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Original(
+    HRESULT ret = TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Original(
         pThis, context, size, resultSize);
+
+    if (g_layoutPassTaskbarState) {
+        int& changesInARow = g_layoutPassTaskbarState->marginChangesInARow;
+        changesInARow = g_layoutPassChangedMargin ? changesInARow + 1 : 0;
+    }
+
+    return ret;
 }
 
 // The taskbar keeps laying items out in a single row and tracks a drag in that
@@ -1627,6 +1924,8 @@ void WINAPI TaskbarFrame_SystemTrayExtent_Hook(void* pThis, double value) {
         extent = GetSystemTrayItemLength(systemTrayItem, vertical);
     }
 
+    extent += GetWidgetItemLength(taskbarFrameRepeater, vertical);
+
     double lengthWithoutExtent =
         GetTaskbarFrameLength(taskbarFrameElement, vertical) - extent;
 
@@ -1848,8 +2147,16 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 
 void LoadSettings() {
     g_settings.rows = std::max(Wh_GetIntSetting(L"rows"), 1);
-    g_settings.fullHeightStartButton =
-        Wh_GetIntSetting(L"fullHeightStartButton");
+
+    PCWSTR fullHeightButtons = Wh_GetStringSetting(L"fullHeightStartButton");
+    g_settings.fullHeightButtons = FullHeightButtons::none;
+    if (wcscmp(fullHeightButtons, L"1") == 0) {
+        g_settings.fullHeightButtons = FullHeightButtons::start;
+    } else if (wcscmp(fullHeightButtons, L"withOtherSystemButtons") == 0) {
+        g_settings.fullHeightButtons =
+            FullHeightButtons::startAndOtherSystemButtons;
+    }
+    Wh_FreeStringSetting(fullHeightButtons);
 }
 
 BOOL Wh_ModInit() {

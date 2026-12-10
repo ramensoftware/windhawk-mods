@@ -1,3 +1,10 @@
+## 1.3 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/58f32ccd162b3c7378d6049c0300fb27ba990a35/mods/taskbar-multirow.wh.cpp))
+
+* Added an option to have system buttons (search and task view) use the full taskbar height.
+* The weather widget now always uses the full taskbar height.
+* Fixed taskbar search bar handling.
+* Fixed a possible crash when the taskbar is full.
+
 ## 1.2.1 ([Nov 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/03995a0b0478cb8dfd10300f2d47a4b65476826a/mods/taskbar-multirow.wh.cpp))
 
 * Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame.

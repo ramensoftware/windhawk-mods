@@ -1,3 +1,10 @@
+## 1.2.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7dd1c2cfc371dd921740ebe56d573a6dc38d57b3/mods/taskbar-mini-folders.wh.cpp))
+
+* "After a chosen number of taskbar icons" with 0 icons now works the same as "Next to the Start button" (it's the same place). Before, the mod gave the first taskbar icon a leading margin, which could make the taskbar lay out forever and crash explorer.exe. If the gap keeps moving between icons, the mod now stops moving it for a while and keeps the mini folders next to the icon that has the gap.
+* "Far left edge" moves the taskbar buttons with a render transform, only as far as needed to clear the mini folders, instead of changing their margin. The margin moved the system tray on a taskbar at the top of the screen.
+* If another mod or theme already moves the taskbar buttons with a render transform, the README now says that the mini folders don't move them aside.
+* Button positions are read from the layout, without the buttons' render transforms, so mods that animate the buttons (like Taskbar Dock Animation Plus) no longer make the mini folders move on every frame.
+
 ## 1.2.0 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/417a6af67ecbc1283ea71b8d9b06f77b923ee5a9/mods/taskbar-mini-folders.wh.cpp))
 
 * New option: add every folder from `%USERPROFILE%\TaskbarFolders` automatically. Empty folders are left out, and new folders show up right away.

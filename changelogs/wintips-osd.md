@@ -1,3 +1,10 @@
+## 1.7.0 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6ee71fe58197ec6eaaf90d4977af871a8bd1aac6/mods/wintips-osd.wh.cpp))
+
+* Lock key cards: the key name is centered and On/Off is right-aligned
+* Copy, paste and cut cards with the ×N badge: the label is centered on the card and the badge sits 16 DIP from the right edge
+* Ctrl+Shift+C, Ctrl+Shift+X and Ctrl+Shift+Insert no longer show a tip; Ctrl+Shift+V still does
+* A copy or cut shortcut followed by an empty clipboard no longer shows a tip
+
 ## 1.6.2 ([Nov 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ea836b0306a8f90f3069597d97f3a0da689745de/mods/wintips-osd.wh.cpp))
 
 * Acrylic: removed the backdrop saturation lift after blurring, so the card looks the same as the WinTips app on colorful wallpapers
