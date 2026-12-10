@@ -2,9 +2,9 @@
 // @id              explorer-navigation-pane-filter
 // @name            File Explorer Navigation Pane Customizer
 // @name:ru-RU      Настройка панели навигации Проводника
-// @description     Hide Home, Gallery, OneDrive and other entries, reorder items, hide individual dividers, and style the Windows 11 File Explorer navigation pane.
-// @description:ru-RU Скрывайте «Главная» (Home), «Галерея» (Gallery), OneDrive и другие пункты, меняйте их порядок, убирайте отдельные разделители и оформляйте панель навигации Проводника Windows 11.
-// @version         1.31
+// @description     Customize the Windows 11 File Explorer navigation pane: layout, row appearance, scrolling and clicks. Hide or reorder entries such as Home, Gallery and OneDrive.
+// @description:ru-RU Настраивайте порядок, оформление, прокрутку и действия в панели навигации Проводника Windows 11. Управляйте видимостью пунктов, включая «Главную» (Home), «Галерею» (Gallery) и OneDrive.
+// @version         1.32
 // @compilerOptions -lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -17,14 +17,17 @@
 /*
 # File Explorer Navigation Pane Customizer
 
-Hide and reorder entries in the left-hand navigation pane in Windows 11 File
-Explorer. Enable the options you want in **Settings**.
+Customize the left-hand navigation pane in Windows 11 File Explorer.
+Choose which entries and dividers you see, organize entries within their groups,
+style the rows, and set how the pane scrolls and responds to clicks. Enable each
+option independently in **Settings**.
+
+## Layout
 
 * Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
-  Recycle Bin individually. The presets recognize English and Russian labels.
-* Use **Also hide entries named** for pinned folders, other languages or OneDrive
-  accounts displayed under a different name. Separate names with semicolons.
-  The matching option applies to additional names only.
+  Recycle Bin individually. The presets use shell identities across display languages.
+* Use **Also hide entries named** for pinned folders and other entries you
+  want to match by their displayed name. Separate names with semicolons.
 * In **Order by list**, enter the names in the order you want, separated by
   semicolons. The listed entries exchange positions within the same group.
   For example, if Home is above Gallery, enter `Gallery; Home` to swap them.
@@ -34,37 +37,41 @@ Explorer. Enable the options you want in **Settings**.
   A number beyond the last entry means the last position. Other entries
   shift to make room. When rules share a position, the first matching rule
   takes it. **Order by list** applies to entries without an assigned position.
+* Use **Hide first divider from the top** and **Hide second divider from the
+  top** to control the first two lines. To target additional lines, list the
+  entries immediately below them in **Hide dividers before specified entries**.
+  Scrolling and hiding a line do not change divider numbering.
+* Layout rules cover top-level entries and the entries directly under Desktop
+  when **Show all folders** groups them there. Hiding a section also hides its
+  branch from the pane.
+
+Turning off a hide option or disabling the mod refreshes the navigation tree
+when the Explorer refresh symbol is available. If Windows does not provide
+the symbol, reopen the Explorer window. Clear both ordering settings to
+restore the normal order.
+
+## Appearance
+
 * Use **Font size (points)** to change the navigation pane text size. Set it
   to 0 to use Explorer's default.
 * Enable **Use custom row effects**, then choose alternating row shading,
   hover, and selection independently. **Hide pin icons on the right** also
   works with the native row appearance.
+
+## Scrolling and interaction
+
 * Enable **Hide item name tooltips** to suppress hover popups in the navigation pane.
 * Enable **Hide vertical scroll bar** to hide the bar in the navigation pane.
   You can still scroll with the mouse wheel or navigate with the keyboard.
- * **Start new tabs at the top of the navigation pane** also applies to new
-   windows. Switching tabs preserves their scroll positions.
- * **Remember manual scroll position** keeps the viewport steady during
-   background updates and lets Explorer reveal the folder you navigate to.
- * **Reuse folder icons between tabs** reduces placeholder icon flicker.
- * **Suppress provisional arrows on pinned folders** briefly skips drawing
-   arrows while Explorer checks for subfolders.
- * **Open a new tab with middle-click anywhere on a row** extends Explorer's
-   middle-click behavior to the blank area of a navigation row.
-* Use **Hide first divider from the top** and **Hide second divider from the top** to control the first
-  two lines from the top of the navigation pane. Scrolling and hiding a line
-  with the mod do not change the numbering. For additional lines, enter the
-  names of the entries immediately below them in **Hide dividers before
-  specified entries**, separated by semicolons. Divider hiding uses Explorer symbols
-  and removes the extra row reserved for each hidden line. When
-  filtering exposes a divider at the very top, its extra row is removed.
-* These options cover top-level entries and the entries directly under the
-  Desktop container when **Show all folders** groups them there. Hiding a
-  section also hides its branch from the pane.
-
-Turning off a hide option refreshes the navigation pane in open Explorer
-windows. Clear both ordering settings to restore the normal order in open
-windows. Reopen the windows after disabling the mod entirely.
+* **Start new tabs at the top of the navigation pane** also applies to new
+  windows. Switching tabs preserves their scroll positions.
+* **Remember manual scroll position** keeps the viewport steady during
+  background updates and lets Explorer reveal the folder you navigate to.
+* **Reuse folder icons between tabs** reduces placeholder icon flicker.
+* **Suppress provisional arrows on pinned folders** briefly skips drawing
+  arrows while Explorer checks for subfolders.
+* **Open a new tab with middle-click anywhere on a row** extends Explorer's
+  middle-click behavior to the blank area of a navigation row.
 
 ## How this mod differs
 
@@ -73,10 +80,10 @@ windows. Reopen the windows after disabling the mod entirely.
   ordering with visibility rules and keep only the dividers the layout needs.
   Visibility and ordering also cover entries directly under Desktop when
   **Show all folders** is on.
-* **Visibility and live updates.** The eight presets cover Home, Gallery,
-  OneDrive, This PC, Network, Linux, Libraries, and Recycle Bin in English and
-  Russian. Custom names support exact, prefix, and substring matching. The mod
-  applies visibility and order when Explorer changes the tree and restores
+* **Visibility and live updates.** The eight presets identify shell entries
+  independently of the display language. Custom names support exact, prefix,
+  and substring matching. The mod applies visibility and order when Explorer
+  changes the tree and restores
   entries in open windows when their hide rules are removed. Hide Home, Gallery
   & OneDrive in Explorer focuses on hiding entries by label and uses a periodic
   scan. [Hide Home, Gallery & OneDrive in Explorer](https://windhawk.net/mods/hide-home-gallery-explorer)
@@ -276,7 +283,7 @@ namespace {
 
 using Text = std::wstring_view;
 
-enum class Match { Exact, Prefix, Contains, OneDrive };
+enum class Match { Exact, Prefix, Contains };
 
 struct Rule {
     std::wstring name;
@@ -286,6 +293,12 @@ struct Rule {
 };
 
 using Rules = std::vector<Rule>;
+using Pidl = std::unique_ptr<ITEMIDLIST_ABSOLUTE, decltype(&CoTaskMemFree)>;
+
+struct PresetIdentity {
+    unsigned preset;
+    Pidl pidl;
+};
 
 struct EntryPositionRule {
     std::wstring name;
@@ -318,6 +331,8 @@ struct PaneInteraction {
 
 struct Settings {
     Rules hidden;
+    unsigned presetMask = 0;
+    std::vector<PresetIdentity> presetIdentities;
     std::vector<std::wstring> order;
     std::vector<EntryPositionRule> positions;
     std::vector<std::wstring> dividers;
@@ -336,7 +351,11 @@ struct Settings {
     }
 
     bool HasEntryRules() const {
-        return !hidden.empty() || HasOrderRules();
+        return HasHideRules() || HasOrderRules();
+    }
+
+    bool HasHideRules() const {
+        return presetMask || !hidden.empty();
     }
 
     bool HasOrderRules() const {
@@ -355,9 +374,6 @@ constexpr wchar_t kPendingProperty[] =
 constexpr wchar_t kPendingRefreshProperty[] =
     L"Windhawk.ExplorerNavigationPaneFilter.PendingRefresh";
 
-// ExplorerFrame's NamespaceTreeControl handles this WM_COMMAND by
-// re-enumerating its shell folders.
-constexpr WPARAM kNativeRefreshCommand = 0xA220;
 constexpr WPARAM kRefreshBeforeUpdate = 1;
 
 std::mutex g_settingsMutex;
@@ -400,28 +416,51 @@ bool Matches(Text label, const Rule& rule) {
         }
         return false;
     }
-    if (!EqualText(label.substr(0, name.size()), name)) {
-        return false;
-    }
-    return rule.mode == Match::Prefix || label.size() == name.size() ||
-           Text(L" -\u2013\u2014").find(label[name.size()]) != Text::npos;
+    return EqualText(label.substr(0, name.size()), name);
 }
 
 constexpr struct {
     PCWSTR key;
-    PCWSTR english;
-    PCWSTR russian;
-    Match mode = Match::Exact;
+    PCWSTR location;
+    PCWSTR alternate = nullptr;
 } kPresets[] = {
-    {L"visibility.home", L"Home", L"Главная"},
-    {L"visibility.gallery", L"Gallery", L"Галерея"},
-    {L"visibility.thisPC", L"This PC", L"Этот компьютер"},
-    {L"visibility.network", L"Network", L"Сеть"},
-    {L"visibility.linux", L"Linux", nullptr},
-    {L"visibility.libraries", L"Libraries", L"Библиотеки"},
-    {L"visibility.recycleBin", L"Recycle Bin", L"Корзина"},
-    {L"visibility.oneDrive", L"OneDrive", nullptr, Match::OneDrive},
+    {L"visibility.home", L"shell:::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}",
+                         L"shell:::{679F85CB-0220-4080-B29B-5540CC05AAB6}"},
+    {L"visibility.gallery", L"shell:::{E88865EA-0E1C-4E20-9AA6-EDCD0212C87C}"},
+    {L"visibility.thisPC", L"shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"},
+    {L"visibility.network", L"shell:::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"},
+    {L"visibility.linux", L"shell:::{B2B4A4D1-2754-4140-A2EB-9A76D9D7CDC6}"},
+    {L"visibility.libraries", L"shell:::{031E4825-7B94-4DC3-B131-E946B44C8DD5}"},
+    {L"visibility.recycleBin", L"shell:::{645FF040-5081-101B-9F08-00AA002F954E}"},
+    {L"visibility.oneDrive", L"shell:::{018D5C66-4533-4307-9B53-224DE2ED1FE6}"},
 };
+constexpr unsigned kOneDrivePreset = 1u << (std::size(kPresets) - 1);
+
+void AddPresetLocation(Settings& settings, unsigned preset, PCWSTR path) {
+    PIDLIST_ABSOLUTE raw = nullptr;
+    if (path && SUCCEEDED(SHParseDisplayName(path, nullptr, &raw, 0, nullptr)) && raw) {
+        settings.presetIdentities.push_back({preset, Pidl(raw, CoTaskMemFree)});
+    }
+}
+
+void AddOneDriveAccounts(Settings& settings) {
+    HKEY accounts;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\OneDrive\\Accounts",
+                      0, KEY_READ, &accounts) != ERROR_SUCCESS) return;
+    for (DWORD index = 0;; ++index) {
+        wchar_t account[256];
+        DWORD length = std::size(account);
+        auto status = RegEnumKeyExW(accounts, index, account, &length, nullptr, nullptr, nullptr, nullptr);
+        if (status != ERROR_SUCCESS) break;
+        wchar_t path[MAX_PATH];
+        DWORD bytes = sizeof(path);
+        if (RegGetValueW(accounts, account, L"UserFolder", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                         nullptr, path, &bytes) == ERROR_SUCCESS && *path) {
+            AddPresetLocation(settings, kOneDrivePreset, path);
+        }
+    }
+    RegCloseKey(accounts);
+}
 
 Text Trim(Text text) {
     constexpr Text whitespace = L" \t\r\n";
@@ -467,13 +506,19 @@ size_t ParsePosition(Text number) {
 
 std::shared_ptr<const Settings> ReadSettings() {
     auto settings = std::make_shared<Settings>();
-    for (const auto& preset : kPresets) {
-        if (Wh_GetIntSetting(preset.key)) {
-            settings->hidden.push_back({preset.english, preset.mode});
-            if (preset.russian) {
-                settings->hidden.push_back({preset.russian, preset.mode});
-            }
+    for (size_t i = 0; i < std::size(kPresets); ++i) {
+        if (Wh_GetIntSetting(kPresets[i].key)) settings->presetMask |= 1u << i;
+    }
+    if (settings->presetMask) {
+        const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        for (size_t i = 0; i < std::size(kPresets); ++i) {
+            const unsigned preset = 1u << i;
+            if (!(settings->presetMask & preset)) continue;
+            AddPresetLocation(*settings, preset, kPresets[i].location);
+            AddPresetLocation(*settings, preset, kPresets[i].alternate);
         }
+        if (settings->presetMask & kOneDrivePreset) AddOneDriveAccounts(*settings);
+        if (SUCCEEDED(initialized)) CoUninitialize();
     }
 
     auto matchSetting = WindhawkUtils::StringSetting::make(L"visibility.additionalMatch");
@@ -523,6 +568,7 @@ std::shared_ptr<const Settings> ReadSettings() {
 }
 
 bool HideRulesRemoved(const Settings& previous, const Settings* current) {
+    if (previous.presetMask & ~(current ? current->presetMask : 0u)) return true;
     return std::ranges::any_of(previous.hidden, [&](const Rule& oldRule) {
         return !current ||
                std::ranges::none_of(current->hidden, [&](const Rule& newRule) {
@@ -570,14 +616,21 @@ std::wstring ItemLabel(HWND tree, HTREEITEM item) {
 // window thread. Only the namespace Desktop has an empty absolute PIDL.
 using NamespaceWndProc = LRESULT(WINAPI*)(void*, HWND, UINT, WPARAM, LPARAM);
 using NamespaceFullIdList = PIDLIST_ABSOLUTE(WINAPI*)(void*, HWND, HTREEITEM);
+using NamespaceRefresh = HRESULT(WINAPI*)(void*);
 NamespaceWndProc g_namespaceWndProc;
 NamespaceFullIdList g_fullIdList;
+NamespaceRefresh g_namespaceRefresh;
 struct ItemIdQuery {
     HWND tree;
     HTREEITEM item;
     PIDLIST_ABSOLUTE pidl = nullptr;
 };
 thread_local ItemIdQuery* g_itemIdQuery;
+struct TreeRefreshQuery {
+    HWND parent;
+    HRESULT result = E_NOTIMPL;
+};
+thread_local TreeRefreshQuery* g_treeRefreshQuery;
 
 LRESULT WINAPI NamespaceWndProcHook(void* control, HWND hwnd, UINT message,
                                     WPARAM wParam, LPARAM lParam) {
@@ -587,18 +640,32 @@ LRESULT WINAPI NamespaceWndProcHook(void* control, HWND hwnd, UINT message,
         query->pidl = g_fullIdList(control, query->tree, query->item);
         return 0;
     }
+    if (message == WM_NULL && g_treeRefreshQuery && g_namespaceRefresh &&
+        g_treeRefreshQuery->parent == hwnd) {
+        auto* query = std::exchange(g_treeRefreshQuery, nullptr);
+        query->result = g_namespaceRefresh(control);
+        return 0;
+    }
     return g_namespaceWndProc(control, hwnd, message, wParam, lParam);
 }
 
-auto AbsoluteItemId(HWND tree, HTREEITEM item) {
+bool RefreshNavigationTree(HWND tree) {
+    if (!g_namespaceRefresh || !g_namespaceWndProc || !IsNavigationTree(tree)) return false;
+    TreeRefreshQuery query{GetParent(tree)};
+    auto* previous = std::exchange(g_treeRefreshQuery, &query);
+    SendMessageW(query.parent, WM_NULL, 0, 0);
+    g_treeRefreshQuery = previous;
+    return SUCCEEDED(query.result);
+}
+
+Pidl AbsoluteItemId(HWND tree, HTREEITEM item) {
     ItemIdQuery query{tree, item};
     if (g_fullIdList && g_namespaceWndProc && item) {
         auto* previous = std::exchange(g_itemIdQuery, &query);
         SendMessageW(GetParent(tree), WM_NULL, 0, 0);
         g_itemIdQuery = previous;
     }
-    return std::unique_ptr<ITEMIDLIST_ABSOLUTE, decltype(&CoTaskMemFree)>(
-        query.pidl, CoTaskMemFree);
+    return Pidl(query.pidl, CoTaskMemFree);
 }
 
 bool IsFlatEntry(HWND tree, HTREEITEM item) {
@@ -626,27 +693,46 @@ RootKind ClassifyRoot(HWND tree, HTREEITEM item, Text label) {
     return RootKind::Entry;
 }
 
+struct HiddenEntry {
+    HTREEITEM item;
+    std::wstring label;
+    unsigned preset;
+};
+
+unsigned MatchPreset(HWND tree, HTREEITEM item, const Settings& settings) {
+    if (settings.presetIdentities.empty() ||
+        (TreeView_GetItemState(tree, item, TVIS_STATEIMAGEMASK) & TVIS_STATEIMAGEMASK) ==
+            INDEXTOSTATEIMAGEMASK(1)) return 0;
+    auto id = AbsoluteItemId(tree, item);
+    if (!id) return 0;
+    for (const auto& candidate : settings.presetIdentities) {
+        if (ILIsEqual(id.get(), candidate.pidl.get())) return candidate.preset;
+    }
+    return 0;
+}
+
 void FindHiddenEntries(HWND tree,
                        HTREEITEM first,
                        bool desktopMayContainSections,
-                       const Rules& rules,
-                       std::vector<HTREEITEM>& hidden) {
+                       const Settings& settings,
+                       std::vector<HiddenEntry>& hidden) {
     for (HTREEITEM item = first; item; item = RelatedItem(tree, TVGN_NEXT, item)) {
         std::wstring label = ItemLabel(tree, item);
         if (desktopMayContainSections) {
             const auto kind = ClassifyRoot(tree, item, label);
             if (kind == RootKind::Container) {
                 FindHiddenEntries(tree, RelatedItem(tree, TVGN_CHILD, item), false,
-                                  rules, hidden);
+                                  settings, hidden);
             }
             if (kind != RootKind::Entry) {
                 continue;
             }
         }
-        if (!label.empty() && std::ranges::any_of(rules, [&](const Rule& rule) {
+        const unsigned preset = MatchPreset(tree, item, settings);
+        if (preset || (!label.empty() && std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
                 return Matches(label, rule);
-            })) {
-            hidden.push_back(item);
+            }))) {
+            hidden.push_back({item, std::move(label), preset});
         }
     }
 }
@@ -717,6 +803,7 @@ struct PaneState {
     std::unordered_map<HTREEITEM, int> compactPadding;
     struct MovedDivider {
         std::wstring source;
+        unsigned preset = 0;
         int addedPadding = 0;
     };
     // A group boundary follows the next sibling when its original row is filtered.
@@ -740,7 +827,9 @@ struct PaneState {
     bool sorting = false;
     unsigned updateDepth = 0;
     bool repaintDeferred = false;
+    bool updateWatchdog = false;
     bool customizeLayout = false;
+    bool filteredEntries = false;
     PaneInteraction interaction;
     bool painting = false;
     ULONGLONG provisionalArrowsUntil = 0;
@@ -817,13 +906,14 @@ HTREEITEM FirstDisplayedEntry(HWND tree) {
     return item;
 }
 
-void ApplyFilters(HWND tree, const Rules& rules, PaneState& state) {
-    std::vector<HTREEITEM> hidden;
-    FindHiddenEntries(tree, RelatedItem(tree, TVGN_ROOT), true, rules, hidden);
+void ApplyFilters(HWND tree, const Settings& settings, PaneState& state) {
+    std::vector<HiddenEntry> hidden;
+    FindHiddenEntries(tree, RelatedItem(tree, TVGN_ROOT), true, settings, hidden);
     if (!hidden.empty()) {
         Wh_Log(L"Filtering %zu navigation rows", hidden.size());
     }
-    for (auto item : hidden) {
+    for (auto& entry : hidden) {
+        auto item = entry.item;
         // A new tab or window may still have Home selected while it opens
         // another folder. Deleting the caret's branch makes TreeView select
         // a neighbour, which Explorer treats as a new navigation request.
@@ -842,11 +932,14 @@ void ApplyFilters(HWND tree, const Rules& rules, PaneState& state) {
                           (ReadLayout(tree, item, layout) && IsDividerLayout(layout));
         if (next && hasDivider && ReadLayout(tree, next, layout) &&
             !IsDividerLayout(layout) && !state.compactPadding.contains(next)) {
-            auto name = moved != state.movedDividers.end() ?
-                        moved->second.source : ItemLabel(tree, item);
-            state.movedDividers.try_emplace(next, PaneState::MovedDivider{std::move(name)});
+            auto source = moved != state.movedDividers.end()
+                ? PaneState::MovedDivider{moved->second.source, moved->second.preset}
+                : PaneState::MovedDivider{std::move(entry.label), entry.preset};
+            state.movedDividers.try_emplace(next, std::move(source));
         }
-        SendMessageW(tree, TVM_DELETEITEM, 0, reinterpret_cast<LPARAM>(item));
+        if (SendMessageW(tree, TVM_DELETEITEM, 0, reinterpret_cast<LPARAM>(item))) {
+            state.filteredEntries = true;
+        }
     }
 }
 
@@ -868,7 +961,7 @@ void UpdateDividerSpacing(HWND tree, PaneState& state, const Settings& settings)
     unsigned position = 0;
     for (auto item = first; item; item = RelatedItem(tree, TVGN_NEXTVISIBLE, item)) {
         if (state.movedDividers.empty() && settings.dividers.empty() &&
-            position >= lastNumberedDivider && (item != first || settings.hidden.empty())) {
+            position >= lastNumberedDivider && (item != first || !settings.HasHideRules())) {
             break;
         }
         TVITEMEXW layout{};
@@ -883,7 +976,7 @@ void UpdateDividerSpacing(HWND tree, PaneState& state, const Settings& settings)
             continue;
         }
         ++position;
-        bool hide = (item == first && !settings.hidden.empty()) ||
+        bool hide = (item == first && settings.HasHideRules()) ||
                     (position == 1 && settings.hideFirstDivider) ||
                     (position == 2 && settings.hideSecondDivider);
         if (!hide && !settings.dividers.empty()) {
@@ -1209,6 +1302,8 @@ void ReuseIcons(HWND tree, TVITEMW& item) {
 constexpr UINT kProvisionalArrowDelayMs = 250;
 constexpr ULONGLONG kProvisionalArrowDelayFinished = 1;
 const UINT_PTR kProvisionalArrowTimer = reinterpret_cast<UINT_PTR>(&kProvisionalArrowDelayMs);
+constexpr UINT kUpdateWatchdogMs = 150;
+const UINT_PTR kUpdateWatchdogTimer = reinterpret_cast<UINT_PTR>(&kUpdateWatchdogMs);
 
 void EndProvisionalArrowDelay(HWND tree, PaneState& state) {
     if (state.provisionalArrowsUntil > kProvisionalArrowDelayFinished) {
@@ -1345,6 +1440,16 @@ void RestorePaneScroll(HWND tree, PaneState& state) {
 LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam,
                            UINT_PTR id, DWORD_PTR data) {
     auto& state = *reinterpret_cast<PaneState*>(data);
+    if (message == WM_TIMER && wParam == kUpdateWatchdogTimer) {
+        if (!state.updateWatchdog || state.updateDepth) return 0;
+        KillTimer(tree, kUpdateWatchdogTimer);
+        state.updateWatchdog = false;
+        // The regular update can be consumed by an Explorer message loop.
+        // Recover on the owner thread after the native operation completes.
+        ApplyQueuedUpdate(tree, true);
+        if (State(tree) == &state) ApplyQueuedUpdate(tree, false);
+        return 0;
+    }
     if (message == WM_TIMER && wParam == kProvisionalArrowTimer) {
         if (state.provisionalArrowsUntil > kProvisionalArrowDelayFinished &&
             GetTickCount64() >= state.provisionalArrowsUntil) {
@@ -1423,8 +1528,11 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
         ApplyQueuedUpdate(tree, wParam == kRefreshBeforeUpdate);
         return 0;
     }
-    if ((message == WM_PAINT || message == WM_ERASEBKGND) &&
-        (state.updateDepth || UpdatePending(tree))) {
+    const bool painting = message == WM_PAINT || message == WM_ERASEBKGND;
+    if (painting && UpdatePending(tree) && !state.updateWatchdog) {
+        state.updateWatchdog = SetTimer(tree, kUpdateWatchdogTimer, kUpdateWatchdogMs, nullptr) != 0;
+    }
+    if (painting && (state.updateDepth || (state.updateWatchdog && UpdatePending(tree)))) {
         // Explorer can still be using a just-inserted item. Never filter or
         // sort here, even after WM_SETREDRAW(TRUE). The posted update will
         // invalidate the finished layout once, including any skipped erase.
@@ -1578,6 +1686,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
     }
     const bool detach = message == g_applyMessage && wParam == kDetachTree;
     if (message == WM_NCDESTROY || detach) {
+        const bool restoreEntries = detach && state.filteredEntries;
         if (detach) {
             ApplySettings(tree, Settings{});
             if (state.repaintDeferred) InvalidateRect(tree, nullptr, TRUE);
@@ -1587,6 +1696,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             g_trackedTrees.erase(tree);
         }
         RemovePropW(tree, kPaneState);
+        if (state.updateWatchdog) KillTimer(tree, kUpdateWatchdogTimer);
         EndProvisionalArrowDelay(tree, state);
         RemoveWindowSubclass(GetParent(tree), TrackNamespace, reinterpret_cast<UINT_PTR>(tree));
         RemoveWindowSubclass(tree, TrackTree, id);
@@ -1601,6 +1711,7 @@ LRESULT CALLBACK TrackTree(HWND tree, UINT message, WPARAM wParam, LPARAM lParam
             return result;
         }
         if (detach) {
+            if (restoreEntries) RefreshNavigationTree(tree);
             return 0;
         }
     } else if (message == TVM_DELETEITEM) {
@@ -1686,13 +1797,14 @@ void ApplySettings(HWND tree, const Settings& settings) {
     ApplyInteraction(tree, *state, settings.interaction);
     state->customizeLayout = settings.HasEntryRules() || settings.HasDividerRules();
     std::erase_if(state->movedDividers, [&](auto& entry) {
-        if (std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
+        if ((entry.second.preset & settings.presetMask) ||
+            std::ranges::any_of(settings.hidden, [&](const Rule& rule) {
                 return Matches(entry.second.source, rule);
             })) return false;
         RestoreMovedPadding(tree, entry.first, entry.second);
         return true;
     });
-    if (!settings.hidden.empty()) ApplyFilters(tree, settings.hidden, *state);
+    if (settings.HasHideRules()) ApplyFilters(tree, settings, *state);
     UpdateTooltip(tree, *state, settings.hideItemTooltips);
     SetPaneFontSize(tree, *state, settings.fontSize);
     if (state->hidePins != settings.hidePins) {
@@ -1824,6 +1936,46 @@ COLORREF Blend(COLORREF background, COLORREF ink, int percent) {
                mix(GetBValue(background), GetBValue(ink)));
 }
 
+// DIB pixels use 0xAARRGGBB. Infer coverage from a foreground sample
+// with the same color direction relative to the native background.
+int ForegroundCoverage(DWORD pixel, DWORD background, DWORD foreground) {
+    int scale = 0, projection = 0, distance = 0;
+    for (unsigned shift : {0u, 8u, 16u}) {
+        int base = (background >> shift) & 255;
+        int ink = int((foreground >> shift) & 255) - base;
+        int value = int((pixel >> shift) & 255) - base;
+        scale += ink * ink;
+        projection += ink * value;
+        distance += value * value;
+    }
+    if (!scale || projection <= 0 || projection >= scale) return 255;
+    // Account for ClearType channel offsets while rejecting a different hue.
+    if (static_cast<int64_t>(projection) * projection * 5 <
+        static_cast<int64_t>(scale) * distance * 4) return 255;
+    return (projection * 255 + scale / 2) / scale;
+}
+
+DWORD UnmattePixel(DWORD pixel, DWORD background, int alpha) {
+    if (pixel == background) return 0;
+    // Make the smallest adjustment needed to keep every recovered component
+    // inside the range representable by a premultiplied alpha channel.
+    for (unsigned shift : {0u, 8u, 16u}) {
+        const int base = (background >> shift) & 255;
+        const int value = (pixel >> shift) & 255;
+        if (value == base) continue;
+        const int extent = value > base ? 255 - base : base;
+        alpha = (std::max)(alpha, (std::abs(value - base) * 255 + extent - 1) / extent);
+    }
+    DWORD output = DWORD(alpha) << 24;
+    for (unsigned shift : {0u, 8u, 16u}) {
+        const int base = (background >> shift) & 255;
+        const int value = (pixel >> shift) & 255;
+        const int ink = std::clamp(value - (base * (255 - alpha) + 127) / 255, 0, alpha);
+        output |= DWORD(ink) << shift;
+    }
+    return output;
+}
+
 // Save the native foreground before replacing the row background. Explorer
 // positions the text, shell image and expander, including theme padding.
 struct NativeRowForeground {
@@ -1832,8 +1984,8 @@ struct NativeRowForeground {
     HGDIOBJ previous = nullptr;
     RECT bounds{};
 
-    void Capture(HDC source, const RECT& row, LONG contentRight, int contentHeight,
-                 COLORREF paneBackground) {
+    void Capture(HDC source, const RECT& row, const RECT& label, LONG contentRight,
+                 int contentHeight, COLORREF paneBackground, COLORREF textColor) {
         const int height = (std::min)(contentHeight, int(row.bottom - row.top));
         const int cy = (row.top + row.bottom) / 2;
         bounds = {row.left, cy - height / 2, (std::min)(contentRight, row.right), cy - height / 2 + height};
@@ -1855,19 +2007,52 @@ struct NativeRowForeground {
         if (!BitBlt(dc, 0, 0, width, sampleHeight, source, bounds.left, sampleTop, SRCCOPY)) return;
         GdiFlush();
         auto pixels = static_cast<DWORD*>(bits);
-        const DWORD pane = RGB(GetBValue(paneBackground), GetGValue(paneBackground),
-                               GetRValue(paneBackground));
+        auto toDib = [](COLORREF color) {
+            return RGB(GetBValue(color), GetGValue(color), GetRValue(color));
+        };
+        const DWORD pane = toDib(paneBackground);
+        const DWORD text = toDib(textColor);
+        const std::vector<DWORD> native(pixels, pixels + size_t(width) * sampleHeight);
         for (int y = 0; y < height; ++y) {
             DWORD* line = pixels + (y + first) * width;
+            const DWORD* sourceLine = native.data() + (y + first) * width;
             // Sample the empty band above or below the native artwork at
             // the same x. The indent and icon may have different backdrops.
-            const DWORD* blank = first ? pixels :
-                (sampleBottom > bounds.bottom ? pixels + (sampleHeight - 1) * width : nullptr);
-            const DWORD gutter = line[width - 1] & 0xFFFFFF;
+            const DWORD* blank = first ? native.data() :
+                (sampleBottom > bounds.bottom ? native.data() + (sampleHeight - 1) * width : nullptr);
+            const DWORD gutter = sourceLine[width - 1] & 0xFFFFFF;
             for (int x = 0; x < width; ++x) {
-                DWORD rgb = line[x] & 0xFFFFFF;
-                DWORD background = blank ? blank[x] & 0xFFFFFF : gutter;
-                line[x] = rgb == background || (!blank && rgb == pane) ? 0 : rgb | 0xFF000000;
+                const DWORD rgb = sourceLine[x] & 0xFFFFFF;
+                const DWORD background = blank ? blank[x] & 0xFFFFFF : gutter;
+                if (rgb == background || (!blank && rgb == pane)) {
+                    line[x] = 0;
+                    continue;
+                }
+                int alpha = 255;
+                if (bounds.left + x >= label.left && textColor != CLR_INVALID) {
+                    alpha = ForegroundCoverage(rgb, background, text);
+                } else {
+                    // Shell icons and expanders can have several ink colors.
+                    // Compare their edges with stronger nearby samples of
+                    // the same hue against the same native backdrop.
+                    bool touchesBackground = false;
+                    int nearbyAlpha = 255;
+                    for (int dy = -1; dy <= 1; ++dy) {
+                        const int yy = y + first + dy;
+                        if (yy < 0 || yy >= sampleHeight) continue;
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int xx = x + dx;
+                            if (xx < 0 || xx >= width ||
+                                (blank && (blank[xx] & 0xFFFFFF) != background)) continue;
+                            const DWORD sample = native[yy * width + xx] & 0xFFFFFF;
+                            touchesBackground |= sample == background;
+                            nearbyAlpha = (std::min)(nearbyAlpha,
+                                ForegroundCoverage(rgb, background, sample));
+                        }
+                    }
+                    if (touchesBackground) alpha = nearbyAlpha;
+                }
+                line[x] = UnmattePixel(rgb, background, alpha);
             }
         }
         sourceY = first;
@@ -1951,8 +2136,9 @@ void PaintNavigationRow(HWND tree, const PaneState& state, NMTVCUSTOMDRAW& cd) {
                                           state.sizedFont ? state.minimumHeight - 2 : 0,
                                           MulDiv(16, dpi, 96)});
     NativeRowForeground native;
-    native.Capture(dc, row, (std::min)(label.right, textRight),
-                   contentHeight, state.rowBackground);
+    const COLORREF textColor = cd.clrText == CLR_DEFAULT ? GetTextColor(dc) : cd.clrText;
+    native.Capture(dc, row, label, (std::min)(label.right, textRight),
+                   contentHeight, state.rowBackground, textColor);
     if (!native.ready && textRight > row.left) {
         RestoreDC(dc, saved);
         return;
@@ -2074,7 +2260,7 @@ void WINAPI NamespaceDrawDividerHook(void* control, HDC dc, HTREEITEM item) {
 void EnsureNamespaceHooks(const Settings& settings) {
     const bool needDrawing = !g_triedDrawingHooks &&
         (settings.rows.Any() || settings.hidePins || settings.HasDividerRules() ||
-         !settings.hidden.empty());
+         settings.HasHideRules());
     const bool needItemId = !g_triedItemIdHooks &&
         (settings.interaction.reuseIcons || settings.HasEntryRules() || settings.HasDividerRules());
     if (!needDrawing && !needItemId) return;
@@ -2107,6 +2293,8 @@ void EnsureNamespaceHooks(const Settings& settings) {
         {{L"private: virtual __int64 __cdecl CNscTree::v_WndProc("
           L"struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
          &g_namespaceWndProc, NamespaceWndProcHook, true},
+        {{L"private: long __cdecl CNscTree::_Refresh(void)"},
+         &g_namespaceRefresh, nullptr, true},
     };
     const bool drawingReady = !needDrawing ||
         WindhawkUtils::HookSymbols(g_explorerFrame, drawingHooks, std::size(drawingHooks));
@@ -2151,12 +2339,11 @@ bool ApplyQueuedUpdate(HWND tree, bool refresh) {
         !RemovePropW(tree, PendingProperty(refresh))) {
         return false;
     }
-    if (refresh && IsNavigationTree(tree)) {
-        Wh_Log(L"Refreshing the navigation pane to restore hidden entries");
-        SendMessageW(GetParent(tree), WM_COMMAND, kNativeRefreshCommand, 0);
-    }
     if (IsNavigationTree(tree)) {
         if (const auto settings = CurrentSettings()) {
+            if (refresh && State(tree) && State(tree)->filteredEntries && RefreshNavigationTree(tree)) {
+                if (auto* state = State(tree)) state->filteredEntries = false;
+            }
             ApplySettings(tree, *settings);
         } else if (State(tree)) {
             SendMessageW(tree, g_applyMessage, kDetachTree, 0);
@@ -2235,7 +2422,8 @@ void Wh_ModAfterInit() {
     if (HideRulesRemoved(before, settings.get())) {
         UpdateOpenWindows(WindowUpdate::Refresh);
     } else if ((after.HasEntryRules() || before.HasOrderRules()) &&
-               (before.hidden != after.hidden || before.order != after.order ||
+               (before.hidden != after.hidden || before.presetMask != after.presetMask ||
+                before.order != after.order ||
                 before.positions != after.positions)) {
         UpdateOpenWindows(WindowUpdate::Apply);
     }
