@@ -670,6 +670,7 @@ bool HookAltTab() {
                                  LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!mod)
         return false;
+    // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{L"struct HWND__ * __cdecl ApplicationViewHelpers::GetWindowForView(struct IApplicationView *)"},
          &pViewWindow},
@@ -3247,7 +3248,7 @@ bool Resolve() {
     HMODULE module = GetModuleHandleW(L"taskbar.dll");
     if (!module)
         return false;
-    WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &sites[0]},
         {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &sites[1],
@@ -3263,7 +3264,7 @@ bool Resolve() {
          &frameHeight},
         {{L"public: void __cdecl std::_Ref_count_base::_Decref(void)"},
          &releaseHost}};
-    if (!WindhawkUtils::HookSymbols(module, symbols, ARRAYSIZE(symbols)))
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks)))
         return false;
     if (!frameHeight)
         return false;
