@@ -148,11 +148,7 @@ using namespace Gdiplus;
 
 namespace {
 
-#ifdef ADF_TEST
-constexpr wchar_t kWindowClass[] = L"WindhawkAndroidDesktopFoldersTest";
-#else
 constexpr wchar_t kWindowClass[] = L"WindhawkAndroidDesktopFolders";
-#endif
 constexpr wchar_t kPanelTitle[] = L"Android Desktop Folders";
 constexpr wchar_t kMarkerName[] = L".windhawk-folder";
 constexpr wchar_t kFolderMarkerText[] = L"AndroidDesktopFolders/1\r\n";
@@ -164,9 +160,6 @@ constexpr UINT kMsgAddToFolder = WM_APP + 15;
 constexpr UINT kMsgRefreshFolderIcon = WM_APP + 16;
 constexpr UINT kMsgCreateFolder = WM_APP + 17;
 constexpr UINT kMsgShowNotice = WM_APP + 18;
-#ifdef ADF_TEST
-constexpr UINT kMsgTestPosition = WM_APP + 19;
-#endif
 constexpr UINT_PTR kTimerAnim = 1;
 constexpr UINT_PTR kTimerWatch = 2;
 constexpr UINT_PTR kTimerOutside = 3;
@@ -317,17 +310,6 @@ std::wstring PublicDesktopPath() {
     return path;
 }
 
-bool IsDesktopFolderPath(const std::wstring& path) {
-    if (path.empty()) return false;
-    std::wstring desktop = DesktopPath();
-    std::wstring pub = PublicDesktopPath();
-    auto sameParent = [&](const std::wstring& base) {
-        if (base.empty()) return false;
-        return _wcsicmp(ParentPath(path).c_str(), base.c_str()) == 0;
-    };
-    return sameParent(desktop) || sameParent(pub);
-}
-
 std::wstring FolderMarkerPath(const std::wstring& folder) {
     return JoinPath(folder, kMarkerName);
 }
@@ -347,77 +329,7 @@ bool IsSelfOrAncestorPath(const std::wstring& source,
     return _wcsnicmp(folder.c_str(), prefix.c_str(), prefix.size()) == 0;
 }
 
-std::wstring FormatMessageText(DWORD error) {
-    wchar_t* buffer = nullptr;
-    DWORD length = FormatMessageW(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-            FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr, error, 0, (LPWSTR)&buffer, 0, nullptr);
-    std::wstring result;
-    if (length && buffer) {
-        result.assign(buffer, length);
-        while (!result.empty() &&
-               (result.back() == L'\r' || result.back() == L'\n')) {
-            result.pop_back();
-        }
-    }
-    if (buffer) LocalFree(buffer);
-    return result;
-}
-
-bool g_debugLogEnabled = false;
-CRITICAL_SECTION g_logLock;
-bool g_logLockInit = false;
-
-void InitDebugLog() {
-    wchar_t temp[MAX_PATH];
-    DWORD len = GetTempPathW(ARRAYSIZE(temp), temp);
-    if (len > 0 && len < ARRAYSIZE(temp)) {
-        std::wstring flag = JoinPath(temp, L"adf-debug-on");
-        g_debugLogEnabled = PathExists(flag);
-    }
-    if (!g_logLockInit) {
-        InitializeCriticalSection(&g_logLock);
-        g_logLockInit = true;
-    }
-}
-
-void DebugLog(const wchar_t* format, ...) {
-    if (!g_debugLogEnabled || !g_logLockInit) return;
-    wchar_t temp[MAX_PATH];
-    DWORD len = GetTempPathW(ARRAYSIZE(temp), temp);
-    if (len == 0 || len >= ARRAYSIZE(temp)) return;
-    std::wstring path = JoinPath(temp, L"android-desktop-folders.log");
-
-    wchar_t line[2048];
-    va_list args;
-    va_start(args, format);
-    int prefix = swprintf_s(line, L"[%llu] ", (unsigned long long)GetTickCount64());
-    if (prefix < 0) prefix = 0;
-    vswprintf_s(line + prefix, ARRAYSIZE(line) - prefix, format, args);
-    va_end(args);
-
-    EnterCriticalSection(&g_logLock);
-    HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(file, line, (DWORD)(wcslen(line) * sizeof(wchar_t)), &written,
-                  nullptr);
-        WriteFile(file, L"\r\n", 2 * sizeof(wchar_t), &written, nullptr);
-        CloseHandle(file);
-    }
-    LeaveCriticalSection(&g_logLock);
-}
-
 void LoadSettingsFromWindhawk() {
-#ifdef ADF_TEST
-    Settings s;
-    std::lock_guard<std::mutex> lock(g_settingsMutex);
-    g_settings = std::move(s);
-    return;
-#else
     Settings s;
     PCWSTR str = nullptr;
     auto getString = [&](PCWSTR name, std::wstring& target) {
@@ -455,7 +367,6 @@ void LoadSettingsFromWindhawk() {
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(s);
-#endif
 }
 
 Settings GetSettings() {
@@ -480,7 +391,6 @@ Color ParseColor(const std::wstring& text, Color fallback) {
                  (BYTE)((value >> 8) & 0xFF), (BYTE)(value & 0xFF));
 }
 
-int ColorA(Color c) { return c.GetA(); }
 Color WithAlpha(Color c, int alpha) {
     return Color((BYTE)ClampInt(alpha, 0, 255), c.GetR(), c.GetG(), c.GetB());
 }
@@ -492,13 +402,6 @@ Color Mix(Color a, Color b, double t) {
         (BYTE)ClampInt((int)lround(a.GetG() + (b.GetG() - a.GetG()) * t), 0, 255),
         (BYTE)ClampInt((int)lround(a.GetB() + (b.GetB() - a.GetB()) * t), 0, 255));
 }
-Color Lighten(Color c, double amount) {
-    return Mix(c, Color(c.GetA(), 255, 255, 255), amount);
-}
-Color Darken(Color c, double amount) {
-    return Mix(c, Color(c.GetA(), 0, 0, 0), amount);
-}
-
 void AddRoundedRect(GraphicsPath& path, const RectF& rect, float radius) {
     if (radius < 0.5f) {
         path.AddRectangle(rect);
@@ -769,8 +672,6 @@ bool MoveIntoFolder(const std::wstring& source, const std::wstring& folder,
             return true;
         }
     }
-    DebugLog(L"MoveIntoFolder failed: %s -> %s (%s)", source.c_str(),
-             dest.c_str(), FormatMessageText(GetLastError()).c_str());
     return false;
 }
 
@@ -992,17 +893,6 @@ std::wstring HashString(const std::wstring& text) {
     return buffer;
 }
 
-void DrawGlyphPlus(Graphics& graphics, const RectF& rect, Color color,
-                   float thickness) {
-    Pen pen(color, thickness);
-    pen.SetStartCap(LineCapRound);
-    pen.SetEndCap(LineCapRound);
-    graphics.DrawLine(&pen, rect.X + rect.Width * 0.5f, rect.Y + rect.Height * 0.22f,
-                      rect.X + rect.Width * 0.5f, rect.Y + rect.Height * 0.78f);
-    graphics.DrawLine(&pen, rect.X + rect.Width * 0.22f, rect.Y + rect.Height * 0.5f,
-                      rect.X + rect.Width * 0.78f, rect.Y + rect.Height * 0.5f);
-}
-
 std::shared_ptr<Bitmap> RenderFolderIcon(const std::vector<std::wstring>& items,
                                          Color accent) {
     const int size = 256;
@@ -1063,11 +953,7 @@ std::shared_ptr<Bitmap> RenderFolderIcon(const std::vector<std::wstring>& items,
 
     std::vector<std::shared_ptr<Bitmap>> icons;
     for (size_t i = 0; i < items.size() && i < 4; ++i) {
-        auto icon = LoadShellIconBitmap(items[i], 96);
-        icons.push_back(icon);
-        if (icon) {
-
-        }
+        icons.push_back(LoadShellIconBitmap(items[i], 96));
     }
 
     struct Slot {
@@ -1136,22 +1022,11 @@ std::shared_ptr<Bitmap> RenderFolderIcon(const std::vector<std::wstring>& items,
 std::wstring FolderIconPath(const std::wstring& folder,
                             const std::vector<std::wstring>& items) {
     std::wstring storage;
-#ifdef ADF_TEST
-    PWSTR localAppData = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT,
-                                        nullptr, &localAppData)) &&
-        localAppData) {
-        storage = localAppData;
-        CoTaskMemFree(localAppData);
-    }
-    storage = JoinPath(storage, L"AndroidDesktopFoldersTest");
-#else
     wchar_t buffer[MAX_PATH * 4] = L"";
     size_t length = Wh_GetModStoragePath(buffer, ARRAYSIZE(buffer));
     if (length > 0 && length < ARRAYSIZE(buffer)) {
         storage = buffer;
     }
-#endif
     if (storage.empty()) {
         PWSTR localAppData = nullptr;
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData,
@@ -1208,7 +1083,6 @@ bool WriteFolderIconIni(const std::wstring& folder, const std::wstring& iconPath
                            attrs | FILE_ATTRIBUTE_READONLY |
                                FILE_ATTRIBUTE_SYSTEM);
     }
-    if (!written) DebugLog(L"Writing desktop.ini failed for %s", folder.c_str());
     return written;
 }
 
@@ -1259,14 +1133,10 @@ bool ApplyShellFolderIcon(const std::wstring& folder,
     SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder.c_str(),
                    nullptr);
     if (FAILED(hr)) {
-        DebugLog(L"SHGetSetFolderCustomSettings failed for %s: 0x%08lx",
-                 folder.c_str(), (unsigned long)hr);
         return false;
     }
     return true;
 }
-
-void RefreshDesktopView();
 
 void RefreshFolderIcon(const std::wstring& folder) {
     if (folder.empty() || !IsOurFolder(folder)) return;
@@ -1301,14 +1171,11 @@ void RefreshFolderIcon(const std::wstring& folder) {
     if (!icon) return;
     std::wstring iconPath = FolderIconPath(folder, items);
     if (iconPath.empty() || !SaveBitmapAsIco(*icon, iconPath)) return;
-    if (!WriteFolderIconIni(folder, iconPath)) {
-        DebugLog(L"Could not write desktop.ini for %s", folder.c_str());
-    }
+    WriteFolderIconIni(folder, iconPath);
     ApplyShellFolderIcon(folder, iconPath);
     SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, folder.c_str(), nullptr);
     SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, folder.c_str(), nullptr);
     BumpFolderIconCache(folder);
-    DebugLog(L"Refreshed folder icon: %s -> %s", folder.c_str(), iconPath.c_str());
 }
 
 struct FolderEntry {
@@ -1451,42 +1318,6 @@ bool GetDesktopFolderView(ComPtr<IFolderView>& folderView, HWND* defViewOut) {
     return true;
 }
 
-void RefreshDesktopView() {
-    ComPtr<IShellWindows> shellWindows;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                IID_PPV_ARGS(shellWindows.put()))) ||
-        !shellWindows) {
-        return;
-    }
-    VARIANT loc;
-    VARIANT root;
-    VariantInit(&loc);
-    VariantInit(&root);
-    long shellHwnd = 0;
-    ComPtr<IDispatch> dispatch;
-    if (FAILED(shellWindows->FindWindowSW(&loc, &root, SWC_DESKTOP, &shellHwnd,
-                                          SWFO_NEEDDISPATCH, dispatch.put())) ||
-        !dispatch) {
-        return;
-    }
-    ComPtr<IServiceProvider> provider;
-    if (FAILED(dispatch->QueryInterface(IID_PPV_ARGS(provider.put()))) ||
-        !provider) {
-        return;
-    }
-    ComPtr<IShellBrowser> browser;
-    if (FAILED(provider->QueryService(SID_STopLevelBrowser,
-                                      IID_PPV_ARGS(browser.put()))) ||
-        !browser) {
-        return;
-    }
-    ComPtr<IShellView> view;
-    if (SUCCEEDED(browser->QueryActiveShellView(view.put())) && view) {
-        view->Refresh();
-        DebugLog(L"Refreshed desktop shell view");
-    }
-}
-
 bool PositionDesktopItem(const std::wstring& path, POINT position) {
     if (path.empty()) return false;
     ComPtr<IFolderView> view;
@@ -1510,12 +1341,8 @@ bool PositionDesktopItem(const std::wstring& path, POINT position) {
                                               SVSI_POSITIONITEM);
     CoTaskMemFree(absolute);
     if (SUCCEEDED(hr)) {
-        DebugLog(L"Positioned %s at %ld,%ld", path.c_str(), position.x,
-                 position.y);
         return true;
     }
-    DebugLog(L"SelectAndPositionItems failed for %s: 0x%08lx", path.c_str(),
-             (unsigned long)hr);
     return false;
 }
 
@@ -1751,7 +1578,6 @@ void HidePanelImmediate();
 void BeginClosePanel();
 void ReflowVisiblePanel();
 void LoadAndShowPanel(OpenRequest* request);
-void RefreshDesktopView();
 
 uint64_t HashString64(const std::wstring& text) {
     uint64_t hash = 1469598103934665603ull;
@@ -2207,21 +2033,6 @@ void PositionPanelWindow() {
 
     SetWindowPos(g_ui.hwnd, HWND_TOPMOST, g_ui.winX, g_ui.winY, g_ui.winW,
                  g_ui.winH, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-}
-
-void RebuildEntries() {
-    g_ui.entries = ReadFolderEntries(g_ui.folderPath);
-    g_ui.signature = FolderSignature(g_ui.entries);
-    g_ui.iconCache.clear();
-    int iconRequest = g_ui.iconPx > 0 ? g_ui.iconPx : 64;
-    for (auto& entry : g_ui.entries) {
-        auto it = g_ui.iconCache.find(entry.path);
-        if (it == g_ui.iconCache.end()) {
-            auto icon = LoadShellIconBitmap(entry.path, iconRequest);
-            it = g_ui.iconCache.emplace(entry.path, icon).first;
-        }
-        entry.icon = it->second;
-    }
 }
 
 void ReloadPanelEntries(bool reflow) {
@@ -2767,13 +2578,6 @@ double EaseOutCubic(double t) {
     return 1.0 - std::pow(1.0 - t, 3.0);
 }
 
-void StopTimer(UINT_PTR id, bool& flag) {
-    if (g_ui.hwnd && flag) {
-        KillTimer(g_ui.hwnd, id);
-        flag = false;
-    }
-}
-
 void StartAnimTimer() {
     if (!g_ui.hwnd) return;
     if (!g_ui.timerAnim) {
@@ -2825,14 +2629,6 @@ void ShowPanelNotice(const std::wstring& text) {
         g_ui.timerNotice = true;
     }
     RenderPanel();
-}
-
-void StopOutsideTimer() {
-    StopTimer(kTimerOutside, g_ui.timerOutside);
-}
-
-void StopWatchTimer() {
-    StopTimer(kTimerWatch, g_ui.timerWatch);
 }
 
 void StopAllPanelTimers() {
@@ -2911,7 +2707,6 @@ void LoadAndShowPanel(OpenRequest* request) {
     delete request;
 
     if (path.empty() || !IsOurFolder(path)) {
-        DebugLog(L"Open panel requested for invalid folder: %s", path.c_str());
         return;
     }
     if (g_ui.visible && _wcsicmp(g_ui.folderPath.c_str(), path.c_str()) == 0 &&
@@ -2988,8 +2783,6 @@ void LoadAndShowPanel(OpenRequest* request) {
         SetTimer(g_ui.hwnd, kTimerWatch, 700, nullptr);
         g_ui.timerWatch = true;
     }
-    DebugLog(L"Opened panel for %s (%zu items)", path.c_str(),
-             g_ui.entries.size());
 }
 
 void AddToFolderNow(AddToFolderRequest* request) {
@@ -3057,8 +2850,6 @@ void CreateFolderNow(CreateFolderRequest* request) {
     if (folder.empty()) return;
     SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
     if (!IsDirectory(folder)) {
-        DebugLog(L"Create folder failed: %s (%s)", folder.c_str(),
-                 FormatMessageText(GetLastError()).c_str());
         return;
     }
     WriteMarkerFile(folder);
@@ -3094,7 +2885,6 @@ void CreateFolderNow(CreateFolderRequest* request) {
         g_ui.timerPosition = true;
     }
 
-    DebugLog(L"Created folder %s", folder.c_str());
     auto* open = new OpenRequest{folder, targetRect, false};
     PostMessageW(g_ui.hwnd, kMsgOpenFolder, 0, (LPARAM)open);
 }
@@ -3288,7 +3078,6 @@ void StartItemDrag(int index) {
     CoTaskMemFree(parentPidl);
     CoTaskMemFree(itemPidl);
     if (FAILED(hr) || !data) {
-        DebugLog(L"SHCreateDataObject failed: 0x%08lx", (unsigned long)hr);
         return;
     }
 
@@ -3331,14 +3120,13 @@ void StartItemDrag(int index) {
     g_ui.pressed = -1;
     RenderPanel();
     DWORD effect = DROPEFFECT_MOVE | DROPEFFECT_COPY;
-    hr = DoDragDrop(data, source, DROPEFFECT_MOVE | DROPEFFECT_COPY, &effect);
+    DoDragDrop(data, source, DROPEFFECT_MOVE | DROPEFFECT_COPY, &effect);
     source->Release();
     data->Release();
     g_ui.ownDrag = false;
     g_ui.draggingOut = false;
 
     if (PathExists(path)) {
-
         ReloadPanelEntries(true);
     } else {
         RefreshFolderIcon(folder);
@@ -3348,9 +3136,6 @@ void StartItemDrag(int index) {
     }
     if (g_ui.hover >= (int)g_ui.entries.size()) g_ui.hover = -1;
     RenderPanel();
-    if (hr == DRAGDROP_S_CANCEL) {
-        DebugLog(L"Drag cancelled");
-    }
 }
 
 void EnsureHoverTracking(HWND hwnd) {
@@ -3691,16 +3476,6 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT message, WPARAM wParam,
         case kMsgCreateFolder:
             CreateFolderNow((CreateFolderRequest*)lParam);
             return 0;
-#ifdef ADF_TEST
-        case kMsgTestPosition: {
-            auto* request = (PositionRequest*)lParam;
-            if (request) {
-                PositionDesktopItem(request->folderPath, request->position);
-                delete request;
-            }
-            return 0;
-        }
-#endif
         case kMsgQuit:
             PostQuitMessage(0);
             return 0;
@@ -3901,13 +3676,11 @@ DWORD WINAPI PanelThreadProc(void*) {
     GdiplusStartupInput input;
     ULONG_PTR token = 0;
     if (GdiplusStartup(&token, &input, nullptr) != Ok) {
-        DebugLog(L"GdiplusStartup failed");
         if (g_panelReadyEvent) SetEvent(g_panelReadyEvent);
         OleUninitialize();
         return 1;
     }
     g_gdiplusToken = (HGDIOBJ)token;
-    InitDebugLog();
     CreateNoiseTexture();
 
     HINSTANCE instance = GetModuleHandleW(nullptr);
@@ -3920,7 +3693,6 @@ DWORD WINAPI PanelThreadProc(void*) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&wc)) {
-        DebugLog(L"RegisterClassEx failed: %lu", GetLastError());
         if (g_panelReadyEvent) SetEvent(g_panelReadyEvent);
         GdiplusShutdown(token);
         OleUninitialize();
@@ -3932,7 +3704,6 @@ DWORD WINAPI PanelThreadProc(void*) {
         kWindowClass, kPanelTitle, WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
         instance, nullptr);
     if (!hwnd) {
-        DebugLog(L"CreateWindowEx failed: %lu", GetLastError());
         if (g_panelReadyEvent) SetEvent(g_panelReadyEvent);
         GdiplusShutdown(token);
         OleUninitialize();
@@ -3960,11 +3731,8 @@ DWORD WINAPI PanelThreadProc(void*) {
     g_panelHwnd.store(hwnd);
     g_panelThreadId.store(GetCurrentThreadId());
     g_dropTarget = new FolderDropTarget();
-    if (FAILED(RegisterDragDrop(hwnd, g_dropTarget))) {
-        DebugLog(L"RegisterDragDrop failed");
-    }
+    RegisterDragDrop(hwnd, g_dropTarget);
     if (g_panelReadyEvent) SetEvent(g_panelReadyEvent);
-    DebugLog(L"Panel thread ready (hwnd=%p)", hwnd);
 
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -4008,7 +3776,6 @@ DWORD WINAPI PanelThreadProc(void*) {
     GdiplusShutdown(token);
     g_gdiplusToken = nullptr;
     OleUninitialize();
-    DebugLog(L"Panel thread exited");
     return 0;
 }
 
@@ -4035,13 +3802,11 @@ bool StartPanelThreadIfNeeded() {
     HANDLE thread = CreateThread(nullptr, 0, PanelThreadProc, nullptr, 0,
                                  &threadId);
     if (!thread) {
-        DebugLog(L"CreateThread for panel failed: %lu", GetLastError());
         return false;
     }
     g_panelThread = thread;
     WaitForSingleObject(g_panelReadyEvent, 3000);
     if (!g_panelHwnd.load()) {
-        DebugLog(L"Panel thread did not become ready");
         return false;
     }
     return true;
@@ -4056,10 +3821,7 @@ void StopPanelThread() {
         DWORD tid = g_panelThreadId.load();
         if (tid) PostThreadMessageW(tid, WM_QUIT, 0, 0);
     }
-    DWORD wait = WaitForSingleObject(g_panelThread, 5000);
-    if (wait == WAIT_TIMEOUT) {
-        DebugLog(L"Panel thread did not exit in time");
-    }
+    WaitForSingleObject(g_panelThread, 5000);
     CloseHandle(g_panelThread);
     g_panelThread = nullptr;
     g_panelHwnd.store(nullptr);
@@ -4122,46 +3884,6 @@ void OpenFolderFromDesktopItem(HWND listView, int index, bool toggle) {
     PostOpenFolder(path, rect, toggle);
 }
 
-std::wstring FindDesktopFolderPathByName(const std::wstring& name) {
-    auto map = BuildDesktopNameMap();
-    auto it = map.find(ToLower(name));
-    if (it != map.end()) return it->second;
-    return L"";
-}
-
-void OpenPanelForDebugPath(const std::wstring& path) {
-    if (!IsOurFolder(path)) return;
-    HWND listView = g_desktopListView.load();
-    RECT rect{};
-    if (listView) {
-        auto map = BuildDesktopNameMap();
-        int count = (int)SendMessageW(listView, LVM_GETITEMCOUNT, 0, 0);
-        for (int i = 0; i < count; ++i) {
-            if (_wcsicmp(PathForListViewItem(listView, i, map).c_str(),
-                         path.c_str()) == 0) {
-                rect = ListViewItemRectScreen(listView, i);
-                break;
-            }
-        }
-    }
-    if (rect.right <= rect.left) {
-        MONITORINFO mi{};
-        mi.cbSize = sizeof(mi);
-        GetMonitorInfoW(MonitorFromWindow(GetShellWindow(),
-                                          MONITOR_DEFAULTTOPRIMARY),
-                        &mi);
-        int cx = (mi.rcWork.left + mi.rcWork.right) / 2;
-        int cy = (mi.rcWork.top + mi.rcWork.bottom) / 2;
-        rect = RECT{cx - 24, cy - 24, cx + 24, cy + 24};
-    }
-    PostOpenFolder(path, rect, false);
-}
-
-#ifdef ADF_TEST
-void TestSyntheticDrag(const std::wstring& sourcePath,
-                       const std::wstring& targetPath);
-#endif
-
 LRESULT CALLBACK DesktopListSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR) {
     switch (uMsg) {
@@ -4177,7 +3899,6 @@ LRESULT CALLBACK DesktopListSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
                 g_click.index = index;
                 g_click.path = path;
                 g_click.downOnOurFolder = true;
-                DebugLog(L"Desktop folder press: %s", path.c_str());
             }
             break;
         }
@@ -4248,202 +3969,6 @@ LRESULT CALLBACK DesktopListSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
             }
             break;
         }
-#ifdef ADF_TEST
-        case WM_COPYDATA: {
-            auto* data = (COPYDATASTRUCT*)lParam;
-            if (data && data->dwData == 0x4144463A && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring path((const wchar_t*)data->lpData,
-                                  data->cbData / sizeof(wchar_t));
-                while (!path.empty() && path.back() == 0) path.pop_back();
-                OpenPanelForDebugPath(path);
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444631 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring path((const wchar_t*)data->lpData,
-                                  data->cbData / sizeof(wchar_t));
-                while (!path.empty() && path.back() == 0) path.pop_back();
-                DebugLog(L"Debug open request: %s", path.c_str());
-                OpenPanelForDebugPath(path);
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444632 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                std::vector<std::wstring> parts;
-                size_t start = 0;
-                while (start <= payload.size()) {
-                    size_t sep = payload.find(L'|', start);
-                    parts.push_back(payload.substr(
-                        start, sep == std::wstring::npos ? std::wstring::npos
-                                                         : sep - start));
-                    if (sep == std::wstring::npos) break;
-                    start = sep + 1;
-                }
-                if (!parts.empty()) {
-                    std::wstring target = parts[0];
-                    int targetIndex = -1;
-                    POINT targetPos{};
-                    RECT targetRect{};
-                    auto map = BuildDesktopNameMap();
-                    int count = (int)SendMessageW(hWnd, LVM_GETITEMCOUNT, 0, 0);
-                    for (int i = 0; i < count; ++i) {
-                        if (_wcsicmp(PathForListViewItem(hWnd, i, map).c_str(),
-                                     target.c_str()) == 0) {
-                            targetIndex = i;
-                            ListViewItemPosition(hWnd, i, targetPos);
-                            targetRect = ListViewItemRectScreen(hWnd, i);
-                            break;
-                        }
-                    }
-                    if (targetIndex >= 0) {
-                        auto* request = new CreateFolderRequest{};
-                        request->targetPath = target;
-                        for (size_t i = 1; i < parts.size(); ++i) {
-                            if (!parts[i].empty()) request->sourcePaths.push_back(parts[i]);
-                        }
-                        request->targetPosition = targetPos;
-                        request->targetIconRect = targetRect;
-                        DebugLog(L"Test create-folder request target=%s sources=%zu",
-                                 target.c_str(), request->sourcePaths.size());
-                        if (g_panelHwnd.load()) {
-                            PostMessageW(g_panelHwnd.load(), kMsgCreateFolder, 0,
-                                         (LPARAM)request);
-                        } else {
-                            delete request;
-                        }
-                    } else {
-                        DebugLog(L"Test create-folder: target not found: %s",
-                                 target.c_str());
-                    }
-                }
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444634 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                size_t sep1 = payload.find(L'|');
-                size_t sep2 = sep1 == std::wstring::npos
-                                  ? std::wstring::npos
-                                  : payload.find(L'|', sep1 + 1);
-                if (sep1 != std::wstring::npos && sep2 != std::wstring::npos) {
-                    std::wstring path = payload.substr(0, sep1);
-                    int x = _wtoi(payload.substr(sep1 + 1, sep2 - sep1 - 1).c_str());
-                    int y = _wtoi(payload.substr(sep2 + 1).c_str());
-                    RECT rect{x - 24, y - 24, x + 24, y + 24};
-                    PostOpenFolder(path, rect, false);
-                }
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444635 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                std::vector<std::wstring> parts;
-                size_t start = 0;
-                while (start <= payload.size()) {
-                    size_t sep = payload.find(L'|', start);
-                    parts.push_back(payload.substr(
-                        start, sep == std::wstring::npos ? std::wstring::npos
-                                                         : sep - start));
-                    if (sep == std::wstring::npos) break;
-                    start = sep + 1;
-                }
-                Settings settings = GetSettings();
-                if (parts.size() > 0 && !parts[0].empty()) settings.theme = parts[0];
-                if (parts.size() > 1 && !parts[1].empty()) settings.accentColor = parts[1];
-                if (parts.size() > 2) settings.openSide = _wtoi(parts[2].c_str());
-                if (parts.size() > 3) settings.columns = ClampInt(_wtoi(parts[3].c_str()), 2, 6);
-                if (parts.size() > 4) settings.iconSize = ClampInt(_wtoi(parts[4].c_str()), 24, 96);
-                if (parts.size() > 5) settings.cornerRadius = ClampInt(_wtoi(parts[5].c_str()), 0, 64);
-                {
-                    std::lock_guard<std::mutex> lock(g_settingsMutex);
-                    g_settings = settings;
-                }
-                if (g_panelHwnd.load()) {
-                    PostMessageW(g_panelHwnd.load(), kMsgSettingsChanged, 0, 0);
-                }
-                DebugLog(L"Test settings: theme=%s accent=%s side=%d",
-                         settings.theme.c_str(), settings.accentColor.c_str(),
-                         settings.openSide);
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444636 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                std::vector<std::wstring> parts;
-                size_t start = 0;
-                while (start <= payload.size()) {
-                    size_t sep = payload.find(L'|', start);
-                    parts.push_back(payload.substr(
-                        start, sep == std::wstring::npos ? std::wstring::npos
-                                                         : sep - start));
-                    if (sep == std::wstring::npos) break;
-                    start = sep + 1;
-                }
-                if (parts.size() > 1) {
-                    std::wstring folder = parts[0];
-                    std::vector<std::wstring> paths(parts.begin() + 1, parts.end());
-                    DebugLog(L"Test add-items to %s: %zu", folder.c_str(),
-                             paths.size());
-                    if (g_panelHwnd.load()) {
-                        auto* request = new AddToFolderRequest{folder, paths};
-                        PostMessageW(g_panelHwnd.load(), kMsgAddToFolder, 0,
-                                     (LPARAM)request);
-                    }
-                }
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444638 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                size_t sep1 = payload.find(L'|');
-                size_t sep2 = sep1 == std::wstring::npos
-                                  ? std::wstring::npos
-                                  : payload.find(L'|', sep1 + 1);
-                if (sep1 != std::wstring::npos && sep2 != std::wstring::npos) {
-                    std::wstring path = payload.substr(0, sep1);
-                    POINT screen{_wtoi(payload.substr(sep1 + 1, sep2 - sep1 - 1).c_str()),
-                                 _wtoi(payload.substr(sep2 + 1).c_str())};
-                    POINT client = screen;
-                    ScreenToClient(hWnd, &client);
-                    auto* request = new PositionRequest{path, client, 0};
-                    if (g_panelHwnd.load()) {
-                        PostMessageW(g_panelHwnd.load(), kMsgTestPosition, 0,
-                                     (LPARAM)request);
-                        DebugLog(L"Test position queued %s at %ld,%ld",
-                                 path.c_str(), screen.x, screen.y);
-                    } else {
-                        delete request;
-                    }
-                }
-                return TRUE;
-            }
-            if (data && data->dwData == 0x41444639 && data->lpData &&
-                data->cbData >= sizeof(wchar_t)) {
-                std::wstring payload((const wchar_t*)data->lpData,
-                                     data->cbData / sizeof(wchar_t));
-                while (!payload.empty() && payload.back() == 0) payload.pop_back();
-                size_t sep = payload.find(L'|');
-                if (sep != std::wstring::npos) {
-                    TestSyntheticDrag(payload.substr(0, sep),
-                                      payload.substr(sep + 1));
-                }
-                return TRUE;
-            }
-            break;
-        }
-#endif
     }
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
@@ -4459,9 +3984,6 @@ void AttachDesktopHooks(HWND listView) {
         if (WindhawkUtils::SetWindowSubclassFromAnyThread(
                 listView, DesktopListSubclass, 0)) {
             g_desktopHooked.store(true);
-            DebugLog(L"Attached desktop list view subclass");
-        } else {
-            DebugLog(L"Failed to subclass desktop list view");
         }
     }
     StartPanelThreadIfNeeded();
@@ -4629,13 +4151,11 @@ void HandleDesktopDropResult(HWND listView,
     if (sources.empty()) return;
     if (!g_panelHwnd.load() && !StartPanelThreadIfNeeded()) return;
     if (FAILED(hr) || hr == ((HRESULT)0x00040101L)) {
-        DebugLog(L"Desktop drag cancelled: 0x%08lx", (unsigned long)hr);
         return;
     }
     POINT cursor{};
     GetCursorPos(&cursor);
     if (!PointIsOnDesktop(cursor)) {
-        DebugLog(L"Drag ended off the desktop");
         return;
     }
     std::wstring targetPath = polledPath;
@@ -4646,13 +4166,10 @@ void HandleDesktopDropResult(HWND listView,
         ScreenToClient(listView, &client);
         int targetIndex = HitTestDesktopItem(listView, client, &targetPath);
         if (targetIndex < 0 || targetPath.empty()) {
-            DebugLog(L"Drag ended without a target icon");
             return;
         }
         ListViewItemPosition(listView, targetIndex, targetPosition);
         targetRect = ListViewItemRectScreen(listView, targetIndex);
-    } else {
-        DebugLog(L"Drag used polled target %s", targetPath.c_str());
     }
     auto exactSelf = std::any_of(
         sources.begin(), sources.end(), [&](const std::wstring& p) {
@@ -4668,7 +4185,6 @@ void HandleDesktopDropResult(HWND listView,
         }
     }
     if (selfFolderDrop) {
-        DebugLog(L"Rejected self folder drop: %s", targetPath.c_str());
         bool popupOpen =
             g_visibleFolderHash.load() == HashString64(targetPath);
         if (popupOpen && g_panelHwnd.load()) {
@@ -4683,7 +4199,6 @@ void HandleDesktopDropResult(HWND listView,
         return;
     }
     if (exactSelf) return;
-    DebugLog(L"Drag target: %s (%zu sources)", targetPath.c_str(), sources.size());
     if (IsOurFolder(targetPath)) {
         if (g_panelHwnd.load()) {
             auto* request = new AddToFolderRequest{targetPath, sources};
@@ -4693,7 +4208,6 @@ void HandleDesktopDropResult(HWND listView,
         return;
     }
     if (IsDirectory(targetPath)) {
-
         return;
     }
 
@@ -4725,8 +4239,6 @@ HRESULT WINAPI SHDoDragDrop_Hook(HWND hwnd, IDataObject* data,
     DWORD previousThread =
         g_activeDesktopDragThread.exchange(GetCurrentThreadId());
     std::vector<std::wstring> sources = CaptureSelectedDesktopPaths(listView);
-    DebugLog(L"Desktop drag start (SH) hwnd=%p sources=%zu", hwnd,
-             sources.size());
 
     DragTargetPoller poller;
     if (!sources.empty()) poller.Start(listView, sources);
@@ -4765,7 +4277,6 @@ HRESULT WINAPI DoDragDrop_Hook(IDataObject* data, IDropSource* source,
     g_inDesktopDragHook = true;
     g_activeDesktopDragThread.store(GetCurrentThreadId());
     std::vector<std::wstring> sources = CaptureSelectedDesktopPaths(listView);
-    DebugLog(L"Desktop drag start (fallback) sources=%zu", sources.size());
 
     DragTargetPoller poller;
     if (!sources.empty()) poller.Start(listView, sources);
@@ -4781,128 +4292,6 @@ HRESULT WINAPI DoDragDrop_Hook(IDataObject* data, IDropSource* source,
                             polledRect);
     return hr;
 }
-
-#ifdef ADF_TEST
-void TestSyntheticDrag(const std::wstring& sourcePath,
-                       const std::wstring& targetPath) {
-    HWND listView = g_desktopListView.load();
-    if (!listView || !IsWindow(listView)) {
-        DebugLog(L"Test drag: no desktop list view");
-        return;
-    }
-    auto nameMap = BuildDesktopNameMap();
-    int count = (int)SendMessageW(listView, LVM_GETITEMCOUNT, 0, 0);
-    int sourceIndex = -1;
-    int targetIndex = -1;
-    for (int i = 0; i < count; ++i) {
-        std::wstring path = PathForListViewItem(listView, i, nameMap);
-        if (_wcsicmp(path.c_str(), sourcePath.c_str()) == 0) sourceIndex = i;
-        if (_wcsicmp(path.c_str(), targetPath.c_str()) == 0) targetIndex = i;
-    }
-    if (sourceIndex < 0 || targetIndex < 0) {
-        DebugLog(L"Test drag: item not found source=%d target=%d", sourceIndex,
-                 targetIndex);
-        return;
-    }
-
-    for (int i = 0; i < count; ++i) {
-        LVITEMW item{};
-        item.stateMask = LVIS_SELECTED | LVIS_FOCUSED;
-        item.state = (i == sourceIndex)
-                         ? (LVIS_SELECTED | LVIS_FOCUSED)
-                         : 0;
-        SendMessageW(listView, LVM_SETITEMSTATE, (WPARAM)i, (LPARAM)&item);
-    }
-    SetFocus(listView);
-
-    RECT targetRect = ListViewItemBoundsScreen(listView, targetIndex);
-    POINT targetPoint{(targetRect.left + targetRect.right) / 2,
-                      (targetRect.top + targetRect.bottom) / 2};
-    SetCursorPos(targetPoint.x, targetPoint.y);
-    DebugLog(L"Test drag: source=%s target=%s cursor=%ld,%ld", sourcePath.c_str(),
-             targetPath.c_str(), targetPoint.x, targetPoint.y);
-    Sleep(100);
-
-    std::wstring parent = ParentPath(sourcePath);
-    PIDLIST_ABSOLUTE parentPidl = nullptr;
-    PIDLIST_ABSOLUTE itemPidl = nullptr;
-    if (FAILED(SHParseDisplayName(parent.c_str(), nullptr, &parentPidl, 0,
-                                  nullptr)) ||
-        !parentPidl) {
-        return;
-    }
-    if (FAILED(SHParseDisplayName(sourcePath.c_str(), nullptr, &itemPidl, 0,
-                                  nullptr)) ||
-        !itemPidl) {
-        CoTaskMemFree(parentPidl);
-        return;
-    }
-    PCUITEMID_CHILD child = ILFindLastID(itemPidl);
-    IDataObject* data = nullptr;
-    HRESULT hr = SHCreateDataObject(parentPidl, 1, &child, nullptr,
-                                    IID_IDataObject, (void**)&data);
-    CoTaskMemFree(parentPidl);
-    CoTaskMemFree(itemPidl);
-    if (FAILED(hr) || !data) {
-        DebugLog(L"Test drag: SHCreateDataObject failed 0x%08lx",
-                 (unsigned long)hr);
-        return;
-    }
-
-    class TestDropSource final : public IDropSource {
-      public:
-        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-            if (!ppv) return E_POINTER;
-            if (IsEqualIID(riid, IID_IUnknown) ||
-                IsEqualIID(riid, IID_IDropSource)) {
-                *ppv = static_cast<IDropSource*>(this);
-                AddRef();
-                return S_OK;
-            }
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-        ULONG STDMETHODCALLTYPE AddRef() override {
-            return (ULONG)InterlockedIncrement(&ref_);
-        }
-        ULONG STDMETHODCALLTYPE Release() override {
-            LONG count = InterlockedDecrement(&ref_);
-            if (count == 0) delete this;
-            return (ULONG)count;
-        }
-        HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape,
-                                                    DWORD) override {
-            if (escape) return DRAGDROP_S_CANCEL;
-            Sleep(160);
-            return DRAGDROP_S_DROP;
-        }
-        HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override {
-            return DRAGDROP_S_USEDEFAULTCURSORS;
-        }
-
-      private:
-        LONG ref_ = 1;
-    };
-
-    if (!DoDragDrop_Original) {
-        DoDragDrop_Original = (DoDragDrop_t)GetProcAddress(
-            GetModuleHandleW(L"ole32.dll"), "DoDragDrop");
-    }
-    if (!DoDragDrop_Original) {
-        data->Release();
-        return;
-    }
-
-    auto* dropSource = new TestDropSource();
-    DWORD effect = DROPEFFECT_MOVE | DROPEFFECT_COPY;
-    hr = DoDragDrop_Hook(data, dropSource, DROPEFFECT_MOVE | DROPEFFECT_COPY,
-                         &effect);
-    dropSource->Release();
-    data->Release();
-    DebugLog(L"Test drag finished: hr=0x%08lx effect=0x%lx",
-             (unsigned long)hr, effect);
-}
-#endif
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original = nullptr;
@@ -4922,13 +4311,8 @@ HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR className,
 
 }
 
-#ifndef ADF_TEST
-
 BOOL Wh_ModInit() {
-    InitDebugLog();
     LoadSettingsFromWindhawk();
-    DebugLog(L"Android Desktop Folders loading in process %lu",
-             GetCurrentProcessId());
 
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
@@ -4937,29 +4321,22 @@ BOOL Wh_ModInit() {
     if (shell32) {
         auto target = (void*)GetProcAddress(shell32, "SHDoDragDrop");
         if (target) {
-            if (!Wh_SetFunctionHook(target, (void*)SHDoDragDrop_Hook,
-                                    (void**)&SHDoDragDrop_Original)) {
-                DebugLog(L"SHDoDragDrop hook failed");
-            }
-        } else {
-            DebugLog(L"SHDoDragDrop export not found");
+            Wh_SetFunctionHook(target, (void*)SHDoDragDrop_Hook,
+                               (void**)&SHDoDragDrop_Original);
         }
     }
     HMODULE ole32 = GetModuleHandleW(L"ole32.dll");
     if (ole32) {
         auto target = (void*)GetProcAddress(ole32, "DoDragDrop");
         if (target) {
-            if (!Wh_SetFunctionHook(target, (void*)DoDragDrop_Hook,
-                                    (void**)&DoDragDrop_Original)) {
-                DebugLog(L"DoDragDrop hook failed");
-            }
+            Wh_SetFunctionHook(target, (void*)DoDragDrop_Hook,
+                               (void**)&DoDragDrop_Original);
         }
     }
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    DebugLog(L"Android Desktop Folders after init");
     HWND listView = FindDesktopListView();
     if (listView) {
         AttachDesktopHooks(listView);
@@ -4986,38 +4363,4 @@ void Wh_ModBeforeUninit() {
     g_desktopHooked.store(false);
 }
 
-void Wh_ModUninit() {
-    DebugLog(L"Android Desktop Folders unloading");
-}
 
-#else
-
-DWORD WINAPI TestThreadProc(void*) {
-    Sleep(100);
-    InitDebugLog();
-    LoadSettingsFromWindhawk();
-    DebugLog(L"Test build initializing in process %lu", GetCurrentProcessId());
-    for (int i = 0; i < 100; ++i) {
-        HWND listView = FindDesktopListView();
-        if (listView) {
-            AttachDesktopHooks(listView);
-            DebugLog(L"Test build attached");
-            return 0;
-        }
-        Sleep(100);
-    }
-    DebugLog(L"Test build could not find the desktop list view");
-    return 0;
-}
-
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) {
-        DisableThreadLibraryCalls(instance);
-        HANDLE thread =
-            CreateThread(nullptr, 0, TestThreadProc, nullptr, 0, nullptr);
-        if (thread) CloseHandle(thread);
-    }
-    return TRUE;
-}
-
-#endif
