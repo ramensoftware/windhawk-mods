@@ -55,17 +55,19 @@ anything that reloads the cursors later (another mod, a program, Windows at sign
 the same scheme and does not undo the mod.
 
 Before the first change the mod saves your own values of the cursor roles, the scheme name
-and `Scheme Source` (the values it writes) from `HKCU\Control Panel\Cursors` in its own key,
-`HKCU\Software\cursor-theme-sync\Original`. Other values of that key, such as the pointer
-size, are never touched. The saved values are put back, and the saved copy is deleted, when
-the theme turns light with an empty "Light cursor scheme" and when the mod is disabled or
-removed.
+and `Scheme Source` (the values it writes) from `HKCU\Control Panel\Cursors` in the mod's
+local storage, which Windhawk removes with the mod. Other values of that key, such as the
+pointer size, are never touched. The saved values are put back, and the saved copy is
+deleted, when the theme turns light with an empty "Light cursor scheme" and when the mod is
+disabled or removed. If the key holds something else than what the mod wrote, because you
+picked another scheme in Mouse settings or a Windows theme with its own cursors was applied,
+the mod keeps that choice and does not put the saved values back over it.
 
 ## Notes
 
-- With an empty "Light cursor scheme", choose your own scheme in Mouse settings while the
-  theme is light. A scheme you pick in Mouse settings while the theme is dark is replaced by
-  the saved one when the theme turns light.
+- With an empty "Light cursor scheme", the scheme that was selected in Mouse settings
+  before the mod changed it is the one the mod brings back in light mode. A scheme you pick
+  in Mouse settings while the mod has the dark scheme selected is kept.
 - If the mod or Windows stops while the theme is dark, the dark scheme stays selected until
   the mod runs again and the theme is light, or until you pick a scheme in Mouse settings.
 - Other mods that replace the system cursors (for example mouse-cursor-themes or
@@ -89,9 +91,12 @@ removed.
 
 #include <windhawk_utils.h>
 #include <windows.h>
+#include <sddl.h>
 #include <shellapi.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -110,11 +115,6 @@ constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVer
 constexpr wchar_t kCursorsKey[] = L"Control Panel\\Cursors";
 constexpr wchar_t kUserSchemesKey[] = L"Control Panel\\Cursors\\Schemes";
 constexpr wchar_t kMachineSchemesKey[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Control Panel\\Cursors\\Schemes";
-
-// The copy of the user's own cursor values. It is complete only once kBackupComplete exists.
-constexpr wchar_t kBackupParentKey[] = L"Software\\cursor-theme-sync";
-constexpr wchar_t kBackupKey[] = L"Software\\cursor-theme-sync\\Original";
-constexpr wchar_t kBackupComplete[] = L"(complete)";
 
 // "Scheme Source" value: 1 for a scheme installed for the user, 2 for a system scheme.
 constexpr DWORD kSourceUser = 1;
@@ -256,116 +256,218 @@ bool SetValue(HKEY key, const std::wstring& name, DWORD type, const BYTE* data, 
     return true;
 }
 
-// The values the mod writes: the role values, the default value (the scheme name) and
-// "Scheme Source". Only these are saved and restored. The other values of the key (pointer
-// size, touch feedback, ...) belong to the user and are never touched.
-bool IsManagedValue(const std::wstring& name) {
-    if (name.empty() || _wcsicmp(name.c_str(), L"Scheme Source") == 0) {
-        return true;
-    }
-    return std::any_of(std::begin(kRoleNames), std::end(kRoleNames),
-                       [&](PCWSTR role) { return _wcsicmp(role, name.c_str()) == 0; });
-}
+// The values the mod writes: the cursor roles (the first kRoleCount names), the default
+// value (the scheme name) and "Scheme Source". Only these are saved and restored. The
+// other values of the key (pointer size, touch feedback, ...) belong to the user and are
+// never touched.
+constexpr size_t kRoleCount = ARRAYSIZE(kRoleNames);
+constexpr PCWSTR kManagedNames[] = {
+    L"Arrow",   L"Help",     L"AppStarting", L"Wait",     L"Crosshair", L"IBeam",
+    L"NWPen",   L"No",       L"SizeNS",      L"SizeWE",   L"SizeNWSE",  L"SizeNESW",
+    L"SizeAll", L"UpArrow",  L"Hand",        L"Pin",      L"Person",
+    L"",  // The default value.
+    L"Scheme Source",
+};
+static_assert(ARRAYSIZE(kManagedNames) == kRoleCount + 2, "the roles come first");
 
-bool BackupExists() {
-    return RegGetValueW(HKEY_CURRENT_USER, kBackupKey, kBackupComplete, RRF_RT_REG_DWORD, nullptr,
-                        nullptr, nullptr) == ERROR_SUCCESS;
-}
+// The user's own values are saved in the mod's local storage, which Windhawk removes with
+// the mod. The storage is shared by every user of the machine and each signed-in user
+// runs a tool process of their own, so the names start with the user's SID.
+std::wstring g_userSid;
 
-// Saves the user's own cursor values before the first change. An existing complete copy is
-// kept: after a restart in dark mode the current values are the mod's own and must not
-// replace it. A copy without kBackupComplete was cut short before any change, so it is
-// made again. Returns false if the values could not be saved.
-bool EnsureBackup() {
-    if (BackupExists()) {
-        return true;
-    }
-    RegDeleteTreeW(HKEY_CURRENT_USER, kBackupKey);
-
-    HKEY cursors = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCursorsKey, 0, KEY_QUERY_VALUE, &cursors) != ERROR_SUCCESS) {
-        Wh_Log(L"Cannot open the cursor key");
+bool InitUserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
         return false;
     }
-    std::vector<SavedValue> values;
-    const bool read = ReadValues(cursors, values);
-    RegCloseKey(cursors);
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::vector<BYTE> buffer(size);
+    const bool read = size > 0 && GetTokenInformation(token, TokenUser, buffer.data(), size, &size);
+    CloseHandle(token);
     if (!read) {
-        Wh_Log(L"Cannot read the cursor values");
         return false;
     }
-    values.erase(std::remove_if(values.begin(), values.end(),
-                                [](const SavedValue& value) { return !IsManagedValue(value.name); }),
-                 values.end());
 
-    HKEY backup = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kBackupKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &backup,
-                        nullptr) != ERROR_SUCCESS) {
-        Wh_Log(L"Cannot create the backup key");
+    PWSTR text = nullptr;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &text)) {
         return false;
     }
-    bool ok = true;
+    g_userSid = text;
+    LocalFree(text);
+    return true;
+}
+
+std::wstring StorageName(PCWSTR name) {
+    return g_userSid + L"." + (*name ? name : L"(default)");
+}
+
+// Saved values are the registry type followed by the data. Type REG_NONE: the user had no
+// such value.
+constexpr size_t kMaxSavedBytes = 16 * 1024;
+constexpr wchar_t kCompleteName[] = L"$complete";
+constexpr wchar_t kWrittenName[] = L"$written";
+
+const SavedValue* FindValue(const std::vector<SavedValue>& values, PCWSTR name) {
     for (const SavedValue& value : values) {
-        ok = SetValue(backup, value.name, value.type, value.data.data(),
-                      static_cast<DWORD>(value.data.size())) && ok;
+        if (_wcsicmp(value.name.c_str(), name) == 0) {
+            return &value;
+        }
     }
-    const DWORD one = 1;
-    ok = ok && SetValue(backup, kBackupComplete, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof(one));
-    RegCloseKey(backup);
-    if (!ok) {
-        RegDeleteTreeW(HKEY_CURRENT_USER, kBackupKey);
+    return nullptr;
+}
+
+// The values the mod manages, from HKCU\Control Panel\Cursors.
+bool ReadManagedValues(std::vector<SavedValue>& managed) {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCursorsKey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+        return false;
     }
+    std::vector<SavedValue> all;
+    const bool read = ReadValues(key, all);
+    RegCloseKey(key);
+    if (!read) {
+        return false;
+    }
+
+    managed.clear();
+    for (PCWSTR name : kManagedNames) {
+        if (const SavedValue* value = FindValue(all, name)) {
+            managed.push_back(*value);
+        }
+    }
+    return true;
+}
+
+// A short fingerprint of the managed values. The mod stores the one of the values it wrote
+// (kWrittenName); when the key holds something else later, the user or a Windows theme
+// changed it, and the saved copy is no longer the user's current choice.
+std::wstring Signature(const std::vector<SavedValue>& managed) {
+    uint64_t hash = 14695981039346656037ull;
+    auto mix = [&hash](const void* data, size_t size) {
+        const BYTE* bytes = static_cast<const BYTE*>(data);
+        for (size_t i = 0; i < size; i++) {
+            hash ^= bytes[i];
+            hash *= 1099511628211ull;
+        }
+    };
+    for (PCWSTR name : kManagedNames) {
+        const SavedValue* value = FindValue(managed, name);
+        const uint32_t type = value ? value->type : REG_NONE;
+        const uint32_t size = value ? static_cast<uint32_t>(value->data.size()) : 0;
+        mix(&type, sizeof(type));
+        mix(&size, sizeof(size));
+        if (size) {
+            mix(value->data.data(), size);
+        }
+    }
+
+    wchar_t text[17];
+    swprintf_s(text, L"%016llx", static_cast<unsigned long long>(hash));
+    return text;
+}
+
+std::wstring WrittenSignature() {
+    wchar_t text[32] = L"";
+    Wh_GetStringValue(StorageName(kWrittenName).c_str(), text, ARRAYSIZE(text));
+    return text;
+}
+
+bool BackupComplete() {
+    return Wh_GetIntValue(StorageName(kCompleteName).c_str(), 0) == 1;
+}
+
+void ClearBackup() {
+    for (PCWSTR name : kManagedNames) {
+        Wh_DeleteValue(StorageName(name).c_str());
+    }
+    Wh_DeleteValue(StorageName(kCompleteName).c_str());
+    Wh_DeleteValue(StorageName(kWrittenName).c_str());
+}
+
+// Saves the managed values. kCompleteName is set last: a copy without it was cut short
+// before any change of the key, so it is made again. Returns false if saving failed.
+bool SaveBackup(const std::vector<SavedValue>& managed) {
+    ClearBackup();
+    for (PCWSTR name : kManagedNames) {
+        const SavedValue* value = FindValue(managed, name);
+        std::vector<BYTE> blob(sizeof(DWORD) + (value ? value->data.size() : 0));
+        const DWORD type = value ? value->type : REG_NONE;
+        memcpy(blob.data(), &type, sizeof(type));
+        if (value && !value->data.empty()) {
+            memcpy(blob.data() + sizeof(type), value->data.data(), value->data.size());
+        }
+        if (blob.size() > kMaxSavedBytes ||
+            !Wh_SetBinaryValue(StorageName(name).c_str(), blob.data(), blob.size())) {
+            Wh_Log(L"Cannot save the value \"%s\"", name);
+            ClearBackup();
+            return false;
+        }
+    }
+    return Wh_SetIntValue(StorageName(kCompleteName).c_str(), 1) != FALSE;
+}
+
+// Makes sure the user's own values are saved before the mod changes the key. A complete
+// copy is kept while the key still holds what the mod wrote: after a restart in dark mode
+// the current values are the mod's own and must not replace it. If the key holds something
+// else, the user or a Windows theme changed it since, and the current values are saved
+// as the new copy.
+bool EnsureBackup(const std::vector<SavedValue>& current) {
+    if (BackupComplete()) {
+        if (Signature(current) == WrittenSignature()) {
+            return true;
+        }
+        Wh_Log(L"The cursor values were changed since the mod wrote them; saving them as the user's own");
+    }
+    return SaveBackup(current);
+}
+
+// Writes the saved values back to the key. Returns false if one could not be restored.
+bool WriteBackupToRegistry() {
+    HKEY cursors = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCursorsKey, 0, KEY_SET_VALUE, &cursors) != ERROR_SUCCESS) {
+        return false;
+    }
+
+    bool ok = true;
+    std::vector<BYTE> blob(kMaxSavedBytes);
+    for (PCWSTR name : kManagedNames) {
+        const size_t size = Wh_GetBinaryValue(StorageName(name).c_str(), blob.data(), blob.size());
+        if (size < sizeof(DWORD)) {
+            ok = false;
+            continue;
+        }
+
+        DWORD type = REG_NONE;
+        memcpy(&type, blob.data(), sizeof(type));
+        if (type == REG_NONE) {
+            RegDeleteValueW(cursors, name);  // The user had no such value.
+        } else {
+            ok = SetValue(cursors, name, type, blob.data() + sizeof(type),
+                          static_cast<DWORD>(size - sizeof(type))) && ok;
+        }
+    }
+    RegCloseKey(cursors);
     return ok;
 }
 
-// Puts the user's own values of the scheme back (see IsManagedValue), deletes the saved copy and reloads the cursors.
-// Without a saved copy the cursors are only reloaded: they are the user's own.
-void RestoreOriginal() {
-    if (BackupExists()) {
-        HKEY backup = nullptr;
-        HKEY cursors = nullptr;
-        std::vector<SavedValue> saved;
+// Puts the user's own values back, deletes the saved copy and reloads the cursors. If the
+// key no longer holds what the mod wrote, the user or a Windows theme changed it since;
+// those values are kept and the saved copy is dropped (unless force is set, which is for
+// undoing a write that failed halfway). Without a saved copy the cursors are only
+// reloaded: they are the user's own.
+void RestoreOriginal(bool force = false) {
+    if (BackupComplete()) {
         std::vector<SavedValue> current;
-        bool restored = false;
-
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, kBackupKey, 0, KEY_QUERY_VALUE, &backup) == ERROR_SUCCESS) {
-            const bool readSaved = ReadValues(backup, saved);
-            RegCloseKey(backup);
-
-            if (readSaved && RegOpenKeyExW(HKEY_CURRENT_USER, kCursorsKey, 0,
-                                           KEY_QUERY_VALUE | KEY_SET_VALUE, &cursors) == ERROR_SUCCESS) {
-                restored = true;
-                for (const SavedValue& value : saved) {
-                    if (_wcsicmp(value.name.c_str(), kBackupComplete) == 0) {
-                        continue;
-                    }
-                    restored = SetValue(cursors, value.name, value.type, value.data.data(),
-                                        static_cast<DWORD>(value.data.size())) && restored;
-                }
-
-                // Values the mod wrote that the user's own set did not have.
-                if (ReadValues(cursors, current)) {
-                    for (const SavedValue& value : current) {
-                        if (!IsManagedValue(value.name)) {
-                            continue;
-                        }
-                        const bool known = std::any_of(saved.begin(), saved.end(), [&](const SavedValue& s) {
-                            return _wcsicmp(s.name.c_str(), value.name.c_str()) == 0;
-                        });
-                        if (!known) {
-                            RegDeleteValueW(cursors, value.name.c_str());
-                        }
-                    }
-                }
-                RegCloseKey(cursors);
-            }
-        }
-
-        if (restored) {
-            RegDeleteKeyW(HKEY_CURRENT_USER, kBackupKey);
-            RegDeleteKeyW(HKEY_CURRENT_USER, kBackupParentKey);  // Fails if not empty: fine.
+        if (!ReadManagedValues(current)) {
+            Wh_Log(L"Cannot read the cursor values; the saved copy is kept");
+        } else if (!force && Signature(current) != WrittenSignature()) {
+            Wh_Log(L"The cursor values were changed since the mod wrote them; keeping them");
+            ClearBackup();
+        } else if (WriteBackupToRegistry()) {
+            ClearBackup();
         } else {
-            Wh_Log(L"Cannot restore the saved cursor values; the copy is kept");
+            Wh_Log(L"Cannot restore the saved cursor values; the saved copy is kept");
         }
     }
     ReloadCursors();
@@ -382,7 +484,9 @@ void ApplyScheme(const std::wstring& schemeName) {
         RestoreOriginal();
         return;
     }
-    if (!EnsureBackup()) {
+
+    std::vector<SavedValue> current;
+    if (!ReadManagedValues(current) || !EnsureBackup(current)) {
         Wh_Log(L"Cursors not changed: the current values could not be saved");
         return;
     }
@@ -393,17 +497,29 @@ void ApplyScheme(const std::wstring& schemeName) {
         return;
     }
 
-    for (size_t i = 0; i < ARRAYSIZE(kRoleNames); i++) {
+    bool ok = true;
+    for (size_t i = 0; i < kRoleCount; i++) {
         // A role the scheme does not list is empty, which shows the Windows default cursor.
         const std::wstring path = i < scheme.paths.size() ? scheme.paths[i] : std::wstring();
-        SetValue(cursors, kRoleNames[i], REG_EXPAND_SZ, reinterpret_cast<const BYTE*>(path.c_str()),
-                 static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)));
+        ok = SetValue(cursors, kRoleNames[i], REG_EXPAND_SZ, reinterpret_cast<const BYTE*>(path.c_str()),
+                      static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t))) && ok;
     }
-    SetValue(cursors, L"", REG_SZ, reinterpret_cast<const BYTE*>(scheme.name.c_str()),
-             static_cast<DWORD>((scheme.name.size() + 1) * sizeof(wchar_t)));
-    SetValue(cursors, L"Scheme Source", REG_DWORD, reinterpret_cast<const BYTE*>(&scheme.source),
-             sizeof(scheme.source));
+    ok = SetValue(cursors, L"", REG_SZ, reinterpret_cast<const BYTE*>(scheme.name.c_str()),
+                  static_cast<DWORD>((scheme.name.size() + 1) * sizeof(wchar_t))) && ok;
+    ok = SetValue(cursors, L"Scheme Source", REG_DWORD, reinterpret_cast<const BYTE*>(&scheme.source),
+                  sizeof(scheme.source)) && ok;
     RegCloseKey(cursors);
+
+    // Remember what the key holds now, to tell later whether something else changed it.
+    std::vector<SavedValue> written;
+    ok = ok && ReadManagedValues(written) &&
+         Wh_SetStringValue(StorageName(kWrittenName).c_str(), Signature(written).c_str());
+    if (!ok) {
+        // Do not leave a mix of both schemes.
+        Wh_Log(L"Cannot write the scheme; bringing back the user's own cursors");
+        RestoreOriginal(true);
+        return;
+    }
 
     ReloadCursors();
 }
@@ -494,6 +610,16 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
 }  // namespace
 
 BOOL WhTool_ModInit() {
+    if (!InitUserSid()) {
+        Wh_Log(L"Cannot read the user's SID (error %lu)", GetLastError());
+        return FALSE;
+    }
+
+    // Values that version 0.5.1 wrote to the mod storage.
+    Wh_DeleteValue(L"lastStart");
+    Wh_DeleteValue(L"lastRepair");
+    Wh_DeleteValue(L"repairCount");
+
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         ReadSettings();
