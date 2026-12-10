@@ -2,7 +2,7 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.4.0
+// @version         1.5.0
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
@@ -33,6 +33,7 @@ Brings color and readability to code and data files based on file type.
 - `Supported languages`: C/C++, C#, CSS, Go, HTML, Java, JavaScript/TypeScript, JSON, Python, Rust, XML, and more soon.
 - `Indent guides`: Draws faint vertical lines inside indentation based on each file's indent size.
 - `Saved files only`: Relies on the file extension to detect the language, so unsaved tabs remain plain text.
+- `Custom colors`: Lets you set every syntax color in the mod settings (click [here](https://github.com/armaninyow/Notepad-Pro) for presets).
 
 ## Preview
 
@@ -75,7 +76,7 @@ Adds a high-level visual overview of your file alongside the scrollbar.
 
 ![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP3.png)
 
-![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP5.png)
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP7.png)
 
 ## Status Bar
 
@@ -215,6 +216,252 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
     Leave a shortcut empty to turn it off.
 
     Use Ctrl, Shift, Alt or Win with a key, and separate two-step shortcuts such as Ctrl+K Ctrl+X with a space.
+- SyntaxColors:
+  - Dark:
+    - Default: "#EDEDED"
+      $name: Default
+      $description: Hex color for plain text.
+    - Keyword: "#CC7BF4"
+      $name: Keyword
+      $description: Hex color for keywords.
+    - Type: "#FBAD60"
+      $name: Type
+      $description: Hex color for type names.
+    - String: "#9BE963"
+      $name: String
+      $description: Hex color for string contents.
+    - Comment: "#818898"
+      $name: Comment
+      $description: Hex color for comments.
+    - Number: "#5EEDED"
+      $name: Number
+      $description: Hex color for numeric literals.
+    - Preprocessor: "#CC7BF4"
+      $name: Preprocessor
+      $description: Hex color for preprocessor directives and imports.
+    - Constant: "#5EEDED"
+      $name: Constant
+      $description: Hex color for constants and literal values.
+    - DeclarationKeyword: "#CC7BF4"
+      $name: Declaration Keyword
+      $description: Hex color for declaration keywords.
+    - ControlKeyword: "#CC7BF4"
+      $name: Control Keyword
+      $description: Hex color for control-flow keywords.
+    - Modifier: "#CC7BF4"
+      $name: Modifier
+      $description: Hex color for modifiers such as public, static, and const.
+    - PrimitiveType: "#CC7BF4"
+      $name: Primitive Type
+      $description: Hex color for primitive type names.
+    - ClassName: "#FBAD60"
+      $name: Class Name
+      $description: Hex color for class, interface, enum, and namespace names.
+    - InheritedClass: "#FBAD60"
+      $name: Inherited Class
+      $description: Hex color for inherited class names.
+    - MethodDeclaration: "#70B8FF"
+      $name: Method Declaration
+      $description: Hex color for declared function and method names.
+    - MethodCall: "#70B8FF"
+      $name: Method Call
+      $description: Hex color for called function and method names.
+    - AnnotationAt: "#D3D7DE"
+      $name: Annotation At Sign
+      $description: Hex color for the at sign of annotations and decorators.
+    - AnnotationName: "#70B8FF"
+      $name: Annotation Name
+      $description: Hex color for annotation and decorator names.
+    - ThisSuper: "#CC7BF4"
+      $name: This and Super
+      $description: Hex color for this, super, self, and cls.
+    - Escape: "#5EEDED"
+      $name: Escape
+      $description: Hex color for string escape sequences.
+    - TextBlock: "#9BE963"
+      $name: Text Block
+      $description: Hex color for text blocks and docstring contents.
+    - CharLiteral: "#9BE963"
+      $name: Character Literal
+      $description: Hex color for character literals.
+    - StringQuote: "#9BE963"
+      $name: String Quote
+      $description: Hex color for string delimiters.
+    - Parameter: "#F7AB5F"
+      $name: Parameter
+      $description: Hex color for parameter names.
+    - DocTag: "#CC7BF4"
+      $name: Doc Tag
+      $description: Hex color for doc-comment tags.
+    - DocParam: "#818898"
+      $name: Doc Param
+      $description: Hex color for doc-comment parameter names.
+    - DocRef: "#818898"
+      $name: Doc Reference
+      $description: Hex color for doc-comment references.
+    - Operator: "#EDEDED"
+      $name: Operator
+      $description: Hex color for operators.
+    - Separator: "#EDEDED"
+      $name: Separator
+      $description: Hex color for separators and terminators such as commas and semicolons.
+    - Key: "#F47B85"
+      $name: Key
+      $description: Hex color for object and JSON keys.
+    - Tag: "#F47B85"
+      $name: Tag
+      $description: Hex color for HTML and XML tag names and CSS element selectors.
+    - Attribute: "#F07580"
+      $name: Attribute
+      $description: Hex color for HTML and XML attribute names and CSS class and id selectors.
+    - Invalid: "#F47B85"
+      $name: Invalid
+      $description: Hex color for unknown and unterminated tokens.
+    - Accessor: "#EDEDED"
+      $name: Accessor
+      $description: Hex color for member access punctuation such as a dot, an arrow, or a double colon.
+    - LibraryConstant: "#5EEDED"
+      $name: Library Constant
+      $description: Hex color for library and predefined constants.
+    - Property: "#F47B85"
+      $name: Property
+      $description: Hex color for CSS property names.
+    - Entity: "#5EEDED"
+      $name: Entity
+      $description: Hex color for HTML and XML entity references and CSS color values.
+    - Punctuation: "#D3D7DE"
+      $name: Punctuation
+      $description: Hex color for tag brackets and other punctuation delimiters.
+    - Section: "#EDEDED"
+      $name: Section
+      $description: Hex color for bracket delimiters.
+    $name: Dark Mode
+    $description: Syntax highlighting colors used while Windows is in dark mode.
+  - Light:
+    - Default: "#1A1A1A"
+      $name: Default
+      $description: Hex color for plain text.
+    - Keyword: "#8100C2"
+      $name: Keyword
+      $description: Hex color for keywords.
+    - Type: "#B34A00"
+      $name: Type
+      $description: Hex color for type names.
+    - String: "#008000"
+      $name: String
+      $description: Hex color for string contents.
+    - Comment: "#6E7687"
+      $name: Comment
+      $description: Hex color for comments.
+    - Number: "#008080"
+      $name: Number
+      $description: Hex color for numeric literals.
+    - Preprocessor: "#8100C2"
+      $name: Preprocessor
+      $description: Hex color for preprocessor directives and imports.
+    - Constant: "#008080"
+      $name: Constant
+      $description: Hex color for constants and literal values.
+    - DeclarationKeyword: "#8100C2"
+      $name: Declaration Keyword
+      $description: Hex color for declaration keywords.
+    - ControlKeyword: "#8100C2"
+      $name: Control Keyword
+      $description: Hex color for control-flow keywords.
+    - Modifier: "#8100C2"
+      $name: Modifier
+      $description: Hex color for modifiers such as public, static, and const.
+    - PrimitiveType: "#8100C2"
+      $name: Primitive Type
+      $description: Hex color for primitive type names.
+    - ClassName: "#B34A00"
+      $name: Class Name
+      $description: Hex color for class, interface, enum, and namespace names.
+    - InheritedClass: "#B34A00"
+      $name: Inherited Class
+      $description: Hex color for inherited class names.
+    - MethodDeclaration: "#0051C2"
+      $name: Method Declaration
+      $description: Hex color for declared function and method names.
+    - MethodCall: "#0051C2"
+      $name: Method Call
+      $description: Hex color for called function and method names.
+    - AnnotationAt: "#2B303B"
+      $name: Annotation At Sign
+      $description: Hex color for the at sign of annotations and decorators.
+    - AnnotationName: "#0051C2"
+      $name: Annotation Name
+      $description: Hex color for annotation and decorator names.
+    - ThisSuper: "#8100C2"
+      $name: This and Super
+      $description: Hex color for this, super, self, and cls.
+    - Escape: "#008080"
+      $name: Escape
+      $description: Hex color for string escape sequences.
+    - TextBlock: "#008000"
+      $name: Text Block
+      $description: Hex color for text blocks and docstring contents.
+    - CharLiteral: "#008000"
+      $name: Character Literal
+      $description: Hex color for character literals.
+    - StringQuote: "#008000"
+      $name: String Quote
+      $description: Hex color for string delimiters.
+    - Parameter: "#B84F05"
+      $name: Parameter
+      $description: Hex color for parameter names.
+    - DocTag: "#8100C2"
+      $name: Doc Tag
+      $description: Hex color for doc-comment tags.
+    - DocParam: "#6E7687"
+      $name: Doc Param
+      $description: Hex color for doc-comment parameter names.
+    - DocRef: "#6E7687"
+      $name: Doc Reference
+      $description: Hex color for doc-comment references.
+    - Operator: "#1A1A1A"
+      $name: Operator
+      $description: Hex color for operators.
+    - Separator: "#1A1A1A"
+      $name: Separator
+      $description: Hex color for separators and terminators such as commas and semicolons.
+    - Key: "#B80A18"
+      $name: Key
+      $description: Hex color for object and JSON keys.
+    - Tag: "#B80A18"
+      $name: Tag
+      $description: Hex color for HTML and XML tag names and CSS element selectors.
+    - Attribute: "#BD0F1E"
+      $name: Attribute
+      $description: Hex color for HTML and XML attribute names and CSS class and id selectors.
+    - Invalid: "#B80A18"
+      $name: Invalid
+      $description: Hex color for unknown and unterminated tokens.
+    - Accessor: "#1A1A1A"
+      $name: Accessor
+      $description: Hex color for member access punctuation such as a dot, an arrow, or a double colon.
+    - LibraryConstant: "#008080"
+      $name: Library Constant
+      $description: Hex color for library and predefined constants.
+    - Property: "#B80A18"
+      $name: Property
+      $description: Hex color for CSS property names.
+    - Entity: "#008080"
+      $name: Entity
+      $description: Hex color for HTML and XML entity references and CSS color values.
+    - Punctuation: "#2B303B"
+      $name: Punctuation
+      $description: Hex color for tag brackets and other punctuation delimiters.
+    - Section: "#1A1A1A"
+      $name: Section
+      $description: Hex color for bracket delimiters.
+    $name: Light Mode
+    $description: Syntax highlighting colors used while Windows is in light mode.
+  $name: Syntax Highlight Colors
+  $description: >-
+    Hex colors for each syntax highlighting class.
+
+    Use #RRGGBB. A value that is empty or not valid falls back to its default.
 */
 // ==/WindhawkModSettings==
 
@@ -263,6 +510,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Documents.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <objidl.h>
 #include <oaidl.h>
@@ -322,66 +570,66 @@ struct ICoreWebView2Frame : IUnknown {};
 typedef
 enum COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT
     {
-        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG	= 0,
-        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG	= ( COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG + 1 ) 
-    } 	COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT;
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG = 0,
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG  = ( COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG + 1 ) 
+    }   COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT;
 
 typedef
 enum COREWEBVIEW2_MOVE_FOCUS_REASON
     {
-        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC	= 0,
-        COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC + 1 ) ,
-        COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT + 1 ) 
-    } 	COREWEBVIEW2_MOVE_FOCUS_REASON;
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC = 0,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT = ( COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC + 1 ) ,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS = ( COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT + 1 ) 
+    }   COREWEBVIEW2_MOVE_FOCUS_REASON;
 
 typedef
 enum COREWEBVIEW2_PERMISSION_KIND
     {
-        COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION	= 0,
-        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE	= ( COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_CAMERA	= ( COREWEBVIEW2_PERMISSION_KIND_MICROPHONE + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION	= ( COREWEBVIEW2_PERMISSION_KIND_CAMERA + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS	= ( COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS	= ( COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ	= ( COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS	= ( COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE	= ( COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY	= ( COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS	= ( COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES	= ( COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT	= ( COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES + 1 ) ,
-        COREWEBVIEW2_PERMISSION_KIND_PERSISTENT_STORAGE	= ( COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT + 1 ) 
-    } 	COREWEBVIEW2_PERMISSION_KIND;
+        COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION = 0,
+        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE = ( COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CAMERA = ( COREWEBVIEW2_PERMISSION_KIND_MICROPHONE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION  = ( COREWEBVIEW2_PERMISSION_KIND_CAMERA + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS  = ( COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS  = ( COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ = ( COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS = ( COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE  = ( COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY = ( COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS  = ( COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES = ( COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT  = ( COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_PERSISTENT_STORAGE = ( COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT + 1 ) 
+    }   COREWEBVIEW2_PERMISSION_KIND;
 
 typedef
 enum COREWEBVIEW2_PERMISSION_STATE
     {
-        COREWEBVIEW2_PERMISSION_STATE_DEFAULT	= 0,
-        COREWEBVIEW2_PERMISSION_STATE_ALLOW	= ( COREWEBVIEW2_PERMISSION_STATE_DEFAULT + 1 ) ,
-        COREWEBVIEW2_PERMISSION_STATE_DENY	= ( COREWEBVIEW2_PERMISSION_STATE_ALLOW + 1 ) 
-    } 	COREWEBVIEW2_PERMISSION_STATE;
+        COREWEBVIEW2_PERMISSION_STATE_DEFAULT = 0,
+        COREWEBVIEW2_PERMISSION_STATE_ALLOW = ( COREWEBVIEW2_PERMISSION_STATE_DEFAULT + 1 ) ,
+        COREWEBVIEW2_PERMISSION_STATE_DENY  = ( COREWEBVIEW2_PERMISSION_STATE_ALLOW + 1 ) 
+    }   COREWEBVIEW2_PERMISSION_STATE;
 
 typedef
 enum COREWEBVIEW2_WEB_RESOURCE_CONTEXT
     {
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL	= 0,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING + 1 ) ,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT + 1 ) 
-    } 	COREWEBVIEW2_WEB_RESOURCE_CONTEXT;
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL = 0,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT  = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER = ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT + 1 ) 
+    }   COREWEBVIEW2_WEB_RESOURCE_CONTEXT;
 
 typedef struct COREWEBVIEW2_COLOR
     {
@@ -389,7 +637,7 @@ typedef struct COREWEBVIEW2_COLOR
     BYTE R;
     BYTE G;
     BYTE B;
-    } 	COREWEBVIEW2_COLOR;
+    }   COREWEBVIEW2_COLOR;
 
     MIDL_INTERFACE("76eceacb-0462-4d94-ac83-423a6793775e")
     ICoreWebView2 : public IUnknown
@@ -1009,6 +1257,7 @@ constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;
 constexpr UINT_PTR kFdTreeSubclassId = 0x4E505247;
 constexpr UINT kSysCmdId = 0xA1F0;
 constexpr UINT_PTR kTickTimer = 1;
+constexpr UINT_PTR kMenuTimer = 0x4D02;
 static constexpr UINT_PTR kMcTimer = 0x4D01;
 constexpr UINT kTickFastMs = 16;
 constexpr UINT kTickSlowMs = 250;
@@ -1032,6 +1281,7 @@ constexpr UINT kSysCmdHlNoneId = 0xA220;
 constexpr UINT kSysCmdHlUnderlineId = 0xA230;
 constexpr UINT kSysCmdHlBoldId = 0xA240;
 constexpr UINT kSysCmdHlBothId = 0xA250;
+constexpr UINT kSysCmdHlFillId = 0xA2D0;
 constexpr UINT kSysCmdMmBarId = 0xA260;
 constexpr UINT kSysCmdMmLineId = 0xA270;
 constexpr UINT kSysCmdMmPercentId = 0xA280;
@@ -1503,6 +1753,7 @@ struct EditorCtx {
 struct TopCtx {
     HWND hwnd = nullptr;
     bool iconic = false;
+    ULONGLONG menuUntil = 0;
     HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr, more = nullptr;
     HMENU sc = nullptr;
 };
@@ -1894,8 +2145,51 @@ enum SynClass : uint8_t {
     kcOperator,
     kcSeparator,
     kcKey,
+    kcTag,
+    kcAttribute,
+    kcInvalid,
+    kcAccessor,
+    kcLibraryConst,
+    kcProperty,
+    kcEntity,
+    kcPunctuation,
+    kcSection,
     kcCount
 };
+
+static const WCHAR* const kSynClassKeys[kcCount] = {
+    L"Default", L"Keyword", L"Type", L"String", L"Comment", L"Number",
+    L"Preprocessor", L"Constant", L"DeclarationKeyword", L"ControlKeyword", L"Modifier",
+    L"PrimitiveType", L"ClassName", L"InheritedClass", L"MethodDeclaration", L"MethodCall",
+    L"AnnotationAt", L"AnnotationName", L"ThisSuper", L"Escape", L"TextBlock",
+    L"CharLiteral", L"StringQuote", L"Parameter", L"DocTag", L"DocParam", L"DocRef",
+    L"Operator", L"Separator", L"Key",
+    L"Tag", L"Attribute", L"Invalid", L"Accessor", L"LibraryConstant", L"Property",
+    L"Entity", L"Punctuation", L"Section",
+};
+
+static constexpr uint32_t kSynDarkDefaults[kcCount] = {
+    0xEDEDED, 0xCC7BF4, 0xFBAD60, 0x9BE963, 0x818898, 0x5EEDED,
+    0xCC7BF4, 0x5EEDED, 0xCC7BF4, 0xCC7BF4, 0xCC7BF4, 0xCC7BF4,
+    0xFBAD60, 0xFBAD60, 0x70B8FF, 0x70B8FF, 0xD3D7DE, 0x70B8FF,
+    0xCC7BF4, 0x5EEDED, 0x9BE963, 0x9BE963, 0x9BE963, 0xF7AB5F,
+    0xCC7BF4, 0x818898, 0x818898, 0xEDEDED, 0xEDEDED, 0xF47B85,
+    0xF47B85, 0xF07580, 0xF47B85, 0xEDEDED, 0x5EEDED, 0xF47B85,
+    0x5EEDED, 0xD3D7DE, 0xEDEDED,
+};
+
+static constexpr uint32_t kSynLightDefaults[kcCount] = {
+    0x1A1A1A, 0x8100C2, 0xB34A00, 0x008000, 0x6E7687, 0x008080,
+    0x8100C2, 0x008080, 0x8100C2, 0x8100C2, 0x8100C2, 0x8100C2,
+    0xB34A00, 0xB34A00, 0x0051C2, 0x0051C2, 0x2B303B, 0x0051C2,
+    0x8100C2, 0x008080, 0x008000, 0x008000, 0x008000, 0xB84F05,
+    0x8100C2, 0x6E7687, 0x6E7687, 0x1A1A1A, 0x1A1A1A, 0xB80A18,
+    0xB80A18, 0xBD0F1E, 0xB80A18, 0x1A1A1A, 0x008080, 0xB80A18,
+    0x008080, 0x2B303B, 0x1A1A1A,
+};
+
+std::atomic<uint32_t> g_synDark[kcCount];
+std::atomic<uint32_t> g_synLight[kcCount];
 
 constexpr size_t kSyntaxMaxChars = 3000000;
 
@@ -1912,7 +2206,8 @@ enum LangFlags {
     fCss = 256,
     fHtml = 512,
     fRust = 1024,
-    fGo = 2048
+    fGo = 2048,
+    fC = 4096
 };
 
 struct LangCfg {
@@ -1933,7 +2228,8 @@ static void BuildSet(std::unordered_set<std::wstring_view>& s, const WCHAR* list
 
 static std::vector<LangCfg> BuildLangs() {
     std::vector<LangCfg> v;
-    v.push_back({L"c h cpp cc cxx c++ hpp hh hxx h++ ino cu cuh", fCpp});
+    v.push_back({L"h cpp cc cxx c++ hpp hh hxx h++ ino cu cuh", fCpp});
+    v.push_back({L"c", fCpp | fC});
     v.push_back({L"java", fJava});
     v.push_back({L"cs csx", fCSharp});
     v.push_back({L"js jsx mjs cjs", fJs});
@@ -2042,7 +2338,11 @@ static void JavaDocTags(const std::wstring& t, size_t a, size_t b, std::vector<u
             while (q < e && IsIdPart(t[q])) q++;
             const std::wstring_view name(t.data() + k + 2, q - k - 2);
             if (name.empty()) continue;
-            paint(k, q, kcDocTag);
+            paint(k, k + 1, kcPunctuation);
+            paint(k + 1, q, kcDocTag);
+            size_t cb = q;
+            while (cb < e && t[cb] != L'}') cb++;
+            if (cb < e) paint(cb, cb + 1, kcPunctuation);
             size_t next = q;
             if (JwIs(name, L"link") || JwIs(name, L"linkplain") || JwIs(name, L"value") ||
                 JwIs(name, L"inheritDoc")) {
@@ -2119,6 +2419,8 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
     bool inheritMode = false;
     bool importMode = false;
     bool recordDecl = false;
+    int genDepth = 0;
+    int ternDepth = 0;
 
     auto clear = [&] {
         prevPunct = 0;
@@ -2130,6 +2432,35 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
     };
     auto spacedOp = [&](size_t p) {
         return (p == 0 || opEdge(t[p - 1])) && (p + 1 >= n || opEdge(t[p + 1]));
+    };
+    auto allCaps = [](const std::wstring_view& w) {
+        bool any = false;
+        for (const WCHAR c : w) {
+            if (c >= L'A' && c <= L'Z') {
+                any = true;
+            } else if (!(c >= L'0' && c <= L'9') && c != L'_') {
+                return false;
+            }
+        }
+        return any;
+    };
+    auto genericAt = [&](size_t p) {
+        size_t b = p;
+        while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+        if (b == 0 || !IsIdPart(t[b - 1])) return false;
+        int d = 0;
+        for (size_t q = p; q < n; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L'\r' || d2 == L'\n' || d2 == L';' || d2 == L'{' || d2 == L'"' ||
+                d2 == L'\'')
+                return false;
+            if (d2 == L'<') d++;
+            else if (d2 == L'>') {
+                d--;
+                if (d == 0) return true;
+            }
+        }
+        return false;
     };
 
     while (i < n) {
@@ -2305,7 +2636,16 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
                 }
                 break;
             }
-            fill(i, e, kcNumber);
+            size_t suf = e;
+            if (suf > i + 1) {
+                const WCHAR d = t[suf - 1];
+                const bool ok = hex ? (d == L'L' || d == L'l' || d == L'u' || d == L'U')
+                                    : (d == L'L' || d == L'l' || d == L'f' || d == L'F' ||
+                                       d == L'd' || d == L'D');
+                if (ok) suf--;
+            }
+            fill(i, suf, kcNumber);
+            if (suf < e) fill(suf, e, kcKeyword);
             i = e;
             clear();
             continue;
@@ -2442,11 +2782,11 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
                     k = kcClassName;
                     if (wasRecord && nextIs(e, L'(')) pendingParams = true;
                 } else if (paramDepth > 0 && paramEnd) {
-                    k = kcParam;
+                    k = JavaUpper(w[0]) ? kcMethodCall : kcParam;
                 } else if (annotDepth > 0 && q < n && t[q] == L'=') {
                     k = kcParam;
                 } else if (inheritMode) {
-                    k = kcInherit;
+                    k = genDepth > 0 ? kcType : kcInherit;
                     typeLike = true;
                 } else if (nextParen) {
                     if (afterDot) {
@@ -2466,6 +2806,10 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
                         k = kcMethodCall;
                     }
                 } else if (importMode && q < n && t[q] == L';') {
+                    k = kcClassName;
+                } else if (afterDot && allCaps(w)) {
+                    k = kcLibraryConst;
+                } else if (allCaps(w)) {
                     k = kcClassName;
                 } else if (JavaUpper(w[0])) {
                     k = kcType;
@@ -2543,8 +2887,42 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
             continue;
         }
         if (c == L'.') {
+            fill(i, i + 1, kcAccessor);
             clear();
             prevDot = true;
+            i++;
+            continue;
+        }
+        if (c == L'[') {
+            if (paramDepth > 0) fill(i, i + 1, kcConst);
+            clear();
+            prevPunct = c;
+            i++;
+            continue;
+        }
+        if (c == L':' && ternDepth > 0) {
+            fill(i, i + 1, kcOperator);
+            ternDepth--;
+            clear();
+            prevPunct = c;
+            i++;
+            continue;
+        }
+        if (c == L'<' && (genDepth > 0 || genericAt(i))) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth++;
+            clear();
+            prevPunct = c;
+            prevTypeLike = true;
+            i++;
+            continue;
+        }
+        if (c == L'>' && genDepth > 0) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth--;
+            clear();
+            prevPunct = c;
+            prevTypeLike = true;
             i++;
             continue;
         }
@@ -2575,6 +2953,10 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
             case L'*': case L'/': case L'%': case L'&': case L'|': case L'^':
                 len = (d1 == L'=' || ((c == L'&' || c == L'|') && d1 == c)) ? 2 : 1;
                 break;
+            case L'?':
+                len = 1;
+                if (genDepth == 0) ternDepth++;
+                break;
             case L'~': len = 1; break;
             default: break;
             }
@@ -2595,6 +2977,7 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
         }
         if (c == L'>' || c == L']') {
             if (c == L'>' && !nextIs(i + 1, L',')) inheritMode = false;
+            if (c == L']' && paramDepth > 0) fill(i, i + 1, kcConst);
             clear();
             prevTypeLike = true;
             prevPunct = c;
@@ -2611,7 +2994,7 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
 
 struct CppWords {
     std::unordered_set<std::wstring_view> control, decl, modifier, primitive, type, literal,
-        opword, misc;
+        opword, misc, libConst;
 };
 
 static CppWords BuildCppWords() {
@@ -2635,8 +3018,8 @@ static CppWords BuildCppWords() {
                      L"LPCWSTR LPSTR LPVOID LPWSTR LRESULT PSTR PVOID QWORD SHORT SIZE_T SSIZE_T "
                      L"TCHAR UCHAR UINT UINT8 UINT16 UINT32 UINT64 ULONG ULONGLONG ULONG_PTR USHORT "
                      L"VOID WCHAR WINAPI WORD WPARAM");
-    BuildSet(w.literal, L"true false TRUE FALSE NULL nullptr __func__ __FILE__ __FUNCTION__ "
-                        L"__LINE__");
+    BuildSet(w.literal, L"true false nullptr");
+    BuildSet(w.libConst, L"TRUE FALSE NULL __func__ __FILE__ __FUNCTION__ __LINE__");
     BuildSet(w.opword, L"sizeof alignof _Alignof _Countof _Generic static_assert _Static_assert "
                        L"const_cast dynamic_cast static_cast reinterpret_cast and and_eq bitand "
                        L"bitor compl not not_eq or or_eq xor xor_eq");
@@ -2653,7 +3036,7 @@ static bool SameWord(const std::wstring_view& a, const std::wstring_view& b) {
     return a.size() == b.size() && (a.empty() || wcsncmp(a.data(), b.data(), a.size()) == 0);
 }
 
-static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
+static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls, bool cMode = false) {
     const size_t n = t.size();
     cls.assign(n, kcDefault);
     const CppWords& W = CppWordList();
@@ -2699,6 +3082,18 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
     bool pendingParams = false;
     int parenDepth = 0;
     int paramDepth = 0;
+    int braceDepth = 0;
+    int enumDepth = 0;
+    int ternDepth = 0;
+    bool enumPending = false;
+    bool typedefDecl = false;
+    bool afterBrace = false;
+    bool classHead = false;
+    bool inBaseList = false;
+    bool accessSpec = false;
+    int genDepth = 0;
+    bool ctorInit = false;
+    bool prevNamespace = false;
     std::wstring_view qualifier;
 
     auto reset = [&] {
@@ -2712,6 +3107,24 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
     };
     auto spacedOp = [&](size_t p, size_t len) {
         return (p == 0 || opEdge(t[p - 1])) && (p + len >= n || opEdge(t[p + len]));
+    };
+    auto genericAt = [&](size_t p) {
+        size_t b = p;
+        while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+        if (b == 0 || !IsIdPart(t[b - 1])) return false;
+        int d = 0;
+        for (size_t q = p; q < n; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L'\r' || d2 == L'\n' || d2 == L';' || d2 == L'{' || d2 == L'"' ||
+                d2 == L'\'')
+                return false;
+            if (d2 == L'<') d++;
+            else if (d2 == L'>') {
+                d--;
+                if (d == 0) return true;
+            }
+        }
+        return false;
     };
 
     while (i < n) {
@@ -2759,7 +3172,34 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                     while (q < n && t[q] != L'>' && t[q] != L'\r' && t[q] != L'\n') q++;
                     if (q < n && t[q] == L'>') {
                         fill(p, q + 1, kcString);
+                        fill(p, p + 1, kcPunctuation);
+                        fill(q, q + 1, kcPunctuation);
                         e = q + 1;
+                    }
+                }
+            }
+            if (t.compare(ws, e - ws, L"define") == 0) {
+                size_t p = e;
+                while (p < n && (t[p] == L' ' || t[p] == L'\t')) p++;
+                const size_t ms = p;
+                while (p < n && IsIdPart(t[p])) p++;
+                if (p > ms) {
+                    const bool fn = p < n && t[p] == L'(';
+                    fill(ms, p, fn ? kcMethodDecl : kcClassName);
+                    e = p;
+                    if (fn) {
+                        size_t q = p + 1;
+                        while (q < n && t[q] != L')' && t[q] != L'\r' && t[q] != L'\n') {
+                            if (IsIdStart(t[q])) {
+                                size_t r = q + 1;
+                                while (r < n && IsIdPart(t[r])) r++;
+                                fill(q, r, kcParam);
+                                q = r;
+                            } else {
+                                q++;
+                            }
+                        }
+                        if (q < n && t[q] == L')') e = q + 1;
                     }
                 }
             }
@@ -2800,7 +3240,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                         e++;
                     }
                 }
-                fill(i, e, quote == L'\'' ? kcCharLit : kcString);
+                fill(i, e, kcString);
                 if (sp > i) fill(i, sp, kcPrimitive);
                 fill(sp, sp + 1, kcStringQuote);
                 if (e > sp + 1 && t[e - 1] == quote) fill(e - 1, e, kcStringQuote);
@@ -2812,6 +3252,32 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                             q = r;
                         } else {
                             q++;
+                        }
+                    }
+                    if (quote == L'"') {
+                        for (size_t q = sp + 1; q + 1 < e;) {
+                            if (t[q] != L'%') {
+                                q++;
+                                continue;
+                            }
+                            size_t r = q + 1;
+                            if (r < e && t[r] == L'%') {
+                                fill(q, r + 1, kcEntity);
+                                q = r + 1;
+                                continue;
+                            }
+                            while (r < e && (t[r] == L'-' || t[r] == L'+' || t[r] == L'#' ||
+                                             t[r] == L'0' || t[r] == L' ' || t[r] == L'.' ||
+                                             t[r] == L'*' || (t[r] >= L'1' && t[r] <= L'9'))) r++;
+                            while (r < e && (t[r] == L'h' || t[r] == L'l' || t[r] == L'L' ||
+                                             t[r] == L'z' || t[r] == L'j' || t[r] == L't')) r++;
+                            if (r < e && iswalpha((wint_t)t[r])) {
+                                r++;
+                                fill(q, r, kcEntity);
+                                q = r;
+                            } else {
+                                q++;
+                            }
                         }
                     }
                 }
@@ -2847,7 +3313,16 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 }
                 break;
             }
-            fill(i, e, kcNumber);
+            size_t suf = e;
+            while (suf > i + 1) {
+                const WCHAR d = t[suf - 1];
+                const bool ok = d == L'u' || d == L'U' || d == L'l' || d == L'L' ||
+                                d == L'z' || d == L'Z' || (!hex && (d == L'f' || d == L'F'));
+                if (!ok) break;
+                suf--;
+            }
+            fill(i, suf, kcNumber);
+            if (suf < e) fill(suf, e, kcEntity);
             i = e;
             reset();
             continue;
@@ -2869,28 +3344,54 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
             bool mod = false;
             bool declKw = false;
 
-            if (afterDot) {
+            const bool braceClosed = afterBrace;
+            afterBrace = false;
+            if (prevNamespace) {
+                k = kcClassName;
+                typeLike = true;
+            } else if (enumDepth > 0 && braceDepth == enumDepth) {
+                k = kcClassName;
+            } else if (typedefDecl && braceClosed) {
+                k = kcClassName;
+                typedefDecl = false;
+            } else if (afterDot) {
             } else if (W.control.count(w)) {
                 k = kcControl;
             } else if (W.decl.count(w)) {
                 k = kcDeclKeyword;
                 declKw = true;
+                if (JwIs(w, L"enum")) enumPending = true;
+                if (JwIs(w, L"class") || JwIs(w, L"struct")) classHead = true;
+            } else if (JwIs(w, L"typename")) {
+                k = kcPrimitive;
+                typeLike = true;
             } else if (W.modifier.count(w)) {
                 k = kcModifier;
                 mod = true;
             } else if (W.primitive.count(w)) {
                 k = kcPrimitive;
                 typeLike = true;
+            } else if (afterColon && SameWord(qualifier, L"std")) {
             } else if (W.type.count(w)) {
                 k = kcType;
                 typeLike = true;
+            } else if (inBaseList) {
+                k = kcInherit;
+                typeLike = true;
             } else if (W.literal.count(w)) {
                 k = kcConst;
+            } else if (JwIs(w, L"NULL")) {
+                k = kcConst;
+            } else if (JwIs(w, L"sizeof") || JwIs(w, L"alignof")) {
+                k = kcKeyword;
+            } else if (W.libConst.count(w)) {
+                k = kcLibraryConst;
             } else if (W.opword.count(w)) {
                 k = kcOperator;
             } else if (W.misc.count(w)) {
                 k = kcKeyword;
-            } else if (JwIs(w, L"this")) {
+                if (JwIs(w, L"typedef")) typedefDecl = true;
+            } else if (JwIs(w, L"this") && !cMode) {
                 k = kcThisSuper;
             }
 
@@ -2900,7 +3401,11 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 const bool paramEnd = q < n && (t[q] == L')' || t[q] == L',' ||
                                                 t[q] == L'[' || t[q] == L'=');
                 if (wasDecl) {
+                    if (q < n && (t[q] == L'{' || t[q] == L';' || t[q] == L':'))
+                        k = kcClassName;
+                } else if (typedefDecl && q < n && t[q] == L';') {
                     k = kcClassName;
+                    typedefDecl = false;
                 } else if (paramDepth > 0 && parenDepth == paramDepth && paramEnd) {
                     k = kcParam;
                 } else if (nextParen) {
@@ -2924,6 +3429,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 }
             }
 
+            if (ctorInit && k == kcMethodCall) k = kcDefault;
             if (k != kcDefault) fill(i, e, k);
             i = e;
             prevTypeLike = typeLike;
@@ -2931,6 +3437,9 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
             prevDeclKw = declKw;
             prevOperatorKw = JwIs(w, L"operator");
             prevTemplateKw = JwIs(w, L"template");
+            prevNamespace = JwIs(w, L"namespace");
+            accessSpec = JwIs(w, L"public") || JwIs(w, L"private") ||
+                         JwIs(w, L"protected");
             qualifier = w;
             continue;
         }
@@ -2948,35 +3457,131 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L')') {
             if (paramDepth == parenDepth) paramDepth = 0;
             if (parenDepth > 0) parenDepth--;
+            if (parenDepth == 0) {
+                const size_t q2 = skipWs(i + 1);
+                if (q2 < n && t[q2] == L':' && (q2 + 1 >= n || t[q2 + 1] != L':'))
+                    ctorInit = true;
+            }
             reset();
             i++;
             continue;
         }
-        if (c == L'{' || c == L'}' || c == L';') {
+        if (c == L'{') {
+            braceDepth++;
+            afterBrace = false;
+            inBaseList = false;
+            classHead = false;
+            ctorInit = false;
+            if (enumPending) {
+                enumDepth = braceDepth;
+                enumPending = false;
+            }
             paramDepth = 0;
             pendingParams = false;
+            ternDepth = 0;
+            reset();
+            i++;
+            continue;
+        }
+        if (c == L'}' || c == L';') {
+            inBaseList = false;
+            classHead = false;
+            ctorInit = false;
+            if (c == L'}') {
+                if (enumDepth == braceDepth) enumDepth = 0;
+                if (braceDepth > 0) braceDepth--;
+                afterBrace = true;
+            } else {
+                enumPending = false;
+                afterBrace = false;
+            }
+            paramDepth = 0;
+            pendingParams = false;
+            ternDepth = 0;
             reset();
             i++;
             continue;
         }
         if (c == L'.') {
+            if (i + 2 < n && t[i + 1] == L'.' && t[i + 2] == L'.') {
+                fill(i, i + 3, kcOperator);
+                reset();
+                i += 3;
+                continue;
+            }
+            fill(i, i + 1, kcAccessor);
             reset();
             prevDot = true;
             i++;
             continue;
         }
         if (c == L'-' && i + 1 < n && t[i + 1] == L'>') {
+            fill(i, i + 2, kcAccessor);
             reset();
             prevDot = true;
             i += 2;
             continue;
         }
+        if (c == L'~' && i + 1 < n && IsIdStart(t[i + 1])) {
+            size_t e = i + 2;
+            while (e < n && IsIdPart(t[e])) e++;
+            if (e < n && t[e] == L'(') {
+                fill(i, e, kcMethodDecl);
+                pendingParams = true;
+                reset();
+                i = e;
+                continue;
+            }
+        }
         if (c == L':' && i + 1 < n && t[i + 1] == L':') {
             const bool wasType = prevTypeLike || prevModifier;
+            fill(i, i + 2, kcAccessor);
             reset();
             prevColonColon = true;
             prevTypeLike = wasType;
             i += 2;
+            continue;
+        }
+        if (c == L':' && classHead) {
+            inBaseList = true;
+            classHead = false;
+            reset();
+            i++;
+            continue;
+        }
+        if (c == L'?') {
+            const size_t len = (i + 1 < n && t[i + 1] == L'?') ? 2 : 1;
+            fill(i, i + len, kcOperator);
+            ternDepth++;
+            reset();
+            i += len;
+            continue;
+        }
+        if (c == L':') {
+            if (ternDepth > 0) {
+                fill(i, i + 1, kcOperator);
+                ternDepth--;
+            } else if (accessSpec) {
+                fill(i, i + 1, kcSection);
+            }
+            accessSpec = false;
+            reset();
+            i++;
+            continue;
+        }
+
+        if (c == L'<' && (genDepth > 0 || genericAt(i))) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth++;
+            reset();
+            i++;
+            continue;
+        }
+        if (c == L'>' && genDepth > 0) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth--;
+            reset();
+            i++;
             continue;
         }
 
@@ -3070,6 +3675,52 @@ static const CSharpWords& CSharpWordList() {
     return w;
 }
 
+static void CSharpDocTags(const std::wstring& t, size_t a, size_t b, std::vector<uint8_t>& cls) {
+    size_t p = a;
+    while (p + 2 < b && !(t[p] == L'/' && t[p + 1] == L'/' && t[p + 2] == L'/')) p++;
+    if (p + 2 >= b) return;
+    p += 3;
+    while (p < b) {
+        if (t[p] != L'<') { p++; continue; }
+        cls[p] = kcPunctuation;
+        bool closing = (p + 1 < b && t[p + 1] == L'/');
+        if (closing && p + 1 < b) cls[p + 1] = kcPunctuation;
+        size_t q = closing ? p + 2 : p + 1;
+        size_t nameStart = q;
+        while (q < b && IsIdPart(t[q])) q++;
+        if (q > nameStart) {
+            for (size_t r = nameStart; r < q; r++) cls[r] = kcDocTag;
+        }
+        size_t tagEnd = q;
+        while (tagEnd < b && t[tagEnd] != L'>') {
+            while (tagEnd < b && (t[tagEnd] == L' ' || t[tagEnd] == L'\t')) tagEnd++;
+            if (tagEnd >= b || t[tagEnd] == L'>') break;
+            if (t[tagEnd] == L'/') { cls[tagEnd] = kcPunctuation; tagEnd++; continue; }
+            size_t attrStart = tagEnd;
+            while (tagEnd < b && (IsIdPart(t[tagEnd]) || t[tagEnd] == L':')) tagEnd++;
+            if (tagEnd == attrStart) { tagEnd++; continue; }
+            size_t attrEnd = tagEnd;
+            for (size_t r = attrStart; r < attrEnd; r++) cls[r] = kcAttribute;
+            while (tagEnd < b && (t[tagEnd] == L' ' || t[tagEnd] == L'\t')) tagEnd++;
+            if (tagEnd < b && t[tagEnd] == L'=') tagEnd++;
+            while (tagEnd < b && (t[tagEnd] == L' ' || t[tagEnd] == L'\t')) tagEnd++;
+            if (tagEnd < b && (t[tagEnd] == L'"' || t[tagEnd] == L'\'')) {
+                const WCHAR quote = t[tagEnd];
+                cls[tagEnd] = kcPunctuation;
+                size_t valStart = tagEnd + 1;
+                size_t valEnd = valStart;
+                while (valEnd < b && t[valEnd] != quote) valEnd++;
+                for (size_t r = valStart; r < valEnd; r++) cls[r] = kcString;
+                if (valEnd < b) cls[valEnd] = kcPunctuation;
+                tagEnd = valEnd + (valEnd < b ? 1 : 0);
+            }
+        }
+        if (tagEnd < b && t[tagEnd] == L'>') cls[tagEnd] = kcPunctuation;
+        while (p < b && t[p] != L'>') p++;
+        if (p < b) p++;
+    }
+}
+
 static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
     const size_t n = t.size();
     cls.assign(n, kcDefault);
@@ -3120,6 +3771,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
         return e;
     };
     auto colourHole = [&](size_t a, size_t b) {
+        fill(a, b, kcDefault);
         size_t p = a;
         while (p < b) {
             const WCHAR d = t[p];
@@ -3199,11 +3851,34 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
     int parenDepth = 0;
     int paramDepth = 0;
     bool pendingParams = false;
+    bool expectType = false;
+    bool enumPending = false;
+    int braceDepth = 0;
+    int enumDepth = 0;
     std::wstring_view declName;
+    std::wstring_view lastWord;
 
     auto reset = [&] {
         prevTypeLike = prevModifier = prevDeclKw = false;
         prevDot = prevNew = false;
+    };
+    auto genericAt = [&](size_t p) {
+        size_t b = p;
+        while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+        if (b == 0 || !IsIdPart(t[b - 1])) return false;
+        int d = 0;
+        for (size_t q = p; q < n; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L'\r' || d2 == L'\n' || d2 == L';' || d2 == L'{' || d2 == L'"' ||
+                d2 == L'\'')
+                return false;
+            if (d2 == L'<') d++;
+            else if (d2 == L'>') {
+                d--;
+                if (d == 0) return true;
+            }
+        }
+        return false;
     };
 
     while (i < n) {
@@ -3224,6 +3899,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             size_t e = i;
             while (e < n && t[e] != L'\r' && t[e] != L'\n') e++;
             fill(i, e, kcComment);
+            if (i + 2 < n && t[i + 2] == L'/') CSharpDocTags(t, i, e, cls);
             i = e;
             reset();
             continue;
@@ -3240,8 +3916,18 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L'#' && atStart) {
             size_t e = i + 1;
             while (e < n && (t[e] == L' ' || t[e] == L'\t')) e++;
+            const size_t ws = e;
             while (e < n && IsIdPart(t[e])) e++;
             fill(i, e, kcPreproc);
+            fill(i, i + 1, kcPunctuation);
+            if (t.compare(ws, e - ws, L"nullable") == 0) {
+                size_t p = e;
+                while (p < n && (t[p] == L' ' || t[p] == L'\t')) p++;
+                const size_t ps = p;
+                while (p < n && IsIdPart(t[p])) p++;
+                if (p > ps) fill(ps, p, kcPreproc);
+                e = p;
+            }
             i = e;
             reset();
             continue;
@@ -3345,6 +4031,8 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                             h++;
                         }
                         colourHole(p + 1, h < lim ? h : lim);
+                        fill(p, p + 1, kcSection);
+                        if (h < lim) fill(h, h + 1, kcSection);
                         p = h < lim ? h + 1 : lim;
                     }
                 }
@@ -3356,7 +4044,17 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
 
         if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
             const size_t e = numberEnd(i, n);
-            fill(i, e, kcNumber);
+            const bool hexNum = t[i] == L'0' && i + 1 < n && (t[i + 1] == L'x' || t[i + 1] == L'X');
+            size_t suf = e;
+            while (!hexNum && suf > i + 1) {
+                const WCHAR d = t[suf - 1];
+                if (d != L'u' && d != L'U' && d != L'l' && d != L'L' && d != L'f' &&
+                    d != L'F' && d != L'd' && d != L'D' && d != L'm' && d != L'M')
+                    break;
+                suf--;
+            }
+            fill(i, suf, kcNumber);
+            if (suf < e) fill(suf, e, kcEntity);
             i = e;
             reset();
             continue;
@@ -3381,6 +4079,8 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             const bool wasNew = prevNew;
             const bool wasNamespaceKw = JwIs(w, L"namespace");
             const bool upper = JavaUpper(w[0]);
+            const bool wasExpectType = expectType;
+            expectType = false;
             reset();
 
             uint8_t k = kcDefault;
@@ -3388,9 +4088,18 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             bool mod = false;
             bool declKw = false;
 
-            if (inNamespace) {
-                k = kcClassName;
+            if (wasExpectType) {
+                k = kcType;
                 typeLike = true;
+            } else if (enumDepth > 0 && braceDepth == enumDepth) {
+                k = kcClassName;
+            } else if (inNamespace) {
+                const size_t qn = skipWs(e);
+                if (qn < n && t[qn] == L'.') {
+                } else {
+                    k = kcClassName;
+                    typeLike = true;
+                }
             } else if (afterDot) {
             } else if (inAttr && !(attrParen > 0 && parenDepth >= attrParen)) {
                 if (JwIs(w, L"assembly") || JwIs(w, L"module") || JwIs(w, L"event") ||
@@ -3408,6 +4117,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 k = kcDeclKeyword;
                 declKw = JwIs(w, L"class") || JwIs(w, L"struct") || JwIs(w, L"interface") ||
                          JwIs(w, L"enum") || JwIs(w, L"record") || JwIs(w, L"union");
+                if (JwIs(w, L"enum")) enumPending = true;
                 if (declKw) typeHeader = true;
                 if (wasNamespaceKw) inNamespace = true;
             } else if (W.control.count(w)) {
@@ -3441,9 +4151,18 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             } else if (W.primitive.count(w)) {
                 k = kcPrimitive;
                 typeLike = true;
+            } else if (inBaseList && upper) {
+                const size_t q3 = skipWs(e);
+                if (q3 >= n || t[q3] != L'(') {
+                    k = kcInherit;
+                    typeLike = true;
+                }
             } else if (W.type.count(w)) {
-                k = kcType;
-                typeLike = true;
+                const size_t qd = skipWs(e);
+                if (!(qd < n && t[qd] == L'.')) {
+                    k = kcType;
+                    typeLike = true;
+                }
             } else if (W.literal.count(w)) {
                 k = kcConst;
             } else if (W.other.count(w)) {
@@ -3471,6 +4190,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 const bool memberEnd = q2 < n && (t[q2] == L')' || t[q2] == L',' ||
                                                    t[q2] == L']' || t[q2] == L'=' ||
                                                    t[q2] == L';' || t[q2] == L'{');
+                const bool nextArrow = q2 + 1 < n && t[q2] == L'=' && t[q2 + 1] == L'>';
                 if (wasDecl) {
                     k = kcClassName;
                     declName = w;
@@ -3481,6 +4201,8 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                     typeLike = true;
                 } else if (inBaseList && upper && !nextParen) {
                     k = kcInherit;
+                } else if (nextArrow) {
+                    k = kcParam;
                 } else if (paramDepth > 0 && parenDepth == paramDepth && memberEnd) {
                     k = kcParam;
                 } else if (nextParen || genericThenParen) {
@@ -3497,13 +4219,12 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                     }
                 } else if (wasType) {
                     typeLike = true;
-                } else if (upper) {
-                    k = kcType;
-                    typeLike = true;
                 }
             }
 
             if (k != kcDefault) fill(i, e, k);
+            if (JwIs(w, L"is") || JwIs(w, L"as")) expectType = true;
+            lastWord = w;
             if (inNamespace && !wasNamespaceKw) {
                 const size_t q2 = skipWs(e);
                 inNamespace = q2 < n && t[q2] == L'.';
@@ -3536,6 +4257,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
 
         if (c == L'(') {
             parenDepth++;
+            if (JwIs(lastWord, L"nameof") || JwIs(lastWord, L"typeof")) expectType = true;
             if (pendingParams) {
                 paramDepth = parenDepth;
                 pendingParams = false;
@@ -3554,6 +4276,18 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             continue;
         }
         if (c == L'{' || c == L'}' || c == L';') {
+            if (c == L'{') {
+                braceDepth++;
+                if (enumPending) {
+                    enumDepth = braceDepth;
+                    enumPending = false;
+                }
+            } else if (c == L'}') {
+                if (enumDepth == braceDepth) enumDepth = 0;
+                if (braceDepth > 0) braceDepth--;
+            } else {
+                enumPending = false;
+            }
             paramDepth = 0;
             pendingParams = false;
             genericDepth = 0;
@@ -3611,6 +4345,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
 
         if (c == L':') {
             if (i + 1 < n && t[i + 1] == L':') {
+                fill(i, i + 2, kcAccessor);
                 reset();
                 i += 2;
                 continue;
@@ -3629,15 +4364,17 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
         }
 
         if (c == L'.' && !(i + 1 < n && t[i + 1] == L'.')) {
+            fill(i, i + 1, kcAccessor);
             reset();
             prevDot = true;
             i++;
             continue;
         }
 
-        if (c == L'<' && prevTypeLike) {
+        if (c == L'<' && (prevTypeLike || genericAt(i))) {
             const WCHAR d1 = i + 1 < n ? t[i + 1] : 0;
             if (d1 != L'=' && d1 != L'<') {
+                fill(i, i + 1, kcPunctuation);
                 genericDepth++;
                 reset();
                 i++;
@@ -3647,10 +4384,18 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L'>' && genericDepth > 0) {
             size_t k2 = 0;
             while (i + k2 < n && t[i + k2] == L'>' && (int)k2 < genericDepth) k2++;
+            fill(i, i + k2, kcPunctuation);
             genericDepth -= (int)k2;
             reset();
             prevTypeLike = true;
             i += k2;
+            continue;
+        }
+
+        if (c == L'=' && i + 1 < n && t[i + 1] == L'>') {
+            fill(i, i + 2, kcKeyword);
+            reset();
+            i += 2;
             continue;
         }
 
@@ -3679,7 +4424,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
             default: break;
             }
             if (len > 0) {
-                fill(i, i + len, kcOperator);
+                fill(i, i + len, (c == L'-' && d1 == L'>') ? kcAccessor : kcOperator);
                 const bool member = c == L'-' && d1 == L'>';
                 reset();
                 if (member) prevDot = true;
@@ -3727,6 +4472,7 @@ static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
 
         if (c == L'"') {
             size_t e = i + 1;
+            bool closed = false;
             while (e < n) {
                 const WCHAR d = t[e];
                 if (d == L'\\' && e + 1 < n) {
@@ -3735,29 +4481,34 @@ static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
                 }
                 if (d == L'"') {
                     e++;
+                    closed = true;
                     break;
                 }
                 if (d == L'\r' || d == L'\n') break;
                 e++;
             }
-            size_t k = e;
-            while (k < n && (t[k] == L' ' || t[k] == L'\t')) k++;
-            if (k < n && t[k] == L':') {
-                fill(i, e, kcKey);
+            if (!closed) {
+                fill(i, e, kcInvalid);
             } else {
-                fill(i, e, kcString);
-                fill(i, i + 1, kcStringQuote);
-                if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
-                for (size_t q = i + 1; q + 1 < e;) {
-                    if (t[q] != L'\\') {
-                        q++;
-                        continue;
+                size_t k = e;
+                while (k < n && (t[k] == L' ' || t[k] == L'\t')) k++;
+                if (k < n && t[k] == L':') {
+                    fill(i, e, kcKey);
+                } else {
+                    fill(i, e, kcString);
+                    fill(i, i + 1, kcStringQuote);
+                    if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
+                    for (size_t q = i + 1; q + 1 < e;) {
+                        if (t[q] != L'\\') {
+                            q++;
+                            continue;
+                        }
+                        size_t r = q + 1;
+                        if (r + 4 < e && t[r] == L'u') r += 5;
+                        else if (r < e) r++;
+                        fill(q, r, kcEscape);
+                        q = r;
                     }
-                    size_t r = q + 1;
-                    if (r + 4 < e && t[r] == L'u') r += 5;
-                    else if (r < e) r++;
-                    fill(q, r, kcEscape);
-                    q = r;
                 }
             }
             i = e;
@@ -3802,6 +4553,8 @@ static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
             const std::wstring_view w(t.data() + i, e - i);
             if (JwIs(w, L"true") || JwIs(w, L"false") || JwIs(w, L"null"))
                 fill(i, e, kcConst);
+            else
+                fill(i, e, kcInvalid);
             i = e;
             continue;
         }
@@ -3827,12 +4580,12 @@ static JsWords BuildJsWords() {
     BuildSet(w.language, L"this super arguments globalThis");
     BuildSet(w.builtinClass, L"Array ArrayBuffer BigInt BigInt64Array BigUint64Array Boolean DataView "
                              L"Date Error EvalError FinalizationRegistry Float32Array Float64Array "
-                             L"Function Int8Array Int16Array Int32Array Intl JSON Map Math Number "
+                             L"Function Int8Array Int16Array Int32Array Intl Map Number Record "
                              L"Object Promise Proxy RangeError ReferenceError Reflect RegExp Set "
                              L"SharedArrayBuffer String Symbol SyntaxError TypeError URIError "
                              L"Uint8Array Uint8ClampedArray Uint16Array Uint32Array WeakMap WeakRef "
                              L"WeakSet console document navigator window");
-    BuildSet(w.builtinConst, L"Atomics");
+    BuildSet(w.builtinConst, L"Atomics JSON Math PI");
     BuildSet(w.builtinFunc, L"decodeURI decodeURIComponent encodeURI encodeURIComponent eval "
                             L"isFinite isNaN parseFloat parseInt");
     BuildSet(w.tsType, L"any unknown never void string number boolean object symbol bigint");
@@ -3916,6 +4669,48 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
     bool inParams = false;
     bool inAnnotation = false;
     bool awaitingParen = false;
+    int ternDepth = 0;
+    int genDepth = 0;
+    bool afterAs = false;
+    bool ifacePending = false;
+    int ifaceDepth = -1;
+    bool inTypeAlias = false;
+    bool lastImport = false;
+    auto genericAt = [&](size_t p) {
+        size_t b = p;
+        while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+        if (b == start || !IsIdPart(t[b - 1])) return false;
+        int d = 0;
+        for (size_t q = p; q < lim; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L'\r' || d2 == L'\n' || d2 == L';' || d2 == L'{' || d2 == L'"' ||
+                d2 == L'\'')
+                return false;
+            if (d2 == L'<') d++;
+            else if (d2 == L'>') {
+                d--;
+                if (d == 0) return true;
+            }
+        }
+        return false;
+    };
+    auto arrowAhead = [&](size_t p) {
+        bool paren = false;
+        for (size_t q = p; q < lim && q < p + 200; q++) {
+            const WCHAR d = t[q];
+            if (d == L'\r' || d == L'\n' || d == L';' || d == L'{') return false;
+            if (d == L'(') paren = true;
+            else if (d == L')' && paren) {
+                for (size_t r = q + 1; r < lim && r < q + 120; r++) {
+                    const WCHAR c2 = t[r];
+                    if (c2 == L'\r' || c2 == L'\n' || c2 == L';' || c2 == L'{') return false;
+                    if (c2 == L'=' && r + 1 < lim && t[r + 1] == L'>') return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    };
 
     while (i < lim) {
         const WCHAR c = t[i];
@@ -3960,6 +4755,8 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             if (closed) {
                 fill(i, i + 1, kcStringQuote);
                 fill(i + 1, e, kcString);
+                for (size_t q = i + 1; q < e; q++)
+                    if (t[q] == L'+' || t[q] == L'*' || t[q] == L'?') cls[q] = kcOperator;
                 fill(e, e + 1, kcStringQuote);
                 size_t f = e + 1;
                 while (f < lim && ((t[f] >= L'a' && t[f] <= L'z') || (t[f] >= L'A' && t[f] <= L'Z'))) f++;
@@ -4019,6 +4816,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 if (d == L'$' && p + 1 < lim && t[p + 1] == L'{') {
                     fill(seg, p, kcString);
                     escapes(seg, p);
+                    fill(p, p + 2, kcSection);
                     const size_t close = depth < 16 ? JsCode(t, p + 2, lim, cls, ts, depth + 1) : lim;
                     if (close >= lim) {
                         p = lim;
@@ -4055,6 +4853,8 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 break;
             }
             for (size_t q = i; q < e; q++) cls[q] = t[q] == L'.' ? kcSeparator : kcNumber;
+            if (e > i + 1 && t[e - 1] == L'n' && t[e - 2] != L'x' && t[e - 2] != L'X')
+                cls[e - 1] = kcKeyword;
             i = e;
             canEnd = true;
             continue;
@@ -4080,17 +4880,26 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 k = kcThisSuper;
             } else if (ts && W.tsType.count(w)) {
                 k = kcType;
-            } else if (JwIs(w, L"new") || JwIs(w, L"typeof") || JwIs(w, L"instanceof") ||
-                       JwIs(w, L"delete") || JwIs(w, L"in") || JwIs(w, L"of") || JwIs(w, L"void")) {
-                k = kcOperator;
+            } else if (JwIs(w, L"new") || JwIs(w, L"in") || JwIs(w, L"of")) {
+                k = kcKeyword;
                 if (JwIs(w, L"new")) pending = 4;
-            } else if (ts && (JwIs(w, L"as") || JwIs(w, L"satisfies") || JwIs(w, L"keyof") ||
+            } else if (JwIs(w, L"typeof") || JwIs(w, L"instanceof") ||
+                       JwIs(w, L"delete") || JwIs(w, L"void")) {
+                k = kcOperator;
+            } else if (ts && JwIs(w, L"as")) {
+                k = kcOperator;
+                afterAs = true;
+            } else if (ts && (JwIs(w, L"satisfies") || JwIs(w, L"keyof") ||
                               JwIs(w, L"infer") || JwIs(w, L"is") || JwIs(w, L"asserts") ||
                               JwIs(w, L"unique"))) {
                 k = kcOperator;
+            } else if (ts && JwIs(w, L"abstract")) {
+                k = kcConst;
             } else if (ts && W.tsDecl.count(w)) {
                 k = kcDeclKeyword;
                 pending = 3;
+                if (JwIs(w, L"interface")) ifacePending = true;
+                if (JwIs(w, L"type") && !lastImport) inTypeAlias = true;
             } else if (JwIs(w, L"extends") || JwIs(w, L"implements")) {
                 k = kcModifier;
                 pending = 5;
@@ -4118,17 +4927,27 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 k = nx < lim && t[nx] == L'(' ? kcMethodCall : kcDefault;
             }
             if (k == kcDefault) {
-                if (pending == 1) {
+                if (afterAs) {
+                    k = kcType;
+                    afterAs = false;
+                } else if (genDepth > 0 && w.size() == 1 && w[0] >= L'A' && w[0] <= L'Z') {
+                    k = kcParam;
+                } else if (pending == 1) {
                     k = kcMethodDecl;
                     pending = 0;
                     if (nx < lim && t[nx] == L'(') inParams = true;
                     else if (nx < lim && t[nx] == L'<') awaitingParen = true;
-                } else if (pending == 2 || pending == 3 || pending == 4) {
+                } else if (pending == 4) {
+                    k = kcMethodCall;
+                    pending = 0;
+                } else if (pending == 2 || pending == 3) {
                     k = kcClassName;
                     pending = 0;
                 } else if (pending == 5) {
                     k = kcInherit;
                     pending = 0;
+                } else if (ts && inTypeAlias && w[0] >= L'A' && w[0] <= L'Z') {
+                    k = kcType;
                 } else if (inParams && paramDepth == 1 && !inAnnotation) {
                     k = kcParam;
                 } else if (nx < lim && (t[nx] == L'(' || t[nx] == L'<')) {
@@ -4146,7 +4965,9 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                         }
                         open = skipWs(open);
                     }
-                    if (open < lim && t[open] == L'(') {
+                    if (ifaceDepth == braces) {
+                        k = kcDefault;
+                    } else if (open < lim && t[open] == L'(') {
                         const size_t close = JsMatchParen(t, open, lim);
                         const size_t after = close < lim ? skipWs(close + 1) : lim;
                         if (after < lim && (t[after] == L'{' || (ts && t[after] == L':'))) {
@@ -4156,18 +4977,17 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                             k = kcMethodCall;
                         }
                     }
-                } else if (nx < lim && t[nx] == L':') {
-                    size_t b = i;
-                    while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t' || t[b - 1] == L'\r' ||
-                                         t[b - 1] == L'\n'))
-                        b--;
-                    if (b <= start || t[b - 1] == L'{' || t[b - 1] == L',') k = kcKey;
+                } else if (nx < lim && t[nx] == L'=' && (nx + 1 >= lim || t[nx + 1] != L'=') &&
+                           arrowAhead(nx)) {
+                    k = kcMethodDecl;
+                    awaitingParen = true;
                 }
             }
             if (k != kcDefault) fill(i, e, k);
             if (k == kcParam && nx < lim && t[nx] == L':') inAnnotation = true;
             canEnd = !(k == kcKeyword || k == kcDeclKeyword || k == kcModifier || k == kcPrimitive ||
                        k == kcOperator);
+            lastImport = JwIs(w, L"import");
             i = e;
             continue;
         }
@@ -4198,6 +5018,10 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
         }
         if (c == L'{') {
             braces++;
+            if (ifacePending) {
+                ifaceDepth = braces;
+                ifacePending = false;
+            }
             if (paramDepth == 0) inParams = false;
             inAnnotation = false;
             pending = 0;
@@ -4207,12 +5031,65 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
         }
         if (c == L'}') {
             if (braces == 0) return i;
+            if (ifaceDepth == braces) ifaceDepth = -1;
             braces--;
             pending = 0;
             canEnd = true;
             i++;
             continue;
         }
+        if (c == L'#' && i + 1 < lim && IsIdStart(t[i + 1])) {
+            fill(i, i + 1, kcPunctuation);
+            i++;
+            canEnd = false;
+            continue;
+        }
+        if (c == L'?' && i + 1 < lim && t[i + 1] == L'.') {
+            fill(i, i + 2, kcAccessor);
+            i += 2;
+            canEnd = false;
+            continue;
+        }
+        if (c == L'=' && i + 1 < lim && t[i + 1] == L'>') {
+            fill(i, i + 2, kcKeyword);
+            i += 2;
+            canEnd = false;
+            continue;
+        }
+        if (c == L':' && ternDepth > 0) {
+            fill(i, i + 1, kcOperator);
+            ternDepth--;
+            i++;
+            canEnd = false;
+            continue;
+        }
+        if (c == L'?' && ifaceDepth == braces && i + 1 < lim && t[i + 1] == L':') {
+            fill(i, i + 1, kcConst);
+            i++;
+            canEnd = false;
+            continue;
+        }
+        if (c == L'[' && i + 1 < lim && t[i + 1] == L']' && i > start && cls[i - 1] == kcType) {
+            fill(i, i + 2, kcConst);
+            i += 2;
+            canEnd = true;
+            continue;
+        }
+        if (ts && c == L'<' && (genDepth > 0 || genericAt(i))) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth++;
+            i++;
+            canEnd = false;
+            continue;
+        }
+        if (ts && c == L'>' && genDepth > 0) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth--;
+            i++;
+            canEnd = false;
+            continue;
+        }
+        if (c == L'?' && (i + 1 >= lim || t[i + 1] != L'?')) ternDepth++;
         if (c == L'[' || c == L']') {
             canEnd = c == L']';
             i++;
@@ -4222,6 +5099,10 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             fill(i, i + 1, kcSeparator);
             pending = 0;
             inAnnotation = false;
+            if (c == L';' && braces == 0) {
+                inTypeAlias = false;
+                lastImport = false;
+            }
             canEnd = false;
             i++;
             continue;
@@ -4233,6 +5114,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 canEnd = false;
                 continue;
             }
+            fill(i, i + 1, kcAccessor);
             canEnd = false;
             i++;
             continue;
@@ -4276,7 +5158,9 @@ static PyWords BuildPyWords() {
     BuildSet(w.constant, L"True False None NotImplemented Ellipsis __debug__");
     BuildSet(w.language, L"self cls");
     BuildSet(w.builtinType, L"bool bytearray bytes complex dict float frozenset frozendict int list "
-                            L"memoryview object sentinel set slice str tuple basestring long unicode");
+                            L"memoryview object sentinel set slice str tuple basestring long unicode "
+                            L"List Dict Optional Set Tuple Any Union Callable Iterable Iterator Sequence "
+                            L"Mapping MutableMapping Type IO Text");
     BuildSet(w.builtinError,
              L"ArithmeticError AssertionError AttributeError BaseException BlockingIOError "
              L"BrokenPipeError BufferError BytesWarning ChildProcessError ConnectionAbortedError "
@@ -4339,6 +5223,8 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
     int pending = 0;
     int paramDepth = 0;
     bool inParams = false;
+    bool inBase = false;
+    bool lambdaParams = false;
     bool inAnnotation = false;
     bool pendingF = false;
     bool pendingRaw = false;
@@ -4359,7 +5245,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
         if (c == L'"' || c == L'\'') {
             const bool triple = i + 2 < lim && t[i + 1] == c && t[i + 2] == c;
             size_t b = i;
-            while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t' || t[b - 1] == L'\r')) b--;
+            while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
             const bool doc = triple && (b <= start || t[b - 1] == L'\r' || t[b - 1] == L'\n');
             const bool fstr = pendingF;
             const bool raw = pendingRaw;
@@ -4385,7 +5271,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                     if (triple) {
                         if (p + 2 < lim && t[p + 1] == c && t[p + 2] == c) {
                             fill(seg, p, kcString);
-                            if (!raw) escapes(seg, p);
+                            escapes(seg, p);
                             fill(p, p + 3, kcStringQuote);
                             p += 3;
                             closed = true;
@@ -4395,7 +5281,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                         continue;
                     }
                     fill(seg, p, kcString);
-                    if (!raw) escapes(seg, p);
+                    escapes(seg, p);
                     fill(p, p + 1, kcStringQuote);
                     p++;
                     closed = true;
@@ -4407,7 +5293,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                         continue;
                     }
                     fill(seg, p, kcString);
-                    if (!raw) escapes(seg, p);
+                    escapes(seg, p);
                     const size_t close =
                         depth < 16 ? PyCode(t, p + 1, lim, cls, depth + 1, true) : lim;
                     if (close >= lim) {
@@ -4426,7 +5312,15 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             }
             if (!closed) {
                 fill(seg, p, kcString);
-                if (!raw) escapes(seg, p);
+                escapes(seg, p);
+            }
+            {
+                const size_t nx = skipWs(p);
+                if (nx < lim && t[nx] == L':' && braces > 0) {
+                    const size_t ka = i + (triple ? 3 : 1);
+                    const size_t kb = closed ? (triple ? p - 3 : p - 1) : p;
+                    fill(ka, kb, kcKey);
+                }
             }
             i = p;
             continue;
@@ -4451,12 +5345,13 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 break;
             }
             for (size_t q = i; q < e; q++) cls[q] = t[q] == L'.' ? kcSeparator : kcNumber;
+            if (e - i > 1 && (t[e - 1] == L'j' || t[e - 1] == L'J')) cls[e - 1] = kcEntity;
             i = e;
             continue;
         }
         if (c == L'@') {
             size_t b = i;
-            while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t' || t[b - 1] == L'\r')) b--;
+            while (b > start && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
             if (b <= start || t[b - 1] == L'\r' || t[b - 1] == L'\n') {
                 fill(i, i + 1, kcAnnotAt);
                 size_t p = i + 1;
@@ -4504,6 +5399,10 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 k = kcConst;
             } else if (W.language.count(w)) {
                 k = kcThisSuper;
+            } else if (JwIs(w, L"in")) {
+                k = kcKeyword;
+            } else if (JwIs(w, L"global") || JwIs(w, L"nonlocal")) {
+                k = kcModifier;
             } else if (W.operatorWord.count(w)) {
                 k = kcOperator;
             } else if (W.keyword.count(w)) {
@@ -4515,12 +5414,19 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             }
             if (k == kcDefault) {
                 if (pending == 1) {
-                    k = kcMethodDecl;
+                    const bool dunder = w.size() > 4 && w[0] == L'_' && w[1] == L'_' &&
+                                        w[w.size() - 1] == L'_' && w[w.size() - 2] == L'_';
+                    k = dunder ? kcMethodCall : kcMethodDecl;
                     pending = 0;
                     if (nx < lim && t[nx] == L'(') inParams = true;
                 } else if (pending == 2) {
                     k = kcClassName;
                     pending = 0;
+                    if (nx < lim && t[nx] == L'(') inBase = true;
+                } else if (inBase) {
+                    k = kcInherit;
+                } else if (lambdaParams) {
+                    k = kcParam;
                 } else if (inParams && paramDepth == 1 && !inAnnotation) {
                     k = kcParam;
                 } else if (nx < lim && t[nx] == L'(') {
@@ -4530,6 +5436,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             if (k == kcKeyword) {
                 if (JwIs(w, L"def")) pending = 1;
                 else if (JwIs(w, L"class")) pending = 2;
+                else if (JwIs(w, L"lambda")) lambdaParams = true;
             }
             if (k != kcDefault) fill(i, e, k);
             if (k == kcParam && nx < lim && t[nx] == L':') inAnnotation = true;
@@ -4550,6 +5457,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                     inAnnotation = false;
                 }
             }
+            inBase = false;
             i++;
             continue;
         }
@@ -4565,6 +5473,11 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             i++;
             continue;
         }
+        if (c == L':' && lambdaParams) {
+            lambdaParams = false;
+            i++;
+            continue;
+        }
         if (inF && c == L':' && braces == 0) {
             size_t p = i + 1;
             size_t d = 0;
@@ -4576,7 +5489,8 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 }
                 p++;
             }
-            fill(i, p, kcString);
+            cls[i] = kcDefault;
+            fill(i + 1, p, kcEscape);
             return p;
         }
         if (c == L'[' || c == L']') {
@@ -4596,6 +5510,7 @@ static size_t PyCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 i += 3;
                 continue;
             }
+            fill(i, i + 1, kcAccessor);
             i++;
             continue;
         }
@@ -4675,7 +5590,11 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
             size_t e = 0;
             if (t[q] != L'&' || !entity(q, &e)) continue;
             if (e > b) e = b;
-            fill(q, e, kcConst);
+            fill(q, e, kcEntity);
+            fill(q, q + 1, kcPunctuation);
+            fill(e - 1, e, kcSeparator);
+            if (q + 1 < e && t[q + 1] == L'#') fill(q + 1, q + 2, kcPunctuation);
+            if (q + 2 < e && (t[q + 2] == L'x' || t[q + 2] == L'X')) fill(q + 2, q + 3, kcPunctuation);
             q = e - 1;
         }
     };
@@ -4691,14 +5610,19 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
             if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
             e++;
         }
+        const bool closed = (e > p + 1 && t[e - 1] == q0);
+        if (!closed) {
+            fill(p, e, kcInvalid);
+            return e;
+        }
         fill(p, e, kcString);
         fill(p, p + 1, kcStringQuote);
-        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
-        if (last != e) fill(last, e, kcStringQuote);
+        const size_t last = e - 1;
+        fill(last, e, kcStringQuote);
         refs(p + 1, last);
         return e;
     };
-    auto attrs = [&](size_t p, bool pi) {
+    auto attrs = [&](size_t p, bool pi, bool xmlDecl) {
         while (p < n) {
             const WCHAR c = t[p];
             if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
@@ -4706,8 +5630,11 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
                 continue;
             }
             if (c == L'>' || (c == L'/' && p + 1 < n && t[p + 1] == L'>') ||
-                (c == L'?' && p + 1 < n && t[p + 1] == L'>'))
-                return p + 1;
+                (c == L'?' && p + 1 < n && t[p + 1] == L'>')) {
+                const size_t dlen = (c == L'>') ? 1 : 2;
+                fill(p, p + dlen, kcPunctuation);
+                return p + dlen;
+            }
             if (c == L'=') {
                 fill(p, p + 1, kcSeparator);
                 p++;
@@ -4719,7 +5646,9 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
                 p++;
                 continue;
             }
-            fill(s, p, kcParam);
+            fill(s, p, (pi && !xmlDecl) ? kcDefault : kcAttribute);
+            for (size_t q = s; q < p; q++)
+                if (t[q] == L':') fill(q, q + 1, kcSeparator);
             size_t q = p;
             while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
             if (q >= n) break;
@@ -4750,7 +5679,12 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L'&') {
             size_t e = 0;
             if (entity(i, &e)) {
-                fill(i, e, kcConst);
+                fill(i, e, kcEntity);
+                fill(i, i + 1, kcPunctuation);
+                fill(e - 1, e, kcSeparator);
+                if (i + 1 < e && t[i + 1] == L'#') fill(i + 1, i + 2, kcPunctuation);
+                if (i + 2 < e && (t[i + 2] == L'x' || t[i + 2] == L'X'))
+                    fill(i + 2, i + 3, kcPunctuation);
                 i = e;
                 continue;
             }
@@ -4770,11 +5704,16 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
         }
         if (at(i, L"<![CDATA[")) {
             size_t e = t.find(L"]]>", i + 9);
+            fill(i, i + 3, kcPunctuation);
+            fill(i + 3, i + 8, kcKeyword);
+            fill(i + 8, i + 9, kcPunctuation);
             fill(i + 9, e == std::wstring::npos ? n : e, kcTextBlock);
+            if (e != std::wstring::npos) fill(e, e + 3, kcPunctuation);
             i = e == std::wstring::npos ? n : e + 3;
             continue;
         }
         if (at(i, L"<!")) {
+            fill(i, i + 2, kcPunctuation);
             size_t p = i + 2;
             const size_t s = p;
             while (p < n && nameCh(t[p])) p++;
@@ -4798,8 +5737,16 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
                 } else if (d == L']') {
                     if (depth > 0) depth--;
                 } else if (d == L'>' && depth == 0) {
+                    fill(p, p + 1, kcPunctuation);
                     p++;
                     break;
+                } else if (IsIdStart(d)) {
+                    size_t e = p + 1;
+                    while (e < n && IsIdPart(t[e])) e++;
+                    const std::wstring_view dw(t.data() + p, e - p);
+                    if (JwIs(dw, L"SYSTEM") || JwIs(dw, L"PUBLIC")) fill(p, e, kcKeyword);
+                    p = e;
+                    continue;
                 }
                 p++;
             }
@@ -4808,7 +5755,11 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
         }
         const bool pi = i + 1 < n && t[i + 1] == L'?';
         size_t p = i + 1 + (pi ? 1 : 0);
-        if (!pi && p < n && t[p] == L'/') p++;
+        fill(i, p, kcPunctuation);
+        if (!pi && p < n && t[p] == L'/') {
+            fill(p, p + 1, kcPunctuation);
+            p++;
+        }
         const size_t s = p;
         while (p < n && nameCh(t[p])) p++;
         if (p == s) {
@@ -4816,10 +5767,10 @@ static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
             continue;
         }
         const std::wstring_view nm(t.data() + s, p - s);
-        fill(s, p, (pi && (JwIs(nm, L"xml") || JwIs(nm, L"xml-model") || JwIs(nm, L"xml-stylesheet")))
-                       ? kcPreproc
-                       : kcKey);
-        i = attrs(p, pi);
+        fill(s, p, kcTag);
+        for (size_t q = s; q < p; q++)
+            if (t[q] == L':') fill(q, q + 1, kcSeparator);
+        i = attrs(p, pi, pi && JwIs(nm, L"xml"));
     }
 }
 
@@ -4830,8 +5781,20 @@ static void TokenizeJs(const std::wstring& t, std::vector<uint8_t>& cls, bool ts
 
 static void TokenizeHtml(const std::wstring& t, std::vector<uint8_t>& cls) {
     TokenizeXml(t, cls);
+    for (size_t q = 0; q + 2 < t.size(); q++)
+        if (t[q] == L':' && t[q + 1] == L'/' && t[q + 2] == L'/' && cls[q] == kcString)
+            for (size_t r = q; r < q + 3; r++) cls[r] = kcSeparator;
 
     const size_t n = t.size();
+    for (size_t q = 0; q + 9 <= n; q++) {
+        if (t.compare(q, 9, L"<!DOCTYPE") != 0) continue;
+        size_t p = q + 9;
+        while (p < n && (t[p] == L' ' || t[p] == L'\t')) p++;
+        const size_t ds = p;
+        while (p < n && IsIdPart(t[p])) p++;
+        for (size_t r = ds; r < p; r++) cls[r] = kcTag;
+        q = p;
+    }
     size_t i = 0;
     while (i < n) {
         if (t[i] != L'<') { i++; continue; }
@@ -4883,7 +5846,8 @@ static void TokenizeHtml(const std::wstring& t, std::vector<uint8_t>& cls) {
 // Rust Highlighting
 
 struct RustWords {
-    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other;
+    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other,
+        stdType;
 };
 
 static RustWords BuildRustWords() {
@@ -4894,6 +5858,8 @@ static RustWords BuildRustWords() {
     BuildSet(w.primitive, L"bool char str i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64");
     BuildSet(w.literal, L"true false None Some Ok Err");
     BuildSet(w.other, L"self Self super crate where as");
+    BuildSet(w.stdType, L"String Vec Option Result HashMap HashSet BTreeMap BTreeSet Box Rc Arc "
+                       L"Cell RefCell Mutex RwLock Path PathBuf Cow Duration Instant");
     return w;
 }
 
@@ -4925,6 +5891,11 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
             for (int d = 0; d < 4 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
             return e;
         }
+        if (t[e] == L'x') {
+            e++;
+            for (int d = 0; d < 2 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
         if (t[e] >= L'0' && t[e] <= L'7') {
             for (int d = 0; d < 3 && e < lim && t[e] >= L'0' && t[e] <= L'7'; d++) e++;
             return e;
@@ -4932,7 +5903,39 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
         return e + 1;
     };
 
+    auto genericAt = [&](size_t p) {
+        size_t b = p;
+        while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+        if (b == 0 || !IsIdPart(t[b - 1])) return false;
+        int d = 0;
+        for (size_t q = p; q < n; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L'\r' || d2 == L'\n' || d2 == L';' || d2 == L'{' || d2 == L'"' ||
+                d2 == L'\'')
+                return false;
+            if (d2 == L'<') d++;
+            else if (d2 == L'>') {
+                d--;
+                if (d == 0) return true;
+            }
+        }
+        return false;
+    };
+
     size_t i = 0;
+    int declKind = 0;
+    bool inUse = false;
+    bool implMode = false;
+    int braceDepth = 0;
+    int enumDepth = -1;
+    bool enumPending = false;
+    bool afterColonColon = false;
+    int genDepth = 0;
+    bool funcSig = false;
+    int sigParens = 0;
+    bool pendingClosure = false;
+    bool closureParams = false;
+    bool implHeader = false;
     while (i < n) {
         const WCHAR c = t[i];
         if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t') {
@@ -4978,6 +5981,24 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                     e++;
                 }
                 fill(i, e, kcPreproc);
+                bool first = false;
+                for (size_t p = i; p < e; p++) {
+                    const WCHAR d = t[p];
+                    if (d == L'#' || d == L'!') {
+                        cls[p] = kcPunctuation;
+                    } else if (d == L'[' || d == L']' || d == L'(' || d == L')') {
+                        cls[p] = kcSection;
+                        if (d == L'[') first = true;
+                    } else if (d == L',') {
+                        cls[p] = kcSeparator;
+                    } else if (IsIdStart(d)) {
+                        size_t r = p;
+                        while (r < e && IsIdPart(t[r])) r++;
+                        for (size_t x = p; x < r; x++) cls[x] = first ? kcMethodCall : kcDefault;
+                        first = false;
+                        p = r - 1;
+                    }
+                }
                 i = e;
                 continue;
             }
@@ -4987,7 +6008,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
             size_t hashes = 0;
             size_t p = i + 1;
             while (p < n && t[p] == L'#') { hashes++; p++; }
-            if (p < n && t[p] == L'"') {
+                            if (p < n && t[p] == L'"') {
                 p++;
                 std::wstring needle;
                 needle.push_back(L'"');
@@ -4995,6 +6016,9 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 size_t close = t.find(needle, p);
                 size_t e = close == std::wstring::npos ? n : close + needle.size();
                 fill(i, e, kcString);
+                fill(i, i + 1, kcKeyword);
+                fill(i + 1, i + 2 + hashes, kcPunctuation);
+                if (close != std::wstring::npos) fill(close, e, kcPunctuation);
                 i = e;
                 continue;
             }
@@ -5019,8 +6043,10 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                     e++;
                 }
             }
-            fill(i, e, quote == L'"' ? kcString : kcCharLit);
+            fill(i, e, kcString);
             fill(i, i + 1, kcPrimitive);
+            fill(i + 1, i + 2, kcPunctuation);
+            if (e > i + 2 && t[e - 1] == quote) fill(e - 1, e, kcPunctuation);
             if (quote == L'"') {
                 for (size_t q = i + 2; q + 1 < e;) {
                     if (t[q] == L'\\') {
@@ -5055,6 +6081,15 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                     q = r;
                 } else q++;
             }
+            for (size_t p = i + 1; p + 1 < e; p++) {
+                if (t[p] != L'{') continue;
+                size_t r = p + 1;
+                while (r < e && t[r] != L'}' && t[r] != L'\r' && t[r] != L'\n') r++;
+                if (r < e && t[r] == L'}') {
+                    fill(p, r + 1, kcKeyword);
+                    p = r;
+                }
+            }
             i = e;
             continue;
         }
@@ -5064,7 +6099,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 size_t e = i + 1;
                 while (e < n && IsIdPart(t[e])) e++;
                 if (e < n && t[e] != L'\'') {
-                    fill(i, e, kcType);
+                    fill(i, e, kcConst);
                     i = e;
                     continue;
                 }
@@ -5079,7 +6114,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 if (t[e] == L'\r' || t[e] == L'\n') break;
                 e++;
             }
-            fill(i, e, kcCharLit);
+            fill(i, e, kcString);
             fill(i, i + 1, kcStringQuote);
             if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
             for (size_t q = i + 1; q + 1 < e;) {
@@ -5112,9 +6147,73 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 }
                 break;
             }
-            while (e < n && IsIdPart(t[e])) e++;
-            fill(i, e, kcNumber);
+            size_t p2 = i;
+            while (p2 < e && (IsDigitCh(t[p2]) || t[p2] == L'_' || t[p2] == L'.')) p2++;
+            if (p2 < e && (t[p2] == L'u' || t[p2] == L'i' || t[p2] == L'f')) {
+                fill(i, p2, kcNumber);
+                fill(p2, e, kcKeyword);
+            } else {
+                fill(i, e, kcNumber);
+            }
             i = e;
+            continue;
+        }
+
+        if (c == L'{') {
+            braceDepth++;
+            implHeader = false;
+            if (enumPending) {
+                enumDepth = braceDepth;
+                enumPending = false;
+            }
+            i++;
+            continue;
+        }
+        if (c == L'}') {
+            if (enumDepth == braceDepth) enumDepth = -1;
+            if (braceDepth > 0) braceDepth--;
+            i++;
+            continue;
+        }
+        if (c == L':' && i + 1 < n && t[i + 1] == L':') {
+            fill(i, i + 2, kcAccessor);
+            afterColonColon = true;
+            i += 2;
+            continue;
+        }
+        if (c == L'-' && i + 1 < n && t[i + 1] == L'>') {
+            fill(i, i + 2, kcSeparator);
+            i += 2;
+            continue;
+        }
+        if (c == L'(') {
+            if (funcSig) sigParens++;
+            i++;
+            continue;
+        }
+        if (c == L')') {
+            if (funcSig && sigParens > 0) {
+                sigParens--;
+                if (sigParens == 0) funcSig = false;
+            }
+            i++;
+            continue;
+        }
+        if (c == L';') {
+            inUse = false;
+            i++;
+            continue;
+        }
+        if (c == L'<' && (genDepth > 0 || genericAt(i) || (i + 1 < n && t[i + 1] == L'\''))) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth++;
+            i++;
+            continue;
+        }
+        if (c == L'>' && genDepth > 0) {
+            fill(i, i + 1, kcPunctuation);
+            genDepth--;
+            i++;
             continue;
         }
 
@@ -5122,18 +6221,131 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
             size_t e = i + 1;
             while (e < n && IsIdPart(t[e])) e++;
             std::wstring_view w(t.data() + i, e - i);
+            size_t q = e;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            const bool wasScope = afterColonColon;
+            afterColonColon = false;
+            const int pendingDecl = declKind;
+            declKind = 0;
             uint8_t k = kcDefault;
-            if (W.control.count(w)) k = kcControl;
-            else if (W.decl.count(w)) k = kcDeclKeyword;
-            else if (W.modifier.count(w)) k = kcModifier;
-            else if (W.primitive.count(w)) k = kcPrimitive;
-            else if (W.literal.count(w)) k = kcConst;
-            else if (W.other.count(w)) k = kcThisSuper;
-            else if (e < n && t[e] == L'!') k = kcMethodCall;
-            else if (e < n && e + 1 < n && t[e] == L':' && t[e + 1] == L':') k = kcType;
-            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
-            fill(i, e, k);
+            const bool caps = !w.empty() && w[0] >= L'A' && w[0] <= L'Z';
+            if (!caps && !inUse && q < n && t[q] == L'=') {
+                size_t r = q + 1;
+                while (r < n && (t[r] == L' ' || t[r] == L'\t')) r++;
+                if (r < n && t[r] == L'|') {
+                    fill(i, e, kcMethodDecl);
+                    pendingClosure = true;
+                    i = e;
+                    continue;
+                }
+            }
+            if (pendingDecl == 1 || pendingDecl == 3) {
+                k = kcClassName;
+            } else if (pendingDecl == 2) {
+                k = kcMethodDecl;
+            } else if (JwIs(w, L"impl")) {
+                k = kcDeclKeyword;
+                implMode = true;
+                implHeader = true;
+            } else if (implMode && caps) {
+                std::wstring_view nw;
+                if (q < n) {
+                    size_t r = q;
+                    while (r < n && IsIdPart(t[r])) r++;
+                    nw = std::wstring_view(t.data() + q, r - q);
+                }
+                k = JwIs(nw, L"for") ? kcKeyword : kcClassName;
+                implMode = false;
+            } else if (JwIs(w, L"for")) {
+                k = kcControl;
+                implMode = implHeader;
+            } else if (JwIs(w, L"fn")) {
+                k = kcDeclKeyword;
+                declKind = 2;
+                funcSig = true;
+                sigParens = 0;
+            } else if (JwIs(w, L"struct") || JwIs(w, L"enum") || JwIs(w, L"trait") ||
+                       JwIs(w, L"union")) {
+                k = kcDeclKeyword;
+                declKind = 1;
+                if (JwIs(w, L"enum")) enumPending = true;
+            } else if (JwIs(w, L"type") || JwIs(w, L"mod")) {
+                k = kcDeclKeyword;
+                declKind = 1;
+            } else if (JwIs(w, L"const") || JwIs(w, L"static")) {
+                k = kcDeclKeyword;
+                declKind = 3;
+            } else if (JwIs(w, L"let")) {
+                k = kcDeclKeyword;
+                inUse = false;
+            } else if (JwIs(w, L"use")) {
+                k = kcDeclKeyword;
+                inUse = true;
+            } else if (JwIs(w, L"Self")) {
+                k = kcKeyword;
+            } else if (JwIs(w, L"crate")) {
+                k = kcKeyword;
+            } else if (JwIs(w, L"as")) {
+                k = kcOperator;
+            } else if (JwIs(w, L"self")) {
+                k = (!inUse && q < n && (t[q] == L',' || t[q] == L')' || t[q] == L':')) ? kcParam
+                                                                                     : kcThisSuper;
+            } else if (JwIs(w, L"super")) {
+                k = kcThisSuper;
+            } else if (JwIs(w, L"true") || JwIs(w, L"false") || JwIs(w, L"Err")) {
+                k = kcConst;
+            } else if (W.literal.count(w)) {
+                k = kcMethodCall;
+            } else if (W.primitive.count(w)) {
+                k = kcPrimitive;
+            } else if (JwIs(w, L"in")) {
+                k = kcOperator;
+            } else if (W.control.count(w)) {
+                k = kcControl;
+            } else if (W.modifier.count(w)) {
+                k = kcModifier;
+            } else if (W.decl.count(w)) {
+                k = kcDeclKeyword;
+            } else if (e < n && t[e] == L'!') {
+                fill(i, e + 1, kcMethodCall);
+                i = e + 1;
+                continue;
+            } else if (enumDepth > 0 && braceDepth == enumDepth && caps) {
+                k = kcKeyword;
+            } else if (inUse) {
+                k = caps ? (wasScope ? kcMethodCall : kcKeyword) : kcDefault;
+            } else if (W.stdType.count(w)) {
+                k = kcMethodCall;
+            } else if (closureParams) {
+                k = kcParam;
+            } else if (caps) {
+                k = kcKeyword;
+            } else if (funcSig && sigParens > 0) {
+                k = kcParam;
+            } else if (q < n && t[q] == L'(' && !inUse) {
+                k = kcMethodCall;
+            }
+            if (k != kcDefault) fill(i, e, k);
             i = e;
+            continue;
+        }
+
+        if (c == L'|' && (pendingClosure || closureParams)) {
+            fill(i, i + 1, kcSection);
+            closureParams = !closureParams;
+            pendingClosure = false;
+            i++;
+            continue;
+        }
+        if (c == L'.' && i + 1 < n && t[i + 1] == L'.') {
+            const size_t len = (i + 2 < n && t[i + 2] == L'=') ? 3 : 2;
+            fill(i, i + len, kcOperator);
+            i += len;
+            continue;
+        }
+        if (c == L'.') {
+            fill(i, i + 1, kcAccessor);
+            i++;
             continue;
         }
 
@@ -5167,6 +6379,15 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
     const size_t n = t.size();
     cls.assign(n, kcDefault);
     const GoWords& W = GoWordList();
+    int declKind = 0;
+    bool funcSig = false;
+    int sigParens = 0;
+    bool gotName = false;
+    bool ifacePending = false;
+    int ifaceDepth = -1;
+    int braceDepth = 0;
+    bool afterDot = false;
+    int funcState = 0;
 
     auto fill = [&](size_t a, size_t b, uint8_t k) {
         if (b > n) b = n;
@@ -5227,6 +6448,8 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
             while (e < n && t[e] != L'`') e++;
             if (e < n) e++;
             fill(i, e, kcString);
+            fill(i, i + 1, kcPunctuation);
+            if (e > i + 1) fill(e - 1, e, kcPunctuation);
             i = e;
             continue;
         }
@@ -5251,6 +6474,21 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
                     fill(q, r, kcEscape);
                     q = r;
                 } else q++;
+            }
+            for (size_t q = i + 1; q + 1 < e; q++) {
+                if (t[q] != L'%') continue;
+                size_t r = q + 1;
+                if (r < e && t[r] == L'%') {
+                    q = r;
+                    continue;
+                }
+                while (r < e && (wcschr(L"#0-+ .*", t[r]) != nullptr ||
+                                 (t[r] >= L'0' && t[r] <= L'9')))
+                    r++;
+                if (r < e && iswalpha((wint_t)t[r])) {
+                    fill(q, r + 1, kcKeyword);
+                    q = r;
+                }
             }
             i = e;
             continue;
@@ -5309,21 +6547,145 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
             continue;
         }
 
+        if (c == L'{') {
+            braceDepth++;
+            if (ifacePending) {
+                ifaceDepth = braceDepth;
+                ifacePending = false;
+            }
+            gotName = false;
+            i++;
+            continue;
+        }
+        if (c == L'}') {
+            if (ifaceDepth == braceDepth) ifaceDepth = -1;
+            if (braceDepth > 0) braceDepth--;
+            gotName = false;
+            i++;
+            continue;
+        }
+        if (c == L'(') {
+            if (funcSig && sigParens == 0 && funcState == 1) {
+                size_t r = i + 1;
+                while (r < n && (t[r] == L' ' || t[r] == L'\t')) r++;
+                funcState = (r < n && t[r] == L')') ? 0 : 2;
+                declKind = 0;
+            }
+            if (funcSig) sigParens++;
+            gotName = false;
+            i++;
+            continue;
+        }
+        if (c == L')') {
+            if (funcSig && sigParens > 0) {
+                sigParens--;
+                if (sigParens == 0) {
+                    if (funcState == 2) {
+                        funcState = 1;
+                        declKind = 2;
+                    } else {
+                        funcSig = false;
+                    }
+                }
+            }
+            gotName = false;
+            i++;
+            continue;
+        }
+        if (c == L',') {
+            gotName = false;
+            i++;
+            continue;
+        }
+        if (c == L':' && i + 1 < n && t[i + 1] == L'=') {
+            size_t ls = t.rfind(L'\n', i);
+            ls = (ls == std::wstring::npos) ? 0 : ls + 1;
+            while (ls < i && (t[ls] == L' ' || t[ls] == L'\t')) ls++;
+            if (t.compare(ls, 4, L"case") == 0) {
+                fill(i + 1, i + 2, kcOperator);
+                i++;
+                continue;
+            }
+            fill(i, i + 2, kcOperator);
+            i += 2;
+            continue;
+        }
+
         if (IsIdStart(c)) {
             size_t e = i + 1;
             while (e < n && IsIdPart(t[e])) e++;
             std::wstring_view w(t.data() + i, e - i);
+            size_t q = e;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            size_t b = i;
+            while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
+            const bool wasDot = afterDot;
+            afterDot = false;
+            const int pendingDecl = declKind;
+            declKind = 0;
             uint8_t k = kcDefault;
-            if (W.control.count(w)) k = kcControl;
-            else if (W.decl.count(w)) k = kcDeclKeyword;
-            else if (W.modifier.count(w)) k = kcModifier;
-            else if (W.primitive.count(w)) k = kcType;
-            else if (W.literal.count(w)) k = kcConst;
-            else if (W.other.count(w)) k = kcMethodCall;
-            else if (e < n && t[e] == L'!') k = kcMethodCall;
-            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
+            if (pendingDecl == 1) {
+                k = kcClassName;
+            } else if (pendingDecl == 2) {
+                k = kcMethodDecl;
+                funcState = 0;
+            } else if (JwIs(w, L"package") || JwIs(w, L"type")) {
+                k = kcDeclKeyword;
+                declKind = 1;
+            } else if (JwIs(w, L"var") || JwIs(w, L"const") || JwIs(w, L"import")) {
+                k = kcDeclKeyword;
+            } else if (JwIs(w, L"func")) {
+                k = kcDeclKeyword;
+                declKind = 2;
+                funcSig = true;
+                sigParens = 0;
+                funcState = 1;
+                gotName = false;
+            } else if (JwIs(w, L"interface")) {
+                k = kcKeyword;
+                ifacePending = true;
+            } else if (JwIs(w, L"struct") || JwIs(w, L"map") || JwIs(w, L"chan") ||
+                       JwIs(w, L"go")) {
+                k = kcKeyword;
+            } else if (JwIs(w, L"_")) {
+                k = kcConst;
+            } else if (W.control.count(w)) {
+                k = kcControl;
+            } else if (W.literal.count(w)) {
+                k = kcConst;
+            } else if (W.primitive.count(w)) {
+                k = kcType;
+            } else if (W.other.count(w)) {
+                k = kcMethodCall;
+            } else if (b > 0 && t[b - 1] == L'*' && w[0] >= L'A' && w[0] <= L'Z') {
+                k = kcKeyword;
+            } else if (funcSig && sigParens > 0) {
+                if (gotName) {
+                    k = kcKeyword;
+                    gotName = false;
+                } else {
+                    k = kcParam;
+                    gotName = true;
+                }
+            } else if (ifaceDepth == braceDepth && q < n && t[q] == L'(') {
+                k = kcMethodDecl;
+            } else if (q < n && t[q] == L'(') {
+                k = kcMethodCall;
+            } else if (b > 0 && t[b - 1] == L'(' && q < n && t[q] == L')' && w[0] >= L'A' &&
+                       w[0] <= L'Z') {
+                k = kcKeyword;
+            } else if (e < n && t[e] == L'!') {
+                k = kcMethodCall;
+            }
             fill(i, e, k);
             i = e;
+            continue;
+        }
+
+        if (c == L'.') {
+            fill(i, i + 1, kcAccessor);
+            afterDot = true;
+            i++;
             continue;
         }
 
@@ -5344,7 +6706,7 @@ static const std::unordered_set<std::wstring_view>& CssValueWords() {
                     L"nowrap wrap space-between space-around space-evenly stretch start end justify "
                     L"border-box content-box forwards backwards infinite ease linear ease-in ease-out "
                     L"ease-in-out alternate both running paused min-content max-content fit-content "
-                    L"serif sans-serif monospace cursive fantasy system-ui black white red green blue "
+                    L"all serif sans-serif monospace cursive fantasy system-ui black white red green blue "
                     L"yellow orange purple gray grey silver maroon olive lime aqua teal navy fuchsia "
                     L"magenta pink brown gold violet indigo cyan");
         return v;
@@ -5384,10 +6746,14 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
             if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
             e++;
         }
+        if (!(e > p + 1 && t[e - 1] == q0)) {
+            fill(p, e, kcInvalid);
+            return e;
+        }
+        const size_t last = e - 1;
         fill(p, e, kcString);
         fill(p, p + 1, kcStringQuote);
-        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
-        if (last != e) fill(last, e, kcStringQuote);
+        fill(last, e, kcStringQuote);
         for (size_t q = p + 1; q + 1 < last; q++) {
             if (t[q] != L'\\') continue;
             size_t r = q + 2;
@@ -5427,7 +6793,8 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
         size_t e = p + 1;
         while (e < n && e - p <= 8 && iswxdigit((wint_t)t[e]) != 0) e++;
         if (e == p + 1) return p;
-        fill(p, e, kcConst);
+        fill(p, e, kcEntity);
+        fill(p, p + 1, kcPunctuation);
         return e;
     };
     auto groupAt = [](const std::wstring_view& w) {
@@ -5441,6 +6808,8 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
 
     std::vector<char> modes;
     bool group = false;
+    bool fontFamily = false;
+    bool inAttrSel = false;
     int paren = 0;
     size_t i = 0;
     while (i < n) {
@@ -5476,6 +6845,7 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
         }
         if (c == L';' || c == L',') {
             fill(i, i + 1, kcSeparator);
+            if (c == L';') fontFamily = false;
             group = false;
             i++;
             continue;
@@ -5494,6 +6864,7 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
             const size_t e = ident(i + 1);
             group = groupAt(std::wstring_view(t.data() + i + 1, e - i - 1));
             fill(i, e, kcPreproc);
+            fill(i, i + 1, kcPunctuation);
             i = e;
             continue;
         }
@@ -5507,8 +6878,13 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
             if (c == L'!') {
                 const size_t q = ws(i + 1);
                 const size_t e = ident(q);
-                fill(i, e, kcModifier);
+                fill(i, e, kcKeyword);
                 i = e > q ? e : i + 1;
+                continue;
+            }
+            if (c == L'-' && i + 1 < n && IsDigitCh(t[i + 1])) {
+                fill(i, i + 1, kcOperator);
+                i++;
                 continue;
             }
             if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
@@ -5525,16 +6901,24 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
                 const std::wstring_view w(t.data() + i, e - i);
                 const size_t q = ws(e);
                 if (q < n && t[q] == L':') {
-                    fill(i, e, kcKey);
+                    fill(i, e, kcProperty);
+                    fontFamily = JwIs(w, L"font-family");
                     i = e;
                     continue;
                 }
                 if (q < n && t[q] == L'(') {
-                    fill(i, e, kcMethodCall);
+                    fill(i, e, (JwIs(w, L"and") || JwIs(w, L"or") || JwIs(w, L"not"))
+                                   ? kcOperator
+                                   : kcMethodCall);
                     i = e;
                     continue;
                 }
-                if (CssValueWords().count(w)) fill(i, e, kcKeyword);
+                if (JwIs(w, L"-"))
+                    fill(i, e, kcOperator);
+                else if (CssValueWords().count(w))
+                    fill(i, e, JwIs(w, L"none") ? kcConst : kcKeyword);
+                else if (fontFamily)
+                    fill(i, e, kcString);
                 i = e;
                 continue;
             }
@@ -5550,7 +6934,8 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L'.') {
             const size_t e = ident(i + 1);
             if (e > i + 1) {
-                fill(i + 1, e, kcClassName);
+                fill(i, i + 1, kcPunctuation);
+                fill(i + 1, e, kcAttribute);
                 i = e;
                 continue;
             }
@@ -5560,7 +6945,8 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
         if (c == L'#') {
             const size_t e = ident(i + 1);
             if (e > i + 1) {
-                fill(i + 1, e, kcInherit);
+                fill(i, i + 1, kcPunctuation);
+                fill(i + 1, e, kcAttribute);
                 i = e;
                 continue;
             }
@@ -5572,11 +6958,21 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
             if (p < n && t[p] == L':') p++;
             const size_t e = ident(p);
             if (e > p) {
-                fill(p, e, kcMethodCall);
+                fill(i, p, kcPunctuation);
                 i = e;
                 continue;
             }
             i = p;
+            continue;
+        }
+        if (c == L'[') {
+            inAttrSel = true;
+            i++;
+            continue;
+        }
+        if (c == L']') {
+            inAttrSel = false;
+            i++;
             continue;
         }
         if (IsIdStart(c) || c == L'-') {
@@ -5586,17 +6982,29 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
                 continue;
             }
             const size_t q = ws(e);
+            const std::wstring_view w(t.data() + i, e - i);
             if (q < n && t[q] == L'(') {
-                fill(i, e, kcMethodCall);
+                fill(i, e, (JwIs(w, L"and") || JwIs(w, L"or") || JwIs(w, L"not"))
+                               ? kcOperator
+                               : kcMethodCall);
                 i = e;
                 continue;
             }
-            if (paren > 0 && q < n && t[q] == L':') {
-                fill(i, e, kcKey);
+            if (paren > 0) {
+                if (q < n && t[q] == L':') {
+                    i = e;
+                    continue;
+                }
+                fill(i, e, kcKeyword);
                 i = e;
                 continue;
             }
-            fill(i, e, kcType);
+            if (inAttrSel)
+                fill(i, e, kcAttribute);
+            else if (JwIs(w, L"from") || JwIs(w, L"to"))
+                fill(i, e, kcKeyword);
+            else if (!group)
+                fill(i, e, kcTag);
             i = e;
             continue;
         }
@@ -5604,9 +7012,10 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_t>& cls) {
+static void TokenizeLang(const LangCfg& L, const std::wstring& t,
+                         std::vector<uint8_t>& cls) {
     if (L.flags & fCpp) {
-        TokenizeCpp(t, cls);
+        TokenizeCpp(t, cls, (L.flags & fC) != 0);
         return;
     }
     if (L.flags & fCSharp) {
@@ -5650,6 +7059,61 @@ static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_
         return;
     }
     cls.assign(t.size(), kcDefault);  // [keep] every language has its own tokenizer; generic pass removed
+}
+
+static void PaintPunct(const std::wstring& t, std::vector<uint8_t>& cls, int flags) {
+    int depth = 0;
+    for (size_t i = 0; i < t.size(); i++) {
+        const WCHAR c = t[i];
+        if (c == L'\r' || c == L'\n') {
+            depth = 0;
+            continue;
+        }
+        if (cls[i] == kcNumber) {
+            if (c == L'.' && !(flags & fRust)) cls[i] = kcSeparator;
+            continue;
+        }
+        if ((flags & fPython) && c == L'-' && i + 1 < t.size() && t[i + 1] == L'>') {
+            cls[i] = kcSeparator;
+            cls[i + 1] = kcSeparator;
+            i++;
+            continue;
+        }
+        if (cls[i] != kcDefault) continue;
+        if (c == L'(' || c == L'[' || c == L'{') {
+            depth++;
+            cls[i] = kcSection;
+        } else if (c == L')' || c == L']' || c == L'}') {
+            if (depth > 0) depth--;
+            cls[i] = kcSection;
+        } else if ((c == L',' || c == L'.') && (flags & fHtml)) {
+            continue;
+        } else if (c == L',' || c == L';' || c == L'.') {
+            cls[i] = kcSeparator;
+        } else if (c == L':' && (flags & fPython)) {
+            size_t q = i + 1;
+            while (q < t.size() && (t[q] == L' ' || t[q] == L'\t')) q++;
+            bool endLine = q >= t.size() || t[q] == L'\r' || t[q] == L'\n' || t[q] == L'#';
+            if (!endLine) {
+                size_t ls = t.rfind(L'\n', i);
+                ls = (ls == std::wstring::npos) ? 0 : ls + 1;
+                if (t.find(L"lambda", ls) < i) endLine = true;
+            }
+            cls[i] = endLine ? kcSection : kcSeparator;
+        } else if (c == L':') {
+            cls[i] = kcSeparator;
+        } else if (c == L'=' || c == L'+' || c == L'*' || c == L'/' || c == L'%' ||
+                   c == L'!' || c == L'&' || c == L'|' || c == L'?' || c == L'~' ||
+                   c == L'^' || c == L'<' || c == L'>' ||
+                   (c == L'-' && !(flags & (fCss | fXml | fHtml)))) {
+            cls[i] = kcOperator;
+        }
+    }
+}
+
+static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_t>& cls) {
+    TokenizeLang(L, t, cls);
+    if (cls.size() == t.size()) PaintPunct(t, cls, L.flags);
 }
 
 static void CollapseBreaks(std::wstring& t) {
@@ -5713,9 +7177,23 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
 
 static std::wstring DocName(HWND edit);
 
+static bool TitleIsFirstLine(HWND edit, const std::wstring& name) {
+    if (!edit || name.empty()) return false;
+    const int len = (int)SendMessageW(edit, EM_LINELENGTH, 0, 0);
+    if (len <= 0 || len > 4000) return false;
+    std::wstring buf((size_t)len + 2, L'\0');
+    *(WORD*)buf.data() = (WORD)(len + 1);
+    const LRESULT got = SendMessageW(edit, EM_GETLINE, 0, (LPARAM)buf.data());
+    if (got <= 0) return false;
+    buf.resize((size_t)std::min<LRESULT>(got, len));
+    while (!buf.empty() && (buf.back() == L' ' || buf.back() == L'\t')) buf.pop_back();
+    return !buf.empty() && _wcsicmp(buf.c_str(), name.c_str()) == 0;
+}
+
 static int DetectLang(HWND edit) {
     // [keep] reuse DocName() for the title parsing
     std::wstring t = DocName(edit);
+    if (TitleIsFirstLine(edit, t)) return -1;
     size_t dot = t.rfind(L'.');
     if (dot == std::wstring::npos || dot + 1 >= t.size() || t.size() - dot > 9) return -1;
     std::wstring ext = t.substr(dot + 1);
@@ -8237,6 +9715,42 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
+    int style = g_highlightStyle.load();
+    bool wantUnderline = (style == 1 || style == 3);
+    bool wantBold = (style == 2 || style == 3) && c->fontBold;
+    bool wantFill = style == 4;
+    HGDIOBJ regularFont = GetCurrentObject(dc, OBJ_FONT);
+    TEXTMETRICW tm{};
+    GetTextMetricsW(dc, &tm);
+    int ulThick = std::max(1, MulDiv(1, (int)GetDpiForWindow(edit), 96));
+    for (const Row& r : rowList) {
+        if (r.label <= 0 || !c->numsShown) continue;
+        WCHAR b[16];
+        int n = wsprintfW(b, L"%ld", r.label);
+        bool cur = (r.label == caretLine);
+        SIZE sz{};
+        if (cur) GetTextExtentPoint32W(dc, b, n, &sz);
+        COLORREF fg = cur ? pal.current : pal.text;
+        if (cur && wantFill) {
+            RECT fr = {0, r.y, w - 1, r.y + tm.tmHeight};
+            HBRUSH fb = CreateSolidBrush(pal.current);
+            FillRect(dc, &fr, fb);
+            DeleteObject(fb);
+            fg = pal.bg;
+        }
+        SetTextColor(dc, fg);
+        if (cur && wantBold) SelectObject(dc, c->fontBold);
+        TextOutW(dc, w - padR, r.y, b, n);
+        if (cur && wantUnderline) {
+            HBRUSH ub = CreateSolidBrush(pal.current);
+            RECT ur = {w - padR - sz.cx, r.y + tm.tmAscent + 1, w - padR,
+                       r.y + tm.tmAscent + 1 + ulThick};
+            FillRect(dc, &ur, ub);
+            DeleteObject(ub);
+        }
+        if (cur && wantBold) SelectObject(dc, regularFont);
+    }
+
     if (c->mkOn && g_markersEnabled.load() && !c->mkState.empty() && rowPitch > 0) {
         int mdpi = (int)GetDpiForWindow(edit);
         if (mdpi <= 0) mdpi = 96;
@@ -8279,33 +9793,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
             SelectObject(dc, oldBrush);
             DeleteObject(nb);
         }
-    }
-
-    int style = g_highlightStyle.load();
-    bool wantUnderline = (style == 1 || style == 3);
-    bool wantBold = (style == 2 || style == 3) && c->fontBold;
-    HGDIOBJ regularFont = GetCurrentObject(dc, OBJ_FONT);
-    TEXTMETRICW tm{};
-    GetTextMetricsW(dc, &tm);
-    int ulThick = std::max(1, MulDiv(1, (int)GetDpiForWindow(edit), 96));
-    for (const Row& r : rowList) {
-        if (r.label <= 0 || !c->numsShown) continue;
-        WCHAR b[16];
-        int n = wsprintfW(b, L"%ld", r.label);
-        bool cur = (r.label == caretLine);
-        SetTextColor(dc, cur ? pal.current : pal.text);
-        if (cur && wantBold) SelectObject(dc, c->fontBold);
-        TextOutW(dc, w - padR, r.y, b, n);
-        if (cur && wantUnderline) {
-            SIZE sz{};
-            GetTextExtentPoint32W(dc, b, n, &sz);
-            HBRUSH ub = CreateSolidBrush(pal.current);
-            RECT ur = {w - padR - sz.cx, r.y + tm.tmAscent + 1, w - padR,
-                       r.y + tm.tmAscent + 1 + ulThick};
-            FillRect(dc, &ur, ub);
-            DeleteObject(ub);
-        }
-        if (cur && wantBold) SelectObject(dc, regularFont);
     }
 }
 
@@ -12599,6 +14086,8 @@ static void DfMmTick(EditorCtx* c, const RECT& cr) {
 // Status Bar
 // [keep] Hooks on DesktopWindowXamlSource Content/SiteBridge find the status bar and scrollbar islands; they run on the window's thread, so editors queue work for g_xamlMsg.
 
+static void RemoveXamlMenu(HWND top);
+
 namespace xu {
 
 namespace mux = winrt::Microsoft::UI::Xaml;
@@ -12609,7 +14098,7 @@ using Item = std::vector<Part>;
 struct Island {
     winrt::weak_ref<Source> src;
     HWND top = nullptr;
-    bool status = false;
+    int kind = 0;  // 0 scroll, 1 status, 2 menu
 };
 
 struct BarMargin {
@@ -12691,12 +14180,15 @@ void Note(void* self) {
             HWND h = (HWND)(uintptr_t)bridge.WindowId().Value;
             HWND top = GetAncestor(h, GA_ROOT);
             auto cls = winrt::get_class_name(content);
-            bool status = cls == L"NotepadXamlUI.StatusBar";
-            bool keep = status || cls == L"NotepadXamlUI.ScrollBar";
+            int kind = 0;
+            if (cls == L"NotepadXamlUI.StatusBar") kind = 1;
+            else if (cls == L"NotepadXamlUI.MainMenuBar") kind = 2;
+            bool keep = kind == 1 || kind == 2 || cls == L"NotepadXamlUI.ScrollBar";
             auto weak = keep ? winrt::make_weak(src) : winrt::weak_ref<Source>{};
             std::lock_guard<std::mutex> lk(g_mu);
             g_seen[self] = top;
-            if (keep) g_islands[h] = {std::move(weak), top, status};
+            if (keep) g_islands[h] = {std::move(weak), top, kind};
+            if (kind == 2 && g_xamlMsg) PostMessageW(top, g_xamlMsg, 0, 0);
         }
     } catch (...) {
     }
@@ -12792,12 +14284,21 @@ void RequestLayout(Win& w, HWND top, ULONGLONG now) {
     Post(top, w);
 }
 
-mux::UIElement IslandRoot(HWND top, HWND island, bool status) {
+std::vector<HWND> IslandWindows(HWND top, int kind) {
+    std::vector<HWND> out;
+    std::lock_guard<std::mutex> lk(g_mu);
+    for (auto& kv : g_islands)
+        if (kv.second.top == top && kv.second.kind == kind && IsWindow(kv.first)) out.push_back(kv.first);
+    return out;
+}
+
+mux::UIElement IslandRoot(HWND top, HWND island, int kind) {
     Source src{nullptr};
     {
         std::lock_guard<std::mutex> lk(g_mu);
         for (auto& kv : g_islands) {
-            if (kv.second.top != top || kv.second.status != status || (!status && kv.first != island)) continue;
+            if (kv.second.top != top || kv.second.kind != kind) continue;
+            if (island && kv.first != island) continue;
             if (!IsWindow(kv.first)) continue;
             src = kv.second.src.get();
             if (src) break;
@@ -13168,7 +14669,7 @@ void ApplyStatus(Win& w, HWND top, const Status& s, ULONGLONG now) {
         return;
     }
     if (!EnsureHooks(top)) return;
-    auto root = IslandRoot(top, nullptr, true);
+    auto root = IslandRoot(top, nullptr, 1);
     if (!root) {
         RequestLayout(w, top, now);
         return;
@@ -13276,7 +14777,7 @@ bool ApplyBarMargin(Win& w, HWND top, HWND island, BarPad pad, ULONGLONG now) {
     mux::Controls::Primitives::ScrollBar bar{nullptr};
     if (it != w.bars.end()) bar = it->second.bar.get();
     if (!bar) {
-        auto root = IslandRoot(top, island, false);
+        auto root = IslandRoot(top, island, 0);
         if (!root) {
             RequestLayout(w, top, now);
             return false;
@@ -13342,6 +14843,7 @@ void DropWindow(HWND top, bool restore) {
         for (auto i = g_seen.begin(); i != g_seen.end();) i = i->second == top ? g_seen.erase(i) : std::next(i);
     }
     if (!found || !restore) return;
+    RemoveXamlMenu(top);
     Remove(w);
     RestoreHidden(w);
     for (auto& kv : w.bars) {
@@ -13503,6 +15005,7 @@ static std::wstring LangText(HWND edit, int lang) {
                                           L"Python", L"JSON", L"XML", L"CSS"};
     if (lang >= 0 && (size_t)lang < sizeof(kNames) / sizeof(kNames[0])) return kNames[lang];
     std::wstring t = DocName(edit);
+    if (TitleIsFirstLine(edit, t)) return L"Plain Text";
     size_t dot = t.rfind(L'.');
     std::wstring ext = dot == std::wstring::npos ? std::wstring() : t.substr(dot + 1);
     for (auto& ch : ext) ch = (WCHAR)towlower(ch);
@@ -15006,6 +16509,269 @@ static const SbMenuItem kSbMenuItems[] = {
     {kSysCmdSbId + 0xB0, kSbEncoding, false, L"Encoding"},
 };
 
+// XAML menu bar
+
+namespace mux = winrt::Microsoft::UI::Xaml;
+
+using XamlFlyoutItems = winrt::Windows::Foundation::Collections::IVector<mux::Controls::MenuFlyoutItemBase>;
+
+struct XamlMenuState {
+    mux::Controls::MenuBarItem item{nullptr};
+    mux::Controls::MenuBarItem sc{nullptr};
+    mux::Controls::Panel panel{nullptr};
+    HWND island = nullptr;
+    std::vector<std::pair<UINT, mux::Controls::ToggleMenuFlyoutItem>> toggles;
+};
+
+static std::unordered_map<HWND, XamlMenuState> g_xamlMenus;
+static bool ProCmd(HWND top, UINT id);
+
+static bool XamlMenuOn(UINT id) {
+    switch (id) {
+        case kSysCmdId: return g_enabled.load();
+        case kSysCmdMinimapId: return g_minimapEnabled.load();
+        case kSysCmdPreviewId: return g_previewEnabled.load();
+        case kSysCmdDiffId: return g_diffEnabled.load();
+        case kSysCmdFolderTreeId: return g_folderEnabled.load();
+        case kSysCmdIndentId: return g_indentEnabled.load();
+        case kSysCmdMarkersId: return g_markersEnabled.load();
+        case kSysCmdSyntaxId: return g_syntaxEnabled.load();
+        case kSysCmdHScrollId: return g_hScroll.load();
+        case kSysCmdMaximizeId: return g_maximizeOnOpen.load();
+        case kSysCmdMmBarId: return g_mmOnlyScroll.load();
+        case kSysCmdDfFollowId: return g_dfFollow.load();
+        case kSysCmdDfOnlyId: return g_dfDiffOnly.load();
+        case kSysCmdHlNoneId: return g_highlightStyle.load() == 0;
+        case kSysCmdHlUnderlineId: return g_highlightStyle.load() == 1;
+        case kSysCmdHlBoldId: return g_highlightStyle.load() == 2;
+        case kSysCmdHlBothId: return g_highlightStyle.load() == 3;
+        case kSysCmdHlFillId: return g_highlightStyle.load() == 4;
+        case kSysCmdMmLineId: return g_mmClickLine.load();
+        case kSysCmdMmPercentId: return !g_mmClickLine.load();
+        case kSysCmdPaneMmId: return g_mmBeforePreview.load();
+        case kSysCmdPanePvId: return !g_mmBeforePreview.load();
+        default:
+            for (const SbMenuItem& m : kSbMenuItems)
+                if (m.id == id) return ((m.pro ? g_sbPro.load() : g_sbShown.load()) & m.bit) != 0;
+            return false;
+    }
+}
+
+static void SyncXamlMenu(HWND top) {
+    auto it = g_xamlMenus.find(top);
+    if (it == g_xamlMenus.end()) return;
+    for (auto& p : it->second.toggles) {
+        try {
+            p.second.IsChecked(XamlMenuOn(p.first));
+        } catch (...) {
+        }
+    }
+}
+
+static void AddXamlToggle(XamlFlyoutItems const& items, HWND top,
+                          std::vector<std::pair<UINT, mux::Controls::ToggleMenuFlyoutItem>>& toggles,
+                          const wchar_t* text, UINT id) {
+    mux::Controls::ToggleMenuFlyoutItem it;
+    it.Text(text);
+    it.IsChecked(XamlMenuOn(id));
+    it.Click([top, id](auto&&, auto&&) {
+        try {
+            ProCmd(top, id);
+            SyncXamlMenu(top);
+        } catch (...) {
+        }
+    });
+    items.Append(it);
+    toggles.push_back({id, it});
+}
+
+static void AddXamlAction(XamlFlyoutItems const& items, HWND top, const wchar_t* text, UINT id) {
+    mux::Controls::MenuFlyoutItem it;
+    it.Text(text);
+    it.Click([top, id](auto&&, auto&&) {
+        try {
+            ProCmd(top, id);
+        } catch (...) {
+        }
+    });
+    items.Append(it);
+}
+
+static void AddXamlSeparator(XamlFlyoutItems const& items) {
+    items.Append(mux::Controls::MenuFlyoutSeparator{});
+}
+
+static void MountXamlItem(mux::Controls::Panel const& panel, mux::Controls::MenuBarItem const& item) {
+    if (!item || !panel) return;
+    try {
+        if (!item.Parent()) panel.Children().Append(item);
+    } catch (...) {
+    }
+}
+
+static void HookXamlItem(mux::Controls::MenuBarItem const& item) {
+    auto weakItem = winrt::make_weak(item);
+    item.Tapped([weakItem](auto&&, auto&&) {
+        try {
+            auto target = weakItem.get();
+            if (!target) return;
+            auto btn = xu::FindNamed(target, L"ContentButton", 6).try_as<mux::Controls::Button>();
+            if (!btn) return;
+            if (auto fly = btn.ContextFlyout().try_as<mux::Controls::MenuFlyout>()) fly.ShowAt(btn);
+        } catch (...) {
+        }
+    });
+}
+
+static void RemoveXamlMenu(HWND top) {
+    auto it = g_xamlMenus.find(top);
+    if (it == g_xamlMenus.end()) return;
+    try {
+        for (mux::Controls::MenuBarItem* item : {&it->second.item, &it->second.sc}) {
+            if (!*item) continue;
+            auto parent = (*item).Parent().try_as<mux::Controls::Panel>();
+            if (!parent) parent = it->second.panel;
+            if (!parent) continue;
+            uint32_t i = 0;
+            if (parent.Children().IndexOf(*item, i)) parent.Children().RemoveAt(i);
+        }
+    } catch (...) {
+    }
+    g_xamlMenus.erase(it);
+}
+
+static bool BuildXamlMenu(HWND top) {
+    auto it = g_xamlMenus.find(top);
+    if (it != g_xamlMenus.end() && it->second.item) {
+        MountXamlItem(it->second.panel, it->second.item);
+        MountXamlItem(it->second.panel, it->second.sc);
+        return true;
+    }
+    auto islands = xu::IslandWindows(top, 2);
+    mux::Controls::MenuBar bar{nullptr};
+    HWND island = nullptr;
+    bool loaded = false;
+    for (HWND w : islands) {
+        mux::Controls::MenuBar b2{nullptr};
+        try {
+            auto root = xu::IslandRoot(top, w, 2);
+            if (!root) continue;
+            b2 = xu::FindNamed(root, L"MenuBar", 8).try_as<mux::Controls::MenuBar>();
+        } catch (...) {
+            continue;
+        }
+        if (!b2) continue;
+        if (b2.Items().Size() == 0) continue;
+        const bool l = b2.IsLoaded();
+        if (!bar || (l && !loaded)) {
+            bar = b2;
+            island = w;
+            loaded = l;
+        }
+    }
+    if (!bar) return false;
+    mux::Controls::Panel panel{nullptr};
+    try {
+        panel = mux::Media::VisualTreeHelper::GetParent(bar.Items().GetAt(0)).try_as<mux::Controls::Panel>();
+    } catch (...) {
+    }
+    if (!panel) return false;
+
+    XamlMenuState m;
+    m.island = island;
+    m.panel = panel;
+    m.item = mux::Controls::MenuBarItem{};
+    m.item.Title(L"Pro");
+    auto items = m.item.Items();
+
+    AddXamlAction(items, top, kMenuTextOpenFolder, kSysCmdFolderOpenId);
+    AddXamlToggle(items, top, m.toggles, kMenuTextFolderTree, kSysCmdFolderTreeId);
+    AddXamlSeparator(items);
+    AddXamlToggle(items, top, m.toggles, kMenuText, kSysCmdId);
+
+    mux::Controls::MenuFlyoutSubItem hl;
+    hl.Text(L"Current line highlight style");
+    AddXamlToggle(hl.Items(), top, m.toggles, L"None", kSysCmdHlNoneId);
+    AddXamlToggle(hl.Items(), top, m.toggles, L"Underline", kSysCmdHlUnderlineId);
+    AddXamlToggle(hl.Items(), top, m.toggles, L"Bold", kSysCmdHlBoldId);
+    AddXamlToggle(hl.Items(), top, m.toggles, L"Underline and bold", kSysCmdHlBothId);
+    AddXamlToggle(hl.Items(), top, m.toggles, L"Filled", kSysCmdHlFillId);
+    items.Append(hl);
+    AddXamlSeparator(items);
+    AddXamlToggle(items, top, m.toggles, kMenuTextMinimap, kSysCmdMinimapId);
+    AddXamlToggle(items, top, m.toggles, L"Show only with scrollbar", kSysCmdMmBarId);
+
+    mux::Controls::MenuFlyoutSubItem click;
+    click.Text(L"Minimap click behavior");
+    AddXamlToggle(click.Items(), top, m.toggles, L"Jump to line", kSysCmdMmLineId);
+    AddXamlToggle(click.Items(), top, m.toggles, L"Jump to percentage", kSysCmdMmPercentId);
+    items.Append(click);
+    AddXamlSeparator(items);
+    AddXamlToggle(items, top, m.toggles, kMenuTextPreview, kSysCmdPreviewId);
+
+    mux::Controls::MenuFlyoutSubItem panes;
+    panes.Text(L"Pane order");
+    AddXamlToggle(panes.Items(), top, m.toggles, L"Editor > Minimap > Preview", kSysCmdPaneMmId);
+    AddXamlToggle(panes.Items(), top, m.toggles, L"Editor > Preview > Minimap", kSysCmdPanePvId);
+    items.Append(panes);
+    AddXamlSeparator(items);
+    AddXamlToggle(items, top, m.toggles, kMenuTextDiff, kSysCmdDiffId);
+    AddXamlToggle(items, top, m.toggles, L"Scroll with the editor", kSysCmdDfFollowId);
+    AddXamlToggle(items, top, m.toggles, L"Show only changed lines", kSysCmdDfOnlyId);
+    AddXamlSeparator(items);
+
+    mux::Controls::MenuFlyoutSubItem more;
+    more.Text(L"More");
+    AddXamlToggle(more.Items(), top, m.toggles, L"Indent Guides", kSysCmdIndentId);
+    AddXamlToggle(more.Items(), top, m.toggles, L"Markers", kSysCmdMarkersId);
+    AddXamlToggle(more.Items(), top, m.toggles, kMenuTextSyntax, kSysCmdSyntaxId);
+    AddXamlToggle(more.Items(), top, m.toggles, L"Horizontal Scrolling", kSysCmdHScrollId);
+    AddXamlToggle(more.Items(), top, m.toggles, L"Maximize on Open", kSysCmdMaximizeId);
+    items.Append(more);
+
+    mux::Controls::MenuFlyoutSubItem sb;
+    sb.Text(L"Status Bar");
+    for (const SbMenuItem& sbi : kSbMenuItems) AddXamlToggle(sb.Items(), top, m.toggles, sbi.name, sbi.id);
+    items.Append(sb);
+
+    m.sc = mux::Controls::MenuBarItem{};
+    m.sc.Title(L"Shortcuts");
+    auto scItems = m.sc.Items();
+    for (int cat = 0; cat < scCatCount; cat++) {
+        const bool clickItem = cat == scCatMulti && g_mcClick;
+        if (!ScCatHasItems(cat) && !clickItem) continue;
+        mux::Controls::MenuFlyoutSubItem sub;
+        sub.Text(kScCatNames[cat]);
+        for (const ScEntry& e : kScEntries) {
+            if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
+            mux::Controls::MenuFlyoutItem entry;
+            entry.Text(e.name);
+            entry.KeyboardAcceleratorTextOverride(g_scText[e.cmd]);
+            entry.IsEnabled(false);
+            sub.Items().Append(entry);
+        }
+        if (clickItem) {
+            mux::Controls::MenuFlyoutItem entry;
+            entry.Text(L"Insert Cursor at Click");
+            entry.KeyboardAcceleratorTextOverride(L"Ctrl+Click");
+            entry.IsEnabled(false);
+            sub.Items().Append(entry);
+        }
+        scItems.Append(sub);
+    }
+
+    try {
+        HookXamlItem(m.item);
+        HookXamlItem(m.sc);
+    } catch (...) {
+    }
+    MountXamlItem(panel, m.item);
+    MountXamlItem(panel, m.sc);
+    g_xamlMenus[top] = std::move(m);
+    SyncXamlMenu(top);
+    return true;
+}
+
 static void CheckId(HMENU m, UINT id, bool on) {
     if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
 }
@@ -15060,6 +16826,7 @@ static void BuildProMenu(HWND top, TopCtx* t) {
     ChoiceItem(t->hl, L"Underline", kSysCmdHlUnderlineId);
     ChoiceItem(t->hl, L"Bold", kSysCmdHlBoldId);
     ChoiceItem(t->hl, L"Underline and bold", kSysCmdHlBothId);
+    ChoiceItem(t->hl, L"Filled", kSysCmdHlFillId);
     AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->hl, L"Current line highlight style");
     AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0), kSysCmdMinimapId,
@@ -15124,6 +16891,7 @@ static void SyncProMenu(HWND top) {
     CheckId(t->hl, kSysCmdHlUnderlineId, hs == 1);
     CheckId(t->hl, kSysCmdHlBoldId, hs == 2);
     CheckId(t->hl, kSysCmdHlBothId, hs == 3);
+    CheckId(t->hl, kSysCmdHlFillId, hs == 4);
     EnablePopup(sm, t->hl, nums);
     CheckId(sm, kSysCmdMinimapId, mm);
     EnableId(sm, kSysCmdMmBarId, mm);
@@ -15198,6 +16966,10 @@ static bool ProCmd(HWND top, UINT id) {
         case kSysCmdHlBothId:
             g_highlightStyle = 3;
             Wh_SetIntValue(L"HighlightStyle", 3);
+            break;
+        case kSysCmdHlFillId:
+            g_highlightStyle = 4;
+            Wh_SetIntValue(L"HighlightStyle", 4);
             break;
         case kSysCmdMmBarId: {
             const bool n = !g_mmOnlyScroll.load();
@@ -15341,10 +17113,40 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                                         UINT_PTR, DWORD_PTR ref) {
     auto* t = (TopCtx*)ref;
     if (g_xamlMsg && msg == g_xamlMsg) {
-        if (!g_unloading.load()) xu::Sync(h);
+        if (!g_unloading.load()) {
+            try {
+                xu::Sync(h);
+            } catch (...) {
+            }
+            bool built = false;
+            try {
+                built = BuildXamlMenu(h);
+            } catch (...) {
+            }
+            const ULONGLONG now = GetTickCount64();
+            if (built || !t->menuUntil) t->menuUntil = now + 2000;
+            SetTimer(h, kMenuTimer, 10, nullptr);
+        }
         return 0;
     }
     switch (msg) {
+        case WM_TIMER:
+            if (wParam == kMenuTimer) {
+                if (g_unloading.load()) {
+                    KillTimer(h, kMenuTimer);
+                    return 0;
+                }
+                try {
+                    BuildXamlMenu(h);
+                } catch (...) {
+                }
+                if (GetTickCount64() >= t->menuUntil) {
+                    KillTimer(h, kMenuTimer);
+                    t->menuUntil = 0;
+                }
+                return 0;
+            }
+            break;
         case WM_INITMENUPOPUP: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if (HIWORD(lParam)) SyncProMenu(h);
@@ -15404,6 +17206,7 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
             if (wParam) RemovePropW(h, kPropNewTop);
             break;
         case WM_NCDESTROY: {
+            RemoveXamlMenu(h);
             xu::DropWindow(h, false);
             RemoveWindowSubclass(h, TopSubclassProc, kTopSubclassId);
             RemovePropW(h, kPropTop);
@@ -15468,7 +17271,6 @@ static void AttachTop(HWND top) {
         g_tops.push_back(t);
     }
     InstallKbHook();
-    BuildProMenu(top, t);
     EnumChildWindows(top, DiscoverProc, 0);
     if (g_maximizeOnOpen.load() && IsWindowVisible(top) && !IsZoomed(top) && GetPropW(top, kPropNewTop)) {
         RemovePropW(top, kPropNewTop);
@@ -16288,77 +18090,11 @@ static bool DecodeRun(const DWRITE_GLYPH_RUN* run, std::wstring& S) {
 }
 
 static D2D1_COLOR_F SynColor(bool dark, int k) {
-    static const int kD[][3] = {
-        {0x00, 0x00, 0x00},
-        {0xC9, 0x97, 0xC9},
-        {0x67, 0x9B, 0xCF},
-        {0x9B, 0xCA, 0x96},
-        {0xA8, 0xAE, 0xBC},
-        {0xFC, 0xB0, 0x59},
-        {0xC9, 0x97, 0xC9},
-        {0xEF, 0x60, 0x67},
-        {0xC9, 0x97, 0xC9},
-        {0xC9, 0x97, 0xC9},
-        {0xEF, 0x60, 0x67},
-        {0xC9, 0x97, 0xC9},
-        {0xFC, 0xB0, 0x59},
-        {0x60, 0xB7, 0xB7},
-        {0x60, 0xB7, 0xB7},
-        {0x67, 0x9B, 0xCF},
-        {0x60, 0xB7, 0xB7},
-        {0x67, 0x9B, 0xCF},
-        {0xEF, 0x60, 0x67},
-        {0xC9, 0x97, 0xC9},
-        {0x9B, 0xCA, 0x96},
-        {0xC9, 0x97, 0xC9},
-        {0x60, 0xB7, 0xB7},
-        {0xFC, 0xB0, 0x59},
-        {0xEF, 0x60, 0x67},
-        {0xFC, 0xB0, 0x59},
-        {0x67, 0x9B, 0xCF},
-        {0xFC, 0x7C, 0x59},
-        {0xA8, 0xAE, 0xBC},
-        {0x60, 0xB7, 0xB7},
-    };
-    static const int kL[][3] = {
-        {0x00, 0x00, 0x00},
-        {0xC3, 0x93, 0xC3},
-        {0x65, 0x97, 0xC9},
-        {0x7E, 0xB6, 0x77},
-        {0x96, 0x96, 0x96},
-        {0xF6, 0xAC, 0x57},
-        {0xC3, 0x93, 0xC3},
-        {0xE9, 0x5E, 0x65},
-        {0xC3, 0x93, 0xC3},
-        {0xC3, 0x93, 0xC3},
-        {0xE9, 0x5E, 0x65},
-        {0xC3, 0x93, 0xC3},
-        {0xF6, 0xAC, 0x57},
-        {0x5E, 0xB1, 0xB1},
-        {0x5E, 0xB1, 0xB1},
-        {0x65, 0x97, 0xC9},
-        {0x5E, 0xB1, 0xB1},
-        {0x65, 0x97, 0xC9},
-        {0xE9, 0x5E, 0x65},
-        {0xC3, 0x93, 0xC3},
-        {0x7E, 0xB6, 0x77},
-        {0xC3, 0x93, 0xC3},
-        {0x5E, 0xB1, 0xB1},
-        {0xF6, 0xAC, 0x57},
-        {0xE9, 0x5E, 0x65},
-        {0xF6, 0xAC, 0x57},
-        {0x65, 0x97, 0xC9},
-        {0xF6, 0x7A, 0x57},
-        {0xAA, 0x79, 0x67},
-        {0x5E, 0xB1, 0xB1},
-    };
-    static_assert(sizeof(kD) / sizeof(kD[0]) == kcCount, "dark palette size");
-    static_assert(sizeof(kL) / sizeof(kL[0]) == kcCount, "light palette size");
-    const int* c = (dark ? kD : kL)[k];
+    const uint32_t v = (dark ? g_synDark : g_synLight)[k].load(std::memory_order_relaxed);
     D2D1_COLOR_F col;
-    col.r = c[0] / 255.0f;
-    col.g = c[1] / 255.0f;
-    col.b = c[2] / 255.0f;
+    col.r = ((v >> 16) & 0xFF) / 255.0f;
+    col.g = ((v >> 8) & 0xFF) / 255.0f;
+    col.b = (v & 0xFF) / 255.0f;
     col.a = 1.0f;
     return col;
 }
@@ -16906,6 +18642,47 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
     return hwnd;
 }
 
+static bool ParseHexColor(const WCHAR* text, uint32_t& out) {
+    if (!text) return false;
+    const WCHAR* s = text;
+    while (*s == L' ' || *s == L'\t') s++;
+    if (*s == L'#') s++;
+    uint32_t v = 0;
+    int i = 0;
+    for (; i < 6; i++) {
+        const WCHAR ch = s[i];
+        int d = 0;
+        if (ch >= L'0' && ch <= L'9') d = ch - L'0';
+        else if (ch >= L'a' && ch <= L'f') d = ch - L'a' + 10;
+        else if (ch >= L'A' && ch <= L'F') d = ch - L'A' + 10;
+        else return false;
+        v = (v << 4) | (uint32_t)d;
+    }
+    while (s[i] == L' ' || s[i] == L'\t') i++;
+    if (s[i] != L'\0') return false;
+    out = v;
+    return true;
+}
+
+static void LoadSyntaxColors() {
+    for (int i = 0; i < kcCount; i++) {
+        const std::wstring darkPath = std::wstring(L"SyntaxColors.Dark.") + kSynClassKeys[i];
+        auto darkValue = WindhawkUtils::StringSetting::make(darkPath.c_str());
+        uint32_t darkColor = 0;
+        bool darkSet = ParseHexColor(darkValue.get(), darkColor);
+        if (darkSet && i == kcAnnotAt && darkColor == 0xC695C6) darkSet = false;
+        if (darkSet && i == kcAnnotName && darkColor == 0xD8DEE9) darkSet = false;
+        g_synDark[i] = darkSet ? darkColor : kSynDarkDefaults[i];
+        const std::wstring lightPath = std::wstring(L"SyntaxColors.Light.") + kSynClassKeys[i];
+        auto lightValue = WindhawkUtils::StringSetting::make(lightPath.c_str());
+        uint32_t lightColor = 0;
+        bool lightSet = ParseHexColor(lightValue.get(), lightColor);
+        if (lightSet && i == kcAnnotAt && lightColor == 0xC695C6) lightSet = false;
+        if (lightSet && i == kcAnnotName && lightColor == 0x333333) lightSet = false;
+        g_synLight[i] = lightSet ? lightColor : kSynLightDefaults[i];
+    }
+}
+
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
     g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
@@ -16916,7 +18693,7 @@ static void LoadSettings() {
     g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
-    if (hs < 0 || hs > 3) hs = 0;
+    if (hs < 0 || hs > 4) hs = 0;
     g_highlightStyle = hs;
     g_mmOnlyScroll = Wh_GetIntValue(L"MinimapOnlyWithScrollbar", 0) != 0;
     g_indentEnabled = Wh_GetIntValue(L"IndentGuides", 1) != 0;
@@ -16934,6 +18711,7 @@ static void LoadSettings() {
     std::wstring root(buf.data(), n);
     if (root.empty()) g_folderEnabled = false;
     FolderRootSet(root);
+    LoadSyntaxColors();
 }
 
 static EditorCtx* EditorForWindow(HWND w) {
