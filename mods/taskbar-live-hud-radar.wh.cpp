@@ -611,7 +611,7 @@ void UpdateCachedFonts(UINT dpi, int fontSize) {
 }
 
 void SyncWindowGeometry();
-void FastRepositionOnly();
+void FastRepositionOnly(bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr);
 void ShowGraphWindow(bool activate);
 void ToggleGraphWindow();
 
@@ -1922,7 +1922,10 @@ void ToggleGraphWindow() {
     ShowGraphWindow(true);
 }
 
-bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY) {
+bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY,
+                          bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     if (!hTray) return false;
     RECT rcTray = {};
     if (!GetWindowRect(hTray, &rcTray)) return false;
@@ -1945,7 +1948,9 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
     } else if (anchor == AnchorMode::Left) {
         posX = rcTray.left + ScaleDpi(offsetX, dpi);
     } else {
-        posX = rcTray.right - exactWidth - ScaleDpi(200, dpi);
+        // 194 + offsetX keeps the default 200 px reserve while honoring the
+        // drag offset, so Alt+drag works even when the tray rect is unusable.
+        posX = rcTray.right - exactWidth - ScaleDpi(194 + offsetX, dpi);
         HWND hNotify = FindWindowExW(hTray, NULL, L"TrayNotifyWnd", NULL);
         RECT rcNotify = {};
         // Only trust the notification area rect while it is visible and really
@@ -1974,7 +1979,17 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
         int minX = mi.rcMonitor.left + margin;
         int maxX = mi.rcMonitor.right - exactWidth - margin;
         if (maxX < minX) maxX = minX;  // Wider than the monitor: pin to the left edge.
-        posX = (std::max)(minX, (std::min)(maxX, posX));
+        int clampedPosX = (std::max)(minX, (std::min)(maxX, posX));
+        if (clampedPosX != posX) {
+            if (outClampedX) *outClampedX = true;
+            if (outOffsetAdjust) {
+                // Unscaled offset shift that moves the widget back to the
+                // clamped edge, so a drag can continue without a dead zone.
+                int adjust = MulDiv(clampedPosX - posX, 96, (int)dpi);
+                *outOffsetAdjust += (anchor == AnchorMode::Left) ? adjust : -adjust;
+            }
+            posX = clampedPosX;
+        }
 
         int minY = mi.rcMonitor.top + margin;
         int maxY = mi.rcMonitor.bottom - height - margin;
@@ -1984,7 +1999,9 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
     return true;
 }
 
-void FastRepositionOnly() {
+void FastRepositionOnly(bool* outClampedX, int* outOffsetAdjust) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     HWND hWnd = g_hHudWnd.load();
     if (!hWnd) return;
 
@@ -2003,7 +2020,7 @@ void FastRepositionOnly() {
     if (exactWidth <= 0 || height <= 0) return;
 
     int posX = 0, posY = 0;
-    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY)) return;
+    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY, outClampedX, outOffsetAdjust)) return;
 
     if (IsWindowVisible(hWnd) && rcHud.left == posX && rcHud.top == posY) {
         return;
@@ -2458,7 +2475,22 @@ LRESULT CALLBACK HudWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     std::lock_guard<std::mutex> lock(g_settingsMutex);
                     settings.offsetX = newOffset;
                 }
-                FastRepositionOnly();
+                bool clampedX = false;
+                int offsetAdjust = 0;
+                FastRepositionOnly(&clampedX, &offsetAdjust);
+                if (clampedX) {
+                    // The widget is pinned to the monitor edge. Move the offset
+                    // to the edge as well and re-anchor the drag, otherwise the
+                    // offset keeps growing and dragging back has a dead zone.
+                    newOffset = (std::max)(-400, (std::min)(1500, newOffset + offsetAdjust));
+                    {
+                        std::lock_guard<std::mutex> lock(g_settingsMutex);
+                        settings.offsetX = newOffset;
+                    }
+                    g_dragStartPt = pt;
+                    g_dragStartOffset = newOffset;
+                    FastRepositionOnly();
+                }
             }
             return 0;
         }
