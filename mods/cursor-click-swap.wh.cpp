@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.4.2
+// @version         0.4.3
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -170,7 +170,7 @@ HANDLE g_hookThread = nullptr;
 HANDLE g_hookReady = nullptr;
 HHOOK g_hook = nullptr;
 
-// Settings, written by the settings thread and read by the hook thread.
+// Settings, written by the settings thread and read by the worker thread.
 std::atomic<bool> g_invert{true};
 std::atomic<bool> g_leftEnabled{true};
 std::atomic<bool> g_rightEnabled{true};
@@ -468,8 +468,11 @@ void RestoreCursors() {
 
 bool AnyButtonDown() {
     const unsigned mask = EnabledMask();
-    return ((mask & 1) && (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) ||
-           ((mask & 2) && (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) ||
+    // GetAsyncKeyState reports the physical buttons, the hook the logical ones (after the
+    // "primary button" swap), so the left and right buttons are mapped.
+    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    return ((mask & 1) && (GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON) & 0x8000)) ||
+           ((mask & 2) && (GetAsyncKeyState(swapped ? VK_LBUTTON : VK_RBUTTON) & 0x8000)) ||
            ((mask & 4) && (GetAsyncKeyState(VK_MBUTTON) & 0x8000));
 }
 
