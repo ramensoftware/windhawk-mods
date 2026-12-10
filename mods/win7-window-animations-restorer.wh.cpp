@@ -1978,9 +1978,6 @@ enum class AnimMsg : UINT {
     GhostArm = 4
 };
 constexpr UINT_PTR kGhostTimer = 0x57A1;
-// Releases the GPU devices after this long without an animation.
-constexpr UINT_PTR kGpuIdleTimer = 0x57A2;
-constexpr UINT kGpuIdleMs = 30000;
 // Explorer and Control Panel hide their frame before destroying it, so at DestroyWindow
 // the window is already invisible; PlayClose can't screen-scrape it there. This is the
 // grace window: a pre-capture taken right before the hide and used if the destroy follows
@@ -1997,21 +1994,27 @@ static std::atomic<UINT> g_msgAnim{0};
 // does a blocking SendMessageW to it -- a caller that skipped the slot could
 // otherwise block behind a running animation for its whole duration.
 static std::atomic<bool> g_fAnimating{false};
+static std::atomic<HWND> g_hwndAnim{nullptr}, g_hwndCurrent{nullptr};
+static std::atomic<int> g_typeCurrent{0};
 // Per-process event that tells Explorer the mod runs here (see
 // ForwardToOwner).
 static HANDLE g_presenceEvent = nullptr;
-// Minimize/restore commands that arrive while an animation is running are
-// not carried out on the spot: they would change the real window under the
-// animation. Only the latest one is kept and replayed once the animation
-// slot is free, so quick repeated taskbar clicks end in the state of the
-// last click.
+// A minimize/restore command for the window that is being animated is not
+// carried out on the spot: it would change the real window under its own
+// animation. Only the latest such command is kept and replayed once the
+// animation slot is free, so quick repeated taskbar clicks end in the state
+// of the last click. Commands for any other window run immediately.
 static std::mutex g_deferMutex;
 static HWND g_deferHwnd = nullptr;
 static WPARAM g_deferWParam = 0;
 static LPARAM g_deferLParam = 0;
 static bool DeferSysCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
     std::lock_guard<std::mutex> lock(g_deferMutex);
-    if (!g_fAnimating.load())
+    if (!g_fAnimating.load() || g_hwndCurrent.load() != hwnd)
+        return false;
+    const int type = g_typeCurrent.load();
+    if (type != int(AnimationType::Minimize) &&
+        type != int(AnimationType::RestoreFromMinimized))
         return false;
     g_deferHwnd = hwnd;
     g_deferWParam = wParam;
@@ -2045,8 +2048,6 @@ static bool AcquireAnimating() {
     bool exp = false;
     return g_fAnimating.compare_exchange_strong(exp, true);
 }
-static std::atomic<HWND> g_hwndAnim{nullptr}, g_hwndCurrent{nullptr};
-static std::atomic<int> g_typeCurrent{0};
 // AnimMsg::FirstFrame used to carry an AnimRequest* straight in lParam. Both
 // the window class name and the registered message are process-wide public
 // values (any process can FindWindowW + RegisterWindowMessageW the same
@@ -2290,8 +2291,6 @@ static void FinishQueued(AnimRequest* req) {
     // A waiting close must not be held up by the cleanup below.
     req->SignalDone();
     g_gpu.Clear();
-    if (HWND idleWnd = g_hwndAnim.load())
-        SetTimer(idleWnd, kGpuIdleTimer, kGpuIdleMs, nullptr);
     // Close requests keep DWM transitions disabled: the (hidden) window is
     // destroyed by the waiting app thread right after this, and re-enabling
     // now would let the stock DWM close effect play on top of ours.
@@ -2380,14 +2379,6 @@ static LRESULT CALLBACK AnimWndProc(HWND hwnd, UINT uMsg, WPARAM wParam,
             if (wParam == WPARAM(kGhostTimer)) {
                 KillTimer(hwnd, kGhostTimer);
                 GhostWatchdog();
-            } else if (wParam == WPARAM(kGpuIdleTimer)) {
-                KillTimer(hwnd, kGpuIdleTimer);
-                // Still busy: try again later instead of pulling the devices
-                // from under a run.
-                if (g_fAnimating.load())
-                    SetTimer(hwnd, kGpuIdleTimer, kGpuIdleMs, nullptr);
-                else
-                    g_gpu.Shutdown();
             }
             return 0;
         case WM_CLOSE:
