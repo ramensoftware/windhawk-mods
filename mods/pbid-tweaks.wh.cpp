@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.7.1
+// @version         1.7.2
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @include         PBIDesktop.exe
@@ -472,16 +472,16 @@ LR"PBT(f; color: #fff; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 
 LR"PBT(-lg-show { border: 2px solid #1e8e5a; } .pbt-bm-lg-sets { border: 2px solid #0a6fd6; }\n.pbt-bm-strip .pbt-bm-legend { display: inline-flex; align-items: center; gap: 4px; }\n.pbt-bm-panel {\n  position: fixed; z-index: 2147482990; width: 300px; max-width: calc(100vw - 16px); box-sizing: border-box; display: flex; flex-direction: column; padding: 8px;\n  background: var(--pbt-ui-bg); color: var(--pbt-ui-fg); border: 1px solid var(--pbt-ui-border);\n  border-radius: var(--pbt-ui-radius); box-shadow: var(--pbt-ui-shadow); font: 12px/1.35 var(--pbt-ui-font);\n}\n.pbt-bm-head { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 4px; }\n.pbt-bm-head b { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }\n.pbt-bm-count { flex: 1 1 auto; font-size: 11px; opacity: .75; }\n.pbt-bm-fold { flex: none; border: 0; background: transparent; color: inherit; font: 12px/1 var(--pbt-ui-font); cursor: pointer; padding: 0 4px; opacity: .7; }\n.pbt-bm-fold:hover { opacity: 1; }\n.pbt-bm-head { cursor: move; user-select: none; }\n.pbt-bm-folded > :not(.pbt-bm-head):not(.pbt-bm-legend) { display: none; }\n.pbt-bm-folded .pbt-bm-head { margin-bottom: 0; }\n.pbt-bm-close { flex: none; border: 0; background: transparent; color: inherit; font: 16px/1 var(--pbt-ui-font); cursor: pointer; padding: 0 4px; opacity: .7; }\n.pbt-bm-close:hover { opacity: 1; }\n.pbt-bm-panel > .pbt-bm-legend { display: flex; align-items: center; gap: 4px 6px; margin: 0 2px 6px; font-size: 11px; }\n.pbt-bm-hint { margin-left: auto; opacity: .65; }\n.pbt-bm-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; }\n.pbt-bm-group { margin: 6px 4px 2px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }\n.pbt-bm-row { display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; border-radius: 4px; cursor: pointer; outline: none; }\n.pbt-bm-row.pbt-bm-ingroup { margin-left: 8px; }\n.pbt-bm-row:hover, .pbt-bm-row:focus-visible { background: color-mix(in srgb, var(--pbt-ui-fg) 9%, transparent); }\n.pbt-bm-row.pbt-bm-sel { background: color-mix(in srgb, var(--pbt-accent) 24%, transparent); box-shadow: inset 2px 0 0 var(--pbt-accent); }\n.pbt-bm-line { display: flex; align-items: center; gap: 6px; min-width: 0; }\n.pbt-bm-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }\n.pbt-bm-sub { font-size: 11px; opacity: .85; }\n.pbt-bm-page { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-bm-here .pbt-bm-page { color: var(--pbt-accent); }\n.pbt-bm-counts { flex: none; font-variant-numeric: tabular-nums; }\n.pbt-bm-chips { flex-wrap: wrap; gap: 3px; }\n.pbt-bm-chip { font-size: 10px; padding: 0 5px; line-height: 15px; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 40%, transparent); border-radius: 8px; }\n/* An \"off\" chip keeps full-strength text (4.5:1 on every face); the strike and a dashed edge say off. */\n.pbt-bm-chip.pbt-bm-off { text-decoration: line-through; border-style: dashed; }\n.pbt-bm-stale { flex: none; padding: 0 6px; border-radius: 8px; font-size: 10.5px; font-weight: 700; line-height: 16px; color: #fff; background: #c4314b; }\n.pbt-bm-info {\n  flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 45%, transparent);\n  background: transparent; color: inherit; font: italic 700 11px/16px Georgia, serif; cursor: help;\n}\n.pbt-bm-info:hover { border-color: var(--pbt-accent); color: var(--pbt-accent); }\n.pbt-bm-go { align-self: flex-start; margin-top: 3px; }\n.pbt-bm-none { padding: 6px 8px; opacity: .75; }\n.pbt-bm-panel > .pbt-bm-foot { margin: 6px 2px 0; font-size: 10.5px; opacity: .7; }\n.pbt-card.pbt-bm-card { width: 360px; }\n/* The bookmarks inspector inside Power BI's own Bookmarks pane (page/47-bookmarks.js). Sizes f)PBT"
 LR"PBT(rom the\n   measured pane, menus and switch (native-spec B and C); colors from Power BI's own variables, so Dark\n   and Light follow it. By page reorders Power BI's rows with CSS order only. */\n.pbt-bmi bookmark-tree { display: flex !important; flex-direction: column; }\n.pbt-bmi bookmark-tree bookmark-node { display: contents !important; }\n.pbt-bmi .pbt-bmi-hide { display: none !important; }\n/* Tighter tree indents: 8 px per level (Power BI indents a group's bookmarks 20 px). */\n.pbt-bmi bookmark-tree .bookmark.child-bookmark { padding-left: 8px !important; }\n.pbt-bmi .pane-header { position: relative; }\n.pbt-bmi-g { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }\n.pbt-bmi-i {\n  position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: grid; place-items: center; padding: 0;\n  border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--colorNeutralForeground1, #fff); cursor: pointer;\n}\n.pbt-bmi-i:hover { background: var(--colorNeutralBackground3Hover, #292929); }\n.pbt-bmi-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 8px 6px; min-width: 0; }\n.pbt-bmi-search {\n  display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 2px 0 6px; box-sizing: border-box; border-radius: 4px;\n  border: 1px solid var(--colorNeutralStroke1, #666); border-bottom-color: var(--colorNeutralStrokeAccessible, #adadad);\n  background: var(--colorNeutralBackground1, #292929); color: var(--colorNeutralForeground3, #adadad); cursor: text;\n}\n.pbt-bmi-search:focus-within { border-bottom-color: var(--colorCompoundBrandStroke, #2aac94); box-shadow: inset 0 -1px 0 var(--colorCompoundBrandStroke, #2aac94); }\n.pbt-bmi-search .pbt-bmi-g { width: 14px; height: 14px; }\n.pbt-bmi-q { flex: 1 1 auto; min-width: 0; height: 20px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--colorNeutralForeground1, #fff); font-family: inherit; font-size: 12px; line-height: 20px; }\n.pbt-bmi-q::placeholder { color: var(--colorNeutralForeground3, #adadad); opacity: 1; }\n.pbt-bmi-qx { flex: none; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 2px; background: transparent; color: inherit; cursor: pointer; }\n.pbt-bmi-qx:hover { background: var(--colorNeutralBackground1Hover, #3d3d3d); color: var(--colorNeutralForeground1, #fff); }\n.pbt-bmi-qx .pbt-bmi-g { width: 12px; height: 12px; }\n.pbt-bmi-qx[hidden] { display: none; }\n.pbt-bmi-only { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 20px; color: var(--colorNeutralForeground1, #fff); }\n.pbt-bmi-only > span { flex: 1 1 auto; }\n.pbt-bmi-switch.pbt-bmi-switch {\n  position: relative; flex: none; display: block; width: 32px; height: 16px; padding: 0; box-sizing: border-box; border-radius: 10px; cursor: pointer;\n  border: 1px solid var(--colorNeutralForeground3, #adadad); background: transparent; transition: background .2s cubic-bezier(.4, 0, .23, 1);\n}\n.pbt-bmi-knob { position: absolute; top: 3px; left: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--colorNeutralForeground3, #adadad); transition: left .2s cubic-bezier(.4, 0, .23, 1); }\n.pbt-bmi-switch[aria-checked=\"true\"] { background: var(--colorCompoundBrandBackground, #2aac94); border-color: var(--colorCompoundBrandBackground, #2aac94); }\n.pbt-bmi-switch[aria-checked=\"true\"] .pbt-bmi-knob { left: 19px; background: var(--colorNeutralForegroundInverted, #242424); }\n.pbt-bmi-switch:focus-visible, .pbt-bmi-qx:focus-visible, .pbt-bmi-i:focus-visible, .pbt-bmi-page:focus-visible {\n  outline: 2px solid transparent; box-shadow: inset 0 0 0 1px var(--colorNeutralStrokeFocus2, #fff); border-color: var(--colorNeutralStrokeFocus2, #fff);\n}\n.pbt-bmi-chev { flex: none; display: grid; place-items: ce)PBT"
 LR"PBT(nter; width: 12px; height: 20px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }\n.pbt-bmi-chev i { font-size: 12px; line-height: 20px; }\n.pbt-bmi-gl { flex: none; display: flex; gap: 2px; margin-right: 2px; color: inherit; }\n.pbt-bmi-gl .pbt-bmi-g { width: 12px; height: 12px; }\n.pbt-bmi-more { font-size: 10px; line-height: 12px; color: var(--colorNeutralForeground3, #adadad); }\nhtml[data-pbt-skin] .pbt-bmi-more { color: inherit; }\n.pbt-bmi-warn { color: #e37d80; }\n:root:not([data-theme=\"dark\"]) .pbt-bmi-warn { color: #bc2f32; }\n/* Under a skin the row's warning glyph takes the row's own ink (its shape still says warning): Power BI's\n   reds fell under 2.5:1 on some skins' panes (luna and classic dark, frost light). */\nhtml[data-pbt-skin] .pbt-bmi-gl .pbt-bmi-warn { color: inherit; }\n.pbt-bmi-ct { flex: none; margin-right: 2px; font-size: 11px; font-weight: 400; color: var(--colorNeutralForeground3, #adadad); }\n.pbt-bmi-page {\n  display: flex; align-items: center; height: 26px; margin: 0 4px; padding: 0 2px 0 4px; box-sizing: border-box; border: 1px solid transparent; border-radius: 2px;\n  font-size: 12px; line-height: 20px; font-weight: 600; color: var(--colorNeutralForeground1, #fff); cursor: pointer; user-select: none;\n}\n.pbt-bmi-page:hover { background: var(--colorNeutralBackground3Hover, #292929); }\n.pbt-bmi-page > i { flex: none; width: 12px; text-align: center; }\n.pbt-bmi-pname { min-width: 0; margin: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-bmi-here { flex: none; font-size: 11px; font-weight: 400; color: var(--colorNeutralForeground3, #adadad); }\n/* A narrow pane (Power BI's default is about 150 px) keeps the page name: \"open now\" stays in the heading's tooltip. */\n.pbt-bmi-page { container-type: inline-size; width: calc(100% - 8px); }\n@container (max-width: 210px) { .pbt-bmi-here { display: none; } }\n.pbt-bmi-page .pbt-bmi-ct { margin-left: auto; padding-left: 4px; }\n.pbt-bmi-none { margin: 4px 10px; font-size: 12px; line-height: 20px; color: var(--colorNeutralForeground3, #adadad); }\n/* The breakdown under an opened row: the pane's full width, a hairline on the left, one line per facet the\n   bookmark sets (glyph, then text cut with an ellipsis) and one quiet sentence for what it leaves alone. */\n.pbt-bmi-card {\n  display: grid; gap: 1px; margin: 0 0 4px; padding: 3px 6px 5px 8px; border-left: 1px solid var(--colorNeutralStroke2, #525252); background: var(--colorNeutralBackground1, #292929);\n  font-size: 11px; line-height: 16px; color: var(--colorNeutralForeground1, #fff); cursor: default; user-select: text;\n}\n.pbt-bmi-f { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 6px; align-items: center; white-space: nowrap; }\n.pbt-bmi-f > span { overflow: hidden; text-overflow: ellipsis; }\n/* Glyphs take the line's own text color: thin strokes in a muted gray fell under 2.5:1 in some skins. */\n.pbt-bmi-f .pbt-bmi-g { width: 12px; height: 12px; color: inherit; }\n.pbt-bmi-quiet { margin-top: 1px; color: var(--colorNeutralForeground3, #adadad); overflow-wrap: anywhere; }\n.pbt-bmi-menu {\n  position: fixed; z-index: 2147483000; min-width: 180px; box-sizing: border-box; padding: 0; border: 1px solid var(--colorNeutralStroke2, #525252); border-radius: 4px;\n  background: var(--colorNeutralBackground1, #292929); color: var(--colorNeutralForeground1, #fff); font: 12px/16px var(--fontFamilyBase, \"Segoe UI\", sans-serif);\n  box-shadow: 0 0 2px rgba(0, 0, 0, .24), 0 4px 8px rgba(0, 0, 0, .28); animation: pbt-bmi-in .1s ease-out;\n}\n:root:not([data-theme=\"dark\"]) .pbt-bmi-menu { box-shadow: 0 0 2px rgba(0, 0, 0, .12), 0 4px 8px rgba(0, 0, 0, .14); }\n@keyframes pbt-bmi-in { from { opacity: 0; transform: translateY(-4px); } }\n.pbt-bmi-mitem {\n  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 24px; padding: 4px 8px 4px 27.43px; box-sizing: border)PBT"
-LR"PBT(-box;\n  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer;\n}\n.pbt-bmi-mitem:hover, .pbt-bmi-mitem:focus-visible { background: var(--colorNeutralBackground1Hover, #3d3d3d); outline: none; }\n.pbt-bmi-mitem[aria-checked=\"true\"]:not(.pbt-bmi-mswitch)::before {\n  content: \"\\E73E\"; position: absolute; left: 6.86px; width: 13.7px; font: 12px/16px PowrMDL2; color: var(--colorNeutralForeground2, #d6d6d6);\n}\n.pbt-bmi-mswitch { padding-left: 8px; }\n.pbt-bmi-mswitch > span:first-child { flex: 1 1 auto; }\n.pbt-bmi-mitem.pbt-bmi-off { color: var(--colorNeutralForegroundDisabled, #5c5c5c); cursor: default; background: transparent; }\n:root:not([data-theme=\"dark\"]) .pbt-bmi-mitem.pbt-bmi-off { color: #bdbdbd; }\n.pbt-bmi-mlab { height: 24px; padding: 4px 8px; box-sizing: border-box; font-size: 12px; color: var(--colorNeutralForeground3, #adadad); }\n.pbt-bmi-mdiv { height: 1px; background: var(--colorNeutralStroke2, #525252); }\n.pbt-help .pbt-lg-bmhide { width: 30px; height: 14px; box-sizing: border-box; border: 2px dashed #d98e04; border-radius: 3px; }\n.pbt-help .pbt-lg-bmshow { width: 30px; height: 14px; box-sizing: border-box; border: 2px solid #1e8e5a; border-radius: 3px; }\n.pbt-help .pbt-lg-bmsets { width: 30px; height: 14px; border-radius: 3px; background: #0a6fd6; }\n.pbt-help .pbt-lg-bmstale { width: 30px; height: 14px; border-radius: 8px; background: #c4314b; }\n\n/* The tools' dock (page/00-core.js, pbt.dock): one bar under the page for every tool's\n   strip, a tab row first when two or more tools are on. Never below the visible canvas. */\n.pbt-dock {\n  position: fixed; z-index: 2147482995; display: flex; align-items: stretch; pointer-events: auto; box-sizing: border-box;\n  background: var(--pbt-ui-bg); color: var(--pbt-ui-fg); border: 1px solid var(--pbt-ui-border); border-radius: var(--pbt-ui-radius);\n  box-shadow: var(--pbt-ui-shadow); font: 12px/1.3 var(--pbt-ui-font);\n}\n.pbt-dock-tabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-right: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 18%, transparent); }\n.pbt-dock-tab {\n  display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; border-bottom-width: 2px; border-radius: 4px 4px 0 0;\n  background: transparent; color: inherit; font: 12px var(--pbt-ui-font); padding: 1px 7px; cursor: pointer; white-space: nowrap;\n}\n.pbt-dock-tab:hover, .pbt-dock-tab:focus-visible { border-color: color-mix(in srgb, var(--pbt-accent) 60%, transparent); }\n/* The dot: this tool is on (drawing on the page). The underline: its strip is the one shown. */\n.pbt-dock-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #1e8e5a; box-shadow: 0 0 0 1px color-mix(in srgb, var(--pbt-ui-bg) 70%, transparent); }\n.pbt-dock-tab.pbt-on { border-bottom-color: var(--pbt-accent); font-weight: 600; background: color-mix(in srgb, var(--pbt-accent) 14%, transparent); }\n.pbt-dock-body { flex: 1; min-width: 0; display: flex; }\n/* A strip in the dock is the dock's content: no frame or position of its own. */\n.pbt-dock .pbt-qa-strip { position: static; flex: 1; min-width: 0; border: 0; box-shadow: none; border-radius: 0; background: transparent; }\n/* Every strip in the dock is as tall as the tallest (Stencil's, with its 22 px inputs and its 4 px\n   padding), contents centred, so the page above does not jump when another tab is shown. */\n.pbt-dock .pbt-qa-strip { min-height: 30px; align-items: center; }\n.pbt-dock .pbt-qa-strip input { height: 22px; }\n/* Power BI's page has no [hidden] rule of its own, and the strips are display: flex. */\n.pbt-dock [hidden] { display: none !important; }\n\n/* Badge rails (page/00-core.js, pbt.rail): one row of check badges per visual, just outside its\n   bottom-right corner, tethered to its bottom edge in the worst badge's severity color (inside the\n   corner when the gap below is too s)PBT"
-LR"PBT(hort); Filter map, Theme, then Colors. */\n.pbt-rails { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 2147482990; pointer-events: none; }\n.pbt-rail { position: absolute; transform: translateX(-100%); display: flex; align-items: center; gap: 3px; white-space: nowrap; pointer-events: none; }\n.pbt-rail[hidden] { display: none; }\n.pbt-rail-tether { position: absolute; left: 3px; right: 3px; bottom: 100%; height: 4px; box-sizing: border-box; border: 2px solid rgba(90, 107, 122, .9); border-bottom: 0; pointer-events: none; }\n.pbt-rail[data-sev=\"bad\"] .pbt-rail-tether { border-color: #c4314b; }\n.pbt-rail[data-sev=\"warn\"] .pbt-rail-tether { border-color: #9c6609; }\n.pbt-rail[data-sev=\"info\"] .pbt-rail-tether { border-color: #5f6b78; }\n.pbt-rail[data-sev=\"ok\"] .pbt-rail-tether { border-color: #1c8353; }\n.pbt-rail.pbt-rail-in .pbt-rail-tether { display: none; }\n.pbt-rail > [data-rail-tool] { position: static; transform: none; margin: 0; }\n/* Full badges carry no tool letter: the severity color and their words say it. */\n.pbt-rail > [data-rail-tool=\"filters\"] { order: 1; }\n.pbt-rail > [data-rail-tool=\"theme\"] { order: 2; }\n.pbt-rail > [data-rail-tool=\"colors\"] { order: 3; }\n.pbt-rail > [data-rail-tool=\"reading\"] { order: 4; }\n/* Focus mode: a tool whose strip the dock does not show draws a dot in its severity color with the\n   tool's letter (F, T, C, R); full on hover and while its card is open. */\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open) {\n  width: 15px; height: 15px; padding: 0; gap: 0; box-sizing: border-box; border-radius: 50%; outline: 0;\n  display: inline-flex; align-items: center; justify-content: center; font-size: 0;\n}\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open) > * { display: none; }\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open)::before { content: attr(data-glyph); font: 700 9px/1 Consolas, monospace; color: #fff; }\n/* Layout QA's guide tags while a check tool is on: kept in place (the rails avoid them) but shown\n   only for the hovered visual. */\n.pbt-qa.pbt-qa-quiet .pbt-guide-tag:not(.pbt-hov) { visibility: hidden; }\n\n/* Pinpointing (pbt.pinpoint): the parts a finding is about, outlined and numbered while its badge\n   (or swatch) is hovered; the numbers match the card's rows. Under the card, over the page. */\n.pbt-hit { position: fixed; z-index: 2147482996; box-sizing: border-box; border: 2px solid #c4314b; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); pointer-events: none; }\n.pbt-hit-pin, .pbt-hit-num {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;\n  border-radius: 8px; background: #c4314b; color: #fff; font: 700 10px/1 Consolas, monospace;\n}\n.pbt-hit-pin { position: absolute; top: -10px; left: -10px; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }\n/* The pins' own layer, drawn after every outline so no outline crosses a pin; each pin is placed\n   in window coordinates. One red for every pin: color means severity only. */\n.pbt-hit.pbt-hit-pins { left: 0; top: 0; width: 0; height: 0; border: 0; border-radius: 0; box-shadow: none; }\n/* A pinned card's row brought forward: the other outlines and pins fade. */\n.pbt-hit.pbt-hit-dim, .pbt-hit-pin.pbt-hit-dim { opacity: .2; }\n.pbt-tip .pbt-hit-num { display: inline-flex; }\n\n/* Help panel: the header is the drag handle that moves the panel (page/70-help.js), and each tab\n   reads as a one-line summary followed by short points, each led by a bold term. The tab buttons\n   and the close button keep their pointer cursor from their own rules above. */\n.pbt-help header { cursor: move; user-select: none; touch-action: none; }\n.pbt-help .pbt-help-lead { opacity: 1; margin-bottom: 4px; }\n.pbt-help .pbt-help-pts li { margin: 3px 0; }\n\n/* Interactions bar: run feedback and the Highlight preview (page/36-interactions.js). */\n/* The button whose run is going shows )PBT"
-LR"PBT(its count; the others wait, greyed by aria-disabled. After\n   a run the button says what happened for a few seconds: a green edge when it all went through,\n   a red one when it stopped or some visuals did not change. */\n.pbt-ia-btn[aria-busy=\"true\"] { cursor: progress; border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-ia-btn.pbt-ia-done { border-color: #107c41; box-shadow: inset 0 0 0 1px #107c41; }\n.pbt-ia-btn.pbt-ia-warn { border-color: #d13438; box-shadow: inset 0 0 0 1px #d13438; }\n/* While the pointer is on the Highlight button: an outlined visual changes, a dashed one is\n   already set to Highlight, a dimmed one cannot be highlighted. The marks never take the pointer. */\n.pbt-ia-marks { position: absolute; inset: 0; pointer-events: none; }\n.pbt-ia-mark { position: absolute; box-sizing: border-box; border-radius: 2px; pointer-events: none; }\n.pbt-ia-mark-yes { outline: 2px solid #107c41; outline-offset: 1px; background: rgba(16, 124, 65, .06); }\n.pbt-ia-mark-same { outline: 2px dashed #107c41; outline-offset: 1px; }\n.pbt-ia-mark-no { outline: 1px dashed rgba(96, 94, 92, .7); outline-offset: 1px; background: rgba(255, 255, 255, .6); }\n/* The source visual while the bar sits in the canvas gap: the accent outline the tools draw round a\n   picked item, faint and just outside Power BI's own selection border. */\n.pbt-ia-mark-src { outline: 2px solid color-mix(in srgb, var(--pbt-accent, #0f6cbd) 45%, transparent); outline-offset: 4px; border-radius: 4px; }\n\n/* Stencil strip and menus, round 3 (page/38-stencil.js): the \"\u2026\" button after the common types,\n   the menu of every other visual type (scrolls when taller than the window allows, the current\n   type in bold), the neutral square for a type with no Power BI icon, the delete button and the\n   Convert to visuals button (dimmed while no report files are loaded; a click says why). */\n.pbt-st-strip .pbt-st-more-btn { width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1; }\n.pbt-fm-menu.pbt-st-more { max-height: min(70vh, 560px); overflow-y: auto; }\n.pbt-st-more .pbt-fm-item[aria-current=\"true\"] { font-weight: 600; }\n.glyphicon.pbt-st-glyph-any::before { content: ''; display: inline-block; width: .85em; height: .85em; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 2px; vertical-align: -.1em; }\n.pbt-st-strip .pbt-st-del { width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }\n.pbt-st-strip .pbt-st-trash { display: block; }\n.pbt-st-strip .pbt-st-convert { white-space: nowrap; font-weight: 600; }\n.pbt-st-strip .pbt-st-convert[aria-disabled=\"true\"] { opacity: .55; }\n\n/* A card's action row and its buttons (Layout QA, Reading check, Color vision, Bookmarks): a label,\n   then the buttons on one row; the primary one is filled. */\n.pbt-mc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 22px; margin-top: 2px; }\n.pbt-mc-acts-label { font-size: 11px; opacity: .75; margin-right: 2px; }\n.pbt-mc-btn {\n  display: inline-flex; align-items: center; height: 22px; padding: 0 10px; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 30%, var(--pbt-ui-bg)); border-radius: min(var(--pbt-ui-radius), 4px);\n  background: color-mix(in srgb, var(--pbt-ui-fg) 7%, var(--pbt-ui-bg)); color: var(--pbt-ui-fg); font: 600 11px/1 var(--pbt-ui-font); white-space: nowrap; cursor: pointer;\n  box-shadow: 0 1px 0 color-mix(in srgb, var(--pbt-ui-fg) 12%, transparent);\n}\n.pbt-mc-btn:hover { border-color: var(--pbt-accent); background: color-mix(in srgb, var(--pbt-accent) 14%, var(--pbt-ui-bg)); }\n.pbt-mc-btn:active { transform: translateY(1px); box-shadow: none; }\n.pbt-mc-btn.pbt-mc-primary { border-color: var(--pbt-accent); background: var(--pbt-accent); color: var(--)PBT"
-LR"PBT(pbt-ui-bg); }\n.pbt-mc-btn.pbt-mc-primary:hover { background: color-mix(in srgb, var(--pbt-accent) 85%, var(--pbt-ui-fg)); }\n\n/* Model view notes (page/42-notes.js)\n   The layer sits first in the diagram (div.dvc-content), behind every table and line, and moves and\n   scales with them. Its items take the pointer only in Annotate mode, and fade in Arrange. A trace\n   lights its route and dims the tables and lines off it. The mode UI (the View, Annotate, Arrange switch, Annotate's\n   tool rail, pick chip, edit bar and list drawer, Arrange's bar and a drawing's right-click menu)\n   is body-level [data-pbt] layers over the diagram in the menu's colors, so the File menu rule\n   below hides them. */\n.pbt-nt-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; }\n.pbt-nt-layer.pbt-nt-faded { opacity: .3; }\n.pbt-nt-item { position: absolute; box-sizing: border-box; pointer-events: none; }\n.pbt-nt-editing .pbt-nt-item, .pbt-nt-editing .pbt-nt-note { pointer-events: auto; cursor: move; }\n.pbt-nt-editing .pbt-nt-container { cursor: pointer; }\n/* A group is a faint tint behind its tables (the chosen fill leaned toward the skin's accent, so a\n   pale fill still reads on a dark skin), with a clear border and label; the tables keep full contrast. */\n.pbt-nt-container { --nt-tint: color-mix(in srgb, var(--nt-fill) 60%, var(--pbt-accent, #0f6cbd)); background: color-mix(in srgb, var(--nt-tint) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--nt-tint) 75%, transparent); border-radius: 8px; }\n.pbt-nt-container .pbt-nt-label { position: absolute; left: 10px; top: 4px; font: 600 12px/16px \"Segoe UI\", sans-serif; color: var(--pbt-ui-fg, #252423); white-space: nowrap; }\n.pbt-nt-shape { background: var(--nt-fill); border: 1px solid color-mix(in srgb, var(--nt-fill) 70%, #000 15%); display: flex; align-items: center; justify-content: center; }\n.pbt-nt-shape.pbt-nt-round { border-radius: 10px; }\n.pbt-nt-shape.pbt-nt-ellipse { border-radius: 50%; }\n.pbt-nt-shape .pbt-nt-label { font: 12px/1.3 \"Segoe UI\", sans-serif; color: #252423; text-align: center; padding: 4px; }\n.pbt-nt-text { display: flex; align-items: center; }\n.pbt-nt-text .pbt-nt-label { box-sizing: border-box; max-width: 100%; padding: 0 10px; font: 600 18px/1.2 \"Segoe UI Semibold\", \"Segoe UI\", sans-serif; color: var(--pbt-ui-fg, #252423); white-space: pre-wrap; }\n.pbt-nt-item.pbt-nt-sel { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 2px; }\n.pbt-nt-handle { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box; background: #fff; border: 2px solid var(--pbt-accent, #0f6cbd); border-radius: 2px; pointer-events: auto; }\n.pbt-nt-h-nw { left: -2px; top: -2px; cursor: nwse-resize; } .pbt-nt-h-n { left: 50%; top: -2px; cursor: ns-resize; } .pbt-nt-h-ne { left: calc(100% + 2px); top: -2px; cursor: nesw-resize; }\n.pbt-nt-h-e { left: calc(100% + 2px); top: 50%; cursor: ew-resize; } .pbt-nt-h-se { left: calc(100% + 2px); top: calc(100% + 2px); cursor: nwse-resize; } .pbt-nt-h-s { left: 50%; top: calc(100% + 2px); cursor: ns-resize; }\n.pbt-nt-h-sw { left: -2px; top: calc(100% + 2px); cursor: nesw-resize; } .pbt-nt-h-w { left: -2px; top: 50%; cursor: ew-resize; }\n/* Snap guides while a drawing is dragged, and the frame a group being picked will get. */\n.pbt-nt-guide { position: absolute; pointer-events: none; background: #e5383b; }\n.pbt-nt-guide-v { width: 1px; margin-left: -.5px; } .pbt-nt-guide-h { height: 1px; margin-top: -.5px; }\n.pbt-nt-preview { position: absolute; box-sizing: border-box; pointer-events: none; border: 2px dashed var(--pbt-accent, #0f6cbd); border-radius: 8px; background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 7%, transparent); }\ndiv.pbi-resize-card-root.pbt-nt-picked { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 3px; }\n.pbt-nt-tag { position: absolute; right: 6px; top: -9px; z-index: 3; m)PBT"
-LR"PBT(in-width: 18px; height: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 9px; background: var(--pbt-accent, #0f6cbd); color: var(--pbt-on-accent, #fff); font: 600 11px/18px \"Segoe UI\", sans-serif; text-align: center; pointer-events: none; box-shadow: 0 0 0 1.5px #fff; }\ng.relationship-element.pbt-nt-route path.mdc-rel-line { stroke: var(--pbt-accent, #0f6cbd) !important; stroke-width: 3.5px !important; }\n.pbt-nt-note {\n  position: absolute; box-sizing: border-box; width: 200px; padding: 8px 10px; border-radius: 4px; pointer-events: none;\n  background: var(--pbt-note-bg, #FFF4CE); color: var(--pbt-note-fg, #3b2f00); border: 1px solid var(--pbt-note-border, #E8D58A); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); font: 12px/1.35 \"Segoe UI\", sans-serif;\n}\n/* A skin can give the note its own paper (--pbt-note-bg, -fg, -border); hazard-suit and ink do. */\n.pbt-nt-note.pbt-nt-sel { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 2px; }\n.pbt-nt-note-text { display: block; white-space: pre-wrap; }\n.pbt-nt-label[contenteditable], .pbt-nt-note-text[contenteditable] { min-width: 1em; outline: 1px dashed var(--pbt-accent, #0f6cbd); outline-offset: 2px; cursor: text; user-select: text; -webkit-user-select: text; }\n.pbt-nt-note-by { display: block; margin-top: 4px; font-size: 10px; opacity: .7; }\n.pbt-nt-mark { position: absolute; left: 6px; top: -7px; width: 14px; height: 14px; border-radius: 3px; background: #F2C811; box-shadow: 0 0 0 1.5px #fff; pointer-events: auto; z-index: 3; }\ndiv.pbi-resize-card-root.pbt-nt-off { opacity: .28; transition: opacity .15s; }\ndiv.pbi-resize-card-root.pbt-nt-on { box-shadow: 0 0 0 2px var(--pbt-accent, #0f6cbd); }\ng.relationship-element.pbt-nt-off { opacity: .2; }\n/* Table layout (page/48-mvlayout.js): the box a drag on the empty diagram draws, the smart guides\n   while Power BI drags a table (1 screen pixel at any zoom, the notes' guide red), and the Position\n   and size card, a properties-group cloned from General so its header and fields are Power BI's\n   own; only the two-up rows, the small headings and the icon buttons are ours. */\n.pbt-ml-box { position: fixed; z-index: 2; box-sizing: border-box; pointer-events: none; border: 1px solid var(--pbt-accent, #0f6cbd); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 10%, transparent); }\nhtml.pbt-ml-boxing, html.pbt-ml-boxing * { user-select: none !important; -webkit-user-select: none !important; }\nhtml.pbt-ml-panning pbizoomviewport, html.pbt-ml-panning pbizoomviewport * { cursor: grabbing !important; }\n.pbt-ml-guides { position: fixed; z-index: 2; overflow: hidden; pointer-events: none; }\n.pbt-ml-guide { position: absolute; background: #e5383b; }\n.pbt-ml-guide-v { width: 1px; margin-left: -.5px; } .pbt-ml-guide-h { height: 1px; margin-top: -.5px; }\n/* Table layout's dot grid, inside Power BI's diagram content (diagram units; the page sets the step,\n   the place and a dot one screen pixel across for the zoom). Each dot is a square: a stripe of the\n   background, one dot wide, cut by a stripe of the mask, one dot high. The dots take the text\n   color, faint. */\n.pbt-ml-grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;\n  --pbt-ml-dotc: color-mix(in srgb, currentColor 30%, transparent);\n  background: linear-gradient(to right, var(--pbt-ml-dotc) var(--pbt-ml-dot, 1px), transparent var(--pbt-ml-dot, 1px)) 0 0 / var(--pbt-ml-step, 10px) var(--pbt-ml-step, 10px);\n  mask: linear-gradient(to bottom, #000 var(--pbt-ml-dot, 1px), transparent var(--pbt-ml-dot, 1px)) 0 0 / var(--pbt-ml-step, 10px) var(--pbt-ml-step, 10px); }\n/* The tables a box select will take, framed as it is dragged exactly as Power BI frames a selected\n   table (its .mdc.mdc-selected rule, Power BI 2.159), in diagram units so it scales the same. */\n.pbt-ml-pre { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-)PBT"
-LR"PBT(index: 3; }\n.pbt-ml-pre-card { position: absolute; box-sizing: border-box; border-radius: 2px; box-shadow: 0 0 0 2px var(--colorOutlineHighlight, #0f6cbd); }\n.pbt-ml-card .pbt-ml-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }\n.pbt-ml-card .pbt-ml-row > * { min-width: 0; }\n.pbt-ml-card input[data-k] { box-sizing: border-box; width: 100%; }\n.pbt-ml-card .pbt-ml-btns { display: flex; flex-wrap: wrap; gap: 2px; }\n.pbt-ml-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }\n.pbt-ml-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }\n.pbt-ml-btn:hover:not(:disabled) { background: var(--colorNeutralBackground1Hover, rgba(0, 0, 0, .06)); }\n.pbt-ml-btn:focus-visible { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 1px; }\n.pbt-ml-btn:disabled { opacity: .35; cursor: default; }\n/* The mode UI sits under Power BI's own overlays (ribbon dropdowns, context menus, dialogs, its\n   tooltips): the CDK overlay container is z-index 99999 and Fluent's layers 1000000 (probed\n   2026-11-22, Power BI 2.159), while the app under them has none. A drawing's right-click menu is\n   ours alone and stays on top. */\n.pbt-nt-ui {\n  position: fixed; z-index: 99990; box-sizing: border-box;\n  background: var(--pbt-fm-bg, var(--pbt-ui-bg, #fff)); color: var(--pbt-fm-fg, var(--pbt-ui-fg, #252423)); border: 1px solid color-mix(in srgb, currentColor 22%, transparent);\n  border-radius: 4px; box-shadow: 0 0 2px rgba(0, 0, 0, .24), 0 4px 8px rgba(0, 0, 0, .28); font: 12px/1.35 var(--pbt-ui-font, \"Segoe UI\", sans-serif);\n}\n.pbt-nt-switch { display: flex; gap: 2px; padding: 2px; transform: translateX(-50%); }\n.pbt-nt-seg { padding: 3px 14px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-nt-seg:hover, .pbt-nt-seg:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-seg.pbt-nt-on { background: var(--pbt-accent, #0f6cbd); color: var(--pbt-on-accent, #fff); font-weight: 600; }\n.pbt-nt-seg:disabled { opacity: .45; cursor: default; }\n.pbt-nt-rail { display: flex; flex-direction: column; gap: 2px; width: 58px; padding: 3px; overflow-y: auto; }\n.pbt-nt-tool { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; }\n.pbt-nt-tool:hover, .pbt-nt-tool:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-tool.pbt-nt-on { border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); }\n.pbt-nt-tool:disabled { opacity: .45; cursor: default; }\n.pbt-nt-ico, .pbt-nt-ib { display: inline-flex; align-items: center; justify-content: center; }\n.pbt-nt-ico svg { width: 18px; height: 18px; }\n.pbt-nt-chip { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 6px 4px 10px; }\n.pbt-nt-bar { display: flex; align-items: center; gap: 4px; padding: 4px; white-space: nowrap; }\n.pbt-nt-sep { align-self: stretch; width: 1px; margin: 0 2px; background: color-mix(in srgb, currentColor 18%, transparent); }\n.pbt-nt-drawer { display: flex; flex-direction: column; width: 440px; transform: translateX(-50%); }\n/* The one panel at the bottom of the diagram: tabs that follow the mode over the active tab's\n   surface (the drawings list, Arrange's bar). */\n.pbt-nt-panel { display: flex; flex-direction: column; min-width: min(440px, 100%); transform: translateX(-50%); }\n.pbt-nt-panel.pbt-nt-panel-arrange { width: max-content; }\n.pbt-nt-ptabs { display: flex; gap: 2px)PBT"
-LR"PBT(; padding: 3px 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-nt-ptab { padding: 3px 12px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; cursor: pointer; opacity: .75; }\n.pbt-nt-ptab:hover, .pbt-nt-ptab:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-ptab.pbt-nt-on { opacity: 1; font-weight: 600; border-bottom-color: var(--pbt-accent, currentColor); }\n.pbt-nt-panel .pbt-nt-drawer, .pbt-nt-panel .pbt-ar-bar { width: auto; transform: none; }\n\n.pbt-nt-chip.pbt-nt-tracechip { flex-wrap: nowrap; white-space: nowrap; }\n/* After Hide: the same chip, dashed and quiet, with Show and an x. */\n.pbt-nt-chip.pbt-nt-hiddenchip { border-style: dashed; }\n.pbt-nt-hidtext { opacity: .75; }\n.pbt-nt-x { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 20px; text-align: center; cursor: pointer; opacity: .7; }\n.pbt-nt-x:hover, .pbt-nt-x:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-tab { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-tab::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(2px) rotate(-135deg); opacity: .7; }\n.pbt-nt-open .pbt-nt-tab::after { transform: translateY(-2px) rotate(45deg); }\n.pbt-nt-tab:hover, .pbt-nt-tab:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-list { display: flex; flex-direction: column; gap: 3px; padding: 4px 10px 8px; overflow-y: auto; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-ar-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 8px; transform: translateX(-50%); }\n/* One row at any width: the plan text takes what the styles and the buttons leave and ends in an ellipsis\n   (its tooltip has all of it); on a narrow diagram it gives way first (its shrink outweighs the rest),\n   then the Fit to screen and Show moves labels (ellipsis, tooltips too). Apply or Applied, then Put\n   back, stay whole at the right end. */\n.pbt-ar-bar > .pbt-nt-row { flex: none; flex-wrap: nowrap; }\n.pbt-ar-bar > .pbt-nt-row:last-child { margin-left: auto; flex: 0 1 auto; min-width: 0; }\n.pbt-ar-text { flex: 1 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }\n/* The three styles read as one segmented control (a Fluent toggle button group). */\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] { gap: 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b { position: relative; border-radius: 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b + .pbt-nt-b { margin-left: -1px; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:first-child { border-radius: 3px 0 0 3px; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:last-child { border-radius: 0 3px 3px 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:hover, .pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:focus-visible, .pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b.pbt-nt-on { z-index: 1; }\n.pbt-nt-b.pbt-ar-applied, .pbt-nt-b.pbt-ar-applied:disabled { display: inline-flex; align-items: center; gap: 6px; opacity: 1; cursor: default; border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); font-weight: 600; }\n.pbt-ar-check { width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }\n.pbt-nt-ui.pbt-)PBT"
-LR"PBT(nt-ctx { z-index: 2147482994; display: flex; flex-direction: column; min-width: 170px; padding: 4px 0; }\n.pbt-nt-ctx-i { padding: 6px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-ctx-i:hover, .pbt-nt-ctx-i:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-ctx-i.pbt-nt-del { color: #c4314b; }\n.pbt-nt-ctx-fills { display: flex; align-items: center; gap: 4px; padding: 5px 14px; }\n.pbt-nt-ctx-fills > span { margin-right: 6px; }\n.pbt-nt-row { display: flex; flex-wrap: wrap; gap: 4px; }\n.pbt-nt-b { padding: 3px 9px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-nt-b:hover, .pbt-nt-b:focus-visible { border-color: var(--pbt-accent, currentColor); }\n.pbt-nt-b.pbt-nt-pri { background: var(--pbt-accent, #0f6cbd); border-color: transparent; color: var(--pbt-on-accent, #fff); font-weight: 600; }\n.pbt-nt-b.pbt-nt-on { border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); }\n.pbt-nt-b.pbt-nt-del { color: #c4314b; }\n.pbt-nt-sec { margin-top: 6px; font-size: 11px; font-weight: 600; opacity: .75; }\n.pbt-nt-hint { font-size: 11px; opacity: .65; }\n.pbt-nt-sw { width: 18px; height: 18px; padding: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; cursor: pointer; }\n.pbt-nt-sw[aria-pressed=\"true\"] { outline: 2px solid var(--pbt-accent, currentColor); outline-offset: 1px; }\n.pbt-nt-li { display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-radius: 3px; }\n.pbt-nt-li-main { display: grid; flex: 1; min-width: 0; gap: 1px; padding: 4px 6px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-li-main:hover, .pbt-nt-li-main:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-ib { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }\n.pbt-nt-ib svg { width: 14px; height: 14px; }\n.pbt-nt-ib:hover, .pbt-nt-ib:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }\n.pbt-nt-ib.pbt-nt-del:hover { color: #c4314b; }\n.pbt-nt-li.pbt-nt-on { border-color: var(--pbt-accent, currentColor); }\ndiv.pbt-nt-li-main { cursor: default; }\ndiv.pbt-nt-li-main:hover { background: transparent; }\n.pbt-nt-li-edit { width: 100%; box-sizing: border-box; min-height: 34px; padding: 3px 5px; resize: vertical; font: inherit; color: inherit; background: color-mix(in srgb, currentColor 6%, transparent); border: 1px solid var(--pbt-accent, currentColor); border-radius: 3px; outline: none; }\n.pbt-nt-li-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-nt-li-s { font-size: 10px; opacity: .65; }\n.pbt-nt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-size: 11px; }\n.pbt-nt-warn { color: #b45309; font-weight: 600; }\n.pbt-nt-b:disabled { opacity: .45; cursor: default; }\n/* Arrange (page/43-arrange.js): where each table goes, as dashed outlines above the diagram. */\n.pbt-ar-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 50; pointer-events: none; }\n.pbt-ar-ghost { position: absolute; box-sizing: border-box; border: 2px dashed var(--pbt-accent, #0f6cbd); border-radius: 6px; background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 8%, transparent); }\n.pbt-ar-name { position: absolute; left: 8px; top: 6px; font: 600 12px/16px \"Segoe UI\", sans-serif; color: var(--pbt-accent, #0f6cbd); white-space: nowrap; }\n/* Arrange's progress)PBT"
-LR"PBT( while Apply or Put back runs: the diagram is covered with its own surface (the\n   moves are not shown) and a card in the middle has a Fluent progress bar (\"Arranging 23 of 60\n   tables\") and Stop. Under the bottom panel (99990), so the Arrange bar and its Show moves stay\n   in view. It takes no clicks but its Stop, so nothing reads it as the canvas. */\n.pbt-ar-cover { position: fixed; z-index: 99980; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: var(--pbt-fm-bg, var(--pbt-ui-bg, #fff)); color: var(--pbt-fm-fg, var(--pbt-ui-fg, #252423)); font: 12px/1.35 var(--pbt-ui-font, \"Segoe UI\", sans-serif); pointer-events: none; }\n.pbt-ar-prog { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(320px, calc(100% - 32px)); padding: 16px 20px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 4px; box-shadow: 0 0 2px rgba(0, 0, 0, .24), 0 4px 8px rgba(0, 0, 0, .28); pointer-events: auto; }\n.pbt-ar-track { position: relative; height: 2px; overflow: hidden; border-radius: 1px; background: color-mix(in srgb, currentColor 18%, transparent); }\n.pbt-ar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 1px; background: var(--pbt-accent, #0f6cbd); transition: width .2s ease-out; }\n.pbt-ar-prog-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.pbt-ar-prog-text { font-size: 12px; opacity: .85; }\n/* Show moves on the Arrange bar: a Fluent checkbox (16 px box, the accent filled with a check when on). */\n.pbt-ar-show { display: inline-flex; align-items: center; gap: 6px; min-width: calc(28px + 1.6em); padding: 3px 4px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-ar-show > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }\n.pbt-ar-box { position: relative; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid color-mix(in srgb, currentColor 60%, transparent); border-radius: 2px; }\n.pbt-ar-show[aria-checked=\"true\"] .pbt-ar-box { border-color: var(--pbt-accent, #0f6cbd); background: var(--pbt-accent, #0f6cbd); }\n.pbt-ar-show[aria-checked=\"true\"] .pbt-ar-box::after { content: ''; position: absolute; left: 3px; top: 1px; width: 4px; height: 7px; border: solid var(--pbt-on-accent, #fff); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }\n.pbt-ar-show:hover .pbt-ar-box, .pbt-ar-show:focus-visible .pbt-ar-box { border-color: var(--pbt-accent, currentColor); }\n.pbt-ar-show:disabled { opacity: .45; cursor: default; }\n\n/* The page list (a right-click on the page arrows, or Ctrl+Alt+P): where Power BI opens its own\n   list, from the arrows' left edge up from the tab bar, about its width; Power BI's menu rows (a\n   check column, the name, the place) with a search box on top and First page and Last page below. */\n.pbt-pn {\n  position: fixed; z-index: 2147483002; display: flex; flex-direction: column; width: 280px; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 0 0 6px;\n  background: var(--pbt-ui-bg); color: var(--pbt-ui-fg); border: 1px solid var(--pbt-ui-border);\n  border-radius: var(--pbt-ui-radius); box-shadow: var(--pbt-ui-shadow); font: 13px/1.35 var(--pbt-ui-font);\n}\n.pbt-pn-search {\n  display: flex; align-items: center; gap: 8px; height: 30px; margin: 8px 8px 4px; padding: 0 8px; box-sizing: border-box;\n  background: color-mix(in srgb, var(--pbt-ui-fg) 7%, var(--pbt-ui-bg)); border: 1px solid var(--pbt-accent); border-radius: calc(var(--pbt-ui-radius) - 2px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pbt-accent) 35%, transparent);\n}\n.pbt-pn-icon { flex: none; display: inline-flex; opacity: .8; }\n.pbt-pn-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }\n.pbt-pn-input { flex: 1 1 auto; min-width: 0; padding: 0; font: inher)PBT"
-LR"PBT(it; color: inherit; background: transparent; border: 0; outline: 0; }\n.pbt-pn-input::placeholder { color: inherit; opacity: .55; }\n.pbt-pn-count { flex: none; font-size: 10.5px; opacity: .7; white-space: nowrap; font-variant-numeric: tabular-nums; }\n.pbt-pn-list { flex: 0 1 auto; list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 420px; }\n.pbt-pn-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 0; cursor: pointer; }\n.pbt-pn-row:hover { background: color-mix(in srgb, var(--pbt-ui-fg) 9%, transparent); }\n.pbt-pn-row.pbt-pn-sel { background: color-mix(in srgb, var(--pbt-accent) 22%, transparent); }\n.pbt-pn-ck { flex: none; width: 26px; text-align: center; color: var(--pbt-accent); }\n.pbt-pn-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-pn-name mark { background: var(--pbt-accent); color: var(--pbt-ui-bg); border-radius: 2px; padding: 0 1px; }\n.pbt-pn-here .pbt-pn-name { font-weight: 600; }\n.pbt-pn-hid .pbt-pn-name { opacity: .6; font-style: italic; }\n.pbt-pn-tag { flex: none; font-size: 9.5px; font-weight: 600; line-height: 1; padding: 2px 4px; border: 1px solid currentColor; border-radius: 2px; letter-spacing: .03em; opacity: .75; }\n.pbt-pn-pos { flex: none; min-width: 18px; text-align: right; font-size: 10.5px; opacity: .6; font-variant-numeric: tabular-nums; }\n.pbt-pn-none { display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 16px; line-height: 1.45; }\n.pbt-pn-none-how { font-size: 11.5px; opacity: .7; }\n.pbt-pn-endrow { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--pbt-ui-border); margin-top: 2px; }\n.pbt-pn-endbtn { flex: 1 1 0; padding: 4px 0; font: 12px var(--pbt-ui-font); color: inherit; background: transparent; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 30%, transparent); border-radius: 3px; cursor: pointer; }\n.pbt-pn-endbtn:hover, .pbt-pn-endbtn:focus-visible { border-color: var(--pbt-accent); }\n.pbt-pn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px; font-size: 10.5px; opacity: .75; }\n.pbt-pn-foot .pbt-key { padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; }\n/* First page and Last page: Power BI's own carousel button look (its scoped attribute is copied);\n   only the gap before Power BI's own arrows is ours. */\n.carouselControl > .pbt-pn-ends { flex: none; margin-right: 2px; }\n\n/* Power BI's File menu (its backstage: Home, Open, Save, Save as, Share) is drawn over the report\n   without removing the canvas, so the overlays drawn over the page from body (Layout QA's boxes and\n   rulers, the badge rails, the tool dock and its strips, outlines and cards) would stay on top of\n   it. While it is open page/00-core.js puts data-pbt-backstage on the root and they hide, as they\n   are, until it closes. Our menu, help, page list, toasts and tooltips stay. */\nhtml[data-pbt-backstage] body > [data-pbt]:not(.pbt-toasts):not(.pbt-tip):not(.pbt-menu):not(.pbt-help-backdrop):not(.pbt-pn) { visibility: hidden !important; }\n/* A pinned card (a Layout QA check with Fix and Apply) belongs to the page under it: it hides too. */\nhtml[data-pbt-backstage] body > .pbt-tip.pbt-tip-pinned { visibility: hidden !important; }\n";
+LR"PBT(-box;\n  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer;\n}\n.pbt-bmi-mitem:hover, .pbt-bmi-mitem:focus-visible { background: var(--colorNeutralBackground1Hover, #3d3d3d); outline: none; }\n.pbt-bmi-mitem[aria-checked=\"true\"]:not(.pbt-bmi-mswitch)::before {\n  content: \"\\E73E\"; position: absolute; left: 6.86px; width: 13.7px; font: 12px/16px PowrMDL2; color: var(--colorNeutralForeground2, #d6d6d6);\n}\n.pbt-bmi-mswitch { padding-left: 8px; }\n.pbt-bmi-mswitch > span:first-child { flex: 1 1 auto; }\n.pbt-bmi-mitem.pbt-bmi-off { color: var(--colorNeutralForegroundDisabled, #5c5c5c); cursor: default; background: transparent; }\n:root:not([data-theme=\"dark\"]) .pbt-bmi-mitem.pbt-bmi-off { color: #bdbdbd; }\n.pbt-bmi-mlab { height: 24px; padding: 4px 8px; box-sizing: border-box; font-size: 12px; color: var(--colorNeutralForeground3, #adadad); }\n.pbt-bmi-mdiv { height: 1px; background: var(--colorNeutralStroke2, #525252); }\n.pbt-help .pbt-lg-bmhide { width: 30px; height: 14px; box-sizing: border-box; border: 2px dashed #d98e04; border-radius: 3px; }\n.pbt-help .pbt-lg-bmshow { width: 30px; height: 14px; box-sizing: border-box; border: 2px solid #1e8e5a; border-radius: 3px; }\n.pbt-help .pbt-lg-bmsets { width: 30px; height: 14px; border-radius: 3px; background: #0a6fd6; }\n.pbt-help .pbt-lg-bmstale { width: 30px; height: 14px; border-radius: 8px; background: #c4314b; }\n\n/* The tools' dock (page/00-core.js, pbt.dock): one bar under the page for every tool's\n   strip, a tab row first when two or more tools are on. Never below the visible canvas. */\n.pbt-dock {\n  position: fixed; z-index: 2147482995; display: flex; align-items: stretch; pointer-events: auto; box-sizing: border-box;\n  background: var(--pbt-ui-bg); color: var(--pbt-ui-fg); border: 1px solid var(--pbt-ui-border); border-radius: var(--pbt-ui-radius);\n  box-shadow: var(--pbt-ui-shadow); font: 12px/1.3 var(--pbt-ui-font);\n}\n.pbt-dock-tabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-right: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 18%, transparent); }\n.pbt-dock-tab {\n  display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; border-bottom-width: 2px; border-radius: 4px 4px 0 0;\n  background: transparent; color: inherit; font: 12px var(--pbt-ui-font); padding: 1px 7px; cursor: pointer; white-space: nowrap;\n}\n.pbt-dock-tab:hover, .pbt-dock-tab:focus-visible { border-color: color-mix(in srgb, var(--pbt-accent) 60%, transparent); }\n/* The dot: this tool is on (drawing on the page). The underline: its strip is the one shown. */\n.pbt-dock-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #1e8e5a; box-shadow: 0 0 0 1px color-mix(in srgb, var(--pbt-ui-bg) 70%, transparent); }\n.pbt-dock-tab.pbt-on { border-bottom-color: var(--pbt-accent); font-weight: 600; background: color-mix(in srgb, var(--pbt-accent) 14%, transparent); }\n.pbt-dock-body { flex: 1; min-width: 0; display: flex; }\n/* A strip in the dock is the dock's content: no frame or position of its own. */\n.pbt-dock .pbt-qa-strip { position: static; flex: 1; min-width: 0; border: 0; box-shadow: none; border-radius: 0; background: transparent; }\n/* Every strip in the dock is as tall as the tallest (Stencil's, with its 22 px inputs and its 4 px\n   padding), contents centred, so the page above does not jump when another tab is shown. */\n.pbt-dock .pbt-qa-strip { min-height: 30px; align-items: center; }\n.pbt-dock .pbt-qa-strip input { height: 22px; }\n/* Power BI's page has no [hidden] rule of its own, and the strips are display: flex. */\n.pbt-dock [hidden] { display: none !important; }\n\n/* Badge rails (page/00-core.js, pbt.rail): one row of check badges per visual, just outside its\n   bottom-right corner (inside it when the gap below is too short); Filter map, Theme, then Colors. */\n.pbt-rails { position: fixed; left)PBT"
+LR"PBT(: 0; top: 0; width: 0; height: 0; z-index: 2147482990; pointer-events: none; }\n.pbt-rail { position: absolute; transform: translateX(-100%); display: flex; align-items: center; gap: 3px; white-space: nowrap; pointer-events: none; }\n.pbt-rail[hidden] { display: none; }\n.pbt-rail > [data-rail-tool] { position: static; transform: none; margin: 0; }\n/* Full badges carry no tool letter: the severity color and their words say it. */\n.pbt-rail > [data-rail-tool=\"filters\"] { order: 1; }\n.pbt-rail > [data-rail-tool=\"theme\"] { order: 2; }\n.pbt-rail > [data-rail-tool=\"colors\"] { order: 3; }\n.pbt-rail > [data-rail-tool=\"reading\"] { order: 4; }\n/* Focus mode: a tool whose strip the dock does not show draws a dot in its severity color with the\n   tool's letter (F, T, C, R); full on hover and while its card is open. */\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open) {\n  width: 15px; height: 15px; padding: 0; gap: 0; box-sizing: border-box; border-radius: 50%; outline: 0;\n  display: inline-flex; align-items: center; justify-content: center; font-size: 0;\n}\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open) > * { display: none; }\n.pbt-rail > .pbt-dot:not(:hover):not(.pbt-tip-open)::before { content: attr(data-glyph); font: 700 9px/1 Consolas, monospace; color: #fff; }\n/* Layout QA's guide tags while a check tool is on: kept in place (the rails avoid them) but shown\n   only for the hovered visual. */\n.pbt-qa.pbt-qa-quiet .pbt-guide-tag:not(.pbt-hov) { visibility: hidden; }\n\n/* Pinpointing (pbt.pinpoint): the parts a finding is about, outlined and numbered while its badge\n   (or swatch) is hovered; the numbers match the card's rows. Under the card, over the page. */\n.pbt-hit { position: fixed; z-index: 2147482996; box-sizing: border-box; border: 2px solid #c4314b; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); pointer-events: none; }\n.pbt-hit-pin, .pbt-hit-num {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;\n  border-radius: 8px; background: #c4314b; color: #fff; font: 700 10px/1 Consolas, monospace;\n}\n.pbt-hit-pin { position: absolute; top: -10px; left: -10px; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }\n/* The pins' own layer, drawn after every outline so no outline crosses a pin; each pin is placed\n   in window coordinates. One red for every pin: color means severity only. */\n.pbt-hit.pbt-hit-pins { left: 0; top: 0; width: 0; height: 0; border: 0; border-radius: 0; box-shadow: none; }\n/* A pinned card's row brought forward: the other outlines and pins fade. */\n.pbt-hit.pbt-hit-dim, .pbt-hit-pin.pbt-hit-dim { opacity: .2; }\n.pbt-tip .pbt-hit-num { display: inline-flex; }\n\n/* Help panel: the header is the drag handle that moves the panel (page/70-help.js), and each tab\n   reads as a one-line summary followed by short points, each led by a bold term. The tab buttons\n   and the close button keep their pointer cursor from their own rules above. */\n.pbt-help header { cursor: move; user-select: none; touch-action: none; }\n.pbt-help .pbt-help-lead { opacity: 1; margin-bottom: 4px; }\n.pbt-help .pbt-help-pts li { margin: 3px 0; }\n\n/* Interactions bar: run feedback and the Highlight preview (page/36-interactions.js). */\n/* The button whose run is going shows its count; the others wait, greyed by aria-disabled. After\n   a run the button says what happened for a few seconds: a green edge when it all went through,\n   a red one when it stopped or some visuals did not change. */\n.pbt-ia-btn[aria-busy=\"true\"] { cursor: progress; border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-ia-btn.pbt-ia-done { border-color: #107c41; box-shadow: inset 0 0 0 1px #107c41; }\n.pbt-ia-btn.pbt-ia-warn { border-color: #d13438; box-shadow: inset 0 0 0 1px #d13438; }\n/* While the pointer is on the Highlight button: an outlined )PBT"
+LR"PBT(visual changes, a dashed one is\n   already set to Highlight, a dimmed one cannot be highlighted. The marks never take the pointer. */\n.pbt-ia-marks { position: absolute; inset: 0; pointer-events: none; }\n.pbt-ia-mark { position: absolute; box-sizing: border-box; border-radius: 2px; pointer-events: none; }\n.pbt-ia-mark-yes { outline: 2px solid #107c41; outline-offset: 1px; background: rgba(16, 124, 65, .06); }\n.pbt-ia-mark-same { outline: 2px dashed #107c41; outline-offset: 1px; }\n.pbt-ia-mark-no { outline: 1px dashed rgba(96, 94, 92, .7); outline-offset: 1px; background: rgba(255, 255, 255, .6); }\n/* The source visual while the bar sits in the canvas gap: the accent outline the tools draw round a\n   picked item, faint and just outside Power BI's own selection border. */\n.pbt-ia-mark-src { outline: 2px solid color-mix(in srgb, var(--pbt-accent, #0f6cbd) 45%, transparent); outline-offset: 4px; border-radius: 4px; }\n\n/* Stencil strip and menus, round 3 (page/38-stencil.js): the \"\u2026\" button after the common types,\n   the menu of every other visual type (scrolls when taller than the window allows, the current\n   type in bold), the neutral square for a type with no Power BI icon, the delete button and the\n   Convert to visuals button (dimmed while no report files are loaded; a click says why). */\n.pbt-st-strip .pbt-st-more-btn { width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1; }\n.pbt-fm-menu.pbt-st-more { max-height: min(70vh, 560px); overflow-y: auto; }\n.pbt-st-more .pbt-fm-item[aria-current=\"true\"] { font-weight: 600; }\n.glyphicon.pbt-st-glyph-any::before { content: ''; display: inline-block; width: .85em; height: .85em; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 2px; vertical-align: -.1em; }\n.pbt-st-strip .pbt-st-del { width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }\n.pbt-st-strip .pbt-st-trash { display: block; }\n.pbt-st-strip .pbt-st-convert { white-space: nowrap; font-weight: 600; }\n.pbt-st-strip .pbt-st-convert[aria-disabled=\"true\"] { opacity: .55; }\n\n/* A card's action row and its buttons (Layout QA, Reading check, Color vision, Bookmarks): a label,\n   then the buttons on one row; the primary one is filled. */\n.pbt-mc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 22px; margin-top: 2px; }\n.pbt-mc-acts-label { font-size: 11px; opacity: .75; margin-right: 2px; }\n.pbt-mc-btn {\n  display: inline-flex; align-items: center; height: 22px; padding: 0 10px; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 30%, var(--pbt-ui-bg)); border-radius: min(var(--pbt-ui-radius), 4px);\n  background: color-mix(in srgb, var(--pbt-ui-fg) 7%, var(--pbt-ui-bg)); color: var(--pbt-ui-fg); font: 600 11px/1 var(--pbt-ui-font); white-space: nowrap; cursor: pointer;\n  box-shadow: 0 1px 0 color-mix(in srgb, var(--pbt-ui-fg) 12%, transparent);\n}\n.pbt-mc-btn:hover { border-color: var(--pbt-accent); background: color-mix(in srgb, var(--pbt-accent) 14%, var(--pbt-ui-bg)); }\n.pbt-mc-btn:active { transform: translateY(1px); box-shadow: none; }\n.pbt-mc-btn.pbt-mc-primary { border-color: var(--pbt-accent); background: var(--pbt-accent); color: var(--pbt-ui-bg); }\n.pbt-mc-btn.pbt-mc-primary:hover { background: color-mix(in srgb, var(--pbt-accent) 85%, var(--pbt-ui-fg)); }\n\n/* Model view notes (page/42-notes.js)\n   The layer sits first in the diagram (div.dvc-content), behind every table and line, and moves and\n   scales with them. Its items take the pointer only in Annotate mode, and fade in Arrange. A trace\n   lights its route and dims the tables and lines off it. The mode UI (the View, Annotate, Arrange switch, Annotate's\n   tool rail, pick chip, edit bar and list drawer, Arrange's bar and a drawing's right-click menu)\n   is body-level [data-pbt] layers ov)PBT"
+LR"PBT(er the diagram in the menu's colors, so the File menu rule\n   below hides them. */\n.pbt-nt-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; }\n.pbt-nt-layer.pbt-nt-faded { opacity: .3; }\n.pbt-nt-item { position: absolute; box-sizing: border-box; pointer-events: none; }\n.pbt-nt-editing .pbt-nt-item, .pbt-nt-editing .pbt-nt-note { pointer-events: auto; cursor: move; }\n.pbt-nt-editing .pbt-nt-container { cursor: pointer; }\n/* A group is a faint tint behind its tables (the chosen fill leaned toward the skin's accent, so a\n   pale fill still reads on a dark skin), with a clear border and label; the tables keep full contrast. */\n.pbt-nt-container { --nt-tint: color-mix(in srgb, var(--nt-fill) 60%, var(--pbt-accent, #0f6cbd)); background: color-mix(in srgb, var(--nt-tint) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--nt-tint) 75%, transparent); border-radius: 8px; }\n.pbt-nt-container .pbt-nt-label { position: absolute; left: 10px; top: 4px; font: 600 12px/16px \"Segoe UI\", sans-serif; color: var(--pbt-ui-fg, #252423); white-space: nowrap; }\n.pbt-nt-shape { background: var(--nt-fill); border: 1px solid color-mix(in srgb, var(--nt-fill) 70%, #000 15%); display: flex; align-items: center; justify-content: center; }\n.pbt-nt-shape.pbt-nt-round { border-radius: 10px; }\n.pbt-nt-shape.pbt-nt-ellipse { border-radius: 50%; }\n.pbt-nt-shape .pbt-nt-label { font: 12px/1.3 \"Segoe UI\", sans-serif; color: #252423; text-align: center; padding: 4px; }\n.pbt-nt-text { display: flex; align-items: center; }\n.pbt-nt-text .pbt-nt-label { box-sizing: border-box; max-width: 100%; padding: 0 10px; font: 600 18px/1.2 \"Segoe UI Semibold\", \"Segoe UI\", sans-serif; color: var(--pbt-ui-fg, #252423); white-space: pre-wrap; }\n.pbt-nt-item.pbt-nt-sel { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 2px; }\n.pbt-nt-handle { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box; background: #fff; border: 2px solid var(--pbt-accent, #0f6cbd); border-radius: 2px; pointer-events: auto; }\n.pbt-nt-h-nw { left: -2px; top: -2px; cursor: nwse-resize; } .pbt-nt-h-n { left: 50%; top: -2px; cursor: ns-resize; } .pbt-nt-h-ne { left: calc(100% + 2px); top: -2px; cursor: nesw-resize; }\n.pbt-nt-h-e { left: calc(100% + 2px); top: 50%; cursor: ew-resize; } .pbt-nt-h-se { left: calc(100% + 2px); top: calc(100% + 2px); cursor: nwse-resize; } .pbt-nt-h-s { left: 50%; top: calc(100% + 2px); cursor: ns-resize; }\n.pbt-nt-h-sw { left: -2px; top: calc(100% + 2px); cursor: nesw-resize; } .pbt-nt-h-w { left: -2px; top: 50%; cursor: ew-resize; }\n/* Snap guides while a drawing is dragged, and the frame a group being picked will get. */\n.pbt-nt-guide { position: absolute; pointer-events: none; background: #e5383b; }\n.pbt-nt-guide-v { width: 1px; margin-left: -.5px; } .pbt-nt-guide-h { height: 1px; margin-top: -.5px; }\n.pbt-nt-preview { position: absolute; box-sizing: border-box; pointer-events: none; border: 2px dashed var(--pbt-accent, #0f6cbd); border-radius: 8px; background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 7%, transparent); }\ndiv.pbi-resize-card-root.pbt-nt-picked { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 3px; }\n.pbt-nt-tag { position: absolute; right: 6px; top: -9px; z-index: 3; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 9px; background: var(--pbt-accent, #0f6cbd); color: var(--pbt-on-accent, #fff); font: 600 11px/18px \"Segoe UI\", sans-serif; text-align: center; pointer-events: none; box-shadow: 0 0 0 1.5px #fff; }\ng.relationship-element.pbt-nt-route path.mdc-rel-line { stroke: var(--pbt-accent, #0f6cbd) !important; stroke-width: 3.5px !important; }\n.pbt-nt-note {\n  position: absolute; box-sizing: border-box; width: 200px; padding: 8px 10px; border-radius: 4px; pointer-events: none;\n  background: var(--pbt-note-bg, #FFF4CE); color: var(--pbt-note-)PBT"
+LR"PBT(fg, #3b2f00); border: 1px solid var(--pbt-note-border, #E8D58A); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); font: 12px/1.35 \"Segoe UI\", sans-serif;\n}\n/* A skin can give the note its own paper (--pbt-note-bg, -fg, -border); hazard-suit and ink do. */\n.pbt-nt-note.pbt-nt-sel { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 2px; }\n.pbt-nt-note-text { display: block; white-space: pre-wrap; }\n.pbt-nt-label[contenteditable], .pbt-nt-note-text[contenteditable] { min-width: 1em; outline: 1px dashed var(--pbt-accent, #0f6cbd); outline-offset: 2px; cursor: text; user-select: text; -webkit-user-select: text; }\n.pbt-nt-note-by { display: block; margin-top: 4px; font-size: 10px; opacity: .7; }\n.pbt-nt-mark { position: absolute; left: 6px; top: -7px; width: 14px; height: 14px; border-radius: 3px; background: #F2C811; box-shadow: 0 0 0 1.5px #fff; pointer-events: auto; z-index: 3; }\ndiv.pbi-resize-card-root.pbt-nt-off { opacity: .28; transition: opacity .15s; }\ndiv.pbi-resize-card-root.pbt-nt-on { box-shadow: 0 0 0 2px var(--pbt-accent, #0f6cbd); }\ng.relationship-element.pbt-nt-off { opacity: .2; }\n/* Table layout (page/48-mvlayout.js): the box a drag on the empty diagram draws, the smart guides\n   while Power BI drags a table (1 screen pixel at any zoom, the notes' guide red), and the Position\n   and size card, a properties-group cloned from General so its header and fields are Power BI's\n   own; only the two-up rows, the small headings and the icon buttons are ours. */\n.pbt-ml-box { position: fixed; z-index: 2; box-sizing: border-box; pointer-events: none; border: 1px solid var(--pbt-accent, #0f6cbd); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 10%, transparent); }\nhtml.pbt-ml-boxing, html.pbt-ml-boxing * { user-select: none !important; -webkit-user-select: none !important; }\nhtml.pbt-ml-panning pbizoomviewport, html.pbt-ml-panning pbizoomviewport * { cursor: grabbing !important; }\n.pbt-ml-guides { position: fixed; z-index: 2; overflow: hidden; pointer-events: none; }\n.pbt-ml-guide { position: absolute; background: #e5383b; }\n.pbt-ml-guide-v { width: 1px; margin-left: -.5px; } .pbt-ml-guide-h { height: 1px; margin-top: -.5px; }\n/* Table layout's dot grid, inside Power BI's diagram content (diagram units; the page sets the step,\n   the place and a dot one screen pixel across for the zoom). Each dot is a square: a stripe of the\n   background, one dot wide, cut by a stripe of the mask, one dot high. The dots take the text\n   color, faint. */\n.pbt-ml-grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;\n  --pbt-ml-dotc: color-mix(in srgb, currentColor 30%, transparent);\n  background: linear-gradient(to right, var(--pbt-ml-dotc) var(--pbt-ml-dot, 1px), transparent var(--pbt-ml-dot, 1px)) 0 0 / var(--pbt-ml-step, 10px) var(--pbt-ml-step, 10px);\n  mask: linear-gradient(to bottom, #000 var(--pbt-ml-dot, 1px), transparent var(--pbt-ml-dot, 1px)) 0 0 / var(--pbt-ml-step, 10px) var(--pbt-ml-step, 10px); }\n/* The tables a box select will take, framed as it is dragged exactly as Power BI frames a selected\n   table (its .mdc.mdc-selected rule, Power BI 2.159), in diagram units so it scales the same. */\n.pbt-ml-pre { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-index: 3; }\n.pbt-ml-pre-card { position: absolute; box-sizing: border-box; border-radius: 2px; box-shadow: 0 0 0 2px var(--colorOutlineHighlight, #0f6cbd); }\n.pbt-ml-card .pbt-ml-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }\n.pbt-ml-card .pbt-ml-row > * { min-width: 0; }\n.pbt-ml-card input[data-k] { box-sizing: border-box; width: 100%; }\n.pbt-ml-card .pbt-ml-btns { display: flex; flex-wrap: wrap; gap: 2px; }\n.pbt-ml-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 4px; background:)PBT"
+LR"PBT( transparent; color: inherit; cursor: pointer; }\n.pbt-ml-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }\n.pbt-ml-btn:hover:not(:disabled) { background: var(--colorNeutralBackground1Hover, rgba(0, 0, 0, .06)); }\n.pbt-ml-btn:focus-visible { outline: 2px solid var(--pbt-accent, #0f6cbd); outline-offset: 1px; }\n.pbt-ml-btn:disabled { opacity: .35; cursor: default; }\n/* The mode UI sits under Power BI's own overlays (ribbon dropdowns, context menus, dialogs, its\n   tooltips): the CDK overlay container is z-index 99999 and Fluent's layers 1000000 (probed\n   2026-11-22, Power BI 2.159), while the app under them has none. A drawing's right-click menu is\n   ours alone and stays on top. */\n.pbt-nt-ui {\n  position: fixed; z-index: 99990; box-sizing: border-box;\n  background: var(--pbt-fm-bg, var(--pbt-ui-bg, #fff)); color: var(--pbt-fm-fg, var(--pbt-ui-fg, #252423)); border: 1px solid color-mix(in srgb, currentColor 22%, transparent);\n  border-radius: 4px; box-shadow: 0 0 2px rgba(0, 0, 0, .24), 0 4px 8px rgba(0, 0, 0, .28); font: 12px/1.35 var(--pbt-ui-font, \"Segoe UI\", sans-serif);\n}\n.pbt-nt-switch { display: flex; gap: 2px; padding: 2px; transform: translateX(-50%); }\n.pbt-nt-seg { padding: 3px 14px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-nt-seg:hover, .pbt-nt-seg:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-seg.pbt-nt-on { background: var(--pbt-accent, #0f6cbd); color: var(--pbt-on-accent, #fff); font-weight: 600; }\n.pbt-nt-seg:disabled { opacity: .45; cursor: default; }\n.pbt-nt-rail { display: flex; flex-direction: column; gap: 2px; width: 58px; padding: 3px; overflow-y: auto; }\n.pbt-nt-tool { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; }\n.pbt-nt-tool:hover, .pbt-nt-tool:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-tool.pbt-nt-on { border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); }\n.pbt-nt-tool:disabled { opacity: .45; cursor: default; }\n.pbt-nt-ico, .pbt-nt-ib { display: inline-flex; align-items: center; justify-content: center; }\n.pbt-nt-ico svg { width: 18px; height: 18px; }\n.pbt-nt-chip { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 6px 4px 10px; }\n.pbt-nt-bar { display: flex; align-items: center; gap: 4px; padding: 4px; white-space: nowrap; }\n.pbt-nt-sep { align-self: stretch; width: 1px; margin: 0 2px; background: color-mix(in srgb, currentColor 18%, transparent); }\n.pbt-nt-drawer { display: flex; flex-direction: column; width: 440px; transform: translateX(-50%); }\n/* The one panel at the bottom of the diagram: tabs that follow the mode over the active tab's\n   surface (the drawings list, Arrange's bar). */\n.pbt-nt-panel { display: flex; flex-direction: column; min-width: min(440px, 100%); transform: translateX(-50%); }\n.pbt-nt-panel.pbt-nt-panel-arrange { width: max-content; }\n.pbt-nt-ptabs { display: flex; gap: 2px; padding: 3px 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-nt-ptab { padding: 3px 12px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; cursor: pointer; opacity: .75; }\n.pbt-nt-ptab:hover, .pbt-nt-ptab:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-ptab.pbt-nt-on { opacity: 1; font-weight: 600; border-bottom-color: var(--pbt-accent, currentColor); }\n.pbt-nt-panel .pbt-nt-drawer, .pbt-nt-panel .pbt-ar-bar { width: auto; transform: none; }\n\n.pbt-nt-chip.pbt-n)PBT"
+LR"PBT(t-tracechip { flex-wrap: nowrap; white-space: nowrap; }\n/* After Hide: the same chip, dashed and quiet, with Show and an x. */\n.pbt-nt-chip.pbt-nt-hiddenchip { border-style: dashed; }\n.pbt-nt-hidtext { opacity: .75; }\n.pbt-nt-x { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 20px; text-align: center; cursor: pointer; opacity: .7; }\n.pbt-nt-x:hover, .pbt-nt-x:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-tab { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-tab::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(2px) rotate(-135deg); opacity: .7; }\n.pbt-nt-open .pbt-nt-tab::after { transform: translateY(-2px) rotate(45deg); }\n.pbt-nt-tab:hover, .pbt-nt-tab:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-list { display: flex; flex-direction: column; gap: 3px; padding: 4px 10px 8px; overflow-y: auto; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }\n.pbt-ar-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 8px; transform: translateX(-50%); }\n/* One row at any width: the plan text takes what the styles and the buttons leave and ends in an ellipsis\n   (its tooltip has all of it); on a narrow diagram it gives way first (its shrink outweighs the rest),\n   then the Fit to screen and Show moves labels (ellipsis, tooltips too). Apply or Applied, then Put\n   back, stay whole at the right end. */\n.pbt-ar-bar > .pbt-nt-row { flex: none; flex-wrap: nowrap; }\n.pbt-ar-bar > .pbt-nt-row:last-child { margin-left: auto; flex: 0 1 auto; min-width: 0; }\n.pbt-ar-text { flex: 1 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }\n/* The three styles read as one segmented control (a Fluent toggle button group). */\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] { gap: 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b { position: relative; border-radius: 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b + .pbt-nt-b { margin-left: -1px; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:first-child { border-radius: 3px 0 0 3px; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:last-child { border-radius: 0 3px 3px 0; }\n.pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:hover, .pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b:focus-visible, .pbt-ar-bar > .pbt-nt-row[role=\"radiogroup\"] > .pbt-nt-b.pbt-nt-on { z-index: 1; }\n.pbt-nt-b.pbt-ar-applied, .pbt-nt-b.pbt-ar-applied:disabled { display: inline-flex; align-items: center; gap: 6px; opacity: 1; cursor: default; border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); font-weight: 600; }\n.pbt-ar-check { width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }\n.pbt-nt-ui.pbt-nt-ctx { z-index: 2147482994; display: flex; flex-direction: column; min-width: 170px; padding: 4px 0; }\n.pbt-nt-ctx-i { padding: 6px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-ctx-i:hover, .pbt-nt-ctx-i:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }\n.pbt-nt-ctx-i.pbt-nt-del { color: #c4314b; }\n.pbt-nt-ctx-fills { display: flex; align-items: center; gap: 4px; padding: 5px 14px; }\n.pbt-nt-ctx-fills > span { margin-right: 6px; }\n.pbt-nt-row { display: flex; flex-wrap: wrap; gap: 4px; }\n.pbt-nt-b { padding: 3)PBT"
+LR"PBT(px 9px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 3px; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-nt-b:hover, .pbt-nt-b:focus-visible { border-color: var(--pbt-accent, currentColor); }\n.pbt-nt-b.pbt-nt-pri { background: var(--pbt-accent, #0f6cbd); border-color: transparent; color: var(--pbt-on-accent, #fff); font-weight: 600; }\n.pbt-nt-b.pbt-nt-on { border-color: var(--pbt-accent, currentColor); background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 16%, transparent); }\n.pbt-nt-b.pbt-nt-del { color: #c4314b; }\n.pbt-nt-sec { margin-top: 6px; font-size: 11px; font-weight: 600; opacity: .75; }\n.pbt-nt-hint { font-size: 11px; opacity: .65; }\n.pbt-nt-sw { width: 18px; height: 18px; padding: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; cursor: pointer; }\n.pbt-nt-sw[aria-pressed=\"true\"] { outline: 2px solid var(--pbt-accent, currentColor); outline-offset: 1px; }\n.pbt-nt-li { display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-radius: 3px; }\n.pbt-nt-li-main { display: grid; flex: 1; min-width: 0; gap: 1px; padding: 4px 6px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }\n.pbt-nt-li-main:hover, .pbt-nt-li-main:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }\n.pbt-nt-ib { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }\n.pbt-nt-ib svg { width: 14px; height: 14px; }\n.pbt-nt-ib:hover, .pbt-nt-ib:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }\n.pbt-nt-ib.pbt-nt-del:hover { color: #c4314b; }\n.pbt-nt-li.pbt-nt-on { border-color: var(--pbt-accent, currentColor); }\ndiv.pbt-nt-li-main { cursor: default; }\ndiv.pbt-nt-li-main:hover { background: transparent; }\n.pbt-nt-li-edit { width: 100%; box-sizing: border-box; min-height: 34px; padding: 3px 5px; resize: vertical; font: inherit; color: inherit; background: color-mix(in srgb, currentColor 6%, transparent); border: 1px solid var(--pbt-accent, currentColor); border-radius: 3px; outline: none; }\n.pbt-nt-li-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-nt-li-s { font-size: 10px; opacity: .65; }\n.pbt-nt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-size: 11px; }\n.pbt-nt-warn { color: #b45309; font-weight: 600; }\n.pbt-nt-b:disabled { opacity: .45; cursor: default; }\n/* Arrange (page/43-arrange.js): where each table goes, as dashed outlines above the diagram. */\n.pbt-ar-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 50; pointer-events: none; }\n.pbt-ar-ghost { position: absolute; box-sizing: border-box; border: 2px dashed var(--pbt-accent, #0f6cbd); border-radius: 6px; background: color-mix(in srgb, var(--pbt-accent, #0f6cbd) 8%, transparent); }\n.pbt-ar-name { position: absolute; left: 8px; top: 6px; font: 600 12px/16px \"Segoe UI\", sans-serif; color: var(--pbt-accent, #0f6cbd); white-space: nowrap; }\n/* Arrange's progress while Apply or Put back runs: the diagram is covered with its own surface (the\n   moves are not shown) and a card in the middle has a Fluent progress bar (\"Arranging 23 of 60\n   tables\") and Stop. Under the bottom panel (99990), so the Arrange bar and its Show moves stay\n   in view. It takes no clicks but its Stop, so nothing reads it as the canvas. */\n.pbt-ar-cover { position: fixed; z-index: 99980; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: var(--pbt-fm-bg, var(--pbt-ui-bg, #fff)); color: var(--pbt-fm-fg, var(--pbt-ui-fg, #252423)); font: 12px/1.35 var(--pbt)PBT"
+LR"PBT(-ui-font, \"Segoe UI\", sans-serif); pointer-events: none; }\n.pbt-ar-prog { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(320px, calc(100% - 32px)); padding: 16px 20px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 4px; box-shadow: 0 0 2px rgba(0, 0, 0, .24), 0 4px 8px rgba(0, 0, 0, .28); pointer-events: auto; }\n.pbt-ar-track { position: relative; height: 2px; overflow: hidden; border-radius: 1px; background: color-mix(in srgb, currentColor 18%, transparent); }\n.pbt-ar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 1px; background: var(--pbt-accent, #0f6cbd); transition: width .2s ease-out; }\n.pbt-ar-prog-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.pbt-ar-prog-text { font-size: 12px; opacity: .85; }\n/* Show moves on the Arrange bar: a Fluent checkbox (16 px box, the accent filled with a check when on). */\n.pbt-ar-show { display: inline-flex; align-items: center; gap: 6px; min-width: calc(28px + 1.6em); padding: 3px 4px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }\n.pbt-ar-show > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }\n.pbt-ar-box { position: relative; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid color-mix(in srgb, currentColor 60%, transparent); border-radius: 2px; }\n.pbt-ar-show[aria-checked=\"true\"] .pbt-ar-box { border-color: var(--pbt-accent, #0f6cbd); background: var(--pbt-accent, #0f6cbd); }\n.pbt-ar-show[aria-checked=\"true\"] .pbt-ar-box::after { content: ''; position: absolute; left: 3px; top: 1px; width: 4px; height: 7px; border: solid var(--pbt-on-accent, #fff); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }\n.pbt-ar-show:hover .pbt-ar-box, .pbt-ar-show:focus-visible .pbt-ar-box { border-color: var(--pbt-accent, currentColor); }\n.pbt-ar-show:disabled { opacity: .45; cursor: default; }\n\n/* The page list (a right-click on the page arrows, or Ctrl+Alt+P): where Power BI opens its own\n   list, from the arrows' left edge up from the tab bar, about its width; Power BI's menu rows (a\n   check column, the name, the place) with a search box on top and First page and Last page below. */\n.pbt-pn {\n  position: fixed; z-index: 2147483002; display: flex; flex-direction: column; width: 280px; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 0 0 6px;\n  background: var(--pbt-ui-bg); color: var(--pbt-ui-fg); border: 1px solid var(--pbt-ui-border);\n  border-radius: var(--pbt-ui-radius); box-shadow: var(--pbt-ui-shadow); font: 13px/1.35 var(--pbt-ui-font);\n}\n.pbt-pn-search {\n  display: flex; align-items: center; gap: 8px; height: 30px; margin: 8px 8px 4px; padding: 0 8px; box-sizing: border-box;\n  background: color-mix(in srgb, var(--pbt-ui-fg) 7%, var(--pbt-ui-bg)); border: 1px solid var(--pbt-accent); border-radius: calc(var(--pbt-ui-radius) - 2px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pbt-accent) 35%, transparent);\n}\n.pbt-pn-icon { flex: none; display: inline-flex; opacity: .8; }\n.pbt-pn-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }\n.pbt-pn-input { flex: 1 1 auto; min-width: 0; padding: 0; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; }\n.pbt-pn-input::placeholder { color: inherit; opacity: .55; }\n.pbt-pn-count { flex: none; font-size: 10.5px; opacity: .7; white-space: nowrap; font-variant-numeric: tabular-nums; }\n.pbt-pn-list { flex: 0 1 auto; list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 420px; }\n.pbt-pn-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 0; cursor: pointer; }\n.pbt-pn-row:hover { background: color-mix(in srgb, var(--pbt-ui-fg) 9%, transparent); }\n.pbt-pn-row.pbt-pn-sel { background: color-mix(in srgb, va)PBT"
+LR"PBT(r(--pbt-accent) 22%, transparent); }\n.pbt-pn-ck { flex: none; width: 26px; text-align: center; color: var(--pbt-accent); }\n.pbt-pn-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.pbt-pn-name mark { background: var(--pbt-accent); color: var(--pbt-ui-bg); border-radius: 2px; padding: 0 1px; }\n.pbt-pn-here .pbt-pn-name { font-weight: 600; }\n.pbt-pn-hid .pbt-pn-name { opacity: .6; font-style: italic; }\n.pbt-pn-tag { flex: none; font-size: 9.5px; font-weight: 600; line-height: 1; padding: 2px 4px; border: 1px solid currentColor; border-radius: 2px; letter-spacing: .03em; opacity: .75; }\n.pbt-pn-pos { flex: none; min-width: 18px; text-align: right; font-size: 10.5px; opacity: .6; font-variant-numeric: tabular-nums; }\n.pbt-pn-none { display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 16px; line-height: 1.45; }\n.pbt-pn-none-how { font-size: 11.5px; opacity: .7; }\n.pbt-pn-endrow { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--pbt-ui-border); margin-top: 2px; }\n.pbt-pn-endbtn { flex: 1 1 0; padding: 4px 0; font: 12px var(--pbt-ui-font); color: inherit; background: transparent; border: 1px solid color-mix(in srgb, var(--pbt-ui-fg) 30%, transparent); border-radius: 3px; cursor: pointer; }\n.pbt-pn-endbtn:hover, .pbt-pn-endbtn:focus-visible { border-color: var(--pbt-accent); }\n.pbt-pn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px; font-size: 10.5px; opacity: .75; }\n.pbt-pn-foot .pbt-key { padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; }\n/* First page and Last page: Power BI's own carousel button look (its scoped attribute is copied);\n   only the gap before Power BI's own arrows is ours. */\n.carouselControl > .pbt-pn-ends { flex: none; margin-right: 2px; }\n\n/* Power BI's File menu (its backstage: Home, Open, Save, Save as, Share) is drawn over the report\n   without removing the canvas, so the overlays drawn over the page from body (Layout QA's boxes and\n   rulers, the badge rails, the tool dock and its strips, outlines and cards) would stay on top of\n   it. While it is open page/00-core.js puts data-pbt-backstage on the root and they hide, as they\n   are, until it closes. Our menu, help, page list, toasts and tooltips stay. */\nhtml[data-pbt-backstage] body > [data-pbt]:not(.pbt-toasts):not(.pbt-tip):not(.pbt-menu):not(.pbt-help-backdrop):not(.pbt-pn) { visibility: hidden !important; }\n/* A pinned card (a Layout QA check with Fix and Apply) belongs to the page under it: it hides too. */\nhtml[data-pbt-backstage] body > .pbt-tip.pbt-tip-pinned { visibility: hidden !important; }\n";
 // ---- 00-core.js ----
 // Runs inside Power BI Desktop's report page. inject.mjs concatenates every page/*.js file
 // into one function with PBT_CONFIG, PBT_SKINS and PBT_BASE_CSS in scope, then calls pbt.start().
@@ -537,8 +537,7 @@ pbt.style = (id, css) => {
 
 // Reduced motion: Web Animations are out of reach of the stylesheet's prefers-reduced-motion block,
 // so the surprises (page/80-chaos.js, 83-fx-space.js, 84-fx-party.js) pass their timing through
-// pbt.calm. While Window)PBT"
-LR"PBT(s asks for less motion it jumps each animation to its end at once (no
+// pbt.calm. While Windows asks for less motion it jumps each animation to its end at once (no
 // delay, one iteration), so the effect still ends where it would and its finish events still fire.
 pbt.stillMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 pbt.calm = opts => {
@@ -547,7 +546,8 @@ pbt.calm = opts => {
   return { ...o, duration: 0, delay: 0, endDelay: 0, iterations: 1 };
 };
 // A fault in one of our passes or handlers stays ours: an exception that escaped a timer or an event
-// listener reached Power BI's global error handler, which shows its "An error occurred while
+// listener reached Power BI's gl)PBT"
+LR"PBT(obal error handler, which shows its "An error occurred while
 // rendering the report" dialog, a native modal over the user's work (a ReferenceError from a
 // half-saved page file did this on 2026-11-27). pbt.every and pbt.on catch it, log each distinct
 // message once (console.error with a "[pbt] fault" prefix, and the injector's log), keep the last
@@ -644,8 +644,7 @@ if (HOST === 'mod') {
 const UI_KEY = 'pbid-skins-ui';
 pbt.ui = {
   read() { try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch { return {}; } },
-  get)PBT"
-LR"PBT((key, dflt) { const v = this.read()[key]; return v === undefined ? dflt : v; },
+  get(key, dflt) { const v = this.read()[key]; return v === undefined ? dflt : v; },
   set(key, value) { try { const s = this.read(); s[key] = value; localStorage.setItem(UI_KEY, JSON.stringify(s)); } catch {} },
   reset() { try { localStorage.removeItem(UI_KEY); } catch {} },
 };
@@ -658,7 +657,8 @@ pbt.setFeature = (name, on) => {
 };
 
 // One body observer shared by every module, batched with a short timer. Not animation frames:
-// a covered or minimized window gets none, so the batch would wait until it paints again (the
+// a covered or minimized window gets none, so the batch woul)PBT"
+LR"PBT(d wait until it paints again (the
 // Skins group then stayed on Home after a tab switch).
 const watchers = new Set();
 // Returns a function that stops the watch (teardown stops every watch anyway).
@@ -739,24 +739,25 @@ pbt.redrawChecks = () => {
   for (const k of ['theme', 'colors', 'colorvision', 'reading']) if (t[k] && t[k].on) { t[k].sig = ''; t[k].dirty = true; t[k].draw(false); }
 };
 pbt.setPasses = on => { pbt.cfg.overlays = { ...(pbt.cfg.overlays || {}), passes: !!on }; pbt.save(); pbt.redrawChecks(); };
-// The two strip controls every check tool)PBT"
-LR"PBT( shares: how many visuals are fine, and the switch.
+// The two strip controls every check tool shares: how many visuals are fine, and the switch.
 pbt.passItems = (pass, total, what) => {
   const el = pbt.el, on = pbt.passes();
   const fine = pbt.tip(el('span', { class: 'pbt-strip-item', dataset: { count: 'ok' } }, el('span', { class: 'pbt-card-dot pbt-dot-ok' }), el('b', { text: `${pass} of ${total}` }), el('span', { text: 'fine' })),
     `${pass} of ${total} visuals with nothing to report\n${what}${on ? '' : '\nNo badge while Show passes is off.'}`);
   const sw = pbt.tip(el('button', { class: `pbt-strip-grid pbt-strip-passes${on ? ' pbt-on' : ''}`, text: 'Show passes', 'aria-pressed': String(on),
-    onpointerdown: e => { e.stopPropagation(); e.preventDefault(); }, onclick: e => { e.stopPropagation(); pbt.setPasses(!on); } }),
+    onpointerd)PBT"
+LR"PBT(own: e => { e.stopPropagation(); e.preventDefault(); }, onclick: e => { e.stopPropagation(); pbt.setPasses(!on); } }),
   'Show passes\nA badge on every visual, fine ones included. Off: only visuals with findings get one. Applies to every check tool.');
   return { fine, sw };
 };
 
 // ---- badge rails: one row per visual for every check tool's badge ----
 // Just outside the visual's bottom-right corner, in a fixed order (Filter map, Theme, then Colors),
-// with a tether in the worst badge's severity color up to the visual's bottom edge so the row
-// cannot be read as the next visual's (inside the corner when the gap below is too short). Rails live in one host in window coordinates and are placed from their visual's
-// own box on every nudge, so they follow a move, an undo, a pane collapsing or a resize even
-// before the tools redraw.
+// inside the corner when the gap below is too short, so the row cannot be read as the next
+// visual's; hovering a badge outlines its own visual (pbt.ownBadge). No tether: the 2 px bracket
+// up to the visual's edge read as a stray grey tab above the badge. Rails live in one host in
+// window coordinates and are placed from their visual's own box on every nudge, so they follow a
+// move, an undo, a pane collapsing or a resize even before the tools redraw.
 const RAIL_GAP = 4;
 // Inside its visual, a rail keeps this far from the frame, clear of Power BI's resize handles.
 const RAIL_INSET = 8;
@@ -786,11 +787,12 @@ pbt.rail = v => {
   const host = pbt.rails.ensureHost();
   let rail = pbt.rails.byEl.get(v.el);
   if (!rail || !rail.isConnected) {
-    rail = pbt.el('div', { class: 'pbt-rail', dataset: { vi: String(v.i) } }, pbt.el('span', { class: 'pbt-rail-tether' }));
+    rail = pbt.el('div', { class: 'pbt-rail' });
     rail._vel = v.el;
     pbt.rails.byEl.set(v.el, rail);
     host.append(rail);
   }
+  rail.dataset.vi = String(v.i);
   pbt.rails.place(rail);
   return rail;
 };
@@ -811,10 +813,12 @@ pbt.railPut = (badge, v, tool) => {
   if (!nudgeSoon) { nudgeSoon = true; setTimeout(() => { nudgeSoon = false; if (pbt.current()) pbt.nudgeBadges(); }, 0); }
   return badge;
 };
-// A tool's badges leave every rail (the tool turned off or redraws); empty rails go.
-pbt.railClear = tool => {
+// A tool's badges leave every rail (the tool turned off or redraws); empty rails go. keep (a Set)
+// spares the badges a redraw reuses, so their rails keep their place and nothing under the
+// pointer is rebuilt.
+pbt.railClear = (tool, keep) => {
   for (const rail of pbt.rails.all()) {
-    rail.querySelectorAll(`:scope > [data-rail-tool="${tool}"]`).forEach(b => b.remove());
+    rail.querySelectorAll(`:scope > [data-rail-tool="${tool}"]`).forEach(b => { if (!keep || !keep.has(b)) b.remove(); });
     if (!rail.querySelector(':scope > [data-rail-tool]')) rail.remove();
   }
   // A card pinned from one of the badges just removed goes with it.
@@ -845,12 +849,12 @@ pbt.applyFocus = () => {
 // ---- the nudger ----
 const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
 const overlapArea = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-// What a rail must never cover: Layout QA's )PBT"
-LR"PBT(labels and red guide tags (also the tags hidden until
+// What a rail must never cover: Layout QA's labels and red guide tags (also the tags hidden until
 // hover, so a rail does not jump when one shows), every visual's title band, the dock, the page
 // tabs and the status bar. The blue hover distances are left out: they come and go with the pointer.
 const railObstacles = () => {
-  const out = [...document.querySelectorAll('.pbt-qa .pbt-label, .pbt-qa .pbt-guide-tag, .pbt-dock, .carouselScrollPane, section.statusBar')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  const out = [...document.querySelectorAll('.pbt-qa .pbt-label, .pbt-qa .pbt-guide-tag, .pbt-dock, .carouselScrollPane, section.statusBar')].map(e)PBT"
+LR"PBT( => e.getBoundingClientRect()).filter(r => r.width);
   for (const el of document.querySelectorAll('.displayArea .visualContainer')) {
     const r = el.getBoundingClientRect();
     if (!r.width) continue;
@@ -865,7 +869,6 @@ const railObstacles = () => {
 // visual's bottom edge, and failing all that takes the spot that covers least. When the gap below
 // the visual (to the next visual under it, or the page's edge) is too short for a rail, a rail
 // there would read as the next visual's, so it goes inside the bottom-right corner at once.
-const RAIL_SEV = ['bad', 'warn', 'info', 'ok'];
 const placeRails = placed => {
   const g = pbt.page.geometry();
   const boxes = [...document.querySelectorAll('.displayArea .visualContainer')].map(el => ({ el, r: el.getBoundingClientRect() })).filter(b => b.r.width);
@@ -880,9 +883,6 @@ const placeRails = placed => {
     // A rail under the pointer, or with a badge whose card is open, stays put: its badge may have
     // grown from a dot, and moving it would pull it from under the pointer.
     if (rail.matches(':hover') || rail.querySelector(':scope > .pbt-tip-open')) { placed.push(at(wasX, wasY)); continue; }
-    // The tether wears the worst severity among the rail's badges.
-    const sev = RAIL_SEV.find(s => rail.querySelector(`:scope > .pbt-sev-${s}`)) || '';
-    if ((rail.dataset.sev || '') !== sev) rail.dataset.sev = sev;
     const vr = rail._vel.getBoundingClientRect();
     const slide = Math.max(0, vr.width - r.width), inside = -(r.height + RAIL_GAP + RAIL_INSET);
     let room = g ? g.rect.bottom - vr.bottom : Infinity;
@@ -905,7 +905,6 @@ const placeRails = placed => {
     }
     const { dx, dy } = best;
     if (dx !== wasX || dy !== wasY) { rail.style.translate = dx || dy ? `${dx}px ${dy}px` : ''; rail.dataset.nx = String(dx); rail.dataset.ny = String(dy); }
-    rail.classList.toggle('pbt-rail-in', dy < 0);
     placed.push(at(dx, dy));
   }
 };
@@ -935,8 +934,7 @@ pbt.nudgeBadges = () => {
   }
 };
 // Pinpointing: the parts a finding is about, outlined in red on the page with a numbered pin on
-// the first of each gr)PBT"
-LR"PBT(oup (the number matches the row in the card); one call replaces the last.
+// the first of each group (the number matches the row in the card); one call replaces the last.
 // groups: [{ els: [elements], n: number or '' }].
 // While a card is pinned open (pbt.tip), its outlines stay: other badges' hovers neither replace
 // nor clear them, and they go when the card is unpinned (force).
@@ -951,7 +949,8 @@ pbt.pinpoint = (groups, force) => {
     for (const e of (grp.els || []).slice(0, 40)) {
       if (!e || !e.isConnected) continue;
       const r = e.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) continue;
+      if (r.)PBT"
+LR"PBT(width < 1 || r.height < 1) continue;
       document.body.append(pbt.el('div', { class: 'pbt-hit', 'data-pbt': '', dataset: { n }, style: `left:${r.left - 2}px;top:${r.top - 2}px;width:${r.width + 4}px;height:${r.height + 4}px` }));
       if (first && n) pins.push({ n, left: r.left - 12, top: r.top - 12 });
       first = false;
@@ -1028,8 +1027,7 @@ pbt.dock = {
     return this.el;
   },
   on() { const tools = pbt.stripTools(); return pbt.stripOrder.filter(n => tools[n] && tools[n].on && this.bars[n]); },
-  // A tool's fresh strip for its slot (the old)PBT"
-LR"PBT( one goes). The tool appends its bar to its own
+  // A tool's fresh strip for its slot (the old one goes). The tool appends its bar to its own
   // overlay right after placing it, so the move into the dock waits for that to finish.
   pending: [],
   adopt(name, bar) {
@@ -1045,7 +1043,8 @@ LR"PBT( one goes). The tool appends its bar to its own
       if (this.bars[name] && this.bars[name] !== bar) this.bars[name].remove();
       this.bars[name] = bar;
       bar.dataset.dockTool = name;
-      this.body.append(bar);
+      this.body.a)PBT"
+LR"PBT(ppend(bar);
       if (fresh) this.shown = name;
     }
     if (todo.length) this.layout();
@@ -1124,8 +1123,7 @@ pbt.toastFold = host => {
 // text is a string (title line, then explanation lines) or a function returning an element (a
 // card); a function's element is built fresh each time the tip shows.
 pbt.tip = (el, text) => {
- )PBT"
-LR"PBT( if (typeof text === 'function') { el._pbtTipBuild = text; el.dataset.pbtTip = 'card'; }
+  if (typeof text === 'function') { el._pbtTipBuild = text; el.dataset.pbtTip = 'card'; }
   else { delete el._pbtTipBuild; if (text) el.dataset.pbtTip = text; else delete el.dataset.pbtTip; }
   el.removeAttribute('title');
   return el;
@@ -1135,7 +1133,8 @@ pbt.tipText = el => el._pbtTipBuild ? el._pbtTipBuild().textContent : (el.datase
 // Opening and closing go by where the pointer really is. The tip used to close on the first
 // pointerout, pointerover or focusout anywhere in the document, so events that do not mean the
 // pointer left closed it: the pointer events Filter map dispatches on visuals while it reads their
-// lists, a node rebuilt under a resting pointer, a focus change elsewhere in Power BI, a leave and
+// lists, a node rebuilt under a resting )PBT"
+LR"PBT(pointer, a focus change elsewhere in Power BI, a leave and
 // re-enter pair from the host window. The re-entry then started a fresh 350 ms wait, so the tip
 // showed, closed and showed again. Now only real (trusted) pointer events count and focus closes
 // only a tip that focus opened. Every new element waits its own OPEN_MS and leaving an element
@@ -1166,14 +1165,29 @@ const pointerEnter = el => { const E = typeof PointerEvent === 'function' ? Poin
   pbt.tipSoft = () => !!(pinned && soft);
   const pinnable = el => !!(el && el._pbtTipBuild && el.hasAttribute('data-pbt-pin'));
   const hint = text => { const h = box && box.querySelector('.pbt-pin-hint'); if (h) h.textContent = text; };
-  const hide = why => {
+  const hide = (why, handover) => {
     if (open || pinned) pbt.diag.note(pinned ? 'card closed' : 'tip closed', target, why || 'asked by a tool');
     clearTimeout(timer); clearTimeout(closeTimer); clearTimeout(holdTimer); clearTimeout(swapTimer); timer = 0; closeTimer = 0; holdTimer = 0; swapTimer = 0;
-    const wasPinned = !!pinned;
+    const was = pinned, wasPinned = !!pinned;
     if (target) target.classList.remove('pbt-tip-open');
     target = null; open = false; byFocus = false; pinned = null; soft = false;
     if (box) { box.hidden = true; box.classList.remove('pbt-tip-pinned', 'pbt-tip-soft'); }
-    if (wasPinned) { pbt.pinFocus(); pbt.unpinpoint(true); pbt.hideOwner(true); }
+    if (!wasPinned) return;
+    pbt.pinFocus(); pbt.unpinpoint(true); pbt.hideOwner(true);
+    // Another badge already under the pointer had its pointerenter while the card was up, so its
+    // outlines were held back (pbt.pinpoint, pbt.ownBadge), and a held card closing as the pointer
+    // left it cancelled the hand-over to that badge: the slicer it names stayed unmarked while
+    // its card showed. It gets them now, and its card after the usual wait. The badge just
+    // unpinned is left to the caller (a click on it closes its card for good).
+    // Only for a close the pointer caused (the held card's soft close); Esc, a tool's hideTip, a
+    // click or a swap leave the next card to their own caller. The innermost hovered tip target
+    // decides: a nested one (a Colors swatch with its own tip) is not a badge to hand over to.
+    if (!handover) return;
+    const under = [...document.querySelectorAll('[data-pbt-tip]:hover')].pop();
+    if (!under || under === was || !pinnable(under)) return;
+    pointerEnter(under);
+    target = under;
+    timer = setTimeout(() => { timer = 0; if (target === under && under.isConnected && under.matches(':hover')) show(under); }, OPEN_MS);
   };
   const keep = () => { clearTimeout(closeTimer); closeTimer = 0; };
   // While one of the menu's side menus (Fun, Sounds) is open, only its own
@@ -1198,14 +1212,14 @@ const pointerEnter = el => { const E = typeof PointerEvent === 'function' ? Poin
     open = true;
     // The element keeps its open look (a Filter map badge its words) while its tip shows.
     el.classList.add('pbt-tip-open');
-    if (!box || !box.isConnected) { box = pbt.el('div', { class: 'pbt-tip', 'data-pbt': '', 'data-ae-fp': FINGERPRINT.code, role: 'tooltip' }); document.body.append(box); }
+    if (!box || !box.isConnected) { box = pbt.el('div', { class: 'pbt-tip', 'd)PBT"
+LR"PBT(ata-pbt': '', 'data-ae-fp': FINGERPRINT.code, role: 'tooltip' }); document.body.append(box); }
     clearTimeout(holdTimer); holdTimer = 0;
     if (el._pbtTipBuild) {
       box.replaceChildren(el._pbtTipBuild());
       box.classList.add('pbt-tip-rich');
       // A pin-able card says how to keep it, in its footer (one is added when it has none).
-      const card = pinnable(el) && box.querySel)PBT"
-LR"PBT(ector('.pbt-card');
+      const card = pinnable(el) && box.querySelector('.pbt-card');
       if (card) {
         let foot = card.querySelector(':scope > footer');
         if (!foot) card.append(foot = pbt.el('footer', {}));
@@ -1300,14 +1314,15 @@ LR"PBT(ector('.pbt-card');
       closeTimer = 0;
       if (!pinned || !soft) return;
       if ((pinned.isConnected && pinned.matches(':hover')) || (box && box.matches(':hover'))) return;
-      hide(pinned.isConnected ? 'pointer left the held card' : 'its badge left the page');
+      hide(pinned.isConnected ? 'pointer left the held card' : 'its badge left the page', true);
     }, CLOSE_MS);
   };
   // A pinned card's counters filter its list to their category (click again for all), and a row
   // under the pointer, or clicked to keep it, brings its part on the page forward: a numbered row
   // its own outline and pin (pbt.pinFocus), a row with known parts (row._pbtEls) those parts.
   // Counters carry data-cat, rows the categories they belong to (space separated).
-  const wire = () => {
+  co)PBT"
+LR"PBT(nst wire = () => {
     const card = box.querySelector('.pbt-card');
     if (!card) return;
     const rows = card.querySelector('.pbt-card-rows');
@@ -1317,8 +1332,7 @@ LR"PBT(ector('.pbt-card');
       k.setAttribute('role', 'button');
       k.setAttribute('aria-pressed', 'false');
       k.tabIndex = 0;
-)PBT"
-LR"PBT(      const pick = () => {
+      const pick = () => {
         const on = k.getAttribute('aria-pressed') !== 'true';
         for (const o of kpis) o.setAttribute('aria-pressed', String(on && o === k));
         const cat = on ? k.dataset.cat : '';
@@ -1422,7 +1436,8 @@ LR"PBT(      const pick = () => {
     if (pinned === el && soft) { harden(); return; }
     if (pinned === el) { hide('its badge clicked again'); if (el.matches(':hover')) pointerEnter(el); return; }
     if (pinned) hide('another badge clicked');
-    // Its outlines and its visual's, drawn again in case a pinned card held them back.
+    // Its )PBT"
+LR"PBT(outlines and its visual's, drawn again in case a pinned card held them back.
     pointerEnter(el);
     show(el);
     if (!open) return;
@@ -1430,8 +1445,7 @@ LR"PBT(      const pick = () => {
   }, true);
   // Only the user's own Esc closes a tip: Filter map sends a scripted Escape to close Power BI's
   // popups it reads, and that used to close tips and pinned cards too.
-  pbt.on(document, 'keydown', e => { if (e.key === 'Escape' && e.isT)PBT"
-LR"PBT(rusted) hide('Esc'); }, true);
+  pbt.on(document, 'keydown', e => { if (e.key === 'Escape' && e.isTrusted) hide('Esc'); }, true);
   // Leaving the window closes a plain tip but keeps a pinned card (back from another app, it is
   // still there); focus moving into a frame inside the page (a custom visual) closes nothing.
   pbt.on(window, 'blur', () => {
@@ -1526,7 +1540,8 @@ pbt.start = () => {
     syncBackstage();
     pbt.watch(syncBackstage);
     pbt.every(250, syncBackstage);
-    pbt.cleanups.push(() => document.documentElement.removeAttribute('data-pbt-backstage'));
+    pbt.cleanups.push(() => document.documentElement.re)PBT"
+LR"PBT(moveAttribute('data-pbt-backstage'));
   };
   boot();
   return `pbid-tweaks gen ${gen} (${pbt.modules.map(m => m.name).join(', ')})`;
@@ -1537,8 +1552,7 @@ pbt.start = () => {
 // Stencil's Add to report). pbt.io.write(root, files) returns a promise of the answer; nothing on
 // the page touches a file.
 //
-// In the mod)PBT"
-LR"PBT( the request waits here until the mod picks it up. Only while its "Let Stencil write
+// In the mod the request waits here until the mod picks it up. Only while its "Let Stencil write
 // report files" setting is on (off by default) does the mod ask each Power BI view about once a
 // second, with ExecuteScript of pbt.io.take(), and it answers with pbt.io.done(result). The page
 // never posts a web message: Power BI's own bridge parses every message there as one of its
@@ -1636,12 +1650,12 @@ pbt.io = {
   // change first, each group in the request's order (pure).
   fileRows(files) {
     const rows = (files || []).map(f => ({ path: String(f.path), change: f.kind === 'edit' ? 'changed' : 'new' }));
-    return [...rows.filter(r => r.change === 'changed'), ...rows.filter(r => r.change === 'new')];
+    return [...rows.filter(r => r.change === 'changed'), ...rows.filter(r => r.c)PBT"
+LR"PBT(hange === 'new')];
   },
   // The notice a write card shows when the report may hold changes not saved yet; label is the
   // card's button (Save and continue, or Layout QA's Save and apply).
-  unsavedNote(label = 'Save and continue') { return `Power BI may have changes not saved yet. Apply external changes reloads the report from its files, so they would be lost. ${label} saves the whole report ()PBT"
-LR"PBT(every change, not only this one), then writes.`; },
+  unsavedNote(label = 'Save and continue') { return `Power BI may have changes not saved yet. Apply external changes reloads the report from its files, so they would be lost. ${label} saves the whole report (every change, not only this one), then writes.`; },
   // Whether a writer's refusal says a file changed since the page read it (Power BI saved it).
   changedSince(r) { return !!r && !r.ok && /since the page read it|meanwhile/i.test(r.error || ''); },
   // Reads of the report's files so far (pbt-project events), so a write that waited can tell
@@ -1743,7 +1757,8 @@ const project = {
   filters(cfg) {
     return ((cfg && cfg.filters) || []).map(f => {
       const field = this.field(f.field);
-      const property = (/\[([^\]]*)\]$/.exec(field) || [])[1] || field;
+    )PBT"
+LR"PBT(  const property = (/\[([^\]]*)\]$/.exec(field) || [])[1] || field;
       return {
         name: f.name, field, property,
         kind: f.type || 'Categorical',
@@ -1752,8 +1767,7 @@ const project = {
         howCreated: f.howCreated || '',
         applied: !!f.filter,
         text: f.filter ? this.restate(property, f.filter) : `${property} is (All)`,
-     )PBT"
-LR"PBT( };
+      };
     });
   },
   restate(property, filter) {
@@ -1850,15 +1864,15 @@ LR"PBT( };
     return out;
   },
 
-  // A grouped visual's saved x and y are relative to its group (parentGroupName), and a group's to
+  // A grouped visual's saved x and y are rel)PBT"
+LR"PBT(ative to its group (parentGroupName), and a group's to
   // its own group. Each becomes a page position, with the saved values kept as rx and ry; the
   // matcher, Theme check, Filter map and Reading check compare page positions.
   placeGroups(visuals) {
     const by = new Map(visuals.map(v => [v.name, v]));
     const at = new Map();
     const abs = (v, depth = 0) => {
-      if (at.has(v.name)) r)PBT"
-LR"PBT(eturn at.get(v.name);
+      if (at.has(v.name)) return at.get(v.name);
       const p = v.parent && by.get(v.parent);
       const [px, py] = p && p !== v && depth < 16 ? abs(p, depth + 1) : [0, 0];
       const r = [px + v.x, py + v.y];
@@ -1956,11 +1970,11 @@ LR"PBT(eturn at.get(v.name);
     const typed = page.visuals.filter(typeOk);
     const exact = typed.filter(same);
     if (exact.length === 1) return { file: exact[0], reason: '' };
-    if (exact.length > 1) return { file: exact.find(f => f.title === v.title) || exact[0], reason: exact.find(f => f.title === v.title) ? '' : 'two saved visuals of this type sit here' };
+    if (exact.length >)PBT"
+LR"PBT( 1) return { file: exact.find(f => f.title === v.title) || exact[0], reason: exact.find(f => f.title === v.title) ? '' : 'two saved visuals of this type sit here' };
     const byTitle = typed.filter(f => f.title && f.title === v.title);
     if (byTitle.length === 1) return { file: byTitle[0], reason: 'moved or resized since the last save' };
-    return { file: null, reason: typed.length ? 'moved )PBT"
-LR"PBT(or resized since the last save' : 'not in the saved project (added since the last save?)' };
+    return { file: null, reason: typed.length ? 'moved or resized since the last save' : 'not in the saved project (added since the last save?)' };
   },
 };
 pbt.project = project;
@@ -2065,13 +2079,13 @@ const tmdl = {
       if (t.startsWith('//')) continue;
       while (stack.length > 1 && stack[stack.length - 1].indent >= ind) stack.pop();
       const parent = stack[stack.length - 1];
-      const word = (/^[A-Za-z_][\w]*/.exec(t) || [''])[0];
+      const word = (/^[A-Za-z_][\w]*)PBT"
+LR"PBT(/.exec(t) || [''])[0];
       const after = t.slice(word.length);
       // A ref line names an object that lives in a file of its own ("ref cultureInfo fr-FR" in
       // model.tmdl). The hosts leave the cultures folder out, so these lines are the only place the
       // model's languages can be read; every ref is kept as { kind, name } for that.
-      if (word === 'ref') { const m = /^\s+([A-Za-z)PBT"
-LR"PBT(_]\w*)\s+(.*)$/.exec(after); if (m) root.refs.push({ kind: m[1], name: this.name(m[2])[0] }); desc = []; continue; }
+      if (word === 'ref') { const m = /^\s+([A-Za-z_]\w*)\s+(.*)$/.exec(after); if (m) root.refs.push({ kind: m[1], name: this.name(m[2])[0] }); desc = []; continue; }
       if (word === 'createOrReplace') { desc = []; continue; }
       // key: value
       if (word && /^\s*:/.test(after)) {
@@ -2174,7 +2188,8 @@ const model = {
       if (tree.children.some(n => n.kind === 'model') || /(^|\/)model\.tmdl$/i.test(f.path)) spec.rootAnnotations = { ...(spec.rootAnnotations || {}), ...tree.annotations };
     }
     if (!spec.model) spec.model = { kind: 'model', name: 'Model', children: [], props: {}, flags: {}, annotations: {} };
-    if (spec.rootAnnotations) spec.model.annotations = { ...spec.rootAnnotations, ...spec.model.annotations };
+    if (spec.rootAnnotations) spec.model.annotations = { ...spec.rootAnnotations, ...spec.model.annota)PBT"
+LR"PBT(tions };
     return spec;
   },
   // model.bim's JSON mapped onto the same spec shape as TMDL.
@@ -2182,8 +2197,7 @@ const model = {
     let j;
     try { j = JSON.parse(String(text).replace(/^\ufeff/, '')); } catch (e) { log.push(`model.bim: ${e.message}`); return null; }
     const m = j.model || {};
-    const ann = list => Object.fromEntries((list || []).map(a => [a.name, Array.isArray(a.value) ? a.value.jo)PBT"
-LR"PBT(in('\n') : a.value]));
+    const ann = list => Object.fromEntries((list || []).map(a => [a.name, Array.isArray(a.value) ? a.value.join('\n') : a.value]));
     const expr = v => (Array.isArray(v) ? v.join('\n') : v);
     const node = (kind, o, extra = {}) => {
       const props = {}, flags = {};
@@ -2267,12 +2281,12 @@ LR"PBT(in('\n') : a.value]));
     // ObjectType is TOM's (Column, Table, Role, ...); ScopeType the finer kind (DataColumn,
     // CalculatedTable, ModelRole, ...).
     const TOM_TYPE = { DataColumn: 'Column', CalculatedColumn: 'Column', CalculatedTableColumn: 'Column', RowNumberColumn: 'Column', CalculatedTable: 'Table', CalculationGroupTable: 'Table', ModelRole: 'Role', NamedExpression: 'Expression', ProviderDataSource: 'DataSource', StructuredDataSource: 'DataSource' };
-    const base = (n, type, typeName, key) => ({ ObjectType: TOM_TYPE[type] || type, ScopeType: type, ObjectTypeName: typeName, Key: key, Name: n.name, Description: desc(n), Annotations: n.annotations || {}, Model: M, IsHidden: !!n.flags.isHidden || this.bool(n.props.isHidden, false) });
+    const base = (n, type, typeName, key) => ({ ObjectType: TOM_TYPE[type] || type, ScopeType: type, ObjectTypeName: typeName, Key: key, Name: n.name, Description: desc(n), A)PBT"
+LR"PBT(nnotations: n.annotations || {}, Model: M, IsHidden: !!n.flags.isHidden || this.bool(n.props.isHidden, false) });
     for (const tn of spec.tables) {
       const parts = tn.children.filter(c => c.kind === 'partition');
       const cg = tn.children.find(c => c.kind === 'calculationGroup') || (tn.flags.calculationGroup ? { children: [] } : null);
-      const calculated = parts.some(p => /^calculate)PBT"
-LR"PBT(d$/i.test(p.expr || ''));
+      const calculated = parts.some(p => /^calculated$/i.test(p.expr || ''));
       const dq = parts.some(p => /^directQuery$/i.test(p.props.mode || ''));
       const T = base(tn, cg ? 'CalculationGroupTable' : calculated ? 'CalculatedTable' : 'Table', cg ? 'Calculation Group Table' : calculated ? 'Calculated Table' : dq ? 'Table (DirectQuery)' : 'Table', `table|${tn.name}`);
       Object.assign(T, { Table: null, DataCategory: tn.props.dataCategory || '', Columns: [], Measures: [], Hierarchies: [], Partitions: [], CalculationItems: [], IsPrivate: !!tn.flags.isPrivate, SourceExpression: tn.props.sourceExpression || '', Mode: dq ? 'DirectQuery' : 'Import' });
@@ -2330,7 +2344,8 @@ LR"PBT(d$/i.test(p.expr || ''));
         for (const ci of cg.children.filter(c => c.kind === 'calculationItem')) {
           const I = base(ci, 'CalculationItem', 'Calculation Item', `calculationItem|${tn.name}|${ci.name}`);
           Object.assign(I, { Table: T, CalculationGroupTable: T, Expression: ci.expr || '', FormatStringExpression: ci.props.formatStringDefinition || '', Ordinal: +(ci.props.ordinal || 0) });
-          T.CalculationItems.push(I);
+          T.CalculationItems.)PBT"
+LR"PBT(push(I);
         }
       }
       M.Tables.push(T);
@@ -2342,8 +2357,7 @@ LR"PBT(d$/i.test(p.expr || ''));
     const colsOf = new Map();
     for (const T of M.Tables) {
       const m = new Map();
-      for (const C of T.Colu)PBT"
-LR"PBT(mns) if (!m.has(C.Name)) m.set(C.Name, C);
+      for (const C of T.Columns) if (!m.has(C.Name)) m.set(C.Name, C);
       colsOf.set(T, m);
     }
     const colBy = (t, c) => { const T = tableBy.get(t); return T ? colsOf.get(T).get(c) || null : null; };
@@ -2424,15 +2438,15 @@ LR"PBT(mns) if (!m.has(C.Name)) m.set(C.Name, C);
       for (const [name, expr] of rlsByTable.get(T) || []) rls[name] = expr;
       T.RowLevelSecurity = Object.assign(Object.values(rls), { byName: rls });
       T.InPerspective = { indexer: name => { const P = M.Perspectives.find(p => p.Name === name); return !!P && P.TableNames.includes(T.Name); } };
-      const sortBy = new Map(), hiers = new Map(), levels = new Map();
+     )PBT"
+LR"PBT( const sortBy = new Map(), hiers = new Map(), levels = new Map();
       for (const x of T.Columns) if (x.SortByColumn) listOf(sortBy, x.SortByColumn).push(x);
       for (const h of T.Hierarchies) for (const l of h.Levels) {
         if (!l.Column) continue;
         listOf(levels, l.Column).push(l);
         const hl = listOf(hiers, l.Column);
         if (hl[hl.length - 1] !== h) hl.push(h);
-      })PBT"
-LR"PBT(
+      }
       for (const C of T.Columns) {
         C.UsedInRelationships = relsByCol.get(C) || [];
         C.UsedInSortBy = sortBy.get(C) || [];
@@ -2533,7 +2547,8 @@ const color = (() => {
     return a >= 1 ? `#${h(r)}${h(g)}${h(b)}` : `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${+a.toFixed(3)})`;
   };
   const hsl = ({ r, g, b }) => {
-    r /= 255; g /= 255; b /= 255;
+ )PBT"
+LR"PBT(   r /= 255; g /= 255; b /= 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
     let h = 0, s = 0;
     if (d) {
@@ -2543,8 +2558,7 @@ const color = (() => {
     }
     return { h, s, l };
   };
-  const fromHsl = ({ h, s, l }, a = 1))PBT"
-LR"PBT( => {
+  const fromHsl = ({ h, s, l }, a = 1) => {
     const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
     const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
     return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255, a };
@@ -2633,15 +2647,15 @@ function remapper(skin, vars, srcDarkOverride, opts = {}) {
   };
   const map = value => {
     const c = color.parse(value);
-    if (!c || c.a === 0) return null;
+  )PBT"
+LR"PBT(  if (!c || c.a === 0) return null;
     if (color.chroma(c) < 0.12) {
       // Neutral: position on the theme's grey scale, background end first.
       const t = srcDark ? color.grey(c) : 1 - color.grey(c);
       return color.hex({ ...onRamp(t), a: c.a });
     }
     const h = color.hsl(c);
-    // One-color screens (palette.mono): every colored variable takes the accent hue, keeping its lightness.)PBT"
-LR"PBT(
+    // One-color screens (palette.mono): every colored variable takes the accent hue, keeping its lightness.
     if (skin.palette.mono) return color.hex(color.fromHsl({ h: accent.h, s: accent.s * 0.85, l: Math.max(0.12, Math.min(0.9, srcDark === skinDark ? h.l : 1 - h.l)) }, c.a));
     const dh = Math.min(Math.abs(h.h - brandHsl.h), 360 - Math.abs(h.h - brandHsl.h));
     // Office icons pass noBrand: a product color near the brand hue (Power Automate's blue in Dark) is not the brand.
@@ -2728,15 +2742,15 @@ function officeIconCss(sel, skin, vars) {
 // (vs-dark or vs by mode), not by the variables: fixed backgrounds and one .mtkN rule per token
 // color. The surfaces take the skin's ground and the token colors go through the same remap as
 // the theme (neutrals onto the ramp; colored tokens keep their hue and flip lightness when the
-// skin's polarity differs from the mode's), so code reads the same over either mode.
+// skin's polarity differs from the mode's), so code reads the s)PBT"
+LR"PBT(ame over either mode.
 function monacoCss(sel, map) {
   const tokens = [];
   for (const sheet of document.styleSheets) {
     if (sheet.ownerNode && sheet.ownerNode.dataset && 'pbt' in sheet.ownerNode.dataset) continue;
     let list; try { list = sheet.cssRules; } catch { continue; }
     for (const r of list) {
-      if (!r.selectorText || !/^\.mtk\d+$/.test(r.selectorText) || !r.style.color) conti)PBT"
-LR"PBT(nue;
+      if (!r.selectorText || !/^\.mtk\d+$/.test(r.selectorText) || !r.style.color) continue;
       const mapped = map(r.style.color);
       if (mapped) tokens.push(`${sel} .monaco-editor ${r.selectorText} { color: ${mapped} !important; }`);
     }
@@ -2830,14 +2844,14 @@ const skins = {
       if (announce) pbt.modules.forEach(m => m.onSkin && m.onSkin(id, skin));
     }
     // Whatever shows the skin's name or marks the chosen one (chip, menu, Skins group) follows
-    // what is drawn, so a skin applied for a test shows as itself.
+    // what is drawn, so)PBT"
+LR"PBT( a skin applied for a test shows as itself.
     pbt.modules.forEach(m => m.onApplied && m.onApplied(id));
     this.onAccent();
     if (!relayout) return;
     // Fonts and paddings just changed. A resize lets Power BI re-measure its ribbon groups, but
     // not its tab underline (placed from tab widths measured when the tab was opened), so the
-    // underline is moved back under the open tab dir)PBT"
-LR"PBT(ectly. Skins hide it; this matters for None.
+    // underline is moved back under the open tab directly. Skins hide it; this matters for None.
     // Timers rather than animation frames, which a covered window does not get. A copy stopped in
     // the meantime leaves the rest to its stop().
     setTimeout(() => { if (pbt.current()) window.dispatchEvent(new Event('resize')); }, 30);
@@ -2937,12 +2951,12 @@ pbt.module(skins);
 // skin closes the menu (its splash follows).
 
 // The extras, in menu order: label, one-line description, and for some a Try button. group puts
-// a switch in a side menu (FEATURE_GROUPS); the rest stay on the menu's top level.
+// a switch in a side menu (FEATURE_GROUPS); the rest stay on )PBT"
+LR"PBT(the menu's top level.
 const FEATURES = {
   splash: { group: 'fun', label: 'Splash when a skin changes', desc: 'Shows the skin\'s name for two seconds.' },
   notes: { group: 'fun', label: 'Comments', desc: 'A note when a visual errors, a refresh finishes or a tool reports.' },
-  confetti: { group: 'fun', label: 'Refresh confetti', desc: 'Confetti in the skin\'s colors when a refresh finishes.', tr)PBT"
-LR"PBT(yLabel: 'Try', helpTry: 'Try confetti', tryTip: 'Throw confetti now\nShortcut: Ctrl+Alt+C.', run: () => pbt.fun && pbt.fun.confetti() },
+  confetti: { group: 'fun', label: 'Refresh confetti', desc: 'Confetti in the skin\'s colors when a refresh finishes.', tryLabel: 'Try', helpTry: 'Try confetti', tryTip: 'Throw confetti now\nShortcut: Ctrl+Alt+C.', run: () => pbt.fun && pbt.fun.confetti() },
   // page/52-facts.js; on by default, also for choices saved before the switch existed.
   facts: { group: 'fun', label: 'Did you know facts', desc: 'A random fact in the publish dialog\'s "Did you know?" box. No repeats until all 40 have shown.', tryLabel: 'Try', helpTry: 'Show a fact', tryTip: 'Show the next fact now', run: () => pbt.facts && pbt.facts.preview() },
   sounds: { group: 'sounds', label: 'Skin change notes', desc: 'A few notes in the skin\'s style when you pick a skin.', tryLabel: 'Try', helpTry: 'Play this skin\'s notes', tryTip: 'Play this skin\'s notes now', run: () => pbt.fun && pbt.fun.play(pbt.skins[pbt.skin.current] || pbt.skins[pbt.cfg.skin], true) },
@@ -3017,15 +3031,15 @@ const menu = {
     this.hintTimer = setTimeout(done, 20000);
     this.hintDone = done;
     this.chip.after(h);
-    return h;
+    retu)PBT"
+LR"PBT(rn h;
   },
   refresh() {
     if (!this.chip) return;
     // A view set to Power BI's own look draws no skin here; the chip says so and its tooltip names the skin chosen.
     const kept = !!(pbt.skin && pbt.skin.keptLight && pbt.skin.keptLight() && skinLabel(this.shownSkin()));
     const name = kept ? "Power BI's look" : skinLabel(this.shownSkin()) || 'No skin';
-    this.chip.querySelector('.pbt-s)PBT"
-LR"PBT(kin-name').textContent = name;
+    this.chip.querySelector('.pbt-skin-name').textContent = name;
     const count = this.chip.querySelector('.pbt-count');
     const n = document.querySelectorAll('.displayArea .visualContainer').length;
     // Visuals live in Report view only; elsewhere the chip names the skin alone, as Power BI's own
@@ -3119,10 +3133,10 @@ LR"PBT(kin-name').textContent = name;
   side: null,
   sideGroup: '',
   groupRow(g, title, blurb) {
-    const row = pbt.el('button', { class: 'pbt-item pbt-more', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { group: g },
+    const row = pbt.el('button',)PBT"
+LR"PBT( { class: 'pbt-item pbt-more', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { group: g },
       onclick: e => { e.stopPropagation(); if (this.sideGroup === g) this.closeSide(false, 'its row clicked again'); else this.openSide(g, false); },
-      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagat)PBT"
-LR"PBT(ion(); this.openSide(g, true); } } },
+      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); this.openSide(g, true); } } },
     pbt.el('span', { class: 'pbt-switch-space', 'aria-hidden': 'true' }),
     pbt.el('span', { class: 'pbt-name', text: title }),
     pbt.el('span', { class: 'pbt-key', 'aria-hidden': 'true' }, this.chevron()));
@@ -3199,13 +3213,13 @@ LR"PBT(ion(); this.openSide(g, true); } } },
         if (n) items[at < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n].focus();
       } },
     ...def.items());
-    document.body.append(side);
+    document.body.)PBT"
+LR"PBT(append(side);
     const cs = getComputedStyle(side), inset = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.borderTopWidth) || 0);
     const at = this.sidePlace(this.open.getBoundingClientRect(), row.getBoundingClientRect(), side.getBoundingClientRect(), innerWidth, innerHeight, inset);
     side.style.left = `${at.left}px`;
     side.style.top = `${at.top}px`;
-    side.style.maxHeight = `${inne)PBT"
-LR"PBT(rHeight - 16}px`;
+    side.style.maxHeight = `${innerHeight - 16}px`;
     this.side = side;
     this.sideGroup = g;
     this.sideBack = back;
@@ -3280,12 +3294,12 @@ LR"PBT(rHeight - 16}px`;
     const rail = this.railLive();
     const cell = hk => {
       if (!hk) return pbt.el('div', { class: 'pbt-cell pbt-cell-empty', 'aria-hidden': 'true' });
-      const b = item({ label: hk.label, desc: hk.desc, note: hk.note, key: hk.key ? `Ctrl+Alt+${hk.key.toUpperCase()}` : '', state: () => !!(hk.active && hk.active()), onclick: () => hk.fn(), tip: hk.tip, cls: 'pbt-tool' });
+      const b = item({ label: hk.label,)PBT"
+LR"PBT( desc: hk.desc, note: hk.note, key: hk.key ? `Ctrl+Alt+${hk.key.toUpperCase()}` : '', state: () => !!(hk.active && hk.active()), onclick: () => hk.fn(), tip: hk.tip, cls: 'pbt-tool' });
       // Up and Down walk the tools down a column, then into the next group (navList).
       b._pbtNav = nav++;
       const c = pbt.el('div', { class: 'pbt-cell', dataset: { tool: hk.id } }, b);
-      if (rail) c.)PBT"
-LR"PBT(append(this.pinButton(hk));
+      if (rail) c.append(this.pinButton(hk));
       if (hk.switches) {
         b.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); this.openSide(hk.id, true); } });
         const chev = this.chevron();
@@ -3351,10 +3365,10 @@ LR"PBT(append(this.pinButton(hk));
     const xcol = rows => pbt.el('div', { class: 'pbt-xcol' }, ...rows.map(r => pbt.el('div', { class: 'pbt-cell' }, r)));
     const groupRows = FEATURE_GROUPS.filter(([g]) => list.some(([, def]) => def.group === g)).map(([g, title, blurb]) => this.groupRow(g, title, blurb));
     const xgrid = pbt.el('div', { class: 'pbt-tgrid pbt-xgrid' }, xcol(list.filter(([, def]) => !def.group).map(featureItem)), xcol(groupRows));
-    m.append(section('extras', 'Extras', null, null, xgrid), pbt.el('hr'));
+    m.append(section('extr)PBT"
+LR"PBT(as', 'Extras', null, null, xgrid), pbt.el('hr'));
     m.append(pbt.tip(pbt.el('button', { role: 'menuitem', class: 'pbt-help-item', onclick: e => { e.stopPropagation(); this.close('Help opened'); if (pbt.help) pbt.help.open(); } },
-      pbt.el('span', { class: 'pbt-q', text: '?' }), pbt.el('span', { class: 'pbt-name', text: 'Help and keys' }), pbt.el('span', { class: 'pbt-key', text: 'Ctrl+Alt+H)PBT"
-LR"PBT(' })),
+      pbt.el('span', { class: 'pbt-q', text: '?' }), pbt.el('span', { class: 'pbt-name', text: 'Help and keys' }), pbt.el('span', { class: 'pbt-key', text: 'Ctrl+Alt+H' })),
       'Help and keys\nTools, skins, extras, keys and settings.'));
     // The credit line under everything (pbt.fingerprint, page/00-core.js).
     m.append(pbt.el('div', { class: 'pbt-blurb', text: pbt.fingerprint.credit }));
@@ -3435,12 +3449,12 @@ pbt.module(menu);
 // sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
 // furnished to do so, subject to the following conditions: The above copyright notice and this
 // permission notice shall be included in all copies or substantial portions of the Software.
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY )PBT"
+LR"PBT(OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
 // NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
 // NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
-// OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEA)PBT"
-LR"PBT(LINGS IN THE SOFTWARE.
+// OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 const FLUENT = {
   filters: 'M7.5 13H12.5C12.7761 13 13 13.2239 13 13.5C13 13.7455 12.8231 13.9496 12.5899 13.9919L12.5 14H7.5C7.22386 14 7 13.7761 7 13.5C7 13.2545 7.17688 13.0504 7.41012 13.0081L7.5 13H12.5H7.5ZM5.5 9H14.5C14.7761 9 15 9.22386 15 9.5C15 9.74546 14.8231 9.94961 14.5899 9.99194L14.5 10H5.5C5.22386 10 5 9.77614 5 9.5C5 9.25454 5.17688 9.05039 5.41012 9.00806L5.5 9H14.5H5.5ZM3.5 5H16.5C16.7761 5 17 5.22386 17 5.5C17 5.74546 16.8231 5.94961 16.5899 5.99194L16.5 6H3.5C3.22386 6 3 5.77614 3 5.5C3 5.25454 3.17688 5.05039 3.41012 5.00806L3.5 5H16.5H3.5Z',
   qa: 'M12.5 2C13.3284 2 14 2.67157 14 3.5V16.5C14 17.3284 13.3284 18 12.5 18H7.5C6.67157 18 6 17.3284 6 16.5V3.5C6 2.67157 6.67157 2 7.5 2H12.5ZM7.5 3C7.22386 3 7 3.22386 7 3.5V4.5H9.5C9.77614 4.5 10 4.72386 10 5C10 5.27614 9.77614 5.5 9.5 5.5H7V7H10.5C10.7761 7 11 7.22386 11 7.5C11 7.77614 10.7761 8 10.5 8H7V9.5H9.5C9.77614 9.5 10 9.72386 10 10C10 10.2761 9.77614 10.5 9.5 10.5H7V12.0039H10.5C10.7761 12.0039 11 12.2278 11 12.5039C11 12.78 10.7761 13.0039 10.5 13.0039H7V14.5H9.5C9.77614 14.5 10 14.7239 10 15C10 15.2761 9.77614 15.5 9.5 15.5H7V16.5C7 16.7761 7.22386 17 7.5 17H12.5C12.7761 17 13 16.7761 13 16.5V3.5C13 3.22386 12.7761 3 12.5 3H7.5Z',
@@ -3448,8 +3462,8 @@ const FLUENT = {
   colorvision: 'M3.25909 11.6021C3.94254 8.32689 6.79437 6 10 6C13.2057 6 16.0574 8.32688 16.7409 11.6021C16.7974 11.8725 17.0622 12.0459 17.3325 11.9895C17.6029 11.933 17.7763 11.6682 17.7199 11.3979C16.9425 7.67312 13.6934 5 10 5C6.3066 5 3.05742 7.67311 2.28017 11.3979C2.22377 11.6682 2.39718 11.933 2.6675 11.9895C2.93782 12.0459 3.20268 11.8725 3.25909 11.6021ZM10 8C8.067 8 6.5 9.567 6.5 11.5C6.5 13.433 8.067 15 10 15C11.933 15 13.5 13.433 13.5 11.5C13.5 9.567 11.933 8 10 8ZM7.5 11.5C7.5 10.1193 8.61929 9 10 9C11.3807 9 12.5 10.1193 12.5 11.5C12.5 12.8807 11.3807 14 10 14C8.61929 14 7.5 12.8807 7.5 11.5Z',
   theme: 'M5.5 1.99902C5.22386 1.99902 5 2.22288 5 2.49902L5.00002 11.0034C5.00002 12.1079 5.89545 13.0034 7.00002 13.0034H8.00411V16.0007C8.00411 17.1053 8.89954 18.0007 10.0041 18.0007C11.1087 18.0007 12.0041 17.1053 12.0041 16.0007V13.0034H13C14.1046 13.0034 15 12.1079 15 11.0034V9.50339L15 9.49897V2.49902C15 2.22288 14.7761 1.99902 14.5 1.99902H5.5ZM6.00002 10.0034H14V11.0034C14 11.5557 13.5523 12.0034 13 12.0034H11.5041C11.228 12.0034 11.0041 12.2272 11.0041 12.5034V16.0007C11.0041 16.553 10.5564 17.0007 10.0041 17.0007C9.45183 17.0007 9.00411 16.553 9.00411 16.0007V12.5034C9.00411 12.2272 8.78026 12.0034 8.50411 12.0034H7.00002C6.44773 12.0034 6.00002 11.5557 6.00002 11.0034V10.0034ZM14 9.00339H6V2.99902H10V4.49902C10 4.77517 10.2239 4.99902 10.5 4.99902C10.7761 4.99902 11 4.77517 11 4.49902V2.99902H12V5.50122C12 5.77736 12.2239 6.00122 12.5 6.00122C12.7761 6.00122 13 5.77736 13 5.50122V2.99902H14V9.00339Z',
   colors: 'M9.99996 2C14.4182 2 18 5.58173 18 10C18 13.2082 16.1114 15.9741 13.3877 17.249C12.3007 17.7578 11.0605 17.6889 10.0966 17.1904C9.12346 16.687 8.40063 15.7227 8.44917 14.459C8.4663 14.0135 8.53067 13.592 8.59175 13.2158C8.65461 12.8288 8.71038 12.5037 8.72847 12.2012C8.74623 11.9042 8.72409 11.6683 8.65035 11.4688C8.57958 11.2775 8.4499 11.0878 8.20015 10.9004C7.88697 10.6655 7.62033 10.6251 7.35542 10.6631C7.05528 10.7063 6.74111 10.851 6.34077 11.0498C5.60615 11.4146 4.56546 11.9918 3.36714 11.3818C2.2647 10.8204 1.94335 9.51441 2.14741 8.46485C2.86366 4.78107 6.10643 2.00004 9.99996 2ZM9.99996 3C6.59431 3.00004 3.75564 5.43264 3.12886 8.65528C2.97577 9.44267 3.25524 10.2023 3.82026 10.4902C4.50381 10.8384 5.07128 10.564 5.89644 10.1543C6.27582 9.96593 6.72982 9.74237 7.21382 9.67286C7.73308 9.59834 8.26777 9.70076 8.79976 10.0996C9.18977 10.3921 9.44461 10.7342 9.58785 11.1211C9.72795 11.4998 9.74968 11.8895 9.72749 12.2608C9.70561 12.6266 9.63805 13.0137 9.57906 13.377C9.51833 13.7509 9.46276 14.1187 9.4482 14.4971C9.417 15.3092 9.86669 15.9449 10.5566 16.3018C11.2559 16.6634 12.1694 16.7156 12.9638 16.3438C15.3492 15.2272 17 12.8057 17 10C17 6.13401 13.866 3 9.99996 3ZM12.5 13C13.0522 13 13.5 13.4477 13.5 14C13.5 14.5523 13.0522 15 12.5 15C11.9477 15 11.5 14.5523 11.5 14C11.5 13.4478 11.9477 13.0001 12.5 13ZM14.5 10.5C15.0522 10.5 15.5 10.9477 15.5 11.5C15.5 12.0523 15.0522 12.5 14.5 12.5C13.9477 12.5 13.5 12.0523 13.5 11.5C13.5 10.9478 13.9477 10.5001 14.5 10.5ZM14.5 7.50001C15.0522 7.50001 15.5 7.94772 15.5 8.50001C15.5 9.05229 15.0522 9.50001 14.5 9.50001C13.9477 9.49996 13.5 9.05227 13.5 8.50001C13.5 7.94775 13.9477 7.50005 14.5 7.50001ZM12.5 5C13.0522 5 13.5 5.44772 13.5 6C13.5 6.55229 13.0522 7.00001 12.5 7.00001C11.9477 6.99996 11.5 6.55226 11.5 6C11.5 5.44775 11.9477 5.00005 12.5 5ZM9.49996 4.5C10.0522 4.5 10.5 4.94772 10.5 5.5C10.5 6.05229 10.0522 6.50001 9.49996 6.50001C8.94771 6.49996 8.49995 6.05226 8.49995 5.5C8.49995 4.94775 8.94771 4.50005 9.49996 4.5Z',
-  reading: 'M10.5045 3.11661C10.1924 2.93379 9.80585 2.93379 9.49372 3.11661L3.48483 6.63608C2.82456 7.02281 2.82557 7.97759 3.48667 8.36292L9.49556 11.8652C9.80676 12.0466 10.1915 12.0466 10.5027 11.8652L16.5116 8.36292C17.1727 7.97759 17.1737 7.02281 16.5134 6.63608L10.5045 3.11661ZM9.49372 4.27551C9.80585 4.09269 10.1924 4.09269 10.5045 4.27551L16.008 7.49896L10.5027 10.7078C10.1915 10.8892 9.80676 10.8892 9.49556 10.7078L3.99023 7.49896L9.49372 4.27551ZM3.07073 9.65002L9.50875 13.2725C9.81322 13.4438 10.185 13.4438 10.4895 13.2725L16.9275 9.65004C17.1145 10.0883 16.9757 10.6395 16.5116 10.91L10.5027 14.4123C10.1915 14.5937 9.80676 14.5937 9.49556 14.4123L3.48667 10)PBT"
-LR"PBT(.91C3.02254 10.6395 2.88376 10.0883 3.07073 9.65002ZM3.07073 12.103L9.50875 15.7254C9.81322 15.8967 10.185 15.8967 10.4895 15.7254L16.9275 12.103C17.1145 12.5412 16.9757 13.0924 16.5116 13.3629L10.5027 16.8653C10.1915 17.0467 9.80676 17.0467 9.49556 16.8653L3.48667 13.3629C3.02254 13.0924 2.88376 12.5412 3.07073 12.103Z',
+  reading: 'M10.5045 3.11661C10.1924 2.93379 9.80585 2.93379 9.49372 3.11661L3.48483 6.63608C2.82456 7.02281 2.82557 7.97759 3.48667 8.36292L9.49556 11.8652C9.80676 12.0466 10.1915 12.0466 10.5027 11.8652L16.5116 8.36292C17.1727 7.97759 17.1737 7.02281 16.5134 6.63608L10.5045 3)PBT"
+LR"PBT(.11661ZM9.49372 4.27551C9.80585 4.09269 10.1924 4.09269 10.5045 4.27551L16.008 7.49896L10.5027 10.7078C10.1915 10.8892 9.80676 10.8892 9.49556 10.7078L3.99023 7.49896L9.49372 4.27551ZM3.07073 9.65002L9.50875 13.2725C9.81322 13.4438 10.185 13.4438 10.4895 13.2725L16.9275 9.65004C17.1145 10.0883 16.9757 10.6395 16.5116 10.91L10.5027 14.4123C10.1915 14.5937 9.80676 14.5937 9.49556 14.4123L3.48667 10.91C3.02254 10.6395 2.88376 10.0883 3.07073 9.65002ZM3.07073 12.103L9.50875 15.7254C9.81322 15.8967 10.185 15.8967 10.4895 15.7254L16.9275 12.103C17.1145 12.5412 16.9757 13.0924 16.5116 13.3629L10.5027 16.8653C10.1915 17.0467 9.80676 17.0467 9.49556 16.8653L3.48667 13.3629C3.02254 13.0924 2.88376 12.5412 3.07073 12.103Z',
   bookmarks: 'M4 4.5C4 3.11929 5.11929 2 6.5 2H13.5C14.8807 2 16 3.11929 16 4.5V17.5C16 17.6881 15.8945 17.8602 15.7269 17.9456C15.5593 18.0309 15.358 18.015 15.2059 17.9044L10 14.1182L4.79409 17.9044C4.64199 18.015 4.4407 18.0309 4.27311 17.9456C4.10553 17.8602 4 17.6881 4 17.5V4.5ZM6.5 3C5.67157 3 5 3.67157 5 4.5V16.5181L9.70592 13.0956C9.88124 12.9681 10.1188 12.9681 10.2941 13.0956L15 16.5181V4.5C15 3.67157 14.3284 3 13.5 3H6.5Z',
   interactions: 'M12.1464 3.14645C12.3417 2.95118 12.6583 2.95118 12.8536 3.14645L15.8536 6.14645C16.0488 6.34171 16.0488 6.65829 15.8536 6.85355L12.8536 9.85355C12.6583 10.0488 12.3417 10.0488 12.1464 9.85355C11.9512 9.65829 11.9512 9.34171 12.1464 9.14645L14.2929 7H4.5C4.22386 7 4 6.77614 4 6.5C4 6.22386 4.22386 6 4.5 6H14.2929L12.1464 3.85355C11.9512 3.65829 11.9512 3.34171 12.1464 3.14645ZM7.85355 10.1464C8.04882 10.3417 8.04882 10.6583 7.85355 10.8536L5.70711 13H15.5C15.7761 13 16 13.2239 16 13.5C16 13.7761 15.7761 14 15.5 14H5.70711L7.85355 16.1464C8.04882 16.3417 8.04882 16.6583 7.85355 16.8536C7.65829 17.0488 7.34171 17.0488 7.14645 16.8536L4.14645 13.8536C3.95118 13.6583 3.95118 13.3417 4.14645 13.1464L7.14645 10.1464C7.34171 9.95118 7.65829 9.95118 7.85355 10.1464Z',
   notes: 'M3.00509 14.1763C3.09634 15.7511 4.40232 17 6 17H8.00286C8.01015 16.8859 8.02795 16.7701 8.05716 16.6532L8.22047 16H6L5.85074 15.9945C4.81588 15.9182 4 15.0544 4 14V10H7L7.17627 9.99491C8.75108 9.90366 10 8.59768 10 7V4H14L14.1493 4.00549C15.1841 4.08183 16 4.94564 16 6V8.00299C16.3368 7.98764 16.6757 8.03128 17 8.13392V6L16.9949 5.82373C16.9037 4.24892 15.5977 3 14 3H9.62132L9.44547 3.00774C8.97949 3.04885 8.5405 3.25239 8.20711 3.58579L3.58579 8.20711L3.46691 8.33693C3.16649 8.69549 3 9.14982 3 9.62132V14L3.00509 14.1763ZM7 9L4.2175 8.99866C4.2409 8.96925 4.26606 8.94105 4.29289 8.91421L8.91421 4.29289L9 4.219V7L8.99451 7.14926C8.91817 8.18412 8.05436 9 7 9ZM9.97975 14.3772L14.8092 9.54776C15.5395 8.81741 16.7237 8.81741 17.454 9.54776C18.1843 10.2781 18.1843 11.4622 17.454 12.1926L12.6246 17.022C12.343 17.3036 11.9902 17.5033 11.6039 17.5999L10.106 17.9744C9.45456 18.1372 8.86451 17.5472 9.02737 16.8958L9.40184 15.3979C9.49842 15.0116 9.69818 14.6588 9.97975 14.3772Z',
@@ -3457,8 +3471,8 @@ LR"PBT(.91C3.02254 10.6395 2.88376 10.0883 3.07073 9.65002ZM3.07073 12.103L9.508
   // Table layout: Select Object.
   mvlayout: 'M6 4.5C6 5.32843 5.32843 6 4.5 6C3.67157 6 3 5.32843 3 4.5C3 3.67157 3.67157 3 4.5 3C5.32843 3 6 3.67157 6 4.5ZM17 4.5C17 5.32843 16.3284 6 15.5 6C14.6716 6 14 5.32843 14 4.5C14 3.67157 14.6716 3 15.5 3C16.3284 3 17 3.67157 17 4.5ZM6 15.5C6 16.3284 5.32843 17 4.5 17C3.67157 17 3 16.3284 3 15.5C3 14.6716 3.67157 14 4.5 14C5.32843 14 6 14.6716 6 15.5ZM17 15.5C17 16.3284 16.3284 17 15.5 17C14.6716 17 14 16.3284 14 15.5C14 14.6716 14.6716 14 15.5 14C16.3284 14 17 14.6716 17 15.5ZM7 4.5C7 4.22386 7.22386 4 7.5 4H12.5C12.7761 4 13 4.22386 13 4.5C13 4.77614 12.7761 5 12.5 5H7.5C7.22386 5 7 4.77614 7 4.5ZM7 15.5C7 15.2239 7.22386 15 7.5 15H12.5C12.7761 15 13 15.2239 13 15.5C13 15.7761 12.7761 16 12.5 16H7.5C7.22386 16 7 15.7761 7 15.5ZM4 7.5C4 7.22386 4.22386 7 4.5 7C4.77614 7 5 7.22386 5 7.5V12.5C5 12.7761 4.77614 13 4.5 13C4.22386 13 4 12.7761 4 12.5V7.5ZM15 7.5C15 7.22386 15.2239 7 15.5 7C15.7761 7 16 7.22386 16 7.5V12.5C16 12.7761 15.7761 13 15.5 13C15.2239 13 15 12.7761 15 12.5V7.5Z',
   tools: 'M6 4.5V6H4C2.89543 6 2 6.89543 2 8V15C2 16.1046 2.89543 17 4 17H16.0026C17.1071 17 18.0026 16.1046 18.0026 15V8C18.0026 6.89543 17.1071 6 16.0026 6H14V4.5C14 3.67157 13.3284 3 12.5 3H7.5C6.67157 3 6 3.67157 6 4.5ZM7.5 4H12.5C12.7761 4 13 4.22386 13 4.5V6H7V4.5C7 4.22386 7.22386 4 7.5 4ZM4 7H16.0026C16.5549 7 17.0026 7.44772 17.0026 8V10H14L14 9.50073C14 9.22459 13.7761 9.00073 13.5 9.00073C13.2239 9.00073 13 9.22459 13 9.50074L13 10H7V9.50073C7 9.22459 6.77614 9.00073 6.5 9.00073C6.22386 9.00073 6 9.22459 6 9.50073V10H3V8C3 7.44772 3.44772 7 4 7ZM13 11L13 11.5C13 11.7761 13.2239 12 13.5 12C13.7762 12 14 11.7761 14 11.5L14 11H17.0026V15C17.0026 15.5523 16.5549 16 16.0026 16H4C3.44772 16 3 15.5523 3 15V11H6V11.5C6 11.7761 6.22386 12 6.5 12C6.77614 12 7 11.7761 7 11.5V11H13Z',
-  pin: 'M10.1221 3.13715C10.7326 1.91616 12.3599 1.65208 13.3251 2.61737L17.382 6.67419C18.3472 7.63947 18.0832 9.26676 16.8622 9.87726L13.4037 11.6065C13.0751 11.7708 12.8183 12.0499 12.6818 12.391L11.2459 15.981C10.9792 16.6476 10.1179 16.8244 9.61027 16.3167L7 13.7064L3.70711 16.9993H3V16.2922L6.29289 12.9993L3.68262 10.3891C3.17498 9.88142 3.35177 9.02011 4.01834 8.75348L7.60829 7.3175C7.94939 7.18106 8.22855 6.92419 8.39285 6.5956L10.1221 3.13715ZM12.618 3.32447C12.1354 2.84183 11.3217 2.97387 11.0165 3.58437L9.28727 7.04282C9.01345 7.59046 8.54818 8.01858 7.97968 8.24598L4.38973 9.68196L10.3174 15.609)PBT"
-LR"PBT(6L11.7534 12.0197C11.9808 11.4512 12.4089 10.9859 12.9565 10.7121L16.415 8.98283C17.0255 8.67758 17.1575 7.86394 16.6749 7.3813L12.618 3.32447Z',
+  pin: 'M10.1221 3.13715C10.7326 1.91616 12.3599 1.65208 13.3251 2.61737L17.382 6.67419C18.3472 7.63947 18.0832 9.26676 16.8622 9.87726L13.4037 11.6065C13.0751 11.7708 12.8183 12.0499 12.6818 12.391L11.2459 15.981C1)PBT"
+LR"PBT(0.9792 16.6476 10.1179 16.8244 9.61027 16.3167L7 13.7064L3.70711 16.9993H3V16.2922L6.29289 12.9993L3.68262 10.3891C3.17498 9.88142 3.35177 9.02011 4.01834 8.75348L7.60829 7.3175C7.94939 7.18106 8.22855 6.92419 8.39285 6.5956L10.1221 3.13715ZM12.618 3.32447C12.1354 2.84183 11.3217 2.97387 11.0165 3.58437L9.28727 7.04282C9.01345 7.59046 8.54818 8.01858 7.97968 8.24598L4.38973 9.68196L10.3174 15.6096L11.7534 12.0197C11.9808 11.4512 12.4089 10.9859 12.9565 10.7121L16.415 8.98283C17.0255 8.67758 17.1575 7.86394 16.6749 7.3813L12.618 3.32447Z',
   pinOff: 'M2.85355 2.14645C2.65829 1.95118 2.34171 1.95118 2.14645 2.14645C1.95118 2.34171 1.95118 2.65829 2.14645 2.85355L6.896 7.60309L4.01834 8.75415C3.35177 9.02078 3.17498 9.88209 3.68262 10.3897L6.29289 13L3 16.2929V17H3.70711L7 13.7071L9.61027 16.3174C10.1179 16.825 10.9792 16.6482 11.2459 15.9817L12.3969 13.104L17.1464 17.8536C17.3417 18.0488 17.6583 18.0488 17.8536 17.8536C18.0488 17.6583 18.0488 17.3417 17.8536 17.1464L2.85355 2.14645ZM11.6276 12.3347L10.3174 15.6103L4.38973 9.68263L7.66531 8.3724L11.6276 12.3347ZM12.9565 10.7127C12.9294 10.7263 12.9026 10.7403 12.8761 10.7548L13.6202 11.4989L16.8622 9.87793C18.0832 9.26743 18.3473 7.64015 17.382 6.67486L13.3251 2.61804C12.3599 1.65275 10.7326 1.91683 10.1221 3.13783L8.5011 6.37977L9.24523 7.1239C9.25971 7.09739 9.27373 7.07059 9.28728 7.04349L11.0165 3.58504C11.3218 2.97454 12.1354 2.8425 12.618 3.32514L16.6749 7.38197C17.1575 7.86461 17.0255 8.67826 16.415 8.98351L12.9565 10.7127Z',
   pinFilled: 'M13.3251 2.61737C12.3599 1.65208 10.7326 1.91616 10.1221 3.13715L8.39285 6.5956C8.22855 6.92419 7.94939 7.18106 7.60829 7.3175L4.01834 8.75348C3.35177 9.02011 3.17498 9.88142 3.68262 10.3891L6.29289 12.9993L3 16.2922V16.9993H3.70711L7 13.7064L9.61027 16.3167C10.1179 16.8244 10.9792 16.6476 11.2459 15.981L12.6818 12.391C12.8183 12.0499 13.0751 11.7708 13.4037 11.6065L16.8622 9.87726C18.0832 9.26676 18.3472 7.63947 17.382 6.67419L13.3251 2.61737Z',
 };
@@ -3530,7 +3544,8 @@ const viewRail = {
   move(id, by) {
     const ids = this.ids(), i = ids.indexOf(id), j = i + by;
     if (i < 0 || j < 0 || j >= ids.length) return false;
-    ids.splice(i, 1);
+    ids.splice(i,)PBT"
+LR"PBT( 1);
     ids.splice(j, 0, id);
     this.save(ids);
     return true;
@@ -3542,8 +3557,7 @@ const viewRail = {
   on(id) { const hk = this.tool(id); return !!(hk && hk.active && hk.active()); },
   // A favorite's tooltip: name and key, then "On", or where the tool works.
   tipText(id) {
-    const hk = this.tool(id), h)PBT"
-LR"PBT(ead = this.key(hk) ? `${hk.label} (${this.key(hk)})` : hk.label;
+    const hk = this.tool(id), head = this.key(hk) ? `${hk.label} (${this.key(hk)})` : hk.label;
     if (this.works(id)) return this.on(id) ? `${head}\nOn` : head;
     const w = this.where(id).map(v => VR_LABEL[v]);
     return `${head}\n${hk.label} works in ${vrList(w)}`;
@@ -3631,13 +3645,13 @@ LR"PBT(ead = this.key(hk) ? `${hk.label} (${this.key(hk)})` : hk.label;
     if (document.activeElement && document.activeElement.hidden && this.bar.contains(document.activeElement)) this.focusBtn(this.toolsBtn);
     // Folding can hide the button that held the Tab stop: the first one shown takes it, without the focus.
     const shown = this.focusables();
-    if (shown.length && !shown.some(b => b.tabIndex === 0)) for (const x of this.bar.querySelectorAll('.pbt-vr-btn')) x.tabIndex = x === shown[0] ? 0 : -1;
+    if (shown.length && !shown.some(b => b.tabIndex === 0)) for (const x of this.bar.querySelectorAll('.pbt-vr-btn)PBT"
+LR"PBT(')) x.tabIndex = x === shown[0] ? 0 : -1;
   },
   key3(host, natives) { const last = natives[natives.length - 1]; return `${natives.length}|${last ? Math.round(last.getBoundingClientRect().bottom) : 0}|${Math.round(host.getBoundingClientRect().height)}`; },
   // From the shared watcher: lays out again only when Power BI's buttons or the rail's height changed.
   relayout() {
-    const host = this.h)PBT"
-LR"PBT(ost(), sec = host && host.querySelector('section.viewNavigatorContainer');
+    const host = this.host(), sec = host && host.querySelector('section.viewNavigatorContainer');
     const natives = sec ? [...sec.children].filter(n => n.getClientRects().length) : [];
     if (this.key3(host, natives) !== this.layoutKey) this.layout();
   },
@@ -3728,12 +3742,12 @@ LR"PBT(ost(), sec = host && host.querySelector('section.viewNavigatorContainer')
     else { const first = m.querySelector('.pbt-vr-ctx-item:not([aria-disabled="true"])'); (first || m).focus({ preventScroll: true }); }
     return m;
   },
-  ctxKey(e) {
+  ctxKey(e))PBT"
+LR"PBT( {
     if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.closeCtx(true); return; }
     const items = [...this.ctx.querySelectorAll('.pbt-vr-ctx-item:not([aria-disabled="true"])')], n = items.length;
     const at = items.indexOf(document.activeElement);
-    const j = { ArrowDown: at < 0 ? 0 : (at + 1) % n, ArrowUp: at < 0 ? n - 1 : (at - 1 + n) % n, Home: 0)PBT"
-LR"PBT(, End: n - 1 }[e.key];
+    const j = { ArrowDown: at < 0 ? 0 : (at + 1) % n, ArrowUp: at < 0 ? n - 1 : (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
     if (j === undefined || !n) return;
     e.preventDefault(); e.stopPropagation();
     items[j].focus();
@@ -3852,13 +3866,13 @@ pbt.page = {
     let w, h;
     if (Array.isArray(pbt.cfg.pageSize)) [w, h] = pbt.cfg.pageSize;
     else {
-      const zoom = parseFloat((document.querySelector('#zoomValueButton') || {}).textContent) / 100 || 1;
+      const zoom = parse)PBT"
+LR"PBT(Float((document.querySelector('#zoomValueButton') || {}).textContent) / 100 || 1;
       const ratio = dh / dw;
       let best = null;
       for (let cand = Math.floor(dw / (zoom + 0.006)); cand <= Math.ceil(dw / Math.max(0.05, zoom - 0.006)); cand++) {
         const ch = cand * ratio;
-        const score = Math.abs(ch - Math.round(ch)) * 10 + (cand % 10 ? 0.5 : 0) + (Math.round(ch) % 10 ? 0.5 : 0)PBT"
-LR"PBT() + Math.abs(cand - dw / zoom) / 50;
+        const score = Math.abs(ch - Math.round(ch)) * 10 + (cand % 10 ? 0.5 : 0) + (Math.round(ch) % 10 ? 0.5 : 0) + Math.abs(cand - dw / zoom) / 50;
         if (!best || score < best.score) best = { cand, h: Math.round(ch), score };
       }
       [w, h] = best ? [best.cand, best.h] : [Math.round(dw / zoom), Math.round(dh / zoom)];
@@ -3936,15 +3950,15 @@ LR"PBT() + Math.abs(cand - dw / zoom) / 50;
     const draws = (c, px) => Math.abs(c * s - px) <= 0.5 + 0.002;
     // [the drawn start of what holds f, f's saved offset in it] on one axis.
     const place = (f, axis, depth = 0) => {
-      const p = f.parent && depth < 20 && byName.get(f.parent);
+      const p = f.parent && depth < 20 && )PBT"
+LR"PBT(byName.get(f.parent);
       const rel = axis === 'x' ? f.rx : f.ry;
       if (!p || !Number.isFinite(rel)) return [0, f[axis]];
       const [o, r] = place(p, axis, depth + 1);
       return [o + Math.round(r * s), rel];
     };
     const edgeOk = (f, at, abs, px) => Math.abs(at - px) <= 0.5 + 0.002 || (f.parent && Math.abs(abs * s - px) < 1 - 0.002) || (s < 0.999 && draws(abs, px));
-    const fits )PBT"
-LR"PBT(= (f, axis, lo, hi) => {
+    const fits = (f, axis, lo, hi) => {
       const [o, r] = place(f, axis), size = axis === 'x' ? f.w : f.h;
       return edgeOk(f, o + Math.round(r * s), f[axis], lo) && edgeOk(f, o + Math.round((r + size) * s), f[axis] + size, hi);
     };
@@ -4028,13 +4042,13 @@ function analyse(vs, cfg = {}) {
     const v = a.v;
     const dirs = {
       left: b => (v.y < b.y + b.h && b.y < v.y + v.h) && b.x + b.w <= v.x ? v.x - (b.x + b.w) : null,
-      right: b => (v.y < b.y + b.h && b.y < v.y + v.h) && b.x >= v.x + v.w ? b.x - (v.x + v.w) : null,
+      right: b => (v.y < b.y + b.h && b.y < v.y + v.h) && b.x >= v)PBT"
+LR"PBT(.x + v.w ? b.x - (v.x + v.w) : null,
       up: b => (v.x < b.x + b.w && b.x < v.x + v.w) && b.y + b.h <= v.y ? v.y - (b.y + b.h) : null,
       down: b => (v.x < b.x + b.w && b.x < v.x + v.w) && b.y >= v.y + v.h ? b.y - (v.y + v.h) : null,
     };
     const toPage = { left: v.x, right: pageW ? pageW - (v.x + v.w) : null, up: v.y, down: pageH ? pageH - (v.y + v.h) : null };
-    for (const [dir, fn] )PBT"
-LR"PBT(of Object.entries(dirs)) {
+    for (const [dir, fn] of Object.entries(dirs)) {
       let best = null;
       for (const b of out) { if (b === a) continue; const d = fn(b.v); if (d != null && (!best || d < best.d)) best = { d: +d.toFixed(1), to: b.v }; }
       if (!best && toPage[dir] != null) best = { d: +toPage[dir].toFixed(1), to: null };
@@ -4129,7 +4143,8 @@ function positionSpan(s) {
       for (let k = j; k < s.length; k++) {
         if (s[k] === '"') { k = skip(k); continue; }
         if (s[k] === '{' || s[k] === '[') d++;
-        else if ((s[k] === '}' || s[k] === ']') && --d === 0) return [j, k + 1];
+        el)PBT"
+LR"PBT(se if ((s[k] === '}' || s[k] === ']') && --d === 0) return [j, k + 1];
       }
       return null;
     }
@@ -4139,8 +4154,7 @@ function positionSpan(s) {
   return null;
 }
 // The text with its position's x, y, width and height numbers replaced and everything else (the
-// other keys, spacing, key order, the rest of the file) as it was; null when the text has)PBT"
-LR"PBT( no
+// other keys, spacing, key order, the rest of the file) as it was; null when the text has no
 // position with all four (pure).
 function splicePosition(text, pos) {
   const span = positionSpan(text);
@@ -4239,7 +4253,8 @@ const qa = {
   // Fix all in the strip: every visual with a fix that is safe, in one card and one write.
   openFixAll() {
     const items = this.plan('all');
-    if (!items.some(x => !x.skip)) return;
+    if (!items.some(x )PBT"
+LR"PBT(=> !x.skip)) return;
     pbt.hideTip();
     this.fixing = { items, all: true };
     this.drawTargets();
@@ -4249,8 +4264,7 @@ const qa = {
   cancelFix() {
     this.fixing = null; this.drawTargets(); this.closePanel();
     // A pinned card's Fix row goes back to Fix (its Apply would have nothing to apply).
-    document.querySelecto)PBT"
-LR"PBT(rAll('.pbt-qa-acts').forEach(b => { if (b._pbtQaRender) b._pbtQaRender(); });
+    document.querySelectorAll('.pbt-qa-acts').forEach(b => { if (b._pbtQaRender) b._pbtQaRender(); });
   },
   closePanel() { if (this.panel) { this.panel.remove(); this.panel = null; } },
   copyTargets(items) {
@@ -4316,10 +4330,10 @@ LR"PBT(rAll('.pbt-qa-acts').forEach(b => { if (b._pbtQaRender) b._pbtQaRender();
       el('div', { class: 'pbt-card-rows' }, ...rows),
       el('div', { class: 'pbt-mc-acts pbt-qa-acts' }, ...(writes
         ? [btn(unsaved ? 'Save and apply' : 'Apply to report files', at => this.applyFix(ok, 'Fix all', { save: unsaved, anchor: at }), true), btn('Cancel', () => this.cancelFix()), unsaved ? el('div', { class: 'pbt-qa-note', text: pbt.io.unsavedNote('Save and apply') }) : null].filter(Boolean)
-        : [el('span', { class: 'pbt-mc-acts-label', text: 'Copied the new values, one visual a line. Turn on "Let Stencil write report files" in the mod\'s settings to apply them in one click.' }), btn('Cancel', () => this.cancelFix())])),
+        : [el('span', { class: 'pbt-mc-acts-label', text: 'Copied the new values, one visual a line. Turn on "Let Stencil write )PBT"
+LR"PBT(report files" in the mod\'s settings to apply them in one click.' }), btn('Cancel', () => this.cancelFix())])),
       el('footer', {}, el('span', { text: writes ? `One write changes ${ok.length} visual.json file${ok.length === 1 ? '' : 's'}, position only. ${pbt.io.copyNote} Power BI shows the change after Apply external changes.` : 'Nothing is written with that setting off.' })));
-    document.b)PBT"
-LR"PBT(ody.append(panel);
+    document.body.append(panel);
     const strip = document.querySelector('.pbt-qa-strip');
     const r = strip ? strip.getBoundingClientRect() : { left: 8, right: innerWidth - 8, top: innerHeight - 8, bottom: innerHeight - 8 };
     const b = panel.getBoundingClientRect();
@@ -4404,13 +4418,13 @@ LR"PBT(ody.append(panel);
       };
       // Reads so far: one that lands during send's "still saving" wait counts as the read again below.
       const mark = pbt.io.reads;
-      let r = await send(files);
+      let r = await send(fil)PBT"
+LR"PBT(es);
       // Right after Save and apply, Power BI may still be writing its files, so the page read them
       // before that landed. Read again, once, and only when a read of the files landed since the
       // first write was sent or lands within 6 s;
       // after the writer's cooldown, the same report and page must be open, with writes on and
-      // allowed for it, and the files are made a)PBT"
-LR"PBT(gain from that read.
+      // allowed for it, and the files are made again from that read.
       if (saved && pbt.io.changedSince(r) && pbt.current() && !moved() && await pbt.io.readSince(mark, 6000)) {
         await new Promise(ok => setTimeout(ok, 1500));
         const d = pbt.project.get();
@@ -4479,11 +4493,11 @@ LR"PBT(gain from that read.
     if (dists) row('dist', `Gaps: ${dists}.`);
     return el('div', { class: 'pbt-card' },
       el('header', {}, el('b', { text: v.title || v.kind }), v.title ? el('span', { class: 'pbt-card-type', text: v.kind }) : null, el('span', { class: `pbt-card-badge pbt-badge-${badge[0]}`, text: badge[1] })),
-      el('div', { class: 'pbt-card-kpi' }, kpi('x', v.x, suggest.x), kpi('y', v.y, suggest.y), kpi('width', v.w, suggest.w), kpi('height', v.h, suggest.h)),
+      el('div', { class: 'pbt-card-kpi' }, kpi('x', v.x, suggest.x), kpi('y', v.y, suggest.y)PBT"
+LR"PBT(), kpi('width', v.w, suggest.w), kpi('height', v.h, suggest.h)),
       el('div', { class: 'pbt-card-rows' }, ...rows),
       v.block ? null : this.fixArea(a),
-      el('footer', {}, el('span', {}, el('b', { text: 'Click' }), ' copies x, y, w, h'), (suggest.x !== v.x || suggest.y !== v.y || suggest.w !== v.w || suggest.h !== v.h) ? el('span', {}, el('b', { text: 'Shift+click' }), ' copies the sugg)PBT"
-LR"PBT(ested values') : null));
+      el('footer', {}, el('span', {}, el('b', { text: 'Click' }), ' copies x, y, w, h'), (suggest.x !== v.x || suggest.y !== v.y || suggest.w !== v.w || suggest.h !== v.h) ? el('span', {}, el('b', { text: 'Shift+click' }), ' copies the suggested values') : null));
   },
 
   // The status strip under the page (inside its bottom edge when there is no room below).
@@ -4541,12 +4555,12 @@ LR"PBT(ested values') : null));
     const res = this.result = analyse(vs, { ...cfg, pageW: g.w, pageH: g.h });
     const fixes = new Set(fixPlan(res, g.w, g.h, 'each').map(x => x.a.v.i));
     const px = v => `${v * g.scale}px`;
-    const host = this.host = pbt.el('div', { class: 'pbt-qa', 'data-pbt': '', style: `left:${g.rect.left}px;top:${g.rect.top}px;width:${g.rect.width}px;height:${g.rect.height}px;--pbt-grid:${cfg.grid * g.scale}px;--pbt-major:${cfg.grid * 5 * g.scale}px` });
+    const host = this.host = pbt.el('div', { class: 'pbt-qa', 'data-pbt': '', style: `left:${g.re)PBT"
+LR"PBT(ct.left}px;top:${g.rect.top}px;width:${g.rect.width}px;height:${g.rect.height}px;--pbt-grid:${cfg.grid * g.scale}px;--pbt-major:${cfg.grid * 5 * g.scale}px` });
     host.dataset.onGrid = cfg.snap ? `${res.summary.onGrid}/${vs.length}` : '';
     // Rulers every 50 report px, labelled every 100.
     // The side ruler hangs left of the page while the canvas shows room for it; with the page
-    // ag)PBT"
-LR"PBT(ainst the canvas's left edge (beside the view rail and the tools block on it) its labels
+    // against the canvas's left edge (beside the view rail and the tools block on it) its labels
     // go just inside the page instead.
     const canvas = document.querySelector('.displayAreaContainer');
     const room = canvas ? g.rect.left - canvas.getBoundingClientRect().left : 30;
@@ -4624,7 +4638,8 @@ LR"PBT(ainst the canvas's left edge (beside the view rail and the tools block on
     // A label belongs to its visual even where it hangs over another one (a text box behind a row of cards).
     const over = e.target && e.target.closest && e.target.closest('.pbt-box[data-index]');
     if (over) idx = this.result.visuals.findIndex(a => String(a.v.i) === over.dataset.index);
-    if (idx < 0) this.result.visuals.forEach((a, i) => { const v = a.v; if (rx >= v.x && rx <= v.x + v.w && ry >= v.y && ry <= v.y + v.h && (idx < 0 || v.w * v.h < this.result.visuals[idx].v.w * this.result.visuals[idx].v.h)) idx = i; });
+    if (idx < 0) this.result.visuals.forEach((a, i) => { const v = a.v; if (rx >= v.x && rx <= v.x + v.w && ry >= v.y && ry <= v.y + v.h && (idx < 0 || v.w * v.h < this.result.visuals[idx].v.w * this.result.vi)PBT"
+LR"PBT(suals[idx].v.h)) idx = i; });
     if (idx === this.hover) return;
     this.hover = idx;
     this.drawHover(idx);
@@ -4635,8 +4650,7 @@ LR"PBT(ainst the canvas's left edge (beside the view rail and the tools block on
     layer.replaceChildren();
     this.host.querySelectorAll('.pbt-box.pbt-hovered').forEach(b => b.classList.remove('pbt-hovered'));
     const hv = idx < 0 ? null : String(this.result.visuals[idx].v.i);
- )PBT"
-LR"PBT(   for (const t of this.host.querySelectorAll('.pbt-guide-tag')) t.classList.toggle('pbt-hov', !!hv && t.dataset.vis.split(',').includes(hv));
+    for (const t of this.host.querySelectorAll('.pbt-guide-tag')) t.classList.toggle('pbt-hov', !!hv && t.dataset.vis.split(',').includes(hv));
     // A guide tag shown only for the hovered visual may land on a label, so the tags are placed again.
     if (idx < 0) { this.declutter(); return; }
     const g = this.geometry, a = this.result.visuals[idx], v = a.v;
@@ -4722,14 +4736,14 @@ LR"PBT(   for (const t of this.host.querySelectorAll('.pbt-guide-tag')) t.classL
   },
 
   start() {
-    pbt.hotkey('g', 'Layout QA', () => this.toggle(), {
+    pbt.hotkey('g', 'La)PBT"
+LR"PBT(yout QA', () => this.toggle(), {
       id: 'qa',
       tool: true, active: () => this.on,
       desc: 'Grid, rulers and each visual\'s position and size in report pixels. Red marks misaligned edges and odd gaps; amber marks edges off the grid.',
       tip: 'Layout QA\nHover a label for a card with what to fix and the values; Shift+click copies them.',
     });
-    // Cheap while on: redraws only w)PBT"
-LR"PBT(hen page geometry or a visual moves.
+    // Cheap while on: redraws only when page geometry or a visual moves.
     pbt.every(300, () => { if (this.on) this.draw(false); });
     pbt.on(document, 'pointermove', e => this.onMove(e), { capture: true, passive: true });
   },
@@ -4836,15 +4850,15 @@ const filtermap = {
   },
   readCards(section) {
     if (!section) return [];
-    return [...section.box.querySelectorAll('.card')].map(el => {
+    return [...section.box.)PBT"
+LR"PBT(querySelectorAll('.card')].map(el => {
       const titleEl = el.querySelector('.title');
       const title = ((titleEl && (titleEl.getAttribute('aria-label') || titleEl.textContent)) || '').trim();
       const hideB = el.querySelector('.filterPaneIcon.hide'), lockB = el.querySelector('.filterPaneIcon.lock');
       return {
         el, title,
         field: title.replace(/\s+is\s+.*$/, ''),
-      )PBT"
-LR"PBT(  active: !!title && !/\sis \(All\)$/.test(title),
+        active: !!title && !/\sis \(All\)$/.test(title),
         hidden: !!hideB && (/show filter/i.test(hideB.getAttribute('aria-label') || '') || /pbi-glyph-hide/.test(hideB.className)),
         locked: !!lockB && (/glyph-lock\b/.test(lockB.className) || /locked/i.test(lockB.getAttribute('aria-label') || '')),
       };
@@ -4927,12 +4941,12 @@ LR"PBT(  active: !!title && !/\sis \(All\)$/.test(title),
   async popup(v) {
     const r = v.el.getBoundingClientRect(), x = r.left + Math.min(10, r.width / 4), y = r.top + Math.min(8, r.height / 4);
     const t = document.elementFromPoint(x, y);
-    if (t) for (const type of ['pointerover', 'mouseover', 'pointermove', 'mousemove']) t.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: window }));
+    if (t) for (const type of ['pointerover', 'mouseover', 'pointermove', 'mousemove']) t.dispatchEvent()PBT"
+LR"PBT(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: window }));
     const b = await fwait(() => v.el.querySelector('.vcFilterRestatementBtn'), 800);
     if (!b) { this.unhover(t, x, y); return null; }
     // The list takes keyboard focus when it opens and hands it back on closing, and that focus event
-    // raises the tooltip of whatever control gets it (the page tab, the left ra)PBT"
-LR"PBT(il, Switch ribbons).
+    // raises the tooltip of whatever control gets it (the page tab, the left rail, Switch ribbons).
     // While the list is read, a focus call on anything inside its overlay is ignored, so focus never
     // moves and handing it back changes nothing. Undone in finally, whatever happens.
     const focus = HTMLElement.prototype.focus;
@@ -5026,7 +5040,8 @@ LR"PBT(il, Switch ribbons).
   syncRaw() {
     const raw = (pbt.project && pbt.project.raw) || null;
     if (raw === this.cacheRaw) return;
-    const same = !!raw && !!this.cacheRaw && raw.root === this.cacheRaw.root;
+    const same = !!raw && !!this.cacheRaw && raw.root =)PBT"
+LR"PBT(== this.cacheRaw.root;
     this.cacheRaw = raw;
     this.readAt.clear(); this.round = null;
     this.paneSigs.clear();
@@ -5035,8 +5050,7 @@ LR"PBT(il, Switch ribbons).
   },
   // A visual's visual-level filters: read live if it has been selected since the page opened,
   // else from the saved project files (hidden and locked included), else unknown (null).
-  visualCards)PBT"
-LR"PBT((v, page, tol) {
+  visualCards(v, page, tol) {
     if (this.live.has(this.key(v))) return this.live.get(this.key(v));
     if (!page) return null;
     const m = pbt.project.match(v, page, tol);
@@ -5131,12 +5145,12 @@ LR"PBT((v, page, tol) {
   // Resolves when nothing is running or queued.
   async idle() { while (this.pending) await this.chain; },
   // Power BI's list for every visual, out of sight. Requests while one is queued join it; a pass
-  // waits while a dropdown, menu or text field of yours is open, and stops after 15 s, carrying on
+  // waits while a dropdown,)PBT"
+LR"PBT( menu or text field of yours is open, and stops after 15 s, carrying on
   // from the next unread visual in a follow-up pass.
   // A list read is kept until something could have changed it (dirtyAt): a real click or key on
   // the report canvas or in the Filters pane, an undo or redo (touchesFilters), a change in the
-  // Filters pane's page or report filters, a bulk action, new project files, R)PBT"
-LR"PBT(escan or turning the
+  // Filters pane's page or report filters, a bulk action, new project files, Rescan or turning the
   // map on; and never longer than FRESH_MS. A read
   // that began within DIRTY_SETTLE ms of a change may hold the list from before it (Power BI was
   // still applying it), so it is shown but read again. A pass reads only the visuals whose list is
@@ -5231,7 +5245,8 @@ LR"PBT(escan or turning the
   // for each visual out of sight.
   // announce (turning the map on, Rescan) reads every list again; otherwise lists still fresh
   // are kept.
-  // A scan whose map is turned off (or stopped) meanwhile ends at its next step.
+  // A scan whose map is turned off (or stopped) meanwhile ends at its next step)PBT"
+LR"PBT(.
   async scan(announce) {
     const gen = this.gen, alive = () => gen === this.gen && this.on;
     this.pageName = this.pageNow();
@@ -5243,8 +5258,7 @@ LR"PBT(escan or turning the
     await this.idle();
     if (!alive()) return;
     if (!this.result) this.compose();
-    if (annou)PBT"
-LR"PBT(nce && this.result) {
+    if (announce && this.result) {
       const rows = this.result.rows;
       const n = rows.filter(r => r.items.some(i => i.level === 'visual')).length;
       const unknown = rows.filter(r => r.unknown).length;
@@ -5320,7 +5334,8 @@ LR"PBT(nce && this.result) {
     // never read in its place.
     const path = `definition/pages/${ctx.page.name}/visuals/${hit.file.name}/visual.json`;
     if (this.fieldCache.has(path)) return this.fieldCache.get(path);
-    const file = raw.files.find(x => x.path === path);
+    const file = raw.fi)PBT"
+LR"PBT(les.find(x => x.path === path);
     let json = null;
     try { json = file ? JSON.parse(file.text) : null; } catch {}
     if (!json) return null;
@@ -5328,8 +5343,7 @@ LR"PBT(nce && this.result) {
     const state = (json.visual && json.visual.query && json.visual.query.queryState) || {};
     for (const role of Object.values(state)) {
       for (const pr of (role && role.projections) || []) {
-        const name = /\[([^\)PBT"
-LR"PBT(]]+)\]$/.exec(p.field(pr.field));
+        const name = /\[([^\]]+)\]$/.exec(p.field(pr.field));
         if (name) out.add(name[1].toLowerCase());
         if (pr.nativeQueryRef) out.add(String(pr.nativeQueryRef).toLowerCase());
         if (pr.displayName) out.add(String(pr.displayName).toLowerCase());
@@ -5382,18 +5396,33 @@ LR"PBT(]]+)\]$/.exec(p.field(pr.field));
     const g = pbt.page.geometry();
     if (!g || !this.result) { this.clear(); this.drawKey = ''; return; }
     // Redraw only when something shown changed (the pane updates often; a redraw would close an
-    // open card and flicker the badges).
-    const key = JSON.stringify([g.rect.left, g.rect.top, g.rect.width, pbt.passes(), this.result.page, this.result.report, this.result.rows.map(r => [r.v.x, r.v.y, r.v.w, r.v.h, r.unknown, r.items.map(i => [i.level, i.text, i.hidden, i.locked])])]);
+    // open card and flicker the badges). The key is made of each badge's own key (everything the
+    // badge and its card are built from), so a change only a card shows (a visual found to have no
+    // filter list, a title) redraws that badge too, instead of leaving it with the old card.
+    const live = pbt.page.visuals(g);
+    const view = this.result.rows.map(row => {
+      const v = live.find(x => x.el === row.v.el) || row.v;
+      return { row, v, key: JSON.stringify([v.i, row.v.title, row.v.kind, row.unknown, row.noButton, row.items.map(i => [i.level, i.field, i.text, i.hidden, i.locked])]) };
+    });
+    const key = JSON.stringify([g.rect.left, g.rect.top, g.rect.width, pbt.passes(), this.result.page, this.result.report, view.map(x => [x.row.v.x, x.row.v.y, x.row.v.w, x.row.v.h, x.key])]);
     if (key === this.drawKey && this.host && this.host.isConnected) return;
     this.drawKey = key;
-    this.clear();
+    // A badge whose visual shows the same thing keeps its element, and its rail its place: the
+    // first pass on a page redraws as each list comes in (and when a held card pauses it), and
+    // rebuilding every badge and rail then made them blink under the pointer. Only a badge whose
+ )PBT"
+LR"PBT(   // content changed is replaced; badges for visuals no longer shown go below.
+    if (this.host) { this.host.remove(); this.host = null; }
+    const keep = new Set();
     const el = pbt.el;
     const host = this.host = el('div', { class: 'pbt-fm', 'data-pbt': '', style: `left:${g.rect.left}px;top:${g.rect.top}px;width:${g.rect.width}px;height:${g.rect.height}px` });
-    const live = pbt.page.visuals(g);
     const passes = pbt.passes();
-    for (const row of this.result.rows) {
+    for (const { row, v, key: badgeKey } of view) {
       if (!passes && !this.reportable(row)) continue;
-      const v = live.find(x => x.el === row.v.el) || row.v;
+      const rail = pbt.rails.byEl.get(v.el);
+      const old = rail && rail.isConnected && rail.querySelector(':scope > [data-rail-tool="filters"]');
+      // A kept badge's closures read the row and visual through it, so they follow this scan's.
+      if (old && old._pbtFmKey === badgeKey) { old._pbtFmRow = row; old._pbtFmV = v; keep.add(old); continue; }
       const n = this.counts(row.items);
       // A chip is a letter and a count ("V1"); the badge is grey information like every finding
       // that is not a fault. While the pointer is on the badge (or its card is open) the words
@@ -5402,13 +5431,13 @@ LR"PBT(]]+)\]$/.exec(p.field(pr.field));
       // leaves the chips in place. The badge itself never changes size on hover, so nothing moves
       // under the pointer and no neighbour's rail is covered.
       const parts = ['visual', 'page', 'report', 'other'].filter(k => n[k]).map(k => [k, `${LEVELS[k].short}${n[k]}`, `${n[k]} ${LEVELS[k].words}`]);
-      if (row.unknown) )PBT"
-LR"PBT(parts.unshift(['unknown', 'V?', 'own filters unknown']);
+      if (row.unknown) parts.unshift(['unknown', 'V?', 'own filters unknown']);
       if (n.hidden) parts.push(['hidden', `${n.hidden} hidden`, `${n.hidden} hidden`]);
       const chips = parts.map(([k, short]) => el('span', { class: `pbt-fm-chip pbt-fm-${k}`, text: short }));
       const words = parts.length ? el('span', { class: 'pbt-fm-words', 'aria-hidden': 'true' }, ...parts.map(([k, , long]) => el('span', { class: `pbt-fm-chip pbt-fm-${k}`, text: long }))) : null;
       const badge = pbt.tip(el('div', { class: `pbt-fm-badge pbt-sev-info${n.visual ? ' pbt-fm-has' : ''}` },
-        ...(chips.length ? chips : [el('span', { class: 'pbt-fm-chip pbt-fm-none', text: 'No filters' })]), words), () => this.card(row, sourcesNow()));
+        ...(chips.length ? chips : [el('span', { class: 'pbt-fm-chip pbt-fm-none', text: 'No filters' })]), words), () => this.card(badge._pbtFmRow, sourcesNow()));
+      badge._pbtFmRow = row; badge._pbtFmV = v;
       badge.dataset.fmVisual = row.v.title || row.v.kind;
       pbt.ownBadge(badge, v);
       // Kept beside the items, never on them: the items are plain data (tests serialize them).
@@ -5423,25 +5452,29 @@ LR"PBT(parts.unshift(['unknown', 'V?', 'own filters unknown']);
         if (now - sourcesAt < SOURCES_MS) return sources;
         sourcesAt = now;
         sources = new Map();
-        const others = pbt.page.visuals().filter(x => x.el !== v.el);
+        const cur = badge._pbtFmRow, others = pbt.page.visuals().filter(x => x.el !== badge._pbtFmV.el);
         const gg = pbt.page.geometry();
         const ctx = { page: pbt.project && pbt.project.get() ? pbt.project.page() : null, tol: gg ? Math.max(0.5, 1 / gg.scale + 0.01) : 0.5 };
-        for (const i of row.items) if (i.level === 'other') sources.set(i, this.sourcesFor(i, others, ctx));
+        for (const i of cur.items) if (i.level === 'other') sources.set(i, this.sourcesFor(i, others, ctx));
         return sources;
       };
       badge.addEventListener('pointerenter', () => {
         // The words panel may reach left as far as its own visual's left edge.
-        const br = badge.getBoundingClientRect(), vr = v.el.isConnected ? v.el.getBoundingClientRect() : null;
+        const cv = badge._pbtFmV, br = badge.getBoundingClientRect(), vr = cv.el.isConnected ? cv.el.getBoundingClientRect() : null;
         if (vr && vr.width) badge.style.setProperty('--pbt-fm-max', `${Math.max(120, Math.round(br.right - vr.left))}px`);
         let n = 0;
         const found = sourcesNow();
-        pbt.pinpoint(row.items.filter(i => (found.get(i) || []).length).map(i => ({ els: found.get(i).map(s => s.el), n: ++n })));
+        pbt.pinpoint(badge._pbtFmRow.items.filter(i => (found.get(i) || []).length).map(i => ({ els: found.get(i).map(s => s.el), n: ++n })));
       });
       badge.addEventListener('pointerleave', () => pbt.unpinpoint());
-      pbt.railPut(badge, v, 'filters');
+      badge._pbtFmKey = badgeKey;
+      keep.add(pbt.railPut(badge, v, 'filters'));
     }
+    pbt.railClear('filters', keep);
     host.append(this.strip(g));
     document.body.append(host);
+    // Reused rails follow a moved page now, as new ones do (pbt.railPut), not on the next tick.
+    if (pbt.current()) pbt.nudgeBadges();
   },
   strip(g) {
     const el = pbt.el, rows = this.result.rows;
@@ -5455,7 +5488,8 @@ LR"PBT(parts.unshift(['unknown', 'V?', 'own filters unknown']);
     const button = (attrs, run, tip) => pbt.tip(el('button', { ...attrs, onpointerdown: swallow, onclick: e => { e.stopPropagation(); run(e); } }), tip);
     const bar = el('div', { class: 'pbt-qa-strip pbt-fm-strip' },
       // Short words so the strip stays on one line in a wide font; each tooltip spells the count out.
-      item('visual', withV, 'visual', `${withV} of ${rows.length} visuals with visual filters\nField-well cards set to (All) are not counted.`),
+      item('visual', withV, 'visual', `${withV} of ${rows.length} visuals with visual )PBT"
+LR"PBT(filters\nField-well cards set to (All) are not counted.`),
       item('visual', hidden, 'hidden', `${hidden} visual-level filter${hidden === 1 ? '' : 's'} hidden in view mode\nReaders do not see them in the Filters pane.`),
       item('visual', locked, 'locked', `${locked} visual-level filter${locked === 1 ? '' : 's'} locked in view mode`),
       item('page', this.result.page, 'page', `${this.result.page} filter${this.result.page === 1 ? '' : 's'} on this page`),
@@ -5473,8 +5507,7 @@ LR"PBT(parts.unshift(['unknown', 'V?', 'own filters unknown']);
 
   // ---- bulk hide, show, lock, unlock of visual-level filters ----
   // The menu, built like Power BI's own pbi-menu (a compact list, one glyph per item from Power
-  // BI's icon font, a soft two-layer shadow), so it reads a)PBT"
-LR"PBT(s part of the Filters pane.
+  // BI's icon font, a soft two-layer shadow), so it reads as part of the Filters pane.
   menu(anchor) {
     document.querySelectorAll('.pbt-fm-menu').forEach(m => (m._pbtClose ? m._pbtClose() : m.remove()));
     const el = pbt.el;
@@ -5522,7 +5555,8 @@ LR"PBT(s part of the Filters pane.
     setTimeout(() => { if (m.isConnected) document.addEventListener('pointerdown', outside, true); }, 0);
   },
   // Presses the matching card buttons in "Filters on this visual" for the selected visual.
-  async applyToSelected(action) {
+  async applyToSelected(act)PBT"
+LR"PBT(ion) {
     const sec = this.sections().visual;
     if (!sec) return 0;
     const want = { hide: c => !c.hidden, show: c => c.hidden, lock: c => !c.locked, unlock: c => c.locked }[action];
@@ -5562,8 +5596,7 @@ LR"PBT(s part of the Filters pane.
     document.addEventListener('keydown', stopKey, true);
     let n = 0, pages = 0, stuck = '';
     try {
-      if (scope === 'visual') { n = await this.applyToSelected(action); pages = 1; const sel = pbt.page.visuals().find(v => v.el.classList.contains('selected')); if (sel && this.sections().visual) th)PBT"
-LR"PBT(is.live.set(this.key(sel), this.readCards(this.sections().visual)); }
+      if (scope === 'visual') { n = await this.applyToSelected(action); pages = 1; const sel = pbt.page.visuals().find(v => v.el.classList.contains('selected')); if (sel && this.sections().visual) this.live.set(this.key(sel), this.readCards(this.sections().visual)); }
       else if (scope === 'page') {
         const before = this.selectedIndex();
         n = await this.onPage(action, (i, of, k) => pbt.toast(`${ing} visual filters: visual ${i} of ${of}, ${k} so far. Esc stops.`, { title: 'Filter map', ms: 1500 }), live);
@@ -5618,7 +5651,8 @@ LR"PBT(is.live.set(this.key(sel), this.readCards(this.sections().visual)); }
     if (!target || target.header.querySelector('.pbt-fm-pane')) return;
     // A copy of the header's own "More options" button (button.optionsMenu > span.glyphicon), with
     // its Angular style scope attribute, so it gets Power BI's size, color and alignment; the
-    // glyph is the eye Power BI uses on filter cards.
+    // glyph is the eye Power BI uses o)PBT"
+LR"PBT(n filter cards.
     const more = [...target.header.querySelectorAll('button')].find(x => /more options/i.test(x.getAttribute('aria-label') || ''));
     const b = document.createElement('button');
     const glyph = document.createElement('span');
@@ -5651,8 +5685,7 @@ LR"PBT(is.live.set(this.key(sel), this.readCards(this.sections().visual)); }
   // A popup (a dropdown
   // slicer's list, a filter card's dropdown, a visual's or a bookmark's menu) counts when it was
   // opened from one of those places: the last click outside any popup said where (fromZone).
-  // Everyth)PBT"
-LR"PBT(ing else changes no filter: the ribbon, the Format, Visualizations, Fields and Selection
+  // Everything else changes no filter: the ribbon, the Format, Visualizations, Fields and Selection
   // panes, a save. A change those make to the page
   // or report filters still shows in the Filters pane (notePane), and a save brings new project
   // files (syncRaw); a field dragged into "Filters on this visual" is dropped in the Filters pane.
@@ -5705,7 +5738,8 @@ LR"PBT(ing else changes no filter: the ribbon, the Format, Visualizations, Field
       tool: true, active: () => this.on,
       desc: 'A badge on every visual listing its filters, slicers and cross-filters. Hide or lock visual filters on one visual, a page or every page.',
       tip: 'Filter map\nHover a badge for the list. Updates when a filter changes.',
-    });
+    })PBT"
+LR"PBT();
     // Updates by themselves: a change in the Filters pane (a filter added, edited, hidden, a visual
     // selected) refreshes from the pane at once; a real click or key that can change a filter
     // (touchesFilters: a slicer pick, a cross-filter, an undo) refreshes Power BI's lists once
@@ -5730,8 +5764,7 @@ LR"PBT(ing else changes no filter: the ribbon, the Format, Visualizations, Field
     // the pane button in place (the pane re-renders its sections often). The pane button and the
     // pane watch run while the map is off too: the button's menu works without the map, and the
     // selected visual's cards are kept for when it comes back. The project files are checked for
-    // a cha)PBT"
-LR"PBT(nge only while the map is on (compose checks them again before every use).
+    // a change only while the map is on (compose checks them again before every use).
     pbt.every(500, () => {
       this.inject();
       const pane = document.querySelector('.outspacePane');
@@ -5810,7 +5843,8 @@ LR"PBT(nge only while the map is on (compose checks them again before every use)
     // make the first change seen after it comes back on look like a new one.
     this.paneSigs.clear();
     this.quiet(false);
-    this.clear();
+   )PBT"
+LR"PBT( this.clear();
   },
   // Stopping (the injector removed or reloaded): everything turning the map off stops, and the
   // pane button and menu go too.
@@ -5842,8 +5876,7 @@ pbt.module(filtermap);
 // ("Setting 2 of 4...") and the other buttons wait; at the end the button says what happened for
 // a few seconds ("Done: 4 set to None", or how many did not change). Only one run goes at once.
 // The Highlight button counts the visuals that offer Highlight ("Highlight 2 of 4") and presses
-// only those; while the pointer is on it, those visuals are outlined on the page and t)PBT"
-LR"PBT(he ones that
+// only those; while the pointer is on it, those visuals are outlined on the page and the ones that
 // cannot be highlighted are dimmed.
 //
 // The Selection pane, probed 2026-11-12: selection-pane > layer-order-section holds Power BI's
@@ -5889,7 +5922,8 @@ const SAVED_TYPE = { DataFilter: 'filter', HighlightFilter: 'highlight', NoFilte
 // The eye on a Selection pane row: pbi-glyph-view while shown, pbi-glyph-hide3 while hidden.
 // Probed 2026-11-16: images, shapes and text boxes get Filter and None like cards do.
 const EYE_RE = /(?:^|\s)pbi-glyph-(view|hide\d*)(?=\s|$)/;
-// A saved page's visuals and saved interactions by name, built once per read of the files.
+// A saved page's visuals and saved int)PBT"
+LR"PBT(eractions by name, built once per read of the files.
 const PAGE_INDEX = new WeakMap();
 const pageIndex = page => {
   let ix = PAGE_INDEX.get(page);
@@ -5923,8 +5957,7 @@ const setAttr = (e, k, v) => {
   if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); }
   else if (e.getAttribute(k) !== v) e.setAttribute(k, v);
 };
-const setTip = )PBT"
-LR"PBT((e, v) => { if (e.dataset.pbtTip !== v) pbt.tip(e, v); };
+const setTip = (e, v) => { if (e.dataset.pbtTip !== v) pbt.tip(e, v); };
 const setStyle = (e, k, v) => { if (e.style[k] !== v) e.style[k] = v; };
 const setClass = (e, v) => { if (e.className !== v) e.className = v; };
 
@@ -6002,7 +6035,8 @@ const interactions = {
   // visual, its name and its choices with the active one. null when Edit interactions is off.
   state() {
     // While nothing is drawn (Edit interactions off), the page is probed once per PROBE_MS, not on
-    // every 400 ms pass: entering Edit interactions still shows within about a second.
+    // every 40)PBT"
+LR"PBT(0 ms pass: entering Edit interactions still shows within about a second.
     if (!this.lastSt && !this.paneLive) {
       const t = performance.now();
       if (t - this.probeAt < PROBE_MS) return null;
@@ -6040,8 +6074,7 @@ const interactions = {
     if (!st) return 0;
     const wants = c => !!c && c.enabled && !c.active;
     const pick = t => t.choices.find(x => x.id === id);
-    const offered = st.targets.filter(t => { c)PBT"
-LR"PBT(onst c = pick(t); return c && c.enabled; }).length;
+    const offered = st.targets.filter(t => { const c = pick(t); return c && c.enabled; }).length;
     const todo = st.targets.filter(t => wants(pick(t))).map(t => t.v.el);
     const before = st.targets.filter(t => t.active === id).length;
     const sourceEl = st.source && st.source.el;
@@ -6121,7 +6154,8 @@ LR"PBT(onst c = pick(t); return c && c.enabled; }).length;
     const st = this.state();
     if (!st) return 0;
     const sourceEl = st.source && st.source.el;
-    const drawn = new Set(st.targets.map(t => t.name));
+    const drawn = new Set(st.targets.map(t )PBT"
+LR"PBT(=> t.name));
     const hidden = names.filter(n => !drawn.has(n));
     const sec = hidden.length ? this.paneSection() : null;
     const rows = sec ? this.paneRows(sec) : [];
@@ -6157,8 +6191,7 @@ LR"PBT(onst c = pick(t); return c && c.enabled; }).length;
         if ((now.source && now.source.el) !== sourceEl) { stopped = 'another visual was selected'; break; }
         const t = now.targets.find(x => x.name === name);
         if (!t) { if (!drawn.has(name) && now.drawn.has(name)) noIcons.push(name); continue; } // still hidden, or no icons
-        if (!drawn.has(name)) { reached.add(name); thi)PBT"
-LR"PBT(s.know(now.sourceName, t); }
+        if (!drawn.has(name)) { reached.add(name); this.know(now.sourceName, t); }
         const c = t.choices.find(x => x.id === id);
         if (!c || !c.enabled) { if (!drawn.has(name)) notOffered.push(name); continue; }
         if (c.active) continue;
@@ -6219,7 +6252,8 @@ LR"PBT(s.know(now.sourceName, t); }
   revealPlan(names, rows) {
     const idx = new Map(rows.map((r, i) => [r.name, i]));
     const page = pbt.project && pbt.project.get() ? pbt.project.page() : null;
-    const files = new Map(page ? page.visuals.map(v => [v.name, v]) : []);
+    const files )PBT"
+LR"PBT(= new Map(page ? page.visuals.map(v => [v.name, v]) : []);
     const eyes = new Set(), unreachable = [];
     // A drawn row and the hidden groups above it.
     const up = i => {
@@ -6259,8 +6293,7 @@ LR"PBT(s.know(now.sourceName, t); }
     const k = this.known.get(key);
     if (!k || k.active !== t.active || k.offers.join() !== offers) this.known.set(key, { active: t.active, offers: offers ? offers.split(',') : [] });
   },
-  // What is known can no longer be trusted (an Undo or )PBT"
-LR"PBT(Redo, or the tool was off and saw nothing):
+  // What is known can no longer be trusted (an Undo or Redo, or the tool was off and saw nothing):
   // each setting becomes unknown until the visual is seen again, rather than falling back to the
   // saved one, which may be just as out of date.
   doubt() {
@@ -6330,7 +6363,8 @@ LR"PBT(Redo, or the tool was off and saw nothing):
     // The outlines' icons: a press on them never reaches the page (which would select another
     // visual, and with it change the source).
     const onCtl = e => !!(e.target.closest && e.target.closest('.pbt-iap-ctl'));
-    const ghosts = el('div', { class: 'pbt-ia-ghosts',
+    const ghosts = el('div', { class: 'pbt-)PBT"
+LR"PBT(ia-ghosts',
       onpointerdown: e => { if (onCtl(e)) swallow(e); }, onmousedown: e => { if (onCtl(e)) swallow(e); },
       onclick: e => { if (onCtl(e)) { e.stopPropagation(); this.paneClick(e); } } });
     const bar = el('div', { class: 'pbt-ia-bar' }, btns.none, btns.filter, btns.highlight, count);
@@ -6359,8 +6393,7 @@ LR"PBT(Redo, or the tool was off and saw nothing):
       if (c.id === 'highlight' && n && n < total) {
         label = `Highlight ${n} of ${total}`;
         tip = `Highlight for ${n} of ${total} visuals\nOnly ${n} of ${total} visuals offer Highlight; the other ${total - n} stay as they are. Visuals that change are outlined, the rest dimmed. ${how}`;
-      } else if (c.id === ')PBT"
-LR"PBT(highlight' && !n) {
+      } else if (c.id === 'highlight' && !n) {
         tip = `Highlight is not available here\nNone of the ${total} visuals here offer it (only charts do). Use None or Filter.`;
       } else if (!n) {
         tip = `${c.verb} is not available here\nNone of the ${total} visuals here offer ${c.label}.`;
@@ -6427,7 +6460,8 @@ LR"PBT(highlight' && !n) {
       const node = row.querySelector('pbi-tree-node[data-unique-id]');
       if (!node) continue;
       const level = +row.getAttribute('aria-level') || 1;
-      const eye = node.querySelector('.inline-item-button [class*="pbi-glyph-"]');
+      const )PBT"
+LR"PBT(eye = node.querySelector('.inline-item-button [class*="pbi-glyph-"]');
       const own = !!eye && /(?:^|\s)pbi-glyph-hide\d*(?=\s|$)/.test(String(eye.className));
       hiddenAt.length = level;
       const inHidden = hiddenAt.slice(0, level - 1).some(Boolean);
@@ -6460,8 +6494,7 @@ LR"PBT(highlight' && !n) {
 
   // What one row offers: kind 'source', 'static' (Power BI gives it no icons), 'none' (not on the
   // canvas, or a group whose visuals cannot be set), or 'set' with per choice whether it can be
-  // pressed and whether it is the current one,)PBT"
-LR"PBT( the visuals a press sets, and how many of those are
+  // pressed and whether it is the current one, the visuals a press sets, and how many of those are
   // hidden (shown for the run). A hidden visual's setting is the one last seen or saved.
   rowState(r, rows, st, byName, page = pbt.project && pbt.project.get() ? pbt.project.page() : null) {
     if (r.name === st.sourceName) return { kind: 'source' };
@@ -6529,7 +6562,8 @@ LR"PBT( the visuals a press sets, and how many of those are
     const btns = {};
     for (const id of PANE_ORDER) {
       const c = CHOICES.find(x => x.id === id);
-      btns[id] = el('button', { type: 'button', class: `pbt-iap-b pbt-iap-${id}`, dataset: { set: id, row }, 'aria-pressed': 'false' },
+      btns)PBT"
+LR"PBT([id] = el('button', { type: 'button', class: `pbt-iap-b pbt-iap-${id}`, dataset: { set: id, row }, 'aria-pressed': 'false' },
         el('i', { class: `glyphicon pbi-glyph-${c.glyph}`, 'aria-hidden': 'true' }));
     }
     const pill = el('span', { class: 'pbt-iap-pill' });
@@ -6568,8 +6602,7 @@ LR"PBT( the visuals a press sets, and how many of those are
     setStyle(pill, 'display', pillText ? '' : 'none');
     setAttr(box, 'data-kind', kind);
     const runOn = !!this.run;
-    for (const id )PBT"
-LR"PBT(of PANE_ORDER) {
+    for (const id of PANE_ORDER) {
       const b = btns[id], c = CHOICES.find(x => x.id === id);
       setStyle(b, 'display', pillText ? 'none' : '');
       if (pillText) continue;
@@ -6613,7 +6646,8 @@ LR"PBT(of PANE_ORDER) {
     setStyle(this.paneLayer, 'color', getComputedStyle(sec).color);
     const rows = this.paneRows(sec);
     const byName = new Map(st.targets.map(t => [t.name, t]));
-    // The saved page, read once for every row this pass.
+   )PBT"
+LR"PBT( // The saved page, read once for every row this pass.
     const page = pbt.project && pbt.project.get() ? pbt.project.page() : null;
     const srcRow = rows.find(r => r.name === st.sourceName);
     const srcLabel = (srcRow && srcRow.label) || st.source.title || st.source.kind;
@@ -6638,8 +6672,7 @@ LR"PBT(of PANE_ORDER) {
     else if (!run && flash) allText = flash.text;
     setText(ui.allLabel, allText);
     ui.allLabel.classList.toggle('pbt-iap-warn', !run && !!flash && flash.warn);
-    this.renderCtl(ui.all, { kind: 'set', all: true, per, total }, 'every other visu)PBT"
-LR"PBT(al', srcLabel);
+    this.renderCtl(ui.all, { kind: 'set', all: true, per, total }, 'every other visual', srcLabel);
     const hl = per.highlight.n;
     const note = hl && hl < total ? `Highlight sets the ${plural(hl, 'chart')} only; the other ${total - hl} keep Filter or None.` : '';
     setText(ui.note, note);
@@ -6704,7 +6737,8 @@ LR"PBT(al', srcLabel);
         const tag = pbt.el('span', { class: 'pbt-ia-ghost-tag' }, pbt.el('i', { class: 'glyphicon pbi-glyph-hide3', 'aria-hidden': 'true' }), pbt.el('span', { text: label }));
         pbt.tip(tag, `Hidden: ${label}\nShown here ${saved ? 'where the report files saved it' : 'where it was last on the page'}. The icons beside its name set its interaction and keep it hidden.`);
         const ctl = this.ctlButtons(name);
-        ctl.box.classList.add('pbt-ia-ghost-ctl');
+        ctl.box)PBT"
+LR"PBT(.classList.add('pbt-ia-ghost-ctl');
         this.ghostCtls.set(name, ctl);
         return pbt.el('div', { class: 'pbt-ia-ghost', dataset: { name }, style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px` },
           pbt.el('div', { class: 'pbt-ia-ghost-head' }, tag, ctl.box));
@@ -6743,8 +6777,7 @@ LR"PBT(al', srcLabel);
     this.render(st, g);
     this.drawPane(st, g);
   },
-  // A redraw soon after the pane changes (a group opened, a visual shown or h)PBT"
-LR"PBT(idden), sooner than
+  // A redraw soon after the pane changes (a group opened, a visual shown or hidden), sooner than
   // the 400 ms pass, so the row buttons do not sit on the wrong rows for long.
   soon() {
     if (this.paneSoon) return;
@@ -6811,7 +6844,8 @@ LR"PBT(idden), sooner than
       if (/(?:^|\s)(?:pbi-glyph-)?(?:undo|redo)\b/i.test(`${g ? g.className : ''} ${b.getAttribute('aria-label') || ''}`)) this.doubt();
     }, true);
   },
-  stop() { clearTimeout(this.flashTimer); clearTimeout(this.paneSoon); this.paneSoon = 0; this.flash = null; this.clear(); document.documentElement.classList.remove('pbt-ia'); },
+  stop() { clearTimeout(this.flashTimer); clearTimeout(this.paneSoon); this.paneSoon = 0; this.flash = null; this.clear(); document.documentEleme)PBT"
+LR"PBT(nt.classList.remove('pbt-ia'); },
 };
 pbt.interactions = interactions;
 pbt.module(interactions);
@@ -6839,8 +6873,7 @@ const ST_TYPES = [
   { id: 'slicer', label: 'Slicer', visual: 'slicer', glyph: 'pbi-glyph-checkbox', w: 200, h: 100 },
   { id: 'title', label: 'Title', visual: 'textbox', glyph: 'pbi-glyph-title', w: 600, h: 48, text: { fontSize: '20pt', fontWeight: 'bold' } },
   { id: 'text', label: 'Text', visual: 'textbox', glyph: 'pbi-glyph-inserttextbox', w: 300, h: 80, text: { fontSize: '11pt' } },
-)PBT"
-LR"PBT(];
+];
 // The rest of Power BI's own visuals, picked from the "\u2026" menu in the strip. Each is defined the
 // way the common types above are, so a build writes it as its own visualType. icon names the
 // symbol the Visualizations pane draws for the visual (probed 2026-11-11: Power BI keeps one SVG
@@ -6870,7 +6903,8 @@ const ST_MORE = [
   { id: 'map', group: 'Maps', label: 'Map', visual: 'map', glyph: 'pbi-glyph-geolocation', icon: 'map', w: 400, h: 280 },
   { id: 'filledMap', group: 'Maps', label: 'Filled map', visual: 'filledMap', glyph: 'pbi-glyph-geolocation', icon: 'filledMap', w: 400, h: 280 },
   { id: 'multiRowCard', group: 'Cards and tables', label: 'Multi-row card', visual: 'multiRowCard', glyph: 'pbi-glyph-contactcard', icon: 'card', w: 300, h: 200 },
-  { id: 'kpi', group: 'Cards and tables', label: 'KPI', visual: 'kpi', glyph: 'pbi-glyph-contactcard', icon: 'kpi', w: 240, h: 160 },
+  { id: 'kpi', group: 'Cards and tables', label: 'KPI', visual: 'kpi', glyph: 'pbi-glyph-con)PBT"
+LR"PBT(tactcard', icon: 'kpi', w: 240, h: 160 },
   { id: 'matrix', group: 'Cards and tables', label: 'Matrix', visual: 'pivotTable', glyph: 'pbi-glyph-table', icon: 'matrix', w: 400, h: 280 },
   { id: 'button', group: 'Elements', label: 'Button', visual: 'actionButton', glyph: 'pbi-glyph-buttons', w: 160, h: 48 },
   { id: 'image', group: 'Elements', label: 'Image', visual: 'image', glyph: 'pbi-glyph-image', icon: 'imageVisual', w: 200, h: 120 },
@@ -6889,8 +6923,7 @@ const ST_PAGE_SCHEMA = 'https://developer.microsoft.com/json-schemas/fabric/item
 const ST_PATH = /^definition\/pages\/[A-Za-z0-9_-]{1,64}\/(visuals\/[A-Za-z0-9_-]{1,64}\/visual\.json|page\.json)$/;
 const ST_MAX = 200;
 // How far, in screen pixels, the pointer must travel from the press before a drag draws a block.
-const ST_DRAG_PX =)PBT"
-LR"PBT( 4;
+const ST_DRAG_PX = 4;
 // Converting blocks into real visuals with the build script, in the user's three steps (the
 // tooltips and the toast after a click say the same), and what it needs when no report files are
 // loaded.
@@ -6937,7 +6970,8 @@ const ST_TEMPLATES = [
     ['slicer', 'Slicer 1', 32, 32, 288, 64], ['slicer', 'Slicer 2', 336, 32, 288, 64],
     ['line', 'Main chart', 32, 128, 1216, 560, 'Main chart']] },
   { id: 'tpl-sales-detail', cat: 'Detail', name: 'Sales detail', desc: 'Filters and two totals over a wide table for row level detail.', blocks: [
-    ['slicer', 'Slicer 1', 32, 32, 288, 96, 'Filters and totals'], ['slicer', 'Slicer 2', 336, 32, 288, 96, 'Filters and totals'],
+ )PBT"
+LR"PBT(   ['slicer', 'Slicer 1', 32, 32, 288, 96, 'Filters and totals'], ['slicer', 'Slicer 2', 336, 32, 288, 96, 'Filters and totals'],
     ['card', 'Total 1', 640, 32, 296, 96, 'Filters and totals'], ['card', 'Total 2', 952, 32, 296, 96, 'Filters and totals'],
     ['table', 'Details', 32, 160, 1216, 528, 'Details']] },
   { id: 'tpl-matrix', cat: 'Detail', name: 'Matrix focus', desc: 'A stack of cards beside a large matrix for drill down.', blocks: [
@@ -6952,8 +6986,7 @@ const ST_TEMPLATES = [
   { id: 'tpl-two-compare', cat: 'Compare', name: 'Two column compare', desc: 'Two matching columns, for this year against last or one region against another.', blocks: [
     ['card', 'This year total', 32, 32, 592, 112, 'This year'], ['column', 'This year by category', 32, 160, 592, 528, 'This year'],
     ['card', 'Last year total', 656, 32, 592, 112, 'Last year'], ['column', 'Last year by category', 656, 160, 592, 528, 'Last year']] },
-  { id: 'tpl-three-comp)PBT"
-LR"PBT(are', cat: 'Compare', name: 'Three up compare', desc: 'Three matching columns with a card and a trend in each.', blocks: [
+  { id: 'tpl-three-compare', cat: 'Compare', name: 'Three up compare', desc: 'Three matching columns with a card and a trend in each.', blocks: [
     ['card', 'Segment 1 total', 32, 32, 384, 112, 'Segment 1'], ['line', 'Segment 1 trend', 32, 160, 384, 528, 'Segment 1'],
     ['card', 'Segment 2 total', 448, 32, 384, 112, 'Segment 2'], ['line', 'Segment 2 trend', 448, 160, 384, 528, 'Segment 2'],
     ['card', 'Segment 3 total', 864, 32, 384, 112, 'Segment 3'], ['line', 'Segment 3 trend', 864, 160, 384, 528, 'Segment 3']] },
@@ -6988,7 +7021,8 @@ const ST_PRESETS = [
     ['line', 'Trend', 32, 88, 880, 600],
     ['card', 'KPI 1', 928, 88, 320, 136], ['card', 'KPI 2', 928, 240, 320, 136], ['card', 'KPI 3', 928, 392, 320, 136], ['card', 'KPI 4', 928, 544, 320, 144]] },
   { id: 'ranking', name: 'Two rankings', desc: 'Two tall bar charts side by side, for top and bottom lists.', blocks: [ST_TITLE,
-    ['bar', 'Top items', 32, 88, 600, 600], ['bar', 'Bottom items', 648, 88, 600, 600]] },
+    ['bar', 'Top items', 32, 8)PBT"
+LR"PBT(8, 600, 600], ['bar', 'Bottom items', 648, 88, 600, 600]] },
   { id: 'trend', name: 'Trend focus', desc: 'Cards, a full-width trend and a short table under it.', blocks: [ST_TITLE,
     ['card', 'KPI 1', 32, 88, 292, 120], ['card', 'KPI 2', 340, 88, 292, 120], ['card', 'KPI 3', 648, 88, 292, 120], ['card', 'KPI 4', 956, 88, 292, 120],
     ['line', 'Trend', 32, 224, 1216, 288], ['table', 'Details', 32, 528, 1216, 160]] },
@@ -7022,8 +7056,7 @@ const stencil = {
   redo: [],
   undoKey: '',
   // The block copied or cut with Ctrl+C or Ctrl+X, kept here in memory (never on the system
-  // cli)PBT"
-LR"PBT(pboard) so Ctrl+V can paste it on this page or another one.
+  // clipboard) so Ctrl+V can paste it on this page or another one.
   clip: null,
   // Every type a block can have: the common ones in the strip, then the "\u2026" menu's.
   types: ST_ALL,
@@ -7090,7 +7123,8 @@ LR"PBT(pboard) so Ctrl+V can paste it on this page or another one.
       const page = project.pages.find(p => p.name === spec.page);
       if (!page) throw new Error(`page ${spec.page} is not in the project files`);
       pageName = page.name;
-      z = page.visuals.reduce((m, v) => Math.max(m, v.z || 0), 0);
+      z = page.v)PBT"
+LR"PBT(isuals.reduce((m, v) => Math.max(m, v.z || 0), 0);
     }
     // Top to bottom, left to right, so the tab order reads like the page.
     const order = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -7118,8 +7152,7 @@ LR"PBT(pboard) so Ctrl+V can paste it on this page or another one.
     ].filter(Boolean).join(' and ');
     const lines = [
       `# Stencil ${build ? 'build' : 'scrims'}: ${what} for ${root}`,
-      build ? '# Writes only new files under definition\\page)PBT"
-LR"PBT(s (never one that exists); pages.json is backed up before a new page joins it.' : null,
+      build ? '# Writes only new files under definition\\pages (never one that exists); pages.json is backed up before a new page joins it.' : null,
       frames ? '# Scrims: one new SVG under StaticResources\\RegisteredResources, registered in report.json and set as the page background in page.json; both are backed up first.' : null,
       frames && !build ? '# A page that already has a background image is left alone: change the last line from } to } -Replace to replace it.' : null,
       frames && build ? '# A page that already has a background image keeps it: the scrims are skipped and the visuals are still built.' : null,
@@ -7172,7 +7205,8 @@ LR"PBT(s (never one that exists); pages.json is backed up before a new page join
       '  $pg = [IO.File]::ReadAllText($gj) | ConvertFrom-Json @cj',
       '  $had = @($pg.objects.background | Where-Object { $_ -and $_.properties -and $_.properties.image })',
       build ? '  if ($had.Count) { $skipFrames = $true }'
-        : '  if ($had.Count -and -not $Replace) { throw "Nothing written: this page already has a background image. To replace it, paste the script again with its last line changed from } to } -Replace" }',
+        : '  if ($had.Count -and -not $Replace) { throw "Nothing written: this page already has a backgro)PBT"
+LR"PBT(und image. To replace it, paste the script again with its last line changed from } to } -Replace" }',
       build ? null : '  if ($had.Count) { $oldItem = $had[0].properties.image.image.url.expr.ResourcePackageItem.ItemName }',
       '}',
       // The same script run again with -Replace writes its image again; otherwise an image of
@@ -7207,8 +7241,7 @@ LR"PBT(s (never one that exists); pages.json is backed up before a new page join
       '} else {',
       '[void](New-Item -ItemType Directory -Force -Path $bk)',
       '$rb = Join-Path $bk (\'report-\' + $stamp + \'.json\')',
-      'Copy-Item -Literal)PBT"
-LR"PBT(Path $rj $rb',
+      'Copy-Item -LiteralPath $rj $rb',
       "if ($fr.page -cne $b.appendPage) { Copy-Item -LiteralPath $gj (Join-Path $bk ('page-' + $fr.page + '-' + $stamp + '.json')) }",
       // Whether this run creates the image file, so a failed write can remove it again.
       '$imgNew = -not (Test-Path -LiteralPath $img)',
@@ -7258,7 +7291,8 @@ LR"PBT(Path $rj $rb',
       // report.json comes back from its backup. The old image moves only after both are in place.
       "$tr = $rj + '.stencil-tmp'",
       "$tg = $gj + '.stencil-tmp'",
-      '$repDone = $false',
+      '$repDone )PBT"
+LR"PBT(= $false',
       'try {',
       '  [void](New-Item -ItemType Directory -Force -Path (Split-Path $img))',
       '  [IO.File]::WriteAllText($img, $fr.svg, $enc)',
@@ -7291,8 +7325,7 @@ LR"PBT(Path $rj $rb',
   // and the like.
   svg(blocks, w, h, grid = 8) {
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const rects = blocks.map(b => `  <g><rect x="${b.x}" y="${b.y}" width="${b.w}" hei)PBT"
-LR"PBT(ght="${b.h}" rx="4" fill="#e8f1fb" stroke="#4a7fc1" stroke-dasharray="6 4"/><text x="${b.x + 8}" y="${b.y + 18}" font-family="Segoe UI, sans-serif" font-size="12" fill="#1f3b5c">${esc(b.label || ST_TYPE[b.type].label)}</text><text x="${b.x + 8}" y="${b.y + 34}" font-family="Segoe UI, sans-serif" font-size="10" fill="#5b7390">${esc(ST_TYPE[b.type].label)} \u00b7 ${b.w} \u00d7 ${b.h}</text></g>`);
+    const rects = blocks.map(b => `  <g><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="#e8f1fb" stroke="#4a7fc1" stroke-dasharray="6 4"/><text x="${b.x + 8}" y="${b.y + 18}" font-family="Segoe UI, sans-serif" font-size="12" fill="#1f3b5c">${esc(b.label || ST_TYPE[b.type].label)}</text><text x="${b.x + 8}" y="${b.y + 34}" font-family="Segoe UI, sans-serif" font-size="10" fill="#5b7390">${esc(ST_TYPE[b.type].label)} \u00b7 ${b.w} \u00d7 ${b.h}</text></g>`);
     const scrims = this.scrimRects(blocks, grid).map(r => `  <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.radius}" fill="${r.fill}"${r.border ? ` stroke="${ST_FRAME_LOOK.stroke}"` : ''}/>`);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <rect width="${w}" height="${h}" fill="#ffffff"/>\n${[...scrims, ...rects].join('\n')}\n</svg>\n`;
   },
@@ -7343,7 +7376,8 @@ LR"PBT(ght="${b.h}" rx="4" fill="#e8f1fb" stroke="#4a7fc1" stroke-dasharray="6 4
     const vs = theme && theme.visualStyles && theme.visualStyles['*'] && theme.visualStyles['*']['*'];
     const flat = vs ? pbt.project.flat(vs, true) : {};
     const hex = v => (typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v.toUpperCase() : null);
-    return { stroke: hex(flat['border.color']) || ST_FRAME_LOOK.stroke, width: ST_FRAME_LOOK.width };
+    return { stroke: hex)PBT"
+LR"PBT((flat['border.color']) || ST_FRAME_LOOK.stroke, width: ST_FRAME_LOOK.width };
   },
   // The scrims as one SVG at the page's size in report pixels, so with the background scaled to
   // fit it maps 1:1 onto the page: every rectangle on whole pixels, cut to the page, each in its
@@ -7367,8 +7401,7 @@ LR"PBT(ght="${b.h}" rx="4" fill="#e8f1fb" stroke="#4a7fc1" stroke-dasharray="6 4
     }
     return [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`, ...shapes, '</svg>', ''].join('\n');
   },
-  // What the script needs to make one page's scri)PBT"
-LR"PBT(ms background: { page, item, svg, image,
+  // What the script needs to make one page's scrims background: { page, item, svg, image,
   // transparency, count }. image and transparency are the page.json background properties, in the
   // shape Power BI Desktop saves for a page background image (scaled to fit, so the SVG at page
   // size maps 1:1). Only the scrims the user made are drawn; count 0 means there are none. spec:
@@ -7431,7 +7464,8 @@ LR"PBT(ms background: { page, item, svg, image,
         return [a, Math.min(span, Math.max(a + g, snap(v + size)))];
       };
       const [x0, x1] = edge(x * sx, bw * sx, w), [y0, y1] = edge(y * sy, bh * sy, h);
-      const b = { id: newId(i), type, label, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      const b = { id: newId(i))PBT"
+LR"PBT(, type, label, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       if (group) b.group = group;
       const sc = group && this.normScrim(scrim);
       if (sc) b.scrim = sc;
@@ -7470,8 +7504,7 @@ LR"PBT(ms background: { page, item, svg, image,
   rawTemplates() {
     return Array.isArray(pbt.cfg.stencilTemplates) ? [...pbt.cfg.stencilTemplates] : [];
   },
-  // The store)PBT"
-LR"PBT(d template (other than exceptId) already named name in any case, or null.
+  // The stored template (other than exceptId) already named name in any case, or null.
   templateNamed(name, exceptId) {
     const n = String(name || '').trim().toLowerCase();
     return this.rawTemplates().find(t => t && typeof t.name === 'string' && t.id !== exceptId && t.name.trim().toLowerCase() === n) || null;
@@ -7533,7 +7566,8 @@ LR"PBT(d template (other than exceptId) already named name in any case, or null.
       let x = sx(v), y = sy(v), top = null, p = by.get(v.parent), off = false;
       const seen = new Set();
       while (p && !seen.has(p.name)) { seen.add(p.name); if (hidden.has(p.name)) off = true; x += sx(p); y += sy(p); top = p; p = by.get(p.parent); }
-      if (!off) out.push({ name: v.name, type: v.type, x, y, w: v.w, h: v.h, group: top ? (groupNames[top.name] || top.name) : '' });
+      if (!off) out.push({ name: v.name, type: v.type, x, y, w: v.w, h: v.h, group: top ? (groupNames[top.name])PBT"
+LR"PBT( || top.name) : '' });
     }
     return out;
   },
@@ -7568,8 +7602,7 @@ LR"PBT(d template (other than exceptId) already named name in any case, or null.
   // visual at the same place (tol report px), of the same type when more than one is there.
   groupAt(v, places, tol = 1) {
     const at = places.filter(a => Math.abs(a.x - v.x) <= tol && Math.abs(a.y - v.y) <= tol && Math.abs(a.w - v.w) <= tol && Math.abs(a.h - v.h) <= tol);
-    const typed = at.filter(a => this.typeMatchKey(a.type) === this.typeMatchKey(v.kind) || this.typeMatchKey()PBT"
-LR"PBT(a.type) === this.typeMatchKey(v.typeName));
+    const typed = at.filter(a => this.typeMatchKey(a.type) === this.typeMatchKey(v.kind) || this.typeMatchKey(a.type) === this.typeMatchKey(v.typeName));
     const hit = typed.length ? typed[0] : at.length === 1 ? at[0] : null;
     return hit ? hit.group : '';
   },
@@ -7638,7 +7671,8 @@ LR"PBT(a.type) === this.typeMatchKey(v.typeName));
   // .Report folder's name agree. Another report open beside it must never build into them.
   project() {
     const p = pbt.project && pbt.project.get();
-    if (!p || !p.root) return null;
+    if (!p || !p.root) return nu)PBT"
+LR"PBT(ll;
     const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
     // Either separator: the setting is typed by hand, and Explorer copies paths with backslashes.
     const folder = p.root.split(/[\\/]/).pop().replace(/\.Report$/i, '');
@@ -7669,8 +7703,7 @@ LR"PBT(a.type) === this.typeMatchKey(v.typeName));
     // copied set straight back.
     this.adopted = this.adopted || new Set();
     if (this.adopted.has(root)) return;
-    const has = k => !!all[k] && typeof all[k] =)PBT"
-LR"PBT(== 'object' && Object.keys(all[k]).length > 0;
+    const has = k => !!all[k] && typeof all[k] === 'object' && Object.keys(all[k]).length > 0;
     if (has(root)) return;
     const isPath = s => /[\\/]/.test(s);
     const path = s => String(s).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -7735,7 +7768,8 @@ LR"PBT(== 'object' && Object.keys(all[k]).length > 0;
     if (next.length === prev.length + 1 && added.length === 1 && !gone.length) return { added: added[0], index: next.indexOf(added[0]), last: next.indexOf(added[0]) === next.length - 1 };
     return null;
   },
-  // The saved pages' display names, from the project files this window has.
+  // The saved pages' display names, fro)PBT"
+LR"PBT(m the project files this window has.
   savedDisplays() {
     const p = this.project();
     return new Set(p ? p.pages.map(x => x.displayName) : []);
@@ -7765,8 +7799,7 @@ LR"PBT(== 'object' && Object.keys(all[k]).length > 0;
       const name = ch.removed, was = savedOf(name);
       this.alias.delete(name);
       if (was) this.gone.set(was, { index: ch.index, id: idOf(was) });
-      if (own(name))PBT"
-LR"PBT() { this.toTrash(rk, name, rep[name]); delete rep[name]; changed = true; }
+      if (own(name)) { this.toTrash(rk, name, rep[name]); delete rep[name]; changed = true; }
     } else if (ch.renamed) {
       const [from, to] = ch.renamed, was = savedOf(from);
       this.alias.delete(from);
@@ -7837,7 +7870,8 @@ LR"PBT() { this.toTrash(rk, name, rep[name]); delete rep[name]; changed = true; 
     const rk = this.reportKey(), out = [];
     const tr = this.trash();
     for (let i = tr.length - 1; i >= 0; i--) if (tr[i].report === rk) out.push({ id: `t${i}`, page: tr[i].page, time: tr[i].time, restored: tr[i].restored, blocks: tr[i].blocks });
-    const rep = (pbt.cfg.stencil || {})[rk] || {}, p = this.project(), ids = new Set(p ? p.pages.map(x => x.name) : []), names = this.tabNames();
+    const rep = (pbt.cfg.stencil || {})[rk] || {}, p = this.project(), ids = new Set(p ? p.pages.map(x => x.name) : []), n)PBT"
+LR"PBT(ames = this.tabNames();
     const here = this.pageKey();
     if (rk !== 'report') for (const k of Object.keys(rep)) if (k !== here && !names.includes(k) && !ids.has(k) && Array.isArray(rep[k]) && rep[k].length) out.push({ id: `k${k}`, page: k, key: k, blocks: rep[k] });
     return out;
@@ -7879,8 +7913,7 @@ LR"PBT() { this.toTrash(rk, name, rep[name]); delete rep[name]; changed = true; 
       pbt.cfg.stencilTrash = tr;
     }
     pbt.save();
-    if (this.mode !=)PBT"
-LR"PBT(= 'edit') this.setMode('edit');
+    if (this.mode !== 'edit') this.setMode('edit');
     pbt.toast(`${add.length} block${add.length === 1 ? '' : 's'} from ${r.page} restored on this page. Ctrl+Z undoes it.`, { title: 'Stencil' });
   },
   pageKey() { const p = this.projectPage(); return p ? p.name : this.tabName(); },
@@ -7951,7 +7984,8 @@ LR"PBT(= 'edit') this.setMode('edit');
     const list = this.blocks(), rects = [...pbt.page.visuals(g)];
     for (const b of list) if (!skipped(b.id)) rects.push(b);
     const moving = new Set(list.filter(b => b.group && skipped(b.id)).map(b => b.group));
-    for (const r of this.scrimRects(list, this.grid())) if (!moving.has(r.name)) rects.push(r);
+    for (const r of th)PBT"
+LR"PBT(is.scrimRects(list, this.grid())) if (!moving.has(r.name)) rects.push(r);
     for (const r of rects) { xs.push(r.x, r.x + r.w); ys.push(r.y, r.y + r.h); }
     return { xs, ys, ...this.gapLines(rects, this.gapSteps() * this.grid()) };
   },
@@ -7978,8 +8012,7 @@ LR"PBT(= 'edit') this.setMode('edit');
   typeMatchKey(kind) {
     const k = this.typeKey(kind);
     if (/slicer/.test(k)) return 'slicer';
-    if (/^(clustered|stacked|hundredpercentstacked)barchart$/.test(k)) return 'bar)PBT"
-LR"PBT(chart';
+    if (/^(clustered|stacked|hundredpercentstacked)barchart$/.test(k)) return 'barchart';
     if (/^(clustered|stacked|hundredpercentstacked)columnchart$/.test(k)) return 'columnchart';
     return k;
   },
@@ -8055,7 +8088,8 @@ LR"PBT(chart';
     return { x, y, w: Math.max(...list.map(b => b.x + b.w)) - x, h: Math.max(...list.map(b => b.y + b.h)) - y };
   },
 
-  // ---- pointer editing (edit mode) ----
+  // ---- pointer editing )PBT"
+LR"PBT((edit mode) ----
   onDown(e) {
     if (this.mode !== 'edit' || e.button !== 0 || e.target.closest('.pbt-st-strip')) return;
     const g = this.g;
@@ -8086,8 +8120,7 @@ LR"PBT(chart';
       // there (no drag) adds or removes the scrim's group (onUp).
       if (e.shiftKey && !id) {
         this.drag = { kind: 'box', p0: p, c0: { x: e.clientX, y: e.clientY }, before, base: new Set(picked), scrimHit: hit };
-        t)PBT"
-LR"PBT(his.host.setPointerCapture(e.pointerId);
+        this.host.setPointerCapture(e.pointerId);
         return;
       }
       // Shift+click adds the block (with its group) to the selection, or takes it out when it is
@@ -8150,7 +8183,8 @@ LR"PBT(his.host.setPointerCapture(e.pointerId);
     e.preventDefault();
     const p = this.pt(e, g);
     const free = e.altKey, grid = free ? 1 : this.grid(), tol = free ? 0 : grid / 2;
-    const min = Math.max(grid, 8);
+    const min = Math.max()PBT"
+LR"PBT(grid, 8);
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const L = d.lines;
     // Nothing moves, snaps or resizes until the pointer has travelled a few screen pixels, so a
@@ -8176,8 +8210,7 @@ LR"PBT(his.host.setPointerCapture(e.pointerId);
       Object.assign(b, { x: l, y: t, w: rt - l, h: bt - t });
     } else {
       if (d.kind === 'box') {
-        const r = { x: Math.min(d.p0.x, p.x), y: Math.min(d.p0.y, p.y), w: Math.abs(p.x - d.p0.x), h: Math.ab)PBT"
-LR"PBT(s(p.y - d.p0.y) };
+        const r = { x: Math.min(d.p0.x, p.x), y: Math.min(d.p0.y, p.y), w: Math.abs(p.x - d.p0.x), h: Math.abs(p.y - d.p0.y) };
         d.rect = r;
         const hit = this.work.filter(b => b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h).map(b => b.id);
         const next = new Set([...d.base, ...this.withGroups(this.work, hit)]);
@@ -8251,7 +8284,8 @@ LR"PBT(s(p.y - d.p0.y) };
     else if (ctrl && e.code === 'KeyG') { if (e.shiftKey) this.unframe(); else this.frame(); }
     else if (picks.length && (k === 'Delete' || k === 'Backspace')) this.removeMany(picks.map(x => x.id));
     // Copy, cut, paste and duplicate the selection (every selected block), held in memory by the
-    // stencil (never the system clipboard). With blocks selected these keys are always the
+    // stencil (never the syste)PBT"
+LR"PBT(m clipboard). With blocks selected these keys are always the
     // stencil's, so a cut never reaches Power BI and its own selected visual. Ctrl+C and Ctrl+V
     // with nothing selected or nothing to paste fall through to Power BI.
     else if (picks.length && ctrl && !e.shiftKey && (k === 'c' || k === 'C')) this.copyBlocks(picks, false);
@@ -8275,8 +8309,7 @@ LR"PBT(s(p.y - d.p0.y) };
     } else done = false;
     if (done) { e.preventDefault(); e.stopImmediatePropagation(); }
   },
-  focusLabel() { setTimeout(() => { const i = document.querySelector('.pbt-st-strip .pbt-st)PBT"
-LR"PBT(-label-input'); if (i) { i.focus(); i.select(); } }, 0); },
+  focusLabel() { setTimeout(() => { const i = document.querySelector('.pbt-st-strip .pbt-st-label-input'); if (i) { i.focus(); i.select(); } }, 0); },
 
   // ---- actions ----
   setMode(mode) {
@@ -8351,7 +8384,8 @@ LR"PBT(-label-input'); if (i) { i.focus(); i.select(); } }, 0); },
     this.select(ids, null, name);
     this.commit(list);
   },
-  // Unframe (Ctrl+Shift+G): every group in the selection loses its scrim and its grouping, as one
+  // Unframe (Ctrl+Shift+G): every group in th)PBT"
+LR"PBT(e selection loses its scrim and its grouping, as one
   // undo step; the blocks stay where they are, still selected.
   unframe() {
     const list = this.blocks(), groups = new Set(this.picks(list).map(b => b.group).filter(Boolean));
@@ -8386,8 +8420,7 @@ LR"PBT(-label-input'); if (i) { i.focus(); i.select(); } }, 0); },
     const th = pbt.project && pbt.project.theme ? pbt.project.theme() : null;
     const own = th && Array.isArray(th.dataColors) ? th.dataColors.filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).map(c => c.toUpperCase()).slice(0, 8) : [];
     const colors = own.length ? own : ST_PBI_COLORS;
-    return { neutrals: ST_NEUTRALS, colors, tints: colors.map(c => this.tint(c, 0.85)), fromTheme: !!)PBT"
-LR"PBT(own.length };
+    return { neutrals: ST_NEUTRALS, colors, tints: colors.map(c => this.tint(c, 0.85)), fromTheme: !!own.length };
   },
   // Ctrl+C (cut false) or Ctrl+X (cut true): the selected blocks (every one of a multi-selection)
   // go into the stencil's own clipboard; a cut also removes them, as one undo step. A group copied
@@ -8453,7 +8486,8 @@ LR"PBT(own.length };
     // group of that group's name. A visual moved since the last save matches no saved place and
     // copies ungrouped; a saved group's own box drawn on the page is not a visual to copy.
     const page = this.projectPage();
-    const hasGroups = !!(page && page.visuals.some(v => v.type === 'group'));
+    const hasGroups = !!(page && page.visuals.some(v => v.type === 'group'));)PBT"
+LR"PBT(
     const files = (pbt.project.raw || {}).files, hidden = hasGroups ? this.hiddenNames(page, files) : new Set();
     const places = hasGroups ? this.savedPlaces(page, this.groupNames(page, files), hidden) : [];
     // The groups' own boxes on the page: savedPlaces passes over groups, so here they go in under
@@ -8478,8 +8512,7 @@ LR"PBT(own.length };
     for (const b of add) {
       if (!b.group) continue;
       if (!rename.has(b.group)) {
-        let n = b.group, k )PBT"
-LR"PBT(= 2;
+        let n = b.group, k = 2;
         while (used.has(n)) n = `${b.group} ${k++}`;
         used.add(n);
         rename.set(b.group, n);
@@ -8540,7 +8573,8 @@ LR"PBT(= 2;
         const np = newPage ? JSON.parse(build.files[0].text) : null;
         try {
           frames = this.framesSpec({ visuals: this.frameVisuals(newPage ? null : page, build), page: build.page, display: np ? np.displayName : page.displayName, width: np ? np.width : page.width || (g ? g.w : 1280), height: np ? np.height : page.height || (g ? g.h : 720), blocks: list, grid: this.grid(), theme: pbt.project.theme() });
-          // The hint to Frame some blocks is for people who turned scrims on themselves; with the
+          // The hint to Frame some blocks is for peopl)PBT"
+LR"PBT(e who turned scrims on themselves; with the
           // default, a page without scrims simply gets its visuals.
           if (!frames.count) { frames = null; noScrims = pbt.cfg.stencilFrames === true; }
         } catch (e) {
@@ -8571,8 +8605,7 @@ LR"PBT(= 2;
     if (!list.length) return { error: 'Draw some blocks first.' };
     if (!this.scrimRects(list, this.grid()).length) return { error: ST_NO_SCRIMS };
     const page = this.projectPage();
-    if (!page) return { error: 'This page is not saved yet. Save the report (Ctrl+S) and )PBT"
-LR"PBT(try again.', unsaved: true };
+    if (!page) return { error: 'This page is not saved yet. Save the report (Ctrl+S) and try again.', unsaved: true };
     try {
       const frames = this.framesSpec({ visuals: this.frameVisuals(page, null), page: page.name, display: page.displayName, width: page.width || (g ? g.w : 1280), height: page.height || (g ? g.h : 720), blocks: list, grid: this.grid(), theme: pbt.project.theme() });
       if (!frames.count) return { error: ST_NO_SCRIMS };
@@ -8630,7 +8663,8 @@ LR"PBT(try again.', unsaved: true };
   endSaveWait() {
     if (this.saveDone) window.removeEventListener('pbt-project', this.saveDone);
     clearTimeout(this.saveWait);
-    this.saveWait = 0;
+ )PBT"
+LR"PBT(   this.saveWait = 0;
     this.saveDone = null;
   },
   build(newPage, given, waited) {
@@ -8659,8 +8693,7 @@ LR"PBT(try again.', unsaved: true };
     this.setMode('view');
   },
   // ---- Add to report: a convert written straight into the report files ----
-  // With writes on (the mod's "Let S)PBT"
-LR"PBT(tencil write report files" setting, or the injector), Convert to
+  // With writes on (the mod's "Let Stencil write report files" setting, or the injector), Convert to
   // visuals and Convert to background write the same files the PowerShell script would, through
   // pbt.io; the mod or the injector checks every path and writes them. Without writes, the script
   // is copied as before. The first time for a report a card asks to allow it, then a card lists
@@ -8725,7 +8758,8 @@ LR"PBT(tencil write report files" setting, or the injector), Convert to
     if (build) for (const f of build.files) files.push({ kind: 'new', path: f.path, text: f.text });
     if (build && build.appendPage) {
       const base = read('definition/pages/pages.json');
-      if (base == null) throw new Error('pages.json is not in the project files.');
+      if (base == null) thro)PBT"
+LR"PBT(w new Error('pages.json is not in the project files.');
       files.push({ kind: 'edit', path: 'definition/pages/pages.json', base, text: this.editPagesJson(base, build.appendPage) });
     }
     const fr = b.frames;
@@ -8762,8 +8796,7 @@ LR"PBT(tencil write report files" setting, or the injector), Convert to
     }
     return { files, skippedFrames, opaque };
   },
-  // The ke)PBT"
-LR"PBT(y a report's write permission is kept under (pbt.io.writeKey; kept here for callers).
+  // The key a report's write permission is kept under (pbt.io.writeKey; kept here for callers).
   writeKey(root) { return pbt.io.writeKey(root); },
   // Convert to visuals (what: false for this page, true for a new page) or Convert to background
   // (what: 'background'). Without writes, the script as before.
@@ -8826,7 +8859,8 @@ LR"PBT(y a report's write permission is kept under (pbt.io.writeKey; kept here f
     const el = pbt.el;
     return el('div', { class: 'pbt-st-card-files', role: 'list' }, ...pbt.io.fileRows(files).map(r => el('div', { role: 'listitem', title: r.path }, el('span', { text: r.path }), el('em', { text: r.change }))));
   },
-  // Add to report: the writes through pbt.io, then the done card. The setting and the report's allow
+  // Add to report: the writes through pbt.io, then the done card. The setting and )PBT"
+LR"PBT(the report's allow
   // are checked again at the click: either can change while the card is open.
   async addToReport(card, anchor) {
     if (this.writing) { pbt.toast('Stencil is still adding to the report files.', { title: 'Stencil' }); return false; }
@@ -8857,8 +8891,7 @@ LR"PBT(y a report's write permission is kept under (pbt.io.writeKey; kept here f
     if (!lb || !lb.appendPage || !Array.isArray(lb.ids)) return;
     const all = { ...(pbt.cfg.stencil || {}) }, rep = { ...(all[lb.report] || {}) };
     const from = rep[lb.from] || [];
-    const moved = fro)PBT"
-LR"PBT(m.filter(b => lb.ids.includes(b.id));
+    const moved = from.filter(b => lb.ids.includes(b.id));
     if (!moved.length) return;
     rep[lb.appendPage] = [...(rep[lb.appendPage] || []), ...moved];
     const left = from.filter(b => !lb.ids.includes(b.id));
@@ -8919,7 +8952,8 @@ LR"PBT(m.filter(b => lb.ids.includes(b.id));
     };
     const sep = () => el('div', { class: 'pbt-fm-sep', role: 'separator' });
     let body;
-    if (confirm === 'types') {
+    if ()PBT"
+LR"PBT(confirm === 'types') {
       // The "\u2026" menu: every other Power BI visual a block can stand for, by group. Picking one does
       // what a type button in the strip does.
       const b = this.mode === 'edit' && list.find(x => x.id === this.sel), many = this.mode === 'edit' ? this.picks(list).length : 0;
@@ -8942,8 +8976,7 @@ LR"PBT(m.filter(b => lb.ids.includes(b.id));
       body = [
         el('div', { class: 'pbt-fm-menu-head', text: 'Restore blocks from a removed page' }),
         ...(rs.length ? rs.map(r => item('pbi-glyph-page', `${r.page}: ${r.blocks.length} block${r.blocks.length === 1 ? '' : 's'}${when(r.time)}${r.restored ? ' (restored before)' : ''}`,
-          () => { close(); this.restoreBlocks(r.id);)PBT"
-LR"PBT( }, `${r.page}\nPuts these blocks on this page, beside its own. Ctrl+Z in edit mode undoes it.`))
+          () => { close(); this.restoreBlocks(r.id); }, `${r.page}\nPuts these blocks on this page, beside its own. Ctrl+Z in edit mode undoes it.`))
           : [el('div', { class: 'pbt-st-confirm', text: 'Nothing to restore for this report.' })]),
         sep(),
         item('pbi-glyph-pageleft', 'Back', () => this.menu(anchor), 'Back\nThe Build menu.'),
@@ -8992,7 +9025,8 @@ LR"PBT( }, `${r.page}\nPuts these blocks on this page, beside its own. Ctrl+Z in
       // kept before any other gallery action and when the gallery closes (a click on a tile takes
       // no focus, so the box would not blur). settle() runs it and is false when the name was
       // refused; the other action then waits.
-      let editing = null, pending = null;
+      let editing = null, pending = nul)PBT"
+LR"PBT(l;
       // The group shown and the tile picked stay for the next time the gallery opens.
       let cat = ['All', ...ST_CATS, 'Mine', 'More'].includes(this.galleryCat) ? this.galleryCat : 'All';
       let picked = this.galleryPick || '';
@@ -9015,8 +9049,7 @@ LR"PBT( }, `${r.page}\nPuts these blocks on this page, beside its own. Ctrl+Z in
       pbt.tip(sw, 'With scrims\nOn: each group of blocks in a template gets a scrim behind it, in a light tint of the report theme\'s first color (your templates keep the scrims they were saved with). Off: the same blocks with no scrims and no groups. Remembered.');
       const x = el('button', { type: 'button', class: 'pbt-st-gal-x', 'aria-label': 'Close', onpointerdown: swallow, onclick: e => { e.stopPropagation(); if (settle()) { close(); if (anchor.focus) anchor.focus(); } } }, '\u00d7');
       pbt.tip(x, 'Close\nNothing changes on the page.');
-      const chips = el('div', { class: 'pbt-st-gal-chips', role: 'group', 'aria-label': 'Template)PBT"
-LR"PBT( groups' });
+      const chips = el('div', { class: 'pbt-st-gal-chips', role: 'group', 'aria-label': 'Template groups' });
       const use = el('button', { type: 'button', class: 'pbt-st-gal-btn pbt-st-gal-use', onpointerdown: swallow, onclick: e => { e.stopPropagation(); apply(picked); } }, 'Use template');
       const cancel = el('button', { type: 'button', class: 'pbt-st-gal-btn', onpointerdown: swallow, onclick: e => { e.stopPropagation(); if (settle()) { close(); if (anchor.focus) anchor.focus(); } } }, 'Cancel');
       pbt.tip(cancel, 'Cancel\nNothing changes on the page.');
@@ -9061,7 +9094,8 @@ LR"PBT( groups' });
           let done = false;
           // Enter, leaving the box, another gallery action or closing the gallery keeps the new
           // name; Esc keeps the old one. A name another template has (any case) is refused with a
-          // line in the gallery and the box stays; when the gallery is closing, a toast says so
+         )PBT"
+LR"PBT( // line in the gallery and the box stays; when the gallery is closing, a toast says so
           // instead. Returns false when the name was refused and the box stays.
           const finish = (ok, closing) => {
             if (done) return true;
@@ -9091,8 +9125,7 @@ LR"PBT( groups' });
           return [el('div', { class: 'pbt-st-tile pbt-st-tile-edit' }, this.thumb(p, this.templateScrims() && this.scrimCount(p) > 0), input), [input]];
         }
         if (editing && editing.id === p.id && editing.mode === 'delete') {
-          const yes = el('button', { class: 'pbt-st-tile-yes', onpointerdown: swallow, onclick: e => { e.stopPropagation(); thi)PBT"
-LR"PBT(s.deleteTemplate(p.id); if (picked === p.id) picked = ''; editing = null; render(); search.focus(); } }, 'Delete');
+          const yes = el('button', { class: 'pbt-st-tile-yes', onpointerdown: swallow, onclick: e => { e.stopPropagation(); this.deleteTemplate(p.id); if (picked === p.id) picked = ''; editing = null; render(); search.focus(); } }, 'Delete');
           const no = el('button', { class: 'pbt-st-tile-no', onpointerdown: swallow, onclick: e => { e.stopPropagation(); editing = null; render(); } }, 'Cancel');
           for (const y of [yes, no]) y.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); editing = null; render(); } });
           setTimeout(() => no.focus(), 0);
@@ -9134,7 +9167,8 @@ LR"PBT(s.deleteTemplate(p.id); if (picked === p.id) picked = ''; editing = null;
           const rows = mine.map(p => tile(p, true));
           if (!search.value.trim()) rows.push(saveTile());
           if (rows.length) parts.push(grid(rows));
-          else parts.push(el('div', { class: 'pbt-st-confirm', text: 'No template of yours matches the search.' }));
+          else parts.push(el()PBT"
+LR"PBT('div', { class: 'pbt-st-confirm', text: 'No template of yours matches the search.' }));
         }
         if ((cat === 'All' || cat === 'More') && more.length) parts.push(head('More layouts', 'The older starter layouts, no scrims'), grid(more.map(p => tile(p, false))));
         if (!parts.length) parts.push(el('div', { class: 'pbt-st-confirm', text: `No match for "${search.value.trim()}".` }));
@@ -9165,8 +9199,7 @@ LR"PBT(s.deleteTemplate(p.id); if (picked === p.id) picked = ''; editing = null;
       ];
     } else if (confirm === 'allow' && data) {
       // A write, the first time for this report: a switch (off) that allows Stencil to write into
-      // this report's files, the files this write changes, and Continue, w)PBT"
-LR"PBT(hich waits for the
+      // this report's files, the files this write changes, and Continue, which waits for the
       // switch. data: { root, files, title, go, note?, confirmed? }; confirmed: the caller's own
       // card already listed the files (Layout QA's Fix), so Continue runs go at once.
       const report = String(data.root || '').split(/[\\/]/).filter(Boolean).pop() || 'this report';
@@ -9206,7 +9239,8 @@ LR"PBT(hich waits for the
       items.push(cancel, add);
       const row = (glyph, title, sub) => el('div', { class: 'pbt-st-card-row' }, el('span', { class: `glyphicon glyph-small ${glyph} pbt-fm-icon`, 'aria-hidden': 'true' }), el('div', {}, el('b', { text: title }), sub));
       const rows = [];
-      if (data.b && data.w) {
+      if (dat)PBT"
+LR"PBT(a.b && data.w) {
         const s = this.convertSummary(data);
         if (s.visuals) rows.push(row('pbi-glyph-add', `${s.visuals} visual${s.visuals === 1 ? '' : 's'}`, el('div', { class: 'pbt-st-card-chips' }, ...s.types.map(t => el('i', { text: t })))));
         if (s.image) rows.push(row('pbi-glyph-picture', '1 background image', el('span', { class: 'pbt-st-card-sub', text: `Your ${s.scrims} scrim${s.scrims === 1 ? '' : 's'}, drawn in${s.opaque ? '; the page background becomes opaque so they show' : ''}` })));
@@ -9225,8 +9259,7 @@ LR"PBT(hich waits for the
       ].filter(Boolean);
     } else if (confirm === 'done' && data) {
       // After Add to report: what was written, and the one step left in Power BI.
-      const s = t)PBT"
-LR"PBT(his.convertSummary(data);
+      const s = this.convertSummary(data);
       const shut = el('button', { type: 'button', class: 'pbt-st-gal-btn', onpointerdown: e => { e.stopPropagation(); e.preventDefault(); }, onclick: e => { e.stopPropagation(); close(); } }, 'Close');
       items.push(shut);
       const what = [s.visuals ? `${s.visuals} visual${s.visuals === 1 ? '' : 's'}` : '', s.image ? '1 background image' : ''].filter(Boolean).join(' and ');
@@ -9279,7 +9312,8 @@ LR"PBT(his.convertSummary(data);
       const framesOn = this.framesOn();
       // With writes on, Convert adds the files after a card that lists them; else it copies the script.
       const writes = pbt.io.available();
-      // The page's scrims background (Edit scrims) and how many of its scrims are off their visuals.
+      // The p)PBT"
+LR"PBT(age's scrims background (Edit scrims) and how many of its scrims are off their visuals.
       const frames = pbt.scrims ? pbt.scrims.frames() : null;
       const drift = frames ? pbt.scrims.drifted(frames).length : 0;
       const how = writes ? 'Adds the files to the report after a card that lists them; Power BI shows them after Apply external changes.' : ST_SCRIPT_TIP;
@@ -9294,8 +9328,7 @@ LR"PBT(his.convertSummary(data);
         sep(),
         dev ? item('pbi-glyph-add', 'Build on this page', () => this.menu(anchor, 'page'), `Build on this page\nEach unbuilt block becomes a visual with no fields, titled with its label.${noProject}`, !project || !list.length) : null,
         dev ? item('pbi-glyph-page', 'Build as a new page', () => this.menu(anchor, 'new'), `Build as a new page\nThe same visuals on a new page named after this one; backs up pages.json first.${noProject}`, !project || !list.length) : null,
-)PBT"
-LR"PBT(        item(writes ? 'pbi-glyph-add' : 'pbi-glyph-code', 'Convert to visuals: this page', () => { close(); this.convert(false); }, `Convert to visuals: this page\nEach unbuilt block becomes a visual with no fields. Save the report first.\n${how}${noProject}`, !project || !list.length),
+        item(writes ? 'pbi-glyph-add' : 'pbi-glyph-code', 'Convert to visuals: this page', () => { close(); this.convert(false); }, `Convert to visuals: this page\nEach unbuilt block becomes a visual with no fields. Save the report first.\n${how}${noProject}`, !project || !list.length),
         item(writes ? 'pbi-glyph-page' : 'pbi-glyph-code', 'Convert to visuals: new page', () => { close(); this.convert(true); }, `Convert to visuals: new page\nEvery block becomes a visual with no fields, on a new page named after this one. Save the report first.\n${how}${noProject}`, !project || !list.length),
         frameToggle,
         item(writes ? 'pbi-glyph-picture' : 'pbi-glyph-code', 'Convert to background', () => { close(); this.convert('background'); }, `Convert to background\nDraws the page's scrims, each in its own color, as one SVG page background. Blocks with no scrim get nothing. Save the report first.\n${how}${noProject}`, !project || !list.length),
@@ -9321,7 +9354,8 @@ LR"PBT(        item(writes ? 'pbi-glyph-add' : 'pbi-glyph-code', 'Convert to vis
     // The card's data (a write card's owner, so Edit scrims can close its own card when it stops).
     m._pbtData = data || null;
     document.body.append(m);
-    const r = anchor ? anchor.getBoundingClientRect() : null, mr = m.getBoundingClientRect();
+    const r = anchor ? anchor.getBoundingCli)PBT"
+LR"PBT(entRect() : null, mr = m.getBoundingClientRect();
     if (dim || !r) {
       // The gallery sits in the middle of the window, as does a card with no button to open from.
       m.style.left = `${Math.max(8, Math.round((innerWidth - mr.width) / 2))}px`;
@@ -9356,8 +9390,7 @@ LR"PBT(        item(writes ? 'pbi-glyph-add' : 'pbi-glyph-code', 'Convert to vis
   strip(g, list, built) {
     const el = pbt.el;
     const swallow = e => { e.stopPropagation(); e.preventDefault(); };
-    const button = (attrs, run, tip, ...kids) => pbt.tip(el('button', { ...attrs, onpointerdown: swallow)PBT"
-LR"PBT(, onclick: e => { e.stopPropagation(); run(e); } }, ...kids), tip);
+    const button = (attrs, run, tip, ...kids) => pbt.tip(el('button', { ...attrs, onpointerdown: swallow, onclick: e => { e.stopPropagation(); run(e); } }, ...kids), tip);
     const edit = this.mode === 'edit';
     const b = list.find(x => x.id === this.sel);
     // The type lit in the strip: the selected block's (a type click changes it), else the type the
@@ -9400,7 +9433,8 @@ LR"PBT(, onclick: e => { e.stopPropagation(); run(e); } }, ...kids), tip);
         const i = el('input', { class: 'pbt-st-num', type: 'number', step: '1', 'aria-label': label, value: String(b[key]) });
         i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { i.value = String(b[key]); i.blur(); } });
         i.addEventListener('change', () => { const v = Math.round(Number(i.value)); if (!Number.isFinite(v)) return; const l = this.blocks(), x = l.find(y => y.id === b.id); if (!x) return; x[key] = Math.max(key === 'w' || key === 'h' ? 8 : 0, v); this.commit(l); });
-        return pbt.tip(el('label', { class: 'pbt-st-field' }, el('span', { text: label }), i), `${label === 'w' ? 'Width' : label === 'h' ? 'Height' : label} in report pixels\nType a value and press Enter.`);
+)PBT"
+LR"PBT(        return pbt.tip(el('label', { class: 'pbt-st-field' }, el('span', { text: label }), i), `${label === 'w' ? 'Width' : label === 'h' ? 'Height' : label} in report pixels\nType a value and press Enter.`);
       };
       const name = el('input', { class: 'pbt-st-label-input', type: 'text', 'aria-label': 'Label', value: b.label || '' });
       name.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); if (e.key === 'Escape') { name.value = b.label || ''; name.blur(); } });
@@ -9414,8 +9448,7 @@ LR"PBT(, onclick: e => { e.stopPropagation(); run(e); } }, ...kids), tip);
       const scrimBtn = scrimOf ? button({ class: 'pbt-strip-grid pbt-st-frame', text: 'Scrim' }, () => { this.select(list.filter(x => x.group === scrimOf).map(x => x.id), null, scrimOf); this.sig = ''; this.draw(); },
         `Scrim: ${scrimOf}\nSelects the scrim behind this block, for its color, padding, corners and border.`) : frameBtn();
       fields = el('span', { class: 'pbt-strip-seg pbt-st-fields' }, pbt.tip(name, 'Label\nThe built visual\'s title (a text box\'s text). Double-click a block to edit it.'), num('x', 'x'), num('y', 'y'), num('w', 'w'), num('h', 'h'), scrimBtn, del);
-    } else if )PBT"
-LR"PBT((framed) {
+    } else if (framed) {
       // The scrim's look: its fill (a menu of theme colors and a hex box), padding in grid steps,
       // corners, border, and Unframe.
       const sc = this.normScrim(list.find(x => x.group === framed && x.scrim).scrim), step = this.grid();
@@ -9443,7 +9476,8 @@ LR"PBT((framed) {
       `Stencil blocks on this page\nSaved per report and page.${built.size ? ` ${built.size} built (check mark).` : ''}`);
     const modeBtn = button({ class: `pbt-strip-grid pbt-st-mode${edit ? ' pbt-on' : ''}`, text: edit ? 'Done' : 'Edit' }, () => this.setMode(edit ? 'view' : 'edit'),
       edit ? 'Done editing (Esc)\nThe stencil stays visible; clicks go to Power BI again.' : 'Edit the stencil\nDrag to draw, drag a block to move it, drag its handles to resize. Alt snaps to 1 px; Esc ends.');
-    const menuBtn = button({ class: 'pbt-strip-grid pbt-st-menu-btn', text: 'Build \u25be' }, e => this.menu(e.currentTarget), 'Build, convert, copy and clear\nLayouts, templates, Convert to visuals or background, copy and clear.');
+    const me)PBT"
+LR"PBT(nuBtn = button({ class: 'pbt-strip-grid pbt-st-menu-btn', text: 'Build \u25be' }, e => this.menu(e.currentTarget), 'Build, convert, copy and clear\nLayouts, templates, Convert to visuals or background, copy and clear.');
     // Convert to visuals, beside Build, while the page has blocks with no visual yet: the same as
     // the Build menu's "Convert to visuals: this page". Without report files it stays visible but
     // dimmed, and a click says what it needs.
@@ -9457,8 +9491,7 @@ LR"PBT((framed) {
     const refitBtn = off ? button({ class: 'pbt-strip-grid pbt-st-refit', text: `${off} scrim${off === 1 ? '' : 's'} off \u00b7 Refit` }, e => pbt.scrims.refit(e.currentTarget),
       `${off} scrim${off === 1 ? ' no longer fits its' : 's no longer fit their'} visuals\nThe visuals moved or changed size; the scrims stayed where they were drawn. The dashed outlines show where each scrim would go. Refit moves and resizes them to fit their visuals again, keeping their padding, and writes the page's scrims image.`) : null;
     // Any scrim of the page's scrims image can be edited by hand, fitting or not.
-    const scrimsBtn = this.scrimHas ? button)PBT"
-LR"PBT(({ class: 'pbt-strip-grid pbt-st-scrims', text: 'Edit scrims' }, () => pbt.scrims.edit(),
+    const scrimsBtn = this.scrimHas ? button({ class: 'pbt-strip-grid pbt-st-scrims', text: 'Edit scrims' }, () => pbt.scrims.edit(),
       'Edit scrims\nPick any scrim in this page\'s background image and move it, resize it, nudge it 1 px with the arrow keys or type its position; Tab steps from one scrim to the next. Save background writes the image.') : null;
     const helpBtn = button({ class: 'pbt-strip-help', text: '?' }, () => { if (pbt.help) { pbt.help.close(); pbt.help.open(); pbt.help.show('stencil'); } }, 'How the stencil works\nOpens the help page at Stencil.');
     const bar = el('div', { class: 'pbt-qa-strip pbt-st-strip' },
@@ -9511,7 +9544,8 @@ LR"PBT(({ class: 'pbt-strip-grid pbt-st-scrims', text: 'Edit scrims' }, () => pb
     // click-through.
     const scrims = this.scrimRects(list, grid);
     const scrimSel = this.mode === 'edit' ? this.scrimGroup(list) : null;
-    const inner = new Map(this.groupBoxes(list).map(r => [r.name, r]));
+    const inner = new Map(this.groupBoxes(list).map(r => )PBT"
+LR"PBT([r.name, r]));
     const bands = r => {
       const i = inner.get(r.name);
       if (!i) return [];
@@ -9532,8 +9566,7 @@ LR"PBT(({ class: 'pbt-strip-grid pbt-st-scrims', text: 'Edit scrims' }, () => pb
       const t = ST_TYPE[b.type] || ST_TYPE.card;
       // sel: the block with fields and handles; picked: every selected block.
       const sel = this.mode === 'edit' && b.id === this.sel, on = sel || picked.has(b.id);
-      const node = el('div', { class: `pbt-st-block${on ? ' pbt-st-sel' : ''}${built.has(b.id) ? ' pbt-st-built' : ''}`, dataset: { id: b.id, type: b.type }, )PBT"
-LR"PBT(style: `left:${px(b.x)};top:${px(b.y)};width:${px(b.w)};height:${px(b.h)}` },
+      const node = el('div', { class: `pbt-st-block${on ? ' pbt-st-sel' : ''}${built.has(b.id) ? ' pbt-st-built' : ''}`, dataset: { id: b.id, type: b.type }, style: `left:${px(b.x)};top:${px(b.y)};width:${px(b.w)};height:${px(b.h)}` },
         // A built block's visual says what it is; the block keeps only a check mark in its corner.
         built.has(b.id) ? el('span', { class: 'pbt-st-tag pbt-st-tag-built' }, el('span', { class: 'pbt-st-check', text: '\u2713' }))
           : el('span', { class: 'pbt-st-tag' }, this.typeIcon(t), el('span', { text: b.label || t.label })),
@@ -9581,7 +9614,8 @@ LR"PBT(style: `left:${px(b.x)};top:${px(b.y)};width:${px(b.w)};height:${px(b.h)}
     try { this.watchTabs(); } catch {}
     pbt.every(300, () => { if (this.on && !this.drag && !(document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.closest('.pbt-st-strip'))) this.draw(); });
   },
-  stop() { if (this.unwatch) { this.unwatch(); this.unwatch = null; } this.endSaveWait(); this.clearHost(); document.querySelectorAll('.pbt-st-menu').forEach(m => m.remove()); },
+  stop() { if (this.unwatch) { this.unwatch(); this.unwatch = null; } this.endSaveWait(); this.clearHost(); document)PBT"
+LR"PBT(.querySelectorAll('.pbt-st-menu').forEach(m => m.remove()); },
 };
 pbt.stencil = stencil;
 pbt.module(stencil);
@@ -9610,8 +9644,7 @@ pbt.module(stencil);
 // Probed 2026-11-13: the page background is <img class="backgroundImage"> in
 // .displayArea > .backgroundContainer, the first child of the page, behind every visual, filling the
 // page (object-fit fill; the image is the page's size, so report pixels map 1:1).
-const SC_ITEM = /^StencilFrames_[A-Za-z0-9_-]{1,96}\.svg$)PBT"
-LR"PBT(/;
+const SC_ITEM = /^StencilFrames_[A-Za-z0-9_-]{1,96}\.svg$/;
 const SC_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const scNameOf = el => { const l = el && el.querySelector('[id^="visualsLabel-"]'); return l ? l.id.slice(13) : ''; };
 
@@ -9681,7 +9714,8 @@ const scrims = {
     return d.some(Boolean) ? { fit: f, d } : null;
   },
   // The change in words: "x +1, h -16".
-  // What the scrim needs to fit its visuals again, in words: "8 px left, 8 px up, 8 px wider".
+  // What the )PBT"
+LR"PBT(scrim needs to fit its visuals again, in words: "8 px left, 8 px up, 8 px wider".
   driftText(d) {
     const say = (v, less, more) => (v ? `${Math.abs(v)} px ${v < 0 ? less : more}` : '');
     return [say(d[0], 'left', 'right'), say(d[1], 'up', 'down'), say(d[2], 'narrower', 'wider'), say(d[3], 'shorter', 'taller')].filter(Boolean).join(', ');
@@ -9711,8 +9745,7 @@ const scrims = {
 
   // ---- the page's scrims ----
   // The page's scrims image from the project files: { page, item, path, text, w, h, rects }, or
-  // null when the page's background is not one Sten)PBT"
-LR"PBT(cil drew (or the files are not loaded).
+  // null when the page's background is not one Stencil drew (or the files are not loaded).
   frames() {
     const st = pbt.stencil;
     const project = st && st.project();
@@ -9777,7 +9810,8 @@ LR"PBT(cil drew (or the files are not loaded).
   // active after a save), so a second Save with still no file read since the first, and no visual
   // off its saved place, counts as 'clean'. Then it waits out the writer's cooldown (it refuses
   // writes within 2.5 s of Power BI's last).
-  async saveFirst(fr, what) {
+  async saveFirst()PBT"
+LR"PBT(fr, what) {
     const moved = this.unsavedMoves(fr).length > 0;
     const landed = new Promise(res => {
       const done = ok => { window.removeEventListener('pbt-project', on); clearTimeout(t); res(ok); };
@@ -9805,8 +9839,7 @@ LR"PBT(cil drew (or the files are not loaded).
   // 2. the report not allowed yet: the allow card;
   // 3. the card that lists the file, with the unsaved notice and Save and continue when the report
   //    may hold changes not saved yet;
-  // 4. its button: the setting and the allow checked again, then, only after Save and continue, th)PBT"
-LR"PBT(e
+  // 4. its button: the setting and the allow checked again, then, only after Save and continue, the
   //    save, the files read again, and the write (writeNow).
   // rects is the list (copied here, so edits made while the card is open do not ride along), or a
   // function of the page's files that makes it (Refit fits again after a save, to the visuals'
@@ -9866,7 +9899,8 @@ LR"PBT(e
     // The read the card opened on: its report, page and image are the only target.
     const first = fr;
     const off = f => !pbt.io.available() || !pbt.io.allowed(f.root);
-    const offToast = () => pbt.toast('Nothing written: writing to the report files is off now.', { title: what, tone: 'warn', ms: 8000 });
+  )PBT"
+LR"PBT(  const offToast = () => pbt.toast('Nothing written: writing to the report files is off now.', { title: what, tone: 'warn', ms: 8000 });
     if (off(fr)) { offToast(); return false; }
     // The text a click makes from a read of the files (Refit fits again, to the visuals' saved places).
     const textOf = f => this.svg(typeof rects === 'function' ? rects(f) : rects, f.w, f.h, st.frameLook(pbt.project.theme && pbt.project.theme()));
@@ -9896,8 +9930,7 @@ LR"PBT(e
     let text = textOf(fr);
     if (text === fr.text) { pbt.toast('The scrims are unchanged.', { title: 'Stencil' }); return true; }
     pbt.toast('Saving the scrims\u2026', { title: what });
-    // Reads so)PBT"
-LR"PBT( far: one that lands during send's "still saving" wait counts as the read again below.
+    // Reads so far: one that lands during send's "still saving" wait counts as the read again below.
     const mark = pbt.io.reads;
     let r = await send(fr, text);
     // Right after the save the user confirmed, Power BI may still be writing its files (its staged
@@ -9957,7 +9990,8 @@ LR"PBT( far: one that lands during send's "still saving" wait counts as the read
       const name = this.label(o.rect, o.i);
       const tag = pbt.tip(pbt.el('button', { type: 'button', class: 'pbt-sc-drift', text: `${name} scrim: ${this.driftText(o.d)}`, style: `left:${g.rect.left + (f.x + 8) * s}px;top:${g.rect.top + (f.y + f.h) * s - 26}px`,
         onpointerdown: ev => { ev.stopPropagation(); ev.preventDefault(); }, onclick: ev => { ev.stopPropagation(); this.edit(o.i); } }),
-        `The ${name} scrim no longer fits its visuals\nIts visuals moved or changed size; the scrim stayed where it was drawn. To fit them again the scrim needs: ${this.driftText(o.d)}. The dashed outline shows where it would go. Click to edit this scrim, or Refit in the strip to fit every scrim to its visuals.`);
+        `The ${name} scrim no longer fits its visuals\nIts)PBT"
+LR"PBT( visuals moved or changed size; the scrim stayed where it was drawn. To fit them again the scrim needs: ${this.driftText(o.d)}. The dashed outline shows where it would go. Click to edit this scrim, or Refit in the strip to fit every scrim to its visuals.`);
       return [ghost, tag];
     }));
   },
@@ -9987,8 +10021,7 @@ LR"PBT( far: one that lands during send's "still saving" wait counts as the read
     return true;
   },
   stopEdit() {
-    // Save background's allow or file card)PBT"
-LR"PBT( goes with the editor: its button would write a closed
+    // Save background's allow or file card goes with the editor: its button would write a closed
     // editor's scrims.
     document.querySelectorAll('.pbt-fm-menu').forEach(m => { if (m._pbtData && m._pbtData.owner === 'edit-scrims' && m._pbtClose) m._pbtClose(); });
     this.ed = null;
@@ -10060,7 +10093,8 @@ LR"PBT( goes with the editor: its button would write a closed
     const e = this.ed;
     if (!e || ev.button !== 0) return;
     ev.preventDefault();
-    ev.stopPropagation();
+    ev.stopPropaga)PBT"
+LR"PBT(tion();
     const g = pbt.page.geometry();
     if (!g) return;
     const px = (ev.clientX - g.rect.left) / g.scale, py = (ev.clientY - g.rect.top) / g.scale;
@@ -10101,8 +10135,7 @@ LR"PBT( goes with the editor: its button would write a closed
     else {
       if (d.hx === 0) { c.x = Math.min(st.x + dx, st.x + st.w - 4); c.w = st.x + st.w - c.x; }
       if (d.hx === 1) c.w = Math.max(4, st.w + dx);
-      if (d.hy === 0) { c.y = Math.min)PBT"
-LR"PBT((st.y + dy, st.y + st.h - 4); c.h = st.y + st.h - c.y; }
+      if (d.hy === 0) { c.y = Math.min(st.y + dy, st.y + st.h - 4); c.h = st.y + st.h - c.y; }
       if (d.hy === 1) c.h = Math.max(4, st.h + dy);
     }
     this.drawEdit();
@@ -10169,7 +10202,8 @@ LR"PBT((st.y + dy, st.y + st.h - 4); c.h = st.y + st.h - c.y; }
     if (this.bar) this.bar.remove();
     const el = pbt.el;
     const keep = ev => ev.stopPropagation();
-    const btn = (text, run, tip, cls = '') => pbt.tip(el('button', { type: 'button', class: `pbt-sc-b${cls ? ` ${cls}` : ''}`, onpointerdown: keep, onclick: ev => { ev.stopPropagation(); run(ev.currentTarget); } }, text), tip);
+    const btn = (text, run, tip, cls = '') => pbt.tip(el('button', { type: 'button', class: `pbt-sc-b${cls ? ` ${cls}` : ''}`, onpointerdo)PBT"
+LR"PBT(wn: keep, onclick: ev => { ev.stopPropagation(); run(ev.currentTarget); } }, text), tip);
     const num = (key, label) => {
       const i = el('input', { type: 'number', class: 'pbt-sc-num', id: `pbt-sc-${key}`, 'aria-label': label, onpointerdown: keep, onkeydown: ev => { ev.stopPropagation(); if (ev.key === 'Enter') i.blur(); if (ev.key === 'Escape') this.stopEdit(); } });
       i.addEventListener('change', () => { const c = this.cur(); const v = Math.round(+i.value); if (!c || !Number.isFinite(v)) return; this.snapshot(); c[key] = key === 'w' || key === 'h' ? Math.max(4, v) : v; this.drawEdit(); });
@@ -10186,8 +10220,7 @@ LR"PBT((st.y + dy, st.y + st.h - 4); c.h = st.y + st.h - c.y; }
       radius: el('span', { class: 'pbt-sc-seg' }),
       border: btn('Border', () => { const c = this.cur(); if (!c) return; this.snapshot(); c.border = !c.border; this.drawEdit(); }, 'Border\nA 1 px line on the scrim\'s edge, on or off.'),
       undo: btn('Undo', () => this.undoStep(), 'Undo\nThe last change to the scrims (Ctrl+Z).'),
-      refit: btn('Refit all', () => { const e = this.ed, vis = this.live(); this.snapshot(); e.rects.forEach(r => { const d = this.dri)PBT"
-LR"PBT(ft(r, vis, this.grid(), e.fr.w, e.fr.h); if (d) Object.assign(r, d.fit); }); this.drawEdit(); }, 'Refit all\nEvery scrim that names its visuals moves back around them.'),
+      refit: btn('Refit all', () => { const e = this.ed, vis = this.live(); this.snapshot(); e.rects.forEach(r => { const d = this.drift(r, vis, this.grid(), e.fr.w, e.fr.h); if (d) Object.assign(r, d.fit); }); this.drawEdit(); }, 'Refit all\nEvery scrim that names its visuals moves back around them.'),
       cancel: btn('Cancel', () => this.stopEdit(), 'Cancel\nLeaves the scrims as they were (Esc).'),
       save: btn('Save background', at => this.save(at), 'Save background\nWrites the page\'s scrims image; then click Apply external changes in Power BI before saving the report.', 'pbt-sc-pri'),
     };
@@ -10234,7 +10267,8 @@ LR"PBT(ft(r, vis, this.grid(), e.fr.w, e.fr.h); if (d) Object.assign(r, d.fit); 
     pbt.on(document, 'pointerup', () => this.onUp(), true);
     pbt.on(document, 'keydown', ev => this.onKey(ev), true);
     // While Save background's write runs (its save first can rewrite the image), the editor stays open; it closes after the write.
-    pbt.on(window, 'pbt-project', () => { if (this.ed) { if (this.writing) return; const fr = this.frames(); if (fr && fr.text !== this.ed.fr.text) { this.stopEdit(); pbt.toast('The scrims image changed outside the editor; Edit scrims was closed.', { title: 'Edit scrims', tone: 'warn' }); } } else { this.marksSig = ''; this.afterSave(); } });
+    pbt.on(window, 'pbt-project', () => { if (this.ed) { if (this.writing) return; const fr = this.frames(); if (fr && fr.text !== this.ed.fr.text) { this.stopEdit(); pbt.toast('Th)PBT"
+LR"PBT(e scrims image changed outside the editor; Edit scrims was closed.', { title: 'Edit scrims', tone: 'warn' }); } } else { this.marksSig = ''; this.afterSave(); } });
     pbt.every(500, () => { if (this.ed) this.drawEdit(); else this.drawMarks(); });
   },
   stop() { this.stopEdit(); if (this.layer) this.layer.remove(); this.layer = null; },
@@ -10262,8 +10296,7 @@ pbt.module(scrims);
 // diagram origin follows its tables' bounding box, so free items are pinned to their nearest
 // table (anchor plus offset) and move with it, the way containers follow their tables.
 const NT_FILE = 'model-notes.json';
-cons)PBT"
-LR"PBT(t NT_PAD = 16;
+const NT_PAD = 16;
 const NT_FILLS = ['#D9F0F0', '#E8F1FB', '#FFF4CE', '#FDE7E9', '#EDEBE9'];
 const NT_KINDS = { text: 'Text', shape: 'Shape', container: 'Group' };
 const NT_MODES = { view: 'View', annotate: 'Annotate', arrange: 'Arrange' };
@@ -10315,7 +10348,8 @@ const notes = {
     if (!this.data) return;
     const tab = this.layoutName();
     if (!this.data.layouts[tab]) { if (!id) return; this.data.layouts[tab] = { items: [] }; }
-    if (id) this.data.layouts[tab].shownTrace = id; else delete this.data.layouts[tab].shownTrace;
+    if (id) this.data.layouts[tab].shownTrace = )PBT"
+LR"PBT(id; else delete this.data.layouts[tab].shownTrace;
   },
   // The trace hidden from this layout with Hide, offered back by a quiet chip until shown or dismissed.
   get hiddenPath() { const l = this.data && this.data.layouts[this.layoutName()]; return (l && l.hiddenTrace) || ''; },
@@ -10349,8 +10383,7 @@ const notes = {
   normalize(o) {
     const d = this.empty();
     if (!o || typeof o !== 'object') return d;
-    const tables = a => (Array.isArray(a) ? a.filter(t => typeof t === 'string' && t).map(t => t.slice(0, 200)).slice(0)PBT"
-LR"PBT(, 200) : []);
+    const tables = a => (Array.isArray(a) ? a.filter(t => typeof t === 'string' && t).map(t => t.slice(0, 200)).slice(0, 200) : []);
     for (const n of Array.isArray(o.notes) ? o.notes : []) {
       if (n && typeof n.table === 'string' && n.table) d.notes.push({ id: ntStr(n.id, 40) || ntId(), table: n.table.slice(0, 200), text: ntStr(n.text), by: ntStr(n.by, 80), at: ntStr(n.at, 40) });
     }
@@ -10411,7 +10444,8 @@ LR"PBT(, 200) : []);
       for (const n of [...(nb.get(t) || [])].sort()) {
         if (prev.has(n)) continue;
         prev.set(n, t);
-        if (n === to) { const out = [to]; let k = t; while (k != null) { out.unshift(k); k = prev.get(k); } return out; }
+        if (n === to) { cons)PBT"
+LR"PBT(t out = [to]; let k = t; while (k != null) { out.unshift(k); k = prev.get(k); } return out; }
         q.push(n);
       }
     }
@@ -10450,8 +10484,7 @@ LR"PBT(, 200) : []);
   },
   cards() {
     const m = new Map();
-    for (const c of document.querySelectorAll(')PBT"
-LR"PBT(div.dvc-content div.pbi-resize-card-root')) {
+    for (const c of document.querySelectorAll('div.dvc-content div.pbi-resize-card-root')) {
       const name = ((c.querySelector('label.mdc-table-name') || {}).textContent || '').trim();
       if (name) m.set(name, { x: parseFloat(c.style.left) || 0, y: parseFloat(c.style.top) || 0, w: parseFloat(c.style.width) || c.offsetWidth, h: parseFloat(c.style.height) || c.offsetHeight, el: c });
     }
@@ -10514,7 +10547,8 @@ LR"PBT(div.dvc-content div.pbi-resize-card-root')) {
     this.fileBroken = !!(file && file.broken);
     // The file changed under PC edits made against an older version of it: those edits stay, and
     // the list at the bottom of Annotate offers to keep them over the file or take the file's.
-    this.conflict = !!(e.unsynced && e.where === 'file' && file && e.baseText !== undefined && e.baseText !== text);
+    this.conflict = !!(e.unsynce)PBT"
+LR"PBT(d && e.where === 'file' && file && e.baseText !== undefined && e.baseText !== text);
     if (this.dirty) return;
     const w = e.where || '';
     let d, from;
@@ -10551,8 +10585,7 @@ LR"PBT(div.dvc-content div.pbi-resize-card-root')) {
   // A deleted trace stops being shown on every layout, not only this one.
   dropTrace(id) { this.data.paths = this.data.paths.filter(x => x.id !== id); for (const l of Object.values(this.data.layouts)) { if (l.shownTrace === id) delete l.shownTrace; if (l.hiddenTrace === id) delete l.hiddenTrace; } },
   undoStep() { if (!this.undo.length) return; this.data = JSON.parse(this.undo.pop()); this.nudged = null; this.changed(); },
-  // The file save: only when the file is the choice, writes are on)PBT"
-LR"PBT(, and the file is neither broken
+  // The file save: only when the file is the choice, writes are on, and the file is neither broken
   // nor changed under these edits. Edits made while a save runs keep their own save.
   async save() {
     clearTimeout(this.saveTimer);
@@ -10623,7 +10656,8 @@ LR"PBT(, and the file is neither broken
       const box = it && [...this.layer.querySelectorAll('.pbt-nt-item')].find(b => b.dataset.id === it.id);
       if (box) {
         box.style.setProperty('--nt-fill', it.fill);
-        if (it.shape) for (const s of ['rect', 'round', 'ellipse']) box.classList.toggle(`pbt-nt-${s}`, it.shape === s);
+        if (it.shape) for (c)PBT"
+LR"PBT(onst s of ['rect', 'round', 'ellipse']) box.classList.toggle(`pbt-nt-${s}`, it.shape === s);
       }
       return this.drawUI();
     }
@@ -10647,8 +10681,7 @@ LR"PBT(, and the file is neither broken
       const box = el('div', { class: `pbt-nt-item pbt-nt-${it.kind}${it.shape ? ` pbt-nt-${it.shape}` : ''}${sel ? ' pbt-nt-sel' : ''}`, dataset: { id: it.id }, style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--nt-fill:${it.fill}` },
         it.text || ed('item', it.id) ? el('span', { class: 'pbt-nt-label', text: it.text, contenteditable: ed('item', it.id) ? 'plaintext-only' : null, spellcheck: 'false', dataset: ed('item', it.id) ? { edit: it.id } : {} }) : null,
         // Eight handles: the corners resize both ways, the edges one way.
-        ...(sel && it.kind !== 'container' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(h => el('span', { class: `pbt-nt-handle pbt-nt-h-${h}`, dataset: { id)PBT"
-LR"PBT(: it.id, h } })) : []));
+        ...(sel && it.kind !== 'container' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(h => el('span', { class: `pbt-nt-handle pbt-nt-h-${h}`, dataset: { id: it.id, h } })) : []));
       kids.push(box);
     }
     // Group: the dashed frame the picked tables will get, growing with each pick.
@@ -10709,7 +10742,8 @@ LR"PBT(: it.id, h } })) : []));
     if (this.layer) this.layer.remove();
     this.layer = null;
     this.clearUI();
-    document.querySelectorAll('.pbt-nt-mark, .pbt-nt-tag').forEach(m => m.remove());
+    document.querySelectorAll('.p)PBT"
+LR"PBT(bt-nt-mark, .pbt-nt-tag').forEach(m => m.remove());
     document.querySelectorAll('.pbt-nt-off, .pbt-nt-on, .pbt-nt-route, .pbt-nt-picked').forEach(e => e.classList.remove('pbt-nt-off', 'pbt-nt-on', 'pbt-nt-route', 'pbt-nt-picked'));
     this.sig = '';
   },
@@ -10734,8 +10768,7 @@ LR"PBT(: it.id, h } })) : []));
     // Switching modes opens that mode's tab in the bottom panel.
     this.panelTab = { annotate: 'drawings', arrange: 'arrange' }[m] || '';
     if (m !== 'annotate') { this.pick = null; this.sel = null; this.tool = ''; this.editing = null; this.rowEdit = null; }
-    // Switching modes leaves Delete and Ctrl+Z where they were)PBT"
-LR"PBT(: only a real notes action (select,
+    // Switching modes leaves Delete and Ctrl+Z where they were: only a real notes action (select,
     // place, pick, edit, a change) takes them from Power BI.
     this.closeCtx();
     this.sig = '';
@@ -10776,6 +10809,21 @@ LR"PBT(: only a real notes action (select,
     if (!dv) return 0;
     const was = parseFloat(dv.style.marginBottom) || 0;
     if (Math.abs(was - px) >= 1) dv.style.marginBottom = px ? `${Math.round(px)}px` : '';
+    // The margin is bare: it showed what lies behind diagram-view, black in a dark theme, as a
+    // full-width band above the panel that grew with the open list. The band wears the diagram's
+    // own canvas color (dvc-container's background), drawn as a shadow of diagram-view moved down
+    // by the margin, so nothing is laid out or hit-tested differently.
+    // The first background with any opacity, walking up from there: a transparent container would
+    // leave the band invisible.
+    let canvas = '';
+    if (px) {
+      for (let n = dv.querySelector('.dvc-container') || dv; n && n.nodeType === 1; n = n.parentElement) {
+        const c = getComputedStyle(n).backgroundColor, m = /^rgba?\(([^)]*)\)$/.exec(c), a = m && m[1].split(/[,/ ]+/).filter(Boolean)[3];
+        if (c && c !== 'transparent' && (a === undefined || parseFloat(a) > 0)) { canvas = c; break; }
+      }
+    }
+    const shadow = px && canvas ? `0 ${Math.round(px)}px 0 0 ${canvas}` : '';
+    if ((dv.dataset.pbtDock || '') !== shadow) { dv.style.boxShadow = shadow; if (shadow) dv.dataset.pbtDock = shadow; else delete dv.dataset.pbtDock; }
     return was;
   },
   drawUI() {
@@ -10784,7 +10832,8 @@ LR"PBT(: only a real notes action (select,
     if (!r || !r.width) { this.clearUI(); return; }
     const el = pbt.el, mode = this.mode, ar = pbt.arrange;
     const btn = (text, run, tip, cls = '') => pbt.tip(el('button', { type: 'button', class: `pbt-nt-b${cls ? ` ${cls}` : ''}`, onclick: e => { e.stopPropagation(); run(); } }, text), tip);
-    const items = this.items(), cards = this.cards();
+    const items = this.items(), car)PBT"
+LR"PBT(ds = this.cards();
     const set = (p, k, v) => { if (p.style[k] !== v) p.style[k] = v; };
     const px = v => `${Math.round(v)}px`;
     // The switch, at the top center of the diagram (Power BI draws nothing there).
@@ -10815,8 +10864,7 @@ LR"PBT(: only a real notes action (select,
     // never over the first row of tables.
     const place = NT_PLACE[this.tool];
     this.part('chip', mode === 'annotate' && !!(this.pick || place), JSON.stringify([this.tool, this.pick]), () => {
-      if (!this.pick) return el('div', { class: 'pbt-nt-chip' }, el('span', { text: `Click the diagram to place the ${place}.` }), btn('Cancel', () => this.pickTool('select'))PBT"
-LR"PBT(, 'Cancel (Esc)'));
+      if (!this.pick) return el('div', { class: 'pbt-nt-chip' }, el('span', { text: `Click the diagram to place the ${place}.` }), btn('Cancel', () => this.pickTool('select'), 'Cancel (Esc)'));
       const pk = this.pick, n = pk.tables.length;
       if (pk.what === 'note') return el('div', { class: 'pbt-nt-chip' }, el('span', { text: 'Click the table for the note.' }), btn('Cancel', () => this.endPick(false), 'Cancel (Esc)'));
       if (pk.what === 'trace') {
@@ -10841,7 +10889,8 @@ LR"PBT(, 'Cancel (Esc)'));
       btn('Show', () => this.showTrace(hid.id), 'Show the trace\nLights the route up again, as it was.', 'pbt-nt-pri'),
       el('button', { type: 'button', class: 'pbt-nt-x', 'aria-label': 'Dismiss', onclick: e => { e.stopPropagation(); this.dismissHidden(); } }, '\u00d7')), besideSwitch);
     // The edit bar over the selected drawing; it steps aside while the drawing is dragged.
-    const selItem = this.sel && this.sel.kind === 'item' ? items.find(i => i.id === this.sel.id) : null;
+    const selItem = this.sel && this.sel.kind === 'item' ? items.find(i )PBT"
+LR"PBT(=> i.id === this.sel.id) : null;
     const selNote = this.sel && this.sel.kind === 'note' ? this.data.notes.find(n => n.id === this.sel.id) : null;
     const selEl = this.layer && this.layer.querySelector('.pbt-nt-sel');
     this.part('bar', mode === 'annotate' && !!(selItem || selNote) && !!selEl && !(this.drag && this.drag.moved), JSON.stringify([this.sel, selItem && [selItem.fill, selItem.shape], !!this.editing]), () => {
@@ -10869,8 +10918,7 @@ LR"PBT(, 'Cancel (Esc)'));
     let bodySig = '';
     if (tab === 'drawings') {
       const open = !!pbt.ui.get('nt.drawer', false);
-      bodySig = JSON.stringify([open, open && [this.data, this.sel, this.rowEdit, this.shownPath, this.where(), this.dirty, this.saving, pbt.io.available(), this.loa)PBT"
-LR"PBT(dedFrom, [...cards.keys()]], items.length, this.data.notes.length, this.data.paths.length, this.layoutName(), this.conflict, this.fileBroken, !!this.rootKey()]);
+      bodySig = JSON.stringify([open, open && [this.data, this.sel, this.rowEdit, this.shownPath, this.where(), this.dirty, this.saving, pbt.io.available(), this.loadedFrom, [...cards.keys()]], items.length, this.data.notes.length, this.data.paths.length, this.layoutName(), this.conflict, this.fileBroken, !!this.rootKey()]);
       // While text is typed in a row of the list, the list is left as it is (a rebuild would drop the caret).
       const dr = this.ui.panel && this.ui.panel.querySelector('.pbt-nt-drawer');
       if (dr && dr.contains(document.activeElement) && document.activeElement.matches('textarea')) bodySig = this.ui.panel.dataset.body;
@@ -10890,11 +10938,13 @@ LR"PBT(dedFrom, [...cards.keys()]], items.length, this.data.notes.length, this.d
       // The panel docks on every tab (Drawings, Arrange): the diagram ends 10 px above it
       // and the panel sits 10 px above the layout tabs, in the margin dock() gives diagram-view (the
       // full bottom is r's plus it), so Fit to page frames every table clear of the panel.
-      const full = r.bottom + (parseFloat((vp.closest('diagram-view') || {}).style?.marginBottom) || 0);
+      const margin = parseFloat((vp.closest('diagram-view') || {}).style?.marginBottom) || 0, full = r.bottom + margin;
       set(p, 'left', px(r.left + r.width / 2)); set(p, 'maxWidth', px(r.width - 20)); set(p, 'bottom', px(innerHeight - full + 10));
-      this.dock(p.offsetHeight + 20);
       // The open list scrolls inside a short panel, so the panel never covers much of the diagram's bottom.
-      const l = p.querySelector('.pbt-nt-list'); if (l) set(l, 'maxHeight', px(Math.min(r.height * 0.28, 200)));
+      const l = p.querySelector('.pbt-nt-list'); if (l) set(l, 'maxHeight', px(Math.min((r.height + margin) * 0.28, 200)));
+      // Docked by the whole panel, the open list included, so no drawing or table ever sits
+      // under it; the list's height is capped first, so the panel is measured as it shows.
+      this.dock(p.offsetHeight + 20);
     });
     if (!tabs.length) this.dock(0);
   },
@@ -10903,7 +10953,8 @@ LR"PBT(dedFrom, [...cards.keys()]], items.length, this.data.notes.length, this.d
     const el = pbt.el;
     const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
     const warn = this.rootKey() && (this.conflict || this.fileBroken);
-    const tab = pbt.tip(el('button', { type: 'button', class: 'pbt-nt-tab', 'aria-expanded': String(open), onclick: e => { e.stopPropagation(); pbt.ui.set('nt.drawer', !open); this.drawUI(); } },
+    const)PBT"
+LR"PBT( tab = pbt.tip(el('button', { type: 'button', class: 'pbt-nt-tab', 'aria-expanded': String(open), onclick: e => { e.stopPropagation(); pbt.ui.set('nt.drawer', !open); this.drawUI(); } },
       el('span', { text: this.rootKey() ? `${n(items.length, 'item', 'items')} on this layout, ${n(this.data.notes.length, 'note', 'notes')}, ${n(this.data.paths.length, 'trace', 'traces')}` : 'Notes need a report saved as a Power BI project (.pbip)' }),
       warn ? el('span', { class: 'pbt-nt-warn', text: 'The notes file needs a choice' }) : null), open ? 'Fold the list' : 'Show the list: this layout\'s drawings, the notes and the traces, and where they are kept');
     const d = el('div', { class: `pbt-nt-drawer${open ? ' pbt-nt-open' : ''}`, role: 'region', 'aria-label': 'Drawings on this layout' });
@@ -10934,8 +10985,7 @@ LR"PBT(dedFrom, [...cards.keys()]], items.length, this.data.notes.length, this.d
     for (const it of items) {
       const shown = !!this.box(it, cards);
       list.append(row(label(it), `${kindOf(it)}${shown ? '' : ', its tables are not on this layout'}`, this.sel && this.sel.id === it.id,
-        () => this.select('item', it.id), [() => this.startEdit({ kind: 'item', id: it.id }), shown ? 'Edit\nSelects it an)PBT"
-LR"PBT(d types its text in place.' : 'Edit\nTypes its text here in the list (its tables are not on this layout).'], [() => this.remove({ kind: 'item', id: it.id }), `Delete ${label(it)}`], { kind: 'item', id: it.id }));
+        () => this.select('item', it.id), [() => this.startEdit({ kind: 'item', id: it.id }), shown ? 'Edit\nSelects it and types its text in place.' : 'Edit\nTypes its text here in the list (its tables are not on this layout).'], [() => this.remove({ kind: 'item', id: it.id }), `Delete ${label(it)}`], { kind: 'item', id: it.id }));
     }
     list.append(el('div', { class: 'pbt-nt-sec', text: `Notes (${this.data.notes.length})` }));
     if (!this.data.notes.length) list.append(el('div', { class: 'pbt-nt-hint', text: 'Notes show beside their table on every layout. Right-click a table to add one.' }));
@@ -10953,7 +11003,8 @@ LR"PBT(d types its text in place.' : 'Edit\nTypes its text here in the list (its
     if (!this.rootKey()) foot.append(el('span', { text: 'Notes need a report saved as a Power BI project (.pbip): File > Save as, Power BI project. Until then nothing can be kept.' }));
     else if (this.fileBroken) foot.append(el('span', { class: 'pbt-nt-warn', text: `${this.fileName()} cannot be read (a Git merge conflict?). Fix it in Git; your notes are kept on this PC and the file is left alone.` }),
       btn('Replace the file with mine', () => this.keepMine(), 'Writes this PC\'s notes over the unreadable file (its old text is kept in the mod\'s storage folder first)'));
-    else if (this.conflict) foot.append(el('span', { class: 'pbt-nt-warn', text: `${this.fileName()} changed since your notes were read (a Git pull?). Yours are kept on this PC.` }),
+    else if (this.conflict) foot.append(el('span', { class: 'pbt-nt-warn', text: `${this.fileName()} changed s)PBT"
+LR"PBT(ince your notes were read (a Git pull?). Yours are kept on this PC.` }),
       btn('Keep mine', () => this.keepMine(), 'Writes this PC\'s notes over the file (its text is kept in the mod\'s storage folder first)', 'pbt-nt-pri'), btn('Use the file\'s', () => this.takeFile(), 'Shows the file\'s notes and drops the ones kept on this PC'));
     else if (w === 'file' && writes) foot.append(el('span', { text: `Saved in ${this.fileName()} beside the report${this.dirty || this.saving ? ' (saving\u2026)' : ''}.` }), btn('This PC only', () => { this.setWhere('pc'); this.sig = ''; this.drawUI(); }, 'Keep the notes on this PC only from now on'));
     // DOM append writes null as the text "null", so the button goes in only when there is one.
@@ -10991,8 +11042,7 @@ LR"PBT(d types its text in place.' : 'Edit\nTypes its text here in the list (its
       if (this.sel && this.sel.id === s.id) this.sel = null;
       if (this.editing && this.editing.id === s.id) this.editing = null;
       if (this.rowEdit && this.rowEdit.id === s.id) this.rowEdit = null;
- )PBT"
-LR"PBT(   });
+    });
   },
   setFill(s, f) { this.change(() => { const x = s && s.kind === 'item' ? this.find(s) : null; if (x) x.fill = f; }); },
   // Typing a drawing's text in place: the label (or the note's text) becomes editable. The undo
@@ -11039,7 +11089,8 @@ LR"PBT(   });
       x.text = ntStr(ed.innerText.replace(/\n$/, ''));
       this.changed(true);
     });
-    // Keys typed here are the text's: Power BI's diagram (Delete, arrows, Ctrl+A) never sees them.
+    //)PBT"
+LR"PBT( Keys typed here are the text's: Power BI's diagram (Delete, arrows, Ctrl+A) never sees them.
     for (const k of ['keydown', 'keyup', 'keypress']) ed.addEventListener(k, ev => { ev.stopPropagation(); if (k === 'keydown' && ev.key === 'Escape') { ev.preventDefault(); ed.blur(); } });
     // Typing ends as the text loses focus, not on a timer: a redraw before the timer (the text
     // changed, so the layer is built again) would make the text anew and focus it, and typing
@@ -11093,8 +11144,7 @@ LR"PBT(   });
     if (ok && pk && pk.tables.length) {
       if (pk.what === 'container') this.change(() => {
         const list = this.itemsFor(true), old = pk.id && list.find(i => i.id === pk.id);
-        if (old) { old.tables )PBT"
-LR"PBT(= pk.tables; this.sel = { kind: 'item', id: old.id }; }
+        if (old) { old.tables = pk.tables; this.sel = { kind: 'item', id: old.id }; }
         else { const it = { id: ntId(), kind: 'container', text: pk.tables.length === 1 ? pk.tables[0] : 'Group', fill: NT_FILLS[0], tables: pk.tables }; list.push(it); this.sel = { kind: 'item', id: it.id }; fresh = it.id; }
       });
       // A trace is kept as its route, start to end.
@@ -11133,7 +11183,8 @@ LR"PBT(= pk.tables; this.sel = { kind: 'item', id: old.id }; }
   snap(cards, b, tol) {
     let bx = null, by = null;
     for (const [, c] of cards) {
-      for (const e of [c.x, c.x + c.w]) for (const i of [b.x, b.x + b.w]) { const d = e - i; if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: e, c }; }
+      for (const e of [c.x, c.x + c.w]) fo)PBT"
+LR"PBT(r (const i of [b.x, b.x + b.w]) { const d = e - i; if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: e, c }; }
       for (const e of [c.y, c.y + c.h]) for (const i of [b.y, b.y + b.h]) { const d = e - i; if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, at: e, c }; }
     }
     if (!bx && !by) return null;
@@ -11179,8 +11230,7 @@ LR"PBT(= pk.tables; this.sel = { kind: 'item', id: old.id }; }
   // A press on the diagram in Annotate: a table in pick mode, the place for new text or a shape,
   // an item to select and drag (pressed twice, to type in), a handle to resize; anything else is
   // Power BI's.
-  onDow)PBT"
-LR"PBT(n(e) {
+  onDown(e) {
     if (e.button === 0 && this.ctx && !(e.target && e.target.closest && e.target.closest('.pbt-nt-ctx'))) this.closeCtx();
     // In View and Arrange a press on anything of Power BI's gives Delete and Ctrl+Z back to it (a
     // change made from a drawing's right-click menu there took them).
@@ -11224,7 +11274,8 @@ LR"PBT(n(e) {
     }
     const handle = t.closest('.pbt-nt-handle'), item = t.closest('.pbt-nt-item'), note = t.closest('.pbt-nt-note');
     if (note) {
-      e.preventDefault(); e.stopPropagation();
+      e.preventDef)PBT"
+LR"PBT(ault(); e.stopPropagation();
       const id = note.dataset.note, again = this.lastDown && this.lastDown.id === id && e.timeStamp - this.lastDown.at < 400;
       this.lastDown = again ? null : { id, at: e.timeStamp };
       if (again) this.startEdit({ kind: 'note', id }); else this.select('note', id);
@@ -11289,8 +11340,7 @@ LR"PBT(n(e) {
   },
   // Keys in Annotate and Arrange. Esc ends a pick, a placing tool or a selection, and with none
   // returns to View (Power BI still gets its own Esc then). Delete and Ctrl+Z only while the last
-  // thing touched was the notes: a pres)PBT"
-LR"PBT(s on Power BI's diagram gives them back to Power BI.
+  // thing touched was the notes: a press on Power BI's diagram gives them back to Power BI.
   // A change from a drawing's right-click menu in View takes Ctrl+Z the same way, until the next
   // press on Power BI. Under the File menu, and while the mod's menu, Help or another of its
   // dialogs has the keys, they are never the notes'.
@@ -11320,7 +11370,8 @@ LR"PBT(s on Power BI's diagram gives them back to Power BI.
     if (item && ctrl && (k === 'c' || k === 'x')) { e.preventDefault(); e.stopPropagation(); this.clip = JSON.parse(JSON.stringify(item)); if (k === 'x') this.remove(); return; }
     if (ctrl && k === 'v' && this.mode === 'annotate' && this.clip) { e.preventDefault(); e.stopPropagation(); this.paste(); return; }
     // Delete only for a drawing shown selected on the diagram, never one with no box here.
-    if (e.key === 'Delete' && shown) { e.preventDefault(); e.stopPropagation(); this.remove(); }
+    if (e.key === 'Delete' && shown) { e.prev)PBT"
+LR"PBT(entDefault(); e.stopPropagation(); this.remove(); }
     else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z' && this.undo.length) { e.preventDefault(); e.stopPropagation(); this.undoStep(); }
   },
 
@@ -11359,8 +11410,7 @@ LR"PBT(s on Power BI's diagram gives them back to Power BI.
   closeCtx() { if (this.ctx) this.ctx.remove(); this.ctx = null; },
   // Anywhere else on the diagram: entries in Power BI's own menu.
   onContext(e) {
-    if (!this.isModel || !)PBT"
-LR"PBT(this.data || !this.rootKey()) return;
+    if (!this.isModel || !this.data || !this.rootKey()) return;
     const t = e.target;
     if (!t || !t.closest || !t.closest('pbizoomviewport')) return;
     const d = this.drawingAt(e);
@@ -11397,7 +11447,8 @@ LR"PBT(this.data || !this.rootKey()) return;
     // outside does (CDK puts the backdrop in the overlay container, beside the menu's host).
     setTimeout(() => {
       if (!menu.isConnected) return;
-      const bds = [...document.querySelectorAll('.cdk-overlay-container .cdk-overlay-backdrop')].filter(b => b.getBoundingClientRect().width);
+      const bds = [...document.querySelectorAll('.cdk-overlay-contai)PBT"
+LR"PBT(ner .cdk-overlay-backdrop')].filter(b => b.getBoundingClientRect().width);
       const bd = bds[bds.length - 1];
       if (bd) bd.click();
     }, 30);
@@ -11450,8 +11501,7 @@ const AR_COLGAP = 100;
 const AR_ROWGAP = 40;
 const AR_MAXLEVEL = 4;
 const AR_STYLES = { ae: 'AE middle-out', star: 'Star', flow: 'Left to right', rtl: 'Right to left', down: 'Top to bottom' };
-// A sty)PBT"
-LR"PBT(le Arrange does not know (an old or mistyped one) is AE middle-out.
+// A style Arrange does not know (an old or mistyped one) is AE middle-out.
 const arStyle = s => (Object.hasOwn(AR_STYLES, s) ? s : 'ae');
 const AR_AUTO = /^(LocalDateTable|DateTableTemplate)_/;
 // A calendar by name: a whole word of it (split at spaces, underscores, hyphens, dots and camel
@@ -11491,7 +11541,8 @@ const AR_SHARED = 3;
 // a column (the calendar sits twice that above the facts).
 const AR_AE_COLGAP = 60;
 const AR_AE_ROWGAP = 20;
-// Between the measures tables' column and the grid of tables on their own, in every style.
+// Between the measures )PBT"
+LR"PBT(tables' column and the grid of tables on their own, in every style.
 const AR_ASIDE_GAP = 40;
 // Star is for small models: with more facts than this its middle balloons, so it is not offered.
 const AR_STAR_FACTS = 3;
@@ -11550,8 +11601,7 @@ const arFold = (list, h, cap, min = AR_FOLD_COL) => {
 const arRatio = (at, sizes) => {
   let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
   for (const [n, p] of at) { const s = sizes.get(n); l = Math.min(l, p.x); t = Math.min(t, p.y); r = Math.max(r, p.x + s.w); b = Math.max(b, p.y + s.h); }
-  return at.size ? (r - l) / Math.max(1, b - t) )PBT"
-LR"PBT(: 1;
+  return at.size ? (r - l) / Math.max(1, b - t) : 1;
 };
 // How far a width:height is from the shape (either way, as a factor).
 const arMiss = (ratio, shape) => Math.abs(Math.log(ratio / shape));
@@ -11597,7 +11647,8 @@ const arPack = (hs, want, gap, floor = -Infinity) => {
 //                                  the injector above it
 //   DiagramHostservice             a token there (Power BI's build keeps class names); its
 //                                  .coreDiagramService is the DiagramService. Without the name,
-//                                  any record value with DiagramService's methods is taken
+//                                  any record value with DiagramService's methods)PBT"
+LR"PBT( is taken
 //   DiagramService .diagramStateService.selectedDiagram
 //                                  the open layout tab's name; .getDiagram(name) its Diagram:
 //                                  ._tables[table].position { left, top, width, height } is the
@@ -11646,8 +11697,7 @@ const arDirect = {
     if (!svc) return { why: 'no diagram service' };
     try {
       const st = svc.diagramStateService;
-      if (st.selectedDiagram !== layout) return { why: `open la)PBT"
-LR"PBT(yout is "${st.selectedDiagram}"` };
+      if (st.selectedDiagram !== layout) return { why: `open layout is "${st.selectedDiagram}"` };
       const diagram = st.getDiagram(layout);
       if (!diagram || diagram.name !== layout || !diagram._tables) return { why: 'no diagram' };
       if (diagram.tablesLocked) return { why: 'layout locked' };
@@ -11687,7 +11737,8 @@ LR"PBT(yout is "${st.selectedDiagram}"` };
       return { tableName: n, newPosition: p };
     });
     try {
-      c.svc.setNodePositionsWithoutLayout(layout, moves);
+      c.svc.setNodePositions)PBT"
+LR"PBT(WithoutLayout(layout, moves);
       const changed = await c.svc.performFullEdgeLayout();
       if (!changed) c.svc.notifyDiagramChanged(layout);
       return { ok: true };
@@ -11745,8 +11796,7 @@ const arrange = {
     const lone = live.filter(n => !nb.get(n).size);
     const measures = lone.filter(n => measureSet.has(n) || (AR_MEASURES.test(n) && nameOk(n)));
     const disconnected = lone.filter(n => !measures.includes(n));
-    )PBT"
-LR"PBT(const linked = live.filter(n => nb.get(n).size);
+    const linked = live.filter(n => nb.get(n).size);
     // Only date tables marked on this layout decide; one marked elsewhere leaves names to decide here.
     const marked = live.filter(n => dateSet.has(n));
     const isCal = marked.length ? n => dateSet.has(n) : n => this.isCalendarName(n);
@@ -11792,7 +11842,8 @@ LR"PBT(const linked = live.filter(n => nb.get(n).size);
     for (let pass = 0; bumped.size && pass < AR_MAXLEVEL; pass++) {
       for (const [n, l] of dims) {
         if (bumped.has(n)) continue;
-        const inner = [...nb.get(n)].filter(m => level.get(m) === level.get(n) - 1).map(m => dims.get(m) || 0);
+        const inner = [.)PBT"
+LR"PBT(..nb.get(n)].filter(m => level.get(m) === level.get(n) - 1).map(m => dims.get(m) || 0);
         if (inner.length && inner.every(v => v >= l)) dims.set(n, Math.min(AR_MAXLEVEL, Math.min(...inner) + 1));
       }
     }
@@ -11847,8 +11898,7 @@ LR"PBT(const linked = live.filter(n => nb.get(n).size);
   },
   // The measures tables and the tables on their own, right of everything in `at` and top aligned
   // with it, both by name: the measures tables in a column of their own (folded into columns no
-  // taller than )PBT"
-LR"PBT(`cap` when the layout folds), then AR_ASIDE_GAP from it the tables on their own in
+  // taller than `cap` when the layout folds), then AR_ASIDE_GAP from it the tables on their own in
   // a square grid (3 x 3 for 9), row by row, each grid column as wide as its widest table and each
   // row as tall as its tallest (layout() gives them one size), gap.row apart both ways. A folded
   // layout widens the grid only when square would be taller than cap.
@@ -11885,7 +11935,8 @@ LR"PBT(`cap` when the layout folds), then AR_ASIDE_GAP from it the tables on the
     // Folded and turned, the grid runs as far down as the cap allows (across, once turned), so it
     // adds as little width as it can here (height, once turned).
     if (fits && turned && Number.isFinite(cap)) { while (k < lone.length && tall(rows(k + 1)) <= cap) k++; while (k > 1 && tall(rows(k)) > cap) k--; }
-    else if (fits && !turned) while (k < lone.length && tall(rows(k)) > cap) k++;
+    else if ()PBT"
+LR"PBT(fits && !turned) while (k < lone.length && tall(rows(k)) > cap) k++;
     const cw = [];
     lone.forEach((n, i) => { const c = cell(i, k)[0]; cw[c] = Math.max(cw[c] || 0, W(n)); });
     const xs = [], ys = [];
@@ -11933,8 +11984,7 @@ LR"PBT(`cap` when the layout folds), then AR_ASIDE_GAP from it the tables on the
   // theirs (at the mode's width, when it sets one), so they read as one grid.
   cardSizes(sizes, cls, opts = {}) {
     const mode = arSizeMode(opts.size), out = new Map([...sizes].map(([n, s]) => [n, { w: s.w, h: s.h }]));
-   )PBT"
-LR"PBT( // opts.resize false: every card as it is (after Apply had to drag, which cannot size a card).
+    // opts.resize false: every card as it is (after Apply had to drag, which cannot size a card).
     if (opts.resize === false) return out;
     const live = [...out.keys()].filter(n => !AR_AUTO.test(n));
     if (!live.length) return out;
@@ -11974,7 +12024,8 @@ LR"PBT( // opts.resize false: every card as it is (after Apply had to drag, whic
     // with each card's width and height swapped, then swaps x and y, so columns become rows (the
     // farthest dimensions at the top, the facts at the bottom) and what Left to right puts to the
     // right of everything goes below it. Folded columns turn with it: Right to left's fold to the
-    // left, Top to bottom's fold into more rows (its shape is turned too).
+    // left, Top to bottom's fold into more rows (its shape i)PBT"
+LR"PBT(s turned too).
     if (style === 'rtl' || style === 'down') {
       const down = style === 'down';
       const turned = down ? new Map([...sizes].map(([n, s]) => [n, { w: s.h, h: s.w }])) : sizes;
@@ -12025,8 +12076,7 @@ LR"PBT( // opts.resize false: every card as it is (after Apply had to drag, whic
           const a = build(cap), e = arMiss(arRatio(a, sizes), shape);
           if (e < miss - 1e-9) { miss = e; best = { cap, at: a }; }
         }
-        if (best) { at = best.at; fold = { cap: best)PBT"
-LR"PBT(.cap }; }
+        if (best) { at = best.at; fold = { cap: best.cap }; }
       }
     }
     if (style === 'star') this.placeAside(at, sizes, cls);
@@ -12069,7 +12119,8 @@ LR"PBT(.cap }; }
     }
     const fy = cls.calendar.length ? arSnap(y + ROW) : 0;
     const stack = list => { let yy = fy; return list.map(n => { const v = yy; yy = arSnap(yy + H(n) + ROW); return v; }); };
-    stack(ordered.get(0)).forEach((v, i) => at.set(ordered.get(0)[i], { x: x0, y: v }));
+    stack(ordered.get(0)).fo)PBT"
+LR"PBT(rEach((v, i) => at.set(ordered.get(0)[i], { x: x0, y: v }));
     for (const dir of [-1, 1]) {
       for (const k of keys.filter(k => Math.sign(k) === dir).sort((a, b) => Math.abs(a) - Math.abs(b))) {
         let list = ordered.get(k), ys = stack(list);
@@ -12123,8 +12174,7 @@ LR"PBT(.cap }; }
     return at;
   },
   // Star folded to a shape: the facts fold into even columns (a block about the shape's width to
-  // height), and the ring becomes an ellipse )PBT"
-LR"PBT(as much wider than tall as brings the whole layout
+  // height), and the ring becomes an ellipse as much wider than tall as brings the whole layout
   // closest to the shape. Ring tables sit an equal distance apart along the ellipse, at least a
   // table's diagonal; deeper levels sit on wider ellipses along their parent's direction. ratio:
   // how a layout's width:height is measured (by default its tables alone).
@@ -12162,7 +12212,8 @@ LR"PBT(as much wider than tall as brings the whole layout
         let k = 1;
         while (k < K && cum[k] < want) k++;
         const f = (want - cum[k - 1]) / Math.max(1e-9, cum[k] - cum[k - 1]);
-        angle.set(n, -Math.PI / 2 + (2 * Math.PI * (k - 1 + f)) / K);
+        a)PBT"
+LR"PBT(ngle.set(n, -Math.PI / 2 + (2 * Math.PI * (k - 1 + f)) / K);
       });
       const center = (n, a, ax, ay) => at.set(n, { x: Math.cos(a) * ax - W(n) / 2, y: Math.sin(a) * ay - H(n) / 2 });
       for (const n of ring1) center(n, angle.get(n), rx, ry);
@@ -12208,8 +12259,7 @@ LR"PBT(as much wider than tall as brings the whole layout
     const spine = [...cls.calendar, ...(cls.specials || []), ...dates, ...shared.filter(n => !dates.includes(n))], inSpine = new Set(spine);
     const uses = f => [...nb.get(f)].filter(m => inSpine.has(m)).length;
     const facts = [...cls.facts].sort((a, b) => uses(b) - uses(a) || byName(a, b));
-    const ra)PBT"
-LR"PBT(nk = new Map(facts.map((f, i) => [f, i]));
+    const rank = new Map(facts.map((f, i) => [f, i]));
     // Owners, level by level: a level 1 dimension's first fact; a deeper one's parent's owner, or
     // the spine after its parent. One that reaches neither ends the spine.
     const owner = new Map(), own = new Map(facts.map(f => [f, new Map()]));
@@ -12245,7 +12295,8 @@ LR"PBT(nk = new Map(facts.map((f, i) => [f, i]));
       for (const f of facts) { const s = kk[1] && tall[1] / kk[1] < tall[0] / kk[0] ? 1 : 0; wings[s].push(f); tall[s] += unitH(f) + AR_ROWGAP; }
       const wingCols = wings.map((w, s) => (w.length ? arFold(w, unitH, arEven(w.map(unitH), kk[s]), 1) : []));
       const cap = Math.max(0, ...wingCols.flat().map(c => arStack(c.map(unitH))));
-      const spineCols = spineList.length > 1 && arStack(spineList.map(H)) > cap ? arFold(spineList, H, arEven(spineList.map(H), 2), 2) : [spineList];
+      const spineCo)PBT"
+LR"PBT(ls = spineList.length > 1 && arStack(spineList.map(H)) > cap ? arFold(spineList, H, arEven(spineList.map(H), 2), 2) : [spineList];
       // Columns left to right, each { units or tables, width, side }.
       const cols = [];
       const wingCol = (units, side) => {
@@ -12296,8 +12347,7 @@ LR"PBT(nk = new Map(facts.map((f, i) => [f, i]));
   cards() { return pbt.notes ? pbt.notes.cards() : new Map(); },
   rels(names) {
     const out = [];
-    for (const g of document.querySelectorAll('div.dvc-content g.relationship-element'))PBT"
-LR"PBT() {
+    for (const g of document.querySelectorAll('div.dvc-content g.relationship-element')) {
       const r = this.parseRel(g.getAttribute('aria-label') || '', names);
       if (r) out.push(r);
     }
@@ -12339,7 +12389,8 @@ LR"PBT() {
     const shape = this.shape(), rels = this.rels([...cards.keys()]), hints = this.modelHints();
     const facts = this.classify([...sizes.keys()], rels, hints).facts.length, star = facts <= AR_STAR_FACTS;
     const style = arStyle(this.style) === 'star' && !star ? 'ae' : arStyle(this.style);
-    const r = this.layout(style, sizes, rels, { ...hints, shape, fit: this.fit, align: this.align, size: this.size, resize: o.resize === false || this.sizeOff ? false : undefined });
+    const r = this.layout(style, sizes, rels, { ...hints, shape, f)PBT"
+LR"PBT(it: this.fit, align: this.align, size: this.size, resize: o.resize === false || this.sizeOff ? false : undefined });
     const { at, cls, fold } = r;
     const mx = AR_MARGIN, my = AR_MARGIN;
     const targets = new Map([...at].map(([n, p]) => {
@@ -12377,8 +12428,7 @@ LR"PBT() {
   shownTol() { return Math.max(this.tol(), this.applyTol || 0); },
   inPlace(t, c, tol = this.shownTol()) { return !!(t && c && Math.abs(t.x - c.x) < tol && Math.abs(t.y - c.y) < tol && (t.w === undefined || Math.abs(t.w - c.w) < 1.5) && (t.h === undefined || Math.abs(t.h - c.h) < 1.5)); },
   // Every table of the plan in place: the layout is applied (until a table or the style changes).
-  applied(p = this.plan()) { if (!p || !p.targets.size) return false; const cards = this.cards(), tol = this.sh)PBT"
-LR"PBT(ownTol(); return [...p.targets].every(([n, t]) => this.inPlace(t, cards.get(n), tol)); },
+  applied(p = this.plan()) { if (!p || !p.targets.size) return false; const cards = this.cards(), tol = this.shownTol(); return [...p.targets].every(([n, t]) => this.inPlace(t, cards.get(n), tol)); },
   drawGhosts() {
     const c = this.content();
     if (!this.isModel || !c || this.busy || !(pbt.notes && pbt.notes.mode === 'arrange')) { if (this.layer) this.layer.remove(); this.layer = null; return; }
@@ -12418,7 +12468,8 @@ LR"PBT(ownTol(); return [...p.targets].every(([n, t]) => this.inPlace(t, cards.g
   // formula bar. The point is a spot of bare canvas, never a card, a relationship line or anything
   // of ours. True when a selection was there and is gone.
   async clearSelection() {
-    // A table selected on the canvas or in the Data pane (a table on another layout tab stays
+    // A table selected on the canvas or in the Data pane (a table on another )PBT"
+LR"PBT(layout tab stays
     // selected there), or the formula bar it opened.
     const selected = () => this.selectedAny();
     if (!this.isModel || !selected()) return false;
@@ -12466,8 +12517,7 @@ LR"PBT(ownTol(); return [...p.targets].every(([n, t]) => this.inPlace(t, cards.g
     // and no drag clicks. Probed 2026-11-30 (layout test bed, 60 tables): the header click that
     // selected each table took about 450 ms of each drag's 940 (Power BI redraws the selection and
     // its panes), and a drag leaves nothing selected. When something is selected (it could not be
-    // cleared) a click selects this table alone, so the drag moves it and nothing else. Select)PBT"
-LR"PBT(ing
+    // cleared) a click selects this table alone, so the drag moves it and nothing else. Selecting
     // redraws the card (a new element), so the card is found again after it.
     if (this.selectedAny()) {
       const selected = [...document.querySelectorAll('div.dvc-content .mdc-header-selected')];
@@ -12507,7 +12557,8 @@ LR"PBT(ing
     // redraw (about 685 units off). So each dragover waits for the frame after it (our frame
     // callback runs after Power BI's, which asked first, during the dispatch), then until Power
     // BI's own kept place (arDirect.kept) is the card's, or, when that cannot be read, AR_KEEP ms
-    // (a timer set after Power BI's and longer, so it fires after it however late frames come).
+    // (a timer set after Power BI's and longer, so it fires after it however lat)PBT"
+LR"PBT(e frames come).
     // The card must then sit at its place (the start plus the travel, within the zoom's rounding)
     // before dragend; else the dragover goes again, once.
     // Probed 2026-11-30 (layout test bed, 60 tables, 120 drags a setting; a slip is a table whose
@@ -12549,8 +12600,7 @@ LR"PBT(ing
     if (!anchor) for (const [n, t] of targets) { const p = at(n); if (p && near(p, t)) { anchor = { name: n, ...p }; break; } }
     if (!anchor && targets.size) { const n = [...targets.keys()].pop(), p = at(n); if (p) anchor = { name: n, ...p }; }
     let last = { x: 0, y: 0 };
-    const shift = own => { if (anchor && anchor.name !== own) { const r = at(anchor.name); if (r) last = { x: r.x - anchor.x, y:)PBT"
-LR"PBT( r.y - anchor.y }; } return last; };
+    const shift = own => { if (anchor && anchor.name !== own) { const r = at(anchor.name); if (r) last = { x: r.x - anchor.x, y: r.y - anchor.y }; } return last; };
     const moved = new Set();
     let placed = null;
     let done = 0;
@@ -12591,7 +12641,8 @@ LR"PBT( r.y - anchor.y }; } return last; };
     // Every table already at its place after the first pass: nothing to redraw or drag again.
     if ([...targets].every(([n, t0]) => { const c = at(n), d = shift(n); return c && near(c, { x: t0.x + d.x, y: t0.y + d.y }); })) return { moved: moved.size, stopped: false };
     const sel = document.querySelector('div.dvc-content .mdc-header-selected');
-    const other = [...targets.keys()].map(n => this.cardEl(n)).find(c => c && !(sel && c.contains && c.contains(sel)));
+    const other = [...targets.keys()].map(n => this.)PBT"
+LR"PBT(cardEl(n)).find(c => c && !(sel && c.contains && c.contains(sel)));
     if (this.clickHead(other)) await new Promise(r => setTimeout(r, 300));
     if (!live()) return { moved: moved.size, stopped: true };
     let sh;
@@ -12647,8 +12698,7 @@ LR"PBT( r.y - anchor.y }; } return last; };
   async readBack(targets, before) {
     const tol = this.tol();
     let off = targets.size;
-    for (const t0 = performance.now(); performance.now() - t0 < 150)PBT"
-LR"PBT(0;) {
+    for (const t0 = performance.now(); performance.now() - t0 < 1500;) {
       await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
       const cards = this.cards();
       const ds = [...targets].map(([n, t]) => { const c = cards.get(n); return c ? { x: c.x - t.x, y: c.y - t.y } : null; });
@@ -12689,7 +12739,8 @@ LR"PBT(0;) {
     if (!r || !r.width || !r.height) return;
     const el = pbt.el;
     if (!this.coverEl || !this.coverEl.isConnected) {
-      const stop = el('button', { type: 'button', class: 'pbt-nt-b', onclick: e => { e.stopPropagation(); this.halt(); } }, 'Stop');
+      const stop = el('button', { type: 'button', class: 'pbt-nt-b', onclick: e => { e.stopPropagation(); this)PBT"
+LR"PBT(.halt(); } }, 'Stop');
       this.coverEl = el('div', { class: 'pbt-ar-cover', 'data-pbt': '' },
         el('div', { class: 'pbt-ar-prog', role: 'status', 'aria-live': 'polite' },
           el('div', { class: 'pbt-ar-track', role: 'progressbar', 'aria-label': this.verb === 'back' ? 'Putting tables back' : 'Arranging tables', 'aria-valuemin': '0' }, el('div', { class: 'pbt-ar-fill' })),
@@ -12739,8 +12790,7 @@ LR"PBT(0;) {
       const cards = this.cards();
       const before = [...p.targets.keys()].map(n => [n, cards.get(n).x, cards.get(n).y, cards.get(n).w, cards.get(n).h]);
       const r = await this.run(p.targets, p.layout, 'apply', () => { const q = this.plan({ resize: false }); return q && q.targets; });
-      // After a drag the plan keeps the cards' own)PBT"
-LR"PBT( sizes, until a style or setting changes.
+      // After a drag the plan keeps the cards' own sizes, until a style or setting changes.
       if (this.unsizedRan) this.sizeOff = true;
       // Dragging moves a card but cannot size it: only one step sets sizes.
       const unsized = this.path === 'drag' && [...p.targets.values()].some(t => t.w !== undefined) ? ' Power BI did not take the one-step move, so the tables were dragged and laid out at their own sizes (a drag cannot size a card).' : '';
@@ -12775,7 +12825,8 @@ LR"PBT( sizes, until a style or setting changes.
       else { this.status = `Put ${r.moved} tables back where they were.${this.unsizedRan ? ' Card sizes stay as they are: Power BI did not take the one-step move, and a drag cannot size a card.' : ''}`; this.last = null; }
     } finally { this.busy = false; this.redraw(); }
   },
-  redraw() { this.drawGhosts(); if (pbt.notes) { pbt.notes.sig = ''; pbt.notes.draw(); } },
+  redraw() { this.drawGhosts(); if (pbt.notes)PBT"
+LR"PBT() { pbt.notes.sig = ''; pbt.notes.draw(); } },
 
   // How many drawings (page/42-notes.js) move with their tables: text and shapes whose table
   // moves, groups holding a table that moves, and notes on a table that moves, on this layout.
@@ -12799,8 +12850,7 @@ LR"PBT( sizes, until a style or setting changes.
     const style = q ? q.style : arStyle(this.style);
     const chips = el('div', { class: 'pbt-nt-row', role: 'radiogroup', 'aria-label': 'Style' }, ...Object.entries(AR_STYLES).map(([k, v]) => {
       const b = btn(v, () => { this.style = k; this.status = ''; this.applyTol = 0; this.sizeOff = false; this.redraw(); },
-        { ae: 'Analytic Endeavors middle-out\nFacts in one column in the middle, dimensions spreading out to both sides by level, the calendar on top of the facts with any table that hangs off it beside it, then to the right the measures tables in a column of their own and the tables on their own in a square grid, all one size. Align tables lines each table up with what it links to. With Fit to screen on, a big model (20 tables or more) taller than the diagram gets a spine instead: Date and the dimensions 3 or more facts share down the middle, the facts on both sides with their own dimensions outside them.', star: 'Star\nFacts in the middle, dimensions on a ring around them, deeper ones farther out, the measures tables and a grid of tables on their own to the right. With Fit to screen on, a big model (20 tables or more) folds its facts into a block and widens the ring to fit the diagram shape.', flow: 'Left to right\nFilters flow left to right: the farthest dimensions on the left, the facts on the right, then the measures tables and a grid of tables on their own. With Fit to screen on, a big model (20 tables or more) taller than the diagram folds its long columns into more columns beside them, to fit the diagram shape.', rtl: 'Right to left\nLeft to right mirrored: filters flow right to left, the farthest dimensions on the right, the facts on the left, the measures tables and a grid of tables on their own left of them. With Fit to screen on, a big model (20 tables or more) taller than the diagram folds its long columns into more columns beside them, to fit the diagram shape.', down: 'Top to bottom\nFilters flow downward: the farthest )PBT"
-LR"PBT(dimensions in the top row, each level in a row below, the facts at the bottom, the measures tables and the tables on their own below them. With Fit to screen on, a big model (20 tables or more) wider than the diagram folds its long rows into more rows, to fit the diagram shape.' }[k],
+        { ae: 'Analytic Endeavors middle-out\nFacts in one column in the middle, dimensions spreading out to both sides by level, the calendar on top of the facts with any table that hangs off it beside it, then to the right the measures tables in a column of their own and the tables on their own in a square grid, all one size. Align tables lines each table up with what it links to. With Fit to screen on, a big model (20 tables or more) taller than the diagram gets a spine instead: Date and the dimensions 3 or more facts share down the middle, the facts on both sides with their own dimensions outside them.', star: 'Star\nFacts in the middle, dimensions on a ring around them, deeper ones farther out, the measures tables and a grid of tables on their own to the right. With Fit to screen on, a big model (20 tables or more) folds its facts into a block and widens the ring to fit the diagram shape.', flow: 'Left to right\nFilters flow left to right: the farthest dimensions on the left, the facts on the right, then the measures tables and a grid of tables on their own. With Fit to screen on, a big model (20 tables or more) taller than the diagram folds its long columns into more columns beside them, to fit the diagram shape.', rtl: 'Right to left\nLeft to right mirrored: filters flow right to left, the farthest dimensions on the right, the facts on the left, the measures tables and a grid of tables on their own left of them. With Fit to screen on, a big model (20 tables or more) taller than the diagram folds its long columns into more columns beside them, to fit the diagram shape.', down: 'Top to bottom\nFilters flow downward: the farthest dimensions in the top row, each level in a row below, the facts at the bottom, the measures tables and the tables on their own below them. With Fit to screen on, a big model (20 tables or more) wider than the diagram folds its long rows into more rows, to fit the diagram shape.' }[k],
         style === k ? 'pbt-nt-on' : '');
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(style === k)); b.dataset.style = k;
       if (this.busy) b.disabled = true;
@@ -12824,7 +12874,8 @@ LR"PBT(dimensions in the top row, each level in a row below, the facts at the bo
     const on = this.showMoves;
     const show = pbt.tip(el('button', { type: 'button', class: 'pbt-ar-show', role: 'checkbox', 'aria-checked': String(on), dataset: { show: '' }, onclick: e => { e.stopPropagation(); this.showMoves = !on; this.redraw(); } },
       el('span', { class: 'pbt-ar-box', 'aria-hidden': 'true' }), el('span', { text: 'Show moves' })), 'Show moves\nKeeps the diagram in view while Apply or Put back moves the tables, so you can watch them move. Off, the diagram is covered with the progress until they are done, which is faster.');
-    // Fit to screen, the same checkbox: on, a big layout folds to the diagram's shape.
+    // Fit to screen)PBT"
+LR"PBT(, the same checkbox: on, a big layout folds to the diagram's shape.
     const fit = this.fit;
     const fitBox = pbt.tip(el('button', { type: 'button', class: 'pbt-ar-show', role: 'checkbox', 'aria-checked': String(fit), dataset: { fit: '' }, onclick: e => { e.stopPropagation(); this.fit = !fit; this.status = ''; this.applyTol = 0; this.sizeOff = false; this.redraw(); } },
       el('span', { class: 'pbt-ar-box', 'aria-hidden': 'true' }), el('span', { text: 'Fit to screen' })), `Fit to screen\nOn, a layout of ${AR_FOLD_TABLES} tables or more folds to the diagram's shape, so Fit to page shows every table at a readable zoom. Off, every style keeps its natural shape and the diagram scrolls. A smaller layout is the same either way.`);
@@ -12850,8 +12901,7 @@ LR"PBT(dimensions in the top row, each level in a row below, the facts at the bo
   // Life cycle.
   start() {
     pbt.hotkey('o', 'Arrange tables', () => pbt.notes && pbt.notes.toggleMode('arrange'), {
-      id: 'arrange', tool: true, active: () => !!(pbt.notes && pbt.notes.isModel && pbt.notes.mode === 'arrange'), note: ')PBT"
-LR"PBT(in Model view',
+      id: 'arrange', tool: true, active: () => !!(pbt.notes && pbt.notes.isModel && pbt.notes.mode === 'arrange'), note: 'in Model view',
       desc: 'In Model view: lays out the tables of the open layout tab (Analytic Endeavors middle-out, Star, Left to right, Right to left, or Top to bottom), dragging each one as you would.',
       tip: 'Arrange tables\nCtrl+Alt+O switches the Model view diagram to Arrange and back to View (Esc returns to View too). Dashed outlines show where each table goes; Apply moves them.',
     });
@@ -12892,7 +12942,8 @@ const CV_NAMES = { built: 'As built', deuteranopia: 'Deuteranopia', protanopia: 
 // Machado, Oliveira and Fernandes (2009), severity 1.0, on linear RGB. "No color" is the
 // luminance of linear RGB (Rec. 709 weights) in all three channels.
 const CV_MATRIX = {
-  protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, )PBT"
+LR"PBT(-0.048116, 1.051998]],
   deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
   tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
   achromatopsia: [[0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722]],
@@ -12957,8 +13008,7 @@ const colorvision = {
     if (both) { dh = h2 - h1; if (dh > 180) dh -= 360; else if (dh < -180) dh += 360; }
     const dL = L2 - L1, dC = C2 - C1, dH = 2 * Math.sqrt(C1 * C2) * Math.sin(dh / 2 * rad);
     const Lb = (L1 + L2) / 2, Cp = (C1 + C2) / 2;
-    let )PBT"
-LR"PBT(hb = h1 + h2;
+    let hb = h1 + h2;
     if (both) hb = Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : h1 + h2 < 360 ? (h1 + h2 + 360) / 2 : (h1 + h2 - 360) / 2;
     const T = 1 - 0.17 * Math.cos((hb - 30) * rad) + 0.24 * Math.cos(2 * hb * rad) + 0.32 * Math.cos((3 * hb + 6) * rad) - 0.2 * Math.cos((4 * hb - 63) * rad);
     const dTheta = 30 * Math.exp(-(((hb - 275) / 25) ** 2));
@@ -12997,7 +13047,8 @@ LR"PBT(hb = h1 + h2;
       const k = key(cand.hex);
       if (seen.has(k)) continue;
       seen.add(k);
-      if (this.de(cand.hex, target) < CV_APART) continue;
+      if (this.de(cand.hex,)PBT"
+LR"PBT( target) < CV_APART) continue;
       let score = Infinity;
       for (const o of others) for (const t of CV_TYPES) score = Math.min(score, this.de(cand.hex, o, t));
       if (score < CV_APART) continue;
@@ -13058,8 +13109,7 @@ LR"PBT(hb = h1 + h2;
     if (row.canvas) {
       rows.push(line('dist', 'This visual is drawn on a canvas, so its colors cannot be read. Check it by eye with Simulate the whole page.'));
     } else if (row.colors.length < 2) {
-      rows.push(line('ok', row.colors.length ? `One color (${row.colors[0].toUpperCase()}); nothing to tell apart.` : 'No series or )PBT"
-LR"PBT(category colors; nothing to tell apart.'));
+      rows.push(line('ok', row.colors.length ? `One color (${row.colors[0].toUpperCase()}); nothing to tell apart.` : 'No series or category colors; nothing to tell apart.'));
     } else {
       // The visual's colors in each view, labeled alike when some pair is hard to tell apart there.
       rows.push(el('div', { class: 'pbt-cv-sims' }, ...['built', ...CV_TYPES].map(t => {
@@ -13089,7 +13139,8 @@ LR"PBT(category colors; nothing to tell apart.'));
           }
         } else rows.push(line('grid', 'No theme or color-blind-safe color stays apart from the others here. Add another cue: data labels, patterns or markers, or direct labels instead of a legend.'));
       } else rows.push(line('ok', 'Every pair stays apart for deuteranopia, protanopia and tritanopia.'));
-      if (row.total > row.colors.length) rows.push(line('dist', `Compared the ${row.colors.length} most used of ${row.total} colors.`));
+      if (row.total > row.colors.length) rows.push(line('dist', `Compared the ${row.colors.length} most used of ${row.total)PBT"
+LR"PBT(} colors.`));
     }
     const acts = [];
     const btn = (text, tip, run, cls = '') => pbt.tip(el('button', { class: `pbt-mc-btn pbt-cv-btn ${cls}`.trim(), text, onclick: e => { e.stopPropagation(); run(); } }), tip);
@@ -13119,8 +13170,7 @@ LR"PBT(category colors; nothing to tell apart.'));
       unread ? item('dist', unread, 'not read', 'Drawn on a canvas\nTheir colors cannot be read; use Simulate page to check them by eye.') : null,
       passes.fine,
       el('span', { class: 'pbt-strip-seg' }, el('span', { class: 'pbt-strip-label', text: 'Simulate', dataset: { opt: '' } }),
-        ...['deuteranopia', 'protanopia', 'tritanopia', 'achromatopsia'].map(t => button({ class: `pbt-strip-grid pbt-cv-type${t === type ? ' pbt-on' : ''}`, text: CV_NAMES[t], dataset: )PBT"
-LR"PBT({ type: t }, 'aria-pressed': String(t === type) },
+        ...['deuteranopia', 'protanopia', 'tritanopia', 'achromatopsia'].map(t => button({ class: `pbt-strip-grid pbt-cv-type${t === type ? ' pbt-on' : ''}`, text: CV_NAMES[t], dataset: { type: t }, 'aria-pressed': String(t === type) },
           () => { pbt.ui.set('colorvision.type', t); this.applySim(); this.sig = ''; this.draw(false); },
           `${CV_NAMES[t]}\n${{ deuteranopia: 'No green-sensitive cones: reds, greens and browns run together.', protanopia: 'No red-sensitive cones: reds look dark, and run into greens.', tritanopia: 'No blue-sensitive cones: blues run into greens, purples into reds.', achromatopsia: 'No color at all: only lightness tells colors apart.' }[t]}`))),
       button({ class: `pbt-strip-switch pbt-cv-simswitch${this.sim ? ' pbt-on' : ''}`, role: 'switch', 'aria-checked': String(this.sim) }, () => (this.sim ? this.showOriginal() : this.simulatePage(type)),
@@ -13147,7 +13197,8 @@ LR"PBT({ type: t }, 'aria-pressed': String(t === type) },
     if (g.da !== this.watched) { this.recolor.disconnect(); this.recolor.observe(g.da, pbt.colors.paintWatch); this.watched = g.da; }
     this.applySim(g);
     const sig = JSON.stringify([g.rect.left, g.rect.top, g.rect.width, g.rect.height, pbt.passes(), this.type(), this.sim, pbt.stripOrder.filter(n => (pbt.stripTools()[n] || {}).on),
-      res.rows.map(r => [r.v.x, r.v.y, r.v.w, r.v.h, r.colors, r.canvas])]);
+      res.rows.map(r => [r.v.x, r.v.y, r.v.w, r.v.h, r.)PBT"
+LR"PBT(colors, r.canvas])]);
     if (sig === this.sig && this.host && this.host.isConnected) return;
     this.sig = sig;
     this.result = res;
@@ -13208,8 +13259,7 @@ LR"PBT({ type: t }, 'aria-pressed': String(t === type) },
       defs.append(f);
       document.body.append(defs);
     }
-    con)PBT"
-LR"PBT(st values = this.matrixValues(this.type());
+    const values = this.matrixValues(this.type());
     const m = defs.querySelector('feColorMatrix');
     if (m.getAttribute('values') !== values) m.setAttribute('values', values);
     da.classList.add('pbt-cv-sim-on');
@@ -13253,7 +13303,8 @@ LR"PBT(st values = this.matrixValues(this.type());
       if (!pane) { why = 'the Visualizations pane is closed; open it and try again'; return false; }
       const fmt = [...pane.querySelectorAll('[role="tab"]')].find(t => t.getAttribute('aria-label') === 'Format visual');
       if (fmt && fmt.getAttribute('aria-selected') !== 'true') { fmt.click(); await fwait(() => fmt.getAttribute('aria-selected') === 'true', 1500); }
-      const visualTab = await fwait(() => !alive() || [...document.querySelectorAll('.visualizationPane [role="tab"]')].find(t => t.textContent.trim() === 'Visual'), 1500);
+      const visualTab = await fwait(() => !alive() || [...document.querySelecto)PBT"
+LR"PBT(rAll('.visualizationPane [role="tab"]')].find(t => t.textContent.trim() === 'Visual'), 1500);
       if (!alive()) return false;
       if (visualTab && visualTab !== true && visualTab.getAttribute('aria-selected') !== 'true') { visualTab.click(); await fwait(() => visualTab.getAttribute('aria-selected') === 'true', 1500); }
       const card = await fwait(() => !alive() || this.colorsCard(), 2000);
@@ -13307,8 +13358,7 @@ pbt.module(colorvision);
 
 // ---- 45-pagenav.js ----
 // The page list (a right-click on Power BI's page arrows, or Ctrl+Alt+P) and the First page /
-// Last pag)PBT"
-LR"PBT(e buttons, in Report view only.
+// Last page buttons, in Report view only.
 // A right-click on the arrows at the start of the page tab bar opens our list where Power BI opens
 // its own, at about its size: a search box with the focus in it, the pages in report order (the
 // open one checked, hidden ones tagged, each with its place), First page and Last page at the foot.
@@ -13356,7 +13406,8 @@ const pagenav = {
   async go(i) {
     const li = this.tabs()[i];
     if (!li) return false;
-    if (li.classList.contains('selected')) return true;
+    if )PBT"
+LR"PBT((li.classList.contains('selected')) return true;
     try { li.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch {}
     (li.querySelector('[role="tab"]') || li).click();
     for (let k = 0; k < 40; k++) {
@@ -13403,8 +13454,7 @@ const pagenav = {
       el('div', { class: 'pbt-pn-endrow' }, end('\u00ab First page', 'First page', () => this.jump(0)), end('Last page \u00bb', 'Last page', () => this.jump(-1))),
       el('div', { class: 'pbt-pn-foot' }, key('\u2191\u2193'), el('span', { text: 'move' }), key('Enter'), el('span', { text: 'go' }), key('Esc'), el('span', { text: 'close' })));
     // Keys typed here stay here: Power BI must not read them as its own shortcuts.
-    for (const t of )PBT"
-LR"PBT(['keydown', 'keyup', 'keypress']) this.box.addEventListener(t, e => { if (!(e.ctrlKey && e.altKey)) e.stopPropagation(); });
+    for (const t of ['keydown', 'keyup', 'keypress']) this.box.addEventListener(t, e => { if (!(e.ctrlKey && e.altKey)) e.stopPropagation(); });
     this.box.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
     this.input.addEventListener('keydown', e => this.key(e));
     // Esc on the First or Last page buttons closes the list too (the input handles its own Esc first).
@@ -13452,7 +13502,8 @@ LR"PBT(['keydown', 'keyup', 'keypress']) this.box.addEventListener(t, e => { if 
     this.sel = Math.max(0, Math.min(this.sel, this.rows.length - 1));
     this.count.textContent = q ? `${this.rows.length} of ${n}` : `${n} page${n === 1 ? '' : 's'}`;
     this.list.replaceChildren(...this.rows.map((p, k) => {
-      const name = p.at ? [p.name.slice(0, p.at[0]), el('mark', { text: p.name.slice(p.at[0], p.at[1]) }), p.name.slice(p.at[1])].filter(x => x !== '') : [p.name];
+      const name = p.at ? [p.name.slice(0, p.at[0]), el()PBT"
+LR"PBT('mark', { text: p.name.slice(p.at[0], p.at[1]) }), p.name.slice(p.at[1])].filter(x => x !== '') : [p.name];
       return el('li', { class: `pbt-pn-row${k === this.sel ? ' pbt-pn-sel' : ''}${p.selected ? ' pbt-pn-here' : ''}${p.hidden ? ' pbt-pn-hid' : ''}`, role: 'option', id: `pbt-pn-o${k}`, 'aria-selected': String(k === this.sel), 'aria-current': p.selected ? 'page' : null, dataset: { i: String(p.i) },
         onpointerdown: e => { e.preventDefault(); e.stopPropagation(); },
         onclick: e => { e.stopPropagation(); this.sel = k; this.enter(); } },
@@ -13505,8 +13556,7 @@ LR"PBT(['keydown', 'keyup', 'keypress']) this.box.addEventListener(t, e => { if 
     if (!this.isReport()) return;
     const ctrl = document.querySelector('.carouselControl');
     if (!ctrl) return;
-    if (this.ends && this.ends.isConnected && t)PBT"
-LR"PBT(his.ends.parentElement === ctrl) return this.syncEnds();
+    if (this.ends && this.ends.isConnected && this.ends.parentElement === ctrl) return this.syncEnds();
     // Our own container shares Power BI's class (for its look), so a leftover one is removed first
     // and Power BI's container is looked up without it.
     ctrl.querySelectorAll(':scope > .pbt-pn-ends').forEach(n => n.remove());
@@ -13546,7 +13596,8 @@ LR"PBT(his.ends.parentElement === ctrl) return this.syncEnds();
     if (!this.isReport()) return;
     this.ensureEnds();
     // The open list follows a page added, renamed, hidden or opened meanwhile (and only then).
-    pbt.watch(() => { this.ensureEnds(); if (this.box && this.sig() !== this.shownSig) this.render(); });
+    pbt.watch(() => { this.ensureEnds(); if (this.box && this.sig() !== this.shownSig) this.r)PBT"
+LR"PBT(ender(); });
     // A press outside the box closes it; so does the window losing its size.
     pbt.on(document, 'pointerdown', e => { if (this.box && e.isTrusted && !this.box.contains(e.target)) this.close('a press outside'); }, true);
     pbt.on(window, 'resize', () => { if (this.box) this.close('the window was resized'); });
@@ -13603,8 +13654,7 @@ const theme = {
       if (/^#[0-9a-f]{3,8}$/i.test(s)) { const h = s.length === 4 ? '#' + [...s.slice(1)].map(c => c + c).join('') : s.slice(0, 7); return h.toUpperCase(); }
       return s.replace(/^['"]|['"]$/g, '').split(',')[0].trim().toLowerCase();
     }
-    if (typeof v === 'number') return Math.)PBT"
-LR"PBT(round(v * 100) / 100;
+    if (typeof v === 'number') return Math.round(v * 100) / 100;
     return v;
   },
   same(a, b) { return JSON.stringify(this.norm(a)) === JSON.stringify(this.norm(b)); },
@@ -13654,7 +13704,8 @@ LR"PBT(round(v * 100) / 100;
       tally.set(k, m);
     }
     const out = new Map();
-    for (const f of files) {
+    for (c)PBT"
+LR"PBT(onst f of files) {
       const rows = [];
       for (const [k, v] of props(f)) {
         const want = this.themeValue(t, f.type, k);
@@ -13708,8 +13759,7 @@ LR"PBT(round(v * 100) / 100;
       if (n / have.length < 0.6) continue;
       for (const x of have) if (JSON.stringify(this.norm(x.d[k])) !== top) out.get(x.v).push({ kind: 'page', key: k, label: label(k), value: x.d[k], want: JSON.parse(top), note: `${n} of ${have.length} visuals on the page` });
     }
-   )PBT"
-LR"PBT( return out;
+    return out;
   },
 
   // ---- reading the page ----
@@ -13753,7 +13803,8 @@ LR"PBT( return out;
   // and for a visual not in the saved files, green for a pass.
   verdict(row, res = this.result) {
     const f = this.findings(row, res), th = f.filter(i => i.kind !== 'page').length, pg = f.length - th;
-    const differ = (n, what) => `${n} differ${n === 1 ? 's' : ''} from ${what}`;
+    const differ = (n, what) => `)PBT"
+LR"PBT(${n} differ${n === 1 ? 's' : ''} from ${what}`;
     if (th) return { sev: 'warn', text: pg ? `${differ(th, 'theme')} \u00b7 ${pg} from page` : differ(th, 'theme') };
     if (pg) return { sev: 'info', text: differ(pg, 'the page') };
     if (row.missing) return { sev: 'info', text: 'Not saved' };
@@ -13797,8 +13848,7 @@ LR"PBT( return out;
     };
     const line0 = (i, n) => el('div', { class: 'pbt-card-row' },
       n ? pbt.pinNum(n) : el('span', { class: `pbt-card-dot pbt-dot-${dot[i.kind]}` }),
-      el('span', { text: i.kind === 'palette' ? `${i.label} ${this.fmt(i.value)}: ${i.note}.` : i.kind === 'info' ? `${i.label}: ${this.fmt(i.value)} (${i.note})` : `${i.label}: ${this.fmt(i.value)} here, ${i.kind === 'theme' ? 'theme' : 'most'} ${this.fmt(i.want)}${i.ki)PBT"
-LR"PBT(nd === 'page' ? ` (${i.note})` : ''}` }),
+      el('span', { text: i.kind === 'palette' ? `${i.label} ${this.fmt(i.value)}: ${i.note}.` : i.kind === 'info' ? `${i.label}: ${this.fmt(i.value)} (${i.note})` : `${i.label}: ${this.fmt(i.value)} here, ${i.kind === 'theme' ? 'theme' : 'most'} ${this.fmt(i.want)}${i.kind === 'page' ? ` (${i.note})` : ''}` }),
       i.kind === 'theme' || i.kind === 'page' ? el('span', { class: 'pbt-card-fix', text: `\u2192 ${this.fmt(i.want)}`, 'aria-label': `${i.kind === 'theme' ? 'Theme value' : 'Most of the page'}: ${this.fmt(i.want)}` }) : el('span', { class: 'pbt-card-fix' }));
     const rows = off.map((i, n) => line(i, n + 1));
     // The blue values are named in the heading, not in tooltips of their own: the card shows while
@@ -13820,7 +13870,8 @@ LR"PBT(nd === 'page' ? ` (${i.note})` : ''}` }),
         ['Differ from theme', n.theme, 'theme', 'settings that differ from the theme'],
         ['Off palette', n.palette, 'palette', 'colors here that are not theme colors'],
         ['Differ from page', n.page, 'page', 'settings unlike most visuals on the page (information)'],
-        ['Set on this visual', n.info + off.length + quiet.length, 'set', 'formatting set on the visual itself'],
+        ['Set on this visual', n.info + off.length + quiet.l)PBT"
+LR"PBT(ength, 'set', 'formatting set on the visual itself'],
       ].map(([k, x, cat, note]) => el('div', { dataset: { cat } }, el('small', { text: k }), el('strong', { text: String(x) }), el('span', { class: 'pbt-card-kpi-note', text: note })))),
       el('div', { class: 'pbt-card-rows' }, ...rows,
         ...(quiet.length ? [el('div', { class: 'pbt-card-sub', dataset: { cat: 'page set' }, text: 'Differs from most of the page (information)' }), ...quiet.map(i => line(i, 0))] : []),
@@ -13869,8 +13920,7 @@ LR"PBT(nd === 'page' ? ` (${i.note})` : ''}` }),
     for (const r of res.rows) for (const l of new Set(this.findings(r, res).map(i => i.label))) counts.set(l, (counts.get(l) || 0) + 1);
     // The setting most often off fits the strip; the tooltip lists up to six with their counts.
     const order = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    const ranked = order.map(([k, n]) => `${k} (${n} visual${n === 1 ? '' )PBT"
-LR"PBT(: 's'})`);
+    const ranked = order.map(([k, n]) => `${k} (${n} visual${n === 1 ? '' : 's'})`);
     const top = order.length ? order[0][0] : '';
     // The page outliers' switch, with a theme file only (without one the page is the check).
     const pageOn = this.pageShown(res);
@@ -13886,7 +13936,8 @@ LR"PBT(: 's'})`);
     const passes = pbt.passItems(res.rows.filter(r => !this.reportable(r, res)).length, res.rows.length, `Nothing set differently from ${this.against(res)}.`);
     const bar = el('div', { class: 'pbt-qa-strip pbt-th-strip' },
       item('grid', `${offRows.length} of ${res.rows.length}`, pageOnly ? 'differ from the page' : 'differ from theme', `Visuals that differ from ${pageOnly ? 'most of the page' : 'the theme file'}\nHover a visual's badge for the list.`),
-      item('dist', null, res.mode === 'file' && res.hasTheme ? `theme: ${res.source}` : 'page majority', res.mode === 'file' && res.hasTheme ? 'Compared with the report theme in the saved files\nSave the report to check recent changes.' : res.mode === 'file' ? 'No theme file (the report uses Power BI\'s built-in theme), so visuals are compared with the rest of the page.' : 'No project folder, so visuals are compared with most of the page\nSet the report project folder to check against the theme.'),
+      item('dist', null, res.mode === 'file' && res.hasTheme ? `theme: ${res.source}` : 'page majority', res.mode === 'file' && res.hasTheme ? 'Compared with the report theme in the saved files\nSave the report to check recent changes.' : res.mode === 'file' ? 'No theme file (the report uses Power BI\'s built-in theme), so visuals are compared with the rest of the page.' : 'No project folder, so visuals are compared with most of the page\nSet t)PBT"
+LR"PBT(he report project folder to check against the theme.'),
       topItem,
       passes.fine,
       pageSw,
@@ -13946,8 +13997,7 @@ const CT_LARGE_PX = 24, CT_LARGE_BOLD_PX = 18.66;
 const CT_SHAPES = /^(rect|path|circle|ellipse|polygon|polyline|line)$/i;
 // Power BI's clearCatcher: an invisible rect over a plot that takes its clicks.
 const CT_CATCHER = /clearCatcher/;
-// Elements read per visual; a larger one (a long table) is checked in part and says so)PBT"
-LR"PBT(.
+// Elements read per visual; a larger one (a long table) is checked in part and says so.
 const CT_NODES = 20000;
 // Elements the palette scan reads per visual.
 const CO_NODES = 4000;
@@ -13992,7 +14042,8 @@ const colors = {
   composite(layers) {
     if (!layers.length) return { r: 255, g: 255, b: 255, a: 1 };
     let out = { ...layers[0], a: 1 };
-    for (const l of layers.slice(1)) out = { r: l.r * l.a + out.r * (1 - l.a), g: l.g * l.a + out.g * (1 - l.a), b: l.b * l.a + out.b * (1 - l.a), a: 1 };
+    for (const l of layers.slice(1)) out = { r: l.r * l.a + out.r * (1 - l.a), g:)PBT"
+LR"PBT( l.g * l.a + out.g * (1 - l.a), b: l.b * l.a + out.b * (1 - l.a), a: 1 };
     return out;
   },
   isLarge(px, weight) { return px >= CT_LARGE_PX || (px >= CT_LARGE_BOLD_PX && weight >= 700); },
@@ -14045,8 +14096,7 @@ const colors = {
       if (!found.has(key)) { found.set(key, new Set()); els.set(key, []); counts.set(key, 0); }
       found.get(key).add(where);
       counts.set(key, counts.get(key) + 1);
-      if (node && els.get(key))PBT"
-LR"PBT(.length < 40) els.get(key).push(node);
+      if (node && els.get(key).length < 40) els.get(key).push(node);
     };
     const state = new Map([[el, 1]]); // element -> opacity, 0 when left out or not drawn
     const nodes = el.querySelectorAll('*');
@@ -14091,7 +14141,8 @@ LR"PBT(.length < 40) els.get(key).push(node);
 
   // ---- reading the page for contrast ----
   // One painted color over another, both possibly see-through (source over).
-  over(top, bottom) {
+ )PBT"
+LR"PBT( over(top, bottom) {
     const a = top.a + bottom.a * (1 - top.a);
     if (a <= 0) return { r: 0, g: 0, b: 0, a: 0 };
     const ch = k => (top[k] * top.a + bottom[k] * bottom.a * (1 - top.a)) / a;
@@ -14149,8 +14200,7 @@ LR"PBT(.length < 40) els.get(key).push(node);
         c = pbt.color.parse(paint);
         a = paint === cs.stroke && inStroke && !inFill ? ctNum(cs.strokeOpacity, 1) : ctNum(cs.fillOpacity, 1);
       } else {
-        if (tag === 'img' || tag ===)PBT"
-LR"PBT( 'canvas' || tag === 'video' || (cs.backgroundImage && cs.backgroundImage !== 'none')) return { image: true };
+        if (tag === 'img' || tag === 'canvas' || tag === 'video' || (cs.backgroundImage && cs.backgroundImage !== 'none')) return { image: true };
         c = pbt.color.parse(cs.backgroundColor);
       }
       if (!c) continue;
@@ -14199,7 +14249,8 @@ LR"PBT( 'canvas' || tag === 'video' || (cs.backgroundImage && cs.backgroundImage
   // What a chart's marks are called, from the visual's type and the shape.
   markRole(v, n, count) {
     const k = String(v.kind || '').toLowerCase(), many = count !== 1;
-    const name = /column/.test(k) ? 'column' : /bar/.test(k) ? 'bar' : /area/.test(k) ? 'area' : /line/.test(k) ? 'line' : /scatter|point|bubble/.test(k) ? 'point' : /pie|donut/.test(k) ? 'slice' : /map/.test(k) ? 'shape' : 'shape';
+    const name = /column/.test(k) ? 'column' : /bar/)PBT"
+LR"PBT(.test(k) ? 'bar' : /area/.test(k) ? 'area' : /line/.test(k) ? 'line' : /scatter|point|bubble/.test(k) ? 'point' : /pie|donut/.test(k) ? 'slice' : /map/.test(k) ? 'shape' : 'shape';
     return `${count} ${name}${many ? 's' : ''}`;
   },
   clampTo(r, vr) {
@@ -14241,8 +14292,7 @@ LR"PBT( 'canvas' || tag === 'video' || (cs.backgroundImage && cs.backgroundImage
     return { items, truncated: nodes.length > CT_NODES };
   },
   // Chart marks: SVG shapes with a fill or a stroke, of some size, outside axes, gridlines, the
-  // legend and labels; one entry per color, against what)PBT"
-LR"PBT( is behind the largest visible mark of it.
+  // legend and labels; one entry per color, against what is behind the largest visible mark of it.
   // A shape covering most of its plot is the plot's background, not a mark.
   marks(v, g) {
     const vr = v.el.getBoundingClientRect(), stop = v.el.parentElement, s2 = (g.scale || 1) ** 2, byColor = new Map(), all = new Set();
@@ -14276,7 +14326,8 @@ LR"PBT( is behind the largest visible mark of it.
       const back = this.behind(cx, cy, e => all.has(e), stop, null);
       if (back.image || back.unseen) { items.push({ kind: 'mark', text: key, skip: back.image ? 'image' : 'unseen' }); continue; }
       const { fg, bg } = this.paint({ ...pick.c, a: pick.a }, back.layers);
-      items.push({ kind: 'mark', text: key, fg, bg, large: false, role: this.markRole(v, pick.n, shapes.length), els: shapes.map(x => x.n) });
+      items.push({ kind: 'mark', text: key, fg, bg, large: false, role: this.markRole(v)PBT"
+LR"PBT(, pick.n, shapes.length), els: shapes.map(x => x.n) });
     }
     return { items };
   },
@@ -14339,8 +14390,7 @@ LR"PBT( is behind the largest visible mark of it.
   // shared severity classes every check tool's badges use.
   tone(row, cfg) {
     if (this.fails(row).length) return 'bad';
-    if (row.off.l)PBT"
-LR"PBT(ength || row.fontsOff.length) return 'warn';
+    if (row.off.length || row.fontsOff.length) return 'warn';
     return this.label(row, cfg) === '\u2713 colors' ? 'ok' : 'none';
   },
   highlight(row) {
@@ -14371,7 +14421,8 @@ LR"PBT(ength || row.fontsOff.length) return 'warn';
     for (const { hex: h, n } of off) {
       const near = this.nearest(h);
       const nearC = near && pbt.color.parse(near);
-      rows.push(el('div', { class: 'pbt-card-row', dataset: { cat: 'off' } }, pbt.pinNum(n),
+      rows.push(el('div', { class: 'pbt-card-row', dataset:)PBT"
+LR"PBT( { cat: 'off' } }, pbt.pinNum(n),
         el('span', { class: 'pbt-ct-pair' }, this.swatch(pbt.color.parse(h)), el('span', { text: `${h} as ${[...row.colors.get(h)].join(' and ')}` })),
         // The nearest palette color as a swatch too, so the two can be compared at a glance.
         el('span', { class: 'pbt-card-fix' }, ...(near ? [nearC ? this.swatch(nearC) : null, ` nearest ${near}`] : []))));
@@ -14403,8 +14454,7 @@ LR"PBT(ength || row.fontsOff.length) return 'warn';
     const swallow = e => { e.stopPropagation(); e.preventDefault(); };
     const button = (attrs, run, tip) => pbt.tip(el('button', { ...attrs, onpointerdown: swallow, onclick: e => { e.stopPropagation(); run(); } }), tip);
     const item = (cls, n, text, tip) => pbt.tip(el('span', { class: 'pbt-strip-item', dataset: { count: cls } }, el('span', { class: `pbt-card-dot pbt-dot-${cls}` }), n != null ? el('b', { text: String(n) }) : null, el('span', { text })), tip);
-    const passes = pbt.passItems(res.rows.filter(r => !this.reportable(r)).length, res.rows.length, `Nothing below ${cfg.level} and every color on the palette. Cards say when a visual )PBT"
-LR"PBT(was checked only in part.`);
+    const passes = pbt.passItems(res.rows.filter(r => !this.reportable(r)).length, res.rows.length, `Nothing below ${cfg.level} and every color on the palette. Cards say when a visual was checked only in part.`);
     const set = (k, val) => { pbt.cfg.contrast = { ...cfg, [k]: val }; pbt.save(); this.sig = ''; this.draw(false); };
     const pal = this.palette();
     // The counts are of pairs and colors, so the visuals they fall in are named beside them.
@@ -14422,7 +14472,8 @@ LR"PBT(was checked only in part.`);
       button({ class: 'pbt-strip-help', text: '?' }, () => { if (pbt.help) { pbt.help.close(); pbt.help.open(); pbt.help.show('colors'); } }, 'How Colors works\nOpens the help page at Colors.'));
     // The switch's track, then its words (built here so the button keeps one tooltip).
     bar.querySelector('.pbt-strip-switch').append(el('span', { class: 'pbt-switch-track' }), el('span', { text: 'bars, lines and points' }));
-    // On a narrow dock the palette's name and the "level" label give way first (pbt.dock.place).
+  )PBT"
+LR"PBT(  // On a narrow dock the palette's name and the "level" label give way first (pbt.dock.place).
     bar.querySelector('[data-count="vis"]').dataset.opt = '';
     bar.querySelector('.pbt-strip-label').dataset.opt = '';
     pbt.placeStrip(bar, 'colors', g);
@@ -14467,8 +14518,7 @@ LR"PBT(was checked only in part.`);
           onpointerenter: () => pbt.pinpoint([{ els: row.els.get(hex) || [], n }]),
           // Back on the badge: its own outlines again (leaving the badge too clears them after).
           onpointerleave: () => this.highlight(row),
-        }), `${hex} (${n} on the card)\nUsed as ${[...row.colors.get(hex)].join(' a)PBT"
-LR"PBT(nd ')}; no palette color within ${tol} per channel. Outlined on the page.\nClick to copy the hex`));
+        }), `${hex} (${n} on the card)\nUsed as ${[...row.colors.get(hex)].join(' and ')}; no palette color within ${tol} per channel. Outlined on the page.\nClick to copy the hex`));
       }
       b.dataset.coVisual = v.title || v.kind;
       pbt.ownBadge(b, v);
@@ -14515,7 +14565,8 @@ LR"PBT(nd ')}; no palette color within ${tol} per channel. Outlined on the page.
     pbt.watch(() => { this.dirty = true; });
     this.recolor = this.paintObserver(() => { this.dirty = true; });
     pbt.cleanups.push(() => this.recolor.disconnect());
-    pbt.every(2000, () => { if (this.on) this.draw(false); });
+    pbt.every(2000)PBT"
+LR"PBT(, () => { if (this.on) this.draw(false); });
   },
   stop() { this.clear(); document.documentElement.classList.remove('pbt-ct-probe'); },
   // What a paint observer watches on the canvas (observe(g.da, colors.paintWatch)).
@@ -14556,8 +14607,7 @@ pbt.module(colors);
 // entry (filters.byName values, filters.byExpr items) has a "filter"; a slicer's state is the
 // filter under singleVisual.objects.merge.general. A visual with no display mode is shown.
 // Power BI drops a missing visual's entry from every bookmark when it saves (seen 2026-11-19), so a
-// stale name means the files changed o)PBT"
-LR"PBT(utside Power BI (a deleted visual folder, a merge) since.
+// stale name means the files changed outside Power BI (a deleted visual folder, a merge) since.
 // Visuals are paired with the canvas by name: each drawn container holds p#visualsLabel-<name>.
 // A visual hidden now has no container, so its outline is drawn from its saved position.
 
@@ -14616,7 +14666,8 @@ const bookmarks = {
     if (!o) return null;
     for (const general of [o.merge && o.merge.general, o.general]) {
       for (const g of [].concat(general || [])) {
-        const f = g && g.properties && g.properties.filter && g.properties.filter.filter;
+        c)PBT"
+LR"PBT(onst f = g && g.properties && g.properties.filter && g.properties.filter.filter;
         if (f) return { filter: f, property: this.propertyIn(sv.activeProjections) || this.propertyIn(f) || 'a field' };
       }
     }
@@ -14662,8 +14713,7 @@ const bookmarks = {
     for (const n of named) { const v = saved.get(n); labels[n] = v ? (v.title || this.typeWords(v.type)) : n; }
     const filters = [...this.held('report', es.filters), ...this.held('page', sec.filters)];
     const slicers = [], sorts = [], drills = [], highlights = [], spots = [], focus = [];
-    const dataOn = !o.)PBT"
-LR"PBT(suppressData;
+    const dataOn = !o.suppressData;
     for (const [name, c] of Object.entries(containers)) {
       // Selected visuals: Power BI applies the bookmark to its target visuals (and their groups' visuals) only.
       if (!inScope(name)) continue;
@@ -14700,7 +14750,8 @@ LR"PBT(suppressData;
     if (/^'.*'$/s.test(v)) return v.slice(1, -1).replace(/''/g, "'");
     return v.replace(/^(-?\d+(?:\.\d+)?)[LDM]$/, '$1');
   },
-  // The literal values in a filter or selector, as lit() shows them.
+  // The literal )PBT"
+LR"PBT(values in a filter or selector, as lit() shows them.
   literals(x, out = [], depth = 0) {
     if (!x || typeof x !== 'object' || depth > 14) return out;
     if (x.Literal && typeof x.Literal.Value === 'string') out.push(this.lit(x.Literal.Value));
@@ -14753,8 +14804,7 @@ LR"PBT(suppressData;
     const names = list => { const shown = list.slice(0, BM_ROWS).map(n => s.labels[n] || n); return `${shown.join(', ')}${list.length > BM_ROWS ? ` and ${list.length - BM_ROWS} more` : ''}`; };
     const dataOff = !s.options.data ? ' (Data off: not applied)' : '';
     const rows = [];
-    if (s.stale.length || s.missingPage) rows.push(['Missing', s.missingPage ? `its page (${s.section || 'none'}) is not in the report` : `names ${bmPlural(s.stale.length, ')PBT"
-LR"PBT(visual')} not in the report: ${s.stale.slice(0, BM_ROWS).join(', ')}`, false, true]);
+    if (s.stale.length || s.missingPage) rows.push(['Missing', s.missingPage ? `its page (${s.section || 'none'}) is not in the report` : `names ${bmPlural(s.stale.length, 'visual')} not in the report: ${s.stale.slice(0, BM_ROWS).join(', ')}`, false, true]);
     rows.push(['Opens', s.missingPage ? 'a page not in the report' : s.options.currentPage ? s.pageLabel : `stays on your page (saved on ${s.pageLabel})`]);
     rows.push(['Slicer', s.slicers.length ? s.slicers.map(x => `${x.text}, on the ${x.visual} slicer`).join('; ') + dataOff : 'none', !s.slicers.length]);
     const lv = x => x.level === 'report' ? `Report: ${x.text}` : x.level === 'page' ? `Page: ${x.text}` : `${x.visual}: ${x.text}`;
@@ -14781,7 +14831,8 @@ LR"PBT(visual')} not in the report: ${s.stale.slice(0, BM_ROWS).join(', ')}`, fa
     if (s.options.currentPage && !s.missingPage) lines.push(['o', s.pageLabel, 'Opens', s.pageLabel]);
     if (s.slicers.length) lines.push(['f', s.slicers.map(x => x.sets).join('; ') + dataOff, 'Slicer', F.Slicer]);
     if (s.filters.length) lines.push(['f', F.Filters, 'Filters', F.Filters]);
-    if (s.options.display && !s.missingPage) {
+    if (s.options.display && !s.missingPa)PBT"
+LR"PBT(ge) {
       const all = `Shows ${s.shows.length}${s.shows.length ? `: ${names(s.shows)}` : ''}. Hides ${s.hides.length}${s.hides.length ? `: ${names(s.hides)}` : ''}.`;
       lines.push(['v', s.hides.length ? `Hides ${s.hides.length}: ${names(s.hides)}` : `Shows ${bmPlural(s.shows.length, 'visual')}`, 'Visibility', all]);
     }
@@ -14826,8 +14877,7 @@ LR"PBT(visual')} not in the report: ${s.stale.slice(0, BM_ROWS).join(', ')}`, fa
     if (!v || !(v.w > 0) || !(v.h > 0)) return null;
     return { left: g.rect.left + v.x * g.scale, top: g.rect.top + v.y * g.scale, width: v.w * g.scale, height: v.h * g.scale, saved: true };
   },
-  selected() { return (this.result || []).find(s => s.name === this.sel)PBT"
-LR"PBT() || null; },
+  selected() { return (this.result || []).find(s => s.name === this.sel) || null; },
 
   // Drawing.
   card(s) {
@@ -14856,7 +14906,8 @@ LR"PBT() || null; },
     rows.push(line('dist', s.options.selected ? `Selected visuals: applies to ${bmPlural(s.options.targets.length, 'visual')} only` : 'All visuals'));
     const sev = s.stale.length ? 'bad' : 'info';
     return el('div', { class: 'pbt-card pbt-bm-card' },
-      el('header', {}, el('b', { text: s.displayName }), s.group ? el('span', { class: 'pbt-card-type', text: s.group }) : null,
+      el('header', {}, el('b', { text: s.displayName }), s.group ? el('span', { class: 'p)PBT"
+LR"PBT(bt-card-type', text: s.group }) : null,
         el('span', { class: `pbt-card-badge pbt-sev-${sev}`, text: s.stale.length ? `stale ${s.stale.length}` : this.counts(s) })),
       el('div', { class: 'pbt-card-rows' }, ...rows),
       el('footer', {}, el('span', { class: 'pbt-bm-foot', text: 'Read-only: change bookmarks in Power BI\'s Bookmarks pane (View > Bookmarks). This reflects the last save.' })));
@@ -14881,8 +14932,7 @@ LR"PBT() || null; },
       chip('Current page', !s.options.currentPage, `Current page ${s.options.currentPage ? 'on' : 'off'}\n${s.options.currentPage ? 'Applying it opens its page.' : 'Applying it stays on the page you are on.'}`),
       s.options.selected ? chip(`Selected visuals (${s.options.targets.length})`, false, 'Selected visuals\nApplies to the visuals selected when it was made, and no others.') : null));
     if (on && !here && !s.missingPage) {
-      li.appe)PBT"
-LR"PBT(nd(pbt.tip(el('button', { class: 'pbt-mc-btn pbt-bm-go', text: 'Go to its page', onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); this.goTo(s); } }),
+      li.append(pbt.tip(el('button', { class: 'pbt-mc-btn pbt-bm-go', text: 'Go to its page', onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); this.goTo(s); } }),
         `Go to its page\nOpens ${s.pageLabel} (Power BI's own page tab); the outlines show there. The bookmark is not applied.`));
     }
     return li;
@@ -14909,7 +14959,8 @@ LR"PBT(nd(pbt.tip(el('button', { class: 'pbt-mc-btn pbt-bm-go', text: 'Go to its
       pbt.tip(el('div', { class: 'pbt-bm-head', onpointerdown: e => this.drag(e), ondblclick: e => { if (e.target.closest('button')) return; pbt.ui.set('bookmarks.at', null); this.placePanel(pbt.page.geometry()); } },
         el('b', { text: 'Bookmarks' }), el('span', { class: 'pbt-bm-count', text: `${bmPlural(list.length, 'bookmark')}${stale ? ` \u00b7 ${stale} stale` : ''}` }),
         pbt.tip(el('button', { class: 'pbt-bm-fold', text: folded ? '\u25b8' : '\u25be', 'aria-expanded': String(!folded), 'aria-label': folded ? 'Show the list' : 'Fold the list', onclick: e => { e.stopPropagation(); pbt.ui.set('bookmarks.folded', !folded); this.listKey = ''; this.draw(false); } }),
-          folded ? 'Show the list\nUnfolds the bookmark list.' : 'Fold the list\nKeeps only this header, so the canvas stays clear; the outlines stay.'),
+          folded ? 'Show the list\nUnfolds the bookmark list.' : 'Fold the list\nKeeps only this header, so the canvas stays clear; the outline)PBT"
+LR"PBT(s stay.'),
         pbt.tip(el('button', { class: 'pbt-bm-close', text: '\u00d7', 'aria-label': 'Turn Bookmarks off', onclick: e => { e.stopPropagation(); if (this.on) this.toggle(); } }), 'Close\nTurns Bookmarks off (Ctrl+Alt+B).')),
       'Bookmarks\nDrag the header to move the list; double-click it to put the list back at the right of the canvas.'),
       legend, ul,
@@ -14959,8 +15010,7 @@ LR"PBT(nd(pbt.tip(el('button', { class: 'pbt-mc-btn pbt-bm-go', text: 'Go to its
     addEventListener('pointerup', up, true);
   },
   strip(g) {
-    const el = pbt.el, list = this.)PBT"
-LR"PBT(result || [];
+    const el = pbt.el, list = this.result || [];
     const swallow = e => { e.stopPropagation(); e.preventDefault(); };
     const button = (attrs, run, tip) => pbt.tip(el('button', { ...attrs, onpointerdown: swallow, onclick: e => { e.stopPropagation(); run(); } }), tip);
     const item = (cls, n, text, tip) => pbt.tip(el('span', { class: 'pbt-strip-item', dataset: { count: cls } }, el('span', { class: `pbt-card-dot pbt-dot-${cls}` }), n != null ? el('b', { text: String(n) }) : null, el('span', { text })), tip);
@@ -14997,7 +15047,8 @@ LR"PBT(result || [];
     return ok;
   },
   draw(announce) {
-    const g = pbt.page.geometry(), data = pbt.project && pbt.project.get();
+    const g = pbt.page.geometry(), data = pbt.project && pbt.project.ge)PBT"
+LR"PBT(t();
     if (!g) { this.clear(); return; }
     // Turned on outside Report view: the pane opens on the first draw in Report view.
     if (this.wantPane) {
@@ -15044,8 +15095,7 @@ LR"PBT(result || [];
     host.append(this.strip(g));
     document.body.append(host);
     if (announce) {
-      const stale = this)PBT"
-LR"PBT(.result.filter(x => x.stale.length).length;
+      const stale = this.result.filter(x => x.stale.length).length;
       pbt.toast(!data ? 'Bookmarks are read from the saved project files (.pbip); none are loaded.' : this.result.length ? `${bmPlural(this.result.length, 'bookmark')}${stale ? `, ${stale} missing a visual` : ''}. ${parts ? 'The chevron on a row in the Bookmarks pane shows what it carries.' : 'Select one to outline what it hides and shows.'}` : 'This report has no bookmarks in its saved files.',
         { title: 'Bookmarks', tone: stale ? 'bad' : 'info', ms: 5000 });
     }
@@ -15080,7 +15130,8 @@ LR"PBT(.result.filter(x => x.stale.length).length;
 
 // The inspector inside Power BI's own Bookmarks pane (View > Bookmarks; pane A of the round 2
 // mockups). Power BI's rows stay the list: clicking a name still applies the bookmark through
-// Power BI's own handler, and its rename and More options menu are untouched. The mod adds, all
+// P)PBT"
+LR"PBT(ower BI's own handler, and its rename and More options menu are untouched. The mod adds, all
 // marked data-pbt and removed by undecorate(): an i button in the pane header (its menu holds the
 // on and off switch, what a click does and the list order), a search box and a This page only
 // switch under Add and View, a chevron and facet glyphs on each row, a count on each group row,
@@ -15139,8 +15190,7 @@ Object.assign(bookmarks, {
   wantPane: false,
 
   // The one lookup for the pane's markup; null (never a throw) when any part is not there.
-  pa)PBT"
-LR"PBT(neParts() {
+  paneParts() {
     try {
       const D = this.dom, root = document.querySelector(D.pane);
       if (!root || !root.getClientRects().length) return null;
@@ -15196,7 +15246,8 @@ LR"PBT(neParts() {
     if (b && (b.getAttribute('aria-pressed') === 'true') !== open) b.click();
     if (back) back.click();
     for (let k = 0; k < 40 && !this.paneParts() === open; k++) await bmWait(50);
-    return !!this.paneParts() === open;
+ )PBT"
+LR"PBT(   return !!this.paneParts() === open;
   },
   clickMode() { return pbt.ui.get('bookmarks.click', 'apply') === 'outline' ? 'outline' : 'apply'; },
   listMode() { return pbt.ui.get('bookmarks.list', 'page') === 'pane' ? 'pane' : 'page'; },
@@ -15249,8 +15300,7 @@ LR"PBT(neParts() {
         const first = unfolded[0] || shown[0] || g.members[0];
         this.decorateGroup(row, shown.length);
         items.push({ key: byPage ? [pageIx(first), list.indexOf(first) - 0.5] : [0, dom], row, vis: unfolded.length > 0 });
-        retur)PBT"
-LR"PBT(n;
+        return;
       }
       // A row not in the saved files yet (added since the last save): at the end, hidden while filtering.
       items.push({ key: byPage ? [pages.length + 1, dom] : [0, dom], row, vis: !filtering });
@@ -15287,7 +15337,8 @@ LR"PBT(n;
     const want = open ? 'pbi-glyph-chevrondownmedium' : 'pbi-glyph-arrowright', i = chev.firstChild;
     if (!i.classList.contains(want)) { i.classList.remove('pbi-glyph-chevrondownmedium', 'pbi-glyph-arrowright'); i.classList.add(want); }
     const label = `${open ? 'Hide' : 'Show'} what ${s.displayName} does`;
-    if (chev.getAttribute('aria-label') !== label) { chev.setAttribute('aria-label', label); chev.setAttribute('aria-expanded', String(open)); }
+    if (chev.getAttribute('aria-label') !== label) { chev.setAttribute('aria-label', label); chev.setAttribute(')PBT"
+LR"PBT(aria-expanded', String(open)); }
     const k = this.kinds(s);
     let gl = row.querySelector(':scope > .pbt-bmi-gl');
     if (!gl || gl.dataset.k !== k) {
@@ -15338,8 +15389,7 @@ LR"PBT(n;
     if (node && node.dataset.bm === s.name && node._pbtSum === s) return node;
     if (node) node.remove();
     const { lines, quiet } = this.sets(s);
-    // One line per facet it sets (cut with an ellipsis, all)PBT"
-LR"PBT( of it in the tooltip), then the quiet sentence.
+    // One line per facet it sets (cut with an ellipsis, all of it in the tooltip), then the quiet sentence.
     const rows = lines.map(([k, text, label, full, warn]) => pbt.tip(el('div', { class: `pbt-bmi-f${warn ? ' pbt-bmi-warn' : ''}`, dataset: { k } }, bmSvg(k, 'pbt-bmi-g'), el('span', { text })), `${label}\n${full}`));
     node = el('div', { class: 'pbt-bmi-card', 'data-pbt': '', dataset: { bm: s.name }, role: 'group', 'aria-label': `What ${s.displayName} does` }, ...rows, el('div', { class: 'pbt-bmi-quiet', text: quiet }));
     node._pbtSum = s;
@@ -15369,7 +15419,8 @@ LR"PBT( of it in the tooltip), then the quiet sentence.
     const bar = el('div', { class: 'pbt-bmi-bar', 'data-pbt': '' }, box, el('div', { class: 'pbt-bmi-only' }, el('span', { text: 'This page only' }), sw));
     // Typing here never reaches Power BI's shortcuts (Delete would delete the selected bookmark).
     for (const t of ['keydown', 'keyup', 'keypress']) bar.addEventListener(t, e => { if (!(e.ctrlKey && e.altKey)) e.stopPropagation(); });
-    for (const t of ['mousedown', 'pointerdown', 'click', 'contextmenu']) bar.addEventListener(t, e => e.stopPropagation());
+    for (const t of [)PBT"
+LR"PBT('mousedown', 'pointerdown', 'click', 'contextmenu']) bar.addEventListener(t, e => e.stopPropagation());
     return bar;
   },
   // Power BI's row click applies the bookmark and stays its own; the inspector follows it (outlines
@@ -15430,8 +15481,7 @@ LR"PBT( of it in the tooltip), then the quiet sentence.
       if (m) this.addMenuItems(m); else if (tries > 0) this.waitMenu(tries - 1);
     });
   },
-  addMenuItem)PBT"
-LR"PBT(s(m) {
+  addMenuItems(m) {
     if (m.querySelector('.pbt-bmi-mi')) return;
     const s = (this.result || []).find(x => x.name === this.menuFor);
     const items = [...m.querySelectorAll('button.pbi-menu-item')];
@@ -15466,7 +15516,8 @@ LR"PBT(s(m) {
   optionsMenu(anchor) {
     if (this.menu) { this.closeOptions(); return; }
     const el = pbt.el, click = this.clickMode(), lm = this.listMode();
-    const done = run => e => { e.stopPropagation(); this.closeOptions(); run(); };
+    const done = run => e => { e.stopPropagation(); t)PBT"
+LR"PBT(his.closeOptions(); run(); };
     const item = (text, checked, run, role = 'menuitemradio', off = false) => el('button', { class: `pbt-bmi-mitem${checked ? ' pbt-bmi-on' : ''}${off ? ' pbt-bmi-off' : ''}`, type: 'button', role, 'aria-checked': role === 'menuitem' ? null : String(!!checked), 'aria-disabled': off ? 'true' : null, onclick: off ? e => e.stopPropagation() : done(run) }, el('span', { text }));
     const lab = text => el('div', { class: 'pbt-bmi-mlab', role: 'presentation', text });
     const div = () => el('div', { class: 'pbt-bmi-mdiv', role: 'separator' });
@@ -15506,8 +15557,7 @@ LR"PBT(s(m) {
       root.classList.remove('pbt-bmi');
       root.querySelectorAll('[data-pbt]').forEach(x => x.remove());
     }
-    for (const row of this.touched) { row.style.removeProperty('order'); if (!row.getA)PBT"
-LR"PBT(ttribute('style')) row.removeAttribute('style'); row.classList.remove('pbt-bmi-hide'); }
+    for (const row of this.touched) { row.style.removeProperty('order'); if (!row.getAttribute('style')) row.removeAttribute('style'); row.classList.remove('pbt-bmi-hide'); }
     this.touched.clear();
     document.querySelectorAll('.cdk-overlay-container .pbt-bmi-mi').forEach(x => x.remove());
   },
@@ -15544,7 +15594,8 @@ const RC_ICONS = [
   ['showPinButton', 'Pin visual', true], ['showFocusModeButton', 'Focus mode', true],
   ['showSeeDataLayoutToggleButton', 'See data layout', true], ['showOptionsMenu', 'More options', true],
   ['showFilterRestatementButton', 'Filter', true], ['showTooltipButton', 'Help tooltip', false],
-  ['showCommentButton', 'Comment', true], ['showCopyVisualImageButton', 'Copy visual as image', true],
+  ['showCommentButton', 'Comment', true], ['showCo)PBT"
+LR"PBT(pyVisualImageButton', 'Copy visual as image', true],
   ['showSmartNarrativeButton', 'Smart narrative', false], ['showSetAlertButton', 'Set alert', true],
   ['showPersonalizeVisualButton', 'Personalize this visual', true],
 ];
@@ -15598,8 +15649,7 @@ const reading = {
     return byType.get(type);
   },
   // Where one setting comes from: the visual, the theme's style for its type, the theme's "*",
-  // else Power BI's default. { value, from: 'visual' | 'theme' | 'theme )PBT"
-LR"PBT(*' | 'default' }. Only the
+  // else Power BI's default. { value, from: 'visual' | 'theme' | 'theme *' | 'default' }. Only the
   // plain entry counts: entries scoped by a selector (a state, a series) are left out, as Power BI
   // reads the unscoped value for the visual as a whole.
   pick(key, co, t, type, dflt) {
@@ -15638,7 +15688,8 @@ LR"PBT(*' | 'default' }. Only the
     // note (AE turns Pin visual off).
     const want = this.aeHeader(type);
     if (h.state === 'Off') return { sev: 'ok', why: 'Header off, matching AE defaults.' };
-    if (want.state === 'Off') return { sev: 'warn', why: `Header ${h.state.toLowerCase()} on a ${name}; AE defaults turn it off.` };
+    if (want.state === 'Off') return { sev: 'warn', why: )PBT"
+LR"PBT(`Header ${h.state.toLowerCase()} on a ${name}; AE defaults turn it off.` };
     const pin = !!(h.icons.find(i => i.key === 'showPinButton') || {}).value;
     return { sev: 'info', pin, why: `Header ${h.state.toLowerCase()} on a ${name}, matching AE defaults${pin ? '; Pin visual is on, which AE turns off' : ''}.` };
   },
@@ -15692,8 +15743,7 @@ LR"PBT(*' | 'default' }. Only the
   },
   // Element identities for the signatures (a duplicated page has the same boxes in new elements).
   elIds: new WeakMap(),
-  )PBT"
-LR"PBT(elN: 0,
+  elN: 0,
   elId(e) { if (!this.elIds.has(e)) this.elIds.set(e, ++this.elN); return this.elIds.get(e); },
   pageKey() { return ((document.querySelector('.carouselScrollPane li.section.selected') || {}).textContent || '').trim(); },
   // A cheap reading of everything analyse() depends on: the page, its visuals' boxes, transforms
@@ -15737,7 +15787,8 @@ LR"PBT(elN: 0,
       const groupEl = groupT ? groupT.querySelector(':scope .visualContainerGroup') || groupT : null;
       const row = { v, file: f, stale: !!(f && m.reason), missing: !!page && !f, layer: { ...L, over: L.over.map(i => vs.find(x => x.i === i)).filter(Boolean), groupEl } };
       if (f) {
-        const co = f.containerObjects || {};
+        const co = f.containerO)PBT"
+LR"PBT(bjects || {};
         row.header = this.header(f.type, co, t);
         row.keepFile = this.keep(f.type, co, t);
         // Turned off from the card since the last save: off for the expectations too.
@@ -15784,8 +15835,7 @@ LR"PBT(elN: 0,
       const names = row.layer.over.map(nameOf);
       const what = names.length === 1 ? `${names[0]} is` : `${names.length} visuals are`;
       if (row.layer.groupEl) rows.push(line('grid', `Its group has Maintain layer order off and ${what} drawn over it. Clicked in reading view, the group jumps in front of ${names.length === 1 ? 'that one' : 'them'}. Fix it on the group.`));
-      else rows.push(line('grid', `Maintain layer ord)PBT"
-LR"PBT(er is off and ${what} drawn over it. Clicked in reading view, it jumps in front of ${names.length === 1 ? 'that one' : 'them'}.`));
+      else rows.push(line('grid', `Maintain layer order is off and ${what} drawn over it. Clicked in reading view, it jumps in front of ${names.length === 1 ? 'that one' : 'them'}.`));
       if (names.length > 1) for (const n of names.slice(0, 5)) rows.push(line('dist', `Under ${n}`));
     } else if (row.layer.over.length) rows.push(line('ok', `Under ${row.layer.over.length} visual${row.layer.over.length === 1 ? '' : 's'}; it keeps its layer.`));
     else rows.push(line('ok', `Nothing is drawn over it. Maintain layer order: ${row.layer.keep ? 'on' : 'off'}.`));
@@ -15809,7 +15859,8 @@ LR"PBT(er is off and ${what} drawn over it. Clicked in reading view, it jumps in
     const acts = [];
     const btn = (text, tip, what) => pbt.tip(el('button', { class: 'pbt-mc-btn pbt-rc-btn', text, onclick: e => { e.stopPropagation(); this.fix(row, what); } }), tip);
     if (row.header && row.header.state !== 'Off') acts.push(el('span', { class: 'pbt-mc-acts-label', text: 'Missed that?' }), btn('Turn header off', 'Turn header off\nSwitches off Header icons in the Format pane (General). Esc stops it. Save the report to keep it.', 'header'));
-    if (row.layer.warn) acts.push(btn(row.layer.groupEl ? 'Turn on Maintain layer order for the group' : 'Turn on Maintain layer order', `Turn on Maintain layer order\nSelects ${row.layer.groupEl ? 'the group' : 'this visual'} and switches it on in the Format pane (General > Properties > Advanced options). Esc stops it. Save the report to keep it.`, 'layer'));
+    if (row.layer.warn) acts.push(btn(row.layer.groupEl ? 'Turn on Maintain layer order for the group' : 'Turn on Maintain layer order', `Turn on Maintain layer order\nSelects ${row.layer.gr)PBT"
+LR"PBT(oupEl ? 'the group' : 'this visual'} and switches it on in the Format pane (General > Properties > Advanced options). Esc stops it. Save the report to keep it.`, 'layer'));
     return el('div', { class: 'pbt-card' },
       // The saved title and type where the files have them: the page's own label runs the title and
       // subtitle together, and calls a shape an image.
@@ -15858,8 +15909,7 @@ LR"PBT(er is off and ${what} drawn over it. Clicked in reading view, it jumps in
     return {
       layer: res.rows.filter(r => r.layer.warn).length,
       header: res.rows.filter(r => r.expect && r.expect.sev === 'warn').length,
-      on: res.rows.filter(r => r.header && r.header.stat)PBT"
-LR"PBT(e !== 'Off').length,
+      on: res.rows.filter(r => r.header && r.header.state !== 'Off').length,
     };
   },
   strip(g, res) {
@@ -15885,7 +15935,8 @@ LR"PBT(e !== 'Off').length,
       saved,
       passes.fine,
       sw,
-      el('span', { class: 'pbt-strip-seg' }, passes.sw, help));
+      el('span', { class: 'p)PBT"
+LR"PBT(bt-strip-seg' }, passes.sw, help));
     pbt.placeStrip(bar, 'reading', g);
     return bar;
   },
@@ -15930,8 +15981,7 @@ LR"PBT(e !== 'Off').length,
       // The target alone: a plain click selects only it (a grouped visual takes a second click,
       // the first selects its group).
       for (let k = 0; k < 3 && alive() && !this.onlySelected(target); k++) {
-        if (!pbt.filters.select({ el: target })) break)PBT"
-LR"PBT(;
+        if (!pbt.filters.select({ el: target })) break;
         await fwait(() => !alive() || this.onlySelected(target), 1500);
       }
       if (!alive()) { why = esc ? 'stopped' : ''; return false; }
@@ -15964,7 +16014,8 @@ LR"PBT(;
       if (hooks.beforePress) await hooks.beforePress();
       // The last check, right before the press.
       if (!alive()) { why = esc ? 'stopped' : ''; return false; }
-      if (!bound()) { why = !this.onlySelected(target) ? 'the selection changed before the switch was pressed' : !q() ? 'its switch was not found in the Format pane' : 'the Format pane did not match this card (save, then try again)'; return false; }
+      if (!bound()) { why = !this.onlySelected(target) ? 'the selection changed before the switch was pressed' : !q() ? )PBT"
+LR"PBT('its switch was not found in the Format pane' : 'the Format pane did not match this card (save, then try again)'; return false; }
       q().click();
       pressed = true;
       changed = !!await fwait(() => { const i = q(); return i && i.checked === want; }, 1500);
@@ -16013,8 +16064,7 @@ LR"PBT(;
       tip: 'Reading check\nCard buttons fix each finding in the Format pane. Headers need the report project folder.',
     });
     pbt.every(600, () => { if (this.on && !this.busy) this.draw(false); });
-    pbt.on(window, 'pbt-project', () => { this.p)PBT"
-LR"PBT(ending.clear(); this.sig = ''; this.qsig = ''; });
+    pbt.on(window, 'pbt-project', () => { this.pending.clear(); this.sig = ''; this.qsig = ''; });
   },
   stop() { this.gen++; this.on = false; this.clear(); },
 };
@@ -16050,7 +16100,8 @@ pbt.module(reading);
 // Power BI's own diagram service (arDirect, page/43-arrange.js), so Power BI keeps it for the next
 // save. The mod writes no file for this.
 //
-// Probed 2026-12-01 (Power BI 2.159, Angular 21, modelView.html):
+// Probed 2026-12-01 (P)PBT"
+LR"PBT(ower BI 2.159, Angular 21, modelView.html):
 //   SelectionService   a token in the root injector chain (found as arDirect finds its service):
 //                      .selection (model objects, in the order picked), .startEntity (the anchor a
 //                      click sets), .selectAll(objects, replace, source) (one selectionChanged),
@@ -16091,8 +16142,7 @@ const mlPick = (before, hits, how) => {
 // A field's one value (whole units, as shown) or null when the tables differ, shown as Mixed.
 const mlMixed = vs => { const r = vs.map(v => Math.round(v)); return r.length && r.every(v => v === r[0]) ? r[0] : null; };
 // A width and height inside Power BI's limits for a card.
-const mlClamp = (w, h) => ({ w: Math.min(ML_SIZE.maxW, Mat)PBT"
-LR"PBT(h.max(ML_SIZE.minW, w)), h: Math.min(ML_SIZE.maxH, Math.max(ML_SIZE.minH, h)) });
+const mlClamp = (w, h) => ({ w: Math.min(ML_SIZE.maxW, Math.max(ML_SIZE.minW, w)), h: Math.min(ML_SIZE.maxH, Math.max(ML_SIZE.minH, h)) });
 // Align (Map name -> box) to the selection's bounds: left, center, right, top, middle, bottom.
 // Returns Map name -> { x, y }.
 const mlAlign = (boxes, how) => {
@@ -16133,7 +16183,8 @@ const mlSameSize = (boxes, ref, dim) => {
 // Smart guides: where a moving box's left or right edge (top or bottom) meets another table's left
 // or right edge (top or bottom), or its center meets another's center, within tol (diagram units).
 // Returns the shift that lines up the nearest match each way (dx, dy; gx and gy say whether there
-// was one) and the lines to draw: { v: x, a: top, b: bottom } or { h: y, a: left, b: right }, as
+// was one) and the)PBT"
+LR"PBT( lines to draw: { v: x, a: top, b: bottom } or { h: y, a: left, b: right }, as
 // they are after that shift.
 const mlGuides = (moving, others, tol) => {
   const lines = (b, axis) => (axis === 'x' ? [[b.x, 'e'], [b.x + b.w, 'e'], [b.x + b.w / 2, 'c']] : [[b.y, 'e'], [b.y + b.h, 'e'], [b.y + b.h / 2, 'c']]);
@@ -16186,8 +16237,7 @@ const mlEdgeSnap = (loc, handle, step, lim = ML_SIZE) => {
   if (handle.vertical === 'T' || handle.vertical === 'B') axis('top', 'height', handle.vertical === 'T' ? 'start' : 'end', lim.minH, lim.maxH);
   return out;
 };
-// The grid drawn: the snap step, doubled until )PBT"
-LR"PBT(its dots are at least 8 screen pixels apart.
+// The grid drawn: the snap step, doubled until its dots are at least 8 screen pixels apart.
 const mlGridStep = (step, zoom) => { let s = step > 0 ? step : 10; while (zoom > 0 && s * zoom < 8 && s < 1e6) s *= 2; return s; };
 // Where Power BI draws a stored position of 0,0 inside its diagram content: each card sits at its
 // stored place plus this shift (the content's origin follows the tables' bounding box). The shift
@@ -16224,7 +16274,8 @@ const mlOrigin = (shown, stored, skip) => {
 const mvlayout = {
   name: 'mvlayout',
   on: false,
-  press: null,      // a press on the diagram: { kind: 'box' | 'pan', ... }
+  press: null,      // a press on the diagram: { kind: 'box' | 'pan', )PBT"
+LR"PBT(... }
   drag: null,       // Power BI's own drag of a table under way: the guides follow it
   card: null,       // the Position and size card in the Properties pane
   gap: '',          // Distribute's gap, as typed ('' is even)
@@ -16279,8 +16330,7 @@ const mvlayout = {
   },
   // The selected tables on the open layout tab, in the order picked.
   selected() {
-    const s = this.)PBT"
-LR"PBT(sel(), st = this.state();
+    const s = this.sel(), st = this.state();
     if (!s || !st) return [];
     return s.selection.filter(o => o && (typeof o.isTable === 'function' ? o.isTable() : /^modelobject:\/\/Table\//.test(o.urn || ''))).map(o => o.name).filter(n => st.diagram._tables[n]);
   },
@@ -16326,7 +16376,8 @@ LR"PBT(sel(), st = this.state();
 
   // The canvas: box select and panning.
   bare(t, e) {
-    if (!t || !t.matches || !t.matches(ML_BARE) || !t.closest('pbizoomviewport')) return false;
+    if (!t |)PBT"
+LR"PBT(| !t.matches || !t.matches(ML_BARE) || !t.closest('pbizoomviewport')) return false;
     // Not on the scroll bars.
     const sc = t.closest('pbizoomviewport').querySelector('.zoomViewportScroll');
     if (sc) { const r = sc.getBoundingClientRect(); if (e.clientX >= r.left + sc.clientLeft + sc.clientWidth || e.clientY >= r.top + sc.clientTop + sc.clientHeight) return false; }
@@ -16380,8 +16431,7 @@ LR"PBT(sel(), st = this.state();
   boxHits(p) {
     const a = pbt.notes && p.to && pbt.notes.toDiagram(p.x, p.y), b = a && pbt.notes.toDiagram(p.to.x, p.to.y);
     if (!a || !b) return [];
-    )PBT"
-LR"PBT(return mlHits({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }, pbt.notes.cards());
+    return mlHits({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }, pbt.notes.cards());
   },
   // A frame over each table in `names`, drawn like Power BI's own selection frame, inside the
   // diagram content so it pans and zooms with the cards; [] takes them away.
@@ -16424,7 +16474,8 @@ LR"PBT(return mlHits({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs
     if (pbt.typingIn((e.composedPath && e.composedPath()[0]) || e.target)) return;
     if (document.querySelector('.pbt-menu, .pbt-help-backdrop')) return;
     // Power BI's own menus and dialogs keep their keys.
-    if ([...document.querySelectorAll('.cdk-overlay-pane')].some(p => p.getBoundingClientRect().width > 0 && p.querySelector('[role=menu], [role=dialog], [role=listbox]'))) return;
+    if ([...d)PBT"
+LR"PBT(ocument.querySelectorAll('.cdk-overlay-pane')].some(p => p.getBoundingClientRect().width > 0 && p.querySelector('[role=menu], [role=dialog], [role=listbox]'))) return;
     const a = document.activeElement, inDiagram = !a || a === document.body || !!(a.closest && a.closest('pbizoomviewport'));
     if (e.key === 'Escape') {
       if (this.press) { e.preventDefault(); e.stopPropagation(); this.press = null; this.onUp(); this.eatClick = false; return; }
@@ -16480,8 +16531,7 @@ LR"PBT(return mlHits({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs
     if (d) {
       d.ended = true;
       this.dropped = d;
-      setTimeout(() => { if)PBT"
-LR"PBT( (this.drag === d) this.drag = null; }, 0);
+      setTimeout(() => { if (this.drag === d) this.drag = null; }, 0);
     }
     this.drawGuides([]);
     this.hideGrid('drag');
@@ -16529,7 +16579,8 @@ LR"PBT( (this.drag === d) this.drag = null; }, 0);
     const s = mlSnapShift({ x: loc.left, y: loc.top }, step, g);
     loc.left += s.dx;
     loc.top += s.dy;
-    draw(on ? mlGuides(box(loc.left - was.x, loc.top - was.y), d.others, 0.5).lines : []);
+    draw(on ? mlGuides(box(loc.left - was.x, loc.top - was.y), )PBT"
+LR"PBT(d.others, 0.5).lines : []);
   },
   async onDragEnd(e) {
     const d = this.drag || this.dropped;
@@ -16579,8 +16630,7 @@ LR"PBT( (this.drag === d) this.drag = null; }, 0);
     if (!this.guideEl || !this.guideEl.isConnected) document.body.append(this.guideEl = pbt.el('div', { class: 'pbt-ml-guides', 'data-pbt': '' }));
     this.guideEl.style.cssText = `left:${v.left}px;top:${v.top}px;width:${v.width}px;height:${v.height}px`;
     this.guideEl.replaceChildren(...lines.map(l => pbt.el('div', { class: `pbt-ml-guide pbt-ml-guide-${l.v !== undefined ? 'v' : 'h'}`,
-      style: l.v !== undefined ? `left:${ox - v.left + l.v * z}px;top:${oy - v.top + l.a * z}px;height:${(l.b - l.a) * z}px` : `top:${oy - v.top + l.h * z})PBT"
-LR"PBT(px;left:${ox - v.left + l.a * z}px;width:${(l.b - l.a) * z}px` })));
+      style: l.v !== undefined ? `left:${ox - v.left + l.v * z}px;top:${oy - v.top + l.a * z}px;height:${(l.b - l.a) * z}px` : `top:${oy - v.top + l.h * z}px;left:${ox - v.left + l.a * z}px;width:${(l.b - l.a) * z}px` })));
   },
   // Power BI's origin in its diagram content (mlOrigin): where a stored 0,0 is drawn. The tables
   // being dragged or resized are left out; the last origin found stands in when none is left.
@@ -16627,7 +16677,8 @@ LR"PBT(px;left:${ox - v.left + l.a * z}px;width:${(l.b - l.a) * z}px` })));
     if (step) this.rzLim = this.limits(dir);
     if (step) this.showGrid('resize'); else this.hideGrid('resize');
   },
-  resizeSnap(ev, dir) {
+  resize)PBT"
+LR"PBT(Snap(ev, dir) {
     if (!this.rz || dir !== this.rzDir || !ev || !ev.isResize || !ev.resizeHandle || !ev.newLocation) return;
     const t = ev.newLocation;
     if (![t.left, t.top, t.width, t.height].every(Number.isFinite)) return;
@@ -16679,8 +16730,7 @@ LR"PBT(px;left:${ox - v.left + l.a * z}px;width:${(l.b - l.a) * z}px` })));
     if (found.drag && typeof found.drag.calculateNewPosition === 'function') have.drag = found.drag;
     if (found.resize && ['handleResize', 'handleExternalResize'].every(k => typeof found.resize[k] === 'function')) have.resize = found.resize;
     if (this._protoTries.n >= 6 && !(have.drag && have.resize)) {
-      const miss = [!have.drag && 'drag', !have.resize && 'resize)PBT"
-LR"PBT('].filter(Boolean);
+      const miss = [!have.drag && 'drag', !have.resize && 'resize'].filter(Boolean);
       console.info(`[pbt] Table layout: Power BI's table ${miss.join(' and ')} code was not found; ${have.drag ? 'resizing does not snap' : 'a dragged table snaps on the drop instead'}.`);
     }
     return have;
@@ -16733,7 +16783,8 @@ LR"PBT('].filter(Boolean);
   syncGrid() {
     const want = this.on && this.live() && (this.gridOn() || !!(this.gridWhy && this.gridWhy.size));
     const c = want ? document.querySelector('pbizoomviewport div.dvc-content') : null;
-    if (!c) { this.dropGrid(); return; }
+    if (!c) { this.dropGrid(); ret)PBT"
+LR"PBT(urn; }
     if (!this.gridEl || this.gridEl.parentNode !== c) {
       if (this.gridEl) this.gridEl.remove();
       this.gridEl = pbt.el('div', { class: 'pbt-ml-grid', 'data-pbt': '', 'aria-hidden': 'true' });
@@ -16786,8 +16837,7 @@ LR"PBT('].filter(Boolean);
   // to or from nothing), taken out otherwise.
   syncCard() {
     const names = this.on && this.isModel && !(pbt.arrange && pbt.arrange.busy) ? this.selected() : [];
-    const ps =)PBT"
-LR"PBT( document.querySelector('tabular-modeler-property-sheet div.ps-properties');
+    const ps = document.querySelector('tabular-modeler-property-sheet div.ps-properties');
     const general = ps && [...ps.children].find(g => g.tagName === 'PROPERTIES-GROUP' && !g.hasAttribute('data-pbt') && g.querySelector(':scope > .ps-group-header-tab[aria-label="General"]'));
     if (!names.length || !general) { if (this.card) this.card.remove(); this.card = null; return; }
     if (!this.card || !this.card.isConnected || this.card.parentNode !== ps) { if (this.card) this.card.remove(); this.card = this.buildCard(general); }
@@ -16827,7 +16877,8 @@ LR"PBT( document.querySelector('tabular-modeler-property-sheet div.ps-properties
     // The tables a typed value belongs to are the ones selected when the field got focus.
     input.addEventListener('focus', () => { input._names = this.selected(); });
     // A gap being typed turns Distribute on for 2 tables before Enter (a click on it commits by blur),
-    // and re-applies the last Distribute while the same tables are selected.
+    // and re-applies the las)PBT"
+LR"PBT(t Distribute while the same tables are selected.
     if (id === 'gap') input.addEventListener('input', () => {
       this.fill();
       clearTimeout(this.gapTimer);
@@ -16873,8 +16924,7 @@ LR"PBT( document.querySelector('tabular-modeler-property-sheet div.ps-properties
     // A group of buttons under a heading, in a field shell and label cloned from General's.
     const tplField = general.querySelector('.ps-field'), tplLabel = general.querySelector('.ps-field-header');
     const buttons = (title, min, ...btns) => {
-      const f = tplField ? tplField.cloneNode(false) : el('div', { class: 'ps-fie)PBT"
-LR"PBT(ld' });
+      const f = tplField ? tplField.cloneNode(false) : el('div', { class: 'ps-field' });
       const l = tplLabel ? tplLabel.cloneNode(false) : el('label', { class: 'ps-field-header' });
       l.removeAttribute('for'); l.removeAttribute('id');
       l.textContent = ` ${title} `;
@@ -16902,7 +16952,8 @@ LR"PBT(ld' });
       row(buttons('Distribute', 'dist',
         btn('across', 'Distribute across', 'Spaces the selected tables left to right, in the order they sit: by the gap, or evenly between the first and last when the gap is empty.', () => this.distribute('x')),
         btn('down', 'Distribute down', 'Spaces the selected tables top to bottom, in the order they sit: by the gap, or evenly between the first and last when the gap is empty.', () => this.distribute('y'))), gapWrap),
-      buttons('Same size', '2',
+      buttons('Same size', )PBT"
+LR"PBT('2',
         btn('width', 'Same width', 'Gives every selected table the width of the first table you selected (for a box, the one nearest its top left).', () => this.sameSize('w')),
         btn('height', 'Same height', 'Gives every selected table the height of the first table you selected (for a box, the one nearest its top left).', () => this.sameSize('h'))),
     );
@@ -16957,8 +17008,7 @@ LR"PBT(ld' });
     const val = Math.round(v);
     this.apply(new Map([...bs].map(([n, b]) => [n, k === 'x' ? { x: val, y: b.y } : k === 'y' ? { x: b.x, y: val } : { x: b.x, y: b.y, w: k === 'w' ? val : b.w, h: k === 'h' ? val : b.h }])), 'Position and size');
   },
-  align(how) { const bs = this.boxes(this.selected)PBT"
-LR"PBT(()); if (bs.size >= 2) return this.apply(mlAlign(bs, how), 'Align'); return null; },
+  align(how) { const bs = this.boxes(this.selected()); if (bs.size >= 2) return this.apply(mlAlign(bs, how), 'Align'); return null; },
   distribute(axis) {
     const sel = this.selected(), bs = this.boxes(sel);
     const g = this.gap === '' ? NaN : Number(this.gap);
@@ -17010,7 +17060,8 @@ LR"PBT(()); if (bs.size >= 2) return this.apply(mlAlign(bs, how), 'Align'); retu
     pbt.hotkey('', 'Table layout', () => this.toggle(), {
       id: 'mvlayout', tool: true, active: () => this.enabled(), note: 'in Model view',
       desc: 'In Model view: drag on the empty diagram to select tables, arrow keys to nudge them, smart guides and a grid the table steps along while you drag or resize one, and a Position and size card in the Properties pane.',
-      tip: 'Table layout\nOn by default. In Model view, drag on the empty diagram to select tables (Space+drag or the middle button pans); arrows nudge them; the Properties pane gets a Position and size card.',
+      tip: 'T)PBT"
+LR"PBT(able layout\nOn by default. In Model view, drag on the empty diagram to select tables (Space+drag or the middle button pans); arrows nudge them; the Properties pane gets a Position and size card.',
       // The menu's Table layout options (its chevron opens them beside the menu, page/20-menu.js).
       switches: [
         { label: 'Snap', items: ML_SNAPS.map(s => ({ text: s ? `${s} unit grid` : 'Off', on: () => this.snap() === s, act: () => this.set('mvSnap', s),
@@ -17055,8 +17106,7 @@ LR"PBT(()); if (bs.size >= 2) return this.apply(mlAlign(bs, how), 'Align'); retu
       if (this.gridEl || this.gridOn()) this.syncGrid();
     });
   },
-  stop)PBT"
-LR"PBT(() { if (this.sub) { try { this.sub.unsubscribe(); } catch {} this.sub = null; } this.clear(); },
+  stop() { if (this.sub) { try { this.sub.unsubscribe(); } catch {} this.sub = null; } this.clear(); },
 };
 pbt.mvlayout = mvlayout;
 pbt.module(mvlayout);
@@ -17097,7 +17147,8 @@ const fun = {
   },
 
   // ---- splash and sound when a skin is chosen ----
-  onSkin(id, skin) {
+  onSkin(id, ski)PBT"
+LR"PBT(n) {
     if (pbt.feature('splash') && skin.splash) {
       document.querySelectorAll('.pbt-splash').forEach(n => n.remove());
       const s = pbt.el('div', { class: 'pbt-splash', 'data-pbt': '' }, pbt.el('div', {}, skin.splash[0], pbt.el('small', { text: skin.splash[1] || '' })));
@@ -17162,8 +17213,7 @@ const fun = {
   // Publish done (page/52-facts.js): a bright rising chime, and a sad two-note wah-wah.
   SOUNDS: {
     done: { wave: 'triangle', notes: [1047, 1319, 1568, 2093], step: 0.07, len: 0.4, gain: 0.07 },
-    failed: { wave: 'sawtooth', notes: [311, 294], step: 0.42, len: 0.)PBT"
-LR"PBT(55, gain: 0.05, glide: 0.94, wah: 900 },
+    failed: { wave: 'sawtooth', notes: [311, 294], step: 0.42, len: 0.55, gain: 0.05, glide: 0.94, wah: 900 },
   },
 
   // ---- a cheer of your own: an audio file embedded as PBT_CHEER, by the injector from
@@ -17209,7 +17259,8 @@ LR"PBT(55, gain: 0.05, glide: 0.94, wah: 900 },
         case 'crystal': // mineral shard
           ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(p.s / 2.4, 0); ctx.lineTo(0, p.s); ctx.lineTo(-p.s / 2.4, 0); ctx.closePath(); ctx.fill();
           ctx.fillStyle = 'rgba(255, 255, 255, .5)'; ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(p.s / 2.4, 0); ctx.lineTo(0, 0); ctx.fill();
-          break;
+ )PBT"
+LR"PBT(         break;
         case 'lambda':
           ctx.font = `bold ${p.s * 2}px Bahnschrift, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('\u03bb', 0, 0);
           break;
@@ -17272,8 +17323,7 @@ LR"PBT(55, gain: 0.05, glide: 0.94, wah: 900 },
     if (!s) return;
     const quiet = Date.now() - s.last;
     if (s.count > 60 && quiet > 1500) {
-      s.mo.disconnect(); this.refresh = null)PBT"
-LR"PBT(;
+      s.mo.disconnect(); this.refresh = null;
       // Confetti and Refresh done are separate switches: either, both or neither.
       if (pbt.feature('confetti')) this.confetti();
       if (pbt.feature('refreshSound')) this.refreshSound();
@@ -17326,7 +17376,8 @@ pbt.module(fun);
 
 // ---- 52-facts.js ----
 // Power BI's publish dialog, two extras on it:
-//   Did you know facts  the dialog's "Did you know?" box always shows the same phone layout tip,
+//   Did you know facts  the dialog's "Did you know)PBT"
+LR"PBT(?" box always shows the same phone layout tip,
 //                       in all three states (publishing, success, failure). With this switch on
 //                       the title stays and one fact shows in place of the tip: one per dialog,
 //                       none repeated until every fact has shown. Off puts Power BI's box back.
@@ -17373,8 +17424,7 @@ const FACTS = [
   'The first cultivated carrots were purple and yellow, not orange.',
   'Most hummingbirds weigh less than a US nickel.',
   'Dolphins sleep with one eye open.',
-  'In Switzerland it\'s illegal to own just one guinea pig. They get lonel)PBT"
-LR"PBT(y.',
+  'In Switzerland it\'s illegal to own just one guinea pig. They get lonely.',
   'A cross between a cow and a bison is called a beefalo.',
   'The fear of long words is called hippopotomonstrosesquippedaliophobia.',
   'Some turtles can breathe through their rear ends.',
@@ -17425,7 +17475,8 @@ const facts = {
     if (!Array.isArray(deck) || !deck.every(i => Number.isInteger(i) && i >= 0 && i < FACTS.length)) deck = [];
     if (!deck.length) {
       deck = FACTS.map((_, i) => i);
-      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i +)PBT"
+LR"PBT( 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
       const last = pbt.ui.get('facts.last');
       if (deck.length > 1 && deck[0] === last) [deck[0], deck[1]] = [deck[1], deck[0]];
     }
@@ -17502,8 +17553,7 @@ const ribbon = {
     if (pbt.retro95 && pbt.retro95.classicOn && pbt.retro95.classicOn()) return 'classic';
     return pbt.skin && pbt.skin.current !== undefined ? pbt.skin.current : pbt.cfg.skin;
   },
-  classicStyle() { return pbt.retro95 && pbt.r)PBT"
-LR"PBT(etro95.classicStyle ? pbt.retro95.classicStyle() : ''; },
+  classicStyle() { return pbt.retro95 && pbt.retro95.classicStyle ? pbt.retro95.classicStyle() : ''; },
   build() {
     const viewOpen = document.querySelector('#tablist button#view[role="tab"][aria-selected="true"]');
     const groups = viewOpen && [...document.querySelectorAll('.ribbonContainer .bottomBarContainer [role="group"][id$="-group"]')];
@@ -17545,7 +17595,8 @@ LR"PBT(etro95.classicStyle ? pbt.retro95.classicStyle() : ''; },
 
     this.group = pbt.el('div', { class: 'pbt-rgroup', 'data-pbt': '', role: 'group', 'aria-label': 'Skins' },
       pbt.el('div', { class: 'pbt-rgroup-body' },
-        pbt.el('div', { class: 'pbt-rgallery' },
+    )PBT"
+LR"PBT(    pbt.el('div', { class: 'pbt-rgallery' },
           btn('off', 'None', 'repeating-linear-gradient(45deg, #888 0 3px, transparent 3px 6px)'),
           pbt.skin.ids().map(id => btn(id, pbt.skins[id].short || pbt.skins[id].name, pbt.swatch(pbt.skins[id])))),
         styles || null),
@@ -17595,8 +17646,7 @@ const help = {
         ['Tools', 'two to a row, by job: Plan (Stencil), Layout (Layout QA), Check (Filter map, Theme check, Colors, Color vision, Reading check, Bookmarks), While editing (Interactions, in Format > Edit interactions), Model view (Model view notes, Arrange tables, Table layout). Up and Down arrows walk the menu; Space switches a tool.'],
         ['Badges', 'one row under each visual\'s bottom right corner, shared by the check tools. With two or more on, the tools not shown in the dock shrink to dots marked F, T, C, V or R.'],
         ['Badge color', 'red to fix, amber to look at, gray for information, green for a pass (Show passes).'],
-        ['Dock', 'with two or more tools on, one tab per tool under the page. Cli)PBT"
-LR"PBT(ck a tab to show its strip.']));
+        ['Dock', 'with two or more tools on, one tab per tool under the page. Click a tab to show its strip.']));
 
     const skins = section('skins', h3('Skins', `${hk(']')} next \u00b7 ${hk('[')} previous`),
       lead('Your pick is remembered and applies to every view and dialog.'),
@@ -17629,7 +17679,8 @@ LR"PBT(ck a tab to show its strip.']));
       ]),
       pts(
         ['Hover a label', 'position, size, each finding and the value that fixes it (an arrow marks the change).'],
-        ['Click a label', 'copies x, y, w, h; Shift+click copies the suggested values.'],
+        ['Click a label', 'copies x, y, )PBT"
+LR"PBT(w, h; Shift+click copies the suggested values.'],
         ['Fix', 'on a red or amber card (rest on the label or click it to pin the card): a dashed outline shows the suggested place, then Apply to report files writes it into the visual\'s file, named on the card by its path; click Apply external changes to see it. Needs "Let Stencil write report files" in the mod\'s settings and, once for each report, the allow card; without the setting Fix copies x, y, w, h. When the report may hold changes not saved yet the button reads Save and apply: it saves the whole report, then writes. Nothing is saved otherwise. A fix that would run off the page or overlap another visual more is not offered, and the card says why.'],
         ['Fix all on this page', '(strip) every safe fix on the page in one write, after a card that lists them.'],
         ['Aligned', 'one visual off a row is reported, not the whole row. Centers count only when neither edge on that axis lines up.'],
@@ -17665,8 +17716,7 @@ LR"PBT(ck a tab to show its strip.']));
       pts(
         ['Open', 'Visual filters in the strip, or the button by "Filters on this visual" in the Filters pane ("Filters on this page" with nothing selected).'],
         ['Menu', 'Hide, Show, Lock or Unlock for the selected visual, this page or every page.'],
-        ['How', 'presses each card\'s eye and lock buttons; page and report filters are )PBT"
-LR"PBT(not changed.'],
+        ['How', 'presses each card\'s eye and lock buttons; page and report filters are not changed.'],
         ['Esc', 'stops a run. Save the report to keep the result.']));
 
     const th = section('theme', h3('Theme check', hk('t')),
@@ -17697,7 +17747,8 @@ LR"PBT(not changed.'],
         ['Show hidden', 'draws each hidden visual on the page as a dashed outline with its Filter, Highlight and None; those keep it hidden too. Starts off each time.'],
         ['Narrow pane', 'drag the left edge of the pane to widen it; long names get more room.'],
         ['Undo', 'Ctrl+Z undoes one visual at a time.'],
-        ['Switch', 'on by default; Ctrl+Alt+I turns it off and on.']));
+        ['Switch', 'on by defaul)PBT"
+LR"PBT(t; Ctrl+Alt+I turns it off and on.']));
 
     const pn = section('pagenav', h3('Page list', hk('p')),
       p('Right-click the page arrows at the start of the page tabs, or press Ctrl+Alt+P, to search the pages and go to one (Report view). Shift+right-click opens Power BI\'s original list.'));
@@ -17733,8 +17784,7 @@ LR"PBT(not changed.'],
         : [['Build', 'the Build menu writes one new visual.json per block into the report project folder ("project"), on this page or a new one.'],
           ['Load', 'click Apply external changes in Power BI\'s top bar (with the bridge library the report reloads itself).'],
           ['Safe', 'writes only new files under definition/pages; backs up pages.json before adding a page.'],
-          ['Convert to visual)PBT"
-LR"PBT(s', 'the same build as a PowerShell script: paste it into PowerShell, press Enter, then reopen the report.']]),
+          ['Convert to visuals', 'the same build as a PowerShell script: paste it into PowerShell, press Enter, then reopen the report.']]),
         ['Add to report', 'with "Let Stencil write report files" on in the mod\'s settings (off by default; restart Power BI after changing it), Convert to visuals and Convert to background add the files themselves after a card that lists every file by its path, asking once for each report first. Save the report before you convert; then click Apply external changes. Before a file changes a copy goes to the mod\'s storage folder, kept 7 days (the newest 20 always stay). A page with its own background image keeps it.'],
         ['Built', 'blocks get a check mark once built; Clear built blocks removes them.'],
         ['Redesign', 'Copy page into stencil turns the page\'s visuals into blocks.'],
@@ -17745,7 +17795,8 @@ LR"PBT(s', 'the same build as a PowerShell script: paste it into PowerShell, pre
         ['Restore', 'a removed page\'s blocks are kept. Build > Restore blocks from a removed page puts them on the page you are on; it also lists pages renamed or removed and then not saved.'],
         ['Background', 'Convert to background (Build menu) draws the page\'s scrims, and only those, as its background image at page size. Convert to visuals adds them too, unless With scrims as background is turned off in the Build menu.'],
         ['Scrims off', 'each scrim remembers the visuals it wraps. When one moves, Stencil shows a dashed outline where the scrim belongs and its change in pixels; Refit scrims (strip or Build menu) puts them all back, after the same cards as Add to report: the allow once for each report, then the image file by its path.'],
-        ['Edit scrims', '(the strip, the Build menu, or a click on a scrim\'s tag) any scrim, fitting or not: the scrims stand in for the background while you drag them, nudge 1 px with the arrows (Shift: a grid step), type x, y, w, h, Fit to visuals or Tie visuals; Tab steps to the next scrim. Save background opens the card that names the image file; then click Apply external changes before saving the report. When the report may hold changes not saved yet (a visual moved since the last save), the card\'s button reads Save and continue: it saves the whole report, then writes, so Apply keeps the move. Cancel saves and writes nothing.'],
+        ['Edit sc)PBT"
+LR"PBT(rims', '(the strip, the Build menu, or a click on a scrim\'s tag) any scrim, fitting or not: the scrims stand in for the background while you drag them, nudge 1 px with the arrows (Shift: a grid step), type x, y, w, h, Fit to visuals or Tie visuals; Tab steps to the next scrim. Save background opens the card that names the image file; then click Apply external changes before saving the report. When the report may hold changes not saved yet (a visual moved since the last save), the card\'s button reads Save and continue: it saves the whole report, then writes, so Apply keeps the move. Cancel saves and writes nothing.'],
         ['SVG', 'Copy as SVG copies the blocks and scrims at report size, for Figma or another design tool.']));
 
     const rd = section('reading', h3('Reading check', hk('r')),
@@ -17777,8 +17828,7 @@ LR"PBT(s', 'the same build as a PowerShell script: paste it into PowerShell, pre
         ['Not checked', 'text over an image or gradient, text drawn in a canvas, and other accessibility checks such as alt text and tab order.']),
       h3('Off palette'),
       pts(
-        ['Reads', 'every color a visual draws; lists those off the palette, where t)PBT"
-LR"PBT(hey are used and the nearest palette color.'],
+        ['Reads', 'every color a visual draws; lists those off the palette, where they are used and the nearest palette color.'],
         ['Always pass', 'greys, white and black.'],
         ['Not read', 'the visual header and anything fully transparent, so every skin gives the same result.'],
         ['Palette', `the report theme's colors when project files are loaded, else the settings palette. Now: ${pbt.colors.source()}.`]),
@@ -17803,7 +17853,8 @@ LR"PBT(hey are used and the nearest palette color.'],
       ]));
 
     const bm = section('bookmarks', h3('Bookmarks', hk('b')),
-      lead('An inspector inside Power BI\'s own Bookmarks pane: what each bookmark carries, and what it hides and shows on its page. Clicking a name still applies the bookmark, as Power BI always does.'),
+      lead('An inspector inside Power BI\'s own Bookm)PBT"
+LR"PBT(arks pane: what each bookmark carries, and what it hides and shows on its page. Clicking a name still applies the bookmark, as Power BI always does.'),
       pts(
         ['Where', 'turning it on opens View > Bookmarks; turning it off closes the pane again if it opened it. Power BI\'s rows stay the list: drag, rename and More options are Power BI\'s own.'],
         ['Find', 'the search box and the This page only switch under Add and View filter the rows. By page (the default) puts each page\'s bookmarks under a header that folds; groups fold with Power BI\'s own caret.'],
@@ -17825,8 +17876,7 @@ LR"PBT(hey are used and the nearest palette color.'],
       lead('Explain a model on its diagram: text, shapes and groups, notes on tables, and traces between tables. A switch at the top of the Model view diagram picks View, Annotate (Ctrl+Alt+N) or Arrange (Ctrl+Alt+O); Esc returns to View.'),
       pts(
         ['View', 'the drawings show, and every click goes to Power BI. A shown trace has a Hide button beside the switch. After Hide, a quiet dashed chip (Trace hidden: start to end) stays there with Show, which brings the trace back as it was, and an x that forgets it (the trace stays under Drawings). The layout remembers the shown or hidden trace and offers it again when it opens.'],
-        ['Annotate', 'the tool rail at the left: Select; Text and S)PBT"
-LR"PBT(hape, then click the diagram where it goes (pinned to the nearest table, it moves with it); Note, click a table, then type. What to click shows in the top bar beside the switch.'],
+        ['Annotate', 'the tool rail at the left: Select; Text and Shape, then click the diagram where it goes (pinned to the nearest table, it moves with it); Note, click a table, then type. What to click shows in the top bar beside the switch.'],
         ['Group', 'starts from the tables selected in Power BI, if any. Click tables to add or remove them: each is outlined and numbered, and a dashed frame grows around them. Done (it needs at least one table) leaves the frame with its name ready to type.'],
         ['Trace', 'click the start table, then the end table: the shortest route between them lights up along the relationship lines, with Start and End tags, and everything off it dims. Keep saves it; click it in the Drawings list to show it again. Paths saved by earlier versions show as traces.'],
         ['Edit', 'click a drawing for its bar above it: fill, the shape\'s corners, Change tables for a group, Edit and Delete. Drag to move (it snaps to a table\'s edge, with a red guide), any of the eight handles to resize, double-click to type in place. A drawing between tables takes the click; a relationship line stays Power BI\'s.'],
@@ -17836,7 +17886,8 @@ LR"PBT(hape, then click the diagram where it goes (pinned to the nearest table, 
         ['Layouts', 'text, shapes and groups belong to the layout tab; notes and traces to the whole model.'],
         ['Saved', 'in <report>.model-notes.json beside the .pbip, so they travel with the PBIP and Git (needs "Let Stencil write report files" in the mod\'s settings); or on this PC only. A teammate\'s file shows at once; your first change asks where to keep yours.'],
         ['Keys', 'in Annotate, with a drawing selected: Delete removes it, Ctrl+X cuts, Ctrl+C copies, Ctrl+V pastes 16 units down and right on the same table, the arrow keys nudge it (Shift for 10). Ctrl+Z undoes (after a change from a right-click menu in View too). With no drawing selected, or after a click on Power BI\'s diagram, these keys are Power BI\'s. Esc deselects, and again returns to View (a short note says so).'],
-        ['Arrange', "Ctrl+Alt+O, or the switch. Dashed outlines show where each table goes, the drawings fade, and the Arrange tab holds the styles: AE middle-out (Analytic Endeavors middle-out) puts facts in one middle column, dimensions spreading out by level on both sides, the calendar on top of the facts with any table hanging off it beside it, then to the right the measures tables in a column of their own and the tables on their own in a square grid, all one size; Star rings the dimensions around the facts (for models of 3 facts or fewer; greyed out on bigger ones); Left to right follows the filter direction; Right to left mirrors it, the facts on the left; Top to bottom turns it on its side, the farthest dimensions at the top and the facts at the bottom. It says how many drawings move with their tables, in one row: the five styles as one control, the summary (cut with an ellipsis when the diagram is narrow; rest the pointer on it for all of it), then Fit to screen, Align tables (AE middle-out), Card size, Show moves, Apply and Put back at the right end (on a narrower diagram the Fit to screen and Show moves labels are cut too). Fit to screen (off by default) folds a layout of 20 tables or more to the diagram's shape; off, every style keeps its natural shape and the diagram scrolls. Align tables (on by default) lines each AE middle-out table up with what it links to; off, the columns stack from the top of the facts. Card size steps through Keep (each table its size), Same height (one width and height) and Fit columns (one width, each as tall as its fields need, 104 to 300 tall); Put back restores sizes too. Apply moves every table in one step through Power BI's own diagram code (or drags them one at a time when that does not take), so saving the report keeps the layout; once every table is in place it reads Applied (and tables in place lose their outline) until a table moves or another style is picked. While it runs the diagram is covered with its progress and Stop; Show moves keeps the diagram in view so you can watch. Power BI's Undo does not step back table moves; Put back does. Writes no files."]));
+        ['Arrange', "Ctrl+Alt+O, or the switch. Dashed outlines show where each table goes, the drawings fade, and the Arrange tab holds the styles: AE middle-out (Analytic Endeavors middle-out) puts facts in one middle column, dim)PBT"
+LR"PBT(ensions spreading out by level on both sides, the calendar on top of the facts with any table hanging off it beside it, then to the right the measures tables in a column of their own and the tables on their own in a square grid, all one size; Star rings the dimensions around the facts (for models of 3 facts or fewer; greyed out on bigger ones); Left to right follows the filter direction; Right to left mirrors it, the facts on the left; Top to bottom turns it on its side, the farthest dimensions at the top and the facts at the bottom. It says how many drawings move with their tables, in one row: the five styles as one control, the summary (cut with an ellipsis when the diagram is narrow; rest the pointer on it for all of it), then Fit to screen, Align tables (AE middle-out), Card size, Show moves, Apply and Put back at the right end (on a narrower diagram the Fit to screen and Show moves labels are cut too). Fit to screen (off by default) folds a layout of 20 tables or more to the diagram's shape; off, every style keeps its natural shape and the diagram scrolls. Align tables (on by default) lines each AE middle-out table up with what it links to; off, the columns stack from the top of the facts. Card size steps through Keep (each table its size), Same height (one width and height) and Fit columns (one width, each as tall as its fields need, 104 to 300 tall); Put back restores sizes too. Apply moves every table in one step through Power BI's own diagram code (or drags them one at a time when that does not take), so saving the report keeps the layout; once every table is in place it reads Applied (and tables in place lose their outline) until a table moves or another style is picked. While it runs the diagram is covered with its progress and Stop; Show moves keeps the diagram in view so you can watch. Power BI's Undo does not step back table moves; Put back does. Writes no files."]));
     const ml = section('mvlayout', h3('Table layout'),
       lead('Box select, nudge, smart guides, snap and a Position and size card for the tables on the Model view diagram. On by default; switch it in the menu (Model view group), where its options are: Snap (Off, 10 or 20 unit grid; 10 to start), Show smart guides (on to start) and Show grid (off to start). Box select, nudge, guides and snap work in View; Annotate and Arrange keep the diagram to themselves.'),
       pts(
@@ -17844,8 +17895,7 @@ LR"PBT(hape, then click the diagram where it goes (pinned to the nearest table, 
         ['Pan', 'Space+drag or a drag with the middle button (the empty-diagram drag now selects). The mouse wheel is unchanged.'],
         ['Esc', 'clears the selection while the pointer or the focus is on the diagram (not while you type in a box).'],
         ['Nudge', 'Arrow moves the selected tables 1 unit, Ctrl+Arrow 10, with or without a focused card. Shift+Arrow stays Power BI\'s own resize (1 unit).'],
-        ['Smart guides', 'while you drag a table )PBT"
-LR"PBT((or the selection), red lines show where its edges or center line up with another table\'s.'],
+        ['Smart guides', 'while you drag a table (or the selection), red lines show where its edges or center line up with another table\'s.'],
         ['Snap', 'with Snap on, the table you hold steps along the grid as you drag it (its top left corner), or onto the guide it is near; the other selected tables keep their places beside it. Dragging an edge or corner to resize steps that edge to the grid the same way, within the table\'s own size limits; Shift+Arrow still resizes 1 unit. Hold Alt while you drag or resize to move freely. If an update to Power BI stops the live snap, the table snaps when you drop it instead.'],
         ['Grid', 'faint dots, one screen pixel each, the snap step apart (spaced out further when you zoom far out), where a snapped table\'s top left corner lands. They show while you drag or resize a table with Snap on; Show grid keeps them on.'],
         ['Position and size', 'a card in the Properties pane, after General, whenever tables are selected: X, Y, W and H in diagram units (the px Power BI saves). Enter or leaving a box applies it to every selected table; Esc puts it back. Values that differ show Mixed. W runs 100 to 1000, H 10 to 1000, Power BI\'s own card limits.'],
@@ -17863,7 +17913,8 @@ LR"PBT((or the selection), red lines show where its edges or center line up with
     const extras = section('extras', h3('Extras'),
       ...(pbt.FEATURE_GROUPS || []).flatMap(([g, title, blurb]) => {
         const list = feats.filter(([, def]) => def.group === g);
-        return list.length ? [lead(`${title} (a side menu under Extras): ${blurb}`), el('ul', {}, ...list.map(featLi))] : [];
+        return list.length ? )PBT"
+LR"PBT([lead(`${title} (a side menu under Extras): ${blurb}`), el('ul', {}, ...list.map(featLi))] : [];
       }),
       lead('On the menu itself'),
       el('ul', {}, ...feats.filter(([, def]) => !def.group).map(featLi),
@@ -17903,8 +17954,7 @@ LR"PBT((or the selection), red lines show where its edges or center line up with
           ['Report project folder', 'a fallback for a window where no .pbip was opened.'],
           ['Choices', 'made in Power BI are kept when a mod setting changes; only the setting changed applies.'])
         : pts(
-)PBT"
-LR"PBT(          ['tweaks.json', 'beside inject.mjs: the skin, the extras (features), the Layout QA grid and threshold (qa.grid, qa.nearMiss), the palette, tolerance and fonts for Colors (lint.palette, lint.tolerance, lint.fonts, lint.fromTheme), its contrast level and switch (contrast.level, contrast.marks), the report project folder (project, read on every reload) and pageSize.'],
+          ['tweaks.json', 'beside inject.mjs: the skin, the extras (features), the Layout QA grid and threshold (qa.grid, qa.nearMiss), the palette, tolerance and fonts for Colors (lint.palette, lint.tolerance, lint.fonts, lint.fromTheme), its contrast level and switch (contrast.level, contrast.marks), the report project folder (project, read on every reload) and pageSize.'],
           ['Choices', 'made in Power BI are written back to it.']),
       p(pbt.project && pbt.project.get() ? `Project files: ${pbt.project.get().root} (${pbt.project.get().pages.length} pages, theme ${pbt.project.get().themeName || 'none'}).` : 'Project files: none loaded.'));
 
@@ -17921,7 +17971,8 @@ LR"PBT(          ['tweaks.json', 'beside inject.mjs: the skin, the extras (featu
     header.addEventListener('pointerdown', e => this.drag(e));
     header.addEventListener('dblclick', e => { if (e.target.closest('button')) return; this.place(null); pbt.ui.set('help.pos', null); });
 
-    // The footer under every tab: whose work this is, then the provenance fingerprint, small and
+    // The footer under every tab: whose work this is, then the provenance fingerprint, )PBT"
+LR"PBT(small and
     // muted (pbt.fingerprint, page/00-core.js).
     // Copy pop-up log: what opened and closed the tips, cards and menus lately, and why (pbt.diag).
     const diag = pbt.tip(el('button', { class: 'pbt-btn pbt-help-diag', text: 'Copy pop-up log', onclick: e => { e.stopPropagation(); pbt.copy(pbt.diag.text(), 'Copied the pop-up log. Paste it where you report the problem.'); } }), 'Copy pop-up log\nThe last 120 times a tip, card or menu opened or closed, and why. Kept in memory only.');
@@ -17970,8 +18021,7 @@ LR"PBT(          ['tweaks.json', 'beside inject.mjs: the skin, the extras (featu
   // is outside the header or the window, and a few pixels of slack let a plain click stay a click.
   // The tab buttons and the close button are left to their own clicks.
   drag(e) {
-    if (e.button !=)PBT"
-LR"PBT(= 0 || !this.panel || e.target.closest('button')) return;
+    if (e.button !== 0 || !this.panel || e.target.closest('button')) return;
     const handle = e.currentTarget, r = this.panel.getBoundingClientRect();
     const offX = e.clientX - r.left, offY = e.clientY - r.top, startX = e.clientX, startY = e.clientY;
     let moved = false, done = false;
@@ -18024,7 +18074,8 @@ pbt.module(help);
 // shows a banner with an 8-bit fanfare, switches on the Power BI 95 look (pbt.retro95, a separate
 // module) when that is loaded, and brings in Barry, an unhelpful bar chart assistant with googly
 // eyes. It stays on until it is left, and a small note at the bottom of the window says how for as
-// long as it is on. A pie or donut chart on the page gets a fake blue crash screen once per page
+// long as it is on. A pie or donut chart on the page gets a )PBT"
+LR"PBT(fake blue crash screen once per page
 // (any key or click dismisses it; a key with Ctrl, Alt or Win still reaches Power BI, a plain key
 // does not), G drops every visual to
 // the bottom of the canvas and floats it back, and a finished refresh plays a dial-up handshake,
@@ -18071,8 +18122,7 @@ pbt.module(help);
       'A table with 40 columns is just a spreadsheet in disguise.',
       'Have you tried turning the filter context off and on again?',
       'Sorting months alphabetically? April first it is.',
-      'Pro tip: rename ")PBT"
-LR"PBT(Sheet1" before anyone sees it.',
+      'Pro tip: rename "Sheet1" before anyone sees it.',
       'Is this a dashboard or a mosaic?',
       'I counted the colors on this page. You have... many.',
       'Behind every great report is a SUMX nobody understands.',
@@ -18103,7 +18153,8 @@ LR"PBT(Sheet1" before anyone sees it.',
   const CHAOS_CSS = `
 .pbt-chaos-banner { position: fixed; inset: 0; z-index: 2147483005; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, .25), rgba(0, 0, 0, .7)); animation: pbt-chaos-fade 2s ease forwards; }
 .pbt-chaos-banner > div { text-align: center; animation: pbt-chaos-zoom 2s cubic-bezier(.2, 1.4, .4, 1) forwards; }
-.pbt-chaos-banner b { display: block; font: 900 min(14vw, 150px)/1 Impact, "Arial Black", sans-serif; letter-spacing: .04em; color: #fff; background: linear-gradient(90deg, #ff3b3b, #ffb000, #ffe600, #2bd96b, #2aa8ff, #b84dff, #ff3b3b); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(4px 4px 0 #000); animation: pbt-chaos-rainbow .6s linear infinite, pbt-chaos-shake .12s linear infinite; }
+.pbt-chaos-banner b { display: block; font: 900 min(14vw, 150px)/1 Impact, "Arial Black", sans-serif; letter-spacing: )PBT"
+LR"PBT(.04em; color: #fff; background: linear-gradient(90deg, #ff3b3b, #ffb000, #ffe600, #2bd96b, #2aa8ff, #b84dff, #ff3b3b); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(4px 4px 0 #000); animation: pbt-chaos-rainbow .6s linear infinite, pbt-chaos-shake .12s linear infinite; }
 .pbt-chaos-banner small { display: block; margin-top: 10px; font: 700 22px/1.2 "Lucida Console", Consolas, monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
 @keyframes pbt-chaos-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pbt-chaos-zoom { 0% { transform: scale(.2) rotate(-12deg); } 30% { transform: scale(1.08) rotate(2deg); } 100% { transform: scale(1) rotate(0); } }
@@ -18125,8 +18176,7 @@ LR"PBT(Sheet1" before anyone sees it.',
 .pbt-chaos-bubble[hidden] { display: none; }
 .pbt-chaos-bubble::after { content: ""; position: absolute; right: 26px; bottom: -12px; border: 6px solid transparent; border-top: 8px solid #222; border-bottom: 0; transform: translateY(2px); }
 .pbt-chaos-text { min-height: 1.35em; white-space: pre-wrap; }
-.pbt-chaos-actions { display)PBT"
-LR"PBT(: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pbt-chaos-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pbt-chaos-actions:empty { display: none; }
 .pbt-chaos-actions button { padding: 3px 10px; border: 1px solid #333; border-radius: 6px; background: #fff; color: #111; font: 600 12px/1.4 "Segoe UI", sans-serif; cursor: pointer; }
 .pbt-chaos-actions button:hover { background: #2aac94; color: #fff; }
@@ -18151,7 +18201,8 @@ LR"PBT(: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pbt-chaos-bit { position: fixed; z-index: 2147483002; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; }
 `;
 
-  // ---- small helpers ----
+  /)PBT"
+LR"PBT(/ ---- small helpers ----
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}, ...kids) => {
     const e = document.createElementNS(SVG_NS, tag);
@@ -18206,8 +18257,7 @@ LR"PBT(: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   const track = el => { el.setAttribute('data-pbt', ''); S.els.add(el); return el; };
   const drop = el => { if (el) { S.els.delete(el); el.remove(); } };
   // A Web Animation that off() can find and cancel. One that keeps no fill forgets itself when done.
-  const anim )PBT"
-LR"PBT(= (el, frames, opts) => {
+  const anim = (el, frames, opts) => {
     if (!el || typeof el.animate !== 'function') return null;
     const a = el.animate(frames, pbt.calm(opts));
     S.anims.add(a);
@@ -18267,7 +18317,8 @@ LR"PBT(= (el, frames, opts) => {
       const t = ctx.currentTime + at, buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate), data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
       const n = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-      n.buffer = buf; flt.type = type; flt.frequency.value = f; flt.Q.value = q;
+      n.buffe)PBT"
+LR"PBT(r = buf; flt.type = type; flt.frequency.value = f; flt.Q.value = q;
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       n.connect(flt).connect(g).connect(S.master);
@@ -18324,8 +18375,7 @@ LR"PBT(= (el, frames, opts) => {
       if (!ctx) return 0;
       try {
         const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], 0: [941, 1336] };
-        [...'5551234'].forEach((d, i) => DTMF[d].forEach(f => tone({ type: 'sine', f, at: i * 0.11, len: 0.075, vol:)PBT"
-LR"PBT( 0.03 })));
+        [...'5551234'].forEach((d, i) => DTMF[d].forEach(f => tone({ type: 'sine', f, at: i * 0.11, len: 0.075, vol: 0.03 })));
         tone({ type: 'sine', f: 2100, at: 0.9, len: 0.5, vol: 0.03 });
         const t0 = ctx.currentTime;
         const w = ctx.createOscillator(), wg = ctx.createGain();
@@ -18375,7 +18425,8 @@ LR"PBT( 0.03 })));
     S.pupils = [];
     const line = { stroke: '#1d1d1d', 'stroke-width': 1.6 };
     const body = svgEl('svg', { viewBox: '0 0 100 110', 'aria-label': 'Barry, the unhelpful assistant', role: 'img' },
-      svgEl('ellipse', { cx: 50, cy: 104, rx: 42, ry: 4.5, fill: 'rgba(0,0,0,.2)' }),
+      svgEl('ellipse',)PBT"
+LR"PBT( { cx: 50, cy: 104, rx: 42, ry: 4.5, fill: 'rgba(0,0,0,.2)' }),
       svgEl('g', { class: 'pbt-chaos-bars' },
         svgEl('rect', { class: 'pbt-chaos-bar', x: 9, y: 56, width: 22, height: 44, rx: 3, fill: '#f2c94c', ...line }),
         svgEl('rect', { class: 'pbt-chaos-bar', x: 69, y: 38, width: 22, height: 62, rx: 3, fill: '#5ad1ff', ...line }),
@@ -18429,8 +18480,7 @@ LR"PBT( 0.03 })));
       const dx = S.mouse[0] - (r.left + r.width / 2), dy = S.mouse[1] - (r.top + r.height / 2);
       const dist = Math.hypot(dx, dy) || 1, k = Math.min(p.m || 3, dist / 25) / dist;
       p.pupil.setAttribute('cx', (p.cx + dx * k).toFixed(2));
-      p.pupil.setAttribute('c)PBT"
-LR"PBT(y', (p.cy + dy * k).toFixed(2));
+      p.pupil.setAttribute('cy', (p.cy + dy * k).toFixed(2));
     }
   };
   const stopTyping = () => { if (S.typing) { clearInterval(S.typing); S.typing = null; } };
@@ -18487,7 +18537,8 @@ LR"PBT(y', (p.cy + dy * k).toFixed(2));
     if (!S.barry) { unFed(); return false; }
     sound.angry();
     S.barry.querySelectorAll('.pbt-chaos-bar').forEach(r => keep(anim(r, [{ fill: '#e5383b' }], { duration: 250, fill: 'forwards' })));
-    keep(anim(S.barry, [{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 400, iterations: 3 }));
+    keep(anim(S.barry, [{ transl)PBT"
+LR"PBT(ate: '0 0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 400, iterations: 3 }));
     // Over about 2 s the bars spin away to nothing while a pie spins up out of nothing.
     later(() => {
       if (S.fed !== f || !S.barry) return;
@@ -18558,8 +18609,7 @@ LR"PBT(y', (p.cy + dy * k).toFixed(2));
 
   // ---- the blue crash screen ----
   const crash = () => {
-)PBT"
-LR"PBT(    if (S.crashEl) return false;
+    if (S.crashEl) return false;
     ensureStyle();
     const pct = htmlEl('span', { text: '0' });
     // The pie with its missing slice (from 315 to 360 degrees, top left) pulled out along the
@@ -18610,7 +18660,8 @@ LR"PBT(    if (S.crashEl) return false;
     items.sort((a, b) => a.r.left - b.r.left);
     const g = S.grav = { anims: [] };
     sound.whistle(1500, 260, 0.9);
-    items.forEach((v, i) => {
+    items.forE)PBT"
+LR"PBT(ach((v, i) => {
       // The page is scaled to the zoom, so screen pixels become the container's own pixels.
       const scale = v.el.offsetHeight ? v.r.height / v.el.offsetHeight : 1;
       v.d = Math.max(0, floor - v.r.bottom) / (scale || 1);
@@ -18666,8 +18717,7 @@ LR"PBT(    if (S.crashEl) return false;
   // The card's value: the text with the biggest font in the container (a new card can hold
   // several; then the one under the pointer). Its title, hints and our own nodes are skipped.
   const cardValue = (v, pt) => {
-    const vr = v.getBoundingClientRect)PBT"
-LR"PBT((), found = [];
+    const vr = v.getBoundingClientRect(), found = [];
     for (const n of v.querySelectorAll('text, tspan, div, span, p')) {
       if (n.closest('[data-pbt], .visualsEnterHint, .visualHeader, [class*="visualTitle" i]')) continue;
       if (n.namespaceURI === SVG_NS ? n.tagName === 'text' && n.querySelector('tspan') : n.children.length) continue;
@@ -18713,7 +18763,8 @@ LR"PBT((), found = [];
     // against the height it really takes.
     let size = (parseFloat(cs.fontSize) || 16) * scaleOf(v);
     if (svg && n.getScreenCTM) { try { const m = n.getScreenCTM(); if (m) size = (parseFloat(cs.fontSize) || 16) * Math.hypot(m.a, m.b); } catch {} }
-    if (!(size > r.height * 0.4 && size < r.height * 1.2)) size = r.height * 0.72;
+    if (!(size > r.height * 0.4 && size < r.height * 1.2)PBT"
+LR"PBT()) size = r.height * 0.72;
     const end = SLOT_ENDS[Math.floor(Math.random() * SLOT_ENDS.length)];
     const fontAt = px => `${cs.fontStyle} ${cs.fontWeight} ${px.toFixed(1)}px ${cs.fontFamily}`;
     const room = Math.max(r.width, vr.width - 12), wEnd = textWidth(end, fontAt(size));
@@ -18764,8 +18815,7 @@ LR"PBT((), found = [];
     for (let i = 0; i < 12; i += 1) {
       const el = track(htmlEl('div', { class: 'pbt-chaos-bit', style: `left:${cx - 3.5}px;top:${cy - 3.5}px;background:${c}` }));
       document.body.append(el);
- )PBT"
-LR"PBT(     const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + Math.random() * 45;
+      const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + Math.random() * 45;
       el.animate([{ transform: 'translate(0, 0) scale(1)', opacity: 1 }, { transform: `translate(${(Math.cos(ang) * d).toFixed(1)}px, ${(Math.sin(ang) * d + 14).toFixed(1)}px) scale(.4)`, opacity: 0 }],
         pbt.calm({ duration: 550 + Math.random() * 250, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' }));
       later(() => drop(el), 850);
@@ -18810,7 +18860,8 @@ LR"PBT(     const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + M
         const bx = across ? bb.x : cx, by = across ? cy : bb.y + bb.height;
         const a3 = anim(bar, [
           { transform: across ? at(0, 1, bx, by) : at(1, 0, bx, by), opacity: 1 },
-          { transform: across ? at(1.1, 1, bx, by) : at(1, 1.1, bx, by), opacity: 1, offset: 0.7 },
+          )PBT"
+LR"PBT({ transform: across ? at(1.1, 1, bx, by) : at(1, 1.1, bx, by), opacity: 1, offset: 0.7 },
           { transform: at(1, 1), opacity: 1 },
         ], { duration: 650, easing: 'ease-out', fill: 'forwards' });
         sound.whistle(300, 620, 0.5);
@@ -18871,8 +18922,7 @@ LR"PBT(     const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.5, d = 30 + M
       requestAnimationFrame(safe(() => { run.queued = false; if (run.pt) dodge(run, run.pt[0], run.pt[1]); }));
     };
     document.addEventListener('pointermove', onMove, { capture: true, passive: true });
-    ru)PBT"
-LR"PBT(n.unlisten = () => document.removeEventListener('pointermove', onMove, { capture: true, passive: true });
+    run.unlisten = () => document.removeEventListener('pointermove', onMove, { capture: true, passive: true });
     if (S.mouse) dodge(run, S.mouse[0], S.mouse[1]);
     later(() => endRun(run, true), 5000);
     return true;
@@ -18922,7 +18972,8 @@ LR"PBT(n.unlisten = () => document.removeEventListener('pointermove', onMove, { 
   const exitNote = () => {
     if (S.exitEl && S.exitEl.isConnected) return;
     const el = S.exitEl = track(htmlEl('div', { class: 'pbt-toast pbt-chaos-exit', role: 'status' },
-      htmlEl('span', { text: 'Chaos Mode is on. Press Esc twice or type the code again to leave.' })));
+      htmlEl('span', { text: 'Chaos M)PBT"
+LR"PBT(ode is on. Press Esc twice or type the code again to leave.' })));
     document.body.append(el);
     requestAnimationFrame(() => el.classList.add('pbt-in'));
   };
@@ -18987,8 +19038,7 @@ LR"PBT(n.unlisten = () => document.removeEventListener('pointermove', onMove, { 
       const digit = (/^(?:Digit|Numpad)([1-4])$/.exec(e.code || '') || [])[1];
       // The core's rule for Ctrl+Alt keys: never in a text field, never when AltGraph is flagged,
       // since Windows reports AltGr as Ctrl+Alt and some layouts type #, $, ~ or ^ with it.
-      const altGraph = !!(e.getModifierState && e.getMod)PBT"
-LR"PBT(ifierState('AltGraph'));
+      const altGraph = !!(e.getModifierState && e.getModifierState('AltGraph'));
       if (digit && !typingIn(target) && !altGraph) {
         e.preventDefault(); e.stopImmediatePropagation();
         if (!e.repeat) BACKUP[digit]();
@@ -19049,7 +19099,8 @@ LR"PBT(ifierState('AltGraph'));
     },
     on() {
       if (S.on) return false;
-      if (!S.started) this.start();
+)PBT"
+LR"PBT(      if (!S.started) this.start();
       if (!S.started || !document.body) return false;
       ensureStyle();
       clearTimeout(S.ctxT);
@@ -19122,8 +19173,7 @@ LR"PBT(ifierState('AltGraph'));
       endRun(S.run, false);
       hideBarry();
       // Every Web Animation on a card value, a bar or a slicer goes, so Power BI's elements are
-      // back exactly as they were (no inl)PBT"
-LR"PBT(ine style was ever written to them).
+      // back exactly as they were (no inline style was ever written to them).
       [...S.anims].forEach(unanim);
       S.slots.clear(); S.popping.clear(); S.hits.clear(); S.tri = null; S.pokes = [];
       S.crashEl = null; S.exitEl = null;
@@ -19172,7 +19222,8 @@ LR"PBT(ine style was ever written to them).
       dodge(S.run, r.left + r.width / 2, r.top + r.height / 2);
       return true;
     },
-    // For the lead's before-and-after check: the visual containers' inline styles and our nodes,
+    // For the lead's before-an)PBT"
+LR"PBT(d-after check: the visual containers' inline styles and our nodes,
     // read the same way the live run reads them. Compare on the same page: another page has
     // another number of containers (each adds a "|") and other tools' badges.
     audit() {
@@ -19230,8 +19281,7 @@ LR"PBT(ine style was ever written to them).
 //
 // Contract:
 //   pbt.retro95.on(owner)  turns the look on for an owner, 'chaos' by default (Chaos Mode) or
-//                          'classic' (the C)PBT"
-LR"PBT(lassic skin with its 95 style); a second owner only joins.
+//                          'classic' (the Classic skin with its 95 style); a second owner only joins.
 //   pbt.retro95.off(owner) lets one owner go; the look stays while another still wants it. With no
 //                          owner it takes every trace away at once: its style element, the html
 //                          class, the taskbar pieces, its timer and its observer.
@@ -19272,7 +19322,8 @@ const R95_RAMP = [[0, '#c0c0c0'], [0.078, '#c0c0c0'], [0.161, '#ffffff'], [0.239
 function r95ThemeCss() {
   const c = pbt.color;
   if (!c) return { css: '', count: 0 };
-  const ramp = R95_RAMP.map(([t, h]) => [t, c.parse(h)]);
+  const ramp = R95_R)PBT"
+LR"PBT(AMP.map(([t, h]) => [t, c.parse(h)]);
   const onRamp = t => {
     if (t <= ramp[0][0]) return ramp[0][1];
     for (let i = 1; i < ramp.length; i++) if (t <= ramp[i][0]) return c.mix(ramp[i - 1][1], ramp[i][1], (t - ramp[i - 1][0]) / (ramp[i][0] - ramp[i - 1][0]));
@@ -19334,8 +19385,7 @@ function r95ThemeCss() {
   };
 }
 
-// Begin menu icons drawn as small SVGs (22 x 22), in th)PBT"
-LR"PBT(e bright, outlined style of mid-90s game
+// Begin menu icons drawn as small SVGs (22 x 22), in the bright, outlined style of mid-90s game
 // and program icons. All original drawings.
 const R95_SVG = {
   folder: `<path d='M1 5.5h7l2 2h11v12H1z' fill='#e8c020' stroke='#000' stroke-width='.8'/><path d='M1 9.5h20v10H1z' fill='#fff08a' stroke='#000' stroke-width='.8'/>`,
@@ -19345,7 +19395,8 @@ const R95_SVG = {
   find: `<path d='M3 1.5h9l3 3v14H3z' fill='#fff' stroke='#000' stroke-width='.8'/><circle cx='12' cy='12' r='4.5' fill='#bfefff' stroke='#000' stroke-width='1.4'/><path d='M15.3 15.3l5 5' stroke='#000' stroke-width='2.4' stroke-linecap='round'/>`,
   coaster: `<rect x='.5' y='.5' width='21' height='21' fill='#9ad8ff' stroke='#000'/><rect x='1' y='17' width='20' height='4' fill='#2e8b2e'/><path d='M3 17V8M6 17V6M9 17V10M15 17V9M18 17V5.5' stroke='#7a4a1a'/><path d='M1 13C3 4 7 3 9 9S12 16 14 10S18 3 21 6' fill='none' stroke='#c00000' stroke-width='1.6'/><rect x='3.2' y='2.6' width='3.8' height='2.6' rx='.5' fill='#ffd800' stroke='#000' stroke-width='.6'/>`,
   jukebox: `<path d='M3.5 21.5V9a7.5 7.5 0 0 1 15 0v12.5z' fill='#b03000' stroke='#000'/><path d='M6 21V9.5a5 5 0 0 1 10 0V21' fill='none' stroke='#ffd800' stroke-width='1.4'/><rect x='8.5' y='10.5' width='5' height='3.5' fill='#80ffff' stroke='#000' stroke-width='.5'/><path d='M8.5 16.5h5M8.5 18.5h5M8.5 20.5h5' stroke='#400000'/>`,
-  wheel: `<path d='M11 12L20 12A9 9 0 0 1 15.5 19.79Z' fill='#e00000'/><path d='M11 12L15.5 19.79A9 9 0 0 1 6.5 19.79Z' fill='#ffd800'/><path d='M11 12L6.5 19.79A9 9 0 0 1 2 12Z' fill='#00a000'/><path d='M11 12L2 12A9 9 0 0 1 6.5 4.21Z' fill='#0050e0'/><path d='M11 12L6.5 4.21A9 9 0 0 1 15.5 4.21Z' fill='#c000c0'/><path d='M11 12L15.5 4.21A9 9 0 0 1 20 12Z' fill='#ff8000'/><circle cx='11' cy='12' r='9' fill='none' stroke='#000'/><circle cx='11' cy='12' r='1.6' fill='#fff' stroke='#000' stroke-width='.6'/><path d='M8.5 .8h5L11 4.5z' fill='#fff' stroke='#000' stroke-width='.8'/>`,
+  wheel: `<path d='M11 12L20 12A9 9 0 0 1 15.5 19.79Z' fill='#e00000'/><path d='M11 12L15.5 19.79A9 9 0 0 1 6.5 19.79Z' fill='#ffd800'/><path d='M11 12L6.5 19.79A9 9 0 0 1 2 12Z' fill='#00a000'/><path d='M11 12L2 12A9 9 0 0 1 6.5 4.21Z' fill='#0050e0'/><path d='M11 12L6.5 4.21A9 9 0 0 1 15.5 4.21Z' fill='#c000c0'/><path d='M11 12L15.5 4.21A9 9 0 0 1 20 12Z' fill='#ff8000'/><circle cx='11' cy='12' r='9' fill='none' stroke='#000'/><circle cx='11' cy='12' r='1.6' fill='#fff' stroke='#000' stroke-width='.6'/><path d='M8.5 .8h5L11 4.5z' fill='#fff' stroke)PBT"
+LR"PBT(='#000' stroke-width='.8'/>`,
   rave: `<rect x='.5' y='.5' width='21' height='21' fill='#200040' stroke='#000'/><path d='M5 7.5L12 21M5 7.5L20 16' stroke='#fff' stroke-width='.6' opacity='.7'/><rect x='2' y='14' width='3' height='7' fill='#ff00ff'/><rect x='6.5' y='11' width='3' height='10' fill='#00ffff'/><rect x='11' y='16' width='3' height='5' fill='#80ff00'/><rect x='15.5' y='12' width='3' height='9' fill='#ffff00'/><circle cx='5' cy='4.5' r='3' fill='#d8d8d8' stroke='#fff' stroke-width='.5'/><path d='M2 4.5h6M5 1.5v6' stroke='#808080' stroke-width='.5'/>`,
   blackhole: `<rect x='.5' y='.5' width='21' height='21' fill='#000020' stroke='#000'/><path d='M3 3h.01M18 4h.01M4 18h.01M19 17h.01M15 2h.01' stroke='#fff' stroke-width='1.2' stroke-linecap='round'/><ellipse cx='11' cy='11' rx='9' ry='3.5' fill='none' stroke='#ff9000' stroke-width='1.6' transform='rotate(-20 11 11)'/><circle cx='11' cy='11' r='4.5' fill='#000' stroke='#a060ff'/>`,
   hammer: `<rect x='1.5' y='1.5' width='14' height='14' fill='#c8f0ff' stroke='#000'/><path d='M8 8L1.5 5M8 8L5 1.5M8 8L13 1.5M8 8L15.5 10M8 8L10 15.5M8 8L1.5 13M4 4.5L6.5 3M11.5 4L14 6M12 12L9 13' stroke='#000' stroke-width='.7' fill='none'/><path d='M20.5 20.5l-8-8' stroke='#8b4513' stroke-width='2.2' stroke-linecap='round'/><path d='M13.9 9L16 11.1L11.1 16L9 13.9Z' fill='#808080' stroke='#000' stroke-width='.7'/>`,
@@ -19370,8 +19421,7 @@ const R95_CSS = (() => {
   // The Filters pane body follows "Keep the report's Filters pane colors", as the skins do.
   const PF = `${R95_SEL}:not(.pbt-report-filters)`;
   const chrome = 'titlebar, ribbon-report-view, view-navigator, .sidePane, .outspacePane, status-bar, exploration-footer-modern, .cdk-overlay-container, .ms-Layer';
-  const iconHosts = '.ribbonContainer, div.ribbonSearchOuter, .sidePane, .outspacePane, section.statusBar, exploration-footer-modern, .viewNavigatorContainer';)PBT"
-LR"PBT(
+  const iconHosts = '.ribbonContainer, div.ribbonSearchOuter, .sidePane, .outspacePane, section.statusBar, exploration-footer-modern, .viewNavigatorContainer';
   return `
 ${P} {
   --r95-out: inset -1px -1px #000000, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
@@ -19403,7 +19453,8 @@ ${P} :is(${chrome}) :is(span, div, button, label, h1, h2, h3, h4, input, li, a, 
 }
 
 /* Title bar: the navy strip, white bold title. */
-${P} div.titlebar { background: var(--r95-title) !important; color: #ffffff !important; }
+${P} div.titlebar { )PBT"
+LR"PBT(background: var(--r95-title) !important; color: #ffffff !important; }
 ${P} div.titlebar :is(.title, .timestamp, .dotSeparator, .accountNameLabel, .caretdownIcon, .titlebarControl) { color: #ffffff !important; }
 ${P} div.titlebar .title { font-weight: bold !important; }
 ${P} div.titlebar .title::before { display: none !important; }
@@ -19436,8 +19487,7 @@ ${P} .ribbonContainer button[role="tab"][aria-selected="true"] { font-weight: bo
 ${P} .ribbonContainer .bottomBarContainer { background: #c0c0c0 !important; border: 0 !important; box-shadow: var(--r95-out) !important; border-radius: 0 !important; }
 ${P} .ribbonContainer :is(span, label, div, button):not([class*="icon" i]) { color: #000000; }
 ${P} .ribbonContainer [role="group"] label[class*="groupLabel"] { color: #000000 !important; }
-${P} .ribbonContainer .bo)PBT"
-LR"PBT(ttomBarContainer [role="group"] button:not(:disabled):not(.is-disabled) {
+${P} .ribbonContainer .bottomBarContainer [role="group"] button:not(:disabled):not(.is-disabled) {
   background: #c0c0c0 !important; color: #000000 !important; box-shadow: var(--r95-out) !important; border-radius: 0 !important; filter: none !important;
 }
 ${P} .ribbonContainer .bottomBarContainer [role="group"] button:not(:disabled):not(.is-disabled):hover { background: #d4d4d4 !important; box-shadow: var(--r95-out) !important; }
@@ -19461,7 +19511,8 @@ ${P} view-navigator button[aria-selected="true"] { background: #ffffff !importan
 
 /* Panes (Filters, Visualizations, Data and the rest): raised silver windows with navy title strips. */
 :is(${P} .sidePane, ${PF} .outspacePane) { background-color: #c0c0c0 !important; color: #000000 !important; box-shadow: var(--r95-out) !important; border-color: #808080 !important; }
-${P} :is(.pane-header, .outspacePane .paneHeader) { background: var(--r95-title) !important; color: #ffffff !important; text-transform: none !important; letter-spacing: normal !important; }
+${P} :is(.pane-header, .outspacePane .paneHeader) { background: var(--r95-title) !importan)PBT"
+LR"PBT(t; color: #ffffff !important; text-transform: none !important; letter-spacing: normal !important; }
 ${P} :is(.pane-header, .outspacePane .paneHeader)::before { display: none !important; }
 ${P} :is(.pane-header, .outspacePane .paneHeader) :is(h2, h3, button, span, div, .glyphicon, i) { color: #ffffff !important; background-color: transparent !important; text-transform: none !important; }
 ${P} :is(.pane-header, .outspacePane .paneHeader) :is(h2, .pane-title, .sidePaneTitle) { font-weight: bold !important; }
@@ -19486,8 +19537,7 @@ ${P} :is(exploration-footer-modern, ul.pane.sections, .explorationNavigationCont
 ${P} .carouselScrollPane li.section { background: #c0c0c0 !important; color: #000000 !important; box-shadow: var(--r95-out) !important; filter: none !important; border-radius: 0 !important; }
 ${P} .carouselScrollPane li.section * { color: #000000 !important; }
 ${P} .carouselScrollPane li.section.selected { background: #e0e0e0 !important; font-weight: bold !important; box-shadow: inset 1px 0 #ffffff, inset -1px 0 #000000, inset -2px 0 #808080, inset 0 -2px #e0e0e0 !important; }
-${P} .carouselScrollPane li.section:not(.selected):hover { background: #d4d4d4 !important; box-shadow: var(--r95-out) !im)PBT"
-LR"PBT(portant; }
+${P} .carouselScrollPane li.section:not(.selected):hover { background: #d4d4d4 !important; box-shadow: var(--r95-out) !important; }
 ${P} button.section.static.create { color: #000000 !important; --add-new-page-icon-color: #000000; --add-new-page-icon-color-hover: #000000; --add-new-page-icon-color-pressed: #000000; }
 ${P} button.section.static.create .thumbnail-container { background: #c0c0c0 !important; box-shadow: var(--r95-out) !important; border-radius: 0 !important; }
 
@@ -19521,7 +19571,8 @@ ${P} :is(${chrome}) :focus-visible, ${P} .pbt-r95-begin:focus-visible { outline:
 ${P} titlebar :focus-visible, ${P} :is(.pane-header, .outspacePane .paneHeader) :focus-visible { outline-color: #ffffff !important; }
 
 /* Chunky grey scrollbars everywhere but inside the report page. */
-${P} *:not(.displayArea, .displayArea *)::-webkit-scrollbar { width: 16px; height: 16px; background: repeating-conic-gradient(#c0c0c0 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
+${P} *:not(.displayArea, .displayArea *)::-webkit-scrollbar { width:)PBT"
+LR"PBT( 16px; height: 16px; background: repeating-conic-gradient(#c0c0c0 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
 ${P} *:not(.displayArea, .displayArea *)::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--r95-out); border-radius: 0; border: 0; }
 ${P} *:not(.displayArea, .displayArea *)::-webkit-scrollbar-button:single-button { display: block; width: 16px; height: 16px; background: #c0c0c0; box-shadow: var(--r95-out); }
 ${P} *:not(.displayArea, .displayArea *)::-webkit-scrollbar-button:single-button:active { box-shadow: var(--r95-in); }
@@ -19556,8 +19607,7 @@ ${P} .pbt-r95-ico-coin { border: 1px solid #000000; border-radius: 50%; backgrou
 ${P} .pbt-r95-ico-coin::after { content: "$"; inset: 0; display: grid; place-items: center; color: #5a3d00; font: bold 13px ${R95_FONT}; }
 /* A sheet with lines and a pencil. */
 ${P} .pbt-r95-ico-tab { width: 18px; margin: 0 2px; border: 1px solid #000000; background: #ffffff; }
-${P} .pbt-r95-ico-tab::before { left: 2px; right: 2px; top: 4px; height: 2px; background: #000080; box-shadow: 0 5px #8)PBT"
-LR"PBT(08080, 0 10px #808080; }
+${P} .pbt-r95-ico-tab::before { left: 2px; right: 2px; top: 4px; height: 2px; background: #000080; box-shadow: 0 5px #808080, 0 10px #808080; }
 ${P} .pbt-r95-ico-tab::after { right: -4px; bottom: -3px; width: 4px; height: 13px; background: linear-gradient(#ff8080 0 15%, #ffd800 15% 78%, #000000 78%); transform: rotate(35deg); }
 /* A grey server box with two lights. */
 ${P} .pbt-r95-ico-server { width: 14px; margin: 0 4px; background: #c0c0c0; box-shadow: var(--r95-out); }
@@ -19584,7 +19634,8 @@ ${P} .pbt-r95-sub {
   position: absolute; left: 100%; top: -3px; z-index: 1; display: none; flex-direction: column; box-sizing: border-box; min-width: 200px; padding: 3px;
   background: #c0c0c0 !important; color: #000000 !important; box-shadow: var(--r95-out) !important;
 }
-${P} .pbt-r95-folder.pbt-r95-open > .pbt-r95-sub { display: flex; }
+${P} .pbt-r95-fol)PBT"
+LR"PBT(der.pbt-r95-open > .pbt-r95-sub { display: flex; }
 ${P} .pbt-r95-sub .pbt-r95-item { height: 30px; gap: 8px; padding-left: 6px; }
 ${P} .pbt-r95-empty { color: #808080 !important; cursor: default; padding-left: 36px !important; }
 ${P} .pbt-r95-empty:hover { background: transparent !important; color: #808080 !important; }
@@ -19625,8 +19676,7 @@ const R95_PARTS = [
   ['ribbon panel', '.ribbonContainer .bottomBarContainer'],
   ['ribbon buttons', '.ribbonContainer .bottomBarContainer [role="group"] button'],
   ['panes', '.sidePane, .outspacePane'],
- )PBT"
-LR"PBT( ['pane title strips', '.pane-header, .outspacePane .paneHeader'],
+  ['pane title strips', '.pane-header, .outspacePane .paneHeader'],
   ['view switcher', '.viewNavigatorContainer'],
   ['page tabs', '.carouselScrollPane li.section'],
   ['status bar', 'section.statusBar'],
@@ -19684,7 +19734,8 @@ const retro95 = {
     // The look replaces any skin rather than mixing with one: the skin drawn now is set aside
     // (not saved, so the saved choice stays) and comes back on off().
     this.prevSkin = this.noSkin();
-    document.documentElement.classList.add('pbt-retro95');
+    document.documentEl)PBT"
+LR"PBT(ement.classList.add('pbt-retro95');
     this.paint();
     this.taskbar();
     // One tick keeps the clock right to the minute and puts the taskbar pieces back if Power BI
@@ -19762,8 +19813,7 @@ const retro95 = {
 
   clockText() {
     const d = new Date(), h = d.getHours();
-    return `$)PBT"
-LR"PBT({h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+    return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
   },
 
   // The Begin button goes first in the status bar's left pane; the clock goes at the end of the
@@ -19807,7 +19857,8 @@ LR"PBT({h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM'
     const ico = icon => pbt.el('span', { class: `pbt-r95-ico pbt-r95-ico-${icon}`, 'aria-hidden': 'true' });
     // Entering a row opens it when it is a folder and closes any other open folder beside it, after
     // a short pause, so a diagonal move into a submenu does not open the rows it crosses.
-    const hover = row => { clearTimeout(this.menuHover); this.menuHover = setTimeout(() => this.openRow(row), 200); };
+    const hover = row => { clearTimeout(this.menuHover); this.menuHover = setTimeout(() => this.op)PBT"
+LR"PBT(enRow(row), 200); };
     const item = (icon, label, fn) => {
       const b = pbt.el('button', {
         class: 'pbt-r95-item', type: 'button', role: 'menuitem',
@@ -19857,8 +19908,7 @@ LR"PBT({h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM'
     for (const sep of m.querySelectorAll('.pbt-r95-sep')) sep.addEventListener('mouseenter', () => clearTimeout(this.menuHover));
     const r = begin.getBoundingClientRect();
     m.style.left = `${Math.max(0, Math.round(r.left))}px`;
-  )PBT"
-LR"PBT(  m.style.bottom = `${Math.round(innerHeight - r.top + 2)}px`;
+    m.style.bottom = `${Math.round(innerHeight - r.top + 2)}px`;
     document.body.append(m);
     this.menuEl = m;
     begin.setAttribute('aria-expanded', 'true');
@@ -19905,7 +19955,8 @@ LR"PBT(  m.style.bottom = `${Math.round(innerHeight - r.top + 2)}px`;
     for (const sib of row.parentElement.children) if (sib !== row && sib.classList.contains('pbt-r95-open')) shut(sib);
     if (!row.classList.contains('pbt-r95-folder') || row.classList.contains('pbt-r95-open')) return;
     row.classList.add('pbt-r95-open');
-    row.firstElementChild.setAttribute('aria-expanded', 'true');
+    row.firstElementChild.setAt)PBT"
+LR"PBT(tribute('aria-expanded', 'true');
     const sub = row.lastElementChild;
     sub.style.top = '';
     const over = sub.getBoundingClientRect().bottom - (innerHeight - 4);
@@ -19968,8 +20019,7 @@ LR"PBT(  m.style.bottom = `${Math.round(innerHeight - r.top + 2)}px`;
     const visuals = () => [...document.querySelectorAll('.displayArea .visualContainer')]
       .filter(v => !(v.parentElement && v.parentElement.closest('.visualContainer')) && v.getBoundingClientRect().width > 40);
 
-    if (id === 'e)PBT"
-LR"PBT(xcel') {
+    if (id === 'excel') {
       const { d, body } = dialog('Exporting to Excel', 330);
       body.append(pbt.el('div', { text: 'Copying 1,048,576 rows nobody will look at...' }));
       // Quick to 75%, then the famous last-block stall.
@@ -20016,7 +20066,8 @@ LR"PBT(xcel') {
       return true;
     }
 
-    if (id === 'reboot') {
+ )PBT"
+LR"PBT(   if (id === 'reboot') {
       const vis = visuals();
       const step = 60, off = vis.length * step + 260;
       const dark = { filter: 'grayscale(1) brightness(.35)', opacity: 0.5 };
@@ -20056,8 +20107,7 @@ LR"PBT(xcel') {
         rel.querySelectorAll('g').forEach((g, i) => anim(g, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 500 + i * 150, fill: 'both' }));
         anim(glass, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
       });
-      done('Found it. It was hiding behind the date table.', 23)PBT"
-LR"PBT(00 + 1700);
+      done('Found it. It was hiding behind the date table.', 2300 + 1700);
       return true;
     }
     this.endGag();
@@ -20111,7 +20161,8 @@ pbt.module(retro95);
 //
 // Contract, so the lead can inject this file on its own into a page where the mod already runs:
 // - It needs only `pbt` (window.__pbt) in scope. Everything else sits inside one block, so its
-//   names never meet another page file's.
+//   names never meet another pag)PBT"
+LR"PBT(e file's.
 // - Effects register in the shared registry the Begin menu reads:
 //   pbt.chaosFx.coaster and pbt.chaosFx.jukebox, each { name, run(), stop() }. run() returns a
 //   Promise that resolves when the effect is done (true, or 'stopped'), or false when the page has
@@ -20171,8 +20222,7 @@ pbt.module(retro95);
       return S.ctx;
     } catch { return null; }
   };
-  // Each run of an effect plays through its own gain, so stopping it silences notes already queu)PBT"
-LR"PBT(ed.
+  // Each run of an effect plays through its own gain, so stopping it silences notes already queued.
   const newBus = () => {
     const ctx = audio();
     if (!ctx) return null;
@@ -20226,7 +20276,8 @@ LR"PBT(ed.
         const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
         o.type = 'sine';
         o.frequency.setValueAtTime(620, t);
-        o.frequency.exponentialRampToValueAtTime(1550, t + len * 0.3);
+        o.frequency.exponentialRampToValueAtTime(1550, t )PBT"
+LR"PBT(+ len * 0.3);
         o.frequency.exponentialRampToValueAtTime(460, t + len);
         lfo.frequency.value = 9; depth.gain.value = 22;
         lfo.connect(depth).connect(o.frequency);
@@ -20274,8 +20325,7 @@ LR"PBT(ed.
   };
   // The series path: one whose class says line (not an axis, a gridline or the wide invisible
   // hit area), or in a line chart, failing that, the widest stroked path with no fill.
-  cons)PBT"
-LR"PBT(t seriesPath = (v, loose) => {
+  const seriesPath = (v, loose) => {
     const paths = [...v.querySelectorAll('svg path')].filter(p => !p.closest('[data-pbt]'));
     let found = paths.filter(p => /line/i.test(cls(p)) && !/domain|axis|grid|interactiv|reference|trend|marker|label|legend/i.test(cls(p)) && usable(p));
     if (!found.length && loose) {
@@ -20321,7 +20371,8 @@ LR"PBT(t seriesPath = (v, loose) => {
     const sx = x1 - x0 > 1 ? r.width / (x1 - x0) : 1, sy = y1 - y0 > 1 ? r.height / (y1 - y0) : 1;
     return pt => { const [x, y] = raw(pt); return [r.left + (x - x0) * sx, r.top + (y - y0) * sy]; };
   };
-  // The vertices of the path data: the end point of every segment, which on a Power BI line is
+  // The vertices of the path data: the end point of every segment, which on a Power )PBT"
+LR"PBT(BI line is
   // one point per data point. Relative commands and implicit repeats are followed.
   const ARGS = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
   const vertices = d => {
@@ -20383,8 +20434,7 @@ LR"PBT(t seriesPath = (v, loose) => {
     const el = add(r, htmlEl('div', { 'aria-hidden': 'true', style: `position:fixed;left:${x}px;top:${y}px;z-index:2147483002;pointer-events:none;font:900 ${size}px/1 "Comic Sans MS","Segoe UI",sans-serif;color:${color};text-shadow:2px 2px 0 rgba(0,0,0,.45);white-space:nowrap;transform:translate(-50%,-50%)` }, text));
     const a = anim(r, el, [
       { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 },
-      { transform: 'translate(-50%, -80%) scale(1.1)', opacity: )PBT"
-LR"PBT(1, offset: 0.2 },
+      { transform: 'translate(-50%, -80%) scale(1.1)', opacity: 1, offset: 0.2 },
       { transform: `translate(-50%, calc(-50% - ${rise}px)) scale(1)`, opacity: 0 },
     ], { duration: 950, easing: 'ease-out', fill: 'forwards' });
     later(r, () => { if (a) { r.anims.delete(a); a.cancel(); } r.els.delete(el); el.remove(); }, 1000);
@@ -20431,7 +20481,8 @@ LR"PBT(1, offset: 0.2 },
     const r = S.runs.coaster = newRun('coaster');
     barry('Our revenue has been a wild ride.');
     const cart = buildCart();
-    const box = add(r, htmlEl('div', { 'aria-hidden': 'true', style: 'position:fixed;left:0;top:0;width:60px;height:48px;z-index:2147483002;pointer-events:none;transform-origin:30px 47px;will-change:transform;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.35))' }));
+    const box = add)PBT"
+LR"PBT((r, htmlEl('div', { 'aria-hidden': 'true', style: 'position:fixed;left:0;top:0;width:60px;height:48px;z-index:2147483002;pointer-events:none;transform-origin:30px 47px;will-change:transform;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.35))' }));
     box.append(cart.svg);
     let total = 0;
     for (let i = 1; i < P.length; i += 1) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
@@ -20486,8 +20537,7 @@ LR"PBT(1, offset: 0.2 },
       c.f = i + frac;
       const j = Math.min(i + 1, n - 1);
       const x = P[i][0] + (P[j][0] - P[i][0]) * frac, y = P[i][1] + (P[j][1] - P[i][1]) * frac;
-      const a = P[Math.max(0, i - 3)])PBT"
-LR"PBT(, b = P[Math.min(n - 1, i + 4)];
+      const a = P[Math.max(0, i - 3)], b = P[Math.min(n - 1, i + 4)];
       const dx = b[0] - a[0], dy = b[1] - a[1], h = Math.hypot(dx, dy) || 1;
       const down = dy / h;
       const ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -20539,7 +20589,8 @@ LR"PBT(, b = P[Math.min(n - 1, i + 4)];
     verts = verts.filter((p, k) => !k || Math.hypot(p[0] - verts[k - 1][0], p[1] - verts[k - 1][1]) > 0.01);
     if (map(verts[0])[0] > map(verts[verts.length - 1])[0]) verts.reverse();
     if (verts.length > 96) { const src = verts; verts = Array.from({ length: 96 }, (_, k) => src[Math.round((k * (src.length - 1)) / 95)]); }
-    const n = verts.length;
+  )PBT"
+LR"PBT(  const n = verts.length;
     if (n < 2) return false;
     // Higher on screen is a higher value, so a higher note.
     const ys = verts.map(p => map(p)[1]), top = Math.min(...ys), bottom = Math.max(...ys);
@@ -20587,8 +20638,7 @@ LR"PBT(, b = P[Math.min(n - 1, i + 4)];
       head.style.height = `${Math.max(30, hBot - hTop).toFixed(1)}px`;
       head.style.transform = `translate(${(x - 1.5).toFixed(1)}px, ${hTop.toFixed(1)}px)`;
       dot.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-  )PBT"
-LR"PBT(    const idx = pass * n + k;
+      const idx = pass * n + k;
       if (idx !== lastNote && now >= t0) {
         lastNote = idx;
         anim(r, dot, [{ scale: '1.9' }, { scale: '1' }], { duration: 160, easing: 'ease-out' });
@@ -20638,7 +20688,8 @@ LR"PBT(    const idx = pass * n + k;
     a.addEventListener('finish', forget);
     a.addEventListener('cancel', forget);
   };
-  // Never prevents or stops the event: Power BI still selects and cross-filters as usual.
+  // Never prevents or stops the event: Power BI still select)PBT"
+LR"PBT(s and cross-filters as usual.
   const onPointer = e => {
     // Chaos Mode is checked first: finding the slice under the pointer costs about 0.1 ms a click,
     // which every click paid while Chaos Mode was off.
@@ -20706,8 +20757,7 @@ LR"PBT(    const idx = pass * n + k;
 // ---- 83-fx-space.js ----
 // Chaos Mode effects, part of the "Hidden surprises" setting with page/80-chaos.js:
 // Black Hole.scr, Shatter.exe and Shell Game. Each acts on the real visual containers on the
-// report canvas. A visual is only ever moved by a Web Anima)PBT"
-LR"PBT(tion (an additive transform, so Power
+// report canvas. A visual is only ever moved by a Web Animation (an additive transform, so Power
 // BI's own transform stays underneath) or faded by one, and every animation, overlay and clone is
 // cancelled or removed when the effect ends, so the page is exactly as it was. Every sound is
 // synthesized with WebAudio on one AudioContext of this file's own, closed a few seconds after
@@ -20744,7 +20794,8 @@ LR"PBT(tion (an additive transform, so Power
     if (F.cur) return null;
     if (!F.started) fxSpace.start();
     const run = { id, anims: new Set(), els: new Set(), timers: new Set(), nodes: new Set(), offs: [], ended: false, data: {} };
-    run.done = new Promise(res => { run.resolve = res; });
+    run.done = new Promi)PBT"
+LR"PBT(se(res => { run.resolve = res; });
     F.cur = run;
     cancelClose();
     return run;
@@ -20819,8 +20870,7 @@ LR"PBT(tion (an additive transform, so Power
     F.ctx = null; F.master = null; F.noiseBuf = null;
     if (c) { try { c.close().catch(() => {}); } catch {} }
   };
-  // The context closes 3 s after the last effect, once its sound tails have pl)PBT"
-LR"PBT(ayed.
+  // The context closes 3 s after the last effect, once its sound tails have played.
   const closeSoon = () => { cancelClose(); F.closeT = setTimeout(() => { F.closeT = null; if (!F.cur) closeAudio(); }, 3000); };
   const keep = n => { if (F.cur) F.cur.nodes.add(n); return n; };
   const noiseBuf = ctx => {
@@ -20877,7 +20927,8 @@ LR"PBT(ayed.
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.22, t + 1.2);
       g.gain.setValueAtTime(0.22, t + len - 0.4);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      g.gain.exponentialRamp)PBT"
+LR"PBT(ToValueAtTime(0.0001, t + len);
       lp.connect(g).connect(F.master);
       [[29, 72, 'sawtooth'], [30.5, 75, 'sawtooth'], [58, 146, 'triangle']].forEach(([a, b, type]) => {
         const o = ctx.createOscillator();
@@ -20934,8 +20985,7 @@ LR"PBT(ayed.
     },
     // The crash played backwards, roughly: a swell of noise and rising tinkles.
     rewind(len) {
-      noise({ len, vol: 0.14, type: 'bandpass', f: 700, f2: 5200, q)PBT"
-LR"PBT(: 2, attack: len * 0.92 });
+      noise({ len, vol: 0.14, type: 'bandpass', f: 700, f2: 5200, q: 2, attack: len * 0.92 });
       for (let i = 0; i < 10; i += 1) tone({ type: 'triangle', f: 2400 + i * 420, at: len * (0.3 + i * 0.065), len: 0.07, vol: 0.02, attack: 0.003 });
     },
     clink() { tone({ type: 'triangle', f: 2093, len: 0.3, vol: 0.06, attack: 0.003 }); tone({ type: 'triangle', f: 3136, at: 0.04, len: 0.45, vol: 0.05, attack: 0.003 }); },
@@ -20971,7 +21021,8 @@ LR"PBT(: 2, attack: len * 0.92 });
     return { el, r, w, h, k: r.width / w, ox, oy, cx: r.left + r.width / 2, cy: r.top + r.height / 2, c: { x: w / 2 - ox, y: h / 2 - oy } };
   };
   const onScreen = b => b.r.bottom > 0 && b.r.top < innerHeight && b.r.right > 0 && b.r.left < innerWidth;
-  // The transform each effect adds on top of Power BI's own (composite: 'add'): a move in the
+  // The tra)PBT"
+LR"PBT(nsform each effect adds on top of Power BI's own (composite: 'add'): a move in the
   // container's own pixels, then a turn and a scale about the point c (from the transform origin).
   // Every keyframe has the same list of functions, so they interpolate one by one.
   const X = (c, dx, dy, deg = 0, s = 1) => `translate(${r2(dx)}px, ${r2(dy)}px) translate(${r2(c.x)}px, ${r2(c.y)}px) rotate(${r2(deg)}deg) scale(${r3(s)}) translate(${r2(-c.x)}px, ${r2(-c.y)}px)`;
@@ -21015,8 +21066,7 @@ LR"PBT(: 2, attack: len * 0.92 });
     document.body.append(wrap);
 
     // Each visual's spiral into the hole: two and a quarter turns, the radius shrinking faster
- )PBT"
-LR"PBT(   // near the end, turning and shrinking to almost nothing. The nearest go first. The spiral is
+    // near the end, turning and shrinking to almost nothing. The nearest go first. The spiral is
     // an ellipse shaped like the visible canvas, so a visual swinging round strays past the
     // canvas edges as little as possible (a wide page would otherwise send them off the top).
     items.sort((a, b) => Math.hypot(a.cx - hx, a.cy - hy) - Math.hypot(b.cx - hx, b.cy - hy));
@@ -21052,7 +21102,8 @@ LR"PBT(   // near the end, turning and shrinking to almost nothing. The nearest 
       const inEnd = (n - 1) * gap + IN;
       rumble((inEnd + 1200) / 1000);
       items.forEach((b, i) => at(run, i * gap, () => {
-        b.a = ani(run, b.el, b.frames, { duration: IN, easing: inEase, fill: 'forwards', composite: 'add' });
+        b.a = ani(run, b.el, b.frames, { duration: IN, easing: inEase, fill: ')PBT"
+LR"PBT(forwards', composite: 'add' });
         b.fade = ani(run, b.el, [{ opacity: 1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: IN, easing: inEase, fill: 'forwards' });
         at(run, IN * 0.92, () => { sfx.slurp(); gulp(1.1, 260); });
       }));
@@ -21106,8 +21157,7 @@ LR"PBT(   // near the end, turning and shrinking to almost nothing. The nearest 
   // its middle so the assembled shards show no hairline seams.
   const cutShards = (w, h, few) => {
     const a = w / h;
-    const [cols, rows] = few ? (a >= 1 ? [3, 2] : [2, 3]) : a )PBT"
-LR"PBT(> 1.6 ? [4, 2] : a < 0.62 ? [2, 4] : [3, 3];
+    const [cols, rows] = few ? (a >= 1 ? [3, 2] : [2, 3]) : a > 1.6 ? [4, 2] : a < 0.62 ? [2, 4] : [3, 3];
     const pts = [];
     for (let j = 0; j <= rows; j += 1) {
       const row = [];
@@ -21160,7 +21210,8 @@ LR"PBT(> 1.6 ? [4, 2] : a < 0.62 ? [2, 4] : [3, 3];
     const nudge = (el, x, y) => {
       let left = 0, top = 0;
       for (let k = 0; k < 3; k += 1) {
-        const cr = el.getBoundingClientRect(), dx = (x - cr.left) / b.k, dy = (y - cr.top) / b.k;
+        const cr = el.getBoundingClientRect(), dx = (x - cr.left) / b.k, d)PBT"
+LR"PBT(y = (y - cr.top) / b.k;
         if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) break;
         left += dx; top += dy;
         el.style.left = `${r2(left)}px`; el.style.top = `${r2(top)}px`;
@@ -21208,8 +21259,7 @@ LR"PBT(> 1.6 ? [4, 2] : a < 0.62 ? [2, 4] : [3, 3];
     [['rgba(0,0,0,.45)', 3], ['rgba(255,255,255,.95)', 1.2]].forEach(([stroke, sw]) => {
       const p = document.createElementNS(SVG_NS, 'path');
       p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', stroke);
-      p.setAttribute('stroke-width', String(sw)); p.setAttribute('vector-effe)PBT"
-LR"PBT(ct', 'non-scaling-stroke'); p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('stroke-width', String(sw)); p.setAttribute('vector-effect', 'non-scaling-stroke'); p.setAttribute('stroke-linejoin', 'round');
       crack.append(p);
     });
     document.body.append(crack);
@@ -21256,7 +21306,8 @@ LR"PBT(ct', 'non-scaling-stroke'); p.setAttribute('stroke-linejoin', 'round');
       sfx.rewind(1.15);
       flights.forEach(a => { try { if (a) a.reverse(); } catch {} });
       await wait(run, OUTMS + 160);
-      sfx.clink();
+)PBT"
+LR"PBT(      sfx.clink();
       end(run, true);
     });
   };
@@ -21312,8 +21363,7 @@ LR"PBT(ct', 'non-scaling-stroke'); p.setAttribute('stroke-linejoin', 'round');
     };
     const hop = i => {
       const c = cards[i], u = 18 / c.k;
-      ani(run, c.el, [0, -u, 0, -u * 0.55, 0].map(y => ({ transform: X(c.c, 0, y) })), {)PBT"
-LR"PBT( duration: 650, easing: 'ease-in-out', composite: 'add' });
+      ani(run, c.el, [0, -u, 0, -u * 0.55, 0].map(y => ({ transform: X(c.c, 0, y) })), { duration: 650, easing: 'ease-in-out', composite: 'add' });
     };
     const wiggle = i => {
       const c = cards[i];
@@ -21366,7 +21416,8 @@ LR"PBT( duration: 650, easing: 'ease-in-out', composite: 'add' });
     return go(run, async () => {
       sfx.hop();
       hop(target);
-      barry(`Keep your eye on ${name}.`);
+      barry)PBT"
+LR"PBT((`Keep your eye on ${name}.`);
       await wait(run, 1700);
 
       // Face down: every card gets the same back before the shuffle.
@@ -21447,8 +21498,7 @@ LR"PBT( duration: 650, easing: 'ease-in-out', composite: 'add' });
         return r.data.pick(i);
       },
       state() {
-        const )PBT"
-LR"PBT(r = F.cur;
+        const r = F.cur;
         if (!r || r.id !== 'shellgame' || !r.data.cards) return { running: false };
         return { running: true, phase: r.data.phase, cards: r.data.cards.map(c => cleanTitle(c.title) || 'card'), answer: r.data.target, guess: r.data.guess };
       },
@@ -21506,7 +21556,8 @@ LR"PBT(r = F.cur;
 // wheel under a pointer, ticking at every slice edge it passes, and Barry announces the slice it
 // lands on. "Bar Rave" makes every bar and column dance to a synthesized 120 bpm beat with cycling
 // colors under a soft disco light. Power BI's own elements are only ever moved, scaled, faded or
-// filtered by Web Animations that are cancelled at the end; their attributes are read, never
+// fil)PBT"
+LR"PBT(tered by Web Animations that are cancelled at the end; their attributes are read, never
 // written. Overlays of our own (the pointer, the disco light) are removed at the end, and every
 // sound is synthesized with WebAudio.
 //
@@ -21550,8 +21601,7 @@ LR"PBT(r = F.cur;
     return '';
   };
   const ctm = el => { const m = el.getCTM(); return m ? new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]) : new DOMMatrix(); };
-  const div = css => { const e = document.createElement('div'); e.set)PBT"
-LR"PBT(Attribute('data-pbt', ''); e.setAttribute('aria-hidden', 'true'); e.style.cssText = css; return e; };
+  const div = css => { const e = document.createElement('div'); e.setAttribute('data-pbt', ''); e.setAttribute('aria-hidden', 'true'); e.style.cssText = css; return e; };
   const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
   // ==== runs: everything an effect starts, so stop() can take it all back ====
@@ -21607,7 +21657,8 @@ LR"PBT(Attribute('data-pbt', ''); e.setAttribute('aria-hidden', 'true'); e.style
     if (F.ctx) { try { F.ctx.close().catch(() => {}); } catch {} }
     F.ctx = null; F.master = null; F.noiseBuf = null;
   };
-  const closeAudioSoon = () => { clearTimeout(F.closeTimer); F.closeTimer = setTimeout(() => { if (!F.runs.size) closeAudio(); }, 1500); };
+  const closeAudioSoon = () => { clearTimeout(F.closeTimer); F.closeTimer = setTimeout(() => { if (!F.runs.size)PBT"
+LR"PBT() closeAudio(); }, 1500); };
   // The run's bus; disconnecting it silences everything the run scheduled.
   const busOf = run => {
     if (run.bus) return run.bus;
@@ -21669,8 +21720,7 @@ LR"PBT(Attribute('data-pbt', ''); e.setAttribute('aria-hidden', 'true'); e.style
     for (const v of [...pies, ...all.filter(v => !pies.includes(v))]) {
       const found = [...v.querySelectorAll(SLICE_SEL)].filter(isSlice);
       if (found.length < 2) continue;
-      const svg = found[0].ownerSVGElement, slices = )PBT"
-LR"PBT(found.filter(p => p.ownerSVGElement === svg);
+      const svg = found[0].ownerSVGElement, slices = found.filter(p => p.ownerSVGElement === svg);
       let g = slices[0].parentNode;
       while (g && g !== svg && !slices.every(p => g.contains(p))) g = g.parentNode;
       if (!g || g === svg || g.tagName.toLowerCase() !== 'g' || typeof g.animate !== 'function') continue;
@@ -21717,7 +21767,8 @@ LR"PBT(found.filter(p => p.ownerSVGElement === svg);
     if (/:\s/.test(first)) first = first.split(/:\s*/).pop();
     return first.trim();
   };
-  // The winning slice's name: its own aria-label or title, then the legend entry in the same
+  // The winning slice's name: its own aria-label or title, then the legen)PBT"
+LR"PBT(d entry in the same
   // order, then the data label nearest the slice, then just its number.
   const sliceLabel = (v, slices, part, screen) => {
     const p = part.p;
@@ -21763,8 +21814,7 @@ LR"PBT(found.filter(p => p.ownerSVGElement === svg);
     // Where the wheel is on screen: the union of the slices' boxes.
     const boxes = slices.map(p => p.getBoundingClientRect());
     const sl = Math.min(...boxes.map(b => b.left)), st = Math.min(...boxes.map(b => b.top)), sr = Math.max(...boxes.map(b => b.right)), sb = Math.max(...boxes.map(b => b.bottom));
-    const screen = { x: (sl + sr) / 2, y: (st + sb) / 2, r: Math.max(sr - sl)PBT"
-LR"PBT(, sb - st) / 2 };
+    const screen = { x: (sl + sr) / 2, y: (st + sb) / 2, r: Math.max(sr - sl, sb - st) / 2 };
     // The winner, by slice size like a real wheel, and a landing point inside it away from its edges.
     let pick = Math.random() * parts.reduce((s, q) => s + q.span, 0), win = parts[parts.length - 1];
     for (const q of parts) { if ((pick -= q.span) <= 0) { win = q; break; } }
@@ -21801,7 +21851,8 @@ LR"PBT(, sb - st) / 2 };
     if (ctx) {
       const t0 = ctx.currentTime + LEAD / 1000;
       kept.forEach(ms => {
-        const t = t0 + ms / 1000;
+        const t = t0)PBT"
+LR"PBT( + ms / 1000;
         tone(run, { t, f: 2000 + Math.random() * 300, len: 0.014, vol: 0.05 });
         noise(run, { t, len: 0.018, vol: 0.09, f: 3500 });
       });
@@ -21856,8 +21907,7 @@ LR"PBT(, sb - st) / 2 };
         let bb;
         try { bb = r.getBBox(); } catch { continue; }
         if (!bb.width || !bb.height) continue;
-        )PBT"
-LR"PBT(const across = /\bbar\b/i.test(cls) ? true : /\bcolumn\b/i.test(cls) ? false : /bar/i.test(kind) && !/column/i.test(kind);
+        const across = /\bbar\b/i.test(cls) ? true : /\bcolumn\b/i.test(cls) ? false : /bar/i.test(kind) && !/column/i.test(kind);
         out.push({ r, bb, across, i, svg: r.ownerSVGElement });
         i += 1;
         if (out.length >= 600) return out;
@@ -21903,7 +21953,8 @@ LR"PBT(const across = /\bbar\b/i.test(cls) ? true : /\bcolumn\b/i.test(cls) ? fa
       animate(run, r, [
         { transform: sc(1), easing: 'cubic-bezier(.2, .9, .3, 1)' },
         { transform: sc(1 + amp), offset: 0.16, easing: 'ease-in-out' },
-        { transform: sc(1 - amp * 0.5), offset: 0.7, easing: 'ease-in-out' },
+        { transform: sc(1 - amp * 0.5), offset: 0.7, easing: )PBT"
+LR"PBT('ease-in-out' },
         { transform: sc(1) },
       ], { duration: BEAT, iterations: BEATS, delay: lead + (i % 4) * (BEAT / 4) });
     });
@@ -21941,8 +21992,7 @@ LR"PBT(const across = /\bbar\b/i.test(cls) ? true : /\bcolumn\b/i.test(cls) ? fa
   // ==== registry, Escape, module ====
   // Added by start() and taken off by stop(), which pbt.remove() calls, so a removed or reloaded
   // copy leaves no listener behind.
-  const onKey = e => { if (e.key === 'Es)PBT"
-LR"PBT(cape' && F.runs.size) [...F.runs.values()].forEach(endRun); };
+  const onKey = e => { if (e.key === 'Escape' && F.runs.size) [...F.runs.values()].forEach(endRun); };
   let keyOn = false;
 
   // An effect that throws while it sets up is ended at once, so nothing of it stays on the page.
