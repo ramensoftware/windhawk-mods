@@ -43,8 +43,8 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar and system s
 
 - **Media** — play/pause, skip, scrubbing and a media source picker for any Windows media session; long titles scroll instead of truncating.
 - **Live spectrum** — five bars showing the real frequencies of the music; changing the Windows volume does not affect them.
-- **Animated artwork** — Apple's motion album art behind the expanded player, matched using Apple's own catalog (including the exact edition when needed), cached locally (360p / 480p / 720p by bandwidth), with a static blurred-cover fallback.
-- **Lyrics** — synced lyrics with multiple providers, on-disk caching, and graceful fallback when unavailable.
+- **Animated artwork** — Apple's motion album art behind the expanded player, matched via a third-party artwork search validated against Apple's iTunes catalog (exact edition included), downloaded HTTPS-only from Apple CDNs, cached locally (360p / 480p / 720p by bandwidth), with a static blurred-cover fallback.
+- **Lyrics** — synced lyrics from LRCLIB, NetEase, KuGou and Genius with on-disk caching, a Fetch-lyrics-online off switch, and graceful fallback when unavailable.
 - **Focus timer** — ruler picker, presets and custom durations, pause/resume/stop, live countdown on the tab, collapsed pill and dock chip, started-at line and finish alert.
 - **Dashboard** — idle clock with optional seconds, plus CPU / RAM / disk, battery, Bluetooth and to-do chips.
 - **Calendar & to-dos** — month view with persistent to-do lists (add, edit, complete, delete).
@@ -53,7 +53,7 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar and system s
 - **Status pills** — transient pills for volume, brightness, notifications, low battery, Bluetooth devices, Do Not Disturb and progress, with optional countdown bars.
 - **Privacy** — microphone and camera active indicators.
 - **Behavior** — expand on hover, pin mode, auto-hide when idle or fullscreen, Ctrl ghost mode, right-click menu, configurable hotkeys, multi-monitor and DPI aware.
-- **Appearance** — themes and materials, accent color sampled from album art, notch or pill shapes, text colors, font and scale options, and reduced-motion support.
+- **Appearance** — accent color sampled from album art, notch or pill shapes, text colors, font and scale options, and reduced-motion support.
 
 ## How to use
 
@@ -69,7 +69,7 @@ Open Settings from the gear in the dock, the right-click menu, or the Windhawk p
 
 - **Position** — which monitor, follow-mouse mode, horizontal/vertical offsets (separate offset when expanded)
 - **Size & text** — island size, text size, font
-- **Look** — themes, colors, transparency, notch style and shoulder flare
+- **Look** — colors, transparency, notch style and shoulder flare
 - **Animated artwork** — on/off, blur amount, quality (360p / 480p / 720p), show on other tabs
 - **Behavior** — expand on hover, auto-hide timers, animations, target FPS
 - **Tabs & modules** — show, hide and reorder tabs; media, lyrics, calendar, timer, chat
@@ -78,6 +78,20 @@ Open Settings from the gear in the dock, the right-click menu, or the Windhawk p
 ## Requirements
 
 Windows 10 or 11 (64-bit) and Windhawk.
+
+## About this redesign
+
+This mod is a complete redesign and rebuild of the original Dynamic Island concept (see Credits): a brand-new in-island settings panel with search, a reorderable tab system, a redesigned renderer with a performance overhaul (vsync pacing, worker-side artwork processing), plus AI chat, a focus timer, to-dos, clipboard history and animated artwork. The original's weather tab, file tray, game overlay, theme picker and UI translations were dropped to keep the mod focused and fast. The feature set diverged so far that it ships as its own mod (dynamic-island) rather than as an update to the existing one.
+
+## Privacy & network
+
+Some features talk to the internet (all HTTPS-only):
+
+- **Animated artwork** — artist + album go to artwork.m8tec.top and artist + title to itunes.apple.com for matching when a new album plays; clips download only from HTTPS Apple CDN hosts. Off switch: Settings - Animated backdrop (on by default).
+- **Lyrics** — title, artist, album and duration go to lrclib.net, music.163.com, lyrics.kugou.com or genius.com for each uncached track. Off switch: Settings - Fetch lyrics online.
+- **Chat & AI lookup** - your message, chat history and API key go to the provider base URL you configure (api.openai.com by default), only when you submit. Chat requests also include a short context digest: now-playing title/artist, timer state, Do Not Disturb state and today's open to-do count.
+- **Dictionary lookup** - the word you look up goes to api.dictionaryapi.dev, en.wikipedia.org and en.wiktionary.org, only when you press Enter.
+- **Clipboard history** is saved unencrypted in the mod storage folder (up to 50 entries: text, file lists, image thumbnails). Copies marked excluded by password managers are never saved.
 
 ## Limitations
 
@@ -289,6 +303,9 @@ License: MIT. Full documentation: README.md in the source repository.
   - CollapsedLyrics: false
     $name: Lyrics on the collapsed island
     $description: Shows the current lyric line inside the collapsed media pill. Also togglable from the right-click menu.
+  - LyricsFetchEnabled: true
+    $name: Fetch lyrics online
+    $description: 'When on, the mod looks up lyrics for each new track from online providers (LRCLIB, NetEase, KuGou, Genius) and caches them locally. Turn off to stop all lyrics network requests; already-cached lyrics still show.'
   - LaunchCommand: "spotify:"
     $name: Music app (play button)
     $description: 'What opens when you hit the play button in the empty player: a URI (spotify:), an exe path (C:\Program Files\...\app.exe) or an app execution alias. Playback auto-starts a moment after launch. Leave empty to hide the button.'
@@ -1261,6 +1278,7 @@ struct Settings {
     bool lyricsCache = true;       // Modules.LyricsCache
     int lyricsCacheMaxMB = 25;     // Modules.LyricsCacheMaxMB; 0 = disk cache off
     bool mediaTabLyrics = false;   // lyrics side panel in the expanded media tab
+    bool lyricsFetchEnabled = true;  // Modules.LyricsFetchEnabled: online lyric lookups
     int autoHideIdleSeconds = 0;
     bool autoHideFullscreen = true;
     bool borderMergedMode = true;
@@ -3463,6 +3481,11 @@ bool ClipParseColorText(const std::wstring& raw, int* rOut, int* gOut, int* bOut
         }
         ++cursor;
     }
+    if (vals[0] < 0 || vals[0] > 255 || vals[1] < 0 || vals[1] > 255 ||
+        vals[2] < 0 || vals[2] > 255) {
+        return false;  // range first: formatting out-of-range values
+                       // overflows the 16-char buffer and swprintf_s aborts
+    }
     wchar_t hex[16] = {};
     swprintf_s(hex, L"#%02x%02x%02x", vals[0], vals[1], vals[2]);
     return emit(vals[0], vals[1], vals[2], hex);
@@ -3860,8 +3883,8 @@ int SetEffectiveInt(const wchar_t* key, int yamlValue) {
 }
 
 std::wstring SetEffectiveString(const wchar_t* key, const std::wstring& yamlValue) {
-    wchar_t buf[2048] = {};
-    if (Wh_GetStringValue(key, buf, 2048) > 0 && buf[0] != L'\0') {
+    wchar_t buf[32768] = {};
+    if (Wh_GetStringValue(key, buf, 32768) > 0 && buf[0] != L'\0') {
         return buf;
     }
     return yamlValue;
@@ -4264,6 +4287,8 @@ void LoadSettings() {
         next.animationSpeed = 0.75f;
     } else if (EqualsNoCase(speed, L"0.85")) {
         next.animationSpeed = 0.85f;
+    } else if (EqualsNoCase(speed, L"normal") || EqualsNoCase(speed, L"1.0")) {
+        next.animationSpeed = 1.0f;
     } else if (EqualsNoCase(speed, L"fast")) {
         next.animationSpeed = 1.35f;
     } else if (EqualsNoCase(speed, L"very-fast")) {
@@ -4553,6 +4578,8 @@ void LoadSettings() {
     {
         next.mediaTabLyrics = true;  // always on: the toggle was removed
     }
+    next.lyricsFetchEnabled = SetEffectiveInt(L"Set.Modules.LyricsFetchEnabled",
+                        Wh_GetIntSetting(L"Modules.LyricsFetchEnabled")) != 0;
     next.autoDpiScale = SetEffectiveInt(L"Set.Appearance.AutoDpiScale",
                        Wh_GetIntSetting(L"Appearance.AutoDpiScale")) != 0;
     next.offsetX = SetEffectiveInt(L"Set.Appearance.OffsetX",
@@ -4663,49 +4690,6 @@ void LoadSettings() {
         next.contourBorderMode = next.contourBorderEnabled ? ContourBorderMode::Default : ContourBorderMode::Borderless;
     }
 
-    // One-time default migration: installs that never touched these
-    // keys still carry the old defaults in stored settings, which
-    // shadow the YAML defaults. When the stored base value is
-    // still the old default and no popup override exists, rewrite
-    // it once to the new default. Explicit choices stay untouched.
-    {
-        if (Wh_GetIntSetting(L"Animations.PillCoverSpin") == 0 &&
-            Wh_GetIntValue(L"Set.Animations.PillCoverSpin", kSetUnset) == kSetUnset) {
-            Wh_SetIntValue(L"Animations.PillCoverSpin", 1);
-            next.pillCoverAnim = true;
-        }
-        wchar_t contourBuf[64] = {};
-        const bool contourOverridden =
-            Wh_GetStringValue(L"Set.Themes.ContourBorderMode", contourBuf, 64) > 0 &&
-            contourBuf[0] != L'\0';
-        if (!contourOverridden &&
-            EqualsNoCase(GetStringSettingCopy(L"Themes.ContourBorderMode"), L"default")) {
-            Wh_SetStringValue(L"Themes.ContourBorderMode", L"borderless");
-            next.contourBorderMode = ContourBorderMode::Borderless;
-            next.contourBorderEnabled = false;
-        }
-        if (Wh_GetIntSetting(L"Themes.AlbumArtBackdropOpacity") == 20 &&
-            Wh_GetIntValue(L"Set.Themes.AlbumArtBackdropOpacity", kSetUnset) == kSetUnset) {
-            Wh_SetIntValue(L"Themes.AlbumArtBackdropOpacity", 40);
-            next.artBackdropOpacity = 0.40f;
-        }
-        if (Wh_GetIntSetting(L"Themes.AnimatedBackdropBlur") == 6 &&
-            Wh_GetIntValue(L"Set.Themes.AnimatedBackdropBlur", kSetUnset) == kSetUnset) {
-            Wh_SetIntValue(L"Themes.AnimatedBackdropBlur", 3);
-            next.animatedBackdropBlur = 3.0f;
-        }
-        wchar_t qualityBuf[64] = {};
-        const bool qualityOverridden =
-            Wh_GetStringValue(L"Set.Themes.AnimatedBackdropQuality", qualityBuf, 64) > 0 &&
-            qualityBuf[0] != L'\0';
-        const std::wstring baseQ = GetStringSettingWithFallback(
-            L"Themes.AnimatedBackdropQuality", L"Themes.AnimatedBackdropQuality");
-        if (!qualityOverridden &&
-            (EqualsNoCase(baseQ, L"360p") || EqualsNoCase(baseQ, L"low"))) {
-            Wh_SetStringValue(L"Themes.AnimatedBackdropQuality", L"480p");
-            next.animatedBackdropQuality = 1;
-        }
-    }
     bool settingsChangedWhileHidden = (g_autoHiddenParked.load() || g_manuallyHidden.load());
     bool unhideRequested = (next.autoHideIdleSeconds == 0) ||
                            (next.unhideOnHover && !g_settings.unhideOnHover);
@@ -4789,6 +4773,7 @@ void LoadSettings() {
             next.aiTab != g_settings.aiTab ||
             next.lookupModifiers != g_settings.lookupModifiers ||
             next.lookupVk != g_settings.lookupVk ||
+            next.clipboard != g_settings.clipboard ||
             next.clipboardHotkeyEnabled != g_settings.clipboardHotkeyEnabled ||
             next.clipboardModifiers != g_settings.clipboardModifiers ||
             next.clipboardVk != g_settings.clipboardVk;
@@ -4875,8 +4860,8 @@ void ApplyClipboardHotkey() {
         return;
     }
     UnregisterHotKey(g_hwnd, ID_CLIPBOARD_HOTKEY);
-    if (!g_settings.clipboardHotkeyEnabled) {
-        return;
+    if (!g_settings.clipboardHotkeyEnabled || !g_settings.clipboard) {
+        return;  // no Clipboard tab in the layout: no Alt+V either
     }
     if (!RegisterHotKey(g_hwnd, ID_CLIPBOARD_HOTKEY, g_settings.clipboardModifiers,
                         g_settings.clipboardVk)) {
@@ -7704,9 +7689,9 @@ HttpResult HttpGetEx(const wchar_t* host, const wchar_t* path, bool https, const
                                                 https ? WINHTTP_FLAG_SECURE : 0);
         if (hRequest) {
             // Follow redirects (a captive portal or an http->https hop used to end
-            // as "no body") and say what we want: some edges only serve JSON to a
-            // client that asks for it.
-            DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+            // as "no body") but never downgrade https -> http, and say what we
+            // want: some edges only serve JSON to a client that asks for it.
+            DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
             WinHttpSetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &redirects,
                              sizeof(redirects));
             static const wchar_t kAcceptJson[] =
@@ -8723,13 +8708,36 @@ std::wstring AnimStripAlbumGroups(const std::wstring& album) {
     return s;
 }
 
+bool AnimUrlIsTrustedApple(const std::wstring& url) {
+    // The m8tec catalog reply chooses these URLs; only ever fetch
+    // Apple CDNs over HTTPS, never arbitrary, LAN or http hosts.
+    if (url.size() < 8) return false;
+    std::wstring scheme = url.substr(0, 8);
+    for (auto& c : scheme) c = static_cast<wchar_t>(towlower(c));
+    if (scheme != L"https://") return false;
+    std::wstring host = url.substr(8);
+    const size_t cut = host.find_first_of(L"/:?#");
+    if (cut != std::wstring::npos) host.resize(cut);
+    for (auto& c : host) c = static_cast<wchar_t>(towlower(c));
+    auto endsWith = [&](const wchar_t* suffix) {
+        const std::wstring s(suffix);
+        return host.size() >= s.size() &&
+               host.compare(host.size() - s.size(), s.size(), s) == 0;
+    };
+    return host == L"mzstatic.com" || endsWith(L".mzstatic.com") ||
+           host == L"apple.com" || endsWith(L".apple.com") ||
+           endsWith(L".cdn-apple.com");
+}
+
 bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
-                          const std::wstring& title, std::wstring& outUrl) {
+                          const std::wstring& title, std::wstring& outUrl,
+                          const std::atomic<bool>* cancel = nullptr) {
     // One catalog query. Validation always runs against the track's real
     // artist/album (never the query variant), so a fallback hit still has
     // to match the playing track.
     auto tryQuery = [&](const std::wstring& qArtist, const std::wstring& qAlbum,
                         const std::wstring& vArtist, const std::wstring& vAlbum) -> bool {
+        if (cancel && cancel->load(std::memory_order_relaxed)) return false;
         const std::string pathNarrow =
             "/api/v1/artwork/search?artist=" + UrlEncodeComponent(qArtist) +
             "&album=" + UrlEncodeComponent(qAlbum);
@@ -8762,7 +8770,12 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
         }
         Wh_Log(L"Animated backdrop: artwork matched query artist='%s' album='%s'",
                qArtist.c_str(), qAlbum.c_str());
-        outUrl = AnimUtf8ToWide(url);
+        const std::wstring wideUrl = AnimUtf8ToWide(url);
+        if (!AnimUrlIsTrustedApple(wideUrl)) {
+            Wh_Log(L"Animated backdrop: untrusted artwork URL host rejected");
+            return false;
+        }
+        outUrl = wideUrl;
         return true;
     };
 
@@ -8788,7 +8801,7 @@ bool AnimResolveMasterUrl(const std::wstring& artist, const std::wstring& album,
     // Guards: candidate artist must match the track's primary
     // artist; title must match directly or by consonant skeleton
     // (Apple censors names: "Rich N*gga Sh*t").
-    if (!title.empty()) {
+    if (!title.empty() && !(cancel && cancel->load(std::memory_order_relaxed))) {
         auto skeleton = [](const std::wstring& s) {
             std::string sk;
             for (char c : AnimNormalizeKey(AnimWideToUtf8(AnimStripAlbumGroups(s)))) {
@@ -8981,6 +8994,7 @@ std::wstring AnimFnvHex(const std::string& text) {
 // a killed download never leaves a half clip behind.
 bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
                       const std::atomic<bool>& cancel, std::wstring& outFile, int quality) {
+    if (!AnimUrlIsTrustedApple(masterUrl)) return false;
     std::string masterText;
     if (!AnimFetchText(masterUrl, masterText)) return false;
     std::wstring mediaUrl = masterUrl;
@@ -9012,6 +9026,7 @@ bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
         }
     }
     if (segments.empty()) return false;
+    if (segments.size() > 2000) return false;  // sanity cap on playlist size
 
     const bool hasInit = !initRef.empty();
     const std::string cacheKey = AnimWideToUtf8(masterUrl) + "|" +
@@ -9024,6 +9039,7 @@ bool AnimDownloadClip(const std::wstring& masterUrl, const std::wstring& dir,
 
     std::vector<uint8_t> all;
     const auto appendUrl = [&](const std::wstring& u) {
+        if (!AnimUrlIsTrustedApple(u)) return false;
         std::vector<uint8_t> bytes;
         if (!AnimFetchBytes(u, bytes, 64u * 1024u * 1024u)) return false;
         if (all.size() + bytes.size() > 64u * 1024u * 1024u) return false;
@@ -9112,14 +9128,14 @@ struct AnimMfApi {
 const AnimMfApi& AnimMf() {
     static const AnimMfApi api = [] {
         AnimMfApi a;
-        if (HMODULE plat = LoadLibraryW(L"mfplat.dll")) {
+        if (HMODULE plat = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
             a.startup = reinterpret_cast<AnimMfStartupFn>(GetProcAddress(plat, "MFStartup"));
             a.shutdown = reinterpret_cast<AnimMfShutdownFn>(GetProcAddress(plat, "MFShutdown"));
             a.createMediaType = reinterpret_cast<AnimMfCreateMediaTypeFn>(GetProcAddress(plat, "MFCreateMediaType"));
             a.createAttributes = reinterpret_cast<AnimMfCreateAttributesFn>(GetProcAddress(plat, "MFCreateAttributes"));
             a.enumEx = reinterpret_cast<AnimMfEnumExFn>(GetProcAddress(plat, "MFTEnumEx"));
         }
-        if (HMODULE rw = LoadLibraryW(L"mfreadwrite.dll")) {
+        if (HMODULE rw = LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
             a.createSourceReader = reinterpret_cast<AnimMfCreateSourceReaderFn>(
                 GetProcAddress(rw, "MFCreateSourceReaderFromURL"));
         }
@@ -9649,8 +9665,10 @@ void AnimArtWorkerMain(std::wstring artist, std::wstring album, std::wstring tit
     };
     if (shared->cancel->load()) return;
     std::wstring masterUrl;
-    if (!AnimResolveMasterUrl(artist, album, title, masterUrl)) { markFailed(); return; }
-    const std::wstring dir = LyricsCache::CacheDir(true) + L"\\animated";
+    if (!AnimResolveMasterUrl(artist, album, title, masterUrl, shared->cancel.get())) { markFailed(); return; }
+    const std::wstring cacheBase = LyricsCache::CacheDir(true);
+    if (cacheBase.empty()) { markFailed(); return; }  // never write at a drive root
+    const std::wstring dir = cacheBase + L"\\animated";
     CreateDirectoryW(dir.c_str(), nullptr);
     std::wstring filePath;
     if (shared->cancel->load() ||
@@ -9962,6 +9980,7 @@ void SaveClipHistory() {
     // too, outside the data lock, so the UI never waits on disk.
     std::string out = "DIWCLIP 3\n";
     std::vector<std::pair<std::wstring, PixelsRef>> thumbs;
+    std::vector<std::wstring> liveThumbs;
     {
         std::lock_guard<std::mutex> lock(g_panelDataMutex);
         for (auto& it : g_clipHistory) {
@@ -9969,6 +9988,9 @@ void SaveClipHistory() {
                 if (it.thumbFile.empty()) it.thumbFile = MakeClipThumbName(it.ts, *it.thumb);
                 thumbs.emplace_back(it.thumbFile, it.thumb);
             }
+            // Entries loaded from disk have thumbFile but no loaded
+            // pixels yet; the sweep below must keep their files.
+            if (!it.thumbFile.empty()) liveThumbs.push_back(it.thumbFile);
             out += it.pin ? '1' : '0';
             out += '\t';
             out += it.fav ? '1' : '0';
@@ -10005,8 +10027,8 @@ void SaveClipHistory() {
                 if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
                 const std::wstring name = fd.cFileName;
                 const bool live = std::any_of(
-                    thumbs.begin(), thumbs.end(),
-                    [&](const std::pair<std::wstring, PixelsRef>& t) { return t.first == name; });
+                    liveThumbs.begin(), liveThumbs.end(),
+                    [&](const std::wstring& t) { return t == name; });
                 if (!live) {
                     DeleteFileW((thumbDir + L"\\" + name).c_str());
                 }
@@ -11018,10 +11040,7 @@ bool FetchLyricsFromKugou(const std::wstring& title, const std::wstring& artist,
     std::wstring path = L"/search?ver=1&man=yes&client=pc&keyword=" + enc(query);
     if (durationSec > 0) path += L"&duration=" + std::to_wstring(durationSec * 1000);
     HttpResult search = HttpGetEx(L"lyrics.kugou.com", path.c_str(), true, kLyricsUserAgent);
-    if (!search.IsDefinitive()) {
-        // Some KuGou deployments are HTTP-only; one plain retry before giving up.
-        search = HttpGetEx(L"lyrics.kugou.com", path.c_str(), false, kLyricsUserAgent);
-    }
+    // HTTPS only: no plain-HTTP fallback for lyric metadata.
     if (!search.IsDefinitive() || search.status != 200) {
         *definitive = search.IsDefinitive();
         return false;
@@ -11098,19 +11117,25 @@ bool FetchLyricsChained(const std::wstring& title, const std::wstring& artist,
         if (p.found && !p.synced && p.lines.size() > bestPlain.lines.size()) bestPlain = p;
         return false;
     };
+    // Between providers, bail out when the mod is stopping so the
+    // lyrics thread joins promptly instead of running the whole
+    // chain (several sequential HTTP calls) past its join timeout.
+    const auto stopped = [] {
+        return g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0;
+    };
     LyricsPick p;
     bool def = true;
-    FetchLyricsFromLrclib(title, artist, album, durationSec, &p, &def);
-    if (absorb(p, def)) { *definitive = true; return true; }
-    p = LyricsPick{}; def = true;
-    FetchLyricsFromNetEase(title, artist, durationSec, &p, &def);
-    if (absorb(p, def)) { *definitive = true; return true; }
-    p = LyricsPick{}; def = true;
-    FetchLyricsFromKugou(title, artist, durationSec, &p, &def);
-    if (absorb(p, def)) { *definitive = true; return true; }
-    p = LyricsPick{}; def = true;
-    FetchLyricsFromGenius(title, artist, durationSec, &p, &def);
-    if (absorb(p, def)) { *definitive = true; return true; }
+    auto attempt = [&](auto&& fetch) -> bool {
+        if (stopped()) return false;
+        p = LyricsPick{};
+        def = true;
+        fetch(&p, &def);
+        return absorb(p, def);
+    };
+    if (attempt([&](LyricsPick* pp, bool* dd) { FetchLyricsFromLrclib(title, artist, album, durationSec, pp, dd); })) { *definitive = true; return true; }
+    if (attempt([&](LyricsPick* pp, bool* dd) { FetchLyricsFromNetEase(title, artist, durationSec, pp, dd); })) { *definitive = true; return true; }
+    if (attempt([&](LyricsPick* pp, bool* dd) { FetchLyricsFromKugou(title, artist, durationSec, pp, dd); })) { *definitive = true; return true; }
+    if (attempt([&](LyricsPick* pp, bool* dd) { FetchLyricsFromGenius(title, artist, durationSec, pp, dd); })) { *definitive = true; return true; }
     if (bestPlain.found) { *out = bestPlain; *definitive = true; return true; }
     *definitive = anyDefinitive;
     return false;
@@ -11204,12 +11229,14 @@ DWORD WINAPI LyricsThreadProc(void*) {
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool lyricsEnabled = true;
+        bool fetchEnabled = true;
         bool diskCacheOn = false;
         uint64_t diskCapBytes = 0;
         {
             std::lock_guard lock(g_settingsMutex);
             lyricsEnabled = (g_settings.collapsedLyrics ||
                              g_settings.mediaTabLyrics) && g_settings.media;
+            fetchEnabled = g_settings.lyricsFetchEnabled;
             diskCacheOn = g_settings.lyricsCache && g_settings.lyricsCacheMaxMB > 0;
             diskCapBytes = static_cast<uint64_t>(std::max(0, g_settings.lyricsCacheMaxMB)) * 1024ull * 1024ull;
         }
@@ -11286,6 +11313,16 @@ DWORD WINAPI LyricsThreadProc(void*) {
             g_state.lyrics.matchedArtist = artist;
         }
 
+        if (!fetchEnabled) {
+            // Online fetching off in settings: a cache miss stays empty
+            // and no provider is contacted for this track.
+            std::lock_guard lock(g_stateMutex);
+            if (g_state.media.title == title && g_state.media.artist == artist) {
+                g_state.lyrics = LyricsSnapshot{};
+            }
+            WaitForSingleObject(g_stopEvent, 1000);
+            continue;
+        }
         const int durationSec = endTicks > 0 ? static_cast<int>(endTicks / 10000000.0 + 0.5) : 0;
         Wh_Log(L"Lyrics: requesting %s - %s (attempt %d)", artist.c_str(), title.c_str(), failCount + 1);
 
@@ -11898,12 +11935,8 @@ int ReadPanelBrightness(bool onAc) {
         return -1;
     }
 
-    HANDLE lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    HANDLE lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                              nullptr, OPEN_EXISTING, 0, nullptr);
-    if (lcd == INVALID_HANDLE_VALUE) {
-        lcd = CreateFileW(L"\\\\.\\LCD", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_EXISTING, 0, nullptr);
-    }
     if (lcd == INVALID_HANDLE_VALUE) {
         Wh_Log(L"Brightness: cannot open the LCD device (error %lu), retrying in 30s", GetLastError());
         s_retryAt = now + 30.0;
@@ -12284,7 +12317,12 @@ bool ClipboardContentIsExcluded() {
     static UINT s_fmtExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
     static UINT s_fmtCanInclude = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
 
-    if (!OpenClipboard(nullptr)) return false;  // cannot tell: let the normal read decide
+    bool opened = false;
+    for (int attempt = 0; attempt < 6 && !opened; ++attempt) {
+        opened = OpenClipboard(nullptr) != FALSE;
+        if (!opened) Sleep(10);
+    }
+    if (!opened) return true;  // fail closed: never save what we cannot check
     bool excluded = false;
     if (s_fmtExclude && IsClipboardFormatAvailable(s_fmtExclude)) {
         excluded = true;
@@ -13933,22 +13971,12 @@ void ForceForeground(HWND hwnd) {
     INPUT input{};
     SendInput(1, &input, sizeof(INPUT));
     SetForegroundWindow(hwnd);
-    // Windows refuses SetForegroundWindow for a process that does not own the
-    // foreground. Hotkeys do not grant that right, so a launcher opened from one
-    // could come up without the keyboard and swallow nothing but clicks. Borrowing
-    // the foreground thread's input queue is the supported way through the check.
-    if (GetForegroundWindow() != hwnd) {
-        HWND foreground = GetForegroundWindow();
-        const DWORD targetThread = GetWindowThreadProcessId(hwnd, nullptr);
-        const DWORD foregroundThread =
-            foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
-        if (foregroundThread && targetThread && foregroundThread != targetThread) {
-            AttachThreadInput(foregroundThread, targetThread, TRUE);
-            SetForegroundWindow(hwnd);
-            SetFocus(hwnd);
-            AttachThreadInput(foregroundThread, targetThread, FALSE);
-        }
-    }
+    // Deliberately no AttachThreadInput fallback: attaching to another
+    // process's thread shares its input queue, so a hung foreground app
+    // would freeze the island and the island's render thread would delay
+    // that app's input. The empty SendInput above is what lets
+    // SetForegroundWindow succeed for hotkey/click activation; when it
+    // cannot, BringWindowToTop below still surfaces the window.
     BringWindowToTop(hwnd);
     SetFocus(hwnd);
 }
@@ -15127,6 +15155,18 @@ std::wstring ChatJsonHeaders(const Settings& settings) {
 void ChatFetchModelsAsync() {
     const Settings settings = GetSettingsCopy();
     if (settings.lookupBaseUrl.empty()) return;
+    if (settings.lookupApiKey.empty()) {
+        // Do not probe remote endpoints without a key; local servers
+        // (Ollama/LM Studio style) still get their model list.
+        HttpEndpoint ep0;
+        if (ParseHttpEndpoint(settings.lookupBaseUrl, &ep0)) {
+            const std::wstring& host = ep0.host;
+            if (host != L"localhost" && host != L"127.0.0.1" && host != L"[::1]" &&
+                host != L"::1" && host != L"0.0.0.0") {
+                return;
+            }
+        }
+    }
     if (g_chatModelsState.exchange(1) == 1) return;   // already in flight
     const std::wstring url = settings.lookupBaseUrl;
     const std::wstring headers = ChatJsonHeaders(settings);
@@ -16239,7 +16279,7 @@ std::mutex g_chatJobMutex;
 std::condition_variable g_chatJobCv;
 ChatJob g_chatJob;
 std::atomic<bool> g_chatJobPending{false};
-bool g_chatWorkerStop = false;
+std::atomic<bool> g_chatWorkerStop{false};  // atomic: the worker loop reads it without the job lock
 std::thread g_chatWorkerThread;
 
 // Generic "key": "value" reader used for SSE deltas. Tolerates whitespace and
@@ -16482,7 +16522,7 @@ void ChatWorkerLoop() {
         }
         if (job.id == 0) continue;
         bool ok = ChatStreamRequest(job);
-        if (!ok) {
+        if (!ok && !g_chatWorkerStop.load(std::memory_order_relaxed)) {  // no fallback POST once stopping
             // Fallback: if an alternate model failed (bad name, no access, server
             // refused), retry once with the configured model so a chip choice can
             // never leave the conversation stuck on an error.
@@ -18666,8 +18706,8 @@ bool HandleSettingsClick(HWND hwnd, int clientX, int clientY) {
                     clientY >= r.top && clientY <= r.bottom) {
                     const int dd = g_setMenu;
                     const int idx = g_setMenuItemValues[i];
-                    SetMenuClose();
-                    SetDdApply(dd, idx);
+                    SetDdApply(dd, idx);  // apply first: it reads g_setMenuModelIds
+                    SetMenuClose();       // (which Close clears) for the model pick
                     g_layoutDirty = true;
                     return true;
                 }
@@ -22229,6 +22269,9 @@ class Renderer {
     }
 
     void Shutdown() {
+        StopAnimatedArt();  // set the decode worker's cancel flag so it exits
+                            // instead of replaying the clip until the unload
+                            // timeout abandons it
         ReleaseCachedResources();
         marqueeTitleCache_.layout.Reset();
         marqueeArtistCache_.layout.Reset();
@@ -38374,13 +38417,21 @@ bool StartThreads() {
 
 void StopThreads() {
     UnsubscribeDndNotification();
+    // Signal first, wait second: every worker checks these, so setting
+    // them before any join lets loops blocked on the stop event (or
+    // polling it between network calls) actually exit instead of being
+    // waited on at full timeout while they cannot see the request.
+    if (g_stopEvent) {
+        SetEvent(g_stopEvent);
+    }
+    {
+        std::lock_guard lock(g_detachedMutex);
+        g_detachedShutdown = true;  // plain bool guarded by g_detachedMutex
+    }
     ChatStopWorker();
     StopDetachedThreads();    // wait out the fire-and-forget workers before the DLL can unload
     if (g_mouseThreadId != 0) {
         PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
-    }
-    if (g_stopEvent) {
-        SetEvent(g_stopEvent);
     }
 
     HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_lyricsThread, g_notificationThread, g_mouseThread, g_bluetoothThread, g_privacyThread};
@@ -38460,7 +38511,23 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
+// Drop every in-island Set.* override (see WhTool_ModSettingsChanged).
+void ClearSetOverrides() {
+    const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
+    for (int i = 0; i < count; ++i) {
+        const wchar_t* key = kSetRows[i].setKey;
+        if (!key) continue;
+        Wh_SetIntValue(key, kSetUnset);   // SetEffectiveInt reads this as unset
+        Wh_SetStringValue(key, L"");      // SetEffectiveString reads this as unset
+    }
+}
+
 void WhTool_ModSettingsChanged() {
+    // The Windhawk editor is the latest edit: clear in-island overrides
+    // first so editor values win instead of being silently shadowed by
+    // a stale in-island choice forever. In-island edits call LoadSettings
+    // directly (not this callback), so their overrides are kept.
+    ClearSetOverrides();
     LoadSettings();
 }
 
@@ -38474,7 +38541,7 @@ void WhTool_ModUninit() {
     Wh_Log(L"Dynamic Island for Windows unloaded.");
 }
 
-//////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
