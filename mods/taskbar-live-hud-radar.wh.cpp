@@ -2,7 +2,7 @@
 // @id              taskbar-live-hud-radar
 // @name            Taskbar Live HUD
 // @description     Compact system monitoring widget for the taskbar: CPU, RAM, GPU, temperatures, disk speed, network speed, optional ping and a working set trimmer
-// @version         1.2.3
+// @version         1.2.4
 // @author          Lemon
 // @github          https://github.com/its-lemon
 // @homepage        https://github.com/its-lemon
@@ -1947,16 +1947,39 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
     } else {
         posX = rcTray.right - exactWidth - ScaleDpi(200, dpi);
         HWND hNotify = FindWindowExW(hTray, NULL, L"TrayNotifyWnd", NULL);
-        if (hNotify && IsWindowVisible(hNotify)) {
-            RECT rcNotify;
-            if (GetWindowRect(hNotify, &rcNotify) && rcNotify.right > rcNotify.left) {
-                posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
-                int notifyH = rcNotify.bottom - rcNotify.top;
-                if (notifyH > 0) {
-                    posY = rcNotify.top + (notifyH - height) / 2;
-                }
+        RECT rcNotify = {};
+        // Only trust the notification area rect while it is visible and really
+        // lies inside the taskbar. Third-party taskbar widgets (media players,
+        // etc.) can hide or temporarily move it, and following such a rect used
+        // to push the HUD off the screen.
+        if (hNotify && IsWindowVisible(hNotify) && GetWindowRect(hNotify, &rcNotify) &&
+            rcNotify.right > rcNotify.left && rcNotify.bottom > rcNotify.top &&
+            rcNotify.left >= rcTray.left && rcNotify.right <= rcTray.right &&
+            rcNotify.top >= rcTray.top && rcNotify.bottom <= rcTray.bottom) {
+            posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
+            int notifyH = rcNotify.bottom - rcNotify.top;
+            if (notifyH > 0) {
+                posY = rcNotify.top + (notifyH - height) / 2;
             }
         }
+    }
+
+    // Never let the HUD leave the taskbar's monitor. A wide third-party
+    // taskbar widget or a large custom offset could otherwise place the
+    // widget partially (or completely) off-screen.
+    HMONITOR hMon = MonitorFromWindow(hTray, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfoW(hMon, &mi)) {
+        int margin = ScaleDpi(2, dpi);
+        int minX = mi.rcMonitor.left + margin;
+        int maxX = mi.rcMonitor.right - exactWidth - margin;
+        if (maxX < minX) maxX = minX;  // Wider than the monitor: pin to the left edge.
+        posX = (std::max)(minX, (std::min)(maxX, posX));
+
+        int minY = mi.rcMonitor.top + margin;
+        int maxY = mi.rcMonitor.bottom - height - margin;
+        if (maxY < minY) maxY = minY;
+        posY = (std::max)(minY, (std::min)(maxY, posY));
     }
     return true;
 }
@@ -2845,7 +2868,8 @@ void WhTool_ModUninit() {
         SetEvent(g_hStopEvent);
     }
 
-    // Join GUI thread first so its windows and WinEvent hooks are torn down before worker threads exit.
+    // Join the GUI thread first: it's the only thread that starts trim threads
+    // and writes g_hCleanThread, so the handle is stable once it has exited.
     for (HANDLE* h : { &g_hGuiThread, &g_hPingThread, &g_hStatsThread, &g_hCleanThread }) {
         if (*h) {
             WaitForSingleObject(*h, INFINITE);
