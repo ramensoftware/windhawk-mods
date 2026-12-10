@@ -1,3 +1,12 @@
+## 1.0.1.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/387ea84306002fb8b9f58073a4e03cdab2fb5751/mods/center-new-windows.wh.cpp))
+
+### Changed
+- Author's GitHub account renamed to DanIsOnGit
+
+### Fixed
+- Disabling or updating the mod right after a window opened (with the fade trick) or a UWP app opened could crash that app
+- UWP window tracking is now safe across threads
+
 ## 1.0.1 ([Apr 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a8b6141258658b1fbae949d1902f4ae76e55c0fc/mods/center-new-windows.wh.cpp))
 
 * SetWindowPos grace period — after a window is first centred, a 2-second grace period blocks any SetWindowPos call that tries to move it elsewhere. This fixes a known issue with Firefox-based browsers (Firefox, Floorp, Zen, LibreWolf and others) that restore their saved session position via SetWindowPos ~700 ms after ShowWindow, overriding the centred position.

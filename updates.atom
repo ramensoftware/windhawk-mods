@@ -2,12 +2,249 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-10T17:01:41.000Z</updated>
+    <updated>2026-12-10T19:06:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Registry Editor Modernizer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/registry-editor-modernizer#db968f8d11a355a3fa90cd081b9bd716876a3b1c</id>
+        <link href="https://windhawk.net/mods/registry-editor-modernizer"/>
+        <updated>2026-12-10T19:06:04.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>When the mod loaded into an already open Registry Editor in dark mode, its menus could stay light until it was reopened</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Rounded Selection Rectangle 1.0.1]]></title>
+        <id>https://windhawk.net/mods/rounded-selection-rectangle#8e34852ed27b9913f534784167eebbb58f42217a</id>
+        <link href="https://windhawk.net/mods/rounded-selection-rectangle"/>
+        <updated>2026-12-10T19:05:58.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.1.1]]></title>
+        <id>https://windhawk.net/mods/explorer-home-devices#72886115db90bcb45d08aa08d1b494ada412a4f9</id>
+        <link href="https://windhawk.net/mods/explorer-home-devices"/>
+        <updated>2026-12-10T19:05:53.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+<li>Improve drive icon sharpness at high display scaling.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Close context menus that appear while the mod is unloading.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Glyphs Colorizer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/explorer-glyphs-colorizer#ec4e794e80c5f1962e5573dae443c6f5799255c5</id>
+        <link href="https://windhawk.net/mods/explorer-glyphs-colorizer"/>
+        <updated>2026-12-10T19:05:47.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Strengthen synchronization between symbol hook setup and mod unload.</li>
+<li>Remove tracked sources and close tracking handles after their owning threads exit, reclaiming capacity during long Explorer sessions.</li>
+<li>Remove unnecessary WinRT apartment initialization from the accent watcher thread.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Control Panel in Modern File Explorer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/control-panel-in-modern-file-explorer#1db21fa372746ffb6b7585c537e6967ae8d281b9</id>
+        <link href="https://windhawk.net/mods/control-panel-in-modern-file-explorer"/>
+        <updated>2026-12-10T19:05:42.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Center New Windows 1.0.1.1]]></title>
+        <id>https://windhawk.net/mods/center-new-windows#387ea84306002fb8b9f58073a4e03cdab2fb5751</id>
+        <link href="https://windhawk.net/mods/center-new-windows"/>
+        <updated>2026-12-10T19:05:37.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Disabling or updating the mod right after a window opened (with the fade trick) or a UWP app opened could crash that app</li>
+<li>UWP window tracking is now safe across threads</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[AutoScroll Win32 1.0.3]]></title>
+        <id>https://windhawk.net/mods/autoscroll-win32#d24631765e35f09bfcd17146f9b53a9b5b3982fc</id>
+        <link href="https://windhawk.net/mods/autoscroll-win32"/>
+        <updated>2026-12-10T19:05:31.000Z</updated>
+        <content type="html"><![CDATA[<h3>Changed</h3>
+<ul>
+<li>Author's GitHub account renamed to DanIsOnGit</li>
+<li>Toggle Mode description now notes that middle-click actions stop working in that mode</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Disabling the mod or saving its settings right after it loaded could hang the unload until Explorer restarted</li>
+<li>The scroll indicator stayed on screen when the target window closed during a gesture</li>
+<li>Switching to another app (Alt+Tab) did not stop autoscroll</li>
+<li>In hold mode, a missed middle-button release could leave autoscroll running</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[File Explorer WinUI-Like Content Animation 1.0.4]]></title>
+        <id>https://windhawk.net/mods/file-explorer-content-animation#302773b14cbaf9993c514ad7fe7c7e7578aafb77</id>
+        <link href="https://windhawk.net/mods/file-explorer-content-animation"/>
+        <updated>2026-12-10T19:05:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix wrong colors in the fade and at the end of the animation with HDR or Windows automatic color management: the screen copy now keeps the display's color format.</li>
+<li>Opening a new window no longer fades out a copy of whatever was behind it, or a black frame.</li>
+<li>Deleting items no longer darkens the list background and the column header with translucent backgrounds such as the Win32 UI Modernizer's Mica pane.</li>
+<li>Updated the author's GitHub username to DanIsOnGit and the preview GIF URL.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Monitor Rounded Edges 1.0.1]]></title>
+        <id>https://windhawk.net/mods/monitor-rounded-edges#461efbe95bf2f7e22f4efb0809f316d6cbcd6759</id>
+        <link href="https://windhawk.net/mods/monitor-rounded-edges"/>
+        <updated>2026-12-10T19:05:20.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>On Windhawk 2.0 and newer, the mod runs in the dedicated UIAccess process (<code>windhawk-mod-uiaccess.exe</code>) through <code>windhawk_tool_mod.h</code>, so the corners stay above the taskbar, including when it has focus. Windhawk 1.x keeps the launcher snippet from the wiki, unchanged, as a fallback.</li>
+<li>The corners are drawn with GDI+ instead of Direct2D. The output looks the same and is still anti-aliased. Redraws are faster, and the process uses about 33 MB less private memory because no Direct3D device is created.</li>
+<li>The GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147).</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smooth Scroll for Win32 1.0.6]]></title>
+        <id>https://windhawk.net/mods/smooth-scroll-win32#4f4772995f987fdd3625f9861bb1ee77dc4d5def</id>
+        <link href="https://windhawk.net/mods/smooth-scroll-win32"/>
+        <updated>2026-12-10T19:05:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Scroll Task Manager and Control Panel pages about one row per configured wheel line, instead of the native step of about 10 px per line, which moved less than one row per notch.</li>
+<li>The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147), so the author, GitHub link and README images use the new name.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[WinUI Context Menu Animation 1.0.2.1]]></title>
+        <id>https://windhawk.net/mods/winui-context-menu-animation#49e74984d192a7ee4ef171cdbb4d6b8db5e5b9ba</id>
+        <link href="https://windhawk.net/mods/winui-context-menu-animation"/>
+        <updated>2026-12-10T19:05:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>GitHub account renamed</strong> from <code>crazyboyybs</code> to <code>DanIsOnGit</code> (same account, id 138876147).</li>
+<li>The readme says that the first start after updating from 1.0.1 turns menu animation back on in the profile once.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Task Manager Modernizer 1.1]]></title>
+        <id>https://windhawk.net/mods/task-manager-modernizer#6457792ee1dd91e77328f65fa9119dadabb6eab5</id>
+        <link href="https://windhawk.net/mods/task-manager-modernizer"/>
+        <updated>2026-12-10T19:05:03.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Translucent Mica content pane, with the Performance charts on a WinUI card and animated device switches.</li>
+<li>Summary views float on Mica, or optionally on acrylic, and stay rounded when the window is maximized.</li>
+<li>Page transitions, native navigation pane animation (experimental) and an adaptive navigation pane.</li>
+<li>Fixed sizes on monitors with a different scale.</li>
+<li>The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same account).</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win32 Modernizer 1.0.5.1]]></title>
+        <id>https://windhawk.net/mods/win32-ui-modernizer#c32042fac75d8e2f3d0e2be6df8e9f02d031fa27</id>
+        <link href="https://windhawk.net/mods/win32-ui-modernizer"/>
+        <updated>2026-12-10T19:04:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>
+<p><strong>ARM64 is back.</strong> Thanks to m417z for pointing me to Winbindex's ARM64 index; the symbols and offsets the mod uses match x64 on 24H2 and 26H1.</p>
+</li>
+<li>
+<p><strong>GitHub account renamed</strong> from <code>crazyboyybs</code> to <code>DanIsOnGit</code> (same account, id 138876147).</p>
+</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>In dark mode, a window opened maximized lost its controls' drawing when it later opened a dialog (Audacity's Open dialog)</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Start Button Centered Origin 1.0.1]]></title>
         <id>https://windhawk.net/mods/taskbar-centered-start-split-icons#faede64670dd348c0c1ff75882b0cd52dab8dbcc</id>
@@ -278,422 +515,6 @@ changed that bus to a different device.</li>
         <author>
             <name>Jäkubix</name>
             <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Snipper 1.5.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-snipper#46b591ae4e9609079f672d36a913d7ba5bba4139</id>
-        <link href="https://windhawk.net/mods/taskbar-snipper"/>
-        <updated>2026-12-10T15:02:00.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the buttons on another display's taskbar, when Windows shows the taskbar on all displays.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lucidic15</name>
-            <uri>https://github.com/Lucidic15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar RDP Launcher 1.6.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-rdp-launcher#e4f373cfc433fb8ade7ee8528bc6c44244a4f6fe</id>
-        <link href="https://windhawk.net/mods/taskbar-rdp-launcher"/>
-        <updated>2026-12-10T15:01:54.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lucidic15</name>
-            <uri>https://github.com/Lucidic15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Audio Flipper 1.7.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-audio-flipper#8604b100f1ebb3cbfbc0b71857e90ea0f2698ab1</id>
-        <link href="https://windhawk.net/mods/taskbar-audio-flipper"/>
-        <updated>2026-12-10T15:01:47.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Show on</strong> in the right-click menu, and the <strong>Show on display</strong> setting, put the widget on another display's taskbar, when Windows shows the taskbar on all displays.</li>
-<li>In the volume flyout's mixer, scrolling over an app's volume turns it up or down, and scrolling over the apps' icons scrolls a long list.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lucidic15</name>
-            <uri>https://github.com/Lucidic15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Multirow taskbar for Windows 11 1.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-multirow#58f32ccd162b3c7378d6049c0300fb27ba990a35</id>
-        <link href="https://windhawk.net/mods/taskbar-multirow"/>
-        <updated>2026-12-10T14:04:56.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an option to have system buttons (search and task view) use the full taskbar height.</li>
-<li>The weather widget now always uses the full taskbar height.</li>
-<li>Fixed taskbar search bar handling.</li>
-<li>Fixed a possible crash when the taskbar is full.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Mini Folders 1.2.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-mini-folders#7dd1c2cfc371dd921740ebe56d573a6dc38d57b3</id>
-        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
-        <updated>2026-12-10T14:04:50.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>&quot;After a chosen number of taskbar icons&quot; with 0 icons now works the same as &quot;Next to the Start button&quot; (it's the same place). Before, the mod gave the first taskbar icon a leading margin, which could make the taskbar lay out forever and crash explorer.exe. If the gap keeps moving between icons, the mod now stops moving it for a while and keeps the mini folders next to the icon that has the gap.</li>
-<li>&quot;Far left edge&quot; moves the taskbar buttons with a render transform, only as far as needed to clear the mini folders, instead of changing their margin. The margin moved the system tray on a taskbar at the top of the screen.</li>
-<li>If another mod or theme already moves the taskbar buttons with a render transform, the README now says that the mini folders don't move them aside.</li>
-<li>Button positions are read from the layout, without the buttons' render transforms, so mods that animate the buttons (like Taskbar Dock Animation Plus) no longer make the mini folders move on every frame.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[WinTips OSD 1.7.0]]></title>
-        <id>https://windhawk.net/mods/wintips-osd#6ee71fe58197ec6eaaf90d4977af871a8bd1aac6</id>
-        <link href="https://windhawk.net/mods/wintips-osd"/>
-        <updated>2026-12-10T14:04:44.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Lock key cards: the key name is centered and On/Off is right-aligned</li>
-<li>Copy, paste and cut cards with the ×N badge: the label is centered on the card and the badge sits 16 DIP from the right edge</li>
-<li>Ctrl+Shift+C, Ctrl+Shift+X and Ctrl+Shift+Insert no longer show a tip; Ctrl+Shift+V still does</li>
-<li>A copy or cut shortcut followed by an empty clipboard no longer shows a tip</li>
-</ul>
-]]></content>
-        <author>
-            <name>DoYouNatureQ</name>
-            <uri>https://github.com/DoYouNatureQ</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer New Look 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-new-look#a13a4fe2d56b770ddc71168aff9cdd29208092e0</id>
-        <link href="https://windhawk.net/mods/explorer-new-look"/>
-        <updated>2026-12-09T15:00:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer New Look</h1>
-<p>Give the <strong>Windows 11 File Explorer</strong> a modern two-part layout: a <strong>Mica sidebar</strong> with your Home page, favorites, drives and a shelf, and a <strong>rounded content panel</strong> with the address bar, the command bar and a roomier file list.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/main.webp" alt="Explorer New Look"></p>
-<p>Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Explorer.</p>
-<hr>
-<h2>Features</h2>
-<ul>
-<li><strong>Mica sidebar</strong> - replaces the navigation pane with Home, your Quick access <strong>favorites</strong> as a grid of tiles, your <strong>drives</strong>, a <strong>shelf</strong> and a Settings button. Collapse it to an icon rail with the button left of the tabs or <strong>Ctrl+B</strong>, or hide every section to keep only the panel.</li>
-<li><strong>Your own Home page</strong> - pin folders, files, apps, commands and websites, optionally grouped by type, with custom names, icons, arguments and <em>Run as administrator</em>.</li>
-<li><strong>Rounded content panel</strong> - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it.</li>
-<li><strong>Themes</strong> - 20 accent and tint themes (Windows, Arke orange, Blue, Ocean, Midnight, Mocha, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.</li>
-<li><strong>Shelf</strong> - drop files on it from any window and drag them out again into another folder later.</li>
-<li><strong>Custom context menu</strong> - <strong>Alt+right-click</strong> in the file list for your own menu of programs, folders, URLs and built-in actions, with placeholders for the selection and the current folder.</li>
-<li><strong>Git branch</strong> - the branch of the current folder at the bottom left of the panel. Click it to search, switch, create or fetch branches.</li>
-<li><strong>Item count bar</strong> - <code>14 items   5 selected · 5.6 KB</code> at the bottom of the panel, with Details and Large icons view buttons.</li>
-<li><strong>Roomier rows &amp; rounded selections</strong> - extra row padding in the Details, List and Content views, and rounded hover, selection and drag-selection rectangles in the accent color.</li>
-<li><strong>Home-style drag image</strong> - dragged files follow the pointer as a rounded tile with their icon and name instead of File Explorer's white box.</li>
-<li><strong>Modern drive usage bars</strong> - thin rounded bars in the accent color in This PC, red when a drive is nearly full.</li>
-<li><strong>Double-click empty space to go up</strong> - opens the parent folder.</li>
-<li><strong>Default folder &amp; single window</strong> - open new windows on Home, This PC or a folder of your choice, and optionally open folders as tabs of the existing window.</li>
-<li><strong>Split view (beta)</strong> - two panes side by side in one window.</li>
-<li><strong>Settings window</strong> - a Windows 11 (WinUI 3) style settings window, opened from the sidebar, with import / export of your settings.</li>
-</ul>
-<hr>
-<h2>Home page</h2>
-<p><strong>Home</strong> in the sidebar opens the mod's own Home page in the panel. Use <strong>Add</strong> or right-click empty space to add folders, files, apps, commands or websites, or drop folders and files on the page or on the Home button in the sidebar. A new install starts with a few examples (C:\Program Files, Notepad, a Command Prompt in C:\ and two websites: example.com and the author's site, dan13.me), which can be removed.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/home.gif" alt="Home page"></p>
-<ul>
-<li>Items are grouped into Folders, Apps, Files, Commands and Websites, or shown all together (choose with the dropdown next to <strong>Add</strong>).</li>
-<li>Double-click an item to open or start it. Select items with a click, Ctrl+click or by dragging a rectangle over them, and drag items to reorder them.</li>
-<li>Right-click an item for <em>Run as administrator</em>, <em>Remove</em> and <em>Properties</em>: target, arguments, start folder, a custom label, a custom icon, <em>Run as administrator</em> and how the window starts (normal, minimized, maximized or hidden).</li>
-<li>A custom icon can be an image, app or <code>.ico</code> file, <code>favicon:https://example.com</code> for a website's icon (on any item), or <code>glyph:E734</code> from Segoe Fluent Icons. Favicons are downloaded from the website itself: its page is fetched, then the icon it links to (only <code>http</code>/<code>https</code> links, possibly on another host) or <code>/favicon.ico</code>. Websites added with <strong>Add a website</strong> use their favicon by default. The icons are cached in the mod's storage folder, which Windhawk removes together with the mod.</li>
-</ul>
-<hr>
-<h2>Sidebar</h2>
-<ul>
-<li><strong>Favorites</strong> are the folders pinned to Quick access. Click one to open it in the current tab, middle-click to open it in a new window, and right-click for its shell context menu (including <em>Unpin from Quick access</em>). Drop folders on the favorites to pin them, and drag a favorite to move it; the order is kept by the mod (newly pinned folders go last). Show them as a grid or a list, with or without names.</li>
-<li><strong>This PC</strong> lists your drives (collapsible), and optionally your user name above them, which opens your profile folder.</li>
-<li><strong>Shelf</strong> - see below.</li>
-<li><strong>Settings</strong> opens the mod's settings window.</li>
-<li>Right-click empty space in the sidebar, or Home, to show or hide Home, the favorites, This PC, the shelf and the Settings button. With all sections turned off, the sidebar is only as wide as the rail, and collapsing it hides it completely.</li>
-<li>The current folder is highlighted, and the mouse wheel scrolls the sidebar when it doesn't fit.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/sidebar-customization.gif" alt="Sidebar customization"></p>
-<hr>
-<h2>Themes</h2>
-<p>Pick a theme from the gallery of tiles at the top of the <strong>Appearance</strong> page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Arke orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Forest, Sunset, Midnight, Mocha and Darken. The solid File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.</p>
-<p>The window backdrop can be Mica, Mica Alt, Acrylic or File Explorer's own, and the backdrop darkness, panel style (dark or light), panel darkness, spacing, corner radius and color are all adjustable.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/themes.gif" alt="Themes"></p>
-<hr>
-<h2>Shelf</h2>
-<p>The shelf is a temporary holding area: drop files on it from any window, then drag them out again into another folder. Double-click a shelf item to open it, right-click for more options. The shelf is shared by all File Explorer windows and is cleared when File Explorer restarts.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/shelf.gif" alt="Shelf"></p>
-<hr>
-<h2>Custom context menu</h2>
-<p>Hold <strong>Alt</strong> and right-click (or middle-click, when turned on) in the file list to show your own menu instead of File Explorer's. The click selects items the same way a normal right-click does, and the menu works on the selection (or on the current folder when nothing is selected).</p>
-<p>Hold <strong>Ctrl+Alt</strong> and right-click to show File Explorer's own context menu, even when a menu-replacing extension such as Nilesoft Shell is installed (can be turned off at the end of the <strong>Custom Context Menu</strong> page).</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/custom-context-menu.gif" alt="Custom context menu"></p>
-<p>Edit the items on the <strong>Custom Context Menu</strong> page of the settings window: select an item in the list to edit it below, drag items to reorder them, use the buttons above the list to add, move, duplicate or delete items, or restore the defaults, and <strong>Save</strong>. The same list is also in Windhawk's settings for the mod (<strong>Custom context menu items</strong>). Each item has an action:</p>
-<ul>
-<li><strong>Run a program</strong> with arguments, started in the current folder, optionally as administrator.</li>
-<li><strong>Open</strong> a folder (in the current tab), a file or a URL.</li>
-<li><strong>Copy path</strong>, <strong>Copy name</strong>, <strong>New folder</strong>, <strong>New text document</strong>, <strong>Show hidden items</strong>, <strong>Show file name extensions</strong>, <strong>Refresh</strong>, <strong>Properties</strong>, and <strong>Separator</strong>.</li>
-</ul>
-<p>Items can be shown always or only for a selection, no selection, only files or
-only folders, and grouped into submenus by giving them the same submenu name.</p>
-<h3>Placeholders</h3>
-<p>The program, path and arguments can use:</p>
-<ul>
-<li><code>%folder%</code> - the current folder.</li>
-<li><code>%selected%</code> - all selected items, each in quotes.</li>
-<li><code>%first%</code> - the first selected item.</li>
-<li><code>%name%</code> - its name.</li>
-<li><code>%path%</code> - the first selected item, or the current folder when nothing is selected.</li>
-<li><code>%count%</code> - the number of selected items.</li>
-<li>Environment variables such as <code>%USERPROFILE%</code>.</li>
-</ul>
-<hr>
-<h2>Git branch</h2>
-<p>When Git is installed and the current folder is in a Git repository (local drives only), the Git icon and the branch are shown at the bottom left of the panel. Click it for a popover listing the local and remote branches: search, switch to a branch, create a new one or fetch.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/git-branches.gif" alt="Git branches"></p>
-<hr>
-<h2>Split view (beta)</h2>
-<p>Off by default: turn on <strong>Show the split view button (beta)</strong>. The button in the bottom right corner of the panel, after the view buttons, shows the current folder in two panes side by side. The right pane is a new tab opened to the same folder (both tabs show in the tab row), with an address row of its own (back, forward, up, refresh and the path); the left pane keeps File Explorer's address bar and command bar. Keyboard shortcuts and the mouse's back and forward buttons work in either pane. Drag the gap between the panes to resize them, or double-click it to make them the same width again. Click the button again to close the right pane. This feature is still being tested and may not work well in every case.</p>
-<hr>
-<h2>Settings window</h2>
-<p><strong>Settings</strong> in the sidebar opens a Windows 11 (WinUI 3) style settings window with the settings grouped into pages: <strong>Layout</strong>, <strong>Appearance</strong>, <strong>Sidebar</strong>, <strong>File list</strong> and <strong>Custom Context Menu</strong>. Its left pane also has <strong>Import</strong> and <strong>Export</strong> (YAML or JSON files) and <strong>Donate</strong>.</p>
-<p>The window edits the same settings as Windhawk, so both always show the same configuration. Windhawk stores mod settings in a protected registry key, so <strong>Save</strong> shows an administrator (UAC) prompt, and File Explorer applies the new settings right after. The portable version of Windhawk isn't supported by the window.</p>
-<hr>
-<h2>How it works</h2>
-<ul>
-<li>The File Explorer window's frame is extended into the client area (<code>DwmExtendFrameIntoClientArea</code>) and the system backdrop is set to Mica. With a translucent panel, the file list is drawn as a translucent layer over the backdrop; at 100% opacity only the area around the panel is glass.</li>
-<li>A child window drawn with Direct2D covers the sidebar and the panel's bottom edge. The tab windows (<code>ShellTabWindowClass</code>) are shifted so that the native navigation pane and status bar end up under it.</li>
-<li>The address bar and the command bar get a margin and the panel's background in File Explorer's XAML. The XAML root is found through the same <code>FileExplorerExtensions.dll</code> symbols as <a href="https://windhawk.net/mods/explorer-command-bar">Explorer Command Bar</a>, not XAML Diagnostics, so it coexists with Windows 11 File Explorer Styler.</li>
-<li>Rounded selections replace the <code>ListView</code> list-item theme parts drawn by DirectUI, and the drag-selection rectangle is drawn instead of DirectUI's <code>UIMarqueeSelector</code>.</li>
-<li>Rows get extra padding just before <code>ItemRowLayout</code> measures them (<code>ExplorerFrame.dll</code> symbols).</li>
-</ul>
-<hr>
-<h2>Notes</h2>
-<ul>
-<li>If the address bar and command bar can't be found (for example on a different File Explorer version), the sidebar starts below them instead and the rest of the mod keeps working.</li>
-<li>Extra row padding applies to rows laid out after the mod is enabled. When the mod is disabled, open folders are refreshed so their rows get their normal height back.</li>
-<li>Some commands of the mod do the same as File Explorer's own commands, and like them, their effect stays after the mod is disabled or removed:
-<ul>
-<li><strong>Show hidden items</strong> and <strong>Show file name extensions</strong> in the custom context menu change File Explorer's own settings.</li>
-<li>The <strong>view buttons</strong> in the status bar change the folder's saved view (Details or Large icons).</li>
-<li>Folders dropped on the <strong>favorites</strong> are pinned to Quick access.</li>
-</ul>
-</li>
-<li><strong>Windows 11 File Explorer Styler</strong>: themes or a translucent background effect on the <em>entire window</em> change the same parts of the window. Turn the Styler's translucent background effect off (or limit it to the File Explorer frame) while using this mod.</li>
-</ul>
-<hr>
-<h3>Author</h3>
-<ul>
-<li><strong>Created and maintained by DanRotaru (<a href="https://github.com/DanRotaru">GitHub</a>).</strong></li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Bluetooth Device Actions 1.0.0]]></title>
-        <id>https://windhawk.net/mods/bluetooth-device-actions#fada07799d2ba3b91966e92080b8ed72ba15d4fb</id>
-        <link href="https://windhawk.net/mods/bluetooth-device-actions"/>
-        <updated>2026-12-09T12:00:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Bluetooth Device Actions</h1>
-<p>Adds native Connect actions for supported Bluetooth devices, and Disconnect and
-Remove actions for paired devices in Windows 11 Quick Settings, including game
-controllers.</p>
-<p>Click a device to expand its actions, or right-click it to open the context
-menu. Connect is shown only when Windows reports a native connection action;
-Disconnect is shown for connected devices. Both preserve pairing. Remove
-immediately removes the pairing, without a confirmation step.</p>
-<p>The buttons use native Windows controls and localized system labels.</p>
-<p>In Settings &gt; Bluetooth &amp; devices, the mod also exposes Disconnect
-for connected paired non-audio Bluetooth devices. Native actions are unchanged.</p>
-<p><img src="https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp" alt="Expanded Bluetooth device actions and context menu (English-translated
-preview)"></p>
-<p><em>English-language preview adapted from a screenshot.</em></p>
-<h2>Compatibility</h2>
-<p>This mod uses symbol-resolved private Windows interfaces with runtime layout
-checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
-builds may work if the required symbols and layouts are recognized. Some
-Bluetooth devices initiate their own connections; no synthetic SDP or GATT
-connection requests are made. LE disconnect
-uses a private Bluetooth driver request and is enabled when the installed
-bthport.sys matches a recognized request layout. Driver implementations from
-Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
-versions may also work. Unknown layouts are rejected.</p>
-<p>Source and issues:
-<a href="https://github.com/juliazero/Bluetooth-Device-Actions">GitHub</a>.</p>
-]]></content>
-        <author>
-            <name>juliazero</name>
-            <uri>https://github.com/juliazero</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad Pro 1.4.0]]></title>
-        <id>https://windhawk.net/mods/notepad-pro#48d2d4ecaf31894eaf97f5d0f6098c9263c21634</id>
-        <link href="https://windhawk.net/mods/notepad-pro"/>
-        <updated>2026-12-09T11:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added Go, HTML, and Rust syntax highlighting support</li>
-<li>Added HTML preview support (WebView2)</li>
-<li>Added a collapsible Folder Tree sidebar with 2 new context menu items</li>
-</ul>
-]]></content>
-        <author>
-            <name>Armaninyow</name>
-            <uri>https://github.com/armaninyow</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Classic This PC folders 0.3]]></title>
-        <id>https://windhawk.net/mods/this-pc-classic-folders#1d1dfbde3d2d5ff6a81c6b66d393d80c9a080fd8</id>
-        <link href="https://windhawk.net/mods/this-pc-classic-folders"/>
-        <updated>2026-12-09T11:04:13.000Z</updated>
-        <content type="html"><![CDATA[<h1>Classic This PC folders</h1>
-<p>Before:</p>
-<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-before.png" alt="Before"></p>
-<p>After:</p>
-<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-after.png" alt="After"></p>
-<p>On Windows 11, the Desktop, Documents, Downloads, Music, Pictures and Videos
-folders are no longer listed in This PC. They were moved to Home, and This PC
-was reduced to a list of drives. This mod lists the folders in This PC again.</p>
-<h2>How it works</h2>
-<p>For every folder that can appear in This PC, the shell checks two values under
-<code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{GUID}</code>:</p>
-<ul>
-<li><code>HiddenByDefault</code></li>
-<li><code>HideIfEnabled</code></li>
-</ul>
-<p>The mod hooks <code>ntdll!NtQueryValueKey</code> inside <code>explorer.exe</code> and, only for those
-two values of the six user folder keys, reports <code>HiddenByDefault</code> as 0 and
-<code>HideIfEnabled</code> as missing.</p>
-<p>Nothing is written to the registry or to the file system. The change exists
-only in the memory of the Explorer process.</p>
-<h2>Supported versions</h2>
-<p>Windows 11, 64-bit. The folders are hidden since build 25136, so older builds
-have nothing to restore. Tested on Windows 11 24H2 (build 26100). Windows 10
-is not supported.</p>
-<h2>Restarting Explorer</h2>
-<p>Explorer caches the folder list, so restart it after enabling the mod, and
-again after disabling it. For example, use Task Manager, right-click &quot;Windows
-Explorer&quot; and choose &quot;Restart&quot;.</p>
-<h2>Notes</h2>
-<ul>
-<li>Only Explorer windows are affected. File dialogs of other applications are
-unchanged, because the mod is injected into <code>explorer.exe</code> only.</li>
-<li>The folders are listed in the shell's default order, which is alphabetical
-in most display languages, not the Windows 10 order.</li>
-<li>Only the six folders above are affected. Other namespace entries that are
-hidden through the same values are left alone.</li>
-</ul>
-<h2>Uninstalling</h2>
-<p>Disable or remove the mod in Windhawk, then restart Explorer. Nothing is left
-behind.</p>
-<h2>中文说明</h2>
-<p>Windows 11 把桌面、文档、下载、音乐、图片、视频这六个文件夹从「此电脑」挪到了
-「主页」，「此电脑」里只剩下驱动器。本 Mod 让这六个文件夹重新出现在「此电脑」里。</p>
-<p>实现方式是在 <code>explorer.exe</code> 内 hook <code>ntdll!NtQueryValueKey</code>，只对上述六个文件夹
-对应的两个注册表值做改写，<strong>不写注册表、不改任何文件</strong>。</p>
-<p>启用后需要重启一次资源管理器才能看到效果，停用后同样需要重启一次才会恢复原样。</p>
-]]></content>
-        <author>
-            <name>laodaoOo</name>
-            <uri>https://github.com/laodaoOo</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Translucent Task Manager 1.0]]></title>
-        <id>https://windhawk.net/mods/translucent-taskmgr#ef9295be3b61ace2829344ccf1e9e9e2fd2302ff</id>
-        <link href="https://windhawk.net/mods/translucent-taskmgr"/>
-        <updated>2026-12-09T11:04:07.000Z</updated>
-        <content type="html"><![CDATA[<p>Gives the whole Task Manager window an acrylic backdrop, including the pages drawn with GDI
-(Processes, Performance, App history, Startup apps, Users, Details, Services).</p>
-<p><img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/light-processes.png" alt="Processes, light">
-<img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/dark-performance.png" alt="Performance, dark"></p>
-<p>Requires Windows 11 22H2 or later, with transparency effects on. Like every acrylic window, it turns
-opaque while inactive.</p>
-<p>Notes:</p>
-<ul>
-<li>If the mod is enabled while Task Manager is open, the window is made one pixel wider for a moment
-to find the page shown. When it is minimized, maximized or snapped, the header of that page
-becomes transparent after the next page switch instead.</li>
-<li>Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
-the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).</li>
-</ul>
-<p>How it works:</p>
-<ul>
-<li>Those pages live in a layered child window (NativeHWNDHost) that Task Manager only fades in. It is
-kept at opacity 1: invisible, but still the composition layer that gets mouse input over the XAML
-islands. Every GDI window inside it (DirectUI grids, list views, Performance charts) is painted into
-a 32-bit buffer instead, its alpha rebuilt (list background -&gt; translucent tint), and copied into
-the main window, whose extended DWM frame keeps per-pixel alpha.</li>
-<li>Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
-positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the GDI text
-Task Manager creates in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
-Variable 17 px, weight 500 (a setting).</li>
-<li>The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
-content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).</li>
-<li>Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
-created keep Segoe UI Variable until it recreates them or restarts. The page backgrounds are put
-back as they were, but until Task Manager is restarted they no longer follow theme changes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Andrey Gritsay</name>
-            <uri>https://github.com/Andreigr0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Change More Fonts 1.2.0]]></title>
-        <id>https://windhawk.net/mods/change-more-fonts#7114cd6b6605cc83e8e3d6db11c37670465de3a2</id>
-        <link href="https://windhawk.net/mods/change-more-fonts"/>
-        <updated>2026-12-09T11:04:00.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Tick apps under <strong>Apps</strong> to use your font in Notepad, Paint, Task Manager, Registry Editor, management consoles, Character Map, and System Information.</li>
-<li>If you added one of these apps to the mod's <strong>Process inclusion list</strong> in 1.1.0, tick it under <strong>Apps</strong> to keep your font there.</li>
-<li>Turn on <strong>Apps &gt; Only change the apps I pick</strong> to leave File Explorer, the taskbar, Start, and Settings alone and use your font only in the apps you pick.</li>
-<li>Turn on <strong>Change title bar text</strong> to use your font in window title bars. It needs <code>dwm.exe</code> in Windhawk's process inclusion list.</li>
-<li>A <strong>Process overrides</strong> row can list several executables separated by commas.</li>
-<li>End a name in <strong>Also replace these fonts</strong>, <strong>Keep these fonts</strong>, or a rule's source with <code>*</code> to match every family that starts with it.</li>
-<li>DirectWrite layout ranges that switch to a replaced family now get the configured font weight.</li>
-<li>Font fallback reuses the system font collection loaded with the settings instead of querying it on every call.</li>
-<li>The mod now also runs in 32-bit apps.</li>
-<li><strong>Text size (%)</strong> scales text that switches to your font. A <strong>Process overrides</strong> row can set its own size for one app.</li>
-<li><strong>Refresh open windows</strong>, on by default, asks open windows to reload their fonts when the mod starts, stops, or its settings change.</li>
-<li>If a font family isn't installed, the log suggests the closest installed name.</li>
-<li>The readme starts with a quick-start table.</li>
-</ul>
-]]></content>
-        <author>
-            <name>xh1le</name>
-            <uri>https://github.com/xh1le</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Siri Plus Launchpad 2.0.1]]></title>
-        <id>https://windhawk.net/mods/siri-plus-launchpad#8026b3a18cd04cca3a455e32562671dc6bb261c5</id>
-        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
-        <updated>2026-12-08T23:03:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Turning on the Drop shelf in the launcher's own settings now works at once: dragging a file to the top of the screen or shaking it opens the shelf. Before, it only started after the setting was changed in Windhawk.</li>
-<li>Turning on the Phone category in the launcher's settings shows the phone's notifications at once.</li>
-<li>A new icon size set in the launcher's settings reloads the icons sharp at that size, without closing the launcher.</li>
-<li>The What's new card no longer opens again for a fix release.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
         </author>
     </entry>
 </feed>

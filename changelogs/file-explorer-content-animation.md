@@ -1,3 +1,10 @@
+## 1.0.4 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/302773b14cbaf9993c514ad7fe7c7e7578aafb77/mods/file-explorer-content-animation.wh.cpp))
+
+* Fix wrong colors in the fade and at the end of the animation with HDR or Windows automatic color management: the screen copy now keeps the display's color format.
+* Opening a new window no longer fades out a copy of whatever was behind it, or a black frame.
+* Deleting items no longer darkens the list background and the column header with translucent backgrounds such as the Win32 UI Modernizer's Mica pane.
+* Updated the author's GitHub username to DanIsOnGit and the preview GIF URL.
+
 ## 1.0.3 ([Nov 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9b70a24771cfbad240c70881b7b1e97baf57b20a/mods/file-explorer-content-animation.wh.cpp))
 
 - Keep DirectUI text visible during animations: in light mode it could vanish or turn into faint white artifacts until the animation ended.

@@ -1,3 +1,15 @@
+## 1.0.3 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d24631765e35f09bfcd17146f9b53a9b5b3982fc/mods/autoscroll-win32.wh.cpp))
+
+### Changed
+- Author's GitHub account renamed to DanIsOnGit
+- Toggle Mode description now notes that middle-click actions stop working in that mode
+
+### Fixed
+- Disabling the mod or saving its settings right after it loaded could hang the unload until Explorer restarted
+- The scroll indicator stayed on screen when the target window closed during a gesture
+- Switching to another app (Alt+Tab) did not stop autoscroll
+- In hold mode, a missed middle-button release could leave autoscroll running
+
 ## 1.0.2 ([Jun 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/10df87270e61881eaa75f976de21d0a3d9e58464/mods/autoscroll-win32.wh.cpp))
 
 1. Fixed possible explorer.exe crash on startup

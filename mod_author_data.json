@@ -632,7 +632,7 @@
   "https://github.com/crazyboyybs": {
     "author": "crazyboyybs",
     "github": "https://github.com/crazyboyybs",
-    "githubId": 138876147,
+    "githubId": null,
     "homepages": []
   },
   "https://github.com/crazytim71": {
@@ -703,6 +703,12 @@
     "author": "@danalec",
     "github": "https://github.com/danalec",
     "githubId": 2339131,
+    "homepages": []
+  },
+  "https://github.com/danisongit": {
+    "author": "DanIsOnGit",
+    "github": "https://github.com/DanIsOnGit",
+    "githubId": 138876147,
     "homepages": []
   },
   "https://github.com/danrotaru": {

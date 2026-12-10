@@ -1,3 +1,8 @@
+## 1.0.6 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4f4772995f987fdd3625f9861bb1ee77dc4d5def/mods/smooth-scroll-win32.wh.cpp))
+
+- Scroll Task Manager and Control Panel pages about one row per configured wheel line, instead of the native step of about 10 px per line, which moved less than one row per notch.
+- The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147), so the author, GitHub link and README images use the new name.
+
 ## 1.0.5 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0d54cccb08a7a52f4b2758f270dba59ddd3ea3d4/mods/smooth-scroll-win32.wh.cpp))
 
 - Fix a flicker at the end of scrolling in lists drawn with line-by-line pixel scrolling, such as long combo box drop-downs: the last frame is now shown at once instead of the list being erased and redrawn, which showed it empty for a moment, especially with transparent or acrylic backgrounds from other mods.

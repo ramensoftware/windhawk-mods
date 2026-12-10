@@ -4,9 +4,9 @@
 // @name:pt         Modernizador do Editor de Registro
 // @description     Gives Registry Editor modern controls, Mica, and Fluent icons
 // @description:pt  Moderniza a interface do Editor de Registro do Windows
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         regedit.exe
 // @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus
 // @license         GPL-3.0
@@ -20,7 +20,7 @@ Modernizes the main Registry Editor window in the style of WinUI 3: the key
 tree, values, scrollbars, address bar and menu bar. It follows Windows' light
 or dark mode and can use Mica and Fluent icons.
 
-| ![Registry Editor with Mica, dark mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Escuro.png) | ![Registry Editor with Mica, light mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Claro.png) |
+| ![Registry Editor with Mica, dark mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Escuro.png) | ![Registry Editor with Mica, light mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Claro.png) |
 |:---:|:---:|
 | Mica, dark mode | Mica, light mode |
 
@@ -36,10 +36,10 @@ the icon option to refresh icons it already loaded.
 ### Recommended mods
 For a complete modern, WinUI-style experience these mods are recommended,
 though none of them is required:
-- **[Win32 Modernizer](https://windhawk.net/mods/win32-ui-modernizer)** by crazyboyybs
-- **[Task Manager Modernizer](https://windhawk.net/mods/task-manager-modernizer)** by crazyboyybs
-- **[Smooth Scroll for Win32](https://windhawk.net/mods/smooth-scroll-win32)** by crazyboyybs
-- **[WinUI Context Menu Animation](https://windhawk.net/mods/winui-context-menu-animation)** by crazyboyybs
+- **[Win32 Modernizer](https://windhawk.net/mods/win32-ui-modernizer)** by DanIsOnGit
+- **[Task Manager Modernizer](https://windhawk.net/mods/task-manager-modernizer)** by DanIsOnGit
+- **[Smooth Scroll for Win32](https://windhawk.net/mods/smooth-scroll-win32)** by DanIsOnGit
+- **[WinUI Context Menu Animation](https://windhawk.net/mods/winui-context-menu-animation)** by DanIsOnGit
 */
 // ==/WindhawkModReadme==
 
@@ -3794,6 +3794,9 @@ static HMODULE rg_hUxtheme     = nullptr;
 // WM_APP range belongs to it.
 static std::atomic<UINT> g_rgRefreshColorsMessage{0};
 static std::atomic<UINT> g_rgResetDividerMessage{0};
+// Starts the menu theme flush timer on the main window's own thread: SetTimer
+// fails from Windhawk's thread when the mod loads into a running regedit.
+static std::atomic<UINT> g_rgFlushMenuMessage{0};
 
 // One BufferedPaintInit for the themed text composited on the main window's
 // thread (RgCompositeThemeText), instead of one per label: released there by
@@ -5239,6 +5242,11 @@ static LRESULT CALLBACK RgMainSubclassProc(
             SendMessageW(lv, g_rgListRowsMessage, TRUE, 0);
         RedrawWindow(hwnd, nullptr, nullptr,
             RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+        return 0;
+    }
+    if (const UINT flushMsg = g_rgFlushMenuMessage.load(std::memory_order_acquire);
+        flushMsg && msg == flushMsg) {
+        SetTimer(hwnd, kRgFlushMenuTimerId, 1, nullptr);
         return 0;
     }
     if (const UINT resetDividerMsg = g_rgResetDividerMessage.load(std::memory_order_acquire);
@@ -6794,7 +6802,8 @@ static void RgApplyMainStyle(HWND hwnd)
 
     if (dark && rg_SetPreferredAppMode) {
         RgSetAppMode(2);
-        SetTimer(hwnd, kRgFlushMenuTimerId, 1, nullptr);
+        if (const UINT flushMsg = g_rgFlushMenuMessage.load(std::memory_order_acquire))
+            PostMessageW(hwnd, flushMsg, 0, 0);
     }
 
     if (dark) SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr);
@@ -8665,6 +8674,7 @@ BOOL Wh_ModInit()
     }();
     g_rgRefreshColorsMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.RefreshColors");
     g_rgResetDividerMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.ResetDivider");
+    g_rgFlushMenuMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.FlushMenu");
     g_rgListRowsMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.ListRows");
     g_navHoverFadeResetMessage = RegisterWindowMessageW(L"RegistryEditorModernizer.HoverReset");
     RgInitResources();

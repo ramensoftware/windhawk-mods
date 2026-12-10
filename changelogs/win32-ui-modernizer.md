@@ -1,3 +1,12 @@
+## 1.0.5.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c32042fac75d8e2f3d0e2be6df8e9f02d031fa27/mods/win32-ui-modernizer.wh.cpp))
+
+- **ARM64 is back.** Thanks to m417z for pointing me to Winbindex's ARM64 index; the symbols and offsets the mod uses match x64 on 24H2 and 26H1.
+
+- **GitHub account renamed** from `crazyboyybs` to `DanIsOnGit` (same account, id 138876147).
+
+### Fixed
+- In dark mode, a window opened maximized lost its controls' drawing when it later opened a dialog (Audacity's Open dialog)
+
 ## 1.0.5 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/62b540a58279137870759cf2caad63fc5586a37b/mods/win32-ui-modernizer.wh.cpp))
 
 ### Added

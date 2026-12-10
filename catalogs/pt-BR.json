@@ -1357,19 +1357,19 @@
         "ratingUsers": 25,
         "reviews": 0,
         "trendingSorting": -0.30604061529251736,
-        "updated": 1782806006000,
+        "updated": 1796929531000,
         "users": 590
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-luser32 -lgdi32 -ld2d1 -ladvapi32",
         "description": "Ativa rolagem automatica com o botao do meio (estilo navegador) em aplicativos Win32. Compativel com Smooth Scroll Win32.",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe"
         ],
         "name": "Rolagem Automatica Win32",
-        "version": "1.0.2"
+        "version": "1.0.3"
       },
       "metadataEnglish": {
         "description": "Enables browser-style middle-mouse autoscroll in Win32 applications. Compatible with Smooth Scroll Win32.",
@@ -2049,20 +2049,20 @@
         "ratingUsers": 74,
         "reviews": 0,
         "trendingSorting": 0.16508033432803398,
-        "updated": 1775983293000,
+        "updated": 1796929537000,
         "users": 4244
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-luser32 -ldwmapi",
         "description": "Abre todas as novas janelas centralizadas na tela, incluindo apps UWP e WinUI",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "*"
         ],
         "license": "MIT",
         "name": "Centralizar Novas Janelas Automaticamente",
-        "version": "1.0.1"
+        "version": "1.0.1.1"
       },
       "metadataEnglish": {
         "description": "Opens all new windows centered on the screen, including UWP and WinUI apps",
@@ -4321,23 +4321,23 @@
         "ratingUsers": 33,
         "reviews": 0,
         "trendingSorting": -0.19297378865620324,
-        "updated": 1786188401000,
+        "updated": 1796929542000,
         "users": 981
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "description": "Abre o Painel de Controle no Explorador de Arquivos moderno do Windows 11 e o agrupa com o Explorer na barra de tarefas",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe",
           "control.exe"
         ],
         "license": "MIT",
         "name": "Painel de Controle no Explorador moderno",
-        "version": "1.0"
+        "version": "1.0.1"
       },
       "metadataEnglish": {
         "description": "Opens Control Panel in the modern Windows 11 File Explorer and groups it with Explorer on the taskbar",
@@ -7844,22 +7844,22 @@
         "ratingUsers": 31,
         "reviews": 0,
         "trendingSorting": 0.949910061262105,
-        "updated": 1790416959000,
+        "updated": 1796929547000,
         "users": 1123
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-ldwmapi -ladvapi32 -lole32 -loleaut32 -lruntimeobject",
         "description": "Personalize os detalhes azuis dos glyphs do Explorador sem alterar os arquivos originais",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe"
         ],
         "name": "Colorizador de Glyphs do Explorador",
-        "version": "1.0"
+        "version": "1.0.1"
       },
       "metadataEnglish": {
         "description": "Customize the blue details of File Explorer glyphs without changing the original files",
@@ -7931,23 +7931,23 @@
         "ratingUsers": 11,
         "reviews": 0,
         "trendingSorting": 3.3086299015117024,
-        "updated": 1796087121000,
+        "updated": 1796929553000,
         "users": 318
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -lcomctl32 -lwindowscodecs -luuid -lgdi32 -ladvapi32",
         "description": "Adiciona uma seção WinUI nativa de dispositivos e unidades depois de Acesso rápido na Página Inicial do Explorador do Windows 11.",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Dispositivos e unidades na Página Inicial do Explorador",
-        "version": "1.0.1"
+        "version": "1.0.1.1"
       },
       "metadataEnglish": {
         "description": "Adds a native WinUI section for devices and drives after Quick access on the Windows 11 File Explorer Home page.",
@@ -9531,23 +9531,23 @@
         "ratingUsers": 473,
         "reviews": 1,
         "trendingSorting": -0.5959794352395859,
-        "updated": 1793998915000,
+        "updated": 1796929525000,
         "users": 31452
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-lgdi32 -lcomctl32 -ld3d11 -ldxgi",
         "description": "Animações suaves de transição de página inspiradas no WinUI para a área de conteúdo do Explorador de Arquivos.",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Animação de Conteúdo do Explorador de Arquivos estilo WinUI",
-        "version": "1.0.3"
+        "version": "1.0.4"
       },
       "metadataEnglish": {
         "description": "Smooth WinUI-like page transition animations for the File Explorer content area.",
@@ -13344,22 +13344,24 @@
         "ratingUsers": 90,
         "reviews": 0,
         "trendingSorting": 0.6890845445409489,
-        "updated": 1783085755000,
+        "updated": 1796929520000,
         "users": 3760
       },
       "metadata": {
-        "author": "crazyboyybs",
-        "compilerOptions": "-lUser32 -lGdi32 -ld2d1 -lShell32 -lOle32",
-        "description": "Aplica cantos arredondados suaves em todos os monitores via Direct2D. Suporta estilos circular e squircle (superelipse), com borda interna opcional e suporte a tela cheia.",
-        "github": "https://github.com/crazyboyybs",
+        "author": "DanIsOnGit",
+        "compilerOptions": "-lUser32 -lGdi32 -lgdiplus -lShell32 -lOle32",
+        "description": "Aplica cantos arredondados suaves em todos os monitores via GDI+. Suporta estilos circular e squircle (superelipse), com borda interna opcional e suporte a tela cheia.",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
-          "windhawk.exe"
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
         ],
         "name": "Bordas Arredondadas do Monitor",
-        "version": "1.0"
+        "version": "1.0.1"
       },
       "metadataEnglish": {
-        "description": "Applies smooth, anti-aliased rounded corners to all monitors via Direct2D. Supports circular and squircle (superellipse) styles, with an optional inner accent border and fullscreen awareness.",
+        "description": "Applies smooth, anti-aliased rounded corners to all monitors via GDI+. Supports circular and squircle (superellipse) styles, with an optional inner accent border and fullscreen awareness.",
         "name": "Monitor Rounded Edges"
       }
     },
@@ -16941,20 +16943,20 @@
         "ratingUsers": 23,
         "reviews": 1,
         "trendingSorting": 37,
-        "updated": 1796583691000,
+        "updated": 1796929564000,
         "users": 370
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
         "description": "Moderniza a interface do Editor de Registro do Windows",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "regedit.exe"
         ],
         "license": "GPL-3.0",
         "name": "Modernizador do Editor de Registro",
-        "version": "1.0"
+        "version": "1.0.1"
       },
       "metadataEnglish": {
         "description": "Gives Registry Editor modern controls, Mica, and Fluent icons",
@@ -17628,20 +17630,20 @@
         "ratingUsers": 50,
         "reviews": 1,
         "trendingSorting": 3.5320679343386896,
-        "updated": 1793505707000,
+        "updated": 1796929558000,
         "users": 1711
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-ld2d1 -lgdi32 -lcomctl32",
         "description": "Retângulos de seleção arredondados com um desaparecimento suave",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "*"
         ],
         "license": "MIT",
         "name": "Retângulo de Seleção Arredondado",
-        "version": "1.0"
+        "version": "1.0.1"
       },
       "metadataEnglish": {
         "description": "Rounded selection rectangles with a gentle fade-out",
@@ -18557,14 +18559,14 @@
         "ratingUsers": 147,
         "reviews": 0,
         "trendingSorting": 8.123407203022573,
-        "updated": 1796367623000,
+        "updated": 1796929514000,
         "users": 7807
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-luser32 -lgdi32 -lcomctl32 -lole32",
         "description": "Adiciona rolagem suave com física de mola a aplicativos Win32 antigos",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "explorer.exe",
           "regedit.exe",
@@ -18574,7 +18576,7 @@
           "taskmgr.exe"
         ],
         "name": "Rolagem Suave para Win32",
-        "version": "1.0.5"
+        "version": "1.0.6"
       },
       "metadataEnglish": {
         "description": "Adds smooth scrolling with spring physics to legacy Win32 apps",
@@ -19534,20 +19536,20 @@
         "ratingUsers": 17,
         "reviews": 0,
         "trendingSorting": 39.1,
-        "updated": 1796583686000,
+        "updated": 1796929503000,
         "users": 391
       },
       "metadata": {
-        "author": "crazyboyybs",
-        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
-        "description": "Moderniza as linhas, chevrons, foco, graficos e listas do Gerenciador de Tarefas",
-        "github": "https://github.com/crazyboyybs",
+        "author": "DanIsOnGit",
+        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus -ld3d11 -ldcomp",
+        "description": "Moderniza as linhas, chevrons, foco, gráficos e listas do Gerenciador de Tarefas",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "Taskmgr.exe"
         ],
         "license": "GPL-3.0",
         "name": "Modernizador do Gerenciador de Tarefas",
-        "version": "1.0"
+        "version": "1.1"
       },
       "metadataEnglish": {
         "description": "Gives Task Manager WinUI rows, chevrons, focus, charts and lists",
@@ -25990,15 +25992,11 @@
         "ratingUsers": 232,
         "reviews": 6,
         "trendingSorting": 3.160486622531829,
-        "updated": 1796583681000,
+        "updated": 1796929497000,
         "users": 4374
       },
       "metadata": {
-        "architecture": [
-          "x86",
-          "amd64"
-        ],
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus",
         "description": "Moderniza os aplicativos Win32 para parecerem WinUI 3, incluindo modo escuro e animações",
         "exclude": [
@@ -26007,13 +26005,13 @@
           "windhawk-ui.exe",
           "*\\UI\\VSCodium.exe"
         ],
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "*"
         ],
         "license": "GPL-3.0",
         "name": "Modernizador Win32",
-        "version": "1.0.5"
+        "version": "1.0.5.1"
       },
       "metadataEnglish": {
         "description": "Modernizes Win32 apps to look like WinUI 3, including dark mode and animations",
@@ -28320,20 +28318,20 @@
         "ratingUsers": 323,
         "reviews": 0,
         "trendingSorting": -3.1362612365071842,
-        "updated": 1796227413000,
+        "updated": 1796929508000,
         "users": 31252
       },
       "metadata": {
-        "author": "crazyboyybs",
+        "author": "DanIsOnGit",
         "compilerOptions": "-lgdi32 -lcomctl32 -ldwmapi -ldcomp -ld2d1",
         "description": "Adiciona animações de abertura e fechamento no estilo WinUI aos menus de contexto Win32 clássicos e, opcionalmente, às listas de ComboBox no Windows 11",
-        "github": "https://github.com/crazyboyybs",
+        "github": "https://github.com/DanIsOnGit",
         "include": [
           "*"
         ],
         "license": "MIT",
         "name": "Menus de Contexto com Animação WinUI",
-        "version": "1.0.2"
+        "version": "1.0.2.1"
       },
       "metadataEnglish": {
         "description": "Adds WinUI-style opening and closing animations to classic Win32 context menus and, optionally, ComboBox dropdowns in Windows 11",

@@ -1,3 +1,8 @@
+## 1.0.2.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/49e74984d192a7ee4ef171cdbb4d6b8db5e5b9ba/mods/winui-context-menu-animation.wh.cpp))
+
+- **GitHub account renamed** from `crazyboyybs` to `DanIsOnGit` (same account, id 138876147).
+- The readme says that the first start after updating from 1.0.1 turns menu animation back on in the profile once.
+
 ## 1.0.2 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bfdc3f24945600b4029525ec75574dc69c442879/mods/winui-context-menu-animation.wh.cpp))
 
 * The slide uses the exact WinUI "Direct Entry" easing, cubic-bezier(0, 0, 0, 1), instead of cubic-bezier(0.1, 0.9, 0.2, 1), and the fade-in is linear; new defaults of 250 ms and 33% (83 ms), from the WinUI spec

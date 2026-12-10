@@ -1930,35 +1930,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5966b3ce51a76eeff3baf0eedf31600e7f617118/mods/scenedeck.wh.cpp"
       }
     },
-    "split-layouts-radial-switcher": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796129287413,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796129287413,
-        "users": 0
-      },
-      "metadata": {
-        "author": "khorkovenko",
-        "compilerOptions": "-ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi",
-        "description": "Drag windows to the top or the screen edges to arrange them in split layouts, and switch between windows and split groups with a radial Alt+Tab wheel",
-        "github": "https://github.com/khorkovenko",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Split Layouts & Radial Switcher",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8003",
-      "source": {
-        "sha256": "c79ca90d7c33837e1207fba985e7d578b66905c81e6aee8de5c3f2e317990ab6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f90973376e9d6649337d1b8edd6a16bc8eae27f8/mods/split-layouts-radial-switcher.wh.cpp"
-      }
-    },
     "start-orb": {
       "details": {
         "defaultSorting": 80,
@@ -2498,6 +2469,35 @@
       "source": {
         "sha256": "eda0ced40be5ca675394969abeb4a0cb5dd081b5f39bfd2f24b9795cee573493",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4917547d142719160d00b64524ce095fa4ca260c/mods/taskbar-weather-open-meteo.wh.cpp"
+      }
+    },
+    "taskbar-win10-tray-spacing": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796941258537,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796941258537,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Jäkubix",
+        "compilerOptions": "-lcomctl32",
+        "description": "Customize icon spacing and force a compact 2-row grid in the system tray on Windows 10 taskbar (including ExplorerPatcher)",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Tray Icon Spacing & 2 Rows (Windows 10 / ExplorerPatcher)",
+        "version": "1.23"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8461",
+      "source": {
+        "sha256": "41d534ff96d58d030b9429ceb63e021f5df26965def0388ddace4faa4709d6b8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/90ad620b951c9daf8375c15e27011bdcd9533bc6/mods/taskbar-win10-tray-spacing.wh.cpp"
       }
     },
     "taskbar-wireless-battery": {
