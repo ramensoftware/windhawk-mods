@@ -71,7 +71,9 @@ mod, which has a "Show desktop" action.
 #include <dwmapi.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -110,6 +112,11 @@ std::atomic<bool> g_peeking{false};
 ULONGLONG g_ignoreRestoreUntil = 0;
 std::vector<HWND> g_trackedWindows;
 HWINEVENTHOOK g_foregroundHook = nullptr;
+// After restoring on an app switch, the clicked app is raised again
+// once the restores settle (ShowWindowAsync only posts to each app's
+// thread, so the restore order alone doesn't guarantee z-order).
+HWND g_reraiseTarget = nullptr;
+UINT_PTR g_reraiseTimerId = 0;
 
 HANDLE g_workerThread = nullptr;
 HANDLE g_workerReady = nullptr;
@@ -143,6 +150,31 @@ ULONGLONG g_activateTime = 0;
 bool g_hasLastClick = false;
 POINT g_lastClickPoint{};
 ULONGLONG g_lastClickTime = 0;
+
+// Every window actually subclassed, so unload cleanup doesn't depend
+// on the desktop window layout (which changed as recently as Windows
+// 11 24H2). Entries are removed in WM_NCDESTROY. The list is touched
+// from the desktop thread, from Wh_ModAfterInit, and walked in
+// Wh_ModUninit, hence the mutex; it is never held while removing a
+// subclass, which waits on the desktop thread.
+std::vector<HWND> g_subclassedWindows;
+std::mutex g_subclassedMutex;
+
+void TrackSubclassedWindow(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_subclassedMutex);
+    if (std::find(g_subclassedWindows.begin(), g_subclassedWindows.end(),
+                  hwnd) == g_subclassedWindows.end()) {
+        g_subclassedWindows.push_back(hwnd);
+    }
+}
+
+void UntrackSubclassedWindow(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_subclassedMutex);
+    g_subclassedWindows.erase(
+        std::remove(g_subclassedWindows.begin(),
+                    g_subclassedWindows.end(), hwnd),
+        g_subclassedWindows.end());
+}
 
 // ------------------------------------------------------------- class names
 
@@ -303,7 +335,16 @@ void RestoreTrackedWindows(HWND skip) {
 // ------------------------------------------------------------- state machine
 // All of these run on the worker thread.
 
+void CancelReraise() {
+    if (g_reraiseTimerId) {
+        KillTimer(nullptr, g_reraiseTimerId);
+        g_reraiseTimerId = 0;
+    }
+    g_reraiseTarget = nullptr;
+}
+
 void StartPeek() {
+    CancelReraise();
     SnapshotWindows();
     if (!ToggleDesktop()) {
         Wh_Log(L"Failed to toggle desktop");
@@ -331,6 +372,12 @@ void RestoreViaToggle() {
 void RestoreViaAppSwitch(HWND trigger) {
     if (g_settings.restoreAllOnAppSwitch) {
         RestoreTrackedWindows(trigger);
+        // The restores are posted to each app's own thread, so a
+        // restored window can still end up above the clicked app.
+        // Raise the clicked app again once they settle.
+        CancelReraise();
+        g_reraiseTarget = trigger;
+        g_reraiseTimerId = SetTimer(nullptr, 0, 350, nullptr);
     } else {
         g_trackedWindows.clear();
     }
@@ -436,7 +483,9 @@ void FinishPendingClick() {
 
 LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR) {
-    if (msg == WM_MOUSEACTIVATE &&
+    if (msg == WM_NCDESTROY) {
+        UntrackSubclassedWindow(hwnd);
+    } else if (msg == WM_MOUSEACTIVATE &&
         (HIWORD(lParam) == WM_LBUTTONDOWN ||
          HIWORD(lParam) == WM_LBUTTONDBLCLK)) {
         g_foregroundAtActivate = GetForegroundWindow();
@@ -507,18 +556,22 @@ LRESULT CALLBACK DesktopSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
+void SubclassDesktopWindow(HWND hwnd) {
+    WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, DesktopSubclassProc,
+                                                  0);
+    TrackSubclassedWindow(hwnd);
+}
+
 BOOL CALLBACK SubclassEnumProc(HWND hwnd, LPARAM) {
     if (ClassIs(hwnd, L"Progman") || ClassIs(hwnd, L"WorkerW")) {
         HWND shellView =
             FindWindowExW(hwnd, nullptr, L"SHELLDLL_DefView", nullptr);
         if (shellView) {
-            WindhawkUtils::SetWindowSubclassFromAnyThread(
-                shellView, DesktopSubclassProc, 0);
+            SubclassDesktopWindow(shellView);
             HWND listView = FindWindowExW(shellView, nullptr,
                                           L"SysListView32", nullptr);
             if (listView) {
-                WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    listView, DesktopSubclassProc, 0);
+                SubclassDesktopWindow(listView);
             }
         }
     }
@@ -530,6 +583,24 @@ void SubclassExistingWindows() {
 }
 
 void UnsubclassWindows() {
+    // Primary: every window actually subclassed, wherever it lives.
+    // Copy and clear under the lock, then remove outside it — removal
+    // waits on the desktop thread, which may need the lock in
+    // WM_NCDESTROY.
+    std::vector<HWND> subclassed;
+    {
+        std::lock_guard<std::mutex> lock(g_subclassedMutex);
+        subclassed.swap(g_subclassedWindows);
+    }
+    for (HWND hwnd : subclassed) {
+        if (IsWindow(hwnd)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                hwnd, DesktopSubclassProc);
+        }
+    }
+
+    // Fallback: the current desktop layout, in case anything was
+    // subclassed without being tracked.
     auto cleanup = [](HWND parent) {
         if (!parent) {
             return;
@@ -564,9 +635,8 @@ bool IsDesktopParent(HWND hwnd) {
 // The desktop windows can be re-created (e.g. wallpaper/display
 // changes); subclass the new ones as they appear. Only the desktop's
 // own windows: every folder view also has a SHELLDLL_DefView (and
-// sometimes a SysListView32), and subclassing those would both peek
-// from folder windows and leave a dangling subclass proc behind on
-// unload, since UnsubclassWindows only looks under Progman/WorkerW.
+// sometimes a SysListView32), and subclassing those would peek from
+// folder windows.
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t g_realCreateWindowExW = nullptr;
 
@@ -582,14 +652,12 @@ HWND WINAPI Hook_CreateWindowExW(DWORD dwExStyle, LPCWSTR lpClassName,
         !IS_INTRESOURCE(lpClassName)) {
         if (wcscmp(lpClassName, L"SHELLDLL_DefView") == 0) {
             if (IsDesktopParent(hWndParent)) {
-                WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    hwnd, DesktopSubclassProc, 0);
+                SubclassDesktopWindow(hwnd);
             }
         } else if (wcscmp(lpClassName, L"SysListView32") == 0 &&
                    hWndParent && ClassIs(hWndParent, L"SHELLDLL_DefView") &&
                    IsDesktopParent(GetAncestor(hWndParent, GA_PARENT))) {
-            WindhawkUtils::SetWindowSubclassFromAnyThread(
-                hwnd, DesktopSubclassProc, 0);
+            SubclassDesktopWindow(hwnd);
         }
     }
     return hwnd;
@@ -617,10 +685,21 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
                            (QUERY_USER_NOTIFICATION_STATE)msg.wParam);
             continue;
         }
+        if (msg.message == WM_TIMER && g_reraiseTimerId &&
+            msg.wParam == g_reraiseTimerId) {
+            HWND target = g_reraiseTarget;
+            CancelReraise();
+            if (target && IsWindow(target)) {
+                SetWindowPos(target, HWND_TOP, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 
+    CancelReraise();
     if (g_peeking) {
         RestoreViaToggle();
     }
