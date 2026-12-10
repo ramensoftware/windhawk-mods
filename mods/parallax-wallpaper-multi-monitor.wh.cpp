@@ -2,7 +2,7 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.4.1
+// @version         1.4.2
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -2569,11 +2569,15 @@ int NamedMonitor(const std::wstring& field, const std::vector<Display>& layout,
                      (!d.id.empty() && !_wcsicmp(s.c_str(), d.id.c_str()));
         for (const auto& screen : d.screens) {
             const std::wstring& model = screen.second;
-            if (match || model.empty() || s.size() < model.size())
+            if (match || model.empty())
                 continue;
-            // The model, alone or after a maker ("Alienware AW2725DM").
-            size_t at = s.size() - model.size();
-            match = !_wcsicmp(s.c_str() + at, model.c_str()) && (at == 0 || s[at - 1] == L' ');
+            // The name the monitor gives itself. Either may be the end of the
+            // other: "M27h" for "HP M27h", "Alienware AW2725DM" for "AW2725DM".
+            const bool longer = s.size() >= model.size();
+            const std::wstring& whole = longer ? s : model;
+            const std::wstring& end = longer ? model : s;
+            size_t at = whole.size() - end.size();
+            match = !_wcsicmp(whole.c_str() + at, end.c_str()) && (at == 0 || whole[at - 1] == L' ');
         }
         if (match && !taken[k])
             return int(k);
