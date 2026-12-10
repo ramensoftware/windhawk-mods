@@ -1750,10 +1750,13 @@ struct EditorCtx {
     ULONGLONG scSwallow = 0;
 };
 
+struct XamlMenuState;
+
 struct TopCtx {
     HWND hwnd = nullptr;
     bool iconic = false;
     ULONGLONG menuUntil = 0;
+    XamlMenuState* menu = nullptr;  // [keep] per-window menu state, window thread only
     HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr, more = nullptr;
     HMENU sc = nullptr;
 };
@@ -4965,7 +4968,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                         }
                         open = skipWs(open);
                     }
-                    if (ifaceDepth == braces) {
+                    if (ifaceDepth == (int)braces) {
                         k = kcDefault;
                     } else if (open < lim && t[open] == L'(') {
                         const size_t close = JsMatchParen(t, open, lim);
@@ -5031,7 +5034,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
         }
         if (c == L'}') {
             if (braces == 0) return i;
-            if (ifaceDepth == braces) ifaceDepth = -1;
+            if (ifaceDepth == (int)braces) ifaceDepth = -1;
             braces--;
             pending = 0;
             canEnd = true;
@@ -5063,7 +5066,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
             canEnd = false;
             continue;
         }
-        if (c == L'?' && ifaceDepth == braces && i + 1 < lim && t[i + 1] == L':') {
+        if (c == L'?' && ifaceDepth == (int)braces && i + 1 < lim && t[i + 1] == L':') {
             fill(i, i + 1, kcConst);
             i++;
             canEnd = false;
@@ -6386,7 +6389,6 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
     bool ifacePending = false;
     int ifaceDepth = -1;
     int braceDepth = 0;
-    bool afterDot = false;
     int funcState = 0;
 
     auto fill = [&](size_t a, size_t b, uint8_t k) {
@@ -6598,7 +6600,7 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
             continue;
         }
         if (c == L':' && i + 1 < n && t[i + 1] == L'=') {
-            size_t ls = t.rfind(L'\n', i);
+            size_t ls = t.find_last_of(L"\r\n", i);  // [keep] collapsed text uses \r only
             ls = (ls == std::wstring::npos) ? 0 : ls + 1;
             while (ls < i && (t[ls] == L' ' || t[ls] == L'\t')) ls++;
             if (t.compare(ls, 4, L"case") == 0) {
@@ -6619,8 +6621,6 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
             while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
             size_t b = i;
             while (b > 0 && (t[b - 1] == L' ' || t[b - 1] == L'\t')) b--;
-            const bool wasDot = afterDot;
-            afterDot = false;
             const int pendingDecl = declKind;
             declKind = 0;
             uint8_t k = kcDefault;
@@ -6684,7 +6684,6 @@ static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
 
         if (c == L'.') {
             fill(i, i + 1, kcAccessor);
-            afterDot = true;
             i++;
             continue;
         }
@@ -7095,9 +7094,9 @@ static void PaintPunct(const std::wstring& t, std::vector<uint8_t>& cls, int fla
             while (q < t.size() && (t[q] == L' ' || t[q] == L'\t')) q++;
             bool endLine = q >= t.size() || t[q] == L'\r' || t[q] == L'\n' || t[q] == L'#';
             if (!endLine) {
-                size_t ls = t.rfind(L'\n', i);
+                size_t ls = t.find_last_of(L"\r\n", i);  // [keep] \r-only text; lambda search stays in the line
                 ls = (ls == std::wstring::npos) ? 0 : ls + 1;
-                if (t.find(L"lambda", ls) < i) endLine = true;
+                if (std::wstring_view(t.data() + ls, i - ls).find(L"lambda") != std::wstring_view::npos) endLine = true;
             }
             cls[i] = endLine ? kcSection : kcSeparator;
         } else if (c == L':') {
@@ -9882,6 +9881,11 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPara
 
 static D2D1_COLOR_F SynColor(bool dark, int k);
 
+static bool SynDefaultCustom(bool dark) {
+    return (dark ? g_synDark : g_synLight)[kcDefault].load(std::memory_order_relaxed) !=
+           (dark ? kSynDarkDefaults : kSynLightDefaults)[kcDefault];
+}
+
 struct MmCanvas {
     uint32_t* bits;
     int w, h;
@@ -9997,7 +10001,7 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
         uint32_t clsPx[kcCount];
         for (int k = 0; k < kcCount; k++) {
             COLORREF fg = text;
-            if (k != kcDefault) {
+            if (k != kcDefault || SynDefaultCustom(c->dark)) {
                 D2D1_COLOR_F col = SynColor(c->dark, k);
                 fg = RGB((int)(col.r * 255 + 0.5f), (int)(col.g * 255 + 0.5f),
                          (int)(col.b * 255 + 0.5f));
@@ -11115,6 +11119,10 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
         RtfColor(o, RGB((int)(c.r * 255 + 0.5f), (int)(c.g * 255 + 0.5f), (int)(c.b * 255 + 0.5f)));
     }
     RtfColor(o, pal.bg);
+    {
+        D2D1_COLOR_F c = SynColor(dk, kcDefault);
+        RtfColor(o, RGB((int)(c.r * 255 + 0.5f), (int)(c.g * 255 + 0.5f), (int)(c.b * 255 + 0.5f)));
+    }
     o += "}\\f0" + fsz(100) + "\\cf1 ";
 
     const int em = fs * 10;
@@ -11183,10 +11191,10 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
                     uint8_t k = cls[pos + i];
                     size_t j = i + 1;
                     while (j < l.size() && cls[pos + j] == k) j++;
-                    if (k == kcDefault) {
+                    if (k == kcDefault && !SynDefaultCustom(dk)) {
                         RtfText(r, l.substr(i, j - i));
                     } else {
-                        r += "{\\cf" + ns(12 + k) + " ";
+                        r += "{\\cf" + ns(k == kcDefault ? 13 + (int)kcCount : 12 + k) + " ";
                         RtfText(r, l.substr(i, j - i));
                         r += "}";
                     }
@@ -13697,7 +13705,7 @@ static void DfSyncScroll(EditorCtx* c, bool force) {
 }
 
 static COLORREF DfSynRgb(bool dark, int k, COLORREF text) {
-    if (k == kcDefault) return text;
+    if (k == kcDefault && !SynDefaultCustom(dark)) return text;
     D2D1_COLOR_F col = SynColor(dark, k);
     return RGB((int)(col.r * 255 + 0.5f), (int)(col.g * 255 + 0.5f), (int)(col.b * 255 + 0.5f));
 }
@@ -14086,7 +14094,6 @@ static void DfMmTick(EditorCtx* c, const RECT& cr) {
 // Status Bar
 // [keep] Hooks on DesktopWindowXamlSource Content/SiteBridge find the status bar and scrollbar islands; they run on the window's thread, so editors queue work for g_xamlMsg.
 
-static void RemoveXamlMenu(HWND top);
 
 namespace xu {
 
@@ -14098,7 +14105,7 @@ using Item = std::vector<Part>;
 struct Island {
     winrt::weak_ref<Source> src;
     HWND top = nullptr;
-    int kind = 0;  // 0 scroll, 1 status, 2 menu
+    int kind = 0;
 };
 
 struct BarMargin {
@@ -14843,7 +14850,6 @@ void DropWindow(HWND top, bool restore) {
         for (auto i = g_seen.begin(); i != g_seen.end();) i = i->second == top ? g_seen.erase(i) : std::next(i);
     }
     if (!found || !restore) return;
-    RemoveXamlMenu(top);
     Remove(w);
     RestoreHidden(w);
     for (auto& kv : w.bars) {
@@ -16509,7 +16515,7 @@ static const SbMenuItem kSbMenuItems[] = {
     {kSysCmdSbId + 0xB0, kSbEncoding, false, L"Encoding"},
 };
 
-// XAML menu bar
+// Menu Bar
 
 namespace mux = winrt::Microsoft::UI::Xaml;
 
@@ -16523,7 +16529,11 @@ struct XamlMenuState {
     std::vector<std::pair<UINT, mux::Controls::ToggleMenuFlyoutItem>> toggles;
 };
 
-static std::unordered_map<HWND, XamlMenuState> g_xamlMenus;
+static XamlMenuState* MenuOf(HWND top) {
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    return t ? t->menu : nullptr;
+}
+
 static bool ProCmd(HWND top, UINT id);
 
 static bool XamlMenuOn(UINT id) {
@@ -16558,9 +16568,9 @@ static bool XamlMenuOn(UINT id) {
 }
 
 static void SyncXamlMenu(HWND top) {
-    auto it = g_xamlMenus.find(top);
-    if (it == g_xamlMenus.end()) return;
-    for (auto& p : it->second.toggles) {
+    auto* ms = MenuOf(top);
+    if (!ms) return;
+    for (auto& p : ms->toggles) {
         try {
             p.second.IsChecked(XamlMenuOn(p.first));
         } catch (...) {
@@ -16624,28 +16634,35 @@ static void HookXamlItem(mux::Controls::MenuBarItem const& item) {
 }
 
 static void RemoveXamlMenu(HWND top) {
-    auto it = g_xamlMenus.find(top);
-    if (it == g_xamlMenus.end()) return;
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    if (!t || !t->menu) return;
+    XamlMenuState* ms = t->menu;
+    t->menu = nullptr;
     try {
-        for (mux::Controls::MenuBarItem* item : {&it->second.item, &it->second.sc}) {
+        for (mux::Controls::MenuBarItem* item : {&ms->item, &ms->sc}) {
             if (!*item) continue;
             auto parent = (*item).Parent().try_as<mux::Controls::Panel>();
-            if (!parent) parent = it->second.panel;
+            if (!parent) parent = ms->panel;
             if (!parent) continue;
             uint32_t i = 0;
             if (parent.Children().IndexOf(*item, i)) parent.Children().RemoveAt(i);
         }
     } catch (...) {
     }
-    g_xamlMenus.erase(it);
+    delete ms;  // [keep] released here on the window thread
 }
 
 static bool BuildXamlMenu(HWND top) {
-    auto it = g_xamlMenus.find(top);
-    if (it != g_xamlMenus.end() && it->second.item) {
-        MountXamlItem(it->second.panel, it->second.item);
-        MountXamlItem(it->second.panel, it->second.sc);
-        return true;
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    if (!t) return false;
+    if (t->menu && t->menu->item) {
+        MountXamlItem(t->menu->panel, t->menu->item);
+        MountXamlItem(t->menu->panel, t->menu->sc);
+        try {
+            return t->menu->item.Parent() && t->menu->sc.Parent();  // [keep] true only once mounted
+        } catch (...) {
+            return false;
+        }
     }
     auto islands = xu::IslandWindows(top, 2);
     mux::Controls::MenuBar bar{nullptr};
@@ -16767,9 +16784,13 @@ static bool BuildXamlMenu(HWND top) {
     }
     MountXamlItem(panel, m.item);
     MountXamlItem(panel, m.sc);
-    g_xamlMenus[top] = std::move(m);
+    t->menu = new XamlMenuState(std::move(m));
     SyncXamlMenu(top);
-    return true;
+    try {
+        return t->menu->item.Parent() && t->menu->sc.Parent();
+    } catch (...) {
+        return false;
+    }
 }
 
 static void CheckId(HMENU m, UINT id, bool on) {
@@ -16778,16 +16799,6 @@ static void CheckId(HMENU m, UINT id, bool on) {
 
 static void EnableId(HMENU m, UINT id, bool on) {
     if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
-}
-
-static void ChoiceItem(HMENU m, PCWSTR text, UINT id) {
-    if (!m || !AppendMenuW(m, MF_STRING, id, text)) return;
-    MENUITEMINFOW mi{sizeof(mi)};
-    mi.fMask = MIIM_FTYPE;
-    if (GetMenuItemInfoW(m, id, FALSE, &mi)) {
-        mi.fType |= MFT_RADIOCHECK;
-        SetMenuItemInfoW(m, id, FALSE, &mi);
-    }
 }
 
 static void EnablePopup(HMENU m, HMENU sub, bool on) {
@@ -16806,68 +16817,6 @@ static bool PreviewAvailable(HWND top) {
         return PreviewKind(DocName(e->edit)) != pvNone;
     }
     return false;
-}
-
-static void BuildProMenu(HWND top, TopCtx* t) {
-    HMENU sm = GetSystemMenu(top, FALSE);
-    if (!sm || !t || t->hl) return;
-    t->hl = CreatePopupMenu();
-    t->click = CreatePopupMenu();
-    t->panes = CreatePopupMenu();
-    t->status = CreatePopupMenu();
-    t->more = CreatePopupMenu();
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING, kSysCmdFolderOpenId, kMenuTextOpenFolder);
-    AppendMenuW(sm, MF_STRING | (g_folderEnabled.load() ? MF_CHECKED : 0), kSysCmdFolderTreeId,
-                kMenuTextFolderTree);
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId, kMenuText);
-    ChoiceItem(t->hl, L"None", kSysCmdHlNoneId);
-    ChoiceItem(t->hl, L"Underline", kSysCmdHlUnderlineId);
-    ChoiceItem(t->hl, L"Bold", kSysCmdHlBoldId);
-    ChoiceItem(t->hl, L"Underline and bold", kSysCmdHlBothId);
-    ChoiceItem(t->hl, L"Filled", kSysCmdHlFillId);
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->hl, L"Current line highlight style");
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0), kSysCmdMinimapId,
-                kMenuTextMinimap);
-    AppendMenuW(sm, MF_STRING | (g_mmOnlyScroll.load() ? MF_CHECKED : 0), kSysCmdMmBarId,
-                L"Show only with scrollbar");
-    ChoiceItem(t->click, L"Jump to line", kSysCmdMmLineId);
-    ChoiceItem(t->click, L"Jump to percentage", kSysCmdMmPercentId);
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->click, L"Minimap click behavior");
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0), kSysCmdPreviewId,
-                kMenuTextPreview);
-    ChoiceItem(t->panes, L"Editor > Minimap > Preview", kSysCmdPaneMmId);
-    ChoiceItem(t->panes, L"Editor > Preview > Minimap", kSysCmdPanePvId);
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->panes, L"Pane order");
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sm, MF_STRING | (g_diffEnabled.load() ? MF_CHECKED : 0), kSysCmdDiffId, kMenuTextDiff);
-    AppendMenuW(sm, MF_STRING | (g_dfFollow.load() ? MF_CHECKED : 0), kSysCmdDfFollowId,
-                L"Scroll with the editor");
-    AppendMenuW(sm, MF_STRING | (g_dfDiffOnly.load() ? MF_CHECKED : 0), kSysCmdDfOnlyId,
-                L"Show only changed lines");
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(t->more, MF_STRING | (g_indentEnabled.load() ? MF_CHECKED : 0), kSysCmdIndentId,
-                L"Indent Guides");
-    AppendMenuW(t->more, MF_STRING | (g_markersEnabled.load() ? MF_CHECKED : 0), kSysCmdMarkersId,
-                L"Markers");
-    AppendMenuW(t->more, MF_STRING | (g_syntaxEnabled.load() ? MF_CHECKED : 0), kSysCmdSyntaxId,
-                kMenuTextSyntax);
-    AppendMenuW(t->more, MF_STRING | (g_hScroll.load() ? MF_CHECKED : 0), kSysCmdHScrollId,
-                L"Horizontal Scrolling");
-    AppendMenuW(t->more, MF_STRING | (g_maximizeOnOpen.load() ? MF_CHECKED : 0), kSysCmdMaximizeId,
-                L"Maximize on Open");
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->more, L"More");
-    for (const SbMenuItem& m : kSbMenuItems)
-        AppendMenuW(t->status,
-                    MF_STRING | (((m.pro ? g_sbPro.load() : g_sbShown.load()) & m.bit) ? MF_CHECKED : 0),
-                    m.id, m.name);
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->status, L"Status Bar");
-    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    t->sc = CreatePopupMenu();  // [keep] unused scCat[] popups removed (array was 2 wide, 3 categories)
-    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->sc, L"Shortcuts");
 }
 
 static void SyncProMenu(HWND top) {
@@ -17123,9 +17072,13 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                 built = BuildXamlMenu(h);
             } catch (...) {
             }
-            const ULONGLONG now = GetTickCount64();
-            if (built || !t->menuUntil) t->menuUntil = now + 2000;
-            SetTimer(h, kMenuTimer, 10, nullptr);
+            if (built) {
+                KillTimer(h, kMenuTimer);  // [keep] mounted: no polling
+                t->menuUntil = 0;
+            } else {
+                if (!t->menuUntil) t->menuUntil = GetTickCount64() + 5000;
+                SetTimer(h, kMenuTimer, 250, nullptr);  // [keep] slow poll until mounted
+            }
         }
         return 0;
     }
@@ -17136,11 +17089,12 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                     KillTimer(h, kMenuTimer);
                     return 0;
                 }
+                bool mounted = false;
                 try {
-                    BuildXamlMenu(h);
+                    mounted = BuildXamlMenu(h);
                 } catch (...) {
                 }
-                if (GetTickCount64() >= t->menuUntil) {
+                if (mounted || GetTickCount64() >= t->menuUntil) {
                     KillTimer(h, kMenuTimer);
                     t->menuUntil = 0;
                 }
@@ -17287,6 +17241,8 @@ static void DetachTop(TopCtx* t) {
     }
     HWND top = t->hwnd;
     if (IsWindow(top)) {
+        KillTimer(top, kMenuTimer);  // [keep] stop the re-mount timer
+        RemoveXamlMenu(top);  // [keep] remove the menu even if g_wins has no entry
         xu::DropWindow(top, true);
         RemoveSysItem(GetSystemMenu(top, FALSE), t);
         RemoveWindowSubclass(top, TopSubclassProc, kTopSubclassId);
@@ -18232,8 +18188,9 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     }
 
     bool any = false;
+    const bool defCustom = SynDefaultCustom(c->dark);
     for (LONG i = 0; i < n; i++)
-        if (c->cls[(size_t)(found + i)] != kcDefault) {
+        if (defCustom || c->cls[(size_t)(found + i)] != kcDefault) {
             any = true;
             break;
         }
@@ -18249,7 +18206,7 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         while (j < n && c->cls[(size_t)(found + j)] == kc) j++;
 
         void* useBrush = brush;
-        if (kc != kcDefault) {
+        if (kc != kcDefault || defCustom) {
             if (!brushes[kc]) {
                 D2D1_COLOR_F col = SynColor(dark, kc);
                 ID2D1SolidColorBrush* b = nullptr;
