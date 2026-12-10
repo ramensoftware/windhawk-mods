@@ -907,6 +907,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
       }
     },
+    "everything-in-explorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "gilnett",
+        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid",
+        "description": "Replaces File Explorer search with instant Everything results directly in your folder.",
+        "donateUrl": "https://buymeacoffee.com/gilnett",
+        "github": "https://github.com/gilnett",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Everything in File Explorer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8295",
+      "source": {
+        "sha256": "95fbbcb009da66855a4e98b2bde6fad9c4446cd3b95f6045ce32af839709ed0a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bee72e481141ceb34b5bd969e8d59581df37cebb/mods/everything-in-explorer.wh.cpp"
+      }
+    },
     "explorer-dim-chrome": {
       "details": {
         "defaultSorting": 9,
@@ -1551,6 +1584,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/236e0fefff45fa05fcec69a8463ec97d9dd61b9a/mods/mosaik.wh.cpp"
       }
     },
+    "native-context-uninstaller": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Piyush Das",
+        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lcomctl32 -luuid -lgdi32 -lversion -lshcore -lruntimeobject -ldwmapi -luxtheme",
+        "description": "Adds \"Uninstall\" / \"Uninstall all (N apps)\" with an icon to BOTH the Windows 11 Modern and Classic context menus across Explorer and Desktop — self-contained with Safe Recycle Bin and Clean Permanently modes.",
+        "github": "https://github.com/Piyushdas1624",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Native Context Menu Uninstaller (Modern Win11 + Classic)",
+        "version": "3.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8470",
+      "source": {
+        "sha256": "7f767fe456c48fd6259a84dcc687518e04d262a4aa3f5f7df9b02df8e6925f93",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/372ca375bfe6b33464469ab88dca38dadc78048f/mods/native-context-uninstaller.wh.cpp"
+      }
+    },
     "new-menu": {
       "details": {
         "defaultSorting": 27,
@@ -1579,6 +1643,39 @@
       "source": {
         "sha256": "6e2e7a0b30b8b2c42f7854a3e262169397812e7dc9eafbe39a20ebfdcde6753f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/edf77445e10b8bf406a53f4e0fa8bec4402c9289/mods/new-menu.wh.cpp"
+      }
+    },
+    "notch-dock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "alyx",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lgdiplus -lgdi32 -luser32 -ladvapi32 -ldwmapi -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -lpropsys -lwlanapi -liphlpapi -lversion -lruntimeobject -lshcore",
+        "description": "Replaces the taskbar with a pure black notch dock that grows out of the bottom edge, and a top notch: hover shows the time, click opens the controls.",
+        "github": "https://github.com/humblestar507",
+        "homepage": "https://github.com/humblestar507/notch-dock",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Notch Dock",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8454",
+      "source": {
+        "sha256": "dac36e53e693c65b49432cefc0d597f2fb93cc0b4c465e0add4adb6c65cbe260",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
       }
     },
     "og-fonts-cpl": {
@@ -1849,6 +1946,35 @@
       "source": {
         "sha256": "a25c3486fc76a17fb8766b9dd1bc37e5c2dc157800e9d82108217ef8380b6f24",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
+      }
+    },
+    "scenedeck": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "author": "metanoid18",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32",
+        "description": "Horizontal card deck for Windows 11 virtual desktops with per-desktop Lively Wallpaper switching, Rainmeter layouts, and widget accent colors.",
+        "github": "https://github.com/Metanoid18",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "SceneDeck",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8238",
+      "source": {
+        "sha256": "b358d34d6a9ef2f1aa7f3839dd591b902d14abc251af35f44586e7799f224064",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5966b3ce51a76eeff3baf0eedf31600e7f617118/mods/scenedeck.wh.cpp"
       }
     },
     "split-layouts-radial-switcher": {
@@ -2558,6 +2684,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
       }
     },
+    "usagi-taskbar-island": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "usagi",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lgdi32 -lwindowsapp -lshell32 -lshlwapi -lshcore -ladvapi32 -ldwmapi -lwindowscodecs -lws2_32",
+        "description": "Modular Liquid Glass & Fluent Design taskbar island for Windows 11 with a standalone Studio UI, Audio Visualizer, Popup Player, VK Music Bridge, and WireGuard VPN toggle.",
+        "github": "https://github.com/usagi-dead",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Usagi Taskbar Island",
+        "version": "2.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7893",
+      "source": {
+        "sha256": "b20851b7f6ae4de5134ae557a2f454908539b35f94409e2350b1b73270ce5abd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b83c0e4906754b30f2c727a311ebfdfbc02d575f/mods/usagi-taskbar-island.wh.cpp"
+      }
+    },
     "voicemeeter-auto-output-select": {
       "details": {
         "defaultSorting": 0,
@@ -2769,6 +2927,65 @@
       "source": {
         "sha256": "5b9ce2e53315edf55f2a6d6b43b1de3c641ade508da00774039ea948208e2c80",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f6720532c7c01e22b87ca350940b06098dbc0eb3/mods/windows11-app-specific-taskbar-hider.wh.cpp"
+      }
+    },
+    "windowstack": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "author": "rockinggreninja-bot",
+        "compilerOptions": "-lgdiplus -lgdi32 -ldwmapi -luser32 -lshell32 -lshcore -ladvapi32 -lversion -lole32 -loleaut32 -lruntimeobject",
+        "description": "Pin windows on top, keep them in order from a small glass pill, tile them in collage layouts, and reopen them where you left them",
+        "github": "https://github.com/rockinggreninja-bot",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "WindowStack",
+        "version": "1.3.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8279",
+      "source": {
+        "sha256": "43ee61ca86a0da9b8f0eb950190c392ab3e6c1761ba0ea9fbd9f9e6ce8b6d20a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2b8c720f86d72c571f9e7785a948154286b73ce7/mods/windowstack.wh.cpp"
+      }
+    },
+    "winmac-dock-task-view-bridge": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796906544627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796906544627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Asteski",
+        "compilerOptions": "-lcomctl32 -ldwmapi",
+        "description": "Lets WinMac Dock remain visible in Task View when enabled in dock settings.",
+        "github": "https://github.com/Asteski",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "WinMac Dock Task View Bridge",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8485",
+      "source": {
+        "sha256": "97068b192083335881660be540610707a6c886348e57973f4f1255a5ad875d45",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0377dcba662164a6b3f65cdf4ff7d9e777377eb4/mods/winmac-dock-task-view-bridge.wh.cpp"
       }
     }
   }
