@@ -13,7 +13,7 @@
 /*
 # Desktop Icon Accent Tint
 
-![Desktop Icon Accent Tint preview](https://i.imgur.com/sLjNJJ2.png)
+![Desktop Icon Accent Tint preview](https://i.imgur.com/0CerzkD.png)
 
 Tint your desktop icons with the Windows accent color or a custom shade.
 The tint preserves the icons' shading and transparency.
@@ -21,8 +21,8 @@ The tint preserves the icons' shading and transparency.
 - **Follow Windows accent** updates the tint when the accent changes.
   If Windows is set to pick an accent from your wallpaper, the tint follows it.
 - **Fixed color** sets a custom hex color, such as lilac (`#A97FD3`).
-- **Tint strength** controls how much of the original icon color comes through.
-- **Icon opacity** ranges from invisible (0%) to normal opacity (100%).
+- **Tint strength** controls how strongly the tint replaces the original colors (0 = original, 100 = fully tinted).
+- **Icon opacity** ranges from invisible (0%) to normal opacity (100%). Invisible icons remain clickable.
 - **Hide icon labels** hides the text beneath icons. The names remain available when renaming items.
 
 This mod applies to the icons on the desktop.
@@ -239,6 +239,7 @@ HRESULT STDMETHODCALLTYPE ComDrawHook(IImageList* list, IMAGELISTDRAWPARAMS* arg
     };
     return DrawTinted(args, draw) ? S_OK : originalComDraw(list, args);
 }
+
 bool ShouldHideLabel(UINT format, const RECT* bounds) {
     // Let the list view measure its labels so item geometry stays stable.
     return desktopPaint && hideLabels && bounds && !(format & DT_CALCRECT) &&
@@ -372,14 +373,13 @@ void ReadSettings() {
     strength = std::clamp(Wh_GetIntSetting(L"strength"), 0, 100);
     opacity = std::clamp(Wh_GetIntSetting(L"opacity"), 0, 100);
     hideLabels = Wh_GetIntSetting(L"hideLabels") != 0;
-    PCWSTR value = Wh_GetStringSetting(L"tint");
-    PCWSTR hex = value && *value == L'#' ? value + 1 : value;
+    WindhawkUtils::StringSetting value(Wh_GetStringSetting(L"tint"));
+    PCWSTR hex = value.get()[0] == L'#' ? value.get() + 1 : value.get();
     unsigned color = 0xA97FD3;
-    if (hex && wcslen(hex) == 6 &&
+    if (wcslen(hex) == 6 &&
         wcsspn(hex, L"0123456789abcdefABCDEF") == 6) {
         color = wcstoul(hex, nullptr, 16);
     }
-    if (value) Wh_FreeStringSetting(value);
     fixedTint = RGB((color >> 16) & 255, (color >> 8) & 255, color & 255);
 }
 
@@ -398,9 +398,9 @@ BOOL Wh_ModInit() {
     if (SUCCEEDED(SHGetImageList(SHIL_LARGE, __uuidof(IImageList),
                                  reinterpret_cast<void**>(&list)))) {
         // IUnknown (3 slots), then IImageList::Add through ::AddMasked (5 slots).
-        void* draw = (*reinterpret_cast<void***>(list))[8];
-        comHook = Wh_SetFunctionHook(draw, reinterpret_cast<void*>(ComDrawHook),
-                                     reinterpret_cast<void**>(&originalComDraw));
+        // The exported hook alone did not catch icon draws on the tested desktop.
+        auto draw = reinterpret_cast<DrawComImageList>((*reinterpret_cast<void***>(list))[8]);
+        comHook = WindhawkUtils::SetFunctionHook(draw, ComDrawHook, &originalComDraw);
         list->Release();
     }
     Wh_Log(L"Desktop icon hooks: exported=%d, COM=%d", exportedHook, comHook);
@@ -423,6 +423,7 @@ void Wh_ModUninit() {
         InvalidateRect(list, nullptr, TRUE);
     }
 }
+
 void Wh_ModSettingsChanged() {
     ReadSettings();
     if (HWND list = desktopList) InvalidateRect(list, nullptr, TRUE);
