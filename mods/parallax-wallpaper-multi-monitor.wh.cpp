@@ -2,12 +2,12 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.4
+// @version         1.4.1
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldcomp -lshell32 -lmfplat -lmfuuid
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldcomp -lshell32 -lmfplat -lmfreadwrite -lmfuuid
 // ==/WindhawkMod==
 
 // clang-format off
@@ -353,7 +353,9 @@ work as they do there.
 #include <dxgi1_6.h>
 #include <gdiplus.h>
 #include <mfapi.h>
-#include <mfmediaengine.h>
+#include <mferror.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
 #include <objbase.h>
 #include <objidl.h>
 #include <shellapi.h>
@@ -2026,76 +2028,113 @@ bool IsVideoPath(const std::wstring& path) {
     return false;
 }
 
-// A video player's errors, reported on Media Foundation's own threads.
-class VideoEvents final : public IMFMediaEngineNotify {
-   public:
-    std::atomic<HRESULT> error{S_OK};
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
-        if (!out)
-            return E_POINTER;
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMFMediaEngineNotify)) {
-            *out = static_cast<IMFMediaEngineNotify*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *out = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs_); }
-    ULONG STDMETHODCALLTYPE Release() override {
-        ULONG left = InterlockedDecrement(&refs_);
-        if (!left)
-            delete this;
-        return left;
-    }
-    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD param2) override {
-        if (event == MF_MEDIA_ENGINE_EVENT_ERROR)
-            error = param2 ? static_cast<HRESULT>(param2) : E_FAIL;
-        return S_OK;
-    }
+// A picture decoded from a video, in a texture of its own.
+struct VideoFrame {
+    ID3D11Texture2D* texture = nullptr;
+    RECT area{};  // The part of the texture that is picture.
+    int turn = 0;  // Shown turned clockwise: 0, 90, 180 or 270 degrees.
+    D3D11_VIDEO_PROCESSOR_COLOR_SPACE color{};
+    LONGLONG time = 0;           // In the file, in 100 ns.
+    double due = 0, length = 0;  // When to show it on the video's clock, and for how long (ms).
 
-   private:
-    LONG refs_ = 1;
+    bool Turned() const { return turn == 90 || turn == 270; }
+    DWORD Width() const { return Turned() ? area.bottom - area.top : area.right - area.left; }
+    DWORD Height() const { return Turned() ? area.right - area.left : area.bottom - area.top; }
 };
 
-// One player per video file, shared by every pane that shows it, so a video
-// across all monitors shows the same frame on each. Render thread only.
-void CloseEngine(IMFMediaEngine*& engine, VideoEvents*& events) {
-    if (engine) {
-        engine->Shutdown();
-        engine->Release();
-    }
-    if (events)
-        events->Release();
-    engine = nullptr;
-    events = nullptr;
-}
-
+// One per video file, shared by every pane that shows it, so a video across
+// all monitors shows the same frame on each.
+//
+// A thread of its own decodes a few frames ahead (see DecodeVideo) and the
+// render thread shows each one when it's due by the video's clock (see
+// NextFrame). At the end of the file the decoder goes back to the start
+// while the frames ahead keep playing, so a loop skips and holds nothing.
+// (A media engine takes ~90 ms to start over, and changing to a second one at
+// the length the file states, as in 1.4, cut the last frames: a video with
+// B-frames plays a few frames past that length.)
 struct Video {
+    static constexpr int kFrames = 8;
+
     std::wstring path;
     FILETIME stamp{};
-    IMFMediaEngine* engine = nullptr;
-    VideoEvents* events = nullptr;
-    // The loop's next play: a second player opened near the end, ready on
-    // the first frame, that takes over as this one ends (see LoopAhead).
-    IMFMediaEngine* next = nullptr;
-    VideoEvents* nextEvents = nullptr;
-    struct Opening* opening = nullptr;  // Making `next`, off this thread.
-    bool nextPlaying = false;
-    bool nextFailed = false;  // It loops the old way.
     int users = 0;
+
+    // The decoder.
+    IMFDXGIDeviceManager* manager = nullptr;
+    ID3D11Device* device = nullptr;
+    HANDLE thread = nullptr, stop = nullptr, room = nullptr;
+    std::atomic<HRESULT> error{S_OK};
+    // Frame n is in frames[n % kFrames]. The decoder has made the frames
+    // before `made`; the render thread shows `shown` and is done with the
+    // ones before it.
+    VideoFrame frames[kFrames];
+    SRWLOCK lock = SRWLOCK_INIT;
+    long long made = 0, shown = -1;
+
+    // The clock (render thread), in ms: it read `position` at `since`.
     bool playing = false;
-    bool frame = false;  // A frame has been presented...
-    LONGLONG time = 0;   // ...at this time.
+    bool waiting = true;  // For a frame that is due: the clock waits too.
+    double position = 0, since = 0;
+
+    // Scales frames and converts their colors on the GPU (render thread).
+    ID3D11VideoDevice* videoDevice = nullptr;
+    ID3D11VideoContext* videoContext = nullptr;
+    ID3D11VideoProcessorEnumerator* enumerator = nullptr;
+    ID3D11VideoProcessor* processor = nullptr;
+    UINT sourceWidth = 0, sourceHeight = 0;
+
+    const VideoFrame& Frame(long long n) const { return frames[n % kFrames]; }
+    void SetClock(double to, double now) {
+        position = to;
+        since = now;
+    }
+    // Moves the clock on to now; like the motion (see Advance), by no more
+    // than a short step after a stall, so the picture never leaps.
+    double Step(double now) {
+        double most = std::max(25.0, 2000.0 / g_fps);
+        SetClock(position + std::clamp(now - since, 0.0, most), now);
+        return position;
+    }
+    void FreeProcessor() {
+        if (processor)
+            processor->Release();
+        if (enumerator)
+            enumerator->Release();
+        processor = nullptr;
+        enumerator = nullptr;
+    }
 
     Video() = default;
     Video(const Video&) = delete;
     Video& operator=(const Video&) = delete;
-    ~Video();
+    ~Video() {
+        if (stop)
+            SetEvent(stop);
+        if (thread) {
+            // Busy with one frame at most.
+            WaitForSingleObject(thread, INFINITE);
+            CloseHandle(thread);
+        }
+        for (HANDLE event : {stop, room})
+            if (event)
+                CloseHandle(event);
+        for (auto& frame : frames)
+            if (frame.texture)
+                frame.texture->Release();
+        FreeProcessor();
+        if (videoContext)
+            videoContext->Release();
+        if (videoDevice)
+            videoDevice->Release();
+        if (device)
+            device->Release();
+        if (manager)
+            manager->Release();
+    }
 };
 [[clang::no_destroy]] std::vector<std::unique_ptr<Video>> g_videos;
 
-// A pane lets go of its video; the last one closes the player.
+// A pane lets go of its video; the last one closes it.
 void ReleaseVideo(Video* video) {
     if (!video || --video->users > 0)
         return;
@@ -2132,14 +2171,14 @@ struct Pane : Motion {
     ID2D1DeviceContext* context = nullptr;
     ID2D1Bitmap1* swapTarget = nullptr;
     ID2D1Bitmap1* source = nullptr;
-    // Video media: the shared player's frames are copied on the GPU into a
+    // Video media: the shared video's frames are drawn on the GPU into a
     // texture the size of the cache, which `source` reads like an image's
     // pixels. Made with the renderer.
     bool isVideo = false;
     Video* video = nullptr;
     ID3D11Texture2D* videoTexture = nullptr;
     bool videoFrame = false;
-    LONGLONG videoTime = 0;  // The player's time of the frame copied.
+    LONGLONG videoTime = 0;  // The frame's time in the file.
     ID2D1Effect* perspectiveEffect = nullptr;
     ID2D1Effect* colorEffect = nullptr;
     ID2D1Effect* whiteEffect = nullptr;
@@ -3355,52 +3394,276 @@ HRESULT SetSwapChainColorSpace(IDXGISwapChain1* swap, bool hdr) {
     swap3->Release();
     return hr;
 }
-// Opens a muted, looping Media Foundation player for a video file, on
-// `manager`'s device.
-HRESULT OpenEngine(const std::wstring& path, IMFDXGIDeviceManager* manager,
-                   IMFMediaEngine** out, VideoEvents** events) {
-    HRESULT hr = S_OK;
-    IMFMediaEngineClassFactory* factory = nullptr;
+// Opens a video file's pictures (not its sound), decoded on `manager`'s device.
+HRESULT OpenReader(const std::wstring& path, IMFDXGIDeviceManager* manager,
+                   IMFSourceReader** out) {
     IMFAttributes* attributes = nullptr;
-    if (SUCCEEDED(hr))
-        hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr,
-                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
-    if (SUCCEEDED(hr))
-        hr = MFCreateAttributes(&attributes, 3);
-    if (SUCCEEDED(hr)) {
-        *events = new VideoEvents();
-        attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, manager);
-        attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, *events);
-        attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-                              DXGI_FORMAT_B8G8R8A8_UNORM);
-        hr = factory->CreateInstance(0, attributes, out);
-    }
-    if (attributes)
-        attributes->Release();
-    if (factory)
-        factory->Release();
-    IMFMediaEngineEx* engine = nullptr;
     IMFByteStream* stream = nullptr;
+    IMFMediaType* type = nullptr;
+    IMFSourceReader* reader = nullptr;
+    HRESULT hr = MFCreateAttributes(&attributes, 2);
     if (SUCCEEDED(hr))
-        hr = (*out)->QueryInterface(IID_PPV_ARGS(&engine));
+        hr = attributes->SetUnknown(MF_SOURCE_READER_D3D_MANAGER, manager);
+    // Converts what a decoder doesn't put out as NV12 (10-bit video, say).
+    if (SUCCEEDED(hr))
+        hr = attributes->SetUINT32(MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, TRUE);
     if (SUCCEEDED(hr))
         hr = MFCreateFile(MF_ACCESSMODE_READ, MF_OPENMODE_FAIL_IF_NOT_EXIST,
                           MF_FILEFLAGS_NONE, path.c_str(), &stream);
-    if (SUCCEEDED(hr)) {
-        (*out)->SetMuted(TRUE);
-        // Its own loop only when the next play isn't ready (see LoopAhead).
-        (*out)->SetLoop(TRUE);
-        (*out)->SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
-        // The path tells Media Foundation the container by its extension.
-        BSTR url = SysAllocString(path.c_str());
-        hr = url ? engine->SetSourceFromByteStream(stream, url) : E_OUTOFMEMORY;
-        SysFreeString(url);
-    }
+    if (SUCCEEDED(hr))
+        hr = MFCreateSourceReaderFromByteStream(stream, attributes, &reader);
+    const DWORD all = static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS);
+    const DWORD video = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+    if (SUCCEEDED(hr))
+        hr = reader->SetStreamSelection(all, FALSE);
+    if (SUCCEEDED(hr))
+        hr = reader->SetStreamSelection(video, TRUE);
+    if (SUCCEEDED(hr))
+        hr = MFCreateMediaType(&type);
+    if (SUCCEEDED(hr))
+        hr = type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    if (SUCCEEDED(hr))
+        hr = type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
+    if (SUCCEEDED(hr))
+        hr = reader->SetCurrentMediaType(video, nullptr, type);
+    if (type)
+        type->Release();
     if (stream)
         stream->Release();
-    if (engine)
-        engine->Release();
+    if (attributes)
+        attributes->Release();
+    if (FAILED(hr) && reader) {
+        reader->Release();
+        reader = nullptr;
+    }
+    *out = reader;
     return hr;
+}
+
+// How a video's frames are to be read.
+struct VideoFormat {
+    VideoFrame look;  // Its area, turn and color.
+    UINT32 width = 0, height = 0, stride = 0;
+    LONGLONG length = 0;  // Of a frame, in 100 ns.
+};
+HRESULT ReadFormat(IMFSourceReader* reader, VideoFormat& format) {
+    const DWORD video = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+    IMFMediaType* type = nullptr;
+    HRESULT hr = reader->GetCurrentMediaType(video, &type);
+    if (SUCCEEDED(hr))
+        hr = MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &format.width, &format.height);
+    if (FAILED(hr)) {
+        if (type)
+            type->Release();
+        return hr;
+    }
+    format.stride = MFGetAttributeUINT32(type, MF_MT_DEFAULT_STRIDE, format.width);
+    // Decoders pad frames to whole blocks; this is the part to show.
+    MFVideoArea area{};
+    format.look.area = {0, 0, LONG(format.width), LONG(format.height)};
+    if (SUCCEEDED(type->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE,
+                                reinterpret_cast<UINT8*>(&area), sizeof(area), nullptr)) &&
+        area.Area.cx > 0 && area.Area.cy > 0) {
+        LONG x = area.OffsetX.value, y = area.OffsetY.value;
+        format.look.area = {x, y, x + area.Area.cx, y + area.Area.cy};
+    }
+    // Unlabeled: HD's colors, or SD's for small videos.
+    UINT32 matrix = MFGetAttributeUINT32(type, MF_MT_YUV_MATRIX, MFVideoTransferMatrix_Unknown);
+    bool sd = matrix == MFVideoTransferMatrix_BT601 ||
+              (matrix == MFVideoTransferMatrix_Unknown &&
+               format.look.area.bottom - format.look.area.top <= 576);
+    bool full = MFGetAttributeUINT32(type, MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235) ==
+                MFNominalRange_0_255;
+    format.look.color = {};
+    format.look.color.YCbCr_Matrix = sd ? 0 : 1;
+    format.look.color.Nominal_Range = full ? D3D11_VIDEO_PROCESSOR_NOMINAL_RANGE_0_255
+                                           : D3D11_VIDEO_PROCESSOR_NOMINAL_RANGE_16_235;
+    UINT32 frames = 0, seconds = 0;
+    format.length = 333333;
+    if (SUCCEEDED(MFGetAttributeRatio(type, MF_MT_FRAME_RATE, &frames, &seconds)) && frames &&
+        seconds)
+        format.length = LONGLONG(1e7 * seconds / frames);
+    // Held upright: the file says how far to turn it.
+    UINT32 turn = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
+    type->Release();
+    type = nullptr;
+    if (!turn && SUCCEEDED(reader->GetNativeMediaType(video, 0, &type))) {
+        turn = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
+        type->Release();
+    }
+    format.look.turn = turn == 90 || turn == 180 || turn == 270 ? int(turn) : 0;
+    return S_OK;
+}
+
+// Copies a decoded picture into a frame of ours: the decoder needs its own
+// textures back.
+HRESULT CopyPicture(Video& video, const VideoFormat& format, IMFSample* sample,
+                    VideoFrame& frame) {
+    IMFMediaBuffer* buffer = nullptr;
+    IMFDXGIBuffer* dxgi = nullptr;
+    ID3D11Texture2D* picture = nullptr;
+    ID3D11DeviceContext* context = nullptr;
+    UINT slice = 0;
+    D3D11_TEXTURE2D_DESC want{};
+    HRESULT hr = sample->GetBufferByIndex(0, &buffer);
+    const bool onGpu = SUCCEEDED(hr) && SUCCEEDED(buffer->QueryInterface(IID_PPV_ARGS(&dxgi)));
+    if (onGpu) {
+        hr = dxgi->GetResource(IID_PPV_ARGS(&picture));
+        if (SUCCEEDED(hr))
+            hr = dxgi->GetSubresourceIndex(&slice);
+        if (SUCCEEDED(hr))
+            picture->GetDesc(&want);
+    } else {
+        // Decoded on the CPU.
+        want.Width = format.width;
+        want.Height = format.height;
+        want.Format = DXGI_FORMAT_NV12;
+    }
+    if (SUCCEEDED(hr) && frame.texture) {
+        D3D11_TEXTURE2D_DESC have{};
+        frame.texture->GetDesc(&have);
+        if (have.Width != want.Width || have.Height != want.Height || have.Format != want.Format) {
+            frame.texture->Release();
+            frame.texture = nullptr;
+        }
+    }
+    if (SUCCEEDED(hr) && !frame.texture) {
+        want.MipLevels = want.ArraySize = want.SampleDesc.Count = 1;
+        want.SampleDesc.Quality = 0;
+        want.Usage = D3D11_USAGE_DEFAULT;
+        want.CPUAccessFlags = want.MiscFlags = 0;
+        // Either way the video processor can read it.
+        for (UINT bind : {D3D11_BIND_DECODER, D3D11_BIND_RENDER_TARGET}) {
+            want.BindFlags = bind;
+            hr = video.device->CreateTexture2D(&want, nullptr, &frame.texture);
+            if (SUCCEEDED(hr))
+                break;
+        }
+    }
+    if (SUCCEEDED(hr)) {
+        video.device->GetImmediateContext(&context);
+        if (onGpu) {
+            context->CopySubresourceRegion(frame.texture, 0, 0, 0, 0, picture, slice, nullptr);
+        } else {
+            IMFMediaBuffer* whole = nullptr;
+            BYTE* data = nullptr;
+            DWORD size = 0;
+            hr = sample->ConvertToContiguousBuffer(&whole);
+            if (SUCCEEDED(hr))
+                hr = whole->Lock(&data, nullptr, &size);
+            if (SUCCEEDED(hr)) {
+                if (size >= size_t(format.stride) * want.Height * 3 / 2)
+                    context->UpdateSubresource(frame.texture, 0, nullptr, data, format.stride, 0);
+                else
+                    hr = MF_E_INVALIDMEDIATYPE;
+                whole->Unlock();
+            }
+            if (whole)
+                whole->Release();
+        }
+        context->Release();
+    }
+    if (picture)
+        picture->Release();
+    if (dxgi)
+        dxgi->Release();
+    if (buffer)
+        buffer->Release();
+    if (SUCCEEDED(hr)) {
+        frame.area = format.look.area;
+        frame.turn = format.look.turn;
+        frame.color = format.look.color;
+    }
+    return hr;
+}
+
+// Waits until the decoder may make another frame; false once it's to stop.
+bool WaitForRoom(Video& video) {
+    HANDLE events[]{video.stop, video.room};
+    for (;;) {
+        AcquireSRWLockShared(&video.lock);
+        bool room = video.made - std::max(video.shown, 0LL) < Video::kFrames;
+        ReleaseSRWLockShared(&video.lock);
+        if (room)
+            return WaitForSingleObject(video.stop, 0) == WAIT_TIMEOUT;
+        if (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0 + 1)
+            return false;
+    }
+}
+
+// Decodes the file over and over, a few frames ahead of the one on show,
+// until told to stop. Frames carry the time they are due on a clock that
+// only goes on: each play's follow the last one's.
+HRESULT DecodeVideo(Video& video) {
+    const DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+    IMFSourceReader* reader = nullptr;
+    VideoFormat format;
+    HRESULT hr = OpenReader(video.path, video.manager, &reader);
+    if (SUCCEEDED(hr))
+        hr = ReadFormat(reader, format);
+    double base = 0;               // Where this play starts on the clock.
+    LONGLONG first = -1, end = 0;  // Its first frame's time, and its length so far.
+    while (SUCCEEDED(hr) && WaitForRoom(video)) {
+        DWORD flags = 0;
+        LONGLONG time = 0;
+        IMFSample* sample = nullptr;
+        hr = reader->ReadSample(stream, 0, nullptr, &flags, &time, &sample);
+        if (SUCCEEDED(hr) && (flags & MF_SOURCE_READERF_ERROR))
+            hr = E_FAIL;
+        if (SUCCEEDED(hr) && (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED))
+            hr = ReadFormat(reader, format);
+        if (SUCCEEDED(hr) && sample) {
+            VideoFrame& frame = video.frames[video.made % Video::kFrames];
+            hr = CopyPicture(video, format, sample, frame);
+            if (SUCCEEDED(hr)) {
+                LONGLONG length = 0;
+                if (FAILED(sample->GetSampleDuration(&length)) || length <= 0)
+                    length = format.length;
+                if (first < 0)
+                    first = time;
+                frame.time = time;
+                frame.due = base + (time - first) / 1e4;
+                frame.length = length / 1e4;
+                end = std::max(end, time - first + length);
+                AcquireSRWLockExclusive(&video.lock);
+                ++video.made;
+                ReleaseSRWLockExclusive(&video.lock);
+            }
+        }
+        if (sample)
+            sample->Release();
+        if (SUCCEEDED(hr) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) {
+            if (first < 0) {
+                hr = MF_E_INVALIDMEDIATYPE;  // Not one picture in it.
+                break;
+            }
+            base += end / 1e4;
+            first = -1;
+            end = 0;
+            PROPVARIANT start{};
+            start.vt = VT_I8;
+            if (FAILED(reader->SetCurrentPosition(GUID{}, start))) {
+                // It can't go back: opened again.
+                reader->Release();
+                hr = OpenReader(video.path, video.manager, &reader);
+                if (SUCCEEDED(hr))
+                    hr = ReadFormat(reader, format);
+            }
+        }
+    }
+    if (reader)
+        reader->Release();
+    return hr;
+}
+DWORD WINAPI VideoThread(void* param) {
+    auto& video = *static_cast<Video*>(param);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    HRESULT hr = DecodeVideo(video);
+    if (FAILED(hr))
+        video.error = hr;
+    if (SUCCEEDED(co))
+        CoUninitialize();
+    return 0;
 }
 HRESULT OpenVideo(Video& video) {
     HRESULT hr = S_OK;
@@ -3413,105 +3676,143 @@ HRESULT OpenVideo(Video& video) {
             g_videoManager = nullptr;
         }
     }
+    if (FAILED(hr))
+        return hr;
+    video.manager = g_videoManager;
+    video.manager->AddRef();
+    video.device = g_d3dDevice;
+    video.device->AddRef();
+    video.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    video.room = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (video.stop && video.room)
+        video.thread = CreateThread(nullptr, 0, VideoThread, &video, 0, nullptr);
+    return video.thread ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+}
+
+// Moves a playing video on to the frame due now; true if that's a new one.
+// A frame that isn't decoded in time stops the clock until it is: a hitch
+// holds the picture, and never makes it leap ahead to catch up.
+bool NextFrame(Video& video, double now) {
+    bool fresh = false;
+    double clock = video.Step(now);
+    AcquireSRWLockExclusive(&video.lock);
+    long long next = video.shown + 1;
+    if (video.waiting && next < video.made) {
+        video.waiting = false;
+        clock = video.Frame(next).due;
+        video.SetClock(clock, now);
+    }
+    while (next < video.made && video.Frame(next).due <= clock) {
+        video.shown = next++;
+        fresh = true;
+    }
+    if (next == video.made && video.shown >= 0) {
+        const VideoFrame& frame = video.Frame(video.shown);
+        if (clock >= frame.due + frame.length)
+            video.waiting = true;
+    }
+    ReleaseSRWLockExclusive(&video.lock);
+    if (fresh)
+        SetEvent(video.room);
+    return fresh;
+}
+
+// Draws the frame on show into a pane's copy: its `from` part (0 to 1, as
+// shown) onto `to`.
+HRESULT DrawFrame(Video& video, ID3D11Texture2D* target, const D2D1_RECT_F& from, const RECT& to) {
+    const VideoFrame& frame = video.Frame(video.shown);
+    D3D11_TEXTURE2D_DESC source{}, out{};
+    frame.texture->GetDesc(&source);
+    target->GetDesc(&out);
+    HRESULT hr = S_OK;
+    if (!video.videoContext) {
+        ID3D11DeviceContext* context = nullptr;
+        video.device->GetImmediateContext(&context);
+        hr = context->QueryInterface(IID_PPV_ARGS(&video.videoContext));
+        context->Release();
+    }
+    if (SUCCEEDED(hr) && !video.videoDevice)
+        hr = video.device->QueryInterface(IID_PPV_ARGS(&video.videoDevice));
+    if (FAILED(hr))
+        return hr;
+    ID3D11VideoContext* context = video.videoContext;
+    if (video.sourceWidth != source.Width || video.sourceHeight != source.Height)
+        video.FreeProcessor();
+    if (!video.processor) {
+        D3D11_VIDEO_PROCESSOR_CONTENT_DESC content{};
+        content.InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE;
+        content.InputFrameRate = content.OutputFrameRate = {60, 1};
+        content.InputWidth = video.sourceWidth = source.Width;
+        content.InputHeight = video.sourceHeight = source.Height;
+        content.OutputWidth = out.Width;
+        content.OutputHeight = out.Height;
+        content.Usage = D3D11_VIDEO_USAGE_OPTIMAL_QUALITY;
+        hr = video.videoDevice->CreateVideoProcessorEnumerator(&content, &video.enumerator);
+        if (SUCCEEDED(hr))
+            hr = video.videoDevice->CreateVideoProcessor(video.enumerator, 0, &video.processor);
+        if (FAILED(hr)) {
+            video.FreeProcessor();
+            return hr;
+        }
+        context->VideoProcessorSetStreamFrameFormat(video.processor, 0,
+                                                    D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE);
+        // The picture as it is, without the driver's own touches to video.
+        context->VideoProcessorSetStreamAutoProcessingMode(video.processor, 0, FALSE);
+        D3D11_VIDEO_COLOR black{};
+        black.RGBA.A = 1;
+        context->VideoProcessorSetOutputBackgroundColor(video.processor, FALSE, &black);
+        D3D11_VIDEO_PROCESSOR_COLOR_SPACE screen{};  // Full range RGB.
+        context->VideoProcessorSetOutputColorSpace(video.processor, &screen);
+    }
+    ID3D11VideoProcessorInputView* input = nullptr;
+    ID3D11VideoProcessorOutputView* output = nullptr;
+    D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputDesc{};
+    inputDesc.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
+    hr = video.videoDevice->CreateVideoProcessorInputView(frame.texture, video.enumerator,
+                                                          &inputDesc, &input);
+    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outputDesc{};
+    outputDesc.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
     if (SUCCEEDED(hr))
-        hr = OpenEngine(video.path, g_videoManager, &video.engine, &video.events);
+        hr = video.videoDevice->CreateVideoProcessorOutputView(target, video.enumerator,
+                                                               &outputDesc, &output);
+    if (SUCCEEDED(hr)) {
+        // `from` in the picture as it is stored, before its turn.
+        D2D1_RECT_F part = from;
+        D3D11_VIDEO_PROCESSOR_ROTATION turn = D3D11_VIDEO_PROCESSOR_ROTATION_IDENTITY;
+        if (frame.turn == 90) {
+            turn = D3D11_VIDEO_PROCESSOR_ROTATION_90;
+            part = {from.top, 1 - from.right, from.bottom, 1 - from.left};
+        } else if (frame.turn == 180) {
+            turn = D3D11_VIDEO_PROCESSOR_ROTATION_180;
+            part = {1 - from.right, 1 - from.bottom, 1 - from.left, 1 - from.top};
+        } else if (frame.turn == 270) {
+            turn = D3D11_VIDEO_PROCESSOR_ROTATION_270;
+            part = {1 - from.bottom, from.left, 1 - from.top, from.right};
+        }
+        const double w = frame.area.right - frame.area.left;
+        const double h = frame.area.bottom - frame.area.top;
+        RECT cut{frame.area.left + LONG(std::lround(part.left * w)),
+                 frame.area.top + LONG(std::lround(part.top * h)),
+                 frame.area.left + LONG(std::lround(part.right * w)),
+                 frame.area.top + LONG(std::lround(part.bottom * h))};
+        context->VideoProcessorSetStreamColorSpace(video.processor, 0, &frame.color);
+        context->VideoProcessorSetStreamRotation(video.processor, 0, frame.turn != 0, turn);
+        context->VideoProcessorSetStreamSourceRect(video.processor, 0, TRUE, &cut);
+        context->VideoProcessorSetStreamDestRect(video.processor, 0, TRUE, &to);
+        D3D11_VIDEO_PROCESSOR_STREAM stream{};
+        stream.Enable = TRUE;
+        stream.pInputSurface = input;
+        hr = context->VideoProcessorBlt(video.processor, output, 0, 1, &stream);
+    }
+    if (output)
+        output->Release();
+    if (input)
+        input->Release();
     return hr;
 }
 
-// Making a player takes 2-20 ms: the next play's is made on a thread of its
-// own, so frames keep coming meanwhile.
-struct Opening {
-    std::wstring path;
-    IMFDXGIDeviceManager* manager = nullptr;
-    IMFMediaEngine* engine = nullptr;
-    VideoEvents* events = nullptr;
-    HRESULT result = E_PENDING;
-    HANDLE thread = nullptr;
-};
-DWORD WINAPI OpeningThread(void* param) {
-    auto* job = static_cast<Opening*>(param);
-    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    job->result = OpenEngine(job->path, job->manager, &job->engine, &job->events);
-    if (FAILED(job->result))
-        CloseEngine(job->engine, job->events);
-    if (SUCCEEDED(co))
-        CoUninitialize();
-    return 0;
-}
-bool StartOpening(Video& video) {
-    if (!g_videoManager)
-        return false;
-    auto* job = new Opening;
-    job->path = video.path;
-    job->manager = g_videoManager;
-    job->manager->AddRef();
-    job->thread = CreateThread(nullptr, 0, OpeningThread, job, 0, nullptr);
-    if (!job->thread) {
-        job->manager->Release();
-        delete job;
-        return false;
-    }
-    video.opening = job;
-    return true;
-}
-// Done (or, with `wait`, once done): its player, if it made one, becomes
-// the video's next.
-bool FinishOpening(Video& video, bool wait) {
-    Opening* job = video.opening;
-    if (!job)
-        return true;
-    if (WaitForSingleObject(job->thread, wait ? INFINITE : 0) != WAIT_OBJECT_0)
-        return false;
-    CloseHandle(job->thread);
-    job->manager->Release();
-    if (SUCCEEDED(job->result)) {
-        video.next = job->engine;
-        video.nextEvents = job->events;
-    } else {
-        video.nextFailed = true;
-    }
-    delete job;
-    video.opening = nullptr;
-    return true;
-}
-Video::~Video() {
-    FinishOpening(*this, true);  // Only ever a few ms.
-    CloseEngine(next, nextEvents);
-    CloseEngine(engine, events);
-}
-
-// Gapless loops: Media Foundation's own loop seeks back to the start and
-// restarts the decoder, a frozen frame of ~90 ms. Instead, two seconds
-// before the end a second player opens (and loads in the background); a
-// frame before the end it starts, and its first frame takes over (see
-// PumpVideos). Two players only for those last seconds. Should the next
-// not be ready in time, this one loops the old way and the next waits for
-// the following end.
-void LoopAhead(Video& video) {
-    double length = video.engine->GetDuration(), at = video.engine->GetCurrentTime();
-    if (video.nextFailed || !std::isfinite(length) || length < 3 || !std::isfinite(at))
-        return;
-    if (video.opening && !FinishOpening(video, false))
-        return;
-    if (!video.next) {
-        if (at > length - 2.0 && at < length - 0.5 && !video.nextFailed && !StartOpening(video))
-            video.nextFailed = true;
-        return;
-    }
-    if (FAILED(video.nextEvents->error)) {
-        CloseEngine(video.next, video.nextEvents);
-        video.nextFailed = true;
-        return;
-    }
-    if (!video.nextPlaying && at >= length - 0.025 &&
-        video.next->GetReadyState() >= MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA) {
-        video.next->Play();
-        video.nextPlaying = true;
-    }
-}
-
 // Video media: a texture the size of the cache for `source` to read, filled
-// from the file's shared player (PumpVideos), opened by its first pane.
+// from the file's shared frames (PumpVideos), opened by its first pane.
 HRESULT CreateVideo(Pane& pane) {
     if (!g_mf)
         return E_NOTIMPL;  // Media Foundation didn't start.
@@ -3904,7 +4205,7 @@ bool RenderWithEffect(Pane& pane) {
 void FitVideo(const Pane& pane,
               DWORD videoWidth,
               DWORD videoHeight,
-              MFVideoNormalizedRect& from,
+              D2D1_RECT_F& from,
               RECT& to) {
     const bool span = pane.spanned;
     const double fitWidth = span ? pane.canvasWidth : pane.cacheWidth;
@@ -3925,10 +4226,10 @@ void FitVideo(const Pane& pane,
             float((x1 - left) / w), float((y1 - top) / h)};
 }
 
-// A player failed: its panes show the Windows wallpaper, and like an image
+// A video failed: its panes show the Windows wallpaper, and like an image
 // that fails to load, the file is retried once it changes.
 void FailVideo(Video* video) {
-    HRESULT error = video->events->error;
+    HRESULT error = video->error;
     for (auto& pane : *g_panes) {
         if (pane->video != video)
             continue;
@@ -3938,7 +4239,7 @@ void FailVideo(Video* video) {
         pane->failedPath = pane->path;
         pane->failedStamp = pane->stamp;
         HidePane(*pane);
-        pane->FreeImage();  // The last one closes the player.
+        pane->FreeImage();  // The last one closes the video.
         pane->path.clear();
         pane->stamp = {};
     }
@@ -3950,11 +4251,19 @@ bool PumpVideos(bool haveCursor) {
     if (g_videos.empty() || !g_panes)
         return false;
     bool anyPlaying = false;
+    const double now = ClockMs();
     std::vector<Video*> videos;
     for (auto& video : g_videos)
         videos.push_back(video.get());
     for (Video* video : videos) {
-        if (FAILED(video->events->error)) {
+        if (FAILED(video->error)) {
+            // The GPU device went, and the decoder with it: every video
+            // plays on once there is a new one.
+            HRESULT reason = g_d3dDevice ? g_d3dDevice->GetDeviceRemovedReason() : S_OK;
+            if (FAILED(reason)) {
+                HandleDeviceLoss(reason);  // Closes every video.
+                return false;
+            }
             FailVideo(video);  // Closes it.
             continue;
         }
@@ -3966,55 +4275,34 @@ bool PumpVideos(bool haveCursor) {
                 if (pane->video == video && pane->window && !pane->paused)
                     play = true;
         if (play != video->playing) {
-            for (IMFMediaEngine* engine : {video->engine, video->nextPlaying ? video->next : nullptr})
-                if (engine) {
-                    if (play)
-                        engine->Play();
-                    else
-                        engine->Pause();
-                }
+            // Its clock stops where it is, and goes on from there.
+            video->SetClock(video->position, now);
             video->playing = play;
         }
         anyPlaying = anyPlaying || play;
         if (play)
-            LoopAhead(*video);
-        LONGLONG time = 0;
-        if (video->nextPlaying && video->next->OnVideoStreamTick(&time) == S_OK) {
-            // The next play's first frame: it takes over, the last one goes.
-            std::swap(video->engine, video->next);
-            std::swap(video->events, video->nextEvents);
-            CloseEngine(video->next, video->nextEvents);
-            video->nextPlaying = false;
-            video->frame = true;
-            video->time = time;
-        } else if (video->engine->OnVideoStreamTick(&time) == S_OK) {
-            video->frame = true;
-            video->time = time;
-        }
-        DWORD width = 0, height = 0;
-        if (!video->frame ||
-            FAILED(video->engine->GetNativeVideoSize(&width, &height)) ||
-            !width || !height)
+            NextFrame(*video, now);
+        if (video->shown < 0)
             continue;
+        const VideoFrame& frame = video->Frame(video->shown);
         for (auto& pane : *g_panes) {
             if (pane->video != video || pane->paused ||
-                (pane->videoFrame && pane->videoTime == video->time))
+                (pane->videoFrame && pane->videoTime == frame.time))
                 continue;
-            MFVideoNormalizedRect from{};
+            D2D1_RECT_F from{};
             RECT to{};
-            FitVideo(*pane, width, height, from, to);
-            MFARGB black{0, 0, 0, 255};
-            HRESULT hr = video->engine->TransferVideoFrame(pane->videoTexture,
-                                                           &from, &to, &black);
+            FitVideo(*pane, frame.Width(), frame.Height(), from, to);
+            HRESULT hr = DrawFrame(*video, pane->videoTexture, from, to);
             if (FAILED(hr)) {
                 if (IsDeviceLost(hr)) {
-                    HandleDeviceLoss(hr);  // Closes every player.
+                    HandleDeviceLoss(hr);  // Closes every video.
                     return false;
                 }
-                continue;
+                video->error = hr;
+                break;
             }
             pane->videoFrame = true;
-            pane->videoTime = video->time;
+            pane->videoTime = frame.time;
             pane->dirty = true;
         }
     }
