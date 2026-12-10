@@ -13,6 +13,8 @@
 /*
 # Desktop Icon Accent Tint
 
+![Desktop Icon Accent Tint preview](https://i.imgur.com/sLjNJJ2.png)
+
 Tint your desktop icons with the Windows accent color or a custom shade.
 The tint preserves the icons' shading and transparency.
 
