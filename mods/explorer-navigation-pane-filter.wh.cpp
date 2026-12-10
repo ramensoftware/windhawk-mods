@@ -22,6 +22,12 @@ Choose which entries and dividers you see, organize entries within their groups,
 style the rows, and set how the pane scrolls and responds to clicks. Enable each
 option independently in **Settings**.
 
+![File Explorer navigation pane before and after customization](https://raw.githubusercontent.com/KirillShchetinnikov/windhawk-mods/fb667c43779a3fe097deac952a5884a6302f097d/navigation-pane-readme-example.png)
+
+The customized pane hides Home, Gallery, the upper divider, pin icons and the
+scrollbar. The pinned folders stay visible and the mouse wheel still scrolls
+the pane.
+
 ## Layout
 
 * Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
