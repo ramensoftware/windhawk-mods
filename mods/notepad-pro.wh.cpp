@@ -1757,8 +1757,6 @@ struct TopCtx {
     bool iconic = false;
     ULONGLONG menuUntil = 0;
     XamlMenuState* menu = nullptr;  // [keep] per-window menu state, window thread only
-    HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr, more = nullptr;
-    HMENU sc = nullptr;
 };
 
 std::vector<EditorCtx*> g_editors;
@@ -2458,9 +2456,39 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
                 d2 == L'\'')
                 return false;
             if (d2 == L'<') d++;
-            else if (d2 == L'>') {
+            else if (d2 == L'>' && !(q > p && (t[q - 1] == L'-' || t[q - 1] == L'='))) {
                 d--;
                 if (d == 0) return true;
+            }
+        }
+        return false;
+    };
+
+    std::unordered_set<size_t> lambdaArrows;
+    auto inCaseLabel = [&](size_t p) {
+        for (size_t q = p; q > 0 && p - q < 200; q--) {
+            const WCHAR d = t[q - 1];
+            if (d == L';' || d == L'{' || d == L'}') return false;
+            if (d == L'>' && q >= 2 && t[q - 2] == L'-') return false;
+            if (d == L'e' && q >= 4 && t.compare(q - 4, 4, L"case") == 0 &&
+                (q == 4 || !IsIdPart(t[q - 5])) && q < n && !IsIdPart(t[q]))
+                return true;
+        }
+        return false;
+    };
+    auto lambdaParens = [&](size_t open) {
+        int d = 0;
+        for (size_t q = open; q < n && q < open + 300; q++) {
+            const WCHAR d2 = t[q];
+            if (d2 == L';' || d2 == L'{' || d2 == L'}') return false;
+            if (d2 == L'(') d++;
+            else if (d2 == L')' && --d == 0) {
+                const size_t a = skipWs(q + 1);
+                if (a + 1 < n && t[a] == L'-' && t[a + 1] == L'>' && !inCaseLabel(open)) {
+                    lambdaArrows.insert(a);
+                    return true;
+                }
+                return false;
             }
         }
         return false;
@@ -2784,6 +2812,9 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
                 if (wasDecl) {
                     k = kcClassName;
                     if (wasRecord && nextIs(e, L'(')) pendingParams = true;
+                } else if (!afterDot && q + 1 < n && t[q] == L'-' && t[q + 1] == L'>' && !inCaseLabel(i)) {
+                    k = kcParam;
+                    lambdaArrows.insert(q);
                 } else if (paramDepth > 0 && paramEnd) {
                     k = JavaUpper(w[0]) ? kcMethodCall : kcParam;
                 } else if (annotDepth > 0 && q < n && t[q] == L'=') {
@@ -2840,6 +2871,8 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
             if (pendingParams) {
                 paramDepth = parenDepth;
                 pendingParams = false;
+            } else if (paramDepth == 0 && lambdaParens(i)) {
+                paramDepth = parenDepth;
             }
             if (pendingAnnot) {
                 annotDepth = parenDepth;
@@ -2971,7 +3004,7 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
             }
             if (len == 0 && (c == L'<' || c == L'>') && spacedOp(i)) len = 1;
             if (len > 0) {
-                fill(i, i + len, kcOperator);
+                fill(i, i + len, (c == L'-' && d1 == L'>' && lambdaArrows.count(i)) ? kcKeyword : kcOperator);
                 clear();
                 prevPunct = c;
                 i += len;
@@ -3122,7 +3155,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls, bool c
                 d2 == L'\'')
                 return false;
             if (d2 == L'<') d++;
-            else if (d2 == L'>') {
+            else if (d2 == L'>' && !(q > p && (t[q - 1] == L'-' || t[q - 1] == L'='))) {
                 d--;
                 if (d == 0) return true;
             }
@@ -3243,7 +3276,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls, bool c
                         e++;
                     }
                 }
-                fill(i, e, kcString);
+                fill(i, e, quote == L'\'' ? kcCharLit : kcString);
                 if (sp > i) fill(i, sp, kcPrimitive);
                 fill(sp, sp + 1, kcStringQuote);
                 if (e > sp + 1 && t[e - 1] == quote) fill(e - 1, e, kcStringQuote);
@@ -3876,7 +3909,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 d2 == L'\'')
                 return false;
             if (d2 == L'<') d++;
-            else if (d2 == L'>') {
+            else if (d2 == L'>' && !(q > p && (t[q - 1] == L'-' || t[q - 1] == L'='))) {
                 d--;
                 if (d == 0) return true;
             }
@@ -3952,6 +3985,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
                 size_t qlen = 1;
                 if (quote == L'"')
                     while (sp + qlen < n && t[sp + qlen] == L'"') qlen++;
+                if (qlen == 2) qlen = 1;
                 const bool raw = qlen >= 3;
                 const bool verbatim = at && !raw;
                 size_t e = sp + qlen;
@@ -4690,7 +4724,7 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 d2 == L'\'')
                 return false;
             if (d2 == L'<') d++;
-            else if (d2 == L'>') {
+            else if (d2 == L'>' && !(q > p && (t[q - 1] == L'-' || t[q - 1] == L'='))) {
                 d--;
                 if (d == 0) return true;
             }
@@ -4698,19 +4732,42 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
         return false;
     };
     auto arrowAhead = [&](size_t p) {
-        bool paren = false;
-        for (size_t q = p; q < lim && q < p + 200; q++) {
-            const WCHAR d = t[q];
-            if (d == L'\r' || d == L'\n' || d == L';' || d == L'{') return false;
-            if (d == L'(') paren = true;
-            else if (d == L')' && paren) {
-                for (size_t r = q + 1; r < lim && r < q + 120; r++) {
-                    const WCHAR c2 = t[r];
-                    if (c2 == L'\r' || c2 == L'\n' || c2 == L';' || c2 == L'{') return false;
-                    if (c2 == L'=' && r + 1 < lim && t[r + 1] == L'>') return true;
-                }
-                return false;
+        size_t s0 = p + 1;
+        while (s0 < lim && (t[s0] == L' ' || t[s0] == L'\t')) s0++;
+        if (s0 + 5 < lim && t.compare(s0, 5, L"async") == 0 && !IsIdPart(t[s0 + 5])) {
+            s0 += 5;
+            while (s0 < lim && (t[s0] == L' ' || t[s0] == L'\t')) s0++;
+        }
+        if (s0 < lim && t[s0] == L'<') {
+            size_t g = s0, gd = 0;
+            for (; g < lim && g < s0 + 200; g++) {
+                if (t[g] == L'<') gd++;
+                else if (t[g] == L'>' && gd > 0 && --gd == 0) break;
             }
+            if (g >= lim || t[g] != L'>') return false;
+            s0 = g + 1;
+            while (s0 < lim && (t[s0] == L' ' || t[s0] == L'\t')) s0++;
+        }
+        if (s0 >= lim || t[s0] != L'(') return false;
+        const size_t cl = JsMatchParen(t, s0, lim);
+        if (cl >= lim || cl > s0 + 200) return false;
+        for (size_t r = cl + 1; r < lim && r < cl + 120; r++) {
+            const WCHAR c2 = t[r];
+            if (c2 == L'\r' || c2 == L'\n' || c2 == L';' || c2 == L'{') return false;
+            if (c2 == L'=' && r + 1 < lim && t[r + 1] == L'>') return true;
+        }
+        return false;
+    };
+    auto arrowParens = [&](size_t open) {
+        const size_t cl = JsMatchParen(t, open, lim);
+        if (cl >= lim) return false;
+        const size_t a = skipWs(cl + 1);
+        if (a + 1 < lim && t[a] == L'=' && t[a + 1] == L'>') return true;
+        if (!ts || ternDepth > 0 || a >= lim || t[a] != L':') return false;
+        for (size_t r = a + 1; r + 1 < lim && r < a + 120; r++) {
+            const WCHAR c2 = t[r];
+            if (c2 == L'\r' || c2 == L'\n' || c2 == L';' || c2 == L'{' || c2 == L')') return false;
+            if (c2 == L'=' && t[r + 1] == L'>') return true;
         }
         return false;
     };
@@ -4980,6 +5037,8 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                             k = kcMethodCall;
                         }
                     }
+                } else if (nx + 1 < lim && t[nx] == L'=' && t[nx + 1] == L'>') {
+                    k = kcParam;
                 } else if (nx < lim && t[nx] == L'=' && (nx + 1 >= lim || t[nx + 1] != L'=') &&
                            arrowAhead(nx)) {
                     k = kcMethodDecl;
@@ -5001,6 +5060,9 @@ static size_t JsCode(const std::wstring& t, size_t start, size_t lim, std::vecto
                 paramDepth = 1;
             } else if (inParams) {
                 paramDepth++;
+            } else if (arrowParens(i)) {
+                inParams = true;
+                paramDepth = 1;
             }
             pending = 0;
             canEnd = false;
@@ -5790,7 +5852,7 @@ static void TokenizeHtml(const std::wstring& t, std::vector<uint8_t>& cls) {
 
     const size_t n = t.size();
     for (size_t q = 0; q + 9 <= n; q++) {
-        if (t.compare(q, 9, L"<!DOCTYPE") != 0) continue;
+        if (_wcsnicmp(t.c_str() + q, L"<!DOCTYPE", 9) != 0) continue;
         size_t p = q + 9;
         while (p < n && (t[p] == L' ' || t[p] == L'\t')) p++;
         const size_t ds = p;
@@ -5917,7 +5979,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 d2 == L'\'')
                 return false;
             if (d2 == L'<') d++;
-            else if (d2 == L'>') {
+            else if (d2 == L'>' && !(q > p && (t[q - 1] == L'-' || t[q - 1] == L'='))) {
                 d--;
                 if (d == 0) return true;
             }
@@ -6046,7 +6108,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                     e++;
                 }
             }
-            fill(i, e, kcString);
+            fill(i, e, quote == L'\'' ? kcCharLit : kcString);
             fill(i, i + 1, kcPrimitive);
             fill(i + 1, i + 2, kcPunctuation);
             if (e > i + 2 && t[e - 1] == quote) fill(e - 1, e, kcPunctuation);
@@ -6117,7 +6179,7 @@ static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
                 if (t[e] == L'\r' || t[e] == L'\n') break;
                 e++;
             }
-            fill(i, e, kcString);
+            fill(i, e, kcCharLit);
             fill(i, i + 1, kcStringQuote);
             if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
             for (size_t q = i + 1; q + 1 < e;) {
@@ -8003,30 +8065,6 @@ static bool ScCatHasItems(int cat) {
     return false;
 }
 
-static void FillScMenu(HWND top, HMENU m) {
-    auto* t = (TopCtx*)GetPropW(top, kPropTop);
-    if (!t || !m) return;
-    if (m != t->sc) return;
-    std::lock_guard<std::mutex> lk(g_scMutex);
-    while (GetMenuItemCount(m) > 0) RemoveMenu(m, 0, MF_BYPOSITION);
-    bool first = true;
-    for (int cat = 0; cat < scCatCount; cat++) {
-        const bool clickItem = cat == scCatMulti && g_mcClick;
-        if (!ScCatHasItems(cat) && !clickItem) continue;
-        if (!first) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        first = false;
-        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, kScCatNames[cat]);
-        for (const ScEntry& e : kScEntries) {
-            if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
-            std::wstring text = e.name;
-            text += L"\t";
-            text += g_scText[e.cmd];
-            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, text.c_str());
-        }
-        if (clickItem) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Insert Cursor at Click\tCtrl+Click");
-    }
-}
-
 // Markers
 
 static void HashLines(const std::wstring& t, std::vector<uint64_t>& h) {
@@ -9728,17 +9766,17 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         int n = wsprintfW(b, L"%ld", r.label);
         bool cur = (r.label == caretLine);
         SIZE sz{};
+        if (cur && wantBold) SelectObject(dc, c->fontBold);
         if (cur) GetTextExtentPoint32W(dc, b, n, &sz);
         COLORREF fg = cur ? pal.current : pal.text;
         if (cur && wantFill) {
-            RECT fr = {0, r.y, w - 1, r.y + tm.tmHeight};
+            RECT fr = {0, r.y, w - 1, r.y + (rowPitch > 0 ? rowPitch : (int)tm.tmHeight)};
             HBRUSH fb = CreateSolidBrush(pal.current);
             FillRect(dc, &fr, fb);
             DeleteObject(fb);
             fg = pal.bg;
         }
         SetTextColor(dc, fg);
-        if (cur && wantBold) SelectObject(dc, c->fontBold);
         TextOutW(dc, w - padR, r.y, b, n);
         if (cur && wantUnderline) {
             HBRUSH ub = CreateSolidBrush(pal.current);
@@ -16525,7 +16563,9 @@ struct XamlMenuState {
     mux::Controls::MenuBarItem item{nullptr};
     mux::Controls::MenuBarItem sc{nullptr};
     mux::Controls::Panel panel{nullptr};
-    HWND island = nullptr;
+    mux::Controls::MenuFlyoutSubItem hl{nullptr};
+    mux::Controls::MenuFlyoutSubItem click{nullptr};
+    mux::Controls::MenuFlyoutSubItem panes{nullptr};
     std::vector<std::pair<UINT, mux::Controls::ToggleMenuFlyoutItem>> toggles;
 };
 
@@ -16567,14 +16607,41 @@ static bool XamlMenuOn(UINT id) {
     }
 }
 
+static bool PreviewAvailable(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        return PreviewKind(DocName(e->edit)) != pvNone;
+    }
+    return false;
+}
+
+static bool XamlMenuEnabled(HWND top, UINT id) {
+    switch (id) {
+        case kSysCmdFolderTreeId: return !FolderRootGet().empty();
+        case kSysCmdMmBarId: return g_minimapEnabled.load();
+        case kSysCmdPreviewId: return g_previewEnabled.load() || PreviewAvailable(top);
+        case kSysCmdDfFollowId: return g_diffEnabled.load();
+        case kSysCmdDfOnlyId: return g_diffEnabled.load() && !g_dfFollow.load();
+        default: return true;
+    }
+}
+
 static void SyncXamlMenu(HWND top) {
     auto* ms = MenuOf(top);
     if (!ms) return;
     for (auto& p : ms->toggles) {
         try {
             p.second.IsChecked(XamlMenuOn(p.first));
+            p.second.IsEnabled(XamlMenuEnabled(top, p.first));
         } catch (...) {
         }
+    }
+    try {
+        if (ms->hl) ms->hl.IsEnabled(g_enabled.load());
+        if (ms->click) ms->click.IsEnabled(g_minimapEnabled.load());
+        if (ms->panes) ms->panes.IsEnabled(g_previewEnabled.load());
+    } catch (...) {
     }
 }
 
@@ -16619,12 +16686,50 @@ static void MountXamlItem(mux::Controls::Panel const& panel, mux::Controls::Menu
     }
 }
 
-static void HookXamlItem(mux::Controls::MenuBarItem const& item) {
+static void FillScItems(mux::Controls::MenuBarItem const& sc) {
+    struct Cat {
+        const WCHAR* name;
+        std::vector<std::pair<std::wstring, std::wstring>> rows;
+    };
+    std::vector<Cat> cats;
+    {
+        std::lock_guard<std::mutex> lk(g_scMutex);
+        for (int cat = 0; cat < scCatCount; cat++) {
+            const bool clickItem = cat == scCatMulti && g_mcClick;
+            if (!ScCatHasItems(cat) && !clickItem) continue;
+            Cat c{kScCatNames[cat], {}};
+            for (const ScEntry& e : kScEntries) {
+                if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
+                c.rows.push_back({e.name, g_scText[e.cmd]});
+            }
+            if (clickItem) c.rows.push_back({L"Insert Cursor at Click", L"Ctrl+Click"});
+            cats.push_back(std::move(c));
+        }
+    }
+    auto scItems = sc.Items();
+    scItems.Clear();
+    for (auto& c : cats) {
+        mux::Controls::MenuFlyoutSubItem sub;
+        sub.Text(c.name);
+        for (auto& r : c.rows) {
+            mux::Controls::MenuFlyoutItem entry;
+            entry.Text(winrt::hstring(r.first));
+            entry.KeyboardAcceleratorTextOverride(winrt::hstring(r.second));
+            entry.IsEnabled(false);
+            sub.Items().Append(entry);
+        }
+        scItems.Append(sub);
+    }
+}
+
+static void HookXamlItem(mux::Controls::MenuBarItem const& item, HWND top, bool isSc) {
     auto weakItem = winrt::make_weak(item);
-    item.Tapped([weakItem](auto&&, auto&&) {
+    item.Tapped([weakItem, top, isSc](auto&&, auto&&) {
         try {
             auto target = weakItem.get();
             if (!target) return;
+            if (isSc) FillScItems(target);
+            else SyncXamlMenu(top);
             auto btn = xu::FindNamed(target, L"ContentButton", 6).try_as<mux::Controls::Button>();
             if (!btn) return;
             if (auto fly = btn.ContextFlyout().try_as<mux::Controls::MenuFlyout>()) fly.ShowAt(btn);
@@ -16666,7 +16771,6 @@ static bool BuildXamlMenu(HWND top) {
     }
     auto islands = xu::IslandWindows(top, 2);
     mux::Controls::MenuBar bar{nullptr};
-    HWND island = nullptr;
     bool loaded = false;
     for (HWND w : islands) {
         mux::Controls::MenuBar b2{nullptr};
@@ -16682,7 +16786,6 @@ static bool BuildXamlMenu(HWND top) {
         const bool l = b2.IsLoaded();
         if (!bar || (l && !loaded)) {
             bar = b2;
-            island = w;
             loaded = l;
         }
     }
@@ -16695,7 +16798,6 @@ static bool BuildXamlMenu(HWND top) {
     if (!panel) return false;
 
     XamlMenuState m;
-    m.island = island;
     m.panel = panel;
     m.item = mux::Controls::MenuBarItem{};
     m.item.Title(L"Pro");
@@ -16714,6 +16816,7 @@ static bool BuildXamlMenu(HWND top) {
     AddXamlToggle(hl.Items(), top, m.toggles, L"Underline and bold", kSysCmdHlBothId);
     AddXamlToggle(hl.Items(), top, m.toggles, L"Filled", kSysCmdHlFillId);
     items.Append(hl);
+    m.hl = hl;
     AddXamlSeparator(items);
     AddXamlToggle(items, top, m.toggles, kMenuTextMinimap, kSysCmdMinimapId);
     AddXamlToggle(items, top, m.toggles, L"Show only with scrollbar", kSysCmdMmBarId);
@@ -16723,6 +16826,7 @@ static bool BuildXamlMenu(HWND top) {
     AddXamlToggle(click.Items(), top, m.toggles, L"Jump to line", kSysCmdMmLineId);
     AddXamlToggle(click.Items(), top, m.toggles, L"Jump to percentage", kSysCmdMmPercentId);
     items.Append(click);
+    m.click = click;
     AddXamlSeparator(items);
     AddXamlToggle(items, top, m.toggles, kMenuTextPreview, kSysCmdPreviewId);
 
@@ -16731,6 +16835,7 @@ static bool BuildXamlMenu(HWND top) {
     AddXamlToggle(panes.Items(), top, m.toggles, L"Editor > Minimap > Preview", kSysCmdPaneMmId);
     AddXamlToggle(panes.Items(), top, m.toggles, L"Editor > Preview > Minimap", kSysCmdPanePvId);
     items.Append(panes);
+    m.panes = panes;
     AddXamlSeparator(items);
     AddXamlToggle(items, top, m.toggles, kMenuTextDiff, kSysCmdDiffId);
     AddXamlToggle(items, top, m.toggles, L"Scroll with the editor", kSysCmdDfFollowId);
@@ -16753,33 +16858,11 @@ static bool BuildXamlMenu(HWND top) {
 
     m.sc = mux::Controls::MenuBarItem{};
     m.sc.Title(L"Shortcuts");
-    auto scItems = m.sc.Items();
-    for (int cat = 0; cat < scCatCount; cat++) {
-        const bool clickItem = cat == scCatMulti && g_mcClick;
-        if (!ScCatHasItems(cat) && !clickItem) continue;
-        mux::Controls::MenuFlyoutSubItem sub;
-        sub.Text(kScCatNames[cat]);
-        for (const ScEntry& e : kScEntries) {
-            if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
-            mux::Controls::MenuFlyoutItem entry;
-            entry.Text(e.name);
-            entry.KeyboardAcceleratorTextOverride(g_scText[e.cmd]);
-            entry.IsEnabled(false);
-            sub.Items().Append(entry);
-        }
-        if (clickItem) {
-            mux::Controls::MenuFlyoutItem entry;
-            entry.Text(L"Insert Cursor at Click");
-            entry.KeyboardAcceleratorTextOverride(L"Ctrl+Click");
-            entry.IsEnabled(false);
-            sub.Items().Append(entry);
-        }
-        scItems.Append(sub);
-    }
+    FillScItems(m.sc);
 
     try {
-        HookXamlItem(m.item);
-        HookXamlItem(m.sc);
+        HookXamlItem(m.item, top, false);
+        HookXamlItem(m.sc, top, true);
     } catch (...) {
     }
     MountXamlItem(panel, m.item);
@@ -16791,77 +16874,6 @@ static bool BuildXamlMenu(HWND top) {
     } catch (...) {
         return false;
     }
-}
-
-static void CheckId(HMENU m, UINT id, bool on) {
-    if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
-}
-
-static void EnableId(HMENU m, UINT id, bool on) {
-    if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
-}
-
-static void EnablePopup(HMENU m, HMENU sub, bool on) {
-    if (!m || !sub) return;
-    for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
-        if (GetSubMenu(m, i) != sub) continue;
-        EnableMenuItem(m, (UINT)i, MF_BYPOSITION | (on ? MF_ENABLED : MF_GRAYED));
-        return;
-    }
-}
-
-static bool PreviewAvailable(HWND top) {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    for (EditorCtx* e : g_editors) {
-        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
-        return PreviewKind(DocName(e->edit)) != pvNone;
-    }
-    return false;
-}
-
-static void SyncProMenu(HWND top) {
-    auto* t = (TopCtx*)GetPropW(top, kPropTop);
-    HMENU sm = GetSystemMenu(top, FALSE);
-    if (!t || !sm) return;
-    const bool nums = g_enabled.load();
-    const bool mm = g_minimapEnabled.load();
-    const bool pv = g_previewEnabled.load();
-    const bool df = g_diffEnabled.load();
-    CheckId(t->more, kSysCmdIndentId, g_indentEnabled.load());
-    CheckId(t->more, kSysCmdMarkersId, g_markersEnabled.load());
-    CheckId(t->more, kSysCmdSyntaxId, g_syntaxEnabled.load());
-    CheckId(t->more, kSysCmdHScrollId, g_hScroll.load());
-    CheckId(t->more, kSysCmdMaximizeId, g_maximizeOnOpen.load());
-    CheckId(sm, kSysCmdFolderTreeId, g_folderEnabled.load());
-    EnableId(sm, kSysCmdFolderTreeId, !FolderRootGet().empty());
-    CheckId(sm, kSysCmdId, nums);
-    const int hs = g_highlightStyle.load();
-    CheckId(t->hl, kSysCmdHlNoneId, hs == 0);
-    CheckId(t->hl, kSysCmdHlUnderlineId, hs == 1);
-    CheckId(t->hl, kSysCmdHlBoldId, hs == 2);
-    CheckId(t->hl, kSysCmdHlBothId, hs == 3);
-    CheckId(t->hl, kSysCmdHlFillId, hs == 4);
-    EnablePopup(sm, t->hl, nums);
-    CheckId(sm, kSysCmdMinimapId, mm);
-    EnableId(sm, kSysCmdMmBarId, mm);
-    CheckId(sm, kSysCmdMmBarId, g_mmOnlyScroll.load());
-    EnablePopup(sm, t->click, mm);
-    CheckId(t->click, kSysCmdMmLineId, g_mmClickLine.load());
-    CheckId(t->click, kSysCmdMmPercentId, !g_mmClickLine.load());
-    EnableId(sm, kSysCmdPreviewId, pv || PreviewAvailable(top));
-    CheckId(sm, kSysCmdPreviewId, pv);
-    EnablePopup(sm, t->panes, pv);
-    CheckId(t->panes, kSysCmdPaneMmId, g_mmBeforePreview.load());
-    CheckId(t->panes, kSysCmdPanePvId, !g_mmBeforePreview.load());
-    CheckId(sm, kSysCmdDiffId, df);
-    EnableId(sm, kSysCmdDfFollowId, df);
-    CheckId(sm, kSysCmdDfFollowId, g_dfFollow.load());
-    EnableId(sm, kSysCmdDfOnlyId, df && !g_dfFollow.load());
-    CheckId(sm, kSysCmdDfOnlyId, g_dfDiffOnly.load());
-    const int sb = g_sbShown.load();
-    const int sp = g_sbPro.load();
-    for (const SbMenuItem& m : kSbMenuItems) CheckId(t->status, m.id, ((m.pro ? sp : sb) & m.bit) != 0);
-    FillScMenu(top, t->sc);
 }
 
 static void WakeTop(HWND top) {
@@ -17006,35 +17018,6 @@ static bool ProCmd(HWND top, UINT id) {
     return true;
 }
 
-static void RemoveSysItem(HMENU m, TopCtx* t) {
-    if (!m) return;
-    if (t) {
-        HMENU subs[5] = {t->hl, t->click, t->panes, t->status, t->sc};
-        for (HMENU sub : subs) {
-            if (!sub) continue;
-            for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
-                if (GetSubMenu(m, i) != sub) continue;
-                DeleteMenu(m, (UINT)i, MF_BYPOSITION);
-                break;
-            }
-            DestroyMenu(sub);
-        }
-        t->hl = t->click = t->panes = t->status = t->sc = nullptr;
-    }
-    const UINT ids[] = {kSysCmdIndentId, kSysCmdMarkersId, kSysCmdSyntaxId, kSysCmdHScrollId, kSysCmdMaximizeId,
-                        kSysCmdFolderOpenId, kSysCmdFolderTreeId, kSysCmdId, kSysCmdMmBarId,
-                        kSysCmdPreviewId, kSysCmdDfFollowId, kSysCmdDfOnlyId};
-    for (UINT id : ids) DeleteMenu(m, id, MF_BYCOMMAND);
-    int cnt = GetMenuItemCount(m);
-    while (cnt > 0) {
-        MENUITEMINFOW mi{sizeof(mi)};
-        mi.fMask = MIIM_FTYPE;
-        if (!GetMenuItemInfoW(m, (UINT)(cnt - 1), TRUE, &mi) || !(mi.fType & MFT_SEPARATOR)) break;
-        DeleteMenu(m, (UINT)(cnt - 1), MF_BYPOSITION);
-        cnt = GetMenuItemCount(m);
-    }
-}
-
 void AttachEditor(HWND edit);
 
 static BOOL CALLBACK DiscoverProc(HWND h, LPARAM) {
@@ -17100,15 +17083,6 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                 }
                 return 0;
             }
-            break;
-        case WM_INITMENUPOPUP: {
-            LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
-            if (HIWORD(lParam)) SyncProMenu(h);
-            FillScMenu(h, (HMENU)wParam);
-            return r;
-        }
-        case WM_SYSCOMMAND:
-            if (ProCmd(h, (UINT)(wParam & 0xFFF0))) return 0;
             break;
         case WM_SIZE:
             if (wParam == SIZE_MINIMIZED) {
@@ -17244,7 +17218,6 @@ static void DetachTop(TopCtx* t) {
         KillTimer(top, kMenuTimer);  // [keep] stop the re-mount timer
         RemoveXamlMenu(top);  // [keep] remove the menu even if g_wins has no entry
         xu::DropWindow(top, true);
-        RemoveSysItem(GetSystemMenu(top, FALSE), t);
         RemoveWindowSubclass(top, TopSubclassProc, kTopSubclassId);
         RemovePropW(top, kPropTop);
         RemovePropW(top, kPropNewTop);
@@ -18627,15 +18600,11 @@ static void LoadSyntaxColors() {
         auto darkValue = WindhawkUtils::StringSetting::make(darkPath.c_str());
         uint32_t darkColor = 0;
         bool darkSet = ParseHexColor(darkValue.get(), darkColor);
-        if (darkSet && i == kcAnnotAt && darkColor == 0xC695C6) darkSet = false;
-        if (darkSet && i == kcAnnotName && darkColor == 0xD8DEE9) darkSet = false;
         g_synDark[i] = darkSet ? darkColor : kSynDarkDefaults[i];
         const std::wstring lightPath = std::wstring(L"SyntaxColors.Light.") + kSynClassKeys[i];
         auto lightValue = WindhawkUtils::StringSetting::make(lightPath.c_str());
         uint32_t lightColor = 0;
         bool lightSet = ParseHexColor(lightValue.get(), lightColor);
-        if (lightSet && i == kcAnnotAt && lightColor == 0xC695C6) lightSet = false;
-        if (lightSet && i == kcAnnotName && lightColor == 0x333333) lightSet = false;
         g_synLight[i] = lightSet ? lightColor : kSynLightDefaults[i];
     }
 }
