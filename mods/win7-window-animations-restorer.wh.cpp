@@ -62,7 +62,7 @@ This mod tries to restore the Windows 7 window animations on Windows 10 and 11 *
 
 ## Which applications are affected
 
-The mod loads into every running program, except for a short list of system, shell, and UWP components that couldn't be animated anyway. It only ever touches a program's own top-level windows. If you want to limit it to specific programs, use the "Custom process inclusion/exclusion list" in the mod's advanced settings.
+The mod loads into every running program, except for a short list of system, shell, and UWP components that couldn't be animated anyway. It only ever touches a program's own top-level windows, with one exception: when you minimize or restore a window from the taskbar, Explorer asks the window to do it by sending it a system command (the same one its own minimize button sends), but only if this mod is running in that program. The program's own minimize handling then applies to those requests: an app that hides to the tray or refuses to minimize will do so when you click its taskbar button. Programs where the mod isn't running, and all taskbar requests when the "Animate minimizing and restoring windows" setting is off, are left to Windows. If you want to limit it to specific programs, use the "Custom process inclusion/exclusion list" in the mod's advanced settings.
 
 ## Notes
 
@@ -1711,8 +1711,19 @@ class GpuPresenter {
 
     // Overlay thread only, after a run has been hidden.
     void Clear() {
-        if (m_device && !m_blank && !Blank())
+        if (!m_device)
+            return;
+        if (!m_blank && !Blank()) {
             Fail(L"clear");
+            return;
+        }
+        // Free the capture-sized surface; the next run creates its own.
+        if (m_visual)
+            m_visual->SetContent(nullptr);
+        Drop(m_surface);
+        m_run = nullptr;
+        m_hwndRun = nullptr;
+        m_device->Commit();
     }
 
     void Shutdown() {
@@ -1967,6 +1978,9 @@ enum class AnimMsg : UINT {
     GhostArm = 4
 };
 constexpr UINT_PTR kGhostTimer = 0x57A1;
+// Releases the GPU devices after this long without an animation.
+constexpr UINT_PTR kGpuIdleTimer = 0x57A2;
+constexpr UINT kGpuIdleMs = 30000;
 // Explorer and Control Panel hide their frame before destroying it, so at DestroyWindow
 // the window is already invisible; PlayClose can't screen-scrape it there. This is the
 // grace window: a pre-capture taken right before the hide and used if the destroy follows
@@ -1983,6 +1997,54 @@ static std::atomic<UINT> g_msgAnim{0};
 // does a blocking SendMessageW to it -- a caller that skipped the slot could
 // otherwise block behind a running animation for its whole duration.
 static std::atomic<bool> g_fAnimating{false};
+// Per-process event that tells Explorer the mod runs here (see
+// ForwardToOwner).
+static HANDLE g_presenceEvent = nullptr;
+// Minimize/restore commands that arrive while an animation is running are
+// not carried out on the spot: they would change the real window under the
+// animation. Only the latest one is kept and replayed once the animation
+// slot is free, so quick repeated taskbar clicks end in the state of the
+// last click.
+static std::mutex g_deferMutex;
+static HWND g_deferHwnd = nullptr;
+static WPARAM g_deferWParam = 0;
+static LPARAM g_deferLParam = 0;
+static bool DeferSysCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
+    std::lock_guard<std::mutex> lock(g_deferMutex);
+    if (!g_fAnimating.load())
+        return false;
+    g_deferHwnd = hwnd;
+    g_deferWParam = wParam;
+    g_deferLParam = lParam;
+    return true;
+}
+static void ReplayDeferredSysCommand() {
+    HWND hwnd;
+    WPARAM wp;
+    LPARAM lp;
+    {
+        std::lock_guard<std::mutex> lock(g_deferMutex);
+        hwnd = g_deferHwnd;
+        wp = g_deferWParam;
+        lp = g_deferLParam;
+        g_deferHwnd = nullptr;
+    }
+    if (hwnd && IsWindow(hwnd))
+        PostMessageW(hwnd, WM_SYSCOMMAND, wp, lp);
+}
+static void SetAnimating(bool on) {
+    {
+        std::lock_guard<std::mutex> lock(g_deferMutex);
+        g_fAnimating.store(on);
+    }
+    if (!on)
+        ReplayDeferredSysCommand();
+}
+static bool AcquireAnimating() {
+    std::lock_guard<std::mutex> lock(g_deferMutex);
+    bool exp = false;
+    return g_fAnimating.compare_exchange_strong(exp, true);
+}
 static std::atomic<HWND> g_hwndAnim{nullptr}, g_hwndCurrent{nullptr};
 static std::atomic<int> g_typeCurrent{0};
 // AnimMsg::FirstFrame used to carry an AnimRequest* straight in lParam. Both
@@ -2060,6 +2122,7 @@ static void ClearOverlayThreadFailure() {
 // defeats the classic restore;SetForegroundWindow() pattern, a cloaked one does
 // not.
 static std::atomic<HWND> g_cloakedHwnd{nullptr};
+static constexpr wchar_t kRestoreAnimProp[] = L"Win7WindowAnim.RestoreCloak";
 static void CloakForRestoreAnim(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return;
@@ -2071,14 +2134,23 @@ static void CloakForRestoreAnim(HWND hwnd) {
         already)
         return; // cloaked by someone else (e.g. UWP self-cloak): not ours to manage
     BOOL on = TRUE;
-    if (SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on))))
+    if (SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on)))) {
         g_cloakedHwnd.store(hwnd);
+        // A cloaked window is "not on screen" for taskbars and task switchers
+        // (they skip it, per Microsoft's guidance). This property tells a
+        // taskbar that the window is only cloaked for the restore animation
+        // and must keep its button: GetPropW(hwnd, kRestoreAnimProp) != 0.
+        SetPropW(hwnd, kRestoreAnimProp, HANDLE(1));
+        Wh_Log(L"cloak: on %p", hwnd);
+    }
 }
 static void UncloakAfterRestore(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return;
     BOOL off = FALSE;
     DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &off, sizeof(off));
+    RemovePropW(hwnd, kRestoreAnimProp);
+    Wh_Log(L"cloak: off %p iconic=%d", hwnd, int(IsIconic(hwnd)));
 }
 static LONG g_isUninitializing = 0;
 static HINSTANCE g_hinst = nullptr;
@@ -2218,6 +2290,8 @@ static void FinishQueued(AnimRequest* req) {
     // A waiting close must not be held up by the cleanup below.
     req->SignalDone();
     g_gpu.Clear();
+    if (HWND idleWnd = g_hwndAnim.load())
+        SetTimer(idleWnd, kGpuIdleTimer, kGpuIdleMs, nullptr);
     // Close requests keep DWM transitions disabled: the (hidden) window is
     // destroyed by the waiting app thread right after this, and re-enabling
     // now would let the stock DWM close effect play on top of ours.
@@ -2239,7 +2313,7 @@ static void FinishQueued(AnimRequest* req) {
     if (cur == req->hwnd)
         g_hwndCurrent.store(nullptr);
     g_typeCurrent.store(0);
-    g_fAnimating.store(false);
+    SetAnimating(false);
     delete req;
 }
 static void DrainQueue(HWND hwndOverlay) {
@@ -2306,6 +2380,14 @@ static LRESULT CALLBACK AnimWndProc(HWND hwnd, UINT uMsg, WPARAM wParam,
             if (wParam == WPARAM(kGhostTimer)) {
                 KillTimer(hwnd, kGhostTimer);
                 GhostWatchdog();
+            } else if (wParam == WPARAM(kGpuIdleTimer)) {
+                KillTimer(hwnd, kGpuIdleTimer);
+                // Still busy: try again later instead of pulling the devices
+                // from under a run.
+                if (g_fAnimating.load())
+                    SetTimer(hwnd, kGpuIdleTimer, kGpuIdleMs, nullptr);
+                else
+                    g_gpu.Shutdown();
             }
             return 0;
         case WM_CLOSE:
@@ -2530,7 +2612,7 @@ static bool StartQueuedAnimation(HWND hwnd, AnimationType type,
             g_hwndCurrent.store(nullptr);
             g_typeCurrent.store(0);
         }
-        g_fAnimating.store(false);
+        SetAnimating(false);
     };
     if (!hwnd || !IsWindow(hwnd) || cap.empty() || !WaitForAnimWndThread()) {
         cleanup();
@@ -2592,8 +2674,7 @@ static bool StartQueuedAnimation(HWND hwnd, AnimationType type,
 }
 static bool BeginAnimation(HWND hwnd, AnimationType type, const RECT& rcWin,
                            const RECT& rcDest, CaptureBits&& cap) {
-    bool exp = false;
-    if (!g_fAnimating.compare_exchange_strong(exp, true))
+    if (!AcquireAnimating())
         return false;
     return StartQueuedAnimation(hwnd, type, rcWin, rcDest, std::move(cap));
 }
@@ -2778,12 +2859,11 @@ static void WaitForCloseAnimation(HANDLE hDone, DWORD durationMs) {
 }
 static bool PlayCloseAnimation(HWND hwnd, CaptureBits&& preCap,
                                const RECT& preRect) {
-    bool exp = false;
-    if (!g_fAnimating.compare_exchange_strong(exp, true))
+    if (!AcquireAnimating())
         return false;
     // Released on every early exit below; dismissed once the request has
     // been handed to the overlay thread (FinishQueued releases it then).
-    ScopedExit releaseSlot([]() { g_fAnimating.store(false); });
+    ScopedExit releaseSlot([]() { SetAnimating(false); });
     if (!WaitForAnimWndThread() || g_stopping.load())
         return false;
     ScopedDwmTransitions transWnd(hwnd);
@@ -3061,11 +3141,10 @@ static void ShellPreCaptureForClose(HWND hwnd) {
             // blocked in SendMessageW behind the running timeline. If the
             // slot is busy the ghost is simply skipped -- the close still
             // animates from the pre-capture, just without the bridge frame.
-            bool exp = false;
-            bool haveSlot = g_fAnimating.compare_exchange_strong(exp, true);
+            bool haveSlot = AcquireAnimating();
             ScopedExit releaseSlot([haveSlot]() {
                 if (haveSlot)
-                    g_fAnimating.store(false);
+                    SetAnimating(false);
             });
             if (haveSlot && WaitForAnimWndThread() && !g_stopping.load()) {
                 HWND ha = g_hwndAnim.load();
@@ -3249,6 +3328,13 @@ static bool PlayClose(HWND hwnd) {
                 UINT cmd = UINT(wParam) & 0xFFF0;                              \
                 if (cmd == SC_MINIMIZE)                                        \
                     Wh_Log(L"minimize request: WM_SYSCOMMAND %p", hWnd);       \
+                if ((cmd == SC_MINIMIZE || cmd == SC_RESTORE) &&               \
+                    !IsDisabled() && !InSendMessage() &&                       \
+                    !(GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) &&        \
+                    DeferSysCommand(hWnd, wParam, lParam)) {                   \
+                    Wh_Log(L"syscommand deferred until the animation ends");   \
+                    return 0;                                                  \
+                }                                                              \
                 if (cmd == SC_MINIMIZE && PlayMinimize(hWnd)) {                \
                     lr = name##_orig callArgs;                                 \
                     calledOrig = true;                                         \
@@ -3297,13 +3383,16 @@ static UINT CmdFromShow(int c) {
 // be animated from here. Hand the request to the window as a system command,
 // so the copy of the mod in its own process plays the animation. Returns false
 // when the original call should run instead.
+static constexpr wchar_t kPresenceName[] = L"win7-window-animations-restorer";
 static bool ForwardToOwner(HWND hwnd, int nCmdShow) {
     if (_wcsicmp(g_exeName, L"explorer.exe") != 0)
         return false;
     const bool minimize = nCmdShow == SW_MINIMIZE;
     if (!minimize && nCmdShow != SW_RESTORE)
         return false;
-    if (minimize ? !g_animateMinimize || IsIconic(hwnd) : !IsIconic(hwnd))
+    if (!g_animateMinimize)
+        return false;
+    if (minimize ? IsIconic(hwnd) : !IsIconic(hwnd))
         return false;
     DWORD pid = 0;
     if (!GetWindowThreadProcessId(hwnd, &pid) || pid == GetCurrentProcessId())
@@ -3314,6 +3403,16 @@ static bool ForwardToOwner(HWND hwnd, int nCmdShow) {
         return false;
     if (!IsWindowVisible(hwnd) || IsHungAppWindow(hwnd))
         return false;
+    // Only forward when the mod runs in the target process; otherwise the
+    // program would get the changed mechanism without any animation.
+    {
+        wchar_t name[96];
+        swprintf_s(name, L"Local\\%s-%u", kPresenceName, pid);
+        HANDLE presence = OpenEventW(SYNCHRONIZE, FALSE, name);
+        if (!presence)
+            return false;
+        CloseHandle(presence);
+    }
     // Fails for windows of elevated processes, which then use the original.
     return PostMessageW(hwnd, WM_SYSCOMMAND,
                         minimize ? SC_MINIMIZE : SC_RESTORE, 0) != FALSE;
@@ -3536,7 +3635,15 @@ BOOL Wh_ModInit() {
 #undef HOOK
 #undef HOOK_WIDE
 #undef HOOK_WIDE2
-                        return TRUE;
+        {
+            // Lets Explorer see that the mod runs in this process, see
+            // ForwardToOwner.
+            wchar_t name[96];
+            swprintf_s(name, L"Local\\%s-%u", kPresenceName,
+                       GetCurrentProcessId());
+            g_presenceEvent = CreateEventW(nullptr, TRUE, FALSE, name);
+        }
+        return TRUE;
     } catch (...) {
         Wh_Log(L"Wh_ModInit: unexpected exception, cancelling mod load");
         return FALSE;
@@ -3566,6 +3673,10 @@ void Wh_ModUninit() {
     // or unloading the mod could take the process down with it.
     try {
         SafeCleanup();
+        if (g_presenceEvent) {
+            CloseHandle(g_presenceEvent);
+            g_presenceEvent = nullptr;
+        }
         if (g_hinst)
             UnregisterClassW(kAnimClassName, g_hinst);
     } catch (...) {
