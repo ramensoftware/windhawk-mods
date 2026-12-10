@@ -1,14 +1,16 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V clipboard / Win+. emoji panel, hide the tabs you don't use, and show only pinned clipboard items with a button or Win+Alt+V
-// @version         1.1.0
+// @description     Resize the Win+V panel, scale clipboard items, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
+// @version         1.3.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
 // @include         TextInputHost.exe
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32
+// @include         chrome.exe
+// @include         msedge.exe
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -33,6 +35,38 @@ By default the items keep their normal size, so a taller panel shows more
 clipboard entries and a wider one fits more emoji per row. Turn on "Scale
 content with the panel" to have the items grow with the panel instead.
 
+## Clipboard item size
+
+"Clipboard item size (%)" scales the text, buttons and height of each clipboard
+item. The item's width stays fixed. The setting applies only to clipboard
+items, including their See more, Paste as Text and Delete actions.
+
+This percentage is relative to the panel's content scale. With "Scale content
+with the panel" off, the items keep the size chosen here when the panel is
+resized. With it on, panel scaling applies first, then this percentage. At
+100%, this setting leaves the panel's content scale unchanged.
+
+![Win+V clipboard items shown at a reduced scale](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/df1dfefe33c1e842d7098e8d8058b8ae5ed7fe1d/images/winv-panel-tweaks-clipboard-item-scaling.png)
+
+## Private browser copies
+
+Chrome Incognito and Edge InPrivate mark copied content to keep it out of local
+Windows clipboard history. "Include browser copies excluded from local history"
+overrides that marker for Chrome and Edge, so those copies can appear in Win+V.
+It is off by default. The mod does not detect private-browsing mode, so this
+also applies to any other copy from those browsers that carries the same
+marker. It does not override cloud-sync or explicit confidential-content
+exclusions. Items already in Win+V history remain there after this setting is
+turned off or the mod is disabled; remove them from clipboard history
+separately.
+
+This is narrower than the `forceIncludeAll` setting in
+[Expanded Clipboard (Win+V)](https://windhawk.net/mods/expanded-clipboard),
+which forces the clipboard-history service to include every item it checks.
+This setting changes only Chrome/Edge's local-history marker, leaving other
+apps' excluded items and the separate cloud-sync and confidential-content
+markers alone.
+
 ## Tabs
 
 The Clipboard tab is always kept. Hiding a tab only removes its button: a
@@ -54,6 +88,29 @@ It has to be one that Windows and other programs don't already use (Win+Shift+V
 and Win+Ctrl+V are taken, for example). The button can be turned off too; the
 shortcut keeps working without it.
 
+To label a pinned text item, open its "..." menu and click the pencil icon next
+to the native actions, type the label and press Enter. The same icon edits a
+label (typing continues after the current one); Clear in the editor,
+or saving an empty field, removes it. Once a row has a label, an eye icon in the
+menu shows the original text instead, and clicking it again brings the label
+back. Escape, Cancel or a click elsewhere discards the draft. While editing, the form
+fills the card and the native actions come back when it closes. A labeled row
+shows a small tag before the label, and long labels end with an ellipsis. The
+label is kept for that specific Windows history item while it remains pinned.
+Labels are saved as plain text in Windhawk's mod storage, which is shared by
+the whole PC: labels are kept apart per Windows account, but other accounts on
+the PC can usually read them. Up to 256 labels of 160 characters each are kept,
+and they remain while the mod is disabled. Labels work only on the panel page
+the mod knows; if Windows changes that page, the other tweaks keep working.
+Unpinning or deleting an item clears its label while the mod runs; if you do
+that while it is disabled, stale labels are cleaned up after it is enabled and
+loads the complete history again. Save and Clear close the editor only after
+the stored change is confirmed; a failed write keeps the editor open to retry.
+The label only masks the row's visual
+preview: selecting or pasting the row still uses the original clipboard item
+and its full content. This is visual masking only, not encryption or protection
+from Windows or other applications that can access clipboard history.
+
 ## How it works
 
 The panel is drawn by TextInputHost.exe. Its size is computed in
@@ -74,6 +131,11 @@ The pinned view shortcut is registered as a global hotkey from a small
 windhawk.exe process the mod starts for it, because TextInputHost.exe isn't
 allowed to register one. When it's pressed, the mod presses Win+V and the
 panel that opens switches to the pinned view.
+
+When "Include browser copies excluded from local history" is enabled, the mod
+also loads into the main `chrome.exe` and `msedge.exe` processes and hooks
+`SetClipboardData` to adjust the local-history marker before the copy is
+written. Browser child processes are skipped.
 
 That page ships with Windows but Microsoft can update it separately. If it
 changes in a way the mod doesn't recognize, the mod leaves it alone and the
@@ -100,6 +162,18 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $description: >-
     Off: items keep their normal size and a bigger panel shows more of them.
     On: items grow and shrink with the panel, as Windows does by default.
+- clipboardItemScale: 100
+  $name: Clipboard item size (%)
+  $description: >-
+    Scales the text, buttons and height of each clipboard item without changing
+    its width. Between 50 and 200. Applied after "Scale content with the panel";
+    100% keeps that content scale unchanged.
+- includePrivateBrowserClipboard: false
+  $name: Include browser copies excluded from local history
+  $description: >-
+    Allow Chrome and Edge copies marked to exclude them from local Windows
+    clipboard history to appear in Win+V. This also applies outside private
+    browsing. Cloud-sync and confidential-content exclusions are unchanged.
 - hideRecent: false
   $name: Hide "Most recently used" tab
 - hideEmoji: false
@@ -132,12 +206,15 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <windhawk_utils.h>
 
 #include <shellscalingapi.h>
+#include <sddl.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cfloat>
+#include <climits>
 #include <cwctype>
 #include <mutex>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -146,11 +223,13 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
 
 namespace wf = winrt::Windows::Foundation;
+namespace wj = winrt::Windows::Data::Json;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
@@ -178,9 +257,18 @@ constexpr float kDefaultContentHeight = 368;
 
 constexpr int kMinPanelPercent = 50;
 constexpr int kMaxPanelPercent = 300;
+constexpr int kMinClipboardItemScalePercent = 50;
+constexpr int kMaxClipboardItemScalePercent = 200;
 
 std::atomic<int> g_panelWidthPercent = 100;
 std::atomic<int> g_panelHeightPercent = 100;
+std::atomic<bool> g_includePrivateBrowserClipboard;
+
+// Chromium-based browsers use this registered format to say that clipboard
+// data must not be saved to local clipboard history. The setting below only
+// changes a zero DWORD in this format; it leaves cloud-sync and confidential
+// clipboard formats untouched.
+UINT g_canIncludeInClipboardHistoryFormat;
 
 std::mutex g_settingsMutex;
 // The page script's configuration, as a JavaScript object literal.
@@ -195,9 +283,18 @@ int GetPanelPercentSetting(PCWSTR name) {
     return std::clamp(value, kMinPanelPercent, kMaxPanelPercent);
 }
 
+int GetClipboardItemScaleSetting() {
+    int value = Wh_GetIntSetting(L"clipboardItemScale");
+    if (value <= 0) {
+        return 100;
+    }
+    return std::clamp(value, kMinClipboardItemScalePercent,
+                      kMaxClipboardItemScalePercent);
+}
+
 // The configuration that undoes everything the script changed.
 constexpr wchar_t kRestorePageConfig[] =
-    L"{hidden:[],keepScale:false,contentWidth:0,contentHeight:0,"
+    L"{hidden:[],keepScale:false,contentWidth:0,contentHeight:0,itemScale:100,"
     L"pinnedView:false,pinnedButton:false}";
 
 // The pinned view shortcut, as MOD_* flags and a virtual-key code. A key of 0
@@ -254,11 +351,11 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
 void LoadSettings() {
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
     int heightPercent = GetPanelPercentSetting(L"panelHeight");
+    int itemScalePercent = GetClipboardItemScaleSetting();
     bool resized = widthPercent != 100 || heightPercent != 100;
     bool keepScale = resized && !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
     g_panelHeightPercent = heightPercent;
-
     std::wstring hidden;
     for (auto const& tab : kTabSettings) {
         if (Wh_GetIntSetting(tab.settingName)) {
@@ -277,7 +374,9 @@ void LoadSettings() {
                kDefaultContentHeight);
 
     std::wstring config =
-        L"{hidden:[" + hidden + L"]," + sizeConfig + L",pinnedView:true," +
+        L"{hidden:[" + hidden + L"]," + sizeConfig +
+        L",itemScale:" + std::to_wstring(itemScalePercent) +
+        L",pinnedView:true," +
         L"pinnedButton:" +
         (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") + L"}";
 
@@ -321,11 +420,31 @@ void LoadSettings() {
 // tracks the items' pinned state.
 constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   var S = window.__winvPanelTweaks || (window.__winvPanelTweaks = { subs: [], changed: {} });
+  if (S.previewEditor) S.previewEditor.close();
   S.subs.forEach(function (s) { s.dispose(); });
   S.subs = [];
   if (S.timer) { clearInterval(S.timer); S.timer = 0; }
   S.config = config;
   var hidden = config.hidden;
+
+  // Keep Windows' panel scale as the baseline, then vary it only for clipboard
+  // cards. The cards' inner text, actions and height all use this CSS variable;
+  // their width in the floating Win+V list is not tied to it.
+  var itemScaleStyle = document.getElementById('winv-panel-tweaks-item-scale-style');
+  if (config.itemScale && config.itemScale !== 100) {
+    if (!itemScaleStyle) {
+      itemScaleStyle = document.createElement('style');
+      itemScaleStyle.id = 'winv-panel-tweaks-item-scale-style';
+      (document.head || document.documentElement).appendChild(itemScaleStyle);
+    }
+    itemScaleStyle.textContent = [
+      'html{--winv-panel-tweaks-base-scale:var(--expanded-view-scale-ratio,1)}',
+      '.clipboard-history-items-list .clipboard-history-items-list-item{' +
+        '--expanded-view-scale-ratio:calc(var(--winv-panel-tweaks-base-scale,1) * ' + (config.itemScale / 100) + ')}'
+    ].join('\n');
+  } else if (itemScaleStyle) {
+    itemScaleStyle.parentNode.removeChild(itemScaleStyle);
+  }
 
   function baseId(id) { id = String(id || ''); var i = id.indexOf('/'); return i < 0 ? id : id.substring(0, i); }
   function isTarget(id) { return hidden.indexOf(baseId(id)) >= 0; }
@@ -387,13 +506,31 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     });
   }
   function clearPinned() {
+    if (S.previewEditor) S.previewEditor.close();
+    each(kItemSelector, null, restorePreviewActionCount);
     each('.winv-pinned-action,.winv-pinned-empty', null, function (e) { e.parentNode.removeChild(e); });
     each('.winv-pinned-mode', null, function (e) { e.classList.remove('winv-pinned-mode'); });
+    each('.winv-has-preview-label', null, function (e) { e.classList.remove('winv-has-preview-label'); });
+    each('.winv-preview-label,.winv-preview-editor,.winv-preview-menu-actions', null,
+      function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+    each('.winv-preview-editing', null, function (e) { e.classList.remove('winv-preview-editing'); });
     each('li[data-winv-unpinned],li [data-winv-tabindex]', null, function (e) { showItem(e.closest(kItemSelector) || e); });
     if (pinnedStyle) { pinnedStyle.parentNode.removeChild(pinnedStyle); pinnedStyle = null; }
   }
 
-  function installPinned() {
+  // Save the inline value as well as the count: Windows may own it through a
+  // binding, or inherit it from elsewhere. Disable must restore that ownership.
+  function restorePreviewActionCount(li) {
+    li.classList.remove('winv-preview-menu-open');
+    li.style.removeProperty('--winv-preview-strip');
+    var saved = li.__winvPreviewActionCount;
+    if (!saved) return;
+    if (saved.value) li.style.setProperty('--secondary-view-item-count', saved.value, saved.priority);
+    else li.style.removeProperty('--secondary-view-item-count');
+    delete li.__winvPreviewActionCount;
+  }
+
+  function installPinned(expandedView, delegation) {
     if (!pinnedStyle) {
       pinnedStyle = document.createElement('style');
       pinnedStyle.id = 'winv-panel-tweaks-pinned-style';
@@ -403,6 +540,69 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         'body[dir=rtl] .winv-pinned-action{margin-right:auto;margin-left:calc(var(--expanded-view-scale-ratio) * 0.25rem)}',
         '.category-header .category-header-action-content.winv-pinned-on{background:var(--system-accent-color)!important;color:var(--text-on-accent-color)!important}',
         '@media (-ms-high-contrast:active){.category-header .category-header-action-content.winv-pinned-on{background:highlight!important;color:highlighttext!important}}',
+        '.clipboard-history-items-list .clipboard-history-items-list-item.winv-has-preview-label .clipboard-history-items-list-item-text{display:none!important}',
+        '.clipboard-history-items-list .clipboard-history-items-list-item .winv-preview-label{flex:1 1 auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;word-break:break-word;white-space:pre-wrap;font-size:calc(14 * 1px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));line-height:calc(20 * 1px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor))}',
+        // Same box as the native text, so a label sits where the text was.
+        '.suggestion-ui-floating .clipboard-history-items-list .clipboard-history-items-list-item .winv-preview-label{height:calc(60 * 1px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));margin:calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(4 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem))}',
+        'body[dir=rtl] .suggestion-ui-floating .clipboard-history-items-list .clipboard-history-items-list-item .winv-preview-label{margin:calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(9 * (1 / 16) * 1rem)) calc(var(--expanded-view-scale-ratio) * calc(4 * (1 / 16) * 1rem))}',
+        // A quiet tag glyph tells a label apart from real clipboard text.
+        '.clipboard-history-items-list .winv-preview-label:before{content:"\\E8EC";font-family:"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif;font-size:calc(12 * 1px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));color:var(--foreground-secondary-rest-color,inherit);margin-right:calc(6px * var(--expanded-view-scale-ratio))}',
+        'body[dir=rtl] .clipboard-history-items-list .winv-preview-label:before{margin-right:0;margin-left:calc(6px * var(--expanded-view-scale-ratio))}',
+        '.clipboard-history-items-list .winv-preview-icon{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif}',
+        // Let an open custom menu grow in height when narrow cells wrap native
+        // text labels.
+        '.suggestion-ui-floating .clipboard-history-items-list .clipboard-history-items-list-item.winv-preview-menu-open{height:auto;min-height:calc(78 * 1px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor))}',
+        // Like Windows, the menu takes 81 scaled pixels per action and pushes the
+        // full-width content left. Cap it so the content's strip with the "..."
+        // button stays visible to close the menu. Cells share the rest equally
+        // and wrap onto another row only when they would be too narrow to hit.
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-menu-open .clipboard-history-items-list-item-actions-secondary-view{flex:0 0 var(--secondary-view-width);min-width:0;max-width:calc(100% - var(--winv-preview-strip,calc(32px * var(--expanded-view-scale-ratio))) - calc(16px * var(--expanded-view-scale-ratio)));box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(40px * var(--expanded-view-scale-ratio)),1fr));grid-gap:0;align-items:stretch;align-content:stretch}',
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-menu-open .clipboard-history-items-list-item-actions-secondary-view>.clipboard-history-items-list-item-action{min-width:0;box-sizing:border-box;justify-content:center;margin:0;word-break:break-word}',
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-menu-open .clipboard-history-items-list-item-action-icon{flex:0 0 auto}',
+        // EdgeHTML ignores word-break:break-word. word-wrap breaks a native text
+        // label only when one word cannot fit its narrow cell.
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-menu-open .clipboard-history-items-list-item-action-textlabel{max-width:100%;min-width:0;word-wrap:break-word;overflow-wrap:break-word;text-align:center}',
+        // Outrank Windows' secondary-view separator rule, including :not().
+        // Otherwise its separators become grid cells and displace real actions.
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-menu-open .clipboard-history-items-list-item-actions-secondary-view>.clipboard-history-items-list-item-action-separator{display:none}',
+        // Reuse the clipboard's theme tokens. Keep editor sizes on one scaled
+        // four-pixel rhythm and avoid flex gap, which this EdgeHTML host omits.
+        '.clipboard-history-items-list .winv-preview-menu-open{--winv-preview-space:calc(4px * var(--expanded-view-scale-ratio));--winv-preview-gap:calc(2 * var(--winv-preview-space));--winv-preview-pad:calc(3 * var(--winv-preview-space));--winv-preview-radius:calc(4px * var(--expanded-view-scale-ratio));--winv-preview-stroke:1px;--winv-preview-focus:2px;--winv-preview-control-height:calc(32px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));--winv-preview-button-width:calc(72px * var(--expanded-view-scale-ratio));--winv-preview-font:calc(14px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));--winv-preview-label-font:calc(12px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));--winv-preview-line:calc(20px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));--winv-preview-label-line:calc(16px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor));--winv-preview-motion:120ms;--winv-preview-foreground:var(--foreground-primary-rest-color,inherit);--winv-preview-surface:var(--history-card-item-content-floating-background,transparent);--winv-preview-field:var(--search-box-background,transparent);--winv-preview-border:var(--input-stroke-color-default,currentColor);--winv-preview-accent:var(--system-accent-color,Highlight);--winv-preview-on-accent:var(--text-on-accent-color,HighlightText)}',
+        '.clipboard-history-items-list .clipboard-history-items-list-item.winv-preview-editing{position:relative}',
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-editing .clipboard-history-items-list-item-actions-secondary-view{flex:0 0 100%;width:100%;max-width:100%;grid-template-columns:minmax(0,1fr);grid-gap:0;animation:none!important;transform:none!important}',
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-editing .clipboard-history-items-list-item-actions-secondary-view>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell){display:none}',
+        '.suggestion-ui-floating .clipboard-history-items-list .winv-preview-editing .clipboard-history-items-list-item-actions-secondary-view>.winv-preview-edit-cell{grid-column:1 / -1;align-items:stretch;justify-content:flex-start;width:100%;padding:var(--winv-preview-pad);border:0;background:var(--winv-preview-surface);box-shadow:none;cursor:default;animation:none!important;transform:none!important}',
+        '.clipboard-history-items-list .winv-preview-editing .winv-preview-edit-cell>.winv-preview-icon{display:none}',
+        '.winv-preview-editor{position:relative;z-index:5;box-sizing:border-box;width:100%;min-width:0;padding:0;display:flex;flex-direction:column;background:transparent;color:var(--winv-preview-foreground);font-family:inherit;font-size:var(--winv-preview-font);line-height:var(--winv-preview-line);animation:none!important;transform:none!important}',
+        // Windows draws its native textbox over the input's border box with its
+        // own text inset, like the search box. Keep padding and borders on the
+        // field around the input, or native text shifts up and to the left.
+        '.winv-preview-editor .winv-preview-field{display:flex;align-items:stretch;box-sizing:border-box;width:100%;height:var(--winv-preview-control-height);min-width:0;flex:0 0 auto;padding:0 var(--winv-preview-gap);margin:0;border:var(--winv-preview-stroke) solid var(--search-box-border,var(--winv-preview-border));border-bottom-width:var(--winv-preview-focus);border-radius:var(--winv-preview-radius);background:var(--winv-preview-field);cursor:text}',
+        '.winv-preview-editor .winv-preview-field.winv-preview-field-focus{border-bottom-color:var(--winv-preview-accent)}',
+        '.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input{box-sizing:border-box;flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0;font:inherit;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--winv-preview-foreground);outline:none;box-shadow:none;white-space:nowrap;word-break:normal;text-align:left;cursor:text}',
+        '.winv-preview-editor input::-ms-input-placeholder{color:var(--search-box-placeholder,inherit)}',
+        '.winv-preview-editor input::placeholder{color:var(--search-box-placeholder,inherit)}',
+        // EdgeHTML's own clear glyph would empty the HTML field behind the native textbox.
+        '.winv-preview-editor input::-ms-clear{display:none}',
+        '.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input.winv-native-text{color:transparent;caret-color:transparent}',
+        '.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input.winv-native-text::selection{color:transparent;background:transparent}',
+        '.winv-preview-editor button{box-sizing:border-box;-webkit-appearance:none;appearance:none;flex:0 1 auto;width:var(--winv-preview-button-width);min-height:var(--winv-preview-control-height);max-width:100%;min-width:0;padding:var(--winv-preview-space) var(--winv-preview-gap);margin:var(--winv-preview-space) 0 0 var(--winv-preview-gap);font:inherit;font-size:var(--winv-preview-label-font);line-height:var(--winv-preview-label-line);color:var(--winv-preview-foreground);background:var(--input-button-fill-color-default,transparent);border:var(--winv-preview-stroke) solid var(--winv-preview-border);border-bottom:0;border-radius:var(--winv-preview-radius);box-shadow:0 var(--winv-preview-stroke) 0 var(--input-stroke-color-secondary,var(--winv-preview-border));cursor:pointer;transition:background-color var(--winv-preview-motion),border-color var(--winv-preview-motion)}',
+        '.winv-preview-editor button:first-child{margin-left:0}',
+        '.winv-preview-editor .winv-preview-clear{margin-right:auto}',
+        'body[dir=rtl] .winv-preview-editor .winv-preview-clear{margin-left:auto}',
+        '.winv-preview-editor button:hover{background:var(--input-button-fill-color-hover,var(--input-button-fill-color-default,transparent))}',
+        '.winv-preview-editor button:active{background:var(--input-button-fill-color-pressed,var(--input-button-fill-color-default,transparent))}',
+        '.winv-preview-editor button:focus{outline:var(--winv-preview-focus) solid var(--winv-preview-foreground);outline-offset:var(--winv-preview-focus)}',
+        '.winv-preview-editor button:disabled{opacity:.45;cursor:default}',
+        '.winv-preview-editor .winv-preview-save{background:var(--winv-preview-accent);color:var(--winv-preview-on-accent);border-color:transparent;box-shadow:none;font-weight:600}',
+        '.winv-preview-editor .winv-preview-save:hover{background:var(--winv-preview-accent);filter:brightness(.94)}',
+        '.winv-preview-editor .winv-preview-save:active{background:var(--winv-preview-accent);filter:brightness(.88)}',
+        '.winv-preview-editor-buttons{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:var(--winv-preview-space)}',
+        'body[dir=rtl] .winv-preview-editor button{margin-right:var(--winv-preview-gap);margin-left:0}',
+        'body[dir=rtl] .winv-preview-editor button:first-child{margin-right:0}',
+        '@media (prefers-reduced-motion:reduce){.winv-preview-editor button{transition:none}}',
+        '.animations-disabled .winv-preview-editor button{transition:none}',
+        '@media (-ms-high-contrast:active){.clipboard-history-items-list .winv-preview-editing .winv-preview-edit-cell{background:Window}.winv-preview-editor .winv-preview-field{background:Window;border-color:WindowText}.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input{background:Window;color:WindowText}.winv-preview-editor button{background:ButtonFace;color:ButtonText;border-color:ButtonText}.winv-preview-editor .winv-preview-save{background:Highlight;color:HighlightText}.winv-preview-editor button:focus{outline-color:Highlight}}',
         // "Clear all" keeps pinned items, so in the pinned view it would seem to
         // do nothing while it erases everything else.
         '.winv-pinned-mode > .category-header-action:not(.winv-pinned-action){display:none!important}',
@@ -411,21 +611,758 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       (document.head || document.documentElement).appendChild(pinnedStyle);
     }
 
-    var list = null, pinWatch = null, timer = 0;
+    var list = null, pinWatch = null, itemWatch = null, timer = 0;
     function schedule() { if (!timer) timer = setTimeout(function () { timer = 0; pass(); }, 0); }
     function watch(newList) {
       if (newList === list) return;
       if (pinWatch) pinWatch.dispose();
+      if (itemWatch) itemWatch.dispose();
       list = newList;
       pinWatch = null;
+      itemWatch = null;
       if (list && ko.isObservable(list.items)) {
         pinWatch = ko.computed(function () {
-          (list.items() || []).forEach(function (item) { ko.unwrap(item.isPinned); });
+          (list.items() || []).forEach(function (item) {
+            ko.unwrap(item.isPinned);
+            if (ko.isObservable(item.previewType)) ko.unwrap(item.previewType);
+          });
           schedule();
         });
+        try {
+          itemWatch = list.items.subscribe(function (changes) {
+            if (!Array.isArray(changes)) return;
+            // Emptying several items at once can be a reload, not a deletion.
+            // Reconcile and the empty-history message own deletions then.
+            var emptied = !(ko.unwrap(list.items) || []).length && changes.filter(function (change) {
+              return change && change.status === 'deleted';
+            }).length > 1;
+            changes.forEach(function (change) {
+              if (!change || change.status !== 'deleted') return;
+              var id = itemId(change.value);
+              // Windows' applyDiff also reports retained-item refreshes as a
+              // deleted/added pair, including the very same object. Only an ID
+              // absent from the current array is an authoritative removal.
+              if (id && (ko.unwrap(list.items) || []).some(function (item) { return itemId(item) === id; })) {
+                if (S.previewEditor && S.previewEditor.id === id &&
+                    !document.documentElement.contains(S.previewEditor.element)) S.previewEditor.reattach();
+                return;
+              }
+              if (id && !emptied) setPreviewLabel(id, '');
+              if (S.previewEditor && S.previewEditor.id === id) S.previewEditor.close();
+            });
+            schedule();
+          }, null, 'arrayChange');
+        } catch (e) {
+          // A changed Windows binding must not stop the panel from working.
+          itemWatch = null;
+        }
       }
     }
-    function isPinned(item) { return !!ko.unwrap(item && item.isPinned); }
+  function isPinned(item) { return !!ko.unwrap(item && item.isPinned); }
+  // ClipboardHistoryItem's installed enum is PartiallyInitialized=0,
+  // NoPreview=1, Text=2, Image=3. Keep this numeric check guarded: if a
+  // Windows update changes the binding, the row gets no custom action.
+  function previewType(item) {
+    try { return item && ko.isObservable(item.previewType) ? ko.unwrap(item.previewType) : -1; }
+    catch (e) { return -1; }
+  }
+  function isTextHistoryItem(item) { return previewType(item) === 2; }
+  function isReadyNonTextHistoryItem(item) {
+    var type = previewType(item);
+    return type === 1 || type === 3;
+  }
+  function itemId(item) {
+    try {
+      return item && item.id !== undefined && item.id !== null ? String(ko.unwrap(item.id)) : '';
+    } catch (e) { return ''; }
+  }
+
+  // The native side owns persistence; the page keeps a working snapshot.
+  // Native passes labels (and the bridge token) only to the known panel page,
+  // so labels are off elsewhere while the other tweaks keep working.
+  var labelsEnabled = !!config.labels && !!config.labelToken;
+  S.previewLabels = Object.create(null);
+  Object.keys(config.labels || {}).forEach(function (id) {
+    S.previewLabels[previewCacheKey(id)] = config.labels[id];
+  });
+  var storeSession = String(Date.now()) + ':' + String(Math.random());
+  var storeRequests = Object.create(null), storeSerial = 0, failedDeletes = Object.create(null);
+  var storeQueue = Promise.resolve(), storeDisposed = false;
+  var storeEdits = Object.create(null), clearRequested = false;
+  var acknowledgedLabels = Object.assign(Object.create(null), S.previewLabels);
+  var pendingMutations = Object.create(null);
+  function notifyPreviewStore(op, id, label) {
+    var operation = storeQueue.then(function () { return new Promise(function (resolve) {
+      if (storeDisposed || !labelsEnabled) { resolve({ ok: false }); return; }
+      var serial = ++storeSerial;
+      var timer = setTimeout(function () { delete storeRequests[serial]; resolve({ ok: false }); }, 2000);
+      storeRequests[serial] = function (reply) { clearTimeout(timer); resolve(reply); };
+      try {
+        // A hidden frame carries the message, so the panel's own document never
+        // starts a navigation. The tracked WebView cancels the frame navigation;
+        // the fragment carries the payload, and nothing goes over the network.
+        storeFrame().src = 'about:blank#winv-panel-tweaks.preview:' + encodeURIComponent(JSON.stringify({
+          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || ''
+        }));
+      } catch (e) {
+        clearTimeout(timer); delete storeRequests[serial]; resolve({ ok: false });
+      }
+    }); });
+    storeQueue = operation;
+    return operation;
+  }
+  S.previewStoreResult = function (reply) {
+    if (!reply || reply.session !== storeSession || !storeRequests[reply.request]) return;
+    var finish = storeRequests[reply.request]; delete storeRequests[reply.request]; finish(reply);
+  };
+  var receiveStoreResult = S.previewStoreResult;
+  function storeFrame() {
+    if (!S.previewStoreFrame || !document.documentElement.contains(S.previewStoreFrame)) {
+      var frame = document.createElement('iframe');
+      frame.className = 'winv-preview-store-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      frame.tabIndex = -1;
+      frame.style.display = 'none';
+      (document.body || document.documentElement).appendChild(frame);
+      S.previewStoreFrame = frame;
+    }
+    return S.previewStoreFrame;
+  }
+  function stopPreviewStore() {
+    storeDisposed = true;
+    if (S.previewStoreFrame && S.previewStoreFrame.parentNode) S.previewStoreFrame.parentNode.removeChild(S.previewStoreFrame);
+    S.previewStoreFrame = null;
+    Object.keys(storeRequests).forEach(function (serial) { storeRequests[serial]({ ok: false }); });
+    storeRequests = Object.create(null);
+    if (S.previewStoreResult === receiveStoreResult) delete S.previewStoreResult;
+    if (S.previewStoreStop === stopPreviewStore) delete S.previewStoreStop;
+  }
+  S.previewStoreStop = stopPreviewStore;
+  S.subs.push({ dispose: stopPreviewStore });
+  // Rows whose label is temporarily set aside to show the original text.
+  S.previewRevealed = S.previewRevealed || Object.create(null);
+  function isPreviewRevealed(id) { return !!S.previewRevealed[previewCacheKey(id)]; }
+  function previewCacheKey(id) { return 'id:' + id; }
+  function getPreviewLabel(id) {
+    return S.previewLabels[previewCacheKey(id)] || null;
+  }
+  function setPreviewLabel(id, label, retry) {
+    var cacheKey = previewCacheKey(id), desired = label || null;
+    if (!labelsEnabled) return Promise.resolve(false);
+    if (retry) delete failedDeletes[cacheKey];
+    storeEdits[cacheKey] = true;
+    delete S.previewRevealed[cacheKey];
+    if (pendingMutations[cacheKey] && pendingMutations[cacheKey].label === desired) return pendingMutations[cacheKey].promise;
+    if (!pendingMutations[cacheKey] && (acknowledgedLabels[cacheKey] || null) === desired) return Promise.resolve(true);
+    if (!label && failedDeletes[cacheKey]) return Promise.resolve(false);
+    if (label) S.previewLabels[cacheKey] = label; else delete S.previewLabels[cacheKey];
+    var mutation = { label: desired };
+    mutation.promise = notifyPreviewStore('set', id, label).then(function (reply) {
+      if (reply.ok) {
+        if (label) acknowledgedLabels[cacheKey] = label; else delete acknowledgedLabels[cacheKey];
+      }
+      if (pendingMutations[cacheKey] !== mutation) return !!reply.ok;
+      delete pendingMutations[cacheKey];
+      if (!reply.ok && window.__winvPanelTweaks === S && S.previewStoreResult === receiveStoreResult &&
+          getPreviewLabel(id) === desired) {
+        if (acknowledgedLabels[cacheKey]) S.previewLabels[cacheKey] = acknowledgedLabels[cacheKey]; else delete S.previewLabels[cacheKey];
+        if (!label) failedDeletes[cacheKey] = true;
+        schedule();
+      }
+      return !!reply.ok;
+    });
+    pendingMutations[cacheKey] = mutation;
+    return mutation.promise;
+  }
+  function clearAllPreviewLabels() {
+    clearRequested = true;
+    S.previewLabels = Object.create(null);
+    notifyPreviewStore('clear').then(function (reply) { if (reply.ok) acknowledgedLabels = Object.create(null); });
+    each(kItemSelector, null, function (li) { clearPreviewDisplay(li); closePreviewEditor(li); });
+  }
+  notifyPreviewStore('hello').then(function (reply) {
+    if (!reply.ok || S.previewStoreResult !== receiveStoreResult) return;
+    acknowledgedLabels = Object.create(null);
+    Object.keys(S.previewLabels).forEach(function (key) {
+      if (!storeEdits[key]) delete S.previewLabels[key];
+    });
+    Object.keys(reply.labels || {}).forEach(function (id) {
+      acknowledgedLabels[previewCacheKey(id)] = reply.labels[id];
+      if (!clearRequested && !storeEdits[previewCacheKey(id)]) S.previewLabels[previewCacheKey(id)] = reply.labels[id];
+    });
+    schedule();
+  });
+  function reconcilePreviewLabels(views) {
+    // A native full-list refresh replaces viewLists without deleting from the
+    // old items array. Only a complete, populated clipboard snapshot proves an
+    // ID absent: empty, deferred, incremental and category views may be partial.
+    var clipboardViews = views.filter(function (view) {
+      return view && view.config && ko.unwrap(view.config.datasource) === 7;
+    });
+    if (clipboardViews.length !== 1) return;
+    var view = clipboardViews[0], items = ko.unwrap(view.items);
+    if (ko.unwrap(view.messageViewModel) || view.category ||
+        !view.config.header || ko.unwrap(view.config.header.template) !== kClipboardHeader ||
+        ko.unwrap(view.isItemsBindingDeferred) || ko.unwrap(view.isIncrementalLoading) ||
+        !Array.isArray(view.itemsToBind) || !Array.isArray(items) || !items.length ||
+        items.length !== view.itemsToBind.length || ko.unwrap(view.totalCategoryItemCount) > items.length) return;
+    var ids = Object.create(null);
+    if (!items.every(function (item) {
+      var id = itemId(item); if (!id) return false;
+      ids[previewCacheKey(id)] = true; return true;
+    }) || !view.itemsToBind.every(function (item) { return ids[previewCacheKey(itemId(item))]; })) return;
+    var removed = Object.create(null);
+    Object.keys(S.previewLabels).forEach(function (key) {
+      if (!ids[key]) removed[key.substring(3)] = true;
+    });
+    Object.keys(removed).forEach(function (id) { setPreviewLabel(id, ''); });
+    if (S.previewEditor && !ids[previewCacheKey(S.previewEditor.id)]) S.previewEditor.close();
+  }
+  function showPreviewDisplay(li, id) {
+    var label = getPreviewLabel(id);
+    if (label && !isPreviewRevealed(id)) updatePreviewDisplay(li, label);
+    else clearPreviewDisplay(li);
+  }
+
+  function clearPreviewDisplay(li) {
+    if (!li) return;
+    li.classList.remove('winv-has-preview-label');
+    each('.winv-preview-label', li,
+      function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+  }
+
+  function updatePreviewDisplay(li, label) {
+    var content = li.querySelector('.clipboard-history-items-list-item-content');
+    if (!content) return;
+    var preview = content.querySelector('.winv-preview-label');
+    if (!preview) {
+      preview = document.createElement('div');
+      preview.className = 'winv-preview-label';
+      preview.setAttribute('aria-hidden', 'true');
+      var actions = content.querySelector('.clipboard-history-items-list-item-actions-primary-view');
+      content.insertBefore(preview, actions || null);
+    }
+    if (preview.textContent !== label) preview.textContent = label;
+    li.classList.add('winv-has-preview-label');
+  }
+
+  function stopPreviewEvent(e) { e.stopPropagation(); }
+
+  function registerPreviewControl(element) {
+    element.tabIndex = 0;
+    // Win+V's tabindex binding adds this separately. Native focus validation
+    // does not recognize a plain tabindex on a dynamically inserted control.
+    element.setAttribute('data-suggestionui-clickable', String(element.tabIndex));
+    element.setAttribute('data-custom-tabindex', '2');
+  }
+
+  function nativeCompletion(operation) {
+    // Host promises can reject or never acknowledge focus on unsupported
+    // versions. Bound our cleanup queue without allowing an unhandled rejection.
+    return new Promise(function (resolve) {
+      var timer = setTimeout(resolve, 1500);
+      Promise.resolve(operation).then(done, done);
+      function done() { clearTimeout(timer); resolve(); }
+    });
+  }
+
+  function previewInputPalette(editor) {
+    var canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+    var context = canvas.getContext('2d');
+    function color(value) {
+      if (!value) return null;
+      context.fillStyle = '#010203'; context.fillStyle = value; var first = context.fillStyle;
+      context.fillStyle = '#040506'; context.fillStyle = value;
+      if (first !== context.fillStyle) return null;
+      context.clearRect(0, 0, 1, 1); context.fillRect(0, 0, 1, 1);
+      var rgba = context.getImageData(0, 0, 1, 1).data;
+      return { r: rgba[0], g: rgba[1], b: rgba[2], a: rgba[3] / 255 };
+    }
+    function over(front, back) {
+      var alpha = front.a + back.a * (1 - front.a), result = { a: alpha };
+      ['r', 'g', 'b'].forEach(function (key) {
+        result[key] = alpha ? Math.round((front[key] * front.a + back[key] * back.a * (1 - front.a)) / alpha) : 0;
+      });
+      return result;
+    }
+    function luminance(c) {
+      var channels = [c.r, c.g, c.b].map(function (value) {
+        value /= 255; return value <= .04045 ? value / 12.92 : Math.pow((value + .055) / 1.055, 2.4);
+      });
+      return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+    }
+    function contrast(a, b) {
+      var x = luminance(a), y = luminance(b);
+      return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+    }
+    var style = getComputedStyle(editor), host = editor.closest('.suggestion-ui-floating,.suggestion-ui-docked') || document.body;
+    var foreground = color(style.getPropertyValue('--foreground-primary-rest-color')) ||
+      color(getComputedStyle(host).color) || { r: 0, g: 0, b: 0, a: 1 };
+    var white = { r: 255, g: 255, b: 255, a: 1 }, black = { r: 0, g: 0, b: 0, a: 1 };
+    var background = { r: 0, g: 0, b: 0, a: 0 };
+    for (var element = editor; element && background.a < .999; element = element.parentElement) {
+      var layer = color(getComputedStyle(element).backgroundColor);
+      if (layer) background = over(background, layer);
+    }
+    background = over(background, luminance(foreground) > .5 ? black : white);
+    var field = color(style.getPropertyValue('--search-box-background'));
+    if (field) background = over(field, background);
+    foreground = over(foreground, background);
+    if (contrast(foreground, background) < 4.5) {
+      foreground = contrast(black, background) >= contrast(white, background) ? black : white;
+    }
+    return { foreground: foreground, background: background };
+  }
+
+  function previewColorCss(color) { return 'rgb(' + color.r + ',' + color.g + ',' + color.b + ')'; }
+
+  function delegatePreviewInput(editor, input) {
+    var d = delegation, closed = false, saved = null, subs = [], positionFrame = 0, focusedControl = input;
+    var target = { htmlTextBinding: ko.observable(input.value), htmlTextBox: input };
+    var palette = previewInputPalette(editor), restoreNativeColors = null;
+    function paintColors() {
+      input.style.backgroundColor = previewColorCss(palette.background);
+      if (input.parentNode && input.parentNode.classList.contains('winv-preview-field')) input.parentNode.style.backgroundColor = input.style.backgroundColor;
+      input.style.color = input.classList.contains('winv-native-text') ? 'transparent' : previewColorCss(palette.foreground);
+    }
+    paintColors();
+    function owns() { return d && d.htmlDelegationTarget === target; }
+    function call(method, args) {
+      try { return nativeCompletion(d[method].apply(d, args || [])); }
+      catch (e) { return Promise.resolve(); }
+    }
+    function usable() {
+      return d && d.bridge1 && typeof d.startDelegationAsync === 'function' &&
+        typeof d.stopDelegationAsync === 'function' && typeof d.setTextBoxContent === 'function' &&
+        ko.isWriteableObservable(d.isSearchBoxVisible) && ko.isWriteableObservable(d.isDelegationRequested) &&
+        ko.isWriteableObservable(d.isUserWorkingOnDelegationTextBox) &&
+        (!d.isNativeBridgeCapableOfInputDelegation || ko.unwrap(d.isNativeBridgeCapableOfInputDelegation));
+    }
+    function checkPosition() {
+      if (closed || !owns() || !ko.unwrap(d.isDelegationTextBoxOpen) ||
+          typeof d.getTextBoxPositionAndSize !== 'function' || !d.textBoxPositionAndSize) return;
+      // Knockout may recreate a retained item's row. Reattach the same input
+      // before comparing geometry, so a temporary detached rectangle is not
+      // mistaken for a scroll/filter movement.
+      if (!document.documentElement.contains(input) &&
+          (!S.previewEditor || S.previewEditor.element !== editor || !S.previewEditor.reattach())) return;
+      // A retained ID's new row initializes its preview asynchronously. Keep
+      // the editor/draft until that row has a final type and stable geometry.
+      if (S.previewEditor && S.previewEditor.element === editor &&
+          previewType(ko.dataFor(S.previewEditor.row)) === 0) return;
+      // This is the same geometry Windows caches when it configures its native
+      // overlay (including RTL/text scaling). Scroll/filter changes do not call
+      // native onWindowResize. Close instead of repainting from hidden HTML text.
+      var current, configured = d.textBoxPositionAndSize;
+      try { current = d.getTextBoxPositionAndSize(); }
+      catch (e) {
+        if (S.previewEditor && S.previewEditor.element === editor) S.previewEditor.close();
+        return;
+      }
+      if (['left', 'top', 'width', 'height'].some(function (key) {
+        return Math.abs(current[key] - configured[key]) >= 1;
+      }) && S.previewEditor && S.previewEditor.element === editor) S.previewEditor.close();
+    }
+    function watchPosition() {
+      positionFrame = 0;
+      if (closed) return;
+      checkPosition();
+      if (!closed) positionFrame = requestAnimationFrame(watchPosition);
+    }
+    // Element scroll events do not bubble. Capture them at document/window,
+    // and also check frames for layout shifts without a scrolling event.
+    document.addEventListener('scroll', checkPosition, true);
+    window.addEventListener('scroll', checkPosition, true);
+    positionFrame = requestAnimationFrame(watchPosition);
+    function focus(event) {
+      if (closed) return;
+      // Native empty-text handling focuses a default list item. Keep this modal
+      // editor's focus bounded, including that host callback and mouse focus.
+      if (!editor.contains(event.target)) { input.focus(); return; }
+      focusedControl = event.target;
+      if (owns()) d.isUserWorkingOnDelegationTextBox(event.target === input);
+    }
+    document.addEventListener('focusin', focus, true);
+    function outsidePointer(event) {
+      if (!closed && !editor.contains(event.target) && S.previewEditor && S.previewEditor.element === editor) S.previewEditor.close();
+    }
+    document.addEventListener('pointerdown', outsidePointer, true);
+    document.addEventListener('mousedown', outsidePointer, true);
+    subs.push(target.htmlTextBinding.subscribe(function (text) {
+      if (closed) return;
+      input.value = String(text).substring(0, input.maxLength);
+      if (input.value !== text && owns()) {
+        try { d.setTextBoxContent(input.value); } catch (e) {}
+      }
+    }));
+    input.addEventListener('input', function () {
+      target.htmlTextBinding(input.value);
+      if (owns()) { try { d.setTextBoxContent(input.value); } catch (e) {} }
+    });
+    var ready = Promise.resolve();
+    var supported = usable();
+    if (supported) {
+      // The host paints a separate native textbox. Its empty-text background
+      // must be opaque too; a CSS-only preview cannot verify that surface.
+      if (typeof d.openDelegationTextBox === 'function') {
+        var nativeOpen = d.openDelegationTextBox;
+        var nativeOpenOwn = Object.getOwnPropertyDescriptor(d, 'openDelegationTextBox');
+        var openForPreview = function (options) {
+          if (this === d && owns()) {
+            palette = previewInputPalette(editor); paintColors();
+            options = Object.assign({}, options, { foreground: palette.foreground,
+              background: palette.background, backgroundWithEmptyText: palette.background });
+          }
+          return nativeOpen.call(this, options);
+        };
+        d.openDelegationTextBox = openForPreview;
+        restoreNativeColors = function () {
+          if (d.openDelegationTextBox !== openForPreview) return;
+          if (nativeOpenOwn) Object.defineProperty(d, 'openDelegationTextBox', nativeOpenOwn);
+          else delete d.openDelegationTextBox;
+        };
+      }
+      ready = Promise.resolve(d.__winvPreviewPending).then(function () {
+        if (closed) return;
+        saved = { target: d.htmlDelegationTarget, visible: d.isSearchBoxVisible(),
+          requested: d.isDelegationRequested(), working: d.isUserWorkingOnDelegationTextBox(),
+          keys: ko.unwrap(d.isKeyNotificationRequested) };
+        return saved.requested ? call('stopDelegationAsync', [7]) : null;
+      }).then(function () {
+        if (closed || !saved) return;
+        // SearchViewModel passes this exact target to startDelegationAsync.
+        // DelegationEvent.TextBoxFocusChange=7; its expected-state computed also
+        // requires isSearchBoxVisible, even for a clipboard-only text editor.
+        d.isSearchBoxVisible(true);
+        return call('startDelegationAsync', [target, 7]);
+      }).then(function () {
+        if (!closed && owns() && ko.isObservable(d.shouldHtmlDelegationTargetHideText)) {
+          function hideText(hide) {
+            input.classList.toggle('winv-native-text', !!hide); paintColors();
+            // The native textbox does not receive the HTML selection, and EdgeHTML
+            // paints selected text even when it is transparent. Collapse it so
+            // only the native text shows and typing continues after the label.
+            if (hide) { try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {} }
+          }
+          hideText(d.shouldHtmlDelegationTargetHideText());
+          subs.push(d.shouldHtmlDelegationTargetHideText.subscribe(hideText));
+        }
+      }).catch(function () { /* Unsupported host: retain ordinary HTML editing. */ });
+      if (ko.isObservable(d.isViewPresentedToUsers)) {
+        subs.push(d.isViewPresentedToUsers.subscribe(function (visible) {
+          if (!visible && S.previewEditor && S.previewEditor.element === editor) S.previewEditor.close();
+        }));
+      }
+    }
+    function release() {
+      if (closed) return;
+      closed = true;
+      if (positionFrame) cancelAnimationFrame(positionFrame);
+      document.removeEventListener('scroll', checkPosition, true);
+      window.removeEventListener('scroll', checkPosition, true);
+      document.removeEventListener('focusin', focus, true);
+      document.removeEventListener('pointerdown', outsidePointer, true);
+      document.removeEventListener('mousedown', outsidePointer, true);
+      subs.forEach(function (sub) { sub.dispose(); });
+      input.classList.remove('winv-native-text'); paintColors();
+      if (restoreNativeColors) restoreNativeColors();
+      if (!supported) return;
+      // Stop synchronously to invalidate a pending start before the DOM goes
+      // away. Serialize acknowledgements/restoration before another editor.
+      var stopped = owns() ? call('stopDelegationAsync', [7]) : Promise.resolve();
+      var pending = ready.then(function () { return stopped; }).then(function () {
+        if (!saved) return;
+        if (owns()) return call('stopDelegationAsync', [7]);
+      }).then(function () {
+        if (!saved || d.htmlDelegationTarget) return;
+        d.isSearchBoxVisible(saved.visible);
+        var restore = saved.requested && saved.target &&
+          document.documentElement.contains(saved.target.htmlTextBox) && ko.unwrap(d.isViewPresentedToUsers);
+        return (restore ? call('startDelegationAsync', [saved.target, 7]) : Promise.resolve()).then(function () {
+          d.isUserWorkingOnDelegationTextBox(restore ? saved.working : false);
+          if (saved.keys === false && typeof d.stopKeyNotification === 'function') d.stopKeyNotification();
+        });
+      }).catch(function () { /* Cleanup must not affect native panel operations. */ });
+      d.__winvPreviewPending = pending;
+      pending.then(function () { if (d.__winvPreviewPending === pending) delete d.__winvPreviewPending; });
+    }
+    release.checkPosition = checkPosition;
+    release.restoreFocus = function () { (editor.contains(focusedControl) ? focusedControl : input).focus(); };
+    return release;
+  }
+
+  function consumePreviewKeyRelease(key) {
+    // The host synthesizes keyup on the *new* active element after save/cancel.
+    // In particular native Escape keyup would otherwise collapse the panel.
+    var timer = setTimeout(remove, 1500);
+    function remove() { clearTimeout(timer); document.removeEventListener('keyup', release, true); }
+    function release(e) {
+      if (e.key !== key) return;
+      e.preventDefault(); e.stopImmediatePropagation(); remove();
+    }
+    document.addEventListener('keyup', release, true);
+  }
+
+  function closePreviewEditor(li) {
+    if (S.previewEditor && S.previewEditor.row === li) { S.previewEditor.close(); return; }
+    each('.winv-preview-editor', li, function (e) {
+      if (e.parentNode) e.parentNode.removeChild(e);
+    });
+    li.classList.remove('winv-preview-editing');
+  }
+
+  function openPreviewEditor(li, id, currentLabel, group) {
+    if (S.previewEditor && S.previewEditor.row === li) return;
+    if (S.previewEditor) S.previewEditor.close();
+    var editor = document.createElement('div');
+    editor.className = 'winv-preview-editor';
+    editor.setAttribute('role', 'group');
+    editor.setAttribute('aria-label', 'Custom preview label');
+    var input = document.createElement('input');
+    input.className = 'winv-preview-menu-input';
+    input.type = 'text';
+    input.maxLength = 160;
+    input.value = currentLabel || '';
+    input.placeholder = 'Preview label';
+    input.setAttribute('aria-label', 'Custom preview label');
+    registerPreviewControl(input);
+    var buttons = document.createElement('div');
+    buttons.className = 'winv-preview-editor-buttons';
+    function button(text, action, className) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = className || '';
+      b.textContent = text;
+      registerPreviewControl(b);
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        stopPreviewEvent(e);
+        action();
+      });
+      return b;
+    }
+    var saving = false;
+    var error = document.createElement('div');
+    error.className = 'winv-preview-save-error'; error.setAttribute('role', 'alert');
+    function commit(label) {
+      if (saving) return;
+      saving = true; save.disabled = true; if (clear) clear.disabled = true;
+      error.textContent = '';
+      setPreviewLabel(id, label, true).then(function (ok) {
+        saving = false; save.disabled = false; if (clear) clear.disabled = false;
+        if (S.previewEditor !== session) return;
+        if (!ok) { error.textContent = 'Could not save the label. Try again.'; return; }
+        showPreviewDisplay(li, id);
+        closePreviewEditor(li);
+        refreshPreviewMenu(li, id, label || null);
+      });
+    }
+    var save = button('Save', function () { commit(input.value.replace(/^\s+|\s+$/g, '')); }, 'winv-preview-save');
+    var clear = currentLabel ? button('Clear', function () { commit(''); }, 'winv-preview-clear') : null;
+    var cancel = button('Cancel', function () { closePreviewEditor(li); }, 'winv-preview-cancel');
+    if (clear) buttons.appendChild(clear);
+    buttons.appendChild(save);
+    buttons.appendChild(cancel);
+    var field = document.createElement('div');
+    field.className = 'winv-preview-field';
+    field.appendChild(input);
+    input.addEventListener('focus', function () { field.classList.add('winv-preview-field-focus'); });
+    input.addEventListener('blur', function () { field.classList.remove('winv-preview-field-focus'); });
+    editor.appendChild(field);
+    editor.appendChild(buttons);
+    editor.appendChild(error);
+    // Only the Set/Edit cell opens the full-width form. Opening the native menu
+    // does not create or focus a textbox, or request native text delegation.
+    li.classList.add('winv-preview-editing');
+    group.appendChild(editor);
+    var releaseDelegation = delegatePreviewInput(editor, input);
+    var session = { row: li, id: id, element: editor, group: group, checkPosition: releaseDelegation.checkPosition, reattach: function () {
+      if (!list || !(ko.unwrap(list.items) || []).some(function (item) { return itemId(item) === id; })) return false;
+      var replacement = null;
+      each(kItemSelector, null, function (row) {
+        if (replacement) return;
+        var item = ko.dataFor(row);
+        if (itemId(item) === id && isPinned(item) &&
+            (isTextHistoryItem(item) || previewType(item) === 0)) replacement = row;
+      });
+      if (!replacement) return false;
+      var secondary = replacement.querySelector('.clipboard-history-items-list-item-actions-secondary-view');
+      if (!secondary) return false;
+      removePreviewCells(secondary, group);
+      li.classList.remove('winv-preview-editing');
+      li = replacement; session.row = li;
+      li.classList.add('winv-preview-editing');
+      if (group.parentNode !== secondary) secondary.appendChild(group);
+      updatePreviewActionCount(li, secondary, true);
+      releaseDelegation.restoreFocus();
+      return true;
+    }, close: function () {
+      releaseDelegation();
+      if (editor.parentNode) editor.parentNode.removeChild(editor);
+      li.classList.remove('winv-preview-editing');
+      if (S.previewEditor === session) S.previewEditor = null;
+      group.__winvPreviewLabel = undefined;
+      if (document.documentElement.contains(li)) refreshPreviewMenu(li, id, getPreviewLabel(id));
+      if (li.contains(document.activeElement) || document.activeElement === document.body) li.focus();
+    } };
+    S.previewEditor = session;
+    editor.addEventListener('click', stopPreviewEvent);
+    editor.addEventListener('keydown', function (e) {
+      stopPreviewEvent(e);
+      if (e.isComposing || e.keyCode === 229 ||
+          delegation && ko.unwrap(delegation.isCompositionStartedOnDelegationTextBox)) return;
+      if (e.key === 'Tab' && !e.altKey && !e.ctrlKey) {
+        e.preventDefault(); consumePreviewKeyRelease(e.key);
+        var controls = Array.prototype.slice.call(editor.querySelectorAll('input,button:not(:disabled)'));
+        var next = (controls.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + controls.length) % controls.length;
+        controls[next].focus();
+      } else if (e.key === 'Enter' && (e.target === input || e.target.tagName === 'BUTTON')) {
+        e.preventDefault(); consumePreviewKeyRelease(e.key);
+        (e.target === input ? save : e.target).click();
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); consumePreviewKeyRelease(e.key); closePreviewEditor(li);
+      }
+    });
+    editor.addEventListener('keyup', stopPreviewEvent);
+    input.focus();
+    input.select();
+  }
+
+  function updatePreviewActionCount(li, secondary, customAction) {
+      var cellCount = 0;
+      Array.prototype.forEach.call(secondary.children, function (child) {
+        if (child.classList.contains('clipboard-history-items-list-item-action')) cellCount++;
+      });
+      if (!customAction) { restorePreviewActionCount(li); return; }
+      li.classList.add('winv-preview-menu-open');
+      if (!li.__winvPreviewActionCount) {
+        li.__winvPreviewActionCount = {
+          value: li.style.getPropertyValue('--secondary-view-item-count'),
+          priority: li.style.getPropertyPriority('--secondary-view-item-count')
+        };
+      }
+      var count = String(cellCount);
+      if (li.style.getPropertyValue('--secondary-view-item-count') !== count) {
+        li.style.setProperty('--secondary-view-item-count', count);
+      }
+      // Width of the content's "..." column (and border), which the open menu
+      // must leave visible so it can be closed again, at whatever item scale.
+      var content = li.querySelector('.clipboard-history-items-list-item-content');
+      var primary = content && content.querySelector('.clipboard-history-items-list-item-actions-primary-view');
+      if (primary && primary.offsetWidth) {
+        var strip = Math.ceil(primary.offsetWidth + content.offsetWidth - content.clientWidth) + 'px';
+        if (li.style.getPropertyValue('--winv-preview-strip') !== strip) li.style.setProperty('--winv-preview-strip', strip);
+      }
+  }
+
+  function refreshPreviewMenu(li, id, label) {
+    var secondary = li.querySelector('.clipboard-history-items-list-item-actions-secondary-view');
+    var existing = secondary && secondary.querySelector('.winv-preview-menu-actions');
+    var currentLabel = label || '';
+    var menuKey = currentLabel + (label && isPreviewRevealed(id) ? '|revealed' : '');
+    if (!secondary) {
+      restorePreviewActionCount(li);
+      return;
+    }
+    if (existing && (existing.__winvPreviewLabel === menuKey ||
+        S.previewEditor && S.previewEditor.group === existing)) {
+      updatePreviewActionCount(li, secondary, true);
+      return;
+    }
+    removePreviewCells(secondary, null);
+    if (!isPinned(ko.dataFor(li)) || !isTextHistoryItem(ko.dataFor(li))) {
+      updatePreviewActionCount(li, secondary, false);
+      return;
+    }
+    // Icon cells that match the native actions: one opens the editor (Set or
+    // Edit), and a saved label adds a second that toggles the original preview.
+    function cell(glyph, text, className, action) {
+      var c = document.createElement('li');
+      c.className = 'clipboard-history-items-list-item-action winv-preview-menu-actions ' + className;
+      c.setAttribute('role', 'cell');
+      c.setAttribute('aria-label', text);
+      c.setAttribute('data-tooltip', text);
+      registerPreviewControl(c);
+      var icon = document.createElement('span');
+      icon.className = 'clipboard-history-items-list-item-action-icon winv-preview-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = glyph;
+      c.appendChild(icon);
+      c.addEventListener('click', function (event) {
+        stopPreviewEvent(event);
+        if (S.previewEditor && S.previewEditor.group === c) return;
+        event.preventDefault(); action();
+      });
+      c.addEventListener('keydown', function (event) {
+        if (S.previewEditor && S.previewEditor.group === c) return;
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          event.preventDefault(); stopPreviewEvent(event); consumePreviewKeyRelease(event.key); c.click();
+        }
+      });
+      return c;
+    }
+    var group = cell('\uE70F', label ? 'Edit preview label' : 'Set preview label', 'winv-preview-edit-cell', function () {
+      openPreviewEditor(li, id, getPreviewLabel(id), group);
+    });
+    group.__winvPreviewLabel = menuKey;
+    secondary.appendChild(group);
+    if (label) {
+      var revealed = isPreviewRevealed(id);
+      secondary.appendChild(cell(revealed ? '\uED1A' : '\uE890', revealed ? 'Show preview label' : 'Show original text',
+        'winv-preview-reveal-cell', function () {
+          var key = previewCacheKey(id);
+          if (revealed) delete S.previewRevealed[key]; else S.previewRevealed[key] = true;
+          showPreviewDisplay(li, id);
+          refreshPreviewMenu(li, id, label);
+          // Close the menu like a native action, so the row shows the result.
+          var item = ko.dataFor(li);
+          if (item && typeof item.hideSecondaryViewAsync === 'function') {
+            try { Promise.resolve(item.hideSecondaryViewAsync()).catch(function () {}); } catch (e) {}
+          }
+        }));
+    }
+    updatePreviewActionCount(li, secondary, true);
+  }
+
+  function removePreviewCells(secondary, keep) {
+    each('.winv-preview-menu-actions', secondary, function (e) {
+      if (e !== keep && e.parentNode) e.parentNode.removeChild(e);
+    });
+  }
+
+  function syncPreviewLabels(items) {
+    if (!labelsEnabled) return;
+    (items || []).forEach(function (item) {
+      var id = itemId(item);
+      if (!id || !ko.isObservable(item.isPinned)) return;
+      if (!isPinned(item) || isReadyNonTextHistoryItem(item)) setPreviewLabel(id, '');
+    });
+
+    each(kItemSelector, null, function (li) {
+      var item = ko.dataFor(li);
+      if (!item || !ko.isObservable(item.isPinned)) {
+        clearPreviewDisplay(li);
+        closePreviewEditor(li);
+        each('.winv-preview-menu-actions', li, function (e) { e.parentNode.removeChild(e); });
+        restorePreviewActionCount(li);
+        return;
+      }
+      var id = itemId(item);
+      if (!id || !isPinned(item) || !isTextHistoryItem(item)) {
+        clearPreviewDisplay(li);
+        if (id && isPinned(item) && previewType(item) === 0 &&
+            S.previewEditor && S.previewEditor.id === id && S.previewEditor.row === li) return;
+        closePreviewEditor(li);
+        each('.winv-preview-menu-actions', li, function (e) {
+          if (e.parentNode) e.parentNode.removeChild(e);
+        });
+        restorePreviewActionCount(li);
+        return;
+      }
+      showPreviewDisplay(li, id);
+      refreshPreviewMenu(li, id, getPreviewLabel(id));
+    });
+  }
 
     function updateHeader(header, evl) {
       if (header.classList.contains('winv-pinned-mode') !== !!S.pinnedOnly) header.classList.toggle('winv-pinned-mode');
@@ -486,6 +1423,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         updateHeader(header, evl);
       });
       watch(found);
+      if (S.previewEditor && (!document.documentElement.contains(S.previewEditor.row) ||
+          !document.documentElement.contains(S.previewEditor.element)) && !S.previewEditor.reattach()) S.previewEditor.close();
 
       var active = document.activeElement, focusLost = false, firstShown = null;
       each(kItemSelector, null, function (li) {
@@ -499,12 +1438,14 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           if (!firstShown) firstShown = li;
         }
       });
+      if (found) syncPreviewLabels(ko.unwrap(found.items) || []);
       // Opened in the pinned view, or the focused row was just hidden: keep the
       // focus on a row Enter can paste, as the panel does when it opens.
       if (S.pinnedOnly && firstShown && (focusLost || S.focusPinned)) {
         S.focusPinned = false;
         firstShown.focus();
       }
+      if (S.previewEditor) S.previewEditor.checkPosition();
     }
 
     var observer = new MutationObserver(schedule);
@@ -513,9 +1454,27 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     S.subs.push({ dispose: function () {
       observer.disconnect();
       if (pinWatch) pinWatch.dispose();
+      if (itemWatch) itemWatch.dispose();
       if (timer) clearTimeout(timer);
       S.pinnedPass = null;
     } });
+    // Installed Windows replaces viewLists with a message view for the final
+    // deletion, leaving the old list.items intact and resetting its header to
+    // the generic template. Its config retains ClipboardHistory datasource=7.
+    // ClipboardHistoryEmpty=2 is authoritative; [] and new lists can be reloads.
+    // Observe the result instead of wrapping selection/paste or native actions.
+    if (labelsEnabled && expandedView && ko.isObservable(expandedView.viewLists)) {
+      S.subs.push(ko.computed(function () {
+        var views = ko.unwrap(expandedView.viewLists) || [];
+        if (views.some(function (view) {
+          var message = view && ko.unwrap(view.messageViewModel);
+          return view && view.config && ko.unwrap(view.config.datasource) === 7 &&
+            message && ko.unwrap(message.resultStatus) === 2;
+        })) clearAllPreviewLabels();
+        else reconcilePreviewLabels(views);
+        schedule();
+      }));
+    }
     schedule();
   }
 
@@ -528,7 +1487,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
     hookSizeInfo(root.viewDimensionsProvider);
     if (config.pinnedView) {
-      installPinned();
+      installPinned(root.expandedViewModel, root.delegationModel);
     } else {
       clearPinned();
     }
@@ -565,7 +1524,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }, 200);
     return 'waiting';
   }
-  if (!hidden.length && !config.keepScale && !config.pinnedView) {
+  if (!hidden.length && !config.keepScale && !config.pinnedView &&
+      (!config.itemScale || config.itemScale === 100)) {
     // Everything was restored: drop the subscriptions and the state.
     S.subs.forEach(function (s) { s.dispose(); });
     delete window.__winvPanelTweaks;
@@ -580,9 +1540,191 @@ std::wstring BuildScript(const std::wstring& pageConfig) {
     return script;
 }
 
-std::wstring CurrentScript() {
+////////////////////////////////////////////////////////////////////////////////
+// Preview metadata belongs to the mod. Slot names never contain history IDs.
+// Each value holds one bounded ID/label pair, below Windhawk's value-size limit.
+constexpr int kMaxPreviewLabels = 256;
+constexpr size_t kMaxPreviewIdLength = 256;
+constexpr size_t kMaxPreviewLabelLength = 160;
+constexpr std::wstring_view kPreviewNotifyPrefix = L"winv-panel-tweaks.preview:";
+std::mutex g_previewStorageMutex;
+std::wstring g_previewStoragePrefix;
+// Random per injected script; a bridge message must carry it.
+std::wstring g_previewToken;
+
+void InitializePreviewStorage() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return;
+    DWORD bytes = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &bytes);
+    std::vector<BYTE> data(bytes);
+    bool obtained = bytes && GetTokenInformation(token, TokenUser, data.data(), bytes, &bytes);
+    CloseHandle(token);
+    if (!obtained) return;
+    LPWSTR sid = nullptr;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(data.data())->User.Sid, &sid)) return;
+    g_previewStoragePrefix = std::wstring(L"PreviewLabels.") + sid + L".";
+    LocalFree(sid);
+}
+
+std::wstring PreviewStorageName(std::wstring_view name) {
+    return g_previewStoragePrefix + std::wstring(name);
+}
+
+struct PreviewLabelRecord {
+    int slot;
+    std::wstring id;
+    std::wstring label;
+};
+
+bool IsPreviewString(std::wstring_view text, size_t limit) {
+    return !text.empty() && text.size() <= limit &&
+           std::none_of(text.begin(), text.end(), [](wchar_t c) {
+               return c < L' ' || c == 0x7f;
+           });
+}
+
+std::wstring PreviewSlotName(int slot) {
+    return PreviewStorageName(L"PreviewLabel" + std::to_wstring(slot));
+}
+
+std::vector<PreviewLabelRecord> ReadPreviewLabels(int* slotCount) {
+    *slotCount = g_previewStoragePrefix.empty() ? 0 : std::clamp(
+                            Wh_GetIntValue(PreviewStorageName(L"PreviewLabelSlots").c_str(), 0),
+                            0, kMaxPreviewLabels);
+    std::vector<PreviewLabelRecord> records;
+    for (int i = 0; i < *slotCount; i++) {
+        wchar_t value[(kMaxPreviewIdLength + kMaxPreviewLabelLength) * 6 + 32] = {};
+        auto name = PreviewSlotName(i);
+        if (!Wh_GetStringValue(name.c_str(), value, ARRAYSIZE(value))) continue;
+        try {
+            auto pair = wj::JsonArray::Parse(value);
+            if (pair.Size() != 2) continue;
+            std::wstring id(pair.GetStringAt(0)), label(pair.GetStringAt(1));
+            if (!IsPreviewString(id, kMaxPreviewIdLength) ||
+                !IsPreviewString(label, kMaxPreviewLabelLength)) continue;
+            records.push_back({i, std::move(id), std::move(label)});
+        } catch (...) { /* Ignore malformed records without affecting the panel. */ }
+    }
+    return records;
+}
+
+bool WritePreviewLabel(std::wstring_view id, std::wstring_view label) {
+    if (g_previewStoragePrefix.empty() || !IsPreviewString(id, kMaxPreviewIdLength) ||
+        (!label.empty() && !IsPreviewString(label, kMaxPreviewLabelLength))) {
+        return false;
+    }
+    int count;
+    auto records = ReadPreviewLabels(&count);
+    wj::JsonArray pair;
+    pair.Append(wj::JsonValue::CreateStringValue(id));
+    pair.Append(wj::JsonValue::CreateStringValue(label));
+    auto value = pair.Stringify();
+    auto found = std::find_if(records.begin(), records.end(),
+                              [&](auto const& record) { return record.id == id; });
+    if (found != records.end()) {
+        if (found->label == label) return true;
+        auto name = PreviewSlotName(found->slot);
+        if (label.empty()) return Wh_DeleteValue(name.c_str());
+        return Wh_SetStringValue(name.c_str(), value.c_str());
+    }
+    if (label.empty()) return true;
+    int slot = 0;
+    while (slot < count && std::any_of(records.begin(), records.end(),
+           [&](auto const& record) { return record.slot == slot; })) slot++;
+    if (slot == kMaxPreviewLabels) return false;
+    auto name = PreviewSlotName(slot);
+    if (!Wh_SetStringValue(name.c_str(), value.c_str())) return false;
+    if (slot < count || Wh_SetIntValue(PreviewStorageName(L"PreviewLabelSlots").c_str(), count + 1)) return true;
+    Wh_DeleteValue(name.c_str());
+    return false;
+}
+
+bool ClearPreviewLabels() {
+    if (g_previewStoragePrefix.empty()) return false;
+    int count;
+    auto records = ReadPreviewLabels(&count);
+    bool ok = true;
+    for (auto const& record : records) {
+        if (!Wh_DeleteValue(PreviewSlotName(record.slot).c_str())) ok = false;
+    }
+    return ok && Wh_SetIntValue(PreviewStorageName(L"PreviewLabelSlots").c_str(), 0);
+}
+
+wj::JsonObject PreviewLabelsObject() {
+    int count;
+    wj::JsonObject labels;
+    for (auto const& record : ReadPreviewLabels(&count)) {
+        labels.Insert(record.id, wj::JsonValue::CreateStringValue(record.label));
+    }
+    return labels;
+}
+
+// JSON is also embedded in an eval argument. Escape JS line separators, which
+// are valid JSON characters but terminate string literals in legacy EdgeHTML.
+std::wstring PreviewJson(wj::JsonObject const& object) {
+    std::wstring result;
+    for (wchar_t c : object.Stringify()) {
+        if (c == 0x2028) result += L"\\u2028";
+        else if (c == 0x2029) result += L"\\u2029";
+        else result += c;
+    }
+    return result;
+}
+
+std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
+    if (!message.starts_with(kPreviewNotifyPrefix) || message.size() > 4096) return {};
+    try {
+        auto request = wj::JsonObject::Parse(message.substr(kPreviewNotifyPrefix.size()));
+        double serial = request.GetNamedNumber(L"request");
+        if (!(serial >= 1 && serial <= INT_MAX) || serial != static_cast<int>(serial)) return {};
+        auto session = request.GetNamedString(L"session");
+        if (!IsPreviewString(session, 64)) return {};
+        std::lock_guard lock(g_previewStorageMutex);
+        // Only the script this mod injected knows the current token.
+        if (g_previewToken.empty() || request.GetNamedString(L"token") != g_previewToken) return {};
+        auto op = request.GetNamedString(L"op");
+        bool ok = false;
+        wj::JsonObject reply;
+        if (op == L"hello") {
+            ok = !g_previewStoragePrefix.empty();
+            reply.Insert(L"labels", PreviewLabelsObject());
+        } else if (op == L"set") {
+            ok = WritePreviewLabel(request.GetNamedString(L"id"), request.GetNamedString(L"label"));
+        } else if (op == L"clear") {
+            ok = ClearPreviewLabels();
+        } else {
+            return {};
+        }
+        reply.Insert(L"request", wj::JsonValue::CreateNumberValue(serial));
+        reply.Insert(L"session", wj::JsonValue::CreateStringValue(session));
+        reply.Insert(L"ok", wj::JsonValue::CreateBooleanValue(ok));
+        return L"(function(){if(location.protocol !== 'https:' || "
+               L"location.hostname !== 'inputsuggestions.msdxcdn.microsoft.com' || "
+               L"!location.pathname.endsWith('/WindowsInternal.ComposableShell.Experiences.SuggestionUI.min.html')) return;"
+               L"return window.__winvPanelTweaks && window.__winvPanelTweaks.previewStoreResult && window.__winvPanelTweaks.previewStoreResult(" +
+               PreviewJson(reply) + L");})()";
+    } catch (...) {
+        // Ignore malformed messages and notifications owned by Windows.
+        return {};
+    }
+}
+
+// Labels and the bridge token go only to the known panel page. Elsewhere the
+// other tweaks still run, without labels.
+std::wstring CurrentScript(bool panelPage) {
     std::lock_guard lock(g_settingsMutex);
-    return BuildScript(g_pageConfig);
+    auto config = g_pageConfig;
+    if (panelPage) {
+        std::lock_guard storageLock(g_previewStorageMutex);
+        std::random_device random;
+        wchar_t token[33];
+        swprintf_s(token, L"%08x%08x%08x%08x", random(), random(), random(), random());
+        g_previewToken = token;
+        config.insert(config.size() - 1, std::wstring(L",labelToken:'") + token +
+                      L"',labels:" + PreviewJson(PreviewLabelsObject()));
+    }
+    return BuildScript(config);
 }
 
 // Sets the view the panel opens in: only pinned items after the pinned view
@@ -613,6 +1755,17 @@ std::atomic<DWORD> g_panelThreadId;
 
 winrt::weak_ref<wuxc::WebView> g_webView;
 winrt::event_token g_navigationCompletedToken;
+winrt::event_token g_previewNavigationToken;
+
+constexpr std::wstring_view kPreviewMessageUri =
+    L"about:blank#winv-panel-tweaks.preview:";
+
+bool IsPreviewPanelUri(wf::Uri const& uri) {
+    return uri && uri.SchemeName() == L"https" &&
+           uri.Host() == L"inputsuggestions.msdxcdn.microsoft.com" &&
+           std::wstring_view(uri.Path()).ends_with(
+               L"/WindowsInternal.ComposableShell.Experiences.SuggestionUI.min.html");
+}
 
 // No completion handler is attached, so nothing from the mod is left on the
 // async operation.
@@ -622,6 +1775,10 @@ void RunScript(wuxc::WebView const& webView, std::wstring const& script) {
     } catch (...) {
         Wh_Log(L"InvokeScriptAsync error %08X", winrt::to_hresult());
     }
+}
+
+void ApplyScript(wuxc::WebView const& webView) {
+    RunScript(webView, CurrentScript(IsPreviewPanelUri(webView.Source())));
 }
 
 wuxc::WebView FindWebView(wux::DependencyObject const& element) {
@@ -658,30 +1815,49 @@ void TrackPanelWebView(void* pageAbi) {
         return;
     }
 
+    // ScriptNotify is permission-gated for the panel's HTTPS document. A
+    // canceled about:blank navigation in a hidden frame needs no manifest
+    // changes or network I/O, and never navigates the panel's own document.
+    g_previewNavigationToken = webView.FrameNavigationStarting(
+        [](wuxc::WebView const& sender,
+           wuxc::WebViewNavigationStartingEventArgs const& args) {
+            if (!args.Uri()) return;
+            auto absolute = args.Uri().AbsoluteUri();
+            std::wstring_view uri(absolute);
+            if (!uri.starts_with(kPreviewMessageUri)) return;
+            args.Cancel(true);
+            if (g_unloading || !IsPreviewPanelUri(sender.Source()) || uri.size() > 24000) return;
+            try {
+                auto payload = wf::Uri::UnescapeComponent(uri.substr(kPreviewMessageUri.size()));
+                auto reply = HandlePreviewStoreMessage(std::wstring(kPreviewNotifyPrefix) + std::wstring(payload));
+                if (!reply.empty()) RunScript(sender, reply);
+            } catch (...) {
+                Wh_Log(L"Preview message rejected");
+            }
+        });
+
     // The page is reloaded at times, and every load starts without the tweaks.
     g_navigationCompletedToken = webView.NavigationCompleted(
-        [](wuxc::WebView const& sender, auto const&) {
-            if (!g_unloading) {
-                RunScript(sender, CurrentScript());
-            }
+        [](wuxc::WebView const& sender, auto const& args) {
+            if (!g_unloading) ApplyScript(sender);
         });
     g_webView = winrt::make_weak(webView);
     g_panelThreadId = GetCurrentThreadId();
     Wh_Log(L"Found the panel's WebView on thread %u", GetCurrentThreadId());
 
     // The page may already be loaded.
-    RunScript(webView, CurrentScript());
+    ApplyScript(webView);
 }
 
-void WINAPI ApplyScriptOnPanelThread(PVOID param) {
-    if (auto webView = g_webView.get()) {
-        RunScript(webView, *static_cast<std::wstring const*>(param));
-    }
+void WINAPI ApplyScriptOnPanelThread(PVOID) {
+    if (auto webView = g_webView.get()) ApplyScript(webView);
 }
 
-// Detaches from the WebView and runs the given script, which undoes the page
-// tweaks.
+// Detaches from the WebView and runs the given script, which stops the label
+// queue and undoes the page tweaks. A message the page sends after the bridge
+// is revoked only navigates the hidden frame, and its request times out.
 void WINAPI ReleaseWebViewOnPanelThread(PVOID param) {
+    auto const& script = *static_cast<std::wstring const*>(param);
     if (auto webView = g_webView.get()) {
         try {
             webView.NavigationCompleted(g_navigationCompletedToken);
@@ -689,7 +1865,10 @@ void WINAPI ReleaseWebViewOnPanelThread(PVOID param) {
             Wh_Log(L"NavigationCompleted revoke error %08X",
                    winrt::to_hresult());
         }
-        RunScript(webView, *static_cast<std::wstring const*>(param));
+        RunScript(webView, L"if(window.__winvPanelTweaks && window.__winvPanelTweaks.previewStoreStop)"
+                           L"window.__winvPanelTweaks.previewStoreStop();" + script);
+        try { webView.FrameNavigationStarting(g_previewNavigationToken); }
+        catch (...) { Wh_Log(L"Preview bridge revoke error %08X", winrt::to_hresult()); }
     }
     g_webView = nullptr;
 }
@@ -984,6 +2163,85 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Browser processes.
+//
+// Only the main Chrome/Edge process writes clipboard data; child processes
+// such as renderers and GPU processes have a --type= command-line switch. The
+// browser hook is installed only when the user enables its opt-in setting.
+
+// Chrome and Edge write this format when a page copy should not be added to
+// clipboard history. The opt-in setting changes only the local-history DWORD;
+// Chromium's separate cloud-upload format (and any explicit exclusion marker)
+// remains unchanged.
+using SetClipboardData_t = decltype(&SetClipboardData);
+SetClipboardData_t SetClipboardData_Original;
+
+HANDLE WINAPI SetClipboardData_Hook(UINT format, HANDLE data) {
+    if (g_includePrivateBrowserClipboard &&
+        format == g_canIncludeInClipboardHistoryFormat && data) {
+        void* value = GlobalLock(static_cast<HGLOBAL>(data));
+        if (value) {
+            if (GlobalSize(static_cast<HGLOBAL>(data)) >= sizeof(DWORD) &&
+                *static_cast<DWORD*>(value) == 0) {
+                *static_cast<DWORD*>(value) = 1;
+            }
+            GlobalUnlock(static_cast<HGLOBAL>(data));
+        }
+    }
+
+    return SetClipboardData_Original(format, data);
+}
+
+bool IsSupportedBrowserProcess() {
+    return IsModuleNamed(nullptr, L"chrome.exe") ||
+           IsModuleNamed(nullptr, L"msedge.exe");
+}
+
+bool IsBrowserMainProcess() {
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return false;
+    }
+
+    bool isMainProcess = true;
+    for (int i = 1; i < argc; i++) {
+        if (wcsncmp(argv[i], L"--type=", sizeof("--type=") - 1) == 0) {
+            isMainProcess = false;
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    return isMainProcess;
+}
+
+bool IsBrowserClipboardHistoryOverrideEnabled() {
+    return Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+}
+
+bool g_isBrowserProcess;
+
+BOOL BrowserModInit() {
+    g_canIncludeInClipboardHistoryFormat =
+        RegisterClipboardFormat(L"CanIncludeInClipboardHistory");
+    if (!g_canIncludeInClipboardHistoryFormat) {
+        Wh_Log(L"RegisterClipboardFormat failed, error %u", GetLastError());
+        return FALSE;
+    }
+
+    if (!WindhawkUtils::SetFunctionHook(SetClipboardData,
+                                        SetClipboardData_Hook,
+                                        &SetClipboardData_Original)) {
+        Wh_Log(L"Couldn't hook SetClipboardData");
+        return FALSE;
+    }
+    Wh_Log(L"Clipboard history marker hook installed for browser process");
+    return TRUE;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // The pinned view shortcut.
 //
 // TextInputHost.exe can't have a global shortcut: RegisterHotKey fails there
@@ -1216,12 +2474,13 @@ void RunOnPanelThread(RunFromWindowThreadProc_t proc, PVOID param) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The mod runs in two processes: TextInputHost.exe, which draws the panel and
-// gets everything else, and its own tool process, which owns the pinned view
-// shortcut.
+// The mod runs in TextInputHost.exe for panel changes, in Chrome/Edge for the
+// optional clipboard-history setting, and in its own tool process for the
+// pinned view shortcut.
 bool g_isPanelProcess;
 
 BOOL PanelModInit() {
+    InitializePreviewStorage();
     Wh_Log(L">");
 
     LoadSettings();
@@ -1265,16 +2524,15 @@ void PanelModAfterInit() {
 void PanelModSettingsChanged() {
     Wh_Log(L">");
     LoadSettings();
-    std::wstring script = CurrentScript();
-    RunOnPanelThread(ApplyScriptOnPanelThread, &script);
+    RunOnPanelThread(ApplyScriptOnPanelThread, nullptr);
 }
 
 void PanelModUninit() {
     Wh_Log(L">");
     g_unloading = true;
 
-    // Blocks until the panel's thread has revoked the NavigationCompleted
-    // handler, so no mod code is left attached to the WebView.
+    // Blocks until the panel's thread has revoked the WebView handlers, so no
+    // mod code is left attached to the WebView.
     std::wstring restoreScript = BuildScript(kRestorePageConfig);
     RunOnPanelThread(ReleaseWebViewOnPanelThread, &restoreScript);
     ClosePinnedViewRequest();
@@ -1334,6 +2592,20 @@ BOOL Wh_ModInit() {
     if (IsModuleNamed(nullptr, L"TextInputHost.exe")) {
         g_isPanelProcess = true;
         return PanelModInit();
+    }
+
+    if (IsSupportedBrowserProcess()) {
+        // Only the browser process writes to the clipboard. With the option
+        // off, keep the mod out of Chrome/Edge entirely; Windhawk reloads the
+        // mod when the setting changes.
+        if (!IsBrowserMainProcess() ||
+            !IsBrowserClipboardHistoryOverrideEnabled()) {
+            return FALSE;
+        }
+
+        g_isBrowserProcess = true;
+        g_includePrivateBrowserClipboard = true;
+        return BrowserModInit();
     }
 
     DWORD sessionId;
@@ -1421,6 +2693,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
+    if (g_isBrowserProcess) {
+        return;
+    }
+
     if (!g_isToolModProcessLauncher) {
         return;
     }
@@ -1481,24 +2757,41 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+    *bReload = FALSE;
+
     // TextInputHost.exe part.
     if (g_isPanelProcess) {
         PanelModSettingsChanged();
-        return;
+        return TRUE;
+    }
+
+    if (g_isBrowserProcess) {
+        bool enabled = IsBrowserClipboardHistoryOverrideEnabled();
+        g_includePrivateBrowserClipboard = enabled;
+        if (!enabled) {
+            // Remove the browser hook as soon as the user turns the option off.
+            *bReload = TRUE;
+        }
+        return TRUE;
     }
 
     if (g_isToolModProcessLauncher) {
-        return;
+        return TRUE;
     }
 
     WhTool_ModSettingsChanged();
+    return TRUE;
 }
 
 void Wh_ModUninit() {
     // TextInputHost.exe part.
     if (g_isPanelProcess) {
         PanelModUninit();
+        return;
+    }
+
+    if (g_isBrowserProcess) {
         return;
     }
 

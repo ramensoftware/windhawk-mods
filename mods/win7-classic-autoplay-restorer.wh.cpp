@@ -2,7 +2,7 @@
 // @id              win7-classic-autoplay-restorer
 // @name            Windows 7 Classic AutoPlay Dialog Restorer
 // @description     This mod restores the classic Windows 7 AutoPlay dialog for removable drives and optical media
-// @version         1.1.0
+// @version         1.2.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @include         explorer.exe
@@ -127,6 +127,7 @@ starts.
 #include <algorithm>
 #include <cwctype>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -252,6 +253,7 @@ struct ApScopedCriticalSection {
 
 LRESULT CALLBACK AutoPlayDialogProc(HWND, UINT, WPARAM, LPARAM);
 LRESULT CALLBACK ListenerWndProc(HWND, UINT, WPARAM, LPARAM);
+static bool InstallDeferredDriveHooks();
 
 #define WMU_SHUTDOWN      (WM_USER + 0x601) // postato da Wh_ModUninit al listener
 #define WMU_REBUILD       (WM_USER + 0x602) // ricostruisci dialogo (impostazioni)
@@ -260,6 +262,7 @@ LRESULT CALLBACK ListenerWndProc(HWND, UINT, WPARAM, LPARAM);
 #define WMU_APPLY_SUPPRESS (WM_USER + 0x604) // applica/rimuove IQueryCancelAutoPlay
 #define WMU_CONTEXT_AUTOPLAY (WM_USER + 0x605) // clic destro: Apri AutoPlay...
 #define WMU_ACTION_DONE     (WM_USER + 0x606) // worker azione terminata
+#define kDeferredHooksTimerId 0xA7D1 // timer: hook drive dopo l'avvio della shell
 #define IDT_READY         1                 // timer attesa prontezza volume
 #define IDC_ALWAYS        1005
 
@@ -3104,16 +3107,28 @@ static bool IsWpdMassStorageAlias(const wchar_t* path) {
     return false;
 }
 
-static DWORD GetTrayOwnerPid() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!tray) tray = FindWindowW(L"Progman", nullptr);
+// The shell process is the one that owns the shell's desktop window, as
+// returned by GetShellWindow() ("Retrieves a handle to the Shell's desktop
+// window. [...] If no Shell process is present, the return value is NULL").
+// Only the real shell registers that window. Secondary explorer.exe processes
+// (folder windows launched in a separate process) and taskbar-recreation mods
+// that create their own window of class "Shell_TrayWnd" never own it.
+// FindWindowW(L"Shell_TrayWnd") must not be used for this: it returns the
+// first top-level window of that class in Z-order, which can belong to another
+// explorer.exe, and then the real shell believed it was a secondary process
+// each time the mod was reloaded without restarting Explorer.
+static DWORD GetShellOwnerPid() {
+    HWND shellWindow = GetShellWindow();
+    if (!shellWindow) return 0;
     DWORD pid = 0;
-    if (tray) GetWindowThreadProcessId(tray, &pid);
+    GetWindowThreadProcessId(shellWindow, &pid);
     return pid;
 }
 
 static bool IsMainExplorerShell() {
-    DWORD owner = GetTrayOwnerPid();
+    DWORD owner = GetShellOwnerPid();
+    // No shell desktop window yet: the shell is still starting, and at that
+    // point only the shell itself can be starting.
     if (!owner) return true;
     return owner == GetCurrentProcessId();
 }
@@ -6393,6 +6408,11 @@ LRESULT CALLBACK ListenerWndProc(HWND hWnd, UINT uMsg,
         }
         return TRUE;
     case WM_TIMER:
+        if (wParam == kDeferredHooksTimerId) {
+            if (InstallDeferredDriveHooks())
+                KillTimer(hWnd, kDeferredHooksTimerId);
+            return 0;
+        }
         if (wParam == IDT_READY) OnReadyTimer();
         return 0;
     case WMU_PROCESS_QUEUE:
@@ -6439,6 +6459,7 @@ LRESULT CALLBACK ListenerWndProc(HWND hWnd, UINT uMsg,
         return 0;
     case WMU_SHUTDOWN:
         KillTimer(hWnd, IDT_READY);
+        KillTimer(hWnd, kDeferredHooksTimerId);
         g_pending.clear();
         if (g_hwndDialog) {
             DestroyWindow(g_hwndDialog);
@@ -6506,6 +6527,7 @@ static DWORD WINAPI AutoPlayUiThreadProc(LPVOID) {
     RegisterCancelAutoPlay();
 
     Wh_Log(L"UiThread: ready pid=%lu", GetCurrentProcessId());
+    SetTimer(g_hwndListener, kDeferredHooksTimerId, 5000, nullptr);
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0)) {
@@ -6579,8 +6601,11 @@ static bool InstallOwnerHooks() {
     // Hook both IContextMenu implementations. Originals are keyed by vtable so
     // one cannot clobber the other.
     InstallAutoplayContextMenuHooks();
-    InstallDriveContextMenuHooks();
-    InstallDriveFolderGetUIObjectHook();
+    // The drive probes (SHParseDisplayName/GetUIObjectOf on a drive root and
+    // the CDrivesFolder::GetUIObjectOf hook) are deliberately NOT done here:
+    // running them while Explorer is still starting up made the shell cache a
+    // generic icon for the system drive (issue #8246). They are installed later
+    // by InstallDeferredDriveHooks, once the shell is fully up.
     HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
     if (shell32) {
         void* create2 = (void*)GetProcAddress(shell32, "CDefFolderMenu_Create2");
@@ -6593,13 +6618,40 @@ static bool InstallOwnerHooks() {
     return true;
 }
 
+// Serializes InstallDeferredDriveHooks (UI thread, 5 s timer) against
+// Wh_ModBeforeUninit (engine thread). Recursive because the shell probes it
+// runs can pump messages, and a WM_TIMER re-entry must not deadlock.
+static std::recursive_mutex g_deferredHooksMutex;
+static bool g_deferredHooksDone = false;
+
+// Installs the drive-related hooks after Explorer has finished starting, so the
+// probe cannot interfere with the shell's own drive/icon initialisation.
+// Wh_SetFunctionHook / Wh_ApplyHookOperations must not be called after
+// Wh_ModBeforeUninit returns (windhawk_api.h): hooks installed then would come
+// after Windhawk already removed the mod's hooks, never be removed, and crash
+// Explorer on the next drive context menu once the mod is unloaded. The mutex
+// and the g_shuttingDown check under it close that window.
+static bool InstallDeferredDriveHooks() {
+    std::lock_guard<std::recursive_mutex> lock(g_deferredHooksMutex);
+    if (g_deferredHooksDone) return true;
+    if (g_shuttingDown || !g_ownsAutoPlay) return false;
+    // Wait until the shell is really up (taskbar window exists).
+    if (!FindWindowW(L"Shell_TrayWnd", nullptr)) return false;
+    g_deferredHooksDone = true;
+    InstallDriveContextMenuHooks();
+    InstallDriveFolderGetUIObjectHook();
+    if (!Wh_ApplyHookOperations())
+        Wh_Log(L"InstallDeferredDriveHooks: Wh_ApplyHookOperations failed");
+    return true;
+}
+
 BOOL Wh_ModInit() {
     try {
         LoadSettings();
         const DWORD pid = GetCurrentProcessId();
-        const DWORD tray = GetTrayOwnerPid();
+        const DWORD shellOwner = GetShellOwnerPid();
         const bool mainShell = IsMainExplorerShell();
-        Wh_Log(L"Wh_ModInit: pid=%lu trayOwner=%lu mainShell=%d", pid, tray, mainShell ? 1 : 0);
+        Wh_Log(L"Wh_ModInit: pid=%lu shellOwner=%lu mainShell=%d", pid, shellOwner, mainShell ? 1 : 0);
 
         if (!mainShell) {
             Wh_Log(L"Wh_ModInit: secondary explorer, listener not started");
@@ -6622,6 +6674,21 @@ BOOL Wh_ModInit() {
         ReleaseAutoPlayOwner();
         return FALSE;
     }
+}
+
+void Wh_ModBeforeUninit() {
+    // No hook operation may start after this returns, and Windhawk removes the
+    // mod's hooks right away. Flag the shutdown and wait for an in-progress
+    // InstallDeferredDriveHooks (UI thread) to finish. The UI thread never
+    // sends anything to the engine thread while holding the lock, so this
+    // can't deadlock.
+    try {
+        std::lock_guard<std::recursive_mutex> lock(g_deferredHooksMutex);
+        InterlockedExchange(&g_shuttingDown, 1);
+    } catch (...) {
+        InterlockedExchange(&g_shuttingDown, 1);
+    }
+    Wh_Log(L"Wh_ModBeforeUninit: pid=%lu", GetCurrentProcessId());
 }
 
 void Wh_ModUninit() {

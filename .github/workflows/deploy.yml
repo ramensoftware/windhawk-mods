@@ -21,7 +21,8 @@ env:
 
 # The deployment is built in one job and pushed in another, since a job's token
 # is exposed to all of its steps, whichever ones it's passed to. The build runs
-# tools and packages, so only the push job's token can write.
+# tools and packages, so only the push and deploy jobs' tokens can write, and
+# only the notify job gets the windhawk-reviewer app's key.
 jobs:
   # Builds the deployment as a commit on top of the pages branch, and hands it
   # over as a git bundle. The token reads the pull requests and their comments
@@ -34,6 +35,7 @@ jobs:
       pull-requests: read
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
+      external-catalog-notices: ${{ steps.prepare.outputs.external-catalog-notices }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -103,6 +105,7 @@ jobs:
         # one, finds its binary without it.
         run: npm ci --omit=dev --ignore-scripts
       - name: Prepare static content
+        id: prepare
         run: npx tsx deploy.ts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -192,3 +195,104 @@ jobs:
 
           echo Pushing to GitHub
           git push "https://x-access-token:$GITHUB_TOKEN@github.com/${{ github.repository }}.git" FETCH_HEAD:refs/heads/pages
+
+  # Deploys the pages branch to GitHub Pages, except for the images, which don't
+  # fit within the Pages size limit. Requests for them are redirected to
+  # raw.githubusercontent.com instead.
+  deploy:
+    needs:
+      - build
+      - push
+    # Also runs when there was nothing to push, in case a cancelled run pushed
+    # without deploying.
+    if: >-
+      !cancelled() &&
+      needs.build.result == 'success' &&
+      (needs.push.result == 'success' || needs.push.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout the pages branch without the images
+        uses: actions/checkout@v7
+        with:
+          ref: pages
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/images/
+      # Artifacts belong to the run, not the attempt, so the name is per attempt
+      # for a re-run not to find the previous attempt's artifact too.
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: .
+      # deploy-pages looks the artifact up by name, and the listing can lag
+      # behind the upload by up to about a minute.
+      # https://github.com/actions/deploy-pages/issues/451
+      - name: Wait for the artifact to be listed
+        run: sleep 60
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+  # Comments on each pull request that the external catalog lists at a commit it
+  # has no notice of. It runs after the push, so that a notice doesn't come
+  # before its listing, and also when there was nothing to push, so that a
+  # notice that a cancelled run didn't post is posted by a later one.
+  notify:
+    needs:
+      - build
+      - push
+    # Forks don't have the app's private key.
+    if: >-
+      !cancelled() &&
+      github.repository == 'ramensoftware/windhawk-mods' &&
+      needs.build.result == 'success' &&
+      (needs.push.result == 'success' || needs.push.result == 'skipped') &&
+      needs.build.outputs.external-catalog-notices != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Only the notice script is needed, so the mod sources are skipped.
+          sparse-checkout: .github
+
+      - name: Generate an app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          # The windhawk-reviewer app.
+          app-id: '4425681'
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Post the notices
+        uses: actions/github-script@v9
+        env:
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          NOTICES: ${{ needs.build.outputs.external-catalog-notices }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          # A transient 5xx would otherwise fail a notice.
+          retries: 3
+          script: |
+            const notices = require('${{ github.workspace }}/.github/external_catalog_notices.cjs');
+            await notices.postNotices({
+              github,
+              context,
+              core,
+              botLogin: process.env.BOT_LOGIN,
+              noticesJson: process.env.NOTICES,
+            });

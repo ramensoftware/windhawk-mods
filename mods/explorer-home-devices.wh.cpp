@@ -6,12 +6,12 @@
 // @description     Adds a native WinUI section for devices and drives after Quick access on the Windows 11 File Explorer Home page.
 // @description:pt  Adiciona uma seção WinUI nativa de dispositivos e unidades depois de Acesso rápido na Página Inicial do Explorador do Windows 11.
 // @description:es  Agrega una sección WinUI nativa de dispositivos y unidades después de Acceso rápido en la página Inicio del Explorador de Windows 11.
-// @version         1.0.0
+// @version         1.0.1
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -lcomctl32 -lwindowscodecs -luuid -lgdi32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -lcomctl32 -lwindowscodecs -luuid -lgdi32 -ladvapi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -40,6 +40,13 @@ the Home page already uses.
   way.
 - The grid keeps itself up to date automatically whenever a drive is plugged
   in, removed, or its free space changes.
+
+**Classic context menu.** The mod detects the known Windows registry
+overrides for classic menus automatically. Use **Always use the classic
+context menu** only if another tool, such as the
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic)
+mod, forces classic menus without those registry overrides and the drive
+cards still show the modern menu.
 
 **A quick technical note:** the mod reads Explorer's own WinUI page and
 inserts the section directly into it, without relying on XAML Diagnostics,
@@ -83,6 +90,13 @@ construída com o mesmo WinUI que o resto da Página Inicial já usa.
   do caminho.
 - A grade se atualiza sozinha sempre que uma unidade é conectada, removida,
   ou o espaço livre muda.
+
+**Menu de contexto clássico.** O mod detecta automaticamente os ajustes
+conhecidos do Registro que ativam o menu clássico. Use **Sempre usar o menu
+de contexto clássico** só se outra ferramenta, como o mod
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic),
+ativar o menu clássico por outro meio e os cards das unidades ainda
+mostrarem o menu moderno.
 
 **Um detalhe técnico rápido:** o mod lê a própria página WinUI do Explorador
 e insere a seção diretamente nela, sem depender do XAML Diagnostics, então
@@ -128,6 +142,13 @@ construida con el mismo WinUI que ya usa el resto de la página de Inicio.
 - La cuadrícula se actualiza sola cada vez que se conecta o quita una
   unidad, o cambia el espacio libre.
 
+**Menú contextual clásico.** El mod detecta automáticamente los ajustes
+conocidos del Registro que activan el menú clásico. Usa **Usar siempre el
+menú contextual clásico** solo si otra herramienta, como el mod
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic),
+activa el menú clásico por otra vía y las tarjetas de las unidades aún
+muestran el menú moderno.
+
 **Un detalle técnico rápido:** el mod lee la propia página WinUI del
 Explorador e inserta la sección directamente en ella, sin depender de XAML
 Diagnostics, así que convive bien con otros mods de estilo del Explorador
@@ -148,6 +169,18 @@ de archivos, el mod vuelve automáticamente al menú clásico completo del
 Shell.
 */
 // ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- forceClassicContextMenu: false
+  $name: Always use the classic context menu
+  $name:pt: Sempre usar o menu de contexto clássico
+  $name:es: Usar siempre el menú contextual clásico
+  $description: Enable only if a tool such as the "Classic context menu on Windows 11" mod forces classic menus without the registry override and drive cards still show the modern menu.
+  $description:pt: Ative só se uma ferramenta como o mod "Classic context menu on Windows 11" força o menu clássico sem usar o Registro e os cards das unidades ainda mostram o menu moderno.
+  $description:es: Activa esta opción solo si una herramienta como el mod "Classic context menu on Windows 11" fuerza el menú clásico sin usar el Registro y las tarjetas aún muestran el menú moderno.
+*/
+// ==/WindhawkModSettings==
 
 #include <windows.h>
 
@@ -2803,6 +2836,30 @@ void AttachInlineRenameToModernDriveContextMenu(
     }
 }
 
+bool ShouldUseClassicDriveContextMenu() {
+    if (Wh_GetIntSetting(L"forceClassicContextMenu")) {
+        return true;
+    }
+
+    // The registry tweak masks Windows.UI.FileExplorer.dll COM registrations
+    // with empty per-user server paths. The second CLSID comes from the
+    // two-key workaround for the redesigned menu on newer Windows 11 builds.
+    constexpr PCWSTR serverKeys[] = {
+        LR"(Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32)",
+        LR"(Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32)",
+    };
+    for (auto key : serverKeys) {
+        wchar_t value = L'\0';
+        DWORD size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, key, nullptr, RRF_RT_REG_SZ,
+                         nullptr, &value, &size) == ERROR_SUCCESS &&
+            value == L'\0') {
+            return true;
+        }
+    }
+    return false;
+}
+
 winrt::fire_and_forget ShowModernDriveContextMenuAsync(
     muxc::GridViewItem item,
     HWND owner,
@@ -2832,7 +2889,7 @@ winrt::fire_and_forget ShowModernDriveContextMenuAsync(
         // one real StorageItem. It doesn't expose Explorer's multi-selection
         // view context, and virtual namespace devices aren't StorageFolders;
         // both deliberately use the complete Win32 IContextMenu fallback.
-        if (rootPaths.size() != 1) {
+        if (rootPaths.size() != 1 || ShouldUseClassicDriveContextMenu()) {
             showClassic();
             co_return;
         }
@@ -5219,6 +5276,24 @@ muxc::StackPanel EnsureDevicesFooter(muxc::ListView const& listView) {
     return footer;
 }
 
+bool TryInjectIntoHomePanel(muxc::Grid const& contentGrid,
+                           muxc::StackPanel const& panel) {
+    if (!InsertDevicesSection(panel)) {
+        return false;
+    }
+    EnsureShellNotificationsForCurrentThread();
+    if (!PopulateDevicesSectionIfEmpty(panel)) {
+        RequestInitialDriveSnapshot();
+    }
+    try {
+        EnsureHomeSelectionHandlers(contentGrid, panel);
+    } catch (...) {
+        Wh_Log(L"Couldn't wire Home selection handlers: %08X",
+               winrt::to_hresult().value);
+    }
+    return true;
+}
+
 void TryInjectFromHomeScrollViewer(mux::FrameworkElement const& element) {
     auto scrollViewer = element.try_as<muxc::ScrollViewer>();
     if (!scrollViewer) {
@@ -5232,21 +5307,13 @@ void TryInjectFromHomeScrollViewer(mux::FrameworkElement const& element) {
     }
 
     for (auto const& child : contentGrid.Children()) {
-        if (auto panel = child.try_as<muxc::StackPanel>()) {
-            if (!InsertDevicesSection(panel)) {
-                Wh_Log(L"The Home StackPanel has no PrimaryGroupContentPresenter");
-            } else {
-                EnsureHomeSelectionHandlers(contentGrid, panel);
-                EnsureShellNotificationsForCurrentThread();
-                if (!PopulateDevicesSectionIfEmpty(panel)) {
-                    RequestInitialDriveSnapshot();
-                }
-            }
+        if (auto panel = child.try_as<muxc::StackPanel>();
+            panel && TryInjectIntoHomePanel(contentGrid, panel)) {
             return;
         }
     }
 
-    Wh_Log(L"No direct StackPanel child was found in HomeScrollViewer.Content");
+    Wh_Log(L"No Home panel with PrimaryGroupContentPresenter was found");
 }
 
 // Returns a node's children via typed properties (Panel.Children,
@@ -5313,7 +5380,9 @@ mux::FrameworkElement FindNamedElementInTree(
     std::vector<mux::DependencyObject> pending{root};
     for (size_t index = 0;
          index < pending.size() && index < kMaxVisitedElements; ++index) {
-        auto const& current = pending[index];
+        // Appending children can reallocate pending before the next child
+        // is read or before we need the typed-property fallback.
+        auto current = pending[index];
         try {
             if (auto element = current.try_as<mux::FrameworkElement>()) {
                 if (element.Name() == name) {
@@ -5323,7 +5392,7 @@ mux::FrameworkElement FindNamedElementInTree(
         } catch (...) {
             Wh_Log(L"Couldn't read a tree node's name: %08X",
                    winrt::to_hresult().value);
-            return nullptr;
+            continue;
         }
 
         try {
@@ -5354,7 +5423,6 @@ mux::FrameworkElement FindNamedElementInTree(
             } catch (...) {
                 Wh_Log(L"Couldn't enumerate a tree node's children: %08X",
                        winrt::to_hresult().value);
-                return nullptr;
             }
         }
     }
@@ -5539,13 +5607,56 @@ void WINAPI HomeViewControl_HomeElementLoaded_Hook(void* pThis,
 
     try {
         if (auto root = element.XamlRoot()) {
-            TryInjectFromXamlRoot(root);
+            if (element.Name() == L"HomeScrollViewer" &&
+                !XamlRootAlreadyHasDevicesSection(root)) {
+                TryInjectFromHomeScrollViewer(element);
+            } else {
+                TryInjectFromXamlRoot(root);
+            }
         }
     } catch (...) {
         auto error = winrt::to_hresult();
         if (error.value != E_INVALIDARG) {
             Wh_Log(L"Loaded Home element scan failed: %08X", error.value);
         }
+    }
+}
+
+using SetPrimaryGroupContentTemplateToRecommended_t = void(WINAPI*)(void*);
+SetPrimaryGroupContentTemplateToRecommended_t
+    SetPrimaryGroupContentTemplateToRecommended_Original;
+
+// x64 C++ ABI: RCX is the Wave2 implementation, RDX is the hidden output
+// storage for the owning ContentPresenter reference, and RAX returns it.
+using PrimaryGroupContentPresenter_t = void*(WINAPI*)(void*, void**);
+PrimaryGroupContentPresenter_t PrimaryGroupContentPresenter_Original;
+
+void WINAPI SetPrimaryGroupContentTemplateToRecommended_Hook(void* pThis) {
+    SetPrimaryGroupContentTemplateToRecommended_Original(pThis);
+    if (g_unloading.load() || !PrimaryGroupContentPresenter_Original) {
+        return;
+    }
+
+    try {
+        muxc::ContentPresenter presenter{nullptr};
+        PrimaryGroupContentPresenter_Original(pThis, winrt::put_abi(presenter));
+        if (!presenter) {
+            Wh_Log(L"Home Recommendations has no primary content presenter");
+            return;
+        }
+
+        auto panel = presenter.Parent().try_as<muxc::StackPanel>();
+        auto contentGrid = panel ? panel.Parent().try_as<muxc::Grid>()
+                                 : nullptr;
+        if (!contentGrid || !TryInjectIntoHomePanel(contentGrid, panel)) {
+            Wh_Log(L"Couldn't find the insertion point after Home "
+                   L"Recommendations");
+        } else {
+            Wh_Log(L"Devices section ready after Home Recommendations");
+        }
+    } catch (...) {
+        Wh_Log(L"Home Recommendations scan failed: %08X",
+               winrt::to_hresult().value);
     }
 }
 
@@ -5658,6 +5769,22 @@ SymbolHookResult HookFileExplorerExtensionsSymbols(HMODULE module) {
         },
         {
             {
+                LR"(public: struct winrt::Microsoft::UI::Xaml::Controls::ContentPresenter __cdecl winrt::FileExplorerExtensions::implementation::HomeViewControl_Wave2T<struct winrt::FileExplorerExtensions::implementation::HomeViewControl_Wave2>::PrimaryGroupContentPresenter(void))",
+            },
+            &PrimaryGroupContentPresenter_Original,
+            nullptr,
+            true,
+        },
+        {
+            {
+                LR"(private: void __cdecl winrt::FileExplorerExtensions::implementation::HomeViewControl_Wave2::SetPrimaryGroupContentTemplateToRecommended(void))",
+            },
+            &SetPrimaryGroupContentTemplateToRecommended_Original,
+            SetPrimaryGroupContentTemplateToRecommended_Hook,
+            true,
+        },
+        {
+            {
                 LR"(private: struct winrt::fire_and_forget __cdecl winrt::FileExplorerExtensions::implementation::HomeViewControl_Wave2::OnXamlRootChanged(struct winrt::Microsoft::UI::Xaml::XamlRoot,struct winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs))",
                 LR"(private: struct winrt::fire_and_forget __cdecl winrt::FileExplorerExtensions::implementation::HomeViewControl_Wave1::OnXamlRootChanged(struct winrt::Microsoft::UI::Xaml::XamlRoot,struct winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs))",
             },
@@ -5681,8 +5808,16 @@ SymbolHookResult HookFileExplorerExtensionsSymbols(HMODULE module) {
         return SymbolHookResult::ResolutionFailed;
     }
 
+    bool recommendationsAvailable =
+        SetPrimaryGroupContentTemplateToRecommended_Original &&
+        PrimaryGroupContentPresenter_Original;
+    if (!recommendationsAvailable) {
+        Wh_Log(L"Home Recommendations discovery symbols were not resolved");
+    }
+
     if (!HomeViewControl_HomeElementLoaded_Original &&
-        !HomeViewControl_OnXamlRootChanged_Original) {
+        !HomeViewControl_OnXamlRootChanged_Original &&
+        !recommendationsAvailable) {
         Wh_Log(L"No Home discovery symbol was found");
         return SymbolHookResult::NoSymbolFound;
     }

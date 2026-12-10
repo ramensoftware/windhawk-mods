@@ -2,19 +2,19 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.1.0
+// @version         1.4.0
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Notepad Pro
 
-![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP.png)
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP6.png)
 
 Upgrade the standard Windows Notepad with modern code-editor features while keeping it fast and lightweight.
 
@@ -22,73 +22,199 @@ Upgrade the standard Windows Notepad with modern code-editor features while keep
 
 Adds a clean line-number margin to the left side of the editor.
 
-* `Smart wrapping`: Only displays numbers on the first row of wrapped lines.
-* `Dynamic sizing`: Automatically adjusts its width as your document grows.
-* `Theme-aware`: Seamlessly adapts to light and dark modes in real time.
-* `Editor sync`: Matches your current font, size, zoom level, and display scaling, with highlighting for the active line.
-* `Markers`: Colors the left edge of the gutter next to every line you changed, added, or removed.
-
-## Minimap
-
-Adds a high-level visual overview of your entire file right alongside the scrollbar.
-
-* `Visual preview`: Represents your text as clean, color-coded blocks for easy scanning.
-* `Smooth navigation`: Click anywhere to jump directly to that section, drag the viewport slider, or scroll smoothly with your mouse wheel.
-* `Responsive layout`: Automatically scales with the window size and hides itself when the window becomes too narrow.
-* `Universal support`: Works across all open documents and file types.
+- `Smart wrapping`: Displays numbers only on the first row of wrapped lines.
+- `Markers`: Colors the left edge next to every line you changed, added, or removed.
 
 ## Syntax Highlighting
 
-Automatically brings color and readability to popular programming and data files based on the open file type.
+Brings color and readability to code and data files based on file type.
 
-* `Rich color coding`: Highlights keywords, types, strings, numbers, and directives while keeping plain text and unsaved tabs clean.
-* `Supported languages`: C/C++, C#, Java, JavaScript/TypeScript, Python, JSON. More soon.
-* `Non-destructive`: Purely visual, never alters your underlying files.
-* `Theme-aware`: Uses tailored color palettes that automatically switch between light and dark themes.
-* `Indent guides`: Draws faint vertical lines inside the indentation, one per level, and works out the indent size (tabs, 2, 4 or 8 spaces) from each file.
+- `Rich color coding`: Highlights keywords, types, strings, numbers, and directives while keeping plain text clean.
+- `Supported languages`: C/C++, C#, CSS, Go, HTML, Java, JavaScript/TypeScript, JSON, Python, Rust, XML, and more soon.
+- `Indent guides`: Draws faint vertical lines inside indentation based on each file's indent size.
+- `Saved files only`: Relies on the file extension to detect the language, so unsaved tabs remain plain text.
 
 ## Preview
 
-Shows a live, read-only preview beside the editor for common document and data files. Right-click the tab bar and turn on Preview.
+Shows a read-only preview beside the editor for common document and data files.
 
-* `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
-* `Data files`: Shows CSV and TSV as a table, and JSON, XML, and INI as an expandable tree.
-* `RTF`: Displays the formatted document instead of the raw markup.
-* `Live updates`: Refreshes shortly after you stop typing and follows light and dark themes.
+- `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
+- `Data files`: Displays CSV/TSV as tables and JSON, XML, and INI as expandable trees.
+- `RTF`: Renders formatted documents instead of raw markup.
+- `HTML`: Renders read-only documents via Microsoft Edge WebView2, with remote content and scripts opt-in.
+- `Saved files only`: Uses the file extension to pick the right renderer.
 
-> Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
+## Folder Tree
 
-### More Features Soon
+Adds a collapsible folder sidebar beside the editor.
 
-This mod is under active development, with additional quality-of-life improvements and editor tools planned for future updates.
+- `Open Folder`: Picks any folder and loads it as the expandable root of the tree.
+- `File actions`: Double-click or press Enter to open a file, or right-click for Open and Reveal in File Explorer.
+- `Folder actions`: Expand or collapse folders on demand, or right-click for Refresh Folder and Unload Root Folder.
+
+## Unsaved Changes
+
+Shows your file in a read-only pane beside the editor, highlighting everything changed since the last save.
+
+- `Full-file context`: Displays the entire file rather than isolated diffs, with a status bar counting added and removed lines.
+- `Clear diff colors`: Highlights added lines in green and removed lines in red, with exact character changes in a stronger shade.
+- `Save aware`: Detects when you save the file, updates its baseline to match the new version, and clears the diff highlights and status bar counters.
+- `Single pane view`: Shares space with Preview, so enabling one closes the other.
+- `Saved files only`: Compares against the last saved version Notepad Pro has seen, ignoring edits that were already unsaved when a tab was first opened.
+
+## Minimap
+
+Adds a high-level visual overview of your file alongside the scrollbar.
+
+- `Visual preview`: Represents text as clean, color-coded blocks for quick scanning.
+- `Smooth navigation`: Click to jump, drag the viewport slider, or scroll with the mouse wheel.
+- `Responsive layout`: Scales with the window and hides automatically when too narrow.
+- `Dual display`: Displays on both the editor and the Unsaved Changes pane when enabled.
+
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP2.png)
+
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP3.png)
+
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP5.png)
+
+## Status Bar
+
+Adds optional items to Notepad's status bar.
+
+- `Left group`: Find Matches follows your Find results, Selection reports lines and characters, and Last Action shows the latest activities.
+- `Right group`: Indent shows the indent step and Language the detected file type.
+- `Narrow windows`: Added items drop from the outer end first.
+
+## Shortcuts
+
+Line and selection shortcuts for everyday editing.
+
+- `Basic Editing`: Line deletion, insertion, moving, copying, commenting, selection, indentation, bracket matching, scrolling.
+- `Rich Languages Editing`: Block comments and trailing-whitespace trimming.
+- `Multi-cursor Editing`: Extra carets above, below, or at a Ctrl+Click, all receiving the same typing, Backspace, Delete and Enter.
+
+## Extras
+
+Miscellaneous quality-of-life toggles.
+
+- `Horizontal Scrolling`: Enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held.
+- `Auto-close Pairs`: Types the matching closing character for `(`, `[`, `{`, `"`, and `'`, or surrounds selected text.
+- `Maximize on Open`: Maximizes Notepad windows on first open.
+
+## Live Updates & Theme Sync
+
+Keeps side panes, visuals, and editor elements responsive without manual refreshes.
+
+- `Editor sync`: The gutter matches your font, size, zoom, and display scaling in real time while highlighting the active line.
+- `Dynamic sizing`: The gutter adjusts its width automatically as your document grows, and the folder sidebar remembers its width.
+- `Debounced refreshes`: The Preview and Unsaved Changes update automatically shortly after you stop typing and follow your scroll position (only for Unsaved Changes).
+- `Real-time theming`: The gutter, minimap, syntax colors, and side panes adapt immediately to Windows light and dark modes.
+
+Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- lineNumberSettings:
-  - HighlightStyle: none
-    $name: Current line highlight style
-    $description: Extra styling for the current line number.
-    $options:
-      - none: None
-      - underline: Underline
-      - bold: Bold
-      - both: Underline and bold
-  $name: Line-Number Settings
-  $description: To show the line numbers on Notepad, right-click the Notepad's tab bar and check Line Numbers.
-- minimapSettings:
-  - MinimapOnlyWithScrollbar: false
-    $name: Only show the minimap when the vertical scrollbar appears
-    $description: When enabled, it shows only while the document is long enough to need a vertical scrollbar.
-  - ClickBehavior: line
-    $name: Minimap click behavior
-    $description: What happens when you click (not drag) the minimap. Dragging the slider always scrolls proportionally.
-    $options:
-      - line: Jump to the clicked line
-      - proportional: Jump to the same percentage of the file
-  $name: Minimap Settings
-  $description: To show the minimap on Notepad, right-click the Notepad's tab bar and check Minimap.
+- Editor:
+  - AutoClosePairs: false
+    $name: Auto-close Pairs
+    $description: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
+  $name: Editor Settings
+  $description: Editor behavior settings.
+- PreviewSettings:
+  - HtmlRemoteContent: false
+    $name: HTML Preview Remote Content
+    $description: Lets the HTML preview run page scripts and load http/https resources. While on, each preview build sends requests to the servers the file references, revealing your IP address, when the file was opened, and your WebView2 cookies.
+  $name: Preview Settings
+  $description: Preview behavior settings.
+- Shortcuts:
+  - Enabled: true
+    $name: Shortcuts
+    $description: Controls all Basic Editing, Rich Languages Editing and Multi-cursor Editing shortcuts.
+  - BasicEditing:
+    - DeleteLine: "Ctrl+Shift+K"
+      $name: Delete Line
+      $description: Removes the current line, or every selected line.
+    - CutLine: "Ctrl+X"
+      $name: Cut line (empty selection)
+      $description: Cuts the whole line when nothing is selected; normal cut handles selections.
+    - CopyLine: "Ctrl+C"
+      $name: Copy line (empty selection)
+      $description: Copies the whole line when nothing is selected; normal copy handles selections.
+    - InsertLineBelow: "Ctrl+Enter"
+      $name: Insert Line Below
+      $description: Adds an empty line under the current line and moves the caret to it.
+    - InsertLineAbove: "Ctrl+Shift+Enter"
+      $name: Insert Line Above
+      $description: Adds an empty line above the current line.
+    - MoveLineUp: "Alt+Up"
+      $name: Move Line Up
+      $description: Swaps the current line with the line above it.
+    - MoveLineDown: "Alt+Down"
+      $name: Move Line Down
+      $description: Swaps the current line with the line below it.
+    - CopyLineUp: "Shift+Alt+Up"
+      $name: Copy Line Up
+      $description: Duplicates the current line above itself.
+    - CopyLineDown: "Shift+Alt+Down"
+      $name: Copy Line Down
+      $description: Duplicates the current line below itself.
+    - ToggleLineComment: "Ctrl+/"
+      $name: Toggle Line Comment
+      $description: Adds or removes the line comment marker for the file type.
+    - SelectLine: "Ctrl+L"
+      $name: Select Line
+      $description: Selects the current line together with its line break.
+    - IndentLine: "Ctrl+]"
+      $name: Indent Line
+      $description: Adds four spaces to the start of every selected line.
+    - OutdentLine: "Ctrl+["
+      $name: Outdent Line
+      $description: Removes up to four spaces from the start of every selected line.
+    - JumpToBracket: "Ctrl+Shift+\\"
+      $name: Jump to Matching Bracket
+      $description: Moves the caret to the bracket that matches the one at the caret.
+    - ScrollLineUp: "Ctrl+Up"
+      $name: Scroll Line Up
+      $description: Scrolls the view up by one line without moving the caret.
+    - ScrollLineDown: "Ctrl+Down"
+      $name: Scroll Line Down
+      $description: Scrolls the view down by one line without moving the caret.
+    - GoToLineStart: "Home"
+      $name: Go to Beginning of Line
+      $description: Moves the caret to the start of the current line.
+    - GoToLineEnd: "End"
+      $name: Go to End of Line
+      $description: Moves the caret to the end of the current line.
+    $name: Basic Editing
+    $description: Shortcuts that act on the current line or on the selection.
+  - RichLanguagesEditing:
+    - ToggleBlockComment: "Shift+Alt+A"
+      $name: Toggle Block Comment
+      $description: Wraps the selection in a block comment, or removes the markers.
+    - TrimTrailingWhitespace: "Ctrl+K Ctrl+X"
+      $name: Trim Trailing Whitespace
+      $description: Removes trailing spaces and tabs from the selection or the whole file.
+    $name: Rich Languages Editing
+    $description: Shortcuts that follow the detected file type.
+  - MultiCursorEditing:
+    - InsertCursorAbove: "Ctrl+Alt+Up"
+      $name: Insert Cursor Above
+      $description: Adds a caret on the line above, at the same column.
+    - InsertCursorBelow: "Ctrl+Alt+Down"
+      $name: Insert Cursor Below
+      $description: Adds a caret on the line below, at the same column.
+    - InsertCursorAtClick: false
+      $name: Insert Cursor at Click
+      $description: Ctrl+Click adds a caret at the clicked position, or removes one that is already there.
+    $name: Multi-cursor Editing
+    $description: Extra carets that all receive the same typing and edits.
+  $name: Shortcuts Settings
+  $description: >-
+    Leave a shortcut empty to turn it off.
+
+    Use Ctrl, Shift, Alt or Win with a key, and separate two-step shortcuts such as Ctrl+K Ctrl+X with a space.
 */
 // ==/WindhawkModSettings==
 
@@ -99,6 +225,8 @@ This mod is under active development, with additional quality-of-life improvemen
 #include <richedit.h>
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
+#include <shobjidl.h>
+#include <sddl.h>  // [keep] ConvertSidToStringSidW for the per-user WebView2 profile
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
 #include <d2d1.h>
@@ -115,6 +243,7 @@ This mod is under active development, with additional quality-of-life improvemen
 #include <functional>
 #include <cwctype>  // [keep] include <cwctype> directly
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -123,45 +252,815 @@ This mod is under active development, with additional quality-of-life improvemen
 
 #include <windhawk_utils.h>  // [keep] typed hook / string-setting helpers
 
+#undef GetCurrentTime
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/Microsoft.UI.h>
+#include <winrt/Microsoft.UI.Content.h>
+#include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Xaml.Documents.h>
+#include <winrt/Microsoft.UI.Xaml.Hosting.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <objidl.h>
+#include <oaidl.h>
+#include <eventtoken.h>
+
+struct ICoreWebView2CapturePreviewCompletedHandler;
+struct ICoreWebView2ContainsFullScreenElementChangedEventHandler;
+struct ICoreWebView2WebMessageReceivedEventHandler;
+struct ICoreWebView2DocumentTitleChangedEventHandler;
+struct ICoreWebView2PermissionRequestedEventHandler;
+struct ICoreWebView2Frame;
+struct ICoreWebView2MoveFocusRequestedEventHandler;
+struct ICoreWebView2NavigationStartingEventHandler;
+struct ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler;
+struct ICoreWebView2ContentLoadingEventHandler;
+struct ICoreWebView2PermissionRequestedEventArgs;
+struct ICoreWebView2Deferral;
+struct ICoreWebView2ZoomFactorChangedEventHandler;
+struct ICoreWebView2NavigationStartingEventArgs;
+struct ICoreWebView2NavigationCompletedEventHandler;
+struct ICoreWebView2ScriptDialogOpeningEventHandler;
+struct ICoreWebView2Controller;
+struct ICoreWebView2AcceleratorKeyPressedEventHandler;
+struct ICoreWebView2Environment;
+struct ICoreWebView2FocusChangedEventHandler;
+struct ICoreWebView2DevToolsProtocolEventReceiver;
+struct ICoreWebView2CreateCoreWebView2ControllerCompletedHandler;
+struct ICoreWebView2CallDevToolsProtocolMethodCompletedHandler;
+struct ICoreWebView2ProcessFailedEventHandler;
+struct ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler;
+struct ICoreWebView2NewWindowRequestedEventHandler;
+struct ICoreWebView2NewWindowRequestedEventArgs;
+struct ICoreWebView2WindowFeatures;
+struct ICoreWebView2NewBrowserVersionAvailableEventHandler;
+struct ICoreWebView2WebResourceRequestedEventHandler;
+struct ICoreWebView2WindowCloseRequestedEventHandler;
+struct ICoreWebView2_4;
+struct ICoreWebView2;
+struct ICoreWebView2WebResourceResponse;
+struct ICoreWebView2Settings2;
+struct ICoreWebView2Settings3;
+struct ICoreWebView2Controller2;
+struct ICoreWebView2HttpRequestHeaders;
+struct ICoreWebView2Settings;
+struct ICoreWebView2EnvironmentOptions;
+struct ICoreWebView2FrameNavigationStartingEventHandler;
+struct ICoreWebView2HistoryChangedEventHandler;
+struct ICoreWebView2ExecuteScriptCompletedHandler;
+struct ICoreWebView2WebResourceRequest;
+struct ICoreWebView2SourceChangedEventHandler;
+struct ICoreWebView2WebResourceRequestedEventArgs;
+
+struct ICoreWebView2EnvironmentOptions : IUnknown {};
+struct ICoreWebView2WebResourceResponse : IUnknown {};
+struct ICoreWebView2Frame : IUnknown {};
+
+typedef
+enum COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT
+    {
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG	= 0,
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG	= ( COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG + 1 ) 
+    } 	COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT;
+
+typedef
+enum COREWEBVIEW2_MOVE_FOCUS_REASON
+    {
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC	= 0,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC + 1 ) ,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS	= ( COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT + 1 ) 
+    } 	COREWEBVIEW2_MOVE_FOCUS_REASON;
+
+typedef
+enum COREWEBVIEW2_PERMISSION_KIND
+    {
+        COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION	= 0,
+        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE	= ( COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CAMERA	= ( COREWEBVIEW2_PERMISSION_KIND_MICROPHONE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION	= ( COREWEBVIEW2_PERMISSION_KIND_CAMERA + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS	= ( COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS	= ( COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ	= ( COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS	= ( COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE	= ( COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY	= ( COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS	= ( COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES	= ( COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT	= ( COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES + 1 ) ,
+        COREWEBVIEW2_PERMISSION_KIND_PERSISTENT_STORAGE	= ( COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT + 1 ) 
+    } 	COREWEBVIEW2_PERMISSION_KIND;
+
+typedef
+enum COREWEBVIEW2_PERMISSION_STATE
+    {
+        COREWEBVIEW2_PERMISSION_STATE_DEFAULT	= 0,
+        COREWEBVIEW2_PERMISSION_STATE_ALLOW	= ( COREWEBVIEW2_PERMISSION_STATE_DEFAULT + 1 ) ,
+        COREWEBVIEW2_PERMISSION_STATE_DENY	= ( COREWEBVIEW2_PERMISSION_STATE_ALLOW + 1 ) 
+    } 	COREWEBVIEW2_PERMISSION_STATE;
+
+typedef
+enum COREWEBVIEW2_WEB_RESOURCE_CONTEXT
+    {
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL	= 0,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING + 1 ) ,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER	= ( COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT + 1 ) 
+    } 	COREWEBVIEW2_WEB_RESOURCE_CONTEXT;
+
+typedef struct COREWEBVIEW2_COLOR
+    {
+    BYTE A;
+    BYTE R;
+    BYTE G;
+    BYTE B;
+    } 	COREWEBVIEW2_COLOR;
+
+    MIDL_INTERFACE("76eceacb-0462-4d94-ac83-423a6793775e")
+    ICoreWebView2 : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Settings( 
+            ICoreWebView2Settings **settings) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Source( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Navigate( 
+            LPCWSTR uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE NavigateToString( 
+            LPCWSTR htmlContent) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NavigationStarting( 
+            ICoreWebView2NavigationStartingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NavigationStarting( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ContentLoading( 
+            ICoreWebView2ContentLoadingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ContentLoading( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_SourceChanged( 
+            ICoreWebView2SourceChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_SourceChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_HistoryChanged( 
+            ICoreWebView2HistoryChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_HistoryChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NavigationCompleted( 
+            ICoreWebView2NavigationCompletedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NavigationCompleted( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_FrameNavigationStarting( 
+            ICoreWebView2NavigationStartingEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_FrameNavigationStarting( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_FrameNavigationCompleted( 
+            ICoreWebView2NavigationCompletedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_FrameNavigationCompleted( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ScriptDialogOpening( 
+            ICoreWebView2ScriptDialogOpeningEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ScriptDialogOpening( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_PermissionRequested( 
+            ICoreWebView2PermissionRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_PermissionRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ProcessFailed( 
+            ICoreWebView2ProcessFailedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ProcessFailed( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddScriptToExecuteOnDocumentCreated( 
+            LPCWSTR javaScript,
+            ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveScriptToExecuteOnDocumentCreated( 
+            LPCWSTR id) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE ExecuteScript( 
+            LPCWSTR javaScript,
+            ICoreWebView2ExecuteScriptCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CapturePreview( 
+            COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT imageFormat,
+            IStream *imageStream,
+            ICoreWebView2CapturePreviewCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Reload( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE PostWebMessageAsJson( 
+            LPCWSTR webMessageAsJson) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE PostWebMessageAsString( 
+            LPCWSTR webMessageAsString) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WebMessageReceived( 
+            ICoreWebView2WebMessageReceivedEventHandler *handler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WebMessageReceived( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CallDevToolsProtocolMethod( 
+            LPCWSTR methodName,
+            LPCWSTR parametersAsJson,
+            ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_BrowserProcessId( 
+            UINT32 *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CanGoBack( 
+            BOOL *canGoBack) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CanGoForward( 
+            BOOL *canGoForward) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GoBack( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GoForward( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDevToolsProtocolEventReceiver( 
+            LPCWSTR eventName,
+            ICoreWebView2DevToolsProtocolEventReceiver **receiver) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Stop( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NewWindowRequested( 
+            ICoreWebView2NewWindowRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NewWindowRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_DocumentTitleChanged( 
+            ICoreWebView2DocumentTitleChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_DocumentTitleChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_DocumentTitle( 
+            LPWSTR *title) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddHostObjectToScript( 
+            LPCWSTR name,
+            VARIANT *object) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveHostObjectFromScript( 
+            LPCWSTR name) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE OpenDevToolsWindow( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ContainsFullScreenElementChanged( 
+            ICoreWebView2ContainsFullScreenElementChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ContainsFullScreenElementChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ContainsFullScreenElement( 
+            BOOL *containsFullScreenElement) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WebResourceRequested( 
+            ICoreWebView2WebResourceRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WebResourceRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE AddWebResourceRequestedFilter( 
+            const LPCWSTR uri,
+            const COREWEBVIEW2_WEB_RESOURCE_CONTEXT resourceContext) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE RemoveWebResourceRequestedFilter( 
+            const LPCWSTR uri,
+            const COREWEBVIEW2_WEB_RESOURCE_CONTEXT resourceContext) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_WindowCloseRequested( 
+            ICoreWebView2WindowCloseRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_WindowCloseRequested( 
+            EventRegistrationToken token) = 0;
+        
+    };
+
+    MIDL_INTERFACE("9adbe429-f36d-432b-9ddc-f8881fbd76e3")
+    ICoreWebView2NavigationStartingEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2NavigationStartingEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("d4c185fe-c81c-4989-97af-2d3fa7ab5651")
+    ICoreWebView2NewWindowRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2NewWindowRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("15e1c6a3-c72a-4df3-91d7-d097fbec6bfd")
+    ICoreWebView2PermissionRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2PermissionRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("ab00b74c-15f1-4646-80e8-e76341d25d71")
+    ICoreWebView2WebResourceRequestedEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2 *sender,
+            ICoreWebView2WebResourceRequestedEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("4d00c0d1-9434-4eb6-8078-8697a560334f")
+    ICoreWebView2Controller : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_IsVisible( 
+            BOOL *isVisible) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsVisible( 
+            BOOL isVisible) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Bounds( 
+            RECT *bounds) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Bounds( 
+            RECT bounds) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ZoomFactor( 
+            double *zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_ZoomFactor( 
+            double zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_ZoomFactorChanged( 
+            ICoreWebView2ZoomFactorChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_ZoomFactorChanged( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE SetBoundsAndZoomFactor( 
+            RECT bounds,
+            double zoomFactor) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE MoveFocus( 
+            COREWEBVIEW2_MOVE_FOCUS_REASON reason) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_MoveFocusRequested( 
+            ICoreWebView2MoveFocusRequestedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_MoveFocusRequested( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_GotFocus( 
+            ICoreWebView2FocusChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_GotFocus( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_LostFocus( 
+            ICoreWebView2FocusChangedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_LostFocus( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_AcceleratorKeyPressed( 
+            ICoreWebView2AcceleratorKeyPressedEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_AcceleratorKeyPressed( 
+            EventRegistrationToken token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ParentWindow( 
+            HWND *parentWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_ParentWindow( 
+            HWND parentWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE NotifyParentWindowPositionChanged( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE Close( void) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_CoreWebView2( 
+            ICoreWebView2 **coreWebView2) = 0;
+        
+    };
+
+    MIDL_INTERFACE("c979903e-d4ca-4228-92eb-47ee3fa96eab")
+    ICoreWebView2Controller2 : public ICoreWebView2Controller
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_DefaultBackgroundColor( 
+            COREWEBVIEW2_COLOR *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_DefaultBackgroundColor( 
+            COREWEBVIEW2_COLOR value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d")
+    ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            HRESULT errorCode,
+            ICoreWebView2Environment *result) = 0;
+        
+    };
+
+    MIDL_INTERFACE("b96d755e-0319-4e92-a296-23436f46a1fc")
+    ICoreWebView2Environment : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE CreateCoreWebView2Controller( 
+            HWND parentWindow,
+            ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *handler) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE CreateWebResourceResponse( 
+            IStream *content,
+            int statusCode,
+            LPCWSTR reasonPhrase,
+            LPCWSTR headers,
+            ICoreWebView2WebResourceResponse **response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_BrowserVersionString( 
+            LPWSTR *versionInfo) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE add_NewBrowserVersionAvailable( 
+            ICoreWebView2NewBrowserVersionAvailableEventHandler *eventHandler,
+            EventRegistrationToken *token) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE remove_NewBrowserVersionAvailable( 
+            EventRegistrationToken token) = 0;
+        
+    };
+
+    MIDL_INTERFACE("6c4819f3-c9b7-4260-8127-c9f5bde7f68c")
+    ICoreWebView2CreateCoreWebView2ControllerCompletedHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            HRESULT errorCode,
+            ICoreWebView2Controller *result) = 0;
+        
+    };
+
+    MIDL_INTERFACE("e79908bf-2d5d-4968-83db-263fea2c1da3")
+    ICoreWebView2FrameNavigationStartingEventHandler : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE Invoke( 
+            ICoreWebView2Frame *sender,
+            ICoreWebView2NavigationStartingEventArgs *args) = 0;
+        
+    };
+
+    MIDL_INTERFACE("5b495469-e119-438a-9b18-7604f25f2e49")
+    ICoreWebView2NavigationStartingEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsRedirected( 
+            BOOL *isRedirected) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_RequestHeaders( 
+            ICoreWebView2HttpRequestHeaders **requestHeaders) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Cancel( 
+            BOOL *cancel) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Cancel( 
+            BOOL cancel) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_NavigationId( 
+            UINT64 *navigationId) = 0;
+        
+    };
+
+    MIDL_INTERFACE("34acb11c-fc37-4418-9132-f9c21d1eafb9")
+    ICoreWebView2NewWindowRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_NewWindow( 
+            ICoreWebView2 *newWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_NewWindow( 
+            ICoreWebView2 **newWindow) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Handled( 
+            BOOL handled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Handled( 
+            BOOL *handled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_WindowFeatures( 
+            ICoreWebView2WindowFeatures **value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("973ae2ef-ff18-4894-8fb2-3c758f046810")
+    ICoreWebView2PermissionRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_PermissionKind( 
+            COREWEBVIEW2_PERMISSION_KIND *permissionKind) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsUserInitiated( 
+            BOOL *isUserInitiated) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_State( 
+            COREWEBVIEW2_PERMISSION_STATE *state) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_State( 
+            COREWEBVIEW2_PERMISSION_STATE state) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+    };
+
+    MIDL_INTERFACE("e562e4f0-d7fa-43ac-8d71-c05150499f00")
+    ICoreWebView2Settings : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_IsScriptEnabled( 
+            BOOL *isScriptEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsScriptEnabled( 
+            BOOL isScriptEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsWebMessageEnabled( 
+            BOOL *isWebMessageEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsWebMessageEnabled( 
+            BOOL isWebMessageEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDefaultScriptDialogsEnabled( 
+            BOOL *areDefaultScriptDialogsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDefaultScriptDialogsEnabled( 
+            BOOL areDefaultScriptDialogsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsStatusBarEnabled( 
+            BOOL *isStatusBarEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsStatusBarEnabled( 
+            BOOL isStatusBarEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDevToolsEnabled( 
+            BOOL *areDevToolsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDevToolsEnabled( 
+            BOOL areDevToolsEnabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreDefaultContextMenusEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreDefaultContextMenusEnabled( 
+            BOOL enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_AreHostObjectsAllowed( 
+            BOOL *allowed) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreHostObjectsAllowed( 
+            BOOL allowed) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsZoomControlEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsZoomControlEnabled( 
+            BOOL enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_IsBuiltInErrorPageEnabled( 
+            BOOL *enabled) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_IsBuiltInErrorPageEnabled( 
+            BOOL enabled) = 0;
+        
+    };
+
+    MIDL_INTERFACE("ee9a0f68-f46c-4e32-ac23-ef8cac224d2a")
+    ICoreWebView2Settings2 : public ICoreWebView2Settings
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_UserAgent( 
+            LPWSTR *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_UserAgent( 
+            LPCWSTR value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("fdb5ab74-af33-4854-84f0-0a631deb5eba")
+    ICoreWebView2Settings3 : public ICoreWebView2Settings2
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_AreBrowserAcceleratorKeysEnabled( 
+            BOOL *value) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_AreBrowserAcceleratorKeysEnabled( 
+            BOOL value) = 0;
+        
+    };
+
+    MIDL_INTERFACE("97055cd4-512c-4264-8b5f-e3f446cea6a5")
+    ICoreWebView2WebResourceRequest : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Uri( 
+            LPWSTR *uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Uri( 
+            LPCWSTR uri) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Method( 
+            LPWSTR *method) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Method( 
+            LPCWSTR method) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Content( 
+            IStream **content) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Content( 
+            IStream *content) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Headers( 
+            ICoreWebView2HttpRequestHeaders **headers) = 0;
+        
+    };
+
+    MIDL_INTERFACE("453e667f-12c7-49d4-be6d-ddbe7956f57a")
+    ICoreWebView2WebResourceRequestedEventArgs : public IUnknown
+    {
+    public:
+        virtual HRESULT STDMETHODCALLTYPE get_Request( 
+            ICoreWebView2WebResourceRequest **request) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_Response( 
+            ICoreWebView2WebResourceResponse **response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE put_Response( 
+            ICoreWebView2WebResourceResponse *response) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE GetDeferral( 
+            ICoreWebView2Deferral **deferral) = 0;
+        
+        virtual HRESULT STDMETHODCALLTYPE get_ResourceContext( 
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT *context) = 0;
+        
+    };
+
+
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
-
-// Constants / globals
 
 constexpr WCHAR kGutterClass[] = L"WhNotepadProGutter";
 constexpr WCHAR kMinimapClass[] = L"WhNotepadProMinimap";
 constexpr WCHAR kPropEditor[] = L"WhNotepadPro.Editor";
 constexpr WCHAR kPropTop[] = L"WhNotepadPro.Top";
+constexpr WCHAR kPropNewTop[] = L"WhNotepadPro.NewTop";
 constexpr UINT_PTR kEditSubclassId = 0x4E505245;
 constexpr UINT_PTR kTopSubclassId = 0x4E505254;
-constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;  // [keep] preview rich edit subclass
+constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;
+constexpr UINT_PTR kFdTreeSubclassId = 0x4E505247;
 constexpr UINT kSysCmdId = 0xA1F0;
 constexpr UINT_PTR kTickTimer = 1;
-// [keep] adaptive tick rate instead of a fixed 16 ms timer (see SetTickRate)
+static constexpr UINT_PTR kMcTimer = 0x4D01;
 constexpr UINT kTickFastMs = 16;
 constexpr UINT kTickSlowMs = 250;
 constexpr ULONGLONG kTickGraceMs = 300;
 constexpr ULONGLONG kTickStartMs = 1000;
 constexpr WCHAR kMenuText[] = L"Line Numbers";
+constexpr UINT kSysCmdSyntaxId = 0xA1B0;
+constexpr WCHAR kMenuTextSyntax[] = L"Syntax Highlighting";
 constexpr UINT kSysCmdMinimapId = 0xA1E0;
 constexpr WCHAR kMenuTextMinimap[] = L"Minimap";
 constexpr WCHAR kPreviewClass[] = L"WhNotepadProPreview";
 constexpr UINT kSysCmdPreviewId = 0xA1D0;
 constexpr WCHAR kMenuTextPreview[] = L"Preview";
+constexpr WCHAR kDiffClass[] = L"WhNotepadProDiff";
+constexpr WCHAR kDiffMmClass[] = L"WhNotepadProDiffMinimap";
+constexpr UINT kSysCmdDiffId = 0xA1C0;
+constexpr WCHAR kMenuTextDiff[] = L"Unsaved Changes";
+constexpr UINT kSysCmdIndentId = 0xA200;
+constexpr UINT kSysCmdMarkersId = 0xA210;
+constexpr UINT kSysCmdHlNoneId = 0xA220;
+constexpr UINT kSysCmdHlUnderlineId = 0xA230;
+constexpr UINT kSysCmdHlBoldId = 0xA240;
+constexpr UINT kSysCmdHlBothId = 0xA250;
+constexpr UINT kSysCmdMmBarId = 0xA260;
+constexpr UINT kSysCmdMmLineId = 0xA270;
+constexpr UINT kSysCmdMmPercentId = 0xA280;
+constexpr UINT kSysCmdPaneMmId = 0xA290;
+constexpr UINT kSysCmdPanePvId = 0xA2A0;
+constexpr UINT kSysCmdDfFollowId = 0xA2B0;
+constexpr UINT kSysCmdDfOnlyId = 0xA2C0;
+constexpr UINT kSysCmdSbId = 0xA300;
+constexpr UINT kSysCmdHScrollId = 0xA400;
+constexpr UINT kSysCmdMaximizeId = 0xA410;
+constexpr UINT kSysCmdFolderOpenId = 0xA500;
+constexpr UINT kSysCmdFolderTreeId = 0xA510;
+constexpr WCHAR kMenuTextOpenFolder[] = L"Open Folder...";
+constexpr WCHAR kMenuTextFolderTree[] = L"Folder Tree";
+constexpr WCHAR kFolderClass[] = L"WhNotepadProFolder";
+constexpr COLORREF kFolderDarkBg = RGB(0x20, 0x20, 0x20);
+constexpr COLORREF kFolderLightBg = RGB(0xE8, 0xE8, 0xE8);
 
-// Fallback editor background, used when sampling it from the screen fails.
+constexpr ULONGLONG kDfSettleMs = 500;
+
 constexpr COLORREF kEditorGuessDark = RGB(0x27, 0x27, 0x27);
 constexpr COLORREF kEditorGuessLight = RGB(0xF9, 0xF9, 0xF9);
 
-// Change markers
 constexpr size_t kMkMaxChars = 2000000;
 constexpr int kMkBarDip = 3;
 constexpr int kMkStripDip = 6;
-// The marker baseline follows the document for this long while it loads, unless the user edits.
+
 constexpr ULONGLONG kMkFollowMs = 1500;
 
-// Minimap tuning
 constexpr double kMmWidthRatio = 0.10;
 constexpr int kMmMinDip = 60;
 constexpr int kMmMaxDip = 160;
@@ -183,29 +1082,68 @@ constexpr Palette kLight = {RGB(0xF8, 0xF8, 0xF8), RGB(0x8A, 0x8A, 0x8A),
 std::atomic<bool> g_enabled{true};
 std::atomic<bool> g_minimapEnabled{true};
 std::atomic<bool> g_previewEnabled{false};
+std::atomic<bool> g_diffEnabled{false};
 std::atomic<bool> g_mmOnlyScroll{false};
 std::atomic<bool> g_mmClickLine{true};
+std::atomic<bool> g_mmBeforePreview{true};
+std::atomic<bool> g_dfFollow{true};
+std::atomic<bool> g_dfDiffOnly{false};
+std::atomic<bool> g_hScroll{true};
+std::atomic<bool> g_autoPairs{false};
+std::atomic<bool> g_scEnabled{true};
+std::atomic<bool> g_mcClick{false};
+std::atomic<bool> g_maximizeOnOpen{false};
 std::atomic<int> g_themeEpoch{0};
 std::atomic<int> g_highlightStyle{0};
+std::atomic<bool> g_indentEnabled{true};
+std::atomic<bool> g_markersEnabled{true};
+std::atomic<bool> g_folderEnabled{false};
+std::atomic<int> g_folderWidth{220};
+std::atomic<bool> g_folderClassOk{false};
+std::mutex g_folderMu;
+std::wstring g_folderRoot;
+std::unordered_set<std::wstring> g_folderOpen;
+std::atomic<int> g_folderOpenGen{1};
+constexpr int kSbLineColumn = 1;
+constexpr int kSbCharacters = 2;
+constexpr int kSbFormatting = 4;
+constexpr int kSbZoom = 8;
+constexpr int kSbEol = 16;
+constexpr int kSbEncoding = 32;
+constexpr int kSbUnsavedChanges = 64;
+constexpr int kSbAll = 127;
+constexpr int kSbProFind = 1;
+constexpr int kSbProSelection = 2;
+constexpr int kSbProActivity = 4;
+constexpr int kSbProIndent = 8;
+constexpr int kSbProLanguage = 16;
+constexpr int kSbProAll = 31;
+std::atomic<int> g_sbShown{kSbAll};
+std::atomic<int> g_sbPro{0};
+std::atomic<bool> g_syntaxEnabled{true};
+std::atomic<int> g_syntaxEpoch{0};
 std::atomic<bool> g_unloading{false};
 UINT g_runMsg = 0;
+UINT g_xamlMsg = 0;
+std::mutex g_statusMu;
+std::unordered_map<HWND, HWND> g_statusEdits;
 
 // [keep] classes use the mod's own module; windows are skipped if registration failed
 HINSTANCE g_hInst = nullptr;
 std::atomic<bool> g_gutterClassOk{false};
 std::atomic<bool> g_minimapClassOk{false};
 std::atomic<bool> g_previewClassOk{false};
+std::atomic<bool> g_diffClassOk{false};
+std::atomic<bool> g_diffMmClassOk{false};
 
 std::mutex g_mutex;
 
-// Cache of paragraph breaks before a character index.
 struct CrCache {
     bool valid = false;
     LONG pos = 0;
     LONG count = 0;
 };
 
-// One measured visual row (client pixels).
 struct SnapRow {
     LONG idx;
     LONG end;
@@ -213,7 +1151,6 @@ struct SnapRow {
     int x;
 };
 
-// Last painted minimap state, so it repaints only on visible changes.
 struct MmSig {
     double top = 0, view = 0;
     LONG nLines = 0;
@@ -227,7 +1164,6 @@ static bool SigSame(const MmSig& a, const MmSig& b) {
            a.w == b.w && a.h == b.h && a.dark == b.dark && a.hot == b.hot;
 }
 
-// Indent guides: what to draw for the rows around the viewport (client pixels).
 struct GuideRow {
     int y;
     int h;
@@ -254,7 +1190,6 @@ struct GuideModel {
     int themeEpoch = -1;
 };
 
-// Preview pane content: tree nodes (JSON, XML, INI), table rows (CSV) and link ranges (Markdown).
 struct PvNode {
     std::wstring text;
     std::vector<int> kids;
@@ -266,20 +1201,100 @@ struct PvLink {
     std::wstring url;
 };
 
-// A clickable <details> summary line: character range [a, b) and the block id.
 struct PvToggle {
     LONG a, b;
     int id;
 };
 
+struct DfRow {
+    uint8_t kind = 0;
+    std::wstring text;
+    std::vector<std::pair<int, int>> words;
+    size_t off = 0;
+    bool base = false;
+    int lrow = 0;
+    int num = 0;
+    bool cont = false;
+};
+
+struct DfData {
+    HWND view = nullptr;
+    std::vector<DfRow> rows;
+    std::vector<DfRow> logRows;
+    std::vector<int> logSrc;
+    int wrapCols = 0;
+    unsigned long long edKey = 0;
+    ULONGLONG wrapAt = 0;
+    std::vector<int> srcRow;
+    std::vector<size_t> srcStart;
+    int added = 0, removed = 0;
+    int msg = 0;
+    int maxCols = 0;
+    int maxW = 0;
+    int top = 0, xOff = 0;
+    int wheel = 0, hwheel = 0;
+    int rowH = 0, charW = 0, gutW = 0, numW = 0;
+    int page = 1;
+    int yOff = 0;
+    int syncLine = -1;
+    int syncY = INT_MIN;
+    int syncX = INT_MIN;
+    bool xManual = false;
+    std::vector<uint8_t> curCls;
+};
+
 struct PvData {
     HWND rich = nullptr, list = nullptr, tree = nullptr;
+    DfData df;
     std::vector<PvNode> nodes;
     std::vector<int> roots;
     std::vector<std::vector<std::wstring>> rows;
     std::vector<PvLink> links;
     std::unordered_set<int> flip;
     std::vector<PvToggle> toggles;
+};
+
+// [keep] remote opt-in flag, live COM object count, loader DLLs freed only after the wait
+static std::atomic<bool> g_wv2Remote{false};
+static std::atomic<int> g_wv2RemoteEpoch{0};
+static std::atomic<LONG> g_wv2Live{0};
+static std::vector<HMODULE> g_wv2Loaders;
+static std::mutex g_wv2LoaderMu;
+static void Wv2FreeLoader(HMODULE m) {
+    if (!m) return;
+    if (g_unloading.load()) {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        g_wv2Loaders.push_back(m);
+    } else {
+        FreeLibrary(m);
+    }
+}
+
+struct Wv2State {
+    std::atomic<bool> dead{false};
+    HWND host = nullptr;
+    bool envStarted = false;
+    bool ctrlStarted = false;
+    bool ready = false;
+    bool failed = false;
+    bool dark = false;
+    bool authored = false;
+    std::wstring error;
+    std::vector<uint8_t> bytes;
+    HMODULE loader = nullptr;
+    ICoreWebView2Environment* env = nullptr;
+    ICoreWebView2Controller* ctrl = nullptr;
+    ICoreWebView2* web = nullptr;
+    EventRegistrationToken tokNav{}, tokFrame{}, tokNew{}, tokPerm{}, tokRes{}, tokDl{};
+    ~Wv2State() {
+        if (web) web->Release();
+        if (ctrl) {
+            ctrl->Close();
+            ctrl->Release();
+        }
+        if (env) env->Release();
+        Wv2FreeLoader(loader);
+    }
 };
 
 struct EditorCtx {
@@ -307,6 +1322,9 @@ struct EditorCtx {
 
     bool textDirty = true;
     LONG textLen = -1, lineCount = -1;
+    LONG liveLen = 0, liveLines = 0;
+    int zeroRun = 0;
+    ULONGLONG sampleAt = 0;
     ULONGLONG lastChangeTick = 0;
     LONG totalLogical = 1;
     CrCache viewCache, caretCache;
@@ -318,11 +1336,12 @@ struct EditorCtx {
     int sW = 0, sH = 0;
     RECT lastPlacement = {};
 
-    // Syntax highlighting
     DWORD uiThread = 0;
     bool shown = false;
     int lang = -2;
     int synTick = 0;
+    int synEpochSeen = -1;
+    int dfModeSeen = -1;
     bool docStale = true;
     std::wstring docText;
     std::vector<uint8_t> cls;
@@ -331,7 +1350,26 @@ struct EditorCtx {
     double baseOff = 0;
     bool offValid = false;
 
-    // Minimap
+    HWND sbVert = nullptr, sbHorz = nullptr;
+    int sbT = 0, sbRight = 0;
+    bool sbMoved = false;
+    int sbShrink = 0;
+    int sbOff = 0;
+    bool sbOffOk = false;
+    ULONGLONG sbSettleAt = 0;
+    int sbDip = 0;
+    ULONGLONG sbAgain = 0;
+    bool wrapGap = false;
+    bool wrapOn = false;
+    int sbSetW = 0;
+    int sbSetL = 0;
+    int sbLShift = 0;
+
+    int hMaxX = -1;
+    int hMaxW = 0;
+    LONG hMaxLen = -1;
+    ULONGLONG hMaxAt = 0;
+
     HWND minimap = nullptr;
     bool mmActive = false;
     int mmW = 0;
@@ -351,8 +1389,11 @@ struct EditorCtx {
     MmSig mmSig;
     bool inMsg = false;
     int settle = 0;
+    std::vector<LONG> mc;
+    UINT mcBlinkMs = 0;
+    bool mcBlinkOn = true;
+    bool mcCaretHidden = false;
 
-    // Change markers
     bool numsShown = true;
     bool mkOn = false;
     bool mkNameOk = false;
@@ -377,7 +1418,6 @@ struct EditorCtx {
     uint64_t snapHash = 0;
     int docRetry = 0;
 
-    // Syntax tracking, independent of the gutter
     LONG synLen = -1, synLines = -1;
     LONG docSynLen = -2;
     ULONGLONG synChangeTick = 0;
@@ -404,30 +1444,75 @@ struct EditorCtx {
     int edBgKey = -1;
     int mkOff = 0;
 
-    // Preview pane
     HWND preview = nullptr;
     bool pvActive = false;
     bool pvDark = false;
     bool pvKeep = false;
     int pvW = 0, pvKind = 0;
     unsigned pvRev = ~0u;
+    int wv2RemoteSeen = 0;
     ULONGLONG pvDue = 0;
     RECT pvPlacement = {};
     std::wstring pvName, pvText;
+
+    std::wstring dfBase;
+    std::vector<uint64_t> dfBaseHash;
+    std::vector<uint8_t> dfBaseCls;
+    int dfBaseClsLang = -3;
+    bool pvDiffMode = false;
+    HWND dfMm = nullptr;
+    RECT dfMmPlacement{};
+    bool dfMmDrag = false;
+    int dfMmGrab = 0;
+    int pvGap = 0;
+    bool dfHave = false;
+    unsigned dfBaseRev = ~0u;
+    unsigned dfCleanRev = ~0u;
+    ULONGLONG dfCleanSince = 0;
     HFONT pvFont = nullptr;
     int pvFontPx = 0;
     WCHAR pvFace[LF_FACESIZE] = {};
     PvData pv;
+    std::shared_ptr<Wv2State> wv2;
+
+    HWND folder = nullptr;
+    void* fdData = nullptr;
+    int fdW = 0;
+    int fdHeal = 0;
+    ULONGLONG fdTopAt = 0;
+    RECT fdPlacement = {};
+    std::wstring fdRoot;
+
+    std::wstring actText, indentText, langText, matchText;
+    ULONGLONG actUntil = 0, undoAt = 0;
+    bool wasDirty = false;
+    bool cleanKnown = false;
+    uint64_t cleanHash = 0;
+    LONG cleanLen = -1;
+    bool selUser = false, sbMatch = false;
+    ULONGLONG selProgUntil = 0;
+    unsigned indentRev = ~0u, matchRev = ~0u;
+    DWORD matchS = 0, matchE = 0;
+    DWORD selSeenS = 0, selSeenE = 0;
+    int langTextFor = -3;
+    int scPend = -1;
+    ULONGLONG scPendUntil = 0;
+    ULONGLONG scSwallow = 0;
 };
 
 struct TopCtx {
     HWND hwnd = nullptr;
+    bool iconic = false;
+    HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr, more = nullptr;
+    HMENU sc = nullptr;
 };
 
 std::vector<EditorCtx*> g_editors;
 std::vector<TopCtx*> g_tops;
 
-// Helpers
+// [keep] per-thread WH_KEYBOARD hooks (one per editor thread) instead of system-wide LL hooks
+static std::vector<std::pair<DWORD, HHOOK>> g_kbHooks;
+static std::mutex g_kbMutex;
 
 struct RunParam {
     void (*proc)(void*);
@@ -445,7 +1530,6 @@ static LRESULT CALLBACK RunHookProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-// Runs proc on the window's owning thread.
 static bool RunFromWindowThread(HWND hwnd, void (*proc)(void*), void* arg) {
     DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
     if (!tid) return false;
@@ -475,7 +1559,6 @@ static int CountDigits(LONG n) {
 }
 
 static bool SystemAppsUseDark() {
-    // uxtheme ordinal 132 = ShouldAppsUseDarkMode (undocumented).
     HMODULE ux = GetModuleHandleW(L"uxtheme.dll");
     if (ux) {
         using Fn = bool(WINAPI*)();
@@ -489,7 +1572,6 @@ static bool SystemAppsUseDark() {
     return v == 0;
 }
 
-// Dark-mode order: window's dark attribute, editor text color, then the system apps theme.
 static bool IsDarkTheme(EditorCtx* c, bool textKnown, COLORREF text) {  // [keep] shared by GuideDark
     HWND top = GetAncestor(c->edit, GA_ROOT);
     BOOL dwmDark = FALSE;
@@ -508,9 +1590,6 @@ static bool IsDarkTheme(EditorCtx* c) {
     return IsDarkTheme(c, c->textColorKnown, c->textColor);
 }
 
-// Editor queries
-
-// Caret/char position in client coordinates, for both RichEdit and Edit return styles.
 static bool PosFromChar(HWND edit, LONG idx, POINT* out) {
     POINTL pt = {LONG_MIN, LONG_MIN};
     LRESULT r = SendMessageW(edit, EM_POSFROMCHAR, (WPARAM)&pt, idx);
@@ -525,11 +1604,6 @@ static bool PosFromChar(HWND edit, LONG idx, POINT* out) {
     return true;
 }
 
-static bool IsBreakChar(WCHAR ch) {
-    return ch == L'\r' || ch == L'\n' || ch == 0x2029;
-}
-
-// A row starts a new paragraph if the previous row ended with a break, inferred from geometry.
 static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
     LONG pidx = (LONG)SendMessageW(edit, EM_LINEINDEX, v - 1, 0);
     if (pidx < 0) return true;
@@ -538,7 +1612,6 @@ static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
     return idx > pidx + plen;
 }
 
-// Paragraph breaks in [from, to), counted from row geometry.
 static LONG CountBreaksRows(HWND edit, LONG from, LONG to) {
     LONG lines = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
     LONG v = (LONG)SendMessageW(edit, EM_LINEFROMCHAR, from, 0);
@@ -560,16 +1633,32 @@ static LONG CountBreaks(EditorCtx* c, LONG from, LONG to) {
 static LONG MmLineOf(const EditorCtx* c, LONG idx);
 static void BuildMmLines(EditorCtx* c);
 
-static bool LineModelUsable(EditorCtx* c) {
-    if (!c->docOk || c->docStale) return false;
+// [keep] a zero size sample during a wrap relayout is transient; confirm it before the layout trusts it
+static void SampleDoc(EditorCtx* c) {
+    ULONGLONG now = GetTickCount64();
+    if (c->sampleAt == now) return;
+    c->sampleAt = now;
     GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
     LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    if (c->docSynLen != len) return false;
+    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    if (len > 0) {
+        c->liveLen = len;
+        if (lines > 0) c->liveLines = lines;
+        c->zeroRun = 0;
+        return;
+    }
+    if (c->liveLen > 0 && ++c->zeroRun < 3) return;
+    c->liveLen = 0;
+    c->liveLines = std::max<LONG>(lines, 0);
+}
+
+static bool LineModelUsable(EditorCtx* c) {
+    if (!c->docOk || c->docStale) return false;
+    if (c->docSynLen != c->liveLen) return false;
     if (c->mmBuiltRev != c->docRev) BuildMmLines(c);
     return !c->mmStart.empty();
 }
 
-// Paragraph breaks in [0, idx), walking from the cached anchor.
 static LONG BreaksBefore(EditorCtx* c, CrCache& cache, LONG idx) {
     if (LineModelUsable(c)) {  // [keep] one lookup instead of walking rows
         LONG line = MmLineOf(c, idx);
@@ -595,9 +1684,6 @@ static LONG BreaksBefore(EditorCtx* c, CrCache& cache, LONG idx) {
     return result;
 }
 
-// Font / metrics
-
-// Mirrors the editor's font (face, size, zoom, DPI); returns true if changed.
 static bool UpdateFont(EditorCtx* c) {
     CHARFORMAT2W cf{};
     cf.cbSize = sizeof(cf);
@@ -655,8 +1741,6 @@ static int MeasureGutterWidth(EditorCtx* c, int digits) {
     return sz.cx + MulDiv(8, dpi, 96) + MulDiv(10, dpi, 96);
 }
 
-// Layout: reserve space inside the editor and place the gutter on top
-
 static bool InsetHonored(EditorCtx* c, int minX) {
     POINT sp{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
@@ -674,25 +1758,37 @@ static void ApplyRect(EditorCtx* c, int leftInset, int rightInset) {
     SendMessageW(c->edit, EM_SETRECT, 0, (LPARAM)&r);
 }
 
-// Repaint everything: stale pixels can linger in the new margin.
 static void ForceEditorRedraw(EditorCtx* c) {
     RedrawWindow(c->edit, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW);
 }
 
-// Right inset = minimap + preview pane (when on).
 static int RightInset(EditorCtx* c) {
-    return (c->mmActive ? c->mmW : 0) + (c->pvActive ? c->pvW : 0);
+    int dpi = (int)GetDpiForWindow(c->edit);
+    int gap = c->wrapGap && c->mmActive ? MulDiv(10, dpi > 0 ? dpi : 96, 96) : 0;
+    return gap + (c->mmActive ? c->mmW : 0) + (c->pvActive ? c->pvW : 0) +
+           (c->pvActive && c->pvDiffMode && c->mmActive ? c->mmW : 0);
 }
 
-// Left inset = gutter, right inset = RightInset.
+static int LeftInset(EditorCtx* c) {
+    return c->fdW + (c->active ? c->gutterW : 0);
+}
+
+static int EditorTextWidth(EditorCtx* c) {
+    RECT er;
+    if (!GetClientRect(c->edit, &er)) return 0;
+    int origLeft = (int)LOWORD(c->origMargins);
+    int origRight = (int)HIWORD(c->origMargins);
+    int left = LeftInset(c);
+    return (int)er.right - (origLeft + left) - (origRight + RightInset(c));
+}
+
 static void ApplyInset(EditorCtx* c) {
     int origLeft = (int)LOWORD(c->origMargins);
     int origRight = (int)HIWORD(c->origMargins);
-    int left = c->active ? c->gutterW : 0;
+    int left = LeftInset(c);
     int right = RightInset(c);
     if (c->rectFallback) {
-        // Fallback for builds that ignore EM_SETMARGINS: use the formatting rect.
         SendMessageW(c->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
                      MAKELPARAM(origLeft, origRight));
         ApplyRect(c, left, right);
@@ -710,7 +1806,7 @@ static void Reposition(EditorCtx* c) {
     GetClientRect(c->edit, &cr);
     POINT p{0, 0};
     MapWindowPoints(c->edit, parent, &p, 1);
-    RECT want = {p.x, p.y, p.x + c->gutterW, p.y + cr.bottom};
+    RECT want = {p.x + c->fdW, p.y, p.x + c->fdW + c->gutterW, p.y + cr.bottom};
     bool visible = IsWindowVisible(c->gutter);
     if (visible && EqualRect(&want, &c->lastPlacement)) return;
     c->lastPlacement = want;
@@ -719,12 +1815,10 @@ static void Reposition(EditorCtx* c) {
     c->sigValid = false;
 }
 
-// Remembers the editor's margins and skips painting under our windows; shared by gutter and minimap.
 static void CaptureOriginals(EditorCtx* c) {
     if (c->captured) return;
     LONG_PTR st = GetWindowLongPtrW(c->edit, GWL_STYLE);
     if (!(st & WS_CLIPSIBLINGS)) {
-        // Lets the editor skip painting under the gutter / minimap.
         SetWindowLongPtrW(c->edit, GWL_STYLE, st | WS_CLIPSIBLINGS);
         c->addedClipSiblings = true;
     }
@@ -732,9 +1826,8 @@ static void CaptureOriginals(EditorCtx* c) {
     c->captured = true;
 }
 
-// Re-applies margins for the remaining feature, or restores the editor's original layout.
 static void ReleaseOrReapply(EditorCtx* c) {
-    if (c->active || c->mmActive || c->pvActive) {
+    if (c->active || c->mmActive || c->pvActive || c->fdW) {
         ApplyInset(c);
         return;
     }
@@ -768,7 +1861,7 @@ static void Deactivate(EditorCtx* c) {
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Syntax highlighting (1/2): language detection, lexer, document snapshot
+// Syntax Highlighting
 
 enum SynClass : uint8_t {
     kcDefault,
@@ -779,7 +1872,6 @@ enum SynClass : uint8_t {
     kcNumber,
     kcPreproc,
     kcConst,
-    // Java-only classes, one per scope group in the Java grammar.
     kcDeclKeyword,
     kcControl,
     kcModifier,
@@ -815,7 +1907,12 @@ enum LangFlags {
     fJson = 8,
     fJs = 16,
     fTs = 32,
-    fPython = 64
+    fPython = 64,
+    fXml = 128,
+    fCss = 256,
+    fHtml = 512,
+    fRust = 1024,
+    fGo = 2048
 };
 
 struct LangCfg {
@@ -836,26 +1933,20 @@ static void BuildSet(std::unordered_set<std::wstring_view>& s, const WCHAR* list
 
 static std::vector<LangCfg> BuildLangs() {
     std::vector<LangCfg> v;
-    // 0: C / C++ (its word tables live in TokenizeCpp, which scans it)
     v.push_back({L"c h cpp cc cxx c++ hpp hh hxx h++ ino cu cuh", fCpp});
-
-    // 1: Java (its word tables live in TokenizeJava, which scans it)
     v.push_back({L"java", fJava});
-
-    // 2: C# (its word tables live in TokenizeCsharp, which scans it)
     v.push_back({L"cs csx", fCSharp});
-
-    // 3: JavaScript
     v.push_back({L"js jsx mjs cjs", fJs});
-
-    // 4: TypeScript
     v.push_back({L"ts tsx mts cts", fTs});
-
-    // 5: Python
     v.push_back({L"py pyw pyi", fPython});
-
-    // 6: JSON
     v.push_back({L"json jsonc", fJson});
+    v.push_back({L"xml xaml svg xsl xslt xsd wsdl rss opml plist csproj vbproj fsproj vcxproj "
+                 L"props targets resx nuspec config drawio",
+                 fXml});
+    v.push_back({L"css", fCss});
+    v.push_back({L"html htm xhtml", fHtml});
+    v.push_back({L"rs", fRust});
+    v.push_back({L"go", fGo});
     return v;
 }
 
@@ -875,7 +1966,7 @@ static bool IsDigitCh(WCHAR c) {
     return c >= L'0' && c <= L'9';
 }
 
-// Java
+// Java Highlighting
 
 struct JavaWords {
     std::unordered_set<std::wstring_view> decl, control, modifiers, primitive, literal, other;
@@ -1516,7 +2607,7 @@ static void TokenizeJava(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// C / C++
+// C / C++ Highlighting
 
 struct CppWords {
     std::unordered_set<std::wstring_view> control, decl, modifier, primitive, type, literal,
@@ -1942,7 +3033,7 @@ static void TokenizeCpp(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// C#
+// C# Highlighting
 
 struct CSharpWords {
     std::unordered_set<std::wstring_view> control, decl, accessor, modifier, primitive, type,
@@ -2601,7 +3692,7 @@ static void TokenizeCsharp(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// JSON
+// JSON Highlighting
 
 static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
     const size_t n = t.size();
@@ -2718,7 +3809,7 @@ static void TokenizeJson(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// JavaScript / TypeScript
+// JavaScript / TypeScript Highlighting
 
 struct JsWords {
     std::unordered_set<std::wstring_view> control, decl, modifier, accessor, literal, language,
@@ -3169,7 +4260,7 @@ static void TokenizeJs(const std::wstring& t, std::vector<uint8_t>& cls, bool ts
     }
 }
 
-// Python
+// Python Highlighting
 
 struct PyWords {
     std::unordered_set<std::wstring_view> keyword, operatorWord, builtinFunc, builtinType,
@@ -3544,18 +4635,998 @@ static void TokenizePython(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// Classifies every character (multi-line comments/strings too) so the draw hook only looks classes up.
+// XML Highlighting
+
+static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto nameCh = [](WCHAR c) {
+        return IsIdPart(c) || c == L':' || c == L'.' || c == L'-';
+    };
+    auto at = [&](size_t p, const WCHAR* s) {
+        const size_t m = wcslen(s);
+        return p + m <= n && t.compare(p, m, s) == 0;
+    };
+    auto entity = [&](size_t q, size_t* end) {
+        size_t e = q + 1;
+        const size_t s = e;
+        if (e < n && t[e] == L'#') {
+            e++;
+            const bool hex = e < n && (t[e] == L'x' || t[e] == L'X');
+            if (hex) e++;
+            const size_t d = e;
+            while (e < n && (hex ? iswxdigit((wint_t)t[e]) != 0 : IsDigitCh(t[e]))) e++;
+            if (e == d) return false;
+        } else {
+            while (e < n && IsIdPart(t[e])) e++;
+            if (e == s) return false;
+        }
+        if (e >= n || t[e] != L';') return false;
+        *end = e + 1;
+        return true;
+    };
+    auto refs = [&](size_t a, size_t b) {
+        for (size_t q = a; q < b; q++) {
+            size_t e = 0;
+            if (t[q] != L'&' || !entity(q, &e)) continue;
+            if (e > b) e = b;
+            fill(q, e, kcConst);
+            q = e - 1;
+        }
+    };
+    auto quar = [&](size_t p) {
+        const WCHAR q0 = t[p];
+        size_t e = p + 1;
+        while (e < n) {
+            const WCHAR d = t[e];
+            if (d == q0) {
+                e++;
+                break;
+            }
+            if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
+            e++;
+        }
+        fill(p, e, kcString);
+        fill(p, p + 1, kcStringQuote);
+        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
+        if (last != e) fill(last, e, kcStringQuote);
+        refs(p + 1, last);
+        return e;
+    };
+    auto attrs = [&](size_t p, bool pi) {
+        while (p < n) {
+            const WCHAR c = t[p];
+            if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
+                p++;
+                continue;
+            }
+            if (c == L'>' || (c == L'/' && p + 1 < n && t[p + 1] == L'>') ||
+                (c == L'?' && p + 1 < n && t[p + 1] == L'>'))
+                return p + 1;
+            if (c == L'=') {
+                fill(p, p + 1, kcSeparator);
+                p++;
+                continue;
+            }
+            const size_t s = p;
+            while (p < n && nameCh(t[p])) p++;
+            if (p == s) {
+                p++;
+                continue;
+            }
+            fill(s, p, kcParam);
+            size_t q = p;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            if (q >= n) break;
+            if (t[q] != L'=') continue;
+            fill(q, q + 1, kcSeparator);
+            q++;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            if (q < n && (t[q] == L'"' || t[q] == L'\'')) {
+                p = quar(q);
+                continue;
+            }
+            const size_t v = q;
+            while (q < n && t[q] != L'>' && t[q] != L'<' && t[q] != L' ' && t[q] != L'\t' &&
+                   t[q] != L'\r' && t[q] != L'\n' && !(t[q] == L'/' && q + 1 < n && t[q + 1] == L'>'))
+                q++;
+            if (q > v) {
+                fill(v, q, kcString);
+                refs(v, q);
+            }
+            p = q > v ? q : q + 1;
+        }
+        return p;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'&') {
+            size_t e = 0;
+            if (entity(i, &e)) {
+                fill(i, e, kcConst);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c != L'<') {
+            i++;
+            continue;
+        }
+        if (at(i, L"<!--")) {
+            size_t e = t.find(L"-->", i + 4);
+            e = (e == std::wstring::npos) ? n : e + 3;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (at(i, L"<![CDATA[")) {
+            size_t e = t.find(L"]]>", i + 9);
+            fill(i + 9, e == std::wstring::npos ? n : e, kcTextBlock);
+            i = e == std::wstring::npos ? n : e + 3;
+            continue;
+        }
+        if (at(i, L"<!")) {
+            size_t p = i + 2;
+            const size_t s = p;
+            while (p < n && nameCh(t[p])) p++;
+            fill(s, p, kcPreproc);
+            int depth = 0;
+            while (p < n) {
+                const WCHAR d = t[p];
+                if (d == L'"' || d == L'\'') {
+                    p = quar(p);
+                    continue;
+                }
+                if (at(p, L"<!--")) {
+                    size_t e = t.find(L"-->", p + 4);
+                    e = (e == std::wstring::npos) ? n : e + 3;
+                    fill(p, e, kcComment);
+                    p = e;
+                    continue;
+                }
+                if (d == L'[') {
+                    depth++;
+                } else if (d == L']') {
+                    if (depth > 0) depth--;
+                } else if (d == L'>' && depth == 0) {
+                    p++;
+                    break;
+                }
+                p++;
+            }
+            i = p;
+            continue;
+        }
+        const bool pi = i + 1 < n && t[i + 1] == L'?';
+        size_t p = i + 1 + (pi ? 1 : 0);
+        if (!pi && p < n && t[p] == L'/') p++;
+        const size_t s = p;
+        while (p < n && nameCh(t[p])) p++;
+        if (p == s) {
+            i++;
+            continue;
+        }
+        const std::wstring_view nm(t.data() + s, p - s);
+        fill(s, p, (pi && (JwIs(nm, L"xml") || JwIs(nm, L"xml-model") || JwIs(nm, L"xml-stylesheet")))
+                       ? kcPreproc
+                       : kcKey);
+        i = attrs(p, pi);
+    }
+}
+
+// HTML Highlighting
+
+static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls);
+static void TokenizeJs(const std::wstring& t, std::vector<uint8_t>& cls, bool ts);
+
+static void TokenizeHtml(const std::wstring& t, std::vector<uint8_t>& cls) {
+    TokenizeXml(t, cls);
+
+    const size_t n = t.size();
+    size_t i = 0;
+    while (i < n) {
+        if (t[i] != L'<') { i++; continue; }
+        size_t p = i + 1;
+        if (p < n && (t[p] == L'/' || t[p] == L'!')) { i++; continue; }
+        while (p < n && (t[p] == L' ' || t[p] == L'\t' || t[p] == L'\r' || t[p] == L'\n')) p++;
+        size_t nameStart = p;
+        while (p < n && IsIdPart(t[p])) p++;
+        if (p == nameStart) { i++; continue; }
+        std::wstring name(t.data() + nameStart, p - nameStart);
+        std::wstring low = name;
+        for (WCHAR& c : low) if (c >= L'A' && c <= L'Z') c = (WCHAR)(c + 32);
+        bool isStyle = (low == L"style");
+        bool isScript = (low == L"script");
+        if (!isStyle && !isScript) { i++; continue; }
+        size_t gt = t.find(L'>', p);
+        if (gt == std::wstring::npos) break;
+        size_t contentStart = gt + 1;
+        std::wstring closeTag = isStyle ? L"</style>" : L"</script>";
+        size_t closePos = std::wstring::npos;
+        for (size_t q = contentStart; q + closeTag.size() <= n; q++) {
+            size_t k = 0;
+            for (; k < closeTag.size(); k++) {
+                WCHAR ch = t[q + k];
+                if (ch >= L'A' && ch <= L'Z') ch = (WCHAR)(ch + 32);
+                if (ch != closeTag[k]) break;
+            }
+            if (k == closeTag.size()) {
+                closePos = q;
+                break;
+            }
+        }
+        size_t contentEnd = (closePos == std::wstring::npos) ? n : closePos;
+        if (contentEnd > contentStart) {
+            std::wstring sub = t.substr(contentStart, contentEnd - contentStart);
+            std::vector<uint8_t> subCls;
+            if (isStyle) TokenizeCss(sub, subCls);
+            else TokenizeJs(sub, subCls, false);
+            if (subCls.size() == sub.size()) {
+                for (size_t q = 0; q < sub.size(); q++) {
+                    if (contentStart + q < n) cls[contentStart + q] = subCls[q];
+                }
+            }
+        }
+        i = (closePos == std::wstring::npos) ? n : closePos + closeTag.size();
+    }
+}
+
+// Rust Highlighting
+
+struct RustWords {
+    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other;
+};
+
+static RustWords BuildRustWords() {
+    RustWords w;
+    BuildSet(w.control, L"if else match for while loop return break continue in await yield");
+    BuildSet(w.decl, L"fn struct enum trait impl type mod use let const static macro_rules");
+    BuildSet(w.modifier, L"pub mut unsafe async move ref extern dyn static const");
+    BuildSet(w.primitive, L"bool char str i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64");
+    BuildSet(w.literal, L"true false None Some Ok Err");
+    BuildSet(w.other, L"self Self super crate where as");
+    return w;
+}
+
+static const RustWords& RustWordList() {
+    static RustWords w = BuildRustWords();
+    return w;
+}
+
+static void TokenizeRust(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+    const RustWords& W = RustWordList();
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto escapeEnd = [&](size_t q, size_t lim) {
+        size_t e = q + 1;
+        if (e >= lim) return e;
+        if (t[e] == L'u' || t[e] == L'U') {
+            e++;
+            if (e < lim && t[e] == L'{') {
+                e++;
+                while (e < lim && iswxdigit((wint_t)t[e])) e++;
+                if (e < lim && t[e] == L'}') e++;
+                return e;
+            }
+            for (int d = 0; d < 4 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        if (t[e] >= L'0' && t[e] <= L'7') {
+            for (int d = 0; d < 3 && e < lim && t[e] >= L'0' && t[e] <= L'7'; d++) e++;
+            return e;
+        }
+        return e + 1;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t') {
+            i++;
+            continue;
+        }
+
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'/') {
+            size_t e = i;
+            while (e < n && t[e] != L'\r' && t[e] != L'\n') e++;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t depth = 1;
+            size_t e = i + 2;
+            while (e < n && depth > 0) {
+                if (e + 1 < n && t[e] == L'/' && t[e + 1] == L'*') {
+                    depth++;
+                    e += 2;
+                } else if (e + 1 < n && t[e] == L'*' && t[e + 1] == L'/') {
+                    depth--;
+                    e += 2;
+                } else {
+                    e++;
+                }
+            }
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+
+        if (c == L'#') {
+            size_t e = i;
+            if (e + 1 < n && t[e + 1] == L'!') e++;
+            if (e + 1 < n && t[e + 1] == L'[') {
+                e += 2;
+                int depth = 1;
+                while (e < n && depth > 0) {
+                    if (t[e] == L'[') depth++;
+                    else if (t[e] == L']') depth--;
+                    e++;
+                }
+                fill(i, e, kcPreproc);
+                i = e;
+                continue;
+            }
+        }
+
+        if (c == L'r' && i + 1 < n && (t[i + 1] == L'"' || t[i + 1] == L'#')) {
+            size_t hashes = 0;
+            size_t p = i + 1;
+            while (p < n && t[p] == L'#') { hashes++; p++; }
+            if (p < n && t[p] == L'"') {
+                p++;
+                std::wstring needle;
+                needle.push_back(L'"');
+                for (size_t h = 0; h < hashes; h++) needle.push_back(L'#');
+                size_t close = t.find(needle, p);
+                size_t e = close == std::wstring::npos ? n : close + needle.size();
+                fill(i, e, kcString);
+                i = e;
+                continue;
+            }
+        }
+
+        if (c == L'b' && i + 1 < n && (t[i + 1] == L'"' || t[i + 1] == L'\'')) {
+            size_t e = i + 1;
+            const WCHAR quote = t[e];
+            e++;
+            if (quote == L'"') {
+                while (e < n) {
+                    if (t[e] == L'\\' && e + 1 < n) { e += 2; continue; }
+                    if (t[e] == L'"') { e++; break; }
+                    if (t[e] == L'\r' || t[e] == L'\n') break;
+                    e++;
+                }
+            } else {
+                while (e < n) {
+                    if (t[e] == L'\\' && e + 1 < n) { e += 2; continue; }
+                    if (t[e] == L'\'') { e++; break; }
+                    if (t[e] == L'\r' || t[e] == L'\n') break;
+                    e++;
+                }
+            }
+            fill(i, e, quote == L'"' ? kcString : kcCharLit);
+            fill(i, i + 1, kcPrimitive);
+            if (quote == L'"') {
+                for (size_t q = i + 2; q + 1 < e;) {
+                    if (t[q] == L'\\') {
+                        const size_t r = escapeEnd(q, e);
+                        fill(q, r, kcEscape);
+                        q = r;
+                    } else q++;
+                }
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'"') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'"') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcString);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'\'') {
+            if (i + 1 < n && IsIdStart(t[i + 1])) {
+                size_t e = i + 1;
+                while (e < n && IsIdPart(t[e])) e++;
+                if (e < n && t[e] != L'\'') {
+                    fill(i, e, kcType);
+                    i = e;
+                    continue;
+                }
+            }
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'\'') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcCharLit);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const bool hex = c == L'0' && i + 1 < n && (t[i + 1] == L'x' || t[i + 1] == L'X');
+            size_t e = i + 1;
+            while (e < n) {
+                const WCHAR d = t[e];
+                if ((d < 128 && iswalnum(d)) || d == L'_') {
+                    e++;
+                    continue;
+                }
+                if (d == L'.' && !(e + 1 < n && (t[e + 1] == L'.' || IsIdStart(t[e + 1])))) {
+                    e++;
+                    continue;
+                }
+                if ((d == L'+' || d == L'-') && !hex && (t[e - 1] == L'e' || t[e - 1] == L'E')) {
+                    e++;
+                    continue;
+                }
+                break;
+            }
+            while (e < n && IsIdPart(t[e])) e++;
+            fill(i, e, kcNumber);
+            i = e;
+            continue;
+        }
+
+        if (IsIdStart(c)) {
+            size_t e = i + 1;
+            while (e < n && IsIdPart(t[e])) e++;
+            std::wstring_view w(t.data() + i, e - i);
+            uint8_t k = kcDefault;
+            if (W.control.count(w)) k = kcControl;
+            else if (W.decl.count(w)) k = kcDeclKeyword;
+            else if (W.modifier.count(w)) k = kcModifier;
+            else if (W.primitive.count(w)) k = kcPrimitive;
+            else if (W.literal.count(w)) k = kcConst;
+            else if (W.other.count(w)) k = kcThisSuper;
+            else if (e < n && t[e] == L'!') k = kcMethodCall;
+            else if (e < n && e + 1 < n && t[e] == L':' && t[e + 1] == L':') k = kcType;
+            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
+            fill(i, e, k);
+            i = e;
+            continue;
+        }
+
+        i++;
+    }
+}
+
+// Go Highlighting
+
+struct GoWords {
+    std::unordered_set<std::wstring_view> control, decl, modifier, primitive, literal, other;
+};
+
+static GoWords BuildGoWords() {
+    GoWords w;
+    BuildSet(w.control, L"if else for range return break continue goto fallthrough switch case default select defer");
+    BuildSet(w.decl, L"func type var const package import");
+    BuildSet(w.modifier, L"go");
+    BuildSet(w.primitive, L"bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr");
+    BuildSet(w.literal, L"true false nil iota");
+    BuildSet(w.other, L"make new append cap close complex copy delete imag len panic print println real recover");
+    return w;
+}
+
+static const GoWords& GoWordList() {
+    static GoWords w = BuildGoWords();
+    return w;
+}
+
+static void TokenizeGo(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+    const GoWords& W = GoWordList();
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto escapeEnd = [&](size_t q, size_t lim) {
+        size_t e = q + 1;
+        if (e >= lim) return e;
+        if (t[e] == L'u' || t[e] == L'U') {
+            e++;
+            if (e < lim && t[e] == L'{') {
+                e++;
+                while (e < lim && iswxdigit((wint_t)t[e])) e++;
+                if (e < lim && t[e] == L'}') e++;
+                return e;
+            }
+            int digits = (t[q + 1] == L'u') ? 4 : 8;
+            for (int d = 0; d < digits && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        if (t[e] == L'x') {
+            e++;
+            for (int d = 0; d < 2 && e < lim && iswxdigit((wint_t)t[e]); d++) e++;
+            return e;
+        }
+        return e + 1;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t') {
+            i++;
+            continue;
+        }
+
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'/') {
+            size_t e = i;
+            while (e < n && t[e] != L'\r' && t[e] != L'\n') e++;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t e = i + 2;
+            while (e < n) {
+                if (e + 1 < n && t[e] == L'*' && t[e + 1] == L'/') { e += 2; break; }
+                e++;
+            }
+            if (e > n) e = n;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+
+        if (c == L'`') {
+            size_t e = i + 1;
+            while (e < n && t[e] != L'`') e++;
+            if (e < n) e++;
+            fill(i, e, kcString);
+            i = e;
+            continue;
+        }
+
+        if (c == L'"') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'"') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcString);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'"') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (c == L'\'') {
+            size_t e = i + 1;
+            while (e < n) {
+                if (t[e] == L'\\' && e + 1 < n && t[e + 1] != L'\r' && t[e + 1] != L'\n') {
+                    e += 2;
+                    continue;
+                }
+                if (t[e] == L'\'') { e++; break; }
+                if (t[e] == L'\r' || t[e] == L'\n') break;
+                e++;
+            }
+            fill(i, e, kcCharLit);
+            fill(i, i + 1, kcStringQuote);
+            if (e > i + 1 && t[e - 1] == L'\'') fill(e - 1, e, kcStringQuote);
+            for (size_t q = i + 1; q + 1 < e;) {
+                if (t[q] == L'\\') {
+                    const size_t r = escapeEnd(q, e);
+                    fill(q, r, kcEscape);
+                    q = r;
+                } else q++;
+            }
+            i = e;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const bool hex = c == L'0' && i + 1 < n && (t[i + 1] == L'x' || t[i + 1] == L'X');
+            size_t e = i + 1;
+            while (e < n) {
+                const WCHAR d = t[e];
+                if ((d < 128 && iswalnum(d)) || d == L'_') {
+                    e++;
+                    continue;
+                }
+                if (d == L'.' && !(e + 1 < n && t[e + 1] == L'.')) {
+                    e++;
+                    continue;
+                }
+                if (d == L'+' || d == L'-') {
+                    const WCHAR q = t[e - 1];
+                    if ((!hex && (q == L'e' || q == L'E')) || (hex && (q == L'p' || q == L'P'))) {
+                        e++;
+                        continue;
+                    }
+                }
+                break;
+            }
+            while (e < n && IsIdPart(t[e])) e++;
+            fill(i, e, kcNumber);
+            i = e;
+            continue;
+        }
+
+        if (IsIdStart(c)) {
+            size_t e = i + 1;
+            while (e < n && IsIdPart(t[e])) e++;
+            std::wstring_view w(t.data() + i, e - i);
+            uint8_t k = kcDefault;
+            if (W.control.count(w)) k = kcControl;
+            else if (W.decl.count(w)) k = kcDeclKeyword;
+            else if (W.modifier.count(w)) k = kcModifier;
+            else if (W.primitive.count(w)) k = kcType;
+            else if (W.literal.count(w)) k = kcConst;
+            else if (W.other.count(w)) k = kcMethodCall;
+            else if (e < n && t[e] == L'!') k = kcMethodCall;
+            else if (!w.empty() && w[0] >= L'A' && w[0] <= L'Z') k = kcType;
+            fill(i, e, k);
+            i = e;
+            continue;
+        }
+
+        i++;
+    }
+}
+
+// CSS Highlighting
+
+static const std::unordered_set<std::wstring_view>& CssValueWords() {
+    static std::unordered_set<std::wstring_view> s = [] {
+        std::unordered_set<std::wstring_view> v;
+        BuildSet(v, L"auto none inherit initial unset revert revert-layer normal bold bolder lighter "
+                    L"italic oblique underline overline line-through center left right top bottom "
+                    L"middle baseline flex block inline grid table absolute relative fixed sticky "
+                    L"static hidden visible scroll clip solid dashed dotted double groove ridge inset "
+                    L"outset transparent currentcolor pointer default cover contain repeat no-repeat "
+                    L"nowrap wrap space-between space-around space-evenly stretch start end justify "
+                    L"border-box content-box forwards backwards infinite ease linear ease-in ease-out "
+                    L"ease-in-out alternate both running paused min-content max-content fit-content "
+                    L"serif sans-serif monospace cursive fantasy system-ui black white red green blue "
+                    L"yellow orange purple gray grey silver maroon olive lime aqua teal navy fuchsia "
+                    L"magenta pink brown gold violet indigo cyan");
+        return v;
+    }();
+    return s;
+}
+
+static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto ws = [&](size_t p) {
+        while (p < n && (t[p] == L' ' || t[p] == L'\t' || t[p] == L'\r' || t[p] == L'\n')) p++;
+        return p;
+    };
+    auto ident = [&](size_t p) {
+        while (p < n && (IsIdPart(t[p]) || t[p] == L'-')) p++;
+        return p;
+    };
+    auto str = [&](size_t p) {
+        const WCHAR q0 = t[p];
+        size_t e = p + 1;
+        while (e < n) {
+            const WCHAR d = t[e];
+            if (d == L'\\' && e + 1 < n) {
+                e += 2;
+                continue;
+            }
+            if (d == q0) {
+                e++;
+                break;
+            }
+            if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
+            e++;
+        }
+        fill(p, e, kcString);
+        fill(p, p + 1, kcStringQuote);
+        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
+        if (last != e) fill(last, e, kcStringQuote);
+        for (size_t q = p + 1; q + 1 < last; q++) {
+            if (t[q] != L'\\') continue;
+            size_t r = q + 2;
+            if (q + 2 < last && iswxdigit((wint_t)t[q + 1]) != 0)
+                while (r < last && r - q <= 6 && iswxdigit((wint_t)t[r]) != 0) r++;
+            fill(q, r, kcEscape);
+            q = r - 1;
+        }
+        return e;
+    };
+    auto number = [&](size_t p) {
+        size_t e = p;
+        while (e < n && IsDigitCh(t[e])) e++;
+        if (e < n && t[e] == L'.' && e + 1 < n && IsDigitCh(t[e + 1])) {
+            e++;
+            while (e < n && IsDigitCh(t[e])) e++;
+        }
+        if (e < n && (t[e] == L'e' || t[e] == L'E')) {
+            size_t g = e + 1;
+            if (g < n && (t[g] == L'+' || t[g] == L'-')) g++;
+            if (g < n && IsDigitCh(t[g])) {
+                e = g;
+                while (e < n && IsDigitCh(t[e])) e++;
+            }
+        }
+        fill(p, e, kcNumber);
+        if (e < n && t[e] == L'%') {
+            fill(e, e + 1, kcKeyword);
+            return e + 1;
+        }
+        size_t u = e;
+        while (u < n && u - e < 4 && iswalpha((wint_t)t[u]) != 0) u++;
+        if (u > e) fill(e, u, kcKeyword);
+        return u > e ? u : e;
+    };
+    auto hex = [&](size_t p) {
+        size_t e = p + 1;
+        while (e < n && e - p <= 8 && iswxdigit((wint_t)t[e]) != 0) e++;
+        if (e == p + 1) return p;
+        fill(p, e, kcConst);
+        return e;
+    };
+    auto groupAt = [](const std::wstring_view& w) {
+        if (JwIs(w, L"media") || JwIs(w, L"supports") || JwIs(w, L"container") ||
+            JwIs(w, L"layer") || JwIs(w, L"document") || JwIs(w, L"scope") ||
+            JwIs(w, L"starting-style") || JwIs(w, L"keyframes"))
+            return true;
+        // [keep] ends_with: the old wcsncmp read 10 chars against a 9-char word, so @-webkit-keyframes never matched
+        return w.size() > 9 && w.ends_with(L"keyframes");
+    };
+
+    std::vector<char> modes;
+    bool group = false;
+    int paren = 0;
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
+            i++;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t e = t.find(L"*/", i + 2);
+            e = (e == std::wstring::npos) ? n : e + 2;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'"' || c == L'\'') {
+            i = str(i);
+            continue;
+        }
+        if (c == L'{') {
+            modes.push_back(group ? 0 : 1);
+            group = false;
+            paren = 0;
+            i++;
+            continue;
+        }
+        if (c == L'}') {
+            if (!modes.empty()) modes.pop_back();
+            group = false;
+            paren = 0;
+            i++;
+            continue;
+        }
+        if (c == L';' || c == L',') {
+            fill(i, i + 1, kcSeparator);
+            group = false;
+            i++;
+            continue;
+        }
+        if (c == L'(') {
+            paren++;
+            i++;
+            continue;
+        }
+        if (c == L')') {
+            if (paren > 0) paren--;
+            i++;
+            continue;
+        }
+        if (c == L'@') {
+            const size_t e = ident(i + 1);
+            group = groupAt(std::wstring_view(t.data() + i + 1, e - i - 1));
+            fill(i, e, kcPreproc);
+            i = e;
+            continue;
+        }
+
+        if (!modes.empty() && modes.back()) {
+            if (c == L'#') {
+                const size_t e = hex(i);
+                i = e > i ? e : i + 1;
+                continue;
+            }
+            if (c == L'!') {
+                const size_t q = ws(i + 1);
+                const size_t e = ident(q);
+                fill(i, e, kcModifier);
+                i = e > q ? e : i + 1;
+                continue;
+            }
+            if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+                const size_t e = number(i);
+                i = e > i ? e : i + 1;
+                continue;
+            }
+            if (IsIdStart(c) || c == L'-') {
+                const size_t e = ident(i);
+                if (e == i) {
+                    i++;
+                    continue;
+                }
+                const std::wstring_view w(t.data() + i, e - i);
+                const size_t q = ws(e);
+                if (q < n && t[q] == L':') {
+                    fill(i, e, kcKey);
+                    i = e;
+                    continue;
+                }
+                if (q < n && t[q] == L'(') {
+                    fill(i, e, kcMethodCall);
+                    i = e;
+                    continue;
+                }
+                if (CssValueWords().count(w)) fill(i, e, kcKeyword);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const size_t e = number(i);
+            i = e > i ? e : i + 1;
+            continue;
+        }
+        if (c == L'.') {
+            const size_t e = ident(i + 1);
+            if (e > i + 1) {
+                fill(i + 1, e, kcClassName);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c == L'#') {
+            const size_t e = ident(i + 1);
+            if (e > i + 1) {
+                fill(i + 1, e, kcInherit);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c == L':') {
+            size_t p = i + 1;
+            if (p < n && t[p] == L':') p++;
+            const size_t e = ident(p);
+            if (e > p) {
+                fill(p, e, kcMethodCall);
+                i = e;
+                continue;
+            }
+            i = p;
+            continue;
+        }
+        if (IsIdStart(c) || c == L'-') {
+            const size_t e = ident(i);
+            if (e == i) {
+                i++;
+                continue;
+            }
+            const size_t q = ws(e);
+            if (q < n && t[q] == L'(') {
+                fill(i, e, kcMethodCall);
+                i = e;
+                continue;
+            }
+            if (paren > 0 && q < n && t[q] == L':') {
+                fill(i, e, kcKey);
+                i = e;
+                continue;
+            }
+            fill(i, e, kcType);
+            i = e;
+            continue;
+        }
+        i++;
+    }
+}
+
 static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_t>& cls) {
-    if (L.flags & fCpp) {  // [keep] C/C++ has its own scope-rich pass
+    if (L.flags & fCpp) {
         TokenizeCpp(t, cls);
         return;
     }
-    if (L.flags & fCSharp) {  // [keep] C# has its own scope-rich pass
+    if (L.flags & fCSharp) {
         TokenizeCsharp(t, cls);
         return;
     }
-    if (L.flags & fJson) {  // [keep] JSON tints its keys and separators
+    if (L.flags & fJson) {
         TokenizeJson(t, cls);
+        return;
+    }
+    if (L.flags & fXml) {
+        TokenizeXml(t, cls);
+        return;
+    }
+    if (L.flags & fCss) {
+        TokenizeCss(t, cls);
+        return;
+    }
+    if (L.flags & fHtml) {
+        TokenizeHtml(t, cls);
         return;
     }
     if (L.flags & (fJs | fTs)) {
@@ -3566,14 +5637,21 @@ static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_
         TokenizePython(t, cls);
         return;
     }
-    if (L.flags & fJava) {  // [keep] Java has its own scope-rich pass
+    if (L.flags & fRust) {
+        TokenizeRust(t, cls);
+        return;
+    }
+    if (L.flags & fGo) {
+        TokenizeGo(t, cls);
+        return;
+    }
+    if (L.flags & fJava) {
         TokenizeJava(t, cls);
         return;
     }
     cls.assign(t.size(), kcDefault);  // [keep] every language has its own tokenizer; generic pass removed
 }
 
-// The editor counts a line break as ONE character (CRLF = one paragraph mark); syntax code uses that numbering.
 static void CollapseBreaks(std::wstring& t) {
     size_t w = 0;
     for (size_t i = 0; i < t.size(); i++) {
@@ -3590,7 +5668,6 @@ static void CollapseBreaks(std::wstring& t) {
     t.resize(w);
 }
 
-// Length implied by row geometry: start of the last row + its length.
 static LONG ExpectedEditorLength(EditorCtx* c) {
     LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     if (lines <= 0) return 0;
@@ -3599,12 +5676,10 @@ static LONG ExpectedEditorLength(EditorCtx* c) {
     return idx + (LONG)SendMessageW(c->edit, EM_LINELENGTH, idx, 0);
 }
 
-// Reads the whole document in the editor's index space.
 static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient = false) {
     // [keep] was the global g_lastExpected
     const LONG lastExpected = ExpectedEditorLength(c);
 
-    // Path 1: whole text in one call, then normalise line breaks.
     out.assign((size_t)len + 1, L'\0');
     GETTEXTEX gt{};
     gt.cb = (DWORD)((len + 1) * sizeof(WCHAR));
@@ -3613,11 +5688,11 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
     SendMessageW(c->edit, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&out[0]);
     out.resize(wcsnlen(out.c_str(), (size_t)len + 1));
     CollapseBreaks(out);
+    if (out.empty() && len > 0) return false;
     if (std::abs((long)out.size() - (long)lastExpected) <= 1 || (lenient && !out.empty())) {
         return true;
     }
 
-    // Path 2: assemble from rows at their EM_LINEINDEX positions.
     out.clear();
     LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     std::vector<WCHAR> buf;
@@ -3636,7 +5711,6 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
     return std::abs((long)out.size() - (long)lastExpected) <= 1;
 }
 
-// Language from the file name in the title; none for "Untitled" tabs.
 static std::wstring DocName(HWND edit);
 
 static int DetectLang(HWND edit) {
@@ -3662,9 +5736,822 @@ static int DetectLang(HWND edit) {
     return -1;
 }
 
-// Change markers: what changed since the document was opened
+// Shortcuts
 
-// Hash of every line (lines are separated by the editor paragraph mark).
+enum ScCat { scCatBasic, scCatRich, scCatMulti, scCatCount };
+
+static const WCHAR* const kScCatNames[scCatCount] = {L"Basic Editing", L"Rich Languages Editing",
+                                                     L"Multi-cursor Editing"};
+
+static const WCHAR* const kScCatKeys[scCatCount] = {L"Shortcuts.BasicEditing",
+                                                    L"Shortcuts.RichLanguagesEditing",
+                                                    L"Shortcuts.MultiCursorEditing"};
+
+enum ScCmd {
+    scDeleteLine,
+    scCutLine,
+    scCopyLine,
+    scInsertBelow,
+    scInsertAbove,
+    scMoveUp,
+    scMoveDown,
+    scCopyUp,
+    scCopyDown,
+    scToggleLineComment,
+    scToggleBlockComment,
+    scSelectLine,
+    scIndent,
+    scOutdent,
+    scJumpBracket,
+    scScrollUp,
+    scScrollDown,
+    scGoToLineStart,
+    scGoToLineEnd,
+    scTrim,
+    scCursorAbove,
+    scCursorBelow,
+    scCount
+};
+
+struct ScEntry {
+    ScCmd cmd;
+    PCWSTR key;
+    PCWSTR name;
+    int cat;
+};
+
+static const ScEntry kScEntries[] = {
+    {scDeleteLine, L"DeleteLine", L"Delete Line", scCatBasic},
+    {scCutLine, L"CutLine", L"Cut line (empty selection)", scCatBasic},
+    {scCopyLine, L"CopyLine", L"Copy line (empty selection)", scCatBasic},
+    {scInsertBelow, L"InsertLineBelow", L"Insert Line Below", scCatBasic},
+    {scInsertAbove, L"InsertLineAbove", L"Insert Line Above", scCatBasic},
+    {scMoveUp, L"MoveLineUp", L"Move Line Up", scCatBasic},
+    {scMoveDown, L"MoveLineDown", L"Move Line Down", scCatBasic},
+    {scCopyUp, L"CopyLineUp", L"Copy Line Up", scCatBasic},
+    {scCopyDown, L"CopyLineDown", L"Copy Line Down", scCatBasic},
+    {scToggleLineComment, L"ToggleLineComment", L"Toggle Line Comment", scCatBasic},
+    {scSelectLine, L"SelectLine", L"Select Line", scCatBasic},
+    {scIndent, L"IndentLine", L"Indent Line", scCatBasic},
+    {scOutdent, L"OutdentLine", L"Outdent Line", scCatBasic},
+    {scJumpBracket, L"JumpToBracket", L"Jump to Matching Bracket", scCatBasic},
+    {scScrollUp, L"ScrollLineUp", L"Scroll Line Up", scCatBasic},
+    {scScrollDown, L"ScrollLineDown", L"Scroll Line Down", scCatBasic},
+    {scGoToLineStart, L"GoToLineStart", L"Go to Beginning of Line", scCatBasic},
+    {scGoToLineEnd, L"GoToLineEnd", L"Go to End of Line", scCatBasic},
+    {scToggleBlockComment, L"ToggleBlockComment", L"Toggle Block Comment", scCatRich},
+    {scTrim, L"TrimTrailingWhitespace", L"Trim Trailing Whitespace", scCatRich},
+    {scCursorAbove, L"InsertCursorAbove", L"Insert Cursor Above", scCatMulti},
+    {scCursorBelow, L"InsertCursorBelow", L"Insert Cursor Below", scCatMulti},
+};
+
+static_assert((int)(sizeof(kScEntries) / sizeof(kScEntries[0])) == (int)scCount,
+              "shortcut table out of sync with ScCmd");
+
+constexpr UINT kScCtrl = 1;
+constexpr UINT kScShift = 2;
+constexpr UINT kScAlt = 4;
+constexpr UINT kScWin = 8;
+constexpr size_t kScMaxChars = 8000000;
+
+struct ScStroke {
+    UINT mods = 0;
+    UINT vk = 0;
+    bool ok = false;
+};
+
+struct ScBind {
+    ScStroke a;
+    ScStroke b;
+};
+
+static std::mutex g_scMutex;
+static ScBind g_scBind[scCount];
+static std::wstring g_scText[scCount];
+
+static std::wstring ScLower(std::wstring_view s) {
+    std::wstring r(s);
+    for (WCHAR& c : r) c = (WCHAR)towlower(c);
+    return r;
+}
+
+static bool ScModifier(const std::wstring& w, UINT& mods) {
+    if (w == L"ctrl" || w == L"control") {
+        mods |= kScCtrl;
+    } else if (w == L"shift") {
+        mods |= kScShift;
+    } else if (w == L"alt") {
+        mods |= kScAlt;
+    } else if (w == L"win" || w == L"windows") {
+        mods |= kScWin;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static UINT ScVk(const std::wstring& w) {
+    if (w.size() == 1) {
+        const WCHAR c = w[0];
+        if (c >= L'a' && c <= L'z') return (UINT)(c - L'a' + L'A');
+        if ((c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9')) return (UINT)c;
+        if (c == L'/') return VK_OEM_2;
+        if (c == L'\\') return VK_OEM_5;
+        if (c == L'[') return VK_OEM_4;
+        if (c == L']') return VK_OEM_6;
+        if (c == L'=' || c == L'+') return VK_OEM_PLUS;
+        if (c == L'-') return VK_OEM_MINUS;
+        if (c == L',') return VK_OEM_COMMA;
+        if (c == L'.') return VK_OEM_PERIOD;
+        if (c == L';') return VK_OEM_1;
+        if (c == L'\'') return VK_OEM_7;
+        if (c == L'`') return VK_OEM_3;
+        return 0;
+    }
+    if (w.find_first_not_of(L'\\') == std::wstring::npos) return VK_OEM_5;
+    struct ScName {
+        PCWSTR name;
+        UINT vk;
+    };
+    static const ScName names[] = {
+        {L"space", VK_SPACE},        {L"tab", VK_TAB},           {L"enter", VK_RETURN},
+        {L"return", VK_RETURN},      {L"backspace", VK_BACK},    {L"back", VK_BACK},
+        {L"delete", VK_DELETE},      {L"del", VK_DELETE},        {L"insert", VK_INSERT},
+        {L"ins", VK_INSERT},         {L"escape", VK_ESCAPE},     {L"esc", VK_ESCAPE},
+        {L"up", VK_UP},              {L"down", VK_DOWN},         {L"left", VK_LEFT},
+        {L"right", VK_RIGHT},        {L"home", VK_HOME},         {L"end", VK_END},
+        {L"pageup", VK_PRIOR},       {L"pagedown", VK_NEXT},     {L"numpad0", VK_NUMPAD0},
+        {L"numpad1", VK_NUMPAD1},    {L"numpad2", VK_NUMPAD2},   {L"numpad3", VK_NUMPAD3},
+        {L"numpad4", VK_NUMPAD4},    {L"numpad5", VK_NUMPAD5},   {L"numpad6", VK_NUMPAD6},
+        {L"numpad7", VK_NUMPAD7},    {L"numpad8", VK_NUMPAD8},   {L"numpad9", VK_NUMPAD9},
+        {L"numpadmultiply", VK_MULTIPLY}, {L"numpadadd", VK_ADD}, {L"numpadsubtract", VK_SUBTRACT},
+        {L"numpaddivide", VK_DIVIDE}, {L"numpaddecimal", VK_DECIMAL},
+    };
+    for (const ScName& n : names) {
+        if (w == n.name) return n.vk;
+    }
+    if (w.size() >= 2 && w.size() <= 3 && w[0] == L'f') {
+        int n = 0;
+        for (size_t i = 1; i < w.size(); i++) {
+            if (w[i] < L'0' || w[i] > L'9') return 0;
+            n = n * 10 + (w[i] - L'0');
+        }
+        if (n >= 1 && n <= 24) return VK_F1 + (UINT)(n - 1);
+    }
+    return 0;
+}
+
+static bool ScParseStroke(const std::wstring& s, ScStroke& out) {
+    out = {};
+    std::vector<std::wstring> parts;
+    size_t i = 0;
+    while (true) {
+        size_t j = s.find(L'+', i);
+        if (j == std::wstring::npos) j = s.size();
+        parts.push_back(ScLower(std::wstring_view(s).substr(i, j - i)));
+        if (j >= s.size()) break;
+        i = j + 1;
+    }
+    if (parts.size() < 2) return false;
+    const UINT vk = ScVk(parts.back());
+    if (!vk) return false;
+    UINT mods = 0;
+    for (size_t k = 0; k + 1 < parts.size(); k++) {
+        if (!ScModifier(parts[k], mods)) return false;
+    }
+    if (!mods) return false;
+    out.mods = mods;
+    out.vk = vk;
+    out.ok = true;
+    return true;
+}
+
+static ScBind ScParse(const std::wstring& text) {
+    ScBind b;
+    std::vector<std::wstring> strokes;
+    size_t p = 0;
+    while (p < text.size()) {
+        while (p < text.size() && iswspace(text[p])) p++;
+        size_t q = p;
+        while (q < text.size() && !iswspace(text[q])) q++;
+        if (q > p) strokes.push_back(text.substr(p, q - p));
+        p = q;
+    }
+    if (strokes.empty() || strokes.size() > 2) return b;
+    if (!ScParseStroke(strokes[0], b.a)) return ScBind{};
+    if (strokes.size() == 2 && !ScParseStroke(strokes[1], b.b)) return ScBind{};
+    return b;
+}
+
+// [keep] booleans are stored as numbers, read them with Wh_GetIntSetting
+static bool SettingOn(PCWSTR name) {
+    return Wh_GetIntSetting(name) != 0;
+}
+
+static void LoadShortcuts() {
+    g_scEnabled = SettingOn(L"Shortcuts.Enabled");
+    ScBind binds[scCount];
+    std::wstring texts[scCount];
+    for (const ScEntry& e : kScEntries) {
+        // [keep] StringSetting frees itself; legacy setting names never shipped
+        const std::wstring path = std::wstring(kScCatKeys[e.cat]) + L"." + e.key;
+        auto v = WindhawkUtils::StringSetting::make(path.c_str());
+        std::wstring t = v.get();
+        binds[e.cmd] = ScParse(t);
+        texts[e.cmd] = std::move(t);
+    }
+    std::lock_guard<std::mutex> lk(g_scMutex);
+    for (int i = 0; i < scCount; i++) {
+        g_scBind[i] = binds[i];
+        g_scText[i] = std::move(texts[i]);
+    }
+}
+
+struct ScDoc {
+    std::wstring t;
+    size_t s = 0;
+    size_t e = 0;
+};
+
+struct ScBlock {
+    size_t start = 0;
+    size_t end = 0;
+    size_t cont = 0;
+};
+
+struct ScSpan {
+    size_t start;
+    size_t end;
+};
+
+struct ScMap {
+    size_t start;
+    size_t end;
+    size_t newStart;
+    size_t pivot;
+    long long delta;
+};
+
+static bool ScReadDoc(HWND h, ScDoc& d) {
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    if (len < 0 || (size_t)len > kScMaxChars) return false;
+    std::wstring text((size_t)len + 1, L'\0');
+    GETTEXTEX gt{};
+    gt.cb = (DWORD)(((size_t)len + 1) * sizeof(WCHAR));
+    gt.flags = GT_DEFAULT;
+    gt.codepage = 1200;
+    const LRESULT got = SendMessageW(h, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&text[0]);
+    if (got < 0) return false;
+    text.resize((size_t)got);
+    CollapseBreaks(text);
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    LONG s = cr.cpMin;
+    LONG e = cr.cpMax;
+    if (s < 0) s = 0;
+    if (e < 0) e = 0;
+    if (s > e) std::swap(s, e);
+    d.t = std::move(text);
+    d.s = std::min((size_t)s, d.t.size());
+    d.e = std::min((size_t)e, d.t.size());
+    return true;
+}
+
+static size_t ScLineStart(const std::wstring& t, size_t p) {
+    if (p > t.size()) p = t.size();
+    while (p > 0 && t[p - 1] != L'\r') p--;
+    return p;
+}
+
+static size_t ScLineEnd(const std::wstring& t, size_t p) {
+    if (p > t.size()) p = t.size();
+    const size_t i = t.find(L'\r', p);
+    return i == std::wstring::npos ? t.size() : i;
+}
+
+static ScBlock ScBlockOf(const std::wstring& t, size_t s, size_t e) {
+    ScBlock b;
+    b.start = ScLineStart(t, s);
+    size_t last = e > s ? e - 1 : s;
+    if (last < b.start) last = b.start;
+    b.end = ScLineEnd(t, last);
+    if (b.end < b.start) b.end = b.start;
+    b.cont = b.end < t.size() ? b.end + 1 : b.end;
+    return b;
+}
+
+static std::vector<ScSpan> ScLines(const std::wstring& t, const ScBlock& b) {
+    std::vector<ScSpan> v;
+    size_t p = b.start;
+    while (true) {
+        const size_t le = ScLineEnd(t, p);
+        v.push_back({p, le});
+        if (le >= b.end) break;
+        p = le + 1;
+    }
+    return v;
+}
+
+static size_t ScMapOff(const std::vector<ScMap>& m, size_t off) {
+    if (m.empty()) return off;
+    for (const ScMap& x : m) {
+        if (off < x.start) return x.newStart;
+        if (off <= x.end) {
+            size_t r = x.newStart + (off - x.start);
+            if (off > x.pivot) r = (size_t)std::max<long long>(0, (long long)r + x.delta);
+            return r;
+        }
+    }
+    const ScMap& x = m.back();
+    return (size_t)std::max<long long>(0, (long long)(x.newStart + (off - x.start)) + x.delta);
+}
+
+static void ScReplace(HWND h, size_t start, size_t end, const std::wstring& text, size_t selS,
+                      size_t selE) {
+    CHARRANGE cr{(LONG)start, (LONG)end};
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+    SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)text.c_str());
+    cr.cpMin = (LONG)selS;
+    cr.cpMax = (LONG)selE;
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+    SendMessageW(h, EM_SCROLLCARET, 0, 0);
+}
+
+static std::wstring ScClipText(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size() * 2);
+    for (WCHAR ch : s) {
+        if (ch == L'\r') out += L"\r\n";
+        else out += ch;
+    }
+    return out;
+}
+
+static bool ScSetClipboard(HWND owner, const std::wstring& text) {
+    if (!OpenClipboard(owner)) {
+        if (!OpenClipboard(nullptr)) return false;
+    }
+    EmptyClipboard();
+    const size_t bytes = (text.size() + 1) * sizeof(WCHAR);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!mem) {
+        CloseClipboard();
+        return false;
+    }
+    void* p = GlobalLock(mem);
+    if (p) {
+        memcpy(p, text.c_str(), bytes);
+        GlobalUnlock(mem);
+    }
+    if (!SetClipboardData(CF_UNICODETEXT, mem)) {
+        GlobalFree(mem);
+        CloseClipboard();
+        return false;
+    }
+    CloseClipboard();
+    return true;
+}
+
+static void ScCommentTokens(HWND h, const WCHAR*& line, const WCHAR*& open, const WCHAR*& close) {
+    line = L"//";
+    open = L"/*";
+    close = L"*/";
+    const int lang = DetectLang(h);
+    if (lang < 0 || (size_t)lang >= Langs().size()) return;
+    const int f = Langs()[(size_t)lang].flags;
+    if (f & fPython) {
+        line = L"#";
+        open = L"\"\"\"";
+        close = L"\"\"\"";
+    } else if (f & fXml || f & fHtml) {
+        line = nullptr;
+        open = L"<!--";
+        close = L"-->";
+    } else if (f & fCss) {
+        line = nullptr;
+    }
+}
+
+static bool ScBracket(WCHAR c, WCHAR& mate, int& dir) {
+    if (c == L'(') {
+        mate = L')';
+        dir = 1;
+    } else if (c == L')') {
+        mate = L'(';
+        dir = -1;
+    } else if (c == L'[') {
+        mate = L']';
+        dir = 1;
+    } else if (c == L']') {
+        mate = L'[';
+        dir = -1;
+    } else if (c == L'{') {
+        mate = L'}';
+        dir = 1;
+    } else if (c == L'}') {
+        mate = L'{';
+        dir = -1;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static void ScJumpBracket(HWND h, const ScDoc& d) {
+    const std::wstring& t = d.t;
+    size_t p = d.s;
+    WCHAR ch = 0, mate = 0;
+    int dir = 0;
+    if (p < t.size() && ScBracket(t[p], mate, dir)) {
+        ch = t[p];
+    } else if (p > 0 && ScBracket(t[p - 1], mate, dir)) {
+        ch = t[p - 1];
+        p--;
+    } else {
+        return;
+    }
+    constexpr size_t kMax = 1000000;
+    size_t steps = 0;
+    int depth = 0;
+    if (dir > 0) {
+        for (size_t i = p; i < t.size() && steps < kMax; i++, steps++) {
+            if (t[i] == ch) {
+                depth++;
+            } else if (t[i] == mate && --depth == 0) {
+                CHARRANGE cr{(LONG)i, (LONG)i};
+                SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+                SendMessageW(h, EM_SCROLLCARET, 0, 0);
+                return;
+            }
+        }
+        return;
+    }
+    for (size_t i = p + 1; i-- > 0 && steps < kMax; steps++) {
+        if (t[i] == ch) {
+            depth++;
+        } else if (t[i] == mate && --depth == 0) {
+            CHARRANGE cr{(LONG)i, (LONG)i};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+    }
+}
+
+static bool MultiCaretAdd(EditorCtx* c, int dir);
+static void MultiCaretClear(EditorCtx* c);
+
+static void ScRun(EditorCtx* c, int cmd) {
+    c->selProgUntil = GetTickCount64() + 500;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return;
+    for (const ScEntry& e : kScEntries) {
+        if (e.cmd == cmd) {
+            c->actText = std::wstring(L"Shortcut: ") + e.name;
+            c->actUntil = GetTickCount64() + 4000;
+            break;
+        }
+    }
+    if (cmd == scScrollUp || cmd == scScrollDown) {
+        SendMessageW(h, EM_LINESCROLL, 0, cmd == scScrollUp ? -1 : 1);
+        return;
+    }
+    if (cmd == scCursorAbove || cmd == scCursorBelow) {
+        MultiCaretAdd(c, cmd == scCursorAbove ? -1 : 1);
+        return;
+    }
+    ScDoc d;
+    if (!ScReadDoc(h, d)) return;
+    const std::wstring& t = d.t;
+    const size_t s = d.s;
+    const size_t e = d.e;
+    const ScBlock b = ScBlockOf(t, s, e);
+    switch (cmd) {
+        case scDeleteLine: {
+            if (b.cont > b.start) {
+                ScReplace(h, b.start, b.cont, L"", b.start, b.start);
+            } else if (b.start > 0) {
+                ScReplace(h, b.start - 1, b.end, L"", b.start - 1, b.start - 1);
+            }
+            return;
+        }
+        case scCutLine: {
+            if (b.cont > b.start) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.cont - b.start)));
+                ScReplace(h, b.start, b.cont, L"", b.start, b.start);
+            } else if (b.start > 0) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+                ScReplace(h, b.start - 1, b.end, L"", b.start - 1, b.start - 1);
+            } else {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+                ScReplace(h, b.start, b.end, L"", b.start, b.start);
+            }
+            return;
+        }
+        case scCopyLine: {
+            if (b.cont > b.start) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.cont - b.start)));
+            } else {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+            }
+            return;
+        }
+        case scInsertBelow: {
+            const size_t at = ScLineEnd(t, s);
+            ScReplace(h, at, at, L"\r", at + 1, at + 1);
+            return;
+        }
+        case scInsertAbove: {
+            const size_t at = ScLineStart(t, s);
+            ScReplace(h, at, at, L"\r", at, at);
+            return;
+        }
+        case scMoveUp: {
+            if (b.start == 0) return;
+            const size_t ps = ScLineStart(t, b.start - 1);
+            std::wstring cur = t.substr(b.start, b.end - b.start);
+            std::wstring prev = t.substr(ps, b.start - ps);
+            if (!prev.empty() && prev.back() == L'\r') prev.pop_back();
+            std::wstring nw = cur + L"\r" + prev;
+            if (b.cont > b.end) nw += L'\r';
+            const long long shift = (long long)(b.start - ps);
+            ScReplace(h, ps, b.cont, nw, (size_t)((long long)s - shift),
+                      (size_t)((long long)e - shift));
+            return;
+        }
+        case scMoveDown: {
+            if (b.cont >= t.size()) return;
+            const size_t ne = ScLineEnd(t, b.cont);
+            std::wstring cur = t.substr(b.start, b.end - b.start);
+            std::wstring next = t.substr(b.cont, ne - b.cont);
+            std::wstring nw = next + L"\r" + cur;
+            if (ne < t.size()) nw += L'\r';
+            const long long shift = (long long)next.size() + 1;
+            ScReplace(h, b.start, ne < t.size() ? ne + 1 : ne, nw, s + (size_t)shift,
+                      e + (size_t)shift);
+            return;
+        }
+        case scCopyUp: {
+            std::wstring blk = t.substr(b.start, b.cont - b.start);
+            if (blk.empty()) return;
+            if (b.cont == b.end) blk += L'\r';
+            ScReplace(h, b.start, b.start, blk, s + blk.size(), e + blk.size());
+            return;
+        }
+        case scCopyDown: {
+            std::wstring blk = t.substr(b.start, b.cont - b.start);
+            if (blk.empty()) return;
+            if (b.cont == b.end) blk = L"\r" + blk;
+            ScReplace(h, b.cont, b.cont, blk, s, e);
+            return;
+        }
+        case scSelectLine: {
+            const size_t ls = ScLineStart(t, s);
+            const size_t lastOff = e > s ? e - 1 : s;
+            const size_t le = ScLineEnd(t, lastOff);
+            const size_t end = le < t.size() ? le + 1 : le;
+            CHARRANGE cr{(LONG)ls, (LONG)end};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scGoToLineStart: {
+            MultiCaretClear(c);
+            const size_t pos = ScLineStart(d.t, d.s);
+            CHARRANGE cr{(LONG)pos, (LONG)pos};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scGoToLineEnd: {
+            MultiCaretClear(c);
+            const size_t pos = ScLineEnd(d.t, d.s);
+            CHARRANGE cr{(LONG)pos, (LONG)pos};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scJumpBracket:
+            ScJumpBracket(h, d);
+            return;
+        case scIndent:
+        case scOutdent: {
+            const std::vector<ScSpan> lines = ScLines(t, b);
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (const ScSpan& L : lines) {
+                size_t ins = L.start;
+                while (ins < L.end && (t[ins] == L' ' || t[ins] == L'\t')) ins++;
+                std::wstring text(t, L.start, L.end - L.start);
+                long long delta = 0;
+                if (cmd == scIndent) {
+                    if (ins < L.end) {
+                        text.insert(0, L"    ");
+                        delta = 4;
+                    }
+                } else {
+                    size_t rem = 0;
+                    while (rem < 4 && L.start + rem < L.end && t[L.start + rem] == L' ') rem++;
+                    if (rem) {
+                        text.erase(0, rem);
+                        delta = -(long long)rem;
+                    }
+                }
+                map.push_back({L.start, L.end, out.size() + b.start, L.start, delta});
+                out.append(text);
+                if (L.end < b.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, b.start, b.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scTrim: {
+            ScBlock tb = b;
+            if (s == e) {
+                tb.start = 0;
+                tb.end = t.size();
+                tb.cont = t.size();
+            }
+            const std::vector<ScSpan> lines = ScLines(t, tb);
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (const ScSpan& L : lines) {
+                size_t cut = L.end;
+                while (cut > L.start && (t[cut - 1] == L' ' || t[cut - 1] == L'\t')) cut--;
+                std::wstring text(t, L.start, cut - L.start);
+                map.push_back({L.start, L.end, out.size() + tb.start, cut, -(long long)(L.end - cut)});
+                out.append(text);
+                if (L.end < tb.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, tb.start, tb.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scToggleLineComment: {
+            const WCHAR *tok = nullptr, *open = nullptr, *close = nullptr;
+            ScCommentTokens(h, tok, open, close);
+            if (!tok || !*tok) return;
+            const std::wstring token = tok;
+            const std::vector<ScSpan> lines = ScLines(t, b);
+            std::vector<size_t> ins(lines.size());
+            bool any = false, all = true;
+            for (size_t i = 0; i < lines.size(); i++) {
+                size_t p = lines[i].start;
+                while (p < lines[i].end && (t[p] == L' ' || t[p] == L'\t')) p++;
+                ins[i] = p;
+                if (p >= lines[i].end) continue;
+                any = true;
+                if (t.compare(p, token.size(), token) != 0) all = false;
+            }
+            if (!any) return;
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (size_t i = 0; i < lines.size(); i++) {
+                const ScSpan& L = lines[i];
+                const size_t p = ins[i];
+                std::wstring text(t, L.start, L.end - L.start);
+                long long delta = 0;
+                if (p < L.end) {
+                    if (all) {
+                        text.erase(p - L.start, token.size());
+                        delta = -(long long)token.size();
+                        if (p + token.size() < L.end && t[p + token.size()] == L' ') {
+                            text.erase(p - L.start, 1);
+                            delta -= 1;
+                        }
+                    } else {
+                        text.insert(p - L.start, token + L" ");
+                        delta = (long long)token.size() + 1;
+                    }
+                }
+                map.push_back({L.start, L.end, out.size() + b.start, p, delta});
+                out.append(text);
+                if (L.end < b.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, b.start, b.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scToggleBlockComment: {
+            const WCHAR *tok = nullptr, *open = nullptr, *close = nullptr;
+            ScCommentTokens(h, tok, open, close);
+            if (!open || !*open || !close || !*close) return;
+            const std::wstring o = open;
+            const std::wstring cl = close;
+            if (s == e) {
+                ScReplace(h, s, e, o + cl, s + o.size(), s + o.size());
+                return;
+            }
+            const std::wstring sel = t.substr(s, e - s);
+            if (sel.size() >= o.size() + cl.size() && sel.compare(0, o.size(), o) == 0 &&
+                sel.compare(sel.size() - cl.size(), cl.size(), cl) == 0) {
+                const std::wstring inner = sel.substr(o.size(), sel.size() - o.size() - cl.size());
+                ScReplace(h, s, e, inner, s + inner.size(), s + inner.size());
+            } else {
+                ScReplace(h, s, e, o + sel + cl, s + o.size() + sel.size() + cl.size(), s + o.size() + sel.size() + cl.size());
+            }
+            return;
+        }
+        default:
+            return;
+    }
+}
+
+static bool ScHandleKeyImpl(EditorCtx* c, UINT vk) {
+    if (!g_scEnabled) return false;
+    switch (vk) {
+        case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT:
+        case VK_LCONTROL: case VK_RCONTROL: case VK_LMENU: case VK_RMENU: case VK_LWIN: case VK_RWIN:
+        case 0xFF:
+            return false;
+    }
+    const UINT mods = (GetAsyncKeyState(VK_CONTROL) < 0 ? kScCtrl : 0) |
+                      (GetAsyncKeyState(VK_SHIFT) < 0 ? kScShift : 0) |
+                      (GetAsyncKeyState(VK_MENU) < 0 ? kScAlt : 0) |
+                      ((GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0) ? kScWin : 0);
+    ScBind binds[scCount];
+    {
+        std::lock_guard<std::mutex> lk(g_scMutex);
+        for (int i = 0; i < scCount; i++) binds[i] = g_scBind[i];
+    }
+    const ULONGLONG now = GetTickCount64();
+    const int pend = c->scPend;
+    c->scPend = -1;
+    if (pend >= 0 && pend < scCount && now <= c->scPendUntil) {
+        if (pend == scCutLine || pend == scCopyLine) {
+            CHARRANGE cr{};
+            SendMessageW(c->edit, EM_EXGETSEL, 0, (LPARAM)&cr);
+            if (cr.cpMin != cr.cpMax) return false;
+        }
+        const ScBind& pb = binds[pend];
+        if (pb.a.ok && pb.b.ok && pb.b.mods == mods && pb.b.vk == vk) {
+            c->scSwallow = now + 50;
+            ScRun(c, pend);
+            return true;
+        }
+    }
+    for (int i = 0; i < scCount; i++) {
+        const ScBind& b = binds[i];
+        if (!b.a.ok || b.a.mods != mods || b.a.vk != vk) continue;
+        if (i == scCutLine || i == scCopyLine) {
+            CHARRANGE cr{};
+            SendMessageW(c->edit, EM_EXGETSEL, 0, (LPARAM)&cr);
+            if (cr.cpMin != cr.cpMax) continue;
+        }
+        c->scSwallow = now + 50;
+        if (b.b.ok) {
+            c->scPend = i;
+            c->scPendUntil = now + 2000;
+            return true;
+        }
+        ScRun(c, i);
+        return true;
+    }
+    return false;
+}
+
+static bool ScHandleKey(EditorCtx* c, UINT vk) {
+    const bool r = ScHandleKeyImpl(c, vk);
+    if (r && GetAsyncKeyState(VK_MENU) < 0) {
+        INPUT in[2] = {};
+        in[0].type = in[1].type = INPUT_KEYBOARD;
+        in[0].ki.wVk = in[1].ki.wVk = 0xFF;
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(2, in, sizeof(INPUT));
+    }
+    return r;
+}
+
+static bool ScCatHasItems(int cat) {
+    for (const ScEntry& e : kScEntries) {
+        if (e.cat == cat && g_scBind[e.cmd].a.ok) return true;
+    }
+    return false;
+}
+
+static void FillScMenu(HWND top, HMENU m) {
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    if (!t || !m) return;
+    if (m != t->sc) return;
+    std::lock_guard<std::mutex> lk(g_scMutex);
+    while (GetMenuItemCount(m) > 0) RemoveMenu(m, 0, MF_BYPOSITION);
+    bool first = true;
+    for (int cat = 0; cat < scCatCount; cat++) {
+        const bool clickItem = cat == scCatMulti && g_mcClick;
+        if (!ScCatHasItems(cat) && !clickItem) continue;
+        if (!first) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        first = false;
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, kScCatNames[cat]);
+        for (const ScEntry& e : kScEntries) {
+            if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
+            std::wstring text = e.name;
+            text += L"\t";
+            text += g_scText[e.cmd];
+            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, text.c_str());
+        }
+        if (clickItem) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Insert Cursor at Click\tCtrl+Click");
+    }
+}
+
+// Markers
+
 static void HashLines(const std::wstring& t, std::vector<uint64_t>& h) {
     h.clear();
     const uint64_t kBasis = 1469598103934665603ULL;
@@ -3694,7 +6581,6 @@ static void MarkAll(LineDiff& out, int a0, int a1, int b0, int b1) {
     for (int j = b0; j < b1; j++) out.bIns[(size_t)j] = 1;
 }
 
-// Myers' O(ND) diff of A against B; returns false beyond maxD edits.
 static bool MyersRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int b0, int b1,
                        int maxD, LineDiff& out) {
     const int n = a1 - a0, m = b1 - b0;
@@ -3770,7 +6656,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
         return;
     }
     const int n = a1 - a0, m = b1 - b0;
-    // Work budget ~4e7 steps: exact diffs for small documents, bounded effort for huge ones.
     const int cap = (int)std::clamp<int64_t>(40000000LL / (n + m), 64, 3000);
     // [keep] skip the expensive exact diff after it failed (MarkerTick retries every 32nd run)
     const bool expensive = std::min(cap, n + m) > 1000;
@@ -3779,7 +6664,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
         if (expensive) out.bigExactFailed = true;
     }
 
-    // Too many differences: anchor on lines unique to both sides, keep the longest in-order chain, diff the gaps.
     if (depth < 24) {
         std::unordered_map<uint64_t, int> ua, ub;
         for (int i = a0; i < a1; i++) {
@@ -3798,7 +6682,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
             if (jt != ub.end() && jt->second >= 0) anchors.push_back({i, jt->second});
         }
         if (!anchors.empty()) {
-            // Longest increasing subsequence of the B positions.
             std::vector<int> tailJ, tailIdx, prev(anchors.size(), -1);
             for (size_t t = 0; t < anchors.size(); t++) {
                 int j = anchors[t].second;
@@ -3829,7 +6712,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
     MarkAll(out, a0, a1, b0, b1);
 }
 
-// Turns the edit script into line states: "modified", "added", or a "removed" notch.
 static void BuildMarkers(const LineDiff& d, int nOld, int nNew, std::vector<uint8_t>& state,
                          std::vector<uint32_t>& del) {
     state.assign((size_t)nNew, 0);
@@ -3859,15 +6741,12 @@ static void BuildMarkers(const LineDiff& d, int nOld, int nNew, std::vector<uint
     }
 }
 
-// Untitled tabs get no markers (typing would turn every line green).
 static bool IsSavedName(const std::wstring& n) {
     if (n.empty() || _wcsnicmp(n.c_str(), L"untitled", 8) == 0) return false;
-    // A saved document is a file name with an extension.
     size_t dot = n.rfind(L'.');
     return dot != std::wstring::npos && dot + 1 < n.size();
 }
 
-// Document name from the window title ("*name - Notepad" -> "name").
 static std::wstring DocName(HWND edit) {
     HWND top = GetAncestor(edit, GA_ROOT);
     if (!top) return L"";
@@ -3885,7 +6764,6 @@ static std::wstring DocName(HWND edit) {
     return t;
 }
 
-// Forgets the baseline and markers; a new baseline is captured on the next refresh.
 static void MarkerResetState(EditorCtx* c) {
     c->mkHave = c->mkFrozen = c->mkUserEdit = c->mkReload = c->mkEmptyBase = false;
     c->mkBase.clear();
@@ -3897,7 +6775,6 @@ static void MarkerResetState(EditorCtx* c) {
     c->mkExactFailed = false;  // [keep] fresh exact-diff try for a new baseline
 }
 
-// Title re-read: a new name must be seen twice in a row, since the title can lag behind a tab switch.
 static void MarkerNameTick(EditorCtx* c) {
     std::wstring nm = DocName(c->edit);
     if (c->mkNameKnown && nm == c->mkName) {
@@ -3915,7 +6792,6 @@ static void MarkerNameTick(EditorCtx* c) {
     MarkerResetState(c);
 }
 
-// Called from SyntaxTick after the document copy refreshes.
 static void MarkerTick(EditorCtx* c, ULONGLONG now) {
     if (c->mkReload) {
         bool keepName = c->mkNameOk;
@@ -3942,7 +6818,6 @@ static void MarkerTick(EditorCtx* c, ULONGLONG now) {
         if (c->mkUserEdit || now > c->mkFollowUntil) {
             c->mkFrozen = true;
         } else {
-            // Still loading: the baseline becomes whatever the document ends up as.
             c->mkBase = c->docText;
             HashLines(c->mkBase, c->mkBaseHash);
         }
@@ -3981,8 +6856,82 @@ static void MarkerTick(EditorCtx* c, ULONGLONG now) {
     }
 }
 
-// Called every tick for the visible editor.
+static bool DocDirty(HWND edit) {
+    HWND top = GetAncestor(edit, GA_ROOT);
+    if (!top) return true;
+    WCHAR buf[8] = {};
+    GetWindowTextW(top, buf, 8);
+    for (const WCHAR* q = buf; *q; q++) {
+        if (*q == L' ') continue;
+        return *q == L'*' || *q == 0x25CF;
+    }
+    return true;
+}
+
+static uint64_t DocHashText(const std::wstring& t) {
+    uint64_t h = 1469598103934665603ull;
+    for (WCHAR ch : t) {
+        h ^= (uint64_t)ch;
+        h *= 1099511628211ull;
+    }
+    h ^= (uint64_t)t.size();
+    h *= 1099511628211ull;
+    return h;
+}
+
+static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
+    if (!c->mkOn || !c->mkHave) {
+        if (c->dfHave) {
+            c->dfHave = false;
+            std::wstring().swap(c->dfBase);
+            c->dfBaseHash.clear();
+            c->dfBaseCls.clear();
+            c->dfBaseRev = c->dfCleanRev = ~0u;
+            c->pvRev = ~0u;
+        }
+        return;
+    }
+    if (!c->dfHave) {
+        c->dfBase = c->mkBase;
+        c->dfBaseHash.clear();
+        c->dfBaseCls.clear();
+        c->dfHave = true;
+        c->dfBaseRev = c->dfCleanRev = ~0u;
+        c->pvRev = ~0u;
+    }
+    if (!c->docOk || c->dfBaseRev == c->docRev) return;
+    if (DocDirty(c->edit)) {
+        c->dfCleanRev = ~0u;
+        return;
+    }
+    if (c->dfCleanRev != c->docRev) {
+        c->dfCleanRev = c->docRev;
+        c->dfCleanSince = now;
+        return;
+    }
+    if (now - c->dfCleanSince < kDfSettleMs) return;
+    c->dfBaseRev = c->docRev;
+    if (c->dfBase != c->docText) {
+        c->dfBase = c->docText;
+        c->dfBaseHash.clear();
+        c->dfBaseCls.clear();
+        c->pvRev = ~0u;
+    }
+}
+
 static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
+    int se = g_syntaxEpoch.load();
+    if (c->synEpochSeen != se) {
+        c->synEpochSeen = se;
+        if (c->docOk && c->lang >= 0) {
+            if (g_syntaxEnabled.load())
+                Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
+            else
+                c->cls.clear();
+            c->docRev++;
+        }
+        InvalidateRect(c->edit, nullptr, FALSE);
+    }
     if (c->lang == -2 || ++c->synTick % 15 == 0) {
         MarkerNameTick(c);
         int lg = DetectLang(c->edit);
@@ -3999,7 +6948,6 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
             InvalidateRect(c->edit, nullptr, FALSE);
         }
     }
-    // The document copy is needed for syntax colors and the minimap.
     if ((size_t)len > kSyntaxMaxChars || (c->lang < 0 && !c->mmActive && !c->mkOn && !c->pvActive)) {
         if (!c->docText.empty() || c->docOk) {
             c->docText.clear();
@@ -4016,18 +6964,16 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
     if (c->docStale && !(c->lang < 0 && c->inMsg && len > 200000) &&
         (len <= 200000 || now - c->synChangeTick > 150)) {
         c->docStale = false;
-        // After 20 failed checks the editor's own text is accepted: its line table can stay behind.
         std::wstring fresh;
         if (ReadDocText(c, len, fresh, c->docLenient || c->docRetry >= 20)) {
             if (c->docRetry >= 20) c->docLenient = true;
-            // Same text again (holding Ctrl marks the copy stale): keep the revision so nothing rebuilds or repaints.
             if (c->docOk && fresh == c->docText) {
                 c->docSynLen = len;
                 c->docRetry = 0;
                 return;
             }
             c->docText.swap(fresh);
-            if (c->lang >= 0)
+            if (c->lang >= 0 && g_syntaxEnabled.load())
                 Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
             else
                 c->cls.clear();
@@ -4041,18 +6987,15 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
                 c->cls.clear();
                 c->docRev++;
             }
-            // A failed read is usually the line table lagging behind an edit; retry on the next tick.
             if (c->docRetry < 60) {
                 c->docRetry++;
                 c->docStale = true;
             }
         }
-        // Lines below an edit may have changed color.
         if (c->lang >= 0) InvalidateRect(c->edit, nullptr, FALSE);
     }
 }
 
-// Measures rows around the viewport; re-derives the first and empty trailing rows, where EM_POSFROMCHAR is wrong.
 static void BuildSnapshot(EditorCtx* c) {
     HWND edit = c->edit;
     LONG lineCount = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -4127,7 +7070,7 @@ static void BuildSnapshot(EditorCtx* c) {
     c->snapHash = hsh;
 }
 
-// Indent guides (1/2): measure the rows around the viewport.
+// Indent guides
 
 constexpr LONG kGuideCtxRows = 48;
 constexpr int kGuideMaxLevels = 64;
@@ -4230,7 +7173,6 @@ static void GuideBuild(EditorCtx* c) {
     }
     if (rows.empty()) return;
 
-    // Row pitch and y of unreliable rows, as in BuildSnapshot.
     int pitch = 0;
     for (size_t k = 0; k + 1 < rows.size(); k++) {
         if (rows[k].rel && rows[k + 1].rel && rows[k + 1].v == rows[k].v + 1) {
@@ -4267,7 +7209,6 @@ static void GuideBuild(EditorCtx* c) {
         r.indent = (r.lead > 0 && !r.blank) ? std::max(0, r.xText - x0) : 0;
     }
 
-    // Indent size = most common pixel step between consecutive text lines (tabs, 2/4/8 spaces).
     const int tol = std::max(2, pitch / 10);
     const int minUnit = std::max(4, pitch * 6 / 10);
     std::vector<int> diffs;
@@ -4306,7 +7247,6 @@ static void GuideBuild(EditorCtx* c) {
         if (r.para && !r.blank)
             r.levels = std::min(kGuideMaxLevels, std::max(0, r.indent - tol + unit - 1) / unit);
 
-    // Blank lines keep the guides of the block they sit in.
     const size_t n = rows.size();
     std::vector<int> prevL(n, -1), nextL(n, -1);
     int cur = -1;
@@ -4354,7 +7294,6 @@ static void GuideBuild(EditorCtx* c) {
     g.valid = true;
 }
 
-// Called from SyntaxTick: re-measures when something affecting the guides changed.
 static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
     GuideModel& g = c->guide;
     HWND edit = c->edit;
@@ -4380,7 +7319,6 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
     sig[n++] = cr.right;
     sig[n++] = cr.bottom;
     sig[n++] = (LONG)GetDpiForWindow(edit);
-    // Moves with font, zoom and DPI changes.
     LONG i0 = (LONG)SendMessageW(edit, EM_LINEINDEX, first, 0);
     LONG i1 = (LONG)SendMessageW(edit, EM_LINEINDEX, first + 1, 0);
     POINT p{};
@@ -4395,7 +7333,6 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
 
     bool changed = !g.sigValid || !std::equal(sig, sig + 16, g.sig);
     bool rebuild = changed || g.settle > 0;
-    // Drains on timer ticks only, like synSettle.
     if (g.settle > 0 && !c->inMsg) g.settle--;
     if (changed) {
         std::copy(sig, sig + 16, g.sig);
@@ -4409,21 +7346,23 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
         if (g.hash != before) needPaint = true;
     }
     int epoch = g_themeEpoch.load();
-    if (rebuild || epoch != g.themeEpoch || c->tickMs >= kTickSlowMs || ++g.themeTick % 30 == 0) {
+    bool epochChanged = epoch != g.themeEpoch;
+    if (rebuild || epochChanged || c->tickMs >= kTickSlowMs || ++g.themeTick % 30 == 0) {
         g.themeEpoch = epoch;
         bool d = GuideDark(c);
         if (d != g.dark) {
             g.dark = d;
             needPaint = true;
         }
+        if (epochChanged) needPaint = true;
     }
     if (needPaint) InvalidateRect(edit, nullptr, FALSE);
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now);
+static void XamlStatusTick(EditorCtx* c, ULONGLONG now);
 static void PreviewHide(EditorCtx* c);
 
-// Runs every tick for every editor: keeps language, document copy, token classes and row snapshot current.
 static void SyntaxTick(EditorCtx* c) {
     if (!IsWindow(c->edit)) return;
     if (!IsWindowVisible(c->edit)) {
@@ -4438,9 +7377,9 @@ static void SyntaxTick(EditorCtx* c) {
         c->synSigValid = false;
     }
 
-    GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
-    LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    SampleDoc(c);
+    LONG len = c->liveLen;
+    LONG lines = c->liveLines;
     ULONGLONG now = GetTickCount64();
     if (len != c->synLen || lines != c->synLines) {
         c->synLen = len;
@@ -4456,10 +7395,13 @@ static void SyntaxTick(EditorCtx* c) {
 
     bool wasStale = c->docStale;
     int oldLang = c->lang;
-    c->mkOn = c->mkNameOk && !c->mkEmptyBase && (size_t)len <= kMkMaxChars;
+    c->mkOn = (g_markersEnabled.load() || g_diffEnabled.load()) && c->mkNameOk && !c->mkEmptyBase &&
+              (size_t)len <= kMkMaxChars;
     RefreshSyntax(c, len, now);
     MarkerTick(c, now);
+    DiffBaseTick(c, now);
     PreviewTick(c, now);
+    XamlStatusTick(c, now);
     if (c->docStale != wasStale || c->lang != oldLang) c->synSigValid = false;
     if (c->lang < 0) return;
 
@@ -4474,7 +7416,6 @@ static void SyntaxTick(EditorCtx* c) {
     if (!c->synSigValid || first != c->synFirst || scroll.y != c->synScroll.y ||
         s != c->synSelS || e != c->synSelE || cr.right != c->synW || cr.bottom != c->synH) {
         rebuilt = true;
-        // Only the selection moved: rows are unchanged, no repaint needed.
         bool viewSame = c->synSigValid && first == c->synFirst && scroll.y == c->synScroll.y &&
                         cr.right == c->synW && cr.bottom == c->synH;
         c->synSigValid = true;
@@ -4485,11 +7426,9 @@ static void SyntaxTick(EditorCtx* c) {
         c->synW = cr.right;
         c->synH = cr.bottom;
         BuildSnapshot(c);
-        // Repaint once more so the colors match the new snapshot after a big jump.
         if (!viewSame) InvalidateRect(c->edit, nullptr, FALSE);
     }
 
-    // After a text change the editor may finish layout late: keep re-measuring briefly, repaint only if it changed.
     if (c->synSettle > 0 && !c->inMsg) {
         c->synSettle--;
         if (!rebuilt) {
@@ -4500,7 +7439,7 @@ static void SyntaxTick(EditorCtx* c) {
     }
 }
 
-// Minimap (1/2): document model, geometry, layout (one row per logical line, slider marks the visible part)
+// Minimap
 
 struct MmGeo {
     LONG nLines = 1;
@@ -4514,7 +7453,6 @@ struct MmGeo {
     bool haveModel = false;
 };
 
-// Visual rows: total, first visible, last visible (EM_POSFROMCHAR is reliable except for the first row).
 static void ViewRows(EditorCtx* c, LONG& rows, LONG& first, LONG& last) {
     HWND edit = c->edit;
     rows = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -4545,7 +7483,6 @@ static void ViewRows(EditorCtx* c, LONG& rows, LONG& first, LONG& last) {
     last = lo;
 }
 
-// "Scrollbar appears" == the document does not fit.
 static bool EditorScrollable(EditorCtx* c) {
     LONG rows, first, last;
     ViewRows(c, rows, first, last);
@@ -4588,7 +7525,6 @@ static bool MmCompute(EditorCtx* c, int H, MmGeo& g) {
         g.top = (double)first;
         g.view = (double)(last - first + 1);
     }
-    // While dragging, keep the viewport size from the drag start so the mouse-to-scroll mapping stays stable.
     if (c->mmDrag && c->mmDragV > 0) g.view = c->mmDragV;
 
     g.pitch = std::max(2, MulDiv(3, dpi, 96));
@@ -4604,7 +7540,6 @@ static bool MmCompute(EditorCtx* c, int H, MmGeo& g) {
     return true;
 }
 
-// Scrolls so that a logical line (minimap space) becomes the first visible line.
 static void MmScrollToTopLine(EditorCtx* c, const MmGeo& g, LONG line) {
     line = std::clamp<LONG>(line, 0, g.nLines - 1);
     LONG idx = g.haveModel ? (LONG)c->mmStart[(size_t)line]
@@ -4615,7 +7550,6 @@ static void MmScrollToTopLine(EditorCtx* c, const MmGeo& g, LONG line) {
     if (v != first) SendMessageW(c->edit, EM_LINESCROLL, 0, (LPARAM)(v - first));
 }
 
-// Scrolls to the very end: asks for more than enough and lets the editor stop at its maximum.
 static void MmScrollToEnd(EditorCtx* c) {
     LONG rows = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     if (rows <= 0) return;
@@ -4623,9 +7557,8 @@ static void MmScrollToEnd(EditorCtx* c) {
     GetClientRect(c->edit, &cr);
     POINT sp{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
-    // Skips repeated "scroll to end" requests once the editor is already there.
     if (c->mmEndRows == rows && c->mmEndH == cr.bottom && c->mmEndY == sp.y) return;
-    SendMessageW(c->edit, EM_LINESCROLL, 0, (LPARAM)rows);
+    SendMessageW(c->edit, WM_VSCROLL, SB_BOTTOM, 0);
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
     c->mmEndRows = rows;
     c->mmEndH = cr.bottom;
@@ -4633,7 +7566,6 @@ static void MmScrollToEnd(EditorCtx* c) {
 }
 
 // [keep] comment moved here from MmScrollToTopLine
-// Scrolls so the slider's top edge lands on minimap y = yTop; slider travel maps linearly onto the whole document.
 static void MmScrollTo(EditorCtx* c, const MmGeo& g, int yTop) {
     double V = std::min<double>(g.view, (double)g.nLines);
     if ((double)g.nLines <= V) return;
@@ -4646,7 +7578,6 @@ static void MmScrollTo(EditorCtx* c, const MmGeo& g, int yTop) {
     MmScrollToTopLine(c, g, (LONG)std::lround(f * ((double)g.nLines - V)));
 }
 
-// Mouse moves only record the slider position; the ~60 Hz tick applies the latest one.
 static void MmApplyPendingDrag(EditorCtx* c, int H) {
     if (!c->mmDragPending) return;
     c->mmDragPending = false;
@@ -4655,7 +7586,6 @@ static void MmApplyPendingDrag(EditorCtx* c, int H) {
     if (MmCompute(c, H, g)) MmScrollTo(c, g, c->mmDragY - c->mmGrab);
 }
 
-// Jump to the clicked line, centered; only reaches lines the minimap currently shows.
 static void MmJumpToLine(EditorCtx* c, const MmGeo& g, LONG line) {
     double V = std::min<double>(g.view, (double)g.nLines);
     if ((double)g.nLines <= V) return;
@@ -4667,7 +7597,6 @@ static void MmJumpToLine(EditorCtx* c, const MmGeo& g, LONG line) {
     MmScrollToTopLine(c, g, std::max<LONG>(0, (LONG)std::lround(top)));
 }
 
-// Width follows the editor's width in steps, so live resizes don't re-wrap on every pixel.
 static int MinimapWidth(int clientW, int dpi) {
     int minW = MulDiv(kMmMinDip, dpi, 96);
     int maxW = MulDiv(kMmMaxDip, dpi, 96);
@@ -4676,13 +7605,54 @@ static int MinimapWidth(int clientW, int dpi) {
     return std::max(minW, w / step * step);
 }
 
+static void PaneSpan(EditorCtx* c, HWND parent, const RECT& cr, POINT& p, int& spanR, int& spanB) {
+    p = {0, 0};
+    spanR = spanB = 0;
+    MapWindowPoints(c->edit, parent, &p, 1);
+    RECT wr;
+    if (!c->sbMoved || !GetWindowRect(c->edit, &wr)) return;
+    MapWindowPoints(nullptr, parent, (POINT*)&wr, 2);
+    spanR = std::max(0, (int)wr.right - (int)(p.x + cr.right));
+    spanB = std::max(0, (int)wr.bottom - (int)(p.y + cr.bottom));
+}
+
+static int PaneEdge(EditorCtx* c, const RECT& cr) {
+    if (!c->pvActive) return -1;
+    if (c->mmActive && (c->pvDiffMode || g_mmBeforePreview.load()))
+        return (int)cr.right - c->pvW - (c->pvDiffMode ? c->mmW : 0);
+    if (c->mmActive) return (int)cr.right - c->mmW - c->pvW;
+    return (int)cr.right - c->pvW;
+}
+
+static int SbStripW(EditorCtx* c) {
+    if (!c->sbMoved || !IsWindow(c->sbVert) || !IsWindowVisible(c->sbVert)) return 0;
+    RECT r;
+    if (!GetWindowRect(c->sbVert, &r)) return 0;
+    return std::max(0, (int)(r.right - r.left));
+}
+
+static int PaneShift(EditorCtx* c, const RECT& cr, int left) {
+    int edge = PaneEdge(c, cr);
+    if (edge < 0 || left < edge) return 0;
+    return SbStripW(c);
+}
+
 static void MinimapReposition(EditorCtx* c, const RECT& cr) {
     HWND parent = GetParent(c->edit);
     if (!parent || !c->minimap) return;
     POINT p{0, 0};
-    MapWindowPoints(c->edit, parent, &p, 1);
-    // Right edge of the editor's client area, just left of the scrollbar.
-    RECT want = {p.x + cr.right - c->mmW, p.y, p.x + cr.right, p.y + cr.bottom};
+    int spanR = 0, spanB = 0;
+    PaneSpan(c, parent, cr, p, spanR, spanB);
+    spanB = 0;
+    int right = cr.right;
+    if (c->pvActive) {
+        if (c->pvDiffMode) right -= c->pvW + c->mmW;
+        else if (g_mmBeforePreview.load()) right -= c->pvW;
+    }
+    if (right != (int)cr.right) spanR = 0;
+    int shift = PaneShift(c, cr, right - c->mmW);
+    if (c->pvActive && !c->pvDiffMode && !g_mmBeforePreview.load()) shift = 0;
+    RECT want = {p.x + right - c->mmW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
     bool visible = IsWindowVisible(c->minimap);
     if (visible && EqualRect(&want, &c->mmPlacement)) return;
     c->mmPlacement = want;
@@ -4715,17 +7685,16 @@ static void DeactivateMinimap(EditorCtx* c) {
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Minimap half of the tick: visibility, width, position and model; invalidates on visible changes.
 static void MinimapTick(EditorCtx* c) {
     RECT cr;
     GetClientRect(c->edit, &cr);
     int dpi = (int)GetDpiForWindow(c->edit);
     if (dpi <= 0) dpi = 96;
 
-    int mw = MinimapWidth(cr.right, dpi);
-    // Hide when too little room is left for the text (with hysteresis).
+    int avail = std::max(0, (int)cr.right - LeftInset(c));
+    int mw = MinimapWidth(avail, dpi);
     int need = MulDiv(kMmMinTextDip + (c->mmActive ? 0 : 20), dpi, 96);
-    bool show = cr.right - (c->active ? c->gutterW : 0) - mw >= need;
+    bool show = avail - mw >= need;
     if (show && g_mmOnlyScroll.load()) show = EditorScrollable(c);
 
     if (show && !c->mmActive) {
@@ -4744,20 +7713,24 @@ static void MinimapTick(EditorCtx* c) {
     }
     MinimapReposition(c, cr);
 
+    RECT mr;
+    GetClientRect(c->minimap, &mr);
+    int mh = mr.bottom > 0 ? (int)mr.bottom : (int)cr.bottom;
+
     if (c->mmBuiltRev != c->docRev) BuildMmLines(c);
 
-    MmApplyPendingDrag(c, cr.bottom);
+    MmApplyPendingDrag(c, mh);
 
     MmGeo g;
     MmSig s;
-    if (MmCompute(c, cr.bottom, g)) {
+    if (MmCompute(c, mh, g)) {
         s.top = g.top;
         s.view = g.view;
         s.nLines = g.nLines;
     }
     s.rev = c->docRev;
     s.w = c->mmW;
-    s.h = cr.bottom;
+    s.h = mh;
     s.dark = c->dark;
     s.hot = c->mmHot || c->mmDrag;
     if (!c->mmSigValid || !SigSame(s, c->mmSig)) {
@@ -4767,8 +7740,123 @@ static void MinimapTick(EditorCtx* c) {
     }
 }
 
-// Gutter half of the tick; runs only while line numbers are on.
-// Pixels of the editor's left edge that lie past the monitor edge (a maximized window's hidden frame).
+static bool IsStatusOwner(const EditorCtx* c) {
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    HWND& own = g_statusEdits[top];
+    if (own && own != c->edit && IsWindow(own)) return false;
+    own = c->edit;
+    return true;
+}
+
+static void SetStatusOwner(HWND edit) {
+    HWND top = GetAncestor(edit, GA_ROOT);
+    if (!top) return;
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    g_statusEdits[top] = edit;
+}
+
+static void ClearStatusOwner(HWND edit) {
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    for (auto it = g_statusEdits.begin(); it != g_statusEdits.end();) {
+        if (it->second == edit)
+            it = g_statusEdits.erase(it);
+        else
+            ++it;
+    }
+}
+
+static bool SbNear(int a, int b) {
+    int d = a - b;
+    return d >= -1 && d <= 1;
+}
+
+static void SbFindIslands(EditorCtx* c) {
+    c->sbVert = nullptr;
+    c->sbHorz = nullptr;
+    HWND root = GetAncestor(c->edit, GA_ROOT);
+    RECT er;
+    if (!root || !GetWindowRect(c->edit, &er)) return;
+    std::vector<HWND> found;
+    EnumChildWindows(
+        root,
+        [](HWND h, LPARAM lp) -> BOOL {
+            WCHAR cls[64];
+            if (GetClassNameW(h, cls, 64) && _wcsicmp(cls, L"Microsoft.UI.Content.DesktopChildSiteBridge") == 0)
+                ((std::vector<HWND>*)lp)->push_back(h);
+            return TRUE;
+        },
+        (LPARAM)&found);
+    for (HWND h : found) {
+        RECT r;
+        if (!GetWindowRect(h, &r)) continue;
+        int w = (int)(r.right - r.left), ht = (int)(r.bottom - r.top);
+        if (w <= 0 || ht <= 0) continue;
+        if (r.right <= er.left || r.left >= er.right || r.bottom <= er.top || r.top >= er.bottom) continue;
+        if (!c->sbVert && w <= 40 && ht >= 100) {
+            c->sbVert = h;
+            if (!c->sbMoved) {
+                c->sbT = w;
+                int gap = (int)er.right - (int)r.right;
+                if (gap >= 0 && gap <= 40) c->sbRight = gap;
+            }
+        } else if (!c->sbHorz && ht <= 40 && w >= 100) {
+            c->sbHorz = h;
+            c->sbShrink = 0;
+        }
+        if (c->sbVert && c->sbHorz) break;
+    }
+}
+
+static void SbBarFit(EditorCtx* c, bool split, int bound);
+
+static void SyncScrollBars(EditorCtx* c) {
+    if (!IsWindow(c->edit)) return;
+    static thread_local bool tl_inSync = false;
+    if (tl_inSync) {
+        return;
+    }
+    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
+    tl_inSync = true;
+    struct SyncReset {
+        ~SyncReset() { tl_inSync = false; }
+    } syncReset;
+    RECT er;
+    if (!GetWindowRect(c->edit, &er)) return;
+    if (!IsWindow(c->sbVert) || !IsWindow(c->sbHorz)) SbFindIslands(c);
+    RECT cr;
+    GetClientRect(c->edit, &cr);
+    POINT p{0, 0};
+    MapWindowPoints(c->edit, nullptr, &p, 1);
+    int edge = PaneEdge(c, cr);
+    bool split = edge > 0 && IsWindow(c->sbVert) && c->sbT > 0;
+    int edgeX = split ? (int)p.x + edge : 0;
+    if (split) split = edgeX > (int)er.left + 60 && edgeX < (int)er.right - 20;
+    int bound = 0;
+    if (split) {
+        bound = edgeX;
+    }
+
+    RECT vr;
+    if (IsWindow(c->sbVert) && GetWindowRect(c->sbVert, &vr)) {
+        int w = (int)(vr.right - vr.left);
+        if (w > 0) {
+            int wantLeft = split ? edgeX : (int)er.right - c->sbRight - w;
+            if (!SbNear((int)vr.left, wantLeft)) {
+                HWND parent = GetParent(c->sbVert);
+                POINT pt = {wantLeft, (int)vr.top};
+                if (parent) ScreenToClient(parent, &pt);
+                SetWindowPos(c->sbVert, nullptr, pt.x, pt.y, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+            }
+        }
+    }
+    SbBarFit(c, split, bound);
+    c->sbMoved = split;
+}
+
+// Line-Number Gutter
+
 static int HiddenLeft(HWND w) {
     RECT r;
     MONITORINFO mi = {sizeof(mi)};
@@ -4777,7 +7865,6 @@ static int HiddenLeft(HWND w) {
 }
 
 static void GutterTick(EditorCtx* c, bool fontChanged) {
-    // Were line numbers shown or hidden since the last tick? (The marker strip stays.)
     bool nums = g_enabled.load();
     if (nums != c->numsShown) {
         c->numsShown = nums;
@@ -4790,10 +7877,9 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
         c->sigValid = false;
     }
 
-    // Detect text changes (length / visual line count)
-    GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
-    LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    SampleDoc(c);
+    LONG len = c->liveLen;
+    LONG lines = c->liveLines;
     ULONGLONG now = GetTickCount64();
     if (len != c->textLen || lines != c->lineCount) {
         c->textLen = len;
@@ -4808,7 +7894,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
             c->viewCache.valid = false;
             c->caretCache.valid = false;
         }
-        // Debounce the full recount while typing in very large files.
         if (!c->numsShown) {
             c->textDirty = false;
         } else if (!waitCopy && ((len <= 4000000 && lines <= 50000) || now - c->lastChangeTick > 200)) {
@@ -4821,7 +7906,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 
     c->mkOff = HiddenLeft(c->edit);
 
-    // Dynamic width: at least 2 digits, grows at 100 / 1000 / ...
     int w;
     if (c->numsShown) {
         int digits = std::max(2, CountDigits(c->totalLogical));
@@ -4839,7 +7923,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 
     Reposition(c);
 
-    // Repaint only when something visible changed.
     LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
     POINT scroll{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&scroll);
@@ -4861,8 +7944,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 }
 
 // [keep] adaptive tick rate: fast only while busy, slow backstop otherwise; WakeTick() speeds it up
-
-// ms == 0 stops the timer; SetTimer with the same id replaces it.
 static void SetTickRate(EditorCtx* c, UINT ms) {
     if (!c->gutter || c->tickMs == ms) return;
     c->tickMs = ms;
@@ -4873,29 +7954,23 @@ static void SetTickRate(EditorCtx* c, UINT ms) {
     }
 }
 
-// Something happened: run fast for a short while.
 static void WakeTick(EditorCtx* c) {
     c->fastUntil = GetTickCount64() + kTickGraceMs;
     SetTickRate(c, kTickFastMs);
 }
 
-// Work only the timer tick does; every condition drains by itself, so the timer cannot get stuck fast.
 static bool TickBusy(EditorCtx* c, ULONGLONG now) {
     if (c->mmDrag || c->mmDragPending) return true;
     if (GetCapture() == c->edit) return true;
-    // Settle counters only drain in ticks that reach them.
     if (c->settle > 0 && (c->active || c->mmActive)) return true;
     if (c->synSettle > 0 && c->lang >= 0) return true;
-    // Marker baseline still follows a loading document.
     if (c->mkOn && c->mkHave && !c->mkFrozen && now < c->mkFollowUntil) return true;
-    // Document copy still to be read; mirrors RefreshSyntax so an unneeded copy doesn't keep the timer fast.
     if (c->docStale && (c->lang >= 0 || c->mmActive || c->mkOn) &&
         (size_t)c->synLen <= kSyntaxMaxChars)
         return true;
     return false;
 }
 
-// Picks the rate after a tick: fast while busy, slow otherwise (hidden editors keep a slow poll; WM_SHOWWINDOW isn't reliable).
 static void SettleTickRate(EditorCtx* c) {
     if (!c->gutter) return;
     ULONGLONG now = GetTickCount64();
@@ -4907,6 +7982,15 @@ static void SettleTickRate(EditorCtx* c) {
     }
     SetTickRate(c, fast ? kTickFastMs : kTickSlowMs);
 }
+
+static bool WrapOn(EditorCtx* c) {
+    if (!LineModelUsable(c)) return c->wrapOn;
+    return c->liveLines > (LONG)c->mmStart.size();
+}
+
+static void MultiCaretRedraw(EditorCtx* c);
+
+static void FolderSync(EditorCtx* c);
 
 static void Tick(EditorCtx* c) {
     if (c->inTick || !IsWindow(c->edit)) return;
@@ -4933,9 +8017,10 @@ static void Tick(EditorCtx* c) {
         c->tickCount = 29;
     }
 
+    FolderSync(c);
     SyntaxTick(c);
 
-    bool wantGutter = g_enabled.load() || c->mkOn;
+    bool wantGutter = g_enabled.load() || (c->mkOn && g_markersEnabled.load());
     if (wantGutter != c->active) {
         if (wantGutter)
             Activate(c);
@@ -4944,7 +8029,10 @@ static void Tick(EditorCtx* c) {
     }
     bool wantMinimap = g_minimapEnabled.load() && c->minimap;
     if (!wantMinimap && c->mmActive) DeactivateMinimap(c);
-    if (!c->gutter || (!c->active && !wantMinimap)) return;
+    if (!c->gutter || (!c->active && !wantMinimap)) {
+        SyncScrollBars(c);
+        return;
+    }
 
     if (!IsWindowVisible(c->edit)) {
         if (IsWindowVisible(c->gutter)) ShowWindow(c->gutter, SW_HIDE);
@@ -4956,7 +8044,37 @@ static void Tick(EditorCtx* c) {
 
     bool fontChanged = UpdateFont(c);
 
-    // Theme (cheap, but not every tick)
+    bool wrapNow = WrapOn(c);
+    bool wantGap = c->mmActive && wrapNow;
+    bool relayout = false;
+    if (wrapNow != c->wrapOn) {
+        c->wrapOn = wrapNow;
+        relayout = true;
+    }
+    if (wantGap != c->wrapGap) {
+        c->wrapGap = wantGap;
+        ApplyInset(c);
+        c->sigValid = false;
+        c->mmSigValid = false;
+        relayout = true;
+    }
+    if (wrapNow && c->pvActive && c->pvDiffMode) {
+        LONG visual = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        unsigned long long key = ((unsigned long long)(unsigned long)visual << 24) ^ (unsigned long long)(unsigned int)EditorTextWidth(c);
+        // [keep] throttle: re-wrapping a large diff on every visual-line change made typing lag
+        const ULONGLONG wrapNowMs = GetTickCount64();
+        if (key != c->pv.df.edKey && (c->pv.df.logRows.size() < 2000 || wrapNowMs - c->pv.df.wrapAt >= 250)) {
+            c->pv.df.edKey = key;
+            c->pv.df.wrapAt = wrapNowMs;
+            if (c->pv.df.wrapCols > 0) c->pv.df.wrapCols = -1;
+            relayout = true;
+        }
+    }
+    if (relayout) {
+        HWND dv = c->pv.df.view;
+        if (c->pvActive && c->pvDiffMode && dv && IsWindow(dv)) SendMessageW(dv, WM_SIZE, 0, 0);
+    }
+
     int epoch = g_themeEpoch.load();
     if (epoch != c->themeEpoch || ++c->tickCount % 30 == 0) {
         bool epochChanged = epoch != c->themeEpoch;
@@ -4968,8 +8086,7 @@ static void Tick(EditorCtx* c) {
             c->mmSigValid = false;
             c->settle = std::max(c->settle, 40);
         }
-        // Self-test: does the editor honor our left inset?
-        if (!c->rectFallback && c->gutterW > 0 && !InsetHonored(c, c->gutterW)) {
+        if (!c->rectFallback && LeftInset(c) > 0 && !InsetHonored(c, LeftInset(c))) {
             if (++c->insetFailures >= 3) {
                 c->rectFallback = true;
                 ApplyInset(c);
@@ -4979,7 +8096,6 @@ static void Tick(EditorCtx* c) {
         }
     }
 
-    // Keep re-checking briefly after an edit so the gutter never keeps stale row positions.
     if (c->settle > 0 && !c->inMsg) {
         c->settle--;
         c->sigValid = false;
@@ -4987,13 +8103,10 @@ static void Tick(EditorCtx* c) {
 
     if (c->active) GutterTick(c, fontChanged);
     if (wantMinimap && !c->inMsg) MinimapTick(c);
+    SyncScrollBars(c);
 }
 
-// Painting (double-buffered)
-
-// Row geometry learned from reliable rows; per editor, keyed by pixel font size so zoom/DPI changes reset it.
 // [keep] calibration is per editor now (was shared g_cal* globals)
-
 static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
     HWND edit = c->edit;
     LONG lineCount = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -5011,7 +8124,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
     LONG countedCaretLine = BreaksBefore(c, c->caretCache, (LONG)ce) + 1;
 
     int padR = MulDiv(10, (int)GetDpiForWindow(edit), 96);
-    // Pass 1: collect visible rows; EM_POSFROMCHAR is wrong for the first and a trailing empty row (!rel, fixed in 1b).
     struct Row {
         LONG idx;
         LONG v;
@@ -5021,9 +8133,7 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         int x;
         LONG line;
     };
-    // Length in the editor's numbering (CRLF = one character).
     LONG docLen = ExpectedEditorLength(c);
-    // Second opinion on where the text ends: the editor's character count.
     GETTEXTLENGTHEX gtlLive = {GTL_NUMCHARS, 1200};
     LONG liveLen = (LONG)SendMessageW(edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtlLive, 0);
     if (liveLen > 0) docLen = std::min(docLen, liveLen);
@@ -5036,20 +8146,17 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         if (!PosFromChar(edit, i, &pt)) break;
         if (pt.y > cr.bottom) break;
 
-        // A row starts a logical line when the previous char is a break; wrapped rows stay blank.
         bool isStart = (i == 0);
         if (!isStart) isStart = RowStartsParagraphByGap(edit, v, i);
         if (!firstRow && isStart) breaks++;
         firstRow = false;
 
         bool rel = (i > 0 && i < docLen);
-        // A row not below the previous one got its position back (Enter at the end): unreliable.
         if (rel && !rowList.empty() && rowList.back().v == v - 1 && pt.y <= rowList.back().y)
             rel = false;
         rowList.push_back({i, v, pt.y, isStart ? breaks + 1 : 0, rel, (int)pt.x, breaks + 1});
     }
 
-    // Pass 1b: repair unreliable rows from reliable neighbours + a uniform row pitch.
     int rowPitch = 0;
     if (!rowList.empty()) {
         if (c->calKey != c->fontPx) {
@@ -5079,7 +8186,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
 
         rowPitch = pitch;
 
-        // Learn where row 0 sits (unscrolled) from any reliable row.
         if (c->calPitchValid) {
             for (const Row& r : rowList) {
                 if (r.rel && r.idx > 0 && r.idx < docLen) {
@@ -5102,7 +8208,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
             } else if (c->calOriginValid) {
                 rowList[k].y = c->calOrigin + (int)rowList[k].v * pitch - sp.y;
             } else {
-                // Nothing learned yet: guess the top inset (16 DIP unless the formatting rect says otherwise).
                 RECT fr{};
                 SendMessageW(edit, EM_GETRECT, 0, (LPARAM)&fr);
                 int dpi = (int)GetDpiForWindow(edit);
@@ -5112,14 +8217,12 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Highlighted line: taken from the rows being drawn; if the caret is out of view, use the break-count value.
     int caretRow = -1;
     for (int k = 0; k < (int)rowList.size(); k++) {
         if (rowList[k].idx <= (LONG)ce) caretRow = k;
         else break;
     }
     if (caretRow >= 0 && caretRow == (int)rowList.size() - 1) {
-        // Last listed row: valid only if the caret is inside it.
         LONG li = rowList[caretRow].idx;
         LONG ll = (LONG)SendMessageW(edit, EM_LINELENGTH, li, 0);
         if ((LONG)ce > li + ll) caretRow = -1;
@@ -5134,8 +8237,7 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Change markers: a bar on the gutter's left edge for added/modified lines, a notch where lines were removed.
-    if (c->mkOn && !c->mkState.empty() && rowPitch > 0) {
+    if (c->mkOn && g_markersEnabled.load() && !c->mkState.empty() && rowPitch > 0) {
         int mdpi = (int)GetDpiForWindow(edit);
         if (mdpi <= 0) mdpi = 96;
         const int barW = std::max(2, MulDiv(kMkBarDip, mdpi, 96));
@@ -5166,7 +8268,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
                                        (uint32_t)std::max<LONG>(r.line - 1, 0)))
                     notch(r.y);
             }
-            // Lines removed at the very end: just below the last row.
             if (std::binary_search(c->mkDel.begin(), c->mkDel.end(), (uint32_t)c->mkState.size())) {
                 for (const Row& r : rowList)
                     if (r.v == lineCount - 1) {
@@ -5180,7 +8281,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Pass 2: draw; the current line uses the highlight color, optionally underlined and/or bold.
     int style = g_highlightStyle.load();
     bool wantUnderline = (style == 1 || style == 3);
     bool wantBold = (style == 2 || style == 3) && c->fontBold;
@@ -5218,7 +8318,6 @@ static void PaintGutter(EditorCtx* c, HDC hdc, const RECT& rc) {
     HBITMAP bmp = CreateCompatibleBitmap(hdc, w, h);
     HGDIOBJ oldBmp = SelectObject(mem, bmp);
 
-    // Numbers on: the gutter is its own panel; markers only: the editor's background, sampled once per theme.
     if (!c->numsShown && c->gutter) {
         int key = (c->dark ? 1 : 0) | (g_themeEpoch.load() << 1);
         if (key != c->edBgKey) {
@@ -5294,8 +8393,6 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(h, msg, wParam, lParam);
 }
 
-// Minimap (2/2): painting and mouse handling
-
 static D2D1_COLOR_F SynColor(bool dark, int k);
 
 struct MmCanvas {
@@ -5323,7 +8420,6 @@ static void MmFill(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col) {
         std::fill(cv.bits + (size_t)y * cv.w + x0, cv.bits + (size_t)y * cv.w + x1, col);
 }
 
-// Blends col over the existing pixels; alpha is 0..255.
 static void MmBlend(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col, int alpha) {
     x0 = std::max(x0, 0);
     y0 = std::max(y0, 0);
@@ -5341,11 +8437,10 @@ static void MmBlend(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col, 
     }
 }
 
-// Draws one logical line as runs of same-colored blocks (spaces leave gaps, tabs = 4 columns).
 static void MmDrawLine(EditorCtx* c, MmCanvas& cv, uint32_t s, uint32_t e, int y, int bh, int x0,
                        int inner, const uint32_t* clsPx) {
     const std::wstring& t = c->docText;
-    const bool haveCls = c->cls.size() == t.size();
+    const bool haveCls = g_syntaxEnabled.load() && c->cls.size() == t.size();
     int col = 0;
     int runStart = -1;
     uint8_t runCls = kcDefault;
@@ -5412,7 +8507,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
         COLORREF text = c->textColorKnown ? c->textColor
                                           : (c->dark ? RGB(0xD4, 0xD4, 0xD4) : RGB(0x33, 0x33, 0x33));
 
-        // One color per token class, softened toward the background.
         uint32_t clsPx[kcCount];
         for (int k = 0; k < kcCount; k++) {
             COLORREF fg = text;
@@ -5441,7 +8535,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
             }
         }
 
-        // The slider: a translucent band over the visible part.
         int alpha = (c->mmDrag || c->mmHot) ? 64 : 40;
         MmBlend(cv, 1, g.sliderTop, w, g.sliderTop + g.sliderPx, PxOf(text), alpha);
     }
@@ -5451,7 +8544,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
     DeleteObject(bmp);
     DeleteDC(mem);
 }
-
 static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCREATE) {
         auto* cs = (CREATESTRUCTW*)lParam;
@@ -5482,7 +8574,6 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
                 int y = GET_Y_LPARAM(lParam);
                 bool onSlider = y >= g.sliderTop && y < g.sliderTop + g.sliderPx;
                 if (!onSlider && g_mmClickLine.load()) {
-                    // Click-to-line: inverse of PaintMinimap's placement, so you land on the line under the cursor.
                     const LONG k0 = (LONG)std::floor(g.mmTop);
                     const int yOff = -(int)std::lround((g.mmTop - (double)k0) * g.pitch);
                     LONG line = k0 + (LONG)(std::max(0, y - yOff) / g.pitch);
@@ -5490,7 +8581,6 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
                     InvalidateRect(h, nullptr, FALSE);
                     return 0;
                 }
-                // Grab the slider where hit; otherwise (proportional mode) center it on the click and keep dragging.
                 c->mmGrab = onSlider ? y - g.sliderTop : g.sliderPx / 2;
                 c->mmDrag = true;
                 c->mmEndRows = -1;
@@ -5555,9 +8645,9 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
     return DefWindowProcW(h, msg, wParam, lParam);
 }
 
-// Preview pane (1/2): converters. Markdown becomes RTF, CSV becomes rows, JSON/XML/INI become tree nodes.
+// Preview
 
-enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni };
+enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni, pvDiff, pvHtml };
 
 struct PvPal {
     COLORREF bg, text, muted, link, code, codeBg;
@@ -5568,7 +8658,13 @@ constexpr PvPal kPvLight = {RGB(0xF9, 0xF9, 0xF9), RGB(0x20, 0x20, 0x20), RGB(0x
                             RGB(0x0B, 0x63, 0xCE), RGB(0xB0, 0x3A, 0x2E), RGB(0xEB, 0xEB, 0xEB)};
 constexpr int kPvMinDip = 640;
 constexpr ULONGLONG kPvDebounceMs = 300;
+constexpr ULONGLONG kWv2DebounceMs = 1500;
 constexpr size_t kPvMaxChars = 300000;
+constexpr size_t kWv2MaxChars = 16 * 1024 * 1024;
+constexpr size_t kWv2NavigateMax = 2000000;
+constexpr WCHAR kWv2VirtualUrl[] = L"https://notepadpro.invalid/preview.html";
+constexpr UINT kMsgWv2Env = WM_APP + 0x1D2;
+constexpr UINT kMsgWv2Ready = WM_APP + 0x1D3;
 constexpr size_t kNpos = std::wstring::npos;
 
 static std::wstring PvTrim(const std::wstring& s) {
@@ -5609,7 +8705,6 @@ static void RtfColor(std::string& o, COLORREF c) {
 
 static void MdInline(std::string& o, const std::wstring& s);
 
-// A link is its text plus the URL in hidden text between private-use marks; PvLinks() finds them again.
 static void MdLink(std::string& o, const std::wstring& text, const std::wstring& url) {
     o += "{\\v\\u57344?}{\\cf2\\ul ";
     if (text == url)
@@ -5639,7 +8734,6 @@ static bool MdUrlAt(const std::wstring& s, size_t i) {
 
 static bool MdPunct(WCHAR c) { return c > 32 && c < 127 && !iswalnum(c); }
 
-// Decodes &#N; &#xH; and the common named entities at s[i] == '&'; unknown names stay literal text.
 static bool MdEntity(const std::wstring& s, size_t i, std::wstring& out, size_t& len) {
     size_t e = s.find(L';', i + 1);
     if (e == kNpos || e - i > 12) return false;
@@ -5695,7 +8789,6 @@ static bool MdEntity(const std::wstring& s, size_t i, std::wstring& out, size_t&
     return true;
 }
 
-// A tag or comment at s[i] == '<': returns the index after it (0 if it is not one) and fills name (lowercase) and close.
 static size_t MdTagEnd(const std::wstring& s, size_t i, std::wstring& name, bool& close) {
     name.clear();
     close = false;
@@ -5751,7 +8844,6 @@ static std::wstring MdAttr(const std::wstring& tag, const std::wstring& key) {
     return tag.substr(p, e - p);
 }
 
-// Finds </name> at or after `from`; returns its start and sets end to the index after it.
 static size_t MdCloseTag(const std::wstring& s, size_t from, const std::wstring& nm, size_t& end) {
     for (size_t p = from; (p = s.find(L"</", p)) != kNpos; p += 2) {
         size_t k = p + 2, j = 0;
@@ -5820,7 +8912,6 @@ static void MdPutCp(std::wstring& out, uint32_t cp) {
     }
 }
 
-// Common GitHub emoji shortcodes (name without colons) -> code point; 0 if unknown.
 static uint32_t MdEmoji(const std::wstring& name) {
     static const struct {
         const WCHAR* n;
@@ -5858,14 +8949,11 @@ static uint32_t MdEmoji(const std::wstring& name) {
     return 0;
 }
 
-// Reference definitions of the document being converted (label -> url); set by MarkdownToRtf.
 static thread_local const std::unordered_map<std::wstring, std::wstring>* g_mdRefs = nullptr;  // [keep] thread_local: one per window thread
 
-// Footnote definitions (label -> text) and the labels in order of first reference; set by MarkdownToRtf.
 static thread_local const std::unordered_map<std::wstring, std::wstring>* g_mdFoot = nullptr;  // [keep] thread_local
 static thread_local std::vector<std::wstring>* g_mdFootOrder = nullptr;  // [keep] thread_local
 
-// Indices of <details> blocks whose open/closed state the user flipped by clicking; set by the preview.
 static thread_local const std::unordered_set<int>* g_mdOpen = nullptr;  // [keep] thread_local
 
 static void MdInline(std::string& o, const std::wstring& s) {
@@ -6129,7 +9217,6 @@ static std::vector<std::wstring> MdCells(const std::wstring& line) {
     return c;
 }
 
-// Length of a list marker at `at` (0 if none); ordered markers also return their number.
 static size_t MdListMarker(const std::wstring& s, size_t at, bool& ordered, std::wstring& num) {
     if (at + 1 < s.size() && (s[at] == L'-' || s[at] == L'*' || s[at] == L'+') && s[at + 1] == L' ') {
         ordered = false;
@@ -6150,7 +9237,6 @@ static std::wstring MdLower(std::wstring s) {
     return s;
 }
 
-// Number of <details ...> (close = false) or </details> (close = true) tags in a line.
 static int MdCountDetails(const std::wstring& line, bool close) {
     std::wstring l = MdLower(line), pat = close ? L"</details" : L"<details";
     int n = 0;
@@ -6168,7 +9254,6 @@ static int MdSetext(const std::wstring& t) {
     return t[0] == L'=' ? 1 : 2;
 }
 
-// Delimiter row to per-column alignment (0 none/left, 1 center, 2 right); false if it is not a valid row.
 static bool MdAligns(const std::wstring& line, std::vector<char>& al) {
     al.clear();
     if (line.find(L'-') == kNpos) return false;
@@ -6221,7 +9306,6 @@ static bool MdTitle(const std::wstring& s, size_t p, size_t& e) {
     return false;
 }
 
-// A link reference definition at line n: returns the number of lines it spans (0 if none).
 static size_t MdParseDef(const std::vector<std::wstring>& L, size_t n, std::wstring& label, std::wstring& url) {
     std::wstring s;
     size_t cnt = 0;
@@ -6304,7 +9388,6 @@ static std::wstring MdUnquote(const std::wstring& s) {
 
 static bool MdInterrupts(const std::wstring& raw);
 
-// Language index (into Langs()) for a fence info string, or -1; understands common aliases.
 static int MdLang(const std::wstring& info) {
     std::wstring w;
     for (WCHAR c : info) {
@@ -6334,7 +9417,6 @@ static int MdLang(const std::wstring& info) {
     return -1;
 }
 
-// First pass: collects reference and footnote definitions (outside code) and marks the lines they use.
 static void MdCollectRefs(const std::vector<std::wstring>& L, std::unordered_map<std::wstring, std::wstring>& refs,
                           std::unordered_map<std::wstring, std::wstring>& foots, std::vector<char>& skip) {
     std::vector<std::wstring> S;
@@ -6397,7 +9479,6 @@ static void MdCollectRefs(const std::vector<std::wstring>& L, std::unordered_map
     }
 }
 
-// HTML block start kind (1-7, 0 = none) for a trimmed line; kind 7 cannot interrupt a paragraph.
 static int MdHtmlKind(const std::wstring& t, bool allow7) {
     if (t.empty() || t[0] != L'<') return 0;
     std::wstring l = t.substr(0, 12);
@@ -6452,7 +9533,6 @@ static bool MdHtmlEnds(int k, const std::wstring& line, size_t from) {
     }
 }
 
-// Text of s without tags and comments; with vis, an <img alt> counts as visible text.
 static std::wstring MdStripTags(const std::wstring& s, bool vis) {
     std::wstring r;
     for (size_t i = 0; i < s.size();) {
@@ -6469,7 +9549,6 @@ static std::wstring MdStripTags(const std::wstring& s, bool vis) {
     return r;
 }
 
-// Escapes Markdown specials outside tags so raw HTML block text is shown literally.
 static std::wstring MdLiteral(const std::wstring& s) {
     std::wstring r;
     for (size_t i = 0; i < s.size();) {
@@ -6491,7 +9570,6 @@ static std::wstring MdLiteral(const std::wstring& s) {
     return r;
 }
 
-// A line that ends a table or a paragraph: blank, quote, heading, fence, rule, list item or HTML block.
 static bool MdInterrupts(const std::wstring& raw) {
     std::wstring t = PvTrim(raw);
     if (t.empty()) return true;
@@ -6512,7 +9590,7 @@ static bool MdInterrupts(const std::wstring& raw) {
     return hk >= 1 && hk <= 6;
 }
 
-// tw = width of the preview in twips (table column widths), fs = body size in half-points.
+// Markdown Preview
 static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int tw, int fs) {
     auto fsz = [&](int pct) { return "\\fs" + std::to_string(std::max(8, fs * pct / 100)); };
     std::vector<std::wstring> Lines;
@@ -6594,7 +9672,6 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
             sp(em * 3 / 10);
         }
     };
-    // Per-line RTF for code text, colored with the mod's own tokenizer when the language is known.
     auto codeText = [&](const std::vector<std::wstring>& ls, int lang, bool& hl) {
         std::vector<std::string> out;
         std::vector<uint8_t> cls;
@@ -6722,7 +9799,6 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
     std::function<void(const std::vector<std::wstring>&, const std::vector<char>&)> run;
     int mdDepth = 0;  // [keep] nesting depth of run(); capped so crafted input can't overflow the stack
     constexpr int kMdMaxDepth = 16;
-    // A block quote: each run of lines at one depth becomes a row with one 2-pixel bar cell per level and a text cell.
     auto quoteBlock = [&](std::vector<std::wstring> ql, std::vector<char> qs, std::vector<int> qd) {
         int al = -1;
         if (!ql.empty() && qd[0] == 1) {
@@ -7208,6 +10284,7 @@ static WCHAR DetectDelim(const std::wstring& s) {
     return tb > cm && tb > sc ? L'\t' : (sc > cm ? L';' : L',');
 }
 
+// CSV/TSV Preview
 static void ParseCsv(const std::wstring& s, WCHAR delim, std::vector<std::vector<std::wstring>>& rows) {
     std::vector<std::wstring> row;
     std::wstring f;
@@ -7359,6 +10436,7 @@ static int JValue(JP& p, const std::wstring& label) {
     return me;
 }
 
+// JSON Preview
 static void ParseJson(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     JP p{s, n};
     int r = JValue(p, L"(root)");
@@ -7567,6 +10645,7 @@ static int XmlElement(const std::wstring& s, size_t& i, std::vector<PvNode>& n, 
     return me;
 }
 
+// XML Preview
 static void ParseXml(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     size_t i = 0;
     bool err = false;
@@ -7610,6 +10689,7 @@ static void ParseXml(const std::wstring& s, std::vector<PvNode>& n, std::vector<
     }
 }
 
+// INI Preview
 static void ParseIni(const std::wstring& s, std::vector<PvNode>& n, std::vector<int>& roots) {
     int cur = -1;
     auto node = [&](const std::wstring& t) {
@@ -7640,8 +10720,6 @@ static void ParseIni(const std::wstring& s, std::vector<PvNode>& n, std::vector<
     }
 }
 
-// Preview pane (2/2): the window, its views, and the tick that keeps it in step with the editor.
-
 static bool ExtIn(const std::wstring& e, const WCHAR* list) {
     const WCHAR* q = list;
     while (*q) {
@@ -7668,13 +10746,13 @@ static int PreviewKind(const std::wstring& nm) {
                  {L"tsv tab", pvTsv},
                  {L"json geojson webmanifest", pvJson},
                  {L"xml xsd xsl xslt csproj vcxproj props targets config plist", pvXml},
-                 {L"ini cfg inf desktop", pvIni}};
+                 {L"ini cfg inf desktop", pvIni},
+                 {L"html htm xhtml", pvHtml}};
     for (const auto& k : kinds)
         if (ExtIn(e, k.exts)) return k.kind;
     return pvNone;
 }
 
-// The preview's own rich edit must not be taken for a Notepad editor.
 static bool IsPreviewHost(HWND w) {
     WCHAR cls[40];
     return GetClassNameW(w, cls, 40) && wcscmp(cls, kPreviewClass) == 0;
@@ -7704,7 +10782,6 @@ static void PvOpen(const std::wstring& url) {
     ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);  // [keep] direct import
 }
 
-// True if h is a real rich-text control: streams in a bold RTF run and reads the bold flag back.
 static bool PvRichProbe(HWND h) {
     static const char kProbe[] = "{\\rtf1\\ansi{\\b x}}";
     PvStream st{kProbe, sizeof(kProbe) - 1};
@@ -7740,7 +10817,6 @@ static void PvCreateChildren(EditorCtx* c) {
     PvData& d = c->pv;
     if (d.rich || !c->preview) return;
     LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    // Notepad's own DirectWrite control draws color emoji; keep it only if it really takes RTF, else fall back below.
     d.rich = CreateWindowExW(0, L"RichEditD2DPT", L"",
                              WS_CHILD | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_NOHIDESEL,
                              0, 0, 0, 0, c->preview, nullptr, g_hInst, nullptr);
@@ -7760,6 +10836,9 @@ static void PvCreateChildren(EditorCtx* c) {
     d.tree = CreateWindowExW(0, L"SysTreeView32", L"",
                              WS_CHILD | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
                              0, 0, 0, 0, c->preview, nullptr, g_hInst, nullptr);
+    if (g_diffClassOk.load())
+        d.df.view = CreateWindowExW(0, kDiffClass, L"", WS_CHILD | WS_VSCROLL | WS_HSCROLL | WS_CLIPSIBLINGS,
+                                    0, 0, 0, 0, c->preview, nullptr, g_hInst, c);
     if (d.rich) {
         SendMessageW(d.rich, EM_SETEVENTMASK, 0, ENM_LINK | ENM_MOUSEEVENTS);
         SendMessageW(d.rich, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(14, 14));
@@ -7787,14 +10866,14 @@ static void PvTheme(EditorCtx* c) {
         PvSetTheme(d.tree, c->pvDark);
     }
     if (d.rich) PvSetTheme(d.rich, c->pvDark);
+    if (d.df.view) PvSetTheme(d.df.view, c->pvDark);
 }
 
 static void PvShow(PvData& d, HWND which) {
-    for (HWND h : {d.rich, d.list, d.tree})
+    for (HWND h : {d.rich, d.list, d.tree, d.df.view})
         if (h) ShowWindow(h, h == which ? SW_SHOWNA : SW_HIDE);
 }
 
-// Notepad's editor font (face and size, zoom included) for the tree and the table; true if it changed.
 static bool PvFontSync(EditorCtx* c) {
     CHARFORMAT2W cf{};
     cf.cbSize = sizeof(cf);
@@ -7819,7 +10898,6 @@ static bool PvFontSync(EditorCtx* c) {
     return true;
 }
 
-// Finds the link marks in the streamed text and turns the text between them into clickable links.
 static void PvLinksByText(PvData& d) {
     d.links.clear();
     GETTEXTLENGTHEX gl = {GTL_NUMCHARS, 1200};
@@ -7860,7 +10938,6 @@ static LONG PvFindCh(HWND h, WCHAR ch, LONG from) {
     return (LONG)SendMessageW(h, EM_FINDTEXTEXW, 1, (LPARAM)&ft);
 }
 
-// Same as PvLinksByText but locates the marks with EM_FINDTEXTEXW, so positions stay right after tables.
 static void PvLinks(PvData& d) {
     d.links.clear();
     CHARFORMAT2W cf{};
@@ -7956,7 +11033,6 @@ static void PvAddKids(PvData& d, HTREEITEM parent, const std::vector<int>& ids) 
     }
 }
 
-// Children are inserted when a node is first expanded (TVN_ITEMEXPANDING), so big files load fast.
 static void PvLoadTree(PvData& d) {
     SendMessageW(d.tree, WM_SETREDRAW, FALSE, 0);
     PvAddKids(d, TVI_ROOT, d.roots);
@@ -7967,7 +11043,696 @@ static void PvLoadTree(PvData& d) {
     InvalidateRect(d.tree, nullptr, TRUE);
 }
 
-// The document text: the verified copy when it is current, else read straight from the editor (it needs no line table).
+// HTML Preview
+
+static void Wv2Build(EditorCtx* c);
+
+static std::wstring PvHtmlSource(EditorCtx* c) {
+    LONG len = (LONG)SendMessageW(c->edit, WM_GETTEXTLENGTH, 0, 0);
+    if (len <= 0 || (size_t)len > kWv2MaxChars) return std::wstring();
+    std::wstring t((size_t)len + 1, L'\0');
+    GETTEXTEX gt{};
+    gt.cb = (DWORD)((len + 1) * sizeof(WCHAR));
+    gt.flags = GT_DEFAULT;
+    gt.codepage = 1200;
+    SendMessageW(c->edit, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&t[0]);
+    t.resize(wcsnlen(t.c_str(), (size_t)len + 1));
+    return t;
+}
+
+static bool Wv2UriAllowed(const std::wstring& uri) {
+    if (uri.empty()) return true;
+    if (uri.size() == wcslen(kWv2VirtualUrl) && _wcsicmp(uri.c_str(), kWv2VirtualUrl) == 0) return true;
+    size_t colon = uri.find(L':');
+    if (colon == std::wstring::npos) return false;
+    std::wstring scheme = uri.substr(0, colon);
+    for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
+    return scheme == L"about" || scheme == L"data" || scheme == L"blob";
+}
+
+static bool Wv2NetAllowed(const std::wstring& uri) {
+    size_t colon = uri.find(L':');
+    if (colon == std::wstring::npos || colon < 2) return false;
+    std::wstring scheme = uri.substr(0, colon);
+    for (auto& ch : scheme) ch = (WCHAR)towlower(ch);
+    return g_wv2Remote.load() && (scheme == L"http" || scheme == L"https");  // [keep] blocked unless opted in
+}
+
+static std::wstring Wv2UserDataFolder() {
+    // [keep] mod storage is shared by all users, so keep one profile per user SID
+    WCHAR path[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(path, ARRAYSIZE(path))) return std::wstring();
+    std::wstring dir = std::wstring(path) + L"\\WebView2";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring sidDir;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        std::vector<BYTE> buf(size);
+        PWSTR sid = nullptr;
+        if (size && GetTokenInformation(token, TokenUser, buf.data(), size, &size) &&
+            ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid, &sid)) {
+            sidDir = dir + L"\\" + sid;
+            LocalFree(sid);
+        }
+        CloseHandle(token);
+    }
+    if (!sidDir.empty()) CreateDirectoryW(sidDir.c_str(), nullptr);
+    return sidDir;
+}
+
+
+static const GUID kWv2IidUnknown = {0x00000000, 0x0000, 0x0000,
+                                    {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kWv2IidStream = {0x0000000c, 0x0000, 0x0000,
+                                   {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kWv2IidEnv = {0x4e8a3389, 0xc9d8, 0x4bd2,
+                                {0xb6, 0xb5, 0x12, 0x4f, 0xee, 0x6c, 0xc1, 0x4d}};
+static const GUID kWv2IidCtrl = {0x6c4819f3, 0xc9b7, 0x4260,
+                                 {0x81, 0x27, 0xc9, 0xf5, 0xbd, 0xe7, 0xf6, 0x8c}};
+static const GUID kWv2IidCtrl2 = {0xc979903e, 0xd4ca, 0x4228,
+                                  {0x92, 0xeb, 0x47, 0xee, 0x3f, 0xa9, 0x6e, 0xab}};
+static const GUID kWv2IidSettings3 = {0xfdb5ab74, 0xaf33, 0x4854,
+                                       {0x84, 0xf0, 0x0a, 0x63, 0x1d, 0xeb, 0x5e, 0xba}};
+static const GUID kWv2IidNav = {0x9adbe429, 0xf36d, 0x432b,
+                                {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};
+static const GUID kWv2IidNewWin = {0xd4c185fe, 0xc81c, 0x4989,
+                                   {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};
+static const GUID kWv2IidPerm = {0x15e1c6a3, 0xc72a, 0x4df3,
+                                 {0x91, 0xd7, 0xd0, 0x97, 0xfb, 0xec, 0x6b, 0xfd}};
+static const GUID kWv2IidRes = {0xab00b74c, 0x15f1, 0x4646,
+                                {0x80, 0xe8, 0xe7, 0x63, 0x41, 0xd2, 0x5d, 0x71}};
+
+static COREWEBVIEW2_COLOR Wv2Color(bool dark) {
+    COLORREF bg = (dark ? kPvDark : kPvLight).bg;
+    COREWEBVIEW2_COLOR col{};
+    col.A = 255;
+    col.R = GetRValue(bg);
+    col.G = GetGValue(bg);
+    col.B = GetBValue(bg);
+    return col;
+}
+
+static std::wstring Wv2ThemeCss(bool dark) {
+    COLORREF bg = (dark ? kPvDark : kPvLight).bg;
+    COLORREF fg = (dark ? kPvDark : kPvLight).text;
+    WCHAR bgHex[16]{}, fgHex[16]{};
+    swprintf(bgHex, 16, L"#%02X%02X%02X", GetRValue(bg), GetGValue(bg), GetBValue(bg));
+    swprintf(fgHex, 16, L"#%02X%02X%02X", GetRValue(fg), GetGValue(fg), GetBValue(fg));
+    std::wstring css = L"<style>:root{color-scheme:";
+    css += dark ? L"dark" : L"light";
+    css += L"}body{background:";
+    css += bgHex;
+    css += L";color:";
+    css += fgHex;
+    css += L"}</style>";
+    return css;
+}
+
+static bool Wv2PageStylesColors(const std::wstring& html) {
+    for (size_t i = 0; i < html.size(); i++) {
+        const WCHAR ch = html[i] | 0x20;
+        if (ch == L'c' && _wcsnicmp(html.c_str() + i, L"color", 5) == 0) return true;
+        if (ch == L'b' && _wcsnicmp(html.c_str() + i, L"background", 10) == 0) return true;
+    }
+    return false;
+}
+
+static std::wstring Wv2ThemeDoc(const std::wstring& html, bool dark) {
+    std::wstring css = Wv2ThemeCss(dark);
+    size_t pos = 0;
+    if (!html.empty() && (WCHAR)html[0] == 0xFEFF) pos = 1;
+    for (size_t i = pos; i + 9 <= html.size(); i++) {
+        if (html[i] != L'<') continue;
+        if (_wcsnicmp(html.c_str() + i, L"<!doctype", 9) != 0) continue;
+        size_t gt = html.find(L'>', i);
+        if (gt == std::wstring::npos) break;
+        return html.substr(0, gt + 1) + css + html.substr(gt + 1);
+    }
+    return html.substr(0, pos) + css + html.substr(pos);
+}
+
+
+static void Wv2Fail(const std::shared_ptr<Wv2State>& st, const WCHAR* msg) {
+    if (!st || st->dead.load()) return;
+    st->error = msg ? msg : L"WebView2 is unavailable.";
+    st->failed = true;
+    if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Ready, 0, 0);
+}
+
+static void Wv2Message(EditorCtx* c, const std::wstring& text) {
+    PvData& d = c->pv;
+    if (!d.rich) return;
+    SetWindowTextW(d.rich, text.c_str());
+    CHARFORMAT2W cf{};
+    cf.cbSize = sizeof(cf);
+    cf.dwMask = CFM_COLOR;
+    cf.crTextColor = (c->pvDark ? kPvDark : kPvLight).text;
+    SendMessageW(d.rich, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf);
+    PvShow(d, d.rich);
+}
+
+static void Wv2Layout(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    if (!c->preview || !IsWindow(c->preview)) return;
+    RECT rc;
+    GetClientRect(c->preview, &rc);
+    int w = (int)rc.right, ht = (int)rc.bottom;
+    int gap = std::min(c->pvGap, std::max(0, ht));
+    RECT b{1, gap, std::max(1, w - 1), std::max(gap, ht)};
+    st->ctrl->put_Bounds(b);
+}
+
+static void Wv2Show(EditorCtx* c, bool show) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    st->ctrl->put_IsVisible(show ? TRUE : FALSE);
+}
+
+static void Wv2ApplyTheme(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || !st->ctrl || st->dead.load()) return;
+    st->dark = c->pvDark;
+    ICoreWebView2Controller2* c2 = nullptr;
+    if (SUCCEEDED(st->ctrl->QueryInterface(kWv2IidCtrl2, (void**)&c2)) && c2) {
+        c2->put_DefaultBackgroundColor(Wv2Color(c->pvDark && !st->authored));
+        c2->Release();
+    }
+}
+
+static void Wv2ShowError(EditorCtx* c) {
+    Wv2Show(c, false);
+    auto st = c->wv2;
+    std::wstring msg = st && !st->error.empty() ? st->error
+                                                : std::wstring(L"The HTML preview could not be initialized.");
+    msg += L"\r\n\r\nHTML previews need the Microsoft Edge WebView2 runtime and WebView2Loader.dll. Install or repair them, then reopen the preview.";
+    Wv2Message(c, msg);
+}
+
+class Wv2MemStream : public IStream {
+    LONG ref = 1;
+    std::vector<uint8_t> data;
+    ULONGLONG pos = 0;
+
+public:
+    explicit Wv2MemStream(const std::vector<uint8_t>& d) : data(d) { g_wv2Live++; }  // [keep] live object count
+    virtual ~Wv2MemStream() { g_wv2Live--; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
+        if (!p) return E_POINTER;
+        if (IsEqualIID(r, kWv2IidUnknown) || IsEqualIID(r, kWv2IidStream)) {
+            *p = static_cast<IStream*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *p = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG n = InterlockedDecrement(&ref);
+        if (n == 0) delete this;
+        return (ULONG)n;
+    }
+    HRESULT STDMETHODCALLTYPE Read(void* pv, ULONG cb, ULONG* read) override {
+        ULONGLONG avail = pos < data.size() ? (ULONGLONG)data.size() - pos : 0;
+        ULONG n = (ULONG)std::min<ULONGLONG>(cb, avail);
+        if (n && pv) memcpy(pv, data.data() + (size_t)pos, n);
+        pos += n;
+        if (read) *read = n;
+        return n == cb ? S_OK : S_FALSE;
+    }
+    HRESULT STDMETHODCALLTYPE Write(const void*, ULONG, ULONG*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE Seek(LARGE_INTEGER move, DWORD origin, ULARGE_INTEGER* newPos) override {
+        LONGLONG base = origin == STREAM_SEEK_SET ? 0
+                        : origin == STREAM_SEEK_CUR ? (LONGLONG)pos
+                                                   : (LONGLONG)data.size();
+        LONGLONG np = base + move.QuadPart;
+        if (np < 0) return STG_E_INVALIDFUNCTION;
+        pos = (ULONGLONG)np;
+        if (newPos) newPos->QuadPart = pos;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE SetSize(ULARGE_INTEGER) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE Commit(DWORD) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE Revert() override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE Stat(STATSTG* st, DWORD) override {
+        if (!st) return E_POINTER;
+        memset(st, 0, sizeof(*st));
+        st->type = STGTY_STREAM;
+        st->cbSize.QuadPart = data.size();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Clone(IStream** out) override {
+        if (!out) return E_POINTER;
+        auto* s = new Wv2MemStream(data);
+        s->pos = pos;
+        *out = s;
+        return S_OK;
+    }
+};
+
+static IStream* Wv2MakeStream(const std::vector<uint8_t>& bytes) {
+    return new Wv2MemStream(bytes);
+}
+
+template <class I>
+struct Wv2Handler : I {
+    virtual ~Wv2Handler() { g_wv2Live--; }  // [keep] live object count
+    LONG ref = 1;
+    GUID iid{};
+    explicit Wv2Handler(const GUID& id) : iid(id) { g_wv2Live++; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override {
+        if (!p) return E_POINTER;
+        if (IsEqualIID(r, iid) || IsEqualIID(r, kWv2IidUnknown)) {
+            *p = static_cast<I*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *p = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG n = InterlockedDecrement(&ref);
+        if (n == 0) delete this;
+        return (ULONG)n;
+    }
+};
+
+struct Wv2EnvHandler : Wv2Handler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler> {
+    using Base = Wv2Handler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2EnvHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidEnv), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT hr, ICoreWebView2Environment* env) override {
+        if (!st || st->dead.load()) return S_OK;
+        if (FAILED(hr) || !env) {
+            Wv2Fail(st, L"The Microsoft Edge WebView2 runtime could not be started.");
+            return S_OK;
+        }
+        st->env = env;
+        st->env->AddRef();
+        if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Env, 0, 0);
+        return S_OK;
+    }
+};
+
+struct Wv2CtrlHandler : Wv2Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler> {
+    using Base = Wv2Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2CtrlHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidCtrl), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT hr, ICoreWebView2Controller* ctrl) override {
+        if (!st || st->dead.load()) return S_OK;
+        if (FAILED(hr) || !ctrl) {
+            Wv2Fail(st, L"The HTML preview browser could not be created.");
+            return S_OK;
+        }
+        st->ctrl = ctrl;
+        st->ctrl->AddRef();
+        if (st->host && IsWindow(st->host)) PostMessageW(st->host, kMsgWv2Ready, 0, 0);
+        return S_OK;
+    }
+};
+
+struct Wv2NavHandler : Wv2Handler<ICoreWebView2NavigationStartingEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2NavigationStartingEventHandler>;
+    bool frames;
+    explicit Wv2NavHandler(bool f = false) : Base(kWv2IidNav), frames(f) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) override {
+        if (!args) return S_OK;
+        LPWSTR uri = nullptr;
+        args->get_Uri(&uri);
+        if (uri) {
+            std::wstring u(uri);
+            bool ok = Wv2UriAllowed(u) || (frames && Wv2NetAllowed(u));
+            if (!ok) args->put_Cancel(TRUE);
+            CoTaskMemFree(uri);
+        }
+        return S_OK;
+    }
+};
+
+struct Wv2NewWinHandler : Wv2Handler<ICoreWebView2NewWindowRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2NewWindowRequestedEventHandler>;
+    Wv2NewWinHandler() : Base(kWv2IidNewWin) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) override {
+        if (args) args->put_Handled(TRUE);
+        return S_OK;
+    }
+};
+
+struct Wv2PermHandler : Wv2Handler<ICoreWebView2PermissionRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2PermissionRequestedEventHandler>;
+    Wv2PermHandler() : Base(kWv2IidPerm) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) override {
+        if (args) args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+        return S_OK;
+    }
+};
+
+struct Wv2ResHandler : Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler> {
+    using Base = Wv2Handler<ICoreWebView2WebResourceRequestedEventHandler>;
+    std::shared_ptr<Wv2State> st;
+    explicit Wv2ResHandler(std::shared_ptr<Wv2State> s) : Base(kWv2IidRes), st(std::move(s)) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) override {
+        if (!args || !st || st->dead.load()) return S_OK;
+        ICoreWebView2WebResourceRequest* req = nullptr;
+        if (FAILED(args->get_Request(&req)) || !req) return S_OK;
+        LPWSTR uri = nullptr;
+        req->get_Uri(&uri);
+        if (uri) {
+            std::wstring u(uri);
+            if (u.size() == wcslen(kWv2VirtualUrl) && _wcsicmp(u.c_str(), kWv2VirtualUrl) == 0) {
+                IStream* stream = Wv2MakeStream(st->bytes);
+                ICoreWebView2WebResourceResponse* resp = nullptr;
+                if (st->env && SUCCEEDED(st->env->CreateWebResourceResponse(
+                                    stream, 200, L"OK",
+                                    L"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store", &resp)) &&
+                    resp) {
+                    args->put_Response(resp);
+                    resp->Release();
+                }
+                if (stream) stream->Release();
+            } else if (!Wv2NetAllowed(u) && !Wv2UriAllowed(u)) {
+                std::vector<uint8_t> empty;
+                IStream* stream = Wv2MakeStream(empty);
+                ICoreWebView2WebResourceResponse* resp = nullptr;
+                if (st->env && SUCCEEDED(st->env->CreateWebResourceResponse(
+                                    stream, 403, L"Forbidden",
+                                    L"Content-Type: text/plain; charset=utf-8", &resp)) &&
+                    resp) {
+                    args->put_Response(resp);
+                    resp->Release();
+                }
+                if (stream) stream->Release();
+            }
+            CoTaskMemFree(uri);
+        }
+        req->Release();
+        return S_OK;
+    }
+};
+
+// [keep] minimal ICoreWebView2_4 / DownloadStarting declarations (vtable order and IIDs from WebView2.h)
+static const GUID kWv2IidWeb4 = {0x20d02d59, 0x6df2, 0x42dc, {0xbd, 0x06, 0xf9, 0x8a, 0x69, 0x4b, 0x13, 0x02}};
+static const GUID kWv2IidDl = {0xefedc989, 0xc396, 0x41ca, {0x83, 0xf7, 0x07, 0xf8, 0x45, 0xa5, 0x57, 0x24}};
+struct Wv2Web4 : ICoreWebView2 {
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ResponseReceivedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_NavigateWithRequest(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedAdd(void*, void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_DomLoadedRemove(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_CookieManager(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Environment(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_TrySuspend(void*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_Resume() = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_IsSuspended(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_SetVHost(LPCWSTR, LPCWSTR, int) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_ClearVHost(LPCWSTR) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedAdd(void*, EventRegistrationToken*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE m_FrameCreatedRemove(EventRegistrationToken) = 0;
+    virtual HRESULT STDMETHODCALLTYPE add_DownloadStarting(IUnknown* h, EventRegistrationToken* t) = 0;
+    virtual HRESULT STDMETHODCALLTYPE remove_DownloadStarting(EventRegistrationToken t) = 0;
+};
+struct Wv2DlArgs : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE get_DownloadOperation(void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Cancel(BOOL*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Cancel(BOOL) = 0;
+};
+struct Wv2DlIface : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs*) = 0;
+};
+struct Wv2DlHandler : Wv2Handler<Wv2DlIface> {
+    using Base = Wv2Handler<Wv2DlIface>;
+    Wv2DlHandler() : Base(kWv2IidDl) {}
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*, Wv2DlArgs* a) override {
+        if (a) a->put_Cancel(TRUE);
+        return S_OK;
+    }
+};
+
+static void Wv2Configure(const std::shared_ptr<Wv2State>& st) {
+    ICoreWebView2Settings* settings = nullptr;
+    if (SUCCEEDED(st->web->get_Settings(&settings)) && settings) {
+        settings->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);  // [keep] scripts opt-in
+        settings->put_IsWebMessageEnabled(FALSE);
+        settings->put_AreDefaultScriptDialogsEnabled(FALSE);
+        settings->put_AreDevToolsEnabled(FALSE);
+        settings->put_AreHostObjectsAllowed(FALSE);
+        settings->put_AreDefaultContextMenusEnabled(FALSE);
+        settings->put_IsStatusBarEnabled(FALSE);
+        settings->put_IsBuiltInErrorPageEnabled(FALSE);
+        settings->put_IsZoomControlEnabled(FALSE);
+        ICoreWebView2Settings3* s3 = nullptr;
+        if (SUCCEEDED(settings->QueryInterface(kWv2IidSettings3, (void**)&s3)) && s3) {
+            s3->put_AreBrowserAcceleratorKeysEnabled(FALSE);
+            s3->Release();
+        }
+        settings->Release();
+    }
+    auto* nav = new Wv2NavHandler();
+    st->web->add_NavigationStarting(nav, &st->tokNav);
+    nav->Release();
+    auto* frame = new Wv2NavHandler(true);
+    st->web->add_FrameNavigationStarting(frame, &st->tokFrame);
+    frame->Release();
+    auto* nw = new Wv2NewWinHandler();
+    st->web->add_NewWindowRequested(nw, &st->tokNew);
+    nw->Release();
+    auto* perm = new Wv2PermHandler();
+    st->web->add_PermissionRequested(perm, &st->tokPerm);
+    perm->Release();
+    auto* res = new Wv2ResHandler(st);
+    st->web->add_WebResourceRequested(res, &st->tokRes);
+    res->Release();
+    Wv2Web4* w4 = nullptr;
+    if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+        auto* dl = new Wv2DlHandler();
+        w4->add_DownloadStarting(dl, &st->tokDl);
+        dl->Release();
+        w4->Release();
+    } else {
+        Wh_Log(L"WebView2: ICoreWebView2_4 unavailable, downloads are not blocked");  // [keep] make a failed QI visible
+    }
+    st->web->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+}
+
+static void Wv2Render(EditorCtx* c, const std::wstring& html) {
+    auto st = c->wv2;
+    if (!st || !st->web || st->dead.load()) return;
+    {
+        // [keep] re-apply the setting before each navigation so open previews follow it
+        ICoreWebView2Settings* se = nullptr;
+        if (SUCCEEDED(st->web->get_Settings(&se)) && se) {
+            se->put_IsScriptEnabled(g_wv2Remote.load() ? TRUE : FALSE);
+            se->Release();
+        }
+    }
+    std::wstring doc = st->authored ? html : Wv2ThemeDoc(html, c->pvDark);
+    int len = (int)std::min<size_t>(doc.size(), 0x7FFFFFFF);
+    int need = WideCharToMultiByte(CP_UTF8, 0, doc.c_str(), len, nullptr, 0, nullptr, nullptr);
+    bool large = need > (int)kWv2NavigateMax;
+    if (!large) {
+        st->bytes.clear();
+        st->web->NavigateToString(doc.c_str());
+    } else {
+        bool hasBom = !doc.empty() && (WCHAR)doc[0] == 0xFEFF;
+        size_t off = hasBom ? 0 : 3;
+        st->bytes.resize((size_t)need + off);
+        if (off == 3) {
+            st->bytes[0] = 0xEF;
+            st->bytes[1] = 0xBB;
+            st->bytes[2] = 0xBF;
+        }
+        if (need > 0)
+            WideCharToMultiByte(CP_UTF8, 0, doc.c_str(), len, (char*)st->bytes.data() + off, need, nullptr,
+                                nullptr);
+        st->web->Navigate(kWv2VirtualUrl);
+    }
+    Wv2Layout(c);
+}
+
+static std::wstring Wv2EnvVar(const WCHAR* name) {
+    WCHAR path[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(name, path, MAX_PATH);
+    return (n > 0 && n < MAX_PATH) ? std::wstring(path, n) : std::wstring();
+}
+
+static HMODULE Wv2TryLoader(const std::wstring& path) {
+    if (path.empty()) return nullptr;
+    return LoadLibraryW(path.c_str());
+}
+
+static HMODULE Wv2LoadLoader() {
+    // [keep] reuse a loader Notepad already has, else absolute paths under Program Files only
+    HMODULE m = nullptr;
+    if (GetModuleHandleExW(0, L"WebView2Loader.dll", &m) && m) return m;
+    const std::wstring pfs[] = {Wv2EnvVar(L"ProgramFiles"), Wv2EnvVar(L"ProgramFiles(x86)")};
+    for (auto& pf : pfs) {
+        if (pf.empty()) continue;
+        const std::wstring roots[] = {pf + L"\\Microsoft OneDrive", pf + L"\\Microsoft\\EdgeWebView\\Application"};
+        for (auto& root : roots) {
+            WIN32_FIND_DATAW fd{};
+            HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+                std::wstring base = root + L"\\" + fd.cFileName;
+                m = Wv2TryLoader(base + L"\\EBWebView\\x64\\WebView2Loader.dll");
+                if (!m) m = Wv2TryLoader(base + L"\\WebView2Loader.dll");
+                if (m) {
+                    FindClose(h);
+                    return m;
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+    }
+    return nullptr;
+}
+
+static void Wv2Enable(EditorCtx* c) {
+    if (g_unloading.load() || !c->preview || !IsWindow(c->preview)) return;
+    if (!c->wv2) {
+        auto st = std::make_shared<Wv2State>();
+        st->host = c->preview;
+        st->dark = c->pvDark;
+        c->wv2 = st;
+    }
+    auto st = c->wv2;
+    if (st->ready || st->failed || st->envStarted) return;
+    st->envStarted = true;
+    st->loader = Wv2LoadLoader();
+    if (!st->loader) {
+        Wv2Fail(st, L"WebView2Loader.dll was not found.");
+        return;
+    }
+    typedef HRESULT(STDAPICALLTYPE * PFNCREATE)(
+        PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*,
+        ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*);
+    PFNCREATE fn = (PFNCREATE)GetProcAddress(st->loader, "CreateCoreWebView2EnvironmentWithOptions");
+    if (!fn) {
+        Wv2Fail(st, L"WebView2Loader.dll could not be used.");
+        return;
+    }
+    auto* handler = new Wv2EnvHandler(st);
+    HRESULT hr = fn(nullptr, Wv2UserDataFolder().c_str(), nullptr, handler);
+    handler->Release();
+    if (FAILED(hr)) Wv2Fail(st, L"The Microsoft Edge WebView2 runtime could not be started.");
+}
+
+static void Wv2StartController(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || st->dead.load() || st->ctrlStarted || st->failed) return;
+    if (!st->env || !c->preview || !IsWindow(c->preview)) return;
+    st->ctrlStarted = true;
+    auto* h = new Wv2CtrlHandler(st);
+    HRESULT hr = st->env->CreateCoreWebView2Controller(c->preview, h);
+    h->Release();
+    if (FAILED(hr)) Wv2Fail(st, L"The HTML preview browser could not be created.");
+}
+
+static void Wv2Ready(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st || st->dead.load()) return;
+    if (st->failed) {
+        Wv2ShowError(c);
+        return;
+    }
+    if (!st->ctrl) {
+        Wv2StartController(c);
+        return;
+    }
+    if (st->ready) {
+        if (c->pvKind != pvHtml || !c->pvActive) {
+            Wv2Show(c, false);
+            return;
+        }
+        Wv2ApplyTheme(c);
+        Wv2Layout(c);
+        Wv2Show(c, true);
+        return;
+    }
+    if (!st->web) {
+        if (FAILED(st->ctrl->get_CoreWebView2(&st->web)) || !st->web) {
+            Wv2Fail(st, L"The HTML preview browser could not be initialized.");
+            Wv2ShowError(c);
+            return;
+        }
+    }
+    Wv2Configure(st);
+    st->ctrl->put_IsVisible(FALSE);
+    Wv2ApplyTheme(c);
+    st->ready = true;
+    Wv2Layout(c);
+    if (c->pvKind == pvHtml) Wv2Build(c);
+}
+
+static void Wv2Build(EditorCtx* c) {
+    if (!c->pvActive || c->pvKind != pvHtml) {
+        Wv2Show(c, false);
+        return;
+    }
+    Wv2Enable(c);
+    auto st = c->wv2;
+    if (!st) return;
+    if (st->failed) {
+        Wv2ShowError(c);
+        return;
+    }
+    if (!st->ready) {
+        Wv2Message(c, L"Loading HTML preview...");
+        Wv2Show(c, false);
+        return;
+    }
+    std::wstring html = PvHtmlSource(c);
+    st->authored = Wv2PageStylesColors(html);
+    PvShow(c->pv, nullptr);
+    Wv2Show(c, false);
+    Wv2ApplyTheme(c);
+    Wv2Render(c, html);
+    Wv2Show(c, true);
+    Wv2Layout(c);
+}
+
+static void Wv2Destroy(EditorCtx* c) {
+    auto st = c->wv2;
+    if (!st) return;
+    st->dead = true;
+    if (st->web) {
+        st->web->remove_NavigationStarting(st->tokNav);
+        st->web->remove_FrameNavigationStarting(st->tokFrame);
+        st->web->remove_NewWindowRequested(st->tokNew);
+        st->web->remove_PermissionRequested(st->tokPerm);
+        st->web->remove_WebResourceRequested(st->tokRes);
+        Wv2Web4* w4 = nullptr;
+        if (SUCCEEDED(st->web->QueryInterface(kWv2IidWeb4, (void**)&w4)) && w4) {
+            w4->remove_DownloadStarting(st->tokDl);
+            w4->Release();
+        }
+        st->web->Release();
+        st->web = nullptr;
+    }
+    if (st->ctrl) {
+        st->ctrl->Close();
+        st->ctrl->Release();
+        st->ctrl = nullptr;
+    }
+    if (st->env) {
+        st->env->Release();
+        st->env = nullptr;
+    }
+    Wv2FreeLoader(st->loader);  // [keep] freed after the live-object wait in Wh_ModUninit
+    st->loader = nullptr;
+    st->bytes.clear();
+    c->wv2.reset();
+}
 static const std::wstring& PvSource(EditorCtx* c) {
     if (c->docOk && c->docSynLen == c->synLen) return c->docText;
     LONG len = c->synLen;
@@ -7986,12 +11751,2020 @@ static const std::wstring& PvSource(EditorCtx* c) {
     return c->pvText;
 }
 
+// Unsaved Changes
+
+struct DfPal {
+    COLORREF add, addWord, del, delWord, addBar, delBar;
+};
+constexpr DfPal kDfDark = {RGB(0x1B, 0x3B, 0x26), RGB(0x2A, 0x6E, 0x3E), RGB(0x45, 0x20, 0x25),
+                           RGB(0x84, 0x2E, 0x36), RGB(0x3F, 0xB9, 0x50), RGB(0xF8, 0x51, 0x49)};
+constexpr DfPal kDfLight = {RGB(0xDA, 0xF5, 0xDF), RGB(0xA6, 0xE8, 0xB4), RGB(0xFD, 0xE1, 0xDE),
+                            RGB(0xF7, 0xB3, 0xAD), RGB(0x2E, 0xA0, 0x43), RGB(0xD7, 0x3A, 0x3A)};
+constexpr int kDfTab = 4;
+constexpr size_t kDfInlineMax = 1000;
+
+static bool DfDiffOnly() {
+    return g_dfDiffOnly.load() && !g_dfFollow.load();
+}
+
+static void DfSplit(const std::wstring& t, std::vector<std::pair<size_t, size_t>>& out) {
+    size_t st = 0;
+    for (size_t i = 0; i < t.size(); i++)
+        if (t[i] == L'\r') {
+            out.push_back({st, i - st});
+            st = i + 1;
+        }
+    out.push_back({st, t.size() - st});
+}
+
+static int DfCols(const std::wstring& s) {
+    int col = 0;
+    for (WCHAR ch : s) col += ch == L'\t' ? kDfTab - col % kDfTab : 1;
+    return col;
+}
+
+static void DfInline(DfRow& del, DfRow& add) {
+    const std::wstring& a = del.text;
+    const std::wstring& b = add.text;
+    if (a.size() > kDfInlineMax || b.size() > kDfInlineMax) return;
+    size_t lim = std::min(a.size(), b.size());
+    size_t p = 0;
+    while (p < lim && a[p] == b[p]) p++;
+    size_t sfx = 0;
+    while (sfx < lim - p && a[a.size() - 1 - sfx] == b[b.size() - 1 - sfx]) sfx++;
+    if ((p + sfx) * 10 < std::max(a.size(), b.size()) * 3) return;
+    if (a.size() > p + sfx) del.words.push_back({(int)p, (int)(a.size() - sfx)});
+    if (b.size() > p + sfx) add.words.push_back({(int)p, (int)(b.size() - sfx)});
+}
+
+static void DfBuild(EditorCtx* c, const std::wstring& cur) {
+    DfData& f = c->pv.df;
+    f.rows.clear();
+    f.logRows.clear();
+    f.logSrc.clear();
+    f.wrapCols = 0;
+    f.srcRow.clear();
+    f.srcStart.clear();
+    f.added = f.removed = f.maxCols = f.maxW = f.msg = 0;
+    f.syncLine = -1;
+    if (!c->dfHave) {
+        f.msg = 1;
+        return;
+    }
+    if (cur.empty() && c->synLen > 0) {
+        f.msg = 2;
+        return;
+    }
+    const std::wstring& base = c->dfBase;
+    f.curCls.clear();
+    if (g_syntaxEnabled.load() && c->lang >= 0 && (size_t)c->lang < Langs().size()) {
+        if (c->cls.size() == cur.size())
+            f.curCls = c->cls;
+        else
+            Tokenize(Langs()[(size_t)c->lang], cur, f.curCls);
+        if (c->dfBaseCls.size() != base.size() || c->dfBaseClsLang != c->lang) {
+            Tokenize(Langs()[(size_t)c->lang], base, c->dfBaseCls);
+            c->dfBaseClsLang = c->lang;
+        }
+    } else {
+        c->dfBaseCls.clear();
+        c->dfBaseClsLang = -3;
+    }
+    if (c->dfBaseHash.empty()) HashLines(base, c->dfBaseHash);
+    const std::vector<uint64_t>& ha = c->dfBaseHash;
+    std::vector<uint64_t> hb;
+    HashLines(cur, hb);
+    LineDiff d;
+    d.aDel.assign(ha.size(), 0);
+    d.bIns.assign(hb.size(), 0);
+    DiffRange(ha.data(), 0, (int)ha.size(), hb.data(), 0, (int)hb.size(), d, 0);
+
+    std::vector<std::pair<size_t, size_t>> la, lb;
+    DfSplit(base, la);
+    DfSplit(cur, lb);
+    f.rows.reserve(lb.size() + 16);
+    f.srcRow.assign(lb.size(), 0);
+    f.srcStart.resize(lb.size());
+    for (size_t j = 0; j < lb.size(); j++) f.srcStart[j] = lb[j].first;
+
+    std::vector<size_t> dels, adds;
+    auto flush = [&]() {
+        for (size_t k = 0; k < dels.size() && k < adds.size(); k++) DfInline(f.rows[dels[k]], f.rows[adds[k]]);
+        dels.clear();
+        adds.clear();
+    };
+    auto push = [&](uint8_t kind, const std::wstring& src, const std::pair<size_t, size_t>& ln,
+                    int num) -> size_t {
+        DfRow r;
+        r.kind = kind;
+        r.base = kind == 2;
+        r.off = ln.first;
+        r.num = num;
+        r.text.assign(src, ln.first, ln.second);
+        for (WCHAR& ch : r.text)
+            if (ch < 0x20 && ch != L'\t') ch = L' ';
+        f.maxCols = std::max(f.maxCols, DfCols(r.text));
+        f.rows.push_back(std::move(r));
+        return f.rows.size() - 1;
+    };
+
+    size_t i = 0, j = 0;
+    while (i < la.size() || j < lb.size()) {
+        if (i < la.size() && d.aDel[i]) {
+            dels.push_back(push(2, base, la[i], (int)i + 1));
+            f.removed++;
+            i++;
+        } else if (j < lb.size() && d.bIns[j]) {
+            size_t idx = push(1, cur, lb[j], (int)j + 1);
+            f.srcRow[j] = (int)idx;
+            adds.push_back(idx);
+            f.added++;
+            j++;
+        } else {
+            flush();
+            if (j < lb.size()) {
+                f.srcRow[j] = (int)push(0, cur, lb[j], (int)j + 1);
+                j++;
+            }
+            if (i < la.size()) i++;
+        }
+    }
+    flush();
+    if (DfDiffOnly() && (f.added || f.removed)) {
+        const size_t n = f.rows.size();
+        std::vector<char> keep(n, 0);
+        for (size_t k = 0; k < n; k++) {
+            if (f.rows[k].kind == 0) continue;
+            size_t a = k > 3 ? k - 3 : 0;
+            size_t b = std::min(n, k + 4);
+            for (size_t q = a; q < b; q++) keep[q] = 1;
+        }
+        std::vector<DfRow> out;
+        std::vector<int> idx(n, -1);
+        out.reserve(n);
+        size_t k = 0;
+        while (k < n) {
+            if (keep[k]) {
+                idx[k] = (int)out.size();
+                out.push_back(f.rows[k]);
+                k++;
+                continue;
+            }
+            size_t e = k;
+            while (e < n && !keep[e]) e++;
+            DfRow gap;
+            gap.kind = 3;
+            const size_t skipped = e - k;
+            gap.text = skipped == 1 ? L"1 unmodified line"
+                                    : std::to_wstring(skipped) + L" unmodified lines";
+            idx[k] = (int)out.size();
+            out.push_back(std::move(gap));
+            k = e;
+        }
+        for (size_t j = 0; j < f.srcRow.size(); j++) {
+            int r = f.srcRow[j];
+            f.srcRow[j] = r >= 0 && (size_t)r < n ? std::max(idx[(size_t)r], 0) : 0;
+        }
+        f.rows.swap(out);
+        f.maxCols = 0;
+        for (const DfRow& r : f.rows) f.maxCols = std::max(f.maxCols, DfCols(r.text));
+    }
+    f.logRows = f.rows;
+    f.logSrc = f.srcRow;
+    f.maxW = 0;
+    {
+        HWND h = f.view && IsWindow(f.view) ? f.view : c->edit;
+        HDC dc = h ? GetDC(h) : nullptr;
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+            std::wstring t;
+            for (const DfRow& r : f.rows) {
+                if (DfCols(r.text) < f.maxCols) continue;
+                t.clear();
+                int col = 0;
+                for (WCHAR ch : r.text) {
+                    if (ch == L'\t') {
+                        int n = kDfTab - col % kDfTab;
+                        t.append((size_t)n, L' ');
+                        col += n;
+                    } else {
+                        t += ch;
+                        col++;
+                    }
+                }
+                SIZE sz{};
+                GetTextExtentPoint32W(dc, t.c_str(), (int)t.size(), &sz);
+                if (sz.cx > f.maxW) f.maxW = sz.cx;
+            }
+            SelectObject(dc, old);
+            ReleaseDC(h, dc);
+        }
+    }
+}
+
+static void DfMetrics(HWND h, EditorCtx* c) {
+    DfData& f = c->pv.df;
+    HDC dc = GetDC(h);
+    HGDIOBJ old = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+    TEXTMETRICW tm{};
+    GetTextMetricsW(dc, &tm);
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
+    int lh = 0;
+    if (IsWindow(c->edit)) {
+        LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+        LONG a = std::min<LONG>(first + 1, std::max<LONG>(cnt - 2, 0));
+        LONG ia = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)a, 0);
+        LONG ib = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(a + 1), 0);
+        POINT pa{}, pb{};
+        if (cnt > 1 && ia >= 0 && ib > ia && PosFromChar(c->edit, ia, &pa) && PosFromChar(c->edit, ib, &pb) &&
+            pb.y > pa.y)
+            lh = pb.y - pa.y;
+    }
+    if (lh > 0)
+        f.rowH = lh;
+    else if (f.rowH <= 0)
+        f.rowH = std::max(8, (int)tm.tmHeight);
+    f.charW = std::max(4, (int)tm.tmAveCharWidth);
+    f.gutW = 4 + 2 * f.charW;
+    f.numW = 0;
+    if (DfDiffOnly() && g_enabled.load()) {
+        int maxNum = 1;
+        for (const DfRow& r : f.logRows) maxNum = std::max(maxNum, r.num);
+        int digits = 1;
+        for (int n = maxNum; n >= 10; n /= 10) digits++;
+        f.numW = 8 + digits * f.charW + 1;
+        f.gutW = f.numW + 3 + f.charW + 2;
+    }
+}
+
+static void DfSplitRow(const DfRow& r, int cols, int lrow, std::vector<DfRow>& out, const std::vector<size_t>* cuts) {
+    const std::wstring& t = r.text;
+    const size_t n = t.size();
+    bool first = true;
+    auto emit = [&](size_t a, size_t b) {
+        DfRow p;
+        p.kind = r.kind;
+        p.base = r.base;
+        p.off = r.off + a;
+        p.text = t.substr(a, b - a);
+        p.lrow = lrow;
+        p.num = first ? r.num : 0;
+        p.cont = !first;
+        for (const auto& w : r.words) {
+            int wa = std::max(w.first, (int)a);
+            int wb = std::min(w.second, (int)b);
+            if (wa < wb) p.words.emplace_back(wa - (int)a, wb - (int)a);
+        }
+        out.push_back(std::move(p));
+        first = false;
+    };
+    if (n == 0) {
+        emit(0, 0);
+        return;
+    }
+    std::vector<size_t> bounds;
+    bounds.push_back(0);
+    if (cuts)
+        for (size_t k : *cuts)
+            if (k > bounds.back() && k < n) bounds.push_back(k);
+    bounds.push_back(n);
+    for (size_t bi = 0; bi + 1 < bounds.size(); bi++) {
+        size_t start = bounds[bi];
+        const size_t segEnd = bounds[bi + 1];
+        while (start < segEnd) {
+            int col = 0;
+            size_t i = start;
+            size_t brk = 0;
+            bool haveBrk = false;
+            while (i < segEnd) {
+                int w = t[i] == L'\t' ? kDfTab - col % kDfTab : 1;
+                if (col + w > cols && i > start) break;
+                col += w;
+                if (t[i] == L' ' || t[i] == L'\t' || (t[i] == L'-' && i > start && iswalnum(t[i - 1]))) {
+                    brk = i + 1;
+                    haveBrk = true;
+                }
+                i++;
+            }
+            size_t end = i;
+            if (i < segEnd && haveBrk && brk > start) end = brk;
+            emit(start, end);
+            start = end;
+        }
+    }
+}
+
+static void DfWrap(EditorCtx* c, int cols) {
+    DfData& f = c->pv.df;
+    if (cols == f.wrapCols) return;
+    int oldLog = 0;
+    if (!f.rows.empty()) {
+        int t = std::clamp(f.top, 0, (int)f.rows.size() - 1);
+        oldLog = f.wrapCols != 0 ? f.rows[(size_t)t].lrow : t;
+    }
+    f.wrapCols = cols;
+    f.syncLine = -1;
+    if (f.logRows.empty()) return;
+    if (cols <= 0) {
+        f.rows = f.logRows;
+        f.srcRow = f.logSrc;
+        f.top = oldLog;
+        return;
+    }
+    std::vector<LONG> starts;
+    if (c->wrapOn && LineModelUsable(c)) {
+        LONG vis = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        if (vis > 0 && vis <= 200000) {
+            starts.reserve((size_t)vis);
+            for (LONG v = 0; v < vis; v++) starts.push_back((LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)v, 0));
+        }
+    }
+    const int edCols = std::max(1, std::min(cols, EditorTextWidth(c) / std::max(1, f.charW)));
+    std::vector<int> first(f.logRows.size());
+    f.rows.clear();
+    f.rows.reserve(f.logRows.size() + f.logRows.size() / 4);
+    std::vector<size_t> cuts;
+    for (size_t i = 0; i < f.logRows.size(); i++) {
+        const DfRow& row = f.logRows[i];
+        first[i] = (int)f.rows.size();
+        cuts.clear();
+        if (row.kind == 3) {
+            f.rows.push_back(row);
+            continue;
+        }
+        const bool fromEditor = !row.base && !starts.empty();
+        if (fromEditor) {
+            const size_t lo = row.off;
+            const size_t hi = row.off + row.text.size();
+            auto it = std::upper_bound(starts.begin(), starts.end(), (LONG)lo);
+            for (; it != starts.end() && (size_t)*it < hi; ++it) cuts.push_back((size_t)*it - lo);
+        }
+        DfSplitRow(row, fromEditor ? cols : edCols, (int)i, f.rows, fromEditor ? &cuts : nullptr);
+    }
+    f.srcRow.resize(f.logSrc.size());
+    for (size_t j = 0; j < f.logSrc.size(); j++) f.srcRow[j] = first[(size_t)f.logSrc[j]];
+    f.top = oldLog < (int)first.size() ? first[(size_t)oldLog] : 0;
+}
+
+static int DfMmReserve(EditorCtx* c) {
+    return c->dfMm && c->pvActive && c->pvDiffMode && c->mmActive && c->mmW > 0 ? c->mmW : 0;
+}
+
+static int DfRightGap(EditorCtx* c) {
+    if (!c->wrapGap || !c->mmActive) return 0;
+    int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+    return MulDiv(10, dpi > 0 ? dpi : 96, 96);
+}
+
+static void DfLayout(HWND h, EditorCtx* c) {
+    DfData& f = c->pv.df;
+    DfMetrics(h, c);
+    for (int pass = 0; pass < 3; pass++) {
+        RECT rc;
+        GetClientRect(h, &rc);
+        int viewW = std::max(1, (int)rc.right - f.gutW - DfMmReserve(c) - DfRightGap(c));
+        const bool wrap = c->wrapOn && !f.logRows.empty();
+        DfWrap(c, wrap ? std::max(1, viewW / std::max(1, f.charW)) : 0);
+        int page = std::max(1, (int)rc.bottom / f.rowH);
+        f.page = page;
+        int total = (int)f.rows.size();
+        f.top = std::clamp(f.top, 0, std::max(0, total - page));
+        int contentW = 0;
+        if (!wrap) contentW = f.maxW > 0 ? f.maxW + f.charW : (f.maxCols + 2) * f.charW;
+        f.xOff = std::clamp(f.xOff, 0, std::max(0, contentW - viewW));
+        SCROLLINFO si{sizeof(si)};
+        si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+        si.nMin = 0;
+        si.nMax = std::max(0, total - 1);
+        si.nPage = (UINT)page;
+        si.nPos = f.top;
+        SetScrollInfo(h, SB_VERT, &si, TRUE);
+        si.nMax = std::max(0, contentW - 1);
+        si.nPage = (UINT)viewW;
+        si.nPos = f.xOff;
+        SetScrollInfo(h, SB_HORZ, &si, TRUE);
+    }
+}
+
+static void DfScrollTo(HWND h, EditorCtx* c, int top, int x) {
+    DfData& f = c->pv.df;
+    int ot = f.top, ox = f.xOff;
+    f.top = top;
+    f.xOff = x;
+    DfLayout(h, c);
+    if (f.top != ot || f.xOff != ox) {
+        InvalidateRect(h, nullptr, FALSE);
+        if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+    }
+}
+
+static void PaneWheelX(EditorCtx* c, UINT msg, int delta) {
+    DfData& f = c->pv.df;
+    if (!f.view || !IsWindow(f.view) || f.charW <= 0 || delta == 0) return;
+    f.hwheel += msg == WM_MOUSEWHEEL ? -delta : delta;
+    const int steps = f.hwheel / WHEEL_DELTA;
+    f.hwheel -= steps * WHEEL_DELTA;
+    if (!steps) return;
+    f.xManual = true;
+    DfScrollTo(f.view, c, f.top, f.xOff + steps * f.charW * 4);
+}
+
+static void DfSyncScroll(EditorCtx* c, bool force) {
+    DfData& f = c->pv.df;
+    if (!f.view || f.rows.empty() || f.srcStart.empty()) return;
+    LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+    LONG idx = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)std::max<LONG>(first, 0), 0);
+    if (idx < 0) return;
+    int line = (int)(std::upper_bound(f.srcStart.begin(), f.srcStart.end(), (size_t)idx) - f.srcStart.begin()) - 1;
+    line = std::clamp(line, 0, (int)f.srcRow.size() - 1);
+    int target = f.srcRow[(size_t)line];
+    while (target + 1 < (int)f.rows.size() && f.rows[(size_t)target + 1].cont &&
+           f.rows[(size_t)target + 1].off <= (size_t)idx)
+        target++;
+    int y = 0;
+    {
+        POINT pt{};
+        LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        LONG idx1 = cnt > first + 1 ? (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(first + 1), 0) : -1;
+        if (idx1 > idx && PosFromChar(c->edit, idx1, &pt))
+            y = (int)pt.y - f.rowH;
+        else if (PosFromChar(c->edit, idx, &pt))
+            y = (int)pt.y;
+    }
+    int x = f.xOff;
+    if (!f.xManual && g_hScroll) {
+        POINT sp{};
+        SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+        x = (int)sp.x;
+    }
+    if (!force && target == f.syncLine && y == f.syncY && x == f.syncX) return;
+    f.syncLine = target;
+    f.syncY = y;
+    f.syncX = x;
+    f.yOff = y;
+    DfScrollTo(f.view, c, target, x);
+    InvalidateRect(f.view, nullptr, FALSE);
+    if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+}
+
+static COLORREF DfSynRgb(bool dark, int k, COLORREF text) {
+    if (k == kcDefault) return text;
+    D2D1_COLOR_F col = SynColor(dark, k);
+    return RGB((int)(col.r * 255 + 0.5f), (int)(col.g * 255 + 0.5f), (int)(col.b * 255 + 0.5f));
+}
+
+static void DfPaint(HWND h, EditorCtx* c) {
+    PAINTSTRUCT ps;
+    HDC wdc = BeginPaint(h, &ps);
+    RECT rc;
+    GetClientRect(h, &rc);
+    if (rc.right > 0 && rc.bottom > 0) {
+        DfData& f = c->pv.df;
+        if (f.rowH <= 0) DfMetrics(h, c);
+        const bool dark = c->pvDark;
+        const PvPal& pv = dark ? kPvDark : kPvLight;
+        const DfPal& pal = dark ? kDfDark : kDfLight;
+        const bool rowNum = DfDiffOnly() && g_enabled.load();
+        const int rightGap = DfMmReserve(c) + DfRightGap(c);
+        if (f.xOff > 0 && !(c->wrapOn && !f.logRows.empty())) {
+            const int contentW = f.maxW > 0 ? f.maxW + f.charW : (f.maxCols + 2) * f.charW;
+            const int maxX = std::max(0, contentW - std::max(1, (int)rc.right - f.gutW - rightGap));
+            if (f.xOff > maxX) {
+                f.xOff = maxX;
+                InvalidateRect(h, nullptr, FALSE);
+            }
+        }
+        HDC dc = CreateCompatibleDC(wdc);
+        HBITMAP bmp = CreateCompatibleBitmap(wdc, rc.right, rc.bottom);
+        HGDIOBJ oldBmp = SelectObject(dc, bmp);
+        HGDIOBJ oldFont = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+        SetBkMode(dc, TRANSPARENT);
+        auto fill = [&](int l, int t, int r, int b, COLORREF col) {
+            RECT q = {l, t, r, b};
+            HBRUSH br = CreateSolidBrush(col);
+            FillRect(dc, &q, br);
+            DeleteObject(br);
+        };
+        fill(0, 0, rc.right, rc.bottom, pv.bg);
+
+        if (f.msg) {
+            const WCHAR* m = f.msg == 2 ? L"Couldn't read this document yet."
+                                        : L"No saved version to compare yet. Open or save this file to see its unsaved changes here.";
+            RECT mr = {f.charW * 2, 0, std::max(f.charW * 3, (int)rc.right - f.charW * 2), rc.bottom};
+            RECT calc = mr;
+            DrawTextW(dc, m, -1, &calc, DT_WORDBREAK | DT_CENTER | DT_CALCRECT);
+            int hgt = calc.bottom - calc.top;
+            mr.top = std::max(0, ((int)rc.bottom - hgt) / 2);
+            mr.bottom = mr.top + hgt;
+            SetTextColor(dc, pv.muted);
+            DrawTextW(dc, m, -1, &mr, DT_WORDBREAK | DT_CENTER);
+        } else {
+            COLORREF clsCol[kcCount];
+            for (int k = 0; k < kcCount; k++) clsCol[k] = DfSynRgb(dark, k, pv.text);
+            for (int r = f.top; r < (int)f.rows.size(); r++) {
+                int y = f.yOff + (r - f.top) * f.rowH;
+                if (y >= rc.bottom) break;
+                const DfRow& row = f.rows[(size_t)r];
+                if (row.kind == 3) {
+                    fill(0, y, rc.right, y + f.rowH, MixRgb(pv.bg, pv.text, 12));
+                    RECT lr = {f.charW, y, std::max(f.charW * 3, (int)rc.right - f.charW), y + f.rowH};
+                    SetTextColor(dc, pv.muted);
+                    DrawTextW(dc, row.text.c_str(), (int)row.text.size(), &lr,
+                              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                    continue;
+                }
+                COLORREF bg = row.kind == 1 ? pal.add : pal.del;
+                COLORREF wordBg = row.kind == 1 ? pal.addWord : pal.delWord;
+                if (row.kind) fill(0, y, rc.right, y + f.rowH, bg);
+
+                const std::vector<uint8_t>& ca = row.base ? c->dfBaseCls : f.curCls;
+                const bool haveCls = !ca.empty() && row.off + row.text.size() <= ca.size();
+                int x = f.gutW - f.xOff;
+                int col = 0;
+                auto seg = [&](size_t a, size_t b, bool word, uint8_t k) {
+                    std::wstring t;
+                    for (size_t q = a; q < b; q++) {
+                        if (row.text[q] == L'\t') {
+                            int n = kDfTab - col % kDfTab;
+                            t.append((size_t)n, L' ');
+                            col += n;
+                        } else {
+                            t += row.text[q];
+                            col++;
+                        }
+                    }
+                    SIZE sz{};
+                    GetTextExtentPoint32W(dc, t.c_str(), (int)t.size(), &sz);
+                    if (x + sz.cx > f.gutW && x < rc.right) {
+                        if (word) fill(x, y, x + sz.cx, y + f.rowH, wordBg);
+                        SetTextColor(dc, clsCol[k < kcCount ? k : kcDefault]);
+                        TextOutW(dc, x, y, t.c_str(), (int)t.size());
+                    }
+                    x += sz.cx;
+                };
+                auto clsAt = [&](size_t i) -> uint8_t { return haveCls ? ca[row.off + i] : (uint8_t)kcDefault; };
+                auto inWord = [&](size_t i) {
+                    for (const auto& w : row.words)
+                        if ((int)i >= w.first && (int)i < w.second) return true;
+                    return false;
+                };
+                const size_t n = row.text.size();
+                if (rightGap > 0) IntersectClipRect(dc, f.gutW, y, std::max(f.gutW, (int)rc.right - rightGap), y + f.rowH);
+                for (size_t a = 0; a < n;) {
+                    uint8_t k = clsAt(a);
+                    bool wd = inWord(a);
+                    size_t b = a + 1;
+                    while (b < n && clsAt(b) == k && inWord(b) == wd) b++;
+                    seg(a, b, wd, k);
+                    a = b;
+                }
+                if (rightGap > 0) SelectClipRgn(dc, nullptr);
+
+                if (rowNum) {
+                    fill(0, y, f.gutW, y + f.rowH, pv.bg);
+                    if (row.kind == 1 || row.kind == 2) fill(f.numW, y, f.gutW, y + f.rowH, bg);
+                } else {
+                    fill(0, y, f.gutW, y + f.rowH, row.kind ? bg : pv.bg);
+                }
+                if (row.kind == 1 || row.kind == 2) {
+                    COLORREF strong = row.kind == 1 ? pal.addBar : pal.delBar;
+                    int barL = rowNum ? f.numW : 0;
+                    fill(barL, y, barL + 3, y + f.rowH, strong);
+                    RECT sr = {barL + 3, y, f.gutW, y + f.rowH};
+                    SetTextColor(dc, strong);
+                    if (!row.cont) DrawTextW(dc, row.kind == 1 ? L"+" : L"-", 1, &sr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                }
+                if (rowNum && !row.cont) {
+                    std::wstring s = std::to_wstring(row.num);
+                    RECT nr = {0, y, std::max(1, f.numW - 4), y + f.rowH};
+                    SetTextColor(dc, pv.muted);
+                    DrawTextW(dc, s.c_str(), (int)s.size(), &nr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                }
+            }
+            if (rowNum) fill(f.numW - 1, 0, f.numW, rc.bottom, MixRgb(pv.bg, pv.text, 35));
+        }
+        BitBlt(wdc, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
+        SelectObject(dc, oldFont);
+        SelectObject(dc, oldBmp);
+        DeleteObject(bmp);
+        DeleteDC(dc);
+    }
+    EndPaint(h, &ps);
+}
+
+struct DmGeo {
+    int n, view, pitch, bh, cap, contentPx, sliderPx, sliderTop;
+    double mmTop;
+};
+
+static bool DmCompute(EditorCtx* c, int H, DmGeo& g) {
+    const DfData& f = c->pv.df;
+    if (f.rows.empty() || H <= 0) return false;
+    int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+    if (dpi <= 0) dpi = 96;
+    g.n = (int)f.rows.size();
+    g.view = std::max(1, f.page);
+    g.pitch = std::max(2, MulDiv(3, dpi, 96));
+    g.bh = g.pitch - std::max(1, g.pitch / 3);
+    g.cap = std::max(1, H / g.pitch);
+    double V = std::min<double>(g.view, g.n);
+    g.contentPx = std::min(g.n, g.cap) * g.pitch;
+    int minSlider = std::min(g.contentPx, MulDiv(10, dpi, 96));
+    g.sliderPx = std::clamp((int)std::lround(V * g.pitch), minSlider, g.contentPx);
+    double fr = g.n > V ? std::clamp((double)f.top / ((double)g.n - V), 0.0, 1.0) : 0.0;
+    g.mmTop = g.n > g.cap ? fr * (double)(g.n - g.cap) : 0.0;
+    g.sliderTop = (int)std::lround(fr * (double)(g.contentPx - g.sliderPx));
+    return true;
+}
+
+static void DmScrollTo(EditorCtx* c, const DmGeo& g, int yTop) {
+    double V = std::min<double>(g.view, g.n);
+    int travel = g.contentPx - g.sliderPx;
+    double fr = travel > 0 ? std::clamp((double)yTop / travel, 0.0, 1.0) : 0.0;
+    int top = g.n > V ? (int)std::lround(fr * ((double)g.n - V)) : 0;
+    if (c->pv.df.view) DfScrollTo(c->pv.df.view, c, top, c->pv.df.xOff);
+}
+
+static void DmDrawRow(EditorCtx* c, MmCanvas& cv, const DfRow& row, int y, int bh, int x0, int inner,
+                      const uint32_t* clsPx) {
+    const std::vector<uint8_t>& ca = row.base ? c->dfBaseCls : c->pv.df.curCls;
+    const bool haveCls = !ca.empty() && row.off + row.text.size() <= ca.size();
+    int col = 0, runStart = -1;
+    uint8_t runCls = kcDefault;
+    auto flush = [&](int endCol) {
+        if (runStart < 0) return;
+        int xa = x0 + (int)((int64_t)runStart * inner / kMmCols);
+        int xb = x0 + (int)((int64_t)endCol * inner / kMmCols);
+        if (xb <= xa) xb = xa + 1;
+        MmFill(cv, xa, y, xb, y + bh, clsPx[runCls]);
+        runStart = -1;
+    };
+    for (size_t i = 0; i < row.text.size() && col < kMmCols; i++) {
+        WCHAR ch = row.text[i];
+        if (ch == L' ') {
+            flush(col);
+            col++;
+            continue;
+        }
+        if (ch == L'\t') {
+            flush(col);
+            col += 4 - (col % 4);
+            continue;
+        }
+        uint8_t k = haveCls ? ca[row.off + i] : (uint8_t)kcDefault;
+        if (k >= kcCount) k = kcDefault;
+        if (runStart >= 0 && k != runCls) flush(col);
+        if (runStart < 0) {
+            runStart = col;
+            runCls = k;
+        }
+        col++;
+    }
+    flush(std::min(col, kMmCols));
+}
+
+static void PaintDiffMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
+    int w = rc.right, h = rc.bottom;
+    if (w <= 0 || h <= 0) return;
+    const bool dark = c->pvDark;
+    const Palette& pal = dark ? kDark : kLight;
+    const DfPal& dp = dark ? kDfDark : kDfLight;
+
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    uint32_t* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&bits, nullptr, 0);
+    if (!bmp || !bits) {
+        if (bmp) DeleteObject(bmp);
+        return;
+    }
+    HDC mem = CreateCompatibleDC(hdc);
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+    MmCanvas cv{bits, w, h};
+    MmFill(cv, 0, 0, w, h, PxOf(pal.bg));
+    MmFill(cv, 0, 0, 1, h, PxOf(pal.separator));
+
+    DmGeo g;
+    const DfData& f = c->pv.df;
+    if (DmCompute(c, h, g)) {
+        int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+        if (dpi <= 0) dpi = 96;
+        COLORREF text = dark ? RGB(0xD4, 0xD4, 0xD4) : RGB(0x33, 0x33, 0x33);
+        uint32_t clsPx[kcCount];
+        for (int k = 0; k < kcCount; k++) clsPx[k] = PxOf(MixRgb(pal.bg, DfSynRgb(dark, k, text), 72));
+        const uint32_t addBand = PxOf(MixRgb(pal.bg, dp.addBar, 32));
+        const uint32_t delBand = PxOf(MixRgb(pal.bg, dp.delBar, 32));
+        const uint32_t addBarPx = PxOf(dp.addBar);
+        const uint32_t delBarPx = PxOf(dp.delBar);
+
+        int padL = 1 + MulDiv(4, dpi, 96), padR = MulDiv(4, dpi, 96);
+        int inner = std::max(1, w - padL - padR);
+        const int k0 = (int)std::floor(g.mmTop);
+        const int yOff = -(int)std::lround((g.mmTop - (double)k0) * g.pitch);
+        for (int k = k0; k < g.n; k++) {
+            int y = yOff + (k - k0) * g.pitch;
+            if (y >= h) break;
+            const DfRow& row = f.rows[(size_t)k];
+            if (row.kind == 3) continue;
+            if (row.kind == 1 || row.kind == 2) {
+                MmFill(cv, 1, y, w, y + g.pitch, row.kind == 1 ? addBand : delBand);
+                MmFill(cv, 1, y, 3, y + g.pitch, row.kind == 1 ? addBarPx : delBarPx);
+            }
+            if (!row.text.empty()) DmDrawRow(c, cv, row, y, g.bh, padL, inner, clsPx);
+        }
+        int alpha = c->dfMmDrag ? 64 : 40;
+        MmBlend(cv, 1, g.sliderTop, w, g.sliderTop + g.sliderPx, PxOf(text), alpha);
+    }
+    BitBlt(hdc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+static LRESULT CALLBACK DiffMmProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(h, &ps);
+            RECT rc;
+            GetClientRect(h, &rc);
+            if (c) PaintDiffMinimap(c, dc, rc);
+            EndPaint(h, &ps);
+            return 0;
+        }
+        case WM_LBUTTONDOWN: {
+            if (!c) break;
+            RECT rc;
+            GetClientRect(h, &rc);
+            DmGeo g;
+            if (DmCompute(c, rc.bottom, g)) {
+                int y = GET_Y_LPARAM(lParam);
+                bool onSlider = y >= g.sliderTop && y < g.sliderTop + g.sliderPx;
+                c->dfMmGrab = onSlider ? y - g.sliderTop : g.sliderPx / 2;
+                c->dfMmDrag = true;
+                SetCapture(h);
+                DmScrollTo(c, g, y - c->dfMmGrab);
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (c && c->dfMmDrag && (wParam & MK_LBUTTON)) {
+                RECT rc;
+                GetClientRect(h, &rc);
+                DmGeo g;
+                if (DmCompute(c, rc.bottom, g)) DmScrollTo(c, g, GET_Y_LPARAM(lParam) - c->dfMmGrab);
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (c && c->dfMmDrag) {
+                c->dfMmDrag = false;
+                if (GetCapture() == h) ReleaseCapture();
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        case WM_CAPTURECHANGED:
+            if (c && c->dfMmDrag) {
+                c->dfMmDrag = false;
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        case WM_MOUSEWHEEL:
+            if (c && c->pv.df.view) {
+                DfData& f = c->pv.df;
+                if (g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+                    PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
+                } else {
+                    f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+                    int steps = f.wheel / WHEEL_DELTA;
+                    f.wheel -= steps * WHEEL_DELTA;
+                    if (steps) DfScrollTo(f.view, c, f.top - steps * 3, f.xOff);
+                }
+            }
+            return 0;
+        case WM_NCDESTROY:
+            if (c) c->dfMm = nullptr;
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            break;
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
+}
+
+static void DfMmHide(EditorCtx* c) {
+    if (c->dfMm && IsWindowVisible(c->dfMm)) ShowWindow(c->dfMm, SW_HIDE);
+    c->dfMmPlacement = {};
+}
+
+static void DfMmTick(EditorCtx* c, const RECT& cr) {
+    HWND parent = GetParent(c->edit);
+    HWND view = c->pv.df.view;
+    if (!c->dfMm || !parent || !view || !IsWindow(view) || !IsWindowVisible(view) || !c->pvActive || !c->pvDiffMode ||
+        !c->mmActive || c->mmW <= 0) {
+        DfMmHide(c);
+        return;
+    }
+    RECT vc;
+    GetClientRect(view, &vc);
+    if (vc.right < c->mmW * 2 || vc.bottom <= 0) {
+        DfMmHide(c);
+        return;
+    }
+    POINT tl{vc.right - c->mmW, vc.top};
+    POINT br{vc.right, vc.bottom};
+    MapWindowPoints(view, parent, &tl, 1);
+    MapWindowPoints(view, parent, &br, 1);
+    RECT want = {tl.x, tl.y, br.x, br.y};
+    if (IsWindowVisible(c->dfMm) && EqualRect(&want, &c->dfMmPlacement)) return;
+    c->dfMmPlacement = want;
+    SetWindowPos(c->dfMm, HWND_TOP, want.left, want.top, want.right - want.left, want.bottom - want.top,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(c->dfMm, nullptr, FALSE);
+}
+
+// Status Bar
+// [keep] Hooks on DesktopWindowXamlSource Content/SiteBridge find the status bar and scrollbar islands; they run on the window's thread, so editors queue work for g_xamlMsg.
+
+namespace xu {
+
+namespace mux = winrt::Microsoft::UI::Xaml;
+using Source = mux::Hosting::DesktopWindowXamlSource;
+using Part = std::pair<std::wstring, int>;
+using Item = std::vector<Part>;
+
+struct Island {
+    winrt::weak_ref<Source> src;
+    HWND top = nullptr;
+    bool status = false;
+};
+
+struct BarMargin {
+    winrt::weak_ref<mux::Controls::Primitives::ScrollBar> bar;
+    mux::Thickness orig{};
+};
+
+struct BarPad {
+    int left = 0, right = 0;
+};
+
+struct Status {
+    bool want = false, dark = false;
+    int show = kSbAll;
+    std::vector<Item> left, right;
+    std::wstring key, lkey;
+    LONG width = 0;
+};
+
+struct HiddenItem {
+    winrt::weak_ref<mux::FrameworkElement> fe;
+    mux::Visibility orig = mux::Visibility::Visible;
+};
+
+struct SbCol {
+    mux::Controls::ColumnDefinition cd{nullptr};
+    mux::GridLength orig{};
+    double min = 0;
+};
+
+struct Win {
+    // [keep] requested by editor threads, under g_mu
+    Status req;
+    ULONGLONG reqAt = 0;
+    std::unordered_map<HWND, BarPad> barDip;
+    bool posted = false;
+    // [keep] the window's thread only
+    mux::Controls::TextBlock tb{nullptr};
+    mux::Controls::TextBlock tl{nullptr};
+    std::wstring key;
+    std::wstring lkey;
+    bool shown = false;
+    bool lshown = false;
+    double lx = -1;
+    int show = kSbAll;
+    std::vector<HiddenItem> hidden;
+    std::vector<SbCol> cols;
+    ULONGLONG retryAt = 0, fitAt = 0, layoutAt = 0;
+    LONG fitW = -1;
+    std::unordered_map<HWND, BarMargin> bars;
+};
+
+std::mutex g_mu;
+std::unordered_map<void*, HWND> g_seen;  // [keep] source -> top-level window
+std::unordered_map<HWND, Island> g_islands;  // [keep] by island window
+// [keep] by top-level window; strong XAML refs, so never destroyed at exit (DropWindow releases them, Shutdown resets it)
+[[clang::no_destroy]] std::optional<std::unordered_map<HWND, Win>> g_wins{std::in_place};
+std::atomic<int> g_hookState{0};  // [keep] 0 not tried, 1 hooked, 2 failed, 3 hooking
+
+using GetPtr_t = HRESULT(STDMETHODCALLTYPE*)(void*, void**);
+GetPtr_t g_getContentOrig = nullptr;
+GetPtr_t g_getBridgeOrig = nullptr;
+
+void Note(void* self) {
+    static thread_local bool busy = false;
+    if (busy || g_unloading.load()) return;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        if (g_seen.count(self)) return;
+    }
+    busy = true;
+    try {
+        Source src{nullptr};
+        winrt::copy_from_abi(src, self);
+        auto bridge = src.SiteBridge();
+        mux::UIElement content{nullptr};
+        if (bridge) content = src.Content();
+        if (content) {
+            HWND h = (HWND)(uintptr_t)bridge.WindowId().Value;
+            HWND top = GetAncestor(h, GA_ROOT);
+            auto cls = winrt::get_class_name(content);
+            bool status = cls == L"NotepadXamlUI.StatusBar";
+            bool keep = status || cls == L"NotepadXamlUI.ScrollBar";
+            auto weak = keep ? winrt::make_weak(src) : winrt::weak_ref<Source>{};
+            std::lock_guard<std::mutex> lk(g_mu);
+            g_seen[self] = top;
+            if (keep) g_islands[h] = {std::move(weak), top, status};
+        }
+    } catch (...) {
+    }
+    busy = false;
+}
+
+HRESULT STDMETHODCALLTYPE GetContentHook(void* self, void** out) {
+    HRESULT hr = g_getContentOrig(self, out);
+    Note(self);
+    return hr;
+}
+
+HRESULT STDMETHODCALLTYPE GetBridgeHook(void* self, void** out) {
+    HRESULT hr = g_getBridgeOrig(self, out);
+    Note(self);
+    return hr;
+}
+
+bool EnsureHooks(HWND top) {
+    int st = g_hookState.load();
+    if (st || g_unloading.load()) return st == 1;
+    // [keep] Notepad has set up XAML on this thread once the window has island windows
+    HWND island = FindWindowExW(top, nullptr, L"Microsoft.UI.Content.DesktopChildSiteBridge", nullptr);
+    if (!island || GetWindowThreadProcessId(island, nullptr) != GetCurrentThreadId()) return false;
+    if (!g_hookState.compare_exchange_strong(st, 3)) return st == 1;
+    int result = 2;
+    try {
+        // [keep] vtable slots of IDesktopWindowXamlSource: 6 get_Content, 11 get_SiteBridge
+        Source src;
+        void** vt = *(void***)winrt::get_abi(src);
+        void* getContent = vt[6];
+        void* getBridge = vt[11];
+        src.Close();
+        if (Wh_SetFunctionHook(getContent, (void*)GetContentHook, (void**)&g_getContentOrig) &&
+            Wh_SetFunctionHook(getBridge, (void*)GetBridgeHook, (void**)&g_getBridgeOrig)) {
+            Wh_ApplyHookOperations();
+            result = 1;
+        }
+    } catch (...) {
+    }
+    g_hookState = result;
+    if (result != 1) Wh_Log(L"Could not hook DesktopWindowXamlSource");
+    return result == 1;
+}
+
+// [keep] under g_mu
+void Post(HWND top, Win& w) {
+    if (w.posted || !g_xamlMsg || g_unloading.load()) return;
+    w.posted = PostMessageW(top, g_xamlMsg, 0, 0) != FALSE;
+}
+
+void RequestStatus(HWND top, Status s, ULONGLONG now) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto it = g_wins->find(top);
+    if (it == g_wins->end()) {
+        if (!s.want && s.right.empty() && s.left.empty() && s.show == kSbAll) return;
+        it = g_wins->try_emplace(top).first;
+    }
+    Win& w = it->second;
+    // [keep] while shown, the window rechecks the fit every 1.5 s
+    const bool quiet = !s.want && s.right.empty() && s.left.empty();
+    if (w.req.want == s.want && w.req.show == s.show && w.req.key == s.key && w.req.lkey == s.lkey &&
+        (quiet ? (s.show == kSbAll || now - w.reqAt < 1500)
+               : (s.width == w.req.width && now - w.reqAt < 1500)))
+        return;
+    w.req = std::move(s);
+    w.reqAt = now;
+    Post(top, w);
+}
+
+void RequestBarMargin(HWND island, int leftDip, int rightDip) {
+    HWND top = GetAncestor(island, GA_ROOT);
+    if (!top) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto it = g_wins->find(top);
+    if (it == g_wins->end()) {
+        if (leftDip <= 0 && rightDip <= 0) return;
+        it = g_wins->try_emplace(top).first;
+    }
+    it->second.barDip[island] = {leftDip, rightDip};
+    Post(top, it->second);
+}
+
+// [keep] WM_SIZE makes Notepad report its islands to the hooks again; the sync posted after it retries
+void RequestLayout(Win& w, HWND top, ULONGLONG now) {
+    if (now < w.layoutAt || IsIconic(top)) return;
+    w.layoutAt = now + 3000;
+    RECT cr{};
+    if (!GetClientRect(top, &cr)) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    for (auto i = g_seen.begin(); i != g_seen.end();) i = i->second == top ? g_seen.erase(i) : std::next(i);
+    PostMessageW(top, WM_SIZE, IsZoomed(top) ? SIZE_MAXIMIZED : SIZE_RESTORED, MAKELPARAM(cr.right, cr.bottom));
+    Post(top, w);
+}
+
+mux::UIElement IslandRoot(HWND top, HWND island, bool status) {
+    Source src{nullptr};
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        for (auto& kv : g_islands) {
+            if (kv.second.top != top || kv.second.status != status || (!status && kv.first != island)) continue;
+            if (!IsWindow(kv.first)) continue;
+            src = kv.second.src.get();
+            if (src) break;
+        }
+    }
+    if (!src) return nullptr;
+    return src.Content();
+}
+
+mux::FrameworkElement FindNamed(const mux::DependencyObject& root, const wchar_t* name, int maxDepth) {
+    std::vector<mux::DependencyObject> level{root};
+    for (int depth = 0; depth <= maxDepth && !level.empty(); depth++) {
+        std::vector<mux::DependencyObject> next;
+        for (const auto& e : level) {
+            auto fe = e.try_as<mux::FrameworkElement>();
+            if (fe && fe.Name() == name) return fe;
+            int n = mux::Media::VisualTreeHelper::GetChildrenCount(e);
+            for (int i = 0; i < n; i++) next.push_back(mux::Media::VisualTreeHelper::GetChild(e, i));
+        }
+        level = std::move(next);
+    }
+    return nullptr;
+}
+
+winrt::Windows::UI::Color RoleColor(int role, bool dark) {
+    static const COLORREF darkC[3] = {RGB(0xE5, 0xB8, 0x4B), RGB(0x5F, 0xD0, 0x7A), RGB(0xFF, 0x7B, 0x72)};
+    static const COLORREF lightC[3] = {RGB(0xA0, 0x6A, 0x00), RGB(0x1A, 0x7F, 0x37), RGB(0xCF, 0x22, 0x2E)};
+    COLORREF c = (dark ? darkC : lightC)[role < 0 || role > 2 ? 0 : role];
+    return {0xFF, GetRValue(c), GetGValue(c), GetBValue(c)};
+}
+
+double TextWidth(const std::wstring& text) {
+    HDC dc = GetDC(nullptr);
+    HFONT f = CreateFontW(-12, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                          L"Segoe UI Variable Text");
+    HGDIOBJ old = SelectObject(dc, f);
+    SIZE sz{};
+    GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &sz);
+    SelectObject(dc, old);
+    DeleteObject(f);
+    ReleaseDC(nullptr, dc);
+    return (double)sz.cx;
+}
+
+double FormattingW(const mux::Controls::Grid& grid) {
+    auto fi = FindNamed(grid, L"FormattingItem", 1);
+    if (fi && fi.Visibility() == mux::Visibility::Visible) return fi.ActualWidth();
+    return 0;
+}
+
+bool Fits(const mux::Controls::Grid& grid, double textW) {
+    const double need = textW + 8 + 12;
+    const double formatting = FormattingW(grid);
+    auto cols = grid.ColumnDefinitions();
+    if (cols.Size() >= 7)
+        return cols.GetAt(4).ActualWidth() + cols.GetAt(5).ActualWidth() + cols.GetAt(6).ActualWidth() - formatting >=
+               need;
+    return (grid.ActualWidth() - 868) + (200 - formatting) >= need;
+}
+
+void SetShown(Win& w, bool show) {
+    if (!w.tb || w.shown == show) return;
+    w.tb.Visibility(show ? mux::Visibility::Visible : mux::Visibility::Collapsed);
+    w.shown = show;
+}
+
+void SetShownLeft(Win& w, bool show) {
+    if (!w.tl || w.lshown == show) return;
+    w.tl.Visibility(show ? mux::Visibility::Visible : mux::Visibility::Collapsed);
+    w.lshown = show;
+}
+
+void Detach(mux::Controls::TextBlock& tb) {
+    if (!tb) return;
+    try {
+        if (auto panel = mux::Media::VisualTreeHelper::GetParent(tb).try_as<mux::Controls::Panel>()) {
+            uint32_t i = 0;
+            if (panel.Children().IndexOf(tb, i)) panel.Children().RemoveAt(i);
+        }
+    } catch (...) {
+    }
+    tb = nullptr;
+}
+
+void Remove(Win& w) {
+    if (w.tb) {
+        Detach(w.tb);
+        w.shown = false;
+        w.key.clear();
+    }
+    if (w.tl) {
+        Detach(w.tl);
+        w.lshown = false;
+        w.lkey.clear();
+        w.lx = -1;
+    }
+}
+
+bool NameHas(const std::wstring& name, const wchar_t* part) {
+    const size_t n = wcslen(part);
+    if (!n || name.size() < n) return false;
+    for (size_t i = 0; i + n <= name.size(); i++) {
+        size_t k = 0;
+        while (k < n && towlower(name[i + k]) == towlower(part[k])) k++;
+        if (k == n) return true;
+    }
+    return false;
+}
+
+int SbItemBit(const std::wstring& name) {
+    static const struct {
+        const wchar_t* key;
+        int bit;
+    } keys[] = {
+        {L"LineColumn", kSbLineColumn},   {L"LineCol", kSbLineColumn},    {L"LnCol", kSbLineColumn},
+        {L"Column", kSbLineColumn},       {L"Cursor", kSbLineColumn},     {L"Position", kSbLineColumn},
+        {L"LineNumber", kSbLineColumn},   {L"Character", kSbCharacters},  {L"Char", kSbCharacters},
+        {L"Selection", kSbCharacters},    {L"Formatting", kSbFormatting},
+        {L"Zoom", kSbZoom},               {L"LineEnding", kSbEol},        {L"EndOfLine", kSbEol},
+        {L"Eol", kSbEol},                 {L"NewLine", kSbEol},           {L"LineBreak", kSbEol},
+        {L"Encoding", kSbEncoding},
+    };
+    for (const auto& k : keys)
+        if (NameHas(name, k.key)) return k.bit;
+    return 0;
+}
+
+bool SbText(const mux::DependencyObject& root) {
+    std::vector<mux::DependencyObject> level{root};
+    for (int depth = 0; depth < 3 && !level.empty(); depth++) {
+        std::vector<mux::DependencyObject> next;
+        for (const auto& e : level) {
+            if (auto tb = e.try_as<mux::Controls::TextBlock>())
+                if (!tb.Text().empty()) return true;
+            int n = mux::Media::VisualTreeHelper::GetChildrenCount(e);
+            for (int i = 0; i < n; i++) next.push_back(mux::Media::VisualTreeHelper::GetChild(e, i));
+        }
+        level = std::move(next);
+    }
+    return false;
+}
+
+bool SbSeparator(const mux::FrameworkElement& fe) {
+    const std::wstring name = fe.Name().c_str();
+    if (NameHas(name, L"Separator") || NameHas(name, L"Divider")) return true;
+    return false;
+}
+
+void RestoreHidden(Win& w) {
+    for (auto& r : w.hidden) {
+        try {
+            if (auto fe = r.fe.get()) fe.Visibility(r.orig);
+        } catch (...) {
+        }
+    }
+    w.hidden.clear();
+    for (auto& c : w.cols) {
+        try {
+            c.cd.MinWidth(c.min);
+            c.cd.Width(c.orig);
+        } catch (...) {
+        }
+    }
+    w.cols.clear();
+    w.show = kSbAll;
+}
+
+void HideLeadingSeparator(Win& win, const mux::UIElement& item) {
+    auto root = item.try_as<mux::FrameworkElement>();
+    if (!root) return;
+    std::vector<mux::DependencyObject> level{root};
+    for (int depth = 0; depth < 3 && !level.empty(); depth++) {
+        std::vector<mux::DependencyObject> next;
+        for (const auto& e : level) {
+            auto fe = e.try_as<mux::FrameworkElement>();
+            if (fe && fe != root && !SbText(e)) {
+                const double w = fe.ActualWidth(), h = fe.ActualHeight();
+                if ((w > 0 && w <= 6 && h > 10) || SbSeparator(fe)) {
+                    if (fe.Visibility() != mux::Visibility::Collapsed) {
+                        win.hidden.push_back({winrt::make_weak(fe), fe.Visibility()});
+                        fe.Visibility(mux::Visibility::Collapsed);
+                    }
+                    return;
+                }
+            }
+            const int n = mux::Media::VisualTreeHelper::GetChildrenCount(e);
+            for (int k = 0; k < n; k++) next.push_back(mux::Media::VisualTreeHelper::GetChild(e, k));
+        }
+        level = std::move(next);
+    }
+}
+
+void ApplyHide(Win& w, const mux::Controls::Grid& grid, int show) {
+    bool alive = true;
+    for (auto& r : w.hidden) {
+        auto fe = r.fe.get();
+        if (!fe || fe.Visibility() != mux::Visibility::Collapsed) alive = false;
+    }
+    if (show == w.show && alive) {
+        bool zero = true;
+        for (auto& c : w.cols) {
+            if (!c.cd) continue;
+            if (c.cd.Width().Value > 0.001 || c.cd.MinWidth() > 0.001) zero = false;
+        }
+        if (zero) return;
+    }
+    RestoreHidden(w);
+    if (show == kSbAll) return;
+    std::vector<mux::UIElement> kids;
+    auto children = grid.Children();
+    for (uint32_t i = 0; i < children.Size(); i++) kids.push_back(children.GetAt(i));
+    std::vector<int> bits(kids.size(), 0);
+    std::vector<bool> sep(kids.size(), false), txt(kids.size(), false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe) continue;
+        std::wstring name = fe.Name().c_str();
+        if (name == L"WindhawkDiffStatus") continue;
+        bits[i] = SbItemBit(name);
+        if (bits[i]) continue;
+        txt[i] = SbText(kids[i]);
+        const double w = fe.ActualWidth(), h = fe.ActualHeight();
+        if (!txt[i] && w > 0 && w <= 6 && h > 10)
+            sep[i] = true;
+        else
+            sep[i] = SbSeparator(fe);
+    }
+    std::vector<bool> hide(kids.size(), false);
+    for (size_t i = 0; i < kids.size(); i++) hide[i] = (bits[i] & ~show) != 0;
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!sep[i]) continue;
+        bool adjacent = false;
+        for (size_t j = i; j-- > 0;)
+            if (bits[j]) {
+                adjacent = hide[j];
+                break;
+            }
+        if (!adjacent)
+            for (size_t j = i + 1; j < kids.size(); j++)
+                if (bits[j]) {
+                    adjacent = hide[j];
+                    break;
+                }
+        if (adjacent) hide[i] = true;
+    }
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!bits[i] || hide[i]) continue;
+        bool first = true, gone = false;
+        for (size_t j = 0; j < i; j++) {
+            if (!bits[j]) continue;
+            if (hide[j]) {
+                gone = true;
+                continue;
+            }
+            first = false;
+            break;
+        }
+        if (first && gone) HideLeadingSeparator(w, kids[i]);
+    }
+    auto defs = grid.ColumnDefinitions();
+    const int nc = (int)defs.Size();
+    std::vector<bool> busy(nc, false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (hide[i]) continue;
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe || fe.Visibility() != mux::Visibility::Visible) continue;
+        if (!bits[i] && !sep[i] && !txt[i] && fe.Name() != L"WindhawkDiffStatus") continue;
+        const int c = mux::Controls::Grid::GetColumn(fe);
+        const int s = mux::Controls::Grid::GetColumnSpan(fe);
+        for (int k = c; k < c + s && k < nc; k++)
+            if (k >= 0) busy[k] = true;
+    }
+    for (int k = 4; k <= 6 && k < nc; k++) busy[k] = true;
+    std::vector<bool> zeroed(nc, false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!hide[i]) continue;
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe) continue;
+        if (fe.Visibility() != mux::Visibility::Collapsed) {
+            w.hidden.push_back({winrt::make_weak(fe), fe.Visibility()});
+            fe.Visibility(mux::Visibility::Collapsed);
+        }
+        const int c = mux::Controls::Grid::GetColumn(fe);
+        const int s = mux::Controls::Grid::GetColumnSpan(fe);
+        for (int k = c; k < c + s && k < nc; k++) {
+            if (k < 0 || busy[k] || zeroed[k]) continue;
+            auto cd = defs.GetAt(k);
+            w.cols.push_back({cd, cd.Width(), cd.MinWidth()});
+            cd.MinWidth(0);
+            cd.Width(mux::GridLength(0));
+            zeroed[k] = true;
+        }
+    }
+    for (int k = 0; k < nc; k++) {
+        if (busy[k] || zeroed[k]) continue;
+        int left = -1;
+        for (int m = k - 1; m >= 0; m--)
+            if (busy[m] || zeroed[m]) {
+                left = m;
+                break;
+            }
+        if (left < 0 || !zeroed[left]) continue;
+        auto cd = defs.GetAt(k);
+        w.cols.push_back({cd, cd.Width(), cd.MinWidth()});
+        cd.MinWidth(0);
+        cd.Width(mux::GridLength(0));
+        zeroed[k] = true;
+    }
+    w.show = show;
+}
+
+void FillItems(const mux::Controls::TextBlock& tb, const std::vector<Item>& items, size_t n, bool dark,
+               bool lead = false) {
+    auto inlines = tb.Inlines();
+    inlines.Clear();
+    if (lead && n) {
+        mux::Documents::Run sep;
+        sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
+        sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+        inlines.Append(sep);
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (i) {
+            mux::Documents::Run sep;
+            sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
+            sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+            inlines.Append(sep);
+        }
+        for (const auto& p : items[i]) {
+            mux::Documents::Run run;
+            run.Text(p.first);
+            run.Foreground(mux::Media::SolidColorBrush(RoleColor(p.second, dark)));
+            inlines.Append(run);
+        }
+    }
+}
+
+std::wstring ItemsText(const std::vector<Item>& items, size_t n) {
+    std::wstring s;
+    for (size_t i = 0; i < n; i++) {
+        if (i) s += L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0";
+        for (const auto& p : items[i]) s += p.first;
+    }
+    return s;
+}
+
+double BandLeft(const mux::Controls::Grid& grid) {
+    auto cols = grid.ColumnDefinitions();
+    double left = 0;
+    for (int i = 0; i < 4 && i < (int)cols.Size(); i++) left += cols.GetAt(i).ActualWidth();
+    return left;
+}
+
+double LeftAvail(const mux::Controls::Grid& grid, double rightW) {
+    auto cols = grid.ColumnDefinitions();
+    if (cols.Size() < 7) return 0;
+    const double star =
+        cols.GetAt(4).ActualWidth() + cols.GetAt(5).ActualWidth() + cols.GetAt(6).ActualWidth();
+    return star - FormattingW(grid) - rightW - 32;
+}
+
+void ApplyStatus(Win& w, HWND top, const Status& s, ULONGLONG now) {
+    if (s.right.empty() && s.left.empty() && s.show == kSbAll && w.show == kSbAll) {
+        SetShown(w, false);
+        SetShownLeft(w, false);
+        w.fitAt = 0;
+        return;
+    }
+    if (!EnsureHooks(top)) return;
+    auto root = IslandRoot(top, nullptr, true);
+    if (!root) {
+        RequestLayout(w, top, now);
+        return;
+    }
+    // [keep] NotepadXamlUI.StatusBar > Grid > Grid#RootGrid
+    mux::Controls::Grid grid{nullptr};
+    if (auto found = FindNamed(root, L"RootGrid", 2)) grid = found.try_as<mux::Controls::Grid>();
+    if (!grid) return;
+    ApplyHide(w, grid, s.show);
+    if (w.tb && mux::Media::VisualTreeHelper::GetParent(w.tb) != grid) {
+        w.tb = nullptr;
+        w.shown = false;
+        w.key.clear();
+    }
+    if (w.tl && mux::Media::VisualTreeHelper::GetParent(w.tl) != grid) {
+        w.tl = nullptr;
+        w.lshown = false;
+        w.lkey.clear();
+        w.lx = -1;
+    }
+    const double fmtW = FormattingW(grid);
+    const bool leadSep = fmtW > 0 || BandLeft(grid) > 0.5;
+    double rightW = 0;
+    if (s.right.empty()) {
+        SetShown(w, false);
+        w.fitAt = 0;
+    } else {
+        if (!w.tb) {
+            if (now < w.retryAt) return;
+            w.retryAt = now + 3000;
+            mux::Controls::TextBlock tb;
+            tb.Name(L"WindhawkDiffStatus");
+            mux::Controls::Grid::SetColumn(tb, 4);
+            mux::Controls::Grid::SetColumnSpan(tb, 3);
+            tb.HorizontalAlignment(mux::HorizontalAlignment::Right);
+            tb.VerticalAlignment(mux::VerticalAlignment::Center);
+            tb.Margin({0, 0, 8, 0});
+            tb.IsHitTestVisible(false);
+            tb.FontSize(12);
+            grid.Children().Append(tb);
+            w.tb = tb;
+            w.shown = true;
+        }
+        if (s.key != w.key) {
+            FillItems(w.tb, s.right, s.right.size(), s.dark);
+            w.key = s.key;
+        }
+        w.fitAt = now;
+        w.fitW = s.width;
+        rightW = TextWidth(ItemsText(s.right, s.right.size()));
+        SetShown(w, Fits(grid, rightW));
+        if (!w.shown) rightW = 0;
+    }
+    if (s.left.empty()) {
+        SetShownLeft(w, false);
+        return;
+    }
+    if (!w.tl) {
+        mux::Controls::TextBlock tl;
+        tl.Name(L"WindhawkProStatus");
+        mux::Controls::Grid::SetColumn(tl, 4);
+        mux::Controls::Grid::SetColumnSpan(tl, 3);
+        tl.HorizontalAlignment(mux::HorizontalAlignment::Left);
+        tl.VerticalAlignment(mux::VerticalAlignment::Center);
+        tl.Margin({fmtW + 12, 0, 0, 0});
+        tl.IsHitTestVisible(false);
+        tl.FontSize(12);
+        grid.Children().Append(tl);
+        w.tl = tl;
+        w.lshown = true;
+        w.lx = fmtW + 12;
+    }
+    const double lx = fmtW + 12;
+    if (lx != w.lx) {
+        w.tl.Margin({lx, 0, 0, 0});
+        w.lx = lx;
+    }
+    const double avail = LeftAvail(grid, rightW);
+    const double leadW = leadSep ? TextWidth(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0") : 0;
+    size_t n = s.left.size();
+    while (n > 0 && (avail <= 0 || TextWidth(ItemsText(s.left, n)) + leadW > avail)) n--;
+    if (n == 0) {
+        SetShownLeft(w, false);
+        return;
+    }
+    const std::wstring key =
+        ItemsText(s.left, n) + (leadSep ? L"|s" : L"|n") + (s.dark ? L"|d" : L"|l");
+    if (key != w.lkey) {
+        FillItems(w.tl, s.left, n, s.dark, leadSep);
+        w.lkey = key;
+    }
+    SetShownLeft(w, true);
+}
+
+// [keep] end margins of the horizontal scrollbar in `island`; both 0 restore the original. False while not reachable
+bool ApplyBarMargin(Win& w, HWND top, HWND island, BarPad pad, ULONGLONG now) {
+    auto it = w.bars.find(island);
+    if (pad.left <= 0 && pad.right <= 0) {
+        if (it == w.bars.end()) return true;
+        if (auto bar = it->second.bar.get()) bar.Margin(it->second.orig);
+        w.bars.erase(it);
+        return true;
+    }
+    if (!EnsureHooks(top)) return false;
+    mux::Controls::Primitives::ScrollBar bar{nullptr};
+    if (it != w.bars.end()) bar = it->second.bar.get();
+    if (!bar) {
+        auto root = IslandRoot(top, island, false);
+        if (!root) {
+            RequestLayout(w, top, now);
+            return false;
+        }
+        if (auto fe = FindNamed(root, L"HorizontalScrollBar", 6))
+            bar = fe.try_as<mux::Controls::Primitives::ScrollBar>();
+        if (!bar) return false;
+        if (it == w.bars.end())
+            w.bars[island] = {winrt::make_weak(bar), bar.Margin()};
+        else
+            it->second.bar = winrt::make_weak(bar);
+    }
+    bar.Margin({(double)pad.left, 0, (double)pad.right, 0});
+    return true;
+}
+
+// [keep] runs on the window's thread for g_xamlMsg
+void Sync(HWND top) {
+    Win* wp = nullptr;
+    Status s;
+    std::unordered_map<HWND, BarPad> dips;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        auto it = g_wins->find(top);
+        if (it == g_wins->end()) return;
+        wp = &it->second;
+        wp->posted = false;
+        s = wp->req;
+        dips.swap(wp->barDip);
+    }
+    Win& w = *wp;
+    ULONGLONG now = GetTickCount64();
+    for (auto& kv : dips) {
+        bool ok = false;
+        try {
+            ok = ApplyBarMargin(w, top, kv.first, kv.second, now);
+        } catch (...) {
+        }
+        if (ok) continue;
+        std::lock_guard<std::mutex> lk(g_mu);
+        w.barDip.try_emplace(kv.first, kv.second);
+    }
+    try {
+        ApplyStatus(w, top, s, now);
+    } catch (...) {
+        Wh_Log(L"Unsaved Changes status text: %08X", (unsigned)winrt::to_hresult().value);
+    }
+}
+
+// [keep] forgets a window's islands; with `restore`, also takes the status text and scrollbar margins back out
+void DropWindow(HWND top, bool restore) {
+    Win w;
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        auto it = g_wins->find(top);
+        if (it != g_wins->end()) {
+            w = std::move(it->second);
+            g_wins->erase(it);
+            found = true;
+        }
+        for (auto i = g_islands.begin(); i != g_islands.end();) i = i->second.top == top ? g_islands.erase(i) : std::next(i);
+        for (auto i = g_seen.begin(); i != g_seen.end();) i = i->second == top ? g_seen.erase(i) : std::next(i);
+    }
+    if (!found || !restore) return;
+    Remove(w);
+    RestoreHidden(w);
+    for (auto& kv : w.bars) {
+        try {
+            if (auto bar = kv.second.bar.get()) bar.Margin(kv.second.orig);
+        } catch (...) {
+        }
+    }
+}
+
+void Shutdown() {
+    std::vector<HWND> tops;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        for (auto& kv : *g_wins) tops.push_back(kv.first);
+    }
+    for (HWND top : tops)
+        if (IsWindow(top)) RunFromWindowThread(top, [](void* p) { DropWindow((HWND)p, true); }, top);
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_wins.reset();
+    g_islands.clear();
+    g_seen.clear();
+}
+
+}
+
+static void SetActivity(EditorCtx* c, const WCHAR* label, int n) {
+    c->actText =
+        std::wstring(label) + L": " + std::to_wstring(n) + (n == 1 ? L" character" : L" characters");
+    c->actUntil = GetTickCount64() + 4000;
+}
+
+static void SetActivitySaved(EditorCtx* c) {
+    c->actText = L"Saved";
+    c->actUntil = GetTickCount64() + 4000;
+}
+
+static std::wstring SelText(EditorCtx* c, DWORD a, DWORD b) {
+    if (b <= a) return {};
+    const int la = (int)SendMessageW(c->edit, EM_LINEFROMCHAR, (WPARAM)a, 0);
+    const int lb0 = (int)SendMessageW(c->edit, EM_LINEFROMCHAR, (WPARAM)b, 0);
+    const int start = (int)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)b, 0);
+    int lb = lb0;
+    if (lb > la && start >= 0 && start == (int)b) lb--;
+    const unsigned chars = (unsigned)(b - a);
+    std::wstring t;
+    if (lb > la) t = std::to_wstring(lb - la + 1) + L" lines, ";
+    t += std::to_wstring(chars) + (chars == 1 ? L" character selected" : L" characters selected");
+    return t;
+}
+
+static std::wstring MatchText(EditorCtx* c) {
+    DWORD a = 0, b = 0;
+    SendMessageW(c->edit, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+    if (b <= a || b - a > 200) {
+        c->matchText.clear();
+        return {};
+    }
+    if (a == c->matchS && b == c->matchE && c->docRev == c->matchRev) return c->matchText;
+    c->matchS = a;
+    c->matchE = b;
+    c->matchRev = c->docRev;
+    c->matchText.clear();
+    if (!c->docOk || c->docText.empty()) return {};
+    TEXTRANGEW tr{};
+    tr.chrg.cpMin = (LONG)a;
+    tr.chrg.cpMax = (LONG)b;
+    std::wstring needle((size_t)(b - a) + 1, 0);
+    tr.lpstrText = needle.data();
+    SendMessageW(c->edit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    needle.resize(wcslen(needle.c_str()));
+    if (needle.empty() || needle.find_first_of(L"\r\n") != std::wstring::npos) return {};
+    const std::wstring& hay = c->docText;
+    int n = 0, at = 0;
+    size_t i = 0;
+    while (i + needle.size() <= hay.size() && n < 9999) {
+        size_t k = 0;
+        while (k < needle.size() && towlower(hay[i + k]) == towlower(needle[k])) k++;
+        if (k == needle.size()) {
+            n++;
+            if (i == (size_t)a) at = n;
+            i += needle.size();
+        } else {
+            i++;
+        }
+    }
+    if (n == 0) return {};
+    if (n == 1) {
+        c->matchText = L"1 match";
+        return c->matchText;
+    }
+    c->matchText = (at > 0 ? std::to_wstring(at) + L" of " : L"") + std::to_wstring(n) + L" matches";
+    return c->matchText;
+}
+
+static std::wstring IndentText(EditorCtx* c) {
+    const std::wstring& t = c->docText;
+    if (t.empty()) return {};
+    bool tab = false;
+    std::unordered_map<int, int> counts;
+    size_t i = 0;
+    int lines = 0;
+    LONG tabLine = -1, refLine = -1;
+    while (i < t.size() && lines < 5000) {
+        if (t[i] == L'\t' && tabLine < 0) tabLine = lines;
+        if (refLine < 0 && i + 1 < t.size() && t[i] != L'\t' && t[i + 1] != L'\t' && t[i] != L'\r' &&
+            t[i + 1] != L'\r' && t[i] != L'\n' && t[i + 1] != L'\n')
+            refLine = lines;
+        size_t j = i;
+        int sp = 0;
+        while (j < t.size() && (t[j] == L' ' || t[j] == L'\t')) {
+            if (t[j] == L'\t')
+                tab = true;
+            else
+                sp++;
+            j++;
+        }
+        if (j < t.size() && t[j] != L'\r' && t[j] != L'\n' && sp > 0) counts[sp]++;
+        size_t e = t.find_first_of(L"\r\n", j);
+        if (e == std::wstring::npos) break;
+        i = e + 1;
+        lines++;
+    }
+    int step = 0;
+    for (const auto& kv : counts) {
+        int a = step, b = kv.first;
+        while (b) {
+            const int r = a % b;
+            a = b;
+            b = r;
+        }
+        step = a;
+    }
+    if (step <= 1) {
+        step = 0;
+        for (const auto& kv : counts) step = step == 0 ? kv.first : std::min(step, kv.first);
+    }
+    if (step > 0) return L"Spaces: " + std::to_wstring(step);
+    if (!tab) return {};
+    int cols = 4;
+    int tabPx = 0, colPx = 0;
+    if (tabLine >= 0 && refLine >= 0) {
+        const LONG ti = (LONG)SendMessageW(c->edit, EM_LINEINDEX, tabLine, 0);
+        const LONG ri = (LONG)SendMessageW(c->edit, EM_LINEINDEX, refLine, 0);
+        POINT a{}, b{}, p{}, q{};
+        if (ti >= 0 && ri >= 0 && PosFromChar(c->edit, ti, &a) && PosFromChar(c->edit, ti + 1, &b) &&
+            PosFromChar(c->edit, ri, &p) && PosFromChar(c->edit, ri + 1, &q)) {
+            tabPx = b.x - a.x;
+            colPx = q.x - p.x;
+            if (tabPx > 0 && colPx > 0)
+                cols = std::max(1, std::min(16, (int)std::lround((double)tabPx / (double)colPx)));
+        }
+    }
+    return L"Tab Size: " + std::to_wstring(cols);
+}
+
+static std::wstring LangText(HWND edit, int lang) {
+    static const WCHAR* const kNames[] = {L"C/C++", L"Java", L"C#", L"JavaScript", L"TypeScript",
+                                          L"Python", L"JSON", L"XML", L"CSS"};
+    if (lang >= 0 && (size_t)lang < sizeof(kNames) / sizeof(kNames[0])) return kNames[lang];
+    std::wstring t = DocName(edit);
+    size_t dot = t.rfind(L'.');
+    std::wstring ext = dot == std::wstring::npos ? std::wstring() : t.substr(dot + 1);
+    for (auto& ch : ext) ch = (WCHAR)towlower(ch);
+    if (ext.empty() || ext == L"txt" || ext == L"log") return L"Plain Text";
+    if (ext == L"md" || ext == L"markdown" || ext == L"mdown") return L"Markdown";
+    if (ext == L"csv") return L"CSV";
+    if (ext == L"tsv") return L"TSV";
+    if (ext == L"ini" || ext == L"inf") return L"INI";
+    if (ext == L"rtf") return L"RTF";
+    for (auto& ch : ext) ch = (WCHAR)towupper(ch);
+    return ext;
+}
+
+static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
+    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    if (!top) return;
+    DWORD selA = 0, selB = 0;
+    SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selA, (LPARAM)&selB);
+    if (selA != c->selSeenS || selB != c->selSeenE) {
+        c->selSeenS = selA;
+        c->selSeenE = selB;
+        const bool recentUndo = c->undoAt && now - c->undoAt < 1500;
+        const bool progSel = now < c->selProgUntil;
+        c->sbMatch = !c->selUser && !recentUndo && !progSel;
+    }
+    c->selUser = false;
+    xu::Status s;
+    s.show = g_sbShown.load();
+    const int pro = g_sbPro.load();
+    s.want = c->pvActive && c->pvDiffMode && !c->pv.df.msg;
+    s.dark = s.want ? c->pvDark : c->dark;
+    if (s.want && (s.show & kSbUnsavedChanges)) {
+        const DfData& f = c->pv.df;
+        xu::Item it;
+        if (f.added || f.removed) {
+            it.push_back({L"Unsaved changes: ", 0});
+            it.push_back({L"+" + std::to_wstring(f.added), 1});
+            it.push_back({L" / ", 0});
+            it.push_back({L"-" + std::to_wstring(f.removed), 2});
+            it.push_back({L" lines", 0});
+        } else {
+            it.push_back({L"No unsaved changes", 0});
+        }
+        s.right.push_back(std::move(it));
+    }
+    if ((pro & kSbProFind) && c->sbMatch) {
+        std::wstring t = MatchText(c);
+        if (!t.empty()) s.left.push_back({{t, 0}});
+    }
+    {
+        const bool dirty = DocDirty(c->edit);
+        if (!dirty) {
+            const bool transition = c->wasDirty;
+            const bool wasUndo = c->undoAt && now - c->undoAt < 1500;
+            const LONG len = c->liveLen;
+            const bool lenMatch = c->cleanKnown && len == c->cleanLen;
+            if (transition || !c->cleanKnown || len != c->cleanLen) {
+                std::wstring text;
+                if ((size_t)len <= kSyntaxMaxChars && ReadDocText(c, len, text, true)) {
+                    const uint64_t h = DocHashText(text);
+                    if (transition && !wasUndo && !(lenMatch && c->cleanHash && h == c->cleanHash))
+                        SetActivitySaved(c);
+                    c->cleanHash = h;
+                    c->cleanLen = len;
+                    c->cleanKnown = true;
+                } else {
+                    if (transition && !wasUndo && !lenMatch) SetActivitySaved(c);
+                    c->cleanHash = 0;
+                    c->cleanLen = len;
+                    c->cleanKnown = true;
+                }
+            }
+        }
+        c->wasDirty = dirty;
+    }
+    if (pro & kSbProSelection) {
+        std::wstring t = SelText(c, selA, selB);
+        if (!t.empty()) s.left.push_back({{t, 0}});
+    }
+    if ((pro & kSbProActivity) && now < c->actUntil && !c->actText.empty())
+        s.left.push_back({{c->actText, 0}});
+    if (pro & kSbProIndent) {
+        if (c->indentRev != c->docRev) {
+            c->indentRev = c->docRev;
+            c->indentText = IndentText(c);
+        }
+        if (!c->indentText.empty()) s.right.push_back({{c->indentText, 0}});
+    }
+    if (pro & kSbProLanguage) {
+        if (c->langTextFor != c->lang) {
+            c->langTextFor = c->lang;
+            c->langText = LangText(c->edit, c->lang);
+        }
+        if (!c->langText.empty()) s.right.push_back({{c->langText, 0}});
+    }
+    auto keyOf = [](const std::vector<xu::Item>& items) {
+        std::wstring k;
+        for (size_t i = 0; i < items.size(); i++) {
+            if (i) k += L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0";
+            for (const auto& p : items[i]) k += p.first;
+        }
+        return k;
+    };
+    s.key = keyOf(s.right) + (s.dark ? L"|d" : L"|l");
+    s.lkey = keyOf(s.left);
+    RECT tc{};
+    GetClientRect(top, &tc);
+    s.width = tc.right;
+    xu::RequestStatus(top, std::move(s), now);
+}
+
+static void XamlStatusHide(EditorCtx* c) {
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    if (!top || !IsStatusOwner(c)) return;
+    xu::Status s;
+    s.show = g_sbShown.load();
+    xu::RequestStatus(top, std::move(s), GetTickCount64());
+}
+
+static void SbBarFit(EditorCtx* c, bool split, int bound) {
+    RECT r;
+    if (!IsWindow(c->sbHorz) || !GetWindowRect(c->sbHorz, &r)) return;
+    if (r.right <= r.left || r.bottom <= r.top) return;
+    int curW = (int)(r.right - r.left);
+    RECT er;
+    int edW = GetWindowRect(c->edit, &er) ? (int)(er.right - er.left) : 0;
+    ULONGLONG now = GetTickCount64();
+    const bool barShown = IsWindowVisible(c->sbHorz) != 0;
+    int dpi = (int)GetDpiForWindow(c->edit);
+    if (dpi <= 0) dpi = 96;
+    int leftPx = c->fdW > 0 && c->folder && IsWindowVisible(c->folder) ? c->fdW : 0;
+    if (edW > 0 &&
+        (!c->sbOffOk ||
+         (leftPx == 0 && ((c->sbShrink == 0 && c->sbDip <= 0 && now >= c->sbSettleAt) ||
+                          (barShown && curW != c->sbSetW))))) {
+        c->sbOff = curW - edW;
+        c->sbOffOk = true;
+    }
+    int fullW = c->sbOffOk && edW > 0 ? std::max(40, edW + c->sbOff) : curW;
+    int natL = (int)r.left;
+    if (c->sbSetL != 0 && SbNear((int)r.left, c->sbSetL)) natL -= c->sbLShift;
+    int natR = natL + fullW;
+    int want = 0;
+    if (split) {
+        want = natR - (bound + 2);
+        if (want > fullW - 40 || want < 4) want = 0;
+    }
+    int left = natL + leftPx;
+    int width = natR - want - left;
+    if (width < 40) return;
+    if (width >= fullW) c->sbShrink = 0;
+    int dip = MulDiv(want + leftPx, 96, dpi);
+    // [keep] SetWindowPos alone leaves half the scrollbar behind the pane, so the XAML Margin is needed
+    bool needMargin = dip != c->sbDip || (dip > 0 && now >= c->sbAgain);
+    if (!needMargin && curW == width && SbNear((int)r.left, left)) {
+        c->sbShrink = want;
+        return;
+    }
+    if (needMargin) {
+        xu::RequestBarMargin(c->sbHorz, 0, dip);
+        c->sbDip = dip;
+        c->sbAgain = now + 3000;
+        c->sbSettleAt = now + 600;
+    }
+    if (curW != width || !SbNear((int)r.left, left)) {
+        HWND parent = GetParent(c->sbHorz);
+        POINT pt = {left, r.top};
+        if (parent) ScreenToClient(parent, &pt);
+        c->sbSettleAt = now + 600;
+        c->sbSetW = width;
+        c->sbSetL = left;
+        c->sbLShift = leftPx;
+        UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
+        if (GetWindowThreadProcessId(c->sbHorz, nullptr) != GetCurrentThreadId()) flags |= SWP_ASYNCWINDOWPOS;
+        SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, width, (int)(r.bottom - r.top), flags);
+    }
+    c->sbShrink = want;
+}
+
+static LRESULT CALLBACK DiffProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (!c) return DefWindowProcW(h, msg, wParam, lParam);
+    DfData& f = c->pv.df;
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT:
+            DfPaint(h, c);
+            return 0;
+        case WM_SIZE:
+            DfLayout(h, c);
+            InvalidateRect(h, nullptr, FALSE);
+            if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+            return 0;
+        case WM_VSCROLL:
+        case WM_HSCROLL: {
+            const bool vert = msg == WM_VSCROLL;
+            SCROLLINFO si{sizeof(si)};
+            si.fMask = SIF_ALL;
+            GetScrollInfo(h, vert ? SB_VERT : SB_HORZ, &si);
+            int pos = si.nPos;
+            int line = vert ? 1 : f.charW * 4;
+            switch (LOWORD(wParam)) {
+                case SB_LINEUP: pos -= line; break;
+                case SB_LINEDOWN: pos += line; break;
+                case SB_PAGEUP: pos -= (int)si.nPage; break;
+                case SB_PAGEDOWN: pos += (int)si.nPage; break;
+                case SB_THUMBTRACK:
+                case SB_THUMBPOSITION: pos = si.nTrackPos; break;
+                case SB_TOP: pos = 0; break;
+                case SB_BOTTOM: pos = INT_MAX / 2; break;
+            }
+            if (vert) {
+                DfScrollTo(h, c, pos, f.xOff);
+            } else {
+                DfScrollTo(h, c, f.top, pos);
+                f.xManual = true;
+            }
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            if (g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+                PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
+            } else {
+                f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+                int steps = f.wheel / WHEEL_DELTA;
+                f.wheel -= steps * WHEEL_DELTA;
+                if (steps) DfScrollTo(h, c, f.top - steps * 3, f.xOff);
+            }
+            return 0;
+        }
+        case WM_MOUSEHWHEEL: {
+            if (!g_hScroll) return DefWindowProcW(h, msg, wParam, lParam);
+            PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
+            return 0;
+        }
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            f.view = nullptr;
+            break;
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
+}
+
 static void PreviewBuild(EditorCtx* c, int kind) {
     PvData& d = c->pv;
     PvCreateChildren(c);
+    if (kind == pvHtml) {
+        if (d.rich || d.list || d.tree) PvTheme(c);
+        Wv2Build(c);
+        return;
+    }
     if (!d.rich || !d.list || !d.tree) return;
     PvFontSync(c);
     PvTheme(c);
+    Wv2Show(c, false);
     const std::wstring& t = PvSource(c);
     const PvPal& pal = c->pvDark ? kPvDark : kPvLight;
     if (kind == pvMarkdown) {
@@ -8002,6 +13775,7 @@ static void PreviewBuild(EditorCtx* c, int kind) {
         PvLoadRtf(d, MarkdownToRtf(t, pal, tw, fs), pal.bg, c->pvKeep);
         g_mdOpen = nullptr;  // [keep] don't leave a pointer into this tab's state
         PvShow(d, d.rich);
+    // RTF Preview
     } else if (kind == pvRtf) {
         std::string r;
         for (WCHAR ch : t) {
@@ -8015,6 +13789,13 @@ static void PreviewBuild(EditorCtx* c, int kind) {
         PvLoadRtf(d, ok ? r : std::string("{\\rtf1 This file is not a valid RTF document.}"), kPvLight.bg,
                   c->pvKeep);
         PvShow(d, d.rich);
+    } else if (kind == pvDiff) {
+        if (!d.df.view) return;
+        DfBuild(c, t);
+        DfLayout(d.df.view, c);
+        PvShow(d, d.df.view);
+        if (g_dfFollow.load()) DfSyncScroll(c, true);
+        InvalidateRect(d.df.view, nullptr, FALSE);
     } else if (kind == pvCsv || kind == pvTsv) {
         d.rows.clear();
         ParseCsv(t, kind == pvTsv ? L'\t' : DetectDelim(t), d.rows);
@@ -8035,8 +13816,9 @@ static void PreviewBuild(EditorCtx* c, int kind) {
     }
 }
 
-// Posted by a click on a <details> triangle: flips that block and redraws, keeping the scroll position.
 constexpr UINT kPvToggle = WM_APP + 0x1D1;
+
+static void PvLayoutChildren(EditorCtx* c);
 
 static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCREATE) {
@@ -8066,11 +13848,15 @@ static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
         }
         case WM_SIZE: {
             if (!c) break;
-            int w = LOWORD(lParam), ht = HIWORD(lParam);
-            for (HWND k : {c->pv.rich, c->pv.list, c->pv.tree})
-                if (k) MoveWindow(k, 1, 0, std::max(0, w - 1), ht, TRUE);
+            PvLayoutChildren(c);
             return 0;
         }
+        case kMsgWv2Env:
+            if (c) Wv2StartController(c);
+            return 0;
+        case kMsgWv2Ready:
+            if (c) Wv2Ready(c);
+            return 0;
         case kPvToggle: {
             if (!c) break;
             if (!c->pv.flip.erase((int)wParam)) c->pv.flip.insert((int)wParam);
@@ -8132,12 +13918,20 @@ static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
 static void PreviewHide(EditorCtx* c) {
     if (c->preview && IsWindowVisible(c->preview)) ShowWindow(c->preview, SW_HIDE);
     c->pvPlacement = {};
+    DfMmHide(c);
+    XamlStatusHide(c);
 }
 
 static void PreviewDeactivate(EditorCtx* c) {
+    Wv2Show(c, false);
     if (c->preview) ShowWindow(c->preview, SW_HIDE);
     bool was = c->pvActive;
     c->pvActive = false;
+    c->pvDiffMode = false;
+    c->pvGap = 0;
+    c->mmPlacement = {};
+    DfMmHide(c);
+    XamlStatusHide(c);
     c->pvW = 0;
     c->pvKind = 0;
     c->pvRev = ~0u;
@@ -8145,56 +13939,977 @@ static void PreviewDeactivate(EditorCtx* c) {
     c->pv.rows.clear();
     c->pv.nodes.clear();
     c->pv.roots.clear();
+    c->pv.df.rows.clear();
+    c->pv.df.logRows.clear();
+    c->pv.df.logSrc.clear();
+    c->pv.df.wrapCols = 0;
+    c->pv.df.srcRow.clear();
+    c->pv.df.srcStart.clear();
+    c->pv.df.syncLine = -1;
     std::wstring().swap(c->pvText);
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Sits just left of the minimap (or the editor's right edge) and fills the editor's height.
+static int EditorTopMargin(EditorCtx* c) {
+    if (!IsWindow(c->edit)) return -1;
+    LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+    if (cnt < 2) return -1;
+    LONG a = std::min<LONG>(first + 1, std::max<LONG>(cnt - 2, 0));
+    LONG ia = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)a, 0);
+    LONG ib = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(a + 1), 0);
+    POINT pa{}, pb{};
+    if (ia < 0 || ib <= ia || !PosFromChar(c->edit, ia, &pa) || !PosFromChar(c->edit, ib, &pb) || pb.y <= pa.y)
+        return -1;
+    int lh = (int)(pb.y - pa.y);
+    POINT sp{};
+    SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+    return std::clamp((int)pa.y + (int)sp.y - (int)a * lh, 0, lh * 4);
+}
+
+static void PvLayoutChildren(EditorCtx* c) {
+    if (!c->preview) return;
+    RECT rc;
+    GetClientRect(c->preview, &rc);
+    int w = rc.right, ht = rc.bottom, gap = std::min(c->pvGap, std::max(0, ht));
+    for (HWND k : {c->pv.rich, c->pv.list, c->pv.tree, c->pv.df.view})
+        if (k) MoveWindow(k, 1, gap, std::max(0, w - 1), std::max(0, ht - gap), TRUE);
+    Wv2Layout(c);
+}
+
+// Folder Tree
+struct FdNode {
+    std::wstring name;
+    std::wstring path;
+    bool dir = false;
+    bool loaded = false;
+    bool link = false;
+};
+
+struct FdEntry {
+    std::wstring name;
+    std::wstring path;
+    bool dir = false;
+    bool kids = false;
+    bool link = false;
+};
+
+struct FdData {
+    HWND tree = nullptr;
+    HIMAGELIST icons = nullptr;
+    HFONT font = nullptr;
+    std::vector<FdNode> nodes;
+    std::vector<int> freeNodes;
+    std::unordered_map<std::wstring, int> iconMap;
+    int folderIcon = -1;
+    std::wstring root;
+    bool darkKnown = false;
+    bool dark = false;
+    bool drag = false;
+    int dragX = 0;
+    int dragW = 0;
+    int busy = 0;
+    bool syncing = false;
+    int hwheel = 0;
+    int menu = 0;
+    ULONGLONG menuAt = 0;
+    int openGen = -1;
+};
+
+static std::wstring FolderRootGet() {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    return g_folderRoot;
+}
+
+static void FolderRootSet(const std::wstring& root) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    if (g_folderRoot == root) return;
+    g_folderRoot = root;
+    g_folderOpen.clear();
+    g_folderOpenGen.fetch_add(1);
+}
+
+static bool FolderOpenHas(const std::wstring& path) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    return g_folderOpen.count(path) != 0;
+}
+
+static void FolderOpenSet(const std::wstring& path, bool open) {
+    std::lock_guard<std::mutex> lk(g_folderMu);
+    const bool changed = open ? g_folderOpen.insert(path).second : g_folderOpen.erase(path) != 0;
+    if (changed) g_folderOpenGen.fetch_add(1);
+}
+
+static int FolderOpenGen() {
+    return g_folderOpenGen.load();
+}
+
+static std::wstring FdJoin(const std::wstring& dir, const std::wstring& name) {
+    if (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) return dir + name;
+    return dir + L"\\" + name;
+}
+
+static std::wstring FdBaseName(const std::wstring& path) {
+    std::wstring s = path;
+    while (s.size() > 1 && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
+    size_t k = s.find_last_of(L"\\/");
+    if (k == std::wstring::npos) return s;
+    return s.substr(k + 1);
+}
+
+static int FdIconAdd(FdData& d, HICON icon) {
+    int idx = ImageList_AddIcon(d.icons, icon);
+    DestroyIcon(icon);
+    return idx;
+}
+
+static void FdIconsInit(FdData& d, int dpi) {
+    int size = MulDiv(16, dpi, 96);
+    d.icons = ImageList_Create(size, size, ILC_COLOR32 | ILC_MASK, 2, 8);
+    if (!d.icons) return;
+    SHFILEINFOW fi{};
+    if (SHGetFileInfoW(L"folder", FILE_ATTRIBUTE_DIRECTORY, &fi, sizeof(fi),
+                       SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) && fi.hIcon)
+        d.folderIcon = FdIconAdd(d, fi.hIcon);
+}
+
+static int FdIconFor(FdData& d, const std::wstring& name, bool dir) {
+    if (!d.icons) return -1;
+    if (dir) return d.folderIcon;
+    std::wstring ext;
+    size_t dot = name.find_last_of(L'.');
+    if (dot != std::wstring::npos && dot + 1 < name.size()) {
+        ext.assign(name, dot);
+        for (WCHAR& ch : ext) ch = (WCHAR)towlower(ch);
+    }
+    auto it = d.iconMap.find(ext);
+    if (it != d.iconMap.end()) return it->second;
+    int idx = -1;
+    SHFILEINFOW fi{};
+    std::wstring probe = L"file" + ext;
+    if (SHGetFileInfoW(probe.c_str(), FILE_ATTRIBUTE_NORMAL, &fi, sizeof(fi),
+                       SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) && fi.hIcon)
+        idx = FdIconAdd(d, fi.hIcon);
+    d.iconMap[ext] = idx;
+    return idx;
+}
+
+static HTREEITEM FdInsertItem(FdData& d, HTREEITEM parent, PCWSTR text, LPARAM data, int icon) {
+    TVINSERTSTRUCTW ti{};
+    ti.hParent = parent;
+    ti.hInsertAfter = TVI_LAST;
+    ti.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+    ti.item.pszText = const_cast<PWSTR>(text);
+    ti.item.lParam = data;
+    ti.item.iImage = icon;
+    ti.item.iSelectedImage = icon;
+    return TreeView_InsertItem(d.tree, &ti);
+}
+
+static void FdAddDummy(FdData& d, HTREEITEM parent) {
+    TVINSERTSTRUCTW ti{};
+    ti.hParent = parent;
+    ti.hInsertAfter = TVI_LAST;
+    ti.item.mask = TVIF_TEXT | TVIF_PARAM;
+    ti.item.pszText = const_cast<PWSTR>(L"");
+    ti.item.lParam = -1;
+    TreeView_InsertItem(d.tree, &ti);
+}
+
+static HTREEITEM FdAddNode(FdData& d, HTREEITEM parent, const std::wstring& path,
+                           const std::wstring& name, bool dir, bool kids, bool link = false) {
+    FdNode n;
+    n.name = name;
+    n.path = path;
+    n.dir = dir;
+    n.link = link;
+    int idx;
+    if (!d.freeNodes.empty()) {
+        idx = d.freeNodes.back();
+        d.freeNodes.pop_back();
+        d.nodes[(size_t)idx] = n;
+    } else {
+        d.nodes.push_back(n);
+        idx = (int)d.nodes.size() - 1;
+    }
+    int icon = FdIconFor(d, name, dir);
+    HTREEITEM item = FdInsertItem(d, parent, name.c_str(), idx, icon);
+    if (dir && kids) FdAddDummy(d, item);
+    return item;
+}
+
+static int FdItemIndex(FdData& d, HTREEITEM item);
+
+static void FdReleaseNodes(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx > 0 && (size_t)idx < d.nodes.size()) d.freeNodes.push_back(idx);
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch))
+        FdReleaseNodes(d, ch);
+}
+
+static void FdDeleteChildren(FdData& d, HTREEITEM item) {
+    HTREEITEM ch = nullptr;
+    while ((ch = TreeView_GetChild(d.tree, item)) != nullptr) {
+        FdReleaseNodes(d, ch);
+        TreeView_DeleteItem(d.tree, ch);
+    }
+}
+
+static void FdLoadChildren(FdData& d, HTREEITEM item, int index) {
+    if (index < 0 || (size_t)index >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)index].dir || d.nodes[(size_t)index].loaded) return;
+    d.nodes[(size_t)index].loaded = true;
+    std::wstring dir = d.nodes[(size_t)index].path;
+
+    FdDeleteChildren(d, item);
+
+    std::vector<FdEntry> list;
+    WIN32_FIND_DATAW fd{};
+    std::wstring pattern = FdJoin(dir, L"*");
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            FdEntry e;
+            e.name = fd.cFileName;
+            e.path = FdJoin(dir, e.name);
+            e.dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            e.kids = e.dir;
+            e.link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            list.push_back(std::move(e));
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(list.begin(), list.end(), [](const FdEntry& a, const FdEntry& b) {
+        if (a.dir != b.dir) return a.dir > b.dir;
+        return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
+    });
+    for (const FdEntry& e : list) FdAddNode(d, item, e.path, e.name, e.dir, e.kids, e.link);
+}
+
+static void FdSetRoot(FdData& d, const std::wstring& root) {
+    if (!d.tree) return;
+    TreeView_DeleteAllItems(d.tree);
+    d.nodes.clear();
+    d.freeNodes.clear();
+    d.iconMap.clear();
+    d.root = root;
+    if (root.empty()) return;
+    std::wstring name = FdBaseName(root);
+    if (name.empty()) name = root;
+    FdNode n;
+    n.name = name;
+    n.path = root;
+    n.dir = true;
+    d.nodes.push_back(n);
+    int icon = FdIconFor(d, name, true);
+    HTREEITEM item = FdInsertItem(d, TVI_ROOT, name.c_str(), 0, icon);
+    FdLoadChildren(d, item, 0);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+    TreeView_SelectItem(d.tree, item);
+}
+
+static int FdItemIndex(FdData& d, HTREEITEM item) {
+    if (!item || !d.tree) return -1;
+    TVITEMW ti{};
+    ti.mask = TVIF_PARAM;
+    ti.hItem = item;
+    if (!TreeView_GetItem(d.tree, &ti)) return -1;
+    return (int)ti.lParam;
+}
+
+static void FdRefresh(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)idx].dir) {
+        item = TreeView_GetParent(d.tree, item);
+        idx = FdItemIndex(d, item);
+        if (idx < 0) return;
+    }
+    d.nodes[(size_t)idx].loaded = false;
+    FdDeleteChildren(d, item);
+    FdLoadChildren(d, item, idx);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+}
+
+static void FdApplyOpen(FdData& d, HTREEITEM item, int depth) {
+    if (!item || depth > 64) return;
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size() || !d.nodes[(size_t)idx].dir) return;
+    const bool open = FolderOpenHas(d.nodes[(size_t)idx].path);
+    const bool shown = (TreeView_GetItemState(d.tree, item, TVIS_EXPANDED) & TVIS_EXPANDED) != 0;
+    if (open && !shown)
+        TreeView_Expand(d.tree, item, TVE_EXPAND);
+    else if (!open && shown)
+        TreeView_Expand(d.tree, item, TVE_COLLAPSE);
+    if (!open) return;
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch))
+        FdApplyOpen(d, ch, depth + 1);
+}
+
+static void FdOpenFile(const std::wstring& path) {
+    std::wstring args = L"\"" + path + L"\"";
+    ShellExecuteW(nullptr, L"open", L"notepad.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+static void FdReveal(const std::wstring& path) {
+    std::wstring args = L"/select,\"" + path + L"\"";
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+static void FdActivate(FdData& d, HTREEITEM item) {
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    if (!d.nodes[(size_t)idx].dir)
+        FdOpenFile(d.nodes[(size_t)idx].path);
+    else
+        TreeView_Expand(d.tree, item, TVE_TOGGLE);
+}
+
+static void FolderSyncTop(HWND top);
+static void WakeTop(HWND top);
+
+static void FolderClose(EditorCtx* c) {
+    if (!c) return;
+    HWND parent = IsWindow(c->edit) ? GetParent(c->edit) : nullptr;
+    HWND focus = GetFocus();
+    bool hadFocus = focus && c->folder && (focus == c->folder || IsChild(c->folder, focus));
+    RECT gone = c->fdPlacement;
+    if (g_folderEnabled.load()) {
+        g_folderEnabled = false;
+        Wh_SetIntValue(L"FolderTreeVisible", 0);
+    }
+    c->fdRoot.clear();
+    c->fdPlacement = {};
+    if (c->folder) {
+        ShowWindow(c->folder, SW_HIDE);
+        auto* d = (FdData*)c->fdData;
+        if (!d || d->busy == 0) {
+            DestroyWindow(c->folder);
+            c->folder = nullptr;
+        }
+    }
+    if (c->fdW) {
+        c->fdW = 0;
+        if (IsWindow(c->edit)) ReleaseOrReapply(c);
+        c->sigValid = false;
+    }
+    if (hadFocus && IsWindow(c->edit)) SetFocus(c->edit);
+    if (parent && gone.right > gone.left) InvalidateRect(parent, &gone, TRUE);
+}
+
+static HTREEITEM FdFindItem(FdData& d, HTREEITEM parent, int want, int depth) {
+    if (depth > 64) return nullptr;
+    for (HTREEITEM it = TreeView_GetChild(d.tree, parent); it;
+         it = TreeView_GetNextSibling(d.tree, it)) {
+        if (FdItemIndex(d, it) == want) return it;
+        if (HTREEITEM hit = FdFindItem(d, it, want, depth + 1)) return hit;
+    }
+    return nullptr;
+}
+
+static HWND FdMenuOwner(EditorCtx* c) {
+    const DWORD tid = GetCurrentThreadId();
+    HWND best = nullptr;
+    for (HWND w = c->folder; w; w = GetParent(w)) {
+        if (GetWindowThreadProcessId(w, nullptr) != tid) break;
+        best = w;
+    }
+    if (!best && c->edit && GetWindowThreadProcessId(c->edit, nullptr) == tid) best = c->edit;
+    return best;
+}
+
+static void FdExpandRecursive(FdData& d, HTREEITEM item, int depth = 0, int* budget = nullptr) {
+    int local = 2000;
+    if (!budget) budget = &local;
+    if (!item || !d.tree || depth > 16 || *budget <= 0) return;
+    --*budget;
+    int idx = FdItemIndex(d, item);
+    if (idx >= 0 && (size_t)idx < d.nodes.size() && d.nodes[(size_t)idx].dir)
+        FolderOpenSet(d.nodes[(size_t)idx].path, true);
+    TreeView_Expand(d.tree, item, TVE_EXPAND);
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch)) {
+        int cidx = FdItemIndex(d, ch);
+        if (cidx >= 0 && (size_t)cidx < d.nodes.size() && d.nodes[(size_t)cidx].dir && !d.nodes[(size_t)cidx].link)
+            FdExpandRecursive(d, ch, depth + 1, budget);
+    }
+}
+
+static void FdCollapseChildren(FdData& d, HTREEITEM item) {
+    if (!item || !d.tree) return;
+    for (HTREEITEM ch = TreeView_GetChild(d.tree, item); ch; ch = TreeView_GetNextSibling(d.tree, ch)) {
+        int idx = FdItemIndex(d, ch);
+        if (idx >= 0 && (size_t)idx < d.nodes.size() && d.nodes[(size_t)idx].dir) {
+            FdCollapseChildren(d, ch);
+            FolderOpenSet(d.nodes[(size_t)idx].path, false);
+            TreeView_Expand(d.tree, ch, TVE_COLLAPSE);
+        }
+    }
+}
+
+static void FdMenu(EditorCtx* c, FdData& d, HTREEITEM item, POINT pt) {
+    if (!item) return;
+    int idx = FdItemIndex(d, item);
+    if (idx < 0 || (size_t)idx >= d.nodes.size()) return;
+    TreeView_SelectItem(d.tree, item);
+    const bool dir = d.nodes[(size_t)idx].dir;
+    const std::wstring path = d.nodes[(size_t)idx].path;
+    HMENU m = CreatePopupMenu();
+    if (!m) return;
+    if (dir) {
+        AppendMenuW(m, MF_STRING, 1, L"Expand recursively");
+        AppendMenuW(m, MF_STRING, 5, L"Collapse children");
+    } else {
+        AppendMenuW(m, MF_STRING, 1, L"Open");
+    }
+    AppendMenuW(m, MF_STRING, 2, L"Reveal in File Explorer");
+    AppendMenuW(m, MF_STRING, 3, L"Refresh Folder");
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 4, L"Unload Root Folder");
+    d.menu++;
+    HWND owner = FdMenuOwner(c);
+    if (!owner) owner = GetAncestor(c->edit, GA_ROOT);
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    if (top) SetForegroundWindow(top);
+    UINT cmd = (UINT)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN, pt.x, pt.y,
+                                    0, owner, nullptr);
+    if (top) PostMessageW(top, WM_NULL, 0, 0);
+    d.menu--;
+    d.menuAt = GetTickCount64();
+    DestroyMenu(m);
+    if (cmd == 0) return;
+    if ((size_t)idx >= d.nodes.size() || d.nodes[(size_t)idx].path != path) return;
+    if (FdItemIndex(d, item) != idx) {
+        HTREEITEM hit = FdFindItem(d, TVI_ROOT, idx, 0);
+        if (!hit) return;
+        item = hit;
+    }
+    if (cmd == 1) {
+        if (dir)
+            FdExpandRecursive(d, item);
+        else
+            FdOpenFile(path);
+    } else if (cmd == 5) {
+        if (dir) {
+            int idx = FdItemIndex(d, item);
+            if (idx >= 0 && (size_t)idx < d.nodes.size())
+                FolderOpenSet(d.nodes[(size_t)idx].path, true);
+            TreeView_Expand(d.tree, item, TVE_EXPAND);
+            FdCollapseChildren(d, item);
+        }
+    } else if (cmd == 2) {
+        FdReveal(path);
+    } else if (cmd == 3) {
+        FdRefresh(d, item);
+    } else if (cmd == 4) {
+        HWND top = GetAncestor(c->edit, GA_ROOT);
+        FolderClose(c);
+        FolderRootSet(L"");
+        Wh_SetStringValue(L"FolderTreeRoot", L"");
+        g_folderEnabled = false;
+        Wh_SetIntValue(L"FolderTreeVisible", 0);
+        FolderSyncTop(top);
+        WakeTop(top);
+    }
+}
+
+static void FolderReposition(EditorCtx* c) {
+    if (!c->folder) return;
+    HWND parent = GetParent(c->edit);
+    if (!parent) return;
+    RECT cr;
+    GetClientRect(c->edit, &cr);
+    POINT p{0, 0};
+    MapWindowPoints(c->edit, parent, &p, 1);
+    int bottom = (int)(p.y + cr.bottom);
+    RECT wr;
+    if (GetWindowRect(c->edit, &wr)) {
+        MapWindowPoints(nullptr, parent, (POINT*)&wr, 2);
+        bottom = std::max(bottom, (int)wr.bottom);
+    }
+    RECT want = {p.x, p.y, p.x + c->fdW, bottom};
+    bool visible = IsWindowVisible(c->folder);
+    if (visible && EqualRect(&want, &c->fdPlacement)) {
+        if (GetTickCount64() - c->fdTopAt < 500) return;
+        SetWindowPos(c->folder, HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        c->fdTopAt = GetTickCount64();
+        return;
+    }
+    c->fdPlacement = want;
+    SetWindowPos(c->folder, HWND_TOP, want.left, want.top, want.right - want.left,
+                 want.bottom - want.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    c->fdTopAt = GetTickCount64();
+}
+
+static void FdScrollHoriz(HWND tree, int steps) {
+    if (!tree || steps == 0) return;
+    SCROLLINFO si{};
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_ALL;
+    if (!GetScrollInfo(tree, SB_HORZ, &si)) return;
+    int amount = steps * 48;
+    int newPos = (int)si.nPos + amount;
+    int maxPos = (int)si.nMax - (int)si.nPage + 1;
+    if (maxPos < 0) maxPos = 0;
+    if (newPos < 0) newPos = 0;
+    if (newPos > maxPos) newPos = maxPos;
+    if (newPos == (int)si.nPos) return;
+    SendMessageW(tree, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, newPos), 0);
+}
+
+static LRESULT CALLBACK FdTreeSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR ref) {
+    auto* d = (FdData*)ref;
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, FdTreeSubclassProc, id);
+        return DefSubclassProc(h, msg, wParam, lParam);
+    }
+    if (msg == WM_MOUSEWHEEL && d && g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+        int delta = (int)GET_WHEEL_DELTA_WPARAM(wParam);
+        d->hwheel += -delta;
+        int steps = d->hwheel / WHEEL_DELTA;
+        d->hwheel -= steps * WHEEL_DELTA;
+        if (steps) FdScrollHoriz(h, steps);
+        return 0;
+    }
+    if (msg == WM_MOUSEHWHEEL && d && g_hScroll) {
+        int delta = (int)GET_WHEEL_DELTA_WPARAM(wParam);
+        d->hwheel += delta;
+        int steps = d->hwheel / WHEEL_DELTA;
+        d->hwheel -= steps * WHEEL_DELTA;
+        if (steps) FdScrollHoriz(h, steps);
+        return 0;
+    }
+    return DefSubclassProc(h, msg, wParam, lParam);
+}
+
+static LRESULT CALLBACK FolderProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    constexpr WCHAR kPropFd[] = L"WhNotepadPro.FdTree";
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    auto* d = c ? (FdData*)c->fdData : nullptr;
+    switch (msg) {
+        case WM_CREATE: {
+            if (!c) break;
+            auto* nd = new FdData();
+            c->fdData = nd;
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            nd->font = CreateFontW(-MulDiv(9, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+            FdIconsInit(*nd, dpi);
+            nd->tree = CreateWindowExW(0, WC_TREEVIEWW, L"",
+                                       WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS |
+                                           TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
+                                       0, 0, 0, 0, h, nullptr, g_hInst, nullptr);
+            
+            if (nd->tree) {
+                SetPropW(nd->tree, kPropFd, (HANDLE)nd);
+                if (nd->font) SendMessageW(nd->tree, WM_SETFONT, (WPARAM)nd->font, TRUE);
+                if (nd->icons)
+                    SendMessageW(nd->tree, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)nd->icons);
+                SendMessageW(nd->tree, TVM_SETITEMHEIGHT, (WPARAM)MulDiv(20, dpi, 96), 0);
+                SetWindowSubclass(nd->tree, FdTreeSubclassProc, kFdTreeSubclassId, (DWORD_PTR)nd);
+            }
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SIZE: {
+            if (!d || !d->tree) break;
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int pad = MulDiv(2, dpi, 96), edge = MulDiv(5, dpi, 96);
+            RECT rc;
+            GetClientRect(h, &rc);
+            MoveWindow(d->tree, pad, pad, std::max(0, (int)rc.right - pad - edge),
+                       std::max(0, (int)rc.bottom - pad * 2), TRUE);
+            return 0;
+        }
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(h, &ps);
+            RECT rc;
+            GetClientRect(h, &rc);
+            bool dark = c && c->dark;
+            HBRUSH bg = CreateSolidBrush(dark ? kFolderDarkBg : kFolderLightBg);
+            FillRect(dc, &rc, bg);
+            DeleteObject(bg);
+            RECT line = {(int)rc.right - 1, 0, (int)rc.right, (int)rc.bottom};
+            HBRUSH sep = CreateSolidBrush((dark ? kDark : kLight).separator);
+            FillRect(dc, &line, sep);
+            DeleteObject(sep);
+            EndPaint(h, &ps);
+            return 0;
+        }
+        case WM_SETCURSOR: {
+            if (LOWORD(lParam) == HTCLIENT && !g_unloading.load()) {
+                RECT rc;
+                GetClientRect(h, &rc);
+                POINT p{};
+                GetCursorPos(&p);
+                ScreenToClient(h, &p);
+                int dpi = (int)GetDpiForWindow(h);
+                if (dpi <= 0) dpi = 96;
+                int edge = MulDiv(5, dpi, 96);
+                if (p.x >= (int)rc.right - edge) {
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                    return TRUE;
+                }
+            }
+            break;
+        }
+        case WM_LBUTTONDOWN: {
+            if (!c || !d) break;
+            RECT rc;
+            GetClientRect(h, &rc);
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int edge = MulDiv(5, dpi, 96);
+            if (GET_X_LPARAM(lParam) >= (int)rc.right - edge) {
+                POINT p = {GET_X_LPARAM(lParam), 0};
+                ClientToScreen(h, &p);
+                d->drag = true;
+                d->dragX = p.x;
+                d->dragW = c->fdW;
+                SetCapture(h);
+                return 0;
+            }
+            break;
+        }
+        case WM_MOUSEMOVE: {
+            if (!c || !d || !d->drag || GetCapture() != h) break;
+            POINT p{};
+            GetCursorPos(&p);
+            int dpi = (int)GetDpiForWindow(h);
+            if (dpi <= 0) dpi = 96;
+            int w = d->dragW + (p.x - d->dragX);
+            w = std::clamp(w, MulDiv(140, dpi, 96), MulDiv(600, dpi, 96));
+            int dip = MulDiv(w, 96, dpi);
+            if (dip != g_folderWidth.load()) {
+                HWND top = GetAncestor(c->edit, GA_ROOT);
+                g_folderWidth = dip;
+                FolderSyncTop(top);
+                WakeTop(top);
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            if (!d || !d->drag) break;
+            d->drag = false;
+            if (GetCapture() == h) ReleaseCapture();
+            Wh_SetIntValue(L"FolderTreeWidth", g_folderWidth.load());
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            if (d) d->drag = false;
+            break;
+        case WM_NOTIFY: {
+            auto* nh = (NMHDR*)lParam;
+            if (!nh) break;
+            auto* own = (FdData*)GetPropW(nh->hwndFrom, kPropFd);
+            if (own && own->tree == nh->hwndFrom) d = own;
+            if (!c || !d || !d->tree) break;
+            if (nh->hwndFrom != d->tree) break;
+            if (nh->code == TVN_ITEMEXPANDINGW) {
+                auto* nt = (NMTREEVIEWW*)lParam;
+                if (nt->action == TVE_EXPAND) {
+                    int idx = FdItemIndex(*d, nt->itemNew.hItem);
+                    if (idx >= 0) FdLoadChildren(*d, nt->itemNew.hItem, idx);
+                }
+            } else if (nh->code == TVN_ITEMEXPANDEDW) {
+                auto* nt = (NMTREEVIEWW*)lParam;
+                if (!d->syncing) {
+                    int idx = FdItemIndex(*d, nt->itemNew.hItem);
+                    if (idx >= 0 && (size_t)idx < d->nodes.size() && d->nodes[(size_t)idx].dir)
+                        FolderOpenSet(d->nodes[(size_t)idx].path, nt->action == TVE_EXPAND);
+                }
+            } else if (nh->code == NM_DBLCLK) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                ScreenToClient(d->tree, &pt);
+                TVHITTESTINFO ht{};
+                ht.pt = pt;
+                HTREEITEM item = TreeView_HitTest(d->tree, &ht);
+                if (item && (ht.flags & (TVHT_ONITEMLABEL | TVHT_ONITEMICON))) FdActivate(*d, item);
+            } else if (nh->code == TVN_KEYDOWN) {
+                auto* nk = (NMTVKEYDOWN*)lParam;
+                if (nk->wVKey == VK_RETURN) FdActivate(*d, TreeView_GetSelection(d->tree));
+            } else if (nh->code == NM_RCLICK) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                POINT cp = pt;
+                ScreenToClient(d->tree, &cp);
+                TVHITTESTINFO ht{};
+                ht.pt = cp;
+                HTREEITEM item = TreeView_HitTest(d->tree, &ht);
+                if (item && (ht.flags & TVHT_ONITEM)) {
+                    d->busy++;
+                    FdMenu(c, *d, item, pt);
+                    if (auto* nd = (FdData*)c->fdData) nd->busy = std::max(0, nd->busy - 1);
+                }
+            }
+            return 0;
+        }
+        case WM_CONTEXTMENU: {
+            if (!c || !d || !d->tree || (HWND)wParam != d->tree) break;
+            POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            HTREEITEM item = nullptr;
+            if (pt.x == -1 && pt.y == -1) {
+                item = TreeView_GetSelection(d->tree);
+                RECT rc{};
+                if (item && TreeView_GetItemRect(d->tree, item, &rc, TRUE)) {
+                    POINT p = {rc.left, rc.bottom};
+                    ClientToScreen(d->tree, &p);
+                    pt = p;
+                } else {
+                    item = nullptr;
+                }
+            } else {
+                if (GetTickCount64() - d->menuAt < 150) return 0;
+                POINT cp = pt;
+                ScreenToClient(d->tree, &cp);
+                TVHITTESTINFO ht{};
+                ht.pt = cp;
+                item = TreeView_HitTest(d->tree, &ht);
+                if (item && !(ht.flags & TVHT_ONITEM)) item = nullptr;
+            }
+            if (item) {
+                d->busy++;
+                FdMenu(c, *d, item, pt);
+                if (auto* nd = (FdData*)c->fdData) nd->busy = std::max(0, nd->busy - 1);
+            }
+            return 0;
+        }
+        case WM_NCDESTROY: {
+            if (c) {
+                if (c->fdData == (void*)d) c->fdData = nullptr;
+                if (c->folder == h) c->folder = nullptr;
+            }
+            if (d) {
+                if (GetCapture() == h) ReleaseCapture();
+                if (d->font) DeleteObject(d->font);
+                if (d->icons) ImageList_Destroy(d->icons);
+                delete d;
+            }
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            break;
+        }
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
+}
+
+static void FolderSync(EditorCtx* c) {
+    if (!c || !IsWindow(c->edit)) return;
+    std::wstring root = FolderRootGet();
+    bool enabled = g_folderEnabled.load() && g_folderClassOk.load() && !root.empty();
+    if (!enabled) {
+        if (c->folder || c->fdW) FolderClose(c);
+        return;
+    }
+    if (!IsWindowVisible(c->edit)) {
+        if (c->folder && IsWindowVisible(c->folder)) {
+            ShowWindow(c->folder, SW_HIDE);
+        }
+        return;
+    }
+    if (!c->folder) {
+        HWND parent = GetParent(c->edit);
+        if (!parent) return;
+        c->folder = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kFolderClass, L"",
+                                    WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 0, 0,
+                                    parent, nullptr, g_hInst, c);
+        if (!c->folder) return;
+        c->fdPlacement = {};
+    }
+    auto* d = (FdData*)c->fdData;
+    if (!d || !d->tree || GetParent(d->tree) != c->folder) {
+        if (c->fdHeal < 4) {
+            c->fdHeal++;
+            c->fdRoot.clear();
+            c->fdPlacement = {};
+            if (c->folder) {
+                DestroyWindow(c->folder);
+                c->folder = nullptr;
+            }
+        }
+        return;
+    }
+    c->fdHeal = 0;
+    int dpi = (int)GetDpiForWindow(c->edit);
+    if (dpi <= 0) dpi = 96;
+    int wantW = MulDiv(g_folderWidth.load(), dpi, 96);
+    if (wantW != c->fdW) {
+        CaptureOriginals(c);
+        c->fdW = wantW;
+        c->fdPlacement = {};
+        ApplyInset(c);
+        c->sigValid = false;
+    }
+    if (c->fdRoot != root) {
+        c->fdRoot = root;
+        FdSetRoot(*d, root);
+    }
+    const int openGen = FolderOpenGen();
+    if (d->tree && d->openGen != openGen && d->menu == 0 && GetCapture() != d->tree &&
+        IsWindowVisible(d->tree)) {
+        d->openGen = openGen;
+        d->syncing = true;
+        for (HTREEITEM it = TreeView_GetChild(d->tree, TVI_ROOT); it;
+             it = TreeView_GetNextSibling(d->tree, it))
+            FdApplyOpen(*d, it, 0);
+        d->syncing = false;
+    }
+    if (!d->darkKnown || d->dark != c->dark) {
+        const PvPal& pal = c->dark ? kPvDark : kPvLight;
+        if (d->tree) {
+            TreeView_SetBkColor(d->tree, c->dark ? kFolderDarkBg : kFolderLightBg);
+            TreeView_SetTextColor(d->tree, pal.text);
+            SetWindowTheme(d->tree, c->dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+        }
+        d->darkKnown = true;
+        d->dark = c->dark;
+        InvalidateRect(c->folder, nullptr, TRUE);
+    }
+    FolderReposition(c);
+}
+
+static void FolderSyncTop(HWND top) {
+    if (!top) return;
+    std::vector<EditorCtx*> list;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        for (EditorCtx* e : g_editors)
+            if (e->edit && GetAncestor(e->edit, GA_ROOT) == top) list.push_back(e);
+    }
+    for (EditorCtx* e : list) FolderSync(e);
+}
+
+static bool PickFolder(HWND top, std::wstring& out) {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    bool uninit = SUCCEEDED(hr);
+    IFileOpenDialog* dlg = nullptr;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(&dlg))) &&
+        dlg) {
+        DWORD opts = 0;
+        if (SUCCEEDED(dlg->GetOptions(&opts)))
+            dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        dlg->SetTitle(L"Open Folder");
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dlg->Show(top)) && SUCCEEDED(dlg->GetResult(&item)) && item) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
+                out = path;
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+        dlg->Release();
+    }
+    if (uninit) CoUninitialize();
+    return !out.empty();
+}
+
 static void PreviewReposition(EditorCtx* c, const RECT& cr) {
     HWND parent = GetParent(c->edit);
     if (!parent) return;
     POINT p{0, 0};
-    MapWindowPoints(c->edit, parent, &p, 1);
-    int right = cr.right - (c->mmActive ? c->mmW : 0);
-    RECT want = {p.x + right - c->pvW, p.y, p.x + right, p.y + cr.bottom};
+    int spanR = 0, spanB = 0;
+    PaneSpan(c, parent, cr, p, spanR, spanB);
+    int right = cr.right;
+    if (c->mmActive && !c->pvDiffMode && !g_mmBeforePreview.load()) right -= c->mmW;
+    if (right != (int)cr.right) spanR = 0;
+    int paneW = c->pvW + (c->pvDiffMode && c->mmActive ? c->mmW : 0);
+    int shift = PaneShift(c, cr, right - paneW);
+    RECT want = {p.x + right - paneW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
     if (IsWindowVisible(c->preview) && EqualRect(&want, &c->pvPlacement)) return;
     c->pvPlacement = want;
     SetWindowPos(c->preview, HWND_TOP, want.left, want.top, want.right - want.left, want.bottom - want.top,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (c->dfMm && c->pvDiffMode && IsWindowVisible(c->dfMm))
+        SetWindowPos(c->dfMm, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now) {
+    int re = g_wv2RemoteEpoch.load();
+    if (re != c->wv2RemoteSeen) {
+        c->wv2RemoteSeen = re;
+        if (c->pvKind == pvHtml) {
+            c->pvRev = ~0u;
+            c->pvDue = 0;
+        }
+    }
+    int mode = (DfDiffOnly() ? 1 : 0) | (g_enabled.load() ? 2 : 0);
+    if (mode != c->dfModeSeen) {
+        c->dfModeSeen = mode;
+        c->pvRev = ~0u;
+        c->pvDue = 0;
+    }
     int kind = pvNone, dpi = 96;
     RECT cr = {};
     std::wstring nm;
-    if (g_previewEnabled.load() && c->preview && !g_unloading.load()) {
+    const bool diff = g_diffEnabled.load();
+    if ((g_previewEnabled.load() || diff) && c->preview && !g_unloading.load()) {
         GetClientRect(c->edit, &cr);
         dpi = (int)GetDpiForWindow(c->edit);
         if (dpi <= 0) dpi = 96;
-        if (cr.right >= MulDiv(kPvMinDip, dpi, 96) && (size_t)std::max<LONG>(c->synLen, 0) <= kPvMaxChars) {
+        const size_t maxChars = diff ? kMkMaxChars : kPvMaxChars;
+        if (cr.right - LeftInset(c) >= MulDiv(kPvMinDip, dpi, 96)) {
             nm = DocName(c->edit);
-            kind = PreviewKind(nm);
+            int want = diff ? (int)pvDiff : PreviewKind(nm);
+            if (want == pvHtml || (size_t)std::max<LONG>(c->synLen, 0) <= maxChars) kind = want;
         }
     }
     if (kind == pvNone) {
-        if (c->pvActive) PreviewDeactivate(c);
+        if (c->pvActive) {
+            PreviewDeactivate(c);
+        }
+        if (c->wv2) Wv2Destroy(c);
         return;
     }
+    const bool dm = kind == pvDiff;
     int step = std::max(1, MulDiv(16, dpi, 96));
-    int w = (cr.right - (c->mmActive ? c->mmW : 0)) / 2 / step * step;
+    int avail = std::max(0, (int)cr.right - LeftInset(c));
+    int w = (avail - (c->mmActive ? c->mmW * (dm ? 2 : 1) : 0)) / 2 / step * step;
+    w = std::max(0, w);
+    bool moveMm = dm != c->pvDiffMode;
+    const bool modeChanged = moveMm;
+    c->pvDiffMode = dm;
     if (!c->pvActive) {
+        moveMm = true;
         CaptureOriginals(c);
         c->pvActive = true;
         c->pvW = w;
         c->pvRev = ~0u;
         if (!c->docOk) c->docStale = true;
         ApplyInset(c);
-    } else if (w != c->pvW) {
+    } else if (w != c->pvW || modeChanged) {
+        bool widthChanged = w != c->pvW;
         c->pvW = w;
-        if (kind == pvMarkdown) c->pvRev = ~0u;
+        if (kind == pvMarkdown && widthChanged) c->pvRev = ~0u;
         ApplyInset(c);
     }
+    {
+        int gap = 0;
+        if (kind == pvMarkdown || kind == pvIni || kind == pvJson || kind == pvRtf || kind == pvXml) {
+            int m = EditorTopMargin(c);
+            gap = m >= 0 ? m : c->pvGap;
+        }
+        if (gap != c->pvGap) {
+            c->pvGap = gap;
+            PvLayoutChildren(c);
+        }
+    }
+    if (moveMm) c->mmPlacement = {};
+    if (moveMm && c->mmActive && c->minimap) MinimapReposition(c, cr);
     PreviewReposition(c, cr);
+    DfMmTick(c, cr);
     if (c->pv.tree && PvFontSync(c)) c->pvRev = ~0u;
 
     bool dark = GuideDark(c);
@@ -8204,23 +14919,24 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
         c->pvKeep = false;
         c->pvRev = ~0u;
     }
+    if (c->wv2 && kind != pvHtml) Wv2Destroy(c);
     if (dark != c->pvDark) {
         c->pvDark = dark;
         c->pvRev = ~0u;
         InvalidateRect(c->preview, nullptr, FALSE);
     }
-    if (c->docRev == c->pvRev) return;
-    // Rebuild right away the first time, then at most every kPvDebounceMs while the text keeps changing.
+    if (c->docRev == c->pvRev) {
+        if (kind == pvDiff && g_dfFollow.load()) DfSyncScroll(c, false);
+        return;
+    }
     if (c->pvDue == 0)
-        c->pvDue = c->pvRev == ~0u ? now : now + kPvDebounceMs + (ULONGLONG)std::max<LONG>(c->synLen, 0) / 500;
+        c->pvDue = c->pvRev == ~0u ? now : now + (kind == pvHtml ? kWv2DebounceMs : kPvDebounceMs) + (ULONGLONG)std::max<LONG>(c->synLen, 0) / 500;
     if (now < c->pvDue) return;
     PreviewBuild(c, kind);
     c->pvKeep = true;
     c->pvRev = c->docRev;
     c->pvDue = 0;
 }
-
-// System menu toggles + top-level window subclass
 
 static void ToggleEnabled() {
     bool n = !g_enabled.load();
@@ -8234,24 +14950,367 @@ static void ToggleMinimap() {
     Wh_SetIntValue(L"MinimapEnabled", n ? 1 : 0);
 }
 
+static void ToggleSyntax() {
+    bool n = !g_syntaxEnabled.load();
+    g_syntaxEnabled = n;
+    Wh_SetIntValue(L"SyntaxEnabled", n ? 1 : 0);
+    g_syntaxEpoch++;
+}
+
 static void TogglePreview() {
     bool n = !g_previewEnabled.load();
     g_previewEnabled = n;
     Wh_SetIntValue(L"PreviewEnabled", n ? 1 : 0);
+    if (n) {
+        g_diffEnabled = false;
+        Wh_SetIntValue(L"DiffEnabled", 0);
+    }
 }
 
-static void RemoveSysItem(HMENU m) {
+static void ToggleDiff() {
+    bool n = !g_diffEnabled.load();
+    g_diffEnabled = n;
+    Wh_SetIntValue(L"DiffEnabled", n ? 1 : 0);
+    if (n) {
+        g_previewEnabled = false;
+        Wh_SetIntValue(L"PreviewEnabled", 0);
+    }
+}
+
+static void LoadPaneFlags() {
+    bool p = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+    bool d = Wh_GetIntValue(L"DiffEnabled", 0) != 0;
+    if (p && d) d = false;
+    g_previewEnabled = p;
+    g_diffEnabled = d;
+}
+
+struct SbMenuItem {
+    UINT id;
+    int bit;
+    bool pro;
+    PCWSTR name;
+};
+static const SbMenuItem kSbMenuItems[] = {
+    {kSysCmdSbId, kSbLineColumn, false, L"Line/Column"},
+    {kSysCmdSbId + 0x10, kSbCharacters, false, L"Characters"},
+    {kSysCmdSbId + 0x20, kSbFormatting, false, L"Formatting"},
+    {kSysCmdSbId + 0x30, kSbProFind, true, L"Find Matches \u2726"},
+    {kSysCmdSbId + 0x40, kSbProSelection, true, L"Selection \u2726"},
+    {kSysCmdSbId + 0x50, kSbProActivity, true, L"Last Action \u2726"},
+    {kSysCmdSbId + 0x60, kSbUnsavedChanges, false, L"Unsaved Changes \u2726"},
+    {kSysCmdSbId + 0x70, kSbProIndent, true, L"Indent \u2726"},
+    {kSysCmdSbId + 0x80, kSbProLanguage, true, L"Language \u2726"},
+    {kSysCmdSbId + 0x90, kSbZoom, false, L"Zoom"},
+    {kSysCmdSbId + 0xA0, kSbEol, false, L"End of Line"},
+    {kSysCmdSbId + 0xB0, kSbEncoding, false, L"Encoding"},
+};
+
+static void CheckId(HMENU m, UINT id, bool on) {
+    if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
+}
+
+static void EnableId(HMENU m, UINT id, bool on) {
+    if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
+}
+
+static void ChoiceItem(HMENU m, PCWSTR text, UINT id) {
+    if (!m || !AppendMenuW(m, MF_STRING, id, text)) return;
+    MENUITEMINFOW mi{sizeof(mi)};
+    mi.fMask = MIIM_FTYPE;
+    if (GetMenuItemInfoW(m, id, FALSE, &mi)) {
+        mi.fType |= MFT_RADIOCHECK;
+        SetMenuItemInfoW(m, id, FALSE, &mi);
+    }
+}
+
+static void EnablePopup(HMENU m, HMENU sub, bool on) {
+    if (!m || !sub) return;
+    for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
+        if (GetSubMenu(m, i) != sub) continue;
+        EnableMenuItem(m, (UINT)i, MF_BYPOSITION | (on ? MF_ENABLED : MF_GRAYED));
+        return;
+    }
+}
+
+static bool PreviewAvailable(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        return PreviewKind(DocName(e->edit)) != pvNone;
+    }
+    return false;
+}
+
+static void BuildProMenu(HWND top, TopCtx* t) {
+    HMENU sm = GetSystemMenu(top, FALSE);
+    if (!sm || !t || t->hl) return;
+    t->hl = CreatePopupMenu();
+    t->click = CreatePopupMenu();
+    t->panes = CreatePopupMenu();
+    t->status = CreatePopupMenu();
+    t->more = CreatePopupMenu();
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING, kSysCmdFolderOpenId, kMenuTextOpenFolder);
+    AppendMenuW(sm, MF_STRING | (g_folderEnabled.load() ? MF_CHECKED : 0), kSysCmdFolderTreeId,
+                kMenuTextFolderTree);
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId, kMenuText);
+    ChoiceItem(t->hl, L"None", kSysCmdHlNoneId);
+    ChoiceItem(t->hl, L"Underline", kSysCmdHlUnderlineId);
+    ChoiceItem(t->hl, L"Bold", kSysCmdHlBoldId);
+    ChoiceItem(t->hl, L"Underline and bold", kSysCmdHlBothId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->hl, L"Current line highlight style");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0), kSysCmdMinimapId,
+                kMenuTextMinimap);
+    AppendMenuW(sm, MF_STRING | (g_mmOnlyScroll.load() ? MF_CHECKED : 0), kSysCmdMmBarId,
+                L"Show only with scrollbar");
+    ChoiceItem(t->click, L"Jump to line", kSysCmdMmLineId);
+    ChoiceItem(t->click, L"Jump to percentage", kSysCmdMmPercentId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->click, L"Minimap click behavior");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0), kSysCmdPreviewId,
+                kMenuTextPreview);
+    ChoiceItem(t->panes, L"Editor > Minimap > Preview", kSysCmdPaneMmId);
+    ChoiceItem(t->panes, L"Editor > Preview > Minimap", kSysCmdPanePvId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->panes, L"Pane order");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_diffEnabled.load() ? MF_CHECKED : 0), kSysCmdDiffId, kMenuTextDiff);
+    AppendMenuW(sm, MF_STRING | (g_dfFollow.load() ? MF_CHECKED : 0), kSysCmdDfFollowId,
+                L"Scroll with the editor");
+    AppendMenuW(sm, MF_STRING | (g_dfDiffOnly.load() ? MF_CHECKED : 0), kSysCmdDfOnlyId,
+                L"Show only changed lines");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(t->more, MF_STRING | (g_indentEnabled.load() ? MF_CHECKED : 0), kSysCmdIndentId,
+                L"Indent Guides");
+    AppendMenuW(t->more, MF_STRING | (g_markersEnabled.load() ? MF_CHECKED : 0), kSysCmdMarkersId,
+                L"Markers");
+    AppendMenuW(t->more, MF_STRING | (g_syntaxEnabled.load() ? MF_CHECKED : 0), kSysCmdSyntaxId,
+                kMenuTextSyntax);
+    AppendMenuW(t->more, MF_STRING | (g_hScroll.load() ? MF_CHECKED : 0), kSysCmdHScrollId,
+                L"Horizontal Scrolling");
+    AppendMenuW(t->more, MF_STRING | (g_maximizeOnOpen.load() ? MF_CHECKED : 0), kSysCmdMaximizeId,
+                L"Maximize on Open");
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->more, L"More");
+    for (const SbMenuItem& m : kSbMenuItems)
+        AppendMenuW(t->status,
+                    MF_STRING | (((m.pro ? g_sbPro.load() : g_sbShown.load()) & m.bit) ? MF_CHECKED : 0),
+                    m.id, m.name);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->status, L"Status Bar");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    t->sc = CreatePopupMenu();  // [keep] unused scCat[] popups removed (array was 2 wide, 3 categories)
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->sc, L"Shortcuts");
+}
+
+static void SyncProMenu(HWND top) {
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    HMENU sm = GetSystemMenu(top, FALSE);
+    if (!t || !sm) return;
+    const bool nums = g_enabled.load();
+    const bool mm = g_minimapEnabled.load();
+    const bool pv = g_previewEnabled.load();
+    const bool df = g_diffEnabled.load();
+    CheckId(t->more, kSysCmdIndentId, g_indentEnabled.load());
+    CheckId(t->more, kSysCmdMarkersId, g_markersEnabled.load());
+    CheckId(t->more, kSysCmdSyntaxId, g_syntaxEnabled.load());
+    CheckId(t->more, kSysCmdHScrollId, g_hScroll.load());
+    CheckId(t->more, kSysCmdMaximizeId, g_maximizeOnOpen.load());
+    CheckId(sm, kSysCmdFolderTreeId, g_folderEnabled.load());
+    EnableId(sm, kSysCmdFolderTreeId, !FolderRootGet().empty());
+    CheckId(sm, kSysCmdId, nums);
+    const int hs = g_highlightStyle.load();
+    CheckId(t->hl, kSysCmdHlNoneId, hs == 0);
+    CheckId(t->hl, kSysCmdHlUnderlineId, hs == 1);
+    CheckId(t->hl, kSysCmdHlBoldId, hs == 2);
+    CheckId(t->hl, kSysCmdHlBothId, hs == 3);
+    EnablePopup(sm, t->hl, nums);
+    CheckId(sm, kSysCmdMinimapId, mm);
+    EnableId(sm, kSysCmdMmBarId, mm);
+    CheckId(sm, kSysCmdMmBarId, g_mmOnlyScroll.load());
+    EnablePopup(sm, t->click, mm);
+    CheckId(t->click, kSysCmdMmLineId, g_mmClickLine.load());
+    CheckId(t->click, kSysCmdMmPercentId, !g_mmClickLine.load());
+    EnableId(sm, kSysCmdPreviewId, pv || PreviewAvailable(top));
+    CheckId(sm, kSysCmdPreviewId, pv);
+    EnablePopup(sm, t->panes, pv);
+    CheckId(t->panes, kSysCmdPaneMmId, g_mmBeforePreview.load());
+    CheckId(t->panes, kSysCmdPanePvId, !g_mmBeforePreview.load());
+    CheckId(sm, kSysCmdDiffId, df);
+    EnableId(sm, kSysCmdDfFollowId, df);
+    CheckId(sm, kSysCmdDfFollowId, g_dfFollow.load());
+    EnableId(sm, kSysCmdDfOnlyId, df && !g_dfFollow.load());
+    CheckId(sm, kSysCmdDfOnlyId, g_dfDiffOnly.load());
+    const int sb = g_sbShown.load();
+    const int sp = g_sbPro.load();
+    for (const SbMenuItem& m : kSbMenuItems) CheckId(t->status, m.id, ((m.pro ? sp : sb) & m.bit) != 0);
+    FillScMenu(top, t->sc);
+}
+
+static void WakeTop(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        if (!e->gutter) continue;
+        InvalidateRect(e->gutter, nullptr, FALSE);
+        WakeTick(e);
+    }
+}
+
+static bool ProCmd(HWND top, UINT id) {
+    for (const SbMenuItem& m : kSbMenuItems) {
+        if (m.id != id) continue;
+        if (m.pro) {
+            g_sbPro = g_sbPro.load() ^ m.bit;
+            Wh_SetIntValue(L"StatusProShow", g_sbPro.load());
+        } else {
+            g_sbShown = g_sbShown.load() ^ m.bit;
+            Wh_SetIntValue(L"StatusShow", g_sbShown.load());
+        }
+        WakeTop(top);
+        return true;
+    }
+    switch (id) {
+        case kSysCmdIndentId: {
+            const bool n = !g_indentEnabled.load();
+            g_indentEnabled = n;
+            Wh_SetIntValue(L"IndentGuides", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMarkersId: {
+            const bool n = !g_markersEnabled.load();
+            g_markersEnabled = n;
+            Wh_SetIntValue(L"Markers", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdHlNoneId:
+            g_highlightStyle = 0;
+            Wh_SetIntValue(L"HighlightStyle", 0);
+            break;
+        case kSysCmdHlUnderlineId:
+            g_highlightStyle = 1;
+            Wh_SetIntValue(L"HighlightStyle", 1);
+            break;
+        case kSysCmdHlBoldId:
+            g_highlightStyle = 2;
+            Wh_SetIntValue(L"HighlightStyle", 2);
+            break;
+        case kSysCmdHlBothId:
+            g_highlightStyle = 3;
+            Wh_SetIntValue(L"HighlightStyle", 3);
+            break;
+        case kSysCmdMmBarId: {
+            const bool n = !g_mmOnlyScroll.load();
+            g_mmOnlyScroll = n;
+            Wh_SetIntValue(L"MinimapOnlyWithScrollbar", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMmLineId:
+            g_mmClickLine = true;
+            Wh_SetIntValue(L"MinimapClickLine", 1);
+            break;
+        case kSysCmdMmPercentId:
+            g_mmClickLine = false;
+            Wh_SetIntValue(L"MinimapClickLine", 0);
+            break;
+        case kSysCmdPaneMmId:
+            g_mmBeforePreview = true;
+            Wh_SetIntValue(L"MinimapBeforePreview", 1);
+            break;
+        case kSysCmdPanePvId:
+            g_mmBeforePreview = false;
+            Wh_SetIntValue(L"MinimapBeforePreview", 0);
+            break;
+        case kSysCmdDfFollowId: {
+            const bool n = !g_dfFollow.load();
+            g_dfFollow = n;
+            Wh_SetIntValue(L"DiffFollow", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdDfOnlyId: {
+            const bool n = !g_dfDiffOnly.load();
+            g_dfDiffOnly = n;
+            Wh_SetIntValue(L"DiffOnly", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdId:
+            ToggleEnabled();
+            break;
+        case kSysCmdSyntaxId:
+            ToggleSyntax();
+            break;
+        case kSysCmdHScrollId: {
+            const bool n = !g_hScroll.load();
+            g_hScroll = n;
+            Wh_SetIntValue(L"HorizontalScroll", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMaximizeId: {
+            const bool n = !g_maximizeOnOpen.load();
+            g_maximizeOnOpen = n;
+            Wh_SetIntValue(L"MaximizeOnOpen", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMinimapId:
+            ToggleMinimap();
+            break;
+        case kSysCmdPreviewId:
+            TogglePreview();
+            break;
+        case kSysCmdDiffId:
+            ToggleDiff();
+            break;
+        case kSysCmdFolderOpenId: {
+            std::wstring path;
+            if (PickFolder(top, path)) {
+                FolderRootSet(path);
+                g_folderEnabled = true;
+                Wh_SetStringValue(L"FolderTreeRoot", path.c_str());
+                Wh_SetIntValue(L"FolderTreeVisible", 1);
+            }
+            break;
+        }
+        case kSysCmdFolderTreeId: {
+            if (FolderRootGet().empty()) break;
+            bool n = !g_folderEnabled.load();
+            g_folderEnabled = n;
+            Wh_SetIntValue(L"FolderTreeVisible", n ? 1 : 0);
+            break;
+        }
+        default:
+            return false;
+    }
+    FolderSyncTop(top);
+    WakeTop(top);
+    return true;
+}
+
+static void RemoveSysItem(HMENU m, TopCtx* t) {
     if (!m) return;
-    DeleteMenu(m, kSysCmdPreviewId, MF_BYCOMMAND);
-    DeleteMenu(m, kSysCmdMinimapId, MF_BYCOMMAND);
-    if (GetMenuState(m, kSysCmdId, MF_BYCOMMAND) == (UINT)-1) return;
-    DeleteMenu(m, kSysCmdId, MF_BYCOMMAND);
+    if (t) {
+        HMENU subs[5] = {t->hl, t->click, t->panes, t->status, t->sc};
+        for (HMENU sub : subs) {
+            if (!sub) continue;
+            for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
+                if (GetSubMenu(m, i) != sub) continue;
+                DeleteMenu(m, (UINT)i, MF_BYPOSITION);
+                break;
+            }
+            DestroyMenu(sub);
+        }
+        t->hl = t->click = t->panes = t->status = t->sc = nullptr;
+    }
+    const UINT ids[] = {kSysCmdIndentId, kSysCmdMarkersId, kSysCmdSyntaxId, kSysCmdHScrollId, kSysCmdMaximizeId,
+                        kSysCmdFolderOpenId, kSysCmdFolderTreeId, kSysCmdId, kSysCmdMmBarId,
+                        kSysCmdPreviewId, kSysCmdDfFollowId, kSysCmdDfOnlyId};
+    for (UINT id : ids) DeleteMenu(m, id, MF_BYCOMMAND);
     int cnt = GetMenuItemCount(m);
-    if (cnt > 0) {
+    while (cnt > 0) {
         MENUITEMINFOW mi{sizeof(mi)};
         mi.fMask = MIIM_FTYPE;
-        if (GetMenuItemInfoW(m, cnt - 1, TRUE, &mi) && (mi.fType & MFT_SEPARATOR))
-            DeleteMenu(m, cnt - 1, MF_BYPOSITION);
+        if (!GetMenuItemInfoW(m, (UINT)(cnt - 1), TRUE, &mi) || !(mi.fType & MFT_SEPARATOR)) break;
+        DeleteMenu(m, (UINT)(cnt - 1), MF_BYPOSITION);
+        cnt = GetMenuItemCount(m);
     }
 }
 
@@ -8266,41 +15325,55 @@ static BOOL CALLBACK DiscoverProc(HWND h, LPARAM) {
     return TRUE;
 }
 
+static void ResetSbRetry(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        e->sbAgain = 0;
+    }
+}
+
+static EditorCtx* EditorForFocus();
+static void DropKbHookIfIdle();
+static void RemoveKbHooks(DWORD onlyTid);
+
 static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                         UINT_PTR, DWORD_PTR ref) {
     auto* t = (TopCtx*)ref;
+    if (g_xamlMsg && msg == g_xamlMsg) {
+        if (!g_unloading.load()) xu::Sync(h);
+        return 0;
+    }
     switch (msg) {
         case WM_INITMENUPOPUP: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
-            if (HIWORD(lParam)) {
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdId,
-                              MF_BYCOMMAND | (g_enabled.load() ? MF_CHECKED : MF_UNCHECKED));
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdMinimapId,
-                              MF_BYCOMMAND | (g_minimapEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdPreviewId,
-                              MF_BYCOMMAND | (g_previewEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
-            }
+            if (HIWORD(lParam)) SyncProMenu(h);
+            FillScMenu(h, (HMENU)wParam);
             return r;
         }
         case WM_SYSCOMMAND:
-            if ((wParam & 0xFFF0) == kSysCmdId) {
-                ToggleEnabled();
-                return 0;
-            }
-            if ((wParam & 0xFFF0) == kSysCmdMinimapId) {
-                ToggleMinimap();
-                return 0;
-            }
-            if ((wParam & 0xFFF0) == kSysCmdPreviewId) {
-                TogglePreview();
-                return 0;
+            if (ProCmd(h, (UINT)(wParam & 0xFFF0))) return 0;
+            break;
+        case WM_SIZE:
+            if (wParam == SIZE_MINIMIZED) {
+                t->iconic = true;
+            } else if (t->iconic) {
+                t->iconic = false;
+                ResetSbRetry(h);
             }
             break;
         case WM_ACTIVATE:
             if (LOWORD(wParam) != WA_INACTIVE) {
+                RemovePropW(h, kPropNewTop);
+                ResetSbRetry(h);
                 g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
                 g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
-                g_previewEnabled = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+                bool syn = Wh_GetIntValue(L"SyntaxEnabled", 1) != 0;
+                if (syn != g_syntaxEnabled.load()) {
+                    g_syntaxEnabled = syn;
+                    g_syntaxEpoch++;
+                }
+                LoadPaneFlags();
             }
             break;
         case WM_SETTINGCHANGE:
@@ -8308,18 +15381,78 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
         case WM_DWMCOLORIZATIONCOLORCHANGED:
             g_themeEpoch++;
             break;
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL: {
+            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            HWND under = WindowFromPoint(pt);
+            EditorCtx* ec = under ? EditorForFocus() : nullptr;
+            if (ec && ec->preview && ec->pv.df.view && IsWindow(ec->pv.df.view) && IsChild(ec->preview, under) &&
+                under != ec->pv.rich &&
+                (msg == WM_MOUSEHWHEEL ||
+                 (GetKeyState(VK_SHIFT) < 0 && g_hScroll))) {
+                SendMessageW(ec->pv.df.view, msg, wParam, lParam);
+                return 0;
+            }
+            break;
+        }
+        case WM_SHOWWINDOW:
+            if (wParam && g_maximizeOnOpen.load() && !IsZoomed(h) && GetPropW(h, kPropNewTop)) {
+                RemovePropW(h, kPropNewTop);
+                ShowWindow(h, SW_MAXIMIZE);
+                return 0;
+            }
+            if (wParam) RemovePropW(h, kPropNewTop);
+            break;
         case WM_NCDESTROY: {
+            xu::DropWindow(h, false);
             RemoveWindowSubclass(h, TopSubclassProc, kTopSubclassId);
             RemovePropW(h, kPropTop);
+            RemovePropW(h, kPropNewTop);
             {
                 std::lock_guard<std::mutex> lk(g_mutex);
                 g_tops.erase(std::remove(g_tops.begin(), g_tops.end(), t), g_tops.end());
             }
+            DropKbHookIfIdle();
             delete t;
             return DefSubclassProc(h, msg, wParam, lParam);
         }
     }
     return DefSubclassProc(h, msg, wParam, lParam);
+}
+
+static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam);
+
+// [keep] one thread-specific keyboard hook per thread that owns a window/editor
+static void InstallKbHook() {
+    const DWORD tid = GetCurrentThreadId();
+    std::lock_guard<std::mutex> lk(g_kbMutex);
+    for (auto& p : g_kbHooks)
+        if (p.first == tid) return;
+    if (HHOOK h = SetWindowsHookExW(WH_KEYBOARD, KbHookProc, nullptr, tid))
+        g_kbHooks.emplace_back(tid, h);
+}
+
+static void DropKbHookIfIdle() {
+    const DWORD tid = GetCurrentThreadId();
+    bool other = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        for (auto* o : g_tops)
+            if (IsWindow(o->hwnd) && GetWindowThreadProcessId(o->hwnd, nullptr) == tid) other = true;
+    }
+    if (!other) RemoveKbHooks(tid);
+}
+
+static void RemoveKbHooks(DWORD onlyTid) {
+    std::lock_guard<std::mutex> lk(g_kbMutex);
+    for (size_t i = 0; i < g_kbHooks.size();) {
+        if (!onlyTid || g_kbHooks[i].first == onlyTid) {
+            UnhookWindowsHookEx(g_kbHooks[i].second);
+            g_kbHooks.erase(g_kbHooks.begin() + i);
+        } else {
+            i++;
+        }
+    }
 }
 
 static void AttachTop(HWND top) {
@@ -8334,23 +15467,13 @@ static void AttachTop(HWND top) {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_tops.push_back(t);
     }
-    if (HMENU sm = GetSystemMenu(top, FALSE)) {
-        if (GetMenuState(sm, kSysCmdId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId,
-                        kMenuText);
-        }
-        if (GetMenuState(sm, kSysCmdMinimapId, MF_BYCOMMAND) == (UINT)-1) {
-            // Right below "Line Numbers".
-            AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0),
-                        kSysCmdMinimapId, kMenuTextMinimap);
-        }
-        if (GetMenuState(sm, kSysCmdPreviewId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0),
-                        kSysCmdPreviewId, kMenuTextPreview);
-        }
-    }
+    InstallKbHook();
+    BuildProMenu(top, t);
     EnumChildWindows(top, DiscoverProc, 0);
+    if (g_maximizeOnOpen.load() && IsWindowVisible(top) && !IsZoomed(top) && GetPropW(top, kPropNewTop)) {
+        RemovePropW(top, kPropNewTop);
+        ShowWindow(top, SW_MAXIMIZE);
+    }
 }
 
 static void DetachTop(TopCtx* t) {
@@ -8362,14 +15485,15 @@ static void DetachTop(TopCtx* t) {
     }
     HWND top = t->hwnd;
     if (IsWindow(top)) {
-        RemoveSysItem(GetSystemMenu(top, FALSE));
+        xu::DropWindow(top, true);
+        RemoveSysItem(GetSystemMenu(top, FALSE), t);
         RemoveWindowSubclass(top, TopSubclassProc, kTopSubclassId);
         RemovePropW(top, kPropTop);
+        RemovePropW(top, kPropNewTop);
     }
+    DropKbHookIfIdle();
     delete t;
 }
-
-// Editor attach / subclass
 
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref);
@@ -8381,6 +15505,7 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         if (it == g_editors.end()) return;
         g_editors.erase(it);
     }
+    ClearStatusOwner(c->edit);
     if (c->gutter) {
         KillTimer(c->gutter, kTickTimer);
         SetWindowLongPtrW(c->gutter, GWLP_USERDATA, 0);
@@ -8393,15 +15518,30 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         DestroyWindow(c->minimap);
         c->minimap = nullptr;
     }
+    if (c->dfMm) {
+        if (GetCapture() == c->dfMm) ReleaseCapture();
+        SetWindowLongPtrW(c->dfMm, GWLP_USERDATA, 0);
+        DestroyWindow(c->dfMm);
+        c->dfMm = nullptr;
+    }
+    if (c->folder) {
+        DestroyWindow(c->folder);
+        c->folder = nullptr;
+    }
+    c->fdW = 0;
+    c->fdPlacement = {};
+    Wv2Destroy(c);
     if (c->preview) {
         SetWindowLongPtrW(c->preview, GWLP_USERDATA, 0);
         DestroyWindow(c->preview);
         c->preview = nullptr;
     }
+    if (c->edit && IsWindow(c->edit)) KillTimer(c->edit, kMcTimer);
     if (!windowDestroyed && IsWindow(c->edit)) {
         Deactivate(c);
         DeactivateMinimap(c);
         PreviewDeactivate(c);
+        SyncScrollBars(c);
         RemoveWindowSubclass(c->edit, EditSubclassProc, kEditSubclassId);
         RemovePropW(c->edit, kPropEditor);
     }
@@ -8411,23 +15551,475 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
     delete c;
 }
 
-// Called from editor messages; Activate() must only run from the timer, so here we only advance an active gutter.
 static void TickNow(EditorCtx* c) {
     // [keep] message-driven ticks also speed the timer up
     WakeTick(c);
     bool prev = c->inMsg;
     c->inMsg = true;
+    FolderSync(c);
     if (c->active || c->mmActive)
         Tick(c);
     else
         SyntaxTick(c);
+    SyncScrollBars(c);
     c->inMsg = prev;
+}
+
+static int EditorStepX(EditorCtx* c) {
+    HWND h = c->edit;
+    int w = 0;
+    if (h && IsWindow(h)) {
+        HDC dc = GetDC(h);
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, c->font ? c->font : (HFONT)GetStockObject(SYSTEM_FONT));
+            if (old) {
+                SIZE sz{};
+                if (GetTextExtentPoint32W(dc, L"000", 3, &sz) && sz.cx > 0) w = sz.cx;
+                SelectObject(dc, old);
+            }
+            ReleaseDC(h, dc);
+        }
+    }
+    if (w <= 0) {
+        int dpi = h ? (int)GetDpiForWindow(h) : 0;
+        w = MulDiv(24, dpi > 0 ? dpi : 96, 96);
+    }
+    return w;
+}
+
+static int EditorMaxX(EditorCtx* c) {
+    HWND h = c->edit;
+    RECT cr{};
+    GetClientRect(h, &cr);
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    SCROLLINFO si{sizeof(si)};
+    si.fMask = SIF_RANGE | SIF_PAGE;
+    if (GetScrollInfo(h, SB_HORZ, &si) && si.nMax > si.nMin && si.nPage > 0) {
+        c->hMaxX = std::max(0, (int)si.nMax - (int)si.nPage);
+        c->hMaxW = cr.right;
+        c->hMaxLen = len;
+        c->hMaxAt = GetTickCount64();
+        return c->hMaxX;
+    }
+    if (c->hMaxAt && cr.right == c->hMaxW && len == c->hMaxLen) return c->hMaxX;
+    POINT save{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&save);
+    SendMessageW(h, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(h, WM_HSCROLL, SB_RIGHT, 0);
+    POINT end{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&end);
+    POINT back{save.x, save.y};
+    SendMessageW(h, EM_SETSCROLLPOS, 0, (LPARAM)&back);
+    SendMessageW(h, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(h, nullptr, FALSE);
+    c->hMaxX = end.x < 900000 ? (int)end.x : -1;
+    c->hMaxW = cr.right;
+    c->hMaxLen = len;
+    c->hMaxAt = GetTickCount64();
+    return c->hMaxX;
+}
+
+static bool EditorScrollX(EditorCtx* c, int dx) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h) || dx == 0) return false;
+    POINT sp{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+    const int before = sp.x;
+    const int maxX = EditorMaxX(c);
+    int target = sp.x + dx;
+    if (maxX >= 0 && target > maxX) target = maxX;
+    if (target < 0) target = 0;
+    POINT to{target, sp.y};
+    if (target != sp.x) SendMessageW(h, EM_SETSCROLLPOS, 0, (LPARAM)&to);
+    POINT now{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&now);
+    if (now.x == before && target != before) {
+        SendMessageW(h, EM_LINESCROLL, dx > 0 ? 3 : -3, 0);
+        SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&now);
+    }
+    if (now.x == before) return false;
+    c->pv.df.xManual = false;
+    c->sigValid = false;
+    c->synSigValid = false;
+    TickNow(c);
+    return true;
+}
+
+// Auto-close Pairs
+
+static bool AutoPairCloseChar(WCHAR ch, WCHAR& close) {
+    switch (ch) {
+        case L'(': close = L')'; return true;
+        case L'[': close = L']'; return true;
+        case L'{': close = L'}'; return true;
+        case L'"': close = L'"'; return true;
+        case L'\'': close = L'\''; return true;
+    }
+    return false;
+}
+
+static WCHAR CharAtPos(HWND h, LONG pos) {
+    if (pos < 0) return 0;
+    WCHAR buf[3] = {};
+    TEXTRANGEW tr{{pos, pos + 1}, buf};
+    SendMessageW(h, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    return buf[0];
+}
+
+static bool AutoPairChar(EditorCtx* c, WCHAR ch) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    const bool isCloser = ch == L')' || ch == L']' || ch == L'}' || ch == L'"' || ch == L'\'';
+    if (isCloser && cr.cpMin == cr.cpMax && CharAtPos(h, cr.cpMax) == ch) {
+        CHARRANGE over{cr.cpMax + 1, cr.cpMax + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&over);
+        return true;
+    }
+    WCHAR close = 0;
+    if (!AutoPairCloseChar(ch, close)) return false;
+    if ((ch == L'"' || ch == L'\'') && cr.cpMin == cr.cpMax) {
+        const WCHAR prev = CharAtPos(h, cr.cpMin - 1);
+        if (iswalnum(prev) || prev == L'_') return false;
+    }
+    std::wstring ins(1, ch);
+    if (cr.cpMin != cr.cpMax) {
+        std::vector<WCHAR> sel((size_t)(cr.cpMax - cr.cpMin) + 1, 0);
+        SendMessageW(h, EM_GETSELTEXT, 0, (LPARAM)sel.data());
+        ins += sel.data();
+        ins += close;
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        CHARRANGE cr2{cr.cpMin + 1, cr.cpMax + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr2);
+    } else {
+        ins += close;
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        CHARRANGE cr2{cr.cpMin + 1, cr.cpMin + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr2);
+    }
+    c->textDirty = c->docStale = true;
+    c->settle = 8;
+    c->synSettle = 8;
+    c->mkUserEdit = true;
+    c->selUser = false;
+    c->selProgUntil = GetTickCount64() + 500;
+    TickNow(c);
+    return true;
+}
+
+static void MultiCaretSync(EditorCtx* c) {
+    std::sort(c->mc.begin(), c->mc.end());
+    c->mc.erase(std::unique(c->mc.begin(), c->mc.end()), c->mc.end());
+    if (c->mc.size() > 32) c->mc.resize(32);
+}
+
+static void McStartBlink(EditorCtx* c) {
+    if (!c || !c->edit || !IsWindow(c->edit)) return;
+    UINT ms = GetCaretBlinkTime();
+    if (ms < 10) ms = 530;
+    c->mcBlinkMs = ms;
+    c->mcBlinkOn = true;
+    KillTimer(c->edit, kMcTimer);
+    SetTimer(c->edit, kMcTimer, ms, nullptr);
+}
+
+static void McStopBlink(EditorCtx* c) {
+    if (!c) return;
+    if (c->edit && IsWindow(c->edit)) KillTimer(c->edit, kMcTimer);
+    c->mcBlinkOn = true;
+}
+
+static void MultiCaretRedraw(EditorCtx* c) {
+    if (c && c->edit && IsWindow(c->edit)) {
+        InvalidateRect(c->edit, nullptr, FALSE);
+        UpdateWindow(c->edit);
+    }
+}
+
+static void MultiCaretClear(EditorCtx* c) {
+    if (c->mc.empty()) return;
+    c->mc.clear();
+    McStopBlink(c);
+    if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+    MultiCaretRedraw(c);
+}
+
+static bool MultiCaretAdd(EditorCtx* c, int dir) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    POINT pt{};
+    if (!PosFromChar(h, cr.cpMax, &pt)) return false;
+    LONG base = cr.cpMax;
+    for (LONG p : c->mc) {
+        if (dir < 0 ? p < base : p > base) base = p;
+    }
+    const LONG lines = (LONG)SendMessageW(h, EM_GETLINECOUNT, 0, 0);
+    LONG line = (LONG)SendMessageW(h, EM_LINEFROMCHAR, base, 0);
+    if (line < 0) return false;
+    for (LONG n = 0; n < lines; n++) {
+        const LONG target = line + dir;
+        if (target < 0 || target >= lines) return false;
+        line = target;
+        const LONG ls = (LONG)SendMessageW(h, EM_LINEINDEX, target, 0);
+        if (ls < 0) return false;
+        const LONG le = ls + (LONG)SendMessageW(h, EM_LINELENGTH, ls, 0);
+        LONG at = le;
+        for (LONG i = ls; i <= le; i++) {
+            POINT q{};
+            if (!PosFromChar(h, i, &q)) continue;
+            if (q.x >= pt.x) {
+                at = i;
+                break;
+            }
+        }
+        if (at == cr.cpMax) continue;
+        bool dup = false;
+        for (LONG p : c->mc) {
+            if (p == at) {
+                dup = true;
+                break;
+            }
+        }
+        if (dup) continue;
+        c->mc.push_back(at);
+        MultiCaretSync(c);
+        McStartBlink(c);
+        if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+        MultiCaretRedraw(c);
+        return true;
+    }
+    return false;
+}
+
+static void MultiCaretToggle(EditorCtx* c, int x, int y) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return;
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    POINT pt{x, y};
+    LONG at = (LONG)SendMessageW(h, EM_CHARFROMPOS, 0, (LPARAM)&pt);
+    if (at > len) at = (LONG)LOWORD((DWORD)at);
+    if (at < 0 || at > len) return;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (at == cr.cpMax) return;
+    for (size_t i = 0; i < c->mc.size(); i++) {
+        if (c->mc[i] != at) continue;
+        c->mc.erase(c->mc.begin() + (int)i);
+        if (c->mc.empty()) {
+            McStopBlink(c);
+            if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+        }
+        MultiCaretRedraw(c);
+        return;
+    }
+    c->mc.push_back(at);
+    MultiCaretSync(c);
+    McStartBlink(c);
+    if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+    MultiCaretRedraw(c);
+}
+
+static void MultiCaretFinish(EditorCtx* c, std::vector<LONG>& next, size_t pi) {
+    HWND h = c->edit;
+    const LONG keep = next[pi];
+    next.erase(next.begin() + (int)pi);
+    std::sort(next.begin(), next.end());
+    next.erase(std::unique(next.begin(), next.end()), next.end());
+    if (next.size() > 32) next.resize(32);
+    c->mc = next;
+    CHARRANGE s{keep, keep};
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+    c->textDirty = c->docStale = true;
+    c->settle = 8;
+    c->synSettle = 8;
+    c->mkUserEdit = true;
+    c->selUser = false;
+    c->selProgUntil = GetTickCount64() + 500;
+    TickNow(c);
+    if (!c->mc.empty()) {
+        McStartBlink(c);
+        if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+    } else {
+        McStopBlink(c);
+        if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+    }
+    MultiCaretRedraw(c);
+}
+
+struct McEditGroup {
+    IUnknown* doc = nullptr;
+    explicit McEditGroup(HWND h) {
+        IUnknown* ole = nullptr;
+        if (!SendMessageW(h, EM_GETOLEINTERFACE, 0, (LPARAM)&ole) || !ole) return;
+        static const GUID kIidTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
+        ole->QueryInterface(kIidTextDocument, (void**)&doc);
+        ole->Release();
+        if (doc) Call(20);
+    }
+    ~McEditGroup() {
+        if (!doc) return;
+        Call(21);
+        doc->Release();
+    }
+    McEditGroup(const McEditGroup&) = delete;
+    McEditGroup& operator=(const McEditGroup&) = delete;
+    void Call(int slot) {
+        using Fn = HRESULT(STDMETHODCALLTYPE*)(void*);
+        ((Fn)(*(void***)doc)[slot])(doc);
+    }
+};
+
+static bool MultiCaretType(EditorCtx* c, WCHAR ch) {
+    if (c->mc.empty()) return false;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    std::vector<LONG> pts = c->mc;
+    pts.push_back(cr.cpMax);
+    std::sort(pts.begin(), pts.end());
+    pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    size_t pi = 0;
+    for (size_t i = 0; i < pts.size(); i++) {
+        if (pts[i] == cr.cpMax) {
+            pi = i;
+            break;
+        }
+    }
+    const std::wstring ins(1, ch);
+    {
+        McEditGroup grp(h);
+        for (size_t i = pts.size(); i-- > 0;) {
+            CHARRANGE s{pts[i], pts[i]};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        }
+    }
+    std::vector<LONG> next;
+    for (size_t i = 0; i < pts.size(); i++) next.push_back(pts[i] + 1 + (LONG)i);
+    MultiCaretFinish(c, next, pi);
+    return true;
+}
+
+static bool MultiCaretKey(EditorCtx* c, UINT vk) {
+    if (c->mc.empty()) return false;
+    if (vk != VK_RETURN && vk != VK_BACK && vk != VK_DELETE) return false;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    std::vector<LONG> pts = c->mc;
+    pts.push_back(cr.cpMax);
+    std::sort(pts.begin(), pts.end());
+    pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    size_t pi = 0;
+    for (size_t i = 0; i < pts.size(); i++) {
+        if (pts[i] == cr.cpMax) {
+            pi = i;
+            break;
+        }
+    }
+    std::vector<LONG> next(pts.size(), 0);
+    McEditGroup grp(h);
+    if (vk == VK_RETURN) {
+        const std::wstring ins(1, L'\r');
+        for (size_t i = pts.size(); i-- > 0;) {
+            CHARRANGE s{pts[i], pts[i]};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        }
+        for (size_t i = 0; i < pts.size(); i++) next[i] = pts[i] + 1 + (LONG)i;
+    } else {
+        struct McDel {
+            LONG s, e;
+        };
+        std::vector<McDel> del;
+        for (LONG p : pts) {
+            if (vk == VK_BACK) {
+                if (p > 0) del.push_back({p - 1, p});
+            } else if (p < len) {
+                del.push_back({p, p + 1});
+            }
+        }
+        std::sort(del.begin(), del.end(), [](const McDel& a, const McDel& b) { return a.s > b.s; });
+        std::vector<McDel> merged;
+        for (const McDel& r : del) {
+            if (!merged.empty() && r.e >= merged.back().s) {
+                if (r.s < merged.back().s) merged.back().s = r.s;
+            } else {
+                merged.push_back(r);
+            }
+        }
+        for (const McDel& r : merged) {
+            CHARRANGE s{r.s, r.e};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)L"");
+        }
+        for (size_t i = 0; i < pts.size(); i++) {
+            LONG n = 0;
+            for (const McDel& r : merged)
+                if (r.s < pts[i]) n += r.e - r.s;
+            next[i] = pts[i] - n;
+        }
+    }
+    MultiCaretFinish(c, next, pi);
+    return true;
 }
 
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref) {
     auto* c = (EditorCtx*)ref;
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+        if (ScHandleKey(c, (UINT)wParam)) return 0;
+        if (MultiCaretKey(c, (UINT)wParam)) return 0;
+    }
+    if (msg == WM_CHAR && GetTickCount64() <= c->scSwallow) return 0;
+    if (msg == WM_CHAR && wParam >= 0x20 && wParam < 0x10000 &&
+        (GetKeyState(VK_CONTROL) >= 0 || GetKeyState(VK_MENU) < 0)) {
+        if (MultiCaretType(c, (WCHAR)wParam)) return 0;
+        if (g_autoPairs && AutoPairChar(c, (WCHAR)wParam)) return 0;
+    }
+    const bool ctrlClick = g_scEnabled && g_mcClick;
+    if (msg == WM_LBUTTONDOWN && ctrlClick && (GetAsyncKeyState(VK_CONTROL) < 0)) {
+        MultiCaretToggle(c, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        c->actText = L"Shortcut: Insert Cursor at Click";
+        c->actUntil = GetTickCount64() + 4000;
+        return 0;
+    }
+    if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) SetStatusOwner(h);
+    if (msg == WM_CHAR || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK ||
+        (msg == WM_MOUSEMOVE && (wParam & MK_LBUTTON))) {
+        c->selUser = true; c->selProgUntil = 0;
+    }
+    if (msg == WM_LBUTTONDOWN && !(ctrlClick && (GetAsyncKeyState(VK_CONTROL) < 0))) MultiCaretClear(c);
+    if ((msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) && c->pv.df.view && IsWindow(c->pv.df.view) && c->preview) {
+        POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        HWND under = WindowFromPoint(pt);
+        const bool overPane = under && under != c->pv.rich && IsChild(c->preview, under) != 0;
+        const bool wantX =
+            msg == WM_MOUSEHWHEEL || (GetKeyState(VK_SHIFT) < 0 && g_hScroll);
+        if (overPane && wantX) {
+            SendMessageW(c->pv.df.view, msg, wParam, lParam);
+            return 0;
+        }
+    }
+    if (msg == WM_MOUSEWHEEL && g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+        const int steps = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+        if (steps) EditorScrollX(c, -steps * EditorStepX(c));
+        return 0;
+    }
     switch (msg) {
+        case WM_PAINT: {
+            LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            return r;
+        }
         case WM_NCDESTROY: {
             RemoveWindowSubclass(h, EditSubclassProc, kEditSubclassId);
             RemovePropW(h, kPropEditor);
@@ -8436,6 +16028,12 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             return r;
         }
         case WM_KEYDOWN: {
+            if (wParam == VK_ESCAPE || wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP ||
+                wParam == VK_DOWN || wParam == VK_HOME || wParam == VK_END || wParam == VK_PRIOR ||
+                wParam == VK_NEXT)
+                MultiCaretClear(c);
+            if (wParam != VK_F3) { c->selUser = true; c->selProgUntil = 0; }
+            if (GetKeyState(VK_CONTROL) < 0 && (wParam == 'Z' || wParam == 'Y')) c->undoAt = GetTickCount64();
             if (wParam == VK_DELETE || GetKeyState(VK_CONTROL) < 0) {
                 c->textDirty = c->docStale = true;
                 c->settle = 8;
@@ -8461,15 +16059,32 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         case EM_SETTEXTEX:
         case EM_STREAMIN:
         case WM_IME_COMPOSITION: {
+            const bool act = msg == WM_UNDO || msg == EM_UNDO || msg == EM_REDO || msg == WM_PASTE ||
+                             msg == WM_CUT || msg == WM_CLEAR;
+            if (msg == WM_PASTE || msg == WM_CUT || msg == WM_CLEAR || msg == WM_UNDO || msg == EM_UNDO ||
+                msg == EM_REDO || msg == WM_SETTEXT || msg == EM_SETTEXTEX || msg == EM_STREAMIN ||
+                msg == WM_IME_COMPOSITION)
+                MultiCaretClear(c);
+            if (msg == WM_UNDO || msg == EM_UNDO || msg == EM_REDO) c->undoAt = GetTickCount64();
+            const LONG len0 = act ? (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0) : 0;
             c->textDirty = c->docStale = true;
             c->settle = 8;
             c->synSettle = 8;
-            // Loading replaces the text, so markers start over; anything else is a user edit that freezes the baseline.
             if (msg == WM_SETTEXT || msg == EM_SETTEXTEX || msg == EM_STREAMIN)
                 c->mkReload = true;
             else
                 c->mkUserEdit = true;
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            if (act) {
+                const LONG len1 = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+                const int n = (int)(len1 > len0 ? len1 - len0 : len0 - len1);
+                const WCHAR* label = msg == EM_REDO     ? L"Redo"
+                                     : msg == WM_PASTE  ? L"Paste"
+                                     : msg == WM_CUT    ? L"Cut"
+                                     : msg == WM_CLEAR  ? L"Clear"
+                                                        : L"Undo";
+                if (n > 0) SetActivity(c, label, n);
+            }
             TickNow(c);
             return r;
         }
@@ -8492,7 +16107,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         case WM_SHOWWINDOW: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if ((c->active || c->mmActive || c->pvActive) && c->rectFallback && msg == WM_SIZE)
-                ApplyRect(c, c->active ? c->gutterW : 0, RightInset(c));
+                ApplyRect(c, LeftInset(c), RightInset(c));
             TickNow(c);
             return r;
         }
@@ -8506,10 +16121,36 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             WakeTick(c);
             return r;
         }
+        case WM_KILLFOCUS: {
+            MultiCaretClear(c);
+            return DefSubclassProc(h, msg, wParam, lParam);
+        }
+        case WM_SETFOCUS: {
+            SetStatusOwner(h);
+            c->sbMatch = false;
+            LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            if (!c->mc.empty() && c->edit && IsWindow(c->edit)) {
+                HideCaret(c->edit);
+                c->mcCaretHidden = true;
+            } else if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) {
+                ShowCaret(c->edit);
+                c->mcCaretHidden = false;
+            }
+            WakeTick(c);
+            return r;
+        }
         case WM_MOUSEMOVE: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if (wParam & MK_LBUTTON) WakeTick(c);
             return r;
+        }
+        case WM_TIMER: {
+            if (wParam == kMcTimer && c && !c->mc.empty()) {
+                c->mcBlinkOn = !c->mcBlinkOn;
+                MultiCaretRedraw(c);
+                return 0;
+            }
+            break;
         }
     }
     return DefSubclassProc(h, msg, wParam, lParam);
@@ -8529,12 +16170,12 @@ void AttachEditor(HWND edit) {
         return;
     }
     SetPropW(edit, kPropEditor, (HANDLE)c);
+    InstallKbHook();  // [keep] hook the editor's own thread
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_editors.push_back(c);
     }
 
-    // Hidden sibling window above the editor; it also hosts the poll timer.
     // [keep] only created if the class registered; uses the mod's module handle
     if (g_gutterClassOk.load())
         c->gutter = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kGutterClass, L"",
@@ -8544,7 +16185,6 @@ void AttachEditor(HWND edit) {
     c->fastUntil = GetTickCount64() + kTickStartMs;
     SetTickRate(c, kTickFastMs);
 
-    // Second hidden sibling on the right; shown only while the minimap is on.
     // [keep] skipped if the minimap class did not register
     if (g_minimapClassOk.load())
         c->minimap = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kMinimapClass, L"",
@@ -8555,13 +16195,14 @@ void AttachEditor(HWND edit) {
                                      0, 0, 0, 0, parent, nullptr, g_hInst, c);
 
     HWND top = GetAncestor(edit, GA_ROOT);
+    if (g_diffMmClassOk.load())
+        c->dfMm = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kDiffMmClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0,
+                                  parent, nullptr, g_hInst, c);
     if (top && top != edit) {
         WCHAR cls[32];
         if (GetClassNameW(top, cls, 32) && _wcsicmp(cls, L"Notepad") == 0) AttachTop(top);
     }
 }
-
-// Syntax highlighting (2/2): Direct2D DrawGlyphRun hook that recolors riched20 text runs without touching the document.
 
 using GlyphFn = void(STDMETHODCALLTYPE*)(void*, D2D1_POINT_2F, const DWRITE_GLYPH_RUN*, void*,
                                          DWRITE_MEASURING_MODE);
@@ -8578,7 +16219,6 @@ static std::mutex g_synMutex;
 static std::vector<ModRange> g_ranges;
 static std::vector<FaceMap*> g_faces;
 
-// Is the draw call coming from the editor control (riched20.dll)?
 static bool CallerIsRiched(void* ra) {
     uintptr_t a = (uintptr_t)ra;
     std::lock_guard<std::mutex> lk(g_synMutex);
@@ -8604,7 +16244,6 @@ static bool CallerIsRiched(void* ra) {
     return riched;
 }
 
-// Maps glyph indices back to characters via the font's cmap; unknown glyphs become 0xFFFF.
 // [keep] typed COM calls instead of raw vtable slots
 static bool DecodeRun(const DWRITE_GLYPH_RUN* run, std::wstring& S) {
     std::lock_guard<std::mutex> lk(g_synMutex);
@@ -8649,9 +16288,6 @@ static bool DecodeRun(const DWRITE_GLYPH_RUN* run, std::wstring& S) {
 }
 
 static D2D1_COLOR_F SynColor(bool dark, int k) {
-    // Palette: Mariana (dark) and Breakers (light). Hues and saturations are
-    // unchanged; brightness is nudged 1 point up in dark mode and down in light
-    // mode. String, comment and separator are what the schemes tint apart.
     static const int kD[][3] = {
         {0x00, 0x00, 0x00},
         {0xC9, 0x97, 0xC9},
@@ -8727,7 +16363,6 @@ static D2D1_COLOR_F SynColor(bool dark, int k) {
     return col;
 }
 
-// The visible, syntax-enabled editor on the calling thread, if any.
 static EditorCtx* CurrentEditor() {
     DWORD tid = GetCurrentThreadId();
     std::lock_guard<std::mutex> lk(g_mutex);
@@ -8738,7 +16373,6 @@ static EditorCtx* CurrentEditor() {
     return nullptr;
 }
 
-// Finds S (0xFFFF = wildcard) in a row, preferring the match closest to the estimated column.
 static LONG FindInRow(const EditorCtx* c, const SnapRow& r, const std::wstring& S, double estCol) {
     LONG n = (LONG)S.size();
     LONG end = std::min<LONG>(r.end, (LONG)c->docText.size());
@@ -8773,22 +16407,21 @@ static LONG FindInRow(const EditorCtx* c, const SnapRow& r, const std::wstring& 
     return best;
 }
 
-// Returns true if the run was drawn (in colored pieces) by us.
 static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run, void* brush,
                         DWRITE_MEASURING_MODE mode, GlyphFn orig) {
     EditorCtx* c = CurrentEditor();
     if (!c) return false;
+    if (!g_syntaxEnabled.load()) return false;
 
     std::wstring S;
     if (!DecodeRun(run, S)) return false;
     const LONG n = (LONG)S.size();
 
-    // Device-pixel position of the run's baseline origin.
     // [keep] typed COM calls instead of vtable slots 52 / 31
     auto* rt = static_cast<ID2D1RenderTarget*>(self);
     float dpiX = 96.f, dpiY = 96.f;
     rt->GetDpi(&dpiX, &dpiY);
-    D2D1_MATRIX_3X2_F mt = {1, 0, 0, 1, 0, 0};
+    D2D1_MATRIX_3X2_F mt = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->GetTransform(&mt);
     double scale = dpiX > 0 ? dpiX / 96.0 : 1.0;
     double xPx = (o.x * mt._11 + o.y * mt._21 + mt._31) * scale;
@@ -8800,7 +16433,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         c->offValid = true;
     }
 
-    // 1) Pick the row whose top best matches this baseline and verify the text.
     const std::vector<SnapRow>& rows = c->snap;
     double target = yPx - c->baseOff;
     int k = -1;
@@ -8835,7 +16467,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         trusted = (foundRow == k) || (matches == 1 && n >= 4);
     }
 
-    // 2) Fallback: search every measured row (also recovers from a bad offset).
     if (found < 0 && n >= 2) {
         int matches = 0;
         double bestD = 1e18;
@@ -8857,7 +16488,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     if (found < 0) return false;
     if (trusted) c->baseOff = yPx - rows[(size_t)foundRow].y;
 
-    // Leave selected text to the editor; the selection is read live (the editor repaints before our tick).
     DWORD selS = 0, selE = 0;
     SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selS, (LPARAM)&selE);
     if (selS != selE && found < (LONG)selE && found + n > (LONG)selS) return false;
@@ -8865,7 +16495,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         return false;
     }
 
-    // Anything to color in this run?
     bool any = false;
     for (LONG i = 0; i < n; i++)
         if (c->cls[(size_t)(found + i)] != kcDefault) {
@@ -8874,7 +16503,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         }
     if (!any) return false;
 
-    // Draw the run in segments of equal token class.
     ID2D1SolidColorBrush* brushes[kcCount] = {};  // [keep] typed (was void*)
     bool dark = c->dark;
     float x = o.x;
@@ -8925,14 +16553,11 @@ static void HandleGlyphRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* 
     orig(self, o, run, brush, mode);
 }
 
-// Indent guides (2/2): drawn into the render target right before EndDraw.
-
 using EndDrawFn = HRESULT(STDMETHODCALLTYPE*)(void*, D2D1_TAG*, D2D1_TAG*);
 
 constexpr COLORREF kGuideColorDark = RGB(0x46, 0x46, 0x46);
 constexpr COLORREF kGuideColorLight = RGB(0xD8, 0xD8, 0xD8);
 
-// The visible editor on this thread, if it is the only one.
 static EditorCtx* GuideEditor() {
     DWORD tid = GetCurrentThreadId();
     EditorCtx* found = nullptr;
@@ -8947,12 +16572,27 @@ static EditorCtx* GuideEditor() {
     return found;
 }
 
+static EditorCtx* MultiCaretEditor() {
+    DWORD tid = GetCurrentThreadId();
+    EditorCtx* found = nullptr;
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* c : g_editors) {
+        if (c->uiThread != tid || !c->shown || !IsWindow(c->edit) || !IsWindowVisible(c->edit))
+            continue;
+        if (c->mc.empty()) continue;
+        if (found) return nullptr;
+        found = c;
+    }
+    return found;
+}
+
 static thread_local bool tl_inGuide = false;
 
 static void DrawIndentGuides(void* self) {
     if (tl_inGuide || tl_inPreviewRich > 0) return;  // [keep] never draw guides over the preview pane
     EditorCtx* c = GuideEditor();
     if (!c) return;
+    if (!g_indentEnabled.load() || c->lang < 0) return;
     tl_inGuide = true;
     struct Reset {
         ~Reset() { tl_inGuide = false; }
@@ -8985,11 +16625,10 @@ static void DrawIndentGuides(void* self) {
     ID2D1SolidColorBrush* br = nullptr;
     if (FAILED(rt->CreateSolidColorBrush(col, &br)) || !br) return;
 
-    // Device pixels, identity transform, no anti-aliasing; state restored below.
-    D2D1_MATRIX_3X2_F oldT = {1, 0, 0, 1, 0, 0};
+    D2D1_MATRIX_3X2_F oldT = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->GetTransform(&oldT);
     D2D1_ANTIALIAS_MODE oldAA = rt->GetAntialiasMode();
-    const D2D1_MATRIX_3X2_F ident = {1, 0, 0, 1, 0, 0};
+    const D2D1_MATRIX_3X2_F ident = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->SetTransform(&ident);
     rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
 
@@ -9028,6 +16667,90 @@ static void DrawIndentGuides(void* self) {
     br->Release();
 }
 
+static void DrawMultiCarets(void* self) {
+    EditorCtx* c = MultiCaretEditor();
+    if (!c) return;
+    static thread_local bool inMc = false;
+    if (inMc) return;
+    inMc = true;
+    struct Reset { ~Reset() { inMc = false; } } reset;
+
+    HWND e = c->edit;
+    RECT cl{};
+    GetClientRect(e, &cl);
+    if (cl.right <= 0 || cl.bottom <= 0) return;
+
+    auto* rt = static_cast<ID2D1RenderTarget*>(self);
+    float dpiX = 96.f, dpiY = 96.f;
+    rt->GetDpi(&dpiX, &dpiY);
+    if (dpiX <= 0.f || dpiY <= 0.f) return;
+    const double sx = 96.0 / dpiX, sy = 96.0 / dpiY;
+
+    const int dpi = (int)GetDpiForWindow(e);
+    const int cw = dpi > 120 ? 2 : 1;
+    const int fallback = c->fontPx > 0 ? c->fontPx : 16;
+    const LONG lines = (LONG)SendMessageW(e, EM_GETLINECOUNT, 0, 0);
+
+    if (!c->mcBlinkOn) return;
+
+    std::vector<LONG> positions = c->mc;
+    {
+        CHARRANGE cr{};
+        SendMessageW(e, EM_EXGETSEL, 0, (LPARAM)&cr);
+        if (cr.cpMin == cr.cpMax) {
+            bool dup = false;
+            for (LONG pp : positions) if (pp == cr.cpMax) { dup = true; break; }
+            if (!dup) positions.push_back(cr.cpMax);
+        }
+    }
+
+    COLORREF cref = c->textColorKnown ? c->textColor : GetSysColor(COLOR_WINDOWTEXT);
+    D2D1_COLOR_F col;
+    col.r = GetRValue(cref) / 255.0f;
+    col.g = GetGValue(cref) / 255.0f;
+    col.b = GetBValue(cref) / 255.0f;
+    col.a = 1.0f;
+    ID2D1SolidColorBrush* br = nullptr;
+    if (FAILED(rt->CreateSolidColorBrush(col, &br)) || !br) return;
+
+    D2D1_MATRIX_3X2_F oldT = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
+    rt->GetTransform(&oldT);
+    D2D1_ANTIALIAS_MODE oldAA = rt->GetAntialiasMode();
+    const D2D1_MATRIX_3X2_F ident = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
+    rt->SetTransform(&ident);
+    rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+
+    for (LONG p : positions) {
+        POINT pt{};
+        if (!PosFromChar(e, p, &pt)) continue;
+        if (pt.x < 0 || pt.y < 0 || pt.x >= cl.right || pt.y >= cl.bottom) continue;
+        int hgt = 0;
+        const LONG line = (LONG)SendMessageW(e, EM_LINEFROMCHAR, p, 0);
+        if (line >= 0) {
+            POINT q{};
+            LONG probe = -1;
+            bool below = false;
+            if (line + 1 < lines) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line + 1, 0);
+                below = true;
+            } else if (line > 0) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line - 1, 0);
+            }
+            if (probe >= 0 && PosFromChar(e, probe, &q)) hgt = below ? q.y - pt.y : pt.y - q.y;
+        }
+        if (hgt <= 0 || hgt > fallback * 4) hgt = fallback;
+        if (pt.y + hgt > cl.bottom) hgt = cl.bottom - pt.y;
+        if (hgt <= 0) continue;
+        D2D1_RECT_F r = {(float)(pt.x * sx), (float)(pt.y * sy),
+                         (float)((pt.x + cw) * sx), (float)((pt.y + hgt) * sy)};
+        rt->FillRectangle(&r, br);
+    }
+
+    rt->SetAntialiasMode(oldAA);
+    rt->SetTransform(&oldT);
+    br->Release();
+}
+
 static std::vector<void*> g_hooked;
 
 static void HookSlot(void** vtbl, int slot, void* hook, void** orig) {
@@ -9037,7 +16760,6 @@ static void HookSlot(void** vtbl, int slot, void* hook, void** orig) {
     if (Wh_SetFunctionHook(target, hook, orig)) g_hooked.push_back(target);
 }
 
-// One instantiation per render-target class (each has its own original).
 template <int V>
 struct GlyphHook {
     static inline GlyphFn orig = nullptr;
@@ -9048,7 +16770,10 @@ struct GlyphHook {
     }
     static HRESULT STDMETHODCALLTYPE endHook(void* self, D2D1_TAG* t1, D2D1_TAG* t2) {
         void* ra = __builtin_return_address(0);
-        if (self && !g_unloading.load() && CallerIsRiched(ra)) DrawIndentGuides(self);
+        if (self && !g_unloading.load() && CallerIsRiched(ra)) {
+            DrawIndentGuides(self);
+            DrawMultiCarets(self);
+        }
         return origEnd(self, t1, t2);
     }
     static void Install(void* comObject) {
@@ -9058,7 +16783,6 @@ struct GlyphHook {
     }
 };
 
-// Create throw-away render targets just to read their vtables; the code is shared by every real instance.
 static void InstallD2DHooks() {
     // [keep] load from System32 only (not KnownDLLs, so a local copy could win)
     HMODULE d2d = LoadLibraryExW(L"d2d1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -9084,7 +16808,6 @@ static void InstallD2DHooks() {
     rp.usage = D2D1_RENDER_TARGET_USAGE_NONE;
     rp.minLevel = D2D1_FEATURE_LEVEL_DEFAULT;
 
-    // 0: ID2D1DeviceContext (most likely for a GPU-composed control)
     HMODULE d3d = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);  // [keep] System32 only
     using D3D11CreateDevice_t = HRESULT(WINAPI*)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT,
                                                  const D3D_FEATURE_LEVEL*, UINT, UINT,
@@ -9118,7 +16841,6 @@ static void InstallD2DHooks() {
             dxgi->Release();
         }
 
-        // 3: DXGI-surface render target
         D3D11_TEXTURE2D_DESC td{};
         td.Width = td.Height = 16;
         td.MipLevels = td.ArraySize = 1;
@@ -9142,14 +16864,12 @@ static void InstallD2DHooks() {
         dev->Release();
     }
 
-    // 1: DC render target
     ID2D1DCRenderTarget* dc = nullptr;
     if (SUCCEEDED(f1->CreateDCRenderTarget(&rp, &dc)) && dc) {
         GlyphHook<1>::Install(dc);
         dc->Release();
     }
 
-    // 2: HWND render target (needs a throw-away window)
     HWND tmp = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 16, 16, HWND_MESSAGE, nullptr, nullptr,
                                nullptr);
     if (tmp) {
@@ -9167,8 +16887,6 @@ static void InstallD2DHooks() {
     f1->Release();
 }
 
-// Hooks / entry points
-
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 
@@ -9178,8 +16896,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
     HWND hwnd = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst,
                                          param);
     if (hwnd && cls && !IS_INTRESOURCE(cls) && !g_unloading.load()) {
-        if (!(style & WS_CHILD) && _wcsicmp(cls, L"Notepad") == 0)
+        if (!(style & WS_CHILD) && _wcsicmp(cls, L"Notepad") == 0) {
+            SetPropW(hwnd, kPropNewTop, (HANDLE)1);
             AttachTop(hwnd);
+        }
         else if ((style & WS_CHILD) && IsRichEditName(cls))
             AttachEditor(hwnd);
     }
@@ -9187,28 +16907,69 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 }
 
 static void LoadSettings() {
-    // [keep] StringSetting RAII helper; no NULL checks needed
-    int v = 0;
+    g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
+    g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
     {
-        auto st = WindhawkUtils::StringSetting::make(L"lineNumberSettings.HighlightStyle");
-        if (wcscmp(st.get(), L"underline") == 0) v = 1;
-        else if (wcscmp(st.get(), L"bold") == 0) v = 2;
-        else if (wcscmp(st.get(), L"both") == 0) v = 3;
-    }
-    g_highlightStyle = v;
-    g_mmOnlyScroll = Wh_GetIntSetting(L"minimapSettings.MinimapOnlyWithScrollbar") != 0;
+        bool r = SettingOn(L"PreviewSettings.HtmlRemoteContent");
+        if (g_wv2Remote.exchange(r) != r) g_wv2RemoteEpoch++;  // [keep] open HTML previews rebuild on change
+    }  // [keep] remote content and scripts are opt-in
+    g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
+    g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
+    int hs = Wh_GetIntValue(L"HighlightStyle", 0);
+    if (hs < 0 || hs > 3) hs = 0;
+    g_highlightStyle = hs;
+    g_mmOnlyScroll = Wh_GetIntValue(L"MinimapOnlyWithScrollbar", 0) != 0;
+    g_indentEnabled = Wh_GetIntValue(L"IndentGuides", 1) != 0;
+    g_markersEnabled = Wh_GetIntValue(L"Markers", 1) != 0;
+    g_mmClickLine = Wh_GetIntValue(L"MinimapClickLine", 1) != 0;
+    g_mmBeforePreview = Wh_GetIntValue(L"MinimapBeforePreview", 1) != 0;
+    g_dfFollow = Wh_GetIntValue(L"DiffFollow", 1) != 0;
+    g_dfDiffOnly = Wh_GetIntValue(L"DiffOnly", 0) != 0;
+    g_sbShown = Wh_GetIntValue(L"StatusShow", kSbAll) & kSbAll;
+    g_sbPro = Wh_GetIntValue(L"StatusProShow", 0) & kSbProAll;
+    g_folderEnabled = Wh_GetIntValue(L"FolderTreeVisible", 0) != 0;
+    g_folderWidth = std::clamp(Wh_GetIntValue(L"FolderTreeWidth", 220), 140, 600);
+    std::vector<WCHAR> buf(32768);
+    size_t n = Wh_GetStringValue(L"FolderTreeRoot", buf.data(), buf.size());
+    std::wstring root(buf.data(), n);
+    if (root.empty()) g_folderEnabled = false;
+    FolderRootSet(root);
+}
 
-    auto cb = WindhawkUtils::StringSetting::make(L"minimapSettings.ClickBehavior");
-    g_mmClickLine = wcscmp(cb.get(), L"proportional") != 0;
+static EditorCtx* EditorForWindow(HWND w) {
+    for (int i = 0; i < 8 && w; i++) {
+        if (auto* c = (EditorCtx*)GetPropW(w, kPropEditor)) return c;
+        w = GetParent(w);
+    }
+    return nullptr;
+}
+
+// [keep] only act when this thread's focus is the editor (no foreground/child-enum fallback, same process only)
+static EditorCtx* EditorForFocus() {
+    return EditorForWindow(GetFocus());
+}
+
+static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION && !g_unloading.load() && !(lParam & 0x80000000)) {
+        if (auto* c = EditorForFocus()) {
+            if (ScHandleKey(c, (UINT)wParam)) return 1;
+            if ((GetKeyState(VK_CONTROL) & 0x8000) && (wParam == 'Z' || wParam == 'Y'))
+                c->undoAt = GetTickCount64();
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
 BOOL Wh_ModInit() {
     InstallD2DHooks();
     LoadSettings();
+    LoadShortcuts();
     g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
     g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
-    g_previewEnabled = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+    g_syntaxEnabled = Wh_GetIntValue(L"SyntaxEnabled", 1) != 0;
+    LoadPaneFlags();
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    g_xamlMsg = RegisterWindowMessageW(L"Windhawk_XamlSync_" WH_MOD_ID);
 
     // [keep] register classes with the mod's module and remember success; falls back to the exe's handle
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -9239,6 +17000,27 @@ BOOL Wh_ModInit() {
     pc.lpszClassName = kPreviewClass;
     g_previewClassOk = RegisterClassW(&pc) != 0;
 
+    WNDCLASSW fc{};
+    fc.lpfnWndProc = FolderProc;
+    fc.hInstance = g_hInst;
+    fc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    fc.lpszClassName = kFolderClass;
+    g_folderClassOk = RegisterClassW(&fc) != 0;
+
+    WNDCLASSW dc{};
+    dc.lpfnWndProc = DiffProc;
+    dc.hInstance = g_hInst;
+    dc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    dc.lpszClassName = kDiffClass;
+    g_diffClassOk = RegisterClassW(&dc) != 0;
+
+    WNDCLASSW dm{};
+    dm.lpfnWndProc = DiffMmProc;
+    dm.hInstance = g_hInst;
+    dm.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    dm.lpszClassName = kDiffMmClass;
+    g_diffMmClassOk = RegisterClassW(&dm) != 0;
+
     // [keep] typed SetFunctionHook instead of void* casts
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
@@ -9258,17 +17040,17 @@ static BOOL CALLBACK EnumTopProc(HWND h, LPARAM) {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    LoadShortcuts();
     g_themeEpoch++;
 }
 
-// Mod loaded into an already-running Notepad: attach to existing windows.
 void Wh_ModAfterInit() {
     EnumWindows(EnumTopProc, 0);
 }
 
-// Full teardown: restore margins, styles, menu, window procs; free GDI objects.
 void Wh_ModUninit() {
     g_unloading = true;
+    RemoveKbHooks(0);  // [keep] unhook every per-thread hook
     {
         std::lock_guard<std::mutex> lk(g_synMutex);
         for (FaceMap* f : g_faces) {
@@ -9304,8 +17086,19 @@ void Wh_ModUninit() {
                 },
                 h);
     }
+    // [keep] wait (bounded) for WebView2 to release our COM objects, then free the loaders
+    for (int i = 0; i < 12000 && g_wv2Live.load() > 0; i++) Sleep(10);
+    {
+        std::lock_guard<std::mutex> lk(g_wv2LoaderMu);
+        for (HMODULE m : g_wv2Loaders) FreeLibrary(m);
+        g_wv2Loaders.clear();
+    }
+    xu::Shutdown();
     // [keep] unregister only the classes this instance registered, with the same module handle
     if (g_gutterClassOk.load()) UnregisterClassW(kGutterClass, g_hInst);
     if (g_minimapClassOk.load()) UnregisterClassW(kMinimapClass, g_hInst);
     if (g_previewClassOk.load()) UnregisterClassW(kPreviewClass, g_hInst);
+    if (g_folderClassOk.load()) UnregisterClassW(kFolderClass, g_hInst);
+    if (g_diffClassOk.load()) UnregisterClassW(kDiffClass, g_hInst);
+    if (g_diffMmClassOk.load()) UnregisterClassW(kDiffMmClass, g_hInst);
 }
