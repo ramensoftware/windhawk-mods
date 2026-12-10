@@ -120,7 +120,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - backgroundColor: ""
     $name: Background color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Leave empty to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override."
+    $description: 'Leave empty or enter "accent" to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override.'
   - borderThickness: 0
     $name: Border thickness
     #! $hideIf: {placementTarget: "off"}
@@ -128,11 +128,11 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - borderColor: "#FFFFFF"
     $name: Border color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Used when Border thickness is above 0. Use #RRGGBB or #AARRGGBB."
+    $description: 'Used when Border thickness is above 0. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color.'
   - textColor: ""
     $name: Text color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Leave empty to pick black or white for contrast with the background. Use #RRGGBB or #AARRGGBB to override."
+    $description: 'Leave empty to pick black or white for contrast with the background. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color to override.'
   - fontFamily: "Segoe UI"
     $name: Font family
     #! $hideIf: {placementTarget: "off"}
@@ -203,7 +203,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $name: Inactive marker opacity
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
-    $description: Opacity percentage for non-active markers in workspace markers mode. 100 matches the active marker, lower values make inactive markers dimmer. Not used with a custom inactive marker color.
+    $description: 'Opacity percentage for non-active markers in workspace markers mode. 100 matches the active marker, lower values make inactive markers dimmer. Not used when Inactive marker color is a #RRGGBB or #AARRGGBB value.'
     #! $min: 0
     #! $max: 100
   - activeIndicatorColor: ""
@@ -211,14 +211,14 @@ Try setting the target if a Windows update causes the indicator to disappear.
     #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for number mode and the active workspace marker. Use
-      #RRGGBB or #AARRGGBB. Leave empty to inherit the taskbar text color.
+      #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color.
   - inactiveMarkerColor: ""
     $name: Inactive marker color
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
     $description: >-
-      Optional custom color for inactive workspace markers. Use #RRGGBB or
-      #AARRGGBB. Leave empty to use the opacity above.
+      Optional custom color for inactive workspace markers. Use #RRGGBB,
+      #AARRGGBB, or "accent" for the Windows accent color.
   - numberingFormat: roman
     $name: Numbering format
     #! $showIf: {indicatorMode: [number, desktopName]}
@@ -244,11 +244,21 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - indicatorSize: normal
     $name: Indicator size
     #! $hideIf: {placementTarget: "off"}
-    $description: Relative font size for the desktop indicator in all modes.
+    $description: >-
+      Font size for the desktop indicator in all modes. Smaller, Normal, and
+      Larger scale the taskbar text size. Custom uses Indicator font size.
     $options:
       - smaller: Smaller
       - normal: Normal
       - larger: Larger
+      - custom: Custom
+  - indicatorFontSize: 12
+    $name: Indicator font size
+    #! $showIf: {indicatorSize: custom}
+    #! $hideIf: {placementTarget: "off"}
+    $description: Font size for the desktop indicator.
+    #! $min: 6
+    #! $max: 28
   - indicatorCharacterSpacing: 1
     $name: Indicator character spacing
     #! $hideIf: {placementTarget: "off"}
@@ -451,6 +461,7 @@ enum class IndicatorSize {
     Smaller,
     Normal,
     Larger,
+    Custom,
 };
 
 constexpr wchar_t kDefaultMarkerSymbol[] = L"\u2503";
@@ -478,6 +489,7 @@ struct ModSettings {
     int inactiveMarkerOpacity = 35;
     IndicatorWeight indicatorWeight = IndicatorWeight::Bold;
     IndicatorSize indicatorSize = IndicatorSize::Normal;
+    int indicatorFontSize = 12;
 };
 
 enum class BadgeDisplayMode {
@@ -493,11 +505,13 @@ struct BadgeSettings {
     int borderThickness;
     std::optional<winrt::Windows::UI::Color> background;
     winrt::Windows::UI::Color border;
+    bool borderAccent;
     HorizontalAlignment numberHorizontal;
     VerticalAlignment numberVertical;
     int numberOffsetX;
     int numberOffsetY;
     std::optional<winrt::Windows::UI::Color> textColor;
+    bool textAccent;
     std::wstring fontFamily;
     int fontSize;
     FontWeight fontWeight;
@@ -512,6 +526,7 @@ struct BadgeVisualState {
     ViewManagement::UISettings systemColors{nullptr};
     winrt::Windows::UI::Color background{};
     winrt::Windows::UI::Color foreground{};
+    winrt::Windows::UI::Color border{};
 };
 
 constexpr wchar_t kClockIndicatorName[] = L"WindhawkVirtualDesktopIndicatorClockTextBlock";
@@ -782,6 +797,28 @@ bool TryParseColorString(const std::wstring& value,
     return true;
 }
 
+bool IsAccentColorString(std::wstring_view value) {
+    while (!value.empty() && iswspace(value.front())) value.remove_prefix(1);
+    while (!value.empty() && iswspace(value.back())) value.remove_suffix(1);
+    return value.size() == 6 && _wcsnicmp(value.data(), L"accent", 6) == 0;
+}
+
+// The accent shade Windows uses for marks drawn directly on the taskbar.
+bool TryGetTaskbarAccentColor(bool dark, winrt::Windows::UI::Color* color) {
+    try {
+        *color = ViewManagement::UISettings().GetColorValue(
+            dark ? ViewManagement::UIColorType::AccentLight2 : ViewManagement::UIColorType::AccentDark1);
+        return true;
+    } catch (winrt::hresult_error const&) {
+        return false;
+    }
+}
+
+bool TryResolveColorString(const std::wstring& value, bool dark, winrt::Windows::UI::Color* color) {
+    if (IsAccentColorString(value)) return TryGetTaskbarAccentColor(dark, color);
+    return TryParseColorString(value, color);
+}
+
 std::wstring ApplyIndicatorCharacterSpacing(const std::wstring& text, int spacing) {
     spacing = std::max(spacing, 0);
     if (spacing == 0 || text.size() < 2) {
@@ -874,6 +911,8 @@ double GetConfiguredIndicatorFontSize(double baseFontSize) {
             return baseFontSize * 0.9;
         case IndicatorSize::Larger:
             return baseFontSize * 1.15;
+        case IndicatorSize::Custom:
+            return g_settings.indicatorFontSize;
         case IndicatorSize::Normal:
         default:
             return baseFontSize;
@@ -1366,12 +1405,14 @@ void LoadBadgeSettings() {
         .borderThickness = std::clamp(Wh_GetIntSetting(L"Badge.borderThickness"), 0, 6),
         .background = readColor(L"Badge.backgroundColor"),
         .border = readColor(L"Badge.borderColor").value_or(winrt::Windows::UI::Color{255, 255, 255, 255}),
+        .borderAccent = IsAccentColorString(readString(L"Badge.borderColor")),
         .numberHorizontal = position.ends_with(L"Right") ? HorizontalAlignment::Right
                                                          : HorizontalAlignment::Left,
         .numberVertical = position.starts_with(L"bottom") ? VerticalAlignment::Bottom : VerticalAlignment::Top,
         .numberOffsetX = Wh_GetIntSetting(L"Badge.offsetX"),
         .numberOffsetY = Wh_GetIntSetting(L"Badge.offsetY"),
         .textColor = readColor(L"Badge.textColor"),
+        .textAccent = IsAccentColorString(readString(L"Badge.textColor")),
         .fontFamily = fontFamily.empty() ? L"Segoe UI" : std::move(fontFamily),
         .fontSize = std::clamp(Wh_GetIntSetting(L"Badge.fontSize"), 6, 40),
         .fontWeight = fontWeight == L"normal" ? FontWeights::Normal()
@@ -1432,9 +1473,12 @@ void LoadSettings() {
         g_settings.indicatorSize = IndicatorSize::Smaller;
     } else if (wcscmp(indicatorSize.get(), L"larger") == 0) {
         g_settings.indicatorSize = IndicatorSize::Larger;
+    } else if (wcscmp(indicatorSize.get(), L"custom") == 0) {
+        g_settings.indicatorSize = IndicatorSize::Custom;
     } else {
         g_settings.indicatorSize = IndicatorSize::Normal;
     }
+    g_settings.indicatorFontSize = std::clamp(Wh_GetIntSetting(L"Markers.indicatorFontSize"), 6, 28);
 
     g_settings.padding = {
         std::clamp(Wh_GetIntSetting(L"Markers.nearPadding"), -96, 96),
@@ -2073,9 +2117,9 @@ IndicatorLayout BuildIndicatorLayout(const Controls::TextBlock& source,
     return layout;
 }
 
-Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue) {
+Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue, bool dark) {
     winrt::Windows::UI::Color color{};
-    if (!TryParseColorString(colorValue, &color)) {
+    if (!TryResolveColorString(colorValue, dark, &color)) {
         return nullptr;
     }
 
@@ -2085,13 +2129,18 @@ Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue) {
 Media::Brush CreateDimmedIndicatorBrush(Controls::TextBlock targetTextBlock) {
     winrt::Windows::UI::Color color{255, 255, 255, 255};
 
-    if (TryParseColorString(g_settings.inactiveMarkerColor, &color)) {
-        return Media::SolidColorBrush(color);
-    }
+    // An accent inactive color is dimmed like the inherited text color; hex colors are used as typed.
+    const bool accent = IsAccentColorString(g_settings.inactiveMarkerColor) &&
+        TryGetTaskbarAccentColor(targetTextBlock.ActualTheme() == ElementTheme::Dark, &color);
+    if (!accent) {
+        if (TryParseColorString(g_settings.inactiveMarkerColor, &color)) {
+            return Media::SolidColorBrush(color);
+        }
 
-    auto solidBrush = targetTextBlock.Foreground().try_as<Media::SolidColorBrush>();
-    if (solidBrush) {
-        color = solidBrush.Color();
+        auto solidBrush = targetTextBlock.Foreground().try_as<Media::SolidColorBrush>();
+        if (solidBrush) {
+            color = solidBrush.Color();
+        }
     }
 
     color.A = static_cast<BYTE>((color.A * std::clamp(
@@ -2105,7 +2154,8 @@ void SetIndicatorTextBlockContent(Controls::TextBlock targetTextBlock,
     auto inlines = targetTextBlock.Inlines();
     inlines.Clear();
 
-    const auto indicatorBrush = CreateConfiguredIndicatorBrush(g_settings.activeIndicatorColor);
+    const auto indicatorBrush = CreateConfiguredIndicatorBrush(
+        g_settings.activeIndicatorColor, targetTextBlock.ActualTheme() == ElementTheme::Dark);
     const auto dimmedBrush = CreateDimmedIndicatorBrush(targetTextBlock);
     const auto fontWeight = GetConfiguredIndicatorFontWeight();
     const auto fontSize = GetConfiguredIndicatorFontSize(targetTextBlock.FontSize()) * fontScale;
@@ -2209,7 +2259,7 @@ void RenderDesktopBadge(const Controls::Border& badge,
         badge.MinWidth(settings.size);
         badge.Padding(Thickness{2, 0, 2, 0});
         badge.CornerRadius(CornerRadius{radius, radius, radius, radius});
-        badge.BorderBrush(thickness > 0 ? Media::SolidColorBrush(settings.border) : nullptr);
+        if (thickness <= 0) badge.BorderBrush(nullptr);
         badge.BorderThickness(Thickness{thickness, thickness, thickness, thickness});
 
         Controls::TextBlock text;
@@ -2226,7 +2276,7 @@ void RenderDesktopBadge(const Controls::Border& badge,
     }
 
     auto text = badge.Child().as<Controls::TextBlock>();
-    if (settingsChanged || !settings.background || !settings.textColor) {
+    if (settingsChanged || !settings.background || !settings.textColor || settings.borderAccent) {
         using winrt::Windows::UI::Color;
         const bool dark = badge.ActualTheme() == ElementTheme::Dark;
         auto background = settings.background.value_or(Color{255, 2, 83, 160});
@@ -2241,7 +2291,8 @@ void RenderDesktopBadge(const Controls::Border& badge,
         }
 
         auto foreground = settings.textColor.value_or(Color{255, 255, 255, 255});
-        if (!settings.textColor) {
+        const bool accentText = settings.textAccent && TryGetTaskbarAccentColor(dark, &foreground);
+        if (!settings.textColor && !accentText) {
             const double alpha = background.A / 255.0;
             // For translucent overrides, estimate the surface behind the badge
             // using the taskbar theme before comparing black and white contrast.
@@ -2264,6 +2315,14 @@ void RenderDesktopBadge(const Controls::Border& badge,
         if (settingsChanged || foreground != state.foreground) {
             text.Foreground(Media::SolidColorBrush(foreground));
             state.foreground = foreground;
+        }
+        if (settings.borderThickness > 0) {
+            auto border = settings.border;
+            if (settings.borderAccent) TryGetTaskbarAccentColor(dark, &border);
+            if (settingsChanged || border != state.border) {
+                badge.BorderBrush(Media::SolidColorBrush(border));
+                state.border = border;
+            }
         }
     }
     auto formatNumber = [&](int number) {
