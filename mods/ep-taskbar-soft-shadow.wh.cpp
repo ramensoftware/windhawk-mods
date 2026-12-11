@@ -198,6 +198,7 @@ BeginBufferedPaint_t g_beginBufferedPaintOrig = nullptr;
 EndBufferedPaint_t g_endBufferedPaintOrig = nullptr;
 BeginPaint_t g_beginPaintOrig = nullptr;
 EndPaint_t g_endPaintOrig = nullptr;
+SetWindowCompositionAttribute_t g_setWca = nullptr;
 SetWindowCompositionAttribute_t g_setWcaOrig = nullptr;
 LoadLibraryExW_t g_loadLibraryExWOrig = nullptr;
 
@@ -834,12 +835,12 @@ void RestoreTaskbarAccentToHwnd(HWND hWnd) {
     }
     ReleaseSRWLockShared(&g_accentLock);
 
-    if (hasSaved && g_setWcaOrig) {
+    if (hasSaved && g_setWca) {
         WINDOWCOMPOSITIONATTRIBDATA data{};
         data.Attrib = WCA_ACCENT_POLICY;
         data.pvData = &saved;
         data.cbData = sizeof(saved);
-        g_setWcaOrig(hWnd, &data);
+        g_setWca(hWnd, &data);
     } else {
         SendMessageTimeoutW(hWnd, WM_THEMECHANGED, 0, 0, SMTO_ABORTIFHUNG, 200,
                             nullptr);
@@ -1475,6 +1476,7 @@ BOOL Wh_ModInit() {
                                            &g_drawIconExOrig);
         }
         if (pSetWca) {
+            g_setWca = pSetWca;
             WindhawkUtils::SetFunctionHook(
                 pSetWca, SetWindowCompositionAttribute_Hook, &g_setWcaOrig);
         }
