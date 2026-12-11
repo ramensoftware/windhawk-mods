@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.5.1
+// @version         0.5.2
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -119,7 +119,9 @@ over a window that runs as administrator).
   $name: Excluded programs
   $description: >-
     Executable names (for example game.exe, not case sensitive). While one of these
-    programs is the foreground window, the cursors are never swapped.
+    programs is the foreground window, the cursors are never swapped. Store apps run in
+    ApplicationFrameHost.exe, so their own exe names do not match; that name excludes
+    all of them.
 */
 // ==/WindhawkModSettings==
 
@@ -572,22 +574,33 @@ bool IsFullscreenWindow(HWND window) {
 
 // True if swapping now would cost frame time for nothing: an excluded program is in front,
 // or (each with its own setting) the cursor is hidden or the foreground window is fullscreen.
+bool IsExcludedProcess(HWND window) {
+    std::vector<std::wstring> excluded;
+    {
+        std::lock_guard<std::mutex> lock(g_excludedMutex);
+        excluded = g_excluded;
+    }
+    if (excluded.empty()) {
+        return false;  // Nothing to compare: skip the process query.
+    }
+    const std::wstring name = ProcessNameOfWindow(window);
+    for (const std::wstring& entry : excluded) {
+        if (!name.empty() && _wcsicmp(name.c_str(), entry.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ShouldSkipSwap() {
     HWND foreground = GetForegroundWindow();
-    if (foreground) {
-        const std::wstring name = ProcessNameOfWindow(foreground);
-        if (!name.empty()) {
-            std::lock_guard<std::mutex> lock(g_excludedMutex);
-            for (const std::wstring& excluded : g_excluded) {
-                if (_wcsicmp(name.c_str(), excluded.c_str()) == 0) {
-                    return true;
-                }
-            }
-        }
+    if (foreground && IsExcludedProcess(foreground)) {
+        return true;
     }
     if (g_skipHiddenCursor) {
         CURSORINFO cursor{sizeof(cursor)};
-        if (GetCursorInfo(&cursor) && !(cursor.flags & CURSOR_SHOWING)) {
+        // Hidden by ShowCursor (not showing) or by SetCursor(nullptr) (no cursor).
+        if (GetCursorInfo(&cursor) && (!(cursor.flags & CURSOR_SHOWING) || !cursor.hCursor)) {
             return true;
         }
     }
