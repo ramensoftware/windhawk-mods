@@ -836,6 +836,8 @@ std::wstring g_whInstantId;    // Wallhaven download the radial close waits for
 bool g_radCover = false;       // this apply is a radial close of an image
 std::atomic<bool> g_radCoverUp{false};  // its new picture is on screen
 std::atomic<unsigned> g_carouselGeneration{0};
+std::atomic<bool> g_dialogPending{false};  // a file dialog is opening / open
+int g_dialogMonitor = 0;                   // (main thread only)
 // Ink look (percent), read by the transition threads.
 std::atomic<int> g_inkLine{60};
 std::atomic<int> g_inkGlow{50};
@@ -16519,13 +16521,18 @@ static int DesktopFocusState(std::wstring* clsOut = nullptr) {
     if (VwIsShellWindow(fg)) {  // start menu, tray overflow, the picker's own leftovers...
         return 1;
     }
-    // A ghost (cloaked / hidden / our own / tool window) counts as "nothing
-    // is focused", so the desktop gets the focus instead.
     HWND root = GetAncestor(fg, GA_ROOT);
-    if (!VwIsRealAppWindow(root ? root : fg)) {
-        return 0;
+    if (!root) {
+        root = fg;
     }
-    return 2;
+    DWORD cloaked = 0;
+    if (!IsWindowVisible(root) ||
+        (SUCCEEDED(DwmGetWindowAttribute(root, DWMWA_CLOAKED, &cloaked,
+                                         sizeof(cloaked))) &&
+         cloaked)) {
+        return 0;  // a ghost: nothing really has the focus
+    }
+    return 2;  // any visible window, this mod's own dialogs included
 }
 
 static void FocusDesktop() {
@@ -16560,7 +16567,7 @@ DWORD WINAPI WePlayThread(LPVOID parameter) {
         while (!g_unloading && NowSeconds() - t0 < 4.0) {
             std::wstring cls;
             int state = DesktopFocusState(&cls);
-            if (state == 0) {
+            if (state == 0 && !g_dialogPending) {
                 FocusDesktop();  // a real focus change for WE and komorebi
                 if (!nap(120)) break;
                 state = DesktopFocusState(&cls);
@@ -17093,6 +17100,9 @@ void CarApply(bool chooseSubject = false) {
         const WhItem whItem = g_car.whItems[applyIndex];
         const std::wstring whLocal = WhLocalPath(whItem);
         const bool whSubject = UsesSubject(CarTransition());
+        if (whSubject && chooseSubject) {
+            g_dialogPending = true;
+        }
         ClosePanel();
         if (whSubject && chooseSubject) {
             g_pendingWallpaper = whLocal;
@@ -17114,6 +17124,7 @@ void CarApply(bool chooseSubject = false) {
         }
         if (chooseSubject) {
             // (The file dialog takes the focus: the picker closes first.)
+            g_dialogPending = true;
             ClosePanel();
             g_pendingWallpaper = path;
             g_pendingWeJson = weJson;
@@ -18035,6 +18046,7 @@ void FoRemove(int i) {
 void FoAddFolder() {
     HWND picker = g_car.hwnd;
     FoClose();
+    g_dialogPending = true;
     if (picker) {
         DestroyWindow(picker);
     }
@@ -18521,6 +18533,9 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                         if (ci >= 0 && ci < (int)C.jsons.size()) {
                             g_pendingThumbJson = C.jsons[ci];
                             const bool reset = GetKeyState(VK_SHIFT) < 0;
+                            if (!reset) {
+                                g_dialogPending = true;
+                            }
                             DestroyWindow(hwnd);
                             PostMessage(g_hwnd, WM_APP_WETHUMB, reset ? 1 : 0,
                                         0);
@@ -18529,6 +18544,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     break;
                 }
                 case 'F':
+                    g_dialogPending = true;
                     DestroyWindow(hwnd);
                     PostMessage(g_hwnd, WM_APP_PICKFOLDER, 0, 0);
                     break;
@@ -18786,7 +18802,10 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             C.canvas.Destroy();
             g_car = CarouselState();
             TrimMemory();
-            WePlayAfterPicker(closedMonitor);
+            g_dialogMonitor = closedMonitor;
+            if (!g_dialogPending) {
+                WePlayAfterPicker(closedMonitor);
+            }
             return 0;
         }
     }
@@ -19279,6 +19298,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             return 0;
         case WM_APP_PICKFOLDER: {
             const std::wstring folder = PickFolder(hwnd);
+            g_dialogPending = false;
             if (!folder.empty()) {
                 // Remember it, and the one we are leaving, for the Tab list.
                 if (!g_cfg.folder.empty()) {
@@ -19293,6 +19313,9 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                     OpenPanel();
                 }
             }
+            if (!g_car.hwnd) {
+                WePlayAfterPicker(g_dialogMonitor);
+            }
             return 0;
         }
         case WM_APP_PICKSUBJECT: {
@@ -19304,6 +19327,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                 return 0;
             }
             const std::wstring subject = PickSubject(hwnd);
+            g_dialogPending = false;
             if (!subject.empty()) {
                 UserSetString(InkSubjectKey(wallpaper).c_str(),
                                   subject.c_str());
@@ -19314,6 +19338,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             } else {
                 RequestWallpaper(wallpaper, subject, pendingWe);
             }
+            WePlayAfterPicker(g_dialogMonitor);
             return 0;
         }
         case WM_APP_WETHUMB: {
@@ -19333,6 +19358,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                     g_weThumbCache[json] = image;
                 }
             }
+            g_dialogPending = false;
             // Back to the picker, on the same wallpaper.
             g_openAtWeJson = json;
             OpenPanel();
