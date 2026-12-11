@@ -2,58 +2,24 @@
 // @id              overhaulded-alt-tab
 // @name            OverhauldedWin Alt+Tab
 // @description     Replaces the boring Windows Alt+Tab with a modern and elegant window switcher.
-// @version         1.3.2
+// @version         1.3.3
 // @author          IMiloDev
 // @github          https://github.com/IMiloDev
 // @homepage        https://github.com/IMiloDev/OverhauldedWin
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -lshell32 -lgdi32 -ladvapi32
+// @compilerOptions -lshell32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -lruntimeobject -lcoremessaging
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
 # Overhaulded Task Switcher  
 
 A modern, fluid and highly visual replacement for the native Windows Alt+Tab experience.
- 
+  
 Built from scratch in native C++ as a project to explore Windows APIs, graphics, animation systems and desktop customization. You can also see the original [GITHUB REPOSITORY](https://github.com/IMiloDev/OverhauldedWin) to send me issues.
 
-## Screenshot
-### Carousel
+## Screenshot 
 ![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/task-manager.png)
-
-### Grid
-![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/grid.png)
-
-## Features
-
-- Modern horizontal task switcher interface
-- App grouping by application/process
-- Real DWM window previews
-- Dynamic Obsidian visual system
-- Rounded cards with subtle downward shadows
-- Floating task switcher surface
-- Fluid opening animation
-- Smooth horizontal navigation
-- Interruptible navigation animations
-- Subtle center-card snap animation
-- Hover interactions
-- Window closing
-- Resolution-aware UI scaling
-- High-DPI support
-- Alt + Tab support
-- Alt + Shift + Tab support
-- AltGr + Tab support
-- Lightweight native C++ implementation
-- Background execution for fast activation
-
-### Another Features
-
-- Visual continuity between selections
-- Smoothest carousel-style navigation
-- Real window previews
-- Subtle depth and lighting
-- Fast activation through background execution
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
 
@@ -86,14 +52,6 @@ The central visualizer remains fixed while the cards move through the carousel, 
 
 ![OverhauldedWin](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/window-close.webp)
 
-## Background Execution
-
-Overhaulded remains prepared in the background instead of creating the entire task-switcher interface from scratch every time Alt+Tab is pressed.
-
-This allows the selector to appear immediately while keeping the visual opening animation smooth.
-
-The architecture separates Explorer's shell-hotkey forwarding, modifier-state polling, selector-window keyboard handling, and UI/rendering. The Explorer hook only forwards the hotkey; rendering and window management run on the switcher's UI thread.
-
 ---
 
 
@@ -105,13 +63,24 @@ The architecture separates Explorer's shell-hotkey forwarding, modifier-state po
 | `Alt + Shift + Tab`                          | Move to the previous window   |
 | `AltGr + Tab`                                | Move to the next window       |
 | `Alt + Tab` + release `Alt`                  | Activate the selected window  |
-| `Esc`                                        | Cancel the switcher           |
-| `Alt + Tab` + arrows                       | Navigate through the selector  |
-| `AltGr + Tab` + arrows                      | Navigate through the selector  |
+| `Alt + Tab` + arrows                         | Navigate through the selector |
+| `AltGr + Tab` + arrows                       | Navigate through the selector |
+| `Middle mouse Button`                        | Extra navigate                |
+
+## What's New in 1.3.3
+
+- **Frosted Glass:** New live desktop backdrop with GPU-accelerated Gaussian blur.
+- **Customizable backgrounds:** Adjust blur intensity, tint, opacity and corner radius.
+- **Four background modes:** Frosted Glass, Transparent - DWM, Fullscreen and None.
+- **Improved window activation:** Better handling of minimized and elevated applications.
+- **Refined animations:** Smoother window expansion and better synchronization with DWM transitions.
+- **Multi-monitor improvements:** More accurate positioning and DPI-aware scaling.
+- **Animation settings:** Independent controls for card navigation and selector transitions.
+
 
 ## Compatibility
 
-Overhaulded is currently designed specifically for Windows 11.
+Overhaulded is currently designed specifically *for Windows 11.*
 
 The project is still under active development, so behavior may vary depending on:
 
@@ -123,33 +92,11 @@ The project is still under active development, so behavior may vary depending on
 
 Running multiple applications that replace the native Windows task switcher at the same time may cause conflicts.
 
-## Development
-
-Overhaulded is primarily a C++ project focused on exploring:
-
-- Win32 APIs
-- Windows hooks
-- DWM
-- Direct2D
-- DirectWrite
-- GDI
-- Window management
-- High-DPI rendering
-- Desktop animation systems
-- Native Windows UI
-
-The project is continuously evolving as new ideas and technical improvements are explored.
-
 ## License
 
-This project is licensed under the **MIT License**.
-
-See the [LICENSE](https://github.com/IMiloDev/OverhauldedWin/blob/main/LICENSE) file for the complete license text.
+This project is licensed under the [MIT License](https://github.com/IMiloDev/OverhauldedWin/blob/main/LICENSE).
 
 ---
-Overhaulded is still a pre-release project.
-
-Some applications may behave differently than standard desktop windows, especially those using unusual window structures, custom rendering, or multiple processes.
 
 THANKS FOR EVERYONE.
 
@@ -160,12 +107,6 @@ THANKS FOR EVERYONE.
 // ==WindhawkModSettings==
 /*
 - Appearance:
-    - Layout: "Overhaulded"
-      $name: Layout
-      $description: Choose how open windows are arranged.
-      $options:
-      - "Overhaulded": Overhaulded (default)
-      - "Grid": Grid
     - Theme: "System"
       $name: Theme
       $description: Select the card color theme. System follows the Windows app theme.
@@ -184,38 +125,25 @@ THANKS FOR EVERYONE.
       - "110": 110%
       - "125": 125%
     - Cards:
-        - NormalColor: "#050507"
-          $name: Cards color
-          $description: Base color of unselected cards in Dark mode.
-        - SelectedColor: "#090A0B"
-          $name: Selected card color
-          $description: Base color of the selected card in Dark mode.
+        - Normal:
+            - Color: "#050507"
+              $name: Card color
+              $description: Base color of unselected cards in Dark mode.
+          $name: Normal card appearance
+        - Selected:
+            - Color: "#090A0B"
+              $name: Selected card color
+              $description: Base color of the selected card in Dark mode.
+          $name: Selected card appearance
         - ExpandSelectedWindow: true
           $name: Expand selected window
           $description: Animate the selected card toward the selected window when confirmed.
-        - MotionStyle: "Smooth"
-          $name: Card motion style
-          $description: Controls card-to-card navigation independently from the background opening and closing animation.
-          $options:
-          - "Smooth": Smooth (no overshoot)
-          - "Linear": Linear
-          - "Bouncy": Bouncy
-        - MotionSpeed: "100"
-          $name: Card motion speed
-          $description: Controls horizontal drag sensitivity and card navigation duration. Higher values move faster.
-          $options:
-          - "75": 75% (slower)
-          - "100": 100% (default)
-          - "125": 125%
-          - "150": 150%
-          - "175": 175%
-          - "200": 200% (fastest)
-      $name: Cards
+      $name: Card appearance
   $name: Appearance
 - Animation:
     - Style: "Cinematic"
       $name: Background and selector animation style
-      $description: Select the style for opening and closing the selector/background. Card navigation is configured separately under Appearance > Cards.
+      $description: Select the style for opening and closing the selector/background. Card navigation is configured separately under Card navigation.
       $options:
       - "Linear": Linear
       - "Bouncy": Bouncy
@@ -235,7 +163,62 @@ THANKS FOR EVERYONE.
       $options:
       - "smooth": Smooth
       - "balanced": Balanced
+    - CardNavigation:
+        - MotionStyle: "Smooth"
+          $name: Motion style
+          $description: Controls card-to-card navigation independently from the background opening and closing animation.
+          $options:
+          - "Smooth": Smooth (no overshoot)
+          - "Linear": Linear
+          - "Bouncy": Bouncy
+        - MotionSpeed: "100"
+          $name: Motion speed
+          $description: Controls horizontal drag sensitivity and card navigation duration. Higher values move faster.
+          $options:
+          - "75": 75% (slower)
+          - "100": 100% (default)
+          - "125": 125%
+          - "150": 150%
+          - "175": 175%
+          - "200": 200% (fastest)
+      $name: Card navigation
   $name: Animation
+- Background:
+    - Mode: "dwm"
+      $name: Background mode
+      $description: Select the surface rendered behind the cards.
+      $options:
+      - "frosted": Frosted Glass
+      - "dwm": Transparent - DWM
+      - "blurred": Fullscreen
+      - "none": None
+    - FrostedGlass:
+        - BlurAmount: 22
+          $name: Blur amount
+          $description: Gaussian blur standard deviation in logical pixels (0-60).
+        - TintColor: "#141A22"
+          $name: Tint color
+          $description: Color blended over the live backdrop.
+        - TintOpacity: 18
+          $name: Tint opacity
+          $description: Tint opacity (0-100).
+        - CornerRadius: 23
+          $name: Corner radius
+          $description: Independent outer surface corner radius (0-64).
+      $name: Frosted Glass settings
+      #! $showIf:
+      #!   Mode: frosted
+    - Dwm:
+        - BackgroundColor: "#141A22"
+          $name: Background color
+          $description: Tint of the single transparent surface behind the cards.
+        - Opacity: 20
+          $name: Opacity
+          $description: Transparency of the background surface (0-100).
+      $name: Transparent DWM settings
+      #! $showIf:
+      #!   Mode: dwm
+  $name: Background
 - Behavior:
     - MonitorFilter: "All"
       $name: Windows shown
@@ -245,65 +228,33 @@ THANKS FOR EVERYONE.
       - "Cursor": Only the monitor where the mouse cursor is
       - "Foreground": Only the monitor of the active window
   $name: Behavior
-- Background: "dwm"
-  $name: Background
-  $description: Single transparent surface behind the cards.
-  $options:
-  - "none": None
-  - "dwm": Transparent - DWM
-  - "blurred": Fullscreen
-- Dwm:
-    - BackgroundColor: "#141A22"
-      $name: Background color
-      $description: Tint of the single transparent surface behind the cards.
-    - Opacity: 20
-      $name: Opacity
-      $description: Transparency of the background surface (0-100).
-  $name: DWM background
-- ExperimentalSettings:
-    - GeneralBackground: "none"
-      $name: General Background
-      $description: Experimental background overlay. Pattern Waves may require additional GPU resources.
-      $options:
-      - "none": None
-      - "pattern": Pattern Waves
-    - PatternWaves:
-        - Shape: "dots"
-          $name: Shape
-          $description: Pattern shape.
-          $options:
-          - "dots": Dots
-          - "squares": Squares
-        - Speed: 100
-          $name: Speed
-          $description: Procedural wave speed (0-200).
-        - WaveStrength: 65
-          $name: Wave strength
-          $description: Surface deformation intensity (0-200).
-        - Density: 24
-          $name: Density
-          $description: Pattern spacing (8-48).
-        - Light: 120
-          $name: Light
-          $description: Apparent depth and illumination (0-200).
-        - Contrast: 100
-          $name: Contrast
-          $description: Pattern contrast (0-200).
-        - Opacity: 100
-          $name: Opacity
-          $description: Pattern opacity (0-100).
-        - CursorInteraction: true
-          $name: Cursor interaction
-          $description: Enable cursor-driven ripples.
-        - CursorStrength: 100
-          $name: Cursor strength
-          $description: Cursor ripple intensity (0-200).
-      $name: Pattern Waves
-  $name: Experimental settings
 */
 // ==/WindhawkModSettings==
 
+/*
+Third-party notice for the Composition effect interop and backdrop-host pattern:
+Portions adapted from Island Command Center by Matt Pincoski.
+Copyright (c) 2026 Matt Pincoski. Licensed under the MIT License.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
 #include <windows.h>
+#include <shellapi.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
@@ -320,8 +271,188 @@ THANKS FOR EVERYONE.
 #include <new>
 #include <cwchar>
 #include <cstring>
+#include <cstdint>
 #include <tlhelp32.h>
 #include <windhawk_utils.h>
+#include <dispatcherqueue.h>
+#include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.Graphics.Effects.h>
+#include <winrt/Windows.System.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
+
+
+namespace wge = winrt::Windows::Graphics::Effects;
+namespace wuc = winrt::Windows::UI::Composition;
+namespace wucd = winrt::Windows::UI::Composition::Desktop;
+
+namespace ABI {
+namespace Windows {
+namespace Graphics {
+namespace Effects {
+
+typedef interface IGraphicsEffectSource IGraphicsEffectSource;
+typedef interface IGraphicsEffectD2D1Interop IGraphicsEffectD2D1Interop;
+
+typedef enum GRAPHICS_EFFECT_PROPERTY_MAPPING {
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORX,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORY,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORZ,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORW,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_RECT_TO_VECTOR4,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR4
+} GRAPHICS_EFFECT_PROPERTY_MAPPING;
+
+#undef INTERFACE
+#define INTERFACE IGraphicsEffectD2D1Interop
+DECLARE_INTERFACE_IID_(IGraphicsEffectD2D1Interop, IUnknown,
+                       "2FC57384-A068-44D7-A331-30982FCF7177")
+{
+    STDMETHOD(GetEffectId)(GUID* id) PURE;
+    STDMETHOD(GetNamedPropertyMapping)(LPCWSTR name, UINT* index,
+                                       GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) PURE;
+    STDMETHOD(GetPropertyCount)(UINT* count) PURE;
+    STDMETHOD(GetProperty)(UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) PURE;
+    STDMETHOD(GetSource)(UINT index, IGraphicsEffectSource** source) PURE;
+    STDMETHOD(GetSourceCount)(UINT* count) PURE;
+};
+#undef INTERFACE
+
+} // namespace Effects
+} // namespace Graphics
+} // namespace Windows
+} // namespace ABI
+
+namespace awge = ABI::Windows::Graphics::Effects;
+
+template <>
+inline constexpr winrt::guid winrt::impl::guid_v<awge::IGraphicsEffectD2D1Interop>{
+    0x2FC57384, 0xA068, 0x44D7, {0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77}};
+
+template <>
+inline constexpr winrt::guid winrt::impl::guid_v<
+    winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>{
+    winrt::impl::guid_v<winrt::Windows::Foundation::IPropertyValue>};
+
+namespace ABI {
+namespace Windows {
+namespace UI {
+namespace Composition {
+
+#undef INTERFACE
+#define INTERFACE ICompositorDesktopInterop
+DECLARE_INTERFACE_IID_(ICompositorDesktopInterop, IUnknown,
+                       "29E691FA-4567-4DCA-B319-D0F207EB6807")
+{
+    STDMETHOD(CreateDesktopWindowTarget)(HWND hwndTarget, BOOL isTopmost,
+                                         void** result) PURE;
+    STDMETHOD(EnsureOnThread)(DWORD threadId) PURE;
+};
+#undef INTERFACE
+
+} // namespace Composition
+} // namespace UI
+} // namespace Windows
+} // namespace ABI
+
+template <>
+inline constexpr winrt::guid winrt::impl::guid_v<
+    ABI::Windows::UI::Composition::ICompositorDesktopInterop>{
+    0x29E691FA, 0x4567, 0x4DCA, {0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07}};
+
+static const GUID kGaussianBlurEffectClsid = {
+    0x1feb6d69, 0x2fe6, 0x4ac9, { 0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5 }
+};
+
+namespace overhaulded_frosted {
+using PropAbi = winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>;
+
+struct GaussianBlurEffect : winrt::implements<
+    GaussianBlurEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+    awge::IGraphicsEffectD2D1Interop> {
+    wge::IGraphicsEffectSource Source{nullptr};
+    float BlurAmount = 22.0f;
+    uint32_t Optimization = 1u;
+    uint32_t BorderMode = D2D1_BORDER_MODE_HARD;
+
+    winrt::hstring Name() { return name_; }
+    void Name(winrt::hstring value) { name_ = value; }
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_INVALIDARG;
+        *id = kGaussianBlurEffectClsid;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name, UINT* index,
+        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) return E_INVALIDARG;
+        if (wcscmp(name, L"BlurAmount") == 0)
+            *index = D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION;
+        else if (wcscmp(name, L"Optimization") == 0)
+            *index = D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION;
+        else if (wcscmp(name, L"BorderMode") == 0)
+            *index = D2D1_GAUSSIANBLUR_PROP_BORDER_MODE;
+        else
+            return E_INVALIDARG;
+        *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 3;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, PropAbi** value) noexcept override try {
+        if (!value) return E_INVALIDARG;
+        using winrt::Windows::Foundation::PropertyValue;
+        switch (index) {
+            case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION:
+                *value = PropertyValue::CreateSingle(BlurAmount).as<PropAbi>().detach();
+                break;
+            case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION:
+                *value = PropertyValue::CreateUInt32(Optimization).as<PropAbi>().detach();
+                break;
+            case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE:
+                *value = PropertyValue::CreateUInt32(BorderMode).as<PropAbi>().detach();
+                break;
+            default:
+                return E_BOUNDS;
+        }
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+        awge::IGraphicsEffectSource** source) noexcept override {
+        if (!source) return E_INVALIDARG;
+        if (index != 0 || !Source) return E_BOUNDS;
+        winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 1;
+        return S_OK;
+    }
+
+private:
+    winrt::hstring name_ = L"OverhauldedGaussianBlur";
+};
+} // namespace overhaulded_frosted
 
 typedef DWORD (WINAPI* GetFileVersionInfoSizeWFn)(LPCWSTR, LPDWORD);
 typedef BOOL (WINAPI* GetFileVersionInfoWFn)(LPCWSTR, DWORD, DWORD, LPVOID);
@@ -333,7 +464,6 @@ static const wchar_t kWindowClassName[] = L"OverhauldedAltTabSelector";
 
 static const int kSelectorWidth = 1220;
 static const int kSelectorHeight = 430;
-static const float kGridIndicatorBand = 30.0f;
 static const int kMaxCarouselSlots = 32;
 static const int kCarouselMaxCards = 7;
 enum class MonitorFilterMode { All, Cursor, Foreground };
@@ -348,7 +478,8 @@ enum class BaseBackgroundMode
 {
     None,
     Dwm,
-    Fullscreen
+    Fullscreen,
+    Frosted
 };
 
 static bool g_blurredBackgroundReady = false;
@@ -385,26 +516,22 @@ static void GetFullscreenBlurDimensions(int width, int height, int& blurWidth, i
     blurHeight = std::max(1, (height + kFullscreenBlurDownsample - 1) / kFullscreenBlurDownsample);
 }
 
-enum class ExperimentalBackgroundMode
-{
-    None,
-    PatternWaves
-};
-
 static BaseBackgroundMode g_baseBackgroundMode = BaseBackgroundMode::Dwm;
-static ExperimentalBackgroundMode g_experimentalBackgroundMode =
-    ExperimentalBackgroundMode::None;
+static float g_frostedBlurAmount = 22.0f;
+static COLORREF g_frostedTintColor = RGB(20, 26, 34);
+static float g_frostedTintOpacity = 0.18f;
+static int g_frostedCornerRadius = 23;
 
-static bool IsPatternWavesActive()
+static bool IsFrostedBackgroundActive()
 {
-    return g_baseBackgroundMode != BaseBackgroundMode::None &&
-           !g_blurredBackgroundReady &&
-           g_experimentalBackgroundMode == ExperimentalBackgroundMode::PatternWaves;
+    return g_baseBackgroundMode == BaseBackgroundMode::Frosted;
 }
+
 
 static bool IsBackgroundSpotlightAllowed()
 {
     return g_baseBackgroundMode == BaseBackgroundMode::Dwm ||
+           g_baseBackgroundMode == BaseBackgroundMode::Frosted ||
            (g_baseBackgroundMode == BaseBackgroundMode::Fullscreen &&
             !g_blurredBackgroundReady);
 }
@@ -420,72 +547,11 @@ static ID2D1RadialGradientBrush* g_backgroundSpotlightBrush = nullptr;
 static COLORREF g_backgroundSpotlightBrushColor = CLR_INVALID;
 static POINT g_backgroundSpotlightPoint = {};
 static bool g_backgroundSpotlightActive = false;
-enum class PatternShape
-{
-    Dots,
-    Squares
-};
 
-static PatternShape g_patternShape = PatternShape::Dots;
-static float g_patternSpeed = 1.0f;
-static float g_patternWaveStrength = 0.65f;
-static float g_patternDensity = 24.0f;
-static float g_patternLight = 0.80f;
-static float g_patternContrast = 1.0f;
-static float g_patternOpacity = 0.55f;
-static bool g_patternCursorInteraction = true;
-static float g_patternCursorStrength = 1.0f;
-static const int kPatternFieldWidth = 96;
-static const int kPatternFieldHeight = 36;
-static const int kPatternFieldCount = kPatternFieldWidth * kPatternFieldHeight;
-static const UINT kPatternTimerId = 91;
-static float g_patternQualityScale = 1.0f;
-static ULONGLONG g_patternQualityCooldownUntil = 0;
-static int g_patternSlowSamples = 0;
-static int g_patternFastSamples = 0;
-
-static float g_patternRippleA[kPatternFieldCount] = {};
-static float g_patternRippleB[kPatternFieldCount] = {};
-static float g_patternRippleC[kPatternFieldCount] = {};
-static float* g_patternRippleCurrent = g_patternRippleA;
-static float* g_patternRipplePrevious = g_patternRippleB;
-static float* g_patternRippleNext = g_patternRippleC;
-static POINT g_patternCursor = {};
-static POINT g_patternPreviousCursor = {};
-static bool g_patternHasCursor = false;
-static bool g_patternCursorInside = false;
-static ULONGLONG g_patternLastTick = 0;
-static float g_patternCombinedFieldCache[kPatternFieldCount] = {};
-static int g_patternFieldRenderWidth = 0;
-static int g_patternFieldRenderHeight = 0;
 static const int kCounterWidth = 140;
 static const int kCounterHeight = 28;
 static const int kCounterTop = 378;
 static const float kCardSurfaceOpacity = 0.75f;
-enum class LayoutMode { Overhaulded, Grid };
-static LayoutMode g_layoutMode = LayoutMode::Overhaulded;
-static int g_gridScrollRow = 0;
-static float g_gridScrollOffset = 0.0f;
-static float g_gridScrollStartOffset = 0.0f;
-static double g_gridScrollStartTime = 0.0;
-static bool g_gridScrollAnimating = false;
-static bool g_gridIndicatorBandsActive = false;
-static int g_gridPreviousSelected = -1;
-static double g_gridSelectionStart = 0.0;
-static bool g_gridSelectionAnimating = false;
-static const float kGridSelectionDurationMs = 180.0f;
-static const int kGridMaxCards = kMaxCarouselSlots;
-struct GridRowLayout
-{
-    int firstSlot = 0;
-    int slotCount = 0;
-    float widths[4] = {};
-    float totalWidth = 0.0f;
-};
-static std::vector<GridRowLayout> g_gridRows;
-static std::vector<int> g_gridSlotRows;
-static std::vector<int> g_gridSlotColumns;
-static bool g_gridLayoutDirty = true;
 enum class AppearanceTheme { System, Dark, Light };
 static AppearanceTheme g_appearanceTheme = AppearanceTheme::System;
 static bool g_lightThemeActive = false;
@@ -510,17 +576,8 @@ static int g_animationFps = kDefaultAnimationFps;
 
 static int GetCarouselCenterSlot();
 static int GetCarouselSlotCount();
-static bool IsGridMode();
-static int GetGridColumnCount(int row);
-static int GetGridRowCount();
-static int GetGridRowForSlot(int slot);
-static int GetGridColumnForSlot(int slot);
-static int GetGridRowStartSlot(int row);
-static int GetGridRowEndSlot(int row);
-static void EnsureGridSelectionVisible();
-static void SetGridScrollRow(int row);
 static void RequestFrame();
-static void SelectGridByDirection(int dx, int dy);
+static int GetSelectorCornerRadiusPx(int width, int height);
 static float AnimationDuration(float baseMs)
 {
     return baseMs * 100.0f / static_cast<float>(g_animationSpeedPercent);
@@ -542,15 +599,6 @@ static void LoadTaskSwitcherSettings()
         auto setting = WindhawkUtils::StringSetting::make(key);
         return std::wstring(setting.get());
     };
-
-    std::wstring layout = read(L"Appearance.Layout");
-    g_layoutMode = layout == L"Grid" ? LayoutMode::Grid : LayoutMode::Overhaulded;
-    g_gridScrollRow = 0;
-    g_gridScrollOffset = 0.0f;
-    g_gridScrollStartOffset = 0.0f;
-    g_gridScrollAnimating = false;
-    g_gridPreviousSelected = -1;
-    g_gridSelectionAnimating = false;
 
     std::wstring appearanceTheme = read(L"Appearance.Theme");
     g_appearanceTheme = appearanceTheme == L"Dark" ? AppearanceTheme::Dark
@@ -591,11 +639,11 @@ static void LoadTaskSwitcherSettings()
                      : style == L"Cinematic" ? AnimationStyle::Cinematic
                      : AnimationStyle::Linear;
 
-    std::wstring cardMotion = read(L"Appearance.Cards.MotionStyle");
+    std::wstring cardMotion = read(L"Animation.CardNavigation.MotionStyle");
     g_cardMotionStyle = cardMotion == L"Linear" ? CardMotionStyle::Linear
                       : cardMotion == L"Bouncy" ? CardMotionStyle::Bouncy
                       : CardMotionStyle::Smooth;
-    const int cardSpeed = _wtoi(read(L"Appearance.Cards.MotionSpeed").c_str());
+    const int cardSpeed = _wtoi(read(L"Animation.CardNavigation.MotionSpeed").c_str());
 
     g_cardMotionSpeedPercent =
         (cardSpeed == 75 || cardSpeed == 100 ||
@@ -606,18 +654,15 @@ static void LoadTaskSwitcherSettings()
     g_expandSelectedWindow =
         Wh_GetIntSetting(L"Appearance.Cards.ExpandSelectedWindow") != 0;
 
-    std::wstring background = read(L"Background");
-    Wh_Log(L"[FS] Background read = '%s'", background.c_str());
+    std::wstring background = read(L"Background.Mode");
+    ;
     g_baseBackgroundMode = background == L"none"
         ? BaseBackgroundMode::None
         : background == L"blurred"
             ? BaseBackgroundMode::Fullscreen
-            : BaseBackgroundMode::Dwm;
-
-    std::wstring experimentalBackground = read(L"ExperimentalSettings.GeneralBackground");
-    g_experimentalBackgroundMode = experimentalBackground == L"pattern"
-        ? ExperimentalBackgroundMode::PatternWaves
-        : ExperimentalBackgroundMode::None;
+            : background == L"frosted"
+                ? BaseBackgroundMode::Frosted
+                : BaseBackgroundMode::Dwm;
 
     auto parseColor = [](const std::wstring& raw, COLORREF fallback) {
         size_t first = raw.find_first_not_of(L" \t");
@@ -643,42 +688,27 @@ static void LoadTaskSwitcherSettings()
     };
 
     g_cardConfiguredNormalColor = parseColor(
-        read(L"Appearance.Cards.NormalColor"), RGB(5, 5, 7));
+        read(L"Appearance.Cards.Normal.Color"), RGB(5, 5, 7));
     g_cardConfiguredSelectedColor = parseColor(
-        read(L"Appearance.Cards.SelectedColor"), RGB(9, 10, 11));
+        read(L"Appearance.Cards.Selected.Color"), RGB(9, 10, 11));
     g_dwmConfiguredBackgroundColor = parseColor(
-        read(L"Dwm.BackgroundColor"), RGB(20, 26, 34));
-    g_dwmConfiguredBackgroundOpacity =
-        static_cast<float>(readNumber(L"Dwm.Opacity", 0, 100)) / 100.0f;
+        read(L"Background.Dwm.BackgroundColor"), RGB(20, 26, 34));
+    g_dwmConfiguredBackgroundOpacity = static_cast<float>(
+        readNumber(L"Background.Dwm.Opacity", 0, 100)) / 100.0f;
+
+    g_frostedBlurAmount = static_cast<float>(
+        readNumber(L"Background.FrostedGlass.BlurAmount", 0, 60));
+    g_frostedTintColor = parseColor(
+        read(L"Background.FrostedGlass.TintColor"), RGB(20, 26, 34));
+    g_frostedTintOpacity = static_cast<float>(
+        readNumber(L"Background.FrostedGlass.TintOpacity", 0, 100)) / 100.0f;
+    g_frostedCornerRadius = readNumber(
+        L"Background.FrostedGlass.CornerRadius", 0, 64);
 
     ApplyVisualStylePalette();
 
-    g_patternShape = read(L"ExperimentalSettings.PatternWaves.Shape") == L"squares"
-        ? PatternShape::Squares
-        : PatternShape::Dots;
-
-    g_patternSpeed = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.Speed", 0, 200)) * 2.0f / 100.0f;
-    g_patternWaveStrength = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.WaveStrength", 0, 200)) / 100.0f;
-    g_patternDensity = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.Density", 8, 48));
-    g_patternLight = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.Light", 0, 200)) / 100.0f;
-    g_patternContrast = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.Contrast", 0, 200)) / 100.0f;
-    g_patternOpacity = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.Opacity", 0, 100)) / 100.0f;
-    g_patternCursorInteraction =
-        Wh_GetIntSetting(L"ExperimentalSettings.PatternWaves.CursorInteraction") != 0;
-    g_patternCursorStrength = static_cast<float>(
-        readNumber(L"ExperimentalSettings.PatternWaves.CursorStrength", 0, 200)) / 100.0f;
 }
 
-static UINT GetPatternTimerInterval()
-{
-    return g_patternQualityScale < 0.72f ? 50u : 33u;
-}
 
 // ANIMATION CLOCK AND CURVES
 static LONGLONG g_qpcFrequency = 0;
@@ -764,7 +794,9 @@ static bool g_selectionExpansionActive = false;
 static bool g_selectionExpansionFinishPending = false;
 static bool g_selectionActivationRequested = false;
 static ULONGLONG g_selectionActivationRequestTick = 0;
-static const ULONGLONG kSelectionActivationWaitMaxMs = 400;
+static ULONGLONG g_selectionTargetReadyTick = 0;
+static bool g_selectionExpansionTargetWasMinimized = false;
+static const ULONGLONG kSelectionActivationWaitMaxMs = 900;
 static float g_selectionExpansionDurationMs = 300.0f;
 static HWND g_selectionExpansionTarget = nullptr;
 static RECT g_selectionExpansionStartRect = {};
@@ -811,10 +843,7 @@ static void UpdateUIScaleForWorkArea(const RECT& work, float dpiScale)
     const float userScale = static_cast<float>(g_uiScalePercent) / 100.0f;
     g_uiScale.value = fit * dpiScale * userScale;
     g_runtimeSelectorWidth = ScaleLayoutPx(static_cast<float>(kSelectorWidth));
-    g_runtimeSelectorHeight = ScaleLayoutPx(
-        static_cast<float>(kSelectorHeight) +
-        (g_gridIndicatorBandsActive ? 2.0f * kGridIndicatorBand : 0.0f));
-    g_gridLayoutDirty = true;
+    g_runtimeSelectorHeight = ScaleLayoutPx(static_cast<float>(kSelectorHeight));
 }
 
 static void GetSceneScale(float& scaleX, float& scaleY)
@@ -1011,6 +1040,326 @@ struct UserWindowInfo
 
 static HMODULE g_hModule = nullptr;
 
+
+static const WCHAR kFrostedHostWindowClass[] = L"OverhauldedFrostedBackdropHost";
+static bool g_frostedHostClassRegistered = false;
+
+static LRESULT CALLBACK FrostedHostWndProc(HWND hwnd, UINT message,
+                                            WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_NCHITTEST)
+        return HTTRANSPARENT;
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+class FrostedBackdropHost
+{
+public:
+    bool Prepare(HWND selector, float blurAmount)
+    {
+        if (!selector || !IsWindow(selector) || !EnsureInit(selector))
+            return false;
+
+        blurAmount = std::max(0.0f, std::min(60.0f, blurAmount));
+        if (std::fabs(blurAmount - builtBlur_) > 0.01f)
+            RebuildBrush(blurAmount);
+
+        return IsReady();
+    }
+
+    bool IsReady() const
+    {
+        return !failed_ && host_ && compositor_ && target_ && visual_;
+    }
+
+    void SyncGeometry(HWND selector, int radius)
+    {
+        if (!IsReady() || !selector || !IsWindow(selector))
+            return;
+
+        RECT wr = {};
+        if (!GetWindowRect(selector, &wr))
+            return;
+
+        const int width = std::max(1L, wr.right - wr.left);
+        const int height = std::max(1L, wr.bottom - wr.top);
+        radius = std::max(0, std::min(radius, std::min(width, height) / 2));
+        const float pixelToDip = 1.0f / std::max(0.5f, g_uiScale.dpiScale);
+
+        try
+        {
+            clip_.Left(0.0f);
+            clip_.Top(0.0f);
+            clip_.Right(static_cast<float>(width) * pixelToDip);
+            clip_.Bottom(static_cast<float>(height) * pixelToDip);
+            const winrt::Windows::Foundation::Numerics::float2 r{
+                static_cast<float>(radius) * pixelToDip,
+                static_cast<float>(radius) * pixelToDip};
+            clip_.TopLeftRadius(r);
+            clip_.TopRightRadius(r);
+            clip_.BottomLeftRadius(r);
+            clip_.BottomRightRadius(r);
+
+            // Keep the backdrop visual in the same animated scene transform
+            // as the Direct2D-rendered selector content.
+            float scaleX = 1.0f;
+            float scaleY = 1.0f;
+            GetSceneScale(scaleX, scaleY);
+            visual_.CenterPoint({
+                static_cast<float>(width) * pixelToDip * 0.5f,
+                static_cast<float>(height) * pixelToDip * 0.5f,
+                0.0f});
+            visual_.Scale({scaleX, scaleY, 1.0f});
+            visual_.Offset({
+                static_cast<float>(g_selectorSceneOffset.x +
+                                   g_selectionExpansionSceneOffset.x) * pixelToDip,
+                static_cast<float>(g_selectorSceneOffset.y +
+                                   g_selectionExpansionSceneOffset.y) * pixelToDip,
+                0.0f});
+            visual_.Opacity(opacity_);
+        }
+        catch (...)
+        {
+
+            return;
+        }
+
+        const bool moved = memcmp(&wr, &lastRect_, sizeof(RECT)) != 0;
+        if (moved || !shown_ || GetWindow(selector, GW_HWNDNEXT) != host_)
+        {
+            if (SetWindowPos(host_, selector, wr.left, wr.top, width, height,
+                             SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW))
+            {
+                lastRect_ = wr;
+                shown_ = true;
+            }
+        }
+    }
+
+    void SetOpacity(float opacity)
+    {
+        opacity_ = std::max(0.0f, std::min(1.0f, opacity));
+        if (visual_)
+        {
+            try { visual_.Opacity(opacity_); }
+            catch (...) {}
+        }
+    }
+
+    void Hide()
+    {
+        if (host_ && shown_)
+        {
+            ShowWindow(host_, SW_HIDE);
+            shown_ = false;
+        }
+    }
+
+    void Shutdown()
+    {
+        Teardown();
+        if (g_frostedHostClassRegistered)
+        {
+            UnregisterClassW(kFrostedHostWindowClass, g_hModule);
+            g_frostedHostClassRegistered = false;
+        }
+    }
+
+private:
+    bool EnsureInit(HWND selector)
+    {
+        if (compositor_ && host_ && target_ && visual_)
+            return true;
+
+        if (!g_frostedHostClassRegistered)
+        {
+            WNDCLASSEXW wc = {};
+            wc.cbSize = sizeof(wc);
+            wc.lpfnWndProc = FrostedHostWndProc;
+            wc.hInstance = g_hModule;
+            wc.lpszClassName = kFrostedHostWindowClass;
+            if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+            {
+    
+                return false;
+            }
+            g_frostedHostClassRegistered = true;
+        }
+
+        RECT wr = {};
+        GetWindowRect(selector, &wr);
+        host_ = CreateWindowExW(
+            WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
+                WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+            kFrostedHostWindowClass, L"Overhaulded Frosted Glass", WS_POPUP,
+            wr.left, wr.top, std::max(1L, wr.right - wr.left),
+            std::max(1L, wr.bottom - wr.top), nullptr, nullptr, g_hModule, nullptr);
+        if (!host_)
+        {
+
+            return false;
+        }
+        SetLayeredWindowAttributes(host_, 0, 255, LWA_ALPHA);
+
+        try
+        {
+            DispatcherQueueOptions options = {
+                sizeof(DispatcherQueueOptions), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+            HRESULT hr = CreateDispatcherQueueController(
+                options,
+                reinterpret_cast<PDISPATCHERQUEUECONTROLLER*>(winrt::put_abi(controller_)));
+            if (FAILED(hr))
+            {
+                auto existingQueue =
+                    winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+                if (!existingQueue)
+                {
+        
+                    Teardown();
+                    return false;
+                }
+            }
+
+            compositor_ = wuc::Compositor();
+            auto interop = compositor_.as<
+                ABI::Windows::UI::Composition::ICompositorDesktopInterop>();
+            hr = interop->CreateDesktopWindowTarget(
+                host_, TRUE, reinterpret_cast<void**>(winrt::put_abi(target_)));
+            if (FAILED(hr))
+            {
+    
+                Teardown();
+                return false;
+            }
+
+            visual_ = compositor_.CreateSpriteVisual();
+            visual_.RelativeSizeAdjustment({1.0f, 1.0f});
+            clip_ = compositor_.CreateRectangleClip();
+            visual_.Clip(clip_);
+            target_.Root(visual_);
+        }
+        catch (const winrt::hresult_error& e)
+        {
+
+            Teardown();
+            return false;
+        }
+        catch (...)
+        {
+
+            Teardown();
+            return false;
+        }
+
+        builtBlur_ = -1.0f;
+        failed_ = false;
+        ;
+        return true;
+    }
+
+    void RebuildBrush(float blurAmount)
+    {
+        try
+        {
+            // A companion composition window is used so the backdrop samples live windows,
+            // including video surfaces, rather than a cached screen image.
+            auto backdrop = compositor_.CreateBackdropBrush();
+            if (blurAmount < 0.5f)
+            {
+                visual_.Brush(backdrop);
+            }
+            else
+            {
+                wge::IGraphicsEffectSource source =
+                    wuc::CompositionEffectSourceParameter(L"backdrop");
+                auto blur = winrt::make_self<overhaulded_frosted::GaussianBlurEffect>();
+                blur->Source = source;
+                blur->BlurAmount = blurAmount;
+                source = *blur;
+
+                auto factory = compositor_.CreateEffectFactory(
+                    source.as<wge::IGraphicsEffect>());
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"backdrop", backdrop);
+                visual_.Brush(brush);
+            }
+
+            builtBlur_ = blurAmount;
+            failed_ = false;
+        }
+        catch (const winrt::hresult_error& e)
+        {
+
+            failed_ = true;
+            Hide();
+        }
+        catch (...)
+        {
+
+            failed_ = true;
+            Hide();
+        }
+    }
+
+    void Teardown()
+    {
+        failed_ = true;
+        Hide();
+        try { if (visual_) visual_.Brush(nullptr); } catch (...) {}
+        clip_ = nullptr;
+        visual_ = nullptr;
+        try { if (target_) target_.Root(nullptr); } catch (...) {}
+        target_ = nullptr;
+        compositor_ = nullptr;
+
+        if (controller_)
+        {
+            try
+            {
+                auto action = controller_.ShutdownQueueAsync();
+                const ULONGLONG deadline = GetTickCount64() + 1500;
+                while (action.Status() == winrt::Windows::Foundation::AsyncStatus::Started &&
+                       GetTickCount64() < deadline)
+                {
+                    MSG msg = {};
+                    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+                    {
+                        TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                    Sleep(5);
+                }
+            }
+            catch (...) {}
+            controller_ = nullptr;
+        }
+
+        if (host_)
+        {
+            DestroyWindow(host_);
+            host_ = nullptr;
+        }
+        shown_ = false;
+        lastRect_ = {};
+        builtBlur_ = -1.0f;
+        failed_ = false;
+    }
+
+    HWND host_ = nullptr;
+    bool failed_ = false;
+    bool shown_ = false;
+    float opacity_ = 1.0f;
+    float builtBlur_ = -1.0f;
+    RECT lastRect_ = {};
+    winrt::Windows::System::DispatcherQueueController controller_{nullptr};
+    wuc::Compositor compositor_{nullptr};
+    wucd::DesktopWindowTarget target_{nullptr};
+    wuc::SpriteVisual visual_{nullptr};
+    wuc::RectangleClip clip_{nullptr};
+};
+
+static FrostedBackdropHost g_frostedBackdrop;
+
 static HANDLE g_inputThread = nullptr;
 static HANDLE g_uiThread = nullptr;
 static HANDLE g_inputReadyEvent = nullptr;
@@ -1041,6 +1390,8 @@ static const UINT WM_UI_MOUSE_WHEEL = WM_APP + 9;
 static const UINT WM_UI_SETTINGS = WM_APP + 10;
 static const UINT WM_IN_MOUSEHOOK = WM_APP + 20;
 static const UINT WM_IN_ACTIVATE = WM_APP + 21;
+static const UINT WM_IN_BEGIN_SELECTION_TRANSITION = WM_APP + 22;
+static const UINT WM_IN_END_SELECTION_TRANSITION = WM_APP + 23;
 
 static const LPARAM kUiOpenShift = 1;
 static const LPARAM kUiOpenFromHotkey = 2;
@@ -1059,11 +1410,18 @@ static const int kModifierReleaseTicks = 5;
 static const UINT_PTR kActivationRetryTimerId = 2;
 static const UINT kActivationRetryMs = 50;
 static const int kMaxActivationRetries = 20;
+static const ULONGLONG kActivationRestoreWaitMaxMs = 3000;
+static const ULONGLONG kActivationRestoreTransitionHoldMs = 500;
 static bool g_modifierReleasePolling = false;
 static int g_modifierReleaseCount = 0;
 static HWND g_inputActivationTarget = nullptr;
 static int g_inputActivationRetryCount = 0;
 static BOOL g_inputActivationLastSetForegroundResult = FALSE;
+static bool g_inputActivationRestorePending = false;
+static ULONGLONG g_inputActivationRestoreStartTick = 0;
+static ULONGLONG g_inputActivationRestoredTick = 0;
+static BOOL g_inputActivationLastRestoreRequestResult = FALSE;
+static DWORD g_inputActivationLastRestoreError = ERROR_SUCCESS;
 static HWND g_restoreTransitionTarget = nullptr;
 static BOOL g_restoreTransitionPreviousValue = FALSE;
 static bool g_restoreTransitionOverrideActive = false;
@@ -1129,6 +1487,7 @@ static bool g_selectorFocusTaken = false;
 static bool g_cardExitActive = false;
 static int g_cardExitSlot = -1;
 static HWND g_cardExitTarget = nullptr;
+static UserWindowInfo g_cardExitIdentity = {};
 static bool g_cardExitShouldCloseTarget = false;
 static float g_cardExitDirection = 1.0f;
 static double g_cardExitStart = 0.0;
@@ -1218,238 +1577,23 @@ static std::vector<std::pair<DWORD, size_t>> g_groupWindowCursors;
 static int g_selected = 0;
 static SelectorState g_state = SelectorState::Idle;
 
-static bool IsGridMode()
-{
-    return g_layoutMode == LayoutMode::Grid && g_groups.size() >= 4;
-}
-static int GridIndicatorBandPx()
-{
-    return g_gridIndicatorBandsActive ? ScaleLayoutPx(kGridIndicatorBand) : 0;
-}
-static int GridContentHeightPx()
-{
-    return std::max(1, g_runtimeSelectorHeight - 2 * GridIndicatorBandPx());
-}
-static int GridVisibleRows()
-{
-    return std::max(1, static_cast<int>(
-        (GridContentHeightPx() - ScaleLayoutPx(18.0f)) /
-        ScaleLayoutPx(182.0f)));
-}
-static float GetGridCardAspectRatio(int slot)
-{
-    if (slot < 0 || slot >= static_cast<int>(g_groups.size()))
-        return 1.6f;
 
-    HWND hwnd = g_groups[slot].representativeWindow;
-    RECT windowRect = {};
-    if (!hwnd || !IsWindow(hwnd))
-        return 1.6f;
 
-    bool haveWindowRect = false;
-    if (IsIconic(hwnd))
-    {
-        WINDOWPLACEMENT placement = {};
-        placement.length = sizeof(placement);
-        if (GetWindowPlacement(hwnd, &placement) &&
-            placement.rcNormalPosition.right > placement.rcNormalPosition.left &&
-            placement.rcNormalPosition.bottom > placement.rcNormalPosition.top)
-        {
-            windowRect = placement.rcNormalPosition;
-            haveWindowRect = true;
-        }
-    }
-    if (!haveWindowRect && !GetWindowRect(hwnd, &windowRect))
-        return 1.6f;
 
-    const float width = static_cast<float>(windowRect.right - windowRect.left);
-    const float height = static_cast<float>(windowRect.bottom - windowRect.top);
-    if (width < 80.0f || height < 80.0f)
-        return 1.6f;
 
-    return std::max(0.65f, std::min(2.35f, width / height));
-}
 
-static float GetGridCardWidth(int slot)
-{
-    const float cardHeight = static_cast<float>(ScaleLayoutPx(166.0f));
-    const float aspectRatio = GetGridCardAspectRatio(slot);
-    return std::max(static_cast<float>(ScaleLayoutPx(108.0f)),
-                    std::min(static_cast<float>(ScaleLayoutPx(390.0f)),
-                             cardHeight * aspectRatio));
-}
 
-static void EnsureGridLayout()
-{
-    if (!g_gridLayoutDirty)
-        return;
 
-    g_gridLayoutDirty = false;
-    g_gridRows.clear();
-    g_gridSlotRows.clear();
-    g_gridSlotColumns.clear();
-    const int count = std::min(static_cast<int>(g_groups.size()), kGridMaxCards);
-    g_gridSlotRows.assign(count, -1);
-    g_gridSlotColumns.assign(count, -1);
 
-    const float gapX = static_cast<float>(ScaleLayoutPx(32.0f));
-    const float marginX = static_cast<float>(ScaleLayoutPx(32.0f));
-    const float availableWidth = std::max(
-        1.0f, static_cast<float>(g_runtimeSelectorWidth) - marginX * 2.0f);
 
-    int firstSlot = 0;
-    while (firstSlot < count)
-    {
-        const int remaining = count - firstSlot;
-        const bool fixedFourColumnMode = count > 6;
-        int rowCount = std::min(fixedFourColumnMode ? 4 : 3, remaining);
-
-        if (!fixedFourColumnMode && remaining >= 4)
-        {
-            float fourCardWidth = gapX * 3.0f;
-            for (int column = 0; column < 4; ++column)
-                fourCardWidth += GetGridCardWidth(firstSlot + column);
-
-            const int remainingAfterFour = remaining - 4;
-            const int minimumRowsAfterFour = (remainingAfterFour + 2) / 3;
-            // Avoid a lone card at the end when this row takes the fourth slot.
-            const bool balancedTail = remainingAfterFour == 0 ||
-                (minimumRowsAfterFour > 0 &&
-                 remainingAfterFour >= minimumRowsAfterFour * 2);
-            if (fourCardWidth <= availableWidth && balancedTail)
-                rowCount = 4;
-        }
-
-        GridRowLayout row = {};
-        row.firstSlot = firstSlot;
-        row.slotCount = rowCount;
-        row.totalWidth = gapX * std::max(0, rowCount - 1);
-        for (int column = 0; column < rowCount; ++column)
-        {
-            row.widths[column] = GetGridCardWidth(firstSlot + column);
-            row.totalWidth += row.widths[column];
-        }
-
-        if (row.totalWidth > availableWidth && rowCount > 0)
-        {
-            const float gapsWidth = gapX * (rowCount - 1);
-            const float contentWidth = row.totalWidth - gapsWidth;
-            if (contentWidth > 0.0f)
-            {
-                const float scale = std::max(
-                    0.0f, (availableWidth - gapsWidth) / contentWidth);
-                row.totalWidth = gapsWidth;
-                for (int column = 0; column < rowCount; ++column)
-                {
-                    row.widths[column] *= scale;
-                    row.totalWidth += row.widths[column];
-                }
-            }
-        }
-
-        const int rowIndex = static_cast<int>(g_gridRows.size());
-        for (int column = 0; column < rowCount; ++column)
-        {
-            const int slot = firstSlot + column;
-            g_gridSlotRows[slot] = rowIndex;
-            g_gridSlotColumns[slot] = column;
-        }
-        g_gridRows.push_back(row);
-        firstSlot += rowCount;
-    }
-}
-
-static int GetGridColumnCount(int row)
-{
-    EnsureGridLayout();
-    if (row < 0 || row >= static_cast<int>(g_gridRows.size()))
-        return 0;
-    return g_gridRows[row].slotCount;
-}
-
-static int GetGridRowForSlot(int slot)
-{
-    EnsureGridLayout();
-    if (slot < 0 || slot >= static_cast<int>(g_gridSlotRows.size()))
-        return -1;
-    return g_gridSlotRows[slot];
-}
-
-static int GetGridColumnForSlot(int slot)
-{
-    EnsureGridLayout();
-    if (slot < 0 || slot >= static_cast<int>(g_gridSlotColumns.size()))
-        return -1;
-    return g_gridSlotColumns[slot];
-}
-
-static int GetGridRowStartSlot(int row)
-{
-    EnsureGridLayout();
-    if (row < 0 || row >= static_cast<int>(g_gridRows.size()))
-        return -1;
-    return g_gridRows[row].firstSlot;
-}
-
-static int GetGridRowEndSlot(int row)
-{
-    EnsureGridLayout();
-    if (row < 0 || row >= static_cast<int>(g_gridRows.size()))
-        return -1;
-    const GridRowLayout& layout = g_gridRows[row];
-    return layout.firstSlot + layout.slotCount - 1;
-}
-
-static int GetGridRowCount()
-{
-    EnsureGridLayout();
-    return static_cast<int>(g_gridRows.size());
-}
-static void SetGridScrollRow(int row)
-{
-    const int visibleRows = GridVisibleRows();
-    const int maxScroll = std::max(0, GetGridRowCount() - visibleRows);
-    row = std::max(0, std::min(maxScroll, row));
-    if (row == g_gridScrollRow && !g_gridScrollAnimating)
-        return;
-    g_gridScrollRow = row;
-    g_gridScrollStartOffset = g_gridScrollOffset;
-    g_gridScrollStartTime = FrameClockNow();
-    g_gridScrollAnimating = fabsf(g_gridScrollStartOffset - static_cast<float>(row)) > 0.001f;
-    if (!g_gridScrollAnimating)
-        g_gridScrollOffset = static_cast<float>(row);
-    RequestFrame();
-}
-
-static void EnsureGridSelectionVisible()
-{
-    if (!IsGridMode() || g_groups.empty())
-        return;
-    g_selected = std::max(0, std::min(
-        std::min(static_cast<int>(g_groups.size()), kGridMaxCards) - 1, g_selected));
-    const int selectedRow = GetGridRowForSlot(g_selected);
-    if (selectedRow < 0)
-        return;
-    const int visibleRows = std::max(1, static_cast<int>(
-        (GridContentHeightPx() - ScaleLayoutPx(44.0f)) /
-        ScaleLayoutPx(182.0f)));
-    int targetRow = g_gridScrollRow;
-    if (selectedRow < targetRow)
-        targetRow = selectedRow;
-    else if (selectedRow >= targetRow + visibleRows)
-        targetRow = selectedRow - visibleRows + 1;
-    SetGridScrollRow(targetRow);
-}
 
 static bool IsCompactAutomaticMode()
 {
-    return !IsGridMode() && g_groups.size() >= 2 && g_groups.size() <= 3;
+    return g_groups.size() >= 2 && g_groups.size() <= 3;
 }
 
 static int GetCarouselCenterSlot()
 {
-    if (IsGridMode())
-        return g_selected;
     return IsCompactAutomaticMode()
         ? (GetCarouselSlotCount() - 1) / 2
         : GetCarouselSlotCount() / 2;
@@ -1457,25 +1601,23 @@ static int GetCarouselCenterSlot()
 static int GetCarouselSlotCount()
 {
     const int count = static_cast<int>(g_groups.size());
-    if (IsGridMode())
-        return std::min(count, kGridMaxCards);
     if (count >= kCarouselMaxCards)
         return kCarouselMaxCards;
     return count >= 4 ? 5 : count;
 }
 static int GetSelectedSlot()
 {
-    return (IsGridMode() || IsCompactAutomaticMode()) ? g_selected : GetCarouselCenterSlot();
+    return IsCompactAutomaticMode() ? g_selected : GetCarouselCenterSlot();
 }
 static bool IsSlotSelected(int slot)
 {
-    if (IsGridMode() || IsCompactAutomaticMode())
+    if (IsCompactAutomaticMode())
         return slot == g_selected;
     return fabsf(static_cast<float>(slot - GetCarouselCenterSlot()) + g_animOffset) < 0.5f;
 }
 static float GetSlotSelectionDistance(int slot)
 {
-    if (IsGridMode() || IsCompactAutomaticMode())
+    if (IsCompactAutomaticMode())
         return slot == g_selected ? 0.0f : 1.0f;
     return fabsf(static_cast<float>(slot - GetCarouselCenterSlot()) + g_animOffset);
 }
@@ -1495,6 +1637,7 @@ static void EmergencyCloseSelector();
 static void StartSelectorClose(HWND target);
 static void StartSelectionExpansion(HWND target, bool targetWasMinimized);
 static void UpdateSelectionExpansion();
+static bool RequestSelectionTransitionDwmSuppression(HWND target, bool enabled);
 static bool IsSelectionExpansionActive();
 static void UpdateSelectorMotion();
 static void UpdateCarouselAnimation(HWND hwnd);
@@ -1515,7 +1658,6 @@ static void SelectPrevious();
 static void StopCarouselAnimation();
 static void UpdateSelectorControls();
 static void UpdateThumbnailSlots();
-static void RecalculateGridIndicatorBands();
 static void RequestFrame();
 static void InvalidateSelectorForFrame();
 static void ArmFramePump();
@@ -1716,39 +1858,6 @@ static CardSlotGeometry GetFiveCardSlotKeyframe(int slot)
 static CardSlotGeometry GetSlotKeyframe(int slot)
 {
     CardSlotGeometry g = {};
-    if (IsGridMode())
-    {
-        const int rowIndex = GetGridRowForSlot(slot);
-        const int column = GetGridColumnForSlot(slot);
-        if (rowIndex < 0 || column < 0)
-            return g;
-        const int rowCount = GetGridColumnCount(rowIndex);
-        if (column >= rowCount)
-            return g;
-        const GridRowLayout& row = g_gridRows[rowIndex];
-        const float gapX = static_cast<float>(ScaleLayoutPx(32.0f));
-        const float gapY = static_cast<float>(ScaleLayoutPx(16.0f));
-        const float top = static_cast<float>(
-            GridIndicatorBandPx() + ScaleLayoutPx(18.0f));
-        const float cardHeight = static_cast<float>(ScaleLayoutPx(190.0f));
-        const float rowHeight = cardHeight + gapY;
-
-        float x = (static_cast<float>(g_runtimeSelectorWidth) - row.totalWidth) * 0.5f;
-        for (int i = 0; i < column; ++i)
-            x += row.widths[i] + gapX;
-
-        const float cardWidth = row.widths[column];
-        g.left = x;
-        g.top = top + (static_cast<float>(rowIndex) - g_gridScrollOffset) * rowHeight;
-        g.right = g.left + cardWidth;
-        g.bottom = g.top + cardHeight;
-        g.cornerRadius = ScaleLayoutPx(13.0f);
-        g.headerHeight = ScaleLayoutPx(28.0f);
-        g.padding = std::min(static_cast<float>(ScaleLayoutPx(10.0f)),
-            std::max(static_cast<float>(ScaleLayoutPx(0.0f)),
-                     std::min(cardWidth, cardHeight) * 0.075f));
-        return g;
-    }
     const int carouselSlots = GetCarouselSlotCount();
     if (carouselSlots == kCarouselMaxCards)
     {
@@ -1776,14 +1885,6 @@ static inline float LerpFloat(float a, float b, float t)
 
 static CardSlotGeometry GetInterpolatedSlotGeometry(float virtualSlot)
 {
-    if (IsGridMode())
-    {
-        const int slot = std::max(0, std::min(
-            GetCarouselSlotCount() - 1, static_cast<int>(roundf(virtualSlot))));
-        CardSlotGeometry grid = GetSlotKeyframe(slot);
-        ApplyLayoutTransitionToGeometry(virtualSlot, grid);
-        return grid;
-    }
     if (IsCompactAutomaticMode())
     {
         const int slot = std::max(0, std::min(
@@ -1929,30 +2030,7 @@ static ID2D1RadialGradientBrush* EnsureBackgroundSpotlightBrush();
 static void PaintSelectorScene(HWND hwnd, HDC hdc);
 static void UpdateSelectorSurfaceTransform();
 static void ApplySelectorRoundedRegion(HWND hwnd);
-static void ResetPatternWaves();
-static void UpdatePatternWaves();
-static void DrawPatternShape(float x, float y, float radius)
-{
-    const float drawX = x;
-    const float drawY = y;
-    const float rx = std::max(0.5f, radius);
-    const float ry = rx;
 
-    if (g_patternShape == PatternShape::Squares)
-    {
-        D2D1_RECT_F square = D2D1::RectF(
-            drawX - rx, drawY - ry, drawX + rx, drawY + ry);
-        g_d2dRenderTarget->FillRectangle(&square, g_d2dBrush);
-        return;
-    }
-
-    g_d2dRenderTarget->FillEllipse(
-        D2D1::Ellipse(D2D1::Point2F(drawX, drawY), rx, ry),
-        g_d2dBrush);
-}
-
-static void DrawPatternWaves(const RECT& clientRect);
-static bool IsPointInsidePatternArea(POINT point);
 static void PaintBottomShadowD2D(const RECT& objectRect, float radius,
                                  float strength);
 static MediaAccent ExtractMediaAccentFromImage(HICON icon);
@@ -2220,6 +2298,7 @@ static std::wstring GetFileDescription(const std::wstring& path)
 
 static std::wstring GetHumanApplicationName(const std::wstring& path)
 {
+    static constexpr size_t kMaxCachedApplicationNames = 256;
     static std::vector<std::pair<std::wstring, std::wstring>> nameCache;
     for (size_t i = 0; i < nameCache.size(); ++i)
     {
@@ -2229,6 +2308,8 @@ static std::wstring GetHumanApplicationName(const std::wstring& path)
 
     std::wstring description = GetFileDescription(path);
     std::wstring result = description.empty() ? BaseNameWithoutExtension(path) : description;
+    if (nameCache.size() >= kMaxCachedApplicationNames)
+        nameCache.erase(nameCache.begin());
     nameCache.push_back(std::make_pair(path, result));
     return result;
 }
@@ -2580,9 +2661,13 @@ static bool RegisterUserWindow(HWND hwnd, bool activity)
     if (!IsRealUserApplicationWindow(hwnd, nullptr, &processPath, &appName))
         return false;
 
-    int titleLength = GetWindowTextLengthW(hwnd);
-    std::wstring windowTitle(titleLength > 0 ? static_cast<size_t>(titleLength) + 1 : 1, L'\0');
-    int copiedTitle = GetWindowTextW(hwnd, windowTitle.data(), static_cast<int>(windowTitle.size()));
+    constexpr int kMaxWindowTitleChars = 1024;
+    const int reportedTitleLength = GetWindowTextLengthW(hwnd);
+    const int titleLength = std::max(0, std::min(reportedTitleLength,
+                                                  kMaxWindowTitleChars));
+    std::wstring windowTitle(static_cast<size_t>(titleLength) + 1, L'\0');
+    int copiedTitle = GetWindowTextW(hwnd, windowTitle.data(),
+                                     static_cast<int>(windowTitle.size()));
     if (copiedTitle > 0)
         windowTitle.resize(static_cast<size_t>(copiedTitle));
     else
@@ -2661,16 +2746,18 @@ static bool IsWindowPendingClose(HWND hwnd)
     return false;
 }
 
-static void MarkWindowPendingClose(HWND hwnd)
+static void MarkWindowPendingClose(const UserWindowInfo& identity)
 {
-    if (!hwnd || IsWindowPendingClose(hwnd))
+    if (!identity.hwnd || IsWindowPendingClose(identity.hwnd) ||
+        !IsUserWindowIdentityCurrent(identity))
         return;
 
     PendingCloseWindow pending = {};
-    pending.hwnd = hwnd;
-    if (!CaptureWindowIdentity(hwnd, &pending.processId, &pending.threadId,
-                               &pending.processCreationTime, &pending.windowClass))
-        return;
+    pending.hwnd = identity.hwnd;
+    pending.processId = identity.processId;
+    pending.threadId = identity.threadId;
+    pending.processCreationTime = identity.processCreationTime;
+    pending.windowClass = identity.windowClass;
     g_pendingCloseWindows.push_back(std::move(pending));
 }
 
@@ -2830,7 +2917,7 @@ static void InstallWindowListEventHooks()
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     if (!g_windowListEventHook)
     {
-        Wh_Log(L"SetWinEventHook (window list) failed: %lu", GetLastError());
+        ;
         return;
     }
     g_windowListCloakHook = SetWinEventHook(
@@ -2838,7 +2925,7 @@ static void InstallWindowListEventHooks()
         WindowListWinEventProc, 0, 0,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     if (!g_windowListCloakHook)
-        Wh_Log(L"SetWinEventHook (cloak) failed: %lu", GetLastError());
+        ;
 }
 
 static void RemoveWindowListEventHooks()
@@ -2932,14 +3019,9 @@ static void RefreshWindowList(bool fallbackToAllIfEmpty = false)
                          });
     }
 
-    g_gridLayoutDirty = true;
     g_selected = 0;
     if (g_groups.size() < 4)
     {
-        g_gridScrollRow = 0;
-        g_gridScrollOffset = 0.0f;
-        g_gridScrollStartOffset = 0.0f;
-        g_gridScrollAnimating = false;
     }
     for (size_t i = 0; i < g_groups.size(); ++i)
         g_groups[i].mediaAccent = ExtractMediaAccentFromImage(g_groups[i].icon);
@@ -2960,9 +3042,7 @@ static const std::wstring& MakeCounterText()
     static std::wstring cached = L"0 / 0";
     static int cachedSelected = -1;
     static int cachedCount = -1;
-    const int count = IsGridMode()
-        ? std::min(static_cast<int>(g_groups.size()), kGridMaxCards)
-        : static_cast<int>(g_groups.size());
+    const int count = static_cast<int>(g_groups.size());
     if (cachedSelected != g_selected || cachedCount != count)
     {
         cachedSelected = g_selected;
@@ -2998,7 +3078,7 @@ static float GetMonitorDpiScale(HMONITOR monitor)
     return 1.0f;
 }
 
-static void RecalculateGridIndicatorBands()
+static void UpdateSelectorLayoutForMonitor()
 {
     HMONITOR monitor = g_filterMonitor;
     if (!monitor && g_selector && IsWindow(g_selector))
@@ -3013,22 +3093,7 @@ static void RecalculateGridIndicatorBands()
     if (!GetMonitorInfoW(monitor, &monitorInfo))
         return;
 
-    g_gridIndicatorBandsActive = false;
     UpdateUIScaleForWorkArea(monitorInfo.rcWork, GetMonitorDpiScale(monitor));
-    if (IsGridMode())
-    {
-        EnsureGridLayout();
-        if (GetGridRowCount() > GridVisibleRows())
-        {
-            g_gridIndicatorBandsActive = true;
-            UpdateUIScaleForWorkArea(
-                monitorInfo.rcWork, GetMonitorDpiScale(monitor));
-        }
-    }
-
-    // A compact selector must follow the recalculated runtime height. The
-    // fullscreen host already owns the monitor-sized window and is left
-    // untouched here.
     if (g_selector && IsWindow(g_selector) && !IsFullscreenBackdropActive())
     {
         const RECT& work = monitorInfo.rcWork;
@@ -3071,12 +3136,22 @@ static void SetThreadPerMonitorAwareV2()
 
 // DWM AND BACKGROUND EFFECTS
 
+static void UnloadDwmFunctions();
+
 static bool LoadDwmFunctions()
 {
     if (g_dwmRegisterThumbnail && g_dwmUnregisterThumbnail &&
         g_dwmUpdateThumbnailProperties && g_dwmGetWindowAttribute)
         return true;
 
+    if (g_dwmApi)
+        UnloadDwmFunctions();
+    g_dwmRegisterThumbnail = nullptr;
+    g_dwmUnregisterThumbnail = nullptr;
+    g_dwmQueryThumbnailSourceSize = nullptr;
+    g_dwmUpdateThumbnailProperties = nullptr;
+    g_dwmSetWindowAttribute = nullptr;
+    g_dwmGetWindowAttribute = nullptr;
     g_dwmApi = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!g_dwmApi)
         return false;
@@ -3094,10 +3169,10 @@ static bool LoadDwmFunctions()
     g_dwmGetWindowAttribute = reinterpret_cast<DwmGetWindowAttributeFn>(
         GetProcAddress(g_dwmApi, "DwmGetWindowAttribute"));
 
-    if (!g_dwmRegisterThumbnail || !g_dwmUnregisterThumbnail || !g_dwmUpdateThumbnailProperties)
+    if (!g_dwmRegisterThumbnail || !g_dwmUnregisterThumbnail ||
+        !g_dwmUpdateThumbnailProperties || !g_dwmGetWindowAttribute)
     {
-        FreeLibrary(g_dwmApi);
-        g_dwmApi = nullptr;
+        UnloadDwmFunctions();
         return false;
     }
     return true;
@@ -3182,6 +3257,23 @@ static void ApplySelectorVisuals(HWND hwnd)
                             &preference, sizeof(preference));
 }
 
+static void DisableSelectorGlassForSelectionExpansion(HWND hwnd)
+{
+    if (!hwnd || !IsWindow(hwnd) || !LoadDwmFunctions() || !g_dwmApi)
+        return;
+
+    typedef HRESULT (WINAPI* DwmExtendFrameIntoClientAreaFn)(HWND, const MARGINS*);
+    DwmExtendFrameIntoClientAreaFn pDwmExtendFrameIntoClientArea =
+        reinterpret_cast<DwmExtendFrameIntoClientAreaFn>(
+            GetProcAddress(g_dwmApi, "DwmExtendFrameIntoClientArea"));
+    if (!pDwmExtendFrameIntoClientArea)
+        return;
+
+    const MARGINS noGlassMargins = { 0, 0, 0, 0 };
+    if (SUCCEEDED(pDwmExtendFrameIntoClientArea(hwnd, &noGlassMargins)))
+        g_dwmGlassEnabled = false;
+}
+
 static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool* outOwnIcon)
 {
     if (outOwnIcon)
@@ -3244,9 +3336,6 @@ static const IID kIidD2D1Factory1 = {
 static const IID kIidDxgiDevice = {
     0x54ec77fa, 0x1377, 0x44e6, { 0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c }
 };
-static const GUID kGaussianBlurEffectClsid = {
-    0x1feb6d69, 0x2fe6, 0x4ac9, { 0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5 }
-};
 
 template <typename T> static void ReleaseComObject(T*& object)
 {
@@ -3302,7 +3391,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
         static_cast<unsigned long long>(width) * height > 20000000ULL)
     {
-        Wh_Log(L"[FS] Invalid monitor size: %d x %d", width, height);
+        ;
         return false;
     }
 
@@ -3310,7 +3399,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     HDC captureDc = screenDc ? CreateCompatibleDC(screenDc) : nullptr;
     if (!screenDc || !captureDc)
     {
-        Wh_Log(L"[FS] GetDC/CreateCompatibleDC failed (%lu)", GetLastError());
+        ;
         if (captureDc) DeleteDC(captureDc);
         if (screenDc) ReleaseDC(nullptr, screenDc);
         return false;
@@ -3350,7 +3439,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     ReleaseDC(nullptr, screenDc);
     if (input.empty())
     {
-        Wh_Log(L"[FS] BitBlt/capture failed (%d x %d)", width, height);
+        ;
         return false;
     }
     g_capturedDesktopPixels.swap(input);
@@ -3378,7 +3467,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     bool success = false;
 
     if (!createD3D || !createD2D)
-        { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+        { ; goto cleanup; }
     {
         const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         HRESULT hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
@@ -3393,18 +3482,18 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
                            &d3dDevice, nullptr, &d3dContext);
         }
         if (FAILED(hr) || !d3dDevice || !d3dContext)
-            { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+            { ; goto cleanup; }
     }
     if (FAILED(d3dDevice->QueryInterface(kIidDxgiDevice,
                                          reinterpret_cast<void**>(&dxgiDevice))))
-        { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+        { ; goto cleanup; }
     if (FAILED(createD2D(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidD2D1Factory1,
                          nullptr, reinterpret_cast<void**>(&factory1))) || !factory1)
-        { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+        { ; goto cleanup; }
     if (FAILED(factory1->CreateDevice(dxgiDevice, &d2dDevice)) || !d2dDevice ||
         FAILED(d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
                                                &d2dContext)) || !d2dContext)
-        { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+        { ; goto cleanup; }
 
     {
         try
@@ -3426,7 +3515,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
         catch (...)
         {
             blurInput.clear();
-            Wh_Log(L"[FS] Failed to allocate the reduced blur buffer");
+
             goto cleanup;
         }
 
@@ -3438,11 +3527,11 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
                 blurInput.data(),
                 static_cast<UINT32>(blurWidth * sizeof(DWORD)), &inputProps, &inputBitmap)) ||
             !inputBitmap)
-            { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+            { ; goto cleanup; }
     }
     if (FAILED(d2dContext->CreateEffect(kGaussianBlurEffectClsid, &blurEffect)) ||
         !blurEffect)
-        { Wh_Log(L"[FS] CaptureAndBlurMonitor failed at line %d", __LINE__); goto cleanup; }
+        { ; goto cleanup; }
     blurEffect->SetInput(0, inputBitmap);
     blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
                          kFullscreenBlurStandardDeviation /
@@ -3462,7 +3551,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
             &outputBitmap);
         if (FAILED(hr) || !outputBitmap)
         {
-            Wh_Log(L"[FS] CreateBitmap(target) hr=0x%08X", static_cast<unsigned>(hr));
+
             goto cleanup;
         }
 
@@ -3474,7 +3563,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
         d2dContext->SetTarget(nullptr);
         if (FAILED(hr))
         {
-            Wh_Log(L"[FS] EndDraw hr=0x%08X", static_cast<unsigned>(hr));
+
             goto cleanup;
         }
 
@@ -3488,20 +3577,20 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
             &cpuBitmap);
         if (FAILED(hr) || !cpuBitmap)
         {
-            Wh_Log(L"[FS] CreateBitmap(cpu) hr=0x%08X", static_cast<unsigned>(hr));
+
             goto cleanup;
         }
         hr = cpuBitmap->CopyFromBitmap(nullptr, outputBitmap, nullptr);
         if (FAILED(hr))
         {
-            Wh_Log(L"[FS] CopyFromBitmap hr=0x%08X", static_cast<unsigned>(hr));
+
             goto cleanup;
         }
         D2D1_MAPPED_RECT mapped = {};
         hr = cpuBitmap->Map(D2D1_MAP_OPTIONS_READ, &mapped);
         if (FAILED(hr) || !mapped.bits)
         {
-            Wh_Log(L"[FS] Map hr=0x%08X", static_cast<unsigned>(hr));
+
             goto cleanup;
         }
         try
@@ -3582,7 +3671,7 @@ static bool EnsureFullscreenD2DBitmaps()
             static_cast<UINT32>(blurWidth * sizeof(DWORD)), &props, &g_fsBlurD2D);
     if (FAILED(hr) || !g_fsSharpD2D || !g_fsBlurD2D)
     {
-        Wh_Log(L"[FS] CreateBitmap D2D hr=0x%08X", static_cast<unsigned>(hr));
+        ;
         ReleaseFullscreenD2DBitmaps();
         return false;
     }
@@ -3642,12 +3731,12 @@ static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selec
     HideFullscreenBackdrop(true);
     if (g_baseBackgroundMode != BaseBackgroundMode::Fullscreen)
     {
-        Wh_Log(L"[FS] Background mode is not Fullscreen (mode=%d)", static_cast<int>(g_baseBackgroundMode));
+        ;
         return false;
     }
     if (!CaptureAndBlurMonitor(monitorRect))
     {
-        Wh_Log(L"Fullscreen background capture/blur failed; falling back to DWM");
+        ;
         return false;
     }
 
@@ -3661,7 +3750,7 @@ static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selec
         selectorRect.bottom - monitorRect.top
     };
     g_blurredBackgroundReady = true;
-    Wh_Log(L"Fullscreen background ready (%d x %d)", width, height);
+    ;
     return true;
 }
 
@@ -4320,18 +4409,6 @@ static RECT ScaleRectAroundPoint(const RECT& rect, float scale,
 
 static float GetSlotVisualScale(int slot)
 {
-    if (IsGridMode())
-    {
-        const float progress = g_gridSelectionAnimating
-            ? EaseSmooth(ElapsedFraction(g_gridSelectionStart, kGridSelectionDurationMs))
-            : 1.0f;
-        const float target = slot == g_selected ? 1.045f : 1.0f;
-        if (!g_gridSelectionAnimating)
-            return target;
-        const float from = slot == g_gridPreviousSelected ? 1.045f :
-                           (slot == g_selected ? 1.0f : target);
-        return LerpFloat(from, target, progress);
-    }
     if (!IsCompactAutomaticMode())
         return slot == GetCarouselCenterSlot()
             ? g_cardSnapScale * kCarouselSelectedScale : 1.0f;
@@ -4382,7 +4459,7 @@ static RECT GetSlotHeaderRect(int slot)
     if (fabsf(visualScale - 1.0f) > 0.0001f)
     {
         float pivotX, pivotY;
-        if (IsCompactAutomaticMode() || IsGridMode())
+        if (IsCompactAutomaticMode())
         {
             RECT card = GetSlotCardRect(slot);
             pivotX = (static_cast<float>(card.left) + card.right) * 0.5f;
@@ -4424,20 +4501,12 @@ static SlotHeaderLayout ComputeSlotHeaderLayout(int slot, bool selected, float d
 
     SlotHeaderLayout layout = {};
 
-    if (IsGridMode() || IsCompactAutomaticMode())
+    if (IsCompactAutomaticMode())
     {
-        // Grid / Compact Automatic: unchanged behavior.
+        // Compact automatic selection uses a shared header layout.
         const int iconX = rc.left + paddingBase;
         const int iconY = rc.top + (rc.bottom - rc.top - iconBase) / 2;
         layout.icon = { iconX, iconY, iconX + iconBase, iconY + iconBase };
-        const float iconScale = IsCompactAutomaticMode() ? 1.0f : GetSlotVisualScale(slot);
-        if (fabsf(iconScale - 1.0f) > 0.0001f)
-        {
-            RECT cardRect = GetSlotCardRect(slot);
-            const float pivotX = (static_cast<float>(cardRect.left) + cardRect.right) * 0.5f;
-            const float pivotY = (static_cast<float>(cardRect.top) + cardRect.bottom) * 0.5f;
-            layout.icon = ScaleRectAroundPoint(layout.icon, iconScale, pivotX, pivotY);
-        }
         layout.text = rc;
         layout.text.left = iconX + iconBase + gapBase;
         layout.text.right = rc.right - gapBase;
@@ -4482,7 +4551,7 @@ static RECT GetSlotPreviewRect(int slot)
     preview.right = static_cast<int>(roundf(g.right)) - pad;
     preview.top = static_cast<int>(roundf(g.top)) + pad + hHeight + gap;
     preview.bottom = static_cast<int>(roundf(g.bottom)) - pad;
-    if (IsCompactAutomaticMode() || IsGridMode())
+    if (IsCompactAutomaticMode())
     {
         const float visualScale = GetSlotVisualScale(slot);
         if (fabsf(visualScale - 1.0f) > 0.0001f)
@@ -4606,9 +4675,6 @@ static int ResolveGroupIndex(int slot)
     int count = static_cast<int>(g_groups.size());
     if (count <= 0)
         return -1;
-
-    if (IsGridMode())
-        return slot >= 0 && slot < std::min(count, kGridMaxCards) ? slot : -1;
 
     if (IsCompactAutomaticMode())
         return slot >= 0 && slot < count ? slot : -1;
@@ -4740,20 +4806,9 @@ static void UpdateHoveredSlot(POINT ptClient)
     RequestFrame();
 }
 
-static bool IsPointInsideGridPanel(POINT ptClient)
-{
-    if (!IsGridMode() || !g_gridIndicatorBandsActive)
-        return true;
-    const int band = GridIndicatorBandPx();
-    return ptClient.y >= band &&
-           ptClient.y < g_runtimeSelectorHeight - band;
-}
 
 static int GetSlotAtPoint(POINT ptClient)
 {
-    if (!IsPointInsideGridPanel(ptClient))
-        return -1;
-
     const int selectedSlot = GetSelectedSlot();
     if (selectedSlot >= 0 && selectedSlot < GetCarouselSlotCount())
     {
@@ -4779,11 +4834,22 @@ static void StartCardExitForSlot(int slot, HWND target, bool closeTarget)
     if (!IsSelectorActive() || g_cardExitActive || slot < 0 || !target)
         return;
 
+    UserWindowInfo targetIdentity = {};
+    if (closeTarget)
+    {
+        targetIdentity.hwnd = target;
+        if (!CaptureWindowIdentity(target, &targetIdentity.processId,
+                &targetIdentity.threadId, &targetIdentity.processCreationTime,
+                &targetIdentity.windowClass))
+            return;
+    }
+
     g_hoveredSlot = -1;
     g_hoveredCloseButton = false;
     g_cardExitActive = true;
     g_cardExitSlot = slot;
     g_cardExitTarget = target;
+    g_cardExitIdentity = std::move(targetIdentity);
     g_cardExitShouldCloseTarget = closeTarget;
     g_cardExitStart = FrameClockNow();
     g_cardExitProgress = 0.0f;
@@ -4827,7 +4893,6 @@ static void PollSelectorWindowList()
             return;
     }
 
-    g_gridLayoutDirty = true;
     EnumWindows(EnumWindowsProc, 0);
     PruneUserWindowRegistry();
 
@@ -4858,7 +4923,7 @@ static void PollSelectorWindowList()
             ? g_groups[g_selected].representativeWindow : nullptr;
         const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
         RefreshWindowList();
-        RecalculateGridIndicatorBands();
+        UpdateSelectorLayoutForMonitor();
         for (int i = 0; i < static_cast<int>(g_groups.size()); ++i)
         {
             if (g_groups[i].representativeWindow == selectedWindow)
@@ -4867,7 +4932,7 @@ static void PollSelectorWindowList()
                 break;
             }
         }
-        EnsureGridSelectionVisible();
+
         StartLayoutTransition(layoutSnapshot);
         UpdateSelectorControls();
         UpdateThumbnailSlots();
@@ -4904,7 +4969,7 @@ static void PollSelectorWindowList()
         ? g_groups[g_selected].representativeWindow : nullptr;
     const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
     RefreshWindowList();
-    RecalculateGridIndicatorBands();
+    UpdateSelectorLayoutForMonitor();
     for (int i = 0; i < static_cast<int>(g_groups.size()); ++i)
     {
         if (g_groups[i].representativeWindow == selectedWindow)
@@ -4913,7 +4978,7 @@ static void PollSelectorWindowList()
             break;
         }
     }
-    EnsureGridSelectionVisible();
+
     StartLayoutTransition(layoutSnapshot);
     UpdateSelectorControls();
     UpdateThumbnailSlots();
@@ -5159,6 +5224,22 @@ static void PaintCardShadowD2D(const RECT& cardRect, float radius, float strengt
     if (!g_d2dRenderTarget || !g_d2dBrush || !g_d2dFactory || strength <= 0.0f)
         return;
 
+    // Avoid per-frame geometry/layer allocation and the multi-pass soft-shadow
+    // rasterization while the scene is moving. Restore the full shadow at rest.
+    const bool animationInProgress =
+        g_animActive || g_staticSelectionAnimating ||
+        g_layoutTransitionActive || g_cardExitActive ||
+        g_selectorAnimation == SelectorAnimationState::Opening ||
+        g_selectorAnimation == SelectorAnimationState::SelectionChange ||
+        g_selectorAnimation == SelectorAnimationState::CardExit ||
+        g_selectorAnimation == SelectorAnimationState::SelectionExpansion ||
+        g_selectorAnimation == SelectorAnimationState::Closing;
+    if (animationInProgress)
+    {
+        PaintBottomShadowD2D(cardRect, radius, strength);
+        return;
+    }
+
     const float sigma = ShadowSigmaPx();
     const float offsetY = ShadowOffsetPx();
     const int kLayers = 12;
@@ -5318,19 +5399,6 @@ static void UpdateThumbnailProperties(int slot, const RECT& area, HWND source)
     if ((g_selectionExpansionActive || IsFullscreenBackdropActive()) &&
         g_selector && IsWindow(g_selector))
         GetClientRect(g_selector, &viewport);
-    if (IsGridMode() && g_gridIndicatorBandsActive &&
-        !g_selectionExpansionActive)
-    {
-        RECT panelScene = {
-            0, GridIndicatorBandPx(), g_runtimeSelectorWidth,
-            g_runtimeSelectorHeight - GridIndicatorBandPx()
-        };
-        const RECT panelViewport = TransformSceneRect(panelScene);
-        viewport.left = std::max(viewport.left, panelViewport.left);
-        viewport.top = std::max(viewport.top, panelViewport.top);
-        viewport.right = std::min(viewport.right, panelViewport.right);
-        viewport.bottom = std::min(viewport.bottom, panelViewport.bottom);
-    }
     RECT clipped = {
         std::max(destination.left, viewport.left),
         std::max(destination.top, viewport.top),
@@ -5378,7 +5446,13 @@ static void UpdateThumbnailProperties(int slot, const RECT& area, HWND source)
         std::memcmp(&slotState.lastSource, &properties.rcSource, sizeof(RECT)) == 0;
     if (unchanged)
         return;
-    g_dwmUpdateThumbnailProperties(slotState.thumbnail, &properties);
+    const HRESULT updateResult =
+        g_dwmUpdateThumbnailProperties(slotState.thumbnail, &properties);
+    if (FAILED(updateResult))
+    {
+        slotState.hasProperties = false;
+        return;
+    }
     slotState.lastDestination = properties.rcDestination;
     slotState.lastSource = properties.rcSource;
     slotState.lastOpacity = properties.opacity;
@@ -5470,6 +5544,7 @@ static void StopCarouselAnimation()
     g_cardExitActive = false;
     g_cardExitSlot = -1;
     g_cardExitTarget = nullptr;
+    g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
     g_layoutTransitions.clear();
     g_layoutTransitionActive = false;
@@ -5477,12 +5552,17 @@ static void StopCarouselAnimation()
 
 static void StartSelectorClose(HWND target)
 {
+    ;
     if (!g_selector || !IsWindow(g_selector) ||
         g_selectorAnimation == SelectorAnimationState::Closing)
+    {
+        ;
         return;
+    }
     g_cardExitActive = false;
     g_cardExitSlot = -1;
     g_cardExitTarget = nullptr;
+    g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
     g_pendingActivationTarget = target;
     g_closeStartPresence = g_scenePresence;
@@ -5504,6 +5584,7 @@ static void ApplyScenePresence(float presence)
         g_sceneScaleY = 1.0f - 0.97f * vertical * vertical * vertical;
         g_sceneScaleX = 1.0f - 0.92f * horizontal * horizontal;
         g_sceneOpacity = presence;
+        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
         g_carouselSpread = 1.0f;
         return;
     }
@@ -5520,6 +5601,7 @@ static void ApplyScenePresence(float presence)
     g_sceneOpacity = cinematic
         ? EaseSmooth(std::min(1.0f, presence) / 0.38f)
         : EaseSmooth(std::min(1.0f, presence) / 0.45f);
+    g_frostedBackdrop.SetOpacity(g_sceneOpacity);
     g_carouselSpread = cinematic
         ? 0.93f + 0.07f * presence
         : 0.96f + 0.04f * presence;
@@ -5659,11 +5741,42 @@ static void HideSelectorAndActivateWindow(HWND target, bool setPendingTarget)
     ActivateWindow(target);
 }
 
+static void LogTransitionSnapshot(const wchar_t* stage, HWND target = nullptr)
+{
+    HWND foreground = GetForegroundWindow();
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    RECT selectorRect = {};
+    RECT taskbarRect = {};
+
+    if (g_selector && IsWindow(g_selector))
+        GetWindowRect(g_selector, &selectorRect);
+    if (taskbar && IsWindow(taskbar))
+        GetWindowRect(taskbar, &taskbarRect);
+
+    POINT cursor = {};
+    GetCursorPos(&cursor);
+
+    APPBARDATA appbar = {};
+    appbar.cbSize = sizeof(appbar);
+    const UINT appbarState = static_cast<UINT>(SHAppBarMessage(ABM_GETSTATE, &appbar));
+
+    ;
+}
+
 static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
 {
+    LogTransitionSnapshot(L"Expansion:enter", target);
     if (!target || !IsWindow(target) || !g_selector ||
         !IsWindow(g_selector) || g_selectionExpansionActive)
     {
+        ;
+        HideSelectorAndActivateWindow(target, true);
+        return;
+    }
+
+    if (targetWasMinimized)
+    {
+        ;
         HideSelectorAndActivateWindow(target, true);
         return;
     }
@@ -5755,6 +5868,15 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
                 targetWindowRect = monitorInfo.rcWork;
         }
     }
+    RECT initialWorkRect = monitorInfo.rcWork;
+    RECT initialSelectorClientRect = {};
+    GetClientRect(g_selector, &initialSelectorClientRect);
+    RECT initialDestinationRect = {
+        targetWindowRect.left - selectorClientOrigin.x,
+        targetWindowRect.top - selectorClientOrigin.y,
+        targetWindowRect.right - selectorClientOrigin.x,
+        targetWindowRect.bottom - selectorClientOrigin.y };
+
     RECT expansionSourceRect = preview;
     if (selectedSlot >= 0 && selectedSlot < kMaxCarouselSlots)
     {
@@ -5775,10 +5897,15 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
         HideSelectorAndActivateWindow(target, true);
         return;
     }
+    if (targetWasMinimized && IsIconic(target))
+        RequestSelectionTransitionDwmSuppression(target, true);
+
     g_selectionExpansionActive = true;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
     g_selectionActivationRequestTick = 0;
+    g_selectionTargetReadyTick = 0;
+    g_selectionExpansionTargetWasMinimized = targetWasMinimized;
     g_selectionExpansionTarget = target;
     g_selectionExpansionWorkRect = work;
     g_selectionExpansionSceneOffset = POINT{
@@ -5800,18 +5927,17 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
     g_uiTabDown = false;
     g_tabRepeatStarted = false;
     KillTimer(g_selector, kTabRepeatTimerId);
-    const bool wasFullscreenBackdrop = IsFullscreenBackdropActive();
     HideFullscreenBackdrop(true);
-    if (wasFullscreenBackdrop)
-    {
-        ApplySelectorVisuals(g_selector);
-    }
-    KillTimer(g_selector, kPatternTimerId);
+    g_frostedBackdrop.Hide();
+    // Keep DWM glass enabled so the selector remains transparent during expansion.
     g_backgroundSpotlightActive = false;
     UiSetInteractive(false);
     g_selectorAnimation = SelectorAnimationState::SelectionExpansion;
+    LogTransitionSnapshot(L"Expansion:before-selector-resize", target);
+    ;
     SetWindowPos(g_selector, HWND_TOPMOST, work.left, work.top,
                  workWidth, workHeight, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    LogTransitionSnapshot(L"Expansion:after-selector-resize", target);
     RECT clientAfterResize = {};
     POINT clientAfterOrigin = { 0, 0 };
     if (GetClientRect(g_selector, &clientAfterResize) &&
@@ -5834,8 +5960,18 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
             targetWindowRect.bottom - clientAfterOrigin.y };
         g_selectionExpansionRect = g_selectionExpansionStartRect;
     }
+    RECT postResizeSelectorRect = {};
+    GetWindowRect(g_selector, &postResizeSelectorRect);
+
     g_selectionExpansionDurationMs = CalculateSelectionExpansionDurationMs();
+    ;
     g_selectionExpansionStart = FrameClockNow();
+    if (targetWasMinimized && IsIconic(target))
+    {
+        g_selectionActivationRequested = true;
+        g_selectionActivationRequestTick = 0;
+        ActivateWindow(target);
+    }
     UpdateSelectorSurfaceTransform();
     UpdateThumbnailSlots();
     RequestFrame();
@@ -5853,36 +5989,68 @@ static void UpdateSelectionExpansion()
         g_selectionExpansionRect = LerpRect(g_selectionExpansionStartRect,
                                              g_selectionExpansionDestinationRect,
                                              eased);
+        UpdateThumbnailSlots();
         if (raw >= 1.0f)
+        {
+
+            LogTransitionSnapshot(L"Expansion:animation-finished", g_selectionExpansionTarget);
             g_selectionExpansionFinishPending = true;
+        }
     }
     else
     {
         HWND target = g_selectionExpansionTarget;
         if (!g_selectionActivationRequested)
         {
-            g_selectionActivationRequested = true;
-            g_selectionActivationRequestTick = GetTickCount64();
-            ActivateWindow(target);
-        }
 
+            g_selectionActivationRequested = true;
+            ActivateWindow(target);
+            LogTransitionSnapshot(L"Expansion:activation-requested", target);
+        }
+        if (!g_selectionActivationRequestTick)
+            g_selectionActivationRequestTick = GetTickCount64();
+
+        const ULONGLONG now = GetTickCount64();
         const ULONGLONG activationWaitMs =
-            GetTickCount64() - g_selectionActivationRequestTick;
+            now - g_selectionActivationRequestTick;
         const bool targetReady = target && IsWindow(target) &&
             !IsIconic(target) && GetForegroundWindow() == target;
-        const bool targetFrameSettled = targetReady && activationWaitMs >= 20;
+        if (targetReady)
+        {
+            if (!g_selectionTargetReadyTick)
+            {
+    
+                g_selectionTargetReadyTick = now;
+            }
+        }
+        else
+        {
+            g_selectionTargetReadyTick = 0;
+        }
+        const ULONGLONG settleMs =
+            g_selectionExpansionTargetWasMinimized ? 300 : 20;
+        const bool targetFrameSettled = targetReady &&
+            g_selectionTargetReadyTick &&
+            now - g_selectionTargetReadyTick >= settleMs;
         const bool activationTimedOut =
             activationWaitMs >= kSelectionActivationWaitMaxMs;
         if (!targetFrameSettled && !activationTimedOut)
         {
+            UpdateThumbnailSlots();
             UpdateSelectorSurfaceTransform();
             UpdateSelectorControls();
             return;
         }
 
+        ;
+        LogTransitionSnapshot(L"Expansion:before-cleanup", target);
+
         g_selectionExpansionActive = false;
         g_selectionActivationRequested = false;
         g_selectionActivationRequestTick = 0;
+        g_selectionTargetReadyTick = 0;
+        g_selectionExpansionTargetWasMinimized = false;
+        RequestSelectionTransitionDwmSuppression(target, false);
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
         g_pendingActivationTarget = nullptr;
@@ -5892,32 +6060,17 @@ static void UpdateSelectionExpansion()
         g_state = SelectorState::Idle;
         g_cleanupInProgress = false;
         CleanupKeyboardState();
+        LogTransitionSnapshot(L"Expansion:finished", target);
         return;
     }
     UpdateSelectorSurfaceTransform();
     UpdateSelectorControls();
 }
+
 static void UpdateSelectorMotion()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
-    if (g_gridScrollAnimating)
-    {
-        const float progress = EaseOutCubic(ElapsedFraction(g_gridScrollStartTime, 210.0f));
-        g_gridScrollOffset = LerpFloat(g_gridScrollStartOffset,
-            static_cast<float>(g_gridScrollRow), progress);
-        if (progress >= 1.0f)
-        {
-            g_gridScrollOffset = static_cast<float>(g_gridScrollRow);
-            g_gridScrollAnimating = false;
-        }
-    }
-    if (g_gridSelectionAnimating &&
-        ElapsedFraction(g_gridSelectionStart, kGridSelectionDurationMs) >= 1.0f)
-    {
-        g_gridSelectionAnimating = false;
-        g_gridPreviousSelected = -1;
-    }
     if (g_layoutTransitionActive)
     {
         bool anyActive = false;
@@ -5936,7 +6089,7 @@ static void UpdateSelectorMotion()
         }
     }
     if (g_selectorAnimation == SelectorAnimationState::Open && !g_animActive &&
-        !g_layoutTransitionActive && !g_gridSelectionAnimating && !g_gridScrollAnimating)
+        !g_layoutTransitionActive)
         return;
     if (g_selectorAnimation == SelectorAnimationState::SelectionExpansion)
     {
@@ -5950,17 +6103,27 @@ static void UpdateSelectorMotion()
         {
             HWND target = g_cardExitTarget;
             const bool closeTarget = g_cardExitShouldCloseTarget;
+            UserWindowInfo targetIdentity = std::move(g_cardExitIdentity);
+            g_cardExitIdentity = {};
             g_cardExitActive = false;
             g_cardExitProgress = 0.0f;
             g_cardExitSlot = -1;
             g_cardExitTarget = nullptr;
             g_cardExitShouldCloseTarget = false;
             g_selectorAnimation = SelectorAnimationState::Open;
-            if (closeTarget && target && IsWindow(target) && PostMessageW(target, WM_CLOSE, 0, 0))
-                MarkWindowPendingClose(target);
+            const bool targetIdentityCurrent = closeTarget && target &&
+                targetIdentity.hwnd == target &&
+                IsUserWindowIdentityCurrent(targetIdentity);
+            if (targetIdentityCurrent && PostMessageW(target, WM_CLOSE, 0, 0))
+                MarkWindowPendingClose(targetIdentity);
             for (size_t i = 0; i < g_userWindows.size(); ++i)
             {
-                if (g_userWindows[i].hwnd == target)
+                const UserWindowInfo& item = g_userWindows[i];
+                if (item.hwnd == target && item.processId == targetIdentity.processId &&
+                    item.threadId == targetIdentity.threadId &&
+                    item.windowClass == targetIdentity.windowClass &&
+                    SameProcessCreationTime(item.processCreationTime,
+                                            targetIdentity.processCreationTime))
                 {
                     g_userWindows.erase(g_userWindows.begin() + i);
                     break;
@@ -5968,7 +6131,7 @@ static void UpdateSelectorMotion()
             }
             const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
             RefreshWindowList();
-            RecalculateGridIndicatorBands();
+            UpdateSelectorLayoutForMonitor();
             if (g_groups.empty())
             {
                 LeaveActiveState(SelectorState::Canceling);
@@ -5977,7 +6140,7 @@ static void UpdateSelectorMotion()
             }
             if (g_selected >= static_cast<int>(g_groups.size()))
                 g_selected = static_cast<int>(g_groups.size()) - 1;
-            EnsureGridSelectionVisible();
+
             g_hoveredSlot = -1;
             g_hoveredCloseButton = false;
             StartLayoutTransition(layoutSnapshot);
@@ -6017,12 +6180,22 @@ static void UpdateSelectorMotion()
             g_sceneScaleX = 1.0f;
             g_sceneScaleY = 1.0f;
             g_selectorAnimation = SelectorAnimationState::None;
+
+            HWND foregroundBeforeRestore = GetForegroundWindow();
+            if (target && IsWindow(target) && foregroundBeforeRestore != target)
+                SetForegroundWindow(target);
+            const HWND foregroundAfterRestore = GetForegroundWindow();
+            const bool restoredBeforeHide = target && IsWindow(target) &&
+                foregroundAfterRestore == target;
+
             g_cleanupInProgress = true;
             DestroySelector();
+
             g_state = SelectorState::Idle;
             g_cleanupInProgress = false;
             CleanupKeyboardState();
-            ActivateWindow(target);
+            if (!restoredBeforeHide || GetForegroundWindow() != target)
+                ActivateWindow(target);
             return;
         }
     }
@@ -6157,7 +6330,7 @@ static void ArmFramePump()
     }
     if (!SetTimer(g_selector, kSelectorMotionTimerId,
                   std::max<UINT>(1, static_cast<UINT>(delay)), nullptr))
-        Wh_Log(L"SetTimer selector motion failed: %lu", GetLastError());
+        ;
 }
 
 static void DisarmFramePump()
@@ -6182,7 +6355,6 @@ static void RequestFrame()
 static bool SceneIsAnimating()
 {
     return g_animActive || g_staticSelectionAnimating || g_layoutTransitionActive ||
-           g_gridSelectionAnimating || g_gridScrollAnimating ||
            g_selectorAnimation == SelectorAnimationState::Opening ||
            g_selectorAnimation == SelectorAnimationState::SelectionChange ||
            g_selectorAnimation == SelectorAnimationState::CardExit ||
@@ -6224,6 +6396,19 @@ static void RunFrame()
         UpdateThumbnailSlots();
         InvalidateSelectorForFrame();
         UpdateWindow(g_selector);
+    }
+
+    if (IsSelectionExpansionActive())
+    {
+        g_frostedBackdrop.Hide();
+    }
+    else if (IsFrostedBackgroundActive() && g_frostedBackdrop.IsReady())
+    {
+        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
+        g_frostedBackdrop.SyncGeometry(
+            g_selector,
+            GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
+                                      g_runtimeSelectorHeight));
     }
 
     if (SceneIsAnimating() || g_frameDirty)
@@ -6324,7 +6509,7 @@ static ID2D1RadialGradientBrush* EnsureCloseAccentBrush()
 }
 
 // Text format for the header at an exact pixel size; falls back to the stock
-// format when fontPx is 0 (unscaled cards, Grid, Compact Automatic).
+// format when fontPx is 0 (unscaled cards and compact automatic selection).
 static IDWriteTextFormat* GetHeaderTextFormatD2D(bool selected, int fontPx)
 {
     IDWriteTextFormat* stock = selected ? g_dwriteSelectedFormat : g_dwriteNormalFormat;
@@ -6400,9 +6585,6 @@ static void PaintSlotHeaderD2D(int slot, int groupIndex, bool selected, float di
 
 static void PaintCounterD2D()
 {
-    if (IsGridMode())
-        return;
-
     RECT rc = GetCounterRect();
     const std::wstring& text = MakeCounterText();
 
@@ -6421,195 +6603,14 @@ static void PaintCounterD2D()
     }
 }
 
-static bool HasMoreGridRowsBelow()
-{
-    if (!IsGridMode())
-        return false;
 
-    const int rowCount = GetGridRowCount();
-    if (rowCount <= 0)
-        return false;
 
-    const int visibleRows = GridVisibleRows();
-    const int maxScroll = std::max(0, rowCount - visibleRows);
-    return g_gridScrollOffset < static_cast<float>(maxScroll) - 0.01f;
-}
 
-static bool HasMoreGridRowsAbove()
-{
-    return IsGridMode() && g_gridScrollOffset > 0.01f;
-}
 
-static void PaintGridMoreBelowIndicatorD2D()
-{
-    if (!HasMoreGridRowsBelow() || !g_d2dRenderTarget || !g_d2dBrush)
-        return;
 
-    const float centerX = static_cast<float>(g_runtimeSelectorWidth) * 0.5f;
-    const float centerY = static_cast<float>(
-        g_runtimeSelectorHeight - GridIndicatorBandPx() * 0.5f);
-    const float pillWidth = static_cast<float>(ScaleLayoutPx(34.0f));
-    const float pillHeight = static_cast<float>(ScaleLayoutPx(20.0f));
-    const D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(
-        D2D1::RectF(centerX - pillWidth * 0.5f, centerY - pillHeight * 0.5f,
-                    centerX + pillWidth * 0.5f, centerY + pillHeight * 0.5f),
-        pillHeight * 0.5f, pillHeight * 0.5f);
-    g_d2dBrush->SetColor(g_lightThemeActive
-        ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.72f)
-        : D2D1::ColorF(0.035f, 0.04f, 0.05f, 0.72f));
-    g_d2dRenderTarget->FillRoundedRectangle(&pill, g_d2dBrush);
-
-    g_d2dBrush->SetColor(D2D1::ColorF(
-        GetRValue(g_counterTextColor) / 255.0f,
-        GetGValue(g_counterTextColor) / 255.0f,
-        GetBValue(g_counterTextColor) / 255.0f, 1.0f));
-    const float halfArrow = static_cast<float>(ScaleLayoutPx(6.0f));
-    const float arrowTop = centerY - static_cast<float>(ScaleLayoutPx(3.0f));
-    const float arrowTip = centerY + static_cast<float>(ScaleLayoutPx(3.0f));
-    g_d2dRenderTarget->DrawLine(
-        D2D1::Point2F(centerX - halfArrow, arrowTop),
-        D2D1::Point2F(centerX, arrowTip), g_d2dBrush, DpiPx(1.8f));
-    g_d2dRenderTarget->DrawLine(
-        D2D1::Point2F(centerX, arrowTip),
-        D2D1::Point2F(centerX + halfArrow, arrowTop),
-        g_d2dBrush, DpiPx(1.8f));
-}
-
-static void PaintGridMoreAboveIndicatorD2D()
-{
-    if (!HasMoreGridRowsAbove() || !g_d2dRenderTarget || !g_d2dBrush)
-        return;
-
-    const float centerX = static_cast<float>(g_runtimeSelectorWidth) * 0.5f;
-    const float centerY = static_cast<float>(GridIndicatorBandPx()) * 0.5f;
-    const float pillWidth = static_cast<float>(ScaleLayoutPx(34.0f));
-    const float pillHeight = static_cast<float>(ScaleLayoutPx(20.0f));
-    const D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(
-        D2D1::RectF(centerX - pillWidth * 0.5f, centerY - pillHeight * 0.5f,
-                    centerX + pillWidth * 0.5f, centerY + pillHeight * 0.5f),
-        pillHeight * 0.5f, pillHeight * 0.5f);
-    g_d2dBrush->SetColor(g_lightThemeActive
-        ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.72f)
-        : D2D1::ColorF(0.035f, 0.04f, 0.05f, 0.72f));
-    g_d2dRenderTarget->FillRoundedRectangle(&pill, g_d2dBrush);
-    g_d2dBrush->SetColor(D2D1::ColorF(
-        GetRValue(g_counterTextColor) / 255.0f,
-        GetGValue(g_counterTextColor) / 255.0f,
-        GetBValue(g_counterTextColor) / 255.0f, 1.0f));
-    const float halfArrow = static_cast<float>(ScaleLayoutPx(6.0f));
-    const float arrowWing = centerY + static_cast<float>(ScaleLayoutPx(3.0f));
-    const float arrowTip = centerY - static_cast<float>(ScaleLayoutPx(3.0f));
-    g_d2dRenderTarget->DrawLine(
-        D2D1::Point2F(centerX - halfArrow, arrowWing),
-        D2D1::Point2F(centerX, arrowTip), g_d2dBrush, DpiPx(1.8f));
-    g_d2dRenderTarget->DrawLine(
-        D2D1::Point2F(centerX, arrowTip),
-        D2D1::Point2F(centerX + halfArrow, arrowWing),
-        g_d2dBrush, DpiPx(1.8f));
-}
-
-static void PaintGridMoreBelowIndicatorGDI(HDC hdc)
-{
-    if (!HasMoreGridRowsBelow())
-        return;
-
-    const int centerX = g_runtimeSelectorWidth / 2;
-    const int centerY = g_runtimeSelectorHeight - GridIndicatorBandPx() / 2;
-    const int pillWidth = ScaleLayoutPx(34.0f);
-    const int pillHeight = ScaleLayoutPx(20.0f);
-    const int left = centerX - pillWidth / 2;
-    const int top = centerY - pillHeight / 2;
-    const COLORREF backgroundColor = g_lightThemeActive
-        ? RGB(255, 255, 255) : RGB(9, 10, 12);
-    HBRUSH background = CreateSolidBrush(backgroundColor);
-    HPEN border = CreatePen(PS_SOLID, 1, backgroundColor);
-    if (background && border)
-    {
-        HGDIOBJ oldBrush = SelectObject(hdc, background);
-        HGDIOBJ oldPen = SelectObject(hdc, border);
-        RoundRect(hdc, left, top, left + pillWidth, top + pillHeight,
-                  pillHeight, pillHeight);
-        if (oldPen && oldPen != HGDI_ERROR)
-            SelectObject(hdc, oldPen);
-        if (oldBrush && oldBrush != HGDI_ERROR)
-            SelectObject(hdc, oldBrush);
-    }
-    if (background)
-        DeleteObject(background);
-    if (border)
-        DeleteObject(border);
-
-    HPEN arrowPen = CreatePen(PS_SOLID,
-        std::max(1, ScaleLayoutPx(2.0f)), g_counterTextColor);
-    if (arrowPen)
-    {
-        HGDIOBJ oldPen = SelectObject(hdc, arrowPen);
-        if (oldPen && oldPen != HGDI_ERROR)
-        {
-            const int halfArrow = ScaleLayoutPx(6.0f);
-            const int arrowTop = centerY - ScaleLayoutPx(3.0f);
-            const int arrowTip = centerY + ScaleLayoutPx(3.0f);
-            MoveToEx(hdc, centerX - halfArrow, arrowTop, nullptr);
-            LineTo(hdc, centerX, arrowTip);
-            LineTo(hdc, centerX + halfArrow, arrowTop);
-            SelectObject(hdc, oldPen);
-        }
-        DeleteObject(arrowPen);
-    }
-}
-
-static void PaintGridMoreAboveIndicatorGDI(HDC hdc)
-{
-    if (!HasMoreGridRowsAbove())
-        return;
-
-    const int centerX = g_runtimeSelectorWidth / 2;
-    const int centerY = GridIndicatorBandPx() / 2;
-    const int pillWidth = ScaleLayoutPx(34.0f);
-    const int pillHeight = ScaleLayoutPx(20.0f);
-    const int left = centerX - pillWidth / 2;
-    const int top = centerY - pillHeight / 2;
-    const COLORREF backgroundColor = g_lightThemeActive
-        ? RGB(255, 255, 255) : RGB(9, 10, 12);
-    HBRUSH background = CreateSolidBrush(backgroundColor);
-    HPEN border = CreatePen(PS_SOLID, 1, backgroundColor);
-    if (background && border)
-    {
-        HGDIOBJ oldBrush = SelectObject(hdc, background);
-        HGDIOBJ oldPen = SelectObject(hdc, border);
-        RoundRect(hdc, left, top, left + pillWidth, top + pillHeight,
-                  pillHeight, pillHeight);
-        if (oldPen && oldPen != HGDI_ERROR)
-            SelectObject(hdc, oldPen);
-        if (oldBrush && oldBrush != HGDI_ERROR)
-            SelectObject(hdc, oldBrush);
-    }
-    if (background)
-        DeleteObject(background);
-    if (border)
-        DeleteObject(border);
-
-    HPEN arrowPen = CreatePen(PS_SOLID,
-        std::max(1, ScaleLayoutPx(2.0f)), g_counterTextColor);
-    if (!arrowPen)
-        return;
-
-    HGDIOBJ oldPen = SelectObject(hdc, arrowPen);
-    if (oldPen && oldPen != HGDI_ERROR)
-    {
-        const int halfArrow = ScaleLayoutPx(6.0f);
-        const int arrowWing = centerY + ScaleLayoutPx(3.0f);
-        const int arrowTip = centerY - ScaleLayoutPx(3.0f);
-        MoveToEx(hdc, centerX - halfArrow, arrowWing, nullptr);
-        LineTo(hdc, centerX, arrowTip);
-        LineTo(hdc, centerX + halfArrow, arrowWing);
-        SelectObject(hdc, oldPen);
-    }
-    DeleteObject(arrowPen);
-}
 
 // GDI font for the header at an exact pixel size; falls back to the stock font
-// when fontPx is 0 (unscaled cards, Grid, Compact Automatic).
+// when fontPx is 0 (unscaled cards and compact automatic selection).
 static HFONT GetHeaderFontGDI(bool selected, int fontPx)
 {
     HFONT stock = selected ? g_selectedNameFont : g_nameFont;
@@ -6656,9 +6657,6 @@ static void PaintSlotHeaderGDI(HDC hdc, int slot, int groupIndex, bool selected,
 
 static void PaintCounterGDI(HDC hdc)
 {
-    if (IsGridMode())
-        return;
-
     RECT rc = GetCounterRect();
     const std::wstring& text = MakeCounterText();
 
@@ -6669,402 +6667,31 @@ static void PaintCounterGDI(HDC hdc)
     if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
 }
 
-static void ResetPatternWaves()
-{
-    ZeroMemory(g_patternRippleA, sizeof(g_patternRippleA));
-    ZeroMemory(g_patternRippleB, sizeof(g_patternRippleB));
-    ZeroMemory(g_patternRippleC, sizeof(g_patternRippleC));
-    g_patternRippleCurrent = g_patternRippleA;
-    g_patternRipplePrevious = g_patternRippleB;
-    g_patternRippleNext = g_patternRippleC;
-    g_patternHasCursor = false;
-    g_patternCursorInside = false;
-    ZeroMemory(g_patternCombinedFieldCache, sizeof(g_patternCombinedFieldCache));
-    g_patternLastTick = GetTickCount64();
-    g_patternQualityScale = 1.0f;
-    g_patternQualityCooldownUntil = 0;
-    g_patternSlowSamples = 0;
-    g_patternFastSamples = 0;
-}
-
-static int PatternFieldWrappedIndex(int x, int y)
-{
-    x %= kPatternFieldWidth;
-    y %= kPatternFieldHeight;
-    if (x < 0) x += kPatternFieldWidth;
-    if (y < 0) y += kPatternFieldHeight;
-    return y * kPatternFieldWidth + x;
-}
-
-static float SmoothStep01(float value)
-{
-    value = std::max(0.0f, std::min(1.0f, value));
-    return value * value * (3.0f - 2.0f * value);
-}
-
-static float WrapPatternCoordinate(float pixel, float extent, int fieldSize)
-{
-    if (extent <= 0.0f || fieldSize <= 1)
-        return 0.0f;
-    float period = static_cast<float>(fieldSize - 1);
-    float coordinate = pixel * period / extent;
-    coordinate = fmodf(coordinate, period);
-    if (coordinate < 0.0f)
-        coordinate += period;
-    return coordinate;
-}
-
-static void AddPatternFieldImpulse(float pixelX, float pixelY, float amplitude)
-{
-    if (g_runtimeSelectorWidth <= 0 || g_runtimeSelectorHeight <= 0)
-        return;
-    float fx = pixelX * (kPatternFieldWidth - 1) /
-               static_cast<float>(g_runtimeSelectorWidth);
-    float fy = pixelY * (kPatternFieldHeight - 1) /
-               static_cast<float>(g_runtimeSelectorHeight);
-    int centerX = static_cast<int>(roundf(fx));
-    int centerY = static_cast<int>(roundf(fy));
-    for (int oy = -2; oy <= 2; ++oy)
-    {
-        for (int ox = -2; ox <= 2; ++ox)
-        {
-            float distance = sqrtf(static_cast<float>(ox * ox + oy * oy));
-            if (distance > 2.2f)
-                continue;
-            float weight = 1.0f - distance / 2.6f;
-            g_patternRippleCurrent[PatternFieldWrappedIndex(centerX + ox,
-                                                              centerY + oy)] +=
-                amplitude * weight;
-        }
-    }
-}
-
-static void UpdatePatternCursor(POINT point)
-{
-    const bool inside = IsPointInsidePatternArea(point);
-    if (!g_patternHasCursor)
-    {
-        g_patternCursor = point;
-        g_patternPreviousCursor = point;
-        g_patternHasCursor = true;
-        g_patternCursorInside = inside;
-        return;
-    }
-    const bool wasInside = g_patternCursorInside;
-    float dx = static_cast<float>(point.x - g_patternCursor.x);
-    float dy = static_cast<float>(point.y - g_patternCursor.y);
-    g_patternPreviousCursor = g_patternCursor;
-    g_patternCursor = point;
-    g_patternCursorInside = inside;
-    if (inside && wasInside && IsPatternWavesActive() &&
-        g_patternCursorInteraction && (dx * dx + dy * dy) > 1.0f)
-    {
-        float distance = sqrtf(dx * dx + dy * dy);
-        float velocity = std::min(1.8f, distance / 42.0f);
-        float impulse = velocity * g_patternCursorStrength *
-                        (0.40f + g_patternWaveStrength * 0.30f);
-        int segments = std::max(1, std::min(8, static_cast<int>(distance / 18.0f)));
-        for (int i = 1; i <= segments; ++i)
-        {
-            float t = static_cast<float>(i) / static_cast<float>(segments);
-            float x = static_cast<float>(g_patternPreviousCursor.x) + dx * t;
-            float y = static_cast<float>(g_patternPreviousCursor.y) + dy * t;
-            AddPatternFieldImpulse(x, y, impulse * (1.0f - 0.10f * t));
-        }
-    }
-}
-
-static void UpdatePatternWaves()
-{
-    if (!g_selector || !IsWindow(g_selector) || !IsPatternWavesActive())
-        return;
-    ULONGLONG now = GetTickCount64();
-    float dt = g_patternLastTick == 0 ? 0.016f :
-        std::min(0.05f, static_cast<float>(now - g_patternLastTick) / 1000.0f);
-    g_patternLastTick = now;
-
-    int steps = dt > 0.026f ? 2 : 1;
-    float propagation = std::max(0.10f, std::min(0.42f,
-        0.18f + g_patternWaveStrength * 0.16f));
-    float damping = powf(0.985f, 60.0f * dt / static_cast<float>(steps));
-    for (int step = 0; step < steps; ++step)
-    {
-        for (int y = 0; y < kPatternFieldHeight; ++y)
-        {
-            for (int x = 0; x < kPatternFieldWidth; ++x)
-            {
-                int index = y * kPatternFieldWidth + x;
-                int left = PatternFieldWrappedIndex(x - 1, y);
-                int right = PatternFieldWrappedIndex(x + 1, y);
-                int up = PatternFieldWrappedIndex(x, y - 1);
-                int down = PatternFieldWrappedIndex(x, y + 1);
-                float center = g_patternRippleCurrent[index];
-                float neighbors = g_patternRippleCurrent[left] +
-                    g_patternRippleCurrent[right] +
-                    g_patternRippleCurrent[up] +
-                    g_patternRippleCurrent[down];
-                float laplacian = neighbors - center * 4.0f;
-                float value = 2.0f * center - g_patternRipplePrevious[index] +
-                              laplacian * propagation;
-                value *= damping;
-                g_patternRippleNext[index] =
-                    std::max(-1.0f, std::min(1.0f, value));
-            }
-        }
-        float* oldPrevious = g_patternRipplePrevious;
-        g_patternRipplePrevious = g_patternRippleCurrent;
-        g_patternRippleCurrent = g_patternRippleNext;
-        g_patternRippleNext = oldPrevious;
-    }
-    RequestFrame();
-}
-
-static float PatternDotVariation(float pixelX, float pixelY, float spacing)
-{
-    int gridX = static_cast<int>(floorf(pixelX / std::max(1.0f, spacing)));
-    int gridY = static_cast<int>(floorf(pixelY / std::max(1.0f, spacing)));
-    unsigned int hash = static_cast<unsigned int>(gridX) * 73856093u ^
-                        static_cast<unsigned int>(gridY) * 19349663u;
-    hash ^= hash >> 13;
-    hash *= 1274126177u;
-    return static_cast<float>(hash & 0xffffu) / 65535.0f;
-}
-
-static int PatternFieldRenderWidth()
-{
-    return g_patternFieldRenderWidth > 0 ? g_patternFieldRenderWidth : g_runtimeSelectorWidth;
-}
-
-static int PatternFieldRenderHeight()
-{
-    return g_patternFieldRenderHeight > 0 ? g_patternFieldRenderHeight : g_runtimeSelectorHeight;
-}
-
-static float PatternBaseHeight(float pixelX, float pixelY, float time)
-{
-    const int renderWidth = PatternFieldRenderWidth();
-    const int renderHeight = PatternFieldRenderHeight();
-    if (renderWidth <= 0 || renderHeight <= 0)
-        return 0.0f;
-    float nx = pixelX / static_cast<float>(renderWidth);
-    float ny = pixelY / static_cast<float>(renderHeight);
-    const float phaseTime = time * 0.40f;
-    const float speed = 0.55f + g_patternSpeed * 1.35f;
-    float organic = 0.20f * sinf(ny * 7.0f + phaseTime * 0.31f +
-                                  sinf(nx * 4.0f + phaseTime * 0.17f));
-    float ridges = sinf(nx * 13.5f + phaseTime * speed + organic);
-    float fine = 0.28f * sinf(nx * 27.0f - phaseTime * speed * 0.55f + ny * 2.5f);
-    float height = (ridges + fine) / 1.28f;
-    return height * std::max(0.0f, std::min(2.0f, g_patternWaveStrength)) * 0.68f;
-}
-
-static void UpdatePatternRenderCache(float time)
-{
-    const float rippleScale = 0.72f + g_patternWaveStrength * 0.38f;
-    const float width = static_cast<float>(std::max(1, PatternFieldRenderWidth()));
-    const float height = static_cast<float>(std::max(1, PatternFieldRenderHeight()));
-    for (int y = 0; y < kPatternFieldHeight; ++y)
-    {
-        float pixelY = static_cast<float>(y) * height /
-                       static_cast<float>(kPatternFieldHeight - 1);
-        for (int x = 0; x < kPatternFieldWidth; ++x)
-        {
-            float pixelX = static_cast<float>(x) * width /
-                           static_cast<float>(kPatternFieldWidth - 1);
-            int index = y * kPatternFieldWidth + x;
-            g_patternCombinedFieldCache[index] =
-                PatternBaseHeight(pixelX, pixelY, time) +
-                g_patternRippleCurrent[index] * rippleScale;
-        }
-    }
-}
-
-static float PatternFieldSample(float pixelX, float pixelY)
-{
-    const int renderWidth = PatternFieldRenderWidth();
-    const int renderHeight = PatternFieldRenderHeight();
-    if (renderWidth <= 0 || renderHeight <= 0)
-        return 0.0f;
-    float fx = WrapPatternCoordinate(pixelX,
-        static_cast<float>(renderWidth), kPatternFieldWidth);
-    float fy = WrapPatternCoordinate(pixelY,
-        static_cast<float>(renderHeight), kPatternFieldHeight);
-    int x0 = static_cast<int>(floorf(fx));
-    int y0 = static_cast<int>(floorf(fy));
-    float tx = fx - x0;
-    float ty = fy - y0;
-    int x1 = (x0 + 1) % kPatternFieldWidth;
-    int y1 = (y0 + 1) % kPatternFieldHeight;
-    float a = g_patternCombinedFieldCache[PatternFieldWrappedIndex(x0, y0)];
-    float b = g_patternCombinedFieldCache[PatternFieldWrappedIndex(x1, y0)];
-    float c = g_patternCombinedFieldCache[PatternFieldWrappedIndex(x0, y1)];
-    float d = g_patternCombinedFieldCache[PatternFieldWrappedIndex(x1, y1)];
-    float top = a + (b - a) * tx;
-    float bottom = c + (d - c) * tx;
-    return top + (bottom - top) * ty;
-}
-
-static void DrawPatternWaves(const RECT& clientRect)
-{
-    if (!IsPatternWavesActive() || !g_d2dRenderTarget || !g_d2dBrush)
-        return;
-    const int width = clientRect.right - clientRect.left;
-    const int height = clientRect.bottom - clientRect.top;
-    if (width <= 0 || height <= 0)
-        return;
-
-    const int previousFieldWidth = g_patternFieldRenderWidth;
-    const int previousFieldHeight = g_patternFieldRenderHeight;
-    g_patternFieldRenderWidth = width;
-    g_patternFieldRenderHeight = height;
-    const double drawStartMs = QpcNowMs();
-    UpdatePatternRenderCache(static_cast<float>(drawStartMs / 1000.0));
-    const float spacing = std::max(6.0f,
-        g_patternDensity * g_uiScale.value * 0.55f);
-    const float renderMargin = spacing * 1.5f;
-    const float light = std::max(0.0f, std::min(2.0f, g_patternLight));
-    const float contrast = std::max(0.0f, std::min(2.0f, g_patternContrast));
-    const float effectOpacity = std::max(0.0f, std::min(1.0f, g_patternOpacity));
-
-    for (float y = -renderMargin; y < height + renderMargin; y += spacing)
-    {
-        for (float x = -renderMargin; x < width + renderMargin; x += spacing)
-        {
-            float field = std::max(-1.0f, std::min(1.0f,
-                PatternFieldSample(x, y)));
-            float dx = (PatternFieldSample(x + 3.0f, y) -
-                        PatternFieldSample(x - 3.0f, y)) * 0.1667f;
-            float dy = (PatternFieldSample(x, y + 3.0f) -
-                        PatternFieldSample(x, y - 3.0f)) * 0.1667f;
-            float normalLight = std::max(0.0f, std::min(1.0f,
-                0.50f + (-dx - dy) * 0.36f * light));
-            float waveEnergy = std::max(0.0f, std::min(1.0f,
-                fabsf(field) * (1.25f + 0.20f * light)));
-            float influence = SmoothStep01((waveEnergy - 0.10f) / 0.82f);
-            influence = powf(influence, 0.78f);
-            float litInfluence = std::max(0.0f, std::min(1.0f,
-                influence * (0.50f + normalLight * 0.50f)));
-            float brightness = std::max(0.0f, std::min(1.0f,
-                0.12f + litInfluence * 0.70f));
-            brightness = std::max(0.0f, std::min(1.0f,
-                0.16f + (brightness - 0.16f) * contrast));
-            float variation = PatternDotVariation(x, y, spacing);
-            float baseScale = 0.78f + variation * 0.22f;
-            float radius = std::max(0.85f,
-                spacing * (0.026f * baseScale + influence * 0.185f));
-            float dotAlpha = effectOpacity *
-                std::min(0.90f, 0.095f + 0.17f * brightness +
-                         0.45f * influence + variation * 0.030f);
-            float tone = std::max(0.0f, std::min(0.985f,
-                0.62f + brightness * 0.25f + influence * 0.20f +
-                variation * 0.020f));
-            g_d2dBrush->SetColor(D2D1::ColorF(tone, tone, tone, dotAlpha));
-            DrawPatternShape(x, y, radius);
-        }
-    }
 
 
-    const double drawMs = QpcNowMs() - drawStartMs;
-    const ULONGLONG now = GetTickCount64();
-    if (drawMs >= 12.0)
-    {
-        ++g_patternSlowSamples;
-        g_patternFastSamples = 0;
-    }
-    else if (drawMs <= 4.0)
-    {
-        ++g_patternFastSamples;
-        g_patternSlowSamples = 0;
-    }
-    else
-    {
-        g_patternSlowSamples = 0;
-        g_patternFastSamples = 0;
-    }
 
-    bool qualityChanged = false;
-    const bool layoutIdle = g_selectorAnimation == SelectorAnimationState::Open &&
-                            !g_animActive && !g_cardExitActive;
-    if (layoutIdle)
-    {
-        g_patternSlowSamples = 0;
-        g_patternFastSamples = 0;
-    }
-    if (!layoutIdle && now >= g_patternQualityCooldownUntil)
-    {
-        if (g_patternSlowSamples >= 4)
-        {
-            float next = std::max(0.55f, g_patternQualityScale - 0.15f);
-            qualityChanged = next != g_patternQualityScale;
-            g_patternQualityScale = next;
-            g_patternSlowSamples = 0;
-            g_patternFastSamples = 0;
-            g_patternQualityCooldownUntil = now + 2500;
-        }
-        else if (g_patternFastSamples >= 24 && g_patternQualityScale < 1.0f)
-        {
-            g_patternQualityScale = std::min(1.0f, g_patternQualityScale + 0.05f);
-            qualityChanged = true;
-            g_patternSlowSamples = 0;
-            g_patternFastSamples = 0;
-            g_patternQualityCooldownUntil = now + 2500;
-        }
-    }
-    if (qualityChanged && g_selector && IsWindow(g_selector) &&
-        !SetTimer(g_selector, kPatternTimerId,
-                  GetPatternTimerInterval(), nullptr))
-        Wh_Log(L"SetTimer pattern quality failed: %lu", GetLastError());
-    g_patternFieldRenderWidth = previousFieldWidth;
-    g_patternFieldRenderHeight = previousFieldHeight;
-}
-static bool IsPointInsideRoundedRect(const D2D1_ROUNDED_RECT& rect, float x, float y)
-{
-    if (x < rect.rect.left || x > rect.rect.right ||
-        y < rect.rect.top || y > rect.rect.bottom)
-        return false;
 
-    const float radiusX = std::min(rect.radiusX,
-        (rect.rect.right - rect.rect.left) * 0.5f);
-    const float radiusY = std::min(rect.radiusY,
-        (rect.rect.bottom - rect.rect.top) * 0.5f);
-    if ((x >= rect.rect.left + radiusX && x <= rect.rect.right - radiusX) ||
-        (y >= rect.rect.top + radiusY && y <= rect.rect.bottom - radiusY))
-        return true;
 
-    float cx = x < rect.rect.left + radiusX
-        ? rect.rect.left + radiusX : rect.rect.right - radiusX;
-    float cy = y < rect.rect.top + radiusY
-        ? rect.rect.top + radiusY : rect.rect.bottom - radiusY;
-    float nx = (x - cx) / std::max(1.0f, radiusX);
-    float ny = (y - cy) / std::max(1.0f, radiusY);
-    return nx * nx + ny * ny <= 1.0f;
-}
+
+
+
+
+
+
+
+
 
 static int GetSelectorCornerRadiusPx(int width, int height)
 {
     if (width <= 0 || height <= 0)
         return 0;
-    int radius = std::max(ScaleLayoutPx(27.0f), 16);
+    const int radius = IsFrostedBackgroundActive()
+        ? (g_frostedCornerRadius == 0
+            ? 0 : std::max(ScaleLayoutPx(static_cast<float>(g_frostedCornerRadius)), 1))
+        : std::max(ScaleLayoutPx(27.0f), 16);
     return std::min(radius, std::min(width, height) / 2);
 }
 
-static bool IsPointInsidePatternArea(POINT point)
-{
-    if (!IsPatternWavesActive() ||
-        g_runtimeSelectorWidth <= 0 || g_runtimeSelectorHeight <= 0)
-        return false;
-
-    RECT clientRect = { 0, 0, g_runtimeSelectorWidth, g_runtimeSelectorHeight };
-    int radiusPx = GetSelectorCornerRadiusPx(clientRect.right, clientRect.bottom);
-    D2D1_ROUNDED_RECT area = D2D1::RoundedRect(
-        D2D1::RectF(0.0f, 0.0f,
-                    static_cast<float>(clientRect.right),
-                    static_cast<float>(clientRect.bottom)),
-        static_cast<float>(radiusPx), static_cast<float>(radiusPx));
-    return IsPointInsideRoundedRect(area,
-                                    static_cast<float>(point.x),
-                                    static_cast<float>(point.y));
-}
 
 static ID2D1RadialGradientBrush* EnsureAmbientShadowBrush()
 {
@@ -7175,8 +6802,7 @@ static bool EnsureFullscreenGpuTarget(HWND hwnd)
             props, hwndProps, &g_fsHwndRenderTarget);
         if (FAILED(hr) || !g_fsHwndRenderTarget)
         {
-            Wh_Log(L"[FS-GPU] Failed to create the hardware D2D target: 0x%08X",
-                   static_cast<unsigned>(hr));
+
             if (g_fsHwndRenderTarget) { g_fsHwndRenderTarget->Release(); g_fsHwndRenderTarget = nullptr; }
             return false;
         }
@@ -7189,7 +6815,7 @@ static bool EnsureFullscreenGpuTarget(HWND hwnd)
             const HRESULT hr = g_fsHwndRenderTarget->Resize(D2D1::SizeU(width, height));
             if (FAILED(hr))
             {
-                Wh_Log(L"[FS-GPU] Target resize failed: 0x%08X", static_cast<unsigned>(hr));
+    
                 if (g_d2dRenderTarget == g_fsHwndRenderTarget)
                     g_d2dRenderTarget = nullptr;
                 g_fsHwndRenderTarget->Release();
@@ -7209,7 +6835,7 @@ static void PaintSelectorScene(HWND hwnd, HDC hdc)
             !LoadD2DAndDWrite() || !g_d2dRenderTarget || !g_d2dBrush ||
             !EnsureFullscreenD2DBitmaps())
         {
-            Wh_Log(L"[FS-GPU] Frame skipped: no hardware target is ready.");
+
             return;
         }
         PaintSelectorSceneImpl(hwnd, hdc);
@@ -7231,6 +6857,7 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
         return;
 
     const bool fullscreenBackdrop = IsFullscreenBackdropActive();
+    const bool frostedMode = IsFrostedBackgroundActive();
     const bool d2dLoaded = LoadD2DAndDWrite() && g_d2dRenderTarget && g_d2dBrush;
 
     const bool usingFullscreenGpu = fullscreenBackdrop &&
@@ -7293,39 +6920,26 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
         {
             const float width = static_cast<float>(sceneRect.right);
             const float height = static_cast<float>(sceneRect.bottom);
-            const float radius = static_cast<float>(ScaleLayoutPx(27.0f));
-            const float gridBand = static_cast<float>(GridIndicatorBandPx());
-            D2D1_ROUNDED_RECT backgroundSurface = D2D1::RoundedRect(
-                D2D1::RectF(DpiPx(0.75f), gridBand,
-                            width - DpiPx(0.75f), height - gridBand),
+            const float radius = static_cast<float>(
+                frostedMode ? GetSelectorCornerRadiusPx(
+                    g_runtimeSelectorWidth, g_runtimeSelectorHeight)
+                : ScaleLayoutPx(27.0f));
+                D2D1_ROUNDED_RECT backgroundSurface = D2D1::RoundedRect(
+                D2D1::RectF(DpiPx(0.75f), 0.0f,
+                            width - DpiPx(0.75f), height),
                 radius, radius);
 
-            float r = GetRValue(g_dwmBackgroundColor) / 255.0f;
-            float g = GetGValue(g_dwmBackgroundColor) / 255.0f;
-            float b = GetBValue(g_dwmBackgroundColor) / 255.0f;
+            const COLORREF surfaceColor = frostedMode
+                ? g_frostedTintColor : g_dwmBackgroundColor;
+            const float surfaceOpacity = frostedMode
+                ? g_frostedTintOpacity : g_dwmBackgroundOpacity;
+            float r = GetRValue(surfaceColor) / 255.0f;
+            float g = GetGValue(surfaceColor) / 255.0f;
+            float b = GetBValue(surfaceColor) / 255.0f;
             g_d2dBrush->SetColor(D2D1::ColorF(
-                r, g, b, g_dwmBackgroundOpacity));
+                r, g, b, surfaceOpacity));
             g_d2dRenderTarget->FillRoundedRectangle(
                 &backgroundSurface, g_d2dBrush);
-        }
-
-        if (!fullscreenBackdrop && IsPatternWavesActive())
-        {
-            RECT patternRect = { 0, 0, sceneRect.right, sceneRect.bottom };
-            DrawPatternWaves(patternRect);
-            if (sceneScaleX != 1.0f || sceneScaleY != 1.0f)
-                g_d2dRenderTarget->SetTransform(GetSceneTransform());
-        }
-
-        const bool gridPanelClip = IsGridMode() && g_gridIndicatorBandsActive;
-        if (gridPanelClip)
-        {
-            g_d2dRenderTarget->PushAxisAlignedClip(
-                D2D1::RectF(0.0f, static_cast<float>(GridIndicatorBandPx()),
-                            static_cast<float>(g_runtimeSelectorWidth),
-                            static_cast<float>(g_runtimeSelectorHeight -
-                                               GridIndicatorBandPx())),
-                D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         }
 
     for (int slot = 0; slot < GetCarouselSlotCount(); ++slot)
@@ -7534,11 +7148,6 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
             }
         }
 
-        if (gridPanelClip)
-            g_d2dRenderTarget->PopAxisAlignedClip();
-
-        PaintGridMoreAboveIndicatorD2D();
-        PaintGridMoreBelowIndicatorD2D();
         PaintCounterD2D();
         if (sceneOpacityLayer)
         {
@@ -7557,6 +7166,18 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
         return;
     }
 
+    static bool frostedGpuUnavailableLogged = false;
+    if (frostedMode && !d2dActive)
+    {
+        if (!frostedGpuUnavailableLogged)
+        {
+
+            frostedGpuUnavailableLogged = true;
+        }
+        return;
+    }
+    frostedGpuUnavailableLogged = false;
+
     if (g_selectionExpansionActive)
     {
         HBRUSH glassClearBrush = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
@@ -7564,13 +7185,6 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
             FillRect(hdc, &clientRect, glassClearBrush);
         return;
     }
-
-    const int gridClipSave = IsGridMode() && g_gridIndicatorBandsActive
-        ? SaveDC(hdc) : 0;
-    if (gridClipSave)
-        IntersectClipRect(hdc, 0, GridIndicatorBandPx(),
-                          g_runtimeSelectorWidth,
-                          g_runtimeSelectorHeight - GridIndicatorBandPx());
 
     for (int slot = 0; slot < GetCarouselSlotCount(); ++slot)
     {
@@ -7658,10 +7272,6 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
             if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
         }
     }
-    if (gridClipSave)
-        RestoreDC(hdc, gridClipSave);
-    PaintGridMoreAboveIndicatorGDI(hdc);
-    PaintGridMoreBelowIndicatorGDI(hdc);
     PaintCounterGDI(hdc);
 }
 
@@ -7726,18 +7336,10 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
             }
             return 0;
         case VK_LEFT:
-            if (IsGridMode()) SelectGridByDirection(-1, 0);
-            else SelectPrevious();
+            SelectPrevious();
             return 0;
         case VK_RIGHT:
-            if (IsGridMode()) SelectGridByDirection(1, 0);
-            else SelectNext();
-            return 0;
-        case VK_UP:
-            if (IsGridMode()) SelectGridByDirection(0, -1);
-            return 0;
-        case VK_DOWN:
-            if (IsGridMode()) SelectGridByDirection(0, 1);
+            SelectNext();
             return 0;
         case VK_RETURN:
             ConfirmSelection();
@@ -7826,17 +7428,6 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
             return 0;
         }
 
-        if (wParam == kPatternTimerId)
-        {
-            if (!IsPatternWavesActive() || !IsSelectorActive())
-            {
-                KillTimer(hwnd, kPatternTimerId);
-                return 0;
-            }
-            UpdatePatternWaves();
-            return 0;
-        }
-
         break;
     }
 
@@ -7856,7 +7447,64 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
         return 0;
 
     case WM_DPICHANGED:
+    {
+        RECT suggestedRect = {};
+        if (lParam)
+            suggestedRect = *reinterpret_cast<const RECT*>(lParam);
+
+        HMONITOR monitor = suggestedRect.right > suggestedRect.left &&
+                           suggestedRect.bottom > suggestedRect.top
+            ? MonitorFromRect(&suggestedRect, MONITOR_DEFAULTTONEAREST)
+            : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO monitorInfo = {};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        if (monitor && GetMonitorInfoW(monitor, &monitorInfo))
+        {
+            UINT dpi = HIWORD(wParam);
+            const float dpiScale = dpi ? static_cast<float>(dpi) / 96.0f
+                                       : GetMonitorDpiScale(monitor);
+            UpdateUIScaleForWorkArea(monitorInfo.rcWork, dpiScale);
+
+            RECT targetRect = suggestedRect;
+            if (IsFullscreenBackdropActive())
+            {
+                targetRect = monitorInfo.rcMonitor;
+            }
+            else
+            {
+                const LONG width = static_cast<LONG>(g_runtimeSelectorWidth);
+                const LONG height = static_cast<LONG>(g_runtimeSelectorHeight);
+                const LONG maxLeft = std::max<LONG>(
+                    monitorInfo.rcWork.left, monitorInfo.rcWork.right - width);
+                const LONG maxTop = std::max<LONG>(
+                    monitorInfo.rcWork.top, monitorInfo.rcWork.bottom - height);
+                targetRect.left = std::max(monitorInfo.rcWork.left,
+                    std::min<LONG>(suggestedRect.left, maxLeft));
+                targetRect.top = std::max(monitorInfo.rcWork.top,
+                    std::min<LONG>(suggestedRect.top, maxTop));
+                targetRect.right = targetRect.left + width;
+                targetRect.bottom = targetRect.top + height;
+            }
+            SetWindowPos(hwnd, nullptr, targetRect.left, targetRect.top,
+                         targetRect.right - targetRect.left,
+                         targetRect.bottom - targetRect.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            CreateUiFonts();
+            ApplySelectorRoundedRegion(hwnd);
+            UpdateThumbnailSlots();
+            UpdateSelectorControls();
+            RequestFrame();
+        }
+        else if (suggestedRect.right > suggestedRect.left &&
+                 suggestedRect.bottom > suggestedRect.top)
+        {
+            SetWindowPos(hwnd, nullptr, suggestedRect.left, suggestedRect.top,
+                         suggestedRect.right - suggestedRect.left,
+                         suggestedRect.bottom - suggestedRect.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         return 0;
+    }
 
     case WM_SIZE:
         UpdateThumbnailSlots();
@@ -7891,7 +7539,7 @@ static bool RegisterSelectorClasses()
     wc.hbrBackground = nullptr;
     if (!RegisterClassW(&wc))
     {
-        Wh_Log(L"RegisterClassW failed: %lu", GetLastError());
+        ;
         return false;
     }
 
@@ -7989,7 +7637,7 @@ static bool InitializePersistentSelector()
 
     if (!selector)
     {
-        Wh_Log(L"CreateWindowExW failed: %lu", GetLastError());
+        ;
         return false;
     }
 
@@ -8015,6 +7663,7 @@ static bool CreateSelector(bool shiftHeld)
 
     g_selectorOpening = true;
     g_selectorOriginWindow = GetForegroundWindow();
+    ;
     MarkSelectorActivity();
 
     g_pendingCloseWindows.clear();
@@ -8022,15 +7671,6 @@ static bool CreateSelector(bool shiftHeld)
     InstallWindowListEventHooks();
     InterlockedExchange(&g_windowListDirty, 0);
     RefreshWindowList(true);
-    // Start without reserving space for indicators. The grid should use the
-    // complete selector surface whenever all of its rows fit. We decide
-    // whether the bands are needed only after the first layout pass below.
-    g_gridIndicatorBandsActive = false;
-    g_gridScrollRow = 0;
-    g_gridScrollOffset = 0.0f;
-    g_gridScrollStartOffset = 0.0f;
-    g_gridScrollStartTime = 0.0;
-    g_gridScrollAnimating = false;
     if (g_groups.empty())
     {
         g_selectorOpening = false;
@@ -8050,7 +7690,7 @@ static bool CreateSelector(bool shiftHeld)
 
     const RECT& work = monitorInfo.rcWork;
     UpdateUIScaleForWorkArea(work, GetMonitorDpiScale(monitor));
-    RecalculateGridIndicatorBands();
+    UpdateSelectorLayoutForMonitor();
     LoadD2DAndDWrite();
     CreateUiFonts();
     int x = work.left + ((work.right - work.left) - g_runtimeSelectorWidth) / 2;
@@ -8065,6 +7705,10 @@ static bool CreateSelector(bool shiftHeld)
                                       y + g_runtimeSelectorHeight };
     const bool fullscreenBackdropReady = PrepareFullscreenBackdrop(
         monitorInfo.rcMonitor, selectorScreenRect);
+    const bool frostedBackdropReady = IsFrostedBackgroundActive() &&
+        g_frostedBackdrop.Prepare(g_selector, g_frostedBlurAmount);
+    if (IsFrostedBackgroundActive() && !frostedBackdropReady)
+        ;
     if (fullscreenBackdropReady)
     {
         g_selectorSceneOffset = POINT{ g_blurredInitialRect.left,
@@ -8112,31 +7756,32 @@ static bool CreateSelector(bool shiftHeld)
     ShowWindow(g_selector, SW_SHOWNOACTIVATE);
     UpdateWindow(g_selector);
     UpdateSelectorSurfaceTransform();
+    if (frostedBackdropReady)
+    {
+        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
+        g_frostedBackdrop.SyncGeometry(
+            g_selector,
+            GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
+                                      g_runtimeSelectorHeight));
+    }
 
     g_selectorOpening = false;
     ArmFramePump();
-    ResetPatternWaves();
-    if (IsPatternWavesActive())
-    {
-        if (!SetTimer(g_selector, kPatternTimerId,
-                      GetPatternTimerInterval(), nullptr))
-            Wh_Log(L"SetTimer pattern failed: %lu", GetLastError());
-    }
     if (!SetTimer(g_selector, kActivityTimerId, 250, nullptr))
-        Wh_Log(L"SetTimer activity failed: %lu", GetLastError());
+        ;
     if (!SetTimer(g_selector, kWindowListRefreshTimerId, 100, nullptr))
-        Wh_Log(L"SetTimer window refresh failed: %lu", GetLastError());
+        ;
     return true;
 }
 
 static void HideSelectorForSession()
 {
+    LogTransitionSnapshot(L"HideSelector:enter");
     if (!g_selector || !IsWindow(g_selector))
         return;
     InterlockedExchange(&g_selectionTransitionActive, 0);
     KillTimer(g_selector, kTabRepeatTimerId);
     DisarmFramePump();
-    KillTimer(g_selector, kPatternTimerId);
     KillTimer(g_selector, kActivityTimerId);
     KillTimer(g_selector, kWindowListRefreshTimerId);
     RemoveWindowListEventHooks();
@@ -8157,9 +7802,15 @@ static void HideSelectorForSession()
         };
     }
     HideFullscreenBackdrop(true);
+    g_frostedBackdrop.Hide();
 
     UnregisterAllThumbnails();
-    ShowWindow(g_selector, SW_HIDE);
+    LogTransitionSnapshot(L"HideSelector:before-SW_HIDE");
+    SetLastError(ERROR_SUCCESS);
+    const BOOL wasVisible = IsWindowVisible(g_selector);
+    const BOOL hideResult = ShowWindow(g_selector, SW_HIDE);
+    ;
+    LogTransitionSnapshot(L"HideSelector:after-SW_HIDE");
     if (wasFullscreen)
     {
         SetWindowPos(g_selector, HWND_TOPMOST, restoreRect.left, restoreRect.top,
@@ -8172,6 +7823,7 @@ static void HideSelectorForSession()
         SetWindowLongPtrW(g_selector, GWL_EXSTYLE,
                           GetWindowLongPtrW(g_selector, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
         g_selectorFocusTaken = false;
+        ;
     }
     UiSetInteractive(false);
     g_selectorAnimation = SelectorAnimationState::None;
@@ -8189,11 +7841,15 @@ static void HideSelectorForSession()
     g_cardExitActive = false;
     g_cardExitSlot = -1;
     g_cardExitTarget = nullptr;
+    g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
+    RequestSelectionTransitionDwmSuppression(g_selectionExpansionTarget, false);
     g_selectionExpansionActive = false;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
     g_selectionActivationRequestTick = 0;
+    g_selectionTargetReadyTick = 0;
+    g_selectionExpansionTargetWasMinimized = false;
     g_selectionExpansionTarget = nullptr;
     g_selectionExpansionDestinationRect = {};
     g_selectionExpansionSceneOffset = {};
@@ -8204,6 +7860,7 @@ static void HideSelectorForSession()
     g_lastSelectorActivity = 0;
     g_pendingActivationTarget = nullptr;
     g_selectorOriginWindow = nullptr;
+    LogTransitionSnapshot(L"HideSelector:exit");
 
 }
 
@@ -8220,7 +7877,6 @@ static void ShutdownPersistentSelector()
     {
             KillTimer(g_selector, kTabRepeatTimerId);
         DisarmFramePump();
-        KillTimer(g_selector, kPatternTimerId);
         KillTimer(g_selector, kActivityTimerId);
         KillTimer(g_selector, kWindowListRefreshTimerId);
         RemoveWindowListEventHooks();
@@ -8231,12 +7887,12 @@ static void ShutdownPersistentSelector()
     }
 
     HideFullscreenBackdrop(true);
+    g_frostedBackdrop.Shutdown();
     ReleaseGroupResources();
     UnloadD2DAndDWrite();
     UnloadDwmFunctions();
     DestroyUiFonts();
     g_groups.clear();
-    g_gridLayoutDirty = true;
     g_selected = 0;
     g_hoveredSlot = -1;
     g_hoveredCloseButton = false;
@@ -8328,9 +7984,7 @@ static void StartSlide(int steps)
         g_selectorAnimationStart = FrameClockNow();
     }
 
-    int count = IsGridMode()
-        ? std::min(static_cast<int>(g_groups.size()), kGridMaxCards)
-        : static_cast<int>(g_groups.size());
+    const int count = static_cast<int>(g_groups.size());
     const int previousSelected = g_selected;
     if (IsCompactAutomaticMode())
     {
@@ -8340,21 +7994,6 @@ static void StartSlide(int steps)
     g_selected = (g_selected + steps) % count;
     while (g_selected < 0)
         g_selected += count;
-
-    if (IsGridMode())
-    {
-        g_gridPreviousSelected = previousSelected;
-        g_gridSelectionStart = FrameClockNow();
-        g_gridSelectionAnimating = previousSelected != g_selected;
-        EnsureGridSelectionVisible();
-        g_animActive = false;
-        g_animOffset = 0.0f;
-        g_animStartOffset = 0.0f;
-        g_cardSnapScale = 1.0f;
-        UpdateSelectorControls();
-        RequestFrame();
-        return;
-    }
 
     if (IsCompactAutomaticMode())
     {
@@ -8381,47 +8020,6 @@ static void StartSlide(int steps)
     UpdateSelectorControls();
 }
 
-static void SelectGridByDirection(int dx, int dy)
-{
-    if (!IsGridMode() || g_groups.empty())
-        return;
-    const int count = std::min(static_cast<int>(g_groups.size()), kGridMaxCards);
-    const int row = GetGridRowForSlot(g_selected);
-    const int column = GetGridColumnForSlot(g_selected);
-    if (row < 0 || column < 0)
-        return;
-    int target = g_selected;
-    if (dx < 0 && column > 0)
-        --target;
-    else if (dx > 0 && column + 1 < GetGridColumnCount(row) && target + 1 < count)
-        ++target;
-    else if (dy < 0 && row > 0)
-    {
-        const int targetRow = row - 1;
-        const int targetColumn = std::min(
-            column, GetGridColumnCount(targetRow) - 1);
-        target = GetGridRowStartSlot(targetRow) + targetColumn;
-    }
-    else if (dy > 0 && row + 1 < GetGridRowCount())
-    {
-        const int targetRow = row + 1;
-        const int targetColumn = std::min(
-            column, GetGridColumnCount(targetRow) - 1);
-        target = GetGridRowStartSlot(targetRow) + targetColumn;
-    }
-    if (target == g_selected)
-        return;
-    g_gridPreviousSelected = g_selected;
-    g_selected = target;
-    g_gridSelectionStart = FrameClockNow();
-    g_gridSelectionAnimating = true;
-    EnsureGridSelectionVisible();
-    g_animActive = false;
-    g_animOffset = 0.0f;
-    g_cardSnapScale = 1.0f;
-    UpdateSelectorControls();
-    RequestFrame();
-}
 
 static void SelectNextSmooth(int steps)
 {
@@ -8501,13 +8099,20 @@ static HWND GetNextGroupWindow(AppGroup& group)
 
 static void ActivateWindow(HWND target)
 {
-    if (!target || !IsWindow(target))
+    const bool valid = target && IsWindow(target);
+    const DWORD inputThreadId = g_inputThreadId;
+    ;
+    if (!valid)
         return;
 
-    DWORD inputThreadId = g_inputThreadId;
     if (inputThreadId)
-        PostThreadMessageW(inputThreadId, WM_IN_ACTIVATE,
-                           reinterpret_cast<WPARAM>(target), 0);
+    {
+        SetLastError(ERROR_SUCCESS);
+        const BOOL posted = PostThreadMessageW(
+            inputThreadId, WM_IN_ACTIVATE, reinterpret_cast<WPARAM>(target), 0);
+        ;
+    }
+
 }
 
 static bool BeginRestoreWithoutDwmTransition(HWND target)
@@ -8535,8 +8140,9 @@ static bool BeginRestoreWithoutDwmTransition(HWND target)
         return false;
 
     BOOL previousValue = FALSE;
-    g_dwmGetWindowAttribute(target, kDwmTransitionsForcedDisabled,
-                            &previousValue, sizeof(previousValue));
+    if (FAILED(g_dwmGetWindowAttribute(target, kDwmTransitionsForcedDisabled,
+                                       &previousValue, sizeof(previousValue))))
+        return false;
 
     BOOL disabled = TRUE;
     if (FAILED(g_dwmSetWindowAttribute(target,
@@ -8569,89 +8175,116 @@ static void EndRestoreWithoutDwmTransition(HWND target)
     g_restoreTransitionTarget = nullptr;
     g_restoreTransitionPreviousValue = FALSE;
     g_restoreTransitionOverrideActive = false;
+    g_inputActivationRestoredTick = 0;
 }
 
-static bool GetProcessIntegrityRid(DWORD processId, DWORD* integrityRid)
+static bool RequestSelectionTransitionDwmSuppression(HWND target, bool enabled)
 {
-    if (!processId || !integrityRid)
+    if (!target)
         return false;
 
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
-                                 processId);
-    if (!process)
+    HWND control = g_inputControlWnd;
+    if (!control || !IsWindow(control))
         return false;
 
-    HANDLE token = nullptr;
-    const BOOL tokenOpened = OpenProcessToken(process, TOKEN_QUERY, &token);
-    CloseHandle(process);
-    if (!tokenOpened)
-        return false;
+    const UINT message = enabled
+        ? WM_IN_BEGIN_SELECTION_TRANSITION
+        : WM_IN_END_SELECTION_TRANSITION;
+    return SendMessageW(control, message,
+        reinterpret_cast<WPARAM>(target), 0) != FALSE;
+}
 
-    DWORD bufferSize = 0;
-    GetTokenInformation(token, TokenIntegrityLevel, nullptr, 0, &bufferSize);
-    if (bufferSize == 0)
+using SwitchToThisWindowFn = VOID (WINAPI*)(HWND, BOOL);
+
+static SwitchToThisWindowFn GetSwitchToThisWindowProc()
+{
+    static SwitchToThisWindowFn proc = []() -> SwitchToThisWindowFn {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (!user32)
+            return nullptr;
+        return reinterpret_cast<SwitchToThisWindowFn>(
+            GetProcAddress(user32, "SwitchToThisWindow"));
+    }();
+    return proc;
+}
+
+static void RequestWindowRestoreOnInputThread(HWND target)
+{
+    if (!target || !IsWindow(target) || !IsIconic(target))
+        return;
+
+    BeginRestoreWithoutDwmTransition(target);
+
+    WINDOWPLACEMENT placement = {};
+    placement.length = sizeof(placement);
+    bool restoreRequested = false;
+    DWORD restoreError = ERROR_SUCCESS;
+
+    SetLastError(ERROR_SUCCESS);
+    if (GetWindowPlacement(target, &placement))
     {
-        CloseHandle(token);
-        return false;
+        // Post the restore request to the target window's thread so a hung
+        // elevated application cannot block the input thread.
+        placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
+        if (placement.flags & WPF_RESTORETOMAXIMIZED)
+        {
+            placement.flags &= ~WPF_RESTORETOMAXIMIZED;
+            placement.showCmd = SW_SHOWMAXIMIZED;
+        }
+        else
+        {
+            placement.showCmd = SW_SHOWNORMAL;
+        }
+
+        SetLastError(ERROR_SUCCESS);
+        restoreRequested = SetWindowPlacement(target, &placement) != FALSE;
+        if (!restoreRequested)
+            restoreError = GetLastError();
+    }
+    else
+    {
+        restoreError = GetLastError();
     }
 
-    std::vector<BYTE> buffer(bufferSize);
-    const BOOL queried = GetTokenInformation(
-        token, TokenIntegrityLevel, buffer.data(), bufferSize, &bufferSize);
-    CloseHandle(token);
-    if (!queried)
-        return false;
+    if (!restoreRequested)
+    {
+        SetLastError(ERROR_SUCCESS);
+        restoreRequested = ShowWindowAsync(target, SW_RESTORE) != FALSE;
+        if (!restoreRequested)
+            restoreError = GetLastError();
+        else
+            restoreError = ERROR_SUCCESS;
+    }
 
-    const TOKEN_MANDATORY_LABEL* label =
-        reinterpret_cast<const TOKEN_MANDATORY_LABEL*>(buffer.data());
-    PSID sid = label->Label.Sid;
-    if (!sid || !IsValidSid(sid))
-        return false;
+    // UIPI can block the posted restore requests above when this process
+    // has lower integrity than the target. Fall back to the Alt+Tab-style
+    // window-switching path exposed by User32.
+    if (!restoreRequested && restoreError == ERROR_ACCESS_DENIED)
+    {
+        SwitchToThisWindowFn switchToThisWindow =
+            GetSwitchToThisWindowProc();
+        if (switchToThisWindow)
+        {
+            SetLastError(ERROR_SUCCESS);
+            // Use the Alt+Tab switching path so Windows restores and activates
+            // elevated minimized windows despite the UIPI-blocked restore messages.
+            switchToThisWindow(target, TRUE);
+            restoreRequested = true;
+            restoreError = ERROR_SUCCESS;
 
-    PUCHAR subAuthorityCount = GetSidSubAuthorityCount(sid);
-    if (!subAuthorityCount || *subAuthorityCount == 0)
-        return false;
+        }
+        else
+        {
 
-    PDWORD rid = GetSidSubAuthority(sid, *subAuthorityCount - 1);
-    if (!rid)
-        return false;
+        }
+    }
 
-    *integrityRid = *rid;
-    return true;
-}
+    g_inputActivationRestorePending = true;
+    g_inputActivationRestoreStartTick = GetTickCount64();
+    g_inputActivationLastRestoreRequestResult = restoreRequested ? TRUE : FALSE;
+    g_inputActivationLastRestoreError = restoreError;
 
-static const wchar_t* GetIntegrityLevelName(DWORD integrityRid)
-{
-    if (integrityRid < SECURITY_MANDATORY_LOW_RID)
-        return L"Untrusted";
-    if (integrityRid < SECURITY_MANDATORY_MEDIUM_RID)
-        return L"Low";
-    if (integrityRid < SECURITY_MANDATORY_HIGH_RID)
-        return L"Medium";
-    if (integrityRid < SECURITY_MANDATORY_SYSTEM_RID)
-        return L"High";
-    return L"System";
-}
-
-static void LogActivationIntegrity(HWND target)
-{
-    DWORD targetProcessId = 0;
-    GetWindowThreadProcessId(target, &targetProcessId);
-
-    DWORD targetRid = 0;
-    DWORD callerRid = 0;
-    const bool haveTargetRid =
-        GetProcessIntegrityRid(targetProcessId, &targetRid);
-    const DWORD callerProcessId = GetCurrentProcessId();
-    const bool haveCallerRid =
-        GetProcessIntegrityRid(callerProcessId, &callerRid);
-
-    Wh_Log(L"Activation integrity hwnd=%p targetPid=%lu targetIL=%s rid=0x%lx callerPid=%lu callerIL=%s rid=0x%lx",
-           target, targetProcessId,
-           haveTargetRid ? GetIntegrityLevelName(targetRid) : L"unavailable",
-           targetRid, callerProcessId,
-           haveCallerRid ? GetIntegrityLevelName(callerRid) : L"unavailable",
-           callerRid);
+    ;
 }
 
 static bool TryActivateWindowOnInputThread(HWND target)
@@ -8662,105 +8295,167 @@ static bool TryActivateWindowOnInputThread(HWND target)
         return false;
     }
 
+    // Do not attempt foreground activation until the asynchronous restore
+    // has actually changed the target out of its minimized state.
     if (IsIconic(target))
     {
-        BeginRestoreWithoutDwmTransition(target);
-        WINDOWPLACEMENT placement = {};
-        placement.length = sizeof(placement);
-        bool restoreRequested = false;
-        if (GetWindowPlacement(target, &placement))
-        {
-            // Async so a hung target app cannot block the input thread
-            // (which also handles the forwarded Alt+Tab hotkey).
-            placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
-            if (placement.flags & WPF_RESTORETOMAXIMIZED)
-            {
-                placement.flags &= ~WPF_RESTORETOMAXIMIZED;
-                placement.showCmd = SW_SHOWMAXIMIZED;
-            }
-            else
-            {
-                placement.showCmd = SW_SHOWNORMAL;
-            }
-            restoreRequested = SetWindowPlacement(target, &placement) != FALSE;
-        }
-
-        // With the async flag the window is still minimized right after the
-        // call, so only fall back when the request itself failed. The retry
-        // timer waits for the restore to complete.
-        if (!restoreRequested)
-        {
-            Wh_Log(L"SetWindowPlacement failed hwnd=%p; using ShowWindowAsync",
-                   target);
-            ShowWindowAsync(target, SW_RESTORE);
-        }
+        ;
+        return false;
     }
 
+    SetLastError(ERROR_SUCCESS);
     g_inputActivationLastSetForegroundResult = SetForegroundWindow(target);
-    if (GetForegroundWindow() == target && !IsIconic(target))
-    {
-        EndRestoreWithoutDwmTransition(target);
+    ;
+    if (GetForegroundWindow() == target)
         return true;
-    }
 
     SetWindowPos(target, HWND_TOP, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                      SWP_ASYNCWINDOWPOS);
+    SetLastError(ERROR_SUCCESS);
     g_inputActivationLastSetForegroundResult = SetForegroundWindow(target);
-    const bool activated = GetForegroundWindow() == target && !IsIconic(target);
-    if (!IsIconic(target))
-        EndRestoreWithoutDwmTransition(target);
-    return activated;
+    const HWND foregroundAfter = GetForegroundWindow();
+    ;
+    return foregroundAfter == target;
 }
 
 static void ActivateWindowOnInputThread(HWND control, HWND target)
 {
-    if (target && IsWindow(target))
-        LogActivationIntegrity(target);
+    ;
+    if (g_inputActivationTarget && g_inputActivationTarget != target)
+        EndRestoreWithoutDwmTransition(g_inputActivationTarget);
+
+    g_inputActivationTarget = nullptr;
+    g_inputActivationRetryCount = 0;
+    g_inputActivationRestorePending = false;
+    g_inputActivationRestoreStartTick = 0;
+    g_inputActivationRestoredTick = 0;
+    g_inputActivationLastRestoreRequestResult = FALSE;
+    g_inputActivationLastRestoreError = ERROR_SUCCESS;
+
+    if (!target || !IsWindow(target))
+    {
+        EndRestoreWithoutDwmTransition(nullptr);
+        KillTimer(control, kActivationRetryTimerId);
+        return;
+    }
+
+    g_inputActivationTarget = target;
+
+    if (IsIconic(target))
+    {
+        ;
+        RequestWindowRestoreOnInputThread(target);
+        ;
+        if (!SetTimer(control, kActivationRetryTimerId,
+                      kActivationRetryMs, nullptr))
+        {
+            EndRestoreWithoutDwmTransition(target);
+            g_inputActivationTarget = nullptr;
+            g_inputActivationRestorePending = false;
+            g_inputActivationRestoreStartTick = 0;
+            g_inputActivationRestoredTick = 0;
+        }
+        return;
+    }
 
     if (TryActivateWindowOnInputThread(target))
     {
+        ;
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
         KillTimer(control, kActivationRetryTimerId);
         return;
     }
 
-    g_inputActivationTarget = target;
-    g_inputActivationRetryCount = 0;
     SetTimer(control, kActivationRetryTimerId, kActivationRetryMs, nullptr);
 }
 
 static void InputRetryActivation(HWND control)
 {
     HWND target = g_inputActivationTarget;
-    if (!target || !IsWindow(target) ||
-        ++g_inputActivationRetryCount > kMaxActivationRetries)
+    ;
+    if (!target || !IsWindow(target))
     {
         EndRestoreWithoutDwmTransition(nullptr);
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
+        g_inputActivationRestorePending = false;
+        g_inputActivationRestoreStartTick = 0;
+        g_inputActivationRestoredTick = 0;
         KillTimer(control, kActivationRetryTimerId);
         return;
     }
 
-    if (TryActivateWindowOnInputThread(target))
+    if (g_inputActivationRestorePending && IsIconic(target))
     {
+        const ULONGLONG restoreWaitMs =
+            GetTickCount64() - g_inputActivationRestoreStartTick;
+        if (restoreWaitMs < kActivationRestoreWaitMaxMs)
+            return;
+
+        ;
+        EndRestoreWithoutDwmTransition(target);
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
+        g_inputActivationRestorePending = false;
+        g_inputActivationRestoreStartTick = 0;
+        g_inputActivationRestoredTick = 0;
         KillTimer(control, kActivationRetryTimerId);
+        return;
     }
-    else if (g_inputActivationRetryCount == kMaxActivationRetries)
+
+    if (g_inputActivationRestorePending)
     {
-        Wh_Log(L"Foreground failed target=%p current=%p set=%d after %d retries",
-               target, GetForegroundWindow(),
-               g_inputActivationLastSetForegroundResult,
-               kMaxActivationRetries);
+        g_inputActivationRestorePending = false;
+        g_inputActivationRestoreStartTick = 0;
+        g_inputActivationRestoredTick = 0;
+    }
+
+    if (TryActivateWindowOnInputThread(target))
+    {
+        ;
+        if (g_restoreTransitionOverrideActive &&
+            g_restoreTransitionTarget == target)
+        {
+            const ULONGLONG now = GetTickCount64();
+            if (!g_inputActivationRestoredTick)
+            {
+                g_inputActivationRestoredTick = now;
+                return;
+            }
+            if (now - g_inputActivationRestoredTick <
+                kActivationRestoreTransitionHoldMs)
+                return;
+            EndRestoreWithoutDwmTransition(target);
+        }
+
+        g_inputActivationTarget = nullptr;
+        g_inputActivationRetryCount = 0;
+        g_inputActivationRestorePending = false;
+        g_inputActivationRestoreStartTick = 0;
+        g_inputActivationRestoredTick = 0;
+        KillTimer(control, kActivationRetryTimerId);
+        return;
+    }
+
+    ++g_inputActivationRetryCount;
+    if (g_inputActivationRetryCount >= kMaxActivationRetries)
+    {
+        ;
+        EndRestoreWithoutDwmTransition(target);
+        g_inputActivationTarget = nullptr;
+        g_inputActivationRetryCount = 0;
+        g_inputActivationRestorePending = false;
+        g_inputActivationRestoreStartTick = 0;
+        g_inputActivationRestoredTick = 0;
+        KillTimer(control, kActivationRetryTimerId);
     }
 }
 
 static void ConfirmSelection()
 {
+    LogTransitionSnapshot(L"ConfirmSelection:enter");
     if (!IsSelectorActuallyActive() || g_cleanupInProgress)
         return;
 
@@ -8784,20 +8479,24 @@ static void ConfirmSelection()
         HideSelectorAndActivateWindow(target, false);
         return;
     }
+    const bool targetWasMinimized = IsIconic(target);
+    ;
     if (!g_expandSelectedWindow)
     {
         HideSelectorAndActivateWindow(target, false);
         return;
     }
-    const bool targetWasMinimized = IsIconic(target);
     StartSelectionExpansion(target, targetWasMinimized);
 }
 
 static void CancelSelection()
 {
+    LogTransitionSnapshot(L"CancelSelection:enter");
     if (IsSelectionExpansionActive())
     {
         HWND restore = FocusRestoreTarget();
+        ;
+        RequestSelectionTransitionDwmSuppression(g_selectionExpansionTarget, false);
         g_selectionExpansionActive = false;
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
@@ -8814,7 +8513,9 @@ static void CancelSelection()
         return;
 
     LeaveActiveState(SelectorState::Canceling);
-    StartSelectorClose(FocusRestoreTarget());
+    const HWND restoreTarget = FocusRestoreTarget();
+    ;
+    StartSelectorClose(restoreTarget);
 }
 
 // UI THREAD COMMANDS
@@ -8828,26 +8529,33 @@ static void UiTakeForeground()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
+    const HWND foregroundBefore = GetForegroundWindow();
     LONG_PTR exStyle = GetWindowLongPtrW(g_selector, GWL_EXSTYLE);
     SetWindowLongPtrW(g_selector, GWL_EXSTYLE, exStyle & ~WS_EX_NOACTIVATE);
-    g_selectorFocusTaken = SetForegroundWindow(g_selector) != FALSE;
+    SetLastError(ERROR_SUCCESS);
+    const BOOL setForegroundResult = SetForegroundWindow(g_selector);
+    g_selectorFocusTaken = setForegroundResult != FALSE;
+    ;
     if (!g_selectorFocusTaken)
     {
         SetWindowLongPtrW(g_selector, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE);
-        Wh_Log(L"Selector could not take the foreground");
+        ;
     }
 }
 
 static HWND FocusRestoreTarget()
 {
-    if (g_selectorFocusTaken && g_selectorOriginWindow &&
-        IsWindow(g_selectorOriginWindow))
-        return g_selectorOriginWindow;
-    return nullptr;
+    const bool originValid = g_selectorOriginWindow &&
+        IsWindow(g_selectorOriginWindow);
+    const HWND result = g_selectorFocusTaken && originValid
+        ? g_selectorOriginWindow : nullptr;
+    ;
+    return result;
 }
 
 static void UiOpen(LONG sessionId, bool shiftHeld, bool fromHotkey)
 {
+    ;
     if (InterlockedCompareExchange(&g_selectionTransitionActive, 0, 0) != 0)
         return;
     g_uiSessionId = sessionId;
@@ -8861,6 +8569,7 @@ static void UiOpen(LONG sessionId, bool shiftHeld, bool fromHotkey)
         return;
     }
 
+    ;
     UiSetInteractive(true);
     if (fromHotkey)
     {
@@ -8898,7 +8607,7 @@ static void UiHandleMouseMove()
         screenPt.x = static_cast<LONG>(static_cast<ULONG>(static_cast<ULONG64>(packed) & 0xFFFFFFFFULL));
         screenPt.y = static_cast<LONG>(static_cast<ULONG>((static_cast<ULONG64>(packed) >> 32) & 0xFFFFFFFFULL));
         const int dx = screenPt.x - g_mousePressScreenPoint.x;
-        if (!IsGridMode() && g_groups.size() >= 4 && !IsCompactAutomaticMode() &&
+        if (g_groups.size() >= 4 && !IsCompactAutomaticMode() &&
             (g_mouseDragging || std::abs(dx) >= 7))
         {
             g_mouseDragging = true;
@@ -8916,11 +8625,8 @@ static void UiHandleMouseMove()
     RECT clientRect = { 0, 0, g_runtimeSelectorWidth, g_runtimeSelectorHeight };
     g_backgroundSpotlightActive = PtInRect(&clientRect, pt) &&
                                    IsBackgroundSpotlightAllowed();
-    UpdatePatternCursor(pt);
-    if (IsPatternWavesActive() && g_patternCursorInteraction)
-        UpdatePatternWaves();
     UpdateHoveredSlot(pt);
-    if (g_backgroundSpotlightActive || IsPatternWavesActive())
+    if (g_backgroundSpotlightActive)
         RequestFrame();
     if (pointerInsideSelector)
         MarkSelectorActivity();
@@ -8952,22 +8658,6 @@ static float GetCarouselDragSlotSpacing()
 
 static void FinishMouseCarouselDrag()
 {
-    if (IsGridMode())
-    {
-        if (!g_mousePressActive)
-            return;
-        const int pressedSlot = g_mousePressedSlot;
-        g_mousePressActive = false;
-        g_mouseDragging = false;
-        g_mousePressedSlot = -1;
-        if (pressedSlot < 0)
-            return;
-        if (pressedSlot == GetSelectedSlot())
-            ConfirmSelection();
-        else
-            StartSlide(pressedSlot - GetSelectedSlot());
-        return;
-    }
     if (!g_mousePressActive)
         return;
 
@@ -9041,14 +8731,6 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
         CancelSelection();
         return;
     }
-    if (!IsPointInsideGridPanel(scenePt))
-    {
-        g_mousePressActive = false;
-        g_mouseDragging = false;
-        g_mousePressedSlot = -1;
-        CancelSelection();
-        return;
-    }
 
     int clickedSlot = GetSlotAtPoint(scenePt);
     bool onCloseButton = false;
@@ -9063,6 +8745,7 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
     }
     if (clickedSlot < 0)
     {
+        ;
         g_mousePressActive = false;
         g_mouseDragging = false;
         g_mousePressedSlot = -1;
@@ -9093,8 +8776,8 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
 static void UiHandleSettingsChanged()
 {
     LoadTaskSwitcherSettings();
-    RecalculateGridIndicatorBands();
-    EnsureGridSelectionVisible();
+    UpdateSelectorLayoutForMonitor();
+
     for (auto& group : g_groups)
     {
         if (group.surfaceBrushNormal)
@@ -9110,30 +8793,32 @@ static void UiHandleSettingsChanged()
     }
     if (g_selector && IsWindow(g_selector))
     {
+        if (IsSelectorActive() && IsFrostedBackgroundActive() &&
+            !IsSelectionExpansionActive())
+        {
+            if (g_frostedBackdrop.Prepare(g_selector, g_frostedBlurAmount))
+            {
+                g_frostedBackdrop.SetOpacity(g_sceneOpacity);
+                g_frostedBackdrop.SyncGeometry(
+                    g_selector,
+                    GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
+                                              g_runtimeSelectorHeight));
+            }
+        }
+        else
+        {
+            g_frostedBackdrop.Hide();
+        }
         UnregisterAllThumbnails();
         g_staticSelectionAnimating = false;
         g_staticPreviousSelected = -1;
         g_animActive = false;
         g_animOffset = 0.0f;
-        ResetPatternWaves();
-        if (IsPatternWavesActive())
-        {
-            if (IsSelectorActive())
-            {
-                if (!SetTimer(g_selector, kPatternTimerId,
-                              GetPatternTimerInterval(), nullptr))
-                    Wh_Log(L"SetTimer pattern refresh failed: %lu", GetLastError());
-            }
-            else
-                KillTimer(g_selector, kPatternTimerId);
-        }
-        else
-        {
-            KillTimer(g_selector, kPatternTimerId);
-        }
         ApplySelectorVisuals(g_selector);
         UpdateSelectorSurfaceTransform();
         UpdateSelectorControls();
+        InvalidateRect(g_selector, nullptr, FALSE);
+        RequestFrame();
     }
 }
 
@@ -9186,28 +8871,7 @@ static void HandleUiCommand(const MSG& msg)
             break;
         MarkSelectorActivity();
         short delta = static_cast<short>(LOWORD(msg.wParam));
-        if (IsGridMode())
-        {
-            const int visibleRows = GridVisibleRows();
-            SetGridScrollRow(g_gridScrollRow + (delta < 0 ? 1 : -1));
-            const int lastVisibleRow = std::min(
-                GetGridRowCount() - 1, g_gridScrollRow + visibleRows - 1);
-            const int firstVisible = GetGridRowStartSlot(g_gridScrollRow);
-            const int lastVisible = GetGridRowEndSlot(lastVisibleRow);
-            const int previousSelected = g_selected;
-            if (firstVisible >= 0 && g_selected < firstVisible)
-                g_selected = firstVisible;
-            else if (lastVisible >= 0 && g_selected > lastVisible)
-                g_selected = lastVisible;
-            if (previousSelected != g_selected)
-            {
-                g_gridPreviousSelected = previousSelected;
-                g_gridSelectionStart = FrameClockNow();
-                g_gridSelectionAnimating = true;
-            }
-            RequestFrame();
-        }
-        else if (delta > 0)
+        if (delta > 0)
             SelectNextSmooth(1);
         else if (delta < 0)
             SelectPreviousSmooth(1);
@@ -9318,8 +8982,7 @@ static bool StartInputSession(bool leftAlt, bool rightAlt, bool ctrlHeld,
                           kModifierReleasePollMs, nullptr))
             {
                 g_modifierReleasePolling = false;
-                Wh_Log(L"SetTimer for modifier-release polling failed: %lu",
-                       GetLastError());
+    
             }
         }
         return true;
@@ -9475,6 +9138,14 @@ static LRESULT CALLBACK InputControlProc(HWND hwnd, UINT message, WPARAM wParam,
         InputHandleForwardedHotkey(wParam);
         return 0;
     }
+    if (message == WM_IN_BEGIN_SELECTION_TRANSITION)
+        return BeginRestoreWithoutDwmTransition(
+            reinterpret_cast<HWND>(wParam)) ? TRUE : FALSE;
+    if (message == WM_IN_END_SELECTION_TRANSITION)
+    {
+        EndRestoreWithoutDwmTransition(reinterpret_cast<HWND>(wParam));
+        return TRUE;
+    }
     if (message == WM_TIMER && wParam == kModifierReleasePollTimerId)
     {
         InputPollModifierRelease(hwnd);
@@ -9507,7 +9178,7 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     controlClass.lpszClassName = kInputControlClass;
     const bool controlClassRegistered = RegisterClassExW(&controlClass) != 0;
     if (!controlClassRegistered)
-        Wh_Log(L"RegisterClassExW failed: %lu", GetLastError());
+        ;
     HWND control = controlClassRegistered
         ? CreateWindowExW(0, kInputControlClass, kInputControlTitleIdle, 0,
                           0, 0, 0, 0, HWND_MESSAGE, nullptr, g_hModule, nullptr)
@@ -9520,7 +9191,7 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     if (!control)
     {
         if (controlClassRegistered)
-            Wh_Log(L"Input control window creation failed: %lu", GetLastError());
+            UnregisterClassW(kInputControlClass, g_hModule);
     }
     else
     {
@@ -9539,9 +9210,10 @@ static DWORD WINAPI InputThreadProc(LPVOID)
         {
             if (message.message == WM_IN_ACTIVATE)
             {
-                ActivateWindowOnInputThread(
-                    control,
-                    reinterpret_cast<HWND>(message.wParam));
+                const HWND target = reinterpret_cast<HWND>(message.wParam);
+    
+                ActivateWindowOnInputThread(control, target);
+    
                 continue;
             }
             if (message.message == WM_IN_MOUSEHOOK)
@@ -9559,9 +9231,6 @@ static DWORD WINAPI InputThreadProc(LPVOID)
                             g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook,
                                                             nullptr, 0);
                         }
-                        if (!g_mouseHook)
-                            Wh_Log(L"SetWindowsHookEx(WH_MOUSE_LL) failed: %lu",
-                                   GetLastError());
                     }
                 }
                 else if (g_mouseHook)
@@ -9612,7 +9281,7 @@ static bool InitializeUiThreadState()
                                      nullptr, ForegroundWinEventProc, 0, 0,
                                      WINEVENT_OUTOFCONTEXT);
     if (!g_winEventHook)
-        Wh_Log(L"SetWinEventHook failed: %lu", GetLastError());
+        ;
     return true;
 }
 
@@ -9641,14 +9310,7 @@ static void ShutdownUiThreadState()
 
     g_userWindows.clear();
     g_groups.clear();
-    g_gridLayoutDirty = true;
     g_selected = 0;
-    g_gridScrollRow = 0;
-    g_gridScrollOffset = 0.0f;
-    g_gridScrollStartOffset = 0.0f;
-    g_gridScrollAnimating = false;
-    g_gridPreviousSelected = -1;
-    g_gridSelectionAnimating = false;
     g_state = SelectorState::Idle;
 
     g_getDpiForMonitor = nullptr;
@@ -9732,10 +9394,27 @@ static bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, HANDLE* outThread,
     DWORD result = WaitForMultipleObjects(2, waits, FALSE, kWorkerStartTimeoutMs);
     if (result == WAIT_TIMEOUT)
     {
-        Wh_Log(L"Worker thread %lu did not become ready in time", threadId);
         InterlockedExchange(&g_shutdownRequested, 1);
-        PostThreadMessageW(threadId, WM_QUIT, 0, 0);
+        const ULONGLONG stopDeadline = GetTickCount64() + kWorkerStopTimeoutMs;
+        while (WaitForSingleObject(thread, 0) == WAIT_TIMEOUT &&
+               GetTickCount64() < stopDeadline)
+        {
+            if (PostThreadMessageW(threadId, WM_QUIT, 0, 0))
+                break;
+            Sleep(10);
+        }
+        const DWORD stopResult =
+            WaitForSingleObject(thread, kWorkerStopTimeoutMs);
         *outEvent = nullptr;
+        if (stopResult == WAIT_OBJECT_0)
+        {
+            CloseHandle(thread);
+            CloseHandle(readyEvent);
+        }
+        // If the worker is still stuck in initialization, the caller treats
+        // startup failure as fatal and exits this isolated tool-mod process.
+        // Keep the ready-event handle alive until that process exit so the
+        // worker cannot signal a closed handle while unwinding.
         return false;
     }
     bool ok = (result == WAIT_OBJECT_0) &&
@@ -9812,7 +9491,7 @@ void WhTool_ModUninit()
         PostThreadMessageW(g_inputThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_inputThread, kWorkerStopTimeoutMs) == WAIT_TIMEOUT)
         {
-            Wh_Log(L"Input thread did not stop in time");
+
             threadTimedOut = true;
         }
         else
@@ -9825,7 +9504,7 @@ void WhTool_ModUninit()
         PostThreadMessageW(g_uiThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_uiThread, kWorkerStopTimeoutMs) == WAIT_TIMEOUT)
         {
-            Wh_Log(L"UI thread did not stop in time");
+
             threadTimedOut = true;
         }
         else
@@ -9869,8 +9548,50 @@ static void InitHotkeyMessage()
     if (!g_hotkeyMessage)
         g_hotkeyMessage = RegisterWindowMessageW(kHotkeyMessageName);
 }
+static bool IsModModuleLoadedInProcess(DWORD processId)
+{
+    if (!g_hModule || !processId)
+        return false;
+
+    WCHAR expectedPath[MAX_PATH * 4] = {};
+    DWORD expectedLength = GetModuleFileNameW(
+        g_hModule, expectedPath, ARRAYSIZE(expectedPath));
+    if (!expectedLength || expectedLength >= ARRAYSIZE(expectedPath))
+        return false;
+
+    HANDLE snapshot = CreateToolhelp32Snapshot(
+        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return false;
+
+    MODULEENTRY32W module = {};
+    module.dwSize = sizeof(module);
+    bool found = false;
+    if (Module32FirstW(snapshot, &module))
+    {
+        do
+        {
+            if (_wcsicmp(module.szExePath, expectedPath) == 0)
+            {
+                found = true;
+                break;
+            }
+            module.dwSize = sizeof(module);
+        } while (Module32NextW(snapshot, &module));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
 static bool IsControlOwnerTrusted(DWORD processId)
 {
+    DWORD ownerSession = 0;
+    DWORD currentSession = 0;
+    if (!ProcessIdToSessionId(processId, &ownerSession) ||
+        !ProcessIdToSessionId(GetCurrentProcessId(), &currentSession) ||
+        ownerSession != currentSession)
+        return false;
+
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
     if (!process)
         return false;
@@ -9886,8 +9607,10 @@ static bool IsControlOwnerTrusted(DWORD processId)
     PCWSTR name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
 
-    return _wcsicmp(name, L"windhawk.exe") == 0 ||
+    const bool expectedExecutable =
+        _wcsicmp(name, L"windhawk.exe") == 0 ||
         _wcsicmp(name, L"windhawk-mod.exe") == 0;
+    return expectedExecutable && IsModModuleLoadedInProcess(processId);
 }
 
 static bool ForwardHotkey(WPARAM flags)
@@ -9905,8 +9628,7 @@ static bool ForwardHotkey(WPARAM flags)
     if (!processId || !IsControlOwnerTrusted(processId) || IsHungAppWindow(control))
         return false;
     if (!AllowSetForegroundWindow(processId))
-        Wh_Log(L"Explorer could not grant foreground permission to process %lu",
-               processId);
+        ;
 
     return PostMessageW(control, g_hotkeyMessage, flags, 0) != FALSE;
 }
@@ -9984,11 +9706,11 @@ static bool HookAltTabThread()
     HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, GetMessageProc, nullptr, threadId);
     if (!hook)
     {
-        Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %lu", GetLastError());
+        ;
         CloseHandle(thread);
         return false;
     }
-    Wh_Log(L"Hooked explorer thread %lu (%s)", threadId, kAltTabThreadName);
+    ;
     g_messageHook = hook;
     g_messageHookThread = thread;
     return true;
@@ -10021,7 +9743,7 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
             GetWindowThreadProcessId(taskbar, &processId);
             if (processId != GetCurrentProcessId())
             {
-                Wh_Log(L"Not the shell process, nothing to do");
+    
                 return 0;
             }
             break;
@@ -10031,14 +9753,10 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
     }
 
     DWORD interval = kFindAltTabThreadIntervalMs;
-    bool loggedMissing = false;
     for (;;)
     {
-        if (!g_messageHook && !HookAltTabThread() && !loggedMissing)
-        {
-            Wh_Log(L"Explorer thread \"%s\" not found yet", kAltTabThreadName);
-            loggedMissing = true;
-        }
+        if (!g_messageHook)
+            HookAltTabThread();
 
         const HANDLE events[] = { g_explorerStopEvent, g_messageHookThread };
         const DWORD result = WaitForMultipleObjects(
@@ -10052,7 +9770,6 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
         {
             UnhookAltTabThread();
             interval = kFindAltTabThreadIntervalMs;
-            loggedMissing = false;
         }
         else
         {
@@ -10091,7 +9808,7 @@ static void StartExplorerPart()
     g_explorerThread = CreateThread(nullptr, 0, ExplorerThreadProc, nullptr, 0, nullptr);
     if (!g_explorerThread)
     {
-        Wh_Log(L"CreateThread failed: %lu", GetLastError());
+        ;
         StopExplorerPart();
     }
 }
@@ -10109,6 +9826,11 @@ static bool IsExplorerProcess()
 
 static BOOL ExplorerModInit()
 {
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&SelectorWndProc),
+                            &g_hModule) || !g_hModule)
+        return FALSE;
     InitHotkeyMessage();
     StartExplorerPart();
     return TRUE;
@@ -10125,7 +9847,7 @@ bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
-    Wh_Log(L">");
+    ;
     ExitThread(0);
 }
 
@@ -10147,7 +9869,7 @@ BOOL Wh_ModInit() {
     int argc;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed");
+        ;
         return FALSE;
     }
 
@@ -10180,12 +9902,12 @@ BOOL Wh_ModInit() {
         g_toolModProcessMutex =
             CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutex failed");
+
             ExitProcess(1);
         }
 
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+
             ExitProcess(1);
         }
 
@@ -10223,7 +9945,7 @@ void Wh_ModAfterInit() {
                               ARRAYSIZE(currentProcessPath))) {
         case 0:
         case ARRAYSIZE(currentProcessPath):
-            Wh_Log(L"GetModuleFileName failed");
+
             return;
     }
 
@@ -10237,7 +9959,7 @@ void Wh_ModAfterInit() {
     if (!kernelModule) {
         kernelModule = GetModuleHandle(L"kernel32.dll");
         if (!kernelModule) {
-            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+
             return;
         }
     }
@@ -10254,7 +9976,7 @@ void Wh_ModAfterInit() {
         (CreateProcessInternalW_t)GetProcAddress(kernelModule,
                                                  "CreateProcessInternalW");
     if (!pCreateProcessInternalW) {
-        Wh_Log(L"No CreateProcessInternalW");
+        ;
         return;
     }
 
@@ -10266,7 +9988,7 @@ void Wh_ModAfterInit() {
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
                                  nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcess failed");
+        ;
         return;
     }
 
