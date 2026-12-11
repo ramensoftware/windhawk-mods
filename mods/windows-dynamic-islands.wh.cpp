@@ -3,22 +3,22 @@
 // @name            Windows Dynamic Islands
 // @description     Native dynamic taskbar, tray and media islands (GPLv3 fork of Taskbar Styler 1.11.2)
 // @version         0.0.9.3.4
-// @author          N0M4Dcode, m417z
-// @github          https://github.com/m417z
-// @twitter         https://twitter.com/m417z
-// @homepage        https://m417z.com/
+// @author          N0M4Dcode
+// @github          https://github.com/N0M4Dcode
+// @homepage        https://github.com/N0M4Dcode/Windows-Dynamic-Islands
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshlwapi
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
+// Based on Windows 11 Taskbar Styler 1.11.2 by m417z.
 //
 // For bug reports and feature requests, please open an issue here:
-// https://github.com/ramensoftware/windhawk-mods/issues
+// https://github.com/N0M4Dcode/Windows-Dynamic-Islands/issues
 //
 // For pull requests, development takes place here:
-// https://github.com/m417z/my-windhawk-mods
+// https://github.com/N0M4Dcode/Windows-Dynamic-Islands
 
 
 // ==WindhawkModReadme==
@@ -67,28 +67,32 @@ following the settings organisation update.
 When not in use, the Taskbar and Tasktray Islands collapse
 into subtle illuminated indicators.
 
-![Collapsed islands](SCREENSHOT_URL)
+![Collapsed taskbar island](https://raw.githubusercontent.com/N0M4Dcode/Windows-Dynamic-Islands/main/Screenshots/taskbar-island.png)
 
 ### Reveal on Demand
 
 Hover over either island to reveal your applications
 or system tray through a smooth expansion animation.
 
-![Expanded taskbar island](SCREENSHOT_URL)
+![Expanded taskbar island](https://raw.githubusercontent.com/N0M4Dcode/Windows-Dynamic-Islands/main/Screenshots/TaskBar-Island-hover.png)
 
 ### Media Island
 
 Automatically display your currently playing music
 alongside your existing Dynamic Islands.
 
-![Media island](SCREENSHOT_URL)
+
 
 ### Your Desktop. Your Colours.
 
 Personalise your desktop with custom colours,
 glass appearances and animated lighting.
 
-![Custom glass colours](SCREENSHOT_URL)
+### Tasktray Island Screenshots
+
+![Collapsed tasktray island](https://raw.githubusercontent.com/N0M4Dcode/Windows-Dynamic-Islands/main/Screenshots/tasktray-island.png)
+
+![Expanded tasktray island](https://raw.githubusercontent.com/N0M4Dcode/Windows-Dynamic-Islands/main/Screenshots/tasktray-island-hover.png)
 
 ---
 
@@ -20761,12 +20765,31 @@ void Settings() {
     intensity=std::clamp(Wh_GetIntSetting(L"mediaIsland.mediaColourIntensity"),0,100);
     enabled=Wh_GetIntSetting(L"mediaIsland.enabled")!=0; keepPaused=Wh_GetIntSetting(L"mediaIsland.mediaKeepPaused")!=0; }
 void Start() { Settings(); stop=CreateEventW(nullptr,TRUE,FALSE,nullptr); if(stop) worker=CreateThread(nullptr,0,Run,nullptr,0,nullptr); }
-void Stop() { if(stop) SetEvent(stop); if(worker) { WaitForSingleObject(worker,INFINITE); CloseHandle(worker); worker=nullptr; } if(stop) { CloseHandle(stop); stop=nullptr; } }
+void Stop() {
+    if(stop) SetEvent(stop);
+    if(worker) {
+        WaitForSingleObject(worker,INFINITE);
+        CloseHandle(worker);
+        worker=nullptr;
+    }
+    if(stop) {
+        CloseHandle(stop);
+        stop=nullptr;
+    }
+}
 LRESULT CALLBACK Click(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR) {
     if(msg==WM_NCHITTEST) return HTCLIENT;
     if(msg==WM_MOUSEACTIVATE) return MA_NOACTIVATE;
     if(msg==WM_LBUTTONDOWN) { SetCapture(hwnd); return 0; }
-    if(msg==WM_LBUTTONUP) { if(GetCapture()==hwnd) ReleaseCapture(); RECT r{}; GetClientRect(hwnd,&r); int x=short(LOWORD(lp)); int bw=ButtonWidth(r.bottom), end=r.right-SafeInset(r.right,r.bottom), start=end-3*bw; if(x>=start && x<end) command=1+(x-start)/bw; return 0; }
+    if(msg==WM_LBUTTONUP) {
+        if(GetCapture()==hwnd) ReleaseCapture();
+        RECT r{};
+        GetClientRect(hwnd,&r);
+        int x=short(LOWORD(lp));
+        int bw=ButtonWidth(r.bottom), end=r.right-SafeInset(r.right,r.bottom), start=end-3*bw;
+        if(x>=start && x<end) command=1+(x-start)/bw;
+        return 0;
+    }
     if(msg==WM_NCDESTROY) RemoveWindowSubclass(hwnd,Click,id);
     return DefSubclassProc(hwnd,msg,wp,lp);
 }
@@ -20934,7 +20957,17 @@ bool PaintIslandShape(HWND hwnd, HWND taskbar, int x, int y, int w, int h, doubl
             const wchar_t* labels[]={L"|<",media->playing?L"II":L">",L">|"};
             for(int b=0;b<3;b++) { RECT r{controlStart+b*bw,0,controlStart+(b+1)*bw,h}; DrawTextW(td,labels[b],-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER); }
             auto maskText=static_cast<DWORD*>(textBits);
-            for(int yy=0;yy<h;yy++) for(int xx=0;xx<w;xx++) { unsigned a=maskText[yy*w+xx]&255; if(a && coverage(xx,yy)>8) { DWORD base=pixels[yy*w+xx]; auto mix=[&](int shift){return (((fg>>shift)&255)*a+((base>>shift)&255)*(255-a))/255;}; pixels[yy*w+xx]=(mix(24)<<24)|(mix(16)<<16)|(mix(8)<<8)|mix(0); } }
+            for(int yy=0;yy<h;yy++)
+                for(int xx=0;xx<w;xx++) {
+                    unsigned a=maskText[yy*w+xx]&255;
+                    if(a && coverage(xx,yy)>8) {
+                        DWORD base=pixels[yy*w+xx];
+                        auto mix=[&](int shift){
+                            return (((fg>>shift)&255)*a+((base>>shift)&255)*(255-a))/255;
+                        };
+                        pixels[yy*w+xx]=(mix(24)<<24)|(mix(16)<<16)|(mix(8)<<8)|mix(0);
+                    }
+                }
             SelectObject(td,oldFont); DeleteObject(font); SelectObject(td,oldText);
         }
         if(tb) DeleteObject(tb); if(td) DeleteDC(td);
@@ -21024,7 +21057,14 @@ bool IslandMotionPaint(IslandMotion& m) {
         for(auto const& entry:g_islandMotion) if(!entry.second->tray && entry.second->shapeVisible) limit=std::max(limit,entry.second->paintedX+entry.second->paintedW+int(12*scale));
         if(right-mw<limit) visible=false;
         if(visible) {
-            if(!m.media) { m.media=CreateWindowExW(WS_EX_LAYERED|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"STATIC",L"",WS_POPUP|SS_NOTIFY,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr); if(m.media && !SetWindowSubclass(m.media,IslandMedia::Click,1,0)) { Wh_Log(L"Media island subclass failed"); DestroyWindow(m.media); m.media=nullptr; } }
+            if(!m.media) {
+                m.media=CreateWindowExW(WS_EX_LAYERED|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"STATIC",L"",WS_POPUP|SS_NOTIFY,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+                if(m.media && !SetWindowSubclass(m.media,IslandMedia::Click,1,0)) {
+                    Wh_Log(L"Media island subclass failed");
+                    DestroyWindow(m.media);
+                    m.media=nullptr;
+                }
+            }
             DWORD light=0, bytes=sizeof(light); RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
             if(m.media) { PaintIslandShape(m.media,taskbar,right-mw,bottom-mh,mw,mh,1.0,light!=0,false,-1,&media); SetWindowPos(m.media,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW); }
         } else if(m.media) ShowWindow(m.media,SW_HIDE);
