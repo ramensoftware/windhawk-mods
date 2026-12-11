@@ -8,7 +8,7 @@
 // @include         windhawk.exe
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
-// @compilerOptions -ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi -lole32 -lcomctl32 -loleaut32 -lruntimeobject -lpowrprof -lwbemuuid -lwlanapi -lshlwapi -lcfgmgr32
+// @compilerOptions -ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi -lole32 -lcomctl32 -loleaut32 -lruntimeobject -lpowrprof -lwbemuuid -lwlanapi -lshlwapi -lcfgmgr32 -lbcrypt
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -236,6 +236,11 @@ turns on the Windows setting "Automatically hide the taskbar" and keeps the
 hidden taskbar from showing; when the option or the mod is turned off, the
 taskbar is shown again and the setting is put back as it was.
 
+Note: this setting is saved by Windows. If the mod is turned off or removed
+while Explorer isn't running (or Windhawk doesn't run at the next sign-in), it
+stays on until the mod runs again, which puts it back, or until it is turned
+off in Settings > Personalization > Taskbar > Taskbar behaviors.
+
 Without a taskbar there are no taskbar buttons: switch between windows with
 Alt+Tab or Win+Tab, and open apps from the Start menu.
 
@@ -416,7 +421,12 @@ Windows: Home, This PC, Downloads or any folder. By default it is left as
 Windows sets it. Home, This PC and Downloads are the Windows setting of File
 Explorer's options; any other folder is set as the command of the "This PC"
 item of the current user. Whatever the mod changed is put back when the
-option is set back or the mod is turned off.
+option is set back or the mod is turned off. Like the taskbar setting above,
+these are saved settings: if the mod is removed while Explorer isn't running,
+they stay until the mod runs again, or until they are changed in File
+Explorer's options (for the folder: the registry key
+`HKCU\Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}` is
+deleted).
 
 ## Closing with Alt
 Alt closes the Start menu, the way a second press of the Windows key does:
@@ -703,6 +713,7 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 #include <vector>
 
 #include <appmodel.h>
+#include <bcrypt.h>
 #include <cfgmgr32.h>
 #include <commctrl.h>
 #include <dwmapi.h>
@@ -4310,6 +4321,12 @@ UINT g_msgHello, g_msgClick, g_msgAction;
 // menu's number, lParam the item that was chosen, or -1 when the menu was
 // closed without a choice.
 UINT g_msgMenu;
+// Any program can post these messages (the Start menu runs with fewer rights,
+// so Explorer lets them through). Explorer answers a Hello only from the
+// Start menu's own program, by sending it a random number (as WM_COPYDATA
+// with this dwData). Clicks, actions and menu choices carry that number in
+// the upper half of wParam, and Explorer drops those that don't.
+constexpr ULONG_PTR TOKEN_MAGIC = 0x53484236;
 // Within Explorer, to the taskbar's thread: wParam is a window to put in the
 // band lParam (see "Above the Start menu").
 UINT g_msgBand;
@@ -4615,6 +4632,18 @@ HANDLE g_thread;
 DWORD g_threadId;
 std::atomic<HWND> g_proxy;
 std::atomic<HWND> g_client;
+// The number the Start menu part's messages must carry (see TOKEN_MAGIC).
+std::atomic<UINT32> g_token;
+// A value with the number, for the messages Explorer posts to itself.
+WPARAM Signed(WPARAM value) {
+    return (WPARAM)g_token.load() << 32 | (UINT32)value;
+}
+// Whether a message carries the number. Gives the value without it.
+bool FromStartMenu(WPARAM wp, UINT32* value) {
+    UINT32 token = g_token;
+    *value = (UINT32)wp;
+    return token && (UINT32)(wp >> 32) == token;
+}
 std::mutex g_lock;
 std::vector<TrayIcon> g_icons;  // under g_lock
 UINT g_nextKey = 1;             // under g_lock
@@ -5350,7 +5379,7 @@ void SettleAlt(bool close) {
     StopAltTimer();
     if (close)
         if (HWND proxy = g_proxy)
-            PostMessage(proxy, g_msgAction, ACTION_CLOSE_START, 0);
+            PostMessage(proxy, g_msgAction, Signed(ACTION_CLOSE_START), 0);
 }
 
 // Alt is watched while the Start menu is open; Win+X while the taskbar is
@@ -5383,8 +5412,8 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp) {
             if (down && win && !other && wanted) {
                 taken = vk;
                 if (HWND proxy = g_proxy)
-                    PostMessage(proxy, g_msgAction, vk == 'X' ? ACTION_WIN_X : ACTION_RESTART_APP,
-                                0);
+                    PostMessage(proxy, g_msgAction,
+                                Signed(vk == 'X' ? ACTION_WIN_X : ACTION_RESTART_APP), 0);
                 return 1;
             }
         }
@@ -5439,7 +5468,7 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
         if (GetMonitorInfo(MonitorFromPoint(info->pt, MONITOR_DEFAULTTONEAREST), &mi) &&
             info->pt.x >= mi.rcMonitor.right - 2 && info->pt.y >= mi.rcMonitor.bottom - 2) {
             if (HWND proxy = g_proxy)
-                PostMessage(proxy, g_msgAction, ACTION_OPEN_START, 0);
+                PostMessage(proxy, g_msgAction, Signed(ACTION_OPEN_START), 0);
             swallowUp = true;
             count = 0;
             return 1;
@@ -5466,7 +5495,7 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
             }
             if (here)
                 if (HWND proxy = g_proxy)
-                    PostMessage(proxy, g_msgAction, ACTION_OPEN_START, 0);
+                    PostMessage(proxy, g_msgAction, Signed(ACTION_OPEN_START), 0);
         }
     }
     return CallNextHookEx(nullptr, code, wp, lp);
@@ -6022,6 +6051,19 @@ bool BandAvailable() {
     return (g_iamKey && EnableIAMAccess_Original && !g_bandBrokenWithKey) || !g_taskbarRouteBroken;
 }
 
+// The window the taskbar's thread is asked to move: the only one it moves
+// (any program can send it the message).
+std::atomic<HWND> g_bandTarget;
+
+LRESULT AskTaskbarForBand(HWND hwnd, DWORD band, bool* answered) {
+    g_bandTarget = hwnd;
+    DWORD_PTR result = 0;
+    *answered = SendMessageTimeout(g_taskbar, g_msgBand, (WPARAM)hwnd, band, SMTO_ABORTIFHUNG,
+                                   500, &result) != 0;
+    g_bandTarget = nullptr;
+    return (LRESULT)result;
+}
+
 bool RaiseAboveStart(HWND hwnd) {
     if (!g_setWindowBand)
         return false;
@@ -6047,10 +6089,9 @@ bool RaiseAboveStart(HWND hwnd) {
             g_bandBrokenWithKey = true;
     }
     if (!g_taskbarRouteBroken && g_taskbar && IsWindow(g_taskbar)) {
-        DWORD_PTR result = 0;
-        bool answered = SendMessageTimeout(g_taskbar, g_msgBand, (WPARAM)hwnd, BAND_ABOVE_START,
-                                           SMTO_ABORTIFHUNG, 500, &result) != 0;
-        if (answered && (LRESULT)result == BAND_OK) {
+        bool answered = false;
+        LRESULT result = AskTaskbarForBand(hwnd, BAND_ABOVE_START, &answered);
+        if (answered && result == BAND_OK) {
             Note(L"debugBand", 2);
             return true;
         }
@@ -6087,9 +6128,8 @@ void LowerBack(HWND hwnd) {
             return;
     }
     if (g_taskbar && IsWindow(g_taskbar)) {
-        DWORD_PTR result = 0;
-        SendMessageTimeout(g_taskbar, g_msgBand, (WPARAM)hwnd, BAND_OF_APPS, SMTO_ABORTIFHUNG,
-                           500, &result);
+        bool answered = false;
+        AskTaskbarForBand(hwnd, BAND_OF_APPS, &answered);
     }
 }
 
@@ -6643,6 +6683,12 @@ void FlushClick() {
 }
 
 void OnClick(UINT key, int kind) {
+    // A window of the row: only one that is in the list sent to the Start
+    // menu.
+    if (kind >= CLICK_TASK && !(key & PINNED_KEY) &&
+        std::none_of(g_taskOrder.begin(), g_taskOrder.end(),
+                     [key](HWND hwnd) { return (UINT32)(ULONG_PTR)hwnd == key; }))
+        return;
     if (kind == CLICK_TASK_MENU) {
         if (!(key & PINNED_KEY))
             TaskMenu((HWND)(LONG_PTR)(LONG)key);
@@ -6686,7 +6732,9 @@ namespace radios = winrt::Windows::Devices::Radios;
 
 bool g_stateSent;
 WireState g_sentState;
-winrt::com_ptr<IWbemServices> g_wmi;
+// Released by the thread when it ends; not at the exit of Explorer, when the
+// service's connection is gone.
+[[clang::no_destroy]] winrt::com_ptr<IWbemServices> g_wmi;
 
 struct Bstr {
     BSTR b;
@@ -6800,12 +6848,12 @@ void ToggleAirplane() {
             if (radio.State() == radios::RadioState::On)
                 on |= 1 << ((int)radio.Kind() & 7);
         if (on) {
-            Wh_SetIntValue(L"radiosBeforeAirplane", on);
+            layouts::split::SetUserInt(L"radiosBeforeAirplane", on);
             for (auto radio : all)
                 if (radio.State() == radios::RadioState::On)
                     radio.SetStateAsync(radios::RadioState::Off).get();
         } else {
-            int before = Wh_GetIntValue(L"radiosBeforeAirplane", -1);
+            int before = layouts::split::GetUserInt(L"radiosBeforeAirplane", -1);
             for (auto radio : all)
                 if (before & (1 << ((int)radio.Kind() & 7)))
                     radio.SetStateAsync(radios::RadioState::On).get();
@@ -6923,7 +6971,7 @@ int VpnConnected(WCHAR* names, int len, bool hangUp) {
     // processor the mod is built for.
     using Enum_t = DWORD(WINAPI*)(RASCONNW*, DWORD*, DWORD*);
     using HangUp_t = DWORD(WINAPI*)(HRASCONN);
-    static HMODULE ras = LoadLibrary(L"rasapi32.dll");
+    static HMODULE ras = LoadLibraryEx(L"rasapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     static auto enumConnections =
         ras ? (Enum_t)GetProcAddress(ras, "RasEnumConnectionsW") : nullptr;
     static auto hangUpConnection = ras ? (HangUp_t)GetProcAddress(ras, "RasHangUpW") : nullptr;
@@ -7728,48 +7776,84 @@ std::wstring CommandLineOf(HANDLE process) {
     return std::wstring(text->buffer, text->length / sizeof(WCHAR));
 }
 
-// The threads below aren't waited for when the mod is unloaded (one may show
-// a question for minutes): each keeps the mod's code in memory until it ends.
-// The mod is held before the thread is started, and let go by the thread as
-// its last step.
-HMODULE ThisModule(bool hold) {
-    HMODULE module = nullptr;
-    GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                          (hold ? 0 : GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT),
-                      (LPCWSTR)ThisModule, &module);
-    return module;
+// The threads below (one may show a question for minutes) are kept track of.
+// When the mod is unloaded, they are told to stop, their questions are
+// closed, and they are waited for.
+std::mutex g_jobLock;
+std::vector<HANDLE> g_jobThreads;  // under g_jobLock
+HANDLE g_jobStop;                  // set when the mod is unloaded
+
+bool Stopping() {
+    return WaitForSingleObject(g_jobStop, 0) == WAIT_OBJECT_0;
 }
 
-bool StartHeldThread(LPTHREAD_START_ROUTINE proc, void* parameter) {
-    HMODULE held = ThisModule(true);
-    if (HANDLE thread = CreateThread(nullptr, 0, proc, parameter, 0, nullptr)) {
+bool StartJobThread(LPTHREAD_START_ROUTINE proc, void* parameter) {
+    std::lock_guard<std::mutex> guard(g_jobLock);
+    if (!g_jobStop || Stopping())
+        return false;
+    // Those that ended are let go.
+    std::erase_if(g_jobThreads, [](HANDLE thread) {
+        if (WaitForSingleObject(thread, 0) != WAIT_OBJECT_0)
+            return false;
         CloseHandle(thread);
         return true;
-    }
-    if (held)
-        FreeLibrary(held);
-    return false;
+    });
+    HANDLE thread = CreateThread(nullptr, 0, proc, parameter, 0, nullptr);
+    if (!thread)
+        return false;
+    g_jobThreads.push_back(thread);
+    return true;
 }
 
-void EndHeldThread() {
-    if (HMODULE module = ThisModule(false))
-        FreeLibraryAndExitThread(module, 0);
+// Waits for a process, or until the mod is unloaded: WAIT_OBJECT_0 when the
+// process exited, WAIT_OBJECT_0 + 1 when the mod is unloaded.
+DWORD WaitForJob(HANDLE process, DWORD ms) {
+    HANDLE handles[2] = {process, g_jobStop};
+    return WaitForMultipleObjects(2, handles, FALSE, ms);
+}
+
+void StopJobThreads() {
+    std::vector<HANDLE> threads;
+    {
+        std::lock_guard<std::mutex> guard(g_jobLock);
+        if (!g_jobStop)
+            return;
+        // No thread is started after this.
+        SetEvent(g_jobStop);
+        threads.swap(g_jobThreads);
+    }
+    for (HANDLE thread : threads) {
+        // Its question is answered No (a message, OK); again until the
+        // thread ends, in case it was about to show one.
+        DWORD id = GetThreadId(thread);
+        while (WaitForSingleObject(thread, 100) == WAIT_TIMEOUT)
+            EnumThreadWindows(
+                id,
+                [](HWND hwnd, LPARAM) -> BOOL {
+                    WCHAR cls[16] = L"";
+                    GetClassName(hwnd, cls, 16);
+                    if (!lstrcmpW(cls, L"#32770"))
+                        PostMessage(hwnd, WM_COMMAND, GetDlgItem(hwnd, IDNO) ? IDNO : IDOK, 0);
+                    return TRUE;
+                },
+                0);
+        CloseHandle(thread);
+    }
+    CloseHandle(g_jobStop);
+    g_jobStop = nullptr;
 }
 
 // A message of the mod, on its own thread, so that nothing waits for it.
 DWORD WINAPI NoticeThreadProc(LPVOID parameter) {
-    {
-        std::unique_ptr<std::wstring> text((std::wstring*)parameter);
-        MessageBox(nullptr, text->c_str(), L"Restart app",
-                   MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
-    }
-    EndHeldThread();
+    std::unique_ptr<std::wstring> text((std::wstring*)parameter);
+    MessageBox(nullptr, text->c_str(), L"Restart app",
+               MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
     return 0;
 }
 
 void Notice(const std::wstring& text) {
     auto* copy = new std::wstring(text);
-    if (!StartHeldThread(NoticeThreadProc, copy))
+    if (!StartJobThread(NoticeThreadProc, copy))
         delete copy;
 }
 
@@ -7840,7 +7924,6 @@ void RunRestart(std::unique_ptr<RestartJob> job);
 
 DWORD WINAPI RestartThreadProc(LPVOID parameter) {
     RunRestart(std::unique_ptr<RestartJob>((RestartJob*)parameter));
-    EndHeldThread();
     return 0;
 }
 
@@ -7849,10 +7932,11 @@ void RunRestart(std::unique_ptr<RestartJob> job) {
     std::wstring question = L"Restart " + job->name +
                             L"?\n\nIt closes as with its close button (it may ask to save "
                             L"first) and then starts again.";
-    if (settings.restartAsk &&
-        MessageBox(nullptr, question.c_str(), L"Restart app",
-                   MB_YESNO | MB_DEFBUTTON1 | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) !=
-        IDYES) {
+    if ((settings.restartAsk &&
+         MessageBox(nullptr, question.c_str(), L"Restart app",
+                    MB_YESNO | MB_DEFBUTTON1 | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) !=
+             IDYES) ||
+        Stopping()) {
         CloseHandle(job->process);
         return;
     }
@@ -7870,10 +7954,13 @@ void RunRestart(std::unique_ptr<RestartJob> job) {
     DWORD start = GetTickCount(), windowless = 0;
     bool exited = false, declined = false;
     while (GetTickCount() - start < 60000) {
-        if (WaitForSingleObject(job->process, 250) == WAIT_OBJECT_0) {
+        DWORD wait = WaitForJob(job->process, 250);
+        if (wait == WAIT_OBJECT_0) {
             exited = true;
             break;
         }
+        if (wait == WAIT_OBJECT_0 + 1)
+            break;
         if (AppShowsWindow(job->pid)) {
             windowless = 0;
             continue;
@@ -7893,21 +7980,23 @@ void RunRestart(std::unique_ptr<RestartJob> job) {
                                 L"background.\n\nEnd it and start it again?";
             if (MessageBox(nullptr, text.c_str(), L"Restart app",
                            MB_YESNO | MB_DEFBUTTON1 | MB_ICONQUESTION | MB_TOPMOST |
-                               MB_SETFOREGROUND) != IDYES) {
+                               MB_SETFOREGROUND) != IDYES ||
+                Stopping()) {
                 declined = true;
                 break;
             }
         }
         if (WaitForSingleObject(job->process, 0) == WAIT_OBJECT_0 ||
             (TerminateProcess(job->process, 0) &&
-             WaitForSingleObject(job->process, 5000) == WAIT_OBJECT_0)) {
+             WaitForJob(job->process, 5000) == WAIT_OBJECT_0)) {
             Note(L"debugRestart", 5);
             exited = true;
         }
         break;
     }
     CloseHandle(job->process);
-    if (declined)
+    // Not started again once the mod is turned off.
+    if (declined || Stopping())
         return;
     if (!exited) {
         Note(L"debugRestart", 6);
@@ -7915,7 +8004,8 @@ void RunRestart(std::unique_ptr<RestartJob> job) {
         return;
     }
     // A moment for what it leaves behind (its single instance lock).
-    Sleep(400);
+    if (WaitForSingleObject(g_jobStop, 400) == WAIT_OBJECT_0)
+        return;
     AllowSetForegroundWindow(ASFW_ANY);
     if (!job->appId.empty()) {
         std::wstring target = L"shell:AppsFolder\\" + job->appId;
@@ -8052,7 +8142,7 @@ void RestartActiveApp() {
             if (frame != window)
                 job->windows.push_back(frame);
     }
-    if (StartHeldThread(RestartThreadProc, job.get()))
+    if (StartJobThread(RestartThreadProc, job.get()))
         job.release();
     else
         CloseHandle(process);
@@ -8289,9 +8379,12 @@ void DoAction(int action, int value) {
 LRESULT CALLBACK TaskbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (msg == g_msgBand && msg) {
         // On the taskbar's thread, which may be allowed to do this.
-        // Only between the two places the mod uses.
-        if (g_setWindowBand && ((DWORD)lp == BAND_ABOVE_START || (DWORD)lp == BAND_OF_APPS) &&
-            g_setWindowBand((HWND)wp, nullptr, (DWORD)lp))
+        // Only between the two places the mod uses, and only the window the
+        // mod is moving.
+        HWND target = g_bandTarget;
+        if (g_setWindowBand && target && (HWND)wp == target &&
+            ((DWORD)lp == BAND_ABOVE_START || (DWORD)lp == BAND_OF_APPS) &&
+            g_setWindowBand(target, nullptr, (DWORD)lp))
             return BAND_OK;
         return (LRESULT)GetLastError();
     }
@@ -8333,24 +8426,25 @@ BOOL CALLBACK SecondaryProc(HWND hwnd, LPARAM lp) {
 }
 
 // "Automatically hide the taskbar" gives the windows the whole screen. The
-// state it had is kept in the mod's storage (plus one, 0 means nothing kept),
-// so it is put back also after a crash or a restart of Explorer.
+// state it had is kept in the mod's storage, for each user (plus one, 0 means
+// nothing kept), so it is put back also after a crash or a restart of
+// Explorer.
 void SetAutoHide(bool on) {
     APPBARDATA abd{};
     abd.cbSize = sizeof(abd);
     abd.hWnd = g_taskbar;
     UINT state = (UINT)SHAppBarMessage(ABM_GETSTATE, &abd);
-    int saved = Wh_GetIntValue(L"savedAppBarState", 0);
+    int saved = layouts::split::GetUserInt(L"savedAppBarState", 0);
     if (on) {
         if (!saved)
-            Wh_SetIntValue(L"savedAppBarState", (int)state + 1);
+            layouts::split::SetUserInt(L"savedAppBarState", (int)state + 1);
         if (state & ABS_AUTOHIDE)
             return;
         abd.lParam = state | ABS_AUTOHIDE;
     } else {
         if (!saved)
             return;
-        Wh_SetIntValue(L"savedAppBarState", 0);
+        layouts::split::SetUserInt(L"savedAppBarState", 0);
         if ((UINT)(saved - 1) == state)
             return;
         abd.lParam = saved - 1;
@@ -8373,8 +8467,16 @@ void ShowTaskbars() {
     // Back in its place first, if it was out of sight for the Win+X menu.
     if (g_winX.active)
         EndWinX();
-    if (!g_hidden)
+    if (!g_hidden) {
+        // Auto-hide left on from a time the mod wasn't turned off (Explorer
+        // ended first): put back once.
+        static bool leftoverChecked;
+        if (!leftoverChecked) {
+            leftoverChecked = true;
+            SetAutoHide(false);
+        }
         return;
+    }
     g_hidden = false;
     g_keepHidden = false;
     SetAutoHide(false);
@@ -8570,9 +8672,47 @@ void CALLBACK FlyoutEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObje
 ////////////////////////////////////////////////////////////////////////////////
 // The thread.
 
+// Whether a window is the Start menu part's: its class, in the Start menu's
+// own program, the one in the Windows folder.
+bool IsStartMenuWindow(HWND hwnd) {
+    WCHAR cls[64] = L"";
+    DWORD pid = 0;
+    if (!IsWindow(hwnd) || !GetClassName(hwnd, cls, 64) || lstrcmpW(cls, START_CLASS) ||
+        !GetWindowThreadProcessId(hwnd, &pid) || !pid)
+        return false;
+    bool ok = false;
+    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        WCHAR path[MAX_PATH] = L"", windows[MAX_PATH] = L"";
+        DWORD len = MAX_PATH;
+        UINT windowsLen = GetWindowsDirectory(windows, MAX_PATH);
+        if (QueryFullProcessImageName(process, 0, path, &len) && windowsLen &&
+            windowsLen < MAX_PATH - 1 && !_wcsnicmp(path, windows, windowsLen) &&
+            path[windowsLen] == L'\\') {
+            PCWSTR name = wcsrchr(path, L'\\');
+            ok = name && !lstrcmpiW(name + 1, L"StartMenuExperienceHost.exe");
+        }
+        CloseHandle(process);
+    }
+    return ok;
+}
+
 LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgHello && msg) {
-        g_client = (HWND)wp;
+        HWND client = (HWND)wp;
+        if (!IsStartMenuWindow(client)) {
+            Wh_Log(L"A Hello not from the Start menu was ignored");
+            return 0;
+        }
+        // The number for its messages, to that window only.
+        UINT32 token = g_token;
+        COPYDATASTRUCT cds{};
+        cds.dwData = TOKEN_MAGIC;
+        cds.cbData = sizeof(token);
+        cds.lpData = &token;
+        DWORD_PTR result = 0;
+        SendMessageTimeout(client, WM_COPYDATA, (WPARAM)hwnd, (LPARAM)&cds, SMTO_ABORTIFHUNG,
+                           1000, &result);
+        g_client = client;
         g_startVisible = lp != 0;
         WatchKeys(g_startVisible && settings.closeOnAlt);
         if (g_startVisible) {
@@ -8595,25 +8735,30 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
+    UINT32 value = 0;
     if (msg == g_msgMenu && msg) {
-        OnMenuChoice((UINT)wp, (int)lp);
+        if (FromStartMenu(wp, &value))
+            OnMenuChoice(value, (int)lp);
         return 0;
     }
     if (msg == g_msgClick && msg) {
-        OnClick((UINT)wp, (int)lp);
+        if (FromStartMenu(wp, &value))
+            OnClick(value, (int)lp);
         return 0;
     }
     if (msg == g_msgAction && msg) {
+        if (!FromStartMenu(wp, &value))
+            return 0;
         // A slider that is dragged sends many values: only the last one of
         // those that wait is set.
         MSG next;
-        while ((wp == ACTION_SET_VOLUME || wp == ACTION_SET_BRIGHTNESS) &&
+        while ((value == ACTION_SET_VOLUME || value == ACTION_SET_BRIGHTNESS) &&
                PeekMessage(&next, hwnd, g_msgAction, g_msgAction, PM_NOREMOVE) &&
                next.wParam == wp) {
             PeekMessage(&next, hwnd, g_msgAction, g_msgAction, PM_REMOVE);
             lp = next.lParam;
         }
-        DoAction((int)wp, (int)lp);
+        DoAction((int)value, (int)lp);
         return 0;
     }
     switch (msg) {
@@ -8680,6 +8825,15 @@ DWORD WINAPI ThreadProc(LPVOID) {
     // For the audio, WMI and radio interfaces. Their calls wait for the
     // answer, which this kind of apartment allows.
     bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    // The number the Start menu part is given (never 0, which means none).
+    UINT32 token = 0;
+    while (!token)
+        if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, (PUCHAR)&token, sizeof(token),
+                                            BCRYPT_USE_SYSTEM_PREFERRED_RNG))) {
+            Wh_Log(L"No random number: the Start menu part isn't listened to");
+            break;
+        }
+    g_token = token;
     HINSTANCE inst = GetModuleHandle(nullptr);
     WNDCLASS wc{};
     wc.lpfnWndProc = ProxyProc;
@@ -8736,6 +8890,7 @@ DWORD WINAPI ThreadProc(LPVOID) {
     g_subclassed.clear();
     HWND proxy = g_proxy;
     g_proxy = nullptr;
+    g_token = 0;
     DestroyWindow(proxy);
     UnregisterClass(EXPLORER_CLASS, inst);
     {
@@ -8768,14 +8923,14 @@ constexpr WCHAR LAUNCHER_KEY[] = L"Software\\Classes\\CLSID\\{52205fd8-5dfb-447d
 // The value of LaunchTo before the mod set it: 0 when there was none; -1 when
 // the mod hasn't set it.
 void SetLaunchTo(int value) {
-    int before = Wh_GetIntValue(L"launchToBefore", -1);
+    int before = layouts::split::GetUserInt(L"launchToBefore", -1);
     if (value) {
         if (before == -1) {
             DWORD old = 0, size = sizeof(old);
             if (RegGetValue(HKEY_CURRENT_USER, ADVANCED_KEY, L"LaunchTo", RRF_RT_REG_DWORD,
                             nullptr, &old, &size) != ERROR_SUCCESS)
                 old = 0;
-            Wh_SetIntValue(L"launchToBefore", (int)old);
+            layouts::split::SetUserInt(L"launchToBefore", (int)old);
         }
         DWORD data = (DWORD)value;
         RegSetKeyValue(HKEY_CURRENT_USER, ADVANCED_KEY, L"LaunchTo", REG_DWORD, &data,
@@ -8788,18 +8943,18 @@ void SetLaunchTo(int value) {
         } else {
             RegDeleteKeyValue(HKEY_CURRENT_USER, ADVANCED_KEY, L"LaunchTo");
         }
-        Wh_SetIntValue(L"launchToBefore", -1);
+        layouts::split::SetUserInt(L"launchToBefore", -1);
     }
 }
 
 // The folder, or none. The key is the mod's only when the mod made it.
 void SetLaunchFolder(const std::wstring& folder) {
-    bool ours = Wh_GetIntValue(L"launcherKey", 0);
+    bool ours = layouts::split::GetUserInt(L"launcherKey", 0);
     if (folder.empty()) {
         if (ours) {
             RegDeleteTree(HKEY_CURRENT_USER, LAUNCHER_KEY);
             RegDeleteKey(HKEY_CURRENT_USER, LAUNCHER_KEY);
-            Wh_SetIntValue(L"launcherKey", 0);
+            layouts::split::SetUserInt(L"launcherKey", 0);
         }
         return;
     }
@@ -8811,7 +8966,7 @@ void SetLaunchFolder(const std::wstring& folder) {
             Wh_Log(L"The File Explorer folder is set by something else, left as it is");
             return;
         }
-        Wh_SetIntValue(L"launcherKey", 1);
+        layouts::split::SetUserInt(L"launcherKey", 1);
     }
     std::wstring command = L"explorer.exe \"" + folder + L"\"";
     std::wstring key = std::wstring(LAUNCHER_KEY) + L"\\shell\\opennewwindow\\command";
@@ -8858,12 +9013,14 @@ void ApplyExplorerStart(bool off) {
 
 bool Start() {
     ApplyExplorerStart(false);
+    g_jobStop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
     g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
     return g_thread != nullptr;
 }
 
 void Stop() {
     ApplyExplorerStart(true);
+    StopJobThreads();
     if (!g_thread)
         return;
     // Posting fails until the thread has created its message queue.
@@ -8903,15 +9060,48 @@ struct Icon {
 
 std::atomic<bool> g_unloading;
 bool g_ready, g_darkTheme;
+
+// A callback of the Start menu's UI: an error in it would end the Start menu.
+template <typename F>
+void Guarded(const WCHAR* what, F&& work) {
+    try {
+        work();
+    } catch (...) {
+        Wh_Log(L"Failed: %s", what);
+    }
+}
+
+// Work queued to run later on the UI thread. Counted: the mod isn't unloaded
+// while some of it still waits (see ModUninit).
+std::atomic<int> g_queued;
+
+template <typename F>
+void Queue(wuc::CoreDispatcher const& dispatcher, wuc::CoreDispatcherPriority priority,
+           F&& work) {
+    g_queued++;
+    try {
+        dispatcher.RunAsync(priority, [work = std::forward<F>(work)] {
+            Guarded(L"queued work", work);
+            g_queued--;
+        });
+    } catch (...) {
+        g_queued--;
+        Wh_Log(L"Queuing failed");
+    }
+}
 HWND g_client;
 std::vector<Icon> g_icons;
 winrt::event_token g_visibleToken, g_activatedToken;
 
 // What the mod added to the Start menu or changed in it, to undo it.
-winrt::weak_ref<wux::FrameworkElement> g_startFrame, g_powerButton;
-winrt::weak_ref<wuxc::Panel> g_mainContent, g_powerParent;
-wuxc::Border g_tray{nullptr};
-wuxc::VariableSizedWrapGrid g_trayItems{nullptr};
+//
+// The mod's references to objects of the Start menu aren't released when the
+// process exits (no_destroy): by then the Start menu's UI is torn down. They
+// are released by Uninit, on the UI thread, when the mod is turned off.
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_startFrame, g_powerButton;
+[[clang::no_destroy]] winrt::weak_ref<wuxc::Panel> g_mainContent, g_powerParent;
+[[clang::no_destroy]] wuxc::Border g_tray{nullptr};
+[[clang::no_destroy]] wuxc::VariableSizedWrapGrid g_trayItems{nullptr};
 
 // The quick controls.
 struct Tile {
@@ -8930,11 +9120,11 @@ struct Tile {
     wuxm::Animation::Storyboard scroll{nullptr};
     std::wstring text;
 };
-Tile g_tiles[ACTION_COUNT];
-wuxc::Slider g_volumeSlider{nullptr}, g_brightnessSlider{nullptr};
-wux::FrameworkElement g_brightnessRow{nullptr}, g_volumeRow{nullptr};
-wuxc::FontIcon g_volumeGlyph{nullptr};
-wuxc::TextBlock g_batteryText{nullptr};
+[[clang::no_destroy]] Tile g_tiles[ACTION_COUNT];
+[[clang::no_destroy]] wuxc::Slider g_volumeSlider{nullptr}, g_brightnessSlider{nullptr};
+[[clang::no_destroy]] wux::FrameworkElement g_brightnessRow{nullptr}, g_volumeRow{nullptr};
+[[clang::no_destroy]] wuxc::FontIcon g_volumeGlyph{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_batteryText{nullptr};
 WireState g_state;
 bool g_haveState, g_updatingQuick;
 DWORD g_sliderMoved;
@@ -8945,19 +9135,19 @@ double g_compactScale = 1;
 void UpdateBattery();
 void HeaderResized();
 void ResetLift();
-wuxc::StackPanel g_header{nullptr};
+[[clang::no_destroy]] wuxc::StackPanel g_header{nullptr};
 // The rows of the open windows, each a centered row of buttons.
-wuxc::StackPanel g_taskItems{nullptr};
-wuxc::Grid g_tileGrid{nullptr};
-wuxc::TextBlock g_clock{nullptr};
-wux::DispatcherTimer g_clockTimer{nullptr};
-winrt::weak_ref<wuxc::ListViewBase> g_pinnedList;
+[[clang::no_destroy]] wuxc::StackPanel g_taskItems{nullptr};
+[[clang::no_destroy]] wuxc::Grid g_tileGrid{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clock{nullptr};
+[[clang::no_destroy]] wux::DispatcherTimer g_clockTimer{nullptr};
+[[clang::no_destroy]] winrt::weak_ref<wuxc::ListViewBase> g_pinnedList;
 winrt::event_token g_pinnedToken;
-wuxc::StackPanel g_powerPanel{nullptr};
+[[clang::no_destroy]] wuxc::StackPanel g_powerPanel{nullptr};
 std::optional<wux::Thickness> g_frameMargin;
 winrt::event_token g_frameSizeToken;
 double g_trayHeight;
-wux::DispatcherTimer g_retryTimer{nullptr};
+[[clang::no_destroy]] wux::DispatcherTimer g_retryTimer{nullptr};
 int g_retries;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -8981,6 +9171,9 @@ HWND FindExplorerPart() {
     return shellPid ? nullptr : first;
 }
 
+// The number Explorer gave for the messages (see TOKEN_MAGIC).
+UINT32 g_token;
+
 void ToExplorer(UINT msg, WPARAM wp, LPARAM lp) {
     HWND proxy = FindExplorerPart();
     if (!proxy) {
@@ -8991,11 +9184,13 @@ void ToExplorer(UINT msg, WPARAM wp, LPARAM lp) {
     DWORD pid = 0;
     GetWindowThreadProcessId(proxy, &pid);
     AllowSetForegroundWindow(pid);
+    if (msg != g_msgHello)
+        wp = (WPARAM)g_token << 32 | (UINT32)wp;
     PostMessage(proxy, msg, wp, lp);
 }
 
 // The icon whose menu was asked for: the menu Explorer sends is shown at it.
-winrt::weak_ref<wux::FrameworkElement> g_menuAnchor;
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_menuAnchor;
 UINT32 g_menuKey;
 
 // A right click on a tray icon or on a window of the row. It is reported in
@@ -9572,7 +9767,9 @@ wuxc::Slider MakeSlider(int action) {
         if (g_updatingQuick)
             return;
         g_sliderMoved = GetTickCount();
-        ToExplorer(g_msgAction, action, (LPARAM)(int)(e.NewValue() + 0.5));
+        Guarded(L"a slider", [&] {
+            ToExplorer(g_msgAction, action, (LPARAM)(int)(e.NewValue() + 0.5));
+        });
     });
     return slider;
 }
@@ -9852,14 +10049,18 @@ wux::FrameworkElement MakeIconButton(const Icon& icon) {
     button.Click([key](auto&&, auto&&) { ToExplorer(g_msgClick, key, CLICK_LEFT); });
     button.RightTapped(
         [key](wf::IInspectable const& sender, wux::Input::RightTappedRoutedEventArgs const& e) {
-            e.Handled(true);
-            SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
+            Guarded(L"a right click", [&] {
+                e.Handled(true);
+                SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
+            });
         });
     // Without this the Start menu shows its own menu ("Start settings").
     button.ContextRequested(
         [key](wf::IInspectable const& sender, wux::Input::ContextRequestedEventArgs const& e) {
-            e.Handled(true);
-            SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
+            Guarded(L"a right click", [&] {
+                e.Handled(true);
+                SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
+            });
         });
     return back;
 }
@@ -9989,7 +10190,7 @@ void ApplyTray(wux::FrameworkElement content) {
         g_trayHeight = 0;
         g_frameSizeToken = frame.SizeChanged([](auto&&, auto&&) {
             if (!g_unloading)
-                LayoutTray();
+                Guarded(L"the tray's layout", [] { LayoutTray(); });
         });
         FillTray();
     }
@@ -10005,16 +10206,16 @@ void ApplyTray(wux::FrameworkElement content) {
 // "Pinned" title and the "Show all" button. Below it is a row with the open
 // windows, like the buttons of the taskbar.
 
-winrt::weak_ref<wux::FrameworkElement> g_showAll;
-std::vector<winrt::weak_ref<wux::UIElement>> g_hiddenTitles;
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_showAll;
+[[clang::no_destroy]] std::vector<winrt::weak_ref<wux::UIElement>> g_hiddenTitles;
 double g_headerInset;
 int64_t g_showAllToken;
 bool g_showAllWasVisible, g_headerHasClock, g_headerHasTaskManager;
 std::vector<Icon> g_tasks;
-wuxc::TextBlock g_dateText{nullptr};
-wuxc::FontIcon g_batteryGlyph{nullptr};
-wuxc::Grid g_headerLine{nullptr};
-wuxc::Border g_headerRule{nullptr}, g_taskRule{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_dateText{nullptr};
+[[clang::no_destroy]] wuxc::FontIcon g_batteryGlyph{nullptr};
+[[clang::no_destroy]] wuxc::Grid g_headerLine{nullptr};
+[[clang::no_destroy]] wuxc::Border g_headerRule{nullptr}, g_taskRule{nullptr};
 // Where the pinned apps start, measured from the left end of the header; -1
 // until it was measured.
 double g_headerLeft = -1;
@@ -10132,13 +10333,17 @@ wuxc::Button MakeTaskButton(const Icon& task) {
     // Start menu's own menu. Explorer puts it together.
     button.RightTapped(
         [key](wf::IInspectable const& sender, wux::Input::RightTappedRoutedEventArgs const& e) {
-            e.Handled(true);
-            SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
+            Guarded(L"a right click", [&] {
+                e.Handled(true);
+                SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
+            });
         });
     button.ContextRequested(
         [key](wf::IInspectable const& sender, wux::Input::ContextRequestedEventArgs const& e) {
-            e.Handled(true);
-            SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
+            Guarded(L"a right click", [&] {
+                e.Handled(true);
+                SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
+            });
         });
     return button;
 }
@@ -10392,7 +10597,7 @@ void ApplyClock(wux::FrameworkElement content) {
     AlignHeader();
     header.SizeChanged([](auto&&, auto&&) {
         if (!g_unloading)
-            HeaderResized();
+            Guarded(L"the header's layout", [] { HeaderResized(); });
     });
     FillTasks();
     UpdateClock();
@@ -10400,8 +10605,10 @@ void ApplyClock(wux::FrameworkElement content) {
     g_clockTimer = wux::DispatcherTimer();
     g_clockTimer.Interval(std::chrono::seconds(1));
     g_clockTimer.Tick([](auto&&, auto&&) {
-        UpdateClock();
-        UpdateBattery();
+        Guarded(L"the clock", [] {
+            UpdateClock();
+            UpdateBattery();
+        });
     });
     g_clockTimer.Start();
 }
@@ -10486,7 +10693,7 @@ void ScalePinned(double scale) {
 // smaller, and laid out in cells that become 40 pixels wide and high. The list
 // is given a wider layout than its place (a negative margin), so that after
 // the scaling it fills its place, and its height counts scaled as well.
-struct {
+[[clang::no_destroy]] struct {
     bool on;
     double scale;
     wux::Thickness margin;
@@ -10556,7 +10763,7 @@ bool g_centerPending;
 // icons need: it would scroll over empty space. Scrolling is blocked while
 // everything fits, down to the last pinned app, and allowed when there are
 // more pinned apps than fit.
-winrt::weak_ref<wuxc::ScrollViewer> g_pageScroll;
+[[clang::no_destroy]] winrt::weak_ref<wuxc::ScrollViewer> g_pageScroll;
 winrt::event_token g_pageScrollSize;
 bool g_scrollBlocked;
 wuxc::ScrollMode g_pageVerticalMode = wuxc::ScrollMode::Auto;
@@ -10675,7 +10882,7 @@ void LayoutCompact() {
     // The pictures are centered once the cells have their new size.
     if (!g_centerPending) {
         g_centerPending = true;
-        list.Dispatcher().RunAsync(wuc::CoreDispatcherPriority::Low, [] {
+        Queue(list.Dispatcher(), wuc::CoreDispatcherPriority::Low, [] {
             g_centerPending = false;
             if (!g_unloading && g_compactOn) {
                 ScalePinned(1);
@@ -10787,8 +10994,10 @@ void ApplyCompact(bool on, double scale) {
         list.RenderTransform(transform);
         g_compact.transform = transform;
         list.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-        g_compact.listSize = list.SizeChanged([](auto&&, auto&&) { LayoutCompact(); });
-        g_compact.parentSize = parent.SizeChanged([](auto&&, auto&&) { LayoutCompact(); });
+        g_compact.listSize = list.SizeChanged(
+            [](auto&&, auto&&) { Guarded(L"the pinned apps' layout", [] { LayoutCompact(); }); });
+        g_compact.parentSize = parent.SizeChanged(
+            [](auto&&, auto&&) { Guarded(L"the pinned apps' layout", [] { LayoutCompact(); }); });
     }
     LayoutCompact();
 }
@@ -10806,20 +11015,22 @@ void ApplyPinnedScale(wux::FrameworkElement content) {
         // moment after that.
         g_pinnedToken = list.ContainerContentChanging(
             [](auto&&, wuxc::ContainerContentChangingEventArgs const& args) {
-                auto container = args.ItemContainer();
-                if (!container || g_unloading)
-                    return;
-                int index = args.ItemIndex();
-                container.Dispatcher().RunAsync(
-                    wuc::CoreDispatcherPriority::Low, [container, index] {
-                        if (g_unloading)
-                            return;
-                        ScaleIcons(container, g_compact.on ? 1 : settings.pinnedIconScale / 100.0,
-                                   14);
-                        CenterTile(container, index);
-                        // An app pinned or unpinned changes the last row.
-                        CenterPinned();
-                    });
+                Guarded(L"a pinned app", [&] {
+                    auto container = args.ItemContainer();
+                    if (!container || g_unloading)
+                        return;
+                    int index = args.ItemIndex();
+                    Queue(container.Dispatcher(), wuc::CoreDispatcherPriority::Low,
+                          [container, index] {
+                              if (g_unloading)
+                                  return;
+                              ScaleIcons(container,
+                                         g_compact.on ? 1 : settings.pinnedIconScale / 100.0, 14);
+                              CenterTile(container, index);
+                              // An app pinned or unpinned changes the last row.
+                              CenterPinned();
+                          });
+                });
             });
     }
     // Without the names: the whole list smaller, as a tight grid. With them:
@@ -10853,7 +11064,7 @@ void RemovePinnedScale() {
 // of all apps, its items, and the recommended part. The pinned apps are the
 // header of that list, and stay.
 
-std::vector<winrt::weak_ref<wux::UIElement>> g_hiddenParts;
+[[clang::no_destroy]] std::vector<winrt::weak_ref<wux::UIElement>> g_hiddenParts;
 
 void RemovePinnedOnly() {
     for (auto& hidden : g_hiddenParts)
@@ -10886,7 +11097,7 @@ void FindPage() {
             scroll.ChangeView(0.0, nullptr, nullptr, true);
             g_pageScrollSize = scroll.SizeChanged([](auto&&, auto&&) {
                 if (!g_unloading)
-                    FitPage();
+                    Guarded(L"the page's scrolling", [] { FitPage(); });
             });
             return;
         }
@@ -10957,8 +11168,8 @@ void ApplyPinnedOnly() {
 ////////////////////////////////////////////////////////////////////////////////
 // Applying.
 
-winrt::weak_ref<wux::UIElement> g_pressRoot;
-wf::IInspectable g_pressHandler{nullptr};
+[[clang::no_destroy]] winrt::weak_ref<wux::UIElement> g_pressRoot;
+[[clang::no_destroy]] wf::IInspectable g_pressHandler{nullptr};
 
 bool Apply() {
     try {
@@ -11021,8 +11232,10 @@ void ApplyWithRetry() {
         g_retryTimer = wux::DispatcherTimer();
         g_retryTimer.Interval(std::chrono::milliseconds(250));
         g_retryTimer.Tick([](auto&&, auto&&) {
-            if (g_unloading || Apply() || ++g_retries >= 12)
-                g_retryTimer.Stop();
+            Guarded(L"applying again", [] {
+                if (g_unloading || Apply() || ++g_retries >= 12)
+                    g_retryTimer.Stop();
+            });
         });
     }
     g_retries = 0;
@@ -11062,7 +11275,36 @@ void OnHidden() {
 // row. Shown at the icon that was right-clicked, as a menu of the Start menu,
 // which closes with it. Explorer is told what was chosen.
 
+// The menu that is open. Its handlers are removed when it closes, or when the
+// mod is turned off while it is open.
+struct OpenMenu {
+    wuxc::MenuFlyout menu{nullptr};
+    std::vector<std::pair<wuxc::MenuFlyoutItem, winrt::event_token>> items;
+    winrt::event_token closed;
+    UINT serial = 0;
+    std::shared_ptr<bool> chosen;
+};
+[[clang::no_destroy]] OpenMenu g_openMenu;
+
+// Removes the handlers of the open menu. Unless it closed by itself: hides
+// it, and tells Explorer that nothing was chosen.
+void ForgetMenu(bool hide) {
+    OpenMenu open = std::move(g_openMenu);
+    g_openMenu = {};
+    if (!open.menu)
+        return;
+    for (auto& [item, token] : open.items)
+        item.Click(token);
+    open.menu.Closed(open.closed);
+    if (hide) {
+        open.menu.Hide();
+        if (open.chosen && !*open.chosen)
+            ToExplorer(g_msgMenu, open.serial, (LPARAM)-1);
+    }
+}
+
 void ShowMenu(const WireMenu& head, const std::vector<WireMenuItem>& wire) {
+    ForgetMenu(true);
     UINT serial = head.serial;
     auto anchor = g_menuAnchor.get();
     if (g_unloading || !anchor || head.key != g_menuKey ||
@@ -11072,6 +11314,7 @@ void ShowMenu(const WireMenu& head, const std::vector<WireMenuItem>& wire) {
     }
     using ItemList = winrt::Windows::Foundation::Collections::IVector<wuxc::MenuFlyoutItemBase>;
     wuxc::MenuFlyout menu;
+    OpenMenu open;
     // The items of each submenu, by the place of the item that opens it.
     std::vector<ItemList> lists(wire.size(), nullptr);
     auto chosen = std::make_shared<bool>(false);
@@ -11106,16 +11349,24 @@ void ShowMenu(const WireMenu& head, const std::vector<WireMenuItem>& wire) {
         item.Text(text);
         item.IsEnabled(enabled);
         int index = (int)i;
-        item.Click([serial, index, chosen](auto&&, auto&&) {
+        auto token = item.Click([serial, index, chosen](auto&&, auto&&) {
             *chosen = true;
             ToExplorer(g_msgMenu, serial, index);
         });
+        open.items.emplace_back(item, token);
         target.Append(item);
     }
-    menu.Closed([serial, chosen](auto&&, auto&&) {
-        if (!*chosen)
-            ToExplorer(g_msgMenu, serial, (LPARAM)-1);
+    open.closed = menu.Closed([serial, chosen](auto&&, auto&&) {
+        Guarded(L"a menu", [&] {
+            if (!*chosen)
+                ToExplorer(g_msgMenu, serial, (LPARAM)-1);
+            ForgetMenu(false);
+        });
     });
+    open.menu = menu;
+    open.serial = serial;
+    open.chosen = chosen;
+    g_openMenu = std::move(open);
     menu.ShowAt(anchor);
 }
 
@@ -11127,6 +11378,12 @@ LRESULT CALLBACK ClientProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         auto* cds = (COPYDATASTRUCT*)lp;
         if (!cds || g_unloading)
             return FALSE;
+        if (cds->dwData == TOKEN_MAGIC) {
+            if (!cds->lpData || cds->cbData != sizeof(g_token))
+                return FALSE;
+            memcpy(&g_token, cds->lpData, sizeof(g_token));
+            return TRUE;
+        }
         if (cds->dwData == STATE_MAGIC && cds->cbData == sizeof(WireState) && cds->lpData) {
             memcpy(&g_state, cds->lpData, sizeof(g_state));
             g_haveState = true;
@@ -11152,15 +11409,15 @@ LRESULT CALLBACK ClientProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                    head.count * sizeof(WireMenuItem));
             // Shown when this message is answered: Explorer waits for that.
             try {
-                wuc::CoreWindow::GetForCurrentThread().Dispatcher().RunAsync(
-                    wuc::CoreDispatcherPriority::Normal, [head, items] {
-                        try {
-                            ShowMenu(head, items);
-                        } catch (...) {
-                            Wh_Log(L"Showing a menu failed");
-                            ToExplorer(g_msgMenu, head.serial, (LPARAM)-1);
-                        }
-                    });
+                Queue(wuc::CoreWindow::GetForCurrentThread().Dispatcher(),
+                      wuc::CoreDispatcherPriority::Normal, [head, items] {
+                          try {
+                              ShowMenu(head, items);
+                          } catch (...) {
+                              Wh_Log(L"Showing a menu failed");
+                              ToExplorer(g_msgMenu, head.serial, (LPARAM)-1);
+                          }
+                      });
             } catch (...) {
                 return FALSE;
             }
@@ -11225,16 +11482,20 @@ bool Init() {
         Wh_Log(L"The Start menu window wasn't created: %u", GetLastError());
 
     g_visibleToken = coreWindow.VisibilityChanged([](auto&&, wuc::VisibilityChangedEventArgs const& e) {
-        if (e.Visible()) {
-            RestartScrolling();
-            OnVisible();
-        } else {
-            OnHidden();
-        }
+        Guarded(L"showing or hiding", [&] {
+            if (e.Visible()) {
+                RestartScrolling();
+                OnVisible();
+            } else {
+                OnHidden();
+            }
+        });
     });
     g_activatedToken = coreWindow.Activated([](auto&&, wuc::WindowActivatedEventArgs const& e) {
-        if (e.WindowActivationState() != wuc::CoreWindowActivationState::Deactivated)
-            OnVisible();
+        Guarded(L"activation", [&] {
+            if (e.WindowActivationState() != wuc::CoreWindowActivationState::Deactivated)
+                OnVisible();
+        });
     });
     WatchCoreWindow(coreWindow);
     g_ready = true;
@@ -11281,6 +11542,7 @@ void Uninit() {
             g_retryTimer.Stop();
         g_retryTimer = nullptr;
     });
+    step(L"menu", [] { ForgetMenu(true); });
     step(L"window events", [] {
         if (auto coreWindow = wuc::CoreWindow::GetForCurrentThread()) {
             if (g_visibleToken)
@@ -11303,6 +11565,47 @@ void Uninit() {
                 root.RemoveHandler(wux::UIElement::PointerPressedEvent(), g_pressHandler);
         g_pressHandler = nullptr;
         g_pressRoot = nullptr;
+    });
+    // Whatever the steps above left: the references are released here, as
+    // they aren't when the mod's code is unloaded.
+    step(L"references", [] {
+        if (g_clockTimer)
+            g_clockTimer.Stop();
+        g_clockTimer = nullptr;
+        g_startFrame = nullptr;
+        g_powerButton = nullptr;
+        g_mainContent = nullptr;
+        g_powerParent = nullptr;
+        g_tray = nullptr;
+        g_trayItems = nullptr;
+        for (Tile& tile : g_tiles)
+            tile = Tile{};
+        g_volumeSlider = nullptr;
+        g_brightnessSlider = nullptr;
+        g_brightnessRow = nullptr;
+        g_volumeRow = nullptr;
+        g_volumeGlyph = nullptr;
+        g_batteryText = nullptr;
+        g_header = nullptr;
+        g_taskItems = nullptr;
+        g_tileGrid = nullptr;
+        g_clock = nullptr;
+        g_pinnedList = nullptr;
+        g_powerPanel = nullptr;
+        g_menuAnchor = nullptr;
+        g_showAll = nullptr;
+        g_hiddenTitles.clear();
+        g_dateText = nullptr;
+        g_batteryGlyph = nullptr;
+        g_headerLine = nullptr;
+        g_headerRule = nullptr;
+        g_taskRule = nullptr;
+        g_compact.parent = nullptr;
+        g_compact.transform = nullptr;
+        g_pageScroll = nullptr;
+        g_hiddenParts.clear();
+        g_pressRoot = nullptr;
+        g_pressHandler = nullptr;
     });
     if (g_client)
         DestroyWindow(g_client);
@@ -11405,9 +11708,14 @@ LSTATUS WINAPI RegQueryValueExW_Hook(HKEY key, LPCWSTR name, LPDWORD reserved, L
     if (name && settings.pinnedOnly && !g_unloading &&
         (!lstrcmpiW(name, L"NoStartMenuMorePrograms") ||
          !lstrcmpiW(name, L"HideRecommendedSection"))) {
+        if (data && (!size || *size < sizeof(DWORD))) {
+            if (size)
+                *size = sizeof(DWORD);
+            return size ? ERROR_MORE_DATA : ERROR_INVALID_PARAMETER;
+        }
         if (type)
             *type = REG_DWORD;
-        if (data && size && *size >= sizeof(DWORD))
+        if (data)
             *(DWORD*)data = 1;
         if (size)
             *size = sizeof(DWORD);
@@ -11444,8 +11752,20 @@ void AfterInit() {
 
 void ModUninit() {
     g_unloading = true;
-    if (HWND hwnd = FindCoreWindow())
+    HWND hwnd = FindCoreWindow();
+    if (hwnd)
         CallOnWindowThread(hwnd, [] { Uninit(); });
+    // Work queued on the UI thread before (it is run after a sent message
+    // like the one above): waited for, as its code is the mod's. Not forever,
+    // for a Start menu that is closing.
+    for (int i = 0; g_queued > 0 && i < 200; i++)
+        Sleep(10);
+    if (g_queued > 0)
+        Wh_Log(L"Queued work didn't run: %d", g_queued.load());
+    // The last of it returns from the mod's code once the UI thread takes
+    // the next message.
+    if (hwnd && IsWindow(hwnd))
+        CallOnWindowThread(hwnd, [] {});
 }
 
 void SettingsChanged() {
@@ -11527,17 +11847,16 @@ BOOL Wh_ModInit() {
     GetModuleFileName(nullptr, path, MAX_PATH);
     PCWSTR name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
-    if (!lstrcmpiW(name, L"windhawk.exe")) {
-        g_part = PART_LAYOUTS;
-        return layouts::ModInit();
-    }
 #ifdef _WIN64
     if (!lstrcmpiW(name, L"explorer.exe") || !lstrcmpiW(name, L"StartMenuExperienceHost.exe")) {
         g_part = PART_HUB;
         return hub::ModInit();
     }
 #endif
-    return FALSE;
+    // Any other process: the tool part decides by its command line whether it
+    // runs there (the host's name differs between versions of Windhawk).
+    g_part = PART_LAYOUTS;
+    return layouts::ModInit();
 }
 
 void Wh_ModAfterInit() {
