@@ -689,9 +689,17 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             msg.wParam == g_reraiseTimerId) {
             HWND target = g_reraiseTarget;
             CancelReraise();
-            if (target && IsWindow(target)) {
+            // Only re-raise if the user is still on that app; if they
+            // already switched elsewhere, raising it would cover the
+            // window they just picked. SWP_ASYNCWINDOWPOS posts the
+            // request instead of waiting on the other app's thread, so
+            // a busy or hung app can never block the worker (and with
+            // it Wh_ModUninit's wait in StopWorker).
+            if (target && IsWindow(target) &&
+                GetForegroundWindow() == target) {
                 SetWindowPos(target, HWND_TOP, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                                 SWP_ASYNCWINDOWPOS);
             }
             continue;
         }
