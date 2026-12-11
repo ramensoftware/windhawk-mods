@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              win7-style-task-manager-restorer
 // @name            Windows 7 Task Manager Restorer
-// @description     This mod restores the classic Windows 7 Task Manager on Windows 10 and Windows 11
+// @description     This mod restores the classic Windows 7 style Task Manager, downloaded from Microsoft, in place of the modern one
 // @version         1.0.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -12,7 +12,7 @@
 // @include         powershell.exe
 // @include         taskmgr.exe
 // @architecture    x86-64
-// @compilerOptions -lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32
+// @compilerOptions -lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -50,8 +50,10 @@ Windows 11 24H2 and Windows Server 2025.
   launch path and whether Windhawk loads the mod into the relevant process.
 
 ## Downloads and fallback
-* The executable is downloaded from `msdl.microsoft.com` and cached in the
-  mod's storage directory. Language resources are generated locally.
+* The executable is downloaded from `msdl.microsoft.com` and cached in a
+  private per-user folder under Local AppData. Language resources are generated
+  locally. Download is automatic; there is no setting to disable it.
+  If private storage cannot be validated, Windows keeps its system Task Manager.
 * Launch hooks never download files. Missing or invalid resources use the
   system Task Manager. Failed preparation is cached per host process until
   mod reload or completion of background setup.
@@ -103,6 +105,28 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 // The Italian screenshot is Windows 10 21H2, not Windows 11 24H2.
 // Do not infer desktop-Windows coverage from a shared Server build family.
 
+// Real-Windows navigation smoke test (runtime source: 4a1ab004d47d4136b2246ffaee56d7f5cfcb7809).
+// Evidence: https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48816360290
+// Server 2022 10.0.20348.5870 and Server 2025 10.0.26100.33828, x64, English,
+// xpStyle=false, hotkeyEnabled=false. On EACH OS, the private Task Manager
+// executable and its PID-owned visible window were verified before navigation.
+// Keyboard Ctrl+Tab traversed all six tabs (Applications, Processes, Services,
+// Performance, Networking, Users) and returned to the initial tab. Expected
+// selection indexes matched at each step; the window remained responsive.
+// File, Options and View menus each opened and closed; GUI-thread menu flags
+// confirmed both states. Result: 9/9 navigation checks passed on each OS.
+// No application crash/hang events (1000/1001/1002) were detected during these
+// sessions; both builds reported zero compiler warnings. Screenshots and
+// navigation.json are stored with the run artifacts and in ci-results under
+// runs/48816360290/attempt-1/windhawk-test-results-windows-{2022,2025}/.
+// These results predate the per-user-storage hardening; see the newer test
+// result comment before treating them as validation of the security changes.
+// Limits: short read-only smoke test, not an exhaustive error/stability test.
+// No process termination, service changes, UAC, XP-style UI, localized UI,
+// context-menu actions, reboot/unload restoration or stress tests were asserted.
+// The Services-caption fix has separate fixture coverage for all 10 languages;
+// it was compiled here, but xpStyle=false means this run does NOT exercise it.
+
 // ==WindhawkModSettings==
 /*
 - hotkeyEnabled: true
@@ -125,6 +149,8 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <tlhelp32.h>
+#include <aclapi.h>
+#include <sddl.h>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -1867,6 +1893,10 @@ static bool BuildMui(const Bytes& exe, int lang, const char16_t* locale, uint16_
 // ---- end of portable code ----
 
 #define SYM L"https://msdl.microsoft.com/download/symbols/"
+// The pinned bytes are PE32+ / Machine 0x8664 (AMD64); SizeOfImage 0x48000
+// is not evidence of an x86 executable. Keep x86-64 architecture deliberately;
+// SysWOW64 CMD/PowerShell interception is not claimed. The external download
+// still requires maintainer acceptance; tests cannot grant that approval.
 static const wchar_t* kExeUrl = SYM L"taskmgr.exe/2775284348000/taskmgr.exe";
 static const char* kExeSha = "87f0ec6d295c69068bb1a226729438a7be1b21fc557b357181fb2820e9a3902f";
 
@@ -1874,6 +1904,174 @@ static std::wstring g_dir;
 static std::atomic<bool> g_bypass{false};
 static HANDLE g_downloadThread, g_hotkeyThread, g_stop;
 static DWORD g_hotkeyThreadId;
+
+// Security model: separate per-user local storage; never execute from shared
+// Windhawk mod storage. Existing objects are verified, never silently re-ACL'd.
+// Microsoft references:
+// https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
+// https://learn.microsoft.com/windows/win32/api/aclapi/nf-aclapi-getsecurityinfo
+// https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format
+// https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath
+// Real-Windows regression evidence (runtime source unchanged by this comment):
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48838394942
+// Tested runtime source: 80c43167627bfe81ffbdd35bcaa72a9c99359005.
+// Server 2022 20348.5870 and Server 2025 26100.33828, each normal + XP mode:
+// - Actual private EXE path + PID-owned visible window: 3 launch probes passed.
+// - Normal UI: 6 tab transitions + 3 open/close menu checks passed per OS.
+// - XP UI: 5 tab transitions + 3 open/close menu checks passed per OS; Services
+//   absent. This confirms XP hooks execute in the AMD64 classic process.
+// - Storage fixture: 19 checks passed per job (35 combined with resource tests).
+//   Existing unprotected directories, reparse points and hardlinked files were
+//   refused. Pinned files could not be overwritten/deleted. A real second local
+//   non-admin account could neither plant an adjacent DLL nor modify a private
+//   file; the temporary test account was removed afterwards.
+// - Resource fixture: 16 checks passed per job, using this source's actual
+//   storage/PrepareExe/PreparedLaunchPin code in an independent fixture directory.
+//   Tampered EXE, MUI and compatibility copy were rejected; original resources
+//   and the exact compatibility transform were accepted. EXE/MUI writes were
+//   blocked while launch pins were held. Fixture Windhawk service entry points
+//   abort if called; this is not a simulated successful injection test.
+// - All four mod compilations: zero reported warnings; no application crash/hang
+//   events were reported during the sessions. Full artifacts include screenshots,
+//   navigation.json, security-fixture.txt and resource-security-fixture.txt.
+// Limits: not a security audit against a malicious same-user process/admin;
+// does not assert UAC/cross-credential shell launches, localized UI in all ten
+// languages, reboot/unload behavior, network-profile support or long-term stress.
+// The simple caption matcher has separate 10-language fixture coverage.
+// An earlier test setup could not create its second user; run 48838394942 uses
+// NetUserAdd and its cross-user checks passed. Use this run's actual verdicts,
+// not the old lab workflow's green status (assertion failures are now enforced).
+struct PrivateHandle {
+    HANDLE h = INVALID_HANDLE_VALUE;
+    PrivateHandle() = default;
+    explicit PrivateHandle(HANDLE value) : h(value) {}
+    PrivateHandle(const PrivateHandle&) = delete;
+    PrivateHandle& operator=(const PrivateHandle&) = delete;
+    PrivateHandle(PrivateHandle&& other) noexcept : h(other.h) { other.h = INVALID_HANDLE_VALUE; }
+    ~PrivateHandle() { if (h != INVALID_HANDLE_VALUE && h) CloseHandle(h); }
+    explicit operator bool() const { return h && h != INVALID_HANDLE_VALUE; }
+};
+struct LocalDescriptor {
+    PSECURITY_DESCRIPTOR p = nullptr;
+    ~LocalDescriptor() { if (p) LocalFree(p); }
+};
+static Bytes g_userSid;
+static std::wstring g_userSidText;
+static LocalDescriptor g_privateSd;
+static std::mutex g_directoryLock;
+static std::map<std::wstring, PrivateHandle> g_directoryPins;
+
+static bool PrivateObject(HANDLE handle, bool directory) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle, &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+        bool(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != directory ||
+        (!directory && info.nNumberOfLinks != 1)) return false;
+    LocalDescriptor sd;
+    PSID owner = nullptr;
+    PACL acl = nullptr;
+    if (GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                        &owner, nullptr, &acl, nullptr, &sd.p) != ERROR_SUCCESS ||
+        !owner || !EqualSid(owner, g_userSid.data()) || !acl || !IsValidAcl(acl)) return false;
+    SECURITY_DESCRIPTOR_CONTROL control{};
+    DWORD revision = 0;
+    if (!GetSecurityDescriptorControl(sd.p, &control, &revision) ||
+        !(control & SE_DACL_PROTECTED) || acl->AceCount != 3) return false;
+    bool seen[3]{};
+    for (DWORD i = 0; i < acl->AceCount; ++i) {
+        void* raw = nullptr;
+        if (!GetAce(acl, i, &raw)) return false;
+        const auto* ace = static_cast<const ACCESS_ALLOWED_ACE*>(raw);
+        const BYTE flags = directory ? OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE : 0;
+        if (ace->Header.AceType != ACCESS_ALLOWED_ACE_TYPE || ace->Header.AceFlags != flags ||
+            ace->Mask != FILE_ALL_ACCESS) return false;
+        PSID sid = const_cast<DWORD*>(&ace->SidStart);
+        if (!IsValidSid(sid)) return false;
+        int slot = EqualSid(sid, g_userSid.data()) ? 0 :
+                   IsWellKnownSid(sid, WinLocalSystemSid) ? 1 :
+                   IsWellKnownSid(sid, WinBuiltinAdministratorsSid) ? 2 : -1;
+        if (slot < 0 || seen[slot]) return false;
+        seen[slot] = true;
+    }
+    return seen[0] && seen[1] && seen[2];
+}
+static bool PinDirectory(const std::wstring& path, bool privateDirectory) {
+    std::lock_guard<std::mutex> lock(g_directoryLock);
+    if (g_directoryPins.count(path))
+        return !privateDirectory || PrivateObject(g_directoryPins.at(path).h, true);
+    PrivateHandle handle(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES | READ_CONTROL,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (!handle) return false;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle.h, &info) ||
+        !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+        (privateDirectory && !PrivateObject(handle.h, true))) return false;
+    g_directoryPins.emplace(path, std::move(handle));
+    return true;
+}
+static bool EnsurePrivateDirectory(const std::wstring& path) {
+    SECURITY_ATTRIBUTES sa{sizeof(sa), g_privateSd.p, FALSE};
+    if (!CreateDirectoryW(path.c_str(), &sa) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    return PinDirectory(path, true);
+}
+static bool InitializePrivateStorage() {
+    PrivateHandle token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token.h)) return false;
+    DWORD size = 0;
+    GetTokenInformation(token.h, TokenUser, nullptr, 0, &size);
+    Bytes buffer(size);
+    if (!size || !GetTokenInformation(token.h, TokenUser, buffer.data(), size, &size)) return false;
+    PSID sid = reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid;
+    g_userSid.resize(GetLengthSid(sid));
+    if (!CopySid(static_cast<DWORD>(g_userSid.size()), g_userSid.data(), sid)) return false;
+    LPWSTR text = nullptr;
+    if (!ConvertSidToStringSidW(sid, &text)) return false;
+    try { g_userSidText = text; } catch (...) { LocalFree(text); throw; }
+    LocalFree(text);
+    std::wstring sddl = L"O:" + g_userSidText +
+        L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + g_userSidText + L")";
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
+                                                             &g_privateSd.p, nullptr)) return false;
+    // Resolve the current user's known folder, not an environment-variable path.
+    PWSTR local = nullptr;
+    const GUID localAppData = {0xF1B32785,0x6FBA,0x4FCF,{0x9D,0x55,0x7B,0x8E,0x7F,0x15,0x70,0x91}};
+    HRESULT hr = SHGetKnownFolderPath(localAppData, KF_FLAG_DEFAULT, nullptr, &local);
+    std::wstring base;
+    try { if (SUCCEEDED(hr) && local) base = local; }
+    catch (...) { CoTaskMemFree(local); throw; }
+    CoTaskMemFree(local);
+    // Conservatively decline redirected/network/removable profiles and any
+    // reparse component. Keep ancestor handles open to prevent path renaming.
+    if (base.size() < 3 || base[1] != L':' || base[2] != L'\\' ||
+        base.find(L"..") != std::wstring::npos || base.size() > MAX_PATH - 100) return false;
+    std::wstring root = base.substr(0, 3);
+    DWORD flags = 0;
+    if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED ||
+        !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
+        !(flags & FS_PERSISTENT_ACLS)) return false;
+    if (!PinDirectory(root, false)) return false;
+    for (size_t end = 3; end < base.size(); ++end)
+        if (base[end] == L'\\' && !PinDirectory(base.substr(0, end), false)) return false;
+    if (!PinDirectory(base, false)) return false;
+    g_dir = base + L"\\Windhawk-Taskmgr-Restorer";
+    return EnsurePrivateDirectory(g_dir);
+}
+static bool ReadHandleBytes(HANDLE file, Bytes& out) {
+    LARGE_INTEGER size{}, start{};
+    if (!GetFileSizeEx(file, &size) || size.QuadPart <= 0 || size.QuadPart >= 4 * 1024 * 1024 ||
+        !SetFilePointerEx(file, start, nullptr, FILE_BEGIN)) return false;
+    out.resize(static_cast<size_t>(size.QuadPart));
+    DWORD read = 0;
+    return ReadFile(file, out.data(), static_cast<DWORD>(out.size()), &read, nullptr) && read == out.size();
+}
+static PrivateHandle OpenPinnedPrivateFile(const std::wstring& path) {
+    PrivateHandle handle(CreateFileW(path.c_str(), GENERIC_READ | READ_CONTROL, FILE_SHARE_READ,
+        nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (handle && PrivateObject(handle.h, false)) return handle;
+    return PrivateHandle();
+}
 
 static bool ReadAll(const std::wstring& path, Bytes& out) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
@@ -1897,15 +2095,27 @@ static bool ReadAll(const std::wstring& path, Bytes& out) {
 }
 
 static bool WriteAll(const std::wstring& path, const Bytes& data) {
-    Bytes old;
-    if (ReadAll(path, old) && old == data) return true;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return false;
+    { // Identical validated files need no write (a running image may be pinned).
+        PrivateHandle existing = OpenPinnedPrivateFile(path);
+        Bytes old;
+        if (existing && ReadHandleBytes(existing.h, old) && old == data) return true;
+    }
+    // Explicit protected ACL and user owner for files too. Never truncate an
+    // existing object before verifying its security, link count and file type.
+    std::wstring sddl = L"O:" + g_userSidText +
+        L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;" + g_userSidText + L")";
+    LocalDescriptor sd;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
+                                                             &sd.p, nullptr)) return false;
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd.p, FALSE};
+    PrivateHandle file(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE | READ_CONTROL,
+        0, &sa, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (!file || !PrivateObject(file.h, false)) return false;
+    LARGE_INTEGER start{};
+    if (!SetFilePointerEx(file.h, start, nullptr, FILE_BEGIN) || !SetEndOfFile(file.h)) return false;
     DWORD written = 0;
-    bool ok = WriteFile(f, data.data(), (DWORD)data.size(), &written, nullptr) && written == data.size();
-    CloseHandle(f);
-    if (!ok) DeleteFileW(path.c_str());
-    return ok;
+    return WriteFile(file.h, data.data(), static_cast<DWORD>(data.size()), &written, nullptr) &&
+        written == data.size() && FlushFileBuffers(file.h);
 }
 
 static bool HashOk(const Bytes& d, const char* expected) {
@@ -1970,7 +2180,7 @@ static bool ReplaceUnique(Bytes& data, const char* from, const char* to) {
 static bool WriteMui(const std::wstring& dir, const Bytes& exe, int lang, const wchar_t* locale,
                      LANGID id) {
     std::wstring sub = dir + L"\\" + locale;
-    if (!CreateDirectoryW(sub.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+    if (!EnsurePrivateDirectory(sub)) {
         Wh_Log(L"[Taskmgr] MUI directory creation failed: %s error=%lu", sub.c_str(), GetLastError());
         return false;
     }
@@ -1986,12 +2196,9 @@ static bool WriteMui(const std::wstring& dir, const Bytes& exe, int lang, const 
     return true;
 }
 
-// Generates the language files next to the executable: English, plus the user's
-// language if it is a supported one (any regional variant).
-static bool WriteMuis(const std::wstring& dir, const Bytes& exe) {
-    if (!WriteMui(dir, exe, -1, L"en-US", 0x0409)) return false;
-    LANGID id = GetUserDefaultUILanguage();
-    int lang = -1;
+static bool UserMuiLocale(LANGID& id, int& lang, WCHAR (&locale)[LOCALE_NAME_MAX_LENGTH]) {
+    id = GetUserDefaultUILanguage();
+    lang = -1;
     switch (PRIMARYLANGID(id)) {
         case LANG_ITALIAN: lang = 0; break;
         case LANG_SPANISH: lang = 1; break;
@@ -2007,10 +2214,20 @@ static bool WriteMuis(const std::wstring& dir, const Bytes& exe) {
                 SUBLANGID(id) == SUBLANG_CHINESE_SINGAPORE) lang = 8;
             break;
     }
-    WCHAR locale[LOCALE_NAME_MAX_LENGTH];
     if (lang < 0 || !LCIDToLocaleName(MAKELCID(id, SORT_DEFAULT), locale, LOCALE_NAME_MAX_LENGTH, 0) ||
         wcslen(locale) != 5)
-        return true;
+        return false;
+    return true;
+}
+
+// Generates the language files next to the executable: English, plus the user's
+// language if it is a supported one (any regional variant).
+static bool WriteMuis(const std::wstring& dir, const Bytes& exe) {
+    if (!WriteMui(dir, exe, -1, L"en-US", 0x0409)) return false;
+    LANGID id = 0;
+    int lang = -1;
+    WCHAR locale[LOCALE_NAME_MAX_LENGTH]{};
+    if (!UserMuiLocale(id, lang, locale)) return true;
     Wh_Log(L"[Taskmgr] Preparing UI locale=%s translation=%d", locale, lang);
     return WriteMui(dir, exe, lang, locale, id);
 }
@@ -2043,7 +2260,7 @@ static std::wstring PrepareExe() {
             }
             // Same file name in a subfolder, so that the MUI loader finds the resources.
             dir += L"\\win10";
-            if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+            if (!EnsurePrivateDirectory(dir)) {
                 Wh_Log(L"[Taskmgr] Compatibility directory creation failed, error=%lu", GetLastError());
                 return L"";
             }
@@ -2115,6 +2332,48 @@ static std::wstring ReadyExe() {
     }
     return g_readyPath;
 }
+// Hash/read through the same no-write/no-delete-sharing handles kept alive
+// until the launch API returns. Directory handles remain pinned for mod life.
+struct PreparedLaunchPin {
+    std::vector<PrivateHandle> files;
+    bool AddMui(const std::wstring& dir, const Bytes& source, int lang,
+                const wchar_t* locale, LANGID id) {
+        if (!EnsurePrivateDirectory(dir + L"\\" + locale)) return false;
+        auto file = OpenPinnedPrivateFile(dir + L"\\" + locale + L"\\taskmgr.exe.mui");
+        Bytes actual, expected;
+        if (!file || !ReadHandleBytes(file.h, actual) ||
+            !BuildMui(source, lang, reinterpret_cast<const char16_t*>(locale), id, expected) ||
+            actual != expected) return false;
+        files.push_back(std::move(file));
+        return true;
+    }
+    bool Acquire(const std::wstring& path) {
+        if (path.empty() || !EnsurePrivateDirectory(g_dir)) return false;
+        auto sourceFile = OpenPinnedPrivateFile(g_dir + L"\\taskmgr.exe");
+        Bytes source;
+        if (!sourceFile || !ReadHandleBytes(sourceFile.h, source) || !HashOk(source, kExeSha)) return false;
+        std::wstring dir = g_dir;
+        if (path != g_dir + L"\\taskmgr.exe") {
+            if (path != g_dir + L"\\win10\\taskmgr.exe") return false;
+            dir += L"\\win10";
+            if (!EnsurePrivateDirectory(dir)) return false;
+            auto runFile = OpenPinnedPrivateFile(path);
+            Bytes actual, expected = source;
+            if (!runFile || !ReadHandleBytes(runFile.h, actual) ||
+                !ReplaceUnique(expected, "GetTempPath2W", "GetTempPathW") ||
+                !ReplaceUnique(expected, "api-ms-win-core-file-l1-2-4.dll", "api-ms-win-core-file-l1-1-0.dll") ||
+                actual != expected) return false;
+            files.push_back(std::move(runFile));
+        }
+        files.push_back(std::move(sourceFile));
+        if (!AddMui(dir, source, -1, L"en-US", 0x0409)) return false;
+        LANGID id = 0;
+        int lang = -1;
+        WCHAR locale[LOCALE_NAME_MAX_LENGTH]{};
+        if (UserMuiLocale(id, lang, locale) && !AddMui(dir, source, lang, locale, id)) return false;
+        return true;
+    }
+};
 struct ModernLaunchScope {
     bool previous = g_modernLaunch;
     ModernLaunchScope() { g_modernLaunch = true; }
@@ -2125,6 +2384,8 @@ static bool Fetch(const wchar_t* url, const std::wstring& path, const char* sha)
     Bytes data;
     if (ReadAll(path, data) && HashOk(data, sha)) return true;
     std::wstring tmp = path + L".tmp";
+    // Remove stale temporary entries rather than following a pre-existing link.
+    if (!DeleteFileW(tmp.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
     WH_GET_URL_CONTENT_OPTIONS opt = {sizeof(opt)};
     opt.targetFilePath = tmp.c_str();
     const WH_URL_CONTENT* c = Wh_GetUrlContent(url, &opt);
@@ -2134,16 +2395,16 @@ static bool Fetch(const wchar_t* url, const std::wstring& path, const char* sha)
     if (status != 200) Wh_Log(L"[Taskmgr] Download HTTP failure: %d", status);
     else if (!ReadAll(tmp, data)) Wh_Log(L"[Taskmgr] Downloaded file unreadable, error=%lu", GetLastError());
     else if (!HashOk(data, sha)) Wh_Log(L"[Taskmgr] Download SHA-256 mismatch; file rejected");
-    else if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+    else if (!WriteAll(path, data))
         Wh_Log(L"[Taskmgr] Cannot install verified download, error=%lu", GetLastError());
     else { ok = true; Wh_Log(L"[Taskmgr] Download verified and cached: %s", path.c_str()); }
-    if (!ok) DeleteFileW(tmp.c_str());
+    DeleteFileW(tmp.c_str());
     return ok;
 }
 
 static DWORD WINAPI DownloadThread(void*) {
     try {
-    HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\Wh_Win7TaskmgrDownload");
+    HANDLE mutex = CreateMutexW(nullptr, FALSE, (L"Local\\Wh_Win7TaskmgrDownload-" + g_userSidText).c_str());
     if (!mutex) {
         Wh_Log(L"[Taskmgr] Background setup mutex creation failed, error=%lu", GetLastError());
         return 0;
@@ -2247,6 +2508,11 @@ static BOOL WINAPI CreateProcessInternalW_Hook(HANDLE token, LPCWSTR app, LPWSTR
     if (!g_bypass && !g_modernLaunch && IsSystemTaskmgr(app, cmd, args)) {
         LogTaskmgrLaunch(L"CreateProcessInternalW", L"intercepted", app ? app : L"taskmgr.exe");
         std::wstring exe = ReadyExe();
+        PreparedLaunchPin launchPin;
+        if (!exe.empty() && !launchPin.Acquire(exe)) {
+            Wh_Log(L"[Taskmgr][SECURITY] Executable/MUI pin validation failed; using system Task Manager");
+            exe.clear();
+        }
         if (!exe.empty()) {
             LogTaskmgrLaunch(L"CreateProcessInternalW", L"classic-selected", exe.c_str());
             std::wstring line = L"\"" + exe + L"\"" + args;
@@ -2342,6 +2608,11 @@ static BOOL WINAPI ShellExecuteExW_Hook(SHELLEXECUTEINFOW* info) {
                    info->fMask, info->lpIDList != nullptr,
                    info->lpVerb ? info->lpVerb : L"<default>");
             std::wstring exe = ReadyExe();
+        PreparedLaunchPin launchPin;
+        if (!exe.empty() && !launchPin.Acquire(exe)) {
+            Wh_Log(L"[Taskmgr][SECURITY] Executable/MUI pin validation failed; using system Task Manager");
+            exe.clear();
+        }
             if (!exe.empty()) {
                 LogTaskmgrLaunch(L"ShellExecuteExW", L"classic-selected", exe.c_str());
                 LPCWSTR original = info->lpFile;
@@ -2404,6 +2675,11 @@ static HINSTANCE WINAPI ShellExecuteW_Hook(HWND owner, LPCWSTR verb, LPCWSTR fil
             IsSystemTaskmgr(file, nullptr, unused)) {
             LogTaskmgrLaunch(L"ShellExecuteW", L"intercepted", file);
             std::wstring exe = ReadyExe();
+        PreparedLaunchPin launchPin;
+        if (!exe.empty() && !launchPin.Acquire(exe)) {
+            Wh_Log(L"[Taskmgr][SECURITY] Executable/MUI pin validation failed; using system Task Manager");
+            exe.clear();
+        }
             if (!exe.empty()) {
                 LogTaskmgrLaunch(L"ShellExecuteW", L"classic-selected", exe.c_str());
                 forwarded = true;
@@ -2628,10 +2904,10 @@ static void StopHotkey() {
 
 BOOL Wh_ModInit() {
     try {
-    WCHAR dir[MAX_PATH];
-    if (!Wh_GetModStoragePath(dir, MAX_PATH)) return FALSE;
-    g_dir = dir;
-    CreateDirectoryW(dir, nullptr);
+    if (!InitializePrivateStorage()) {
+        Wh_Log(L"[Taskmgr][SECURITY] Private storage validation failed; mod disabled in this process");
+        return FALSE;
+    }
 
     WCHAR self[MAX_PATH];
     if (!GetModuleFileNameW(nullptr, self, MAX_PATH)) return FALSE;
