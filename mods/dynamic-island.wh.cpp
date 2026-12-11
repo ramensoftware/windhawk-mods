@@ -51,7 +51,7 @@ A Dynamic-Island-style pill for Windows with media, timer, calendar.
 - **Calendar & to-dos** — month view with persistent to-do lists (add, edit, complete, delete).
 - **Clipboard** — history carousel with text and image entries, Alt+V instant reveal, and one-click restore.
 - **Chat & Quick Lookup** — built-in chat (compact card and full tab) using any OpenAI-compatible provider or a local model, with model/thinking controls and persistent history, plus a Quick Lookup hotkey.
-- **Status pills** — transient pills for volume, brightness, notifications, low battery, Bluetooth devices, Do Not Disturb and progress, with optional countdown bars.
+- **Status pills** — transient pills for volume, brightness, notifications, low battery, Bluetooth devices, Do Not Disturb and progress.
 - **Behavior** — expand on hover, pin mode, auto-hide when idle or fullscreen, Ctrl ghost mode, right-click menu, configurable hotkeys, multi-monitor and DPI aware.
 - **Appearance** — accent color sampled from album art, notch or pill shapes, text colors, font and scale options, and reduced-motion support.
 
@@ -1148,8 +1148,7 @@ struct Settings {
     bool clipboard = true;
     bool aiTab = true;                    // Modules.AiTab: Ask tab in the dock
     bool timerTab = true;                 // Modules.TimerTab: Timer tab in the dock
-    int chatThinkingLevel = 1;            // Modules.ChatThinking: 0 off, 1 fast, 2 think, 3 deep
-    bool statusCountdownProgress = false;
+    int chatThinkingLevel = 1;            // Modules.ChatThinking rank preference: 0 off, 1 fast(~low), 2 think(~medium), 3 deep(~high), resolved per model
     bool battery = true;
     bool progress = true;
     bool volume = true;
@@ -1630,6 +1629,7 @@ std::atomic<bool> g_chatMiniExpanded{false};
 // the chat (settings reload, a transient toast, the mouse leaving the pill),
 // which used to drop a card the user had just opened with the hotkey.
 std::atomic<bool> g_chatOpen{false};
+std::atomic<bool> g_escCollapseLatch{false};  // Esc collapsed under the pointer: hover-expand stays off until it leaves
 // 1 = compact card, 2 = full tab. Set by the hotkey handler, applied by the
 // render loop before it sizes anything, so the first frame it draws is already
 // the chat and not the collapsed clock strip.
@@ -2613,7 +2613,15 @@ void SwitchToTabId(int tabId) {
     const int idx = TabIndexOfId(settings, tabId);
     if (idx < 0) return;
     g_idleTab = idx;
-    if (tabId == 6) CommitEditsForChatEntry();
+    if (tabId == 6) {
+        CommitEditsForChatEntry();
+        // An explicit switch to Ask arms the chat latch: deliberate entry
+        // (dock click, wheel step, pill click) must not land on a deaf
+        // composer -- no keyboard grab and the wheel falls to the tab
+        // switcher. The pump grab sync takes the keyboard next frame;
+        // dock clicks reassert immediately on top of this.
+        g_chatOpen.store(true, std::memory_order_relaxed);
+    }
     RememberCurrentTab();
     g_layoutDirty = true;
 }
@@ -3779,16 +3787,39 @@ std::wstring GetStringSettingWithFallback(PCWSTR primary, PCWSTR fallback, PCWST
 // value, so flipping a toggle back restores the editor's value.
 constexpr int kSetUnset = -2147483647 - 1;   // INT_MIN: "no override" sentinel
 
+// Settings-mirror helpers (defined with SnapshotBaseValues below): the
+// mod-storage backup consulted by SetEffective* so reinstalls keep settings.
+bool SettingsMirrorGet(const wchar_t* key, std::wstring& out);
+void SettingsMirrorPut(const wchar_t* key, const std::wstring& value);
+void SettingsMirrorErase(const wchar_t* key);
+bool SettingsMirrorEditorChanged(const wchar_t* key);
+void FlushSettingsMirrorIfDirty();
+
 int SetEffectiveInt(const wchar_t* key, int yamlValue) {
     const int v = Wh_GetIntValue(key, kSetUnset);
-    return v == kSetUnset ? yamlValue : v;
+    if (v != kSetUnset) {
+        SettingsMirrorPut(key, std::to_wstring(v));
+        return v;
+    }
+    std::wstring mirrored;
+    if (SettingsMirrorGet(key, mirrored) && !SettingsMirrorEditorChanged(key)) {
+        return _wtoi(mirrored.c_str());
+    }
+    SettingsMirrorPut(key, std::to_wstring(yamlValue));
+    return yamlValue;
 }
 
 std::wstring SetEffectiveString(const wchar_t* key, const std::wstring& yamlValue) {
     wchar_t buf[32768] = {};
     if (Wh_GetStringValue(key, buf, 32768) > 0 && buf[0] != L'\0') {
+        SettingsMirrorPut(key, buf);
         return buf;
     }
+    std::wstring mirrored;
+    if (SettingsMirrorGet(key, mirrored) && !SettingsMirrorEditorChanged(key)) {
+        return mirrored;
+    }
+    SettingsMirrorPut(key, yamlValue);
     return yamlValue;
 }
 
@@ -4184,7 +4215,6 @@ void ApplyHideShowHotkey();                 // forward declaration; defined afte
 void ApplyLookupHotkey();  // forward declaration; defined with Quick Lookup
 
 void SnapshotBaseValues();  // defined with WhTool_ModSettingsChanged below
-void SyncOverridesToEditorSettings();  // same place
 
 RECT GetIslandDockRect();  // defined below; also feeds the LL-hook cache
 
@@ -4342,8 +4372,8 @@ void LoadSettings() {
                 return;
             }
             const auto it = mirror.find(setKey);
-            if (it != mirror.end() && !it->second.empty()) {
-                eff = it->second;
+            if (it != mirror.end()) {
+                eff = it->second;  // present (even empty) wins: an explicit clear sticks
             } else if (!eff.empty()) {
                 mirror[setKey] = eff;  // adopt legacy editor value once
                 mirrorDirty = true;
@@ -4375,7 +4405,6 @@ void LoadSettings() {
                         Wh_GetIntSetting(L"Modules.AiTab")) != 0;
     next.timerTab = SetEffectiveInt(L"Set.Modules.TimerTab",
                         Wh_GetIntSetting(L"Modules.TimerTab")) != 0;
-    next.statusCountdownProgress = true;
 
     next.battery = true;
     next.progress = true;
@@ -4613,13 +4642,12 @@ void LoadSettings() {
                         Wh_GetIntSetting(L"Behavior.UnhideOnHover")) != 0;
     next.alwaysOnTop = SetEffectiveInt(L"Set.Behavior.AlwaysOnTop",
                         Wh_GetIntSetting(L"Behavior.AlwaysOnTop")) != 0;
-    const int localExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1);
-    next.expandOnHover = localExpandOnHover >= 0 ? (localExpandOnHover != 0) : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+    next.expandOnHover = SetEffectiveInt(L"ExpandOnHoverOverride",
+                        Wh_GetIntSetting(L"Behavior.ExpandOnHover")) != 0;
     // Right-click toggle; stored with Wh_SetIntValue so it survives restarts.
     // The Windhawk setting is the initial value until the menu toggles it.
-    next.collapsedLyrics =
-        Wh_GetIntValue(L"CollapsedLyrics",
-                       Wh_GetIntSetting(L"Modules.CollapsedLyrics") != 0 ? 1 : 0) != 0;
+    next.collapsedLyrics = SetEffectiveInt(L"CollapsedLyrics",
+                        Wh_GetIntSetting(L"Modules.CollapsedLyrics")) != 0;
     {
         next.mediaTabLyrics = true;  // always on: the toggle was removed
     }
@@ -4812,10 +4840,11 @@ void LoadSettings() {
         g_hookDockRight.store(dock.right, std::memory_order_relaxed);
         g_hookDockBottom.store(dock.bottom, std::memory_order_relaxed);
     }
-    // Mirror popup overrides into the editor settings store BEFORE the
-    // fingerprint snapshot, so the snapshot captures the synced bases.
-    SyncOverridesToEditorSettings();
+    // Snapshot editor bases only after this load resolved its values: the
+    // settings mirror compares against the previous snapshot to tell a real
+    // editor edit (adopt the editor value) from a reinstall (restore mirror).
     SnapshotBaseValues();
+    FlushSettingsMirrorIfDirty();
     g_layoutDirty = true;
     // g_hwnd only exists once RenderThreadProc has created the overlay window;
     // the very first LoadSettings() call (at mod init, before StartThreads())
@@ -6395,6 +6424,7 @@ DWORD WINAPI MediaThreadProc(void*) {
     // failure, timeout, dock pick) or every 8th cycle.
     Session cachedSession{nullptr};
     int cyclesSinceEnumerate = 8;
+    int lastPlayStatus = -1;  // previous poll's PlaybackStatus (dead-app detection)
     bool forceEnumerate = true;
     unsigned lastDockRevSeen = g_dockOverrideRev.load(std::memory_order_relaxed);
     MediaSourceTracker sourceTracker;
@@ -6456,6 +6486,41 @@ DWORD WINAPI MediaThreadProc(void*) {
                     }
                     auto playback = session.GetPlaybackInfo();
                     auto timeline = session.GetTimelineProperties();
+
+                    // Dead-session detection: a closed app's cached session can
+                    // keep answering with its last metadata until the next
+                    // 8th-cycle re-enumeration, so the tab showed a stale track
+                    // for ~10s. Closed status, or a metadata-empty non-playing
+                    // session, is gone NOW: publish empty this cycle and let
+                    // the forced re-enumeration pick the next live session (or
+                    // none) next cycle. A playing -> non-playing transition
+                    // also forces that one re-enumeration (app may have closed
+                    // while playing; a user pause just re-confirms the list).
+                    {
+                        const auto statusNow = playback.PlaybackStatus();
+                        const bool prevWasPlaying =
+                            lastPlayStatus == static_cast<int>(PlaybackStatus::Playing);
+                        lastPlayStatus = static_cast<int>(statusNow);
+                        if (prevWasPlaying && statusNow != PlaybackStatus::Playing) {
+                            forceEnumerate = true;
+                        }
+                        const bool sessionGone =
+                            statusNow == PlaybackStatus::Closed ||
+                            (properties.Title().empty() &&
+                             statusNow != PlaybackStatus::Playing);
+                        if (sessionGone) {
+                            cachedSession = nullptr;
+                            forceEnumerate = true;
+                            {
+                                std::lock_guard lock(g_stateMutex);
+                                g_state.media = MediaSnapshot{};
+                                g_state.mediaSources.clear();
+                            }
+                            HANDLE goneWaits[2] = {g_stopEvent, g_mediaRefreshEvent};
+                            WaitForMultipleObjects(g_mediaRefreshEvent ? 2 : 1, goneWaits, FALSE, mediaPollWaitMs);
+                            continue;
+                        }
+                    }
 
                     next.available = true;
                     next.playing = playback.PlaybackStatus() == PlaybackStatus::Playing;
@@ -13292,7 +13357,7 @@ std::wstring AiErrorMessage(unsigned status) {
 
 // Strips URLs and the few markdown markers the plain-text card would show
 // literally, then collapses runs of whitespace into one line.
-std::wstring CleanAiAnswer(std::wstring text) {
+std::wstring StripLinkUrlTokens(std::wstring text) {
     // Markdown links: [label](https://example.com) -> label. The model is told
     // not to use them, but some providers add citations anyway.
     for (size_t open = text.find(L'['); open != std::wstring::npos;
@@ -13338,7 +13403,73 @@ std::wstring CleanAiAnswer(std::wstring text) {
             text.erase(p, len);
         }
     }
-    return CollapseWhitespace(text);
+    return text;
+}
+
+// CleanAiAnswer: the shared passes above, collapsed to one line for the
+// lookup card and the non-stream chat fallbacks.
+std::wstring CleanAiAnswer(std::wstring text) {
+    return CollapseWhitespace(StripLinkUrlTokens(std::move(text)));
+}
+
+// Line-preserving markdown cleanup for streamed chat answers. The live
+// stream path publishes raw deltas (CleanAiAnswer would collapse the whole
+// reply to one line), so models' markdown shows literally: *emphasis*,
+// * bullet lists, ## headers. Strip the markers, keep the lines.
+std::wstring CleanChatMarkdown(std::wstring text) {
+    // Normalize line endings so the per-line passes below are simple.
+    std::wstring norm;
+    norm.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == L'\r') {
+            if (i + 1 < text.size() && text[i + 1] == L'\n') continue;
+            norm.push_back(L'\n');
+        } else {
+            norm.push_back(text[i]);
+        }
+    }
+    text = std::move(norm);
+
+    text = StripLinkUrlTokens(std::move(text));
+
+    // Per line: bullets become a real bullet, headers/blockquotes lose
+    // their marks, and single-* emphasis markers (flanked by non-space)
+    // are dropped -- a spaced multiplication asterisk keeps its operator.
+    std::wstring out;
+    out.reserve(text.size());
+    size_t start = 0;
+    while (start <= text.size()) {
+        size_t end = text.find(L'\n', start);
+        const bool last = end == std::wstring::npos;
+        if (last) end = text.size();
+        std::wstring line = text.substr(start, end - start);
+        const size_t firstCh = line.find_first_not_of(L" \t");
+        if (firstCh != std::wstring::npos) {
+            const std::wstring indent = line.substr(0, firstCh);
+            std::wstring body = line.substr(firstCh);
+            if (body.size() >= 2 && (body[0] == L'*' || body[0] == L'-') && body[1] == L' ') {
+                body = L"• " + body.substr(2);
+            } else if (!body.empty() && body[0] == L'#') {
+                while (!body.empty() && body[0] == L'#') body.erase(body.begin());
+                if (!body.empty() && body[0] == L' ') body.erase(body.begin());
+            } else if (body.size() >= 2 && body[0] == L'>' && body[1] == L' ') {
+                body.erase(0, 2);
+            }
+            line = indent + body;
+        }
+        for (size_t i = 0; i < line.size(); ++i) {
+            if (line[i] == L'*') {
+                const bool prevNoSpace = i > 0 && !iswspace(line[i - 1]);
+                const bool nextNoSpace = i + 1 < line.size() && !iswspace(line[i + 1]);
+                if (prevNoSpace || nextNoSpace) continue;
+            }
+            out.push_back(line[i]);
+        }
+        if (last) break;
+        out.push_back(L'\n');
+        start = end + 1;
+    }
+    return out;
 }
 
 // "Name: Value" items separated by ';' or newlines. Adds Content-Type/Accept and
@@ -14409,7 +14540,10 @@ void LoadChatLiveFromDisk() {
 struct ChatModelEntry {
     std::wstring id;
     std::wstring label;          // display name (id, or the provider's name)
-    std::wstring efforts;        // "low,medium,high" / "on" / empty
+    std::wstring efforts;        // advertised tokens, sorted by rank; empty = none declared
+    std::wstring defaultEffort;  // reasoning.default_effort token, empty = undeclared
+    bool mandatory = false;      // reasoning.mandatory: reasoning cannot be turned off
+    int effortShape = 0;         // 0 undeclared (flat fallback), 1 flat reasoning_effort, 2 nested reasoning{effort}
     bool configured = false;     // the Modules.LookupModel entry
 };
 
@@ -14417,6 +14551,7 @@ std::mutex g_chatMutex;
 std::vector<ChatModelEntry> g_chatModels;   // catalog, guarded by g_chatMutex
 std::atomic<int> g_chatModelsState{0};      // 0 never, 1 loading, 2 ok, 3 failed
 std::atomic<double> g_chatModelsFetchedAt{0.0};
+std::atomic<double> g_chatModelsStartedAt{0.0};   // probe start, for the wedged-loading watchdog
 std::wstring g_chatModelsForUrl;            // endpoint the catalog belongs to
 
 std::wstring ChatModelName(const Settings& settings) {
@@ -14450,15 +14585,36 @@ std::vector<ChatModelEntry> ChatModelsSnapshot(const Settings& settings) {
     return out;
 }
 
-// Reasoning efforts the chosen model advertises. Empty = the model says
-// nothing, so the caller falls back to the generic Off/Fast/Think/Deep ladder.
-std::wstring ChatReasoningEfforts(const Settings& settings) {
+// Rank of an effort token for sorting/resolution: none < minimal < low <
+// medium < high < xhigh < max. Unknown tokens rank after all known ones.
+int ChatEffortRank(const std::wstring& token) {
+    std::wstring t = token;
+    for (auto& c : t) c = static_cast<wchar_t>(towlower(c));
+    if (t == L"none") return 0;
+    if (t == L"minimal") return 1;
+    if (t == L"low") return 2;
+    if (t == L"medium") return 3;
+    if (t == L"high") return 4;
+    if (t == L"xhigh") return 5;
+    if (t == L"max") return 6;
+    return 50;
+}
+
+bool ChatEffortRankLess(const std::wstring& a, const std::wstring& b) {
+    const int ra = ChatEffortRank(a), rb = ChatEffortRank(b);
+    if (ra != rb) return ra < rb;
+    return a < b;
+}
+
+// The catalog entry for the chosen model (copy; empty id when the catalog
+// has no entry for it). One read so steps/level/label/shape always agree.
+ChatModelEntry ChatCatalogEntryFor(const Settings& settings) {
     const std::wstring want = ChatModelName(settings);
     std::lock_guard<std::mutex> lock(g_chatMutex);
     for (const ChatModelEntry& e : g_chatModels) {
-        if (EqualsNoCase(e.id, want)) return e.efforts;
+        if (EqualsNoCase(e.id, want)) return e;
     }
-    return std::wstring();
+    return ChatModelEntry{};
 }
 
 // Splits "low,medium,high" into items; also accepts "low|medium|high".
@@ -14485,58 +14641,98 @@ std::wstring ChatEffortLabel(const std::wstring& effort) {
     return out;
 }
 
-// Number of selectable thinking steps for the current model. A model that
-// advertises its own levels gets an explicit Off in front of them, so a model
-// switch can always turn reasoning back off.
+// Number of selectable thinking steps for the current model. Advertised
+// levels win (sorted by rank at parse time); an explicit Off fronts them
+// unless the model declares reasoning mandatory. A model that advertises
+// nothing gets a single step -- the chip hides and no token is ever sent.
 int ChatThinkingSteps(const Settings& settings) {
-    const std::vector<std::wstring> efforts = ChatSplitEfforts(ChatReasoningEfforts(settings));
-    // Advertised levels win, plus an explicit Off. A model that advertises nothing
-    // gets Off / On only: inventing Fast/Think/Deep on top of a model that reports
-    // no reasoning parameter was a hardcoded ability the endpoint never agreed to.
-    return efforts.empty() ? 2 : static_cast<int>(efforts.size()) + 1;
+    const ChatModelEntry e = ChatCatalogEntryFor(settings);
+    const std::vector<std::wstring> efforts = ChatSplitEfforts(e.efforts);
+    if (efforts.empty()) return 1;
+    return static_cast<int>(efforts.size()) + (e.mandatory ? 0 : 1);
 }
 
-// The level the user is on, clamped to what this model offers. The preference
-// survives a model switch even when the new model offers fewer levels, and it
-// can never index past the list.
-int ChatThinkingLevel(const Settings& settings) {
-    const int steps = std::max(1, ChatThinkingSteps(settings));
-    const int raw = g_chatUi.thinkingOverride >= 0 ? g_chatUi.thinkingOverride
-                                                   : settings.chatThinkingLevel;
-    return std::max(0, std::min(steps - 1, raw));
-}
-
-// Chip text: the advertised effort's own name when the model reports one,
-// otherwise the generic ladder.
-std::wstring ChatThinkingLabel(const Settings& settings) {
-    const std::vector<std::wstring> efforts = ChatSplitEfforts(ChatReasoningEfforts(settings));
-    const int level = ChatThinkingLevel(settings);
-    if (!efforts.empty()) {
-        if (level <= 0) return Loc(L"Off");
-        const size_t idx = static_cast<size_t>(level - 1);
-        return ChatEffortLabel(efforts[std::min(idx, efforts.size() - 1)]);
+// Desired rank for the global preference (Modules.ChatThinking):
+// off=0, fast=low(2), think=medium(3), deep=high(4).
+int ChatThinkingWantRank(const Settings& settings) {
+    switch (settings.chatThinkingLevel) {
+        case 0: return 0;
+        case 2: return 3;
+        case 3: return 4;
+        default: return 2;
     }
-    static const wchar_t* kThinkingLabels[2] = {L"Off", L"On"};
-    return Loc(kThinkingLabels[std::min(1, level)]);
+}
+
+// The level the user is on, clamped to what this model offers. An explicit
+// chip pick (thinkingOverride) is an index into the menu; the global
+// preference is a RANK resolved to the nearest advertised token at-or-below
+// it (mandatory models resolve rank 0 to their default effort instead).
+int ChatThinkingLevel(const Settings& settings) {
+    const ChatModelEntry e = ChatCatalogEntryFor(settings);
+    const std::vector<std::wstring> efforts = ChatSplitEfforts(e.efforts);
+    const int steps = std::max(1, ChatThinkingSteps(settings));
+    if (g_chatUi.thinkingOverride >= 0) {
+        return std::max(0, std::min(steps - 1, g_chatUi.thinkingOverride));
+    }
+    if (efforts.empty()) return 0;
+    const int want = ChatThinkingWantRank(settings);
+    const int off = e.mandatory ? 0 : 1;
+    if (want <= 0) {
+        if (!e.mandatory) return 0;
+        // Mandatory reasoning cannot be off: the model's own default wins.
+        for (size_t i = 0; i < efforts.size(); ++i) {
+            if (EqualsNoCase(efforts[i], e.defaultEffort)) {
+                return static_cast<int>(i) + off;
+            }
+        }
+        return off;
+    }
+    int best = -1;
+    for (size_t i = 0; i < efforts.size(); ++i) {
+        if (ChatEffortRank(efforts[i]) <= want) best = static_cast<int>(i);
+    }
+    if (best < 0) best = 0;  // every advertised token ranks above the want: take the lowest
+    return best + off;
+}
+
+// Chip text: the advertised token's own name at the current level.
+std::wstring ChatThinkingLabel(const Settings& settings) {
+    const ChatModelEntry e = ChatCatalogEntryFor(settings);
+    const std::vector<std::wstring> efforts = ChatSplitEfforts(e.efforts);
+    if (efforts.empty()) return Loc(L"Off");
+    const int level = ChatThinkingLevel(settings);
+    if (!e.mandatory && level <= 0) return Loc(L"Off");
+    const size_t idx = e.mandatory ? static_cast<size_t>(level)
+                                   : static_cast<size_t>(level - 1);
+    return ChatEffortLabel(efforts[std::min(idx, efforts.size() - 1)]);
 }
 
 // The effort token to send for the current level: empty when the model
-// advertises nothing, or when the user chose Off.
+// advertises nothing or the user chose Off (non-mandatory models only).
 std::wstring ChatEffortFor(const Settings& settings) {
-    const std::vector<std::wstring> efforts = ChatSplitEfforts(ChatReasoningEfforts(settings));
+    const ChatModelEntry e = ChatCatalogEntryFor(settings);
+    const std::vector<std::wstring> efforts = ChatSplitEfforts(e.efforts);
+    if (efforts.empty()) return std::wstring();
     const int level = ChatThinkingLevel(settings);
-    if (efforts.empty() || level <= 0) return std::wstring();
-    const size_t idx = static_cast<size_t>(level - 1);
+    if (!e.mandatory && level <= 0) return std::wstring();
+    const size_t idx = e.mandatory ? static_cast<size_t>(level)
+                                   : static_cast<size_t>(level - 1);
     return idx < efforts.size() ? efforts[idx] : std::wstring();
+}
+
+// Send shape for the token: 2 = nested reasoning{effort}, 1 = flat
+// reasoning_effort, 0 = model declares no shape (flat fallback when a
+// token exists, matching gateways that advertise efforts without parameters).
+int ChatEffortShapeFor(const Settings& settings) {
+    return ChatCatalogEntryFor(settings).effortShape;
 }
 
 // ── Model catalog fetch ─────────────────────────────────────────────────
 // GET {base}/models. OpenAI-compatible gateways answer {"data":[{"id":..}]};
 // Ollama answers {"models":[{"name":..}]}. Each entry may advertise its own
-// reasoning levels (a gateway's "efforts" field, OpenRouter's
-// supported_parameters), and those become the thinking menu; a model that
-// advertises nothing keeps the generic Off/Fast/Think/Deep ladder, which only
-// shapes temperature and max_tokens and never sends an unknown field.
+// reasoning levels (a gateway's "efforts" field, OpenRouter's reasoning
+// object), and those become the thinking menu; a model that advertises
+// nothing gets no thinking chip and no token is ever sent for it.
 
 // Joins the quoted strings of an array field ("supported_efforts": ["low","medium"])
 // into "low,medium", which is the form ChatSplitEfforts already understands.
@@ -14639,25 +14835,58 @@ std::vector<ChatModelEntry> ParseModelCatalog(const std::string& body,
                     if (e.label.empty()) e.label = e.id;
                     // What this model actually declares, in order of precision:
                     //   1. an explicit "efforts" field;
-                    //   2. OpenRouter's "reasoning": {"supported_efforts": [...]};
-                    //   3. supported_parameters naming a reasoning parameter;
-                    //   4. a stray reasoning_effort / include_reasoning mention.
-                    // Nothing found stays empty -> the chip falls back to Off/On.
+                    //   2. OpenRouter's "reasoning": {"supported_efforts": [...]}.
+                    // Nothing found stays empty -> no thinking chip, no token sent.
                     std::string joined;
                     if (ExtractJsonStringField(obj, "efforts", &effortsRaw) &&
                         !effortsRaw.empty()) {
                         e.efforts = JsonStringUnescape(effortsRaw);
                     } else if (ChatJoinStringArray(obj, "supported_efforts", &joined)) {
                         e.efforts = std::wstring(joined.begin(), joined.end());
-                    } else if (obj.find("\"supported_parameters\"") != std::string::npos &&
-                               (obj.find("\"reasoning\"") != std::string::npos ||
-                                obj.find("\"include_reasoning\"") != std::string::npos ||
-                                obj.find("\"reasoning_effort\"") != std::string::npos)) {
-                        // OpenRouter's canonical set for a reasoning model.
-                        e.efforts = L"minimal,low,medium,high";
-                    } else if (obj.find("\"reasoning_effort\"") != std::string::npos ||
-                               obj.find("\"include_reasoning\"") != std::string::npos) {
-                        e.efforts = L"low,medium,high";
+                    }
+                    // Declared reasoning metadata (OpenRouter shape). Only
+                    // advertised values are used -- never invented levels.
+                    {
+                        std::string defRaw;
+                        if (ExtractJsonStringField(obj, "default_effort", &defRaw) &&
+                            !defRaw.empty()) {
+                            e.defaultEffort = JsonStringUnescape(defRaw);
+                        }
+                        const size_t mandAt = obj.find("\"mandatory\"");
+                        if (mandAt != std::string::npos) {
+                            const size_t colon = obj.find(':', mandAt);
+                            if (colon != std::string::npos) {
+                                size_t v = colon + 1;
+                                while (v < obj.size() && (obj[v] == ' ' || obj[v] == '\t')) ++v;
+                                e.mandatory = obj.compare(v, 4, "true") == 0;
+                            }
+                        }
+                        // Send shape from supported_parameters when listed:
+                        // nested reasoning{effort} preferred, else flat token.
+                        std::string params;
+                        if (ChatJoinStringArray(obj, "supported_parameters", &params)) {
+                            const std::string padded = "," + params + ",";
+                            if (padded.find(",reasoning,") != std::string::npos) {
+                                e.effortShape = 2;
+                            } else if (padded.find(",reasoning_effort,") != std::string::npos) {
+                                e.effortShape = 1;
+                            }
+                        }
+                    }
+                    // Advertised lists arrive unordered (OpenRouter sends e.g.
+                    // ["high","minimal","none"]): sort by effort rank so menu
+                    // indices mean increasing reasoning strength.
+                    if (!e.efforts.empty()) {
+                        std::vector<std::wstring> toks = ChatSplitEfforts(e.efforts);
+                        std::stable_sort(toks.begin(), toks.end(),
+                                         [](const std::wstring& a, const std::wstring& b) {
+                                             return ChatEffortRankLess(a, b);
+                                         });
+                        e.efforts.clear();
+                        for (const auto& t : toks) {
+                            if (!e.efforts.empty()) e.efforts += L",";
+                            e.efforts += t;
+                        }
                     }
                     if (ChatModelIsChat(e.id.size() ? std::string(e.id.begin(), e.id.end()) : std::string(),
                                         obj)) {
@@ -14690,6 +14919,8 @@ struct ProviderStatus {
     std::wstring detail;
     std::wstring snapshot;
     double checkedAt = -1e9;
+    double chatOkAt = -1e9;        // last successful CHAT answer (NowSeconds)
+    std::wstring chatOkSnapshot;   // settings snapshot that answer belongs to
 };
 std::mutex g_providerStatusMutex;
 ProviderStatus g_providerStatus;
@@ -14704,12 +14935,16 @@ std::wstring ChatProviderSnapshotOf(const Settings& settings) {
 }
 
 void ChatRecordProviderVerdictFor(ProviderVerdict kind, const std::wstring& detail,
-                                  const std::wstring& snapshot) {
+                                  const std::wstring& snapshot, bool fromChat = false) {
     std::lock_guard<std::mutex> lock(g_providerStatusMutex);
     g_providerStatus.kind = kind;
     g_providerStatus.detail = detail;
     g_providerStatus.snapshot = snapshot;
     g_providerStatus.checkedAt = NowSeconds();
+    if (fromChat && kind == ProviderVerdict::Ok) {
+        g_providerStatus.chatOkAt = NowSeconds();
+        g_providerStatus.chatOkSnapshot = snapshot;
+    }
 }
 void ChatRecordProviderVerdict(ProviderVerdict kind, const std::wstring& detail) {
     std::wstring snapshot;
@@ -14719,12 +14954,25 @@ void ChatRecordProviderVerdict(ProviderVerdict kind, const std::wstring& detail)
                                           g_settings.lookupApiKey,
                                           g_settings.lookupHeaders);
     }
-    ChatRecordProviderVerdictFor(kind, detail, snapshot);
+    ChatRecordProviderVerdictFor(kind, detail, snapshot, true);
+}
+
+// A probe worker dropped by RunDetached (spawn failure / shutdown race)
+// silently never runs: state stays 1 and the exchange guard then blocks
+// every later probe and Retry forever. Past 90s the load is wedged.
+bool ChatModelsLoadingWedged() {
+    if (g_chatModelsState.load() != 1) return false;
+    const double startedAt = g_chatModelsStartedAt.load();
+    return startedAt > 0.0 && WallSeconds() - startedAt > 90.0;
 }
 
 bool ChatModelsNeedRefresh(const Settings& settings) {
     if (settings.lookupBaseUrl.empty()) return false;
-    if (g_chatModelsState.load() == 1) return false;
+    if (g_chatModelsState.load() == 1) {
+        if (!ChatModelsLoadingWedged()) return false;
+        g_chatModelsState.store(3, std::memory_order_relaxed);  // wedged: call it failed, refetch below
+        return true;
+    }
     {
         std::lock_guard<std::mutex> lock(g_chatMutex);
         if (!EqualsNoCase(g_chatModelsForUrl, settings.lookupBaseUrl)) return true;
@@ -14767,6 +15015,7 @@ std::wstring ChatJsonHeaders(const Settings& settings) {
 void ChatFetchModelsAsync() {
     const Settings settings = GetSettingsCopy();
     if (settings.lookupBaseUrl.empty()) return;
+    if (g_chatUi.streaming) return;  // never race a catalog probe against a live chat stream
     if (settings.lookupApiKey.empty()) {
         // Do not probe remote endpoints without a key; local servers
         // (Ollama/LM Studio style) still get their model list.
@@ -14779,6 +15028,7 @@ void ChatFetchModelsAsync() {
             }
         }
     }
+    g_chatModelsStartedAt.store(WallSeconds(), std::memory_order_relaxed);
     if (g_chatModelsState.exchange(1) == 1) return;   // already in flight
     const std::wstring url = settings.lookupBaseUrl;
     const std::wstring headers = ChatJsonHeaders(settings);
@@ -14801,6 +15051,11 @@ void ChatFetchModelsAsync() {
                 path += kSuffix;
             }
             res = HttpPostJson(ep, path, std::string(), headers, L"GET");
+            if (!res.ok) {
+                // One immediate retry: a single dropped connection (free-tier
+                // hiccup or timeout) must not become a provider verdict.
+                res = HttpPostJson(ep, path, std::string(), headers, L"GET");
+            }
         }
         const bool reachable = res.ok && res.status == 200;
         std::vector<ChatModelEntry> catalog;
@@ -14845,6 +15100,8 @@ void ChatFetchModelsAsync() {
                 detail = QuickLookup::AiErrorMessage(res.status);
             }
             ChatRecordProviderVerdictFor(kind, detail, verdictSnapshot);
+            Wh_Log(L"Provider probe: /models status=%u transport=%d verdict=%d",
+                   res.status, res.ok ? 1 : 0, static_cast<int>(kind));
         }
         g_chatModelsFetchedAt.store(WallSeconds());
         g_chatModelsState.store(reachable ? 2 : 3);
@@ -14981,8 +15238,19 @@ ProviderVerdict ChatProviderVerdict(const Settings& settings, std::wstring* deta
         return cfg;
     }
     std::lock_guard<std::mutex> lock(g_providerStatusMutex);
-    if (g_providerStatus.snapshot == ChatProviderSnapshotOf(settings) &&
+    const std::wstring snap = ChatProviderSnapshotOf(settings);
+    if (g_providerStatus.snapshot == snap &&
         g_providerStatus.kind != ProviderVerdict::Unknown) {
+        // A successful chat answer is stronger evidence than the auxiliary
+        // /models probe: a probe that fails, or races in slow after the
+        // answer already landed, must not demote a provider the user just
+        // talked to. AuthRejected still blocks (bad key is bad key).
+        if ((g_providerStatus.kind == ProviderVerdict::Unreachable ||
+             g_providerStatus.kind == ProviderVerdict::HttpError) &&
+            g_providerStatus.chatOkSnapshot == snap &&
+            NowSeconds() - g_providerStatus.chatOkAt < 600.0) {
+            return ProviderVerdict::Ok;
+        }
         if (detailOut) *detailOut = g_providerStatus.detail;
         return g_providerStatus.kind;
     }
@@ -15004,6 +15272,9 @@ void ChatRetryProvider() {
         g_chatModelsForUrl.clear();
     }
     g_chatModelsFetchedAt.store(0.0, std::memory_order_relaxed);
+    if (ChatModelsLoadingWedged()) {
+        g_chatModelsState.store(0, std::memory_order_relaxed);  // dropped worker: unstick
+    }
     ChatFetchModelsAsync();
     g_layoutDirty = true;
 }
@@ -15012,7 +15283,11 @@ void ChatRetryProvider() {
 // verdict is stale: a server that comes back heals the gate on its own.
 bool ChatProviderProbeDue(const Settings& settings) {
     if (ChatProviderConfigProblem(settings, nullptr) != ProviderVerdict::Ok) return false;
-    if (g_chatModelsState.load() == 1) return false;
+    if (g_chatUi.streaming) return false;  // a live stream owns the gateway right now
+    if (g_chatModelsState.load() == 1) {
+        if (!ChatModelsLoadingWedged()) return false;
+        g_chatModelsState.store(3, std::memory_order_relaxed);  // wedged: fall through and reprobe
+    }
     {
         std::lock_guard<std::mutex> lock(g_providerStatusMutex);
         if (g_providerStatus.snapshot == ChatProviderSnapshotOf(settings) &&
@@ -15025,7 +15300,15 @@ bool ChatProviderProbeDue(const Settings& settings) {
             if (g_providerStatus.kind == ProviderVerdict::Unreachable ||
                 g_providerStatus.kind == ProviderVerdict::HttpError ||
                 g_providerStatus.kind == ProviderVerdict::AuthRejected) {
-                return true;
+                // Chat-proved provider (ChatProviderVerdict forgives the
+                // probe failure): keep the slow catalog cadence instead of
+                // hammering /models every 30s on a free endpoint.
+                const bool chatProved =
+                    (g_providerStatus.kind == ProviderVerdict::Unreachable ||
+                     g_providerStatus.kind == ProviderVerdict::HttpError) &&
+                    g_providerStatus.chatOkSnapshot == ChatProviderSnapshotOf(settings) &&
+                    NowSeconds() - g_providerStatus.chatOkAt < 600.0;
+                if (!chatProved) return true;
             }
         }
     }
@@ -15265,6 +15548,31 @@ bool HandleChatKeyDown(HWND hwnd, WPARAM vk) {
         g_chatOpen.store(true);
     }
     ChatTouch();
+    // Esc means close on the compact quick card (Ctrl+Alt+Space): latch +
+    // close, whatever it is doing. On the expanded Ask tab Esc only peels
+    // sub-states (menu, history, streaming) and never closes the surface
+    // or touches the draft (user call: close lives on the quick card only).
+    if (vk == VK_ESCAPE) {
+        if (g_chatMini.load()) {
+            g_escCollapseLatch.store(true, std::memory_order_relaxed);
+            ChatCloseSurface();
+            return true;
+        }
+        if (g_chatMenu != 0) {
+            ChatMenuClose();
+            return true;
+        }
+        if (g_chatHistoryOpen) {
+            g_chatHistoryOpen = false;
+            g_layoutDirty = true;
+            return true;
+        }
+        if (g_chatUi.streaming) {
+            ChatStopStreaming();
+            return true;
+        }
+        return true;
+    }
     ChatUiState& ui = g_chatUi;
     const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
@@ -15274,10 +15582,6 @@ bool HandleChatKeyDown(HWND hwnd, WPARAM vk) {
     // cannot send a half-typed message from behind it.
     if (g_chatMenu != 0) {
         const int cells = static_cast<int>(g_chatMenuActions.size());
-        if (vk == VK_ESCAPE) {
-            ChatMenuClose();
-            return true;
-        }
         if (vk == VK_DOWN || vk == VK_UP) {
             if (cells > 0) {
                 const int step = (vk == VK_DOWN) ? 1 : -1;
@@ -15307,27 +15611,6 @@ bool HandleChatKeyDown(HWND hwnd, WPARAM vk) {
                 return true;
             }
             return false;
-        case VK_ESCAPE:
-            if (g_chatHistoryOpen) {
-                g_chatHistoryOpen = false;
-                g_layoutDirty = true;
-                return true;
-            }
-            if (ui.streaming) {
-                ChatStopStreaming();
-                return true;
-            }
-            if (g_chatMini.load()) {
-                ChatCloseSurface();
-                return true;
-            }
-            if (!ui.draft.empty()) {
-                ui.draft.clear();
-                ui.caret = 0;
-                ChatMarkEdited();
-                return true;
-            }
-            return false;   // let Esc collapse the island
         case VK_RETURN:
             if (shift) {
                 ChatInsertText(L"\n");
@@ -15862,7 +16145,13 @@ bool HandleChatClick(int x, int y) {
 
 // Wheel over the transcript scrolls the conversation instead of switching tabs.
 bool HandleChatWheel(int clientX, int clientY, int delta) {
-    if (!ChatTabIsOpen()) return false;
+    if (!ChatTabIsOpen()) {
+        if (!ChatTabOnScreen()) return false;
+        // Same adoption as the keydown/click paths: wheel over the on-screen
+        // Ask surface (hover/dock/wheel landing) arms the latch so the grab
+        // sync takes the keyboard and the transcript owns the wheel.
+        g_chatOpen.store(true, std::memory_order_relaxed);
+    }
     ChatTouch();
     const MediaContentPoint pt = ChatPoint(clientX, clientY);
     if (!pt.valid) return false;
@@ -15928,7 +16217,9 @@ struct ChatJob {
     std::wstring system;
     std::vector<std::pair<bool, std::wstring>> messages;   // first = true when user
     int thinking = 1;
+    int maxTokensBoost = 0;  // extra reply budget on retries (reasoning-heavy models)
     std::wstring effort;   // reasoning_effort token, when the model advertises one
+    int effortShape = 0;     // 0 flat, 2 nested reasoning{effort} (catalog-declared)
 };
 
 std::mutex g_chatJobMutex;
@@ -15986,17 +16277,25 @@ std::string ChatBodyFor(const ChatJob& job) {
         case 2: temp = 0.5f; maxTokens = 1100; effortHint = L"Think it through silently before answering."; break;
         default: temp = 0.6f; maxTokens = 1800; effortHint = L"Reason carefully and check your work silently before answering."; break;
     }
+    if (job.maxTokensBoost > 0) {
+        maxTokens += job.maxTokensBoost;
+    }
 
     std::wstring system = job.system;
     if (system.empty()) {
         system = L"You are the assistant inside a small desktop island. Answer clearly and "
-                 L"concisely in plain text. No URLs. Markdown is allowed only for short "
-                 L"lists and code blocks.";
+                 L"concisely in plain text, with no URLs.";
     }
     if (effortHint) {
         system += L" ";
         system += effortHint;
     }
+    // The plain-text rule rides along even under a custom persona prompt
+    // (the user's own system text replaces the default above, markdown
+    // habits intact): models are told to answer plainly, and the display
+    // cleaners stay a safety net for whatever still slips through.
+    system += L" Always reply in plain words only: never use markdown "
+              L"formatting (no asterisks, backticks, or hash headings).";
 
     char num[64] = {};
     std::string body;
@@ -16018,11 +16317,19 @@ std::string ChatBodyFor(const ChatJob& job) {
     body += num;
     if (!job.effort.empty()) {
         // The catalog said this model takes an effort token, so send the one
-        // the user picked. Temperature is left out on purpose: reasoning
-        // models commonly reject anything but the default.
-        body += ",\"reasoning_effort\":\"";
-        body += QuickLookup::JsonEscapeUtf8(job.effort);
-        body += "\"";
+        // the user picked, in the shape its supported_parameters declared
+        // (nested reasoning{effort} preferred, flat reasoning_effort else).
+        // Temperature is left out on purpose: reasoning models commonly
+        // reject anything but the default.
+        if (job.effortShape == 2) {
+            body += ",\"reasoning\":{\"effort\":\"";
+            body += QuickLookup::JsonEscapeUtf8(job.effort);
+            body += "\"}";
+        } else {
+            body += ",\"reasoning_effort\":\"";
+            body += QuickLookup::JsonEscapeUtf8(job.effort);
+            body += "\"";
+        }
     } else {
         body += ",\"temperature\":";
         sprintf_s(num, ARRAYSIZE(num), "%.2f", temp);
@@ -16112,7 +16419,8 @@ bool ChatStreamRequest(const ChatJob& job) {
                     std::string pending;        // unterminated SSE event
                     std::string rawAll;         // whole body, for the non-SSE fallback
                     bool sawDelta = false;
-                    std::string reasoningAll;  // thinking deltas, only used if no content arrives
+                    // Thinking deltas are deliberately not collected: they are
+                    // never published as the answer (see end-of-stream below).
                     ULONGLONG lastDataTick = GetTickCount64();
                     for (;;) {
                         // Abandoned by a newer request, a Stop, or mod shutdown.
@@ -16177,12 +16485,6 @@ bool ChatStreamRequest(const ChatJob& job) {
                             if (gotContent) {
                                 ChatPublishText(job.id, JsonStringUnescape(raw));
                                 sawDelta = true;
-                            } else {
-                                std::string thinking;
-                                if (ExtractJsonStringAfterKey(payload, "\"reasoning_content\"", 0, &thinking) && !thinking.empty() &&
-                                    reasoningAll.size() < 256u * 1024u) {
-                                    reasoningAll += thinking;
-                                }
                             }
                             const size_t finish = payload.find("\"finish_reason\"");
                             if (finish != std::string::npos) {
@@ -16210,11 +16512,6 @@ bool ChatStreamRequest(const ChatJob& job) {
                                                      &raw) && !raw.empty()) {
                             ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(raw)));
                             ok = true;
-                        } else if (!reasoningAll.empty()) {
-                            // Reasoning-only stream: show the thinking rather
-                            // than a blank "couldn't reach" failure.
-                            ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(reasoningAll)));
-                            ok = true;
                         } else if (QuickLookup::ExtractChoiceContent(rawAll, &raw) && !raw.empty()) {
                             ChatPublishReplace(job.id, QuickLookup::CleanAiAnswer(JsonStringUnescape(raw)));
                             ok = true;
@@ -16224,6 +16521,7 @@ bool ChatStreamRequest(const ChatJob& job) {
                     // A status of 0 here means the query itself failed (or Send/
                     // Receive dropped before it ran); the worker loop's generic
                     // "Couldn't reach the model" fallback covers that case.
+                    Wh_Log(L"Chat request: HTTP %u (model %s)", status, job.model.c_str());
                     ChatPublishReplace(job.id, std::wstring(L"Model error (HTTP ") +
                                                             std::to_wstring(status) + L")");
                 }
@@ -16252,27 +16550,58 @@ void ChatWorkerLoop() {
         }
         if (job.id == 0) continue;
         bool ok = ChatStreamRequest(job);
+        // Some gateways answer HTTP 200 with an error shim streamed as the
+        // reply ("[ERROR] Model not found..."). That is a failure wearing an
+        // answer's clothes: discard it so the retries below engage instead
+        // of showing the shim as if the model had said it.
+        auto discardErrorShim = [&]() -> bool {
+            if (g_chatStreamId.load(std::memory_order_relaxed) != job.id) return false;
+            std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+            const size_t first = g_chatStreamText.find_first_not_of(L" \t\r\n");
+            if (first != std::wstring::npos &&
+                g_chatStreamText.compare(first, 7, L"[ERROR]") == 0) {
+                Wh_Log(L"Chat: gateway error-shim discarded (model %s)", job.model.c_str());
+                g_chatStreamText.clear();
+                return true;
+            }
+            return false;
+        };
+        if (ok && discardErrorShim()) ok = false;
         if (!ok && !g_chatWorkerStop.load(std::memory_order_relaxed)) {  // no fallback POST once stopping
             // A 401/403/404 is the key/base URL talking, not the model name:
             // retrying on the configured model would fail identically and
             // clearing the stream text would bury the specific error the
             // verdict below needs. Skip the fallback for those.
-            bool authRejected = false;
-            {
+            auto authRejectedNow = [&]() {
                 std::lock_guard<std::mutex> lock(g_chatStreamMutex);
                 const std::wstring marker = L"Model error (HTTP ";
                 const size_t mp = g_chatStreamText.find(marker);
-                if (mp != std::wstring::npos) {
-                    const unsigned status = static_cast<unsigned>(
-                        _wtoi(g_chatStreamText.c_str() + mp + marker.size()));
-                    authRejected = (status == 401 || status == 403 || status == 404);
+                if (mp == std::wstring::npos) return false;
+                const unsigned status = static_cast<unsigned>(
+                    _wtoi(g_chatStreamText.c_str() + mp + marker.size()));
+                return status == 401 || status == 403 || status == 404;
+            };
+            // Same-model retry once: free endpoints drop connections and
+            // return error shims episodically; one transient failure must
+            // not become the answer the user is stuck with.
+            if (!authRejectedNow()) {
+                {
+                    std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+                    if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+                        g_chatStreamText.clear();
+                    }
                 }
+                Wh_Log(L"Chat: retrying once after failure (model %s)", job.model.c_str());
+                ChatJob retrySame = job;
+                retrySame.maxTokensBoost = job.maxTokensBoost + 1400;
+                ok = ChatStreamRequest(retrySame);
+                if (ok && discardErrorShim()) ok = false;
             }
             // Fallback: if an alternate model failed (bad name, no access, server
             // refused), retry once with the configured model so a chip choice can
             // never leave the conversation stuck on an error.
             std::wstring fallbackModel;
-            if (!authRejected) {
+            if (!authRejectedNow()) {
                 const Settings settings = GetSettingsCopy();
                 if (!settings.lookupModel.empty() && !EqualsNoCase(job.model, settings.lookupModel) &&
                     g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
@@ -16287,46 +16616,33 @@ void ChatWorkerLoop() {
             if (!fallbackModel.empty()) {
                 ChatJob retry = job;
                 retry.model = fallbackModel;
+                retry.maxTokensBoost = job.maxTokensBoost + 1400;
                 ok = ChatStreamRequest(retry);
                 if (ok) g_chatFallback.store(true, std::memory_order_relaxed);
                 std::lock_guard<std::mutex> lock(g_chatStreamMutex);
                 g_chatFallbackModel.clear();
             }
+            if (ok && discardErrorShim()) ok = false;
+        }
+        if (!ok) {
+            Wh_Log(L"Chat failed (model %s)", job.model.c_str());
         }
         {
             std::lock_guard<std::mutex> lock(g_chatStreamMutex);
             if (!ok && g_chatStreamText.empty() &&
                 g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
                 g_chatStreamText =
-                    Loc(L"Couldn't reach the model. Check the base URL and key in settings.");
+                    Loc(L"The model didn't answer. Try again, or pick a different model below.");
             }
         }
-        // Provider verdict from the outcome: a dead transport or a rejected
-        // key arms the connect gate on the next open; a clean answer clears
-        // any stale failure. Model/rate/server errors already explain
-        // themselves in the bubble and do not block.
-        if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
-            if (ok) {
-                ChatRecordProviderVerdict(ProviderVerdict::Ok, std::wstring());
-            } else {
-                std::wstring text;
-                {
-                    std::lock_guard<std::mutex> lock(g_chatStreamMutex);
-                    text = g_chatStreamText;
-                }
-                const std::wstring marker = L"Model error (HTTP ";
-                const size_t mp = text.find(marker);
-                if (mp != std::wstring::npos) {
-                    const unsigned status = static_cast<unsigned>(
-                        _wtoi(text.c_str() + mp + marker.size()));
-                    if (status == 401 || status == 403) {
-                        ChatRecordProviderVerdict(ProviderVerdict::AuthRejected,
-                                                  QuickLookup::AiErrorMessage(status));
-                    }
-                } else {
-                    ChatRecordProviderVerdict(ProviderVerdict::Unreachable, text);
-                }
-            }
+        // Provider verdict from the outcome: only a clean answer records
+        // here (clears any stale probe failure, stamps chatOk). A failed
+        // attempt stays a readable bubble to retry from -- it must not flip
+        // the surface to the Connect card mid-conversation. The connect
+        // gate is armed by the /models probe and the config check (bad URL
+        // or missing key), never by chat outcomes.
+        if (ok && g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+            ChatRecordProviderVerdict(ProviderVerdict::Ok, std::wstring());
         }
         g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
         g_chatStreamDone.store(true, std::memory_order_release);
@@ -16369,6 +16685,7 @@ void ChatStopWorker() {
 // the window holds the keyboard and hands it back when the tab goes away.
 HWND g_chatPrevForeground = nullptr;
 bool g_chatKeyboardGrabbed = false;
+double g_chatGrabAt = -1e9;        // last grab attempt (retry window, ChatSyncKeyboard)
 bool g_chatFocusConfirmed = false;   // the island really owns the foreground
 
 void ChatSyncKeyboard(bool reassert) {
@@ -16387,8 +16704,13 @@ void ChatSyncKeyboard(bool reassert) {
         return;
     }
     // Hold it already: only an explicit re-take (a click on the card) repeats the
-    // grab. Doing that every frame would fight the user's other windows.
-    if (g_chatKeyboardGrabbed && !reassert) return;
+    // grab. Doing that every frame would fight the user's other windows. One
+    // exception: a grab Windows refused (foreground lock) retries for 2s --
+    // after that the user plainly owns the foreground and we stop asking.
+    if (g_chatKeyboardGrabbed && !reassert &&
+        (g_chatFocusConfirmed || NowSeconds() - g_chatGrabAt > 2.0)) {
+        return;
+    }
     if (!g_chatKeyboardGrabbed) {
         HWND previous = GetForegroundWindow();
         g_chatPrevForeground = (previous && previous != g_hwnd) ? previous : nullptr;
@@ -16403,6 +16725,7 @@ void ChatSyncKeyboard(bool reassert) {
                          SWP_FRAMECHANGED);
     }
     ForceForeground(g_hwnd);
+    g_chatGrabAt = NowSeconds();
     g_chatKeyboardGrabbed = true;
     g_chatFocusConfirmed = (GetForegroundWindow() == g_hwnd);
     if (g_chatFocusConfirmed) g_chatFocusHeldAt = NowSeconds();
@@ -16483,6 +16806,7 @@ void ChatPump() {
             job.system = settings.lookupSystemPrompt;
             job.thinking = ChatThinkingLevel(settings);
             job.effort = ChatEffortFor(settings);
+            job.effortShape = ChatEffortShapeFor(settings);
             g_chatFallback.store(false, std::memory_order_relaxed);
 
             // Recent turns only, oldest first, newest user turn last.
@@ -16551,6 +16875,9 @@ void ChatPump() {
         tail.done = true;
         tail.pending = false;
         ui.streaming = false;
+        // Streamed answers arrive raw (deltas bypass CleanAiAnswer): strip
+        // markdown markers once at completion, preserving the line breaks.
+        tail.text = QuickLookup::CleanChatMarkdown(tail.text);
         // Give the reader a few seconds with the answer before the settled card
         // starts collapsing away from under the cursor.
         g_chatQuietUntil.store(NowSeconds() + 4.0);
@@ -17113,8 +17440,8 @@ enum SetDd {
     SET_DD_CALENDARACCENT, SET_DD_CONTOUR, SET_DD_CLOCKFORMAT, SET_DD_FIRSTDAY,
     SET_DD_HIDESHOWMODS, SET_DD_HIDESHOWKEY,
     SET_DD_LOOKUPMODS, SET_DD_LOOKUPKEY, SET_DD_CLIPMODS, SET_DD_CLIPKEY,
-    SET_DD_MODEL, SET_DD_ANIMSPEED, SET_DD_ANIMSTYLE,
-    SET_DD_CHATTHINK, SET_DD_ANIMQUALITY, SET_DD_ISLANDSIZE,
+    SET_DD_ANIMSPEED, SET_DD_ANIMSTYLE,
+    SET_DD_ANIMQUALITY, SET_DD_ISLANDSIZE,
 };
 
 struct SetRowDef {
@@ -17175,10 +17502,8 @@ const SetRowDef kSetRows[] = {
     // ── Assistant ───────────────────────────────────────────────────────
     {L"Base URL", SET_FIELD, L"Set.Modules.LookupBaseUrl", 0, nullptr, nullptr, nullptr, &Settings::lookupBaseUrl, false, 0, 0, 0, 0, L""},
     {L"API key", SET_FIELD, L"Set.Modules.LookupApiKey", 0, nullptr, nullptr, nullptr, &Settings::lookupApiKey, true, 0, 0, 0, 0, L""},
-    {L"Model", SET_CHOICE, L"Set.Modules.LookupModel", SET_DD_MODEL, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"System prompt", SET_FIELD, L"Set.Modules.LookupSystemPrompt", 0, nullptr, nullptr, nullptr, &Settings::lookupSystemPrompt, false, 0, 0, 0, 0, L""},
     {L"Extra headers", SET_FIELD, L"Set.Modules.LookupHeaders", 0, nullptr, nullptr, nullptr, &Settings::lookupHeaders, false, 0, 0, 0, 0, L""},
-    {L"Thinking level", SET_SEGMENTED, L"Set.Modules.ChatThinking", SET_DD_CHATTHINK, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     // ── Hotkeys ─────────────────────────────────────────────────────────
     {L"Hide/show island", SET_TOGGLE, L"Set.Shortcuts.HideShowHotkeyEnabled", 0, &Settings::hideShowHotkeyEnabled, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
     {L"Hide/show modifiers", SET_CHOICE, L"Set.Shortcuts.HideShowModifiers", SET_DD_HIDESHOWMODS, nullptr, nullptr, nullptr, nullptr, false, 0, 0, 0, 0, L""},
@@ -17238,7 +17563,7 @@ bool SetRowModified(const SetRowDef& def) {
     const std::wstring yamlKey = def.setKey + 4;
     if (def.kind == SET_TOGGLE || def.kind == SET_SLIDER || def.kind == SET_STEPPER || def.kind == SET_NUMBER) {
         const int fallback = Wh_GetIntSetting(yamlKey.c_str());
-        return Wh_GetIntValue(def.setKey, fallback) != fallback;
+        return SetEffectiveInt(def.setKey, fallback) != fallback;
     }
     if (def.kind == SET_FIELD || def.kind == SET_APPLIST || def.kind == SET_TABLIST || def.kind == SET_SEGMENTED || def.kind == SET_CHOICE) {
         const std::wstring fallback = GetStringSettingCopy(yamlKey.c_str());
@@ -17287,6 +17612,7 @@ void ResetCategoryRows(int cat) {
             if (!Wh_DeleteValue(def.setKey)) {
                 Wh_Log(L"Settings: failed to reset %s", def.setKey);
             }
+            SettingsMirrorErase(def.setKey);
             continue;
         }
         if (!def.setKey || wcsncmp(def.setKey, L"Set.", 4) != 0) continue;
@@ -17297,6 +17623,7 @@ void ResetCategoryRows(int cat) {
         if (!Wh_DeleteValue(def.setKey)) {
             Wh_Log(L"Settings: failed to reset %s", def.setKey);
         }
+        SettingsMirrorErase(def.setKey);
     }
     LoadSettings();
     g_layoutDirty = true;
@@ -17342,7 +17669,6 @@ const SetChoice kChoicesKeys[] = {
     {L"Space", L"Space"},
 };
 
-std::vector<std::wstring> g_setMenuModelIds;   // model dd: label->id at draw time
 
 const SetChoice kChoicesAnimSpeed[] = {
     {L"Very slow (0.5x)", L"very-slow"}, {L"Slow (0.75x)", L"slow"},
@@ -17353,10 +17679,6 @@ const SetChoice kChoicesAnimSpeed[] = {
 const SetChoice kChoicesAnimStyle[] = {
     {L"Smooth", L"smooth"}, {L"Default", L"default"},
     {L"Bouncy", L"bouncy"}, {L"Snappy", L"snappy"},
-};
-const SetChoice kChoicesChatThink[] = {
-    {L"Instant", L"instant"}, {L"Fast", L"fast"},
-    {L"Think", L"think"}, {L"Deep", L"deep"},
 };
 const SetChoice kChoicesAnimQuality[] = {
     {L"360p", L"360p"}, {L"480p", L"480p"}, {L"720p", L"720p"},
@@ -17376,10 +17698,8 @@ const SetDdSpec kSetDds[] = {
     {kChoicesHotkeyMods, 5}, {kChoicesKeys, 37},
     {kChoicesHotkeyMods, 5}, {kChoicesKeys, 37},
     {kChoicesClipMods, 5}, {kChoicesKeys, 37},
-    {nullptr, 0},              // SET_DD_MODEL: built from the live catalog
     {kChoicesAnimSpeed, 7},    // SET_DD_ANIMSPEED
     {kChoicesAnimStyle, 4},    // SET_DD_ANIMSTYLE
-    {kChoicesChatThink, 4},    // SET_DD_CHATTHINK
     {kChoicesAnimQuality, 3},  // SET_DD_ANIMQUALITY
     {kChoicesIslandSize, 7},   // SET_DD_ISLANDSIZE
 };
@@ -17453,8 +17773,6 @@ int SetDdCurrent(int dd) {
             return st.animationStyle == AnimationStyle::Smooth ? 0
                  : st.animationStyle == AnimationStyle::Bouncy ? 2
                  : st.animationStyle == AnimationStyle::Snappy ? 3 : 1;
-        case SET_DD_CHATTHINK:
-            return ClampInt(st.chatThinkingLevel, 0, 3);
         case SET_DD_ANIMQUALITY:
             return ClampInt(st.animatedBackdropQuality, 0, 2);
         case SET_DD_ISLANDSIZE:
@@ -17489,14 +17807,8 @@ void SetDdApply(int dd, int idx) {
         case SET_DD_CLIPKEY: Wh_SetStringValue(L"Set.Shortcuts.ClipboardKey", kChoicesKeys[idx].tag); break;
         case SET_DD_ANIMSPEED: Wh_SetStringValue(L"Set.Animations.AnimationSpeed", kChoicesAnimSpeed[idx].tag); break;
         case SET_DD_ANIMSTYLE: Wh_SetStringValue(L"Set.Animations.AnimationStyle", kChoicesAnimStyle[idx].tag); break;
-        case SET_DD_CHATTHINK: Wh_SetStringValue(L"Set.Modules.ChatThinking", kChoicesChatThink[idx].tag); break;
         case SET_DD_ANIMQUALITY: Wh_SetStringValue(L"Set.Themes.AnimatedBackdropQuality", kChoicesAnimQuality[idx].tag); break;
         case SET_DD_ISLANDSIZE: Wh_SetStringValue(L"Set.Appearance.SizeScale", kChoicesIslandSize[idx].tag); break;
-        case SET_DD_MODEL:
-            if (idx >= 0 && idx < static_cast<int>(g_setMenuModelIds.size())) {
-                Wh_SetStringValue(L"Set.Modules.LookupModel", g_setMenuModelIds[idx].c_str());
-            }
-            break;
         default: return;
     }
     LoadSettings();
@@ -17754,7 +18066,6 @@ void SetMenuClose() {
     g_setMenuPanel = D2D1_RECT_F{};
     g_setMenuItemRects.clear();
     g_setMenuItemValues.clear();
-    g_setMenuModelIds.clear();
 }
 
 // Inline editor for field rows, modelled on the to-do inline edit: the island
@@ -18003,6 +18314,22 @@ void CommitSettingsEdit(HWND hwnd, bool restoreFocus) {
         if (!Wh_DeleteValue(def.setKey)) {
             Wh_Log(L"Settings: failed to clear %s", def.setKey);
         }
+        SettingsMirrorErase(def.setKey);  // cleared -> no mirror resurrection
+        if (IsAiSettingsKey(def.setKey)) {
+            // AI keys mirror their effective value, and the loader prefers
+            // the mirror whenever the override is gone -- so write the
+            // clear into the mirror BEFORE reloading, or the old value
+            // resurrects and gets mirrored straight back (clear could
+            // never stick). Present-but-empty in the mirror is authoritative.
+            Settings cleared = GetSettingsCopy();
+            if (wcscmp(def.setKey, L"Set.Modules.LookupBaseUrl") == 0) cleared.lookupBaseUrl.clear();
+            else if (wcscmp(def.setKey, L"Set.Modules.LookupApiKey") == 0) cleared.lookupApiKey.clear();
+            else if (wcscmp(def.setKey, L"Set.Modules.LookupModel") == 0) cleared.lookupModel.clear();
+            else if (wcscmp(def.setKey, L"Set.Modules.LookupHeaders") == 0) cleared.lookupHeaders.clear();
+            else if (wcscmp(def.setKey, L"Set.Modules.LookupSystemPrompt") == 0) cleared.lookupSystemPrompt.clear();
+            else if (wcscmp(def.setKey, L"Set.Modules.ChatThinking") == 0) cleared.chatThinkingLevel = 0;
+            PersistAiSettingsMirrorFromSettings(cleared);
+        }
     } else if (!Wh_SetStringValue(def.setKey, text.c_str())) {
         Wh_Log(L"Settings: failed to save %s", def.setKey);
     }
@@ -18051,9 +18378,7 @@ void BeginSettingsEdit(HWND hwnd, int vRow) {
     g_setEdit.caret = g_setEdit.text.size();
     g_setEdit.selectAll = false;
     g_setEdit.caretResetAt = NowSeconds();
-    if (hwnd && GetForegroundWindow() != hwnd) {
-        SetForegroundWindow(hwnd);
-    }
+    if (hwnd) ForceForeground(hwnd);
     if (hwnd) SetFocus(hwnd);
     g_layoutDirty = true;
 }
@@ -18076,9 +18401,7 @@ void BeginNumberEdit(HWND hwnd, int vRow) {
     g_setEdit.caret = g_setEdit.text.size();
     g_setEdit.selectAll = false;
     g_setEdit.caretResetAt = NowSeconds();
-    if (hwnd && GetForegroundWindow() != hwnd) {
-        SetForegroundWindow(hwnd);
-    }
+    if (hwnd) ForceForeground(hwnd);
     if (hwnd) SetFocus(hwnd);
     g_layoutDirty = true;
 }
@@ -18112,9 +18435,7 @@ void BeginSliderValueEdit(HWND hwnd, int vRow) {
     g_setEdit.caret = g_setEdit.text.size();
     g_setEdit.selectAll = false;
     g_setEdit.caretResetAt = NowSeconds();
-    if (hwnd && GetForegroundWindow() != hwnd) {
-        SetForegroundWindow(hwnd);
-    }
+    if (hwnd) ForceForeground(hwnd);
     if (hwnd) SetFocus(hwnd);
     g_layoutDirty = true;
 }
@@ -18137,9 +18458,7 @@ void BeginAppListEdit(HWND hwnd, int vRow, int sub) {
     g_setEdit.caret = g_setEdit.text.size();
     g_setEdit.selectAll = false;
     g_setEdit.caretResetAt = NowSeconds();
-    if (hwnd && GetForegroundWindow() != hwnd) {
-        SetForegroundWindow(hwnd);
-    }
+    if (hwnd) ForceForeground(hwnd);
     if (hwnd) SetFocus(hwnd);
     g_layoutDirty = true;
 }
@@ -18167,9 +18486,7 @@ void AddLaunchAppEntry(HWND hwnd) {
     g_setEdit.caret = 0;
     g_setEdit.selectAll = false;
     g_setEdit.caretResetAt = NowSeconds();
-    if (hwnd && GetForegroundWindow() != hwnd) {
-        SetForegroundWindow(hwnd);
-    }
+    if (hwnd) ForceForeground(hwnd);
     if (hwnd) SetFocus(hwnd);
     g_layoutDirty = true;
 }
@@ -18478,7 +18795,7 @@ bool HandleSettingsClick(HWND hwnd, int clientX, int clientY) {
                     clientY >= r.top && clientY <= r.bottom) {
                     const int dd = g_setMenu;
                     const int idx = g_setMenuItemValues[i];
-                    SetDdApply(dd, idx);  // apply first: it reads g_setMenuModelIds
+                    SetDdApply(dd, idx);  // apply first: item values were captured at draw time
                     SetMenuClose();       // (which Close clears) for the model pick
                     g_layoutDirty = true;
                     return true;
@@ -19396,17 +19713,7 @@ class SettingsWindow {
         const int dd = g_setMenu;
         const SetChoice* items = nullptr;
         int count = 0;
-        std::vector<ChatModelEntry> modelCatalog;
-        if (dd == SET_DD_MODEL) {
-            // Live catalog: whatever the endpoint serves, with the configured
-            // model guaranteed first so the chip can never offer an empty list.
-            modelCatalog = ChatModelsSnapshot(*SettingsSnap());
-            count = static_cast<int>(modelCatalog.size());
-            g_setMenuModelIds.clear();
-            for (const ChatModelEntry& e : modelCatalog) {
-                g_setMenuModelIds.push_back(e.id);
-            }
-        } else if (dd >= 0 && dd < static_cast<int>(ARRAYSIZE(kSetDds))) {
+        if (dd >= 0 && dd < static_cast<int>(ARRAYSIZE(kSetDds))) {
             items = kSetDds[dd].items;
             count = kSetDds[dd].count;
         }
@@ -19417,9 +19724,7 @@ class SettingsWindow {
         float panelW = 190.0f;
         if (idleTextFormat_.Get()) {
             for (int i = 0; i < count; ++i) {
-                const wchar_t* label = dd == SET_DD_MODEL
-                    ? modelCatalog[static_cast<size_t>(i)].label.c_str()
-                    : items[i].label;
+                const wchar_t* label = items[i].label;
                 panelW = std::max(panelW, MeasureAdvance(label, idleTextFormat_.Get()) + 32.0f);
             }
             panelW = std::min(panelW, card.right - card.left - 16.0f);
@@ -19453,15 +19758,8 @@ class SettingsWindow {
             if (it + itemH < panel.top - 0.5f || it > panel.bottom + 0.5f) continue;
             const D2D1_RECT_F ir =
                 D2D1::RectF(panel.left + 4.0f, it, panel.right - 4.0f, it + itemH);
-            const wchar_t* text = nullptr;
-            if (dd == SET_DD_MODEL) {
-                text = modelCatalog[static_cast<size_t>(i)].label.c_str();
-            } else {
-                text = items[i].label;
-            }
-            const bool selected = dd == SET_DD_MODEL
-                ? modelCatalog[static_cast<size_t>(i)].configured
-                : (i == cur);
+            const wchar_t* text = items[i].label;
+            const bool selected = (i == cur);
             if (selected) {
                 target_->FillEllipse(
                     D2D1::Ellipse(D2D1::Point2F(ir.left + 12.0f,
@@ -20377,9 +20675,7 @@ class SettingsWindow {
                 }
                 const int cur = SetDdCurrent(def.dd);
                 const wchar_t* val =
-                    def.dd == SET_DD_MODEL
-                        ? (settings.lookupModel.empty() ? Loc(L"No model") : settings.lookupModel.c_str())
-                        : kSetDds[def.dd].items[ClampInt(cur, 0, kSetDds[def.dd].count - 1)].label;
+                    kSetDds[def.dd].items[ClampInt(cur, 0, kSetDds[def.dd].count - 1)].label;
                 float chipW = 146.0f;
                 if (labelTf) {
                     chipW = Clamp(MeasureAdvance(val, labelTf) + 44.0f, 104.0f, 300.0f);
@@ -21593,11 +21889,9 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                 mediaPlaying ? L"Pause media" : L"Play media");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (g_pinnedExpanded.load() ? MF_CHECKED : 0), 2, L"Pin expanded");
-    const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
-                          ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
-                          : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+    const int activeExpandOnHover = GetSettingsCopy().expandOnHover ? 1 : 0;
     AppendMenuW(menu, MF_STRING | (activeExpandOnHover ? MF_CHECKED : 0), 11, L"Expand on Hover");
-    AppendMenuW(menu, MF_STRING | (Wh_GetIntValue(L"CollapsedLyrics", 0) ? MF_CHECKED : 0), 13,
+    AppendMenuW(menu, MF_STRING | (GetSettingsCopy().collapsedLyrics ? MF_CHECKED : 0), 13,
                 L"Lyrics on collapsed island");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 45, L"Island settings");
@@ -21669,9 +21963,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             break;
         }
         case 11: {
-            const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
-                                  ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
-                                  : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+            const int activeExpandOnHover = GetSettingsCopy().expandOnHover ? 1 : 0;
             Wh_SetIntValue(L"ExpandOnHoverOverride", activeExpandOnHover ? 0 : 1);
             const bool wasPinned11 = g_pinnedExpanded.load();
             LoadSettings();
@@ -21681,7 +21973,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             break;
         }
         case 13: {
-            Wh_SetIntValue(L"CollapsedLyrics", Wh_GetIntValue(L"CollapsedLyrics", 0) ? 0 : 1);
+            Wh_SetIntValue(L"CollapsedLyrics", GetSettingsCopy().collapsedLyrics ? 0 : 1);
             const bool wasPinned13 = g_pinnedExpanded.load();
             LoadSettings();
             g_pinnedExpanded.store(wasPinned13);
@@ -26512,11 +26804,46 @@ class Renderer {
                 DrawPlayPauseIcon(btnC, 1.0f, 0.0f, btnD / 40.0f, glyph);
                 playMorph_ = savedMorph;
             }
-        } else if (ID2D1SolidColorBrush* gb = AcquireBrush(
-                WithAlpha(material_.textTertiary, 0.45f * settingsOpacity_))) {
-            // No app configured: the disc would be a dead control, so the same
-            // slot shows the music note instead.
-            DrawDockIcon(btnC, btnD * 0.62f, 1, gb);
+        } else {
+            // No app configured: same white disc slot as Play-from, with the
+            // real SymPlus glyph instead of the play triangle; title/sub stack
+            // left, centred on the disc. Clicking the disc opens settings.
+            const float discA =
+                (g_hoveredEmptyPlay.load(std::memory_order_relaxed) ? 1.0f : 0.95f) *
+                settingsOpacity_;
+            if (ID2D1SolidColorBrush* disc = AcquireBrush(
+                    WithAlpha(D2D1::ColorF(1.0f, 1.0f, 1.0f), discA))) {
+                target_->FillEllipse(D2D1::Ellipse(btnC, btnD * 0.5f, btnD * 0.5f), disc);
+            }
+            const D2D1_COLOR_F ink = D2D1::ColorF(0.05f, 0.05f, 0.06f, 1.0f);
+            if (ID2D1SolidColorBrush* glyph =
+                    AcquireBrush(WithAlpha(ink, settingsOpacity_))) {
+                DrawSymbol(btnC, btnD * 0.58f, SymPlus, glyph);
+            }
+            auto drawLeft = [&](IDWriteTextFormat* tf, const wchar_t* str,
+                                const D2D1_RECT_F& box, D2D1_COLOR_F col) {
+                if (!tf) return;
+                if (ID2D1SolidColorBrush* b = AcquireBrush(col)) {
+                    const DWRITE_TEXT_ALIGNMENT oldAlign = tf->GetTextAlignment();
+                    const DWRITE_PARAGRAPH_ALIGNMENT oldPara = tf->GetParagraphAlignment();
+                    tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    const std::wstring text = Loc(str);
+                    target_->DrawTextW(text.c_str(), static_cast<UINT32>(text.size()),
+                                       tf, box, b, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    tf->SetTextAlignment(oldAlign);
+                    tf->SetParagraphAlignment(oldPara);
+                }
+            };
+            const float txL = geom.caption.left;
+            const float txR = geom.pill.right;
+            drawLeft(emptyFieldFormat_ ? emptyFieldFormat_.Get() : textFormat_.Get(),
+                     L"Play a song",
+                     D2D1::RectF(txL, btnC.y - 25.0f, txR, btnC.y + 3.0f),
+                     D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.97f * settingsOpacity_));
+            drawLeft(textFormat_.Get(), L"Add a music app for quick launch",
+                     D2D1::RectF(txL, btnC.y + 5.0f, txR, btnC.y + 23.0f),
+                     D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.62f * settingsOpacity_));
         }
 
         const size_t menuCount = std::min<size_t>(apps.size(), kSetApplistMax);
@@ -27034,19 +27361,20 @@ class Renderer {
             footer = {refresh, -1, false};
             hasFooter = true;
         } else if (g_chatMenu == 2) {
-            const std::vector<std::wstring> efforts =
-                ChatSplitEfforts(ChatReasoningEfforts(settings));
-            static const wchar_t* kLadder[2] = {L"Off", L"On"};
+            const ChatModelEntry entry = ChatCatalogEntryFor(settings);
+            const std::vector<std::wstring> efforts = ChatSplitEfforts(entry.efforts);
             const int steps = std::max(1, ChatThinkingSteps(settings));
             const int level = ChatThinkingLevel(settings);
             for (int i = 0; i < steps; ++i) {
                 std::wstring label;
                 if (efforts.empty()) {
-                    label = Loc(kLadder[std::min(1, i)]);
-                } else if (i == 0) {
-                    label = Loc(L"Off");   // advertised lists start at "low"
+                    label = Loc(L"Off");
+                } else if (!entry.mandatory && i == 0) {
+                    label = Loc(L"Off");
                 } else {
-                    label = ChatEffortLabel(efforts[static_cast<size_t>(i - 1)]);
+                    const size_t idx = entry.mandatory ? static_cast<size_t>(i)
+                                                       : static_cast<size_t>(i - 1);
+                    label = ChatEffortLabel(efforts[std::min(idx, efforts.size() - 1)]);
                 }
                 entries.push_back({label, i, i == level});
             }
@@ -27509,6 +27837,14 @@ class Renderer {
             D2D1::RectF(areaLeft - 2.0f, area.top, areaRight + 2.0f, area.bottom),
             D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
+        // While the user is wheel-scrolling, bubbles follow the scroll 1:1.
+        // The springs are underdamped (zeta 0.86): chasing a target that moves
+        // every notch made them overshoot -- the chat jumping up/down while
+        // scrolling. Springs still animate layout changes (new turns, resize).
+        const bool scrollMoved =
+            std::fabs(g_chatUi.scroll - chatLastScroll_) > 0.01f;
+        chatLastScroll_ = g_chatUi.scroll;
+
         float y = area.bottom + g_chatUi.scroll - contentH;
         for (size_t k = 0; k < vis.size(); ++k) {
             y += gapBefore(k);
@@ -27528,7 +27864,7 @@ class Renderer {
             // on every token batch, and a spring on its top edge would make the words
             // slide around while they arrive. Everything above it still springs.
             const bool growing = !turn.user && g_chatUi.streaming && vis[k] + 1 == n;
-            if (growing) {
+            if (growing || scrollMoved) {
                 turn.animY = y;
                 turn.animV = 0.0f;
             } else if (dt > 0.0f) {
@@ -27602,9 +27938,18 @@ class Renderer {
             }
 
             if (b.layout) {
-                g_chatBubbleHits.push_back(ChatBubbleHit{
-                    vis[k], box, box.left + ChatBubble::kPadX,
-                    box.top + ChatBubble::kPadY, b.layout.Get(), b.plainText});
+                // Publish only the visible slice: a partially scrolled bubble
+                // otherwise extends above the pane into the header band, and
+                // its selection drag (button-down) eats header clicks there --
+                // fresh sessions worked, scrolled ones needed multiple hits.
+                const D2D1_RECT_F hitBox = D2D1::RectF(
+                    std::max(box.left, areaLeft), std::max(box.top, area.top),
+                    std::min(box.right, areaRight), std::min(box.bottom, area.bottom));
+                if (hitBox.right > hitBox.left && hitBox.bottom > hitBox.top) {
+                    g_chatBubbleHits.push_back(ChatBubbleHit{
+                        vis[k], hitBox, box.left + ChatBubble::kPadX,
+                        box.top + ChatBubble::kPadY, b.layout.Get(), b.plainText});
+                }
             }
             if (b.layout) {
                 const float textAlpha =
@@ -27786,9 +28131,7 @@ class Renderer {
             const float keysX = L + padX;
             const float modelX = rect.right - padX - modelW;
             const float keysW = std::max(24.0f, modelX - 10.0f - keysX);
-            const std::wstring keysText =
-                g_chatUi.streaming ? Loc(L"Esc stops")
-                                   : Loc(L"Esc closes  \u00b7  Tab opens");
+            const std::wstring keysText = Loc(L"Esc closes  \u00b7  Tab opens");
 
             tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
             tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -28172,7 +28515,7 @@ class Renderer {
                 }
             } else {
             if (ID2D1SolidColorBrush* glyph = AcquireBrush(
-                    WithAlpha(material_.textTertiary, 0.85f * settingsOpacity_))) {
+                    WithAlpha(D2D1::ColorF(1.0f, 1.0f, 1.0f), settingsOpacity_))) {
                 DrawDockIcon(D2D1::Point2F(midX, cy - 12.0f), 22.0f, 6, glyph);
             }
             if (IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get()) {
@@ -28232,7 +28575,7 @@ class Renderer {
         // header pills used to fill). This is where the model name belongs --
         // not printed under every bubble.
         if (IDWriteTextFormat* tf = chatMetaFormat_.Get()) {
-            const std::wstring hint = Loc(L"Enter sends  \u00b7  Esc closes");
+            const std::wstring hint = Loc(L"Enter sends");
             const float hintTop = T + f.hintTop;
             const std::wstring model = ChatModelLabel(settings);
             const bool local = ChatEndpointIsLocal(settings.lookupBaseUrl);
@@ -28250,8 +28593,12 @@ class Renderer {
             const float thinkW = MeasureAdvance(thinking, tf) + kChipPad;
             const float modelW = MeasureAdvance(modelLabel, tf) + kChipPad;
             const float thinkRight = field.right;
-            const float thinkLeft = std::max(field.left + 60.0f, thinkRight - thinkW);
-            const float modelRight = thinkLeft - kChipGap;
+            // No advertised efforts -> no thinking chip (nothing to pick,
+            // and Off/On would only fake a parameter never sent).
+            const bool showThink = ChatThinkingSteps(settings) > 1;
+            const float thinkLeft =
+                showThink ? std::max(field.left + 60.0f, thinkRight - thinkW) : thinkRight;
+            const float modelRight = showThink ? thinkLeft - kChipGap : field.right;
             const float modelLeft = std::max(field.left + 60.0f, modelRight - modelW);
             const D2D1_RECT_F thinkRect =
                 D2D1::RectF(thinkLeft, chipTop, thinkRight, chipTop + kChipH);
@@ -28270,17 +28617,17 @@ class Renderer {
             tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
             tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
             DrawChatChip(modelRect, modelLabel, g_chatMenu == 1, 1);
-            DrawChatChip(thinkRect, thinking, g_chatMenu == 2, 2);
+            if (showThink) DrawChatChip(thinkRect, thinking, g_chatMenu == 2, 2);
 
             // Same card-relative rule as the header buttons above.
             g_chatChipModelRect = ChatHitRect(modelRect, rect);
-            g_chatChipThinkRect = ChatHitRect(thinkRect, rect);
+            g_chatChipThinkRect = showThink ? ChatHitRect(thinkRect, rect) : D2D1_RECT_F{};
 
             // The dropdown paints last so it sits over everything else, and
             // right-aligned to the chip that opened it.
             if (g_chatMenu == 1) {
                 DrawChatMenu(rect, modelRect.right, modelRect.top, settings);
-            } else if (g_chatMenu == 2) {
+            } else if (g_chatMenu == 2 && showThink) {
                 DrawChatMenu(rect, thinkRect.right, thinkRect.top, settings);
             }
         }
@@ -32195,24 +32542,6 @@ class Renderer {
     }
 
 
-    void DrawCountdownProgress(float left, float right, float bottom, float progress) {
-        if (!SettingsSnap()->statusCountdownProgress) return;
-        const float h = 2.5f;
-        D2D1_RECT_F track = D2D1::RectF(left, bottom - h, right, bottom);
-        if (ID2D1SolidColorBrush* trackBrush =
-                AcquireBrush(D2D1::ColorF(1, 1, 1, 0.08f))) {
-            target_->FillRoundedRectangle(D2D1::RoundedRect(track, 1.25f, 1.25f), trackBrush);
-        }
-        D2D1_RECT_F fill = D2D1::RectF(track.left, track.top,
-                                       track.left + (track.right - track.left) * Clamp(progress, 0.0f, 1.0f),
-                                       track.bottom);
-        // White, not the accent: the line only says how long is left.
-        if (ID2D1SolidColorBrush* fillBrush =
-                AcquireBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.90f))) {
-            target_->FillRoundedRectangle(D2D1::RoundedRect(fill, 1.25f, 1.25f), fillBrush);
-        }
-    }
-
     void DrawClipboard(const SharedState& state, D2D1_RECT_F rect) {
         if (rect.bottom - rect.top < 40.0f || rect.right - rect.left < 100.0f) return;
         const double now = NowSeconds();  // marquee timing below
@@ -32248,9 +32577,6 @@ class Renderer {
     void DrawNotification(const SharedState& state, D2D1_RECT_F rect) {
         if (rect.bottom - rect.top < 48.0f || rect.right - rect.left < 120.0f) return;
         const double now = NowSeconds();
-        const float ttl = 4.0f;
-        const float remaining = Clamp(static_cast<float>(state.notification.expiresAt - now), 0.0f, ttl);
-        const float progress = remaining / ttl;
 
         const float cy = (rect.top + rect.bottom) * 0.5f;
         const StatusBadge statusBadge = MakeStatusBadge(rect);
@@ -32268,7 +32594,6 @@ class Renderer {
                         marqueeNotificationCache_);
         textBrush_->SetOpacity(0.90f);
 
-        DrawCountdownProgress(tx, rect.right - Ios::kBadgeInset, rect.bottom - 6.0f, progress);
         mutedBrush_->SetOpacity(0.50f);
     }
 
@@ -32386,10 +32711,6 @@ class Renderer {
         DrawAlertIconInBadge(statusBadge, 8);
 
         const float tx = statusBadge.textX;
-        const double now = NowSeconds();
-        const float ttl = 3.0f;
-        const float remaining = Clamp(static_cast<float>(state.device.expiresAt - now), 0.0f, ttl);
-        const float progress = remaining / ttl;
 
         const std::wstring deviceName = state.device.deviceName.empty()
             ? (state.device.isBluetoothLike ? std::wstring(L"Bluetooth") : std::wstring(L"USB Device"))
@@ -32403,7 +32724,6 @@ class Renderer {
                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
         textBrush_->SetOpacity(0.90f);
 
-        DrawCountdownProgress(tx, rect.right - Ios::kBadgeInset, rect.bottom - 6.0f, progress);
         mutedBrush_->SetOpacity(0.58f);
     }
 
@@ -32435,21 +32755,12 @@ class Renderer {
                                statusRect, mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
 
-        const double now = NowSeconds();
-        const float ttl = 3.0f;
-        const float remaining = Clamp(static_cast<float>(state.doNotDisturb.expiresAt - now), 0.0f, ttl);
-        const float progress = remaining / ttl;
-        DrawCountdownProgress(tx, rect.right - Ios::kBadgeInset, rect.bottom - 4.0f, progress);
         mutedBrush_->SetOpacity(0.58f);
         textBrush_->SetOpacity(0.90f);
     }
 
     void DrawBluetoothDevice(const SharedState& state, D2D1_RECT_F rect) {
         if (rect.bottom - rect.top < 24.0f || rect.right - rect.left < 140.0f) return;
-        const double now = NowSeconds();
-        const float ttl = 4.0f;
-        const float remaining = Clamp(static_cast<float>(state.bluetoothDevice.expiresAt - now), 0.0f, ttl);
-        const float progress = remaining / ttl;
 
         const bool connected = state.bluetoothDevice.connected;
         const int battery = state.bluetoothDevice.batteryPercent;
@@ -32460,7 +32771,6 @@ class Renderer {
         DrawAlertIconInBadge(statusBadge, 9);
 
         const float tx = statusBadge.textX;
-        const bool showBar = SettingsSnap()->statusCountdownProgress;
         const float rightEdge = hasBattery ? rect.right - Ios::kBadgeInset - 46.0f : rect.right - Ios::kBadgeInset;
 
         textBrush_->SetOpacity(0.95f);
@@ -32482,7 +32792,7 @@ class Renderer {
             const float nubW = 1.6f;
             const float totalW = bw + nubW;
             const float batLeft = colCenter - totalW * 0.5f;
-            const float batY = showBar ? cy - 10.0f : cy - 9.0f;
+            const float batY = cy - 9.0f;
 
             D2D1_RECT_F batRect = D2D1::RectF(batLeft, batY - bh * 0.5f,
                                               batLeft + bw, batY + bh * 0.5f);
@@ -32503,9 +32813,7 @@ class Renderer {
 
             wchar_t pctBuf[16] = {};
             swprintf_s(pctBuf, L"%d%%", battery);
-            D2D1_RECT_F pctRect = showBar
-                ? D2D1::RectF(colCenter - 25.0f, cy - 2.0f, colCenter + 25.0f, cy + 14.0f)
-                : D2D1::RectF(colCenter - 25.0f, cy - 1.0f, colCenter + 25.0f, cy + 15.0f);
+            D2D1_RECT_F pctRect = D2D1::RectF(colCenter - 25.0f, cy - 1.0f, colCenter + 25.0f, cy + 15.0f);
             textBrush_->SetOpacity(0.85f);
             if (smallTextFormat_) {
                 smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -32515,7 +32823,6 @@ class Renderer {
             }
         }
 
-        DrawCountdownProgress(tx, rect.right - Ios::kBadgeInset, rect.bottom - 6.0f, progress);
         mutedBrush_->SetOpacity(0.58f);
         textBrush_->SetOpacity(0.90f);
     }
@@ -33388,6 +33695,7 @@ class Renderer {
     double paintAnimUntil_ = -1.0;
     std::vector<ChatBubbleCache> chatBubbles_;
     double chatThreadLastNow_ = 0.0;   // dt for the bubble springs
+    float chatLastScroll_ = -1e9f;      // scroll value last frame (snap bubbles while it moves)
     unsigned chatBubbleRev_ = 0;
     float chatBubbleWrapW_ = 0.0f;
     ComPtr<ID2D1Bitmap> artBitmap_;
@@ -34792,10 +35100,21 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             break;
 
+        case WM_MOUSEACTIVATE:
+            // Clicks must never be eaten for activation: keyboard focus is
+            // taken programmatically by the grab syncs (chat/timer), and a
+            // first-click activation eat reads as dead controls (model and
+            // thinking chips, header buttons) plus Esc landing in the app below.
+            return MA_NOACTIVATE;
+
         case WM_LBUTTONDOWN:
             {
                 int xPos = GET_X_LPARAM(lParam);
                 int yPos = GET_Y_LPARAM(lParam);
+
+                // Any press on the island is an explicit reopen: release the
+                // Esc latch so hover/click expansion works from here on.
+                g_escCollapseLatch.store(false, std::memory_order_relaxed);
 
                 // During a tab transition (~0.3s) surfaces paint under
                 // slide/scale transforms while hit geometry is published
@@ -35053,8 +35372,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // playing).
                 bool onPlay = false;
                 int onChip = -1;
-                if (!mediaActive && ExpandedTabIdAt(*SettingsSnap(), currentTab) == 1 &&
-                    !SettingsSnap()->mediaLaunchCommand.empty()) {
+                if (!mediaActive && ExpandedTabIdAt(*SettingsSnap(), currentTab) == 1) {
                     const EmptyPlayerHit hit = EmptyPlayerHitTest(xPos, yPos);
                     onPlay = hit.button;
                     onChip = g_homeAppMenuOpen.load(std::memory_order_relaxed) ? hit.chip : -1;
@@ -35437,6 +35755,41 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         // owns this tab and the media gate below handles it).
                         if (!mediaActive && SettingsSnap()->media) {
                             const EmptyPlayerHit hit = EmptyPlayerHitTest(xPos, yPos);
+                            if (hit.button && SettingsSnap()->mediaLaunchCommand.empty()) {
+                                // "Add App": island settings at Media & Lyrics (same
+                                // category order as kCatLabels), scrolled to the
+                                // Music app row so adding is the next tap.
+                                g_settingsWindow.Show();
+                                g_setCategory = 3;
+                                SetMenuClose();
+                                g_setSearchText.clear();
+                                g_setSearchLive.clear();
+                                g_setSearchEditing = false;
+                                g_setEdit = SettingsEditState{};
+                                RebuildSetVirtualRows(g_setCategory);
+                                int launchDef = -1;
+                                for (int i = 0; i < static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0])); ++i) {
+                                    if (kSetRows[i].setKey &&
+                                        wcscmp(kSetRows[i].setKey, L"Set.Modules.LaunchCommand") == 0) {
+                                        launchDef = i;
+                                        break;
+                                    }
+                                }
+                                if (launchDef >= 0) {
+                                    for (int k = 0; k < g_setVRowCount; ++k) {
+                                        if (g_setVRows[k].def == launchDef &&
+                                            g_setVRows[k].sub == -1) {
+                                            const float rh = SettingsUiLayout::kRowH +
+                                                             SettingsUiLayout::kRowGap;
+                                            g_setScroll[g_setCategory] =
+                                                std::max(0, static_cast<int>(k * rh) - 40);
+                                            break;
+                                        }
+                                    }
+                                }
+                                g_layoutDirty = true;
+                                return 0;
+                            }
                             if (hit.chip >= 0) {
                                 g_homeSelectedApp.store(hit.chip, std::memory_order_relaxed);
                                 g_homeAppMenuOpen.store(false, std::memory_order_relaxed);
@@ -35616,6 +35969,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (tabId == 6) {
                     // Chat: the wheel scrolls the transcript, not the tabs.
                     if (HandleChatWheel(wpt.x, wpt.y, delta)) return 0;
+                    // Pointer over the chat surface but outside the transcript
+                    // band (header/composer/dock): the wheel belongs to nobody
+                    // here. Swallow it instead of falling through to the tab
+                    // switcher, whose carousel read as the chat jumping while
+                    // scrolling. The collapsed pill keeps the normal tab wheel.
+                    if (ChatTabIsOpen()) return 0;
                 } else if (tabId == 1) {
                     const bool lyricsView = g_immersiveMixPub.load(std::memory_order_relaxed) > 0.5f ||
                                             SettingsSnap()->mediaTabLyrics;
@@ -36524,6 +36883,15 @@ DWORD WINAPI RenderThreadProc(void*) {
                                (SettingsSnap()->expandOnHover ? hoverHeld
                                                          : (hoverHeld && g_clickExpanded.load()));
 
+        if (g_escCollapseLatch.load(std::memory_order_relaxed)) {
+            // Esc means close it for good: hover alone (even leave + return)
+            // must not reopen. Only an explicit open releases the latch.
+            if (pinned || chatOpen || g_clickExpanded.load(std::memory_order_relaxed)) {
+                g_escCollapseLatch.store(false, std::memory_order_relaxed);
+            } else {
+                isHoverExpanded = false;
+            }
+        }
         if (ghostSuppressExpand) isHoverExpanded = false;
         if (currentlyHidden && !SettingsSnap()->unhideOnHover) {
             isHoverExpanded = false;
@@ -36997,29 +37365,20 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         // Transient alert pills. All expire within a few seconds, so treating them as
         // continuous cannot run away.
-        //
-        // Device, Bluetooth and Do Not Disturb are here only when the countdown bar
-        // is switched on, since that bar is the one thing on them that moves.
         const auto isTransientPill = [](IslandKind kind) {
             return kind == IslandKind::BatteryLow || kind == IslandKind::Clipboard ||
-                   kind == IslandKind::Notification;
+                   kind == IslandKind::Notification || kind == IslandKind::Device ||
+                   kind == IslandKind::Bluetooth || kind == IslandKind::DoNotDisturb;
         };
-        const auto hasCountdownBar = [](IslandKind kind) {
-            return kind == IslandKind::Device || kind == IslandKind::Bluetooth ||
-                   kind == IslandKind::DoNotDisturb;
-        };
-        const bool countdownBarsOn = SettingsSnap()->statusCountdownProgress;
 
         const bool continuousAnimation =
             mediaAnimating || isTransientPill(primary.kind) ||
-            (secondary && isTransientPill(secondary->kind)) ||
-            (countdownBarsOn && (hasCountdownBar(primary.kind) ||
-                                 (secondary && hasCountdownBar(secondary->kind))));
+            (secondary && isTransientPill(secondary->kind));
         if (continuousAnimation) {
             // Perf gate: skip the forced frame while the visual state
             // is unchanged (quiet passage, paused-but-hovered). The
             // 16ms idle poll rechecks and renders the moment anything
-            // moves. Never gated: transient/countdown pills, spring
+            // moves. Never gated: transient pills, spring
             // motion, paint-time anims, long-title marquees.
             const bool sprMoving =
                 std::fabs(widthSpring.value - widthSpring.target) > 0.5f ||
@@ -37030,8 +37389,6 @@ DWORD WINAPI RenderThreadProc(void*) {
                 mediaAnimating && !sprMoving && now >= renderer.PaintAnimUntil() &&
                 !isTransientPill(primary.kind) &&
                 !(secondary && isTransientPill(secondary->kind)) &&
-                !(countdownBarsOn && (hasCountdownBar(primary.kind) ||
-                                      (secondary && hasCountdownBar(secondary->kind)))) &&
                 !((isHoverExpanded || pinned) &&
                   (snapshot.media.title.size() + snapshot.media.artist.size() > 40));
             bool quiet = false;
@@ -37487,6 +37844,86 @@ void StopThreads() {
 std::map<std::wstring, std::wstring> g_baseSnap;  // Set.* key -> editor value fingerprint
 bool g_baseSnapReady = false;
 
+// Settings mirror in mod storage: backup of every tracked override's last
+// effective state, so popup choices survive a reinstall (which wipes the
+// Windhawk value store) without writing Windhawk's own settings storage.
+// AI keys are excluded: ai-settings.txt already backs them up.
+std::map<std::wstring, std::wstring> g_setMirror;
+bool g_setMirrorLoaded = false;
+bool g_setMirrorDirty = false;
+std::mutex g_setMirrorMutex;
+
+void EnsureSettingsMirrorLoadedLocked() {
+    if (g_setMirrorLoaded) return;
+    g_setMirrorLoaded = true;
+    const std::wstring& dir = LyricsCache::CacheDir(false);
+    if (dir.empty()) return;
+    std::string data;
+    if (!LyricsCache::ReadFileToString(dir + L"\\settings-mirror.txt", data, 1024 * 1024)) return;
+    size_t start = 0;
+    while (start < data.size()) {
+        const size_t nl = data.find('\n', start);
+        const std::string line = data.substr(start, (nl == std::string::npos ? data.size() : nl) - start);
+        const size_t tab = line.find('\t');
+        if (tab != std::string::npos && tab > 0) {
+            const std::wstring k = LyricsCache::Utf8ToWide(line.substr(0, tab));
+            if (!IsAiSettingsKey(k.c_str())) {
+                g_setMirror[k] = LyricsCache::Utf8ToWide(line.substr(tab + 1));
+            }
+        }
+        if (nl == std::string::npos) break;
+        start = nl + 1;
+    }
+}
+
+bool SettingsMirrorGet(const wchar_t* key, std::wstring& out) {
+    if (!key || IsAiSettingsKey(key)) return false;
+    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
+    EnsureSettingsMirrorLoadedLocked();
+    const auto it = g_setMirror.find(key);
+    if (it == g_setMirror.end()) return false;
+    out = it->second;
+    return true;
+}
+
+void SettingsMirrorPut(const wchar_t* key, const std::wstring& value) {
+    if (!key || IsAiSettingsKey(key)) return;
+    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
+    EnsureSettingsMirrorLoadedLocked();
+    const auto it = g_setMirror.find(key);
+    if (it != g_setMirror.end() && it->second == value) return;
+    g_setMirror[key] = value;
+    g_setMirrorDirty = true;
+}
+
+void SettingsMirrorErase(const wchar_t* key) {
+    if (!key || IsAiSettingsKey(key)) return;
+    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
+    EnsureSettingsMirrorLoadedLocked();
+    if (g_setMirror.erase(key) > 0) g_setMirrorDirty = true;
+}
+
+void FlushSettingsMirrorIfDirty() {
+    std::map<std::wstring, std::wstring> copy;
+    {
+        std::lock_guard<std::mutex> lock(g_setMirrorMutex);
+        if (!g_setMirrorDirty) return;
+        copy = g_setMirror;
+        g_setMirrorDirty = false;
+    }
+    const std::wstring& dir = LyricsCache::CacheDir(true);
+    if (dir.empty()) return;
+    std::string data;
+    for (const auto& [k, v] : copy) {
+        std::wstring clean = v;
+        for (wchar_t& ch : clean) {
+            if (ch == L'\r' || ch == L'\n' || ch == L'\t') ch = L' ';
+        }
+        data += LyricsCache::WideToUtf8(k) + "\t" + LyricsCache::WideToUtf8(clean) + "\n";
+    }
+    LyricsCache::WriteFileAtomic(dir + L"\\settings-mirror.txt", data);
+}
+
 // Editor (base) key an override shadows. Set.<Section>.<Name> strips the
 // prefix; the two pre-scheme toggle keys map to their YAML names so editor
 // changes to them also win over the legacy override (fingerprint delete).
@@ -37510,6 +37947,15 @@ std::wstring BaseFingerprint(const wchar_t* setKey) {
            GetStringSettingCopy(base.c_str());
 }
 
+bool SettingsMirrorEditorChanged(const wchar_t* key) {
+    if (!key || !g_baseSnapReady) return false;
+    const auto it = g_baseSnap.find(key);
+    // Not snapshot-tracked: no island writer exists for this key, so the
+    // editor value stays authoritative and the mirror never shadows it.
+    if (it == g_baseSnap.end()) return true;
+    return it->second != BaseFingerprint(key);
+}
+
 void SnapshotBaseValues() {
     const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
     g_baseSnap.clear();
@@ -37521,67 +37967,6 @@ void SnapshotBaseValues() {
     g_baseSnapReady = true;
 }
 
-// Write-through sync: popup edits live only in the mod's override value
-// store, which the Windhawk editor never reads (and a reinstall wipes).
-// Mirror every tracked override into the editor's own Settings registry
-// values, typed by row kind (matching the YAML types), so both panels
-// show one truth and popup values survive reinstalls. Editor-originated
-// changes already deleted their overrides in ClearChangedOverrides
-// before the LoadSettings that calls this, so committed editor values
-// are never overwritten from here.
-void SyncOverridesToEditorSettings() {
-    const std::wstring sub =
-        L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
-    HKEY h = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, sub.c_str(), 0,
-                      KEY_SET_VALUE | KEY_QUERY_VALUE, &h) != ERROR_SUCCESS) {
-        return;  // overrides + mirrors still carry the values
-    }
-    const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
-    for (int i = 0; i < count; ++i) {
-        const SetRowDef& def = kSetRows[i];
-        if (!IsTrackedOverrideKey(def.setKey)) continue;
-        if (IsAiSettingsKey(def.setKey)) continue;  // mirror-backed, no editor row
-        const std::wstring base = BaseNameForOverride(def.setKey);
-        const bool wantString =
-            def.kind == SET_FIELD || def.kind == SET_APPLIST ||
-            def.kind == SET_TABLIST || def.kind == SET_SEGMENTED ||
-            def.kind == SET_CHOICE ||
-            (def.kind == SET_SLIDER && def.scale == 0.0f);
-        if (wantString) {
-            wchar_t buf[4096] = {};
-            const DWORD got = Wh_GetStringValue(def.setKey, buf, 4096);
-            if (got == 0 || got >= 4096 || !buf[0]) continue;  // absent, empty, or too long to sync safely
-            const DWORD bytes = static_cast<DWORD>((wcslen(buf) + 1) * sizeof(wchar_t));
-            DWORD type = 0;
-            BYTE cur[4104] = {};
-            DWORD curBytes = sizeof(cur);
-            const bool same = RegQueryValueExW(h, base.c_str(), nullptr, &type, cur, &curBytes) == ERROR_SUCCESS &&
-                              type == REG_SZ && curBytes == bytes &&
-                              memcmp(cur, buf, bytes) == 0;
-            if (!same) {
-                RegSetValueExW(h, base.c_str(), 0, REG_SZ,
-                               reinterpret_cast<const BYTE*>(buf), bytes);
-            }
-        } else {
-            const int v = Wh_GetIntValue(def.setKey, kSetUnset);
-            if (v == kSetUnset) continue;
-            DWORD cur = 0;
-            DWORD curBytes = sizeof(cur);
-            DWORD type = 0;
-            const bool same = RegQueryValueExW(h, base.c_str(), nullptr, &type,
-                                               reinterpret_cast<BYTE*>(&cur), &curBytes) == ERROR_SUCCESS &&
-                              type == REG_DWORD && curBytes == sizeof(DWORD) &&
-                              cur == static_cast<DWORD>(v);
-            if (!same) {
-                const DWORD nv = static_cast<DWORD>(v);
-                RegSetValueExW(h, base.c_str(), 0, REG_DWORD,
-                               reinterpret_cast<const BYTE*>(&nv), sizeof(nv));
-            }
-        }
-    }
-    RegCloseKey(h);
-}
 
 }  // namespace
 
