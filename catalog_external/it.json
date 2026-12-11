@@ -879,6 +879,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/85269d41e711540f09df013fa19339640ce124a6/mods/enhanced-alt-f4.wh.cpp"
       }
     },
+    "ep-taskbar-soft-shadow": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796995332342,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796995332342,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "cloverprof",
+        "compilerOptions": "-lgdi32 -luser32 -lcomctl32",
+        "description": "Soft micro-shadow for readable taskbar text & white tray icons on bright wallpapers with ExplorerPatcher's Windows 10 taskbar",
+        "github": "https://github.com/cloverprof",
+        "homepage": "https://github.com/cloverprof/ep-taskbar-soft-shadow",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "ExplorerPatcher Taskbar Soft Shadow",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8599",
+      "source": {
+        "sha256": "ed873ae920ab24687c3023bf97b1eb7389601a64dc5bc0b4a80cad88761095e3",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bb215f6fca258d13c1b503f95b979ba0a7f2a655/mods/ep-taskbar-soft-shadow.wh.cpp"
+      }
+    },
     "everything-explorer-search": {
       "details": {
         "defaultSorting": 72,
@@ -1709,6 +1742,35 @@
       "source": {
         "sha256": "acc259b95ebe99bccc9e28de1a8438c1c4b51357286116d72f89b569ed49433c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
+      }
+    },
+    "peek-desktop": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796995332342,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796995332342,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Daboor",
+        "compilerOptions": "-lcomctl32 -lshell32 -ldwmapi",
+        "description": "Click empty desktop wallpaper to reveal your desktop, macOS Sonoma style. Icon clicks and drags don't trigger peek. A Windhawk port of Scott Hanselman's PeekDesktop.",
+        "github": "https://github.com/Daboor-14",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Peek Desktop",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8569",
+      "source": {
+        "sha256": "d177c822a9fac23831301b8f171ab8e07f1c39bdf83e5561c8e51c74a9d7683f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c8ad126cf23a23a1439146ae30bb609dfb2bbd34/mods/peek-desktop.wh.cpp"
       }
     },
     "pinyin-default-chinese-on-switch": {
