@@ -10,7 +10,7 @@
 // @homepage        https://github.com/cloverprof/ep-taskbar-soft-shadow
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -luxtheme -lgdi32 -luser32 -lcomctl32
+// @compilerOptions -lgdi32 -luser32 -lcomctl32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -18,21 +18,24 @@
 /*
 # ExplorerPatcher Taskbar Soft Shadow
 
-Adds a subtle dilated Gaussian micro-shadow behind taskbar text and white
+Adds a subtle dilated Gaussian micro-shadow behind light taskbar text and white
 monochrome system-tray glyphs when using
 [ExplorerPatcher](https://github.com/valinet/ExplorerPatcher)'s Windows 10
 taskbar (`ep_taskbar`) on Windows 11 with a transparent taskbar (such as
 [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB) or this mod's
 optional built-in transparency mode).
 
+![Before and After](https://raw.githubusercontent.com/cloverprof/ep-taskbar-soft-shadow/main/assets/before-after.png)
+
 ## Features
 
 - **Readable on bright wallpapers, invisible on dark wallpapers**: Renders
-  taskbar text (including the live clock and window titles) and white
+  light taskbar text (including the live clock and window titles) and white
   monochrome tray icons onto isolated offscreen 32-bpp premultiplied DIBs,
   applies a 1px soft-octagon dilation, separable `[1, 2, 1]` Gaussian blur,
   and `+1px` vertical drop, and preserves 100% of interior foreground pixels
-  (`alpha == 255` untouched).
+  (`alpha == 255` untouched). Dark text (such as Windows light mode) is left
+  untouched.
 - **Smart monochrome icon filtering**: Shadows white monochrome tray glyphs
   (network, volume, battery, Action Center, tray overflow chevron `^`, and
   text-based IME indicators with ClearType subpixel fringe neutralization)
@@ -58,7 +61,7 @@ optional built-in transparency mode).
   $description:zh-CN: 选择需要添加柔化微阴影的任务栏元素范围。
   $options:
   - tray_and_text: Taskbar text + system tray icons (skip app icons)
-  - all: Taskbar text + system tray icons + taskbar app icons
+  - all: Taskbar text + system tray icons + white monochrome taskbar icons
   - text_only: Taskbar text only (clock & window titles)
   $options:zh-CN:
   - tray_and_text: 任务栏文字 + 右侧托盘纯白图标（跳过软件图标，推荐）
@@ -85,6 +88,8 @@ optional built-in transparency mode).
 #ifndef PSAPI_VERSION
 #define PSAPI_VERSION 2
 #endif
+
+#include <windhawk_utils.h>
 
 #include <windows.h>
 #include <commctrl.h>
@@ -163,11 +168,6 @@ using EndPaint_t = BOOL(WINAPI*)(HWND, const PAINTSTRUCT*);
 using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, void*);
 using LoadLibraryExW_t = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
 
-struct ImageListSlot {
-    HMODULE moduleHandle;
-    ImageList_DrawIndirect_t origFn;
-};
-
 struct BpFrame {
     HPAINTBUFFER handle;
     int8_t kind;  // +1 taskbar, -1 non-taskbar, 0 unknown
@@ -202,13 +202,17 @@ SetWindowCompositionAttribute_t g_setWcaOrig = nullptr;
 LoadLibraryExW_t g_loadLibraryExWOrig = nullptr;
 
 uint32_t g_imageListSlotCount = 0;
-ImageListSlot g_imageListSlots[kMaxImageListSlots]{};
+ImageList_DrawIndirect_t g_imageListOrigs[kMaxImageListSlots]{};
 
 std::atomic<int> g_shadowScope{static_cast<int>(ShadowScope::TrayAndText)};
 std::atomic<int> g_strength255{199};  // 78%
 std::atomic<int> g_blurPasses{1};
 std::atomic<bool> g_keepTransparent{false};
 std::atomic<bool> g_appliedTransparency{false};
+
+SRWLOCK g_accentLock = SRWLOCK_INIT;
+bool g_hasSavedAccent = false;
+ACCENT_POLICY g_savedAccent{};
 
 std::atomic<uintptr_t> g_epBase{0};
 std::atomic<uintptr_t> g_epEnd{0};
@@ -218,6 +222,12 @@ std::atomic<uintptr_t> g_thumbPaintStart{0};
 std::atomic<uintptr_t> g_thumbPaintEnd{0};
 std::atomic<uintptr_t> g_thumbOverlayStart{0};
 std::atomic<uintptr_t> g_thumbOverlayEnd{0};
+
+template <typename Fn>
+Fn ResolveProc(HMODULE hMod, PCSTR name) {
+    return reinterpret_cast<Fn>(
+        reinterpret_cast<void*>(GetProcAddress(hMod, name)));
+}
 
 ThreadState& GetTls() {
     thread_local ThreadState state{};
@@ -254,6 +264,11 @@ inline int ClampInt(int v, int lo, int hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
+}
+
+inline bool IsRtlDc(HDC hdc) {
+    DWORD layout = GetLayout(hdc);
+    return layout != GDI_ERROR && (layout & LAYOUT_RTL) != 0;
 }
 
 inline bool IsValidShadowIconSize(int w, int h) {
@@ -393,7 +408,7 @@ bool ClassifyDrawContext(HDC hdc, bool& outIsTaskList) {
     }
 
     ThreadState& ts = GetTls();
-    if (ts.bpDepth > 0) {
+    if (ts.bpDepth > 0 && ts.bpDepth <= kStackCap) {
         const BpFrame& top = ts.bpStack[ts.bpDepth - 1];
         if (top.kind != 0) {
             outIsTaskList = top.isTaskList;
@@ -401,7 +416,7 @@ bool ClassifyDrawContext(HDC hdc, bool& outIsTaskList) {
         }
     }
 
-    if (ts.paintDepth > 0) {
+    if (ts.paintDepth > 0 && ts.paintDepth <= kStackCap) {
         const PaintFrame& top = ts.paintStack[ts.paintDepth - 1];
         if (top.kind != 0) {
             outIsTaskList = top.isTaskList;
@@ -618,6 +633,27 @@ struct TempDib {
     ~TempDib() { Destroy(); }
 };
 
+bool IsLightTextGlyph(const uint32_t* px, int w, int h) {
+    if (!px || w <= 0 || h <= 0) return false;
+    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
+    int visible = 0;
+    int bright = 0;
+    for (size_t i = 0; i < n; ++i) {
+        uint32_t p = px[i];
+        int a = static_cast<int>(p >> 24);
+        if (a < 120) continue;
+        ++visible;
+        int r = static_cast<int>((p >> 16) & 0xFF);
+        int g = static_cast<int>((p >> 8) & 0xFF);
+        int b = static_cast<int>(p & 0xFF);
+        int lum = (r * 77 + g * 150 + b * 29 + 128) >> 8;
+        if (lum * 255 >= a * 128) {
+            ++bright;
+        }
+    }
+    return visible > 0 && bright * 2 >= visible;
+}
+
 bool IsWhiteMonochromeIcon(const uint32_t* px,
                            int stride,
                            int pad,
@@ -741,53 +777,22 @@ void ResolveIconSize(HICON hIcon,
     if (outH <= 0) outH = GetSystemMetrics(SM_CYSMICON);
 }
 
-BOOL BlitTrayDibUnclipped(HDC hdcDest,
-                          int x,
-                          int y,
-                          const TempDib& dib,
-                          bool isTaskList) {
+BOOL BlitShadowDib(HDC hdcDest, int x, int y, const TempDib& dib) {
     BLENDFUNCTION bf{};
     bf.BlendOp = AC_SRC_OVER;
     bf.SourceConstantAlpha = 255;
     bf.AlphaFormat = AC_SRC_ALPHA;
-
-    HWND hw = WindowFromDC(hdcDest);
-    bool canUnclip = !isTaskList && (!hw || !IsTrayTopLevelWindow(hw));
-    if (!canUnclip) {
-        return g_gdiAlphaBlendOrig(hdcDest, x, y, dib.width, dib.height,
-                                   dib.hdc, 0, 0, dib.width, dib.height, bf);
-    }
-
-    HRGN savedRgn = CreateRectRgn(0, 0, 0, 0);
-    int hasClip = savedRgn ? GetClipRgn(hdcDest, savedRgn) : -1;
-    if (hasClip == 1) {
-        SelectClipRgn(hdcDest, nullptr);
-    }
-
-    BOOL ok = g_gdiAlphaBlendOrig(hdcDest, x, y, dib.width, dib.height, dib.hdc,
-                                  0, 0, dib.width, dib.height, bf);
-
-    if (hasClip == 1) {
-        SelectClipRgn(hdcDest, savedRgn);
-    }
-    if (savedRgn) {
-        DeleteObject(savedRgn);
-    }
-    return ok;
+    return g_gdiAlphaBlendOrig(hdcDest, x, y, dib.width, dib.height, dib.hdc, 0,
+                               0, dib.width, dib.height, bf);
 }
 
 void LoadSettings() {
+    auto scopeStr = WindhawkUtils::StringSetting::make(L"shadowScope");
     int scope = static_cast<int>(ShadowScope::TrayAndText);
-    PCWSTR scopeStr = Wh_GetStringSetting(L"shadowScope");
-    if (scopeStr) {
-        if (wcscmp(scopeStr, L"all") == 0) {
-            scope = static_cast<int>(ShadowScope::All);
-        } else if (wcscmp(scopeStr, L"text_only") == 0) {
-            scope = static_cast<int>(ShadowScope::TextOnly);
-        } else {
-            scope = static_cast<int>(ShadowScope::TrayAndText);
-        }
-        Wh_FreeStringSetting(scopeStr);
+    if (wcscmp(scopeStr, L"all") == 0) {
+        scope = static_cast<int>(ShadowScope::All);
+    } else if (wcscmp(scopeStr, L"text_only") == 0) {
+        scope = static_cast<int>(ShadowScope::TextOnly);
     }
 
     int strength = ClampInt(Wh_GetIntSetting(L"shadowStrength"), 0, 100);
@@ -819,6 +824,30 @@ void ApplyTaskbarTransparencyToHwnd(HWND hWnd) {
     g_setWcaOrig(hWnd, &data);
 }
 
+void RestoreTaskbarAccentToHwnd(HWND hWnd) {
+    bool hasSaved = false;
+    ACCENT_POLICY saved{};
+    AcquireSRWLockShared(&g_accentLock);
+    hasSaved = g_hasSavedAccent;
+    if (hasSaved) {
+        saved = g_savedAccent;
+    }
+    ReleaseSRWLockShared(&g_accentLock);
+
+    if (hasSaved && g_setWcaOrig) {
+        WINDOWCOMPOSITIONATTRIBDATA data{};
+        data.Attrib = WCA_ACCENT_POLICY;
+        data.pvData = &saved;
+        data.cbData = sizeof(saved);
+        g_setWcaOrig(hWnd, &data);
+    } else {
+        SendMessageTimeoutW(hWnd, WM_THEMECHANGED, 0, 0, SMTO_ABORTIFHUNG, 200,
+                            nullptr);
+    }
+}
+
+// Flush cached system-tray icon bitmaps (e.g. Action Center and InputSwitch
+// IME indicators) so shadows appear or clear immediately on reload/unload.
 BOOL CALLBACK NotifyChildThemeChangedProc(HWND hChild, LPARAM) {
     SendMessageTimeoutW(hChild, WM_THEMECHANGED, 0, 0, SMTO_ABORTIFHUNG, 100,
                         nullptr);
@@ -836,8 +865,7 @@ BOOL CALLBACK RefreshTaskbarEnumProc(HWND hWnd, LPARAM lParam) {
 
         EnumChildWindows(hWnd, NotifyChildThemeChangedProc, 0);
         if (restoreTopTheme) {
-            SendMessageTimeoutW(hWnd, WM_THEMECHANGED, 0, 0, SMTO_ABORTIFHUNG,
-                                200, nullptr);
+            RestoreTaskbarAccentToHwnd(hWnd);
         }
         if (applyTrans) {
             ApplyTaskbarTransparencyToHwnd(hWnd);
@@ -881,10 +909,10 @@ HPAINTBUFFER WINAPI BeginBufferedPaint_Hook(HDC hdcTarget,
         } else {
             kind = -1;
         }
-    } else if (ts.bpDepth > 0) {
+    } else if (ts.bpDepth > 0 && ts.bpDepth <= kStackCap) {
         kind = ts.bpStack[ts.bpDepth - 1].kind;
         isTaskList = ts.bpStack[ts.bpDepth - 1].isTaskList;
-    } else if (ts.paintDepth > 0) {
+    } else if (ts.paintDepth > 0 && ts.paintDepth <= kStackCap) {
         kind = ts.paintStack[ts.paintDepth - 1].kind;
         isTaskList = ts.paintStack[ts.paintDepth - 1].isTaskList;
     } else if (!hdcTarget || GetObjectType(hdcTarget) == OBJ_DC) {
@@ -894,35 +922,7 @@ HPAINTBUFFER WINAPI BeginBufferedPaint_Hook(HDC hdcTarget,
         }
     }
 
-    RECT expandedRc{};
-    const RECT* actualRc = prcTarget;
-    if (hw && kind == 1 && !isTaskList && prcTarget) {
-        int reqW = prcTarget->right - prcTarget->left;
-        if (reqW >= 4 && reqW <= 36) {
-            RECT clientRc{};
-            RECT clipRc{};
-            int clipKind = GetClipBox(hdcTarget, &clipRc);
-            if (GetClientRect(hw, &clientRc) &&
-                (clientRc.right - clientRc.left) > reqW && clipKind != ERROR &&
-                (clipKind == NULLREGION ||
-                 (clipRc.left <= prcTarget->left - 4 &&
-                  clipRc.right >= prcTarget->right + 4))) {
-                expandedRc.left = prcTarget->left - 4;
-                if (expandedRc.left < clientRc.left) {
-                    expandedRc.left = clientRc.left;
-                }
-                expandedRc.top = prcTarget->top;
-                expandedRc.right = prcTarget->right + 4;
-                if (expandedRc.right > clientRc.right) {
-                    expandedRc.right = clientRc.right;
-                }
-                expandedRc.bottom = prcTarget->bottom;
-                actualRc = &expandedRc;
-            }
-        }
-    }
-
-    HPAINTBUFFER hbp = g_beginBufferedPaintOrig(hdcTarget, actualRc, dwFormat,
+    HPAINTBUFFER hbp = g_beginBufferedPaintOrig(hdcTarget, prcTarget, dwFormat,
                                                 pPaintParams, phdc);
     if (!hbp) return hbp;
 
@@ -999,7 +999,7 @@ HRESULT WINAPI DrawThemeTextEx_Hook(HTHEME hTheme,
     ThreadState& ts = GetTls();
     if (ts.inInternalDraw || ts.inEndBufferedPaint || !hdc || !pRect ||
         !pszText || cchText == 0 || (cchText < 0 && pszText[0] == L'\0') ||
-        !g_gdiAlphaBlendOrig) {
+        !g_gdiAlphaBlendOrig || IsRtlDc(hdc)) {
         return g_drawThemeTextExOrig(hTheme, hdc, iPartId, iStateId, pszText,
                                      cchText, dwTextFlags, pRect, pOptions);
     }
@@ -1050,26 +1050,26 @@ HRESULT WINAPI DrawThemeTextEx_Hook(HTHEME hTheme,
     RECT localRc{kPad, kPad, kPad + rcW, kPad + rcH};
 
     HRESULT hr = S_OK;
+    bool blitted = false;
     {
         IntScopeGuard drawGuard(ts.inInternalDraw);
         hr = g_drawThemeTextExOrig(hTheme, dib.hdc, iPartId, iStateId, pszText,
                                    cchText, dwTextFlags, &localRc, &opts);
-        if (SUCCEEDED(hr)) {
+        if (SUCCEEDED(hr) && IsLightTextGlyph(dib.bits, dib.width, dib.height)) {
             ApplyDilatedSoftShadow(dib.bits, dib.width, dib.height);
-            BLENDFUNCTION bf{};
-            bf.BlendOp = AC_SRC_OVER;
-            bf.SourceConstantAlpha = 255;
-            bf.AlphaFormat = AC_SRC_ALPHA;
-            g_gdiAlphaBlendOrig(hdc, pRect->left - kPad, pRect->top - kPad,
-                                dib.width, dib.height, dib.hdc, 0, 0, dib.width,
-                                dib.height, bf);
+            BlitShadowDib(hdc, pRect->left - kPad, pRect->top - kPad, dib);
+            blitted = true;
         }
     }
 
     if (oldFont) {
         SelectObject(dib.hdc, oldFont);
     }
-    return hr;
+    if (blitted) {
+        return hr;
+    }
+    return g_drawThemeTextExOrig(hTheme, hdc, iPartId, iStateId, pszText,
+                                 cchText, dwTextFlags, pRect, pOptions);
 }
 
 HRESULT WINAPI DrawThemeBackground_Hook(HTHEME hTheme,
@@ -1088,7 +1088,7 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME hTheme,
 
     ThreadState& ts = GetTls();
     if (ts.inInternalDraw || ts.inEndBufferedPaint || !hdc || !pRect ||
-        !g_gdiAlphaBlendOrig ||
+        !g_gdiAlphaBlendOrig || IsRtlDc(hdc) ||
         g_strength255.load(std::memory_order_relaxed) <= 0) {
         return g_drawThemeBackgroundOrig(hTheme, hdc, iPartId, iStateId, pRect,
                                          pClipRect);
@@ -1135,8 +1135,7 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME hTheme,
                 IsWhiteMonochromeIcon(dib.bits, dib.width, kPad, rcW, rcH)) {
                 NeutralizeClearTypeFringes(dib.bits, dib.width, dib.height);
                 ApplyDilatedSoftShadow(dib.bits, dib.width, dib.height);
-                BlitTrayDibUnclipped(hdc, pRect->left - kPad, pRect->top - kPad,
-                                     dib, isTaskList);
+                BlitShadowDib(hdc, pRect->left - kPad, pRect->top - kPad, dib);
                 return hr;
             }
         }
@@ -1147,14 +1146,13 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME hTheme,
 }
 
 BOOL OnImageListDrawIndirect(uint32_t slotIndex, IMAGELISTDRAWPARAMS* pimldp) {
-    auto orig = (slotIndex < g_imageListSlotCount)
-                    ? g_imageListSlots[slotIndex].origFn
-                    : nullptr;
+    auto orig =
+        (slotIndex < g_imageListSlotCount) ? g_imageListOrigs[slotIndex] : nullptr;
     if (!orig) return FALSE;
 
     ThreadState& ts = GetTls();
     if (ts.inInternalDraw || ts.inEndBufferedPaint || !pimldp ||
-        !pimldp->hdcDst || !g_gdiAlphaBlendOrig) {
+        !pimldp->hdcDst || !g_gdiAlphaBlendOrig || IsRtlDc(pimldp->hdcDst)) {
         return orig(pimldp);
     }
 
@@ -1203,8 +1201,8 @@ BOOL OnImageListDrawIndirect(uint32_t slotIndex, IMAGELISTDRAWPARAMS* pimldp) {
         if (ok && IsWhiteMonochromeIcon(dib.bits, dib.width, kPad, cx, cy)) {
             NeutralizeClearTypeFringes(dib.bits, dib.width, dib.height);
             ApplyDilatedSoftShadow(dib.bits, dib.width, dib.height);
-            return BlitTrayDibUnclipped(pimldp->hdcDst, pimldp->x - kPad,
-                                        pimldp->y - kPad, dib, isTaskList);
+            return BlitShadowDib(pimldp->hdcDst, pimldp->x - kPad,
+                                 pimldp->y - kPad, dib);
         }
     }
 
@@ -1227,7 +1225,7 @@ BOOL WINAPI DrawIconEx_Hook(HDC hdc,
                             UINT diFlags) {
     ThreadState& ts = GetTls();
     if (ts.inInternalDraw || ts.inEndBufferedPaint || !(diFlags & DI_IMAGE) ||
-        hbrFlickerFreeDraw || !hIcon || !g_gdiAlphaBlendOrig) {
+        hbrFlickerFreeDraw || !hIcon || !g_gdiAlphaBlendOrig || IsRtlDc(hdc)) {
         return g_drawIconExOrig(hdc, xLeft, yTop, hIcon, cxWidth, cyWidth,
                                 istepIfAniCur, hbrFlickerFreeDraw, diFlags);
     }
@@ -1261,8 +1259,7 @@ BOOL WINAPI DrawIconEx_Hook(HDC hdc,
             IsWhiteMonochromeIcon(dib.bits, dib.width, kPad, w, h)) {
             NeutralizeClearTypeFringes(dib.bits, dib.width, dib.height);
             ApplyDilatedSoftShadow(dib.bits, dib.width, dib.height);
-            return BlitTrayDibUnclipped(hdc, xLeft - kPad, yTop - kPad, dib,
-                                        isTaskList);
+            return BlitShadowDib(hdc, xLeft - kPad, yTop - kPad, dib);
         }
     }
 
@@ -1283,7 +1280,8 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC hdcDest,
                                BLENDFUNCTION ftn) {
     ThreadState& ts = GetTls();
     if (ts.inInternalDraw || ts.inEndBufferedPaint ||
-        !(ftn.AlphaFormat & AC_SRC_ALPHA) || ftn.SourceConstantAlpha == 0) {
+        !(ftn.AlphaFormat & AC_SRC_ALPHA) || ftn.SourceConstantAlpha == 0 ||
+        IsRtlDc(hdcDest)) {
         return g_gdiAlphaBlendOrig(hdcDest, xOriginDest, yOriginDest, wDest,
                                    hDest, hdcSrc, xOriginSrc, yOriginSrc, wSrc,
                                    hSrc, ftn);
@@ -1314,8 +1312,8 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC hdcDest,
                                         hDest)) {
             NeutralizeClearTypeFringes(dib.bits, dib.width, dib.height);
             ApplyDilatedSoftShadow(dib.bits, dib.width, dib.height);
-            return BlitTrayDibUnclipped(hdcDest, xOriginDest - kPad,
-                                        yOriginDest - kPad, dib, isTaskList);
+            return BlitShadowDib(hdcDest, xOriginDest - kPad,
+                                 yOriginDest - kPad, dib);
         }
     }
 
@@ -1325,22 +1323,30 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC hdcDest,
 
 BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hWnd, void* pDataRaw) {
     auto* pData = reinterpret_cast<WINDOWCOMPOSITIONATTRIBDATA*>(pDataRaw);
-    if (g_keepTransparent.load(std::memory_order_relaxed) && pData &&
-        pData->Attrib == WCA_ACCENT_POLICY && pData->pvData &&
+    if (pData && pData->Attrib == WCA_ACCENT_POLICY && pData->pvData &&
         pData->cbData >= sizeof(ACCENT_POLICY) && IsTrayTopLevelWindow(hWnd)) {
-        ACCENT_POLICY policy{};
-        policy.AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
-        policy.AccentFlags = 2;
-        policy.GradientColor = 0x00000000u;
-        policy.AnimationId = 0;
+        const auto* incoming =
+            reinterpret_cast<const ACCENT_POLICY*>(pData->pvData);
+        AcquireSRWLockExclusive(&g_accentLock);
+        g_savedAccent = *incoming;
+        g_hasSavedAccent = true;
+        ReleaseSRWLockExclusive(&g_accentLock);
 
-        WINDOWCOMPOSITIONATTRIBDATA customData{};
-        customData.Attrib = WCA_ACCENT_POLICY;
-        customData.pvData = &policy;
-        customData.cbData = sizeof(policy);
+        if (g_keepTransparent.load(std::memory_order_relaxed)) {
+            ACCENT_POLICY policy{};
+            policy.AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
+            policy.AccentFlags = 2;
+            policy.GradientColor = 0x00000000u;
+            policy.AnimationId = 0;
 
-        g_appliedTransparency.store(true, std::memory_order_relaxed);
-        return g_setWcaOrig(hWnd, &customData);
+            WINDOWCOMPOSITIONATTRIBDATA customData{};
+            customData.Attrib = WCA_ACCENT_POLICY;
+            customData.pvData = &policy;
+            customData.cbData = sizeof(policy);
+
+            g_appliedTransparency.store(true, std::memory_order_relaxed);
+            return g_setWcaOrig(hWnd, &customData);
+        }
     }
     return g_setWcaOrig(hWnd, pDataRaw);
 }
@@ -1361,10 +1367,6 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 }
 
 void HookAllLoadedComctl32Modules() {
-    if (!GetModuleHandleW(L"comctl32.dll")) {
-        LoadLibraryW(L"comctl32.dll");
-    }
-
     HMODULE mods[1024];
     DWORD needed = 0;
     if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods),
@@ -1392,15 +1394,14 @@ void HookAllLoadedComctl32Modules() {
         fileName = fileName ? (fileName + 1) : path;
         if (_wcsicmp(fileName, L"comctl32.dll") != 0) continue;
 
-        void* pDrawInd = reinterpret_cast<void*>(
-            GetProcAddress(mods[i], "ImageList_DrawIndirect"));
+        auto pDrawInd =
+            ResolveProc<ImageList_DrawIndirect_t>(mods[i],
+                                                  "ImageList_DrawIndirect");
         if (!pDrawInd) continue;
 
         uint32_t slot = g_imageListSlotCount;
-        g_imageListSlots[slot].moduleHandle = mods[i];
-        if (Wh_SetFunctionHook(
-                pDrawInd, reinterpret_cast<void*>(kSlotHooks[slot]),
-                reinterpret_cast<void**>(&g_imageListSlots[slot].origFn))) {
+        if (WindhawkUtils::SetFunctionHook(pDrawInd, kSlotHooks[slot],
+                                           &g_imageListOrigs[slot])) {
             ++g_imageListSlotCount;
         }
     }
@@ -1415,89 +1416,78 @@ BOOL Wh_ModInit() {
     ScanLoadedModulesForEpTaskbar();
 
     HMODULE hUxTheme = GetModuleHandleW(L"uxtheme.dll");
-    if (!hUxTheme) hUxTheme = LoadLibraryW(L"uxtheme.dll");
+    if (!hUxTheme) {
+        hUxTheme = LoadLibraryExW(L"uxtheme.dll", nullptr,
+                                  LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
     if (!hUxTheme) return FALSE;
 
-    void* pBeginBp =
-        reinterpret_cast<void*>(GetProcAddress(hUxTheme, "BeginBufferedPaint"));
-    void* pEndBp =
-        reinterpret_cast<void*>(GetProcAddress(hUxTheme, "EndBufferedPaint"));
-    void* pDrawThemeTextEx =
-        reinterpret_cast<void*>(GetProcAddress(hUxTheme, "DrawThemeTextEx"));
-    void* pDrawThemeBg = reinterpret_cast<void*>(
-        GetProcAddress(hUxTheme, "DrawThemeBackground"));
+    auto pBeginBp =
+        ResolveProc<BeginBufferedPaint_t>(hUxTheme, "BeginBufferedPaint");
+    auto pEndBp = ResolveProc<EndBufferedPaint_t>(hUxTheme, "EndBufferedPaint");
+    auto pDrawThemeTextEx =
+        ResolveProc<DrawThemeTextEx_t>(hUxTheme, "DrawThemeTextEx");
+    auto pDrawThemeBg =
+        ResolveProc<DrawThemeBackground_t>(hUxTheme, "DrawThemeBackground");
     if (!pBeginBp || !pEndBp || !pDrawThemeTextEx) return FALSE;
 
-    if (!Wh_SetFunctionHook(
-            pBeginBp, reinterpret_cast<void*>(BeginBufferedPaint_Hook),
-            reinterpret_cast<void**>(&g_beginBufferedPaintOrig)) ||
-        !Wh_SetFunctionHook(
-            pEndBp, reinterpret_cast<void*>(EndBufferedPaint_Hook),
-            reinterpret_cast<void**>(&g_endBufferedPaintOrig)) ||
-        !Wh_SetFunctionHook(
-            pDrawThemeTextEx, reinterpret_cast<void*>(DrawThemeTextEx_Hook),
-            reinterpret_cast<void**>(&g_drawThemeTextExOrig))) {
+    if (!WindhawkUtils::SetFunctionHook(pBeginBp, BeginBufferedPaint_Hook,
+                                        &g_beginBufferedPaintOrig) ||
+        !WindhawkUtils::SetFunctionHook(pEndBp, EndBufferedPaint_Hook,
+                                        &g_endBufferedPaintOrig) ||
+        !WindhawkUtils::SetFunctionHook(pDrawThemeTextEx, DrawThemeTextEx_Hook,
+                                        &g_drawThemeTextExOrig)) {
         return FALSE;
     }
 
     if (pDrawThemeBg) {
-        Wh_SetFunctionHook(
-            pDrawThemeBg, reinterpret_cast<void*>(DrawThemeBackground_Hook),
-            reinterpret_cast<void**>(&g_drawThemeBackgroundOrig));
+        WindhawkUtils::SetFunctionHook(pDrawThemeBg, DrawThemeBackground_Hook,
+                                       &g_drawThemeBackgroundOrig);
     }
 
     HMODULE hGdi32 = GetModuleHandleW(L"gdi32.dll");
     if (hGdi32) {
-        void* pGdiAlphaBlend =
-            reinterpret_cast<void*>(GetProcAddress(hGdi32, "GdiAlphaBlend"));
+        auto pGdiAlphaBlend =
+            ResolveProc<GdiAlphaBlend_t>(hGdi32, "GdiAlphaBlend");
         if (pGdiAlphaBlend) {
-            Wh_SetFunctionHook(
-                pGdiAlphaBlend, reinterpret_cast<void*>(GdiAlphaBlend_Hook),
-                reinterpret_cast<void**>(&g_gdiAlphaBlendOrig));
+            WindhawkUtils::SetFunctionHook(pGdiAlphaBlend, GdiAlphaBlend_Hook,
+                                           &g_gdiAlphaBlendOrig);
         }
     }
 
     HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
     if (hUser32) {
-        void* pBeginPaint =
-            reinterpret_cast<void*>(GetProcAddress(hUser32, "BeginPaint"));
-        void* pEndPaint =
-            reinterpret_cast<void*>(GetProcAddress(hUser32, "EndPaint"));
-        void* pDrawIconEx =
-            reinterpret_cast<void*>(GetProcAddress(hUser32, "DrawIconEx"));
-        void* pSetWca = reinterpret_cast<void*>(
-            GetProcAddress(hUser32, "SetWindowCompositionAttribute"));
+        auto pBeginPaint = ResolveProc<BeginPaint_t>(hUser32, "BeginPaint");
+        auto pEndPaint = ResolveProc<EndPaint_t>(hUser32, "EndPaint");
+        auto pDrawIconEx = ResolveProc<DrawIconEx_t>(hUser32, "DrawIconEx");
+        auto pSetWca = ResolveProc<SetWindowCompositionAttribute_t>(
+            hUser32, "SetWindowCompositionAttribute");
 
-        if (pBeginPaint && pEndPaint) {
-            Wh_SetFunctionHook(pBeginPaint,
-                               reinterpret_cast<void*>(BeginPaint_Hook),
-                               reinterpret_cast<void**>(&g_beginPaintOrig));
-            Wh_SetFunctionHook(pEndPaint,
-                               reinterpret_cast<void*>(EndPaint_Hook),
-                               reinterpret_cast<void**>(&g_endPaintOrig));
+        // Hook EndPaint first so BeginPaint is never hooked without its pair.
+        if (pBeginPaint && pEndPaint &&
+            WindhawkUtils::SetFunctionHook(pEndPaint, EndPaint_Hook,
+                                           &g_endPaintOrig)) {
+            WindhawkUtils::SetFunctionHook(pBeginPaint, BeginPaint_Hook,
+                                           &g_beginPaintOrig);
         }
         if (pDrawIconEx) {
-            Wh_SetFunctionHook(pDrawIconEx,
-                               reinterpret_cast<void*>(DrawIconEx_Hook),
-                               reinterpret_cast<void**>(&g_drawIconExOrig));
+            WindhawkUtils::SetFunctionHook(pDrawIconEx, DrawIconEx_Hook,
+                                           &g_drawIconExOrig);
         }
         if (pSetWca) {
-            Wh_SetFunctionHook(
-                pSetWca,
-                reinterpret_cast<void*>(SetWindowCompositionAttribute_Hook),
-                reinterpret_cast<void**>(&g_setWcaOrig));
+            WindhawkUtils::SetFunctionHook(
+                pSetWca, SetWindowCompositionAttribute_Hook, &g_setWcaOrig);
         }
     }
 
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
     if (!hKernelBase) hKernelBase = GetModuleHandleW(L"kernel32.dll");
     if (hKernelBase) {
-        void* pLoadLibraryExW = reinterpret_cast<void*>(
-            GetProcAddress(hKernelBase, "LoadLibraryExW"));
+        auto pLoadLibraryExW =
+            ResolveProc<LoadLibraryExW_t>(hKernelBase, "LoadLibraryExW");
         if (pLoadLibraryExW) {
-            Wh_SetFunctionHook(pLoadLibraryExW,
-                               reinterpret_cast<void*>(LoadLibraryExW_Hook),
-                               reinterpret_cast<void**>(&g_loadLibraryExWOrig));
+            WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook,
+                                           &g_loadLibraryExWOrig);
         }
     }
 
