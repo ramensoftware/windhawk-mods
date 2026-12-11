@@ -2,7 +2,7 @@
 // @id              snap-sentry
 // @name            SnapSentry
 // @description     Watch your Screenshots folder or any folder you pick, then copy, rename, or delete each new screenshot, or choose from a notification.
-// @version         0.24.1
+// @version         0.24.2
 // @author          mario0318
 // @github          https://github.com/mario0318
 // @include         windhawk.exe
@@ -150,7 +150,10 @@ last half minute as a new screenshot. Files that were already there, and copies 
 older images dragged in or synced from another device, are left alone. A brand new
 file saved or downloaded straight into the folder cannot be told apart from a
 capture, so avoid pointing the folder at a place where downloads land. By default a
-deleted screenshot goes to the Recycle Bin so it can be restored; if you turn that
+deleted screenshot goes to the Recycle Bin. Windows restores it to a
+.SnapSentry-recycle folder inside the watched folder, where you can move it
+back. If recycling fails and another file has taken the original name, the
+screenshot stays in that folder. If you turn that
 off, deletion is permanent. Deleting a screenshot does not remove copies already
 stored in clipboard history, cloud sync, backups, or other programs. Duplicate
 detection keeps only short-lived hashes, not image data. With the notification
@@ -2348,6 +2351,8 @@ static bool RenameLocked(HANDLE file, const std::wstring& target) {
                                        (DWORD)storage.size()) != FALSE;
 }
 
+static std::wstring FinalFolderName(HANDLE handle);
+
 static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
                                  const Settings& settings, ULONGLONG generation) {
     if (!capture.canDelete || CleanupCancelled(0, generation)) return AuditOutcome::Kept;
@@ -2359,43 +2364,69 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
         capture.CloseFile();
         return AuditOutcome::Deleted;
     }
-    // The shell recycles by path, and the Recycle Bin keeps the name the file had
-    // at that moment, so the original path is recycled. ReOpenFile swaps the held
-    // handle for one on the same file object that still denies writes but lets
-    // the shell move it, with no gap where another file could take its place.
-    HANDLE held = ReOpenFile(capture.file, GENERIC_READ,
-                             FILE_SHARE_READ | FILE_SHARE_DELETE, 0);
-    if (held == INVALID_HANDLE_VALUE) return AuditOutcome::Kept;
-    capture.CloseFile();
-    capture.file = held;
-    if (CleanupCancelled(0, generation) || !RecycleFile(record.path)) {
+    // Stage the checked file under an unused name before handing it to the
+    // shell. A new capture at the watched path can then be left alone.
+    std::wstring parent = FinalFolderName(capture.folder);
+    if (!parent.starts_with(L"\\\\?\\") || parent.size() < 6 || parent[5] != L':')
         return AuditOutcome::Kept;
-    }
-    // Another program could still rename the checked file away and put a new
-    // one at the same path just before the shell acts. That file would only go
-    // to the Recycle Bin, where it can be restored, so this is a check and a log
-    // line rather than a guarantee. The checked file is in the bin if its final
-    // path now runs through the volume's $Recycle.Bin folder.
-    DWORD length = GetFinalPathNameByHandleW(held, nullptr, 0, FILE_NAME_NORMALIZED);
-    std::wstring finalPath(length ? length : 1, L'\0');
-    DWORD got = length ? GetFinalPathNameByHandleW(held, finalPath.data(),
-                                                   length, FILE_NAME_NORMALIZED)
-                       : 0;
-    finalPath.resize(got < length ? got : 0);
-    static constexpr wchar_t kBin[] = L"\\$Recycle.Bin\\";
-    bool inBin = false;
-    for (size_t i = 0; !inBin && i + ARRAYSIZE(kBin) - 1 <= finalPath.size(); ++i) {
-        inBin = CompareStringOrdinal(finalPath.c_str() + i, ARRAYSIZE(kBin) - 1,
-                                     kBin, ARRAYSIZE(kBin) - 1,
-                                     TRUE) == CSTR_EQUAL;
-    }
-    if (!inBin) {
-        Wh_Log(L"The file at the screenshot's path was replaced while it was "
-               L"being recycled; the replacement went to the Recycle Bin%s",
-               settings.logDetails ? (L": " + record.path).c_str() : L"");
+    parent.erase(0, 4);
+    const auto name = record.path.substr(record.path.find_last_of(L"\\/") + 1);
+    const auto original = parent + L"\\" + name;
+
+    GUID id;
+    wchar_t suffix[40];
+    if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, suffix, ARRAYSIZE(suffix)))
         return AuditOutcome::Kept;
+    const auto stage = parent + L"\\.SnapSentry-recycle-" + suffix;
+    if (!CreateDirectoryW(stage.c_str(), nullptr))
+        return AuditOutcome::Kept;
+    HANDLE stageFolder = CreateFileW(stage.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    BY_HANDLE_FILE_INFORMATION stageInfo{};
+    const auto stagedFile = stage + L"\\" + name;
+    bool moved = stageFolder != INVALID_HANDLE_VALUE &&
+                 GetFileInformationByHandle(stageFolder, &stageInfo) &&
+                 (stageInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                 !(stageInfo.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                 !CleanupCancelled(0, generation) &&
+                 RenameLocked(capture.file, stagedFile);
+    bool recycled = false;
+    if (moved) {
+        // The shell needs delete sharing. Keep a read handle on the staged
+        // object so rollback still operates on that file if the shell fails.
+        HANDLE held = ReOpenFile(capture.file, GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_DELETE, 0);
+        if (held != INVALID_HANDLE_VALUE) {
+            capture.CloseFile();
+            capture.file = held;
+            recycled = !CleanupCancelled(0, generation) && RecycleFile(stagedFile);
+            if (!recycled) {
+                // Only restore a file still in staging. The shell might have
+                // moved it before reporting a failure.
+                const auto currentPath = FinalFolderName(held);
+                if (CompareStringOrdinal(currentPath.c_str(), -1,
+                                         (L"\\\\?\\" + stagedFile).c_str(), -1,
+                                         TRUE) == CSTR_EQUAL) {
+                    HANDLE rollback = ReOpenFile(held, DELETE,
+                                                 FILE_SHARE_READ | FILE_SHARE_DELETE, 0);
+                    if (rollback != INVALID_HANDLE_VALUE) {
+                        moved = !RenameLocked(rollback, original);
+                        CloseHandle(rollback);
+                    }
+                }
+            }
+        } else {
+            moved = !RenameLocked(capture.file, original);
+        }
     }
-    return AuditOutcome::Recycled;
+    if (stageFolder != INVALID_HANDLE_VALUE)
+        CloseHandle(stageFolder);
+    RemoveDirectoryW(stage.c_str());  // A staged file keeps its folder alive.
+    if (!recycled && moved)
+        Wh_Log(L"Check the .SnapSentry-recycle folder for the screenshot%s",
+               settings.logDetails ? (L": " + stage).c_str() : L"");
+    return recycled ? AuditOutcome::Recycled : AuditOutcome::Kept;
 }
 
 // Streaming comparison avoids retaining screenshot bytes in the cache. Both
