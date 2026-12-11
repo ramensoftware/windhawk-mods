@@ -2,7 +2,7 @@
 // @id              multiwm
 // @name            MultiWM
 // @description     Lightweight, low-cortisol window manager with true per-virtual-desktop layouts. 
-// @version         1.18.1
+// @version         1.18.2
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         MIT
@@ -22634,7 +22634,11 @@ static LRESULT CALLBACK OverlayWindowProc(HWND hwnd, UINT message, WPARAM wparam
     return 0;
   }
   if (host && message == WM_PAINT) {
-    ValidateRect(hwnd, nullptr);
+    // Not ValidateRect: a host created hidden (WarmMonitorHost) and never shown
+    // would get WM_PAINT again at once, forever, and spin its thread.
+    PAINTSTRUCT paint{};
+    BeginPaint(hwnd, &paint);
+    EndPaint(hwnd, &paint);
     return 0;
   }
   if (message == WM_TIMER && wparam == kFadeTimer) {
@@ -28369,7 +28373,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/app/overlay.h",
-//       "hash": "7897c1a154af9c467b4d8e89bc98fadac7fbcd3b55077faec99d1848911416ac",
+//       "hash": "9bdad00e8584f85ab31780f9a738227462a3cee18be2f91c732d0b5bc4676e68",
 //       "bom": false
 //     },
 //     {
@@ -28469,7 +28473,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/multiwm.cpp",
-//       "hash": "dc023a42db81123aaf553d2e91cae9b6b07dd4619e070218f4b9ba7dfcfab27e",
+//       "hash": "bd84046f5af3f93e05d0b65f3b4d8fdf9b7495a3851d85b4fccf780fdc7686b9",
 //       "bom": false
 //     },
 //     {
