@@ -132,7 +132,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - textColor: ""
     $name: Text color
     #! $hideIf: {placementTarget: "off"}
-    $description: 'Leave empty to pick black or white for contrast with the background. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color to override.'
+    $description: 'Leave empty to pick black or white for contrast with the background. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color to override. "accent" needs a custom background.'
   - fontFamily: "Segoe UI"
     $name: Font family
     #! $hideIf: {placementTarget: "off"}
@@ -2291,7 +2291,9 @@ void RenderDesktopBadge(const Controls::Border& badge,
         }
 
         auto foreground = settings.textColor.value_or(Color{255, 255, 255, 255});
-        const bool accentText = settings.textAccent && TryGetTaskbarAccentColor(dark, &foreground);
+        // Accent text on the accent background would be two neighbouring shades, so keep the contrast pick there.
+        const bool accentText = settings.textAccent && settings.background &&
+                                TryGetTaskbarAccentColor(dark, &foreground);
         if (!settings.textColor && !accentText) {
             const double alpha = background.A / 255.0;
             // For translucent overrides, estimate the surface behind the badge
