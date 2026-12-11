@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              win7-style-task-manager-restorer
 // @name            Windows 7 Task Manager Restorer
-// @description     This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11
+// @description     This mod restores the classic Windows 7 style Task Manager, downloaded from Microsoft, in place of the modern one
 // @version         1.0.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -17,8 +17,8 @@
 
 // ==WindhawkModReadme==
 /*
-This mod opens the classic Windows 7 Task Manager instead of the modern
-one on Windows 10 and Windows 11. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
+This mod opens the classic Windows 7 style Task Manager instead of the modern
+one. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
 symbol server, verifies its SHA-256 and generates the language files (`.mui`).
 No system file is modified.
 
@@ -51,7 +51,7 @@ Windows 11 24H2 and Windows Server 2025.
 
 ## Downloads and fallback
 * The executable is downloaded from `msdl.microsoft.com` and cached in a
-  private per-user folder under Local AppData. Language resources are generated
+  private per-user folder inside Windhawk mod storage. Language resources are generated
   locally. Download is automatic; there is no setting to disable it.
   If private storage cannot be validated, Windows keeps its system Task Manager.
 * Launch hooks never download files. Missing or invalid resources use the
@@ -1905,8 +1905,13 @@ static std::atomic<bool> g_bypass{false};
 static HANDLE g_downloadThread, g_hotkeyThread, g_stop;
 static DWORD g_hotkeyThreadId;
 
-// Security model: separate per-user local storage; never execute from shared
-// Windhawk mod storage. Existing objects are verified, never silently re-ACL'd.
+// Security model: protected per-user SID child INSIDE Windhawk mod storage;
+// never execute directly from its shared root. Existing objects are verified,
+// never silently re-ACL'd. Windhawk owns the storage lifecycle/removal.
+// Initialization only resolves identity/path; resource setup or a launch lazily
+// creates the SID child. Built-in SYSTEM/LocalService/NetworkService are skipped.
+// Older experimental LocalAppData caches are not executed, migrated or deleted
+// automatically: do not recursively delete untrusted/reparse legacy paths.
 // Microsoft references:
 // https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
 // https://learn.microsoft.com/windows/win32/api/aclapi/nf-aclapi-getsecurityinfo
@@ -1955,6 +1960,22 @@ struct LocalDescriptor {
     PSECURITY_DESCRIPTOR p = nullptr;
     ~LocalDescriptor() { if (p) LocalFree(p); }
 };
+// Managed-storage regression evidence: runtime revision
+// 85355183bf4745249cb13118b0c69acb8bdb31df, workflow run 48848919221.
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48848919221
+// Server 2022/2025, each normal + XP: all four jobs passed. Each job verified
+// actual launches from <mod-storage>/<mod-id>/<user-SID>/taskmgr.exe, navigation
+// and live layout. Storage fixture: 23/23 checks (including no SID directory
+// after initialization, exact containment, rejection of an unprotected
+// precreated SID root, lazy creation, reparse/hardlink rejection, pinning and
+// a real second user's denied writes). Resource fixture: 16/16; Italian layout
+// fixture: 27/27. Zero compiler warnings and no session crash/hang events.
+// The standalone fixture emulates Wh_GetModStoragePath in an isolated temporary
+// root; the actual mod launch probes use Windhawk's real managed-storage API.
+// No full Windhawk uninstall, service-account process or UAC test is claimed.
+// Disabling does not delete a shared cache while another host is using it;
+// deletion belongs to Windhawk's managed mod-storage removal lifecycle.
+static std::wstring g_storageRoot;
 static Bytes g_userSid;
 static std::wstring g_userSidText;
 static LocalDescriptor g_privateSd;
@@ -2012,6 +2033,10 @@ static bool PinDirectory(const std::wstring& path, bool privateDirectory) {
     return true;
 }
 static bool EnsurePrivateDirectory(const std::wstring& path) {
+    // Pin the shared mod-storage parent before creating/opening its SID child.
+    // Never trust its ACL as authorization to execute: the child and every
+    // runtime file must independently pass PrivateObject's owner/DACL checks.
+    if (g_storageRoot.empty() || (path == g_dir && !PinDirectory(g_storageRoot, false))) return false;
     SECURITY_ATTRIBUTES sa{sizeof(sa), g_privateSd.p, FALSE};
     if (!CreateDirectoryW(path.c_str(), &sa) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     return PinDirectory(path, true);
@@ -2024,6 +2049,9 @@ static bool InitializePrivateStorage() {
     Bytes buffer(size);
     if (!size || !GetTokenInformation(token.h, TokenUser, buffer.data(), size, &size)) return false;
     PSID sid = reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid;
+    // No resource preparation or directories for built-in service identities.
+    if (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinLocalServiceSid) ||
+        IsWellKnownSid(sid, WinNetworkServiceSid)) return false;
     g_userSid.resize(GetLengthSid(sid));
     if (!CopySid(static_cast<DWORD>(g_userSid.size()), g_userSid.data(), sid)) return false;
     LPWSTR text = nullptr;
@@ -2034,29 +2062,16 @@ static bool InitializePrivateStorage() {
         L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + g_userSidText + L")";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
                                                              &g_privateSd.p, nullptr)) return false;
-    // Resolve the current user's known folder, not an environment-variable path.
-    PWSTR local = nullptr;
-    const GUID localAppData = {0xF1B32785,0x6FBA,0x4FCF,{0x9D,0x55,0x7B,0x8E,0x7F,0x15,0x70,0x91}};
-    HRESULT hr = SHGetKnownFolderPath(localAppData, KF_FLAG_DEFAULT, nullptr, &local);
-    std::wstring base;
-    try { if (SUCCEEDED(hr) && local) base = local; }
-    catch (...) { CoTaskMemFree(local); throw; }
-    CoTaskMemFree(local);
-    // Conservatively decline redirected/network/removable profiles and any
-    // reparse component. Keep ancestor handles open to prevent path renaming.
-    if (base.size() < 3 || base[1] != L':' || base[2] != L'\\' ||
-        base.find(L"..") != std::wstring::npos || base.size() > MAX_PATH - 100) return false;
-    std::wstring root = base.substr(0, 3);
-    DWORD flags = 0;
-    if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED ||
-        !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
-        !(flags & FS_PERSISTENT_ACLS)) return false;
-    if (!PinDirectory(root, false)) return false;
-    for (size_t end = 3; end < base.size(); ++end)
-        if (base[end] == L'\\' && !PinDirectory(base.substr(0, end), false)) return false;
-    if (!PinDirectory(base, false)) return false;
-    g_dir = base + L"\\Windhawk-Taskmgr-Restorer";
-    return EnsurePrivateDirectory(g_dir);
+    WCHAR storage[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) return false;
+    g_storageRoot = storage;
+    while (g_storageRoot.size() > 3 && g_storageRoot.back() == L'\\') g_storageRoot.pop_back();
+    if (g_storageRoot.empty() || g_storageRoot.size() + g_userSidText.size() + 40 >= MAX_PATH) return false;
+    g_dir = g_storageRoot + L"\\" + g_userSidText;
+    // Path/identity setup only: no SID-directory creation or ancestor pinning
+    // in Wh_ModInit. Windhawk's API may create its own managed storage root.
+    // The SID directory is created/verified lazily by setup or a launch.
+    return true;
 }
 static bool ReadHandleBytes(HANDLE file, Bytes& out) {
     LARGE_INTEGER size{}, start{};
@@ -2234,6 +2249,10 @@ static bool WriteMuis(const std::wstring& dir, const Bytes& exe) {
 
 // Returns the path of a verified executable, or an empty string.
 static std::wstring PrepareExe() {
+    if (!EnsurePrivateDirectory(g_dir)) {
+        Wh_Log(L"[Taskmgr][SECURITY] Private SID storage unavailable; using system Task Manager");
+        return L"";
+    }
     Bytes exe;
     if (!ReadAll(g_dir + L"\\taskmgr.exe", exe)) {
         Wh_Log(L"[Taskmgr] Cached executable missing/unreadable, error=%lu", GetLastError());
@@ -2426,7 +2445,8 @@ static DWORD WINAPI DownloadThread(void*) {
             if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
             Wh_Log(L"[Taskmgr] Background resource setup attempt %u/2", attempt);
             try {
-                const bool fetched = Fetch(kExeUrl, g_dir + L"\\taskmgr.exe", kExeSha);
+                const bool fetched = EnsurePrivateDirectory(g_dir) &&
+                    Fetch(kExeUrl, g_dir + L"\\taskmgr.exe", kExeSha);
                 std::lock_guard<std::mutex> lock(g_readyLock);
                 g_readyAttempted = true;
                 g_readyPath = fetched ? PrepareExe() : L"";
@@ -3134,6 +3154,9 @@ BOOL Wh_ModInit() {
         Wh_Log(L"[Taskmgr][INSTANCE] kind=%s pid=%lu path=%s",
                ours ? L"mod-classic" : L"non-mod-taskmgr", GetCurrentProcessId(), self);
         if (!ours) return FALSE;
+        // Validate existing storage before enabling any classic-interface hooks;
+        // this check opens/pins only, never creates a directory in this branch.
+        if (!PinDirectory(g_storageRoot, false) || !PinDirectory(g_dir, true)) return FALSE;
         InstallTranslationLayout();
         if (Wh_GetIntSetting(L"xpStyle")) InstallXpStyle();
         return TRUE;
