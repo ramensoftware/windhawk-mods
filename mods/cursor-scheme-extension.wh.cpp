@@ -7,7 +7,7 @@
 // @description:de-DE Ersetzt anwendungseigene Mauszeiger durch die des gewählten Windows-Schemas und bietet einstellbare Transparenz
 // @description:pt-BR Substitui os ponteiros dos aplicativos pelos do esquema selecionado no Windows e permite ajustar a transparência
 // @description:zh-CN 让应用内置的鼠标指针采用所选 Windows 方案，并可调整透明度
-// @version         1.3.2
+// @version         1.3.3
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -17,7 +17,7 @@
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 49
+// Build: 50
 
 // ==WindhawkModReadme==
 /*
@@ -59,6 +59,7 @@ The interface is available in English, Russian, Spanish, German, Brazilian Portu
 
 ### Limitations
 
+- System cursor repair uses files on local fixed drives. If Explorer exits before it can restore a repaired pointer, the pointer can stay in place until Windows reloads the scheme.
 - Replacement applies to recognized pointers displayed through Windows cursor APIs. The application controls whether autoscroll is available, its speed, and its direction.
 - Excel and Firefox draw their stationary autoscroll markers separately. These markers keep their original appearance.
 - Monochrome cursors that invert the background are drawn without smoothing. They keep their original appearance below 50% transparency and are hidden at 50% or above.
@@ -3060,7 +3061,9 @@ bool IsStockSystemSelector(const std::vector<CursorFrame>& frames, const CursorI
 void RepairSystemSelector(SystemSelector& selector, const std::wstring& stockDirectory,
                           bool restoring) {
     auto path = restoring ? std::wstring{} : SystemSelectorPath(selector.value);
-    if (path.empty() && selector.applied.empty()) {
+    const auto stockPath = stockDirectory + selector.stockFile;
+    if (selector.applied.empty() &&
+        (path.empty() || CompareStringOrdinal(path.c_str(), -1, stockPath.c_str(), -1, TRUE) == CSTR_EQUAL)) {
         return;
     }
 
@@ -3071,7 +3074,6 @@ void RepairSystemSelector(SystemSelector& selector, const std::wstring& stockDir
     }
     const int width = image->width;
     const int height = image->height;
-    const auto stockPath = stockDirectory + selector.stockFile;
     if (width != selector.stockWidth || height != selector.stockHeight) {
         selector.stock.reset();
         selector.stockWidth = width;
@@ -3149,10 +3151,10 @@ void RepairSystemSelector(SystemSelector& selector, const std::wstring& stockDir
     selector.nextAttempt = 0;
 }
 
-bool WaitForLocalShell(HANDLE stop) {
+bool WaitForLocalShell(HANDLE stop, DWORD pollMs = 100) {
     DWORD shellPid = 0;
     while (!GetWindowThreadProcessId(GetShellWindow(), &shellPid)) {
-        if (WaitForSingleObject(stop, 100) != WAIT_TIMEOUT) {
+        if (WaitForSingleObject(stop, pollMs) != WAIT_TIMEOUT) {
             return false;
         }
     }
@@ -3160,7 +3162,7 @@ bool WaitForLocalShell(HANDLE stop) {
 }
 
 DWORD WINAPI RunSystemSelectorRepair(void*) {
-    if (!WaitForLocalShell(g_systemSelectorStop)) {
+    if (!WaitForLocalShell(g_systemSelectorStop, kSystemSelectorPollMs)) {
         return 0;
     }
     wchar_t windowsDir[MAX_PATH];
@@ -3172,8 +3174,9 @@ DWORD WINAPI RunSystemSelectorRepair(void*) {
         SystemSelector{.id = 32671, .value = L"Pin", .stockFile = L"aero_pin.cur"},
         SystemSelector{.id = 32672, .value = L"Person", .stockFile = L"aero_person.cur"},
     };
+    std::wstring stockDirectory;
     try {
-        const auto stockDirectory = std::wstring(windowsDir, length) + L"\\Cursors\\";
+        stockDirectory = std::wstring(windowsDir, length) + L"\\Cursors\\";
         // SPI_SETCURSORS can reset a cursor without a broadcast or a registry write.
         while (WaitForSingleObject(g_systemSelectorStop, 0) == WAIT_TIMEOUT) {
             for (auto& selector : selectors) {
@@ -3183,11 +3186,18 @@ DWORD WINAPI RunSystemSelectorRepair(void*) {
                 break;
             }
         }
-        for (auto& selector : selectors) {
-            RepairSystemSelector(selector, stockDirectory, true);
-        }
     } catch (...) {
         Wh_Log(L"System cursor repair worker failed");
+    }
+    for (auto& selector : selectors) {
+        if (selector.applied.empty()) {
+            continue;
+        }
+        try {
+            RepairSystemSelector(selector, stockDirectory, true);
+        } catch (...) {
+            Wh_Log(L"Could not restore system cursor %u", selector.id);
+        }
     }
     return 0;
 }
@@ -3197,31 +3207,32 @@ void UpdateSystemSelectorRepair(bool unloading = false) {
         return;
     }
     std::lock_guard lock(g_observerMutex);
-    if (!unloading && Wh_GetIntSetting(kSystemSelectorSetting)) {
-        {
-            std::lock_guard stateLock(g_mutex);
-            if (g_stopping) {
-                return;
-            }
-        }
-        if (g_systemSelectorThread) {
+    const bool enabled = !unloading && Wh_GetIntSetting(kSystemSelectorSetting);
+    if (enabled) {
+        std::lock_guard stateLock(g_mutex);
+        if (g_stopping ||
+            (g_systemSelectorThread && WaitForSingleObject(g_systemSelectorThread, 0) == WAIT_TIMEOUT)) {
             return;
         }
-        g_systemSelectorStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (g_systemSelectorStop) {
-            g_systemSelectorThread =
-                CreateThread(nullptr, 0, RunSystemSelectorRepair, nullptr, 0, nullptr);
-            if (!g_systemSelectorThread) {
-                CloseHandle(g_systemSelectorStop);
-                g_systemSelectorStop = nullptr;
-            }
-        }
-    } else if (g_systemSelectorThread) {
+    }
+    if (g_systemSelectorThread) {
         SetEvent(g_systemSelectorStop);
         WaitForSingleObject(g_systemSelectorThread, INFINITE);
         CloseHandle(g_systemSelectorThread);
         CloseHandle(g_systemSelectorStop);
         g_systemSelectorThread = g_systemSelectorStop = nullptr;
+    }
+    if (!enabled) {
+        return;
+    }
+    g_systemSelectorStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_systemSelectorStop) {
+        g_systemSelectorThread =
+            CreateThread(nullptr, 0, RunSystemSelectorRepair, nullptr, 0, nullptr);
+        if (!g_systemSelectorThread) {
+            CloseHandle(g_systemSelectorStop);
+            g_systemSelectorStop = nullptr;
+        }
     }
 }
 
