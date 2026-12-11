@@ -4117,6 +4117,40 @@ bool VwIsShellWindow(HWND h) {
     return false;
 }
 
+// True when `h` is a real app window a user would say "has the focus".
+// False for the shell, windows of this mod (picker, transition, video
+// surface), cloaked / hidden "ghost" windows, tool windows and tiny windows.
+bool VwIsRealAppWindow(HWND h) {
+    if (!h || !IsWindow(h) || !IsWindowVisible(h) || IsIconic(h)) {
+        return false;
+    }
+    if (VwIsShellWindow(h)) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid == GetCurrentProcessId()) {
+        return false;
+    }
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked) {
+        return false;
+    }
+    const LONG ex = GetWindowLongW(h, GWL_EXSTYLE);
+    if ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) &&
+        !(ex & WS_EX_APPWINDOW)) {
+        return false;
+    }
+    RECT r{};
+    if (!GetWindowRect(h, &r) || (r.right - r.left) < 50 ||
+        (r.bottom - r.top) < 50) {
+        return false;
+    }
+    return true;
+}
+
 // A real full-screen app or game (also borderless full-screen windows).
 bool VwFullscreenApp() {
     QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
@@ -4126,7 +4160,7 @@ bool VwFullscreenApp() {
         return true;
     }
     HWND fg = GetForegroundWindow();
-    if (!fg || !IsWindowVisible(fg) || IsIconic(fg) || VwIsShellWindow(fg)) {
+    if (!fg || !VwIsRealAppWindow(fg)) {
         return false;
     }
     if ((GetWindowLongW(fg, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) {
@@ -4155,7 +4189,7 @@ bool VwAppFocused() {
     if (root) {
         fg = root;
     }
-    return IsWindowVisible(fg) && !IsIconic(fg) && !VwIsShellWindow(fg);
+    return VwIsRealAppWindow(fg);
 }
 
 // Does the "when to pause" setting say the video should be paused right now?
@@ -16467,17 +16501,29 @@ void CarDraw(float opacity) {
 // ("other application focused"). When the picker goes, Windows can leave NO
 // window focused, and WE never sees a change back to the desktop.
 // 0 = no window has the focus, 1 = desktop / taskbar, 2 = a real window.
-static int DesktopFocusState() {
+static int DesktopFocusState(std::wstring* clsOut = nullptr) {
     HWND fg = GetForegroundWindow();
     if (!fg) {
         return 0;
     }
     wchar_t cls[80] = {};
     GetClassNameW(fg, cls, ARRAYSIZE(cls));
+    if (clsOut) {
+        *clsOut = cls;
+    }
     if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") ||
         !wcscmp(cls, L"Shell_TrayWnd") ||
         !wcscmp(cls, L"Shell_SecondaryTrayWnd")) {
         return 1;
+    }
+    if (VwIsShellWindow(fg)) {  // start menu, tray overflow, the picker's own leftovers...
+        return 1;
+    }
+    // A ghost (cloaked / hidden / our own / tool window) counts as "nothing
+    // is focused", so the desktop gets the focus instead.
+    HWND root = GetAncestor(fg, GA_ROOT);
+    if (!VwIsRealAppWindow(root ? root : fg)) {
+        return 0;
     }
     return 2;
 }
@@ -16507,18 +16553,32 @@ DWORD WINAPI WePlayThread(LPVOID parameter) {
         if (!nap(100)) break;
     }
     if (nap(250)) {  // let the picker window really disappear first
-        for (int pass = 0; pass < 2 && !g_unloading; pass++) {
-            if (DesktopFocusState() == 0) {
+        const double t0 = NowSeconds();
+        int sent = 0, lastState = -1;
+        std::wstring lastCls;
+        // Watch for 4 s: komorebi / Windows may move the focus a bit later.
+        while (!g_unloading && NowSeconds() - t0 < 4.0) {
+            std::wstring cls;
+            int state = DesktopFocusState(&cls);
+            if (state == 0) {
                 FocusDesktop();  // a real focus change for WE and komorebi
                 if (!nap(120)) break;
+                state = DesktopFocusState(&cls);
             }
-            const int state = DesktopFocusState();
-            Wh_Log(L"After picker (pass %d): focus state %d", pass, state);
+            if (state != lastState || cls != lastCls) {
+                Wh_Log(L"After picker (%.2f s): focus state %d (%s)",
+                       NowSeconds() - t0, state, cls.c_str());
+                lastState = state;
+                lastCls = cls;
+            }
             // Only when no real app has the focus (so your pause rule stays).
-            if (state == 1 && !VwIsActive() && WeProcessRunning()) {
+            if (state == 1 && sent < 4 && !VwIsActive() && WeProcessRunning()) {
                 WeLaunch(job->exe, L"play", nullptr, job->monitor);
+                sent++;
+                if (!nap(600)) break;  // give WE time to react
+                continue;
             }
-            if (pass == 0 && !nap(900)) break;
+            if (!nap(150)) break;
         }
     }
     g_threads--;
