@@ -1,9 +1,9 @@
 // ==WindhawkMod==
 // @id              fast-wallpaper-switcher
 // @name            Fast Wallpaper Switcher
-// @description     Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker and switch with 12 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.
+// @description     Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker with 14 layouts, and switch with 14 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.
 // @homepage        https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets
-// @version         1.2.1
+// @version         1.3.0
 // @author          sarthakaksh
 // @github          https://github.com/sarthakaksh
 // @include         windhawk.exe
@@ -17,51 +17,10 @@
 
 A fast, good-looking wallpaper picker for Windows. Press a hotkey, browse your
 wallpapers in a carousel, and switch with an animated transition: Ink, Burn,
-Freeze, Dust, Glitch, Hyperspace and more. It works with pictures, video
+Freeze, Dust, Anime, Glitch, Hyperspace and more. It works with pictures, video
 wallpapers, Wallpaper Engine and Wallhaven.
 
-> ⭐ **Like it? Star the project on GitHub:**
-> **https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets**
-> Screenshots, sample wallpapers, subject cutouts, and companion mods
-> (Audio Visualizer + Lyrics, Desktop Clock) are all there. Found a bug or have
-> an idea? Open an issue or a pull request, and share your setups!
-
-### Picker styles
-
-| | | |
-|---|---|---|
-| **Strip** ![Strip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/01_strip.jpg) | **Fan** ![Fan](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/02_fan.jpg) | **Slant** ![Slant](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/03_slant.png) |
-| **Cards** ![Cards](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/04_cards.jpg) | **Coverflow** ![Coverflow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/05_coverflow.jpg) | **Deck** ![Deck](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/06_deck.jpg) |
-| **Flow** ![Flow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/07_flow.jpg) | **Liquid** ![Liquid](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/08_liquid.jpg) | **Hexagons** ![Hexagons](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/09_hexagons.jpg) |
-| **Spiral** ![Spiral](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/10_spiral.jpg) | **Fisheye grid** ![Fisheye](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/11_fisheye.jpg) | **Tunnel** ![Tunnel](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/12_tunnel.jpg) |
-
-### Transitions
-
-| | | |
-|---|---|---|
-| **Fade** ![Fade](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/01_fade.webp) | **Circle** ![Circle](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/02_circle.webp) | **Slide** ![Slide](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/03_slide.webp) |
-| **Zoom** ![Zoom](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/04_zoom.webp) | **Ink** ![Ink](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/05_ink.webp) | **Slash** ![Slash](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/06_slash.webp) |
-| **Whip** ![Whip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/07_whip.webp) | **Glitch** ![Glitch](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/08_glitch.webp) | **Hyperspace** ![Hyperspace](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/09_hyperspace.webp) |
-| **Burn** ![Burn](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/10_burn.webp) | **Freeze** ![Freeze](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/11_freeze.webp) | **Dust** ![Dust](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/12_dust.webp) |
-
-## ✨ Features
-
-- **12 picker styles**, from a classic carousel to full-screen layouts
-  (Hexagons, Spiral, Fisheye grid, Tunnel)
-- **12 animated transitions**: Fade, Circle, Slide, Zoom, Ink, Slash, Whip,
-  Glitch, Hyperspace, Burn, Freeze, Dust
-- **Subject cutouts** for Ink and Dust, remembered per wallpaper
-- **Hotkeys** for next / previous / random without opening the picker
-- **Scriptable**: trigger everything from other tools via named events
-- Works with the **Desktop Clock** mod from the same repo, which switches
-  layout at exactly the right moment so it never flashes the old one
-- **Video wallpapers**: .mp4 / .m4v / .mov / .wmv / .webm files in your folder
-  show up in the picker with a play badge and play as live wallpapers
-- **Wallpaper Engine mode**: browse and set your Wallpaper Engine wallpapers,
-  revealed live by the transition
-- **Wallhaven mode**: browse and download wallpapers from wallhaven.cc
-- **Saved folders**: jump between the wallpaper folders you use
-- **Multi-monitor**: change the monitor under the mouse, the main one, or all
+⭐ Like it? Star the project: https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets
 
 ## 🚀 Quick start
 
@@ -74,6 +33,47 @@ wallpapers, Wallpaper Engine and Wallhaven.
 Press `Win+R`, run `SystemPropertiesPerformance.exe`, choose **Custom**, and
 uncheck **Animate controls and elements inside windows**.
 
+### Picker styles
+
+| | | |
+|---|---|---|
+| **Strip** ![Strip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/01_strip.jpg) | **Fan** ![Fan](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/02_fan.jpg) | **Slant** ![Slant](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/03_slant.png) |
+| **Cards** ![Cards](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/04_cards.jpg) | **Coverflow** ![Coverflow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/05_coverflow.jpg) | **Deck** ![Deck](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/06_deck.jpg) |
+| **Flow** ![Flow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/07_flow.jpg) | **Liquid** ![Liquid](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/08_liquid.jpg) | **Hexagons** ![Hexagons](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/09_hexagons.jpg) |
+| **Spiral** ![Spiral](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/10_spiral.jpg) | **Fisheye grid** ![Fisheye](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/11_fisheye.jpg) | **Radial** ![Radial](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/rudbiHW2IJ.png) |
+| **Tunnel** ![Tunnel](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/12_tunnel.jpg) | **Orbit** ![Orbit](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/N9ZM6tRb7B.jpg) | |
+
+### Transitions
+
+| | | |
+|---|---|---|
+| **Fade** ![Fade](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/01_fade.webp) | **Circle** ![Circle](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/02_circle.webp) | **Slide** ![Slide](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/03_slide.webp) |
+| **Zoom** ![Zoom](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/04_zoom.webp) | **Ink** ![Ink](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/05_ink.webp) | **Slash** ![Slash](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/06_slash.webp) |
+| **Whip** ![Whip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/07_whip.webp) | **Glitch** ![Glitch](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/08_glitch.webp) | **Hyperspace** ![Hyperspace](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/09_hyperspace.webp) |
+| **Burn** ![Burn](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/10_burn.webp) | **Freeze** ![Freeze](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/11_freeze.webp) | **Dust** ![Dust](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/12_dust.webp) |
+| **Anime** ![Anime](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/anime.webp) | **Breath** ![Breath](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/breath.webp) | |
+
+## ✨ Features
+
+- **14 picker styles**, from a classic carousel to full-screen layouts
+  (Hexagons, Spiral, Fisheye grid, Tunnel, Radial fan)
+- **14 animated transitions**: Fade, Circle, Slide, Zoom, Ink, Slash, Whip,
+  Glitch, Hyperspace, Burn, Freeze, Dust, Anime, Breathe (plus Random and None)
+- **Subject cutouts** for Ink, Dust, Anime and Breathe, remembered per wallpaper
+- **Video wallpapers**: .mp4 / .m4v / .mov / .wmv / .webm files in your folder
+  show up in the picker with a play badge and play as live wallpapers
+- **Wallpaper Engine mode**: browse and set your Wallpaper Engine wallpapers,
+  revealed live by the transition
+- **Wallhaven mode**: browse and download wallpapers from wallhaven.cc
+- **Favorites**: star wallpapers with `V`, show only the starred ones with `Q`
+- **Live previews** in the Radial fan: nearby Wallpaper Engine wallpapers play
+- **Saved folders**: jump between the wallpaper folders you use
+- **Hotkeys** for next / previous / random without opening the picker
+- **Scriptable**: trigger everything from other tools via named events
+- **Multi-monitor**: change the monitor under the mouse, the main one, or all
+- Works with the **Desktop Clock** mod from the same repo, which switches
+  layout at exactly the right moment so it never flashes the old one
+
 ## ⌨️ The picker
 
 A strip of your wallpapers appears in the middle of the screen. The one in the
@@ -82,21 +82,27 @@ center is big: that's the preview.
 | Key / mouse                      | Does                                   |
 |----------------------------------|----------------------------------------|
 | Left / Right (or A / D), wheel   | browse                                 |
-| Up / Down (Hexagons, Fisheye)    | move a row up / down                   |
+| Up / Down                        | Hexagons, Fisheye: move up / down;     |
+|                                  | Spiral, Tunnel, Radial: previous / next|
 | Home / End, PageUp / PageDown    | first / last, 5 back / forward         |
 | Enter / Space, click the middle  | set it (with the transition)           |
 | Click a side picture             | bring it to the middle                 |
-| T                                | change the transition (each source     |
-|                                  | remembers its own)                     |
-| S                                | change the picker style (normal)       |
+| T                                | change the transition (Images and      |
+|                                  | Wallhaven share one, Wallpaper Engine  |
+|                                  | has its own)                           |
+| S                                | change the picker style (the 9 normal  |
+|                                  | ones)                                  |
 | H                                | full-screen styles (Hexagons, Spiral,  |
-|                                  | Fisheye grid, Tunnel)                  |
+|                                  | Fisheye grid, Tunnel, Radial fan)      |
 | W                                | switch source: Images, Wallpaper       |
 |                                  | Engine, Wallhaven                      |
 | Tab                              | saved folders (see below)              |
+| Shift + T / S / H / W            | same as T / S / H / W, but backwards   |
 | F                                | add / choose another folder            |
+| V                                | star / unstar a wallpaper (favorite)   |
+| Q                                | Images: show only favorites            |
 | U / Delete                       | set / forget the subject cutout        |
-|                                  | (Ink / Dust)                           |
+|                                  | (Ink / Dust / Anime / Breathe)         |
 | C / Shift+C                      | Wallpaper Engine: set / remove a       |
 |                                  | custom thumbnail                       |
 | R / B / G                        | Wallhaven: next batch / previous batch |
@@ -104,37 +110,29 @@ center is big: that's the preview.
 | Esc, click anywhere else         | close                                  |
 
 Extra controls in the full-screen styles:
-- **Hexagons:** the mouse hover selects, click sets.
-- **Fisheye:** the wheel or drag scrolls rows.
-- **Tunnel:** arrows or wheel fly forward / back, click a frame to pick it.
+- **Hexagons:** the mouse hover selects, click sets. The wheel or dragging scrolls.
+- **Spiral:** arrows or the wheel glide along the spiral. Click a circle to bring
+  it to the middle, click the middle one to set it.
+- **Fisheye:** the wheel or drag scrolls rows, tiles swell near the mouse.
+- **Tunnel:** arrows or wheel fly forward / back, click a frame to pick it,
+  click it again to set it.
+- **Radial fan:** wedges fan out from the right edge. Arrows or the wheel rotate
+  it, click a wedge to select it, click again (or press Enter) to set it, and
+  the fan sweeps away.
 
 What you choose in the picker (folder, transition, style, source) is
 remembered. Saving the settings page resets the folder, transition and style to
 what the settings say.
 
-## 📁 Saved folders
+## 🎲 Hotkeys
 
-The mod remembers the folders you have used. Press `Tab` in the picker for the
-list (up to 9). `1`-`9`, a click, or the arrows and `Enter` open one, and the
-picker reloads with it. The ✕ or `Delete` removes a folder from the list, and
-"Add folder..." (or `F`) picks a new one. The folder in use is marked.
-
-## 🌌 Ink and Dust: subject cutouts
-
-These two transitions can wrap around the main subject of your wallpaper, such
-as a character or a mountain, using a **PNG cutout** (transparent background,
-**same size as the wallpaper**).
-
-1. Select the wallpaper in the picker and press `T` until Ink or Dust is chosen.
-2. Press `U` and pick the cutout PNG. It's remembered **per wallpaper**.
-3. Press `Delete` in the picker to forget the cutout. `Cancel` in the dialog falls back to the
-   no-cutout version.
-
-Without a cutout, Ink uses ink drops and Dust uses a wind wave.
-`Enter` never asks anything: it uses the cutout saved for that wallpaper.
-
-Ready-made cutouts for the sample wallpapers are in the `cutout/` folder of the
-GitHub repo.
+Next / previous / random wallpaper without opening the picker. They use the
+source you used last (pictures and videos, Wallpaper Engine, or Wallhaven).
+Defaults: `Ctrl+Alt+Shift+W` opens the picker, `Ctrl+Alt+Shift+Right` / `Left`
+go next / previous, and random has no key. They are editable in the settings,
+and an empty field means off. If one doesn't work,
+another program (komorebi's whkd, for example) is already using it. Check the
+mod's log.
 
 ## 🎬 Video wallpapers
 
@@ -144,8 +142,7 @@ the name under the picker reads "▶ name · VIDEO". `Enter` plays the video as 
 live wallpaper behind your icons, using the normal Images transition. Pick any
 other wallpaper to stop it. The last video comes back after a restart.
 
-- Fade, Circle, Slide, Zoom, Ink, Burn, Freeze and Dust reveal the real playing
-  video; the other transitions use a still of it.
+- Every transition reveals the real playing video, not a still of it.
 - It plays through Windows' own media engine, so the file needs a format
   Windows can play. If one doesn't play, its codec is probably not supported.
 - Nothing runs until you pick a video.
@@ -167,12 +164,18 @@ one for the source you are in), and the built-in default wallpapers can be added
 in the settings.
 
 **Live reveal:** the new wallpaper loads hidden under the old one and the
-transition reveals the real running wallpaper. It works with Fade, Circle,
-Slide, Zoom, Ink, Burn, Freeze and Dust; Slash, Whip, Glitch and Hyperspace use
-the preview picture. If the reveal starts too early or late, adjust the two
-"Wallpaper Engine" wait settings.
+transition reveals the real running wallpaper. It works with every transition.
+If the reveal starts too early or late, adjust the two "Wallpaper Engine" wait
+settings. Turn "reveal the live wallpaper" off to use the preview picture
+instead.
 
-## 🖼️ Custom thumbnails for Wallpaper Engine
+**Radial fan live previews:** in the Radial fan, the Wallpaper Engine wallpapers
+in the middle (the selected one and two on each side) play live. Video
+wallpapers play their real video (muted), the others play their preview.gif.
+The frame rate, and whether a custom thumbnail or the live preview comes first,
+are in the settings. Turn it off for still pictures only.
+
+### 🖼️ Custom thumbnails
 
 Wallpaper Engine's own preview images are often small and blurry. For any live
 wallpaper you can use your own high-quality picture instead. It is used in the
@@ -213,22 +216,42 @@ Next / previous / random hotkeys step through the loaded results in this mode.
 
 **Network use and privacy:** this mode only connects to the internet when an
 API key is set in the settings. Clear the key to turn it off completely. It
-connects when you press `W`, `R`, `B` or `Enter` in the picker, when you use
-next / previous / random in this mode, when you change its settings, and once
+connects when you press `W`, `R`, `B` or `Enter` in the picker, when you open
+the picker while Wallhaven is the remembered mode, when you use next /
+previous / random in this mode, when you change its settings, and once
 at start-up if Wallhaven was the mode you used last. The mod sends your API
 key and your search settings (categories, purity, sorting, search words,
 resolution, ratios, colour, page) to `wallhaven.cc`. Thumbnails and full
 pictures come from the addresses in Wallhaven's answers; the mod only accepts
-HTTPS addresses on `wallhaven.cc` and its subdomains, and the API key is not
-sent with those downloads.
+HTTPS addresses on `wallhaven.cc` and its subdomains, never follows redirects,
+and the API key is not sent with those downloads.
 
-## 🎲 Hotkeys
+## 🌌 Subject cutouts (Ink, Dust, Anime, Breathe)
 
-Next / previous / random wallpaper without opening the picker. They use the
-source you used last (pictures and videos, Wallpaper Engine, or Wallhaven). They
-are editable in the settings, and an empty field means off. If one doesn't work,
-another program (komorebi's whkd, for example) is already using it. Check the
-mod's log.
+These four transitions can wrap around the main subject of your wallpaper, such
+as a character or a mountain, using a **PNG cutout** (transparent background,
+**same size as the wallpaper**).
+
+1. Select the wallpaper in the picker and press `T` until Ink, Dust, Anime or
+   Breathe is chosen.
+2. Press `U` and pick the cutout PNG. It's remembered **per wallpaper**.
+3. Press `Delete` in the picker to forget the cutout. `Cancel` in the dialog falls back to the
+   no-cutout version.
+
+Without a cutout, Ink uses ink drops, Dust uses a wind wave, Anime skips its
+subject phase (and runs shorter) and Breathe runs as one even wave.
+`Enter` never asks anything: it uses the cutout saved for that wallpaper, and
+Random uses it too.
+
+Ready-made cutouts for the sample wallpapers are in the `cutout/` folder of the
+GitHub repo.
+
+## 📁 Saved folders
+
+The mod remembers the folders you have used. Press `Tab` in the picker for the
+list (up to 9). `1`-`9`, a click, or the arrows and `Enter` open one, and the
+picker reloads with it. The ✕ or `Delete` removes a folder from the list, and
+"Add folder..." (or `F`) picks a new one. The folder in use is marked.
 
 ## 🔌 Triggering it from other tools
 
@@ -246,43 +269,28 @@ PowerShell one-liner:
 
     powershell -NoProfile -WindowStyle Hidden -Command "[Threading.EventWaitHandle]::OpenExisting('Local\FastWallpaper.Picker').Set()"
 
-
 ## Good to know
 
+- **Seeing the old wallpaper flash for a moment after a transition?** After the
+  animation, the finished picture stays on screen while Windows loads the real
+  wallpaper underneath. On a slower PC that can need more time. In the mod
+  settings, raise "Flash fix - base hold time" (default 910 ms) in steps of
+  200 ms (1100, 1300, 1500...) until the flash is gone. If only big wallpapers
+  flash, raise "extra hold per MB". On a slow or busy PC, raise "slow PC
+  boost". Use the smallest value that works.
+- **The heavy transitions use memory.** Each one builds full-screen pictures,
+  which can take a few hundred MB at 4K, more with "All monitors". On a
+  low-memory PC, use Fade, Circle, Slide or Zoom.
 - **It changes your Windows wallpaper setting.** Choosing a wallpaper sets it
   through Windows itself, the same as Settings > Personalization > Background.
   Windows saves it in your profile, so the last wallpaper stays after you
   disable or remove the mod (for a video wallpaper that is a still of it). It
   also replaces a Slideshow or Windows Spotlight background. The mod keeps its caches
-  (video stills, Wallhaven thumbnails) in its own Windhawk storage 
+  (video stills, Wallhaven thumbnails) in its own Windhawk storage
   folder, which is removed with the mod. Outside it, the mod only
   writes your Wallhaven downloads, into the folder you chose. The caches are
   shared by all Windows accounts on the PC (they hold only pictures and public
   Wallhaven results, never your API key).
-- **Several Windows accounts on one PC.** The mod runs once per signed-in
-  account, and each account keeps its own saved choices (folders, last
-  wallpaper, video, transition, style, subjects, thumbnails), so accounts don't
-  affect each other.  Choices saved by an older version are taken over by the 
-  first account that uses them.
-- **It runs in its own process.** The mod runs in a separate Windhawk process,
-  not inside Explorer, so a problem in it can't take the taskbar down.
-- **Seeing the old wallpaper flash for a moment after a transition?** After the
-  animation, the finished picture stays on screen while Windows loads the real
-  wallpaper underneath. On a slower PC that can need more time. In the mod
-  settings, raise "Flash fix - base hold time" in steps of 200 ms (800, 1000,
-  1200...) until the flash is gone. If only big wallpapers flash, raise "extra
-  hold per MB". On a slow or busy PC, raise "slow PC boost". Use the smallest
-  value that works.
-- **The heavy transitions use memory.** Each one builds full-screen pictures,
-  which can take a few hundred MB at 4K, more with "All monitors". On a
-  low-memory PC, use Fade, Circle, Slide or Zoom.
-- **Why a separate mod?** Simple Wallpaper Switcher is a light picker with
-  simple transitions. This mod is a much larger engine: 12 picker layouts,
-  8 pixel-based transitions (Ink, Slash, Whip, Glitch, Hyperspace, Burn,
-  Freeze, Dust), per-wallpaper subject cutouts, hotkeys and named events for
-  next / previous / random, and cooperation with the Desktop Clock and Audio
-  Visualizer mods. Folding all of that into a small mod would change its
-  scope, so it is kept separate.
 - **It controls Wallpaper Engine.** In Wallpaper Engine mode the mod starts
   Wallpaper Engine if it is not running and tells it which wallpaper to show
   (`-control openWallpaper`). Wallpaper Engine remembers that choice after the
@@ -292,7 +300,26 @@ PowerShell one-liner:
   yourself. When Wallpaper Engine mode has no transition window (for example
   the transition is None and "reveal the live wallpaper" is off), the
   wallpaper's preview picture is set as the Windows wallpaper first, so a
-  short flash shows the right picture.
+  short flash shows the right picture. After the picker closes, if no window
+  has the focus the mod gives the focus to the desktop, and if the desktop (not
+  an app) has the focus it sends `-control play`. Wallpaper Engine's own
+  "pause when another application is focused" rule can otherwise leave a new
+  wallpaper frozen. Nothing is sent while a normal app has the focus, so your
+  pause rule keeps working.
+- **Several Windows accounts on one PC.** The mod runs once per signed-in
+  account, and each account keeps its own saved choices (folders, last
+  wallpaper, video, transition, style, subjects, thumbnails), so accounts don't
+  affect each other. Choices saved by an older version are taken over by the
+  first account that uses them.
+- **It runs in its own process.** The mod runs in a separate Windhawk process,
+  not inside Explorer, so a problem in it can't take the taskbar down.
+- **Why a separate mod?** Simple Wallpaper Switcher is a light picker with
+  simple transitions. This mod is a much larger engine: 14 picker layouts,
+  10 pixel-based transitions (Ink, Slash, Whip, Glitch, Hyperspace, Burn,
+  Freeze, Dust, Anime, Breathe), per-wallpaper subject cutouts, hotkeys and named events for
+  next / previous / random, and cooperation with the Desktop Clock and Audio
+  Visualizer mods. Folding all of that into a small mod would change its
+  scope, so it is kept separate.
 - **License.** GPL-3.0, because part of the code comes from the Mac Island &
   Dock and Live Video Wallpaper mods.
 
@@ -306,6 +333,7 @@ changes with your wallpaper:
 - 🖼️ **Sample wallpapers and cutouts** for the "behind the subject" 3D effect
 
 👉 **https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets**
+Screenshots, sample wallpapers, subject cutouts and companion mods are all there.
 
 ## 🤝 Support and contributing
 
@@ -347,6 +375,9 @@ changes with your wallpaper:
   - burn: Burn (fire eats the old wallpaper, embers and sparks)
   - freeze: Freeze (frost spreads over the old wallpaper, then thaws into the new one)
   - dust: Dust (the old wallpaper crumbles into grains and the wind blows them away; uses the subject cutout like Ink)
+  - anime: Anime (drawing process, blue pencil sketch then black ink then flat cel colour then the full picture; uses the subject cutout)
+  - breathe: Breathe (colour-first light breath, old drains to calm mono, melts into the new palette, then condenses into the new wallpaper; optional subject cutout)
+  - random: Random (a different transition each time)
   - none: None (instant, no animation)
 - weTransition: none
   $name: Transition for Wallpaper Engine mode
@@ -364,6 +395,9 @@ changes with your wallpaper:
   - burn: Burn (fire eats the old wallpaper, embers and sparks)
   - freeze: Freeze (frost spreads over the old wallpaper, then thaws into the new one)
   - dust: Dust (the old wallpaper crumbles into grains and the wind blows them away)
+  - anime: Anime (drawing process, blue pencil sketch then black ink then flat cel colour then the full picture)
+  - breathe: Breathe (colour-first light breath)
+  - random: Random (a different transition each time)
   - none: None (instant, no animation)
 - duration: 700
   $name: Transition length (ms)
@@ -389,6 +423,12 @@ changes with your wallpaper:
 - dustDuration: 2600
   $name: Dust transition length (ms)
   $description: Used by the Dust transition (the crumbling, then the last grains blowing away). Still 0 = no transition if the length above is 0.
+- animeDuration: 2350
+  $name: Anime transition length (ms)
+  $description: Used by the Anime drawing-process transition. The whole timeline is scaled to this length. With no subject cutout the empty subject phase is skipped and the length shrinks to 1.87/2.35 of this. Still 0 = no transition if the length above is 0.
+- breatheDuration: 1550
+  $name: Breathe transition length (ms)
+  $description: Used by the Breathe transition. Still 0 = no transition if the length above is 0.
 - whipBackdrop: dark
   $name: Whip backdrop
   $description: The colour behind the strips in the Whip transition.
@@ -430,16 +470,30 @@ changes with your wallpaper:
   - deck: Deck (a stack of cards, the middle one on top)
   - flow: Flow (overlapping cards on a smooth S-curve ribbon)
   - liquid: Liquid (slanted accordion that bends and RGB-splits with speed)
+  - orbit: Orbit (upright cards on a cylinder inside a fixed slanted window)
   - hex: Hexagons (honeycomb grid, hover to light up)
   - spiral: Spiral (circles gliding along a double spiral)
   - fisheye: Fisheye grid (tidy grid, tiles swell near the mouse)
   - tunnel: Depth tunnel (frames on corridor walls, fly through)
+  - radial: Radial fan (wedges fanning from the right edge, rotate to scroll)
 - ambient: false
   $name: Ambient backdrop
   $description: Full-screen picker styles show a blurred, darkened copy of the selected wallpaper behind them (cross-fades as you browse). Off = flat dark dim.
 - showHints: true
   $name: Show the key guide in the picker
   $description: "The line of key hints under the wallpaper name (browse, Enter, T transition, S style...). Turn off for a cleaner picker. The name and the position counter always stay."
+- radLive: true
+  $name: Radial fan - live previews (Wallpaper Engine)
+  $description: "Wallpaper Engine wallpapers near the middle of the Radial fan play live. Video wallpapers play their real video, the others play their preview.gif. Off = still pictures."
+- radLiveFps: 30
+  $name: Radial fan - live preview frame rate
+  $description: "Maximum frame rate of the live previews (10 to 60). Lower it if the PC is busy."
+- radLivePriority: custom
+  $name: Radial fan - custom thumbnail or live preview first
+  $description: "Decides what a Wallpaper Engine wallpaper shows in the Radial fan when you set a custom thumbnail with C on it."
+  $options:
+  - custom: Custom thumbnail first (that wallpaper stays a still picture)
+  - live: Live preview first (the video or gif plays, the custom thumbnail is only shown while it loads)
 - monitors: cursor
   $name: Monitors to change
   $options:
@@ -478,7 +532,7 @@ changes with your wallpaper:
   $description: Also list the built-in wallpapers from projects\defaultprojects. Off = only your own and subscribed wallpapers.
 - weLive: true
   $name: Wallpaper Engine - reveal the live wallpaper
-  $description: "The new Wallpaper Engine wallpaper is loaded first, hidden under the old wallpaper, and the transition then reveals the real running wallpaper (no still preview that gets swapped afterwards). Works with Fade, Circle, Slide, Zoom, Ink, Burn, Freeze and Dust. Slash, Whip, Glitch and Hyperspace still use the preview picture. Off = always use the preview picture."
+  $description: "The new Wallpaper Engine wallpaper is loaded first, hidden under the old wallpaper, and the transition then reveals the real running wallpaper (no still preview that gets swapped afterwards). Works with every transition. Off = always use the preview picture."
 - weLiveSettleMs: 0
   $name: Wallpaper Engine - extra wait once it appears (ms)
   $description: "After the new wallpaper is seen on the screen, wait this long before revealing it (lets Wallpaper Engine's own fade-in finish)."
@@ -561,6 +615,13 @@ changes with your wallpaper:
 - videoEnabled: true
   $name: Video wallpapers
   $description: List .mp4 / .m4v / .mov / .wmv / .webm files from the wallpaper folder in the picker and play the one you pick as a live wallpaper. Nothing video-related runs until you actually pick a video. Pick any image to stop it.
+- videoBadge: center
+  $name: Video - play badge in the picker
+  $description: "Where the play badge is drawn on video wallpapers in the picker."
+  $options:
+  - center: Center (big)
+  - corner: Top-right corner (small)
+  - none: None
 - videoFit: cover
   $name: Video - fit mode
   $options:
@@ -723,14 +784,15 @@ constexpr int kWallpaperHoldMaxMs = 2000;
 // Strength of the automatic "slow PC" extra hold, in percent.
 constexpr int kWallpaperHoldAdaptivePct = 100;
 
-enum class Transition { Fade, Circle, Slide, Zoom, Ink, Slash, Whip, Glitch, Warp, Burn, Freeze, Dust, None, Count };
+enum class Transition { Fade, Circle, Slide, Zoom, Ink, Slash, Whip, Glitch, Warp, Burn, Freeze, Dust, None, Anime, Breathe, Random, Count };
 constexpr PCWSTR kTransitionNames[] = {L"Fade", L"Circle", L"Slide", L"Zoom",
                                        L"Ink",  L"Slash",  L"Whip",  L"Glitch",
                                        L"Warp", L"Burn", L"Freeze", L"Dust",
-                                       L"None"};
+                                       L"None", L"Anime", L"Breathe", L"Random"};
 // Transitions that use the remembered subject cutout (U / Del in the picker).
 inline bool UsesSubject(int t) {
-    return t == (int)Transition::Ink || t == (int)Transition::Dust;
+    return t == (int)Transition::Ink || t == (int)Transition::Dust ||
+           t == (int)Transition::Anime || t == (int)Transition::Breathe;
 }
 // Transitions that can take a cover away to show a live Wallpaper Engine
 // wallpaper underneath (the others need the new picture's pixels).
@@ -738,14 +800,17 @@ inline bool LiveSupported(int t) {
     return t == (int)Transition::Fade || t == (int)Transition::Circle ||
            t == (int)Transition::Slide || t == (int)Transition::Zoom ||
            t == (int)Transition::Ink || t == (int)Transition::Burn ||
-           t == (int)Transition::Freeze || t == (int)Transition::Dust;
+           t == (int)Transition::Freeze || t == (int)Transition::Dust ||
+           t == (int)Transition::Slash || t == (int)Transition::Whip ||
+           t == (int)Transition::Glitch || t == (int)Transition::Warp ||
+           t == (int)Transition::Anime || t == (int)Transition::Breathe;
 }
 
-enum class PickerStyle { Strip, Fan, Slant, Cards, Coverflow, Deck, Flow, Liquid, Hex, Spiral, Fisheye, Tunnel, Count };
+enum class PickerStyle { Strip, Fan, Slant, Cards, Coverflow, Deck, Flow, Liquid, Orbit, Hex, Spiral, Fisheye, Tunnel, Radial, Count };
 constexpr PCWSTR kPickerStyleNames[] = {L"Strip", L"Fan",  L"Slant",
                                         L"Cards", L"Coverflow", L"Deck", L"Flow", L"Liquid",
-                                        L"Hex", L"Spiral", L"Fisheye",
-                                        L"Tunnel"};
+                                        L"Orbit", L"Hex", L"Spiral", L"Fisheye",
+                                        L"Tunnel", L"Radial"};
 // The styles that fill the whole screen (H cycles these, S the others).
 constexpr bool IsFullStyle(int style) {
     return style >= (int)PickerStyle::Hex && style < (int)PickerStyle::Count;
@@ -766,6 +831,10 @@ std::wstring g_pendingWeJson;    // waits for the subject dialog (main thread on
 std::wstring g_pendingThumbJson; // WE wallpaper whose custom thumbnail is being set (main thread only)
 std::wstring g_openAtWeJson;     // reopen the picker on this WE wallpaper (main thread only)
 bool g_applyPending = false;
+bool g_instantApply = false;   // next apply uses "None" (radial close)
+std::wstring g_whInstantId;    // Wallhaven download the radial close waits for
+bool g_radCover = false;       // this apply is a radial close of an image
+std::atomic<bool> g_radCoverUp{false};  // its new picture is on screen
 std::atomic<unsigned> g_carouselGeneration{0};
 // Ink look (percent), read by the transition threads.
 std::atomic<int> g_inkLine{60};
@@ -776,6 +845,7 @@ std::atomic<int> g_whipSpin{2};   // Whip spin, in half turns
 // Video wallpaper settings (read by the video thread).
 std::atomic<bool> g_vwEnabled{true};
 std::atomic<int> g_vwFit{1};  // 0 fill, 1 cover, 2 fit
+std::atomic<int> g_vwBadge{0};  // 0 center, 1 top-right corner, 2 none
 std::atomic<bool> g_vwMuted{true};
 std::atomic<int> g_vwVolume{100};
 std::atomic<bool> g_vwBatteryPause{true};
@@ -883,6 +953,8 @@ struct Config {
     int burnMs = 2200;
     int freezeMs = 2400;
     int dustMs = 2600;
+    int animeMs = 2350;
+    int breatheMs = 1550;
     int monitors = 0;  // 0 cursor, 1 primary, 2 all
     bool ambient = true;
     bool showHints = true;
@@ -893,6 +965,9 @@ struct Config {
     bool weLive = true;
     int weLiveSettleMs = 0;
     int weLiveMaxMs = 5000;
+    bool radLive = true;
+    int radLiveFps = 30;
+    bool radCustomFirst = true;
     WhConfig wh;
 };
 Config g_cfg;  // (main thread only)
@@ -924,6 +999,11 @@ void WaitForFrame() {
     if (FAILED(DwmFlush())) {
         Sleep(8);
     }
+}
+
+// Gives freed memory back to Windows, so Task Manager shows the real use.
+void TrimMemory() {
+    HeapCompact(GetProcessHeap(), 0);
 }
 
 std::wstring GetSettingString(PCWSTR name) {
@@ -1163,6 +1243,9 @@ void LoadConfig() {
                            : t == L"burn" ? 9
                            : t == L"freeze" ? 10
                            : t == L"dust" ? 11
+                           : t == L"anime" ? 13
+                           : t == L"breathe" ? 14
+                           : t == L"random" ? 15
                            : t == L"none" ? 12
                            : t == L"circle" ? 1
                                             : 4;  // default: Ink
@@ -1184,6 +1267,9 @@ void LoadConfig() {
                              : wt == L"burn"   ? 9
                              : wt == L"freeze" ? 10
                              : wt == L"dust"   ? 11
+                             : wt == L"anime"  ? 13
+                             : wt == L"breathe" ? 14
+                             : wt == L"random" ? 15
                                                : 12;  // none
     }
     const int storedStyle = UserGetInt(L"pickedStyle", -1);
@@ -1198,10 +1284,12 @@ void LoadConfig() {
                             : ps == L"deck"      ? (int)PickerStyle::Deck
                             : ps == L"flow"      ? (int)PickerStyle::Flow
                             : ps == L"liquid"    ? (int)PickerStyle::Liquid
+                            : ps == L"orbit"     ? (int)PickerStyle::Orbit
                             : ps == L"hex"       ? (int)PickerStyle::Hex
                             : ps == L"spiral"    ? (int)PickerStyle::Spiral
                             : ps == L"fisheye"   ? (int)PickerStyle::Fisheye
                             : ps == L"tunnel"    ? (int)PickerStyle::Tunnel
+                            : ps == L"radial"    ? (int)PickerStyle::Radial
                                                  : 0;
     }
     g_cfg.durationMs = std::clamp(Wh_GetIntSetting(L"duration"), 0, 5000);
@@ -1215,6 +1303,8 @@ void LoadConfig() {
     g_cfg.burnMs = std::clamp(Wh_GetIntSetting(L"burnDuration"), 300, 10000);
     g_cfg.freezeMs = std::clamp(Wh_GetIntSetting(L"freezeDuration"), 300, 10000);
     g_cfg.dustMs = std::clamp(Wh_GetIntSetting(L"dustDuration"), 300, 10000);
+    g_cfg.animeMs = std::clamp(Wh_GetIntSetting(L"animeDuration"), 300, 10000);
+    g_cfg.breatheMs = std::clamp(Wh_GetIntSetting(L"breatheDuration"), 300, 10000);
     g_whipLight = GetSettingString(L"whipBackdrop") == L"beige" ? 1 : 0;
     g_whipSpin = std::clamp(
         (_wtoi(GetSettingString(L"whipSpin").c_str()) + 90) / 180, 1, 8);
@@ -1237,6 +1327,9 @@ void LoadConfig() {
         std::clamp(Wh_GetIntSetting(L"weLiveSettleMs"), 0, 5000);
     g_cfg.weLiveMaxMs =
         std::clamp(Wh_GetIntSetting(L"weLiveMaxMs"), 500, 30000);
+    g_cfg.radLive = Wh_GetIntSetting(L"radLive") != 0;
+    g_cfg.radLiveFps = std::clamp(Wh_GetIntSetting(L"radLiveFps"), 10, 60);
+    g_cfg.radCustomFirst = GetSettingString(L"radLivePriority") != L"live";
     // Flash fix: how long the finished picture covers the desktop.
     g_holdMs = std::clamp(Wh_GetIntSetting(L"holdMs"), 200, 10000);
     g_holdPerMB = std::clamp(Wh_GetIntSetting(L"holdPerMB"), 0, 1000);
@@ -1257,6 +1350,10 @@ void LoadConfig() {
         g_vwFreeAfter = std::clamp(Wh_GetIntSetting(L"videoFreeAfter"), 0, 3600);
     }
     g_vwMuted = Wh_GetIntSetting(L"videoMuted") != 0;
+    {
+        const std::wstring badge = GetSettingString(L"videoBadge");
+        g_vwBadge = badge == L"corner" ? 1 : badge == L"none" ? 2 : 0;
+    }
     g_vwVolume = std::clamp(Wh_GetIntSetting(L"videoVolume"), 0, 100);
     {
         WhConfig& w = g_cfg.wh;
@@ -1309,6 +1406,48 @@ void LoadConfig() {
 
 std::vector<std::wstring> ListWallpapersUncached(const std::wstring& folder);
 
+// ---- Favorites: a star on a wallpaper, remembered by its path (main thread only) ----
+bool g_favOnly = false;
+std::unordered_map<std::wstring, bool> g_favCache;
+
+std::wstring FavKey(const std::wstring& path) {
+    unsigned long long h = 1469598103934665603ull;
+    for (wchar_t ch : path) {
+        h ^= (unsigned long long)towlower(ch);
+        h *= 1099511628211ull;
+    }
+    static const wchar_t* hex = L"0123456789abcdef";
+    std::wstring key = L"fav_";
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        key += hex[(h >> shift) & 15];
+    }
+    return key;
+}
+
+bool IsFavorite(const std::wstring& path) {
+    if (path.empty()) {
+        return false;
+    }
+    auto it = g_favCache.find(path);
+    if (it == g_favCache.end()) {
+        const std::wstring key = UserValueName(FavKey(path).c_str());
+        it = g_favCache.emplace(path, Wh_GetIntValue(key.c_str(), 0) != 0).first;
+    }
+    return it->second;
+}
+
+void SetFavorite(const std::wstring& path, bool on) {
+    if (path.empty()) {
+        return;
+    }
+    if (on) {
+        UserSetInt(FavKey(path).c_str(), 1);
+    } else {
+        UserDeleteValue(FavKey(path).c_str());
+    }
+    g_favCache[path] = on;
+}
+
 // (main thread only) The last list, reused while the folder is unchanged (its
 // last-write time moves when pictures are added, removed or renamed).
 std::wstring g_listFolder;
@@ -1316,7 +1455,7 @@ FILETIME g_listStamp{};
 std::vector<std::wstring> g_listCache;
 bool g_listValid = false;
 
-std::vector<std::wstring> ListWallpapers(const std::wstring& folder) {
+std::vector<std::wstring> ListWallpapersAll(const std::wstring& folder) {
     WIN32_FILE_ATTRIBUTE_DATA attr{};
     const bool known =
         !folder.empty() &&
@@ -1334,6 +1473,22 @@ std::vector<std::wstring> ListWallpapers(const std::wstring& folder) {
         g_listCache = paths;
     }
     return paths;
+}
+
+// The list the picker and next / previous / random use. With "favorites only"
+// on it is just the starred ones (never empty: with no favorites it shows all).
+std::vector<std::wstring> ListWallpapers(const std::wstring& folder) {
+    std::vector<std::wstring> all = ListWallpapersAll(folder);
+    if (!g_favOnly) {
+        return all;
+    }
+    std::vector<std::wstring> favs;
+    for (const auto& p : all) {
+        if (IsFavorite(p)) {
+            favs.push_back(p);
+        }
+    }
+    return favs.empty() ? all : favs;
 }
 
 std::vector<std::wstring> ListWallpapersUncached(const std::wstring& folder) {
@@ -1570,6 +1725,102 @@ bool WeIsRunning() {
     return VwIsActive() || WeProcessRunning();
 }
 
+// WE saves changed properties in config.json ("wproperties") under the path it
+// opened: normally the main file, or project.json if this mod set it. Returns
+// the one that has saved settings.
+static std::wstring WeResolveOpenFileImpl(const std::wstring& exe,
+                                          const std::wstring& projectJson) {
+    const size_t slash = projectJson.find_last_of(L'\\');
+    if (slash == std::wstring::npos) {
+        return projectJson;
+    }
+    const std::wstring dir = projectJson.substr(0, slash + 1);
+    std::wstring file =
+        WeJsonString(WeReadFile(projectJson, 1 << 20), L"file");
+    std::replace(file.begin(), file.end(), L'/', L'\\');
+    if (file.empty() || file.find(L"..") != std::wstring::npos ||
+        file.find(L':') != std::wstring::npos) {
+        return projectJson;  // e.g. a Workshop preset
+    }
+    std::vector<std::wstring> candidates;
+    auto add = [&](const std::wstring& p) {
+        if (PathFileExists(p.c_str())) {
+            candidates.push_back(p);
+        }
+    };
+    const size_t dot = file.find_last_of(L'.');
+    if (dot != std::wstring::npos &&
+        _wcsicmp(file.c_str() + dot, L".json") == 0) {
+        add(dir + file.substr(0, dot) + L".pkg");  // packed scene
+    }
+    add(dir + file);
+    if (candidates.empty()) {
+        return projectJson;
+    }
+    candidates.push_back(projectJson);
+    for (auto& c : candidates) {
+        std::replace(c.begin(), c.end(), L'\\', L'/');
+    }
+
+    const std::wstring cfg = WeReadFile(
+        exe.substr(0, exe.find_last_of(L'\\') + 1) + L"config.json", 32 << 20);
+    auto next = [&](size_t p) {
+        while (p < cfg.size() && iswspace(cfg[p])) p++;
+        return p;
+    };
+    std::vector<std::wstring> saved(candidates.size());  // spelled as WE did
+    int depth = 0, props = -1;  // props: depth of the paths in "wproperties"
+    for (size_t i = 0; i < cfg.size(); i++) {
+        if (cfg[i] == L'{') {
+            depth++;
+            continue;
+        }
+        if (cfg[i] == L'}') {
+            if (--depth < props) props = -1;
+            continue;
+        }
+        if (cfg[i] != L'"') continue;
+        std::wstring text;
+        for (i++; i < cfg.size() && cfg[i] != L'"'; i++) {
+            if (cfg[i] == L'\\' && i + 1 < cfg.size()) i++;
+            text += cfg[i];
+        }
+        size_t p = next(i + 1);
+        if (p >= cfg.size() || cfg[p] != L':') continue;  // a value, not a key
+        p = next(p + 1);
+        if (p >= cfg.size() || cfg[p] != L'{') continue;
+        if (text == L"wproperties") {
+            props = depth + 1;
+            continue;
+        }
+        const size_t inside = next(p + 1);
+        if (depth != props || inside >= cfg.size() || cfg[inside] == L'}') {
+            continue;
+        }
+        std::wstring path = text;
+        std::replace(path.begin(), path.end(), L'\\', L'/');
+        for (size_t c = 0; c < candidates.size(); c++) {
+            if (_wcsicmp(path.c_str(), candidates[c].c_str()) == 0) {
+                saved[c] = text;
+            }
+        }
+    }
+    for (const auto& key : saved) {
+        if (!key.empty()) return key;
+    }
+    return projectJson;  // nothing saved: open it the way the old mod did
+}
+
+// Never lets a failure here take down the transition thread.
+std::wstring WeResolveOpenFile(const std::wstring& exe,
+                               const std::wstring& projectJson) {
+    try {
+        return WeResolveOpenFileImpl(exe, projectJson);
+    } catch (...) {
+        return projectJson;
+    }
+}
+
 // wallpaper64.exe -control <control> [-file "<file>"] -monitor <n>, hidden,
 // not waited for. Called from transition threads, never the UI thread.
 void WeLaunch(const std::wstring& exeSetting,
@@ -1598,7 +1849,15 @@ void WeLaunch(const std::wstring& exeSetting,
     }
     std::wstring cmd = L"\"" + exe + L"\" -control " + control;
     if (file && *file) {
-        cmd += std::wstring(L" -file \"") + file + L"\"";
+        std::wstring f = file;
+        if (opening) {
+            f = WeResolveOpenFile(exe, f);
+            // WE keys saved wallpaper properties by a forward-slash path.
+            for (auto& ch : f) {
+                if (ch == L'\\') ch = L'/';
+            }
+        }
+        cmd += L" -file \"" + f + L"\"";
     }
     cmd += L" -monitor " + std::to_wstring(monitor);
     std::wstring dir = exe;
@@ -1917,9 +2176,16 @@ bool WeSnapshot(std::vector<WeItem>* out) {
 // Falls back to the last one this mod set.
 int WeCurrentIndex(const std::vector<std::wstring>& jsons) {
     auto find = [&](const std::wstring& p) {
-        if (p.empty()) return -1;
+        // Compared by folder: WE records the main file, we list project.json.
+        auto folder = [](const std::wstring& s) {
+            return s.substr(0, s.find_last_of(L'\\') + 1);
+        };
+        const std::wstring want = folder(p);
+        if (want.empty()) return -1;
         for (size_t i = 0; i < jsons.size(); i++) {
-            if (_wcsicmp(jsons[i].c_str(), p.c_str()) == 0) return (int)i;
+            if (_wcsicmp(folder(jsons[i]).c_str(), want.c_str()) == 0) {
+                return (int)i;
+            }
         }
         return -1;
     };
@@ -5500,6 +5766,7 @@ struct SlashAnim {
     float half = 0;     // half the screen's extent across the strips
     float stripW = 0;
     float cosP = 1, sinP = 0;  // the strips' across-direction n = (cosP, sinP)
+    bool live = false;  // live reveal: old picture is the cover, new faces / gaps are see-through
     ComPtr<ID2D1Bitmap> reveal;
 
     // A picture placed on the monitor (what Windows would show), opaque.
@@ -5563,7 +5830,11 @@ struct SlashAnim {
         if (oldPx.size() != newPx.size()) {
             oldPx.assign(newPx.size(), bg);
         }
-        frame.assign(newPx.size(), kSlashVoid);
+        if (live) {
+            // The new face is see-through: the real running wallpaper shows there.
+            std::fill(newPx.begin(), newPx.end(), 0u);
+        }
+        frame.assign(newPx.size(), live ? 0u : kSlashVoid);
         const float phi = kSlashTiltDeg * 3.14159265f / 180.0f;
         cosP = std::cos(phi);
         sinP = std::sin(phi);
@@ -5692,7 +5963,11 @@ struct SlashAnim {
                 const float sh = std::clamp(
                     shadeBase + 0.14f * (u / hwBase) * sn, 0.15f, 1.0f);
                 const uint32_t sh256 = (uint32_t)(sh * 256.0f);
-                if (sh256 < 256) {
+                if (live && back) {
+                    // Back face = the live wallpaper seen through, only dimmed a bit
+                    // when the strip is turned edge-on (premultiplied black).
+                    col = ((256u - std::min(sh256, 256u)) * 7u / 10u) << 24;
+                } else if (sh256 < 256) {
                     col = SlashShadeColor(col, sh256);
                 }
                 row[x] = cov >= 1.0f
@@ -5739,7 +6014,7 @@ struct SlashAnim {
                          [](const Pose& a, const Pose& b) {
                              return a.lift < b.lift;
                          });
-        std::fill(frame.begin(), frame.end(), kSlashVoid);
+        std::fill(frame.begin(), frame.end(), live ? 0u : kSlashVoid);
         for (const Pose& p : poses) {
             if (p.idle) {
                 DrawFlat(p.k, p.newFace);
@@ -5811,6 +6086,7 @@ struct WhipAnim {
     SIZE size{};
     std::vector<uint32_t> oldPx, newPx, frame;
     uint32_t voidColor = kWhipDark;
+    bool live = false;
     float F = 1;
     ComPtr<ID2D1Bitmap> reveal;
 
@@ -5838,6 +6114,7 @@ struct WhipAnim {
             oldPx.assign(newPx.size(), bg);
         }
         voidColor = g_whipLight ? kWhipLight : kWhipDark;
+        if (live) std::fill(newPx.begin(), newPx.end(), 0u);
         frame.assign(newPx.size(), voidColor);
         F = 0.9f * (float)W;  // camera distance: strong perspective
         return true;
@@ -5952,7 +6229,9 @@ struct WhipAnim {
                     const uint32_t sh256 =
                         (uint32_t)(std::clamp(s.shade * depthDim, 0.0f, 1.0f) *
                                    256.0f);
-                    if (sh256 < 256) {
+                    if (live && (back || s.frontNew)) {
+                        col = ((256u - std::min(sh256, 256u)) * 7u / 10u) << 24;
+                    } else if (sh256 < 256) {
                         col = SlashShadeColor(col, sh256);
                     }
                     row[x] = cov >= 1.0f
@@ -6118,6 +6397,7 @@ struct GlitchAnim {
     std::vector<float> stripJit;                // per strip, -1..1
     int stripCount = 0;
     unsigned seed = 0;
+    bool live = false;
     ComPtr<ID2D1Bitmap> reveal;
 
     bool Prepare(IWICBitmapSource* newPicture,
@@ -6144,6 +6424,8 @@ struct GlitchAnim {
             oldPx.assign(newPx.size(), bg);
         }
         frame.assign(newPx.size(), bg);
+
+        if (live) std::fill(newPx.begin(), newPx.end(), 0u);
 
         // Random horizontal strips (a few rows to a few dozen rows tall).
         std::mt19937 rng{std::random_device{}()};
@@ -6249,6 +6531,10 @@ struct GlitchAnim {
                     const float env = std::sin(3.14159265f * u);
                     const bool useNew =
                         InkHash(x / selW, si, seed + 31 + (unsigned)tq) < u;
+                    if (live && useNew) {
+                        row[x] = 0;  // see-through
+                        continue;
+                    }
                     const uint32_t* s = useNew ? nRow : oRow;
                     int sx = doStreak ? (x / L) * L : x;
                     sx += (int)(ox[si] * bandW * 0.35f * env);
@@ -6290,6 +6576,7 @@ struct WarpParams {
     float glow = 0.0f;   // brightness boost (0..1)
     float flash = 0.0f;  // white-blue flash (0..1)
     int n = 3;           // samples per pixel
+    float alpha = 1.0f;
 };
 
 struct WarpAnim;
@@ -6304,6 +6591,7 @@ struct WarpJob {
 struct WarpAnim {
     static constexpr float kMaxZoom = 2.6f;
     static constexpr double kFlashHalfWidth = 0.14;  // share of the time
+    bool live = false;
 
     SIZE size{};
     std::vector<uint32_t> oldPx, newPx, frame;  // opaque, monitor-sized
@@ -6333,6 +6621,7 @@ struct WarpAnim {
             oldPx.assign(newPx.size(), bg);
         }
         frame.assign(newPx.size(), bg);
+        if (live) std::fill(newPx.begin(), newPx.end(), 0u);
         return true;
     }
 
@@ -6391,6 +6680,10 @@ struct WarpAnim {
                     G = std::min(255, (G * glow256) >> 8);
                     B = std::min(255, (B * glow256) >> 8);
                 }
+                int A = (int)(p.alpha * 255.0f);
+                R = R * A / 255;
+                G = G * A / 255;
+                B = B * A / 255;
                 if (p.flash > 0.0f) {
                     // Brightest in the middle, still strong at the edges.
                     const float rr =
@@ -6401,8 +6694,9 @@ struct WarpAnim {
                     R += ((6 - R) * wi) / 256;
                     G += ((8 - G) * wi) / 256;
                     B += ((18 - B) * wi) / 256;
+                    A += ((255 - A) * wi) / 256;
                 }
-                row[x] = 0xFF000000u | ((uint32_t)R << 16) |
+                row[x] = ((uint32_t)A << 24) | ((uint32_t)R << 16) |
                          ((uint32_t)G << 8) | (uint32_t)B;
             }
         }
@@ -6432,7 +6726,8 @@ struct WarpAnim {
             } else {
                 // New wallpaper: out of the warp, slowing down.
                 const float w = 1.0f - (float)((t - 0.5) / 0.5);
-                p.useNew = true;
+                p.useNew = !live;
+                p.alpha = live ? w * w : 1.0f;
                 p.z = 1.0f + (kMaxZoom - 1.0f) * w * w * w;
                 b = w * w;
             }
@@ -6442,7 +6737,8 @@ struct WarpAnim {
             const double d = std::fabs(t - 0.5) / kFlashHalfWidth;
             p.flash = d < 1.0 ? (float)std::pow(1.0 - d, 1.5) : 0.0f;
 
-            if (p.z <= 1.002f && p.bl <= 0.002f && p.flash <= 0.002f) {
+            if (p.z <= 1.002f && p.bl <= 0.002f && p.flash <= 0.002f &&
+                p.alpha >= 1.0f) {
                 // (Nothing to do to the picture: a plain copy.)
                 frame = p.useNew ? newPx : oldPx;
             } else {
@@ -8059,6 +8355,1000 @@ struct DustAnim {
     }
 };
 
+// ---------------------------------------------------------------------------
+// The anime drawing-process transition (2.60 s timeline, scaled to the
+// setting). Everything heavy (XDoG + chroma-Sobel line art, Kuwahara cel
+// colour, subject mask, bounds, outline) is baked ONCE in Prepare(), before
+// the timer starts. A frame only samples the baked textures and runs
+// smoothstep math. No subject (coverage < 1.5%) = skip the empty subject
+// phase: the clock starts at 0.72 s and the whole thing lasts 1.88 s.
+// ---------------------------------------------------------------------------
+
+constexpr float kAnimeLenSub = 2.60f;
+constexpr float kAnimeLenNoSub = 1.88f;
+constexpr float kAnimeSkip = 0.72f;
+constexpr float kAnimePreEnd = 0.42f;
+constexpr float kAnimeSlant = 0.20f;
+constexpr float kAnimeAxis = 0.66f;
+constexpr float kAnimeFgS[4] = {0.40f, 0.84f, 1.28f, 1.68f};
+constexpr float kAnimeFgE[4] = {0.78f, 1.22f, 1.66f, 2.08f};
+constexpr float kAnimeFgEdge[4] = {0.002f, 0.002f, 0.002f, 0.002f};
+constexpr float kAnimeBgS[4] = {0.72f, 1.08f, 1.44f, 1.78f};
+constexpr float kAnimeBgE[4] = {1.88f, 2.18f, 2.46f, 2.60f};
+constexpr float kAnimeBgEdge[4] = {0.002f, 0.002f, 0.002f, 0.002f};
+constexpr float kAnimeBgHalf[4] = {0.78f, 0.78f, 0.78f, 0.78f};
+
+inline float AnimeSmooth(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+inline float AnimeSS(float e0, float e1, float x) {
+    return AnimeSmooth((x - e0) / (e1 - e0));
+}
+
+// Steady-glide easing: smooth start / end, readable mid-travel.
+inline float AnimeGlide(float u) {
+    u = std::clamp(u, 0.0f, 1.0f);
+    const float s = u * u * (3.0f - 2.0f * u);
+    return u + (s - u) * 0.55f;
+}
+
+inline uint32_t AnimePack(float r, float g, float b) {
+    auto c = [](float v) {
+        return (uint32_t)(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+    };
+    return 0xFF000000u | (c(r) << 16) | (c(g) << 8) | c(b);
+}
+
+// Separable convolution of one float plane (edges repeat).
+void AnimeConv(const float* in, float* out, float* tmp, int W, int H,
+               const std::vector<float>& k) {
+    const int r = (int)k.size() / 2;
+    for (int y = 0; y < H; y++) {
+        const float* a = in + (size_t)y * W;
+        float* t = tmp + (size_t)y * W;
+        for (int x = 0; x < W; x++) {
+            float acc = 0;
+            for (int i = -r; i <= r; i++) {
+                acc += k[(size_t)(i + r)] * a[std::clamp(x + i, 0, W - 1)];
+            }
+            t[x] = acc;
+        }
+    }
+    for (int y = 0; y < H; y++) {
+        float* o = out + (size_t)y * W;
+        for (int x = 0; x < W; x++) {
+            float acc = 0;
+            for (int i = -r; i <= r; i++) {
+                acc += k[(size_t)(i + r)] *
+                       tmp[(size_t)std::clamp(y + i, 0, H - 1) * W + x];
+            }
+            o[x] = acc;
+        }
+    }
+}
+
+void AnimeGauss(const float* in, float* out, float* tmp, int W, int H,
+                float sigma, int r) {
+    std::vector<float> k((size_t)(2 * r + 1));
+    float sum = 0;
+    for (int i = -r; i <= r; i++) {
+        k[(size_t)(i + r)] = std::exp(-(float)(i * i) / (2 * sigma * sigma));
+        sum += k[(size_t)(i + r)];
+    }
+    for (float& v : k) {
+        v /= sum;
+    }
+    AnimeConv(in, out, tmp, W, H, k);
+}
+
+// The layer stack: old -> blue -> ink -> cel -> new, each mixed by its mask.
+inline uint32_t AnimeChain(const float* m,
+                           const uint32_t* const* tex,
+                           size_t i,
+                           uint32_t oldColor) {
+    uint32_t c = oldColor;
+    int start = 0;
+    for (int k = 3; k >= 0; k--) {
+        if (m[k] >= 0.999f) {
+            c = tex[k][i];
+            start = k + 1;
+            break;
+        }
+    }
+    for (int k = start; k < 4; k++) {
+        if (m[k] > 0.002f) {
+            c = SlashLerp(c, tex[k][i], (uint32_t)(m[k] * 256.0f));
+        }
+    }
+    return c;
+}
+
+struct AnimeAnim;
+DWORD WINAPI AnimeWorker(LPVOID parameter);
+
+struct AnimeParams {
+    int fgState[4];  // 0 not started, 1 sweeping, 2 done
+    float fgLo[4], fgInv[4];
+    int bgState[4];
+    float bgHi[4], bgInv[4];
+};
+
+struct AnimeJob {
+    AnimeAnim* self;
+    int y0, y1;
+    const AnimeParams* params;
+};
+
+struct AnimeOutPx {
+    uint32_t idx;
+    float prog;  // 0 (top of the silhouette) ... 1 (bottom)
+    float fgc;   // slanted horizontal coordinate (for the pass-1 wipe)
+    uint8_t a;
+};
+
+struct AnimeAnim {
+    SIZE size{};
+    bool live = false;  // live reveal: the final layer is see-through
+    bool hasSubject = false;
+    float maskCoverage = 0;
+    float fgMin = 0, fgMax = 1;
+    std::vector<uint32_t> oldPx, newPx, blueTex, inkTex, celTex, frame;
+    std::vector<uint8_t> mask;  // cleanMask (0..255)
+    std::vector<AnimeOutPx> outline;
+    ComPtr<ID2D1Bitmap> reveal;
+
+    bool Prepare(IWICImagingFactory* wic,
+                 IWICBitmapSource* newPicture,
+                 const D2D1_RECT_F& newRect,
+                 IWICBitmapSource* oldPicture,
+                 const D2D1_RECT_F& oldRect,
+                 SIZE monitorSize,
+                 COLORREF background,
+                 DESKTOP_WALLPAPER_POSITION position,
+                 const std::wstring& subjectPath) {
+        size = monitorSize;
+        const int W = size.cx, H = size.cy;
+        if (W <= 4 || H <= 4 || !newPicture) {
+            return false;
+        }
+        const size_t N = (size_t)W * H;
+        const uint32_t bg = 0xFF000000u |
+                            ((uint32_t)GetRValue(background) << 16) |
+                            ((uint32_t)GetGValue(background) << 8) |
+                            (uint32_t)GetBValue(background);
+        if (!SlashAnim::Compose(newPicture, newRect, size, bg, &newPx)) {
+            return false;
+        }
+        SlashAnim::Compose(oldPicture, oldRect, size, bg, &oldPx);
+        if (oldPx.size() != newPx.size()) {
+            oldPx.assign(newPx.size(), bg);
+        }
+
+        // ---- C. clean subject mask: smoothstep(0.12, 0.88, raw) ----
+        mask.clear();
+        outline.clear();
+        hasSubject = false;
+        size_t covered = 0;
+        if (!subjectPath.empty()) {
+            D2D1_RECT_F place{};
+            ComPtr<IWICBitmapSource> pic = LoadWallpaperPicture(
+                wic, subjectPath.c_str(), size, position, &place);
+            UINT sw = 0, sh = 0;
+            if (pic && SUCCEEDED(pic->GetSize(&sw, &sh)) && sw && sh) {
+                std::vector<uint32_t> sp((size_t)sw * sh);
+                if (SUCCEEDED(pic->CopyPixels(nullptr, sw * 4,
+                                              (UINT)(sp.size() * 4),
+                                              (BYTE*)sp.data()))) {
+                    mask.assign(N, 0);
+                    const int sx0 = (int)std::floor(place.left);
+                    const int sy0 = (int)std::floor(place.top);
+                    for (int y = 0; y < (int)sh; y++) {
+                        const int dy = y + sy0;
+                        if (dy < 0 || dy >= H) {
+                            continue;
+                        }
+                        for (int x = 0; x < (int)sw; x++) {
+                            const int dx = x + sx0;
+                            if (dx < 0 || dx >= W) {
+                                continue;
+                            }
+                            const float raw =
+                                (float)(sp[(size_t)y * sw + x] >> 24) / 255.0f;
+                            const uint8_t c =
+                                (uint8_t)std::lround(AnimeSS(0.12f, 0.88f, raw) * 255.0f);
+                            mask[(size_t)dy * W + dx] = c;
+                            if (c > 127) {
+                                covered++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        maskCoverage = (float)covered / (float)N;
+        hasSubject = !mask.empty() && maskCoverage >= 0.015f &&
+                     maskCoverage < 0.97f;
+        if (!hasSubject) {
+            mask.clear();
+            mask.shrink_to_fit();
+        }
+
+        // ---- tight slanted bounds + the silhouette outline ----
+        if (hasSubject) {
+            fgMin = 1e9f;
+            fgMax = -1e9f;
+            int minx = W, maxx = 0, miny = H, maxy = 0;
+            for (int y = 0; y < H; y++) {
+                const float slant = (0.5f - (y + 0.5f) / H) * kAnimeSlant;
+                for (int x = 0; x < W; x++) {
+                    if (mask[(size_t)y * W + x] > 25) {  // cleanMask > 0.1
+                        const float f = (x + 0.5f) / W - slant;
+                        fgMin = std::min(fgMin, f);
+                        fgMax = std::max(fgMax, f);
+                        minx = std::min(minx, x);
+                        maxx = std::max(maxx, x);
+                        miny = std::min(miny, y);
+                        maxy = std::max(maxy, y);
+                    }
+                }
+            }
+            fgMin -= 0.02f;
+            fgMax += 0.02f;
+            if (g_unloading) return false;
+            const float cx = 0.5f * (minx + maxx);
+            const float spanY = (float)std::max(1, maxy - miny);
+            const float maxDist =
+                std::hypot(std::max(1.0f, 0.5f * (maxx - minx)), spanY);
+            auto fgAt = [&](int x, int y) {
+                return x >= 0 && x < W && y >= 0 && y < H &&
+                       mask[(size_t)y * W + x] > 127;
+            };
+            static const int dx8[8] = {-1, 0, 1, -1, 1, -1, 0, 1};
+            static const int dy8[8] = {-1, -1, -1, 0, 0, 1, 1, 1};
+            static const int dx4[4] = {-1, 1, 0, 0};
+            static const int dy4[4] = {0, 0, -1, 1};
+            const int y0 = std::max(0, miny - 2), y1 = std::min(H - 1, maxy + 2);
+            const int x0 = std::max(0, minx - 2), x1 = std::min(W - 1, maxx + 2);
+            for (int y = y0; y <= y1; y++) {
+                const float slant = (0.5f - (y + 0.5f) / H) * kAnimeSlant;
+                for (int x = x0; x <= x1; x++) {
+                    uint8_t a = 0;
+                    if (!fgAt(x, y)) {
+                        // dilated ring (about 1 px outside the mask)
+                        for (int k = 0; k < 8 && !a; k++) {
+                            if (fgAt(x + dx8[k], y + dy8[k])) {
+                                a = 255;
+                            }
+                        }
+                    } else {
+                        // eroded ring (about 0.8 px inside): ~1.8 px in all
+                        for (int k = 0; k < 4 && !a; k++) {
+                            if (!fgAt(x + dx4[k], y + dy4[k])) {
+                                a = 200;
+                            }
+                        }
+                    }
+                    if (!a) {
+                        continue;
+                    }
+                    // arc-vertical progress from (cx, topY) down to botY
+                    const float vert =
+                        std::clamp(((float)y - miny) / spanY, 0.0f, 1.0f);
+                    const float arc =
+                        std::hypot((float)x - cx, (float)y - miny) / maxDist;
+                    const float prog =
+                        std::clamp(0.7f * vert + 0.3f * arc, 0.0f, 1.0f);
+                    outline.push_back({(uint32_t)((size_t)y * W + x), prog,
+                                       (x + 0.5f) / W - slant, a});
+                }
+            }
+        }
+
+        // ---- A. XDoG + chroma Sobel line art (pure edge contrast) ----
+        blueTex.resize(N);
+        inkTex.resize(N);
+        std::vector<uint8_t> eK(N);
+        {
+            std::vector<float> src(N), tmp(N), g2(N), g1[3];
+            for (int c = 0; c < 3; c++) {
+                g1[c].resize(N);
+            }
+            for (size_t i = 0; i < N; i++) {
+                const uint32_t p = newPx[i];
+                src[i] = (0.299f * ((p >> 16) & 255) + 0.587f * ((p >> 8) & 255) +
+                          0.114f * (p & 255)) * (1.0f / 255.0f);
+            }
+            AnimeGauss(src.data(), g2.data(), tmp.data(), W, H, 2.1f, 4);
+            if (g_unloading) return false;
+            for (int c = 0; c < 3; c++) {
+                const int shift = c == 0 ? 16 : c == 1 ? 8 : 0;
+                for (size_t i = 0; i < N; i++) {
+                    src[i] = (float)((newPx[i] >> shift) & 255) * (1.0f / 255.0f);
+                }
+                AnimeGauss(src.data(), g1[c].data(), tmp.data(), W, H, 0.9f, 2);
+                if (g_unloading) return false;
+            }
+            for (int y = 0; y < H; y++) {
+                if (g_unloading) return false;
+                for (int x = 0; x < W; x++) {
+                    const size_t i = (size_t)y * W + x;
+                    const float L1 = 0.299f * g1[0][i] + 0.587f * g1[1][i] +
+                                     0.114f * g1[2][i];
+                    const float dogL = std::max(0.0f, g2[i] - L1) * 4.5f;
+                    float chroma = 0.0f;
+                    if (x > 0 && y > 0 && x < W - 1 && y < H - 1) {
+                        float best = 0.0f;
+                        for (int c = 0; c < 3; c++) {
+                            const float* p = g1[c].data();
+                            const float gx =
+                                (p[i - W + 1] + 2 * p[i + 1] + p[i + W + 1]) -
+                                (p[i - W - 1] + 2 * p[i - 1] + p[i + W - 1]);
+                            const float gy =
+                                (p[i + W - 1] + 2 * p[i + W] + p[i + W + 1]) -
+                                (p[i - W - 1] + 2 * p[i - W] + p[i - W + 1]);
+                            best = std::max(best, gx * gx + gy * gy);
+                        }
+                        chroma = std::sqrt(best) * 0.25f;  // normalised Sobel
+                    }
+                    const float rawEdge = std::max(dogL, chroma * 0.65f);
+                    const float eBlue = AnimeSS(0.030f, 0.105f, rawEdge);
+                    const float eBlack = AnimeSS(0.038f, 0.095f, rawEdge);
+                    const float wb = eBlue * 0.80f;
+                    blueTex[i] = AnimePack(0.96f + (0.37f - 0.96f) * wb,
+                                           0.97f + (0.62f - 0.97f) * wb,
+                                           0.99f + (0.91f - 0.99f) * wb);
+                    const float wk = eBlack * 0.90f;
+                    inkTex[i] = AnimePack(0.98f + (0.114f - 0.98f) * wk,
+                                          0.968f + (0.114f - 0.968f) * wk,
+                                          0.94f + (0.133f - 0.94f) * wk);
+                    eK[i] = (uint8_t)std::lround(eBlack * 255.0f);
+                }
+            }
+        }
+
+        // ---- B. flat matte cel colour: 5x5 Kuwahara (no floor() banding),
+        // sat * 0.76, lifted blacks / tamed highlights, ink on top ----
+        celTex.resize(N);
+        {
+            std::vector<float> src(N), tmp(N), bl(N), bl2(N), bc[3];
+            for (int c = 0; c < 3; c++) {
+                bc[c].resize(N);
+            }
+            const std::vector<float> box3(3, 1.0f / 3.0f);
+            for (int c = 0; c < 3; c++) {
+                const int shift = c == 0 ? 16 : c == 1 ? 8 : 0;
+                for (size_t i = 0; i < N; i++) {
+                    src[i] = (float)((newPx[i] >> shift) & 255) * (1.0f / 255.0f);
+                }
+                AnimeConv(src.data(), bc[c].data(), tmp.data(), W, H, box3);
+                if (g_unloading) return false;
+            }
+            for (size_t i = 0; i < N; i++) {
+                const uint32_t p = newPx[i];
+                src[i] = (0.299f * ((p >> 16) & 255) + 0.587f * ((p >> 8) & 255) +
+                          0.114f * (p & 255)) * (1.0f / 255.0f);
+            }
+            AnimeConv(src.data(), bl.data(), tmp.data(), W, H, box3);
+            for (size_t i = 0; i < N; i++) {
+                src[i] *= src[i];
+            }
+            AnimeConv(src.data(), bl2.data(), tmp.data(), W, H, box3);
+            if (g_unloading) return false;
+            // pow(cel, 0.90) as a look-up table
+            float lut[1025];
+            for (int i = 0; i <= 1024; i++) {
+                lut[i] = std::pow(i / 1024.0f, 0.90f);
+            }
+            auto grade = [&](float v) {
+                v = std::clamp(v, 0.0f, 1.0f);
+                return 0.11f + (0.89f - 0.11f) * lut[(int)(v * 1024.0f)];
+            };
+            for (int y = 0; y < H; y++) {
+                if (g_unloading) return false;
+                for (int x = 0; x < W; x++) {
+                    const size_t i = (size_t)y * W + x;
+                    // 4 overlapping 3x3 quadrants: keep the flattest one
+                    size_t bestJ = i;
+                    float bestV = 1e9f;
+                    for (int q = 0; q < 4; q++) {
+                        const int qx = std::clamp(x + ((q & 1) ? 1 : -1), 0, W - 1);
+                        const int qy = std::clamp(y + ((q & 2) ? 1 : -1), 0, H - 1);
+                        const size_t j = (size_t)qy * W + qx;
+                        const float v = bl2[j] - bl[j] * bl[j];
+                        if (v < bestV) {
+                            bestV = v;
+                            bestJ = j;
+                        }
+                    }
+                    float r = bc[0][bestJ], g = bc[1][bestJ], b = bc[2][bestJ];
+                    const float L = 0.299f * r + 0.587f * g + 0.114f * b;
+                    r = L + (r - L) * 0.76f;
+                    g = L + (g - L) * 0.76f;
+                    b = L + (b - L) * 0.76f;
+                    r = grade(r);
+                    g = grade(g);
+                    b = grade(b);
+                    const float w = 0.62f * (eK[i] * (1.0f / 255.0f));
+                    celTex[i] = AnimePack(r + (0.11f - r) * w, g + (0.11f - g) * w,
+                                          b + (0.13f - b) * w);
+                }
+            }
+        }
+        // Art layers are baked; the "new" layer now shows the live wallpaper.
+        if (live) std::fill(newPx.begin(), newPx.end(), 0u);
+        frame = oldPx;
+        return true;
+    }
+
+    bool CreateResources(ID2D1DCRenderTarget* target) {
+        target->SetDpi(96.0f, 96.0f);  // (1 unit = 1 pixel)
+        return SUCCEEDED(target->CreateBitmap(
+            D2D1::SizeU((UINT32)size.cx, (UINT32)size.cy), nullptr, 0,
+            D2D1::BitmapProperties(
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED),
+                96.0f, 96.0f),
+            reveal.GetAddressOf()));
+    }
+
+    void Release() {
+        reveal.Reset();
+        for (std::vector<uint32_t>* v :
+             {&oldPx, &newPx, &blueTex, &inkTex, &celTex, &frame}) {
+            v->clear();
+            v->shrink_to_fit();
+        }
+        mask.clear();
+        mask.shrink_to_fit();
+        outline.clear();
+        outline.shrink_to_fit();
+    }
+
+    // Per-frame composite: samples baked textures + smoothstep only.
+    void RenderRows(int y0, int y1, const AnimeParams& p) {
+        const int W = size.cx, H = size.cy;
+        const float invW = 1.0f / (float)W, invH = 1.0f / (float)H;
+        const uint32_t* tex[4] = {blueTex.data(), inkTex.data(), celTex.data(),
+                                  newPx.data()};
+        for (int y = y0; y < y1; y++) {
+            const float v = (y + 0.5f) * invH;
+            const float slant = (0.5f - v) * kAnimeSlant;
+            const float axis = kAnimeAxis + slant;  // bgAxisX
+            uint32_t* row = frame.data() + (size_t)y * W;
+            for (int x = 0; x < W; x++) {
+                const size_t i = (size_t)y * W + x;
+                const float u = (x + 0.5f) * invW;
+                const uint32_t sm = hasSubject ? mask[i] : 0u;
+                const uint32_t oc = oldPx[i];
+                uint32_t bgc = oc, fgc = oc;
+                float m[4];
+                if (sm < 255) {
+                    const float d = std::fabs(u - axis);  // bgDist
+                    for (int k = 0; k < 4; k++) {
+                        m[k] = p.bgState[k] == 0
+                                   ? 0.0f
+                                   : p.bgState[k] == 2
+                                         ? 1.0f
+                                         : AnimeSmooth((p.bgHi[k] - d) * p.bgInv[k]);
+                    }
+                    bgc = AnimeChain(m, tex, i, oc);
+                }
+                if (sm > 0) {
+                    const float f = u - slant;  // fgCoord
+                    for (int k = 0; k < 4; k++) {
+                        m[k] = p.fgState[k] == 0
+                                   ? 0.0f
+                                   : p.fgState[k] == 2
+                                         ? 1.0f
+                                         : AnimeSmooth((f - p.fgLo[k]) * p.fgInv[k]);
+                    }
+                    fgc = AnimeChain(m, tex, i, oc);
+                }
+                row[x] = sm == 0     ? bgc
+                         : sm == 255 ? fgc
+                                     : SlashLerp(bgc, fgc, sm + (sm >> 7));
+            }
+        }
+    }
+
+    // time: 0..1 through the transition.
+    void Draw(ID2D1DCRenderTarget* target, double time) {
+        if (!reveal || frame.empty()) {
+            return;
+        }
+        const int H = size.cy;
+        const double t = std::clamp(time, 0.0, 1.0);
+        if (t <= 0.0) {
+            frame = oldPx;
+        } else if (t >= 1.0) {
+            frame = newPx;  // exactly the unmodified new picture
+        } else {
+            // No subject: the clock starts at 0.72 s (strip 1 begins at once).
+            const float ts = hasSubject
+                                 ? (float)(t * kAnimeLenSub)
+                                 : kAnimeSkip + (float)(t * kAnimeLenNoSub);
+            AnimeParams p{};
+            bool any = false;
+            for (int k = 0; k < 4; k++) {
+                // Subject pass k: slanted front, right to left, over the
+                // subject's own tight bounds.
+                if (!hasSubject || ts <= kAnimeFgS[k]) {
+                    p.fgState[k] = 0;
+                } else if (ts >= kAnimeFgE[k]) {
+                    p.fgState[k] = 2;
+                    any = true;
+                } else {
+                    const float e = AnimeGlide((ts - kAnimeFgS[k]) /
+                                               (kAnimeFgE[k] - kAnimeFgS[k]));
+                    const float edge = kAnimeFgEdge[k];
+                    const float pad = 0.0f;
+                    const float a = fgMax + pad, b = fgMin - pad;
+                    const float front = a + (b - a) * e;
+                    p.fgState[k] = 1;
+                    p.fgLo[k] = front - edge;
+                    p.fgInv[k] = 1.0f / (2 * edge);
+                    any = true;
+                }
+                // Background strip k: opens both ways from the shared axis.
+                if (ts <= kAnimeBgS[k]) {
+                    p.bgState[k] = 0;
+                } else if (ts >= kAnimeBgE[k]) {
+                    p.bgState[k] = 2;
+                    any = true;
+                } else {
+                    const float e = AnimeGlide((ts - kAnimeBgS[k]) /
+                                               (kAnimeBgE[k] - kAnimeBgS[k]));
+                    const float edge = kAnimeBgEdge[k];
+                    // (starts at -edge so a strip never pops in half-visible)
+                    const float hw = -edge + (kAnimeBgHalf[k] + edge) * e;
+                    p.bgState[k] = 1;
+                    p.bgHi[k] = hw + edge;
+                    p.bgInv[k] = 1.0f / (2 * edge);
+                    any = true;
+                }
+            }
+            if (!any) {
+                frame = oldPx;
+            } else {
+                int n = (int)std::min<DWORD>(
+                    4, std::max<DWORD>(
+                           1, GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)));
+                if (H < 240) {
+                    n = 1;
+                }
+                const int band = (H + n - 1) / n;
+                AnimeJob jobs[4];
+                HANDLE threads[4];
+                int started = 0;
+                for (int i = 1; i < n; i++) {
+                    const int y0 = i * band;
+                    const int y1 = std::min(H, (i + 1) * band);
+                    if (y0 >= y1) {
+                        break;
+                    }
+                    jobs[i] = {this, y0, y1, &p};
+                    HANDLE th = RawCreateThread(nullptr, 0, AnimeWorker,
+                                                &jobs[i], 0, nullptr);
+                    if (th) {
+                        threads[started++] = th;
+                    } else {
+                        RenderRows(y0, y1, p);
+                    }
+                }
+                RenderRows(0, std::min(H, band), p);
+                if (started) {
+                    WaitForMultipleObjects((DWORD)started, threads, TRUE,
+                                           INFINITE);
+                    for (int i = 0; i < started; i++) {
+                        CloseHandle(threads[i]);
+                    }
+                }
+            }
+            // Pre-pass: sky-blue silhouette stroke (#63A4F2), traced from the
+            // top down both sides, times (1 - fgMask1).
+            if (hasSubject && p.fgState[0] != 2) {
+                const float P = AnimeGlide(ts / kAnimePreEnd) * 1.02f;
+                for (const AnimeOutPx& o : outline) {
+                    if (o.prog > P) {
+                        continue;
+                    }
+                    float keep = 1.0f;
+                    if (p.fgState[0] == 1) {
+                        keep = 1.0f - AnimeSmooth((o.fgc - p.fgLo[0]) * p.fgInv[0]);
+                    }
+                    const uint32_t a256 =
+                        (uint32_t)((o.a * (1.0f / 255.0f)) * keep * 256.0f);
+                    if (a256) {
+                        frame[o.idx] = SlashLerp(frame[o.idx], 0xFF63A4F2u, a256);
+                    }
+                }
+            }
+        }
+        reveal->CopyFromMemory(nullptr, frame.data(), (UINT32)size.cx * 4);
+        target->DrawBitmap(reveal.Get(),
+                           D2D1::RectF(0, 0, (float)size.cx, (float)size.cy),
+                           1.0f,
+                           D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    }
+};
+
+DWORD WINAPI AnimeWorker(LPVOID parameter) {
+    auto* job = (AnimeJob*)parameter;
+    job->self->RenderRows(job->y0, job->y1, *job->params);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// The "Breathe" transition (colour-first). Everything heavy is baked ONCE in
+// Prepare() (before the timer starts): a tiny spatial colour wash (32x18) and
+// a soft, dreamy copy of the new picture (192x108). A frame only samples
+// textures and runs smoothstep math.
+// Chain per pixel: old -> calm mono -> lit by the new palette -> pure colour
+// wash -> soft new form -> sharp new picture.
+// ---------------------------------------------------------------------------
+
+constexpr float kBreatheSpread = 0.55f;
+constexpr float kBreatheScale = 0.018f;
+
+struct BreatheAnim;
+DWORD WINAPI BreatheWorker(LPVOID parameter);
+
+struct BreatheJob {
+    BreatheAnim* self;
+    int y0, y1;
+    float p, pFlow;
+};
+
+// Area-average shrink of a monitor-sized picture to w x h (once).
+inline void BreatheShrink(const std::vector<uint32_t>& src, int W, int H,
+                          int w, int h, std::vector<uint32_t>* out) {
+    out->assign((size_t)w * h, 0xFF000000u);
+    for (int y = 0; y < h; y++) {
+        const int y0 = (int)((long long)y * H / h);
+        const int y1 = std::max(y0 + 1, (int)((long long)(y + 1) * H / h));
+        const int sy = std::max(1, (y1 - y0) / 6);
+        for (int x = 0; x < w; x++) {
+            const int x0 = (int)((long long)x * W / w);
+            const int x1 = std::max(x0 + 1, (int)((long long)(x + 1) * W / w));
+            const int sx = std::max(1, (x1 - x0) / 6);
+            unsigned r = 0, g = 0, b = 0, n = 0;
+            for (int yy = y0; yy < y1 && yy < H; yy += sy) {
+                for (int xx = x0; xx < x1 && xx < W; xx += sx) {
+                    const uint32_t c = src[(size_t)yy * W + xx];
+                    r += (c >> 16) & 255;
+                    g += (c >> 8) & 255;
+                    b += c & 255;
+                    n++;
+                }
+            }
+            n = std::max(n, 1u);
+            (*out)[(size_t)y * w + x] = 0xFF000000u | ((r / n) << 16) |
+                                        ((g / n) << 8) | (b / n);
+        }
+    }
+}
+
+// Two separable box passes (a close match for a light Gaussian).
+inline void BreatheBlur(std::vector<uint32_t>& img, int w, int h, int r,
+                        int passes) {
+    std::vector<uint32_t> tmp(img.size());
+    for (int i = 0; i < passes; i++) {
+        FrostBlurLines(img.data(), tmp.data(), h, w, 1, (size_t)w, r);
+        FrostBlurLines(tmp.data(), img.data(), w, h, (size_t)w, 1, r);
+    }
+}
+
+struct BreatheAnim {
+    static constexpr int kWashW = 32, kWashH = 18;
+    static constexpr int kSoftW = 192, kSoftH = 108;
+    bool live = false;  // live reveal: the sharp stage is see-through
+
+    SIZE size{};
+    bool hasSubject = false;
+    std::vector<uint32_t> oldPx, newPx, frame;
+    std::vector<uint8_t> mask;  // cleanMask 0..255 (only if hasSubject)
+    std::vector<uint32_t> washTex, softTex;
+    ComPtr<ID2D1Bitmap> reveal;
+
+    bool Prepare(IWICImagingFactory* wic,
+                 IWICBitmapSource* newPicture,
+                 const D2D1_RECT_F& newRect,
+                 IWICBitmapSource* oldPicture,
+                 const D2D1_RECT_F& oldRect,
+                 SIZE monitorSize,
+                 COLORREF background,
+                 DESKTOP_WALLPAPER_POSITION position,
+                 const std::wstring& subjectPath) {
+        size = monitorSize;
+        const int W = size.cx, H = size.cy;
+        if (W <= 4 || H <= 4 || !newPicture) {
+            return false;
+        }
+        const size_t N = (size_t)W * H;
+        const uint32_t bg = 0xFF000000u |
+                            ((uint32_t)GetRValue(background) << 16) |
+                            ((uint32_t)GetGValue(background) << 8) |
+                            (uint32_t)GetBValue(background);
+        if (!SlashAnim::Compose(newPicture, newRect, size, bg, &newPx)) {
+            return false;
+        }
+        SlashAnim::Compose(oldPicture, oldRect, size, bg, &oldPx);
+        if (oldPx.size() != newPx.size()) {
+            oldPx.assign(newPx.size(), bg);
+        }
+        frame = oldPx;
+
+        // ---- optional subject mask: smoothstep(0.12, 0.88, raw) ----
+        mask.clear();
+        hasSubject = false;
+        size_t covered = 0;
+        if (!subjectPath.empty()) {
+            D2D1_RECT_F place{};
+            ComPtr<IWICBitmapSource> pic = LoadWallpaperPicture(
+                wic, subjectPath.c_str(), size, position, &place);
+            UINT sw = 0, sh = 0;
+            if (pic && SUCCEEDED(pic->GetSize(&sw, &sh)) && sw && sh) {
+                std::vector<uint32_t> sp((size_t)sw * sh);
+                if (SUCCEEDED(pic->CopyPixels(nullptr, sw * 4,
+                                              (UINT)(sp.size() * 4),
+                                              (BYTE*)sp.data()))) {
+                    mask.assign(N, 0);
+                    const int sx0 = (int)std::floor(place.left);
+                    const int sy0 = (int)std::floor(place.top);
+                    for (int y = 0; y < (int)sh; y++) {
+                        const int dy = y + sy0;
+                        if (dy < 0 || dy >= H) continue;
+                        for (int x = 0; x < (int)sw; x++) {
+                            const int dx = x + sx0;
+                            if (dx < 0 || dx >= W) continue;
+                            const float raw =
+                                (float)(sp[(size_t)y * sw + x] >> 24) / 255.0f;
+                            const uint8_t c = (uint8_t)std::lround(
+                                AnimeSS(0.12f, 0.88f, raw) * 255.0f);
+                            mask[(size_t)dy * W + dx] = c;
+                            if (c > 127) covered++;
+                        }
+                    }
+                }
+            }
+        }
+        hasSubject = !mask.empty() && (float)covered / (float)N >= 0.015f &&
+                     covered < N * 97 / 100;
+        if (!hasSubject) {
+            mask.clear();
+            mask.shrink_to_fit();
+        }
+        if (g_unloading) return false;
+
+        // ---- colorWashTex: ~32x18, 2 light blurs, then enriched ----
+        BreatheShrink(newPx, W, H, kWashW, kWashH, &washTex);
+        BreatheBlur(washTex, kWashW, kWashH, 1, 2);
+        for (uint32_t& c : washTex) {
+            float r = ((c >> 16) & 255) / 255.0f;
+            float g = ((c >> 8) & 255) / 255.0f;
+            float b = (c & 255) / 255.0f;
+            const float L = 0.299f * r + 0.587f * g + 0.114f * b;
+            r = L + (r - L) * 1.18f;  // sat *= 1.18
+            g = L + (g - L) * 1.18f;
+            b = L + (b - L) * 1.18f;
+            auto lift = [](float v) {
+                v = std::pow(std::clamp(v, 0.0f, 1.0f), 0.92f);
+                return 0.06f + (0.96f - 0.06f) * v;  // lift crushed blacks
+            };
+            c = AnimePack(lift(r), lift(g), lift(b));
+        }
+
+        // ---- softNewTex: ~1/10 resolution, 1-2 blurs ----
+        BreatheShrink(newPx, W, H, kSoftW, kSoftH, &softTex);
+        BreatheBlur(softTex, kSoftW, kSoftH, 1, 2);
+        if (live) std::fill(newPx.begin(), newPx.end(), 0u);
+        return true;
+    }
+
+    bool CreateResources(ID2D1DCRenderTarget* target) {
+        target->SetDpi(96.0f, 96.0f);  // (1 unit = 1 pixel)
+        return SUCCEEDED(target->CreateBitmap(
+            D2D1::SizeU((UINT32)size.cx, (UINT32)size.cy), nullptr, 0,
+            D2D1::BitmapProperties(
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED),
+                96.0f, 96.0f),
+            reveal.GetAddressOf()));
+    }
+
+    void Release() {
+        reveal.Reset();
+        for (std::vector<uint32_t>* v :
+             {&oldPx, &newPx, &frame, &washTex, &softTex}) {
+            v->clear();
+            v->shrink_to_fit();
+        }
+        mask.clear();
+        mask.shrink_to_fit();
+    }
+
+    // Per frame: table lookups and integer blends.
+    void RenderRows(int y0, int y1, float p, float pFlow) {
+        struct Step {
+            uint16_t drain, tint, wash, soft, sharp;  // 0..256
+            float lead, invOld, invNew;
+        };
+        struct Table {
+            Step s[1025];
+            Table() {
+                for (int i = 0; i <= 1024; i++) {
+                    const float q = i / 1024.0f;
+                    auto w = [](float v) {
+                        return (uint16_t)(v * 256.0f + 0.5f);
+                    };
+                    s[i] = {
+                        w(AnimeSS(0.0f, 0.36f, q)),
+                        w(AnimeSS(0.16f, 0.48f, q) * 0.85f),
+                        w(AnimeSS(0.32f, 0.58f, q)),
+                        w(AnimeSS(0.46f, 0.74f, q)),
+                        w(AnimeSS(0.64f, 1.0f, q)),
+                        0.14f * AnimeSS(0.36f, 0.60f, q),
+                        1.0f / (1.0f + kBreatheScale * AnimeSS(0.0f, 0.55f, q)),
+                        1.0f / (1.0f + kBreatheScale *
+                                           (1.0f - AnimeSS(0.45f, 1.0f, q)))};
+                }
+            }
+        };
+        static const Table table;
+
+        const int W = size.cx, H = size.cy;
+        const float Cx = W * 0.5f, Cy = H * 0.5f;
+        const float sinP = std::sin(p * 3.14159265f);
+        const float stepX = 0.82f * kBreatheSpread / W;
+        const float washX = (float)kWashW / W, washY = (float)kWashH / H;
+        const float softX = (float)kSoftW / W, softY = (float)kSoftH / H;
+        for (int y = y0; y < y1; y++) {
+            const float v = (y + 0.5f) / H;
+            const float base = pFlow * (1.0f + kBreatheSpread) -
+                               (1.0f - v) * 0.18f * kBreatheSpread;
+            const float dy = y + 0.5f - Cy;
+            uint32_t* row = frame.data() + (size_t)y * W;
+            const uint32_t* oldRow = oldPx.data() + (size_t)y * W;
+            for (int x = 0; x < W; x++) {
+                const int li = std::clamp(
+                    (int)((base - (x + 0.5f) * stepX) * 1024.0f + 0.5f), 0,
+                    1024);
+                if (li == 0) {  // the wave hasn't arrived: untouched
+                    row[x] = oldRow[x];
+                    continue;
+                }
+                int mi = li;
+                if (hasSubject) {
+                    const int m = mask[(size_t)y * W + x];
+                    if (m) {
+                        mi = std::min(1024, li + (int)(table.s[li].lead * sinP *
+                                                       m * (1024.0f / 255.0f)));
+                    }
+                }
+                const Step& a = table.s[li];
+                const Step& b = table.s[mi];
+                const float dx = x + 0.5f - Cx;
+                const float nx = Cx + dx * b.invNew, ny = Cy + dy * b.invNew;
+                if (b.sharp >= 256) {
+                    row[x] = SlashSample(newPx.data(), W, H, nx, ny);
+                    continue;
+                }
+                uint32_t wash = 0;
+                if (a.tint || a.wash) {
+                    wash = SlashSample(washTex.data(), kWashW, kWashH,
+                                       nx * washX, ny * washY);
+                }
+                uint32_t col = wash;
+                if (a.wash < 256) {
+                    const uint32_t old = SlashSample(
+                        oldPx.data(), W, H, Cx + dx * a.invOld,
+                        Cy + dy * a.invOld);
+                    const int L = (54 * (int)((old >> 16) & 255) +
+                                   183 * (int)((old >> 8) & 255) +
+                                   19 * (int)(old & 255)) >> 8;
+                    const int mono = 20 + ((L * 215) >> 8);
+                    col = SlashLerp(old, 0xFF000000u | (uint32_t)mono * 0x010101u,
+                                    a.drain);
+                    if (a.tint) {
+                        const int Lw = L + (L >> 7);
+                        uint32_t out = 0xFF000000u;
+                        for (int sh = 0; sh <= 16; sh += 8) {
+                            const int wc = (wash >> sh) & 255;
+                            const int mul = (mono * wc * 373) >> 16;
+                            const int scr =
+                                255 - (((255 - mono) * (255 - wc)) >> 8);
+                            const int tc = mul + (((scr - mul) * Lw) >> 8);
+                            int c = (col >> sh) & 255;
+                            c += ((tc - c) * a.tint) >> 8;
+                            out |= (uint32_t)std::clamp(c, 0, 255) << sh;
+                        }
+                        col = out;
+                    }
+                    if (a.wash) {
+                        col = SlashLerp(col, wash, a.wash);
+                    }
+                }
+                if (b.soft) {
+                    col = SlashLerp(col,
+                                    SlashSample(softTex.data(), kSoftW, kSoftH,
+                                                nx * softX, ny * softY),
+                                    b.soft);
+                }
+                if (b.sharp) {
+                    // (Live reveal: newPx is empty, so this fades alpha too.)
+                    col = SlashLerp(col,
+                                    SlashSample(newPx.data(), W, H, nx, ny),
+                                    b.sharp);
+                }
+                row[x] = col;
+            }
+        }
+    }
+
+    // time: 0..1 through the transition.
+    void Draw(ID2D1DCRenderTarget* target, double time) {
+        if (!reveal || frame.empty()) {
+            return;
+        }
+        const int H = size.cy;
+        const double t = std::clamp(time, 0.0, 1.0);
+        if (t <= 0.0) {
+            frame = oldPx;
+        } else if (t >= 1.0) {
+            frame = newPx;  // exactly the unmodified new picture
+        } else {
+            const float p = (float)t;
+            const float easeP = p * p * (3.0f - 2.0f * p);
+            const float pFlow = p + (easeP - p) * 0.65f;  // mix(p, easeP, 0.65)
+            int n = (int)std::min<DWORD>(
+                4, std::max<DWORD>(
+                       1, GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)));
+            if (H < 240) {
+                n = 1;
+            }
+            const int band = (H + n - 1) / n;
+            BreatheJob jobs[4];
+            HANDLE threads[4];
+            int started = 0;
+            for (int i = 1; i < n; i++) {
+                const int y0 = i * band;
+                const int y1 = std::min(H, (i + 1) * band);
+                if (y0 >= y1) {
+                    break;
+                }
+                jobs[i] = {this, y0, y1, p, pFlow};
+                HANDLE th = RawCreateThread(nullptr, 0, BreatheWorker,
+                                            &jobs[i], 0, nullptr);
+                if (th) {
+                    threads[started++] = th;
+                } else {
+                    RenderRows(y0, y1, p, pFlow);
+                }
+            }
+            RenderRows(0, std::min(H, band), p, pFlow);
+            if (started) {
+                WaitForMultipleObjects((DWORD)started, threads, TRUE, INFINITE);
+                for (int i = 0; i < started; i++) {
+                    CloseHandle(threads[i]);
+                }
+            }
+        }
+        reveal->CopyFromMemory(nullptr, frame.data(), (UINT32)size.cx * 4);
+        target->DrawBitmap(reveal.Get(),
+                           D2D1::RectF(0, 0, (float)size.cx, (float)size.cy),
+                           1.0f,
+                           D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    }
+};
+
+DWORD WINAPI BreatheWorker(LPVOID parameter) {
+    auto* job = (BreatheJob*)parameter;
+    job->self->RenderRows(job->y0, job->y1, job->p, job->pFlow);
+    return 0;
+}
+
 // A few-pixel sample (same size and layout as SampleScreen) of how Windows'
 // own still wallpaper looks on a monitor. This is what shows if Wallpaper
 // Engine's window is empty for a moment.
@@ -8254,6 +9544,7 @@ struct WallpaperChange {
     bool live = false;
     int liveSettleMs = 700;
     int liveMaxMs = 5000;
+    bool radCover = false;  // show the new picture at once, then set it
 };
 
 // ---- Z-order helpers: put the transition above the clock widget and the YASB bar ----
@@ -8365,6 +9656,31 @@ static void PlaceTransitionWindow(HWND window, bool coverWidgets = true) {
     }
 }
 
+// A real screenshot of the monitor as the "old" picture, for when a live
+// wallpaper (Wallpaper Engine / video) is on screen: Windows' stored still is
+// stale then and would flash.
+static ComPtr<IWICBitmapSource> CaptureLiveOld(IWICImagingFactory* wic,
+                                               const RECT& monitor,
+                                               SIZE size,
+                                               D2D1_RECT_F* rect) {
+    ComPtr<IWICBitmapSource> result;
+    WaitForFrame();  // (the picker is really gone from the screen)
+    std::vector<uint32_t> shot;
+    if (CaptureMonitor(monitor, &shot) &&
+        shot.size() == (size_t)size.cx * (size_t)size.cy) {
+        ComPtr<IWICBitmap> wb;
+        if (SUCCEEDED(wic->CreateBitmapFromMemory(
+                (UINT)size.cx, (UINT)size.cy, GUID_WICPixelFormat32bppPBGRA,
+                (UINT)size.cx * 4, (UINT)(shot.size() * 4),
+                (BYTE*)shot.data(), wb.GetAddressOf()))) {
+            wb.As(&result);
+            *rect = {0.0f, 0.0f, (float)size.cx, (float)size.cy};
+        }
+    }
+    return result;
+}
+
+constexpr PCWSTR kTransitionClass = L"FastWallpaperSwitcherTransition";
 DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     std::unique_ptr<WallpaperChange> change((WallpaperChange*)parameter);
     const double tThreadStart = NowSeconds();
@@ -8397,7 +9713,8 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     D2D1_RECT_F pictureRect{};
     const SIZE size{change->monitor.right - change->monitor.left,
                     change->monitor.bottom - change->monitor.top};
-    const double length = change->seconds;
+    // radCover: a one-frame "transition" straight to the new picture.
+    double length = change->radCover ? 1e-9 : change->seconds;
     ComPtr<IWICImagingFactory> wic;
     ComPtr<ID2D1Factory> factory;
     ComPtr<IWICBitmapSource> picture;
@@ -8417,8 +9734,9 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         // just above the desktop.
         window = CreateWindowEx(WS_EX_LAYERED | WS_EX_TRANSPARENT |
                                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0,
-                                nullptr, nullptr, nullptr, nullptr);
+                                kTransitionClass, nullptr, WS_POPUP, 0, 0, 0,
+                                0, nullptr, nullptr, GetModuleHandle(nullptr),
+                                nullptr);
     }
     // ---- Wallpaper Engine: reveal the LIVE wallpaper ----
     // The old wallpaper covers the monitor as a still, the new Wallpaper
@@ -8576,15 +9894,39 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         try {
             D2D1_RECT_F oldRect{};
             ComPtr<IWICBitmapSource> oldPicture;
-            const std::wstring oldPath = CurrentWallpaperPath(change->monitor);
-            if (!oldPath.empty()) {
-                oldPicture = LoadWallpaperPicture(wic.Get(), oldPath.c_str(),
-                                                  size, wallpaperPosition,
-                                                  &oldRect);
+            // Wallpaper Engine target while a live wallpaper is on screen:
+            // Windows' stored still is stale, so use a real screenshot.
+            if (!live && !change->weJson.empty() && WeIsRunning()) {
+                WaitForFrame();  // (the picker is really gone from the screen)
+                std::vector<uint32_t> shot;
+                if (CaptureMonitor(change->monitor, &shot) &&
+                    shot.size() == (size_t)size.cx * (size_t)size.cy) {
+                    ComPtr<IWICBitmap> wb;
+                    if (SUCCEEDED(wic->CreateBitmapFromMemory(
+                            (UINT)size.cx, (UINT)size.cy,
+                            GUID_WICPixelFormat32bppPBGRA, (UINT)size.cx * 4,
+                            (UINT)(shot.size() * 4), (BYTE*)shot.data(),
+                            wb.GetAddressOf()))) {
+                        wb.As(&oldPicture);
+                        oldRect = {0.0f, 0.0f, (float)size.cx,
+                                   (float)size.cy};
+                    }
+                }
             }
-            slashReady = slash.Prepare(picture.Get(), pictureRect,
-                                       oldPicture.Get(), oldRect, size,
-                                       backgroundColor);
+            if (!live && !oldPicture) {
+                const std::wstring oldPath =
+                    CurrentWallpaperPath(change->monitor);
+                if (!oldPath.empty()) {
+                    oldPicture = LoadWallpaperPicture(
+                        wic.Get(), oldPath.c_str(), size, wallpaperPosition,
+                        &oldRect);
+                }
+            }
+            slash.live = live;
+            slashReady = slash.Prepare(
+                picture.Get(), pictureRect,
+                live ? oldCapture.Get() : oldPicture.Get(),
+                live ? liveRect : oldRect, size, backgroundColor);
         } catch (...) {
             slashReady = false;
             slash = SlashAnim();  // let go of the big arrays
@@ -8603,8 +9945,10 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                                                   size, wallpaperPosition,
                                                   &oldRect);
             }
+            whip.live = live;
             whipReady = whip.Prepare(picture.Get(), pictureRect,
-                                     oldPicture.Get(), oldRect, size,
+                                     live ? oldCapture.Get() : oldPicture.Get(),
+                                     live ? liveRect : oldRect, size,
                                      backgroundColor);
         } catch (...) {
             whipReady = false;
@@ -8624,8 +9968,10 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                                                   size, wallpaperPosition,
                                                   &oldRect);
             }
+            glitch.live = live;
             glitchReady = glitch.Prepare(picture.Get(), pictureRect,
-                                         oldPicture.Get(), oldRect, size,
+                                         live ? oldCapture.Get() : oldPicture.Get(),
+                                         live ? liveRect : oldRect, size,
                                          backgroundColor);
         } catch (...) {
             glitchReady = false;
@@ -8724,12 +10070,77 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                                                   size, wallpaperPosition,
                                                   &oldRect);
             }
+            warp.live = live;
             warpReady = warp.Prepare(picture.Get(), pictureRect,
-                                     oldPicture.Get(), oldRect, size,
+                                     live ? oldCapture.Get() : oldPicture.Get(),
+                                     live ? liveRect : oldRect, size,
                                      backgroundColor);
         } catch (...) {
             warpReady = false;
             warp = WarpAnim();  // let go of the big arrays
+        }
+    }
+    // The anime drawing-process transition needs the old wallpaper and the
+    // subject. Everything heavy is baked here, before the timer starts.
+    AnimeAnim anime;
+    bool animeReady = false;
+    if (window && change->transition == Transition::Anime) {
+        try {
+            D2D1_RECT_F oldRect{};
+            ComPtr<IWICBitmapSource> oldPicture;
+            if (!live && change->weJson.empty() && WeIsRunning()) {
+                oldPicture = CaptureLiveOld(wic.Get(), change->monitor, size,
+                                            &oldRect);
+            }
+            const std::wstring oldPath = CurrentWallpaperPath(change->monitor);
+            if (!oldPicture && !oldPath.empty()) {
+                oldPicture = LoadWallpaperPicture(wic.Get(), oldPath.c_str(),
+                                                  size, wallpaperPosition,
+                                                  &oldRect);
+            }
+            anime.live = live;
+            animeReady = anime.Prepare(wic.Get(), picture.Get(), pictureRect,
+                                       live ? oldCapture.Get() : oldPicture.Get(),
+                                       live ? liveRect : oldRect, size,
+                                       backgroundColor, wallpaperPosition,
+                                       change->subject);
+            // No foreground subject: the empty phase is skipped, so the whole
+            // run is 1.88 s instead of 2.60 s (the timer starts after this).
+            if (animeReady && !anime.hasSubject) {
+                length *= kAnimeLenNoSub / kAnimeLenSub;
+            }
+        } catch (...) {
+            animeReady = false;
+            anime = AnimeAnim();  // let go of the big arrays
+        }
+    }
+    // The breathe transition needs the old wallpaper and the optional subject.
+    // Everything heavy is baked here, before the timer starts.
+    BreatheAnim breathe;
+    bool breatheReady = false;
+    if (window && change->transition == Transition::Breathe) {
+        try {
+            D2D1_RECT_F oldRect{};
+            ComPtr<IWICBitmapSource> oldPicture;
+            if (!live && change->weJson.empty() && WeIsRunning()) {
+                oldPicture = CaptureLiveOld(wic.Get(), change->monitor, size,
+                                            &oldRect);
+            }
+            const std::wstring oldPath = CurrentWallpaperPath(change->monitor);
+            if (!oldPicture && !oldPath.empty()) {
+                oldPicture = LoadWallpaperPicture(wic.Get(), oldPath.c_str(),
+                                                  size, wallpaperPosition,
+                                                  &oldRect);
+            }
+            breathe.live = live;
+            breatheReady = breathe.Prepare(
+                wic.Get(), picture.Get(), pictureRect,
+                live ? oldCapture.Get() : oldPicture.Get(),
+                live ? liveRect : oldRect, size, backgroundColor,
+                wallpaperPosition, change->subject);
+        } catch (...) {
+            breatheReady = false;
+            breathe = BreatheAnim();  // let go of the big arrays
         }
     }
     ComPtr<ID2D1Bitmap> bitmap;
@@ -8760,6 +10171,12 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         if (dustReady) {
             dustReady = dust.CreateResources(canvas.target.Get());
         }
+        if (animeReady) {
+            animeReady = anime.CreateResources(canvas.target.Get());
+        }
+        if (breatheReady) {
+            breatheReady = breathe.CreateResources(canvas.target.Get());
+        }
         canvas.Finish();
     }
     if (change->transition == Transition::Ink && !inkReady) {
@@ -8784,6 +10201,12 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         change->transition = Transition::Circle;  // (it couldn't start)
     }
     if (change->transition == Transition::Warp && !warpReady) {
+        change->transition = Transition::Circle;  // (it couldn't start)
+    }
+    if (change->transition == Transition::Anime && !animeReady) {
+        change->transition = Transition::Circle;  // (it couldn't start)
+    }
+    if (change->transition == Transition::Breathe && !breatheReady) {
         change->transition = Transition::Circle;  // (it couldn't start)
     }
     Wh_Log(L"Transition %d ready %.0f ms after the thread started",
@@ -8871,6 +10294,7 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         int totalFrames = 0;
         double lastFrameAt = start, worstFrame = 0, firstFrame = 0;
         for (;;) {
+            const double frameStart = NowSeconds();
             const double t =
                 std::clamp((NowSeconds() - start) / length, 0.0, 1.0);
             const float k = (float)(t < 0.5 ? 4 * t * t * t
@@ -9002,6 +10426,12 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                 case Transition::Dust:
                     dust.Draw(target, t);
                     break;
+                case Transition::Anime:
+                    anime.Draw(target, t);
+                    break;
+                case Transition::Breathe:
+                    breathe.Draw(target, t);
+                    break;
                 default:
                     drawPicture(0, k);
                     break;
@@ -9021,6 +10451,25 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                 ShowWindow(window, SW_SHOWNOACTIVATE);
                 placeOverDesktop();
                 shown = true;
+                // Slash + Wallpaper Engine: load the live wallpaper NOW, under
+                // the animation, instead of after it ends.
+                if (change->transition == Transition::Slash &&
+                    !change->weJson.empty() && !liveLaunched) {
+                    if (HWND clockCtrl =
+                            FindWindow(L"WhDesktopClock_Ctrl", nullptr)) {
+                        PostMessage(clockCtrl, kClockLive, 1, 0);
+                    }
+                    if (HANDLE liveEvent = OpenEventW(
+                            EVENT_MODIFY_STATE, FALSE,
+                            L"Local\\WhVisualizer.LiveWallpaperStart")) {
+                        SetEvent(liveEvent);
+                        CloseHandle(liveEvent);
+                    }
+                    WeLaunch(change->weExe, L"openWallpaper",
+                             change->weJson.c_str(), change->monitorIndex);
+                    liveLaunched = true;
+                    liveLaunchAt = NowSeconds();
+                }
             } else if (++frameCount % 10 == 0) {
                 placeOverDesktop();  // the bar may have re-raised itself
             }
@@ -9033,7 +10482,16 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                 break;
             }
             WaitForFrame();
+            // Breathe is slow and soft: about 48-72 FPS is enough.
+            while (change->transition == Transition::Breathe && !g_unloading &&
+                   NowSeconds() - frameStart < 0.0125) {
+                WaitForFrame();
+            }
         }
+    }
+    if (change->radCover) {
+        WaitForFrame();  // the new picture is really on the screen
+        g_radCoverUp = true;
     }
     // (The window is no longer hidden from captures: it stays visible, to the
     // screen and to recordings alike, until Windows has surely shown the new
@@ -9223,6 +10681,8 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     burn.Release();
     freeze.Release();
     dust.Release();
+    anime.Release();
+    breathe.Release();
     bitmap.Reset();
     oldBitmap.Reset();
     oldCapture.Reset();
@@ -9233,7 +10693,9 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     if (SUCCEEDED(com)) {
         CoUninitialize();
     }
-    g_busy--;
+    if (--g_busy == 0) {
+        TrimMemory();  // the heavy transitions leave a lot of freed memory behind
+    }
     // Tell the main thread, so a press made meanwhile can run now.
     if (!g_unloading && g_hwnd) {
         PostMessage(g_hwnd, WM_APP_STEPDONE, 0, 0);
@@ -9338,6 +10800,10 @@ void ApplyWallpaperImpl(const std::wstring& path,
             ? g_cfg.freezeMs / 1000.0
             : g_cfg.transition == (int)Transition::Dust
             ? g_cfg.dustMs / 1000.0
+            : g_cfg.transition == (int)Transition::Anime
+            ? g_cfg.animeMs / 1000.0
+            : g_cfg.transition == (int)Transition::Breathe
+            ? g_cfg.breatheMs / 1000.0
             : g_cfg.durationMs / 1000.0;
     POINT cursor{};
     GetCursorPos(&cursor);
@@ -9364,6 +10830,7 @@ void ApplyWallpaperImpl(const std::wstring& path,
                 (seconds <= 0 || LiveSupported(g_cfg.transition)),
             (sameWe || seconds <= 0) ? 0 : g_cfg.weLiveSettleMs,
             sameWe ? std::min(g_cfg.weLiveMaxMs, 700) : g_cfg.weLiveMaxMs};
+        change->radCover = g_radCover;
         g_busy++;
         g_threads++;
         HANDLE thread = CreateThread(nullptr, 0, WallpaperChangeThreadProc,
@@ -9416,8 +10883,29 @@ void ApplyWallpaper(const std::wstring& pathIn,
     }
     const int keep = g_cfg.transition;
     // Videos use the normal (images) transition, not the Wallpaper Engine one.
-    g_cfg.transition = TransitionFor(!weJson.empty() && !isVideo);
-    ApplyWallpaperImpl(path, fromCenter, subject, weJson);
+    int chosen = g_instantApply
+                     ? (int)Transition::None
+                     : TransitionFor(!weJson.empty() && !isVideo);
+    std::wstring useSubject = subject;
+    if (chosen == (int)Transition::Random) {
+        // Any real transition except None, never the same one twice in a row.
+        static std::mt19937 randRng{std::random_device{}()};
+        static int lastRandom = -1;
+        int pick;
+        do {
+            pick = (int)(randRng() % (unsigned)Transition::Random);
+        } while (pick == (int)Transition::None || pick == lastRandom);
+        lastRandom = pick;
+        chosen = pick;
+        // Subject transitions use the cutout remembered for this wallpaper.
+        if (UsesSubject(chosen) && useSubject.empty()) {
+            useSubject = InkSubjectFor(path);
+        }
+    }
+    g_cfg.transition = chosen;
+    g_radCover = g_instantApply && weJson.empty();  // images only
+    g_instantApply = false;
+    ApplyWallpaperImpl(path, fromCenter, useSubject, weJson);
     g_cfg.transition = keep;
 }
 
@@ -9640,6 +11128,10 @@ struct CarouselState {
     double dkMix = 0, dkTarget = 0;
     // The flow style: 0 = not, 1 = fully (moves to flTarget).
     double flMix = 0, flTarget = 0;
+    // The orbit style: 0 = not, 1 = fully (moves to orTarget).
+    double orMix = 0, orTarget = 0, orVel = 0;
+    float orW = 0, orH = 0, orCy = 0, orLabelY = 0, orWinW = 0, orWinH = 0,
+          orR = 0;
     float dkW = 0, dkH = 0, dkCy = 0, dkLabelY = 0;
     // How much the narrow-side layout leans: 1 = Slant, 0 = Cards.
     double leanMix = 0, leanTarget = 0;
@@ -9732,6 +11224,15 @@ struct CarouselState {
     SIZE tunBake{}, tunThumb{};
     // Video marker: the play triangle, made once.
     ComPtr<ID2D1PathGeometry> vidTri;
+    // Radial fan.
+    bool rad = false;
+    double radScroll = 0, radVel = 0;
+    double radOpenT = 0, radLoadWait = 0;
+    double radCloseT = 0, radReadyFor = 0, radWaited = 0;
+    bool radClosing = false;
+    float radHub = 0;
+    SIZE radThumb{};
+    ComPtr<IDWriteTextFormat> radBig, radSmall;
 };
 
 CarouselState g_car;
@@ -9790,12 +11291,12 @@ bool g_dimClassRegistered = false;
 int CarCount() { return (int)g_car.paths.size(); }
 
 bool CarValid(int v) {
-    return g_car.wrap || (v >= 0 && v < CarCount());
+    return g_car.wrap || g_car.rad || (v >= 0 && v < CarCount());
 }
 
 int CarIndex(int v) {
     const int n = CarCount();
-    return g_car.wrap ? ((v % n) + n) % n : v;
+    return (g_car.wrap || g_car.rad) ? ((v % n) + n) % n : v;
 }
 
 // The name shown for a picture: WE title, or the file's name.
@@ -9830,7 +11331,84 @@ std::wstring CarModeName() {
         }
         return s;
     }
-    return C.we ? L"Wallpaper Engine" : L"Images";
+    return C.we ? L"Wallpaper Engine"
+                : (g_favOnly ? L"Images (favorites)" : L"Images");
+}
+
+// ---- Favorites: which wallpaper a card is, and its star ----
+
+// The key a card is remembered by.
+std::wstring CarFavPath(int index) {
+    const CarouselState& C = g_car;
+    if (index < 0 || index >= CarCount()) {
+        return L"";
+    }
+    if (C.we && index < (int)C.jsons.size()) {
+        return C.jsons[index];
+    }
+    if (C.wh && index < (int)C.whItems.size()) {
+        return WhLocalPath(C.whItems[index]);
+    }
+    return C.paths[index];
+}
+
+bool CarIsFav(int index) {
+    return IsFavorite(CarFavPath(index));
+}
+
+// A gold star centered at (x, y), radius r.
+void CarFavStar(ID2D1DCRenderTarget* target,
+                ID2D1SolidColorBrush* brush,
+                float x,
+                float y,
+                float r,
+                float alpha) {
+    CarouselState& C = g_car;
+    const float pi = 3.14159265f;
+    ComPtr<ID2D1PathGeometry> geo;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (alpha <= 0.02f || FAILED(C.d2d->CreatePathGeometry(geo.GetAddressOf())) ||
+        FAILED(geo->Open(sink.GetAddressOf()))) {
+        return;
+    }
+    for (int i = 0; i < 10; i++) {
+        const float a = -pi / 2 + i * pi / 5;
+        const float rr = (i & 1) ? r * 0.42f : r;
+        const D2D1_POINT_2F p =
+            D2D1::Point2F(x + rr * std::cos(a), y + rr * std::sin(a));
+        if (i == 0) {
+            sink->BeginFigure(p, D2D1_FIGURE_BEGIN_FILLED);
+        } else {
+            sink->AddLine(p);
+        }
+    }
+    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink->Close();
+    brush->SetColor(D2D1::ColorF(0, 0, 0, 0.45f * alpha));
+    target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x, y), r * 1.35f, r * 1.35f),
+                        brush);
+    brush->SetColor(D2D1::ColorF(1.0f, 0.80f, 0.20f, alpha));
+    target->FillGeometry(geo.Get(), brush);
+}
+
+// The star in the top-left corner of a card (uses the caller's transform).
+void CarFavMark(ID2D1DCRenderTarget* target,
+                ID2D1SolidColorBrush* brush,
+                float cx,
+                float cy,
+                float w,
+                float h,
+                float alpha,
+                float skew = 0.0f) {
+    const float s = g_car.scale;
+    const float side = std::min(w, h);
+    if (alpha <= 0.02f || side < 40.0f * s) {
+        return;
+    }
+    const float r = std::clamp(side * 0.07f, 8.0f * s, 14.0f * s);
+    const float inset = r + std::max(8.0f * s, side * 0.03f);
+    CarFavStar(target, brush, cx - w / 2 + inset + skew * (h / 2 - inset),
+               cy - h / 2 + inset, r, alpha);
 }
 
 // ---- Video marks: a play badge and a "VIDEO" word in the label ----
@@ -9842,6 +11420,15 @@ bool CarIsVideo(int index) {
 }
 
 // "name · 3 / 20" becomes "▶  name · 3 / 20 · VIDEO" for a selected video.
+// The play badge shows on a video, except a starred video that is not the
+// selected one: that one shows only its star.
+bool CarShowVideoBadge(int index) {
+    if (!CarIsVideo(index)) {
+        return false;
+    }
+    return !(CarIsFav(index) && CarIndex(g_car.target) != index);
+}
+
 std::wstring CarVideoLabel(const std::wstring& label) {
     const int n = CarCount();
     if (!g_vwEnabled || n <= 0) {
@@ -9866,10 +11453,17 @@ void CarVideoMark(ID2D1DCRenderTarget* target,
     CarouselState& C = g_car;
     const float s = C.scale;
     const float side = std::min(w, h);
-    if (alpha <= 0.02f || side < 22.0f * s) {
+    const int badgeMode = g_vwBadge.load();
+    if (badgeMode == 2 || alpha <= 0.02f || side < 22.0f * s) {
         return;
     }
-    const float r = std::clamp(side * 0.30f, 18.0f * s, 46.0f * s) / 2;
+    float r = std::clamp(side * 0.30f, 18.0f * s, 46.0f * s) / 2;
+    if (badgeMode == 1) {
+        r = std::clamp(side * 0.09f, 9.0f * s, 15.0f * s);
+        const float inset = r + std::max(6.0f * s, side * 0.03f);
+        cx += w / 2 - inset;
+        cy -= h / 2 - inset;
+    }
     const D2D1_POINT_2F c = D2D1::Point2F(cx, cy);
     brush->SetColor(D2D1::ColorF(0.05f, 0.05f, 0.06f, 0.68f * alpha));
     target->FillEllipse(D2D1::Ellipse(c, r, r), brush);
@@ -9908,7 +11502,7 @@ int& CarTransition() { return TransitionFor(g_car.we); }
 // 0 band, 1 hexagons, 2 spiral, 3 fisheye grid, 4 tunnel.
 int CarMode() {
     const CarouselState& C = g_car;
-    return C.hex ? 1 : C.spiral ? 2 : C.fish ? 3 : C.tun ? 4 : 0;
+    return C.hex ? 1 : C.spiral ? 2 : C.fish ? 3 : C.tun ? 4 : C.rad ? 5 : 0;
 }
 
 // A critically damped spring (no overshoot), a few substeps.
@@ -10253,13 +11847,68 @@ CardPose LiquidPose(float d) {
 }
 
 // The pose now, with Liquid blended in while changing to / from it.
-CardPose CarPose(float d) {
+CardPose CarPoseNoOrbit(float d) {
     const CardPose s = CarPoseNoLiquid(d);
     const float c = (float)g_car.lqMix;
     if (c <= 0.001f) {
         return s;
     }
     const CardPose v = LiquidPose(d);
+    if (c >= 0.999f) {
+        return v;
+    }
+    auto mix = [c](float a, float b) { return a + (b - a) * c; };
+    CardPose r;
+    r.cx = mix(s.cx, v.cx);
+    r.cy = mix(s.cy, v.cy);
+    r.w = mix(s.w, v.w);
+    r.h = mix(s.h, v.h);
+    r.angle = mix(s.angle, v.angle);
+    r.closeness = mix(s.closeness, v.closeness);
+    r.alpha = mix(s.alpha, v.alpha);
+    r.skew = mix(s.skew, v.skew);
+    r.yaw = mix(s.yaw, v.yaw);
+    return r;
+}
+
+constexpr float kOrbStep = 0.90f;      // angle between two places (radians)
+constexpr float kOrbParallax = 0.22f;  // how far the picture lags inside its card
+constexpr float kOrbSlantDeg = 15.5f;  // lean of the window's sides
+
+// Cards on a front-facing cylinder: upright, locked to one height.
+CardPose OrbitPose(float d) {
+    const CarouselState& C = g_car;
+    const float ad = std::fabs(d);
+    const float dc = std::clamp(d, -1.65f, 1.65f);
+    const float depth = std::cos(std::min(ad, 1.5f) * kOrbStep);
+    const float edge = std::cos(kOrbStep);
+    const float tDepth = std::clamp((depth - edge) / (1.0f - edge), 0.0f, 1.0f);
+    float scale = 0.945f + 0.055f * AnimeSS(0.0f, 1.0f, tDepth);
+    if (ad > 1.0f) {
+        // Second shelf: 0.945 at |d| = 1 down to 0.86 at |d| = 2.
+        scale = 0.945f + (0.86f - 0.945f) * AnimeSS(1.0f, 2.0f, ad);
+    }
+    CardPose p;
+    p.cx = C.size.cx / 2.0f + C.orR * std::sin(dc * kOrbStep);
+    p.cy = C.orCy;
+    p.w = C.orW * scale;
+    p.h = C.orH * scale;
+    p.angle = 0.0f;
+    p.closeness = tDepth;
+    p.alpha = 1.0f - AnimeSS(1.25f, 2.2f, ad);
+    p.skew = 0.0f;
+    p.yaw = 0.0f;
+    return p;
+}
+
+// The pose now, with Orbit blended in while changing to / from it.
+CardPose CarPose(float d) {
+    const CardPose s = CarPoseNoOrbit(d);
+    const float c = (float)g_car.orMix;
+    if (c <= 0.001f) {
+        return s;
+    }
+    const CardPose v = OrbitPose(d);
     if (c >= 0.999f) {
         return v;
     }
@@ -11228,7 +12877,7 @@ void CarRequest() {
     const int center = CarIndex(C.target);
     auto* job = new ThumbJob{C.hwnd,
                              {},
-                             C.thumbSize,
+                             C.rad ? C.radThumb : C.thumbSize,
                              C.generation};
     for (int k = 0; k <= 6; k++) {
         for (int sign : {1, -1}) {
@@ -11250,7 +12899,7 @@ void CarRequest() {
     }
     for (int i = 0; i < n; i++) {
         int distance = std::abs(i - center);
-        if (C.wrap) {
+        if (C.wrap || C.rad) {
             distance = std::min(distance, n - distance);
         }
         if (distance > 4) {  // colour copies are only needed near the middle
@@ -12020,8 +13669,21 @@ void CarDrawHex(float opacity) {
                                  std::max(2.0f, 2.5f * s));
         }
         // Video: a play badge in the middle of the hexagon.
-        if (ease > 0.3f && v.scale > 0.35f && CarIsVideo(v.index)) {
-            CarVideoMark(target, brush.Get(), 0.0f, 0.0f, C.hexH, C.hexH, a);
+        if (ease > 0.3f && v.scale > 0.35f && CarShowVideoBadge(v.index)) {
+            float vx = 0.0f, vy = 0.0f;
+            if (g_vwBadge.load() == 1) {
+                // Corner badge: keep it inside the hexagon's slanted corner.
+                const float vr = std::clamp(C.hexH * 0.09f, 9.0f * s, 15.0f * s);
+                const float vin = vr + std::max(6.0f * s, C.hexH * 0.03f);
+                vx = (0.5f * C.hexR - 0.6f * vr) - C.hexH / 2 + vin;
+                vy = (-C.hexH / 2 + vr + 8.0f * s) + C.hexH / 2 - vin;
+            }
+            CarVideoMark(target, brush.Get(), vx, vy, C.hexH, C.hexH, a);
+        }
+        // Favorite: a small star at the top of the hexagon.
+        if (ease > 0.3f && v.scale > 0.35f && CarIsFav(v.index)) {
+            CarFavStar(target, brush.Get(), 0.0f,
+                       -C.hexH / 2 + std::round(20 * s), std::round(10 * s), a);
         }
         // The name pill (not on the tiny ones at the edges).
         if (ease > 0.3f && v.scale > 0.45f) {
@@ -12269,10 +13931,14 @@ void CarSetMode(int mode) {
     if (!C.hwnd || now == mode) {
         return;
     }
+    if (C.rad && CarCount() > 0) {  // leaving the fan: back to a real index
+        C.target = ((C.target % CarCount()) + CarCount()) % CarCount();
+    }
     C.hex = mode == 1;
     C.spiral = mode == 2;
     C.fish = mode == 3;
     C.tun = mode == 4;
+    C.rad = mode == 5;
     C.target = CarIndex(C.target);
     C.scroll = C.target;
     C.lqVel = 0;
@@ -12324,6 +13990,25 @@ void CarSetMode(int mode) {
         C.tunVel = 0;
         C.tunClock = 0;  // the fly-in plays again
         HexShowDim(true);
+    } else if (mode == 5) {
+        // Slightly smaller than the monitor, so Wallpaper Engine doesn't
+        // treat the picker as a full-screen app and pause the wallpaper.
+        // One pixel short at the bottom: not "full-screen" for Wallpaper
+        // Engine, but the gap is invisible.
+        C.size = {C.monitor.right - C.monitor.left,
+                  C.monitor.bottom - C.monitor.top - 1};
+        C.position = {C.monitor.left, C.monitor.top};
+        C.radHub = std::round(std::min(C.size.cx, C.size.cy) * 0.11f);
+        C.radThumb = {C.size.cx / 3, C.size.cy / 3};
+        C.radScroll = C.target;
+        C.radVel = 0;
+        for (CarouselItem& it : C.items) {  // read again at the bigger size
+            it.bitmap.Reset();
+            it.state = 0;
+        }
+        C.radOpenT = C.radLoadWait = 0;
+        C.radClosing = false;
+        HexShowDim(false);
     } else {
         C.size = C.bandSize;
         C.position = C.bandPosition;
@@ -12773,6 +14458,956 @@ void CarDrawTunnel(float opacity) {
             C.size.cx * 0.9f);
     C.canvas.End(C.hwnd, C.position,
                  (BYTE)std::clamp(opacity * 255, 0.0f, 255.0f));
+}
+
+// ---------------------------------------------------------------------------
+// Radial fan: wedges fan left from a pivot on the right edge (middle).
+// ---------------------------------------------------------------------------
+
+constexpr float kRadHalf = 5.5f;   // border place (each side) that reaches 90 deg
+constexpr float kRadCurve = 2.7f;  // fisheye falloff (higher = fatter middle wedge)
+// Open: line + hub, a beat, burst (seconds).
+constexpr double kRadLine = 0.20, kRadHold = 0.09, kRadBurst = 0.38;
+constexpr double kRadOpenEnd = kRadLine + kRadHold + kRadBurst;
+// Close: wind-up (wallpaper applies underneath), then the sweep.
+constexpr double kRadLead = 0.28, kRadSweep = 0.68;
+constexpr double kRadSettle = 0.14;  // after the apply, before revealing
+constexpr float kRadTurn = 182.0f;   // sweep, degrees
+constexpr float kRadDip = 3.5f;      // wind-up, degrees
+
+// ---------------------------------------------------------------------------
+// Radial fan: live previews of Wallpaper Engine wallpapers.
+//
+// Only the middle wedge and the ones +-kRlWindow places away play. Video
+// wallpapers play their real file (Media Foundation media engine, muted, one
+// engine per wedge, frames copied into a Direct2D bitmap). The others play
+// their preview.gif (decoded with WIC, frame by frame). Everything else
+// stays a still thumbnail. A wedge that leaves the window is released.
+// ---------------------------------------------------------------------------
+
+constexpr int kRlWindow = 2;           // live wedges: the middle +- this many
+constexpr double kRlFarDelay = 0.15;   // 2 places away: wait this long after the last step
+constexpr double kRlBudget = 0.008;    // seconds of preview work per tick
+
+struct RlSrc {
+    int kind = 0;  // 0 still, 1 video file, 2 animated gif
+    std::wstring path;
+};
+
+struct RlGifState {
+    ComPtr<IWICBitmapDecoder> decoder;
+    UINT frames = 0, next = 0, w = 0, h = 0;
+    std::vector<uint32_t> canvas, saved, px;
+    int prevDisposal = 0;
+    RECT prevRect{};
+    double nextAt = 0;
+};
+
+struct RlSlot {
+    int index = -1;
+    int kind = 0;
+    std::wstring json, path;
+    ComPtr<ID2D1Bitmap> bmp;
+    bool hasFrame = false;
+    // video
+    ComPtr<IMFMediaEngine> engine;
+    std::shared_ptr<std::atomic<int>> state;  // 0 loading, 1 can play, 2 error
+    ComPtr<ID3D11Texture2D> target, staging;
+    bool playing = false;
+    double lastFrameAt = 0;
+    // gif
+    std::unique_ptr<RlGifState> gif;
+};
+
+struct RlState {
+    std::vector<std::unique_ptr<RlSlot>> slots;
+    std::unordered_map<std::wstring, RlSrc> sources;
+    std::vector<uint32_t> scratch;
+    ComPtr<ID3D11Device> dev;
+    ComPtr<ID3D11DeviceContext> ctx;
+    ComPtr<IMFDXGIDeviceManager> mgr;
+    UINT token = 0;
+    bool mfOn = false, deviceFailed = false;
+    bool haveTarget = false;
+    int lastTarget = 0;
+    double moveAt = 0;
+    size_t rr = 0;
+    bool dirty = true;  // something asked for a redraw
+};
+[[clang::no_destroy]] RlState g_rl;
+
+class RlNotify : public IMFMediaEngineNotify {
+public:
+    explicit RlNotify(std::shared_ptr<std::atomic<int>> s)
+        : refs(1), st(std::move(s)) {}
+    virtual ~RlNotify() = default;
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) {
+            return E_POINTER;
+        }
+        if (riid == IID_IUnknown || riid == __uuidof(IMFMediaEngineNotify)) {
+            *ppv = static_cast<IMFMediaEngineNotify*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs); }
+    STDMETHODIMP_(ULONG) Release() override {
+        ULONG c = InterlockedDecrement(&refs);
+        if (c == 0) {
+            delete this;
+        }
+        return c;
+    }
+    STDMETHODIMP EventNotify(DWORD event, DWORD_PTR, DWORD) override {
+        if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY) {
+            int zero = 0;
+            st->compare_exchange_strong(zero, 1);
+        } else if (event == MF_MEDIA_ENGINE_EVENT_ERROR) {
+            st->store(2);
+        }
+        return S_OK;
+    }
+
+private:
+    volatile LONG refs;
+    std::shared_ptr<std::atomic<int>> st;
+};
+
+UINT RlMetaUInt(IWICMetadataQueryReader* q, PCWSTR name, UINT def) {
+    PROPVARIANT v;
+    PropVariantInit(&v);
+    UINT out = def;
+    if (q && SUCCEEDED(q->GetMetadataByName(name, &v))) {
+        if (v.vt == VT_UI1) {
+            out = v.bVal;
+        } else if (v.vt == VT_UI2) {
+            out = v.uiVal;
+        } else if (v.vt == VT_UI4) {
+            out = v.ulVal;
+        }
+    }
+    PropVariantClear(&v);
+    return out;
+}
+
+// `s` over `d`, both premultiplied; the result stays opaque.
+inline uint32_t RlOver(uint32_t s, uint32_t d) {
+    const uint32_t a = s >> 24;
+    if (a == 255) {
+        return s;
+    }
+    if (a == 0) {
+        return d;
+    }
+    const uint32_t k = 255 - a;
+    auto ch = [&](int sh) {
+        return std::min(255u, ((s >> sh) & 255u) +
+                                  ((((d >> sh) & 255u) * k + 127u) / 255u));
+    };
+    return 0xFF000000u | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+// What a Wallpaper Engine wallpaper can show live (read once, cached).
+const RlSrc& RlSourceFor(const std::wstring& json) {
+    auto it = g_rl.sources.find(json);
+    if (it != g_rl.sources.end()) {
+        return it->second;
+    }
+    RlSrc src;
+    // Custom thumbnail first: it stays a still picture. Live first: the
+    // video or gif plays and the custom thumbnail is the still under it.
+    if (!g_cfg.radCustomFirst || WeCustomThumb(json).empty()) {
+        const std::wstring text = WeReadFile(json, 1 << 20);
+        std::wstring dir = json;
+        const size_t slash = dir.find_last_of(L'\\');
+        if (slash != std::wstring::npos) {
+            dir.resize(slash);
+        }
+        auto resolve = [&](PCWSTR key) {
+            std::wstring v = WeJsonString(text, key);
+            for (auto& ch : v) {
+                if (ch == L'/') ch = L'\\';
+            }
+            if (v.empty() || v.find(L"..") != std::wstring::npos ||
+                v.find(L':') != std::wstring::npos) {
+                return std::wstring();
+            }
+            const std::wstring p = dir + L"\\" + v;
+            return PathFileExists(p.c_str()) ? p : std::wstring();
+        };
+        const std::wstring file = resolve(L"file");
+        if (!file.empty() && VwIsVideoFile(file)) {
+            src = {1, file};
+        } else {
+            const std::wstring pv = resolve(L"preview");
+            PCWSTR ext = PathFindExtension(pv.c_str());
+            if (!pv.empty() && ext && _wcsicmp(ext, L".gif") == 0) {
+                src = {2, pv};
+            }
+        }
+    }
+    return g_rl.sources.emplace(json, src).first->second;
+}
+
+bool RlEnsureDevice() {
+    RlState& R = g_rl;
+    if (R.dev && R.mgr && R.mfOn) {
+        return true;
+    }
+    if (R.deviceFailed) {
+        return false;
+    }
+    if (!R.mfOn) {
+        if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_FULL))) {
+            R.deviceFailed = true;
+            return false;
+        }
+        R.mfOn = true;
+    }
+    D3D_FEATURE_LEVEL level;
+    HRESULT hr = E_FAIL;
+    for (UINT flags : {(UINT)(D3D11_CREATE_DEVICE_BGRA_SUPPORT |
+                              D3D11_CREATE_DEVICE_VIDEO_SUPPORT),
+                       (UINT)D3D11_CREATE_DEVICE_BGRA_SUPPORT}) {
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
+                               nullptr, 0, D3D11_SDK_VERSION,
+                               R.dev.ReleaseAndGetAddressOf(), &level,
+                               R.ctx.ReleaseAndGetAddressOf());
+        if (SUCCEEDED(hr)) {
+            break;
+        }
+    }
+    if (SUCCEEDED(hr)) {
+        ComPtr<ID3D10Multithread> multithread;
+        if (SUCCEEDED(R.dev->QueryInterface(
+                __uuidof(ID3D10Multithread), (void**)multithread.GetAddressOf()))) {
+            multithread->SetMultithreadProtected(TRUE);
+        }
+        if (FAILED(MFCreateDXGIDeviceManager(&R.token,
+                                             R.mgr.ReleaseAndGetAddressOf())) ||
+            FAILED(R.mgr->ResetDevice(R.dev.Get(), R.token))) {
+            hr = E_FAIL;
+        }
+    }
+    if (FAILED(hr)) {
+        Wh_Log(L"Radial live previews: no video device");
+        R.mgr.Reset();
+        R.ctx.Reset();
+        R.dev.Reset();
+        R.deviceFailed = true;
+        return false;
+    }
+    return true;
+}
+
+bool RlMakeBitmap(RlSlot& s, UINT w, UINT h) {
+    ID2D1DCRenderTarget* rt = g_car.canvas.target.Get();
+    if (!rt || !w || !h) {
+        return false;
+    }
+    return SUCCEEDED(rt->CreateBitmap(
+               D2D1::SizeU(w, h), nullptr, 0,
+               D2D1::BitmapProperties(D2D1::PixelFormat(
+                   DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+               s.bmp.ReleaseAndGetAddressOf())) &&
+           s.bmp;
+}
+
+// Copies a frame into the wedge's bitmap (alpha forced opaque).
+void RlUpload(RlSlot& s, const void* data, UINT pitch) {
+    const D2D1_SIZE_U sz = s.bmp->GetPixelSize();
+    std::vector<uint32_t>& tmp = g_rl.scratch;
+    tmp.resize((size_t)sz.width * sz.height);
+    for (UINT y = 0; y < sz.height; y++) {
+        const uint32_t* in =
+            (const uint32_t*)((const BYTE*)data + (size_t)y * pitch);
+        uint32_t* out = tmp.data() + (size_t)y * sz.width;
+        for (UINT x = 0; x < sz.width; x++) {
+            out[x] = in[x] | 0xFF000000u;
+        }
+    }
+    s.bmp->CopyFromMemory(nullptr, tmp.data(), sz.width * 4);
+}
+
+void RlFree(RlSlot& s) {
+    if (s.engine) {
+        s.engine->Pause();
+        s.engine->Shutdown();
+        s.engine.Reset();
+    }
+    s.target.Reset();
+    s.staging.Reset();
+    s.bmp.Reset();
+    s.gif.reset();
+    s.hasFrame = false;
+    s.playing = false;
+}
+
+void RlReleaseAll() {
+    for (auto& up : g_rl.slots) {
+        RlFree(*up);
+    }
+    g_rl.slots.clear();
+}
+
+// Picker closing: every decoder, the video device and Media Foundation go.
+void RlShutdown() {
+    RlState& R = g_rl;
+    RlReleaseAll();
+    R.sources.clear();
+    R.scratch.clear();
+    R.scratch.shrink_to_fit();
+    if (R.ctx) {
+        R.ctx->ClearState();
+        R.ctx->Flush();
+    }
+    R.ctx.Reset();
+    R.mgr.Reset();
+    R.dev.Reset();
+    if (R.mfOn) {
+        MFShutdown();
+        R.mfOn = false;
+    }
+    R.deviceFailed = false;
+    R.haveTarget = false;
+    R.dirty = true;
+}
+
+bool RlOpenVideo(RlSlot& s) {
+    RlState& R = g_rl;
+    const CarouselState& C = g_car;
+    if (!RlEnsureDevice() || C.size.cx <= 0 || C.size.cy <= 0) {
+        return false;
+    }
+    // Half the screen's size (at most 1024 wide): light to copy, still sharp
+    // enough for the wedges.
+    const UINT w = (UINT)std::min<LONG>(C.size.cx / 2, 1024) & ~1u;
+    const UINT h = (UINT)((unsigned long long)w * C.size.cy / C.size.cx) & ~1u;
+    if (w < 64 || h < 36) {
+        return false;
+    }
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = w;
+    td.Height = h;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET;
+    if (FAILED(R.dev->CreateTexture2D(&td, nullptr, s.target.GetAddressOf()))) {
+        return false;
+    }
+    td.Usage = D3D11_USAGE_STAGING;
+    td.BindFlags = 0;
+    td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (FAILED(R.dev->CreateTexture2D(&td, nullptr, s.staging.GetAddressOf())) ||
+        !RlMakeBitmap(s, w, h)) {
+        return false;
+    }
+    s.state = std::make_shared<std::atomic<int>>(0);
+    ComPtr<IMFAttributes> attrs;
+    ComPtr<RlNotify> notify;
+    ComPtr<IMFMediaEngineClassFactory> factory;
+    if (FAILED(MFCreateAttributes(attrs.GetAddressOf(), 3))) {
+        return false;
+    }
+    notify.Attach(new RlNotify(s.state));
+    if (FAILED(attrs->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.Get())) ||
+        FAILED(attrs->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, R.mgr.Get())) ||
+        FAILED(attrs->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+                                DXGI_FORMAT_B8G8R8A8_UNORM)) ||
+        FAILED(CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(factory.GetAddressOf()))) ||
+        FAILED(factory->CreateInstance(0, attrs.Get(),
+                                       s.engine.ReleaseAndGetAddressOf()))) {
+        return false;
+    }
+    s.engine->SetLoop(TRUE);
+    s.engine->SetMuted(TRUE);
+    s.engine->SetVolume(0.0);
+    BSTR url = SysAllocString(VwUrl(s.path).c_str());
+    if (!url) {
+        return false;
+    }
+    const HRESULT hr = s.engine->SetSource(url);
+    SysFreeString(url);
+    return SUCCEEDED(hr);
+}
+
+bool RlTickVideo(RlSlot& s, double now, double gap) {
+    RlState& R = g_rl;
+    if (!s.engine || !s.state) {
+        return false;
+    }
+    const int st = s.state->load();
+    if (st == 2) {
+        return false;  // the codec isn't supported: the still stays
+    }
+    if (st == 1 && !s.playing) {
+        s.engine->Play();
+        s.playing = true;
+    }
+    if (!s.playing || now - s.lastFrameAt < gap) {
+        return false;
+    }
+    LONGLONG pts = 0;
+    if (s.engine->OnVideoStreamTick(&pts) != S_OK) {
+        return false;  // no new frame yet
+    }
+    s.lastFrameAt = now;
+    const D2D1_SIZE_U sz = s.bmp->GetPixelSize();
+    // Cut to fill, like the stills: the video stays the screen's shape.
+    MFVideoNormalizedRect src = {0.0f, 0.0f, 1.0f, 1.0f};
+    bool crop = false;
+    DWORD vw = 0, vh = 0;
+    if (SUCCEEDED(s.engine->GetNativeVideoSize(&vw, &vh)) && vw && vh) {
+        const float va = (float)vw / (float)vh;
+        const float wa = (float)sz.width / (float)sz.height;
+        if (va > wa + 0.001f) {
+            const float cw = wa / va;
+            src.left = (1.0f - cw) / 2.0f;
+            src.right = src.left + cw;
+            crop = true;
+        } else if (va < wa - 0.001f) {
+            const float ch = va / wa;
+            src.top = (1.0f - ch) / 2.0f;
+            src.bottom = src.top + ch;
+            crop = true;
+        }
+    }
+    const RECT dest = {0, 0, (LONG)sz.width, (LONG)sz.height};
+    static const MFARGB kBorder = {0, 0, 0, 0xFF};
+    if (FAILED(s.engine->TransferVideoFrame(s.target.Get(),
+                                            crop ? &src : nullptr, &dest,
+                                            &kBorder))) {
+        return false;
+    }
+    R.ctx->CopyResource(s.staging.Get(), s.target.Get());
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (FAILED(R.ctx->Map(s.staging.Get(), 0, D3D11_MAP_READ, 0, &m))) {
+        return false;
+    }
+    RlUpload(s, m.pData, m.RowPitch);
+    R.ctx->Unmap(s.staging.Get(), 0);
+    s.hasFrame = true;
+    return true;
+}
+
+// Draws the next gif frame onto the canvas (disposal handled). Returns how
+// long it stays, in seconds.
+double RlGifAdvance(RlGifState& g, IWICImagingFactory* wic) {
+    if (g.next == 0) {
+        std::fill(g.canvas.begin(), g.canvas.end(), 0xFF000000u);
+        g.prevDisposal = 0;
+    }
+    if (g.prevDisposal == 2) {
+        for (LONG y = std::max<LONG>(0, g.prevRect.top);
+             y < std::min<LONG>((LONG)g.h, g.prevRect.bottom); y++) {
+            for (LONG x = std::max<LONG>(0, g.prevRect.left);
+                 x < std::min<LONG>((LONG)g.w, g.prevRect.right); x++) {
+                g.canvas[(size_t)y * g.w + x] = 0xFF000000u;
+            }
+        }
+    } else if (g.prevDisposal == 3 && g.saved.size() == g.canvas.size()) {
+        g.canvas = g.saved;
+    }
+    const UINT index = g.next;
+    g.next = (g.next + 1) % g.frames;
+    g.prevDisposal = 0;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    if (FAILED(g.decoder->GetFrame(index, frame.GetAddressOf()))) {
+        return 0.1;
+    }
+    ComPtr<IWICMetadataQueryReader> q;
+    frame->GetMetadataQueryReader(q.GetAddressOf());
+    const UINT delay = RlMetaUInt(q.Get(), L"/grctlext/Delay", 10);
+    const UINT disposal = RlMetaUInt(q.Get(), L"/grctlext/Disposal", 0);
+    const UINT left = RlMetaUInt(q.Get(), L"/imgdesc/Left", 0);
+    const UINT top = RlMetaUInt(q.Get(), L"/imgdesc/Top", 0);
+    UINT fw = 0, fh = 0;
+    ComPtr<IWICFormatConverter> conv;
+    if (FAILED(frame->GetSize(&fw, &fh)) || !fw || !fh ||
+        (size_t)fw * fh > (size_t)g.w * g.h * 4 ||
+        FAILED(wic->CreateFormatConverter(conv.GetAddressOf())) ||
+        FAILED(conv->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA,
+                                WICBitmapDitherTypeNone, nullptr, 0,
+                                WICBitmapPaletteTypeMedianCut))) {
+        return 0.1;
+    }
+    g.px.resize((size_t)fw * fh);
+    if (FAILED(conv->CopyPixels(nullptr, fw * 4, (UINT)(g.px.size() * 4),
+                                (BYTE*)g.px.data()))) {
+        return 0.1;
+    }
+    if (disposal == 3) {
+        g.saved = g.canvas;  // "restore to previous" after this frame
+    }
+    for (UINT y = 0; y < fh && y + top < g.h; y++) {
+        for (UINT x = 0; x < fw && x + left < g.w; x++) {
+            uint32_t& d = g.canvas[(size_t)(y + top) * g.w + (x + left)];
+            d = RlOver(g.px[(size_t)y * fw + x], d);
+        }
+    }
+    g.prevDisposal = (int)disposal;
+    g.prevRect = {(LONG)left, (LONG)top, (LONG)(left + fw), (LONG)(top + fh)};
+    return delay <= 1 ? 0.1 : delay * 0.01;
+}
+
+bool RlOpenGif(RlSlot& s) {
+    IWICImagingFactory* wic = g_car.wic.Get();
+    if (!wic) {
+        return false;
+    }
+    auto g = std::make_unique<RlGifState>();
+    if (FAILED(wic->CreateDecoderFromFilename(s.path.c_str(), nullptr,
+                                              GENERIC_READ,
+                                              WICDecodeMetadataCacheOnDemand,
+                                              g->decoder.GetAddressOf())) ||
+        FAILED(g->decoder->GetFrameCount(&g->frames)) || g->frames < 2) {
+        return false;  // not animated: the still stays
+    }
+    ComPtr<IWICMetadataQueryReader> q;
+    g->decoder->GetMetadataQueryReader(q.GetAddressOf());
+    g->w = RlMetaUInt(q.Get(), L"/logscrdesc/Width", 0);
+    g->h = RlMetaUInt(q.Get(), L"/logscrdesc/Height", 0);
+    if (!g->w || !g->h) {
+        ComPtr<IWICBitmapFrameDecode> f0;
+        if (FAILED(g->decoder->GetFrame(0, f0.GetAddressOf())) ||
+            FAILED(f0->GetSize(&g->w, &g->h))) {
+            return false;
+        }
+    }
+    if (g->w < 8 || g->h < 8 || (size_t)g->w * g->h > 1920u * 1080u) {
+        return false;  // too big to animate cheaply
+    }
+    g->canvas.assign((size_t)g->w * g->h, 0xFF000000u);
+    g->nextAt = NowSeconds();
+    if (!RlMakeBitmap(s, g->w, g->h)) {
+        return false;
+    }
+    s.gif = std::move(g);
+    return true;
+}
+
+bool RlTickGif(RlSlot& s, double now) {
+    if (!s.gif || !s.bmp || !g_car.wic || now < s.gif->nextAt) {
+        return false;
+    }
+    RlGifState& g = *s.gif;
+    int steps = 0;
+    while (now >= g.nextAt && steps < 3) {
+        g.nextAt += RlGifAdvance(g, g_car.wic.Get());
+        steps++;
+    }
+    if (g.nextAt < now) {
+        g.nextAt = now;  // too slow to keep up: plays a little slower
+    }
+    RlUpload(s, g.canvas.data(), g.w * 4);
+    s.hasFrame = true;
+    return true;
+}
+
+// Keeps the playing wedges to the middle one and the ones next to it. New
+// ones start nearest first, one per tick; the ones that leave are released.
+void RlSync(double now) {
+    RlState& R = g_rl;
+    CarouselState& C = g_car;
+    const int n = CarCount();
+    if (!C.rad || !C.we || !g_cfg.radLive || n <= 0 ||
+        (int)C.jsons.size() != n || !C.canvas.target) {
+        RlReleaseAll();
+        return;
+    }
+    if (!R.haveTarget || R.lastTarget != C.target) {
+        R.haveTarget = true;
+        R.lastTarget = C.target;
+        R.moveAt = now;
+    }
+    std::vector<std::pair<int, int>> want;  // (picture, places from the middle)
+    for (int d = 0; d <= kRlWindow; d++) {
+        for (int sign : {1, -1}) {
+            if (d == 0 && sign < 0) {
+                continue;
+            }
+            const int idx = CarIndex(C.target + sign * d);
+            bool dup = false;
+            for (const auto& w : want) {
+                dup = dup || w.first == idx;
+            }
+            if (!dup) {
+                want.push_back({idx, d});
+            }
+        }
+    }
+    for (size_t i = R.slots.size(); i-- > 0;) {
+        RlSlot& s = *R.slots[i];
+        bool keep = false;
+        for (const auto& w : want) {
+            keep = keep || (w.first == s.index && s.index < n &&
+                            C.jsons[s.index] == s.json);
+        }
+        if (!keep) {
+            RlFree(s);
+            R.slots.erase(R.slots.begin() + i);
+        }
+    }
+    for (const auto& w : want) {
+        // While the row is racing, the far ones wait until it calms a little.
+        if (w.second >= 2 && now - R.moveAt < kRlFarDelay) {
+            continue;
+        }
+        bool have = false;
+        for (const auto& up : R.slots) {
+            have = have || up->index == w.first;
+        }
+        if (have) {
+            continue;
+        }
+        const std::wstring json = C.jsons[w.first];
+        const RlSrc src = RlSourceFor(json);
+        if (!src.kind) {
+            continue;
+        }
+        auto s = std::make_unique<RlSlot>();
+        s->index = w.first;
+        s->kind = src.kind;
+        s->json = json;
+        s->path = src.path;
+        const bool ok = src.kind == 1 ? RlOpenVideo(*s) : RlOpenGif(*s);
+        if (ok) {
+            R.slots.push_back(std::move(s));
+        } else {
+            RlFree(*s);
+            R.sources[json].kind = 0;  // don't try this one again
+        }
+        break;
+    }
+}
+
+// Once per tick. True when at least one wedge got a new picture.
+bool RlTick(double now) {
+    RlState& R = g_rl;
+    RlSync(now);
+    if (R.slots.empty()) {
+        return false;
+    }
+    const double gap = 1.0 / std::clamp(g_cfg.radLiveFps, 10, 60) - 0.003;
+    const double t0 = NowSeconds();
+    const size_t n = R.slots.size();
+    bool any = false;
+    for (size_t k = 0; k < n; k++) {
+        RlSlot& s = *R.slots[(R.rr + k) % n];
+        if (any && NowSeconds() - t0 > kRlBudget) {
+            break;
+        }
+        const bool got = s.kind == 1 ? RlTickVideo(s, now, gap)
+                                     : RlTickGif(s, now);
+        any = any || got;
+    }
+    R.rr++;
+    return any;
+}
+
+// Is anything still loading or playing (the timer must keep running)?
+bool RlActive() {
+    for (const auto& up : g_rl.slots) {
+        if (up->kind == 2 || !up->state || up->state->load() != 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The live picture of a wedge, or null (the still thumbnail is drawn).
+ID2D1Bitmap* RlFrameFor(int index) {
+    for (const auto& up : g_rl.slots) {
+        if (up->index == index && up->hasFrame && up->bmp) {
+            return up->bmp.Get();
+        }
+    }
+    return nullptr;
+}
+
+// The opening bursts once the middle wedge has its first live frame (it
+// still can't wait more than the existing 0.4 s).
+bool RlCenterReady() {
+    const CarouselState& C = g_car;
+    if (!C.we || !g_cfg.radLive || C.jsons.empty()) {
+        return true;
+    }
+    const int idx = CarIndex(C.target);
+    if (idx < 0 || idx >= (int)C.jsons.size() ||
+        !RlSourceFor(C.jsons[idx]).kind) {
+        return true;
+    }
+    for (const auto& up : g_rl.slots) {
+        if (up->index == idx) {
+            return up->hasFrame ||
+                   (up->state && up->state->load() == 2);
+        }
+    }
+    return false;
+}
+
+inline float RadSmooth(double v) {
+    const float t = (float)std::clamp(v, 0.0, 1.0);
+    return t * t * (3 - 2 * t);
+}
+inline float RadOut(double v) {
+    const float t = 1.0f - (float)std::clamp(v, 0.0, 1.0);
+    return 1.0f - t * t * t;
+}
+
+// Angle in degrees of the border `b` places from the middle
+// (0 = straight left, + = down, - = up).
+float RadAngle(float b) {
+    const float a = std::min(std::fabs(b) / kRadHalf, 1.0f);
+    return (b < 0 ? -90.0f : 90.0f) * (1.0f - std::pow(1.0f - a, kRadCurve));
+}
+
+// The wedge under a point: its absolute place in the row.
+bool RadHit(float x, float y, int* hit) {
+    const CarouselState& C = g_car;
+    const float dx = (float)C.size.cx - x, dy = y - C.size.cy * 0.5f;
+    if (dx < 0 || std::hypot(dx, dy) < C.radHub) {
+        return false;
+    }
+    const float phi = std::atan2(dy, dx) * 180.0f / kPi;
+    const int base = (int)std::lround(C.radScroll);
+    for (int k = -6; k <= 6; k++) {
+        const float u = (float)(base + k - C.radScroll);
+        if (phi >= RadAngle(u - 0.5f) && phi <= RadAngle(u + 0.5f)) {
+            *hit = base + k;
+            return true;
+        }
+    }
+    return false;
+}
+
+void CarDrawRad(float opacity) {
+    CarouselState& C = g_car;
+    if (!C.hwnd || !C.canvas.Begin(C.size)) {
+        return;
+    }
+    ID2D1DCRenderTarget* target = C.canvas.target.Get();
+    ComPtr<ID2D1SolidColorBrush> brush;
+    target->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1),
+                                  brush.GetAddressOf());
+    if (!brush || CarCount() <= 0) {
+        C.canvas.End(C.hwnd, C.position, 0);
+        return;
+    }
+    const float s = C.scale, W = (float)C.size.cx, H = (float)C.size.cy;
+    const D2D1_POINT_2F P = D2D1::Point2F(W, H * 0.5f);
+    const float L = std::hypot(W, H) * 1.15f, R = C.radHub;
+
+    const bool closing = C.radClosing;
+    const float slideIn = RadOut(C.radOpenT / kRadLine);
+    const float burst =
+        RadOut((C.radOpenT - kRadLine - kRadHold) / kRadBurst);
+    const float wind =
+        closing ? RadSmooth(C.radCloseT / (kRadLead * 0.8)) : 0.0f;
+    const double q =
+        closing ? std::clamp((C.radCloseT - kRadLead) / kRadSweep, 0.0, 1.0)
+                : 0.0;
+    // Sine in-out: the gentlest curve, no speed spike.
+    const float rot = kRadTurn * (0.5f - 0.5f * (float)std::cos(kPi * q));
+    const float dip = kRadDip * wind * (1.0f - RadSmooth(q * 3.0));
+
+    auto at = [](D2D1_POINT_2F o, float deg, float r) {
+        const float a = deg * kPi / 180.0f;
+        return D2D1::Point2F(o.x - r * std::cos(a), o.y + r * std::sin(a));
+    };
+    // Screen angle of the border `b` places from the middle, right now.
+    auto border = [&](float b) {
+        const float n = b / kRadHalf;
+        const float d = dip * std::max(0.0f, 1.0f - n * n);
+        return std::clamp(RadAngle(b) * burst + d - rot, -90.0f, 90.0f);
+    };
+    const int base = (int)std::lround(C.radScroll);
+
+    // Wedges. Nothing is spawned behind the last one, so the desktop shows.
+    for (int k = -6; k <= 6; k++) {
+        const int v = base + k;
+        const float u = (float)(v - C.radScroll);
+        const float a0 = border(u - 0.5f), a1 = border(u + 0.5f);
+        if (a1 - a0 < 0.05f) {
+            continue;
+        }
+        ComPtr<ID2D1PathGeometry> tri;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (FAILED(C.d2d->CreatePathGeometry(tri.GetAddressOf())) ||
+            FAILED(tri->Open(sink.GetAddressOf()))) {
+            continue;
+        }
+        sink->BeginFigure(P, D2D1_FIGURE_BEGIN_FILLED);
+        sink->AddLine(at(P, a0, L));
+        sink->AddLine(at(P, a1, L));
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink->Close();
+
+        // A bitmap brush is much lighter than a clip layer per wedge.
+        CarouselItem& item = C.items[CarIndex(v)];
+        ID2D1Bitmap* wedgeBmp = RlFrameFor(CarIndex(v));
+        if (!wedgeBmp) {
+            wedgeBmp = item.bitmap.Get();
+        }
+        ComPtr<ID2D1BitmapBrush> pic;
+        if (wedgeBmp && SUCCEEDED(target->CreateBitmapBrush(
+                            wedgeBmp, pic.GetAddressOf()))) {
+            const D2D1_SIZE_F bs = wedgeBmp->GetSize();
+            const float f = std::max(W / bs.width, H / bs.height);
+            const float shift =
+                0.3f * H * std::sin(0.5f * (a0 + a1) * kPi / 180.0f);
+            pic->SetExtendModeX(D2D1_EXTEND_MODE_CLAMP);
+            pic->SetExtendModeY(D2D1_EXTEND_MODE_CLAMP);
+            pic->SetTransform(D2D1::Matrix3x2F::Scale(f, f) *
+                              D2D1::Matrix3x2F::Translation(
+                                  (W - bs.width * f) / 2,
+                                  (H - bs.height * f) / 2 + shift));
+            target->FillGeometry(tri.Get(), pic.Get());
+        } else {
+            brush->SetColor(D2D1::ColorF(0.10f, 0.11f, 0.14f, 1));
+            target->FillGeometry(tri.Get(), brush.Get());
+        }
+        const float dark =
+            (0.38f + 0.22f * wind) * std::min(1.0f, std::fabs(u));
+        if (dark > 0.005f) {
+            brush->SetColor(D2D1::ColorF(0.01f, 0.02f, 0.05f, dark));
+            target->FillGeometry(tri.Get(), brush.Get());
+        }
+    }
+
+    // Dividers (the outer ones are bright leading / trailing edges).
+    if (burst > 0.001f) {
+        for (int k = -6; k <= 7; k++) {
+            const float b = (float)(base + k - C.radScroll) - 0.5f;
+            const float a = border(b);
+            if (std::fabs(a) >= 89.9f) {
+                continue;
+            }
+            const bool edge = closing && b >= kRadHalf - 0.5f;
+            brush->SetColor(D2D1::ColorF(
+                1, 1, 1, edge ? 0.9f : 0.95f - 0.57f * burst));
+            target->DrawLine(P, at(P, a, L), brush.Get(),
+                             std::max(1.0f, (edge ? 1.8f : 1.0f) * s));
+        }
+    } else if (slideIn > 0.0f) {
+        // The opening hairline, right to left.
+        brush->SetColor(D2D1::ColorF(1, 1, 1, 0.95f));
+        target->DrawLine(P, D2D1::Point2F(W - W * slideIn, P.y), brush.Get(),
+                         std::max(1.0f, 1.5f * s));
+    }
+
+    // Wind-up: the chosen wedge's edges light up.
+    if (wind > 0.01f && q < 1.0) {
+        const float u = (float)(C.target - C.radScroll);
+        brush->SetColor(D2D1::ColorF(0.55f, 0.85f, 1.0f,
+                                     0.9f * wind * (1.0f - (float)q)));
+        for (float b : {u - 0.5f, u + 0.5f}) {
+            const float a = border(b);
+            if (std::fabs(a) < 89.9f) {
+                target->DrawLine(P, at(P, a, L), brush.Get(), 2.0f * s);
+            }
+        }
+    }
+
+    // Hub: slides in, and out again once the trailing edge is in the top half.
+    const float away = R + 20 * s;
+    const float out = RadSmooth((rot - 95.0f) / 85.0f);
+    const D2D1_POINT_2F HP =
+        D2D1::Point2F(W + away * (1.0f - slideIn + out), P.y);
+    const float info = 1.0f - RadSmooth((rot - 90.0f) / 10.0f);
+
+    const double fl = std::floor(C.radScroll);
+    const float turn = (float)(C.radScroll - fl) * 6.0f + std::fmod(rot, 6.0f);
+    for (int t = -18; t <= 18; t++) {
+        const bool major = ((((t + (int)fl) % 5) + 5) % 5) == 0;
+        const float ang = t * 6.0f - turn;
+        brush->SetColor(
+            D2D1::ColorF(1, 1, 1, (major ? 0.45f : 0.22f) * info));
+        target->DrawLine(at(HP, ang, R + 7 * s),
+                         at(HP, ang, R + (major ? 16 : 11) * s), brush.Get(),
+                         std::max(1.0f, s));
+    }
+    if (closing && C.radCloseT < kRadLead) {  // pulse ring
+        const float p = (float)(C.radCloseT / kRadLead);
+        brush->SetColor(
+            D2D1::ColorF(0.55f, 0.85f, 1.0f, 0.55f * (1.0f - p)));
+        target->DrawEllipse(
+            D2D1::Ellipse(HP, R * (1.0f + 0.6f * p), R * (1.0f + 0.6f * p)),
+            brush.Get(), 2.0f * s);
+    }
+    brush->SetColor(D2D1::ColorF(0.035f, 0.04f, 0.055f, 0.97f));
+    target->FillEllipse(D2D1::Ellipse(HP, R, R), brush.Get());
+    brush->SetColor(D2D1::ColorF(1, 1, 1, 0.40f));
+    target->DrawEllipse(D2D1::Ellipse(HP, R, R), brush.Get(),
+                        std::max(1.5f, 1.5f * s));
+
+    // The number is locked to the chosen picture while closing.
+    const int idx =
+        CarIndex(closing ? C.target : (int)std::lround(C.radScroll));
+    if (!C.radBig) {
+        C.dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr,
+                                   DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                   DWRITE_FONT_STYLE_NORMAL,
+                                   DWRITE_FONT_STRETCH_NORMAL, 34 * s, L"",
+                                   C.radBig.GetAddressOf());
+        C.dwrite->CreateTextFormat(L"Segoe UI Variable Text", nullptr,
+                                   DWRITE_FONT_WEIGHT_NORMAL,
+                                   DWRITE_FONT_STYLE_NORMAL,
+                                   DWRITE_FONT_STRETCH_NORMAL, 11 * s, L"",
+                                   C.radSmall.GetAddressOf());
+    }
+    auto text = [&](const std::wstring& str, IDWriteTextFormat* fmt, float cy,
+                    float alpha) {
+        ComPtr<IDWriteTextLayout> lay;
+        const float bw = R, bh = 48 * s, cx = HP.x - R * 0.5f;
+        if (alpha <= 0.01f || !fmt ||
+            FAILED(C.dwrite->CreateTextLayout(str.c_str(), (UINT32)str.size(),
+                                              fmt, bw, bh,
+                                              lay.GetAddressOf()))) {
+            return;
+        }
+        lay->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        lay->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        brush->SetColor(D2D1::ColorF(1, 1, 1, alpha));
+        target->DrawTextLayout({cx - bw / 2, cy - bh / 2}, lay.Get(),
+                               brush.Get());
+    };
+    text(std::to_wstring(idx + 1), C.radBig.Get(), P.y - 8 * s, info);
+    text(std::to_wstring(CarCount()), C.radSmall.Get(), P.y + 24 * s,
+         0.55f * info);
+
+    const float ui = burst * burst * (1.0f - wind);
+    if (ui > 0.02f) {
+        if (CarIsVideo(idx)) {
+            CarVideoMark(target, brush.Get(), W * 0.5f, H * 0.5f, W * 0.3f,
+                         H * 0.3f, 0.9f * ui);
+        }
+        const std::wstring label = CarName(idx, false) + L"   \u00B7   " +
+                                   std::to_wstring(idx + 1) + L" / " +
+                                   std::to_wstring(CarCount());
+        const std::wstring hint = CarHint(
+            L"\u2190 \u2192 \u2191 \u2193 / wheel scroll     click a slice "
+            L"to select, again to set     Enter set");
+        float y = CarPill(target, brush.Get(), label, C.labelFormat.Get(),
+                          H - std::round(104 * s), std::round(16 * s),
+                          std::round(6 * s), 0.6f * ui, 0.95f * ui,
+                          W * 0.55f) +
+                  std::round(8 * s);
+        CarPill(target, brush.Get(), hint, C.hintFormat.Get(), y,
+                std::round(14 * s), std::round(4 * s), 0.45f * ui, 0.7f * ui,
+                W * 0.8f);
+    }
+    const float op = (closing || burst < 1.0f) ? 1.0f : opacity;
+    C.canvas.End(C.hwnd, C.position,
+                 (BYTE)std::clamp(op * 255, 0.0f, 255.0f));
 }
 
 constexpr float kCoverSlicePx = 4.5f;  // a slice's width (smaller = smoother, heavier)
@@ -13285,11 +15920,25 @@ void LqDrawCard(ID2D1DCRenderTarget* target,
     target->PopLayer();
 
     // Video marker (follows the card's bend).
-    if (CarIsVideo(index) && pose.alpha > 0.02f) {
+    if (CarShowVideoBadge(index) && pose.alpha > 0.02f) {
         target->SetTransform(rot);
         CarVideoMark(target, brush, pose.cx + shiftAt(cy), cy, W, H,
                      pose.alpha * (0.7f + 0.3f * pose.closeness));
         target->SetTransform(none);
+    }
+
+    // Favorite: a star in the top-right corner, following the card's bend.
+    if (pose.alpha > 0.02f && CarIsFav(index)) {
+        const float side = std::min(W, H);
+        if (side >= 40.0f * s) {
+            const float fr = std::clamp(side * 0.07f, 8.0f * s, 14.0f * s);
+            const float inset = fr + std::max(8.0f * s, side * 0.03f);
+            const float sx = xrBase - inset;
+            const float sy = squeeze(sx, top + inset);
+            target->SetTransform(rot);
+            CarFavStar(target, brush, sx + shiftAt(sy), sy, fr, pose.alpha);
+            target->SetTransform(none);
+        }
     }
 
     // The thin frame of the middle card.
@@ -13382,6 +16031,102 @@ void LqDrawCard(ID2D1DCRenderTarget* target,
     }
 }
 
+// One Orbit card: upright, with a contact shadow on the front card and the
+// picture counter-panned inside it by its place (the "lens" feel).
+void OrbDrawCard(ID2D1DCRenderTarget* target,
+                 ID2D1SolidColorBrush* brush,
+                 ID2D1Layer* layer,
+                 CarouselItem& item,
+                 const CardPose& pose,
+                 float d,
+                 float radius) {
+    CarouselState& C = g_car;
+    const float om = (float)C.orMix;
+    const float s = C.scale;
+    const D2D1_RECT_F rect{pose.cx - pose.w / 2, pose.cy - pose.h / 2,
+                           pose.cx + pose.w / 2, pose.cy + pose.h / 2};
+
+    // Tight drop shadow along the left / right edges of the front card.
+    const float front = 1.0f - std::clamp(std::fabs(d) / 0.5f, 0.0f, 1.0f);
+    const float shadowA = 0.36f * AnimeSS(0.0f, 1.0f, front) * pose.alpha * om;
+    if (shadowA > 0.005f) {
+        const float spread = std::round(16 * s);
+        const D2D1_GRADIENT_STOP stops[2] = {
+            {0.0f, D2D1::ColorF(0, 0, 0, shadowA)},
+            {1.0f, D2D1::ColorF(0, 0, 0, 0.0f)}};
+        ComPtr<ID2D1GradientStopCollection> coll;
+        if (SUCCEEDED(target->CreateGradientStopCollection(
+                stops, 2, coll.GetAddressOf()))) {
+            ComPtr<ID2D1LinearGradientBrush> gl, gr;
+            target->CreateLinearGradientBrush(
+                D2D1::LinearGradientBrushProperties(
+                    D2D1::Point2F(rect.left, 0),
+                    D2D1::Point2F(rect.left - spread, 0)),
+                coll.Get(), gl.GetAddressOf());
+            target->CreateLinearGradientBrush(
+                D2D1::LinearGradientBrushProperties(
+                    D2D1::Point2F(rect.right, 0),
+                    D2D1::Point2F(rect.right + spread, 0)),
+                coll.Get(), gr.GetAddressOf());
+            if (gl) {
+                target->FillRectangle(
+                    {rect.left - spread, rect.top, rect.left, rect.bottom},
+                    gl.Get());
+            }
+            if (gr) {
+                target->FillRectangle(
+                    {rect.right, rect.top, rect.right + spread, rect.bottom},
+                    gr.Get());
+            }
+        }
+    }
+
+    // The card: square (the corners of the other styles fade out), opacity
+    // through the layer.
+    const float r = radius * (1.0f - om);
+    ComPtr<ID2D1RoundedRectangleGeometry> clip;
+    if (r > 0.5f) {
+        C.d2d->CreateRoundedRectangleGeometry({rect, r, r},
+                                              clip.GetAddressOf());
+    }
+    target->PushLayer(
+        D2D1::LayerParameters(D2D1::InfiniteRect(), clip.Get(),
+                              D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                              D2D1::IdentityMatrix(), pose.alpha),
+        layer);
+    brush->SetColor(D2D1::ColorF(0.1f, 0.1f, 0.12f, 1));
+    target->FillRectangle(rect, brush);
+    if (item.bitmap) {
+        const D2D1_SIZE_F bs = item.bitmap->GetSize();
+        const float aspect = pose.w / pose.h;
+        float srcW, srcH;
+        if (bs.width / bs.height > aspect) {
+            srcH = bs.height;
+            srcW = srcH * aspect;
+        } else {
+            srcW = bs.width;
+            srcH = srcW / aspect;
+        }
+        // Crop centre follows d: the picture lags behind the card's motion.
+        const float cropCx =
+            0.5f + std::clamp(d, -1.5f, 1.5f) * kOrbParallax * om;
+        const float cx = std::clamp(bs.width * cropCx, srcW / 2,
+                                    std::max(srcW / 2, bs.width - srcW / 2));
+        const D2D1_RECT_F src{cx - srcW / 2, (bs.height - srcH) / 2,
+                              cx + srcW / 2, (bs.height + srcH) / 2};
+        target->DrawBitmap(item.bitmap.Get(), rect, 1.0f,
+                           D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
+    }
+    // Depth dimming: brightness = lerp(0.76, 1, tDepth).
+    const float dim = (0.24f * (1.0f - pose.closeness) +
+                       0.21f * AnimeSS(1.0f, 2.0f, std::fabs(d))) * om;
+    if (dim > 0.004f) {
+        brush->SetColor(D2D1::ColorF(0, 0, 0, dim));
+        target->FillRectangle(rect, brush);
+    }
+    target->PopLayer();
+}
+
 void CarDraw(float opacity) {
     CarouselState& C = g_car;
     if (C.hex) {
@@ -13398,6 +16143,10 @@ void CarDraw(float opacity) {
     }
     if (C.tun) {
         CarDrawTunnel(opacity);
+        return;
+    }
+    if (C.rad) {
+        CarDrawRad(opacity);
         return;
     }
     if (!C.hwnd || !C.canvas.Begin(C.size)) {
@@ -13538,7 +16287,12 @@ void CarDraw(float opacity) {
         // Coverflow (or on its way): the card turned in perspective, with its
         // reflection.
         const bool persp = C.cfMix > 0.002 || std::fabs(pose.yaw) > 0.002f;
-        if (persp) {
+        const bool orbitDraw = C.orMix > 0.002 && C.orMix >= C.cfMix &&
+                               C.orMix >= C.lqMix;
+        if (orbitDraw) {
+            OrbDrawCard(target, brush.Get(), layer.Get(), item, pose,
+                        (float)(v - C.scroll), radius);
+        } else if (persp) {
             CarCoverCard(target, brush.Get(), layer.Get(), item, pose,
                          lean * straight, radius,
                          std::max(2.0f - 0.5f * slant,
@@ -13644,6 +16398,14 @@ void CarDraw(float opacity) {
         target->SetTransform(none);
         target->PopLayer();
         }  // (the flat card)
+        // Favorite: a small gold star in the corner of the card.
+        if (C.lqMix <= 0.002 && std::fabs(pose.yaw) < 0.05f &&
+            pose.alpha > 0.02f && CarIsFav(CarIndex(v))) {
+            target->SetTransform(straight);
+            CarFavMark(target, brush.Get(), pose.cx, pose.cy, pose.w, pose.h,
+                       pose.alpha, pose.skew);
+            target->SetTransform(none);
+        }
         // Cards style: the file info sits on the card that is in the middle.
         if (cardsK > 0.01f && pose.closeness > 0.5f) {
             const float c = (pose.closeness - 0.5f) * 2.0f;
@@ -13652,7 +16414,7 @@ void CarDraw(float opacity) {
         }
         // Video: a play badge in the middle of the card.
         if ((persp || C.lqMix <= 0.002) && pose.alpha > 0.02f &&
-            CarIsVideo(CarIndex(v))) {
+            CarShowVideoBadge(CarIndex(v))) {
             target->SetTransform(
                 D2D1::Matrix3x2F::Scale(std::max(0.25f, std::cos(pose.yaw)),
                                         1.0f,
@@ -13683,12 +16445,13 @@ void CarDraw(float opacity) {
              : L"") +
         L"     S style: " + kPickerStyleNames[g_cfg.pickerStyle] +
         L"     W mode: " + CarModeName() +
-        L"     H full-screen styles     F folder     Tab folders     Esc close";
+        L"     V favorite     Q favorites only     H full-screen styles     F folder     Tab folders     Esc close";
     const float stripY = C.centerY + C.bigH / 2 + std::round(14 * s);
     float y = stripY + (C.fanLabelY - stripY) * m;
     y += (C.dkLabelY - y) * (float)C.dkMix;  // Deck: just under the stack
     y += (C.cvLabelY - y) * (float)C.cfMix;  // Coverflow: under the reflection
-    y += (C.lqLabelY - y) * (float)C.lqMix;  // Liquid: under the big card
+    y += (C.lqLabelY - y) * (float)C.lqMix;
+    y += (C.orLabelY - y) * (float)C.orMix;  // Liquid: under the big card
     y = CarPill(target, brush.Get(), label, C.labelFormat.Get(), y,
                 std::round(16 * s), std::round(6 * s), 0.6f, 0.95f,
                 C.size.cx * 0.55f) +
@@ -13698,6 +16461,83 @@ void CarDraw(float opacity) {
             C.size.cx * 0.8f);
     C.canvas.End(C.hwnd, C.position,
                  (BYTE)std::clamp(opacity * 255, 0.0f, 255.0f));
+}
+
+// While the picker had the focus, Wallpaper Engine may have paused itself
+// ("other application focused"). When the picker goes, Windows can leave NO
+// window focused, and WE never sees a change back to the desktop.
+// 0 = no window has the focus, 1 = desktop / taskbar, 2 = a real window.
+static int DesktopFocusState() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) {
+        return 0;
+    }
+    wchar_t cls[80] = {};
+    GetClassNameW(fg, cls, ARRAYSIZE(cls));
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") ||
+        !wcscmp(cls, L"Shell_TrayWnd") ||
+        !wcscmp(cls, L"Shell_SecondaryTrayWnd")) {
+        return 1;
+    }
+    return 2;
+}
+
+static void FocusDesktop() {
+    HWND shell = GetShellWindow();
+    if (!shell) {
+        return;
+    }
+    INPUT input{};
+    SendInput(1, &input, sizeof(INPUT));  // lets SetForegroundWindow succeed
+    SetForegroundWindow(shell);
+}
+
+struct WePlayJob {
+    std::wstring exe;
+    int monitor;
+};
+
+DWORD WINAPI WePlayThread(LPVOID parameter) {
+    std::unique_ptr<WePlayJob> job((WePlayJob*)parameter);
+    auto nap = [](DWORD ms) {  // false = the mod is stopping
+        return WaitForSingleObject(g_stop, ms) != WAIT_OBJECT_0;
+    };
+    // A transition still running (picker closed before it): wait for it.
+    for (int i = 0; i < 100 && g_busy > 0 && !g_unloading; i++) {
+        if (!nap(100)) break;
+    }
+    if (nap(250)) {  // let the picker window really disappear first
+        for (int pass = 0; pass < 2 && !g_unloading; pass++) {
+            if (DesktopFocusState() == 0) {
+                FocusDesktop();  // a real focus change for WE and komorebi
+                if (!nap(120)) break;
+            }
+            const int state = DesktopFocusState();
+            Wh_Log(L"After picker (pass %d): focus state %d", pass, state);
+            // Only when no real app has the focus (so your pause rule stays).
+            if (state == 1 && !VwIsActive() && WeProcessRunning()) {
+                WeLaunch(job->exe, L"play", nullptr, job->monitor);
+            }
+            if (pass == 0 && !nap(900)) break;
+        }
+    }
+    g_threads--;
+    return 0;
+}
+
+void WePlayAfterPicker(int monitor) {
+    if (g_unloading) {
+        return;
+    }
+    g_threads++;
+    auto* job = new WePlayJob{g_cfg.weExe, monitor};
+    HANDLE thread = CreateThread(nullptr, 0, WePlayThread, job, 0, nullptr);
+    if (thread) {
+        CloseHandle(thread);
+    } else {
+        g_threads--;
+        delete job;
+    }
 }
 
 // Moving, fading in: drawn at each tick of the timer until it settles.
@@ -13711,7 +16551,18 @@ void CarTick() {
     C.lastTick = now;
     const double diff = C.target - C.scroll;
     bool moving = std::fabs(diff) > 0.002;
-    if (C.lqTarget > 0.5 || C.lqMix > 0.01) {
+    if (C.orTarget > 0.5 && C.lqMix <= 0.01) {
+        // Orbit: critically damped spring (no overshoot), then a hard snap.
+        SpringStep(C.scroll, C.orVel, (double)C.target, 10.0, dt);
+        if (std::fabs((double)C.target - C.scroll) < 0.0005 &&
+            std::fabs(C.orVel) < 0.01) {
+            C.scroll = C.target;
+            C.orVel = 0;
+            moving = false;
+        } else {
+            moving = true;
+        }
+    } else if (C.lqTarget > 0.5 || C.lqMix > 0.01) {
         // Liquid: an elastic spring (a little under-damped, so it settles with
         // a small overshoot). Its speed bends the cards and splits the colours.
         const double omega = 13.0, zeta = 0.72;
@@ -13795,6 +16646,14 @@ void CarTick() {
         C.lqMix += lqDiff * (1 - std::exp(-dt * 7));
     } else {
         C.lqMix = C.lqTarget;
+    }
+    // Changing to / from Orbit: the layout and the slanted window glide.
+    const double orDiff = C.orTarget - C.orMix;
+    const bool orbiting = std::fabs(orDiff) > 0.002;
+    if (orbiting) {
+        C.orMix += orDiff * (1 - std::exp(-dt * 8));
+    } else {
+        C.orMix = C.orTarget;
     }
     // Changing between the grid and the other styles: the picture fades out,
     // the window changes while nothing shows, then it fades back in.
@@ -13952,11 +16811,78 @@ void CarTick() {
             hexBusy = true;
         }
     }
+    // The radial fan, live previews: keeps the playing wedges up to date.
+    bool radLiveFrame = false;
+    bool radLiveOn = false;
+    if (C.rad) {
+        radLiveFrame = RlTick(now);
+        radLiveOn = RlActive();
+    } else {
+        RlReleaseAll();
+    }
+    // The radial fan: a spring that keeps its speed when steps are chained.
+    if (C.rad) {
+        C.radScroll = std::clamp(C.radScroll, (double)C.target - 12.0,
+                                 (double)C.target + 12.0);
+        SpringStep(C.radScroll, C.radVel, (double)C.target, 18.0, dt);
+        if (SpringSettled(C.radScroll, C.radVel, (double)C.target)) {
+            C.radScroll = C.target;
+            C.radVel = 0;
+        } else {
+            hexBusy = true;
+        }
+        const double step = std::min(dt, 1.0 / 30);  // a stall never skips
+        if (C.radClosing) {
+            // Images: ready once the new picture covers the desktop.
+            // Wallpaper Engine / video: when the apply is done, as before.
+            const bool applied = (g_radCoverUp || g_busy == 0) &&
+                                 !g_applyPending && g_whInstantId.empty();
+            C.radReadyFor = applied ? C.radReadyFor + step : 0;
+            C.radWaited += dt;
+            const bool go =
+                C.radReadyFor >= kRadSettle ||
+                C.radWaited >= (g_whInstantId.empty() ? 6.0 : 12.0);
+            double next = C.radCloseT + step;
+            if (!go && C.radCloseT <= kRadLead) {
+                next = std::min(next, kRadLead);  // wait for the wallpaper
+            }
+            C.radCloseT = next;
+            if (next >= kRadLead + kRadSweep) {
+                DestroyWindow(C.hwnd);  // (its WM_DESTROY settles focus / WE)
+                return;
+            }
+            hexBusy = true;
+        } else if (C.radOpenT < kRadOpenEnd) {
+            bool loaded = true;
+            for (int k = -5; k <= 5; k++) {
+                loaded = loaded && C.items[CarIndex(C.target + k)].state == 2;
+            }
+            loaded = loaded && RlCenterReady();
+            const double beat = kRadLine + kRadHold;
+            double next = C.radOpenT + step;
+            if (!loaded && next > beat && C.radOpenT <= beat &&
+                C.radLoadWait < 0.4) {
+                next = beat;  // hold the line until the pictures are in
+                C.radLoadWait += dt;
+            }
+            C.radOpenT = next;
+            hexBusy = true;
+        }
+    }
     const double p = std::clamp((now - C.openStart) / C.openLen, 0.0, 1.0);
-    CarDraw((float)(1 - std::pow(1 - p, 3)) * fadeOut);
+    // Live radial fan: with nothing moving, a frame is only drawn when a
+    // preview made a new picture (or something asked for a redraw).
+    const bool radQuiet = C.rad && radLiveOn && !radLiveFrame &&
+                          !g_rl.dirty && !moving && !hexBusy && !switching &&
+                          !mixing && p >= 1;
+    if (!radQuiet) {
+        g_rl.dirty = false;
+        CarDraw((float)(1 - std::pow(1 - p, 3)) * fadeOut);
+    }
     if (!moving && !mixing && !slanting && !leaning && !covering &&
-        !decking && !flowing && !liquidMix && !hexBusy && !C.ambBusy &&
-        !switching && p >= 1) {
+        !decking && !flowing && !liquidMix && !orbiting && !hexBusy &&
+        !C.ambBusy &&
+        !switching && p >= 1 && !radLiveOn) {
         KillTimer(C.hwnd, 1);
         C.timer = false;
     }
@@ -13964,6 +16890,7 @@ void CarTick() {
 
 void CarKick() {
     CarouselState& C = g_car;
+    g_rl.dirty = true;
     if (C.hwnd && !C.timer) {
         C.timer = true;
         C.lastTick = NowSeconds();
@@ -14005,6 +16932,13 @@ void CarMove(int delta) {
         FishSelect(C.target + delta, true);
         return;
     }
+    if (C.rad) {
+        C.target += delta;  // endless: never clamped, never wrapped
+        C.scroll = C.target;
+        CarRequest();
+        CarKick();
+        return;
+    }
     if (C.tun) {
         int tt = C.target + delta;
         if (!C.tunWrap) {
@@ -14030,7 +16964,7 @@ void CarMove(int delta) {
         return;
     }
     C.target = target;
-    if (C.lqTarget > 0.5) {
+    if (C.lqTarget > 0.5 || C.orTarget > 0.5) {
         C.scroll = std::clamp(C.scroll, (double)target - 12.0,
                               (double)target + 12.0);
     }
@@ -14041,7 +16975,54 @@ void CarMove(int delta) {
 // The middle picture comes in as the wallpaper. With the ink transition it
 // uses the subject remembered for it, or asks for one (`chooseSubject`: asks
 // even if there is one).
+// Radial: apply at once with "None", keep the fan up and sweep it away.
+void RadStartClose() {
+    CarouselState& C = g_car;
+    const int i = CarIndex(C.target);
+    const std::wstring path = C.paths[i];
+    const std::wstring weJson = C.we && i < (int)C.jsons.size()
+                                    ? C.jsons[i]
+                                    : std::wstring();
+    C.radClosing = true;
+    C.radOpenT = kRadOpenEnd;
+    C.radCloseT = C.radReadyFor = C.radWaited = 0;
+    g_weSwitchPending = g_whSwitchPending = g_whSwapWanted = false;
+    g_whInstantId.clear();
+    g_radCoverUp = false;
+    SetWindowLongPtr(C.hwnd, GWL_EXSTYLE,
+                     GetWindowLongPtr(C.hwnd, GWL_EXSTYLE) |
+                         WS_EX_TRANSPARENT);
+    // Live wallpapers screenshot the desktop: keep the fan out of it.
+    if (!weJson.empty() || VwIsVideoFile(path)) {
+        SetWindowDisplayAffinity(C.hwnd, WDA_EXCLUDEFROMCAPTURE);
+    }
+    if (C.wh && i < (int)C.whItems.size()) {
+        const WhItem item = C.whItems[i];
+        const std::wstring local = WhLocalPath(item);
+        if (WhFileOk(local)) {
+            g_lastWhId = item.id;
+            UserSetString(L"lastWh", item.id.c_str());
+            g_instantApply = true;
+            RequestWallpaper(local);
+        } else {
+            g_whInstantId = item.id;
+            WhStartApply(item, L"");
+        }
+    } else {
+        g_instantApply = true;
+        RequestWallpaper(path, L"", weJson);
+    }
+    CarKick();
+}
+
 void CarApply(bool chooseSubject = false) {
+    if (g_car.rad && !chooseSubject) {
+        if (g_car.switchTo < 0 &&
+            g_car.radOpenT >= kRadLine + kRadHold + kRadBurst * 0.7) {
+            RadStartClose();
+        }
+        return;
+    }
     const int applyIndex = CarIndex(g_car.target);
     const std::wstring path = g_car.paths[applyIndex];
     const std::wstring weJson =
@@ -14104,6 +17085,8 @@ void CarSetStyle(int style) {
     C.dkTarget = style == (int)PickerStyle::Deck ? 1.0 : 0.0;
     C.flTarget = style == (int)PickerStyle::Flow ? 1.0 : 0.0;
     C.lqTarget = style == (int)PickerStyle::Liquid ? 1.0 : 0.0;
+    C.orTarget = style == (int)PickerStyle::Orbit ? 1.0 : 0.0;
+    C.orVel = 0;
     if (style == (int)PickerStyle::Liquid) {
         CarRequest();  // (the pictures already read get their colour copies)
     }
@@ -14111,6 +17094,7 @@ void CarSetStyle(int style) {
                   : style == (int)PickerStyle::Spiral  ? 2
                   : style == (int)PickerStyle::Fisheye ? 3
                   : style == (int)PickerStyle::Tunnel  ? 4
+                  : style == (int)PickerStyle::Radial  ? 5
                                                        : 0);
     CarKick();
 }
@@ -14324,15 +17308,16 @@ void CarToggleMode(int only = -1) {
         return;
     }
     const int curMode = C.wh ? 2 : C.we ? 1 : 0;
-    int cand[2] = {(curMode + 1) % 3, (curMode + 2) % 3};
+    const int step = GetKeyState(VK_SHIFT) < 0 ? 2 : 1;  // Shift+W = back
+    int cand[2] = {(curMode + step) % 3, (curMode + 2 * step) % 3};
     if (only < 0 && (g_whSwitchPending || g_weSwitchPending)) {
         // W pressed again while a mode is still loading: stop waiting for it
         // and go on to the next mode.
         const int skipped = g_whSwitchPending ? 2 : 1;
         g_whSwitchPending = false;
         g_weSwitchPending = false;
-        cand[0] = (skipped + 1) % 3;
-        cand[1] = (skipped + 2) % 3;
+        cand[0] = (skipped + step) % 3;
+        cand[1] = (skipped + 2 * step) % 3;
         SetSwitchNote(skipped == 2
                           ? L"Wallhaven skipped (it keeps loading in the background)"
                           : L"Wallpaper Engine skipped (it keeps scanning in the background)");
@@ -14501,6 +17486,55 @@ void CarToggleMode(int only = -1) {
 // Saved folders: Tab in the picker opens a small list of the folders you have
 // used. 1-9 jumps to one, the cross removes it from the list.
 // ---------------------------------------------------------------------------
+
+// V: star / unstar the selected wallpaper.
+void CarToggleFavorite() {
+    CarouselState& C = g_car;
+    if (!C.hwnd || CarCount() == 0 || C.switchTo >= 0) {
+        return;
+    }
+    const std::wstring key = CarFavPath(CarIndex(C.target));
+    if (key.empty()) {
+        return;
+    }
+    const bool now = !IsFavorite(key);
+    SetFavorite(key, now);
+    SetSwitchNote(now ? L"\u2605 Added to favorites"
+                      : L"Removed from favorites",
+                  2.0);
+    CarKick();
+}
+
+// Q: show only the starred wallpapers of the folder (Images mode).
+void CarToggleFavOnly() {
+    CarouselState& C = g_car;
+    if (!C.hwnd || C.switchTo >= 0) {
+        return;
+    }
+    if (C.we || C.wh) {
+        SetSwitchNote(L"The favorites filter works in Images mode", 3.0);
+        CarKick();
+        return;
+    }
+    if (!g_favOnly) {
+        bool any = false;
+        for (const auto& p : ListWallpapersAll(g_cfg.folder)) {
+            if (IsFavorite(p)) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            SetSwitchNote(L"No favorites in this folder yet  \u00B7  press V on a wallpaper", 3.0);
+            CarKick();
+            return;
+        }
+    }
+    g_favOnly = !g_favOnly;
+    UserSetInt(L"favOnly", g_favOnly ? 1 : 0);
+    SetSwitchNote(g_favOnly ? L"Favorites only" : L"All wallpapers", 2.0);
+    CarToggleMode(0);  // reloads the picker in place with the new list
+}
 
 constexpr size_t kFolderMax = 9;
 constexpr PCWSTR kFolderClass = L"FastWallpaperSwitcherFolders";
@@ -15163,6 +18197,12 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                               WPARAM wParam,
                               LPARAM lParam) {
     CarouselState& C = g_car;
+    if (C.radClosing &&
+        ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
+         (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) ||
+         msg == WM_ACTIVATE)) {
+        return 0;
+    }
     switch (msg) {
         case WM_ERASEBKGND:
             return 1;
@@ -15306,7 +18346,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     if (C.hex && C.target % C.hexPerCol < C.hexPerCol - 1 &&
                         C.target + 1 < CarCount()) {
                         CarMove(1);
-                    } else if (C.spiral || C.tun) {
+                    } else if (C.spiral || C.tun || C.rad) {
                         CarMove(1);
                     } else if (C.fish) {
                         CarMove(C.fishCols);
@@ -15315,7 +18355,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 case VK_UP:
                     if (C.hex && C.target % C.hexPerCol > 0) {
                         CarMove(-1);
-                    } else if (C.spiral || C.tun) {
+                    } else if (C.spiral || C.tun || C.rad) {
                         CarMove(-1);
                     } else if (C.fish) {
                         CarMove(-C.fishCols);
@@ -15347,14 +18387,16 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                                 .c_str());
                     }
                     break;
-                case 'T':
-                    CarTransition() =
-                        (CarTransition() + 1) % (int)Transition::Count;
+                case 'T': {
+                    const int count = (int)Transition::Count;
+                    const int dir = GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
+                    CarTransition() = (CarTransition() + dir) % count;
                     UserSetInt(C.we ? L"pickedWeTransition"
                                         : L"pickedTransition",
                                    CarTransition());
                     CarKick();
                     break;
+                }
                 case 'S': {
                     // Cycles Strip, Fan, Slant, Cards only (never a
                     // full-screen style). From a full-screen style it goes
@@ -15363,7 +18405,10 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     if (IsFullStyle(g_cfg.pickerStyle)) {
                         next = g_bandStyle;
                     } else {
-                        next = (g_cfg.pickerStyle + 1) % (int)PickerStyle::Hex;
+                        const int count = (int)PickerStyle::Hex;
+                        const int dir =
+                            GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
+                        next = (g_cfg.pickerStyle + dir) % count;
                     }
                     g_bandStyle = next;
                     CarSetStyle(next);
@@ -15377,8 +18422,10 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     if (IsFullStyle(g_cfg.pickerStyle)) {
                         const int count =
                             (int)PickerStyle::Count - (int)PickerStyle::Hex;
+                        const int dir =
+                            GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
                         next = (int)PickerStyle::Hex +
-                               (g_cfg.pickerStyle - (int)PickerStyle::Hex + 1) %
+                               (g_cfg.pickerStyle - (int)PickerStyle::Hex + dir) %
                                    count;
                     } else {
                         g_bandStyle = g_cfg.pickerStyle;
@@ -15390,6 +18437,12 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 }
                 case 'W':
                     CarToggleMode();
+                    break;
+                case 'V':
+                    CarToggleFavorite();
+                    break;
+                case 'Q':
+                    CarToggleFavOnly();
                     break;
                 case 'R':
                     WhBatchGo(+1);  // Wallhaven: next batch (the picker stays open)
@@ -15504,6 +18557,20 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 }
                 return 0;
             }
+            if (C.rad) {
+                int hit = 0;
+                if (RadHit(x, y, &hit)) {
+                    if (hit == C.target) {
+                        CarApply();
+                    } else {
+                        CarMove(hit - C.target);
+                    }
+                } else if ((float)C.size.cx - x > C.radHub ||
+                           std::fabs(y - C.size.cy * 0.5f) > C.radHub) {
+                    DestroyWindow(hwnd);  // a click on nothing closes
+                }
+                return 0;
+            }
             if (C.tun) {
                 int frame = 0;
                 if (TunnelHit(x, y, &frame)) {
@@ -15589,6 +18656,10 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                             C.canvas.target.Get(), C.wic.Get(),
                             converter.Get(), (UINT)C.tunBake.cx / 2,
                             (UINT)C.tunBake.cy / 2, std::round(5 * C.scale));
+                    } else if (C.rad) {
+                        C.canvas.target->CreateBitmapFromWicBitmap(
+                            converter.Get(), nullptr,
+                            item.bitmap.ReleaseAndGetAddressOf());
                     } else if (C.spiral) {
                         item.spBmp = SpiralBake(C.canvas.target.Get(),
                                                 C.wic.Get(), converter.Get(),
@@ -15623,8 +18694,10 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             return 0;
         }
         case WM_DESTROY: {
+            const int closedMonitor = MonitorIndexOf(C.monitor);
             KillTimer(hwnd, 1);
             KillTimer(hwnd, 3);
+            RlShutdown();
             // A picker that is gone no longer waits for a mode to load.
             g_whSwitchPending = false;
             g_weSwitchPending = false;
@@ -15652,6 +18725,8 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             C.items.clear();
             C.canvas.Destroy();
             g_car = CarouselState();
+            TrimMemory();
+            WePlayAfterPicker(closedMonitor);
             return 0;
         }
     }
@@ -15844,7 +18919,17 @@ void OpenPanel() {
     C.lqW = std::round(monitorW * kLqActiveK);
     C.lqH = std::round(std::min(C.lqW * 0.5625f, monitorH * 0.5f));
     const float lqBand = C.lqH + margin * 2 + std::round(100 * C.scale);
-    const float bandH = std::max({stripBand, fanBand, lqBand});
+    // Orbit: tall portrait cards (~0.52 aspect) inside a slanted window whose
+    // horizontal width makes the middle card about 53% of it.
+    C.orH = std::round(std::min(monitorH * 0.55f, monitorW * 0.5f));
+    C.orW = std::round(C.orH * 0.52f);
+    C.orWinH = std::round(C.orH * 1.22f);
+    C.orWinW = std::round(C.orW / 0.53f);
+    C.orR = (C.orW * 0.5f) / std::sin(0.5f * kOrbStep);
+    const float orBand = C.orWinH + margin * 2 + std::round(100 * C.scale);
+    const float bandH = std::max({stripBand, fanBand, lqBand, orBand});
+    C.orCy = (bandH - orBand) / 2 + margin + C.orWinH / 2;
+    C.orLabelY = C.orCy + C.orWinH / 2 + std::round(14 * C.scale);
     C.lqCy = (bandH - lqBand) / 2 + margin + C.lqH / 2;
     C.lqLabelY = C.lqCy + C.lqH / 2 + std::round(14 * C.scale);
     C.size = {(LONG)monitorW, (LONG)bandH};
@@ -15862,8 +18947,9 @@ void OpenPanel() {
     C.dkH = std::round(C.bigH * 0.90f);
     C.dkCy = C.centerY - std::round(C.bigH * 0.02f);
     C.dkLabelY = C.dkCy + C.dkH / 2 + std::round(22 * C.scale);
-    C.thumbSize = {(LONG)std::ceil(std::max({C.bigW, C.fanH * 1.8f, C.lqW})),
-                   (LONG)std::ceil(std::max({C.bigH, C.fanH, C.lqH}))};
+    C.thumbSize = {(LONG)std::ceil(std::max({C.bigW, C.fanH * 1.8f, C.lqW,
+                                             C.orH * 1.8f})),
+                   (LONG)std::ceil(std::max({C.bigH, C.fanH, C.lqH, C.orH}))};
     C.position = {C.monitor.left,
                   C.monitor.top + (LONG)((monitorH - bandH) / 2)};
     C.bandSize = C.size;
@@ -15918,6 +19004,9 @@ void OpenPanel() {
         g_cfg.pickerStyle == (int)PickerStyle::Flow ? 1.0 : 0.0;
     C.lqMix = C.lqTarget =
         g_cfg.pickerStyle == (int)PickerStyle::Liquid ? 1.0 : 0.0;
+    C.orMix = C.orTarget =
+        g_cfg.pickerStyle == (int)PickerStyle::Orbit ? 1.0 : 0.0;
+    C.orVel = 0;
     C.lqVel = 0;
     C.lqClock = 0;
     C.openLen = C.mixTarget > 0.5 ? 0.38
@@ -15930,6 +19019,7 @@ void OpenPanel() {
         CarSetMode(g_cfg.pickerStyle == (int)PickerStyle::Hex       ? 1
                    : g_cfg.pickerStyle == (int)PickerStyle::Spiral  ? 2
                    : g_cfg.pickerStyle == (int)PickerStyle::Fisheye ? 3
+                   : g_cfg.pickerStyle == (int)PickerStyle::Radial  ? 5
                                                                     : 4);
     } else {
         g_bandStyle = g_cfg.pickerStyle;
@@ -16231,6 +19321,10 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             if (done && !g_unloading) {
                 g_lastWhId = done->id;
                 UserSetString(L"lastWh", done->id.c_str());
+                if (done->id == g_whInstantId) {
+                    g_instantApply = true;
+                    g_whInstantId.clear();
+                }
                 RequestWallpaper(done->file, done->subject);
             }
             return 0;
@@ -16256,6 +19350,11 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     wc.hInstance = instance;
     wc.lpszClassName = kMessageClass;
     RegisterClass(&wc);
+    WNDCLASS tc{};
+    tc.lpfnWndProc = DefWindowProc;
+    tc.hInstance = instance;
+    tc.lpszClassName = kTransitionClass;
+    RegisterClass(&tc);
     HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, kMessageClass, L"", WS_POPUP,
                                0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
     g_hwnd = hwnd;
@@ -16264,6 +19363,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
         g_lastPath = GetStoredString(L"lastPath");
         g_lastWeJson = GetStoredString(L"lastWe");
         g_lastWhId = GetStoredString(L"lastWh");
+        g_favOnly = UserGetInt(L"favOnly", 0) != 0;
         g_whSigNow = WhSig(g_cfg.wh);
         {
             const int savedMode = UserGetInt(L"pickedWeMode", 0);
@@ -16310,6 +19410,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     }
     g_hwnd = nullptr;
     UnregisterClass(kMessageClass, instance);
+    UnregisterClass(kTransitionClass, instance);
     if (g_panelClassRegistered) {
         UnregisterClass(kPanelClass, instance);
         g_panelClassRegistered = false;
