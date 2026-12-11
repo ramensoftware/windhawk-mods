@@ -4,6 +4,7 @@
 // @description     macOS-style Quick Look for File Explorer and the Desktop: press Space to preview files, PDFs, videos, syntax-highlighted code and interactable folders
 // @version         1.5.0
 // @author          rebum
+// github           https://github.com/restaffbleh
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lshlwapi -lshell32 -luser32 -lgdi32 -ldwmapi -lmsimg32 -ladvapi32 -luuid -lshcore -lcomctl32 -lruntimeobject -lmfplat -lmfuuid -lgdiplus
