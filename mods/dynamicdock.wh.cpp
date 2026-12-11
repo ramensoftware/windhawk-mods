@@ -489,6 +489,10 @@ Extent VisibleExtent(FrameworkElement frame, FrameworkElement tray, bool include
     bool sawTray = false;
     auto add = [&](FrameworkElement e) {
         double x = e.TransformToVisual(frame).TransformPoint({0, 0}).X - TranslateX(e);  // without our own shift
+        if (e == tray) {  // the tray may be mid-glide from "edge": use its layout spot, which ignores render transforms
+            if (auto parent = Media::VisualTreeHelper::GetParent(e).try_as<UIElement>())
+                x = parent.TransformToVisual(frame).TransformPoint({0, 0}).X + e.ActualOffset().x;
+        }
         ext.left = std::min(ext.left, x);
         ext.right = std::max(ext.right, x + e.ActualWidth());
     };
