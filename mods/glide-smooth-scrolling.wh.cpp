@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              glide-smooth-scrolling
 // @name            Glide Smooth Scrolling
-// @description     Adaptive scroll smoothing with macOS momentum
+// @description     Adaptive scroll smoothing with macOS momentum.
 // @version         1.0.0
 // @author          Asteski
 // @github          https://github.com/Asteski
