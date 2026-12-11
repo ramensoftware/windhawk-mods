@@ -97,7 +97,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - glass: Urban Glass
       - mesh: Modular Mesh
       - pulse: Night Signal
-  - TextOnly: false
     $options:es-ES:
       - custom: Personalizada
       - neon: Expediente Escarlata
@@ -130,7 +129,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
-  - Opacity: 100
     $options:es-ES:
       - custom: Usar colores personalizados
       - cyan: Cian eléctrico
@@ -170,7 +168,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
-  - HoverMotion: true
     $options:es-ES:
       - inherit: Heredar de la interfaz
       - cyan: Cian eléctrico
@@ -201,7 +198,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
-  - Wave: true
     $options:es-ES:
       - inherit: Heredar de la interfaz
       - cyan: Cian eléctrico
@@ -253,7 +249,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - alternative: LibreHardwareMonitor and Windows sensors
       - native: Windows and NVIDIA driver only
       - off: Hide temperatures
-  - LibreLogFolder: ''
     $options:es-ES:
       - automatic: Detectar HWiNFO automáticamente
       - alternative: LibreHardwareMonitor y sensores de Windows (sin HWiNFO)
@@ -283,7 +278,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
-  - Smooth: true
     $options:es-ES:
       - inherit: Heredar de la interfaz
       - cyan: Cian eléctrico
@@ -318,7 +312,6 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
-  - Flash: true
     $options:es-ES:
       - inherit: Heredar de la interfaz
       - cyan: Cian eléctrico
