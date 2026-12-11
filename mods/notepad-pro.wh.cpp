@@ -462,6 +462,8 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
     Hex colors for each syntax highlighting class. Use #RRGGBB.
 
     A value that is empty or invalid falls back to the default for that class.
+
+    Go to https://github.com/armaninyow/Notepad-Pro for presets.
 */
 // ==/WindhawkModSettings==
 
