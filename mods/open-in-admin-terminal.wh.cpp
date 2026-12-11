@@ -2,7 +2,7 @@
 // @id              open-in-admin-terminal
 // @name            Open in Admin Terminal
 // @description     Adds Explorer classic context menu entries to open a terminal (elevated or not) in the current or selected folder, and to run script files.
-// @version         1.17.1
+// @version         1.17.2
 // @author          aimagist
 // @github          https://github.com/aimagist
 // @include         explorer.exe
@@ -53,6 +53,7 @@ Screenshots may show earlier builds, but current releases use runtime classic-me
 - Diagnostics use Windhawk's built-in logging controls.
 
 ## Version log
+- 1.17.2: Restore missing classic-menu entries after Windows updates by supporting both Explorer popup menu APIs.
 - 1.17.1: Fix navigation pane menu not appearing: the entry was missing when right-clicking folders or drives in File Explorer’s left sidebar and Quick access. Now it works :)
 - 1.17: Added optional non-elevated terminal entries, configurable normal/elevated script actions (.ps1/.bat/.cmd/.vbs/.js), and shorter script labels. The two extra entry features are opt-in and disabled by default; terminal names remain shown in script entries by default for compatibility.
 - 1.16: Added native UAC shield overlay composition on the terminal menu icon using `SHGetStockIconInfo(SIID_SHIELD)`.
@@ -235,6 +236,9 @@ static std::vector<MenuBitmapCacheEntry> g_menuBitmapCache;
 
 using TrackPopupMenuEx_t = BOOL(WINAPI*)(HMENU, UINT, int, int, HWND, LPTPMPARAMS);
 static TrackPopupMenuEx_t TrackPopupMenuEx_Orig;
+using TrackPopupMenu_t = BOOL(WINAPI*)(HMENU, UINT, int, int, int, HWND, const RECT*);
+static TrackPopupMenu_t TrackPopupMenu_Orig;
+static thread_local HMENU g_trackedMenu;
 
 static std::wstring GetSettingString(PCWSTR name, const wchar_t* fallback) {
     std::wstring value = fallback;
@@ -2173,12 +2177,18 @@ static void LaunchTerminalNonElevated(const MenuTarget& target) {
     }
 }
 
-BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu,
-                                  UINT flags,
-                                  int x,
-                                  int y,
-                                  HWND hwnd,
-                                  LPTPMPARAMS params) {
+template <typename TrackMenu>
+static BOOL TrackPopupMenuCommon(HMENU menu,
+                                UINT flags,
+                                int x,
+                                int y,
+                                HWND hwnd,
+                                TrackMenu trackMenu) {
+    // Some Windows versions forward one popup API to the other.
+    if (menu && menu == g_trackedMenu) {
+        return trackMenu();
+    }
+
     bool injected = false;
     MenuTarget target;
     MenuCommandIds commandIds;
@@ -2221,7 +2231,9 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu,
         }
     }
 
-    BOOL result = TrackPopupMenuEx_Orig(menu, flags, x, y, hwnd, params);
+    HMENU previousMenu = std::exchange(g_trackedMenu, menu);
+    BOOL result = trackMenu();
+    g_trackedMenu = previousMenu;
 
     if (injected && (flags & TPM_RETURNCMD) &&
         commandIds.admin && static_cast<UINT>(result) == commandIds.admin) {
@@ -2237,6 +2249,29 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu,
     }
 
     return result;
+}
+
+BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu,
+                                UINT flags,
+                                int x,
+                                int y,
+                                HWND hwnd,
+                                LPTPMPARAMS params) {
+    return TrackPopupMenuCommon(menu, flags, x, y, hwnd, [&] {
+        return TrackPopupMenuEx_Orig(menu, flags, x, y, hwnd, params);
+    });
+}
+
+BOOL WINAPI TrackPopupMenu_Hook(HMENU menu,
+                              UINT flags,
+                              int x,
+                              int y,
+                              int reserved,
+                              HWND hwnd,
+                              const RECT* rect) {
+    return TrackPopupMenuCommon(menu, flags, x, y, hwnd, [&] {
+        return TrackPopupMenu_Orig(menu, flags, x, y, reserved, hwnd, rect);
+    });
 }
 
 BOOL Wh_ModInit() {
@@ -2262,6 +2297,13 @@ BOOL Wh_ModInit() {
                             reinterpret_cast<void*>(TrackPopupMenuEx_Hook),
                             reinterpret_cast<void**>(&TrackPopupMenuEx_Orig))) {
         Wh_Log(L"Failed to hook TrackPopupMenuEx");
+        return FALSE;
+    }
+
+    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(TrackPopupMenu),
+                            reinterpret_cast<void*>(TrackPopupMenu_Hook),
+                            reinterpret_cast<void**>(&TrackPopupMenu_Orig))) {
+        Wh_Log(L"Failed to hook TrackPopupMenu");
         return FALSE;
     }
 
