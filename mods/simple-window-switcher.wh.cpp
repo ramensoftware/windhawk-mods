@@ -26526,6 +26526,7 @@ BOOL Wh_ModInit() {
     }
 
     if (isCurrentToolModProcess) {
+        const ULONGLONG firstMutexAttempt = GetTickCount64();
         g_toolModProcessMutex =
             CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
@@ -26543,9 +26544,24 @@ BOOL Wh_ModInit() {
             // arrive). A host without the event predates it, so wait for it.
             HANDLE exitingEvent =
                 OpenEventW(SYNCHRONIZE, FALSE, SWS_TOOL_EXITING_EVENT_NAME);
+            // Windhawk can wait inside CreateMutex on a legacy tool host.
+            // Give the incumbent its handover grace without another mutex
+            // retry that could repeat that wait on every settings save.
+            constexpr DWORD handoverGraceMs = 500;
+            bool incumbentRunning = false;
+            if (exitingEvent && GetTickCount64() - firstMutexAttempt >= handoverGraceMs &&
+                WaitForSingleObject(exitingEvent, handoverGraceMs) == WAIT_TIMEOUT) {
+                HANDLE incumbentMutex =
+                    OpenMutexW(SYNCHRONIZE, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
+                if (incumbentMutex) {
+                    CloseHandle(incumbentMutex);
+                    incumbentRunning =
+                        WaitForSingleObject(exitingEvent, 0) == WAIT_TIMEOUT;
+                }
+            }
             ULONGLONG waitStart = GetTickCount64();
             bool previousExited = false;
-            while (GetTickCount64() - waitStart < 5000) {
+            while (!incumbentRunning && GetTickCount64() - waitStart < 5000) {
                 if (exitingEvent && GetTickCount64() - waitStart >= 500 &&
                     WaitForSingleObject(exitingEvent, 0) != WAIT_OBJECT_0) {
                     break;
