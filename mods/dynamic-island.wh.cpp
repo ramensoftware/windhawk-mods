@@ -89,7 +89,7 @@ Some features talk to the internet (all HTTPS-only):
 
 - **Animated artwork** — artist + album go to artwork.m8tec.top and artist + title to itunes.apple.com for matching when a new album plays; clips download only from HTTPS Apple CDN hosts. Off switch: Settings - Animated backdrop (on by default).
 - **Lyrics** — title, artist, album and duration go to lrclib.net, music.163.com, lyrics.kugou.com or genius.com for each uncached track. Off switch: Settings - Fetch lyrics online.
-- **Chat & AI lookup** - your message, chat history and API key go to the provider base URL you configure (api.openai.com by default), only when you submit or open Ask (the model-list check sends the key too).
+- **Chat & AI lookup** - your message, chat history and API key go to the provider base URL you configure (api.openai.com by default), only when you submit or open Ask (the model-list check sends the key too). The API key is stored unencrypted in the mod storage folder (ai-settings.txt) — treat that folder like a password store. It is only sent over HTTPS or to local/private addresses; a custom Authorization header you set yourself is sent as-is.
 - **Clipboard history** is saved unencrypted in the mod storage folder (up to 50 entries: text, file lists, image thumbnails). Copies marked excluded by password managers are never saved.
 
 ## Limitations
@@ -261,16 +261,16 @@ License: MIT. Full documentation: README.md in the source repository.
       - borderless: Borderless
   - ContourBorderHex: "#2C2C2E"
     $name: Contour border hex colour
-    $description: 'Hex colour for the island contour stroke. Changing it from the default overrides the selected theme; restore the default to go back to the preset.'
+    $description: 'Hex colour for the island contour stroke. Changing it from the default overrides the fixed Graphite palette; restore the default to go back.'
   - PillBgColor: "#000000"
     $name: Pill background colour
-    $description: 'Hex colour for the island background. Accepts 3, 4, 6 or 8 hex digits, so use the 8-digit RRGGBBAA form for a translucent background (for example 000000B0) while keeping text and icons opaque. Changing it from the default overrides the selected theme; restore the default to go back to the preset.'
+    $description: 'Hex colour for the island background. Accepts 3, 4, 6 or 8 hex digits, so use the 8-digit RRGGBBAA form for a translucent background (for example 000000B0) while keeping text and icons opaque. Changing it from the default overrides the fixed Graphite palette; restore the default to go back.'
   - TextPrimaryColor: "#FFFFFF"
     $name: Primary text colour
-    $description: 'Accessible hex colour for titles and main text. Changing it from the default overrides the selected theme; restore the default to go back to the preset.'
+    $description: 'Accessible hex colour for titles and main text. Changing it from the default overrides the fixed Graphite palette; restore the default to go back.'
   - TextSecondaryColor: "#8E8E93"
     $name: Secondary text colour
-    $description: 'Accessible hex colour for artist names and muted labels. Changing it from the default overrides the selected theme; restore the default to go back to the preset.'
+    $description: 'Accessible hex colour for artist names and muted labels. Changing it from the default overrides the fixed Graphite palette; restore the default to go back.'
   $name: Colors & Theming
 - Modules:
   - TabLayout: "home;music;calendar;clipboard;timer;ask"
@@ -282,9 +282,9 @@ License: MIT. Full documentation: README.md in the source repository.
   - CollapsedLyrics: false
     $name: Lyrics on the collapsed island
     $description: Shows the current lyric line inside the collapsed media pill. Also togglable from the right-click menu.
-  - LyricsFetchEnabled: true
-    $name: Fetch lyrics online
-    $description: 'When on, the mod looks up lyrics for each new track from online providers (LRCLIB, NetEase, KuGou, Genius) and caches them locally. Turn off to stop all lyrics network requests; already-cached lyrics still show.'
+  - DisableLyricsFetch: false
+    $name: Disable lyrics fetch
+    $description: 'When on, the mod does not look up lyrics from online providers (LRCLIB, NetEase, KuGou, Genius) and makes no lyric network requests; already-cached lyrics still show. The island Settings toggle (Fetch lyrics online) overrides this.'
   - LaunchCommand: "spotify:"
     $name: Music app (play button)
     $description: 'What opens when you hit the play button in the empty player: a URI (spotify:), an exe path (C:\Program Files\...\app.exe) or an app execution alias. Playback auto-starts a moment after launch. Leave empty to hide the button.'
@@ -447,12 +447,6 @@ License: MIT. Full documentation: README.md in the source repository.
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 
-// DEV BUILD: skip clang's optimizer so every edit compiles several times faster.
-// Set DI_DEV_FAST to 0 for a release build (full optimization, smoother at idle CPU).
-#define DI_DEV_FAST 0
-#if DI_DEV_FAST
-#pragma clang optimize off
-#endif
 #else
 #define DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER 0
 #endif
@@ -576,8 +570,7 @@ namespace DockLayout {
     constexpr float kDockReserve = kDockGap + kPillHeight;  // bottom band the dock owns
     // The gear (pseudo-slot -3, kDockSettingsHit) rides after the tabs and opens
     // the settings POPUP window; DrawDock and DockHitTest append it.
-    [[maybe_unused]] constexpr int kDockTabs[] = {0, 1, 2, 3, 7, 6};
-    constexpr float RowWidth(int count) {
+        constexpr float RowWidth(int count) {
         return count <= 0 ? 0.0f : count * kBtnSize + (count - 1) * kBtnGap;
     }
     constexpr float PillWidth(int count) {
@@ -1183,7 +1176,7 @@ struct Settings {
     bool lyricsCache = true;       // Modules.LyricsCache
     int lyricsCacheMaxMB = 25;     // Modules.LyricsCacheMaxMB; 0 = disk cache off
     bool mediaTabLyrics = false;   // lyrics side panel in the expanded media tab
-    bool lyricsFetchEnabled = true;  // Modules.LyricsFetchEnabled: online lyric lookups
+    bool lyricsFetchEnabled = true;  // inverted editor key Modules.DisableLyricsFetch (absent = fetch on)
     int autoHideIdleSeconds = 0;
     bool autoHideFullscreen = true;
     bool borderMergedMode = true;
@@ -3787,39 +3780,16 @@ std::wstring GetStringSettingWithFallback(PCWSTR primary, PCWSTR fallback, PCWST
 // value, so flipping a toggle back restores the editor's value.
 constexpr int kSetUnset = -2147483647 - 1;   // INT_MIN: "no override" sentinel
 
-// Settings-mirror helpers (defined with SnapshotBaseValues below): the
-// mod-storage backup consulted by SetEffective* so reinstalls keep settings.
-bool SettingsMirrorGet(const wchar_t* key, std::wstring& out);
-void SettingsMirrorPut(const wchar_t* key, const std::wstring& value);
-void SettingsMirrorErase(const wchar_t* key);
-bool SettingsMirrorEditorChanged(const wchar_t* key);
-void FlushSettingsMirrorIfDirty();
-
 int SetEffectiveInt(const wchar_t* key, int yamlValue) {
     const int v = Wh_GetIntValue(key, kSetUnset);
-    if (v != kSetUnset) {
-        SettingsMirrorPut(key, std::to_wstring(v));
-        return v;
-    }
-    std::wstring mirrored;
-    if (SettingsMirrorGet(key, mirrored) && !SettingsMirrorEditorChanged(key)) {
-        return _wtoi(mirrored.c_str());
-    }
-    SettingsMirrorPut(key, std::to_wstring(yamlValue));
-    return yamlValue;
+    return v == kSetUnset ? yamlValue : v;
 }
 
 std::wstring SetEffectiveString(const wchar_t* key, const std::wstring& yamlValue) {
     wchar_t buf[32768] = {};
     if (Wh_GetStringValue(key, buf, 32768) > 0 && buf[0] != L'\0') {
-        SettingsMirrorPut(key, buf);
         return buf;
     }
-    std::wstring mirrored;
-    if (SettingsMirrorGet(key, mirrored) && !SettingsMirrorEditorChanged(key)) {
-        return mirrored;
-    }
-    SettingsMirrorPut(key, yamlValue);
     return yamlValue;
 }
 
@@ -4217,6 +4187,18 @@ void ApplyLookupHotkey();  // forward declaration; defined with Quick Lookup
 void SnapshotBaseValues();  // defined with WhTool_ModSettingsChanged below
 
 RECT GetIslandDockRect();  // defined below; also feeds the LL-hook cache
+
+// LL mouse-hook cache: published settings -> lock-free atomics the hook reads.
+// LoadSettings refreshes it after every publish; DPI/display changes call it
+// too (resolution or monitor changes move the dock without a settings load).
+void RefreshHookCache() {
+    const RECT dock = GetIslandDockRect();
+    g_hookUnhideOnHover.store(SettingsSnap()->unhideOnHover, std::memory_order_relaxed);
+    g_hookDockLeft.store(dock.left, std::memory_order_relaxed);
+    g_hookDockTop.store(dock.top, std::memory_order_relaxed);
+    g_hookDockRight.store(dock.right, std::memory_order_relaxed);
+    g_hookDockBottom.store(dock.bottom, std::memory_order_relaxed);
+}
 
 void LoadSettings() {
     Settings next;
@@ -4652,12 +4634,24 @@ void LoadSettings() {
         next.mediaTabLyrics = true;  // always on: the toggle was removed
     }
     {
-        // Default ON: Wh_GetIntSetting returns 0 for a never-saved key, which
-        // silently disabled fetching. Absent (empty string) means ON; an
-        // explicitly stored 0 still turns it off.
-        const std::wstring fetchStr = GetStringSettingCopy(L"Modules.LyricsFetchEnabled");
-        const int fetchYaml = !fetchStr.empty() ? (_wtoi(fetchStr.c_str()) != 0 ? 1 : 0) : 1;
-        next.lyricsFetchEnabled = SetEffectiveInt(L"Set.Modules.LyricsFetchEnabled", fetchYaml) != 0;
+        // Default fetch ON: a never-saved DisableLyricsFetch reads 0. Read as
+        // int (Wh_GetIntSetting is not documented to return text for a
+        // boolean YAML value, so the old string read could miss a stored off);
+        // the island Fetch-lyrics toggle override still wins via SetEffective.
+        const int disableBase = Wh_GetIntSetting(L"Modules.DisableLyricsFetch") != 0 ? 1 : 0;
+        if (disableBase == 0 && Wh_GetIntValue(L"Set.Modules.LyricsFetchEnabled", -1) < 0) {
+            // One-time migration: an editor-only opt-out under the old
+            // LyricsFetchEnabled key (bool read as text) becomes an island
+            // override so the rename does not silently re-enable fetching.
+            // Later editor changes to DisableLyricsFetch clear it via the
+            // fingerprint snapshot (BaseNameForOverride mapping above).
+            const std::wstring legacy = GetStringSettingCopy(L"Modules.LyricsFetchEnabled");
+            if (EqualsNoCase(legacy, L"false") || legacy == L"0") {
+                Wh_SetIntValue(L"Set.Modules.LyricsFetchEnabled", 0);
+            }
+        }
+        next.lyricsFetchEnabled = SetEffectiveInt(L"Set.Modules.LyricsFetchEnabled",
+            disableBase == 0 ? 1 : 0) != 0;
     }
     next.autoDpiScale = SetEffectiveInt(L"Set.Appearance.AutoDpiScale",
                        Wh_GetIntSetting(L"Appearance.AutoDpiScale")) != 0;
@@ -4832,19 +4826,8 @@ void LoadSettings() {
         PublishSettingsSnapshotLocked();
     }
     // Refresh the LL-hook cache from the just-published settings.
-    {
-        const RECT dock = GetIslandDockRect();
-        g_hookUnhideOnHover.store(g_settings.unhideOnHover, std::memory_order_relaxed);
-        g_hookDockLeft.store(dock.left, std::memory_order_relaxed);
-        g_hookDockTop.store(dock.top, std::memory_order_relaxed);
-        g_hookDockRight.store(dock.right, std::memory_order_relaxed);
-        g_hookDockBottom.store(dock.bottom, std::memory_order_relaxed);
-    }
-    // Snapshot editor bases only after this load resolved its values: the
-    // settings mirror compares against the previous snapshot to tell a real
-    // editor edit (adopt the editor value) from a reinstall (restore mirror).
+    RefreshHookCache();
     SnapshotBaseValues();
-    FlushSettingsMirrorIfDirty();
     g_layoutDirty = true;
     // g_hwnd only exists once RenderThreadProc has created the overlay window;
     // the very first LoadSettings() call (at mod init, before StartThreads())
@@ -6192,6 +6175,29 @@ winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession Select
     } catch (...) {
     }
 
+    // Fallback only if Windows still lists it: a closed app's session can
+    // linger as "current" after leaving the session list, and resurrecting
+    // it shows the dead app's last track. Several sessions can share one
+    // AUMID (browser tabs): exactly one listed match IS current's session
+    // (return it); with several matches identity is ambiguous, so trust
+    // Windows' current pointer; with none, current is a zombie.
+    if (current) {
+        try {
+            const std::wstring curAumid = current.SourceAppUserModelId().c_str();
+            int listedMatches = 0;
+            winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession listedMatch{nullptr};
+            for (auto const& candidate : manager.GetSessions()) {
+                if (!curAumid.empty() &&
+                    curAumid == candidate.SourceAppUserModelId().c_str()) {
+                    if (listedMatches == 0) listedMatch = candidate;
+                    ++listedMatches;
+                }
+            }
+            if (listedMatches == 1) return listedMatch;
+            if (listedMatches == 0 && !curAumid.empty()) return nullptr;
+        } catch (...) {
+        }
+    }
     return current;
 }
 
@@ -6425,6 +6431,9 @@ DWORD WINAPI MediaThreadProc(void*) {
     Session cachedSession{nullptr};
     int cyclesSinceEnumerate = 8;
     int lastPlayStatus = -1;  // previous poll's PlaybackStatus (dead-app detection)
+    bool lastHadTitlePlaying = false;  // previous poll had title while playing
+    std::wstring lastSessionKey;       // AUMID+title the dead-check state belongs to
+    int slowTimeoutStreak = 0;         // consecutive properties timeouts
     bool forceEnumerate = true;
     unsigned lastDockRevSeen = g_dockOverrideRev.load(std::memory_order_relaxed);
     MediaSourceTracker sourceTracker;
@@ -6470,7 +6479,10 @@ DWORD WINAPI MediaThreadProc(void*) {
                             std::chrono::duration_cast<std::chrono::milliseconds>(
                                 std::chrono::steady_clock::now() - cycleStart).count());
                         (void)queryMs;
-                        mediaPollWaitMs = 30000;  // slow provider: long cool-down
+                        // First timeout: re-check liveness quickly next cycle
+                        // (a just-closed app never answers); only a second
+                        // consecutive timeout earns the long cool-down.
+                        mediaPollWaitMs = (++slowTimeoutStreak >= 2) ? 30000 : 1500;
                         cachedSession = nullptr;  // force re-select next cycle
                         forceEnumerate = true;
                         HANDLE slowWaits[2] = {g_stopEvent, g_mediaRefreshEvent};
@@ -6478,6 +6490,7 @@ DWORD WINAPI MediaThreadProc(void*) {
                         continue;
                     }
                     auto properties = propertiesOp.get();
+                    slowTimeoutStreak = 0;
                     {
                         const int queryMs = static_cast<int>(
                             std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -6490,24 +6503,43 @@ DWORD WINAPI MediaThreadProc(void*) {
                     // Dead-session detection: a closed app's cached session can
                     // keep answering with its last metadata until the next
                     // 8th-cycle re-enumeration, so the tab showed a stale track
-                    // for ~10s. Closed status, or a metadata-empty non-playing
-                    // session, is gone NOW: publish empty this cycle and let
+                    // for ~10s. Closed status, or a metadata-empty stopped
+                    // session, is gone NOW (paused stays: some players clear
+                    // metadata on pause and must not vanish): publish empty
+                    // this cycle and let
                     // the forced re-enumeration pick the next live session (or
                     // none) next cycle. A playing -> non-playing transition
                     // also forces that one re-enumeration (app may have closed
                     // while playing; a user pause just re-confirms the list).
                     {
                         const auto statusNow = playback.PlaybackStatus();
+                        // Dead-check state belongs to one session identity:
+                        // a newly selected session starts from a clean slate.
+                        const std::wstring curKey = std::wstring(session.SourceAppUserModelId().c_str()) +
+                                                    L'\x1f' + properties.Title().c_str();
+                        if (curKey != lastSessionKey) {
+                            lastSessionKey = curKey;
+                            lastPlayStatus = -1;
+                            lastHadTitlePlaying = false;
+                        }
+                        const int prevPlayStatus = lastPlayStatus;
                         const bool prevWasPlaying =
-                            lastPlayStatus == static_cast<int>(PlaybackStatus::Playing);
+                            prevPlayStatus == static_cast<int>(PlaybackStatus::Playing);
                         lastPlayStatus = static_cast<int>(statusNow);
+                        const bool titleEmpty = properties.Title().empty();
+                        const bool hadTitlePlaying = lastHadTitlePlaying;
+                        lastHadTitlePlaying = !titleEmpty && statusNow == PlaybackStatus::Playing;
                         if (prevWasPlaying && statusNow != PlaybackStatus::Playing) {
                             forceEnumerate = true;
                         }
                         const bool sessionGone =
                             statusNow == PlaybackStatus::Closed ||
-                            (properties.Title().empty() &&
-                             statusNow != PlaybackStatus::Playing);
+                            (titleEmpty && statusNow == PlaybackStatus::Stopped &&
+                             prevPlayStatus != static_cast<int>(PlaybackStatus::Stopped)) ||
+                            (titleEmpty && statusNow != PlaybackStatus::Playing &&
+                             hadTitlePlaying) ||
+                            (!titleEmpty && statusNow == PlaybackStatus::Stopped &&
+                             prevWasPlaying);
                         if (sessionGone) {
                             cachedSession = nullptr;
                             forceEnumerate = true;
@@ -6853,6 +6885,8 @@ DWORD WINAPI MediaThreadProc(void*) {
         WaitForMultipleObjects(g_mediaRefreshEvent ? 2 : 1, mediaWaits, FALSE, mediaPollWaitMs);
     }
 
+    cachedSession = nullptr;
+    manager = nullptr;
     winrt::uninit_apartment();
     return 0;
 }
@@ -7763,6 +7797,7 @@ DWORD WINAPI BluetoothThreadProc(void*) {
         } catch (...) {
         }
     }
+    watchers.clear();
 
     winrt::uninit_apartment();
     return 0;
@@ -10392,7 +10427,7 @@ bool g_clipWriterStarted = false;
 bool g_clipWriterDirty = false;
 bool g_clipWriterStop = false;
 bool g_clipWriterStopped = false;  // set once per shutdown; blocks re-spawning past it
-std::thread g_clipWriterThread;
+[[clang::no_destroy]] std::optional<std::thread> g_clipWriterThread;
 
 void ClipHistoryWriterLoop() {
     std::unique_lock<std::mutex> lock(g_clipWriterMutex);
@@ -10420,8 +10455,8 @@ void QueueClipHistorySave() {
             g_clipWriterDirty = true;
             return;
         }
+        g_clipWriterThread.emplace(ClipHistoryWriterLoop);  // joined by StopClipHistoryWriter
         g_clipWriterStarted = true;
-        g_clipWriterThread = std::thread(ClipHistoryWriterLoop);  // joined by StopClipHistoryWriter
     }
     g_clipWriterDirty = true;
     g_clipWriterCv.notify_one();
@@ -10442,7 +10477,10 @@ void StopClipHistoryWriter() {
             g_clipWriterStarted = false;
             g_clipWriterStop = true;
             g_clipWriterCv.notify_all();
-            worker = std::move(g_clipWriterThread);
+            if (g_clipWriterThread) {
+                worker = std::move(*g_clipWriterThread);
+                g_clipWriterThread.reset();
+            }
         }
     }
     if (worker.joinable()) worker.join();
@@ -13098,6 +13136,8 @@ HttpResult HttpPostJson(const HttpEndpoint& ep, const std::wstring& path,
     return result;
 }
 
+bool ChatEndpointIsLocal(const std::wstring& url);  // defined with the catalog probe below
+
 namespace QuickLookup {
 
 constexpr double kPanelIdleSeconds = 25.0;       // panel closes this long after the last key / mouse move
@@ -13473,7 +13513,8 @@ std::wstring CleanChatMarkdown(std::wstring text) {
 }
 
 // "Name: Value" items separated by ';' or newlines. Adds Content-Type/Accept and
-// a Bearer header unless the user supplied their own Authorization header.
+// a Bearer header unless the user supplied their own Authorization header
+// (the stored key itself is only added for HTTPS or local/private endpoints).
 std::wstring BuildAiHeaders(const Settings& settings) {
     std::wstring headers = L"Content-Type: application/json\r\nAccept: application/json\r\n";
     bool hasAuth = false;
@@ -13501,7 +13542,10 @@ std::wstring BuildAiHeaders(const Settings& settings) {
         headers += item;
         headers += L"\r\n";
     }
-    if (!settings.lookupApiKey.empty() && !hasAuth) {
+    HttpEndpoint ep;
+    const bool keyTransportOk = ParseHttpEndpoint(settings.lookupBaseUrl, &ep) &&
+                                (ep.https || ChatEndpointIsLocal(settings.lookupBaseUrl));
+    if (!settings.lookupApiKey.empty() && !hasAuth && keyTransportOk) {
         headers += L"Authorization: Bearer ";
         headers += settings.lookupApiKey;
         headers += L"\r\n";
@@ -15004,7 +15048,10 @@ std::wstring ChatJsonHeaders(const Settings& settings) {
         headers += item;
         headers += L"\r\n";
     }
-    if (!settings.lookupApiKey.empty() && !hasAuth) {
+    HttpEndpoint ep;
+    const bool keyTransportOk = ParseHttpEndpoint(settings.lookupBaseUrl, &ep) &&
+                                (ep.https || ChatEndpointIsLocal(settings.lookupBaseUrl));
+    if (!settings.lookupApiKey.empty() && !hasAuth && keyTransportOk) {
         headers += L"Authorization: Bearer ";
         headers += settings.lookupApiKey;
         headers += L"\r\n";
@@ -15183,22 +15230,43 @@ bool ChatEndpointIsLocal(const std::wstring& url) {
     if (slash != std::wstring::npos) host = host.substr(0, slash);
     const size_t at = host.find(L'@');
     if (at != std::wstring::npos) host = host.substr(at + 1);
-    const size_t colon = host.find(L':');
-    if (colon != std::wstring::npos) host = host.substr(0, colon);
+    // Bracketed IPv6 literal: host is inside the brackets, port after ']'.
+    if (!host.empty() && host.front() == L'[') {
+        const size_t close = host.find(L']');
+        if (close != std::wstring::npos) host = host.substr(1, close - 1);
+    } else {
+        const size_t colon = host.find(L':');
+        if (colon != std::wstring::npos) host = host.substr(0, colon);
+    }
     std::wstring h;
     h.reserve(host.size());
     for (const wchar_t c : host) h.push_back(static_cast<wchar_t>(towlower(c)));
+    if (!h.empty() && h.back() == L'.') h.pop_back();  // trailing-dot fully-qualified form
     if (h == L"localhost" || h == L"127.0.0.1" || h == L"::1" || h == L"0.0.0.0") return true;
-    if (h.rfind(L"192.168.", 0) == 0 || h.rfind(L"10.", 0) == 0) return true;
-    if (h.rfind(L"172.", 0) == 0) {  // 172.16.0.0 - 172.31.255.255
-        const size_t dot = h.find(L'.', 4);
-        if (dot != std::wstring::npos) {
-            const int second = _wtoi(h.substr(4, dot - 4).c_str());
-            if (second >= 16 && second <= 31) return true;
-        }
-    }
     if (h.size() > 6 && h.compare(h.size() - 6, 6, L".local") == 0) return true;
-    return false;
+    // Dotted quad only with four numeric 0-255 octets: a public DNS name
+    // starting "10." or "192.168." is not private just because of its prefix.
+    int quad[4] = {};
+    size_t pos = 0;
+    bool quadOk = true;
+    for (int part = 0; part < 4 && quadOk; ++part) {
+        const size_t dot = (part < 3) ? h.find(L'.', pos) : std::wstring::npos;
+        const std::wstring piece = (part < 3)
+            ? (dot == std::wstring::npos ? L"" : h.substr(pos, dot - pos)) : h.substr(pos);
+        if (piece.empty() || piece.size() > 3) { quadOk = false; break; }
+        int v = 0;
+        for (const wchar_t c : piece) {
+            if (c < L'0' || c > L'9') { quadOk = false; break; }
+            v = v * 10 + (c - L'0');
+        }
+        if (!quadOk || v > 255) { quadOk = false; break; }
+        quad[part] = v;
+        pos = (dot == std::wstring::npos) ? h.size() : dot + 1;
+    }
+    if (!quadOk) return false;
+    return quad[0] == 10 ||
+           (quad[0] == 192 && quad[1] == 168) ||
+           (quad[0] == 172 && quad[1] >= 16 && quad[1] <= 31);
 }
 
 bool ChatProviderConfigured(const Settings& settings) {
@@ -16227,7 +16295,7 @@ std::condition_variable g_chatJobCv;
 ChatJob g_chatJob;
 std::atomic<bool> g_chatJobPending{false};
 std::atomic<bool> g_chatWorkerStop{false};  // atomic: the worker loop reads it without the job lock
-std::thread g_chatWorkerThread;
+[[clang::no_destroy]] std::optional<std::thread> g_chatWorkerThread;
 std::atomic<bool> g_chatWorkerExited{false};  // set as ChatWorkerLoop returns; lets ChatStopWorker time its join
 
 // Generic "key": "value" reader used for SSE deltas. Tolerates whitespace and
@@ -16342,6 +16410,14 @@ std::string ChatBodyFor(const ChatJob& job) {
 // Streaming POST. Reads SSE events as they arrive and forwards content deltas to
 // the UI thread. Returns false when the transport or the HTTP status failed.
 bool ChatStreamRequest(const ChatJob& job) {
+    // Abandoned before it starts (Stop / newer message / shutdown): never
+    // send the POST. Receive loops re-check below; this covers the gap
+    // between the worker's retry gate and WinHttpSendRequest.
+    if (g_chatWorkerStop.load(std::memory_order_relaxed) ||
+        g_chatJobPending.load(std::memory_order_relaxed) ||
+        g_chatStreamId.load(std::memory_order_relaxed) != job.id) {
+        return false;
+    }
     HttpEndpoint ep;
     if (!ParseHttpEndpoint(job.baseUrl, &ep)) return false;
 
@@ -16371,7 +16447,7 @@ bool ChatStreamRequest(const ChatJob& job) {
             headers += L"\r\n";
         }
     }
-    if (!job.apiKey.empty() && !hasAuth) {
+    if (!job.apiKey.empty() && !hasAuth && (ep.https || ChatEndpointIsLocal(job.baseUrl))) {
         headers += L"Authorization: Bearer ";
         headers += job.apiKey;
         headers += L"\r\n";
@@ -16537,6 +16613,7 @@ bool ChatStreamRequest(const ChatJob& job) {
 void ChatWorkerLoop() {
     for (;;) {
         ChatJob job;
+      try {
         {
             std::unique_lock<std::mutex> lock(g_chatJobMutex);
             g_chatJobCv.wait(lock, [] { return g_chatWorkerStop || g_chatJobPending.load(); });
@@ -16584,7 +16661,8 @@ void ChatWorkerLoop() {
             // Same-model retry once: free endpoints drop connections and
             // return error shims episodically; one transient failure must
             // not become the answer the user is stuck with.
-            if (!authRejectedNow()) {
+            if (!authRejectedNow() && !g_chatJobPending.load(std::memory_order_relaxed) &&
+                g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
                 {
                     std::lock_guard<std::mutex> lock(g_chatStreamMutex);
                     if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
@@ -16601,7 +16679,8 @@ void ChatWorkerLoop() {
             // refused), retry once with the configured model so a chip choice can
             // never leave the conversation stuck on an error.
             std::wstring fallbackModel;
-            if (!authRejectedNow()) {
+            if (!ok && !authRejectedNow() &&
+                !g_chatWorkerStop.load(std::memory_order_relaxed)) {
                 const Settings settings = GetSettingsCopy();
                 if (!settings.lookupModel.empty() && !EqualsNoCase(job.model, settings.lookupModel) &&
                     g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
@@ -16644,16 +16723,42 @@ void ChatWorkerLoop() {
         if (ok && g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
             ChatRecordProviderVerdict(ProviderVerdict::Ok, std::wstring());
         }
-        g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
-        g_chatStreamDone.store(true, std::memory_order_release);
+        // Finalize only our own request: an abandoned worker must not mark
+        // the newer request done (the pump owns its done=false state).
+        if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+            g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
+            g_chatStreamDone.store(true, std::memory_order_release);
+        }
+      } catch (...) {
+        // An exception escaping a worker thread terminates the process:
+        // settle this request as failed (only if still current) and keep
+        // the worker alive.
+        Wh_Log(L"Chat worker: exception caught.");
+        if (job.id != 0 && g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+            {
+                std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+                if (g_chatStreamText.empty()) {
+                    g_chatStreamText =
+                        Loc(L"The model didn't answer. Try again, or pick a different model below.");
+                }
+            }
+            g_chatStreamRev.fetch_add(1, std::memory_order_relaxed);
+            g_chatStreamDone.store(true, std::memory_order_release);
+        }
+        if (g_chatWorkerStop.load(std::memory_order_relaxed)) {
+            g_chatWorkerExited.store(true, std::memory_order_relaxed);
+            return;
+        }
+        Sleep(100);
+      }
     }
 }
 
 void ChatStartWorker() {
-    if (g_chatWorkerThread.joinable()) return;
+    if (g_chatWorkerThread && g_chatWorkerThread->joinable()) return;
     g_chatWorkerStop = false;
     g_chatWorkerExited.store(false, std::memory_order_relaxed);
-    g_chatWorkerThread = std::thread(ChatWorkerLoop);
+    g_chatWorkerThread.emplace(ChatWorkerLoop);
 }
 
 void ChatStopWorker() {
@@ -16663,7 +16768,7 @@ void ChatStopWorker() {
         g_chatJobPending.store(false);
     }
     g_chatJobCv.notify_all();
-    if (g_chatWorkerThread.joinable()) {
+    if (g_chatWorkerThread && g_chatWorkerThread->joinable()) {
         // Bounded wait like the other joins in StopThreads: a worker stuck
         // in WinHttpSendRequest must not stall unload forever. Past the
         // budget, detach (same abandon policy as StopDetachedThreads; the
@@ -16672,10 +16777,11 @@ void ChatStopWorker() {
             Sleep(2);
         }
         if (g_chatWorkerExited.load(std::memory_order_relaxed)) {
-            g_chatWorkerThread.join();
+            g_chatWorkerThread->join();
         } else {
-            g_chatWorkerThread.detach();
+            g_chatWorkerThread->detach();
         }
+        g_chatWorkerThread.reset();
     }
     g_chatWorkerStop = false;
 }
@@ -17528,17 +17634,20 @@ const SetRowDef kSetRows[] = {
 };
 
 struct SetCategorySpec { int firstRow; int rowCount; };
+// Specs must partition kSetRows exactly (51 rows). They desynced when the
+// Model/Thinking rows were removed; bounds guards in the consumers below
+// keep any future desync from reading out of bounds.
 const SetCategorySpec kSetCategories[SettingsUiLayout::kCategoryCount] = {
     {0, 7},              // Appearance
     {7, 4},              // Theme
     {11, 2},             // Modules
     {13, 13},            // Media & Lyrics
     {26, 5},             // Clock & Date
-    {31, 6},             // Assistant
-    {37, 8},             // Hotkeys
-    {45, 5},             // Behavior
-    {50, 2},             // Animations
-    {52, 1},             // Tabs
+    {31, 4},             // Assistant
+    {35, 8},             // Hotkeys
+    {43, 5},             // Behavior
+    {48, 2},             // Animations
+    {50, 1},             // Tabs
 };
 
 // Dropdown options. `tag` is the stored token for string overrides; int-only
@@ -17562,7 +17671,11 @@ bool SetRowModified(const SetRowDef& def) {
     if (!def.setKey || wcsncmp(def.setKey, L"Set.", 4) != 0) return false;
     const std::wstring yamlKey = def.setKey + 4;
     if (def.kind == SET_TOGGLE || def.kind == SET_SLIDER || def.kind == SET_STEPPER || def.kind == SET_NUMBER) {
-        const int fallback = Wh_GetIntSetting(yamlKey.c_str());
+        // The lyrics-fetch row's editor key is inverted (DisableLyricsFetch):
+        // compare against the effective fetch value, not the raw int.
+        const bool invertFetch = wcscmp(def.setKey, L"Set.Modules.LyricsFetchEnabled") == 0;
+        int fallback = Wh_GetIntSetting(invertFetch ? L"Modules.DisableLyricsFetch" : yamlKey.c_str());
+        if (invertFetch) fallback = fallback ? 0 : 1;
         return SetEffectiveInt(def.setKey, fallback) != fallback;
     }
     if (def.kind == SET_FIELD || def.kind == SET_APPLIST || def.kind == SET_TABLIST || def.kind == SET_SEGMENTED || def.kind == SET_CHOICE) {
@@ -17591,6 +17704,9 @@ const wchar_t* RowTooltip(const SetRowDef& def, const Settings& settings) {
     if (wcscmp(def.setKey, L"Set.Modules.LookupModel") == 0) {
         return L"Model name exactly as your provider expects it.";
     }
+    if (wcscmp(def.setKey, L"Set.Modules.LookupHeaders") == 0) {
+        return L"Name: Value items separated by ';' or newlines (values containing ';' will split).";
+    }
     if (wcscmp(def.setKey, L"Set.Modules.LaunchCommand") == 0) {
         return L"Apps the play button opens, in order. First working one wins.";
     }
@@ -17603,7 +17719,9 @@ const wchar_t* RowTooltip(const SetRowDef& def, const Settings& settings) {
 void ResetCategoryRows(int cat) {
     if (cat < 0 || cat >= static_cast<int>(SettingsUiLayout::kCategoryCount)) return;
     const SetCategorySpec& spec = kSetCategories[cat];
+    bool resetAi = false;
     for (int r = 0; r < spec.rowCount; ++r) {
+        if (spec.firstRow + r >= static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]))) break;
         const SetRowDef& def = kSetRows[spec.firstRow + r];
         // Two rows predate the Set.* scheme and store under legacy value
         // names; reset must clear those too or they survive every reset.
@@ -17612,7 +17730,6 @@ void ResetCategoryRows(int cat) {
             if (!Wh_DeleteValue(def.setKey)) {
                 Wh_Log(L"Settings: failed to reset %s", def.setKey);
             }
-            SettingsMirrorErase(def.setKey);
             continue;
         }
         if (!def.setKey || wcsncmp(def.setKey, L"Set.", 4) != 0) continue;
@@ -17623,7 +17740,17 @@ void ResetCategoryRows(int cat) {
         if (!Wh_DeleteValue(def.setKey)) {
             Wh_Log(L"Settings: failed to reset %s", def.setKey);
         }
-        SettingsMirrorErase(def.setKey);
+        if (IsAiSettingsKey(def.setKey)) resetAi = true;
+    }
+    if (resetAi) {
+        // AI keys are mirror-backed: deleting overrides alone resurrects
+        // them from ai-settings.txt on reload (same trap as field clear).
+        Settings cleared = GetSettingsCopy();
+        cleared.lookupBaseUrl.clear();
+        cleared.lookupApiKey.clear();
+        cleared.lookupHeaders.clear();
+        cleared.lookupSystemPrompt.clear();
+        PersistAiSettingsMirrorFromSettings(cleared);
     }
     LoadSettings();
     g_layoutDirty = true;
@@ -17919,6 +18046,7 @@ void RebuildSetVirtualRows(int cat) {
     };
     for (int r = 0; r < rowCount; ++r) {
         const int ri = firstRow + r;
+        if (ri < 0 || ri >= static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]))) break;
         const SetRowDef& def = kSetRows[ri];
         if (searching && def.kind == SET_TABLIST) {
             for (const TabSpec& t : kTabSpecs) {
@@ -18314,7 +18442,6 @@ void CommitSettingsEdit(HWND hwnd, bool restoreFocus) {
         if (!Wh_DeleteValue(def.setKey)) {
             Wh_Log(L"Settings: failed to clear %s", def.setKey);
         }
-        SettingsMirrorErase(def.setKey);  // cleared -> no mirror resurrection
         if (IsAiSettingsKey(def.setKey)) {
             // AI keys mirror their effective value, and the loader prefers
             // the mirror whenever the override is gone -- so write the
@@ -21608,9 +21735,11 @@ void LaunchMusicApp(int index) {
         }
         command = apps[ClampInt(index, 0, static_cast<int>(apps.size()) - 1)];
     }
-    HINSTANCE result =
-        ShellExecuteW(nullptr, L"open", command.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    if (reinterpret_cast<INT_PTR>(result) <= 32) {
+    SHELLEXECUTEINFOW sei = { sizeof(sei) };
+    sei.fMask = SEE_MASK_FLAG_NO_UI;  // never modal error UI from the render thread
+    sei.lpFile = command.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&sei)) {
         Wh_Log(L"Music launch: ShellExecute failed for the configured app.");
         return;
     }
@@ -21779,7 +21908,7 @@ void OpenRelevantApp() {
         return;
     }
 
-    ShellExecuteW(nullptr, L"open", L"ms-settings:", nullptr, nullptr, SW_SHOWNORMAL);
+    // Nothing identifiable to open: do nothing (was: dump user in Settings).
 }
 
 void DismissTransientState() {
@@ -36111,6 +36240,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_DPICHANGED:
         case WM_DISPLAYCHANGE: {
+            RefreshHookCache();
             g_layoutDirty = true;
             PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
             return 0;
@@ -37279,14 +37409,19 @@ DWORD WINAPI RenderThreadProc(void*) {
             if (currentAnchor != s_lastAnchorMon || currentDpi != s_lastDpi) {
                 s_lastAnchorMon = currentAnchor;
                 s_lastDpi = currentDpi;
-                std::lock_guard lock(g_settingsMutex);
-                if (g_settings.autoDpiScale) {
-                    g_settings.sizeScale = g_settings.baseSizeScale * currentDpi;
-                } else {
-                    g_settings.sizeScale = g_settings.baseSizeScale;
+                {
+                    std::lock_guard lock(g_settingsMutex);
+                    if (g_settings.autoDpiScale) {
+                        g_settings.sizeScale = g_settings.baseSizeScale * currentDpi;
+                    } else {
+                        g_settings.sizeScale = g_settings.baseSizeScale;
+                    }
+                    PublishSettingsSnapshotLocked();
                 }
-                PublishSettingsSnapshotLocked();
                 g_layoutDirty = true;
+                // Outside the mutex: RefreshHookCache reads SettingsSnap(),
+                // which locks g_settingsMutex itself (deadlock if called inside).
+                RefreshHookCache();
             }
         }
 
@@ -37843,86 +37978,7 @@ void StopThreads() {
 
 std::map<std::wstring, std::wstring> g_baseSnap;  // Set.* key -> editor value fingerprint
 bool g_baseSnapReady = false;
-
-// Settings mirror in mod storage: backup of every tracked override's last
-// effective state, so popup choices survive a reinstall (which wipes the
-// Windhawk value store) without writing Windhawk's own settings storage.
-// AI keys are excluded: ai-settings.txt already backs them up.
-std::map<std::wstring, std::wstring> g_setMirror;
-bool g_setMirrorLoaded = false;
-bool g_setMirrorDirty = false;
-std::mutex g_setMirrorMutex;
-
-void EnsureSettingsMirrorLoadedLocked() {
-    if (g_setMirrorLoaded) return;
-    g_setMirrorLoaded = true;
-    const std::wstring& dir = LyricsCache::CacheDir(false);
-    if (dir.empty()) return;
-    std::string data;
-    if (!LyricsCache::ReadFileToString(dir + L"\\settings-mirror.txt", data, 1024 * 1024)) return;
-    size_t start = 0;
-    while (start < data.size()) {
-        const size_t nl = data.find('\n', start);
-        const std::string line = data.substr(start, (nl == std::string::npos ? data.size() : nl) - start);
-        const size_t tab = line.find('\t');
-        if (tab != std::string::npos && tab > 0) {
-            const std::wstring k = LyricsCache::Utf8ToWide(line.substr(0, tab));
-            if (!IsAiSettingsKey(k.c_str())) {
-                g_setMirror[k] = LyricsCache::Utf8ToWide(line.substr(tab + 1));
-            }
-        }
-        if (nl == std::string::npos) break;
-        start = nl + 1;
-    }
-}
-
-bool SettingsMirrorGet(const wchar_t* key, std::wstring& out) {
-    if (!key || IsAiSettingsKey(key)) return false;
-    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
-    EnsureSettingsMirrorLoadedLocked();
-    const auto it = g_setMirror.find(key);
-    if (it == g_setMirror.end()) return false;
-    out = it->second;
-    return true;
-}
-
-void SettingsMirrorPut(const wchar_t* key, const std::wstring& value) {
-    if (!key || IsAiSettingsKey(key)) return;
-    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
-    EnsureSettingsMirrorLoadedLocked();
-    const auto it = g_setMirror.find(key);
-    if (it != g_setMirror.end() && it->second == value) return;
-    g_setMirror[key] = value;
-    g_setMirrorDirty = true;
-}
-
-void SettingsMirrorErase(const wchar_t* key) {
-    if (!key || IsAiSettingsKey(key)) return;
-    std::lock_guard<std::mutex> lock(g_setMirrorMutex);
-    EnsureSettingsMirrorLoadedLocked();
-    if (g_setMirror.erase(key) > 0) g_setMirrorDirty = true;
-}
-
-void FlushSettingsMirrorIfDirty() {
-    std::map<std::wstring, std::wstring> copy;
-    {
-        std::lock_guard<std::mutex> lock(g_setMirrorMutex);
-        if (!g_setMirrorDirty) return;
-        copy = g_setMirror;
-        g_setMirrorDirty = false;
-    }
-    const std::wstring& dir = LyricsCache::CacheDir(true);
-    if (dir.empty()) return;
-    std::string data;
-    for (const auto& [k, v] : copy) {
-        std::wstring clean = v;
-        for (wchar_t& ch : clean) {
-            if (ch == L'\r' || ch == L'\n' || ch == L'\t') ch = L' ';
-        }
-        data += LyricsCache::WideToUtf8(k) + "\t" + LyricsCache::WideToUtf8(clean) + "\n";
-    }
-    LyricsCache::WriteFileAtomic(dir + L"\\settings-mirror.txt", data);
-}
+std::mutex g_baseSnapMutex;  // snapshot rebuild (LoadSettings) vs readers (callback)
 
 // Editor (base) key an override shadows. Set.<Section>.<Name> strips the
 // prefix; the two pre-scheme toggle keys map to their YAML names so editor
@@ -37930,6 +37986,7 @@ void FlushSettingsMirrorIfDirty() {
 std::wstring BaseNameForOverride(const wchar_t* setKey) {
     if (wcscmp(setKey, L"ExpandOnHoverOverride") == 0) return L"Behavior.ExpandOnHover";
     if (wcscmp(setKey, L"CollapsedLyrics") == 0) return L"Modules.CollapsedLyrics";
+    if (wcscmp(setKey, L"Set.Modules.LyricsFetchEnabled") == 0) return L"Modules.DisableLyricsFetch";  // inverted editor key
     std::wstring base = setKey;
     if (base.rfind(L"Set.", 0) == 0) base = base.substr(4);
     return base;
@@ -37947,16 +38004,8 @@ std::wstring BaseFingerprint(const wchar_t* setKey) {
            GetStringSettingCopy(base.c_str());
 }
 
-bool SettingsMirrorEditorChanged(const wchar_t* key) {
-    if (!key || !g_baseSnapReady) return false;
-    const auto it = g_baseSnap.find(key);
-    // Not snapshot-tracked: no island writer exists for this key, so the
-    // editor value stays authoritative and the mirror never shadows it.
-    if (it == g_baseSnap.end()) return true;
-    return it->second != BaseFingerprint(key);
-}
-
 void SnapshotBaseValues() {
+    std::lock_guard<std::mutex> lock(g_baseSnapMutex);
     const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
     g_baseSnap.clear();
     for (int i = 0; i < count; ++i) {
@@ -38011,16 +38060,26 @@ BOOL WhTool_ModInit() {
 // panel's own writes.
 void ClearChangedOverrides() {
     if (!g_baseSnapReady) return;
-    const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
-    for (int i = 0; i < count; ++i) {
-        const wchar_t* key = kSetRows[i].setKey;
-        if (!IsTrackedOverrideKey(key)) continue;
-        const auto it = g_baseSnap.find(key);
-        if (it != g_baseSnap.end() && it->second != BaseFingerprint(key)) {
-            Wh_DeleteValue(key);
-            // (AI keys: no editor rows remain to change underneath us;
-            // the mirror outranks the legacy registry value by design.)
+    std::vector<const wchar_t*> changed;
+    {
+        std::lock_guard<std::mutex> lock(g_baseSnapMutex);
+        const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
+        for (int i = 0; i < count; ++i) {
+            const wchar_t* key = kSetRows[i].setKey;
+            if (!IsTrackedOverrideKey(key)) continue;
+            const auto it = g_baseSnap.find(key);
+            if (it != g_baseSnap.end() && it->second != BaseFingerprint(key)) {
+                changed.push_back(key);
+            }
         }
+    }
+    // Deletes run outside the lock: Wh_DeleteValue can re-enter the settings
+    // callback (the rerun guard there coalesces it), and the snapshot must
+    // stay free for LoadSettings in the meantime.
+    // (AI keys: no editor rows remain to change underneath us; the mirror
+    // outranks the legacy registry value by design.)
+    for (const wchar_t* key : changed) {
+        Wh_DeleteValue(key);
     }
 }
 
