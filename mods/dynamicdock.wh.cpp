@@ -74,22 +74,10 @@ to the Start button). DynamicDock moves the Start button with the bar, so Start 
   slightly different spots. Use **Fine-tune position (pixels)** in the **Position and movement** settings to nudge the
   bar: a negative number moves it left, a positive number moves it right (0 = centered on the mouse). Try steps of
   about 20.
-- **The bar opens far to the right of the mouse (Windows 11 Taskbar Styler 1.11.2 or newer):** update DynamicDock to
-  1.0.2 or newer. See the version history below.
 - After installing or updating the mod, the first touch of the screen edge can
   take a moment while DynamicDock finds the taskbar.
 - To report a problem, turn on **Debug logging** on the mod's Advanced tab,
   reproduce it, and share the lines from the mod's log. You should see logs being created as you tap the screen edge in different places.
-
-## Version history
-- **1.0.2:** Fixed the bar opening far to the right of the mouse with Windows 11 Taskbar Styler 1.11.2 on newer
-  Windows 11 builds, where the tray and clock are part of the taskbar frame. Styler's updated themes center the icons
-  by pushing them across a wide, mostly empty frame, and DynamicDock centered that frame instead of the icons. It now
-  measures where the icons and tray are actually drawn, so it works with older and newer Windows and Styler
-  versions alike, with no setting to change. New **Fine-tune position (pixels)** setting to nudge the bar left or
-  right for themes that need it.
-- **1.0.1:** Added the Start menu section (Shell Flyout Positions).
-- **1.0:** First release.
 */
 // ==/WindhawkModReadme==
 
@@ -264,6 +252,7 @@ struct Bar {
     std::atomic<bool> checkPending = false;    // a re-layout check is queued on the UI thread
     std::atomic<double> placedWidth = 0;       // icons width when last placed, DIPs
     std::atomic<bool> measureRow = false;      // placedWidth measures the icon row's buttons (not the whole frame)
+    std::atomic<bool> measureInFrame = false;  // placedWidth is the visible extent (compact bar, tray inside the frame)
     // Poll thread only:
     DWORD lastProbe = 0;
     DWORD hiddenAt = 0;                        // last time the taskbar was seen fully hidden
@@ -496,6 +485,7 @@ bool IsInside(DependencyObject e, DependencyObject ancestor) {
 // what is actually visible (buttons, plus the tray unless it's excluded), relative to the frame's left edge, DIPs.
 Extent VisibleExtent(FrameworkElement frame, FrameworkElement tray, bool includeTray) {
     Extent ext{INFINITY, -INFINITY};
+    bool sawTray = false;
     auto add = [&](FrameworkElement e) {
         double x = e.TransformToVisual(frame).TransformPoint({0, 0}).X - TranslateX(e);  // without our own shift
         ext.left = std::min(ext.left, x);
@@ -511,12 +501,14 @@ Extent VisibleExtent(FrameworkElement frame, FrameworkElement tray, bool include
             auto at = child.TransformToVisual(frame).TransformPoint({0, 0});
             if (at.X < -1 || at.X > frame.ActualWidth() || at.Y < -frame.ActualHeight() || at.Y > frame.ActualHeight()) continue;
             if (tray && IsInside(tray, child)) {  // the tray's host: measure the tray itself
+                sawTray = true;
                 if (includeTray) add(tray);
                 continue;
             }
             add(child);
         }
     }
+    if (tray && includeTray && !sawTray && IsInside(tray, frame)) add(tray);  // in the frame but outside the icon row
     if (ext.right < ext.left) ext = {0, frame.ActualWidth()};  // nothing found: fall back to the frame
     return ext;
 }
@@ -773,11 +765,15 @@ void Apply(Bar& b, int cursorX, bool animate) {
             Wh_Log(L"Apply(%d): %s icons=%.0f tray=%.0f%s -> left=%.0f%s", cursorX, top ? L"full width" : L"compact", iconsW, trayW,
                    trayFrame ? L"" : L" (tray NOT found)", left, animate ? L" (glide)" : L"");
 
-            b.placedWidth = compactInFrame ? mover.ActualWidth() : iconsW;  // what QueueCheck compares (MovedWidth)
-            Wh_Log(L"  extent %.0f..%.0f in frame (frame %.0f wide), tray %s", content.left, content.right, mover.ActualWidth(),
-                   trayInFrame ? L"inside the frame" : trayFrame ? L"separate" : L"not found");
-            b.spanLeft = windowLeft + (int)(left * scale);
-            b.spanRight = windowLeft + (int)((left + total) * scale);
+            b.placedWidth = iconsW;
+            b.measureInFrame = compactInFrame;
+            if (compactInFrame || rowMode)
+                Wh_Log(L"  extent %.0f..%.0f in frame (frame %.0f wide), tray %s", content.left, content.right, mover.ActualWidth(),
+                       trayInFrame ? L"inside the frame" : trayFrame ? L"separate" : L"not found");
+            // The follow span is where the cursor may rest without re-placing: the bar's span without the fine-tune
+            // offset, so a large offset can't leave the cursor outside it right after placement.
+            b.spanLeft = windowLeft + (int)(left * scale) - settings.offset;
+            b.spanRight = windowLeft + (int)((left + total) * scale) - settings.offset;
             b.appliedX = cursorX;
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"Apply failed: %08X %s", e.code().value, e.message().c_str());
@@ -804,7 +800,13 @@ void QueueCheck(Bar& b) {
             try {
                 auto settings = CurrentSettings();
                 bool iconsOnly = settings.topTaskbar || settings.bottomFullWidth;
-                if (auto moved = b.icons.element.get(); moved && std::fabs(MovedWidth(moved, b.measureRow) - b.placedWidth) > 1) {
+                double width = 0;
+                if (auto moved = b.icons.element.get()) {
+                    width = b.measureInFrame  // the frame may have a fixed width (theme MinWidth): compare what's drawn
+                                ? VisibleExtent(frame, FindTray(b, frame), settings.trayMode == TrayMode::withBar).Width()
+                                : MovedWidth(moved, b.measureRow);
+                }
+                if (width > 0 && std::fabs(width - b.placedWidth) > 1) {
                     Apply(b, b.appliedX, settings.smoothFollow);
                     return;
                 }
@@ -856,6 +858,8 @@ bool IsOwnWindow(HWND hwnd) {
     return pid == GetCurrentProcessId();  // other explorer.exe processes (folder windows, COM servers) have no taskbar
 }
 
+std::atomic<HWND> g_mainTaskbar;  // this process's Shell_TrayWnd, refreshed with the taskbar list
+
 // This process's taskbar windows, refreshed about once a second (poll thread only).
 std::vector<HWND> Taskbars(Settings const& s) {
     static std::vector<HWND> cached;
@@ -865,10 +869,21 @@ std::vector<HWND> Taskbars(Settings const& s) {
     refreshedAt = GetTickCount();
     allMonitors = s.allMonitors;
     cached.clear();
-    if (HWND main = FindWindow(L"Shell_TrayWnd", nullptr); main && IsOwnWindow(main)) cached.push_back(main);
-    if (s.allMonitors)
-        for (HWND h = nullptr; (h = FindWindowEx(nullptr, h, L"Shell_SecondaryTrayWnd", nullptr));)
-            if (IsOwnWindow(h)) cached.push_back(h);
+    // Enumerate this process's windows: tools such as YASB, Zebar or ManagedShell-based shells create their own
+    // Shell_TrayWnd, and FindWindow could return theirs instead of the real taskbar.
+    struct Found { HWND main = nullptr; std::vector<HWND> secondary; } found;
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        auto& f = *reinterpret_cast<Found*>(p);
+        WCHAR cls[32];
+        if (IsOwnWindow(h) && GetClassName(h, cls, ARRAYSIZE(cls))) {
+            if (_wcsicmp(cls, L"Shell_TrayWnd") == 0) f.main = h;
+            else if (_wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) f.secondary.push_back(h);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&found));
+    g_mainTaskbar = found.main;
+    if (found.main) cached.push_back(found.main);
+    if (s.allMonitors) cached.insert(cached.end(), found.secondary.begin(), found.secondary.end());
     for (HWND h : cached) {  // monitor rects, refreshed with the list
         MONITORINFO mi = {sizeof(mi)};
         GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi);
@@ -973,7 +988,7 @@ int WINAPI TaskbarFrameAutomationPeer_GetBoundingRectangleCore_Hook(void* pThis,
                 if (b->frame.get() != frame) {
                     b->frame = winrt::make_weak(frame);
                     b->appliedX = INT_MIN;  // re-place on the next edge touch
-                    Wh_Log(L"Got TaskbarFrame for %s", b->hwnd == FindWindow(L"Shell_TrayWnd", nullptr) ? L"the main taskbar" : L"a secondary taskbar");
+                    Wh_Log(L"Got TaskbarFrame for %s", b->hwnd == g_mainTaskbar ? L"the main taskbar" : L"a secondary taskbar");
                 }
             }
         } catch (...) {
