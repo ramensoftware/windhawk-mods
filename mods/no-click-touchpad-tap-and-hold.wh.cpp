@@ -978,9 +978,11 @@ static void PauseScroll() {
 static void ResumeScroll() {
     if (!g_scrollPaused)
         return;
-    g_scrollPaused = false;
-    if (!SetTouchpadScroll(true))
+    if (!SetTouchpadScroll(true)) {
         Wh_Log(L"Turning two-finger scrolling back on failed: %u", GetLastError());
+        return;
+    }
+    g_scrollPaused = false;
     Wh_SetIntValue(g_scrollMarker.c_str(), 0);
 }
 
