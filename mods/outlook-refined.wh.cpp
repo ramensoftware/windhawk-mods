@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, and a print layout
-// @version         0.8.0
+// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout
+// @version         0.9.0
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
@@ -64,6 +64,13 @@ event tiles, overlapping events cascaded or merged.
 
 **Reading pane:** To and Cc on one line, a compact blocked-content bar, a
 readable body width. **Ribbon:** the group-name row under the buttons goes.
+
+**Snooze:** Outlook's snooze menus (Snooze in a message's right-click menu, and
+the ribbon's Snooze button) offer Later today, Tomorrow AM (9 AM), Tomorrow PM
+(1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and
+Choose a date. Each choice is handed to Outlook's own snooze code inside the page,
+so the message is snoozed exactly as Outlook's own presets do it; the mod sends
+nothing itself. A message open in a window of its own keeps Outlook's presets.
 
 **Print:** printing a message prints the message, not the whole window: the
 panes, ribbon and buttons go, panes that scroll are released so nothing is cut
@@ -160,6 +167,9 @@ in English.
   $description: A CSS width such as 90ch or 800px. Empty for Outlook's own
 - hideRibbonGroupLabels: true
   $name: Ribbon, hide group names
+- snoozeChoices: true
+  $name: Snooze choices
+  $description: Outlook's snooze menus offer Later today, Tomorrow AM (9 AM), Tomorrow PM (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and Choose a date
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -383,7 +393,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   if (window.__olkt) window.__olkt.remove();
   const gen = window.__olktGen = (window.__olktGen || 0) + 1;
   const current = () => window.__olktGen === gen;
-  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, #olkt-style';
+  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, #olkt-style';
   document.querySelectorAll(OURS).forEach(n => n.remove());
 
   const FOLD_KEY = 'olkt-folds';
@@ -561,6 +571,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     calendarOverlap: S.overlapLayout !== 'none',
     readingWidth: S.readingWidth || '',
     hideRibbonGroupLabels: !!S.hideRibbonGroupLabels,
+    snooze: S.snoozeChoices !== false,
     agenda: S.agenda !== false,
     agendaDays: Math.max(1, Math.min(14, Number(S.agendaDays) || 3)),
     monthHeatMap: S.monthHeatMap !== false,
@@ -977,6 +988,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       out.push(`#RibbonRoot :is(#BottomBar,#BottomBar > div,[role="toolbar"][class*="outerContainer-"],[role="toolbar"][class*="outerContainer-"] [role="tabpanel"],[class*="tabContentContainer-"],[class*="tabContentContainer-"] > div,[class*="resizeGroup-"],[class*="resizeGroup-"] > div){height:84px!important;min-height:0!important}`);
       out.push(`#RibbonRoot :is([class*="resizeGroup-"] > div > div,[class*="bottomBarContainer-"],[class*="groupContainer-"],[class*="groupContainer-"] > div,[role="group"]:has([class*="groupLabelContainer-"]),[role="group"] > [class*="container-"]){height:76px!important;min-height:0!important}`);
     }
+    // Snooze presets that make way for the snooze choices.
+    if (cfg.snooze) out.push('[data-olkt-snz-hide]{display:none!important}');
     return out.join('\n');
   }
 
@@ -3604,6 +3617,224 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     list.removeEventListener('pointerup', onListRelease, true);
     list.removeEventListener('pointerdown', onFavPress, true);
   }
+  // ==== snooze choices ====
+  // Outlook's snooze menus (the Snooze flyout in a message's right-click menu, and the
+  // ribbon's Snooze button) offer fixed presets. With the setting on, every preset but
+  // "Later today" makes way for these, at 9 AM or 1 PM in Outlook's time zone. "This
+  // weekend", "Next Monday" and "Next Tuesday" mean the next one after today. A choice goes
+  // to Outlook's own snooze action, so the message is snoozed the way Outlook's presets do it.
+  const SNOOZE_CHOICES = [
+    { label: 'Tomorrow AM', hour: 9 },
+    { label: 'Tomorrow PM', hour: 13 },
+    { label: 'This weekend', day: 6, hour: 9 },
+    { label: 'Next Monday', day: 1, hour: 9 },
+    { label: 'Next Tuesday', day: 2, hour: 9 },
+  ];
+  // Days from today: one for tomorrow, else to the next given weekday after today.
+  const snoozeDays = (c, dow) => c.day === undefined ? 1 : (c.day - dow + 7) % 7 || 7;
+  // A label's time, from a date's own wall clock (Outlook's dates give it in their own zone).
+  const SNOOZE_WHEN = new Intl.DateTimeFormat([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const snoozeWhen = d => SNOOZE_WHEN.format(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()));
+  // The calendar day an Outlook date falls on in its own zone: its text starts with it.
+  const owaDay = d => String(d).slice(0, 10);
+  // Outlook's module loader, reached by handing it an empty chunk. Without it (an Outlook
+  // built some other way) Outlook's own menus are left as they are.
+  let owaRequire = null;
+  const owaModules = () => {
+    if (!owaRequire) {
+      try {
+        const q = window.rspackChunkOwa;
+        if (q && typeof q.push === 'function') q.push([[Symbol('olkt')], {}, r => { owaRequire = r; }]);
+      } catch {}
+    }
+    return owaRequire;
+  };
+  // Outlook's own date builder, owaDate(timeZone, year, month, day, hours, minutes): a date
+  // in that zone carrying the zone's offset on that day, which is what its snooze action
+  // takes. Its module also holds copies of it bound to a zone, which give "now" in UTC or
+  // in the zone set in Outlook; owaZone() reads that zone from them. Both are found by the
+  // module's error text and the builder's own source, since the bundle's names change with
+  // every Outlook build; looked for again at most every 30 s.
+  let owaDateFn = null, owaNowFn = null, owaDateLooked = 0;
+  function owaDate() {
+    if (owaDateFn || Date.now() - owaDateLooked < 30000) return owaDateFn;
+    owaDateLooked = Date.now();
+    const req = owaModules();
+    if (!req || !req.m) return null;
+    const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
+    for (const id of Object.keys(req.m)) {
+      if (!text(req.m[id]).includes('Invalid owaDate: ')) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      const fns = [];
+      for (const k of Object.keys(ex)) { try { if (typeof ex[k] === 'function') fns.push(ex[k]); } catch {} }
+      const make = fns.find(f => f.length === 1 && text(f).includes('assumeOffset') && text(f).includes('"UTC"'));
+      if (!make) continue;
+      let utc = null;
+      for (const f of fns) {
+        if (f.length || f.name !== 'bound ' + make.name) continue;
+        let d;
+        try { d = f(); } catch { continue; }
+        if (!(d instanceof Date) || typeof d.tz !== 'string') continue;
+        if (d.tz !== 'UTC') { owaNowFn = f; break; }
+        utc = utc || f;
+      }
+      owaNowFn = owaNowFn || utc;
+      return (owaDateFn = make);
+    }
+    return null;
+  }
+  const owaZone = () => {
+    if (!owaDate() || !owaNowFn) return null;
+    try { const d = owaNowFn(); return (d && typeof d.tz === 'string' && d.tz) || null; } catch { return null; }
+  };
+  const snoozeDate = (c, tz) => {
+    const make = owaDate();
+    if (!make || !tz) return null;
+    try {
+      const now = make(tz);
+      return make(tz, now.getFullYear(), now.getMonth(), now.getDate() + snoozeDays(c, now.getDay()), c.hour, 0) || null;
+    } catch { return null; }
+  };
+  // The right-click flyout's own component holds Outlook's presets ({ name, secondaryText,
+  // date }, "Later today" first) and the function its items call with a date.
+  const snoozeListProps = menu => {
+    for (let f = liveFiber(menu), i = 0; f && i < 12; f = f.return, i++) {
+      const p = f.memoizedProps;
+      if (p && typeof p.onScheduleItemClicked === 'function' && Array.isArray(p.dates)) return p;
+    }
+    return null;
+  };
+  // Closes a flyout and the menu it opened from, the way a clicked item does: through the
+  // menu's own open state. Escape is the fallback.
+  function closeSnoozeMenu(menu, ev) {
+    for (let f = liveFiber(menu), i = 0; f && i < 40; f = f.return, i++) {
+      const v = f.memoizedProps && f.memoizedProps.value;
+      const ctx = v && (typeof v.setOpen === 'function' ? v : v.value && v.value.current);
+      if (ctx && typeof ctx.setOpen === 'function') {
+        try { ctx.setOpen(ev, { open: false, keyboard: false, bubble: true, type: 'menuItemClick', event: ev }); return; } catch {}
+      }
+    }
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+  // The ribbon's preset items run Outlook's snooze action with a time of their own, so a
+  // choice there runs the hidden "Tomorrow" item and swaps our time into that one action on
+  // its way through Outlook's dispatcher: only an action for tomorrow, the day that item
+  // carries. One swap is armed at a time; it lets go after that action or 3 s.
+  let snoozeArm = null;
+  function disarmSnooze() {
+    const s = snoozeArm;
+    if (!s) return;
+    snoozeArm = null;
+    clearTimeout(s.timer);
+    if (s.ctx.dispatchWithMiddleware === s.ours) s.ctx.dispatchWithMiddleware = s.orig;
+  }
+  function armSnooze(when, day) {
+    disarmSnooze();
+    const ctx = globalThis.__satchelGlobalContext;
+    const orig = ctx && ctx.dispatchWithMiddleware;
+    if (typeof orig !== 'function') return false;
+    const ours = function (a) {
+      if (a && a.type === 'SCHEDULE_ROWS' && snoozeArm && snoozeArm.ours === ours && a.scheduleReturnTime && owaDay(a.scheduleReturnTime) === day) {
+        disarmSnooze();
+        a.scheduleReturnTime = when;
+      }
+      return orig.apply(this, arguments);
+    };
+    snoozeArm = { ctx, orig, ours, timer: setTimeout(disarmSnooze, 3000) };
+    ctx.dispatchWithMiddleware = ours;
+    return true;
+  }
+  // The leaf element showing `from`, given `to` instead; false if there is none.
+  const setLeaf = (root, from, to) => {
+    if (!from) return false;
+    for (const el of root.querySelectorAll('*')) if (!el.children.length && el.textContent === from) { el.textContent = to; return true; }
+    return false;
+  };
+  const unplaceSnooze = menu => {
+    menu.querySelectorAll('.olkt-snooze').forEach(n => n.remove());
+    menu.querySelectorAll('[data-olkt-snz-hide]').forEach(n => n.removeAttribute('data-olkt-snz-hide'));
+  };
+  const snoozeKey = new WeakMap();
+  // Hides Outlook's presets after "Later today" and puts ours after it, copied from one of
+  // Outlook's own items so they look and move like them. `tpl` is that item (or its list
+  // entry), showing `name` and `time`; labels give the times in zone `tz`; `pick` runs a
+  // choice. If anything is missing, the menu is left as Outlook has it.
+  function placeSnooze(menu, keep, presets, tpl, name, time, tz, pick) {
+    const dates = SNOOZE_CHOICES.map(c => snoozeDate(c, tz));
+    if (!name || !time || dates.some(d => !d)) return unplaceSnooze(menu);
+    const hide = () => { for (const p of presets) if (!p.hasAttribute('data-olkt-snz-hide')) p.setAttribute('data-olkt-snz-hide', ''); };
+    const key = dates.join();
+    const placed = menu.querySelectorAll('.olkt-snooze');
+    if (placed.length === SNOOZE_CHOICES.length && keep.nextElementSibling === placed[0] && snoozeKey.get(menu) === key) return hide();
+    const nodes = [];
+    for (const [i, c] of SNOOZE_CHOICES.entries()) {
+      const node = tpl.cloneNode(true);
+      node.removeAttribute('data-olkt-snz-hide');
+      const item = node.matches('[role="menuitem"]') ? node : node.querySelector('[role="menuitem"]');
+      const when = snoozeWhen(dates[i]);
+      if (!item || !setLeaf(node, name, c.label) || !setLeaf(node, time, when)) return unplaceSnooze(menu);
+      node.classList.add('olkt-snooze');
+      for (const a of ['id', 'data-unique-id', 'name', 'aria-describedby', 'data-ktp-target', 'data-ktp-execute-target', 'aria-posinset', 'aria-setsize']) item.removeAttribute(a);
+      item.setAttribute('aria-label', `${c.label}, ${when}`);
+      const run = ev => { ev.preventDefault(); ev.stopPropagation(); pick(c, ev); };
+      item.addEventListener('click', run);
+      item.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') run(ev); });
+      nodes.push(node);
+    }
+    placed.forEach(n => n.remove());
+    hide();
+    keep.after(...nodes);
+    snoozeKey.set(menu, key);
+  }
+  function snoozeFlyout(menu) {
+    const p = snoozeListProps(menu);
+    if (!p || p.dates.length < 2 || !owaDate()) return;
+    const items = [...menu.querySelectorAll('[role="menuitem"]:not(.olkt-snooze)')];
+    // Outlook's items follow its presets, in order; anything else is left alone.
+    const shows = (it, d) => !!d && typeof d.name === 'string' && (it.getAttribute('aria-label') || it.textContent || '').startsWith(d.name);
+    if (items.length < p.dates.length || !p.dates.every((d, i) => shows(items[i], d))) return unplaceSnooze(menu);
+    const zone = () => { const q = snoozeListProps(menu) || p; const d = q.dates[0] && q.dates[0].date; return (d && d.tz) || owaZone(); };
+    const sample = p.dates[1];
+    placeSnooze(menu, items[0], items.slice(1, p.dates.length), items[1], sample.name, sample.secondaryText, zone(), (c, ev) => {
+      const when = snoozeDate(c, zone());
+      if (!when) return;
+      disarmSnooze();
+      (snoozeListProps(menu) || p).onScheduleItemClicked(when, false);
+      closeSnoozeMenu(menu, ev);
+    });
+  }
+  // The ribbon's menu, only while it acts on the message list: Outlook keeps it in the page,
+  // hidden, between uses. A message open on its own snoozes another way, so there it is
+  // left as Outlook has it.
+  const RIBBON_PRESETS = ['Ribbon-628', 'Ribbon-629', 'Ribbon-630', 'Ribbon-631'];
+  const listedRow = () => { const row = document.querySelector('[role="option"][aria-selected="true"]'); return !!(row && row.checkVisibility()); };
+  function snoozeRibbon(menu) {
+    const keep = menu.querySelector('[data-unique-id="Ribbon-627"]');
+    const tpl = menu.querySelector('[data-unique-id="Ribbon-629"]');
+    const presets = RIBBON_PRESETS.map(id => menu.querySelector(`[data-unique-id="${id}"]`)).filter(Boolean);
+    const ctx = globalThis.__satchelGlobalContext;
+    const tz = owaZone();
+    if (!keep || !tpl || !tz || !listedRow() || !ctx || typeof ctx.dispatchWithMiddleware !== 'function') return unplaceSnooze(menu);
+    const name = tpl.getAttribute('name') || '';
+    const label = tpl.getAttribute('aria-label') || '';
+    const time = label.startsWith(name + ', ') ? label.slice(name.length + 2) : '';
+    const li = b => b.closest('li') || b;
+    placeSnooze(menu, li(keep), presets.map(li), li(tpl), name, time, tz, c => {
+      const target = menu.querySelector('[data-unique-id="Ribbon-629"]');
+      const zone = owaZone();
+      const when = snoozeDate(c, zone), tomorrow = snoozeDate({ hour: 9 }, zone);
+      if (target && when && tomorrow && listedRow() && armSnooze(when, owaDay(tomorrow))) target.click();
+    });
+  }
+  function ensureSnooze() {
+    if (!cfg.snooze) return;
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      if (menu.querySelector('[data-unique-id="Ribbon-627"]')) snoozeRibbon(menu);
+      else if (menu.querySelector('[role="menuitem"]')) snoozeFlyout(menu);
+    }
+  }
+
   let agendaShown = false;
   function ensure() {
     const navBlock = document.querySelector('[data-app-section="NavigationPane"]');
@@ -3611,6 +3842,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (paneRegion && !paneRegion.hasAttribute('data-olkt-pane')) paneRegion.setAttribute('data-olkt-pane', '');
     for (const old of document.querySelectorAll('[data-olkt-pane]')) if (old !== paneRegion) old.removeAttribute('data-olkt-pane');
     ensureNavHidden();
+    ensureSnooze();
     ensureCalendar();
     ensureReading();
     ensureAgendaData();
@@ -3738,13 +3970,14 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (boundList) unbindList(boundList);
       if (acctListBound) acctListBound.removeEventListener('pointerdown', onAcctPress, true);
       clearInterval(agendaTimer);
+      disarmSnooze();
       document.querySelectorAll(`${PANE} [role="tree"]`).forEach(n => {
         n.classList.remove('olkt-tree');
         n.style.paddingBottom = ''; n.style.scrollPaddingBottom = ''; n.style.removeProperty('--olkt-cover');
       });
       document.querySelectorAll(OURS).forEach(n => n.remove());
       document.querySelectorAll('[data-olkt-favs]').forEach(n => n.removeAttribute('data-olkt-favs'));
-      for (const a of ['data-olkt-pane', 'data-olkt-nav-hidden', 'data-olkt-label', 'data-olkt-tz', 'data-olkt-short', 'data-olkt-off', 'data-olkt-time', 'data-olkt-chip', 'data-olkt-open', 'data-olkt-othertab', 'data-olkt-ov', 'data-olkt-sig', 'data-olkt-merges', 'data-olkt-marked', 'data-olkt-quoted', 'data-olkt-collapsed', 'data-olkt-acct'])document.querySelectorAll(`[${a}]`).forEach(n => n.removeAttribute(a));
+      for (const a of ['data-olkt-pane', 'data-olkt-nav-hidden', 'data-olkt-label', 'data-olkt-tz', 'data-olkt-short', 'data-olkt-off', 'data-olkt-time', 'data-olkt-chip', 'data-olkt-open', 'data-olkt-othertab', 'data-olkt-ov', 'data-olkt-sig', 'data-olkt-merges', 'data-olkt-marked', 'data-olkt-quoted', 'data-olkt-collapsed', 'data-olkt-acct', 'data-olkt-snz-hide'])document.querySelectorAll(`[${a}]`).forEach(n => n.removeAttribute(a));
       delete window.__olkt;
       store.stop();
       if (full) session.stop();
@@ -3971,6 +4204,7 @@ void BuildScript() {
     AddBool(json, L"blockedContentChip");
     AddString(json, L"readingWidth");
     AddBool(json, L"hideRibbonGroupLabels");
+    AddBool(json, L"snoozeChoices");
     AddBool(json, L"printCompactHeader");
     AddString(json, L"printFit");
     AddBool(json, L"printKeepChartsWhole");
