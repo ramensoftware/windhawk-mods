@@ -3843,7 +3843,8 @@ static void UpdateThumbnailAnimations();
 static void UpdateDockThumbnailDwm();
 static void UpdateDockPreviewForSelection();
 static void FinishAnimations();
-static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget = nullptr);
+static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget = nullptr,
+                               HWND cancelForeground = nullptr);
 static void RunDeferredExitActivation();
 static void UpdateHoverFromCursor(bool allowAnimation = true);
 static void UpdateHoverAtPoint(HWND hWnd, int x, int y, bool allowAnimation = true);
@@ -17793,7 +17794,8 @@ static void ShowDesktop() {
     s_touchpadCommitActivation = false;
 }
 
-static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget) {
+static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget,
+                               HWND cancelForeground) {
     if ((!g_isVisible && !g_isPendingShow) || g_animExitActive) return;
     if (g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size() &&
         g_windows[g_selectedIndex].isGroupBackItem) {
@@ -17851,6 +17853,12 @@ static void StartExitAnimation(bool activateSelectedWindow, HWND rapidTarget) {
         if (activateSelectedWindow) {
             if (activateDesktop) ShowDesktop();
             else ActivateExitedWindow(hTarget, restoreWindows);
+        } else if (cancelForeground && IsWindowVisible(cancelForeground) &&
+                   !IsIconic(cancelForeground) &&
+                   IsSwitcherWindow(GetForegroundWindow())) {
+            // Hand focus back before hiding, as the animated Escape path does.
+            // Hiding first can leave the cancelled selection armed until Alt-up.
+            SetForegroundWindow(cancelForeground);
         }
         HideSwitcher();
         return;
@@ -22454,7 +22462,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                     // foreground off the closing switcher anymore. Hand it back
                     // to the window the session started from.
                     HWND hSource = s_switchAnimationSource;
-                    StartExitAnimation(false);
+                    StartExitAnimation(false, nullptr, hSource);
                     if (hSource && IsWindow(hSource) && IsWindowVisible(hSource) &&
                         !IsIconic(hSource) && IsSwitcherWindow(GetForegroundWindow())) {
                         SetForegroundWindow(hSource);
