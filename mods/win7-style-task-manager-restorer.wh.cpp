@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              win7-style-task-manager-restorer
 // @name            Windows 7 Task Manager Restorer
-// @description     This mod restores the classic Windows 7 style Task Manager, downloaded from Microsoft, in place of the modern one
+// @description     This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11
 // @version         1.0.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -17,8 +17,7 @@
 
 // ==WindhawkModReadme==
 /*
-This mod opens the classic Windows 7 style Task Manager instead of the modern
-one. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
+This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
 symbol server, verifies its SHA-256 and generates the language files (`.mui`).
 No system file is modified.
 
