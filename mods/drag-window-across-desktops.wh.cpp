@@ -20,25 +20,26 @@ the title bar, move the window, then hold Ctrl and scroll. Scroll up selects
 the previous desktop; scroll down selects the next. The window follows the
 pointer if Windows ends the native move loop during a switch.
 
-The mod accepts native title-bar hits. For custom title bars that report a
-client-area hit, it also checks a narrow top caption band on captioned windows.
-That fallback becomes an active drag only after a native move loop starts or
-the window actually moves, to avoid treating ordinary tab or toolbar drags as
-window moves. This fallback needs further app-by-app testing.
+Left-button mode tracks the system move-size loop and accepts drags begun in
+the title-bar area. The event also covers resize loops, so the mod filters
+window edges and checks that the window size remains unchanged. Right- and
+middle-button modes use a separate caption hit-test and may suppress the
+matching title-bar click.
 
 Settings let you choose Ctrl, Shift, Alt, or no modifier; left, right, or
 middle drag button; vertical, horizontal, or either wheel; reverse direction;
-and switch cooldown. Right/middle drag modes are custom and may suppress the
-matching title-bar click.
+and switch cooldown.
 
-This is a separate gesture from Virtual Desktop Helper and WinPager: those
-mods provide hotkeys or a desktop pager for moving windows; this mod adds the
-mouse wheel while a title-bar move is active.
+Virtual Desktop Helper offers hotkeys for moving windows between desktops,
+while WinPager offers hotkeys and a desktop pager. This mod adds a distinct
+mouse-wheel gesture during a title-bar drag, so users can choose the next
+desktop without first releasing and refocusing the window. That interaction
+would need extra drag-state and wheel-hook behavior in those existing mods.
 
 **Experimental:** moving and switching windows uses undocumented Windows
 virtual-desktop COM interfaces. It runs as a Windhawk tool process to keep the
-mouse hook and COM calls outside Explorer. Desktop switching is enabled only on builds 26100 through 26999; this is not a
-guarantee of compatibility across that range.
+mouse hook code outside Explorer. Desktop switching is enabled only on builds
+26100 through 26999; this is not a guarantee of compatibility across that range.
 It has been exercised on build 26300.10248. An earlier test coincided with an
 Explorer crash in the Windows desktop switcher module; the exact cause was not
 established. Keep work saved and disable the mod if Explorer becomes unstable.
@@ -70,7 +71,7 @@ established. Keep work saved and disable the mod if Explorer becomes unstable.
   $name: Reverse wheel direction
 - ThrottleMs: 750
   $name: Desktop switch cooldown (ms)
-  $description: Values are clamped to 750ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“2500 ms.
+  $description: Values are clamped to 750-2500 ms.
 */
 // ==/WindhawkModSettings==
 
@@ -146,6 +147,8 @@ bool g_hookInstalled = false;
 HHOOK g_mouseHook = nullptr;
 HWINEVENTHOOK g_moveSizeHook = nullptr;
 std::atomic<HWND> g_nativeMoveWindow{nullptr};
+LONG g_nativeMoveStartWidth = 0;
+LONG g_nativeMoveStartHeight = 0;
 
 // COM pointers are created and used only on the action thread.
 IServiceProvider* g_serviceProvider = nullptr;
@@ -156,12 +159,10 @@ IApplicationViewCollection* g_viewCollection = nullptr;
 bool g_dragCandidate = false;
 bool g_dragActive = false;
 bool g_customDrag = false;
-bool g_customCaptionCandidate = false;
 bool g_fallbackActive = false;
 HWND g_dragWindow = nullptr;
 POINT g_dragStartPoint{};
 POINT g_windowOffset{};
-RECT g_dragStartRect{};
 int g_wheelAccumulator = 0;
 ULONGLONG g_lastQueuedSwitch = 0;
 std::atomic<HWND> g_fallbackRequestedWindow{nullptr};
@@ -422,6 +423,14 @@ bool IsConfiguredButtonDown() {
     int key = g_dragButton == DragButton::Left ? VK_LBUTTON
             : g_dragButton == DragButton::Right ? VK_RBUTTON
                                                 : VK_MBUTTON;
+    if (g_dragButton == DragButton::Left && GetSystemMetrics(SM_SWAPBUTTON)) {
+        key = VK_RBUTTON;
+    }
+    return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
+bool IsPrimaryMouseButtonDown() {
+    int key = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
@@ -458,19 +467,12 @@ bool IsCustomCaptionBandPoint(HWND hwnd, POINT point) {
            point.x >= rect.left && point.x < rect.right;
 }
 
-bool DragWindowHasMoved(HWND hwnd) {
-    RECT rect{};
-    return GetWindowRect(hwnd, &rect) &&
-           (rect.left != g_dragStartRect.left || rect.top != g_dragStartRect.top);
-}
-
 void ResetDrag() {
     if (g_dragActive) Wh_Log(L"Title-bar drag ended");
     HWND oldWindow = g_dragWindow;
     g_dragCandidate = false;
     g_dragActive = false;
     g_customDrag = false;
-    g_customCaptionCandidate = false;
     g_fallbackActive = false;
     g_dragWindow = nullptr;
     g_wheelAccumulator = 0;
@@ -479,17 +481,14 @@ void ResetDrag() {
     }
 }
 
-void BeginDragCandidate(HWND hwnd, POINT point, bool custom,
-                        bool customCaptionCandidate) {
+void BeginDragCandidate(HWND hwnd, POINT point, bool custom) {
     RECT rect{};
     if (!GetWindowRect(hwnd, &rect)) return;
     g_dragCandidate = true;
     g_dragActive = false;
     g_customDrag = custom;
-    g_customCaptionCandidate = customCaptionCandidate;
     g_fallbackActive = false;
     g_dragWindow = hwnd;
-    g_dragStartRect = rect;
     g_dragStartPoint = point;
     g_windowOffset.x = point.x - rect.left;
     g_windowOffset.y = point.y - rect.top;
@@ -547,26 +546,21 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
         ((wParam == WM_RBUTTONDOWN && rightSelected) ||
          (wParam == WM_MBUTTONDOWN && middleSelected))) {
         HWND captionWindow = nullptr;
-        bool modifierDown = true;
         bool captionHit = IsCaptionPoint(point, &captionWindow);
-        bool customCaptionCandidate = false;
         if (!captionHit) {
             HWND hit = WindowFromPoint(point);
             HWND root = hit ? GetAncestor(hit, GA_ROOTOWNER) : nullptr;
             if (root && IsWindowVisible(root) && IsCustomCaptionBandPoint(root, point)) {
                 captionWindow = root;
-                customCaptionCandidate = true;
             }
         }
-        Wh_Log(L"Drag-button down; modifier=%d, captionHit=%d, customCaptionBand=%d",
-                     modifierDown, captionHit, customCaptionCandidate);
-        if (captionWindow && (leftSelected || modifierDown)) {
-            bool custom = !leftSelected;
-            if (custom && IsZoomed(captionWindow)) {
+        Wh_Log(L"Drag-button down; captionHit=%d", captionHit);
+        if (captionWindow) {
+            const bool custom = true;
+            if (IsZoomed(captionWindow)) {
                 Wh_Log(L"Custom right/middle drag ignored for maximized window");
             } else {
-                BeginDragCandidate(captionWindow, point, custom,
-                                   customCaptionCandidate);
+                BeginDragCandidate(captionWindow, point, custom);
                 swallowCustomButton = custom;
             }
         }
@@ -587,7 +581,9 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
         HWND nativeWindow = g_nativeMoveWindow.load(std::memory_order_acquire);
         if (nativeWindow && IsWindow(nativeWindow) && !g_dragActive) {
             RECT rect{};
-            if (GetWindowRect(nativeWindow, &rect)) {
+            if (GetWindowRect(nativeWindow, &rect) &&
+                rect.right - rect.left == g_nativeMoveStartWidth &&
+                rect.bottom - rect.top == g_nativeMoveStartHeight) {
                 g_dragWindow = nativeWindow;
                 g_windowOffset = {point.x - rect.left, point.y - rect.top};
                 g_dragActive = true;
@@ -654,11 +650,17 @@ void CALLBACK MoveSizeEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idOb
         RECT rect{};
         POINT cursor{};
         if (!GetWindowRect(hwnd, &rect) || !GetCursorPos(&cursor)) return;
-        const int edgeX = std::max(GetSystemMetrics(SM_CXSIZEFRAME), 1);
-        const int edgeY = std::max(GetSystemMetrics(SM_CYSIZEFRAME), 1);
-        if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000) ||
+        const int edgeX = std::max(GetSystemMetrics(SM_CXSIZEFRAME) +
+                                   GetSystemMetrics(SM_CXPADDEDBORDER), 1);
+        const int edgeY = std::max(GetSystemMetrics(SM_CYSIZEFRAME) +
+                                   GetSystemMetrics(SM_CXPADDEDBORDER), 1);
+        const int captionHeight = GetSystemMetrics(SM_CYCAPTION) + edgeY;
+        if (!IsPrimaryMouseButtonDown() ||
             cursor.x < rect.left + edgeX || cursor.x >= rect.right - edgeX ||
-            cursor.y < rect.top + edgeY) return;
+            cursor.y < rect.top + edgeY || cursor.y >= rect.top + captionHeight ||
+            cursor.y >= rect.bottom - edgeY) return;
+        g_nativeMoveStartWidth = rect.right - rect.left;
+        g_nativeMoveStartHeight = rect.bottom - rect.top;
         g_nativeMoveWindow.store(hwnd, std::memory_order_release);
     } else if (event == EVENT_SYSTEM_MOVESIZEEND) {
         HWND expected = hwnd;
@@ -733,6 +735,12 @@ void StopThread(HANDLE* thread, DWORD threadId) {
 
 BOOL WhTool_ModInit() {
     LoadSettings();
+
+    DWORD build = GetWindowsBuild();
+    if (build < 26100 || build >= 27000) {
+        Wh_Log(L"Unsupported Windows build %lu; supported range is 26100-26999", build);
+        return FALSE;
+    }
 
     g_actionReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_hookReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
