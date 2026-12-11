@@ -7,7 +7,7 @@
 // @github          https://github.com/Asteski
 // @include         windhawk.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -ladvapi32 -luser32 -lgdi32
+// @compilerOptions -ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -27,6 +27,12 @@ moving from the page onto tabs or toolbars cancels any remaining glide.
 Browser tabs/toolbars are detected only when Chromium exposes page bounds.
 If those bounds are unavailable, browser smoothing stays enabled, but the
 tab/toolbar wheel-action bypass cannot be applied reliably.
+
+WinMac Dock is excluded automatically. Glide also checks its visible window
+regions, including popups and the separate dock surface, and cancels pending
+replay there so window-switching, volume and other wheel actions receive the
+original notches. Dock windows are discovered at startup and once per second;
+their current bounds and custom regions are checked for each wheel event.
 
 Choose a Feel preset. Fine-tuning values of -1 inherit that preset; restore all
 fine-tuning values to -1 to reset. Distance and acceleration use percentages
@@ -317,7 +323,8 @@ bool PrefixMatch(const std::wstring& process, std::wstring pattern) {
 #include <windows.h>
 #include <dwmapi.h>
 #include <tlhelp32.h>
-#include <windhawk_tool_mod.h>
+#include <shellapi.h>
+#include <windhawk_api.h>
 #include <atomic>
 #include <mutex>
 #include <unordered_map>
@@ -345,6 +352,7 @@ bool g_hookReady=false;
 constexpr UINT kPolicy=WM_APP+10, kReload=WM_APP+11;
 DWORD g_integrity=0;
 const auto kBuiltIn=Glide::Split(
+    L"WinMac.Dock.exe;"
     L"explorer.exe;Notepad.exe;SystemSettings.exe;ApplicationFrameHost.exe;CalculatorApp.exe;Photos.exe;WinStore.App.exe;"
     L"reaper.exe;java.exe;LeagueOfLegends.exe;VALORANT.exe;VALORANT-Win64-Shipping.exe;csgo.exe;cs2.exe;"
     L"dota2.exe;r5apex.exe;RainbowSix.exe;FortniteClient-Win64-Shipping.exe;TslGame.exe;GTA5.exe;RDR2.exe;"
@@ -432,6 +440,61 @@ HWND WindowAt(POINT pt) {
     HWND root=GetAncestor(leaf,GA_ROOTOWNER);
     return root?root:leaf;
 }
+
+struct DockWindowRef { HWND window; DWORD pid; };
+std::mutex g_dockLock;
+std::vector<DockWindowRef> g_dockWindows;
+constexpr ULONG_PTR kReplayMarker=0x474C4944;
+
+// Discovery runs outside the input callback. Keep handles, not rectangles:
+// magnification, autohide and window regions change while the pointer moves.
+void RefreshDockWindows() {
+    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    if (snapshot==INVALID_HANDLE_VALUE) return;
+    struct Search {
+        std::vector<DWORD> pids;
+        std::vector<DockWindowRef> windows;
+    } search;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    if (Process32FirstW(snapshot,&entry)) do {
+        if (!_wcsicmp(entry.szExeFile,L"WinMac.Dock.exe"))
+            search.pids.push_back(entry.th32ProcessID);
+    } while (Process32NextW(snapshot,&entry));
+    CloseHandle(snapshot);
+    EnumWindows([](HWND window,LPARAM data)->BOOL {
+        auto& search=*reinterpret_cast<Search*>(data);
+        DWORD pid=0; GetWindowThreadProcessId(window,&pid);
+        if (std::find(search.pids.begin(),search.pids.end(),pid)!=search.pids.end())
+            search.windows.push_back({window,pid});
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&search));
+    std::lock_guard guard(g_dockLock);
+    g_dockWindows=std::move(search.windows);
+}
+
+bool DockWindowContains(const DockWindowRef& dock, POINT point) {
+    DWORD pid=0; GetWindowThreadProcessId(dock.window,&pid);
+    if (pid!=dock.pid || !IsWindowVisible(dock.window) || IsIconic(dock.window)) return false;
+    DWORD cloaked=0;
+    if (SUCCEEDED(DwmGetWindowAttribute(dock.window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked))) && cloaked)
+        return false;
+    RECT bounds{};
+    if (!GetWindowRect(dock.window,&bounds) || !PtInRect(&bounds,point)) return false;
+    HRGN region=CreateRectRgn(0,0,0,0);
+    if (!region) return true;
+    int kind=GetWindowRgn(dock.window,region);
+    // ERROR means no custom region. Respect shaped regions so transparent
+    // gaps around the dock do not disable scrolling in the application below.
+    bool inside=kind==ERROR || PtInRegion(region,point.x-bounds.left,point.y-bounds.top);
+    DeleteObject(region);
+    return inside;
+}
+
+bool IsDockPoint(POINT point) {
+    std::lock_guard guard(g_dockLock);
+    for (const auto& dock:g_dockWindows) if (DockWindowContains(dock,point)) return true;
+    return false;
+}
 // Preserve wheel-action compatibility from Smooth Wheel 0.2.5.
 bool IsTaskbarClass(PCWSTR name) {
     return _wcsicmp(name, L"Shell_TrayWnd") == 0 ||
@@ -505,6 +568,7 @@ bool FullscreenGame(HWND root) {
     return r.left<=m.rcMonitor.left && r.top<=m.rcMonitor.top && r.right>=m.rcMonitor.right && r.bottom>=m.rcMonitor.bottom;
 }
 bool SkipTarget(POINT pt) {
+    if (IsDockPoint(pt)) return true;
     HWND leaf=WindowFromPoint(pt), root=GetAncestor(leaf,GA_ROOT);
     if (!leaf) return true;
     if (IsWheelActionSurface(leaf,pt)) return true;
@@ -516,6 +580,13 @@ LRESULT CALLBACK MouseProc(int code,WPARAM message,LPARAM lp) {
     ++g_events;
     if (code==HC_ACTION) {
         const auto& input=*reinterpret_cast<MSLLHOOKSTRUCT*>(lp);
+        // Close the race between the animator's cursor check and SendInput.
+        // Only suppress our own replay, never physical input or another tool's.
+        if ((input.flags&LLMHF_INJECTED) && input.dwExtraInfo==kReplayMarker &&
+            (message==WM_MOUSEWHEEL || message==WM_MOUSEHWHEEL) && IsDockPoint(input.pt)) {
+            Cancel();
+            return 1;
+        }
         if (!(input.flags&LLMHF_INJECTED)) {
             if (message==WM_LBUTTONDOWN || message==WM_RBUTTONDOWN || message==WM_MBUTTONDOWN || message==WM_XBUTTONDOWN) Cancel();
             else if (message==WM_MOUSEWHEEL || message==WM_MOUSEHWHEEL) {
@@ -626,6 +697,7 @@ DWORD WINAPI MonitorThread(void*) {
     POINT previous{}; GetCursorPos(&previous);
     auto events=g_events.load(); unsigned strikes=0;
     while (WaitForSingleObject(g_stop,1000)==WAIT_TIMEOUT) {
+        RefreshDockWindows();
         Settings settings; unsigned revision;
         { std::lock_guard guard(g_lock); settings=g_settings; revision=g_settingsRevision; }
         bool paused=PauseRequired(settings);
@@ -688,7 +760,7 @@ DWORD WINAPI AnimationThread(void*) {
             std::lock_guard guard(g_lock);
             POINT pt{};
             if (!g_enabled || g_suspended || GetAsyncKeyState(VK_CONTROL)<0 ||
-                !GetCursorPos(&pt) || WindowAt(pt)!=g_target || IsWpf(WindowFromPoint(pt)) ||
+                !GetCursorPos(&pt) || IsDockPoint(pt) || WindowAt(pt)!=g_target || IsWpf(WindowFromPoint(pt)) ||
                 IsWheelActionSurface(WindowFromPoint(pt),pt)) CancelLocked();
             output=g_engine.Tick(std::clamp(dt,.00001,.05));
             active=g_engine.Active(); generation=g_generation;
@@ -700,7 +772,7 @@ DWORD WINAPI AnimationThread(void*) {
             auto& input=inputs[count++]; input.type=INPUT_MOUSE;
             input.mi.dwFlags=i?MOUSEEVENTF_HWHEEL:MOUSEEVENTF_WHEEL;
             input.mi.mouseData=static_cast<DWORD>(output[i]);
-            input.mi.dwExtraInfo=0x474C4944;
+            input.mi.dwExtraInfo=kReplayMarker;
         }
         if (count && SendInput(count,inputs,sizeof(INPUT))!=count) {
             Cancel(); g_enabled=false;
@@ -730,6 +802,7 @@ __declspec(dllexport) BOOL WhTool_ModInit() {
     if (!Integrity(GetCurrentProcess(),g_integrity)) return FALSE;
     g_settings=ReadSettings(); g_engine=Glide::Engine(g_settings.params);
     g_suspended=PauseRequired(g_settings);
+    RefreshDockWindows();
     g_stop=CreateEventW(nullptr,TRUE,FALSE,nullptr);
     g_wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     g_ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
@@ -753,5 +826,176 @@ __declspec(dllexport) void WhTool_ModSettingsChanged() {
         g_engine=Glide::Engine(g_settings.params); g_suspended=paused;
     }
     PostThreadMessageW(g_hookThreadId,kReload,0,0);
+}
+// Standalone tool host for stable Windhawk and repository CI. Keep this inline:
+// windhawk_tool_mod.h is only available in newer compiler installations.
+// Based on Windhawk's official stable-release tool-mod implementation:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        if (!Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr)) {
+            WhTool_ModUninit();
+            ExitProcess(1);
+        }
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
 #endif // GLIDE_ENGINE_TEST
