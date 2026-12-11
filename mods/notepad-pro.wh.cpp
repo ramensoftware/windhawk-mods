@@ -18654,10 +18654,6 @@ static void LoadSyntaxColors() {
         bool lightSet = ParseHexColor(lightValue.get(), lightColor);
         g_synLight[i] = lightSet ? lightColor : kSynLightDefaults[i];
     }
-    for (int i = 0; i < kcCount; i++) {
-        g_synDark[i] = 0xFFFFFF;
-        g_synLight[i] = 0x000000;
-    }
 }
 
 static void LoadSettings() {
