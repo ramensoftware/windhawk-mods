@@ -16582,7 +16582,7 @@ using XamlFlyoutItems = winrt::Windows::Foundation::Collections::IVector<mux::Co
 struct XamlMenuState {
     struct ItemTap {
         ULONGLONG closedAt = 0;
-        bool hooked = false;
+        mux::Controls::Primitives::FlyoutBase::Closed_revoker closed;
     };
     ItemTap tap[2];
 
@@ -16763,12 +16763,12 @@ static void HookXamlItem(mux::Controls::MenuBarItem const& item, HWND top, bool 
             if (!fly) return;
             auto* ms = MenuOf(top);
             if (!ms) return;
-            if (!ms->tap[slot].hooked) {
-                ms->tap[slot].hooked = true;
+            if (!ms->tap[slot].closed) {
                 try {
-                    fly.Closed([top, slot](auto&&, auto&&) {
-                        if (auto* m = MenuOf(top)) m->tap[slot].closedAt = GetTickCount64();
-                    });
+                    ms->tap[slot].closed = fly.Closed(
+                        winrt::auto_revoke, [top, slot](auto&&, auto&&) {
+                            if (auto* m = MenuOf(top)) m->tap[slot].closedAt = GetTickCount64();
+                        });
                 } catch (...) {
                 }
             }
