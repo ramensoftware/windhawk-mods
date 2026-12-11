@@ -6,7 +6,6 @@
 // @author          Satyamkush901
 // @github          https://github.com/Satyamkush901
 // @include         windhawk.exe
-// @architecture     x86-64
 // @compilerOptions -lole32 -luuid -lshell32
 // @license         MIT
 // ==/WindhawkMod==
@@ -71,7 +70,7 @@ established. Keep work saved and disable the mod if Explorer becomes unstable.
   $name: Reverse wheel direction
 - ThrottleMs: 750
   $name: Desktop switch cooldown (ms)
-  $description: Values are clamped to 750ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ2500 ms.
+  $description: Values are clamped to 750ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“2500 ms.
 */
 // ==/WindhawkModSettings==
 
