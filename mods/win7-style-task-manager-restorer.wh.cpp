@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              win7-style-task-manager-restorer
 // @name            Windows 7 Task Manager Restorer
-// @description     This mod restores the classic Windows 7 style Task Manager, downloaded from Microsoft, in place of the modern one
+// @description     This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11
 // @version         1.0.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -12,13 +12,13 @@
 // @include         powershell.exe
 // @include         taskmgr.exe
 // @architecture    x86-64
-// @compilerOptions -lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32
+// @compilerOptions -lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32 -lgdi32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-This mod opens the classic Windows 7 style Task Manager instead of the modern
-one. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
+This mod opens the classic Windows 7 Task Manager instead of the modern
+one on Windows 10 and Windows 11. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
 symbol server, verifies its SHA-256 and generates the language files (`.mui`).
 No system file is modified.
 
@@ -2817,6 +2817,221 @@ static void InstallXpStyle() {
                                        &TrackPopupMenuEx_Original);
 }
 
+// ---- Localized Applications-page layout (classic process only) ----
+// Layout regression evidence: workflow run 48844399001, tested revision
+// 780e79714b1ea3e7c88d4ac5ea771a42f54b04e0 (before the tracking-allocation
+// ordering safeguard below; allocation-failure injection is not claimed).
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48844399001
+// Server 2022/2025, normal and XP: actual Task Manager navigation and two live
+// layout checks passed per job. The live test narrowed a button deliberately,
+// verified the registered page subclass restored its width, and verified that
+// the row remained in bounds without overlaps after resizing the main window.
+// Native Italian Applications-dialog fixture: 27/27 checks per job, covering
+// full button-caption widths + padding, non-overlap, status text + padding,
+// both columns inside the viewport, and responsiveness at 96/144/192 font
+// scales. These are simulated font scales, not actual monitor-DPI transitions.
+// The fixture is NOT a separately localized full Task Manager session.
+// All four builds: zero reported warnings; no session crash/hang events.
+// Follow-up safeguard: tracking allocation precedes subclass installation so
+// exceptions cannot leave an installed callback untracked during mod unload.
+// Keep MUI bytes deterministic: measure controls at runtime, using their real
+// fonts, rather than embedding machine/DPI-dependent metrics in generated MUI.
+// https://learn.microsoft.com/windows/win32/controls/bcm-getidealsize
+// https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-mapdialogrect
+// https://learn.microsoft.com/windows/win32/controls/lvm-getstringwidth
+// https://learn.microsoft.com/windows/win32/api/commctrl/nf-commctrl-setwindowsubclass
+static std::atomic<bool> g_layoutUnloading{false};
+static std::mutex g_layoutWindowsLock;
+static std::map<HWND, bool> g_layoutWindows; // true: Applications page; false: root
+static LONG g_layoutMinWidth;
+static UINT g_layoutMessage;
+static thread_local bool g_layoutBusy;
+
+static int ControlTextWidth(HWND control) {
+    WCHAR text[512]{};
+    GetWindowTextW(control, text, ARRAYSIZE(text));
+    HDC dc = GetDC(control);
+    if (!dc) return 0;
+    HFONT font = reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0));
+    HGDIOBJ previous = font ? SelectObject(dc, font) : nullptr;
+    RECT measured{};
+    DrawTextW(dc, text, -1, &measured, DT_CALCRECT | DT_SINGLELINE);
+    if (previous && previous != HGDI_ERROR) SelectObject(dc, previous);
+    ReleaseDC(control, dc);
+    return measured.right - measured.left;
+}
+
+static void FitApplicationsPage(HWND page) {
+    if (g_layoutUnloading || g_layoutBusy) return;
+    g_layoutBusy = true;
+    struct BusyReset { ~BusyReset() { g_layoutBusy = false; } } busyReset;
+    const int ids[] = {0x41a, 0x418, 0x9c41};
+    HWND buttons[3]{};
+    RECT positions[3]{};
+    RECT units{0, 0, 12, 4}, client{};
+    if (!MapDialogRect(page, &units) || !GetClientRect(page, &client)) return;
+    int gap = units.right / 3;
+    if (gap < 1) gap = 1;
+    int width = 0;
+    for (int i = 0; i < 3; ++i) {
+        buttons[i] = GetDlgItem(page, ids[i]);
+        if (!buttons[i] || !GetWindowRect(buttons[i], &positions[i])) return;
+        MapWindowPoints(HWND_DESKTOP, page, reinterpret_cast<POINT*>(&positions[i]), 2);
+        SIZE ideal{};  // zero requests unconstrained width and height
+        const bool hasIdeal = SendMessageW(buttons[i], BCM_GETIDEALSIZE, 0,
+                                            reinterpret_cast<LPARAM>(&ideal)) != 0;
+        int needed = ControlTextWidth(buttons[i]) + units.right;
+        if (hasIdeal && ideal.cx > needed) needed = ideal.cx;
+        if (positions[i].right - positions[i].left > needed)
+            needed = positions[i].right - positions[i].left;
+        if (needed > width) width = needed;
+    }
+    const int rowWidth = 3 * width + 2 * gap;
+    HWND root = GetAncestor(page, GA_ROOT);
+    RECT outer{};
+    if (!root || !GetWindowRect(root, &outer)) return;
+    const LONG required = outer.right - outer.left + rowWidth + 2 * gap - client.right;
+    InterlockedExchange(&g_layoutMinWidth, required);
+    if (rowWidth + 2 * gap > client.right) {
+        MONITORINFO monitor{sizeof(monitor)};
+        if (GetMonitorInfoW(MonitorFromWindow(root, MONITOR_DEFAULTTONEAREST), &monitor) &&
+            required <= monitor.rcWork.right - monitor.rcWork.left) {
+            SetWindowPos(root, nullptr, 0, 0, required, outer.bottom - outer.top,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            // The nested resize notification was suppressed by the guard.
+            PostMessageW(page, g_layoutMessage, 0, 0);
+        }
+        return;
+    }
+    int x = client.right - gap - rowWidth;
+    for (int i = 0; i < 3; ++i) {
+        if (positions[i].left != x || positions[i].right - positions[i].left != width)
+            SetWindowPos(buttons[i], nullptr, x, positions[i].top, width,
+                         positions[i].bottom - positions[i].top, SWP_NOZORDER | SWP_NOACTIVATE);
+        x += width + gap;
+    }
+    HWND list = GetDlgItem(page, 0x41d);
+    if (!list || Header_GetItemCount(ListView_GetHeader(list)) != 2) return;
+    // LVM_GETSTRINGWIDTH excludes the padding required by the column: add it.
+    int statusWidth = 0;
+    const auto measure = [&](const wchar_t* text) {
+        const int value = static_cast<int>(SendMessageW(list, LVM_GETSTRINGWIDTHW, 0,
+                                                        reinterpret_cast<LPARAM>(text)));
+        if (value > statusWidth) statusWidth = value;
+    };
+    WCHAR header[256]{};
+    LVCOLUMNW column{};
+    column.mask = LVCF_TEXT; column.pszText = header; column.cchTextMax = ARRAYSIZE(header);
+    if (SendMessageW(list, LVM_GETCOLUMNW, 1, reinterpret_cast<LPARAM>(&column))) measure(header);
+    LANGID id = 0;
+    int lang = -1;
+    WCHAR locale[LOCALE_NAME_MAX_LENGTH]{};
+    UserMuiLocale(id, lang, locale);
+    for (const char16_t* caption : {u"Running", u"Not Responding"}) {
+        const auto translated = Tr(caption, lang);
+        measure(reinterpret_cast<const wchar_t*>(translated.c_str()));
+    }
+    // Also account for the actual displayed status strings, including a UI
+    // language selected independently of the user's default language.
+    const int count = ListView_GetItemCount(list);
+    for (int row = 0; row < count && row < 64; ++row) {
+        WCHAR value[256]{};
+        LVITEMW item{}; item.iSubItem = 1; item.pszText = value; item.cchTextMax = ARRAYSIZE(value);
+        SendMessageW(list, LVM_GETITEMTEXTW, row, reinterpret_cast<LPARAM>(&item));
+        measure(value);
+    }
+    statusWidth += units.right;
+    const int current = ListView_GetColumnWidth(list, 1);
+    RECT listClient{};
+    if (GetClientRect(list, &listClient) && statusWidth < listClient.right / 2) {
+        if (statusWidth < current) statusWidth = current;
+        if (statusWidth < listClient.right) {
+            if (current != statusWidth) ListView_SetColumnWidth(list, 1, statusWidth);
+            // The page is initially created larger and then resized by Task
+            // Manager. Refit the name column even if Status already fits, or
+            // its cached initial width can push Status outside the viewport.
+            const int nameWidth = listClient.right - statusWidth;
+            if (ListView_GetColumnWidth(list, 0) != nameWidth)
+                ListView_SetColumnWidth(list, 0, nameWidth);
+        }
+    }
+}
+
+static LRESULT CALLBACK TranslationLayoutSubclass(HWND hwnd, UINT msg, WPARAM wp,
+                                                   LPARAM lp, DWORD_PTR isPage) {
+    // Do not call DefSubclassProc twice if our own optional layout work fails.
+    const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    try {
+        if (msg == WM_NCDESTROY) {
+            std::lock_guard<std::mutex> lock(g_layoutWindowsLock);
+            g_layoutWindows.erase(hwnd);
+        } else if (!g_layoutUnloading) {
+            if (!isPage && msg == WM_GETMINMAXINFO && lp) {
+                auto* info = reinterpret_cast<MINMAXINFO*>(lp);
+                const LONG needed = InterlockedCompareExchange(&g_layoutMinWidth, 0, 0);
+                if (needed > info->ptMinTrackSize.x) info->ptMinTrackSize.x = needed;
+            } else if (isPage && (msg == WM_SIZE || msg == WM_SHOWWINDOW ||
+                                  msg == WM_SETFONT || msg == WM_DPICHANGED_AFTERPARENT ||
+                                  msg == WM_THEMECHANGED || msg == g_layoutMessage)) {
+                FitApplicationsPage(hwnd);
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"[Taskmgr][LAYOUT] Optional localized layout failed; native dialog remains active");
+    }
+    return result;
+}
+
+using CreateDialogParamW_t = decltype(&CreateDialogParamW);
+static CreateDialogParamW_t CreateDialogParamW_Original;
+static HWND WINAPI CreateDialogParamW_Hook(HINSTANCE instance, LPCWSTR resource,
+                                          HWND parent, DLGPROC procedure, LPARAM parameter) {
+    HWND window = CreateDialogParamW_Original(instance, resource, parent, procedure, parameter);
+    if (!window || !IS_INTRESOURCE(resource) || reinterpret_cast<ULONG_PTR>(resource) != 112 ||
+        g_layoutUnloading) return window;
+    try {
+        if (!GetDlgItem(window, 0x41d) || !GetDlgItem(window, 0x9c41)) return window;
+        {
+            // The creation hook runs on the window's GUI thread. The Windhawk
+            // wrapper also allows safe cross-thread removal during mod unload.
+            std::lock_guard<std::mutex> lock(g_layoutWindowsLock);
+            if (g_layoutUnloading) return window;
+            for (const auto& entry : {std::pair<HWND, bool>{GetAncestor(window, GA_ROOT), false},
+                                       std::pair<HWND, bool>{window, true}}) {
+                if (!entry.first) continue;
+                // Allocate tracking before installing a callback: an allocation
+                // failure must not leave an untracked subclass during unload.
+                auto inserted = g_layoutWindows.emplace(entry.first, entry.second);
+                if (inserted.second && !WindhawkUtils::SetWindowSubclassFromAnyThread(
+                        entry.first, TranslationLayoutSubclass, entry.second))
+                    g_layoutWindows.erase(inserted.first);
+            }
+        }
+        FitApplicationsPage(window);
+        PostMessageW(window, g_layoutMessage, 0, 0);
+    } catch (...) {
+        Wh_Log(L"[Taskmgr][LAYOUT] Optional dialog adaptation failed; keeping native dialog");
+    }
+    return window;
+}
+
+static void InstallTranslationLayout() {
+    g_layoutMessage = RegisterWindowMessageW(L"Windhawk_TaskmgrTranslationLayout_v1");
+    if (!g_layoutMessage || !WindhawkUtils::SetFunctionHook(
+            CreateDialogParamW, CreateDialogParamW_Hook, &CreateDialogParamW_Original))
+        Wh_Log(L"[Taskmgr][LAYOUT] Could not install optional Applications-page layout hook");
+}
+static void RemoveTranslationLayout() {
+    g_layoutUnloading = true;
+    std::map<HWND, bool> windows;
+    {
+        std::lock_guard<std::mutex> lock(g_layoutWindowsLock);
+        windows.swap(g_layoutWindows);
+    }
+    for (const auto& entry : windows)
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(entry.first, TranslationLayoutSubclass);
+}
+
 // Closes classic instances (they would otherwise take over the single instance).
 static void CloseClassic() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -2919,6 +3134,7 @@ BOOL Wh_ModInit() {
         Wh_Log(L"[Taskmgr][INSTANCE] kind=%s pid=%lu path=%s",
                ours ? L"mod-classic" : L"non-mod-taskmgr", GetCurrentProcessId(), self);
         if (!ours) return FALSE;
+        InstallTranslationLayout();
         if (Wh_GetIntSetting(L"xpStyle")) InstallXpStyle();
         return TRUE;
     }
@@ -2957,6 +3173,7 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
+    RemoveTranslationLayout();
     StopHotkey();
     if (g_stop) SetEvent(g_stop);
     if (g_downloadThread) {
