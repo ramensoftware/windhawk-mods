@@ -6,7 +6,6 @@
 // @author          Asteski
 // @github          https://github.com/Asteski
 // @include         windhawk.exe
-// @architecture    x86-64
 // @compilerOptions -ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32
 // ==/WindhawkMod==
 
@@ -167,164 +166,235 @@ Licensed under [Apache 2.0](https://github.com/Tech-Savant20/glide/blob/6b7a54b3
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cwctype>
 #include <string>
 #include <vector>
-#include <cwctype>
 
 // Apache-2.0: translated from glide-engine/src/{lib,presets}.rs.
 namespace Glide {
 struct Params {
-    double step=120, ease=12, rollGap=.4, firstGap=.2;
-    bool momentum=true;
-    double friction=-std::log(.998)*1000, flickGap=.045;
-    unsigned flickNotches=3;
-    double acceleration=2, accelerationWindow=.12, maxSpeed=4800, stopSpeed=20;
+    double step = 120, ease = 12, rollGap = .4, firstGap = .2;
+    bool momentum = true;
+    double friction = -std::log(.998) * 1000, flickGap = .045;
+    unsigned flickNotches = 3;
+    double acceleration = 2, accelerationWindow = .12, maxSpeed = 4800,
+           stopSpeed = 20;
 };
 Params Preset(int index) {
     Params p;
-    if (index==1) {
-        p.ease=9; p.rollGap=.45; p.flickGap=.06; p.flickNotches=2;
-        p.acceleration=3; p.accelerationWindow=.15; p.maxSpeed=6000;
-    } else if (index==2) {
-        p.ease=18; p.rollGap=.35; p.firstGap=.18; p.momentum=false;
-        p.acceleration=.5; p.accelerationWindow=.1;
-    } else if (index==3) {
-        p.ease=24; p.rollGap=.3; p.firstGap=.15;
-        p.friction=-std::log(.99)*1000; p.flickGap=.04;
-        p.acceleration=1.5; p.accelerationWindow=.1; p.maxSpeed=6000; p.stopSpeed=30;
+    if (index == 1) {
+        p.ease = 9;
+        p.rollGap = .45;
+        p.flickGap = .06;
+        p.flickNotches = 2;
+        p.acceleration = 3;
+        p.accelerationWindow = .15;
+        p.maxSpeed = 6000;
+    } else if (index == 2) {
+        p.ease = 18;
+        p.rollGap = .35;
+        p.firstGap = .18;
+        p.momentum = false;
+        p.acceleration = .5;
+        p.accelerationWindow = .1;
+    } else if (index == 3) {
+        p.ease = 24;
+        p.rollGap = .3;
+        p.firstGap = .15;
+        p.friction = -std::log(.99) * 1000;
+        p.flickGap = .04;
+        p.acceleration = 1.5;
+        p.accelerationWindow = .1;
+        p.maxSpeed = 6000;
+        p.stopSpeed = 30;
     }
     return p;
 }
-double Sign(double x) { return std::copysign(1.0,x); }
+double Sign(double x) {
+    return std::copysign(1.0, x);
+}
 struct Axis {
-    enum Phase { Idle, Rolling, Gliding } phase=Idle;
-    double owed=0, velocity=0, finger=0, since=0, carry=0, last=0, gap=0;
-    unsigned burst=0;
-    bool hasLast=false, coast=false, measured=false;
+    enum Phase { Idle, Rolling, Gliding } phase = Idle;
+    double owed = 0, velocity = 0, finger = 0, since = 0, carry = 0, last = 0,
+           gap = 0;
+    unsigned burst = 0;
+    bool hasLast = false, coast = false, measured = false;
     void Halt() {
-        double t=last; bool valid=hasLast;
-        *this=Axis{}; last=t; hasLast=valid;
+        double t = last;
+        bool valid = hasLast;
+        *this = Axis{};
+        last = t;
+        hasLast = valid;
     }
     double Cruise(double target, double dt) {
-        velocity+=(target-velocity)*(1-std::exp(-dt/.03));
-        double travel=velocity*dt;
-        if (std::abs(travel)>std::abs(owed) || Sign(travel)!=Sign(owed)) travel=owed;
-        owed-=travel;
+        velocity += (target - velocity) * (1 - std::exp(-dt / .03));
+        double travel = velocity * dt;
+        if (std::abs(travel) > std::abs(owed) || Sign(travel) != Sign(owed))
+            travel = owed;
+        owed -= travel;
         return travel;
     }
     double Advance(double dt, const Params& p) {
-        since+=dt;
-        double dir=Sign(owed);
-        if (phase==Rolling) {
-            double due=1.25*gap-since;
-            if (due>0) return Cruise(std::clamp(owed/(due+1/p.ease),-p.maxSpeed,p.maxSpeed),dt);
+        since += dt;
+        double dir = Sign(owed);
+        if (phase == Rolling) {
+            double due = 1.25 * gap - since;
+            if (due > 0)
+                return Cruise(std::clamp(owed / (due + 1 / p.ease), -p.maxSpeed,
+                                         p.maxSpeed),
+                              dt);
             if (coast) {
-                double speed=std::max(std::abs(velocity),std::abs(finger));
-                velocity=dir*speed; owed=dir*std::max(std::abs(owed),speed/p.friction);
+                double speed = std::max(std::abs(velocity), std::abs(finger));
+                velocity = dir * speed;
+                owed = dir * std::max(std::abs(owed), speed / p.friction);
             }
-            phase=Gliding;
+            phase = Gliding;
         }
-        double settle=coast?p.friction:p.ease;
-        if (Sign(velocity)!=dir || velocity==0)
-            velocity=std::clamp(owed*settle,-p.maxSpeed,p.maxSpeed);
-        double k=std::abs(velocity/owed);
-        if (!std::isfinite(k)) { Halt(); return 0; }
-        if (k<settle*.999)
-            return Cruise(std::clamp(owed*settle,-p.maxSpeed,p.maxSpeed),dt);
-        double decay=std::exp(-k*dt), travel=velocity/k*(1-decay);
-        velocity*=decay; owed-=travel;
-        if (std::abs(velocity)<p.stopSpeed) { travel+=owed; Halt(); }
+        double settle = coast ? p.friction : p.ease;
+        if (Sign(velocity) != dir || velocity == 0)
+            velocity = std::clamp(owed * settle, -p.maxSpeed, p.maxSpeed);
+        double k = std::abs(velocity / owed);
+        if (!std::isfinite(k)) {
+            Halt();
+            return 0;
+        }
+        if (k < settle * .999)
+            return Cruise(std::clamp(owed * settle, -p.maxSpeed, p.maxSpeed),
+                          dt);
+        double decay = std::exp(-k * dt), travel = velocity / k * (1 - decay);
+        velocity *= decay;
+        owed -= travel;
+        if (std::abs(velocity) < p.stopSpeed) {
+            travel += owed;
+            Halt();
+        }
         return travel;
     }
 };
 struct Engine {
     Params p;
-    std::array<Axis,2> axes{};
+    std::array<Axis, 2> axes{};
     double usualGap;
-    explicit Engine(Params params=Params{}):p(params),usualGap(params.firstGap) {}
-    bool Active() const { return axes[0].phase!=Axis::Idle || axes[1].phase!=Axis::Idle; }
-    void Stop() { for (auto& s:axes) s.Halt(); }
+    explicit Engine(Params params = Params{})
+        : p(params), usualGap(params.firstGap) {}
+    bool Active() const {
+        return axes[0].phase != Axis::Idle || axes[1].phase != Axis::Idle;
+    }
+    void Stop() {
+        for (auto& s : axes)
+            s.Halt();
+    }
     void Notch(int axis, double notches, double now) {
-        if (!notches) return;
-        auto& s=axes[axis];
-        if (s.phase!=Axis::Idle && Sign(s.owed)!=Sign(notches)) s.Halt();
-        double gap=now-s.last;
-        bool valid=s.hasLast && gap>=0;
-        s.last=now; s.hasLast=true;
-        s.burst=valid && gap<p.flickGap ? std::min(s.burst+1,1000000u):1;
-        s.coast=p.momentum && s.burst>=p.flickNotches;
-        double boost=valid?std::clamp((p.accelerationWindow-gap)/p.accelerationWindow,0.0,1.0):0;
-        s.owed+=notches*p.step*(1+p.acceleration*boost*boost);
-        s.since=0;
-        bool measured=false;
-        if (valid && gap<p.rollGap) {
-            gap=std::max(gap,.001); measured=true;
-            if (gap>=p.flickGap) {
-                usualGap=.8*usualGap+.2*gap;
-                if (s.phase==Axis::Rolling && s.measured) gap=s.gap+.3*(gap-s.gap);
+        if (!notches)
+            return;
+        auto& s = axes[axis];
+        if (s.phase != Axis::Idle && Sign(s.owed) != Sign(notches))
+            s.Halt();
+        double gap = now - s.last;
+        bool valid = s.hasLast && gap >= 0;
+        s.last = now;
+        s.hasLast = true;
+        s.burst =
+            valid && gap < p.flickGap ? std::min(s.burst + 1, 1000000u) : 1;
+        s.coast = p.momentum && s.burst >= p.flickNotches;
+        double boost = valid ? std::clamp((p.accelerationWindow - gap) /
+                                              p.accelerationWindow,
+                                          0.0, 1.0)
+                             : 0;
+        s.owed += notches * p.step * (1 + p.acceleration * boost * boost);
+        s.since = 0;
+        bool measured = false;
+        if (valid && gap < p.rollGap) {
+            gap = std::max(gap, .001);
+            measured = true;
+            if (gap >= p.flickGap) {
+                usualGap = .8 * usualGap + .2 * gap;
+                if (s.phase == Axis::Rolling && s.measured)
+                    gap = s.gap + .3 * (gap - s.gap);
             }
         } else {
-            // Rust f64::clamp panics for inverted bounds. Keep custom flick gaps safe.
-            gap=std::clamp(usualGap,std::min(p.flickGap,p.rollGap),p.rollGap);
+            // Rust f64::clamp panics for inverted bounds. Keep custom flick
+            // gaps safe.
+            gap = std::clamp(usualGap, std::min(p.flickGap, p.rollGap),
+                             p.rollGap);
         }
-        bool idle=s.phase==Axis::Idle;
-        s.phase=Axis::Rolling; s.gap=gap; s.measured=measured;
-        s.finger=std::clamp(s.owed/(1.25*gap+1/p.ease),-p.maxSpeed,p.maxSpeed);
-        if (idle) s.velocity=s.finger;
+        bool idle = s.phase == Axis::Idle;
+        s.phase = Axis::Rolling;
+        s.gap = gap;
+        s.measured = measured;
+        s.finger = std::clamp(s.owed / (1.25 * gap + 1 / p.ease), -p.maxSpeed,
+                              p.maxSpeed);
+        if (idle)
+            s.velocity = s.finger;
     }
-    std::array<int,2> Tick(double dt) {
-        std::array<int,2> out{};
-        for (int i=0;i<2;i++) {
-            auto& s=axes[i];
-            if (s.phase==Axis::Idle) continue;
+    std::array<int, 2> Tick(double dt) {
+        std::array<int, 2> out{};
+        for (int i = 0; i < 2; i++) {
+            auto& s = axes[i];
+            if (s.phase == Axis::Idle)
+                continue;
             // Preserve carry before Advance, which may reset the axis.
-            double carry=s.carry;
-            double total=carry+s.Advance(dt,p);
-            if (s.phase==Axis::Idle) { out[i]=int(std::round(total)); s.carry=0; }
-            else { out[i]=int(std::trunc(total)); s.carry=total-out[i]; }
+            double carry = s.carry;
+            double total = carry + s.Advance(dt, p);
+            if (s.phase == Axis::Idle) {
+                out[i] = int(std::round(total));
+                s.carry = 0;
+            } else {
+                out[i] = int(std::trunc(total));
+                s.carry = total - out[i];
+            }
         }
         return out;
     }
 };
 std::wstring Lower(std::wstring s) {
-    for (auto& c:s) c=std::towlower(c);
+    for (auto& c : s)
+        c = std::towlower(c);
     return s;
 }
 std::wstring Trim(std::wstring s) {
-    auto first=s.find_first_not_of(L" \t\r\n"), last=s.find_last_not_of(L" \t\r\n");
-    return first==s.npos?L"":s.substr(first,last-first+1);
+    auto first = s.find_first_not_of(L" \t\r\n"),
+         last = s.find_last_not_of(L" \t\r\n");
+    return first == s.npos ? L"" : s.substr(first, last - first + 1);
 }
-std::vector<std::wstring> Split(const std::wstring& text, wchar_t delimiter=L';') {
+std::vector<std::wstring> Split(const std::wstring& text,
+                                wchar_t delimiter = L';') {
     std::vector<std::wstring> result;
-    size_t start=0;
+    size_t start = 0;
     do {
-        size_t end=text.find(delimiter,start);
-        auto part=Lower(Trim(text.substr(start,end==text.npos?end:end-start)));
-        if (!part.empty()) result.push_back(part);
-        if (end==text.npos) break;
-        start=end+1;
+        size_t end = text.find(delimiter, start);
+        auto part = Lower(
+            Trim(text.substr(start, end == text.npos ? end : end - start)));
+        if (!part.empty())
+            result.push_back(part);
+        if (end == text.npos)
+            break;
+        start = end + 1;
     } while (true);
     return result;
 }
 std::wstring Normalize(const std::wstring& s) {
     std::wstring out;
-    for (auto c:s) if (std::iswalnum(c)) out+=std::towlower(c);
+    for (auto c : s)
+        if (std::iswalnum(c))
+            out += std::towlower(c);
     return out;
 }
 bool PrefixMatch(const std::wstring& process, std::wstring pattern) {
-    pattern=Lower(Trim(pattern));
-    if (pattern.ends_with(L".exe")) pattern.resize(pattern.size()-4);
-    pattern=Normalize(pattern);
+    pattern = Lower(Trim(pattern));
+    if (pattern.ends_with(L".exe"))
+        pattern.resize(pattern.size() - 4);
+    pattern = Normalize(pattern);
     return !pattern.empty() && Normalize(process).starts_with(pattern);
 }
-} // namespace Glide
+}  // namespace Glide
 
 #ifndef GLIDE_ENGINE_TEST
-#include <windows.h>
 #include <dwmapi.h>
-#include <tlhelp32.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 #include <windhawk_api.h>
+#include <windows.h>
 #include <atomic>
 #include <mutex>
 #include <unordered_map>
@@ -332,167 +402,234 @@ bool PrefixMatch(const std::wstring& process, std::wstring pattern) {
 namespace {
 struct Settings {
     Glide::Params params;
-    bool natural=false, hires=false, exams=true, antiCheat=true;
+    bool natural = false, hires = false, exams = true, antiCheat = true;
     std::vector<std::wstring> excluded, examApps;
     std::wstring hotkey;
 };
 Settings g_settings;
-unsigned g_settingsRevision=0; // guarded by g_lock
+unsigned g_settingsRevision = 0;  // guarded by g_lock
 std::mutex g_lock;
 Glide::Engine g_engine;
-HWND g_target=nullptr;
+HWND g_target = nullptr;
 std::atomic<unsigned> g_generation{0};
 std::atomic<bool> g_suspended{false}, g_enabled{true}, g_animatorAlive{false};
 std::atomic<unsigned long long> g_events{0};
-HANDLE g_stop=nullptr, g_wake=nullptr, g_ready=nullptr;
-HANDLE g_hookThread=nullptr, g_animationThread=nullptr, g_monitorThread=nullptr;
-DWORD g_hookThreadId=0;
-HHOOK g_hook=nullptr;
-bool g_hookReady=false;
-constexpr UINT kPolicy=WM_APP+10, kReload=WM_APP+11;
-DWORD g_integrity=0;
-const auto kBuiltIn=Glide::Split(
+HANDLE g_stop = nullptr, g_wake = nullptr, g_ready = nullptr;
+HANDLE g_hookThread = nullptr, g_animationThread = nullptr,
+       g_monitorThread = nullptr;
+DWORD g_hookThreadId = 0;
+HHOOK g_hook = nullptr;
+bool g_hookReady = false;
+constexpr UINT kPolicy = WM_APP + 10, kReload = WM_APP + 11;
+DWORD g_integrity = 0;
+const auto kBuiltIn = Glide::Split(
     L"WinMac.Dock.exe;"
-    L"explorer.exe;Notepad.exe;SystemSettings.exe;ApplicationFrameHost.exe;CalculatorApp.exe;Photos.exe;WinStore.App.exe;"
-    L"reaper.exe;java.exe;LeagueOfLegends.exe;VALORANT.exe;VALORANT-Win64-Shipping.exe;csgo.exe;cs2.exe;"
-    L"dota2.exe;r5apex.exe;RainbowSix.exe;FortniteClient-Win64-Shipping.exe;TslGame.exe;GTA5.exe;RDR2.exe;"
-    L"eldenring.exe;Cyberpunk2077.exe;witcher3.exe;javaw.exe;Minecraft.Windows.exe;RocketLeague.exe;"
-    L"Overwatch.exe;Wow.exe;ffxiv_dx11.exe;Warframe.x64.exe;factorio.exe;Terraria.exe;StardewValley.exe;"
+    L"explorer.exe;Notepad.exe;SystemSettings.exe;ApplicationFrameHost.exe;"
+    L"CalculatorApp.exe;Photos.exe;WinStore.App.exe;"
+    L"reaper.exe;java.exe;LeagueOfLegends.exe;VALORANT.exe;VALORANT-Win64-"
+    L"Shipping.exe;csgo.exe;cs2.exe;"
+    L"dota2.exe;r5apex.exe;RainbowSix.exe;FortniteClient-Win64-Shipping.exe;"
+    L"TslGame.exe;GTA5.exe;RDR2.exe;"
+    L"eldenring.exe;Cyberpunk2077.exe;witcher3.exe;javaw.exe;Minecraft.Windows."
+    L"exe;RocketLeague.exe;"
+    L"Overwatch.exe;Wow.exe;ffxiv_dx11.exe;Warframe.x64.exe;factorio.exe;"
+    L"Terraria.exe;StardewValley.exe;"
     L"eurotrucks2.exe;amtrucks.exe;RobloxPlayerBeta.exe");
-const auto kExams=Glide::Split(L"safeexambrowser;lockdownbrowser;examplify;guardianbrowser;onvue;browserlock;inspera");
-const auto kAntiCheat=Glide::Split(L"valorantwin64shipping;leagueoflegends;easyanticheat;beservice");
+const auto kExams = Glide::Split(
+    L"safeexambrowser;lockdownbrowser;examplify;guardianbrowser;onvue;"
+    L"browserlock;inspera");
+const auto kAntiCheat = Glide::Split(
+    L"valorantwin64shipping;leagueoflegends;easyanticheat;beservice");
 
 std::wstring Setting(PCWSTR name) {
-    PCWSTR value=Wh_GetStringSetting(name);
-    std::wstring result=value?value:L"";
-    if (value) Wh_FreeStringSetting(value);
+    PCWSTR value = Wh_GetStringSetting(name);
+    std::wstring result = value ? value : L"";
+    if (value)
+        Wh_FreeStringSetting(value);
     return result;
 }
 Settings ReadSettings() {
     Settings s;
-    auto feel=Setting(L"feel");
-    s.params=Glide::Preset(feel==L"trackpad"?1:feel==L"subtle"?2:feel==L"snappy"?3:0);
-    auto tune=[](PCWSTR key,double& value,int low,int high,double factor) {
-        int n=Wh_GetIntSetting(key);
-        if (n>=0) value=std::clamp(n,low,high)*factor;
+    auto feel = Setting(L"feel");
+    s.params = Glide::Preset(feel == L"trackpad" ? 1
+                             : feel == L"subtle" ? 2
+                             : feel == L"snappy" ? 3
+                                                 : 0);
+    auto tune = [](PCWSTR key, double& value, int low, int high,
+                   double factor) {
+        int n = Wh_GetIntSetting(key);
+        if (n >= 0)
+            value = std::clamp(n, low, high) * factor;
     };
-    auto& p=s.params;
-    tune(L"tuning.distancePercent",p.step,5,1000,1.2);
-    int glide=Wh_GetIntSetting(L"tuning.glideMs");
-    if (glide>=0) p.ease=2995.732273553991/std::clamp(glide,10,5000);
-    auto momentum=Setting(L"momentum");
-    if (momentum==L"on" || momentum==L"off") p.momentum=momentum==L"on";
-    int coast=Wh_GetIntSetting(L"tuning.coastMs");
-    if (coast>=0) p.friction=1000.0/std::clamp(coast,10,10000);
-    tune(L"tuning.accelerationPercent",p.acceleration,0,1000,.01);
-    tune(L"tuning.maxSpeed",p.maxSpeed,1,1000,120);
-    tune(L"tuning.flickGapMs",p.flickGap,1,1000,.001);
-    int count=Wh_GetIntSetting(L"tuning.flickNotches");
-    if (count>=0) p.flickNotches=std::clamp(count,1,100);
-    tune(L"tuning.accelerationWindowMs",p.accelerationWindow,1,2000,.001);
-    s.natural=Wh_GetIntSetting(L"natural"); s.hires=Wh_GetIntSetting(L"smoothHires");
-    s.exams=Wh_GetIntSetting(L"exclusions.pauseDuringExams"); s.antiCheat=Wh_GetIntSetting(L"exclusions.pauseDuringAntiCheat");
-    s.excluded=Glide::Split(Setting(L"exclusions.excludedApps")); s.examApps=Glide::Split(Setting(L"exclusions.examApps"));
-    s.hotkey=Setting(L"exclusions.toggleHotkey");
+    auto& p = s.params;
+    tune(L"tuning.distancePercent", p.step, 5, 1000, 1.2);
+    int glide = Wh_GetIntSetting(L"tuning.glideMs");
+    if (glide >= 0)
+        p.ease = 2995.732273553991 / std::clamp(glide, 10, 5000);
+    auto momentum = Setting(L"momentum");
+    if (momentum == L"on" || momentum == L"off")
+        p.momentum = momentum == L"on";
+    int coast = Wh_GetIntSetting(L"tuning.coastMs");
+    if (coast >= 0)
+        p.friction = 1000.0 / std::clamp(coast, 10, 10000);
+    tune(L"tuning.accelerationPercent", p.acceleration, 0, 1000, .01);
+    tune(L"tuning.maxSpeed", p.maxSpeed, 1, 1000, 120);
+    tune(L"tuning.flickGapMs", p.flickGap, 1, 1000, .001);
+    int count = Wh_GetIntSetting(L"tuning.flickNotches");
+    if (count >= 0)
+        p.flickNotches = std::clamp(count, 1, 100);
+    tune(L"tuning.accelerationWindowMs", p.accelerationWindow, 1, 2000, .001);
+    s.natural = Wh_GetIntSetting(L"natural");
+    s.hires = Wh_GetIntSetting(L"smoothHires");
+    s.exams = Wh_GetIntSetting(L"exclusions.pauseDuringExams");
+    s.antiCheat = Wh_GetIntSetting(L"exclusions.pauseDuringAntiCheat");
+    s.excluded = Glide::Split(Setting(L"exclusions.excludedApps"));
+    s.examApps = Glide::Split(Setting(L"exclusions.examApps"));
+    s.hotkey = Setting(L"exclusions.toggleHotkey");
     return s;
 }
-void CancelLocked() { g_engine.Stop(); g_target=nullptr; ++g_generation; }
-void Cancel() { std::lock_guard guard(g_lock); CancelLocked(); }
+void CancelLocked() {
+    g_engine.Stop();
+    g_target = nullptr;
+    ++g_generation;
+}
+void Cancel() {
+    std::lock_guard guard(g_lock);
+    CancelLocked();
+}
 bool Integrity(HANDLE process, DWORD& level) {
     HANDLE token;
-    if (!OpenProcessToken(process,TOKEN_QUERY,&token)) return false;
-    alignas(TOKEN_MANDATORY_LABEL) BYTE data[sizeof(TOKEN_MANDATORY_LABEL)+SECURITY_MAX_SID_SIZE];
-    DWORD bytes=0;
-    bool ok=GetTokenInformation(token,TokenIntegrityLevel,data,sizeof(data),&bytes);
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token))
+        return false;
+    alignas(TOKEN_MANDATORY_LABEL)
+        BYTE data[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE];
+    DWORD bytes = 0;
+    bool ok = GetTokenInformation(token, TokenIntegrityLevel, data,
+                                  sizeof(data), &bytes);
     if (ok) {
-        PSID sid=reinterpret_cast<TOKEN_MANDATORY_LABEL*>(data)->Label.Sid;
-        BYTE count=*GetSidSubAuthorityCount(sid);
-        if (count) level=*GetSidSubAuthority(sid,count-1); else ok=false;
+        PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(data)->Label.Sid;
+        BYTE count = *GetSidSubAuthorityCount(sid);
+        if (count)
+            level = *GetSidSubAuthority(sid, count - 1);
+        else
+            ok = false;
     }
-    CloseHandle(token); return ok;
+    CloseHandle(token);
+    return ok;
 }
-struct Facts { ULONGLONG checked; bool skip; };
+struct Facts {
+    ULONGLONG checked;
+    bool skip;
+};
 // Only accessed by the hook thread; settings reload clears it.
-std::unordered_map<DWORD,Facts> g_processes;
+std::unordered_map<DWORD, Facts> g_processes;
 bool SkipProcess(DWORD pid) {
-    ULONGLONG now=GetTickCount64();
-    auto it=g_processes.find(pid);
-    if (it!=g_processes.end() && now-it->second.checked<5000) return it->second.skip;
-    bool skip=true;
-    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+    ULONGLONG now = GetTickCount64();
+    auto it = g_processes.find(pid);
+    if (it != g_processes.end() && now - it->second.checked < 5000)
+        return it->second.skip;
+    bool skip = true;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (process) {
-        wchar_t path[32768]; DWORD size=ARRAYSIZE(path), level=0;
-        if (QueryFullProcessImageNameW(process,0,path,&size) && Integrity(process,level) && level<=g_integrity) {
-            auto name=Glide::Lower(std::wstring(path));
-            name=name.substr(name.find_last_of(L"\\/")+1);
-            skip=std::find(kBuiltIn.begin(),kBuiltIn.end(),name)!=kBuiltIn.end();
+        wchar_t path[32768];
+        DWORD size = ARRAYSIZE(path), level = 0;
+        if (QueryFullProcessImageNameW(process, 0, path, &size) &&
+            Integrity(process, level) && level <= g_integrity) {
+            auto name = Glide::Lower(std::wstring(path));
+            name = name.substr(name.find_last_of(L"\\/") + 1);
+            skip = std::find(kBuiltIn.begin(), kBuiltIn.end(), name) !=
+                   kBuiltIn.end();
             std::lock_guard guard(g_lock);
-            skip=skip || std::find(g_settings.excluded.begin(),g_settings.excluded.end(),name)!=g_settings.excluded.end();
+            skip = skip || std::find(g_settings.excluded.begin(),
+                                     g_settings.excluded.end(),
+                                     name) != g_settings.excluded.end();
         }
         CloseHandle(process);
     }
-    if (g_processes.size()>256) g_processes.clear();
-    g_processes[pid]={now,skip}; return skip;
+    if (g_processes.size() > 256)
+        g_processes.clear();
+    g_processes[pid] = {now, skip};
+    return skip;
 }
 HWND WindowAt(POINT pt) {
-    HWND leaf=WindowFromPoint(pt);
-    if (!leaf) return nullptr;
-    HWND root=GetAncestor(leaf,GA_ROOTOWNER);
-    return root?root:leaf;
+    HWND leaf = WindowFromPoint(pt);
+    if (!leaf)
+        return nullptr;
+    HWND root = GetAncestor(leaf, GA_ROOTOWNER);
+    return root ? root : leaf;
 }
 
-struct DockWindowRef { HWND window; DWORD pid; };
+struct DockWindowRef {
+    HWND window;
+    DWORD pid;
+};
 std::mutex g_dockLock;
 std::vector<DockWindowRef> g_dockWindows;
-constexpr ULONG_PTR kReplayMarker=0x474C4944;
+constexpr ULONG_PTR kReplayMarker = 0x474C4944;
 
 // Discovery runs outside the input callback. Keep handles, not rectangles:
 // magnification, autohide and window regions change while the pointer moves.
 void RefreshDockWindows() {
-    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
-    if (snapshot==INVALID_HANDLE_VALUE) return;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return;
     struct Search {
         std::vector<DWORD> pids;
         std::vector<DockWindowRef> windows;
     } search;
     PROCESSENTRY32W entry{sizeof(entry)};
-    if (Process32FirstW(snapshot,&entry)) do {
-        if (!_wcsicmp(entry.szExeFile,L"WinMac.Dock.exe"))
-            search.pids.push_back(entry.th32ProcessID);
-    } while (Process32NextW(snapshot,&entry));
+    if (Process32FirstW(snapshot, &entry))
+        do {
+            if (!_wcsicmp(entry.szExeFile, L"WinMac.Dock.exe"))
+                search.pids.push_back(entry.th32ProcessID);
+        } while (Process32NextW(snapshot, &entry));
     CloseHandle(snapshot);
-    EnumWindows([](HWND window,LPARAM data)->BOOL {
-        auto& search=*reinterpret_cast<Search*>(data);
-        DWORD pid=0; GetWindowThreadProcessId(window,&pid);
-        if (std::find(search.pids.begin(),search.pids.end(),pid)!=search.pids.end())
-            search.windows.push_back({window,pid});
-        return TRUE;
-    },reinterpret_cast<LPARAM>(&search));
+    EnumWindows(
+        [](HWND window, LPARAM data) -> BOOL {
+            auto& search = *reinterpret_cast<Search*>(data);
+            DWORD pid = 0;
+            GetWindowThreadProcessId(window, &pid);
+            if (std::find(search.pids.begin(), search.pids.end(), pid) !=
+                search.pids.end())
+                search.windows.push_back({window, pid});
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search));
     std::lock_guard guard(g_dockLock);
-    g_dockWindows=std::move(search.windows);
+    g_dockWindows = std::move(search.windows);
 }
 
 bool DockWindowContains(const DockWindowRef& dock, POINT point) {
-    DWORD pid=0; GetWindowThreadProcessId(dock.window,&pid);
-    if (pid!=dock.pid || !IsWindowVisible(dock.window) || IsIconic(dock.window)) return false;
-    DWORD cloaked=0;
-    if (SUCCEEDED(DwmGetWindowAttribute(dock.window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked))) && cloaked)
+    DWORD pid = 0;
+    GetWindowThreadProcessId(dock.window, &pid);
+    if (pid != dock.pid || !IsWindowVisible(dock.window) ||
+        IsIconic(dock.window))
+        return false;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(dock.window, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked)
         return false;
     RECT bounds{};
-    if (!GetWindowRect(dock.window,&bounds) || !PtInRect(&bounds,point)) return false;
-    HRGN region=CreateRectRgn(0,0,0,0);
-    if (!region) return true;
-    int kind=GetWindowRgn(dock.window,region);
+    if (!GetWindowRect(dock.window, &bounds) || !PtInRect(&bounds, point))
+        return false;
+    HRGN region = CreateRectRgn(0, 0, 0, 0);
+    if (!region)
+        return true;
+    int kind = GetWindowRgn(dock.window, region);
     // ERROR means no custom region. Respect shaped regions so transparent
     // gaps around the dock do not disable scrolling in the application below.
-    bool inside=kind==ERROR || PtInRegion(region,point.x-bounds.left,point.y-bounds.top);
+    bool inside = kind == ERROR || PtInRegion(region, point.x - bounds.left,
+                                              point.y - bounds.top);
     DeleteObject(region);
     return inside;
 }
 
 bool IsDockPoint(POINT point) {
     std::lock_guard guard(g_dockLock);
-    for (const auto& dock:g_dockWindows) if (DockWindowContains(dock,point)) return true;
+    for (const auto& dock : g_dockWindows)
+        if (DockWindowContains(dock, point))
+            return true;
     return false;
 }
 // Preserve wheel-action compatibility from Smooth Wheel 0.2.5.
@@ -512,8 +649,10 @@ struct RenderAreaSearch {
 BOOL CALLBACK FindBrowserPage(HWND window, LPARAM param) {
     auto& search = *reinterpret_cast<RenderAreaSearch*>(param);
     wchar_t name[128];
-    if (!IsWindowVisible(window) || !GetClassNameW(window, name, ARRAYSIZE(name)) ||
-        _wcsicmp(name, L"Chrome_RenderWidgetHostHWND") != 0) return TRUE;
+    if (!IsWindowVisible(window) ||
+        !GetClassNameW(window, name, ARRAYSIZE(name)) ||
+        _wcsicmp(name, L"Chrome_RenderWidgetHostHWND") != 0)
+        return TRUE;
     RECT bounds;
     if (GetWindowRect(window, &bounds) && !IsRectEmpty(&bounds)) {
         search.found = true;
@@ -526,20 +665,25 @@ BOOL CALLBACK FindBrowserPage(HWND window, LPARAM param) {
 }
 
 bool IsWheelActionSurface(HWND leaf, POINT point) {
-    if (!leaf) return false;
+    if (!leaf)
+        return false;
     HWND root = GetAncestor(leaf, GA_ROOT);
     wchar_t name[128];
     // Walk ancestors too: XAML input sites, tray icons and classic taskbar
     // children must all receive complete, unmodified physical notches.
     for (HWND window = leaf; window; window = GetParent(window)) {
-        if (GetClassNameW(window, name, ARRAYSIZE(name)) && IsTaskbarClass(name))
+        if (GetClassNameW(window, name, ARRAYSIZE(name)) &&
+            IsTaskbarClass(name))
             return true;
-        if (window == root) break;
+        if (window == root)
+            break;
     }
-    if (!root || !GetClassNameW(root, name, ARRAYSIZE(name))) return false;
+    if (!root || !GetClassNameW(root, name, ARRAYSIZE(name)))
+        return false;
     if ((_wcsicmp(name, L"Chrome_WidgetWin_1") != 0 &&
          _wcsicmp(name, L"YandexBrowser_WidgetWin_1") != 0) ||
-        !(GetWindowLongW(root, GWL_STYLE) & WS_SYSMENU)) return false;
+        !(GetWindowLongW(root, GWL_STYLE) & WS_SYSMENU))
+        return false;
 
     // Chromium paints tabs and toolbars in the top-level window. The visible
     // renderer child identifies page content without fragile DPI-dependent
@@ -554,278 +698,435 @@ bool IsWheelActionSurface(HWND leaf, POINT point) {
 }
 
 bool IsWpf(HWND w) {
-    wchar_t name[128]{}; GetClassNameW(w,name,ARRAYSIZE(name));
+    wchar_t name[128]{};
+    GetClassNameW(w, name, ARRAYSIZE(name));
     return std::wstring(name).starts_with(L"HwndWrapper");
 }
 bool FullscreenGame(HWND root) {
     CURSORINFO cursor{sizeof(cursor)};
-    if (!GetCursorInfo(&cursor) || (cursor.flags&CURSOR_SHOWING)) return false;
-    wchar_t name[128]{}; GetClassNameW(root,name,ARRAYSIZE(name));
-    if (!wcscmp(name,L"Progman") || !wcscmp(name,L"WorkerW")) return false;
-    if ((GetWindowLongW(root,GWL_STYLE)&WS_CAPTION)==WS_CAPTION || IsZoomed(root)) return false;
-    RECT r{}; MONITORINFO m{sizeof(m)};
-    if (!GetWindowRect(root,&r) || !GetMonitorInfoW(MonitorFromWindow(root,MONITOR_DEFAULTTONEAREST),&m)) return false;
-    return r.left<=m.rcMonitor.left && r.top<=m.rcMonitor.top && r.right>=m.rcMonitor.right && r.bottom>=m.rcMonitor.bottom;
+    if (!GetCursorInfo(&cursor) || (cursor.flags & CURSOR_SHOWING))
+        return false;
+    wchar_t name[128]{};
+    GetClassNameW(root, name, ARRAYSIZE(name));
+    if (!wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW"))
+        return false;
+    if ((GetWindowLongW(root, GWL_STYLE) & WS_CAPTION) == WS_CAPTION ||
+        IsZoomed(root))
+        return false;
+    RECT r{};
+    MONITORINFO m{sizeof(m)};
+    if (!GetWindowRect(root, &r) ||
+        !GetMonitorInfoW(MonitorFromWindow(root, MONITOR_DEFAULTTONEAREST), &m))
+        return false;
+    return r.left <= m.rcMonitor.left && r.top <= m.rcMonitor.top &&
+           r.right >= m.rcMonitor.right && r.bottom >= m.rcMonitor.bottom;
 }
 bool SkipTarget(POINT pt) {
-    if (IsDockPoint(pt)) return true;
-    HWND leaf=WindowFromPoint(pt), root=GetAncestor(leaf,GA_ROOT);
-    if (!leaf) return true;
-    if (IsWheelActionSurface(leaf,pt)) return true;
-    if (IsWpf(leaf) || IsWpf(root) || FullscreenGame(root)) return true;
-    DWORD pid=0; GetWindowThreadProcessId(leaf,&pid);
+    if (IsDockPoint(pt))
+        return true;
+    HWND leaf = WindowFromPoint(pt), root = GetAncestor(leaf, GA_ROOT);
+    if (!leaf)
+        return true;
+    if (IsWheelActionSurface(leaf, pt))
+        return true;
+    if (IsWpf(leaf) || IsWpf(root) || FullscreenGame(root))
+        return true;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(leaf, &pid);
     return !pid || SkipProcess(pid);
 }
-LRESULT CALLBACK MouseProc(int code,WPARAM message,LPARAM lp) {
+LRESULT CALLBACK MouseProc(int code, WPARAM message, LPARAM lp) {
     ++g_events;
-    if (code==HC_ACTION) {
-        const auto& input=*reinterpret_cast<MSLLHOOKSTRUCT*>(lp);
+    if (code == HC_ACTION) {
+        const auto& input = *reinterpret_cast<MSLLHOOKSTRUCT*>(lp);
         // Close the race between the animator's cursor check and SendInput.
         // Only suppress our own replay, never physical input or another tool's.
-        if ((input.flags&LLMHF_INJECTED) && input.dwExtraInfo==kReplayMarker &&
-            (message==WM_MOUSEWHEEL || message==WM_MOUSEHWHEEL) && IsDockPoint(input.pt)) {
+        if ((input.flags & LLMHF_INJECTED) &&
+            input.dwExtraInfo == kReplayMarker &&
+            (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL) &&
+            IsDockPoint(input.pt)) {
             Cancel();
             return 1;
         }
-        if (!(input.flags&LLMHF_INJECTED)) {
-            if (message==WM_LBUTTONDOWN || message==WM_RBUTTONDOWN || message==WM_MBUTTONDOWN || message==WM_XBUTTONDOWN) Cancel();
-            else if (message==WM_MOUSEWHEEL || message==WM_MOUSEHWHEEL) {
-                int delta=static_cast<short>(HIWORD(input.mouseData));
+        if (!(input.flags & LLMHF_INJECTED)) {
+            if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+                message == WM_MBUTTONDOWN || message == WM_XBUTTONDOWN)
+                Cancel();
+            else if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL) {
+                int delta = static_cast<short>(HIWORD(input.mouseData));
                 bool hires;
-                { std::lock_guard guard(g_lock); hires=g_settings.hires; }
+                {
+                    std::lock_guard guard(g_lock);
+                    hires = g_settings.hires;
+                }
                 if (!delta || !g_enabled || g_suspended || !g_animatorAlive ||
-                    (!hires && delta%WHEEL_DELTA) || GetAsyncKeyState(VK_CONTROL)<0 || SkipTarget(input.pt)) {
+                    (!hires && delta % WHEEL_DELTA) ||
+                    GetAsyncKeyState(VK_CONTROL) < 0 || SkipTarget(input.pt)) {
                     Cancel();
                 } else {
                     std::lock_guard guard(g_lock);
-                    HWND target=WindowAt(input.pt);
-                    if (target!=g_target) CancelLocked();
-                    g_target=target;
-                    int axis=message==WM_MOUSEHWHEEL?1:0;
-                    double notches=delta/120.0;
-                    if (!axis && GetAsyncKeyState(VK_SHIFT)<0) { axis=1; notches=-notches; }
-                    if (g_settings.natural) notches=-notches;
-                    // 64-bit monotonic clock avoids the hook timestamp's 49-day wrap.
-                    g_engine.Notch(axis,notches,GetTickCount64()/1000.0);
+                    HWND target = WindowAt(input.pt);
+                    if (target != g_target)
+                        CancelLocked();
+                    g_target = target;
+                    int axis = message == WM_MOUSEHWHEEL ? 1 : 0;
+                    double notches = delta / 120.0;
+                    if (!axis && GetAsyncKeyState(VK_SHIFT) < 0) {
+                        axis = 1;
+                        notches = -notches;
+                    }
+                    if (g_settings.natural)
+                        notches = -notches;
+                    // 64-bit monotonic clock avoids the hook timestamp's 49-day
+                    // wrap.
+                    g_engine.Notch(axis, notches, GetTickCount64() / 1000.0);
                     SetEvent(g_wake);
                     return 1;
                 }
             }
         }
     }
-    return CallNextHookEx(nullptr,code,message,lp);
+    return CallNextHookEx(nullptr, code, message, lp);
 }
 bool ParseHotkey(const std::wstring& text, UINT& mods, UINT& vk) {
-    mods=MOD_NOREPEAT; vk=0;
+    mods = MOD_NOREPEAT;
+    vk = 0;
     // Empty tokens are invalid, including a trailing '+'.
-    if (text.empty() || text.front()==L'+' || text.back()==L'+' || text.find(L"++")!=text.npos) return false;
-    auto parts=Glide::Split(text,L'+');
-    if (parts.size()!=1+size_t(std::count(text.begin(),text.end(),L'+'))) return false;
-    for (const auto& part:parts) {
-        if (part==L"ctrl" || part==L"control") mods|=MOD_CONTROL;
-        else if (part==L"alt") mods|=MOD_ALT;
-        else if (part==L"shift") mods|=MOD_SHIFT;
-        else if (part==L"win" || part==L"windows") mods|=MOD_WIN;
+    if (text.empty() || text.front() == L'+' || text.back() == L'+' ||
+        text.find(L"++") != text.npos)
+        return false;
+    auto parts = Glide::Split(text, L'+');
+    if (parts.size() != 1 + size_t(std::count(text.begin(), text.end(), L'+')))
+        return false;
+    for (const auto& part : parts) {
+        if (part == L"ctrl" || part == L"control")
+            mods |= MOD_CONTROL;
+        else if (part == L"alt")
+            mods |= MOD_ALT;
+        else if (part == L"shift")
+            mods |= MOD_SHIFT;
+        else if (part == L"win" || part == L"windows")
+            mods |= MOD_WIN;
         else {
-            if (vk) return false;
-            if (part.size()==1 && ((part[0]>=L'a' && part[0]<=L'z') || (part[0]>=L'0' && part[0]<=L'9'))) vk=std::towupper(part[0]);
-            else if (part.size()>=2 && part[0]==L'f') {
-                wchar_t* end; long n=wcstol(part.c_str()+1,&end,10);
-                if (*end || n<1 || n>24) return false;
-                vk=VK_F1+UINT(n)-1;
-            } else return false;
+            if (vk)
+                return false;
+            if (part.size() == 1 && ((part[0] >= L'a' && part[0] <= L'z') ||
+                                     (part[0] >= L'0' && part[0] <= L'9')))
+                vk = std::towupper(part[0]);
+            else if (part.size() >= 2 && part[0] == L'f') {
+                wchar_t* end;
+                long n = wcstol(part.c_str() + 1, &end, 10);
+                if (*end || n < 1 || n > 24)
+                    return false;
+                vk = VK_F1 + UINT(n) - 1;
+            } else
+                return false;
         }
     }
-    return vk && mods!=MOD_NOREPEAT;
+    return vk && mods != MOD_NOREPEAT;
 }
 void SetHotkey() {
-    UnregisterHotKey(nullptr,1);
+    UnregisterHotKey(nullptr, 1);
     std::wstring key;
-    { std::lock_guard guard(g_lock); key=g_settings.hotkey; }
-    if (Glide::Trim(key).empty()) return;
-    UINT mods,vk;
-    if (!ParseHotkey(key,mods,vk) || !RegisterHotKey(nullptr,1,mods,vk))
-        Wh_Log(L"Could not register shortcut '%s' (invalid or already in use)",key.c_str());
+    {
+        std::lock_guard guard(g_lock);
+        key = g_settings.hotkey;
+    }
+    if (Glide::Trim(key).empty())
+        return;
+    UINT mods, vk;
+    if (!ParseHotkey(key, mods, vk) || !RegisterHotKey(nullptr, 1, mods, vk))
+        Wh_Log(L"Could not register shortcut '%s' (invalid or already in use)",
+               key.c_str());
 }
-void ReconcileHook(bool force=false) {
-    bool wanted=g_enabled && !g_suspended;
-    if (g_hook && (!wanted || force)) { UnhookWindowsHookEx(g_hook); g_hook=nullptr; Cancel(); }
+void ReconcileHook(bool force = false) {
+    bool wanted = g_enabled && !g_suspended;
+    if (g_hook && (!wanted || force)) {
+        UnhookWindowsHookEx(g_hook);
+        g_hook = nullptr;
+        Cancel();
+    }
     if (wanted && !g_hook) {
-        HMODULE module=nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                          reinterpret_cast<PCWSTR>(MouseProc),&module);
-        g_hook=SetWindowsHookExW(WH_MOUSE_LL,MouseProc,module,0);
-        if (!g_hook) Wh_Log(L"Mouse hook installation failed: %lu",GetLastError());
+        HMODULE module = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<PCWSTR>(MouseProc), &module);
+        g_hook = SetWindowsHookExW(WH_MOUSE_LL, MouseProc, module, 0);
+        if (!g_hook)
+            Wh_Log(L"Mouse hook installation failed: %lu", GetLastError());
     }
 }
 DWORD WINAPI HookThread(void*) {
-    MSG msg; PeekMessageW(&msg,nullptr,WM_USER,WM_USER,PM_NOREMOVE);
-    SetHotkey(); ReconcileHook();
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetHotkey();
+    ReconcileHook();
     // Suspended startup intentionally has no hook.
-    g_hookReady=g_hook || g_suspended;
+    g_hookReady = g_hook || g_suspended;
     SetEvent(g_ready);
-    while (GetMessageW(&msg,nullptr,0,0)>0) {
-        if (msg.message==kReload) {
-            g_processes.clear(); SetHotkey(); ReconcileHook();
-        } else if (msg.message==kPolicy) ReconcileHook(msg.wParam!=0);
-        else if (msg.message==WM_HOTKEY && msg.wParam==1) {
-            g_enabled=!g_enabled.load(); ReconcileHook();
-            Wh_Log(L"Smoothing %s",g_enabled?L"enabled":L"disabled by shortcut");
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kReload) {
+            g_processes.clear();
+            SetHotkey();
+            ReconcileHook();
+        } else if (msg.message == kPolicy)
+            ReconcileHook(msg.wParam != 0);
+        else if (msg.message == WM_HOTKEY && msg.wParam == 1) {
+            g_enabled = !g_enabled.load();
+            ReconcileHook();
+            Wh_Log(L"Smoothing %s",
+                   g_enabled ? L"enabled" : L"disabled by shortcut");
         }
     }
-    if (g_hook) UnhookWindowsHookEx(g_hook);
-    g_hook=nullptr; UnregisterHotKey(nullptr,1); Cancel();
+    if (g_hook)
+        UnhookWindowsHookEx(g_hook);
+    g_hook = nullptr;
+    UnregisterHotKey(nullptr, 1);
+    Cancel();
     return 0;
 }
 bool PauseRequired(const Settings& settings) {
-    if (!settings.exams && !settings.antiCheat) return false;
-    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
-    if (snapshot==INVALID_HANDLE_VALUE) return true; // fail closed until next scan
+    if (!settings.exams && !settings.antiCheat)
+        return false;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return true;  // fail closed until next scan
     PROCESSENTRY32W entry{sizeof(entry)};
-    bool paused=false;
-    auto matches=[&](const auto& list) {
-        for (const auto& p:list) if (Glide::PrefixMatch(entry.szExeFile,p)) return true;
+    bool paused = false;
+    auto matches = [&](const auto& list) {
+        for (const auto& p : list)
+            if (Glide::PrefixMatch(entry.szExeFile, p))
+                return true;
         return false;
     };
-    if (Process32FirstW(snapshot,&entry)) do {
-        if ((settings.exams && (matches(kExams)||matches(settings.examApps))) ||
-            (settings.antiCheat && matches(kAntiCheat))) { paused=true; break; }
-    } while (Process32NextW(snapshot,&entry));
-    CloseHandle(snapshot); return paused;
+    if (Process32FirstW(snapshot, &entry))
+        do {
+            if ((settings.exams &&
+                 (matches(kExams) || matches(settings.examApps))) ||
+                (settings.antiCheat && matches(kAntiCheat))) {
+                paused = true;
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    CloseHandle(snapshot);
+    return paused;
 }
 DWORD WINAPI MonitorThread(void*) {
-    POINT previous{}; GetCursorPos(&previous);
-    auto events=g_events.load(); unsigned strikes=0;
-    while (WaitForSingleObject(g_stop,1000)==WAIT_TIMEOUT) {
+    POINT previous{};
+    GetCursorPos(&previous);
+    auto events = g_events.load();
+    unsigned strikes = 0;
+    while (WaitForSingleObject(g_stop, 1000) == WAIT_TIMEOUT) {
         RefreshDockWindows();
-        Settings settings; unsigned revision;
-        { std::lock_guard guard(g_lock); settings=g_settings; revision=g_settingsRevision; }
-        bool paused=PauseRequired(settings);
+        Settings settings;
+        unsigned revision;
         {
             std::lock_guard guard(g_lock);
-            if (revision!=g_settingsRevision) continue; // discard a stale process scan
-            if (g_suspended.exchange(paused)!=paused) {
-                CancelLocked(); Wh_Log(L"Automatic pause %s",paused?L"active":L"ended");
+            settings = g_settings;
+            revision = g_settingsRevision;
+        }
+        bool paused = PauseRequired(settings);
+        {
+            std::lock_guard guard(g_lock);
+            if (revision != g_settingsRevision)
+                continue;  // discard a stale process scan
+            if (g_suspended.exchange(paused) != paused) {
+                CancelLocked();
+                Wh_Log(L"Automatic pause %s", paused ? L"active" : L"ended");
             }
         }
-        POINT now{}; GetCursorPos(&now);
-        auto seen=g_events.load();
-        if (!g_enabled || paused || seen!=events) strikes=0;
-        else if (now.x!=previous.x || now.y!=previous.y) ++strikes;
-        bool reinstall=strikes>=2;
-        if (reinstall) { strikes=0; Wh_Log(L"Reinstalling unresponsive mouse hook"); }
-        PostThreadMessageW(g_hookThreadId,kPolicy,reinstall,0);
-        events=seen; previous=now;
+        POINT now{};
+        GetCursorPos(&now);
+        auto seen = g_events.load();
+        if (!g_enabled || paused || seen != events)
+            strikes = 0;
+        else if (now.x != previous.x || now.y != previous.y)
+            ++strikes;
+        bool reinstall = strikes >= 2;
+        if (reinstall) {
+            strikes = 0;
+            Wh_Log(L"Reinstalling unresponsive mouse hook");
+        }
+        PostThreadMessageW(g_hookThreadId, kPolicy, reinstall, 0);
+        events = seen;
+        previous = now;
     }
     return 0;
 }
 double NominalFrame() {
-    DEVMODEW mode{}; mode.dmSize=sizeof(mode);
-    return EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&mode) && mode.dmDisplayFrequency>1
-        ?1.0/mode.dmDisplayFrequency:1.0/60;
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    return EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) &&
+                   mode.dmDisplayFrequency > 1
+               ? 1.0 / mode.dmDisplayFrequency
+               : 1.0 / 60;
 }
 DWORD WINAPI AnimationThread(void*) {
-    g_animatorAlive=true;
-    HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
-    LARGE_INTEGER frequency,last; QueryPerformanceFrequency(&frequency); QueryPerformanceCounter(&last);
-    ULONGLONG lastVblank=0;
-    bool active=false;
-    double frame=NominalFrame();
-    HANDLE idleWait[]={g_stop,g_wake};
-    while (WaitForSingleObject(g_stop,0)==WAIT_TIMEOUT) {
-        double dt=frame;
+    g_animatorAlive = true;
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr,
+                                          CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                          TIMER_ALL_ACCESS);
+    LARGE_INTEGER frequency, last;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&last);
+    ULONGLONG lastVblank = 0;
+    bool active = false;
+    double frame = NominalFrame();
+    HANDLE idleWait[] = {g_stop, g_wake};
+    while (WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) {
+        double dt = frame;
         if (!active) {
-            if (WaitForMultipleObjects(2,idleWait,FALSE,INFINITE)!=WAIT_OBJECT_0+1) break;
-            frame=NominalFrame(); dt=frame; lastVblank=0;
+            if (WaitForMultipleObjects(2, idleWait, FALSE, INFINITE) !=
+                WAIT_OBJECT_0 + 1)
+                break;
+            frame = NominalFrame();
+            dt = frame;
+            lastVblank = 0;
         } else {
             DWM_TIMING_INFO info{sizeof(info)};
-            bool paced=SUCCEEDED(DwmFlush()) && SUCCEEDED(DwmGetCompositionTimingInfo(nullptr,&info));
-            if (paced && (!lastVblank || info.qpcVBlank>lastVblank)) {
-                dt=lastVblank?double(info.qpcVBlank-lastVblank)/frequency.QuadPart:frame;
-                lastVblank=info.qpcVBlank;
+            bool paced = SUCCEEDED(DwmFlush()) &&
+                         SUCCEEDED(DwmGetCompositionTimingInfo(nullptr, &info));
+            if (paced && (!lastVblank || info.qpcVBlank > lastVblank)) {
+                dt = lastVblank ? double(info.qpcVBlank - lastVblank) /
+                                      frequency.QuadPart
+                                : frame;
+                lastVblank = info.qpcVBlank;
             } else {
-                lastVblank=0;
-                LARGE_INTEGER due; due.QuadPart=-LONGLONG(frame*1e7);
-                if (timer && SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)) {
-                    HANDLE waits[]={g_stop,timer};
-                    if (WaitForMultipleObjects(2,waits,FALSE,INFINITE)==WAIT_OBJECT_0) break;
-                } else if (WaitForSingleObject(g_stop,DWORD(std::ceil(frame*1000)))==WAIT_OBJECT_0) break;
-                LARGE_INTEGER now; QueryPerformanceCounter(&now);
-                dt=double(now.QuadPart-last.QuadPart)/frequency.QuadPart;
+                lastVblank = 0;
+                LARGE_INTEGER due;
+                due.QuadPart = -LONGLONG(frame * 1e7);
+                if (timer &&
+                    SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+                    HANDLE waits[] = {g_stop, timer};
+                    if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) ==
+                        WAIT_OBJECT_0)
+                        break;
+                } else if (WaitForSingleObject(
+                               g_stop, DWORD(std::ceil(frame * 1000))) ==
+                           WAIT_OBJECT_0)
+                    break;
+                LARGE_INTEGER now;
+                QueryPerformanceCounter(&now);
+                dt = double(now.QuadPart - last.QuadPart) / frequency.QuadPart;
             }
         }
         QueryPerformanceCounter(&last);
-        std::array<int,2> output{}; unsigned generation;
+        std::array<int, 2> output{};
+        unsigned generation;
         {
             std::lock_guard guard(g_lock);
             POINT pt{};
-            if (!g_enabled || g_suspended || GetAsyncKeyState(VK_CONTROL)<0 ||
-                !GetCursorPos(&pt) || IsDockPoint(pt) || WindowAt(pt)!=g_target || IsWpf(WindowFromPoint(pt)) ||
-                IsWheelActionSurface(WindowFromPoint(pt),pt)) CancelLocked();
-            output=g_engine.Tick(std::clamp(dt,.00001,.05));
-            active=g_engine.Active(); generation=g_generation;
+            if (!g_enabled || g_suspended || GetAsyncKeyState(VK_CONTROL) < 0 ||
+                !GetCursorPos(&pt) || IsDockPoint(pt) ||
+                WindowAt(pt) != g_target || IsWpf(WindowFromPoint(pt)) ||
+                IsWheelActionSurface(WindowFromPoint(pt), pt))
+                CancelLocked();
+            output = g_engine.Tick(std::clamp(dt, .00001, .05));
+            active = g_engine.Active();
+            generation = g_generation;
         }
-        // Never hold g_lock in SendInput: our hook is called synchronously by it.
-        if (generation!=g_generation || g_suspended || !g_enabled || WaitForSingleObject(g_stop,0)!=WAIT_TIMEOUT) continue;
-        INPUT inputs[2]{}; UINT count=0;
-        for (int i=0;i<2;i++) if (output[i]) {
-            auto& input=inputs[count++]; input.type=INPUT_MOUSE;
-            input.mi.dwFlags=i?MOUSEEVENTF_HWHEEL:MOUSEEVENTF_WHEEL;
-            input.mi.mouseData=static_cast<DWORD>(output[i]);
-            input.mi.dwExtraInfo=kReplayMarker;
-        }
-        if (count && SendInput(count,inputs,sizeof(INPUT))!=count) {
-            Cancel(); g_enabled=false;
-            PostThreadMessageW(g_hookThreadId,kPolicy,0,0);
-            Wh_Log(L"Wheel replay failed; smoothing disabled so subsequent input passes through. Toggle the shortcut or restart the mod to retry.");
+        // Never hold g_lock in SendInput: our hook is called synchronously by
+        // it.
+        if (generation != g_generation || g_suspended || !g_enabled ||
+            WaitForSingleObject(g_stop, 0) != WAIT_TIMEOUT)
+            continue;
+        INPUT inputs[2]{};
+        UINT count = 0;
+        for (int i = 0; i < 2; i++)
+            if (output[i]) {
+                auto& input = inputs[count++];
+                input.type = INPUT_MOUSE;
+                input.mi.dwFlags = i ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL;
+                input.mi.mouseData = static_cast<DWORD>(output[i]);
+                input.mi.dwExtraInfo = kReplayMarker;
+            }
+        if (count && SendInput(count, inputs, sizeof(INPUT)) != count) {
+            Cancel();
+            g_enabled = false;
+            PostThreadMessageW(g_hookThreadId, kPolicy, 0, 0);
+            Wh_Log(
+                L"Wheel replay failed; smoothing disabled so subsequent input "
+                L"passes through. Toggle the shortcut or restart the mod to "
+                L"retry.");
         }
     }
-    if (timer) CloseHandle(timer);
-    g_animatorAlive=false; return 0;
+    if (timer)
+        CloseHandle(timer);
+    g_animatorAlive = false;
+    return 0;
 }
-} // namespace
+}  // namespace
 
 __declspec(dllexport) void WhTool_ModUninit() {
-    if (g_stop) SetEvent(g_stop);
-    if (g_monitorThread) WaitForSingleObject(g_monitorThread,INFINITE);
+    if (g_stop)
+        SetEvent(g_stop);
+    if (g_monitorThread)
+        WaitForSingleObject(g_monitorThread, INFINITE);
     if (g_hookThread) {
-        PostThreadMessageW(g_hookThreadId,WM_QUIT,0,0);
-        WaitForSingleObject(g_hookThread,INFINITE);
+        PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_hookThread, INFINITE);
     }
-    if (g_animationThread) WaitForSingleObject(g_animationThread,INFINITE);
-    for (HANDLE* h:{&g_hookThread,&g_monitorThread,&g_animationThread,&g_stop,&g_wake,&g_ready}) {
-        if (*h) CloseHandle(*h);
-        *h=nullptr;
+    if (g_animationThread)
+        WaitForSingleObject(g_animationThread, INFINITE);
+    for (HANDLE* h : {&g_hookThread, &g_monitorThread, &g_animationThread,
+                      &g_stop, &g_wake, &g_ready}) {
+        if (*h)
+            CloseHandle(*h);
+        *h = nullptr;
     }
 }
 __declspec(dllexport) BOOL WhTool_ModInit() {
-    if (!Integrity(GetCurrentProcess(),g_integrity)) return FALSE;
-    g_settings=ReadSettings(); g_engine=Glide::Engine(g_settings.params);
-    g_suspended=PauseRequired(g_settings);
+    if (!Integrity(GetCurrentProcess(), g_integrity))
+        return FALSE;
+    g_settings = ReadSettings();
+    g_engine = Glide::Engine(g_settings.params);
+    g_suspended = PauseRequired(g_settings);
     RefreshDockWindows();
-    g_stop=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-    g_wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-    g_ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-    if (!g_stop || !g_wake || !g_ready) { WhTool_ModUninit(); return FALSE; }
-    g_animationThread=CreateThread(nullptr,0,AnimationThread,nullptr,0,nullptr);
-    if (!g_animationThread) { WhTool_ModUninit(); return FALSE; }
-    g_hookThread=CreateThread(nullptr,0,HookThread,nullptr,0,&g_hookThreadId);
-    if (!g_hookThread) { WhTool_ModUninit(); return FALSE; }
-    WaitForSingleObject(g_ready,INFINITE);
-    if (!g_hookReady) { WhTool_ModUninit(); return FALSE; }
-    g_monitorThread=CreateThread(nullptr,0,MonitorThread,nullptr,0,nullptr);
-    if (!g_monitorThread) { WhTool_ModUninit(); return FALSE; }
-    Wh_Log(L"Glide ready"); return TRUE;
+    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stop || !g_wake || !g_ready) {
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    g_animationThread =
+        CreateThread(nullptr, 0, AnimationThread, nullptr, 0, nullptr);
+    if (!g_animationThread) {
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    g_hookThread =
+        CreateThread(nullptr, 0, HookThread, nullptr, 0, &g_hookThreadId);
+    if (!g_hookThread) {
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    WaitForSingleObject(g_ready, INFINITE);
+    if (!g_hookReady) {
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    g_monitorThread =
+        CreateThread(nullptr, 0, MonitorThread, nullptr, 0, nullptr);
+    if (!g_monitorThread) {
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    Wh_Log(L"Glide ready");
+    return TRUE;
 }
 __declspec(dllexport) void WhTool_ModSettingsChanged() {
-    auto settings=ReadSettings();
-    bool paused=PauseRequired(settings);
+    auto settings = ReadSettings();
+    bool paused = PauseRequired(settings);
     {
         std::lock_guard guard(g_lock);
-        CancelLocked(); g_settings=std::move(settings); ++g_settingsRevision;
-        g_engine=Glide::Engine(g_settings.params); g_suspended=paused;
+        CancelLocked();
+        g_settings = std::move(settings);
+        ++g_settingsRevision;
+        g_engine = Glide::Engine(g_settings.params);
+        g_suspended = paused;
     }
-    PostThreadMessageW(g_hookThreadId,kReload,0,0);
+    PostThreadMessageW(g_hookThreadId, kReload, 0, 0);
 }
 // Standalone tool host for stable Windhawk and repository CI. Keep this inline:
 // windhawk_tool_mod.h is only available in newer compiler installations.
@@ -998,4 +1299,4 @@ void Wh_ModUninit() {
     WhTool_ModUninit();
     ExitProcess(0);
 }
-#endif // GLIDE_ENGINE_TEST
+#endif  // GLIDE_ENGINE_TEST
