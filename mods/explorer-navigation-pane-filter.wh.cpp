@@ -4,7 +4,7 @@
 // @name:ru-RU      Настройка панели навигации Проводника
 // @description     Customize the Windows 11 File Explorer navigation pane: layout, row appearance, scrolling and clicks. Hide or reorder entries such as Home, Gallery and OneDrive.
 // @description:ru-RU Настраивайте порядок, оформление, прокрутку и действия в панели навигации Проводника Windows 11. Управляйте видимостью пунктов, включая «Главную» (Home), «Галерею» (Gallery) и OneDrive.
-// @version         1.33
+// @version         1.34
 // @compilerOptions -lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi
 // @author          Kirill Shchetinnikov
 // @github          https://github.com/KirillShchetinnikov
@@ -2273,7 +2273,7 @@ void WINAPI NamespaceDrawDividerHook(void* control, HDC dc, HTREEITEM item) {
     g_namespaceDrawDivider(control, dc, item);
 }
 
-void EnsureNamespaceHooks(const Settings& settings) {
+void EnsureNamespaceHooks(const Settings& settings, bool applyImmediately) {
     if (g_triedNamespaceHooks ||
         !(settings.rows.Any() || settings.hidePins || settings.HasDividerRules() ||
           settings.HasEntryRules() || settings.interaction.reuseIcons)) {
@@ -2306,7 +2306,7 @@ void EnsureNamespaceHooks(const Settings& settings) {
     };
     const bool hooksReady = WindhawkUtils::HookSymbols(
         g_explorerFrame, explorerFrameDllHooks, std::size(explorerFrameDllHooks));
-    if (!Wh_ApplyHookOperations() || !hooksReady) {
+    if ((applyImmediately && !Wh_ApplyHookOperations()) || !hooksReady) {
         Wh_Log(L"Explorer namespace hooks are unavailable");
     }
 }
@@ -2407,16 +2407,33 @@ void UpdateOpenWindows(WindowUpdate update) {
 
 BOOL Wh_ModInit() {
     g_applyMessage = RegisterWindowMessageW(kRequestName);
-    return g_applyMessage &&
-           WindhawkUtils::SetFunctionHook(SendMessageW, SendMessageHook,
-                                          &g_sendMessage) &&
-           WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchMessageHook,
-                                          &g_dispatchMessage);
+    if (!g_applyMessage ||
+        !WindhawkUtils::SetFunctionHook(SendMessageW, SendMessageHook,
+                                       &g_sendMessage) ||
+        !WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchMessageHook,
+                                       &g_dispatchMessage)) {
+        return FALSE;
+    }
+
+    auto settings = ReadSettings();
+    if (settings) EnsureNamespaceHooks(*settings, false);
+    std::lock_guard lock(g_settingsMutex);
+    g_settings = std::move(settings);
+    return TRUE;
 }
 
 void Wh_ModAfterInit() {
+    if (const auto settings = CurrentSettings()) {
+        UpdateOpenWindows(WindowUpdate::Apply);
+        if (settings->HasDividerRules()) {
+            UpdateOpenWindows(WindowUpdate::Redraw);
+        }
+    }
+}
+
+void Wh_ModSettingsChanged() {
     auto settings = ReadSettings();
-    if (settings) EnsureNamespaceHooks(*settings);
+    if (settings) EnsureNamespaceHooks(*settings, true);
     std::shared_ptr<const Settings> previous;
     {
         std::lock_guard lock(g_settingsMutex);
@@ -2443,10 +2460,6 @@ void Wh_ModAfterInit() {
         UpdateOpenWindows(WindowUpdate::Apply);
         UpdateOpenWindows(WindowUpdate::Redraw);
     }
-}
-
-void Wh_ModSettingsChanged() {
-    Wh_ModAfterInit();
 }
 
 void Wh_ModBeforeUninit() {
