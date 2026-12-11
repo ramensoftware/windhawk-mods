@@ -4,6 +4,7 @@
 // @description     A bigger, cleaner File Explorer details pane: larger previews without black bars, compact details, and smooth animations
 // @version         1.0
 // @author          shrizl
+// @github          https://github.com/shriijaal
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -ld2d1 -ldwmapi -lgdi32 -lmsimg32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -luxtheme
