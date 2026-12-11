@@ -141,6 +141,10 @@ shared with the Windows 10 skin.
 - Appearance and compatibility may vary with the Windows build, display scaling and other shell mods.
 - On first use the mod downloads `pnidui.dll`, `SndVolSSO.dll` and `batmeter.dll` from Microsoft's symbol server (`msdl.microsoft.com`). Windows 7-family and Server skins also download Windows 7 SP1 `pnidui.dll` and `batmeter.dll` resources from that host. The resources are hash-verified, cached in mod storage and loaded as data.
 - The advanced battery flyout (`useOriginalBatteryFlyout`, enabled by default) also downloads Windows 10 1511 `stobject.dll` from `msdl.microsoft.com` and a Windows 10 1511 x64 language-pack CAB (about 38 MB) from `catalog.s.download.windowsupdate.com`. The selected language pack depends on the Windows UI language; the CAB is temporary and deleted after verified extraction. These downloads are hash-pinned. Disable that option to avoid the advanced battery downloads.
+- Resource downloads use HTTPS GET with user agent `Taskbar81/0.24`; no user-specific payload is uploaded. Resource redirects are restricted to `msdl.microsoft.com`, `catalog.s.download.windowsupdate.com` and subdomains of `blob.core.windows.net` (`*.blob.core.windows.net`). Files are checked against expected sizes and SHA-256 hashes and cached under the mod's storage path.
+- The Windows 8.1 artwork downloads start with the bar; Windows 7-family and Server skins additionally request Windows 7 artwork. These artwork downloads have no off switch. Turning off `useOriginalBatteryFlyout` only disables the advanced battery downloads, not the artwork downloads. Missing resources may be retried in the background.
+- If the artwork cannot be downloaded and no valid cached copy is available, the bar remains usable with its built-in drawn or font-based fallback icons; the original Windows artwork will be missing or less accurate. If advanced battery resources are unavailable, the original Windows 10 1511 battery flyout cannot be provided; the battery action falls back to Windows battery Settings.
+- Unlike the artwork DLLs loaded only as data/image resources, the downloaded Windows 10 1511 `stobject.dll` is loaded as executable code for the advanced battery flyout. The temporary language-pack CAB is approximately 26–39 MB, depending on the selected language.
 - Windows symbols may also be downloaded and cached for safety checks and the optional Explorer Start hook.
 - The Windows 10 flyout controls can change Windows settings when clicked: power mode, Wi-Fi radio state, a profile's automatic connection setting and airplane mode. These changes persist after disabling the mod.
 - The integrated tray hides the native taskbar and may not work with mods that rely on its native controls. The mod attempts to restore the native taskbar after an unexpected exit, but recovery is not guaranteed.
@@ -23055,34 +23059,62 @@ static void T81OpenTaskManagerOnWorker(HWND owner) {
                     MB_OK | MB_ICONERROR);
     }
 }
-struct T81TaskManagerWork { HWND owner; HMODULE module; };
+static std::mutex g_t81TaskMgrLock;
+static std::vector<HANDLE> g_t81TaskMgrThreads;
+static bool g_t81TaskMgrStopping = false;
+struct T81TaskManagerWork { HWND owner; };
 static DWORD WINAPI T81TaskManagerWorker(void* parameter) {
     auto* work = static_cast<T81TaskManagerWork*>(parameter);
     const HWND owner = IsWindow(work->owner) ? work->owner : nullptr;
-    const HMODULE module = work->module;
     delete work;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     T81OpenTaskManagerOnWorker(owner);
     if (SUCCEEDED(com)) CoUninitialize();
-    FreeLibraryAndExitThread(module, 0);
     return 0;
 }
+static void T81StopTaskManagerQueue() {
+    std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+    g_t81TaskMgrStopping = true;
+}
+static void T81JoinTaskManagerThreads() {
+    std::vector<HANDLE> threads;
+    {
+        std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+        g_t81TaskMgrStopping = true;
+        threads.swap(g_t81TaskMgrThreads);
+    }
+    // Never hold the queue lock while waiting for Shell/UAC or an error dialog.
+    for (HANDLE thread : threads) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    }
+}
 static DWORD T81QueueTaskManager(HWND owner) {
-    // Hold the DLL while the worker may be waiting for Shell/UAC.
-    HMODULE module = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-            reinterpret_cast<LPCWSTR>(&T81TaskManagerWorker), &module))
-        return GetLastError();
-    auto* work = new (std::nothrow) T81TaskManagerWork{owner, module};
-    if (!work) { FreeLibrary(module); return ERROR_NOT_ENOUGH_MEMORY; }
+    std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+    if (g_t81TaskMgrStopping) return ERROR_SHUTDOWN_IN_PROGRESS;
+    for (auto it = g_t81TaskMgrThreads.begin(); it != g_t81TaskMgrThreads.end();) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_t81TaskMgrThreads.erase(it);
+        } else ++it;
+    }
+    // Allocate the tracking slot BEFORE creating a thread, so allocation failure
+    // can never leave an untracked worker running during unload.
+    try { g_t81TaskMgrThreads.push_back(nullptr); }
+    catch (...) { return ERROR_NOT_ENOUGH_MEMORY; }
+    auto* work = new (std::nothrow) T81TaskManagerWork{owner};
+    if (!work) {
+        g_t81TaskMgrThreads.pop_back();
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
     HANDLE thread = CreateThread(nullptr, 0, T81TaskManagerWorker, work, 0, nullptr);
     if (!thread) {
         const DWORD error = GetLastError();
         delete work;
-        FreeLibrary(module);
+        g_t81TaskMgrThreads.pop_back();
         return error;
     }
-    CloseHandle(thread);
+    g_t81TaskMgrThreads.back() = thread;
     return ERROR_SUCCESS;
 }
 static void OpenTaskManager(HWND owner) {
@@ -51745,6 +51777,7 @@ void WhTool_ModSettingsChanged() {
     }
 }
 void WhTool_ModBeforeUninit() {
+    T81StopTaskManagerQueue();
     // Windhawk calls this while hooks are still installed. Stop and join the
     // window/COM thread before Windhawk removes hooks or unloads this DLL.
     toolShutdown.store(true, std::memory_order_release);
@@ -51753,6 +51786,7 @@ void WhTool_ModBeforeUninit() {
     StopTaskbarWorker();
     batteryStringModule.store(nullptr);
     batteryStringMui.store(nullptr);
+    T81JoinTaskManagerThreads();
     Wh_Log(L"[T81-TOOL] worker stopped before hook removal");
 }
 
@@ -52498,6 +52532,7 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
+    T81StopTaskManagerQueue();
     if (g_isToolModProcessLauncher)
         T81CloseCniPages();
     StopCniSafetyWorker();
@@ -52509,6 +52544,7 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
+    T81JoinTaskManagerThreads();
     if (g_isToolModProcessLauncher)
         return;
     if (t81ClockModule) {
