@@ -2799,6 +2799,7 @@ static unsigned InstallXaml(HMODULE mod) {
         {nullptr, Kind::LabelPut, L"TextBlock.put_Text"},
         {nullptr, Kind::EditorPut, L"TextBox.put_Text"},
     };
+    // Windows.UI.Xaml.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{L"public: long __cdecl "
           L"DirectUI::DesktopWindowXamlSourceGenerated::get_Content(struct "
@@ -2994,6 +2995,7 @@ static unsigned InstallHost(HMODULE mod) {
               reinterpret_cast<void**>(&showGaming)},
              {nullptr, reinterpret_cast<void*>(ShowSwitcherHook),
               reinterpret_cast<void**>(&showSwitcher)}};
+    // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{L"public: virtual long __cdecl TaskViewHost::Show(struct "
           L"IImmersiveMonitorManager *,struct IImmersiveMonitor *,enum "
