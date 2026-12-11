@@ -102,6 +102,7 @@ bar.
 ![Windows 10](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/win10skin.png)
 
 ### Windows 10 Technical Preview (9879)
+![Windows 10 Technical Preview (9879)](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/win10techpreview.png)
 
 A Windows 8.1-style taskbar with fixed Search, Task View and notification
 buttons. Search uses the mod's app-search engine in a light pane inspired by
