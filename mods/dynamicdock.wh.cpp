@@ -261,6 +261,7 @@ struct Bar {
     // UI thread only (strong XAML references are dropped there in the final reset):
     Moved icons;
     bool frameWasStretched = false;            // we switched the frame from Stretch to Center
+    TrayMode trayMode = TrayMode::withBar;     // tray mode of the last placement (with the bar in the center zone)
     winrt::weak_ref<FrameworkElement> tray;    // cached SystemTrayFrame
     winrt::weak_ref<FrameworkElement> background;
     Thickness backgroundMargin{};
@@ -698,7 +699,12 @@ void Apply(Bar& b, int cursorX, bool animate) {
             double moverWas = LeftEdge(mover);
 
             double scale = root.RasterizationScale();
-            bool trayWithBar = !top && trayFrame && settings.trayMode == TrayMode::withBar;
+            // The center zone shows the compact bar centered on the screen: keep the tray with it there. The other tray
+            // modes ("edge", "hidden") are for a bar that has moved off-center.
+            bool centered = std::fabs((cursorX - windowLeft) / scale - root.Size().Width / 2) < 1;
+            TrayMode trayMode = centered ? TrayMode::withBar : settings.trayMode;
+            b.trayMode = trayMode;
+            bool trayWithBar = !top && trayFrame && trayMode == TrayMode::withBar;
             // Full width: the icon row is screen-wide, so place its app buttons, not the row.
             Extent content = rowMode ? ContentExtent(row) : Extent{};
             if (rowMode) {  // make the app buttons' extent relative to the frame instead of the row
@@ -710,7 +716,7 @@ void Apply(Bar& b, int cursorX, bool animate) {
             }
             bool trayInFrame = trayFrame && IsInside(trayFrame, frame);  // then it moves with the frame
             bool compactInFrame = !top && trayInFrame;  // newer Windows 11: tray is part of the frame
-            if (compactInFrame) content = VisibleExtent(frame, trayFrame, settings.trayMode == TrayMode::withBar);
+            if (compactInFrame) content = VisibleExtent(frame, trayFrame, trayMode == TrayMode::withBar);
             double contentL = content.left;
             double iconsW = rowMode || compactInFrame ? content.Width() : mover.ActualWidth();
             double trayW = trayWithBar && !compactInFrame ? trayFrame.ActualWidth() : 0;  // in the frame: already counted
@@ -748,9 +754,10 @@ void Apply(Bar& b, int cursorX, bool animate) {
                 b.trayTarget = 0;
             } else {
                 if (compactInFrame) {
-                    // The tray rides along with the frame. "Edge" holds it where Windows put it; otherwise no shift of ours.
-                    bool hold = settings.trayMode == TrayMode::edge;
-                    Glide(b.trayGlide, trayFrame, trayWas, hold ? -b.icons.Shift(mover) : 0, animate);
+                    // The tray rides along with the frame, so "with the bar" needs no shift of ours. "Edge" moves it to the
+                    // screen's right edge: in this layout its own spot is next to the icons, wherever they are.
+                    double edgeShift = width - trayFrame.ActualWidth() - TrayHome(trayFrame);
+                    Glide(b.trayGlide, trayFrame, trayWas, trayMode == TrayMode::edge ? edgeShift : 0, animate);
                     b.trayTarget = 0;
                 } else {
                     double trayHome = trayFrame ? TrayHome(trayFrame) : 0;
@@ -758,7 +765,16 @@ void Apply(Bar& b, int cursorX, bool animate) {
                     b.trayTarget = trayWithBar ? left + iconsW : 0;
                 }
                 ExtendBackground(b, frame, b.frameWasStretched && trayWithBar && !compactInFrame ? trayW : 0);
-                StyleTray(b, frame, trayFrame, settings.trayMode, settings.corners, settings.cornerRadius / scale);
+                if (compactInFrame && b.frameWasStretched && trayMode != TrayMode::withBar) {
+                    // Default taskbar, tray inside the frame but hidden or moved to the edge: end the background at the
+                    // icons, so no empty strip of taskbar is left where the tray was.
+                    frame.UpdateLayout();
+                    if (auto bg = b.background.get()) {
+                        double bgRight = bg.TransformToVisual(frame).TransformPoint({0, 0}).X + bg.ActualWidth();
+                        ExtendBackground(b, frame, std::min(0.0, content.right - bgRight));
+                    }
+                }
+                StyleTray(b, frame, trayFrame, trayMode, settings.corners, settings.cornerRadius / scale);
                 frame.UpdateLayout();  // the background's new width, for the corner clip
                 RoundCorners(frame, b.frameWasStretched ? settings.corners : Corners::none, settings.cornerRadius / scale);
             }
@@ -803,14 +819,14 @@ void QueueCheck(Bar& b) {
                 double width = 0;
                 if (auto moved = b.icons.element.get()) {
                     width = b.measureInFrame  // the frame may have a fixed width (theme MinWidth): compare what's drawn
-                                ? VisibleExtent(frame, FindTray(b, frame), settings.trayMode == TrayMode::withBar).Width()
+                                ? VisibleExtent(frame, FindTray(b, frame), b.trayMode == TrayMode::withBar).Width()
                                 : MovedWidth(moved, b.measureRow);
                 }
                 if (width > 0 && std::fabs(width - b.placedWidth) > 1) {
                     Apply(b, b.appliedX, settings.smoothFollow);
                     return;
                 }
-                if (iconsOnly || settings.trayMode != TrayMode::withBar) return;
+                if (iconsOnly || b.trayMode != TrayMode::withBar) return;
                 auto trayFrame = FindTray(b, frame);
                 if (!trayFrame || IsInside(trayFrame, frame)) return;  // a tray inside the frame moves with it
                 double shift = TranslateX(trayFrame);
