@@ -5,8 +5,8 @@
 // @version         0.1.0
 // @author          Satyamkush901
 // @github          https://github.com/Satyamkush901
-// @include         windhawk.exe
-// @compilerOptions -lole32 -luuid -lshell32
+// @include         explorer.exe
+// @compilerOptions -lole32 -loleaut32 -luuid
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -20,26 +20,20 @@ the title bar, move the window, then hold Ctrl and scroll. Scroll up selects
 the previous desktop; scroll down selects the next. The window follows the
 pointer if Windows ends the native move loop during a switch.
 
-Left-button mode tracks the system move-size loop and accepts drags begun in
-the title-bar area. The event also covers resize loops, so the mod filters
-window edges and checks that the window size remains unchanged. Right- and
-middle-button modes use a separate caption hit-test and may suppress the
-matching title-bar click.
+The mod accepts native title-bar hits. For custom title bars that report a
+client-area hit, it also checks a narrow top caption band on captioned windows.
+That fallback becomes an active drag only after a native move loop starts or
+the window actually moves, to avoid treating ordinary tab or toolbar drags as
+window moves. This fallback needs further app-by-app testing.
 
 Settings let you choose Ctrl, Shift, Alt, or no modifier; left, right, or
 middle drag button; vertical, horizontal, or either wheel; reverse direction;
-and switch cooldown.
-
-Virtual Desktop Helper offers hotkeys for moving windows between desktops,
-while WinPager offers hotkeys and a desktop pager. This mod adds a distinct
-mouse-wheel gesture during a title-bar drag, so users can choose the next
-desktop without first releasing and refocusing the window. That interaction
-would need extra drag-state and wheel-hook behavior in those existing mods.
+switch cooldown; and debug logging. Right/middle drag modes are custom and may
+suppress the matching title-bar click.
 
 **Experimental:** moving and switching windows uses undocumented Windows
-virtual-desktop COM interfaces. It runs as a Windhawk tool process to keep the
-mouse hook code outside Explorer. Desktop switching is enabled only on builds
-26100 through 26999; this is not a guarantee of compatibility across that range.
+virtual-desktop COM interfaces. The mod enables itself only on builds 26100
+through 26999; this is not a guarantee of compatibility across that range.
 It has been exercised on build 26300.10248. An earlier test coincided with an
 Explorer crash in the Windows desktop switcher module; the exact cause was not
 established. Keep work saved and disable the mod if Explorer becomes unstable.
@@ -71,13 +65,16 @@ established. Keep work saved and disable the mod if Explorer becomes unstable.
   $name: Reverse wheel direction
 - ThrottleMs: 750
   $name: Desktop switch cooldown (ms)
-  $description: Values are clamped to 750-2500 ms.
+- DebugLogging: false
+  $name: Debug logging
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <winternl.h>
 #include <objbase.h>
 #include <servprov.h>
+#include <shobjidl.h>
 #include <objectarray.h>
 
 #include <algorithm>
@@ -134,6 +131,7 @@ Modifier g_modifier = Modifier::Ctrl;
 DragButton g_dragButton = DragButton::Left;
 WheelAxis g_wheelAxis = WheelAxis::Both;
 bool g_reverseDirection = false;
+bool g_debugLogging = false;
 UINT g_throttleMs = 750;
 
 HANDLE g_actionThread = nullptr;
@@ -142,13 +140,9 @@ HANDLE g_actionReadyEvent = nullptr;
 HANDLE g_hookReadyEvent = nullptr;
 DWORD g_actionThreadId = 0;
 DWORD g_hookThreadId = 0;
-bool g_actionComInitialized = false;
+bool g_actionApiReady = false;
 bool g_hookInstalled = false;
 HHOOK g_mouseHook = nullptr;
-HWINEVENTHOOK g_moveSizeHook = nullptr;
-std::atomic<HWND> g_nativeMoveWindow{nullptr};
-LONG g_nativeMoveStartWidth = 0;
-LONG g_nativeMoveStartHeight = 0;
 
 // COM pointers are created and used only on the action thread.
 IServiceProvider* g_serviceProvider = nullptr;
@@ -159,13 +153,22 @@ IApplicationViewCollection* g_viewCollection = nullptr;
 bool g_dragCandidate = false;
 bool g_dragActive = false;
 bool g_customDrag = false;
+bool g_customCaptionCandidate = false;
 bool g_fallbackActive = false;
 HWND g_dragWindow = nullptr;
 POINT g_dragStartPoint{};
 POINT g_windowOffset{};
+RECT g_dragStartRect{};
 int g_wheelAccumulator = 0;
 ULONGLONG g_lastQueuedSwitch = 0;
 std::atomic<HWND> g_fallbackRequestedWindow{nullptr};
+
+#define LogIfEnabled(...)        \
+    do {                         \
+        if (g_debugLogging) {    \
+            Wh_Log(__VA_ARGS__); \
+        }                        \
+    } while (0)
 
 DWORD GetWindowsBuild() {
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
@@ -205,8 +208,11 @@ void LoadSettings() {
     }
 
     g_reverseDirection = Wh_GetIntSetting(L"ReverseDirection") != 0;
+    g_debugLogging = Wh_GetIntSetting(L"DebugLogging") != 0;
     int throttle = Wh_GetIntSetting(L"ThrottleMs");
-    // Avoid issuing desktop transitions while the shell switcher is animating.
+    // Avoid issuing desktop transitions in rapid succession while Explorer's
+    // desktop switcher is still animating. Keep a conservative floor even if
+    // an older saved setting contains the previous 150-225 ms value.
     g_throttleMs = static_cast<UINT>(std::clamp(throttle, 750, 2500));
 }
 
@@ -326,18 +332,80 @@ bool GetAdjacentDesktop(int direction, IVirtualDesktop** targetDesktop) {
     return *targetDesktop != nullptr;
 }
 
-bool SwitchToDesktop(IVirtualDesktop* target) {
-    auto animatedSwitch = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(
-        void*, IVirtualDesktop*)>(g_desktopManager,
-                                 kSwitchDesktopWithAnimationIndex);
-    HRESULT hr = animatedSwitch(g_desktopManager, target);
-    if (SUCCEEDED(hr)) return true;
+bool SendDesktopShortcut(int direction) {
+    const bool winAlreadyDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) ||
+                                (GetAsyncKeyState(VK_RWIN) & 0x8000);
+    const bool ctrlAlreadyDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const WORD arrow = direction < 0 ? VK_LEFT : VK_RIGHT;
 
-    Wh_Log(L"SwitchDesktopWithAnimation failed: 0x%08X; trying direct switch", hr);
-    auto directSwitch = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(
+    INPUT input[6]{};
+    UINT count = 0;
+    auto addKey = [&](WORD key, bool keyUp, DWORD extraFlags = 0) {
+        input[count].type = INPUT_KEYBOARD;
+        input[count].ki.wVk = key;
+        input[count].ki.dwFlags = extraFlags | (keyUp ? KEYEVENTF_KEYUP : 0);
+        ++count;
+    };
+
+    if (!winAlreadyDown) addKey(VK_LWIN, false, KEYEVENTF_EXTENDEDKEY);
+    if (!ctrlAlreadyDown) addKey(VK_LCONTROL, false);
+    addKey(arrow, false, KEYEVENTF_EXTENDEDKEY);
+    addKey(arrow, true, KEYEVENTF_EXTENDEDKEY);
+    if (!ctrlAlreadyDown) addKey(VK_LCONTROL, true);
+    if (!winAlreadyDown) addKey(VK_LWIN, true, KEYEVENTF_EXTENDEDKEY);
+
+    UINT sent = SendInput(count, input, sizeof(INPUT));
+    if (sent == count) return true;
+
+    // Best-effort cleanup if SendInput accepted only part of the chord.
+    INPUT cleanup[3]{};
+    UINT cleanupCount = 0;
+    cleanup[cleanupCount].type = INPUT_KEYBOARD;
+    cleanup[cleanupCount].ki.wVk = arrow;
+    cleanup[cleanupCount].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
+    ++cleanupCount;
+    if (!ctrlAlreadyDown) {
+        cleanup[cleanupCount].type = INPUT_KEYBOARD;
+        cleanup[cleanupCount].ki.wVk = VK_LCONTROL;
+        cleanup[cleanupCount].ki.dwFlags = KEYEVENTF_KEYUP;
+        ++cleanupCount;
+    }
+    if (!winAlreadyDown) {
+        cleanup[cleanupCount].type = INPUT_KEYBOARD;
+        cleanup[cleanupCount].ki.wVk = VK_LWIN;
+        cleanup[cleanupCount].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
+        ++cleanupCount;
+    }
+    if (cleanupCount) SendInput(cleanupCount, cleanup, sizeof(INPUT));
+    Wh_Log(L"SendInput sent %u of %u desktop-switch inputs", sent, count);
+    return false;
+}
+
+bool SwitchToDesktop(IVirtualDesktop* target, bool useKeyboardShortcut, int direction) {
+    if (useKeyboardShortcut && !((GetAsyncKeyState(VK_MENU) & 0x8000) ||
+                                 (GetAsyncKeyState(VK_SHIFT) & 0x8000))) {
+        if (SendDesktopShortcut(direction)) return true;
+    }
+
+    // Alt/Shift may be physically held as the trigger. Use the build-verified
+    // animated shell path so the extra modifier cannot alter Win+Ctrl+Arrow.
+    // This also handles a SendInput failure without stranding the moved window.
+    BOOL animationsEnabled = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animationsEnabled, 0);
+    int index = animationsEnabled ? kSwitchDesktopWithAnimationIndex
+                                 : kSwitchDesktopIndex;
+    auto animatedSwitch = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(
+        void*, IVirtualDesktop*)>(g_desktopManager, index);
+    HRESULT animatedHr = animatedSwitch(g_desktopManager, target);
+    if (SUCCEEDED(animatedHr)) return true;
+    Wh_Log(L"Animated SwitchDesktop failed: 0x%08X", animatedHr);
+
+    // If input injection fails, prefer a direct switch over leaving the moved
+    // window on a desktop the user cannot currently see.
+    auto fallbackSwitch = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(
         void*, IVirtualDesktop*)>(g_desktopManager, kSwitchDesktopIndex);
-    hr = directSwitch(g_desktopManager, target);
-    if (FAILED(hr)) Wh_Log(L"Direct SwitchDesktop failed: 0x%08X", hr);
+    HRESULT hr = fallbackSwitch(g_desktopManager, target);
+    if (FAILED(hr)) Wh_Log(L"Fallback SwitchDesktop failed: 0x%08X", hr);
     return SUCCEEDED(hr);
 }
 
@@ -365,7 +433,12 @@ bool MoveAndSwitch(HWND hwnd, int direction) {
         return false;
     }
 
-    bool switched = SwitchToDesktop(target);
+    // Ctrl is the standard default trigger and is already held by the user.
+    // For Alt/Shift, use the build-verified animated COM method so the held
+    // trigger modifier cannot alter the Win+Ctrl+Arrow shortcut.
+    const bool useKeyboardShortcut = g_modifier == Modifier::Ctrl ||
+                                     g_modifier == Modifier::None;
+    bool switched = SwitchToDesktop(target, useKeyboardShortcut, direction);
     target->Release();
     if (switched) {
         Wh_Log(L"Moved drag window and switched desktop, direction=%d", direction);
@@ -376,7 +449,6 @@ bool MoveAndSwitch(HWND hwnd, int direction) {
 
 DWORD WINAPI ActionThreadProc(void*) {
     g_actionThreadId = GetCurrentThreadId();
-    g_actionComInitialized = false;
     MSG queueMessage{};
     PeekMessageW(&queueMessage, nullptr, 0, 0, PM_NOREMOVE);
     HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -386,21 +458,22 @@ DWORD WINAPI ActionThreadProc(void*) {
         return 0;
     }
 
-    g_actionComInitialized = true;
+    g_actionApiReady = InitializeDesktopApi();
     SetEvent(g_actionReadyEvent);
+    if (!g_actionApiReady) {
+        ReleaseDesktopApi();
+        CoUninitialize();
+        return 0;
+    }
 
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         if (message.message == WM_APP_SWITCH_DESKTOP) {
             HWND hwnd = reinterpret_cast<HWND>(message.wParam);
             int direction = static_cast<int>(message.lParam);
-            // Reconnect for each action so startup delays or Explorer restarts
-            // don't permanently disable desktop switching.
-            g_fallbackRequestedWindow.store(hwnd, std::memory_order_release);
-            if (!InitializeDesktopApi() || !MoveAndSwitch(hwnd, direction)) {
-                g_fallbackRequestedWindow.store(nullptr, std::memory_order_release);
+            if (MoveAndSwitch(hwnd, direction)) {
+                g_fallbackRequestedWindow.store(hwnd, std::memory_order_release);
             }
-            ReleaseDesktopApi();
         }
     }
 
@@ -423,14 +496,6 @@ bool IsConfiguredButtonDown() {
     int key = g_dragButton == DragButton::Left ? VK_LBUTTON
             : g_dragButton == DragButton::Right ? VK_RBUTTON
                                                 : VK_MBUTTON;
-    if (g_dragButton == DragButton::Left && GetSystemMetrics(SM_SWAPBUTTON)) {
-        key = VK_RBUTTON;
-    }
-    return (GetAsyncKeyState(key) & 0x8000) != 0;
-}
-
-bool IsPrimaryMouseButtonDown() {
-    int key = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
@@ -467,12 +532,19 @@ bool IsCustomCaptionBandPoint(HWND hwnd, POINT point) {
            point.x >= rect.left && point.x < rect.right;
 }
 
+bool DragWindowHasMoved(HWND hwnd) {
+    RECT rect{};
+    return GetWindowRect(hwnd, &rect) &&
+           (rect.left != g_dragStartRect.left || rect.top != g_dragStartRect.top);
+}
+
 void ResetDrag() {
-    if (g_dragActive) Wh_Log(L"Title-bar drag ended");
+    if (g_dragActive) LogIfEnabled(L"Title-bar drag ended");
     HWND oldWindow = g_dragWindow;
     g_dragCandidate = false;
     g_dragActive = false;
     g_customDrag = false;
+    g_customCaptionCandidate = false;
     g_fallbackActive = false;
     g_dragWindow = nullptr;
     g_wheelAccumulator = 0;
@@ -481,18 +553,31 @@ void ResetDrag() {
     }
 }
 
-void BeginDragCandidate(HWND hwnd, POINT point, bool custom) {
+void BeginDragCandidate(HWND hwnd, POINT point, bool custom,
+                        bool customCaptionCandidate) {
     RECT rect{};
     if (!GetWindowRect(hwnd, &rect)) return;
     g_dragCandidate = true;
     g_dragActive = false;
     g_customDrag = custom;
+    g_customCaptionCandidate = customCaptionCandidate;
     g_fallbackActive = false;
     g_dragWindow = hwnd;
+    g_dragStartRect = rect;
     g_dragStartPoint = point;
     g_windowOffset.x = point.x - rect.left;
     g_windowOffset.y = point.y - rect.top;
     g_wheelAccumulator = 0;
+}
+
+bool NativeCaptionMoveLoopIsAlive(HWND hwnd) {
+    DWORD threadId = GetWindowThreadProcessId(hwnd, nullptr);
+    GUITHREADINFO info{sizeof(info)};
+    if (!threadId || !GetGUIThreadInfo(threadId, &info) || !info.hwndCapture) {
+        return false;
+    }
+    HWND captureRoot = GetAncestor(info.hwndCapture, GA_ROOTOWNER);
+    return captureRoot == hwnd;
 }
 
 void FollowCursor(POINT cursor) {
@@ -500,7 +585,7 @@ void FollowCursor(POINT cursor) {
     int x = cursor.x - g_windowOffset.x;
     int y = cursor.y - g_windowOffset.y;
     SetWindowPos(g_dragWindow, nullptr, x, y, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 bool IsSelectedWheelAxis(bool vertical) {
@@ -512,7 +597,7 @@ bool IsSelectedWheelAxis(bool vertical) {
 bool QueueDesktopSwitch(int direction) {
     ULONGLONG now = GetTickCount64();
     if (now - g_lastQueuedSwitch < g_throttleMs) {
-        Wh_Log(L"Wheel trigger throttled (%u ms)", g_throttleMs);
+        LogIfEnabled(L"Wheel trigger throttled (%u ms)", g_throttleMs);
         return false;
     }
 
@@ -520,12 +605,12 @@ bool QueueDesktopSwitch(int direction) {
             g_actionThreadId, WM_APP_SWITCH_DESKTOP,
             reinterpret_cast<WPARAM>(g_dragWindow),
             static_cast<LPARAM>(direction))) {
-        Wh_Log(L"Could not queue desktop switch");
+        LogIfEnabled(L"Could not queue desktop switch");
         return false;
     }
 
     g_lastQueuedSwitch = now;
-    Wh_Log(L"Desktop switch queued; direction=%d", direction);
+    LogIfEnabled(L"Desktop switch queued; direction=%d", direction);
     return true;
 }
 
@@ -542,25 +627,30 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
     const bool middleSelected = g_dragButton == DragButton::Middle;
     bool swallowCustomButton = false;
 
-    if (!leftSelected && IsModifierDown() &&
-        ((wParam == WM_RBUTTONDOWN && rightSelected) ||
-         (wParam == WM_MBUTTONDOWN && middleSelected))) {
+    if ((wParam == WM_LBUTTONDOWN && leftSelected) ||
+        (wParam == WM_RBUTTONDOWN && rightSelected) ||
+        (wParam == WM_MBUTTONDOWN && middleSelected)) {
         HWND captionWindow = nullptr;
+        bool modifierDown = IsModifierDown();
         bool captionHit = IsCaptionPoint(point, &captionWindow);
+        bool customCaptionCandidate = false;
         if (!captionHit) {
             HWND hit = WindowFromPoint(point);
             HWND root = hit ? GetAncestor(hit, GA_ROOTOWNER) : nullptr;
             if (root && IsWindowVisible(root) && IsCustomCaptionBandPoint(root, point)) {
                 captionWindow = root;
+                customCaptionCandidate = true;
             }
         }
-        Wh_Log(L"Drag-button down; captionHit=%d", captionHit);
-        if (captionWindow) {
-            const bool custom = true;
-            if (IsZoomed(captionWindow)) {
-                Wh_Log(L"Custom right/middle drag ignored for maximized window");
+        LogIfEnabled(L"Drag-button down; modifier=%d, captionHit=%d, customCaptionBand=%d",
+                     modifierDown, captionHit, customCaptionCandidate);
+        if (captionWindow && (leftSelected || modifierDown)) {
+            bool custom = !leftSelected;
+            if (custom && IsZoomed(captionWindow)) {
+                LogIfEnabled(L"Custom right/middle drag ignored for maximized window");
             } else {
-                BeginDragCandidate(captionWindow, point, custom);
+                BeginDragCandidate(captionWindow, point, custom,
+                                   customCaptionCandidate);
                 swallowCustomButton = custom;
             }
         }
@@ -577,34 +667,32 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
         ResetDrag();
     }
 
-    if (wParam == WM_MOUSEMOVE && leftSelected && IsConfiguredButtonDown()) {
-        HWND nativeWindow = g_nativeMoveWindow.load(std::memory_order_acquire);
-        if (nativeWindow && IsWindow(nativeWindow) && !g_dragActive) {
-            RECT rect{};
-            if (GetWindowRect(nativeWindow, &rect) &&
-                rect.right - rect.left == g_nativeMoveStartWidth &&
-                rect.bottom - rect.top == g_nativeMoveStartHeight) {
-                g_dragWindow = nativeWindow;
-                g_windowOffset = {point.x - rect.left, point.y - rect.top};
-                g_dragActive = true;
-                g_dragCandidate = true;
-                Wh_Log(L"Native move started for hwnd=%p", nativeWindow);
-            }
-        }
-    }
-
     if (wParam == WM_MOUSEMOVE && g_dragCandidate && IsConfiguredButtonDown()) {
         int dx = std::abs(point.x - g_dragStartPoint.x);
         int dy = std::abs(point.y - g_dragStartPoint.y);
         int thresholdX = std::max(1, GetSystemMetrics(SM_CXDRAG));
         int thresholdY = std::max(1, GetSystemMetrics(SM_CYDRAG));
         if (!g_dragActive && (dx >= thresholdX || dy >= thresholdY)) {
-            g_dragActive = true;
-            Wh_Log(L"Custom title-bar drag started for hwnd=%p", g_dragWindow);
-            if (g_customDrag) {
-                g_fallbackActive = true;
-                Wh_Log(L"Custom drag-follow fallback activated");
+            bool nativeMove = NativeCaptionMoveLoopIsAlive(g_dragWindow);
+            bool actualWindowMove = DragWindowHasMoved(g_dragWindow);
+            if (!g_customCaptionCandidate || nativeMove || actualWindowMove) {
+                g_dragActive = true;
+                LogIfEnabled(L"Title-bar drag started for hwnd=%p",
+                             g_dragWindow);
+                if (g_customDrag) {
+                    g_fallbackActive = true;
+                    LogIfEnabled(L"Custom drag-follow fallback activated");
+                }
+            } else {
+                LogIfEnabled(L"Custom caption candidate not active yet; waiting for window move");
             }
+        }
+
+        if (g_dragActive && !g_customDrag &&
+            g_fallbackRequestedWindow.load(std::memory_order_acquire) == g_dragWindow &&
+            !g_fallbackActive && !NativeCaptionMoveLoopIsAlive(g_dragWindow)) {
+            g_fallbackActive = true;
+            LogIfEnabled(L"Native caption loop ended; cursor-follow fallback activated");
         }
 
         if (g_dragActive && g_fallbackActive) FollowCursor(point);
@@ -616,7 +704,7 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
         IsSelectedWheelAxis(verticalWheel)) {
         SHORT delta = static_cast<SHORT>(HIWORD(mouse->mouseData));
         bool modifierDown = IsModifierDown();
-        Wh_Log(L"Wheel check; axis=%s delta=%d modifier=%d drag=%d",
+        LogIfEnabled(L"Wheel check; axis=%s delta=%d modifier=%d drag=%d",
                      verticalWheel ? L"vertical" : L"horizontal",
                      delta, modifierDown, g_dragActive);
         if (delta != 0 && modifierDown && g_dragWindow && IsWindow(g_dragWindow)) {
@@ -641,55 +729,10 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(g_mouseHook, code, wParam, lParam);
 }
 
-void CALLBACK MoveSizeEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
-                                 LONG idChild, DWORD, DWORD) {
-    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) return;
-    if (event == EVENT_SYSTEM_MOVESIZESTART) {
-        // The system also reports resize loops. Ignore window-edge drags so a
-        // Ctrl+wheel resize doesn't qualify as a title-bar drag.
-        RECT rect{};
-        POINT cursor{};
-        if (!GetWindowRect(hwnd, &rect) || !GetCursorPos(&cursor)) return;
-        const int edgeX = std::max(GetSystemMetrics(SM_CXSIZEFRAME) +
-                                   GetSystemMetrics(SM_CXPADDEDBORDER), 1);
-        const int edgeY = std::max(GetSystemMetrics(SM_CYSIZEFRAME) +
-                                   GetSystemMetrics(SM_CXPADDEDBORDER), 1);
-        const int captionHeight = GetSystemMetrics(SM_CYCAPTION) + edgeY;
-        if (!IsPrimaryMouseButtonDown() ||
-            cursor.x < rect.left + edgeX || cursor.x >= rect.right - edgeX ||
-            cursor.y < rect.top + edgeY || cursor.y >= rect.top + captionHeight ||
-            cursor.y >= rect.bottom - edgeY) return;
-        g_nativeMoveStartWidth = rect.right - rect.left;
-        g_nativeMoveStartHeight = rect.bottom - rect.top;
-        g_nativeMoveWindow.store(hwnd, std::memory_order_release);
-    } else if (event == EVENT_SYSTEM_MOVESIZEEND) {
-        HWND expected = hwnd;
-        g_nativeMoveWindow.compare_exchange_strong(expected, nullptr,
-                                                    std::memory_order_acq_rel);
-        if (g_dragWindow == hwnd &&
-            g_fallbackRequestedWindow.load(std::memory_order_acquire) == hwnd) {
-            g_fallbackActive = true;
-            Wh_Log(L"Native move loop ended; cursor-follow fallback activated");
-        } else if (g_dragWindow == hwnd) {
-            g_dragActive = false;
-            g_dragCandidate = false;
-            g_dragWindow = nullptr;
-            g_wheelAccumulator = 0;
-        }
-    }
-}
-
 DWORD WINAPI HookThreadProc(void*) {
     g_hookThreadId = GetCurrentThreadId();
     MSG queueMessage{};
     PeekMessageW(&queueMessage, nullptr, 0, 0, PM_NOREMOVE);
-    g_moveSizeHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART,
-                                    EVENT_SYSTEM_MOVESIZEEND, nullptr,
-                                    MoveSizeEventProc, 0, 0,
-                                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    if (!g_moveSizeHook) {
-        Wh_Log(L"Could not install move-size event hook (error %lu)", GetLastError());
-    }
     HMODULE module = nullptr;
     BOOL gotModule = GetModuleHandleExW(
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -697,11 +740,11 @@ DWORD WINAPI HookThreadProc(void*) {
     if (gotModule) {
         g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, module, 0);
     }
-    g_hookInstalled = g_mouseHook != nullptr && g_moveSizeHook != nullptr;
-    if (!g_mouseHook) {
+    g_hookInstalled = g_mouseHook != nullptr;
+    if (!g_hookInstalled) {
         Wh_Log(L"Could not install low-level mouse hook (error %lu)", GetLastError());
-    } else if (g_hookInstalled) {
-        Wh_Log(L"Low-level mouse and move-size event hooks installed");
+    } else {
+        Wh_Log(L"Low-level mouse hook installed");
     }
     SetEvent(g_hookReadyEvent);
 
@@ -711,14 +754,8 @@ DWORD WINAPI HookThreadProc(void*) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
-    }
-    if (g_mouseHook) {
         UnhookWindowsHookEx(g_mouseHook);
         g_mouseHook = nullptr;
-    }
-    if (g_moveSizeHook) {
-        UnhookWinEvent(g_moveSizeHook);
-        g_moveSizeHook = nullptr;
     }
     return 0;
 }
@@ -733,28 +770,28 @@ void StopThread(HANDLE* thread, DWORD threadId) {
 
 }  // namespace
 
-BOOL WhTool_ModInit() {
+BOOL Wh_ModInit() {
     LoadSettings();
 
-    DWORD build = GetWindowsBuild();
-    if (build < 26100 || build >= 27000) {
-        Wh_Log(L"Unsupported Windows build %lu; supported range is 26100-26999", build);
-        return FALSE;
+    // Only the Explorer process that owns the shell desktop installs the hook.
+    HWND shellWindow = GetShellWindow();
+    DWORD shellProcessId = 0;
+    if (shellWindow) GetWindowThreadProcessId(shellWindow, &shellProcessId);
+    if (shellProcessId && shellProcessId != GetCurrentProcessId()) {
+        Wh_Log(L"Skipping non-shell Explorer process");
+        return TRUE;
     }
 
     g_actionReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_hookReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_actionReadyEvent || !g_hookReadyEvent) {
         Wh_Log(L"Could not create worker startup events");
-        if (g_actionReadyEvent) CloseHandle(g_actionReadyEvent);
-        if (g_hookReadyEvent) CloseHandle(g_hookReadyEvent);
-        g_actionReadyEvent = g_hookReadyEvent = nullptr;
         return FALSE;
     }
 
     g_actionThread = CreateThread(nullptr, 0, ActionThreadProc, nullptr, 0, nullptr);
     if (!g_actionThread || WaitForSingleObject(g_actionReadyEvent, 10000) != WAIT_OBJECT_0 ||
-        !g_actionComInitialized) {
+        !g_actionApiReady) {
         Wh_Log(L"Action worker failed to initialize");
         StopThread(&g_actionThread, g_actionThreadId);
         CloseHandle(g_actionReadyEvent);
@@ -778,7 +815,7 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-void WhTool_ModUninit() {
+void Wh_ModUninit() {
     StopThread(&g_hookThread, g_hookThreadId);
     StopThread(&g_actionThread, g_actionThreadId);
     if (g_actionReadyEvent) CloseHandle(g_actionReadyEvent);
@@ -786,186 +823,7 @@ void WhTool_ModUninit() {
     g_actionReadyEvent = g_hookReadyEvent = nullptr;
 }
 
-void WhTool_ModSettingsChanged() {
-    WhTool_ModUninit();
-    if (!WhTool_ModInit()) Wh_Log(L"Worker restart failed after settings change");
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Windhawk tool mod implementation for mods which don't need to inject to other
-// processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-//
-// The mod will load and run in a dedicated windhawk.exe process.
-//
-// Paste the code below as part of the mod code, and use these callbacks:
-// * WhTool_ModInit
-// * WhTool_ModSettingsChanged
-// * WhTool_ModUninit
-//
-// Currently, other callbacks are not supported.
-
-bool g_isToolModProcessLauncher;
-HANDLE g_toolModProcessMutex;
-
-void WINAPI EntryPoint_Hook() {
-    Wh_Log(L">");
-    ExitThread(0);
-}
-
-BOOL Wh_ModInit() {
-    DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-        sessionId == 0) {
-        return FALSE;
-    }
-
-    bool isExcluded = false;
-    bool isToolModProcess = false;
-    bool isCurrentToolModProcess = false;
-    int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
-    if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed");
-        return FALSE;
-    }
-
-    for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0 ||
-            wcscmp(argv[i], L"-service-start") == 0 ||
-            wcscmp(argv[i], L"-service-stop") == 0) {
-            isExcluded = true;
-            break;
-        }
-    }
-
-    for (int i = 1; i < argc - 1; i++) {
-        if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
-                isCurrentToolModProcess = true;
-            }
-            break;
-        }
-    }
-
-    LocalFree(argv);
-
-    if (isExcluded) {
-        return FALSE;
-    }
-
-    if (isCurrentToolModProcess) {
-        g_toolModProcessMutex =
-            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutex failed");
-            ExitProcess(1);
-        }
-
-        if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-            ExitProcess(1);
-        }
-
-        if (!WhTool_ModInit()) {
-            ExitProcess(1);
-        }
-
-        IMAGE_DOS_HEADER* dosHeader =
-            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
-        IMAGE_NT_HEADERS* ntHeaders =
-            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
-
-        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
-
-        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
-        return TRUE;
-    }
-
-    if (isToolModProcess) {
-        return FALSE;
-    }
-
-    g_isToolModProcessLauncher = true;
+BOOL Wh_ModSettingsChanged(BOOL* reload) {
+    *reload = TRUE;
     return TRUE;
-}
-
-void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) {
-        return;
-    }
-
-    WCHAR currentProcessPath[MAX_PATH];
-    switch (GetModuleFileName(nullptr, currentProcessPath,
-                              ARRAYSIZE(currentProcessPath))) {
-        case 0:
-        case ARRAYSIZE(currentProcessPath):
-            Wh_Log(L"GetModuleFileName failed");
-            return;
-    }
-
-    WCHAR
-    commandLine[MAX_PATH + 2 +
-                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
-               WH_MOD_ID);
-
-    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-    if (!kernelModule) {
-        kernelModule = GetModuleHandle(L"kernel32.dll");
-        if (!kernelModule) {
-            Wh_Log(L"No kernelbase.dll/kernel32.dll");
-            return;
-        }
-    }
-
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-        LPSECURITY_ATTRIBUTES lpProcessAttributes,
-        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
-        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo,
-        LPPROCESS_INFORMATION lpProcessInformation,
-        PHANDLE hRestrictedUserToken);
-    CreateProcessInternalW_t pCreateProcessInternalW =
-        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
-                                                 "CreateProcessInternalW");
-    if (!pCreateProcessInternalW) {
-        Wh_Log(L"No CreateProcessInternalW");
-        return;
-    }
-
-    STARTUPINFO si{
-        .cb = sizeof(STARTUPINFO),
-        .dwFlags = STARTF_FORCEOFFFEEDBACK,
-    };
-    PROCESS_INFORMATION pi;
-    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
-                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                                 nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcess failed");
-        return;
-    }
-
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-}
-
-void Wh_ModSettingsChanged() {
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-
-    WhTool_ModSettingsChanged();
-}
-
-void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-
-    WhTool_ModUninit();
-    ExitProcess(0);
 }
