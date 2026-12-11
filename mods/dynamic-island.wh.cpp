@@ -288,14 +288,6 @@ License: MIT. Full documentation: README.md in the source repository.
   - LaunchCommand: "spotify:"
     $name: Music app (play button)
     $description: 'What opens when you hit the play button in the empty player: a URI (spotify:), an exe path (C:\Program Files\...\app.exe) or an app execution alias. Playback auto-starts a moment after launch. Leave empty to hide the button.'
-  - ChatThinking: fast
-    $name: AI thinking level
-    $description: How much work the model is allowed to do before answering. Off and Fast answer immediately, Think and Deep give the model more room before it replies.
-    $options:
-      - instant: Off (instant)
-      - fast: Fast
-      - think: Think
-      - deep: Deep
   - ClockFormat: system
     $name: Clock format
     $description: Choose 12-hour or 24-hour time, or follow your Windows locale setting.
@@ -322,21 +314,6 @@ License: MIT. Full documentation: README.md in the source repository.
   - QuickLookup: true
     $name: Quick Lookup (hotkey)
     $description: "Press the Quick Lookup hotkey (Shortcuts tab) to open a search box on the island. Type a question, word or short phrase and press Enter. Recent lookups are kept in memory only and cleared when the mod restarts."
-  - LookupBaseUrl: "https://api.openai.com/v1"
-    $name: AI base URL
-    $description: 'Base URL of the OpenAI-compatible API, without /chat/completions. Examples: https://api.openai.com/v1, https://integrate.api.nvidia.com/v1 (NVIDIA NIM), https://openrouter.ai/api/v1, http://localhost:11434/v1 (Ollama), http://localhost:1234/v1 (LM Studio).'
-  - LookupApiKey: ""
-    $name: AI API key
-    $description: 'Optional. Sent as an Authorization Bearer header. Leave empty for local servers that need no key. NVIDIA keys start with nvapi- and are created at build.nvidia.com/settings. Windhawk stores mod settings in plain text.'
-  - LookupModel: ""
-    $name: AI model
-    $description: 'Model name exactly as the provider expects it, for example nvidia/nemotron-3.5-bolt-e4b, llama3.2, or mistral-small-latest. The card says "Model not found" when this does not match the server.'
-  - LookupHeaders: ""
-    $name: Extra AI headers
-    $description: 'Optional. Custom request headers, one "Name: Value" per line, for example: HTTP-Referer: https://example.com then a new line with X-Title: Dynamic Island. Semicolons also work.'
-  - LookupSystemPrompt: ""
-    $name: AI instructions
-    $description: 'Optional system prompt. Leave empty for the built-in instruction to answer in short, plain text with no links.'
   - MediaExpandBlocklist: ""
     $name: Never auto-expand for these apps
     $description: 'Comma-separated list of app or site names that should never make the island expand on a track change, while still updating quietly in the collapsed pill. Matched loosely against the media source and title, for example: chrome, tiktok, youtube.'
@@ -1609,6 +1586,7 @@ struct ChatTextSel {
 ChatTextSel g_chatSel;
 bool ChatSelCopyToClipboard(HWND hwnd);
 D2D1_RECT_F g_chatConnectRect = {};     // "Connect a provider" button (empty state only)
+D2D1_RECT_F g_chatRetryRect = {};       // "Retry" button next to Connect (blocked state)
 D2D1_RECT_F g_chatCardRect = {};             // card the chat painted into last frame
 float g_chatComposerH = 0.0f;    // measured tab composer height, published by the painter
 float g_chatMiniInputH = 0.0f;   // measured mini input height, published by the painter
@@ -2012,7 +1990,12 @@ UINT g_registeredLookupVk = 0;
 bool g_lookupHotkeyRegistered = false;  // defined here: Apply* above need it
 
 // --- Zero-CPU parking for idle/fullscreen auto-hide (mirrors g_manuallyHidden) ---
-std::atomic<bool> g_autoHiddenParked = false;          // true while OS-hidden due to idle/fullscreen auto-hide
+std::atomic<bool> g_autoHiddenParked = false;
+// Lock-free cache for the WH_MOUSE_LL hook: it runs on every system-wide
+// mouse move and must not take g_settingsMutex (input stalls). Refreshed
+// at the end of LoadSettings.
+std::atomic<bool> g_hookUnhideOnHover{false};
+std::atomic<LONG> g_hookDockLeft{0}, g_hookDockTop{0}, g_hookDockRight{0}, g_hookDockBottom{0};          // true while OS-hidden due to idle/fullscreen auto-hide
 std::atomic<bool> g_fullscreenOverrideVisible = false; // user forced the island visible via hotkey while fullscreen
 std::atomic<bool> g_isFullscreen = false;              // cached fullscreen state, shared with the hotkey handler
 std::atomic<double> g_hotkeyUnhideUntil = 0.0;         // grace deadline to keep island visible after hotkey / settings unhide
@@ -2482,6 +2465,8 @@ namespace EmptyPlayerLayout {
 // render loop adds DockLayout::kDockReserve and multiplies by sizeScale. Both
 // dashboards and the sizing read this so a tab's card can never be sized for
 // content it no longer draws.
+RECT GetAnchorWorkRect(HMONITOR* outMonitor = nullptr);  // defined below
+
 void ExpandedTabContentSize(const Settings& settings, int tabId, bool lyricsPanelOn,
                             bool mediaEmpty, float& w, float& h) {
     w = MediaLayout::kExpandedWidth;
@@ -2552,22 +2537,10 @@ void ExpandedTabContentSize(const Settings& settings, int tabId, bool lyricsPane
     // Never let the card grow past the monitor the island lives on, so the chat
     // stays fully reachable on small or heavily scaled displays.
     if (tabId == 6) {
-        // Cached: SPI_GETWORKAREA is a synchronous system call, and this function
-        // runs on every frame while the Ask tab is being sized. Calling it per frame
-        // is what made switching to the last tab feel like it lagged -- the card
-        // resize stuttered while the query blocked the paint.
-        struct WorkAreaCache {
-            RECT rect = {};
-            ULONGLONG stamp = 0;
-        };
-        static WorkAreaCache s_work;
-        const ULONGLONG nowMs = GetTickCount64();
-        if (s_work.stamp == 0 || nowMs - s_work.stamp > 3000) {
-            s_work.stamp = nowMs;
-            s_work.rect = RECT{};
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &s_work.rect, 0);
-        }
-        RECT work = s_work.rect;
+        // The anchor monitor's work area (NOT SPI_GETWORKAREA: that is
+        // always the primary monitor, so on a smaller secondary display
+        // the chat card was clamped against the wrong screen).
+        RECT work = GetAnchorWorkRect();
         const float availW = static_cast<float>(work.right - work.left);
         const float availH = static_cast<float>(work.bottom - work.top);
         if (availW > 0.0f) {
@@ -3819,6 +3792,95 @@ std::wstring SetEffectiveString(const wchar_t* key, const std::wstring& yamlValu
     return yamlValue;
 }
 
+namespace LyricsCache {
+bool ReadFileToString(const std::wstring& path, std::string& out, size_t maxBytes);
+bool WriteFileAtomic(const std::wstring& finalPath, const std::string& data);
+const std::wstring& CacheDir(bool create);
+std::string WideToUtf8(const std::wstring& w);
+std::wstring Utf8ToWide(const std::string& s);
+}  // namespace LyricsCache
+
+// AI settings mirror in mod storage: the popup-authoritative source for
+// the six AI keys. Their Windhawk-editor rows were removed because the
+// editor store cannot be written by this (non-elevated) process --
+// registry access denied, and the public API has no setting writer --
+// so a duplicate editor panel only ever showed stale values. The popup
+// stores Set.* overrides; a reinstall can wipe that value store, so the
+// effective values are mirrored here (survives updates, like chats.txt).
+// Precedence in LoadSettings: override > mirror > legacy editor value.
+bool IsAiSettingsKey(const wchar_t* setKey) {
+    return setKey && (wcscmp(setKey, L"Set.Modules.LookupBaseUrl") == 0 ||
+                      wcscmp(setKey, L"Set.Modules.LookupApiKey") == 0 ||
+                      wcscmp(setKey, L"Set.Modules.LookupModel") == 0 ||
+                      wcscmp(setKey, L"Set.Modules.LookupHeaders") == 0 ||
+                      wcscmp(setKey, L"Set.Modules.LookupSystemPrompt") == 0 ||
+                      wcscmp(setKey, L"Set.Modules.ChatThinking") == 0);
+}
+
+void PersistAiSettingsMirror(const std::map<std::wstring, std::wstring>& values) {
+    const std::wstring& dir = LyricsCache::CacheDir(true);
+    if (dir.empty()) return;
+    std::string data;
+    for (const auto& [k, v] : values) {
+        std::wstring clean = v;
+        const wchar_t repl = (k == L"Set.Modules.LookupHeaders") ? L';' : L' ';
+        for (wchar_t& ch : clean) {
+            if (ch == L'\r' || ch == L'\n') ch = repl;
+            else if (ch == L'\t') ch = L' ';
+        }
+        data += LyricsCache::WideToUtf8(k) + "\t" + LyricsCache::WideToUtf8(clean) + "\n";
+    }
+    LyricsCache::WriteFileAtomic(dir + L"\\ai-settings.txt", data);
+}
+
+void ReadAiSettingsMirror(std::map<std::wstring, std::wstring>& values) {
+    values.clear();
+    const std::wstring& dir = LyricsCache::CacheDir(false);
+    if (dir.empty()) return;
+    std::string data;
+    if (LyricsCache::ReadFileToString(dir + L"\\ai-settings.txt", data, 1024 * 1024)) {
+        size_t start = 0;
+        while (start < data.size()) {
+            const size_t nl = data.find('\n', start);
+            const std::string line = data.substr(start, (nl == std::string::npos ? data.size() : nl) - start);
+            const size_t tab = line.find('\t');
+            if (tab != std::string::npos && tab > 0) {
+                values[LyricsCache::Utf8ToWide(line.substr(0, tab))] =
+                    LyricsCache::Utf8ToWide(line.substr(tab + 1));
+            }
+            if (nl == std::string::npos) break;
+            start = nl + 1;
+        }
+        return;
+    }
+    // Legacy two-line provider.txt (URL, then key) from the first mirror.
+    if (LyricsCache::ReadFileToString(dir + L"\\provider.txt", data, 64 * 1024)) {
+        const size_t nl = data.find('\n');
+        if (nl != std::string::npos) {
+            values[L"Set.Modules.LookupBaseUrl"] = LyricsCache::Utf8ToWide(data.substr(0, nl));
+            values[L"Set.Modules.LookupApiKey"] = LyricsCache::Utf8ToWide(data.substr(nl + 1));
+            auto trimTail = [](std::wstring& s) {
+                while (!s.empty() && (s.back() == L'\r' || s.back() == L'\n')) s.pop_back();
+            };
+            trimTail(values[L"Set.Modules.LookupBaseUrl"]);
+            trimTail(values[L"Set.Modules.LookupApiKey"]);
+        }
+    }
+}
+
+void PersistAiSettingsMirrorFromSettings(const Settings& s) {
+    PersistAiSettingsMirror({
+        {L"Set.Modules.LookupBaseUrl", s.lookupBaseUrl},
+        {L"Set.Modules.LookupApiKey", s.lookupApiKey},
+        {L"Set.Modules.LookupModel", s.lookupModel},
+        {L"Set.Modules.LookupHeaders", s.lookupHeaders},
+        {L"Set.Modules.LookupSystemPrompt", s.lookupSystemPrompt},
+        {L"Set.Modules.ChatThinking",
+         s.chatThinkingLevel == 0 ? L"off" : s.chatThinkingLevel == 2 ? L"think"
+         : s.chatThinkingLevel == 3 ? L"deep" : L"fast"},
+    });
+}
+
 D2D1_COLOR_F ColorFromHex(std::wstring text, D2D1_COLOR_F fallback) {
     // Trim surrounding whitespace: a stray space used to make the whole value
     // fail to parse and silently fall back to the default color.
@@ -4122,6 +4184,9 @@ void ApplyHideShowHotkey();                 // forward declaration; defined afte
 void ApplyLookupHotkey();  // forward declaration; defined with Quick Lookup
 
 void SnapshotBaseValues();  // defined with WhTool_ModSettingsChanged below
+void SyncOverridesToEditorSettings();  // same place
+
+RECT GetIslandDockRect();  // defined below; also feeds the LL-hook cache
 
 void LoadSettings() {
     Settings next;
@@ -4241,13 +4306,66 @@ void LoadSettings() {
     next.clipboard = SetEffectiveInt(L"Set.Modules.Clipboard",
                         Wh_GetIntSetting(L"Modules.Clipboard")) != 0;
     {
-        const std::wstring thinking = SetEffectiveString(
-            L"Set.Modules.ChatThinking", GetStringSettingCopy(L"Modules.ChatThinking"));
-        if (EqualsNoCase(thinking, L"off") || EqualsNoCase(thinking, L"instant")) {
+        // AI settings (URL/key/model/headers/prompt/thinking) are
+        // popup-authoritative: their Windhawk-editor rows were removed
+        // because the editor store cannot be written by this process
+        // (registry access denied, no public API), so a duplicate panel
+        // only ever showed stale values. Precedence: popup override >
+        // mirror file in mod storage (survives reinstalls) > legacy
+        // editor registry value (adopted once for existing installs).
+        auto trimCopyAi = [](std::wstring s) {
+            const size_t first = s.find_first_not_of(L" \t\r\n");
+            if (first == std::wstring::npos) return std::wstring();
+            return s.substr(first, s.find_last_not_of(L" \t\r\n") - first + 1);
+        };
+        std::wstring effUrl = trimCopyAi(SetEffectiveString(L"Set.Modules.LookupBaseUrl",
+            GetStringSettingCopy(L"Modules.LookupBaseUrl")));
+        std::wstring effKey = trimCopyAi(SetEffectiveString(L"Set.Modules.LookupApiKey",
+            GetStringSettingCopy(L"Modules.LookupApiKey")));
+        std::wstring effModel = trimCopyAi(SetEffectiveString(L"Set.Modules.LookupModel",
+            GetStringSettingCopy(L"Modules.LookupModel")));
+        std::wstring effHeaders = trimCopyAi(SetEffectiveString(L"Set.Modules.LookupHeaders",
+            GetStringSettingCopy(L"Modules.LookupHeaders")));
+        std::wstring effPrompt = trimCopyAi(SetEffectiveString(L"Set.Modules.LookupSystemPrompt",
+            GetStringSettingCopy(L"Modules.LookupSystemPrompt")));
+        std::wstring effThinking = trimCopyAi(SetEffectiveString(L"Set.Modules.ChatThinking",
+            GetStringSettingCopy(L"Modules.ChatThinking")));
+        std::map<std::wstring, std::wstring> mirror;
+        ReadAiSettingsMirror(mirror);
+        bool mirrorDirty = false;
+        auto resolveAi = [&](const wchar_t* setKey, std::wstring& eff) {
+            wchar_t probe[32768] = {};
+            const bool hasOverride =
+                Wh_GetStringValue(setKey, probe, 32768) > 0 && probe[0] != L'\0';
+            if (hasOverride) {
+                if (mirror[setKey] != eff) { mirror[setKey] = eff; mirrorDirty = true; }
+                return;
+            }
+            const auto it = mirror.find(setKey);
+            if (it != mirror.end() && !it->second.empty()) {
+                eff = it->second;
+            } else if (!eff.empty()) {
+                mirror[setKey] = eff;  // adopt legacy editor value once
+                mirrorDirty = true;
+            }
+        };
+        resolveAi(L"Set.Modules.LookupBaseUrl", effUrl);
+        resolveAi(L"Set.Modules.LookupApiKey", effKey);
+        resolveAi(L"Set.Modules.LookupModel", effModel);
+        resolveAi(L"Set.Modules.LookupHeaders", effHeaders);
+        resolveAi(L"Set.Modules.LookupSystemPrompt", effPrompt);
+        resolveAi(L"Set.Modules.ChatThinking", effThinking);
+        if (mirrorDirty) PersistAiSettingsMirror(mirror);
+        next.lookupBaseUrl = effUrl;
+        next.lookupApiKey = effKey;
+        next.lookupModel = effModel;
+        next.lookupHeaders = effHeaders;
+        next.lookupSystemPrompt = effPrompt;
+        if (EqualsNoCase(effThinking, L"off") || EqualsNoCase(effThinking, L"instant")) {
             next.chatThinkingLevel = 0;
-        } else if (EqualsNoCase(thinking, L"think")) {
+        } else if (EqualsNoCase(effThinking, L"think")) {
             next.chatThinkingLevel = 2;
-        } else if (EqualsNoCase(thinking, L"deep")) {
+        } else if (EqualsNoCase(effThinking, L"deep")) {
             next.chatThinkingLevel = 3;
         } else {
             next.chatThinkingLevel = 1;
@@ -4332,16 +4450,7 @@ void LoadSettings() {
             }
             return s.substr(first, s.find_last_not_of(L" \t\r\n") - first + 1);
         };
-        next.lookupBaseUrl = trimCopy(SetEffectiveString(L"Set.Modules.LookupBaseUrl",
-                           GetStringSettingCopy(L"Modules.LookupBaseUrl")));
-        next.lookupApiKey = trimCopy(SetEffectiveString(L"Set.Modules.LookupApiKey",
-                           GetStringSettingCopy(L"Modules.LookupApiKey")));
-        next.lookupModel = trimCopy(SetEffectiveString(L"Set.Modules.LookupModel",
-                           GetStringSettingCopy(L"Modules.LookupModel")));
-        next.lookupHeaders = trimCopy(SetEffectiveString(L"Set.Modules.LookupHeaders",
-                           GetStringSettingCopy(L"Modules.LookupHeaders")));
-        next.lookupSystemPrompt = trimCopy(SetEffectiveString(L"Set.Modules.LookupSystemPrompt",
-                           GetStringSettingCopy(L"Modules.LookupSystemPrompt")));
+        // AI settings resolved earlier in LoadSettings (popup-authoritative mirror).
         next.mediaLaunchCommand = trimCopy(SetEffectiveString(L"Set.Modules.LaunchCommand",
                             GetStringSettingCopy(L"Modules.LaunchCommand")));
         if (next.lookupBaseUrl.empty()) {
@@ -4569,7 +4678,9 @@ void LoadSettings() {
         // spellings of the default ("0D0D0F" without the '#', "#0D0D0FFF",
         // different case) are all still recognised as "untouched" and leave the
         // preset in charge.
-        const D2D1_COLOR_F sentinel = D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f);
+        // Out-of-range sentinel: a successful parse is always within
+        // [0,1], so even #00000000 (transparent black) counts as set.
+        const D2D1_COLOR_F sentinel = D2D1::ColorF(-1.0f, -1.0f, -1.0f, -1.0f);
         const D2D1_COLOR_F parsed = ColorFromHex(value, sentinel);
         if (parsed.r == sentinel.r && parsed.g == sentinel.g &&
             parsed.b == sentinel.b && parsed.a == sentinel.a) {
@@ -4692,6 +4803,18 @@ void LoadSettings() {
         g_settings = std::move(next);
         PublishSettingsSnapshotLocked();
     }
+    // Refresh the LL-hook cache from the just-published settings.
+    {
+        const RECT dock = GetIslandDockRect();
+        g_hookUnhideOnHover.store(g_settings.unhideOnHover, std::memory_order_relaxed);
+        g_hookDockLeft.store(dock.left, std::memory_order_relaxed);
+        g_hookDockTop.store(dock.top, std::memory_order_relaxed);
+        g_hookDockRight.store(dock.right, std::memory_order_relaxed);
+        g_hookDockBottom.store(dock.bottom, std::memory_order_relaxed);
+    }
+    // Mirror popup overrides into the editor settings store BEFORE the
+    // fingerprint snapshot, so the snapshot captures the synced bases.
+    SyncOverridesToEditorSettings();
     SnapshotBaseValues();
     g_layoutDirty = true;
     // g_hwnd only exists once RenderThreadProc has created the overlay window;
@@ -4843,7 +4966,7 @@ void ApplyHideShowHotkey() {
 
 
 
-RECT GetAnchorWorkRect(HMONITOR* outMonitor = nullptr) {
+RECT GetAnchorWorkRect(HMONITOR* outMonitor) {
     HMONITOR selectedMonitor = GetAnchorMonitor();
     if (outMonitor) {
         *outMonitor = selectedMonitor;
@@ -5087,9 +5210,12 @@ void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
         return;
     }
 
-    // If we are not topmost at all, PositionOverlayWindow owns fixing that;
-    // walking the whole z-order from a demoted position would be expensive.
+    // Demoted out of the topmost band (e.g. toggled off, now back on):
+    // rejoin it directly. (The old PositionOverlayWindow this deferred to
+    // no longer exists, so deferred-to-nothing left ON dead.)
     if ((GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         return;
     }
 
@@ -6279,6 +6405,7 @@ DWORD WINAPI MediaThreadProc(void*) {
         MediaSnapshot next;
         std::vector<MediaSourceInfo> newSources;
         bool gotSources = false;
+        bool fetchFailed = false;
 
         try {
             if (!manager) {
@@ -6377,7 +6504,10 @@ DWORD WINAPI MediaThreadProc(void*) {
                                 const ULONGLONG age = GetTickCount64() - seekAt;
                                 const int64_t drift =
                                     np >= seekTarget ? np - seekTarget : seekTarget - np;
-                                if (age >= 2500 || drift <= kJitterToleranceTicks) {
+                                // Drift alone is not proof the player caught up:
+                                // a sub-1.5s seek sits within tolerance of the OLD
+                                // position instantly, releasing the hold at age ~0.
+                                if (age >= 2500 || (age >= 250 && drift <= kJitterToleranceTicks)) {
                                     // The player caught up (or gave up waiting): its
                                     // position is real again.
                                     g_localSeekTargetTicks.store(-1, std::memory_order_relaxed);
@@ -6584,6 +6714,7 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
             cachedSession = nullptr;
             forceEnumerate = true;
+            fetchFailed = true;
         }
 
         bool trackJustChanged = false;
@@ -6627,6 +6758,13 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.sourceIconGeneration = g_state.media.sourceIconGeneration;
             }
 
+            if (fetchFailed) {
+                // COM threw mid-cycle, so `next` is half-filled: keep the
+                // previous snapshot instead of flashing empty/partial state
+                // for a poll. forceEnumerate (set in the catch) retries the
+                // session next cycle.
+                next = g_state.media;
+            }
             g_state.media = std::move(next);
             if (gotSources) {
                 g_state.mediaSources = std::move(newSources);
@@ -7940,14 +8078,18 @@ size_t JsonValueQuoteAfterKey(const std::string& json, size_t k, size_t keyLen) 
 }
 
 bool ExtractJsonStringField(const std::string& json, const char* fieldKey, std::string* outRaw) {
-    const std::string key = std::string("\"") + fieldKey + "\":\"";
+    // Whitespace-tolerant like the rest of the JSON helpers: providers write
+    // "key": "value" as often as "key":"value".
+    const std::string key = std::string("\"") + fieldKey + "\"";
     const size_t pos = json.find(key);
     if (pos == std::string::npos) {
         return false;
     }
-    // key already consumed the opening quote (\"key\":\"), so step back one byte:
-    // ScanJsonRawString expects to start AT the quote.
-    return ScanJsonRawString(json, pos + key.size() - 1, outRaw);
+    const size_t quote = JsonValueQuoteAfterKey(json, pos, key.size());
+    if (quote == std::string::npos) {
+        return false;
+    }
+    return ScanJsonRawString(json, quote, outRaw);
 }
 
 // Splits a top-level JSON array "[ {...}, {...} ]" into the substrings for
@@ -8117,33 +8259,46 @@ std::vector<LyricsLine> ParseSyncedLyrics(const std::wstring& text) {
         std::wstring line = text.substr(start, end - start);
 
         if (line.size() >= 3 && line[0] == L'[') {
-            const size_t closeBracket = line.find(L']');
-            if (closeBracket != std::wstring::npos) {
+            // A line can carry several timestamps ([mm:ss.xx][mm:ss.yy]Lyric):
+            // emit one line per tag, all sharing the text after the last tag.
+            // A metadata tag ([ti:...] etc.) in the leading run means the
+            // line is not a timed lyric at all.
+            std::vector<int64_t> stamps;
+            size_t pos = 0;
+            bool valid = true;
+            while (pos < line.size() && line[pos] == L'[') {
+                const size_t closeBracket = line.find(L']', pos);
+                if (closeBracket == std::wstring::npos) { valid = false; break; }
+                const std::wstring ts = line.substr(pos + 1, closeBracket - pos - 1);
                 int minutes = 0, seconds = 0;
-                const std::wstring ts = line.substr(1, closeBracket - 1);
-                if (swscanf_s(ts.c_str(), L"%d:%d", &minutes, &seconds) >= 2) {
-                    std::wstring lyricText = line.substr(closeBracket + 1);
-                    while (!lyricText.empty() && lyricText.front() == L' ') {
-                        lyricText.erase(lyricText.begin());
+                if (swscanf_s(ts.c_str(), L"%d:%d", &minutes, &seconds) < 2) { valid = false; break; }
+                // [mm:ss.xx] is hundredths but [mm:ss.xxx] is milliseconds:
+                // reading the 3-digit form as hundredths made whole songs
+                // drift by up to a second. Normalise 1/2/3 digits to ms.
+                int frac = 0, digits = 0;
+                const size_t dot = ts.find(L'.');
+                if (dot != std::wstring::npos) {
+                    for (size_t k = dot + 1; k < ts.size() && digits < 3; ++k) {
+                        if (ts[k] < L'0' || ts[k] > L'9') break;
+                        frac = frac * 10 + (ts[k] - L'0');
+                        ++digits;
                     }
+                }
+                const int fracMs =
+                    digits == 1 ? frac * 100 : (digits == 2 ? frac * 10 : frac);
+                stamps.push_back(static_cast<int64_t>(minutes) * 60000 +
+                                 static_cast<int64_t>(seconds) * 1000 + fracMs);
+                pos = closeBracket + 1;
+            }
+            if (valid && !stamps.empty()) {
+                std::wstring lyricText = line.substr(pos);
+                while (!lyricText.empty() && lyricText.front() == L' ') {
+                    lyricText.erase(lyricText.begin());
+                }
+                for (const int64_t t : stamps) {
                     LyricsLine ll;
-                    // [mm:ss.xx] is hundredths but [mm:ss.xxx] is milliseconds:
-                    // reading the 3-digit form as hundredths made whole songs
-                    // drift by up to a second. Normalise 1/2/3 digits to ms.
-                    int frac = 0, digits = 0;
-                    const size_t dot = ts.find(L'.');
-                    if (dot != std::wstring::npos) {
-                        for (size_t k = dot + 1; k < ts.size() && digits < 3; ++k) {
-                            if (ts[k] < L'0' || ts[k] > L'9') break;
-                            frac = frac * 10 + (ts[k] - L'0');
-                            ++digits;
-                        }
-                    }
-                    const int fracMs =
-                        digits == 1 ? frac * 100 : (digits == 2 ? frac * 10 : frac);
-                    ll.timeMs = static_cast<int64_t>(minutes) * 60000 +
-                               static_cast<int64_t>(seconds) * 1000 + fracMs;
-                    ll.text = std::move(lyricText);
+                    ll.timeMs = t;
+                    ll.text = lyricText;
                     lines.push_back(std::move(ll));
                 }
             }
@@ -12785,16 +12940,22 @@ bool ParseHttpEndpoint(std::wstring url, HttpEndpoint* out) {
     if (hostPort.empty()) {
         return false;
     }
-    // "localhost:11434" / "192.168.1.5:8080". A bracketed IPv6 literal is left
-    // whole; WinHTTP accepts it with the brackets.
-    if (hostPort.find(L']') == std::wstring::npos) {
-        const size_t colon = hostPort.rfind(L':');
-        if (colon != std::wstring::npos && colon + 1 < hostPort.size()) {
-            const int port = _wtoi(hostPort.c_str() + colon + 1);
-            if (port > 0 && port < 65536) {
-                ep.port = static_cast<INTERNET_PORT>(port);
-                hostPort.erase(colon);
-            }
+    // "localhost:11434" / "192.168.1.5:8080" / "[::1]:11434". A bracketed
+    // IPv6 literal keeps its brackets (WinHTTP accepts them); only the port
+    // after the closing bracket is split off.
+    size_t colon = std::wstring::npos;
+    const size_t bracket = hostPort.find(L']');
+    if (bracket != std::wstring::npos) {
+        if (bracket + 1 < hostPort.size() && hostPort[bracket + 1] == L':')
+            colon = bracket + 1;
+    } else {
+        colon = hostPort.rfind(L':');
+    }
+    if (colon != std::wstring::npos && colon + 1 < hostPort.size()) {
+        const int port = _wtoi(hostPort.c_str() + colon + 1);
+        if (port > 0 && port < 65536) {
+            ep.port = static_cast<INTERNET_PORT>(port);
+            hostPort.erase(colon);
         }
     }
     ep.host = hostPort;
@@ -12880,7 +13041,10 @@ constexpr double kMessageSeconds = kPanelIdleSeconds;
 constexpr size_t kRecentCapacity = 12;
 // AI endpoints (especially reasoning models) routinely take longer than half a
 // minute; the panel has to stay on "Looking up..." until the answer is in.
-constexpr double kAiLoadingTimeoutSeconds = 90.0;
+// Above the transport worst case (two attempts x 10+10+30+60s timeouts):
+    // at 90s a slow-but-successful answer arrived after the loading card
+    // expired and ApplyResult silently threw it away.
+    constexpr double kAiLoadingTimeoutSeconds = 240.0;
 constexpr size_t kMaxQueryChars = 240;           // longer text is never sent anywhere
 constexpr size_t kCacheCapacity = 40;
 
@@ -13718,6 +13882,7 @@ void InsertIntoLookupField(const std::wstring& raw) {
 // of the old one-shot panel. Pressing it again tucks the island back down.
 bool ChatTabIsOpen();      // defined with the chat state, after this
 void ChatSyncKeyboard(bool reassert);
+void TimerSyncKeyboard();  // defined with the timer edit state below
 void OpenSettingsPopupAssistant();   // defined with the settings popup window
 void CopyTextToClipboard(HWND hwnd, const std::wstring& text);
 void ChatCloseSurface();
@@ -14829,6 +14994,20 @@ bool ChatProviderBlocked(const Settings& settings, std::wstring* detailOut) {
     return v != ProviderVerdict::Ok && v != ProviderVerdict::Unknown;
 }
 
+// Manual retry from the blocked card: drop the catalog cache and probe
+// again right now. The verdict stays until the probe completes and
+// re-records it, so the card does not flicker through an unblocked
+// composer while the provider is still down.
+void ChatRetryProvider() {
+    {
+        std::lock_guard<std::mutex> lock(g_chatMutex);
+        g_chatModelsForUrl.clear();
+    }
+    g_chatModelsFetchedAt.store(0.0, std::memory_order_relaxed);
+    ChatFetchModelsAsync();
+    g_layoutDirty = true;
+}
+
 // Probe again when there is no verdict for these settings, or the failure
 // verdict is stale: a server that comes back heals the gate on its own.
 bool ChatProviderProbeDue(const Settings& settings) {
@@ -14836,10 +15015,19 @@ bool ChatProviderProbeDue(const Settings& settings) {
     if (g_chatModelsState.load() == 1) return false;
     {
         std::lock_guard<std::mutex> lock(g_providerStatusMutex);
-        const bool fresh = g_providerStatus.snapshot == ChatProviderSnapshotOf(settings) &&
-                           g_providerStatus.kind != ProviderVerdict::Unknown &&
-                           NowSeconds() - g_providerStatus.checkedAt < 30.0;
-        if (fresh) return false;
+        if (g_providerStatus.snapshot == ChatProviderSnapshotOf(settings) &&
+            g_providerStatus.kind != ProviderVerdict::Unknown) {
+            if (NowSeconds() - g_providerStatus.checkedAt < 30.0) return false;
+            // Stale FAILURE verdict (server down / 5xx / rejected key):
+            // re-probe on the 30s cadence regardless of the catalog
+            // refresh timer, so a returning server heals the gate in
+            // seconds instead of up to 10 minutes.
+            if (g_providerStatus.kind == ProviderVerdict::Unreachable ||
+                g_providerStatus.kind == ProviderVerdict::HttpError ||
+                g_providerStatus.kind == ProviderVerdict::AuthRejected) {
+                return true;
+            }
+        }
     }
     return ChatModelsNeedRefresh(settings);
 }
@@ -14932,6 +15120,16 @@ void ChatTrimHistory() {
     if ((drop & 1u) != 0) ++drop;
     if (drop >= ui.turns.size()) drop = ui.turns.size() - 1;
     ui.turns.erase(ui.turns.begin(), ui.turns.begin() + static_cast<std::ptrdiff_t>(drop));
+    // The text selection stores a turn INDEX, which the erase just shifted:
+    // rebase it, or drop it when its turn was trimmed away.
+    if (g_chatSel.active) {
+        if (g_chatSel.turn < drop) {
+            g_chatSel.active = false;
+            g_chatSel.dragging = false;
+        } else {
+            g_chatSel.turn -= drop;
+        }
+    }
     ChatMarkTurnsDirty();
 }
 
@@ -15415,6 +15613,10 @@ bool HandleChatClick(int x, int y) {
     {
         const Settings settings = GetSettingsCopy();
         if (ChatProviderBlocked(settings, nullptr)) {
+            if (hitRect(g_chatRetryRect, pt.x, pt.y, 4.0f)) {
+                ChatRetryProvider();
+                return true;
+            }
             if (hitRect(g_chatConnectRect, pt.x, pt.y, 4.0f)) {
                 OpenSettingsPopupAssistant();
                 ChatCloseSurface();
@@ -15491,6 +15693,11 @@ bool HandleChatClick(int x, int y) {
             }
         }
         return true;  // page is open: everything else belongs to it
+    }
+    if (hitRect(g_chatRetryRect, pt.x, pt.y, 4.0f) &&
+        ChatProviderBlocked(GetSettingsCopy(), nullptr)) {
+        ChatRetryProvider();
+        return true;
     }
     if (hitRect(g_chatConnectRect, pt.x, pt.y, 4.0f)) {
         OpenSettingsPopupAssistant();
@@ -15593,8 +15800,10 @@ bool HandleChatClick(int x, int y) {
             const D2D1_RECT_F* rect;
             int action;   // 1 history, 2 new chat, 3 send, 4 jump, 5 model, 6 thinking
         };
+        // Send is deliberately NOT an aim candidate: a radius misclick
+        // near it must never submit the draft (exact hit still sends).
         const Cand cands[] = {
-            {&g_chatHistoryRect, 1}, {&g_chatClearRect, 2},     {&send, 3},
+            {&g_chatHistoryRect, 1}, {&g_chatClearRect, 2},
             {&g_chatJumpRect, 4},    {&g_chatChipModelRect, 5}, {&g_chatChipThinkRect, 6},
         };
         constexpr float kAimRadius = 26.0f;
@@ -15728,6 +15937,7 @@ ChatJob g_chatJob;
 std::atomic<bool> g_chatJobPending{false};
 std::atomic<bool> g_chatWorkerStop{false};  // atomic: the worker loop reads it without the job lock
 std::thread g_chatWorkerThread;
+std::atomic<bool> g_chatWorkerExited{false};  // set as ChatWorkerLoop returns; lets ChatStopWorker time its join
 
 // Generic "key": "value" reader used for SSE deltas. Tolerates whitespace and
 // returns the still-JSON-escaped contents so the existing unescaper can run.
@@ -16032,7 +16242,10 @@ void ChatWorkerLoop() {
         {
             std::unique_lock<std::mutex> lock(g_chatJobMutex);
             g_chatJobCv.wait(lock, [] { return g_chatWorkerStop || g_chatJobPending.load(); });
-            if (g_chatWorkerStop) return;
+            if (g_chatWorkerStop) {
+                g_chatWorkerExited.store(true, std::memory_order_relaxed);
+                return;
+            }
             job = std::move(g_chatJob);
             g_chatJob = ChatJob{};
             g_chatJobPending.store(false);
@@ -16040,23 +16253,43 @@ void ChatWorkerLoop() {
         if (job.id == 0) continue;
         bool ok = ChatStreamRequest(job);
         if (!ok && !g_chatWorkerStop.load(std::memory_order_relaxed)) {  // no fallback POST once stopping
+            // A 401/403/404 is the key/base URL talking, not the model name:
+            // retrying on the configured model would fail identically and
+            // clearing the stream text would bury the specific error the
+            // verdict below needs. Skip the fallback for those.
+            bool authRejected = false;
+            {
+                std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+                const std::wstring marker = L"Model error (HTTP ";
+                const size_t mp = g_chatStreamText.find(marker);
+                if (mp != std::wstring::npos) {
+                    const unsigned status = static_cast<unsigned>(
+                        _wtoi(g_chatStreamText.c_str() + mp + marker.size()));
+                    authRejected = (status == 401 || status == 403 || status == 404);
+                }
+            }
             // Fallback: if an alternate model failed (bad name, no access, server
             // refused), retry once with the configured model so a chip choice can
             // never leave the conversation stuck on an error.
-            const Settings settings = GetSettingsCopy();
-            if (!settings.lookupModel.empty() && !EqualsNoCase(job.model, settings.lookupModel) &&
-                g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
-                std::lock_guard<std::mutex> lock(g_chatStreamMutex);
-                if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
-                    g_chatStreamText.clear();
+            std::wstring fallbackModel;
+            if (!authRejected) {
+                const Settings settings = GetSettingsCopy();
+                if (!settings.lookupModel.empty() && !EqualsNoCase(job.model, settings.lookupModel) &&
+                    g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+                    std::lock_guard<std::mutex> lock(g_chatStreamMutex);
+                    if (g_chatStreamId.load(std::memory_order_relaxed) == job.id) {
+                        g_chatStreamText.clear();
+                        fallbackModel = settings.lookupModel;
+                        g_chatFallbackModel = fallbackModel;
+                    }
                 }
-                g_chatFallbackModel = settings.lookupModel;
             }
-            if (!g_chatFallbackModel.empty()) {
+            if (!fallbackModel.empty()) {
                 ChatJob retry = job;
-                retry.model = g_chatFallbackModel;
+                retry.model = fallbackModel;
                 ok = ChatStreamRequest(retry);
                 if (ok) g_chatFallback.store(true, std::memory_order_relaxed);
+                std::lock_guard<std::mutex> lock(g_chatStreamMutex);
                 g_chatFallbackModel.clear();
             }
         }
@@ -16103,6 +16336,7 @@ void ChatWorkerLoop() {
 void ChatStartWorker() {
     if (g_chatWorkerThread.joinable()) return;
     g_chatWorkerStop = false;
+    g_chatWorkerExited.store(false, std::memory_order_relaxed);
     g_chatWorkerThread = std::thread(ChatWorkerLoop);
 }
 
@@ -16114,7 +16348,18 @@ void ChatStopWorker() {
     }
     g_chatJobCv.notify_all();
     if (g_chatWorkerThread.joinable()) {
-        g_chatWorkerThread.join();
+        // Bounded wait like the other joins in StopThreads: a worker stuck
+        // in WinHttpSendRequest must not stall unload forever. Past the
+        // budget, detach (same abandon policy as StopDetachedThreads; the
+        // process is ending) instead of joining unbounded.
+        for (int i = 0; i < 2500 && !g_chatWorkerExited.load(std::memory_order_relaxed); ++i) {
+            Sleep(2);
+        }
+        if (g_chatWorkerExited.load(std::memory_order_relaxed)) {
+            g_chatWorkerThread.join();
+        } else {
+            g_chatWorkerThread.detach();
+        }
     }
     g_chatWorkerStop = false;
 }
@@ -16199,6 +16444,7 @@ void ChatPump() {
         if (ChatProviderProbeDue(probeSettings)) ChatFetchModelsAsync();
     }
     ChatSyncKeyboard(false);
+    TimerSyncKeyboard();
     // Self-healing hotkeys: if another app owned a combination when the window
     // was created, RegisterHotKey failed once and was never retried, leaving
     // that hotkey permanently dead. Retry quietly every few seconds while any
@@ -16207,21 +16453,18 @@ void ChatPump() {
     {
         static double nextHotkeyRetry = 0.0;
         const double nowSec = NowSeconds();
-        if (nowSec >= nextHotkeyRetry &&
-            (!g_lookupHotkeyRegistered || !g_clipboardHotkeyRegistered ||
-             (!g_hotkeyRegistered && !g_hideShowHotkeyDupLogged))) {
+        if (nowSec >= nextHotkeyRetry) {
             nextHotkeyRetry = nowSec + 5.0;
             const Settings s = GetSettingsCopy();
-            if (!g_lookupHotkeyRegistered && (s.quickLookup || s.aiTab)) {
-                ApplyLookupHotkey();
-            }
-            if (!g_clipboardHotkeyRegistered && s.clipboardHotkeyEnabled && s.clipboard) {
-                ApplyClipboardHotkey();
-            }
-            if (!g_hotkeyRegistered && !g_hideShowHotkeyDupLogged &&
-                s.hideShowHotkeyEnabled) {
-                ApplyHideShowHotkey();
-            }
+            // Only ENABLED hotkeys count as missing: a disabled hotkey is
+            // unregistered by design and must not spin the retry forever.
+            const bool lookupMissing = !g_lookupHotkeyRegistered && (s.quickLookup || s.aiTab);
+            const bool clipMissing = !g_clipboardHotkeyRegistered && s.clipboardHotkeyEnabled && s.clipboard;
+            const bool hideMissing = !g_hotkeyRegistered && !g_hideShowHotkeyDupLogged &&
+                                     s.hideShowHotkeyEnabled;
+            if (lookupMissing) ApplyLookupHotkey();
+            if (clipMissing) ApplyClipboardHotkey();
+            if (hideMissing) ApplyHideShowHotkey();
         }
     }
     if (ui.turns.empty()) return;
@@ -16465,6 +16708,7 @@ bool g_timerTabOwnsSurface = false;
 // else (ruler, presets, -/+) keeps using whole minutes.
 struct TimerEditState {
     bool active = false;
+    bool grabbed = false;    // island actually owns the foreground this edit
     int part = 0;            // 0 = minutes, 1 = seconds
     std::wstring buffer;     // digits typed for that half (empty = unchanged)
     double caretResetAt = 0.0;
@@ -16486,8 +16730,15 @@ void BeginTimerEdit(HWND hwnd, int part) {
         const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         if (ex & WS_EX_NOACTIVATE) {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
+            // FRAMECHANGED is required or the style change never takes
+            // effect and the window stays unactivatable: keystrokes then
+            // leak to the app below (same lesson as ChatSyncKeyboard).
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                             SWP_FRAMECHANGED);
         }
         ForceForeground(hwnd);
+        g_timerEdit.grabbed = (GetForegroundWindow() == hwnd);
     }
     g_layoutDirty = true;
 }
@@ -16502,6 +16753,29 @@ void EndTimerEdit(HWND hwnd, bool restoreFocus) {
         SetForegroundWindow(previous);
     }
     g_layoutDirty = true;
+}
+
+// Per-frame (from ChatPump): while a timer digit edit is active and the
+// grab has not landed yet, keep re-asserting the foreground like chat does
+// on reassert. Once grabbed, never fight the user back -- an intentional
+// Alt+Tab away wins, exactly as with the composer.
+void TimerSyncKeyboard() {
+    if (!g_timerEdit.active || g_timerEdit.grabbed) return;
+    HWND hwnd = g_hwnd;
+    if (!hwnd) return;
+    if (GetForegroundWindow() == hwnd) {
+        g_timerEdit.grabbed = true;
+        return;
+    }
+    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (ex & WS_EX_NOACTIVATE) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                         SWP_FRAMECHANGED);
+    }
+    ForceForeground(hwnd);
+    g_timerEdit.grabbed = (GetForegroundWindow() == hwnd);
 }
 
 // Writes the typed digits into the half being edited. An empty buffer leaves the
@@ -16966,7 +17240,7 @@ bool SetRowModified(const SetRowDef& def) {
         const int fallback = Wh_GetIntSetting(yamlKey.c_str());
         return Wh_GetIntValue(def.setKey, fallback) != fallback;
     }
-    if (def.kind == SET_FIELD || def.kind == SET_APPLIST || def.kind == SET_TABLIST || def.kind == SET_SEGMENTED) {
+    if (def.kind == SET_FIELD || def.kind == SET_APPLIST || def.kind == SET_TABLIST || def.kind == SET_SEGMENTED || def.kind == SET_CHOICE) {
         const std::wstring fallback = GetStringSettingCopy(yamlKey.c_str());
         return SetEffectiveString(def.setKey, fallback) != fallback;
     }
@@ -17006,6 +17280,15 @@ void ResetCategoryRows(int cat) {
     const SetCategorySpec& spec = kSetCategories[cat];
     for (int r = 0; r < spec.rowCount; ++r) {
         const SetRowDef& def = kSetRows[spec.firstRow + r];
+        // Two rows predate the Set.* scheme and store under legacy value
+        // names; reset must clear those too or they survive every reset.
+        if (def.setKey && (wcscmp(def.setKey, L"ExpandOnHoverOverride") == 0 ||
+                           wcscmp(def.setKey, L"CollapsedLyrics") == 0)) {
+            if (!Wh_DeleteValue(def.setKey)) {
+                Wh_Log(L"Settings: failed to reset %s", def.setKey);
+            }
+            continue;
+        }
         if (!def.setKey || wcsncmp(def.setKey, L"Set.", 4) != 0) continue;
         // Delete the override instead of copying the YAML value into it:
         // SetEffective* then falls back to YAML (same visible result), and a
@@ -17078,9 +17361,11 @@ const SetChoice kChoicesChatThink[] = {
 const SetChoice kChoicesAnimQuality[] = {
     {L"360p", L"360p"}, {L"480p", L"480p"}, {L"720p", L"720p"},
 };
+// Same preset list as the Windhawk settings YAML (Appearance.SizeScale):
+// one table, so a YAML value can never display as a different popup preset.
 const SetChoice kChoicesIslandSize[] = {
-    {L"0.85x", L"0.85"}, {L"1.0x", L"1.0"}, {L"1.25x", L"1.25"},
-    {L"1.5x", L"1.5"}, {L"2.0x", L"2.0"},
+    {L"0.8x", L"0.8"}, {L"1.0x", L"1.0"}, {L"1.2x", L"1.2"},
+    {L"1.5x", L"1.5"}, {L"1.8x", L"1.8"}, {L"2.0x", L"2.0"}, {L"2.5x", L"2.5"},
 };
 
 struct SetDdSpec { const SetChoice* items; int count; };
@@ -17096,7 +17381,7 @@ const SetDdSpec kSetDds[] = {
     {kChoicesAnimStyle, 4},    // SET_DD_ANIMSTYLE
     {kChoicesChatThink, 4},    // SET_DD_CHATTHINK
     {kChoicesAnimQuality, 3},  // SET_DD_ANIMQUALITY
-    {kChoicesIslandSize, 5},   // SET_DD_ISLANDSIZE
+    {kChoicesIslandSize, 7},   // SET_DD_ISLANDSIZE
 };
 
 // The selected item of a dropdown, in kChoices index units.
@@ -17175,11 +17460,14 @@ int SetDdCurrent(int dd) {
         case SET_DD_ISLANDSIZE:
             // Preset nearest the stored base size (sizeScale carries the
             // DPI multiplier on top and must never be written back).
-            if (st.baseSizeScale <= 0.925f) return 0;
-            if (st.baseSizeScale <= 1.125f) return 1;
-            if (st.baseSizeScale <= 1.375f) return 2;
-            if (st.baseSizeScale <= 1.75f) return 3;
-            return 4;
+            // Thresholds are the midpoints of the YAML preset list.
+            if (st.baseSizeScale <= 0.9f) return 0;
+            if (st.baseSizeScale <= 1.1f) return 1;
+            if (st.baseSizeScale <= 1.35f) return 2;
+            if (st.baseSizeScale <= 1.65f) return 3;
+            if (st.baseSizeScale <= 1.9f) return 4;
+            if (st.baseSizeScale <= 2.25f) return 5;
+            return 6;
         default: return 0;
     }
 }
@@ -17720,6 +18008,9 @@ void CommitSettingsEdit(HWND hwnd, bool restoreFocus) {
     }
     g_setPassRevealed = false;
     LoadSettings();
+    if (IsAiSettingsKey(def.setKey)) {
+        PersistAiSettingsMirrorFromSettings(GetSettingsCopy());
+    }
     g_layoutDirty = true;
 }
 
@@ -20582,6 +20873,16 @@ class SettingsWindow {
                 }
                 return 0;
             }
+            case WM_CAPTURECHANGED:
+                // Capture revoked without a button-up (Alt+Tab / another app
+                // grabbing capture): drop drag state or the next click would
+                // commit a stale slider drag / tab reorder.
+                g_setDragging = false;
+                g_setDragRow = -1;
+                g_setTabDragging = false;
+                g_setTabPressPending = false;
+                g_setTabPressId = -1;
+                return 0;
             case WM_LBUTTONUP: {
                 if (g_setTabDragging) {
                     CommitTabDrag();
@@ -21055,7 +21356,10 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     auto* search = reinterpret_cast<WindowSearch*>(lParam);
 
     wchar_t title[512];
-    if (GetWindowTextW(hwnd, title, ARRAYSIZE(title)) > 0) {
+    // Empty needle would match the first titled window (std::search with
+    // an empty pattern returns begin) and focus a random app.
+    if (!search->targetTitle.empty() &&
+        GetWindowTextW(hwnd, title, ARRAYSIZE(title)) > 0) {
         std::wstring wTitle(title);
         // Case-insensitive check if window title contains currently playing media title
         auto it = std::search(
@@ -21794,6 +22098,10 @@ class Renderer {
         marqueeAlbumCache_.layout.Reset();
         marqueeClipboardCache_.layout.Reset();
         marqueeNotificationCache_.layout.Reset();
+        marqueeExpTitleCache_.layout.Reset();
+        marqueeExpArtistCache_.layout.Reset();
+        marqueeImmersiveCache_.layout.Reset();
+        marqueeHomeNowCache_.layout.Reset();
 
         artBitmap_.Reset();
         artBackdropBitmap_.Reset();
@@ -22363,6 +22671,10 @@ class Renderer {
             marqueeAlbumCache_.layout.Reset();
             marqueeClipboardCache_.layout.Reset();
             marqueeNotificationCache_.layout.Reset();
+            marqueeExpTitleCache_.layout.Reset();
+            marqueeExpArtistCache_.layout.Reset();
+            marqueeImmersiveCache_.layout.Reset();
+            marqueeHomeNowCache_.layout.Reset();
         }
 
 
@@ -23598,7 +23910,7 @@ class Renderer {
         }
         accentColor.a = 0.95f * settingsOpacity_;
         ID2D1SolidColorBrush* accent = AcquireBrush(accentColor);
-        ID2D1SolidColorBrush* todayBrush = AcquireBrush(WithAlpha(Ios::Color(Ios::kRed), 0.95f * settingsOpacity_));
+        ID2D1SolidColorBrush* todayBrush = AcquireBrush(accentColor);
 
         // Locale cache for the weekday initials + resolved first day. Keyed on the
         // real today so it rebuilds once a day, not per frame.
@@ -23919,7 +24231,7 @@ class Renderer {
             // format as TUE 8, so both baselines share one centre line.
             calHeaderFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             calHeaderFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            ID2D1SolidColorBrush* mb = AcquireBrush(WithAlpha(Ios::Color(Ios::kRed), 0.95f * settingsOpacity_));
+            ID2D1SolidColorBrush* mb = AcquireBrush(accentColor);
             target_->DrawTextW(monthUpper.c_str(), static_cast<UINT32>(monthUpper.size()), calHeaderFormat_.Get(),
                                D2D1::RectF(calX, headerY, calX + gridW, headerY + headerH), mb,
                                D2D1_DRAW_TEXT_OPTIONS_CLIP);
@@ -24440,8 +24752,14 @@ class Renderer {
             textBrush_->SetOpacity(0.96f);
             const D2D1_RECT_F timeRect =
                 D2D1::RectF(slotX, rect.top, slotX + idleMetrics.clockWidth, rect.bottom);
+            // Pin both alignments for this draw: the frame-start re-pin leaves
+            // paragraph NEAR (top), which sat the clock high in the pill, and
+            // other surfaces mutate this shared format between frames.
+            idleFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            idleFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             target_->DrawTextW(timeBuf, static_cast<UINT32>(wcslen(timeBuf)), idleFmt,
                                timeRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+            idleFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
             slotX += idleMetrics.clockWidth;
             textBrush_->SetOpacity(1.0f);
 
@@ -27355,6 +27673,7 @@ class Renderer {
         g_chatHistoryRowCount = 0;
         for (int i = 0; i < 6; ++i) g_chatHistoryRows[i] = {};
         g_chatConnectRect = {};
+        g_chatRetryRect = {};
 
         const float midX = (rect.left + rect.right) * 0.5f;
         const float cy = (rect.top + rect.bottom) * 0.5f;
@@ -27390,23 +27709,29 @@ class Renderer {
                 df->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
             }
         }
-        const D2D1_RECT_F btnRect = D2D1::RectF(midX - 80.0f, cy + 42.0f,
-                                                midX + 80.0f, cy + 78.0f);
+        const D2D1_RECT_F retryRect = D2D1::RectF(midX - 132.0f, cy + 42.0f,
+                                                  midX - 6.0f, cy + 78.0f);
+        const D2D1_RECT_F btnRect = D2D1::RectF(midX + 6.0f, cy + 42.0f,
+                                                midX + 132.0f, cy + 78.0f);
+        g_chatRetryRect = ChatHitRect(retryRect, rect);
         g_chatConnectRect = ChatHitRect(btnRect, rect);
-        target_->FillRoundedRectangle(
-            D2D1::RoundedRect(btnRect, 18.0f, 18.0f),
-            AcquireBrush(WithAlpha(kChatAccent, 0.95f * settingsOpacity_)));
-        if (IDWriteTextFormat* tf = calHeaderFormat_ ? calHeaderFormat_.Get()
-                                                     : (boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get())) {
-            tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-            tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            const std::wstring label = Loc(L"Connect");
-            target_->DrawTextW(label.c_str(), static_cast<UINT32>(label.size()), tf, btnRect,
-                               AcquireBrush(WithAlpha(kChatAccentInk,
-                                                      0.96f * settingsOpacity_)),
-                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        }
+        auto drawBtn = [&](const D2D1_RECT_F& r, const D2D1_COLOR_F& fill,
+                           const D2D1_COLOR_F& ink, const wchar_t* label) {
+            target_->FillRoundedRectangle(D2D1::RoundedRect(r, 18.0f, 18.0f),
+                                          AcquireBrush(fill));
+            if (IDWriteTextFormat* tf = calHeaderFormat_ ? calHeaderFormat_.Get()
+                                                         : (boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get())) {
+                tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                target_->DrawTextW(label, static_cast<UINT32>(wcslen(label)), tf, r,
+                                   AcquireBrush(ink), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            }
+        };
+        drawBtn(retryRect, WithAlpha(material_.textTertiary, 0.16f * settingsOpacity_),
+                WithAlpha(material_.textPrimary, 0.95f * settingsOpacity_), Loc(L"Retry"));
+        drawBtn(btnRect, WithAlpha(kChatAccent, 0.95f * settingsOpacity_),
+                WithAlpha(kChatAccentInk, 0.96f * settingsOpacity_), Loc(L"Connect"));
     }
 
     void DrawAiDashboardMini(const SharedState& state, D2D1_RECT_F rect,
@@ -27793,6 +28118,7 @@ class Renderer {
             const float midX = (area.left + area.right) * 0.5f;
             const float cy = (area.top + area.bottom) * 0.5f;
             g_chatConnectRect = {};
+        g_chatRetryRect = {};
             if (!ChatProviderConfigured(settings)) {
                 // No provider yet: one clear way out to Settings > Assistant.
                 if (ID2D1SolidColorBrush* glyph = AcquireBrush(
@@ -27867,6 +28193,7 @@ class Renderer {
             }
         } else {
             g_chatConnectRect = {};
+        g_chatRetryRect = {};
             DrawChatTranscript(area, now, 10.0f, 0.80f, padX);
         }
 
@@ -31888,10 +32215,7 @@ class Renderer {
 
     void DrawClipboard(const SharedState& state, D2D1_RECT_F rect) {
         if (rect.bottom - rect.top < 40.0f || rect.right - rect.left < 100.0f) return;
-        const double now = NowSeconds();
-        const float ttl = 2.5f;
-        const float remaining = Clamp(static_cast<float>(state.clipboard.expiresAt - now), 0.0f, ttl);
-        const float progress = remaining / ttl;
+        const double now = NowSeconds();  // marquee timing below
 
         const float cy = (rect.top + rect.bottom) * 0.5f;
         const StatusBadge statusBadge = MakeStatusBadge(rect);
@@ -31918,7 +32242,6 @@ class Renderer {
         DrawMarqueeText(clipText, textRect, textFormat_.Get(), textBrush_.Get(), now, 34.0f,
                         marqueeClipboardCache_);
 
-        DrawCountdownProgress(tx, rect.right - Ios::kBadgeInset, rect.bottom - 6.0f, progress);
         mutedBrush_->SetOpacity(0.58f);
     }
 
@@ -33109,7 +33432,7 @@ class Renderer {
     std::unordered_map<uint64_t, ClipThumbBitmap> clipThumbs_;
     // Clipboard entries whose stored thumbnail already failed to decode once —
     // never hit the disk for them again this session.
-    std::set<int> thumbTriedIds_;
+    std::set<uint64_t> thumbTriedIds_;
     double clipScrollLastNow_ = 0.0;
     uint64_t artGeneration_ = 0;
     ComPtr<ID2D1Bitmap> coverBlurBitmap_;    // 3 px-blurred cover for the combined pill
@@ -33405,7 +33728,10 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
 std::vector<IslandKind> ChooseActivities(const SharedState& state, const Settings& settings, double now) {
     std::vector<IslandKind> activities;
 
-    if (settings.quickLookup && state.lookup.active && now < state.lookup.expiresAt) {
+    // The chat "Answer ready" toast rides the Lookup activity too: it must
+    // show even when Quick Lookup itself is off (the Ask tab can be on).
+    if ((settings.quickLookup || state.lookup.chatReady) &&
+        state.lookup.active && now < state.lookup.expiresAt) {
         activities.push_back(IslandKind::Lookup);
     }
 
@@ -33480,8 +33806,11 @@ inline void NotifyMouseThreadParkedChanged() {
 std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    // Lock-free only in here: WH_MOUSE_LL runs system-wide on every move;
+    // SettingsSnap()/GetIslandDockRect() take mutexes. Use the cache
+    // refreshed by LoadSettings instead.
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
-        SettingsSnap()->unhideOnHover &&
+        g_hookUnhideOnHover.load(std::memory_order_relaxed) &&
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
         const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
         const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
@@ -33489,7 +33818,10 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
             g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
             auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
             HWND hwnd = g_hwnd;
-            RECT dockRect = GetIslandDockRect();
+            const RECT dockRect{g_hookDockLeft.load(std::memory_order_relaxed),
+                                g_hookDockTop.load(std::memory_order_relaxed),
+                                g_hookDockRight.load(std::memory_order_relaxed),
+                                g_hookDockBottom.load(std::memory_order_relaxed)};
             if (hwnd && PtInRect(&dockRect, info->pt)) {
                 g_autoHiddenParked = false;
                 PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
@@ -33560,7 +33892,9 @@ void CopyTextToClipboard(HWND hwnd, const std::wstring& text) {
     if (text.empty() || !OpenClipboard(hwnd)) {
         return;
     }
-    EmptyClipboard();
+    // Alloc + fill BEFORE EmptyClipboard: a failed alloc must leave the
+    // user's current clipboard content untouched (CopyBitmapToClipboard
+    // already works in this order).
     const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
     bool ok = false;
@@ -33569,6 +33903,7 @@ void CopyTextToClipboard(HWND hwnd, const std::wstring& text) {
         if (dst) {
             memcpy(dst, text.c_str(), bytes);
             GlobalUnlock(mem);
+            EmptyClipboard();
             if (SetClipboardData(CF_UNICODETEXT, mem)) {
                 ok = true;
             } else {
@@ -33607,12 +33942,21 @@ void CopyBitmapToClipboard(HWND hwnd, const BitmapPixels& px) {
     *bi = {};
     bi->biSize = sizeof(BITMAPINFOHEADER);
     bi->biWidth = static_cast<LONG>(px.width);
-    bi->biHeight = -static_cast<LONG>(px.height);  // top-down rows
+    bi->biHeight = static_cast<LONG>(px.height);  // bottom-up rows (CF_DIB convention)
     bi->biPlanes = 1;
     bi->biBitCount = 32;
     bi->biCompression = BI_RGB;
     bi->biSizeImage = static_cast<DWORD>(pixelBytes);
-    memcpy(static_cast<uint8_t*>(dst) + sizeof(BITMAPINFOHEADER), px.bgra.data(), pixelBytes);
+    // px.bgra is top-down; a positive-height DIB wants the bottom row first.
+    {
+        uint8_t* pixels = static_cast<uint8_t*>(dst) + sizeof(BITMAPINFOHEADER);
+        const size_t rowBytes = static_cast<size_t>(px.width) * 4;
+        for (uint32_t y = 0; y < px.height; ++y) {
+            memcpy(pixels + static_cast<size_t>(y) * rowBytes,
+                   px.bgra.data() + static_cast<size_t>(px.height - 1 - y) * rowBytes,
+                   rowBytes);
+        }
+    }
     GlobalUnlock(mem);
     EmptyClipboard();
     bool ok = false;
@@ -33632,7 +33976,6 @@ void CopyFilesToClipboard(HWND hwnd, const std::wstring& joinedPaths) {
     if (joinedPaths.empty() || !OpenClipboard(hwnd)) {
         return;
     }
-    EmptyClipboard();
     std::wstring paths = joinedPaths;
     std::replace(paths.begin(), paths.end(), L'\n', L'\0');
     std::replace(paths.begin(), paths.end(), L'\r', L'\0');
@@ -33651,6 +33994,7 @@ void CopyFilesToClipboard(HWND hwnd, const std::wstring& joinedPaths) {
             memcpy(static_cast<uint8_t*>(dst) + sizeof(DROPFILES), paths.data(),
                    paths.size() * sizeof(wchar_t));
             GlobalUnlock(mem);
+            EmptyClipboard();
             if (SetClipboardData(CF_HDROP, mem)) {
                 ok = true;
             } else {
@@ -34151,9 +34495,17 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
 
         case WM_APP_APPLY_ZORDER:
-            // Posted when always-on-top changes: force a frame so the z-order
-            // pass runs again.
-            g_layoutDirty = true;
+            // Posted when always-on-top changes. Both directions must move
+            // the window between bands here: EnsureTopmost only re-asserts
+            // within the topmost band and never rejoins it once demoted.
+            if (!SettingsSnap()->alwaysOnTop) {
+                SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            } else {
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                g_layoutDirty = true;
+            }
             return 0;
 
         case WM_APP_MOUSE_WAKE:
@@ -35289,8 +35641,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 } else if (tabId == 2) {
                     const MediaContentPoint pp = PanelContentFromClient(wpt.x, wpt.y, 2);
                     const float rowsTop = CalendarLayout::kPadY + CalendarLayout::kHeaderH + 6.0f;
-                    if (pp.valid && pp.x >= CalendarLayout::kPadX &&
-                        pp.x <= CalendarLayout::kPadX + CalendarLayout::kLeftWidth && pp.y >= rowsTop) {
+                    // To-dos are the RIGHT column (todoX formula as in the draw
+                    // code); the left region is the month grid.
+                    const float todoX = CalendarLayout::kWidth - CalendarLayout::kPadX -
+                                        CalendarLayout::kLeftWidth;
+                    if (pp.valid && pp.x >= todoX &&
+                        pp.x <= todoX + CalendarLayout::kLeftWidth && pp.y >= rowsTop) {
                         int count = 0;
                         {
                             std::lock_guard<std::mutex> lock(g_panelDataMutex);
@@ -36180,7 +36536,10 @@ DWORD WINAPI RenderThreadProc(void*) {
         // Opening on purpose dismisses a transient alert: hovering or pinning
         // while the OSD is up must not wait out its expiry. Edge-triggered, so
         // alerts arriving while already open still show. The lookup panel and
-        // the timer's finished alert are deliberately not in this list.
+        // the timer's finished alert are deliberately not in this list -- but
+        // the chat "Answer ready" TOAST is a transient alert, not the panel:
+        // it rides the same Lookup snapshot with chatReady=true, so it (and
+        // only it) is dismissed here.
         {
             static bool prevOpenIntent = false;
             const bool openIntent = isHoverExpanded || pinned;
@@ -36194,6 +36553,11 @@ DWORD WINAPI RenderThreadProc(void*) {
                 g_state.bluetoothDevice.active = false;
                 g_state.doNotDisturb.active = false;
                 g_state.battery.active = false;
+                if (g_state.lookup.chatReady) {
+                    g_state.lookup.active = false;
+                    g_state.lookup.chatReady = false;
+                    g_state.lookup.expiresAt = 0.0;
+                }
             }
             prevOpenIntent = openIntent;
         }
@@ -37103,10 +37467,9 @@ void StopThreads() {
     // a save arriving past this point can never respawn an orphan writer.
     StopClipHistoryWriter();
 
-    if (g_stopEvent) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-    }
+    // g_stopEvent is deliberately NOT closed here: workers abandoned past
+    // their budget may still call AnimStopSignaled() on it during teardown
+    // (use-after-close). The OS reclaims the handle at process exit.
     if (g_settingsChangedEvent) {
         CloseHandle(g_settingsChangedEvent);
         g_settingsChangedEvent = nullptr;
@@ -37124,10 +37487,25 @@ void StopThreads() {
 std::map<std::wstring, std::wstring> g_baseSnap;  // Set.* key -> editor value fingerprint
 bool g_baseSnapReady = false;
 
-std::wstring BaseFingerprint(const wchar_t* setKey) {
-    // Set.<Section>.<Name> overrides shadow <Section>.<Name> editor values.
+// Editor (base) key an override shadows. Set.<Section>.<Name> strips the
+// prefix; the two pre-scheme toggle keys map to their YAML names so editor
+// changes to them also win over the legacy override (fingerprint delete).
+std::wstring BaseNameForOverride(const wchar_t* setKey) {
+    if (wcscmp(setKey, L"ExpandOnHoverOverride") == 0) return L"Behavior.ExpandOnHover";
+    if (wcscmp(setKey, L"CollapsedLyrics") == 0) return L"Modules.CollapsedLyrics";
     std::wstring base = setKey;
     if (base.rfind(L"Set.", 0) == 0) base = base.substr(4);
+    return base;
+}
+
+bool IsTrackedOverrideKey(const wchar_t* key) {
+    return key && (wcsncmp(key, L"Set.", 4) == 0 ||
+                   wcscmp(key, L"ExpandOnHoverOverride") == 0 ||
+                   wcscmp(key, L"CollapsedLyrics") == 0);
+}
+
+std::wstring BaseFingerprint(const wchar_t* setKey) {
+    const std::wstring base = BaseNameForOverride(setKey);
     return std::to_wstring(Wh_GetIntSetting(base.c_str())) + L"|" +
            GetStringSettingCopy(base.c_str());
 }
@@ -37137,10 +37515,72 @@ void SnapshotBaseValues() {
     g_baseSnap.clear();
     for (int i = 0; i < count; ++i) {
         const wchar_t* key = kSetRows[i].setKey;
-        if (!key || std::wcsncmp(key, L"Set.", 4) != 0) continue;
+        if (!IsTrackedOverrideKey(key)) continue;
         g_baseSnap[key] = BaseFingerprint(key);
     }
     g_baseSnapReady = true;
+}
+
+// Write-through sync: popup edits live only in the mod's override value
+// store, which the Windhawk editor never reads (and a reinstall wipes).
+// Mirror every tracked override into the editor's own Settings registry
+// values, typed by row kind (matching the YAML types), so both panels
+// show one truth and popup values survive reinstalls. Editor-originated
+// changes already deleted their overrides in ClearChangedOverrides
+// before the LoadSettings that calls this, so committed editor values
+// are never overwritten from here.
+void SyncOverridesToEditorSettings() {
+    const std::wstring sub =
+        L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
+    HKEY h = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, sub.c_str(), 0,
+                      KEY_SET_VALUE | KEY_QUERY_VALUE, &h) != ERROR_SUCCESS) {
+        return;  // overrides + mirrors still carry the values
+    }
+    const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
+    for (int i = 0; i < count; ++i) {
+        const SetRowDef& def = kSetRows[i];
+        if (!IsTrackedOverrideKey(def.setKey)) continue;
+        if (IsAiSettingsKey(def.setKey)) continue;  // mirror-backed, no editor row
+        const std::wstring base = BaseNameForOverride(def.setKey);
+        const bool wantString =
+            def.kind == SET_FIELD || def.kind == SET_APPLIST ||
+            def.kind == SET_TABLIST || def.kind == SET_SEGMENTED ||
+            def.kind == SET_CHOICE ||
+            (def.kind == SET_SLIDER && def.scale == 0.0f);
+        if (wantString) {
+            wchar_t buf[4096] = {};
+            const DWORD got = Wh_GetStringValue(def.setKey, buf, 4096);
+            if (got == 0 || got >= 4096 || !buf[0]) continue;  // absent, empty, or too long to sync safely
+            const DWORD bytes = static_cast<DWORD>((wcslen(buf) + 1) * sizeof(wchar_t));
+            DWORD type = 0;
+            BYTE cur[4104] = {};
+            DWORD curBytes = sizeof(cur);
+            const bool same = RegQueryValueExW(h, base.c_str(), nullptr, &type, cur, &curBytes) == ERROR_SUCCESS &&
+                              type == REG_SZ && curBytes == bytes &&
+                              memcmp(cur, buf, bytes) == 0;
+            if (!same) {
+                RegSetValueExW(h, base.c_str(), 0, REG_SZ,
+                               reinterpret_cast<const BYTE*>(buf), bytes);
+            }
+        } else {
+            const int v = Wh_GetIntValue(def.setKey, kSetUnset);
+            if (v == kSetUnset) continue;
+            DWORD cur = 0;
+            DWORD curBytes = sizeof(cur);
+            DWORD type = 0;
+            const bool same = RegQueryValueExW(h, base.c_str(), nullptr, &type,
+                                               reinterpret_cast<BYTE*>(&cur), &curBytes) == ERROR_SUCCESS &&
+                              type == REG_DWORD && curBytes == sizeof(DWORD) &&
+                              cur == static_cast<DWORD>(v);
+            if (!same) {
+                const DWORD nv = static_cast<DWORD>(v);
+                RegSetValueExW(h, base.c_str(), 0, REG_DWORD,
+                               reinterpret_cast<const BYTE*>(&nv), sizeof(nv));
+            }
+        }
+    }
+    RegCloseKey(h);
 }
 
 }  // namespace
@@ -37189,10 +37629,12 @@ void ClearChangedOverrides() {
     const int count = static_cast<int>(sizeof(kSetRows) / sizeof(kSetRows[0]));
     for (int i = 0; i < count; ++i) {
         const wchar_t* key = kSetRows[i].setKey;
-        if (!key || std::wcsncmp(key, L"Set.", 4) != 0) continue;
+        if (!IsTrackedOverrideKey(key)) continue;
         const auto it = g_baseSnap.find(key);
         if (it != g_baseSnap.end() && it->second != BaseFingerprint(key)) {
             Wh_DeleteValue(key);
+            // (AI keys: no editor rows remain to change underneath us;
+            // the mirror outranks the legacy registry value by design.)
         }
     }
 }
@@ -37201,21 +37643,33 @@ void WhTool_ModSettingsChanged() {
     // Re-entry guard: our own value writes/deletes can fire this
     // callback again; without the guard that loops forever
     // (callback -> clear -> writes -> callback), pegging the CPU.
+    // A re-entry marks a rerun instead of being dropped silently: an
+    // edit landing while we run must not vanish until the next event.
     static std::atomic<bool> s_inSettingsChanged{false};
-    if (s_inSettingsChanged.exchange(true)) return;
+    static std::atomic<bool> s_settingsRerun{false};
+    if (s_inSettingsChanged.exchange(true)) {
+        s_settingsRerun.store(true, std::memory_order_relaxed);
+        return;
+    }
     // Per-key latest-edit-wins: only overrides whose Windhawk-editor
     // value changed since the last snapshot are dropped (below);
-    // everything else keeps its in-island choice.
-    ClearChangedOverrides();
-    LoadSettings();
+    // everything else keeps its in-island choice. Capped reruns: our
+    // own writes can re-enter once (handled), never unbounded.
+    for (int iter = 0; iter < 4; ++iter) {
+        s_settingsRerun.store(false, std::memory_order_relaxed);
+        ClearChangedOverrides();
+        LoadSettings();
+        if (!s_settingsRerun.load(std::memory_order_relaxed)) break;
+    }
     s_inSettingsChanged.store(false);
 }
 
 void WhTool_ModUninit() {
-    g_settingsWindow.Hide();          // stop presenting first
-    if (g_hwnd) {
-        PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
-    }
+    g_settingsWindow.Hide();          // stop presenting first (commits any edit)
+    // No WM_CLOSE post: StopThreads sets the stop event first and the render
+    // thread exits on its loop condition, destroying its own window in its
+    // post-loop cleanup. Posting WM_CLOSE before the stop event let
+    // DefWindowProc destroy the overlay mid-frame while the loop still ran.
     StopThreads();                    // render thread joined; no more popup Render
     g_settingsWindow.Shutdown();      // now safe to release resources
     Wh_Log(L"Dynamic Island for Windows unloaded.");
