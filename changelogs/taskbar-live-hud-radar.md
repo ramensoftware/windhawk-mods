@@ -1,3 +1,9 @@
+## 1.2.4 ([Dec 11, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8c205d4ca4eacb1104ef1c02d1954d16125e2570/mods/taskbar-live-hud-radar.wh.cpp))
+
+* Fixed the widget being pushed off-screen when a third-party taskbar widget (e.g. a media player) moves or hides the notification area: the HUD is now clamped to the taskbar's monitor.
+* The system tray rectangle is now only used while it is visible and lies inside the taskbar; otherwise the widget falls back to a position anchored to the taskbar edge.
+* Alt+drag now also moves the widget while the notification area is hidden.
+
 ## 1.2.3 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2608ba3f04cbe3fa9018db447326d98e23f43852/mods/taskbar-live-hud-radar.wh.cpp))
 
 * Added the **Keep Widget Width Stationary** (`stationaryWidth`) option to lock the widget width to maximum value widths with evenly distributed spacing between metrics.

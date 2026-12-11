@@ -1,3 +1,9 @@
+## 1.18.2 ([Dec 11, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bff281f60053e7e24c90fe72825037066ab238e4/mods/multiwm.wh.cpp))
+
+**Fixes and improvements**
+- MultiWM no longer keeps one CPU core busy from startup until the first
+  window drag or toast.
+
 ## 1.18.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/76072a38ecd798633866c3d6fc1e99898af751e8/mods/multiwm.wh.cpp))
 
 **Compatibility note**

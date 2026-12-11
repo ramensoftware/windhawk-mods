@@ -13685,7 +13685,7 @@
         "ratingUsers": 18,
         "reviews": 1,
         "trendingSorting": -0.3156916809158926,
-        "updated": 1796918677000,
+        "updated": 1796983275000,
         "users": 119
       },
       "metadata": {
@@ -13700,7 +13700,7 @@
         ],
         "license": "MIT",
         "name": "MultiWM",
-        "version": "1.18.1"
+        "version": "1.18.2"
       }
     },
     "multiwm-companion": {
@@ -21461,7 +21461,7 @@
         "ratingUsers": 28,
         "reviews": 0,
         "trendingSorting": 3.4845900996005703,
-        "updated": 1795943028000,
+        "updated": 1796983269000,
         "users": 639
       },
       "metadata": {
@@ -21475,7 +21475,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Live HUD",
-        "version": "1.2.3"
+        "version": "1.2.4"
       }
     },
     "taskbar-lock-pinned": {
