@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9.1
+// @version         1.9.2
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -194,6 +194,7 @@ slowed down, and only while a thumbnail is actually visible.
 #include <shlwapi.h>
 #include <tlhelp32.h>
 #include <winver.h>
+#include <inspectable.h>
 
 #include <algorithm>
 #include <atomic>
@@ -447,32 +448,109 @@ HWND GetWindowFromThumbnail(IUnknown* thumbnail) {
 // Taskbar.View.dll: thumbnail view -> view model -> WindowsUdk thumbnail
 // ===========================================================================
 
-using TryGetItemFromContainer_TaskItemThumbnailViewModel_t =
-    void*(WINAPI*)(void** output, UIElement* container);
-TryGetItemFromContainer_TaskItemThumbnailViewModel_t
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original;
-
 using TaskItemThumbnailViewModel_get_TaskItemThumbnail_t =
     int(WINAPI*)(void* pThis, void** taskItemThumbnail);
 TaskItemThumbnailViewModel_get_TaskItemThumbnail_t
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original;
 
-HWND GetWindowFromThumbnailView(UIElement element) {
-    if (!TryGetItemFromContainer_TaskItemThumbnailViewModel_Original ||
-        !TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
+// The view model of a thumbnail view is read from its DataContext, never
+// through the list of thumbnails (TryGetItemFromContainer): while windows
+// close, the list can be out of sync with its views, and querying it throws
+// an MSVC exception inside Taskbar.View.dll that the mod can't catch.
+//
+// The IID of the view model's ITaskItemThumbnailViewModel interface isn't
+// public: it's found once among the interfaces the object reports, as the one
+// whose vtable contains the get_TaskItemThumbnail method.
+std::mutex g_viewModelIidMutex;
+std::optional<GUID> g_viewModelIid;
+
+bool VtableContains(void* object, void* method) {
+    void** vtable = *(void***)object;
+    // IInspectable takes the first 6 slots.
+    for (int i = 6; i < 24; i++) {
+        if (vtable[i] == method) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Returns an AddRef'd ITaskItemThumbnailViewModel pointer, or nullptr.
+void* QueryThumbnailViewModel(
+    winrt::Windows::Foundation::IInspectable const& dataContext) {
+    auto* inspectable = (::IInspectable*)winrt::get_abi(dataContext);
+
+    {
+        std::lock_guard<std::mutex> lock(g_viewModelIidMutex);
+        if (g_viewModelIid) {
+            void* result = nullptr;
+            if (FAILED(inspectable->QueryInterface(*g_viewModelIid, &result))) {
+                return nullptr;
+            }
+            return result;
+        }
+    }
+
+    static std::atomic<bool> loggedClass;
+    std::wstring className(winrt::get_class_name(dataContext));
+    if (className != L"Taskbar.TaskItemThumbnailViewModel") {
+        if (!loggedClass.exchange(true)) {
+            Wh_Log(L"Unexpected thumbnail DataContext: %s", className.c_str());
+        }
         return nullptr;
     }
 
-    winrt::com_ptr<IUnknown> viewModel;
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original(
-        viewModel.put_void(), &element);
+    ULONG count = 0;
+    IID* iids = nullptr;
+    if (FAILED(inspectable->GetIids(&count, &iids)) || !iids) {
+        return nullptr;
+    }
+
+    void* result = nullptr;
+    for (ULONG i = 0; i < count && !result; i++) {
+        void* candidate = nullptr;
+        if (FAILED(inspectable->QueryInterface(iids[i], &candidate)) ||
+            !candidate) {
+            continue;
+        }
+        if (VtableContains(
+                candidate,
+                (void*)TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original)) {
+            result = candidate;
+            std::lock_guard<std::mutex> lock(g_viewModelIidMutex);
+            g_viewModelIid = iids[i];
+        } else {
+            ((IUnknown*)candidate)->Release();
+        }
+    }
+    CoTaskMemFree(iids);
+
+    if (!result) {
+        Wh_Log(L"Thumbnail view model interface not found");
+    }
+    return result;
+}
+
+HWND GetWindowFromThumbnailView(FrameworkElement const& element) {
+    if (!TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
+        return nullptr;
+    }
+
+    auto dataContext = element.DataContext();
+    if (!dataContext) {
+        return nullptr;
+    }
+
+    void* viewModel = QueryThumbnailViewModel(dataContext);
     if (!viewModel) {
         return nullptr;
     }
 
+    // An ABI call: errors come back as an HRESULT, never as an exception.
     winrt::com_ptr<IUnknown> thumbnail;
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original(
-        viewModel.get(), thumbnail.put_void());
+        viewModel, thumbnail.put_void());
+    ((IUnknown*)viewModel)->Release();
     if (!thumbnail) {
         return nullptr;
     }
@@ -2675,10 +2753,6 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskItemThumbnailView::OnApplyTemplate(void))"},
             &TaskItemThumbnailView_OnApplyTemplate_Original,
             TaskItemThumbnailView_OnApplyTemplate_Hook,
-        },
-        {
-            {LR"(struct winrt::Taskbar::TaskItemThumbnailViewModel __cdecl TryGetItemFromContainer<struct winrt::Taskbar::TaskItemThumbnailViewModel>(struct winrt::Windows::UI::Xaml::UIElement const &))"},
-            &TryGetItemFromContainer_TaskItemThumbnailViewModel_Original,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::get_TaskItemThumbnail(void * *))"},
