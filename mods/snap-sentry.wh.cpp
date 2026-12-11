@@ -150,10 +150,10 @@ last half minute as a new screenshot. Files that were already there, and copies 
 older images dragged in or synced from another device, are left alone. A brand new
 file saved or downloaded straight into the folder cannot be told apart from a
 capture, so avoid pointing the folder at a place where downloads land. By default a
-deleted screenshot goes to the Recycle Bin. Windows restores it to a
-.SnapSentry-recycle folder inside the watched folder, where you can move it
-back. If recycling fails and another file has taken the original name, the
-screenshot stays in that folder. If you turn that
+deleted screenshot goes to the Recycle Bin. When you restore it, look for its
+own .SnapSentry-recycle folder with an eight-character suffix inside the watched
+folder. A screenshot can also stay there if SnapSentry closes during cleanup
+or the original name is taken when a failed recycle is undone. If you turn recycling
 off, deletion is permanent. Deleting a screenshot does not remove copies already
 stored in clipboard history, cloud sync, backups, or other programs. Duplicate
 detection keeps only short-lived hashes, not image data. With the notification
@@ -197,7 +197,7 @@ page](https://github.com/mario0318/SnapSentry/issues).
   $description: Only with Image or None. With Image, animated or multi-page images are kept.
 - recycle: true
   $name: Delete to the Recycle Bin
-  $description: Turn off to delete for good.
+  $description: Restored screenshots go into their own folder inside the watched folder. Turn off to delete for good.
 - removeExactDuplicates: false
   $name: Remove identical recent screenshots
   $description: Took the same screenshot twice within ten minutes? The extra copy goes to the Recycle Bin, but with the popup on, only when the countdown runs out. Only with Image.
@@ -325,6 +325,7 @@ DEFINE_GUID(IID_INotificationActivationCallback,
 #include <deque>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <algorithm>
@@ -2352,6 +2353,15 @@ static bool RenameLocked(HANDLE file, const std::wstring& target) {
 }
 
 static std::wstring FinalFolderName(HANDLE handle);
+static constexpr wchar_t kRecycleStagePrefix[] = L".SnapSentry-recycle-";
+
+static bool IsRecycleStageFolder(std::wstring_view name) {
+    if (!name.starts_with(kRecycleStagePrefix) ||
+        name.size() != ARRAYSIZE(kRecycleStagePrefix) - 1 + 8)
+        return false;
+    name.remove_prefix(ARRAYSIZE(kRecycleStagePrefix) - 1);
+    return name.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring_view::npos;
+}
 
 static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
                                  const Settings& settings, ULONGLONG generation) {
@@ -2366,20 +2376,34 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
     }
     // Stage the checked file under an unused name before handing it to the
     // shell. A new capture at the watched path can then be left alone.
-    std::wstring parent = FinalFolderName(capture.folder);
-    if (!parent.starts_with(L"\\\\?\\") || parent.size() < 6 || parent[5] != L':')
+    const auto parent = FinalFolderName(capture.folder);
+    if (!parent.starts_with(L"\\\\?\\") || parent.size() < 6 || parent[5] != L':') {
+        Wh_Log(L"Cannot stage a screenshot for recycling on this volume");
         return AuditOutcome::Kept;
-    parent.erase(0, 4);
-    const auto name = record.path.substr(record.path.find_last_of(L"\\/") + 1);
+    }
+    const auto name = BaseName(record.path);
     const auto original = parent + L"\\" + name;
 
-    GUID id;
-    wchar_t suffix[40];
-    if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, suffix, ARRAYSIZE(suffix)))
+    std::wstring stage;
+    bool created = false;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        GUID id;
+        if (FAILED(CoCreateGuid(&id)))
+            break;
+        wchar_t suffix[9];
+        swprintf_s(suffix, L"%08lX", (unsigned long)id.Data1);
+        stage = parent + L"\\" + kRecycleStagePrefix + suffix;
+        if (CreateDirectoryW(stage.c_str(), nullptr)) {
+            created = true;
+            break;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS)
+            break;
+    }
+    if (!created) {
+        Wh_Log(L"Could not create the screenshot recycling folder");
         return AuditOutcome::Kept;
-    const auto stage = parent + L"\\.SnapSentry-recycle-" + suffix;
-    if (!CreateDirectoryW(stage.c_str(), nullptr))
-        return AuditOutcome::Kept;
+    }
     HANDLE stageFolder = CreateFileW(stage.c_str(), FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
@@ -2400,13 +2424,15 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
         if (held != INVALID_HANDLE_VALUE) {
             capture.CloseFile();
             capture.file = held;
-            recycled = !CleanupCancelled(0, generation) && RecycleFile(stagedFile);
+            // The shell parses the DOS form, including long paths. The Win32
+            // staging and rollback calls above use the extended-length form.
+            recycled = !CleanupCancelled(0, generation) && RecycleFile(stagedFile.substr(4));
             if (!recycled) {
                 // Only restore a file still in staging. The shell might have
                 // moved it before reporting a failure.
                 const auto currentPath = FinalFolderName(held);
                 if (CompareStringOrdinal(currentPath.c_str(), -1,
-                                         (L"\\\\?\\" + stagedFile).c_str(), -1,
+                                         stagedFile.c_str(), -1,
                                          TRUE) == CSTR_EQUAL) {
                     HANDLE rollback = ReOpenFile(held, DELETE,
                                                  FILE_SHARE_READ | FILE_SHARE_DELETE, 0);
@@ -2422,10 +2448,14 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
     }
     if (stageFolder != INVALID_HANDLE_VALUE)
         CloseHandle(stageFolder);
-    RemoveDirectoryW(stage.c_str());  // A staged file keeps its folder alive.
+    // RemoveDirectory refuses to remove a directory containing any file.
+    if (!RemoveDirectoryW(stage.c_str()) && GetLastError() != ERROR_DIR_NOT_EMPTY)
+        Wh_Log(L"Could not remove the screenshot recycling folder");
     if (!recycled && moved)
         Wh_Log(L"Check the .SnapSentry-recycle folder for the screenshot%s",
                settings.logDetails ? (L": " + stage).c_str() : L"");
+    else if (!recycled)
+        Wh_Log(L"Screenshot recycling did not finish, so the screenshot was kept");
     return recycled ? AuditOutcome::Recycled : AuditOutcome::Kept;
 }
 
@@ -4689,6 +4719,10 @@ static bool SnapshotExistingNames(const std::wstring& folder) {
         do {
             if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
                 names.insert(fd.cFileName);
+            } else if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                       IsRecycleStageFolder(fd.cFileName)) {
+                // Keep screenshots left here or restored from the bin.
+                RemoveDirectoryW(JoinChild(folder, fd.cFileName).c_str());
             }
         } while (FindNextFileW(h, &fd));
         const DWORD result = GetLastError();
