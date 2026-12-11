@@ -3870,7 +3870,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // hidden, between uses. A message open on its own snoozes another way, so there it is
   // left as Outlook has it.
   const RIBBON_PRESETS = ['Ribbon-628', 'Ribbon-629', 'Ribbon-630', 'Ribbon-631'];
-  const listedRow = () => { const row = document.querySelector('[role="option"][aria-selected="true"]'); return !!(row && row.checkVisibility()); };
+  const listedRow = () => { const row = document.querySelector(`${MSGLIST} [role="option"][aria-selected="true"]`); return !!(row && row.checkVisibility()); };
   function snoozeRibbon(menu) {
     const keep = menu.querySelector('[data-unique-id="Ribbon-627"]');
     const tpl = menu.querySelector('[data-unique-id="Ribbon-629"]');
