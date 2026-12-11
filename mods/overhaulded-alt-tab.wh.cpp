@@ -23,7 +23,7 @@ Built from scratch in native C++ as a project to explore Windows APIs, graphics,
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
 
-## Design 
+## Design
 
 Overhaulded focuses on a dark, minimal interface inspired by modern desktop UI design while keeping the selector feeling native to Windows.
 
@@ -253,7 +253,6 @@ SOFTWARE.
 */
 
 #include <windows.h>
-#include <shellapi.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
@@ -1051,7 +1050,8 @@ static LRESULT CALLBACK FrostedHostWndProc(HWND hwnd, UINT message,
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
-static void PumpUiThreadMessage(const MSG& msg, bool runCommands);
+static bool IsUiThreadCommand(const MSG& msg);
+static void ReleaseUiThreadCommand(const MSG& msg);
 
 class FrostedBackdropHost
 {
@@ -1199,7 +1199,7 @@ private:
             std::max(1L, wr.bottom - wr.top), nullptr, nullptr, g_hModule, nullptr);
         if (!host_)
         {
-
+            Wh_Log(L"Frosted host CreateWindowExW failed: %lu", GetLastError());
             return false;
         }
         SetLayeredWindowAttributes(host_, 0, 255, LWA_ALPHA);
@@ -1217,7 +1217,8 @@ private:
                     winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
                 if (!existingQueue)
                 {
-        
+                    Wh_Log(L"Frosted host has no DispatcherQueue (CreateDispatcherQueueController 0x%08X)",
+                           static_cast<unsigned>(hr));
                     Teardown();
                     return false;
                 }
@@ -1230,7 +1231,8 @@ private:
                 host_, TRUE, reinterpret_cast<void**>(winrt::put_abi(target_)));
             if (FAILED(hr))
             {
-    
+                Wh_Log(L"Frosted host CreateDesktopWindowTarget failed: 0x%08X",
+                       static_cast<unsigned>(hr));
                 Teardown();
                 return false;
             }
@@ -1316,6 +1318,10 @@ private:
         target_ = nullptr;
         compositor_ = nullptr;
 
+        // Thread commands (WM_UI_*) that arrive while waiting are kept in order
+        // and handed back afterwards. Running them here would re-enter the code
+        // that called into this host (CreateSelector -> Prepare -> EnsureInit).
+        std::vector<MSG> deferred;
         if (controller_)
         {
             try
@@ -1337,9 +1343,13 @@ private:
                             quitSeen = true;
                             break;
                         }
-                        // While shutting down, queued commands are discarded
-                        // (and their payloads freed) rather than executed.
-                        PumpUiThreadMessage(msg, !shuttingDown_);
+                        if (IsUiThreadCommand(msg))
+                        {
+                            deferred.push_back(msg);
+                            continue;
+                        }
+                        TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
                     }
                     if (!quitSeen)
                         Sleep(5);
@@ -1347,6 +1357,16 @@ private:
             }
             catch (...) {}
             controller_ = nullptr;
+        }
+
+        // Re-queue the deferred commands for the main loop. While shutting
+        // down nothing will run them, so release their payloads instead.
+        for (const MSG& m : deferred)
+        {
+            const bool reposted = !shuttingDown_ &&
+                PostThreadMessageW(GetCurrentThreadId(), m.message, m.wParam, m.lParam);
+            if (!reposted)
+                ReleaseUiThreadCommand(m);
         }
 
         if (host_)
@@ -1409,7 +1429,19 @@ static const UINT WM_UI_MOUSE_WHEEL = WM_APP + 9;
 static const UINT WM_UI_SETTINGS = WM_APP + 10;
 static const UINT WM_IN_MOUSEHOOK = WM_APP + 20;
 static const UINT WM_IN_ACTIVATE = WM_APP + 21;
-static const UINT WM_IN_END_SELECTION_TRANSITION = WM_APP + 23;
+
+static bool IsUiThreadCommand(const MSG& msg)
+{
+    return msg.hwnd == nullptr &&
+           msg.message >= WM_UI_OPEN && msg.message <= WM_UI_SETTINGS;
+}
+
+// Frees the payload of a thread command that will not be handled.
+static void ReleaseUiThreadCommand(const MSG& msg)
+{
+    if (msg.message == WM_UI_MOUSE_BUTTON)
+        delete reinterpret_cast<POINT*>(msg.lParam);
+}
 
 static const LPARAM kUiOpenShift = 1;
 static const LPARAM kUiOpenFromHotkey = 2;
@@ -1645,7 +1677,6 @@ static void EmergencyCloseSelector();
 static void StartSelectorClose(HWND target);
 static void StartSelectionExpansion(HWND target);
 static void UpdateSelectionExpansion();
-static bool EndSelectionTransitionDwmSuppression(HWND target);
 static bool IsSelectionExpansionActive();
 static void UpdateSelectorMotion();
 static void UpdateCarouselAnimation(HWND hwnd);
@@ -3455,7 +3486,10 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     bool success = false;
 
     if (!createD3D || !createD2D)
-        { ; goto cleanup; }
+    {
+        Wh_Log(L"CaptureAndBlurMonitor: D3D11/D2D1 entry points not found");
+        goto cleanup;
+    }
     {
         const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         HRESULT hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
@@ -3470,18 +3504,30 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
                            &d3dDevice, nullptr, &d3dContext);
         }
         if (FAILED(hr) || !d3dDevice || !d3dContext)
-            { ; goto cleanup; }
+        {
+            Wh_Log(L"CaptureAndBlurMonitor: D3D11CreateDevice failed: 0x%08X", static_cast<unsigned>(hr));
+            goto cleanup;
+        }
     }
     if (FAILED(d3dDevice->QueryInterface(kIidDxgiDevice,
                                          reinterpret_cast<void**>(&dxgiDevice))))
-        { ; goto cleanup; }
+    {
+        Wh_Log(L"CaptureAndBlurMonitor: QueryInterface(IDXGIDevice) failed");
+        goto cleanup;
+    }
     if (FAILED(createD2D(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidD2D1Factory1,
                          nullptr, reinterpret_cast<void**>(&factory1))) || !factory1)
-        { ; goto cleanup; }
+    {
+        Wh_Log(L"CaptureAndBlurMonitor: D2D1CreateFactory failed");
+        goto cleanup;
+    }
     if (FAILED(factory1->CreateDevice(dxgiDevice, &d2dDevice)) || !d2dDevice ||
         FAILED(d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
                                                &d2dContext)) || !d2dContext)
-        { ; goto cleanup; }
+    {
+        Wh_Log(L"CaptureAndBlurMonitor: creating the D2D device/context failed");
+        goto cleanup;
+    }
 
     {
         try
@@ -3503,7 +3549,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
         catch (...)
         {
             blurInput.clear();
-
+            Wh_Log(L"CaptureAndBlurMonitor: allocating the blur input failed");
             goto cleanup;
         }
 
@@ -3515,11 +3561,17 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
                 blurInput.data(),
                 static_cast<UINT32>(blurWidth * sizeof(DWORD)), &inputProps, &inputBitmap)) ||
             !inputBitmap)
-            { ; goto cleanup; }
+        {
+            Wh_Log(L"CaptureAndBlurMonitor: creating the input bitmap failed");
+            goto cleanup;
+        }
     }
     if (FAILED(d2dContext->CreateEffect(kGaussianBlurEffectClsid, &blurEffect)) ||
         !blurEffect)
-        { ; goto cleanup; }
+    {
+        Wh_Log(L"CaptureAndBlurMonitor: creating the Gaussian blur effect failed");
+        goto cleanup;
+    }
     blurEffect->SetInput(0, inputBitmap);
     blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
                          kFullscreenBlurStandardDeviation /
@@ -3539,7 +3591,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
             &outputBitmap);
         if (FAILED(hr) || !outputBitmap)
         {
-
+            Wh_Log(L"CaptureAndBlurMonitor: creating the output bitmap failed: 0x%08X", static_cast<unsigned>(hr));
             goto cleanup;
         }
 
@@ -3551,7 +3603,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
         d2dContext->SetTarget(nullptr);
         if (FAILED(hr))
         {
-
+            Wh_Log(L"CaptureAndBlurMonitor: EndDraw failed: 0x%08X", static_cast<unsigned>(hr));
             goto cleanup;
         }
 
@@ -3565,20 +3617,20 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
             &cpuBitmap);
         if (FAILED(hr) || !cpuBitmap)
         {
-
+            Wh_Log(L"CaptureAndBlurMonitor: creating the CPU bitmap failed: 0x%08X", static_cast<unsigned>(hr));
             goto cleanup;
         }
         hr = cpuBitmap->CopyFromBitmap(nullptr, outputBitmap, nullptr);
         if (FAILED(hr))
         {
-
+            Wh_Log(L"CaptureAndBlurMonitor: CopyFromBitmap failed: 0x%08X", static_cast<unsigned>(hr));
             goto cleanup;
         }
         D2D1_MAPPED_RECT mapped = {};
         hr = cpuBitmap->Map(D2D1_MAP_OPTIONS_READ, &mapped);
         if (FAILED(hr) || !mapped.bits)
         {
-
+            Wh_Log(L"CaptureAndBlurMonitor: mapping the CPU bitmap failed: 0x%08X", static_cast<unsigned>(hr));
             goto cleanup;
         }
         try
@@ -3601,6 +3653,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
         }
         catch (...)
         {
+            Wh_Log(L"CaptureAndBlurMonitor: copying the blurred pixels failed");
             g_blurredDesktopPixels.clear();
         }
         cpuBitmap->Unmap();
@@ -5930,7 +5983,6 @@ static void UpdateSelectionExpansion()
         g_selectionActivationRequested = false;
         g_selectionActivationRequestTick = 0;
         g_selectionTargetReadyTick = 0;
-        EndSelectionTransitionDwmSuppression(target);
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
         g_pendingActivationTarget = nullptr;
@@ -6661,7 +6713,8 @@ static bool EnsureFullscreenGpuTarget(HWND hwnd)
             props, hwndProps, &g_fsHwndRenderTarget);
         if (FAILED(hr) || !g_fsHwndRenderTarget)
         {
-
+            Wh_Log(L"EnsureFullscreenGpuTarget: CreateHwndRenderTarget failed: 0x%08X",
+                   static_cast<unsigned>(hr));
             if (g_fsHwndRenderTarget) { g_fsHwndRenderTarget->Release(); g_fsHwndRenderTarget = nullptr; }
             return false;
         }
@@ -6674,7 +6727,8 @@ static bool EnsureFullscreenGpuTarget(HWND hwnd)
             const HRESULT hr = g_fsHwndRenderTarget->Resize(D2D1::SizeU(width, height));
             if (FAILED(hr))
             {
-    
+                Wh_Log(L"EnsureFullscreenGpuTarget: Resize failed: 0x%08X",
+                       static_cast<unsigned>(hr));
                 if (g_d2dRenderTarget == g_fsHwndRenderTarget)
                     g_d2dRenderTarget = nullptr;
                 g_fsHwndRenderTarget->Release();
@@ -6690,13 +6744,20 @@ static void PaintSelectorScene(HWND hwnd, HDC hdc)
 {
     if (IsFullscreenBackdropActive())
     {
+        // Paints are frequent, so log the failure once until a paint succeeds.
+        static bool fullscreenPaintFailureLogged = false;
         if (!LoadD2DAndDWrite() || !EnsureFullscreenGpuTarget(hwnd) ||
             !LoadD2DAndDWrite() || !g_d2dRenderTarget || !g_d2dBrush ||
             !EnsureFullscreenD2DBitmaps())
         {
-
+            if (!fullscreenPaintFailureLogged)
+            {
+                Wh_Log(L"PaintSelectorScene: fullscreen GPU target unavailable; skipping paint");
+                fullscreenPaintFailureLogged = true;
+            }
             return;
         }
+        fullscreenPaintFailureLogged = false;
         PaintSelectorSceneImpl(hwnd, hdc);
         return;
     }
@@ -7030,7 +7091,7 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
     {
         if (!frostedGpuUnavailableLogged)
         {
-
+            Wh_Log(L"Frosted background: GPU render target unavailable; skipping paint");
             frostedGpuUnavailableLogged = true;
         }
         return;
@@ -7662,7 +7723,6 @@ static void HideSelectorForSession()
     g_frostedBackdrop->Hide();
 
     UnregisterAllThumbnails();
-    SetLastError(ERROR_SUCCESS);
     ShowWindow(g_selector, SW_HIDE);
     if (wasFullscreen)
     {
@@ -7695,7 +7755,6 @@ static void HideSelectorForSession()
     g_cardExitTarget = nullptr;
     g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
-    EndSelectionTransitionDwmSuppression(g_selectionExpansionTarget);
     g_selectionExpansionActive = false;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
@@ -8031,19 +8090,6 @@ static void EndRestoreWithoutDwmTransition(HWND target)
     g_inputActivationRestoredTick = 0;
 }
 
-static bool EndSelectionTransitionDwmSuppression(HWND target)
-{
-    if (!target)
-        return false;
-
-    HWND control = g_inputControlWnd;
-    if (!control || !IsWindow(control))
-        return false;
-
-    return SendMessageW(control, WM_IN_END_SELECTION_TRANSITION,
-        reinterpret_cast<WPARAM>(target), 0) != FALSE;
-}
-
 static void RequestWindowRestoreOnInputThread(HWND target)
 {
     if (!target || !IsWindow(target) || !IsIconic(target))
@@ -8324,7 +8370,6 @@ static void CancelSelection()
     if (IsSelectionExpansionActive())
     {
         HWND restore = FocusRestoreTarget();
-        EndSelectionTransitionDwmSuppression(g_selectionExpansionTarget);
         g_selectionExpansionActive = false;
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
@@ -8962,11 +9007,6 @@ static LRESULT CALLBACK InputControlProc(HWND hwnd, UINT message, WPARAM wParam,
         InputHandleForwardedHotkey(wParam);
         return 0;
     }
-    if (message == WM_IN_END_SELECTION_TRANSITION)
-    {
-        EndRestoreWithoutDwmTransition(reinterpret_cast<HWND>(wParam));
-        return TRUE;
-    }
     if (message == WM_TIMER && wParam == kModifierReleasePollTimerId)
     {
         InputPollModifierRelease(hwnd);
@@ -9089,25 +9129,6 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     return 0;
 }
 
-static void PumpUiThreadMessage(const MSG& msg, bool runCommands)
-{
-    if (msg.hwnd == nullptr &&
-        msg.message >= WM_UI_OPEN && msg.message <= WM_UI_SETTINGS)
-    {
-        if (runCommands)
-        {
-            HandleUiCommand(msg);
-        }
-        else if (msg.message == WM_UI_MOUSE_BUTTON)
-        {
-            delete reinterpret_cast<POINT*>(msg.lParam);
-        }
-        return;
-    }
-    TranslateMessage(&msg);
-    DispatchMessageW(&msg);
-}
-
 static bool InitializeUiThreadState()
 {
     g_frostedBackdrop.emplace();
@@ -9200,7 +9221,13 @@ static DWORD WINAPI UiThreadProc(LPVOID)
                     running = false;
                     break;
                 }
-                PumpUiThreadMessage(message, true);
+                if (IsUiThreadCommand(message))
+                {
+                    HandleUiCommand(message);
+                    continue;
+                }
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
             }
         }
     }
