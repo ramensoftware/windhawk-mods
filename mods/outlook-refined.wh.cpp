@@ -2,7 +2,7 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout
-// @version         0.9.0
+// @version         0.9.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
@@ -68,7 +68,9 @@ readable body width. **Ribbon:** the group-name row under the buttons goes.
 **Snooze:** Outlook's snooze menus (Snooze in a message's right-click menu, and
 the ribbon's Snooze button) offer Later today, Tomorrow AM (9 AM), Tomorrow PM
 (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and
-Choose a date. Each choice is handed to Outlook's own snooze code inside the page,
+Choose a date. Later today shows while Outlook offers it, times follow Outlook's
+12 or 24-hour clock, and a choice a week out shows its date. Each choice is
+handed to Outlook's own snooze code inside the page,
 so the message is snoozed exactly as Outlook's own presets do it; the mod sends
 nothing itself. A message open in a window of its own keeps Outlook's presets.
 
@@ -3632,19 +3634,58 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   ];
   // Days from today: one for tomorrow, else to the next given weekday after today.
   const snoozeDays = (c, dow) => c.day === undefined ? 1 : (c.day - dow + 7) % 7 || 7;
-  // A label's time, from a date's own wall clock (Outlook's dates give it in their own zone).
-  const SNOOZE_WHEN = new Intl.DateTimeFormat([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-  const snoozeWhen = d => SNOOZE_WHEN.format(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()));
+  // Outlook's clock (12 or 24-hour) shows in its own presets' times: a 12-hour time carries a
+  // day-period mark (AM, PM, or a locale's own), a 24-hour one none. A Latin or one-letter
+  // mark counts only with no letter beside it, so "sam." (French Saturday) is not "am" and
+  // the "م" inside an Arabic weekday is not PM; longer marks in other scripts count
+  // anywhere. The marks are gathered on first use, once Outlook has set its page language.
+  let dayMarks = null;
+  const snoozeH12 = time => {
+    if (!dayMarks) {
+      const marks = new Set(['AM', 'PM']);
+      for (const loc of [undefined, document.documentElement.lang || undefined, ...(navigator.languages || [])]) {
+        try {
+          const f = new Intl.DateTimeFormat(loc, { hour: 'numeric', hourCycle: 'h12' });
+          for (const h of [1, 13]) for (const p of f.formatToParts(new Date(2000, 0, 1, h))) {
+            const m = p.type === 'dayPeriod' && p.value.replace(/\s+/g, ' ').trim();
+            if (m) marks.add(m);
+          }
+        } catch {}
+      }
+      dayMarks = [...marks].map(m => {
+        if (!/[A-Za-z]/.test(m) && [...m].length > 1) return m;
+        const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<!\\p{L})${esc}(?!\\p{L})`, 'u');
+      });
+    }
+    const t = time.replace(/\s+/g, ' ');
+    return dayMarks.some(m => typeof m === 'string' ? t.includes(m) : m.test(t));
+  };
+  // A label's time, from a date's own wall clock (Outlook's dates give it in their own zone),
+  // on Outlook's clock. A week out it carries the date too, so "This weekend" on a Saturday
+  // does not read as today.
+  const snoozeFormats = new Map();
+  const snoozeWhen = (d, h12, far) => {
+    const k = `${h12} ${far}`;
+    if (!snoozeFormats.has(k)) snoozeFormats.set(k, new Intl.DateTimeFormat([], { weekday: 'short', ...(far ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit', hourCycle: h12 ? 'h12' : 'h23' }));
+    return snoozeFormats.get(k).format(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()));
+  };
   // The calendar day an Outlook date falls on in its own zone: its text starts with it.
   const owaDay = d => String(d).slice(0, 10);
-  // Outlook's module loader, reached by handing it an empty chunk. Without it (an Outlook
-  // built some other way) Outlook's own menus are left as they are.
+  // Outlook's module loader, reached by handing it an empty chunk. The loader keeps every
+  // chunk handed to it in its list; ours carries nothing, so it is taken out again. Without
+  // the loader (an Outlook built some other way) Outlook's own menus are left as they are.
   let owaRequire = null;
   const owaModules = () => {
     if (!owaRequire) {
       try {
         const q = window.rspackChunkOwa;
-        if (q && typeof q.push === 'function') q.push([[Symbol('olkt')], {}, r => { owaRequire = r; }]);
+        if (q && typeof q.push === 'function') {
+          const chunk = [[Symbol('olkt')], {}, r => { owaRequire = r; }];
+          q.push(chunk);
+          const i = Array.prototype.lastIndexOf.call(q, chunk);
+          if (i >= 0) Array.prototype.splice.call(q, i, 1);
+        }
       } catch {}
     }
     return owaRequire;
@@ -3654,13 +3695,16 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // takes. Its module also holds copies of it bound to a zone, which give "now" in UTC or
   // in the zone set in Outlook; owaZone() reads that zone from them. Both are found by the
   // module's error text and the builder's own source, since the bundle's names change with
-  // every Outlook build; looked for again at most every 30 s.
-  let owaDateFn = null, owaNowFn = null, owaDateLooked = 0;
+  // every Outlook build. Looked for at most every 30 s; Outlook's modules are searched three
+  // times in all, so an Outlook they are not in keeps its own menus without being searched
+  // again. Tries that cannot reach the loader yet do not count.
+  let owaDateFn = null, owaNowFn = null, owaDateLooked = 0, owaDateTries = 0;
   function owaDate() {
-    if (owaDateFn || Date.now() - owaDateLooked < 30000) return owaDateFn;
+    if (owaDateFn || owaDateTries >= 3 || Date.now() - owaDateLooked < 30000) return owaDateFn;
     owaDateLooked = Date.now();
     const req = owaModules();
     if (!req || !req.m) return null;
+    owaDateTries++;
     const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
     for (const id of Object.keys(req.m)) {
       if (!text(req.m[id]).includes('Invalid owaDate: ')) continue;
@@ -3688,16 +3732,20 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (!owaDate() || !owaNowFn) return null;
     try { const d = owaNowFn(); return (d && typeof d.tz === 'string' && d.tz) || null; } catch { return null; }
   };
-  const snoozeDate = (c, tz) => {
+  // Now, and a choice's date, in zone `tz`.
+  const snoozeNow = tz => {
     const make = owaDate();
     if (!make || !tz) return null;
-    try {
-      const now = make(tz);
-      return make(tz, now.getFullYear(), now.getMonth(), now.getDate() + snoozeDays(c, now.getDay()), c.hour, 0) || null;
-    } catch { return null; }
+    try { return make(tz) || null; } catch { return null; }
+  };
+  const snoozeDate = (c, tz) => {
+    const now = snoozeNow(tz);
+    if (!now) return null;
+    try { return owaDateFn(tz, now.getFullYear(), now.getMonth(), now.getDate() + snoozeDays(c, now.getDay()), c.hour, 0) || null; } catch { return null; }
   };
   // The right-click flyout's own component holds Outlook's presets ({ name, secondaryText,
-  // date }, "Later today" first) and the function its items call with a date.
+  // date }, "Later today" first while the day has room for it) and the function its items
+  // call with a date.
   const snoozeListProps = menu => {
     for (let f = liveFiber(menu), i = 0; f && i < 12; f = f.return, i++) {
       const p = f.memoizedProps;
@@ -3756,23 +3804,33 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     menu.querySelectorAll('[data-olkt-snz-hide]').forEach(n => n.removeAttribute('data-olkt-snz-hide'));
   };
   const snoozeKey = new WeakMap();
-  // Hides Outlook's presets after "Later today" and puts ours after it, copied from one of
-  // Outlook's own items so they look and move like them. `tpl` is that item (or its list
-  // entry), showing `name` and `time`; labels give the times in zone `tz`; `pick` runs a
-  // choice. If anything is missing, the menu is left as Outlook has it.
-  function placeSnooze(menu, keep, presets, tpl, name, time, tz, pick) {
+  // Hides Outlook's `presets` and puts ours next to `anchor` (after it, or before it when
+  // `before`), copied from one of Outlook's own items so they look and move like them.
+  // `tpl` is that item (or its list entry), showing `name` and `time`; labels give the times
+  // in zone `tz`, on the clock `time` is shown on; `pick` runs a choice. If anything is
+  // missing, the menu is left as Outlook has it.
+  function placeSnooze(menu, anchor, before, presets, tpl, name, time, tz, pick) {
+    const now = snoozeNow(tz);
     const dates = SNOOZE_CHOICES.map(c => snoozeDate(c, tz));
-    if (!name || !time || dates.some(d => !d)) return unplaceSnooze(menu);
-    const hide = () => { for (const p of presets) if (!p.hasAttribute('data-olkt-snz-hide')) p.setAttribute('data-olkt-snz-hide', ''); };
-    const key = dates.join();
+    if (!now || !name || !time || dates.some(d => !d)) return unplaceSnooze(menu);
+    const h12 = snoozeH12(time);
+    const whens = SNOOZE_CHOICES.map((c, i) => snoozeWhen(dates[i], h12, snoozeDays(c, now.getDay()) >= 7));
+    // Outlook's items that are no longer presets here (the menu changed while open) show again.
+    const hide = () => {
+      for (const n of menu.querySelectorAll('[data-olkt-snz-hide]')) if (!presets.includes(n)) n.removeAttribute('data-olkt-snz-hide');
+      for (const p of presets) if (!p.hasAttribute('data-olkt-snz-hide')) p.setAttribute('data-olkt-snz-hide', '');
+    };
+    const key = `${dates.join()} ${whens.join()}`;
     const placed = menu.querySelectorAll('.olkt-snooze');
-    if (placed.length === SNOOZE_CHOICES.length && keep.nextElementSibling === placed[0] && snoozeKey.get(menu) === key) return hide();
+    const inPlace = placed.length === SNOOZE_CHOICES.length
+      && (before ? anchor.previousElementSibling === placed[placed.length - 1] : anchor.nextElementSibling === placed[0]);
+    if (inPlace && snoozeKey.get(menu) === key) return hide();
     const nodes = [];
     for (const [i, c] of SNOOZE_CHOICES.entries()) {
       const node = tpl.cloneNode(true);
       node.removeAttribute('data-olkt-snz-hide');
       const item = node.matches('[role="menuitem"]') ? node : node.querySelector('[role="menuitem"]');
-      const when = snoozeWhen(dates[i]);
+      const when = whens[i];
       if (!item || !setLeaf(node, name, c.label) || !setLeaf(node, time, when)) return unplaceSnooze(menu);
       node.classList.add('olkt-snooze');
       for (const a of ['id', 'data-unique-id', 'name', 'aria-describedby', 'data-ktp-target', 'data-ktp-execute-target', 'aria-posinset', 'aria-setsize']) item.removeAttribute(a);
@@ -3784,7 +3842,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
     placed.forEach(n => n.remove());
     hide();
-    keep.after(...nodes);
+    if (before) anchor.before(...nodes); else anchor.after(...nodes);
     snoozeKey.set(menu, key);
   }
   function snoozeFlyout(menu) {
@@ -3795,8 +3853,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const shows = (it, d) => !!d && typeof d.name === 'string' && (it.getAttribute('aria-label') || it.textContent || '').startsWith(d.name);
     if (items.length < p.dates.length || !p.dates.every((d, i) => shows(items[i], d))) return unplaceSnooze(menu);
     const zone = () => { const q = snoozeListProps(menu) || p; const d = q.dates[0] && q.dates[0].date; return (d && d.tz) || owaZone(); };
+    // "Later today" (a first preset on today's date) stays and ours follow it; late in the
+    // day Outlook leaves it out, and ours take the presets' place.
+    const first = p.dates[0].date, today = snoozeNow(zone());
+    const later = !!(first && today) && owaDay(first) === owaDay(today);
     const sample = p.dates[1];
-    placeSnooze(menu, items[0], items.slice(1, p.dates.length), items[1], sample.name, sample.secondaryText, zone(), (c, ev) => {
+    placeSnooze(menu, items[0], !later, items.slice(later ? 1 : 0, p.dates.length), items[1], sample.name, sample.secondaryText, zone(), (c, ev) => {
       const when = snoozeDate(c, zone());
       if (!when) return;
       disarmSnooze();
@@ -3814,13 +3876,16 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const tpl = menu.querySelector('[data-unique-id="Ribbon-629"]');
     const presets = RIBBON_PRESETS.map(id => menu.querySelector(`[data-unique-id="${id}"]`)).filter(Boolean);
     const ctx = globalThis.__satchelGlobalContext;
+    if (!tpl || !listedRow() || !ctx || typeof ctx.dispatchWithMiddleware !== 'function') return unplaceSnooze(menu);
     const tz = owaZone();
-    if (!keep || !tpl || !tz || !listedRow() || !ctx || typeof ctx.dispatchWithMiddleware !== 'function') return unplaceSnooze(menu);
+    if (!tz) return unplaceSnooze(menu);
     const name = tpl.getAttribute('name') || '';
     const label = tpl.getAttribute('aria-label') || '';
     const time = label.startsWith(name + ', ') ? label.slice(name.length + 2) : '';
     const li = b => b.closest('li') || b;
-    placeSnooze(menu, li(keep), presets.map(li), li(tpl), name, time, tz, c => {
+    // "Later today" stays when Outlook offers it and ours follow it; without it, ours take
+    // the presets' place.
+    placeSnooze(menu, li(keep || presets[0]), !keep, presets.map(li), li(tpl), name, time, tz, c => {
       const target = menu.querySelector('[data-unique-id="Ribbon-629"]');
       const zone = owaZone();
       const when = snoozeDate(c, zone), tomorrow = snoozeDate({ hour: 9 }, zone);
@@ -3830,7 +3895,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   function ensureSnooze() {
     if (!cfg.snooze) return;
     for (const menu of document.querySelectorAll('[role="menu"]')) {
-      if (menu.querySelector('[data-unique-id="Ribbon-627"]')) snoozeRibbon(menu);
+      if (menu.querySelector('[data-unique-id="Ribbon-629"]')) snoozeRibbon(menu);
       else if (menu.querySelector('[role="menuitem"]')) snoozeFlyout(menu);
     }
   }
