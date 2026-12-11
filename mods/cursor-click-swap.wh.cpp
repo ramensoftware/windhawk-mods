@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.4.3
+// @version         0.5.1
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -58,7 +58,19 @@ over a window that runs as administrator).
 - The cursors come back from the registry scheme. A mod that only puts cursors on the
   system in memory (and does not write the scheme) is overridden after every release.
   Cursor Theme Sync 0.6.0 or later writes the scheme and works together with this mod.
-- Programs that draw their own cursor (many games) are not affected.
+- Known limitation: the mod does not see mouse clicks over windows of programs that run as
+  administrator (Windows UI Privilege Isolation, UIPI). A low-level mouse hook of a normal
+  process never receives input aimed at a higher-integrity window. Windhawk 1.7.x runs tool
+  mods at normal privilege, so nothing can be done from inside the mod. Windhawk 2.0 can
+  start a tool mod elevated or with UIAccess (`windhawk-mod-elevated.exe` /
+  `windhawk-mod-uiaccess.exe` include patterns), which would lift the limit; this mod has
+  not been tried that way yet.
+- Programs that draw their own cursor (many games) are not affected. Swapping the cursors
+  still costs time (the release reloads every cursor and tells all windows about it), which
+  can show as a small frame drop in a game. So by default the mod does nothing while the
+  cursor is hidden, as it is during play in most games (`Skip when cursor is hidden`). It
+  can also skip while the foreground window is fullscreen (`Skip in fullscreen`, off by
+  default) or one of the `Excluded programs` (empty by default) is in front.
 - Windows does not redraw the cursor under a motionless pointer in every program. If the
   cursor changes only after you move the mouse, that is why.
 */
@@ -93,6 +105,21 @@ over a window that runs as administrator).
 - middleButton: true
   $name: Middle button triggers
   $description: Hold the middle mouse button (wheel click) to swap the cursors.
+- skipHiddenCursor: true
+  $name: Skip when cursor is hidden
+  $description: >-
+    Do not swap the cursors while the cursor is hidden (most games hide it during play).
+    Avoids frame drops in games and keeps the mod working in menus where the cursor shows.
+- skipFullscreen: false
+  $name: Skip in fullscreen
+  $description: >-
+    Do not swap the cursors while the foreground window is fullscreen (no title bar,
+    covers the whole monitor). This also covers fullscreen video and F11 browser mode.
+- excludedProcesses: [""]
+  $name: Excluded programs
+  $description: >-
+    Executable names (for example game.exe, not case sensitive). While one of these
+    programs is the foreground window, the cursors are never swapped.
 */
 // ==/WindhawkModSettings==
 
@@ -178,6 +205,10 @@ std::atomic<bool> g_middleEnabled{true};
 std::mutex g_schemeMutex;  // Guards the two scheme names.
 std::wstring g_schemeA;
 std::wstring g_schemeB;
+std::atomic<bool> g_skipHiddenCursor{true};
+std::atomic<bool> g_skipFullscreen{false};
+std::mutex g_excludedMutex;  // Guards the excluded program names.
+std::vector<std::wstring> g_excluded;
 
 void LoadSettings() {
     g_invert = Wh_GetIntSetting(L"invert") != 0;
@@ -191,6 +222,19 @@ void LoadSettings() {
     g_leftEnabled = Wh_GetIntSetting(L"leftButton") != 0;
     g_rightEnabled = Wh_GetIntSetting(L"rightButton") != 0;
     g_middleEnabled = Wh_GetIntSetting(L"middleButton") != 0;
+    g_skipHiddenCursor = Wh_GetIntSetting(L"skipHiddenCursor") != 0;
+    g_skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
+
+    std::vector<std::wstring> excluded;
+    for (int i = 0; i < 64; i++) {
+        std::wstring name = WindhawkUtils::StringSetting::make(L"excludedProcesses[%d]", i).get();
+        if (name.empty()) {
+            break;
+        }
+        excluded.push_back(std::move(name));
+    }
+    std::lock_guard<std::mutex> lock(g_excludedMutex);
+    g_excluded = std::move(excluded);
 }
 
 // The buttons that count right now: bit 0 left, bit 1 right, bit 2 middle.
@@ -483,9 +527,79 @@ void KillFailsafeTimer() {
     }
 }
 
+// The file name of the program that owns a window, or empty if it cannot be read.
+std::wstring ProcessNameOfWindow(HWND window) {
+    DWORD processId = 0;
+    GetWindowThreadProcessId(window, &processId);
+    if (!processId) {
+        return L"";
+    }
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
+    if (!process) {
+        return L"";
+    }
+    wchar_t path[MAX_PATH];
+    DWORD size = ARRAYSIZE(path);
+    std::wstring name;
+    if (QueryFullProcessImageNameW(process, 0, path, &size)) {
+        const wchar_t* slash = wcsrchr(path, L'\\');
+        name = slash ? slash + 1 : path;
+    }
+    CloseHandle(process);
+    return name;
+}
+
+// A window without a title bar that covers its whole monitor (a game, fullscreen video).
+bool IsFullscreenWindow(HWND window) {
+    wchar_t className[64] = L"";
+    GetClassNameW(window, className, ARRAYSIZE(className));
+    if (!wcscmp(className, L"Progman") || !wcscmp(className, L"WorkerW") ||
+        !wcscmp(className, L"Shell_TrayWnd")) {
+        return false;  // The desktop and the taskbar are not fullscreen programs.
+    }
+    if ((GetWindowLongW(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) {
+        return false;  // A maximized normal window keeps its title bar.
+    }
+    RECT rect;
+    MONITORINFO monitor{sizeof(monitor)};
+    HMONITOR handle = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
+    if (!handle || !GetWindowRect(window, &rect) || !GetMonitorInfoW(handle, &monitor)) {
+        return false;
+    }
+    return rect.left <= monitor.rcMonitor.left && rect.top <= monitor.rcMonitor.top &&
+           rect.right >= monitor.rcMonitor.right && rect.bottom >= monitor.rcMonitor.bottom;
+}
+
+// True if swapping now would cost frame time for nothing: an excluded program is in front,
+// or (each with its own setting) the cursor is hidden or the foreground window is fullscreen.
+bool ShouldSkipSwap() {
+    HWND foreground = GetForegroundWindow();
+    if (foreground) {
+        const std::wstring name = ProcessNameOfWindow(foreground);
+        if (!name.empty()) {
+            std::lock_guard<std::mutex> lock(g_excludedMutex);
+            for (const std::wstring& excluded : g_excluded) {
+                if (_wcsicmp(name.c_str(), excluded.c_str()) == 0) {
+                    return true;
+                }
+            }
+        }
+    }
+    if (g_skipHiddenCursor) {
+        CURSORINFO cursor{sizeof(cursor)};
+        if (GetCursorInfo(&cursor) && !(cursor.flags & CURSOR_SHOWING)) {
+            return true;
+        }
+    }
+    return g_skipFullscreen && foreground && IsFullscreenWindow(foreground);
+}
+
 void UpdateSwap() {
     const unsigned active = g_down & EnabledMask();
     if (active && !g_swapped) {
+        if (ShouldSkipSwap()) {
+            return;
+        }
         // Nothing to restore (and no timer needed) if no cursor was changed.
         if (SwapCursors() > 0) {
             g_swapped = true;
