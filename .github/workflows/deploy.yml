@@ -280,6 +280,8 @@ jobs:
           RCLONE_CONFIG_R2_ENDPOINT: https://6f3ad9bc61b0a7e1d8b0b467530ef3b1.r2.cloudflarestorage.com
           RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # rclone sends an empty ACL header without this, which R2 rejects.
+          RCLONE_CONFIG_R2_ACL: private
           # The keys are scoped to the bucket, so they can't check or create it.
           RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
         run: |
