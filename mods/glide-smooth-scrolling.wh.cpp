@@ -567,16 +567,28 @@ std::mutex g_dockLock;
 std::vector<DockWindowRef> g_dockWindows;
 constexpr ULONG_PTR kReplayMarker = 0x474C4944;
 
+struct DockWindowSearch {
+    std::vector<DWORD> pids;
+    std::vector<DockWindowRef> windows;
+};
+
+BOOL CALLBACK CollectDockWindow(HWND window, LPARAM data) {
+    auto& search = *reinterpret_cast<DockWindowSearch*>(data);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (std::find(search.pids.begin(), search.pids.end(), pid) !=
+        search.pids.end())
+        search.windows.push_back({window, pid});
+    return TRUE;
+}
+
 // Discovery runs outside the input callback. Keep handles, not rectangles:
 // magnification, autohide and window regions change while the pointer moves.
 void RefreshDockWindows() {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE)
         return;
-    struct Search {
-        std::vector<DWORD> pids;
-        std::vector<DockWindowRef> windows;
-    } search;
+    DockWindowSearch search;
     PROCESSENTRY32W entry{sizeof(entry)};
     if (Process32FirstW(snapshot, &entry))
         do {
@@ -584,17 +596,7 @@ void RefreshDockWindows() {
                 search.pids.push_back(entry.th32ProcessID);
         } while (Process32NextW(snapshot, &entry));
     CloseHandle(snapshot);
-    EnumWindows(
-        [](HWND window, LPARAM data) -> BOOL {
-            auto& search = *reinterpret_cast<Search*>(data);
-            DWORD pid = 0;
-            GetWindowThreadProcessId(window, &pid);
-            if (std::find(search.pids.begin(), search.pids.end(), pid) !=
-                search.pids.end())
-                search.windows.push_back({window, pid});
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&search));
+    EnumWindows(CollectDockWindow, reinterpret_cast<LPARAM>(&search));
     std::lock_guard guard(g_dockLock);
     g_dockWindows = std::move(search.windows);
 }
