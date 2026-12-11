@@ -23,7 +23,7 @@ Built from scratch in native C++ as a project to explore Windows APIs, graphics,
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
 
-## Design
+## Design 
 
 Overhaulded focuses on a dark, minimal interface inspired by modern desktop UI design while keeping the selector feeling native to Windows.
 
@@ -65,7 +65,6 @@ The central visualizer remains fixed while the cards move through the carousel, 
 | `Alt + Tab` + release `Alt`                  | Activate the selected window  |
 | `Alt + Tab` + arrows                         | Navigate through the selector |
 | `AltGr + Tab` + arrows                       | Navigate through the selector |
-| `Middle mouse Button`                        | Extra navigate                |
 
 ## What's New in 1.3.3
 
@@ -269,6 +268,7 @@ SOFTWARE.
 #include <cmath>
 #include <utility>
 #include <new>
+#include <optional>
 #include <cwchar>
 #include <cstring>
 #include <cstdint>
@@ -655,7 +655,7 @@ static void LoadTaskSwitcherSettings()
         Wh_GetIntSetting(L"Appearance.Cards.ExpandSelectedWindow") != 0;
 
     std::wstring background = read(L"Background.Mode");
-    ;
+    Wh_Log(L"[FS] Background read = '%s'", background.c_str());
     g_baseBackgroundMode = background == L"none"
         ? BaseBackgroundMode::None
         : background == L"blurred"
@@ -795,7 +795,6 @@ static bool g_selectionExpansionFinishPending = false;
 static bool g_selectionActivationRequested = false;
 static ULONGLONG g_selectionActivationRequestTick = 0;
 static ULONGLONG g_selectionTargetReadyTick = 0;
-static bool g_selectionExpansionTargetWasMinimized = false;
 static const ULONGLONG kSelectionActivationWaitMaxMs = 900;
 static float g_selectionExpansionDurationMs = 300.0f;
 static HWND g_selectionExpansionTarget = nullptr;
@@ -1052,6 +1051,8 @@ static LRESULT CALLBACK FrostedHostWndProc(HWND hwnd, UINT message,
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
+static void PumpUiThreadMessage(const MSG& msg, bool runCommands);
+
 class FrostedBackdropHost
 {
 public:
@@ -1157,7 +1158,9 @@ public:
 
     void Shutdown()
     {
+        shuttingDown_ = true;
         Teardown();
+        shuttingDown_ = false;
         if (g_frostedHostClassRegistered)
         {
             UnregisterClassW(kFrostedHostWindowClass, g_hModule);
@@ -1178,9 +1181,9 @@ private:
             wc.lpfnWndProc = FrostedHostWndProc;
             wc.hInstance = g_hModule;
             wc.lpszClassName = kFrostedHostWindowClass;
-            if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+            if (!RegisterClassExW(&wc))
             {
-    
+                Wh_Log(L"Frosted host RegisterClassExW failed: %lu", GetLastError());
                 return false;
             }
             g_frostedHostClassRegistered = true;
@@ -1240,20 +1243,20 @@ private:
         }
         catch (const winrt::hresult_error& e)
         {
-
+            Wh_Log(L"Frosted composition setup failed: 0x%08X",
+                   static_cast<unsigned>(e.code()));
             Teardown();
             return false;
         }
         catch (...)
         {
-
+            Wh_Log(L"Frosted composition setup failed with an unknown exception");
             Teardown();
             return false;
         }
 
         builtBlur_ = -1.0f;
         failed_ = false;
-        ;
         return true;
     }
 
@@ -1289,13 +1292,14 @@ private:
         }
         catch (const winrt::hresult_error& e)
         {
-
+            Wh_Log(L"Frosted backdrop brush creation failed: 0x%08X",
+                   static_cast<unsigned>(e.code()));
             failed_ = true;
             Hide();
         }
         catch (...)
         {
-
+            Wh_Log(L"Frosted backdrop brush creation failed with an unknown exception");
             failed_ = true;
             Hide();
         }
@@ -1318,16 +1322,27 @@ private:
             {
                 auto action = controller_.ShutdownQueueAsync();
                 const ULONGLONG deadline = GetTickCount64() + 1500;
-                while (action.Status() == winrt::Windows::Foundation::AsyncStatus::Started &&
+                bool quitSeen = false;
+                while (!quitSeen &&
+                       action.Status() == winrt::Windows::Foundation::AsyncStatus::Started &&
                        GetTickCount64() < deadline)
                 {
                     MSG msg = {};
                     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
                     {
-                        TranslateMessage(&msg);
-                        DispatchMessageW(&msg);
+                        if (msg.message == WM_QUIT)
+                        {
+                            // Hand WM_QUIT back to the UI thread's main loop.
+                            PostQuitMessage(static_cast<int>(msg.wParam));
+                            quitSeen = true;
+                            break;
+                        }
+                        // While shutting down, queued commands are discarded
+                        // (and their payloads freed) rather than executed.
+                        PumpUiThreadMessage(msg, !shuttingDown_);
                     }
-                    Sleep(5);
+                    if (!quitSeen)
+                        Sleep(5);
                 }
             }
             catch (...) {}
@@ -1347,6 +1362,7 @@ private:
 
     HWND host_ = nullptr;
     bool failed_ = false;
+    bool shuttingDown_ = false;
     bool shown_ = false;
     float opacity_ = 1.0f;
     float builtBlur_ = -1.0f;
@@ -1358,7 +1374,10 @@ private:
     wuc::RectangleClip clip_{nullptr};
 };
 
-static FrostedBackdropHost g_frostedBackdrop;
+// Holds thread-bound Composition objects, so it must never be destroyed by
+// static destructors at process exit. It is created in
+// InitializeUiThreadState and released in ShutdownPersistentSelector.
+[[clang::no_destroy]] static std::optional<FrostedBackdropHost> g_frostedBackdrop;
 
 static HANDLE g_inputThread = nullptr;
 static HANDLE g_uiThread = nullptr;
@@ -1390,7 +1409,6 @@ static const UINT WM_UI_MOUSE_WHEEL = WM_APP + 9;
 static const UINT WM_UI_SETTINGS = WM_APP + 10;
 static const UINT WM_IN_MOUSEHOOK = WM_APP + 20;
 static const UINT WM_IN_ACTIVATE = WM_APP + 21;
-static const UINT WM_IN_BEGIN_SELECTION_TRANSITION = WM_APP + 22;
 static const UINT WM_IN_END_SELECTION_TRANSITION = WM_APP + 23;
 
 static const LPARAM kUiOpenShift = 1;
@@ -1577,16 +1595,6 @@ static std::vector<std::pair<DWORD, size_t>> g_groupWindowCursors;
 static int g_selected = 0;
 static SelectorState g_state = SelectorState::Idle;
 
-
-
-
-
-
-
-
-
-
-
 static bool IsCompactAutomaticMode()
 {
     return g_groups.size() >= 2 && g_groups.size() <= 3;
@@ -1635,9 +1643,9 @@ static void ConfirmSelection();
 static void CleanupKeyboardState();
 static void EmergencyCloseSelector();
 static void StartSelectorClose(HWND target);
-static void StartSelectionExpansion(HWND target, bool targetWasMinimized);
+static void StartSelectionExpansion(HWND target);
 static void UpdateSelectionExpansion();
-static bool RequestSelectionTransitionDwmSuppression(HWND target, bool enabled);
+static bool EndSelectionTransitionDwmSuppression(HWND target);
 static bool IsSelectionExpansionActive();
 static void UpdateSelectorMotion();
 static void UpdateCarouselAnimation(HWND hwnd);
@@ -2917,7 +2925,7 @@ static void InstallWindowListEventHooks()
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     if (!g_windowListEventHook)
     {
-        ;
+        Wh_Log(L"SetWinEventHook (window list) failed: %lu", GetLastError());
         return;
     }
     g_windowListCloakHook = SetWinEventHook(
@@ -2925,7 +2933,7 @@ static void InstallWindowListEventHooks()
         WindowListWinEventProc, 0, 0,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     if (!g_windowListCloakHook)
-        ;
+        Wh_Log(L"SetWinEventHook (cloak) failed: %lu", GetLastError());
 }
 
 static void RemoveWindowListEventHooks()
@@ -3020,9 +3028,6 @@ static void RefreshWindowList(bool fallbackToAllIfEmpty = false)
     }
 
     g_selected = 0;
-    if (g_groups.size() < 4)
-    {
-    }
     for (size_t i = 0; i < g_groups.size(); ++i)
         g_groups[i].mediaAccent = ExtractMediaAccentFromImage(g_groups[i].icon);
 }
@@ -3257,23 +3262,6 @@ static void ApplySelectorVisuals(HWND hwnd)
                             &preference, sizeof(preference));
 }
 
-static void DisableSelectorGlassForSelectionExpansion(HWND hwnd)
-{
-    if (!hwnd || !IsWindow(hwnd) || !LoadDwmFunctions() || !g_dwmApi)
-        return;
-
-    typedef HRESULT (WINAPI* DwmExtendFrameIntoClientAreaFn)(HWND, const MARGINS*);
-    DwmExtendFrameIntoClientAreaFn pDwmExtendFrameIntoClientArea =
-        reinterpret_cast<DwmExtendFrameIntoClientAreaFn>(
-            GetProcAddress(g_dwmApi, "DwmExtendFrameIntoClientArea"));
-    if (!pDwmExtendFrameIntoClientArea)
-        return;
-
-    const MARGINS noGlassMargins = { 0, 0, 0, 0 };
-    if (SUCCEEDED(pDwmExtendFrameIntoClientArea(hwnd, &noGlassMargins)))
-        g_dwmGlassEnabled = false;
-}
-
 static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool* outOwnIcon)
 {
     if (outOwnIcon)
@@ -3391,7 +3379,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
         static_cast<unsigned long long>(width) * height > 20000000ULL)
     {
-        ;
+        Wh_Log(L"[FS] Invalid monitor size: %d x %d", width, height);
         return false;
     }
 
@@ -3399,7 +3387,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     HDC captureDc = screenDc ? CreateCompatibleDC(screenDc) : nullptr;
     if (!screenDc || !captureDc)
     {
-        ;
+        Wh_Log(L"[FS] GetDC/CreateCompatibleDC failed (%lu)", GetLastError());
         if (captureDc) DeleteDC(captureDc);
         if (screenDc) ReleaseDC(nullptr, screenDc);
         return false;
@@ -3439,7 +3427,7 @@ static bool CaptureAndBlurMonitor(const RECT& monitorRect)
     ReleaseDC(nullptr, screenDc);
     if (input.empty())
     {
-        ;
+        Wh_Log(L"[FS] BitBlt/capture failed (%d x %d)", width, height);
         return false;
     }
     g_capturedDesktopPixels.swap(input);
@@ -3671,7 +3659,7 @@ static bool EnsureFullscreenD2DBitmaps()
             static_cast<UINT32>(blurWidth * sizeof(DWORD)), &props, &g_fsBlurD2D);
     if (FAILED(hr) || !g_fsSharpD2D || !g_fsBlurD2D)
     {
-        ;
+        Wh_Log(L"[FS] CreateBitmap D2D hr=0x%08X", static_cast<unsigned>(hr));
         ReleaseFullscreenD2DBitmaps();
         return false;
     }
@@ -3731,12 +3719,12 @@ static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selec
     HideFullscreenBackdrop(true);
     if (g_baseBackgroundMode != BaseBackgroundMode::Fullscreen)
     {
-        ;
+        Wh_Log(L"[FS] Background mode is not Fullscreen (mode=%d)", static_cast<int>(g_baseBackgroundMode));
         return false;
     }
     if (!CaptureAndBlurMonitor(monitorRect))
     {
-        ;
+        Wh_Log(L"Fullscreen background capture/blur failed; falling back to DWM");
         return false;
     }
 
@@ -3750,7 +3738,7 @@ static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selec
         selectorRect.bottom - monitorRect.top
     };
     g_blurredBackgroundReady = true;
-    ;
+    Wh_Log(L"Fullscreen background ready (%d x %d)", width, height);
     return true;
 }
 
@@ -5552,11 +5540,9 @@ static void StopCarouselAnimation()
 
 static void StartSelectorClose(HWND target)
 {
-    ;
     if (!g_selector || !IsWindow(g_selector) ||
         g_selectorAnimation == SelectorAnimationState::Closing)
     {
-        ;
         return;
     }
     g_cardExitActive = false;
@@ -5584,7 +5570,7 @@ static void ApplyScenePresence(float presence)
         g_sceneScaleY = 1.0f - 0.97f * vertical * vertical * vertical;
         g_sceneScaleX = 1.0f - 0.92f * horizontal * horizontal;
         g_sceneOpacity = presence;
-        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
+        g_frostedBackdrop->SetOpacity(g_sceneOpacity);
         g_carouselSpread = 1.0f;
         return;
     }
@@ -5601,7 +5587,7 @@ static void ApplyScenePresence(float presence)
     g_sceneOpacity = cinematic
         ? EaseSmooth(std::min(1.0f, presence) / 0.38f)
         : EaseSmooth(std::min(1.0f, presence) / 0.45f);
-    g_frostedBackdrop.SetOpacity(g_sceneOpacity);
+    g_frostedBackdrop->SetOpacity(g_sceneOpacity);
     g_carouselSpread = cinematic
         ? 0.93f + 0.07f * presence
         : 0.96f + 0.04f * presence;
@@ -5741,42 +5727,18 @@ static void HideSelectorAndActivateWindow(HWND target, bool setPendingTarget)
     ActivateWindow(target);
 }
 
-static void LogTransitionSnapshot(const wchar_t* stage, HWND target = nullptr)
+static void StartSelectionExpansion(HWND target)
 {
-    HWND foreground = GetForegroundWindow();
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    RECT selectorRect = {};
-    RECT taskbarRect = {};
-
-    if (g_selector && IsWindow(g_selector))
-        GetWindowRect(g_selector, &selectorRect);
-    if (taskbar && IsWindow(taskbar))
-        GetWindowRect(taskbar, &taskbarRect);
-
-    POINT cursor = {};
-    GetCursorPos(&cursor);
-
-    APPBARDATA appbar = {};
-    appbar.cbSize = sizeof(appbar);
-    const UINT appbarState = static_cast<UINT>(SHAppBarMessage(ABM_GETSTATE, &appbar));
-
-    ;
-}
-
-static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
-{
-    LogTransitionSnapshot(L"Expansion:enter", target);
     if (!target || !IsWindow(target) || !g_selector ||
         !IsWindow(g_selector) || g_selectionExpansionActive)
     {
-        ;
         HideSelectorAndActivateWindow(target, true);
         return;
     }
 
-    if (targetWasMinimized)
+    // Minimized windows have no live frame to expand into; activate directly.
+    if (IsIconic(target))
     {
-        ;
         HideSelectorAndActivateWindow(target, true);
         return;
     }
@@ -5820,63 +5782,6 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
             targetWindowRect = visibleFrame;
         }
     }
-    if (targetWasMinimized && IsIconic(target))
-    {
-        WINDOWPLACEMENT placement = {};
-        placement.length = sizeof(placement);
-        bool haveNormalRect = false;
-        if (GetWindowPlacement(target, &placement))
-        {
-            RECT normalRect = placement.rcNormalPosition;
-            if ((GetWindowLongPtrW(target, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0)
-            {
-                POINT origin = { 0, 0 };
-                HMONITOR primary = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
-                MONITORINFO primaryInfo = {};
-                primaryInfo.cbSize = sizeof(primaryInfo);
-                if (primary && GetMonitorInfoW(primary, &primaryInfo))
-                {
-                    const LONG offsetX = primaryInfo.rcWork.left - primaryInfo.rcMonitor.left;
-                    const LONG offsetY = primaryInfo.rcWork.top - primaryInfo.rcMonitor.top;
-                    OffsetRect(&normalRect, offsetX, offsetY);
-                }
-            }
-
-            if (placement.flags & WPF_RESTORETOMAXIMIZED)
-            {
-                targetWindowRect = monitorInfo.rcWork;
-                haveNormalRect = true;
-            }
-            else if (normalRect.left < normalRect.right &&
-                     normalRect.top < normalRect.bottom)
-            {
-                targetWindowRect = normalRect;
-                haveNormalRect = true;
-            }
-        }
-        if (!haveNormalRect)
-            targetWindowRect = monitorInfo.rcWork;
-
-        HMONITOR restoreMonitor = MonitorFromRect(
-            &targetWindowRect, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO restoreMonitorInfo = {};
-        restoreMonitorInfo.cbSize = sizeof(restoreMonitorInfo);
-        if (restoreMonitor && GetMonitorInfoW(restoreMonitor, &restoreMonitorInfo))
-        {
-            monitorInfo = restoreMonitorInfo;
-            if (haveNormalRect && (placement.flags & WPF_RESTORETOMAXIMIZED))
-                targetWindowRect = monitorInfo.rcWork;
-        }
-    }
-    RECT initialWorkRect = monitorInfo.rcWork;
-    RECT initialSelectorClientRect = {};
-    GetClientRect(g_selector, &initialSelectorClientRect);
-    RECT initialDestinationRect = {
-        targetWindowRect.left - selectorClientOrigin.x,
-        targetWindowRect.top - selectorClientOrigin.y,
-        targetWindowRect.right - selectorClientOrigin.x,
-        targetWindowRect.bottom - selectorClientOrigin.y };
-
     RECT expansionSourceRect = preview;
     if (selectedSlot >= 0 && selectedSlot < kMaxCarouselSlots)
     {
@@ -5897,15 +5802,11 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
         HideSelectorAndActivateWindow(target, true);
         return;
     }
-    if (targetWasMinimized && IsIconic(target))
-        RequestSelectionTransitionDwmSuppression(target, true);
-
     g_selectionExpansionActive = true;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
     g_selectionActivationRequestTick = 0;
     g_selectionTargetReadyTick = 0;
-    g_selectionExpansionTargetWasMinimized = targetWasMinimized;
     g_selectionExpansionTarget = target;
     g_selectionExpansionWorkRect = work;
     g_selectionExpansionSceneOffset = POINT{
@@ -5928,16 +5829,13 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
     g_tabRepeatStarted = false;
     KillTimer(g_selector, kTabRepeatTimerId);
     HideFullscreenBackdrop(true);
-    g_frostedBackdrop.Hide();
+    g_frostedBackdrop->Hide();
     // Keep DWM glass enabled so the selector remains transparent during expansion.
     g_backgroundSpotlightActive = false;
     UiSetInteractive(false);
     g_selectorAnimation = SelectorAnimationState::SelectionExpansion;
-    LogTransitionSnapshot(L"Expansion:before-selector-resize", target);
-    ;
     SetWindowPos(g_selector, HWND_TOPMOST, work.left, work.top,
                  workWidth, workHeight, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    LogTransitionSnapshot(L"Expansion:after-selector-resize", target);
     RECT clientAfterResize = {};
     POINT clientAfterOrigin = { 0, 0 };
     if (GetClientRect(g_selector, &clientAfterResize) &&
@@ -5960,18 +5858,9 @@ static void StartSelectionExpansion(HWND target, bool targetWasMinimized)
             targetWindowRect.bottom - clientAfterOrigin.y };
         g_selectionExpansionRect = g_selectionExpansionStartRect;
     }
-    RECT postResizeSelectorRect = {};
-    GetWindowRect(g_selector, &postResizeSelectorRect);
 
     g_selectionExpansionDurationMs = CalculateSelectionExpansionDurationMs();
-    ;
     g_selectionExpansionStart = FrameClockNow();
-    if (targetWasMinimized && IsIconic(target))
-    {
-        g_selectionActivationRequested = true;
-        g_selectionActivationRequestTick = 0;
-        ActivateWindow(target);
-    }
     UpdateSelectorSurfaceTransform();
     UpdateThumbnailSlots();
     RequestFrame();
@@ -5992,8 +5881,6 @@ static void UpdateSelectionExpansion()
         UpdateThumbnailSlots();
         if (raw >= 1.0f)
         {
-
-            LogTransitionSnapshot(L"Expansion:animation-finished", g_selectionExpansionTarget);
             g_selectionExpansionFinishPending = true;
         }
     }
@@ -6005,7 +5892,6 @@ static void UpdateSelectionExpansion()
 
             g_selectionActivationRequested = true;
             ActivateWindow(target);
-            LogTransitionSnapshot(L"Expansion:activation-requested", target);
         }
         if (!g_selectionActivationRequestTick)
             g_selectionActivationRequestTick = GetTickCount64();
@@ -6027,8 +5913,7 @@ static void UpdateSelectionExpansion()
         {
             g_selectionTargetReadyTick = 0;
         }
-        const ULONGLONG settleMs =
-            g_selectionExpansionTargetWasMinimized ? 300 : 20;
+        const ULONGLONG settleMs = 20;
         const bool targetFrameSettled = targetReady &&
             g_selectionTargetReadyTick &&
             now - g_selectionTargetReadyTick >= settleMs;
@@ -6041,16 +5926,11 @@ static void UpdateSelectionExpansion()
             UpdateSelectorControls();
             return;
         }
-
-        ;
-        LogTransitionSnapshot(L"Expansion:before-cleanup", target);
-
         g_selectionExpansionActive = false;
         g_selectionActivationRequested = false;
         g_selectionActivationRequestTick = 0;
         g_selectionTargetReadyTick = 0;
-        g_selectionExpansionTargetWasMinimized = false;
-        RequestSelectionTransitionDwmSuppression(target, false);
+        EndSelectionTransitionDwmSuppression(target);
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
         g_pendingActivationTarget = nullptr;
@@ -6060,7 +5940,6 @@ static void UpdateSelectionExpansion()
         g_state = SelectorState::Idle;
         g_cleanupInProgress = false;
         CleanupKeyboardState();
-        LogTransitionSnapshot(L"Expansion:finished", target);
         return;
     }
     UpdateSelectorSurfaceTransform();
@@ -6330,7 +6209,7 @@ static void ArmFramePump()
     }
     if (!SetTimer(g_selector, kSelectorMotionTimerId,
                   std::max<UINT>(1, static_cast<UINT>(delay)), nullptr))
-        ;
+        Wh_Log(L"SetTimer selector motion failed: %lu", GetLastError());
 }
 
 static void DisarmFramePump()
@@ -6400,12 +6279,12 @@ static void RunFrame()
 
     if (IsSelectionExpansionActive())
     {
-        g_frostedBackdrop.Hide();
+        g_frostedBackdrop->Hide();
     }
-    else if (IsFrostedBackgroundActive() && g_frostedBackdrop.IsReady())
+    else if (IsFrostedBackgroundActive() && g_frostedBackdrop->IsReady())
     {
-        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
-        g_frostedBackdrop.SyncGeometry(
+        g_frostedBackdrop->SetOpacity(g_sceneOpacity);
+        g_frostedBackdrop->SyncGeometry(
             g_selector,
             GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
                                       g_runtimeSelectorHeight));
@@ -6603,12 +6482,6 @@ static void PaintCounterD2D()
     }
 }
 
-
-
-
-
-
-
 // GDI font for the header at an exact pixel size; falls back to the stock font
 // when fontPx is 0 (unscaled cards and compact automatic selection).
 static HFONT GetHeaderFontGDI(bool selected, int fontPx)
@@ -6666,20 +6539,6 @@ static void PaintCounterGDI(HDC hdc)
     DrawTextW(hdc, text.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 static int GetSelectorCornerRadiusPx(int width, int height)
 {
@@ -7539,7 +7398,7 @@ static bool RegisterSelectorClasses()
     wc.hbrBackground = nullptr;
     if (!RegisterClassW(&wc))
     {
-        ;
+        Wh_Log(L"RegisterClassW failed: %lu", GetLastError());
         return false;
     }
 
@@ -7637,7 +7496,7 @@ static bool InitializePersistentSelector()
 
     if (!selector)
     {
-        ;
+        Wh_Log(L"CreateWindowExW failed: %lu", GetLastError());
         return false;
     }
 
@@ -7663,7 +7522,6 @@ static bool CreateSelector(bool shiftHeld)
 
     g_selectorOpening = true;
     g_selectorOriginWindow = GetForegroundWindow();
-    ;
     MarkSelectorActivity();
 
     g_pendingCloseWindows.clear();
@@ -7706,9 +7564,9 @@ static bool CreateSelector(bool shiftHeld)
     const bool fullscreenBackdropReady = PrepareFullscreenBackdrop(
         monitorInfo.rcMonitor, selectorScreenRect);
     const bool frostedBackdropReady = IsFrostedBackgroundActive() &&
-        g_frostedBackdrop.Prepare(g_selector, g_frostedBlurAmount);
+        g_frostedBackdrop->Prepare(g_selector, g_frostedBlurAmount);
     if (IsFrostedBackgroundActive() && !frostedBackdropReady)
-        ;
+        Wh_Log(L"Frosted backdrop preparation failed; selector will continue without it");
     if (fullscreenBackdropReady)
     {
         g_selectorSceneOffset = POINT{ g_blurredInitialRect.left,
@@ -7758,8 +7616,8 @@ static bool CreateSelector(bool shiftHeld)
     UpdateSelectorSurfaceTransform();
     if (frostedBackdropReady)
     {
-        g_frostedBackdrop.SetOpacity(g_sceneOpacity);
-        g_frostedBackdrop.SyncGeometry(
+        g_frostedBackdrop->SetOpacity(g_sceneOpacity);
+        g_frostedBackdrop->SyncGeometry(
             g_selector,
             GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
                                       g_runtimeSelectorHeight));
@@ -7768,15 +7626,14 @@ static bool CreateSelector(bool shiftHeld)
     g_selectorOpening = false;
     ArmFramePump();
     if (!SetTimer(g_selector, kActivityTimerId, 250, nullptr))
-        ;
+        Wh_Log(L"SetTimer activity failed: %lu", GetLastError());
     if (!SetTimer(g_selector, kWindowListRefreshTimerId, 100, nullptr))
-        ;
+        Wh_Log(L"SetTimer window refresh failed: %lu", GetLastError());
     return true;
 }
 
 static void HideSelectorForSession()
 {
-    LogTransitionSnapshot(L"HideSelector:enter");
     if (!g_selector || !IsWindow(g_selector))
         return;
     InterlockedExchange(&g_selectionTransitionActive, 0);
@@ -7802,15 +7659,11 @@ static void HideSelectorForSession()
         };
     }
     HideFullscreenBackdrop(true);
-    g_frostedBackdrop.Hide();
+    g_frostedBackdrop->Hide();
 
     UnregisterAllThumbnails();
-    LogTransitionSnapshot(L"HideSelector:before-SW_HIDE");
     SetLastError(ERROR_SUCCESS);
-    const BOOL wasVisible = IsWindowVisible(g_selector);
-    const BOOL hideResult = ShowWindow(g_selector, SW_HIDE);
-    ;
-    LogTransitionSnapshot(L"HideSelector:after-SW_HIDE");
+    ShowWindow(g_selector, SW_HIDE);
     if (wasFullscreen)
     {
         SetWindowPos(g_selector, HWND_TOPMOST, restoreRect.left, restoreRect.top,
@@ -7823,7 +7676,6 @@ static void HideSelectorForSession()
         SetWindowLongPtrW(g_selector, GWL_EXSTYLE,
                           GetWindowLongPtrW(g_selector, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
         g_selectorFocusTaken = false;
-        ;
     }
     UiSetInteractive(false);
     g_selectorAnimation = SelectorAnimationState::None;
@@ -7843,13 +7695,12 @@ static void HideSelectorForSession()
     g_cardExitTarget = nullptr;
     g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
-    RequestSelectionTransitionDwmSuppression(g_selectionExpansionTarget, false);
+    EndSelectionTransitionDwmSuppression(g_selectionExpansionTarget);
     g_selectionExpansionActive = false;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
     g_selectionActivationRequestTick = 0;
     g_selectionTargetReadyTick = 0;
-    g_selectionExpansionTargetWasMinimized = false;
     g_selectionExpansionTarget = nullptr;
     g_selectionExpansionDestinationRect = {};
     g_selectionExpansionSceneOffset = {};
@@ -7860,8 +7711,6 @@ static void HideSelectorForSession()
     g_lastSelectorActivity = 0;
     g_pendingActivationTarget = nullptr;
     g_selectorOriginWindow = nullptr;
-    LogTransitionSnapshot(L"HideSelector:exit");
-
 }
 
 static void DestroySelector()
@@ -7887,7 +7736,11 @@ static void ShutdownPersistentSelector()
     }
 
     HideFullscreenBackdrop(true);
-    g_frostedBackdrop.Shutdown();
+    if (g_frostedBackdrop)
+    {
+        g_frostedBackdrop->Shutdown();
+        g_frostedBackdrop.reset();
+    }
     ReleaseGroupResources();
     UnloadD2DAndDWrite();
     UnloadDwmFunctions();
@@ -8101,7 +7954,6 @@ static void ActivateWindow(HWND target)
 {
     const bool valid = target && IsWindow(target);
     const DWORD inputThreadId = g_inputThreadId;
-    ;
     if (!valid)
         return;
 
@@ -8110,7 +7962,8 @@ static void ActivateWindow(HWND target)
         SetLastError(ERROR_SUCCESS);
         const BOOL posted = PostThreadMessageW(
             inputThreadId, WM_IN_ACTIVATE, reinterpret_cast<WPARAM>(target), 0);
-        ;
+        if (!posted)
+            Wh_Log(L"PostThreadMessage(WM_IN_ACTIVATE) failed: %lu", GetLastError());
     }
 
 }
@@ -8178,7 +8031,7 @@ static void EndRestoreWithoutDwmTransition(HWND target)
     g_inputActivationRestoredTick = 0;
 }
 
-static bool RequestSelectionTransitionDwmSuppression(HWND target, bool enabled)
+static bool EndSelectionTransitionDwmSuppression(HWND target)
 {
     if (!target)
         return false;
@@ -8187,25 +8040,8 @@ static bool RequestSelectionTransitionDwmSuppression(HWND target, bool enabled)
     if (!control || !IsWindow(control))
         return false;
 
-    const UINT message = enabled
-        ? WM_IN_BEGIN_SELECTION_TRANSITION
-        : WM_IN_END_SELECTION_TRANSITION;
-    return SendMessageW(control, message,
+    return SendMessageW(control, WM_IN_END_SELECTION_TRANSITION,
         reinterpret_cast<WPARAM>(target), 0) != FALSE;
-}
-
-using SwitchToThisWindowFn = VOID (WINAPI*)(HWND, BOOL);
-
-static SwitchToThisWindowFn GetSwitchToThisWindowProc()
-{
-    static SwitchToThisWindowFn proc = []() -> SwitchToThisWindowFn {
-        HMODULE user32 = GetModuleHandleW(L"user32.dll");
-        if (!user32)
-            return nullptr;
-        return reinterpret_cast<SwitchToThisWindowFn>(
-            GetProcAddress(user32, "SwitchToThisWindow"));
-    }();
-    return proc;
 }
 
 static void RequestWindowRestoreOnInputThread(HWND target)
@@ -8261,30 +8097,18 @@ static void RequestWindowRestoreOnInputThread(HWND target)
     // window-switching path exposed by User32.
     if (!restoreRequested && restoreError == ERROR_ACCESS_DENIED)
     {
-        SwitchToThisWindowFn switchToThisWindow =
-            GetSwitchToThisWindowProc();
-        if (switchToThisWindow)
-        {
-            SetLastError(ERROR_SUCCESS);
-            // Use the Alt+Tab switching path so Windows restores and activates
-            // elevated minimized windows despite the UIPI-blocked restore messages.
-            switchToThisWindow(target, TRUE);
-            restoreRequested = true;
-            restoreError = ERROR_SUCCESS;
-
-        }
-        else
-        {
-
-        }
+        SetLastError(ERROR_SUCCESS);
+        // Use the Alt+Tab switching path so Windows restores and activates
+        // elevated minimized windows despite the UIPI-blocked restore messages.
+        SwitchToThisWindow(target, TRUE);
+        restoreRequested = true;
+        restoreError = ERROR_SUCCESS;
     }
 
     g_inputActivationRestorePending = true;
     g_inputActivationRestoreStartTick = GetTickCount64();
     g_inputActivationLastRestoreRequestResult = restoreRequested ? TRUE : FALSE;
     g_inputActivationLastRestoreError = restoreError;
-
-    ;
 }
 
 static bool TryActivateWindowOnInputThread(HWND target)
@@ -8299,13 +8123,15 @@ static bool TryActivateWindowOnInputThread(HWND target)
     // has actually changed the target out of its minimized state.
     if (IsIconic(target))
     {
-        ;
+        Wh_Log(L"Activation deferred because target %p is still minimized", target);
         return false;
     }
 
     SetLastError(ERROR_SUCCESS);
     g_inputActivationLastSetForegroundResult = SetForegroundWindow(target);
-    ;
+    if (!g_inputActivationLastSetForegroundResult)
+        Wh_Log(L"SetForegroundWindow failed for target %p: %lu",
+               target, GetLastError());
     if (GetForegroundWindow() == target)
         return true;
 
@@ -8315,13 +8141,14 @@ static bool TryActivateWindowOnInputThread(HWND target)
     SetLastError(ERROR_SUCCESS);
     g_inputActivationLastSetForegroundResult = SetForegroundWindow(target);
     const HWND foregroundAfter = GetForegroundWindow();
-    ;
+    if (foregroundAfter != target)
+        Wh_Log(L"Activation attempt did not reach target=%p foreground=%p set=%d",
+               target, foregroundAfter, g_inputActivationLastSetForegroundResult);
     return foregroundAfter == target;
 }
 
 static void ActivateWindowOnInputThread(HWND control, HWND target)
 {
-    ;
     if (g_inputActivationTarget && g_inputActivationTarget != target)
         EndRestoreWithoutDwmTransition(g_inputActivationTarget);
 
@@ -8344,12 +8171,15 @@ static void ActivateWindowOnInputThread(HWND control, HWND target)
 
     if (IsIconic(target))
     {
-        ;
+        Wh_Log(L"Requesting restore for minimized target %p", target);
         RequestWindowRestoreOnInputThread(target);
-        ;
+        if (!g_inputActivationLastRestoreRequestResult)
+            Wh_Log(L"Restore request failed for target %p: %lu",
+                   target, g_inputActivationLastRestoreError);
         if (!SetTimer(control, kActivationRetryTimerId,
                       kActivationRetryMs, nullptr))
         {
+            Wh_Log(L"SetTimer activation retry failed: %lu", GetLastError());
             EndRestoreWithoutDwmTransition(target);
             g_inputActivationTarget = nullptr;
             g_inputActivationRestorePending = false;
@@ -8361,20 +8191,19 @@ static void ActivateWindowOnInputThread(HWND control, HWND target)
 
     if (TryActivateWindowOnInputThread(target))
     {
-        ;
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
         KillTimer(control, kActivationRetryTimerId);
         return;
     }
 
-    SetTimer(control, kActivationRetryTimerId, kActivationRetryMs, nullptr);
+    if (!SetTimer(control, kActivationRetryTimerId, kActivationRetryMs, nullptr))
+        Wh_Log(L"SetTimer activation retry failed: %lu", GetLastError());
 }
 
 static void InputRetryActivation(HWND control)
 {
     HWND target = g_inputActivationTarget;
-    ;
     if (!target || !IsWindow(target))
     {
         EndRestoreWithoutDwmTransition(nullptr);
@@ -8394,7 +8223,8 @@ static void InputRetryActivation(HWND control)
         if (restoreWaitMs < kActivationRestoreWaitMaxMs)
             return;
 
-        ;
+        Wh_Log(L"Target %p remained minimized after %llu ms; abandoning restore",
+               target, GetTickCount64() - g_inputActivationRestoreStartTick);
         EndRestoreWithoutDwmTransition(target);
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
@@ -8414,7 +8244,6 @@ static void InputRetryActivation(HWND control)
 
     if (TryActivateWindowOnInputThread(target))
     {
-        ;
         if (g_restoreTransitionOverrideActive &&
             g_restoreTransitionTarget == target)
         {
@@ -8442,7 +8271,11 @@ static void InputRetryActivation(HWND control)
     ++g_inputActivationRetryCount;
     if (g_inputActivationRetryCount >= kMaxActivationRetries)
     {
-        ;
+        Wh_Log(L"Foreground failed target=%p current=%p set=%d restore=%d error=%lu after %d retries",
+               target, GetForegroundWindow(),
+               g_inputActivationLastSetForegroundResult,
+               g_inputActivationLastRestoreRequestResult,
+               g_inputActivationLastRestoreError, kMaxActivationRetries);
         EndRestoreWithoutDwmTransition(target);
         g_inputActivationTarget = nullptr;
         g_inputActivationRetryCount = 0;
@@ -8455,7 +8288,6 @@ static void InputRetryActivation(HWND control)
 
 static void ConfirmSelection()
 {
-    LogTransitionSnapshot(L"ConfirmSelection:enter");
     if (!IsSelectorActuallyActive() || g_cleanupInProgress)
         return;
 
@@ -8479,24 +8311,20 @@ static void ConfirmSelection()
         HideSelectorAndActivateWindow(target, false);
         return;
     }
-    const bool targetWasMinimized = IsIconic(target);
-    ;
     if (!g_expandSelectedWindow)
     {
         HideSelectorAndActivateWindow(target, false);
         return;
     }
-    StartSelectionExpansion(target, targetWasMinimized);
+    StartSelectionExpansion(target);
 }
 
 static void CancelSelection()
 {
-    LogTransitionSnapshot(L"CancelSelection:enter");
     if (IsSelectionExpansionActive())
     {
         HWND restore = FocusRestoreTarget();
-        ;
-        RequestSelectionTransitionDwmSuppression(g_selectionExpansionTarget, false);
+        EndSelectionTransitionDwmSuppression(g_selectionExpansionTarget);
         g_selectionExpansionActive = false;
         InterlockedExchange(&g_selectionTransitionActive, 0);
         g_selectionExpansionTarget = nullptr;
@@ -8514,7 +8342,6 @@ static void CancelSelection()
 
     LeaveActiveState(SelectorState::Canceling);
     const HWND restoreTarget = FocusRestoreTarget();
-    ;
     StartSelectorClose(restoreTarget);
 }
 
@@ -8535,11 +8362,12 @@ static void UiTakeForeground()
     SetLastError(ERROR_SUCCESS);
     const BOOL setForegroundResult = SetForegroundWindow(g_selector);
     g_selectorFocusTaken = setForegroundResult != FALSE;
-    ;
+    Wh_Log(L"Selector foreground request previous=%p result=%d current=%p",
+           foregroundBefore, setForegroundResult, GetForegroundWindow());
     if (!g_selectorFocusTaken)
     {
         SetWindowLongPtrW(g_selector, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE);
-        ;
+        Wh_Log(L"Selector could not take the foreground");
     }
 }
 
@@ -8549,13 +8377,11 @@ static HWND FocusRestoreTarget()
         IsWindow(g_selectorOriginWindow);
     const HWND result = g_selectorFocusTaken && originValid
         ? g_selectorOriginWindow : nullptr;
-    ;
     return result;
 }
 
 static void UiOpen(LONG sessionId, bool shiftHeld, bool fromHotkey)
 {
-    ;
     if (InterlockedCompareExchange(&g_selectionTransitionActive, 0, 0) != 0)
         return;
     g_uiSessionId = sessionId;
@@ -8568,8 +8394,6 @@ static void UiOpen(LONG sessionId, bool shiftHeld, bool fromHotkey)
         UiEndSession();
         return;
     }
-
-    ;
     UiSetInteractive(true);
     if (fromHotkey)
     {
@@ -8745,7 +8569,6 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
     }
     if (clickedSlot < 0)
     {
-        ;
         g_mousePressActive = false;
         g_mouseDragging = false;
         g_mousePressedSlot = -1;
@@ -8796,10 +8619,10 @@ static void UiHandleSettingsChanged()
         if (IsSelectorActive() && IsFrostedBackgroundActive() &&
             !IsSelectionExpansionActive())
         {
-            if (g_frostedBackdrop.Prepare(g_selector, g_frostedBlurAmount))
+            if (g_frostedBackdrop->Prepare(g_selector, g_frostedBlurAmount))
             {
-                g_frostedBackdrop.SetOpacity(g_sceneOpacity);
-                g_frostedBackdrop.SyncGeometry(
+                g_frostedBackdrop->SetOpacity(g_sceneOpacity);
+                g_frostedBackdrop->SyncGeometry(
                     g_selector,
                     GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
                                               g_runtimeSelectorHeight));
@@ -8807,7 +8630,7 @@ static void UiHandleSettingsChanged()
         }
         else
         {
-            g_frostedBackdrop.Hide();
+            g_frostedBackdrop->Hide();
         }
         UnregisterAllThumbnails();
         g_staticSelectionAnimating = false;
@@ -8981,8 +8804,9 @@ static bool StartInputSession(bool leftAlt, bool rightAlt, bool ctrlHeld,
             if (!SetTimer(g_inputControlWnd, kModifierReleasePollTimerId,
                           kModifierReleasePollMs, nullptr))
             {
+                Wh_Log(L"SetTimer for modifier-release polling failed: %lu",
+                       GetLastError());
                 g_modifierReleasePolling = false;
-    
             }
         }
         return true;
@@ -9138,9 +8962,6 @@ static LRESULT CALLBACK InputControlProc(HWND hwnd, UINT message, WPARAM wParam,
         InputHandleForwardedHotkey(wParam);
         return 0;
     }
-    if (message == WM_IN_BEGIN_SELECTION_TRANSITION)
-        return BeginRestoreWithoutDwmTransition(
-            reinterpret_cast<HWND>(wParam)) ? TRUE : FALSE;
     if (message == WM_IN_END_SELECTION_TRANSITION)
     {
         EndRestoreWithoutDwmTransition(reinterpret_cast<HWND>(wParam));
@@ -9178,7 +8999,7 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     controlClass.lpszClassName = kInputControlClass;
     const bool controlClassRegistered = RegisterClassExW(&controlClass) != 0;
     if (!controlClassRegistered)
-        ;
+        Wh_Log(L"RegisterClassExW failed: %lu", GetLastError());
     HWND control = controlClassRegistered
         ? CreateWindowExW(0, kInputControlClass, kInputControlTitleIdle, 0,
                           0, 0, 0, 0, HWND_MESSAGE, nullptr, g_hModule, nullptr)
@@ -9191,7 +9012,10 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     if (!control)
     {
         if (controlClassRegistered)
+        {
+            Wh_Log(L"Input control window creation failed: %lu", GetLastError());
             UnregisterClassW(kInputControlClass, g_hModule);
+        }
     }
     else
     {
@@ -9231,6 +9055,9 @@ static DWORD WINAPI InputThreadProc(LPVOID)
                             g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook,
                                                             nullptr, 0);
                         }
+                        if (!g_mouseHook)
+                            Wh_Log(L"SetWindowsHookEx(WH_MOUSE_LL) failed: %lu",
+                                   GetLastError());
                     }
                 }
                 else if (g_mouseHook)
@@ -9262,8 +9089,28 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     return 0;
 }
 
+static void PumpUiThreadMessage(const MSG& msg, bool runCommands)
+{
+    if (msg.hwnd == nullptr &&
+        msg.message >= WM_UI_OPEN && msg.message <= WM_UI_SETTINGS)
+    {
+        if (runCommands)
+        {
+            HandleUiCommand(msg);
+        }
+        else if (msg.message == WM_UI_MOUSE_BUTTON)
+        {
+            delete reinterpret_cast<POINT*>(msg.lParam);
+        }
+        return;
+    }
+    TranslateMessage(&msg);
+    DispatchMessageW(&msg);
+}
+
 static bool InitializeUiThreadState()
 {
+    g_frostedBackdrop.emplace();
     LoadTaskSwitcherSettings();
     if (!RegisterSelectorClasses())
         return false;
@@ -9281,7 +9128,7 @@ static bool InitializeUiThreadState()
                                      nullptr, ForegroundWinEventProc, 0, 0,
                                      WINEVENT_OUTOFCONTEXT);
     if (!g_winEventHook)
-        ;
+        Wh_Log(L"SetWinEventHook failed: %lu", GetLastError());
     return true;
 }
 
@@ -9353,14 +9200,7 @@ static DWORD WINAPI UiThreadProc(LPVOID)
                     running = false;
                     break;
                 }
-                if (message.hwnd == nullptr &&
-                    message.message >= WM_UI_OPEN && message.message <= WM_UI_SETTINGS)
-                {
-                    HandleUiCommand(message);
-                    continue;
-                }
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
+                PumpUiThreadMessage(message, true);
             }
         }
     }
@@ -9378,13 +9218,17 @@ static bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, HANDLE* outThread,
 {
     HANDLE readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!readyEvent)
+    {
+        Wh_Log(L"CreateEvent for worker thread failed: %lu", GetLastError());
         return false;
+    }
     *outEvent = readyEvent;
 
     DWORD threadId = 0;
     HANDLE thread = CreateThread(nullptr, 0, proc, nullptr, 0, &threadId);
     if (!thread)
     {
+        Wh_Log(L"CreateThread for worker failed: %lu", GetLastError());
         CloseHandle(readyEvent);
         *outEvent = nullptr;
         return false;
@@ -9394,6 +9238,7 @@ static bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, HANDLE* outThread,
     DWORD result = WaitForMultipleObjects(2, waits, FALSE, kWorkerStartTimeoutMs);
     if (result == WAIT_TIMEOUT)
     {
+        Wh_Log(L"Worker thread %lu did not become ready in time", threadId);
         InterlockedExchange(&g_shutdownRequested, 1);
         const ULONGLONG stopDeadline = GetTickCount64() + kWorkerStopTimeoutMs;
         while (WaitForSingleObject(thread, 0) == WAIT_TIMEOUT &&
@@ -9411,6 +9256,8 @@ static bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, HANDLE* outThread,
             CloseHandle(thread);
             CloseHandle(readyEvent);
         }
+        if (stopResult != WAIT_OBJECT_0)
+            Wh_Log(L"Worker thread %lu did not stop after startup timeout", threadId);
         // If the worker is still stuck in initialization, the caller treats
         // startup failure as fatal and exits this isolated tool-mod process.
         // Keep the ready-event handle alive until that process exit so the
@@ -9421,6 +9268,7 @@ static bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, HANDLE* outThread,
               InterlockedCompareExchange(okFlag, 0, 0) == 1;
     if (!ok)
     {
+        Wh_Log(L"Worker thread %lu failed during initialization", threadId);
         WaitForSingleObject(thread, INFINITE);
         CloseHandle(thread);
         CloseHandle(readyEvent);
@@ -9442,7 +9290,10 @@ BOOL WhTool_ModInit()
                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&SelectorWndProc), &g_hModule);
     if (!g_hModule)
+    {
+        Wh_Log(L"Tool mod could not resolve its module handle: %lu", GetLastError());
         return FALSE;
+    }
 
     InterlockedExchange(&g_shutdownRequested, 0);
     InterlockedExchange(&g_sessionActive, 0);
@@ -9454,12 +9305,16 @@ BOOL WhTool_ModInit()
     DWORD uiThreadId = 0;
     if (!StartWorkerThread(UiThreadProc, &g_uiThread, &uiThreadId,
                            &g_uiReadyEvent, &g_uiInitOk))
+    {
+        Wh_Log(L"UI worker thread startup failed");
         return FALSE;
+    }
     g_uiThreadId = uiThreadId;
 
     if (!StartWorkerThread(InputThreadProc, &g_inputThread, &g_inputThreadId,
                            &g_inputReadyEvent, &g_inputInitOk))
     {
+        Wh_Log(L"Input worker thread startup failed");
         InterlockedExchange(&g_shutdownRequested, 1);
         PostThreadMessageW(g_uiThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_uiThread, kWorkerStopTimeoutMs) != WAIT_TIMEOUT)
@@ -9491,7 +9346,7 @@ void WhTool_ModUninit()
         PostThreadMessageW(g_inputThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_inputThread, kWorkerStopTimeoutMs) == WAIT_TIMEOUT)
         {
-
+            Wh_Log(L"Input thread did not stop in time");
             threadTimedOut = true;
         }
         else
@@ -9504,7 +9359,7 @@ void WhTool_ModUninit()
         PostThreadMessageW(g_uiThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_uiThread, kWorkerStopTimeoutMs) == WAIT_TIMEOUT)
         {
-
+            Wh_Log(L"UI thread did not stop in time");
             threadTimedOut = true;
         }
         else
@@ -9548,40 +9403,7 @@ static void InitHotkeyMessage()
     if (!g_hotkeyMessage)
         g_hotkeyMessage = RegisterWindowMessageW(kHotkeyMessageName);
 }
-static bool IsModModuleLoadedInProcess(DWORD processId)
-{
-    if (!g_hModule || !processId)
-        return false;
-
-    WCHAR expectedPath[MAX_PATH * 4] = {};
-    DWORD expectedLength = GetModuleFileNameW(
-        g_hModule, expectedPath, ARRAYSIZE(expectedPath));
-    if (!expectedLength || expectedLength >= ARRAYSIZE(expectedPath))
-        return false;
-
-    HANDLE snapshot = CreateToolhelp32Snapshot(
-        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
-    if (snapshot == INVALID_HANDLE_VALUE)
-        return false;
-
-    MODULEENTRY32W module = {};
-    module.dwSize = sizeof(module);
-    bool found = false;
-    if (Module32FirstW(snapshot, &module))
-    {
-        do
-        {
-            if (_wcsicmp(module.szExePath, expectedPath) == 0)
-            {
-                found = true;
-                break;
-            }
-            module.dwSize = sizeof(module);
-        } while (Module32NextW(snapshot, &module));
-    }
-    CloseHandle(snapshot);
-    return found;
-}
+static DWORD g_trustedControlPid = 0;
 
 static bool IsControlOwnerTrusted(DWORD processId)
 {
@@ -9607,10 +9429,8 @@ static bool IsControlOwnerTrusted(DWORD processId)
     PCWSTR name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
 
-    const bool expectedExecutable =
-        _wcsicmp(name, L"windhawk.exe") == 0 ||
+    return _wcsicmp(name, L"windhawk.exe") == 0 ||
         _wcsicmp(name, L"windhawk-mod.exe") == 0;
-    return expectedExecutable && IsModModuleLoadedInProcess(processId);
 }
 
 static bool ForwardHotkey(WPARAM flags)
@@ -9625,10 +9445,17 @@ static bool ForwardHotkey(WPARAM flags)
 
     DWORD processId = 0;
     GetWindowThreadProcessId(control, &processId);
-    if (!processId || !IsControlOwnerTrusted(processId) || IsHungAppWindow(control))
+    if (!processId || IsHungAppWindow(control))
         return false;
+    if (processId != g_trustedControlPid)
+    {
+        if (!IsControlOwnerTrusted(processId))
+            return false;
+        g_trustedControlPid = processId;
+    }
     if (!AllowSetForegroundWindow(processId))
-        ;
+        Wh_Log(L"Explorer could not grant foreground permission to process %lu",
+               processId);
 
     return PostMessageW(control, g_hotkeyMessage, flags, 0) != FALSE;
 }
@@ -9706,11 +9533,11 @@ static bool HookAltTabThread()
     HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, GetMessageProc, nullptr, threadId);
     if (!hook)
     {
-        ;
+        Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %lu", GetLastError());
         CloseHandle(thread);
         return false;
     }
-    ;
+    Wh_Log(L"Hooked explorer thread %lu (%s)", threadId, kAltTabThreadName);
     g_messageHook = hook;
     g_messageHookThread = thread;
     return true;
@@ -9743,7 +9570,7 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
             GetWindowThreadProcessId(taskbar, &processId);
             if (processId != GetCurrentProcessId())
             {
-    
+                Wh_Log(L"Not the shell process, nothing to do");
                 return 0;
             }
             break;
@@ -9753,10 +9580,21 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
     }
 
     DWORD interval = kFindAltTabThreadIntervalMs;
+    bool loggedMissing = false;
     for (;;)
     {
         if (!g_messageHook)
-            HookAltTabThread();
+        {
+            if (!HookAltTabThread() && !loggedMissing)
+            {
+                Wh_Log(L"Explorer thread \"%s\" not found yet", kAltTabThreadName);
+                loggedMissing = true;
+            }
+        }
+        else
+        {
+            loggedMissing = false;
+        }
 
         const HANDLE events[] = { g_explorerStopEvent, g_messageHookThread };
         const DWORD result = WaitForMultipleObjects(
@@ -9769,6 +9607,7 @@ static DWORD WINAPI ExplorerThreadProc(LPVOID)
         else if (result == WAIT_OBJECT_0 + 1)
         {
             UnhookAltTabThread();
+            loggedMissing = false;
             interval = kFindAltTabThreadIntervalMs;
         }
         else
@@ -9804,11 +9643,14 @@ static void StartExplorerPart()
 
     g_explorerStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_explorerStopEvent)
+    {
+        Wh_Log(L"CreateEvent for Explorer monitor failed: %lu", GetLastError());
         return;
+    }
     g_explorerThread = CreateThread(nullptr, 0, ExplorerThreadProc, nullptr, 0, nullptr);
     if (!g_explorerThread)
     {
-        ;
+        Wh_Log(L"CreateThread failed: %lu", GetLastError());
         StopExplorerPart();
     }
 }
@@ -9830,7 +9672,11 @@ static BOOL ExplorerModInit()
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(&SelectorWndProc),
                             &g_hModule) || !g_hModule)
+    {
+        Wh_Log(L"Explorer could not resolve the mod module handle: %lu",
+               GetLastError());
         return FALSE;
+    }
     InitHotkeyMessage();
     StartExplorerPart();
     return TRUE;
@@ -9847,7 +9693,7 @@ bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
-    ;
+    Wh_Log(L">");
     ExitThread(0);
 }
 
@@ -9869,7 +9715,7 @@ BOOL Wh_ModInit() {
     int argc;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
-        ;
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
 
@@ -9902,12 +9748,12 @@ BOOL Wh_ModInit() {
         g_toolModProcessMutex =
             CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
-
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
 
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
-
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
 
@@ -9945,7 +9791,7 @@ void Wh_ModAfterInit() {
                               ARRAYSIZE(currentProcessPath))) {
         case 0:
         case ARRAYSIZE(currentProcessPath):
-
+            Wh_Log(L"GetModuleFileName failed");
             return;
     }
 
@@ -9959,7 +9805,7 @@ void Wh_ModAfterInit() {
     if (!kernelModule) {
         kernelModule = GetModuleHandle(L"kernel32.dll");
         if (!kernelModule) {
-
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
             return;
         }
     }
@@ -9976,7 +9822,7 @@ void Wh_ModAfterInit() {
         (CreateProcessInternalW_t)GetProcAddress(kernelModule,
                                                  "CreateProcessInternalW");
     if (!pCreateProcessInternalW) {
-        ;
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
@@ -9988,7 +9834,7 @@ void Wh_ModAfterInit() {
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
                                  nullptr, nullptr, &si, &pi, nullptr)) {
-        ;
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
