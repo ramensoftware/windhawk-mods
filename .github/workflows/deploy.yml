@@ -21,9 +21,9 @@ env:
 
 # The deployment is built in one job and pushed in another, since a job's token
 # is exposed to all of its steps, whichever ones it's passed to. The build runs
-# tools and packages, so only the push and deploy jobs' tokens can write, only
-# the sync job gets the R2 bucket's keys, and only the notify job gets the
-# windhawk-reviewer app's key.
+# tools and packages, so only the push job's token can write, only the sync job
+# gets the R2 bucket's keys, and only the notify job gets the windhawk-reviewer
+# app's key.
 jobs:
   # Builds the deployment as a commit on top of the pages branch, and hands it
   # over as a git bundle. The token reads the pull requests and their comments
@@ -197,55 +197,6 @@ jobs:
           echo Pushing to GitHub
           git push "https://x-access-token:$GITHUB_TOKEN@github.com/${{ github.repository }}.git" FETCH_HEAD:refs/heads/pages
 
-  # Deploys the pages branch to GitHub Pages, except for the images, which don't
-  # fit within the Pages size limit. Requests for them are redirected to
-  # raw.githubusercontent.com instead.
-  deploy:
-    needs:
-      - build
-      - push
-    # Also runs when there was nothing to push, in case a cancelled run pushed
-    # without deploying.
-    if: >-
-      !cancelled() &&
-      needs.build.result == 'success' &&
-      (needs.push.result == 'success' || needs.push.result == 'skipped')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - name: Checkout the pages branch without the images
-        uses: actions/checkout@v7
-        with:
-          ref: pages
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/images/
-      # Artifacts belong to the run, not the attempt, so the name is per attempt
-      # for a re-run not to find the previous attempt's artifact too.
-      - name: Upload the site
-        uses: actions/upload-pages-artifact@v5
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: .
-      # deploy-pages looks the artifact up by name, and the listing can lag
-      # behind the upload by up to about a minute.
-      # https://github.com/actions/deploy-pages/issues/451
-      - name: Wait for the artifact to be listed
-        run: sleep 60
-      - name: Deploy
-        id: deploy
-        uses: actions/deploy-pages@v5
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
   # Mirrors the pages branch to the R2 bucket that mods.windhawk.net is served
   # from. Its keys can write to the bucket, so it runs nothing but git, rclone
   # and GitHub's own actions.
@@ -308,19 +259,18 @@ jobs:
           rclone sync . "$bucket" "${flags[@]}" --exclude '/.git/**' --max-delete 100
 
   # Comments on each pull request that the external catalog lists at a commit it
-  # has no notice of. It runs after the push, so that a notice doesn't come
+  # has no notice of. It runs after the sync, so that a notice doesn't come
   # before its listing, and also when there was nothing to push, so that a
   # notice that a cancelled run didn't post is posted by a later one.
   notify:
     needs:
       - build
-      - push
+      - sync
     # Forks don't have the app's private key.
     if: >-
       !cancelled() &&
       github.repository == 'ramensoftware/windhawk-mods' &&
-      needs.build.result == 'success' &&
-      (needs.push.result == 'success' || needs.push.result == 'skipped') &&
+      needs.sync.result == 'success' &&
       needs.build.outputs.external-catalog-notices != ''
     runs-on: ubuntu-latest
     permissions:
