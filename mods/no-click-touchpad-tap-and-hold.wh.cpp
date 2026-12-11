@@ -677,10 +677,8 @@ static LONGLONG QpcNow() {
 }
 
 static bool MoveSettled() {
-    if (g_movePending)
+    if (g_movePending || g_moveInFlight)
         return false;
-    if (g_moveInFlight)  // lost, or swallowed by another hook
-        return GetTickCount() - g_moveSentTick >= kMoveWaitMs;
     if (!g_moveArrivedQpc)  // not sent through the hook, so it's already there
         return true;
     LARGE_INTEGER f;
@@ -1127,10 +1125,9 @@ static void UpdateTwoFinger() {
             return;
         SetTwoMode(2);
         POINT pt;
-        // A move still on its way is where the pointer is about to be. One that
-        // never arrived is forgotten, so one-finger movement in the grace counts.
-        if (g_movePending ||
-            (g_moveInFlight && GetTickCount() - g_moveSentTick < kMoveWaitMs)) {
+        // The retry timeout can send a newer move, but it can't tell us where
+        // Windows put the pointer. Wait for the hook before reading it back.
+        if (!MoveSettled()) {
             g_curX = g_moveTarget.x;
             g_curY = g_moveTarget.y;
         } else if (GetCursorPos(&pt)) {
