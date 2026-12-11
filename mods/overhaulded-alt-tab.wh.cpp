@@ -184,7 +184,7 @@ THANKS FOR EVERYONE.
       $name: Card navigation
   $name: Animation
 - Background:
-    - Mode: "dwm"
+    - Mode: "frosted"
       $name: Background mode
       $description: Select the surface rendered behind the cards.
       $options:
@@ -516,7 +516,7 @@ static void GetFullscreenBlurDimensions(int width, int height, int& blurWidth, i
     blurHeight = std::max(1, (height + kFullscreenBlurDownsample - 1) / kFullscreenBlurDownsample);
 }
 
-static BaseBackgroundMode g_baseBackgroundMode = BaseBackgroundMode::Dwm;
+static BaseBackgroundMode g_baseBackgroundMode = BaseBackgroundMode::Frosted;
 static float g_frostedBlurAmount = 22.0f;
 static COLORREF g_frostedTintColor = RGB(20, 26, 34);
 static float g_frostedTintOpacity = 0.18f;
