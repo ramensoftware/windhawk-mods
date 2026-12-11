@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-10T19:06:04.000Z</updated>
+    <updated>2026-12-11T09:04:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7 Window Animations Restorer 1.1.0]]></title>
+        <id>https://windhawk.net/mods/win7-window-animations-restorer#6276c045c3b3d60e3b38c2a3e46b5e3c04f77024</id>
+        <link href="https://windhawk.net/mods/win7-window-animations-restorer"/>
+        <updated>2026-12-11T09:04:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improved window minimize, restore, and close animations</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Registry Editor Modernizer 1.0.1]]></title>
         <id>https://windhawk.net/mods/registry-editor-modernizer#db968f8d11a355a3fa90cd081b9bd716876a3b1c</id>
@@ -501,20 +515,6 @@ changed that bus to a different device.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2.1]]></title>
-        <id>https://windhawk.net/mods/icon-viewer-properties#e97b830c4fdfa4a90f54ea69ed0d0a7ef5c358b7</id>
-        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
-        <updated>2026-12-10T15:02:06.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Documented in the README how to enable the mod for third-party file managers (such as Directory Opus) using the <strong>Custom process inclusion list</strong> setting in the <strong>Advanced</strong> tab.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
         </author>
     </entry>
 </feed>

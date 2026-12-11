@@ -26800,7 +26800,7 @@
         "ratingUsers": 23,
         "reviews": 0,
         "trendingSorting": 0.3073508347407236,
-        "updated": 1788993748000,
+        "updated": 1796979886000,
         "users": 1104
       },
       "metadata": {
@@ -26837,7 +26837,7 @@
         ],
         "license": "MIT",
         "name": "Windows 7 Window Animations Restorer",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "win8-charms-bar-recreation": {

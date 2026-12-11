@@ -1013,7 +1013,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796900175407,
+        "updated": 1796980087594,
         "users": 3
       },
       "metadata": {
@@ -1021,20 +1021,20 @@
           "x86-64"
         ],
         "author": "Kirill Shchetinnikov",
-        "compilerOptions": "-lole32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi",
-        "description": "Hide and reorder entries, hide individual dividers, and customize rows in the Windows 11 File Explorer navigation pane.",
+        "compilerOptions": "-lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi",
+        "description": "Customize the Windows 11 File Explorer navigation pane: layout, row appearance, scrolling and clicks. Hide or reorder entries such as Home, Gallery and OneDrive.",
         "github": "https://github.com/KirillShchetinnikov",
         "include": [
           "%SystemRoot%\\explorer.exe"
         ],
         "license": "MIT",
         "name": "File Explorer Navigation Pane Customizer",
-        "version": "1.24"
+        "version": "1.33"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7702",
       "source": {
-        "sha256": "d1f51c777a32014299f8bc9f807fd58e457f52fb470de80e70f50ff089cc4202",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2caa418ceecbf652c943388efcfd6e5123779221/mods/explorer-navigation-pane-filter.wh.cpp"
+        "sha256": "ee82d380327f48c2ca9025096b70678ccad36cc34e56d9bcf6e105743be468a9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/203c6fa5e5719e4b6bdce99e2a24cebf89aae1c9/mods/explorer-navigation-pane-filter.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
