@@ -83,6 +83,7 @@ Choose a layout under **Appearance → Layout → Switcher Layout**.
 | Enter / Space, left-click an entry | Activate the selected or clicked window, or toggle the desktop entry. |
 | Esc | Leave an expanded application group, or dismiss the switcher. |
 | Ctrl tap | Expand or collapse an application group when grouping is enabled. |
+| Enter, Space, or click on Back | Return to the application list when Keyboard Group Dwell is enabled. |
 | Q / Ctrl+W / Delete | Close the selected entry. |
 | Close button / middle-click | Close the entry under the pointer. |
 | Click outside | Dismiss the switcher. |
@@ -1884,6 +1885,7 @@ static std::vector<WindowEntry> g_savedAppList;
 static int g_savedSelectedIndex = 0;
 static int g_savedLayoutStartIndex = 0;
 static bool g_consumeEscUp = false;
+static bool g_consumeBackEnterUp = false;
 static bool g_ctrlTapPending = false;
 // Deferred auto-drill for Alt+Backtick "sameApp" + grouping (issue #5532): set when
 // the switcher is in its show-delay pending phase, consumed by RevealPendingSwitcher.
@@ -3854,6 +3856,7 @@ static bool RestoreWindowIfIconic(HWND hWnd);
 static void UpdateChevronAnimationTargets(bool immediate = false);
 static int HitTestChevron(HWND hWnd, int x, int y);
 static void EnterAppGroup();
+static void ExitAppGroup();
 static void CancelKeyboardGroupDwell();
 static void UpdateKeyboardGroupDwell(bool timerElapsed = false);
 static void ActivateExitedWindow(HWND hTarget, const std::vector<HWND>& restoreWindows);
@@ -16855,6 +16858,7 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
     g_layoutStartIndex = 0; // Always start from the first window on initial show
     g_drilledIn = false;
     g_consumeEscUp = false;
+    g_consumeBackEnterUp = false;
     SWS_SetSessionEscHotkeys(true);
     g_drillInAfterReveal = false;
     g_selectedIndex = 0;
@@ -17196,6 +17200,7 @@ static void HideSwitcher() {
     RefreshTouchpadGestureKinds();
     g_drilledIn = false;
     g_consumeEscUp = false;
+    g_consumeBackEnterUp = false;
     SWS_SetSessionEscHotkeys(false);
     g_drillInAfterReveal = false;
     g_groupDwellKeyboardSession = false;
@@ -17923,6 +17928,18 @@ static void SwitchToSelected() {
     StartExitAnimation(true);
 }
 
+// Explicit activation of Back is navigation. Release-to-commit still uses
+// StartExitAnimation and dismisses the switcher without activating a window.
+static bool ReturnFromSelectedBackEntry() {
+    if (!g_isVisible || !g_drilledIn || g_animExitActive || g_selectedIndex < 0 ||
+        g_selectedIndex >= (int)g_windows.size() ||
+        !g_windows[g_selectedIndex].isGroupBackItem) {
+        return false;
+    }
+    ExitAppGroup();
+    return true;
+}
+
 // A window that answers a close request from a sticky session with an owned
 // prompt (a save dialog or message box) would stay behind the switcher, since
 // the switcher holds the foreground. Commit to it, so the prompt can be
@@ -18239,12 +18256,37 @@ static void RecomputeAndReposition() {
     }
 }
 
+static HICON CreateGroupBackIcon() {
+    constexpr int size = 32;
+    BYTE mask[size][size / 8];
+    DWORD pixels[size][size] = {};
+    memset(mask, 0xff, sizeof(mask));
+    for (int y = 6; y < 26; ++y) {
+        const int offset = abs(y - 15);
+        for (int x = 5; x < 27; ++x) {
+            const bool head = abs(x - 6 - offset) <= 2 && x <= 16;
+            const bool shaft = x >= 9 && abs(y - 15) <= 2;
+            if (!head && !shaft) continue;
+            mask[y][x / 8] &= ~(0x80 >> (x % 8));
+            const bool center = (head && abs(x - 6 - offset) <= 1 && x < 16) ||
+                                (shaft && x < 26 && abs(y - 15) <= 1);
+            pixels[y][x] = center ? 0xffffffff : 0xff202020;
+        }
+    }
+    return CreateIcon(nullptr, size, size, 1, 32,
+                      &mask[0][0], reinterpret_cast<BYTE*>(pixels));
+}
+
 static void AppendGroupBackItem() {
     if (!g_groupDwellKeyboardSession || !g_settings.keyboardGroupDwell) return;
     WindowEntry back = {};
     back.isDesktopItem = true;  // Synthetic entry without window actions.
     back.isGroupBackItem = true;
-    back.hIcon = LoadIconW(nullptr, IDI_INFORMATION);
+    back.hIcon = CreateGroupBackIcon();
+    if (back.hIcon) {
+        back.iconCell = std::make_shared<WindowIconCell>();
+        back.iconCell->icon = std::make_shared<OwnedWindowIcon>(back.hIcon);
+    }
     back.sourceSize = {320, 180};
     wcscpy_s(back.title, L"Back");
     g_windows.push_back(std::move(back));
@@ -18546,8 +18588,14 @@ static void UpdateKeyboardGroupDwell(bool timerElapsed) {
         }
         return;
     }
+    if (!timerElapsed) return;
     // A queued timer message can outlive a canceled or replaced timer.
-    if (!timerElapsed || now < g_groupDwellDeadline) return;
+    // If it arrives early, wait only for the remainder of the current dwell.
+    if (now < g_groupDwellDeadline) {
+        SetTimer(g_hSwitcher, SWS_GROUP_DWELL_TIMER_ID,
+                 static_cast<UINT>(g_groupDwellDeadline - now), nullptr);
+        return;
+    }
 
     CancelKeyboardGroupDwell();
     if (back) ExitAppGroup();
@@ -22733,6 +22781,12 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         return 0;
     }
 
+    if ((uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP) &&
+        wParam == VK_RETURN && g_consumeBackEnterUp) {
+        g_consumeBackEnterUp = false;
+        return 0;
+    }
+
     switch (uMsg) {
     case WM_KEYUP:
         if (g_isVisible && UseAltShiftBackward() && wParam == VK_TAB) {
@@ -22838,7 +22892,16 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 else StartExitAnimation(false);
                 return 0;
             }
-            if (wParam == VK_RETURN || wParam == VK_SPACE) { SwitchToSelected(); return 0; }
+            if (wParam == VK_RETURN || wParam == VK_SPACE) {
+                if (!(lParam & 0x40000000)) {
+                    if (ReturnFromSelectedBackEntry()) {
+                        g_consumeBackEnterUp = wParam == VK_RETURN;
+                    } else {
+                        SwitchToSelected();
+                    }
+                }
+                return 0;
+            }
             bool isCtrlW = (wParam == 'W' && (GetKeyState(VK_CONTROL) & 0x8000) != 0);
             if (wParam == 'Q' || wParam == VK_DELETE || isCtrlW) {
                 bool isRepeat = (lParam & 0x40000000) != 0;
@@ -23062,6 +23125,8 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         int pressedIdx = g_pressedIndex;
         g_pressedIndex = -1;
         HWND pressedWindow = g_pressedWindow;
+        const bool pressedBack = pressedIdx >= 0 && pressedIdx < (int)g_windows.size() &&
+                                 !pressedWindow && g_windows[pressedIdx].isGroupBackItem;
         g_pressedWindow = nullptr;
         int pressedChev = g_pressedChevron;
         g_pressedChevron = 0;
@@ -23086,7 +23151,10 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         if (pressedIdx >= 0) {
             pressedIdx = -1;
             for (int i = 0; i < (int)g_windows.size(); ++i) {
-                if (g_windows[i].hWnd == pressedWindow) { pressedIdx = i; break; }
+                if (g_windows[i].hWnd == pressedWindow && g_windows[i].isGroupBackItem == pressedBack) {
+                    pressedIdx = i;
+                    break;
+                }
             }
             if (pressedIdx < 0) return 0;
         }
@@ -23123,7 +23191,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             int releaseIdx = HitTest(x, y);
             if (releaseIdx == pressedIdx) {
                 g_selectedIndex = pressedIdx;
-                SwitchToSelected();
+                if (!ReturnFromSelectedBackEntry()) SwitchToSelected();
             }
             return 0;
         }
