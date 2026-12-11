@@ -51698,7 +51698,7 @@ void WhTool_ModSettingsChanged() {
             PostMessageW(h, WM_UPDATE_SETTINGS, 0, 0);
     }
 }
-static void WhTool_ModBeforeUninit() {
+void WhTool_ModBeforeUninit() {
     // Windhawk calls this while hooks are still installed. Stop and join the
     // window/COM thread before Windhawk removes hooks or unloads this DLL.
     toolShutdown.store(true, std::memory_order_release);
