@@ -11847,12 +11847,16 @@ BOOL Wh_ModInit() {
     GetModuleFileName(nullptr, path, MAX_PATH);
     PCWSTR name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
-#ifdef _WIN64
     if (!lstrcmpiW(name, L"explorer.exe") || !lstrcmpiW(name, L"StartMenuExperienceHost.exe")) {
+#ifdef _WIN64
         g_part = PART_HUB;
         return hub::ModInit();
-    }
+#else
+        // 32-bit Windows: the Start Menu Hub is built for 64-bit only, and
+        // these processes aren't hosts of the tool part either.
+        return FALSE;
 #endif
+    }
     // Any other process: the tool part decides by its command line whether it
     // runs there (the host's name differs between versions of Windhawk).
     g_part = PART_LAYOUTS;
