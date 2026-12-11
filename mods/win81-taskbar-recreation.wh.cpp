@@ -3405,9 +3405,15 @@ static constexpr bool T81IsTechPreview(int skin) { return skin == 12; }
 static constexpr bool T81SkinHasSearch(int skin) {
     return T81IsWin10Skin(skin) || T81IsTechPreview(skin);
 }
+static std::atomic<bool> gT81TpShow[3] = {true, true, true};
+static const wchar_t* const kT81TpShowKeys[] = {
+    L"T81TpSearch", L"T81TpTaskView", L"T81TpNotifications"};
+static void T81TpLoadButtons() {
+    for (int i = 0; i < 3; ++i)
+        gT81TpShow[i].store(Wh_GetIntValue(kT81TpShowKeys[i], 1) != 0);
+}
 static bool T81TpShow(int index) {
-    const wchar_t* names[] = {L"T81TpSearch", L"T81TpTaskView", L"T81TpNotifications"};
-    return index >= 0 && index < 3 && Wh_GetIntValue(names[index], 1) != 0;
+    return index >= 0 && index < 3 && gT81TpShow[index].load();
 }
 static constexpr bool T81IsWin10Rtm(int skin) {
     return skin == 11;
@@ -3766,6 +3772,7 @@ static void MigrateTaskbarSettings() {
             L"initialization");
 }
 void LoadSettings() {
+    T81TpLoadButtons();
     MigrateTaskbarSettings();
     enablePrivateTray.store(Wh_GetIntSetting(L"enablePrivateTray") != 0);
     t81ForceWinRecovery.store(Wh_GetIntSetting(L"forceWinKeyRecovery") != 0);
@@ -15449,6 +15456,7 @@ static void T81LogNativeShowSuppressed(const wchar_t* api, HWND hWnd) {
 // Windhawk's wrapper installs/removes on the HWND's owning thread and handles
 // WM_NCDESTROY. This callback does not access the tool-process State* s.
 static DWORD LaunchTaskManager(HWND owner);
+static DWORD T81QueueTaskManager(HWND owner);
 static UINT T81TaskManagerBridgeMessage() {
     static const UINT message =
         RegisterWindowMessageW(L"Windhawk.Taskbar81.LaunchTaskManager.v1");
@@ -15464,7 +15472,7 @@ static LRESULT CALLBACK T81NativeGuardSubclass(HWND window,UINT message,
         if (shellPid != GetCurrentProcessId() || wp || lp)
             return static_cast<LRESULT>(ERROR_ACCESS_DENIED) + 1;
         Wh_Log(L"[T81-TASKMGR-BRIDGE] executing in shell pid=%lu", shellPid);
-        return static_cast<LRESULT>(LaunchTaskManager(window)) + 1;
+        return static_cast<LRESULT>(T81QueueTaskManager(window)) + 1;
     }
     if (message==WM_WINDOWPOSCHANGING && lp) {
         auto* position=reinterpret_cast<WINDOWPOS*>(lp);
@@ -22977,46 +22985,35 @@ static decltype(&ShellExecuteExW) taskmgrShellExecute = ShellExecuteExW;
 static DWORD LaunchTaskManager(HWND owner) {
     DWORD shellPid = 0;
     GetWindowThreadProcessId(GetShellWindow(), &shellPid);
-    if (!shellPid)
-        return ERROR_INVALID_WINDOW_HANDLE;
-    if (shellPid != GetCurrentProcessId()) {
-        // Both the real shell and our dedicated host own Shell_TrayWnd windows.
-        // FindWindow returns only the first match, often our own private host.
+    if (shellPid && shellPid != GetCurrentProcessId()) {
         HWND native = nullptr;
         for (HWND candidate = nullptr;
              (candidate = FindWindowExW(nullptr, candidate, L"Shell_TrayWnd", nullptr));) {
-            DWORD candidatePid = 0;
-            GetWindowThreadProcessId(candidate, &candidatePid);
-            if (candidatePid == shellPid) {
-                native = candidate;
-                break;
-            }
+            DWORD pid = 0;
+            GetWindowThreadProcessId(candidate, &pid);
+            if (pid == shellPid) { native = candidate; break; }
         }
         const UINT message = T81TaskManagerBridgeMessage();
-        if (!native || !message) {
-            Wh_Log(L"[T81-TASKMGR-BRIDGE] target missing shell pid=%lu", shellPid);
-            return ERROR_INVALID_WINDOW_HANDLE;
+        if (native && message) {
+            DWORD_PTR reply = 0;
+            SetLastError(ERROR_SUCCESS);
+            // This runs on our launch worker. The receiver only queues work.
+            if (SendMessageTimeoutW(native, message, 0, 0,
+                                   SMTO_ABORTIFHUNG, 1000, &reply)) {
+                if (reply == 1) return ERROR_SUCCESS; // Launch worker accepted.
+                // No receiver, or queue creation failed: nothing was launched.
+                Wh_Log(L"[T81-TASKMGR-BRIDGE] unavailable reply=%llu; local fallback",
+                       static_cast<unsigned long long>(reply));
+            } else {
+                DWORD error = GetLastError();
+                // A timeout is ambiguous: the receiver may already have queued
+                // a launch. Avoid creating a duplicate or a second UAC prompt.
+                if (!error || error == ERROR_TIMEOUT) return ERROR_TIMEOUT;
+                Wh_Log(L"[T81-TASKMGR-BRIDGE] send error=%lu; local fallback", error);
+            }
         }
-        Wh_Log(L"[T81-TASKMGR-BRIDGE] dispatch target=%p shell pid=%lu", native, shellPid);
-        DWORD_PTR error = 0;
-        SetLastError(ERROR_SUCCESS);
-        if (!SendMessageTimeoutW(native, message, 0, 0,
-                                 SMTO_ABORTIFHUNG | SMTO_BLOCK, 10000, &error)) {
-            DWORD failure = GetLastError();
-            Wh_Log(L"[T81-TASKMGR-BRIDGE] dispatch failed error=%lu", failure);
-            // Never retry locally: a timed-out shell may still complete launch.
-            return failure ? failure : ERROR_TIMEOUT;
-        }
-        // Zero is DefWindowProc's unhandled-message result, not launch success.
-        if (!error) {
-            Wh_Log(L"[T81-TASKMGR-BRIDGE] receiver not ready target=%p", native);
-            return ERROR_NOT_READY;
-        }
-        --error;
-        Wh_Log(L"[T81-TASKMGR-BRIDGE] shell pid=%lu result=%lu", shellPid,
-               static_cast<DWORD>(error));
-        return static_cast<DWORD>(error);
     }
+    // Also works without integrated tray, without an armed guard, or at startup.
     wchar_t dir[MAX_PATH]{};
     UINT n = GetSystemDirectoryW(dir, (UINT)std::size(dir));
     if (!n) {
@@ -23044,7 +23041,7 @@ static DWORD LaunchTaskManager(HWND owner) {
     Wh_Log(L"[T81-DIAG] task manager shell/UAC error=%lu", error);
     return error ? error : ERROR_GEN_FAILURE;
 }
-static void OpenTaskManager(HWND owner) {
+static void T81OpenTaskManagerOnWorker(HWND owner) {
     DWORD error = LaunchTaskManager(owner);
     if (error && error != ERROR_CANCELLED) {
         wchar_t message[256]{};
@@ -23058,6 +23055,40 @@ static void OpenTaskManager(HWND owner) {
                     MB_OK | MB_ICONERROR);
     }
 }
+struct T81TaskManagerWork { HWND owner; HMODULE module; };
+static DWORD WINAPI T81TaskManagerWorker(void* parameter) {
+    auto* work = static_cast<T81TaskManagerWork*>(parameter);
+    const HWND owner = IsWindow(work->owner) ? work->owner : nullptr;
+    const HMODULE module = work->module;
+    delete work;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    T81OpenTaskManagerOnWorker(owner);
+    if (SUCCEEDED(com)) CoUninitialize();
+    FreeLibraryAndExitThread(module, 0);
+    return 0;
+}
+static DWORD T81QueueTaskManager(HWND owner) {
+    // Hold the DLL while the worker may be waiting for Shell/UAC.
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCWSTR>(&T81TaskManagerWorker), &module))
+        return GetLastError();
+    auto* work = new (std::nothrow) T81TaskManagerWork{owner, module};
+    if (!work) { FreeLibrary(module); return ERROR_NOT_ENOUGH_MEMORY; }
+    HANDLE thread = CreateThread(nullptr, 0, T81TaskManagerWorker, work, 0, nullptr);
+    if (!thread) {
+        const DWORD error = GetLastError();
+        delete work;
+        FreeLibrary(module);
+        return error;
+    }
+    CloseHandle(thread);
+    return ERROR_SUCCESS;
+}
+static void OpenTaskManager(HWND owner) {
+    const DWORD error = T81QueueTaskManager(owner);
+    if (error) Wh_Log(L"[T81-TASKMGR] could not queue launch error=%lu", error);
+}
 static void ShowBarContextMenu(bool clock) {
     POINT p{};
     GetCursorPos(&p);
@@ -23069,7 +23100,9 @@ static void ShowBarContextMenu(bool clock) {
         if (cmd >= 4 && cmd <= 6) {
             const wchar_t* keys[] = {L"T81TpSearch", L"T81TpTaskView", L"T81TpNotifications"};
             const int index = cmd - 4;
-            Wh_SetIntValue(keys[index], T81TpShow(index) ? 0 : 1);
+            const bool show = !T81TpShow(index);
+            gT81TpShow[index].store(show);
+            Wh_SetIntValue(keys[index], show ? 1 : 0);
             if (index == 0) T81Win10CloseFlyout();
             BuildGroups();
             InvalidateRect(s->bar, nullptr, FALSE);
@@ -27397,7 +27430,10 @@ static void T81W10Find() {
 }
 // The fifteen most recently opened results in this pane. Store identity and
 // display name separately; never record mere queries or failed launches.
-static std::vector<T81W10App> T81TpRecent() {
+static std::vector<T81W10App> gT81TpRecent;
+static bool gT81TpRecentLoaded = false;
+// UI-thread cache: refreshed on pane open, never from hit tests or paints.
+static void T81TpLoadRecent() {
     std::vector<T81W10App> values;
     for (int i = 0; i < 15; ++i) {
         wchar_t key[48]{}, name[512]{}, target[4096]{};
@@ -27412,16 +27448,23 @@ static std::vector<T81W10App> T81TpRecent() {
             values.push_back(std::move(app));
         }
     }
-    return values;
+    gT81TpRecent = std::move(values);
+    gT81TpRecentLoaded = true;
+}
+static const std::vector<T81W10App>& T81TpRecent() {
+    return gT81TpRecent;
 }
 static void T81TpRemember(const T81W10App& app) {
     if (app.target.empty() || app.name.empty()) return;
+    if (!gT81TpRecentLoaded) T81TpLoadRecent();
     auto values = T81TpRecent();
     values.erase(std::remove_if(values.begin(), values.end(), [&](const T81W10App& a) {
         return a.shell == app.shell && CompareStringOrdinal(a.target.c_str(), -1,
                      app.target.c_str(), -1, TRUE) == CSTR_EQUAL;
     }), values.end());
     values.insert(values.begin(), app);
+    if (values.size() > 15) values.resize(15);
+    gT81TpRecent = values;
     for (int i = 0; i < 15; ++i) {
         wchar_t key[48]{};
         const bool present = (size_t)i < values.size();
@@ -31847,6 +31890,8 @@ static void T81Win10ToggleFlyout(int kind) {
         // Another flyout: this one makes room at once.
         T81Win10CloseFlyout(false);
     }
+    if (kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()))
+        T81TpLoadRecent();
     if (!f.classReady) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = T81W10FlyProc;
@@ -42957,6 +43002,7 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
                     SelectObject(dc, sep2);
                     MoveToEx(dc, 0, footerTop + 1, nullptr);
                     LineTo(dc, cw, footerTop + 1);
+                    SelectObject(dc, sep1);  // Deselect before deleting.
                     DeleteObject(sep2);
                 }
                 if (old)
