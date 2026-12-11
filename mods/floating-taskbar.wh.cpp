@@ -4,14 +4,14 @@
 // @name:zh-CN      悬浮任务栏
 // @description     Turns the Windows 11 taskbar into a floating rounded bar with configurable width, height, spacing, corners, colors and gradients. Blank areas click through; tray menus and Quick Settings follow the bar.
 // @description:zh-CN 将 Windows 11 任务栏变为独立的悬浮圆角条，可调整长度、区域高度、悬浮间距、圆角与背景颜色/渐变；空白区域点击穿透，托盘菜单和快速设置面板对齐悬浮条右端。
-// @version         2.1.17
+// @version         2.1.18
 // @author          chaochenzhudian
 // @github          https://github.com/chaochenzhudian
 // @include         explorer.exe
 // @include         ShellHost.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
+// @compilerOptions -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -49,6 +49,8 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 - **Differences from Other Mods**: Compared to *Windows 11 Taskbar Styler*, *Taskbar height and icon size*, and *MacOS Style Dock*, this mod integrates click-through outer space, system tray & Quick Settings alignment, automatic tray layout reassertion, tooltip rounding, Start button focus-ring cleanup, and multi-window highlight cleanup. Because it modifies properties on `RootGrid` and `BackgroundFill`, combining it with a *Taskbar Styler* theme that targets the same elements is not supported.
 - **Enable / Disable**: Use Windhawk's built-in mod toggle; all taskbar modifications are restored automatically when disabled.
 
+### Contact email:chaochenzhudian@gmail.com
+
 ---
 
 ## 中文说明
@@ -75,6 +77,8 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 - **多窗口高亮清理**：多窗口状态目前通过任务栏按钮的中文（`个运行窗口`）或英文（`running window`）辅助功能名称识别，在其他 Windows 显示语言下可能无法隐藏该高亮。
 - **与其他 Mod 的区别与冲突**：相比 *Windows 11 Taskbar Styler*、*Taskbar height and icon size* 和 *MacOS Style Dock*，本 Mod 额外整合了外围空白区点击穿透、托盘与快速设置面板对齐、托盘布局自动保持、提示框圆角、开始按钮焦点框隐藏以及多窗口高亮清理。由于本 Mod 会修改 `RootGrid` 和 `BackgroundFill` 属性，不支持与同时修改这些属性的 *Taskbar Styler* 主题混用。
 - **启用与禁用**：直接使用 Windhawk 自带的 Mod 开关即可，禁用或卸载时会自动还原原始任务栏状态。
+
+### 联系邮箱：chaochenzhudian@gmail.com
 */
 // ==/WindhawkModReadme==
 
@@ -207,6 +211,8 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+
+#include <dwmapi.h>
 
 #undef GetCurrentTime
 
@@ -535,6 +541,21 @@ bool IsOwnControlCenterWindow(HWND hWnd) {
     return IsControlCenterClassName(className);
 }
 
+bool IsControlCenterWindowVisible(HWND hWnd) {
+    if (!hWnd || !IsWindowVisible(hWnd)) {
+        return false;
+    }
+
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked != 0) {
+        return false;
+    }
+
+    return true;
+}
+
 bool IsTaskbarWindowClass(HWND hWnd) {
     if (!hWnd) {
         return false;
@@ -648,6 +669,12 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 
     if (g_hostKind != HostKind::ControlCenter || g_unloading ||
         !IsOwnControlCenterWindow(hWnd)) {
+        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
+                                     uFlags);
+    }
+
+    if ((uFlags & SWP_HIDEWINDOW) ||
+        (!IsWindowVisible(hWnd) && !(uFlags & SWP_SHOWWINDOW))) {
         return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
                                      uFlags);
     }
@@ -2859,7 +2886,8 @@ void RepositionControlCenterWindow(HWND controlCenterWnd) {
     SetPropW(controlCenterWnd, kControlCenterPillWidthProp,
              (HANDLE)(ULONG_PTR)std::lround(pillWidthPx));
 
-    if (controlCenterWidth <= 0) {
+    if (!IsControlCenterWindowVisible(controlCenterWnd) ||
+        controlCenterWidth <= 0) {
         return;
     }
 
