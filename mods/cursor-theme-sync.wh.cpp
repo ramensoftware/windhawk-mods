@@ -304,7 +304,8 @@ std::wstring StorageName(PCWSTR name) {
 
 // Saved values are the registry type followed by the data. Type REG_NONE: the user had no
 // such value.
-constexpr size_t kMaxSavedBytes = 16 * 1024;
+// Portable Windhawk keeps binary values as hex in an INI file and reads back at most 16383 bytes.
+constexpr size_t kMaxSavedBytes = 16 * 1024 - 1;
 constexpr wchar_t kCompleteName[] = L"$complete";
 constexpr wchar_t kWrittenName[] = L"$written";
 
@@ -468,6 +469,12 @@ void RestoreOriginal(bool force = false) {
             ClearBackup();
         } else {
             Wh_Log(L"Cannot restore the saved cursor values; the saved copy is kept");
+            // The key now holds a mix. Treat it as the mod's own, so the next pass retries the
+            // restore instead of taking the mix for a newer choice of the user.
+            std::vector<SavedValue> mixed;
+            if (ReadManagedValues(mixed)) {
+                Wh_SetStringValue(StorageName(kWrittenName).c_str(), Signature(mixed).c_str());
+            }
         }
     }
     ReloadCursors();
