@@ -218,250 +218,250 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
     Use Ctrl, Shift, Alt or Win with a key, and separate two-step shortcuts such as Ctrl+K Ctrl+X with a space.
 - SyntaxColors:
   - Dark:
-    - Default: "#EDEDED"
+    - Default: "#FFFFFF"
       $name: Default
       $description: Hex color for plain text.
-    - Keyword: "#CC7BF4"
+    - Keyword: "#FFFFFF"
       $name: Keyword
       $description: Hex color for keywords.
-    - Type: "#FBAD60"
+    - Type: "#FFFFFF"
       $name: Type
       $description: Hex color for type names.
-    - String: "#9BE963"
+    - String: "#FFFFFF"
       $name: String
       $description: Hex color for string contents.
-    - Comment: "#818898"
+    - Comment: "#FFFFFF"
       $name: Comment
       $description: Hex color for comments.
-    - Number: "#5EEDED"
+    - Number: "#FFFFFF"
       $name: Number
       $description: Hex color for numeric literals.
-    - Preprocessor: "#CC7BF4"
+    - Preprocessor: "#FFFFFF"
       $name: Preprocessor
       $description: Hex color for preprocessor directives and imports.
-    - Constant: "#5EEDED"
+    - Constant: "#FFFFFF"
       $name: Constant
       $description: Hex color for constants and literal values.
-    - DeclarationKeyword: "#CC7BF4"
+    - DeclarationKeyword: "#FFFFFF"
       $name: Declaration Keyword
       $description: Hex color for declaration keywords.
-    - ControlKeyword: "#CC7BF4"
+    - ControlKeyword: "#FFFFFF"
       $name: Control Keyword
       $description: Hex color for control-flow keywords.
-    - Modifier: "#CC7BF4"
+    - Modifier: "#FFFFFF"
       $name: Modifier
       $description: Hex color for modifiers such as public, static, and const.
-    - PrimitiveType: "#CC7BF4"
+    - PrimitiveType: "#FFFFFF"
       $name: Primitive Type
       $description: Hex color for primitive type names.
-    - ClassName: "#FBAD60"
+    - ClassName: "#FFFFFF"
       $name: Class Name
       $description: Hex color for class, interface, enum, and namespace names.
-    - InheritedClass: "#FBAD60"
+    - InheritedClass: "#FFFFFF"
       $name: Inherited Class
       $description: Hex color for inherited class names.
-    - MethodDeclaration: "#70B8FF"
+    - MethodDeclaration: "#FFFFFF"
       $name: Method Declaration
       $description: Hex color for declared function and method names.
-    - MethodCall: "#70B8FF"
+    - MethodCall: "#FFFFFF"
       $name: Method Call
       $description: Hex color for called function and method names.
-    - AnnotationAt: "#D3D7DE"
+    - AnnotationAt: "#FFFFFF"
       $name: Annotation At Sign
       $description: Hex color for the at sign of annotations and decorators.
-    - AnnotationName: "#70B8FF"
+    - AnnotationName: "#FFFFFF"
       $name: Annotation Name
       $description: Hex color for annotation and decorator names.
-    - ThisSuper: "#CC7BF4"
+    - ThisSuper: "#FFFFFF"
       $name: This and Super
       $description: Hex color for this, super, self, and cls.
-    - Escape: "#5EEDED"
+    - Escape: "#FFFFFF"
       $name: Escape
       $description: Hex color for string escape sequences.
-    - TextBlock: "#9BE963"
+    - TextBlock: "#FFFFFF"
       $name: Text Block
       $description: Hex color for text blocks and docstring contents.
-    - CharLiteral: "#9BE963"
+    - CharLiteral: "#FFFFFF"
       $name: Character Literal
       $description: Hex color for character literals.
-    - StringQuote: "#9BE963"
+    - StringQuote: "#FFFFFF"
       $name: String Quote
       $description: Hex color for string delimiters.
-    - Parameter: "#F7AB5F"
+    - Parameter: "#FFFFFF"
       $name: Parameter
       $description: Hex color for parameter names.
-    - DocTag: "#CC7BF4"
+    - DocTag: "#FFFFFF"
       $name: Doc Tag
       $description: Hex color for doc-comment tags.
-    - DocParam: "#818898"
+    - DocParam: "#FFFFFF"
       $name: Doc Param
       $description: Hex color for doc-comment parameter names.
-    - DocRef: "#818898"
+    - DocRef: "#FFFFFF"
       $name: Doc Reference
       $description: Hex color for doc-comment references.
-    - Operator: "#EDEDED"
+    - Operator: "#FFFFFF"
       $name: Operator
       $description: Hex color for operators.
-    - Separator: "#EDEDED"
+    - Separator: "#FFFFFF"
       $name: Separator
       $description: Hex color for separators and terminators such as commas and semicolons.
-    - Key: "#F47B85"
+    - Key: "#FFFFFF"
       $name: Key
       $description: Hex color for object and JSON keys.
-    - Tag: "#F47B85"
+    - Tag: "#FFFFFF"
       $name: Tag
       $description: Hex color for HTML and XML tag names and CSS element selectors.
-    - Attribute: "#F07580"
+    - Attribute: "#FFFFFF"
       $name: Attribute
       $description: Hex color for HTML and XML attribute names and CSS class and id selectors.
-    - Invalid: "#F47B85"
+    - Invalid: "#FFFFFF"
       $name: Invalid
       $description: Hex color for unknown and unterminated tokens.
-    - Accessor: "#EDEDED"
+    - Accessor: "#FFFFFF"
       $name: Accessor
       $description: Hex color for member access punctuation such as a dot, an arrow, or a double colon.
-    - LibraryConstant: "#5EEDED"
+    - LibraryConstant: "#FFFFFF"
       $name: Library Constant
       $description: Hex color for library and predefined constants.
-    - Property: "#F47B85"
+    - Property: "#FFFFFF"
       $name: Property
       $description: Hex color for CSS property names.
-    - Entity: "#5EEDED"
+    - Entity: "#FFFFFF"
       $name: Entity
       $description: Hex color for HTML and XML entity references and CSS color values.
-    - Punctuation: "#D3D7DE"
+    - Punctuation: "#FFFFFF"
       $name: Punctuation
       $description: Hex color for tag brackets and other punctuation delimiters.
-    - Section: "#EDEDED"
+    - Section: "#FFFFFF"
       $name: Section
       $description: Hex color for bracket delimiters.
     $name: Dark Mode
-    $description: Syntax highlighting colors used while Windows is in dark mode.
+    $description: Syntax highlighting colors used while Notepad is in dark mode.
   - Light:
-    - Default: "#1A1A1A"
+    - Default: "#000000"
       $name: Default
       $description: Hex color for plain text.
-    - Keyword: "#8100C2"
+    - Keyword: "#000000"
       $name: Keyword
       $description: Hex color for keywords.
-    - Type: "#B34A00"
+    - Type: "#000000"
       $name: Type
       $description: Hex color for type names.
-    - String: "#008000"
+    - String: "#000000"
       $name: String
       $description: Hex color for string contents.
-    - Comment: "#6E7687"
+    - Comment: "#000000"
       $name: Comment
       $description: Hex color for comments.
-    - Number: "#008080"
+    - Number: "#000000"
       $name: Number
       $description: Hex color for numeric literals.
-    - Preprocessor: "#8100C2"
+    - Preprocessor: "#000000"
       $name: Preprocessor
       $description: Hex color for preprocessor directives and imports.
-    - Constant: "#008080"
+    - Constant: "#000000"
       $name: Constant
       $description: Hex color for constants and literal values.
-    - DeclarationKeyword: "#8100C2"
+    - DeclarationKeyword: "#000000"
       $name: Declaration Keyword
       $description: Hex color for declaration keywords.
-    - ControlKeyword: "#8100C2"
+    - ControlKeyword: "#000000"
       $name: Control Keyword
       $description: Hex color for control-flow keywords.
-    - Modifier: "#8100C2"
+    - Modifier: "#000000"
       $name: Modifier
       $description: Hex color for modifiers such as public, static, and const.
-    - PrimitiveType: "#8100C2"
+    - PrimitiveType: "#000000"
       $name: Primitive Type
       $description: Hex color for primitive type names.
-    - ClassName: "#B34A00"
+    - ClassName: "#000000"
       $name: Class Name
       $description: Hex color for class, interface, enum, and namespace names.
-    - InheritedClass: "#B34A00"
+    - InheritedClass: "#000000"
       $name: Inherited Class
       $description: Hex color for inherited class names.
-    - MethodDeclaration: "#0051C2"
+    - MethodDeclaration: "#000000"
       $name: Method Declaration
       $description: Hex color for declared function and method names.
-    - MethodCall: "#0051C2"
+    - MethodCall: "#000000"
       $name: Method Call
       $description: Hex color for called function and method names.
-    - AnnotationAt: "#2B303B"
+    - AnnotationAt: "#000000"
       $name: Annotation At Sign
       $description: Hex color for the at sign of annotations and decorators.
-    - AnnotationName: "#0051C2"
+    - AnnotationName: "#000000"
       $name: Annotation Name
       $description: Hex color for annotation and decorator names.
-    - ThisSuper: "#8100C2"
+    - ThisSuper: "#000000"
       $name: This and Super
       $description: Hex color for this, super, self, and cls.
-    - Escape: "#008080"
+    - Escape: "#000000"
       $name: Escape
       $description: Hex color for string escape sequences.
-    - TextBlock: "#008000"
+    - TextBlock: "#000000"
       $name: Text Block
       $description: Hex color for text blocks and docstring contents.
-    - CharLiteral: "#008000"
+    - CharLiteral: "#000000"
       $name: Character Literal
       $description: Hex color for character literals.
-    - StringQuote: "#008000"
+    - StringQuote: "#000000"
       $name: String Quote
       $description: Hex color for string delimiters.
-    - Parameter: "#B84F05"
+    - Parameter: "#000000"
       $name: Parameter
       $description: Hex color for parameter names.
-    - DocTag: "#8100C2"
+    - DocTag: "#000000"
       $name: Doc Tag
       $description: Hex color for doc-comment tags.
-    - DocParam: "#6E7687"
+    - DocParam: "#000000"
       $name: Doc Param
       $description: Hex color for doc-comment parameter names.
-    - DocRef: "#6E7687"
+    - DocRef: "#000000"
       $name: Doc Reference
       $description: Hex color for doc-comment references.
-    - Operator: "#1A1A1A"
+    - Operator: "#000000"
       $name: Operator
       $description: Hex color for operators.
-    - Separator: "#1A1A1A"
+    - Separator: "#000000"
       $name: Separator
       $description: Hex color for separators and terminators such as commas and semicolons.
-    - Key: "#B80A18"
+    - Key: "#000000"
       $name: Key
       $description: Hex color for object and JSON keys.
-    - Tag: "#B80A18"
+    - Tag: "#000000"
       $name: Tag
       $description: Hex color for HTML and XML tag names and CSS element selectors.
-    - Attribute: "#BD0F1E"
+    - Attribute: "#000000"
       $name: Attribute
       $description: Hex color for HTML and XML attribute names and CSS class and id selectors.
-    - Invalid: "#B80A18"
+    - Invalid: "#000000"
       $name: Invalid
       $description: Hex color for unknown and unterminated tokens.
-    - Accessor: "#1A1A1A"
+    - Accessor: "#000000"
       $name: Accessor
       $description: Hex color for member access punctuation such as a dot, an arrow, or a double colon.
-    - LibraryConstant: "#008080"
+    - LibraryConstant: "#000000"
       $name: Library Constant
       $description: Hex color for library and predefined constants.
-    - Property: "#B80A18"
+    - Property: "#000000"
       $name: Property
       $description: Hex color for CSS property names.
-    - Entity: "#008080"
+    - Entity: "#000000"
       $name: Entity
       $description: Hex color for HTML and XML entity references and CSS color values.
-    - Punctuation: "#2B303B"
+    - Punctuation: "#000000"
       $name: Punctuation
       $description: Hex color for tag brackets and other punctuation delimiters.
-    - Section: "#1A1A1A"
+    - Section: "#000000"
       $name: Section
       $description: Hex color for bracket delimiters.
     $name: Light Mode
-    $description: Syntax highlighting colors used while Windows is in light mode.
+    $description: Syntax highlighting colors used while Notepad is in light mode.
   $name: Syntax Highlight Colors
   $description: >-
-    Hex colors for each syntax highlighting class.
+    Hex colors for each syntax highlighting class. Use #RRGGBB.
 
-    Use #RRGGBB. A value that is empty or not valid falls back to its default.
+    A value that is empty or invalid falls back to the default for that class.
 */
 // ==/WindhawkModSettings==
 
@@ -2170,23 +2170,23 @@ static const WCHAR* const kSynClassKeys[kcCount] = {
 };
 
 static constexpr uint32_t kSynDarkDefaults[kcCount] = {
-    0xEDEDED, 0xCC7BF4, 0xFBAD60, 0x9BE963, 0x818898, 0x5EEDED,
-    0xCC7BF4, 0x5EEDED, 0xCC7BF4, 0xCC7BF4, 0xCC7BF4, 0xCC7BF4,
-    0xFBAD60, 0xFBAD60, 0x70B8FF, 0x70B8FF, 0xD3D7DE, 0x70B8FF,
-    0xCC7BF4, 0x5EEDED, 0x9BE963, 0x9BE963, 0x9BE963, 0xF7AB5F,
-    0xCC7BF4, 0x818898, 0x818898, 0xEDEDED, 0xEDEDED, 0xF47B85,
-    0xF47B85, 0xF07580, 0xF47B85, 0xEDEDED, 0x5EEDED, 0xF47B85,
-    0x5EEDED, 0xD3D7DE, 0xEDEDED,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
+    0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
 };
 
 static constexpr uint32_t kSynLightDefaults[kcCount] = {
-    0x1A1A1A, 0x8100C2, 0xB34A00, 0x008000, 0x6E7687, 0x008080,
-    0x8100C2, 0x008080, 0x8100C2, 0x8100C2, 0x8100C2, 0x8100C2,
-    0xB34A00, 0xB34A00, 0x0051C2, 0x0051C2, 0x2B303B, 0x0051C2,
-    0x8100C2, 0x008080, 0x008000, 0x008000, 0x008000, 0xB84F05,
-    0x8100C2, 0x6E7687, 0x6E7687, 0x1A1A1A, 0x1A1A1A, 0xB80A18,
-    0xB80A18, 0xBD0F1E, 0xB80A18, 0x1A1A1A, 0x008080, 0xB80A18,
-    0x008080, 0x2B303B, 0x1A1A1A,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
+    0x000000, 0x000000, 0x000000,
 };
 
 std::atomic<uint32_t> g_synDark[kcCount];
@@ -7238,23 +7238,39 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
 
 static std::wstring DocName(HWND edit);
 
-static bool TitleIsFirstLine(HWND edit, const std::wstring& name) {
-    if (!edit || name.empty()) return false;
+static std::wstring FirstLineText(HWND edit) {
     const int len = (int)SendMessageW(edit, EM_LINELENGTH, 0, 0);
-    if (len <= 0 || len > 4000) return false;
+    if (len <= 0 || len > 4000) return L"";
     std::wstring buf((size_t)len + 2, L'\0');
     *(WORD*)buf.data() = (WORD)(len + 1);
     const LRESULT got = SendMessageW(edit, EM_GETLINE, 0, (LPARAM)buf.data());
-    if (got <= 0) return false;
+    if (got <= 0) return L"";
     buf.resize((size_t)std::min<LRESULT>(got, len));
     while (!buf.empty() && (buf.back() == L' ' || buf.back() == L'\t')) buf.pop_back();
-    return !buf.empty() && _wcsicmp(buf.c_str(), name.c_str()) == 0;
+    return buf;
+}
+
+static std::wstring TrimTitleMarks(const std::wstring& v) {
+    static const WCHAR kMarks[] = L"* \u25CF\u2022\u26AB";
+    std::wstring r = v;
+    while (!r.empty() && wcschr(kMarks, r.front())) r.erase(0, 1);
+    while (!r.empty() && wcschr(kMarks, r.back())) r.pop_back();
+    return r;
+}
+
+static bool TitleIsFirstLine(HWND edit, const std::wstring& name) {
+    if (!edit || name.empty()) return false;
+    const std::wstring first = FirstLineText(edit);
+    if (first.empty()) return false;
+    return _wcsicmp(TrimTitleMarks(first).c_str(), TrimTitleMarks(name).c_str()) == 0;
 }
 
 static int DetectLang(HWND edit) {
     // [keep] reuse DocName() for the title parsing
     std::wstring t = DocName(edit);
     if (TitleIsFirstLine(edit, t)) return -1;
+    if (SendMessageW(edit, WM_GETTEXTLENGTH, 0, 0) == 0 && SendMessageW(edit, EM_GETMODIFY, 0, 0))
+        return -1;
     size_t dot = t.rfind(L'.');
     if (dot == std::wstring::npos || dot + 1 >= t.size() || t.size() - dot > 9) return -1;
     std::wstring ext = t.substr(dot + 1);
@@ -14369,9 +14385,11 @@ mux::FrameworkElement FindNamed(const mux::DependencyObject& root, const wchar_t
 }
 
 winrt::Windows::UI::Color RoleColor(int role, bool dark) {
-    static const COLORREF darkC[3] = {RGB(0xE5, 0xB8, 0x4B), RGB(0x5F, 0xD0, 0x7A), RGB(0xFF, 0x7B, 0x72)};
-    static const COLORREF lightC[3] = {RGB(0xA0, 0x6A, 0x00), RGB(0x1A, 0x7F, 0x37), RGB(0xCF, 0x22, 0x2E)};
-    COLORREF c = (dark ? darkC : lightC)[role < 0 || role > 2 ? 0 : role];
+    static const COLORREF darkC[4] = {RGB(0xE5, 0xB8, 0x4B), RGB(0x5F, 0xD0, 0x7A), RGB(0xFF, 0x7B, 0x72),
+                                       RGB(0x89, 0x72, 0x3C)};
+    static const COLORREF lightC[4] = {RGB(0xA0, 0x6A, 0x00), RGB(0x1A, 0x7F, 0x37), RGB(0xCF, 0x22, 0x2E),
+                                        RGB(0xCC, 0xB1, 0x7C)};
+    COLORREF c = (dark ? darkC : lightC)[role < 0 || role > 3 ? 0 : role];
     return {0xFF, GetRValue(c), GetGValue(c), GetBValue(c)};
 }
 
@@ -14663,14 +14681,14 @@ void FillItems(const mux::Controls::TextBlock& tb, const std::vector<Item>& item
     if (lead && n) {
         mux::Documents::Run sep;
         sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
-        sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+        sep.Foreground(mux::Media::SolidColorBrush(RoleColor(3, dark)));
         inlines.Append(sep);
     }
     for (size_t i = 0; i < n; i++) {
         if (i) {
             mux::Documents::Run sep;
             sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
-            sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+            sep.Foreground(mux::Media::SolidColorBrush(RoleColor(3, dark)));
             inlines.Append(sep);
         }
         for (const auto& p : items[i]) {
@@ -16560,6 +16578,12 @@ namespace mux = winrt::Microsoft::UI::Xaml;
 using XamlFlyoutItems = winrt::Windows::Foundation::Collections::IVector<mux::Controls::MenuFlyoutItemBase>;
 
 struct XamlMenuState {
+    struct ItemTap {
+        ULONGLONG closedAt = 0;
+        bool hooked = false;
+    };
+    ItemTap tap[2];
+
     mux::Controls::MenuBarItem item{nullptr};
     mux::Controls::MenuBarItem sc{nullptr};
     mux::Controls::Panel panel{nullptr};
@@ -16707,7 +16731,7 @@ static void FillScItems(mux::Controls::MenuBarItem const& sc) {
         }
     }
     auto scItems = sc.Items();
-    scItems.Clear();
+    while (scItems.Size() > 0) scItems.RemoveAt(scItems.Size() - 1);
     for (auto& c : cats) {
         mux::Controls::MenuFlyoutSubItem sub;
         sub.Text(c.name);
@@ -16723,8 +16747,9 @@ static void FillScItems(mux::Controls::MenuBarItem const& sc) {
 }
 
 static void HookXamlItem(mux::Controls::MenuBarItem const& item, HWND top, bool isSc) {
+    const int slot = isSc ? 1 : 0;
     auto weakItem = winrt::make_weak(item);
-    item.Tapped([weakItem, top, isSc](auto&&, auto&&) {
+    item.Tapped([weakItem, top, isSc, slot](auto&&, auto&&) {
         try {
             auto target = weakItem.get();
             if (!target) return;
@@ -16732,7 +16757,27 @@ static void HookXamlItem(mux::Controls::MenuBarItem const& item, HWND top, bool 
             else SyncXamlMenu(top);
             auto btn = xu::FindNamed(target, L"ContentButton", 6).try_as<mux::Controls::Button>();
             if (!btn) return;
-            if (auto fly = btn.ContextFlyout().try_as<mux::Controls::MenuFlyout>()) fly.ShowAt(btn);
+            auto fly = btn.ContextFlyout().try_as<mux::Controls::MenuFlyout>();
+            if (!fly) return;
+            auto* ms = MenuOf(top);
+            if (!ms) return;
+            if (!ms->tap[slot].hooked) {
+                ms->tap[slot].hooked = true;
+                try {
+                    fly.Closed([top, slot](auto&&, auto&&) {
+                        if (auto* m = MenuOf(top)) m->tap[slot].closedAt = GetTickCount64();
+                    });
+                } catch (...) {
+                }
+            }
+            if (isSc) {
+                uint32_t have = fly.Items().Size();
+                const uint32_t want = target.Items().Size();
+                while (have > want) fly.Items().RemoveAt(--have);
+            }
+            if (fly.IsOpen()) return;
+            if (ms->tap[slot].closedAt && GetTickCount64() - ms->tap[slot].closedAt < 250) return;
+            fly.ShowAt(btn);
         } catch (...) {
         }
     });
@@ -18606,6 +18651,10 @@ static void LoadSyntaxColors() {
         uint32_t lightColor = 0;
         bool lightSet = ParseHexColor(lightValue.get(), lightColor);
         g_synLight[i] = lightSet ? lightColor : kSynLightDefaults[i];
+    }
+    for (int i = 0; i < kcCount; i++) {
+        g_synDark[i] = 0xFFFFFF;
+        g_synLight[i] = 0x000000;
     }
 }
 
