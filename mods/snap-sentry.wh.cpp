@@ -153,7 +153,8 @@ capture, so avoid pointing the folder at a place where downloads land. By defaul
 deleted screenshot goes to the Recycle Bin. When you restore it, look for its
 own .SnapSentry-recycle folder with an eight-character suffix inside the watched
 folder. A screenshot can also stay there if SnapSentry closes during cleanup
-or the original name is taken when a failed recycle is undone. If you turn recycling
+or the original name is taken when a failed recycle is undone. If the folder and
+filename leave no room for staging, the screenshot stays where it was. If you turn recycling
 off, deletion is permanent. Deleting a screenshot does not remove copies already
 stored in clipboard history, cloud sync, backups, or other programs. Duplicate
 detection keeps only short-lived hashes, not image data. With the notification
@@ -2384,6 +2385,14 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
     const auto name = BaseName(record.path);
     const auto original = parent + L"\\" + name;
 
+    // The shell can report success on an overlong DOS path even when the
+    // screenshot can't be found and restored in the Recycle Bin.
+    const size_t stagedLength = original.size() - 4 + ARRAYSIZE(kRecycleStagePrefix) - 1 + 8 + 1;
+    if (stagedLength >= MAX_PATH) {
+        Wh_Log(L"Screenshot kept because its recycle path would be too long");
+        return AuditOutcome::Kept;
+    }
+
     std::wstring stage;
     bool created = false;
     for (int attempt = 0; attempt < 3; ++attempt) {
@@ -2424,7 +2433,7 @@ static AuditOutcome DeleteLocked(CaptureRecord& record, LockedCapture& capture,
         if (held != INVALID_HANDLE_VALUE) {
             capture.CloseFile();
             capture.file = held;
-            // The shell parses the DOS form, including long paths. The Win32
+            // The shell expects the DOS form. The Win32
             // staging and rollback calls above use the extended-length form.
             recycled = !CleanupCancelled(0, generation) && RecycleFile(stagedFile.substr(4));
             if (!recycled) {
