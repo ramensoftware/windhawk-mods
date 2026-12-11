@@ -36,18 +36,19 @@ Buttons:
 - Project -> Windows projection panel
 - Cast -> Windows wireless display panel
 
-Menus, tooltips and accessibility labels follow the Windows display language
-using Windows' own localized resources. Device names, network names and media
-titles are kept as supplied by Windows and apps. Missing resources on older
-Windows builds fall back to English. Windhawk settings descriptions and this
+Supported menu, tooltip and accessibility labels use Windows' own localized
+resources for the display language. Device names, network names and media
+titles are kept as supplied by Windows and apps. Labels without a matching
+resource fall back to English. Language resources load in the background;
+labels, including the Control Center and Cast tooltips, refresh automatically
+when they are available. Windhawk settings descriptions and this
 README are written in English.
 
 Bluetooth and Network also have configurable global **Flyout hotkey** settings:
-**Ctrl+Win+B** and **Ctrl+Win+N** by default. Press again to dismiss the active
-flyout. Leave a hotkey empty to disable it. Ctrl+Win+N replaces Windows'
+both are disabled by default. Set a shortcut, such as **Ctrl+Win+B**, to opt in.
+Press again to dismiss the active flyout. Leave a hotkey empty to disable it.
+No keyboard hook runs while both fields are empty. Ctrl+Win+N replaces Windows'
 Narrator settings shortcut; extra modifiers and held-key repeats are ignored.
-Disable the standalone Bluetooth and Network Flyout Hotkeys mod when using
-these shortcuts here to avoid competing keyboard hooks.
 
 Project and Cast are disabled by default. Enable Project
 separately if Control Center previously used the Open Project action.
@@ -73,7 +74,7 @@ them. Add their entries to the order list to position them between other buttons
 **Show legacy Bluetooth menu items** controls Send a File and Receive a File.
 When the Bluetooth option is off, Connect a new device opens Bluetooth settings
 and attempts to invoke its Add device button through UI Automation. This
-currently matches English button labels. If the control is unavailable,
+tries the localized button label first, then English labels. If the control is unavailable,
 Bluetooth settings stays open.
 
 In the Sound context menu, **Volume percentage**, below **Open volume mixer**,
@@ -139,6 +140,8 @@ it on vertical taskbars. **Appearance > System tray icon size** controls all
 separated icons: Dynamic follows the native taskbar glyph size, Small
 uses 12-pixel glyphs, Default uses 16-pixel glyphs, and Small battery
 icon only uses a 12-pixel battery with the other icons at 16 pixels.
+Default is selected initially. Native glyph-size detection runs only in Dynamic
+mode; the fixed modes keep their selected size as the taskbar changes.
 Percentage text keeps its normal size.
 
 **Show leaf icon in Energy saver** is enabled by default. It overlays a green
@@ -335,7 +338,7 @@ SOFTWARE.
   $name: Sound
   $description: Scroll to change volume and unmute. Configure click and middle-click actions below.
 - bluetooth:
-    - hotkey: Ctrl+Win+B
+    - hotkey: ""
       $name: Flyout hotkey
       $description: "Global shortcut to open or dismiss the Bluetooth flyout. Leave empty to disable. Use modifiers such as Ctrl+Win+B."
     - showConnectedDevicesInTooltip: true
@@ -357,7 +360,7 @@ SOFTWARE.
       $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
   $name: Bluetooth
 - network:
-    - hotkey: Ctrl+Win+N
+    - hotkey: ""
       $name: Flyout hotkey
       $description: "Global shortcut to open or dismiss the Network flyout. Leave empty to disable. Ctrl+Win+N replaces the Windows Narrator settings shortcut."
     - showSignalStrengthInTooltip: true
@@ -700,6 +703,8 @@ static HWND g_taskbarWnd = nullptr;
 [[clang::no_destroy]] static wux::FrameworkElement g_compactGroupedButton{nullptr};
 [[clang::no_destroy]] static wux::FrameworkElement g_extraButtons[2]{nullptr, nullptr};
 static std::wstring g_projectTooltipCache;
+static std::wstring g_controlCenterTooltipCache;
+static std::wstring g_castTooltipCache;
 struct IconLayers {
     wuc::Grid host{nullptr};
     wuc::FontIcon underlay{nullptr};
@@ -980,6 +985,7 @@ using TrayLocalizedStrings = std::unordered_map<std::wstring, std::wstring>;
 [[clang::no_destroy]] static std::shared_ptr<const TrayLocalizedStrings> g_trayLocalizedStrings;
 static std::mutex g_trayLocalizationLock;
 static LANGID g_trayLocalizationLanguage = 0;
+static std::atomic<ULONGLONG> g_trayLocalizationGeneration{0};
 
 static std::wstring NormalizeNativeText(std::wstring text) {
     // Menu accelerators aren't part of the displayed label in our XAML menus.
@@ -1079,6 +1085,7 @@ static void RefreshTrayLocalization() {
         (*strings)[L"Unmute"] = std::move(unmute);
     }
     std::atomic_store(&g_trayLocalizedStrings, std::shared_ptr<const TrayLocalizedStrings>(strings));
+    ++g_trayLocalizationGeneration;
     g_trayLocalizationLanguage = language;
 }
 
@@ -1527,6 +1534,10 @@ static bool TryParseShortcut(std::wstring_view shortcut,
 }
 
 static std::atomic<DWORD> g_trayHotkeys[2]{};
+
+static bool HasTrayHotkeys() {
+    return g_trayHotkeys[0].load() || g_trayHotkeys[1].load();
+}
 
 static void LoadTrayHotkeys() {
     const PCWSTR names[]{L"bluetooth.hotkey", L"network.hotkey"};
@@ -3183,9 +3194,14 @@ static bool IsInjectedElement(wux::FrameworkElement const& element);
 
 static double ReadVisibleNativeTrayGlyphSize() {
     try {
-        if (!g_originalGroupedButton || !g_originalGroupedButton.XamlRoot()) return 0;
-        auto root = g_originalGroupedButton.XamlRoot().Content();
-        auto tray = FindChildByName(root, L"SystemTrayFrameGrid");
+        // The usual injection path already retains SystemTrayFrameGrid.
+        // Avoid visiting every task button to find it again on each refresh.
+        auto tray = g_trayPanel.try_as<wux::FrameworkElement>();
+        if (!tray) {
+            if (!g_originalGroupedButton || !g_originalGroupedButton.XamlRoot()) return 0;
+            auto root = g_originalGroupedButton.XamlRoot().Content();
+            tray = FindChildByName(root, L"SystemTrayFrameGrid");
+        }
         if (!tray) return 0;
         std::vector<wux::DependencyObject> stack{tray};
         while (!stack.empty()) {
@@ -3750,6 +3766,8 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     g_networkTooltipCache.clear();
     g_soundTooltipCache.clear();
     g_projectTooltipCache.clear();
+    g_controlCenterTooltipCache.clear();
+    g_castTooltipCache.clear();
 }
 
 struct GridTrayMutation {
@@ -5438,7 +5456,8 @@ static void UpdateDynamicXamlIcons() {
     updating = true;
     try {
         RefreshEnergySaverStateAsync();
-        g_liveNativeTrayGlyphSize = ReadVisibleNativeTrayGlyphSize();
+        g_liveNativeTrayGlyphSize = g_settings.trayIconSizeMode == L"dynamic"
+            ? ReadVisibleNativeTrayGlyphSize() : 0;
         ApplyTrayGlyphSizes();
         UpdateSeparateBatteryButton();
         RefreshBatteryMenuItems();
@@ -5460,6 +5479,11 @@ static void UpdateDynamicXamlIcons() {
         if (g_extraButtons[0])
             SetCachedTrayToolTip(g_extraButtons[0], g_projectTooltipCache,
                 LocalizedText(L"Project") + L"\n\n" + ProjectModeName(snapshot.projectTopology));
+        if (g_compactGroupedButton)
+            SetCachedTrayToolTip(g_compactGroupedButton, g_controlCenterTooltipCache,
+                                 LocalizedText(L"Control Center"));
+        if (g_extraButtons[1])
+            SetCachedTrayToolTip(g_extraButtons[1], g_castTooltipCache, LocalizedText(L"Cast"));
 
         if (g_bluetoothIcon.primary) {
             const bool bluetoothAvailable = snapshot.bluetoothAvailable;
@@ -5776,7 +5800,7 @@ static void EnsureTrayRefreshWindow() {
     AcquireSRWLockExclusive(&g_refreshLock);
     g_refreshWindow = hwnd;
     ReleaseSRWLockExclusive(&g_refreshLock);
-    StartTrayHotkeys();
+    if (HasTrayHotkeys()) StartTrayHotkeys();
     g_foregroundEventHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
         TrayFlyoutForegroundChanged, 0, 0,
@@ -7507,6 +7531,8 @@ static LRESULT CALLBACK TrayHotkeyHook(int code, WPARAM message, LPARAM param) {
 }
 
 static DWORD WINAPI TrayHotkeyThread(void*) {
+    std::fill(std::begin(g_trayHotkeyDown), std::end(g_trayHotkeyDown), false);
+    std::fill(std::begin(g_trayHotkeySuppressed), std::end(g_trayHotkeySuppressed), false);
     MSG message{};
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     HMODULE module = nullptr;
@@ -7527,7 +7553,7 @@ static DWORD WINAPI TrayHotkeyThread(void*) {
 
 static void StartTrayHotkeys() {
     AcquireSRWLockExclusive(&g_trayHotkeyThreadLock);
-    if (g_unloading || g_trayHotkeyThread) {
+    if (g_unloading || g_trayHotkeyThread || !HasTrayHotkeys()) {
         ReleaseSRWLockExclusive(&g_trayHotkeyThreadLock);
         return;
     }
@@ -8758,7 +8784,12 @@ static void WINAPI RemoveXamlButtonsProc(PVOID) {
 }
 
 static void WINAPI ReloadSettingsAndReapplyProc(PVOID) {
-    try { LoadSettings(); RemoveXamlButtons(); ApplyXamlButtonsWithRetry(); }
+    try {
+        LoadSettings();
+        if (HasTrayHotkeys()) StartTrayHotkeys(); else StopTrayHotkeys();
+        RemoveXamlButtons();
+        ApplyXamlButtonsWithRetry();
+    }
     catch (...) { Wh_Log(L"ReloadSettingsAndReapplyProc error: 0x%08X", winrt::to_hresult()); }
 }
 
@@ -8943,6 +8974,9 @@ static DWORD WINAPI AudioServiceThread(void*) {
         Wh_Log(L"Master volume MTA initialization failed: %08X", apartment);
         return 0;
     }
+    // This worker starts only for an enabled, instantiated master-volume row.
+    // PRI/MUI file loading must not delay sound-host process initialization.
+    RefreshTrayLocalization();
     {
         winrt::com_ptr<IMMDeviceEnumerator> enumerator;
         winrt::com_ptr<IAudioEndpointVolume> volume;
@@ -9086,6 +9120,7 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
     int oldRow{}, oldColumn{}, oldRowSpan{}, oldColumnSpan{};
     bool updating = false;
     bool hasMuteState = false, lastMuted = false;
+    ULONGLONG localizationGeneration = 0;
     bool hovering = false;
 
 
@@ -9105,6 +9140,9 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         try {
             const int size = kGlyphSize;
             if (glyph.FontSize() != size) glyph.FontSize(size);
+            const auto generation = g_trayLocalizationGeneration.load();
+            if (localizationGeneration != generation)
+                automation::AutomationProperties::SetName(slider, LocalizedText(L"Master volume"));
             const auto snapshot = ReadAudioSnapshot();
             if (!snapshot.available) throw winrt::hresult_error(E_NOTFOUND);
             const float level = snapshot.level;
@@ -9117,13 +9155,15 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             glyph.Glyph(muted ? L"\xE74F" : level == 0 ? L"\xE992" :
                         level <= 0.33f ? L"\xE993" :
                         level <= 0.66f ? L"\xE994" : L"\xE995");
-            if (!hasMuteState || lastMuted != (muted != FALSE)) {
+            if (!hasMuteState || lastMuted != (muted != FALSE) ||
+                localizationGeneration != generation) {
                 automation::AutomationProperties::SetName(mute,
                                                          LocalizedText(muted ? L"Unmute" : L"Mute"));
                 controls::ToolTipService::SetToolTip(mute,
                     winrt::box_value(winrt::hstring(LocalizedText(muted ? L"Unmute" : L"Mute"))));
                 lastMuted = muted != FALSE;
                 hasMuteState = true;
+                localizationGeneration = generation;
             }
         } catch (...) {
             updating = false;
@@ -9710,7 +9750,6 @@ static void StopTaskbarStartupWatcher() {
 }
 
 BOOL Wh_ModInit() {
-    RefreshTrayLocalization();
     wchar_t processPath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
     const wchar_t* processName = wcsrchr(processPath, L'\\');
@@ -9771,6 +9810,7 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     // Explorer can briefly have no taskbar during a rebuild. Preserve the new
     // values so the next TrayUI::StartTaskbar injection uses them.
     LoadSettings();
+    if (HasTrayHotkeys()) StartTrayHotkeys(); else StopTrayHotkeys();
     return TRUE;
 }
 
