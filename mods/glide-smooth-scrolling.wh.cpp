@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          Asteski
 // @github          https://github.com/Asteski
+// @license         Apache-2.0
 // @include         windhawk.exe
 // @compilerOptions -ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32
 // ==/WindhawkMod==
