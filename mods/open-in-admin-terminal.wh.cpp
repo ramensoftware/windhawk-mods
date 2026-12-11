@@ -53,7 +53,7 @@ Screenshots may show earlier builds, but current releases use runtime classic-me
 - Diagnostics use Windhawk's built-in logging controls.
 
 ## Version log
-- 1.17.2: Restore missing classic-menu entries after Windows updates by supporting both Explorer popup menu APIs.
+- 1.17.2: Restore missing classic-menu entries after Windows updates by supporting both Explorer popup menu APIs. Exclude Details-view column menus.
 - 1.17.1: Fix navigation pane menu not appearing: the entry was missing when right-clicking folders or drives in File Explorer’s left sidebar and Quick access. Now it works :)
 - 1.17: Added optional non-elevated terminal entries, configurable normal/elevated script actions (.ps1/.bat/.cmd/.vbs/.js), and shorter script labels. The two extra entry features are opt-in and disabled by default; terminal names remain shown in script entries by default for compatibility.
 - 1.16: Added native UAC shield overlay composition on the terminal menu icon using `SHGetStockIconInfo(SIID_SHIELD)`.
@@ -979,10 +979,6 @@ static bool IsExplorerContextMatch(HWND expectedShellView,
         return candidateShellTab == expectedShellTab;
     }
     return true;
-}
-
-static bool ShouldInjectForMenuFlags(UINT flags) {
-    return (flags & TPM_RETURNCMD) != 0;
 }
 
 static IServiceProvider* GetExplorerServiceProviderForHwnd(HWND hwnd) {
@@ -2177,6 +2173,35 @@ static void LaunchTerminalNonElevated(const MenuTarget& target) {
     }
 }
 
+static bool ShouldInjectForMenu(HMENU menu, UINT flags,
+                               const POINT& invocationPoint) {
+    if (!menu || !(flags & TPM_RETURNCMD)) {
+        return false;
+    }
+
+    // Header menus have no default action and check the visible columns.
+    if (GetMenuDefaultItem(menu, FALSE, GMDI_USEDISABLED) != UINT(-1)) {
+        return true;
+    }
+    if (!IsKeyboardContextMenuPoint(invocationPoint)) {
+        WCHAR className[32] = {};
+        HWND pointWindow = WindowFromPoint(invocationPoint);
+        if (pointWindow &&
+            GetClassNameW(pointWindow, className, ARRAYSIZE(className)) &&
+            _wcsicmp(className, L"SysHeader32") == 0) {
+            return false;
+        }
+    }
+    int count = GetMenuItemCount(menu);
+    for (int i = 0; i < count; ++i) {
+        UINT state = GetMenuState(menu, i, MF_BYPOSITION);
+        if (state != UINT(-1) && (state & MF_CHECKED)) {
+            return false;
+        }
+    }
+    return count >= 0;
+}
+
 template <typename TrackMenu>
 static BOOL TrackPopupMenuCommon(HMENU menu,
                                 UINT flags,
@@ -2203,9 +2228,9 @@ static BOOL TrackPopupMenuCommon(HMENU menu,
                            _wcsicmp(rootClass, L"CabinetWClass") == 0 ||
                            _wcsicmp(rootClass, L"ExploreWClass") == 0);
 
-    if (menu && eligibleWindow && ShouldInjectForMenuFlags(flags)) {
+    POINT invocationPoint = {x, y};
+    if (eligibleWindow && ShouldInjectForMenu(menu, flags, invocationPoint)) {
         Settings settings = GetSettingsSnapshot();
-        POINT invocationPoint = {x, y};
         if (!ResolveMenuTarget(hwnd, settings, invocationPoint, target)) {
             Wh_Log(L"Injection skipped: no eligible filesystem directory target");
         } else if (!IsTargetEnabled(settings, target.kind)) {
